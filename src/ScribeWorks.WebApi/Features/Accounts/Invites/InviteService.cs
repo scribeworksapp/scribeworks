@@ -106,11 +106,14 @@ public sealed class InviteService(AppDbContext db, TimeProvider clock, ICurrentU
     {
         var hash = InviteTokens.Hash(token);
         var now = clock.GetUtcNow();
-        var invite = await db.Invites.SingleOrDefaultAsync(i => i.Id == inviteId && i.TokenHash == hash && i.UsedAt == null && i.CancelledAt == null && i.ExpiresAt > now)
-            ?? throw new NotFoundException("not_found");
-        invite.UsedAt = now;
-        invite.UsedByUserId = userId;
-        await db.SaveChangesAsync();
+        // One conditional UPDATE, so the checks and the write can't be separated by a re-issue, cancel or another accept.
+        var matched = await db.Invites
+            .Where(i => i.Id == inviteId && i.TokenHash == hash && i.UsedAt == null && i.CancelledAt == null && i.ExpiresAt > now)
+            .ExecuteUpdateAsync(set => set.SetProperty(i => i.UsedAt, now).SetProperty(i => i.UsedByUserId, userId));
+        if (matched == 0)
+        {
+            throw new NotFoundException("not_found");
+        }
     }
 
     // Unknown or cancelled: 404. Used: 410. Expired: 410.
