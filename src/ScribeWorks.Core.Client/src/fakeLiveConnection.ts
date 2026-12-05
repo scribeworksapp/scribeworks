@@ -20,9 +20,11 @@ export function createFakeLiveConnection(): FakeLiveConnection {
   let current: LiveState = 'connecting';
   let starts = 0;
   let stops = 0;
+  // As with the real connection, after stop() or a refusal nothing moves the state again.
+  let finished = false;
 
   const go = (next: LiveState) => {
-    if (current === next) return;
+    if (finished || current === next) return;
     current = next;
     states.emit(next);
   };
@@ -34,6 +36,7 @@ export function createFakeLiveConnection(): FakeLiveConnection {
     async stop() {
       stops += 1;
       go('offline');
+      finished = true;
     },
     state: () => current,
     onState: states.add,
@@ -46,7 +49,9 @@ export function createFakeLiveConnection(): FakeLiveConnection {
     goLive: () => go('live'),
     drop: () => go('reconnecting'),
     refuse(status) {
+      if (finished) return;
       go('offline');
+      finished = true;
       refusals.emit(status);
     },
     get starts() {

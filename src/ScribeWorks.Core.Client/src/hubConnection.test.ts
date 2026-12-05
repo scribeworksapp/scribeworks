@@ -176,6 +176,23 @@ describe('live connection', () => {
     expect(states).toEqual(['live', 'reconnecting', 'live']);
   });
 
+  // A server-side Abort sends Close with allowReconnect=false, so a phone whose session was ended reaches the 401
+  // through the restart in onclose, not through SignalR's automatic reconnect.
+  it('reconnect_WhenServerClosesAndNegotiateIs401_ShouldCallOnRefusedAndGoOffline', async () => {
+    const { connection, hub, states, close } = fakeHub(['ok', NEGOTIATE_401]);
+    const refused: number[] = [];
+    connection.onRefused((status) => refused.push(status));
+    connection.start();
+    await vi.advanceTimersByTimeAsync(0);
+
+    close();
+    await vi.advanceTimersByTimeAsync(60000);
+
+    expect(refused).toEqual([401]);
+    expect(states).toEqual(['live', 'reconnecting', 'offline']);
+    expect(hub.start).toHaveBeenCalledTimes(2);
+  });
+
   it('stop_WhenCalled_ShouldGoOfflineAndNotRetry', async () => {
     const { connection, hub, states, frame } = fakeHub([OFFLINE, OFFLINE]);
     const events: LiveEvent[] = [];
