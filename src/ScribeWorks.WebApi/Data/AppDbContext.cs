@@ -1,7 +1,9 @@
 using Microsoft.EntityFrameworkCore;
 using ScribeWorks.WebApi.Features.Accounts;
+using ScribeWorks.WebApi.Features.Accounts.Invites.Data;
 using ScribeWorks.WebApi.Features.DeviceSessions.Data;
 using ScribeWorks.WebApi.Features.Recordings.Data;
+using ScribeWorks.WebApi.Features.Recordings.Sharing.Data;
 
 namespace ScribeWorks.WebApi.Data;
 
@@ -16,6 +18,10 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<Recording> Recordings => Set<Recording>();
 
     public DbSet<RecordingSegment> RecordingSegments => Set<RecordingSegment>();
+
+    public DbSet<Invite> Invites => Set<Invite>();
+
+    public DbSet<RecordingShare> RecordingShares => Set<RecordingShare>();
 
     // SQLite can't compare or order its default DateTimeOffset text, so every instant is stored as UTC ticks (INTEGER),
     // which it can: expiry filters and sorts then run in SQL.
