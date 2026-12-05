@@ -105,6 +105,13 @@ jobs:
       - run: pnpm install --frozen-lockfile --filter scribe-works-client...
         working-directory: src
       - run: pnpm run test-ct
+      # The phone screens through react-native-web (design/scr-2-v1 parity, SCR-2 D26): baselines live in
+      # src/ScribeWorks.Mobile/design-parity/. Runs after test-ct so the Client's install is already used.
+      - name: phone design parity
+        working-directory: src
+        run: |
+          pnpm install --frozen-lockfile --filter scribe-works-mobile...
+          pnpm --dir ScribeWorks.Mobile run design-parity
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with:
