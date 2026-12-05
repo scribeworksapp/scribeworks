@@ -1,10 +1,11 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { Share } from 'react-native';
 import { useAudioPlayer } from 'expo-audio';
 import { createFakeRecordingsApi } from '../../core/upload/fakeUpload';
 import { ApiFailure, type RecordingsApi } from '../../core/upload/RecordingsApi';
+import { createFakeSessionStore } from '../../core/session/fakeSessionStore';
 import { ServicesProvider } from '../../services/ServicesProvider';
-import { NO_ACCESS_MESSAGE, OFFLINE_MESSAGE, SharedRecordingScreen } from './SharedRecordingScreen';
+import { SharedRecordingScreen } from './SharedRecordingScreen';
 
 const mockBack = jest.fn();
 let mockId = 'shared-1';
@@ -13,9 +14,16 @@ jest.mock('expo-router', () => ({
   useLocalSearchParams: () => ({ id: mockId }),
 }));
 
+const session = createFakeSessionStore({
+  serverUrl: 'https://scribe.example.com',
+  secret: 'swd_secret',
+  deviceId: 'd1',
+  me: { signedIn: true, state: 'approved' } as never,
+});
+
 async function setup(api: RecordingsApi = createFakeRecordingsApi()) {
   await render(
-    <ServicesProvider overrides={{ api }}>
+    <ServicesProvider overrides={{ api, session }}>
       <SharedRecordingScreen />
     </ServicesProvider>,
   );
@@ -50,25 +58,59 @@ describe('shared recording', () => {
       .mockResolvedValue({ action: 'sharedAction', activityType: undefined });
     await setup();
     await screen.findByText('Okay, let us start.');
-    for (const label of ['Rename', 'Transcribe again', 'Delete', 'More']) {
-      expect(screen.queryByText(label)).toBeNull();
-      expect(screen.queryByLabelText(label)).toBeNull();
-    }
+    // Every button on the screen: Play, the transcript line and Share transcript, nothing else.
+    const names = screen.getAllByRole('button').map(
+      (b) =>
+        b.props.accessibilityLabel ??
+        within(b)
+          .queryAllByText(/./)
+          .map((t) => t.props.children)
+          .join(' '),
+    );
+    expect(names).toEqual(['Play', 'Share transcript', '00:00:00 Okay, let us start.']);
     await fireEvent.press(screen.getByText('Share transcript'));
     expect(share).toHaveBeenCalledWith({ message: 'Voice note.m4a\n\nOkay, let us start.' });
   });
 
-  it('tap a line seeks to it', async () => {
-    await setup();
-    await screen.findByText('Okay, let us start.');
-    await fireEvent.press(screen.getByTestId('segment-0'));
-    expect(jest.mocked(useAudioPlayer).mock.results.at(-1)?.value.seekTo).toHaveBeenCalledWith(0);
+  it('tap a later line seeks to its start', async () => {
+    const real = createFakeRecordingsApi();
+    const api: RecordingsApi = {
+      ...real,
+      getRecording: async (id) => {
+        const page = await real.getRecording(id);
+        return {
+          ...page,
+          segments: [
+            ...page.segments,
+            { startMs: 12_500, timeLabel: '00:00:12', text: 'Second line' },
+          ],
+        };
+      },
+    };
+    await setup(api);
+    await screen.findByText('Second line');
+    await fireEvent.press(screen.getByTestId('segment-1'));
+    expect(jest.mocked(useAudioPlayer).mock.results.at(-1)?.value.seekTo).toHaveBeenCalledWith(
+      12.5,
+    );
+  });
+
+  it('a refused session is re-checked', async () => {
+    const api = createFakeRecordingsApi();
+    api.getRecording = async () => {
+      throw new ApiFailure('unauthorized', 401);
+    };
+    const me = jest.spyOn(api, 'me');
+    await setup(api);
+    await waitFor(() => expect(me).toHaveBeenCalled());
   });
 
   it('a 404 says access is gone, with Back', async () => {
     mockId = 'gone';
     await setup();
-    expect(await screen.findByText(NO_ACCESS_MESSAGE)).toBeOnTheScreen();
+    expect(
+      await screen.findByText("You don't have access to this recording any more."),
+    ).toBeOnTheScreen();
     await fireEvent.press(screen.getByText('Back'));
     expect(mockBack).toHaveBeenCalled();
   });
@@ -84,7 +126,9 @@ describe('shared recording', () => {
       },
     };
     await setup(api);
-    expect(await screen.findByText(OFFLINE_MESSAGE)).toBeOnTheScreen();
+    expect(
+      await screen.findByText("You're offline. Connect to the internet and try again."),
+    ).toBeOnTheScreen();
     offline = false;
     await fireEvent.press(screen.getByText('Try again'));
     expect(await screen.findByText('Okay, let us start.')).toBeOnTheScreen();

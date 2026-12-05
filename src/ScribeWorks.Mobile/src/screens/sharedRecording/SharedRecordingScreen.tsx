@@ -5,6 +5,7 @@ import { FlatList, PanResponder, Pressable, Share, StyleSheet, Text, View } from
 import { clockLabel } from '../../core/format/clockLabel';
 import type { Segment } from '../../core/recordings/types';
 import { ApiFailure, type ServerRecordingPage } from '../../core/upload/RecordingsApi';
+import { refreshMe } from '../../session/refreshMe';
 import { useServices } from '../../services/ServicesProvider';
 import { fonts, Icon, useTheme } from '../../theme';
 import {
@@ -41,7 +42,7 @@ export function SharedRecordingScreen() {
   const { colors } = useTheme();
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { api } = useServices();
+  const { api, session } = useServices();
   const [load, setLoad] = useState<Load>({ kind: 'loading' });
   const [attempt, setAttempt] = useState(0);
   const page = load.kind === 'ready' ? load.page : null;
@@ -84,13 +85,16 @@ export function SharedRecordingScreen() {
         if (!live) return;
         if (e instanceof ApiFailure && e.kind === 'client' && e.status === 404)
           return setLoad({ kind: 'no-access' });
+        // A refused session goes through the same re-check the gate uses, so a session the server ended signs out.
+        if (e instanceof ApiFailure && e.kind === 'unauthorized')
+          void refreshMe(session, () => api.me());
         setLoad({ kind: e instanceof ApiFailure && e.kind === 'offline' ? 'offline' : 'failed' });
       },
     );
     return () => {
       live = false;
     };
-  }, [api, id, attempt]);
+  }, [api, session, id, attempt]);
 
   const root = [styles.root, { backgroundColor: colors.ground }];
 
@@ -105,6 +109,7 @@ export function SharedRecordingScreen() {
           : "Couldn't load this recording. Try again.";
     return (
       <View style={[...root, styles.center]} testID={screenTestIds.sharedRecording}>
+        <Icon name="warning" color={colors.inkMuted} size={40} />
         <Text style={[styles.message, { color: colors.ink }]}>{message}</Text>
         {load.kind === 'no-access' ? (
           <Pressable accessibilityRole="button" onPress={() => router.back()} style={styles.action}>
