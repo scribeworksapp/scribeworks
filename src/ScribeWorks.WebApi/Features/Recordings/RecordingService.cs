@@ -159,7 +159,7 @@ public class RecordingService(AppDbContext db, ICurrentUser currentUser, IRecord
     {
         var recordings = track ? db.Recordings : db.Recordings.AsNoTracking();
         return await recordings.SingleOrDefaultAsync(r => r.Id == id && r.UserId == UserId && r.DeletedAt == null)
-            ?? throw new NotFoundException("Recording not found.");
+            ?? throw new NotFoundException("not_found");
     }
 
     private async Task<RecordingPageView> PageOfAsync(RecordingRead read)

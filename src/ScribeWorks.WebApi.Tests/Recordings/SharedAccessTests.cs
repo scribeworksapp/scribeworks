@@ -76,6 +76,7 @@ public class SharedAccessTests : RecordingsFixture
         var response = await viewer.GetAsync($"/api/recordings/{id}");
 
         response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        (await JsonOf(response))!["error"]!.GetValue<string>().ShouldBe("not_found");
     }
 
     [Test]
@@ -90,6 +91,7 @@ public class SharedAccessTests : RecordingsFixture
         known.StatusCode.ShouldBe(HttpStatusCode.NotFound);
         unknown.StatusCode.ShouldBe(HttpStatusCode.NotFound);
         (await known.Content.ReadAsStringAsync()).ShouldBe(await unknown.Content.ReadAsStringAsync());
+        (await JsonOf(unknown))!["error"]!.GetValue<string>().ShouldBe("not_found");
     }
 
     [Test]
@@ -123,6 +125,7 @@ public class SharedAccessTests : RecordingsFixture
         var response = await stranger.GetAsync($"/api/recordings/{id}/audio?download=1");
 
         response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        (await JsonOf(response))!["error"]!.GetValue<string>().ShouldBe("not_found");
     }
 
     [Test]
@@ -144,6 +147,7 @@ public class SharedAccessTests : RecordingsFixture
         var response = await viewer.PatchAsJsonAsync($"/api/recordings/{id}", new RenameRecordingRequest("Mine now"));
 
         response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        (await JsonOf(response))!["error"]!.GetValue<string>().ShouldBe("not_found");
     }
 
     [Test]
@@ -154,6 +158,7 @@ public class SharedAccessTests : RecordingsFixture
         var response = await viewer.DeleteAsync($"/api/recordings/{id}");
 
         response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        (await JsonOf(response))!["error"]!.GetValue<string>().ShouldBe("not_found");
         (await Client.GetAsync($"/api/recordings/{id}")).StatusCode.ShouldBe(HttpStatusCode.OK);
     }
 
@@ -165,6 +170,51 @@ public class SharedAccessTests : RecordingsFixture
         var response = await PutAudioAsync(viewer, id, [9, 9]);
 
         response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        (await JsonOf(response))!["error"]!.GetValue<string>().ShouldBe("not_found");
+    }
+
+    [Test]
+    public async Task Get_WhenOwnerAndNotShared_ShouldSayPrivate()
+    {
+        var id = await CreateAsync(Client, NewRequest("sa-private"));
+
+        var body = await JsonOf(await Client.GetAsync($"/api/recordings/{id}"));
+
+        body!["sharingLabel"]!.GetValue<string>().ShouldBe("Private");
+    }
+
+    [Test]
+    public async Task Get_WhenOwnerAndOnlyRevokedShares_ShouldSayPrivate()
+    {
+        var (id, _) = await SharedWithViewerAsync("sa-revoked-label");
+        var viewerId = await UserIdOfAsync(Client, "sa-revoked-label-viewer@example.test");
+        (await Client.DeleteAsync($"/api/recordings/{id}/sharing/people/{viewerId}")).EnsureSuccessStatusCode();
+
+        var body = await JsonOf(await Client.GetAsync($"/api/recordings/{id}"));
+
+        body!["sharingLabel"]!.GetValue<string>().ShouldBe("Private");
+    }
+
+    [Test]
+    public async Task Get_WhenOwnerAndServerScope_ShouldSayLink()
+    {
+        var id = await CreateAsync(Client, NewRequest("sa-link-label"));
+        (await SetLinkScopeAsync(Client, id, "server")).EnsureSuccessStatusCode();
+
+        var body = await JsonOf(await Client.GetAsync($"/api/recordings/{id}"));
+
+        body!["sharingLabel"]!.GetValue<string>().ShouldBe("Link");
+    }
+
+    [Test]
+    public async Task Get_WhenViewerSharedOnAnotherDay_ShouldSaySharedThatDay()
+    {
+        Clock.Advance(TimeSpan.FromDays(10));
+        var (id, viewer) = await SharedWithViewerAsync("sa-day");
+
+        var body = await JsonOf(await viewer.GetAsync($"/api/recordings/{id}"));
+
+        body!["sharedLabel"]!.GetValue<string>().ShouldBe("Shared 12 Jan");
     }
 
     [Test]
