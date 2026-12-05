@@ -78,5 +78,5 @@ export function StatePill({ stage, progress = 0, waitingForModel, failedIn }: St
 
 const styles = StyleSheet.create({
   pill: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, alignSelf: 'flex-start' },
-  text: { fontSize: 13, fontFamily: fonts.bold },
+  text: { fontSize: 13, lineHeight: 15, fontFamily: fonts.bold },
 });
