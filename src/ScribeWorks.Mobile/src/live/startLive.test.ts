@@ -1,4 +1,4 @@
-import type { LiveConnectionOptions } from '@scribeworks/core';
+import type { LiveConnection, LiveConnectionOptions } from '@scribeworks/core';
 import { createFakeLiveConnection, type FakeLiveConnection } from '@scribeworks/core/testing';
 import { describe, expect, it } from 'vitest';
 import { createFakeSessionStore } from '../core/session/fakeSessionStore';
@@ -158,16 +158,20 @@ describe('startLive', () => {
   });
 
   it('startLive_WhenAccountChanged_ShouldRefreshMe', async () => {
+    const pending: Me = { ...approved, state: 'pending' };
     const { store, latest, answer, fetches } = run({
-      session: { ...signedIn, me: { ...approved, state: 'pending' } },
+      session: { ...signedIn, me: pending },
+      answer: pending,
     });
     latest().goLive();
+    await flush();
+    expect(store.get()?.me.state).toBe('pending');
     answer(approved);
 
     latest().deliver({ type: 'accountChanged' });
     await flush();
 
-    expect(fetches()).toBe(1);
+    expect(fetches()).toBe(2);
     expect(store.get()?.me.state).toBe('approved');
   });
 
@@ -190,13 +194,13 @@ describe('startLive', () => {
 
     latest().drop();
     await flush();
-    expect(fetches()).toBe(0);
+    expect(fetches()).toBe(1);
     latest().refuse(401);
     await flush();
     app.change('background');
     app.change('active');
 
-    expect(fetches()).toBe(1);
+    expect(fetches()).toBe(2);
     expect(store.get()).toBeNull();
     expect(connections).toHaveLength(1);
   });
@@ -213,11 +217,25 @@ describe('startLive', () => {
     expect(connections[1].starts).toBe(1);
   });
 
+  // An accountChanged sent after the foreground's /api/me answered but before the hub joined the group is lost.
+  it('startLive_WhenFirstLive_ShouldRefreshMeOnce', async () => {
+    const { latest, fetches } = run();
+    await flush();
+    expect(fetches()).toBe(0);
+
+    latest().goLive();
+    latest().goLive();
+    latest().deliver({ type: 'devicesChanged' });
+    await flush();
+
+    expect(fetches()).toBe(1);
+  });
+
   it('startLive_WhenLiveAgain_ShouldRefreshMeOnce', async () => {
     const { latest, fetches } = run();
     latest().goLive();
     await flush();
-    expect(fetches()).toBe(0);
+    expect(fetches()).toBe(1);
 
     latest().drop();
     latest().goLive();
@@ -225,20 +243,67 @@ describe('startLive', () => {
     latest().deliver({ type: 'devicesChanged' });
     await flush();
 
-    expect(fetches()).toBe(1);
+    expect(fetches()).toBe(2);
+  });
+
+  it('startLive_WhenClosedOrRefused_ShouldRemoveItsListeners', () => {
+    const app = fakeAppState();
+    const store = createFakeSessionStore(signedIn);
+    const counts: { added: number; removed: number }[] = [];
+    const fakes: FakeLiveConnection[] = [];
+    const counted = (): LiveConnection => {
+      const fake = createFakeLiveConnection();
+      fakes.push(fake);
+      const count = { added: 0, removed: 0 };
+      counts.push(count);
+      const track =
+        <T>(add: (listener: (value: T) => void) => () => void) =>
+        (listener: (value: T) => void) => {
+          count.added++;
+          const off = add(listener);
+          return () => {
+            count.removed++;
+            off();
+          };
+        };
+      return {
+        ...fake,
+        onState: track(fake.onState),
+        onEvent: track(fake.onEvent),
+        onRefused: track(fake.onRefused),
+      };
+    };
+    startLive(
+      store,
+      app,
+      counted,
+      () => undefined,
+      () => undefined,
+    );
+
+    app.change('background');
+    app.change('active');
+    fakes[1].refuse(401);
+
+    expect(counts).toEqual([
+      { added: 3, removed: 3 },
+      { added: 3, removed: 3 },
+    ]);
   });
 
   it('startLive_WhenRecordingEvent_ShouldIgnoreIt', async () => {
     const { store, latest, fetches } = run();
     const before = store.get();
     latest().goLive();
+    await flush();
+    const afterLive = fetches();
 
     latest().deliver({ type: 'recordingChanged', recordingId: 'r1' });
     latest().deliver({ type: 'recordingDeleted', recordingId: 'r1' });
     latest().deliver({ type: 'peopleChanged' });
     await flush();
 
-    expect(fetches()).toBe(0);
+    expect(fetches()).toBe(afterLive);
     expect(store.get()).toBe(before);
   });
 });

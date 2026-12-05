@@ -22,8 +22,9 @@ export function liveConnector(
 
 // Holds a live connection while the app is in the foreground and signed in (D2). Only accountChanged matters to the
 // phone: it shows no server recordings or devices, so every other event is ignored.
-// - accountChanged calls onAccountChanged, and so does each return to 'live' after a lost connection, since an event
-//   sent while it was away is not sent again.
+// - accountChanged calls onAccountChanged, and so does each move into 'live': the first one, since an event sent after
+//   the foreground's /api/me answered but before the hub joined the group is lost, and each return after a lost
+//   connection, since an event sent while it was away is not sent again.
 // - A refusal (401 or 403) calls onRefused. The phone learns that a session was ended from the web this way: the server
 //   aborts the socket, the reconnect's negotiate gets 401. onRefused re-reads me, and a signed-out me clears the session.
 // Returns the stop function.
@@ -40,12 +41,15 @@ export function startLive(
   let connection: LiveConnection | null = null;
   // The secret the connection was opened with: a different one (signed in again) needs a new connection.
   let secret: string | null = null;
+  // Removes this module's listeners from the current connection.
+  let detach: () => void = () => undefined;
 
   const close = () => {
     if (!connection) return;
     const closing = connection;
     connection = null;
     secret = null;
+    detach();
     void closing.stop();
   };
 
@@ -57,27 +61,27 @@ export function startLive(
     const opened = connect();
     connection = opened;
     secret = current.secret;
-    let wasLive = false;
-    let lost = false;
-    opened.onState((state) => {
-      if (state === 'reconnecting' && wasLive) lost = true;
-      if (state !== 'live') return;
-      wasLive = true;
-      if (!lost) return;
-      lost = false;
-      onAccountChanged();
+    const offState = opened.onState((state) => {
+      if (state === 'live') onAccountChanged();
     });
-    opened.onEvent((e) => {
+    const offEvent = opened.onEvent((e) => {
       if (e.type === 'accountChanged') onAccountChanged();
     });
-    opened.onRefused((status) => {
+    const offRefused = opened.onRefused((status) => {
       // A refused connection never retries: the next foreground opens a new one.
       if (connection === opened) {
         connection = null;
         secret = null;
+        detach();
       }
       onRefused(status);
     });
+    detach = () => {
+      offState();
+      offEvent();
+      offRefused();
+      detach = () => undefined;
+    };
     opened.start();
   };
 

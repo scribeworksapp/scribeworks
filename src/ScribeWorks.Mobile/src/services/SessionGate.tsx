@@ -10,7 +10,8 @@ export const gateTestIds = { waiting: 'gate-waiting-for-approval' } as const;
 
 // With no session, sign-in; with one, the app, and a banner over it while the admin hasn't approved the person (S8). While
 // signed in, `me` is refreshed on launch and each foreground, so an approval arrives and a session the server ended signs out.
-// In the foreground a live connection brings both at once: accountChanged and a refused connection re-read `me`.
+// In the foreground a live connection brings both at once: accountChanged, each move into live and a refused connection
+// re-read `me`.
 export function SessionGate({ children }: { children: ReactNode }) {
   const { session, api, live } = useServices();
   const { colors } = useTheme();
