@@ -1,12 +1,13 @@
 import NetInfo from '@react-native-community/netinfo';
 import { useEffect } from 'react';
 import { AppState } from 'react-native';
+import { attachBackgroundCopy } from '../plaud/background/startBackgroundCopy';
 import { isHostedPipeline } from './pipeline';
 import { useServices } from './ServicesProvider';
 
 // Runs the pipeline at launch and whenever something it waits on changes. Renders nothing.
 export function PipelineHost() {
-  const { pipeline, repo, power, session } = useServices();
+  const { pipeline, repo, power, session, deviceSources } = useServices();
 
   useEffect(() => {
     const kick = () => pipeline.kick();
@@ -33,6 +34,7 @@ export function PipelineHost() {
     const unsubscribePower = power.subscribe(kick);
     const unsubscribeNetwork = NetInfo.addEventListener(kick);
     const unsubscribeSession = session.subscribe(kick);
+    const detachBackgroundCopy = attachBackgroundCopy(deviceSources);
 
     return () => {
       unsubscribeRepo();
@@ -40,8 +42,9 @@ export function PipelineHost() {
       unsubscribePower();
       unsubscribeNetwork();
       unsubscribeSession();
+      detachBackgroundCopy();
     };
-  }, [pipeline, repo, power, session]);
+  }, [pipeline, repo, power, session, deviceSources]);
 
   return null;
 }

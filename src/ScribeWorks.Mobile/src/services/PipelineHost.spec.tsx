@@ -6,9 +6,15 @@ import { createFakePipeline } from '../core/pipeline/fakePipeline';
 import { createMemoryRepo } from '../core/recordings/memoryRepo';
 import { createFakeSessionStore } from '../core/session/fakeSessionStore';
 import { createFakePowerPolicy } from '../core/transcribe/fakeTranscribe';
+import { createFakeDeviceSources } from '../core/sources/fakeDeviceSources';
+import { attachBackgroundCopy } from '../plaud/background/startBackgroundCopy';
 import { PipelineHost } from './PipelineHost';
 import { ServicesProvider } from './ServicesProvider';
 import { createPipeline, type HostedPipeline } from './pipeline';
+
+jest.mock('../plaud/background/startBackgroundCopy', () => ({
+  attachBackgroundCopy: jest.fn(() => jest.fn()),
+}));
 
 function setup() {
   const pipeline = Object.assign(createFakePipeline(), { setActive: jest.fn() });
@@ -54,6 +60,32 @@ const recording = {
 
 describe('pipeline host', () => {
   afterEach(() => jest.restoreAllMocks());
+
+  it('attaches background copy on mount and detaches on unmount', async () => {
+    const t = setup();
+    const detach = jest.fn();
+    jest.mocked(attachBackgroundCopy).mockReturnValueOnce(detach);
+    const deviceSources = createFakeDeviceSources();
+
+    const view = await render(
+      <ServicesProvider
+        overrides={{
+          pipeline: t.pipeline,
+          repo: t.repo,
+          power: t.power,
+          session: t.session,
+          deviceSources,
+        }}
+      >
+        <PipelineHost />
+      </ServicesProvider>,
+    );
+
+    expect(attachBackgroundCopy).toHaveBeenCalledWith(deviceSources);
+    expect(detach).not.toHaveBeenCalled();
+    await view.unmount();
+    expect(detach).toHaveBeenCalledTimes(1);
+  });
 
   it('resumes on launch', async () => {
     const t = setup();
