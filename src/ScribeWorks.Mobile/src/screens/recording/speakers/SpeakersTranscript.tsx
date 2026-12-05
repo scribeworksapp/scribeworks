@@ -1,5 +1,5 @@
 import type { FC } from 'react';
-import { useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { FlatList } from 'react-native';
 import type { RecordingSpeakers } from '../../../core/speakers/SpeakersApi';
 import { SpeakerChips } from './SpeakerChips';
@@ -23,8 +23,12 @@ export const SpeakersTranscript: FC<SpeakersTranscriptProps> = ({
   onName,
 }) => {
   const list = useRef<FlatList<Turn>>(null);
+  const retry = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(retry.current), []);
   const turns = useMemo(() => buildTurns(view.segments), [view.segments]);
   const rows = view.speakers.rows;
+  // The lines carry the server's segment index, which is not their position once a line has been split.
+  const playingSegmentIndex = view.segments[playingIndex]?.index ?? -1;
 
   const jumpTo = (speakerId: string) => {
     const index = nextTurnOf(turns, speakerId, playheadMs);
@@ -37,18 +41,19 @@ export const SpeakersTranscript: FC<SpeakersTranscriptProps> = ({
       testID="speakers-transcript"
       data={turns}
       keyExtractor={(t) => String(t.startMs)}
-      extraData={playingIndex}
+      extraData={playingSegmentIndex}
       onScrollToIndexFailed={(info) => {
         // Turns vary in height: go near it first, then to it.
         list.current?.scrollToOffset({ offset: info.averageItemLength * info.index });
-        setTimeout(() => list.current?.scrollToIndex({ index: info.index }), 100);
+        clearTimeout(retry.current);
+        retry.current = setTimeout(() => list.current?.scrollToIndex({ index: info.index }), 100);
       }}
       ListHeaderComponent={<SpeakerChips rows={rows} onPick={jumpTo} />}
       renderItem={({ item }) => (
         <SpeakerTurn
           turn={item}
           row={rows.find((r) => r.id === item.speakerId)}
-          playingIndex={playingIndex}
+          playingIndex={playingSegmentIndex}
           onSeek={onSeek}
           onName={onName}
         />

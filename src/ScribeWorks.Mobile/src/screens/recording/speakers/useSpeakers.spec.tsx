@@ -167,6 +167,24 @@ describe('useSpeakers', () => {
     expect(await pendingNames.list()).toEqual([]);
   });
 
+  it('rename still resolves when tidying the waiting queue fails after the server took the name', async () => {
+    const api = createFakeSpeakersApi();
+    const pendingNames: PendingNames = {
+      ...createFakePendingNames(),
+      remove: async () => {
+        throw new Error('disk full');
+      },
+    };
+    const { result } = await renderHook(() => useSpeakers('server-1'), {
+      wrapper: wrapperFor(api, pendingNames),
+    });
+    await waitFor(() => expect(result.current.state).toBe('done'));
+
+    await act(() => result.current.rename('speaker-3', 'Ines'));
+
+    expect(result.current.view?.speakers.rows.find((r) => r.id === 'speaker-3')?.name).toBe('Ines');
+  });
+
   it('a failure that is not offline is not queued', async () => {
     const api = createFakeSpeakersApi();
     const pendingNames = createFakePendingNames();

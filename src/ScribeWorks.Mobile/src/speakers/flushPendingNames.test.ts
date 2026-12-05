@@ -111,4 +111,21 @@ describe('flushPendingNames', () => {
 
     expect(await left(deps.pendingNames)).toEqual(['A2']);
   });
+
+  it('drops a refused name only if it was not retyped meanwhile', async () => {
+    const deps = await setup();
+    const name = deps.speakers.name;
+    deps.speakers.name = async (serverId, speakerId, text) => {
+      if (speakerId === 'speaker-2') {
+        // Retyped while the old one was being sent: the newer name must stay.
+        await deps.pendingNames.add({ serverId, speakerId, name: 'B2' });
+        throw new ApiFailure('client', 400, 'invalid_request');
+      }
+      return name(serverId, speakerId, text);
+    };
+
+    await flushPendingNames(deps);
+
+    expect(await left(deps.pendingNames)).toEqual(['B2']);
+  });
 });

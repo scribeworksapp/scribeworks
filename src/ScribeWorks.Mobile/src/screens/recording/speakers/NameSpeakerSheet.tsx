@@ -168,7 +168,7 @@ function Sheet({
               </View>
             ))}
 
-            {name && suggestions.length > 0 ? (
+            {name.length > 0 && suggestions.length > 0 ? (
               <View style={[styles.list, { borderColor: colors.edge }]}>
                 {suggestions.map((s) => (
                   <Pressable
