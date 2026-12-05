@@ -26,6 +26,7 @@ type Options = {
   getStatus?: number;
   searchStatus?: number;
   searchDelayMs?: number;
+  holdGet?: Promise<void>;
 };
 
 // A tiny stateful server for the sharing endpoints. Each reply is the whole view, as C5 says, and it
@@ -62,10 +63,11 @@ async function serve(page: Page, opts: Options = {}) {
     }
     return route.fulfill({ json: { people: [directory['u-priya'], directory['u-tom']] } });
   });
-  await page.route('**/api/recordings/r1/sharing**', (route) => {
+  await page.route('**/api/recordings/r1/sharing**', async (route) => {
     const req = route.request();
     const path = new URL(req.url()).pathname.replace('/api/recordings/r1/sharing', '');
     const body = req.postDataJSON();
+    if (req.method() === 'GET' && opts.holdGet) await opts.holdGet;
     if (req.method() === 'GET' && opts.getStatus)
       return route.fulfill({ status: opts.getStatus, json: { error: 'not_found' } });
     if (req.method() !== 'GET') bodies.push({ method: req.method(), path, body });
@@ -278,6 +280,54 @@ test('share: focus moves in, stays in, and returns to the Share button on Escape
   }
   await page.keyboard.press('Shift+Tab');
   expect(await inside()).toBe(true);
+
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Share', exact: true })).toBeFocused();
+});
+
+test('share: while the view loads the picker is off, and it comes on when the view arrives', async ({
+  mount,
+  page,
+}) => {
+  let release = () => {};
+  const holdGet = new Promise<void>((r) => (release = r));
+  await serve(page, { holdGet });
+  const dialog = await open(mount, page, false);
+
+  await expect(dialog.getByLabel('Find people')).toBeDisabled();
+  await expect(dialog.getByRole('radiogroup')).toHaveCount(0);
+  await expect(dialog.getByRole('button', { name: 'Stop sharing' })).toHaveCount(0);
+
+  release();
+  await expect(dialog.getByText('Tom Reyes')).toBeVisible();
+  await expect(dialog.getByLabel('Find people')).toBeEnabled();
+});
+
+test('share: Shift+Tab from the first control wraps to the last', async ({ mount, page }) => {
+  await serve(page);
+  const dialog = await open(mount, page);
+
+  await dialog.getByRole('button', { name: 'Close' }).focus();
+  await page.keyboard.press('Shift+Tab');
+
+  await expect(dialog.getByRole('button', { name: 'Done' })).toBeFocused();
+});
+
+test('share: removing a person keeps focus in the dialog and Escape still closes it', async ({
+  mount,
+  page,
+}) => {
+  await serve(page);
+  const dialog = await open(mount, page);
+
+  await dialog.getByRole('button', { name: 'Remove Tom Reyes' }).click();
+  await expect(dialog.getByText('Tom Reyes')).toHaveCount(0);
+  expect(
+    await page.evaluate(() =>
+      document.querySelector('[role="dialog"]')!.contains(document.activeElement),
+    ),
+  ).toBe(true);
 
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);

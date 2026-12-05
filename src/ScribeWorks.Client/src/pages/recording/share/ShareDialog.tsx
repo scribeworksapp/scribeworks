@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { sharingApi } from '../../../api/sharing';
 import type { LinkScope as Scope, Sharing } from '../../../api/sharingTypes';
 import { useMe } from '../../../SignInGate';
@@ -52,19 +52,28 @@ export function ShareDialog({ recordingId, title, onClose }: Props) {
     wasConfirming.current = confirmingStop;
   }, [confirmingStop]);
 
-  const onKeyDown = useCallback(
-    (e: React.KeyboardEvent) => {
+  // Keys are read on the document so they work wherever focus is, even after a mutation disabled or removed the focused control.
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const panel = dialog.current;
+      if (!panel) return;
       if (e.key === 'Escape') {
-        e.stopPropagation();
         if (confirmingStop) setConfirmingStop(false);
         else onClose();
-      } else if (e.key === 'Tab' && dialog.current) {
-        const items = Array.from(dialog.current.querySelectorAll<HTMLElement>(FOCUSABLE));
-        if (items.length === 0) return;
+      } else if (e.key === 'Tab') {
+        const items = Array.from(panel.querySelectorAll<HTMLElement>(FOCUSABLE));
+        if (items.length === 0) {
+          e.preventDefault();
+          panel.focus();
+          return;
+        }
         const first = items[0];
         const last = items[items.length - 1];
         const at = document.activeElement;
-        if (e.shiftKey && (at === first || at === dialog.current)) {
+        if (!at || !panel.contains(at) || at === panel) {
+          e.preventDefault();
+          (e.shiftKey ? last : first).focus();
+        } else if (e.shiftKey && at === first) {
           e.preventDefault();
           last.focus();
         } else if (!e.shiftKey && at === last) {
@@ -72,9 +81,18 @@ export function ShareDialog({ recordingId, title, onClose }: Props) {
           first.focus();
         }
       }
-    },
-    [confirmingStop, onClose],
-  );
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [confirmingStop, onClose]);
+
+  // When the focused control is removed or disabled by a change, keep focus in the dialog, on the panel.
+  useEffect(() => {
+    const panel = dialog.current;
+    const at = document.activeElement;
+    if (!panel || (at && panel.contains(at) && !(at as HTMLButtonElement).disabled)) return;
+    panel.focus();
+  });
 
   async function change(call: () => Promise<Sharing>, fallback: string, badRequest?: string) {
     setError(null);
@@ -110,7 +128,6 @@ export function ShareDialog({ recordingId, title, onClose }: Props) {
         aria-modal="true"
         aria-label={heading}
         tabIndex={-1}
-        onKeyDown={onKeyDown}
         className="panel grid max-h-full w-full max-w-lg gap-4 overflow-y-auto p-5 outline-none"
       >
         <div className="flex items-start justify-between gap-3">
@@ -208,7 +225,8 @@ export function ShareDialog({ recordingId, title, onClose }: Props) {
                 <button
                   type="button"
                   onClick={copy}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-edge px-3 py-1.5 text-sm text-ink"
+                  disabled={busy}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-edge px-3 py-1.5 text-sm text-ink disabled:opacity-60"
                 >
                   <CopyIcon className="size-4" />
                   {copied ? 'Copied' : 'Copy link'}
