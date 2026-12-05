@@ -1,0 +1,28 @@
+{
+  "cli": {
+    "appVersionSource": "remote"
+  },
+  "build": {
+    "development": {
+      "developmentClient": true,
+      "distribution": "internal"
+    },
+    "preview": {
+      "distribution": "internal"
+    },
+    "production": {
+      "autoIncrement": true
+    }
+  },
+  "submit": {
+    "production": {
+      "android": {
+        // Play takes only "draft" from the API until one release has been rolled out to internal testing by hand.
+        // After that first manual roll-out, change this to "completed" so testers get each build without a click.
+        "track": "internal",
+        "releaseStatus": "draft"
+      }
+      // ios: add "ascAppId" once the App Store Connect record exists (docs/mobile-release.md, one-time setup).
+    }
+  }
+}

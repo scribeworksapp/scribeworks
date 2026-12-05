@@ -1,0 +1,15 @@
+.git
+**/bin
+**/obj
+**/node_modules
+**/.pnpm-store
+**/TestResults
+# Always built fresh by the frontend stage; a stale local build must not leak in.
+ScribeWorks.WebApi/wwwroot
+*.db
+*.db-shm
+*.db-wal
+*:Zone.Identifier
+# The phone app is not part of the server image (the node stage installs only the SPA and what it depends on), and
+# its generated android/ and ios/ folders are large.
+ScribeWorks.Mobile

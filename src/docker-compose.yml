@@ -1,0 +1,23 @@
+services:
+  scribe-works:
+    build: .
+    ports:
+      - "8080:8080"
+    environment:
+      # Set in an untracked .env next to this file. Empty/unset token means the
+      # app fails closed (everything except /health rejected).
+      - SCRIBEWORKS_API_TOKEN=${SCRIBEWORKS_API_TOKEN:-}
+      - SCRIBEWORKS_API_EXTRA_TOKENS=${SCRIBEWORKS_API_EXTRA_TOKENS:-}
+      - SCRIBEWORKS_DB_PATH=/data/scribe-works.db
+      # Console only until these are set; on the home stack Seq is
+      # http://seq:5341 on arrnet.
+      - SCRIBEWORKS_SEQ_URL=${SCRIBEWORKS_SEQ_URL:-}
+      - SCRIBEWORKS_SEQ_API_KEY=${SCRIBEWORKS_SEQ_API_KEY:-}
+    volumes:
+      # Named volume: stays on the WSL2 ext4 disk. Never switch this to a bind
+      # mount on a NAS/Windows path — SQLite corrupts over 9p/SMB under lock
+      # contention. Back it up with `sqlite3 .backup` instead.
+      - scribe-works-data:/data
+
+volumes:
+  scribe-works-data:

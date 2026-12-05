@@ -1,0 +1,170 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# A newer push to a pull request cancels the run it supersedes; runs on main always finish.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  # Path filters, computed once so a skipped job never takes a runner. Each output is 'true' or 'false', and always
+  # 'true' on a push to main. A gated job has `needs: changes` and `if: needs.changes.outputs.<name> == 'true'`; none of
+  # them is a required check (a required path-filtered check sits pending forever on a pull request that does not touch
+  # its paths).
+  changes:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      mobile: ${{ github.event_name != 'pull_request' || steps.filter.outputs.mobile == 'true' }}
+      native: ${{ github.event_name != 'pull_request' || steps.filter.outputs.native == 'true' }}
+      store: ${{ github.event_name != 'pull_request' || steps.filter.outputs.store == 'true' }}
+    steps:
+      # On a pull request the filter reads the changed files from the API, so no checkout is needed.
+      - id: filter
+        if: github.event_name == 'pull_request'
+        uses: dorny/paths-filter@v3
+        with:
+          filters: |
+            workspace: &workspace
+              - src/package.json
+              - src/pnpm-workspace.yaml
+              - src/pnpm-lock.yaml
+              - .github/workflows/ci.yml
+            mobile:
+              - *workspace
+              - src/ScribeWorks.Mobile/**
+            native:
+              - src/ScribeWorks.Mobile/app.json
+              - src/ScribeWorks.Mobile/package.json
+              - src/pnpm-lock.yaml
+              - src/ScribeWorks.Mobile/assets/**
+              - src/ScribeWorks.Mobile/plugins/**
+              - .github/actions/mobile-android-build/**
+            store:
+              - store/**
+              - .github/workflows/ci.yml
+              - .github/workflows/mobile-release.yml
+
+  backend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet test src/ScribeWorks.slnx --configuration Release
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: src/ScribeWorks.Client
+    steps:
+      - uses: actions/checkout@v4
+      # pnpm at the version the workspace root's packageManager pins; before setup-node, whose cache needs it.
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: src/package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: src/pnpm-lock.yaml
+      # One install at the workspace root (src/), filtered to the SPA and the workspace packages it depends on.
+      - run: pnpm install --frozen-lockfile --filter scribe-works-client...
+        working-directory: src
+      - run: pnpm run format:check
+      - run: pnpm run lint
+      - run: pnpm test
+      - run: pnpm run build
+
+  playwright:
+    runs-on: ubuntu-latest
+    # Same image used to generate the committed screenshot snapshots. The
+    # GitHub-hosted runner image and this container ship different font
+    # packages even on matching Ubuntu versions, which is enough to break
+    # every screenshot assertion; running inside the image itself is what
+    # reliably matches.
+    container:
+      image: mcr.microsoft.com/playwright:v1.62.0-resolute
+    defaults:
+      run:
+        working-directory: src/ScribeWorks.Client
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: src/package.json
+      - run: pnpm install --frozen-lockfile --filter scribe-works-client...
+        working-directory: src
+      - run: pnpm run test-ct
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: playwright-report
+          path: src/ScribeWorks.Client/playwright-report/
+          retention-days: 14
+
+  # The production image builds, and starts as it ships (non-root app user) with /health answering.
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t scribe-works src
+      - name: container smoke
+        run: |
+          docker run -d --name smoke -p 8080:8080 -e SCRIBEWORKS_API_TOKEN=smoke scribe-works
+          for i in $(seq 1 60); do curl -sf -m 2 http://127.0.0.1:8080/health && exit 0; sleep 1; done
+          docker logs smoke | tail -20
+          exit 1
+
+  # The app's checks (mobile filter): format, lint, types, Vitest and Jest, then the Android bundle export.
+  mobile-checks:
+    needs: changes
+    if: needs.changes.outputs.mobile == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: src
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: src/package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: src/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile --filter scribe-works-mobile...
+      - run: pnpm --dir ScribeWorks.Mobile run check
+      # Its own step because the export is memory-heavy. It proves every import resolves with no device and no Android
+      # SDK. The output folder (dist) is gitignored.
+      - run: pnpm --dir ScribeWorks.Mobile run export:android
+
+  # Proves the native side compiles and links (native filter). Not a required check. Restores the caches saved from
+  # main by ci-caches.yml and never saves.
+  mobile-android-build:
+    needs: changes
+    if: needs.changes.outputs.native == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/mobile-android-build
+
+  # The release scripts Mobile release runs (store/), unit-tested (store filter).
+  store-scripts:
+    needs: changes
+    if: needs.changes.outputs.store == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 -I -m unittest discover -s store/tests

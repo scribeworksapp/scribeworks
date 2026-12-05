@@ -1,0 +1,77 @@
+# AGENTS.md
+
+## Behavioural norms
+
+- **Don't assume.** Don't hide confusion. Surface tradeoffs and ask before guessing.
+- **Simplicity first.** Minimum code that solves the problem. Nothing speculative.
+- **Surgical changes.** Touch only what you must. Clean up only your own mess.
+- **Goal-driven execution.** Define success criteria up front. Loop until verified.
+
+## Project overview
+
+ScribeWorks. Open source (MIT) and generic: no org-specific integrations, branding or registry prefixes in the repo, so any company can deploy it on its own infrastructure.
+
+ASP.NET Core (.NET 10) API with a React SPA (Vite + TypeScript) served from the same container, and an Expo phone app in `src/ScribeWorks.Mobile`.
+
+## Where the plan lives
+
+The ShipLean project **SCR** (ScribeWorks). Each Feature is an SCR key; SCR-1 set up this repo.
+
+## Project layout
+
+| Path | What |
+|---|---|
+| `src/ScribeWorks.slnx` | Solution (XML format — build/test this, not a `.sln`) |
+| `src/ScribeWorks.WebApi/Features/<Feature>/` | Entity, service, controller, request and view models, grouped by feature rather than by class type. `Notes` is the template's sample; replace it |
+| `src/ScribeWorks.WebApi/Infrastructure/` | Controller base, exception → status mapping, bearer-token middleware |
+| `src/ScribeWorks.WebApi/Data/` | `AppDbContext` |
+| `src/ScribeWorks.WebApi/Migrations/` | EF Core migrations (committed; applied on startup) |
+| `src/ScribeWorks.WebApi.Tests/` | NUnit black-box tests through `WebApplicationFactory` |
+| `src/package.json`, `src/pnpm-workspace.yaml`, `src/pnpm-lock.yaml` | One pnpm workspace for every JavaScript package (the SPA and the app), one lockfile. Install from `src/` |
+| `src/ScribeWorks.Client/` | React SPA; `pnpm run build` emits straight into `src/ScribeWorks.WebApi/wwwroot` (gitignored) |
+| `src/ScribeWorks.Client/src/**/*.spec.tsx` | Playwright component tests next to the component; screenshot baselines in `*.spec.tsx-snapshots/` (committed) |
+| `src/ScribeWorks.Mobile/` | Expo app (expo-router). `app/` holds only routes; screens in `src/screens/`. See its README |
+| `store/` | Release scripts Mobile release runs (`app_version.py`, `save_builds.py`) and their tests |
+| `docs/mobile-release.md` | How a build reaches TestFlight and Play, and the one-time Expo, Apple and Play setup |
+| `src/Directory.Build.props`, `.editorconfig` | net10, warnings as errors, Sonar + Agoda analyzers, `TimeProvider`-only clock (`src/BannedSymbols.txt`) |
+| `src/Dockerfile`, `src/docker-compose.yml` | Single image: node stage builds the SPA into wwwroot, then dotnet publish; runs as the non-root app user |
+| `.github/workflows/` | `ci.yml` (backend, frontend, playwright-in-container, docker smoke; path-filtered mobile-checks, mobile-android-build, store-scripts), `docker-publish.yml` (GHCR `:latest` + `:sha` on main), `mobile-release.yml` (EAS build + submit), `ci-caches.yml` (Android build caches from main) |
+
+## Build / contribute
+
+```bash
+dotnet test src/ScribeWorks.slnx                     # run before pushing — CI's backend job runs exactly this
+dotnet run --project src/ScribeWorks.WebApi          # dev: Kestrel on :5029, appsettings.Development.json
+cd src && pnpm install --frozen-lockfile           # once: the whole workspace (SPA + app)
+cd src/ScribeWorks.Client && pnpm run dev            # dev SPA on :3000, proxies /api -> :5029
+cd src/ScribeWorks.Client && pnpm run format:check && pnpm run lint && pnpm test && pnpm run build   # CI's frontend job
+pnpm --dir src/ScribeWorks.Mobile run check && pnpm --dir src/ScribeWorks.Mobile run export:android   # CI's mobile-checks job
+python3 -I -m unittest discover -s store/tests      # CI's store-scripts job
+cd src/ScribeWorks.Client && pnpm run test-ct        # component tests; screenshot asserts may false-fail locally (see below)
+dotnet tool restore                               # once, for dotnet-ef
+SCRIBEWORKS_DB_PATH=/tmp/x.db dotnet ef migrations add <Name> --project src/ScribeWorks.WebApi
+docker compose -f src/docker-compose.yml up --build
+```
+
+Branch per work item (`feature/<SCR-key>-<slug>`), PR to `main`, the SCR key in the commit message.
+
+## External resources
+
+- [Agoda.IoC](https://github.com/Agoda-com/Agoda.IoC) — attribute-based DI used here
+
+## Important notes
+
+- **Tests are black-box**: `WebApplicationFactory` through the HTTP surface (against a temp SQLite file when there is a database); unit tests only for pure helpers. Fixtures inherit `ApiTestFixture`. Naming: `Method_When_Should`. Never weaken or delete existing tests — see `.claude/skills/preserve-existing-tests/`.
+- **DI via Agoda.IoC attributes** (`[RegisterSingleton]`/`[RegisterPerRequest]`/`[RegisterTransient]`) on the class — no `services.Add*` registration in `Program.cs` for our own types.
+- **One top-level type per file**, named after the type. Only exception: an interface with exactly one implementing class may sit in that class's file, above it.
+- **Controllers are one-liners** delegating to services; contract declared via attributes (`[ProducesResponseType]` etc.); no loops/branching/business logic in actions. Services throw `NotFoundException` / `BadRequestException` / `ConflictException`, and the filter maps them to 404 / 400 / 409.
+- **API view models and one request per screen** — see `.claude/skills/api-response-for-browser/`.
+- **No `Date` objects in the SPA; dates are pre-formatted strings from the server** — see `.claude/skills/no-browser-datetime/`.
+- **The clock is `TimeProvider`.** `DateTime.Now`/`UtcNow` and friends are banned at build time; inject `TimeProvider`, and tests pin a `FakeTimeProvider`.
+- **Read config at runtime** (via `IServiceProvider`/injected `IConfiguration`), not in top-level `Program` statements — `WebApplicationFactory` test overrides are appended after that code runs and get silently ignored.
+- **Outbound HTTP goes through a named `HttpClient`**, so a test stubs that socket by name (`ApiTestFixture.NamedHandlers`) rather than the code growing a test branch.
+- **Env vars are prefixed `SCRIBEWORKS_`** (`_DB_PATH`, `_API_TOKEN`, `_API_EXTRA_TOKENS`, `_SEQ_URL`, `_SEQ_API_KEY`). Logs go to the console, and to Seq too once `SCRIBEWORKS_SEQ_URL` is set.
+- **SQLite stays on ext4** (named Docker volume). Never bind-mount the DB onto a NAS/9p/SMB path.
+- **Playwright screenshot baselines are environment-pinned.** `pnpm run test-ct` locally runs functional assertions fine, but `toHaveScreenshot()` will likely fail even on unchanged code — your machine's fonts don't match the `mcr.microsoft.com/playwright:v1.62.0-resolute` image the baselines were generated in and CI runs in. Only regenerate baselines through that container — see README's Playwright section.
+- **The app is one pnpm workspace package.** Add a dependency with `pnpm --dir src/ScribeWorks.Mobile add <pkg>` (Expo packages: `npx expo install <pkg>` from the app folder) and commit `src/pnpm-lock.yaml`. The server image never installs the app (`src/.dockerignore`).
+- **App builds are EAS only.** `android/` and `ios/` are generated by `expo prebuild` and never committed. CI proves the native side compiles (`mobile-android-build`) only when native inputs change.

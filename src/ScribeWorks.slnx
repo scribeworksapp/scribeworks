@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="ScribeWorks.WebApi/ScribeWorks.WebApi.csproj" />
+  <Project Path="ScribeWorks.WebApi.Tests/ScribeWorks.WebApi.Tests.csproj" />
+</Solution>

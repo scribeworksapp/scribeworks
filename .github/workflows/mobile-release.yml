@@ -1,0 +1,127 @@
+name: Mobile release
+
+# Builds the app on EAS and, optionally, submits it to TestFlight and Play internal testing.
+# Run from main: gh workflow run mobile-release.yml -R scribeworksapp/scribeworks --ref main
+# A push to main that changes the app also runs it: build and submit for testers, the platform in the
+# MOBILE_AUTO_PLATFORM repository variable (default android). "[skip release]" in the head commit's message skips it.
+# Until the EXPO_TOKEN secret exists, a push run is skipped with a notice and a manual run fails, naming what to add
+# (docs/mobile-release.md, one-time setup).
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - src/ScribeWorks.Mobile/**
+  workflow_dispatch:
+    inputs:
+      platform:
+        description: Which platform to build
+        type: choice
+        options: [all, ios, android]
+        default: all
+      submit:
+        description: Submit the build to TestFlight and Play internal testing (EAS --auto-submit)
+        type: boolean
+        default: true
+
+# A second run waits for the first; a build in progress is never cancelled.
+concurrency:
+  group: mobile-release
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+# A push has no inputs: these are the push defaults, and a manual run uses its inputs.
+env:
+  RELEASE_PLATFORM: ${{ github.event_name == 'push' && (vars.MOBILE_AUTO_PLATFORM || 'android') || inputs.platform }}
+
+jobs:
+  guard:
+    if: ${{ github.event_name != 'push' || !contains(github.event.head_commit.message, '[skip release]') }}
+    runs-on: ubuntu-latest
+    outputs:
+      ready: ${{ steps.token.outputs.ready }}
+    steps:
+      - name: Check the Expo token
+        id: token
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          if [ -n "$EXPO_TOKEN" ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "ready=false" >> "$GITHUB_OUTPUT"
+          if [ "$EVENT" = "push" ]; then
+            echo "::notice::No \`EXPO_TOKEN\` secret yet, so this merge is not built (docs/mobile-release.md)."
+            exit 0
+          fi
+          echo "::error::Add the \`EXPO_TOKEN\` repository secret first (an Expo robot token)."
+          exit 1
+
+  build:
+    needs: guard
+    if: ${{ needs.guard.outputs.ready == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      # pnpm at the version the workspace root's packageManager pins; before setup-node, whose cache needs it.
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: src/package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: src/pnpm-lock.yaml
+      # eas-cli reads the app config and computes the fingerprint locally, so the app's dependencies are installed.
+      - run: pnpm install --frozen-lockfile --filter scribe-works-mobile...
+        working-directory: src
+      - name: Write the version
+        env:
+          APP_VERSION_PATCH: ${{ github.run_number }}
+        run: |
+          version=$(python3 store/app_version.py --write)
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          echo "### Version $version (run $APP_VERSION_PATCH)" >> "$GITHUB_STEP_SUMMARY"
+      - uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+      # The exit status is kept, not acted on, so the files of a build that did finish are still saved.
+      - name: Build on EAS
+        id: eas
+        working-directory: src/ScribeWorks.Mobile
+        env:
+          PLATFORM: ${{ env.RELEASE_PLATFORM }}
+          SUBMIT: ${{ github.event_name == 'push' || inputs.submit }}
+        run: |
+          submit=""
+          if [ "$SUBMIT" = "true" ]; then submit="--auto-submit"; fi
+          set +e
+          eas build --platform "$PLATFORM" --profile production --non-interactive --wait --json $submit > "$GITHUB_WORKSPACE/builds.json"
+          status=$?
+          set -e
+          echo "status=$status" >> "$GITHUB_OUTPUT"
+          echo "EAS exited with $status"
+      - name: Save the built files
+        if: ${{ !cancelled() }}
+        working-directory: src/ScribeWorks.Mobile
+        run: python3 "$GITHUB_WORKSPACE/store/save_builds.py" --builds "$GITHUB_WORKSPACE/builds.json" --out "$GITHUB_WORKSPACE/app-builds"
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: app-builds
+          path: app-builds
+          retention-days: 90
+          if-no-files-found: warn
+      - name: Fail if EAS failed
+        if: ${{ steps.eas.outputs.status != '0' && steps.eas.outputs.status != '' }}
+        env:
+          EAS_STATUS: ${{ steps.eas.outputs.status }}
+        run: |
+          echo "::error::EAS build failed with exit status $EAS_STATUS; any file that did build is in the app-builds artifact."
+          exit 1
