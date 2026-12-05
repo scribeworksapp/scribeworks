@@ -74,6 +74,7 @@ public class RecordingEventsTests : RecordingsFixture
 
         (live.GetProperty("type").GetString(), live.GetProperty("recordingId").GetGuid()).ShouldBe(("recordingChanged", id));
         await NextShouldBeAsync(EventTypes.TRANSCRIPT_READY, marker);
+        await NextShouldBeAsync(EventTypes.RECORDING_UPLOADED, marker); // read the marker's second event too, so it can't land in the next test
     }
 
     [Test]
@@ -88,6 +89,7 @@ public class RecordingEventsTests : RecordingsFixture
         var marker = await CreateAsync(Client, NewRequest("events-replace-audio-marker"));
 
         await NextShouldBeAsync(EventTypes.TRANSCRIPT_READY, marker);
+        await NextShouldBeAsync(EventTypes.RECORDING_UPLOADED, marker); // read the marker's second event too, so it can't land in the next test
     }
 
     [Test]
@@ -102,6 +104,7 @@ public class RecordingEventsTests : RecordingsFixture
 
         repeat.StatusCode.ShouldBe(HttpStatusCode.OK);
         await NextShouldBeAsync(EventTypes.TRANSCRIPT_READY, marker);
+        await NextShouldBeAsync(EventTypes.RECORDING_UPLOADED, marker); // read the marker's second event too, so it can't land in the next test
     }
 
     [Test]
