@@ -14,7 +14,7 @@ export function createFileDeviceSettings(): DeviceSettingsStore {
   const write = async (all: SettingsBySerial) => {
     const f = file();
     if (!f.exists) f.create({ intermediates: true });
-    f.write(JSON.stringify(all));
+    await f.write(JSON.stringify(all));
   };
   return {
     load: async (serial) => (await read())[serial] ?? null,

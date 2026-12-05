@@ -45,8 +45,8 @@ async function setup(over: Partial<NewRecording> = {}) {
 }
 
 async function openMenu(item: string) {
-  fireEvent.press(screen.getByLabelText('More'));
-  fireEvent.press(await screen.findByText(item));
+  await fireEvent.press(screen.getByLabelText('More'));
+  await fireEvent.press(await screen.findByText(item));
 }
 
 describe('recording', () => {
@@ -54,16 +54,16 @@ describe('recording', () => {
 
   it('recording: tap segment seeks', async () => {
     await setup();
-    fireEvent.press(screen.getByTestId('segment-1'));
+    await fireEvent.press(screen.getByTestId('segment-1'));
     expect(jest.mocked(useAudioPlayer).mock.results[0]?.value.seekTo).toHaveBeenCalledWith(4);
   });
 
   it('recording: rename updates title', async () => {
     const { repo } = await setup();
     await openMenu('Rename');
-    fireEvent.changeText(await screen.findByTestId('rename-input'), '  Standup  ');
+    await fireEvent.changeText(await screen.findByTestId('rename-input'), '  Standup  ');
     await screen.findByDisplayValue('  Standup  ');
-    fireEvent.press(screen.getByText('Save'));
+    await fireEvent.press(screen.getByText('Save'));
     expect(await screen.findByText('Standup')).toBeOnTheScreen();
     expect((await repo.get('rec-1'))?.title).toBe('Standup');
   });
@@ -109,7 +109,7 @@ describe('recording', () => {
       stage: 'failed',
       error: { stage: 'upload', message: 'HTTP 500' },
     });
-    fireEvent.press(await screen.findByText('Retry'));
+    await fireEvent.press(await screen.findByText('Retry'));
     await waitFor(() => expect(pipeline.kicks).toBe(1));
     const row = await repo.get('rec-1');
     expect(row?.stage).toBe('transcribed');
