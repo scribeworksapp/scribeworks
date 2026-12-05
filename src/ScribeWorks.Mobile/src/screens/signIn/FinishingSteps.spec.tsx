@@ -76,4 +76,19 @@ describe('FinishingSteps', () => {
     expect(screen.getByText('this server is a ScribeWorks server')).toBeOnTheScreen();
     expect(screen.getByText('Signed in')).toBeOnTheScreen();
   });
+
+  it.each<[StepState, string]>([
+    ['waiting', 'Waiting'],
+    ['running', 'Working'],
+    ['done', 'Done'],
+    ['failed', 'Failed'],
+  ])('a %s step is announced with the word %s', async (state, word) => {
+    await draw([state, 'waiting', 'waiting', 'waiting']);
+
+    const step = screen.getByTestId(finishingTestIds.step('server', state));
+    expect(step.props.accessibilityLabel).toBe(
+      `Server checked. ${word}. scribe.acme.example is a ScribeWorks server`,
+    );
+    expect(within(step).getByTestId(finishingTestIds.icon('server'))).toBeOnTheScreen();
+  });
 });

@@ -1,4 +1,4 @@
-import { useRouter } from 'expo-router';
+import { usePathname, useRouter } from 'expo-router';
 import { useEffect, useSyncExternalStore, type ReactNode } from 'react';
 import { AppState, StyleSheet, Text, View } from 'react-native';
 import { SignInScreen } from '../screens/signIn/SignInScreen';
@@ -25,6 +25,7 @@ export function SessionGate({ children }: { children: ReactNode }) {
   const current = useSyncExternalStore(session.subscribe, session.get);
   const signedIn = current !== null;
   const router = useRouter();
+  const pathname = usePathname();
 
   // Any caller of refreshMe (this gate, the home list, a shared recording) that finds the session ended lands here.
   useEffect(() => onServerSignedOut(() => router.replace(signedOutHref)), [router]);
@@ -41,7 +42,9 @@ export function SessionGate({ children }: { children: ReactNode }) {
     };
   }, [signedIn, session, api, live]);
 
-  if (!current) return <SignInScreen />;
+  // Signed out: sign-in. At /sign-in itself the navigator stays mounted, so a server sign-out that navigated there (S13) keeps
+  // its route and its notice param.
+  if (!current) return pathname === '/sign-in' ? <>{children}</> : <SignInScreen />;
   if (current.me.state !== 'pending') return <>{children}</>;
   return (
     <View style={styles.fill}>

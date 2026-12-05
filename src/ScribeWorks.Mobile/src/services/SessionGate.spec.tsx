@@ -60,7 +60,10 @@ function mount(
 }
 
 const mockReplace = jest.fn();
-jest.mock('expo-router', () => ({ useRouter: () => ({ replace: mockReplace }) }));
+jest.mock('expo-router', () => ({
+  useRouter: () => ({ replace: mockReplace }),
+  usePathname: () => '/',
+}));
 
 beforeEach(() => mockReplace.mockClear());
 
@@ -161,6 +164,20 @@ describe('gate', () => {
 
     expect(mockReplace).toHaveBeenCalledWith(signedOutHref);
     expect(session.get()).toBeNull();
+  });
+
+  it('a remounted gate navigates once, not once per mount', async () => {
+    const session = createFakeSessionStore(sessionWith(me('approved')));
+    const first = await mount(session, me('approved'));
+    await first.unmount();
+    await mount(session, me('approved'));
+    mockReplace.mockClear();
+
+    await act(async () => {
+      await refreshMe(session, async () => signedOut);
+    });
+
+    expect(mockReplace).toHaveBeenCalledTimes(1);
   });
 
   it('signing out on the phone does not show the notice', async () => {
