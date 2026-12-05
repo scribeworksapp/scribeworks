@@ -100,5 +100,9 @@
       "timeLabel": "00:02:36",
       "text": "Assume shared, three instances behind a load balancer."
     }
-  ]
+  ],
+  "webhooks": {
+    "sendToWebhooks": true,
+    "rows": []
+  }
 }
