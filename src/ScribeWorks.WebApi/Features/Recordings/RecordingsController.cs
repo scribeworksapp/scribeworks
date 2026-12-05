@@ -1,0 +1,52 @@
+using Microsoft.AspNetCore.Mvc;
+using ScribeWorks.WebApi.Features.Recordings.Contracts;
+using ScribeWorks.WebApi.Infrastructure;
+
+namespace ScribeWorks.WebApi.Features.Recordings;
+
+[Route("api/recordings")]
+public class RecordingsController(IRecordingService recordings) : ApiControllerBase
+{
+    private const long MAX_AUDIO_BYTES = 500L * 1024 * 1024;
+
+    [HttpPost]
+    [ProducesResponseType<CreateRecordingResponse>(StatusCodes.Status201Created)]
+    [ProducesResponseType<CreateRecordingResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ErrorResponse>(StatusCodes.Status400BadRequest)]
+    public async Task<ObjectResult> Create(CreateRecordingRequest request) => Reply(await recordings.CreateAsync(request));
+
+    [HttpPut("{id:guid}/audio")]
+    [RequestSizeLimit(MAX_AUDIO_BYTES)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ErrorResponse>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ErrorResponse>(StatusCodes.Status415UnsupportedMediaType)]
+    public Task<NoContentResult> PutAudio(Guid id, CancellationToken cancellationToken)
+        => NoContentAfter(recordings.PutAudioAsync(id, Request.ContentType, Request.Body, cancellationToken));
+
+    [HttpGet]
+    [ProducesResponseType<RecordingsPageView>(StatusCodes.Status200OK)]
+    public Task<RecordingsPageView> List(string? q, string? source) => recordings.ListAsync(q, source);
+
+    [HttpGet("{id:guid}")]
+    [ProducesResponseType<RecordingPageView>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ErrorResponse>(StatusCodes.Status404NotFound)]
+    public Task<RecordingPageView> Get(Guid id) => recordings.GetAsync(id);
+
+    [HttpPatch("{id:guid}")]
+    [ProducesResponseType<RecordingPageView>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ErrorResponse>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ErrorResponse>(StatusCodes.Status404NotFound)]
+    public Task<RecordingPageView> Rename(Guid id, RenameRecordingRequest request) => recordings.RenameAsync(id, request.Title);
+
+    [HttpGet("{id:guid}/audio")]
+    [Produces("audio/mp4", "audio/ogg", "audio/mpeg", "audio/wav")]
+    [ProducesResponseType<FileResult>(StatusCodes.Status200OK)]
+    [ProducesResponseType<FileResult>(StatusCodes.Status206PartialContent)]
+    [ProducesResponseType<ErrorResponse>(StatusCodes.Status404NotFound)]
+    public async Task<PhysicalFileResult> GetAudio(Guid id, int download = 0) => Stream(await recordings.GetAudioAsync(id, download == 1));
+
+    private static ObjectResult Reply(CreateRecordingResult result) => new(result.Response) { StatusCode = result.StatusCode };
+
+    private PhysicalFileResult Stream(AudioFile audio)
+        => PhysicalFile(audio.Path, audio.ContentType, audio.DownloadName, enableRangeProcessing: true);
+}

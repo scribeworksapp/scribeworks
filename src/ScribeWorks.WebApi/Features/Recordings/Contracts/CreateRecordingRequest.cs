@@ -1,16 +1,17 @@
 using System.ComponentModel.DataAnnotations;
+using System.Text.Json.Serialization;
 
 namespace ScribeWorks.WebApi.Features.Recordings.Contracts;
 
 /// <summary>POST /api/recordings (C1). SourceKind is "mic", "file" or "plaud"; R1 maps it to the enum.</summary>
 public record CreateRecordingRequest(
-    [property: Required, AllowedValues("mic", "file", "plaud")] string SourceKind,
-    [property: Required, StringLength(200, MinimumLength = 1)] string SourceName,
-    [property: Required, StringLength(200, MinimumLength = 1)] string ExternalId,
-    [property: Required, StringLength(200, MinimumLength = 1)] string Title,
-    DateTimeOffset RecordedAt,
-    [property: Range(1, long.MaxValue)] long DurationMs,
+    [param: Required, AllowedValues("mic", "file", "plaud")] string SourceKind,
+    [param: Required, StringLength(200, MinimumLength = 1)] string SourceName,
+    [param: Required, StringLength(200, MinimumLength = 1)] string ExternalId,
+    [param: Required, StringLength(200, MinimumLength = 1)] string Title,
+    [property: JsonRequired] DateTimeOffset RecordedAt,
+    [property: JsonRequired] [param: Range(1, long.MaxValue)] long DurationMs,
     string? PhoneName,
     string? Language,
     string? Engine,
-    [property: Required, MaxLength(20_000)] IReadOnlyList<SegmentInput> Segments);
+    [param: Required, MaxLength(20_000)] IReadOnlyList<SegmentInput> Segments);

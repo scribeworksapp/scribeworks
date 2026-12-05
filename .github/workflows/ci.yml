@@ -120,7 +120,7 @@ jobs:
       - run: docker build -t scribe-works src
       - name: container smoke
         run: |
-          docker run -d --name smoke -p 8080:8080 -e SCRIBEWORKS_API_TOKEN=smoke scribe-works
+          docker run -d --name smoke -p 8080:8080 scribe-works
           for i in $(seq 1 60); do curl -sf -m 2 http://127.0.0.1:8080/health && exit 0; sleep 1; done
           docker logs smoke | tail -20
           exit 1
