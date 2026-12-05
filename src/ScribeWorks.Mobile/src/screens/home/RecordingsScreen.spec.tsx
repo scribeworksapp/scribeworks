@@ -3,8 +3,16 @@ import type { NearbyDevice } from '../../core/devices/NearbyDevicesStore';
 import { createFakeNearbyDevicesStore } from '../../core/devices/fakeNearbyDevicesStore';
 import { createFakeRecordingsRepo } from '../../core/recordings/fakeRecordingsRepo';
 import type { NewRecording, RecordingsRepo } from '../../core/recordings/RecordingsRepo';
+import { createFakeDeviceSources } from '../../core/sources/fakeDeviceSources';
+import { checkBluetoothAccess, requestBluetoothAccess } from '../../plaud/ble/bluetoothAccess';
 import { ServicesProvider } from '../../services/ServicesProvider';
 import { RecordingsScreen } from './RecordingsScreen';
+
+jest.mock('../../plaud/ble/bluetoothAccess', () => ({
+  checkBluetoothAccess: jest.fn(async () => ({ granted: true })),
+  requestBluetoothAccess: jest.fn(async () => ({ granted: true })),
+  onBluetoothGranted: jest.fn(() => jest.fn()),
+}));
 
 const mockPush = jest.fn();
 jest.mock('expo-router', () => ({ useRouter: () => ({ push: mockPush }) }));
@@ -37,6 +45,39 @@ async function renderHome(repo: RecordingsRepo, devices: NearbyDevice[] = []) {
     </ServicesProvider>,
   );
 }
+
+describe('home bluetooth card', () => {
+  const plaud = { sourceKind: 'plaud', id: 'p1', name: 'Plaud NOTE' } as const;
+
+  async function renderPaired() {
+    const deviceSources = createFakeDeviceSources();
+    deviceSources.add(plaud);
+    await render(
+      <ServicesProvider overrides={{ repo: createFakeRecordingsRepo(), deviceSources }}>
+        <RecordingsScreen />
+      </ServicesProvider>,
+    );
+  }
+
+  it('asks for Bluetooth from the card and shows the message when denied', async () => {
+    jest.mocked(checkBluetoothAccess).mockResolvedValueOnce({ granted: false, message: 'm' });
+    jest
+      .mocked(requestBluetoothAccess)
+      .mockResolvedValueOnce({ granted: false, message: 'Allow it.' });
+    await renderPaired();
+
+    await fireEvent.press(await screen.findByTestId('bluetooth-card'));
+
+    expect(await screen.findByText('Allow it.')).toBeOnTheScreen();
+  });
+
+  it('has no card when Bluetooth is allowed', async () => {
+    await renderPaired();
+    await waitFor(() => expect(checkBluetoothAccess).toHaveBeenCalled());
+
+    expect(screen.queryByTestId('bluetooth-card')).toBeNull();
+  });
+});
 
 describe('home', () => {
   beforeEach(() => mockPush.mockClear());
