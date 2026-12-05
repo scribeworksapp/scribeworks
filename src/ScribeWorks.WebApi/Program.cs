@@ -6,6 +6,7 @@ using Microsoft.EntityFrameworkCore;
 using ScribeWorks.WebApi;
 using ScribeWorks.WebApi.Data;
 using ScribeWorks.WebApi.Features.Live;
+using ScribeWorks.WebApi.Features.Live.Access;
 using ScribeWorks.WebApi.Infrastructure.Identity;
 using Serilog;
 
@@ -64,6 +65,7 @@ using (var scope = app.Services.CreateScope())
 app.UseStaticFiles();
 app.UseWebSockets();
 app.UseRouting();
+app.UseMiddleware<HubOriginGuard>();
 app.UseScribeWorksAuth();
 
 // The Docker build stamps the commit into the informational version
