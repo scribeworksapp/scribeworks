@@ -29,6 +29,29 @@ for (const scheme of ['light', 'dark'] as const) {
   });
 }
 
+test('recording: details show Copied and Transcribed only when present', async ({
+  mount,
+  page,
+}) => {
+  await page.route(`**/api/recordings/${id}`, (r) => r.fulfill({ json: golden }));
+  const component = await mount(<RecordingPageStory />, route);
+  const details = component.getByLabel('Details');
+  await expect(details).toContainText('Copied');
+  await expect(details).toContainText(golden.copiedLabel!);
+  await expect(details).toContainText('Transcribed');
+  await expect(details).toContainText(golden.transcribedLabel!);
+});
+
+test('recording: details omit Copied and Transcribed when absent', async ({ mount, page }) => {
+  const bare = { ...golden, copiedLabel: null, transcribedLabel: null };
+  await page.route(`**/api/recordings/${id}`, (r) => r.fulfill({ json: bare }));
+  const component = await mount(<RecordingPageStory />, route);
+  const details = component.getByLabel('Details');
+  await expect(details).toContainText('Uploaded');
+  await expect(details).not.toContainText('Copied');
+  await expect(details).not.toContainText('Transcribed');
+});
+
 test('recording: click line seeks audio', async ({ mount, page }) => {
   await page.route(`**/api/recordings/${id}`, (r) => r.fulfill({ json: golden }));
   const component = await mount(<RecordingPageStory />, route);

@@ -61,6 +61,8 @@ public class RecordingService(AppDbContext db, ICurrentUser currentUser, IBlobSt
             Engine = request.Engine,
             Words = RecordingLabels.Words(request.Segments.Select(s => s.Text)),
             UploadedAt = clock.GetUtcNow(),
+            CopiedAt = request.CopiedAt,
+            TranscribedAt = request.TranscribedAt,
         };
         db.Recordings.Add(recording);
         db.RecordingSegments.AddRange(request.Segments.Select((s, index) => new RecordingSegment
@@ -117,13 +119,15 @@ public class RecordingService(AppDbContext db, ICurrentUser currentUser, IBlobSt
             filtered = filtered.Where(r => EF.Functions.Like(r.Title, $"%{EscapeLike(needle)}%", "\\"));
         }
 
-        var rows = (await filtered.OrderByDescending(r => r.RecordedAt).ToListAsync()).Select(RowOf).ToList();
+        var recordings = await filtered.OrderByDescending(r => r.RecordedAt).ToListAsync();
+        var rows = recordings.Select(RowOf).ToList();
+        var totalDurationMs = recordings.Sum(r => r.DurationMs);
         var counts = await mine.GroupBy(r => r.SourceKind).Select(g => new { Kind = g.Key, Count = g.Count() }).ToListAsync();
         var sources = counts
             .OrderByDescending(g => g.Count).ThenBy(g => g.Kind)
             .Select(g => new SourceCount(RecordingLabels.Kind(g.Kind), RecordingLabels.Source(g.Kind), g.Count))
             .ToList();
-        return new RecordingsPageView(rows, sources, rows.Count, counts.Count == 0);
+        return new RecordingsPageView(rows, sources, rows.Count, totalDurationMs, counts.Count == 0);
     }
 
     public async Task<RecordingPageView> GetAsync(Guid id) => await PageOfAsync(await FindAsync(id, track: false));
@@ -184,6 +188,8 @@ public class RecordingService(AppDbContext db, ICurrentUser currentUser, IBlobSt
             RecordingLabels.Source(r.SourceKind),
             RecordingLabels.Moment(r.RecordedAt, r.RecordedOffset),
             RecordingLabels.Moment(r.UploadedAt, r.RecordedOffset),
+            RecordingLabels.Stamp(r.CopiedAt, r.RecordedOffset, r.PhoneName, "· "),
+            RecordingLabels.Stamp(r.TranscribedAt, r.RecordedOffset, r.PhoneName, "· on "),
             RecordingLabels.Length(r.DurationMs),
             r.Words,
             r.PhoneName,
@@ -191,7 +197,7 @@ public class RecordingService(AppDbContext db, ICurrentUser currentUser, IBlobSt
             r.Language,
             hasAudio ? $"/api/recordings/{r.Id}/audio" : null,
             hasAudio ? RecordingLabels.Audio(r.AudioContentType!, r.AudioBytes ?? 0) : null,
-            segments.Select(s => new SegmentView((int)s.StartMs, RecordingLabels.Time(s.StartMs), s.Text)).ToList());
+            segments.Select(s => new SegmentView((int)s.StartMs, RecordingLabels.Clock(s.StartMs), s.Text)).ToList());
     }
 
     private static RecordingRow RowOf(Recording r) => new(
