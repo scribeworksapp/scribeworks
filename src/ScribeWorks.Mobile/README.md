@@ -49,23 +49,6 @@ The tabs are Recordings, Sources and Settings; everything else opens above them.
 | P8 Plaud device     | `app/plaud/[id].tsx`      | `src/screens/plaud/PlaudDeviceScreen.tsx`                                              |
 | P9 Shared file      | `app/shared.tsx`          | `src/screens/shared/SharedScreen.tsx`                                                  |
 
-## Screens and routes
-
-The tabs are Recordings, Sources and Settings; everything else opens above them. Colours come from `useTheme()`
-(`src/theme/`), which follows the system light or dark setting.
-
-| Screen              | Route file                | Screen component                                                                       |
-| ------------------- | ------------------------- | -------------------------------------------------------------------------------------- |
-| P1 Sign in          | `app/sign-in.tsx`         | `src/screens/auth/SignInScreen.tsx`                                                    |
-| P2 Recordings (tab) | `app/(tabs)/index.tsx`    | `src/screens/recordings/RecordingsScreen.tsx`                                          |
-| P3 Record           | `app/record.tsx`          | `src/screens/record/RecordScreen.tsx`                                                  |
-| P4 Recording        | `app/recording/[id].tsx`  | `src/screens/recordings/RecordingScreen.tsx`                                           |
-| P5 Sources (tab)    | `app/(tabs)/sources.tsx`  | `src/screens/sources/SourcesScreen.tsx`                                                |
-| P6 Settings (tab)   | `app/(tabs)/settings.tsx` | `src/screens/settings/SettingsScreen.tsx` (Account, Transcription and Upload sections) |
-| P7 Plaud connect    | `app/plaud/connect.tsx`   | `src/screens/plaud/PlaudConnectScreen.tsx`                                             |
-| P8 Plaud device     | `app/plaud/[id].tsx`      | `src/screens/plaud/PlaudDeviceScreen.tsx`                                              |
-| P9 Shared file      | `app/shared.tsx`          | `src/screens/shared/SharedScreen.tsx`                                                  |
-
 ## Expo project
 
 `app.json` has no `owner` or `extra.eas.projectId` yet. `eas init` writes both, as part of the one-time setup in
