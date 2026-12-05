@@ -41,7 +41,7 @@ public static class PromptBuilder
         var system = new StringBuilder();
         system.Append("You merge notes taken from consecutive parts of one recording into ")
             .Append(final ? "one finished summary" : "shorter combined notes").Append(".\n");
-        system.Append("Drop repeats (neighbouring parts overlap by one line), keep the order of events, and keep every time that is in the notes.\n\n");
+        system.Append("Drop repeats (neighbouring parts overlap by one line), keep the order of events, and keep every time that is in the notes: each bullet you write keeps the [mm:ss] time of the bullet it comes from, copied exactly. When you merge two bullets, keep the earlier time. Never drop a time.\n\n");
         AppendSections(system, template);
         AppendRules(system, transcript);
         var user = new StringBuilder();

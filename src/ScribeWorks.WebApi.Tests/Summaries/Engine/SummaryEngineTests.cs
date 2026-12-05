@@ -75,4 +75,44 @@ public class SummaryEngineTests
         thrown.Failure.Kind.ShouldBe(LlmFailureKind.TimedOut);
         thrown.Message.ShouldStartWith("Part 2 of ");
     }
+
+    [Test]
+    public async Task Summarise_WhenPartNotesCarryTimes_ShouldKeepThemThroughCombine()
+    {
+        var transcript = EngineFixtures.Transcript(120);
+        var parts = TranscriptSplitter.Split(transcript.Segments, TokenEstimate.PartBudgetTokens(8192));
+        var client = new ScriptedLlmClient((messages, n) => n <= parts.Count
+            ? $"## Key points\n- Part {n} point [{n:00}:05]\n"
+            : "## Overview\nA long talk.\n## Key points\n" + string.Join("", Enumerable.Range(1, parts.Count).Select(i => $"- Part {i} point [{i:00}:05]\n")));
+
+        var result = await new SummaryEngine(client).SummariseAsync(
+            EngineFixtures.Meeting, transcript, EngineFixtures.Endpoint(8192), [], new EngineFixtures.Recorder(), CancellationToken.None);
+
+        var combine = client.Calls[^1];
+        combine[0].Content.ShouldContain("Never drop a time");
+        combine[1].Content.ShouldContain("- Part 1 point [01:05]");
+        result.Markdown.ShouldContain("- Part 1 point [01:05]");
+        result.Markdown.ShouldContain($"- Part {parts.Count} point [{parts.Count:00}:05]");
+    }
+
+    [Test]
+    public async Task Summarise_WhenCombineReplyHasNoTimes_ShouldGiveBulletsTheirSegmentTime()
+    {
+        var segments = new[]
+        {
+            new TranscriptSegment(0, 0, 60_000, new string('x', 6000) + " the harbour flat keys"),
+            new TranscriptSegment(1, 60_000, 120_000, new string('y', 6000) + " plumber coming thursday"),
+            new TranscriptSegment(2, 120_000, 180_000, new string('z', 6000) + " measure the back room"),
+        };
+        var transcript = new TranscriptInput("Notes", "en", 180_000, segments);
+        var client = new ScriptedLlmClient((messages, _) => "## Key points\n- The plumber is coming on Thursday\n- Measure the back room\n- Something unrelated about budgets\n");
+
+        var result = await new SummaryEngine(client).SummariseAsync(
+            EngineFixtures.Meeting, transcript, EngineFixtures.Endpoint(4096), [], new EngineFixtures.Recorder(), CancellationToken.None);
+
+        result.Parts.ShouldBeGreaterThan(1);
+        result.Markdown.ShouldContain("- The plumber is coming on Thursday [01:00]");
+        result.Markdown.ShouldContain("- Measure the back room [02:00]");
+        result.Markdown.ShouldContain("- Something unrelated about budgets\n");
+    }
 }
