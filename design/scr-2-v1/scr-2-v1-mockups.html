@@ -1,0 +1,974 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ScribeWorks · SCR-2 v1 mockups</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<style>
+*, *::before, *::after { box-sizing: border-box; }
+:where(.grid, .row, .phones, .webs, .qs, .flex) > * { min-width: 0; }
+:where(p, h1, h2, h3, li, td, th, label) { overflow-wrap: anywhere; }
+
+/* ---------- review chrome (neutral, not the product) ---------- */
+html { background: #f3f3f1; }
+body { margin: 0; font: 14px/1.5 Inter, system-ui, sans-serif; color: #1c1c1a; }
+main { max-width: 1440px; margin: 0 auto; padding: 28px 24px 120px; display: grid; gap: 44px; }
+h1 { margin: 0; font-size: 26px; font-weight: 700; letter-spacing: -0.01em; }
+h2 { margin: 0 0 4px; font-size: 19px; font-weight: 650; }
+h3 { margin: 0; font-size: 15px; font-weight: 650; }
+p { margin: 0; }
+.muted { color: #5f5f5a; } .sm { font-size: 12.5px; }
+code { font: 12px ui-monospace, SFMono-Regular, monospace; background: #e7e7e3; padding: 1px 5px; border-radius: 4px; }
+.card { background: #fff; border: 1px solid #e0e0db; border-radius: 12px; padding: 18px; }
+.lead { display: grid; gap: 10px; max-width: 900px; }
+.lead ul { margin: 0; padding-left: 18px; display: grid; gap: 3px; }
+.controls { position: sticky; top: 0; z-index: 20; background: rgba(243,243,241,.94); backdrop-filter: blur(6px); border-bottom: 1px solid #e0e0db; margin: 0 -24px; padding: 10px 24px; display: flex; gap: 18px; flex-wrap: wrap; align-items: center; }
+.seg { display: inline-flex; border: 1px solid #d4d4ce; border-radius: 9px; overflow: hidden; background: #fff; }
+.seg label { display: inline-flex; align-items: center; gap: 6px; padding: 6px 11px; font-size: 13px; cursor: pointer; border-right: 1px solid #e6e6e1; }
+.seg label:last-child { border-right: 0; }
+.seg input { position: absolute; opacity: 0; pointer-events: none; }
+.seg label:has(input:checked) { background: #1c1c1a; color: #fff; }
+.ctl { display: flex; gap: 8px; align-items: center; }
+.ctl > span { font-size: 12px; color: #5f5f5a; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
+.jump { display: flex; gap: 12px; font-size: 13px; flex-wrap: wrap; }
+.jump a { color: #3a3a36; text-decoration: none; border-bottom: 1px dotted #9a9a94; }
+.sec-hd { display: grid; gap: 4px; margin-bottom: 16px; max-width: 900px; }
+.qref { display: inline-block; font: 600 11px Inter, sans-serif; background: #1c1c1a; color: #fff; border-radius: 999px; padding: 1px 7px; margin-left: 4px; vertical-align: 1px; text-decoration: none; }
+.cap { display: grid; gap: 3px; max-width: 360px; }
+.cap h3 { font-size: 14px; }
+.cap p { font-size: 12.5px; color: #5f5f5a; }
+
+/* ---------- product tokens (design/brand/tokens.css, SCR-13) ---------- */
+.app {
+  --ground: #faf7f2; --panel: #ffffff; --edge: #e8e1d6; --edge-strong: #d6ccbe;
+  --ink: #1d1a17; --ink-dim: #2f2a26; --ink-muted: #6b635a; --ink-faint: #756d64;
+  --signal: #c8401e; --signal-ink: #ffffff; --signal-text: #b23517; --signal-soft: #fbe7df;
+  --danger: #a3123a; --danger-soft: #fbe4ea; --ok: #18794e; --ok-soft: #e3f4ea;
+  --info: #2f5d8a; --info-soft: #e4edf6; --wait: #8a6100; --wait-soft: #f8efd6;
+  font: 14px/1.45 ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  background: var(--ground); color: var(--ink-dim);
+}
+body.dark .app {
+  --ground: #151210; --panel: #1e1a17; --edge: #2f2925; --edge-strong: #3d3530;
+  --ink: #f3eee7; --ink-dim: #e2dbd2; --ink-muted: #a89f95; --ink-faint: #968d83;
+  --signal: #f0643f; --signal-ink: #1a0d08; --signal-text: #f47a58; --signal-soft: #3a211a;
+  --danger: #ff7a98; --danger-soft: #3d1a24; --ok: #4cc38a; --ok-soft: #15302a;
+  --info: #8bb8e8; --info-soft: #1b2733; --wait: #e0b24f; --wait-soft: #2f2715;
+  color-scheme: dark;
+}
+.app .lt { display: inline; } .app .dk { display: none; }
+body.dark .app .lt { display: none; } body.dark .app .dk { display: inline; }
+.app .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-variant-numeric: tabular-nums; }
+.app .num { font-variant-numeric: tabular-nums; }
+.app svg.i { width: 18px; height: 18px; flex: none; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.app svg.i.s { width: 14px; height: 14px; }
+.app svg.i.l { width: 22px; height: 22px; }
+
+/* pills */
+.pill { display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; font-weight: 600; padding: 2px 8px; border-radius: 999px; white-space: nowrap; line-height: 1.5; }
+.p-ok { background: var(--ok-soft); color: var(--ok); }
+.p-run { background: var(--info-soft); color: var(--info); }
+.p-wait { background: var(--wait-soft); color: var(--wait); }
+.p-bad { background: var(--danger-soft); color: var(--danger); }
+.p-dev { background: transparent; color: var(--ink-muted); border: 1px solid var(--edge-strong); }
+.p-rec { background: var(--signal-soft); color: var(--signal-text); }
+.src { display: inline-flex; align-items: center; gap: 5px; color: var(--ink-muted); white-space: nowrap; }
+.bar { height: 4px; border-radius: 4px; background: var(--edge); overflow: hidden; }
+.bar > i { display: block; height: 100%; background: var(--info); border-radius: 4px; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; border-radius: 10px; padding: 9px 14px; font: 600 14px/1.2 inherit; font-family: inherit; border: 1px solid transparent; white-space: nowrap; }
+.btn-p { background: var(--signal); color: var(--signal-ink); }
+.btn-g { background: transparent; color: var(--ink-muted); border-color: var(--edge-strong); }
+.btn-d { background: transparent; color: var(--danger); border-color: var(--danger); }
+.btn-sm { padding: 5px 10px; font-size: 12.5px; border-radius: 8px; }
+.lnk { color: var(--signal-text); font-weight: 600; }
+.tog { width: 38px; height: 22px; border-radius: 999px; background: var(--edge-strong); position: relative; flex: none; }
+.tog::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: var(--panel); box-shadow: 0 1px 2px rgba(0,0,0,.25); }
+.tog.on { background: var(--ok); } .tog.on::after { left: 19px; }
+
+/* ---------- phone frame ---------- */
+.phones { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 30px 22px; }
+.ph-wrap { display: grid; gap: 10px; justify-items: center; align-content: start; }
+.ph-wrap .cap { justify-self: stretch; }
+.phone { width: 340px; height: 712px; border-radius: 38px; border: 9px solid #121212; background: #121212; box-shadow: 0 10px 30px rgba(0,0,0,.14); overflow: hidden; position: relative; }
+.phone .app { height: 100%; border-radius: 29px; overflow: hidden; display: flex; flex-direction: column; }
+.sb { height: 30px; flex: none; display: flex; justify-content: space-between; align-items: center; padding: 0 22px; font-size: 12px; font-weight: 600; color: var(--ink); }
+.sb b { width: 70px; height: 18px; border-radius: 10px; background: #121212; }
+.ab { flex: none; display: flex; align-items: center; gap: 10px; padding: 6px 16px 10px; }
+.ab h1 { font-size: 22px; font-weight: 700; color: var(--ink); margin: 0; flex: 1; letter-spacing: -0.01em; }
+.ab .ico { color: var(--ink-muted); display: inline-flex; padding: 4px; }
+.ab.back h1 { font-size: 17px; font-weight: 650; }
+.body { flex: 1; overflow: hidden; padding: 0 16px 12px; display: flex; flex-direction: column; gap: 10px; }
+.tb { flex: none; display: grid; grid-template-columns: repeat(3, 1fr); border-top: 1px solid var(--edge); background: var(--panel); padding: 7px 0 16px; }
+.tb span { display: grid; justify-items: center; gap: 2px; font-size: 10.5px; color: var(--ink-faint); font-weight: 600; }
+.tb span.on { color: var(--ink); }
+.chips { display: flex; gap: 6px; overflow: hidden; flex: none; }
+.chip { font-size: 12.5px; font-weight: 600; padding: 5px 11px; border-radius: 999px; border: 1px solid var(--edge-strong); color: var(--ink-muted); white-space: nowrap; display: inline-flex; gap: 5px; align-items: center; }
+.chip.on { background: var(--ink); color: var(--ground); border-color: var(--ink); }
+.chip i { font-style: normal; opacity: .7; font-weight: 500; }
+.dev { flex: none; background: var(--panel); border: 1px solid var(--edge); border-radius: 12px; padding: 10px 12px; display: grid; grid-template-columns: auto minmax(0,1fr) auto; gap: 4px 10px; align-items: center; }
+.dev .di { width: 34px; height: 34px; border-radius: 9px; background: var(--ground); border: 1px solid var(--edge); display: grid; place-items: center; color: var(--ink-muted); grid-row: span 2; }
+.dev b { color: var(--ink); font-size: 13.5px; }
+.dev .sm2 { font-size: 12px; color: var(--ink-muted); }
+.dev .bar { grid-column: 2 / 4; }
+.list { background: var(--panel); border: 1px solid var(--edge); border-radius: 12px; overflow: hidden; flex: none; }
+.row { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 3px 10px; padding: 9px 12px; border-top: 1px solid var(--edge); align-items: center; }
+.row:first-child { border-top: 0; }
+.row .t { color: var(--ink); font-weight: 600; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.row .m { font-size: 12px; color: var(--ink-muted); display: flex; gap: 6px; align-items: center; white-space: nowrap; overflow: hidden; }
+.row .m .dotsep::before { content: "·"; margin-right: 6px; }
+.row .bar { grid-column: 1 / 3; margin-top: 2px; }
+.row.sel { background: var(--signal-soft); }
+.fab { position: absolute; right: 18px; bottom: 78px; display: flex; gap: 10px; align-items: center; }
+.fab .rec { width: 62px; height: 62px; border-radius: 50%; background: var(--signal); color: var(--signal-ink); display: grid; place-items: center; box-shadow: 0 6px 16px rgba(200,64,30,.35); }
+.fab .rec span { width: 20px; height: 20px; border-radius: 50%; background: var(--signal-ink); }
+.fab .imp { height: 42px; border-radius: 21px; padding: 0 14px; background: var(--panel); border: 1px solid var(--edge-strong); color: var(--ink-dim); display: inline-flex; align-items: center; gap: 6px; font-weight: 600; font-size: 13px; box-shadow: 0 3px 10px rgba(0,0,0,.08); }
+.grp { font-size: 11.5px; font-weight: 700; color: var(--ink-faint); text-transform: uppercase; letter-spacing: .05em; margin: 4px 2px -4px; flex: none; }
+.set { background: var(--panel); border: 1px solid var(--edge); border-radius: 12px; overflow: hidden; flex: none; }
+.set > div { display: grid; grid-template-columns: auto minmax(0,1fr) auto; gap: 1px 12px; align-items: center; padding: 10px 12px; border-top: 1px solid var(--edge); }
+.set > div:first-child { border-top: 0; }
+.set .k { color: var(--ink); font-weight: 600; font-size: 14px; }
+.set .v { font-size: 12px; color: var(--ink-muted); grid-column: 2; }
+.set .ic { color: var(--ink-muted); grid-row: span 2; display: inline-flex; }
+.set .r { grid-row: span 2; grid-column: 3; color: var(--ink-faint); display: inline-flex; align-items: center; gap: 4px; font-size: 13px; }
+.set > div.noic { grid-template-columns: minmax(0,1fr) auto; }
+.set > div.noic .v { grid-column: 1; }
+.set > div.noic .r { grid-column: 2; }
+.set > div.off { opacity: .55; }
+.note { font-size: 12px; color: var(--ink-muted); padding: 0 2px; flex: none; }
+.warn { flex: none; border-radius: 12px; padding: 10px 12px; background: var(--danger-soft); color: var(--danger); font-size: 12.5px; display: grid; grid-template-columns: auto minmax(0,1fr); gap: 2px 8px; }
+.warn b { font-size: 13px; }
+.okbox { flex: none; border-radius: 12px; padding: 10px 12px; background: var(--ok-soft); color: var(--ok); font-size: 12.5px; display: grid; grid-template-columns: auto minmax(0,1fr); gap: 2px 8px; }
+.okbox b { font-size: 13px; }
+.steps { display: grid; gap: 0; flex: none; }
+.step { display: grid; grid-template-columns: 26px minmax(0,1fr); gap: 2px 10px; padding-bottom: 12px; position: relative; }
+.step .n { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 700; border: 1.5px solid var(--edge-strong); color: var(--ink-muted); background: var(--ground); position: relative; z-index: 1; }
+.step.done .n { background: var(--ok); border-color: var(--ok); color: var(--panel); }
+.step.cur .n { border-color: var(--ink); color: var(--ink); }
+.step::before { content: ""; position: absolute; left: 12px; top: 24px; bottom: 0; border-left: 1.5px solid var(--edge-strong); }
+.step:last-child::before { display: none; }
+.step .h { color: var(--ink); font-weight: 650; font-size: 14px; padding-top: 2px; }
+.step .d { grid-column: 2; font-size: 12.5px; color: var(--ink-muted); display: grid; gap: 8px; }
+.field { background: var(--panel); border: 1px solid var(--edge-strong); border-radius: 10px; padding: 10px 12px; color: var(--ink); font-size: 14px; display: flex; gap: 8px; align-items: center; }
+.field.ph { color: var(--ink-faint); }
+.label { font-size: 12px; font-weight: 600; color: var(--ink-muted); margin-bottom: -4px; }
+
+/* recording screen */
+.recbody { flex: 1; display: grid; grid-template-rows: auto auto 1fr auto auto; gap: 14px; padding: 6px 20px 22px; text-align: center; }
+.recstate { display: inline-flex; gap: 7px; align-items: center; justify-content: center; color: var(--signal-text); font-weight: 700; font-size: 13px; text-transform: uppercase; letter-spacing: .06em; }
+.recstate i { width: 10px; height: 10px; border-radius: 50%; background: var(--signal); animation: blink 1.2s infinite; }
+@keyframes blink { 50% { opacity: .25; } }
+.timer { font-size: 54px; font-weight: 300; color: var(--ink); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.wave { align-self: center; }
+.recctl { display: flex; justify-content: center; align-items: center; gap: 34px; }
+.recctl .stop { width: 76px; height: 76px; border-radius: 50%; background: var(--signal); display: grid; place-items: center; }
+.recctl .stop span { width: 26px; height: 26px; border-radius: 6px; background: var(--signal-ink); }
+.recctl .side { width: 52px; height: 52px; border-radius: 50%; border: 1px solid var(--edge-strong); display: grid; place-items: center; color: var(--ink-muted); }
+.recctl small { display: block; font-size: 11px; color: var(--ink-muted); margin-top: 4px; }
+
+/* phone detail */
+.player { flex: none; background: var(--panel); border: 1px solid var(--edge); border-radius: 12px; padding: 10px 12px; display: grid; grid-template-columns: auto minmax(0,1fr); gap: 4px 12px; align-items: center; }
+.player .pb { width: 38px; height: 38px; border-radius: 50%; background: var(--ink); color: var(--ground); display: grid; place-items: center; grid-row: span 2; }
+.scrub { height: 4px; border-radius: 4px; background: var(--edge); position: relative; }
+.scrub i { position: absolute; left: 0; top: 0; bottom: 0; width: 28%; background: var(--ink); border-radius: 4px; }
+.scrub b { position: absolute; left: 28%; top: 50%; width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 50%; background: var(--ink); }
+.ptime { display: flex; justify-content: space-between; font-size: 11.5px; color: var(--ink-muted); font-variant-numeric: tabular-nums; }
+.tx { flex: 1; overflow: hidden; display: grid; align-content: start; gap: 1px; }
+.seg-l { display: grid; grid-template-columns: 52px minmax(0,1fr); gap: 8px; padding: 6px 8px; border-radius: 8px; font-size: 14px; color: var(--ink-dim); }
+.seg-l .ts { font-size: 11.5px; color: var(--ink-faint); padding-top: 2px; font-family: ui-monospace, SFMono-Regular, monospace; }
+.seg-l.cur { background: var(--signal-soft); color: var(--ink); }
+.seg-l.cur .ts { color: var(--signal-text); font-weight: 600; }
+
+/* ---------- web frame ---------- */
+.webs { display: grid; gap: 34px; }
+.web-wrap { display: grid; gap: 10px; }
+.browser { border-radius: 12px; overflow: hidden; border: 1px solid #cfcfc9; box-shadow: 0 10px 30px rgba(0,0,0,.10); background: #e9e9e5; }
+.bchrome { display: flex; align-items: center; gap: 12px; padding: 8px 12px; background: #e9e9e5; border-bottom: 1px solid #d6d6d0; }
+.bchrome .dots { display: flex; gap: 6px; } .bchrome .dots i { width: 11px; height: 11px; border-radius: 50%; background: #c9c9c3; display: block; }
+.bchrome .url { flex: 1; max-width: 560px; background: #fff; border-radius: 7px; padding: 4px 12px; font-size: 12px; color: #5f5f5a; font-family: ui-monospace, monospace; }
+body.dark .browser, body.dark .bchrome { background: #2a2a28; border-color: #3a3a37; }
+body.dark .bchrome .url { background: #1b1b1a; color: #a8a8a2; }
+.browser .app { height: 760px; overflow: hidden; display: flex; flex-direction: column; }
+.browser .app.short { height: 600px; }
+.wh { flex: none; border-bottom: 1px solid var(--edge); background: var(--panel); }
+.wh .in { max-width: 1240px; margin: 0 auto; display: flex; align-items: center; gap: 26px; padding: 10px 24px; }
+.wh img { height: 24px; width: auto; }
+.wh nav { display: flex; gap: 4px; flex: 1; }
+.wh nav span { font-size: 13.5px; font-weight: 600; color: var(--ink-muted); padding: 6px 10px; border-radius: 8px; }
+.wh nav span.on { color: var(--ink); background: var(--ground); }
+.wh .who { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--ink-muted); }
+.av { width: 28px; height: 28px; border-radius: 50%; background: var(--signal-soft); color: var(--signal-text); display: grid; place-items: center; font-size: 12px; font-weight: 700; }
+.wm { flex: 1; overflow: hidden; }
+.wm .in { max-width: 1240px; margin: 0 auto; padding: 22px 24px; display: grid; gap: 14px; }
+.ptitle { display: flex; align-items: baseline; gap: 12px; }
+.ptitle h2 { font-size: 24px; font-weight: 700; color: var(--ink); margin: 0; letter-spacing: -0.01em; }
+.ptitle span { color: var(--ink-faint); font-size: 13px; }
+.toolbar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.search { display: flex; align-items: center; gap: 8px; background: var(--panel); border: 1px solid var(--edge-strong); border-radius: 9px; padding: 6px 10px; width: 300px; color: var(--ink-faint); font-size: 13.5px; }
+.wseg { display: inline-flex; border: 1px solid var(--edge-strong); border-radius: 9px; overflow: hidden; background: var(--panel); }
+.wseg span { font-size: 12.5px; font-weight: 600; padding: 6px 11px; color: var(--ink-muted); border-right: 1px solid var(--edge); display: inline-flex; gap: 6px; align-items: center; white-space: nowrap; }
+.wseg span:last-child { border-right: 0; }
+.wseg span.on { background: var(--ink); color: var(--ground); }
+.wseg span i { font-style: normal; opacity: .65; font-weight: 500; }
+.tbl { background: var(--panel); border: 1px solid var(--edge); border-radius: 10px; overflow: hidden; }
+.tbl table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.tbl th { text-align: left; font-size: 11.5px; font-weight: 600; color: var(--ink-faint); text-transform: uppercase; letter-spacing: .04em; padding: 8px 12px; border-bottom: 1px solid var(--edge); background: var(--ground); white-space: nowrap; }
+.tbl td { padding: 0 12px; height: 34px; border-top: 1px solid var(--edge); color: var(--ink-dim); white-space: nowrap; }
+.tbl tr:first-child td { border-top: 0; }
+.tbl td.tt { color: var(--ink); font-weight: 600; max-width: 420px; overflow: hidden; text-overflow: ellipsis; }
+.tbl td.tt.def { color: var(--ink-muted); font-weight: 500; font-style: italic; }
+.tbl td.r, .tbl th.r { text-align: right; }
+.tbl tr.hover td { background: var(--ground); }
+.tbl td .mono { font-size: 12.5px; }
+.tfoot { display: flex; justify-content: space-between; font-size: 12.5px; color: var(--ink-faint); }
+
+/* web recording page */
+.crumb { font-size: 13px; color: var(--ink-muted); display: flex; gap: 6px; align-items: center; }
+.crumb .lnk { font-weight: 600; }
+.rhead { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 6px 20px; align-items: start; }
+.rhead h2 { font-size: 24px; font-weight: 700; color: var(--ink); margin: 0; letter-spacing: -0.01em; display: flex; gap: 8px; align-items: center; }
+.rhead h2 svg { color: var(--ink-faint); }
+.rmeta { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; font-size: 13px; color: var(--ink-muted); }
+.ractions { display: flex; gap: 8px; grid-row: span 2; }
+.wplayer { position: relative; background: var(--panel); border: 1px solid var(--edge); border-radius: 12px; padding: 10px 14px; display: grid; grid-template-columns: auto auto minmax(0,1fr) auto auto; gap: 14px; align-items: center; }
+.wplayer .pb { width: 38px; height: 38px; border-radius: 50%; background: var(--ink); color: var(--ground); display: grid; place-items: center; }
+.wplayer .skip { color: var(--ink-muted); display: inline-flex; }
+.wplayer .tm { font-size: 12.5px; color: var(--ink-muted); font-variant-numeric: tabular-nums; font-family: ui-monospace, monospace; }
+.wplayer .spd { font-size: 12px; font-weight: 700; color: var(--ink-muted); border: 1px solid var(--edge-strong); border-radius: 6px; padding: 2px 7px; }
+.wform { display: block; width: 100%; height: 40px; }
+.rgrid { display: grid; grid-template-columns: minmax(0,1fr) 290px; gap: 18px; align-items: start; }
+.wtx { background: var(--panel); border: 1px solid var(--edge); border-radius: 12px; padding: 8px; display: grid; gap: 1px; }
+.wtx .tsrch { display: flex; justify-content: space-between; align-items: center; padding: 4px 8px 8px; border-bottom: 1px solid var(--edge); margin-bottom: 4px; font-size: 12.5px; color: var(--ink-faint); }
+.wtx .tsrch .search { width: 240px; padding: 4px 9px; font-size: 12.5px; }
+.wseg-l { display: grid; grid-template-columns: 76px minmax(0,1fr); gap: 10px; padding: 6px 10px; border-radius: 8px; font-size: 14.5px; line-height: 1.55; color: var(--ink-dim); cursor: pointer; }
+.wseg-l:hover { background: var(--ground); }
+.wseg-l .ts { font-size: 12px; color: var(--ink-faint); padding-top: 3px; font-family: ui-monospace, SFMono-Regular, monospace; }
+.wseg-l:hover .ts { color: var(--signal-text); text-decoration: underline; }
+.wseg-l.cur { background: var(--signal-soft); color: var(--ink); }
+.wseg-l.cur .ts { color: var(--signal-text); font-weight: 600; }
+.side { display: grid; gap: 12px; }
+.dl { background: var(--panel); border: 1px solid var(--edge); border-radius: 12px; padding: 12px 14px; display: grid; gap: 7px; }
+.dl h4 { margin: 0 0 2px; font-size: 11.5px; text-transform: uppercase; letter-spacing: .05em; color: var(--ink-faint); font-weight: 700; }
+.dl div { display: grid; grid-template-columns: 96px minmax(0,1fr); gap: 8px; font-size: 12.5px; }
+.dl div span:first-child { color: var(--ink-faint); }
+.dl div span:last-child { color: var(--ink-dim); }
+.dl .mono { font-size: 12px; }
+
+/* web sign-in / empty */
+.center { flex: 1; display: grid; place-items: center; padding: 24px; }
+.signin { width: 380px; background: var(--panel); border: 1px solid var(--edge); border-radius: 16px; padding: 30px 28px; display: grid; gap: 16px; justify-items: center; text-align: center; }
+.signin img.lock { height: 30px; width: auto; }
+.signin p { color: var(--ink-muted); font-size: 13.5px; }
+.signin .btn { width: 100%; padding: 11px 14px; }
+.gdot { width: 18px; height: 18px; border-radius: 50%; background: conic-gradient(#ea4335 0 25%, #fbbc05 0 50%, #34a853 0 75%, #4285f4 0); display: inline-block; }
+.empty { width: 640px; display: grid; grid-template-columns: minmax(0,1fr) 170px; gap: 26px; background: var(--panel); border: 1px solid var(--edge); border-radius: 16px; padding: 28px; }
+.empty h3 { color: var(--ink); font-size: 19px; margin: 0 0 6px; }
+.empty ol { margin: 10px 0 0; padding-left: 20px; display: grid; gap: 7px; color: var(--ink-dim); font-size: 13.5px; }
+.qr { width: 170px; height: 170px; border-radius: 10px; border: 1px solid var(--edge); background: #fff; padding: 10px; }
+.storebtns { display: flex; gap: 8px; margin-top: 14px; }
+
+/* web settings */
+.sgrid { display: grid; grid-template-columns: 200px minmax(0,1fr); gap: 24px; }
+.snav { display: grid; gap: 2px; align-content: start; }
+.snav span { font-size: 13.5px; font-weight: 600; color: var(--ink-muted); padding: 7px 10px; border-radius: 8px; }
+.snav span.on { color: var(--ink); background: var(--panel); border: 1px solid var(--edge); }
+.spanel { background: var(--panel); border: 1px solid var(--edge); border-radius: 12px; padding: 16px 18px; display: grid; gap: 10px; }
+.spanel h3 { color: var(--ink); font-size: 15px; margin: 0; }
+.spanel p { font-size: 13px; color: var(--ink-muted); }
+
+/* ---------- pipeline diagram + states ---------- */
+.diag { background: #fff; border: 1px solid #e0e0db; border-radius: 12px; padding: 18px; }
+.diag svg { width: 100%; height: auto; display: block; }
+body.dark .diag { background: #151210; border-color: #2f2925; }
+.states { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 10px; }
+.st { background: var(--panel); border: 1px solid var(--edge); border-radius: 10px; padding: 10px 12px; display: grid; gap: 4px; font-size: 12.5px; color: var(--ink-muted); }
+.stage { border-radius: 12px; padding: 16px; background: var(--ground); }
+
+/* ---------- questions ---------- */
+.qs { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 430px), 1fr)); gap: 14px; }
+.q { display: grid; gap: 10px; align-content: start; }
+.q .opt { display: grid; grid-template-columns: auto minmax(0,1fr); gap: 2px 9px; padding: 8px 10px; border: 1px solid #e3e3de; border-radius: 9px; cursor: pointer; font-size: 13.5px; }
+.q .opt:has(input:checked) { border-color: #1c1c1a; background: #f7f7f4; }
+.q .opt small { grid-column: 2; color: #5f5f5a; font-size: 12px; }
+.q .rec { font: 600 10.5px Inter, sans-serif; background: #e3f4ea; color: #18794e; padding: 1px 7px; border-radius: 999px; margin-left: 6px; }
+.q textarea { font: 13px Inter, sans-serif; border: 1px solid #d4d4ce; border-radius: 8px; padding: 7px 9px; min-height: 40px; resize: vertical; width: 100%; }
+.q button, .sendall button { justify-self: start; font: 600 13px Inter, sans-serif; border: 1px solid #1c1c1a; background: #1c1c1a; color: #fff; border-radius: 8px; padding: 7px 14px; cursor: pointer; }
+.q .queued { font-size: 12px; color: #18794e; font-weight: 600; }
+.q .ctxl { font-size: 12.5px; color: #5f5f5a; }
+.sendall { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+.sendall button.alt { background: #fff; color: #1c1c1a; }
+.dtab th { text-align: left; font-size: 11.5px; text-transform: uppercase; letter-spacing: .04em; color: #5f5f5a; padding: 9px 14px; background: #f7f7f4; border-bottom: 1px solid #e0e0db; }
+.dtab td { padding: 9px 14px; border-top: 1px solid #eeeeea; vertical-align: top; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></symbol>
+    <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M10 13v4M14 12v5M12 11v7"/></symbol>
+    <symbol id="i-share" viewBox="0 0 24 24"><path d="M12 15V3M8 7l4-4 4 4"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></symbol>
+    <symbol id="i-bt" viewBox="0 0 24 24"><path d="m7 7 10 10-5 4V3l5 4L7 17"/></symbol>
+    <symbol id="i-rec" viewBox="0 0 24 24"><rect x="6" y="2.5" width="12" height="19" rx="3"/><circle cx="12" cy="8" r="1.6"/><path d="M9.5 14h5M9.5 17h5"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+    <symbol id="i-chev" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+    <symbol id="i-back" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke-width="3"/></symbol>
+    <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.4" fill="currentColor"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/><circle cx="19" cy="12" r="1.4" fill="currentColor"/></symbol>
+    <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.6 1.6 0 0 0-1-1.5 1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.6 1.6 0 0 0 1.5-1 1.6 1.6 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3H9a1.6 1.6 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8V9a1.6 1.6 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1z"/></symbol>
+    <symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01" stroke-width="2.2"/></symbol>
+    <symbol id="i-plug" viewBox="0 0 24 24"><path d="M9 2v6M15 2v6M6 8h12v3a6 6 0 0 1-12 0zM12 17v5"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3 2 20h20z"/><path d="M12 10v4M12 17h.01"/></symbol>
+    <symbol id="i-cloud" viewBox="0 0 24 24"><path d="M7 18a4.5 4.5 0 0 1-.6-9A6 6 0 0 1 18 9.5a4 4 0 0 1-.5 8.5z"/></symbol>
+    <symbol id="i-dl" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></symbol>
+    <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/></symbol>
+    <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 6.5A1.5 1.5 0 0 1 4.5 5H9l2 2h8.5A1.5 1.5 0 0 1 21 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z"/></symbol>
+    <symbol id="i-bat" viewBox="0 0 24 24"><rect x="2.5" y="7" width="17" height="10" rx="2"/><path d="M22 10.5v3"/><rect x="5" y="9.5" width="7" height="5" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-r15" viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 3-6.2"/><path d="M4 4v4h4"/></symbol>
+    <symbol id="i-f15" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-3-6.2"/><path d="M20 4v4h-4"/></symbol>
+    <symbol id="i-phone" viewBox="0 0 24 24"><rect x="6.5" y="2.5" width="11" height="19" rx="2.5"/><path d="M11 18.5h2"/></symbol>
+  </defs>
+</svg>
+
+<main>
+  <header class="lead">
+    <p class="sm muted">SCR-2 · v1 design · decisions D6–D16 settled 5 Dec 2026 · built on the brand kit in <code>design/brand</code> (SCR-13, merged)</p>
+    <h1>ScribeWorks v1: any audio in, a private transcript out</h1>
+    <p>Mockups for the first usable version: the phone app and the web UI. SCR-2 was written around the Plaud device. It's now generic (D6): audio comes in through <b>sources</b>, and a <b>recording</b> can be anything you record. Plaud is the first device source because you have one.</p>
+    <ul class="sm">
+      <li><b>v1 sources:</b> the phone mic, an imported audio file (from a file picker, or shared in from another app), and Plaud over Bluetooth.</li>
+      <li><b>Nothing is meeting-specific.</b> Example recordings include meetings, voice notes, a lecture, a call and dictation.</li>
+      <li><b>Not in v1:</b> speakers, summaries, clean-up and LLMs, folders and tags. None of them are drawn here.</li>
+      <li>The markers <span class="qref" style="margin:0">D7</span> link each screen to the decision it shows, listed at the bottom.</li>
+    </ul>
+  </header>
+
+  <div class="controls">
+    <div class="ctl"><span>Theme</span>
+      <div class="seg" role="radiogroup" aria-label="Theme">
+        <label><input type="radio" name="theme" value="light" checked> Light</label>
+        <label><input type="radio" name="theme" value="dark"> Dark</label>
+      </div>
+    </div>
+    <nav class="jump" aria-label="Sections">
+      <a href="#model">How it fits together</a><a href="#phone">Phone app</a><a href="#plaud">Plaud source</a><a href="#web">Web</a><a href="#states">States</a><a href="#decisions">Decisions</a>
+    </nav>
+  </div>
+
+  <!-- ============ MODEL ============ -->
+  <section id="model">
+    <div class="sec-hd">
+      <h2>How it fits together</h2>
+      <p class="muted">Every source hands the phone the same thing: an audio file plus when it was recorded, how long it is, the source's name and an id for de-duplication. After that, every source goes through the same steps. Adding a source later (another recorder, a watched folder, a cloud account) means writing one adapter. Nothing downstream changes.</p>
+    </div>
+    <div class="diag app" style="padding:18px">
+      <svg viewBox="0 0 1240 330" role="img" aria-label="Sources feed the phone pipeline, which uploads to your server, read on the web">
+        <style>
+          .bx { fill: var(--panel); stroke: var(--edge-strong); stroke-width: 1.2; }
+          .bx.v1 { stroke: var(--ink); stroke-width: 1.6; }
+          .bx.later { stroke-dasharray: 5 4; fill: none; }
+          .bx.hl { fill: var(--signal-soft); stroke: var(--signal); }
+          .tx1 { font: 600 14px ui-sans-serif, system-ui, sans-serif; fill: var(--ink); }
+          .tx2 { font: 12px ui-sans-serif, system-ui, sans-serif; fill: var(--ink-muted); }
+          .tx3 { font: 700 11px ui-sans-serif, system-ui, sans-serif; fill: var(--ink-faint); letter-spacing: .06em; }
+          .ar { stroke: var(--ink-muted); stroke-width: 1.5; fill: none; }
+          .ar.d { stroke-dasharray: 4 4; stroke: var(--edge-strong); }
+        </style>
+        <defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="var(--ink-muted)"/></marker></defs>
+        <text x="10" y="18" class="tx3">SOURCES</text>
+        <rect x="10" y="30" width="240" height="52" rx="10" class="bx v1"/><text x="26" y="52" class="tx1">Phone microphone</text><text x="26" y="70" class="tx2">record in the app · v1</text>
+        <rect x="10" y="92" width="240" height="52" rx="10" class="bx v1"/><text x="26" y="114" class="tx1">Audio file import</text><text x="26" y="132" class="tx2">file picker + “Share to ScribeWorks” · v1</text>
+        <rect x="10" y="154" width="240" height="52" rx="10" class="bx v1"/><text x="26" y="176" class="tx1">Plaud (Bluetooth)</text><text x="26" y="194" class="tx2">first device source · v1</text>
+        <rect x="10" y="216" width="240" height="98" rx="10" class="bx later"/><text x="26" y="238" class="tx1" style="fill:var(--ink-muted)">Later</text>
+        <text x="26" y="258" class="tx2">other BLE / USB recorders</text><text x="26" y="276" class="tx2">a watched folder</text><text x="26" y="294" class="tx2">Plaud account · Zoom · Meet</text>
+
+        <rect x="300" y="104" width="160" height="74" rx="10" class="bx"/>
+        <text x="316" y="128" class="tx1">Source contract</text>
+        <text x="316" y="147" class="tx2">audio + recorded at,</text><text x="316" y="163" class="tx2">length, source, external id</text>
+        <path d="M250 56 C 280 56, 280 128, 298 132" class="ar" marker-end="url(#ah)"/>
+        <path d="M250 118 C 275 118, 280 138, 298 138" class="ar" marker-end="url(#ah)"/>
+        <path d="M250 180 C 280 180, 280 148, 298 146" class="ar" marker-end="url(#ah)"/>
+        <path d="M250 262 C 285 262, 285 160, 298 154" class="ar d"/>
+
+        <text x="510" y="18" class="tx3">ON THE PHONE</text>
+        <rect x="500" y="30" width="420" height="204" rx="12" class="bx hl"/>
+        <rect x="520" y="104" width="112" height="56" rx="9" class="bx"/><text x="536" y="128" class="tx1">Copy</text><text x="536" y="146" class="tx2">to the phone</text>
+        <rect x="652" y="104" width="112" height="56" rx="9" class="bx"/><text x="668" y="128" class="tx1">Transcribe</text><text x="668" y="146" class="tx2">on device</text>
+        <rect x="784" y="104" width="118" height="56" rx="9" class="bx"/><text x="800" y="128" class="tx1">Upload</text><text x="800" y="146" class="tx2">audio + text</text>
+        <path d="M632 132 H650" class="ar" marker-end="url(#ah)"/><path d="M764 132 H782" class="ar" marker-end="url(#ah)"/>
+        <text x="520" y="62" class="tx2">Same steps for every source. Resumes after the app is killed.</text>
+        <text x="520" y="80" class="tx2">Audio never leaves the phone except to your server.</text>
+        <text x="520" y="196" class="tx2">De-duplicated on source + external id, so a re-sync</text>
+        <text x="520" y="214" class="tx2">or a second share never makes a copy.</text>
+        <path d="M460 141 H498" class="ar" marker-end="url(#ah)"/>
+
+        <text x="970" y="18" class="tx3">YOURS</text>
+        <rect x="960" y="30" width="270" height="88" rx="10" class="bx v1"/><text x="976" y="54" class="tx1">ScribeWorks server</text><text x="976" y="74" class="tx2">self-hosted · Google sign-in</text><text x="976" y="92" class="tx2">SQLite + file blobs in v1</text>
+        <rect x="960" y="150" width="270" height="84" rx="10" class="bx v1"/><text x="976" y="174" class="tx1">Web</text><text x="976" y="194" class="tx2">list, search, filter by source</text><text x="976" y="212" class="tx2">transcript + playback, click to seek</text>
+        <path d="M920 110 C 940 110, 940 74, 958 74" class="ar" marker-end="url(#ah)"/>
+        <path d="M1095 118 V148" class="ar" marker-end="url(#ah)"/>
+      </svg>
+    </div>
+  </section>
+
+  <!-- ============ PHONE ============ -->
+  <section id="phone">
+    <div class="sec-hd">
+      <h2>Phone app</h2>
+      <p class="muted">Expo, iOS and Android, following the system theme. Three tabs: <b>Recordings</b>, <b>Sources</b> and <b>Settings</b>. Following the brand rules, signal vermilion appears once per screen: on the record button, or on the main action when the record button isn't there.</p>
+    </div>
+    <div class="phones">
+
+      <!-- P1 sign in -->
+      <div class="ph-wrap">
+        <div class="phone"><div class="app">
+          <div class="sb"><span>9:41</span><b></b><span>5G ▮</span></div>
+          <div class="body" style="justify-content:center; gap:16px; padding:0 26px 40px">
+            <div style="display:grid; justify-items:center; gap:12px; margin-bottom:10px">
+              <img class="lt" src="../brand/logo/mark.svg" alt="" width="68" height="68"><img class="dk" src="../brand/logo/mark-dark.svg" alt="" width="68" height="68">
+              <div style="font-size:24px; font-weight:700; color:var(--ink); letter-spacing:-0.01em">ScribeWorks</div>
+              <p style="text-align:center; color:var(--ink-muted); font-size:13.5px">Record anything. Transcribed on this phone, kept on your own server.</p>
+            </div>
+            <div class="label">Your server</div>
+            <div class="field">scribe.example.com</div>
+            <div class="btn btn-p" style="width:100%; padding:12px"><span class="gdot" style="background:conic-gradient(#fff 0 100%); opacity:.9"></span>Continue with Google</div>
+            <p class="note" style="text-align:center">New accounts wait until an admin approves them.<br>No server? <span class="lnk">How to run one</span></p>
+          </div>
+        </div></div>
+        <div class="cap"><h3>P1 · Sign in <a class="qref" href="#decisions">D14</a></h3><p>Enter the server address, then sign in with Google (D3). The phone keeps the session. You only see this screen once.</p></div>
+      </div>
+
+      <!-- P2 recordings -->
+      <div class="ph-wrap">
+        <div class="phone"><div class="app" style="position:relative">
+          <div class="sb"><span>10:48</span><b></b><span>5G ▮</span></div>
+          <div class="ab"><h1>Recordings</h1><span class="ico"><svg class="i"><use href="#i-search"/></svg></span></div>
+          <div class="body">
+            <div class="chips"><span class="chip on">All <i>214</i></span><span class="chip">Plaud <i>131</i></span><span class="chip">Phone <i>58</i></span><span class="chip">Imported <i>25</i></span></div>
+            <div class="dev">
+              <span class="di"><svg class="i"><use href="#i-rec"/></svg></span>
+              <b>Plaud NOTE nearby</b>
+              <span class="pill p-run">Copying 1 of 3</span>
+              <span class="sm2">3 new recordings · battery 64%</span>
+              <span></span>
+              <div class="bar"><i style="width:38%"></i></div>
+            </div>
+            <div class="grp">Today</div>
+            <div class="list">
+              <div class="row"><span class="t">Design review: onboarding</span><span class="pill p-run">Transcribing 63%</span>
+                <span class="m"><svg class="i s"><use href="#i-rec"/></svg>Plaud<span class="dotsep">10:02</span><span class="dotsep num">42:18</span></span><span></span>
+                <div class="bar"><i style="width:63%"></i></div></div>
+              <div class="row"><span class="t">Voice note: contractor list</span><span class="pill p-run">Uploading</span>
+                <span class="m"><svg class="i s"><use href="#i-mic"/></svg>Phone mic<span class="dotsep">08:41</span><span class="dotsep num">3:12</span></span></div>
+              <div class="row"><span class="t" style="color:var(--ink-muted); font-weight:500">Plaud · 5 Dec 07:15</span><span class="pill p-wait">Queued</span>
+                <span class="m"><svg class="i s"><use href="#i-rec"/></svg>Plaud<span class="dotsep">07:15</span><span class="dotsep num">18:04</span></span></div>
+            </div>
+            <div class="grp">This week</div>
+            <div class="list">
+              <div class="row"><span class="t">Call with the builder</span><span class="pill p-bad">Upload failed</span>
+                <span class="m"><svg class="i s"><use href="#i-share"/></svg>WhatsApp<span class="dotsep">Tue</span><span class="dotsep num">12:44</span></span></div>
+              <div class="row"><span class="t">Candidate interview, backend</span><span class="pill p-ok"><svg class="i s"><use href="#i-check"/></svg>Synced</span>
+                <span class="m"><svg class="i s"><use href="#i-rec"/></svg>Plaud<span class="dotsep">Thu</span><span class="dotsep num">58:40</span></span></div>
+              <div class="row"><span class="t">Lecture 6: Consensus and Raft</span><span class="pill p-ok"><svg class="i s"><use href="#i-check"/></svg>Synced</span>
+                <span class="m"><svg class="i s"><use href="#i-file"/></svg>Files<span class="dotsep">Wed</span><span class="dotsep num">1:21:05</span></span></div>
+            </div>
+          </div>
+          <div class="fab"><span class="imp"><svg class="i s"><use href="#i-file"/></svg>Import</span><span class="rec" aria-label="Record"><span></span></span></div>
+          <div class="tb"><span class="on"><svg class="i"><use href="#i-list"/></svg>Recordings</span><span><svg class="i"><use href="#i-plug"/></svg>Sources</span><span><svg class="i"><use href="#i-gear"/></svg>Settings</span></div>
+        </div></div>
+        <div class="cap"><h3>P2 · Recordings (home) <a class="qref" href="#decisions">D7</a><a class="qref" href="#decisions">D8</a><a class="qref" href="#decisions">D16</a></h3><p>One list for every source, with filter chips. Each row shows its source and where it is in the pipeline. A card appears at the top while a device is nearby. Record and Import are always one tap away.</p></div>
+      </div>
+
+      <!-- P3 recording -->
+      <div class="ph-wrap">
+        <div class="phone"><div class="app">
+          <div class="sb"><span>11:20</span><b></b><span>5G ▮</span></div>
+          <div class="ab back"><span class="ico"><svg class="i"><use href="#i-back"/></svg></span><h1>New recording</h1></div>
+          <div class="recbody">
+            <div class="recstate"><i></i>Recording</div>
+            <div class="timer">12:47</div>
+            <svg class="wave" viewBox="0 0 280 90" width="100%" aria-hidden="true">
+              <g fill="var(--signal)">
+                <rect x="2" y="38" width="4" height="14" rx="2"/><rect x="10" y="30" width="4" height="30" rx="2"/><rect x="18" y="22" width="4" height="46" rx="2"/><rect x="26" y="34" width="4" height="22" rx="2"/><rect x="34" y="16" width="4" height="58" rx="2"/><rect x="42" y="28" width="4" height="34" rx="2"/><rect x="50" y="36" width="4" height="18" rx="2"/><rect x="58" y="24" width="4" height="42" rx="2"/><rect x="66" y="12" width="4" height="66" rx="2"/><rect x="74" y="26" width="4" height="38" rx="2"/><rect x="82" y="38" width="4" height="14" rx="2"/><rect x="90" y="32" width="4" height="26" rx="2"/><rect x="98" y="20" width="4" height="50" rx="2"/><rect x="106" y="30" width="4" height="30" rx="2"/><rect x="114" y="40" width="4" height="10" rx="2"/><rect x="122" y="34" width="4" height="22" rx="2"/><rect x="130" y="18" width="4" height="54" rx="2"/><rect x="138" y="8" width="4" height="74" rx="2"/><rect x="146" y="22" width="4" height="46" rx="2"/><rect x="154" y="32" width="4" height="26" rx="2"/><rect x="162" y="26" width="4" height="38" rx="2"/><rect x="170" y="36" width="4" height="18" rx="2"/>
+              </g>
+              <g fill="var(--edge-strong)"><rect x="178" y="42" width="4" height="6" rx="2"/><rect x="186" y="42" width="4" height="6" rx="2"/><rect x="194" y="42" width="4" height="6" rx="2"/><rect x="202" y="42" width="4" height="6" rx="2"/><rect x="210" y="42" width="4" height="6" rx="2"/><rect x="218" y="42" width="4" height="6" rx="2"/><rect x="226" y="42" width="4" height="6" rx="2"/><rect x="234" y="42" width="4" height="6" rx="2"/><rect x="242" y="42" width="4" height="6" rx="2"/><rect x="250" y="42" width="4" height="6" rx="2"/><rect x="258" y="42" width="4" height="6" rx="2"/><rect x="266" y="42" width="4" height="6" rx="2"/><rect x="274" y="42" width="4" height="6" rx="2"/></g>
+            </svg>
+            <div style="align-self:end; display:grid; gap:8px; justify-items:center">
+              <span class="chip" style="font-weight:500"><svg class="i s"><use href="#i-mic"/></svg>Phone microphone</span>
+              <p class="note">Saved on the phone as you go, so a crash or a call never loses it.<br>Transcribing starts when you stop.</p>
+            </div>
+            <div class="recctl">
+              <div><span class="side"><svg class="i"><use href="#i-pause"/></svg></span><small>Pause</small></div>
+              <div><span class="stop" aria-label="Stop"><span></span></span><small>Stop</small></div>
+              <div><span class="side"><svg class="i"><use href="#i-edit"/></svg></span><small>Title</small></div>
+            </div>
+          </div>
+        </div></div>
+        <div class="cap"><h3>P3 · Record with the phone mic <a class="qref" href="#decisions">D11</a></h3><p>Big timer and a live level meter, with Stop in signal colour. "Recording" is written out as well as shown by the dot. Keeps recording with the screen locked (a background audio session on iOS, a foreground service on Android).</p></div>
+      </div>
+
+      <!-- P4 recording detail -->
+      <div class="ph-wrap">
+        <div class="phone"><div class="app">
+          <div class="sb"><span>11:02</span><b></b><span>5G ▮</span></div>
+          <div class="ab back"><span class="ico"><svg class="i"><use href="#i-back"/></svg></span><h1 style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis">Design review: onboarding</h1><span class="ico"><svg class="i"><use href="#i-more"/></svg></span></div>
+          <div class="body">
+            <div class="rmeta" style="font-size:12px; gap:8px; flex:none">
+              <span class="src"><svg class="i s"><use href="#i-rec"/></svg>Plaud NOTE</span><span>Today 10:02</span><span class="num">42:18</span><span class="pill p-ok"><svg class="i s"><use href="#i-check"/></svg>Synced</span>
+            </div>
+            <div class="player">
+              <span class="pb"><svg class="i"><use href="#i-pause"/></svg></span>
+              <div class="scrub"><i></i><b></b></div>
+              <div class="ptime"><span>11:52</span><span>1×</span><span>-30:26</span></div>
+            </div>
+            <div class="tx">
+              <div class="seg-l"><span class="ts">11:24</span><span>The numbers from last week say about a third never finish the second screen.</span></div>
+              <div class="seg-l"><span class="ts">11:32</span><span>I think it's the permissions prompt. We ask for the microphone before we've said why.</span></div>
+              <div class="seg-l cur"><span class="ts">11:47</span><span>Could we move it to when they first press record?</span></div>
+              <div class="seg-l"><span class="ts">11:52</span><span>Yes, and show one line of why above the button.</span></div>
+              <div class="seg-l"><span class="ts">12:01</span><span>What about people who only import files? They never need the mic.</span></div>
+              <div class="seg-l"><span class="ts">12:08</span><span>Then they never see the prompt at all. That's the point.</span></div>
+              <div class="seg-l"><span class="ts">12:15</span><span>Fine. Second thing: the empty state on the web still says Notes.</span></div>
+              <div class="seg-l"><span class="ts">12:22</span><span>That's left over from the template. It should say Recordings.</span></div>
+            </div>
+          </div>
+          <div class="tb"><span class="on"><svg class="i"><use href="#i-list"/></svg>Recordings</span><span><svg class="i"><use href="#i-plug"/></svg>Sources</span><span><svg class="i"><use href="#i-gear"/></svg>Settings</span></div>
+        </div></div>
+        <div class="cap"><h3>P4 · A recording on the phone</h3><p>The same reading view as the web: play the audio, tap a line to jump to it, and the line being played is highlighted. The ⋯ menu has Rename, Share transcript, Transcribe again and Delete (in danger colour, with a confirm step). There's no editing of the text in v1.</p></div>
+      </div>
+
+      <!-- P5 sources -->
+      <div class="ph-wrap">
+        <div class="phone"><div class="app">
+          <div class="sb"><span>10:50</span><b></b><span>5G ▮</span></div>
+          <div class="ab"><h1>Sources</h1></div>
+          <div class="body">
+            <div class="grp">Connected</div>
+            <div class="set">
+              <div><span class="ic"><svg class="i l"><use href="#i-rec"/></svg></span><span class="k">Plaud NOTE</span><span class="r"><span class="pill p-run">3 new</span><svg class="i s"><use href="#i-chev"/></svg></span><span class="v">Bluetooth · copies in background · synced 2 min ago</span></div>
+              <div><span class="ic"><svg class="i l"><use href="#i-mic"/></svg></span><span class="k">Phone microphone</span><span class="r"><svg class="i s"><use href="#i-chev"/></svg></span><span class="v">Built in · record from the Recordings tab</span></div>
+              <div><span class="ic"><svg class="i l"><use href="#i-share"/></svg></span><span class="k">Files and Share</span><span class="r"><svg class="i s"><use href="#i-chev"/></svg></span><span class="v">Import, or “Share to ScribeWorks” from any app</span></div>
+            </div>
+            <div class="grp">Add a source</div>
+            <div class="set">
+              <div><span class="ic"><svg class="i l"><use href="#i-bt"/></svg></span><span class="k">Plaud recorder</span><span class="r"><svg class="i s"><use href="#i-chev"/></svg></span><span class="v">Note, Note Pro · copies over Bluetooth, no Plaud cloud</span></div>
+              <div class="off"><span class="ic"><svg class="i l"><use href="#i-bt"/></svg></span><span class="k">Other recorders</span><span class="r">Later</span><span class="v">Bluetooth and USB voice recorders</span></div>
+              <div class="off"><span class="ic"><svg class="i l"><use href="#i-folder"/></svg></span><span class="k">Watched folder</span><span class="r">Later</span><span class="v">Pick up new audio from a folder</span></div>
+              <div class="off"><span class="ic"><svg class="i l"><use href="#i-cloud"/></svg></span><span class="k">Cloud accounts</span><span class="r">Later</span><span class="v">Plaud account, Zoom, Google Meet</span></div>
+            </div>
+            <p class="note">Every source ends up in the same list, with the same transcription and the same upload.</p>
+          </div>
+          <div class="tb"><span><svg class="i"><use href="#i-list"/></svg>Recordings</span><span class="on"><svg class="i"><use href="#i-plug"/></svg>Sources</span><span><svg class="i"><use href="#i-gear"/></svg>Settings</span></div>
+        </div></div>
+        <div class="cap"><h3>P5 · Sources </h3><p>This is where the generic model shows. Sources you have connected sit at the top. Below them are the ones you can add, with "Later" rows marking where new adapters go.</p></div>
+      </div>
+
+      <!-- P6 settings -->
+      <div class="ph-wrap">
+        <div class="phone"><div class="app">
+          <div class="sb"><span>10:51</span><b></b><span>5G ▮</span></div>
+          <div class="ab"><h1>Settings</h1></div>
+          <div class="body">
+            <div class="grp">Server</div>
+            <div class="set">
+              <div class="noic"><span class="k">scribe.example.com</span><span class="r"><span class="pill p-ok">Connected</span></span><span class="v">Signed in with Google · Sign out</span></div>
+            </div>
+            <div class="grp">Transcription</div>
+            <div class="set">
+              <div class="noic"><span class="k">Model</span><span class="r">Whisper small<svg class="i s"><use href="#i-chev"/></svg></span><span class="v">On this phone · 466 MB · multilingual</span></div>
+              <div class="noic"><span class="k">Language</span><span class="r">Detect<svg class="i s"><use href="#i-chev"/></svg></span></div>
+              <div class="noic"><span class="k">When to transcribe</span><span class="r">Right away<svg class="i s"><use href="#i-chev"/></svg></span><span class="v">Pauses below 20% battery unless charging</span></div>
+            </div>
+            <div class="grp">Upload</div>
+            <div class="set">
+              <div class="noic"><span class="k">Upload audio</span><span class="r"><span class="tog on"></span></span><span class="v">Off keeps audio on this phone; only text is sent</span></div>
+              <div class="noic"><span class="k">Use mobile data</span><span class="r"><span class="tog"></span></span><span class="v">Otherwise waits for Wi-Fi</span></div>
+              <div class="noic"><span class="k">Keep audio on phone</span><span class="r">30 days<svg class="i s"><use href="#i-chev"/></svg></span><span class="v">After it's on the server</span></div>
+            </div>
+          </div>
+          <div class="tb"><span><svg class="i"><use href="#i-list"/></svg>Recordings</span><span><svg class="i"><use href="#i-plug"/></svg>Sources</span><span class="on"><svg class="i"><use href="#i-gear"/></svg>Settings</span></div>
+        </div></div>
+        <div class="cap"><h3>P6 · Settings <a class="qref" href="#decisions">D12</a></h3><p>Upload audio is on by default, with a switch to keep it on the phone (D1). The model choice waits for the speech-to-text benchmark, so Whisper small is a placeholder.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ PLAUD ============ -->
+  <section id="plaud">
+    <div class="sec-hd">
+      <h2>The Plaud source</h2>
+      <p class="muted">The first device adapter: a direct Bluetooth pull with no Plaud cloud after a one-time unlock (D5). Everything specific to Plaud lives on these screens and on the device card. The rest of the app only sees recordings.</p>
+    </div>
+    <div class="phones">
+      <!-- P7 connect -->
+      <div class="ph-wrap">
+        <div class="phone"><div class="app">
+          <div class="sb"><span>10:30</span><b></b><span>5G ▮</span></div>
+          <div class="ab back"><span class="ico"><svg class="i"><use href="#i-back"/></svg></span><h1>Connect a Plaud</h1></div>
+          <div class="body">
+            <div class="steps">
+              <div class="step done"><span class="n"><svg class="i s"><use href="#i-check"/></svg></span><span class="h">Find it</span>
+                <div class="d"><div class="list"><div class="row"><span class="t">PLAUD NOTE</span><span class="pill p-ok">Found</span><span class="m mono">SN ••••4821 · fw 1.7</span></div></div></div></div>
+              <div class="step done"><span class="n"><svg class="i s"><use href="#i-check"/></svg></span><span class="h">Check it can work offline</span>
+                <div class="d"><div class="okbox"><svg class="i s"><use href="#i-check"/></svg><b>Protocol 20: supported</b><span></span><span>After unlocking, ScribeWorks talks to the device directly. No Plaud servers.</span></div></div></div>
+              <div class="step cur"><span class="n">3</span><span class="h">Unlock, once</span>
+                <div class="d"><span>The device only shares recordings with a key tied to your Plaud account. Sign in to Plaud once to get it. ScribeWorks stores the key on this phone and never contacts Plaud again.</span>
+                  <div class="btn btn-p" style="width:100%">Sign in to Plaud to unlock</div>
+                  <span style="font-size:11.5px">Your Plaud password goes to Plaud only and isn't stored.</span></div></div>
+              <div class="step"><span class="n">4</span><span class="h">Copy recordings</span>
+                <div class="d"><span>Pick what to copy. New recordings are copied after that.</span></div></div>
+            </div>
+          </div>
+        </div></div>
+        <div class="cap"><h3>P7 · Connect a Plaud <a class="qref" href="#decisions">D10</a></h3><p>Scan, check the protocol, unlock once, copy. The protocol check comes before the unlock, so a device that can't work offline is told before you hand over a Plaud login. See state S5.</p></div>
+      </div>
+
+      <!-- P8 device -->
+      <div class="ph-wrap">
+        <div class="phone"><div class="app">
+          <div class="sb"><span>10:48</span><b></b><span>5G ▮</span></div>
+          <div class="ab back"><span class="ico"><svg class="i"><use href="#i-back"/></svg></span><h1>Plaud NOTE</h1><span class="ico"><svg class="i"><use href="#i-more"/></svg></span></div>
+          <div class="body">
+            <div class="rmeta" style="font-size:12px; gap:10px; flex:none">
+              <span class="pill p-ok">Nearby</span><span class="src"><svg class="i s"><use href="#i-bat"/></svg>64%</span><span>Storage 18% used</span><span class="mono" style="font-size:11.5px">fw 1.7</span>
+            </div>
+            <div class="set">
+              <div class="noic"><span class="k">Copy in the background</span><span class="r"><span class="tog on"></span></span><span class="v">Whenever it's in range, even with the app closed</span></div>
+              <div class="noic"><span class="k">Delete from device after copy</span><span class="r"><span class="tog"></span></span><span class="v">Leave off if you also use the Plaud app</span></div>
+            </div>
+            <div class="grp">On the device · 3 new</div>
+            <div class="list">
+              <div class="row sel"><span class="t">5 Dec 10:02</span><span class="pill p-run">Copying 38%</span><span class="m num">42:18 · 19.4 MB</span><span></span><div class="bar"><i style="width:38%"></i></div></div>
+              <div class="row sel"><span class="t">5 Dec 07:15</span><span class="pill p-wait">Next</span><span class="m num">18:04 · 8.3 MB</span></div>
+              <div class="row sel"><span class="t">4 Dec 16:40</span><span class="pill p-wait">Next</span><span class="m num">06:51 · 3.1 MB</span></div>
+              <div class="row"><span class="t" style="color:var(--ink-muted); font-weight:500">4 Dec 14:00</span><span class="pill p-dev"><svg class="i s"><use href="#i-check"/></svg>Copied</span><span class="m num">58:40</span></div>
+              <div class="row"><span class="t" style="color:var(--ink-muted); font-weight:500">3 Dec 10:00</span><span class="pill p-dev"><svg class="i s"><use href="#i-check"/></svg>Copied</span><span class="m num">31:55</span></div>
+              <div class="row"><span class="t" style="color:var(--ink-muted); font-weight:500">2 Dec 09:12</span><span class="pill p-dev">Skipped</span><span class="m num">00:42</span></div>
+            </div>
+            <p class="note">About 1 MB every 2 seconds over Bluetooth. Keep the phone within a few metres.</p>
+          </div>
+          <div class="tb"><span><svg class="i"><use href="#i-list"/></svg>Recordings</span><span class="on"><svg class="i"><use href="#i-plug"/></svg>Sources</span><span><svg class="i"><use href="#i-gear"/></svg>Settings</span></div>
+        </div></div>
+        <div class="cap"><h3>P8 · The device <a class="qref" href="#decisions">D9</a><a class="qref" href="#decisions">D10</a></h3><p>What's on the recorder, and what has already been copied. Two settings: copy in the background whenever the device is in range (D10), and delete after copying (off by default, so the Plaud app keeps working, D9). The ⋯ menu has Forget device. The transfer speed shown is a placeholder until the spike measures it.</p></div>
+      </div>
+
+      <!-- P9 import / share -->
+      <div class="ph-wrap">
+        <div class="phone"><div class="app" style="position:relative">
+          <div class="sb"><span>12:05</span><b></b><span>5G ▮</span></div>
+          <div class="body" style="padding-top:220px; background: linear-gradient(var(--ground), var(--ground))">
+            <p class="note" style="text-align:center">(another app, sharing an audio file)</p>
+          </div>
+          <div style="position:absolute; left:0; right:0; bottom:0; background:var(--panel); border-top:1px solid var(--edge); border-radius:18px 18px 0 0; padding:10px 18px 26px; display:grid; gap:12px; box-shadow:0 -8px 30px rgba(0,0,0,.12)">
+            <span style="justify-self:center; width:40px; height:5px; border-radius:3px; background:var(--edge-strong)"></span>
+            <div style="display:flex; gap:10px; align-items:center"><img class="lt" src="../brand/logo/mark.svg" alt="" width="34" height="34"><img class="dk" src="../brand/logo/mark-dark.svg" alt="" width="34" height="34"><b style="color:var(--ink); font-size:16px">Add to ScribeWorks</b></div>
+            <div class="list"><div class="row"><span class="t">PTT-20261202-WA0007.opus</span><span class="m num" style="justify-content:flex-end">12:44</span><span class="m">from WhatsApp · 2 Dec 17:12</span></div></div>
+            <div class="label">Title</div>
+            <div class="field">Call with the builder</div>
+            <div class="label">Recorded</div>
+            <div class="field" style="justify-content:space-between"><span>2 Dec 2026, 17:12</span><span style="font-size:12px; color:var(--ink-faint)">from the file</span></div>
+            <div class="btn btn-p" style="width:100%">Add and transcribe</div>
+          </div>
+        </div></div>
+        <div class="cap"><h3>P9 · Shared in from another app <a class="qref" href="#decisions">D16</a></h3><p>The same sheet appears for Import, for "Share to ScribeWorks", and for several files at once (as a list). Any audio Android or iOS can decode is accepted: m4a, mp3, wav, opus, ogg, webm and so on.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ WEB ============ -->
+  <section id="web">
+    <div class="sec-hd">
+      <h2>Web</h2>
+      <p class="muted">The reading and finding side. The layout is calm and dense, with about 34 px rows and monospace only for numbers. It replaces the template's dark, amber Notes page.</p>
+    </div>
+    <div class="webs">
+
+      <!-- W1 list -->
+      <div class="web-wrap">
+        <div class="browser">
+          <div class="bchrome"><span class="dots"><i></i><i></i><i></i></span><span class="url">scribe.example.com/recordings</span></div>
+          <div class="app">
+            <div class="wh"><div class="in"><img class="lt" src="../brand/logo/lockup-light.svg" alt="ScribeWorks"><img class="dk" src="../brand/logo/lockup-dark.svg" alt="ScribeWorks">
+              <nav><span class="on">Recordings</span><span>Settings</span></nav>
+              <span class="who"><span class="av">J</span>Joel</span></div></div>
+            <div class="wm"><div class="in">
+              <div class="ptitle"><h2>Recordings</h2><span>214 · 86 h 12 m</span></div>
+              <div class="toolbar">
+                <span class="search"><svg class="i s"><use href="#i-search"/></svg>Search titles</span>
+                <span class="wseg"><span class="on">All <i>214</i></span><span><svg class="i s"><use href="#i-rec"/></svg>Plaud <i>131</i></span><span><svg class="i s"><use href="#i-mic"/></svg>Phone mic <i>58</i></span><span><svg class="i s"><use href="#i-file"/></svg>Imported <i>25</i></span></span>
+                <span style="flex:1"></span>
+                <span class="sm" style="color:var(--ink-faint)">Newest first ▾</span>
+              </div>
+              <div class="tbl"><table>
+                <thead><tr><th>Title</th><th>Source</th><th>Recorded</th><th class="r">Length</th><th class="r">Words</th><th>From phone</th></tr></thead>
+                <tbody>
+                  <tr><td class="tt">Voice note: contractor list</td><td><span class="src"><svg class="i s"><use href="#i-mic"/></svg>Phone mic</span></td><td>Today 08:41</td><td class="r mono">3:12</td><td class="r mono">402</td><td>Pixel 8</td></tr>
+                  <tr class="hover"><td class="tt">Candidate interview, backend</td><td><span class="src"><svg class="i s"><use href="#i-rec"/></svg>Plaud NOTE</span></td><td>Thu 4 Dec 14:00</td><td class="r mono">58:40</td><td class="r mono">8,951</td><td>Pixel 8</td></tr>
+                  <tr><td class="tt">Lecture 6: Consensus and Raft</td><td><span class="src"><svg class="i s"><use href="#i-file"/></svg>Files</span></td><td>Wed 3 Dec 09:00</td><td class="r mono">1:21:05</td><td class="r mono">11,872</td><td>Pixel 8</td></tr>
+                  <tr><td class="tt">Weekly planning</td><td><span class="src"><svg class="i s"><use href="#i-rec"/></svg>Plaud NOTE</span></td><td>Wed 3 Dec 10:00</td><td class="r mono">31:55</td><td class="r mono">4,402</td><td>Pixel 8</td></tr>
+                  <tr><td class="tt">Dictation: blog draft intro</td><td><span class="src"><svg class="i s"><use href="#i-mic"/></svg>Phone mic</span></td><td>Sun 30 Nov 21:14</td><td class="r mono">6:03</td><td class="r mono">911</td><td>iPhone 15</td></tr>
+                  <tr><td class="tt">Podcast clip for reference</td><td><span class="src"><svg class="i s"><use href="#i-share"/></svg>Podcasts</span></td><td>Sat 29 Nov 12:30</td><td class="r mono">18:27</td><td class="r mono">2,840</td><td>iPhone 15</td></tr>
+                  <tr><td class="tt def">Plaud · 28 Nov 14:05</td><td><span class="src"><svg class="i s"><use href="#i-rec"/></svg>Plaud NOTE</span></td><td>Fri 28 Nov 14:05</td><td class="r mono">22:10</td><td class="r mono">3,120</td><td>Pixel 8</td></tr>
+                  <tr><td class="tt">School parents' evening</td><td><span class="src"><svg class="i s"><use href="#i-rec"/></svg>Plaud NOTE</span></td><td>Thu 27 Nov 16:30</td><td class="r mono">24:48</td><td class="r mono">3,377</td><td>Pixel 8</td></tr>
+                  <tr><td class="tt">Voice note: villa checklist</td><td><span class="src"><svg class="i s"><use href="#i-mic"/></svg>Phone mic</span></td><td>Wed 26 Nov 18:02</td><td class="r mono">2:40</td><td class="r mono">318</td><td>Pixel 8</td></tr>
+                  <tr><td class="tt">Architecture sync: blob stores</td><td><span class="src"><svg class="i s"><use href="#i-rec"/></svg>Plaud NOTE</span></td><td>Tue 25 Nov 11:00</td><td class="r mono">47:31</td><td class="r mono">7,006</td><td>Pixel 8</td></tr>
+                  <tr><td class="tt">Customer call, onboarding feedback</td><td><span class="src"><svg class="i s"><use href="#i-file"/></svg>Files</span></td><td>Mon 24 Nov 15:15</td><td class="r mono">36:09</td><td class="r mono">5,118</td><td>Pixel 8</td></tr>
+                  <tr><td class="tt def">Phone mic · 23 Nov 20:41</td><td><span class="src"><svg class="i s"><use href="#i-mic"/></svg>Phone mic</span></td><td>Sun 23 Nov 20:41</td><td class="r mono">1:18</td><td class="r mono">164</td><td>iPhone 15</td></tr>
+                  <tr><td class="tt">1:1 notes to self</td><td><span class="src"><svg class="i s"><use href="#i-mic"/></svg>Phone mic</span></td><td>Fri 21 Nov 17:50</td><td class="r mono">4:26</td><td class="r mono">597</td><td>Pixel 8</td></tr>
+                  <tr><td class="tt">Plumbing quote walkthrough</td><td><span class="src"><svg class="i s"><use href="#i-rec"/></svg>Plaud NOTE</span></td><td>Thu 20 Nov 09:40</td><td class="r mono">14:02</td><td class="r mono">1,955</td><td>Pixel 8</td></tr>
+                </tbody>
+              </table></div>
+              <div class="tfoot"><span>Showing 14 of 214</span><span>Load more</span></div>
+            </div></div>
+          </div>
+        </div>
+        <div class="cap" style="max-width:900px"><h3>W1 · Recordings <a class="qref" href="#decisions">D13</a><a class="qref" href="#decisions">D16</a></h3><p>Shows only recordings that are on the server. "Today 10:02, still transcribing on the phone" isn't listed yet. You can search by title and filter by source. Untitled recordings keep their default name in italics. The From phone column helps when more than one phone uploads.</p></div>
+      </div>
+
+      <!-- W2 recording -->
+      <div class="web-wrap">
+        <div class="browser">
+          <div class="bchrome"><span class="dots"><i></i><i></i><i></i></span><span class="url">scribe.example.com/recordings/0193b2f4</span></div>
+          <div class="app">
+            <div class="wh"><div class="in"><img class="lt" src="../brand/logo/lockup-light.svg" alt="ScribeWorks"><img class="dk" src="../brand/logo/lockup-dark.svg" alt="ScribeWorks">
+              <nav><span class="on">Recordings</span><span>Settings</span></nav>
+              <span class="who"><span class="av">J</span>Joel</span></div></div>
+            <div class="wm"><div class="in">
+              <div class="crumb"><span class="lnk">Recordings</span><svg class="i s"><use href="#i-chev"/></svg><span>Candidate interview, backend</span></div>
+              <div class="rhead">
+                <h2>Candidate interview, backend <svg class="i"><use href="#i-edit"/></svg></h2>
+                <div class="ractions"><span class="btn btn-g btn-sm"><svg class="i s"><use href="#i-dl"/></svg>Download ▾</span><span class="btn btn-g btn-sm"><svg class="i s"><use href="#i-more"/></svg></span></div>
+                <div class="rmeta"><span class="src"><svg class="i s"><use href="#i-rec"/></svg>Plaud NOTE</span><span>Thu 4 Dec 2026, 14:00</span><span class="mono">58:40</span><span class="mono">8,951 words</span><span>English (detected)</span></div>
+              </div>
+              <div class="wplayer">
+                <span class="skip"><svg class="i"><use href="#i-r15"/></svg></span>
+                <span class="pb" id="wpb"><svg class="i"><use href="#i-play"/></svg></span>
+                <svg class="wform" viewBox="0 0 600 40" preserveAspectRatio="none" aria-hidden="true" id="wform"></svg>
+                <span class="tm" id="wtm">00:01:47 / 00:58:40</span>
+                <span class="spd">1×</span>
+              </div>
+              <div class="rgrid">
+                <div class="wtx" id="wtx">
+                  <div class="tsrch"><span>Click a line to play from there</span><span class="search"><svg class="i s"><use href="#i-search"/></svg>Find in transcript</span></div>
+                </div>
+                <div class="side">
+                  <div class="dl"><h4>Recording</h4>
+                    <div><span>Source</span><span>Plaud NOTE <span class="mono">••••4821</span></span></div>
+                    <div><span>Recorded</span><span>4 Dec 14:00</span></div>
+                    <div><span>Copied</span><span>4 Dec 15:22 · Pixel 8</span></div>
+                    <div><span>Transcribed</span><span>4 Dec 15:41 · on Pixel 8</span></div>
+                    <div><span>Model</span><span class="mono">whisper-small</span></div>
+                    <div><span>Uploaded</span><span>4 Dec 15:43</span></div>
+                    <div><span>Audio</span><span>opus · 27.1 MB</span></div>
+                  </div>
+                  <div class="dl"><h4>Download</h4>
+                    <div><span>Audio</span><span class="lnk">.opus</span></div>
+                    <div><span>Transcript</span><span><span class="lnk">.txt</span> · <span class="lnk">.md</span> · <span class="lnk">.srt</span> · <span class="lnk">.vtt</span></span></div>
+                  </div>
+                  <span class="btn btn-d btn-sm" style="justify-self:start">Delete recording</span>
+                </div>
+              </div>
+            </div></div>
+          </div>
+        </div>
+        <div class="cap" style="max-width:900px"><h3>W2 · A recording <a class="qref" href="#decisions">D15</a></h3><p>The player is fixed at the top. The transcript has a timestamp gutter: click a line (this one works, so try it) to play from there, and the line being played is highlighted as it moves. The side panel tells the story: where the recording came from, which phone transcribed it, and with what model. Delete is a soft delete that you can undo, and it's never a filled signal button.</p></div>
+      </div>
+
+      <div class="webs" style="grid-template-columns: repeat(auto-fit, minmax(min(100%, 640px), 1fr)); gap:22px">
+        <!-- W3 sign in -->
+        <div class="web-wrap">
+          <div class="browser">
+            <div class="bchrome"><span class="dots"><i></i><i></i><i></i></span><span class="url">scribe.example.com/sign-in</span></div>
+            <div class="app short"><div class="center">
+              <div class="signin">
+                <img class="lock lt" src="../brand/logo/lockup-light.svg" alt="ScribeWorks"><img class="lock dk" src="../brand/logo/lockup-dark.svg" alt="ScribeWorks">
+                <p>Private transcripts of anything you record, on a server you run.</p>
+                <span class="btn btn-p"><span class="gdot" style="background:conic-gradient(#fff 0 100%); opacity:.9"></span>Continue with Google</span>
+                <p style="font-size:12px">New accounts wait until an admin approves them. The first admin is set when the server is installed.</p>
+              </div>
+            </div></div>
+          </div>
+          <div class="cap"><h3>W3 · Sign in <a class="qref" href="#decisions">D14</a></h3><p>Google only, in v1, with admin approval as in SlideWorks (D14). Other identity providers are SCR-8.</p></div>
+        </div>
+
+        <!-- W4 empty -->
+        <div class="web-wrap">
+          <div class="browser">
+            <div class="bchrome"><span class="dots"><i></i><i></i><i></i></span><span class="url">scribe.example.com/recordings</span></div>
+            <div class="app short">
+              <div class="wh"><div class="in"><img class="lt" src="../brand/logo/lockup-light.svg" alt="ScribeWorks"><img class="dk" src="../brand/logo/lockup-dark.svg" alt="ScribeWorks"><nav><span class="on">Recordings</span><span>Settings</span></nav><span class="who"><span class="av">J</span></span></div></div>
+              <div class="center"><div class="empty">
+                <div>
+                  <h3>No recordings yet</h3>
+                  <p style="color:var(--ink-muted); font-size:13.5px">Recordings arrive from the phone app, which records and transcribes them.</p>
+                  <ol>
+                    <li>Install ScribeWorks on your phone.</li>
+                    <li>Sign in to <b class="mono" style="font-weight:600">scribe.example.com</b> with this Google account.</li>
+                    <li>Record, import a file, or connect a recorder.</li>
+                  </ol>
+                  <div class="storebtns"><span class="btn btn-g btn-sm">App Store</span><span class="btn btn-g btn-sm">Google Play</span></div>
+                </div>
+                <svg class="qr" viewBox="0 0 29 29" aria-label="QR code that opens the app with this server filled in"><path fill="#1d1a17" d="M0 0h7v7H0zM1 1v5h5V1zM2 2h3v3H2zM22 0h7v7h-7zm1 1v5h5V1zm1 1h3v3h-3zM0 22h7v7H0zm1 1v5h5v-5zm1 1h3v3H2zM9 0h2v2H9zm4 0h1v3h-1zm3 1h2v2h-2zm-6 3h3v1h-3zm5 1h2v3h-2zm-6 3h1v2H9zm3 0h2v1h-2zm6 0h3v2h-3zM8 10h2v2H8zm5 1h3v2h-3zm7 0h1v3h-1zM0 9h2v1H0zm3 0h2v2H3zm-3 3h1v3H0zm2 1h4v1H2zm20-3h2v1h-2zm3 0h4v2h-4zm-2 3h2v3h-2zm4 0h2v1h-2zm-15 2h3v2h-3zm5 0h1v3h-1zm3 1h2v1h-2zM9 16h1v3H9zm2 2h4v1h-4zm7-2h2v2h-2zm3 2h1v1h-1zm2 0h3v2h-3zM8 21h3v1H8zm4 1h2v2h-2zm4-1h3v1h-3zm4 1h1v3h-1zm2 1h3v1h-3zm4 1h3v2h-3zM9 24h2v2H9zm4 1h1v4h-1zm3 0h3v1h-3zm-7 3h3v1H9zm7 0h2v1h-2zm4 0h4v1h-4zm6-2h2v3h-2z"/></svg>
+              </div></div>
+            </div>
+          </div>
+          <div class="cap"><h3>W4 · Empty state</h3><p>What a fresh server shows. The QR code opens the phone app with this server's address already filled in, so P1 only needs the Google tap.</p></div>
+        </div>
+
+        <!-- W5 settings -->
+        <div class="web-wrap" style="grid-column: 1 / -1">
+          <div class="browser">
+            <div class="bchrome"><span class="dots"><i></i><i></i><i></i></span><span class="url">scribe.example.com/settings</span></div>
+            <div class="app short">
+              <div class="wh"><div class="in"><img class="lt" src="../brand/logo/lockup-light.svg" alt="ScribeWorks"><img class="dk" src="../brand/logo/lockup-dark.svg" alt="ScribeWorks"><nav><span>Recordings</span><span class="on">Settings</span></nav><span class="who"><span class="av">J</span></span></div></div>
+              <div class="wm"><div class="in">
+                <div class="sgrid">
+                  <div class="snav"><span class="on">Phones</span><span>People <span class="pill p-wait" style="margin-left:4px">1</span></span><span>Storage</span></div>
+                  <div style="display:grid; gap:12px">
+                    <div class="spanel">
+                      <h3>Phones signed in</h3>
+                      <p>Phones that can upload to this server. Signing a phone out stops its uploads. Anything already on the server stays.</p>
+                      <div class="tbl"><table>
+                        <thead><tr><th>Phone</th><th>Sources</th><th>Last upload</th><th class="r">Recordings</th><th></th></tr></thead>
+                        <tbody>
+                          <tr><td class="tt"><span class="src" style="color:var(--ink)"><svg class="i s"><use href="#i-phone"/></svg>Pixel 8</span></td><td>Plaud NOTE, Phone mic, Files</td><td>Today 08:44</td><td class="r mono">187</td><td class="r"><span class="lnk" style="color:var(--danger)">Sign out</span></td></tr>
+                          <tr><td class="tt"><span class="src" style="color:var(--ink)"><svg class="i s"><use href="#i-phone"/></svg>iPhone 15</span></td><td>Phone mic, Podcasts</td><td>Sun 30 Nov</td><td class="r mono">27</td><td class="r"><span class="lnk" style="color:var(--danger)">Sign out</span></td></tr>
+                        </tbody>
+                      </table></div>
+                    </div>
+                    <div class="spanel">
+                      <h3>People</h3>
+                      <p>The first admin is <span class="mono">SCRIBEWORKS_ADMIN_EMAIL</span>, honoured only while there is no admin. Anyone else who signs in with Google waits here until an admin approves them.</p>
+                      <div class="tbl"><table>
+                        <thead><tr><th>Person</th><th>Role</th><th>Since</th><th></th></tr></thead>
+                        <tbody>
+                          <tr><td class="tt">Sam Lee</td><td><span class="pill p-wait">Waiting</span></td><td>Today 09:12</td><td class="r"><span class="btn btn-g btn-sm">Approve</span> <span class="lnk" style="color:var(--danger); margin-left:8px">Reject</span></td></tr>
+                          <tr><td class="tt">Joel</td><td><span class="pill p-dev">Admin</span></td><td>1 Dec</td><td></td></tr>
+                        </tbody>
+                      </table></div>
+                    </div>
+                  </div>
+                </div>
+              </div></div>
+            </div>
+          </div>
+          <div class="cap"><h3>W5 · Settings <a class="qref" href="#decisions">D14</a></h3><p>Minimal in v1: which phones upload, and People, where an admin approves or rejects new sign-ins (D14). Storage shows disk use and audio retention.</p></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ STATES ============ -->
+  <section id="states">
+    <div class="sec-hd">
+      <h2>States</h2>
+      <p class="muted">The pipeline states every recording goes through, whatever its source, plus the failures worth designing for now. The pill colours are the same on the phone and the web. Every state is written in words, never shown by colour alone.</p>
+    </div>
+    <div class="app stage">
+      <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:14px; font-size:13px">
+        <span class="pill p-dev">On device</span>→<span class="pill p-run">Copying 38%</span>→<span class="pill p-wait">Queued</span>→<span class="pill p-run">Transcribing 63%</span>→<span class="pill p-run">Uploading</span>→<span class="pill p-ok"><svg class="i s"><use href="#i-check"/></svg>Synced</span>
+        <span style="width:18px"></span><span class="pill p-bad">Upload failed</span><span class="pill p-wait">Paused · battery</span><span class="pill p-wait">Waiting for Wi-Fi</span><span class="pill p-rec">Recording</span>
+      </div>
+      <div class="states">
+        <div class="st"><b style="color:var(--ink)">S1 · Upload failed</b><span>Retries on its own with back-off. The row shows <span class="lnk">Retry</span> and the reason ("Server unreachable", "Signed out").</span></div>
+        <div class="st"><b style="color:var(--ink)">S2 · Transcription paused</b><span>Below 20% battery and not charging. It resumes by itself once charging. It's shown on the row and in a quiet banner on the list.</span></div>
+        <div class="st"><b style="color:var(--ink)">S3 · Device out of range mid-copy</b><span>Keeps the partial copy and continues where it stopped next time. The device card says "Out of range · 1 of 3 copied".</span></div>
+        <div class="st"><b style="color:var(--ink)">S4 · App killed mid-transcribe</b><span>Restarts that recording from its last finished segment. Nothing to show except the % continuing.</span></div>
+        <div class="st" style="border-color:var(--danger)"><b style="color:var(--danger)">S5 · Plaud on protocol 30</b>
+          <div class="warn" style="margin-top:4px"><svg class="i s"><use href="#i-alert"/></svg><b>This firmware isn't supported yet</b><span></span><span>It needs Plaud's cloud on every connect. You can still import files the Plaud app exports, or record with the phone.</span></div></div>
+        <div class="st"><b style="color:var(--ink)">S7 · Copying in the background</b><span>Android shows an ongoing "Copying from Plaud NOTE · 1 of 3" notification (a foreground service). iOS copies when the system wakes the app for the device, and finishes the next time it's opened if it can't (D10).</span></div>
+        <div class="st"><b style="color:var(--ink)">S8 · Waiting for approval</b><span>After Google sign-in, a new person sees "An admin hasn't approved this account yet" on the phone and the web. Nothing uploads until they're approved (D14).</span></div>
+        <div class="st"><b style="color:var(--ink)">S6 · Duplicate share</b><span>The same file shared twice (same source and hash) opens the existing recording, with a note saying "Already added".</span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ DECISIONS ============ -->
+  <section id="decisions">
+    <div class="sec-hd">
+      <h2>Decisions</h2>
+      <p class="muted">Settled on SCR-2 on 5 Dec 2026. D1–D5 were settled earlier (audio uploaded by default, the phone mic in v1, Google sign-in, the app in the main repo, and a direct BLE pull from the Plaud).</p>
+    </div>
+    <div class="card" style="padding:0; overflow:hidden">
+      <table class="dtab" style="width:100%; border-collapse:collapse; font-size:13.5px">
+        <thead><tr><th>#</th><th>Question</th><th>Answer</th></tr></thead>
+        <tbody>
+        <tr><td style="white-space:nowrap"><b>D6</b></td><td style="white-space:nowrap">Generic, not Plaud-only</td><td>Sources (phone mic, file import and share, Plaud BLE first) feed one pipeline. A recording can be anything.</td></tr>
+        <tr><td style="white-space:nowrap"><b>D7</b></td><td style="white-space:nowrap">Name</td><td><b>Recording</b>. API <code>/recordings</code>.</td></tr>
+        <tr><td style="white-space:nowrap"><b>D8</b></td><td style="white-space:nowrap">Phone home</td><td>One list for every source, with source filter chips, and a device card on top while a device is nearby.</td></tr>
+        <tr><td style="white-space:nowrap"><b>D9</b></td><td style="white-space:nowrap">Delete from Plaud after copy</td><td>Off by default, with a switch per device.</td></tr>
+        <tr><td style="white-space:nowrap"><b>D10</b></td><td style="white-space:nowrap">When the Plaud copy happens</td><td><b>In the background whenever the device is in range</b>. That means a foreground service on Android, and <code>bluetooth-central</code> background mode on iOS. <i>Changed from the recommendation.</i></td></tr>
+        <tr><td style="white-space:nowrap"><b>D11</b></td><td style="white-space:nowrap">Live transcript while recording</td><td>No. Transcribe after Stop, with a level meter while recording.</td></tr>
+        <tr><td style="white-space:nowrap"><b>D12</b></td><td style="white-space:nowrap">When to transcribe</td><td>Right away, pausing below 20% battery unless charging.</td></tr>
+        <tr><td style="white-space:nowrap"><b>D13</b></td><td style="white-space:nowrap">Web shows recordings still on the phone</td><td>No, only recordings on the server.</td></tr>
+        <tr><td style="white-space:nowrap"><b>D14</b></td><td style="white-space:nowrap">Who can sign in</td><td><b>As SlideWorks does it:</b> <code>SCRIBEWORKS_ADMIN_EMAIL</code> makes the first admin, and anyone else who signs in with Google waits until an admin approves them in Settings › People. <i>Changed from the recommendation.</i></td></tr>
+        <tr><td style="white-space:nowrap"><b>D15</b></td><td style="white-space:nowrap">Web recording page</td><td>Player on top, then the transcript, with a details side panel.</td></tr>
+        <tr><td style="white-space:nowrap"><b>D16</b></td><td style="white-space:nowrap">Default title</td><td>"Plaud · 5 Dec 07:15", which you can rename any time on the phone or the web.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+</main>
+
+<script>
+// theme
+for (const r of document.querySelectorAll('input[name=theme]')) {
+  r.addEventListener('change', () => document.body.classList.toggle('dark', r.value === 'dark' && r.checked));
+}
+
+// web transcript + click-to-seek
+const lines = [
+  ['00:00:04', "Thanks for making the time. Let's start with what you worked on most recently."],
+  ['00:00:11', "Sure. For the last two years I've been on the ingestion side of a logistics platform."],
+  ['00:00:19', "Mostly event pipelines: getting scans from depots into one place within a few seconds."],
+  ['00:00:31', "What was the hardest part of that?"],
+  ['00:00:35', "Duplicates. Scanners retry when the network drops, so the same event can arrive three times."],
+  ['00:00:46', "We keyed everything on the device id plus the scanner's own sequence number and made writes idempotent."],
+  ['00:01:02', "How did you test that it actually held up?"],
+  ['00:01:07', "We replayed a day of production traffic with random drops and reorderings, and compared counts."],
+  ['00:01:23', "Did you find anything surprising?"],
+  ['00:01:27', "Clock skew. Two depots had devices an hour out, which broke our ordering assumptions."],
+  ['00:01:41', "So we stopped trusting device time for ordering and only used it for display."],
+  ['00:01:47', "That's a good lesson. How would you design the storage if you started again?"],
+  ['00:01:55', "Append-only log first, then projections. We built the tables first and paid for it."],
+  ['00:02:08', "Let's switch to something more hands-on. I'll share a small exercise."],
+  ['00:02:14', "It's a rate limiter. Talk me through how you'd approach it before you write anything."],
+  ['00:02:24', "First question is whether it's per instance or shared across instances, because that changes everything."],
+  ['00:02:36', "Assume shared, three instances behind a load balancer."],
+];
+const total = 58*60+40, wtx = document.getElementById('wtx'), tm = document.getElementById('wtm');
+const toSec = t => t.split(':').reduce((a, b) => a*60 + +b, 0);
+const fmt = s => [Math.floor(s/3600), Math.floor(s/60)%60, s%60].map(n => String(n).padStart(2,'0')).join(':');
+lines.forEach(([t, text], i) => {
+  const d = document.createElement('div');
+  d.className = 'wseg-l' + (i === 11 ? ' cur' : '');
+  d.setAttribute('role', 'button'); d.tabIndex = 0;
+  d.innerHTML = `<span class="ts">${t}</span><span></span>`;
+  d.lastChild.textContent = text;
+  d.addEventListener('click', () => seek(i));
+  wtx.appendChild(d);
+});
+// waveform
+const wf = document.getElementById('wform');
+let svg = '';
+for (let x = 0; x < 600; x += 4) {
+  const h = 6 + Math.abs(Math.sin(x*0.07) * Math.cos(x*0.013) * 26) + (x % 12 === 0 ? 4 : 0);
+  svg += `<rect x="${x}" y="${20 - h/2}" width="2.4" height="${h}" rx="1.2" data-x="${x}"/>`;
+}
+wf.innerHTML = svg;
+function seek(i) {
+  [...wtx.querySelectorAll('.wseg-l')].forEach((el, j) => el.classList.toggle('cur', j === i));
+  const s = toSec(lines[i][0]);
+  tm.textContent = fmt(s) + ' / ' + fmt(total);
+  const px = Math.max(4, s / total * 600);
+  wf.querySelectorAll('rect').forEach(r => r.setAttribute('fill', +r.dataset.x < px ? 'var(--ink)' : 'var(--edge-strong)'));
+}
+seek(11);
+
+</script>
+</body>
+</html>
