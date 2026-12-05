@@ -5,6 +5,7 @@ import {
   type Me,
   type RecordingsApi,
 } from '../core/upload/RecordingsApi';
+import type { SummaryCard } from '../core/summary/types';
 
 export interface FileUploadResult {
   status: number;
@@ -112,6 +113,10 @@ export function createHttpRecordingsApi(session: SessionStore, ports: HttpPorts)
     async me() {
       const { body } = await send('/api/me');
       return JSON.parse(body) as Me;
+    },
+    async getSummary(serverId) {
+      const { body } = await send(`/api/recordings/${encodeURIComponent(serverId)}/summary`);
+      return JSON.parse(body) as SummaryCard;
     },
   };
 }

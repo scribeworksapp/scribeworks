@@ -1,5 +1,6 @@
 import type { SourceKind } from '../sources/types';
 import type { Segment } from '../recordings/types';
+import type { SummaryCard } from '../summary/types';
 
 // C1 request body. Dates are ISO 8601 with an offset.
 export interface CreateRecordingRequest {
@@ -45,4 +46,6 @@ export interface RecordingsApi {
   createRecording(request: CreateRecordingRequest): Promise<{ id: string; created: boolean }>;
   putAudio(id: string, uri: string, mimeType: string): Promise<void>;
   me(): Promise<Me>;
+  // C1: GET /api/recordings/{id}/summary. A 404 is an ApiFailure of kind client.
+  getSummary(serverId: string): Promise<SummaryCard>;
 }
