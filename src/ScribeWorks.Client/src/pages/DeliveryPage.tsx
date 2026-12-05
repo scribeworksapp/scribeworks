@@ -28,7 +28,6 @@ function HeaderList({ headers }: { headers: Header[] }) {
           className={h.highlight ? 'rounded-sm bg-signal-soft' : undefined}
         >
           <span className="text-info">{h.name}:</span> {h.value}
-          {h.highlight && <span className="ml-2 font-sans text-xs font-bold">signature</span>}
         </li>
       ))}
     </ul>
@@ -114,7 +113,7 @@ export function DeliveryPage() {
   }
 
   const { view } = load;
-  const sent = view.tries.length > 0 || view.body !== null || view.requestHeaders.length > 0;
+  const sent = view.status.kind !== 'skipped';
   const newestFirst = [...view.tries].reverse();
 
   const redeliver = () => {
@@ -170,7 +169,7 @@ export function DeliveryPage() {
           {view.event}
         </code>
         <h1 className="page-title">{view.recordingTitle}</h1>
-        <StatusPill status={view.status} />
+        <StatusPill status={view.status} filled />
         {view.canRedeliver && (
           <button type="button" className="btn-ghost ml-auto" disabled={busy} onClick={redeliver}>
             Redeliver

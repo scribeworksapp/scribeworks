@@ -44,7 +44,6 @@ test('delivery: marks the signature header', async ({ mount }) => {
   const marked = component.locator('[data-testid="request-header"][data-highlight="true"]');
   await expect(marked).toHaveCount(1);
   await expect(marked).toContainText('webhook-signature');
-  await expect(marked).toContainText('signature');
 });
 
 test('delivery: Redeliver shows the new try', async ({ mount, page }) => {

@@ -57,21 +57,23 @@ test('webhooks box: turning the switch off calls the API and tells the page', as
   mount,
   page,
 }) => {
-  const component = await mount(<WebhooksBoxStory initial={golden} />);
-  // The golden reply has the switch on, so the server's answer to turning it off is written here.
-  await page.evaluate((rows) => {
-    const inner = globalThis.fetch;
-    globalThis.fetch = (input, init) =>
-      (init?.method ?? 'GET') === 'PUT'
-        ? inner(input, init).then(() => Response.json({ sendToWebhooks: false, rows }))
-        : inner(input, init);
-  }, golden.rows);
+  const component = await mount(
+    <WebhooksBoxStory
+      initial={golden}
+      routes={{
+        [`PUT /api/recordings/${RECORDING}/webhooks`]: '__fixtures__/recording-webhooks-off.json',
+      }}
+    />,
+  );
 
   await component.getByRole('switch', { name: 'Send to webhooks' }).click();
 
   await expect
     .poll(() => page.evaluate(() => window.calls?.filter((c) => c.startsWith('PUT'))))
     .toEqual([`PUT /api/recordings/${RECORDING}/webhooks`]);
+  expect(await page.evaluate(() => window.bodies?.map((b) => JSON.parse(b)))).toEqual([
+    { send: false },
+  ]);
   await expect
     .poll(() => page.evaluate(() => window.changes?.map((c) => c.sendToWebhooks)))
     .toEqual([false]);
@@ -90,14 +92,17 @@ test('webhooks box: with the switch off, says nothing is sent', async ({ mount }
 });
 
 test('webhooks box: a failed change puts the switch back', async ({ mount, page }) => {
-  const component = await mount(<WebhooksBoxStory initial={golden} />);
-  await page.evaluate(() => {
-    const inner = globalThis.fetch;
-    globalThis.fetch = (input, init) =>
-      (init?.method ?? 'GET') === 'PUT'
-        ? Promise.resolve(Response.json({ error: 'Boom' }, { status: 500 }))
-        : inner(input, init);
-  });
+  const component = await mount(
+    <WebhooksBoxStory
+      initial={golden}
+      routes={{
+        [`PUT /api/recordings/${RECORDING}/webhooks`]: {
+          status: 500,
+          file: '__fixtures__/error-boom.json',
+        },
+      }}
+    />,
+  );
 
   const toggle = component.getByRole('switch', { name: 'Send to webhooks' });
   await toggle.click();

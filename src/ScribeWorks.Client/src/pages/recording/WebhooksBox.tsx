@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { recordingApi } from '../../api/recording';
 import type { RecordingWebhooks } from '../../api/webhooksTypes';
+import { httpTone } from '../webhook/httpTone';
 
 type Props = {
   recordingId: string;
@@ -53,16 +54,25 @@ export function WebhooksBox({ recordingId, webhooks, onChange }: Props) {
       ) : (
         <ul className="mt-3 grid gap-2 text-base">
           {webhooks.rows.map((row) => {
+            const [code, when] = row.lastLabel.includes(' · ')
+              ? [row.lastLabel.split(' · ')[0], row.lastLabel.split(' · ').slice(1).join(' · ')]
+              : [null, row.lastLabel];
             const content = (
-              <>
-                <span className="font-bold text-ink">{row.name}</span>
-                {row.isServer && (
-                  <span className="ml-2 rounded-full border border-edge-strong bg-ground px-2 py-0.5 text-xs font-bold text-ink-muted">
-                    Server
-                  </span>
-                )}
-                <span className="block text-ink-muted">{row.lastLabel}</span>
-              </>
+              <span className="flex items-baseline justify-between gap-3">
+                <span>
+                  <span className="text-ink">{row.name}</span>
+                  {row.isServer && (
+                    <span className="ml-2 rounded-full border border-edge-strong bg-ground px-2 py-0.5 text-xs font-bold text-ink">
+                      Server
+                    </span>
+                  )}
+                </span>
+                <span className="text-meta text-ink-muted">
+                  {code !== null && <span className={`font-mono ${httpTone(code)}`}>{code}</span>}
+                  {code !== null && ' · '}
+                  {when}
+                </span>
+              </span>
             );
             return (
               <li key={row.webhookId} data-testid="webhooks-box-row">
