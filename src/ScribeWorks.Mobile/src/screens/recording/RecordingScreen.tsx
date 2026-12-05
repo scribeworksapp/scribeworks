@@ -58,6 +58,7 @@ export function RecordingScreen({ now = () => new Date() }: { now?: () => Date }
   const [renameError, setRenameError] = useState<string | null>(null);
   const [webhookSummary, setWebhookSummary] = useState<WebhooksSummary | null>(null);
   const [webhookError, setWebhookError] = useState<string | null>(null);
+  const webhookBusy = useRef(false);
   const player = useAudioPlayer(rec?.audioUri ?? null);
   const status = useAudioPlayerStatus(player);
 
@@ -144,7 +145,10 @@ export function RecordingScreen({ now = () => new Date() }: { now?: () => Date }
   const fraction = dragFraction ?? (durationMs > 0 ? Math.min(1, playedMs / durationMs) : 0);
   const shownMs = dragFraction === null ? playedMs : dragFraction * durationMs;
 
-  const closeMenu = () => setMenuOpen(false);
+  const closeMenu = () => {
+    setMenuOpen(false);
+    setWebhookError(null);
+  };
 
   const saveRename = async () => {
     try {
@@ -200,12 +204,25 @@ export function RecordingScreen({ now = () => new Date() }: { now?: () => Date }
 
   // Before the upload the choice is only stored (the upload carries it). After it, the server hears first.
   const changeSendToWebhooks = async (send: boolean) => {
+    if (webhookBusy.current) return;
+    webhookBusy.current = true;
     setWebhookError(null);
     try {
-      if (rec.serverId) await webhooks.setSendToWebhooks(rec.serverId, send);
-      await repo.update(rec.id, { sendToWebhooks: send });
-    } catch {
-      setWebhookError("Couldn't reach the server. Try again when you're online.");
+      if (rec.serverId) {
+        try {
+          await webhooks.setSendToWebhooks(rec.serverId, send);
+        } catch {
+          setWebhookError("Couldn't reach the server. Try again when you're online.");
+          return;
+        }
+      }
+      try {
+        await repo.update(rec.id, { sendToWebhooks: send });
+      } catch {
+        setWebhookError("Couldn't save the change on this phone. Try again.");
+      }
+    } finally {
+      webhookBusy.current = false;
     }
   };
 
@@ -219,7 +236,6 @@ export function RecordingScreen({ now = () => new Date() }: { now?: () => Date }
     },
     { label: 'Share transcript', onPress: share, hidden: segments.length === 0 },
     { label: 'Transcribe again', onPress: () => void transcribeAgain(), hidden: !hasAudio },
-    { label: 'Delete', onPress: confirmDelete },
   ];
 
   return (
@@ -258,7 +274,7 @@ export function RecordingScreen({ now = () => new Date() }: { now?: () => Date }
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="More"
-          onPress={() => setMenuOpen((open) => !open)}
+          onPress={() => (menuOpen ? closeMenu() : setMenuOpen(true))}
           hitSlop={8}
         >
           <Icon name="more" color={colors.ink} size={28} />
@@ -300,31 +316,24 @@ export function RecordingScreen({ now = () => new Date() }: { now?: () => Date }
           {menu
             .filter((item) => !item.hidden)
             .map((item) => (
-              <View key={item.label}>
-                {item.label === 'Delete' && (
-                  <SendToWebhooksRow
-                    value={rec.sendToWebhooks}
-                    summary={webhookSummary}
-                    error={webhookError}
-                    onChange={(send) => void changeSendToWebhooks(send)}
-                  />
-                )}
-                <Pressable
-                  accessibilityRole="button"
-                  onPress={item.onPress}
-                  style={styles.menuItem}
-                >
-                  <Text
-                    style={{
-                      color: item.label === 'Delete' ? colors.danger : colors.ink,
-                      fontFamily: fonts.semibold,
-                    }}
-                  >
-                    {item.label}
-                  </Text>
-                </Pressable>
-              </View>
+              <Pressable
+                key={item.label}
+                accessibilityRole="button"
+                onPress={item.onPress}
+                style={styles.menuItem}
+              >
+                <Text style={{ color: colors.ink, fontFamily: fonts.semibold }}>{item.label}</Text>
+              </Pressable>
             ))}
+          <SendToWebhooksRow
+            value={rec.sendToWebhooks}
+            summary={webhookSummary}
+            error={webhookError}
+            onChange={(send) => void changeSendToWebhooks(send)}
+          />
+          <Pressable accessibilityRole="button" onPress={confirmDelete} style={styles.menuItem}>
+            <Text style={{ color: colors.danger, fontFamily: fonts.semibold }}>Delete</Text>
+          </Pressable>
         </View>
       )}
 

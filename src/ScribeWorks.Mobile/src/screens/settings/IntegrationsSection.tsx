@@ -18,6 +18,15 @@ function describe(summary: WebhooksSummary): string {
   return parts.length > 0 ? parts.join(' · ') : 'None yet';
 }
 
+// The address's host, or "the server" when there is none or it can't be read.
+function hostOf(url: string | null): string {
+  try {
+    return url ? new URL(url).host : 'the server';
+  } catch {
+    return 'the server';
+  }
+}
+
 // P10 › Integrations: one Webhooks row that says how the person's webhooks are doing and opens the web page. Webhooks are
 // added and edited on the web only.
 export function IntegrationsSection() {
@@ -46,7 +55,7 @@ export function IntegrationsSection() {
   const summary = loaded !== null && loaded !== 'unreachable' ? loaded : null;
   const unreachable = loaded === 'unreachable' || (loaded === null && current === null);
   const url = summary?.settingsUrl ?? (current ? `${current.serverUrl}/settings/webhooks` : null);
-  const host = url ? new URL(url).host : 'the server';
+  const host = hostOf(url);
   const line = unreachable ? "Can't reach the server" : summary ? describe(summary) : '';
 
   return (
@@ -59,6 +68,7 @@ export function IntegrationsSection() {
           if (url) void Linking.openURL(url);
         }}
       >
+        <Icon name="webhook" color={colors.inkMuted} size={24} />
         <View style={styles.grow}>
           <Text style={[styles.title, { color: colors.ink }]}>Webhooks</Text>
           <Text style={[styles.desc, { color: colors.inkMuted }]}>{line}</Text>
@@ -87,14 +97,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     borderWidth: 1,
     borderRadius: 20,
-    paddingHorizontal: 20,
-    paddingVertical: 20,
-    gap: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 18,
+    gap: 10,
   },
   grow: { flex: 1 },
   title: { fontFamily: fonts.bold, fontSize: 18 },
   desc: { fontFamily: fonts.regular, fontSize: 16 },
-  pill: { borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 },
+  pill: { borderRadius: 999, paddingHorizontal: 8, paddingVertical: 4 },
   pillText: { fontFamily: fonts.bold, fontSize: 14 },
   note: { fontFamily: fonts.regular, fontSize: 14, paddingHorizontal: 4 },
 });
