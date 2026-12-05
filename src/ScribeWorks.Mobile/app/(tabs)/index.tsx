@@ -1,3 +1,3 @@
-import { RecordingsScreen } from '../../src/screens/recordings/RecordingsScreen';
+import { RecordingsScreen } from '../../src/screens/home/RecordingsScreen';
 
 export default RecordingsScreen;

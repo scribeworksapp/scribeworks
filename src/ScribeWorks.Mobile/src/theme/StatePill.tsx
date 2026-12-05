@@ -1,0 +1,63 @@
+import { StyleSheet, Text, View } from 'react-native';
+import type { PipelineStage } from '../core/recordings/types';
+import { useTheme } from './useTheme';
+import type { ThemeColors } from './tokens';
+
+type Tone = 'info' | 'wait' | 'ok' | 'danger';
+
+// Every stage is a word on a tinted pill (never colour alone), as in design/scr-2-v1/png/states-light.png.
+export const stageLabels: Record<PipelineStage, string> = {
+  copying: 'Copying',
+  queued: 'Queued',
+  transcribing: 'Transcribing',
+  paused_battery: 'Paused · battery',
+  transcribed: 'Transcribed',
+  uploading: 'Uploading',
+  waiting_network: 'Waiting for Wi-Fi',
+  waiting_approval: 'Waiting for approval',
+  uploaded: 'Synced',
+  failed: 'Failed',
+};
+
+const stageTones: Record<PipelineStage, Tone> = {
+  copying: 'info',
+  queued: 'wait',
+  transcribing: 'info',
+  paused_battery: 'wait',
+  transcribed: 'info',
+  uploading: 'info',
+  waiting_network: 'wait',
+  waiting_approval: 'wait',
+  uploaded: 'ok',
+  failed: 'danger',
+};
+
+const showsProgress: PipelineStage[] = ['copying', 'transcribing', 'uploading'];
+
+export function stageText(stage: PipelineStage, progress: number): string {
+  const label = stageLabels[stage];
+  if (!showsProgress.includes(stage) || progress <= 0 || progress >= 1) return label;
+  return `${label} ${Math.round(progress * 100)}%`;
+}
+
+function toneColors(colors: ThemeColors, tone: Tone) {
+  return { fg: colors[tone], bg: colors[`${tone}Soft` as const] };
+}
+
+export function StatePill({ stage, progress = 0 }: { stage: PipelineStage; progress?: number }) {
+  const { colors } = useTheme();
+  const { fg, bg } = toneColors(colors, stageTones[stage]);
+  return (
+    <View style={[styles.pill, { backgroundColor: bg }]} testID={`state-pill-${stage}`}>
+      <Text style={[styles.text, { color: fg }]}>
+        {stage === 'uploaded' ? '✓ ' : ''}
+        {stageText(stage, progress)}
+      </Text>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  pill: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, alignSelf: 'flex-start' },
+  text: { fontSize: 13, fontWeight: '700' },
+});
