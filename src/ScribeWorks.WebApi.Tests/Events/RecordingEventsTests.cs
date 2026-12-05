@@ -1,7 +1,12 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using Microsoft.AspNetCore.Http.Connections;
 using Microsoft.Extensions.DependencyInjection;
 using ScribeWorks.WebApi.Features.Events;
+using ScribeWorks.WebApi.Features.Recordings.Contracts;
+using ScribeWorks.WebApi.Tests.Live;
 using ScribeWorks.WebApi.Tests.Recordings;
 
 namespace ScribeWorks.WebApi.Tests.Events;
@@ -19,9 +24,9 @@ public class RecordingEventsTests : RecordingsFixture
     public void ClearCaptured() => _outlet.Clear();
 
     [Test]
-    public async Task Create_WhenAudioDoesNotFollow_ShouldRaiseTranscriptReadyAndUploaded()
+    public async Task Create_WhenNew_ShouldRaiseTranscriptReadyAndUploaded()
     {
-        var id = await CreateAsync(Client, NewRequest("events-no-audio") with { AudioFollows = false });
+        var id = await CreateAsync(Client, NewRequest("events-no-audio"));
 
         var transcript = await _outlet.NextAsync();
         transcript.Type.ShouldBe(EventTypes.TRANSCRIPT_READY);
@@ -36,40 +41,51 @@ public class RecordingEventsTests : RecordingsFixture
         uploaded.Id.ShouldNotBe(transcript.Id);
     }
 
+    // Joel's D12 answer: uploading always raises both, so the old audioFollows field is gone. A phone that still sends it is
+    // ignored (unknown JSON is dropped), and the recording is handled the same way.
     [Test]
-    public async Task Create_WhenAudioFollows_ShouldRaiseOnlyTranscriptReady()
+    public async Task Create_WhenAudioFollowsWasSent_ShouldStillRaiseBoth()
     {
-        var id = await CreateAsync(Client, NewRequest("events-audio-follows") with { AudioFollows = true });
-        var marker = await CreateAsync(Client, NewRequest("events-audio-follows-marker") with { AudioFollows = true });
+        var body = JsonSerializer.SerializeToNode(NewRequest("events-audio-follows"))!.AsObject();
+        body["audioFollows"] = true;
 
-        var first = await _outlet.NextAsync();
-        var second = await _outlet.NextAsync();
+        var response = await Client.PostAsJsonAsync("/api/recordings", body);
 
-        (first.Type, first.RecordingId).ShouldBe((EventTypes.TRANSCRIPT_READY, id));
-        (second.Type, second.RecordingId).ShouldBe((EventTypes.TRANSCRIPT_READY, marker));
+        response.StatusCode.ShouldBe(HttpStatusCode.Created);
+        var id = (await response.Content.ReadFromJsonAsync<CreateRecordingResponse>())!.Id;
+        await NextShouldBeAsync(EventTypes.TRANSCRIPT_READY, id);
+        await NextShouldBeAsync(EventTypes.RECORDING_UPLOADED, id);
     }
 
     [Test]
-    public async Task PutAudio_WhenFirstAudio_ShouldRaiseUploaded()
+    public async Task PutAudio_WhenFirstAudio_ShouldTellTheOwnerLiveAndRaiseNothing()
     {
-        var id = await CreateAsync(Client, NewRequest("events-first-audio") with { AudioFollows = true });
+        var email = await TestUsers.ApprovedAsync("events-first-audio@example.test");
+        using var person = ClientFor(email);
+        await using var receiver = await HubReceiver.StartAsync(Factory, email, HttpTransportType.WebSockets);
+        var id = await CreateAsync(person, NewRequest("events-first-audio"));
         await NextShouldBeAsync(EventTypes.TRANSCRIPT_READY, id);
-
-        (await PutAudioAsync(Client, id, [1, 2, 3])).StatusCode.ShouldBe(HttpStatusCode.NoContent);
-
         await NextShouldBeAsync(EventTypes.RECORDING_UPLOADED, id);
+        (await receiver.NextAsync()).GetProperty("type").GetString().ShouldBe("recordingChanged");
+
+        (await PutAudioAsync(person, id, [1, 2, 3])).StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        var live = await receiver.NextAsync();
+        var marker = await CreateAsync(person, NewRequest("events-first-audio-marker"));
+
+        (live.GetProperty("type").GetString(), live.GetProperty("recordingId").GetGuid()).ShouldBe(("recordingChanged", id));
+        await NextShouldBeAsync(EventTypes.TRANSCRIPT_READY, marker);
     }
 
     [Test]
     public async Task PutAudio_WhenAudioIsReplaced_ShouldRaiseNothing()
     {
-        var id = await CreateAsync(Client, NewRequest("events-replace-audio") with { AudioFollows = true });
+        var id = await CreateAsync(Client, NewRequest("events-replace-audio"));
         await PutAudioAsync(Client, id, [1, 2, 3]);
         await NextShouldBeAsync(EventTypes.TRANSCRIPT_READY, id);
         await NextShouldBeAsync(EventTypes.RECORDING_UPLOADED, id);
 
         (await PutAudioAsync(Client, id, [4, 5, 6])).StatusCode.ShouldBe(HttpStatusCode.NoContent);
-        var marker = await CreateAsync(Client, NewRequest("events-replace-audio-marker") with { AudioFollows = true });
+        var marker = await CreateAsync(Client, NewRequest("events-replace-audio-marker"));
 
         await NextShouldBeAsync(EventTypes.TRANSCRIPT_READY, marker);
     }
@@ -77,11 +93,12 @@ public class RecordingEventsTests : RecordingsFixture
     [Test]
     public async Task Create_WhenRepeated_ShouldRaiseNothing()
     {
-        var id = await CreateAsync(Client, NewRequest("events-repeat") with { AudioFollows = true });
+        var id = await CreateAsync(Client, NewRequest("events-repeat"));
         await NextShouldBeAsync(EventTypes.TRANSCRIPT_READY, id);
+        await NextShouldBeAsync(EventTypes.RECORDING_UPLOADED, id);
 
         var repeat = await Client.PostAsJsonAsync("/api/recordings", NewRequest("events-repeat"));
-        var marker = await CreateAsync(Client, NewRequest("events-repeat-marker") with { AudioFollows = true });
+        var marker = await CreateAsync(Client, NewRequest("events-repeat-marker"));
 
         repeat.StatusCode.ShouldBe(HttpStatusCode.OK);
         await NextShouldBeAsync(EventTypes.TRANSCRIPT_READY, marker);
@@ -91,8 +108,9 @@ public class RecordingEventsTests : RecordingsFixture
     public async Task Delete_WhenMine_ShouldRaiseDeletedWithTheActor()
     {
         using var other = ClientFor(await TestUsers.ApprovedAsync("events-delete@example.test"));
-        var id = await CreateAsync(other, NewRequest("events-delete") with { AudioFollows = true });
+        var id = await CreateAsync(other, NewRequest("events-delete"));
         var created = await NextShouldBeAsync(EventTypes.TRANSCRIPT_READY, id);
+        await NextShouldBeAsync(EventTypes.RECORDING_UPLOADED, id);
 
         (await other.DeleteAsync($"/api/recordings/{id}")).StatusCode.ShouldBe(HttpStatusCode.NoContent);
 

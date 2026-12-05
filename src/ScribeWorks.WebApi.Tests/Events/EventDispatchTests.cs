@@ -38,7 +38,7 @@ public class EventDispatchTests : RecordingsFixture
     {
         await Factory.Services.GetRequiredService<EventQueueProvider>().Current.EnqueueAsync("not json", CancellationToken.None);
 
-        var id = await CreateAsync(Client, NewRequest("dispatch-unreadable") with { AudioFollows = true });
+        var id = await CreateAsync(Client, NewRequest("dispatch-unreadable"));
 
         var next = await _outlet.NextAsync();
         next.Type.ShouldBe(EventTypes.TRANSCRIPT_READY);
