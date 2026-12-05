@@ -19,7 +19,12 @@ public class Recording
 
     public required string Title { get; set; }
 
+    // An instant is stored as UTC ticks, so the offset the phone recorded in is kept beside it for the labels.
     public DateTimeOffset RecordedAt { get; set; }
+
+    public int RecordedOffsetMinutes { get; set; }
+
+    public TimeSpan RecordedOffset => TimeSpan.FromMinutes(RecordedOffsetMinutes);
 
     public long DurationMs { get; set; }
 

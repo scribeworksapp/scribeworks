@@ -78,7 +78,6 @@ public sealed class DeviceSessions(AppDbContext db, TimeProvider clock) : IDevic
         {
             return;
         }
-        // The time checks are above, in memory: the SQLite provider can't compare a DateTimeOffset column in SQL.
         await db.DeviceSessions
             .Where(s => s.Id == session.Id && s.EndedAt == null)
             .ExecuteUpdateAsync(set => set.SetProperty(s => s.LastUsedAt, now).SetProperty(s => s.ExpiresAt, now + LIFETIME));
@@ -97,10 +96,12 @@ public sealed class DeviceSessions(AppDbContext db, TimeProvider clock) : IDevic
 
     public async Task<IReadOnlyList<DeviceRow>> ListRowsAsync(Guid userId, Guid? currentSessionId = null)
     {
-        // Expiry is checked in memory: the SQLite provider can't compare a DateTimeOffset column in SQL.
-        var sessions = (await db.DeviceSessions.AsNoTracking().Where(s => s.UserId == userId && s.EndedAt == null).ToListAsync())
-            .Where(IsLive);
-        return [.. sessions.OrderByDescending(s => s.CreatedAt).ThenBy(s => s.Id).Select(s => DeviceRow.From(s, currentSessionId))];
+        var now = clock.GetUtcNow();
+        var sessions = await db.DeviceSessions.AsNoTracking()
+            .Where(s => s.UserId == userId && s.EndedAt == null && s.ExpiresAt > now)
+            .OrderByDescending(s => s.CreatedAt).ThenBy(s => s.Id)
+            .ToListAsync();
+        return [.. sessions.Select(s => DeviceRow.From(s, currentSessionId))];
     }
 
     public async Task<string> MintCodeAsync(Guid userId, string deviceName, string challenge)

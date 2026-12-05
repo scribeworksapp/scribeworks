@@ -50,7 +50,7 @@ public partial class TranscriptExport(AppDbContext db, ICurrentUser currentUser)
             $"# {r.Title}",
             "",
             $"- Source: {RecordingLabels.Source(r.SourceKind)}",
-            $"- Recorded: {RecordingLabels.Moment(r.RecordedAt, r.RecordedAt.Offset)}",
+            $"- Recorded: {RecordingLabels.Moment(r.RecordedAt, r.RecordedOffset)}",
             $"- Length: {RecordingLabels.Length(r.DurationMs)}",
             $"- Words: {r.Words}",
             "",
