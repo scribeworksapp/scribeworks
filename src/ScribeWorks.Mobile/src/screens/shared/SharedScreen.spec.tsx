@@ -7,7 +7,10 @@ import { createFakeFilePorts } from '../../sources/file/fakeFilePorts';
 import { SharedScreen } from './SharedScreen';
 
 const mockReplace = jest.fn();
-jest.mock('expo-router', () => ({ useRouter: () => ({ replace: mockReplace }) }));
+const mockPush = jest.fn();
+jest.mock('expo-router', () => ({
+  useRouter: () => ({ replace: mockReplace, push: mockPush }),
+}));
 
 let mockFiles: ReturnType<typeof createFakeFilePorts>;
 jest.mock('../../sources/file/expoFilePorts', () => ({
@@ -44,6 +47,7 @@ async function renderShared(repo = createFakeRecordingsRepo()) {
 describe('shared', () => {
   beforeEach(() => {
     mockReplace.mockClear();
+    mockPush.mockClear();
     resetShareIntent.mockClear();
     mockFiles = createFakeFilePorts({
       'content://memo': { data: Uint8Array.from([1, 2, 3, 4]), durationMs: 61000 },
@@ -62,7 +66,11 @@ describe('shared', () => {
     await waitFor(async () => expect(await repo.list()).toHaveLength(1));
     expect((await repo.list())[0]).toMatchObject({ sourceKind: 'file', sourceName: 'File' });
     expect(pipeline.kicks).toBe(1);
-    expect(mockReplace).toHaveBeenCalledWith('/');
+    const [created] = await repo.list();
+    expect(mockPush).toHaveBeenCalledWith({
+      pathname: '/recording/[id]',
+      params: { id: created.id },
+    });
   });
 
   it('shows the shared file name and the Recorded field', async () => {
@@ -82,9 +90,10 @@ describe('shared', () => {
     const repo = createFakeRecordingsRepo();
     await renderShared(repo);
     await fireEvent.press(await screen.findByText('Add and transcribe'));
-    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/'));
+    await waitFor(() => expect(mockPush).toHaveBeenCalled());
     const [first] = await repo.list();
     mockReplace.mockClear();
+    mockPush.mockClear();
 
     await renderShared(repo);
     await fireEvent.press(await screen.findByText('Add and transcribe'));
