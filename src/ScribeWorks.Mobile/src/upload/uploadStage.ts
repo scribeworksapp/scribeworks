@@ -1,6 +1,6 @@
-import type { LocalRecording } from '../core/recordings/types';
 import type { Stage } from '../core/pipeline/Pipeline';
 import { uploadAccepts } from '../core/pipeline/Pipeline';
+import type { LocalRecording } from '../core/recordings/types';
 import { ApiFailure, type RecordingsApi } from '../core/upload/RecordingsApi';
 import type { UploadSettings } from '../core/upload/UploadSettings';
 import { cleanUpAudio, hasLocalAudioOnServer } from './audioHousekeeping';
@@ -90,8 +90,9 @@ export function createUploadStage(deps: UploadStageDeps): Stage {
           }
           const retryable = error.kind === 'server' || error.kind === 'offline';
           if (!retryable || tries >= maxTries) {
+            // A row that was already uploaded goes back to uploaded, keeping uploadAudioOnce, so the next kick retries.
             await repo.update(initial.id, {
-              stage: 'failed',
+              stage: wantsAudioOnce(initial) ? 'uploaded' : 'failed',
               error: { stage: 'upload', message: error.message },
             });
             return;
