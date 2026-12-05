@@ -37,10 +37,14 @@ public class PeopleTests : ApiTestFixture
         using var pending = ClientFor(await TestUsers.PendingAsync("pending-people@example.test"));
         var id = await IdOfAsync("not-admin-people@example.test");
 
-        (await approved.GetAsync(PEOPLE)).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        var forbidden = await approved.GetAsync(PEOPLE);
+        forbidden.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        (await forbidden.Content.ReadFromJsonAsync<JsonNode>())!["error"]!.GetValue<string>().ShouldBe("admins_only");
         (await approved.PostAsync($"{PEOPLE}/{id}/approve", null)).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
         (await approved.PostAsync($"{PEOPLE}/{id}/reject", null)).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
-        (await pending.GetAsync(PEOPLE)).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        var pendingResponse = await pending.GetAsync(PEOPLE);
+        pendingResponse.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        (await pendingResponse.Content.ReadFromJsonAsync<JsonNode>())!["error"]!.GetValue<string>().ShouldBe("pending_approval");
     }
 
     [Test]
