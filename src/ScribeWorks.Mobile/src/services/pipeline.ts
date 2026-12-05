@@ -1,5 +1,6 @@
 import { runPipeline } from '../core/pipeline/runPipeline';
 import type { Pipeline, Stage } from '../core/pipeline/Pipeline';
+import type { RecordingsRepo } from '../core/recordings/RecordingsRepo';
 import { createRepo } from './repo';
 import { createTranscribeStage } from './transcribeStage';
 import { createUploadStage } from './uploadStage';
@@ -14,17 +15,26 @@ export function isHostedPipeline(pipeline: Pipeline): pipeline is HostedPipeline
   return 'setActive' in pipeline;
 }
 
-export function createPipeline(): HostedPipeline {
+export interface PipelineOptions {
+  repo?: RecordingsRepo;
+  stages?: Stage[];
+}
+
+// Defaults to the app's repo and the real transcribe and upload stages.
+export function createPipeline(options: PipelineOptions = {}): HostedPipeline {
   let active = true;
   const gate = (stage: Stage): Stage => ({
     ...stage,
     accepts: (rec) => active && stage.accepts(rec),
   });
-  const runner = runPipeline([gate(createTranscribeStage()), gate(createUploadStage())], {
-    repo: createRepo(),
-    signal: new AbortController().signal,
-    now: () => new Date().toISOString(),
-  });
+  const runner = runPipeline(
+    (options.stages ?? [createTranscribeStage(), createUploadStage()]).map(gate),
+    {
+      repo: options.repo ?? createRepo(),
+      signal: new AbortController().signal,
+      now: () => new Date().toISOString(),
+    },
+  );
   return {
     kick: runner.kick,
     resume: runner.resume,

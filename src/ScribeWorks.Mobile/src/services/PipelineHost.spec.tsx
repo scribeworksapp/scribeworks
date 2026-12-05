@@ -1,13 +1,14 @@
 import NetInfo from '@react-native-community/netinfo';
 import { render, waitFor } from '@testing-library/react-native';
 import { AppState, type AppStateStatus } from 'react-native';
+import type { Stage } from '../core/pipeline/Pipeline';
 import { createFakePipeline } from '../core/pipeline/fakePipeline';
 import { createMemoryRepo } from '../core/recordings/memoryRepo';
 import { createFakeSessionStore } from '../core/session/fakeSessionStore';
 import { createFakePowerPolicy } from '../core/transcribe/fakeTranscribe';
 import { PipelineHost } from './PipelineHost';
 import { ServicesProvider } from './ServicesProvider';
-import type { HostedPipeline } from './pipeline';
+import { createPipeline, type HostedPipeline } from './pipeline';
 
 function setup() {
   const pipeline = Object.assign(createFakePipeline(), { setActive: jest.fn() });
@@ -95,7 +96,83 @@ describe('pipeline host', () => {
     expect(t.pipeline.kicks).toBe(1);
   });
 
-  it('stops on background when idle', async () => {
+  describe('with the real pipeline', () => {
+    function realSetup() {
+      const t = setup();
+      const repo = createMemoryRepo();
+      const ran: string[] = [];
+      let release: () => void = () => undefined;
+      let gateOpen = Promise.resolve();
+      const hold = () => {
+        gateOpen = new Promise<void>((resolve) => (release = resolve));
+      };
+      const transcribe: Stage = {
+        name: 'transcribe',
+        accepts: (rec) => rec.stage === 'queued',
+        run: async (rec, ctx) => {
+          ran.push(`transcribe:${rec.externalId}`);
+          await gateOpen;
+          await ctx.repo.update(rec.id, { stage: 'transcribed' });
+        },
+      };
+      const upload: Stage = {
+        name: 'upload',
+        accepts: (rec) => rec.stage === 'transcribed',
+        run: async (rec, ctx) => {
+          ran.push(`upload:${rec.externalId}`);
+          await ctx.repo.update(rec.id, { stage: 'uploaded' });
+        },
+      };
+      const pipeline = createPipeline({ repo, stages: [transcribe, upload] });
+      const mount = () =>
+        render(
+          <ServicesProvider overrides={{ pipeline, repo, power: t.power, session: t.session }}>
+            <PipelineHost />
+          </ServicesProvider>,
+        );
+      const stages = async () => (await repo.list()).map((r) => `${r.externalId}:${r.stage}`);
+      return { t, repo, ran, hold, release: () => release(), mount, stages };
+    }
+    const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
+
+    it('stops on background when idle', async () => {
+      const r = realSetup();
+      await r.mount();
+
+      r.t.appState('background');
+      await r.repo.add({ ...recording, externalId: 'a' });
+      await settle();
+
+      expect(r.ran).toEqual([]);
+      expect(await r.stages()).toEqual(['a:queued']);
+      r.t.appState('active');
+      await waitFor(async () => expect(await r.stages()).toEqual(['a:uploaded']));
+      expect(r.ran).toEqual(['transcribe:a', 'upload:a']);
+    });
+
+    it('stops on background mid-stage: the running stage finishes and nothing else starts', async () => {
+      const r = realSetup();
+      r.hold();
+      await r.mount();
+      await r.repo.add({ ...recording, externalId: 'a' });
+      await r.repo.add({ ...recording, externalId: 'b' });
+      await waitFor(() => expect(r.ran).toEqual(['transcribe:a']));
+
+      r.t.appState('background');
+      r.release();
+      await waitFor(async () => expect(await r.stages()).toContain('a:transcribed'));
+      await settle();
+
+      expect(r.ran).toEqual(['transcribe:a']);
+      expect((await r.stages()).sort()).toEqual(['a:transcribed', 'b:queued']);
+      r.t.appState('active');
+      await waitFor(async () =>
+        expect((await r.stages()).sort()).toEqual(['a:uploaded', 'b:uploaded']),
+      );
+    });
+  });
+
+  it('tells a hosted pipeline when the app leaves and returns to the foreground', async () => {
     const t = setup();
     await t.mount();
 
