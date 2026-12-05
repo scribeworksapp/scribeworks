@@ -23,3 +23,13 @@ test('secret once: Done calls onDone', async ({ mount, page }) => {
 
   expect(await page.evaluate(() => (window as unknown as { dones: number }).dones)).toBe(1);
 });
+
+for (const scheme of ['light', 'dark'] as const) {
+  test(`parity: W9 the secret shown once matches in ${scheme}`, async ({ mount, page }) => {
+    await page.setViewportSize({ width: 700, height: 500 });
+    await page.emulateMedia({ colorScheme: scheme });
+    const component = await mount(<SecretOnceStory />);
+    await expect(component.getByTestId('secret-value')).toBeVisible();
+    await expect(component).toHaveScreenshot(`w9-the-secret-shown-once-${scheme}.png`);
+  });
+}
