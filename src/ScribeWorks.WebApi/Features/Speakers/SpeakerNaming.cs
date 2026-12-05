@@ -1,6 +1,9 @@
 using Agoda.IoC.Core;
+using Microsoft.EntityFrameworkCore;
+using ScribeWorks.WebApi.Data;
 using ScribeWorks.WebApi.Features.Speakers.Contracts;
 using ScribeWorks.WebApi.Features.Speakers.Data;
+using ScribeWorks.WebApi.Infrastructure;
 
 namespace ScribeWorks.WebApi.Features.Speakers;
 
@@ -10,12 +13,28 @@ public interface ISpeakerNaming
     Task RenameAsync(Guid recordingId, Guid speakerId, RenameSpeakerRequest request);
 }
 
-// S1135 flags the marker as an error; it stays until the real class replaces this one.
-#pragma warning disable S1135
 [RegisterPerRequest(For = typeof(ISpeakerNaming))]
-public class SpeakerNaming(ISpeakerGuard guard) : ISpeakerNaming
+public class SpeakerNaming(ISpeakerGuard guard, AppDbContext db) : ISpeakerNaming
 {
-    // TODO: set the speaker's name.
-    public async Task RenameAsync(Guid recordingId, Guid speakerId, RenameSpeakerRequest request) => await guard.FindEditableAsync(recordingId);
+    public const string INVALID_REQUEST = "invalid_request";
+
+    public async Task RenameAsync(Guid recordingId, Guid speakerId, RenameSpeakerRequest request)
+    {
+        await guard.FindEditableAsync(recordingId);
+        var speaker = await db.Speakers.SingleOrDefaultAsync(s => s.Id == speakerId && s.RecordingId == recordingId && s.MergedIntoId == null && s.RemovedAt == null)
+            ?? throw new NotFoundException("Speaker not found.");
+        speaker.Name = Clean(request.Name);
+        await db.SaveChangesAsync();
+    }
+
+    private static string? Clean(string? name)
+    {
+        if (name == null)
+        {
+            return null;
+        }
+
+        var trimmed = name.Trim();
+        return trimmed.Length is > 0 and <= Speaker.NAME_MAX ? trimmed : throw new BadRequestException(INVALID_REQUEST);
+    }
 }
-#pragma warning restore S1135
