@@ -111,3 +111,51 @@ describe('connect', () => {
     expect(await screen.findByText('Connected')).toBeOnTheScreen();
   });
 });
+
+describe('stepper', () => {
+  it('shows find and check as done, unlock as current and copy dim before unlock', async () => {
+    await setup([notePro]);
+    await fireEvent.press(await screen.findByText('Plaud Note Pro'));
+
+    expect(screen.getByTestId('step-find-circle-done')).toBeOnTheScreen();
+    expect(screen.getByTestId('step-check-circle-done')).toBeOnTheScreen();
+    expect(screen.getByTestId('step-unlock-circle-current')).toBeOnTheScreen();
+    expect(screen.getByTestId('step-copy-circle-later')).toBeOnTheScreen();
+    expect(screen.getByText('Copy recordings')).toBeOnTheScreen();
+    expect(
+      screen.getByText('Pick what to copy. New recordings are copied after that.'),
+    ).toBeOnTheScreen();
+    expect(screen.queryByText('Open Plaud Note Pro')).toBeNull();
+  });
+
+  it('drops the unlock step and activates copy once unlocked', async () => {
+    await setup([notePro]);
+    await fireEvent.press(await screen.findByText('Plaud Note Pro'));
+    await signIn('hunter2');
+
+    expect(await screen.findByTestId('step-copy-circle-current')).toBeOnTheScreen();
+    expect(screen.queryByTestId('step-unlock')).toBeNull();
+  });
+
+  it('shows no copy step for an unsupported protocol', async () => {
+    await setup([{ ...notePro, protocolVersion: 30 }]);
+    await fireEvent.press(await screen.findByText('Plaud Note Pro'));
+
+    expect(screen.queryByTestId('step-copy')).toBeNull();
+  });
+});
+
+describe('device card', () => {
+  it('shows the last 4 of the serial and the firmware', async () => {
+    await setup([{ ...notePro, serial: '8810B30280253374', firmware: '1.7' }]);
+
+    expect(await screen.findByText('SN ••••3374 · fw 1.7')).toBeOnTheScreen();
+    expect(screen.queryByText('Protocol 20')).toBeNull();
+  });
+
+  it('falls back to the protocol when the advertisement has no serial', async () => {
+    await setup([notePro]);
+
+    expect(await screen.findByText('Protocol 20')).toBeOnTheScreen();
+  });
+});

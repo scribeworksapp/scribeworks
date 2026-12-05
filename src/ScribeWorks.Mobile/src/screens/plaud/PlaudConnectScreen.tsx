@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { type ReactNode, useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import type { DiscoveredDevice } from '../../core/sources/DeviceSource';
 import { requestBluetoothAccess } from '../../plaud/ble/bluetoothAccess';
@@ -9,10 +9,73 @@ import {
   PlaudSerialNotOnAccountError,
 } from '../../plaud/unlock/plaudErrors';
 import { useServices } from '../../services/ServicesProvider';
-import { useTheme } from '../../theme';
+import { fonts, Icon, useTheme } from '../../theme';
 import { screenTestIds } from '../screenTestIds';
 
 const unsupportedProtocol = 30;
+const railWidth = 28;
+
+type StepState = 'done' | 'current' | 'later';
+
+// One step of the stepper: a circle on a vertical rail, then the heading and body indented past it.
+function Step(props: {
+  n: number;
+  title: string;
+  state: StepState;
+  last?: boolean;
+  testID?: string;
+  children?: ReactNode;
+}) {
+  const { colors } = useTheme();
+  const { n, title, state, last, testID, children } = props;
+  const circle =
+    state === 'done'
+      ? { backgroundColor: colors.ok, borderColor: colors.ok }
+      : {
+          backgroundColor: 'transparent',
+          borderColor: state === 'current' ? colors.ink : colors.edgeStrong,
+        };
+  return (
+    <View style={styles.step} testID={testID}>
+      <View style={styles.rail}>
+        <View style={[styles.circle, circle]} testID={`${testID ?? 'step'}-circle-${state}`}>
+          {state === 'done' ? (
+            <Icon name="check" color={colors.signalInk} size={16} />
+          ) : (
+            <Text
+              style={[
+                styles.circleNumber,
+                { color: state === 'current' ? colors.ink : colors.inkMuted },
+              ]}
+            >
+              {n}
+            </Text>
+          )}
+        </View>
+        {last ? null : <View style={[styles.line, { backgroundColor: colors.edgeStrong }]} />}
+      </View>
+      <View style={styles.stepBody}>
+        <Text style={[styles.heading, { color: state === 'later' ? colors.inkMuted : colors.ink }]}>
+          {title}
+        </Text>
+        {children}
+      </View>
+    </View>
+  );
+}
+
+function lastFour(serial: string): string {
+  return serial.slice(-4);
+}
+
+function deviceDetail(device: DiscoveredDevice): string | null {
+  const parts = [
+    device.serial ? `SN \u2022\u2022\u2022\u2022${lastFour(device.serial)}` : null,
+    device.firmware ? `fw ${device.firmware}` : null,
+  ].filter((part): part is string => part !== null);
+  if (parts.length > 0) return parts.join(' \u00b7 ');
+  return device.protocolVersion === undefined ? null : `Protocol ${device.protocolVersion}`;
+}
 
 function unlockError(error: unknown): string {
   if (error instanceof PlaudBadLoginError) return 'Plaud rejected that email or password.';
@@ -95,8 +158,8 @@ export function PlaudConnectScreen() {
     }
   };
 
-  const text = { color: colors.inkMuted, fontSize: 16, lineHeight: 24 };
-  const heading = [styles.heading, { color: colors.ink }];
+  const text = { color: colors.inkMuted, fontSize: 16, lineHeight: 24, fontFamily: fonts.regular };
+  const pickedStep: StepState = picked ? 'done' : 'current';
 
   return (
     <ScrollView
@@ -104,81 +167,105 @@ export function PlaudConnectScreen() {
       contentContainerStyle={styles.content}
       testID={screenTestIds.plaudConnect}
     >
-      <Text style={heading}>Find it</Text>
-      {bluetoothMessage ? (
-        <Text
-          accessibilityRole="alert"
-          style={{ color: colors.danger, fontSize: 16, lineHeight: 24 }}
-        >
-          {bluetoothMessage}
-        </Text>
-      ) : null}
-      {found.length === 0 && !bluetoothMessage ? (
-        <Text style={text}>
-          {scanning ? 'Looking for a Plaud nearby…' : 'No Plaud found. Wake it and try again.'}
-        </Text>
-      ) : null}
-      {found.map((device) => {
-        const isConnected = deviceSources.get(device.id)?.unlocked === true;
-        return (
-          <Pressable
-            key={device.id}
-            accessibilityRole="button"
-            accessibilityState={{ selected: device.id === pickedId }}
-            testID={`found-${device.id}`}
-            onPress={() => pick(device)}
-            style={[
-              styles.card,
-              {
-                backgroundColor: colors.panel,
-                borderColor: device.id === pickedId ? colors.ok : colors.edge,
-              },
-            ]}
+      <Step n={1} title="Find it" state={pickedStep} last={!picked} testID="step-find">
+        {bluetoothMessage ? (
+          <Text
+            accessibilityRole="alert"
+            style={{
+              color: colors.danger,
+              fontSize: 16,
+              lineHeight: 24,
+              fontFamily: fonts.regular,
+            }}
           >
-            <View style={styles.grow}>
-              <Text style={[styles.name, { color: colors.ink }]}>{device.name}</Text>
-              {device.protocolVersion === undefined ? null : (
-                <Text
-                  style={{ color: colors.inkMuted }}
-                >{`Protocol ${device.protocolVersion}`}</Text>
-              )}
-            </View>
-            <Text style={[styles.pill, { color: colors.ok, backgroundColor: colors.okSoft }]}>
-              {isConnected ? 'Connected' : 'Found'}
-            </Text>
-          </Pressable>
-        );
-      })}
+            {bluetoothMessage}
+          </Text>
+        ) : null}
+        {found.length === 0 && !bluetoothMessage ? (
+          <Text style={text}>
+            {scanning
+              ? 'Looking for a Plaud nearby\u2026'
+              : 'No Plaud found. Wake it and try again.'}
+          </Text>
+        ) : null}
+        {found.map((device) => {
+          const isConnected = deviceSources.get(device.id)?.unlocked === true;
+          const detail = deviceDetail(device);
+          return (
+            <Pressable
+              key={device.id}
+              accessibilityRole="button"
+              accessibilityState={{ selected: device.id === pickedId }}
+              testID={`found-${device.id}`}
+              onPress={() => pick(device)}
+              style={[styles.card, { backgroundColor: colors.panel, borderColor: colors.edge }]}
+            >
+              <View style={styles.grow}>
+                <Text style={[styles.name, { color: colors.ink }]}>{device.name}</Text>
+                {detail === null ? null : (
+                  <Text style={{ color: colors.inkMuted, fontFamily: fonts.regular }}>
+                    {detail}
+                  </Text>
+                )}
+              </View>
+              <Text style={[styles.pill, { color: colors.ok, backgroundColor: colors.okSoft }]}>
+                {isConnected ? 'Connected' : 'Found'}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </Step>
 
       {picked ? (
-        <>
-          <Text style={heading}>Check it can work offline</Text>
+        <Step
+          n={2}
+          title="Check it can work offline"
+          state={unsupported ? 'current' : 'done'}
+          last={unsupported}
+          testID="step-check"
+        >
           {unsupported ? (
             <View style={[styles.note, { backgroundColor: colors.waitSoft }]}>
               <Text style={[styles.noteTitle, { color: colors.wait }]}>
                 This firmware isn&apos;t supported yet
               </Text>
-              <Text style={{ color: colors.wait, fontSize: 16, lineHeight: 24 }}>
+              <Text
+                style={{
+                  color: colors.wait,
+                  fontSize: 16,
+                  lineHeight: 24,
+                  fontFamily: fonts.regular,
+                }}
+              >
                 Protocol {picked.protocolVersion} needs the Plaud cloud. Try again after an update
                 to ScribeWorks.
               </Text>
             </View>
           ) : (
             <View style={[styles.note, { backgroundColor: colors.okSoft }]}>
-              <Text style={[styles.noteTitle, { color: colors.ok }]}>
-                {`Protocol ${picked.protocolVersion ?? '?'}: supported`}
-              </Text>
-              <Text style={{ color: colors.ok, fontSize: 16, lineHeight: 24 }}>
+              <View style={styles.noteHead}>
+                <Icon name="check" color={colors.ok} size={18} />
+                <Text style={[styles.noteTitle, { color: colors.ok }]}>
+                  {`Protocol ${picked.protocolVersion ?? '?'}: supported`}
+                </Text>
+              </View>
+              <Text
+                style={{
+                  color: colors.ok,
+                  fontSize: 16,
+                  lineHeight: 24,
+                  fontFamily: fonts.regular,
+                }}
+              >
                 After unlocking, ScribeWorks talks to the device directly. No Plaud servers.
               </Text>
             </View>
           )}
-        </>
+        </Step>
       ) : null}
 
       {picked && !unsupported && !connected ? (
-        <>
-          <Text style={heading}>Unlock, once</Text>
+        <Step n={3} title="Unlock, once" state="current" testID="step-unlock">
           <Text style={text}>
             The device only shares recordings with a key tied to your Plaud account. Sign in to
             Plaud once to get it. ScribeWorks stores the key on this phone and never contacts Plaud
@@ -209,7 +296,10 @@ export function PlaudConnectScreen() {
                 style={[styles.input, { color: colors.ink, borderColor: colors.edgeStrong }]}
               />
               {error ? (
-                <Text accessibilityRole="alert" style={{ color: colors.danger, fontSize: 16 }}>
+                <Text
+                  accessibilityRole="alert"
+                  style={{ color: colors.danger, fontSize: 16, fontFamily: fonts.regular }}
+                >
                   {error}
                 </Text>
               ) : null}
@@ -219,8 +309,8 @@ export function PlaudConnectScreen() {
                 onPress={() => void unlock()}
                 style={[styles.button, { backgroundColor: colors.signal, opacity: busy ? 0.6 : 1 }]}
               >
-                <Text style={{ color: colors.signalInk, fontSize: 18 }}>
-                  {busy ? 'Unlocking…' : 'Unlock'}
+                <Text style={[styles.buttonText, { color: colors.signalInk }]}>
+                  {busy ? 'Unlocking\u2026' : 'Unlock'}
                 </Text>
               </Pressable>
             </View>
@@ -230,39 +320,65 @@ export function PlaudConnectScreen() {
               onPress={() => setAsking(true)}
               style={[styles.button, { backgroundColor: colors.signal }]}
             >
-              <Text style={{ color: colors.signalInk, fontSize: 18 }}>
+              <Text style={[styles.buttonText, { color: colors.signalInk }]}>
                 Sign in to Plaud to unlock
               </Text>
             </Pressable>
           )}
-          <Text style={{ color: colors.inkMuted }}>
+          <Text style={{ color: colors.inkMuted, fontFamily: fonts.regular }}>
             Your Plaud password goes to Plaud only and isn&apos;t stored.
           </Text>
-        </>
+        </Step>
       ) : null}
 
-      {picked && connected ? (
-        <>
-          <Text style={heading}>Copy recordings</Text>
-          <Text style={text}>
-            {picked.name} is connected. New recordings are copied after that.
-          </Text>
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => router.push(`/plaud/${picked.id}`)}
-            style={[styles.button, { backgroundColor: colors.signal }]}
-          >
-            <Text style={{ color: colors.signalInk, fontSize: 18 }}>Open {picked.name}</Text>
-          </Pressable>
-        </>
+      {picked && !unsupported ? (
+        <Step
+          n={4}
+          title="Copy recordings"
+          state={connected ? 'current' : 'later'}
+          last
+          testID="step-copy"
+        >
+          {connected ? (
+            <>
+              <Text style={text}>
+                {picked.name} is connected. New recordings are copied after that.
+              </Text>
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => router.push(`/plaud/${picked.id}`)}
+                style={[styles.button, { backgroundColor: colors.signal }]}
+              >
+                <Text style={[styles.buttonText, { color: colors.signalInk }]}>
+                  Open {picked.name}
+                </Text>
+              </Pressable>
+            </>
+          ) : (
+            <Text style={text}>Pick what to copy. New recordings are copied after that.</Text>
+          )}
+        </Step>
       ) : null}
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  content: { padding: 20, gap: 12 },
-  heading: { fontSize: 20, fontWeight: '700', marginTop: 8 },
+  content: { padding: 20, gap: 0 },
+  step: { flexDirection: 'row', gap: 12 },
+  rail: { width: railWidth, alignItems: 'center' },
+  circle: {
+    width: railWidth,
+    height: railWidth,
+    borderRadius: railWidth / 2,
+    borderWidth: 1.5,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  circleNumber: { fontSize: 14, fontFamily: fonts.bold },
+  line: { flex: 1, width: 2, marginVertical: 4 },
+  stepBody: { flex: 1, gap: 12, paddingBottom: 24 },
+  heading: { fontSize: 20, fontFamily: fonts.bold, lineHeight: 28 },
   card: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -271,9 +387,9 @@ const styles = StyleSheet.create({
     padding: 16,
   },
   grow: { flex: 1 },
-  name: { fontSize: 18, fontWeight: '700' },
+  name: { fontSize: 18, fontFamily: fonts.bold },
   pill: {
-    fontWeight: '700',
+    fontFamily: fonts.bold,
     fontSize: 15,
     paddingHorizontal: 12,
     paddingVertical: 4,
@@ -281,8 +397,10 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   note: { borderRadius: 14, padding: 16, gap: 4 },
-  noteTitle: { fontSize: 18, fontWeight: '700' },
+  noteHead: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  noteTitle: { fontSize: 18, fontFamily: fonts.bold },
   form: { gap: 12 },
-  input: { borderWidth: 1, borderRadius: 10, padding: 12, fontSize: 16 },
-  button: { borderRadius: 12, paddingVertical: 14, alignItems: 'center' },
+  input: { borderWidth: 1, borderRadius: 10, padding: 12, fontSize: 16, fontFamily: fonts.regular },
+  button: { borderRadius: 16, paddingVertical: 14, alignItems: 'center' },
+  buttonText: { fontSize: 18, fontFamily: fonts.regular },
 });

@@ -5,6 +5,9 @@ export interface DiscoveredDevice {
   id: string;
   name: string;
   protocolVersion?: number;
+  // Read from the advertisement when the device sends them, e.g. "8810B30280253374" and "1.7".
+  serial?: string;
+  firmware?: string;
   rssi?: number;
 }
 

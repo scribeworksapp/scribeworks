@@ -49,6 +49,16 @@ export function protocolFromManufacturerData(bytes: Uint8Array): number | undefi
   return body[markerAt + 1] | (body[markerAt + 2] << 8);
 }
 
+// The version field is 4 bytes, 56 00 07 01 on firmware 1.7: the last two, read backwards, are major.minor.
+// Any other length is unknown.
+export function firmwareFromManufacturerData(bytes: Uint8Array): string | undefined {
+  const body = withoutCompanyId(bytes);
+  if (body.length < 2) return undefined;
+  const versionAt = 1 + body[0];
+  if (body[versionAt] !== 4 || versionAt + 5 > body.length) return undefined;
+  return `${body[versionAt + 4]}.${body[versionAt + 3]}`;
+}
+
 export interface PlaudDiscoveryDeps {
   scanner: ScanPort;
   addresses: PlaudAddresses;
@@ -79,11 +89,14 @@ export function createPlaudDiscovery({ scanner, addresses }: PlaudDiscoveryDeps)
             const serial = serialFromManufacturerData(withoutCompanyId(data), 'android');
             if (!serial) return;
             addresses.set(serial, scanned.id);
+            const firmware = firmwareFromManufacturerData(data);
             const device: DiscoveredDevice = {
               sourceKind: 'plaud',
               id: serial,
               name: scanned.localName ?? scanned.name ?? 'Plaud',
               protocolVersion: protocolFromManufacturerData(data),
+              serial,
+              ...(firmware === undefined ? {} : { firmware }),
               ...(scanned.rssi === null ? {} : { rssi: scanned.rssi }),
             };
             onFound(device);
