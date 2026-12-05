@@ -42,6 +42,20 @@ export function describeRecordingsRepoContract(
       expect(recording).toMatchObject({ stage: 'queued', progress: 0, audioUploaded: false });
     });
 
+    it('repo contract: sendToWebhooks defaults to true and survives an update', async () => {
+      const { recording } = await repo.add(input());
+      expect(recording.sendToWebhooks).toBe(true);
+
+      const off = await repo.update(recording.id, { sendToWebhooks: false });
+      expect(off.sendToWebhooks).toBe(false);
+      expect((await repo.get(recording.id))?.sendToWebhooks).toBe(false);
+      expect((await repo.update(recording.id, { progress: 0.3 })).sendToWebhooks).toBe(false);
+
+      const on = await repo.update(recording.id, { sendToWebhooks: true });
+      expect(on.sendToWebhooks).toBe(true);
+      expect((await repo.list())[0].sendToWebhooks).toBe(true);
+    });
+
     it('list is newest recordedAt first and filters by source', async () => {
       await repo.add(input({ externalId: 'a', recordedAt: '2026-12-01T08:00:00+07:00' }));
       await repo.add(input({ externalId: 'b', recordedAt: '2026-12-03T08:00:00+07:00' }));

@@ -15,6 +15,7 @@ import { createTranscribeStage } from './transcribeStage';
 import { createTranscriber } from './transcriber';
 import { createUploadSettings } from './uploadSettings';
 import { createUploadStage } from './uploadStage';
+import { createWebhooks } from './webhooks';
 
 // The app's services, one factory file each.
 export function createServices(): Services {
@@ -31,6 +32,7 @@ export function createServices(): Services {
   return {
     repo: createRepo(),
     api,
+    webhooks: createWebhooks(session),
     session,
     transcriber,
     decoder,
