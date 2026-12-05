@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using ScribeWorks.WebApi.Data;
 using ScribeWorks.WebApi.Features.DeviceSessions.Data;
 using ScribeWorks.WebApi.Features.DeviceSessions.Views;
+using ScribeWorks.WebApi.Features.Live.Access;
 
 namespace ScribeWorks.WebApi.Features.DeviceSessions;
 
@@ -16,13 +17,17 @@ public interface IDeviceSessions
     // The session the secret names, live or not, or null when it names none.
     Task<DeviceSession?> FindBySecretAsync(string secret);
 
+    // The session with this id, live or not, or null when there is none.
+    Task<DeviceSession?> FindAsync(Guid sessionId);
+
     // Marks a live session used, at most once a minute, sliding its expiry to 90 days from now. Never revives an ended or
     // expired session.
     Task TouchAsync(DeviceSession session);
 
     bool IsLive(DeviceSession session);
 
-    // Ends the session with the reason. Idempotent: true only for the call that ended it.
+    // Ends the session with the reason. Idempotent: true only for the call that ended it, which also aborts every hub
+    // connection opened with the session on this instance (contract L3).
     Task<bool> EndAsync(Guid sessionId, DeviceSessionEndReason reason);
 
     // The person's live sessions, newest first; Current marks currentSessionId's row.
@@ -38,7 +43,7 @@ public interface IDeviceSessions
 }
 
 [RegisterPerRequest(For = typeof(IDeviceSessions))]
-public sealed class DeviceSessions(AppDbContext db, TimeProvider clock) : IDeviceSessions
+public sealed class DeviceSessions(AppDbContext db, TimeProvider clock, DeviceConnections connections) : IDeviceSessions
 {
     public static readonly TimeSpan LIFETIME = TimeSpan.FromDays(90);
 
@@ -71,6 +76,8 @@ public sealed class DeviceSessions(AppDbContext db, TimeProvider clock) : IDevic
         return await db.DeviceSessions.AsNoTracking().SingleOrDefaultAsync(s => s.SecretHash == hash);
     }
 
+    public Task<DeviceSession?> FindAsync(Guid sessionId) => db.DeviceSessions.AsNoTracking().SingleOrDefaultAsync(s => s.Id == sessionId);
+
     public async Task TouchAsync(DeviceSession session)
     {
         var now = clock.GetUtcNow();
@@ -91,7 +98,12 @@ public sealed class DeviceSessions(AppDbContext db, TimeProvider clock) : IDevic
         var ended = await db.DeviceSessions
             .Where(s => s.Id == sessionId && s.EndedAt == null)
             .ExecuteUpdateAsync(set => set.SetProperty(s => s.EndedAt, now).SetProperty(s => s.EndReason, (DeviceSessionEndReason?)reason));
-        return ended > 0;
+        if (ended == 0)
+        {
+            return false;
+        }
+        connections.AbortSession(sessionId);
+        return true;
     }
 
     public async Task<IReadOnlyList<DeviceRow>> ListRowsAsync(Guid userId, Guid? currentSessionId = null)
