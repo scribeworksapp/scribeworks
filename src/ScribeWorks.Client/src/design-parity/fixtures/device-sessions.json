@@ -6,11 +6,7 @@
       "signedInLabel": "1 Dec, 08:02",
       "lastUsedLabel": "Today 08:44",
       "current": true,
-      "sources": [
-        "Plaud",
-        "Phone mic",
-        "File"
-      ],
+      "sources": ["Plaud NOTE", "Phone mic", "Files"],
       "recordings": 187
     },
     {
@@ -19,10 +15,7 @@
       "signedInLabel": "28 Nov, 19:20",
       "lastUsedLabel": "Sun 30 Nov",
       "current": false,
-      "sources": [
-        "Phone mic",
-        "File"
-      ],
+      "sources": ["Phone mic", "Podcasts"],
       "recordings": 27
     }
   ]
