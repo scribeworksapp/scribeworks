@@ -1,4 +1,8 @@
 using Agoda.IoC.Core;
+using Microsoft.EntityFrameworkCore;
+using ScribeWorks.WebApi.Data;
+using ScribeWorks.WebApi.Features.Webhooks.Data;
+using ScribeWorks.WebApi.Features.Webhooks.Delivery;
 
 namespace ScribeWorks.WebApi.Features.Webhooks;
 
@@ -9,14 +13,23 @@ public interface IRetryNow
 }
 
 [RegisterPerRequest(For = typeof(IRetryNow))]
-public class RetryNow(IWebhookAccess access) : IRetryNow
+public class RetryNow(IWebhookAccess access, AppDbContext db, RetryScheduleProvider schedules, IDeliverySender sender) : IRetryNow
 {
     public async Task RunAsync(string id, CancellationToken ct)
     {
-        await access.FindAsync(id);
-        // S1135 flags the marker below as an error; it stays until retry-now is built.
-#pragma warning disable S1135
-        throw new NotSupportedException(); // TODO: try the waiting retries now
-#pragma warning restore S1135
+        var webhook = await access.FindAsync(id);
+        var waiting = await db.WebhookDeliveries.AsNoTracking()
+            .Where(d => d.WebhookId == webhook.Id && d.Status == DeliveryStatus.Retrying)
+            .Select(d => d.Id)
+            .ToListAsync(ct);
+
+        foreach (var deliveryId in waiting)
+        {
+            // Whoever takes a try off the schedule sends it, so a try the pump already took isn't sent twice.
+            if (await schedules.Current.RemoveAsync(deliveryId))
+            {
+                await sender.SendAsync(deliveryId, false, ct);
+            }
+        }
     }
 }
