@@ -26,6 +26,8 @@ public sealed partial class SpeakerJobRunner(
 
     private const int NOTIFY_EVERY_PCT = 10;
 
+    private static readonly TimeSpan BACK_OFF = TimeSpan.FromSeconds(5);
+
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         try
@@ -64,16 +66,56 @@ public sealed partial class SpeakerJobRunner(
 
     private async Task RunQueueAsync(CancellationToken ct)
     {
-        while (await NextIdAsync(ct) is { } id)
+        while (true)
         {
+            Guid id;
+            try
+            {
+                if (await NextIdAsync(ct) is not { } next)
+                {
+                    return;
+                }
+
+                id = next;
+            }
+            catch (Exception e) when (e is not OperationCanceledException)
+            {
+                // The database isn't answering: wait, then look again, instead of spinning or stopping the host.
+                LogQueueReadFailed(e);
+                await Task.Delay(BACK_OFF, clock, ct);
+                continue;
+            }
+
             try
             {
                 await RunAsync(id, ct);
             }
             catch (Exception e) when (e is not OperationCanceledException || !ct.IsCancellationRequested)
             {
+                // A failure before the run was marked running would pick the same row again for ever, so it ends here as failed.
                 LogJobFailed(e, id);
+                await GiveUpOnAsync(id, ct);
             }
+        }
+    }
+
+    private async Task GiveUpOnAsync(Guid id, CancellationToken ct)
+    {
+        try
+        {
+            using var scope = scopes.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            await db.Recordings
+                .Where(r => r.Id == id && (r.SpeakersState == SpeakersState.Queued || r.SpeakersState == SpeakersState.Running))
+                .ExecuteUpdateAsync(set => set
+                    .SetProperty(r => r.SpeakersState, SpeakersState.Failed)
+                    .SetProperty(r => r.SpeakersError, GENERIC_FAILURE), ct);
+        }
+        catch (Exception e) when (e is not OperationCanceledException)
+        {
+            // Not even that could be written: back off so the same row isn't retried in a hot loop.
+            LogJobFailed(e, id);
+            await Task.Delay(BACK_OFF, clock, ct);
         }
     }
 
@@ -84,6 +126,7 @@ public sealed partial class SpeakerJobRunner(
         var recordings = await db.Recordings.AsNoTracking()
             .Where(r => r.SpeakersState == SpeakersState.Queued && r.DeletedAt == null && r.AudioBlobKey != null)
             .ToListAsync(ct);
+        // Ordered in memory so the order never depends on how SQLite translates a DateTimeOffset sort.
         return recordings.OrderByDescending(r => r.UploadedAt).ThenBy(r => r.Id).Select(r => (Guid?)r.Id).FirstOrDefault();
     }
 
@@ -222,11 +265,25 @@ public sealed partial class SpeakerJobRunner(
     // Reports arrive on the diarizer's thread; they are written to the database on the runner's own.
     private sealed class ChannelProgress(ChannelWriter<int> writer) : IProgress<int>
     {
-        public void Report(int value) => writer.TryWrite(value);
+        // The diarizer calls this on a native thread: it must never throw.
+        public void Report(int value)
+        {
+            try
+            {
+                writer.TryWrite(value);
+            }
+            catch (Exception)
+            {
+                // A lost progress step is harmless; the next one or the final state corrects it.
+            }
+        }
     }
 
     [LoggerMessage(Level = LogLevel.Error, Message = "Finding speakers failed for recording {RecordingId}")]
     private partial void LogJobFailed(Exception exception, Guid recordingId);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Could not read the speakers queue; trying again shortly")]
+    private partial void LogQueueReadFailed(Exception exception);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Could not tell the owner about a speakers change on recording {RecordingId}")]
     private partial void LogNotifyFailed(Exception exception, Guid recordingId);
