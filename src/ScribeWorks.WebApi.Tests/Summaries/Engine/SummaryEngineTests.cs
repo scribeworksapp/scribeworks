@@ -75,4 +75,23 @@ public class SummaryEngineTests
         thrown.Failure.Kind.ShouldBe(LlmFailureKind.TimedOut);
         thrown.Message.ShouldStartWith("Part 2 of ");
     }
+
+    [Test]
+    public async Task Summarise_WhenPartNotesCarryTimes_ShouldKeepThemThroughCombine()
+    {
+        var transcript = EngineFixtures.Transcript(120);
+        var parts = TranscriptSplitter.Split(transcript.Segments, TokenEstimate.PartBudgetTokens(8192));
+        var client = new ScriptedLlmClient((messages, n) => n <= parts.Count
+            ? $"## Key points\n- Part {n} point [{n:00}:05]\n"
+            : "## Overview\nA long talk.\n## Key points\n" + string.Join("", Enumerable.Range(1, parts.Count).Select(i => $"- Part {i} point [{i:00}:05]\n")));
+
+        var result = await new SummaryEngine(client).SummariseAsync(
+            EngineFixtures.Meeting, transcript, EngineFixtures.Endpoint(8192), [], new EngineFixtures.Recorder(), CancellationToken.None);
+
+        var combine = client.Calls[^1];
+        combine[0].Content.ShouldContain("Never drop a time");
+        combine[1].Content.ShouldContain("- Part 1 point [01:05]");
+        result.Markdown.ShouldContain("- Part 1 point [01:05]");
+        result.Markdown.ShouldContain($"- Part {parts.Count} point [{parts.Count:00}:05]");
+    }
 }
