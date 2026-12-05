@@ -102,11 +102,13 @@ public sealed class InviteService(AppDbContext db, TimeProvider clock, ICurrentU
         return new ValidInvite(invite.Id, invite.Email, invite.IsAdmin);
     }
 
-    public async Task MarkUsedAsync(Guid inviteId, Guid userId)
+    public async Task MarkUsedAsync(Guid inviteId, Guid userId, string token)
     {
-        var invite = await db.Invites.SingleOrDefaultAsync(i => i.Id == inviteId && i.UsedAt == null && i.CancelledAt == null)
+        var hash = InviteTokens.Hash(token);
+        var now = clock.GetUtcNow();
+        var invite = await db.Invites.SingleOrDefaultAsync(i => i.Id == inviteId && i.TokenHash == hash && i.UsedAt == null && i.CancelledAt == null && i.ExpiresAt > now)
             ?? throw new NotFoundException("not_found");
-        invite.UsedAt = clock.GetUtcNow();
+        invite.UsedAt = now;
         invite.UsedByUserId = userId;
         await db.SaveChangesAsync();
     }

@@ -1,5 +1,4 @@
 using System.Globalization;
-using ScribeWorks.WebApi.Features.Accounts.Invites;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json.Nodes;
@@ -22,7 +21,7 @@ public class InviteLookupTests : GoogleSignInFixture
         body!["email"]!.GetValue<string>().ShouldBe("lookup@example.test");
         body["role"]!.GetValue<string>().ShouldBe("admin");
         body["invitedByName"]!.GetValue<string>().ShouldBe("admin");
-        body["expiresLabel"]!.GetValue<string>().ShouldBe(Clock.GetUtcNow().AddDays(7).UtcDateTime.ToString(InviteService.EXPIRES_FORMAT, CultureInfo.InvariantCulture));
+        body["expiresLabel"]!.GetValue<string>().ShouldBe(Clock.GetUtcNow().AddDays(7).UtcDateTime.ToString("d MMM", CultureInfo.InvariantCulture));
     }
 
     [Test]

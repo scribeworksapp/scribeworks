@@ -29,6 +29,47 @@ public class InviteAcceptTests : GoogleSignInFixture
     }
 
     [Test]
+    public async Task Invite_WhenAdminInviteAcceptedByPendingPerson_ShouldBeApprovedAdmin()
+    {
+        var email = await TestUsers.PendingAsync("pending-admin-invitee@example.test");
+        var link = await InviteAsync(email, "admin");
+        using var browser = Browser();
+
+        await SignInWithInviteAsync(browser, "sub-pending-admin", email, InviteHelpers.TokenOf(link));
+
+        var me = await MeAsync(browser);
+        me.GetProperty("state").GetString().ShouldBe("approved");
+        me.GetProperty("isAdmin").GetBoolean().ShouldBeTrue();
+    }
+
+    [Test]
+    public async Task Invite_WhenAccepted_ShouldLeaveItUsed()
+    {
+        var link = await InviteAsync("left-used@example.test", "member");
+        using var browser = Browser();
+
+        await SignInWithInviteAsync(browser, "sub-left-used", "left-used@example.test", InviteHelpers.TokenOf(link));
+
+        using var lookup = await AnonymousClient.GetAsync($"/api/invites/{InviteHelpers.TokenOf(link)}");
+        lookup.StatusCode.ShouldBe(HttpStatusCode.Gone);
+        (await lookup.Content.ReadFromJsonAsync<JsonNode>())!["error"]!.GetValue<string>().ShouldBe("invite_used");
+    }
+
+    [Test]
+    public async Task Invite_WhenReissuedBeforeAccepting_ShouldRedirectNotFound()
+    {
+        var link = await InviteAsync("reissued@example.test", "member");
+        var oldToken = InviteHelpers.TokenOf(link);
+        await Client.PostAsync($"/api/admin/invites/{link["inviteId"]!.GetValue<string>()}/link", null);
+        using var browser = Browser();
+
+        using var response = await SignInWithInviteAsync(browser, "sub-reissued", "reissued@example.test", oldToken);
+
+        response.Headers.Location!.OriginalString.ShouldBe($"/invite/{oldToken}?error=invite_not_found");
+        await ShouldHaveNoSessionAsync(browser);
+    }
+
+    [Test]
     public async Task Invite_WhenMemberRoleAccepted_ShouldBeMember()
     {
         var link = await InviteAsync("accept-member@example.test", "member");
@@ -134,7 +175,7 @@ public class InviteAcceptTests : GoogleSignInFixture
         using var response = await SignInWithInviteAsync(browser, "sub-malformed", "malformed@example.test", rawToken);
 
         var location = response.Headers.Location!.OriginalString;
-        location.ShouldEndWith("?error=invite_not_found");
+        location.ShouldBe("/invite/invalid?error=invite_not_found");
         location.ShouldNotContain("short");
         location.ShouldNotContain("script");
         await ShouldHaveNoSessionAsync(browser);

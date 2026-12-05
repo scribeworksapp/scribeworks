@@ -1,5 +1,4 @@
 using System.Globalization;
-using ScribeWorks.WebApi.Features.Accounts.Invites;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json.Nodes;
@@ -21,7 +20,7 @@ public class InviteAdminTests : GoogleSignInFixture
         links.Count.ShouldBe(2);
         links.Select(l => l!["email"]!.GetValue<string>()).ShouldBe(["mia.chen@acme.example", "raj@acme.example"]);
         InviteHelpers.TokenOf(links[0]!).ShouldNotBe(InviteHelpers.TokenOf(links[1]!));
-        links[0]!["expiresLabel"]!.GetValue<string>().ShouldBe(Clock.GetUtcNow().AddDays(7).UtcDateTime.ToString(InviteService.EXPIRES_FORMAT, CultureInfo.InvariantCulture));
+        links[0]!["expiresLabel"]!.GetValue<string>().ShouldBe(Clock.GetUtcNow().AddDays(7).UtcDateTime.ToString("d MMM", CultureInfo.InvariantCulture));
         body["skipped"]!.AsArray().ShouldBeEmpty();
     }
 

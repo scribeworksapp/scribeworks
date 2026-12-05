@@ -132,22 +132,10 @@ public class UserAccounts(
     // invite's role (an Approved person keeps their role) and the invite is used, in one transaction.
     private async Task<SignInOutcome> AcceptInviteAsync(string email, string name, string? photoUrl, string token)
     {
-        ValidInvite invite;
-        try
+        var (invite, refusal) = await FindInviteAsync(token);
+        if (invite == null)
         {
-            invite = await invites.FindValidAsync(token);
-        }
-        catch (NotFoundException)
-        {
-            return SignInOutcome.Of(SignInResult.InviteNotFound);
-        }
-        catch (GoneException ex) when (ex.Message == "invite_used")
-        {
-            return SignInOutcome.Of(SignInResult.InviteUsed);
-        }
-        catch (GoneException ex) when (ex.Message == "invite_expired")
-        {
-            return SignInOutcome.Of(SignInResult.InviteExpired);
+            return SignInOutcome.Of(refusal);
         }
         if (!string.Equals(invite.Email.Trim(), email, StringComparison.OrdinalIgnoreCase))
         {
@@ -171,17 +159,38 @@ public class UserAccounts(
         await db.SaveChangesAsync();
         try
         {
-            await invites.MarkUsedAsync(invite.InviteId, user.Id);
+            await invites.MarkUsedAsync(invite.InviteId, user.Id, token);
         }
         catch (NotFoundException)
         {
-            // Another sign-in used it first (or an admin cancelled it): undo this one.
-            return SignInOutcome.Of(SignInResult.InviteUsed);
+            // Re-issued, cancelled, used or expired since it was read: undo this sign-in (the transaction rolls back).
+            return SignInOutcome.Of((await FindInviteAsync(token)).Refusal);
         }
         await transaction.CommitAsync();
         await SendStateChangedAsync(user.Id);
         logger.LogInformation("Invite accepted (new person: {IsNew})", isNew);
         return new SignInOutcome(SignInResult.SignedIn, user);
+    }
+
+    // The invite behind the token, or why it can't be used. A token that still reads as valid here lost a race to another accept.
+    private async Task<(ValidInvite? Invite, SignInResult Refusal)> FindInviteAsync(string token)
+    {
+        try
+        {
+            return (await invites.FindValidAsync(token), SignInResult.InviteUsed);
+        }
+        catch (NotFoundException)
+        {
+            return (null, SignInResult.InviteNotFound);
+        }
+        catch (GoneException ex) when (ex.Message == "invite_used")
+        {
+            return (null, SignInResult.InviteUsed);
+        }
+        catch (GoneException ex) when (ex.Message == "invite_expired")
+        {
+            return (null, SignInResult.InviteExpired);
+        }
     }
 
     private async Task<User> CreateApprovedAsync(string email, string name, string? photoUrl, bool isAdmin)
