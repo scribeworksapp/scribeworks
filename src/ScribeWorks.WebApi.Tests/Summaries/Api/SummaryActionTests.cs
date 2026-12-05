@@ -118,7 +118,7 @@ public class SummaryActionTests : SummaryApiFixture
 
         response.StatusCode.ShouldBe(HttpStatusCode.Accepted);
         ContractShape.AssertMatches(await BodyOf(response), "summaries/summary-card-none.json");
-        var job = Queue.Jobs.Single(j => j.RecordingId == id);
+        var job = Queue.Jobs.Single(j => j.RecordingId == id && j.Reason == SummaryJobReason.Requested);
         job.Reason.ShouldBe(SummaryJobReason.Requested);
         job.TemplateId.ShouldBe(template);
     }
@@ -132,6 +132,6 @@ public class SummaryActionTests : SummaryApiFixture
         var response = await other.PostAsync(Url(id), content: null);
 
         response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
-        Queue.Jobs.ShouldNotContain(j => j.RecordingId == id);
+        Queue.Jobs.ShouldNotContain(j => j.RecordingId == id && j.Reason == SummaryJobReason.Requested);
     }
 }

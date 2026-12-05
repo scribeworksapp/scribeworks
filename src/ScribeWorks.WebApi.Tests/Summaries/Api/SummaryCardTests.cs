@@ -40,7 +40,7 @@ public class SummaryCardTests : SummaryApiFixture
         decisions["items"]![0]!["atLabel"]!.GetValue<string>().ShouldBe("12:18");
         decisions["items"]![1]!["owner"]!.GetValue<string>().ShouldBe("Marco");
         var copy = card["copyText"]!.GetValue<string>();
-        copy.ShouldStartWith("# Weekly planning\nWed 3 Dec 2026, 10:00 · 31:55 · Meeting summary\n\n## Overview\n");
+        copy.ShouldStartWith("# Weekly planning\nThu 3 Dec 2026, 10:00 · 31:55 · Meeting summary\n\n## Overview\n");
         copy.ShouldContain("- **Marco:** Fix the bug. (11:20)");
         copy.ShouldContain("\nLink: http://localhost/recordings/" + id);
     }
@@ -101,6 +101,12 @@ public class SummaryCardTests : SummaryApiFixture
             RequestedTemplateId = interview,
             TemplateId = Guid.NewGuid(),
             TemplateName = "Meeting",
+            Detected = true,
+            DetectConfidence = 92,
+            RunnerUpTemplateName = "1:1",
+            RunnerUpConfidence = 5,
+            SampleFromMs = 0,
+            SampleToMs = 192_000,
             Versions = [new SpecVersion(MARKDOWN)],
         });
 
@@ -140,6 +146,8 @@ public class SummaryCardTests : SummaryApiFixture
             RunnerUpTemplateId = oneOnOne,
             RunnerUpTemplateName = "1:1",
             RunnerUpConfidence = 41,
+            SampleFromMs = 0,
+            SampleToMs = 192_000,
             Versions = [new SpecVersion(MARKDOWN)],
         });
 
@@ -210,12 +218,17 @@ public class SummaryCardTests : SummaryApiFixture
 
         var list = await BodyOf(await Client.GetAsync("/api/recordings"));
 
-        string Pill(Guid id) => list["recordings"]!.AsArray().Single(r => r!["id"]!.GetValue<Guid>() == id)!["summary"]!.ToJsonString();
-        Pill(has).ShouldBe("{\"kind\":\"has\",\"label\":\"Meeting\"}");
-        Pill(edited).ShouldBe("{\"kind\":\"has\",\"label\":\"Meeting · edited\"}");
-        Pill(running).ShouldBe("{\"kind\":\"running\",\"label\":\"Part 3 of 5\"}");
-        Pill(failed).ShouldBe("{\"kind\":\"failed\",\"label\":\"Failed\"}");
-        Pill(none).ShouldBe("{\"kind\":\"none\",\"label\":\"None\"}");
-        Pill(shortOne).ShouldBe("{\"kind\":\"none\",\"label\":\"Too short\"}");
+        string Pill(Guid id)
+        {
+            var pill = list["rows"]!.AsArray().Single(r => r!["id"]!.GetValue<Guid>() == id)!["summary"]!;
+            return $"{pill["kind"]}|{pill["label"]}";
+        }
+
+        Pill(has).ShouldBe("has|Meeting");
+        Pill(edited).ShouldBe("has|Meeting · edited");
+        Pill(running).ShouldBe("running|Part 3 of 5");
+        Pill(failed).ShouldBe("failed|Failed");
+        Pill(none).ShouldBe("none|None");
+        Pill(shortOne).ShouldBe("none|Too short");
     }
 }

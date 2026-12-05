@@ -69,6 +69,10 @@ public abstract class SummaryApiFixture : ApiTestFixture
             TemplateVersion = 1,
             Detected = true,
             DetectConfidence = 92,
+            RunnerUpTemplateName = "1:1",
+            RunnerUpConfidence = 5,
+            SampleFromMs = 0,
+            SampleToMs = 192_000,
             Versions = versions.Length > 0 ? versions : [new SpecVersion(MARKDOWN)],
         });
         return id;

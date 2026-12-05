@@ -33,7 +33,7 @@ public class SummaryDownloadTests : SummaryApiFixture
         (await md.Content.ReadAsStringAsync()).ShouldContain("## Decisions");
         txt.Content.Headers.ContentType!.MediaType.ShouldBe("text/plain");
         var plain = await txt.Content.ReadAsStringAsync();
-        plain.ShouldContain("Decisions\n- **Marco:**".Replace("**", ""));
+        plain.ShouldContain("Decisions\n- Ship on Monday. (12:18)\n- Marco: Fix the bug. (11:20)");
         plain.ShouldNotContain("#");
         plain.ShouldNotContain("word word");
     }
