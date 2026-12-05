@@ -14,6 +14,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import type { WebhooksSummary } from '../../core/webhooks/WebhooksApi';
 import type { LocalRecording, Segment } from '../../core/recordings/types';
 import type { SourceKind } from '../../core/sources/types';
 import { useServices } from '../../services/ServicesProvider';
@@ -22,6 +23,7 @@ import { StatePill } from '../../theme/StatePill';
 import { clockLabel } from '../../core/format/clockLabel';
 import { durationLabel } from '../home/recordingRows';
 import { screenTestIds } from '../screenTestIds';
+import { SendToWebhooksRow } from './SendToWebhooksRow';
 import {
   activeSegmentIndex,
   remainingLabel,
@@ -39,7 +41,7 @@ export function RecordingScreen({ now = () => new Date() }: { now?: () => Date }
   const { colors } = useTheme();
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { repo, pipeline, models } = useServices();
+  const { repo, pipeline, models, webhooks } = useServices();
   const [rec, setRec] = useState<LocalRecording | undefined>();
   // The first lookup has not returned yet: until it has, the row is not "missing", it is loading.
   const [loaded, setLoaded] = useState(false);
@@ -54,6 +56,8 @@ export function RecordingScreen({ now = () => new Date() }: { now?: () => Date }
   const [menuOpen, setMenuOpen] = useState(false);
   const [renaming, setRenaming] = useState<string | null>(null);
   const [renameError, setRenameError] = useState<string | null>(null);
+  const [webhookSummary, setWebhookSummary] = useState<WebhooksSummary | null>(null);
+  const [webhookError, setWebhookError] = useState<string | null>(null);
   const player = useAudioPlayer(rec?.audioUri ?? null);
   const status = useAudioPlayerStatus(player);
 
@@ -75,6 +79,19 @@ export function RecordingScreen({ now = () => new Date() }: { now?: () => Date }
       off();
     };
   }, [repo, id]);
+
+  // The counts under the switch are read when the menu opens; when they can't be read the line is generic.
+  useEffect(() => {
+    if (!menuOpen) return;
+    let live = true;
+    webhooks.summary().then(
+      (summary) => live && setWebhookSummary(summary),
+      () => live && setWebhookSummary(null),
+    );
+    return () => {
+      live = false;
+    };
+  }, [menuOpen, webhooks]);
 
   const durationMs = rec?.durationMs ?? 0;
   seekTo.current = (fraction) => void player.seekTo((fraction * durationMs) / 1000);
@@ -181,6 +198,17 @@ export function RecordingScreen({ now = () => new Date() }: { now?: () => Date }
     void Share.share({ message: transcriptText(rec.title, segments) });
   };
 
+  // Before the upload the choice is only stored (the upload carries it). After it, the server hears first.
+  const changeSendToWebhooks = async (send: boolean) => {
+    setWebhookError(null);
+    try {
+      if (rec.serverId) await webhooks.setSendToWebhooks(rec.serverId, send);
+      await repo.update(rec.id, { sendToWebhooks: send });
+    } catch {
+      setWebhookError("Couldn't reach the server. Try again when you're online.");
+    }
+  };
+
   const menu: { label: string; onPress: () => void; hidden?: boolean }[] = [
     {
       label: 'Rename',
@@ -272,21 +300,30 @@ export function RecordingScreen({ now = () => new Date() }: { now?: () => Date }
           {menu
             .filter((item) => !item.hidden)
             .map((item) => (
-              <Pressable
-                key={item.label}
-                accessibilityRole="button"
-                onPress={item.onPress}
-                style={styles.menuItem}
-              >
-                <Text
-                  style={{
-                    color: item.label === 'Delete' ? colors.danger : colors.ink,
-                    fontFamily: fonts.semibold,
-                  }}
+              <View key={item.label}>
+                {item.label === 'Delete' && (
+                  <SendToWebhooksRow
+                    value={rec.sendToWebhooks}
+                    summary={webhookSummary}
+                    error={webhookError}
+                    onChange={(send) => void changeSendToWebhooks(send)}
+                  />
+                )}
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={item.onPress}
+                  style={styles.menuItem}
                 >
-                  {item.label}
-                </Text>
-              </Pressable>
+                  <Text
+                    style={{
+                      color: item.label === 'Delete' ? colors.danger : colors.ink,
+                      fontFamily: fonts.semibold,
+                    }}
+                  >
+                    {item.label}
+                  </Text>
+                </Pressable>
+              </View>
             ))}
         </View>
       )}
