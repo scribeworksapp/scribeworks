@@ -18,6 +18,8 @@ public static partial class TimeMatcher
 {
     private const double MinShare = 0.4;
     private const int MinShared = 2;
+    private const int LongShared = 3;     // a long bullet that mixes two topics still matches on three shared words
+    private const double LongShare = 0.3;
 
     private static readonly HashSet<string> Stop = new(StringComparer.Ordinal)
     {
@@ -35,15 +37,35 @@ public static partial class TimeMatcher
         var weights = Weights(tokenised);
         var endMs = segments.Max(s => s.EndMs);
         var lines = markdown.Replace("\r", "").Split('\n');
+        var headings = 0;
+        var overviewSeen = false;
         for (var i = 0; i < lines.Length; i++)
         {
             var line = lines[i].TrimEnd();
-            if (!BulletPattern().IsMatch(line))
+            if (HeadingPattern().IsMatch(line))
             {
+                headings++;
                 continue;
             }
 
-            var body = OwnerPattern().Replace(BulletPattern().Replace(line, ""), "");
+            if (!BulletPattern().IsMatch(line))
+            {
+                // The first section's first prose line is the overview. A small model sometimes writes its points as plain lines
+                // after it (and no bullets at all, as Thai did at 32k): those lines are points, so they become bullets.
+                if (headings <= 1 && line.Trim().Length > 0)
+                {
+                    if (overviewSeen && BestStart(Tokenise(line), tokenised, weights) is { } point)
+                    {
+                        lines[i] = "- " + line.Trim() + " [" + RecordingLabels.Time(point) + "]";
+                    }
+
+                    overviewSeen = true;
+                }
+
+                continue;
+            }
+
+            var body = NamePattern().Replace(OwnerPattern().Replace(BulletPattern().Replace(line, ""), ""), "");
             var times = TimePattern().Matches(line);
             if (times.Count == 0)
             {
@@ -125,7 +147,7 @@ public static partial class TimeMatcher
     private static bool Matches(HashSet<string> bullet, HashSet<string> segment)
     {
         var shared = bullet.Count(segment.Contains);
-        return shared >= MinShared && shared >= MinShare * bullet.Count;
+        return shared >= MinShared && (shared >= MinShare * bullet.Count || (shared >= LongShared && shared >= LongShare * bullet.Count));
     }
 
     private static HashSet<string> Tokenise(string text)
@@ -211,6 +233,13 @@ public static partial class TimeMatcher
 
     [GeneratedRegex(@"^\s*\*\*[^*]{1,60}:\*\*\s*")]
     private static partial Regex OwnerPattern();
+
+    // "Dana will write ...": the model's name for the owner is not a word of the transcript's topic, and it is often wrong.
+    [GeneratedRegex(@"\b\p{Lu}\p{L}+(?=\s+(?:will|should|must|owns|to|can)\b)")]
+    private static partial Regex NamePattern();
+
+    [GeneratedRegex(@"^#{1,6}\s+\S")]
+    private static partial Regex HeadingPattern();
 
     [GeneratedRegex(@"\[(?:(\d+):)?(\d{1,2}):(\d{2})\]")]
     private static partial Regex TimePattern();  // a time anywhere counts: models write "[00:11]." or put it mid-line
