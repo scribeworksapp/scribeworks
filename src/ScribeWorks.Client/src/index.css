@@ -1,4 +1,11 @@
 @import 'tailwindcss';
+@import './styles/tokens.css';
+
+/* Noto Sans is bundled (no CDN), as the mock-ups use it. */
+@import '@fontsource/noto-sans/400.css';
+@import '@fontsource/noto-sans/500.css';
+@import '@fontsource/noto-sans/600.css';
+@import '@fontsource/noto-sans/700.css';
 
 /* Playwright CT bundles each spec's components through its own virtual
    entry modules, which automatic content detection doesn't reliably walk —
@@ -7,21 +14,8 @@
 @source './**/*.{ts,tsx}';
 
 @theme {
-  --font-sans: ui-sans-serif, system-ui, sans-serif;
+  --font-sans: 'Noto Sans', ui-sans-serif, system-ui, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, monospace;
-
-  --color-ground: #0d1113;
-  --color-panel: #151b1d;
-  --color-edge: #222a2c;
-  --color-edge-strong: #2a3335;
-
-  --color-ink: #edeee9;
-  --color-ink-dim: #dcddd8;
-  --color-ink-muted: #8b938d;
-  --color-ink-faint: #7b837d;
-
-  --color-signal: #e9ae4f;
-  --color-signal-ink: #1a1512;
 
   --text-meta: 0.8125rem;
   --text-meta--line-height: 1.45;
@@ -30,10 +24,6 @@
 }
 
 @layer base {
-  :root {
-    color-scheme: dark;
-  }
-
   body {
     background: var(--color-ground);
     color: var(--color-ink-dim);
@@ -42,6 +32,14 @@
 
   button {
     cursor: pointer;
+  }
+
+  /* Tailwind's preflight makes headings inherit the body weight; the mock-ups set them bold. */
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-weight: 700;
   }
 }
 

@@ -1,7 +1,7 @@
 /// <reference types="vitest/config" />
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
-import { defineConfig } from 'vite';
+import { defineConfig, searchForWorkspaceRoot } from 'vite';
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
@@ -9,6 +9,8 @@ export default defineConfig({
     port: 3000,
     // The proxy target below must never silently shift ports.
     strictPort: true,
+    // Tests read golden contract files from src/contracts (see test-support/stubContract.ts).
+    fs: { allow: [searchForWorkspaceRoot(process.cwd()), '../contracts'] },
     proxy: {
       // Kestrel's port, from src/ScribeWorks.WebApi/Properties/launchSettings.json.
       '/api': { target: 'http://localhost:5029', changeOrigin: true },

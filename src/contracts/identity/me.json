@@ -1,0 +1,8 @@
+{
+  "signedIn": true,
+  "name": "Sam Rivera",
+  "email": "sam@example.com",
+  "photoUrl": "https://lh3.googleusercontent.com/a/example=s96-c",
+  "state": "approved",
+  "isAdmin": false
+}

@@ -21,6 +21,31 @@ public class HealthTests : ApiTestFixture
     }
 
     [Test]
+    public async Task Health_WhenAnonymous_ShouldReturnOk()
+    {
+        var response = await AnonymousClient.GetAsync("/health");
+
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+    }
+
+    [Test]
+    public async Task SpaShell_WhenAnonymous_ShouldServeIndex()
+    {
+        var response = await AnonymousClient.GetAsync("/recordings/some-client-side-route");
+
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await response.Content.ReadAsStringAsync()).ShouldBe(TestAppFactory.SPA_SHELL);
+    }
+
+    [Test]
+    public async Task UnknownApiRoute_WhenAnonymous_ShouldReturn401()
+    {
+        var response = await AnonymousClient.GetAsync("/api/does-not-exist");
+
+        response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+    }
+
+    [Test]
     public async Task UnknownApiRoute_WhenRequested_Returns404RatherThanTheSpaShell()
     {
         var response = await Client.GetAsync("/api/does-not-exist");

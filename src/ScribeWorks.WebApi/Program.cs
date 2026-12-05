@@ -4,7 +4,7 @@ using Agoda.IoC.NetCore;
 using Microsoft.EntityFrameworkCore;
 using ScribeWorks.WebApi;
 using ScribeWorks.WebApi.Data;
-using ScribeWorks.WebApi.Infrastructure;
+using ScribeWorks.WebApi.Infrastructure.Identity;
 using Serilog;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -34,9 +34,10 @@ builder.Services.AddSerilog((services, logger) =>
 // Resolve the path at runtime, not builder time, for the same reason.
 builder.Services.AddDbContext<AppDbContext>((provider, options) =>
 {
-    var dbPath = provider.GetRequiredService<IConfiguration>()["SCRIBEWORKS_DB_PATH"] ?? "/data/scribe-works.db";
+    var dbPath = provider.GetRequiredService<IConfiguration>()[DataProtectionSetup.DB_PATH_SETTING] ?? DataProtectionSetup.DEFAULT_DB_PATH;
     options.UseSqlite($"Data Source={dbPath}");
 });
+builder.Services.AddScribeWorksAuth();
 builder.Services.AutoWireAssembly([ApiMarker.Assembly], isMockMode: false);
 // Framework registration: the AGENTS.md "no services.Add* in Program.cs" rule is
 // about our own types. Tests swap in a FakeTimeProvider.
@@ -52,23 +53,22 @@ using (var scope = app.Services.CreateScope())
     await scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.MigrateAsync();
 }
 
-app.UseMiddleware<BearerTokenAuthMiddleware>();
-
 // SPA assets ship inside wwwroot (built there by src/ScribeWorks.Client). Static files
-// sit behind the fail-closed check but outside the /api token guard: the shell is
-// public, the data it fetches is not.
+// sit before authentication: the shell is public, the data it fetches is not.
 app.UseStaticFiles();
+app.UseRouting();
+app.UseScribeWorksAuth();
 
 // The Docker build stamps the commit into the informational version
 // (-p:SourceRevisionId=$SOURCE_COMMIT, "1.0.0+<sha>"), so /health names the
 // running build rather than a static 1.0.0 every image shares.
 var version = ApiMarker.Assembly
     .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "unknown";
-app.MapGet("/health", () => Results.Ok(new { status = "ok", version }));
+app.MapGet("/health", () => Results.Ok(new { status = "ok", version })).AllowAnonymous();
 app.MapControllers();
 // Unknown routes fall back to the SPA for client-side routing, except under
 // /api, which must keep returning 404 rather than the SPA shell.
 app.MapFallback("/api/{**path}", () => Results.NotFound());
-app.MapFallbackToFile("index.html");
+app.MapFallbackToFile("index.html").AllowAnonymous();
 
 await app.RunAsync();

@@ -1,0 +1,24 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using ScribeWorks.WebApi.Features.Accounts;
+
+namespace ScribeWorks.WebApi.Features.Recordings.Data;
+
+// The Recordings table. People are never deleted, so the user key is Restrict. SQLite ignores a column's length, so
+// the title and external id limits are checks.
+public sealed class RecordingConfiguration : IEntityTypeConfiguration<Recording>
+{
+    public void Configure(EntityTypeBuilder<Recording> recording)
+    {
+        recording.HasOne<User>().WithMany().HasForeignKey(r => r.UserId).OnDelete(DeleteBehavior.Restrict);
+        recording.HasIndex(r => new { r.UserId, r.SourceKind, r.ExternalId }).IsUnique();
+        recording.Property(r => r.SourceKind).HasConversion<string>();
+        recording.Property(r => r.Title).HasMaxLength(Recording.TITLE_MAX);
+        recording.Property(r => r.ExternalId).HasMaxLength(Recording.EXTERNAL_ID_MAX);
+        recording.ToTable(table =>
+        {
+            table.HasCheckConstraint("CK_Recordings_Title_Length", $"length(\"Title\") <= {Recording.TITLE_MAX}");
+            table.HasCheckConstraint("CK_Recordings_ExternalId_Length", $"length(\"ExternalId\") <= {Recording.EXTERNAL_ID_MAX}");
+        });
+    }
+}

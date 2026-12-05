@@ -1,0 +1,177 @@
+{
+  "rows": [
+    {
+      "id": "00000000-0000-4000-8000-000000000100",
+      "title": "Voice note: contractor list",
+      "sourceKind": "mic",
+      "sourceLabel": "Phone mic",
+      "recordedLabel": "Today 08:41",
+      "lengthLabel": "3:12",
+      "words": 402,
+      "phoneName": "Pixel 8",
+      "hasAudio": true
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000002",
+      "title": "Candidate interview, backend",
+      "sourceKind": "plaud",
+      "sourceLabel": "Plaud NOTE",
+      "recordedLabel": "Thu 4 Dec 14:00",
+      "lengthLabel": "58:40",
+      "words": 8951,
+      "phoneName": "Pixel 8",
+      "hasAudio": true
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000102",
+      "title": "Lecture 6: Consensus and Raft",
+      "sourceKind": "file",
+      "sourceLabel": "Files",
+      "recordedLabel": "Wed 3 Dec 09:00",
+      "lengthLabel": "1:21:05",
+      "words": 11872,
+      "phoneName": "Pixel 8",
+      "hasAudio": true
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000103",
+      "title": "Weekly planning",
+      "sourceKind": "plaud",
+      "sourceLabel": "Plaud NOTE",
+      "recordedLabel": "Wed 3 Dec 10:00",
+      "lengthLabel": "31:55",
+      "words": 4402,
+      "phoneName": "Pixel 8",
+      "hasAudio": true
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000104",
+      "title": "Dictation: blog draft intro",
+      "sourceKind": "mic",
+      "sourceLabel": "Phone mic",
+      "recordedLabel": "Sun 30 Nov 21:14",
+      "lengthLabel": "6:03",
+      "words": 911,
+      "phoneName": "iPhone 15",
+      "hasAudio": true
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000105",
+      "title": "Podcast clip for reference",
+      "sourceKind": "file",
+      "sourceLabel": "Podcasts",
+      "recordedLabel": "Sat 29 Nov 12:30",
+      "lengthLabel": "18:27",
+      "words": 2840,
+      "phoneName": "iPhone 15",
+      "hasAudio": true
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000106",
+      "title": "Plaud · 28 Nov 14:05",
+      "sourceKind": "plaud",
+      "sourceLabel": "Plaud NOTE",
+      "recordedLabel": "Fri 28 Nov 14:05",
+      "lengthLabel": "22:10",
+      "words": 3120,
+      "phoneName": "Pixel 8",
+      "hasAudio": true
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000107",
+      "title": "School parents' evening",
+      "sourceKind": "plaud",
+      "sourceLabel": "Plaud NOTE",
+      "recordedLabel": "Thu 27 Nov 16:30",
+      "lengthLabel": "24:48",
+      "words": 3377,
+      "phoneName": "Pixel 8",
+      "hasAudio": true
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000108",
+      "title": "Voice note: villa checklist",
+      "sourceKind": "mic",
+      "sourceLabel": "Phone mic",
+      "recordedLabel": "Wed 26 Nov 18:02",
+      "lengthLabel": "2:40",
+      "words": 318,
+      "phoneName": "Pixel 8",
+      "hasAudio": true
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000109",
+      "title": "Architecture sync: blob stores",
+      "sourceKind": "plaud",
+      "sourceLabel": "Plaud NOTE",
+      "recordedLabel": "Tue 25 Nov 11:00",
+      "lengthLabel": "47:31",
+      "words": 7006,
+      "phoneName": "Pixel 8",
+      "hasAudio": true
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000110",
+      "title": "Customer call, onboarding feedback",
+      "sourceKind": "file",
+      "sourceLabel": "Files",
+      "recordedLabel": "Mon 24 Nov 15:15",
+      "lengthLabel": "36:09",
+      "words": 5118,
+      "phoneName": "Pixel 8",
+      "hasAudio": true
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000111",
+      "title": "Phone mic · 23 Nov 20:41",
+      "sourceKind": "mic",
+      "sourceLabel": "Phone mic",
+      "recordedLabel": "Sun 23 Nov 20:41",
+      "lengthLabel": "1:18",
+      "words": 164,
+      "phoneName": "iPhone 15",
+      "hasAudio": true
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000112",
+      "title": "1:1 notes to self",
+      "sourceKind": "mic",
+      "sourceLabel": "Phone mic",
+      "recordedLabel": "Fri 21 Nov 17:50",
+      "lengthLabel": "4:26",
+      "words": 597,
+      "phoneName": "Pixel 8",
+      "hasAudio": true
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000113",
+      "title": "Plumbing quote walkthrough",
+      "sourceKind": "plaud",
+      "sourceLabel": "Plaud NOTE",
+      "recordedLabel": "Thu 20 Nov 09:40",
+      "lengthLabel": "14:02",
+      "words": 1955,
+      "phoneName": "Pixel 8",
+      "hasAudio": true
+    }
+  ],
+  "sources": [
+    {
+      "kind": "plaud",
+      "label": "Plaud",
+      "count": 131
+    },
+    {
+      "kind": "mic",
+      "label": "Phone mic",
+      "count": 58
+    },
+    {
+      "kind": "file",
+      "label": "Imported",
+      "count": 25
+    }
+  ],
+  "total": 214,
+  "isEmpty": false
+}

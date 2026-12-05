@@ -1,0 +1,47 @@
+{
+  "id": "0b6f3a52-6c1e-4d0b-9a77-2f5f1c8e4d11",
+  "title": "Plaud · 5 Dec 07:15",
+  "sourceKind": "plaud",
+  "sourceLabel": "Plaud",
+  "recordedLabel": "5 Dec 2026, 07:15",
+  "uploadedLabel": "5 Dec 2026, 08:31",
+  "lengthLabel": "1:02:03",
+  "words": 9120,
+  "phoneName": "Pixel 9",
+  "engine": "whisper-small",
+  "language": "en",
+  "audioUrl": "/api/recordings/0b6f3a52-6c1e-4d0b-9a77-2f5f1c8e4d11/audio",
+  "audioLabel": "opus · 27.1 MB",
+  "segments": [
+    {
+      "startMs": 0,
+      "timeLabel": "00:00",
+      "text": "Okay, let's start with the roadmap for the new year."
+    },
+    {
+      "startMs": 4200,
+      "timeLabel": "00:04",
+      "text": "First item is the mobile release, which is on track for next week."
+    },
+    {
+      "startMs": 9800,
+      "timeLabel": "00:09",
+      "text": "Can we confirm who owns the store listing copy?"
+    },
+    {
+      "startMs": 13100,
+      "timeLabel": "00:13",
+      "text": "I will take that, and I will share a draft on Monday."
+    },
+    {
+      "startMs": 17500,
+      "timeLabel": "00:17",
+      "text": "Great. Second item is the server storage budget."
+    },
+    {
+      "startMs": 21900,
+      "timeLabel": "00:21",
+      "text": "Fine, let's pick that up in the follow-up. Thanks everyone."
+    }
+  ]
+}

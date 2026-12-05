@@ -1,0 +1,42 @@
+import type { SourceKind } from '../sources/types';
+
+export type PipelineStage =
+  | 'copying'
+  | 'queued'
+  | 'transcribing'
+  | 'paused_battery'
+  | 'transcribed'
+  | 'uploading'
+  | 'waiting_network'
+  | 'waiting_approval'
+  | 'uploaded'
+  | 'failed';
+
+export interface Segment {
+  startMs: number;
+  endMs: number;
+  text: string;
+}
+
+export interface LocalRecording {
+  id: string;
+  sourceKind: SourceKind;
+  sourceName: string;
+  externalId: string;
+  title: string;
+  recordedAt: string;
+  durationMs: number;
+  audioUri: string | null;
+  mimeType: string;
+  stage: PipelineStage;
+  progress: number;
+  error?: { stage: string; message: string };
+  serverId?: string;
+  audioUploaded: boolean;
+  uploadedAt?: string;
+  words?: number;
+  language?: string;
+  engine?: string;
+  createdAt: string;
+  deletedAt?: string;
+}

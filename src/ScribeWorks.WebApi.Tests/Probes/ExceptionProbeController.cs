@@ -1,0 +1,15 @@
+using Microsoft.AspNetCore.Mvc;
+using ScribeWorks.WebApi.Infrastructure;
+
+namespace ScribeWorks.WebApi.Tests.Probes;
+
+// Test-only routes that throw each domain exception, to prove the filter's status mapping.
+[Route("api/probes")]
+public class ExceptionProbeController : ApiControllerBase
+{
+    [HttpGet("unsupported-media-type")]
+    public OkResult UnsupportedMediaType() => throw new UnsupportedMediaTypeException("audio/x-nope");
+
+    [HttpGet("too-many-requests")]
+    public OkResult TooManyRequests() => throw new TooManyRequestsException("slow down");
+}

@@ -3,6 +3,9 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
+using ScribeWorks.WebApi.Infrastructure.Identity;
+using ScribeWorks.WebApi.Tests.Auth;
+using ScribeWorks.WebApi.Tests.Probes;
 
 namespace ScribeWorks.WebApi.Tests;
 
@@ -20,7 +23,7 @@ public static class TestAppFactory
     // logger is replaced per category rather than added as a provider.
     public static WebApplicationFactory<ApiMarker> Create(
         string dbPath,
-        string apiToken,
+        string adminEmail,
         FakeTimeProvider clock,
         Dictionary<string, string?>? extraConfig = null,
         Dictionary<string, HttpMessageHandler>? namedHandlers = null,
@@ -32,7 +35,7 @@ public static class TestAppFactory
                 config.AddInMemoryCollection(new Dictionary<string, string?>
                 {
                     ["SCRIBEWORKS_DB_PATH"] = dbPath,
-                    ["SCRIBEWORKS_API_TOKEN"] = apiToken,
+                    ["SCRIBEWORKS_ADMIN_EMAIL"] = adminEmail,
                 });
                 if (extraConfig != null)
                 {
@@ -40,6 +43,11 @@ public static class TestAppFactory
                 }
             });
             builder.ConfigureServices(services => services.AddSingleton<TimeProvider>(clock));
+            builder.ConfigureServices(services => services.AddTestScheme());
+            // The SPA is built into wwwroot, which CI's backend job doesn't have, so the host serves a stand-in shell.
+            builder.UseWebRoot(NewWebRoot(dbPath));
+            // The probe controllers live in this assembly, which the app does not reference.
+            builder.ConfigureServices(services => services.AddControllers().AddApplicationPart(typeof(PingProbeController).Assembly));
             foreach (var (name, handler) in namedHandlers ?? [])
             {
                 builder.ConfigureServices(services => services
@@ -55,8 +63,26 @@ public static class TestAppFactory
     public static string NewDatabasePath() =>
         Path.Combine(Path.GetTempPath(), $"scribe-works-tests-{Guid.NewGuid():N}.db");
 
+    public static string NewWebRoot(string dbPath)
+    {
+        var webRoot = dbPath + "-wwwroot";
+        Directory.CreateDirectory(webRoot);
+        File.WriteAllText(Path.Combine(webRoot, "index.html"), SPA_SHELL);
+        return webRoot;
+    }
+
+    public const string SPA_SHELL = "<!doctype html><title>ScribeWorks</title><div id=\"root\"></div>";
+
     public static void DeleteDatabase(string dbPath)
     {
+        if (Directory.Exists(dbPath + "-wwwroot"))
+        {
+            Directory.Delete(dbPath + "-wwwroot", recursive: true);
+        }
+        if (Directory.Exists(DataProtectionSetup.KeysFolderOf(dbPath)))
+        {
+            Directory.Delete(DataProtectionSetup.KeysFolderOf(dbPath), recursive: true);
+        }
         foreach (var suffix in new[] { "", "-shm", "-wal" })
         {
             File.Delete(dbPath + suffix);

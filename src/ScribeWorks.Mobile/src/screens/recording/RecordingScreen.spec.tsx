@@ -1,0 +1,189 @@
+import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { Alert, Share } from 'react-native';
+import { useAudioPlayer } from 'expo-audio';
+import { createFakePipeline } from '../../core/pipeline/fakePipeline';
+import { createFakeRecordingsRepo } from '../../core/recordings/fakeRecordingsRepo';
+import type { NewRecording, RecordingsRepo } from '../../core/recordings/RecordingsRepo';
+import { ServicesProvider } from '../../services/ServicesProvider';
+import type { ModelStore } from '../../core/transcribe/ModelStore';
+import { createFakeModelStore } from '../../core/transcribe/fakeTranscribe';
+import { RecordingScreen } from './RecordingScreen';
+import { remainingLabel, seekFraction, whenLabel } from './segmentLogic';
+
+const mockBack = jest.fn();
+jest.mock('expo-router', () => ({
+  useRouter: () => ({ back: mockBack }),
+  useLocalSearchParams: () => ({ id: 'rec-1' }),
+}));
+
+const base: NewRecording = {
+  sourceKind: 'plaud',
+  sourceName: 'Plaud',
+  externalId: 'x',
+  title: 'Plaud · 5 Dec 07:15',
+  recordedAt: '2026-12-05T07:15:00+07:00',
+  durationMs: 60_000,
+  audioUri: 'file:///a.m4a',
+  mimeType: 'audio/mp4',
+};
+
+async function setup(over: Partial<NewRecording> = {}) {
+  const repo: RecordingsRepo = createFakeRecordingsRepo();
+  const pipeline = createFakePipeline();
+  await repo.add({ ...base, ...over });
+  await repo.appendSegments('rec-1', [
+    { startMs: 0, endMs: 4000, text: 'Hello there' },
+    { startMs: 4000, endMs: 9000, text: 'Second line' },
+  ]);
+  await render(
+    <ServicesProvider overrides={{ repo, pipeline }}>
+      <RecordingScreen />
+    </ServicesProvider>,
+  );
+  await screen.findByText('Hello there');
+  return { repo, pipeline };
+}
+
+async function openMenu(item: string) {
+  await fireEvent.press(screen.getByLabelText('More'));
+  await fireEvent.press(await screen.findByText(item));
+}
+
+describe('recording', () => {
+  beforeEach(() => jest.clearAllMocks());
+
+  it('recording: tap segment seeks', async () => {
+    await setup();
+    await fireEvent.press(screen.getByTestId('segment-1'));
+    expect(jest.mocked(useAudioPlayer).mock.results[0]?.value.seekTo).toHaveBeenCalledWith(4);
+  });
+
+  it('recording: rename updates title', async () => {
+    const { repo } = await setup();
+    await openMenu('Rename');
+    await fireEvent.changeText(await screen.findByTestId('rename-input'), '  Standup  ');
+    await screen.findByDisplayValue('  Standup  ');
+    await fireEvent.press(screen.getByText('Save'));
+    expect(await screen.findByText('Standup')).toBeOnTheScreen();
+    expect((await repo.get('rec-1'))?.title).toBe('Standup');
+  });
+
+  it('recording: share sends transcript text', async () => {
+    const share = jest
+      .spyOn(Share, 'share')
+      .mockResolvedValue({ action: 'sharedAction', activityType: undefined });
+    await setup();
+    await openMenu('Share transcript');
+    expect(share).toHaveBeenCalledWith({
+      message: 'Plaud · 5 Dec 07:15\n\nHello there\nSecond line',
+    });
+  });
+
+  it('recording: transcribe again requeues', async () => {
+    const { repo, pipeline } = await setup();
+    await repo.update('rec-1', { stage: 'uploaded' });
+    await openMenu('Transcribe again');
+    await waitFor(() => expect(pipeline.kicks).toBe(1));
+    expect((await repo.get('rec-1'))?.stage).toBe('queued');
+    expect(await repo.segments('rec-1')).toEqual([]);
+  });
+
+  it('recording: delete asks then hides', async () => {
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+    const { repo } = await setup();
+    await openMenu('Delete');
+    expect(alert).toHaveBeenCalledTimes(1);
+    expect((await repo.get('rec-1'))?.deletedAt).toBeUndefined();
+
+    const buttons = alert.mock.calls[0]?.[2];
+    buttons?.find((b) => b.text === 'Delete')?.onPress?.();
+
+    await waitFor(() => expect(mockBack).toHaveBeenCalled());
+    expect((await repo.get('rec-1'))?.deletedAt).toBeDefined();
+    expect(await repo.list()).toEqual([]);
+  });
+
+  it('recording: retry failed upload requeues', async () => {
+    const { repo, pipeline } = await setup();
+    await repo.update('rec-1', {
+      stage: 'failed',
+      error: { stage: 'upload', message: 'HTTP 500' },
+    });
+    await fireEvent.press(await screen.findByText('Retry'));
+    await waitFor(() => expect(pipeline.kicks).toBe(1));
+    const row = await repo.get('rec-1');
+    expect(row?.stage).toBe('transcribed');
+    expect(row?.error).toBeUndefined();
+  });
+
+  it("recording: audio gone says it's on the server", async () => {
+    await setup({ audioUri: null });
+    expect(screen.getByText('Audio is on your server')).toBeOnTheScreen();
+    expect(screen.queryByTestId('recording-player')).toBeNull();
+  });
+
+  it('recording: an existing row never shows the not-found text while it loads', async () => {
+    const repo: RecordingsRepo = createFakeRecordingsRepo();
+    await repo.add({ ...base });
+    await render(
+      <ServicesProvider overrides={{ repo, pipeline: createFakePipeline() }}>
+        <RecordingScreen />
+      </ServicesProvider>,
+    );
+    expect(screen.queryByText('This recording is not on the phone.')).toBeNull();
+    await screen.findByText(base.title);
+    expect(screen.queryByText('This recording is not on the phone.')).toBeNull();
+  });
+
+  it('recording: a row that is not there says so once the lookup returns', async () => {
+    const repo: RecordingsRepo = createFakeRecordingsRepo();
+    await render(
+      <ServicesProvider overrides={{ repo, pipeline: createFakePipeline() }}>
+        <RecordingScreen />
+      </ServicesProvider>,
+    );
+    expect(await screen.findByText('This recording is not on the phone.')).toBeOnTheScreen();
+  });
+
+  it('recording: a recording waiting for the model says so', async () => {
+    const repo: RecordingsRepo = createFakeRecordingsRepo();
+    await repo.add({ ...base });
+    await repo.update('rec-1', { stage: 'transcribing', progress: 0 });
+    const models: ModelStore = {
+      ...createFakeModelStore(),
+      state: () => ({ status: 'missing', progress: 0 }),
+    };
+    await render(
+      <ServicesProvider overrides={{ repo, pipeline: createFakePipeline(), models }}>
+        <RecordingScreen />
+      </ServicesProvider>,
+    );
+    expect(await screen.findByText('Waiting for model')).toBeOnTheScreen();
+    expect(screen.queryByText(/Transcribing/)).toBeNull();
+  });
+
+  it('recording: shows elapsed and remaining time', async () => {
+    await setup();
+    expect(screen.getAllByText('0:00').length).toBeGreaterThan(1);
+    expect(screen.getByText('-1:00')).toBeOnTheScreen();
+  });
+});
+
+describe('player and date helpers', () => {
+  it('maps a touch on the track to a fraction, clamped', () => {
+    expect(seekFraction(50, 200)).toBe(0.25);
+    expect(seekFraction(-5, 200)).toBe(0);
+    expect(seekFraction(300, 200)).toBe(1);
+    expect(seekFraction(10, 0)).toBe(0);
+  });
+
+  it('writes the time left', () => {
+    expect(remainingLabel(711_000, 2_538_000)).toBe('-30:27');
+  });
+
+  it('says Today for today and the weekday otherwise', () => {
+    const now = new Date(2026, 11, 5, 10, 48);
+    expect(whenLabel('2026-12-05T10:02:00+07:00', now)).toBe('Today 10:02');
+    expect(whenLabel('2026-12-01T12:44:00+07:00', now)).toBe('Tue 12:44');
+  });
+});

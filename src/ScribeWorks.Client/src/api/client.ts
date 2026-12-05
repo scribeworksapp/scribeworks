@@ -1,20 +1,7 @@
-// Single fetch wrapper for all API calls. It parses the API's { error } body on
-// failure, and (with token auth) attaches the bearer token and funnels every 401
-// back to the token screen via the registered handler.
-const TOKEN_KEY = 'scribe-works-api-token';
-
-export function getToken(): string | null {
-  return localStorage.getItem(TOKEN_KEY);
-}
-
-export function setToken(token: string): void {
-  localStorage.setItem(TOKEN_KEY, token);
-}
-
-export function clearToken(): void {
-  localStorage.removeItem(TOKEN_KEY);
-}
-
+// Single fetch wrapper for all API calls. The browser sends the sign-in cookie
+// itself (same origin), so nothing is stored here. It parses the API's { error }
+// body on failure and sends every 401 to the sign-in page, with the current
+// location as returnTo, through the registered handler.
 export class ApiError extends Error {
   constructor(
     message: string,
@@ -24,24 +11,25 @@ export class ApiError extends Error {
   }
 }
 
-let onUnauthorized: () => void = () => {};
+export function signInUrl(returnTo: string): string {
+  return `/sign-in?returnTo=${encodeURIComponent(returnTo)}`;
+}
 
-export function setOnUnauthorized(handler: () => void): void {
+let onUnauthorized: (signInUrl: string) => void = (url) => window.location.assign(url);
+
+export function setOnUnauthorized(handler: (signInUrl: string) => void): void {
   onUnauthorized = handler;
 }
 
 async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
   const response = await fetch(path, {
     method,
-    headers: {
-      Authorization: `Bearer ${getToken() ?? ''}`,
-      ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
-    },
+    credentials: 'same-origin',
+    headers: body !== undefined ? { 'Content-Type': 'application/json' } : {},
     body: body !== undefined ? JSON.stringify(body) : undefined,
   });
   if (response.status === 401) {
-    clearToken();
-    onUnauthorized();
+    onUnauthorized(signInUrl(window.location.pathname + window.location.search));
     throw new ApiError('Not authorized', 401);
   }
   if (!response.ok) {
@@ -63,5 +51,6 @@ export const api = {
   get: <T>(path: string) => request<T>('GET', path),
   post: <T>(path: string, body?: unknown) => request<T>('POST', path, body),
   put: <T>(path: string, body: unknown) => request<T>('PUT', path, body),
+  patch: <T>(path: string, body: unknown) => request<T>('PATCH', path, body),
   del: <T>(path: string) => request<T>('DELETE', path),
 };

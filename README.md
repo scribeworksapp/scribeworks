@@ -17,7 +17,7 @@ dotnet run --project src/ScribeWorks.WebApi   # Kestrel on :5029, settings from 
 cd src && pnpm install && cd ScribeWorks.Client && pnpm run dev   # Vite with HMR on :3000, proxies /api -> :5029
 ```
 
-Open http://localhost:3000 and enter the token (`dev-token` in dev).
+Open http://localhost:3000. Nobody can sign in yet: Google sign-in and phone sign-in arrive later, so `/api` answers 401 until then.
 
 Tests:
 
@@ -32,8 +32,8 @@ cd src/ScribeWorks.Client && pnpm test           # frontend unit tests (also: li
 
 | Variable | What |
 |---|---|
-| `SCRIBEWORKS_API_TOKEN` | Bearer token for `/api`. Unset means fail closed: everything but `/health` answers 401 |
-| `SCRIBEWORKS_API_EXTRA_TOKENS` | More tokens, comma-separated, one for each other caller, so you can rotate each one on its own |
+| `SCRIBEWORKS_ADMIN_EMAIL` | The first admin: this email becomes an approved admin when it first signs in, only while no admin exists. Everyone else who signs in waits for an admin to approve them. Unset means nobody is admin |
+| `SCRIBEWORKS_GOOGLE_CLIENT_ID`, `SCRIBEWORKS_GOOGLE_CLIENT_SECRET` | Google OAuth client for sign-in (redirect URI `<server>/api/auth/google/callback`). Unset means the sign-in page says Google sign-in isn't configured and nobody can sign in |
 | `SCRIBEWORKS_DB_PATH` | SQLite file, default `/data/scribe-works.db` |
 | `SCRIBEWORKS_SEQ_URL`, `SCRIBEWORKS_SEQ_API_KEY` | When set, logs go to Seq as well as the console |
 

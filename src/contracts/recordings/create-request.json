@@ -1,0 +1,43 @@
+{
+  "sourceKind": "plaud",
+  "sourceName": "Plaud NotePin",
+  "externalId": "plaud-1764893700",
+  "title": "Plaud · 5 Dec 07:15",
+  "recordedAt": "2026-12-05T07:15:00+07:00",
+  "durationMs": 3723000,
+  "phoneName": "Pixel 9",
+  "language": "en",
+  "engine": "whisper-small",
+  "segments": [
+    {
+      "startMs": 0,
+      "endMs": 4200,
+      "text": "Okay, let's start with the roadmap for the new year."
+    },
+    {
+      "startMs": 4200,
+      "endMs": 9800,
+      "text": "First item is the mobile release, which is on track for next week."
+    },
+    {
+      "startMs": 9800,
+      "endMs": 13100,
+      "text": "Can we confirm who owns the store listing copy?"
+    },
+    {
+      "startMs": 13100,
+      "endMs": 17500,
+      "text": "I will take that, and I will share a draft on Monday."
+    },
+    {
+      "startMs": 17500,
+      "endMs": 21900,
+      "text": "Great. Second item is the server storage budget."
+    },
+    {
+      "startMs": 21900,
+      "endMs": 26400,
+      "text": "Fine, let's pick that up in the follow-up. Thanks everyone."
+    }
+  ]
+}

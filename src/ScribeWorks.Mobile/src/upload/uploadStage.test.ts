@@ -1,0 +1,186 @@
+import { describe, expect, it } from 'vitest';
+import type { StageContext } from '../core/pipeline/Pipeline';
+import { createMemoryRepo } from '../core/recordings/memoryRepo';
+import type { RecordingsRepo } from '../core/recordings/RecordingsRepo';
+import type { LocalRecording } from '../core/recordings/types';
+import { ApiFailure, type ApiFailureKind, type RecordingsApi } from '../core/upload/RecordingsApi';
+import { createFakeRecordingsApi, createFakeUploadSettings } from '../core/upload/fakeUpload';
+import { backoffMs, createUploadStage, maxTries } from './uploadStage';
+
+async function setup(
+  options: { wifi?: boolean; api?: RecordingsApi; stage?: LocalRecording['stage'] } = {},
+) {
+  const repo: RecordingsRepo = createMemoryRepo();
+  const { recording } = await repo.add({
+    sourceKind: 'plaud',
+    sourceName: 'Plaud',
+    externalId: 'p1',
+    title: 'T',
+    recordedAt: '2026-12-05T07:15:00+07:00',
+    durationMs: 1000,
+    audioUri: 'file:///a.ogg',
+    mimeType: 'audio/ogg',
+    stage: options.stage ?? 'transcribed',
+  });
+  await repo.update(recording.id, { language: 'en', engine: 'whisper-small' });
+  await repo.appendSegments(recording.id, [{ startMs: 0, endMs: 1, text: 'hi' }]);
+  const fake = createFakeRecordingsApi();
+  const api = options.api ?? fake;
+  const settings = createFakeUploadSettings();
+  const sleeps: number[] = [];
+  const networkChecks: boolean[] = [];
+  const stage = createUploadStage({
+    api,
+    settings,
+    phoneName: 'Pixel 9',
+    networkAllowed: async (useMobileData) => {
+      networkChecks.push(useMobileData);
+      return useMobileData || options.wifi !== false;
+    },
+    sleep: async (ms) => void sleeps.push(ms),
+    random: () => 1,
+    removeFile: async () => undefined,
+    now: () => '2026-12-05T08:00:00.000Z',
+  });
+  const ctx: StageContext = { repo, signal: new AbortController().signal, onProgress: () => {} };
+  const run = async () => stage.run((await repo.get(recording.id)) as LocalRecording, ctx);
+  const row = async () => (await repo.get(recording.id)) as LocalRecording;
+  return { repo, fake, settings, sleeps, networkChecks, stage, run, row };
+}
+
+const failing = (kind: ApiFailureKind, message?: string): RecordingsApi => ({
+  ...createFakeRecordingsApi(),
+  createRecording: async () => {
+    throw new ApiFailure(kind, undefined, message);
+  },
+});
+
+describe('uploadStage', () => {
+  it('creates then sends audio', async () => {
+    const t = await setup();
+    await t.run();
+    expect(t.fake.created).toHaveLength(1);
+    expect(t.fake.created[0]).toMatchObject({ phoneName: 'Pixel 9', segments: [{ text: 'hi' }] });
+    expect(t.fake.audio).toEqual([{ id: 'server-1', uri: 'file:///a.ogg', mimeType: 'audio/ogg' }]);
+    expect(await t.row()).toMatchObject({
+      stage: 'uploaded',
+      serverId: 'server-1',
+      audioUploaded: true,
+      uploadedAt: '2026-12-05T08:00:00.000Z',
+    });
+  });
+
+  it('replay after kill does not duplicate', async () => {
+    const t = await setup();
+    // Killed after create: the row has its serverId but is back in transcribed (resume).
+    await t.repo.update((await t.row()).id, { serverId: 'server-1' });
+    await t.run();
+    expect(t.fake.created).toHaveLength(0);
+    expect(t.fake.audio).toHaveLength(1);
+    // Killed before the serverId was saved: the server answers created: false for the same key.
+    const u = await setup();
+    await u.fake.createRecording({ sourceKind: 'plaud', externalId: 'p1' } as never);
+    await u.run();
+    expect((await u.row()).serverId).toBe('server-1');
+    expect(u.fake.created).toHaveLength(1);
+    // Run again over an uploaded row: nothing is sent twice.
+    await u.run();
+    expect(u.fake.audio).toHaveLength(1);
+  });
+
+  it('upload audio off skips audio', async () => {
+    const t = await setup();
+    await t.settings.set({ uploadAudio: false });
+    await t.run();
+    expect(t.fake.created).toHaveLength(1);
+    expect(t.fake.audio).toEqual([]);
+    expect(await t.row()).toMatchObject({ stage: 'uploaded', audioUploaded: false });
+  });
+
+  it('waits for wifi unless mobile data', async () => {
+    const t = await setup({ wifi: false });
+    await t.run();
+    expect((await t.row()).stage).toBe('waiting_network');
+    expect(t.fake.created).toHaveLength(0);
+    await t.settings.set({ useMobileData: true });
+    await t.run();
+    expect((await t.row()).stage).toBe('uploaded');
+    expect(t.networkChecks).toEqual([false, true]);
+  });
+
+  it('pending waits for approval', async () => {
+    const t = await setup({ api: failing('pending') });
+    await t.run();
+    expect((await t.row()).stage).toBe('waiting_approval');
+    expect(t.sleeps).toEqual([]);
+  });
+
+  it('server error backs off then fails', async () => {
+    let calls = 0;
+    const api: RecordingsApi = {
+      ...createFakeRecordingsApi(),
+      createRecording: async () => {
+        calls++;
+        throw new ApiFailure('server', 503, 'Request failed (503)');
+      },
+    };
+    const t = await setup({ api });
+    await t.run();
+    expect(calls).toBe(maxTries);
+    expect(t.sleeps).toHaveLength(maxTries - 1);
+    expect(t.sleeps[0]).toBe(5000);
+    expect(Math.max(...t.sleeps)).toBeLessThanOrEqual(600_000);
+    expect(t.sleeps).toEqual([...t.sleeps].sort((a, b) => a - b));
+    expect(await t.row()).toMatchObject({
+      stage: 'failed',
+      error: { stage: 'upload', message: 'Request failed (503)' },
+    });
+  });
+
+  it('offline retries, then succeeds', async () => {
+    let calls = 0;
+    const fake = createFakeRecordingsApi();
+    const api: RecordingsApi = {
+      ...fake,
+      createRecording: async (r) => {
+        if (++calls < 3) throw new ApiFailure('offline');
+        return fake.createRecording(r);
+      },
+    };
+    const t = await setup({ api });
+    await t.run();
+    expect(t.sleeps).toHaveLength(2);
+    expect((await t.row()).stage).toBe('uploaded');
+  });
+
+  it('client error fails with message', async () => {
+    const t = await setup({ api: failing('client', 'title too long (400)') });
+    await t.run();
+    expect(t.sleeps).toEqual([]);
+    expect(await t.row()).toMatchObject({
+      stage: 'failed',
+      error: { stage: 'upload', message: 'title too long (400)' },
+    });
+  });
+
+  it('unauthorized fails as signed out', async () => {
+    const t = await setup({ api: failing('unauthorized', 'Signed out') });
+    await t.run();
+    expect(await t.row()).toMatchObject({ stage: 'failed', error: { message: 'Signed out' } });
+  });
+
+  it('backoff grows from 5 s to 10 min with jitter', () => {
+    expect(backoffMs(0, 1)).toBe(5000);
+    expect(backoffMs(0, 0)).toBe(2500);
+    expect(backoffMs(20, 1)).toBe(600_000);
+  });
+
+  it('accepts only the upload states and uploaded rows with audio on the server', async () => {
+    const t = await setup();
+    const row = await t.row();
+    expect(t.stage.accepts(row)).toBe(true);
+    expect(t.stage.accepts({ ...row, stage: 'queued' })).toBe(false);
+    expect(t.stage.accepts({ ...row, stage: 'uploaded' })).toBe(false);
+    expect(t.stage.accepts({ ...row, stage: 'uploaded', audioUploaded: true })).toBe(true);
+  });
+});

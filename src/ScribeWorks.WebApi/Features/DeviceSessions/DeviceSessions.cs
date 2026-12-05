@@ -1,0 +1,139 @@
+using Agoda.IoC.Core;
+using Microsoft.EntityFrameworkCore;
+using ScribeWorks.WebApi.Data;
+using ScribeWorks.WebApi.Features.DeviceSessions.Data;
+using ScribeWorks.WebApi.Features.DeviceSessions.Views;
+
+namespace ScribeWorks.WebApi.Features.DeviceSessions;
+
+// The device-session store: the sessions a phone signs in with and the codes the confirm page mints for it. Secrets and
+// codes are kept only as SHA-256 hex and never logged. Times come from TimeProvider.
+public interface IDeviceSessions
+{
+    // A new live session for the person, and its secret, which is returned this once and stored only as its hash.
+    Task<(DeviceSession Session, string Secret)> CreateAsync(Guid userId, string deviceName);
+
+    // The session the secret names, live or not, or null when it names none.
+    Task<DeviceSession?> FindBySecretAsync(string secret);
+
+    // Marks a live session used, at most once a minute, sliding its expiry to 90 days from now. Never revives an ended or
+    // expired session.
+    Task TouchAsync(DeviceSession session);
+
+    bool IsLive(DeviceSession session);
+
+    // Ends the session with the reason. Idempotent: true only for the call that ended it.
+    Task<bool> EndAsync(Guid sessionId, DeviceSessionEndReason reason);
+
+    // The person's live sessions, newest first; Current marks currentSessionId's row.
+    Task<IReadOnlyList<DeviceRow>> ListRowsAsync(Guid userId, Guid? currentSessionId = null);
+
+    // A new single-use code for the person's phone, returned this once and stored only as its hash with the device name and
+    // the PKCE challenge.
+    Task<string> MintCodeAsync(Guid userId, string deviceName, string challenge);
+
+    // The person and device name a code was minted for, or null for an unknown, used or expired code or a verifier that
+    // doesn't match its challenge. A known code is marked used whatever the outcome.
+    Task<(Guid UserId, string DeviceName)?> RedeemCodeAsync(string code, string verifier);
+}
+
+[RegisterPerRequest(For = typeof(IDeviceSessions))]
+public sealed class DeviceSessions(AppDbContext db, TimeProvider clock) : IDeviceSessions
+{
+    public static readonly TimeSpan LIFETIME = TimeSpan.FromDays(90);
+
+    public static readonly TimeSpan TOUCH_INTERVAL = TimeSpan.FromMinutes(1);
+
+    public static readonly TimeSpan CODE_LIFETIME = TimeSpan.FromMinutes(5);
+
+    public async Task<(DeviceSession Session, string Secret)> CreateAsync(Guid userId, string deviceName)
+    {
+        var now = clock.GetUtcNow();
+        var secret = DeviceSecrets.NewSecret();
+        var session = new DeviceSession
+        {
+            Id = Guid.NewGuid(),
+            UserId = userId,
+            DeviceName = deviceName,
+            SecretHash = DeviceSecrets.Hash(secret),
+            CreatedAt = now,
+            LastUsedAt = now,
+            ExpiresAt = now + LIFETIME,
+        };
+        db.DeviceSessions.Add(session);
+        await db.SaveChangesAsync();
+        return (session, secret);
+    }
+
+    public async Task<DeviceSession?> FindBySecretAsync(string secret)
+    {
+        var hash = DeviceSecrets.Hash(secret);
+        return await db.DeviceSessions.AsNoTracking().SingleOrDefaultAsync(s => s.SecretHash == hash);
+    }
+
+    public async Task TouchAsync(DeviceSession session)
+    {
+        var now = clock.GetUtcNow();
+        if (now - session.LastUsedAt < TOUCH_INTERVAL || !IsLive(session))
+        {
+            return;
+        }
+        await db.DeviceSessions
+            .Where(s => s.Id == session.Id && s.EndedAt == null)
+            .ExecuteUpdateAsync(set => set.SetProperty(s => s.LastUsedAt, now).SetProperty(s => s.ExpiresAt, now + LIFETIME));
+    }
+
+    public bool IsLive(DeviceSession session) => session.EndedAt == null && session.ExpiresAt > clock.GetUtcNow();
+
+    public async Task<bool> EndAsync(Guid sessionId, DeviceSessionEndReason reason)
+    {
+        var now = clock.GetUtcNow();
+        var ended = await db.DeviceSessions
+            .Where(s => s.Id == sessionId && s.EndedAt == null)
+            .ExecuteUpdateAsync(set => set.SetProperty(s => s.EndedAt, now).SetProperty(s => s.EndReason, (DeviceSessionEndReason?)reason));
+        return ended > 0;
+    }
+
+    public async Task<IReadOnlyList<DeviceRow>> ListRowsAsync(Guid userId, Guid? currentSessionId = null)
+    {
+        var now = clock.GetUtcNow();
+        var sessions = await db.DeviceSessions.AsNoTracking()
+            .Where(s => s.UserId == userId && s.EndedAt == null && s.ExpiresAt > now)
+            .OrderByDescending(s => s.CreatedAt).ThenBy(s => s.Id)
+            .ToListAsync();
+        return [.. sessions.Select(s => DeviceRow.From(s, currentSessionId))];
+    }
+
+    public async Task<string> MintCodeAsync(Guid userId, string deviceName, string challenge)
+    {
+        var code = DeviceSecrets.NewCode();
+        db.DeviceSignInCodes.Add(new DeviceSignInCode
+        {
+            CodeHash = DeviceSecrets.Hash(code),
+            UserId = userId,
+            DeviceName = deviceName,
+            Challenge = challenge,
+            CreatedAt = clock.GetUtcNow(),
+        });
+        await db.SaveChangesAsync();
+        return code;
+    }
+
+    public async Task<(Guid UserId, string DeviceName)?> RedeemCodeAsync(string code, string verifier)
+    {
+        var now = clock.GetUtcNow();
+        var hash = DeviceSecrets.Hash(code);
+        // Marking the code used is the first write, so a second redeem of the same code, even a racing one, finds it used.
+        var marked = await db.DeviceSignInCodes
+            .Where(c => c.CodeHash == hash && c.UsedAt == null)
+            .ExecuteUpdateAsync(set => set.SetProperty(c => c.UsedAt, now));
+        if (marked == 0)
+        {
+            return null;
+        }
+        var row = await db.DeviceSignInCodes.AsNoTracking().SingleAsync(c => c.CodeHash == hash);
+        return now - row.CreatedAt > CODE_LIFETIME || !DeviceSecrets.ChallengeMatches(verifier, row.Challenge)
+            ? null
+            : (row.UserId, row.DeviceName);
+    }
+}

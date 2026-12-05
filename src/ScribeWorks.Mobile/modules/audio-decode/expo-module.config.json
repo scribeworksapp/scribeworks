@@ -1,0 +1,9 @@
+{
+  "platforms": ["apple", "android"],
+  "apple": {
+    "modules": ["AudioDecodeModule"]
+  },
+  "android": {
+    "modules": ["expo.modules.audiodecode.AudioDecodeModule"]
+  }
+}
