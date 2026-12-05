@@ -7,9 +7,10 @@ import {
   onBluetoothGranted,
   requestBluetoothAccess,
 } from '../../plaud/ble/bluetoothAccess';
-import type { SharedRecordingsPage } from '../../core/upload/RecordingsApi';
+import { ApiFailure, type SharedRecordingsPage } from '../../core/upload/RecordingsApi';
 import type { LocalRecording } from '../../core/recordings/types';
 import type { SourceKind } from '../../core/sources/types';
+import { refreshMe } from '../../session/refreshMe';
 import { useServices } from '../../services/ServicesProvider';
 import { fonts, Icon, useTheme } from '../../theme';
 import { StatePill } from '../../theme/StatePill';
@@ -21,7 +22,7 @@ import { groupRows, rowMeta, sharedMeta, sourceChips } from './recordingRows';
 export function RecordingsScreen({ now = () => new Date() }: { now?: () => Date }) {
   const { colors } = useTheme();
   const router = useRouter();
-  const { repo, nearbyDevices, deviceSources, models, api } = useServices();
+  const { repo, nearbyDevices, deviceSources, models, api, session } = useServices();
   const [, rerender] = useState(0);
   useEffect(() => models.subscribe(() => rerender((n) => n + 1)), [models]);
   // A recording can't be transcribed until the selected model is on the phone; its pill says so.
@@ -37,12 +38,17 @@ export function RecordingsScreen({ now = () => new Date() }: { now?: () => Date 
       api
         .listShared()
         .then((page) => live && setShared(page))
-        // Offline or signed out: the chip stays as it was, and the session gate shows the sign-in messages.
-        .catch(() => undefined);
+        .catch((error: unknown) => {
+          // Offline or a server error: the chip stays as it was. A refused session goes through the same re-check
+          // the gate uses, so a session the server ended signs out.
+          if (error instanceof ApiFailure && error.kind === 'unauthorized') {
+            void refreshMe(session, () => api.me());
+          }
+        });
       return () => {
         live = false;
       };
-    }, [api]),
+    }, [api, session]),
   );
   const sharedRows = shared?.rows ?? [];
   const sharedCount = shared?.counts.sharedWithMe ?? 0;
@@ -150,7 +156,7 @@ export function RecordingsScreen({ now = () => new Date() }: { now?: () => Date 
       ) : (
         <View style={styles.headingRow}>
           <Text style={[styles.heading, { color: colors.ink }]}>Recordings</Text>
-          {all.length > 0 && (
+          {all.length > 0 && !sharedActive && (
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Search"
@@ -184,7 +190,10 @@ export function RecordingsScreen({ now = () => new Date() }: { now?: () => Date 
               label="Shared"
               count={sharedCount}
               active={sharedActive}
-              onPress={() => setShowShared(true)}
+              onPress={() => {
+                closeSearch();
+                setShowShared(true);
+              }}
             />
           )}
           {chips.map((chip) => (

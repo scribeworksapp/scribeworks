@@ -7,8 +7,9 @@ import type { ModelStore } from '../../core/transcribe/ModelStore';
 import { createFakeModelStore } from '../../core/transcribe/fakeTranscribe';
 import { createFakeDeviceSources } from '../../core/sources/fakeDeviceSources';
 import { checkBluetoothAccess, requestBluetoothAccess } from '../../plaud/ble/bluetoothAccess';
-import type { RecordingsApi } from '../../core/upload/RecordingsApi';
+import { ApiFailure, type RecordingsApi } from '../../core/upload/RecordingsApi';
 import { createFakeRecordingsApi } from '../../core/upload/fakeUpload';
+import { createFakeSessionStore } from '../../core/session/fakeSessionStore';
 import { ServicesProvider } from '../../services/ServicesProvider';
 import { RecordingsScreen } from './RecordingsScreen';
 
@@ -283,11 +284,17 @@ describe('home search', () => {
 });
 
 describe('home shared chip', () => {
+  const session = createFakeSessionStore({
+    serverUrl: 'https://scribe.example.com',
+    secret: 'swd_secret',
+    deviceId: 'd1',
+    me: { signedIn: true, state: 'approved' } as never,
+  });
   const renderWith = async (api: RecordingsApi) => {
     const repo = createFakeRecordingsRepo();
     await repo.add({ ...base, externalId: 'a', title: 'Mine' });
     await render(
-      <ServicesProvider overrides={{ repo, api }}>
+      <ServicesProvider overrides={{ repo, api, session }}>
         <RecordingsScreen now={noon} />
       </ServicesProvider>,
     );
@@ -301,9 +308,12 @@ describe('home shared chip', () => {
       rows: [],
       counts: { ...page.counts, sharedWithMe: 0 },
     });
+    const listed = jest.spyOn(api, 'listShared');
     await renderWith(api);
 
     await screen.findByText('Mine');
+    await waitFor(() => expect(listed).toHaveBeenCalled());
+    await listed.mock.results[0].value;
     expect(screen.queryByText(/^Shared/)).toBeNull();
   });
 
@@ -313,6 +323,7 @@ describe('home shared chip', () => {
     await fireEvent.press(await screen.findByText(/^Shared \d/));
     expect(await screen.findByText('Mia Chen · 2 Dec 2026, 09:05 · 3:41')).toBeTruthy();
     expect(screen.getByText('View')).toBeTruthy();
+    expect(screen.queryByLabelText('Search')).toBeNull();
     expect(
       screen.getByText("Shared recordings play from the server. They aren't copied to this phone."),
     ).toBeTruthy();
@@ -320,5 +331,37 @@ describe('home shared chip', () => {
 
     await fireEvent.press(screen.getByTestId('shared-row-shared-1'));
     expect(mockPush).toHaveBeenCalledWith('/shared-recording/shared-1');
+  });
+
+  it('shows the Link pill for a link-access row', async () => {
+    const api = createFakeRecordingsApi();
+    const page = await api.listShared();
+    api.listShared = async () => ({
+      ...page,
+      rows: [{ ...page.rows[0], access: 'link' as const }],
+    });
+    await renderWith(api);
+
+    await fireEvent.press(await screen.findByText(/^Shared \d/));
+    expect(await screen.findByText('Link')).toBeTruthy();
+    expect(screen.queryByText('View')).toBeNull();
+  });
+
+  it('keeps the list when offline and re-checks the session when refused', async () => {
+    const offline = createFakeRecordingsApi();
+    offline.listShared = async () => {
+      throw new ApiFailure('offline');
+    };
+    await renderWith(offline);
+    await screen.findByText('Mine');
+    expect(screen.queryByText(/^Shared/)).toBeNull();
+
+    const refused = createFakeRecordingsApi();
+    refused.listShared = async () => {
+      throw new ApiFailure('unauthorized', 401);
+    };
+    const me = jest.spyOn(refused, 'me');
+    await renderWith(refused);
+    await waitFor(() => expect(me).toHaveBeenCalled());
   });
 });
