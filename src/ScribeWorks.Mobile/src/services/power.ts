@@ -1,7 +1,6 @@
 import type { PowerPolicy } from '../core/transcribe/PowerPolicy';
-import { createFakePowerPolicy } from '../core/transcribe/fakeTranscribe';
+import { createExpoPowerPolicy } from '../transcribe/expoPowerPolicy';
 
-// TODO: replace with the device battery state
 export function createPower(): PowerPolicy {
-  return createFakePowerPolicy();
+  return createExpoPowerPolicy();
 }
