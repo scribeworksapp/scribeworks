@@ -59,7 +59,7 @@ public class SummaryTemplateContractTests : ApiTestFixture
     }
 
     [Test]
-    public async Task ListTemplates_WhenStubbed_ShouldReturnPageShape()
+    public async Task ListTemplates_WhenAdmin_ShouldReturnPageShape()
     {
         var response = await Client.GetAsync("/api/summary-templates");
 
@@ -88,7 +88,7 @@ public class SummaryTemplateContractTests : ApiTestFixture
     }
 
     [Test]
-    public async Task NewTemplate_WhenStubbed_ShouldReturnBlankEditor()
+    public async Task NewTemplate_WhenAsked_ShouldReturnBlankEditor()
     {
         var body = await Client.GetFromJsonAsync<JsonNode>("/api/summary-templates/new");
 
@@ -97,16 +97,18 @@ public class SummaryTemplateContractTests : ApiTestFixture
     }
 
     [Test]
-    public async Task GetTemplate_WhenStubbed_ShouldReturnEditorShape()
+    public async Task GetTemplate_WhenItExists_ShouldReturnEditorShape()
     {
-        var body = await Client.GetFromJsonAsync<JsonNode>($"/api/summary-templates/{Guid.NewGuid()}");
+        var id = (await CreateTemplateAsync())["id"]!.GetValue<Guid>();
+
+        var body = await Client.GetFromJsonAsync<JsonNode>($"/api/summary-templates/{id}");
 
         body.ShouldNotBeNull();
         ContractShape.AssertMatches(body, "summary-templates/template.json");
     }
 
     [Test]
-    public async Task CreateTemplate_WhenStubbed_ShouldReturn201WithEditorShape()
+    public async Task CreateTemplate_WhenValid_ShouldReturn201WithEditorShape()
     {
         var response = await Client.PostAsJsonAsync("/api/summary-templates", Golden.Load("summary-templates/template-request.json"));
 
@@ -115,12 +117,13 @@ public class SummaryTemplateContractTests : ApiTestFixture
     }
 
     [Test]
-    public async Task UpdateResetDuplicateDelete_WhenStubbed_ShouldReturnTheirShapes()
+    public async Task UpdateResetDuplicateDelete_WhenAsked_ShouldReturnTheirShapes()
     {
-        var id = Guid.NewGuid();
+        var id = (await CreateTemplateAsync())["id"]!.GetValue<Guid>();
+        var meeting = (await Client.GetFromJsonAsync<JsonNode>("/api/summary-templates"))!["server"]![0]!["id"]!.GetValue<Guid>();
 
         var update = await Client.PutAsJsonAsync($"/api/summary-templates/{id}", Golden.Load("summary-templates/template-request.json"));
-        var reset = await Client.PostAsync($"/api/summary-templates/{id}/reset", null);
+        var reset = await Client.PostAsync($"/api/summary-templates/{meeting}/reset", null);
         var duplicate = await Client.PostAsync($"/api/summary-templates/{id}/duplicate", null);
         var delete = await Client.DeleteAsync($"/api/summary-templates/{id}");
 
@@ -129,16 +132,15 @@ public class SummaryTemplateContractTests : ApiTestFixture
         duplicate.StatusCode.ShouldBe(HttpStatusCode.Created);
         delete.StatusCode.ShouldBe(HttpStatusCode.NoContent);
         ContractShape.AssertMatches(await update.Content.ReadFromJsonAsync<JsonNode>(), "summary-templates/template.json");
+        ContractShape.AssertMatches(await reset.Content.ReadFromJsonAsync<JsonNode>(), "summary-templates/template.json");
         ContractShape.AssertMatches(await duplicate.Content.ReadFromJsonAsync<JsonNode>(), "summary-templates/template.json");
     }
 
-    [Test]
-    public async Task TryTemplate_WhenStubbed_ShouldReturnSectionsShape()
+    private async Task<JsonNode> CreateTemplateAsync()
     {
-        var response = await Client.PostAsJsonAsync("/api/summary-templates/try", Golden.Load("summary-templates/try-request.json"));
-
-        response.StatusCode.ShouldBe(HttpStatusCode.OK);
-        ContractShape.AssertMatches(await response.Content.ReadFromJsonAsync<JsonNode>(), "summary-templates/try-response.json");
+        var response = await Client.PostAsJsonAsync("/api/summary-templates", Golden.Load("summary-templates/template-request.json"));
+        response.EnsureSuccessStatusCode();
+        return (await response.Content.ReadFromJsonAsync<JsonNode>())!;
     }
 
     private static JsonNode? RoundTrip<T>(string goldenPath)

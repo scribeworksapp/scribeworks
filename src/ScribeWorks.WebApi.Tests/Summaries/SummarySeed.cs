@@ -45,13 +45,15 @@ public sealed class SummarySeed(IServiceProvider services, TimeProvider clock)
         return template.Id;
     }
 
-    // Writes the six built-ins as the seeder would (unchanged, at their code version) and returns their ids by key.
+    // The six built-ins as the seeder writes them (unchanged, at their code version), by key. The host's own BuiltInSeeder has
+    // normally written them already, so rows that exist are returned and only missing ones are written.
     public async Task<IReadOnlyDictionary<string, Guid>> BuiltInsAsync()
     {
         var ids = new Dictionary<string, Guid>();
         foreach (var builtIn in BuiltInTemplates.All)
         {
-            ids[builtIn.Key] = await TemplateAsync(new TemplateSpecRow(builtIn.Name)
+            var existing = await InScopeAsync(db => db.SummaryTemplates.AsNoTracking().Where(t => t.BuiltInKey == builtIn.Key).Select(t => (Guid?)t.Id).SingleOrDefaultAsync());
+            ids[builtIn.Key] = existing ?? await TemplateAsync(new TemplateSpecRow(builtIn.Name)
             {
                 BuiltInKey = builtIn.Key,
                 BuiltInContentVersion = builtIn.ContentVersion,
@@ -64,6 +66,23 @@ public sealed class SummarySeed(IServiceProvider services, TimeProvider clock)
         }
         return ids;
     }
+
+    // Removes the built-in rows (and their sections), so a seeder run starts from an empty table.
+    public Task RemoveBuiltInsAsync() => InScopeAsync(async db =>
+    {
+        var rows = await db.SummaryTemplates.Where(t => t.BuiltInKey != null).ToListAsync();
+        var ids = rows.Select(r => r.Id).ToList();
+        db.SummaryTemplateSections.RemoveRange(await db.SummaryTemplateSections.Where(s => ids.Contains(s.TemplateId)).ToListAsync());
+        db.SummaryTemplates.RemoveRange(rows);
+        await db.SaveChangesAsync();
+    });
+
+    // Changes one built-in row as an older server version or an admin would have left it.
+    public Task EditBuiltInAsync(string key, Action<SummaryTemplate> edit) => InScopeAsync(async db =>
+    {
+        edit(await db.SummaryTemplates.SingleAsync(t => t.BuiltInKey == key));
+        await db.SaveChangesAsync();
+    });
 
     // Writes the summary row for a recording, with its versions and saved part notes.
     public Task SummaryAsync(Guid recordingId, SummarySpec spec) => InScopeAsync(async db =>
@@ -128,5 +147,11 @@ public sealed class SummarySeed(IServiceProvider services, TimeProvider clock)
     {
         using var scope = services.CreateScope();
         await action(scope.ServiceProvider.GetRequiredService<AppDbContext>());
+    }
+
+    private async Task<T> InScopeAsync<T>(Func<AppDbContext, Task<T>> action)
+    {
+        using var scope = services.CreateScope();
+        return await action(scope.ServiceProvider.GetRequiredService<AppDbContext>());
     }
 }
