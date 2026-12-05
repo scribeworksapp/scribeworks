@@ -1,4 +1,5 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
   <application>
     <service
       android:name="expo.modules.backgroundcopy.BackgroundCopyService"
@@ -7,5 +8,11 @@
     <receiver
       android:name="expo.modules.backgroundcopy.ScanReceiver"
       android:exported="false" />
+    <receiver android:name="expo.modules.backgroundcopy.BootReceiver" android:exported="true">
+      <intent-filter>
+        <action android:name="android.intent.action.BOOT_COMPLETED" />
+        <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+      </intent-filter>
+    </receiver>
   </application>
 </manifest>
