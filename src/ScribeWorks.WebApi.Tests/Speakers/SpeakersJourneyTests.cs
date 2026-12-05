@@ -42,6 +42,7 @@ public class SpeakersJourneyTests : SpeakersApiFixture
         view = await AfterAsync(id, Client.PatchAsJsonAsync($"/api/recordings/{id}/speakers/{one}", new { name = "Joel" }));
         Names(view).ShouldBe(["Joel", "Speaker 2", "Speaker 3"]);
         view["speakers"]!["rows"]![0]!["initials"]!.GetValue<string>().ShouldBe("J");
+        view["speakers"]!["fixesLabel"]!.GetValue<string>().ShouldNotBeNullOrWhiteSpace();
 
         // Merge speaker 3 into 2, then undo it.
         var two = SpeakerId(view, 2);
@@ -88,7 +89,7 @@ public class SpeakersJourneyTests : SpeakersApiFixture
         await IdentifyAsync(id, keepFixes: true);
         view = await ViewAsync(id);
         Names(view).ShouldBe(["Joel", "Lena Fischer"]);
-        Labels(view).Take(4).ShouldBe(["Joel", "Lena Fischer", "Lena Fischer", "Lena Fischer"]);
+        Labels(view).ShouldBe(["Joel", "Lena Fischer", "Lena Fischer", "Lena Fischer", "", ""]);
     }
 
     [Test]
@@ -102,7 +103,7 @@ public class SpeakersJourneyTests : SpeakersApiFixture
     }
 
     [Test]
-    public async Task Journey_IdentifyAgainStartOver_ShouldClearThem()
+    public async Task Journey_StartOver_ShouldClearThem()
     {
         var id = await UploadAsync("journey-start-over");
         var view = await ViewAsync(id);
