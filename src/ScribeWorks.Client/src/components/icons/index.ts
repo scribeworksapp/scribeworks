@@ -11,3 +11,4 @@ export { PlayIcon } from './PlayIcon';
 export { ReplayIcon } from './ReplayIcon';
 export { SearchIcon } from './SearchIcon';
 export { ShareIcon } from './ShareIcon';
+export { GoogleGlyph } from './GoogleGlyph';
