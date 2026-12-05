@@ -1,5 +1,6 @@
 import tailwindcss from '@tailwindcss/vite';
 import { defineConfig, devices } from '@playwright/experimental-ct-react';
+import { searchForWorkspaceRoot } from 'vite';
 
 export default defineConfig({
   testDir: './src',
@@ -20,6 +21,8 @@ export default defineConfig({
     // registered here too or component screenshots render unstyled.
     ctViteConfig: {
       plugins: [tailwindcss()],
+      // Golden contract files live in src/contracts (see test-support/stubContract.ts).
+      server: { fs: { allow: [searchForWorkspaceRoot(process.cwd()), '../contracts'] } },
     },
   },
 });

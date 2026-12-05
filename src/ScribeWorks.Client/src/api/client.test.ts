@@ -1,35 +1,70 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { stubFetch } from '../test-support/stubFetch';
-import { api } from './client';
+import { ApiError, api, setOnUnauthorized } from './client';
 
-describe('api client', () => {
+describe('client', () => {
   afterEach(() => vi.unstubAllGlobals());
 
   it('serializes the body and sets the content type on writes', async () => {
     const fetchMock = stubFetch(201, {});
 
-    await api.post('/api/notes', { text: 'X' });
+    await api.post('/api/recordings', { title: 'X' });
 
     const [, init] = fetchMock.mock.calls[0];
-    expect(init.body).toBe('{"text":"X"}');
+    expect(init.body).toBe('{"title":"X"}');
     expect(init.headers['Content-Type']).toBe('application/json');
   });
 
-  it('surfaces the API error body message on failure', async () => {
-    stubFetch(404, { error: 'Note 7 not found.' });
+  it('patch sends JSON', async () => {
+    const fetchMock = stubFetch(200, { title: 'New' });
 
-    await expect(api.get('/api/notes/7')).rejects.toThrow('Note 7 not found.');
+    await expect(api.patch('/api/recordings/7', { title: 'New' })).resolves.toEqual({
+      title: 'New',
+    });
+
+    const [path, init] = fetchMock.mock.calls[0];
+    expect(path).toBe('/api/recordings/7');
+    expect(init.method).toBe('PATCH');
+    expect(init.body).toBe('{"title":"New"}');
+    expect(init.headers['Content-Type']).toBe('application/json');
+  });
+
+  it('uses same-origin cookies and sends no authorization header', async () => {
+    const fetchMock = stubFetch(200, {});
+
+    await api.get('/api/me');
+
+    const [, init] = fetchMock.mock.calls[0];
+    expect(init.credentials).toBe('same-origin');
+    expect(init.headers.Authorization).toBeUndefined();
+  });
+
+  it('surfaces the API error body message on failure', async () => {
+    stubFetch(404, { error: 'Recording 7 not found.' });
+
+    await expect(api.get('/api/recordings/7')).rejects.toThrow('Recording 7 not found.');
   });
 
   it('falls back to a generic message when the error body is not JSON', async () => {
     stubFetch(500);
 
-    await expect(api.get('/api/notes')).rejects.toThrow('Request failed (500)');
+    await expect(api.get('/api/recordings')).rejects.toThrow('Request failed (500)');
   });
 
   it('returns undefined for 204 responses', async () => {
     stubFetch(204);
 
-    await expect(api.del('/api/notes/1')).resolves.toBeUndefined();
+    await expect(api.del('/api/recordings/1')).resolves.toBeUndefined();
+  });
+
+  it('401 sends to sign-in with returnTo', async () => {
+    window.history.pushState({}, '', '/recordings/7?x=1');
+    stubFetch(401);
+    const onUnauthorized = vi.fn();
+    setOnUnauthorized(onUnauthorized);
+
+    await expect(api.get('/api/recordings/7')).rejects.toThrow(ApiError);
+
+    expect(onUnauthorized).toHaveBeenCalledWith('/sign-in?returnTo=%2Frecordings%2F7%3Fx%3D1');
   });
 });

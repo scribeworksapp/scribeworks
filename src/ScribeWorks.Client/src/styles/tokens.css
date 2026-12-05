@@ -1,0 +1,54 @@
+/* Source: design/brand/tokens.css (SCR-13 Rubric palette). Light by default; dark follows the system (SCR-13 D4).
+   Regenerate the brand file with design/brand/build/build.py, then copy it here. */
+
+@theme {
+  --color-ground: #faf7f2;
+  --color-panel: #ffffff;
+  --color-edge: #e8e1d6;
+  --color-edge-strong: #d6ccbe;
+  --color-ink: #1d1a17;
+  --color-ink-dim: #2f2a26;
+  --color-ink-muted: #6b635a;
+  --color-ink-faint: #756d64;
+  --color-signal: #c8401e;
+  --color-signal-ink: #ffffff;
+  --color-signal-text: #b23517;
+  --color-signal-soft: #fbe7df;
+  --color-danger: #a3123a;
+  --color-danger-soft: #fbe4ea;
+  --color-ok: #18794e;
+  --color-ok-soft: #e3f4ea;
+  --color-info: #2f5d8a;
+  --color-info-soft: #e4edf6;
+  --color-wait: #8a6100;
+  --color-wait-soft: #f8efd6;
+}
+
+:root {
+  color-scheme: light dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-ground: #151210;
+    --color-panel: #1e1a17;
+    --color-edge: #2f2925;
+    --color-edge-strong: #3d3530;
+    --color-ink: #f3eee7;
+    --color-ink-dim: #e2dbd2;
+    --color-ink-muted: #a89f95;
+    --color-ink-faint: #968d83;
+    --color-signal: #f0643f;
+    --color-signal-ink: #1a0d08;
+    --color-signal-text: #f47a58;
+    --color-signal-soft: #3a211a;
+    --color-danger: #ff7a98;
+    --color-danger-soft: #3d1a24;
+    --color-ok: #4cc38a;
+    --color-ok-soft: #15302a;
+    --color-info: #8bb8e8;
+    --color-info-soft: #1b2733;
+    --color-wait: #e0b24f;
+    --color-wait-soft: #2f2715;
+  }
+}
