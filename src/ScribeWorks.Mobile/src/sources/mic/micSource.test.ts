@@ -85,4 +85,29 @@ describe('micSource', () => {
     await source.stop();
     expect(await repo.list()).toHaveLength(1);
   });
+
+  it('a failed store or add after stop can be retried without losing the audio', async () => {
+    let storeFails = true;
+    let stopCalls = 0;
+    const ports = fakePorts({
+      stopRecording: async () => {
+        stopCalls += 1;
+        return { uri: 'file:///cache/rec.m4a', durationMs: 4200 };
+      },
+      storeFile: async (_uri, id) => {
+        if (storeFails) throw new Error('no space');
+        return `file:///document/recordings/${id}.m4a`;
+      },
+    });
+    const repo = createFakeRecordingsRepo();
+    const source = createMicSource(ports, { repo, pipeline: createFakePipeline() });
+    await source.start();
+    await expect(source.stop()).rejects.toThrow('no space');
+    storeFails = false;
+    const recording = await source.stop();
+    expect(stopCalls).toBe(1);
+    expect(recording.audioUri).toBe('file:///document/recordings/uuid-1.m4a');
+    expect(await repo.list()).toHaveLength(1);
+    await expect(source.stop()).rejects.toThrow('Not recording');
+  });
 });

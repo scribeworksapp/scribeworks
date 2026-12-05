@@ -61,6 +61,15 @@ export function createMicSource(
   deps: { repo: RecordingsRepo; pipeline: Pipeline },
 ): MicSource {
   let startedAt: string | null = null;
+  // A stopped recording not yet in the repo. If storing it or adding it throws, stop() can be
+  // called again and picks up from here, so the audio is never lost.
+  let stopped: {
+    uri: string;
+    durationMs: number;
+    recordedAt: string;
+    externalId: string;
+    fileUri?: string;
+  } | null = null;
 
   return {
     async start() {
@@ -73,21 +82,23 @@ export function createMicSource(
     },
 
     async stop() {
-      if (startedAt === null) throw new Error('Not recording');
-      // If this throws, the recorder's partial file stays where it is and the recording is still open.
-      const { uri, durationMs } = await ports.stopRecording();
-      const recordedAt = startedAt;
-      startedAt = null;
-      const externalId = ports.newId();
-      const fileUri = await ports.storeFile(uri, externalId);
+      if (stopped === null) {
+        if (startedAt === null) throw new Error('Not recording');
+        // If this throws, the recorder's partial file stays where it is and the recording is still open.
+        const { uri, durationMs } = await ports.stopRecording();
+        stopped = { uri, durationMs, recordedAt: startedAt, externalId: ports.newId() };
+        startedAt = null;
+      }
+      const pending = stopped;
+      pending.fileUri ??= await ports.storeFile(pending.uri, pending.externalId);
       const captured: CapturedAudio = {
-        fileUri,
+        fileUri: pending.fileUri,
         mimeType: MIC_MIME_TYPE,
-        recordedAt,
-        durationMs,
+        recordedAt: pending.recordedAt,
+        durationMs: pending.durationMs,
         sourceKind: 'mic',
         sourceName: MIC_SOURCE_NAME,
-        externalId,
+        externalId: pending.externalId,
       };
       const { recording } = await deps.repo.add({
         sourceKind: captured.sourceKind,
@@ -99,11 +110,18 @@ export function createMicSource(
         audioUri: captured.fileUri,
         mimeType: captured.mimeType,
       });
+      stopped = null;
       deps.pipeline.kick();
       return recording;
     },
 
     async discard() {
+      if (stopped !== null) {
+        const pending = stopped;
+        stopped = null;
+        await ports.removeFile(pending.fileUri ?? pending.uri);
+        return;
+      }
       if (startedAt === null) return;
       const { uri } = await ports.stopRecording();
       startedAt = null;
