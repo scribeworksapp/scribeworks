@@ -68,11 +68,21 @@ jobs:
           --health-retries 10
     env:
       SCRIBEWORKS_TEST_REDIS_URL: localhost:6379
+      # The speaker engine's tests run for real here: a missing ffmpeg or model is a failure, never a skip.
+      SCRIBEWORKS_REQUIRE_ENGINE: "1"
+      SCRIBEWORKS_MODELS_PATH: ${{ github.workspace }}/models
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.0.x
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
+      # Keyed on the script and its checksums, so the models download again only when they change.
+      - uses: actions/cache@v4
+        with:
+          path: models
+          key: speaker-models-${{ hashFiles('src/tools/fetch-speaker-models.sh', 'src/tools/speaker-models.sha256') }}
+      - run: src/tools/fetch-speaker-models.sh "$SCRIBEWORKS_MODELS_PATH"
       - run: dotnet test src/ScribeWorks.slnx --configuration Release
 
   frontend:
@@ -153,6 +163,11 @@ jobs:
           for i in $(seq 1 60); do curl -sf -m 2 http://127.0.0.1:8080/health && exit 0; sleep 1; done
           docker logs smoke | tail -20
           exit 1
+      # The engine's dependencies are inside the image: ffmpeg runs, and both model files are where the server looks.
+      - name: speaker engine files
+        run: |
+          docker run --rm --entrypoint ffmpeg scribe-works -version | head -1
+          docker run --rm --entrypoint sh scribe-works -c 'ls -l "$SCRIBEWORKS_MODELS_PATH"/segmentation.onnx "$SCRIBEWORKS_MODELS_PATH"/embedding.onnx'
 
   # The app's checks (mobile filter): format, lint, types, Vitest and Jest, then the Android bundle export.
   mobile-checks:
