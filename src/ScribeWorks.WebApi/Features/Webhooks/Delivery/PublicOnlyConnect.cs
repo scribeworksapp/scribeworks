@@ -33,6 +33,12 @@ public sealed class PublicOnlyConnect(IHostAddresses hosts, IAddressRules rules)
                 socket.Dispose();
                 last = e;
             }
+            catch
+            {
+                // Cancelled or timed out: close the socket before the error leaves.
+                socket.Dispose();
+                throw;
+            }
         }
         throw new HttpRequestException("Couldn't connect.", last);
     }
