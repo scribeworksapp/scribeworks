@@ -26,6 +26,7 @@ public static class AuthSetup
     public static IServiceCollection AddScribeWorksAuth(this IServiceCollection services)
     {
         services.AddHttpContextAccessor();
+        services.AddScribeWorksDataProtection();
         var authentication = services.AddAuthentication(options =>
             {
                 options.DefaultScheme = DeviceBearer.SELECTOR_SCHEME;

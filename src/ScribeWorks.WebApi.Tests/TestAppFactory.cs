@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
+using ScribeWorks.WebApi.Infrastructure.Identity;
 using ScribeWorks.WebApi.Tests.Auth;
 using ScribeWorks.WebApi.Tests.Probes;
 
@@ -77,6 +78,10 @@ public static class TestAppFactory
         if (Directory.Exists(dbPath + "-wwwroot"))
         {
             Directory.Delete(dbPath + "-wwwroot", recursive: true);
+        }
+        if (Directory.Exists(DataProtectionSetup.KeysFolderOf(dbPath)))
+        {
+            Directory.Delete(DataProtectionSetup.KeysFolderOf(dbPath), recursive: true);
         }
         foreach (var suffix in new[] { "", "-shm", "-wal" })
         {

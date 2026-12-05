@@ -51,6 +51,7 @@ public class RecordingService(AppDbContext db, ICurrentUser currentUser, IBlobSt
             ExternalId = request.ExternalId,
             Title = TrimmedTitle(request.Title),
             RecordedAt = request.RecordedAt,
+            RecordedOffsetMinutes = (int)request.RecordedAt.Offset.TotalMinutes,
             DurationMs = request.DurationMs,
             PhoneName = request.PhoneName,
             Language = request.Language,
@@ -90,8 +91,8 @@ public class RecordingService(AppDbContext db, ICurrentUser currentUser, IBlobSt
 
     public async Task<RecordingsPageView> ListAsync(string? query, string? source)
     {
-        var mine = await db.Recordings.AsNoTracking().Where(r => r.UserId == UserId && r.DeletedAt == null).ToListAsync();
-        var filtered = mine.AsEnumerable();
+        var mine = db.Recordings.AsNoTracking().Where(r => r.UserId == UserId && r.DeletedAt == null);
+        var filtered = mine;
         if (!string.IsNullOrWhiteSpace(source))
         {
             var kind = ParseKind(source);
@@ -99,15 +100,17 @@ public class RecordingService(AppDbContext db, ICurrentUser currentUser, IBlobSt
         }
         if (!string.IsNullOrWhiteSpace(query))
         {
-            filtered = filtered.Where(r => r.Title.Contains(query.Trim(), StringComparison.OrdinalIgnoreCase));
+            var needle = query.Trim();
+            filtered = filtered.Where(r => EF.Functions.Like(r.Title, $"%{EscapeLike(needle)}%", "\\"));
         }
 
-        var rows = filtered.OrderByDescending(r => r.RecordedAt).Select(RowOf).ToList();
-        var sources = mine.GroupBy(r => r.SourceKind)
-            .OrderByDescending(g => g.Count()).ThenBy(g => g.Key)
-            .Select(g => new SourceCount(RecordingLabels.Kind(g.Key), RecordingLabels.Source(g.Key), g.Count()))
+        var rows = (await filtered.OrderByDescending(r => r.RecordedAt).ToListAsync()).Select(RowOf).ToList();
+        var counts = await mine.GroupBy(r => r.SourceKind).Select(g => new { Kind = g.Key, Count = g.Count() }).ToListAsync();
+        var sources = counts
+            .OrderByDescending(g => g.Count).ThenBy(g => g.Kind)
+            .Select(g => new SourceCount(RecordingLabels.Kind(g.Kind), RecordingLabels.Source(g.Kind), g.Count))
             .ToList();
-        return new RecordingsPageView(rows, sources, rows.Count, mine.Count == 0);
+        return new RecordingsPageView(rows, sources, rows.Count, counts.Count == 0);
     }
 
     public async Task<RecordingPageView> GetAsync(Guid id) => await PageOfAsync(await FindAsync(id, track: false));
@@ -151,8 +154,8 @@ public class RecordingService(AppDbContext db, ICurrentUser currentUser, IBlobSt
             r.Title,
             RecordingLabels.Kind(r.SourceKind),
             RecordingLabels.Source(r.SourceKind),
-            RecordingLabels.Moment(r.RecordedAt, r.RecordedAt.Offset),
-            RecordingLabels.Moment(r.UploadedAt, r.RecordedAt.Offset),
+            RecordingLabels.Moment(r.RecordedAt, r.RecordedOffset),
+            RecordingLabels.Moment(r.UploadedAt, r.RecordedOffset),
             RecordingLabels.Length(r.DurationMs),
             r.Words,
             r.PhoneName,
@@ -168,11 +171,13 @@ public class RecordingService(AppDbContext db, ICurrentUser currentUser, IBlobSt
         r.Title,
         RecordingLabels.Kind(r.SourceKind),
         RecordingLabels.Source(r.SourceKind),
-        RecordingLabels.Moment(r.RecordedAt, r.RecordedAt.Offset),
+        RecordingLabels.Moment(r.RecordedAt, r.RecordedOffset),
         RecordingLabels.Length(r.DurationMs),
         r.Words,
         r.PhoneName,
         r.AudioBlobKey != null);
+
+    private static string EscapeLike(string text) => text.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_");
 
     private static SourceKind ParseKind(string value)
         => Enum.TryParse<SourceKind>(value, ignoreCase: true, out var kind) && Enum.IsDefined(kind)
