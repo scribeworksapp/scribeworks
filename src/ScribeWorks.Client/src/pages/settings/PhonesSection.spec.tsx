@@ -67,6 +67,8 @@ const signInIphone = (page: Page) =>
       signedInLabel: '5 Dec 2026, 11:40',
       lastUsedLabel: '5 Dec 2026, 11:40',
       current: false,
+      sources: [],
+      recordings: 0,
     }),
   );
 

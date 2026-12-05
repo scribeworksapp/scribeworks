@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { DeviceRow } from '../../api/deviceSessionsTypes';
+import type { PhoneRow } from '../../api/deviceSessionsTypes';
 import { LiveStoryHost } from '../../test-support/liveInStory';
 import { stubContract } from '../../test-support/stubContract';
 import { PhonesSection } from './PhonesSection';
@@ -9,7 +9,7 @@ export type PhonesStoryWindow = {
   // Each request as "METHOD path".
   calls: string[];
   // Phones that signed in after the golden list, added to each later GET of the list.
-  newPhones: DeviceRow[];
+  newPhones: PhoneRow[];
 };
 
 const LIST = '/api/auth/device-sessions';
@@ -33,7 +33,7 @@ export function PhonesSectionStory() {
       const response = await stubbed(input, init);
       if (method !== 'GET' || String(input) !== LIST || story.newPhones.length === 0)
         return response;
-      const view = (await response.json()) as { devices: DeviceRow[] };
+      const view = (await response.json()) as { devices: PhoneRow[] };
       return Response.json({ devices: [...view.devices, ...story.newPhones] });
     };
   });
