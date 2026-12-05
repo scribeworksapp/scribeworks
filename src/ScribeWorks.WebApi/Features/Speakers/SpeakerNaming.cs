@@ -21,9 +21,10 @@ public class SpeakerNaming(ISpeakerGuard guard, AppDbContext db) : ISpeakerNamin
     public async Task RenameAsync(Guid recordingId, Guid speakerId, RenameSpeakerRequest request)
     {
         await guard.FindEditableAsync(recordingId);
+        var name = Clean(request.Name);
         var speaker = await db.Speakers.SingleOrDefaultAsync(s => s.Id == speakerId && s.RecordingId == recordingId && s.MergedIntoId == null && s.RemovedAt == null)
             ?? throw new NotFoundException("Speaker not found.");
-        speaker.Name = Clean(request.Name);
+        speaker.Name = name;
         await db.SaveChangesAsync();
     }
 

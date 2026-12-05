@@ -39,34 +39,31 @@ public class NameTests : SpeakersApiFixture
         (await ReadSpeakersAsync(id)).Speakers.Single(s => s.Number == 2).Name.ShouldBeNull();
     }
 
-    [Test]
-    public async Task Rename_WhenWhitespaceOnly_ShouldBe400InvalidRequestAndKeepTheName()
+    [TestCase("")]
+    [TestCase("   ")]
+    [TestCase("\t\n")]
+    public async Task Rename_WhenBlank_ShouldBe400InvalidRequestAndKeepTheName(string name)
     {
-        var (id, _, two) = await DoneAsync("name-blank");
+        var (id, _, two) = await DoneAsync($"name-blank-{name.Length}-{(int)name.FirstOrDefault()}");
 
-        var response = await RenameAsync(Client, id, two, "   ");
+        await AssertInvalidAsync(await RenameAsync(Client, id, two, name));
 
-        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
-        (await JsonOf(response))!["error"]!.GetValue<string>().ShouldBe("invalid_request");
         (await ReadSpeakersAsync(id)).Speakers.Single(s => s.Number == 2).Name.ShouldBe("Mara");
     }
 
-    [TestCase("")]
-    [TestCase("   ")]
-    public async Task Rename_WhenBlank_ShouldBe400(string name)
-    {
-        var (id, one, _) = await DoneAsync($"name-blank-{name.Length}");
-
-        (await RenameAsync(Client, id, one, name)).StatusCode.ShouldBe(HttpStatusCode.BadRequest);
-    }
-
     [Test]
-    public async Task Rename_WhenOver100Chars_ShouldBe400()
+    public async Task Rename_WhenOver100Chars_ShouldBe400InvalidRequest()
     {
         var (id, one, _) = await DoneAsync("name-long");
 
-        (await RenameAsync(Client, id, one, new string('a', 101))).StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        await AssertInvalidAsync(await RenameAsync(Client, id, one, new string('a', 101)));
         (await RenameAsync(Client, id, one, new string('a', 100))).StatusCode.ShouldBe(HttpStatusCode.OK);
+    }
+
+    private static async Task AssertInvalidAsync(HttpResponseMessage response)
+    {
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        (await JsonOf(response))!["error"]!.GetValue<string>().ShouldBe("invalid_request");
     }
 
     [Test]
