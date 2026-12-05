@@ -1,7 +1,8 @@
 # ScribeWorks app
 
-The ScribeWorks phone app (Expo, expo-router, TypeScript), package `scribe-works-mobile` in the pnpm workspace at
-`src/`. Local development uses a development build, never Expo Go; release builds are made on EAS.
+The ScribeWorks phone app is built with Expo, expo-router and TypeScript. It is the package `scribe-works-mobile` in
+the pnpm workspace at `src/`. Local development uses a development build, never Expo Go, and EAS makes the release
+builds.
 
 ## Commands
 
@@ -26,22 +27,25 @@ npx expo run:android              # or: npx expo run:ios (macOS only); builds, i
 
 To start Metro alone later (the dev client is already installed), run `pnpm start` (`expo start --dev-client`).
 
-`expo prebuild` rewrites the `android` and `ios` scripts in `package.json`. Do not commit that change, nor `android/`
-or `ios/`: `git checkout -- package.json` after a prebuild.
+`expo prebuild` rewrites the `android` and `ios` scripts in `package.json`. Don't commit that change, `android/` or
+`ios/`. Run `git checkout -- package.json` after a prebuild.
 
-The release build is made on EAS by the Mobile release workflow, see [docs/mobile-release.md](../../docs/mobile-release.md).
+The Mobile release workflow makes the release build on EAS. See [docs/mobile-release.md](../../docs/mobile-release.md).
 
 ## Expo project
 
-`app.json` has no `owner` or `extra.eas.projectId` yet: `eas init` writes both (docs/mobile-release.md, one-time
-setup). A fork that builds on its own EAS account runs `eas init` to replace them.
+`app.json` has no `owner` or `extra.eas.projectId` yet. `eas init` writes both, as part of the one-time setup in
+docs/mobile-release.md. A fork that builds on its own EAS account runs `eas init` to replace them.
 
-## Tests: two runners
+## Tests
 
-- **Vitest** runs pure modules (`src/**/*.test.ts`) in Node, with no React Native.
-- **Jest** (`jest-expo`, React Native Testing Library) runs screens (`src/**/*.spec.tsx`), with a 15 s timeout.
+The app has two test runners.
+
+- Vitest runs pure modules (`src/**/*.test.ts`) in Node, with no React Native.
+- Jest (`jest-expo`, React Native Testing Library) runs screens (`src/**/*.spec.tsx`), with a 15 s timeout.
   `src/app.spec.tsx` renders the real `app/` routes with `renderRouter`.
-- `app/` holds only route files (`src/layout.test.ts`); screens live in `src/screens/<screen>/` and the route file
-  re-exports them. Specs assert test ids from each screen's `testIds.ts`.
-- Only test files and `jest.setup.ts` import `src/test-support/` (ESLint enforces it, `src/lint.test.ts`).
-- `jest.setup.ts` fakes every native module the app uses. A native module added later gets its fake there.
+- `app/` holds only route files, and `src/layout.test.ts` checks that. Screens live in `src/screens/<screen>/`, and
+  each route file re-exports its screen. Specs assert test ids from each screen's `testIds.ts`.
+- Only test files and `jest.setup.ts` may import `src/test-support/`. ESLint enforces this, and `src/lint.test.ts`
+  tests the rule.
+- `jest.setup.ts` fakes every native module the app uses. When you add a native module, add its fake there too.

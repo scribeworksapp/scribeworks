@@ -1,6 +1,6 @@
 # SCR-4 mockups: clean-up and custom vocabulary
 
-A clean-up pass on the server turns the raw transcript into readable text in one of three modes, keeping the raw text and every timestamp. A vocabulary per person and per server fixes names and jargon, and the phone uses it as hotwords when it transcribes.
+A clean-up pass on the server turns the raw transcript into readable text in one of three modes and keeps the raw text and every timestamp. A vocabulary per person and per server fixes names and jargon, and the phone uses it as hotwords when it transcribes.
 
 Open [`scr-4-cleanup-mockups.html`](scr-4-cleanup-mockups.html) in a browser for every screen with its notes and a light/dark toggle. The PNGs in `png/` are the same screens at 2×, in light and dark. They follow the brand kit in [`../brand`](../brand/README.md) and extend the settled v1 screens in [`../scr-2-v1`](../scr-2-v1/README.md).
 
@@ -25,9 +25,9 @@ Open [`scr-4-cleanup-mockups.html`](scr-4-cleanup-mockups.html) in a browser for
 
 ## Decisions
 
-Settled by Joel on 2026-12-05 in the Lavish review. They are recorded on the Feature in ShipLean.
+Joel settled these on 2026-12-05 in the Lavish review, and they are recorded on the Feature in ShipLean.
 
-### SCR-4 D1–D10
+### SCR-4 D1 to D10
 
 | # | Question | Answer |
 |---|---|---|

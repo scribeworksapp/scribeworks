@@ -1,16 +1,16 @@
 # ScribeWorks
 
-ScribeWorks. Open source under the MIT licence; deploy it on your own infrastructure.
+ScribeWorks is open source under the MIT licence, so you can deploy it on your own infrastructure.
 
 ## Stack
 
-ASP.NET Core (.NET 10), React SPA (Vite + TypeScript + Tailwind in `src/ScribeWorks.Client`). One container, published to GHCR on every push to `main`. A phone app (Expo) in `src/ScribeWorks.Mobile`, built on EAS ([docs/mobile-release.md](docs/mobile-release.md)).
+The server is ASP.NET Core (.NET 10) with a React SPA (Vite, TypeScript and Tailwind in `src/ScribeWorks.Client`). Both ship in one container, which every push to `main` publishes to GHCR. The phone app is Expo, in `src/ScribeWorks.Mobile`, and EAS builds it ([docs/mobile-release.md](docs/mobile-release.md)).
 
-Data lives in SQLite through EF Core; migrations are committed and applied on startup.
+Data lives in SQLite through EF Core. Migrations are committed, and the server applies them on startup.
 
 ## Run locally
 
-Two processes side by side; the Vite dev server proxies `/api` to Kestrel, so the browser only ever talks to the Vite origin (no CORS setup):
+Run two processes side by side. The Vite dev server proxies `/api` to Kestrel, so the browser only talks to the Vite origin and you don't need to set up CORS.
 
 ```bash
 dotnet run --project src/ScribeWorks.WebApi   # Kestrel on :5029, settings from appsettings.Development.json
@@ -26,16 +26,16 @@ dotnet test src/ScribeWorks.slnx                 # backend integration tests
 cd src/ScribeWorks.Client && pnpm test           # frontend unit tests (also: lint, format:check, build)
 ```
 
-`pnpm run build` compiles the SPA straight into `src/ScribeWorks.WebApi/wwwroot` (gitignored), which the API serves in production — same wiring as the Docker image.
+`pnpm run build` compiles the SPA straight into `src/ScribeWorks.WebApi/wwwroot` (gitignored), and the API serves it from there in production. The Docker image is wired the same way.
 
 ## Configuration
 
 | Variable | What |
 |---|---|
 | `SCRIBEWORKS_API_TOKEN` | Bearer token for `/api`. Unset means fail closed: everything but `/health` answers 401 |
-| `SCRIBEWORKS_API_EXTRA_TOKENS` | Comma-separated further tokens, one per other caller, so each can be rotated alone |
+| `SCRIBEWORKS_API_EXTRA_TOKENS` | More tokens, comma-separated, one for each other caller, so you can rotate each one on its own |
 | `SCRIBEWORKS_DB_PATH` | SQLite file, default `/data/scribe-works.db` |
-| `SCRIBEWORKS_SEQ_URL`, `SCRIBEWORKS_SEQ_API_KEY` | Also log to Seq when set; console only otherwise |
+| `SCRIBEWORKS_SEQ_URL`, `SCRIBEWORKS_SEQ_API_KEY` | When set, logs go to Seq as well as the console |
 
 `GET /health` is anonymous and reports the commit the image was built from.
 
@@ -45,7 +45,7 @@ cd src/ScribeWorks.Client && pnpm test           # frontend unit tests (also: li
 cd src/ScribeWorks.Client && pnpm run test-ct   # functional assertions; screenshots may false-fail locally
 ```
 
-Screenshot assertions (`toHaveScreenshot()`) will likely fail on your machine even on unchanged code: the fonts installed there don't match the container the baselines were generated in. To update a baseline after changing a component, regenerate it inside the image CI uses:
+Screenshot assertions (`toHaveScreenshot()`) will likely fail on your machine even when the code hasn't changed, because your fonts don't match the ones in the container that generated the baselines. To update a baseline after you change a component, regenerate it inside the image CI uses:
 
 ```bash
 cd src
@@ -55,5 +55,5 @@ docker run --rm -v "$PWD":/work -w /work mcr.microsoft.com/playwright:v1.62.0-re
 
 ## Deploy
 
-`docker-publish.yml` pushes `ghcr.io/<owner>/<repo>:latest` and `:<sha>` on every push to `main`. `src/docker-compose.yml` is the shape to run it in.
-The database sits on a named volume at `/data`, never a bind mount onto a NAS path.
+`docker-publish.yml` pushes `ghcr.io/<owner>/<repo>:latest` and `:<sha>` on every push to `main`. `src/docker-compose.yml` shows how to run it.
+Keep the database on a named volume at `/data`, never on a bind mount to a NAS path.
