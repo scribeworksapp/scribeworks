@@ -22,6 +22,22 @@
   --color-info-soft: #e4edf6;
   --color-wait: #8a6100;
   --color-wait-soft: #f8efd6;
+  /* Speaker tints: teal, violet, olive, sand, slate, plum, then grey from the seventh speaker. Each is an avatar
+     background and the colour of its initials (design/scr-5-speakers mock-up). */
+  --color-speaker-1: #d9eeec;
+  --color-speaker-1-ink: #1d5e5a;
+  --color-speaker-2: #ebe4f6;
+  --color-speaker-2-ink: #5b3f8f;
+  --color-speaker-3: #e9eed6;
+  --color-speaker-3-ink: #4f5c17;
+  --color-speaker-4: #f1e6d8;
+  --color-speaker-4-ink: #6a4824;
+  --color-speaker-5: #e3e7ee;
+  --color-speaker-5-ink: #3b4a60;
+  --color-speaker-6: #f4e2ee;
+  --color-speaker-6-ink: #7a2d63;
+  --color-speaker-0: #ebe8e3;
+  --color-speaker-0-ink: #57514a;
 }
 
 :root {
@@ -50,5 +66,19 @@
     --color-info-soft: #1b2733;
     --color-wait: #e0b24f;
     --color-wait-soft: #2f2715;
+    --color-speaker-1: #163331;
+    --color-speaker-1-ink: #86d3cb;
+    --color-speaker-2: #2a2340;
+    --color-speaker-2-ink: #c5b1f2;
+    --color-speaker-3: #272c15;
+    --color-speaker-3-ink: #c3d083;
+    --color-speaker-4: #33281c;
+    --color-speaker-4-ink: #dcbd93;
+    --color-speaker-5: #212833;
+    --color-speaker-5-ink: #b3c0d3;
+    --color-speaker-6: #36202f;
+    --color-speaker-6-ink: #eaa7d2;
+    --color-speaker-0: #2b2724;
+    --color-speaker-0-ink: #c9c1b7;
   }
 }
