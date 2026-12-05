@@ -103,16 +103,17 @@ public sealed class DeviceSessions(AppDbContext db, TimeProvider clock, DeviceCo
     public async Task<bool> EndAsync(Guid sessionId, DeviceSessionEndReason reason)
     {
         var now = clock.GetUtcNow();
+        // Read before the update: a lookup that threw afterwards would turn a phone's 401 into a 500.
+        var userId = await db.DeviceSessions.AsNoTracking().Where(s => s.Id == sessionId).Select(s => (Guid?)s.UserId).SingleOrDefaultAsync();
         var ended = await db.DeviceSessions
             .Where(s => s.Id == sessionId && s.EndedAt == null)
             .ExecuteUpdateAsync(set => set.SetProperty(s => s.EndedAt, now).SetProperty(s => s.EndReason, (DeviceSessionEndReason?)reason));
-        if (ended == 0)
+        if (ended == 0 || userId is not { } owner)
         {
             return false;
         }
         connections.AbortSession(sessionId);
-        var userId = await db.DeviceSessions.AsNoTracking().Where(s => s.Id == sessionId).Select(s => s.UserId).SingleAsync();
-        await SendDevicesChangedAsync(userId);
+        await SendDevicesChangedAsync(owner);
         return true;
     }
 

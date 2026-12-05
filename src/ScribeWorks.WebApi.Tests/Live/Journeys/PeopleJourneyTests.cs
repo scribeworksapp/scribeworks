@@ -2,6 +2,8 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Http.Connections;
+using Microsoft.Extensions.DependencyInjection;
+using ScribeWorks.WebApi.Features.Live;
 
 namespace ScribeWorks.WebApi.Tests.Live.Journeys;
 
@@ -49,6 +51,28 @@ public sealed class PeopleJourneyTests(HttpTransportType transport) : ApiTestFix
         (await newcomer.GetFromJsonAsync<JsonNode>("/api/me"))!["state"]!.GetValue<string>().ShouldBe("pending");
 
         (await admin.NextAsync()).GetProperty("type").GetString().ShouldBe("peopleChanged");
+    }
+
+    [Test]
+    public async Task SignUp_WhenTheSamePendingPersonSignsInAgain_ShouldNotSendPeopleChanged()
+    {
+        using (var first = ClientFor("journey-again@example.test"))
+        {
+            (await first.GetAsync("/api/me")).StatusCode.ShouldBe(HttpStatusCode.OK);
+        }
+        var other = await TestUsers.PendingAsync("journey-other@example.test");
+        await using var admin = await HubReceiver.StartAsync(Factory, await TestUsers.AdminAsync(), transport);
+
+        using (var again = ClientFor("journey-again@example.test"))
+        {
+            (await again.GetAsync("/api/me")).StatusCode.ShouldBe(HttpStatusCode.OK);
+        }
+        (await Client.PostAsync($"{PEOPLE}/{await IdOfAsync(other)}/approve", null)).StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        // A marker after the approve, so a frame the second sign-in wrongly sent shows up in front of it.
+        await Factory.Services.GetRequiredService<ILiveEvents>().ToAdminsAsync(new AccountChanged());
+
+        (await admin.NextAsync()).GetProperty("type").GetString().ShouldBe("peopleChanged");
+        (await admin.NextAsync()).GetProperty("type").GetString().ShouldBe("accountChanged");
     }
 
     private async Task<Guid> IdOfAsync(string email)
