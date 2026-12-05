@@ -239,4 +239,18 @@ describe('plaudSource', () => {
 
     expect(source.settings()).toEqual({ deleteAfterCopy: true, backgroundCopy: true });
   });
+
+  it('plaud source: skips recordings deleted on the phone', async () => {
+    const { source, repo, files, devices } = rig();
+    await source.syncNew(signal(), noProgress);
+    const [first] = await repo.list({ sourceKind: 'plaud' });
+    await repo.softDelete(first.id);
+    const started = devices[1]?.syncStarts.length ?? 0;
+
+    expect(await source.syncNew(signal(), noProgress)).toEqual({ copied: 0 });
+
+    expect(devices[1].syncStarts).toHaveLength(started);
+    expect(await repo.list({ sourceKind: 'plaud' })).toHaveLength(1);
+    expect([...files.files.keys()].filter((k) => k.endsWith('.part'))).toEqual([]);
+  });
 });

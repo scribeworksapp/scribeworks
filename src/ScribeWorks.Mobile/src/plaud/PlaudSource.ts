@@ -209,8 +209,12 @@ export function createPlaudSource(deps: PlaudSourceDeps): DeviceSource {
     try {
       const { session, keys } = await openSession();
       try {
-        const known = await copiedIds();
-        const fresh = (await session.list()).filter((r) => !known.has(externalIdOf(r.id)));
+        const listed = await session.list();
+        // Rows the repo holds, deleted ones included (a recording deleted on the phone stays deleted), are not copied.
+        const held = await Promise.all(
+          listed.map((r) => repo.hasExternalId('plaud', externalIdOf(r.id))),
+        );
+        const fresh = listed.filter((_, at) => !held[at]);
         state.newCount = fresh.length;
         report();
         const failures: { externalId: string; message: string }[] = [];
