@@ -20,6 +20,7 @@ export type RecordingsPage = {
   rows: RecordingRow[];
   sources: SourceCount[];
   total: number;
+  totalDurationMs: number;
   isEmpty: boolean;
 };
 

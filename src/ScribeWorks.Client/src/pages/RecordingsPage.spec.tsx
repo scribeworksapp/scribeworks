@@ -69,7 +69,7 @@ test('recordings: load failure offers retry', async ({ mount, page }) => {
   await page.route('**/api/recordings', (route) => {
     calls += 1;
     if (calls === 1) return route.fulfill({ status: 500, json: { error: 'boom' } });
-    return route.fulfill({ json: { rows: [], sources: [], total: 0, isEmpty: true } });
+    return route.fulfill({ json: { rows: [], sources: [], total: 0, totalDurationMs: 0, isEmpty: true } });
   });
   const component = await mount(<RecordingsStory />);
 

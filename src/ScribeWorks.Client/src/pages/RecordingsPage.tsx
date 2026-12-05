@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { getRecordings } from '../api/recordings';
 import type { RecordingsPage as RecordingsData } from '../api/recordingsTypes';
+import { formatClock } from './recording/formatClock';
 import { EmptyRecordings } from './recordings/EmptyRecordings';
 import { RecordingsTable } from './recordings/RecordingsTable';
 import { RecordingsToolbar } from './recordings/RecordingsToolbar';
@@ -75,7 +76,7 @@ export function RecordingsPage() {
   return (
     <div className="space-y-4">
       <h1 className="page-title">
-        Recordings <span className="text-meta font-normal text-ink-muted">{data.total}</span>
+        Recordings <span className="text-meta font-normal text-ink-muted">{data.total} · {formatClock(data.totalDurationMs / 1000)}</span>
       </h1>
       <RecordingsToolbar
         search={search}

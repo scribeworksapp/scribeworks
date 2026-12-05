@@ -104,13 +104,15 @@ public class RecordingService(AppDbContext db, ICurrentUser currentUser, IBlobSt
             filtered = filtered.Where(r => EF.Functions.Like(r.Title, $"%{EscapeLike(needle)}%", "\\"));
         }
 
-        var rows = (await filtered.OrderByDescending(r => r.RecordedAt).ToListAsync()).Select(RowOf).ToList();
+        var recordings = await filtered.OrderByDescending(r => r.RecordedAt).ToListAsync();
+        var rows = recordings.Select(RowOf).ToList();
+        var totalDurationMs = recordings.Sum(r => r.DurationMs);
         var counts = await mine.GroupBy(r => r.SourceKind).Select(g => new { Kind = g.Key, Count = g.Count() }).ToListAsync();
         var sources = counts
             .OrderByDescending(g => g.Count).ThenBy(g => g.Kind)
             .Select(g => new SourceCount(RecordingLabels.Kind(g.Kind), RecordingLabels.Source(g.Kind), g.Count))
             .ToList();
-        return new RecordingsPageView(rows, sources, rows.Count, counts.Count == 0);
+        return new RecordingsPageView(rows, sources, rows.Count, totalDurationMs, counts.Count == 0);
     }
 
     public async Task<RecordingPageView> GetAsync(Guid id) => await PageOfAsync(await FindAsync(id, track: false));
@@ -163,7 +165,7 @@ public class RecordingService(AppDbContext db, ICurrentUser currentUser, IBlobSt
             r.Language,
             hasAudio ? $"/api/recordings/{r.Id}/audio" : null,
             hasAudio ? RecordingLabels.Audio(r.AudioContentType!, r.AudioBytes ?? 0) : null,
-            segments.Select(s => new SegmentView((int)s.StartMs, RecordingLabels.Time(s.StartMs), s.Text)).ToList());
+            segments.Select(s => new SegmentView((int)s.StartMs, RecordingLabels.Clock(s.StartMs), s.Text)).ToList());
     }
 
     private static RecordingRow RowOf(Recording r) => new(

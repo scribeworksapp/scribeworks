@@ -29,7 +29,14 @@ public static class RecordingLabels
             : $"{time.Minutes}:{time.Seconds:00}";
     }
 
-    // mm:ss, or h:mm:ss past an hour.
+    // HH:MM:SS, e.g. 00:01:47.
+    public static string Clock(long startMs)
+    {
+        var time = TimeSpan.FromMilliseconds(startMs);
+        return $"{(int)time.TotalHours:00}:{time.Minutes:00}:{time.Seconds:00}";
+    }
+
+    // mm:ss, or h:mm:ss past an hour (the plain-text transcript export).
     public static string Time(long startMs)
     {
         var time = TimeSpan.FromMilliseconds(startMs);

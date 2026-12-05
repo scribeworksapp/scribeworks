@@ -27,8 +27,8 @@ public class RecordingPageTests : RecordingsFixture
         body["words"]!.GetValue<int>().ShouldBe(14);
         body["audioUrl"]!.GetValue<string>().ShouldBe($"/api/recordings/{id}/audio");
         body["audioLabel"]!.GetValue<string>().ShouldBe("m4a · 2.0 KB");
-        body["segments"]![1]!["timeLabel"]!.GetValue<string>().ShouldBe("00:04");
-        body["segments"]![2]!["timeLabel"]!.GetValue<string>().ShouldBe("1:02:02");
+        body["segments"]![1]!["timeLabel"]!.GetValue<string>().ShouldBe("00:00:04");
+        body["segments"]![2]!["timeLabel"]!.GetValue<string>().ShouldBe("01:02:02");
     }
 
     [Test]
