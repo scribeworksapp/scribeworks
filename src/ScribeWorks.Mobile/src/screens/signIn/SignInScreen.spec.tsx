@@ -24,6 +24,7 @@ jest.mock('expo-router', () => ({ useLocalSearchParams: jest.fn(() => ({})) }));
 jest.mock('./FinishingSteps', () => ({ FinishingSteps: jest.fn(() => null) }));
 
 const options = () => new Response('{"google":true}', { status: 200 });
+const optionsUrl = 'https://scribe.example/api/auth/options';
 const exchangeUrl = 'https://scribe.example/api/auth/device-sessions/exchange';
 const returnWith = (extra: (state: string | null) => string) =>
   jest.mocked(WebBrowser.openAuthSessionAsync).mockImplementationOnce(async (url) => ({
@@ -93,7 +94,7 @@ describe('sign-in', () => {
   it('says Sign in on the button', async () => {
     await render(<SignInScreen />);
 
-    expect(screen.getByTestId(signInTestIds.signIn)).toHaveTextContent('Sign in');
+    expect(screen.getByTestId(signInTestIds.signIn)).toHaveTextContent(/^Sign in$/);
   });
 
   it('S12: an address that is not a ScribeWorks server never opens the browser', async () => {
@@ -135,7 +136,7 @@ describe('sign-in', () => {
       'Sign-in expired. The sign-in link only lasts a few minutes. Start again. Nothing was saved on this phone.',
     );
     expect(screen.getByTestId(signInTestIds.server).props.value).toBe('scribe.example');
-    expect(screen.getByTestId(signInTestIds.signIn)).toHaveTextContent('Sign in again');
+    expect(screen.getByTestId(signInTestIds.signIn)).toHaveTextContent(/^Sign in again$/);
   });
 
   it('S11: a reply from another issuer is ignored and the verifier is never sent', async () => {
@@ -150,7 +151,7 @@ describe('sign-in', () => {
     expect(await screen.findByTestId(signInTestIds.error)).toHaveTextContent(
       "That reply didn't come from scribe.example, so it was ignored.",
     );
-    expect(fetchSpy.mock.calls.map((call) => call[0])).not.toContain(exchangeUrl);
+    expect(fetchSpy.mock.calls.map((call) => call[0])).toEqual([optionsUrl]);
   });
 
   it('S11: a reply with another state is ignored too', async () => {
@@ -161,7 +162,7 @@ describe('sign-in', () => {
     await signInTo();
 
     expect(await screen.findByTestId(signInTestIds.error)).toBeOnTheScreen();
-    expect(fetchSpy.mock.calls.map((call) => call[0])).not.toContain(exchangeUrl);
+    expect(fetchSpy.mock.calls.map((call) => call[0])).toEqual([optionsUrl]);
   });
 
   it('S13: ?notice=signed_out says the phone was signed out on the web', async () => {
@@ -237,5 +238,6 @@ describe('sign-in', () => {
     expect(await screen.findByTestId(signInTestIds.pending)).toHaveTextContent(
       "An admin hasn't approved this account yet. Nothing uploads until they do.",
     );
+    expect(session.get()?.me.state).toBe('pending');
   });
 });

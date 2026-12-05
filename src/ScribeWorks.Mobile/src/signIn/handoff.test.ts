@@ -6,6 +6,7 @@ import {
   deviceNameFrom,
   httpRefused,
   isScribeWorksServer,
+  SERVER_PROBE_TIMEOUT_MS,
   newState,
   newVerifier,
   normaliseOrigin,
@@ -167,5 +168,42 @@ describe('handoff', () => {
     expect(await isScribeWorksServer(answer('{"google":true}', 404), origin)).toBe(false);
     const down = vi.fn().mockRejectedValue(new Error('offline')) as unknown as typeof fetch;
     expect(await isScribeWorksServer(down, origin)).toBe(false);
+  });
+
+  it('treats a cancel with the wrong state or issuer as foreign, not a quiet cancel (S11)', () => {
+    expect(
+      parseRedirect(redirect({ error: 'cancelled', state: 'other', iss: origin }), {
+        state,
+        origin,
+      }),
+    ).toEqual({ kind: 'foreign' });
+    expect(
+      parseRedirect(redirect({ error: 'cancelled', state, iss: 'https://evil.example' }), {
+        state,
+        origin,
+      }),
+    ).toEqual({ kind: 'foreign' });
+    expect(parseRedirect(redirect({ error: 'cancelled', state }), { state, origin })).toEqual({
+      kind: 'foreign',
+    });
+  });
+
+  it("reads the web Cancel's exact redirect as a quiet cancel", () => {
+    const url = `scribeworks://signed-in?error=cancelled&state=${state}&iss=${origin}`;
+
+    expect(parseRedirect(url, { state, origin })).toEqual({ kind: 'cancelled' });
+  });
+
+  it('gives up on a server that never answers', async () => {
+    vi.useFakeTimers();
+    try {
+      const hang = vi.fn(() => new Promise<Response>(() => undefined)) as unknown as typeof fetch;
+      const result = isScribeWorksServer(hang, origin);
+      await vi.advanceTimersByTimeAsync(SERVER_PROBE_TIMEOUT_MS);
+
+      expect(await result).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
