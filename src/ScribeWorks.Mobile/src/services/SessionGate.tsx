@@ -1,4 +1,5 @@
-import { useEffect, useSyncExternalStore, type ReactNode } from 'react';
+import { useRouter } from 'expo-router';
+import { useEffect, useRef, useSyncExternalStore, type ReactNode } from 'react';
 import { AppState, StyleSheet, Text, View } from 'react-native';
 import { SignInScreen } from '../screens/signIn/SignInScreen';
 import { liveConnector, startLive } from '../live/startLive';
@@ -6,10 +7,16 @@ import { refreshMe, refreshMeOnForeground } from '../session/refreshMe';
 import { useTheme } from '../theme';
 import { useServices } from './ServicesProvider';
 
+// C7: where a phone the server signed out lands, and the notice SignInScreen turns into words (S13).
+export const signedOutHref = '/sign-in?notice=signed_out';
+
 export const gateTestIds = { waiting: 'gate-waiting-for-approval' } as const;
 
 // With no session, sign-in; with one, the app, and a banner over it while the admin hasn't approved the person (S8). While
 // signed in, `me` is refreshed on launch and each foreground, so an approval arrives and a session the server ended signs out.
+// When the server says the session is over (signedIn: false), the phone goes to sign-in with notice=signed_out (S13). Only
+// the session is cleared; the upload queue stays, and uploads resume on the next sign-in. Signing out on the phone clears
+// the session without the notice.
 // In the foreground a live connection brings both at once: accountChanged, each move into live and a refused connection
 // re-read `me`.
 export function SessionGate({ children }: { children: ReactNode }) {
@@ -17,10 +24,23 @@ export function SessionGate({ children }: { children: ReactNode }) {
   const { colors } = useTheme();
   const current = useSyncExternalStore(session.subscribe, session.get);
   const signedIn = current !== null;
+  const router = useRouter();
+  const endedByServer = useRef(false);
+  const wasSignedIn = useRef(signedIn);
+
+  useEffect(() => {
+    if (wasSignedIn.current && !signedIn && endedByServer.current) router.replace(signedOutHref);
+    if (signedIn) endedByServer.current = false;
+    wasSignedIn.current = signedIn;
+  }, [signedIn, router]);
 
   useEffect(() => {
     if (!signedIn) return;
-    const fetchMe = () => api.me();
+    const fetchMe = async () => {
+      const me = await api.me();
+      if (!me.signedIn) endedByServer.current = true;
+      return me;
+    };
     const refresh = () => void refreshMe(session, fetchMe);
     const stopRefresh = refreshMeOnForeground(session, fetchMe, AppState);
     const stopLive = startLive(session, AppState, liveConnector(session, live), refresh, refresh);
