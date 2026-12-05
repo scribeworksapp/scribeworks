@@ -6,6 +6,7 @@ using ScribeWorks.WebApi.Features.Events;
 using ScribeWorks.WebApi.Features.Live;
 using ScribeWorks.WebApi.Features.Recordings.Contracts;
 using ScribeWorks.WebApi.Features.Recordings.Data;
+using ScribeWorks.WebApi.Features.Webhooks;
 using ScribeWorks.WebApi.Infrastructure;
 using ScribeWorks.WebApi.Infrastructure.Identity;
 
@@ -30,7 +31,7 @@ public interface IRecordingService
 }
 
 [RegisterPerRequest(For = typeof(IRecordingService))]
-public class RecordingService(AppDbContext db, ICurrentUser currentUser, IBlobStore blobs, TimeProvider clock, IRecordingEvents events, ILiveEvents live, ILogger<RecordingService> logger)
+public class RecordingService(AppDbContext db, ICurrentUser currentUser, IBlobStore blobs, TimeProvider clock, IRecordingEvents events, IRecordingWebhooks webhooks, ILiveEvents live, ILogger<RecordingService> logger)
     : IRecordingService
 {
     private static readonly string[] AudioTypes = ["audio/mp4", "audio/ogg", "audio/mpeg", "audio/wav"];
@@ -63,6 +64,7 @@ public class RecordingService(AppDbContext db, ICurrentUser currentUser, IBlobSt
             UploadedAt = clock.GetUtcNow(),
             CopiedAt = request.CopiedAt,
             TranscribedAt = request.TranscribedAt,
+            SendToWebhooks = request.SendToWebhooks,
         };
         db.Recordings.Add(recording);
         db.RecordingSegments.AddRange(request.Segments.Select((s, index) => new RecordingSegment
@@ -195,7 +197,8 @@ public class RecordingService(AppDbContext db, ICurrentUser currentUser, IBlobSt
             r.Language,
             hasAudio ? $"/api/recordings/{r.Id}/audio" : null,
             hasAudio ? RecordingLabels.Audio(r.AudioContentType!, r.AudioBytes ?? 0) : null,
-            segments.Select(s => new SegmentView((int)s.StartMs, RecordingLabels.Clock(s.StartMs), s.Text)).ToList());
+            segments.Select(s => new SegmentView((int)s.StartMs, RecordingLabels.Clock(s.StartMs), s.Text)).ToList(),
+            await webhooks.ViewAsync(r));
     }
 
     private static RecordingRow RowOf(Recording r) => new(
