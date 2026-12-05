@@ -1,7 +1,7 @@
 import type { UploadSettings } from '../core/upload/UploadSettings';
-import { createFakeUploadSettings } from '../core/upload/fakeUpload';
+import { createFileUploadSettingsPort } from '../upload/fileUploadSettings';
+import { createStoredUploadSettings } from '../upload/storedUploadSettings';
 
-// TODO: replace with persisted settings
 export function createUploadSettings(): UploadSettings {
-  return createFakeUploadSettings();
+  return createStoredUploadSettings(createFileUploadSettingsPort());
 }

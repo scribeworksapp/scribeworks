@@ -1,0 +1,92 @@
+import type { Stage } from '../core/pipeline/Pipeline';
+import { uploadAccepts } from '../core/pipeline/Pipeline';
+import { ApiFailure, type RecordingsApi } from '../core/upload/RecordingsApi';
+import type { UploadSettings } from '../core/upload/UploadSettings';
+import { cleanUpAudio, hasLocalAudioOnServer } from './audioHousekeeping';
+import { buildCreateRequest } from './createRequest';
+
+export const maxTries = 8;
+const FIRST_DELAY_MS = 5_000;
+const MAX_DELAY_MS = 10 * 60_000;
+
+// 5 s doubling to 10 min, scaled by 0.5-1 so phones don't retry in step.
+export function backoffMs(attempt: number, random: number): number {
+  const base = Math.min(MAX_DELAY_MS, FIRST_DELAY_MS * 2 ** attempt);
+  return Math.round(base * (0.5 + random / 2));
+}
+
+export interface UploadStageDeps {
+  api: RecordingsApi;
+  settings: UploadSettings;
+  phoneName: string;
+  // True when the current connection may carry the upload (Wi-Fi, or any when useMobileData).
+  networkAllowed: (useMobileData: boolean) => Promise<boolean>;
+  sleep: (ms: number, signal: AbortSignal) => Promise<void>;
+  random: () => number;
+  removeFile: (uri: string) => Promise<void>;
+  now: () => string;
+}
+
+export function createUploadStage(deps: UploadStageDeps): Stage {
+  const { api, settings } = deps;
+  return {
+    name: 'upload',
+    accepts: (rec) => uploadAccepts.includes(rec.stage) || hasLocalAudioOnServer(rec),
+    async run(initial, { repo, signal }) {
+      if (initial.stage === 'uploaded') {
+        await cleanUpAudio(initial, {
+          repo,
+          removeFile: deps.removeFile,
+          now: deps.now,
+          keepAudioDays: settings.get().keepAudioDays,
+        });
+        return;
+      }
+      const { uploadAudio, useMobileData } = settings.get();
+      if (!(await deps.networkAllowed(useMobileData))) {
+        await repo.update(initial.id, { stage: 'waiting_network' });
+        return;
+      }
+      await repo.update(initial.id, { stage: 'uploading', error: undefined });
+
+      const attempt = async () => {
+        let rec = (await repo.get(initial.id)) ?? initial;
+        if (!rec.serverId) {
+          const segments = await repo.segments(rec.id);
+          const created = await api.createRecording(
+            buildCreateRequest(rec, segments, deps.phoneName),
+          );
+          rec = await repo.update(rec.id, { serverId: created.id });
+        }
+        if (uploadAudio && rec.audioUri && !rec.audioUploaded) {
+          await api.putAudio(rec.serverId as string, rec.audioUri, rec.mimeType);
+          await repo.update(rec.id, { audioUploaded: true });
+        }
+        await repo.update(rec.id, { stage: 'uploaded', progress: 1, uploadedAt: deps.now() });
+      };
+
+      for (let tries = 1; ; tries++) {
+        try {
+          await attempt();
+          return;
+        } catch (error) {
+          if (signal.aborted) throw error;
+          if (!(error instanceof ApiFailure)) throw error;
+          if (error.kind === 'pending') {
+            await repo.update(initial.id, { stage: 'waiting_approval' });
+            return;
+          }
+          const retryable = error.kind === 'server' || error.kind === 'offline';
+          if (!retryable || tries >= maxTries) {
+            await repo.update(initial.id, {
+              stage: 'failed',
+              error: { stage: 'upload', message: error.message },
+            });
+            return;
+          }
+          await deps.sleep(backoffMs(tries - 1, deps.random()), signal);
+        }
+      }
+    },
+  };
+}
