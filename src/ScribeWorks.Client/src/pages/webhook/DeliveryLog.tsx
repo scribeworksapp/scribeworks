@@ -30,6 +30,7 @@ export function DeliveryLog({ webhookId, recordingId }: Props) {
   const sending = useRef(new Set<string>());
   const mounted = useRef(true);
   const retrying = useRef(false);
+  const [turningOn, setTurningOn] = useState(false);
 
   // Loads from the top, or the page after `after`, and drops an answer a newer request has overtaken.
   const load = useCallback(
@@ -89,6 +90,19 @@ export function DeliveryLog({ webhookId, recordingId }: Props) {
       });
   };
 
+  const turnOn = async () => {
+    if (turningOn) return;
+    setTurningOn(true);
+    setActionError(null);
+    try {
+      await webhooksApi.turnOn(webhookId);
+      await load();
+    } catch {
+      if (mounted.current) setActionError("Couldn't turn it on. Try again.");
+    }
+    if (mounted.current) setTurningOn(false);
+  };
+
   if (page === null)
     return error === null ? (
       <p className="text-meta text-ink-muted">Loading deliveries…</p>
@@ -137,6 +151,16 @@ export function DeliveryLog({ webhookId, recordingId }: Props) {
               </p>
             )}
           </div>
+          {page.banner.canTurnOn && (
+            <button
+              type="button"
+              className="btn-ghost"
+              disabled={turningOn}
+              onClick={() => void turnOn()}
+            >
+              Turn on
+            </button>
+          )}
           {page.banner.canRetryNow && (
             <button type="button" className="btn-ghost" onClick={retryNow}>
               Retry now

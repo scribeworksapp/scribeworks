@@ -4,4 +4,5 @@ namespace ScribeWorks.WebApi.Features.Webhooks.Contracts;
 public record LogBannerView(
     string Title,
     string Text,
-    bool CanRetryNow);
+    bool CanRetryNow,
+    bool CanTurnOn);

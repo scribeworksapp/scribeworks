@@ -12,7 +12,8 @@
   "banner": {
     "title": "The last 3 tries got 502 Bad Gateway",
     "text": "ScribeWorks retries after 1 minute, 1 hour and 6 hours. If 10 deliveries in a row fail, it turns this webhook off and tells you.",
-    "canRetryNow": true
+    "canRetryNow": true,
+    "canTurnOn": false
   },
   "counts": {
     "all": 48,

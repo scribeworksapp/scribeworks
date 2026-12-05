@@ -110,7 +110,7 @@ export type WebhookHead = {
   deliveriesCount: number;
 };
 
-export type LogBanner = { title: string; text: string; canRetryNow: boolean };
+export type LogBanner = { title: string; text: string; canRetryNow: boolean; canTurnOn: boolean };
 
 export type DeliveryRow = {
   id: string;

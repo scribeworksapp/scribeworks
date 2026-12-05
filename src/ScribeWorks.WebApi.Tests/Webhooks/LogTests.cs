@@ -178,6 +178,38 @@ public class LogTests : WebhooksFixture
     }
 
     [Test]
+    public async Task Log_WhenTurnedOffAndOwner_ShouldOfferTurnOn()
+    {
+        var (owner, failing) = await FailingWebhookAsync("log-turnon@example.test");
+        var off = await Kit.SeedWebhookAsync(owner, w => w.TurnedOffAt = new DateTimeOffset(2026, 1, 2, 3, 0, 0, TimeSpan.Zero));
+        var client = ClientFor(owner);
+
+        var offBanner = (await JsonOf(await client.GetAsync($"/api/webhooks/{off}/deliveries")))!["banner"]!;
+        var failingBanner = (await JsonOf(await client.GetAsync($"/api/webhooks/{failing}/deliveries")))!["banner"]!;
+
+        offBanner["canTurnOn"]!.GetValue<bool>().ShouldBeTrue();
+        failingBanner["canTurnOn"]!.GetValue<bool>().ShouldBeFalse();
+    }
+
+    [Test]
+    public async Task Log_WhenServerWebhookTurnedOffAndMember_ShouldNotOfferTurnOn()
+    {
+        var admin = await TestUsers.AdminAsync();
+        var member = await TestUsers.ApprovedAsync("log-turnon-member@example.test");
+        var server = await Kit.SeedWebhookAsync(admin, w =>
+        {
+            w.Scope = WebhookScope.Server;
+            w.TurnedOffAt = new DateTimeOffset(2026, 1, 2, 3, 0, 0, TimeSpan.Zero);
+        });
+
+        var asAdmin = (await JsonOf(await ClientFor(admin).GetAsync($"/api/webhooks/{server}/deliveries")))!;
+        var asMember = await ClientFor(member).GetAsync($"/api/webhooks/{server}/deliveries");
+
+        asAdmin["banner"]!["canTurnOn"]!.GetValue<bool>().ShouldBeTrue();
+        asMember.StatusCode.ShouldBe(HttpStatusCode.NotFound);
+    }
+
+    [Test]
     public async Task Page_WhenSomeoneElsesWebhook_ShouldBe404()
     {
         var owner = await TestUsers.ApprovedAsync("log-owner@example.test");

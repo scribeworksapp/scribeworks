@@ -118,7 +118,7 @@ const summary: WebhooksSummary = {
 };
 const deliveriesPage: DeliveriesPage = {
   webhook: head,
-  banner: { title: 't', text: 'x', canRetryNow: true },
+  banner: { title: 't', text: 'x', canRetryNow: true, canTurnOn: false },
   counts: { all: 1, failed: 0, retrying: 0, skipped: 0 },
   events: ['transcript.ready'],
   retentionLabel: 'Deliveries are kept for 30 days',
