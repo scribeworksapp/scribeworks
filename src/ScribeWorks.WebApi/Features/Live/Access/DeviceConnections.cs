@@ -1,5 +1,6 @@
 using Agoda.IoC.Core;
 using Microsoft.AspNetCore.SignalR;
+using ScribeWorks.WebApi.Features.Live.Scale;
 
 namespace ScribeWorks.WebApi.Features.Live.Access;
 
@@ -15,8 +16,12 @@ namespace ScribeWorks.WebApi.Features.Live.Access;
 // nothing to abort. So AddAsync registers first and then re-reads the caller, and aborts the connection when it may no longer
 // be connected. EndAsync commits the end before it calls AbortSession, so either AbortSession runs after the add and aborts
 // the connection, or it ran before it and the re-read sees the committed end.
+//
+// With more than one instance, AbortSession also publishes the end (SessionEndPublisher), and every instance aborts its own
+// connections of that session through AbortHere (SessionEndSubscriber). The same add-then-re-read covers a connection opening
+// on another instance as the session ends.
 [RegisterSingleton(Concrete = true)]
-public sealed partial class DeviceConnections(IHubSessionCheck check, ILogger<DeviceConnections> logger)
+public sealed partial class DeviceConnections(IHubSessionCheck check, SessionEndPublisher ends, ILogger<DeviceConnections> logger)
 {
     private readonly Lock _lock = new();
 
@@ -55,7 +60,15 @@ public sealed partial class DeviceConnections(IHubSessionCheck check, ILogger<De
         }
     }
 
+    // Aborts the session's connections on this instance, then on every other one.
     public void AbortSession(Guid sessionId)
+    {
+        AbortHere(sessionId);
+        ends.Publish(sessionId);
+    }
+
+    // Aborts the session's connections on this instance only.
+    public void AbortHere(Guid sessionId)
     {
         List<HubCallerContext> ended;
         lock (_lock)

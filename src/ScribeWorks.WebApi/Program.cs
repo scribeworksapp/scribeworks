@@ -7,6 +7,7 @@ using ScribeWorks.WebApi;
 using ScribeWorks.WebApi.Data;
 using ScribeWorks.WebApi.Features.Live;
 using ScribeWorks.WebApi.Features.Live.Access;
+using ScribeWorks.WebApi.Features.Live.Scale;
 using ScribeWorks.WebApi.Infrastructure.Identity;
 using Serilog;
 
@@ -48,9 +49,11 @@ builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddControllers()
     .AddJsonOptions(options => options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 // Live updates (Features/Live): the hub's own frames use the same JSON as MVC, camelCase (SignalR's default) with enums
-// as strings. ILiveEvents serialises each event with the MVC options themselves.
+// as strings. ILiveEvents serialises each event with the MVC options themselves. With SCRIBEWORKS_REDIS_URL set, group sends
+// fan out to every instance through Redis (Features/Live/Scale).
 builder.Services.AddSignalR()
-    .AddJsonProtocol(options => options.PayloadSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
+    .AddJsonProtocol(options => options.PayloadSerializerOptions.Converters.Add(new JsonStringEnumConverter()))
+    .AddLiveScale();
 
 var app = builder.Build();
 
