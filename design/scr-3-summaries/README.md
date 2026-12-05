@@ -1,6 +1,6 @@
 # SCR-3 mockups: summaries of each recording
 
-A summary on each recording: overview, key points, decisions and action items, made by the server's one OpenAI-compatible endpoint (SCR-3 D1). The summary sits above the transcript on the W2 page, and can be edited, regenerated with another template, and rolled back. Prompt templates are managed in Settings, and each person chooses a fixed template or Detect: stage 1 reads the start of the transcript to pick the type, then stage 2 summarises in a fresh context window.
+Each recording gets a summary with an overview, key points, decisions and action items, made by the server's one OpenAI-compatible endpoint (SCR-3 D1). The summary sits above the transcript on the W2 page. People can edit it, regenerate it with another template, and roll it back. The prompt templates live in Settings, and each person chooses a fixed template or Detect: stage 1 reads the start of the transcript to pick the type, then stage 2 summarises in a fresh context window.
 
 Open [`scr-3-summaries-mockups.html`](scr-3-summaries-mockups.html) in a browser for every screen with its notes and a light/dark toggle. The PNGs in `png/` are the same screens at 2×, in light and dark. They follow the brand kit in [`../brand`](../brand/README.md) and extend the settled v1 screens in [`../scr-2-v1`](../scr-2-v1/README.md).
 
@@ -29,7 +29,7 @@ Open [`scr-3-summaries-mockups.html`](scr-3-summaries-mockups.html) in a browser
 
 ## Decisions
 
-Settled by Joel on 2026-12-05 in the Lavish review (D13–D21 in a second round, about templates and Detect). They are recorded on SCR-3 in ShipLean.
+Joel settled these on 2026-12-05 in the Lavish review, with D13 to D21 (templates and Detect) in a second round. They are recorded on SCR-3 in ShipLean.
 
 | # | Question | Answer |
 |---|---|---|
