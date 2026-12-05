@@ -7,7 +7,7 @@ import { PeopleSectionStory } from './PeopleSectionStory';
 // src/contracts, which the Docker frontend stage doesn't copy.
 const people = JSON.parse(
   readFileSync(new URL('../../../../contracts/identity/people.json', import.meta.url), 'utf8'),
-) as { rows: { id: string }[] };
+) as { rows: { id: string; state: string }[] };
 
 const me = (isAdmin: boolean) => ({
   signedIn: true,
@@ -71,4 +71,37 @@ test('people: hidden for non-admins', async ({ mount, page }) => {
 
   await expect(component.getByRole('tab', { name: 'Phones' })).toBeVisible();
   await expect(component.getByRole('tab', { name: 'People' })).toHaveCount(0);
+});
+
+test('people: tab badge counts pending people and clears after approving them', async ({
+  mount,
+  page,
+}) => {
+  await serve(page, true);
+  const component = await mount(<PeopleSectionStory />);
+  const pending = people.rows.filter((r) => r.state === 'pending').length;
+  const badge = component.getByTestId('people-pending-badge');
+
+  await expect(badge).toHaveText(`${pending} pending`);
+  await expect(component.getByRole('tab', { name: `People ${pending} pending` })).toBeVisible();
+  await component.getByRole('tab', { name: /People/ }).click();
+  await component
+    .getByRole('row', { name: /Alex Chen/ })
+    .getByRole('button', { name: 'Approve' })
+    .click();
+
+  await expect(component.getByRole('row', { name: /Alex Chen/ })).toContainText('Approved');
+  await expect(badge).toHaveCount(0);
+});
+
+test('people: badge is there on first load, before any approve or reject', async ({
+  mount,
+  page,
+}) => {
+  await serve(page, true);
+  const component = await mount(<PeopleSectionStory />);
+  await component.getByRole('tab', { name: /People/ }).click();
+
+  await expect(component.getByRole('row', { name: /Alex Chen/ })).toContainText('Waiting');
+  await expect(component.getByTestId('people-pending-badge')).toBeVisible();
 });
