@@ -1,3 +1,4 @@
+import type { LocalRecording } from '../core/recordings/types';
 import type { Stage } from '../core/pipeline/Pipeline';
 import { uploadAccepts } from '../core/pipeline/Pipeline';
 import { ApiFailure, type RecordingsApi } from '../core/upload/RecordingsApi';
@@ -27,13 +28,24 @@ export interface UploadStageDeps {
   now: () => string;
 }
 
+// An uploaded row whose audio the person asked to send just this once ("Upload audio for this one").
+function wantsAudioOnce(rec: LocalRecording): boolean {
+  return (
+    rec.stage === 'uploaded' &&
+    rec.uploadAudioOnce === true &&
+    rec.audioUri !== null &&
+    !rec.audioUploaded
+  );
+}
+
 export function createUploadStage(deps: UploadStageDeps): Stage {
   const { api, settings } = deps;
   return {
     name: 'upload',
-    accepts: (rec) => uploadAccepts.includes(rec.stage) || hasLocalAudioOnServer(rec),
+    accepts: (rec) =>
+      uploadAccepts.includes(rec.stage) || hasLocalAudioOnServer(rec) || wantsAudioOnce(rec),
     async run(initial, { repo, signal }) {
-      if (initial.stage === 'uploaded') {
+      if (initial.stage === 'uploaded' && !wantsAudioOnce(initial)) {
         await cleanUpAudio(initial, {
           repo,
           removeFile: deps.removeFile,
@@ -58,9 +70,9 @@ export function createUploadStage(deps: UploadStageDeps): Stage {
           );
           rec = await repo.update(rec.id, { serverId: created.id });
         }
-        if (uploadAudio && rec.audioUri && !rec.audioUploaded) {
+        if ((uploadAudio || rec.uploadAudioOnce) && rec.audioUri && !rec.audioUploaded) {
           await api.putAudio(rec.serverId as string, rec.audioUri, rec.mimeType);
-          await repo.update(rec.id, { audioUploaded: true });
+          await repo.update(rec.id, { audioUploaded: true, uploadAudioOnce: false });
         }
         await repo.update(rec.id, { stage: 'uploaded', progress: 1, uploadedAt: deps.now() });
       };
