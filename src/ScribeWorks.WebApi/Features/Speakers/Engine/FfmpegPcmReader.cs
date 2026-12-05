@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using System.Text;
 
 namespace ScribeWorks.WebApi.Features.Speakers.Engine;
 
@@ -52,7 +51,7 @@ public static class FfmpegPcmReader
 
         using (var process = Process.Start(start)!)
         {
-            var errors = ReadHeadAsync(process.StandardError);
+            var errors = DrainAsync(process.StandardError);
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             timeout.CancelAfter(decodeTimeout);
             try
@@ -96,33 +95,29 @@ public static class FfmpegPcmReader
 
         if (sampleCount > (long)maxMinutes * 60 * SAMPLE_RATE)
         {
-            throw new DiarizationException($"The audio is longer than {maxMinutes} minutes, the longest the server looks for speakers in.");
+            throw new DiarizationException($"The audio is longer than {maxMinutes} {(maxMinutes == 1 ? "minute" : "minutes")}, the longest the server looks for speakers in.");
         }
 
-        var bytes = File.ReadAllBytes(pcmPath);
         var samples = new float[sampleCount];
-        for (var i = 0; i < sampleCount; i++)
+        using var stream = File.OpenRead(pcmPath);
+        var chunk = new byte[64 * 1024];
+        var done = 0;
+        while (done < sampleCount)
         {
-            samples[i] = BitConverter.ToInt16(bytes, i * 2) / 32768f;
+            var wanted = Math.Min(chunk.Length, (sampleCount - done) * 2);
+            stream.ReadExactly(chunk, 0, wanted);
+            for (var i = 0; i < wanted / 2; i++)
+            {
+                samples[done + i] = BitConverter.ToInt16(chunk, i * 2) / 32768f;
+            }
+
+            done += wanted / 2;
         }
 
         return samples;
     }
 
-    // Keeps the start of ffmpeg's messages and drains the rest so the process never blocks on a full pipe.
-    private static async Task<string> ReadHeadAsync(StreamReader reader)
-    {
-        var head = new StringBuilder();
-        var buffer = new char[1024];
-        int read;
-        while ((read = await reader.ReadAsync(buffer)) > 0)
-        {
-            if (head.Length < 2000)
-            {
-                head.Append(buffer, 0, read);
-            }
-        }
-
-        return head.ToString();
-    }
+    // Reads ffmpeg's messages to the end so the process never blocks on a full pipe. They are not kept: the exit code says
+    // whether it worked, and the person is told in words.
+    private static Task DrainAsync(StreamReader reader) => reader.BaseStream.CopyToAsync(Stream.Null);
 }

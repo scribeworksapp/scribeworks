@@ -67,7 +67,7 @@ public class DiarizerTests
         {
             var error = await Should.ThrowAsync<DiarizationException>(() => Diarize(path, expectedSpeakers: null));
 
-            error.UserMessage.ShouldContain("longer than 1 minutes");
+            error.UserMessage.ShouldContain("longer than 1 minute,");
         }
         finally
         {
@@ -78,6 +78,7 @@ public class DiarizerTests
 
     // A named pipe nobody writes to keeps ffmpeg waiting for audio, so the run is certainly inside the decode when it is cancelled.
     [Test]
+    // Needs Linux: it makes a pipe with mkfifo and finds ffmpeg through /proc.
     public async Task Diarize_WhenCancelled_ShouldStopAndKillFfmpeg()
     {
         RequireEngine();
