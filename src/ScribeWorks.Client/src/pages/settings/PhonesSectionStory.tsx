@@ -4,23 +4,23 @@ import { LiveStoryHost } from '../../test-support/liveInStory';
 import { stubContract } from '../../test-support/stubContract';
 import { PhonesSection } from './PhonesSection';
 
-declare global {
-  interface Window {
-    // Each request as "METHOD path".
-    calls: string[];
-    // Phones that signed in after the golden list, added to each later GET of the list.
-    newPhones: DeviceRow[];
-  }
-}
+// The story's globals, for its spec to read and drive.
+export type PhonesStoryWindow = {
+  // Each request as "METHOD path".
+  calls: string[];
+  // Phones that signed in after the golden list, added to each later GET of the list.
+  newPhones: DeviceRow[];
+};
 
 const LIST = '/api/auth/device-sessions';
 
 // Mounts the Phones section for its component test, with a live connection and the network stubbed by C4's golden
-// files. Each request is logged on window.calls; a phone the test pushes on window.newPhones joins the list.
+// files. Each request is logged on calls; a phone the test pushes on newPhones joins the list.
 export function PhonesSectionStory() {
   useState(() => {
-    window.calls = [];
-    window.newPhones = [];
+    const story = window as unknown as PhonesStoryWindow;
+    story.calls = [];
+    story.newPhones = [];
     stubContract({
       'GET /api/me': 'identity/me.json',
       [`GET ${LIST}`]: 'device-sign-in/device-sessions.json',
@@ -29,12 +29,12 @@ export function PhonesSectionStory() {
     const stubbed = globalThis.fetch;
     globalThis.fetch = async (input, init) => {
       const method = init?.method ?? 'GET';
-      window.calls.push(`${method} ${String(input)}`);
+      story.calls.push(`${method} ${String(input)}`);
       const response = await stubbed(input, init);
-      if (method !== 'GET' || String(input) !== LIST || window.newPhones.length === 0)
+      if (method !== 'GET' || String(input) !== LIST || story.newPhones.length === 0)
         return response;
       const view = (await response.json()) as { devices: DeviceRow[] };
-      return Response.json({ devices: [...view.devices, ...window.newPhones] });
+      return Response.json({ devices: [...view.devices, ...story.newPhones] });
     };
   });
   return (

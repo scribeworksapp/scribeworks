@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/experimental-ct-react';
-import { pushLive } from '../../test-support/live';
-import { PhonesSectionStory } from './PhonesSectionStory';
+import type { Page } from 'playwright';
+import { dropLive, goLive, pushLive } from '../../test-support/live';
+import { PhonesSectionStory, type PhonesStoryWindow } from './PhonesSectionStory';
 
 test('phones: heading, explanation and column headers', async ({ mount }) => {
   const component = await mount(<PhonesSectionStory />);
@@ -26,7 +27,7 @@ test('phones: lists signed-in phones', async ({ mount }) => {
 
 test('phones: sign out asks then removes', async ({ mount, page }) => {
   const component = await mount(<PhonesSectionStory />);
-  const calls = () => page.evaluate(() => window.calls);
+  const calls = () => page.evaluate(() => (window as unknown as PhonesStoryWindow).calls);
 
   await component.getByRole('button', { name: 'Sign out Galaxy Tab' }).click();
   await expect(component.getByRole('dialog')).toContainText('Sign out Galaxy Tab?');
@@ -41,12 +42,10 @@ test('phones: sign out asks then removes', async ({ mount, page }) => {
   ]);
 });
 
-test('PhonesSection_WhenDevicesChangedArrives_ShouldShowTheNewPhone', async ({ mount, page }) => {
-  const component = await mount(<PhonesSectionStory />);
-  await expect(component.getByTestId('phone')).toHaveCount(2);
-
-  await page.evaluate(() =>
-    window.newPhones.push({
+// A phone that signs in after the page loaded: later reads of the list include it.
+const signInIphone = (page: Page) =>
+  page.evaluate(() =>
+    (window as unknown as PhonesStoryWindow).newPhones.push({
       id: 'c3d5e7f9-1a2b-4c3d-9e4f-8a0b2c4d6e81',
       deviceName: 'iPhone 16',
       signedInLabel: '5 Dec 2026, 11:40',
@@ -54,8 +53,26 @@ test('PhonesSection_WhenDevicesChangedArrives_ShouldShowTheNewPhone', async ({ m
       current: false,
     }),
   );
+
+test('PhonesSection_WhenDevicesChangedArrives_ShouldShowTheNewPhone', async ({ mount, page }) => {
+  const component = await mount(<PhonesSectionStory />);
+  await expect(component.getByTestId('phone')).toHaveCount(2);
+
+  await signInIphone(page);
   await pushLive(page, { type: 'devicesChanged' });
 
   await expect(component.getByTestId('phone')).toHaveCount(3);
-  await expect(component.getByTestId('phone').nth(2)).toContainText('iPhone 16');
+  await expect(component.getByTestId('phone').filter({ hasText: 'iPhone 16' })).toBeVisible();
+});
+
+test('PhonesSection_WhenConnectionComesBack_ShouldReRead', async ({ mount, page }) => {
+  const component = await mount(<PhonesSectionStory />);
+  await expect(component.getByTestId('phone')).toHaveCount(2);
+
+  await dropLive(page);
+  await signInIphone(page);
+  await goLive(page);
+
+  await expect(component.getByTestId('phone')).toHaveCount(3);
+  await expect(component.getByTestId('phone').filter({ hasText: 'iPhone 16' })).toBeVisible();
 });
