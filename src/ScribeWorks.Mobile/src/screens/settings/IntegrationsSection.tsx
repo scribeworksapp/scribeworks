@@ -18,6 +18,15 @@ function describe(summary: WebhooksSummary): string {
   return parts.length > 0 ? parts.join(' · ') : 'None yet';
 }
 
+// The address's host, or "the server" when there is none or it can't be read.
+function hostOf(url: string | null): string {
+  try {
+    return url ? new URL(url).host : 'the server';
+  } catch {
+    return 'the server';
+  }
+}
+
 // P10 › Integrations: one Webhooks row that says how the person's webhooks are doing and opens the web page. Webhooks are
 // added and edited on the web only.
 export function IntegrationsSection() {
@@ -46,7 +55,7 @@ export function IntegrationsSection() {
   const summary = loaded !== null && loaded !== 'unreachable' ? loaded : null;
   const unreachable = loaded === 'unreachable' || (loaded === null && current === null);
   const url = summary?.settingsUrl ?? (current ? `${current.serverUrl}/settings/webhooks` : null);
-  const host = url ? new URL(url).host : 'the server';
+  const host = hostOf(url);
   const line = unreachable ? "Can't reach the server" : summary ? describe(summary) : '';
 
   return (

@@ -390,17 +390,6 @@ export const scenarios: Record<(typeof screenNames)[number], Scenario> = {
   'p6-settings': { Screen: SettingsScreen, seed: seedSignedIn },
   'p7-connect-plaud': { Screen: PlaudConnectScreen, seed: seedConnect, after: pickFoundDevice },
   'p8-plaud-device': { Screen: PlaudDeviceScreen, seed: seedDevice },
-  'p10-settings-with-webhooks': {
-    Screen: SettingsScreen,
-    seed: seedSettingsWithWebhooks,
-    after: scrollToIntegrations,
-  },
-  'p11-keep-one-recording-out': {
-    Screen: () =>
-      createElement(RecordingScreen, { now: () => new Date(`${mockupsDay}T10:48:00+07:00`) }),
-    seed: seedKeepOut,
-    after: openMenu,
-  },
   'p9-shared': {
     Screen: SharedScreen,
     seed: async () => {
@@ -415,5 +404,16 @@ export const scenarios: Record<(typeof screenNames)[number], Scenario> = {
       };
       return {};
     },
+  },
+  'p10-settings-with-webhooks': {
+    Screen: SettingsScreen,
+    seed: seedSettingsWithWebhooks,
+    after: scrollToIntegrations,
+  },
+  'p11-keep-one-recording-out': {
+    Screen: () =>
+      createElement(RecordingScreen, { now: () => new Date(`${mockupsDay}T10:48:00+07:00`) }),
+    seed: seedKeepOut,
+    after: openMenu,
   },
 };

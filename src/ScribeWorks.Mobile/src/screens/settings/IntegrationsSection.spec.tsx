@@ -55,6 +55,28 @@ describe('integrations', () => {
     expect(await screen.findByText('None yet')).toBeOnTheScreen();
   });
 
+  it('leaves out the server part when only mine are on', async () => {
+    const webhooks = createFakeWebhooksApi();
+    webhooks.summaryValue = { ...webhooks.summaryValue, mineOn: 2 };
+    await render(
+      <ServicesProvider overrides={{ webhooks, session: session() }}>
+        <IntegrationsSection />
+      </ServicesProvider>,
+    );
+    expect(await screen.findByText('2 of yours on')).toBeOnTheScreen();
+  });
+
+  it('leaves out my part when only server webhooks exist', async () => {
+    const webhooks = createFakeWebhooksApi();
+    webhooks.summaryValue = { ...webhooks.summaryValue, serverCount: 3 };
+    await render(
+      <ServicesProvider overrides={{ webhooks, session: session() }}>
+        <IntegrationsSection />
+      </ServicesProvider>,
+    );
+    expect(await screen.findByText('3 server webhooks also get your recordings')).toBeOnTheScreen();
+  });
+
   it('shows a failing pill', async () => {
     const webhooks = createFakeWebhooksApi();
     webhooks.summaryValue = { ...webhooks.summaryValue, mineOn: 3, mineFailing: 2 };
@@ -79,6 +101,19 @@ describe('integrations', () => {
     await screen.findByText('None yet');
     await fireEvent.press(screen.getByRole('link'));
     expect(open).toHaveBeenCalledWith('https://public.example.org/settings/webhooks');
+  });
+
+  it('says "the server" when the address from the server is malformed', async () => {
+    const webhooks = createFakeWebhooksApi();
+    webhooks.summaryValue.settingsUrl = 'not an address';
+    await render(
+      <ServicesProvider overrides={{ webhooks, session: session() }}>
+        <IntegrationsSection />
+      </ServicesProvider>,
+    );
+    expect(
+      await screen.findByText(/Tapping opens the server\/settings\/webhooks/),
+    ).toBeOnTheScreen();
   });
 
   it("with no session and no answer, says it can't reach the server and opens nothing", async () => {
