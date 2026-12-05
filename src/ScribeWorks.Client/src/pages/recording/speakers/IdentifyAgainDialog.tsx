@@ -47,7 +47,6 @@ export function IdentifyAgainDialog({
   return (
     <div
       role="dialog"
-      aria-modal="true"
       aria-labelledby={titleId}
       className="panel mt-3 grid gap-3 p-4"
       onKeyDown={(event) => event.key === 'Escape' && onClose()}

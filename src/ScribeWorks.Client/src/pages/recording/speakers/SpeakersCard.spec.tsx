@@ -199,3 +199,20 @@ test('IdentifyAgain_WhenBusy_ShouldSaySoInWords', async ({ mount, page }) => {
   expect(posted).toHaveLength(1);
   await expect(dialog).toBeVisible();
 });
+
+for (const state of ['queued', 'running', 'failed'] as const) {
+  test(`Card_WhenReRunIs_${state}_ShouldKeepShowingTheStoredRows`, async ({ mount, page }) => {
+    const stored = readGolden('speakers');
+    const view = {
+      ...stored,
+      speakers: { ...stored.speakers, state, progressPct: state === 'running' ? 40 : null },
+    };
+    await page.route(`**/api/recordings/${goldenRecordingId}`, (r) =>
+      r.request().method() === 'GET' ? r.fulfill({ json: view }) : r.fallback(),
+    );
+    const component = await mount(<SpeakersStory />, route);
+
+    await expect(card(component)).toHaveAttribute('data-state', state);
+    await expect(card(component).getByRole('listitem')).toHaveCount(stored.speakers.rows.length);
+  });
+}

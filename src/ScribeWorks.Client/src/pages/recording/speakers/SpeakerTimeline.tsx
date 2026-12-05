@@ -21,7 +21,7 @@ export function SpeakerTimeline() {
   const { speakers, durationMs } = recording;
   const track = useRef<HTMLDivElement>(null);
   const [trackPx, setTrackPx] = useState(0);
-  const shown = speakers.state === 'done' && speakers.rows.length > 0;
+  const shown = speakers.rows.length > 0;
 
   useLayoutEffect(() => {
     const element = track.current;
@@ -50,7 +50,6 @@ export function SpeakerTimeline() {
           {lanes.map(({ row, blocks }) => (
             <li
               key={row.id}
-              role="group"
               aria-label={`${row.label}, talks for ${row.talkLabel}`}
               data-speaker-id={row.id}
               className="grid grid-cols-[7rem_1fr] items-center gap-2"
@@ -60,6 +59,7 @@ export function SpeakerTimeline() {
                 <span className="truncate">{row.label}</span>
               </span>
               <div className="relative h-4">
+                <span aria-hidden="true" className="absolute inset-x-0 top-1/2 h-px bg-edge" />
                 {blocks.map((block) => (
                   <button
                     key={`${block.startMs}-${block.endMs}`}

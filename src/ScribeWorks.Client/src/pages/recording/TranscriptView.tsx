@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef } from 'react';
 import type { TranscriptSegment } from '../../api/recordingsTypes';
-import { formatClock } from './formatClock';
 import type { Match } from './findMatches';
 import { groupTurns } from './speakers/groupTurns';
 import { LineCheckbox } from './speakers/LineCheckbox';
@@ -82,7 +81,7 @@ export function TranscriptView({ segments, playing, matches, activeMatch, onSeek
                   <span
                     className={`font-mono text-meta leading-8 ${i === playing ? 'font-bold text-signal-text' : 'text-ink-muted'}`}
                   >
-                    {formatClock(segment.startMs / 1000)}
+                    {segment.timeLabel}
                   </span>
                   <span
                     tabIndex={0}
