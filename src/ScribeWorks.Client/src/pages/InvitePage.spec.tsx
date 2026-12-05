@@ -21,6 +21,7 @@ test('invite: Continue with Google carries the token', async ({ mount, page }) =
 
   await expect(component.getByRole('heading')).toHaveText('Joel invited you to ScribeWorks');
   await expect(component).toContainText('mia.chen@acme.example');
+  await expect(component.getByText('member', { exact: true })).toBeVisible();
   await expect(component).toContainText('expires on 12 Dec');
   await expect(component.getByRole('link', { name: 'Continue with Google' })).toHaveAttribute(
     'href',
@@ -57,6 +58,48 @@ for (const [code, , text] of failures) {
     await expect(component.getByRole('link', { name: 'Continue with Google' })).toHaveCount(0);
   });
 }
+
+test('invite: a realistic 43-character token reaches the lookup and the start URL', async ({
+  mount,
+  page,
+}) => {
+  const token = 'Ab3_-'.repeat(8) + 'xyz';
+  await page.route(`**/api/invites/${token}`, (route) => route.fulfill({ json: golden }));
+
+  const component = await mount(page$, { hooksConfig: { route: `/invite/${token}` } });
+
+  await expect(component.getByRole('link', { name: 'Continue with Google' })).toHaveAttribute(
+    'href',
+    `/api/auth/google?returnTo=%2F&invite=${token}`,
+  );
+});
+
+test('invite: wrong_account with a failed lookup uses the generic line', async ({
+  mount,
+  page,
+}) => {
+  await page.route('**/api/invites/tok', (route) =>
+    route.fulfill({ status: 404, json: { error: 'invite_not_found' } }),
+  );
+
+  const component = await mount(page$, {
+    hooksConfig: { route: '/invite/tok?error=wrong_account' },
+  });
+
+  await expect(component.getByRole('alert')).toContainText(
+    'This invite is for a different account.',
+  );
+});
+
+test('invite: an unknown 410 body is not reported as used', async ({ mount, page }) => {
+  await page.route('**/api/invites/tok', (route) =>
+    route.fulfill({ status: 410, json: { error: 'something_else' } }),
+  );
+
+  const component = await mount(page$, { hooksConfig: { route: '/invite/tok' } });
+
+  await expect(component.getByRole('alert')).toContainText("couldn't reach the server");
+});
 
 test('invite: wrong_account names the invited email', async ({ mount, page }) => {
   await page.route('**/api/invites/tok', (route) => route.fulfill({ json: golden }));

@@ -39,6 +39,7 @@ test('sign-in: an error from the server is shown', async ({ mount, page }) => {
   await expect(component.getByRole('alert')).toContainText(
     'Your account is turned off. Ask an admin.',
   );
+  await expect(component.getByRole('alert').locator('svg')).toHaveCount(1);
 });
 
 const options = (signupMode: string, allowedDomains: string[]) => ({
@@ -91,7 +92,10 @@ test('sign-in: not invited shows the email and another-account link', async ({ m
   });
 
   await expect(component.getByRole('alert')).toContainText('No account for mia@gmail.example');
-  await expect(component.getByRole('link', { name: 'Use another Google account' })).toBeVisible();
+  await expect(component.getByRole('link', { name: 'Use another Google account' })).toHaveAttribute(
+    'href',
+    '/api/auth/google?returnTo=%2F',
+  );
   await expect(component.getByRole('link', { name: 'Continue with Google' })).toHaveCount(0);
 });
 

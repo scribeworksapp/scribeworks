@@ -37,6 +37,7 @@ export function SignInPage() {
       <h1 className="sr-only">Sign in</h1>
       {notInvited ? (
         <>
+          {/* New copy, not in the mock-up: the fallback when the redirect carries no email. */}
           <AlertNotice title={email ? `No account for ${email}` : 'No account for this address'}>
             This server is invite only. Ask an admin for an invite link, then open it.
           </AlertNotice>
@@ -54,15 +55,10 @@ export function SignInPage() {
           <p className="text-[15px] text-ink-muted">
             Private transcripts of anything you record, on a server you run.
           </p>
-          {error && (
-            <p role="alert" className="text-[14px] text-danger">
-              {ERRORS[error] ?? ERRORS.failed}
-            </p>
-          )}
+          {error && <AlertNotice title={ERRORS[error] ?? ERRORS.failed} />}
           {loadFailed && (
-            <p role="alert" className="text-[14px] text-danger">
-              We couldn&apos;t reach the server. Reload to try again.
-            </p>
+            // New copy, not in the mock-up.
+            <AlertNotice title="We couldn't reach the server. Reload to try again." />
           )}
           {options?.google && (
             <a
