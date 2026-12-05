@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/experimental-ct-react';
+import { pushLive } from '../../test-support/live';
 import { PhonesSectionStory } from './PhonesSectionStory';
 
 test('phones: heading, explanation and column headers', async ({ mount }) => {
@@ -25,7 +26,7 @@ test('phones: lists signed-in phones', async ({ mount }) => {
 
 test('phones: sign out asks then removes', async ({ mount, page }) => {
   const component = await mount(<PhonesSectionStory />);
-  const calls = () => page.evaluate(() => (window as unknown as { calls: string[] }).calls);
+  const calls = () => page.evaluate(() => window.calls);
 
   await component.getByRole('button', { name: 'Sign out Galaxy Tab' }).click();
   await expect(component.getByRole('dialog')).toContainText('Sign out Galaxy Tab?');
@@ -38,4 +39,23 @@ test('phones: sign out asks then removes', async ({ mount, page }) => {
   expect((await calls()).filter((c) => c.startsWith('DELETE'))).toEqual([
     'DELETE /api/auth/device-sessions/a2c4e6f8-0b1d-4a3c-8e5f-7d9b1c3e5a70',
   ]);
+});
+
+test('PhonesSection_WhenDevicesChangedArrives_ShouldShowTheNewPhone', async ({ mount, page }) => {
+  const component = await mount(<PhonesSectionStory />);
+  await expect(component.getByTestId('phone')).toHaveCount(2);
+
+  await page.evaluate(() =>
+    window.newPhones.push({
+      id: 'c3d5e7f9-1a2b-4c3d-9e4f-8a0b2c4d6e81',
+      deviceName: 'iPhone 16',
+      signedInLabel: '5 Dec 2026, 11:40',
+      lastUsedLabel: '5 Dec 2026, 11:40',
+      current: false,
+    }),
+  );
+  await pushLive(page, { type: 'devicesChanged' });
+
+  await expect(component.getByTestId('phone')).toHaveCount(3);
+  await expect(component.getByTestId('phone').nth(2)).toContainText('iPhone 16');
 });

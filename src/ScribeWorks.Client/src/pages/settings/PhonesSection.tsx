@@ -1,23 +1,34 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { listDeviceSessions, revokeDeviceSession } from '../../api/deviceSessions';
 import { PhoneIcon } from '../../components/icons';
 import type { DeviceRow } from '../../api/deviceSessionsTypes';
+import { useLiveEvent, useReReadOnLive } from '../../realtime/hooks';
 
-// Settings > Phones (C4): each phone signed in as this person. Sign out asks first, then deletes the session.
+// Settings > Phones (C4): each phone signed in as this person. Sign out asks first, then deletes the session. It re-reads
+// the list when a phone signs in or out (devicesChanged) and when the live connection comes back.
 export function PhonesSection() {
   const [devices, setDevices] = useState<DeviceRow[] | null>(null);
   const [asking, setAsking] = useState<DeviceRow | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    let live = true;
+  const mounted = useRef(true);
+  const load = useCallback(() => {
     void listDeviceSessions().then((view) => {
-      if (live) setDevices(view.devices);
+      if (mounted.current) setDevices(view.devices);
     });
-    return () => {
-      live = false;
-    };
   }, []);
+
+  useEffect(() => {
+    mounted.current = true;
+    load();
+    return () => {
+      mounted.current = false;
+    };
+  }, [load]);
+  useLiveEvent((e) => {
+    if (e.type === 'devicesChanged') load();
+  });
+  useReReadOnLive(load);
 
   const signOut = async (device: DeviceRow) => {
     try {
