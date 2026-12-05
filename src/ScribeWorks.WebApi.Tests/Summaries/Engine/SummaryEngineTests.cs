@@ -1,0 +1,78 @@
+using ScribeWorks.WebApi.Features.Summaries.Engine;
+using ScribeWorks.WebApi.Features.Summaries.Llm;
+
+namespace ScribeWorks.WebApi.Tests.Summaries.Engine;
+
+// A deliberate exception to "unit tests only for pure helpers": the engine has no HTTP surface of its own.
+[TestFixture]
+public class SummaryEngineTests
+{
+    private const string Done = "## Overview\nAll good.\n## Key points\n- A point [00:10]\n";
+
+    [Test]
+    public async Task Summarise_WhenFitsOnePart_ShouldAskOnceAndNotCombine()
+    {
+        var client = new ScriptedLlmClient((_, _) => Done);
+        var progress = new EngineFixtures.Recorder();
+
+        var result = await new SummaryEngine(client).SummariseAsync(
+            EngineFixtures.Meeting, EngineFixtures.Transcript(5), EngineFixtures.Endpoint(8192), [], progress, CancellationToken.None);
+
+        client.Calls.Count.ShouldBe(1);
+        result.Parts.ShouldBe(1);
+        result.Markdown.ShouldContain("## Key points");
+        progress.Reports.ShouldNotContain(r => r.Phase == PartPhase.Combining);
+        progress.Reports.Count(r => r.Finished != null).ShouldBe(1);
+    }
+
+    [Test]
+    public async Task Summarise_WhenPartsSaved_ShouldResumeAtFirstMissingPart()
+    {
+        var transcript = EngineFixtures.Transcript(120);
+        var endpoint = EngineFixtures.Endpoint(8192);
+        var parts = TranscriptSplitter.Split(transcript.Segments, TokenEstimate.PartBudgetTokens(8192));
+        var saved = parts.Take(2).Select(p => new PartNote(p.Index, p.FirstSegmentIndex, p.LastSegmentIndex, "saved notes")).ToList();
+        var client = new ScriptedLlmClient((_, _) => Done);
+        var progress = new EngineFixtures.Recorder();
+
+        await new SummaryEngine(client).SummariseAsync(EngineFixtures.Meeting, transcript, endpoint, saved, progress, CancellationToken.None);
+
+        // Parts left (each one request) plus one combine.
+        client.Calls.Count.ShouldBe(parts.Count - 2 + 1);
+        client.Calls[0][1].Content.ShouldContain($"Part 3 of {parts.Count}");
+        progress.Reports.Where(r => r.Finished != null).Select(r => r.Finished!.Index).ShouldBe(Enumerable.Range(2, parts.Count - 2));
+    }
+
+    [Test]
+    public async Task Summarise_WhenCombinedNotesTooLong_ShouldCombineInRounds()
+    {
+        var transcript = EngineFixtures.Transcript(120);
+        var budget = TokenEstimate.PartBudgetTokens(8192);
+        var partCount = TranscriptSplitter.Split(transcript.Segments, budget).Count;
+        // Every part's notes fill most of a request, so the merge cannot happen in one go.
+        var big = Done + new string('n', budget * 3);
+        var client = new ScriptedLlmClient((messages, n) => n <= partCount || messages[0].Content.Contains("shorter combined notes") ? big[..(big.Length / 2)] : Done);
+
+        var result = await new SummaryEngine(client).SummariseAsync(
+            EngineFixtures.Meeting, transcript, EngineFixtures.Endpoint(8192), [], new EngineFixtures.Recorder(), CancellationToken.None);
+
+        client.Calls.Count(c => c[0].Content.Contains("shorter combined notes")).ShouldBeGreaterThan(0);
+        client.Calls.Count(c => c[0].Content.Contains("one finished summary")).ShouldBe(1);
+        result.Parts.ShouldBe(partCount);
+    }
+
+    [Test]
+    public async Task Summarise_WhenPartFails_ShouldThrowLlmFailureNamingThePart()
+    {
+        var transcript = EngineFixtures.Transcript(120);
+        var client = new ScriptedLlmClient((_, n) => n == 2
+            ? throw new LlmFailureException(new LlmFailure(LlmFailureKind.TimedOut, "example.com did not answer."))
+            : Done);
+
+        var thrown = await Should.ThrowAsync<LlmFailureException>(() => new SummaryEngine(client).SummariseAsync(
+            EngineFixtures.Meeting, transcript, EngineFixtures.Endpoint(8192), [], new EngineFixtures.Recorder(), CancellationToken.None));
+
+        thrown.Failure.Kind.ShouldBe(LlmFailureKind.TimedOut);
+        thrown.Message.ShouldStartWith("Part 2 of ");
+    }
+}
