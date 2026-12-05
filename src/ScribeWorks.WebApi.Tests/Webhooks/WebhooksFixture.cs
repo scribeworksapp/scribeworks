@@ -28,6 +28,9 @@ public abstract class WebhooksFixture : RecordingsFixture
     protected sealed override Action<IServiceCollection>? ConfigureTestServices => services =>
     {
         services.Swap<IHostAddresses>(Hosts);
+        // Recordings a test creates through the API would otherwise make the real outlet write deliveries in the
+        // background, racing the Kit's seeded rows. A test class that wants the real outlet adds it back in Swap.
+        services.WithoutWebhookOutlet();
         Swap(services);
     };
 

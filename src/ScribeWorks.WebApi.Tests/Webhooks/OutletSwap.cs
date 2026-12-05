@@ -18,7 +18,11 @@ public static class OutletSwap
         return services;
     }
 
-    // Same, and every event is kept in this outlet for the test to read back.
+    // Puts the real webhook outlet back, for a test class that runs whole journeys (WebhooksFixture takes it out).
+    public static IServiceCollection WithWebhookOutlet(this IServiceCollection services)
+        => services.WithoutWebhookOutlet().AddScoped<IEventOutlet, WebhookOutlet>();
+
+    // Same as WithoutWebhookOutlet, and every event is kept in this outlet for the test to read back.
     public static IServiceCollection WithCapturedEvents(this IServiceCollection services, CapturingOutlet capture)
         => services.WithoutWebhookOutlet().AddSingleton<IEventOutlet>(capture);
 }
