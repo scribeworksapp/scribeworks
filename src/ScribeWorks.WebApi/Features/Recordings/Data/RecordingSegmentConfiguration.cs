@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using ScribeWorks.WebApi.Features.Speakers.Data;
 
 namespace ScribeWorks.WebApi.Features.Recordings.Data;
 
@@ -10,5 +11,7 @@ public sealed class RecordingSegmentConfiguration : IEntityTypeConfiguration<Rec
     {
         segment.HasKey(s => new { s.RecordingId, s.Index });
         segment.HasOne<Recording>().WithMany().HasForeignKey(s => s.RecordingId).OnDelete(DeleteBehavior.Restrict);
+        segment.HasOne<Speaker>().WithMany().HasForeignKey(s => s.MachineSpeakerId).OnDelete(DeleteBehavior.Restrict);
+        segment.HasOne<Speaker>().WithMany().HasForeignKey(s => s.HandSpeakerId).OnDelete(DeleteBehavior.Restrict);
     }
 }
