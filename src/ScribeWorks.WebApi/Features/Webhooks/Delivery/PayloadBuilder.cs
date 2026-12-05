@@ -1,42 +1,62 @@
-using System.Text.Json;
 using Agoda.IoC.Core;
+using Microsoft.EntityFrameworkCore;
+using ScribeWorks.WebApi.Data;
+using ScribeWorks.WebApi.Features.DeviceSessions;
 using ScribeWorks.WebApi.Features.Events;
 using ScribeWorks.WebApi.Features.Webhooks.Data;
 
 namespace ScribeWorks.WebApi.Features.Webhooks.Delivery;
 
-// Stub: writes only the envelope (type, id, occurred_at, webhook). The recording and transcript blocks are still to come.
+// Writes the JSON a receiver gets (contract H6). The recording is read when the body is built, so a body is as fresh as its
+// try; a recording.deleted body is built from the row that was soft-deleted.
 [RegisterPerRequest(For = typeof(IPayloadBuilder))]
-public sealed class PayloadBuilder : IPayloadBuilder
+public sealed class PayloadBuilder(AppDbContext db, IFetchLinks links, IConfiguration configuration) : IPayloadBuilder
 {
-    private const string SAMPLE_TIME = "2026-12-04T10:53:09Z";
-
-    // S1135 flags the marker below as an error; it stays until the real builder replaces this class's body.
-#pragma warning disable S1135
-    // TODO: the recording and transcript blocks of each event body
-    public Task<string> BuildAsync(RecordingEvent e, Webhook webhook)
-        => Task.FromResult(Envelope(e.Type, e.Id, e.OccurredAt.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'"), webhook.Id, webhook.Scope, isTest: false));
-
-    // TODO: a sample body for each event type
-    public string Sample(string type, bool includeText) => Envelope(type, "evt_sample", SAMPLE_TIME, "wh_sample", WebhookScope.User, isTest: false);
-
-    // TODO: a made-up recording in the test body
-    public string Test(string type, Webhook webhook) => Envelope(type, "evt_test", SAMPLE_TIME, webhook.Id, webhook.Scope, isTest: true);
-#pragma warning restore S1135
-
-    private static string Envelope(string type, string id, string occurredAt, string webhookId, WebhookScope scope, bool isTest)
+    public async Task<string> BuildAsync(RecordingEvent e, Webhook webhook)
     {
-        var body = new Dictionary<string, object>
-        {
-            ["type"] = type,
-            ["id"] = id,
-            ["occurred_at"] = occurredAt,
-            ["webhook"] = new Dictionary<string, string> { ["id"] = webhookId, ["scope"] = scope.ToString().ToLowerInvariant() },
-        };
-        if (isTest)
-        {
-            body["test"] = true;
-        }
-        return JsonSerializer.Serialize(body);
+        var recording = await db.Recordings.AsNoTracking().SingleOrDefaultAsync(r => r.Id == e.RecordingId)
+            ?? throw new InvalidOperationException($"Recording {e.RecordingId} is gone, so event {e.Id} has no body.");
+        var owner = await NameOfAsync(e.OwnerId);
+        var actor = e.ActorId is { } actorId ? await NameOfAsync(actorId) : null;
+        var text = webhook.IncludeText ? await TextOfAsync(recording.Id) : null;
+
+        var input = new PayloadInput(
+            e.Type,
+            e.Id,
+            e.OccurredAt,
+            webhook.Id,
+            webhook.Scope,
+            recording,
+            e.OwnerId,
+            owner,
+            recording.Id,
+            PublicUrl,
+            links.Issue(FetchLinks.TRANSCRIPT, recording.Id),
+            links.Issue(FetchLinks.AUDIO, recording.Id),
+            text,
+            e.ActorId,
+            actor,
+            IsTest: false);
+        return PayloadParts.Write(PayloadBodies.Of(input), pretty: false);
     }
+
+    public string Sample(string type, bool includeText)
+        => PayloadParts.Write(PayloadBodies.Of(PayloadSamples.Sample(type, includeText, PublicUrl)), pretty: true);
+
+    public string Test(string type, Webhook webhook)
+    {
+        var body = PayloadBodies.Of(PayloadSamples.Test(type, webhook, PublicUrl));
+        body["test"] = true;
+        return PayloadParts.Write(body, pretty: false);
+    }
+
+    // Links need an address a receiver can reach, so the admin sets SCRIBEWORKS_PUBLIC_URL. A body is built in the
+    // background with no request to take an address from; unset, links are written as paths.
+    private string PublicUrl => (configuration[DeviceSignIn.PUBLIC_URL_SETTING] ?? "").TrimEnd('/');
+
+    private async Task<string> NameOfAsync(Guid userId)
+        => await db.Users.AsNoTracking().Where(u => u.Id == userId).Select(u => u.Name).SingleAsync();
+
+    private async Task<string> TextOfAsync(Guid recordingId)
+        => PayloadParts.TextOf(await db.RecordingSegments.AsNoTracking().Where(s => s.RecordingId == recordingId).OrderBy(s => s.Index).ToListAsync());
 }
