@@ -5,6 +5,12 @@ describe('NoSpeakersNotice', () => {
   it('Notice_WhenThePhoneHasTheFile_ShouldOfferUploadForThisOne', async () => {
     const onUploadOnce = jest.fn();
     await render(<NoSpeakersNotice hasLocalAudio uploading={false} onUploadOnce={onUploadOnce} />);
+    expect(screen.getByText('No speakers for this recording')).toBeOnTheScreen();
+    expect(
+      screen.getByText(
+        "Your server finds speakers from the audio, and this recording's audio stayed on this phone (Upload audio is off).",
+      ),
+    ).toBeOnTheScreen();
     await fireEvent.press(screen.getByText('Upload audio for this one'));
     expect(onUploadOnce).toHaveBeenCalledTimes(1);
   });
@@ -13,7 +19,12 @@ describe('NoSpeakersNotice', () => {
     await render(
       <NoSpeakersNotice hasLocalAudio={false} uploading={false} onUploadOnce={jest.fn()} />,
     );
-    expect(screen.getByText(/can't be uploaded/)).toBeOnTheScreen();
+    expect(screen.getByText('No speakers for this recording')).toBeOnTheScreen();
+    expect(
+      screen.getByText(
+        "Your server finds speakers from the audio, and this recording's audio is no longer on this phone, so it can't be uploaded.",
+      ),
+    ).toBeOnTheScreen();
     expect(screen.queryByText('Upload audio for this one')).toBeNull();
   });
 

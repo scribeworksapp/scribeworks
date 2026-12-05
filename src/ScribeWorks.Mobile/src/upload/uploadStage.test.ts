@@ -235,7 +235,11 @@ describe('uploadStage', () => {
       expect((await t.row()).uploadAudioOnce).toBe(true);
       expect((await t.row()).audioUploaded).toBe(false);
       fail = false;
-      await t.repo.update((await t.row()).id, { stage: 'uploaded' });
+      expect(await t.row()).toMatchObject({
+        stage: 'uploaded',
+        error: { stage: 'upload', message: 'no' },
+      });
+      expect(t.stage.accepts(await t.row())).toBe(true);
       await t.run();
       expect(await t.row()).toMatchObject({ audioUploaded: true, stage: 'uploaded' });
     });
