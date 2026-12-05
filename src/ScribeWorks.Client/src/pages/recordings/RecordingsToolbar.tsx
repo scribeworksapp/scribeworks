@@ -1,4 +1,4 @@
-import type { SourceCount } from '../../api/recordingsTypes';
+import type { SourceCount, SummaryFilter } from '../../api/recordingsTypes';
 import { SearchIcon } from '../../components/icons';
 import { RecordingSourceIcon } from './RecordingSourceIcon';
 
@@ -8,7 +8,16 @@ type Props = {
   sources: SourceCount[];
   source: string;
   onSource: (kind: string) => void;
+  summary: SummaryFilter;
+  onSummary: (value: SummaryFilter) => void;
 };
+
+const SUMMARY_OPTIONS: { value: SummaryFilter; label: string }[] = [
+  { value: '', label: 'any' },
+  { value: 'has', label: 'has one' },
+  { value: 'none', label: 'none' },
+  { value: 'failed', label: 'failed' },
+];
 
 function chipClass(active: boolean): string {
   return `inline-flex items-center gap-1.5 whitespace-nowrap border-r border-edge px-[11px] py-1.5 text-[12.5px] font-semibold last:border-r-0 ${
@@ -16,7 +25,15 @@ function chipClass(active: boolean): string {
   }`;
 }
 
-export function RecordingsToolbar({ search, onSearch, sources, source, onSource }: Props) {
+export function RecordingsToolbar({
+  search,
+  onSearch,
+  sources,
+  source,
+  onSource,
+  summary,
+  onSummary,
+}: Props) {
   const all = sources.reduce((sum, s) => sum + s.count, 0);
   return (
     <div className="flex flex-wrap items-center gap-[10px]">
@@ -28,8 +45,8 @@ export function RecordingsToolbar({ search, onSearch, sources, source, onSource 
         <input
           type="search"
           className="field w-full rounded-[9px] pl-[34px]"
-          placeholder="Search titles"
-          aria-label="Search titles"
+          placeholder="Search titles and summaries"
+          aria-label="Search titles and summaries"
           value={search}
           onChange={(e) => onSearch(e.target.value)}
         />
@@ -60,6 +77,20 @@ export function RecordingsToolbar({ search, onSearch, sources, source, onSource 
           </button>
         ))}
       </div>
+      <label className="inline-flex items-center gap-2 text-[12.5px] font-semibold text-ink-muted">
+        Summary:
+        <select
+          className="field rounded-[9px]"
+          value={summary}
+          onChange={(e) => onSummary(e.target.value as SummaryFilter)}
+        >
+          {SUMMARY_OPTIONS.map((o) => (
+            <option key={o.value} value={o.value}>
+              {o.label}
+            </option>
+          ))}
+        </select>
+      </label>
     </div>
   );
 }

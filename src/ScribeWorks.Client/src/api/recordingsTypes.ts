@@ -18,7 +18,10 @@ export type RecordingRow = {
 
 export type SourceCount = { kind: SourceKind; label: string; count: number };
 
-// GET /api/recordings?q=&source=
+// The Summary filter: '' is any. The server also accepts 'any'.
+export type SummaryFilter = '' | 'has' | 'none' | 'failed';
+
+// GET /api/recordings?q=&source=&summary=
 export type RecordingsPage = {
   rows: RecordingRow[];
   sources: SourceCount[];
