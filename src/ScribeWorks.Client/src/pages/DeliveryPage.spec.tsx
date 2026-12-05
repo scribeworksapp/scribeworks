@@ -38,6 +38,31 @@ test('delivery: shows the request, the body and both tries', async ({ mount }) =
   await expect(component).toContainText('The first 4 KB of each response body is kept.');
 });
 
+test('delivery: each response header sits on its own line', async ({ mount }) => {
+  const component = await mount(<DeliveryPageStory />, { hooksConfig: { route: route(golden) } });
+
+  const headers = component.getByTestId('try-response').first().getByTestId('response-header');
+  const count = await headers.count();
+  expect(count).toBeGreaterThan(1);
+  const tops: number[] = [];
+  for (let i = 0; i < count; i++) tops.push((await headers.nth(i).boundingBox())!.y);
+  expect(new Set(tops).size).toBe(count);
+  expect([...tops].sort((a, b) => a - b)).toEqual(tops);
+});
+
+test('delivery: Copy says Copied, then goes back to Copy', async ({ mount, page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.clock.install();
+  const component = await mount(<DeliveryPageStory />, { hooksConfig: { route: route(golden) } });
+
+  await component.getByRole('button', { name: 'Copy' }).click();
+  await expect(component.getByRole('button', { name: 'Copied' })).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toContain('"type"');
+
+  await page.clock.fastForward(2500);
+  await expect(component.getByRole('button', { name: 'Copy' })).toBeVisible();
+});
+
 test('delivery: marks the signature header', async ({ mount }) => {
   const component = await mount(<DeliveryPageStory />, { hooksConfig: { route: route(golden) } });
 

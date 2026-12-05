@@ -4,7 +4,7 @@ import { ApiError } from '../api/client';
 import { webhooksApi } from '../api/webhooks';
 import type { DeliveryDetail, Header, TryRow } from '../api/webhooksTypes';
 import { ChevronIcon } from '../components/icons';
-import { httpTone } from './webhook/httpTone';
+import { httpTone, isSuccess } from './webhook/httpTone';
 import { StatusPill } from './webhook/StatusPill';
 
 type Load =
@@ -46,9 +46,11 @@ function TryResponse({ row }: { row: TryRow }) {
           {row.responseHeaders.split('\n').map((line, i) => {
             const colon = line.indexOf(':');
             return colon < 0 ? (
-              <span key={i}>{line}</span>
+              <span key={i} data-testid="response-header" className="block">
+                {line}
+              </span>
             ) : (
-              <span key={i}>
+              <span key={i} data-testid="response-header" className="block">
                 <span className="text-info">{line.slice(0, colon + 1)}</span>
                 {line.slice(colon + 1)}
               </span>
@@ -73,6 +75,13 @@ export function DeliveryPage() {
   const [busy, setBusy] = useState(false);
   const [redeliverError, setRedeliverError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+
+  // "Copied" goes back to "Copy" after a couple of seconds.
+  useEffect(() => {
+    if (!copied) return;
+    const timer = setTimeout(() => setCopied(false), 2000);
+    return () => clearTimeout(timer);
+  }, [copied]);
 
   useEffect(() => {
     if (id === undefined || deliveryId === undefined) return;
@@ -240,7 +249,7 @@ export function DeliveryPage() {
                     <div className="flex justify-between gap-3">
                       <span className="text-ink">
                         <span
-                          className={`mr-2 inline-flex size-6 items-center justify-center rounded-full border text-xs font-bold ${t.httpLabel.startsWith('2') ? 'border-ok bg-ok text-panel' : 'border-danger text-danger'}`}
+                          className={`mr-2 inline-flex size-6 items-center justify-center rounded-full border text-xs font-bold ${isSuccess(t.httpLabel) ? 'border-ok bg-ok text-panel' : 'border-danger text-danger'}`}
                         >
                           {t.number}
                         </span>
