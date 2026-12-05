@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { stubContract } from '../test-support/stubContract';
-import { MeProvider } from '../SignInGate';
+import { Route, Routes, useLocation } from 'react-router-dom';
+import { MeProvider, RequireSignIn } from '../SignInGate';
 import { DeviceSignInPage } from './DeviceSignInPage';
 
 const MINT_ERROR = 'That sign-in request has expired.';
@@ -13,6 +14,7 @@ export function DeviceSignInPageStory({ mintFails = false }: { mintFails?: boole
     (window as unknown as { calls: string[] }).calls = calls;
     stubContract({
       'GET /api/me': 'identity/me.json',
+      'POST /api/auth/sign-out': { status: 204 },
       'POST /api/auth/device-sessions/codes': 'device-sign-in/code-response.json',
     });
     const stubbed = globalThis.fetch;
@@ -27,7 +29,23 @@ export function DeviceSignInPageStory({ mintFails = false }: { mintFails?: boole
   });
   return (
     <MeProvider>
-      <DeviceSignInPage />
+      <Routes>
+        <Route
+          path="/device-sign-in"
+          element={
+            <RequireSignIn allowPending>
+              <DeviceSignInPage />
+            </RequireSignIn>
+          }
+        />
+        <Route path="/sign-in" element={<SignInStandIn />} />
+      </Routes>
     </MeProvider>
   );
+}
+
+// Stands in for the sign-in page so the test can see where the person is sent (and what they return to).
+function SignInStandIn() {
+  const location = useLocation();
+  return <p data-testid="sign-in-stand-in">{location.pathname + location.search}</p>;
 }
