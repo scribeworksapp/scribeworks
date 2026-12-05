@@ -38,6 +38,14 @@ public class TimeMatcherTests
     }
 
     [Test]
+    public void FillMissing_WhenTimeIsFollowedByAFullStop_ShouldKeepItAndAddNone()
+    {
+        var result = TimeMatcher.FillMissing("## Key points\n- Measure the back room [09:09].\n", English);
+
+        result.ShouldBe("## Key points\n- Measure the back room [09:09].\n");
+    }
+
+    [Test]
     public void FillMissing_WhenOverviewParagraph_ShouldNotAddTime()
     {
         var result = TimeMatcher.FillMissing("## Overview\nThe speaker measures the back room properly.\n", English);

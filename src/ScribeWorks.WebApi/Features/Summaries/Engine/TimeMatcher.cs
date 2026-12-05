@@ -158,6 +158,6 @@ public static partial class TimeMatcher
     [GeneratedRegex(@"^\s*\*\*[^*]{1,60}:\*\*\s*")]
     private static partial Regex OwnerPattern();
 
-    [GeneratedRegex(@"\[(?:\d+:)?\d{1,2}:\d{2}\]\s*$")]
-    private static partial Regex TimePattern();
+    [GeneratedRegex(@"\[(?:\d+:)?\d{1,2}:\d{2}\]")]
+    private static partial Regex TimePattern();  // a time anywhere counts: models write "[00:11]." or put it mid-line
 }
