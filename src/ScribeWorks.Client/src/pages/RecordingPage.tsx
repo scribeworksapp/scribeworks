@@ -1,13 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import { ChevronIcon } from '../components/icons';
 import { ApiError } from '../api/client';
 import { recordingApi } from '../api/recording';
 import type { RecordingPage as RecordingView } from '../api/recordingsTypes';
 import { currentSegment } from './recording/currentSegment';
 import { DeleteDialog } from './recording/DeleteDialog';
 import { DetailsPanel } from './recording/DetailsPanel';
-import { DownloadMenu } from './recording/DownloadMenu';
+import { DownloadCard, DownloadMenu } from './recording/DownloadMenu';
 import { findMatches } from './recording/findMatches';
+import { Player } from './recording/Player';
 import { RenameTitle } from './recording/RenameTitle';
 import { TranscriptView } from './recording/TranscriptView';
 
@@ -111,31 +113,26 @@ function RecordingBody({
 
   return (
     <div className="grid gap-4">
-      <nav className="text-meta text-ink-muted">
-        <Link to="/" className="font-semibold text-signal-text">
+      <nav className="flex items-center gap-1 text-sm text-ink-muted">
+        <Link to="/" className="font-bold text-signal-text">
           Recordings
-        </Link>{' '}
-        › {recording.title}
+        </Link>
+        <ChevronIcon size={14} />
+        <span>{recording.title}</span>
       </nav>
       <div className="flex items-start justify-between gap-4">
         <RenameTitle
           title={recording.title}
           onSave={async (title) => onRenamed(await recordingApi.rename(recording.id, title))}
         />
-        <div className="flex gap-2">
-          <DownloadMenu id={recording.id} hasAudio={recording.audioUrl !== null} />
-          <button
-            type="button"
-            onClick={() => setConfirmingDelete(true)}
-            className="rounded-lg border border-danger bg-panel px-3 py-2 text-sm font-semibold text-danger"
-          >
-            Delete recording
-          </button>
-        </div>
+        <DownloadMenu id={recording.id} hasAudio={recording.audioUrl !== null} />
       </div>
-      <p className="text-meta text-ink-muted">
-        {recording.sourceLabel} · {recording.recordedLabel} · {recording.lengthLabel} ·{' '}
-        {recording.words.toLocaleString('en-US')} words
+      <p className="flex flex-wrap items-center gap-x-5 gap-y-1 text-sm text-ink-muted">
+        <span>{recording.sourceLabel}</span>
+        <span>{recording.recordedLabel}</span>
+        <span className="font-mono">{recording.lengthLabel}</span>
+        <span className="font-mono">{recording.words.toLocaleString('en-US')} words</span>
+        <span>{recording.language}</span>
       </p>
       {confirmingDelete && (
         <DeleteDialog
@@ -153,15 +150,10 @@ function RecordingBody({
         {recording.audioUrl === null ? (
           <p className="text-ink-muted">Audio kept on the phone</p>
         ) : (
-          <audio
-            ref={audio}
-            controls
-            preload="metadata"
+          <Player
+            audioRef={audio}
             src={recording.audioUrl}
-            className="w-full"
-            onTimeUpdate={(e) =>
-              setPlaying(currentSegment(recording.segments, e.currentTarget.currentTime * 1000))
-            }
+            onTime={(seconds) => setPlaying(currentSegment(recording.segments, seconds * 1000))}
           />
         )}
       </div>
@@ -220,7 +212,17 @@ function RecordingBody({
             onSeek={seek}
           />
         </section>
-        <DetailsPanel recording={recording} />
+        <div className="grid gap-4">
+          <DetailsPanel recording={recording} />
+          <DownloadCard id={recording.id} hasAudio={recording.audioUrl !== null} />
+          <button
+            type="button"
+            onClick={() => setConfirmingDelete(true)}
+            className="rounded-lg border border-danger bg-panel px-3 py-2 text-sm font-bold text-danger"
+          >
+            Delete recording
+          </button>
+        </div>
       </div>
     </div>
   );
