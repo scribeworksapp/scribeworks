@@ -2,3 +2,5 @@ android
 ios
 dist
 .expo
+test-results
+playwright-report
