@@ -70,7 +70,7 @@ public class TestEventTests : WebhooksFixture
         var body = (await response.Content.ReadFromJsonAsync<JsonNode>())!;
         ContractShape.AssertMatches(body, "webhooks/test-result-failed.json");
         body["delivered"]!.GetValue<bool>().ShouldBeFalse();
-        body["statusLabel"]!.GetValue<string>().ShouldBe("Test failed · 404 in 88 ms");
+        body["statusLabel"]!.GetValue<string>().ShouldBe("Failed · 404 in 88 ms");
         body["hint"]!.GetValue<string>().ShouldBe("The receiver says the URL doesn't exist. Check for a missing slash at the end.");
     }
 
@@ -82,8 +82,20 @@ public class TestEventTests : WebhooksFixture
 
         var body = (await (await TestAsync(client, webhookId, "transcript.ready")).Content.ReadFromJsonAsync<JsonNode>())!;
 
-        body["statusLabel"]!.GetValue<string>().ShouldBe("Test failed · timeout in 10.0 s");
+        body["statusLabel"]!.GetValue<string>().ShouldBe("Failed · timeout in 10.0 s");
         body["hint"]!.GetValue<string>().ShouldContain("didn't answer");
+    }
+
+    [Test]
+    public async Task Test_WhenReceiverSays502_ShouldNameTheStatusInTheHint()
+    {
+        var (client, webhookId) = await SeedAsync();
+        _sender.Script(new AttemptResult(false, 502, null, 2100));
+
+        var body = (await (await TestAsync(client, webhookId, "transcript.ready")).Content.ReadFromJsonAsync<JsonNode>())!;
+
+        body["statusLabel"]!.GetValue<string>().ShouldBe("Failed · 502 in 2.1 s");
+        body["hint"]!.GetValue<string>().ShouldBe("The receiver answered 502 Bad Gateway. Check the address, and that the receiver is running.");
     }
 
     [Test]
@@ -94,6 +106,7 @@ public class TestEventTests : WebhooksFixture
         var response = await TestAsync(client, webhookId, "webhook.test");
 
         response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        (await response.Content.ReadFromJsonAsync<JsonNode>())!["error"]!.GetValue<string>().ShouldBe("That isn't an event ScribeWorks sends.");
         (await Kit.DeliveriesAsync(webhookId)).ShouldBeEmpty();
     }
 
