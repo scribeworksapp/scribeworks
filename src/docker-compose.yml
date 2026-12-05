@@ -4,11 +4,12 @@ services:
     ports:
       - "8080:8080"
     environment:
-      # Set in an untracked .env next to this file. Empty/unset token means the
-      # app fails closed (everything except /health rejected).
-      - SCRIBEWORKS_API_TOKEN=${SCRIBEWORKS_API_TOKEN:-}
-      - SCRIBEWORKS_API_EXTRA_TOKENS=${SCRIBEWORKS_API_EXTRA_TOKENS:-}
+      # The first admin: this email becomes an approved admin on first sign-in, honoured only while no admin exists.
+      # Set it in an untracked .env next to this file. Until someone signs in nobody can use the app.
+      - SCRIBEWORKS_ADMIN_EMAIL=${SCRIBEWORKS_ADMIN_EMAIL:-}
       - SCRIBEWORKS_DB_PATH=/data/scribe-works.db
+      # Uploaded audio, on the same ext4 volume as the database.
+      - SCRIBEWORKS_BLOB_PATH=/data/blobs
       # Console only until these are set; on the home stack Seq is
       # http://seq:5341 on arrnet.
       - SCRIBEWORKS_SEQ_URL=${SCRIBEWORKS_SEQ_URL:-}
