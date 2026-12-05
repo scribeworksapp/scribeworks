@@ -33,9 +33,11 @@ public class SummaryTemplatesController(ISummaryTemplateService templates, ISumm
     [ProducesResponseType<TemplateEditorView>(StatusCodes.Status200OK)]
     [ProducesResponseType<ErrorResponse>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType<ErrorResponse>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ErrorResponse>(StatusCodes.Status409Conflict)]
     public Task<TemplateEditorView> Update(Guid id, SaveTemplateRequest request) => templates.UpdateAsync(id, request);
 
     [HttpDelete("{id:guid}")]
+    [ProducesResponseType<ErrorResponse>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType<ErrorResponse>(StatusCodes.Status404NotFound)]
     [ProducesResponseType<ErrorResponse>(StatusCodes.Status409Conflict)]
@@ -60,5 +62,6 @@ public class SummaryTemplatesController(ISummaryTemplateService templates, ISumm
     [ProducesResponseType<TryTemplateResponse>(StatusCodes.Status200OK)]
     [ProducesResponseType<ErrorResponse>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType<ErrorResponse>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ErrorResponse>(StatusCodes.Status409Conflict)]
     public Task<TryTemplateResponse> Try(TryTemplateRequest request) => tryService.TryAsync(request);
 }
