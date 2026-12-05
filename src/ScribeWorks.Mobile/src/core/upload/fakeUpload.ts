@@ -1,4 +1,5 @@
-import type { CreateRecordingRequest, RecordingsApi } from './RecordingsApi';
+import { ApiFailure, type CreateRecordingRequest, type RecordingsApi } from './RecordingsApi';
+import type { SummaryCard } from '../summary/types';
 import {
   defaultUploadSettings,
   type UploadSettings,
@@ -8,6 +9,8 @@ import {
 export interface FakeRecordingsApi extends RecordingsApi {
   created: CreateRecordingRequest[];
   audio: { id: string; uri: string; mimeType: string }[];
+  // The card getSummary answers with, per server id; unset ids fail like a 404.
+  summaries: Map<string, SummaryCard>;
 }
 
 export function createFakeRecordingsApi(): FakeRecordingsApi {
@@ -15,6 +18,7 @@ export function createFakeRecordingsApi(): FakeRecordingsApi {
   const fake: FakeRecordingsApi = {
     created: [],
     audio: [],
+    summaries: new Map(),
     createRecording: async (request) => {
       const key = `${request.sourceKind}:${request.externalId}`;
       const existing = known.get(key);
@@ -35,6 +39,11 @@ export function createFakeRecordingsApi(): FakeRecordingsApi {
       state: 'approved',
       isAdmin: false,
     }),
+    getSummary: async (serverId) => {
+      const card = fake.summaries.get(serverId);
+      if (!card) throw new ApiFailure('client', 404, 'not_found (404)');
+      return card;
+    },
   };
   return fake;
 }
