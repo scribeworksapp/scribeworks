@@ -3,9 +3,10 @@ import { PauseIcon, PlayIcon, ReplayIcon } from '../../components/icons';
 
 const speeds = [1, 1.5, 2];
 
-// M:SS under an hour, H:MM:SS over it. Plain arithmetic on the element's seconds, no Date.
+// MM:SS under an hour, H:MM:SS over it; non-finite input (NaN before metadata loads) shows 00:00.
+// Plain arithmetic on the element's seconds, no Date.
 export function formatClock(totalSeconds: number): string {
-  const whole = Math.max(0, Math.floor(totalSeconds));
+  const whole = Number.isFinite(totalSeconds) ? Math.max(0, Math.floor(totalSeconds)) : 0;
   const h = Math.floor(whole / 3600);
   const m = Math.floor((whole % 3600) / 60);
   const s = String(whole % 60).padStart(2, '0');
@@ -35,7 +36,10 @@ export function Player({ audioRef, src, onTime }: Props) {
   function cycleSpeed() {
     const next = speeds[(speeds.indexOf(speed) + 1) % speeds.length];
     setSpeed(next);
-    if (audioRef.current) audioRef.current.playbackRate = next;
+    if (audioRef.current) {
+      audioRef.current.defaultPlaybackRate = next;
+      audioRef.current.playbackRate = next;
+    }
   }
 
   function seekTo(seconds: number) {
@@ -58,7 +62,11 @@ export function Player({ audioRef, src, onTime }: Props) {
         onPlay={() => setPlaying(true)}
         onPause={() => setPlaying(false)}
         onEnded={() => setPlaying(false)}
-        onLoadedMetadata={(e) => setDuration(e.currentTarget.duration)}
+        onLoadedMetadata={(e) => {
+          // A source reload resets the rate to the default; keep the chosen one.
+          e.currentTarget.playbackRate = speed;
+          setDuration(e.currentTarget.duration);
+        }}
         onDurationChange={(e) => setDuration(e.currentTarget.duration)}
         onTimeUpdate={(e) => {
           setTime(e.currentTarget.currentTime);

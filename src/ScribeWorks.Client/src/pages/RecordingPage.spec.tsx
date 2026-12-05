@@ -145,3 +145,18 @@ test('recording: not found', async ({ mount, page }) => {
     '/',
   );
 });
+
+test('recording: chosen speed survives a source reload', async ({ mount, page }) => {
+  await page.route(`**/api/recordings/${id}`, (r) => r.fulfill({ json: golden }));
+  const component = await mount(<RecordingPageStory />, route);
+
+  await component.getByRole('button', { name: 'Playback speed' }).click();
+  await expect(component.getByRole('button', { name: 'Playback speed' })).toHaveText('1.5x');
+  const rate = await component.locator('audio').evaluate(async (a: HTMLAudioElement) => {
+    a.dispatchEvent(new Event('loadedmetadata'));
+    a.playbackRate = 1;
+    a.dispatchEvent(new Event('loadedmetadata'));
+    return a.playbackRate;
+  });
+  expect(rate).toBe(1.5);
+});

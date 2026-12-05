@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ChevronIcon } from '../components/icons';
+import { ChevronIcon, FileIcon, MicIcon, PlaudIcon } from '../components/icons';
 import { ApiError } from '../api/client';
 import { recordingApi } from '../api/recording';
 import type { RecordingPage as RecordingView } from '../api/recordingsTypes';
@@ -63,6 +63,12 @@ export function RecordingPage() {
       onRenamed={(recording) => setLoad({ state: 'ready', recording })}
     />
   );
+}
+
+function SourceIcon({ kind }: { kind: RecordingView['sourceKind'] }) {
+  if (kind === 'plaud') return <PlaudIcon size={16} />;
+  if (kind === 'mic') return <MicIcon size={16} />;
+  return <FileIcon size={16} />;
 }
 
 function RecordingBody({
@@ -128,7 +134,10 @@ function RecordingBody({
         <DownloadMenu id={recording.id} hasAudio={recording.audioUrl !== null} />
       </div>
       <p className="flex flex-wrap items-center gap-x-5 gap-y-1 text-sm text-ink-muted">
-        <span>{recording.sourceLabel}</span>
+        <span className="inline-flex items-center gap-1.5">
+          <SourceIcon kind={recording.sourceKind} />
+          {recording.sourceLabel}
+        </span>
         <span>{recording.recordedLabel}</span>
         <span className="font-mono">{recording.lengthLabel}</span>
         <span className="font-mono">{recording.words.toLocaleString('en-US')} words</span>
