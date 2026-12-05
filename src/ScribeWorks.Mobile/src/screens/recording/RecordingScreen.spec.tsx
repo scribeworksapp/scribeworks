@@ -5,7 +5,10 @@ import { createFakePipeline } from '../../core/pipeline/fakePipeline';
 import { createFakeRecordingsRepo } from '../../core/recordings/fakeRecordingsRepo';
 import type { NewRecording, RecordingsRepo } from '../../core/recordings/RecordingsRepo';
 import { ServicesProvider } from '../../services/ServicesProvider';
+import type { ModelStore } from '../../core/transcribe/ModelStore';
+import { createFakeModelStore } from '../../core/transcribe/fakeTranscribe';
 import { RecordingScreen } from './RecordingScreen';
+import { remainingLabel, seekFraction, whenLabel } from './segmentLogic';
 
 const mockBack = jest.fn();
 jest.mock('expo-router', () => ({
@@ -117,5 +120,70 @@ describe('recording', () => {
     await setup({ audioUri: null });
     expect(screen.getByText('Audio is on your server')).toBeOnTheScreen();
     expect(screen.queryByTestId('recording-player')).toBeNull();
+  });
+
+  it('recording: an existing row never shows the not-found text while it loads', async () => {
+    const repo: RecordingsRepo = createFakeRecordingsRepo();
+    await repo.add({ ...base });
+    await render(
+      <ServicesProvider overrides={{ repo, pipeline: createFakePipeline() }}>
+        <RecordingScreen />
+      </ServicesProvider>,
+    );
+    expect(screen.queryByText('This recording is not on the phone.')).toBeNull();
+    await screen.findByText(base.title);
+    expect(screen.queryByText('This recording is not on the phone.')).toBeNull();
+  });
+
+  it('recording: a row that is not there says so once the lookup returns', async () => {
+    const repo: RecordingsRepo = createFakeRecordingsRepo();
+    await render(
+      <ServicesProvider overrides={{ repo, pipeline: createFakePipeline() }}>
+        <RecordingScreen />
+      </ServicesProvider>,
+    );
+    expect(await screen.findByText('This recording is not on the phone.')).toBeOnTheScreen();
+  });
+
+  it('recording: a recording waiting for the model says so', async () => {
+    const repo: RecordingsRepo = createFakeRecordingsRepo();
+    await repo.add({ ...base });
+    await repo.update('rec-1', { stage: 'transcribing', progress: 0 });
+    const models: ModelStore = {
+      ...createFakeModelStore(),
+      state: () => ({ status: 'missing', progress: 0 }),
+    };
+    await render(
+      <ServicesProvider overrides={{ repo, pipeline: createFakePipeline(), models }}>
+        <RecordingScreen />
+      </ServicesProvider>,
+    );
+    expect(await screen.findByText('Waiting for model')).toBeOnTheScreen();
+    expect(screen.queryByText(/Transcribing/)).toBeNull();
+  });
+
+  it('recording: shows elapsed and remaining time', async () => {
+    await setup();
+    expect(screen.getAllByText('0:00').length).toBeGreaterThan(1);
+    expect(screen.getByText('-1:00')).toBeOnTheScreen();
+  });
+});
+
+describe('player and date helpers', () => {
+  it('maps a touch on the track to a fraction, clamped', () => {
+    expect(seekFraction(50, 200)).toBe(0.25);
+    expect(seekFraction(-5, 200)).toBe(0);
+    expect(seekFraction(300, 200)).toBe(1);
+    expect(seekFraction(10, 0)).toBe(0);
+  });
+
+  it('writes the time left', () => {
+    expect(remainingLabel(711_000, 2_538_000)).toBe('-30:27');
+  });
+
+  it('says Today for today and the weekday otherwise', () => {
+    const now = new Date(2026, 11, 5, 10, 48);
+    expect(whenLabel('2026-12-05T10:02:00+07:00', now)).toBe('Today 10:02');
+    expect(whenLabel('2026-12-01T12:44:00+07:00', now)).toBe('Tue 12:44');
   });
 });
