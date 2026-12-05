@@ -7,6 +7,8 @@ import type { ModelStore } from '../../core/transcribe/ModelStore';
 import { createFakeModelStore } from '../../core/transcribe/fakeTranscribe';
 import { createFakeDeviceSources } from '../../core/sources/fakeDeviceSources';
 import { checkBluetoothAccess, requestBluetoothAccess } from '../../plaud/ble/bluetoothAccess';
+import type { RecordingsApi } from '../../core/upload/RecordingsApi';
+import { createFakeRecordingsApi } from '../../core/upload/fakeUpload';
 import { ServicesProvider } from '../../services/ServicesProvider';
 import { RecordingsScreen } from './RecordingsScreen';
 
@@ -17,7 +19,13 @@ jest.mock('../../plaud/ble/bluetoothAccess', () => ({
 }));
 
 const mockPush = jest.fn();
-jest.mock('expo-router', () => ({ useRouter: () => ({ push: mockPush }) }));
+jest.mock('expo-router', () => {
+  const { useEffect } = jest.requireActual('react');
+  return {
+    useRouter: () => ({ push: mockPush }),
+    useFocusEffect: (effect: () => void | (() => void)) => useEffect(effect, [effect]),
+  };
+});
 
 const base: NewRecording = {
   sourceKind: 'plaud',
@@ -271,5 +279,46 @@ describe('home search', () => {
     expect(screen.getByText('Recordings')).toBeOnTheScreen();
     expect(screen.getByText('Design review')).toBeOnTheScreen();
     expect(screen.queryByTestId('search-input')).toBeNull();
+  });
+});
+
+describe('home shared chip', () => {
+  const renderWith = async (api: RecordingsApi) => {
+    const repo = createFakeRecordingsRepo();
+    await repo.add({ ...base, externalId: 'a', title: 'Mine' });
+    await render(
+      <ServicesProvider overrides={{ repo, api }}>
+        <RecordingsScreen now={noon} />
+      </ServicesProvider>,
+    );
+  };
+
+  it('has no Shared chip when nothing is shared', async () => {
+    const api = createFakeRecordingsApi();
+    const page = await api.listShared();
+    api.listShared = async () => ({
+      ...page,
+      rows: [],
+      counts: { ...page.counts, sharedWithMe: 0 },
+    });
+    await renderWith(api);
+
+    await screen.findByText('Mine');
+    expect(screen.queryByText(/^Shared/)).toBeNull();
+  });
+
+  it('lists others rows with owner and pill, and a row opens the shared recording', async () => {
+    await renderWith(createFakeRecordingsApi());
+
+    await fireEvent.press(await screen.findByText(/^Shared \d/));
+    expect(await screen.findByText('Mia Chen · 2 Dec 2026, 09:05 · 3:41')).toBeTruthy();
+    expect(screen.getByText('View')).toBeTruthy();
+    expect(
+      screen.getByText("Shared recordings play from the server. They aren't copied to this phone."),
+    ).toBeTruthy();
+    expect(screen.queryByText('Mine')).toBeNull();
+
+    await fireEvent.press(screen.getByTestId('shared-row-shared-1'));
+    expect(mockPush).toHaveBeenCalledWith('/shared-recording/shared-1');
   });
 });

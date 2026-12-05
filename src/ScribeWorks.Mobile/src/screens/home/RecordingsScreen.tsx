@@ -1,5 +1,5 @@
-import { useRouter } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { useCallback, useEffect, useState } from 'react';
 import { FlatList, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import type { NearbyDevice } from '../../core/devices/NearbyDevicesStore';
 import {
@@ -7,6 +7,7 @@ import {
   onBluetoothGranted,
   requestBluetoothAccess,
 } from '../../plaud/ble/bluetoothAccess';
+import type { SharedRecordingsPage } from '../../core/upload/RecordingsApi';
 import type { LocalRecording } from '../../core/recordings/types';
 import type { SourceKind } from '../../core/sources/types';
 import { useServices } from '../../services/ServicesProvider';
@@ -14,19 +15,38 @@ import { fonts, Icon, useTheme } from '../../theme';
 import { StatePill } from '../../theme/StatePill';
 import { screenTestIds } from '../screenTestIds';
 import { filterRecordings } from './filterRecordings';
-import { groupRows, rowMeta, sourceChips } from './recordingRows';
+import { groupRows, rowMeta, sharedMeta, sourceChips } from './recordingRows';
 
 // P2: every recording from every source in one list, with source chips and a device card while one is nearby (D8).
 export function RecordingsScreen({ now = () => new Date() }: { now?: () => Date }) {
   const { colors } = useTheme();
   const router = useRouter();
-  const { repo, nearbyDevices, deviceSources, models } = useServices();
+  const { repo, nearbyDevices, deviceSources, models, api } = useServices();
   const [, rerender] = useState(0);
   useEffect(() => models.subscribe(() => rerender((n) => n + 1)), [models]);
   // A recording can't be transcribed until the selected model is on the phone; its pill says so.
   const waitingForModel = models.state(models.selectedId()).status !== 'ready';
   const [all, setAll] = useState<LocalRecording[]>([]);
   const [filter, setFilter] = useState<SourceKind | null>(null);
+  // Recordings other people shared (D9) are read from the server on each focus and never enter the repo or pipeline.
+  const [shared, setShared] = useState<SharedRecordingsPage | null>(null);
+  const [showShared, setShowShared] = useState(false);
+  useFocusEffect(
+    useCallback(() => {
+      let live = true;
+      api
+        .listShared()
+        .then((page) => live && setShared(page))
+        // Offline or signed out: the chip stays as it was, and the session gate shows the sign-in messages.
+        .catch(() => undefined);
+      return () => {
+        live = false;
+      };
+    }, [api]),
+  );
+  const sharedRows = shared?.rows ?? [];
+  const sharedCount = shared?.counts.sharedWithMe ?? 0;
+  const sharedActive = showShared && sharedCount > 0;
   // Search is local: it filters the list by title, together with the source chip.
   const [searching, setSearching] = useState(false);
   const [query, setQuery] = useState('');
@@ -143,7 +163,7 @@ export function RecordingsScreen({ now = () => new Date() }: { now?: () => Date 
           )}
         </View>
       )}
-      {all.length > 0 && (
+      {(all.length > 0 || sharedCount > 0) && (
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
@@ -153,16 +173,30 @@ export function RecordingsScreen({ now = () => new Date() }: { now?: () => Date 
           <Chip
             label="All"
             count={all.length}
-            active={filter === null}
-            onPress={() => setFilter(null)}
+            active={filter === null && !sharedActive}
+            onPress={() => {
+              setFilter(null);
+              setShowShared(false);
+            }}
           />
+          {sharedCount > 0 && (
+            <Chip
+              label="Shared"
+              count={sharedCount}
+              active={sharedActive}
+              onPress={() => setShowShared(true)}
+            />
+          )}
           {chips.map((chip) => (
             <Chip
               key={chip.kind}
               label={chip.name}
               count={chip.count}
-              active={filter === chip.kind}
-              onPress={() => setFilter(chip.kind)}
+              active={filter === chip.kind && !sharedActive}
+              onPress={() => {
+                setFilter(chip.kind);
+                setShowShared(false);
+              }}
             />
           ))}
         </ScrollView>
@@ -210,7 +244,62 @@ export function RecordingsScreen({ now = () => new Date() }: { now?: () => Date 
           </View>
         </Pressable>
       ))}
-      {all.length === 0 ? (
+      {sharedActive ? (
+        <ScrollView contentContainerStyle={styles.groups} testID="shared-list">
+          <View style={styles.group}>
+            <Text style={[styles.groupLabel, { color: colors.inkMuted }]}>SHARED WITH ME</Text>
+            <View
+              style={[
+                styles.groupCard,
+                { backgroundColor: colors.panel, borderColor: colors.edge },
+              ]}
+            >
+              {sharedRows.map((item, i) => (
+                <Pressable
+                  key={item.id}
+                  testID={`shared-row-${item.id}`}
+                  accessibilityRole="button"
+                  onPress={() => router.push(`/shared-recording/${item.id}`)}
+                  style={[styles.row, i > 0 && { borderTopWidth: 1, borderTopColor: colors.edge }]}
+                >
+                  <View style={styles.rowTop}>
+                    <Text
+                      style={[styles.title, styles.rowTitle, { color: colors.ink }]}
+                      numberOfLines={1}
+                    >
+                      {item.title}
+                    </Text>
+                    <View style={[styles.accessPill, { borderColor: colors.edgeStrong }]}>
+                      <Text
+                        style={{ color: colors.inkMuted, fontFamily: fonts.bold, fontSize: 13 }}
+                      >
+                        {item.access === 'link' ? 'Link' : 'View'}
+                      </Text>
+                    </View>
+                  </View>
+                  <View style={styles.owner}>
+                    <View style={[styles.avatar, { borderColor: colors.edgeStrong }]}>
+                      <Text
+                        style={{ color: colors.inkMuted, fontFamily: fonts.bold, fontSize: 12 }}
+                      >
+                        {item.ownerName.slice(0, 1).toUpperCase()}
+                      </Text>
+                    </View>
+                    <Text style={{ color: colors.inkMuted, fontFamily: fonts.regular }}>
+                      {sharedMeta(item)}
+                    </Text>
+                  </View>
+                </Pressable>
+              ))}
+            </View>
+            <Text
+              style={{ color: colors.inkMuted, fontFamily: fonts.regular, paddingHorizontal: 4 }}
+            >
+              Shared recordings play from the server. They aren't copied to this phone.
+            </Text>
+          </View>
+        </ScrollView>
+      ) : all.length === 0 ? (
         <View style={styles.empty} testID="home-empty">
           <Text style={[styles.title, { color: colors.ink }]}>No recordings yet</Text>
           <Text style={{ color: colors.inkMuted, fontFamily: fonts.regular }}>
@@ -411,6 +500,16 @@ const styles = StyleSheet.create({
   row: { padding: 14, gap: 6 },
   rowTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   // The title takes the shrink (it truncates); the pill keeps its full width.
+  accessPill: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 2.5 },
+  owner: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  avatar: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   rowTitle: { flex: 1, flexShrink: 1, minWidth: 0 },
   bar: { height: 6, borderRadius: 3, overflow: 'hidden' },
   barFill: { height: 6, borderRadius: 3 },
