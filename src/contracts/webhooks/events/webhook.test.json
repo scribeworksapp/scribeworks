@@ -1,0 +1,29 @@
+{
+  "type": "transcript.ready",
+  "id": "evt_01JEXK4T9W8K3N2QF",
+  "occurred_at": "2026-12-04T10:53:09Z",
+  "webhook": {
+    "id": "wh_7Hc2Lq",
+    "scope": "user"
+  },
+  "recording": {
+    "id": "0193c7a1-0000-7000-8000-000000000001",
+    "title": "Test recording",
+    "recorded_at": "2026-12-04T10:00:00Z",
+    "duration_s": 60,
+    "source": "Phone mic",
+    "owner": {
+      "id": "0193c79e-2a11-7c05-8f31-4b7d9e6a1c22",
+      "name": "Priya Raman"
+    },
+    "url": "https://scribe.example.com/recordings/0193c7a1-0000-7000-8000-000000000001"
+  },
+  "transcript": {
+    "id": "0193c7a1-0000-7000-8000-000000000002",
+    "language": "en",
+    "words": 120,
+    "fetch_url": "https://scribe.example.com/api/hooks/fetch/CfDJ8Tt1z4eSt7kQw2rUa5mXb8c",
+    "fetch_expires_at": "2026-12-05T10:53:09Z"
+  },
+  "test": true
+}

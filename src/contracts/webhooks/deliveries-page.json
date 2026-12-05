@@ -1,0 +1,118 @@
+{
+  "webhook": {
+    "id": "wh_n8Q4tz",
+    "name": "My n8n flow",
+    "isServer": false,
+    "status": {
+      "kind": "failing",
+      "label": "Failing"
+    },
+    "deliveriesCount": 48
+  },
+  "banner": {
+    "title": "The last 3 tries got 502 Bad Gateway",
+    "text": "ScribeWorks retries after 1 minute, 1 hour and 6 hours. If 10 deliveries in a row fail, it turns this webhook off and tells you.",
+    "canRetryNow": true
+  },
+  "counts": {
+    "all": 48,
+    "failed": 1,
+    "retrying": 2,
+    "skipped": 1
+  },
+  "events": [
+    "recording.uploaded",
+    "transcript.ready",
+    "recording.deleted",
+    "webhook.test"
+  ],
+  "retentionLabel": "Deliveries are kept for 30 days",
+  "rows": [
+    {
+      "id": "msg_5Fk8Rt2Yw9Lq3Xz1",
+      "timeLabel": "5 Dec 2026, 10:38:41 UTC",
+      "event": "recording.uploaded",
+      "recordingTitle": "Voice note: offsite ideas",
+      "httpLabel": "502",
+      "durationLabel": "0.4 s",
+      "triesLabel": "3 of 4",
+      "status": {
+        "kind": "retrying",
+        "label": "Retrying at 17:39 UTC"
+      },
+      "canRedeliver": true
+    },
+    {
+      "id": "msg_2Q9xV7kRZ4mN8pT1",
+      "timeLabel": "4 Dec 2026, 10:53:09 UTC",
+      "event": "transcript.ready",
+      "recordingTitle": "Weekly team sync",
+      "httpLabel": "200",
+      "durationLabel": "284 ms",
+      "triesLabel": "1",
+      "status": {
+        "kind": "delivered",
+        "label": "Delivered"
+      },
+      "canRedeliver": true
+    },
+    {
+      "id": "msg_9Hn4Bc6Td1Ve7Ky3",
+      "timeLabel": "3 Dec 2026, 17:52:30 UTC",
+      "event": "recording.uploaded",
+      "recordingTitle": "1:1 with Sam",
+      "httpLabel": "–",
+      "durationLabel": "–",
+      "triesLabel": "0",
+      "status": {
+        "kind": "skipped",
+        "label": "Skipped · opted out"
+      },
+      "canRedeliver": false
+    },
+    {
+      "id": "msg_3Zq7Lm0Wp5Rs8Xa2",
+      "timeLabel": "3 Dec 2026, 09:31:44 UTC",
+      "event": "recording.uploaded",
+      "recordingTitle": "Candidate interview, frontend",
+      "httpLabel": "timeout",
+      "durationLabel": "10.0 s",
+      "triesLabel": "4 of 4",
+      "status": {
+        "kind": "failed",
+        "label": "Failed"
+      },
+      "canRedeliver": true
+    },
+    {
+      "id": "msg_7Tc1Nd4Ye9Kf2Vb6",
+      "timeLabel": "2 Dec 2026, 14:10:03 UTC",
+      "event": "webhook.test",
+      "recordingTitle": "Test recording",
+      "httpLabel": "200",
+      "durationLabel": "77 ms",
+      "triesLabel": "1",
+      "status": {
+        "kind": "test",
+        "label": "Test · delivered"
+      },
+      "canRedeliver": true
+    },
+    {
+      "id": "msg_4Bv8Qj3Ux0Mh5Gr1",
+      "timeLabel": "5 Dec 2026, 10:41:07 UTC",
+      "event": "transcript.ready",
+      "recordingTitle": "Voice note: offsite ideas",
+      "httpLabel": "–",
+      "durationLabel": "–",
+      "triesLabel": "1",
+      "status": {
+        "kind": "sending",
+        "label": "Sending"
+      },
+      "canRedeliver": false
+    }
+  ],
+  "shownLabel": "Showing 6 of 48",
+  "next": "msg_4Bv8Qj3Ux0Mh5Gr1"
+}
