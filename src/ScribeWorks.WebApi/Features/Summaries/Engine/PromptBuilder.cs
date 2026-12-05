@@ -89,9 +89,11 @@ public static class PromptBuilder
     {
         system.Append("Format rules:\n");
         system.Append("- Use only the headings above. Under the first heading write a short paragraph; under the others write bullets.\n");
-        system.Append("- Every bullet is \"- text [mm:ss]\" (or [h:mm:ss] past an hour). The time is the start time of the line it came from, copied from the times given. Never invent a time.\n");
-        system.Append("- For action items write \"- **Owner:** text [mm:ss]\" only when someone was named as the owner; otherwise write \"- **No owner said:** text [mm:ss]\".\n");
-        system.Append("- Write in ").Append(LanguagePhrase(transcript.Language)).Append(". Reply with the Markdown only.\n");
+        system.Append("- Write every bullet in your own words, shorter than the transcript lines it covers. Never copy a transcript line.\n");
+        system.Append("- Every bullet in every section (Key points and Decisions too, not only the last section) ends with a time in square brackets, like \"- <the point, in your own words> [04:35]\" (or [1:04:35] past an hour). The time is the start time of the line it came from, copied from the times given. Never invent a time, and never leave one out.\n");
+        system.Append("- Only under a heading called Action items: write \"- **Owner:** text [mm:ss]\" when someone was named as the owner, otherwise \"- **No owner said:** text [mm:ss]\". Every other section has plain bullets, with no owner.\n");
+        system.Append("- Say only what the transcript says, and don't repeat a point under two headings. Don't add dates, days or reasons that weren't said.\n");
+        system.Append("- Write in ").Append(LanguagePhrase(transcript.Language)).Append(": every word of the summary, every bullet included, with the headings' wording the only exception. Reply with the Markdown only.\n");
     }
 
     private static string TranscriptUser(TranscriptInput transcript, TranscriptPart part, int total)
@@ -104,6 +106,7 @@ public static class PromptBuilder
         }
 
         user.Append("\nTranscript, one \"[time] text\" line per segment:\n").Append(part.Text);
+        user.Append("\n\nNow write it in ").Append(LanguagePhrase(transcript.Language)).Append(": own words, and a [time] at the end of every bullet.");
         return user.ToString();
     }
 }
