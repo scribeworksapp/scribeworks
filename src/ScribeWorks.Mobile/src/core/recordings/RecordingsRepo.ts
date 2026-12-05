@@ -1,0 +1,36 @@
+import type { SourceKind } from '../sources/types';
+import type { LocalRecording, PipelineStage, Segment } from './types';
+
+export interface NewRecording {
+  sourceKind: SourceKind;
+  sourceName: string;
+  externalId: string;
+  title: string;
+  recordedAt: string;
+  durationMs: number;
+  audioUri: string | null;
+  mimeType: string;
+  // Defaults to 'queued'; a source still copying from a device adds 'copying'.
+  stage?: PipelineStage;
+}
+
+export type RecordingPatch = Partial<
+  Omit<LocalRecording, 'id' | 'sourceKind' | 'externalId' | 'createdAt'>
+>;
+
+export interface RecordingsRepo {
+  // Idempotent on sourceKind + externalId, deleted rows included (a deleted recording stays deleted).
+  add(input: NewRecording): Promise<{ recording: LocalRecording; created: boolean }>;
+  // Newest recordedAt first, without deleted rows.
+  list(filter?: { sourceKind?: SourceKind }): Promise<LocalRecording[]>;
+  // Deleted rows included, so a stage can still see what it holds.
+  get(id: string): Promise<LocalRecording | undefined>;
+  segments(id: string): Promise<Segment[]>;
+  appendSegments(id: string, segments: Segment[]): Promise<void>;
+  clearSegments(id: string): Promise<void>;
+  update(id: string, patch: RecordingPatch): Promise<LocalRecording>;
+  // Title of 1-200 characters after trimming; otherwise throws.
+  rename(id: string, title: string): Promise<LocalRecording>;
+  softDelete(id: string): Promise<void>;
+  subscribe(listener: () => void): () => void;
+}

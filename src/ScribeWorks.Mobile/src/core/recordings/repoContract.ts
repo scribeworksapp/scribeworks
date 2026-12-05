@@ -1,0 +1,120 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import type { NewRecording, RecordingsRepo } from './RecordingsRepo';
+
+function input(over: Partial<NewRecording> = {}): NewRecording {
+  return {
+    sourceKind: 'plaud',
+    sourceName: 'Plaud',
+    externalId: 'ext-1',
+    title: 'Plaud · 5 Dec 07:15',
+    recordedAt: '2026-12-05T07:15:00+07:00',
+    durationMs: 60_000,
+    audioUri: 'file:///a.ogg',
+    mimeType: 'audio/ogg',
+    ...over,
+  };
+}
+
+// The suite every RecordingsRepo implementation passes.
+export function describeRecordingsRepoContract(
+  makeRepo: () => RecordingsRepo | Promise<RecordingsRepo>,
+) {
+  describe('RecordingsRepo contract', () => {
+    let repo: RecordingsRepo;
+    beforeEach(async () => {
+      repo = await makeRepo();
+    });
+
+    it('add is idempotent on source kind and external id', async () => {
+      const first = await repo.add(input());
+      const second = await repo.add(input({ title: 'other' }));
+
+      expect(first.created).toBe(true);
+      expect(second.created).toBe(false);
+      expect(second.recording.id).toBe(first.recording.id);
+      expect(second.recording.title).toBe('Plaud · 5 Dec 07:15');
+      expect((await repo.add(input({ sourceKind: 'file' }))).created).toBe(true);
+    });
+
+    it('add starts queued with no progress and not uploaded', async () => {
+      const { recording } = await repo.add(input());
+
+      expect(recording).toMatchObject({ stage: 'queued', progress: 0, audioUploaded: false });
+    });
+
+    it('list is newest recordedAt first and filters by source', async () => {
+      await repo.add(input({ externalId: 'a', recordedAt: '2026-12-01T08:00:00+07:00' }));
+      await repo.add(input({ externalId: 'b', recordedAt: '2026-12-03T08:00:00+07:00' }));
+      await repo.add(
+        input({ externalId: 'c', sourceKind: 'mic', recordedAt: '2026-12-02T08:00:00+07:00' }),
+      );
+
+      expect((await repo.list()).map((r) => r.externalId)).toEqual(['b', 'c', 'a']);
+      expect((await repo.list({ sourceKind: 'plaud' })).map((r) => r.externalId)).toEqual([
+        'b',
+        'a',
+      ]);
+      expect(await repo.list({ sourceKind: 'file' })).toEqual([]);
+    });
+
+    it('soft delete hides the row from list and keeps it from coming back', async () => {
+      const { recording } = await repo.add(input());
+      await repo.softDelete(recording.id);
+
+      expect(await repo.list()).toEqual([]);
+      expect((await repo.get(recording.id))?.deletedAt).toBeDefined();
+      const again = await repo.add(input());
+      expect(again.created).toBe(false);
+      expect(await repo.list()).toEqual([]);
+    });
+
+    it('appendSegments keeps order and clearSegments empties', async () => {
+      const { recording } = await repo.add(input());
+      await repo.appendSegments(recording.id, [{ startMs: 0, endMs: 1000, text: 'one' }]);
+      await repo.appendSegments(recording.id, [
+        { startMs: 1000, endMs: 2000, text: 'two' },
+        { startMs: 2000, endMs: 3000, text: 'three' },
+      ]);
+
+      expect((await repo.segments(recording.id)).map((s) => s.text)).toEqual([
+        'one',
+        'two',
+        'three',
+      ]);
+      await repo.clearSegments(recording.id);
+      expect(await repo.segments(recording.id)).toEqual([]);
+    });
+
+    it('update patches the row', async () => {
+      const { recording } = await repo.add(input());
+      const updated = await repo.update(recording.id, { stage: 'transcribing', progress: 0.5 });
+
+      expect(updated).toMatchObject({ stage: 'transcribing', progress: 0.5, id: recording.id });
+      expect(await repo.get(recording.id)).toEqual(updated);
+    });
+
+    it('rename accepts 1 to 200 characters and rejects the rest', async () => {
+      const { recording } = await repo.add(input());
+
+      expect((await repo.rename(recording.id, 'x')).title).toBe('x');
+      expect((await repo.rename(recording.id, 'y'.repeat(200))).title).toHaveLength(200);
+      await expect(repo.rename(recording.id, '')).rejects.toThrow();
+      await expect(repo.rename(recording.id, '   ')).rejects.toThrow();
+      await expect(repo.rename(recording.id, 'z'.repeat(201))).rejects.toThrow();
+      expect((await repo.get(recording.id))?.title).toHaveLength(200);
+    });
+
+    it('subscribe notifies on every change until unsubscribed', async () => {
+      let calls = 0;
+      const unsubscribe = repo.subscribe(() => calls++);
+      const { recording } = await repo.add(input());
+      await repo.update(recording.id, { progress: 0.1 });
+      await repo.softDelete(recording.id);
+
+      expect(calls).toBe(3);
+      unsubscribe();
+      await repo.add(input({ externalId: 'other' }));
+      expect(calls).toBe(3);
+    });
+  });
+}
