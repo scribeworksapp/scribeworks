@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Net.Http.Headers;
 using ScribeWorks.WebApi.Data;
 using ScribeWorks.WebApi.Features.Events;
+using ScribeWorks.WebApi.Features.Live;
 using ScribeWorks.WebApi.Features.Recordings.Contracts;
 using ScribeWorks.WebApi.Features.Recordings.Data;
 using ScribeWorks.WebApi.Infrastructure;
@@ -29,7 +30,8 @@ public interface IRecordingService
 }
 
 [RegisterPerRequest(For = typeof(IRecordingService))]
-public class RecordingService(AppDbContext db, ICurrentUser currentUser, IBlobStore blobs, TimeProvider clock, IRecordingEvents events) : IRecordingService
+public class RecordingService(AppDbContext db, ICurrentUser currentUser, IBlobStore blobs, TimeProvider clock, IRecordingEvents events, ILiveEvents live, ILogger<RecordingService> logger)
+    : IRecordingService
 {
     private static readonly string[] AudioTypes = ["audio/mp4", "audio/ogg", "audio/mpeg", "audio/wav"];
 
@@ -131,6 +133,7 @@ public class RecordingService(AppDbContext db, ICurrentUser currentUser, IBlobSt
         var recording = await FindAsync(id);
         recording.Title = TrimmedTitle(title);
         await db.SaveChangesAsync();
+        await SendLiveAsync(recording.UserId, new RecordingChanged(recording.Id));
         return await PageOfAsync(recording);
     }
 
@@ -145,6 +148,20 @@ public class RecordingService(AppDbContext db, ICurrentUser currentUser, IBlobSt
         var contentType = recording.AudioContentType!;
         var downloadName = download ? $"{recording.Title}.{RecordingLabels.Extension(contentType)}" : null;
         return new AudioFile(blobs.PathOf(recording.AudioBlobKey), contentType, downloadName);
+    }
+
+    // Open screens re-read on a live event; one that misses it reads fresh on its next load, so a send that fails is logged
+    // and the change still succeeds.
+    private async Task SendLiveAsync(Guid ownerId, LiveEvent e)
+    {
+        try
+        {
+            await live.ToPersonAsync(ownerId, e);
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Could not send live event {LiveEvent} for recording owner {UserId}", e.GetType().Name, ownerId);
+        }
     }
 
     private Guid UserId => currentUser.Id ?? throw new InvalidOperationException("A recording is always reached by a signed-in person.");

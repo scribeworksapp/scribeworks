@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using ScribeWorks.WebApi.Data;
 using ScribeWorks.WebApi.Features.DeviceSessions.Data;
 using ScribeWorks.WebApi.Features.DeviceSessions.Views;
+using ScribeWorks.WebApi.Features.Live;
 using ScribeWorks.WebApi.Features.Live.Access;
 
 namespace ScribeWorks.WebApi.Features.DeviceSessions;
@@ -43,7 +44,8 @@ public interface IDeviceSessions
 }
 
 [RegisterPerRequest(For = typeof(IDeviceSessions))]
-public sealed class DeviceSessions(AppDbContext db, TimeProvider clock, DeviceConnections connections) : IDeviceSessions
+public sealed class DeviceSessions(AppDbContext db, TimeProvider clock, DeviceConnections connections, ILiveEvents live, ILogger<DeviceSessions> logger)
+    : IDeviceSessions
 {
     public static readonly TimeSpan LIFETIME = TimeSpan.FromDays(90);
 
@@ -67,6 +69,7 @@ public sealed class DeviceSessions(AppDbContext db, TimeProvider clock, DeviceCo
         };
         db.DeviceSessions.Add(session);
         await db.SaveChangesAsync();
+        await SendDevicesChangedAsync(userId);
         return (session, secret);
     }
 
@@ -103,6 +106,8 @@ public sealed class DeviceSessions(AppDbContext db, TimeProvider clock, DeviceCo
             return false;
         }
         connections.AbortSession(sessionId);
+        var userId = await db.DeviceSessions.AsNoTracking().Where(s => s.Id == sessionId).Select(s => s.UserId).SingleAsync();
+        await SendDevicesChangedAsync(userId);
         return true;
     }
 
@@ -147,5 +152,19 @@ public sealed class DeviceSessions(AppDbContext db, TimeProvider clock, DeviceCo
         return now - row.CreatedAt > CODE_LIFETIME || !DeviceSecrets.ChallengeMatches(verifier, row.Challenge)
             ? null
             : (row.UserId, row.DeviceName);
+    }
+
+    // The person's open screens re-read their devices. One that misses it reads fresh on its next load, so a send that fails
+    // is logged and the change still succeeds.
+    private async Task SendDevicesChangedAsync(Guid userId)
+    {
+        try
+        {
+            await live.ToPersonAsync(userId, new DevicesChanged());
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Could not send live event {LiveEvent} to {UserId}", nameof(DevicesChanged), userId);
+        }
     }
 }

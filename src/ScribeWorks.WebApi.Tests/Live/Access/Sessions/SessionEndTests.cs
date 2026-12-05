@@ -54,6 +54,8 @@ public sealed class SessionEndTests(HttpTransportType transport) : LiveSessionsF
         (await person.DeleteAsync($"/api/auth/device-sessions/{SessionIdOf(ended)}")).StatusCode.ShouldBe(HttpStatusCode.NoContent);
 
         await endedPhone.ClosedAsync();
+        // The person's devices changed, so the kept phone hears that first (contract L1).
+        (await keptPhone.NextAsync()).GetProperty("type").GetString().ShouldBe("devicesChanged");
         await ShouldStillReceiveAsync(keptPhone, email);
     }
 
