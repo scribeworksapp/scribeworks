@@ -1,7 +1,10 @@
 import type { Stage } from '../core/pipeline/Pipeline';
-import { createFakeTranscribeStage } from '../core/pipeline/fakeStages';
+import {
+  createTranscribeStage as createStage,
+  type TranscribeStageDeps,
+} from '../transcribe/transcribeStage';
 
-// TODO: replace with the stage that decodes and transcribes on the phone
-export function createTranscribeStage(): Stage {
-  return createFakeTranscribeStage();
+// The stage shares the app's decoder, model store and power policy, so it takes them from createServices.
+export function createTranscribeStage(deps: TranscribeStageDeps): Stage {
+  return createStage(deps);
 }

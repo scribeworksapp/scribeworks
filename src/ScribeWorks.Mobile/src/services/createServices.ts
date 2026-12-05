@@ -20,16 +20,20 @@ export function createServices(): Services {
   const session = createSession();
   const api = createApi(session);
   const uploadSettings = createUploadSettings();
-  const transcribeStage = createTranscribeStage();
+  const transcriber = createTranscriber();
+  const decoder = createDecoder();
+  const power = createPower();
+  const models = createModels();
+  const transcribeStage = createTranscribeStage({ transcriber, decoder, models, power });
   const uploadStage = createUploadStage(api, uploadSettings);
   return {
     repo: createRepo(),
     api,
     session,
-    transcriber: createTranscriber(),
-    decoder: createDecoder(),
-    power: createPower(),
-    models: createModels(),
+    transcriber,
+    decoder,
+    power,
+    models,
     uploadSettings,
     nearbyDevices: createNearbyDevices(),
     deviceSources: createDeviceSources(),
