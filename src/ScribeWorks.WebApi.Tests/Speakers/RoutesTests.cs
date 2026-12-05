@@ -124,7 +124,9 @@ public class RoutesTests : SpeakerJobsFixture
         var id = await CreateAsync(Client, NewRequest($"routes-shape-{route.Name}"));
         await PutAudioAsync(Client, id, new byte[2048]);
         await WaitUntilIdleAsync(id);
-        using var request = route.Request(id, SomeSpeaker, route.Body);
+        await SeedSpeakersAsync(id, (1, null, [0]));
+        var speaker = (await ReadSpeakersAsync(id)).Speakers.Single().Id;
+        using var request = route.Request(id, speaker, route.Body);
 
         var response = await Client.SendAsync(request);
 
@@ -135,7 +137,15 @@ public class RoutesTests : SpeakerJobsFixture
     [Test]
     public async Task SpeakerNames_ShouldMatchTheGoldenShape()
     {
-        var response = await Client.GetAsync("/api/speaker-names?q=le");
+        using var me = ClientFor(await TestUsers.ApprovedAsync("speakers-routes-names@example.test"));
+        string[] used = [.. Enumerable.Repeat("Lena Fischer", 6), .. Enumerable.Repeat("Mara Okafor", 4), "Dev Patel"];
+        for (var i = 0; i < used.Length; i++)
+        {
+            var id = await CreateAsync(me, NewRequest($"routes-names-{i}"));
+            await SeedSpeakersAsync(id, (1, used[i], [0]));
+        }
+
+        var response = await me.GetAsync("/api/speaker-names");
 
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
         ContractShape.AssertMatches(await JsonOf(response), "speakers/speaker-names.json");

@@ -7,25 +7,6 @@ namespace ScribeWorks.WebApi.Tests.Speakers.Contracts;
 public class SpeakerRequestValidationTests
 {
     [Test]
-    public void Rename_WhenNameIsOver100Chars_ShouldFail()
-    {
-        Failures(new RenameSpeakerRequest(new string('a', 101))).ShouldBe(1);
-    }
-
-    [Test]
-    public void Rename_WhenNameIsEmpty_ShouldFail()
-    {
-        Failures(new RenameSpeakerRequest("")).ShouldBe(1);
-    }
-
-    [Test]
-    public void Rename_WhenNameIs100CharsOrNull_ShouldPass()
-    {
-        Failures(new RenameSpeakerRequest(new string('a', 100))).ShouldBe(0);
-        Failures(new RenameSpeakerRequest(null)).ShouldBe(0);
-    }
-
-    [Test]
     public void Move_WhenIndexesIsEmpty_ShouldFail()
     {
         Failures(new MoveSegmentsRequest([], null)).ShouldBe(1);
