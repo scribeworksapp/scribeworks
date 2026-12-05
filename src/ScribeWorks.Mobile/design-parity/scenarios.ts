@@ -252,6 +252,20 @@ async function pickFoundDevice(): Promise<void> {
   await frame();
 }
 
+// Opens P2's search and types a query.
+async function searchForCall(): Promise<void> {
+  const frame = () => new Promise((resolve) => setTimeout(resolve, 30));
+  await frame();
+  document.querySelector<HTMLElement>('[data-testid="search-open"]')?.click();
+  await frame();
+  const input = document.querySelector<HTMLInputElement>('[data-testid="search-input"]');
+  if (!input) return;
+  const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!;
+  setValue.call(input, 'call');
+  input.dispatchEvent(new Event('input', { bubbles: true }));
+  await frame();
+}
+
 const item = (
   externalId: string,
   recordedAt: string,
@@ -306,6 +320,13 @@ export const scenarios: Record<(typeof screenNames)[number], Scenario> = {
     Screen: () =>
       createElement(RecordingsScreen, { now: () => new Date(`${mockupsDay}T10:48:00+07:00`) }),
     seed: seedHome,
+  },
+  // The search field open with a query, together with the All chip.
+  'p2-recordings-search': {
+    Screen: () =>
+      createElement(RecordingsScreen, { now: () => new Date(`${mockupsDay}T10:48:00+07:00`) }),
+    seed: seedHome,
+    after: searchForCall,
   },
   'p3-record': { Screen: () => createElement(RecordScreen, { now: recordNow }), after: driveMeter },
   'p4-recording': {

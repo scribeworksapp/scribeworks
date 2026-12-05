@@ -206,3 +206,70 @@ describe('home', () => {
     expect(screen.getByText('Plaud · 07:15 · 18:04')).toBeOnTheScreen();
   });
 });
+
+describe('home search', () => {
+  async function seeded() {
+    const repo = createFakeRecordingsRepo();
+    await repo.add({ ...base, externalId: 'a', title: 'Design review' });
+    await repo.add({
+      ...base,
+      externalId: 'b',
+      title: 'Voice note',
+      sourceKind: 'mic',
+      sourceName: 'Phone mic',
+    });
+    await repo.add({ ...base, externalId: 'c', title: 'Plaud design sync' });
+    await renderHome(repo);
+    await screen.findByText('Design review');
+  }
+
+  it('filters by title as you type, ignoring case', async () => {
+    await seeded();
+    await fireEvent.press(screen.getByTestId('search-open'));
+    await fireEvent.changeText(screen.getByTestId('search-input'), 'DESIGN');
+
+    expect(screen.getByText('Design review')).toBeOnTheScreen();
+    expect(screen.getByText('Plaud design sync')).toBeOnTheScreen();
+    expect(screen.queryByText('Voice note')).toBeNull();
+  });
+
+  it('works together with the active source chip', async () => {
+    await seeded();
+    await fireEvent.press(screen.getByText('Phone mic 1'));
+    await fireEvent.press(screen.getByTestId('search-open'));
+    await fireEvent.changeText(screen.getByTestId('search-input'), 'design');
+
+    expect(screen.getByText('No recordings match')).toBeOnTheScreen();
+    await fireEvent.changeText(screen.getByTestId('search-input'), 'voice');
+    expect(screen.getByText('Voice note')).toBeOnTheScreen();
+  });
+
+  it('shows the empty-result state when nothing matches', async () => {
+    await seeded();
+    await fireEvent.press(screen.getByTestId('search-open'));
+    await fireEvent.changeText(screen.getByTestId('search-input'), 'zzz');
+
+    expect(screen.getByTestId('home-no-match')).toBeOnTheScreen();
+  });
+
+  it('clears the query with the clear button and restores the list', async () => {
+    await seeded();
+    await fireEvent.press(screen.getByTestId('search-open'));
+    await fireEvent.changeText(screen.getByTestId('search-input'), 'voice');
+    await fireEvent.press(screen.getByTestId('search-clear'));
+
+    expect(screen.getByText('Design review')).toBeOnTheScreen();
+    expect(screen.getByText('Voice note')).toBeOnTheScreen();
+  });
+
+  it('closing search restores the list and the heading', async () => {
+    await seeded();
+    await fireEvent.press(screen.getByTestId('search-open'));
+    await fireEvent.changeText(screen.getByTestId('search-input'), 'voice');
+    await fireEvent.press(screen.getByTestId('search-close'));
+
+    expect(screen.getByText('Recordings')).toBeOnTheScreen();
+    expect(screen.getByText('Design review')).toBeOnTheScreen();
+    expect(screen.queryByTestId('search-input')).toBeNull();
+  });
+});
