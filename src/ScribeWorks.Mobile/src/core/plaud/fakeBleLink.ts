@@ -34,5 +34,6 @@ export function createFakePlaudKeys(): PlaudKeys {
     serial: 'FAKE-0001',
     snSignature: 'fake-signature',
     accountPrivateKeyPem: 'fake-private-key',
+    bindToken: 'fake-user'.padEnd(32, '0'),
   };
 }
