@@ -1,7 +1,11 @@
 using Agoda.IoC.Core;
+using Microsoft.EntityFrameworkCore;
+using ScribeWorks.WebApi.Data;
+using ScribeWorks.WebApi.Features.Recordings;
 using ScribeWorks.WebApi.Features.Recordings.Data;
 using ScribeWorks.WebApi.Features.Speakers.Contracts;
 using ScribeWorks.WebApi.Features.Speakers.Data;
+using ScribeWorks.WebApi.Infrastructure.Identity;
 
 namespace ScribeWorks.WebApi.Features.Speakers;
 
@@ -12,41 +16,33 @@ public interface ISpeakersView
     Task<SpeakersResult> BuildAsync(Recording recording, IReadOnlyList<RecordingSegment> segments);
 }
 
-// S1135 flags the marker as an error; it stays until the real class replaces this one.
-#pragma warning disable S1135
 [RegisterPerRequest(For = typeof(ISpeakersView))]
-public class SpeakersViewBuilder : ISpeakersView
+public class SpeakersViewBuilder(AppDbContext db, ICurrentUser currentUser) : ISpeakersView
 {
-    public Task<SpeakersResult> BuildAsync(Recording recording, IReadOnlyList<RecordingSegment> segments)
+    public async Task<SpeakersResult> BuildAsync(Recording recording, IReadOnlyList<RecordingSegment> segments)
     {
-        // TODO: fill the labels, rows, timeline and each segment's speaker.
+        var speakers = await db.Speakers.AsNoTracking().Where(s => s.RecordingId == recording.Id).ToDictionaryAsync(s => s.Id);
+        var speakerOfSegment = segments.ToDictionary(s => s.Index, s => EffectiveSpeakers.Of(s, speakers));
+        var myName = await MyNameAsync();
+        var rows = SpeakerRows.Build(segments, speakerOfSegment, speakers, myName);
+        var state = SpeakerStateLabels.StateOf(recording);
+        var isDone = recording.SpeakersState == SpeakersState.Done;
         var view = new SpeakersView(
-            StateOf(recording),
+            state,
             recording.SpeakersState is SpeakersState.Queued or SpeakersState.Running ? recording.SpeakersProgress : null,
-            StatusLabelOf(recording),
-            null,
-            null,
-            null,
-            null,
-            null,
-            [],
-            []);
-        return Task.FromResult(new SpeakersResult(view, new Dictionary<int, Guid?>()));
+            SpeakerStateLabels.StatusOf(recording, state),
+            SpeakerStateLabels.ErrorOf(recording),
+            isDone && recording.SpeakersFoundAt is { } found
+                ? $"{RecordingLabels.Moment(found, recording.RecordedOffset)} · on server"
+                : null,
+            isDone ? recording.SpeakersEngine : null,
+            SpeakerStateLabels.FixesOf(rows, segments),
+            SpeakerStateLabels.ShortOf(rows),
+            rows,
+            SpeakerTimeline.Build(segments, speakerOfSegment));
+        return new SpeakersResult(view, speakerOfSegment);
     }
-#pragma warning restore S1135
 
-    private static string StateOf(Recording r) => r.AudioBlobKey == null
-        ? "needs_audio"
-        : r.SpeakersState switch
-        {
-            SpeakersState.Queued => "queued",
-            SpeakersState.Running => "running",
-            SpeakersState.Done => "done",
-            SpeakersState.Failed => "failed",
-            _ => "none",
-        };
-
-    private static string? StatusLabelOf(Recording r) => r.AudioBlobKey == null
-        ? $"This recording's audio stayed on {r.PhoneName ?? "the phone"}. Open it on the phone and choose \"Upload audio for this one\"."
-        : null;
+    private async Task<string?> MyNameAsync()
+        => currentUser.Id is { } id ? await db.Users.AsNoTracking().Where(u => u.Id == id).Select(u => u.Name).SingleOrDefaultAsync() : null;
 }
