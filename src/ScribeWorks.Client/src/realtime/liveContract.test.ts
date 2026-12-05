@@ -35,7 +35,8 @@ describe('liveContract', () => {
       expect(sample, name).toBeDefined();
       expect(`${String(event.type)}.json`, name).toBe(name);
       expect(Object.keys(event).sort(), name).toEqual(Object.keys(sample).sort());
-      for (const key of Object.keys(sample)) expect(typeof event[key], `${name} ${key}`).toBe('string');
+      for (const key of Object.keys(sample))
+        expect(typeof event[key], `${name} ${key}`).toBe('string');
     }
   });
 });

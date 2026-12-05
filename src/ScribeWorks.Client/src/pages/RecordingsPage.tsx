@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { getRecordings } from '../api/recordings';
 import type { RecordingsPage as RecordingsData } from '../api/recordingsTypes';
+import { useLiveEvent, useReReadOnLive } from '../realtime/hooks';
 import { EmptyRecordings } from './recordings/EmptyRecordings';
 import { RecordingsTable } from './recordings/RecordingsTable';
 import { RecordingsToolbar } from './recordings/RecordingsToolbar';
@@ -16,6 +17,14 @@ export function RecordingsPage() {
   const [data, setData] = useState<RecordingsData | null>(null);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  const [reRead, setReRead] = useState(0);
+  const reReadNow = () => setReRead((n) => n + 1);
+
+  // A recording added, changed or deleted anywhere, or a connection that comes back, re-reads the current query.
+  useLiveEvent((e) => {
+    if (e.type === 'recordingChanged' || e.type === 'recordingDeleted') reReadNow();
+  });
+  useReReadOnLive(reReadNow);
 
   const update = useCallback(
     (next: { q?: string; source?: string }) => {
@@ -42,7 +51,8 @@ export function RecordingsPage() {
     return () => clearTimeout(timer);
   }, [search, q, update]);
 
-  // One request per screen, refetched when the URL's q or source changes.
+  // One request per screen, refetched when the URL's q or source changes or a live change arrives. Latest wins: the
+  // cleanup marks an older request stale, so its late answer never overwrites a newer one.
   useEffect(() => {
     let current = true;
     getRecordings(q, source).then(
@@ -52,7 +62,7 @@ export function RecordingsPage() {
     return () => {
       current = false;
     };
-  }, [q, source, attempt]);
+  }, [q, source, attempt, reRead]);
 
   const retry = () => {
     setFailed(false);
