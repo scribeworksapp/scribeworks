@@ -1,0 +1,8 @@
+{
+  "ok": false,
+  "message": "Couldn't connect: 401 Unauthorized",
+  "detail": "openrouter.ai turned down the API key. Check it, or replace it with a new one.",
+  "models": [],
+  "seconds": null,
+  "partsEstimate": null
+}
