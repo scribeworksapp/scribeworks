@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ChevronIcon, FileIcon, MicIcon, PlaudIcon } from '../components/icons';
+import { ChevronIcon } from '../components/icons';
 import { ApiError } from '../api/client';
 import { recordingApi } from '../api/recording';
 import type { RecordingPage as RecordingView } from '../api/recordingsTypes';
@@ -10,6 +10,7 @@ import { DetailsPanel } from './recording/DetailsPanel';
 import { DownloadCard, DownloadMenu } from './recording/DownloadMenu';
 import { findMatches } from './recording/findMatches';
 import { Player } from './recording/Player';
+import { RecordingSourceIcon } from './recordings/RecordingSourceIcon';
 import { RenameTitle } from './recording/RenameTitle';
 import { TranscriptView } from './recording/TranscriptView';
 
@@ -63,12 +64,6 @@ export function RecordingPage() {
       onRenamed={(recording) => setLoad({ state: 'ready', recording })}
     />
   );
-}
-
-function SourceIcon({ kind }: { kind: RecordingView['sourceKind'] }) {
-  if (kind === 'plaud') return <PlaudIcon size={16} />;
-  if (kind === 'mic') return <MicIcon size={16} />;
-  return <FileIcon size={16} />;
 }
 
 function RecordingBody({
@@ -135,7 +130,7 @@ function RecordingBody({
       </div>
       <p className="flex flex-wrap items-center gap-x-5 gap-y-1 text-sm text-ink-muted">
         <span className="inline-flex items-center gap-1.5">
-          <SourceIcon kind={recording.sourceKind} />
+          <RecordingSourceIcon kind={recording.sourceKind} size={16} />
           {recording.sourceLabel}
         </span>
         <span>{recording.recordedLabel}</span>
