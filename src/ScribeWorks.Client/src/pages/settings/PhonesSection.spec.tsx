@@ -1,0 +1,31 @@
+import { expect, test } from '@playwright/experimental-ct-react';
+import { PhonesSectionStory } from './PhonesSectionStory';
+
+test('phones: lists signed-in phones', async ({ mount }) => {
+  const component = await mount(<PhonesSectionStory />);
+
+  const rows = component.getByTestId('phone');
+  await expect(rows).toHaveCount(2);
+  await expect(rows.nth(0)).toContainText('Pixel 9');
+  await expect(rows.nth(0)).toContainText('Signed in 5 Dec 2026, 08:02');
+  await expect(rows.nth(0)).toContainText('Last used 5 Dec 2026, 08:31');
+  await expect(rows.nth(1)).toContainText('Galaxy Tab');
+  await expect(rows.nth(1)).toContainText('Last used 1 Dec 2026, 10:12');
+});
+
+test('phones: sign out asks then removes', async ({ mount, page }) => {
+  const component = await mount(<PhonesSectionStory />);
+  const calls = () => page.evaluate(() => (window as unknown as { calls: string[] }).calls);
+
+  await component.getByRole('button', { name: 'Sign out Galaxy Tab' }).click();
+  await expect(component.getByRole('dialog')).toContainText('Sign out Galaxy Tab?');
+  expect((await calls()).filter((c) => c.startsWith('DELETE'))).toEqual([]);
+
+  await component.getByRole('dialog').getByRole('button', { name: 'Sign out' }).click();
+
+  await expect(component.getByTestId('phone')).toHaveCount(1);
+  await expect(component.getByText('Galaxy Tab')).toHaveCount(0);
+  expect((await calls()).filter((c) => c.startsWith('DELETE'))).toEqual([
+    'DELETE /api/auth/device-sessions/a2c4e6f8-0b1d-4a3c-8e5f-7d9b1c3e5a70',
+  ]);
+});
