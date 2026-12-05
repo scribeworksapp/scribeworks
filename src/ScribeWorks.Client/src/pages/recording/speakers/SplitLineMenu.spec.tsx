@@ -237,6 +237,9 @@ test('Split_FromTheKeyboard_ShouldOpenWithAWordPickerCloseOnEscapeAndReturnFocus
   ).toBeVisible();
   await menu.getByRole('menuitem', { name: 'Split line before “microphone”' }).click();
   await expect.poll(() => posted).toHaveLength(1);
+  // The reply closes the menu and gives the line its focus back; only then is it safe to open another.
+  await expect(menu).toHaveCount(0);
+  await expect(text).toBeFocused();
 
   await text.focus();
   await page.keyboard.press('ContextMenu');
@@ -258,5 +261,34 @@ test('Split_AfterALongPress_ShouldNotAlsoSeekToTheLine', async ({ mount, page })
   await text.dispatchEvent('click');
 
   expect(await component.locator('audio').evaluate((a: HTMLAudioElement) => a.currentTime)).toBe(0);
+  await expect(menuOf(component)).toBeVisible();
+});
+
+test('Split_WhenAnotherMenuOpensBeforeTheReplyArrives_ShouldKeepTheNewMenuOpen', async ({
+  mount,
+  page,
+}) => {
+  await serve(page);
+  let reply: () => void = () => undefined;
+  const held = new Promise<void>((resolve) => (reply = resolve));
+  await page.route(splitPath, async (r) => {
+    await held;
+    await r.fulfill({ json: done });
+  });
+  const component = await mount(<SpeakersStory />, route);
+  const text = component.getByText(line.text);
+  await text.focus();
+  await page.keyboard.press('ContextMenu');
+  await menuOf(component)
+    .getByRole('combobox', { name: 'Split line before' })
+    .selectOption({ label: 'microphone' });
+  await menuOf(component).getByRole('menuitem', { name: 'Split line before “microphone”' }).click();
+  await text.focus();
+  await page.keyboard.press('ContextMenu');
+  await expect(menuOf(component)).toBeVisible();
+
+  reply();
+  await page.waitForTimeout(300);
+
   await expect(menuOf(component)).toBeVisible();
 });
