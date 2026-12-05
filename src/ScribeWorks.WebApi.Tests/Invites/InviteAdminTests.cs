@@ -1,13 +1,16 @@
+using System.Globalization;
+using ScribeWorks.WebApi.Features.Accounts.Invites;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json.Nodes;
 using ScribeWorks.WebApi.Tests.Auth;
+using ScribeWorks.WebApi.Tests.Identity.Google;
 
 namespace ScribeWorks.WebApi.Tests.Invites;
 
 // C2's admin side against the real invite service: create, re-issue, cancel.
 [TestFixture]
-public class InviteAdminTests : ApiTestFixture
+public class InviteAdminTests : GoogleSignInFixture
 {
     [Test]
     public async Task Create_WhenTwoEmails_ShouldReturnTwoLinks()
@@ -18,7 +21,7 @@ public class InviteAdminTests : ApiTestFixture
         links.Count.ShouldBe(2);
         links.Select(l => l!["email"]!.GetValue<string>()).ShouldBe(["mia.chen@acme.example", "raj@acme.example"]);
         InviteHelpers.TokenOf(links[0]!).ShouldNotBe(InviteHelpers.TokenOf(links[1]!));
-        links[0]!["expiresLabel"]!.GetValue<string>().ShouldBe("9 Jan");
+        links[0]!["expiresLabel"]!.GetValue<string>().ShouldBe(Clock.GetUtcNow().AddDays(7).UtcDateTime.ToString(InviteService.EXPIRES_FORMAT, CultureInfo.InvariantCulture));
         body["skipped"]!.AsArray().ShouldBeEmpty();
     }
 
@@ -138,7 +141,7 @@ public class InviteAdminTests : ApiTestFixture
         var cancelled = (await InviteHelpers.CreateInviteAsync(Client, ["reissue-cancelled@example.test"], "member"))["links"]![0]!;
         var used = (await InviteHelpers.CreateInviteAsync(Client, ["reissue-used@example.test"], "member"))["links"]![0]!;
         await Client.DeleteAsync($"/api/admin/invites/{cancelled["inviteId"]!.GetValue<string>()}");
-        await InviteStates.MarkUsedAsync(Factory, used, await InviteStates.UserIdOfAsync(Client));
+        await AcceptInviteAsync(used);
 
         (await Client.PostAsync($"/api/admin/invites/{cancelled["inviteId"]!.GetValue<string>()}/link", null)).StatusCode
             .ShouldBe(HttpStatusCode.NotFound);
@@ -172,7 +175,7 @@ public class InviteAdminTests : ApiTestFixture
     public async Task Cancel_WhenUnknownOrUsed_ShouldReturn404()
     {
         var used = (await InviteHelpers.CreateInviteAsync(Client, ["cancel-used@example.test"], "member"))["links"]![0]!;
-        await InviteStates.MarkUsedAsync(Factory, used, await InviteStates.UserIdOfAsync(Client));
+        await AcceptInviteAsync(used);
 
         (await Client.DeleteAsync($"/api/admin/invites/{Guid.NewGuid()}")).StatusCode.ShouldBe(HttpStatusCode.NotFound);
         (await Client.DeleteAsync($"/api/admin/invites/{used["inviteId"]!.GetValue<string>()}")).StatusCode.ShouldBe(HttpStatusCode.NotFound);

@@ -1,13 +1,16 @@
+using System.Globalization;
+using ScribeWorks.WebApi.Features.Accounts.Invites;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json.Nodes;
 using ScribeWorks.WebApi.Tests.Auth;
+using ScribeWorks.WebApi.Tests.Identity.Google;
 
 namespace ScribeWorks.WebApi.Tests.Invites;
 
 // GET /api/invites/{token} (C2) against the real invite service.
 [TestFixture]
-public class InviteLookupTests : ApiTestFixture
+public class InviteLookupTests : GoogleSignInFixture
 {
     [Test]
     public async Task Lookup_ShouldReturnEmailRoleAndInviter()
@@ -19,7 +22,7 @@ public class InviteLookupTests : ApiTestFixture
         body!["email"]!.GetValue<string>().ShouldBe("lookup@example.test");
         body["role"]!.GetValue<string>().ShouldBe("admin");
         body["invitedByName"]!.GetValue<string>().ShouldBe("admin");
-        body["expiresLabel"]!.GetValue<string>().ShouldBe("9 Jan");
+        body["expiresLabel"]!.GetValue<string>().ShouldBe(Clock.GetUtcNow().AddDays(7).UtcDateTime.ToString(InviteService.EXPIRES_FORMAT, CultureInfo.InvariantCulture));
     }
 
     [Test]
@@ -46,7 +49,7 @@ public class InviteLookupTests : ApiTestFixture
     public async Task Lookup_WhenUsed_ShouldReturn410InviteUsed()
     {
         var link = (await InviteHelpers.CreateInviteAsync(Client, ["lookup-used@example.test"], "member"))["links"]![0]!;
-        await InviteStates.MarkUsedAsync(Factory, link, await InviteStates.UserIdOfAsync(Client));
+        await AcceptInviteAsync(link);
 
         (await ErrorOfAsync(InviteHelpers.TokenOf(link))).ShouldBe((HttpStatusCode.Gone, "invite_used"));
     }
