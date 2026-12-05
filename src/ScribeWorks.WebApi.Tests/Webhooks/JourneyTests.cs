@@ -81,8 +81,8 @@ public class JourneyTests : WebhooksFixture
             return await done();
         }, what);
 
-    private async Task<string> StatusKindOfAsync(string webhookId, string deliveryId)
-        => (await Kit.DeliveriesAsync(webhookId)).Single(d => d.Id == deliveryId).Status.ToString();
+    private async Task<DeliveryStatus> StatusOfAsync(string webhookId, string deliveryId)
+        => (await Kit.DeliveriesAsync(webhookId)).Single(d => d.Id == deliveryId).Status;
 
     [Test]
     public async Task Upload_WhenAWebhookListens_ShouldDeliverASignedTranscriptReady()
@@ -105,16 +105,17 @@ public class JourneyTests : WebhooksFixture
         body["recording"]!["id"]!.GetValue<string>().ShouldBe(recordingId.ToString());
         body["transcript"]!["fetch_url"]!.GetValue<string>().ShouldStartWith(PUBLIC_URL + "/api/hooks/fetch/");
         request.Headers["webhook-id"].ShouldStartWith("msg_");
-        var log = await LogAsync(client, id);
-        log["rows"]!.AsArray().Count.ShouldBe(1);
-        log["rows"]![0]!["status"]!["label"]!.GetValue<string>().ShouldBe("Delivered");
+        // The receiver sees the request before the outcome is written, so the log is read once its row says Delivered.
+        var row = await WaitForRowAsync(client, id, "Delivered");
+        (await LogAsync(client, id))["rows"]!.AsArray().Count.ShouldBe(1);
+        row["status"]!["kind"]!.GetValue<string>().ShouldBe("delivered");
     }
 
     [Test]
     public async Task Upload_WhenAWebhookListens_ShouldDeliverTranscriptReadyAndUploadedOnCreate()
     {
         var client = ClientFor(await MemberAsync("uploaded"));
-        var (_, _, url) = await CreateWebhookAsync(client, ["recording.uploaded", "transcript.ready"]);
+        var (id, _, url) = await CreateWebhookAsync(client, ["recording.uploaded", "transcript.ready"]);
 
         var recordingId = await UploadAsync(client);
 
@@ -136,6 +137,9 @@ public class JourneyTests : WebhooksFixture
         await UploadAsync(client);
         await WaitForAsync(url, 4);
         Sent(url).Count.ShouldBe(4);
+        await Kit.EventuallyAsync(async () => (await Kit.DeliveriesAsync(id)).Count >= 4, "the second upload's deliveries to be logged");
+        (await Kit.DeliveriesAsync(id)).Count.ShouldBe(4);
+        (await Kit.DeliveriesAsync(id)).Count(d => d.RecordingId == recordingId).ShouldBe(2);
     }
 
     [Test]
@@ -242,7 +246,7 @@ public class JourneyTests : WebhooksFixture
         (Clock.GetUtcNow() - failedAt).ShouldBeGreaterThanOrEqualTo(TimeSpan.FromMinutes(1));
         var deliveryId = row["id"]!.GetValue<string>();
         Sent(url)[1].Headers["webhook-id"].ShouldBe(Sent(url)[0].Headers["webhook-id"]);
-        await Kit.EventuallyAsync(async () => await StatusKindOfAsync(id, deliveryId) == "Delivered", "the delivery to be marked delivered");
+        await Kit.EventuallyAsync(async () => await StatusOfAsync(id, deliveryId) == DeliveryStatus.Delivered, "the delivery to be marked delivered");
         var detail = await DetailAsync(client, id, deliveryId);
         detail["tries"]!.AsArray().Count.ShouldBe(2);
         detail["triesLabel"]!.GetValue<string>().ShouldBe("2 of 4");
@@ -431,33 +435,34 @@ public class JourneyTests : WebhooksFixture
     }
 
     [Test]
-    public async Task Delivery_WhenServerRestartsWhileRetrying_ShouldResumeAndNotMarkFailed()
+    public async Task Delivery_WhenAnotherServerStartsOnTheSameDatabase_ShouldResumeWaitingDeliveriesAndNotMarkFailed()
     {
         var email = await MemberAsync("restart");
         var client = ClientFor(email);
         var recordingId = await UploadAsync(client);
-        var (id, _, _) = await CreateWebhookAsync(client, TRANSCRIPT_READY);
-        var webhook = await Kit.WebhookAsync(id);
+        var (id, _, url) = await CreateWebhookAsync(client, TRANSCRIPT_READY);
         var now = Clock.GetUtcNow();
-        string[] bodies = ["{\"type\":\"transcript.ready\"}"];
+        const string body = "{\"type\":\"transcript.ready\"}";
         var retrying = await Kit.SeedDeliveryAsync(id, d =>
         {
             d.RecordingId = recordingId;
             d.Status = DeliveryStatus.Retrying;
             d.Tries = 1;
             d.NextTryAt = now.AddHours(1);
-            d.Body = bodies[0];
+            d.Body = body;
         });
         var sending = await Kit.SeedDeliveryAsync(id, d =>
         {
             d.RecordingId = recordingId;
             d.Status = DeliveryStatus.Sending;
             d.Tries = 0;
-            d.Body = bodies[0];
+            d.Body = body;
         });
 
-        // A second host on the same database is the server starting up again; this host's schedule never held these rows.
+        // A second host on the same database is a server starting up with rows waiting. This host is left running, but its schedule never held them.
+        // The new host also picks up rows other tests left waiting in the shared database, so only this webhook's requests are read.
         var receiver = new WebhookReceiver();
+        List<ReceivedRequest> Mine() => [.. receiver.Requests.Where(r => r.Url == url)];
         var hosts = new FakeHostAddresses();
         using var restarted = TestAppFactory.Create(DbPath, ADMIN_EMAIL, Clock, ExtraConfig,
             new Dictionary<string, HttpMessageHandler>
@@ -469,12 +474,11 @@ public class JourneyTests : WebhooksFixture
         using var restartedClient = ClientFor(restarted, email);
         (await restartedClient.GetAsync("/api/me")).EnsureSuccessStatusCode();
 
-        await AdvanceUntilAsync(RetryPump.INTERVAL, () => Task.FromResult(receiver.Requests.Count >= 1), "the delivery left sending to go out");
-        receiver.Requests.Single().Headers["webhook-id"].ShouldBe(sending);
-        await AdvanceUntilAsync(TimeSpan.FromHours(1), () => Task.FromResult(receiver.Requests.Count >= 2), "the waiting retry to go out");
+        await AdvanceUntilAsync(RetryPump.INTERVAL, () => Task.FromResult(Mine().Count >= 1), "the delivery left sending to go out");
+        Mine().Single().Headers["webhook-id"].ShouldBe(sending);
+        await AdvanceUntilAsync(TimeSpan.FromHours(1), () => Task.FromResult(Mine().Count >= 2), "the waiting retry to go out");
 
-        receiver.Requests.Select(r => r.Headers["webhook-id"]).ShouldBe([sending, retrying], ignoreOrder: true);
-        receiver.Requests.ShouldAllBe(r => r.Url == webhook.Url);
+        Mine().Select(r => r.Headers["webhook-id"]).ShouldBe([sending, retrying], ignoreOrder: true);
         await Kit.EventuallyAsync(async () => (await Kit.DeliveriesAsync(id)).All(d => d.Status == DeliveryStatus.Delivered), "both to be delivered");
         (await Kit.WebhookAsync(id)).ConsecutiveFailures.ShouldBe(0);
     }
