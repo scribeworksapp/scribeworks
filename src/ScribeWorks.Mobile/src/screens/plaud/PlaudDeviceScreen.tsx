@@ -42,8 +42,15 @@ export function PlaudDeviceScreen() {
   useEffect(() => {
     if (!source || !unlocked) return;
     let live = true;
-    void source.info().then((i) => live && setInfo(i));
-    void source.list().then((l) => live && setItems(l));
+    // The recorder may be out of range: a failed read leaves the screen as it is.
+    void source
+      .info()
+      .then((i) => live && setInfo(i))
+      .catch(() => undefined);
+    void source
+      .list()
+      .then((l) => live && setItems(l))
+      .catch(() => undefined);
     return () => {
       live = false;
     };
