@@ -13,8 +13,10 @@ const sections: { id: string; label: string; Section: ComponentType }[] = [
 export function SettingsPage() {
   const me = useMe();
   const [active, setActive] = useState('phones');
-  // The People tab is for admins; it hides once /api/me says the person is not one.
-  const visible = sections.filter((s) => s.id !== 'people' || me?.isAdmin !== false);
+  // The People and Storage tabs are for admins; they hide once /api/me says the person is not one.
+  const visible = sections.filter(
+    (s) => (s.id !== 'people' && s.id !== 'storage') || me?.isAdmin !== false,
+  );
   const { Section } = visible.find((s) => s.id === active) ?? visible[0];
   return (
     <>
