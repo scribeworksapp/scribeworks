@@ -10,7 +10,7 @@ Data lives in SQLite through EF Core. Migrations are committed, and the server a
 
 ## Run locally
 
-Run two processes side by side. The Vite dev server proxies `/api` to Kestrel, so the browser only talks to the Vite origin and you don't need to set up CORS.
+Run two processes side by side. The Vite dev server proxies `/api` and `/hubs` to Kestrel, so the browser only talks to the Vite origin and you don't need to set up CORS.
 
 ```bash
 dotnet run --project src/ScribeWorks.WebApi   # Kestrel on :5029, settings from appsettings.Development.json
@@ -26,6 +26,8 @@ dotnet test src/ScribeWorks.slnx                 # backend integration tests
 cd src/ScribeWorks.Client && pnpm test           # frontend unit tests (also: lint, format:check, build)
 ```
 
+The multi-instance live-updates tests need a Redis and are skipped without one. To run them, start one with `docker run -d --rm -p 6379:6379 redis:7` and set `SCRIBEWORKS_TEST_REDIS_URL=localhost:6379`.
+
 `pnpm run build` compiles the SPA straight into `src/ScribeWorks.WebApi/wwwroot` (gitignored), and the API serves it from there in production. The Docker image is wired the same way.
 
 ## Configuration
@@ -36,6 +38,8 @@ cd src/ScribeWorks.Client && pnpm test           # frontend unit tests (also: li
 | `SCRIBEWORKS_GOOGLE_CLIENT_ID`, `SCRIBEWORKS_GOOGLE_CLIENT_SECRET` | Google OAuth client for sign-in (redirect URI `<server>/api/auth/google/callback`). Unset means the sign-in page says Google sign-in isn't configured and nobody can sign in |
 | `SCRIBEWORKS_DB_PATH` | SQLite file, default `/data/scribe-works.db` |
 | `SCRIBEWORKS_SEQ_URL`, `SCRIBEWORKS_SEQ_API_KEY` | When set, logs go to Seq as well as the console |
+| `SCRIBEWORKS_PUBLIC_URL` | The address people and phones reach the server at, such as `https://scribe.example.com`. Open the web app at exactly this origin: live updates refuse (403) a browser on any other, so set it behind a TLS proxy or when people use another host name ([docs/live-updates.md](docs/live-updates.md)) |
+| `SCRIBEWORKS_REDIS_URL` | Redis for the event queue and the live-updates backplane, when more than one instance runs. Unset is in-memory, one instance only. Not usable yet: the server won't start with it set until the Redis event queue lands (the Redis event queue, not built yet) |
 
 `GET /health` is anonymous and reports the commit the image was built from.
 
@@ -57,3 +61,4 @@ docker run --rm -v "$PWD":/work -w /work mcr.microsoft.com/playwright:v1.62.0-re
 
 `docker-publish.yml` pushes `ghcr.io/<owner>/<repo>:latest` and `:<sha>` on every push to `main`. `src/docker-compose.yml` shows how to run it.
 Keep the database on a named volume at `/data`, never on a bind mount to a NAS path.
+Behind a reverse proxy, live updates need WebSocket upgrades, unbuffered `/hubs` responses and the right `SCRIBEWORKS_PUBLIC_URL`; [docs/live-updates.md](docs/live-updates.md) covers the setup.

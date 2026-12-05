@@ -10,11 +10,12 @@ using ScribeWorks.WebApi.Infrastructure.Identity.Device;
 
 namespace ScribeWorks.WebApi.Infrastructure.Identity;
 
-// The DeviceBearer scheme: the session a phone's swd_ secret names, checked on every request, never logged. A live session of
-// a person who is not rejected signs the request in as that person (sub), with the same claims as a cookie session plus the
-// session's id, and is touched (at most once a minute, sliding its 90 days). An expired session is ended as expired the first
-// time it is seen, and a session whose person is now rejected is ended as accessChanged; either answers 401 session_ended, as
-// does an ended one. A secret that names nothing answers 401 not_signed_in.
+// The DeviceBearer scheme: the session a phone's swd_ secret names (the Authorization header, or the access_token query on
+// /hubs only; see DeviceBearer.SecretOf), checked on every request, never logged. A live session of a person who is not
+// rejected signs the request in as that person (sub), with the same claims as a cookie session plus the session's id, and
+// is touched (at most once a minute, sliding its 90 days). An expired session is ended as expired the first time it is
+// seen, and a session whose person is now rejected is ended as accessChanged; either answers 401 session_ended, as does an
+// ended one. A secret that names nothing answers 401 not_signed_in.
 //
 // The store is read in a scope of its own: the request's per-request services are built from the request's principal, and
 // authentication runs before there is one.
@@ -27,13 +28,11 @@ public sealed class DeviceBearerHandler(
 {
     public const string SESSION_ENDED = "session_ended";
 
-    private const string BEARER_PREFIX = "Bearer ";
-
     private string _refusal = AuthSetup.NOT_SIGNED_IN;
 
     protected override async Task<AuthenticateResult> HandleAuthenticateAsync()
     {
-        var secret = Request.Headers.Authorization.ToString()[BEARER_PREFIX.Length..].Trim();
+        var secret = DeviceBearer.SecretOf(Request) ?? "";
         if (!DeviceSecrets.IsDeviceSecret(secret))
         {
             return AuthenticateResult.Fail("The bearer is not a device secret.");

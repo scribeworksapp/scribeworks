@@ -1,27 +1,47 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { listDeviceSessions, revokeDeviceSession } from '../../api/deviceSessions';
 import { PhoneIcon } from '../../components/icons';
 import type { PhoneRow } from '../../api/deviceSessionsTypes';
+import { useLiveEvent, useReReadOnLive } from '../../realtime/hooks';
 
-// Settings > Phones (C4): each phone signed in as this person. Sign out asks first, then deletes the session.
+// Settings > Phones (C4): each phone signed in as this person. Sign out asks first, then deletes the session. It re-reads
+// the list when a phone signs in or out (devicesChanged) and when the live connection comes back.
 export function PhonesSection() {
   const [devices, setDevices] = useState<PhoneRow[] | null>(null);
   const [asking, setAsking] = useState<PhoneRow | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    let live = true;
-    void listDeviceSessions().then((view) => {
-      if (live) setDevices(view.devices);
-    });
-    return () => {
-      live = false;
-    };
+  // Latest wins: a read applies only while mounted and when no later read or sign-out has started since.
+  const mounted = useRef(true);
+  const seq = useRef(0);
+  const load = useCallback(() => {
+    const id = ++seq.current;
+    listDeviceSessions().then(
+      (view) => {
+        if (mounted.current && id === seq.current) setDevices(view.devices);
+      },
+      () => {
+        if (mounted.current && id === seq.current) setError("Couldn't load phones. Try again.");
+      },
+    );
   }, []);
+
+  useEffect(() => {
+    mounted.current = true;
+    load();
+    return () => {
+      mounted.current = false;
+    };
+  }, [load]);
+  useLiveEvent((e) => {
+    if (e.type === 'devicesChanged') load();
+  });
+  useReReadOnLive(load);
 
   const signOut = async (device: PhoneRow) => {
     try {
       await revokeDeviceSession(device.id);
+      seq.current++; // a read already in flight may still list this phone; the devicesChanged it raises re-reads.
       setDevices((current) => (current ?? []).filter((d) => d.id !== device.id));
       setError(null);
     } catch {
@@ -30,7 +50,14 @@ export function PhonesSection() {
     setAsking(null);
   };
 
-  if (devices === null) return <p className="text-meta text-ink-muted">Loading phones…</p>;
+  if (devices === null)
+    return error === null ? (
+      <p className="text-meta text-ink-muted">Loading phones…</p>
+    ) : (
+      <p role="alert" data-testid="phones-error" className="text-meta text-danger">
+        {error}
+      </p>
+    );
 
   return (
     <section aria-labelledby="phones-title" className="panel grid gap-3 p-6">

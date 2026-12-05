@@ -1,4 +1,7 @@
 import { expect, test } from '@playwright/experimental-ct-react';
+import type { LiveEvent } from '@scribeworks/core';
+import type { Page } from 'playwright';
+import { pushLive } from '../test-support/live';
 import { RecordingPageStory } from './RecordingPageStory';
 import { readFileSync } from 'node:fs';
 import type { RecordingPage } from '../api/recordingsTypes';
@@ -182,4 +185,143 @@ test('recording: chosen speed survives a source reload', async ({ mount, page })
     return a.playbackRate;
   });
   expect(rate).toBe(1.5);
+});
+
+// Serves the recording with each answer in turn (the last repeats), and counts the GETs. A number is an error status.
+async function serveRecording(page: Page, answers: (RecordingPage | number)[]) {
+  const served = { count: 0 };
+  await page.route(`**/api/recordings/${id}`, (r) => {
+    if (r.request().method() !== 'GET') return r.fallback();
+    const answer = answers[Math.min(served.count, answers.length - 1)];
+    served.count += 1;
+    return typeof answer === 'number'
+      ? r.fulfill({ status: answer, json: { error: 'Server error' } })
+      : r.fulfill({ json: answer });
+  });
+  return served;
+}
+
+// Delivers a live event, then waits for a frame so React has rendered it (and run its effects) before the next push.
+async function pushAndRender(page: Page, event: LiveEvent) {
+  await pushLive(page, event);
+  await page.evaluate(
+    () => new Promise<void>((done) => requestAnimationFrame(() => setTimeout(done, 0))),
+  );
+}
+
+// Pushes a change to this recording as a marker and waits for its GET to be answered, so every request caused by the
+// pushes before it has been counted.
+async function pushMarker(page: Page) {
+  const marker = page.waitForRequest(
+    (r) => r.method() === 'GET' && r.url().endsWith(`/api/recordings/${id}`),
+  );
+  await pushLive(page, { type: 'recordingChanged', recordingId: id });
+  await (await marker).response();
+}
+
+const otherId = '3f2b9c4e-8a1d-4f6b-9e2a-7c5d1b0a4e83';
+const noAudio: RecordingPage = { ...golden, audioUrl: null, audioLabel: null };
+
+test('RecordingPage_WhenItsAudioArrives_ShouldShowThePlayer', async ({ mount, page }) => {
+  const served = await serveRecording(page, [noAudio, golden]);
+  const component = await mount(<RecordingPageStory />, route);
+  await expect(component.getByText('Audio kept on the phone').first()).toBeVisible();
+  await expect(component.locator('audio')).toHaveCount(0);
+
+  await pushLive(page, { type: 'recordingChanged', recordingId: id });
+
+  await expect(component.locator('audio')).toHaveCount(1);
+  expect(served.count).toBe(2);
+});
+
+test('RecordingPage_WhenAnotherRecordingChanges_ShouldNotReRead', async ({ mount, page }) => {
+  const served = await serveRecording(page, [noAudio, golden]);
+  const component = await mount(<RecordingPageStory />, route);
+  await expect(component.getByRole('heading', { name: golden.title })).toBeVisible();
+
+  await pushAndRender(page, { type: 'recordingChanged', recordingId: otherId });
+  await pushMarker(page);
+  expect(served.count).toBe(2);
+
+  await pushAndRender(page, { type: 'recordingDeleted', recordingId: otherId });
+  await pushMarker(page);
+  expect(served.count).toBe(3);
+
+  await expect(component.locator('audio')).toHaveCount(1);
+});
+
+test('RecordingPage_WhenReReadFails_ShouldKeepThePage', async ({ mount, page }) => {
+  const served = await serveRecording(page, [golden, 500]);
+  const component = await mount(<RecordingPageStory />, route);
+  await component.getByRole('button', { name: 'Rename' }).click();
+  await component.getByLabel('Title').fill('Typed here');
+
+  await pushMarker(page);
+
+  expect(served.count).toBe(2);
+  await expect(component.getByRole('alert')).toHaveCount(0);
+  await expect(component.getByRole('navigation')).toContainText(golden.title);
+  await expect(component.locator('audio')).toHaveCount(1);
+  await expect(component.getByLabel('Title')).toHaveValue('Typed here');
+});
+
+test('RecordingPage_WhenReReadAnswers404_ShouldShowMissing', async ({ mount, page }) => {
+  const served = await serveRecording(page, [golden, 404]);
+  const component = await mount(<RecordingPageStory />, route);
+  await expect(component.getByRole('heading', { name: golden.title })).toBeVisible();
+
+  await pushMarker(page);
+
+  await expect(component.getByText("This recording isn't here")).toBeVisible();
+  expect(served.count).toBe(2);
+});
+
+test('RecordingPage_WhenRenameOpenUntouchedAndChangeArrives_ShouldFollowTheNewTitle', async ({
+  mount,
+  page,
+}) => {
+  let patched = false;
+  await page.route(`**/api/recordings/${id}`, (r) => {
+    if (r.request().method() === 'PATCH') patched = true;
+    return r.fallback();
+  });
+  await serveRecording(page, [golden, { ...golden, title: 'Renamed elsewhere' }]);
+  const component = await mount(<RecordingPageStory />, route);
+  await component.getByRole('button', { name: 'Rename' }).click();
+
+  await pushMarker(page);
+
+  await expect(component.getByLabel('Title')).toHaveValue('Renamed elsewhere');
+  await component.getByRole('button', { name: 'Save' }).click();
+  await expect(component.getByRole('heading', { name: 'Renamed elsewhere' })).toBeVisible();
+  expect(patched).toBe(false);
+});
+
+test('RecordingPage_WhenDeletedElsewhere_ShouldGoToTheList', async ({ mount, page }) => {
+  await serveRecording(page, [golden]);
+  const component = await mount(<RecordingPageStory />, route);
+  await expect(component.getByRole('heading', { name: golden.title })).toBeVisible();
+
+  await pushLive(page, { type: 'recordingDeleted', recordingId: id });
+
+  await expect(component.getByText('Recordings list')).toBeVisible();
+  // replace: Back leaves the app rather than returning to the deleted recording.
+  expect(await page.evaluate(() => window.location.pathname)).toBe('/');
+});
+
+test('RecordingPage_WhenRenamingAndChangeArrives_ShouldKeepTheTypedTitle', async ({
+  mount,
+  page,
+}) => {
+  const served = await serveRecording(page, [golden, { ...golden, title: 'Renamed elsewhere' }]);
+  const component = await mount(<RecordingPageStory />, route);
+  await component.getByRole('button', { name: 'Rename' }).click();
+  await component.getByLabel('Title').fill('Typed here');
+
+  await pushLive(page, { type: 'recordingChanged', recordingId: id });
+
+  await expect(component.getByRole('navigation')).toContainText('Renamed elsewhere');
+  await expect(component.getByLabel('Title')).toHaveValue('Typed here');
+  await expect(component.getByLabel('Title')).toBeFocused();
+  expect(served.count).toBe(2);
 });

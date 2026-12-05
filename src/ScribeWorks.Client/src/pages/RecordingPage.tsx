@@ -4,6 +4,7 @@ import { ChevronIcon, SearchIcon } from '../components/icons';
 import { ApiError } from '../api/client';
 import { recordingApi } from '../api/recording';
 import type { RecordingPage as RecordingView } from '../api/recordingsTypes';
+import { useLiveEvent, useReReadOnLive } from '../realtime/hooks';
 import { currentSegment } from './recording/currentSegment';
 import { DeleteDialog } from './recording/DeleteDialog';
 import { DetailsPanel } from './recording/DetailsPanel';
@@ -22,23 +23,43 @@ type Load =
 
 export function RecordingPage() {
   const { id = '' } = useParams();
+  const navigate = useNavigate();
   const [load, setLoad] = useState<Load>({ state: 'loading' });
+  const [reRead, setReRead] = useState(0);
+  const reReadNow = () => setReRead((n) => n + 1);
 
+  // A change to this recording made anywhere (its audio arriving, a rename) re-reads it; deleted elsewhere goes back to
+  // the list. A connection that comes back re-reads too, as it may have missed events.
+  useLiveEvent((e) => {
+    if (e.type === 'recordingChanged' && e.recordingId === id) reReadNow();
+    if (e.type === 'recordingDeleted' && e.recordingId === id) navigate('/', { replace: true });
+  });
+  useReReadOnLive(reReadNow);
+
+  // A re-read keeps the page mounted, so a title being typed in RenameTitle stays. Latest wins: each request, and a
+  // rename's answer, takes the next sequence number, and an answer that is no longer the newest is dropped.
+  const sequence = useRef(0);
   useEffect(() => {
-    let current = true;
+    const mine = ++sequence.current;
     recordingApi
       .get(id)
-      .then((recording) => current && setLoad({ state: 'ready', recording }))
+      .then((recording) => mine === sequence.current && setLoad({ state: 'ready', recording }))
       .catch((e: unknown) => {
-        if (!current) return;
-        if (e instanceof ApiError && e.status === 404) setLoad({ state: 'missing' });
-        else
-          setLoad({ state: 'failed', message: e instanceof Error ? e.message : 'Request failed' });
+        if (mine !== sequence.current) return;
+        if (e instanceof ApiError && e.status === 404) {
+          setLoad({ state: 'missing' });
+          return;
+        }
+        const message = e instanceof Error ? e.message : 'Request failed';
+        // Once this recording is shown, a failed background re-read keeps it (and the player and a title being typed);
+        // the next change or reconnect reads again.
+        setLoad((shown) =>
+          shown.state === 'ready' && shown.recording.id === id
+            ? shown
+            : { state: 'failed', message },
+        );
       });
-    return () => {
-      current = false;
-    };
-  }, [id]);
+  }, [id, reRead]);
 
   if (load.state === 'loading') return <p className="text-meta text-ink-muted">Loading…</p>;
   if (load.state === 'missing') {
@@ -61,7 +82,10 @@ export function RecordingPage() {
   return (
     <RecordingBody
       recording={load.recording}
-      onRenamed={(recording) => setLoad({ state: 'ready', recording })}
+      onRenamed={(recording) => {
+        sequence.current += 1;
+        setLoad({ state: 'ready', recording });
+      }}
     />
   );
 }

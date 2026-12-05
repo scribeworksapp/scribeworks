@@ -1,3 +1,4 @@
+import { createFakeLiveConnection } from '@scribeworks/core/testing';
 import { createFakeAudioDecoder } from '../core/audio/fakeAudioDecoder';
 import { createFakeNearbyDevicesStore } from '../core/devices/fakeNearbyDevicesStore';
 import { createFakePipeline } from '../core/pipeline/fakePipeline';
@@ -36,5 +37,6 @@ export function createCoreFakeServices(): Services {
     pipeline: createFakePipeline(),
     transcribeStage: createFakeTranscribeStage(),
     uploadStage: createFakeUploadStage(),
+    live: () => createFakeLiveConnection(),
   };
 }

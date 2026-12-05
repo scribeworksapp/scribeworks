@@ -1,3 +1,4 @@
+import { createLiveConnection } from '@scribeworks/core';
 import { createApi } from './api';
 import { createDecoder } from './decoder';
 import { createDeviceDiscovery } from './deviceDiscovery';
@@ -43,5 +44,6 @@ export function createServices(): Services {
     pipeline,
     transcribeStage,
     uploadStage,
+    live: createLiveConnection,
   };
 }
