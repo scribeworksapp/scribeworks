@@ -1,7 +1,7 @@
+import * as SecureStore from 'expo-secure-store';
 import type { SessionStore } from '../core/session/SessionStore';
-import { createFakeSessionStore } from '../core/session/fakeSessionStore';
+import { createSecureSessionStore } from '../session/secureSessionStore';
 
-// TODO: replace with the secure-storage session store
 export function createSession(): SessionStore {
-  return createFakeSessionStore();
+  return createSecureSessionStore(SecureStore);
 }
