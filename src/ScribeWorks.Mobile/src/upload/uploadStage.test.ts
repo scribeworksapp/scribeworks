@@ -234,14 +234,44 @@ describe('uploadStage', () => {
       await t.run();
       expect((await t.row()).uploadAudioOnce).toBe(true);
       expect((await t.row()).audioUploaded).toBe(false);
-      fail = false;
       expect(await t.row()).toMatchObject({
         stage: 'uploaded',
         error: { stage: 'upload', message: 'no' },
       });
       expect(t.stage.accepts(await t.row())).toBe(true);
+      fail = false;
       await t.run();
       expect(await t.row()).toMatchObject({ audioUploaded: true, stage: 'uploaded' });
+    });
+
+    it('retries after waiting for wifi and then a failed send', async () => {
+      const fake = createFakeRecordingsApi();
+      let fail = true;
+      const api: RecordingsApi = {
+        ...fake,
+        putAudio: async (id, uri, mimeType) => {
+          if (fail) throw new ApiFailure('client', undefined, 'no');
+          return fake.putAudio(id, uri, mimeType);
+        },
+      };
+      const t = await setup({ wifi: false, api });
+      await t.settings.set({ uploadAudio: false });
+      // Already on the server, then flagged while off Wi-Fi.
+      await t.repo.update((await t.row()).id, {
+        serverId: 'server-1',
+        stage: 'uploaded',
+        uploadAudioOnce: true,
+      });
+      await t.run();
+      expect((await t.row()).stage).toBe('waiting_network');
+      await t.settings.set({ useMobileData: true });
+      await t.run();
+      expect(await t.row()).toMatchObject({ stage: 'uploaded', uploadAudioOnce: true });
+      expect(t.stage.accepts(await t.row())).toBe(true);
+      fail = false;
+      await t.run();
+      expect(await t.row()).toMatchObject({ stage: 'uploaded', audioUploaded: true });
+      expect(t.fake.audio).toHaveLength(1);
     });
 
     it('leaves rows without the flag alone', async () => {

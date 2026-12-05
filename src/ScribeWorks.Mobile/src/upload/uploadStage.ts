@@ -38,6 +38,16 @@ function wantsAudioOnce(rec: LocalRecording): boolean {
   );
 }
 
+// Any stage: a row on the server whose audio is flagged to go just this once and hasn't gone yet.
+function isAudioOnceSend(rec: LocalRecording): boolean {
+  return (
+    rec.serverId !== undefined &&
+    rec.uploadAudioOnce === true &&
+    rec.audioUri !== null &&
+    !rec.audioUploaded
+  );
+}
+
 export function createUploadStage(deps: UploadStageDeps): Stage {
   const { api, settings } = deps;
   return {
@@ -90,9 +100,9 @@ export function createUploadStage(deps: UploadStageDeps): Stage {
           }
           const retryable = error.kind === 'server' || error.kind === 'offline';
           if (!retryable || tries >= maxTries) {
-            // A row that was already uploaded goes back to uploaded, keeping uploadAudioOnce, so the next kick retries.
+            // A row already on the server goes back to uploaded, keeping uploadAudioOnce, so the next kick retries.
             await repo.update(initial.id, {
-              stage: wantsAudioOnce(initial) ? 'uploaded' : 'failed',
+              stage: isAudioOnceSend(initial) ? 'uploaded' : 'failed',
               error: { stage: 'upload', message: error.message },
             });
             return;
