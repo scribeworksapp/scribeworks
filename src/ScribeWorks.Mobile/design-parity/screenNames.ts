@@ -2,6 +2,7 @@
 export const screenNames = [
   'p1-sign-in',
   'p2-recordings',
+  'p2-recordings-search',
   'p3-record',
   'p4-recording',
   'p5-sources',

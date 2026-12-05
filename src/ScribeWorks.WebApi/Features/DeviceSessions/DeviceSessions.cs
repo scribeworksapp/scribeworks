@@ -5,6 +5,7 @@ using ScribeWorks.WebApi.Features.DeviceSessions.Data;
 using ScribeWorks.WebApi.Features.DeviceSessions.Views;
 using ScribeWorks.WebApi.Features.Live;
 using ScribeWorks.WebApi.Features.Live.Access;
+using ScribeWorks.WebApi.Features.Recordings;
 
 namespace ScribeWorks.WebApi.Features.DeviceSessions;
 
@@ -33,6 +34,10 @@ public interface IDeviceSessions
 
     // The person's live sessions, newest first; Current marks currentSessionId's row.
     Task<IReadOnlyList<DeviceRow>> ListRowsAsync(Guid userId, Guid? currentSessionId = null);
+
+    // The same live sessions as phone rows: each with the source kinds and the not-deleted recording count of the person's
+    // recordings uploaded under its device name.
+    Task<IReadOnlyList<PhoneRow>> ListPhonesAsync(Guid userId, Guid? currentSessionId = null);
 
     // A new single-use code for the person's phone, returned this once and stored only as its hash with the device name and
     // the PKCE challenge.
@@ -119,6 +124,22 @@ public sealed class DeviceSessions(AppDbContext db, TimeProvider clock, DeviceCo
             .OrderByDescending(s => s.CreatedAt).ThenBy(s => s.Id)
             .ToListAsync();
         return [.. sessions.Select(s => DeviceRow.From(s, currentSessionId))];
+    }
+
+    public async Task<IReadOnlyList<PhoneRow>> ListPhonesAsync(Guid userId, Guid? currentSessionId = null)
+    {
+        var rows = await ListRowsAsync(userId, currentSessionId);
+        var names = rows.Select(r => r.DeviceName).Distinct().ToList();
+        var counts = await db.Recordings.AsNoTracking()
+            .Where(r => r.UserId == userId && r.DeletedAt == null && r.PhoneName != null && names.Contains(r.PhoneName))
+            .GroupBy(r => new { r.PhoneName, r.SourceKind })
+            .Select(g => new { g.Key.PhoneName, g.Key.SourceKind, Count = g.Count() })
+            .ToListAsync();
+        return [.. rows.Select(row =>
+        {
+            var own = counts.Where(c => c.PhoneName == row.DeviceName).OrderBy(c => c.SourceKind).ToList();
+            return PhoneRow.From(row, [.. own.Select(c => RecordingLabels.Source(c.SourceKind))], own.Sum(c => c.Count));
+        })];
     }
 
     public async Task<string> MintCodeAsync(Guid userId, string deviceName, string challenge)

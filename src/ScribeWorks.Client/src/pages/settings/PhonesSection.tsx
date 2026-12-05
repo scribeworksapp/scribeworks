@@ -1,14 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { listDeviceSessions, revokeDeviceSession } from '../../api/deviceSessions';
 import { PhoneIcon } from '../../components/icons';
-import type { DeviceRow } from '../../api/deviceSessionsTypes';
+import type { PhoneRow } from '../../api/deviceSessionsTypes';
 import { useLiveEvent, useReReadOnLive } from '../../realtime/hooks';
 
 // Settings > Phones (C4): each phone signed in as this person. Sign out asks first, then deletes the session. It re-reads
 // the list when a phone signs in or out (devicesChanged) and when the live connection comes back.
 export function PhonesSection() {
-  const [devices, setDevices] = useState<DeviceRow[] | null>(null);
-  const [asking, setAsking] = useState<DeviceRow | null>(null);
+  const [devices, setDevices] = useState<PhoneRow[] | null>(null);
+  const [asking, setAsking] = useState<PhoneRow | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   // Latest wins: a read applies only while mounted and when no later read or sign-out has started since.
@@ -38,7 +38,7 @@ export function PhonesSection() {
   });
   useReReadOnLive(load);
 
-  const signOut = async (device: DeviceRow) => {
+  const signOut = async (device: PhoneRow) => {
     try {
       await revokeDeviceSession(device.id);
       seq.current++; // a read already in flight may still list this phone; the devicesChanged it raises re-reads.
@@ -86,7 +86,13 @@ export function PhonesSection() {
                   Phone
                 </th>
                 <th scope="col" className="px-3 py-2.5 font-bold">
+                  Sources
+                </th>
+                <th scope="col" className="px-3 py-2.5 font-bold">
                   Last used
+                </th>
+                <th scope="col" className="px-3 py-2.5 text-right font-bold">
+                  Recordings
                 </th>
                 <th scope="col" className="px-3 py-2.5">
                   <span className="sr-only">Actions</span>
@@ -109,7 +115,13 @@ export function PhonesSection() {
                     </span>
                     <div className="text-ink-muted">Signed in {device.signedInLabel}</div>
                   </td>
+                  <td data-testid="phone-sources" className="px-3 py-2.5 text-ink">
+                    {device.sources.length === 0 ? '—' : device.sources.join(', ')}
+                  </td>
                   <td className="px-3 py-2.5 text-ink">{device.lastUsedLabel}</td>
+                  <td data-testid="phone-recordings" className="px-3 py-2.5 text-right text-ink">
+                    {device.recordings}
+                  </td>
                   <td className="px-3 py-2.5 text-right">
                     <button
                       type="button"

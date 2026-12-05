@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { FlatList, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { FlatList, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import type { NearbyDevice } from '../../core/devices/NearbyDevicesStore';
 import {
   checkBluetoothAccess,
@@ -13,6 +13,7 @@ import { useServices } from '../../services/ServicesProvider';
 import { fonts, Icon, useTheme } from '../../theme';
 import { StatePill } from '../../theme/StatePill';
 import { screenTestIds } from '../screenTestIds';
+import { filterRecordings } from './filterRecordings';
 import { groupRows, rowMeta, sourceChips } from './recordingRows';
 
 // P2: every recording from every source in one list, with source chips and a device card while one is nearby (D8).
@@ -26,6 +27,13 @@ export function RecordingsScreen({ now = () => new Date() }: { now?: () => Date 
   const waitingForModel = models.state(models.selectedId()).status !== 'ready';
   const [all, setAll] = useState<LocalRecording[]>([]);
   const [filter, setFilter] = useState<SourceKind | null>(null);
+  // Search is local: it filters the list by title, together with the source chip.
+  const [searching, setSearching] = useState(false);
+  const [query, setQuery] = useState('');
+  const closeSearch = () => {
+    setSearching(false);
+    setQuery('');
+  };
   const [devices, setDevices] = useState<NearbyDevice[]>(() => nearbyDevices.list());
 
   useEffect(() => {
@@ -77,14 +85,64 @@ export function RecordingsScreen({ now = () => new Date() }: { now?: () => Date 
       .catch(() => undefined);
 
   const chips = sourceChips(all);
-  const rows = filter ? all.filter((r) => r.sourceKind === filter) : all;
+  const rows = filterRecordings(all, filter, query);
 
   return (
     <View
       style={[styles.root, { backgroundColor: colors.ground }]}
       testID={screenTestIds.recordings}
     >
-      <Text style={[styles.heading, { color: colors.ink }]}>Recordings</Text>
+      {searching ? (
+        <View
+          style={[styles.searchBar, { backgroundColor: colors.panel, borderColor: colors.edge }]}
+        >
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Close search"
+            testID="search-close"
+            onPress={closeSearch}
+            style={styles.iconButton}
+          >
+            <Icon name="back" color={colors.ink} size={24} />
+          </Pressable>
+          <TextInput
+            testID="search-input"
+            autoFocus
+            value={query}
+            onChangeText={setQuery}
+            placeholder="Search titles"
+            placeholderTextColor={colors.inkMuted}
+            accessibilityLabel="Search titles"
+            style={[styles.searchInput, { color: colors.ink, fontFamily: fonts.regular }]}
+          />
+          {query.length > 0 && (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Clear search"
+              testID="search-clear"
+              onPress={() => setQuery('')}
+              style={styles.iconButton}
+            >
+              <Icon name="close" color={colors.inkMuted} size={22} />
+            </Pressable>
+          )}
+        </View>
+      ) : (
+        <View style={styles.headingRow}>
+          <Text style={[styles.heading, { color: colors.ink }]}>Recordings</Text>
+          {all.length > 0 && (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Search"
+              testID="search-open"
+              onPress={() => setSearching(true)}
+              style={styles.iconButton}
+            >
+              <Icon name="search" color={colors.ink} size={26} />
+            </Pressable>
+          )}
+        </View>
+      )}
       {all.length > 0 && (
         <ScrollView
           horizontal
@@ -161,6 +219,13 @@ export function RecordingsScreen({ now = () => new Date() }: { now?: () => Date 
           <Pressable accessibilityRole="button" onPress={() => router.push('/sources')}>
             <Text style={{ color: colors.signalText, fontFamily: fonts.bold }}>Open Sources</Text>
           </Pressable>
+        </View>
+      ) : rows.length === 0 ? (
+        <View style={styles.empty} testID="home-no-match">
+          <Text style={[styles.title, { color: colors.ink }]}>No recordings match</Text>
+          <Text style={{ color: colors.inkMuted, fontFamily: fonts.regular }}>
+            Try another title or source.
+          </Text>
         </View>
       ) : (
         <FlatList
@@ -298,6 +363,17 @@ function Chip({
 
 const styles = StyleSheet.create({
   root: { flex: 1, padding: 16, gap: 12 },
+  headingRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  iconButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  searchBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderRadius: 999,
+    height: 48,
+    paddingHorizontal: 4,
+  },
+  searchInput: { flex: 1, minWidth: 0, fontSize: 17, height: 44, outlineColor: 'transparent' },
   heading: { fontSize: 30, fontFamily: fonts.bold },
   chipScroll: { flexGrow: 0, flexShrink: 0 },
   chips: { flexDirection: 'row', gap: 8, alignItems: 'center' },
