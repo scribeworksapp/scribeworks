@@ -334,7 +334,8 @@ const styles = StyleSheet.create({
   groupCard: { borderWidth: 1, borderRadius: 16, overflow: 'hidden' },
   row: { padding: 14, gap: 6 },
   rowTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
-  rowTitle: { flex: 1 },
+  // The title takes the shrink (it truncates); the pill keeps its full width.
+  rowTitle: { flex: 1, flexShrink: 1, minWidth: 0 },
   bar: { height: 6, borderRadius: 3, overflow: 'hidden' },
   barFill: { height: 6, borderRadius: 3 },
   actions: {
