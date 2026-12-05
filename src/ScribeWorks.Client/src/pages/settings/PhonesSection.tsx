@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react';
 import { listDeviceSessions, revokeDeviceSession } from '../../api/deviceSessions';
 import { PhoneIcon } from '../../components/icons';
-import type { DeviceRow } from '../../api/deviceSessionsTypes';
+import type { PhoneRow } from '../../api/deviceSessionsTypes';
 
 // Settings > Phones (C4): each phone signed in as this person. Sign out asks first, then deletes the session.
 export function PhonesSection() {
-  const [devices, setDevices] = useState<DeviceRow[] | null>(null);
-  const [asking, setAsking] = useState<DeviceRow | null>(null);
+  const [devices, setDevices] = useState<PhoneRow[] | null>(null);
+  const [asking, setAsking] = useState<PhoneRow | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -19,7 +19,7 @@ export function PhonesSection() {
     };
   }, []);
 
-  const signOut = async (device: DeviceRow) => {
+  const signOut = async (device: PhoneRow) => {
     try {
       await revokeDeviceSession(device.id);
       setDevices((current) => (current ?? []).filter((d) => d.id !== device.id));
@@ -59,7 +59,13 @@ export function PhonesSection() {
                   Phone
                 </th>
                 <th scope="col" className="px-3 py-2.5 font-bold">
+                  Sources
+                </th>
+                <th scope="col" className="px-3 py-2.5 font-bold">
                   Last used
+                </th>
+                <th scope="col" className="px-3 py-2.5 text-right font-bold">
+                  Recordings
                 </th>
                 <th scope="col" className="px-3 py-2.5">
                   <span className="sr-only">Actions</span>
@@ -82,7 +88,13 @@ export function PhonesSection() {
                     </span>
                     <div className="text-ink-muted">Signed in {device.signedInLabel}</div>
                   </td>
+                  <td data-testid="phone-sources" className="px-3 py-2.5 text-ink">
+                    {device.sources.length === 0 ? '—' : device.sources.join(', ')}
+                  </td>
                   <td className="px-3 py-2.5 text-ink">{device.lastUsedLabel}</td>
+                  <td data-testid="phone-recordings" className="px-3 py-2.5 text-right text-ink">
+                    {device.recordings}
+                  </td>
                   <td className="px-3 py-2.5 text-right">
                     <button
                       type="button"
