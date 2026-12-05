@@ -1,19 +1,19 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { sharingApi } from '../../../api/sharing';
 import type { LinkScope as Scope, Sharing } from '../../../api/sharingTypes';
 import { useMe } from '../../../SignInGate';
 import { Avatar } from './Avatar';
 import { LinkScope } from './LinkScope';
 import { PersonPicker } from './PersonPicker';
+import { CopyIcon } from './ShareIcons';
 
 type Props = { recordingId: string; title?: string; onClose: () => void };
 
 const FOOTER =
   'Viewers can read the transcript, play the audio and download the transcript. Only you can download the audio, rename, share or delete it.';
-
-function failure(e: unknown, fallback: string): string {
-  return e instanceof Error && e.message ? e.message : fallback;
-}
+// Not in the mock-up: what the dialog says when the sharing view can't be loaded.
+const LOAD_FAILED = "This recording can't be shared right now.";
+const FOCUSABLE = 'button:not(:disabled), input:not(:disabled), [tabindex]:not([tabindex="-1"])';
 
 function hostOf(url: string): string {
   try {
@@ -27,30 +27,65 @@ function hostOf(url: string): string {
 export function ShareDialog({ recordingId, title, onClose }: Props) {
   const me = useMe();
   const [sharing, setSharing] = useState<Sharing | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [confirmingStop, setConfirmingStop] = useState(false);
+  const dialog = useRef<HTMLDivElement>(null);
+  const cancelStop = useRef<HTMLButtonElement>(null);
+  const stopTrigger = useRef<HTMLButtonElement>(null);
+  const wasConfirming = useRef(false);
 
   useEffect(() => {
-    sharingApi
-      .get(recordingId)
-      .then(setSharing)
-      .catch((e) => setError(failure(e, "Couldn't load sharing.")));
+    dialog.current?.focus();
+  }, []);
+
+  useEffect(() => {
+    sharingApi.get(recordingId).then(setSharing, () => setLoadFailed(true));
   }, [recordingId]);
 
+  // The inline confirm takes focus; cancelling gives it back to Stop sharing.
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
+    if (confirmingStop) cancelStop.current?.focus();
+    else if (wasConfirming.current) stopTrigger.current?.focus();
+    wasConfirming.current = confirmingStop;
+  }, [confirmingStop]);
+
+  const onKeyDown = useCallback(
+    (e: React.KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        if (confirmingStop) setConfirmingStop(false);
+        else onClose();
+      } else if (e.key === 'Tab' && dialog.current) {
+        const items = Array.from(dialog.current.querySelectorAll<HTMLElement>(FOCUSABLE));
+        if (items.length === 0) return;
+        const first = items[0];
+        const last = items[items.length - 1];
+        const at = document.activeElement;
+        if (e.shiftKey && (at === first || at === dialog.current)) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && at === last) {
+          e.preventDefault();
+          first.focus();
+        }
+      }
+    },
+    [confirmingStop, onClose],
+  );
 
   async function change(call: () => Promise<Sharing>, fallback: string, badRequest?: string) {
     setError(null);
+    setBusy(true);
     try {
       setSharing(await call());
     } catch (e) {
       const status = e && typeof e === 'object' && 'status' in e ? e.status : 0;
-      setError(status === 400 && badRequest ? badRequest : failure(e, fallback));
+      setError(status === 400 && badRequest ? badRequest : fallback);
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -65,14 +100,18 @@ export function ShareDialog({ recordingId, title, onClose }: Props) {
   }
 
   const heading = title ? `Share “${title}”` : 'Share this recording';
+  const locked = sharing === null || busy;
 
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-black/40 p-4">
+    <div className="fixed inset-0 z-50 grid place-items-center bg-ink/40 p-4">
       <div
+        ref={dialog}
         role="dialog"
         aria-modal="true"
         aria-label={heading}
-        className="panel grid max-h-full w-full max-w-lg gap-4 overflow-y-auto p-5"
+        tabIndex={-1}
+        onKeyDown={onKeyDown}
+        className="panel grid max-h-full w-full max-w-lg gap-4 overflow-y-auto p-5 outline-none"
       >
         <div className="flex items-start justify-between gap-3">
           <h2 className="text-lg font-semibold text-ink">{heading}</h2>
@@ -83,6 +122,7 @@ export function ShareDialog({ recordingId, title, onClose }: Props) {
 
         <PersonPicker
           addedIds={sharing?.people.map((p) => p.userId) ?? []}
+          disabled={locked}
           onAdd={(id) =>
             change(
               () => sharingApi.addPeople(recordingId, [id]),
@@ -92,9 +132,9 @@ export function ShareDialog({ recordingId, title, onClose }: Props) {
           }
         />
 
-        {error && (
+        {(error || loadFailed) && (
           <p role="alert" className="text-meta text-danger">
-            {error}
+            {loadFailed ? LOAD_FAILED : error}
           </p>
         )}
 
@@ -123,19 +163,20 @@ export function ShareDialog({ recordingId, title, onClose }: Props) {
                       {p.email} · {p.openedLabel ?? p.addedLabel}
                     </span>
                   </span>
-                  <span className="rounded-md border border-edge px-2 py-1 text-meta text-ink">
-                    Can view
+                  <span className="rounded-md border border-edge-strong px-2 py-1 text-meta text-ink">
+                    Can view ▾
                   </span>
                   <button
                     type="button"
                     aria-label={`Remove ${p.name}`}
+                    disabled={busy}
                     onClick={() =>
                       change(
                         () => sharingApi.removePerson(recordingId, p.userId),
                         "Couldn't remove that person.",
                       )
                     }
-                    className="text-ink-faint"
+                    className="text-ink-faint disabled:opacity-60"
                   >
                     ✕
                   </button>
@@ -149,6 +190,7 @@ export function ShareDialog({ recordingId, title, onClose }: Props) {
                 scope={sharing.linkScope}
                 publicLinksEnabled={sharing.publicLinksEnabled}
                 host={hostOf(sharing.url)}
+                disabled={busy}
                 onChange={(scope: Scope) =>
                   change(
                     () => sharingApi.setLinkScope(recordingId, scope),
@@ -166,8 +208,9 @@ export function ShareDialog({ recordingId, title, onClose }: Props) {
                 <button
                   type="button"
                   onClick={copy}
-                  className="rounded-lg border border-edge px-3 py-1.5 text-sm text-ink"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-edge px-3 py-1.5 text-sm text-ink"
                 >
+                  <CopyIcon className="size-4" />
                   {copied ? 'Copied' : 'Copy link'}
                 </button>
               </div>
@@ -187,15 +230,17 @@ export function ShareDialog({ recordingId, title, onClose }: Props) {
                 <div className="flex gap-2">
                   <button
                     type="button"
+                    disabled={busy}
                     onClick={async () => {
                       await change(() => sharingApi.stop(recordingId), "Couldn't stop sharing.");
                       setConfirmingStop(false);
                     }}
-                    className="rounded-lg bg-danger px-3 py-1.5 text-sm font-semibold text-white"
+                    className="rounded-lg bg-danger px-3 py-1.5 text-sm font-semibold text-ground disabled:opacity-60"
                   >
                     Stop sharing
                   </button>
                   <button
+                    ref={cancelStop}
                     type="button"
                     onClick={() => setConfirmingStop(false)}
                     className="rounded-lg border border-edge px-3 py-1.5 text-sm text-ink"
@@ -207,9 +252,11 @@ export function ShareDialog({ recordingId, title, onClose }: Props) {
             ) : (
               <div className="flex items-center justify-between border-t border-edge pt-3">
                 <button
+                  ref={stopTrigger}
                   type="button"
+                  disabled={busy}
                   onClick={() => setConfirmingStop(true)}
-                  className="text-sm font-semibold text-danger"
+                  className="text-sm font-semibold text-danger disabled:opacity-60"
                 >
                   Stop sharing
                 </button>
