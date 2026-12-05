@@ -27,6 +27,21 @@ describe('upload settings', () => {
   });
 });
 
+describe('upload audio note', () => {
+  it('says speakers need the audio', async () => {
+    await render(
+      <ServicesProvider overrides={{ uploadSettings: createFakeUploadSettings() }}>
+        <UploadSection />
+      </ServicesProvider>,
+    );
+    expect(
+      screen.getByText(
+        'Off keeps audio on this phone; only text is sent. Speakers need the audio.',
+      ),
+    ).toBeOnTheScreen();
+  });
+});
+
 describe('keep audio picker', () => {
   it('opens on press, marks the current option and closes on pick', async () => {
     const uploadSettings = createFakeUploadSettings();
