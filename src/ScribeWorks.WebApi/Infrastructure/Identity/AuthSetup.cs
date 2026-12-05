@@ -10,9 +10,9 @@ using ScribeWorks.WebApi.Infrastructure.Identity.Google;
 namespace ScribeWorks.WebApi.Infrastructure.Identity;
 
 // How people sign in: Program.cs calls these two hooks, and everything about authentication lives here. The web has a
-// cookie session; a phone sends a device bearer; the default scheme is a selector that sends a request with an
-// Authorization bearer header to the device scheme and every other one to the cookie, so every policy treats a phone
-// exactly as the same person's cookie. Every endpoint needs an approved person unless it is marked AllowAnonymous or
+// cookie session; a phone sends a device bearer; the default scheme is a selector that sends a request presenting a device
+// bearer (an Authorization bearer header, or the access_token query on /hubs only; see DeviceBearer) to the device scheme
+// and every other one to the cookie, so every policy treats a phone exactly as the same person's cookie. Every endpoint needs an approved person unless it is marked AllowAnonymous or
 // names another policy: SignedIn admits a pending person too, and Admin only an admin.
 public static class AuthSetup
 {
