@@ -147,18 +147,32 @@ public class SummaryViews(AppDbContext db, ICurrentUser currentUser, ILlmSetting
         return $"Making a new summary{(name == null ? "" : $" with {name}")}. The current one stays until it's ready.";
     }
 
-    // The two percentages and both choices need the best guess as well as the runner-up, and only the runner-up is stored, so the message gives the one
-    // confidence it has and offers the runner-up.
-#pragma warning disable S1135
-    // TODO: name the best guess and offer it as a choice too, once the row stores which template it was.
-#pragma warning restore S1135
+    // S22: "It looked like a Meeting (48%) or a 1:1 (41%), so this summary uses General." with a button for each. The best guess and the runner-up are
+    // each named only when the row has them; a row from before the top choice was stored names the runner-up alone.
     private static NotSureView NotSureOf(Summary summary)
     {
-        var message = summary.DetectConfidence == null
+        var guesses = new List<string>();
+        var choices = new List<NotSureChoice>();
+        if (summary.DetectTopTemplateId is { } topId && summary.DetectTopTemplateName is { } topName)
+        {
+            guesses.Add(Guess(topName, summary.DetectConfidence));
+            choices.Add(new NotSureChoice(topId, $"Use {topName}"));
+        }
+        if (summary.RunnerUpTemplateId is { } id && summary.RunnerUpTemplateName is { } name)
+        {
+            guesses.Add(Guess(name, summary.RunnerUpConfidence));
+            choices.Add(new NotSureChoice(id, $"Use {name}"));
+        }
+        var message = guesses.Count == 0
             ? "It wasn't sure which kind of recording this was, so this summary uses General."
-            : $"It wasn't sure which kind of recording this was ({summary.DetectConfidence}% for its best guess), so this summary uses General.";
-        IReadOnlyList<NotSureChoice> choices = summary.RunnerUpTemplateId is { } id && summary.RunnerUpTemplateName is { } name ? [new NotSureChoice(id, $"Use {name}")] : [];
+            : $"It looked like {string.Join(" or ", guesses)}, so this summary uses General.";
         return new NotSureView(message, choices);
+    }
+
+    private static string Guess(string name, int? confidence)
+    {
+        var article = "aeiou".Contains(char.ToLowerInvariant(name[0])) ? "an" : "a";
+        return confidence == null ? $"{article} {name}" : $"{article} {name} ({confidence}%)";
     }
 
     private async Task<bool> OlderTemplateVersionAsync(Summary summary, SummaryVersion current)

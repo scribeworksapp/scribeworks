@@ -133,8 +133,9 @@ public class SummaryCardTests : SummaryApiFixture
     }
 
     [Test]
-    public async Task Card_WhenNotSure_ShouldOfferTheRunnerUp()
+    public async Task Card_WhenNotSure_ShouldOfferBothChoices()
     {
+        var meeting = Guid.NewGuid();
         var oneOnOne = Guid.NewGuid();
         var id = await CreateAsync(Client, "card-notsure");
         await Seed.SummaryAsync(id, new SummarySpec
@@ -143,6 +144,8 @@ public class SummaryCardTests : SummaryApiFixture
             TemplateName = "General",
             NotSure = true,
             DetectConfidence = 48,
+            DetectTopTemplateId = meeting,
+            DetectTopTemplateName = "Meeting",
             RunnerUpTemplateId = oneOnOne,
             RunnerUpTemplateName = "1:1",
             RunnerUpConfidence = 41,
@@ -155,10 +158,37 @@ public class SummaryCardTests : SummaryApiFixture
 
         ContractShape.AssertMatches(card, "summaries/summary-card-not-sure.json");
         card["template"]!["label"]!.GetValue<string>().ShouldBe("General · not sure");
-        var choice = card["notSure"]!["choices"]![0]!;
-        choice["label"]!.GetValue<string>().ShouldBe("Use 1:1");
-        choice["templateId"]!.GetValue<Guid>().ShouldBe(oneOnOne);
+        card["notSure"]!["message"]!.GetValue<string>().ShouldBe("It looked like a Meeting (48%) or a 1:1 (41%), so this summary uses General.");
+        var choices = card["notSure"]!["choices"]!.AsArray();
+        choices.Count.ShouldBe(2);
+        choices[0]!["label"]!.GetValue<string>().ShouldBe("Use Meeting");
+        choices[0]!["templateId"]!.GetValue<Guid>().ShouldBe(meeting);
+        choices[1]!["label"]!.GetValue<string>().ShouldBe("Use 1:1");
+        choices[1]!["templateId"]!.GetValue<Guid>().ShouldBe(oneOnOne);
         card["details"]!["runnerUp"]!.GetValue<string>().ShouldBe("1:1 · 41%");
+    }
+
+    [Test]
+    public async Task Card_WhenNotSureWithoutTopChoice_ShouldOfferTheRunnerUpAlone()
+    {
+        var oneOnOne = Guid.NewGuid();
+        var id = await CreateAsync(Client, "card-notsure-legacy");
+        await Seed.SummaryAsync(id, new SummarySpec
+        {
+            TemplateId = Guid.NewGuid(),
+            TemplateName = "General",
+            NotSure = true,
+            DetectConfidence = 48,
+            RunnerUpTemplateId = oneOnOne,
+            RunnerUpTemplateName = "1:1",
+            RunnerUpConfidence = 41,
+            Versions = [new SpecVersion(MARKDOWN)],
+        });
+
+        var card = await BodyOf(await Client.GetAsync(Url(id)));
+
+        card["notSure"]!["message"]!.GetValue<string>().ShouldBe("It looked like a 1:1 (41%), so this summary uses General.");
+        card["notSure"]!["choices"]!.AsArray().Count.ShouldBe(1);
     }
 
     [Test]
