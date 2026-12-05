@@ -1,0 +1,49 @@
+import type { SqlDb } from './SqlDb';
+
+// Each entry takes the database from version index to index + 1; PRAGMA user_version records where it is.
+export const migrations: readonly string[] = [
+  `CREATE TABLE recordings (
+     id TEXT PRIMARY KEY,
+     source_kind TEXT NOT NULL,
+     source_name TEXT NOT NULL,
+     external_id TEXT NOT NULL,
+     title TEXT NOT NULL,
+     recorded_at TEXT NOT NULL,
+     duration_ms INTEGER NOT NULL,
+     audio_uri TEXT,
+     mime_type TEXT NOT NULL,
+     stage TEXT NOT NULL,
+     progress REAL NOT NULL DEFAULT 0,
+     error_stage TEXT,
+     error_message TEXT,
+     server_id TEXT,
+     audio_uploaded INTEGER NOT NULL DEFAULT 0,
+     uploaded_at TEXT,
+     words INTEGER,
+     language TEXT,
+     engine TEXT,
+     created_at TEXT NOT NULL,
+     deleted_at TEXT,
+     UNIQUE (source_kind, external_id)
+   );
+   CREATE INDEX recordings_recorded_at ON recordings (recorded_at DESC);
+   CREATE TABLE segments (
+     recording_id TEXT NOT NULL REFERENCES recordings (id),
+     seq INTEGER NOT NULL,
+     start_ms INTEGER NOT NULL,
+     end_ms INTEGER NOT NULL,
+     text TEXT NOT NULL,
+     PRIMARY KEY (recording_id, seq)
+   );`,
+];
+
+export async function migrate(db: SqlDb): Promise<void> {
+  const rows = await db.all<{ user_version: number }>('PRAGMA user_version');
+  const current = rows[0]?.user_version ?? 0;
+  for (let version = current; version < migrations.length; version++) {
+    await db.transaction(async () => {
+      await db.exec(migrations[version]);
+      await db.exec(`PRAGMA user_version = ${version + 1}`);
+    });
+  }
+}
