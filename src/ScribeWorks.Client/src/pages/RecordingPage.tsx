@@ -170,7 +170,12 @@ function RecordingBody({
 
       <div className="grid items-start gap-4 lg:grid-cols-[1fr_300px]">
         <div className="grid gap-4">
-          <SummaryCard card={summary} onCard={setSummary} onSeek={seek} />
+          <SummaryCard
+            recordingId={recording.id}
+            card={summary}
+            onCard={setSummary}
+            onSeek={seek}
+          />
           <section aria-label="Transcript" className="panel">
             <div className="flex items-center justify-between gap-3 border-b border-edge p-3">
               <span className="text-meta text-ink-muted">Click a line to play from there</span>
