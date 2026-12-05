@@ -33,7 +33,7 @@ export function createServices(): Services {
   return {
     repo: createRepo(),
     api,
-    speakers: createSpeakers(),
+    speakers: createSpeakers(session),
     pendingNames: createPendingNames(),
     session,
     transcriber,

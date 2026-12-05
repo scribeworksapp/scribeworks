@@ -1,7 +1,8 @@
-import { createFakeSpeakersApi } from '../core/speakers/fakeSpeakersApi';
 import type { SpeakersApi } from '../core/speakers/SpeakersApi';
+import { createHttpSpeakersApi } from '../speakers/httpSpeakersApi';
+import { expoHttpPorts } from '../upload/expoHttpPorts';
+import type { SessionStore } from '../core/session/SessionStore';
 
-export function createSpeakers(): SpeakersApi {
-  // TODO: the HTTP client for the server's speakers calls replaces this fake.
-  return createFakeSpeakersApi();
+export function createSpeakers(session: SessionStore): SpeakersApi {
+  return createHttpSpeakersApi(session, expoHttpPorts);
 }
