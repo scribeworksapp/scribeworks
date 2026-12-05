@@ -48,7 +48,7 @@ test('settings: /settings/webhooks opens the Webhooks section', async ({ mount, 
     'aria-selected',
     'true',
   );
-  await expect(component.getByTestId('placeholder-WebhooksSection')).toBeVisible();
+  await expect(component.getByRole('heading', { name: 'Webhooks', exact: true })).toBeVisible();
 });
 
 test('settings: a member sees no This server group', async ({ mount, page }) => {
@@ -57,9 +57,9 @@ test('settings: a member sees no This server group', async ({ mount, page }) => 
     hooksConfig: { route: '/settings/webhooks' },
   });
 
-  await expect(component.getByRole('heading', { name: 'You' })).toBeVisible();
+  await expect(component.getByRole('heading', { name: 'You', exact: true })).toBeVisible();
   await expect(component.getByRole('tab')).toHaveText(['Phones', 'Webhooks']);
-  await expect(component.getByRole('heading', { name: 'This server' })).toHaveCount(0);
+  await expect(component.getByRole('heading', { name: 'This server', exact: true })).toHaveCount(0);
   await expect(component.getByRole('tab', { name: 'Server webhooks' })).toHaveCount(0);
 });
 
@@ -69,7 +69,7 @@ test('settings: an admin sees Server webhooks', async ({ mount, page }) => {
     hooksConfig: { route: '/settings/server-webhooks' },
   });
 
-  await expect(component.getByRole('heading', { name: 'This server' })).toBeVisible();
+  await expect(component.getByRole('heading', { name: 'This server', exact: true })).toBeVisible();
   await expect(component.getByRole('tab', { name: 'Server webhooks' })).toHaveAttribute(
     'aria-selected',
     'true',
