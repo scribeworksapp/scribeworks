@@ -1,7 +1,13 @@
 import { expect, test } from '@playwright/experimental-ct-react';
 import type { Page } from 'playwright';
-import people from '../../../../contracts/identity/people.json' with { type: 'json' };
+import { readFileSync } from 'node:fs';
 import { PeopleSectionStory } from './PeopleSectionStory';
+
+// Read at run time, like RecordingPage.spec: a static JSON import makes the client build (tsc) need
+// src/contracts, which the Docker frontend stage doesn't copy.
+const people = JSON.parse(
+  readFileSync(new URL('../../../../contracts/identity/people.json', import.meta.url), 'utf8'),
+) as { rows: { id: string }[] };
 
 const me = (isAdmin: boolean) => ({
   signedIn: true,
