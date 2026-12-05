@@ -1,0 +1,51 @@
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import type { ModelState, ModelStore } from '../../core/transcribe/ModelStore';
+import { createFakeModelStore } from '../../core/transcribe/fakeTranscribe';
+import { ServicesProvider } from '../../services/ServicesProvider';
+import { TranscriptionSection } from './TranscriptionSection';
+
+function storeWith(state: ModelState): ModelStore {
+  return { ...createFakeModelStore(), state: () => state };
+}
+
+const renderSection = (models: ModelStore) =>
+  render(
+    <ServicesProvider overrides={{ models }}>
+      <TranscriptionSection />
+    </ServicesProvider>,
+  );
+
+describe('transcription settings', () => {
+  it('shows download progress', async () => {
+    await renderSection(storeWith({ status: 'downloading', progress: 0.42 }));
+    expect(screen.getByText(/Downloading 42%/)).toBeOnTheScreen();
+    expect(screen.getByRole('progressbar')).toBeOnTheScreen();
+  });
+
+  it('shows the ready state and the battery rule', async () => {
+    await renderSection(storeWith({ status: 'ready', progress: 1 }));
+    expect(screen.getByText(/On this phone · 375 MB · multilingual/)).toBeOnTheScreen();
+    expect(screen.getByText('Pauses below 20% battery unless charging')).toBeOnTheScreen();
+  });
+
+  it('language picker only for Whisper', async () => {
+    const models = createFakeModelStore();
+    await renderSection(models);
+    expect(screen.getByText('Language')).toBeOnTheScreen();
+    expect(screen.getByText('Detect')).toBeOnTheScreen();
+
+    await act(async () => {
+      await models.select('parakeet-tdt-0.6b-int8');
+    });
+    expect(screen.queryByText('Language')).not.toBeOnTheScreen();
+    expect(screen.getByText('Parakeet TDT 0.6B')).toBeOnTheScreen();
+  });
+
+  it('picks a language', async () => {
+    const models = createFakeModelStore();
+    await renderSection(models);
+    await fireEvent.press(screen.getByText('Language'));
+    await fireEvent.press(screen.getByText('Thai'));
+    expect(models.language()).toBe('th');
+  });
+});
