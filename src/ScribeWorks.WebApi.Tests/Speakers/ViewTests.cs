@@ -6,7 +6,7 @@ using ScribeWorks.WebApi.Tests.Contracts;
 namespace ScribeWorks.WebApi.Tests.Speakers;
 
 [TestFixture]
-public class ViewTests : SpeakersApiFixture
+public class ViewTests : SpeakerJobsFixture
 {
     // Lines of the given lengths in seconds, back to back from 0.
     private async Task<Guid> RecordingAsync(string externalId, int[] seconds, string? phoneName = "Pixel 8", bool withAudio = true)
@@ -23,6 +23,7 @@ public class ViewTests : SpeakersApiFixture
         if (withAudio)
         {
             (await PutAudioAsync(Client, id, new byte[2048])).EnsureSuccessStatusCode();
+            await WaitUntilIdleAsync(id);
             await SetStateAsync(id, SpeakersState.None);
         }
 
@@ -36,15 +37,6 @@ public class ViewTests : SpeakersApiFixture
         return (await JsonOf(response))!;
     }
 
-    // The kit has no arranger for the engine a finished run recorded, so the stored engine is null here and engineLabel is null.
-    // The golden shows a done view with an engine: say so, then give the label a value to compare the rest of the shape.
-    private static void AssertGoldenShape(JsonNode body, string golden)
-    {
-        body["speakers"]!["engineLabel"].ShouldBeNull();
-        body["speakers"]!["engineLabel"] = "pyannote-seg-3.0";
-        ContractShape.AssertMatches(body, golden);
-    }
-
     private static JsonArray Rows(JsonNode body) => body["speakers"]!["rows"]!.AsArray();
 
     [Test]
@@ -56,7 +48,7 @@ public class ViewTests : SpeakersApiFixture
         var body = await SpeakersOfAsync(id);
 
         var speakers = body["speakers"]!;
-        AssertGoldenShape(body, "speakers/recording-page-speakers.json");
+        ContractShape.AssertMatches(body, "speakers/recording-page-speakers.json");
         speakers["state"]!.GetValue<string>().ShouldBe("done");
         speakers["foundLabel"]!.GetValue<string>().ShouldBe("2 Jan 2026, 10:04 · on server");
         speakers["statusLabel"].ShouldBeNull();
@@ -216,6 +208,7 @@ public class ViewTests : SpeakersApiFixture
         speakers["state"]!.GetValue<string>().ShouldBe("needs_audio");
         speakers["statusLabel"]!.GetValue<string>().ShouldBe("This recording's audio stayed on Pixel 8. Open it on the phone and choose \"Upload audio for this one\".");
         speakers["errorLabel"].ShouldBeNull();
+        Rows(await SpeakersOfAsync(id)).ShouldBeEmpty();
     }
 
     [Test]
@@ -289,7 +282,7 @@ public class ViewTests : SpeakersApiFixture
 
         var body = await SpeakersOfAsync(id);
 
-        AssertGoldenShape(body, "speakers/recording-page-one-speaker.json");
+        ContractShape.AssertMatches(body, "speakers/recording-page-one-speaker.json");
         Rows(body).Single()!["sharePct"]!.GetValue<int>().ShouldBe(100);
     }
 
@@ -302,5 +295,82 @@ public class ViewTests : SpeakersApiFixture
         var response = await other.GetAsync($"/api/recordings/{id}");
 
         response.StatusCode.ShouldBe(System.Net.HttpStatusCode.NotFound);
+    }
+
+    [Test]
+    public async Task Get_WhenAFakeDiarizerRunIsDone_ShouldGiveTheEngineAndFoundLabels()
+    {
+        var id = await CreateSettledAsync("view-engine-done");
+
+        var speakers = await SpeakersViewOfAsync(id);
+
+        speakers["state"]!.GetValue<string>().ShouldBe("done");
+        speakers["engineLabel"]!.GetValue<string>().ShouldBe("fake-diarizer");
+        speakers["foundLabel"]!.GetValue<string>().ShouldBe("2 Jan 2026, 10:04 · on server");
+    }
+
+    [TestCase(SpeakersState.Queued)]
+    [TestCase(SpeakersState.Running)]
+    [TestCase(SpeakersState.Failed)]
+    public async Task Get_WhenTheStateIsNotDone_ShouldLeaveEngineAndFoundLabelsNull(SpeakersState state)
+    {
+        var id = await CreateSettledAsync($"view-engine-{state}");
+        await SetStateAsync(id, state, 10, state == SpeakersState.Failed ? "It broke." : null);
+
+        var speakers = await SpeakersViewOfAsync(id);
+
+        (await ReadSpeakersAsync(id)).Engine.ShouldBe("fake-diarizer");
+        speakers["engineLabel"].ShouldBeNull();
+        speakers["foundLabel"].ShouldBeNull();
+    }
+
+    [TestCase(null)]
+    [TestCase("")]
+    public async Task Get_WhenFailedWithoutAnError_ShouldLeaveErrorLabelNull(string? error)
+    {
+        var id = await RecordingAsync($"view-failed-empty-{error}", [30]);
+        await SetStateAsync(id, SpeakersState.Failed, 0, error);
+
+        (await SpeakersOfAsync(id))["speakers"]!["errorLabel"].ShouldBeNull();
+    }
+
+    [Test]
+    public async Task Get_WhenNameMatchesMineWithOtherCaseAndSpaces_ShouldSetIsYou()
+    {
+        var id = await RecordingAsync("view-is-you-loose", [30, 30]);
+        await SeedSpeakersAsync(id, (1, "  ADMIN ", [0]), (2, "administrator", [1]));
+
+        var rows = Rows(await SpeakersOfAsync(id)).ToDictionary(r => r!["number"]!.GetValue<int>(), r => r!["isYou"]!.GetValue<bool>());
+
+        rows.ShouldBe(new Dictionary<int, bool> { [1] = true, [2] = false });
+    }
+
+    [Test]
+    public async Task Get_WhenOneSpeakerIsShort_ShouldNameThemInTheSingularShortLabel()
+    {
+        var id = await RecordingAsync("view-short-one", [60, 5]);
+        await SeedSpeakersAsync(id, (1, null, [0]), (2, null, [1]));
+
+        (await SpeakersOfAsync(id))["speakers"]!["shortLabel"]!.GetValue<string>().ShouldBe("Speaker 2 talks for under 20 s. Is it someone else?");
+    }
+
+    [Test]
+    public async Task Get_WhenThreeUnnamedSpeakersAreShort_ShouldListTheirNumbers()
+    {
+        var id = await RecordingAsync("view-short-three", [60, 5, 6, 7]);
+        await SeedSpeakersAsync(id, (1, null, [0]), (2, null, [1]), (3, null, [2]), (4, null, [3]));
+
+        (await SpeakersOfAsync(id))["speakers"]!["shortLabel"]!.GetValue<string>()
+            .ShouldBe("Speakers 2, 3 and 4 talk for under 20 s each. Is one of them someone else?");
+    }
+
+    [Test]
+    public async Task Get_WhenAShortSpeakerIsNamed_ShouldUseFullLabels()
+    {
+        var id = await RecordingAsync("view-short-named", [60, 5, 6]);
+        await SeedSpeakersAsync(id, (1, null, [0]), (2, "Lena", [1]), (3, null, [2]));
+
+        (await SpeakersOfAsync(id))["speakers"]!["shortLabel"]!.GetValue<string>()
+            .ShouldBe("Lena and Speaker 3 talk for under 20 s each. Is one of them someone else?");
     }
 }

@@ -30,7 +30,7 @@ public static class SpeakerStateLabels
     };
 
     public static string? ErrorOf(Recording r)
-        => r.SpeakersState == SpeakersState.Failed ? r.SpeakersError ?? "Couldn't identify speakers." : null;
+        => r.SpeakersState == SpeakersState.Failed && !string.IsNullOrWhiteSpace(r.SpeakersError) ? r.SpeakersError : null;
 
     // "You named 3 speakers and moved 6 lines by hand."; null when nothing was fixed by hand.
     public static string? FixesOf(IReadOnlyList<SpeakerRow> rows, IReadOnlyList<RecordingSegment> segments)
@@ -73,7 +73,7 @@ public static class SpeakerStateLabels
 
     private static string RunningOf(Recording r)
     {
-        var minutes = Math.Max(1, (int)Math.Round(r.DurationMs / 60000.0));
+        var minutes = Math.Max(1, (int)Math.Round(r.DurationMs / 60000.0, MidpointRounding.AwayFromZero));
         var estimate = Math.Max(1, (int)Math.Ceiling(minutes / (double)AUDIO_MINUTES_PER_WORK_MINUTE));
         return $"About {estimate} min for a {minutes} min recording. Names appear when it's done.";
     }
