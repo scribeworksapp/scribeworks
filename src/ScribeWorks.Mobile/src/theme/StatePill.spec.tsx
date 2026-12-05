@@ -1,4 +1,5 @@
 import { render, screen } from '@testing-library/react-native';
+import { StyleSheet } from 'react-native';
 import type { PipelineStage } from '../core/recordings/types';
 import { StatePill, stageLabels } from './StatePill';
 
@@ -40,5 +41,15 @@ describe('StatePill', () => {
 
     await render(<StatePill stage="failed" failedIn="transcribe" />);
     expect(screen.getByText('Failed')).toBeOnTheScreen();
+  });
+});
+
+describe('StatePill layout (SCR-317)', () => {
+  it('never shrinks below its label', async () => {
+    await render(<StatePill stage="failed" />);
+
+    expect(StyleSheet.flatten(screen.getByTestId('state-pill-failed').props.style).flexShrink).toBe(
+      0,
+    );
   });
 });
