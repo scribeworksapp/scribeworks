@@ -65,4 +65,28 @@ public class SummaryMarkdownNormaliserTests
     {
         SummaryMarkdownNormaliser.Normalise("## Key points\n- See [note 3: caveats] and [x]\n", Sections, 1000).ShouldContain("- See [note 3: caveats] and [x]");
     }
+
+    // Real: the 8,192 lecture combine left part notes after the last section's bullets: a prose line, then bullets without a heading.
+    [Test]
+    public void Normalise_WhenPartNotesFollowTheLastSectionsBullets_ShouldDropThem()
+    {
+        var markdown = string.Join('\n',
+            "## Overview", "The topic is transactions.",
+            "## Key points", "- Atomicity: all or nothing [04:20]",
+            "- Can a single statement be a transaction? [52:00]",
+            "The speaker wanted to highlight write skew as a rare but real problem.",
+            "- Write skew happens when two transactions read the same facts [04:35]",
+            "- Snapshot isolation allows write skew [17:15]",
+            "");
+
+        var result = SummaryMarkdownNormaliser.Normalise(markdown, Sections, 4_830_000);
+
+        result.ShouldBe("## Overview\nThe topic is transactions.\n## Key points\n- Atomicity: all or nothing [04:20]\n- Can a single statement be a transaction? [52:00]\n");
+    }
+
+    [Test]
+    public void Normalise_WhenLastSectionEndsInAProseLine_ShouldKeepIt()
+    {
+        SummaryMarkdownNormaliser.Normalise("## Key points\n- A [00:01]\nNothing else was said.\n", Sections, 5000).ShouldContain("Nothing else was said.");
+    }
 }
