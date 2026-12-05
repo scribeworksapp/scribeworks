@@ -1,0 +1,1407 @@
+<!doctype html>
+<html lang="en" data-lavish-annotate="on">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ScribeWorks · SCR-9 webhooks mockups</title>
+<style>
+*, *::before, *::after { box-sizing: border-box; }
+:where(.grid, .row, .phones, .webs, .qs, .flex) > * { min-width: 0; }
+:where(p, h1, h2, h3, li, td, th, label) { overflow-wrap: anywhere; }
+
+/* ---------- review chrome (neutral, not the product) ---------- */
+html { background: #f3f3f1; }
+body { margin: 0; font: 14px/1.5 Inter, system-ui, sans-serif; color: #1c1c1a; }
+main { max-width: 1440px; margin: 0 auto; padding: 28px 24px 120px; display: grid; gap: 44px; }
+h1 { margin: 0; font-size: 26px; font-weight: 700; letter-spacing: -0.01em; }
+h2 { margin: 0 0 4px; font-size: 19px; font-weight: 650; }
+h3 { margin: 0; font-size: 15px; font-weight: 650; }
+p { margin: 0; }
+.muted { color: #5f5f5a; } .sm { font-size: 12.5px; }
+code { font: 12px ui-monospace, SFMono-Regular, monospace; background: #e7e7e3; padding: 1px 5px; border-radius: 4px; }
+.card { background: #fff; border: 1px solid #e0e0db; border-radius: 12px; padding: 18px; }
+.lead { display: grid; gap: 10px; max-width: 900px; }
+.lead ul { margin: 0; padding-left: 18px; display: grid; gap: 3px; }
+.controls { position: sticky; top: 0; z-index: 20; background: rgba(243,243,241,.94); backdrop-filter: blur(6px); border-bottom: 1px solid #e0e0db; margin: 0 -24px; padding: 10px 24px; display: flex; gap: 18px; flex-wrap: wrap; align-items: center; }
+.seg { display: inline-flex; border: 1px solid #d4d4ce; border-radius: 9px; overflow: hidden; background: #fff; }
+.seg label { display: inline-flex; align-items: center; gap: 6px; padding: 6px 11px; font-size: 13px; cursor: pointer; border-right: 1px solid #e6e6e1; }
+.seg label:last-child { border-right: 0; }
+.seg input { position: absolute; opacity: 0; pointer-events: none; }
+.seg label:has(input:checked) { background: #1c1c1a; color: #fff; }
+.ctl { display: flex; gap: 8px; align-items: center; }
+.ctl > span { font-size: 12px; color: #5f5f5a; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
+.jump { display: flex; gap: 12px; font-size: 13px; flex-wrap: wrap; }
+.jump a { color: #3a3a36; text-decoration: none; border-bottom: 1px dotted #9a9a94; }
+.sec-hd { display: grid; gap: 4px; margin-bottom: 16px; max-width: 900px; }
+.qref { display: inline-block; font: 600 11px Inter, sans-serif; background: #1c1c1a; color: #fff; border-radius: 999px; padding: 1px 7px; margin-left: 4px; vertical-align: 1px; text-decoration: none; }
+.cap { display: grid; gap: 3px; max-width: 360px; }
+.cap h3 { font-size: 14px; }
+.cap p { font-size: 12.5px; color: #5f5f5a; }
+
+/* ---------- product tokens (design/brand/tokens.css, SCR-13) ---------- */
+.app {
+  --ground: #faf7f2; --panel: #ffffff; --edge: #e8e1d6; --edge-strong: #d6ccbe;
+  --ink: #1d1a17; --ink-dim: #2f2a26; --ink-muted: #6b635a; --ink-faint: #756d64;
+  --signal: #c8401e; --signal-ink: #ffffff; --signal-text: #b23517; --signal-soft: #fbe7df;
+  --danger: #a3123a; --danger-soft: #fbe4ea; --ok: #18794e; --ok-soft: #e3f4ea;
+  --info: #2f5d8a; --info-soft: #e4edf6; --wait: #8a6100; --wait-soft: #f8efd6;
+  font: 14px/1.45 ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  background: var(--ground); color: var(--ink-dim);
+}
+body.dark .app {
+  --ground: #151210; --panel: #1e1a17; --edge: #2f2925; --edge-strong: #3d3530;
+  --ink: #f3eee7; --ink-dim: #e2dbd2; --ink-muted: #a89f95; --ink-faint: #968d83;
+  --signal: #f0643f; --signal-ink: #1a0d08; --signal-text: #f47a58; --signal-soft: #3a211a;
+  --danger: #ff7a98; --danger-soft: #3d1a24; --ok: #4cc38a; --ok-soft: #15302a;
+  --info: #8bb8e8; --info-soft: #1b2733; --wait: #e0b24f; --wait-soft: #2f2715;
+  color-scheme: dark;
+}
+.app .lt { display: inline; } .app .dk { display: none; }
+body.dark .app .lt { display: none; } body.dark .app .dk { display: inline; }
+.app .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-variant-numeric: tabular-nums; }
+.app .num { font-variant-numeric: tabular-nums; }
+.app svg.i { width: 18px; height: 18px; flex: none; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.app svg.i.s { width: 14px; height: 14px; }
+.app svg.i.l { width: 22px; height: 22px; }
+
+/* pills */
+.pill { display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; font-weight: 600; padding: 2px 8px; border-radius: 999px; white-space: nowrap; line-height: 1.5; }
+.p-ok { background: var(--ok-soft); color: var(--ok); }
+.p-run { background: var(--info-soft); color: var(--info); }
+.p-wait { background: var(--wait-soft); color: var(--wait); }
+.p-bad { background: var(--danger-soft); color: var(--danger); }
+.p-dev { background: transparent; color: var(--ink-muted); border: 1px solid var(--edge-strong); }
+.p-rec { background: var(--signal-soft); color: var(--signal-text); }
+.src { display: inline-flex; align-items: center; gap: 5px; color: var(--ink-muted); white-space: nowrap; }
+.bar { height: 4px; border-radius: 4px; background: var(--edge); overflow: hidden; }
+.bar > i { display: block; height: 100%; background: var(--info); border-radius: 4px; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; border-radius: 10px; padding: 9px 14px; font: 600 14px/1.2 inherit; font-family: inherit; border: 1px solid transparent; white-space: nowrap; }
+.btn-p { background: var(--signal); color: var(--signal-ink); }
+.btn-g { background: transparent; color: var(--ink-muted); border-color: var(--edge-strong); }
+.btn-d { background: transparent; color: var(--danger); border-color: var(--danger); }
+.btn-sm { padding: 5px 10px; font-size: 12.5px; border-radius: 8px; }
+.lnk { color: var(--signal-text); font-weight: 600; }
+.tog { width: 38px; height: 22px; border-radius: 999px; background: var(--edge-strong); position: relative; flex: none; }
+.tog::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: var(--panel); box-shadow: 0 1px 2px rgba(0,0,0,.25); }
+.tog.on { background: var(--ok); } .tog.on::after { left: 19px; }
+
+/* ---------- phone frame ---------- */
+.phones { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 30px 22px; }
+.ph-wrap { display: grid; gap: 10px; justify-items: center; align-content: start; }
+.ph-wrap .cap { justify-self: stretch; }
+.phone { width: 340px; height: 712px; border-radius: 38px; border: 9px solid #121212; background: #121212; box-shadow: 0 10px 30px rgba(0,0,0,.14); overflow: hidden; position: relative; }
+.phone .app { height: 100%; border-radius: 29px; overflow: hidden; display: flex; flex-direction: column; }
+.sb { height: 30px; flex: none; display: flex; justify-content: space-between; align-items: center; padding: 0 22px; font-size: 12px; font-weight: 600; color: var(--ink); }
+.sb b { width: 70px; height: 18px; border-radius: 10px; background: #121212; }
+.ab { flex: none; display: flex; align-items: center; gap: 10px; padding: 6px 16px 10px; }
+.ab h1 { font-size: 22px; font-weight: 700; color: var(--ink); margin: 0; flex: 1; letter-spacing: -0.01em; }
+.ab .ico { color: var(--ink-muted); display: inline-flex; padding: 4px; }
+.ab.back h1 { font-size: 17px; font-weight: 650; }
+.body { flex: 1; overflow: hidden; padding: 0 16px 12px; display: flex; flex-direction: column; gap: 10px; }
+.tb { flex: none; display: grid; grid-template-columns: repeat(3, 1fr); border-top: 1px solid var(--edge); background: var(--panel); padding: 7px 0 16px; }
+.tb span { display: grid; justify-items: center; gap: 2px; font-size: 10.5px; color: var(--ink-faint); font-weight: 600; }
+.tb span.on { color: var(--ink); }
+.chips { display: flex; gap: 6px; overflow: hidden; flex: none; }
+.chip { font-size: 12.5px; font-weight: 600; padding: 5px 11px; border-radius: 999px; border: 1px solid var(--edge-strong); color: var(--ink-muted); white-space: nowrap; display: inline-flex; gap: 5px; align-items: center; }
+.chip.on { background: var(--ink); color: var(--ground); border-color: var(--ink); }
+.chip i { font-style: normal; opacity: .7; font-weight: 500; }
+.dev { flex: none; background: var(--panel); border: 1px solid var(--edge); border-radius: 12px; padding: 10px 12px; display: grid; grid-template-columns: auto minmax(0,1fr) auto; gap: 4px 10px; align-items: center; }
+.dev .di { width: 34px; height: 34px; border-radius: 9px; background: var(--ground); border: 1px solid var(--edge); display: grid; place-items: center; color: var(--ink-muted); grid-row: span 2; }
+.dev b { color: var(--ink); font-size: 13.5px; }
+.dev .sm2 { font-size: 12px; color: var(--ink-muted); }
+.dev .bar { grid-column: 2 / 4; }
+.list { background: var(--panel); border: 1px solid var(--edge); border-radius: 12px; overflow: hidden; flex: none; }
+.row { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 3px 10px; padding: 9px 12px; border-top: 1px solid var(--edge); align-items: center; }
+.row:first-child { border-top: 0; }
+.row .t { color: var(--ink); font-weight: 600; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.row .m { font-size: 12px; color: var(--ink-muted); display: flex; gap: 6px; align-items: center; white-space: nowrap; overflow: hidden; }
+.row .m .dotsep::before { content: "·"; margin-right: 6px; }
+.row .bar { grid-column: 1 / 3; margin-top: 2px; }
+.row.sel { background: var(--signal-soft); }
+.fab { position: absolute; right: 18px; bottom: 78px; display: flex; gap: 10px; align-items: center; }
+.fab .rec { width: 62px; height: 62px; border-radius: 50%; background: var(--signal); color: var(--signal-ink); display: grid; place-items: center; box-shadow: 0 6px 16px rgba(200,64,30,.35); }
+.fab .rec span { width: 20px; height: 20px; border-radius: 50%; background: var(--signal-ink); }
+.fab .imp { height: 42px; border-radius: 21px; padding: 0 14px; background: var(--panel); border: 1px solid var(--edge-strong); color: var(--ink-dim); display: inline-flex; align-items: center; gap: 6px; font-weight: 600; font-size: 13px; box-shadow: 0 3px 10px rgba(0,0,0,.08); }
+.grp { font-size: 11.5px; font-weight: 700; color: var(--ink-faint); text-transform: uppercase; letter-spacing: .05em; margin: 4px 2px -4px; flex: none; }
+.set { background: var(--panel); border: 1px solid var(--edge); border-radius: 12px; overflow: hidden; flex: none; }
+.set > div { display: grid; grid-template-columns: auto minmax(0,1fr) auto; gap: 1px 12px; align-items: center; padding: 10px 12px; border-top: 1px solid var(--edge); }
+.set > div:first-child { border-top: 0; }
+.set .k { color: var(--ink); font-weight: 600; font-size: 14px; }
+.set .v { font-size: 12px; color: var(--ink-muted); grid-column: 2; }
+.set .ic { color: var(--ink-muted); grid-row: span 2; display: inline-flex; }
+.set .r { grid-row: span 2; grid-column: 3; color: var(--ink-faint); display: inline-flex; align-items: center; gap: 4px; font-size: 13px; }
+.set > div.noic { grid-template-columns: minmax(0,1fr) auto; }
+.set > div.noic .v { grid-column: 1; }
+.set > div.noic .r { grid-column: 2; }
+.set > div.off { opacity: .55; }
+.note { font-size: 12px; color: var(--ink-muted); padding: 0 2px; flex: none; }
+.warn { flex: none; border-radius: 12px; padding: 10px 12px; background: var(--danger-soft); color: var(--danger); font-size: 12.5px; display: grid; grid-template-columns: auto minmax(0,1fr); gap: 2px 8px; }
+.warn b { font-size: 13px; }
+.okbox { flex: none; border-radius: 12px; padding: 10px 12px; background: var(--ok-soft); color: var(--ok); font-size: 12.5px; display: grid; grid-template-columns: auto minmax(0,1fr); gap: 2px 8px; }
+.okbox b { font-size: 13px; }
+.steps { display: grid; gap: 0; flex: none; }
+.step { display: grid; grid-template-columns: 26px minmax(0,1fr); gap: 2px 10px; padding-bottom: 12px; position: relative; }
+.step .n { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 700; border: 1.5px solid var(--edge-strong); color: var(--ink-muted); background: var(--ground); position: relative; z-index: 1; }
+.step.done .n { background: var(--ok); border-color: var(--ok); color: var(--panel); }
+.step.cur .n { border-color: var(--ink); color: var(--ink); }
+.step::before { content: ""; position: absolute; left: 12px; top: 24px; bottom: 0; border-left: 1.5px solid var(--edge-strong); }
+.step:last-child::before { display: none; }
+.step .h { color: var(--ink); font-weight: 650; font-size: 14px; padding-top: 2px; }
+.step .d { grid-column: 2; font-size: 12.5px; color: var(--ink-muted); display: grid; gap: 8px; }
+.field { background: var(--panel); border: 1px solid var(--edge-strong); border-radius: 10px; padding: 10px 12px; color: var(--ink); font-size: 14px; display: flex; gap: 8px; align-items: center; }
+.field.ph { color: var(--ink-faint); }
+.label { font-size: 12px; font-weight: 600; color: var(--ink-muted); margin-bottom: -4px; }
+
+/* recording screen */
+.recbody { flex: 1; display: grid; grid-template-rows: auto auto 1fr auto auto; gap: 14px; padding: 6px 20px 22px; text-align: center; }
+.recstate { display: inline-flex; gap: 7px; align-items: center; justify-content: center; color: var(--signal-text); font-weight: 700; font-size: 13px; text-transform: uppercase; letter-spacing: .06em; }
+.recstate i { width: 10px; height: 10px; border-radius: 50%; background: var(--signal); animation: blink 1.2s infinite; }
+@keyframes blink { 50% { opacity: .25; } }
+.timer { font-size: 54px; font-weight: 300; color: var(--ink); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.wave { align-self: center; }
+.recctl { display: flex; justify-content: center; align-items: center; gap: 34px; }
+.recctl .stop { width: 76px; height: 76px; border-radius: 50%; background: var(--signal); display: grid; place-items: center; }
+.recctl .stop span { width: 26px; height: 26px; border-radius: 6px; background: var(--signal-ink); }
+.recctl .side { width: 52px; height: 52px; border-radius: 50%; border: 1px solid var(--edge-strong); display: grid; place-items: center; color: var(--ink-muted); }
+.recctl small { display: block; font-size: 11px; color: var(--ink-muted); margin-top: 4px; }
+
+/* phone detail */
+.player { flex: none; background: var(--panel); border: 1px solid var(--edge); border-radius: 12px; padding: 10px 12px; display: grid; grid-template-columns: auto minmax(0,1fr); gap: 4px 12px; align-items: center; }
+.player .pb { width: 38px; height: 38px; border-radius: 50%; background: var(--ink); color: var(--ground); display: grid; place-items: center; grid-row: span 2; }
+.scrub { height: 4px; border-radius: 4px; background: var(--edge); position: relative; }
+.scrub i { position: absolute; left: 0; top: 0; bottom: 0; width: 28%; background: var(--ink); border-radius: 4px; }
+.scrub b { position: absolute; left: 28%; top: 50%; width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 50%; background: var(--ink); }
+.ptime { display: flex; justify-content: space-between; font-size: 11.5px; color: var(--ink-muted); font-variant-numeric: tabular-nums; }
+.tx { flex: 1; overflow: hidden; display: grid; align-content: start; gap: 1px; }
+.seg-l { display: grid; grid-template-columns: 52px minmax(0,1fr); gap: 8px; padding: 6px 8px; border-radius: 8px; font-size: 14px; color: var(--ink-dim); }
+.seg-l .ts { font-size: 11.5px; color: var(--ink-faint); padding-top: 2px; font-family: ui-monospace, SFMono-Regular, monospace; }
+.seg-l.cur { background: var(--signal-soft); color: var(--ink); }
+.seg-l.cur .ts { color: var(--signal-text); font-weight: 600; }
+
+/* ---------- web frame ---------- */
+.webs { display: grid; gap: 34px; }
+.web-wrap { display: grid; gap: 10px; }
+.browser { border-radius: 12px; overflow: hidden; border: 1px solid #cfcfc9; box-shadow: 0 10px 30px rgba(0,0,0,.10); background: #e9e9e5; }
+.bchrome { display: flex; align-items: center; gap: 12px; padding: 8px 12px; background: #e9e9e5; border-bottom: 1px solid #d6d6d0; }
+.bchrome .dots { display: flex; gap: 6px; } .bchrome .dots i { width: 11px; height: 11px; border-radius: 50%; background: #c9c9c3; display: block; }
+.bchrome .url { flex: 1; max-width: 560px; background: #fff; border-radius: 7px; padding: 4px 12px; font-size: 12px; color: #5f5f5a; font-family: ui-monospace, monospace; }
+body.dark .browser, body.dark .bchrome { background: #2a2a28; border-color: #3a3a37; }
+body.dark .bchrome .url { background: #1b1b1a; color: #a8a8a2; }
+.browser .app { height: 760px; overflow: hidden; display: flex; flex-direction: column; }
+.browser .app.short { height: 600px; }
+.wh { flex: none; border-bottom: 1px solid var(--edge); background: var(--panel); }
+.wh .in { max-width: 1240px; margin: 0 auto; display: flex; align-items: center; gap: 26px; padding: 10px 24px; }
+.wh img { height: 24px; width: auto; }
+.wh nav { display: flex; gap: 4px; flex: 1; }
+.wh nav span { font-size: 13.5px; font-weight: 600; color: var(--ink-muted); padding: 6px 10px; border-radius: 8px; }
+.wh nav span.on { color: var(--ink); background: var(--ground); }
+.wh .who { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--ink-muted); }
+.av { width: 28px; height: 28px; border-radius: 50%; background: var(--signal-soft); color: var(--signal-text); display: grid; place-items: center; font-size: 12px; font-weight: 700; }
+.wm { flex: 1; overflow: hidden; }
+.wm .in { max-width: 1240px; margin: 0 auto; padding: 22px 24px; display: grid; gap: 14px; }
+.ptitle { display: flex; align-items: baseline; gap: 12px; }
+.ptitle h2 { font-size: 24px; font-weight: 700; color: var(--ink); margin: 0; letter-spacing: -0.01em; }
+.ptitle span { color: var(--ink-faint); font-size: 13px; }
+.toolbar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.search { display: flex; align-items: center; gap: 8px; background: var(--panel); border: 1px solid var(--edge-strong); border-radius: 9px; padding: 6px 10px; width: 300px; color: var(--ink-faint); font-size: 13.5px; }
+.wseg { display: inline-flex; border: 1px solid var(--edge-strong); border-radius: 9px; overflow: hidden; background: var(--panel); }
+.wseg span { font-size: 12.5px; font-weight: 600; padding: 6px 11px; color: var(--ink-muted); border-right: 1px solid var(--edge); display: inline-flex; gap: 6px; align-items: center; white-space: nowrap; }
+.wseg span:last-child { border-right: 0; }
+.wseg span.on { background: var(--ink); color: var(--ground); }
+.wseg span i { font-style: normal; opacity: .65; font-weight: 500; }
+.tbl { background: var(--panel); border: 1px solid var(--edge); border-radius: 10px; overflow: hidden; }
+.tbl table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.tbl th { text-align: left; font-size: 11.5px; font-weight: 600; color: var(--ink-faint); text-transform: uppercase; letter-spacing: .04em; padding: 8px 12px; border-bottom: 1px solid var(--edge); background: var(--ground); white-space: nowrap; }
+.tbl td { padding: 0 12px; height: 34px; border-top: 1px solid var(--edge); color: var(--ink-dim); white-space: nowrap; }
+.tbl tr:first-child td { border-top: 0; }
+.tbl td.tt { color: var(--ink); font-weight: 600; max-width: 420px; overflow: hidden; text-overflow: ellipsis; }
+.tbl td.tt.def { color: var(--ink-muted); font-weight: 500; font-style: italic; }
+.tbl td.r, .tbl th.r { text-align: right; }
+.tbl tr.hover td { background: var(--ground); }
+.tbl td .mono { font-size: 12.5px; }
+.tfoot { display: flex; justify-content: space-between; font-size: 12.5px; color: var(--ink-faint); }
+
+/* web recording page */
+.crumb { font-size: 13px; color: var(--ink-muted); display: flex; gap: 6px; align-items: center; }
+.crumb .lnk { font-weight: 600; }
+.rhead { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 6px 20px; align-items: start; }
+.rhead h2 { font-size: 24px; font-weight: 700; color: var(--ink); margin: 0; letter-spacing: -0.01em; display: flex; gap: 8px; align-items: center; }
+.rhead h2 svg { color: var(--ink-faint); }
+.rmeta { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; font-size: 13px; color: var(--ink-muted); }
+.ractions { display: flex; gap: 8px; grid-row: span 2; }
+.wplayer { position: relative; background: var(--panel); border: 1px solid var(--edge); border-radius: 12px; padding: 10px 14px; display: grid; grid-template-columns: auto auto minmax(0,1fr) auto auto; gap: 14px; align-items: center; }
+.wplayer .pb { width: 38px; height: 38px; border-radius: 50%; background: var(--ink); color: var(--ground); display: grid; place-items: center; }
+.wplayer .skip { color: var(--ink-muted); display: inline-flex; }
+.wplayer .tm { font-size: 12.5px; color: var(--ink-muted); font-variant-numeric: tabular-nums; font-family: ui-monospace, monospace; }
+.wplayer .spd { font-size: 12px; font-weight: 700; color: var(--ink-muted); border: 1px solid var(--edge-strong); border-radius: 6px; padding: 2px 7px; }
+.wform { display: block; width: 100%; height: 40px; }
+.rgrid { display: grid; grid-template-columns: minmax(0,1fr) 290px; gap: 18px; align-items: start; }
+.wtx { background: var(--panel); border: 1px solid var(--edge); border-radius: 12px; padding: 8px; display: grid; gap: 1px; }
+.wtx .tsrch { display: flex; justify-content: space-between; align-items: center; padding: 4px 8px 8px; border-bottom: 1px solid var(--edge); margin-bottom: 4px; font-size: 12.5px; color: var(--ink-faint); }
+.wtx .tsrch .search { width: 240px; padding: 4px 9px; font-size: 12.5px; }
+.wseg-l { display: grid; grid-template-columns: 76px minmax(0,1fr); gap: 10px; padding: 6px 10px; border-radius: 8px; font-size: 14.5px; line-height: 1.55; color: var(--ink-dim); cursor: pointer; }
+.wseg-l:hover { background: var(--ground); }
+.wseg-l .ts { font-size: 12px; color: var(--ink-faint); padding-top: 3px; font-family: ui-monospace, SFMono-Regular, monospace; }
+.wseg-l:hover .ts { color: var(--signal-text); text-decoration: underline; }
+.wseg-l.cur { background: var(--signal-soft); color: var(--ink); }
+.wseg-l.cur .ts { color: var(--signal-text); font-weight: 600; }
+.side { display: grid; gap: 12px; }
+.dl { background: var(--panel); border: 1px solid var(--edge); border-radius: 12px; padding: 12px 14px; display: grid; gap: 7px; }
+.dl h4 { margin: 0 0 2px; font-size: 11.5px; text-transform: uppercase; letter-spacing: .05em; color: var(--ink-faint); font-weight: 700; }
+.dl div { display: grid; grid-template-columns: 96px minmax(0,1fr); gap: 8px; font-size: 12.5px; }
+.dl div span:first-child { color: var(--ink-faint); }
+.dl div span:last-child { color: var(--ink-dim); }
+.dl .mono { font-size: 12px; }
+
+/* web sign-in / empty */
+.center { flex: 1; display: grid; place-items: center; padding: 24px; }
+.signin { width: 380px; background: var(--panel); border: 1px solid var(--edge); border-radius: 16px; padding: 30px 28px; display: grid; gap: 16px; justify-items: center; text-align: center; }
+.signin img.lock { height: 30px; width: auto; }
+.signin p { color: var(--ink-muted); font-size: 13.5px; }
+.signin .btn { width: 100%; padding: 11px 14px; }
+.gdot { width: 18px; height: 18px; border-radius: 50%; background: conic-gradient(#ea4335 0 25%, #fbbc05 0 50%, #34a853 0 75%, #4285f4 0); display: inline-block; }
+.empty { width: 640px; display: grid; grid-template-columns: minmax(0,1fr) 170px; gap: 26px; background: var(--panel); border: 1px solid var(--edge); border-radius: 16px; padding: 28px; }
+.empty h3 { color: var(--ink); font-size: 19px; margin: 0 0 6px; }
+.empty ol { margin: 10px 0 0; padding-left: 20px; display: grid; gap: 7px; color: var(--ink-dim); font-size: 13.5px; }
+.qr { width: 170px; height: 170px; border-radius: 10px; border: 1px solid var(--edge); background: #fff; padding: 10px; }
+.storebtns { display: flex; gap: 8px; margin-top: 14px; }
+
+/* web settings */
+.sgrid { display: grid; grid-template-columns: 200px minmax(0,1fr); gap: 24px; }
+.snav { display: grid; gap: 2px; align-content: start; }
+.snav span { font-size: 13.5px; font-weight: 600; color: var(--ink-muted); padding: 7px 10px; border-radius: 8px; }
+.snav span.on { color: var(--ink); background: var(--panel); border: 1px solid var(--edge); }
+.spanel { background: var(--panel); border: 1px solid var(--edge); border-radius: 12px; padding: 16px 18px; display: grid; gap: 10px; }
+.spanel h3 { color: var(--ink); font-size: 15px; margin: 0; }
+.spanel p { font-size: 13px; color: var(--ink-muted); }
+
+/* ---------- pipeline diagram + states ---------- */
+.diag { background: #fff; border: 1px solid #e0e0db; border-radius: 12px; padding: 18px; }
+.diag svg { width: 100%; height: auto; display: block; }
+body.dark .diag { background: #151210; border-color: #2f2925; }
+.states { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 10px; }
+.st { background: var(--panel); border: 1px solid var(--edge); border-radius: 10px; padding: 10px 12px; display: grid; gap: 4px; font-size: 12.5px; color: var(--ink-muted); }
+.stage { border-radius: 12px; padding: 16px; background: var(--ground); }
+
+/* ---------- questions ---------- */
+.qs { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 430px), 1fr)); gap: 14px; }
+.q { display: grid; gap: 10px; align-content: start; }
+.q .opt { display: grid; grid-template-columns: auto minmax(0,1fr); gap: 2px 9px; padding: 8px 10px; border: 1px solid #e3e3de; border-radius: 9px; cursor: pointer; font-size: 13.5px; }
+.q .opt:has(input:checked) { border-color: #1c1c1a; background: #f7f7f4; }
+.q .opt small { grid-column: 2; color: #5f5f5a; font-size: 12px; }
+.q .rec { font: 600 10.5px Inter, sans-serif; background: #e3f4ea; color: #18794e; padding: 1px 7px; border-radius: 999px; margin-left: 6px; }
+.q textarea { font: 13px Inter, sans-serif; border: 1px solid #d4d4ce; border-radius: 8px; padding: 7px 9px; min-height: 40px; resize: vertical; width: 100%; }
+.q button, .sendall button { justify-self: start; font: 600 13px Inter, sans-serif; border: 1px solid #1c1c1a; background: #1c1c1a; color: #fff; border-radius: 8px; padding: 7px 14px; cursor: pointer; }
+.q .queued { font-size: 12px; color: #18794e; font-weight: 600; }
+.q .ctxl { font-size: 12.5px; color: #5f5f5a; }
+.sendall { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+.sendall button.alt { background: #fff; color: #1c1c1a; }
+.dtab th { text-align: left; font-size: 11.5px; text-transform: uppercase; letter-spacing: .04em; color: #5f5f5a; padding: 9px 14px; background: #f7f7f4; border-bottom: 1px solid #e0e0db; }
+.dtab td { padding: 9px 14px; border-top: 1px solid #eeeeea; vertical-align: top; }
+
+/* ---------- SCR-9 additions (webhooks) ---------- */
+.snav .gh { font-size: 11px; font-weight: 700; color: var(--ink-faint); text-transform: uppercase; letter-spacing: .05em; padding: 12px 10px 3px; }
+.snav .gh:first-child { padding-top: 2px; }
+.ev { font: 11.5px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--ink-dim); background: var(--ground); border: 1px solid var(--edge); border-radius: 6px; padding: 0 6px; white-space: nowrap; }
+.evs { display: inline-flex; gap: 4px; align-items: center; }
+.evs i { font-style: normal; font-size: 12px; color: var(--ink-faint); }
+.tbl td .u { font: 12px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--ink-muted); }
+.tbl td.u { max-width: 190px; overflow: hidden; text-overflow: ellipsis; font: 12px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--ink-muted); }
+.tbl td .bad { color: var(--danger); font-weight: 600; }
+.tbl td .good { color: var(--ok); font-weight: 600; }
+.tbl tr.sel td { background: var(--signal-soft); }
+.tbl td .lnk, .tbl td .lnkm { font-size: 12.5px; }
+.lnkm { color: var(--ink-muted); font-weight: 600; text-decoration: underline; text-decoration-color: var(--edge-strong); text-underline-offset: 2px; }
+.scope { display: grid; grid-template-columns: auto minmax(0,1fr); gap: 2px 12px; align-items: start; border: 1.5px solid var(--ink); border-radius: 12px; padding: 11px 14px; color: var(--ink-dim); background: var(--panel); font-size: 13px; }
+.scope .si { width: 34px; height: 34px; border-radius: 9px; background: var(--ink); color: var(--ground); display: grid; place-items: center; grid-row: span 2; }
+.scope b { font-size: 15px; color: var(--ink); }
+.scope.me { border: 1px solid var(--edge-strong); }
+.scope.me .si { background: var(--ground); color: var(--ink-muted); border: 1px solid var(--edge); }
+.waitbox { flex: none; border-radius: 12px; padding: 10px 12px; background: var(--wait-soft); color: var(--wait); font-size: 12.5px; display: grid; grid-template-columns: auto minmax(0,1fr); gap: 2px 8px; }
+.waitbox b, .warn b { font-size: 13px; }
+.warn.act, .waitbox.act { grid-template-columns: auto minmax(0,1fr) auto; align-items: center; }
+.act .tx { display: grid; gap: 2px; }
+.act .acts { display: flex; gap: 8px; }
+.act > svg { align-self: start; margin-top: 2px; }
+.warn .acts .btn { color: var(--danger); border-color: var(--danger); background: var(--panel); }
+.infobox { border-radius: 10px; padding: 9px 12px; background: var(--info-soft); color: var(--info); font-size: 12.5px; display: grid; grid-template-columns: auto minmax(0,1fr); gap: 2px 8px; }
+.wlabel { font-size: 12.5px; font-weight: 650; color: var(--ink); }
+.whint { font-size: 12px; color: var(--ink-muted); }
+.wfield { background: var(--panel); border: 1px solid var(--edge-strong); border-radius: 9px; padding: 7px 10px; color: var(--ink); font-size: 13.5px; display: flex; gap: 8px; align-items: center; min-width: 0; overflow: hidden; white-space: nowrap; }
+.wfield.mono { font-size: 12.5px; }
+.fgrid { display: grid; grid-template-columns: minmax(0,1fr) 340px; gap: 18px; align-items: start; }
+.form { background: var(--panel); border: 1px solid var(--edge); border-radius: 12px; padding: 16px 18px; display: grid; gap: 16px; }
+.fs { display: grid; gap: 6px; }
+.fs .hd { display: flex; align-items: baseline; gap: 10px; }
+.fs .hd .wlabel { flex: 1; }
+.cbl { border: 1px solid var(--edge); border-radius: 10px; overflow: hidden; }
+.cbx { display: grid; grid-template-columns: 18px minmax(0,1fr) auto; gap: 1px 10px; padding: 7px 10px; border-top: 1px solid var(--edge); align-items: start; }
+.cbx:first-child { border-top: 0; }
+.cbx .box, .rad .dot { width: 16px; height: 16px; border: 1.5px solid var(--edge-strong); border-radius: 4px; margin-top: 2px; display: grid; place-items: center; background: var(--panel); color: var(--ground); }
+.cbx .box.on { background: var(--ink); border-color: var(--ink); }
+.cbx .box svg { width: 12px; height: 12px; stroke: currentColor; fill: none; stroke-width: 3; }
+.cbx .nm { font: 600 12.5px/1.6 ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--ink); }
+.cbx .d { grid-column: 2 / 4; font-size: 12.5px; color: var(--ink-muted); }
+.cbx.off .box, .cbx.off .nm { opacity: .5; }
+.rads { display: grid; gap: 6px; }
+.rad { display: grid; grid-template-columns: 18px minmax(0,1fr); gap: 1px 10px; padding: 8px 10px; border: 1px solid var(--edge); border-radius: 10px; cursor: pointer; align-items: start; }
+.rad .dot { border-radius: 50%; }
+.rad.on { border-color: var(--ink); }
+.rad.on .dot { border: 5px solid var(--ink); }
+.rad b { color: var(--ink); font-size: 13px; font-weight: 650; }
+.rad small { grid-column: 2; font-size: 12px; color: var(--ink-muted); }
+.swrow { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 1px 12px; align-items: center; }
+.swrow .k { color: var(--ink); font-weight: 650; font-size: 13px; }
+.swrow .v { font-size: 12px; color: var(--ink-muted); grid-column: 1; }
+.swrow .tog { grid-row: 1 / 3; grid-column: 2; }
+.fbtns { display: flex; gap: 8px; align-items: center; border-top: 1px solid var(--edge); padding-top: 14px; }
+.code { margin: 0; background: var(--ground); border: 1px solid var(--edge); border-radius: 10px; padding: 10px 12px; font: 11.5px/1.6 ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--ink-dim); white-space: pre; overflow: hidden; }
+.code .k { color: var(--info); } .code .s { color: var(--ok); } .code .n { color: var(--wait); } .code .c { color: var(--ink-faint); font-style: italic; }
+.code .hl { background: var(--signal-soft); color: var(--ink); border-radius: 3px; }
+.wtabs { display: flex; gap: 4px; border-bottom: 1px solid var(--edge); }
+.wtabs span { padding: 6px 12px; font-weight: 600; font-size: 13.5px; color: var(--ink-muted); border-bottom: 2px solid transparent; margin-bottom: -1px; display: inline-flex; gap: 6px; align-items: center; }
+.wtabs span.on { color: var(--ink); border-color: var(--ink); }
+.wtabs span i { font-style: normal; font-weight: 500; color: var(--ink-faint); font-family: ui-monospace, monospace; font-size: 12px; }
+.scrim { position: absolute; inset: 0; background: rgba(29,26,23,.40); display: grid; place-items: center; padding: 20px; }
+body.dark .scrim { background: rgba(0,0,0,.6); }
+.dialog { width: min(100%, 540px); background: var(--panel); border: 1px solid var(--edge); border-radius: 16px; padding: 20px 22px; display: grid; gap: 12px; box-shadow: 0 20px 50px rgba(0,0,0,.25); }
+.dialog h3 { margin: 0; color: var(--ink); font-size: 17px; }
+.dialog p { font-size: 13px; color: var(--ink-muted); margin: 0; }
+.secret { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 10px; align-items: center; background: var(--ground); border: 1px dashed var(--edge-strong); border-radius: 10px; padding: 8px 8px 8px 12px; }
+.secret code { all: unset; font: 600 13px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--ink); overflow-wrap: anywhere; }
+.att { display: grid; gap: 0; }
+.att > div { display: grid; grid-template-columns: 22px minmax(0,1fr) auto; gap: 1px 8px; padding: 6px 0; border-top: 1px solid var(--edge); font-size: 12.5px; align-items: center; }
+.att > div:first-child { border-top: 0; }
+.att .n { width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; font: 700 11px ui-sans-serif, system-ui, sans-serif; border: 1.5px solid var(--edge-strong); color: var(--ink-muted); }
+.att .n.ok { background: var(--ok); border-color: var(--ok); color: var(--panel); }
+.att .n.bad { border-color: var(--danger); color: var(--danger); }
+.att .when { color: var(--ink-dim); }
+.att .s2 { grid-column: 2 / 4; color: var(--ink-faint); font-size: 12px; }
+.dhead { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 6px 20px; align-items: center; }
+.dhead h2 { font-size: 22px; font-weight: 700; color: var(--ink); margin: 0; letter-spacing: -0.01em; display: flex; gap: 10px; align-items: center; min-width: 0; }
+.dhead h2 .ev { font-size: 14px; padding: 1px 8px; }
+.dgrid { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 16px; align-items: start; }
+.card2 { background: var(--panel); border: 1px solid var(--edge); border-radius: 12px; padding: 12px 14px; display: grid; gap: 9px; min-width: 0; align-content: start; }
+.card2 h4 { margin: 0; font-size: 11.5px; text-transform: uppercase; letter-spacing: .05em; color: var(--ink-faint); font-weight: 700; display: flex; gap: 8px; align-items: center; }
+.card2 h4 span { flex: 1; }
+.reqline { font: 12.5px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.reqline b { color: var(--ok); margin-right: 8px; }
+.help { display: grid; gap: 12px; }
+.help h3 { margin: 0; color: var(--ink); font-size: 16px; }
+.help ol { margin: 0; padding-left: 20px; display: grid; gap: 5px; font-size: 13px; color: var(--ink-dim); }
+.ctabs { display: inline-flex; border: 1px solid var(--edge-strong); border-radius: 8px; overflow: hidden; align-self: start; justify-self: start; }
+.ctabs span { font-size: 12px; font-weight: 600; padding: 3px 10px; color: var(--ink-muted); border-right: 1px solid var(--edge); }
+.ctabs span:last-child { border-right: 0; }
+.ctabs span.on { background: var(--ink); color: var(--ground); }
+.sheet { position: absolute; left: 0; right: 0; bottom: 0; background: var(--panel); border-radius: 20px 20px 0 0; padding: 8px 16px 26px; display: grid; gap: 8px; box-shadow: 0 -8px 30px rgba(0,0,0,.18); }
+.sheet .grab { width: 38px; height: 4px; border-radius: 4px; background: var(--edge-strong); justify-self: center; margin-bottom: 4px; }
+.sheet .it { display: flex; align-items: center; gap: 12px; padding: 9px 2px; font-size: 14.5px; color: var(--ink); border-top: 1px solid var(--edge); }
+.sheet .it:first-of-type { border-top: 0; }
+.sheet .it svg { color: var(--ink-muted); }
+.phscrim { position: absolute; inset: 0; background: rgba(29,26,23,.38); }
+body.dark .phscrim { background: rgba(0,0,0,.55); }
+.mail { background: var(--panel); border: 1px solid var(--edge); border-radius: 10px; overflow: hidden; font-size: 12.5px; }
+.mail .mh { padding: 8px 12px; border-bottom: 1px solid var(--edge); display: grid; gap: 1px; background: var(--ground); }
+.mail .mh b { color: var(--ink); font-size: 13px; }
+.mail .mb { padding: 10px 12px; display: grid; gap: 8px; color: var(--ink-dim); }
+.mini { background: var(--panel); border: 1px solid var(--edge); border-radius: 10px; padding: 10px 12px; display: grid; gap: 8px; margin-top: 4px; }
+.pls { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 520px), 1fr)); gap: 16px; }
+.pls .card2 .code { font-size: 12px; }
+.evtab td code, .evtab td .ev { white-space: nowrap; }
+.dtab td code { white-space: nowrap; }
+.states .st { align-content: start; }
+.tbl td.bad { color: var(--danger); font-weight: 600; }
+.tbl td.good { color: var(--ok); }
+body.dark .app .qref { background: #f3eee7; color: #151210; }
+.app code { background: var(--ground); color: var(--ink-dim); border: 1px solid var(--edge); }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></symbol>
+    <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M10 13v4M14 12v5M12 11v7"/></symbol>
+    <symbol id="i-share" viewBox="0 0 24 24"><path d="M12 15V3M8 7l4-4 4 4"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></symbol>
+    <symbol id="i-bt" viewBox="0 0 24 24"><path d="m7 7 10 10-5 4V3l5 4L7 17"/></symbol>
+    <symbol id="i-rec" viewBox="0 0 24 24"><rect x="6" y="2.5" width="12" height="19" rx="3"/><circle cx="12" cy="8" r="1.6"/><path d="M9.5 14h5M9.5 17h5"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+    <symbol id="i-chev" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+    <symbol id="i-back" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke-width="3"/></symbol>
+    <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.4" fill="currentColor"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/><circle cx="19" cy="12" r="1.4" fill="currentColor"/></symbol>
+    <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.6 1.6 0 0 0-1-1.5 1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.6 1.6 0 0 0 1.5-1 1.6 1.6 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3H9a1.6 1.6 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8V9a1.6 1.6 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1z"/></symbol>
+    <symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01" stroke-width="2.2"/></symbol>
+    <symbol id="i-plug" viewBox="0 0 24 24"><path d="M9 2v6M15 2v6M6 8h12v3a6 6 0 0 1-12 0zM12 17v5"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3 2 20h20z"/><path d="M12 10v4M12 17h.01"/></symbol>
+    <symbol id="i-cloud" viewBox="0 0 24 24"><path d="M7 18a4.5 4.5 0 0 1-.6-9A6 6 0 0 1 18 9.5a4 4 0 0 1-.5 8.5z"/></symbol>
+    <symbol id="i-dl" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></symbol>
+    <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/></symbol>
+    <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 6.5A1.5 1.5 0 0 1 4.5 5H9l2 2h8.5A1.5 1.5 0 0 1 21 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z"/></symbol>
+    <symbol id="i-bat" viewBox="0 0 24 24"><rect x="2.5" y="7" width="17" height="10" rx="2"/><path d="M22 10.5v3"/><rect x="5" y="9.5" width="7" height="5" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-r15" viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 3-6.2"/><path d="M4 4v4h4"/></symbol>
+    <symbol id="i-f15" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-3-6.2"/><path d="M20 4v4h-4"/></symbol>
+    <symbol id="i-phone" viewBox="0 0 24 24"><rect x="6.5" y="2.5" width="11" height="19" rx="2.5"/><path d="M11 18.5h2"/></symbol>
+    <symbol id="i-hook" viewBox="0 0 24 24"><circle cx="6" cy="17" r="2.6"/><circle cx="18" cy="17" r="2.6"/><circle cx="12" cy="6" r="2.6"/><path d="M10.7 8.4 7.3 14.6M8.6 17h6.8M13.3 8.4l3.4 6.2"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></symbol>
+    <symbol id="i-rot" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.3-4.5L4 8"/><path d="M4 3v5h5"/><path d="M4 13a8 8 0 0 0 14.3 4.5L20 16"/><path d="M20 21v-5h-5"/></symbol>
+    <symbol id="i-send" viewBox="0 0 24 24"><path d="M21 3 10 14"/><path d="m21 3-7 18-4-7-7-4z"/></symbol>
+    <symbol id="i-mail" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3.5 6.5 8.5 6.5 8.5-6.5"/></symbol>
+    <symbol id="i-key" viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="m11 12 9-9M17 6l3 3M14 9l2 2"/></symbol>
+    <symbol id="i-server" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01" stroke-width="2.4"/></symbol>
+    <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></symbol>
+  </defs>
+</svg>
+
+<main>
+  <header class="lead">
+    <p class="sm muted">SCR-9 · design mockups for review · builds on SCR-2 v1 (D6–D16) and the brand kit in <code>design/brand</code> (SCR-13)</p>
+    <h1>SCR-9: Webhooks and an event bus</h1>
+    <p>People want what they record to reach the tools they already use, such as Slack, Notion, Jira, ShipLean, n8n or Zapier, without copying it by hand. The server raises an <b>event</b> each time something happens to a recording: it was uploaded, a summary is ready, it was deleted. Events go onto an internal <b>event bus</b>, and <b>webhooks</b> are the first outlet hanging off it. A person adds webhooks for their own recordings. An admin adds server webhooks that get every recording on the server. Each delivery is signed, retried with back-off, logged, and can be sent again. A queue such as Kafka or SNS can become a second outlet later without touching the producers.</p>
+    <ul class="sm">
+      <li><b>Drawn:</b> the event bus, the event list and an example <code>summary.ready</code> payload. Web: your webhooks (W6), server webhooks for admins (W7), editing a webhook (W8), the secret shown once (W9), the delivery log (W10), one delivery (W11), how to check a signature (W12), and the webhooks box on the recording page (W13). Phone: the settings row (P10) and the per-recording switch (P11). States S9–S18.</li>
+      <li><b>Not drawn:</b> Slack-formatted messages and other presets (<a class="qref" href="#q11" style="margin:0">Q11</a>), the queue outlet beyond the diagram, and the features that raise the later events: summaries (SCR-3), clean-up (SCR-4) and speakers (SCR-5). MCP access is SCR-7.</li>
+      <li><b>Made-up people:</b> Priya is a member with her own webhooks. Joel is the admin. Today is Fri 5 Dec, about 11:50.</li>
+      <li>The markers <span class="qref" style="margin:0">Q1</span> link each screen to the open question it depends on. Questions are at the bottom, each with a recommended answer preselected.</li>
+    </ul>
+  </header>
+
+  <div class="controls">
+    <div class="ctl"><span>Theme</span>
+      <div class="seg" role="radiogroup" aria-label="Theme">
+        <label><input type="radio" name="theme" value="light" checked> Light</label>
+        <label><input type="radio" name="theme" value="dark"> Dark</label>
+      </div>
+    </div>
+    <nav class="jump" aria-label="Sections">
+      <a href="#model">Event bus</a><a href="#events">Events and payloads</a><a href="#web">Web</a><a href="#phone">Phone</a><a href="#states">States</a><a href="#questions">Open questions</a>
+    </nav>
+  </div>
+
+  <!-- ============ MODEL ============ -->
+  <section id="model">
+    <div class="sec-hd">
+      <h2>How it fits together</h2>
+      <p class="muted">Anything that changes a recording publishes an event to an in-memory queue inside the server (D10, decided 5 Dec). A dispatcher takes each event off the queue and hands it to every outlet. Webhooks are the first outlet. When the server runs as more than one instance, setting <code>SCRIBEWORKS_REDIS_URL</code> moves the queue to Redis, so every instance shares it and each event is delivered once. A queue outlet (Kafka, SNS) can be written later against the same event shape, and nothing upstream changes. <a class="qref" href="#q10">Q10</a></p>
+    </div>
+    <div class="diag app" style="padding:18px">
+      <svg viewBox="0 0 1240 340" role="img" aria-label="Producers publish events to an in-memory queue (Redis when clustered); a dispatcher sends them to outlets: webhooks now, a queue later">
+        <style>
+          .bx { fill: var(--panel); stroke: var(--edge-strong); stroke-width: 1.2; }
+          .bx.v1 { stroke: var(--ink); stroke-width: 1.6; }
+          .bx.later { stroke-dasharray: 5 4; fill: none; }
+          .bx.hl { fill: var(--signal-soft); stroke: var(--signal); }
+          .tx1 { font: 600 14px ui-sans-serif, system-ui, sans-serif; fill: var(--ink); }
+          .tx2 { font: 12px ui-sans-serif, system-ui, sans-serif; fill: var(--ink-muted); }
+          .tx3 { font: 700 11px ui-sans-serif, system-ui, sans-serif; fill: var(--ink-faint); letter-spacing: .06em; }
+          .txm { font: 11.5px ui-monospace, SFMono-Regular, Menlo, monospace; fill: var(--ink-muted); }
+          .ar { stroke: var(--ink-muted); stroke-width: 1.5; fill: none; }
+          .ar.d { stroke-dasharray: 4 4; stroke: var(--edge-strong); }
+        </style>
+        <defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="var(--ink-muted)"/></marker></defs>
+
+        <text x="10" y="18" class="tx3">WHERE EVENTS COME FROM</text>
+        <rect x="10" y="30" width="262" height="52" rx="10" class="bx v1"/><text x="26" y="52" class="tx1">Upload from a phone</text><text x="26" y="70" class="txm">recording.uploaded, transcript.ready</text>
+        <rect x="10" y="90" width="262" height="52" rx="10" class="bx v1"/><text x="26" y="112" class="tx1">Delete, on phone or web</text><text x="26" y="130" class="txm">recording.deleted</text>
+        <rect x="10" y="150" width="262" height="52" rx="10" class="bx later"/><text x="26" y="172" class="tx1" style="fill:var(--ink-muted)">Clean-up · SCR-4</text><text x="26" y="190" class="txm">cleanup.ready</text>
+        <rect x="10" y="210" width="262" height="52" rx="10" class="bx later"/><text x="26" y="232" class="tx1" style="fill:var(--ink-muted)">Summaries · SCR-3</text><text x="26" y="250" class="txm">summary.ready</text>
+        <rect x="10" y="270" width="262" height="52" rx="10" class="bx later"/><text x="26" y="292" class="tx1" style="fill:var(--ink-muted)">Speakers · SCR-5</text><text x="26" y="310" class="txm">speakers.named</text>
+
+        <path d="M272 56 C 296 56, 296 140, 316 142" class="ar" marker-end="url(#ah)"/>
+        <path d="M272 116 C 294 116, 298 150, 316 150" class="ar" marker-end="url(#ah)"/>
+        <path d="M272 176 C 294 176, 298 158, 316 158" class="ar d"/>
+        <path d="M272 236 C 296 236, 298 166, 316 166" class="ar d"/>
+        <path d="M272 296 C 298 296, 300 174, 316 174" class="ar d"/>
+
+        <text x="312" y="18" class="tx3">EVENT BUS · INSIDE THE SERVER</text>
+        <rect x="300" y="30" width="390" height="292" rx="12" class="bx hl"/>
+        <text x="320" y="60" class="tx2">One event shape for every outlet: type, id, time,</text>
+        <text x="320" y="78" class="tx2">the recording, its owner, and what changed.</text>
+        <rect x="318" y="100" width="160" height="84" rx="9" class="bx"/><text x="332" y="124" class="tx1">Event queue</text><text x="332" y="144" class="tx2">in memory, inside</text><text x="332" y="161" class="tx2">the server process</text><text x="332" y="178" class="txm">Channel&lt;Event&gt;</text><rect x="318" y="194" width="160" height="40" rx="9" class="bx later"/><text x="332" y="212" class="tx1" style="fill:var(--ink-muted);font-size:13px">Redis · clustered</text><text x="332" y="228" class="tx2" style="font-size:11px">SCRIBEWORKS_REDIS_URL</text>
+        <rect x="502" y="100" width="170" height="84" rx="9" class="bx"/><text x="518" y="124" class="tx1">Dispatcher</text><text x="518" y="144" class="tx2">a background worker</text><text x="518" y="161" class="tx2">that gives each event</text><text x="518" y="178" class="tx2">to every outlet</text>
+        <path d="M478 142 H500" class="ar" marker-end="url(#ah)"/>
+        <text x="320" y="256" class="tx2">No database writes for events. A slow receiver</text>
+        <text x="320" y="274" class="tx2">never slows an upload. A restart drops events not</text>
+        <text x="320" y="292" class="tx2">yet sent; the delivery log shows what went out,</text>
+        <text x="320" y="310" class="tx2">and Redeliver sends a recording's event again.</text>
+
+        <text x="750" y="18" class="tx3">OUTLETS</text>
+        <rect x="740" y="30" width="262" height="156" rx="10" class="bx v1"/>
+        <text x="756" y="54" class="tx1">Webhooks · the first outlet</text>
+        <text x="756" y="76" class="tx2">yours: events for your recordings</text>
+        <text x="756" y="94" class="tx2">server (admin): every recording</text>
+        <text x="756" y="112" class="tx2">signed with an HMAC secret</text>
+        <text x="756" y="130" class="tx2">retried with back-off, then turned off</text>
+        <text x="756" y="148" class="tx2">delivery log, redeliver, test event</text>
+        <text x="756" y="166" class="tx2">checks the per-recording opt-out</text>
+        <rect x="740" y="200" width="262" height="56" rx="10" class="bx later"/><text x="756" y="222" class="tx1" style="fill:var(--ink-muted)">Queue · later</text><text x="756" y="241" class="tx2">Kafka, SNS, RabbitMQ: same events</text>
+        <rect x="740" y="266" width="262" height="56" rx="10" class="bx later"/><text x="756" y="288" class="tx1" style="fill:var(--ink-muted)">More outlets · later</text><text x="756" y="307" class="tx2">Slack-formatted posts, email</text>
+        <path d="M672 142 C 708 142, 708 100, 738 100" class="ar" marker-end="url(#ah)"/>
+        <path d="M672 160 C 712 160, 708 228, 738 228" class="ar d"/>
+        <path d="M672 176 C 704 176, 706 294, 738 294" class="ar d"/>
+
+        <text x="1050" y="18" class="tx3">YOUR TOOLS</text>
+        <rect x="1040" y="30" width="190" height="156" rx="10" class="bx v1"/>
+        <text x="1056" y="54" class="tx1">Anything with a URL</text>
+        <text x="1056" y="76" class="tx2">Zapier, n8n, Make</text>
+        <text x="1056" y="94" class="tx2">Slack, Notion, Jira</text>
+        <text x="1056" y="112" class="tx2">ShipLean</text>
+        <text x="1056" y="130" class="tx2">your own code</text>
+        <text x="1056" y="162" class="txm">HTTPS POST · JSON</text>
+        <rect x="1040" y="200" width="190" height="56" rx="10" class="bx later"/><text x="1056" y="222" class="tx1" style="fill:var(--ink-muted)">Your broker</text><text x="1056" y="241" class="tx2">consumers read a topic</text>
+        <path d="M1002 108 H1038" class="ar" marker-end="url(#ah)"/>
+        <path d="M1002 228 H1038" class="ar d"/>
+      </svg>
+    </div>
+    <p class="sm muted" style="margin-top:10px; max-width:900px">Solid boxes ship with SCR-9. Dashed boxes are later or optional: the clean-up, summary and speaker events start firing when those features ship, Redis is only for a server running as a cluster, and the queue outlet is its own story.</p>
+  </section>
+
+  <!-- ============ EVENTS ============ -->
+  <section id="events">
+    <div class="sec-hd">
+      <h2>Events and payloads</h2>
+      <p class="muted">Six events, named <code>noun.past-tense</code> in dot.case <a class="qref" href="#q7">Q7</a>, plus a test event. Every payload names the recording, its owner and a link to it. By default it carries IDs and short-lived links to fetch the text, not the text itself <a class="qref" href="#q1">Q1</a>.</p>
+    </div>
+    <div class="card" style="padding:0; overflow:hidden; margin-bottom:16px">
+      <table class="dtab evtab" style="width:100%; border-collapse:collapse; font-size:13.5px">
+        <thead><tr><th>Event</th><th>Fires when</th><th>Raised by</th><th>Carries, beyond the recording</th></tr></thead>
+        <tbody>
+        <tr><td><code>recording.uploaded</code></td><td>A recording reaches the server with its audio and transcript.</td><td style="white-space:nowrap">Upload · v1</td><td>Links to the audio and the transcript</td></tr>
+        <tr><td><code>transcript.ready</code></td><td>A transcript is on the server. In v1 it comes straight after <code>recording.uploaded</code>, because the phone transcribes before it uploads. It fires again after "Transcribe again" on the phone (P4).</td><td style="white-space:nowrap">Upload · v1</td><td>Transcript id, language, word count, a fetch link</td></tr>
+        <tr><td><code>cleanup.ready</code></td><td>The LLM clean-up of a transcript finishes.</td><td style="white-space:nowrap">Clean-up · SCR-4</td><td>Clean-up id, a fetch link</td></tr>
+        <tr><td><code>summary.ready</code></td><td>A summary is written, or written again.</td><td style="white-space:nowrap">Summaries · SCR-3</td><td>Summary id and version, a fetch link</td></tr>
+        <tr><td><code>speakers.named</code></td><td>Someone names or renames a speaker.</td><td style="white-space:nowrap">Speakers · SCR-5</td><td>Speaker ids and names</td></tr>
+        <tr><td><code>recording.deleted</code></td><td>A recording is deleted (the undoable delete in W2).</td><td>Delete · v1</td><td>Who deleted it. Never any content.</td></tr>
+        <tr><td><code>webhook.test</code></td><td>You press "Send test event".</td><td>Settings</td><td>A made-up recording, with <code>"test": true</code></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="app stage">
+      <div class="pls">
+        <div class="card2"><h4><span>summary.ready · IDs and a link (proposed default)</span><a class="qref" href="#q1">Q1</a></h4>
+<pre class="code json">{
+  "type": "summary.ready",
+  "id": "evt_01JEXK4T9W8K3N2QF",
+  "occurred_at": "2026-12-04T10:53:09Z",
+  "webhook": { "id": "wh_7Hc2Lq", "scope": "user" },
+  "recording": {
+    "id": "0193c7a1",
+    "title": "Weekly team sync",
+    "recorded_at": "2026-12-04T10:00:00Z",
+    "duration_s": 2832,
+    "source": "Phone mic",
+    "owner": { "id": "usr_14", "name": "Priya Raman" },
+    "url": "https://scribe.example.com/recordings/0193c7a1"
+  },
+  "summary": {
+    "id": "sum_88f1",
+    "version": 1,
+    "fetch_url": "https://scribe.example.com/api/hooks/fetch/sum_88f1?sig=Zm9yY2Vk",
+    "fetch_expires_at": "2026-12-05T10:53:09Z"
+  }
+}</pre>
+          <p class="whint">The fetch link works without an API token and expires after 24 hours. The text never sits in the receiver's request logs.</p>
+        </div>
+        <div class="card2"><h4><span>summary.ready · with "Include the text" switched on</span><a class="qref" href="#q1">Q1</a></h4>
+<pre class="code json">{
+  "type": "summary.ready",
+  "id": "evt_01JEXK4T9W8K3N2QF",
+  "occurred_at": "2026-12-04T10:53:09Z",
+  "webhook": { "id": "wh_7Hc2Lq", "scope": "user" },
+  "recording": {
+    "id": "0193c7a1",
+    "title": "Weekly team sync",
+    "owner": { "id": "usr_14", "name": "Priya Raman" },
+    "url": "https://scribe.example.com/recordings/0193c7a1"
+  },
+  "summary": {
+    "id": "sum_88f1",
+    "version": 1,
+    "format": "markdown",
+    "text": "## Decisions\n- Ask for the mic on the first Record tap.\n…"
+  }
+}</pre>
+          <p class="whint">The recording block is cut short here. It's the same as on the left.</p>
+        </div>
+        <div class="card2"><h4><span>Headers on every delivery</span><a class="qref" href="#q6">Q6</a></h4>
+<pre class="code"><b>POST</b> /hooks/catch/1840221/3kq9z/ HTTP/1.1
+<span class="k">content-type:</span> application/json
+<span class="k">user-agent:</span> ScribeWorks-Webhooks/1.0
+<span class="k">webhook-id:</span> msg_2Q9xV7kRZ4mN8pT1        <span class="c">same on every attempt: dedupe on it</span>
+<span class="k">webhook-timestamp:</span> 1796381650         <span class="c">signed, so an old copy can't be replayed</span>
+<span class="k">webhook-signature:</span> v1,K5oZfzN95Z9UVu1EsfQmfVNQhnkZ2pj9o9NDN/H/pI4=
+<span class="k">scribeworks-event:</span> summary.ready
+<span class="k">scribeworks-attempt:</span> 2</pre>
+          <p class="whint">This follows the Standard Webhooks spec: the signature is an HMAC-SHA256 of <code>id.timestamp.body</code> with the webhook's secret, so ready-made libraries can check it (W12).</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ WEB ============ -->
+  <section id="web">
+    <div class="sec-hd">
+      <h2>Web</h2>
+      <p class="muted">Webhooks are set up on the web, in Settings. Settings is W5 with a Webhooks item added. For an admin the nav splits into <b>You</b> and <b>This server</b>, so a personal webhook and a server webhook can't be mixed up.</p>
+    </div>
+    <div class="webs">
+
+      <!-- W6 your webhooks -->
+      <div class="web-wrap">
+        <div class="browser">
+          <div class="bchrome"><span class="dots"><i></i><i></i><i></i></span><span class="url">scribe.example.com/settings/webhooks</span></div>
+          <div class="app" style="height:660px">
+            <div class="wh"><div class="in"><img class="lt" src="../brand/logo/lockup-light.svg" alt="ScribeWorks"><img class="dk" src="../brand/logo/lockup-dark.svg" alt="ScribeWorks">
+              <nav><span>Recordings</span><span class="on">Settings</span></nav>
+              <span class="who"><span class="av">P</span>Priya</span></div></div>
+            <div class="wm"><div class="in">
+              <div class="sgrid">
+                <div class="snav"><span class="gh">You</span><span>Phones</span><span class="on">Webhooks</span></div>
+                <div style="display:grid; gap:12px; min-width:0">
+                  <div class="scope me"><span class="si"><svg class="i"><use href="#i-user"/></svg></span><b>Your recordings</b><span>These webhooks get events for recordings you uploaded. Nobody else's.</span></div>
+                  <div class="spanel">
+                    <div style="display:flex; align-items:center; gap:12px"><h3 style="flex:1">Webhooks</h3><span class="btn btn-p btn-sm"><svg class="i s"><use href="#i-plus"/></svg>Add webhook</span></div>
+                    <p>Send events about your recordings to a URL: Zapier, n8n, Slack, Notion or your own code. Every delivery is signed with the webhook's secret. <span class="lnk">How to check a signature</span></p>
+                    <div class="tbl"><table>
+                      <thead><tr><th>Name</th><th>URL</th><th>Events</th><th>Status</th><th>Last delivery</th><th></th></tr></thead>
+                      <tbody>
+                        <tr><td class="tt">Notion meeting notes</td><td class="u">hooks.zapier.com/hooks/catch/1840221/3kq9z/</td><td><span class="evs"><span class="ev">summary.ready</span><i>+1</i></span></td><td><span class="pill p-ok"><svg class="i s"><use href="#i-check"/></svg>Active</span></td><td>Today 10:41 · <span class="mono good">200</span></td><td class="r"><span class="lnkm">Deliveries</span></td></tr>
+                        <tr class="hover"><td class="tt">My n8n flow</td><td class="u">n8n.priya-home.net/webhook/scribe</td><td><span class="evs"><span class="ev">recording.uploaded</span><i>+2</i></span></td><td><span class="pill p-bad">Failing</span></td><td>Today 11:39 · <span class="mono bad">502</span></td><td class="r"><span class="lnkm">Deliveries</span></td></tr>
+                        <tr><td class="tt">Jira intake (testing)</td><td class="u">jira-relay.example.com/scribe/in</td><td><span class="evs"><span class="ev">summary.ready</span></span></td><td><span class="pill p-dev">Off</span></td><td>Fri 28 Nov · <span class="mono good">200</span></td><td class="r"><span class="lnkm">Deliveries</span></td></tr>
+                      </tbody>
+                    </table></div>
+                  </div>
+                  <div class="spanel">
+                    <div style="display:flex; align-items:center; gap:10px"><h3 style="flex:1">This server also sends your recordings to</h3><a class="qref" href="#q2">Q2</a><a class="qref" href="#q3">Q3</a></div>
+                    <p>An admin set these up for every recording on scribe.example.com. To keep one recording out of all webhooks, turn off "Send to webhooks" on its page.</p>
+                    <div class="tbl"><table>
+                      <thead><tr><th>Name</th><th>Goes to</th><th>Events</th><th>Content</th><th>Set up by</th></tr></thead>
+                      <tbody>
+                        <tr><td class="tt">Company archive</td><td class="u">archive.example.com</td><td><span class="evs"><span class="ev">recording.uploaded</span><i>+5</i></span></td><td>With the text</td><td>Joel</td></tr>
+                        <tr><td class="tt">Slack #meeting-notes</td><td class="u">relay.example.com</td><td><span class="evs"><span class="ev">summary.ready</span></span></td><td>IDs and a link</td><td>Joel</td></tr>
+                      </tbody>
+                    </table></div>
+                  </div>
+                </div>
+              </div>
+            </div></div>
+          </div>
+        </div>
+        <div class="cap" style="max-width:900px"><h3>SCR-9 · W6 · Your webhooks <a class="qref" href="#q2">Q2</a><a class="qref" href="#q4">Q4</a></h3><p>New in Settings for every approved person. Each row shows its name, URL, events, a status pill in words and the last delivery with its HTTP status. A failing webhook says so before it's turned off (S9). Below, a read-only list shows the server webhooks that also get this person's recordings, so nobody's recordings leave the server without them knowing. Priya is a member, so she only sees the You group.</p></div>
+      </div>
+
+      <!-- W7 server webhooks -->
+      <div class="web-wrap">
+        <div class="browser">
+          <div class="bchrome"><span class="dots"><i></i><i></i><i></i></span><span class="url">scribe.example.com/settings/server-webhooks</span></div>
+          <div class="app" style="height:620px">
+            <div class="wh"><div class="in"><img class="lt" src="../brand/logo/lockup-light.svg" alt="ScribeWorks"><img class="dk" src="../brand/logo/lockup-dark.svg" alt="ScribeWorks">
+              <nav><span>Recordings</span><span class="on">Settings</span></nav>
+              <span class="who"><span class="av">J</span>Joel</span></div></div>
+            <div class="wm"><div class="in">
+              <div class="sgrid">
+                <div class="snav"><span class="gh">You</span><span>Phones</span><span>Webhooks</span><span class="gh">This server</span><span>People <span class="pill p-wait" style="margin-left:4px">1</span></span><span>Storage</span><span class="on">Server webhooks</span></div>
+                <div style="display:grid; gap:12px; min-width:0">
+                  <div class="scope"><span class="si"><svg class="i"><use href="#i-server"/></svg></span><b>Every recording on this server</b><span>These webhooks get events for all 6 people's recordings, not only yours. Everyone sees their names and where they go in their own Settings › Webhooks.</span></div>
+                  <div class="warn act"><svg class="i s"><use href="#i-alert"/></svg><div class="tx"><b>Legal hold export was turned off</b><span>10 deliveries in a row failed (connection timed out), so it stopped on Wed 3 Dec 16:32. Events since then were not kept for it. We emailed Mei, who added it.</span></div><span class="acts"><span class="btn btn-sm">Turn on</span></span></div>
+                  <div class="spanel">
+                    <div style="display:flex; align-items:center; gap:12px"><h3 style="flex:1">Server webhooks</h3><span class="btn btn-p btn-sm"><svg class="i s"><use href="#i-plus"/></svg>Add server webhook</span></div>
+                    <div class="tbl"><table>
+                      <thead><tr><th>Name</th><th>URL</th><th>Events</th><th>Content</th><th>Status</th><th>Last delivery</th></tr></thead>
+                      <tbody>
+                        <tr><td class="tt">Company archive</td><td class="u">archive.example.com/scribeworks/hook</td><td><span class="evs"><span class="ev">recording.uploaded</span><i>+5</i></span></td><td>With the text</td><td><span class="pill p-ok"><svg class="i s"><use href="#i-check"/></svg>Active</span></td><td>Today 10:38 · <span class="mono good">200</span></td></tr>
+                        <tr><td class="tt">Slack #meeting-notes</td><td class="u">relay.example.com/slack/scribe</td><td><span class="evs"><span class="ev">summary.ready</span></span></td><td>IDs and a link</td><td><span class="pill p-ok"><svg class="i s"><use href="#i-check"/></svg>Active</span></td><td>Today 10:41 · <span class="mono good">200</span></td></tr>
+                        <tr><td class="tt">Legal hold export</td><td class="u">10.0.4.12:8080/ingest</td><td><span class="evs"><span class="ev">recording.uploaded</span><i>+1</i></span></td><td>IDs and a link</td><td><span class="pill p-bad">Turned off</span></td><td>Wed 3 Dec · <span class="mono bad">timeout</span></td></tr>
+                      </tbody>
+                    </table></div>
+                    <p>Only admins can add server webhooks. A server webhook may point at an address on your own network, such as <span class="mono">10.0.4.12</span>; a personal one can't. <a class="qref" href="#q9">Q9</a></p>
+                  </div>
+                </div>
+              </div>
+            </div></div>
+          </div>
+        </div>
+        <div class="cap" style="max-width:900px"><h3>SCR-9 · W7 · Server webhooks (admin) <a class="qref" href="#q2">Q2</a><a class="qref" href="#q4">Q4</a><a class="qref" href="#q5">Q5</a><a class="qref" href="#q9">Q9</a></h3><p>The same list at server level, under This server. A bold box at the top says in words that these get every recording on the server. The Content column shows which webhooks carry transcript and summary text, because that's what an admin needs to review. A webhook turned off after repeated failures gets a danger banner with Turn on (S10).</p></div>
+      </div>
+
+      <!-- W8 edit webhook -->
+      <div class="web-wrap">
+        <div class="browser">
+          <div class="bchrome"><span class="dots"><i></i><i></i><i></i></span><span class="url">scribe.example.com/settings/webhooks/wh_7Hc2Lq</span></div>
+          <div class="app" style="height:1330px">
+            <div class="wh"><div class="in"><img class="lt" src="../brand/logo/lockup-light.svg" alt="ScribeWorks"><img class="dk" src="../brand/logo/lockup-dark.svg" alt="ScribeWorks">
+              <nav><span>Recordings</span><span class="on">Settings</span></nav>
+              <span class="who"><span class="av">P</span>Priya</span></div></div>
+            <div class="wm"><div class="in">
+              <div class="crumb"><span class="lnk">Settings</span><svg class="i s"><use href="#i-chev"/></svg><span class="lnk">Webhooks</span><svg class="i s"><use href="#i-chev"/></svg><span>Notion meeting notes</span></div>
+              <div class="dhead"><h2>Notion meeting notes <span class="pill p-ok"><svg class="i s"><use href="#i-check"/></svg>Active</span></h2></div>
+              <div class="wtabs"><span class="on">Settings</span><span>Deliveries <i>112</i></span></div>
+              <div class="fgrid">
+                <div class="form">
+                  <div class="fs"><span class="wlabel">Name</span><span class="wfield">Notion meeting notes</span></div>
+                  <div class="fs"><span class="wlabel">Endpoint URL</span><span class="wfield mono">https://hooks.zapier.com/hooks/catch/1840221/3kq9z/</span><span class="whint">Must start with https. ScribeWorks sends a POST with a JSON body to this address.</span></div>
+                  <div class="fs"><span class="wlabel">Sends events for</span><span class="wfield" style="color:var(--ink-muted)"><svg class="i s"><use href="#i-user"/></svg>Your recordings</span><span class="whint">Admins choose between "Your recordings" and "Every recording on this server" here.</span></div>
+                  <div class="fs">
+                    <div class="hd"><span class="wlabel">Events</span><span class="whint">2 of 6</span><span class="lnkm" style="font-size:12px">Select all</span></div>
+                    <div class="cbl">
+                      <div class="cbx"><span class="box"></span><span class="nm">recording.uploaded</span><span></span><span class="d">A recording reached the server with its audio and transcript.</span></div>
+                      <div class="cbx"><span class="box"></span><span class="nm">transcript.ready</span><span></span><span class="d">A transcript is ready to read, including after "Transcribe again".</span></div>
+                      <div class="cbx off"><span class="box"></span><span class="nm">cleanup.ready</span><span class="pill p-dev">Clean-up is off</span><span class="d">The cleaned-up transcript is ready. An admin turns clean-up on in Settings.</span></div>
+                      <div class="cbx"><span class="box on"><svg viewBox="0 0 24 24"><use href="#i-check"/></svg></span><span class="nm">summary.ready</span><span></span><span class="d">A summary was written, or written again.</span></div>
+                      <div class="cbx"><span class="box on"><svg viewBox="0 0 24 24"><use href="#i-check"/></svg></span><span class="nm">speakers.named</span><span></span><span class="d">Someone named or renamed a speaker.</span></div>
+                      <div class="cbx"><span class="box"></span><span class="nm">recording.deleted</span><span></span><span class="d">A recording was deleted. Sent with IDs only, never content.</span></div>
+                    </div>
+                  </div>
+                  <div class="fs">
+                    <div class="hd"><span class="wlabel">What the payload carries</span><a class="qref" href="#q1">Q1</a></div>
+                    <div class="rads" id="w8rads">
+                      <div class="rad on" data-v="ids"><span class="dot"></span><b>IDs and a link to fetch the text</b><small>The link works for 24 hours. The text stays off the receiver's logs.</small></div>
+                      <div class="rad" data-v="text"><span class="dot"></span><b>Include the text</b><small>Transcript, clean-up and summary text go in the body. Simpler for Zapier and n8n, but the text is then stored wherever the receiver logs requests.</small></div>
+                    </div>
+                  </div>
+                  <div class="fs">
+                    <div class="hd"><span class="wlabel">Signing secret</span><a class="qref" href="#q6">Q6</a></div>
+                    <div class="secret"><code>whsec_••••••••••••••••••••••3kPq</code><span class="btn btn-g btn-sm"><svg class="i s"><use href="#i-rot"/></svg>Rotate</span></div>
+                    <span class="whint">Shown once, when the webhook was added (W9). Rotating gives a new secret; the old one keeps signing too for 24 hours so you can switch over (S15).</span>
+                  </div>
+                  <div class="swrow"><span class="k">Active</span><span class="tog on"></span><span class="v">Off keeps the settings and stops deliveries. Events while it's off are not sent later.</span></div>
+                  <div class="fbtns"><span class="btn btn-p">Save changes</span><span class="btn btn-g">Cancel</span><span style="flex:1"></span><span class="lnk" style="color:var(--danger)">Delete webhook</span></div>
+                </div>
+                <div class="side">
+                  <div class="card2"><h4><span>Send a test event</span></h4>
+                    <div style="display:grid; grid-template-columns:minmax(0,1fr) auto; gap:8px"><span class="wfield mono">summary.ready ▾</span><span class="btn btn-g btn-sm"><svg class="i s"><use href="#i-send"/></svg>Send test event</span></div>
+                    <div class="okbox"><svg class="i s"><use href="#i-check"/></svg><b>Delivered · <span class="mono">200</span> in <span class="mono">142</span> ms</b><span></span><span>A moment ago. The test uses a made-up recording with <span class="mono">"test": true</span>. <span class="lnk" style="color:inherit">See delivery</span></span></div>
+                  </div>
+                  <div class="card2"><h4><span>What's sent</span><a class="qref" href="#q1">Q1</a></h4>
+<pre class="code json" id="w8prev" style="font-size:11px"></pre>
+                  </div>
+                  <div class="card2"><h4><span>Check the signature</span></h4>
+                    <p style="font-size:12.5px; color:var(--ink-muted); margin:0">Your receiver should check <span class="mono">webhook-signature</span> before it trusts a delivery. <span class="lnk">How, with code</span> (W12)</p>
+                  </div>
+                </div>
+              </div>
+            </div></div>
+          </div>
+        </div>
+        <div class="cap" style="max-width:900px"><h3>SCR-9 · W8 · Edit a webhook <a class="qref" href="#q1">Q1</a><a class="qref" href="#q6">Q6</a></h3><p>One page for adding and editing. Each event has a checkbox and one line on when it fires. Events whose feature is off on this server are greyed out and say why. The payload choice is a pair of radios: click them to see the preview change. The secret is masked after the first time, with Rotate. "Send test event" posts a made-up delivery and shows the result in place. Save is the one signal button; Delete is danger text.</p></div>
+      </div>
+
+      <div class="webs" style="grid-template-columns: repeat(auto-fit, minmax(min(100%, 640px), 1fr)); gap:22px">
+        <!-- W9 secret once -->
+        <div class="web-wrap">
+          <div class="browser">
+            <div class="bchrome"><span class="dots"><i></i><i></i><i></i></span><span class="url">scribe.example.com/settings/webhooks/new</span></div>
+            <div class="app short" style="position:relative">
+              <div class="wh"><div class="in"><img class="lt" src="../brand/logo/lockup-light.svg" alt="ScribeWorks"><img class="dk" src="../brand/logo/lockup-dark.svg" alt="ScribeWorks"><nav><span>Recordings</span><span class="on">Settings</span></nav><span class="who"><span class="av">P</span></span></div></div>
+              <div class="wm"><div class="in"><div class="spanel"><h3>Webhooks</h3><p>Send events about your recordings to a URL.</p><div class="tbl" style="height:160px"></div></div></div></div>
+              <div class="scrim"><div class="dialog">
+                <h3>Webhook added. Copy its secret now.</h3>
+                <p>This is the only time ScribeWorks shows it. Your receiver uses it to check that each delivery came from this server.</p>
+                <div class="secret"><code>whsec_MfKQ9r1lN3Zx0vYc8pB2sH7tJ4eW6aGd3kPq</code><span class="btn btn-p btn-sm"><svg class="i s"><use href="#i-copy"/></svg>Copy</span></div>
+                <p>Lost it? Rotate the secret on the webhook's page. This one can't be shown again.</p>
+                <div style="display:flex; gap:8px; justify-content:flex-end"><span class="btn btn-g btn-sm"><svg class="i s"><use href="#i-send"/></svg>Send test event</span><span class="btn btn-g btn-sm">Done</span></div>
+              </div></div>
+            </div>
+          </div>
+          <div class="cap"><h3>SCR-9 · W9 · The secret, shown once <a class="qref" href="#q6">Q6</a></h3><p>Straight after Add webhook. The secret is shown once with Copy as the main action. The server keeps it encrypted, because it needs the secret to sign; it is never shown again.</p></div>
+        </div>
+
+        <!-- W9b rotate -->
+        <div class="web-wrap">
+          <div class="browser">
+            <div class="bchrome"><span class="dots"><i></i><i></i><i></i></span><span class="url">scribe.example.com/settings/webhooks/wh_7Hc2Lq</span></div>
+            <div class="app short" style="position:relative">
+              <div class="wh"><div class="in"><img class="lt" src="../brand/logo/lockup-light.svg" alt="ScribeWorks"><img class="dk" src="../brand/logo/lockup-dark.svg" alt="ScribeWorks"><nav><span>Recordings</span><span class="on">Settings</span></nav><span class="who"><span class="av">P</span></span></div></div>
+              <div class="wm"><div class="in"><div class="spanel"><h3>Notion meeting notes</h3><p>Settings · Deliveries</p><div class="tbl" style="height:160px"></div></div></div></div>
+              <div class="scrim"><div class="dialog">
+                <h3>Rotate the signing secret?</h3>
+                <p>ScribeWorks makes a new secret and shows it once. For the next 24 hours each delivery is signed with both the old and the new secret, so you can update your receiver without losing any.</p>
+                <div class="infobox"><svg class="i s"><use href="#i-info"/></svg><span>If the old secret leaked, choose "Stop the old one now" instead. Deliveries your receiver can't check will fail until you update it.</span></div>
+                <div class="rads">
+                  <div class="rad on"><span class="dot"></span><b>Keep the old one working for 24 hours</b></div>
+                  <div class="rad"><span class="dot"></span><b>Stop the old one now</b></div>
+                </div>
+                <div style="display:flex; gap:8px; justify-content:flex-end"><span class="btn btn-g btn-sm">Cancel</span><span class="btn btn-p btn-sm"><svg class="i s"><use href="#i-rot"/></svg>Rotate secret</span></div>
+              </div></div>
+            </div>
+          </div>
+          <div class="cap"><h3>SCR-9 · W9 · Rotate the secret <a class="qref" href="#q6">Q6</a></h3><p>From Rotate in W8. After confirming, the new secret appears in the same shown-once box as on the left. While both work, the signature header holds two signatures (S15).</p></div>
+        </div>
+      </div>
+
+      <!-- W10 delivery log -->
+      <div class="web-wrap">
+        <div class="browser">
+          <div class="bchrome"><span class="dots"><i></i><i></i><i></i></span><span class="url">scribe.example.com/settings/webhooks/wh_n8Q4tz/deliveries</span></div>
+          <div class="app" style="height:760px">
+            <div class="wh"><div class="in"><img class="lt" src="../brand/logo/lockup-light.svg" alt="ScribeWorks"><img class="dk" src="../brand/logo/lockup-dark.svg" alt="ScribeWorks">
+              <nav><span>Recordings</span><span class="on">Settings</span></nav>
+              <span class="who"><span class="av">P</span>Priya</span></div></div>
+            <div class="wm"><div class="in">
+              <div class="crumb"><span class="lnk">Settings</span><svg class="i s"><use href="#i-chev"/></svg><span class="lnk">Webhooks</span><svg class="i s"><use href="#i-chev"/></svg><span>My n8n flow</span></div>
+              <div class="dhead"><h2>My n8n flow <span class="pill p-bad">Failing</span></h2><span class="btn btn-g btn-sm"><svg class="i s"><use href="#i-send"/></svg>Send test event</span></div>
+              <div class="wtabs"><span>Settings</span><span class="on">Deliveries <i>48</i></span></div>
+              <div class="waitbox act"><svg class="i s"><use href="#i-alert"/></svg><div class="tx"><b>The last 3 tries got 502 Bad Gateway</b><span>ScribeWorks retries after 1 minute, 1 hour and 6 hours. If 10 deliveries in a row fail, it turns this webhook off and tells you. <a class="qref" href="#q4">Q4</a></span></div><span class="acts"><span class="btn btn-g btn-sm" style="color:var(--wait); border-color:var(--wait)">Retry now</span></span></div>
+              <div class="toolbar">
+                <span class="wseg"><span class="on">All <i>48</i></span><span>Failed <i>1</i></span><span>Retrying <i>2</i></span><span>Skipped <i>1</i></span></span>
+                <span class="wseg"><span>All events ▾</span></span>
+                <span style="flex:1"></span>
+                <span class="sm" style="color:var(--ink-faint)">Deliveries are kept for 30 days <a class="qref" href="#q8">Q8</a></span>
+              </div>
+              <div class="tbl"><table>
+                <thead><tr><th>Time</th><th>Event</th><th>Recording</th><th class="r">HTTP</th><th class="r">Duration</th><th class="r">Tries</th><th>Status</th><th></th></tr></thead>
+                <tbody>
+                  <tr><td>Today 10:38:41</td><td><span class="ev">recording.uploaded</span></td><td class="tt">Voice note: offsite ideas</td><td class="r mono bad">502</td><td class="r mono">0.4 s</td><td class="r mono">3 of 4</td><td><span class="pill p-wait">Retrying at 17:39</span></td><td class="r"><span class="lnkm">Redeliver</span></td></tr>
+                  <tr><td>Today 10:38:41</td><td><span class="ev">transcript.ready</span></td><td class="tt">Voice note: offsite ideas</td><td class="r mono bad">502</td><td class="r mono">0.3 s</td><td class="r mono">3 of 4</td><td><span class="pill p-wait">Retrying at 17:39</span></td><td class="r"><span class="lnkm">Redeliver</span></td></tr>
+                  <tr><td>Thu 4 Dec 10:52:07</td><td><span class="ev">recording.uploaded</span></td><td class="tt">Weekly team sync</td><td class="r mono good">200</td><td class="r mono">284 ms</td><td class="r mono">1</td><td><span class="pill p-ok"><svg class="i s"><use href="#i-check"/></svg>Delivered</span></td><td class="r"><span class="lnkm">Redeliver</span></td></tr>
+                  <tr><td>Thu 4 Dec 10:52:07</td><td><span class="ev">transcript.ready</span></td><td class="tt">Weekly team sync</td><td class="r mono good">200</td><td class="r mono">231 ms</td><td class="r mono">1</td><td><span class="pill p-ok"><svg class="i s"><use href="#i-check"/></svg>Delivered</span></td><td class="r"><span class="lnkm">Redeliver</span></td></tr>
+                  <tr><td>Wed 3 Dec 17:52:30</td><td><span class="ev">recording.uploaded</span></td><td class="tt">1:1 with Sam</td><td class="r mono" style="color:var(--ink-faint)">–</td><td class="r mono" style="color:var(--ink-faint)">–</td><td class="r mono">0</td><td><span class="pill p-dev">Skipped · opted out</span></td><td></td></tr>
+                  <tr><td>Wed 3 Dec 16:05:12</td><td><span class="ev">recording.deleted</span></td><td class="tt def">Phone mic · 3 Dec 15:58</td><td class="r mono good">200</td><td class="r mono">96 ms</td><td class="r mono">1</td><td><span class="pill p-ok"><svg class="i s"><use href="#i-check"/></svg>Delivered</span></td><td class="r"><span class="lnkm">Redeliver</span></td></tr>
+                  <tr class="hover"><td>Wed 3 Dec 09:31:44</td><td><span class="ev">recording.uploaded</span></td><td class="tt">Candidate interview, frontend</td><td class="r mono bad">timeout</td><td class="r mono">10.0 s</td><td class="r mono">4 of 4</td><td><span class="pill p-bad">Failed</span></td><td class="r"><span class="btn btn-g btn-sm">Redeliver</span></td></tr>
+                  <tr><td>Wed 3 Dec 09:31:44</td><td><span class="ev">transcript.ready</span></td><td class="tt">Candidate interview, frontend</td><td class="r mono good">200</td><td class="r mono">512 ms</td><td class="r mono">2 of 4</td><td><span class="pill p-ok"><svg class="i s"><use href="#i-check"/></svg>Delivered</span></td><td class="r"><span class="lnkm">Redeliver</span></td></tr>
+                  <tr><td>Tue 2 Dec 14:10:03</td><td><span class="ev">webhook.test</span></td><td class="tt def">Test recording</td><td class="r mono good">200</td><td class="r mono">77 ms</td><td class="r mono">1</td><td><span class="pill p-dev">Test · delivered</span></td><td class="r"><span class="lnkm">Redeliver</span></td></tr>
+                  <tr><td>Mon 1 Dec 18:22:15</td><td><span class="ev">recording.uploaded</span></td><td class="tt">Lecture 4: Indexes</td><td class="r mono good">200</td><td class="r mono">190 ms</td><td class="r mono">1</td><td><span class="pill p-ok"><svg class="i s"><use href="#i-check"/></svg>Delivered</span></td><td class="r"><span class="lnkm">Redeliver</span></td></tr>
+                </tbody>
+              </table></div>
+              <div class="tfoot"><span>Showing 10 of 48</span><span>Load more</span></div>
+            </div></div>
+          </div>
+        </div>
+        <div class="cap" style="max-width:900px"><h3>SCR-9 · W10 · Delivery log <a class="qref" href="#q3">Q3</a><a class="qref" href="#q4">Q4</a><a class="qref" href="#q8">Q8</a></h3><p>The Deliveries tab of one webhook. One row per event sent: time, event, recording, the receiver's HTTP status, how long it took, tries used, and a status pill in words. Retrying rows say when the next try is. A recording that was opted out shows as Skipped, so a missing delivery is never a mystery. Redeliver is on every row and stands out on failed ones. Click a row for W11. The same tab exists for server webhooks.</p></div>
+      </div>
+
+      <!-- W11 delivery detail -->
+      <div class="web-wrap">
+        <div class="browser">
+          <div class="bchrome"><span class="dots"><i></i><i></i><i></i></span><span class="url">scribe.example.com/settings/webhooks/wh_7Hc2Lq/deliveries/msg_2Q9xV7kRZ4mN8pT1</span></div>
+          <div class="app" style="height:880px">
+            <div class="wh"><div class="in"><img class="lt" src="../brand/logo/lockup-light.svg" alt="ScribeWorks"><img class="dk" src="../brand/logo/lockup-dark.svg" alt="ScribeWorks">
+              <nav><span>Recordings</span><span class="on">Settings</span></nav>
+              <span class="who"><span class="av">P</span>Priya</span></div></div>
+            <div class="wm"><div class="in">
+              <div class="crumb"><span class="lnk">Webhooks</span><svg class="i s"><use href="#i-chev"/></svg><span class="lnk">Notion meeting notes</span><svg class="i s"><use href="#i-chev"/></svg><span class="lnk">Deliveries</span><svg class="i s"><use href="#i-chev"/></svg><span class="mono">msg_2Q9xV7kRZ4mN8pT1</span></div>
+              <div class="dhead"><h2><span class="ev">summary.ready</span>Weekly team sync <span class="pill p-ok"><svg class="i s"><use href="#i-check"/></svg>Delivered on try 2</span></h2><span class="btn btn-g btn-sm"><svg class="i s"><use href="#i-rot"/></svg>Redeliver</span></div>
+              <div class="rmeta"><span>Event raised Thu 4 Dec 10:53:09</span><span>2 tries</span><span>Recording by Priya Raman</span><span class="lnk">Open the recording</span></div>
+              <div class="dgrid">
+                <div class="card2"><h4><span>Request</span></h4>
+                  <div class="reqline"><b>POST</b>https://hooks.zapier.com/hooks/catch/1840221/3kq9z/</div>
+<pre class="code"><span class="k">content-type:</span> application/json
+<span class="k">user-agent:</span> ScribeWorks-Webhooks/1.0
+<span class="k">webhook-id:</span> msg_2Q9xV7kRZ4mN8pT1
+<span class="k">webhook-timestamp:</span> 1796381650
+<span class="hl"><span class="k">webhook-signature:</span> v1,K5oZfzN95Z9UVu1EsfQmfVNQhnkZ2pj9o9NDN/H/pI4=</span>
+<span class="k">scribeworks-event:</span> summary.ready
+<span class="k">scribeworks-attempt:</span> 2</pre>
+                  <h4><span>Body</span><span class="lnkm" style="flex:none; text-transform:none; letter-spacing:0; font-size:12px">Copy</span></h4>
+<pre class="code json">{
+  "type": "summary.ready",
+  "id": "evt_01JEXK4T9W8K3N2QF",
+  "occurred_at": "2026-12-04T10:53:09Z",
+  "webhook": { "id": "wh_7Hc2Lq", "scope": "user" },
+  "recording": {
+    "id": "0193c7a1",
+    "title": "Weekly team sync",
+    "recorded_at": "2026-12-04T10:00:00Z",
+    "duration_s": 2832,
+    "source": "Phone mic",
+    "owner": { "id": "usr_14", "name": "Priya Raman" },
+    "url": "https://scribe.example.com/recordings/0193c7a1"
+  },
+  "summary": {
+    "id": "sum_88f1",
+    "version": 1,
+    "fetch_url": "https://scribe.example.com/api/hooks/fetch/...",
+    "fetch_expires_at": "2026-12-05T10:53:09Z"
+  }
+}</pre>
+                </div>
+                <div style="display:grid; gap:16px; min-width:0">
+                  <div class="card2"><h4><span>Tries</span></h4>
+                    <div class="att">
+                      <div><span class="n bad">1</span><span class="when">Thu 4 Dec 10:53:10</span><span><span class="mono bad" style="color:var(--danger); font-weight:600">503</span> <span class="mono">2.1 s</span></span><span class="s2">Service Unavailable. Next try in 1 minute.</span></div>
+                      <div><span class="n ok">2</span><span class="when">Thu 4 Dec 10:54:10</span><span><span class="mono" style="color:var(--ok); font-weight:600">200</span> <span class="mono">312 ms</span></span><span class="s2">OK. Done.</span></div>
+                    </div>
+                  </div>
+                  <div class="card2"><h4><span>Response · try 2</span></h4>
+                    <div class="reqline"><b>200</b>OK · 312 ms</div>
+<pre class="code"><span class="k">content-type:</span> application/json; charset=utf-8
+<span class="k">date:</span> Thu, 04 Dec 2026 10:54:10 GMT
+<span class="k">x-request-id:</span> 7f3c1e0a-52b8-4f1d-9a77-0c51d3e2b6aa</pre>
+<pre class="code json">{ "status": "success", "attempt": "a81c2e5d", "request_id": "01JEXK5W2" }</pre>
+                    <p class="whint">The first 4 KB of each response body is kept.</p>
+                  </div>
+                  <div class="card2"><h4><span>Response · try 1</span></h4>
+                    <div class="reqline"><b style="color:var(--danger)">503</b>Service Unavailable · 2.1 s</div>
+<pre class="code">&lt;html&gt;&lt;body&gt;&lt;h1&gt;503 Service Unavailable&lt;/h1&gt;No server is available…</pre>
+                  </div>
+                  <div class="infobox"><svg class="i s"><use href="#i-info"/></svg><span>Redeliver sends the same body with the same <span class="mono">webhook-id</span>, and a new timestamp and signature. A receiver that already handled that id can safely ignore it.</span></div>
+                </div>
+              </div>
+            </div></div>
+          </div>
+        </div>
+        <div class="cap" style="max-width:900px"><h3>SCR-9 · W11 · One delivery <a class="qref" href="#q6">Q6</a></h3><p>Everything needed to debug a receiver: the request line, headers with the signature header highlighted, the exact JSON body, each try with its status and time, and the response headers and body. Redeliver adds a try to this list. The fetch link in the body is cut short here, and it stops working after 24 hours.</p></div>
+      </div>
+
+      <!-- W12 verify help -->
+      <div class="web-wrap">
+        <div class="browser">
+          <div class="bchrome"><span class="dots"><i></i><i></i><i></i></span><span class="url">scribe.example.com/settings/webhooks/verify</span></div>
+          <div class="app" style="height:760px">
+            <div class="wh"><div class="in"><img class="lt" src="../brand/logo/lockup-light.svg" alt="ScribeWorks"><img class="dk" src="../brand/logo/lockup-dark.svg" alt="ScribeWorks">
+              <nav><span>Recordings</span><span class="on">Settings</span></nav>
+              <span class="who"><span class="av">P</span>Priya</span></div></div>
+            <div class="wm"><div class="in">
+              <div class="crumb"><span class="lnk">Settings</span><svg class="i s"><use href="#i-chev"/></svg><span class="lnk">Webhooks</span><svg class="i s"><use href="#i-chev"/></svg><span>Check a signature</span></div>
+              <div class="fgrid" style="grid-template-columns: 380px minmax(0,1fr)">
+                <div class="form help">
+                  <h3>Check that a delivery came from your server</h3>
+                  <p style="font-size:13px; color:var(--ink-muted)">Anyone can post to your URL. The signature proves the delivery came from scribe.example.com and wasn't changed on the way.</p>
+                  <ol>
+                    <li>Read the raw body, before any JSON parsing.</li>
+                    <li>Join <span class="mono">webhook-id</span>, <span class="mono">webhook-timestamp</span> and the body with dots.</li>
+                    <li>Take the HMAC-SHA256 of that with your secret (the part after <span class="mono">whsec_</span>, base64-decoded), as base64.</li>
+                    <li>Compare it with each <span class="mono">v1,…</span> value in <span class="mono">webhook-signature</span>. There are two while a secret is being rotated.</li>
+                    <li>Reject a timestamp more than 5 minutes old, and skip a <span class="mono">webhook-id</span> you've already handled.</li>
+                  </ol>
+                  <div class="infobox"><svg class="i s"><use href="#i-info"/></svg><span>Or use a Standard Webhooks library: <span class="mono">standardwebhooks</span> on npm and PyPI checks all of this for you.</span></div>
+                </div>
+                <div class="card2" style="align-content:start">
+                  <h4><span>Example</span><span class="ctabs" style="flex:none; text-transform:none; letter-spacing:0"><span class="on">Node</span><span>Python</span><span>C#</span></span></h4>
+<pre class="code" style="font-size:12px">import crypto from "node:crypto";
+
+<span class="c">// secret: the whole "whsec_…" string from Settings › Webhooks</span>
+export function verify(secret, headers, rawBody) {
+  const id = headers["webhook-id"];
+  const ts = headers["webhook-timestamp"];
+  <span class="c">// reject anything older than 5 minutes</span>
+  if (Math.abs(Date.now() / 1000 - Number(ts)) &gt; 300) return false;
+
+  const key = Buffer.from(secret.replace(/^whsec_/, ""), "base64");
+  const expected = crypto
+    .createHmac("sha256", key)
+    .update(`${id}.${ts}.${rawBody}`)
+    .digest("base64");
+
+  <span class="c">// two signatures while a secret is being rotated</span>
+  return headers["webhook-signature"].split(" ").some((part) =&gt; {
+    const sig = Buffer.from(part.split(",")[1] ?? "");
+    const want = Buffer.from(expected);
+    return sig.length === want.length &amp;&amp; crypto.timingSafeEqual(sig, want);
+  });
+}</pre>
+<pre class="code" style="font-size:12px"><span class="c"># Python, with the library</span>
+from standardwebhooks import Webhook
+
+event = Webhook(secret).verify(raw_body, headers)  <span class="c"># raises if it's wrong or old</span></pre>
+                </div>
+              </div>
+            </div></div>
+          </div>
+        </div>
+        <div class="cap" style="max-width:900px"><h3>SCR-9 · W12 · How to check a signature <a class="qref" href="#q6">Q6</a></h3><p>Linked from W6, W8 and the shown-once dialog. Five short steps, then copyable code in Node, Python and C#. The same page goes on the docs site (SCR-11). It assumes the Standard Webhooks scheme recommended in Q6. If Q6 goes the other way, the steps change but the page stays.</p></div>
+      </div>
+
+      <!-- W13 recording page -->
+      <div class="web-wrap">
+        <div class="browser">
+          <div class="bchrome"><span class="dots"><i></i><i></i><i></i></span><span class="url">scribe.example.com/recordings/0193c7a1</span></div>
+          <div class="app" style="height:690px">
+            <div class="wh"><div class="in"><img class="lt" src="../brand/logo/lockup-light.svg" alt="ScribeWorks"><img class="dk" src="../brand/logo/lockup-dark.svg" alt="ScribeWorks">
+              <nav><span class="on">Recordings</span><span>Settings</span></nav>
+              <span class="who"><span class="av">P</span>Priya</span></div></div>
+            <div class="wm"><div class="in">
+              <div class="crumb"><span class="lnk">Recordings</span><svg class="i s"><use href="#i-chev"/></svg><span>Weekly team sync</span></div>
+              <div class="rhead">
+                <h2>Weekly team sync <svg class="i"><use href="#i-edit"/></svg></h2>
+                <div class="ractions"><span class="btn btn-g btn-sm"><svg class="i s"><use href="#i-dl"/></svg>Download ▾</span><span class="btn btn-g btn-sm"><svg class="i s"><use href="#i-more"/></svg></span></div>
+                <div class="rmeta"><span class="src"><svg class="i s"><use href="#i-mic"/></svg>Phone mic</span><span>Thu 4 Dec 2026, 10:00</span><span class="mono">47:12</span><span class="mono">6,804 words</span><span>English (detected)</span></div>
+              </div>
+              <div class="wplayer">
+                <span class="skip"><svg class="i"><use href="#i-r15"/></svg></span>
+                <span class="pb"><svg class="i"><use href="#i-play"/></svg></span>
+                <svg class="wform" viewBox="0 0 600 40" preserveAspectRatio="none" aria-hidden="true" data-at="0.18"></svg>
+                <span class="tm">00:08:31 / 00:47:12</span>
+                <span class="spd">1×</span>
+              </div>
+              <div class="rgrid">
+                <div class="wtx">
+                  <div class="tsrch"><span>Click a line to play from there</span><span class="search"><svg class="i s"><use href="#i-search"/></svg>Find in transcript</span></div>
+                  <div class="wseg-l"><span class="ts">00:08:02</span><span>Next one is onboarding. A third of people still drop off on the second screen.</span></div>
+                  <div class="wseg-l"><span class="ts">00:08:14</span><span>We think it's the mic prompt. We ask before we've said why.</span></div>
+                  <div class="wseg-l cur"><span class="ts">00:08:31</span><span>So the proposal is to ask on the first Record tap instead, with one line of why.</span></div>
+                  <div class="wseg-l"><span class="ts">00:08:45</span><span>And people who only import files never see it at all. That's fine.</span></div>
+                  <div class="wseg-l"><span class="ts">00:08:58</span><span>Agreed. Priya, can you do the copy by Wednesday?</span></div>
+                  <div class="wseg-l"><span class="ts">00:09:06</span><span>Yes. Sam, can you check what Android 15 does to background recording?</span></div>
+                  <div class="wseg-l"><span class="ts">00:09:15</span><span>Will do. I'll post it in the channel when I know.</span></div>
+                </div>
+                <div class="side">
+                  <div class="dl"><h4>Recording</h4>
+                    <div><span>Source</span><span>Phone mic · iPhone 15</span></div>
+                    <div><span>Recorded</span><span>4 Dec 10:00</span></div>
+                    <div><span>Uploaded</span><span>4 Dec 10:52</span></div>
+                  </div>
+                  <div class="dl" style="border-color:var(--ink)"><h4 style="display:flex; gap:6px; align-items:center">Webhooks <span style="flex:1"></span><a class="qref" href="#q3">Q3</a></h4>
+                    <div style="grid-template-columns:minmax(0,1fr) auto; align-items:center"><span style="color:var(--ink); font-weight:600; font-size:13px">Send to webhooks</span><span class="tog on"></span></div>
+                    <div style="grid-template-columns:minmax(0,1fr) auto"><span style="color:var(--ink-dim)">Notion meeting notes</span><span><span class="mono good" style="color:var(--ok)">200</span> · 10:54</span></div>
+                    <div style="grid-template-columns:minmax(0,1fr) auto"><span style="color:var(--ink-dim)">My n8n flow</span><span><span class="mono" style="color:var(--ok)">200</span> · 10:52</span></div>
+                    <div style="grid-template-columns:minmax(0,1fr) auto"><span style="color:var(--ink-dim)">Company archive <span class="pill p-dev" style="padding:0 6px">Server</span></span><span><span class="mono" style="color:var(--ok)">200</span> · 10:52</span></div>
+                    <div style="grid-template-columns:minmax(0,1fr)"><span class="lnk" style="color:var(--signal-text)">All deliveries for this recording</span></div>
+                  </div>
+                  <span class="btn btn-d btn-sm" style="justify-self:start">Delete recording</span>
+                </div>
+              </div>
+            </div></div>
+          </div>
+        </div>
+        <div class="cap" style="max-width:900px"><h3>SCR-9 · W13 · A recording, with its webhooks <a class="qref" href="#q3">Q3</a></h3><p>W2 as settled (D15), with one new box in the side panel. The other side-panel boxes are cut short here. It lists every webhook that got this recording, personal and server, with the last HTTP status. "Send to webhooks" turns them all off for this one recording, for example a private 1:1. Turning it off sends nothing about the recording from then on, and the delivery log shows it as Skipped.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ PHONE ============ -->
+  <section id="phone">
+    <div class="sec-hd">
+      <h2>Phone</h2>
+      <p class="muted">Webhooks are set up on the web, where a URL and a secret are easy to paste. The phone gets two small additions: a row in Settings that shows how webhooks are doing and opens the web page, and the per-recording switch.</p>
+    </div>
+    <div class="phones">
+
+      <!-- P10 settings -->
+      <div class="ph-wrap">
+        <div class="phone"><div class="app">
+          <div class="sb"><span>11:52</span><b></b><span>5G ▮</span></div>
+          <div class="ab"><h1>Settings</h1></div>
+          <div class="body">
+            <div class="grp">Server</div>
+            <div class="set">
+              <div class="noic"><span class="k">scribe.example.com</span><span class="r"><span class="pill p-ok">Connected</span></span><span class="v">Signed in with Google · Sign out</span></div>
+            </div>
+            <div class="grp">Transcription</div>
+            <div class="set">
+              <div class="noic"><span class="k">Model</span><span class="r">Whisper small<svg class="i s"><use href="#i-chev"/></svg></span><span class="v">On this phone · 466 MB · multilingual</span></div>
+            </div>
+            <div class="grp">Upload</div>
+            <div class="set">
+              <div class="noic"><span class="k">Upload audio</span><span class="r"><span class="tog on"></span></span><span class="v">Off keeps audio on this phone; only text is sent</span></div>
+            </div>
+            <div class="grp">Integrations</div>
+            <div class="set" style="border-color:var(--ink)">
+              <div><span class="ic"><svg class="i l"><use href="#i-hook"/></svg></span><span class="k">Webhooks</span><span class="r"><span class="pill p-bad">1 failing</span><svg class="i s"><use href="#i-chev"/></svg></span><span class="v">2 of yours on · 2 server webhooks also get your recordings</span></div>
+            </div>
+            <p class="note">Webhooks are added and edited on the web. Tapping opens scribe.example.com/settings/webhooks in the browser.</p>
+          </div>
+          <div class="tb"><span><svg class="i"><use href="#i-list"/></svg>Recordings</span><span><svg class="i"><use href="#i-plug"/></svg>Sources</span><span class="on"><svg class="i"><use href="#i-gear"/></svg>Settings</span></div>
+        </div></div>
+        <div class="cap"><h3>SCR-9 · P10 · Settings, with Webhooks <a class="qref" href="#q5">Q5</a></h3><p>P6 with a new Integrations group (some P6 rows are left out here to fit). The row shows a count and a failing pill in words. There's no webhook editing on the phone.</p></div>
+      </div>
+
+      <!-- P11 sheet -->
+      <div class="ph-wrap">
+        <div class="phone"><div class="app" style="position:relative">
+          <div class="sb"><span>11:53</span><b></b><span>5G ▮</span></div>
+          <div class="ab back"><span class="ico"><svg class="i"><use href="#i-back"/></svg></span><h1>1:1 with Sam</h1><span class="ico"><svg class="i"><use href="#i-more"/></svg></span></div>
+          <div class="body">
+            <div class="rmeta" style="font-size:12px; gap:8px; flex:none">
+              <span class="src"><svg class="i s"><use href="#i-mic"/></svg>Phone mic</span><span>Wed 17:20</span><span class="num">31:05</span><span class="pill p-ok"><svg class="i s"><use href="#i-check"/></svg>Synced</span>
+            </div>
+            <div class="player">
+              <span class="pb"><svg class="i"><use href="#i-play"/></svg></span>
+              <div class="scrub"><i style="width:4%"></i><b style="left:4%"></b></div>
+              <div class="ptime"><span>1:12</span><span>1×</span><span>-29:53</span></div>
+            </div>
+            <div class="tx">
+              <div class="seg-l"><span class="ts">0:48</span><span>How are you finding the new team so far?</span></div>
+              <div class="seg-l cur"><span class="ts">1:12</span><span>Mostly good. I want to talk about the on-call rota, though.</span></div>
+              <div class="seg-l"><span class="ts">1:25</span><span>Sure. What's not working?</span></div>
+            </div>
+          </div>
+          <div class="phscrim"></div>
+          <div class="sheet">
+            <span class="grab"></span>
+            <div class="it"><svg class="i"><use href="#i-edit"/></svg>Rename</div>
+            <div class="it"><svg class="i"><use href="#i-share"/></svg>Share transcript</div>
+            <div class="it"><svg class="i"><use href="#i-r15"/></svg>Transcribe again</div>
+            <div class="it" style="align-items:flex-start"><svg class="i"><use href="#i-hook"/></svg><span style="flex:1; display:grid; gap:2px"><span>Send to webhooks</span><span style="font-size:12px; color:var(--ink-muted)">Off: nothing about this recording goes to your 2 webhooks or the 2 server webhooks</span></span><span class="tog"></span></div>
+            <div class="it" style="color:var(--danger)"><svg class="i" style="color:var(--danger)"><use href="#i-x"/></svg>Delete recording</div>
+          </div>
+        </div></div>
+        <div class="cap"><h3>SCR-9 · P11 · Keep one recording out of webhooks <a class="qref" href="#q3">Q3</a></h3><p>P4's ⋯ menu with one new switch, which is the same setting as on W13. Here it's off for a private 1:1. If the recording is already uploaded, turning it off stops later events, such as its summary. The switch can be set before the upload finishes, so nothing is sent at all.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ STATES ============ -->
+  <section id="states">
+    <div class="sec-hd">
+      <h2>States</h2>
+      <p class="muted">The webhook states, plus failures and edge cases worth designing now. Webhook status pills use the same colours as the pipeline pills in SCR-2, and each says what it means in words.</p>
+    </div>
+    <div class="app stage">
+      <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:14px; font-size:13px">
+        <span class="pill p-ok"><svg class="i s"><use href="#i-check"/></svg>Active</span><span class="pill p-bad">Failing</span><span class="pill p-bad">Turned off · failures</span><span class="pill p-dev">Off</span>
+        <span style="width:18px"></span>
+        <span class="pill p-ok"><svg class="i s"><use href="#i-check"/></svg>Delivered</span><span class="pill p-wait">Retrying at 17:39</span><span class="pill p-bad">Failed</span><span class="pill p-dev">Skipped · opted out</span><span class="pill p-dev">Test · delivered</span>
+      </div>
+      <div class="states">
+        <div class="st"><b style="color:var(--ink)">S9 · Endpoint failing <a class="qref" href="#q4">Q4</a></b><span>Any failed try turns the pill to Failing and puts a quiet banner on the webhook. Retries carry on: after 1 minute, 1 hour and 6 hours, then the delivery is Failed.</span>
+          <div class="waitbox" style="margin-top:4px"><svg class="i s"><use href="#i-alert"/></svg><b>My n8n flow is failing</b><span></span><span>The last 3 tries got 502. We keep retrying.</span></div></div>
+        <div class="st" style="border-color:var(--danger)"><b style="color:var(--danger)">S10 · Turned off after failures <a class="qref" href="#q4">Q4</a><a class="qref" href="#q5">Q5</a></b><span>After 10 failed deliveries in a row, the webhook turns itself off. Its owner gets an email, if the server can send mail, and a banner on every web page until they look.</span>
+          <div class="mail" style="margin-top:4px"><div class="mh"><b>A webhook was turned off: My n8n flow</b><span>From ScribeWorks · scribe.example.com</span></div><div class="mb"><span>10 deliveries in a row failed (502 Bad Gateway). Nothing more will be sent to n8n.priya-home.net until you turn it on again.</span><span class="lnk">Open the delivery log</span></div></div></div>
+        <div class="st"><b style="color:var(--ink)">S11 · Waiting for approval</b><span>Someone an admin hasn't approved yet (D14) sees the Webhooks page, but can't add one. They have no recordings on the server anyway.</span>
+          <div class="mini"><span style="color:var(--ink); font-weight:650">Webhooks</span><span>You can add webhooks once an admin approves your account.</span><span class="btn btn-g btn-sm" style="justify-self:start; opacity:.5"><svg class="i s"><use href="#i-plus"/></svg>Add webhook</span></div></div>
+        <div class="st"><b style="color:var(--ink)">S12 · No webhooks yet</b><span>The empty Webhooks page. One line on what a webhook is, and the add button.</span>
+          <div class="mini"><span style="color:var(--ink); font-weight:650">No webhooks yet</span><span>Send events about your recordings to Zapier, n8n, Slack or your own code.</span><span class="btn btn-p btn-sm" style="justify-self:start"><svg class="i s"><use href="#i-plus"/></svg>Add webhook</span></div></div>
+        <div class="st"><b style="color:var(--ink)">S13 · Event's feature is off</b><span>An event whose feature isn't turned on here, such as clean-up without an LLM (SCR-6), is greyed out with the reason. A webhook that already had it keeps the tick and just gets nothing.</span>
+          <div class="cbl" style="margin-top:4px; background:var(--panel)"><div class="cbx off"><span class="box"></span><span class="nm">cleanup.ready</span><span class="pill p-dev">Clean-up is off</span><span class="d">An admin turns clean-up on in Settings.</span></div></div></div>
+        <div class="st"><b style="color:var(--ink)">S14 · Recording opted out <a class="qref" href="#q3">Q3</a></b><span>Events for a recording with "Send to webhooks" off are logged as Skipped, with no request made. That way a missing delivery is explained.</span>
+          <div class="mini" style="grid-template-columns:auto minmax(0,1fr) auto; align-items:center"><span class="ev">recording.uploaded</span><span style="color:var(--ink); font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap">1:1 with Sam</span><span class="pill p-dev">Skipped · opted out</span></div></div>
+        <div class="st"><b style="color:var(--ink)">S15 · Secret being rotated <a class="qref" href="#q6">Q6</a></b><span>For 24 hours, each delivery carries two signatures, new first. The webhook page says when the old secret stops.</span>
+<pre class="code" style="margin-top:4px; font-size:11px"><span class="k">webhook-signature:</span>
+  v1,Q2hhbmdlZC1uZXc… v1,K5oZfzN95Z9U…</pre>
+          <span class="whint">Old secret stops Sat 6 Dec 11:02.</span></div>
+        <div class="st"><b style="color:var(--ink)">S16 · Test event failed</b><span>The result appears in place in W8, with the status and the first line of the response. The test is in the delivery log too.</span>
+          <div class="warn" style="margin-top:4px"><svg class="i s"><use href="#i-alert"/></svg><b>Test failed · <span class="mono">404</span> in <span class="mono">88</span> ms</b><span></span><span>The receiver says the URL doesn't exist. Check for a missing slash at the end. <span style="text-decoration:underline">See delivery</span></span></div></div>
+        <div class="st"><b style="color:var(--ink)">S17 · Private address on a personal webhook <a class="qref" href="#q9">Q9</a></b><span>A member can't point a webhook at the server's own network, so nobody can use the server to reach machines they couldn't reach themselves. Admins can, from Server webhooks.</span>
+          <div class="mini"><span class="wfield mono" style="border-color:var(--danger)">http://192.168.1.20:5678/webhook</span><span style="color:var(--danger); font-size:12px; display:flex; gap:6px; align-items:center"><svg class="i s"><use href="#i-alert"/></svg>That address is on a private network. Ask an admin to add it as a server webhook.</span></div></div>
+        <div class="st"><b style="color:var(--ink)">S18 · Recording deleted, then restored</b><span>Delete is undoable (W2). <span class="mono">recording.deleted</span> is sent when it's deleted. Undo sends <span class="mono">recording.uploaded</span> again with <span class="mono">"restored": true</span>, so a receiver that removed its copy can bring it back.</span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ QUESTIONS ============ -->
+  <section id="questions">
+    <div class="sec-hd">
+      <h2>Open questions</h2>
+      <p class="muted"><b>Decided 5 Dec 2026:</b> Joel picked the recommended answer for Q1–Q9 and Q11, and an in-memory queue with Redis for clusters for Q10 (not the outbox). They are recorded as SCR-9 D1–D11.</p>
+    </div>
+    <div class="qs">
+
+      <form class="q card" id="q1" data-lavish-question="Q1 payload">
+        <h3>Q1 · What does a payload carry: the text, or IDs and a link?</h3>
+        <p class="ctxl">Transcripts and summaries are private. Whatever goes in the body ends up in Zapier's, n8n's or a relay's request logs.</p>
+        <label class="opt"><input type="radio" name="a" value="IDs plus a 24-hour fetch link by default; per-webhook switch to include the text" checked><span>IDs and a 24-hour fetch link by default, with an "Include the text" switch per webhook<span class="rec">Recommended</span></span><small>The text stays out of other people's logs unless the owner chooses. The receiver needs no API token.</small></label>
+        <label class="opt"><input type="radio" name="a" value="IDs only; receivers fetch with an API token"><span>IDs only, always; the receiver fetches with an API token</span><small>The most private. Needs API tokens, which v1 doesn't have, and an extra step in every Zapier flow.</small></label>
+        <label class="opt"><input type="radio" name="a" value="Full text always"><span>The full text, always</span><small>Easiest for no-code tools. Transcripts end up in every receiver's logs.</small></label>
+        <textarea name="notes" placeholder="Notes (optional)"></textarea>
+        <button type="submit">Queue answer</button><span class="queued" hidden>Queued ✓</span>
+      </form>
+
+      <form class="q card" id="q2" data-lavish-question="Q2 server webhooks">
+        <h3>Q2 · Who can add server webhooks, and who sees them?</h3>
+        <p class="ctxl">D18 (proposed) keeps recordings private to the uploader. A server webhook sends everyone's recordings somewhere else.</p>
+        <label class="opt"><input type="radio" name="a" value="Admins only; every person sees their names and hosts in their own Settings" checked><span>Admins only, and everyone sees their names and hosts in their own Settings › Webhooks<span class="rec">Recommended</span></span><small>Admins can wire up company systems, and people know where their recordings go (W6).</small></label>
+        <label class="opt"><input type="radio" name="a" value="Admins only; not shown to people"><span>Admins only, not shown to people</span><small>Simpler. People's private recordings leave the server without them knowing.</small></label>
+        <label class="opt"><input type="radio" name="a" value="Server config file only, no UI"><span>Only in the server's config file, with no UI</span><small>Hardest to misuse. Every change needs shell access and a restart.</small></label>
+        <textarea name="notes" placeholder="Notes (optional)"></textarea>
+        <button type="submit">Queue answer</button><span class="queued" hidden>Queued ✓</span>
+      </form>
+
+      <form class="q card" id="q3" data-lavish-question="Q3 opt-out">
+        <h3>Q3 · Can a person keep one recording out of webhooks?</h3>
+        <label class="opt"><input type="radio" name="a" value="Yes: per-recording switch, on by default, stops personal and server webhooks" checked><span>Yes: a "Send to webhooks" switch per recording, on by default, which stops personal and server webhooks<span class="rec">Recommended</span></span><small>The uploader decides, as D18 says. Skips show in the delivery log (W10, W13, P11).</small></label>
+        <label class="opt"><input type="radio" name="a" value="Yes, personal webhooks only; server webhooks always get everything"><span>Yes, but only for personal webhooks; server webhooks always get everything</span><small>Right for a company archive or legal hold. Weaker privacy.</small></label>
+        <label class="opt"><input type="radio" name="a" value="No opt-out in this feature"><span>No opt-out in this feature</span><small>Simplest. Turn the whole webhook off instead.</small></label>
+        <textarea name="notes" placeholder="Notes (optional)"></textarea>
+        <button type="submit">Queue answer</button><span class="queued" hidden>Queued ✓</span>
+      </form>
+
+      <form class="q card" id="q4" data-lavish-question="Q4 retries">
+        <h3>Q4 · Retry schedule, and when to turn a webhook off</h3>
+        <label class="opt"><input type="radio" name="a" value="Retry after 1 min, 1 h, 6 h (4 tries, as ShipLean); off after 10 failed deliveries in a row" checked><span>Retry after 1 minute, 1 hour and 6 hours (4 tries, as ShipLean does); turn off after 10 failed deliveries in a row<span class="rec">Recommended</span></span><small>A short outage costs nothing. A dead endpoint is turned off within a day or two of normal use.</small></label>
+        <label class="opt"><input type="radio" name="a" value="8 tries over 3 days; off after 3 days of only failures"><span>8 tries over 3 days; turn off after 3 days of nothing but failures</span><small>Rides out a weekend outage. Slower to tell anyone.</small></label>
+        <label class="opt"><input type="radio" name="a" value="3 tries over 10 min; off after 5 failures"><span>3 tries over 10 minutes; turn off after 5 failures</span><small>Quick feedback. A short outage loses events.</small></label>
+        <textarea name="notes" placeholder="Notes (optional)"></textarea>
+        <button type="submit">Queue answer</button><span class="queued" hidden>Queued ✓</span>
+      </form>
+
+      <form class="q card" id="q5" data-lavish-question="Q5 notice">
+        <h3>Q5 · How is the owner told a webhook was turned off?</h3>
+        <p class="ctxl">SCR-2 has no email set-up. Sign-in is Google only, so the server can't send mail today.</p>
+        <label class="opt"><input type="radio" name="a" value="Web banner always, plus email when SMTP is configured" checked><span>A banner in the web app always, plus email when the server has SMTP set up<span class="rec">Recommended</span></span><small>Works with no mail server, and email is a bonus. Adds an optional SMTP setting.</small></label>
+        <label class="opt"><input type="radio" name="a" value="Banner only"><span>A banner only</span><small>No mail settings at all. Easy to miss if you rarely open the web.</small></label>
+        <label class="opt"><input type="radio" name="a" value="Email only; SMTP required for webhooks"><span>Email only, and webhooks need SMTP</span><small>Reliable notice. One more install step.</small></label>
+        <textarea name="notes" placeholder="Notes (optional)"></textarea>
+        <button type="submit">Queue answer</button><span class="queued" hidden>Queued ✓</span>
+      </form>
+
+      <form class="q card" id="q6" data-lavish-question="Q6 signature">
+        <h3>Q6 · How are deliveries signed?</h3>
+        <p class="ctxl">ShipLean's outgoing deliveries sign the body only (hex HMAC-SHA256 in one header), with the timestamp in a separate, unsigned header.</p>
+        <label class="opt"><input type="radio" name="a" value="Standard Webhooks: webhook-id, webhook-timestamp, webhook-signature v1 base64 HMAC of id.timestamp.body" checked><span>Standard Webhooks: <code>webhook-id</code>, <code>webhook-timestamp</code>, <code>webhook-signature</code><span class="rec">Recommended</span></span><small>The timestamp is signed, so an old copy can't be replayed. Libraries exist for most languages. Two signatures make rotation easy.</small></label>
+        <label class="opt"><input type="radio" name="a" value="As ShipLean: ScribeWorks-Signature hex HMAC of body only"><span>As ShipLean does: <code>ScribeWorks-Signature</code>, a hex HMAC of the body only</span><small>Copies code we already have. Replays aren't caught by the signature.</small></label>
+        <label class="opt"><input type="radio" name="a" value="Stripe-style single header t=...,v1=..."><span>Stripe-style: one header, <code>t=…,v1=…</code></span><small>Familiar, but there's no shared library for receivers.</small></label>
+        <textarea name="notes" placeholder="Notes (optional)"></textarea>
+        <button type="submit">Queue answer</button><span class="queued" hidden>Queued ✓</span>
+      </form>
+
+      <form class="q card" id="q7" data-lavish-question="Q7 event names">
+        <h3>Q7 · Event names, and is <code>transcript.ready</code> its own event?</h3>
+        <p class="ctxl">In v1 the phone transcribes before it uploads, so <code>transcript.ready</code> comes straight after <code>recording.uploaded</code>.</p>
+        <label class="opt"><input type="radio" name="a" value="dot.case noun.past-tense; keep all six including transcript.ready" checked><span>dot.case, like <code>summary.ready</code>, and keep all six events, <code>transcript.ready</code> included<span class="rec">Recommended</span></span><small>Receivers can wait for "the text is ready" whatever the pipeline does later. "Transcribe again" fires it again.</small></label>
+        <label class="opt"><input type="radio" name="a" value="dot.case; drop transcript.ready for now"><span>dot.case, and drop <code>transcript.ready</code> for now</span><small>Less noise today. Adding it later means receivers have to learn a new event.</small></label>
+        <label class="opt"><input type="radio" name="a" value="snake_case"><span>snake_case, like <code>summary_ready</code></span><small>Works too, but dot.case groups events by noun and is what most senders use.</small></label>
+        <textarea name="notes" placeholder="Notes (optional)"></textarea>
+        <button type="submit">Queue answer</button><span class="queued" hidden>Queued ✓</span>
+      </form>
+
+      <form class="q card" id="q8" data-lavish-question="Q8 retention">
+        <h3>Q8 · How long is the delivery log kept?</h3>
+        <label class="opt"><input type="radio" name="a" value="30 days with bodies, then deleted" checked><span>30 days, with request and response bodies, then deleted<span class="rec">Recommended</span></span><small>Enough to debug last week. Bodies that hold text go when the row goes.</small></label>
+        <label class="opt"><input type="radio" name="a" value="7 days"><span>7 days</span><small>The least text kept around. Little time to notice a problem.</small></label>
+        <label class="opt"><input type="radio" name="a" value="Last 1,000 deliveries per webhook"><span>The last 1,000 deliveries per webhook</span><small>Its size is capped, however busy the webhook is.</small></label>
+        <textarea name="notes" placeholder="Notes (optional)"></textarea>
+        <button type="submit">Queue answer</button><span class="queued" hidden>Queued ✓</span>
+      </form>
+
+      <form class="q card" id="q9" data-lavish-question="Q9 addresses">
+        <h3>Q9 · Which URLs can a webhook point at?</h3>
+        <p class="ctxl">The server makes the request, so a webhook can reach machines on the server's own network.</p>
+        <label class="opt"><input type="radio" name="a" value="Personal: https and public addresses only; server webhooks (admin): any address, http allowed" checked><span>Personal: https and public addresses only. Server webhooks (admin): any address, http allowed<span class="rec">Recommended</span></span><small>A member can't use the server to reach your network. Admins can still post to an internal service (S17).</small></label>
+        <label class="opt"><input type="radio" name="a" value="Anything, for everyone"><span>Any URL, for everyone</span><small>Simplest on a home server where everyone is trusted.</small></label>
+        <label class="opt"><input type="radio" name="a" value="Allowlist of hosts in the server config"><span>An allowlist of hosts in the server config</span><small>The tightest. Every new tool needs a config change.</small></label>
+        <textarea name="notes" placeholder="Notes (optional)"></textarea>
+        <button type="submit">Queue answer</button><span class="queued" hidden>Queued ✓</span>
+      </form>
+
+      <form class="q card" id="q10" data-lavish-question="Q10 event bus">
+        <h3>Q10 · How is the event bus built? <span class="rec">Decided 5 Dec</span></h3>
+        <label class="opt"><input type="radio" name="a" value="In-memory queue in the server; Redis when clustered" checked><span>An in-memory queue inside the server, with an option to move it to Redis when the server runs as a cluster</span><small>Joel's answer. No database writes for events and no new dependency for one server. <code>SCRIBEWORKS_REDIS_URL</code> switches the queue to Redis so several instances share it. Events not yet sent are lost on a restart; the delivery log and Redeliver cover that.</small></label>
+        <label class="opt"><input type="radio" name="a" value="Outbox table in the same transaction, read by a background dispatcher"><span>An outbox table written in the same transaction as the change, read by a background dispatcher</span><small>Turned down: Joel doesn't want the outbox pattern in the database.</small></label>
+        <label class="opt"><input type="radio" name="a" value="A messaging library (Wolverine or MassTransit) with its own durable store"><span>A messaging library, such as Wolverine or MassTransit, with its own store</span><small>A large dependency for a small self-hosted app.</small></label>
+        <textarea name="notes" placeholder="Notes (optional)"></textarea>
+        <button type="submit">Queue answer</button><span class="queued" hidden>Queued ✓</span>
+      </form>
+
+      <form class="q card" id="q11" data-lavish-question="Q11 presets">
+        <h3>Q11 · Slack-formatted messages: in this feature or later?</h3>
+        <label class="opt"><input type="radio" name="a" value="Later, its own feature; SCR-9 sends JSON only, docs show a Zapier/n8n recipe for Slack" checked><span>Later, as its own feature. SCR-9 sends JSON only, and the docs show a Zapier and n8n recipe for Slack<span class="rec">Recommended</span></span><small>Keeps SCR-9 to one generic outlet. Most people already use a relay.</small></label>
+        <label class="opt"><input type="radio" name="a" value="In SCR-9: a Slack preset posting to an incoming-webhook URL"><span>In SCR-9: a Slack preset that posts a formatted message to a Slack incoming-webhook URL</span><small>Works with no relay. Slack's formatting and limits become ours to maintain.</small></label>
+        <label class="opt"><input type="radio" name="a" value="In SCR-9: a body template for any receiver"><span>In SCR-9: a body template, for any receiver</span><small>Flexible, and a template language to support for good.</small></label>
+        <textarea name="notes" placeholder="Notes (optional)"></textarea>
+        <button type="submit">Queue answer</button><span class="queued" hidden>Queued ✓</span>
+      </form>
+
+      <form class="q card" id="q12" data-lavish-question="Q12 other">
+        <h3>Q12 · Anything else for SCR-9?</h3>
+        <p class="ctxl">For example: an event that's missing, a screen that shouldn't be here, or an outlet you want first.</p>
+        <textarea name="notes" placeholder="Anything else" style="min-height:90px"></textarea>
+        <button type="submit">Queue answer</button><span class="queued" hidden>Queued ✓</span>
+      </form>
+    </div>
+
+    <div class="sendall" style="margin-top:16px">
+      <button type="button" id="queueAll">Queue all answers</button>
+      <button type="button" class="alt" id="copyAll">Copy all answers as text</button>
+      <span data-lavish-copy-all-status role="status" aria-live="polite" class="sm muted"></span>
+    </div>
+  </section>
+</main>
+
+<script>
+// theme (#dark in the URL opens dark, for screenshots)
+const setTheme = dark => {
+  document.body.classList.toggle('dark', dark);
+  for (const r of document.querySelectorAll('input[name=theme]')) r.checked = (r.value === 'dark') === dark;
+};
+for (const r of document.querySelectorAll('input[name=theme]')) {
+  r.addEventListener('change', () => setTheme(r.value === 'dark' && r.checked));
+}
+if (location.hash === '#dark') setTheme(true);
+
+// JSON colouring
+function paintJson(el) {
+  const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  el.innerHTML = esc(el.textContent).replace(/("(?:[^"\\]|\\.)*")(\s*:)?|\b(-?\d+(?:\.\d+)?|true|false|null)\b/g,
+    (m, str, colon, lit) => str ? (colon ? `<span class="k">${str}</span>${colon}` : `<span class="s">${str}</span>`) : `<span class="n">${lit}</span>`);
+}
+
+// W8 payload preview follows the radios
+const previews = {
+  ids: `{
+  "type": "summary.ready",
+  "recording": {
+    "id": "0193c7a1",
+    "title": "Weekly team sync"
+  },
+  "summary": {
+    "id": "sum_88f1",
+    "fetch_url": "https://scribe…/fetch/…",
+    "fetch_expires_at": "2026-12-05T10:53Z"
+  }
+}`,
+  text: `{
+  "type": "summary.ready",
+  "recording": {
+    "id": "0193c7a1",
+    "title": "Weekly team sync"
+  },
+  "summary": {
+    "id": "sum_88f1",
+    "format": "markdown",
+    "text": "## Decisions\\n- Ask for…"
+  }
+}`
+};
+const prev = document.getElementById('w8prev');
+function showPreview(v) { prev.textContent = previews[v]; paintJson(prev); }
+for (const r of document.querySelectorAll('#w8rads .rad')) {
+  r.addEventListener('click', () => {
+    document.querySelectorAll('#w8rads .rad').forEach(x => x.classList.toggle('on', x === r));
+    showPreview(r.dataset.v);
+  });
+}
+showPreview('ids');
+document.querySelectorAll('pre.json:not(#w8prev)').forEach(paintJson);
+
+// static waveforms
+for (const wf of document.querySelectorAll('svg.wform[data-at]')) {
+  const at = +wf.dataset.at * 600; let s = '';
+  for (let x = 0; x < 600; x += 4) {
+    const h = 6 + Math.abs(Math.sin(x*0.05 + 1) * Math.cos(x*0.017) * 26) + (x % 12 === 0 ? 4 : 0);
+    s += `<rect x="${x}" y="${20 - h/2}" width="2.4" height="${h}" rx="1.2" fill="${x < at ? 'var(--ink)' : 'var(--edge-strong)'}"/>`;
+  }
+  wf.innerHTML = s;
+}
+
+// questions
+function answerOf(form) {
+  const fd = new FormData(form);
+  return { choice: fd.get('a'), notes: (fd.get('notes') || '').trim() };
+}
+function queueForm(form) {
+  const key = form.getAttribute('data-lavish-question');
+  const title = form.querySelector('h3').textContent;
+  const { choice, notes } = answerOf(form);
+  if (!choice && !notes) return false;
+  const text = `${title} → ${choice || '(no pick)'}${notes ? ' | notes: ' + notes : ''}`;
+  if (window.lavish?.queuePrompt) {
+    window.lavish.queuePrompt(`SCR-9 mockups. ${text}`, { tag: 'choice', text, element: form, queueKey: key, data: { question: key, answer: choice || null, notes } });
+  }
+  const q = form.querySelector('.queued'); if (q) q.hidden = false;
+  return true;
+}
+for (const f of document.querySelectorAll('form.q')) {
+  f.addEventListener('submit', e => { e.preventDefault(); queueForm(f); });
+  f.addEventListener('change', () => { const q = f.querySelector('.queued'); if (q) q.hidden = true; });
+}
+document.getElementById('queueAll').addEventListener('click', () => {
+  document.querySelectorAll('form.q').forEach(queueForm);
+});
+document.getElementById('copyAll').addEventListener('click', async (e) => {
+  const out = [...document.querySelectorAll('form.q')].map(f => {
+    const { choice, notes } = answerOf(f);
+    return `${f.querySelector('h3').textContent}\n  ${choice || '(no pick)'}${notes ? '\n  notes: ' + notes : ''}`;
+  }).join('\n');
+  const status = e.target.parentElement.querySelector('[data-lavish-copy-all-status]');
+  try { await navigator.clipboard.writeText(out); status.textContent = 'Copied. Paste it into the chat.'; }
+  catch { status.textContent = 'Copy failed; select the text manually.'; }
+});
+</script>
+</body>
+</html>

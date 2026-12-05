@@ -1,0 +1,1314 @@
+<!doctype html>
+<html lang="en" data-lavish-annotate="on">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ScribeWorks · SCR-4 clean-up and vocabulary mockups</title>
+<style>
+*, *::before, *::after { box-sizing: border-box; }
+:where(.grid, .row, .phones, .webs, .qs, .flex) > * { min-width: 0; }
+:where(p, h1, h2, h3, li, td, th, label) { overflow-wrap: anywhere; }
+
+/* ---------- review chrome (neutral, not the product) ---------- */
+html { background: #f3f3f1; }
+body { margin: 0; font: 14px/1.5 Inter, system-ui, sans-serif; color: #1c1c1a; }
+main { max-width: 1440px; margin: 0 auto; padding: 28px 24px 120px; display: grid; gap: 44px; }
+h1 { margin: 0; font-size: 26px; font-weight: 700; letter-spacing: -0.01em; }
+h2 { margin: 0 0 4px; font-size: 19px; font-weight: 650; }
+h3 { margin: 0; font-size: 15px; font-weight: 650; }
+p { margin: 0; }
+.muted { color: #5f5f5a; } .sm { font-size: 12.5px; }
+code { font: 12px ui-monospace, SFMono-Regular, monospace; background: #e7e7e3; padding: 1px 5px; border-radius: 4px; }
+.card { background: #fff; border: 1px solid #e0e0db; border-radius: 12px; padding: 18px; }
+.lead { display: grid; gap: 10px; max-width: 900px; }
+.lead ul { margin: 0; padding-left: 18px; display: grid; gap: 3px; }
+.controls { position: sticky; top: 0; z-index: 20; background: rgba(243,243,241,.94); backdrop-filter: blur(6px); border-bottom: 1px solid #e0e0db; margin: 0 -24px; padding: 10px 24px; display: flex; gap: 18px; flex-wrap: wrap; align-items: center; }
+.seg { display: inline-flex; border: 1px solid #d4d4ce; border-radius: 9px; overflow: hidden; background: #fff; }
+.seg label { display: inline-flex; align-items: center; gap: 6px; padding: 6px 11px; font-size: 13px; cursor: pointer; border-right: 1px solid #e6e6e1; }
+.seg label:last-child { border-right: 0; }
+.seg input { position: absolute; opacity: 0; pointer-events: none; }
+.seg label:has(input:checked) { background: #1c1c1a; color: #fff; }
+.ctl { display: flex; gap: 8px; align-items: center; }
+.ctl > span { font-size: 12px; color: #5f5f5a; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
+.jump { display: flex; gap: 12px; font-size: 13px; flex-wrap: wrap; }
+.jump a { color: #3a3a36; text-decoration: none; border-bottom: 1px dotted #9a9a94; }
+.sec-hd { display: grid; gap: 4px; margin-bottom: 16px; max-width: 900px; }
+.qref { display: inline-block; font: 600 11px Inter, sans-serif; background: #1c1c1a; color: #fff; border-radius: 999px; padding: 1px 7px; margin-left: 4px; vertical-align: 1px; text-decoration: none; }
+.cap { display: grid; gap: 3px; max-width: 360px; }
+.cap h3 { font-size: 14px; }
+.cap p { font-size: 12.5px; color: #5f5f5a; }
+
+/* ---------- product tokens (design/brand/tokens.css, SCR-13) ---------- */
+.app {
+  --ground: #faf7f2; --panel: #ffffff; --edge: #e8e1d6; --edge-strong: #d6ccbe;
+  --ink: #1d1a17; --ink-dim: #2f2a26; --ink-muted: #6b635a; --ink-faint: #756d64;
+  --signal: #c8401e; --signal-ink: #ffffff; --signal-text: #b23517; --signal-soft: #fbe7df;
+  --danger: #a3123a; --danger-soft: #fbe4ea; --ok: #18794e; --ok-soft: #e3f4ea;
+  --info: #2f5d8a; --info-soft: #e4edf6; --wait: #8a6100; --wait-soft: #f8efd6;
+  font: 14px/1.45 ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  background: var(--ground); color: var(--ink-dim);
+}
+body.dark .app {
+  --ground: #151210; --panel: #1e1a17; --edge: #2f2925; --edge-strong: #3d3530;
+  --ink: #f3eee7; --ink-dim: #e2dbd2; --ink-muted: #a89f95; --ink-faint: #968d83;
+  --signal: #f0643f; --signal-ink: #1a0d08; --signal-text: #f47a58; --signal-soft: #3a211a;
+  --danger: #ff7a98; --danger-soft: #3d1a24; --ok: #4cc38a; --ok-soft: #15302a;
+  --info: #8bb8e8; --info-soft: #1b2733; --wait: #e0b24f; --wait-soft: #2f2715;
+  color-scheme: dark;
+}
+.app .lt { display: inline; } .app .dk { display: none; }
+body.dark .app .lt { display: none; } body.dark .app .dk { display: inline; }
+.app .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-variant-numeric: tabular-nums; }
+.app .num { font-variant-numeric: tabular-nums; }
+.app svg.i { width: 18px; height: 18px; flex: none; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.app svg.i.s { width: 14px; height: 14px; }
+.app svg.i.l { width: 22px; height: 22px; }
+
+/* pills */
+.pill { display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; font-weight: 600; padding: 2px 8px; border-radius: 999px; white-space: nowrap; line-height: 1.5; }
+.p-ok { background: var(--ok-soft); color: var(--ok); }
+.p-run { background: var(--info-soft); color: var(--info); }
+.p-wait { background: var(--wait-soft); color: var(--wait); }
+.p-bad { background: var(--danger-soft); color: var(--danger); }
+.p-dev { background: transparent; color: var(--ink-muted); border: 1px solid var(--edge-strong); }
+.p-rec { background: var(--signal-soft); color: var(--signal-text); }
+.src { display: inline-flex; align-items: center; gap: 5px; color: var(--ink-muted); white-space: nowrap; }
+.bar { height: 4px; border-radius: 4px; background: var(--edge); overflow: hidden; }
+.bar > i { display: block; height: 100%; background: var(--info); border-radius: 4px; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; border-radius: 10px; padding: 9px 14px; font: 600 14px/1.2 inherit; font-family: inherit; border: 1px solid transparent; white-space: nowrap; }
+.btn-p { background: var(--signal); color: var(--signal-ink); }
+.btn-g { background: transparent; color: var(--ink-muted); border-color: var(--edge-strong); }
+.btn-d { background: transparent; color: var(--danger); border-color: var(--danger); }
+.btn-sm { padding: 5px 10px; font-size: 12.5px; border-radius: 8px; }
+.lnk { color: var(--signal-text); font-weight: 600; }
+.tog { width: 38px; height: 22px; border-radius: 999px; background: var(--edge-strong); position: relative; flex: none; }
+.tog::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: var(--panel); box-shadow: 0 1px 2px rgba(0,0,0,.25); }
+.tog.on { background: var(--ok); } .tog.on::after { left: 19px; }
+
+/* ---------- phone frame ---------- */
+.phones { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 30px 22px; }
+.ph-wrap { display: grid; gap: 10px; justify-items: center; align-content: start; }
+.ph-wrap .cap { justify-self: stretch; }
+.phone { width: 340px; height: 712px; border-radius: 38px; border: 9px solid #121212; background: #121212; box-shadow: 0 10px 30px rgba(0,0,0,.14); overflow: hidden; position: relative; }
+.phone .app { height: 100%; border-radius: 29px; overflow: hidden; display: flex; flex-direction: column; }
+.sb { height: 30px; flex: none; display: flex; justify-content: space-between; align-items: center; padding: 0 22px; font-size: 12px; font-weight: 600; color: var(--ink); }
+.sb b { width: 70px; height: 18px; border-radius: 10px; background: #121212; }
+.ab { flex: none; display: flex; align-items: center; gap: 10px; padding: 6px 16px 10px; }
+.ab h1 { font-size: 22px; font-weight: 700; color: var(--ink); margin: 0; flex: 1; letter-spacing: -0.01em; }
+.ab .ico { color: var(--ink-muted); display: inline-flex; padding: 4px; }
+.ab.back h1 { font-size: 17px; font-weight: 650; }
+.body { flex: 1; overflow: hidden; padding: 0 16px 12px; display: flex; flex-direction: column; gap: 10px; }
+.tb { flex: none; display: grid; grid-template-columns: repeat(3, 1fr); border-top: 1px solid var(--edge); background: var(--panel); padding: 7px 0 16px; }
+.tb span { display: grid; justify-items: center; gap: 2px; font-size: 10.5px; color: var(--ink-faint); font-weight: 600; }
+.tb span.on { color: var(--ink); }
+.chips { display: flex; gap: 6px; overflow: hidden; flex: none; }
+.chip { font-size: 12.5px; font-weight: 600; padding: 5px 11px; border-radius: 999px; border: 1px solid var(--edge-strong); color: var(--ink-muted); white-space: nowrap; display: inline-flex; gap: 5px; align-items: center; }
+.chip.on { background: var(--ink); color: var(--ground); border-color: var(--ink); }
+.chip i { font-style: normal; opacity: .7; font-weight: 500; }
+.dev { flex: none; background: var(--panel); border: 1px solid var(--edge); border-radius: 12px; padding: 10px 12px; display: grid; grid-template-columns: auto minmax(0,1fr) auto; gap: 4px 10px; align-items: center; }
+.dev .di { width: 34px; height: 34px; border-radius: 9px; background: var(--ground); border: 1px solid var(--edge); display: grid; place-items: center; color: var(--ink-muted); grid-row: span 2; }
+.dev b { color: var(--ink); font-size: 13.5px; }
+.dev .sm2 { font-size: 12px; color: var(--ink-muted); }
+.dev .bar { grid-column: 2 / 4; }
+.list { background: var(--panel); border: 1px solid var(--edge); border-radius: 12px; overflow: hidden; flex: none; }
+.row { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 3px 10px; padding: 9px 12px; border-top: 1px solid var(--edge); align-items: center; }
+.row:first-child { border-top: 0; }
+.row .t { color: var(--ink); font-weight: 600; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.row .m { font-size: 12px; color: var(--ink-muted); display: flex; gap: 6px; align-items: center; white-space: nowrap; overflow: hidden; }
+.row .m .dotsep::before { content: "·"; margin-right: 6px; }
+.row .bar { grid-column: 1 / 3; margin-top: 2px; }
+.row.sel { background: var(--signal-soft); }
+.fab { position: absolute; right: 18px; bottom: 78px; display: flex; gap: 10px; align-items: center; }
+.fab .rec { width: 62px; height: 62px; border-radius: 50%; background: var(--signal); color: var(--signal-ink); display: grid; place-items: center; box-shadow: 0 6px 16px rgba(200,64,30,.35); }
+.fab .rec span { width: 20px; height: 20px; border-radius: 50%; background: var(--signal-ink); }
+.fab .imp { height: 42px; border-radius: 21px; padding: 0 14px; background: var(--panel); border: 1px solid var(--edge-strong); color: var(--ink-dim); display: inline-flex; align-items: center; gap: 6px; font-weight: 600; font-size: 13px; box-shadow: 0 3px 10px rgba(0,0,0,.08); }
+.grp { font-size: 11.5px; font-weight: 700; color: var(--ink-faint); text-transform: uppercase; letter-spacing: .05em; margin: 4px 2px -4px; flex: none; }
+.set { background: var(--panel); border: 1px solid var(--edge); border-radius: 12px; overflow: hidden; flex: none; }
+.set > div { display: grid; grid-template-columns: auto minmax(0,1fr) auto; gap: 1px 12px; align-items: center; padding: 10px 12px; border-top: 1px solid var(--edge); }
+.set > div:first-child { border-top: 0; }
+.set .k { color: var(--ink); font-weight: 600; font-size: 14px; }
+.set .v { font-size: 12px; color: var(--ink-muted); grid-column: 2; }
+.set .ic { color: var(--ink-muted); grid-row: span 2; display: inline-flex; }
+.set .r { grid-row: span 2; grid-column: 3; color: var(--ink-faint); display: inline-flex; align-items: center; gap: 4px; font-size: 13px; }
+.set > div.noic { grid-template-columns: minmax(0,1fr) auto; }
+.set > div.noic .v { grid-column: 1; }
+.set > div.noic .r { grid-column: 2; }
+.set > div.off { opacity: .55; }
+.note { font-size: 12px; color: var(--ink-muted); padding: 0 2px; flex: none; }
+.warn { flex: none; border-radius: 12px; padding: 10px 12px; background: var(--danger-soft); color: var(--danger); font-size: 12.5px; display: grid; grid-template-columns: auto minmax(0,1fr); gap: 2px 8px; }
+.warn b { font-size: 13px; }
+.okbox { flex: none; border-radius: 12px; padding: 10px 12px; background: var(--ok-soft); color: var(--ok); font-size: 12.5px; display: grid; grid-template-columns: auto minmax(0,1fr); gap: 2px 8px; }
+.okbox b { font-size: 13px; }
+.steps { display: grid; gap: 0; flex: none; }
+.step { display: grid; grid-template-columns: 26px minmax(0,1fr); gap: 2px 10px; padding-bottom: 12px; position: relative; }
+.step .n { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 700; border: 1.5px solid var(--edge-strong); color: var(--ink-muted); background: var(--ground); position: relative; z-index: 1; }
+.step.done .n { background: var(--ok); border-color: var(--ok); color: var(--panel); }
+.step.cur .n { border-color: var(--ink); color: var(--ink); }
+.step::before { content: ""; position: absolute; left: 12px; top: 24px; bottom: 0; border-left: 1.5px solid var(--edge-strong); }
+.step:last-child::before { display: none; }
+.step .h { color: var(--ink); font-weight: 650; font-size: 14px; padding-top: 2px; }
+.step .d { grid-column: 2; font-size: 12.5px; color: var(--ink-muted); display: grid; gap: 8px; }
+.field { background: var(--panel); border: 1px solid var(--edge-strong); border-radius: 10px; padding: 10px 12px; color: var(--ink); font-size: 14px; display: flex; gap: 8px; align-items: center; }
+.field.ph { color: var(--ink-faint); }
+.label { font-size: 12px; font-weight: 600; color: var(--ink-muted); margin-bottom: -4px; }
+
+/* recording screen */
+.recbody { flex: 1; display: grid; grid-template-rows: auto auto 1fr auto auto; gap: 14px; padding: 6px 20px 22px; text-align: center; }
+.recstate { display: inline-flex; gap: 7px; align-items: center; justify-content: center; color: var(--signal-text); font-weight: 700; font-size: 13px; text-transform: uppercase; letter-spacing: .06em; }
+.recstate i { width: 10px; height: 10px; border-radius: 50%; background: var(--signal); animation: blink 1.2s infinite; }
+@keyframes blink { 50% { opacity: .25; } }
+.timer { font-size: 54px; font-weight: 300; color: var(--ink); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.wave { align-self: center; }
+.recctl { display: flex; justify-content: center; align-items: center; gap: 34px; }
+.recctl .stop { width: 76px; height: 76px; border-radius: 50%; background: var(--signal); display: grid; place-items: center; }
+.recctl .stop span { width: 26px; height: 26px; border-radius: 6px; background: var(--signal-ink); }
+.recctl .side { width: 52px; height: 52px; border-radius: 50%; border: 1px solid var(--edge-strong); display: grid; place-items: center; color: var(--ink-muted); }
+.recctl small { display: block; font-size: 11px; color: var(--ink-muted); margin-top: 4px; }
+
+/* phone detail */
+.player { flex: none; background: var(--panel); border: 1px solid var(--edge); border-radius: 12px; padding: 10px 12px; display: grid; grid-template-columns: auto minmax(0,1fr); gap: 4px 12px; align-items: center; }
+.player .pb { width: 38px; height: 38px; border-radius: 50%; background: var(--ink); color: var(--ground); display: grid; place-items: center; grid-row: span 2; }
+.scrub { height: 4px; border-radius: 4px; background: var(--edge); position: relative; }
+.scrub i { position: absolute; left: 0; top: 0; bottom: 0; width: 28%; background: var(--ink); border-radius: 4px; }
+.scrub b { position: absolute; left: 28%; top: 50%; width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 50%; background: var(--ink); }
+.ptime { display: flex; justify-content: space-between; font-size: 11.5px; color: var(--ink-muted); font-variant-numeric: tabular-nums; }
+.tx { flex: 1; overflow: hidden; display: grid; align-content: start; gap: 1px; }
+.seg-l { display: grid; grid-template-columns: 52px minmax(0,1fr); gap: 8px; padding: 6px 8px; border-radius: 8px; font-size: 14px; color: var(--ink-dim); }
+.seg-l .ts { font-size: 11.5px; color: var(--ink-faint); padding-top: 2px; font-family: ui-monospace, SFMono-Regular, monospace; }
+.seg-l.cur { background: var(--signal-soft); color: var(--ink); }
+.seg-l.cur .ts { color: var(--signal-text); font-weight: 600; }
+
+/* ---------- web frame ---------- */
+.webs { display: grid; gap: 34px; }
+.web-wrap { display: grid; gap: 10px; }
+.browser { border-radius: 12px; overflow: hidden; border: 1px solid #cfcfc9; box-shadow: 0 10px 30px rgba(0,0,0,.10); background: #e9e9e5; }
+.bchrome { display: flex; align-items: center; gap: 12px; padding: 8px 12px; background: #e9e9e5; border-bottom: 1px solid #d6d6d0; }
+.bchrome .dots { display: flex; gap: 6px; } .bchrome .dots i { width: 11px; height: 11px; border-radius: 50%; background: #c9c9c3; display: block; }
+.bchrome .url { flex: 1; max-width: 560px; background: #fff; border-radius: 7px; padding: 4px 12px; font-size: 12px; color: #5f5f5a; font-family: ui-monospace, monospace; }
+body.dark .browser, body.dark .bchrome { background: #2a2a28; border-color: #3a3a37; }
+body.dark .bchrome .url { background: #1b1b1a; color: #a8a8a2; }
+.browser .app { height: 760px; overflow: hidden; display: flex; flex-direction: column; }
+.browser .app.short { height: 600px; }
+.wh { flex: none; border-bottom: 1px solid var(--edge); background: var(--panel); }
+.wh .in { max-width: 1240px; margin: 0 auto; display: flex; align-items: center; gap: 26px; padding: 10px 24px; }
+.wh img { height: 24px; width: auto; }
+.wh nav { display: flex; gap: 4px; flex: 1; }
+.wh nav span { font-size: 13.5px; font-weight: 600; color: var(--ink-muted); padding: 6px 10px; border-radius: 8px; }
+.wh nav span.on { color: var(--ink); background: var(--ground); }
+.wh .who { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--ink-muted); }
+.av { width: 28px; height: 28px; border-radius: 50%; background: var(--signal-soft); color: var(--signal-text); display: grid; place-items: center; font-size: 12px; font-weight: 700; }
+.wm { flex: 1; overflow: hidden; }
+.wm .in { max-width: 1240px; margin: 0 auto; padding: 22px 24px; display: grid; gap: 14px; }
+.ptitle { display: flex; align-items: baseline; gap: 12px; }
+.ptitle h2 { font-size: 24px; font-weight: 700; color: var(--ink); margin: 0; letter-spacing: -0.01em; }
+.ptitle span { color: var(--ink-faint); font-size: 13px; }
+.toolbar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.search { display: flex; align-items: center; gap: 8px; background: var(--panel); border: 1px solid var(--edge-strong); border-radius: 9px; padding: 6px 10px; width: 300px; color: var(--ink-faint); font-size: 13.5px; }
+.wseg { display: inline-flex; border: 1px solid var(--edge-strong); border-radius: 9px; overflow: hidden; background: var(--panel); }
+.wseg span { font-size: 12.5px; font-weight: 600; padding: 6px 11px; color: var(--ink-muted); border-right: 1px solid var(--edge); display: inline-flex; gap: 6px; align-items: center; white-space: nowrap; }
+.wseg span:last-child { border-right: 0; }
+.wseg span.on { background: var(--ink); color: var(--ground); }
+.wseg span i { font-style: normal; opacity: .65; font-weight: 500; }
+.tbl { background: var(--panel); border: 1px solid var(--edge); border-radius: 10px; overflow: hidden; }
+.tbl table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.tbl th { text-align: left; font-size: 11.5px; font-weight: 600; color: var(--ink-faint); text-transform: uppercase; letter-spacing: .04em; padding: 8px 12px; border-bottom: 1px solid var(--edge); background: var(--ground); white-space: nowrap; }
+.tbl td { padding: 0 12px; height: 34px; border-top: 1px solid var(--edge); color: var(--ink-dim); white-space: nowrap; }
+.tbl tr:first-child td { border-top: 0; }
+.tbl td.tt { color: var(--ink); font-weight: 600; max-width: 420px; overflow: hidden; text-overflow: ellipsis; }
+.tbl td.tt.def { color: var(--ink-muted); font-weight: 500; font-style: italic; }
+.tbl td.r, .tbl th.r { text-align: right; }
+.tbl tr.hover td { background: var(--ground); }
+.tbl td .mono { font-size: 12.5px; }
+.tfoot { display: flex; justify-content: space-between; font-size: 12.5px; color: var(--ink-faint); }
+
+/* web recording page */
+.crumb { font-size: 13px; color: var(--ink-muted); display: flex; gap: 6px; align-items: center; }
+.crumb .lnk { font-weight: 600; }
+.rhead { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 6px 20px; align-items: start; }
+.rhead h2 { font-size: 24px; font-weight: 700; color: var(--ink); margin: 0; letter-spacing: -0.01em; display: flex; gap: 8px; align-items: center; }
+.rhead h2 svg { color: var(--ink-faint); }
+.rmeta { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; font-size: 13px; color: var(--ink-muted); }
+.ractions { display: flex; gap: 8px; grid-row: span 2; }
+.wplayer { position: relative; background: var(--panel); border: 1px solid var(--edge); border-radius: 12px; padding: 10px 14px; display: grid; grid-template-columns: auto auto minmax(0,1fr) auto auto; gap: 14px; align-items: center; }
+.wplayer .pb { width: 38px; height: 38px; border-radius: 50%; background: var(--ink); color: var(--ground); display: grid; place-items: center; }
+.wplayer .skip { color: var(--ink-muted); display: inline-flex; }
+.wplayer .tm { font-size: 12.5px; color: var(--ink-muted); font-variant-numeric: tabular-nums; font-family: ui-monospace, monospace; }
+.wplayer .spd { font-size: 12px; font-weight: 700; color: var(--ink-muted); border: 1px solid var(--edge-strong); border-radius: 6px; padding: 2px 7px; }
+.wform { display: block; width: 100%; height: 40px; }
+.rgrid { display: grid; grid-template-columns: minmax(0,1fr) 290px; gap: 18px; align-items: start; }
+.wtx { background: var(--panel); border: 1px solid var(--edge); border-radius: 12px; padding: 8px; display: grid; gap: 1px; }
+.wtx .tsrch { display: flex; justify-content: space-between; align-items: center; padding: 4px 8px 8px; border-bottom: 1px solid var(--edge); margin-bottom: 4px; font-size: 12.5px; color: var(--ink-faint); }
+.wtx .tsrch .search { width: 240px; padding: 4px 9px; font-size: 12.5px; }
+.wseg-l { display: grid; grid-template-columns: 76px minmax(0,1fr); gap: 10px; padding: 6px 10px; border-radius: 8px; font-size: 14.5px; line-height: 1.55; color: var(--ink-dim); cursor: pointer; }
+.wseg-l:hover { background: var(--ground); }
+.wseg-l .ts { font-size: 12px; color: var(--ink-faint); padding-top: 3px; font-family: ui-monospace, SFMono-Regular, monospace; }
+.wseg-l:hover .ts { color: var(--signal-text); text-decoration: underline; }
+.wseg-l.cur { background: var(--signal-soft); color: var(--ink); }
+.wseg-l.cur .ts { color: var(--signal-text); font-weight: 600; }
+.side { display: grid; gap: 12px; }
+.dl { background: var(--panel); border: 1px solid var(--edge); border-radius: 12px; padding: 12px 14px; display: grid; gap: 7px; }
+.dl h4 { margin: 0 0 2px; font-size: 11.5px; text-transform: uppercase; letter-spacing: .05em; color: var(--ink-faint); font-weight: 700; }
+.dl div { display: grid; grid-template-columns: 96px minmax(0,1fr); gap: 8px; font-size: 12.5px; }
+.dl div span:first-child { color: var(--ink-faint); }
+.dl div span:last-child { color: var(--ink-dim); }
+.dl .mono { font-size: 12px; }
+
+/* web sign-in / empty */
+.center { flex: 1; display: grid; place-items: center; padding: 24px; }
+.signin { width: 380px; background: var(--panel); border: 1px solid var(--edge); border-radius: 16px; padding: 30px 28px; display: grid; gap: 16px; justify-items: center; text-align: center; }
+.signin img.lock { height: 30px; width: auto; }
+.signin p { color: var(--ink-muted); font-size: 13.5px; }
+.signin .btn { width: 100%; padding: 11px 14px; }
+.gdot { width: 18px; height: 18px; border-radius: 50%; background: conic-gradient(#ea4335 0 25%, #fbbc05 0 50%, #34a853 0 75%, #4285f4 0); display: inline-block; }
+.empty { width: 640px; display: grid; grid-template-columns: minmax(0,1fr) 170px; gap: 26px; background: var(--panel); border: 1px solid var(--edge); border-radius: 16px; padding: 28px; }
+.empty h3 { color: var(--ink); font-size: 19px; margin: 0 0 6px; }
+.empty ol { margin: 10px 0 0; padding-left: 20px; display: grid; gap: 7px; color: var(--ink-dim); font-size: 13.5px; }
+.qr { width: 170px; height: 170px; border-radius: 10px; border: 1px solid var(--edge); background: #fff; padding: 10px; }
+.storebtns { display: flex; gap: 8px; margin-top: 14px; }
+
+/* web settings */
+.sgrid { display: grid; grid-template-columns: 200px minmax(0,1fr); gap: 24px; }
+.snav { display: grid; gap: 2px; align-content: start; }
+.snav span { font-size: 13.5px; font-weight: 600; color: var(--ink-muted); padding: 7px 10px; border-radius: 8px; }
+.snav span.on { color: var(--ink); background: var(--panel); border: 1px solid var(--edge); }
+.spanel { background: var(--panel); border: 1px solid var(--edge); border-radius: 12px; padding: 16px 18px; display: grid; gap: 10px; }
+.spanel h3 { color: var(--ink); font-size: 15px; margin: 0; }
+.spanel p { font-size: 13px; color: var(--ink-muted); }
+
+/* ---------- pipeline diagram + states ---------- */
+.diag { background: #fff; border: 1px solid #e0e0db; border-radius: 12px; padding: 18px; }
+.diag svg { width: 100%; height: auto; display: block; }
+body.dark .diag { background: #151210; border-color: #2f2925; }
+.states { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 10px; }
+.st { background: var(--panel); border: 1px solid var(--edge); border-radius: 10px; padding: 10px 12px; display: grid; gap: 4px; font-size: 12.5px; color: var(--ink-muted); }
+.stage { border-radius: 12px; padding: 16px; background: var(--ground); }
+
+/* ---------- questions ---------- */
+.qs { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 430px), 1fr)); gap: 14px; }
+.q { display: grid; gap: 10px; align-content: start; }
+.q .opt { display: grid; grid-template-columns: auto minmax(0,1fr); gap: 2px 9px; padding: 8px 10px; border: 1px solid #e3e3de; border-radius: 9px; cursor: pointer; font-size: 13.5px; }
+.q .opt:has(input:checked) { border-color: #1c1c1a; background: #f7f7f4; }
+.q .opt small { grid-column: 2; color: #5f5f5a; font-size: 12px; }
+.q .rec { font: 600 10.5px Inter, sans-serif; background: #e3f4ea; color: #18794e; padding: 1px 7px; border-radius: 999px; margin-left: 6px; }
+.q textarea { font: 13px Inter, sans-serif; border: 1px solid #d4d4ce; border-radius: 8px; padding: 7px 9px; min-height: 40px; resize: vertical; width: 100%; }
+.q button, .sendall button { justify-self: start; font: 600 13px Inter, sans-serif; border: 1px solid #1c1c1a; background: #1c1c1a; color: #fff; border-radius: 8px; padding: 7px 14px; cursor: pointer; }
+.q .queued { font-size: 12px; color: #18794e; font-weight: 600; }
+.q .ctxl { font-size: 12.5px; color: #5f5f5a; }
+.sendall { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+.sendall button.alt { background: #fff; color: #1c1c1a; }
+.dtab th { text-align: left; font-size: 11.5px; text-transform: uppercase; letter-spacing: .04em; color: #5f5f5a; padding: 9px 14px; background: #f7f7f4; border-bottom: 1px solid #e0e0db; }
+.dtab td { padding: 9px 14px; border-top: 1px solid #eeeeea; vertical-align: top; }
+
+/* ---------- SCR-4 additions ---------- */
+.app svg.i.xs { width: 12px; height: 12px; }
+.wseg span[data-view] { cursor: pointer; }
+.wtx { position: relative; }
+.wtx .tsrch { gap: 10px; flex-wrap: wrap; }
+.tleft { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; min-width: 0; }
+.modechip { display: inline-flex; align-items: center; gap: 5px; font-size: 12.5px; font-weight: 600; color: var(--ink-dim); border: 1px solid var(--edge-strong); border-radius: 8px; padding: 4px 9px; background: var(--panel); white-space: nowrap; }
+.modechip i { font-style: normal; color: var(--ink-faint); font-weight: 500; }
+/* clean paragraphs */
+.para { display: grid; grid-template-columns: 76px minmax(0,1fr); gap: 10px; padding: 7px 10px; border-radius: 8px; font-size: 14.5px; line-height: 1.6; color: var(--ink-dim); }
+.para .ts { font-size: 12px; color: var(--ink-faint); padding-top: 3px; font-family: ui-monospace, SFMono-Regular, monospace; }
+.para .sg { cursor: pointer; border-radius: 4px; padding: 1px 0; }
+.para .sg:hover { background: var(--ground); }
+.para .sg.cur { background: var(--signal-soft); color: var(--ink); box-shadow: 0 0 0 2px var(--signal-soft); }
+.para.cur .ts { color: var(--signal-text); font-weight: 600; }
+/* vocabulary hits and changes */
+.vh { text-decoration: underline dotted var(--info); text-decoration-thickness: 1.5px; text-underline-offset: 3px; color: var(--ink); }
+.vtag { display: inline-flex; align-items: center; font-size: 10.5px; font-weight: 700; color: var(--info); background: var(--info-soft); border-radius: 4px; padding: 0 4px; margin-left: 3px; vertical-align: 1px; letter-spacing: .02em; }
+.del { color: var(--ink-faint); text-decoration: line-through; text-decoration-color: var(--ink-faint); }
+.ins { background: var(--ok-soft); color: var(--ink); border-radius: 3px; padding: 0 2px; border-bottom: 1.5px solid var(--ok); }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; align-items: center; font-size: 12px; color: var(--ink-muted); padding: 6px 10px 8px; border-bottom: 1px solid var(--edge); margin-bottom: 4px; }
+.legend b { color: var(--ink); font-weight: 600; }
+.selx { background: var(--info-soft); outline: 1.5px solid var(--info); border-radius: 2px; color: var(--ink); }
+/* popovers and menus */
+.pop { position: absolute; z-index: 5; background: var(--panel); border: 1px solid var(--edge-strong); border-radius: 12px; box-shadow: 0 12px 32px rgba(0,0,0,.18); padding: 12px; display: grid; gap: 9px; font-size: 13px; color: var(--ink-dim); }
+body.dark .pop { box-shadow: 0 12px 32px rgba(0,0,0,.55); }
+.pop h5 { margin: 0; font-size: 13px; color: var(--ink); font-weight: 650; }
+.pop .row2 { display: grid; grid-template-columns: minmax(0,1fr) auto minmax(0,1fr); gap: 8px; align-items: end; }
+.pop .field { padding: 6px 9px; font-size: 13px; border-radius: 8px; }
+.pop .label { margin-bottom: 0; font-size: 11.5px; }
+.pop .arrow { color: var(--ink-faint); padding-bottom: 8px; }
+.pop .acts { display: flex; gap: 8px; justify-content: flex-end; align-items: center; }
+.selbar { display: flex; gap: 0; border: 1px solid var(--edge-strong); border-radius: 9px; overflow: hidden; }
+.selbar span { padding: 6px 10px; font-size: 12.5px; font-weight: 600; color: var(--ink-dim); border-right: 1px solid var(--edge); display: inline-flex; gap: 6px; align-items: center; white-space: nowrap; }
+.selbar span:last-child { border-right: 0; }
+.selbar span.on { background: var(--ground); color: var(--ink); }
+.chk { display: grid; grid-template-columns: auto minmax(0,1fr); gap: 1px 8px; align-items: start; font-size: 12.5px; color: var(--ink-dim); }
+.chk .bx { width: 16px; height: 16px; border-radius: 4px; border: 1.5px solid var(--edge-strong); margin-top: 1px; display: grid; place-items: center; }
+.chk .bx.on { background: var(--ink); border-color: var(--ink); color: var(--ground); }
+.chk small { grid-column: 2; color: var(--ink-faint); font-size: 11.5px; }
+.radio { width: 16px; height: 16px; border-radius: 50%; border: 1.5px solid var(--edge-strong); display: inline-block; flex: none; }
+.radio.on { border: 5px solid var(--ink); }
+.menu { padding: 6px; gap: 2px; width: 380px; }
+.menu .mi { display: grid; grid-template-columns: 18px minmax(0,1fr); gap: 1px 8px; padding: 7px 8px; border-radius: 8px; }
+.menu .mi b { color: var(--ink); font-size: 13px; }
+.menu .mi small { grid-column: 2; color: var(--ink-muted); font-size: 12px; }
+.menu .mi.on { background: var(--ground); }
+.menu .mf { border-top: 1px solid var(--edge); margin-top: 4px; padding: 8px 8px 4px; font-size: 12px; color: var(--ink-muted); }
+/* banners in the transcript */
+.tbanner { display: grid; grid-template-columns: auto minmax(0,1fr) auto; gap: 2px 10px; align-items: center; border-radius: 10px; padding: 8px 12px; font-size: 12.5px; margin: 2px 0 6px; }
+.tbanner b { color: inherit; font-size: 13px; }
+.tb-info { background: var(--info-soft); color: var(--info); }
+.tb-wait { background: var(--wait-soft); color: var(--wait); }
+.tb-bad { background: var(--danger-soft); color: var(--danger); }
+.tb-quiet { background: var(--ground); color: var(--ink-muted); border: 1px dashed var(--edge-strong); }
+.tbanner .btn { color: inherit; border-color: currentColor; }
+.sumph { display: flex; gap: 10px; align-items: center; border: 1px dashed var(--edge-strong); border-radius: 12px; padding: 9px 14px; font-size: 13px; color: var(--ink-muted); }
+.sumph b { color: var(--ink); }
+/* web vocabulary + settings */
+.tbl td .hs { color: var(--ink-muted); }
+.tbl td .hs code { font: 12px ui-monospace, SFMono-Regular, monospace; background: var(--ground); border: 1px solid var(--edge); color: var(--ink-dim); border-radius: 5px; padding: 0 5px; }
+.tbl td.wa { color: var(--ink); font-weight: 600; }
+.tbl tr.newrow td { background: var(--ok-soft); }
+.infobox { flex: none; border-radius: 12px; padding: 10px 12px; background: var(--info-soft); color: var(--info); font-size: 12.5px; display: grid; grid-template-columns: auto minmax(0,1fr); gap: 2px 8px; }
+.infobox b { font-size: 13px; }
+.modes { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 10px; }
+.mcard { border: 1px solid var(--edge-strong); border-radius: 10px; padding: 10px 12px; display: grid; gap: 6px; align-content: start; font-size: 12.5px; color: var(--ink-muted); }
+.mcard.on { border: 2px solid var(--ink); padding: 9px 11px; }
+.mcard .mh { display: flex; gap: 8px; align-items: center; color: var(--ink); font-weight: 650; font-size: 14px; }
+.mcard .ex { background: var(--ground); border-radius: 7px; padding: 7px 9px; color: var(--ink-dim); font-size: 13px; line-height: 1.5; }
+.srow { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 2px 16px; align-items: center; padding: 8px 0; border-top: 1px solid var(--edge); }
+.srow:first-of-type { border-top: 0; }
+.srow .k { color: var(--ink); font-weight: 600; font-size: 13.5px; }
+.srow .v { color: var(--ink-muted); font-size: 12.5px; grid-column: 1; }
+.srow .r { grid-row: span 2; grid-column: 2; }
+.overlay { position: absolute; inset: 0; background: rgba(20,16,12,.38); display: grid; place-items: center; z-index: 6; }
+body.dark .overlay { background: rgba(0,0,0,.6); }
+.dialog { width: 680px; max-width: calc(100% - 40px); background: var(--panel); border: 1px solid var(--edge-strong); border-radius: 14px; box-shadow: 0 20px 50px rgba(0,0,0,.25); padding: 18px 20px; display: grid; gap: 12px; }
+.dialog h3 { margin: 0; color: var(--ink); font-size: 16px; }
+.dialog p { font-size: 12.5px; color: var(--ink-muted); }
+.filechip { display: inline-flex; gap: 8px; align-items: center; border: 1px solid var(--edge); background: var(--ground); border-radius: 9px; padding: 6px 10px; font-size: 13px; color: var(--ink); justify-self: start; }
+/* phone additions */
+.phone .app { position: relative; }
+.ptog { display: flex; gap: 8px; align-items: center; flex: none; }
+.ptog .wseg span { padding: 5px 10px; }
+.tx.rel { position: relative; }
+.pp { display: grid; grid-template-columns: 52px minmax(0,1fr); gap: 8px; padding: 6px 8px; border-radius: 8px; font-size: 14px; line-height: 1.5; color: var(--ink-dim); }
+.pp .ts { font-size: 11.5px; color: var(--ink-faint); padding-top: 2px; font-family: ui-monospace, SFMono-Regular, monospace; }
+.callout { position: absolute; z-index: 4; display: flex; background: var(--ink); color: var(--ground); border-radius: 10px; overflow: hidden; box-shadow: 0 6px 18px rgba(0,0,0,.25); font-size: 12.5px; font-weight: 600; }
+.callout span { padding: 8px 10px; border-right: 1px solid color-mix(in srgb, var(--ground) 25%, transparent); white-space: nowrap; }
+.callout span:last-child { border-right: 0; }
+.dim { position: absolute; inset: 0; background: rgba(0,0,0,.4); z-index: 3; }
+.sheet { position: absolute; left: 0; right: 0; bottom: 0; z-index: 4; background: var(--panel); border-top: 1px solid var(--edge); border-radius: 18px 18px 0 0; padding: 10px 18px 26px; display: grid; gap: 10px; box-shadow: 0 -8px 30px rgba(0,0,0,.12); }
+.sheet .grab { justify-self: center; width: 40px; height: 5px; border-radius: 3px; background: var(--edge-strong); }
+.sheet h4 { margin: 0; color: var(--ink); font-size: 16px; }
+/* review-only diagram labels */
+.diag .tx2b { font: 12px ui-sans-serif, system-ui, sans-serif; fill: var(--info); }
+.srow .r { display: inline-flex; align-items: center; }
+.st .tbanner { grid-template-columns: auto minmax(0,1fr); }
+.st .tbanner .btn { grid-column: 2; justify-self: start; margin-top: 4px; }
+.st .tbanner > span:empty { display: none; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></symbol>
+    <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M10 13v4M14 12v5M12 11v7"/></symbol>
+    <symbol id="i-share" viewBox="0 0 24 24"><path d="M12 15V3M8 7l4-4 4 4"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></symbol>
+    <symbol id="i-bt" viewBox="0 0 24 24"><path d="m7 7 10 10-5 4V3l5 4L7 17"/></symbol>
+    <symbol id="i-rec" viewBox="0 0 24 24"><rect x="6" y="2.5" width="12" height="19" rx="3"/><circle cx="12" cy="8" r="1.6"/><path d="M9.5 14h5M9.5 17h5"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+    <symbol id="i-chev" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+    <symbol id="i-back" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke-width="3"/></symbol>
+    <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.4" fill="currentColor"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/><circle cx="19" cy="12" r="1.4" fill="currentColor"/></symbol>
+    <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.6 1.6 0 0 0-1-1.5 1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.6 1.6 0 0 0 1.5-1 1.6 1.6 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3H9a1.6 1.6 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8V9a1.6 1.6 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1z"/></symbol>
+    <symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01" stroke-width="2.2"/></symbol>
+    <symbol id="i-plug" viewBox="0 0 24 24"><path d="M9 2v6M15 2v6M6 8h12v3a6 6 0 0 1-12 0zM12 17v5"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3 2 20h20z"/><path d="M12 10v4M12 17h.01"/></symbol>
+    <symbol id="i-cloud" viewBox="0 0 24 24"><path d="M7 18a4.5 4.5 0 0 1-.6-9A6 6 0 0 1 18 9.5a4 4 0 0 1-.5 8.5z"/></symbol>
+    <symbol id="i-dl" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></symbol>
+    <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/></symbol>
+    <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 6.5A1.5 1.5 0 0 1 4.5 5H9l2 2h8.5A1.5 1.5 0 0 1 21 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z"/></symbol>
+    <symbol id="i-bat" viewBox="0 0 24 24"><rect x="2.5" y="7" width="17" height="10" rx="2"/><path d="M22 10.5v3"/><rect x="5" y="9.5" width="7" height="5" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-r15" viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 3-6.2"/><path d="M4 4v4h4"/></symbol>
+    <symbol id="i-f15" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-3-6.2"/><path d="M20 4v4h-4"/></symbol>
+    <symbol id="i-phone" viewBox="0 0 24 24"><rect x="6.5" y="2.5" width="11" height="19" rx="2.5"/><path d="M11 18.5h2"/></symbol>
+    <symbol id="i-book" viewBox="0 0 24 24"><path d="M5 4.5A1.5 1.5 0 0 1 6.5 3H19v15H6.5A1.5 1.5 0 0 0 5 19.5z"/><path d="M5 19.5A1.5 1.5 0 0 0 6.5 21H19v-3M9 7h6M9 10.5h4"/></symbol>
+    <symbol id="i-up" viewBox="0 0 24 24"><path d="M12 15V3M7 8l5-5 5 5M5 21h14"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.5-4.5L4 8M4 4v4h4M4 13a8 8 0 0 0 14.5 4.5L20 16M20 20v-4h-4"/></symbol>
+    <symbol id="i-wand" viewBox="0 0 24 24"><path d="m4 20 11-11M14 4v3M12.5 5.5h3M19 9v3M17.5 10.5h3M18 3v2M17 4h2"/><path d="m13.5 7.5 3 3"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5.5A1.5 1.5 0 0 0 14.5 4h-9A1.5 1.5 0 0 0 4 5.5v9A1.5 1.5 0 0 0 5.5 16H8"/></symbol>
+    <symbol id="i-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  </defs>
+</svg>
+
+<main>
+  <header class="lead">
+    <p class="sm muted">SCR-4 · design mockups · builds on the SCR-2 v1 screens (D6–D16) and SCR-3 D1 (one instance-wide AI model) · questions open</p>
+    <h1>SCR-4: Clean up transcripts with an LLM and a custom vocabulary</h1>
+    <p>Speech to text on the phone gets the words roughly right. It leaves in "um" and "you know", runs sentences together, and spells names, products and jargon however they sounded ("hal yard", "post gress"). SCR-4 adds two things. A <b>clean-up pass</b> on the server sends the raw segments to the server's AI model and gets back the same segments with fillers removed, punctuation and casing fixed, and paragraph breaks, so every sentence keeps its timestamp. The raw transcript is never changed, and the page switches between Clean, Changes and Raw. A <b>vocabulary</b> (your words and the server's) is used twice: the phone gives the words to the speech model as hotwords while it transcribes, and clean-up uses the "heard as → write as" pairs to fix what was still misheard.</p>
+    <ul class="sm">
+      <li><b>Drawn:</b> W2 with Clean / Changes / Raw and the mode (W6, W7), adding a word from the transcript (W8), the vocabulary page for you and for admins with CSV import and export (W9, W10), clean-up settings with the default mode (W11), the phone's settings, vocabulary, recording view and add-word sheet (P10–P13), and the clean-up states, including running it again after a vocabulary change (S9–S16).</li>
+      <li><b>Modes</b>, as in Superwhisper: <b>Verbatim</b> keeps every word and fixes punctuation, casing and vocabulary. <b>Light</b> also removes fillers, repeats and false starts, and adds paragraphs. <b>Polished</b> also smooths broken sentences and grammar. No mode adds facts or changes what was said.</li>
+      <li><b>Not drawn:</b> summaries (SCR-3, which another page draws; W6 shows only a collapsed placeholder), the AI model settings page (SCR-3 D1; per-task models are SCR-6), speakers, sharing, and editing the text by hand (<a class="qref" href="#q8">Q8</a>).</li>
+      <li>Recordings, people and companies are made up. The speech model is shown as Parakeet TDT (SCR-2 D17, proposed), and the AI model as a local <span class="mono">qwen2.5:14b</span> as a placeholder. The markers <span class="qref" style="margin:0">Q3</span> link each screen to the open question it depends on.</li>
+    </ul>
+  </header>
+
+  <div class="controls">
+    <div class="ctl"><span>Theme</span>
+      <div class="seg" role="radiogroup" aria-label="Theme">
+        <label><input type="radio" name="theme" value="light" checked> Light</label>
+        <label><input type="radio" name="theme" value="dark"> Dark</label>
+      </div>
+    </div>
+    <nav class="jump" aria-label="Sections">
+      <a href="#model">How it fits together</a><a href="#web">Web</a><a href="#vocab">Vocabulary</a><a href="#phone">Phone</a><a href="#states">States</a><a href="#questions">Questions</a>
+    </nav>
+  </div>
+
+  <!-- ============ MODEL ============ -->
+  <section id="model">
+    <div class="sec-hd">
+      <h2>How it fits together</h2>
+      <p class="muted">The vocabulary lives on the server. Phones download it when they sync and hand the "write as" words to the speech model as hotwords. After upload, the server cleans up the raw segments with its AI model, putting the vocabulary and the mode in the prompt. It stores the clean text next to the raw text, one clean segment per raw segment, so timestamps and click-to-seek still work. If the model's output for a segment strays too far from the raw words, that segment keeps its raw text (S14).</p>
+    </div>
+    <div class="diag app" style="padding:18px">
+      <svg viewBox="0 0 1240 290" role="img" aria-label="Vocabulary feeds both the phone's speech model and the server's clean-up">
+        <style>
+          .bx { fill: var(--panel); stroke: var(--edge-strong); stroke-width: 1.2; }
+          .bx.v1 { stroke: var(--ink); stroke-width: 1.6; }
+          .bx.hl { fill: var(--signal-soft); stroke: var(--signal); }
+          .bx.vc { fill: var(--info-soft); stroke: var(--info); }
+          .tx1 { font: 600 14px ui-sans-serif, system-ui, sans-serif; fill: var(--ink); }
+          .tx2 { font: 12px ui-sans-serif, system-ui, sans-serif; fill: var(--ink-muted); }
+          .tx3 { font: 700 11px ui-sans-serif, system-ui, sans-serif; fill: var(--ink-faint); letter-spacing: .06em; }
+          .ar { stroke: var(--ink-muted); stroke-width: 1.5; fill: none; }
+          .ar.v { stroke: var(--info); stroke-dasharray: 5 4; }
+        </style>
+        <defs>
+          <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="var(--ink-muted)"/></marker>
+          <marker id="av" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="var(--info)"/></marker>
+        </defs>
+        <text x="20" y="20" class="tx3">ON THE PHONE</text>
+        <rect x="20" y="32" width="270" height="96" rx="10" class="bx v1"/>
+        <text x="36" y="58" class="tx1">Transcribe</text>
+        <text x="36" y="78" class="tx2">Parakeet TDT on the phone (D17)</text>
+        <text x="36" y="96" class="tx2">vocabulary words given as hotwords</text>
+        <text x="36" y="114" class="tx2">output: raw segments with timestamps</text>
+
+        <text x="340" y="20" class="tx3">ON YOUR SERVER</text>
+        <rect x="340" y="32" width="250" height="96" rx="10" class="bx"/>
+        <text x="356" y="58" class="tx1">Raw transcript</text>
+        <text x="356" y="78" class="tx2">stored as uploaded (SCR-2)</text>
+        <text x="356" y="96" class="tx2">never changed by clean-up</text>
+
+        <rect x="640" y="32" width="290" height="96" rx="10" class="bx hl"/>
+        <text x="656" y="58" class="tx1">Clean-up</text>
+        <text x="656" y="78" class="tx2">the server's AI model (SCR-3 D1)</text>
+        <text x="656" y="96" class="tx2">mode + vocabulary in the prompt</text>
+        <text x="656" y="114" class="tx2">one clean segment per raw segment</text>
+
+        <text x="980" y="20" class="tx3">WEB AND PHONE</text>
+        <rect x="980" y="32" width="240" height="96" rx="10" class="bx v1"/>
+        <text x="996" y="58" class="tx1">Read it</text>
+        <text x="996" y="78" class="tx2">Clean · Changes · Raw</text>
+        <text x="996" y="96" class="tx2">click any sentence to seek</text>
+
+        <path d="M290 80 H338" class="ar" marker-end="url(#ah)"/>
+        <path d="M590 80 H638" class="ar" marker-end="url(#ah)"/>
+        <path d="M930 80 H978" class="ar" marker-end="url(#ah)"/>
+
+        <rect x="430" y="196" width="380" height="78" rx="10" class="bx vc"/>
+        <text x="446" y="222" class="tx1">Vocabulary</text>
+        <text x="446" y="242" class="tx2">yours + the server's (admins edit it)</text>
+        <text x="446" y="260" class="tx2">terms, and heard as → write as</text>
+        <path d="M430 230 C 250 230, 155 200, 155 130" class="ar v" marker-end="url(#av)"/>
+        <text x="190" y="190" class="tx2b">synced to phones · hotwords</text>
+        <path d="M810 230 C 900 230, 785 190, 785 130" class="ar v" marker-end="url(#av)"/>
+        <text x="830" y="190" class="tx2b">in the clean-up prompt</text>
+      </svg>
+    </div>
+  </section>
+
+  <!-- ============ WEB ============ -->
+  <section id="web">
+    <div class="sec-hd">
+      <h2>Web: the recording page</h2>
+      <p class="muted">W2 keeps its v1 layout (D15): the player on top, the transcript, the details side panel. The transcript header gains a Clean / Changes / Raw switch and the mode. The switch in W6 works: try Changes and Raw, and click a sentence to seek. A collapsed bar marks where SCR-3's summary goes.</p>
+    </div>
+    <div class="webs">
+
+      <!-- W6 clean -->
+      <div class="web-wrap">
+        <div class="browser">
+          <div class="bchrome"><span class="dots"><i></i><i></i><i></i></span><span class="url">scribe.example.com/recordings/01938a77</span></div>
+          <div class="app" style="height:840px">
+            <div class="wh"><div class="in"><img class="lt" src="../brand/logo/lockup-light.svg" alt="ScribeWorks"><img class="dk" src="../brand/logo/lockup-dark.svg" alt="ScribeWorks">
+              <nav><span class="on">Recordings</span><span>Settings</span></nav>
+              <span class="who"><span class="av">J</span>Joel</span></div></div>
+            <div class="wm"><div class="in">
+              <div class="crumb"><span class="lnk">Recordings</span><svg class="i s"><use href="#i-chev"/></svg><span>Architecture sync: blob stores</span></div>
+              <div class="rhead">
+                <h2>Architecture sync: blob stores <svg class="i"><use href="#i-edit"/></svg></h2>
+                <div class="ractions"><span class="btn btn-g btn-sm"><svg class="i s"><use href="#i-dl"/></svg>Download ▾</span><span class="btn btn-g btn-sm"><svg class="i s"><use href="#i-more"/></svg></span></div>
+                <div class="rmeta"><span class="src"><svg class="i s"><use href="#i-rec"/></svg>Plaud NOTE</span><span>Tue 25 Nov 2026, 11:00</span><span class="mono">47:31</span><span class="mono">6,412 words</span><span class="pill p-ok"><svg class="i s"><use href="#i-check"/></svg>Cleaned · Light</span></div>
+              </div>
+              <div class="wplayer">
+                <span class="skip"><svg class="i"><use href="#i-r15"/></svg></span>
+                <span class="pb"><svg class="i"><use href="#i-play"/></svg></span>
+                <svg class="wform" viewBox="0 0 600 40" preserveAspectRatio="none" aria-hidden="true"></svg>
+                <span class="tm">00:12:35 / 00:47:31</span>
+                <span class="spd">1×</span>
+              </div>
+              <div class="sumph"><svg class="i s"><use href="#i-chev"/></svg><b>Summary</b><span>Collapsed placeholder. SCR-3 draws what goes here.</span></div>
+              <div class="rgrid">
+                <div class="wtx" data-tx="w6" data-view="clean" data-cur="4">
+                  <div class="tsrch">
+                    <span class="tleft">
+                      <span class="wseg" role="tablist"><span data-view="clean" class="on">Clean</span><span data-view="changes">Changes</span><span data-view="raw">Raw</span></span>
+                      <span class="modechip"><svg class="i s"><use href="#i-wand"/></svg>Light <i>mode</i> ▾</span>
+                    </span>
+                    <span class="search"><svg class="i s"><use href="#i-search"/></svg>Find in transcript</span>
+                  </div>
+                  <div class="txbody"></div>
+                </div>
+                <div class="side">
+                  <div class="dl"><h4>Clean-up</h4>
+                    <div><span>Mode</span><span>Light</span></div>
+                    <div><span>Cleaned</span><span>25 Nov 11:52</span></div>
+                    <div><span>AI model</span><span class="mono">qwen2.5:14b</span></div>
+                    <div><span>Changes</span><span><span class="mono">1,204</span> words removed · <span class="mono">63</span> rewrites</span></div>
+                    <div><span>Vocabulary</span><span><span class="mono">58</span> fixes, <span class="mono">5</span> words: Halyard, MinIO, Postgres, Priya, S3</span></div>
+                    <div><span>Kept raw</span><span>none</span></div>
+                    <span class="btn btn-g btn-sm" style="justify-self:start; margin-top:2px"><svg class="i s"><use href="#i-refresh"/></svg>Clean up again</span>
+                  </div>
+                  <div class="dl"><h4>Recording</h4>
+                    <div><span>Source</span><span>Plaud NOTE <span class="mono">••••4821</span></span></div>
+                    <div><span>Transcribed</span><span>25 Nov 11:49 · on Pixel 8</span></div>
+                    <div><span>Model</span><span class="mono">parakeet-tdt-0.6b</span></div>
+                    <div><span>Hints</span><span><span class="mono">64</span> vocabulary words</span></div>
+                  </div>
+                  <div class="dl"><h4>Download</h4>
+                    <div><span>Clean</span><span><span class="lnk">.txt</span> · <span class="lnk">.md</span> · <span class="lnk">.srt</span> · <span class="lnk">.vtt</span></span></div>
+                    <div><span>Raw</span><span><span class="lnk">.txt</span> · <span class="lnk">.srt</span> · <span class="lnk">.vtt</span></span></div>
+                    <div><span>Audio</span><span class="lnk">.opus</span></div>
+                  </div>
+                </div>
+              </div>
+            </div></div>
+          </div>
+        </div>
+        <div class="cap" style="max-width:900px"><h3>SCR-4 · W6 · W2 with the clean transcript <a class="qref" href="#q2">Q2</a><a class="qref" href="#q3">Q3</a><a class="qref" href="#q9">Q9</a></h3><p>New: the Clean / Changes / Raw switch, the mode menu, the "Cleaned · Light" pill and the Clean-up card in the side panel. Clean text comes in paragraphs. Each paragraph shows the time of its first sentence, and each sentence still seeks to its own time. Words fixed by the vocabulary have a dotted underline. Hover one to see what was heard and which list fixed it. Download offers clean or raw. Find in transcript searches both (Q3).</p></div>
+      </div>
+
+      <!-- W7 changes + mode menu -->
+      <div class="web-wrap">
+        <div class="browser">
+          <div class="bchrome"><span class="dots"><i></i><i></i><i></i></span><span class="url">scribe.example.com/recordings/01938a77?view=changes</span></div>
+          <div class="app" style="height:640px">
+            <div class="wh"><div class="in"><img class="lt" src="../brand/logo/lockup-light.svg" alt="ScribeWorks"><img class="dk" src="../brand/logo/lockup-dark.svg" alt="ScribeWorks">
+              <nav><span class="on">Recordings</span><span>Settings</span></nav>
+              <span class="who"><span class="av">J</span>Joel</span></div></div>
+            <div class="wm"><div class="in">
+              <div class="rhead">
+                <h2>Architecture sync: blob stores <svg class="i"><use href="#i-edit"/></svg></h2>
+                <div class="ractions"><span class="btn btn-g btn-sm"><svg class="i s"><use href="#i-dl"/></svg>Download ▾</span><span class="btn btn-g btn-sm"><svg class="i s"><use href="#i-more"/></svg></span></div>
+                <div class="rmeta"><span class="src"><svg class="i s"><use href="#i-rec"/></svg>Plaud NOTE</span><span>Tue 25 Nov 2026, 11:00</span><span class="mono">47:31</span><span class="pill p-ok"><svg class="i s"><use href="#i-check"/></svg>Cleaned · Light</span></div>
+              </div>
+              <div class="rgrid">
+                <div class="wtx" data-tx="w7" data-view="changes" data-cur="-1">
+                  <div class="tsrch">
+                    <span class="tleft">
+                      <span class="wseg"><span>Clean</span><span class="on">Changes</span><span>Raw</span></span>
+                      <span class="modechip"><svg class="i s"><use href="#i-wand"/></svg>Light <i>mode</i> ▾</span>
+                    </span>
+                    <span class="search"><svg class="i s"><use href="#i-search"/></svg>Find in transcript</span>
+                  </div>
+                  <div class="legend"><span><span class="del">struck</span> removed</span><span><span class="ins">marked</span> added or reworded</span><span><span class="vh">underlined</span><span class="vtag">VOCAB</span> fixed by vocabulary</span><span data-summary></span><span>Punctuation and casing changes aren't marked.</span></div>
+                  <div class="txbody"></div>
+                </div>
+                <div class="side">
+                  <div class="dl"><h4>Clean-up</h4>
+                    <div><span>Mode</span><span>Light</span></div>
+                    <div><span>Changes</span><span><span class="mono">1,204</span> removed · <span class="mono">63</span> rewrites</span></div>
+                    <div><span>Vocabulary</span><span><span class="mono">58</span> fixes</span></div>
+                  </div>
+                </div>
+              </div>
+            </div></div>
+          </div>
+        </div>
+        <div style="display:grid; grid-template-columns:minmax(0,1fr) minmax(0,420px); gap:24px; align-items:start">
+          <div class="cap" style="max-width:640px"><h3>SCR-4 · W7 · Show changes, and the mode menu <a class="qref" href="#q1">Q1</a><a class="qref" href="#q9">Q9</a></h3><p>Changes shows the clean text over the raw text: removed words struck through, added or reworded words marked, and vocabulary fixes tagged. Every kind of change has its own mark and a legend, so none relies on colour alone. On the right, the mode menu that opens from "Light mode ▾": it changes the mode for this recording only and runs clean-up again (Q9). Note "like forty lines" became "about 40 lines": Light keeps a hedge that carries meaning, and only drops "like" when it's filler.</p></div>
+          <div class="app stage" style="padding:14px"><div style="font-size:12px; color:var(--ink-faint); font-weight:700; text-transform:uppercase; letter-spacing:.05em; margin:0 0 8px 2px">The mode menu, open</div>
+                  <div class="pop menu" style="position:static; width:auto">
+                    <div class="mi"><span class="radio"></span><b>Verbatim</b><small>Every word kept. Fixes punctuation, casing and vocabulary words.</small></div>
+                    <div class="mi on"><span class="radio on"></span><b>Light · your default</b><small>Also removes fillers (um, uh, you know), repeats and false starts. Adds paragraphs.</small></div>
+                    <div class="mi"><span class="radio"></span><b>Polished</b><small>Also smooths broken sentences and grammar. Never adds facts or changes what was said.</small></div>
+                    <div class="mf">Picking another mode cleans this recording up again, in about a minute. The raw text isn't touched. Your default is in Settings › Clean-up.</div>
+                  </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- W8 add a word from the transcript -->
+      <div class="web-wrap">
+        <div class="browser">
+          <div class="bchrome"><span class="dots"><i></i><i></i><i></i></span><span class="url">scribe.example.com/recordings/01938a77</span></div>
+          <div class="app" style="height:600px">
+            <div class="wh"><div class="in"><img class="lt" src="../brand/logo/lockup-light.svg" alt="ScribeWorks"><img class="dk" src="../brand/logo/lockup-dark.svg" alt="ScribeWorks">
+              <nav><span class="on">Recordings</span><span>Settings</span></nav>
+              <span class="who"><span class="av">J</span>Joel</span></div></div>
+            <div class="wm"><div class="in">
+              <div class="rgrid">
+                <div class="wtx" data-tx="w8" data-view="clean" data-cur="-1" data-from="6" data-select="10|cube control">
+                  <div class="tsrch">
+                    <span class="tleft">
+                      <span class="wseg"><span class="on">Clean</span><span>Changes</span><span>Raw</span></span>
+                      <span class="modechip"><svg class="i s"><use href="#i-wand"/></svg>Light <i>mode</i> ▾</span>
+                    </span>
+                    <span class="search"><svg class="i s"><use href="#i-search"/></svg>Find in transcript</span>
+                  </div>
+                  <div class="txbody"></div>
+                  <div class="pop" data-pop="sel" style="width:420px">
+                    <div class="selbar"><span><svg class="i s"><use href="#i-copy"/></svg>Copy</span><span><svg class="i s"><use href="#i-plus"/></svg>Add to vocabulary</span><span class="on"><svg class="i s"><use href="#i-book"/></svg>Always write as…</span></div>
+                    <div class="row2">
+                      <div style="display:grid; gap:4px"><span class="label">Heard as</span><span class="field">cube control</span></div>
+                      <span class="arrow">→</span>
+                      <div style="display:grid; gap:4px"><span class="label">Write as</span><span class="field" style="border-color:var(--signal)">kubectl</span></div>
+                    </div>
+                    <div style="display:flex; gap:8px; align-items:center; font-size:12.5px"><span style="color:var(--ink-muted)">Save to</span><span class="wseg"><span class="on">My vocabulary</span><span>Server <i>(admins)</i></span></span></div>
+                    <div class="chk"><span class="bx on"><svg class="i xs"><use href="#i-check"/></svg></span><span>Clean up this recording again</span></div>
+                    <div class="chk"><span class="bx on"><svg class="i xs"><use href="#i-check"/></svg></span><span>Also clean up 4 other recordings that say "cube control"</span><small>Found in their raw text. Only the clean text changes.</small></div>
+                    <div class="acts"><span class="btn btn-g btn-sm">Cancel</span><span class="btn btn-p btn-sm">Save</span></div>
+                  </div>
+                </div>
+                <div class="side">
+                  <div class="dl"><h4>Clean-up</h4>
+                    <div><span>Mode</span><span>Light</span></div>
+                    <div><span>Vocabulary</span><span><span class="mono">58</span> fixes</span></div>
+                  </div>
+                </div>
+              </div>
+            </div></div>
+          </div>
+        </div>
+        <div class="cap" style="max-width:900px"><h3>SCR-4 · W8 · Add a word from the transcript <a class="qref" href="#q5">Q5</a><a class="qref" href="#q6">Q6</a></h3><p>Select text in any view and a small toolbar appears. "Add to vocabulary" adds the selection as a term, spelt as selected. "Always write as…" opens this form with the selection as "heard as". Save goes to your list. Admins can pick the server list (Q5). The server looks for the heard-as words in your other recordings' raw text and offers to clean those up again too (Q6). The phones get the word on their next sync.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ VOCAB ============ -->
+  <section id="vocab">
+    <div class="sec-hd">
+      <h2>Web: vocabulary and clean-up settings</h2>
+      <p class="muted">Two new Settings pages next to Phones and People: Vocabulary and Clean-up. Everyone has their own vocabulary. Admins also edit the server's, which applies to everyone (Q5).</p>
+    </div>
+    <div class="webs">
+
+      <!-- W9 my vocabulary -->
+      <div class="web-wrap">
+        <div class="browser">
+          <div class="bchrome"><span class="dots"><i></i><i></i><i></i></span><span class="url">scribe.example.com/settings/vocabulary</span></div>
+          <div class="app" style="height:700px">
+            <div class="wh"><div class="in"><img class="lt" src="../brand/logo/lockup-light.svg" alt="ScribeWorks"><img class="dk" src="../brand/logo/lockup-dark.svg" alt="ScribeWorks"><nav><span>Recordings</span><span class="on">Settings</span></nav><span class="who"><span class="av">S</span>Sam</span></div></div>
+            <div class="wm"><div class="in">
+              <div class="sgrid">
+                <div class="snav"><span>Phones</span><span class="on">Vocabulary</span><span>Clean-up</span></div>
+                <div style="display:grid; gap:12px; min-width:0">
+                  <div class="spanel">
+                    <h3>Vocabulary</h3>
+                    <p>Names, products and jargon you want spelt right. Phones give these words to the speech model as hints while they transcribe. Clean-up uses them to fix what was still misheard. Your words apply to your recordings. The server's words apply to everyone, and an admin sets them.</p>
+                    <div class="toolbar">
+                      <span class="wseg"><span class="on">Mine <i>23</i></span><span>Server <i>41</i></span></span>
+                      <span class="search" style="width:240px"><svg class="i s"><use href="#i-search"/></svg>Find a word</span>
+                      <span style="flex:1"></span>
+                      <span class="btn btn-g btn-sm"><svg class="i s"><use href="#i-up"/></svg>Import CSV</span>
+                      <span class="btn btn-g btn-sm"><svg class="i s"><use href="#i-dl"/></svg>Export CSV</span>
+                      <span class="btn btn-p btn-sm"><svg class="i s"><use href="#i-plus"/></svg>Add word</span>
+                    </div>
+                    <div class="tbanner tb-info"><svg class="i s"><use href="#i-check"/></svg><span><b>kubectl added.</b> 5 recordings are being cleaned up again. Phones get it on their next sync.</span><span class="lnk" style="color:inherit">Undo</span></div>
+                    <div class="tbl"><table>
+                      <thead><tr><th>Write as</th><th>Heard as</th><th class="r">Applied</th><th>Last applied</th><th>Added</th><th></th></tr></thead>
+                      <tbody>
+                        <tr class="newrow"><td class="wa">kubectl</td><td><span class="hs"><code>cube control</code></span></td><td class="r"><span class="mono">0</span> <span class="pill p-run" style="margin-left:4px">Cleaning 5</span></td><td>—</td><td>Just now · from a transcript</td><td class="r"><svg class="i s" style="color:var(--ink-faint)"><use href="#i-more"/></svg></td></tr>
+                        <tr><td class="wa">Priya</td><td><span class="hs"><code>pria</code> <code>pre ah</code></span></td><td class="r"><span class="mono">21</span> <span style="color:var(--ink-faint)">in 9</span></td><td>Today</td><td>12 Nov · from a transcript</td><td class="r"><svg class="i s" style="color:var(--ink-faint)"><use href="#i-more"/></svg></td></tr>
+                        <tr><td class="wa">MinIO</td><td><span class="hs"><code>min io</code> <code>mini o</code></span></td><td class="r"><span class="mono">17</span> <span style="color:var(--ink-faint)">in 4</span></td><td>Tue 25 Nov</td><td>20 Nov · typed</td><td class="r"><svg class="i s" style="color:var(--ink-faint)"><use href="#i-more"/></svg></td></tr>
+                        <tr><td class="wa">ADR</td><td><span class="hs"><code>a d r</code></span></td><td class="r"><span class="mono">14</span> <span style="color:var(--ink-faint)">in 11</span></td><td>Tue 25 Nov</td><td>3 Nov · typed</td><td class="r"><svg class="i s" style="color:var(--ink-faint)"><use href="#i-more"/></svg></td></tr>
+                        <tr><td class="wa">Tomasz</td><td><span class="hs"><code>thomas</code></span> <span class="pill p-wait" title="Every 'thomas' will be written Tomasz">Common word</span></td><td class="r"><span class="mono">9</span> <span style="color:var(--ink-faint)">in 6</span></td><td>Mon 24 Nov</td><td>3 Nov · typed</td><td class="r"><svg class="i s" style="color:var(--ink-faint)"><use href="#i-more"/></svg></td></tr>
+                        <tr><td class="wa">Zainab</td><td><span class="hs"><code>zane ab</code> <code>zeyneb</code></span></td><td class="r"><span class="mono">6</span> <span style="color:var(--ink-faint)">in 3</span></td><td>Fri 21 Nov</td><td>3 Nov · CSV</td><td class="r"><svg class="i s" style="color:var(--ink-faint)"><use href="#i-more"/></svg></td></tr>
+                        <tr><td class="wa">Grafana Loki</td><td><span class="hs" style="font-style:italic">spelling only</span></td><td class="r"><span class="mono">3</span> <span style="color:var(--ink-faint)">in 2</span></td><td>Thu 20 Nov</td><td>3 Nov · CSV</td><td class="r"><svg class="i s" style="color:var(--ink-faint)"><use href="#i-more"/></svg></td></tr>
+                        <tr><td class="wa">Postgres</td><td><span class="hs"><code>postcards</code></span> <span class="pill p-dev">Overrides server</span></td><td class="r"><span class="mono">2</span> <span style="color:var(--ink-faint)">in 2</span></td><td>Wed 19 Nov</td><td>1 Nov · typed</td><td class="r"><svg class="i s" style="color:var(--ink-faint)"><use href="#i-more"/></svg></td></tr>
+                      </tbody>
+                    </table></div>
+                    <div class="tfoot"><span>Showing 8 of 23 · "Applied" counts fixes in clean-up, and in how many recordings</span><span>Load more</span></div>
+                  </div>
+                </div>
+              </div>
+            </div></div>
+          </div>
+        </div>
+        <div class="cap" style="max-width:900px"><h3>SCR-4 · W9 · Your vocabulary <a class="qref" href="#q5">Q5</a><a class="qref" href="#q6">Q6</a><a class="qref" href="#q7">Q7</a></h3><p>A person who isn't an admin. Each word has what to write, what it's often heard as, and how often clean-up applied it. Click the count to list those recordings. A word with no "heard as" is a spelling only: it's still a hint to the phone and a term in the prompt. "Common word" warns that a heard-as form is an everyday word, so every "thomas" becomes "Tomasz". "Overrides server" marks a word the server also has (Q5). CSV import and export use the same columns as W10.</p></div>
+      </div>
+
+      <!-- W10 server vocabulary + import -->
+      <div class="web-wrap">
+        <div class="browser">
+          <div class="bchrome"><span class="dots"><i></i><i></i><i></i></span><span class="url">scribe.example.com/settings/vocabulary?list=server</span></div>
+          <div class="app" style="height:660px; position:relative">
+            <div class="wh"><div class="in"><img class="lt" src="../brand/logo/lockup-light.svg" alt="ScribeWorks"><img class="dk" src="../brand/logo/lockup-dark.svg" alt="ScribeWorks"><nav><span>Recordings</span><span class="on">Settings</span></nav><span class="who"><span class="av">J</span>Joel</span></div></div>
+            <div class="wm"><div class="in">
+              <div class="sgrid">
+                <div class="snav"><span>Phones</span><span>People</span><span class="on">Vocabulary</span><span>Clean-up</span><span>AI model</span></div>
+                <div style="display:grid; gap:12px; min-width:0">
+                  <div class="spanel">
+                    <h3>Vocabulary</h3>
+                    <div class="toolbar">
+                      <span class="wseg"><span>Mine <i>12</i></span><span class="on">Server <i>41</i></span></span>
+                      <span class="search" style="width:240px"><svg class="i s"><use href="#i-search"/></svg>Find a word</span>
+                      <span style="flex:1"></span>
+                      <span class="btn btn-g btn-sm"><svg class="i s"><use href="#i-up"/></svg>Import CSV</span>
+                      <span class="btn btn-g btn-sm"><svg class="i s"><use href="#i-dl"/></svg>Export CSV</span>
+                      <span class="btn btn-p btn-sm"><svg class="i s"><use href="#i-plus"/></svg>Add word</span>
+                    </div>
+                    <div class="tbl"><table>
+                      <thead><tr><th>Write as</th><th>Heard as</th><th class="r">Applied</th><th>Last applied</th><th>Added by</th></tr></thead>
+                      <tbody>
+                        <tr><td class="wa">Postgres</td><td><span class="hs"><code>post gress</code> <code>postgress</code></span></td><td class="r"><span class="mono">52</span> <span style="color:var(--ink-faint)">in 30</span></td><td>Today</td><td>Joel</td></tr>
+                        <tr><td class="wa">Kubernetes</td><td><span class="hs"><code>cooper netties</code> <code>cuban eighties</code></span></td><td class="r"><span class="mono">44</span> <span style="color:var(--ink-faint)">in 21</span></td><td>Today</td><td>Joel</td></tr>
+                        <tr><td class="wa">Halyard</td><td><span class="hs"><code>hal yard</code> <code>howl yard</code></span></td><td class="r"><span class="mono">38</span> <span style="color:var(--ink-faint)">in 12</span></td><td>Tue 25 Nov</td><td>Joel</td></tr>
+                        <tr><td class="wa">S3</td><td><span class="hs"><code>s three</code></span></td><td class="r"><span class="mono">30</span> <span style="color:var(--ink-faint)">in 17</span></td><td>Tue 25 Nov</td><td>Joel</td></tr>
+                        <tr><td class="wa">ScribeWorks</td><td><span class="hs"><code>scribe works</code></span></td><td class="r"><span class="mono">12</span> <span style="color:var(--ink-faint)">in 8</span></td><td>Mon 24 Nov</td><td>Joel</td></tr>
+                      </tbody>
+                    </table></div>
+                  </div>
+                </div>
+              </div>
+            </div></div>
+            <div class="overlay"><div class="dialog">
+              <div style="display:flex; justify-content:space-between; align-items:center"><h3>Import into the server vocabulary</h3><svg class="i" style="color:var(--ink-muted)"><use href="#i-x"/></svg></div>
+              <span class="filechip"><svg class="i s"><use href="#i-file"/></svg>northwind-glossary.csv <span style="color:var(--ink-faint)">· 40 rows</span></span>
+              <div class="tbl"><table>
+                <thead><tr><th>Write as</th><th>Heard as</th><th>What happens</th></tr></thead>
+                <tbody>
+                  <tr><td class="wa">Northwind</td><td><span class="hs"><code>north wind</code></span></td><td><span class="pill p-ok">New</span></td></tr>
+                  <tr><td class="wa">Halyard</td><td><span class="hs"><code>hallyard</code></span></td><td><span class="pill p-run">Adds 1 heard-as</span></td></tr>
+                  <tr><td class="wa">Tomasz</td><td><span class="hs"><code>thomas</code></span></td><td><span class="pill p-wait">New · common word</span></td></tr>
+                  <tr><td class="wa">S3</td><td><span class="hs"><code>s three</code></span></td><td><span class="pill p-dev">Skipped · already there</span></td></tr>
+                  <tr><td class="wa" style="color:var(--ink-faint); font-style:italic">(empty)</td><td><span class="hs"><code>grafana</code></span></td><td><span class="pill p-bad"><svg class="i s"><use href="#i-alert"/></svg>Row 31 · no write-as</span></td></tr>
+                </tbody>
+              </table></div>
+              <p><b style="color:var(--ink)">36 new · 2 add heard-as forms · 1 skipped · 1 problem.</b> Columns: <code style="background:var(--ground); color:var(--ink-dim)">write_as, heard_as, note</code>. Put several heard-as forms in one cell with <code style="background:var(--ground); color:var(--ink-dim)">|</code>. Export writes the same format. Nothing is cleaned up again until you choose to.</p>
+              <div style="display:flex; gap:8px; justify-content:flex-end"><span class="btn btn-g btn-sm">Cancel</span><span class="btn btn-p btn-sm">Import 38 words</span></div>
+            </div></div>
+          </div>
+        </div>
+        <div class="cap" style="max-width:900px"><h3>SCR-4 · W10 · The server's vocabulary, importing a CSV <a class="qref" href="#q5">Q5</a><a class="qref" href="#q6">Q6</a></h3><p>An admin sees the Server tab with the same actions as their own list. Import shows every row's result before anything changes: new, adds a heard-as form, skipped, or a problem (with its row number and a reason, in words). The import doesn't clean up past recordings on its own. Afterwards, a banner offers to, with a count (Q6). Settings › AI model is SCR-3's page and isn't drawn here.</p></div>
+      </div>
+
+      <!-- W11 clean-up settings -->
+      <div class="web-wrap">
+        <div class="browser">
+          <div class="bchrome"><span class="dots"><i></i><i></i><i></i></span><span class="url">scribe.example.com/settings/clean-up</span></div>
+          <div class="app" style="height:730px">
+            <div class="wh"><div class="in"><img class="lt" src="../brand/logo/lockup-light.svg" alt="ScribeWorks"><img class="dk" src="../brand/logo/lockup-dark.svg" alt="ScribeWorks"><nav><span>Recordings</span><span class="on">Settings</span></nav><span class="who"><span class="av">S</span>Sam</span></div></div>
+            <div class="wm"><div class="in">
+              <div class="sgrid">
+                <div class="snav"><span>Phones</span><span>Vocabulary</span><span class="on">Clean-up</span></div>
+                <div style="display:grid; gap:12px; min-width:0">
+                  <div class="spanel">
+                    <h3>Clean-up</h3>
+                    <div class="srow"><span class="k">Clean up new recordings</span><span class="r"><span class="tog on"></span></span><span class="v">Right after each upload. Off means you press "Clean up" on a recording when you want it.</span></div>
+                    <div class="srow"><span class="k">Show first on a recording</span><span class="r"><span class="wseg"><span class="on">Clean</span><span>Raw</span></span></span><span class="v">The other one is always a click away.</span></div>
+                  </div>
+                  <div class="spanel">
+                    <h3>Default mode</h3>
+                    <p>For new recordings. You can change it on any one recording, which cleans that one up again.</p>
+                    <div class="modes">
+                      <div class="mcard"><span class="mh"><span class="radio"></span>Verbatim</span><span>Every word kept. Fixes punctuation, casing and vocabulary words.</span><span class="ex">Um, so, so the main thing this week is, uh, the blob store for Halyard.</span></div>
+                      <div class="mcard on"><span class="mh"><span class="radio on"></span>Light</span><span>Also removes fillers, repeats and false starts. Adds paragraphs.</span><span class="ex">The main thing this week is the blob store for Halyard.</span></div>
+                      <div class="mcard"><span class="mh"><span class="radio"></span>Polished</span><span>Also smooths broken sentences and grammar. Never adds facts.</span><span class="ex">This week's main topic is the blob store for Halyard.</span></div>
+                    </div>
+                    <p style="font-size:12px">Raw, for comparison: <span class="mono" style="font-size:12px">um so so the main thing this week is uh the blob store for hal yard</span></p>
+                  </div>
+                  <div class="spanel">
+                    <h3>AI model</h3>
+                    <div class="srow"><span class="k">Uses the server's AI model</span><span class="r"><span class="pill p-ok">Working</span></span><span class="v"><span class="mono">qwen2.5:14b</span> at <span class="mono">ollama.internal:11434</span>. An admin sets it in Settings › AI model.</span></div>
+                    <p style="font-size:12px">Clean-up sends the transcript's text and your vocabulary to this address. Audio is never sent.</p>
+                  </div>
+                </div>
+              </div>
+            </div></div>
+          </div>
+        </div>
+        <div class="cap" style="max-width:900px"><h3>SCR-4 · W11 · Clean-up settings and the default mode <a class="qref" href="#q1">Q1</a><a class="qref" href="#q2">Q2</a><a class="qref" href="#q4">Q4</a></h3><p>Per person: whether new recordings are cleaned up on their own (Q4), which view a recording opens in (Q2), and the default mode (Q1), with the same sentence shown in each mode. The AI model block is read-only for people who aren't admins. It says where the text goes, because the endpoint may be a cloud service (SCR-3 D1).</p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ PHONE ============ -->
+  <section id="phone">
+    <div class="sec-hd">
+      <h2>Phone</h2>
+      <p class="muted">The phone transcribes with the vocabulary as hints, and shows the clean text once the server has it. Clean-up itself runs on the server (Q10). Vocabulary edits on the phone go to the server, so the web and every phone share one list.</p>
+    </div>
+    <div class="phones">
+
+      <!-- P10 settings -->
+      <div class="ph-wrap">
+        <div class="phone"><div class="app">
+          <div class="sb"><span>10:51</span><b></b><span>5G ▮</span></div>
+          <div class="ab"><h1>Settings</h1></div>
+          <div class="body">
+            <div class="grp">Server</div>
+            <div class="set">
+              <div class="noic"><span class="k">scribe.example.com</span><span class="r"><span class="pill p-ok">Connected</span></span><span class="v">Signed in with Google · Sign out</span></div>
+            </div>
+            <div class="grp">Transcription</div>
+            <div class="set">
+              <div class="noic"><span class="k">Model</span><span class="r">Parakeet TDT<svg class="i s"><use href="#i-chev"/></svg></span><span class="v">On this phone · English</span></div>
+              <div class="noic"><span class="k">Vocabulary</span><span class="r">64 words<svg class="i s"><use href="#i-chev"/></svg></span><span class="v">Given to the model as hints · synced 2 min ago</span></div>
+              <div class="noic"><span class="k">When to transcribe</span><span class="r">Right away<svg class="i s"><use href="#i-chev"/></svg></span><span class="v">Pauses below 20% battery unless charging</span></div>
+            </div>
+            <div class="grp">Clean-up · on your server</div>
+            <div class="set">
+              <div class="noic"><span class="k">Clean up new recordings</span><span class="r"><span class="tog on"></span></span><span class="v">With the server's AI model, after upload</span></div>
+              <div class="noic"><span class="k">Default mode</span><span class="r">Light<svg class="i s"><use href="#i-chev"/></svg></span></div>
+              <div class="noic"><span class="k">Show first</span><span class="r">Clean<svg class="i s"><use href="#i-chev"/></svg></span></div>
+            </div>
+            <div class="grp">Upload</div>
+            <div class="set">
+              <div class="noic"><span class="k">Upload audio</span><span class="r"><span class="tog on"></span></span><span class="v">Off keeps audio on this phone; only text is sent</span></div>
+            </div>
+          </div>
+          <div class="tb"><span><svg class="i"><use href="#i-list"/></svg>Recordings</span><span><svg class="i"><use href="#i-plug"/></svg>Sources</span><span class="on"><svg class="i"><use href="#i-gear"/></svg>Settings</span></div>
+        </div></div>
+        <div class="cap"><h3>SCR-4 · P10 · Settings (P6) <a class="qref" href="#q4">Q4</a><a class="qref" href="#q7">Q7</a></h3><p>New: the Vocabulary row under Transcription, and a Clean-up group. These are the same per-person settings as web W11, stored on the server. The model row now shows Parakeet TDT (SCR-2 D17, proposed). "Language" is gone because Parakeet TDT is English only.</p></div>
+      </div>
+
+      <!-- P11 vocabulary -->
+      <div class="ph-wrap">
+        <div class="phone"><div class="app">
+          <div class="sb"><span>10:52</span><b></b><span>5G ▮</span></div>
+          <div class="ab back"><span class="ico"><svg class="i"><use href="#i-back"/></svg></span><h1>Vocabulary</h1><span class="ico" style="color:var(--signal-text)"><svg class="i"><use href="#i-plus"/></svg></span></div>
+          <div class="body">
+            <div class="infobox"><svg class="i s"><use href="#i-mic"/></svg><b>Used while transcribing</b><span></span><span>This phone gives these 64 words to the speech model as hints. New words apply from the next recording it transcribes. Synced 2 min ago.</span></div>
+            <div class="field ph"><svg class="i s"><use href="#i-search"/></svg>Find a word</div>
+            <div class="chips"><span class="chip on">All <i>64</i></span><span class="chip">Mine <i>23</i></span><span class="chip">Server <i>41</i></span></div>
+            <div class="list">
+              <div class="row"><span class="t">kubectl</span><span class="pill p-ok">New</span><span class="m">heard as cube control</span></div>
+              <div class="row"><span class="t">Halyard</span><span class="pill p-dev"><svg class="i s"><use href="#i-lock"/></svg>Server</span><span class="m">heard as hal yard, howl yard · 38×</span></div>
+              <div class="row"><span class="t">MinIO</span><span class="m num">17×</span><span class="m">heard as min io, mini o</span></div>
+              <div class="row"><span class="t">Postgres</span><span class="m num">2×</span><span class="m">heard as postcards · overrides server</span></div>
+              <div class="row"><span class="t">Priya</span><span class="m num">21×</span><span class="m">heard as pria, pre ah</span></div>
+            </div>
+            <p class="note">Server words are set by an admin. Tap one of yours to edit it.</p>
+          </div>
+          <div class="tb"><span><svg class="i"><use href="#i-list"/></svg>Recordings</span><span><svg class="i"><use href="#i-plug"/></svg>Sources</span><span class="on"><svg class="i"><use href="#i-gear"/></svg>Settings</span></div>
+        </div></div>
+        <div class="cap"><h3>SCR-4 · P11 · Vocabulary on the phone <a class="qref" href="#q5">Q5</a><a class="qref" href="#q7">Q7</a></h3><p>The same list as the web, merged: your words and the server's (with a lock). The note at the top says what the phone does with it: the words are hints to the speech model, from the next recording on (Q7). CSV import and export are web only.</p></div>
+      </div>
+
+      <!-- P12 recording with clean/raw + selection -->
+      <div class="ph-wrap">
+        <div class="phone"><div class="app">
+          <div class="sb"><span>11:58</span><b></b><span>5G ▮</span></div>
+          <div class="ab back"><span class="ico"><svg class="i"><use href="#i-back"/></svg></span><h1 style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis">Architecture sync: blob stores</h1><span class="ico"><svg class="i"><use href="#i-more"/></svg></span></div>
+          <div class="body">
+            <div class="rmeta" style="font-size:12px; gap:8px; flex:none">
+              <span class="src"><svg class="i s"><use href="#i-rec"/></svg>Plaud NOTE</span><span>Tue 11:00</span><span class="num">47:31</span><span class="pill p-ok"><svg class="i s"><use href="#i-check"/></svg>Cleaned</span>
+            </div>
+            <div class="player">
+              <span class="pb"><svg class="i"><use href="#i-play"/></svg></span>
+              <div class="scrub"><i style="width:27%"></i><b style="left:27%"></b></div>
+              <div class="ptime"><span>13:16</span><span>1×</span><span>-34:15</span></div>
+            </div>
+            <div class="ptog"><span class="wseg"><span class="on">Clean</span><span>Raw</span></span><span class="modechip"><svg class="i s"><use href="#i-wand"/></svg>Light ▾</span></div>
+            <div class="tx rel" data-callout>
+              <div class="pp"><span class="ts">12:52</span><span>OK. And for company installs, we just point it at <span class="vh">S3</span> instead? Yeah, same interface. The <span class="vh">S3</span> adapter is about 40 lines.</span></div>
+              <div class="pp"><span class="ts">13:06</span><span>Can you write that up as an ADR before Friday? Sure, I'll put it in the <span class="vh">Halyard</span> repo.</span></div>
+              <div class="pp" style="margin-top:34px"><span class="ts">13:16</span><span>And can someone fix the <span class="selx" data-target>cube control</span> config on the build box? It's still pointing at the old cluster. I'll do it after this.</span></div>
+              <div class="callout" data-callout-pop><span>Copy</span><span>Add to vocabulary</span><span>Write as…</span></div>
+            </div>
+          </div>
+          <div class="tb"><span class="on"><svg class="i"><use href="#i-list"/></svg>Recordings</span><span><svg class="i"><use href="#i-plug"/></svg>Sources</span><span><svg class="i"><use href="#i-gear"/></svg>Settings</span></div>
+        </div></div>
+        <div class="cap"><h3>SCR-4 · P12 · A recording on the phone (P4) <a class="qref" href="#q2">Q2</a><a class="qref" href="#q8">Q8</a></h3><p>New: a Clean / Raw switch and the mode, once the server has cleaned it up. Before then, P4 shows the phone's own raw text as in v1. Long-press selects text, and the menu adds "Add to vocabulary" and "Write as…" next to Copy. There's still no editing of the text (Q8).</p></div>
+      </div>
+
+      <!-- P13 add word sheet -->
+      <div class="ph-wrap">
+        <div class="phone"><div class="app">
+          <div class="sb"><span>11:58</span><b></b><span>5G ▮</span></div>
+          <div class="ab back"><span class="ico"><svg class="i"><use href="#i-back"/></svg></span><h1 style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis">Architecture sync: blob stores</h1><span class="ico"><svg class="i"><use href="#i-more"/></svg></span></div>
+          <div class="body">
+            <div class="tx">
+              <div class="pp"><span class="ts">12:52</span><span>OK. And for company installs, we just point it at S3 instead? Yeah, same interface. The S3 adapter is about 40 lines.</span></div>
+              <div class="pp"><span class="ts">13:06</span><span>Can you write that up as an ADR before Friday? Sure, I'll put it in the Halyard repo.</span></div>
+            </div>
+          </div>
+          <div class="dim"></div>
+          <div class="sheet">
+            <span class="grab"></span>
+            <h4>Always write as</h4>
+            <div class="label">Heard as</div>
+            <div class="field">cube control</div>
+            <div class="label">Write as</div>
+            <div class="field" style="border-color:var(--signal)">kubectl</div>
+            <div class="label">Save to</div>
+            <span class="wseg" style="justify-self:start"><span class="on">My vocabulary</span><span style="opacity:.55"><svg class="i s"><use href="#i-lock"/></svg>Server · admins</span></span>
+            <div class="chk"><span class="bx on"><svg class="i xs"><use href="#i-check"/></svg></span><span>Clean up this recording again</span><small>And 4 others that say "cube control"</small></div>
+            <p class="note">This phone also uses it as a hint from the next recording it transcribes.</p>
+            <div class="btn btn-p" style="width:100%">Save</div>
+          </div>
+        </div></div>
+        <div class="cap"><h3>SCR-4 · P13 · Write as… on the phone <a class="qref" href="#q5">Q5</a><a class="qref" href="#q6">Q6</a><a class="qref" href="#q7">Q7</a></h3><p>The phone version of web W8. The server list is locked for people who aren't admins. Saving goes to the server, which cleans up this recording again (and the others, if ticked). The phone picks up the word for its next transcription. It doesn't transcribe anything again by itself (Q7).</p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ STATES ============ -->
+  <section id="states">
+    <div class="sec-hd">
+      <h2>States</h2>
+      <p class="muted">Clean-up states sit after SCR-2's pipeline (which ends at Synced). They show as a pill on the recording page header, on the phone's recording view, and in a banner above the transcript when you need to act. The raw transcript is always readable, whatever the clean-up state.</p>
+    </div>
+    <div class="app stage">
+      <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:14px; font-size:13px">
+        <span class="pill p-ok"><svg class="i s"><use href="#i-check"/></svg>Synced</span>→<span class="pill p-wait">Waiting to clean up</span>→<span class="pill p-run">Cleaning up 40%</span>→<span class="pill p-ok"><svg class="i s"><use href="#i-check"/></svg>Cleaned · Light</span>
+        <span style="width:18px"></span><span class="pill p-bad">Clean-up failed</span><span class="pill p-wait">Vocabulary changed</span><span class="pill p-wait">3 lines kept raw</span><span class="pill p-dev">Not cleaned up</span><span class="pill p-dev">Clean-up off</span>
+      </div>
+      <div class="states">
+        <div class="st"><b style="color:var(--ink)">S9 · Cleaning up</b>
+          <div class="tbanner tb-info"><svg class="i s"><use href="#i-refresh"/></svg><span><b>Cleaning up · part 2 of 5</b><br>Showing the raw text until it's done. About a minute.</span><span></span></div>
+          <span>Clean and Changes are greyed out. Long recordings go in parts so a small model's context is enough. The pill and the % update live.</span></div>
+        <div class="st"><b style="color:var(--ink)">S10 · Cleaned</b>
+          <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap"><span class="wseg"><span class="on">Clean</span><span>Changes</span><span>Raw</span></span><span class="pill p-ok"><svg class="i s"><use href="#i-check"/></svg>Cleaned · Light</span></div>
+          <span>The normal state, as in W6. No banner.</span></div>
+        <div class="st" style="border-color:var(--danger)"><b style="color:var(--danger)">S11 · Clean-up failed</b>
+          <div class="tbanner tb-bad"><svg class="i s"><use href="#i-alert"/></svg><span><b>Clean-up failed</b><br>The AI model didn't answer within 2 minutes. Tried 3 times.</span><span class="btn btn-sm" style="border:1px solid">Retry</span></div>
+          <span>The raw text shows. The reason is in words ("didn't answer", "rejected the key", "reply was empty"). An admin also sees a link to Settings › AI model.</span></div>
+        <div class="st"><b style="color:var(--ink)">S12 · Not set up on this server</b>
+          <div class="tbanner tb-quiet"><svg class="i s"><use href="#i-wand"/></svg><span><b>Clean-up isn't set up</b><br>An admin needs to add an AI model. Your vocabulary still helps the phone transcribe.</span><span></span></div>
+          <span>No Clean or Changes tab, only the raw text. Admins see "Set up an AI model" instead. Vocabulary pages still work, since the phone uses them.</span></div>
+        <div class="st"><b style="color:var(--ink)">S13 · Vocabulary changed since it was cleaned</b>
+          <div class="tbanner tb-wait"><svg class="i s"><use href="#i-book"/></svg><span><b>A new word could apply here</b><br>kubectl: the raw text has "cube control" twice.</span><span class="btn btn-sm" style="border:1px solid">Clean up again</span></div>
+          <span>Shown only when a new or changed heard-as form appears in this recording's raw text, so it isn't on every page after every edit (Q6).</span></div>
+        <div class="st"><b style="color:var(--ink)">S14 · Some lines kept raw</b>
+          <div class="tbanner tb-wait"><svg class="i s"><use href="#i-alert"/></svg><span><b>3 lines kept as heard</b><br>The model changed too much of them, so they show raw. See them in Changes.</span><span></span></div>
+          <span>The check that clean-up never changes meaning: a cleaned segment that keeps too few of its raw words is thrown away. Polished allows more change than Light.</span></div>
+        <div class="st"><b style="color:var(--ink)">S15 · Part of a long recording failed</b>
+          <div class="tbanner tb-bad"><svg class="i s"><use href="#i-alert"/></svg><span><b>Cleaned 4 of 5 parts</b><br>31:10–38:45 failed and shows raw.</span><span class="btn btn-sm" style="border:1px solid">Retry part</span></div>
+          <span>The parts that worked are kept. Only the failed part runs again.</span></div>
+        <div class="st"><b style="color:var(--ink)">S16 · Not cleaned up (you turned it off)</b>
+          <div class="tbanner tb-quiet"><svg class="i s"><use href="#i-wand"/></svg><span><b>Not cleaned up</b><br>Clean-up of new recordings is off in your settings.</span><span class="btn btn-g btn-sm">Clean up · Light ▾</span></div>
+          <span>Raw only, with a button that runs it once in the mode you pick (Q4).</span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ QUESTIONS ============ -->
+  <section id="questions">
+    <div class="sec-hd">
+      <h2>Open questions</h2>
+      <p class="muted"><b>Decided 5 Dec 2026:</b> Joel picked the recommended answer for Q1–Q10. They are recorded as SCR-4 D1–D10.</p>
+    </div>
+    <div class="qs">
+
+      <form class="q card" id="q1" data-lavish-question="Q1 default mode">
+        <h3>Q1 · Which clean-up mode is the default?</h3>
+        <p class="ctxl">Each person can change it in Settings › Clean-up, and per recording if Q9 says yes.</p>
+        <label class="opt"><input type="radio" name="a" value="Light" checked><span>Light<span class="rec">Recommended</span></span><small>Removes fillers and repeats and adds paragraphs, without rewording anyone.</small></label>
+        <label class="opt"><input type="radio" name="a" value="Verbatim"><span>Verbatim</span><small>Safest for interviews and quotes, but still full of "um" and "you know".</small></label>
+        <label class="opt"><input type="radio" name="a" value="Polished"><span>Polished</span><small>Reads best, and strays furthest from what was said.</small></label>
+        <p class="ctxl"><b>Why:</b> Light fixes most of what makes raw text hard to read and keeps everyone's own words.</p>
+        <textarea name="notes" placeholder="Notes (optional)"></textarea>
+        <button type="submit">Queue answer</button><span class="queued" hidden>Queued ✓</span>
+      </form>
+
+      <form class="q card" id="q2" data-lavish-question="Q2 first view">
+        <h3>Q2 · What does a recording open in?</h3>
+        <label class="opt"><input type="radio" name="a" value="Clean when there is one, Raw one click away, per-person setting" checked><span>Clean when there is one, with a per-person setting<span class="rec">Recommended</span></span><small>As in W6 and W11. Raw shows while clean-up runs or if it failed.</small></label>
+        <label class="opt"><input type="radio" name="a" value="Raw first, Clean one click away"><span>Raw first</span><small>Nothing the AI model wrote is shown unless you ask for it.</small></label>
+        <label class="opt"><input type="radio" name="a" value="Whatever you looked at last"><span>Whatever you looked at last</span><small>No setting. It can surprise you on a shared screen.</small></label>
+        <p class="ctxl"><b>Why:</b> the clean text is the point of the feature, and Raw and Changes are always there to check it.</p>
+        <textarea name="notes" placeholder="Notes (optional)"></textarea>
+        <button type="submit">Queue answer</button><span class="queued" hidden>Queued ✓</span>
+      </form>
+
+      <form class="q card" id="q3" data-lavish-question="Q3 search">
+        <h3>Q3 · What does search look in: clean, raw or both?</h3>
+        <p class="ctxl">Find in transcript on W2 now, and transcript search on the list when it comes.</p>
+        <label class="opt"><input type="radio" name="a" value="Both; show the hit in the view you're on" checked><span>Both, showing the hit in the view you're on<span class="rec">Recommended</span></span><small>"Halyard" finds the clean word, and "hal yard" still finds what was misheard.</small></label>
+        <label class="opt"><input type="radio" name="a" value="Clean only"><span>Clean only</span><small>Simpler. Misses words clean-up removed or changed.</small></label>
+        <label class="opt"><input type="radio" name="a" value="Raw only, as in v1"><span>Raw only, as in v1</span><small>Searching for "Halyard" fails where the phone heard "hal yard".</small></label>
+        <p class="ctxl"><b>Why:</b> the vocabulary only fixes the clean text, so searching both finds a word whichever way it was written.</p>
+        <textarea name="notes" placeholder="Notes (optional)"></textarea>
+        <button type="submit">Queue answer</button><span class="queued" hidden>Queued ✓</span>
+      </form>
+
+      <form class="q card" id="q4" data-lavish-question="Q4 when it runs">
+        <h3>Q4 · When does clean-up run?</h3>
+        <label class="opt"><input type="radio" name="a" value="Automatically after upload, with a per-person switch to turn it off" checked><span>After every upload, with a per-person switch<span class="rec">Recommended</span></span><small>As in W11 and P10. Off means a "Clean up" button on each recording (S16).</small></label>
+        <label class="opt"><input type="radio" name="a" value="Only when someone presses Clean up"><span>Only when you press "Clean up"</span><small>Fewest AI model calls. Most recordings never get cleaned.</small></label>
+        <label class="opt"><input type="radio" name="a" value="Always automatic, no switch"><span>Always, with no switch</span><small>One less setting. No way to keep text away from a cloud endpoint.</small></label>
+        <p class="ctxl"><b>Why:</b> clean by default is what people want, and the switch lets someone keep their text off a cloud endpoint.</p>
+        <textarea name="notes" placeholder="Notes (optional)"></textarea>
+        <button type="submit">Queue answer</button><span class="queued" hidden>Queued ✓</span>
+      </form>
+
+      <form class="q card" id="q5" data-lavish-question="Q5 precedence">
+        <h3>Q5 · Your vocabulary and the server's: who edits which, and who wins?</h3>
+        <label class="opt"><input type="radio" name="a" value="Both apply; yours wins on a clash for your recordings; only admins edit the server list" checked><span>Both apply, yours wins on a clash, admins edit the server list<span class="rec">Recommended</span></span><small>Shown as "Overrides server" in W9.</small></label>
+        <label class="opt"><input type="radio" name="a" value="Both apply; the server list wins on a clash"><span>The server list wins on a clash</span><small>A company glossary is enforced. Your own fixes can be ignored.</small></label>
+        <label class="opt"><input type="radio" name="a" value="Anyone can suggest server words, an admin approves"><span>Anyone suggests server words, an admin approves</span><small>Grows the shared list faster. Needs a review queue.</small></label>
+        <p class="ctxl"><b>Why:</b> recordings are private to their owner (SCR-2 D18), so their own words should decide how their text reads.</p>
+        <textarea name="notes" placeholder="Notes (optional)"></textarea>
+        <button type="submit">Queue answer</button><span class="queued" hidden>Queued ✓</span>
+      </form>
+
+      <form class="q card" id="q6" data-lavish-question="Q6 rerun after vocabulary change">
+        <h3>Q6 · After a vocabulary change, what happens to recordings already cleaned?</h3>
+        <label class="opt"><input type="radio" name="a" value="Offer to clean up again the recordings whose raw text has the heard-as form; nothing runs on its own" checked><span>Offer it, only for recordings whose raw text has the heard-as form<span class="rec">Recommended</span></span><small>The tick boxes in W8 and P13, the banner in S13, and a count after a CSV import.</small></label>
+        <label class="opt"><input type="radio" name="a" value="Clean up all affected recordings automatically"><span>Clean up every affected recording on its own</span><small>Always up to date. A big CSV import could mean hundreds of AI model calls.</small></label>
+        <label class="opt"><input type="radio" name="a" value="Nothing; only new recordings use it"><span>Nothing: only new recordings use it</span><small>Simplest. Old recordings keep the wrong spellings.</small></label>
+        <p class="ctxl"><b>Why:</b> searching raw text for heard-as forms is cheap, and it keeps AI model calls to the recordings a word actually changes.</p>
+        <textarea name="notes" placeholder="Notes (optional)"></textarea>
+        <button type="submit">Queue answer</button><span class="queued" hidden>Queued ✓</span>
+      </form>
+
+      <form class="q card" id="q7" data-lavish-question="Q7 phone sync and re-transcribe">
+        <h3>Q7 · How does the phone use the vocabulary, and does it transcribe old recordings again?</h3>
+        <label class="opt"><input type="radio" name="a" value="Phone syncs the merged list and gives the write-as words to Parakeet as hotwords for new transcriptions only; Transcribe again stays manual" checked><span>Sync the merged list and use it as hotwords for new transcriptions only<span class="rec">Recommended</span></span><small>"Transcribe again" (P4's ⋯ menu) stays a manual choice. Heard-as pairs are fixed by clean-up.</small></label>
+        <label class="opt"><input type="radio" name="a" value="Also re-transcribe recordings still on the phone that aren't uploaded yet"><span>Also transcribe again anything not yet uploaded</span><small>Helps a backlog. Costs battery and conflicts with D12's battery rule.</small></label>
+        <label class="opt"><input type="radio" name="a" value="No phone hints in SCR-4; clean-up only"><span>No hints on the phone in SCR-4</span><small>Smaller. Depends less on the D17 engine's hotword support.</small></label>
+        <p class="ctxl"><b>Why:</b> hotwords help at the source, and transcribing an hour of audio again is too costly to happen silently.</p>
+        <textarea name="notes" placeholder="Notes (optional)"></textarea>
+        <button type="submit">Queue answer</button><span class="queued" hidden>Queued ✓</span>
+      </form>
+
+      <form class="q card" id="q8" data-lavish-question="Q8 hand edits">
+        <h3>Q8 · Can people edit the clean text by hand?</h3>
+        <label class="opt"><input type="radio" name="a" value="Not in SCR-4; fix words through the vocabulary and clean up again" checked><span>Not in SCR-4: use the vocabulary and clean up again<span class="rec">Recommended</span></span><small>As in W8 and P13. The fix also helps every later recording.</small></label>
+        <label class="opt"><input type="radio" name="a" value="Yes, per paragraph; a re-run asks before overwriting edits"><span>Yes, per paragraph</span><small>A re-run asks before it overwrites your edits. Edits have to keep their timestamps.</small></label>
+        <label class="opt"><input type="radio" name="a" value="Yes, and edits are offered as vocabulary words"><span>Yes, and edits suggest vocabulary words</span><small>The most useful, and the most to build.</small></label>
+        <p class="ctxl"><b>Why:</b> hand edits clash with re-runs and segment timestamps. Editing deserves its own feature, as SCR-3 does for summaries.</p>
+        <textarea name="notes" placeholder="Notes (optional)"></textarea>
+        <button type="submit">Queue answer</button><span class="queued" hidden>Queued ✓</span>
+      </form>
+
+      <form class="q card" id="q9" data-lavish-question="Q9 per-recording mode">
+        <h3>Q9 · Can one recording use a different mode from your default?</h3>
+        <label class="opt"><input type="radio" name="a" value="Yes, the mode menu on the recording runs clean-up again for that one" checked><span>Yes: the mode menu runs it again for that recording<span class="rec">Recommended</span></span><small>As in W7. One clean version is kept at a time.</small></label>
+        <label class="opt"><input type="radio" name="a" value="No, one mode per person"><span>No, one mode per person</span><small>Simpler. An interview you want verbatim needs a settings change.</small></label>
+        <label class="opt"><input type="radio" name="a" value="Keep all three versions and switch instantly"><span>Keep all three and switch instantly</span><small>No waiting, three times the AI model calls and storage.</small></label>
+        <p class="ctxl"><b>Why:</b> a lecture and an interview need different modes, and keeping one version keeps storage and calls down.</p>
+        <textarea name="notes" placeholder="Notes (optional)"></textarea>
+        <button type="submit">Queue answer</button><span class="queued" hidden>Queued ✓</span>
+      </form>
+
+      <form class="q card" id="q10" data-lavish-question="Q10 where it runs">
+        <h3>Q10 · Where does clean-up run?</h3>
+        <label class="opt"><input type="radio" name="a" value="On the server only, with the server's AI model" checked><span>On the server only, with its AI model<span class="rec">Recommended</span></span><small>SCR-3 D1's endpoint. SCR-6 later picks a model per task.</small></label>
+        <label class="opt"><input type="radio" name="a" value="Server, plus an on-device model on the phone when the server has none"><span>The server, or a small model on the phone when the server has none</span><small>Works without an AI model, but adds a second engine and a big download to a phone that's already busy with speech to text.</small></label>
+        <label class="opt"><input type="radio" name="a" value="Phone only"><span>On the phone only</span><small>Text never leaves the phone before upload. Small models clean worse and drain the battery.</small></label>
+        <p class="ctxl"><b>Why:</b> one place to run it, one place to configure it, and the phone's battery goes to transcription.</p>
+        <textarea name="notes" placeholder="Notes (optional)"></textarea>
+        <button type="submit">Queue answer</button><span class="queued" hidden>Queued ✓</span>
+      </form>
+    </div>
+
+    <div class="sendall" style="margin-top:16px">
+      <button type="button" id="queueAll">Queue all answers</button>
+      <button type="button" class="alt" id="copyAll">Copy all answers as text</button>
+      <span data-lavish-copy-all-status role="status" aria-live="polite" class="sm muted"></span>
+    </div>
+  </section>
+</main>
+
+<script>
+// theme
+const setDark = on => {
+  document.body.classList.toggle('dark', on);
+  for (const r of document.querySelectorAll('input[name=theme]')) r.checked = (r.value === 'dark') === on;
+};
+for (const r of document.querySelectorAll('input[name=theme]')) {
+  r.addEventListener('change', () => setDark(r.value === 'dark' && r.checked));
+}
+if (location.hash === '#dark') setDark(true);
+
+// waveforms
+for (const wf of document.querySelectorAll('svg.wform')) {
+  let s = '';
+  const px = 12.58 / 47.52 * 600;
+  for (let x = 0; x < 600; x += 4) {
+    const h = 6 + Math.abs(Math.sin(x*0.07) * Math.cos(x*0.013) * 26) + (x % 12 === 0 ? 4 : 0);
+    s += `<rect x="${x}" y="${20 - h/2}" width="2.4" height="${h}" rx="1.2" fill="${x < px ? 'var(--ink)' : 'var(--edge-strong)'}"/>`;
+  }
+  wf.innerHTML = s;
+}
+
+// transcript data: raw segments from the phone, clean segments from the server.
+// {Write|heard as} marks a vocabulary fix.
+const vocabFrom = { 'Halyard': 'the server vocabulary', 'MinIO': 'your vocabulary', 'Priya': 'your vocabulary', 'Postgres': 'the server vocabulary', 'S3': 'the server vocabulary' };
+const segs = [
+  ['00:12:04', 0, "um so so the main thing this week is uh the blob store for hal yard", "The main thing this week is the blob store for {Halyard|hal yard}."],
+  ['00:12:11', 0, "we we said last time we'd try min io locally and and see if it holds up", "We said last time we'd try {MinIO|min io} locally and see if it holds up."],
+  ['00:12:19', 0, "yeah i ran it on my laptop for three days and um no problems with with uploads", "Yeah, I ran it on my laptop for three days. No problems with uploads."],
+  ['00:12:27', 1, "but uh the thing is pria raised that post gress and the blobs could drift", "But the thing is, {Priya|pria} raised that {Postgres|post gress} and the blobs could drift."],
+  ['00:12:35', 1, "right so if a row gets written and the the blob upload fails you know you get an orphan", "Right. So if a row gets written and the blob upload fails, you get an orphan."],
+  ['00:12:43', 1, "so i think we we write the blob first then the row and a nightly job cleans up orphans", "So I think we write the blob first, then the row, and a nightly job cleans up orphans."],
+  ['00:12:52', 2, "okay and for company installs we just point it at s three instead", "OK. And for company installs, we just point it at {S3|s three} instead?"],
+  ['00:12:58', 2, "yeah same interface um the s three adapter is like forty lines", "Yeah, same interface. The {S3|s three} adapter is about 40 lines."],
+  ['00:13:06', 2, "can you write that up as an a d r before friday", "Can you write that up as an ADR before Friday?"],
+  ['00:13:10', 2, "sure i'll i'll put it in the hal yard repo", "Sure, I'll put it in the {Halyard|hal yard} repo."],
+  ['00:13:16', 3, "and um can someone fix the cube control config on the build box it's it's still pointing at the old cluster", "And can someone fix the cube control config on the build box? It's still pointing at the old cluster."],
+  ['00:13:25', 3, "i'll do it after this", "I'll do it after this."],
+];
+const norm = w => w.toLowerCase().replace(/[^a-z0-9']/g, '');
+const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+function cleanTokens(str) {
+  const out = [], re = /\{([^|}]+)\|([^}]+)\}(\S*)|(\S+)/g; let m;
+  while ((m = re.exec(str))) {
+    if (m[1]) out.push({ text: m[1] + m[3], write: m[1], punct: m[3], norm: m[2], vocab: true });
+    else out.push({ text: m[4], norm: norm(m[4]) });
+  }
+  return out;
+}
+function rawTokens(str, heard) {
+  const w = str.split(' '), out = [];
+  for (let i = 0; i < w.length; i++) {
+    const h = heard.find(p => w.slice(i, i + p.split(' ').length).join(' ') === p);
+    if (h) { out.push({ text: h, norm: h }); i += h.split(' ').length - 1; }
+    else out.push({ text: w[i], norm: norm(w[i]) });
+  }
+  return out;
+}
+function diff(a, b) { // LCS on norm, a = raw, b = clean
+  const n = a.length, m = b.length, L = Array.from({ length: n + 1 }, () => new Array(m + 1).fill(0));
+  for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--)
+    L[i][j] = a[i].norm === b[j].norm ? L[i+1][j+1] + 1 : Math.max(L[i+1][j], L[i][j+1]);
+  const ops = []; let i = 0, j = 0;
+  while (i < n || j < m) {
+    if (i < n && j < m && a[i].norm === b[j].norm) { ops.push(['eq', a[i], b[j]]); i++; j++; }
+    else if (i < n && (j >= m || L[i+1][j] >= L[i][j+1])) { ops.push(['del', a[i], null]); i++; }
+    else { ops.push(['ins', null, b[j]]); j++; }
+  }
+  return ops;
+}
+const vh = t => `<span class="vh" title="Heard as “${esc(t.norm)}” · fixed by ${vocabFrom[t.write]}">${esc(t.write)}</span>${esc(t.punct)}`;
+const stats = { removed: 0, added: 0, vocab: 0 };
+const model = segs.map(([ts, p, raw, clean]) => {
+  const ct = cleanTokens(clean), heard = ct.filter(t => t.vocab).map(t => t.norm);
+  const rt = rawTokens(raw, heard), ops = diff(rt, ct);
+  const cleanHtml = ct.map(t => t.vocab ? vh(t) : esc(t.text)).join(' ');
+  const parts = []; let k = 0;
+  while (k < ops.length) {
+    const kind = ops[k][0];
+    if (kind === 'eq') { const t = ops[k][2]; parts.push(t.vocab ? `<span class="del">${esc(ops[k][1].text)}</span> ${vh(t)}<span class="vtag">VOCAB</span>` : esc(t.text)); if (t.vocab) stats.vocab++; k++; continue; }
+    const run = []; while (k < ops.length && ops[k][0] === kind) { run.push(kind === 'del' ? ops[k][1].text : ops[k][2].text); k++; }
+    if (kind === 'del') stats.removed += run.length; else stats.added += run.length;
+    parts.push(kind === 'del' ? `<span class="del">${esc(run.join(' '))}</span>` : `<span class="ins">${esc(run.join(' '))}</span>`);
+  }
+  return { ts, p, raw, cleanHtml, changesHtml: parts.join(' ') };
+});
+const toSec = t => t.split(':').reduce((a, b) => a*60 + +b, 0);
+const fmt = s => [Math.floor(s/3600), Math.floor(s/60)%60, s%60].map(n => String(n).padStart(2,'0')).join(':');
+
+function render(box) {
+  const view = box.dataset.view, cur = +box.dataset.cur, from = +(box.dataset.from || 0);
+  const body = box.querySelector('.txbody'); let html = '';
+  const [selSeg, selText] = (box.dataset.select || '').split('|');
+  const segHtml = (s, i) => {
+    let h = view === 'changes' ? s.changesHtml : s.cleanHtml;
+    if (selText && +selSeg === i) h = h.replace(selText, `<span class="selx" data-target>${selText}</span>`);
+    return h;
+  };
+  if (view === 'raw') {
+    model.forEach((s, i) => { if (i < from) return; html += `<div class="wseg-l${i === cur ? ' cur' : ''}" data-i="${i}"><span class="ts">${s.ts}</span><span>${esc(s.raw)}</span></div>`; });
+  } else {
+    const paras = [];
+    model.forEach((s, i) => { if (i < from) return; (paras[s.p] ||= []).push(i); });
+    paras.filter(Boolean).forEach(ids => {
+      const isCur = ids.includes(cur);
+      html += `<div class="para${isCur ? ' cur' : ''}"><span class="ts">${model[ids[0]].ts}</span><span>` +
+        ids.map(i => `<span class="sg${i === cur ? ' cur' : ''}" data-i="${i}">${segHtml(model[i], i)}</span>`).join(' ') + `</span></div>`;
+    });
+  }
+  body.innerHTML = html;
+  const sum = box.querySelector('[data-summary]');
+  if (sum) sum.innerHTML = `<b>This part:</b> ${stats.removed} words removed, ${stats.added} added or reworded, ${stats.vocab} vocabulary fixes`;
+}
+function place(box, pop, target, where) {
+  const b = box.getBoundingClientRect(), t = target.getBoundingClientRect(), p = pop.getBoundingClientRect();
+  let left = t.left - b.left, top;
+  if (where === 'above') top = t.top - b.top - p.height - 8; else top = t.bottom - b.top + 6;
+  left = Math.max(8, Math.min(left, b.width - p.width - 8));
+  pop.style.left = left + 'px'; pop.style.top = top + 'px';
+}
+for (const box of document.querySelectorAll('.wtx[data-tx]')) {
+  render(box);
+  if (box.dataset.tx === 'w6') {
+    const tm = box.closest('.app').querySelector('.tm');
+    box.querySelectorAll('.wseg span[data-view]').forEach(tab => tab.addEventListener('click', () => {
+      box.dataset.view = tab.dataset.view;
+      box.querySelectorAll('.wseg span[data-view]').forEach(t => t.classList.toggle('on', t === tab));
+      render(box);
+    }));
+    box.addEventListener('click', e => {
+      const el = e.target.closest('[data-i]'); if (!el) return;
+      box.dataset.cur = el.dataset.i; render(box);
+      tm.textContent = fmt(toSec(model[+el.dataset.i].ts)) + ' / 00:47:31';
+    });
+  }
+}
+function layoutPops() {
+  for (const box of document.querySelectorAll('.wtx[data-tx]')) {
+    const menu = box.querySelector('[data-pop=menu]');
+    if (menu) place(box, menu, box.querySelector('[data-anchor=menu]'), 'below');
+    const sel = box.querySelector('[data-pop=sel]'), tgt = box.querySelector('[data-target]');
+    if (sel && tgt) place(box, sel, tgt, 'below');
+  }
+  for (const tx of document.querySelectorAll('[data-callout]')) {
+    place(tx, tx.querySelector('[data-callout-pop]'), tx.querySelector('[data-target]'), 'above');
+  }
+}
+layoutPops();
+window.addEventListener('resize', layoutPops);
+
+// questions
+function answerOf(form) {
+  const fd = new FormData(form);
+  return { choice: fd.get('a'), notes: (fd.get('notes') || '').trim() };
+}
+function queueForm(form) {
+  const key = form.getAttribute('data-lavish-question');
+  const title = form.querySelector('h3').textContent;
+  const { choice, notes } = answerOf(form);
+  if (!choice && !notes) return false;
+  const text = `${title} → ${choice || '(no pick)'}${notes ? ' | notes: ' + notes : ''}`;
+  if (window.lavish?.queuePrompt) {
+    window.lavish.queuePrompt(`SCR-4 mockups. ${text}`, { tag: 'choice', text, element: form, queueKey: key, data: { question: key, answer: choice || null, notes } });
+  }
+  const q = form.querySelector('.queued'); if (q) q.hidden = false;
+  return true;
+}
+for (const f of document.querySelectorAll('form.q')) {
+  f.addEventListener('submit', e => { e.preventDefault(); queueForm(f); });
+  f.addEventListener('change', () => { const q = f.querySelector('.queued'); if (q) q.hidden = true; });
+}
+document.getElementById('queueAll').addEventListener('click', () => {
+  document.querySelectorAll('form.q').forEach(queueForm);
+});
+document.getElementById('copyAll').addEventListener('click', async (e) => {
+  const out = [...document.querySelectorAll('form.q')].map(f => {
+    const { choice, notes } = answerOf(f);
+    return `${f.querySelector('h3').textContent}\n  ${choice || '(no pick)'}${notes ? '\n  notes: ' + notes : ''}`;
+  }).join('\n');
+  const status = e.target.parentElement.querySelector('[data-lavish-copy-all-status]');
+  try { await navigator.clipboard.writeText('SCR-4 mockups.\n' + out); status.textContent = 'Copied. Paste it into the chat.'; }
+  catch { status.textContent = 'Copy failed; select the text manually.'; }
+});
+</script>
+</body>
+</html>
