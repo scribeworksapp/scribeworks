@@ -25,13 +25,18 @@ export function createExpoFilePorts(): FilePorts {
       return asset ? { uri: asset.uri, name: asset.name, mimeType: asset.mimeType } : null;
     },
     copyIntoStorage: async (picked) => {
+      const source = new File(picked.uri);
+      // The source's own time, read before copying: the copy's time would be the moment of import.
+      // A content:// source may not report one; then the file source falls back as it does for null.
+      let modifiedAtMs: number | null;
+      try {
+        modifiedAtMs = source.modificationTime ?? null;
+      } catch {
+        modifiedAtMs = null;
+      }
       const target = new File(importsDirectory(), `${randomUUID()}-${picked.name}`);
-      new File(picked.uri).copy(target);
-      return {
-        uri: target.uri,
-        size: target.size,
-        modifiedAtMs: target.modificationTime ?? null,
-      };
+      source.copy(target);
+      return { uri: target.uri, size: target.size, modifiedAtMs };
     },
     readHead: async (uri, length) => {
       const handle = new File(uri).open(FileMode.ReadOnly);
