@@ -14,6 +14,7 @@ export default function RootLayout() {
         <Stack>
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
           <Stack.Screen name="sign-in" />
+          <Stack.Screen name="signed-in" options={{ headerShown: false }} />
           <Stack.Screen name="record" />
           <Stack.Screen name="shared" />
           <Stack.Screen name="recording/[id]" />
