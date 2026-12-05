@@ -190,14 +190,28 @@ describe('sign-in', () => {
 
     await waitFor(() =>
       expect(FinishingSteps).toHaveBeenLastCalledWith(
-        { server: 'done', signedIn: 'done', phoneKey: 'running', ready: 'waiting' },
+        {
+          server: 'done',
+          signedIn: 'done',
+          phoneKey: 'running',
+          ready: 'waiting',
+          host: 'scribe.example',
+        },
         undefined,
       ),
     );
     finish(new Response(JSON.stringify(golden), { status: 201 }));
     await waitFor(() =>
       expect(FinishingSteps).toHaveBeenLastCalledWith(
-        { server: 'done', signedIn: 'done', phoneKey: 'done', ready: 'done' },
+        {
+          server: 'done',
+          signedIn: 'done',
+          phoneKey: 'done',
+          ready: 'done',
+          host: 'scribe.example',
+          name: 'Sam',
+          email: 'sam@example.com',
+        },
         undefined,
       ),
     );

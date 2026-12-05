@@ -25,7 +25,7 @@ import {
 } from '../../signIn/handoff';
 import { useServices } from '../../services/ServicesProvider';
 import { fonts, useTheme } from '../../theme';
-import { FinishingSteps, type StepState } from './FinishingSteps';
+import { FinishingSteps, type FinishingDetails, type StepState } from './FinishingSteps';
 import { screenTestIds } from '../screenTestIds';
 import { deviceName, randomBytes, sha256Base64 } from './handoffDevice';
 import { signInTestIds } from './testIds';
@@ -67,7 +67,7 @@ export function SignInScreen() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<Failure | null>(null);
   const [cancelled, setCancelled] = useState(false);
-  const [steps, setSteps] = useState<Steps | null>(null);
+  const [steps, setSteps] = useState<(Steps & FinishingDetails) | null>(null);
   const [pending, setPending] = useState(false);
   const { notice } = useLocalSearchParams<{ notice?: string }>();
   const origin = normaliseOrigin(typed);
@@ -101,9 +101,23 @@ export function SignInScreen() {
       if (redirect.kind === 'foreign') return fail(wrongServer(server));
       if (redirect.kind === 'incomplete') return fail(GENERIC_ERROR);
 
-      setSteps({ server: 'done', signedIn: 'done', phoneKey: 'running', ready: 'waiting' });
+      setSteps({
+        server: 'done',
+        signedIn: 'done',
+        phoneKey: 'running',
+        ready: 'waiting',
+        host: hostOf(server),
+      });
       const stored = await exchangeCode(fetch, server, redirect.code, verifier);
-      setSteps({ server: 'done', signedIn: 'done', phoneKey: 'done', ready: 'done' });
+      setSteps({
+        server: 'done',
+        signedIn: 'done',
+        phoneKey: 'done',
+        ready: 'done',
+        host: hostOf(server),
+        name: stored.me.name ?? undefined,
+        email: stored.me.email ?? undefined,
+      });
       setPending(stored.me.state === 'pending');
       await session.set(stored);
     } catch (failure) {
