@@ -4,6 +4,7 @@ using Agoda.IoC.NetCore;
 using Microsoft.EntityFrameworkCore;
 using ScribeWorks.WebApi;
 using ScribeWorks.WebApi.Data;
+using ScribeWorks.WebApi.Features.Summaries.Llm;
 using ScribeWorks.WebApi.Infrastructure.Identity;
 using Serilog;
 
@@ -38,6 +39,7 @@ builder.Services.AddDbContext<AppDbContext>((provider, options) =>
     options.UseSqlite($"Data Source={dbPath}");
 });
 builder.Services.AddScribeWorksAuth();
+builder.Services.AddScribeWorksLlm();
 builder.Services.AutoWireAssembly([ApiMarker.Assembly], isMockMode: false);
 // Framework registration: the AGENTS.md "no services.Add* in Program.cs" rule is
 // about our own types. Tests swap in a FakeTimeProvider.

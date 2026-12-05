@@ -20,6 +20,12 @@ services:
       # http://seq:5341 on arrnet.
       - SCRIBEWORKS_SEQ_URL=${SCRIBEWORKS_SEQ_URL:-}
       - SCRIBEWORKS_SEQ_API_KEY=${SCRIBEWORKS_SEQ_API_KEY:-}
+      # The language model for summaries: one OpenAI-compatible endpoint (OpenRouter, OpenAI, Ollama, llama.cpp). Empty means
+      # an admin sets it in Settings. Any of these that is set wins over Settings and locks that field there (SCR-3 D12).
+      - SCRIBEWORKS_LLM_BASE_URL=${SCRIBEWORKS_LLM_BASE_URL:-}
+      - SCRIBEWORKS_LLM_API_KEY=${SCRIBEWORKS_LLM_API_KEY:-}
+      - SCRIBEWORKS_LLM_MODEL=${SCRIBEWORKS_LLM_MODEL:-}
+      - SCRIBEWORKS_LLM_CONTEXT_TOKENS=${SCRIBEWORKS_LLM_CONTEXT_TOKENS:-}
     volumes:
       # Named volume: stays on the WSL2 ext4 disk. Never switch this to a bind
       # mount on a NAS/Windows path — SQLite corrupts over 9p/SMB under lock
