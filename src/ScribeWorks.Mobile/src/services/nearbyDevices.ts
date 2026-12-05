@@ -1,7 +1,7 @@
 import type { NearbyDevicesStore } from '../core/devices/NearbyDevicesStore';
-import { createFakeNearbyDevicesStore } from '../core/devices/fakeNearbyDevicesStore';
+import { getPlaudDeviceStore } from './deviceSources';
 
-// TODO: replace with the store fed by background device scans; it is empty until then
+// The Plaud recorders in range, with their copy progress.
 export function createNearbyDevices(): NearbyDevicesStore {
-  return createFakeNearbyDevicesStore();
+  return getPlaudDeviceStore().nearby;
 }

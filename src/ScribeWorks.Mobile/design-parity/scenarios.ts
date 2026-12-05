@@ -1,0 +1,356 @@
+// One scenario per phone screen: the C6 core fakes seeded with what design/scr-2-v1/scr-2-v1-mockups.html shows.
+import { createElement } from 'react';
+import type { Services } from '../src/services/Services';
+import type { NearbyDevice } from '../src/core/devices/NearbyDevicesStore';
+import { createFakeNearbyDevicesStore } from '../src/core/devices/fakeNearbyDevicesStore';
+import type {
+  DeviceSource,
+  DeviceSourcesRegistry,
+  DiscoveredDevice,
+} from '../src/core/sources/DeviceSource';
+import {
+  createFakeDeviceDiscovery,
+  createFakeDeviceSources,
+} from '../src/core/sources/fakeDeviceSources';
+import { createMemoryRepo } from '../src/core/recordings/memoryRepo';
+import type { NewRecording } from '../src/core/recordings/RecordingsRepo';
+import type { PipelineStage } from '../src/core/recordings/types';
+import { createFakeSessionStore } from '../src/core/session/fakeSessionStore';
+import { PlaudConnectScreen } from '../src/screens/plaud/PlaudConnectScreen';
+import { PlaudDeviceScreen } from '../src/screens/plaud/PlaudDeviceScreen';
+import { RecordingScreen } from '../src/screens/recording/RecordingScreen';
+import { RecordScreen } from '../src/screens/record/RecordScreen';
+import { RecordingsScreen } from '../src/screens/home/RecordingsScreen';
+import { SettingsScreen } from '../src/screens/settings/SettingsScreen';
+import { SharedScreen } from '../src/screens/shared/SharedScreen';
+import { SignInScreen } from '../src/screens/signIn/SignInScreen';
+import { SourcesScreen } from '../src/screens/sources/SourcesScreen';
+import { harness, touch } from './harnessState';
+import type { screenNames } from './screenNames';
+
+export interface Scenario {
+  Screen: () => React.JSX.Element | null;
+  // Seeds the fakes; the returned overrides go to ServicesProvider.
+  seed?: () => Promise<Partial<Services>>;
+  // Runs once the screen is mounted (drives the recorder meter, for example).
+  after?: () => Promise<void>;
+}
+
+const mockupsDay = '2026-12-05';
+const row = (
+  title: string,
+  sourceKind: NewRecording['sourceKind'],
+  sourceName: string,
+  recordedAt: string,
+  durationMs: number,
+  externalId: string,
+): NewRecording => ({
+  title,
+  sourceKind,
+  sourceName,
+  recordedAt,
+  durationMs,
+  externalId,
+  audioUri: null,
+  mimeType: 'audio/mp4',
+});
+
+async function seedHome(): Promise<Partial<Services>> {
+  let n = 0;
+  const repo = createMemoryRepo({
+    now: () => `${mockupsDay}T10:48:00+07:00`,
+    newId: () => `rec-${++n}`,
+  });
+  const put = async (
+    input: NewRecording,
+    stage: PipelineStage,
+    extra: { progress?: number; error?: { stage: string; message: string } } = {},
+  ) => {
+    const { recording } = await repo.add(input);
+    await repo.update(recording.id, { stage, ...extra });
+  };
+  await put(
+    row(
+      'Design review: onboarding',
+      'plaud',
+      'Plaud',
+      `${mockupsDay}T10:02:00+07:00`,
+      2538000,
+      'a',
+    ),
+    'transcribing',
+    { progress: 0.63 },
+  );
+  await put(
+    row(
+      'Voice note: contractor list',
+      'mic',
+      'Phone mic',
+      `${mockupsDay}T08:41:00+07:00`,
+      192000,
+      'b',
+    ),
+    'uploading',
+  );
+  await put(
+    row('Plaud · 5 Dec 07:15', 'plaud', 'Plaud', `${mockupsDay}T07:15:00+07:00`, 1084000, 'c'),
+    'queued',
+  );
+  await put(
+    row('Call with the builder', 'file', 'WhatsApp', '2026-12-02T12:44:00+07:00', 764000, 'd'),
+    'failed',
+    { error: { stage: 'upload', message: 'Server unreachable' } },
+  );
+  await put(
+    row(
+      'Candidate interview, backend',
+      'plaud',
+      'Plaud',
+      '2026-12-03T09:00:00+07:00',
+      3520000,
+      'e',
+    ),
+    'uploaded',
+  );
+  await put(
+    row(
+      'Lecture 6: Consensus and Raft',
+      'file',
+      'Files',
+      '2026-12-02T09:00:00+07:00',
+      4865000,
+      'f',
+    ),
+    'uploaded',
+  );
+  const device: NearbyDevice = {
+    sourceKind: 'plaud',
+    id: 'p1',
+    name: 'Plaud NOTE',
+    batteryPct: 64,
+    newCount: 3,
+    state: 'copying',
+    progress: 0.33,
+  };
+  return { repo, nearbyDevices: createFakeNearbyDevicesStore([device]) };
+}
+
+const transcript: [number, string][] = [
+  [684, 'The numbers from last week say about a third never finish the second screen.'],
+  [692, "I think it's the permissions prompt. We ask for the microphone before we've said why."],
+  [707, 'Could we move it to when they first press record?'],
+  [712, 'Yes, and show one line of why above the button.'],
+  [721, 'What about people who only import files? They never need the mic.'],
+  [728, "Then they never see the prompt at all. That's the point."],
+  [735, 'Fine. Second thing: the empty state on the web still says Notes.'],
+  [742, "That's left over from the template. It should say Recordings."],
+];
+
+async function seedRecording(): Promise<Partial<Services>> {
+  const repo = createMemoryRepo({ newId: () => 'r1' });
+  const { recording } = await repo.add({
+    ...row(
+      'Design review: onboarding',
+      'plaud',
+      'Plaud NOTE',
+      `${mockupsDay}T10:02:00+07:00`,
+      2538000,
+      'a',
+    ),
+    audioUri: 'file:///harness/a.m4a',
+  });
+  await repo.update(recording.id, { stage: 'uploaded', words: 4210, language: 'en' });
+  await repo.appendSegments(
+    recording.id,
+    transcript.map(([start, text], i) => ({
+      startMs: start * 1000,
+      endMs: (transcript[i + 1]?.[0] ?? start + 8) * 1000,
+      text,
+    })),
+  );
+  harness.params = { id: recording.id };
+  harness.player = { playing: true, currentTime: 707 };
+  return { repo };
+}
+
+async function seedSignedIn(): Promise<Partial<Services>> {
+  const session = createFakeSessionStore({
+    serverUrl: 'https://scribe.example.com',
+    secret: 'swd_harness',
+    deviceId: 'd1',
+    me: {
+      signedIn: true,
+      name: 'Joel Dickson',
+      email: 'joel@example.com',
+      photoUrl: null,
+      state: 'approved',
+      isAdmin: false,
+    },
+  });
+  return { session };
+}
+
+// The record screen counts from its own clock; the scenario moves this one to the mock-up's 12:47.
+let recordClock = 0;
+const recordNow = () => recordClock;
+
+async function driveMeter(): Promise<void> {
+  recordClock = 0;
+  const frame = () => new Promise((resolve) => setTimeout(resolve, 30));
+  const press = document.querySelector<HTMLElement>('[aria-label="Record"]');
+  press?.click();
+  await frame();
+  harness.recorder.isRecording = true;
+  for (let i = 0; i < 25; i++) {
+    harness.recorder.durationMillis = 767000 - (25 - i) * 100;
+    harness.recorder.metering = -60 + 45 * Math.abs(Math.sin(i / 3)) * (0.6 + 0.4 * Math.cos(i));
+    touch();
+    await frame();
+  }
+  harness.recorder.durationMillis = 767000;
+  recordClock = 767000;
+  touch();
+  // One tick of the screen's clock (250 ms) shows the new time.
+  await new Promise((resolve) => setTimeout(resolve, 400));
+}
+
+const plaudNote: DiscoveredDevice = {
+  sourceKind: 'plaud',
+  id: 'p1',
+  name: 'Plaud NOTE',
+  protocolVersion: 20,
+  serial: '8810B30280253374',
+  firmware: '1.7',
+};
+
+// P5 lists the paired recorder under Connected, as the mock-up does.
+async function seedPairedDevice(): Promise<Partial<Services>> {
+  const deviceSources = createFakeDeviceSources();
+  deviceSources.add(plaudNote);
+  return { deviceSources };
+}
+
+async function seedConnect(): Promise<Partial<Services>> {
+  return { deviceDiscovery: createFakeDeviceDiscovery([plaudNote]) };
+}
+
+// P1 shows the mock-up's sample server typed in, so the button is at full strength.
+async function typeServer(): Promise<void> {
+  const input = document.querySelector<HTMLInputElement>('[data-testid="sign-in-server-input"]');
+  if (!input) return;
+  const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!;
+  setValue.call(input, 'scribe.example.com');
+  input.dispatchEvent(new Event('input', { bubbles: true }));
+  await new Promise((resolve) => setTimeout(resolve, 30));
+}
+
+// P7 shows the device already picked: the steps below "Find it" only exist once a device is chosen.
+async function pickFoundDevice(): Promise<void> {
+  const frame = () => new Promise((resolve) => setTimeout(resolve, 30));
+  await frame();
+  document.querySelector<HTMLElement>('[data-testid="found-p1"]')?.click();
+  await frame();
+}
+
+// Opens P2's search and types a query.
+async function searchForCall(): Promise<void> {
+  const frame = () => new Promise((resolve) => setTimeout(resolve, 30));
+  await frame();
+  document.querySelector<HTMLElement>('[data-testid="search-open"]')?.click();
+  await frame();
+  const input = document.querySelector<HTMLInputElement>('[data-testid="search-input"]');
+  if (!input) return;
+  const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!;
+  setValue.call(input, 'call');
+  input.dispatchEvent(new Event('input', { bubbles: true }));
+  await frame();
+}
+
+const item = (
+  externalId: string,
+  recordedAt: string,
+  durationMs: number,
+  mb: number,
+  copied = false,
+) => ({
+  externalId,
+  recordedAt,
+  durationMs,
+  sizeBytes: mb * 1_000_000,
+  copied,
+});
+
+async function seedDevice(): Promise<Partial<Services>> {
+  const real = createFakeDeviceSources();
+  const base = real.add(plaudNote);
+  await base.unlock({ email: 'joel@example.com', password: 'x' });
+  const patched: DeviceSource = {
+    ...base,
+    info: async () => ({ batteryPct: 64, storageUsedPct: 18, firmware: '1.7' }),
+    list: async () => [
+      item('1', '2026-12-05T10:02:00+07:00', 2538000, 19.4),
+      item('2', '2026-12-05T07:15:00+07:00', 1084000, 8.3),
+      item('3', '2026-12-04T16:40:00+07:00', 411000, 3.1),
+      item('4', '2026-12-04T14:00:00+07:00', 3520000, 26.4, true),
+      item('5', '2026-12-03T10:00:00+07:00', 1915000, 14.4, true),
+    ],
+  };
+  const deviceSources: DeviceSourcesRegistry = {
+    ...real,
+    list: () => [patched],
+    get: (id) => (id === plaudNote.id ? patched : undefined),
+  };
+  harness.params = { id: plaudNote.id };
+  const device: NearbyDevice = {
+    sourceKind: 'plaud',
+    id: plaudNote.id,
+    name: plaudNote.name,
+    batteryPct: 64,
+    newCount: 3,
+    state: 'copying',
+    progress: 0.38,
+  };
+  return { deviceSources, nearbyDevices: createFakeNearbyDevicesStore([device]) };
+}
+
+export const scenarios: Record<(typeof screenNames)[number], Scenario> = {
+  'p1-sign-in': { Screen: SignInScreen, after: typeServer },
+  'p2-recordings': {
+    // The mock-ups' clock: 10:48 on their day.
+    Screen: () =>
+      createElement(RecordingsScreen, { now: () => new Date(`${mockupsDay}T10:48:00+07:00`) }),
+    seed: seedHome,
+  },
+  // The search field open with a query, together with the All chip.
+  'p2-recordings-search': {
+    Screen: () =>
+      createElement(RecordingsScreen, { now: () => new Date(`${mockupsDay}T10:48:00+07:00`) }),
+    seed: seedHome,
+    after: searchForCall,
+  },
+  'p3-record': { Screen: () => createElement(RecordScreen, { now: recordNow }), after: driveMeter },
+  'p4-recording': {
+    Screen: () =>
+      createElement(RecordingScreen, { now: () => new Date(`${mockupsDay}T10:48:00+07:00`) }),
+    seed: seedRecording,
+  },
+  'p5-sources': { Screen: SourcesScreen, seed: seedPairedDevice },
+  'p6-settings': { Screen: SettingsScreen, seed: seedSignedIn },
+  'p7-connect-plaud': { Screen: PlaudConnectScreen, seed: seedConnect, after: pickFoundDevice },
+  'p8-plaud-device': { Screen: PlaudDeviceScreen, seed: seedDevice },
+  'p9-shared': {
+    Screen: SharedScreen,
+    seed: async () => {
+      harness.shared = {
+        files: [
+          {
+            path: 'file:///shared/PTT-20261202-WA0007.opus',
+            fileName: 'PTT-20261202-WA0007.opus',
+            mimeType: 'audio/ogg',
+          },
+        ],
+      };
+      return {};
+    },
+  },
+};

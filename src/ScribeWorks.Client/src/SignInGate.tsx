@@ -72,6 +72,12 @@ export function useSignOut(): () => Promise<void> {
   return useContext(MeContext).signOut;
 }
 
+// Re-reads GET /api/me. It never answers 401, so a person whose session ended reads as signed out, and RequireSignIn
+// sends them to sign in.
+export function useRefreshMe(): () => void {
+  return useContext(MeContext).retry;
+}
+
 // Guards the signed-in pages: signed out goes to sign-in (and comes back), pending waits on /pending
 // unless the page allows it, approved gets the page.
 export function RequireSignIn({

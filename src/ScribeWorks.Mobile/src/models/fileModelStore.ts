@@ -65,11 +65,11 @@ const downloads: DownloadPort = {
     let aborted = false;
     const onAbort = () => {
       aborted = true;
-      void task.pauseAsync().then((state) => {
+      void task.pauseAsync().then(async (state) => {
         if (state.resumeData) {
           const file = resumeFile(dest);
           if (!file.exists) file.create();
-          file.write(state.resumeData);
+          await file.write(state.resumeData);
         }
       });
     };
@@ -98,7 +98,7 @@ function fileSettings(path: string): SettingsPort {
     async save(settings) {
       const file = new File(path);
       if (!file.exists) file.create({ intermediates: true });
-      file.write(JSON.stringify(settings));
+      await file.write(JSON.stringify(settings));
     },
   };
 }

@@ -1,7 +1,8 @@
 # Releasing the ScribeWorks app
 
-How a build of the phone app (`src/ScribeWorks.Mobile`) reaches TestFlight and Play internal testing. The app is
-built on EAS, never on a runner. The wiring is the same as SlideWorks'; the store listing workflows are not set up yet.
+This is how a build of the phone app (`src/ScribeWorks.Mobile`) reaches TestFlight and Play internal testing. EAS
+builds the app, never a CI runner. It is wired the same way as SlideWorks, but the store listing workflows are not set
+up yet.
 
 | Workflow | File | Trigger | Does |
 |---|---|---|---|
@@ -25,15 +26,15 @@ sleep 10; gh run watch -R scribeworksapp/scribeworks --exit-status $(gh run list
 gh workflow run mobile-release.yml -R scribeworksapp/scribeworks --ref main
 ```
 
-`-f platform=android` or `-f platform=ios` builds one platform; `-f submit=false` builds and keeps the files without
+`-f platform=android` or `-f platform=ios` builds one platform. `-f submit=false` builds and keeps the files without
 sending them to a store. Each run spends EAS build credits and takes the next version number.
 
 ## Every merge goes to testers
 
-A push to `main` that changes `src/ScribeWorks.Mobile/**` runs Mobile release on its own: it builds the platform in
-the `MOBILE_AUTO_PLATFORM` repository variable (`android`, `ios` or `all`; unset means `android`) and submits it.
-`[skip release]` in the merge commit's message skips it. Until the `EXPO_TOKEN` secret exists, the run is skipped with
-a notice instead.
+A push to `main` that changes `src/ScribeWorks.Mobile/**` runs Mobile release on its own. The run builds the platform
+named in the `MOBILE_AUTO_PLATFORM` repository variable (`android`, `ios` or `all`, and `android` when it is unset)
+and submits it. Put `[skip release]` in the merge commit's message to skip it. Until the `EXPO_TOKEN` secret exists,
+the workflow skips the run and leaves a notice.
 
 ## Get the built files
 
@@ -47,7 +48,7 @@ gh run download $run -R scribeworksapp/scribeworks -n app-builds -D app-builds
 
 ## One-time setup
 
-All of this is by hand: it needs accounts and a person.
+A person does these steps by hand, because they need accounts.
 
 ### Expo
 
@@ -77,6 +78,6 @@ gh secret set EXPO_TOKEN -R scribeworksapp/scribeworks
 - One build uploaded by hand (the `.aab` from `app-builds`) before any API call works.
 - A service account invited to it with release permissions, its key on EAS as the **Submissions** key
   (`eas credentials -p android`, production, Google Service Account).
-- Roll out the first internal release by hand in Play Console. Until then Play accepts only drafts from the API,
-  which is why `eas.json` says `releaseStatus: draft`; change it to `completed` afterwards so every build rolls out to
-  internal testers on its own.
+- Roll out the first internal release by hand in Play Console. Until then Play accepts only drafts from the API, so
+  `eas.json` says `releaseStatus: draft`. After that first release, change it to `completed` so every build rolls out
+  to internal testers on its own.

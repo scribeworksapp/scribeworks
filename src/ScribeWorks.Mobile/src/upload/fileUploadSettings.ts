@@ -13,7 +13,7 @@ export function createFileUploadSettingsPort(): UploadSettingsPort {
     async save(value) {
       const f = file();
       if (!f.exists) f.create({ intermediates: true });
-      f.write(JSON.stringify(value));
+      await f.write(JSON.stringify(value));
     },
   };
 }

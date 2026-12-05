@@ -67,7 +67,7 @@ public sealed partial class DeviceSignIn(
     }
 
     public async Task<DeviceSessionsView> ListAsync(Guid? callerSessionId)
-        => new(await sessions.ListRowsAsync(currentUser.Id!.Value, callerSessionId));
+        => new(await sessions.ListPhonesAsync(currentUser.Id!.Value, callerSessionId));
 
     // Another person's id answers exactly as an unknown or ended one.
     public async Task EndAsync(Guid id, Guid? callerSessionId)

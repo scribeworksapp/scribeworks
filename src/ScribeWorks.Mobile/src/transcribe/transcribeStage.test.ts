@@ -1,0 +1,194 @@
+import { describe, expect, it } from 'vitest';
+import type { AudioDecoder, PcmChunk } from '../core/audio/AudioDecoder';
+import { createFakeAudioDecoder } from '../core/audio/fakeAudioDecoder';
+import { runPipeline } from '../core/pipeline/runPipeline';
+import { createMemoryRepo } from '../core/recordings/memoryRepo';
+import type { PipelineStage } from '../core/recordings/types';
+import { createFakeModelStore, createFakePowerPolicy } from '../core/transcribe/fakeTranscribe';
+import type { Decoder } from '../speech/types';
+import { concat, hiss, speech } from '../speech/test-support/synthetic';
+import { createSherpaTranscriber } from './sherpaTranscriber';
+import { createTranscribeStage } from './transcribeStage';
+
+// Three phrases: speech at about 0.5 s, 2.5 s and 4.5 s, with a pause between each.
+const audio = concat(
+  hiss(500, 0.002),
+  speech(800),
+  hiss(900, 0.002, 2),
+  speech(800),
+  hiss(900, 0.002, 3),
+  speech(800),
+  hiss(1200, 0.002, 4),
+);
+
+// Serves the audio from fromMs on, half a second at a time, and records where each read started.
+function scriptedDecoder(starts: number[] = []): AudioDecoder {
+  return {
+    decode: async function* (_uri, { fromMs }): AsyncGenerator<PcmChunk> {
+      starts.push(fromMs);
+      const step = 8000;
+      for (let at = Math.round((fromMs * 16000) / 1000); at < audio.length; at += step)
+        yield { startMs: (at * 1000) / 16000, samples: audio.subarray(at, at + step) };
+    },
+  };
+}
+
+// Says "phrase N" for the Nth phrase it is given; onDecode runs after each one.
+function fakeEngine(onDecode: (n: number) => void = () => {}, failAt = 0) {
+  let n = 0;
+  const engine: Decoder = {
+    modelId: 'whisper-small',
+    decode: async () => {
+      n++;
+      if (n === failAt) throw new Error('The model failed.');
+      onDecode(n);
+      return { text: `phrase ${n}`, language: 'en', ms: 1 };
+    },
+    release: async () => undefined,
+  };
+  return engine;
+}
+
+async function setup(options: {
+  stage?: PipelineStage;
+  decoder?: AudioDecoder;
+  engine?: Decoder;
+  power?: ReturnType<typeof createFakePowerPolicy>;
+}) {
+  const repo = createMemoryRepo({ now: () => '2026-12-05T00:00:00Z' });
+  const power = options.power ?? createFakePowerPolicy();
+  const stage = createTranscribeStage({
+    transcriber: createSherpaTranscriber({
+      createDecoder: async () => options.engine ?? fakeEngine(),
+    }),
+    decoder: options.decoder ?? scriptedDecoder(),
+    models: createFakeModelStore(),
+    power,
+  });
+  const { recording } = await repo.add({
+    sourceKind: 'mic',
+    sourceName: 'Phone mic',
+    externalId: 'r1',
+    title: 'r1',
+    recordedAt: '2026-12-05T07:15:00+07:00',
+    durationMs: 6000,
+    audioUri: 'file:///a.m4a',
+    mimeType: 'audio/mp4',
+    stage: options.stage ?? 'queued',
+  });
+  const controller = new AbortController();
+  const pipeline = runPipeline([stage], {
+    repo,
+    signal: controller.signal,
+    now: () => '2026-12-05T00:00:00Z',
+  });
+  const run = async () => {
+    pipeline.kick();
+    await pipeline.idle();
+    return (await repo.get(recording.id))!;
+  };
+  return { repo, power, recording, run, stage };
+}
+
+describe('transcribeStage', () => {
+  it('appends segments and ends transcribed', async () => {
+    const { repo, recording, run } = await setup({});
+    const done = await run();
+    const segments = await repo.segments(recording.id);
+    expect(segments.map((s) => s.text)).toEqual(['phrase 1', 'phrase 2', 'phrase 3']);
+    segments.forEach((s, i) => {
+      expect(s.endMs).toBeGreaterThan(s.startMs);
+      if (i > 0) expect(s.startMs).toBeGreaterThanOrEqual(segments[i - 1]!.endMs);
+    });
+    expect(done).toMatchObject({
+      stage: 'transcribed',
+      progress: 1,
+      words: 6,
+      language: 'en',
+      engine: 'sherpa-onnx:whisper-small',
+    });
+  });
+
+  it('resumes from last segment', async () => {
+    const starts: number[] = [];
+    const { repo, recording, run } = await setup({
+      decoder: scriptedDecoder(starts),
+      engine: fakeEngine(),
+    });
+    await repo.appendSegments(recording.id, [{ startMs: 500, endMs: 1700, text: 'earlier' }]);
+    const done = await run();
+    expect(starts).toEqual([1700]);
+    const segments = await repo.segments(recording.id);
+    expect(segments[0]!.text).toBe('earlier');
+    expect(segments.length).toBe(3);
+    expect(segments.slice(1).every((s) => s.startMs >= 1700)).toBe(true);
+    expect(done.stage).toBe('transcribed');
+    expect(done.words).toBe(5);
+  });
+
+  it('pauses below 20% unless charging', async () => {
+    // Already low at the start: nothing is decoded.
+    const low = await setup({ power: createFakePowerPolicy({ level: 0.19, charging: false }) });
+    expect((await low.run()).stage).toBe('paused_battery');
+    expect(await low.repo.segments(low.recording.id)).toEqual([]);
+
+    // Charging at 5% is fine.
+    const charging = await setup({ power: createFakePowerPolicy({ level: 0.05, charging: true }) });
+    expect((await charging.run()).stage).toBe('transcribed');
+
+    // The battery drops between phrases: the segment already decoded is kept and the stage stops.
+    const power = createFakePowerPolicy();
+    const mid = await setup({
+      power,
+      engine: fakeEngine((n) => {
+        if (n === 1) power.set({ level: 0.1, charging: false });
+      }),
+    });
+    const paused = await mid.run();
+    expect(paused.stage).toBe('paused_battery');
+    expect((await mid.repo.segments(mid.recording.id)).map((s) => s.text)).toEqual(['phrase 1']);
+  });
+
+  it('picks up paused_battery when charging', async () => {
+    const power = createFakePowerPolicy({ level: 0.1, charging: false });
+    const { repo, recording, run } = await setup({ power });
+    expect((await run()).stage).toBe('paused_battery');
+    power.set({ charging: true });
+    const done = await run();
+    expect(done.stage).toBe('transcribed');
+    expect((await repo.segments(recording.id)).length).toBe(3);
+  });
+
+  it('decoder failure throws for failed', async () => {
+    const failing: AudioDecoder = {
+      decode: () => ({
+        [Symbol.asyncIterator]: () => ({
+          next: () => Promise.reject(new Error('Cannot decode this file.')),
+        }),
+      }),
+    };
+    const { stage, recording, repo, run } = await setup({ decoder: failing });
+    // The stage throws, and the runner is what turns that into a failed row.
+    const rec = (await repo.get(recording.id))!;
+    await expect(
+      stage.run(rec, { repo, signal: new AbortController().signal, onProgress: () => {} }),
+    ).rejects.toThrow('Cannot decode this file.');
+    await repo.update(recording.id, { stage: 'queued' });
+    const done = await run();
+    expect(done.stage).toBe('failed');
+    expect(done.error).toEqual({ stage: 'transcribe', message: 'Cannot decode this file.' });
+  });
+
+  it('model failure throws for failed', async () => {
+    const { run } = await setup({ engine: fakeEngine(() => {}, 2) });
+    const done = await run();
+    expect(done.stage).toBe('failed');
+    expect(done.error?.message).toBe('The model failed.');
+  });
+
+  it('works with the fake audio decoder (silence gives no segments)', async () => {
+    const { run } = await setup({ decoder: createFakeAudioDecoder() });
+    const done = await run();
+    expect(done).toMatchObject({ stage: 'transcribed', words: 0, language: 'und' });
+  });
+});

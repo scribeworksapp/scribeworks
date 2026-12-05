@@ -68,3 +68,12 @@ export const darkColors: ThemeColors = {
   wait: '#e0b24f',
   waitSoft: '#2f2715',
 };
+
+// Noto Sans, loaded at startup by app/_layout.tsx (@expo-google-fonts/noto-sans). A family name is one weight, so a
+// style sets `fontFamily: fonts.bold` and never `fontWeight`.
+export const fonts = {
+  regular: 'NotoSans_400Regular',
+  medium: 'NotoSans_500Medium',
+  semibold: 'NotoSans_600SemiBold',
+  bold: 'NotoSans_700Bold',
+} as const;

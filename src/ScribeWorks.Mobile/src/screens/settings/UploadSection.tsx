@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 import { useServices } from '../../services/ServicesProvider';
-import { useTheme } from '../../theme';
+import { fonts, Icon, useTheme } from '../../theme';
 import { settingsSectionTestIds } from '../screenTestIds';
+import { OptionSheet } from './OptionSheet';
 
 // 0 keeps audio forever.
 export const keepAudioOptions = [
@@ -14,7 +15,7 @@ export const keepAudioOptions = [
 
 // P6 › Upload: whether audio goes too (D1), Wi-Fi only, and how long the phone keeps audio the server has.
 export function UploadSection() {
-  const { colors } = useTheme();
+  const { colors, scheme } = useTheme();
   const { uploadSettings } = useServices();
   const [, rerender] = useState(0);
   const [picking, setPicking] = useState(false);
@@ -23,7 +24,8 @@ export function UploadSection() {
   const { uploadAudio, useMobileData, keepAudioDays } = uploadSettings.get();
   const keepLabel = keepAudioOptions.find((o) => o.days === keepAudioDays)?.label ?? 'Custom';
   const row = [styles.row, { borderColor: colors.edge }];
-  const track = { false: colors.edge, true: colors.signal };
+  const track = { false: colors.edge, true: colors.ok };
+  const thumb = (on: boolean) => (on || scheme === 'light' ? '#ffffff' : colors.edgeStrong);
 
   return (
     <View
@@ -33,7 +35,7 @@ export function UploadSection() {
       <View style={row}>
         <View style={styles.grow}>
           <Text style={[styles.title, { color: colors.ink }]}>Upload audio</Text>
-          <Text style={{ color: colors.inkMuted }}>
+          <Text style={[styles.desc, { color: colors.inkMuted }]}>
             Off keeps audio on this phone; only text is sent
           </Text>
         </View>
@@ -41,56 +43,66 @@ export function UploadSection() {
           accessibilityLabel="Upload audio"
           value={uploadAudio}
           trackColor={track}
+          thumbColor={thumb(uploadAudio)}
           onValueChange={(value) => void uploadSettings.set({ uploadAudio: value })}
         />
       </View>
       <View style={row}>
         <View style={styles.grow}>
           <Text style={[styles.title, { color: colors.ink }]}>Use mobile data</Text>
-          <Text style={{ color: colors.inkMuted }}>Otherwise waits for Wi-Fi</Text>
+          <Text style={[styles.desc, { color: colors.inkMuted }]}>Otherwise waits for Wi-Fi</Text>
         </View>
         <Switch
           accessibilityLabel="Use mobile data"
           value={useMobileData}
           trackColor={track}
+          thumbColor={thumb(useMobileData)}
           onValueChange={(value) => void uploadSettings.set({ useMobileData: value })}
         />
       </View>
       <Pressable
         accessibilityRole="button"
-        style={[row, picking ? null : styles.last]}
-        onPress={() => setPicking(!picking)}
+        style={[row, styles.last]}
+        onPress={() => setPicking(true)}
       >
         <View style={styles.grow}>
           <Text style={[styles.title, { color: colors.ink }]}>Keep audio on phone</Text>
-          <Text style={{ color: colors.inkMuted }}>After it&apos;s on the server</Text>
+          <Text style={[styles.desc, { color: colors.inkMuted }]}>
+            After it&apos;s on the server
+          </Text>
         </View>
-        <Text style={{ color: colors.inkMuted }}>{keepLabel}</Text>
+        <Text style={[styles.value, { color: colors.inkMuted }]}>{keepLabel}</Text>
+        <Icon name="forward" color={colors.inkMuted} size={22} />
       </Pressable>
-      {picking
-        ? keepAudioOptions.map((option) => (
-            <Pressable
-              key={option.days}
-              accessibilityRole="radio"
-              accessibilityState={{ selected: option.days === keepAudioDays }}
-              style={row}
-              onPress={() => {
-                void uploadSettings.set({ keepAudioDays: option.days });
-                setPicking(false);
-              }}
-            >
-              <Text style={{ color: colors.ink }}>{option.label}</Text>
-            </Pressable>
-          ))
-        : null}
+      {picking ? (
+        <OptionSheet
+          title="Keep audio on phone"
+          selectedKey={String(keepAudioDays)}
+          options={keepAudioOptions.map((o) => ({ key: String(o.days), label: o.label }))}
+          onClose={() => setPicking(false)}
+          onPick={(days) => {
+            void uploadSettings.set({ keepAudioDays: Number(days) });
+            setPicking(false);
+          }}
+        />
+      ) : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  root: { borderWidth: 1, borderRadius: 12, overflow: 'hidden' },
-  row: { flexDirection: 'row', alignItems: 'center', padding: 16, gap: 12, borderBottomWidth: 1 },
+  root: { borderWidth: 1, borderRadius: 20, overflow: 'hidden' },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 20,
+    paddingVertical: 20,
+    gap: 12,
+    borderBottomWidth: 1,
+  },
   last: { borderBottomWidth: 0 },
   grow: { flex: 1 },
-  title: { fontWeight: '700', fontSize: 16 },
+  title: { fontFamily: fonts.bold, fontSize: 18 },
+  desc: { fontFamily: fonts.regular, fontSize: 16 },
+  value: { fontFamily: fonts.regular, fontSize: 16 },
 });

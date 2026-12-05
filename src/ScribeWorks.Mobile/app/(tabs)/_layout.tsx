@@ -1,21 +1,47 @@
 import { Tabs } from 'expo-router';
-import { useTheme } from '../../src/theme';
+import { Text } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { fonts, Icon, useTheme } from '../../src/theme';
 
-// The three tabs of the phone app: Recordings (home), Sources and Settings. Each draws its own heading.
+// The three tab screens, with the icon of each (the mock-ups' list, plug and gear glyphs).
+const tabs = [
+  { name: 'index', title: 'Recordings', icon: 'recordings' },
+  { name: 'sources', title: 'Sources', icon: 'sources' },
+  { name: 'settings', title: 'Settings', icon: 'settings' },
+] as const;
+
+// The three tabs of the phone app: Recordings (home), Sources and Settings. Each draws its own heading; the tab bar
+// gives every scene the status bar's height on top, so no screen has to.
 export default function TabsLayout() {
   const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
   return (
     <Tabs
       screenOptions={{
         headerShown: false,
-        tabBarActiveTintColor: colors.signalText,
+        sceneStyle: { backgroundColor: colors.ground, paddingTop: insets.top },
+        tabBarActiveTintColor: colors.ink,
         tabBarInactiveTintColor: colors.inkMuted,
         tabBarStyle: { backgroundColor: colors.panel, borderTopColor: colors.edge },
+        tabBarLabel: ({ focused, color, children }) => (
+          <Text style={{ color, fontSize: 11, fontFamily: focused ? fonts.bold : fonts.medium }}>
+            {children}
+          </Text>
+        ),
       }}
     >
-      <Tabs.Screen name="index" options={{ title: 'Recordings' }} />
-      <Tabs.Screen name="sources" options={{ title: 'Sources' }} />
-      <Tabs.Screen name="settings" options={{ title: 'Settings' }} />
+      {tabs.map(({ name, title, icon }, index) => (
+        <Tabs.Screen
+          key={name}
+          name={name}
+          options={{
+            title,
+            // A label drawn by a component loses the bar's own "<Title>, tab, <n> of <count>" accessibility label.
+            tabBarAccessibilityLabel: `${title}, tab, ${index + 1} of ${tabs.length}`,
+            tabBarIcon: ({ color, size }) => <Icon name={icon} color={color} size={size} />,
+          }}
+        />
+      ))}
     </Tabs>
   );
 }

@@ -20,22 +20,12 @@ public class PeopleAdmin(AppDbContext db, IUserAccounts accounts) : IPeopleAdmin
 {
     public async Task<PeopleView> ListAsync()
     {
-        // SQLite cannot order a DateTimeOffset, and the list is a handful of people, so it is sorted here.
-        var users = await db.Users.AsNoTracking().ToListAsync();
-        var rows = users
-            .OrderBy(u => Rank(u.State))
+        var users = await db.Users.AsNoTracking()
+            .OrderBy(u => u.State == UserState.Pending ? 0 : u.State == UserState.Approved ? 1 : 2)
             .ThenByDescending(u => u.CreatedAt)
-            .Select(PersonRow.From)
-            .ToList();
-        return new PeopleView(rows);
+            .ToListAsync();
+        return new PeopleView([.. users.Select(PersonRow.From)]);
     }
-
-    private static int Rank(UserState state) => state switch
-    {
-        UserState.Pending => 0,
-        UserState.Approved => 1,
-        _ => 2,
-    };
 
     public Task ApproveAsync(Guid id) => accounts.ApproveAsync(id);
 

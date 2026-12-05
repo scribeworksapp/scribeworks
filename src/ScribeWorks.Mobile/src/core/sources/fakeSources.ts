@@ -2,12 +2,22 @@ import type { RecordingSource, SourcesRegistry } from './types';
 
 export function createFakeSources(): SourcesRegistry {
   const sources: RecordingSource[] = [
-    { kind: 'mic', name: 'Phone mic', description: 'Record with this phone', route: '/record' },
-    { kind: 'file', name: 'Audio file', description: 'Import an audio file', route: '/shared' },
+    {
+      kind: 'mic',
+      name: 'Phone microphone',
+      description: 'Built in · record from the Recordings tab',
+      route: '/record',
+    },
+    {
+      kind: 'file',
+      name: 'Files and Share',
+      description: 'Import, or “Share to ScribeWorks” from any app',
+      route: '/shared',
+    },
     {
       kind: 'plaud',
-      name: 'Plaud',
-      description: 'Copy from a Plaud recorder',
+      name: 'Plaud recorder',
+      description: 'Note, Note Pro · copies over Bluetooth, no Plaud cloud',
       route: '/plaud/connect',
     },
   ];

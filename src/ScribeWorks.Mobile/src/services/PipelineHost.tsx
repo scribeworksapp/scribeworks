@@ -1,12 +1,16 @@
 import NetInfo from '@react-native-community/netinfo';
 import { useEffect } from 'react';
 import { AppState } from 'react-native';
+import { attachBackgroundCopy } from '../plaud/background/startBackgroundCopy';
+import { checkBluetoothAccess, onBluetoothGranted } from '../plaud/ble/bluetoothAccess';
+import { getPlaudDeviceStore } from './deviceSources';
 import { isHostedPipeline } from './pipeline';
 import { useServices } from './ServicesProvider';
 
-// Runs the pipeline at launch and whenever something it waits on changes. Renders nothing.
+// Runs the pipeline at launch and whenever something it waits on changes, and keeps the nearby-recorders scan going while
+// the app is open. Renders nothing.
 export function PipelineHost() {
-  const { pipeline, repo, power, session } = useServices();
+  const { pipeline, repo, power, session, deviceSources } = useServices();
 
   useEffect(() => {
     const kick = () => pipeline.kick();
@@ -33,6 +37,31 @@ export function PipelineHost() {
     const unsubscribePower = power.subscribe(kick);
     const unsubscribeNetwork = NetInfo.addEventListener(kick);
     const unsubscribeSession = session.subscribe(kick);
+    const detachBackgroundCopy = attachBackgroundCopy(deviceSources);
+
+    // The scan starts once a recorder is paired (iOS asks for Bluetooth the first time the radio is used) and Bluetooth
+    // is allowed. A screen asks for access, never launch, so this also starts when access is granted or a recorder is
+    // paired later.
+    let watching: AbortController | null = null;
+    const startWatch = () => {
+      if (watching) return;
+      const own = new AbortController();
+      watching = own;
+      const store = getPlaudDeviceStore();
+      void store
+        .hasPaired()
+        .then((paired) => (paired ? checkBluetoothAccess() : undefined))
+        .then((access) =>
+          access?.granted && !own.signal.aborted ? store.watch(own.signal) : undefined,
+        )
+        .catch(() => undefined)
+        .finally(() => {
+          if (watching === own) watching = null;
+        });
+    };
+    startWatch();
+    const unsubscribeRegistry = deviceSources.subscribe(startWatch);
+    const unsubscribeGranted = onBluetoothGranted(startWatch);
 
     return () => {
       unsubscribeRepo();
@@ -40,8 +69,13 @@ export function PipelineHost() {
       unsubscribePower();
       unsubscribeNetwork();
       unsubscribeSession();
+      detachBackgroundCopy();
+      unsubscribeGranted();
+      unsubscribeRegistry();
+      watching?.abort();
+      watching = null;
     };
-  }, [pipeline, repo, power, session]);
+  }, [pipeline, repo, power, session, deviceSources]);
 
   return null;
 }

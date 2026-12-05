@@ -7,6 +7,12 @@ services:
       # The first admin: this email becomes an approved admin on first sign-in, honoured only while no admin exists.
       # Set it in an untracked .env next to this file. Until someone signs in nobody can use the app.
       - SCRIBEWORKS_ADMIN_EMAIL=${SCRIBEWORKS_ADMIN_EMAIL:-}
+      # Google sign-in. Unset means nobody can sign in. Register
+      # {SCRIBEWORKS_PUBLIC_URL}/api/auth/google/callback as the client's redirect URI.
+      - SCRIBEWORKS_GOOGLE_CLIENT_ID=${SCRIBEWORKS_GOOGLE_CLIENT_ID:-}
+      - SCRIBEWORKS_GOOGLE_CLIENT_SECRET=${SCRIBEWORKS_GOOGLE_CLIENT_SECRET:-}
+      # The address people and phones use to reach this server (sign-in redirects, the phone sign-in issuer).
+      - SCRIBEWORKS_PUBLIC_URL=${SCRIBEWORKS_PUBLIC_URL:-http://localhost:8080}
       - SCRIBEWORKS_DB_PATH=/data/scribe-works.db
       # Uploaded audio, on the same ext4 volume as the database.
       - SCRIBEWORKS_BLOB_PATH=/data/blobs
@@ -14,6 +20,14 @@ services:
       # http://seq:5341 on arrnet.
       - SCRIBEWORKS_SEQ_URL=${SCRIBEWORKS_SEQ_URL:-}
       - SCRIBEWORKS_SEQ_API_KEY=${SCRIBEWORKS_SEQ_API_KEY:-}
+      # Redis for the event queue and the live-updates backplane. Unset is in-memory, one instance only.
+      - SCRIBEWORKS_REDIS_URL=${SCRIBEWORKS_REDIS_URL:-}
+      # Outgoing email (SMTP). Unused until email notifications ship; unset sends nothing.
+      - SCRIBEWORKS_SMTP_HOST=${SCRIBEWORKS_SMTP_HOST:-}
+      - SCRIBEWORKS_SMTP_PORT=${SCRIBEWORKS_SMTP_PORT:-}
+      - SCRIBEWORKS_SMTP_USER=${SCRIBEWORKS_SMTP_USER:-}
+      - SCRIBEWORKS_SMTP_PASSWORD=${SCRIBEWORKS_SMTP_PASSWORD:-}
+      - SCRIBEWORKS_SMTP_FROM=${SCRIBEWORKS_SMTP_FROM:-}
     volumes:
       # Named volume: stays on the WSL2 ext4 disk. Never switch this to a bind
       # mount on a NAS/Windows path — SQLite corrupts over 9p/SMB under lock

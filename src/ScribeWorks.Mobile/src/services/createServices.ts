@@ -1,3 +1,4 @@
+import { createLiveConnection } from '@scribeworks/core';
 import { createApi } from './api';
 import { createDecoder } from './decoder';
 import { createDeviceDiscovery } from './deviceDiscovery';
@@ -20,23 +21,29 @@ export function createServices(): Services {
   const session = createSession();
   const api = createApi(session);
   const uploadSettings = createUploadSettings();
-  const transcribeStage = createTranscribeStage();
+  const transcriber = createTranscriber();
+  const decoder = createDecoder();
+  const power = createPower();
+  const models = createModels();
+  const transcribeStage = createTranscribeStage({ transcriber, decoder, models, power });
   const uploadStage = createUploadStage(api, uploadSettings);
+  const pipeline = createPipeline({ stages: [transcribeStage, uploadStage] });
   return {
     repo: createRepo(),
     api,
     session,
-    transcriber: createTranscriber(),
-    decoder: createDecoder(),
-    power: createPower(),
-    models: createModels(),
+    transcriber,
+    decoder,
+    power,
+    models,
     uploadSettings,
     nearbyDevices: createNearbyDevices(),
-    deviceSources: createDeviceSources(),
+    deviceSources: createDeviceSources(pipeline),
     deviceDiscovery: createDeviceDiscovery(),
     sources: createSources(),
-    pipeline: createPipeline({ stages: [transcribeStage, uploadStage] }),
+    pipeline,
     transcribeStage,
     uploadStage,
+    live: createLiveConnection,
   };
 }

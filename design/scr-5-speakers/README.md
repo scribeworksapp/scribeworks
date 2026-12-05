@@ -1,6 +1,6 @@
 # SCR-5 mockups: speaker identification
 
-Speakers are found on the server from the uploaded audio, shown as turns on the W2 page, and named by hand with suggestions from voice profiles. Names flow into summaries and action items. Self-enrolled voice profiles that phones download are a separate Feature, SCR-14.
+The server finds speakers in the uploaded audio, and the W2 page shows them as turns. People name them by hand, with suggestions from voice profiles, and the names carry into summaries and action items. Self-enrolled voice profiles that phones download are a separate Feature, SCR-14.
 
 Open [`scr-5-speakers-mockups.html`](scr-5-speakers-mockups.html) in a browser for every screen with its notes and a light/dark toggle. The PNGs in `png/` are the same screens at 2×, in light and dark. They follow the brand kit in [`../brand`](../brand/README.md) and extend the settled v1 screens in [`../scr-2-v1`](../scr-2-v1/README.md).
 
@@ -26,9 +26,9 @@ Open [`scr-5-speakers-mockups.html`](scr-5-speakers-mockups.html) in a browser f
 
 ## Decisions
 
-Settled by Joel on 2026-12-05 in the Lavish review. They are recorded on the Feature in ShipLean.
+Joel settled these on 2026-12-05 in the Lavish review, and they are recorded on the Feature in ShipLean.
 
-### SCR-5 D1–D9
+### SCR-5 D1 to D9
 
 | # | Question | Answer |
 |---|---|---|

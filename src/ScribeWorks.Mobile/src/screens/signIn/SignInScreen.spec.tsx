@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react-nativ
 import * as WebBrowser from 'expo-web-browser';
 import { createFakeSessionStore } from '../../core/session/fakeSessionStore';
 import { ServicesProvider } from '../../services/ServicesProvider';
-import { SignInScreen } from './SignInScreen';
+import { SELF_HOST_URL, SignInScreen } from './SignInScreen';
 import { signInTestIds } from './testIds';
 
 const golden = {
@@ -57,5 +57,12 @@ describe('sign-in', () => {
     await fireEvent.changeText(screen.getByTestId(signInTestIds.server), 'http://example.com');
 
     expect(screen.getByTestId(signInTestIds.httpRefused)).toBeOnTheScreen();
+  });
+
+  it('opens the self-hosting notes in the system browser', async () => {
+    await render(<SignInScreen />);
+    await fireEvent.press(screen.getByTestId(signInTestIds.selfHost));
+
+    expect(WebBrowser.openBrowserAsync).toHaveBeenCalledWith(SELF_HOST_URL);
   });
 });

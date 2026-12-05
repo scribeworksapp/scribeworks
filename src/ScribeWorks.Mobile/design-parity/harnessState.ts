@@ -1,0 +1,28 @@
+// What the web stubs of the native modules read, set by a scenario before its screen renders.
+import { useSyncExternalStore } from 'react';
+
+export const harness = {
+  params: {} as Record<string, string>,
+  player: { playing: true, currentTime: 0 },
+  recorder: { durationMillis: 0, metering: -160, isRecording: false },
+  shared: { files: null as { path: string; fileName: string; mimeType: string }[] | null },
+};
+
+const listeners = new Set<() => void>();
+let version = 0;
+
+export function touch(): void {
+  version++;
+  listeners.forEach((l) => l());
+}
+
+// Re-renders the calling component whenever a scenario calls touch().
+export function useHarnessVersion(): number {
+  return useSyncExternalStore(
+    (listener) => {
+      listeners.add(listener);
+      return () => void listeners.delete(listener);
+    },
+    () => version,
+  );
+}

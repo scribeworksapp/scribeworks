@@ -1,6 +1,7 @@
 import { StyleSheet, Text, View } from 'react-native';
 import type { PipelineStage } from '../core/recordings/types';
 import { useTheme } from './useTheme';
+import { fonts } from './tokens';
 import type { ThemeColors } from './tokens';
 
 type Tone = 'info' | 'wait' | 'ok' | 'danger';
@@ -44,20 +45,46 @@ function toneColors(colors: ThemeColors, tone: Tone) {
   return { fg: colors[tone], bg: colors[`${tone}Soft` as const] };
 }
 
-export function StatePill({ stage, progress = 0 }: { stage: PipelineStage; progress?: number }) {
+// A recording whose model is not on the phone yet cannot move: say so instead of a stage it is not in.
+const waitsForModel: PipelineStage[] = ['queued', 'transcribing'];
+
+export interface StatePillProps {
+  stage: PipelineStage;
+  progress?: number;
+  // True while the selected speech model is not ready; the pill then names what it waits for.
+  waitingForModel?: boolean;
+  // The pipeline stage a failed recording failed in: an upload failure says so.
+  failedIn?: string;
+}
+
+export function StatePill({ stage, progress = 0, waitingForModel, failedIn }: StatePillProps) {
   const { colors } = useTheme();
-  const { fg, bg } = toneColors(colors, stageTones[stage]);
+  const waiting = waitingForModel === true && waitsForModel.includes(stage);
+  const { fg, bg } = toneColors(colors, waiting ? 'wait' : stageTones[stage]);
+  const text = waiting
+    ? 'Waiting for model'
+    : stage === 'failed' && failedIn === 'upload'
+      ? 'Upload failed'
+      : stageText(stage, progress);
   return (
     <View style={[styles.pill, { backgroundColor: bg }]} testID={`state-pill-${stage}`}>
       <Text style={[styles.text, { color: fg }]}>
         {stage === 'uploaded' ? '✓ ' : ''}
-        {stageText(stage, progress)}
+        {text}
       </Text>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  pill: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, alignSelf: 'flex-start' },
-  text: { fontSize: 13, fontWeight: '700' },
+  // flexShrink 0: the pill is as wide as its label and never gives width to a neighbour. The label is laid out with the real font (embedded at build
+  // time, see app.json expo-font) so its width is right on the first layout; lineHeight 18 (not 15) fits Noto Sans' ~1.36 em line box so Android does not clip the glyphs.
+  pill: {
+    flexShrink: 0,
+    paddingHorizontal: 10,
+    paddingVertical: 2.5,
+    borderRadius: 999,
+    alignSelf: 'flex-start',
+  },
+  text: { fontSize: 13, lineHeight: 18, fontFamily: fonts.bold, flexShrink: 0 },
 });

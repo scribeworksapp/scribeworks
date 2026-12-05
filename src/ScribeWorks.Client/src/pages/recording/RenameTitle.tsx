@@ -1,34 +1,46 @@
 import { useState } from 'react';
+import { PencilIcon } from '../../components/icons';
 
 type Props = { title: string; onSave: (title: string) => Promise<void> };
 
-// The title with an inline edit. A failed save keeps the old title and says so.
+// The title with an inline edit. A failed save keeps the old title and says so. Until the person types, the box
+// follows the title (a rename made elsewhere shows up) and Save is a Cancel, so it can't undo that rename.
 export function RenameTitle({ title, onSave }: Props) {
+  const [editing, setEditing] = useState(false);
+  // null until the person types.
   const [draft, setDraft] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  function close() {
+    setEditing(false);
+    setDraft(null);
+    setError(null);
+  }
+
   async function save() {
-    if (draft === null) return;
+    if (draft === null) {
+      close();
+      return;
+    }
     try {
       await onSave(draft.trim());
-      setDraft(null);
-      setError(null);
+      close();
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Rename failed');
     }
   }
 
-  if (draft === null) {
+  if (!editing) {
     return (
       <div className="flex items-center gap-2">
         <h1 className="page-title">{title}</h1>
         <button
           type="button"
           aria-label="Rename"
-          onClick={() => setDraft(title)}
+          onClick={() => setEditing(true)}
           className="text-ink-muted"
         >
-          ✎
+          <PencilIcon size={16} />
         </button>
       </div>
     );
@@ -45,7 +57,7 @@ export function RenameTitle({ title, onSave }: Props) {
         <input
           aria-label="Title"
           autoFocus
-          value={draft}
+          value={draft ?? title}
           onChange={(e) => setDraft(e.target.value)}
           className="rounded-lg border border-edge-strong bg-panel px-3 py-1.5 text-xl font-bold text-ink"
         />
@@ -57,10 +69,7 @@ export function RenameTitle({ title, onSave }: Props) {
         </button>
         <button
           type="button"
-          onClick={() => {
-            setDraft(null);
-            setError(null);
-          }}
+          onClick={close}
           className="rounded-lg border border-edge px-3 py-1.5 text-sm text-ink"
         >
           Cancel
