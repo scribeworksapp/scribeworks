@@ -26,7 +26,7 @@ export function SpeakersCard() {
     }
   };
 
-  const heading = speakers.state === 'done' ? `Speakers · ${speakers.rows.length}` : 'Speakers';
+  const heading = speakers.rows.length > 0 ? `Speakers · ${speakers.rows.length}` : 'Speakers';
   const oneSpeaker = speakers.state === 'done' && speakers.rows.length === 1;
 
   return (
@@ -55,7 +55,7 @@ export function SpeakersCard() {
 
       {(speakers.state === 'queued' || speakers.state === 'running') && (
         <div className="mt-3 grid gap-2" role="status">
-          <p className="text-sm font-semibold text-ink">
+          <p className="w-fit rounded-full bg-info-soft px-3 py-1 text-sm font-semibold text-info">
             {speakers.state === 'queued'
               ? 'Waiting to identify speakers'
               : `Identifying speakers${speakers.progressPct === null ? '' : ` ${speakers.progressPct}%`}`}
@@ -69,7 +69,7 @@ export function SpeakersCard() {
               aria-valuenow={speakers.progressPct}
               className="h-1.5 overflow-hidden rounded-full bg-edge"
             >
-              <div className="h-full bg-signal" style={{ width: `${speakers.progressPct}%` }} />
+              <div className="h-full bg-info" style={{ width: `${speakers.progressPct}%` }} />
             </div>
           )}
           {speakers.statusLabel && (
@@ -80,8 +80,10 @@ export function SpeakersCard() {
 
       {speakers.state === 'failed' && (
         <div className="mt-3 grid gap-2">
-          <p className="text-sm font-semibold text-danger">Couldn’t identify speakers</p>
-          {speakers.errorLabel && <p className="text-meta text-ink-muted">{speakers.errorLabel}</p>}
+          <div className="rounded-xl bg-danger-soft px-3 py-2">
+            <p className="text-sm font-semibold text-danger">Couldn’t identify speakers</p>
+            {speakers.errorLabel && <p className="text-meta text-ink">{speakers.errorLabel}</p>}
+          </div>
           {retryError && (
             <p role="alert" className="text-meta text-danger">
               {retryError}
@@ -102,20 +104,25 @@ export function SpeakersCard() {
 
       {speakers.state === 'needs_audio' && (
         <div className="mt-3 grid gap-2">
-          <p className="text-sm font-semibold text-ink">Needs the audio</p>
+          <p className="w-fit rounded-full bg-wait-soft px-3 py-1 text-sm font-semibold text-wait">
+            Needs the audio
+          </p>
           {speakers.statusLabel && (
             <p className="text-meta text-ink-muted">{speakers.statusLabel}</p>
           )}
         </div>
       )}
 
+      {speakers.rows.length > 0 && (
+        <ul className="mt-3 grid gap-1">
+          {speakers.rows.map((row) => (
+            <SpeakerListRow key={row.id} row={row} onlyOne={speakers.rows.length === 1} />
+          ))}
+        </ul>
+      )}
+
       {speakers.state === 'done' && (
         <>
-          <ul className="mt-3 grid gap-1">
-            {speakers.rows.map((row) => (
-              <SpeakerListRow key={row.id} row={row} onlyOne={speakers.rows.length === 1} />
-            ))}
-          </ul>
           {oneSpeaker && (
             <p className="mt-3 text-meta text-ink-muted">
               One speaker. Wrong?{' '}
@@ -158,15 +165,20 @@ function SpeakerListRow({ row, onlyOne }: { row: SpeakerRow; onlyOne: boolean })
       className="group relative grid grid-cols-[auto_minmax(0,1fr)_auto_auto] items-center gap-2 py-1"
     >
       <SpeakerAvatar row={row} size="lg" />
-      <span className="flex min-w-0 items-center gap-2 text-sm">
+      <span className="flex min-w-0 flex-wrap items-center gap-x-2 text-sm">
         {row.name === null ? (
-          <button
-            type="button"
-            className="truncate text-left text-ink-muted italic underline"
-            onClick={() => openName(row.id)}
-          >
-            Name…
-          </button>
+          <>
+            <span className="font-semibold whitespace-nowrap text-ink-muted italic">
+              {row.label}
+            </span>
+            <button
+              type="button"
+              className="flex-none font-semibold text-signal-text"
+              onClick={() => openName(row.id)}
+            >
+              Name…
+            </button>
+          </>
         ) : (
           <span className="truncate font-semibold text-ink">{row.name}</span>
         )}
@@ -228,6 +240,15 @@ function SpeakerListRow({ row, onlyOne }: { row: SpeakerRow; onlyOne: boolean })
             )}
           </div>
         )}
+      </span>
+      <span
+        aria-hidden="true"
+        className="col-span-3 col-start-2 h-1 overflow-hidden rounded-full bg-edge"
+      >
+        <span
+          className="block h-full"
+          style={{ width: `${row.sharePct}%`, background: `var(--color-speaker-${row.tint}-ink)` }}
+        />
       </span>
     </li>
   );
