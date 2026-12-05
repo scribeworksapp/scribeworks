@@ -4,6 +4,7 @@ using ScribeWorks.WebApi.Data;
 using ScribeWorks.WebApi.Features.Webhooks.Contracts;
 using ScribeWorks.WebApi.Features.Webhooks.Data;
 using ScribeWorks.WebApi.Features.Webhooks.Delivery;
+using ScribeWorks.WebApi.Infrastructure;
 using ScribeWorks.WebApi.Infrastructure.Identity;
 
 namespace ScribeWorks.WebApi.Features.Webhooks;
