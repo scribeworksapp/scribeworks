@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { stubFetch } from '../test-support/stubFetch';
+import { recordingApi } from './recording';
 import { webhooksApi } from './webhooks';
 import type { WebhookInput } from './webhooksTypes';
 
@@ -137,8 +138,8 @@ describe('webhooksApi', () => {
     const fetchMock = stubFetch(200, {});
 
     await webhooksApi.deliveries('wh_a', {
-      filter: '',
-      event: undefined,
+      filter: undefined,
+      event: '',
       recording: 'rec 1',
       after: '',
     });
@@ -152,5 +153,16 @@ describe('webhooksApi', () => {
     await webhooksApi.deliveries('wh_a', {});
 
     expect(fetchMock.mock.calls[0][0]).toBe('/api/webhooks/wh_a/deliveries');
+  });
+
+  it('setSendToWebhooks puts the switch to the recording', async () => {
+    const fetchMock = stubFetch(200, { sendToWebhooks: false, rows: [] });
+
+    await recordingApi.setSendToWebhooks('rec 1', false);
+
+    const [path, init] = fetchMock.mock.calls[0];
+    expect(path).toBe('/api/recordings/rec%201/webhooks');
+    expect(init.method).toBe('PUT');
+    expect(JSON.parse(init.body)).toEqual({ send: false });
   });
 });

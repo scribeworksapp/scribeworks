@@ -140,7 +140,7 @@ export type DeliveriesPage = {
 
 // The query of GET /api/webhooks/{id}/deliveries; empty values are left out.
 export type DeliveriesQuery = {
-  filter?: string;
+  filter?: DeliveryFilter;
   event?: string;
   recording?: string;
   after?: string;
