@@ -7,15 +7,9 @@ using ScribeWorks.WebApi.Infrastructure.Identity.Device;
 
 namespace ScribeWorks.WebApi.Features.Live.Access;
 
-// Whether a hub connection's caller may still be connected (contract L3), read fresh from the store: their person exists and
-// is not rejected, and the device session the connection was opened with, if any, is live.
-public interface IHubSessionCheck
-{
-    Task<bool> AllowsAsync(ClaimsPrincipal caller);
-}
-
-// The stores are read in a scope of their own, as DeviceBearerHandler reads them, because this is a singleton that runs
-// outside any request (in the sweep) or under a request that is not the caller's (a long-polling connection's).
+// IHubSessionCheck against the stores. They are read in a scope of their own, as DeviceBearerHandler reads them, because this
+// is a singleton that runs outside any request (in the sweep) or under a request that is not the caller's (a long-polling
+// connection's).
 [RegisterSingleton(For = typeof(IHubSessionCheck))]
 public sealed class HubSessionCheck(IServiceScopeFactory scopes) : IHubSessionCheck
 {
