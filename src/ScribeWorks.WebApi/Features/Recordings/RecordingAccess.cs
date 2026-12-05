@@ -1,4 +1,5 @@
 using Agoda.IoC.Core;
+using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using ScribeWorks.WebApi.Data;
 using ScribeWorks.WebApi.Features.Recordings.Data;
@@ -77,7 +78,7 @@ public class RecordingAccess(AppDbContext db, ICurrentUser currentUser, TimeProv
         {
             await db.SaveChangesAsync();
         }
-        catch (DbUpdateException)
+        catch (DbUpdateException e) when (e.InnerException is SqliteException { SqliteExtendedErrorCode: 2067 })
         {
             db.Entry(added).State = EntityState.Detached;
             var existing = await db.RecordingShares.SingleOrDefaultAsync(s => s.RecordingId == id && s.UserId == userId) ?? throw new InvalidOperationException("The share row could not be added and does not exist.");
