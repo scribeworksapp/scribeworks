@@ -2,6 +2,7 @@ using Agoda.IoC.Core;
 using Microsoft.EntityFrameworkCore;
 using ScribeWorks.WebApi.Data;
 using ScribeWorks.WebApi.Features.Summaries.Data;
+using ScribeWorks.WebApi.Features.Live;
 using ScribeWorks.WebApi.Features.Summaries.Engine;
 
 namespace ScribeWorks.WebApi.Features.Summaries.Pipeline;
@@ -48,9 +49,34 @@ public sealed class SummaryWorker(IServiceScopeFactory scopes, SummaryWork work,
         {
             logger.LogError(ex, "Summary job for recording {RecordingId} failed", recordingId);
             await FailAsync(recordingId, stoppingToken);
+            await SendLiveAsync(recordingId, stoppingToken);
             return;
         }
         await RenumberAsync(stoppingToken);
+        await SendLiveAsync(recordingId, stoppingToken);
+    }
+
+    // The one place that sees every end of a job: the runner finishing (Ready, or Failed by its own plain words) and the
+    // worker's own failure path. Open screens re-read on it, so the list's Summary column and the card change without a poll.
+    // A job that left the row neither Ready nor Failed (the row is gone) sends nothing. Best effort, like every live send.
+    private async Task SendLiveAsync(Guid recordingId, CancellationToken cancellationToken)
+    {
+        try
+        {
+            using var scope = scopes.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var ended = await db.Summaries.AsNoTracking()
+                .AnyAsync(s => s.RecordingId == recordingId && (s.State == SummaryState.Ready || s.State == SummaryState.Failed), cancellationToken);
+            var ownerId = await db.Recordings.AsNoTracking().Where(r => r.Id == recordingId).Select(r => (Guid?)r.UserId).SingleOrDefaultAsync(cancellationToken);
+            if (ended && ownerId != null)
+            {
+                await scope.ServiceProvider.GetRequiredService<ILiveEvents>().ToPersonAsync(ownerId.Value, new RecordingChanged(recordingId), cancellationToken);
+            }
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            logger.LogWarning(ex, "Could not send the live event for the summary of recording {RecordingId}", recordingId);
+        }
     }
 
     // Marks the job as picked, so it counts as running for the positions behind it. False when the row is gone or no longer queued.
