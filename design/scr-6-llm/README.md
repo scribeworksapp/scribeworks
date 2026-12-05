@@ -1,6 +1,6 @@
 # SCR-6 mockups: choosing the LLM
 
-How SCR-3's single endpoint grows into providers (OpenRouter, a local server, a custom endpoint), a default model with per-task overrides, people's own keys, and tokens and cost per recording.
+SCR-6 grows SCR-3's single endpoint into a choice of providers (OpenRouter, a local server, a custom endpoint). It adds a default model with per-task overrides, people's own keys, and tokens and cost per recording.
 
 Open [`scr-6-llm-mockups.html`](scr-6-llm-mockups.html) in a browser for every screen with its notes and a light/dark toggle. The PNGs in `png/` are the same screens at 2×, in light and dark. They follow the brand kit in [`../brand`](../brand/README.md) and extend the settled v1 screens in [`../scr-2-v1`](../scr-2-v1/README.md).
 
@@ -26,9 +26,9 @@ Open [`scr-6-llm-mockups.html`](scr-6-llm-mockups.html) in a browser for every s
 
 ## Decisions
 
-Settled by Joel on 2026-12-05 in the Lavish review. They are recorded on the Feature in ShipLean.
+Joel settled these on 2026-12-05 in the Lavish review, and they are recorded on the Feature in ShipLean.
 
-### SCR-6 D1–D9
+### SCR-6 D1 to D9
 
 | # | Question | Answer |
 |---|---|---|

@@ -1,6 +1,6 @@
 # SCR-7 mockups: MCP access for agents
 
-An MCP server at /mcp behind OAuth on v1's Google sign-in. People connect Claude, Cursor or ChatGPT from Settings › Agents, approve a consent screen with Read and Rename scopes, and see and revoke their connected agents.
+SCR-7 adds an MCP server at /mcp, behind OAuth on v1's Google sign-in. People connect Claude, Cursor or ChatGPT from Settings › Agents, approve a consent screen with Read and Rename scopes, and can see and revoke their connected agents.
 
 Open [`scr-7-mcp-mockups.html`](scr-7-mcp-mockups.html) in a browser for every screen with its notes and a light/dark toggle. The PNGs in `png/` are the same screens at 2×, in light and dark. They follow the brand kit in [`../brand`](../brand/README.md) and extend the settled v1 screens in [`../scr-2-v1`](../scr-2-v1/README.md).
 
@@ -25,13 +25,13 @@ Open [`scr-7-mcp-mockups.html`](scr-7-mcp-mockups.html) in a browser for every s
 
 ## Decisions
 
-Settled by Joel on 2026-12-05 in the Lavish review. They are recorded on the Feature in ShipLean.
+Joel settled these on 2026-12-05 in the Lavish review, and they are recorded on the Feature in ShipLean.
 
-### SCR-7 D1–D10
+### SCR-7 D1 to D10
 
 | # | Question | Answer |
 |---|---|---|
-| D1 | What does MCP sign-in build on, and does it wait for SCR-8? | Build on v1's Google sign-in, OAuth only, no tokens to paste |
+| D1 | What does MCP sign-in build on, and does it wait for SCR-8? | Build on v1's Google sign-in with OAuth only, so there are no tokens to paste |
 | D2 | Are write tools in the first cut? | Yes, rename only: rename_recording now, rename_speaker when SCR-5 lands |
 | D3 | How finely can you limit what an agent does? | Two scopes, Read and Rename, and you can untick Rename on the consent screen |
 | D4 | Can an admin's agent see everyone's recordings? | No: an agent sees only its own person's recordings, admins included |

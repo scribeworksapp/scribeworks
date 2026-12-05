@@ -1,6 +1,6 @@
 # SCR-9 mockups: webhooks and the event bus
 
-Events about recordings go onto an in-memory event queue inside the server (Redis when the server runs as a cluster), and webhooks are the first outlet: personal and server webhooks, signed deliveries, retries, a delivery log and redelivery.
+Events about recordings go onto an in-memory event queue inside the server, or onto Redis when the server runs as a cluster. Webhooks are the first outlet for those events. The mockups cover personal and server webhooks, signed deliveries, retries, a delivery log and redelivery.
 
 Open [`scr-9-webhooks-mockups.html`](scr-9-webhooks-mockups.html) in a browser for every screen with its notes and a light/dark toggle. The PNGs in `png/` are the same screens at 2×, in light and dark. They follow the brand kit in [`../brand`](../brand/README.md) and extend the settled v1 screens in [`../scr-2-v1`](../scr-2-v1/README.md).
 
@@ -27,9 +27,9 @@ Open [`scr-9-webhooks-mockups.html`](scr-9-webhooks-mockups.html) in a browser f
 
 ## Decisions
 
-Settled by Joel on 2026-12-05 in the Lavish review. They are recorded on the Feature in ShipLean.
+Joel settled these on 2026-12-05 in the Lavish review, and they are recorded on the Feature in ShipLean.
 
-### SCR-9 D1–D11
+### SCR-9 D1 to D11
 
 | # | Question | Answer |
 |---|---|---|
