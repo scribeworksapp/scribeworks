@@ -26,8 +26,7 @@ export function getPlaudDeviceStore(): PlaudDeviceStore {
         hooks,
         keyStore: secureStorePlaudKeyStore,
         repo: createRepo(),
-        // TODO: createServices passes its pipeline to createDeviceSources; until then PipelineHost's repo subscription
-        // starts the pipeline for a copied row
+        // createServices hands its pipeline to createDeviceSources.
         pipeline: { kick: () => pipelineRef?.kick() },
         files: createExpoCopyFiles(),
         settings: createFileDeviceSettings(),
