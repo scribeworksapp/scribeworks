@@ -1,0 +1,128 @@
+using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using Agoda.IoC.Core;
+
+namespace ScribeWorks.WebApi.Features.Summaries.Llm;
+
+// Talks to the one OpenAI-compatible endpoint over the named client "llm": POST {base}/chat/completions and GET {base}/models,
+// with the key as a bearer token when there is one. Every failure leaves as an LlmFailureException whose words are safe to
+// show: they name the host and the problem, never the key, the transcript or the provider's reply. Logs carry the host, the
+// model and the kind only.
+[RegisterSingleton(For = typeof(ILlmClient))]
+public sealed class OpenAiCompatibleClient(IHttpClientFactory clients, ILogger<OpenAiCompatibleClient> logger) : ILlmClient
+{
+    public async Task<string> CompleteAsync(LlmEndpoint endpoint, IReadOnlyList<LlmMessage> messages, CancellationToken cancellationToken)
+    {
+        var body = new JsonObject
+        {
+            ["model"] = endpoint.Model,
+            ["stream"] = false,
+            ["messages"] = new JsonArray([.. messages.Select(m => (JsonNode)new JsonObject
+            {
+                ["role"] = m.Role.ToString().ToLowerInvariant(),
+                ["content"] = m.Content,
+            })]),
+        };
+        using var request = NewRequest(endpoint, HttpMethod.Post, "chat/completions");
+        request.Content = JsonContent.Create(body);
+
+        var json = await SendAsync(endpoint, request, cancellationToken, isModelCall: true);
+        var content = json?["choices"]?[0]?["message"]?["content"];
+        if (content is not JsonValue value || !value.TryGetValue<string>(out var text))
+        {
+            throw Fail(endpoint, LlmFailureKind.BadResponse, $"{endpoint.Host} answered, but not in the form a chat model should. Check that the base URL ends in /v1 or the like.");
+        }
+        return text;
+    }
+
+    public async Task<IReadOnlyList<string>> ListModelsAsync(LlmEndpoint endpoint, CancellationToken cancellationToken)
+    {
+        using var request = NewRequest(endpoint, HttpMethod.Get, "models");
+
+        var json = await SendAsync(endpoint, request, cancellationToken, isModelCall: false);
+        if (json?["data"] is not JsonArray data)
+        {
+            throw Fail(endpoint, LlmFailureKind.BadResponse, $"{endpoint.Host} didn't give a list of models. Check the base URL.");
+        }
+        return [.. data.Select(item => item?["id"] is JsonValue id && id.TryGetValue<string>(out var name) ? name : null).OfType<string>()];
+    }
+
+    private static HttpRequestMessage NewRequest(LlmEndpoint endpoint, HttpMethod method, string path)
+    {
+        var request = new HttpRequestMessage(method, $"{endpoint.BaseUrl.TrimEnd('/')}/{path}");
+        if (!string.IsNullOrEmpty(endpoint.ApiKey))
+        {
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", endpoint.ApiKey);
+        }
+        return request;
+    }
+
+    private async Task<JsonNode?> SendAsync(LlmEndpoint endpoint, HttpRequestMessage request, CancellationToken cancellationToken, bool isModelCall)
+    {
+        try
+        {
+            using var client = clients.CreateClient(LlmClientSetup.HTTP_CLIENT_NAME);
+            using var response = await client.SendAsync(request, cancellationToken);
+            if (!response.IsSuccessStatusCode)
+            {
+                throw await FailureOfAsync(endpoint, response, isModelCall, cancellationToken);
+            }
+            return await response.Content.ReadFromJsonAsync<JsonNode>(cancellationToken);
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            throw Fail(endpoint, LlmFailureKind.TimedOut, $"{endpoint.Host} didn't answer within 2 minutes.");
+        }
+        catch (HttpRequestException)
+        {
+            throw Fail(endpoint, LlmFailureKind.Unreachable, $"{endpoint.Host} didn't answer. Check the base URL and that the server is running.");
+        }
+        catch (JsonException)
+        {
+            throw Fail(endpoint, LlmFailureKind.BadResponse, $"{endpoint.Host} answered, but not with JSON. Check the base URL.");
+        }
+    }
+
+    private async Task<LlmFailureException> FailureOfAsync(LlmEndpoint endpoint, HttpResponseMessage response, bool isModelCall, CancellationToken cancellationToken)
+    {
+        var host = endpoint.Host;
+        var status = response.StatusCode;
+        if (status is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
+        {
+            return Fail(endpoint, LlmFailureKind.Unauthorized, $"{host} turned down the API key. Check it, or replace it with a new one.");
+        }
+        if (status == HttpStatusCode.NotFound && isModelCall)
+        {
+            return Fail(endpoint, LlmFailureKind.ModelNotFound, $"{host} has no model called {endpoint.Model}.");
+        }
+        if (status == HttpStatusCode.TooManyRequests)
+        {
+            return Fail(endpoint, LlmFailureKind.RateLimited, $"{host} says there are too many requests. It will be tried again later.");
+        }
+        if ((int)status >= 500)
+        {
+            return Fail(endpoint, LlmFailureKind.ServerError, $"{host} had an error of its own ({(int)status}).");
+        }
+        if (status == HttpStatusCode.BadRequest && isModelCall && await SaysContextTooLongAsync(response, cancellationToken))
+        {
+            return Fail(endpoint, LlmFailureKind.ContextTooLong, $"{endpoint.Model} can't take a request this long. Lower the context window in Settings › Summaries.");
+        }
+        return Fail(endpoint, LlmFailureKind.BadResponse, $"{host} turned the request down ({(int)status}). Check the base URL and the model.");
+    }
+
+    // The reply is only looked at to classify it; it is never kept or logged.
+    private static async Task<bool> SaysContextTooLongAsync(HttpResponseMessage response, CancellationToken cancellationToken)
+    {
+        var text = await response.Content.ReadAsStringAsync(cancellationToken);
+        return text.Contains("context", StringComparison.OrdinalIgnoreCase) || text.Contains("too long", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private LlmFailureException Fail(LlmEndpoint endpoint, LlmFailureKind kind, string message)
+    {
+        logger.LogWarning("The language model call failed: {Kind} at {Host} with model {Model}", kind, endpoint.Host, endpoint.Model);
+        return new LlmFailureException(new LlmFailure(kind, message));
+    }
+}
