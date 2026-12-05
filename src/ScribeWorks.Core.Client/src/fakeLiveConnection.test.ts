@@ -1,0 +1,40 @@
+import { describe, expect, it } from 'vitest';
+import type { LiveEvent, LiveState } from './index';
+import { createFakeLiveConnection } from './testing';
+
+describe('fake live connection', () => {
+  it('fake_WhenDelivered_ShouldReachListeners', () => {
+    const fake = createFakeLiveConnection();
+    const events: LiveEvent[] = [];
+    const states: LiveState[] = [];
+    const refused: number[] = [];
+    const off = fake.onEvent((e) => events.push(e));
+    fake.onState((s) => states.push(s));
+    fake.onRefused((status) => refused.push(status));
+
+    fake.start();
+    fake.goLive();
+    fake.deliver({ type: 'recordingDeleted', recordingId: 'r1' });
+    fake.deliver({ type: 'unknown' } as unknown as LiveEvent);
+    fake.drop();
+    off();
+    fake.deliver({ type: 'peopleChanged' });
+    fake.refuse(403);
+
+    expect(events).toEqual([{ type: 'recordingDeleted', recordingId: 'r1' }]);
+    expect(states).toEqual(['live', 'reconnecting', 'offline']);
+    expect(refused).toEqual([403]);
+    expect(fake.starts).toBe(1);
+    expect(fake.stops).toBe(0);
+  });
+
+  it('stop_WhenCalled_ShouldCountAndGoOffline', async () => {
+    const fake = createFakeLiveConnection();
+    fake.goLive();
+
+    await fake.stop();
+
+    expect(fake.stops).toBe(1);
+    expect(fake.state()).toBe('offline');
+  });
+});
