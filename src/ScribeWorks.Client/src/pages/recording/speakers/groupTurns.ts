@@ -6,9 +6,19 @@ export type Turn = {
   lines: { segment: TranscriptSegment; position: number }[];
 };
 
-// TODO: group consecutive lines by the same speaker into turns. For now every line is one turn, as before speakers.
+// Groups consecutive lines by the same speaker into turns. A line with no speaker (or one this view doesn't list) makes
+// a turn with no speaker, and so no header. With no speakers, or just one, the whole transcript is one turn with no
+// header, as before speakers (nothing to tell apart).
 export function groupTurns(segments: TranscriptSegment[], rows: SpeakerRow[]): Turn[] {
-  void rows;
-  if (segments.length === 0) return [];
-  return [{ speaker: null, lines: segments.map((segment, position) => ({ segment, position })) }];
+  const turns: Turn[] = [];
+  const single = rows.length <= 1;
+  const byId = new Map(rows.map((row) => [row.id, row]));
+  segments.forEach((segment, position) => {
+    const speaker = single ? null : (byId.get(segment.speakerId ?? '') ?? null);
+    const last = turns[turns.length - 1];
+    if (last !== undefined && last.speaker?.id === speaker?.id)
+      last.lines.push({ segment, position });
+    else turns.push({ speaker, lines: [{ segment, position }] });
+  });
+  return turns;
 }
