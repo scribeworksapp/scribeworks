@@ -271,7 +271,7 @@ describe('uploadStage', () => {
       fail = false;
       await t.run();
       expect(await t.row()).toMatchObject({ stage: 'uploaded', audioUploaded: true });
-      expect(t.fake.audio).toHaveLength(1);
+      expect(fake.audio).toHaveLength(1);
     });
 
     it('leaves rows without the flag alone', async () => {
