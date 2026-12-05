@@ -1,14 +1,16 @@
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
+import { createFakePendingNames } from '../../../core/speakers/fakePendingNames';
+import type { PendingNames } from '../../../core/speakers/PendingNames';
 import { createFakeSpeakersApi } from '../../../core/speakers/fakeSpeakersApi';
 import type { RecordingSpeakers, SpeakersApi } from '../../../core/speakers/SpeakersApi';
 import { ApiFailure } from '../../../core/upload/RecordingsApi';
 import { ServicesProvider } from '../../../services/ServicesProvider';
 import { speakersReloadMs, useSpeakers } from './useSpeakers';
 
-function wrapperFor(speakers: SpeakersApi) {
+function wrapperFor(speakers: SpeakersApi, pendingNames: PendingNames = createFakePendingNames()) {
   return function Wrapper({ children }: { children: ReactNode }) {
-    return <ServicesProvider overrides={{ speakers }}>{children}</ServicesProvider>;
+    return <ServicesProvider overrides={{ speakers, pendingNames }}>{children}</ServicesProvider>;
   };
 }
 
@@ -130,5 +132,95 @@ describe('useSpeakers', () => {
     expect(result.current.state).toBe('done');
     await act(async () => release?.());
     expect(result.current.state).toBe('done');
+  });
+
+  it('rename while offline waits on the phone and shows the name at once', async () => {
+    const api = createFakeSpeakersApi();
+    const pendingNames = createFakePendingNames();
+    const { result } = await renderHook(() => useSpeakers('server-1'), {
+      wrapper: wrapperFor(api, pendingNames),
+    });
+    await waitFor(() => expect(result.current.state).toBe('done'));
+    api.failWith('name', new ApiFailure('offline'));
+
+    await act(() => result.current.rename('speaker-3', 'Ines Cole'));
+
+    expect(await pendingNames.list()).toEqual([
+      { serverId: 'server-1', speakerId: 'speaker-3', name: 'Ines Cole' },
+    ]);
+    const row = result.current.view?.speakers.rows.find((r) => r.id === 'speaker-3');
+    expect([row?.name, row?.label, row?.initials]).toEqual(['Ines Cole', 'Ines Cole', 'IC']);
+  });
+
+  it('rename online calls the API, applies the reply and queues nothing', async () => {
+    const api = createFakeSpeakersApi();
+    const pendingNames = createFakePendingNames();
+    const { result } = await renderHook(() => useSpeakers('server-1'), {
+      wrapper: wrapperFor(api, pendingNames),
+    });
+    await waitFor(() => expect(result.current.state).toBe('done'));
+
+    await act(() => result.current.rename('speaker-3', 'Ines'));
+
+    expect(api.calls.at(-1)).toEqual({ method: 'name', args: ['server-1', 'speaker-3', 'Ines'] });
+    expect(result.current.view?.speakers.rows.find((r) => r.id === 'speaker-3')?.name).toBe('Ines');
+    expect(await pendingNames.list()).toEqual([]);
+  });
+
+  it('a failure that is not offline is not queued', async () => {
+    const api = createFakeSpeakersApi();
+    const pendingNames = createFakePendingNames();
+    const { result } = await renderHook(() => useSpeakers('server-1'), {
+      wrapper: wrapperFor(api, pendingNames),
+    });
+    await waitFor(() => expect(result.current.state).toBe('done'));
+    const failure = new ApiFailure('client', 404, 'not_found');
+    api.failWith('name', failure);
+
+    await expect(act(() => result.current.rename('speaker-3', 'Ines'))).rejects.toBe(failure);
+
+    expect(await pendingNames.list()).toEqual([]);
+  });
+
+  it('a view loaded while a name is pending shows the pending name', async () => {
+    const api = createFakeSpeakersApi();
+    const pendingNames = createFakePendingNames();
+    await pendingNames.add({ serverId: 'server-1', speakerId: 'speaker-3', name: 'Ines' });
+    await pendingNames.add({ serverId: 'other', speakerId: 'speaker-1', name: 'Nope' });
+
+    const { result } = await renderHook(() => useSpeakers('server-1'), {
+      wrapper: wrapperFor(api, pendingNames),
+    });
+
+    await waitFor(() =>
+      expect(result.current.view?.speakers.rows.find((r) => r.id === 'speaker-3')?.name).toBe(
+        'Ines',
+      ),
+    );
+    expect(result.current.view?.speakers.rows.find((r) => r.id === 'speaker-1')?.name).toBe(
+      'Mara Okafor',
+    );
+  });
+
+  it('reads the view again once a waiting name has been sent', async () => {
+    const api = createFakeSpeakersApi();
+    const pendingNames = createFakePendingNames();
+    await pendingNames.add({ serverId: 'server-1', speakerId: 'speaker-3', name: 'Ines' });
+    const { result } = await renderHook(() => useSpeakers('server-1'), {
+      wrapper: wrapperFor(api, pendingNames),
+    });
+    await waitFor(() => expect(api.calls).toHaveLength(1));
+    await waitFor(() =>
+      expect(result.current.view?.speakers.rows.find((r) => r.id === 'speaker-3')?.name).toBe(
+        'Ines',
+      ),
+    );
+
+    await act(async () => {
+      await api.name('server-1', 'speaker-3', 'Ines');
+      await pendingNames.remove({ serverId: 'server-1', speakerId: 'speaker-3' });
+    });
+
+    await waitFor(() => expect(api.calls.filter((c) => c.method === 'get')).toHaveLength(2));
   });
 });

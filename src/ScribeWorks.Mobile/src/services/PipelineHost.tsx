@@ -4,16 +4,21 @@ import { AppState } from 'react-native';
 import { attachBackgroundCopy } from '../plaud/background/startBackgroundCopy';
 import { checkBluetoothAccess, onBluetoothGranted } from '../plaud/ble/bluetoothAccess';
 import { getPlaudDeviceStore } from './deviceSources';
+import { flushPendingNames } from '../speakers/flushPendingNames';
 import { isHostedPipeline } from './pipeline';
 import { useServices } from './ServicesProvider';
 
 // Runs the pipeline at launch and whenever something it waits on changes, and keeps the nearby-recorders scan going while
 // the app is open. Renders nothing.
 export function PipelineHost() {
-  const { pipeline, repo, power, session, deviceSources } = useServices();
+  const { pipeline, repo, power, session, deviceSources, speakers, pendingNames } = useServices();
 
   useEffect(() => {
-    const kick = () => pipeline.kick();
+    const kick = () => {
+      pipeline.kick();
+      // Names typed while offline go out when the phone is back, the app is opened or the session changes.
+      void flushPendingNames({ speakers, pendingNames });
+    };
     const setActive = (active: boolean) => {
       if (isHostedPipeline(pipeline)) pipeline.setActive(active);
     };
@@ -75,7 +80,7 @@ export function PipelineHost() {
       watching?.abort();
       watching = null;
     };
-  }, [pipeline, repo, power, session, deviceSources]);
+  }, [pipeline, repo, power, session, deviceSources, speakers, pendingNames]);
 
   return null;
 }
