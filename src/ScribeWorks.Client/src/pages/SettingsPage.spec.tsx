@@ -44,7 +44,7 @@ test('settings: /settings/webhooks opens the Webhooks section', async ({ mount, 
     hooksConfig: { route: '/settings/webhooks' },
   });
 
-  await expect(component.getByRole('tab', { name: 'Webhooks' })).toHaveAttribute(
+  await expect(component.getByRole('tab', { name: 'Webhooks', exact: true })).toHaveAttribute(
     'aria-selected',
     'true',
   );
