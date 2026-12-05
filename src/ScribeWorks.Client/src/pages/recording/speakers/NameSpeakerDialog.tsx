@@ -2,12 +2,26 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { ApiError } from '../../../api/client';
 import type { SpeakerName } from '../../../api/recordingsTypes';
 import { names as fetchNames, rename } from '../../../api/speakers';
+import { useModal } from './useModal';
 import { NameSuggestions } from './NameSuggestions';
 import { useSpeakerActions } from './SpeakerActions';
 import { SpeakerAvatar } from './SpeakerAvatar';
 import { testIds } from './testIds';
 
 const maxLength = 100;
+
+function anchorFor(speakerId: string): { top: number; left: number } | null {
+  const header = document.querySelector(
+    `[data-testid="${testIds.turnHeader}"][data-speaker-id="${speakerId}"]`,
+  );
+  const from = header ?? document.activeElement;
+  if (!(from instanceof HTMLElement) || from === document.body) return null;
+  const rect = from.getBoundingClientRect();
+  return {
+    top: Math.max(8, Math.min(rect.bottom + 8, window.innerHeight - 380)),
+    left: Math.max(8, Math.min(rect.left, window.innerWidth - 460)),
+  };
+}
 
 function failureText(error: unknown): string {
   if (error instanceof ApiError) {
@@ -18,9 +32,6 @@ function failureText(error: unknown): string {
   }
   return 'Couldn’t save the name. Try again.';
 }
-
-const focusable =
-  'button:not([disabled]), input:not([disabled]), [href], [tabindex]:not([tabindex="-1"])';
 
 // W7: hear up to three samples of a speaker, pick a name you've used or type one, and save it.
 export function NameSpeakerDialog({
@@ -41,12 +52,10 @@ export function NameSpeakerDialog({
   const dialog = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
 
-  // Focus moves in, and goes back to whatever opened the dialog.
-  useEffect(() => {
-    const opener = document.activeElement as HTMLElement | null;
-    input.current?.focus();
-    return () => opener?.focus();
-  }, []);
+  useModal(dialog, onClose, 'input', { outside: true });
+
+  // W7 is a popover under the speaker's turn header (or whatever opened it); with neither on screen it is centred.
+  const [anchor] = useState(() => anchorFor(speakerId));
 
   // Suggestions follow the typing, after a short pause. A failed lookup shows no list; the typed name still works.
   // Renaming starts on the current name, which would only suggest itself, so that asks for the full list.
@@ -87,35 +96,15 @@ export function NameSpeakerDialog({
     }
   };
 
-  const keys = (event: React.KeyboardEvent) => {
-    if (event.key === 'Escape') {
-      event.stopPropagation();
-      onClose();
-      return;
-    }
-    if (event.key !== 'Tab' || !dialog.current) return;
-    const items = [...dialog.current.querySelectorAll<HTMLElement>(focusable)];
-    const first = items[0];
-    const last = items[items.length - 1];
-    if (event.shiftKey && document.activeElement === first) {
-      event.preventDefault();
-      last.focus();
-    } else if (!event.shiftKey && document.activeElement === last) {
-      event.preventDefault();
-      first.focus();
-    }
-  };
-
   return (
     <div
       ref={dialog}
       role="dialog"
-      aria-modal="true"
       aria-labelledby={titleId}
       data-testid={testIds.nameDialog}
       data-speaker-id={speakerId}
-      onKeyDown={keys}
-      className="panel fixed top-1/2 left-1/2 z-50 grid w-[min(28rem,92vw)] -translate-x-1/2 -translate-y-1/2 gap-3 p-4 shadow-xl"
+      style={anchor ?? undefined}
+      className={`panel fixed z-50 grid w-[min(28rem,92vw)] gap-3 p-4 shadow-xl ${anchor ? '' : 'top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2'}`}
     >
       <div className="flex items-center gap-2">
         <SpeakerAvatar row={row} size="lg" />

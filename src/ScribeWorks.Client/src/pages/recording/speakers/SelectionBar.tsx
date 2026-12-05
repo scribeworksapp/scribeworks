@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { ApiError } from '../../../api/client';
 import { moveSegments } from '../../../api/speakers';
 import { formatClock } from '../formatClock';
@@ -20,6 +20,48 @@ export function SelectionBar() {
   const [open, setOpen] = useState(false);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const menu = useRef<HTMLDivElement>(null);
+
+  // Focus goes into the menu when it opens; a press outside closes it.
+  useEffect(() => {
+    if (!open) return;
+    menu.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus();
+    const onPress = (event: PointerEvent) => {
+      const target = event.target as Node;
+      if (!menu.current?.contains(target) && !trigger.current?.contains(target)) setOpen(false);
+    };
+    document.addEventListener('pointerdown', onPress);
+    return () => document.removeEventListener('pointerdown', onPress);
+  }, [open]);
+
+  const menuKeys = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (event.key === 'Escape') {
+      event.stopPropagation();
+      setOpen(false);
+      trigger.current?.focus();
+      return;
+    }
+    if (event.key === 'Tab') {
+      setOpen(false);
+      return;
+    }
+    if ((event.target as HTMLElement).getAttribute('role') !== 'menuitem') return;
+    const items = Array.from(
+      menu.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [],
+    );
+    const keys = ['ArrowDown', 'ArrowUp', 'Home', 'End'];
+    if (items.length === 0 || !keys.includes(event.key)) return;
+    event.preventDefault();
+    const at = items.indexOf(document.activeElement as HTMLElement);
+    const next =
+      event.key === 'Home'
+        ? 0
+        : event.key === 'End'
+          ? items.length - 1
+          : (at + (event.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length;
+    items[next]?.focus();
+  };
 
   const lines = recording.segments.filter((s) => selected.includes(s.index));
   if (!enabled || lines.length === 0)
@@ -57,6 +99,7 @@ export function SelectionBar() {
         </span>
         <div className="relative">
           <button
+            ref={trigger}
             type="button"
             aria-haspopup="menu"
             aria-expanded={open}
@@ -70,12 +113,8 @@ export function SelectionBar() {
             <div
               role="menu"
               aria-label={`Move ${count} to`}
-              onKeyDown={(event) => {
-                if (event.key === 'Escape') {
-                  event.stopPropagation();
-                  setOpen(false);
-                }
-              }}
+              ref={menu}
+              onKeyDown={menuKeys}
               className="absolute left-0 top-full z-20 mt-1 grid min-w-56 gap-0.5 rounded-xl border border-edge bg-panel p-1 text-ink shadow-lg"
             >
               {recording.speakers.rows.map((row) => (

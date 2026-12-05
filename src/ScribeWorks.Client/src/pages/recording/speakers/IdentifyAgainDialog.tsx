@@ -1,7 +1,8 @@
-import { useId, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { ApiError } from '../../../api/client';
 import { identify } from '../../../api/speakers';
 import { useSpeakerActions } from './SpeakerActions';
+import { useModal } from './useModal';
 
 // The words for each way a speakers command can fail (K3).
 export function identifyErrorText(error: unknown): string {
@@ -30,6 +31,8 @@ export function IdentifyAgainDialog({
   const [error, setError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
   const titleId = useId();
+  const dialog = useRef<HTMLDivElement>(null);
+  useModal(dialog, onClose, 'input[type="radio"]:checked', { trap: false });
   const fixes = recording.speakers.fixesLabel;
 
   const submit = async () => {
@@ -45,12 +48,7 @@ export function IdentifyAgainDialog({
   };
 
   return (
-    <div
-      role="dialog"
-      aria-labelledby={titleId}
-      className="panel mt-3 grid gap-3 p-4"
-      onKeyDown={(event) => event.key === 'Escape' && onClose()}
-    >
+    <div ref={dialog} role="dialog" aria-labelledby={titleId} className="panel mt-3 grid gap-3 p-4">
       <h3 id={titleId} className="text-base font-bold text-ink">
         Identify speakers again?
       </h3>
