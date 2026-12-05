@@ -1,5 +1,6 @@
 import type { FC } from 'react';
-import { View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { fonts, useTheme } from '../../../theme';
 
 export interface NoSpeakersNoticeProps {
   hasLocalAudio: boolean;
@@ -8,7 +9,56 @@ export interface NoSpeakersNoticeProps {
   onUploadOnce(): void;
 }
 
-// TODO: the notice that speakers need the audio on the server replaces this empty view.
-export const NoSpeakersNotice: FC<NoSpeakersNoticeProps> = () => (
-  <View testID="no-speakers-notice" />
-);
+// S12: speakers are found from the audio on the server, so a recording whose audio stayed on the phone has none.
+export const NoSpeakersNotice: FC<NoSpeakersNoticeProps> = ({
+  hasLocalAudio,
+  uploading,
+  onUploadOnce,
+}) => {
+  const { colors } = useTheme();
+  let body: string;
+  if (uploading) body = 'Uploading audio…';
+  else if (hasLocalAudio) {
+    body =
+      "Your server finds speakers from the audio, and this recording's audio stayed on this phone (Upload audio is off).";
+  } else {
+    body =
+      "Your server finds speakers from the audio, and this recording's audio is no longer on this phone, so it can't be uploaded.";
+  }
+  return (
+    <View
+      testID="no-speakers-notice"
+      style={[styles.root, { backgroundColor: colors.waitSoft, borderColor: colors.edge }]}
+    >
+      <Text accessibilityRole="header" style={[styles.title, { color: colors.ink }]}>
+        No speakers for this recording
+      </Text>
+      <Text style={[styles.body, { color: colors.inkMuted }]}>{body}</Text>
+      {hasLocalAudio && !uploading ? (
+        <Pressable
+          accessibilityRole="button"
+          onPress={onUploadOnce}
+          style={[styles.button, { borderColor: colors.edgeStrong }]}
+        >
+          <Text style={[styles.buttonText, { color: colors.inkMuted }]}>
+            Upload audio for this one
+          </Text>
+        </Pressable>
+      ) : null}
+    </View>
+  );
+};
+
+const styles = StyleSheet.create({
+  root: { borderWidth: 1, borderRadius: 20, padding: 16, gap: 8 },
+  title: { fontFamily: fonts.bold, fontSize: 18 },
+  body: { fontFamily: fonts.regular, fontSize: 16 },
+  button: {
+    alignSelf: 'flex-start',
+    borderWidth: 1,
+    borderRadius: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+  },
+  buttonText: { fontFamily: fonts.regular, fontSize: 16 },
+});
