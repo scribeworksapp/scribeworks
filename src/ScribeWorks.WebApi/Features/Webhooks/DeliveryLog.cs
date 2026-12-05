@@ -178,7 +178,9 @@ public class DeliveryLog(IWebhookAccess access, AppDbContext db, IConfiguration 
             return new LogBannerView(
                 $"{webhook.Name} was turned off",
                 $"10 deliveries in a row failed{why}, so it stopped{stopped}. Events since then were not kept for it.",
-                false);
+                false,
+                // FindAsync has already limited the caller to who may edit it: the owner, or an admin for a server webhook.
+                webhook.TurnedOffAt != null);
         }
         if (status.Kind != WebhookStatusLabels.FAILING)
         {
@@ -200,7 +202,8 @@ public class DeliveryLog(IWebhookAccess access, AppDbContext db, IConfiguration 
         return new LogBannerView(
             title,
             "ScribeWorks retries after 1 minute, 1 hour and 6 hours. If 10 deliveries in a row fail, it turns this webhook off and tells you.",
-            canRetryNow);
+            canRetryNow,
+            false);
     }
 
     // The recording's page on this server, unless it is gone (or the delivery has no recording, as a test one doesn't).

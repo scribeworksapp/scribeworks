@@ -15,6 +15,10 @@ type Props = {
   failFirstLoad?: boolean;
   // Every Redeliver answers 500.
   failRedeliver?: boolean;
+  // The log answers with a turned-off banner that offers Turn on, until Turn on is posted.
+  turnedOff?: boolean;
+  // Turn on answers 500.
+  failTurnOn?: boolean;
 };
 
 // Mounts the delivery log for its component test, with the network answered by the golden files. Requests are logged
@@ -24,15 +28,19 @@ export function DeliveryLogStory({
   routes,
   failFirstLoad,
   failRedeliver,
+  turnedOff,
+  failTurnOn,
 }: Props) {
   useState(() => {
     stubWebhooks({
       [`POST /api/webhooks/${WEBHOOK}/retry-now`]: { status: 204 },
       [`POST ${LOG}/msg_3Zq7Lm0Wp5Rs8Xa2/redeliver`]: 'webhooks/delivery-detail.json',
+      [`POST /api/webhooks/${WEBHOOK}/turn-on`]: { status: 204 },
       ...routes,
     });
     const inner = globalThis.fetch;
     let failed = false;
+    let turnedOn = false;
     globalThis.fetch = async (input, init) => {
       const url = new URL(String(input), 'http://stub.local');
       if (url.pathname === LOG && !failed && failFirstLoad) {
@@ -41,6 +49,22 @@ export function DeliveryLogStory({
       }
       if (failRedeliver && init?.method === 'POST' && url.pathname.endsWith('/redeliver'))
         return Response.json({ error: 'Boom' }, { status: 500 });
+      if (url.pathname.endsWith('/turn-on') && init?.method === 'POST') {
+        if (failTurnOn) return Response.json({ error: 'Boom' }, { status: 500 });
+        turnedOn = true;
+      }
+      if (turnedOff && !turnedOn && url.pathname === LOG && !url.searchParams.has('after')) {
+        const golden = (await (await inner(input, init)).json()) as DeliveriesPage;
+        return Response.json({
+          ...golden,
+          banner: {
+            title: 'Legal hold export was turned off',
+            text: '10 deliveries in a row failed (connection timed out), so it stopped on 2 Jan 2026, 03:00:00 UTC. Events since then were not kept for it.',
+            canRetryNow: false,
+            canTurnOn: true,
+          },
+        });
+      }
       if (url.pathname === LOG && url.searchParams.has('after')) {
         url.searchParams.delete('after');
         const first = (await (

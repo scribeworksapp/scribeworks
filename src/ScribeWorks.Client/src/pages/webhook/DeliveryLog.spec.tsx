@@ -97,6 +97,38 @@ test('log: a failing webhook shows the banner, and Retry now calls the API', asy
   expect(await calls(page)).toContain('POST /api/webhooks/wh_n8Q4tz/retry-now');
 });
 
+test('log: a turned-off webhook offers Turn on, which posts turn-on and reloads', async ({
+  mount,
+  page,
+}) => {
+  const component = await mount(<DeliveryLogStory turnedOff />);
+  await expect(component.getByTestId('log-banner')).toContainText('was turned off');
+  const before = (await logReads(page)).length;
+
+  await component.getByRole('button', { name: 'Turn on' }).click();
+
+  await expect.poll(async () => (await logReads(page)).length).toBe(before + 1);
+  expect(await calls(page)).toContain('POST /api/webhooks/wh_n8Q4tz/turn-on');
+  await expect(component.getByRole('button', { name: 'Turn on' })).toHaveCount(0);
+});
+
+test('log: a Turn on that fails says so under the banner', async ({ mount }) => {
+  const component = await mount(<DeliveryLogStory turnedOff failTurnOn />);
+
+  await component.getByRole('button', { name: 'Turn on' }).click();
+
+  await expect(component.getByTestId('log-banner').getByRole('alert')).toHaveText(
+    "Couldn't turn it on. Try again.",
+  );
+});
+
+test('log: a failing webhook has no Turn on', async ({ mount }) => {
+  const component = await mount(<DeliveryLogStory />);
+
+  await expect(component.getByTestId('log-banner')).toBeVisible();
+  await expect(component.getByRole('button', { name: 'Turn on' })).toHaveCount(0);
+});
+
 test('log: Load more adds the next page', async ({ mount, page }) => {
   const component = await mount(<DeliveryLogStory />);
   await expect(component.getByTestId('delivery')).toHaveCount(6);
