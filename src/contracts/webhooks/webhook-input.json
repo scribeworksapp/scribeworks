@@ -1,0 +1,11 @@
+{
+  "name": "Notion meeting notes",
+  "url": "https://hooks.zapier.com/hooks/catch/1840221/3kq9z/",
+  "scope": "user",
+  "events": [
+    "recording.uploaded",
+    "transcript.ready"
+  ],
+  "includeText": false,
+  "active": true
+}

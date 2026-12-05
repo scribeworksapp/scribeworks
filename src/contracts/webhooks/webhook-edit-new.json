@@ -1,0 +1,80 @@
+{
+  "id": null,
+  "name": "",
+  "url": "",
+  "scope": "user",
+  "canChooseScope": false,
+  "events": [
+    {
+      "type": "recording.uploaded",
+      "description": "A recording reached the server with its transcript.",
+      "selected": false,
+      "available": true,
+      "offLabel": null,
+      "offHint": null
+    },
+    {
+      "type": "transcript.ready",
+      "description": "A transcript is ready to read, including after \"Transcribe again\".",
+      "selected": false,
+      "available": true,
+      "offLabel": null,
+      "offHint": null
+    },
+    {
+      "type": "cleanup.ready",
+      "description": "The cleaned-up transcript is ready.",
+      "selected": false,
+      "available": false,
+      "offLabel": "Not on this server yet",
+      "offHint": "Nothing on this server sends it yet. It turns on when the feature that raises it arrives."
+    },
+    {
+      "type": "summary.ready",
+      "description": "A summary was written, or written again.",
+      "selected": false,
+      "available": false,
+      "offLabel": "Not on this server yet",
+      "offHint": "Nothing on this server sends it yet. It turns on when the feature that raises it arrives."
+    },
+    {
+      "type": "speakers.named",
+      "description": "Someone named or renamed a speaker.",
+      "selected": false,
+      "available": false,
+      "offLabel": "Not on this server yet",
+      "offHint": "Nothing on this server sends it yet. It turns on when the feature that raises it arrives."
+    },
+    {
+      "type": "recording.deleted",
+      "description": "A recording was deleted. Sent with IDs only, never content.",
+      "selected": false,
+      "available": true,
+      "offLabel": null,
+      "offHint": null
+    }
+  ],
+  "includeText": false,
+  "active": true,
+  "status": null,
+  "secretHint": null,
+  "oldSecretStopsLabel": null,
+  "deliveriesCount": 0,
+  "samples": [
+    {
+      "type": "recording.uploaded",
+      "withLinks": "{\n  \"type\": \"recording.uploaded\",\n  \"id\": \"evt_01JEXK4T9W8K3N2QF\",\n  \"occurred_at\": \"2026-12-04T10:53:09Z\",\n  \"webhook\": {\n    \"id\": \"wh_7Hc2Lq\",\n    \"scope\": \"user\"\n  },\n  \"recording\": {\n    \"id\": \"0193c7a1-5d3e-7b21-9c44-6a1e0f2b8d10\",\n    \"title\": \"Weekly team sync\",\n    \"recorded_at\": \"2026-12-04T10:00:00Z\",\n    \"duration_s\": 2832,\n    \"source\": \"Phone mic\",\n    \"owner\": {\n      \"id\": \"0193c79e-2a11-7c05-8f31-4b7d9e6a1c22\",\n      \"name\": \"Priya Raman\"\n    },\n    \"url\": \"https://scribe.example.com/recordings/0193c7a1-5d3e-7b21-9c44-6a1e0f2b8d10\"\n  },\n  \"transcript\": {\n    \"id\": \"0193c7a1-8e02-7a4f-b6d3-1f5c7e9a2b44\",\n    \"language\": \"en\",\n    \"words\": 6804,\n    \"fetch_url\": \"https://scribe.example.com/api/hooks/fetch/CfDJ8Nq3x0wQ7vTzK1mA9yR2pLd\",\n    \"fetch_expires_at\": \"2026-12-05T10:53:09Z\"\n  },\n  \"audio\": {\n    \"content_type\": \"audio/mp4\",\n    \"bytes\": 22650880,\n    \"fetch_url\": \"https://scribe.example.com/api/hooks/fetch/CfDJ8Hk2v5sBt9nWq4cXeJ7uYo1\",\n    \"fetch_expires_at\": \"2026-12-05T10:53:09Z\"\n  }\n}",
+      "withText": "{\n  \"type\": \"recording.uploaded\",\n  \"id\": \"evt_01JEXK4T9W8K3N2QF\",\n  \"occurred_at\": \"2026-12-04T10:53:09Z\",\n  \"webhook\": {\n    \"id\": \"wh_7Hc2Lq\",\n    \"scope\": \"user\"\n  },\n  \"recording\": {\n    \"id\": \"0193c7a1-5d3e-7b21-9c44-6a1e0f2b8d10\",\n    \"title\": \"Weekly team sync\",\n    \"recorded_at\": \"2026-12-04T10:00:00Z\",\n    \"duration_s\": 2832,\n    \"source\": \"Phone mic\",\n    \"owner\": {\n      \"id\": \"0193c79e-2a11-7c05-8f31-4b7d9e6a1c22\",\n      \"name\": \"Priya Raman\"\n    },\n    \"url\": \"https://scribe.example.com/recordings/0193c7a1-5d3e-7b21-9c44-6a1e0f2b8d10\"\n  },\n  \"transcript\": {\n    \"id\": \"0193c7a1-8e02-7a4f-b6d3-1f5c7e9a2b44\",\n    \"language\": \"en\",\n    \"words\": 6804,\n    \"format\": \"text\",\n    \"text\": \"Okay, let's start with the roadmap for the new year.\\nFirst item is the mobile release, which is on track for next week.\\n…\"\n  },\n  \"audio\": {\n    \"content_type\": \"audio/mp4\",\n    \"bytes\": 22650880,\n    \"fetch_url\": \"https://scribe.example.com/api/hooks/fetch/CfDJ8Hk2v5sBt9nWq4cXeJ7uYo1\",\n    \"fetch_expires_at\": \"2026-12-05T10:53:09Z\"\n  }\n}"
+    },
+    {
+      "type": "transcript.ready",
+      "withLinks": "{\n  \"type\": \"transcript.ready\",\n  \"id\": \"evt_01JEXK4T9W8K3N2QF\",\n  \"occurred_at\": \"2026-12-04T10:53:09Z\",\n  \"webhook\": {\n    \"id\": \"wh_7Hc2Lq\",\n    \"scope\": \"user\"\n  },\n  \"recording\": {\n    \"id\": \"0193c7a1-5d3e-7b21-9c44-6a1e0f2b8d10\",\n    \"title\": \"Weekly team sync\",\n    \"recorded_at\": \"2026-12-04T10:00:00Z\",\n    \"duration_s\": 2832,\n    \"source\": \"Phone mic\",\n    \"owner\": {\n      \"id\": \"0193c79e-2a11-7c05-8f31-4b7d9e6a1c22\",\n      \"name\": \"Priya Raman\"\n    },\n    \"url\": \"https://scribe.example.com/recordings/0193c7a1-5d3e-7b21-9c44-6a1e0f2b8d10\"\n  },\n  \"transcript\": {\n    \"id\": \"0193c7a1-8e02-7a4f-b6d3-1f5c7e9a2b44\",\n    \"language\": \"en\",\n    \"words\": 6804,\n    \"fetch_url\": \"https://scribe.example.com/api/hooks/fetch/CfDJ8Nq3x0wQ7vTzK1mA9yR2pLd\",\n    \"fetch_expires_at\": \"2026-12-05T10:53:09Z\"\n  }\n}",
+      "withText": "{\n  \"type\": \"transcript.ready\",\n  \"id\": \"evt_01JEXK4T9W8K3N2QF\",\n  \"occurred_at\": \"2026-12-04T10:53:09Z\",\n  \"webhook\": {\n    \"id\": \"wh_7Hc2Lq\",\n    \"scope\": \"user\"\n  },\n  \"recording\": {\n    \"id\": \"0193c7a1-5d3e-7b21-9c44-6a1e0f2b8d10\",\n    \"title\": \"Weekly team sync\",\n    \"recorded_at\": \"2026-12-04T10:00:00Z\",\n    \"duration_s\": 2832,\n    \"source\": \"Phone mic\",\n    \"owner\": {\n      \"id\": \"0193c79e-2a11-7c05-8f31-4b7d9e6a1c22\",\n      \"name\": \"Priya Raman\"\n    },\n    \"url\": \"https://scribe.example.com/recordings/0193c7a1-5d3e-7b21-9c44-6a1e0f2b8d10\"\n  },\n  \"transcript\": {\n    \"id\": \"0193c7a1-8e02-7a4f-b6d3-1f5c7e9a2b44\",\n    \"language\": \"en\",\n    \"words\": 6804,\n    \"format\": \"text\",\n    \"text\": \"Okay, let's start with the roadmap for the new year.\\nFirst item is the mobile release, which is on track for next week.\\n…\"\n  }\n}"
+    },
+    {
+      "type": "recording.deleted",
+      "withLinks": "{\n  \"type\": \"recording.deleted\",\n  \"id\": \"evt_01JEXK6M2R4T8V0YB\",\n  \"occurred_at\": \"2026-12-04T11:20:41Z\",\n  \"webhook\": {\n    \"id\": \"wh_7Hc2Lq\",\n    \"scope\": \"user\"\n  },\n  \"recording\": {\n    \"id\": \"0193c7a1-5d3e-7b21-9c44-6a1e0f2b8d10\",\n    \"title\": \"Weekly team sync\",\n    \"owner\": {\n      \"id\": \"0193c79e-2a11-7c05-8f31-4b7d9e6a1c22\",\n      \"name\": \"Priya Raman\"\n    }\n  },\n  \"deleted_by\": {\n    \"id\": \"0193c79e-2a11-7c05-8f31-4b7d9e6a1c22\",\n    \"name\": \"Priya Raman\"\n  }\n}",
+      "withText": "{\n  \"type\": \"recording.deleted\",\n  \"id\": \"evt_01JEXK6M2R4T8V0YB\",\n  \"occurred_at\": \"2026-12-04T11:20:41Z\",\n  \"webhook\": {\n    \"id\": \"wh_7Hc2Lq\",\n    \"scope\": \"user\"\n  },\n  \"recording\": {\n    \"id\": \"0193c7a1-5d3e-7b21-9c44-6a1e0f2b8d10\",\n    \"title\": \"Weekly team sync\",\n    \"owner\": {\n      \"id\": \"0193c79e-2a11-7c05-8f31-4b7d9e6a1c22\",\n      \"name\": \"Priya Raman\"\n    }\n  },\n  \"deleted_by\": {\n    \"id\": \"0193c79e-2a11-7c05-8f31-4b7d9e6a1c22\",\n    \"name\": \"Priya Raman\"\n  }\n}"
+    }
+  ]
+}

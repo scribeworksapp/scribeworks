@@ -1,0 +1,10 @@
+{
+  "notices": [
+    {
+      "id": "0193c7b4-6a90-7d12-8e55-2c3f4a5b6d70",
+      "title": "Legal hold export was turned off",
+      "text": "10 deliveries in a row failed (timeout), so it stopped on 3 Dec 2026, 16:32:00 UTC. Events since then were not kept for it.",
+      "logUrl": "/settings/webhooks/wh_Lg5hN2/deliveries"
+    }
+  ]
+}

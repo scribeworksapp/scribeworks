@@ -1,0 +1,6 @@
+{
+  "mineOn": 2,
+  "mineFailing": 1,
+  "serverCount": 2,
+  "settingsUrl": "https://scribe.example.com/settings/webhooks"
+}
