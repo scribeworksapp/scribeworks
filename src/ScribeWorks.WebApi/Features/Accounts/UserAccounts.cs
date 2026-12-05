@@ -77,6 +77,6 @@ public class UserAccounts(AppDbContext db, IConfiguration configuration, TimePro
         => await db.Users.SingleOrDefaultAsync(u => u.Id == id) ?? throw new NotFoundException("not_found");
 
     private async Task<bool> IsBootstrapAdminAsync(string email)
-        => string.Equals(configuration[ADMIN_EMAIL_SETTING], email, StringComparison.OrdinalIgnoreCase)
+        => string.Equals(configuration[ADMIN_EMAIL_SETTING]?.Trim(), email.Trim(), StringComparison.OrdinalIgnoreCase)
             && !await db.Users.AnyAsync(u => u.IsAdmin && u.State == UserState.Approved);
 }
