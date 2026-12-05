@@ -1,0 +1,543 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ScribeWorks · logo & colours · round 1</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&display=swap">
+<style>
+*, *::before, *::after { box-sizing: border-box; }
+:where(.grid, .row, .cards, .ctx) > * { min-width: 0; }
+:where(p, h1, h2, h3, li, td, th, label) { overflow-wrap: anywhere; }
+html { background: #f3f3f1; }
+body { margin: 0; font: 14px/1.5 Inter, system-ui, sans-serif; color: #1c1c1a; }
+main { max-width: 1320px; margin: 0 auto; padding: 28px 24px 120px; display: grid; gap: 40px; }
+h1 { margin: 0; font-size: 26px; font-weight: 700; letter-spacing: -0.01em; }
+h2 { margin: 0 0 4px; font-size: 19px; font-weight: 650; }
+h3 { margin: 0; font-size: 15px; font-weight: 650; }
+p { margin: 0; }
+.muted { color: #5f5f5a; } .sm { font-size: 12.5px; }
+code { font: 12px ui-monospace, SFMono-Regular, monospace; background: #e7e7e3; padding: 1px 5px; border-radius: 4px; }
+.card { background: #fff; border: 1px solid #e0e0db; border-radius: 12px; padding: 18px; }
+.lead { display: grid; gap: 10px; max-width: 860px; }
+.now { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
+
+/* sticky view controls */
+.controls { position: sticky; top: 0; z-index: 5; background: rgba(243,243,241,.94); backdrop-filter: blur(6px); border-bottom: 1px solid #e0e0db; margin: 0 -24px; padding: 10px 24px; display: flex; gap: 18px; flex-wrap: wrap; align-items: center; }
+.seg { display: inline-flex; border: 1px solid #d4d4ce; border-radius: 9px; overflow: hidden; background: #fff; }
+.seg label { display: inline-flex; align-items: center; gap: 6px; padding: 6px 11px; font-size: 13px; cursor: pointer; border-right: 1px solid #e6e6e1; }
+.seg label:last-child { border-right: 0; }
+.seg input { position: absolute; opacity: 0; pointer-events: none; }
+.seg label:has(input:checked) { background: #1c1c1a; color: #fff; }
+.seg label:has(input:focus-visible) { outline: 2px solid #2f5bea; outline-offset: -2px; }
+.dot { width: 11px; height: 11px; border-radius: 50%; display: inline-block; border: 1px solid rgba(0,0,0,.15); }
+.ctl { display: flex; gap: 8px; align-items: center; }
+.ctl > span { font-size: 12px; color: #5f5f5a; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
+
+/* logo cards */
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 400px), 1fr)); gap: 16px; }
+.logo-card { display: grid; gap: 14px; }
+.logo-card.rec { border-color: #1c1c1a; box-shadow: 0 0 0 1px #1c1c1a; }
+.hd { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+.badge { font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: #1c1c1a; color: #fff; white-space: nowrap; }
+.badge.soft { background: #e9e9e4; color: #3a3a36; }
+.stage { border-radius: 10px; padding: 18px; display: grid; grid-template-columns: 112px minmax(0,1fr); gap: 18px; align-items: center; }
+.icons { display: flex; gap: 12px; align-items: flex-end; flex-wrap: wrap; }
+.icons figure { margin: 0; display: grid; gap: 4px; justify-items: center; font-size: 10.5px; }
+.lockups { display: grid; gap: 10px; }
+.lockup { display: flex; align-items: center; gap: 10px; border-radius: 8px; padding: 10px 12px; }
+.pc { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 14px; font-size: 12.5px; }
+.pc b { font-weight: 600; }
+.pc ul { margin: 0; padding-left: 16px; }
+.preview-btn { justify-self: start; font: 600 12.5px Inter, sans-serif; border: 1px solid #c9c9c3; background: #fff; border-radius: 8px; padding: 6px 12px; cursor: pointer; }
+.preview-btn[aria-pressed="true"] { background: #1c1c1a; color: #fff; border-color: #1c1c1a; }
+
+/* palettes */
+.pal-card { display: grid; gap: 12px; }
+.pal-card.on { border-color: #1c1c1a; box-shadow: 0 0 0 1px #1c1c1a; }
+.sw { display: grid; grid-template-columns: repeat(6, minmax(0,1fr)); gap: 6px; }
+.sw div { border-radius: 7px; height: 46px; border: 1px solid rgba(0,0,0,.08); display: flex; align-items: flex-end; padding: 4px 5px; font: 10px ui-monospace, monospace; }
+.swl { font-size: 11px; color: #5f5f5a; font-weight: 600; margin-bottom: 2px; }
+table.cr { width: 100%; border-collapse: collapse; font-size: 12px; }
+table.cr td { padding: 3px 4px; border-top: 1px solid #eeeeea; }
+table.cr td:last-child { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.ok { color: #18794e; font-weight: 600; } .bad { color: #b42318; font-weight: 600; } .mid { color: #9a5b00; font-weight: 600; }
+
+/* in context */
+.ctx { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 18px; align-items: start; }
+@media (max-width: 980px) { .ctx { grid-template-columns: 1fr; } .stage { grid-template-columns: 1fr; } }
+.webmock { border-radius: 12px; overflow: hidden; border: 1px solid; }
+.tabs { display: flex; gap: 2px; padding: 8px 10px 0; }
+.tab { display: flex; align-items: center; gap: 7px; font-size: 12px; padding: 7px 12px; border-radius: 8px 8px 0 0; max-width: 200px; white-space: nowrap; }
+.appbar { display: flex; align-items: center; gap: 22px; padding: 12px 20px; border-bottom: 1px solid; flex-wrap: wrap; }
+.appbar nav { display: flex; gap: 16px; font-size: 13px; flex: 1; }
+.btn { border: 0; border-radius: 8px; padding: 8px 14px; font: 600 13px Inter, sans-serif; display: inline-flex; gap: 7px; align-items: center; }
+.notes { padding: 18px 20px 24px; display: grid; gap: 10px; }
+.note { border: 1px solid; border-radius: 9px; padding: 12px 14px; display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 4px 12px; }
+.chip { font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px; align-self: start; white-space: nowrap; }
+.phone { width: 320px; border-radius: 36px; padding: 14px; background: #111; }
+.screen { border-radius: 26px; height: 600px; display: grid; grid-template-rows: auto auto 1fr auto; padding: 22px 20px; gap: 14px; overflow: hidden; }
+.home { border-radius: 12px; padding: 20px; display: flex; gap: 18px; flex-wrap: wrap; align-items: flex-start; }
+.home figure { margin: 0; display: grid; justify-items: center; gap: 6px; font-size: 11px; width: 68px; text-align: center; }
+.ghost { width: 60px; height: 60px; border-radius: 14px; }
+
+/* decide */
+form.q { display: grid; gap: 10px; }
+form.q fieldset { border: 0; padding: 0; margin: 0; display: flex; gap: 8px; flex-wrap: wrap; }
+form.q legend { font-weight: 650; margin-bottom: 8px; font-size: 14px; }
+.opt { display: inline-flex; gap: 7px; align-items: center; border: 1px solid #d4d4ce; border-radius: 8px; padding: 7px 11px; cursor: pointer; background: #fff; font-size: 13px; }
+.opt:has(input:checked) { border-color: #1c1c1a; box-shadow: 0 0 0 1px #1c1c1a; }
+textarea { font: 13px Inter, sans-serif; border: 1px solid #d4d4ce; border-radius: 8px; padding: 8px 10px; width: 100%; min-height: 54px; resize: vertical; }
+.qbtn { justify-self: start; font: 600 13px Inter, sans-serif; background: #1c1c1a; color: #fff; border: 0; border-radius: 8px; padding: 8px 14px; cursor: pointer; }
+.queued { font-size: 12px; color: #18794e; font-weight: 600; }
+.decide { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr)); gap: 16px; }
+</style>
+</head>
+<body>
+<main>
+
+<header class="lead">
+  <h1>ScribeWorks: logo and colours, round 1</h1>
+  <p class="muted">ScribeWorks is the open-source, self-hostable note taker: you speak, the phone transcribes, and the notes end up on your server. Right now every surface uses the template placeholder below, the same one SlideWorks started from, and none of it says what the app does. This page shows <b>5 logo concepts</b> and <b>4 palettes</b>. Use the bar to switch palette, theme and wordmark font, and every mark, icon and mock on the page redraws. Pick at the bottom.</p>
+  <div class="now card"><span id="placeholder"></span><div><b class="sm">Today:</b> <span class="sm muted">the template favicon (an amber square on <code>#0d1113</code>), signal <code>#e9ae4f</code>, dark-only web UI, no app icon yet (Expo default).</span></div></div>
+</header>
+
+<div class="controls" aria-label="View controls">
+  <div class="ctl"><span>Palette</span><div class="seg" id="palSeg"></div></div>
+  <div class="ctl"><span>Theme</span><div class="seg" id="themeSeg">
+    <label><input type="radio" name="theme" value="light" checked>Light</label>
+    <label><input type="radio" name="theme" value="dark">Dark</label>
+  </div></div>
+  <div class="ctl"><span>Wordmark</span><div class="seg" id="fontSeg">
+    <label><input type="radio" name="font" value="inter" checked>Inter</label>
+    <label><input type="radio" name="font" value="grotesk">Space Grotesk</label>
+    <label><input type="radio" name="font" value="fraunces">Fraunces</label>
+  </div></div>
+</div>
+
+<section>
+  <h2>1 · Logo concepts</h2>
+  <p class="muted sm" style="margin-bottom:14px">Each one is shown as a big mark, three app icon treatments (dark, accent and paper tiles), the favicon at the real 32 and 16 px, and the lockup on light and dark. "Preview in context" puts it in section 3.</p>
+  <div class="cards" id="logoCards"></div>
+</section>
+
+<section>
+  <h2>2 · Palettes</h2>
+  <p class="muted sm" style="margin-bottom:14px">Every palette has light and dark tokens shaped like today's <code>@theme</code> in <code>ScribeWorks.Client/src/index.css</code> (ground, panel, edge, ink, muted, signal, signal-ink), so the swap is a token change. The contrast checks are worked out live (WCAG: 4.5 for text, 3 for large text and UI).</p>
+  <div class="cards" id="palCards"></div>
+</section>
+
+<section>
+  <h2>3 · In context</h2>
+  <p class="muted sm" style="margin-bottom:14px">Mark <b id="ctxMark">A</b> in <b id="ctxPal">Rubric</b>, <b id="ctxTheme">light</b>. The note titles are sample content.</p>
+  <div class="ctx">
+    <div style="display:grid; gap:18px">
+      <div class="webmock" id="web"></div>
+      <div class="home" id="homeDark"></div>
+      <div class="home" id="homeLight"></div>
+    </div>
+    <div class="phone"><div class="screen" id="phoneScreen"></div></div>
+  </div>
+</section>
+
+<section>
+  <h2>4 · Decide</h2>
+  <p class="muted sm" style="margin-bottom:14px">Each answer is queued on its own; press <b>Send to Agent</b> in the Lavish bar when you're done. Mixing works too: "A's shape with B's nib", "Rubric but less orange".</p>
+  <div class="decide">
+    <form class="q card" data-lavish-question="logo" onsubmit="return queueQ(event,'logo','Logo concept')">
+      <fieldset><legend>Q1 · Which logo concept?</legend>
+        <label class="opt"><input type="radio" name="logo" value="A Speak→Write"> A Speak → Write (recommended)</label>
+        <label class="opt"><input type="radio" name="logo" value="B Sound nib"> B Sound nib</label>
+        <label class="opt"><input type="radio" name="logo" value="C Said bubble"> C Said bubble</label>
+        <label class="opt"><input type="radio" name="logo" value="D Rubric initial"> D Rubric initial</label>
+        <label class="opt"><input type="radio" name="logo" value="E Wave caret"> E Wave caret</label>
+        <label class="opt"><input type="radio" name="logo" value="None, new round"> None, show me more</label>
+      </fieldset>
+      <textarea name="notes" aria-label="Logo notes" placeholder="Changes or mixes (optional)"></textarea>
+      <button class="qbtn" type="submit">Queue answer</button><span class="queued" hidden>Queued</span>
+    </form>
+    <form class="q card" data-lavish-question="palette" onsubmit="return queueQ(event,'palette','Palette')">
+      <fieldset><legend>Q2 · Which palette?</legend>
+        <label class="opt"><input type="radio" name="palette" value="Rubric"> Rubric (recommended)</label>
+        <label class="opt"><input type="radio" name="palette" value="Tape"> Tape (keep amber)</label>
+        <label class="opt"><input type="radio" name="palette" value="Lagoon"> Lagoon</label>
+        <label class="opt"><input type="radio" name="palette" value="Ultraviolet"> Ultraviolet</label>
+        <label class="opt"><input type="radio" name="palette" value="None, new round"> None, show me more</label>
+      </fieldset>
+      <textarea name="notes" aria-label="Palette notes" placeholder="Changes (optional)"></textarea>
+      <button class="qbtn" type="submit">Queue answer</button><span class="queued" hidden>Queued</span>
+    </form>
+    <form class="q card" data-lavish-question="wordmark" onsubmit="return queueQ(event,'wordmark','Wordmark font')">
+      <fieldset><legend>Q3 · Wordmark font?</legend>
+        <label class="opt"><input type="radio" name="wordmark" value="Inter"> Inter (recommended)</label>
+        <label class="opt"><input type="radio" name="wordmark" value="Space Grotesk"> Space Grotesk</label>
+        <label class="opt"><input type="radio" name="wordmark" value="Fraunces"> Fraunces (serif)</label>
+      </fieldset>
+      <p class="sm muted">Inter is already the UI font in practice (system-ui stack), so the wordmark wouldn't add a font. Fraunces pairs best with D.</p>
+      <textarea name="notes" aria-label="Wordmark notes" placeholder="Changes (optional)"></textarea>
+      <button class="qbtn" type="submit">Queue answer</button><span class="queued" hidden>Queued</span>
+    </form>
+    <form class="q card" data-lavish-question="theme" onsubmit="return queueQ(event,'theme','Default theme')">
+      <fieldset><legend>Q4 · Web app theme?</legend>
+        <label class="opt"><input type="radio" name="theme-default" value="Follow system, light and dark"> Follow system, both (recommended)</label>
+        <label class="opt"><input type="radio" name="theme-default" value="Dark only (today)"> Dark only (today)</label>
+        <label class="opt"><input type="radio" name="theme-default" value="Light only"> Light only</label>
+      </fieldset>
+      <p class="sm muted">The phone app is already <code>userInterfaceStyle: automatic</code>; the web app is dark-only. Following the system makes them match.</p>
+      <textarea name="notes" aria-label="Theme notes" placeholder="Changes (optional)"></textarea>
+      <button class="qbtn" type="submit">Queue answer</button><span class="queued" hidden>Queued</span>
+    </form>
+  </div>
+  <div style="margin-top:14px">
+    <button type="button" class="preview-btn" onclick="copyAll(this)">Copy all answers</button>
+    <span data-lavish-copy-all-status role="status" aria-live="polite" class="sm muted"></span>
+  </div>
+</section>
+
+</main>
+
+<script>
+/* ---------- palettes ---------- */
+const PALETTES = {
+  rubric: {
+    name: 'Rubric', swatch: '#c8401e',
+    story: 'Scribes wrote headings and capitals in red ink: the rubric. Red is also the recording light. Warm paper and ink, one vermilion accent.',
+    pros: ['The name and the colour tell one story', 'Nothing like SlideWorks blue or ShipLean', 'Warm, personal, not "AI tool"'],
+    cons: ['Red-orange is close to error red, so danger needs its own crimson, and destructive buttons must be outlined', 'Vermilion is hard to keep crisp in dark mode'],
+    light: { ground:'#faf7f2', panel:'#ffffff', edge:'#e8e1d6', ink:'#1d1a17', muted:'#6b635a', signal:'#c8401e', signalInk:'#ffffff', signalText:'#b23517', soft:'#fbe7df' },
+    dark:  { ground:'#151210', panel:'#1e1a17', edge:'#2f2925', ink:'#f3eee7', muted:'#a89f95', signal:'#f0643f', signalInk:'#1a0d08', signalText:'#f47a58', soft:'#3a211a' },
+  },
+  tape: {
+    name: 'Tape', swatch: '#e9ae4f',
+    story: "Today's template colours, kept: the amber of a tape deck's level meter on near-black. Adds a light mode and a darker amber for text.",
+    pros: ['No change to the dark web UI', 'Amber reads as "recording" and as warm'],
+    cons: ['It is the shared template look, so it is not distinctive (SlideWorks started the same)', 'Amber text on light paper fails contrast, so text needs a separate darker amber'],
+    light: { ground:'#f7f6f2', panel:'#ffffff', edge:'#e4e2da', ink:'#1a1512', muted:'#625c52', signal:'#e9ae4f', signalInk:'#1a1512', signalText:'#8a5a0f', soft:'#faefd9' },
+    dark:  { ground:'#0d1113', panel:'#151b1d', edge:'#222a2c', ink:'#edeee9', muted:'#8b938d', signal:'#e9ae4f', signalInk:'#1a1512', signalText:'#e9ae4f', soft:'#2c2516' },
+  },
+  lagoon: {
+    name: 'Lagoon', swatch: '#0f7b78',
+    story: 'Deep teal on a cool off-white: calm and private. Fits "your notes on your own server".',
+    pros: ['Accessible in both modes with little effort', 'Reads as calm and trustworthy', 'Recording red stays free as its own state colour'],
+    cons: ['Teal is common for productivity and health apps', 'Less personality than Rubric'],
+    light: { ground:'#f4f8f7', panel:'#ffffff', edge:'#dbe5e3', ink:'#10201f', muted:'#526664', signal:'#0f7b78', signalInk:'#ffffff', signalText:'#0d6c69', soft:'#dcefed' },
+    dark:  { ground:'#0b1615', panel:'#11201f', edge:'#1e3230', ink:'#e8f1ef', muted:'#8fa8a4', signal:'#3cc2b4', signalInk:'#062120', signalText:'#4fd0c2', soft:'#123532' },
+  },
+  violet: {
+    name: 'Ultraviolet', swatch: '#5b3df5',
+    story: 'Electric violet on graphite: the on-device AI angle, transcription and summaries.',
+    pros: ['Vivid and modern', 'Strong app icon on a dark tile'],
+    cons: ['Violet means "AI" in 2026, and every assistant uses it', 'Too close to SlideWorks blue to tell apart as a family'],
+    light: { ground:'#f6f5fb', panel:'#ffffff', edge:'#e2dff0', ink:'#17142a', muted:'#5e5a73', signal:'#5b3df5', signalInk:'#ffffff', signalText:'#4f32e0', soft:'#e7e2fe' },
+    dark:  { ground:'#0f0d1a', panel:'#171425', edge:'#272339', ink:'#eeecf7', muted:'#9a96b0', signal:'#9d8bff', signalInk:'#120d2b', signalText:'#ab9cff', soft:'#26204a' },
+  },
+};
+const REC = { light: '#d92d20', dark: '#ff6b5e' };
+
+/* ---------- marks (64×64 grid) ---------- */
+// fg = ink colour, ac = accent, cut = colour of the ground the mark sits on (knock-outs)
+const MARKS = {
+  A: {
+    name: 'Speak → Write', rec: true,
+    idea: 'Three sound bars turn into three lines of text. That is what the app does: speech in, notes out.',
+    pros: ['Explains the product at a glance', 'Still reads at 16 px as "||| ≡"', 'Two colours: the voice is the accent, the text is ink'],
+    cons: ['Bars and lines are common motifs, so the wordmark carries the name', 'Needs both colours to tell its story'],
+    svg: (fg, ac) => `
+      <rect x="7" y="24" width="5.5" height="16" rx="2.75" fill="${ac}"/>
+      <rect x="15.5" y="15" width="5.5" height="34" rx="2.75" fill="${ac}"/>
+      <rect x="24" y="21" width="5.5" height="22" rx="2.75" fill="${ac}"/>
+      <rect x="34" y="20" width="23" height="5.5" rx="2.75" fill="${fg}"/>
+      <rect x="34" y="29.25" width="17" height="5.5" rx="2.75" fill="${fg}"/>
+      <rect x="34" y="38.5" width="21" height="5.5" rx="2.75" fill="${fg}"/>`,
+  },
+  B: {
+    name: 'Sound nib',
+    idea: 'A fountain-pen nib with a waveform cut across its shoulders: the scribe\'s pen writing what it hears.',
+    pros: ['Says "Scribe" directly', 'One colour, so it works as a stamp, on merch and in monochrome', 'A distinctive silhouette'],
+    cons: ['The waveform cut is lost below about 24 px; the favicon is just a nib', 'Nibs suggest handwriting more than voice'],
+    svg: (fg, ac, cut) => `
+      <path d="M22 6H42Q44 6 44.6 8L49 26Q50 30 47.5 33.5L34 56Q32 59 30 56L16.5 33.5Q14 30 15 26L19.4 8Q20 6 22 6Z" fill="${ac}"/>
+      <polyline points="19,20 23,20 25.5,14 28.5,26 31.5,11 34.5,27 37.5,15 40,21 45,21" fill="none" stroke="${cut}" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+      <circle cx="32" cy="35" r="3.6" fill="${cut}"/>
+      <line x1="32" y1="39" x2="32" y2="54" stroke="${cut}" stroke-width="2.4" stroke-linecap="round"/>`,
+  },
+  C: {
+    name: 'Said bubble',
+    idea: 'A speech bubble whose first line is still sound and whose next lines are already text.',
+    pros: ['Friendly and familiar to chat-app users', 'A solid shape, so it holds up at 16 px', 'One colour'],
+    cons: ['Speech bubbles suggest chat or messaging', 'The least distinctive of the five'],
+    svg: (fg, ac, cut) => `
+      <path d="M19 8H45A11 11 0 0 1 56 19V35A11 11 0 0 1 45 46H28L17.5 55.5Q14.5 58 15.2 54.2L16.8 45.6A11 11 0 0 1 8 35V19A11 11 0 0 1 19 8Z" fill="${ac}"/>
+      <rect x="16" y="16" width="2.8" height="6" rx="1.4" fill="${cut}"/>
+      <rect x="21" y="13.5" width="2.8" height="11" rx="1.4" fill="${cut}"/>
+      <rect x="26" y="15.5" width="2.8" height="7" rx="1.4" fill="${cut}"/>
+      <rect x="31" y="12.5" width="2.8" height="13" rx="1.4" fill="${cut}"/>
+      <rect x="36" y="16.5" width="2.8" height="5" rx="1.4" fill="${cut}"/>
+      <rect x="16" y="28.5" width="32" height="3.8" rx="1.9" fill="${cut}"/>
+      <rect x="16" y="35.5" width="20" height="3.8" rx="1.9" fill="${cut}"/>`,
+  },
+  D: {
+    name: 'Rubric initial',
+    idea: 'An illuminated "S", the capital a scribe paints in red at the start of a page, with a short waveform under it.',
+    pros: ['Carries the name, unlike the others', 'Pairs with the Rubric palette and Fraunces', 'Distinctive and a little literary'],
+    cons: ['Only works in a serif; the letter must be outlined to a path before it ships', 'Says "writing" but not "voice" until you see the waveform', 'Monogram app icons blur together on a home screen'],
+    svg: (fg, ac, cut) => `
+      <rect x="6" y="6" width="52" height="52" rx="10" fill="${ac}"/>
+      <text x="32" y="43" text-anchor="middle" font-family="Fraunces, Georgia, serif" font-weight="700" font-size="40" fill="${cut}">S</text>
+      <polyline points="17,50 22,50 24,47 27,53 30,46 33,53 36,47 38.5,50 47,50" fill="none" stroke="${cut}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`,
+    selfTile: true,
+  },
+  E: {
+    name: 'Wave caret',
+    idea: 'Four sound bars, then a text cursor: speech typing itself out. In the app the caret can blink while it records.',
+    pros: ['Built-in motion: the caret blinks while it records and moves while it transcribes', 'Reads clearly at every size', 'Techy without saying "AI"'],
+    cons: ['The I-beam reads as "editor" to developers and may mean nothing to others', 'Close to many podcast and voice-memo marks'],
+    svg: (fg, ac) => `
+      <rect x="6" y="26" width="5.5" height="12" rx="2.75" fill="${ac}"/>
+      <rect x="14.5" y="19" width="5.5" height="26" rx="2.75" fill="${ac}"/>
+      <rect x="23" y="13" width="5.5" height="38" rx="2.75" fill="${ac}"/>
+      <rect x="31.5" y="22" width="5.5" height="20" rx="2.75" fill="${ac}"/>
+      <rect x="46" y="12" width="5" height="40" rx="2.5" fill="${fg}"/>
+      <rect x="40.5" y="9.5" width="16" height="4.5" rx="2.25" fill="${fg}"/>
+      <rect x="40.5" y="50" width="16" height="4.5" rx="2.25" fill="${fg}"/>`,
+  },
+};
+
+const FONTS = {
+  inter: { family: 'Inter, system-ui, sans-serif', weight: 700, ls: '-0.02em' },
+  grotesk: { family: '"Space Grotesk", system-ui, sans-serif', weight: 600, ls: '-0.02em' },
+  fraunces: { family: 'Fraunces, Georgia, serif', weight: 600, ls: '-0.01em' },
+};
+
+const state = { pal: 'rubric', theme: 'light', font: 'inter', mark: 'A' };
+
+/* ---------- helpers ---------- */
+const svgWrap = (inner, size, label) =>
+  `<svg viewBox="0 0 64 64" width="${size}" height="${size}" role="img" aria-label="${label}" style="display:block">${inner}</svg>`;
+
+function markSvg(key, size, t) {
+  return svgWrap(MARKS[key].svg(t.ink, t.signal, t.ground), size, MARKS[key].name + ' mark');
+}
+// app icon: tile = 'dark' | 'accent' | 'paper'
+function iconSvg(key, size, p, tile) {
+  const m = MARKS[key];
+  let bg, fg, ac;
+  if (tile === 'dark') { bg = p.dark.ground; fg = p.dark.ink; ac = p.dark.signal; }
+  else if (tile === 'accent') { bg = p.light.signal; fg = p.light.signalInk; ac = p.light.signalInk; }
+  else { bg = p.light.ground; fg = p.light.ink; ac = p.light.signal; }
+  let inner;
+  if (m.selfTile) {
+    // D carries its own square: shrink it inside the tile; on the accent tile invert it
+    inner = tile === 'accent'
+      ? `<rect width="64" height="64" rx="14" fill="${bg}"/><g transform="translate(7 7) scale(.78)">${m.svg(bg, p.light.signalInk, bg)}</g>`
+      : `<rect width="64" height="64" rx="14" fill="${bg}"/><g transform="translate(7 7) scale(.78)">${m.svg(fg, ac, bg)}</g>`;
+  } else {
+    inner = `<rect width="64" height="64" rx="14" fill="${bg}"/><g transform="translate(12 12) scale(.625)">${m.svg(fg, ac, bg)}</g>`;
+  }
+  return svgWrap(inner, size, `${m.name} app icon, ${tile} tile`);
+}
+function lockup(key, t, markSize, textSize) {
+  const f = FONTS[state.font];
+  return `${markSvg(key, markSize, t)}<span style="font-family:${f.family};font-weight:${f.weight};letter-spacing:${f.ls};font-size:${textSize}px;color:${t.ink};line-height:1">Scribe<span style="color:${t.ink};opacity:.62">Works</span></span>`;
+}
+function lum(hex) {
+  const n = hex.replace('#', '');
+  const c = [0, 2, 4].map(i => parseInt(n.slice(i, i + 2), 16) / 255).map(v => v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4));
+  return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+}
+function ratio(a, b) { const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05); }
+function verdict(r, need) { return r >= need ? `<span class="ok">${r.toFixed(1)} ✓</span>` : (r >= 3 ? `<span class="mid">${r.toFixed(1)} large only</span>` : `<span class="bad">${r.toFixed(1)} ✗</span>`); }
+
+/* ---------- renderers ---------- */
+function renderPlaceholder() {
+  document.getElementById('placeholder').innerHTML = svgWrap('<rect width="64" height="64" rx="14" fill="#0d1113"/><rect x="16" y="16" width="32" height="32" rx="6" fill="#e9ae4f"/>', 44, 'Current placeholder icon');
+}
+
+function renderPalSeg() {
+  document.getElementById('palSeg').innerHTML = Object.entries(PALETTES).map(([k, p]) =>
+    `<label><input type="radio" name="pal" value="${k}" ${k === state.pal ? 'checked' : ''}><span class="dot" style="background:${p.swatch}"></span>${p.name}</label>`).join('');
+}
+
+function renderLogos() {
+  const p = PALETTES[state.pal];
+  const t = p[state.theme];
+  document.getElementById('logoCards').innerHTML = Object.entries(MARKS).map(([k, m]) => `
+    <article class="card logo-card ${m.rec ? 'rec' : ''}">
+      <div class="hd"><h3>${k} · ${m.name}</h3>${m.rec ? '<span class="badge">Recommended</span>' : ''}</div>
+      <div class="stage" style="background:${t.ground};border:1px solid ${t.edge}">
+        ${markSvg(k, 112, t)}
+        <div class="lockups">
+          <div class="icons">
+            <figure style="color:${t.muted}">${iconSvg(k, 60, p, 'dark')}<figcaption>dark</figcaption></figure>
+            <figure style="color:${t.muted}">${iconSvg(k, 60, p, 'accent')}<figcaption>accent</figcaption></figure>
+            <figure style="color:${t.muted}">${iconSvg(k, 60, p, 'paper')}<figcaption>paper</figcaption></figure>
+            <figure style="color:${t.muted}">${iconSvg(k, 32, p, 'dark')}<figcaption>32</figcaption></figure>
+            <figure style="color:${t.muted}">${iconSvg(k, 16, p, 'dark')}<figcaption>16</figcaption></figure>
+          </div>
+        </div>
+      </div>
+      <div class="lockups">
+        <div class="lockup" style="background:${p.light.panel};border:1px solid ${p.light.edge}">${lockup(k, p.light, 30, 22)}</div>
+        <div class="lockup" style="background:${p.dark.panel};border:1px solid ${p.dark.edge}">${lockup(k, p.dark, 30, 22)}</div>
+      </div>
+      <p class="sm">${m.idea}</p>
+      <div class="pc"><div><b class="ok">For</b><ul>${m.pros.map(x => `<li>${x}</li>`).join('')}</ul></div><div><b class="bad">Against</b><ul>${m.cons.map(x => `<li>${x}</li>`).join('')}</ul></div></div>
+      <button type="button" class="preview-btn" aria-pressed="${state.mark === k}" data-mark="${k}">${state.mark === k ? 'Shown in context' : 'Preview in context'}</button>
+    </article>`).join('');
+}
+
+function swatches(t) {
+  const items = [['ground', t.ground], ['panel', t.panel], ['edge', t.edge], ['ink', t.ink], ['muted', t.muted], ['signal', t.signal]];
+  return `<div class="sw">${items.map(([n, c]) => `<div style="background:${c};color:${lum(c) > 0.35 ? '#000' : '#fff'}" title="${n} ${c}">${n}</div>`).join('')}</div>`;
+}
+function contrastRows(t) {
+  return [
+    ['ink on ground', ratio(t.ink, t.ground), 4.5],
+    ['muted on ground', ratio(t.muted, t.ground), 4.5],
+    ['signal text on ground', ratio(t.signalText, t.ground), 4.5],
+    ['signal-ink on signal (buttons)', ratio(t.signalInk, t.signal), 4.5],
+    ['signal vs ground (UI, icons)', ratio(t.signal, t.ground), 3],
+  ].map(([l, r, need]) => `<tr><td>${l}</td><td>${verdict(r, need)}</td></tr>`).join('');
+}
+function renderPalettes() {
+  document.getElementById('palCards').innerHTML = Object.entries(PALETTES).map(([k, p]) => `
+    <article class="card pal-card ${k === state.pal ? 'on' : ''}">
+      <div class="hd"><h3>${p.name}</h3>${k === 'rubric' ? '<span class="badge">Recommended</span>' : (k === 'tape' ? '<span class="badge soft">Today\'s colours</span>' : '')}</div>
+      <p class="sm">${p.story}</p>
+      <div><div class="swl">Light</div>${swatches(p.light)}</div>
+      <div><div class="swl">Dark</div>${swatches(p.dark)}</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+        <div><div class="swl">Light contrast</div><table class="cr">${contrastRows(p.light)}</table></div>
+        <div><div class="swl">Dark contrast</div><table class="cr">${contrastRows(p.dark)}</table></div>
+      </div>
+      <div class="pc"><div><b class="ok">For</b><ul>${p.pros.map(x => `<li>${x}</li>`).join('')}</ul></div><div><b class="bad">Against</b><ul>${p.cons.map(x => `<li>${x}</li>`).join('')}</ul></div></div>
+      <button type="button" class="preview-btn" aria-pressed="${k === state.pal}" data-pal="${k}">${k === state.pal ? 'Showing this palette' : 'Use this palette on the page'}</button>
+    </article>`).join('');
+}
+
+function renderContext() {
+  const p = PALETTES[state.pal];
+  const t = p[state.theme];
+  const rec = REC[state.theme];
+  const k = state.mark;
+  document.getElementById('ctxMark').textContent = `${k} · ${MARKS[k].name}`;
+  document.getElementById('ctxPal').textContent = p.name;
+  document.getElementById('ctxTheme').textContent = state.theme;
+
+  const note = (title, meta, chip) => `
+    <div class="note" style="background:${t.panel};border-color:${t.edge}">
+      <div style="font-weight:600;color:${t.ink}">${title}</div>${chip || '<span></span>'}
+      <div class="sm" style="color:${t.muted}">${meta}</div>
+    </div>`;
+  const tabBg = state.theme === 'light' ? '#e4e3df' : '#050607';
+  document.getElementById('web').style.borderColor = t.edge;
+  document.getElementById('web').innerHTML = `
+    <div class="tabs" style="background:${tabBg}">
+      <div class="tab" style="background:${t.ground};color:${t.ink}">${iconSvg(k, 16, p, state.theme === 'light' ? 'paper' : 'dark')}<span>Notes · ScribeWorks</span></div>
+      <div class="tab" style="color:${state.theme === 'light' ? '#555' : '#999'}"><span style="width:16px;height:16px;border-radius:4px;background:${state.theme === 'light' ? '#c9c8c3' : '#333'};display:inline-block"></span><span>Other tab</span></div>
+    </div>
+    <div style="background:${t.ground}">
+      <div class="appbar" style="border-color:${t.edge}">
+        <div style="display:flex;align-items:center;gap:10px">${lockup(k, t, 26, 19)}</div>
+        <nav><a style="color:${t.ink};font-weight:600;text-decoration:none" href="#web">Notes</a><a style="color:${t.muted};text-decoration:none" href="#web">Recordings</a><a style="color:${t.muted};text-decoration:none" href="#web">Settings</a></nav>
+        <button class="btn" type="button" style="background:${t.signal};color:${t.signalInk}"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="6" r="5" fill="${t.signalInk}"/></svg>New recording</button>
+      </div>
+      <div class="notes">
+        ${note('Weekly sync', '42 min · transcribed on phone · 3 action items', `<span class="chip" style="background:${t.soft};color:${t.signalText}">Summary ready</span>`)}
+        ${note('Call with the landlord', '12 min · uploading', `<span class="chip" style="border:1px solid ${t.edge};color:${t.muted}">Transcribing…</span>`)}
+        ${note('Book idea, chapter 3', '6 min · recording now', `<span class="chip" style="color:${rec};border:1px solid ${rec}">● Recording</span>`)}
+        <p class="sm" style="color:${t.muted}">Links use the signal text colour: <a href="#web" style="color:${t.signalText}">open the transcript</a>.</p>
+      </div>
+    </div>`;
+
+  const bars = [10, 22, 34, 18, 40, 28, 14, 30, 44, 20, 12, 26, 36, 16, 24, 8];
+  document.getElementById('phoneScreen').style.background = t.ground;
+  document.getElementById('phoneScreen').innerHTML = `
+    <div style="display:flex;align-items:center;gap:8px">${lockup(k, t, 22, 16)}</div>
+    <div style="text-align:center;display:grid;gap:6px">
+      <div style="color:${rec};font-size:12px;font-weight:600">● Recording · on this phone</div>
+      <div style="font:600 44px/1 ${FONTS.inter.family};color:${t.ink};font-variant-numeric:tabular-nums">04:12</div>
+      <svg viewBox="0 0 160 48" width="100%" height="48" aria-hidden="true">${bars.map((h, i) => `<rect x="${i * 10 + 1}" y="${24 - h / 2}" width="5" height="${h}" rx="2.5" fill="${t.signal}" opacity="${i > 12 ? .35 : 1}"/>`).join('')}</svg>
+    </div>
+    <div style="display:grid;gap:8px;align-content:start;font-size:13.5px;line-height:1.5">
+      <p style="color:${t.ink}">So the plan for chapter three is to start with the storm, not the funeral.</p>
+      <p style="color:${t.ink}">She arrives at the harbour the night before and nobody will take her across.</p>
+      <p style="color:${t.muted}">Maybe the ferryman knew her fa<span style="display:inline-block;width:2px;height:14px;background:${t.signal};vertical-align:-2px;margin-left:1px"></span></p>
+    </div>
+    <div style="display:flex;justify-content:center;align-items:center;gap:28px;padding-bottom:6px">
+      <button type="button" aria-label="Pause" style="width:48px;height:48px;border-radius:50%;border:1px solid ${t.edge};background:${t.panel};display:grid;place-items:center"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><rect x="2" y="1" width="3.5" height="12" rx="1" fill="${t.ink}"/><rect x="8.5" y="1" width="3.5" height="12" rx="1" fill="${t.ink}"/></svg></button>
+      <button type="button" aria-label="Stop recording" style="width:72px;height:72px;border-radius:50%;border:0;background:${t.signal};display:grid;place-items:center"><svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><rect width="22" height="22" rx="4" fill="${t.signalInk}"/></svg></button>
+      <span style="width:48px"></span>
+    </div>`;
+
+  const home = (el, dark) => {
+    const wall = dark ? '#1b1d22' : '#dcdad4';
+    const lab = dark ? '#e8e8e8' : '#222';
+    const ghost = dark ? ['#3a3f4a', '#4b3f36', '#2f4a40', '#45394f'] : ['#b9b6ae', '#c5bcae', '#aebdb3', '#bfb5c6'];
+    el.style.background = wall;
+    el.innerHTML = `
+      ${ghost.slice(0, 2).map(g => `<figure style="color:${lab}"><div class="ghost" style="background:${g}"></div><figcaption>App</figcaption></figure>`).join('')}
+      <figure style="color:${lab}">${iconSvg(k, 60, p, 'dark')}<figcaption>ScribeWorks</figcaption></figure>
+      ${ghost.slice(2).map(g => `<figure style="color:${lab}"><div class="ghost" style="background:${g}"></div><figcaption>App</figcaption></figure>`).join('')}
+      <figure style="color:${lab}">${iconSvg(k, 60, p, 'accent')}<figcaption>or accent tile</figcaption></figure>
+      <figure style="color:${lab}">${iconSvg(k, 60, p, 'paper')}<figcaption>or paper tile</figcaption></figure>
+      <p style="flex-basis:100%;margin:0;font-size:11.5px;color:${dark ? '#aaa' : '#555'}">Home screen, ${dark ? 'dark' : 'light'} wallpaper. Grey squares stand in for other apps.</p>`;
+  };
+  home(document.getElementById('homeDark'), true);
+  home(document.getElementById('homeLight'), false);
+}
+
+function renderAll() { renderPalSeg(); renderLogos(); renderPalettes(); renderContext(); }
+
+/* ---------- events (view state only; nothing is queued here) ---------- */
+document.addEventListener('change', (e) => {
+  const el = e.target;
+  if (el.name === 'pal') { state.pal = el.value; renderLogos(); renderPalettes(); renderContext(); }
+  if (el.name === 'theme' && el.closest('#themeSeg')) { state.theme = el.value; renderLogos(); renderContext(); }
+  if (el.name === 'font') { state.font = el.value; renderLogos(); renderContext(); }
+});
+document.addEventListener('click', (e) => {
+  const mb = e.target.closest('[data-mark]');
+  if (mb) { state.mark = mb.dataset.mark; renderLogos(); renderContext(); document.getElementById('ctxMark').scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+  const pb = e.target.closest('[data-pal]');
+  if (pb) { state.pal = pb.dataset.pal; renderAll(); }
+});
+
+/* ---------- answers ---------- */
+function queueQ(ev, key, label) {
+  ev.preventDefault();
+  const form = ev.currentTarget;
+  const fd = new FormData(form);
+  const choice = [...fd.entries()].find(([n]) => n !== 'notes')?.[1];
+  const notes = (fd.get('notes') || '').trim();
+  if (!choice && !notes) return false;
+  const viewing = `viewing: palette ${PALETTES[state.pal].name}, ${state.theme}, wordmark ${state.font}, mark ${state.mark}`;
+  const text = `${label}: ${choice || '(no pick)'}${notes ? ' — ' + notes : ''}`;
+  if (window.lavish?.queuePrompt) {
+    window.lavish.queuePrompt(`ScribeWorks brand round 1. ${text} (${viewing})`, { tag: 'choice', text, element: form, queueKey: key, data: { question: key, answer: choice || null, notes, viewing } });
+  }
+  form.querySelector('.queued').hidden = false;
+  return false;
+}
+async function copyAll(btn) {
+  const status = btn.parentElement.querySelector('[data-lavish-copy-all-status]');
+  const out = [];
+  for (const q of document.querySelectorAll('[data-lavish-question]')) {
+    const lines = [];
+    for (const el of q.querySelectorAll('input:checked, textarea')) { const v = el.value.trim(); if (v) lines.push('  ' + (el.name || 'answer') + ': ' + v); }
+    if (lines.length) out.push(q.getAttribute('data-lavish-question') + ':\n' + lines.join('\n'));
+  }
+  const text = out.join('\n\n');
+  if (!text) { status.textContent = 'No answers to copy yet.'; return; }
+  try { await navigator.clipboard.writeText(text); status.textContent = 'Answers copied.'; }
+  catch { status.textContent = 'Clipboard unavailable; copy from here: ' + text; }
+}
+
+renderPlaceholder();
+renderAll();
+document.fonts?.ready.then(() => { renderLogos(); renderContext(); });
+</script>
+</body>
+</html>
