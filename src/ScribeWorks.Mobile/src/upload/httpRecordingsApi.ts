@@ -113,5 +113,15 @@ export function createHttpRecordingsApi(session: SessionStore, ports: HttpPorts)
       const { body } = await send('/api/me');
       return JSON.parse(body) as Me;
     },
+    // TODO: read the shared list, a recording and its audio stream over HTTP.
+    async listShared() {
+      throw new Error('not built yet');
+    },
+    async getRecording() {
+      throw new Error('not built yet');
+    },
+    audioSource() {
+      throw new Error('not built yet');
+    },
   };
 }
