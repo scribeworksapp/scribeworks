@@ -1,5 +1,9 @@
 using Agoda.IoC.Core;
+using Microsoft.EntityFrameworkCore;
+using ScribeWorks.WebApi.Data;
 using ScribeWorks.WebApi.Features.Webhooks.Contracts;
+using ScribeWorks.WebApi.Infrastructure;
+using ScribeWorks.WebApi.Infrastructure.Identity;
 
 namespace ScribeWorks.WebApi.Features.Webhooks;
 
@@ -12,13 +16,27 @@ public interface IWebhookNotices
 }
 
 [RegisterPerRequest(For = typeof(IWebhookNotices))]
-public class WebhookNotices : IWebhookNotices
+public class WebhookNotices(AppDbContext db, ICurrentUser currentUser, TimeProvider clock) : IWebhookNotices
 {
-    // No webhook is turned off until the engine exists, so there is nothing to show yet.
-    public Task<NoticesView> ListAsync() => Task.FromResult(new NoticesView([]));
+    public const string NOT_FOUND = "Notice not found.";
 
-    // S1135 flags the marker below as an error; it stays until notices are stored and marked seen.
-#pragma warning disable S1135
-    public Task SeenAsync(Guid noticeId) => throw new NotSupportedException(); // TODO: mark the notice seen
-#pragma warning restore S1135
+    public async Task<NoticesView> ListAsync()
+    {
+        var mine = await db.WebhookNotices.AsNoTracking()
+            .Where(n => n.UserId == currentUser.Id && n.SeenAt == null)
+            .ToListAsync();
+        return new NoticesView(mine
+            .OrderByDescending(n => n.CreatedAt)
+            .ThenByDescending(n => n.Id)
+            .Select(n => new NoticeView(n.Id, n.Title, n.Text, $"/settings/webhooks/{n.WebhookId}/deliveries"))
+            .ToList());
+    }
+
+    public async Task SeenAsync(Guid noticeId)
+    {
+        var notice = await db.WebhookNotices.SingleOrDefaultAsync(n => n.Id == noticeId && n.UserId == currentUser.Id)
+            ?? throw new NotFoundException(NOT_FOUND);
+        notice.SeenAt ??= clock.GetUtcNow();
+        await db.SaveChangesAsync();
+    }
 }
