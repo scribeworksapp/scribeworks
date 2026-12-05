@@ -159,14 +159,14 @@ test('recording: no audio shows kept on phone', async ({ mount, page }) => {
   await expect(component.locator('audio')).toHaveCount(0);
 });
 
-test('recording: not found', async ({ mount, page }) => {
+test('recording: not found shows no access', async ({ mount, page }) => {
   await page.route(`**/api/recordings/${id}`, (r) =>
     r.fulfill({ status: 404, json: { error: 'Not found' } }),
   );
   const component = await mount(<RecordingPageStory />, route);
 
-  await expect(component.getByText("This recording isn't here")).toBeVisible();
-  await expect(component.getByRole('link', { name: 'Back to recordings' })).toHaveAttribute(
+  await expect(component.getByText("You don't have access to this recording")).toBeVisible();
+  await expect(component.getByRole('link', { name: 'Back to Recordings' })).toHaveAttribute(
     'href',
     '/',
   );
@@ -265,14 +265,15 @@ test('RecordingPage_WhenReReadFails_ShouldKeepThePage', async ({ mount, page }) 
   await expect(component.getByLabel('Title')).toHaveValue('Typed here');
 });
 
-test('RecordingPage_WhenReReadAnswers404_ShouldShowMissing', async ({ mount, page }) => {
+test('RecordingPage_WhenReReadAnswers404_ShouldShowAccessLost', async ({ mount, page }) => {
   const served = await serveRecording(page, [golden, 404]);
   const component = await mount(<RecordingPageStory />, route);
   await expect(component.getByRole('heading', { name: golden.title })).toBeVisible();
 
   await pushMarker(page);
 
-  await expect(component.getByText("This recording isn't here")).toBeVisible();
+  // A 404 after the page was open is S20, not W13.
+  await expect(component.getByText('You no longer have access')).toBeVisible();
   expect(served.count).toBe(2);
 });
 
@@ -324,4 +325,98 @@ test('RecordingPage_WhenRenamingAndChangeArrives_ShouldKeepTheTypedTitle', async
   await expect(component.getByLabel('Title')).toHaveValue('Typed here');
   await expect(component.getByLabel('Title')).toBeFocused();
   expect(served.count).toBe(2);
+});
+
+const viewerGolden = JSON.parse(
+  readFileSync(
+    new URL('../../../contracts/recordings/recording-page-viewer.json', import.meta.url),
+    'utf8',
+  ),
+) as RecordingPage;
+
+for (const scheme of ['light', 'dark'] as const) {
+  test(`recording: shared as a viewer (${scheme})`, async ({ mount, page }) => {
+    await page.emulateMedia({ colorScheme: scheme });
+    await page.route(`**/api/recordings/${id}`, (r) =>
+      r.fulfill({ json: { ...viewerGolden, id } }),
+    );
+    const component = await mount(<RecordingPageStory />, route);
+    await expect(component.getByText('shared this with you')).toBeVisible();
+    await expect(component).toHaveScreenshot(`recording-viewer-${scheme}.png`);
+  });
+
+  test(`recording: no access (${scheme})`, async ({ mount, page }) => {
+    await page.emulateMedia({ colorScheme: scheme });
+    await page.route(`**/api/recordings/${id}`, (r) =>
+      r.fulfill({ status: 404, json: { error: 'Not found' } }),
+    );
+    const component = await mount(<RecordingPageStory />, route);
+    await expect(component.getByText("You don't have access to this recording")).toBeVisible();
+    await expect(component).toHaveScreenshot(`recording-no-access-${scheme}.png`);
+  });
+}
+
+test('RecordingPage_WhenOwner_ShouldShowTheSharingLabel', async ({ mount, page }) => {
+  await page.route(`**/api/recordings/${id}`, (r) => r.fulfill({ json: golden }));
+  const component = await mount(<RecordingPageStory />, route);
+  await expect(component.getByText(golden.sharingLabel!)).toBeVisible();
+  await expect(component.getByRole('button', { name: 'Delete recording' })).toBeVisible();
+  await expect(component.getByLabel('Rename')).toBeVisible();
+});
+
+test('RecordingPage_WhenViewer_ShouldShowTheBannerAndNoOwnerActions', async ({ mount, page }) => {
+  await page.route(`**/api/recordings/${id}`, (r) => r.fulfill({ json: { ...viewerGolden, id } }));
+  const component = await mount(<RecordingPageStory />, route);
+
+  await expect(component.getByText(viewerGolden.ownerName).first()).toBeVisible();
+  await expect(component.getByText(viewerGolden.sharedLabel!)).toBeVisible();
+  await expect(component.getByLabel('Rename')).toHaveCount(0);
+  await expect(component.getByRole('button', { name: 'Delete recording' })).toHaveCount(0);
+  await expect(component.getByRole('button', { name: 'Share', exact: true })).toHaveCount(0);
+  const details = component.getByLabel('Details');
+  await expect(details).toContainText('Owner');
+  await expect(details).not.toContainText('Uploaded');
+  await expect(details).not.toContainText('Phone');
+  await expect(details).not.toContainText('Copied');
+});
+
+test('RecordingPage_WhenViewer_ShouldOfferTranscriptsOnly', async ({ mount, page }) => {
+  await page.route(`**/api/recordings/${id}`, (r) => r.fulfill({ json: { ...viewerGolden, id } }));
+  const component = await mount(<RecordingPageStory />, route);
+
+  await expect(component.getByLabel('Download')).toContainText('Only the owner');
+  await component.getByRole('button', { name: /Download transcript/ }).click();
+  await expect(component.getByRole('menuitem', { name: 'Audio' })).toHaveCount(0);
+  await expect(component.getByRole('menuitem', { name: 'Transcript .txt' })).toBeVisible();
+});
+
+test('RecordingPage_WhenViewerDownloadsAndAccessWent_ShouldShowAccessLost', async ({
+  mount,
+  page,
+}) => {
+  await serveRecording(page, [{ ...viewerGolden, id }, 404]);
+  const component = await mount(<RecordingPageStory />, route);
+  await component.getByRole('button', { name: /Download transcript/ }).click();
+  await component.getByRole('menuitem', { name: 'Transcript .txt' }).click();
+
+  await expect(component.getByText('You no longer have access')).toBeVisible();
+  await expect(component.getByRole('link', { name: 'Back to Recordings' })).toBeVisible();
+});
+
+test('RecordingPage_WhenViewerRemovesFromList_ShouldPostHideAndGoToOthers', async ({
+  mount,
+  page,
+}) => {
+  let hidden = false;
+  await page.route(`**/api/recordings/${id}/hide`, (r) => {
+    hidden = r.request().method() === 'POST';
+    return r.fulfill({ status: 204 });
+  });
+  await page.route(`**/api/recordings/${id}`, (r) => r.fulfill({ json: { ...viewerGolden, id } }));
+  const component = await mount(<RecordingPageStory />, route);
+
+  await component.getByRole('button', { name: 'Remove from my list' }).click();
+
+  await expect(component.getByText('Recordings list')).toBeVisible();
+  expect(hidden).toBe(true);
 });
