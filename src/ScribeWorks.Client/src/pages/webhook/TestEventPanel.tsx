@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { webhooksApi } from '../../api/webhooks';
+import { SendIcon } from '../../components/icons';
 import type { TestResult, WebhookEdit } from '../../api/webhooksTypes';
 
 type Props = { view: WebhookEdit };
@@ -35,7 +36,7 @@ export function TestEventPanel({ view }: Props) {
       <div className="flex gap-2">
         <select
           aria-label="Test event"
-          className="min-w-0 flex-1 rounded-panel border border-edge-strong bg-panel px-2 py-1.5 font-mono text-ink"
+          className="min-w-0 flex-1 rounded-panel border border-edge-strong bg-panel px-2 py-1.5 font-mono text-sm text-ink"
           value={event}
           disabled={unsaved}
           onChange={(e) => setEvent(e.target.value)}
@@ -48,10 +49,11 @@ export function TestEventPanel({ view }: Props) {
         </select>
         <button
           type="button"
-          className="btn-ghost"
+          className="btn-ghost gap-1.5"
           disabled={unsaved || busy || event === ''}
           onClick={() => void send()}
         >
+          <SendIcon size={15} />
           Send test event
         </button>
       </div>

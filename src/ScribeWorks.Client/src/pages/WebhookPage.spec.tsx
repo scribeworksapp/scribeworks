@@ -65,3 +65,53 @@ test('webhook page: a new webhook asks for a blank form, for the server when ask
   const calls = await page.evaluate(() => window.calls);
   expect(calls).toContain('GET /api/webhooks/new?scope=server');
 });
+
+test('webhook page: after creating, the secret is shown until Done', async ({ mount }) => {
+  const component = await mount(<WebhookPageStory />, {
+    hooksConfig: { route: '/settings/webhooks/new' },
+  });
+
+  await component.getByLabel('Name', { exact: true }).fill('Notes');
+  await component.getByLabel('Endpoint URL', { exact: true }).fill('https://example.com/hook');
+  await component.getByRole('button', { name: 'Add webhook' }).click();
+
+  const dialog = component.getByRole('dialog', { name: 'Webhook created' });
+  await expect(dialog.getByTestId('secret-value')).toHaveText(/^whsec_/);
+  await expect(component.getByTestId('webhook-form')).toHaveCount(0);
+
+  await dialog.getByRole('button', { name: 'Done' }).click();
+
+  await expect(component.getByRole('dialog')).toHaveCount(0);
+  await expect(component.getByRole('heading', { name: golden.name })).toBeVisible();
+  await expect(component.getByTestId('secret-hint')).toBeVisible();
+});
+
+test('webhook page: after rotating, the new secret is shown until Done', async ({ mount }) => {
+  const component = await mount(<WebhookPageStory />, {
+    hooksConfig: { route: `/settings/webhooks/${id}` },
+  });
+
+  await component.getByRole('button', { name: 'Rotate', exact: true }).click();
+  await component.getByRole('button', { name: 'Rotate secret' }).click();
+
+  const dialog = component.getByRole('dialog', { name: 'New signing secret' });
+  await expect(dialog.getByTestId('secret-value')).toHaveText(/^whsec_/);
+  await expect(component.getByTestId('webhook-form')).toHaveCount(0);
+
+  await dialog.getByRole('button', { name: 'Done' }).click();
+
+  await expect(component.getByRole('dialog')).toHaveCount(0);
+  await expect(component.getByTestId('webhook-form')).toBeVisible();
+});
+
+for (const scheme of ['light', 'dark'] as const) {
+  test(`parity: W8 edit a webhook matches in ${scheme}`, async ({ mount, page }) => {
+    await page.setViewportSize({ width: 1100, height: 900 });
+    await page.emulateMedia({ colorScheme: scheme });
+    const component = await mount(<WebhookPageStory />, {
+      hooksConfig: { route: `/settings/webhooks/${id}` },
+    });
+    await expect(component.getByTestId('webhook-form')).toBeVisible();
+    await expect(component).toHaveScreenshot(`w8-edit-a-webhook-${scheme}.png`);
+  });
+}

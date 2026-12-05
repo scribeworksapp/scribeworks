@@ -98,3 +98,15 @@ test('secret panel: links to how to verify', async ({ mount }) => {
     '/settings/webhooks/verify',
   );
 });
+
+for (const scheme of ['light', 'dark'] as const) {
+  test(`parity: W9 rotate the secret matches in ${scheme}`, async ({ mount, page }) => {
+    await page.setViewportSize({ width: 700, height: 700 });
+    await page.emulateMedia({ colorScheme: scheme });
+    const component = await mount(<SecretPanelStory />);
+    await component.getByRole('button', { name: 'Rotate' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Rotate the signing secret?' });
+    await expect(dialog).toBeVisible();
+    await expect(page).toHaveScreenshot(`w9-rotate-the-secret-${scheme}.png`);
+  });
+}

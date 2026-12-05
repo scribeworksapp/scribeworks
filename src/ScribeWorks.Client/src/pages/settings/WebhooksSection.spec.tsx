@@ -46,6 +46,10 @@ test('webhooks: the empty state offers Add webhook', async ({ mount }) => {
   );
 
   await expect(component.getByTestId('webhooks-empty')).toContainText('No webhooks yet');
+  await expect(component.getByTestId('webhooks-empty')).toContainText(
+    'Send events about your recordings to Zapier, n8n, Slack or your own code.',
+  );
+  await expect(component.getByRole('link', { name: 'How to check a signature' })).toHaveCount(1);
   await expect(component.getByTestId('webhook')).toHaveCount(0);
   await expect(component.getByRole('link', { name: 'Add webhook' })).toHaveAttribute(
     'href',
@@ -86,3 +90,13 @@ test('webhooks: a failed load says so and Retry loads again', async ({ mount }) 
   await expect(component.getByTestId('webhook')).toHaveCount(3);
   await expect(component.getByTestId('webhooks-error')).toHaveCount(0);
 });
+
+for (const scheme of ['light', 'dark'] as const) {
+  test(`parity: W6 your webhooks matches in ${scheme}`, async ({ mount, page }) => {
+    await page.setViewportSize({ width: 1100, height: 900 });
+    await page.emulateMedia({ colorScheme: scheme });
+    const component = await mount(<WebhooksSectionStory />);
+    await expect(component.getByTestId('webhook')).toHaveCount(3);
+    await expect(component).toHaveScreenshot(`w6-your-webhooks-${scheme}.png`);
+  });
+}
