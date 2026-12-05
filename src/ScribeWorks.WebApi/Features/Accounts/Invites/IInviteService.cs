@@ -20,6 +20,8 @@ public interface IInviteService
     // For sign-in: the invite behind the token, or the exception for why it can't be used.
     Task<ValidInvite> FindValidAsync(string token);
 
-    // Records that this person accepted the invite.
-    Task MarkUsedAsync(Guid inviteId, Guid userId);
+    // Records that this person accepted the invite behind token, only while it is still valid: the row must still hold this
+    // token's hash and be unused, uncancelled and unexpired (a re-issue, cancel or use since FindValidAsync fails it).
+    // NotFoundException when no row matched.
+    Task MarkUsedAsync(Guid inviteId, Guid userId, string token);
 }

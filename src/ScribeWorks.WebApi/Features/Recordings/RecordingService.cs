@@ -6,6 +6,7 @@ using ScribeWorks.WebApi.Features.Events;
 using ScribeWorks.WebApi.Features.Live;
 using ScribeWorks.WebApi.Features.Recordings.Contracts;
 using ScribeWorks.WebApi.Features.Recordings.Data;
+using ScribeWorks.WebApi.Features.Recordings.Sharing.Data;
 using ScribeWorks.WebApi.Infrastructure;
 using ScribeWorks.WebApi.Infrastructure.Identity;
 
@@ -105,7 +106,7 @@ public class RecordingService(AppDbContext db, ICurrentUser currentUser, IRecord
         }
     }
 
-    public async Task<RecordingPageView> GetAsync(Guid id) => await PageOfAsync((await access.ForReadAsync(id)).Recording);
+    public async Task<RecordingPageView> GetAsync(Guid id) => await PageOfAsync(await access.ForReadAsync(id));
 
     public async Task<RecordingPageView> RenameAsync(Guid id, string title)
     {
@@ -113,12 +114,19 @@ public class RecordingService(AppDbContext db, ICurrentUser currentUser, IRecord
         recording.Title = TrimmedTitle(title);
         await db.SaveChangesAsync();
         await SendLiveAsync(recording.UserId, new RecordingChanged(recording.Id));
-        return await PageOfAsync(recording);
+        return await PageOfAsync(new RecordingRead(recording, IsOwner: true));
     }
 
     public async Task<AudioFile> GetAudioAsync(Guid id, bool download)
     {
-        var recording = (await access.ForReadAsync(id)).Recording;
+        // Access first, so a stranger gets the same 404 whatever the flag; then a viewer may play but not download (D7).
+        var read = await access.ForReadAsync(id);
+        if (download && !read.IsOwner)
+        {
+            throw new ForbiddenException("owner_only");
+        }
+
+        var recording = read.Recording;
         if (recording.AudioBlobKey == null)
         {
             throw new NotFoundException("This recording has no audio.");
@@ -151,39 +159,51 @@ public class RecordingService(AppDbContext db, ICurrentUser currentUser, IRecord
     {
         var recordings = track ? db.Recordings : db.Recordings.AsNoTracking();
         return await recordings.SingleOrDefaultAsync(r => r.Id == id && r.UserId == UserId && r.DeletedAt == null)
-            ?? throw new NotFoundException("Recording not found.");
+            ?? throw new NotFoundException("not_found");
     }
 
-    private async Task<RecordingPageView> PageOfAsync(Recording r)
+    private async Task<RecordingPageView> PageOfAsync(RecordingRead read)
     {
+        var r = read.Recording;
+        var now = clock.GetUtcNow();
+        string? sharingLabel = null;
+        string? sharedLabel = null;
+        if (read.IsOwner)
+        {
+            var people = await db.RecordingShares.AsNoTracking().CountAsync(s => s.RecordingId == r.Id && s.Via == ShareVia.Person && s.RevokedAt == null);
+            sharingLabel = SharingLabels.For(r.LinkScope, people);
+        }
+        else
+        {
+            var sharedAt = await db.RecordingShares.AsNoTracking().Where(s => s.RecordingId == r.Id && s.UserId == UserId).Select(s => s.CreatedAt).SingleAsync();
+            sharedLabel = SharingLabels.SharedOn(sharedAt, now);
+        }
+
         var segments = await db.RecordingSegments.AsNoTracking().Where(s => s.RecordingId == r.Id).OrderBy(s => s.Index).ToListAsync();
         var hasAudio = r.AudioBlobKey != null;
         var ownerName = await db.Users.AsNoTracking().Where(u => u.Id == r.UserId).Select(u => u.Name).SingleAsync();
-#pragma warning disable S1135
-        // TODO: replace the placeholder: a viewer's page (viewer access, shared label, no phone name, upload time or download).
-#pragma warning restore S1135
         return new RecordingPageView(
             r.Id,
             r.Title,
             RecordingLabels.Kind(r.SourceKind),
             RecordingLabels.Source(r.SourceKind),
             RecordingLabels.Moment(r.RecordedAt, r.RecordedOffset),
-            RecordingLabels.Moment(r.UploadedAt, r.RecordedOffset),
+            read.IsOwner ? RecordingLabels.Moment(r.UploadedAt, r.RecordedOffset) : null,
             RecordingLabels.Stamp(r.CopiedAt, r.RecordedOffset, r.PhoneName, "· "),
             RecordingLabels.Stamp(r.TranscribedAt, r.RecordedOffset, r.PhoneName, "· on "),
             RecordingLabels.Length(r.DurationMs),
             r.Words,
-            r.PhoneName,
+            read.IsOwner ? r.PhoneName : null,
             r.Engine,
             r.Language,
             hasAudio ? $"/api/recordings/{r.Id}/audio" : null,
             hasAudio ? RecordingLabels.Audio(r.AudioContentType!, r.AudioBytes ?? 0) : null,
             segments.Select(s => new SegmentView((int)s.StartMs, RecordingLabels.Clock(s.StartMs), s.Text)).ToList(),
-            "owner",
+            read.IsOwner ? "owner" : "viewer",
             ownerName,
-            SharingLabels.For(LinkScope.People, 0),
-            null,
-            true);
+            sharingLabel,
+            sharedLabel,
+            read.IsOwner);
     }
 
     private static string TrimmedTitle(string title)

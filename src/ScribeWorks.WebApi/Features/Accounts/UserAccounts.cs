@@ -1,6 +1,8 @@
 using Agoda.IoC.Core;
 using Microsoft.EntityFrameworkCore;
 using ScribeWorks.WebApi.Data;
+using ScribeWorks.WebApi.Features.Accounts.Invites;
+using ScribeWorks.WebApi.Features.Accounts.SignUp;
 using ScribeWorks.WebApi.Features.Live;
 using ScribeWorks.WebApi.Infrastructure;
 using ScribeWorks.WebApi.Infrastructure.Identity;
@@ -13,6 +15,10 @@ public interface IUserAccounts
     // Creates or updates the person. The email equal to SCRIBEWORKS_ADMIN_EMAIL becomes an approved admin only while no
     // admin exists; anyone else starts Pending.
     Task<User> SignInAsync(string email, string name, string? photoUrl);
+
+    // Google sign-in (C1, C2): the sign-up mode, the allowed domains and, when inviteToken is set, accepting that invite.
+    // The email is Google's verified one. Nothing is created unless the outcome is SignedIn or Rejected.
+    Task<SignInOutcome> SignInWithGoogleAsync(string email, string name, string? photoUrl, string? inviteToken);
 
     Task<User?> FindAsync(Guid id);
 
@@ -37,6 +43,8 @@ public class UserAccounts(
     TimeProvider clock,
     ICurrentUser currentUser,
     ILiveEvents live,
+    SignUpSettings signUp,
+    IInviteService invites,
     ILogger<UserAccounts> logger) : IUserAccounts
 {
     public const string ADMIN_EMAIL_SETTING = "SCRIBEWORKS_ADMIN_EMAIL";
@@ -64,6 +72,27 @@ public class UserAccounts(
             await SendLiveAsync(() => live.ToAdminsAsync(new PeopleChanged()), nameof(PeopleChanged));
         }
         return user;
+    }
+
+    public async Task<SignInOutcome> SignInWithGoogleAsync(string email, string name, string? photoUrl, string? inviteToken)
+    {
+        email = email.Trim().ToLowerInvariant();
+        if (inviteToken != null)
+        {
+            return await AcceptInviteAsync(email, name, photoUrl, inviteToken);
+        }
+        if (!await db.Users.AnyAsync(u => u.Email == email) && !await IsBootstrapAdminAsync(email))
+        {
+            if (IsAllowedDomain(email))
+            {
+                return new SignInOutcome(SignInResult.SignedIn, await CreateApprovedAsync(email, name, photoUrl, isAdmin: false));
+            }
+            if (signUp.Mode == SignUpSettings.MODE_INVITE_ONLY)
+            {
+                return SignInOutcome.Of(SignInResult.NotInvited);
+            }
+        }
+        return Existing(await SignInAsync(email, name, photoUrl));
     }
 
     public Task<User?> FindAsync(Guid id) => db.Users.AsNoTracking().SingleOrDefaultAsync(u => u.Id == id);
@@ -98,6 +127,95 @@ public class UserAccounts(
         await db.SaveChangesAsync();
         await SendStateChangedAsync(id);
     }
+
+    // C2's accept rule. The invite must be valid and for this email; then the person is created or updated as Approved with the
+    // invite's role (an Approved person keeps their role) and the invite is used, in one transaction.
+    private async Task<SignInOutcome> AcceptInviteAsync(string email, string name, string? photoUrl, string token)
+    {
+        var (invite, refusal) = await FindInviteAsync(token);
+        if (invite == null)
+        {
+            return SignInOutcome.Of(refusal);
+        }
+        if (!string.Equals(invite.Email.Trim(), email, StringComparison.OrdinalIgnoreCase))
+        {
+            return SignInOutcome.Of(SignInResult.WrongAccount);
+        }
+        await using var transaction = await db.Database.BeginTransactionAsync();
+        var user = await db.Users.SingleOrDefaultAsync(u => u.Email == email);
+        var isNew = user == null;
+        if (user == null)
+        {
+            user = new User { Id = Guid.NewGuid(), Email = email, Name = name, CreatedAt = clock.GetUtcNow() };
+            db.Users.Add(user);
+        }
+        user.Name = name;
+        user.PhotoUrl = photoUrl;
+        if (user.State != UserState.Approved)
+        {
+            user.State = UserState.Approved;
+            user.IsAdmin = invite.IsAdmin;
+        }
+        await db.SaveChangesAsync();
+        try
+        {
+            await invites.MarkUsedAsync(invite.InviteId, user.Id, token);
+        }
+        catch (NotFoundException)
+        {
+            // Re-issued, cancelled, used or expired since it was read: undo this sign-in (the transaction rolls back).
+            return SignInOutcome.Of((await FindInviteAsync(token)).Refusal);
+        }
+        await transaction.CommitAsync();
+        await SendStateChangedAsync(user.Id);
+        logger.LogInformation("Invite accepted (new person: {IsNew})", isNew);
+        return new SignInOutcome(SignInResult.SignedIn, user);
+    }
+
+    // The invite behind the token, or why it can't be used. A token that still reads as valid here lost a race to another accept.
+    private async Task<(ValidInvite? Invite, SignInResult Refusal)> FindInviteAsync(string token)
+    {
+        try
+        {
+            return (await invites.FindValidAsync(token), SignInResult.InviteUsed);
+        }
+        catch (NotFoundException)
+        {
+            return (null, SignInResult.InviteNotFound);
+        }
+        catch (GoneException ex) when (ex.Message == "invite_used")
+        {
+            return (null, SignInResult.InviteUsed);
+        }
+        catch (GoneException ex) when (ex.Message == "invite_expired")
+        {
+            return (null, SignInResult.InviteExpired);
+        }
+    }
+
+    private async Task<User> CreateApprovedAsync(string email, string name, string? photoUrl, bool isAdmin)
+    {
+        var user = new User
+        {
+            Id = Guid.NewGuid(),
+            Email = email,
+            Name = name,
+            PhotoUrl = photoUrl,
+            CreatedAt = clock.GetUtcNow(),
+            State = UserState.Approved,
+            IsAdmin = isAdmin,
+        };
+        db.Users.Add(user);
+        await db.SaveChangesAsync();
+        await SendLiveAsync(() => live.ToAdminsAsync(new PeopleChanged()), nameof(PeopleChanged));
+        return user;
+    }
+
+    private bool IsAllowedDomain(string email)
+        => email.LastIndexOf('@') is >= 0 and var at && signUp.AllowedDomains.Contains(email[(at + 1)..]);
+
+    private static SignInOutcome Existing(User user)
+        => new(user.State == UserState.Rejected ? SignInResult.Rejected : SignInResult.SignedIn, user);
 
     // The person's own screens re-read their account, and admins' screens re-read the people list.
     private async Task SendStateChangedAsync(Guid id)
