@@ -30,27 +30,30 @@ event = Webhook(secret).verify(raw_body, headers)  # raises if it's wrong or old
 export const CSHARP_EXAMPLE = `using System.Security.Cryptography;
 using System.Text;
 
-// secret: the whole "whsec_…" string from Settings › Webhooks
-// headers: the request headers; rawBody: the body exactly as received, before any JSON parsing
-public static bool Verify(string secret, IDictionary<string, string> headers, string rawBody)
+public static class WebhookSignature
 {
-    var id = headers["webhook-id"];
-    var ts = headers["webhook-timestamp"];
-    // reject anything older than 5 minutes
-    if (Math.Abs(DateTimeOffset.UtcNow.ToUnixTimeSeconds() - long.Parse(ts)) > 300) return false;
-
-    var key = Convert.FromBase64String(secret.StartsWith("whsec_") ? secret["whsec_".Length..] : secret);
-    using var hmac = new HMACSHA256(key);
-    var expected = Encoding.UTF8.GetBytes(
-        Convert.ToBase64String(hmac.ComputeHash(Encoding.UTF8.GetBytes($"{id}.{ts}.{rawBody}"))));
-
-    // two signatures while a secret is being rotated
-    foreach (var part in headers["webhook-signature"].Split(' '))
+    // secret: the whole "whsec_…" string from Settings › Webhooks
+    // headers: the request headers; rawBody: the body exactly as received, before any JSON parsing
+    public static bool Verify(string secret, IDictionary<string, string> headers /* look names up case-insensitively */, string rawBody)
     {
-        var pieces = part.Split(',', 2);
-        if (pieces.Length != 2) continue;
-        var sig = Encoding.UTF8.GetBytes(pieces[1]);
-        if (CryptographicOperations.FixedTimeEquals(sig, expected)) return true;
+        var id = headers["webhook-id"];
+        var ts = headers["webhook-timestamp"];
+        // reject anything older than 5 minutes
+        if (!long.TryParse(ts, out var sent) || Math.Abs(DateTimeOffset.UtcNow.ToUnixTimeSeconds() - sent) > 300) return false;
+
+        var key = Convert.FromBase64String(secret.StartsWith("whsec_") ? secret["whsec_".Length..] : secret);
+        using var hmac = new HMACSHA256(key);
+        var expected = Encoding.UTF8.GetBytes(
+            Convert.ToBase64String(hmac.ComputeHash(Encoding.UTF8.GetBytes($"{id}.{ts}.{rawBody}"))));
+
+        // two signatures while a secret is being rotated
+        foreach (var part in headers["webhook-signature"].Split(' '))
+        {
+            var pieces = part.Split(',', 2);
+            if (pieces.Length != 2) continue;
+            var sig = Encoding.UTF8.GetBytes(pieces[1]);
+            if (CryptographicOperations.FixedTimeEquals(sig, expected)) return true;
+        }
+        return false;
     }
-    return false;
 }`;
