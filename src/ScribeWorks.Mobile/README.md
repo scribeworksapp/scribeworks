@@ -31,6 +31,23 @@ or `ios/`: `git checkout -- package.json` after a prebuild.
 
 The release build is made on EAS by the Mobile release workflow, see [docs/mobile-release.md](../../docs/mobile-release.md).
 
+## Screens and routes
+
+The tabs are Recordings, Sources and Settings; everything else opens above them. Colours come from `useTheme()`
+(`src/theme/`), which follows the system light or dark setting.
+
+| Screen              | Route file                | Screen component                                                                       |
+| ------------------- | ------------------------- | -------------------------------------------------------------------------------------- |
+| P1 Sign in          | `app/sign-in.tsx`         | `src/screens/auth/SignInScreen.tsx`                                                    |
+| P2 Recordings (tab) | `app/(tabs)/index.tsx`    | `src/screens/recordings/RecordingsScreen.tsx`                                          |
+| P3 Record           | `app/record.tsx`          | `src/screens/record/RecordScreen.tsx`                                                  |
+| P4 Recording        | `app/recording/[id].tsx`  | `src/screens/recordings/RecordingScreen.tsx`                                           |
+| P5 Sources (tab)    | `app/(tabs)/sources.tsx`  | `src/screens/sources/SourcesScreen.tsx`                                                |
+| P6 Settings (tab)   | `app/(tabs)/settings.tsx` | `src/screens/settings/SettingsScreen.tsx` (Account, Transcription and Upload sections) |
+| P7 Plaud connect    | `app/plaud/connect.tsx`   | `src/screens/plaud/PlaudConnectScreen.tsx`                                             |
+| P8 Plaud device     | `app/plaud/[id].tsx`      | `src/screens/plaud/PlaudDeviceScreen.tsx`                                              |
+| P9 Shared file      | `app/shared.tsx`          | `src/screens/shared/SharedScreen.tsx`                                                  |
+
 ## Expo project
 
 `app.json` has no `owner` or `extra.eas.projectId` yet: `eas init` writes both (docs/mobile-release.md, one-time
@@ -40,8 +57,8 @@ setup). A fork that builds on its own EAS account runs `eas init` to replace the
 
 - **Vitest** runs pure modules (`src/**/*.test.ts`) in Node, with no React Native.
 - **Jest** (`jest-expo`, React Native Testing Library) runs screens (`src/**/*.spec.tsx`), with a 15 s timeout.
-  `src/app.spec.tsx` renders the real `app/` routes with `renderRouter`.
-- `app/` holds only route files (`src/layout.test.ts`); screens live in `src/screens/<screen>/` and the route file
-  re-exports them. Specs assert test ids from each screen's `testIds.ts`.
+  `src/routes.spec.tsx` renders every route file alone with `renderRouter` and asserts each screen's root test id.
+- `app/` holds only route files (`src/layout.test.ts`); screens live in `src/screens/<area>/`. Every screen's root view
+  carries its id from `src/screens/screenTestIds.ts` (keep it when you replace a placeholder).
 - Only test files and `jest.setup.ts` import `src/test-support/` (ESLint enforces it, `src/lint.test.ts`).
-- `jest.setup.ts` fakes every native module the app uses. A native module added later gets its fake there.
+- `jest.setup.ts` fakes every native module the app uses. Specs configure a fake with `jest.mocked(...)` and do not edit `jest.setup.ts`.

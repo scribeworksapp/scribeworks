@@ -44,6 +44,7 @@ jobs:
               - src/ScribeWorks.Mobile/package.json
               - src/pnpm-lock.yaml
               - src/ScribeWorks.Mobile/assets/**
+              - src/ScribeWorks.Mobile/modules/**
               - src/ScribeWorks.Mobile/plugins/**
               - .github/actions/mobile-android-build/**
             store:

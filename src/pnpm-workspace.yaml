@@ -9,3 +9,5 @@ packages:
 allowBuilds:
   # Expo CLI's file watcher. Ships prebuilt binaries as optional dependencies; the script is a node-gyp fallback.
   '@parcel/watcher': false
+  # Dev-only SQLite for Vitest (src/nativeDeps.test.ts). Builds its native binding on install.
+  better-sqlite3: true

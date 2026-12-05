@@ -113,6 +113,35 @@ runs:
         ./gradlew "${args[@]}"
         ccache --show-stats
 
+    # Runs the JVM unit tests of the app's local native modules (src/ScribeWorks.Mobile/modules/<name>), and only those:
+    # the project list from Gradle is matched against each module folder's name, as SlideWorks does for live-speech.
+    # A module with no Gradle project of that name fails the step rather than being skipped.
+    - name: JVM unit tests (testDebugUnitTest)
+      shell: bash
+      working-directory: src/ScribeWorks.Mobile/android
+      env:
+        NDK_VERSION: ${{ steps.ndk.outputs.version }}
+      run: |
+        shopt -s nullglob
+        modules=(../modules/*/)
+        if [ ${#modules[@]} -eq 0 ]; then
+          echo "No local native modules yet; nothing to unit test."
+          exit 0
+        fi
+        ./gradlew projects --console=plain | tee projects.txt
+        args=(-PreactNativeArchitectures=arm64-v8a,x86_64 --console=plain)
+        if [ -n "$NDK_VERSION" ]; then args+=("-PndkVersion=$NDK_VERSION"); fi
+        for dir in "${modules[@]}"; do
+          name=$(basename "$dir")
+          path=$(grep -oE "':[^']*${name}[^']*'" projects.txt | head -1 | tr -d "'" || true)
+          if [ -z "$path" ]; then
+            echo "No Gradle project for module $name" >&2
+            exit 1
+          fi
+          echo "Unit tests for $path"
+          ./gradlew "${path}:testDebugUnitTest" "${args[@]}"
+        done
+
     - name: Save the Gradle cache
       if: inputs.save-caches == 'true'
       uses: actions/cache/save@v4
