@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>ScribeWorks design parity</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        background: #888;
+      }
+      /* The phone's app area inside the mock-ups' bezel: 340x712 outer, a 9px border (design/scr-2-v1). */
+      #phone {
+        width: 322px;
+        height: 694px;
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+        position: relative;
+      }
+      #root {
+        display: flex;
+        flex: 1;
+        flex-direction: column;
+        min-height: 0;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="phone" data-testid="phone"><div id="root"></div></div>
+    <script type="module" src="./main.tsx"></script>
+  </body>
+</html>
