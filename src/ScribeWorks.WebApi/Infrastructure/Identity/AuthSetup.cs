@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
 using ScribeWorks.WebApi.Features.Accounts;
+using ScribeWorks.WebApi.Features.Live;
 using ScribeWorks.WebApi.Infrastructure.Identity.Gate;
 using ScribeWorks.WebApi.Infrastructure.Identity.Google;
 
@@ -59,7 +60,8 @@ public static class AuthSetup
             .SetFallbackPolicy(approvedPerson)
             .SetDefaultPolicy(approvedPerson)
             .AddPolicy(SignedInPolicy.NAME, policy => policy.RequireAuthenticatedUser())
-            .AddPolicy(AdminPolicy.NAME, policy => policy.RequireAuthenticatedUser().AddRequirements(new ApprovedRequirement(), new AdminRequirement()));
+            .AddPolicy(AdminPolicy.NAME, policy => policy.RequireAuthenticatedUser().AddRequirements(new ApprovedRequirement(), new AdminRequirement()))
+            .AddPolicy(LiveHubPolicy.NAME, policy => policy.RequireAuthenticatedUser().AddRequirements(new NotRejectedRequirement()));
         return services;
     }
 

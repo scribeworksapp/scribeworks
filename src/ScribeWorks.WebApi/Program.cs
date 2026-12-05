@@ -1,9 +1,11 @@
 using System.Reflection;
 using System.Text.Json.Serialization;
 using Agoda.IoC.NetCore;
+using Microsoft.AspNetCore.Http.Connections;
 using Microsoft.EntityFrameworkCore;
 using ScribeWorks.WebApi;
 using ScribeWorks.WebApi.Data;
+using ScribeWorks.WebApi.Features.Live;
 using ScribeWorks.WebApi.Infrastructure.Identity;
 using Serilog;
 
@@ -44,6 +46,10 @@ builder.Services.AutoWireAssembly([ApiMarker.Assembly], isMockMode: false);
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddControllers()
     .AddJsonOptions(options => options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
+// Live updates (Features/Live): the hub's own frames use the same JSON as MVC, camelCase (SignalR's default) with enums
+// as strings. ILiveEvents serialises each event with the MVC options themselves.
+builder.Services.AddSignalR()
+    .AddJsonProtocol(options => options.PayloadSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 
 var app = builder.Build();
 
@@ -56,6 +62,7 @@ using (var scope = app.Services.CreateScope())
 // SPA assets ship inside wwwroot (built there by src/ScribeWorks.Client). Static files
 // sit before authentication: the shell is public, the data it fetches is not.
 app.UseStaticFiles();
+app.UseWebSockets();
 app.UseRouting();
 app.UseScribeWorksAuth();
 
@@ -66,9 +73,17 @@ var version = ApiMarker.Assembly
     .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "unknown";
 app.MapGet("/health", () => Results.Ok(new { status = "ok", version })).AllowAnonymous();
 app.MapControllers();
+// Live updates: WebSockets, then Server-Sent Events, then long polling for networks that block the first. A connection
+// closes when its cookie or bearer expires.
+app.MapHub<LiveHub>(LiveHub.PATH, options =>
+{
+    options.Transports = HttpTransportType.WebSockets | HttpTransportType.ServerSentEvents | HttpTransportType.LongPolling;
+    options.CloseOnAuthenticationExpiration = true;
+});
 // Unknown routes fall back to the SPA for client-side routing, except under
-// /api, which must keep returning 404 rather than the SPA shell.
+// /api and /hubs, which must keep returning 404 rather than the SPA shell.
 app.MapFallback("/api/{**path}", () => Results.NotFound());
+app.MapFallback("/hubs/{**path}", () => Results.NotFound());
 app.MapFallbackToFile("index.html").AllowAnonymous();
 
 await app.RunAsync();
