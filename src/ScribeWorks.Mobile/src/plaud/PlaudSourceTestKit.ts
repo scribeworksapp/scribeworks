@@ -41,5 +41,6 @@ export function createMemoryDeviceSettings(): DeviceSettingsStore & {
     load: async (serial) => saved.get(serial) ?? null,
     save: async (serial, settings) => void saved.set(serial, settings),
     remove: async (serial) => void saved.delete(serial),
+    serials: async () => [...saved.keys()],
   };
 }

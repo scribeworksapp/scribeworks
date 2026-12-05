@@ -253,4 +253,27 @@ describe('plaudSource', () => {
     expect(await repo.list({ sourceKind: 'plaud' })).toHaveLength(1);
     expect([...files.files.keys()].filter((k) => k.endsWith('.part'))).toEqual([]);
   });
+
+  it('plaud source: unlock records the recorder as paired and tells the registry', async () => {
+    const settings = createMemoryDeviceSettings();
+    const onSettings = vi.fn();
+    const source = createPlaudSource({
+      discovered: { sourceKind: 'plaud', id: SERIAL, name: 'Plaud Note Pro', protocolVersion: 20 },
+      keyStore: createFakePlaudKeyStore(),
+      repo: createMemoryRepo(),
+      files: createMemoryCopyFiles(),
+      settings,
+      pipeline: { kick: () => undefined },
+      unlock: async () => createFakePlaudDevice({ recordings: [] }).keys,
+      hooks: { onSettings },
+      connect: async () => {
+        throw new Error('not used');
+      },
+    });
+
+    await source.unlock({ email: 'a@b.c', password: 'x' });
+
+    expect(await settings.serials()).toEqual([SERIAL]);
+    expect(onSettings).toHaveBeenCalledTimes(1);
+  });
 });

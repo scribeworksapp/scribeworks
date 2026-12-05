@@ -103,6 +103,7 @@ describe('pipeline host', () => {
       return new Promise<void>(() => undefined);
     });
     jest.spyOn(getPlaudDeviceStore(), 'watch').mockImplementation(watch);
+    jest.spyOn(getPlaudDeviceStore(), 'hasPaired').mockResolvedValue(true);
     jest.mocked(checkBluetoothAccess).mockResolvedValueOnce({ granted: true });
 
     const view = await t.mount();
@@ -113,10 +114,27 @@ describe('pipeline host', () => {
     expect(signal?.aborted).toBe(true);
   });
 
+  it('nearby: does not scan or check Bluetooth before a recorder is paired', async () => {
+    const t = setup();
+    const watch = jest.fn(async () => undefined);
+    jest.spyOn(getPlaudDeviceStore(), 'watch').mockImplementation(watch);
+    jest.spyOn(getPlaudDeviceStore(), 'hasPaired').mockResolvedValue(false);
+    jest.mocked(checkBluetoothAccess).mockClear();
+    jest.mocked(checkBluetoothAccess).mockResolvedValue({ granted: true });
+
+    await t.mount();
+    await new Promise((resolve) => setImmediate(resolve));
+
+    expect(checkBluetoothAccess).not.toHaveBeenCalled();
+    expect(watch).not.toHaveBeenCalled();
+    jest.mocked(checkBluetoothAccess).mockResolvedValue({ granted: false, message: 'no' });
+  });
+
   it('nearby: does not scan while Bluetooth is not allowed', async () => {
     const t = setup();
     const watch = jest.fn(async () => undefined);
     jest.spyOn(getPlaudDeviceStore(), 'watch').mockImplementation(watch);
+    jest.spyOn(getPlaudDeviceStore(), 'hasPaired').mockResolvedValue(true);
 
     await t.mount();
     await new Promise((resolve) => setImmediate(resolve));

@@ -39,18 +39,20 @@ export function PipelineHost() {
     const unsubscribeSession = session.subscribe(kick);
     const detachBackgroundCopy = attachBackgroundCopy(deviceSources);
 
-    // The scan needs Bluetooth access, which a screen asks for (never launch), so it starts at launch only when access is
-    // already there and starts later when a screen gets it.
+    // The scan starts once a recorder is paired (iOS asks for Bluetooth the first time the radio is used) and Bluetooth
+    // is allowed. A screen asks for access, never launch, so this also starts when access is granted or a recorder is
+    // paired later.
     let watching: AbortController | null = null;
     const startWatch = () => {
       if (watching) return;
       const own = new AbortController();
       watching = own;
-      void checkBluetoothAccess()
+      const store = getPlaudDeviceStore();
+      void store
+        .hasPaired()
+        .then((paired) => (paired ? checkBluetoothAccess() : undefined))
         .then((access) =>
-          access.granted && !own.signal.aborted
-            ? getPlaudDeviceStore().watch(own.signal)
-            : undefined,
+          access?.granted && !own.signal.aborted ? store.watch(own.signal) : undefined,
         )
         .catch(() => undefined)
         .finally(() => {
@@ -58,6 +60,7 @@ export function PipelineHost() {
         });
     };
     startWatch();
+    const unsubscribeRegistry = deviceSources.subscribe(startWatch);
     const unsubscribeGranted = onBluetoothGranted(startWatch);
 
     return () => {
@@ -68,6 +71,7 @@ export function PipelineHost() {
       unsubscribeSession();
       detachBackgroundCopy();
       unsubscribeGranted();
+      unsubscribeRegistry();
       watching?.abort();
       watching = null;
     };

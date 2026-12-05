@@ -22,14 +22,31 @@ export function onBluetoothGranted(listener: () => void): () => void {
 
 const denied: BluetoothAccess = { granted: false, message: BLUETOOTH_DENIED_MESSAGE };
 
-// iOS has no permission call: the system asks on the first Bluetooth use, and the manager reports Unauthorized after a no.
-async function iosAccess(): Promise<BluetoothAccess> {
-  return (await getBleManager().state()) === 'Unauthorized' ? denied : { granted: true };
+const IOS_SETTLED_STATES = ['PoweredOn', 'PoweredOff', 'Unsupported', 'Unauthorized'];
+const IOS_CHECK_WAIT_MS = 2_000;
+const IOS_PROMPT_WAIT_MS = 60_000;
+
+// iOS has no permission call: the system asks when the manager is first built, and until the person answers the state
+// is Unknown. Only a settled state other than Unauthorized counts as allowed; an unanswered question is not allowed.
+async function iosAccess(waitMs: number): Promise<BluetoothAccess> {
+  const manager = getBleManager();
+  let subscription: { remove(): void } | undefined;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const settled = await new Promise<string>((resolve) => {
+    timer = setTimeout(() => resolve('Unknown'), waitMs);
+    subscription = manager.onStateChange((state) => {
+      if (IOS_SETTLED_STATES.includes(state)) resolve(state);
+    }, true);
+  });
+  clearTimeout(timer);
+  subscription?.remove();
+  return settled === 'PoweredOn' || settled === 'PoweredOff' ? { granted: true } : denied;
 }
 
-// Whether the app may scan and connect now. Never shows a prompt.
+// Whether the app may scan and connect now. Android never prompts here. On iOS the system prompt comes when the manager is
+// first built, so call this only once a recorder is paired.
 export async function checkBluetoothAccess(): Promise<BluetoothAccess> {
-  if (Platform.OS === 'ios') return iosAccess();
+  if (Platform.OS === 'ios') return iosAccess(IOS_CHECK_WAIT_MS);
   if (Platform.OS !== 'android' || Number(Platform.Version) < ANDROID_RUNTIME_BLUETOOTH_API) {
     return { granted: true };
   }
@@ -41,7 +58,12 @@ export async function checkBluetoothAccess(): Promise<BluetoothAccess> {
 // the scan, never at launch.
 export async function requestBluetoothAccess(): Promise<BluetoothAccess> {
   let access: BluetoothAccess;
-  if (Platform.OS === 'android' && Number(Platform.Version) >= ANDROID_RUNTIME_BLUETOOTH_API) {
+  if (Platform.OS === 'ios') {
+    access = await iosAccess(IOS_PROMPT_WAIT_MS);
+  } else if (
+    Platform.OS === 'android' &&
+    Number(Platform.Version) >= ANDROID_RUNTIME_BLUETOOTH_API
+  ) {
     const results = await PermissionsAndroid.requestMultiple(ANDROID_PERMISSIONS);
     access = ANDROID_PERMISSIONS.every((p) => results[p] === PermissionsAndroid.RESULTS.GRANTED)
       ? { granted: true }

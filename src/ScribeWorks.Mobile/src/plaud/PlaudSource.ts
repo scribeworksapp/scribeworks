@@ -40,6 +40,8 @@ export interface DeviceSettingsStore {
   load(serial: string): Promise<DeviceSettings | null>;
   save(serial: string, settings: DeviceSettings): Promise<void>;
   remove(serial: string): Promise<void>;
+  // The serials of every recorder that has settings saved, that is, every paired one.
+  serials(): Promise<string[]>;
 }
 
 export interface SyncState {
@@ -326,7 +328,10 @@ export function createPlaudSource(deps: PlaudSourceDeps): DeviceSource {
     unlock: async (credentials: DeviceCredentials) => {
       await unlock(serial, credentials, { store: keyStore });
       unlocked = true;
+      // Saving the settings is what records this recorder as paired across launches.
+      await deps.settings.save(serial, settings);
       notify();
+      hooks.onSettings?.();
     },
     list,
     syncNew,

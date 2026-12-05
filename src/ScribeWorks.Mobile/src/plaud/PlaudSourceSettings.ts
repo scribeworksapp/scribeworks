@@ -19,6 +19,7 @@ export function createFileDeviceSettings(): DeviceSettingsStore {
   return {
     load: async (serial) => (await read())[serial] ?? null,
     save: async (serial, settings) => write({ ...(await read()), [serial]: settings }),
+    serials: async () => Object.keys(await read()),
     remove: async (serial) => {
       const all = await read();
       delete all[serial];

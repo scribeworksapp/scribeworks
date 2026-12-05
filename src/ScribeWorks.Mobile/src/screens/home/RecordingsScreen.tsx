@@ -54,6 +54,8 @@ export function RecordingsScreen() {
   }, [deviceSources]);
 
   useEffect(() => {
+    // Checking builds the radio on iOS, which shows its prompt: wait until a recorder is paired.
+    if (!paired) return;
     let live = true;
     void checkBluetoothAccess()
       .then((access) => live && setBluetoothAllowed(access.granted))
@@ -63,7 +65,7 @@ export function RecordingsScreen() {
       live = false;
       off();
     };
-  }, []);
+  }, [paired]);
 
   const allowBluetooth = () =>
     void requestBluetoothAccess()
