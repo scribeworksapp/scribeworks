@@ -3,8 +3,9 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { ModelInfo } from '../../core/transcribe/ModelStore';
 import { whisperLanguages } from '../../models/modelCatalog';
 import { useServices } from '../../services/ServicesProvider';
-import { useTheme } from '../../theme';
+import { fonts, Icon, useTheme } from '../../theme';
 import { settingsSectionTestIds } from '../screenTestIds';
+import { OptionSheet } from './OptionSheet';
 
 // P6 › Transcription: the model (D17), its language (Whisper only) and the battery rule (D12).
 export function TranscriptionSection() {
@@ -51,16 +52,13 @@ export function TranscriptionSection() {
       style={[styles.root, { backgroundColor: colors.panel, borderColor: colors.edge }]}
       testID={settingsSectionTestIds.transcription}
     >
-      <Pressable
-        accessibilityRole="button"
-        style={row}
-        onPress={() => setPicking(picking === 'model' ? null : 'model')}
-      >
+      <Pressable accessibilityRole="button" style={row} onPress={() => setPicking('model')}>
         <View style={styles.grow}>
           <Text style={[styles.title, { color: colors.ink }]}>Model</Text>
-          <Text style={{ color: colors.inkMuted }}>{detail(selected)}</Text>
+          <Text style={[styles.desc, { color: colors.inkMuted }]}>{detail(selected)}</Text>
         </View>
-        <Text style={{ color: colors.inkMuted }}>{selected.name}</Text>
+        <Text style={[styles.value, { color: colors.inkMuted }]}>{selected.name}</Text>
+        <Icon name="forward" color={colors.inkMuted} size={22} />
       </Pressable>
 
       {selectedState.status === 'downloading' ? (
@@ -85,81 +83,78 @@ export function TranscriptionSection() {
           style={[styles.button, { backgroundColor: colors.signal }]}
           onPress={() => download(selected.id)}
         >
-          <Text style={{ color: colors.signalInk }}>Download model</Text>
+          <Text style={{ color: colors.signalInk, fontFamily: fonts.semibold }}>
+            Download model
+          </Text>
         </Pressable>
       ) : null}
       {error ? <Text style={{ color: colors.danger }}>{error}</Text> : null}
 
-      {picking === 'model'
-        ? catalog.map((model) => (
-            <Pressable
-              key={model.id}
-              accessibilityRole="radio"
-              accessibilityState={{ selected: model.id === selected.id }}
-              style={row}
-              onPress={() => {
-                void models.select(model.id);
-                setPicking(null);
-              }}
-            >
-              <View style={styles.grow}>
-                <Text style={[styles.title, { color: colors.ink }]}>{model.name}</Text>
-                <Text style={{ color: colors.inkMuted }}>{detail(model)}</Text>
-              </View>
-            </Pressable>
-          ))
-        : null}
+      {picking === 'model' ? (
+        <OptionSheet
+          title="Model"
+          selectedKey={selected.id}
+          options={catalog.map((model) => ({
+            key: model.id,
+            label: model.name,
+            detail: detail(model),
+          }))}
+          onClose={() => setPicking(null)}
+          onPick={(id) => {
+            void models.select(id);
+            setPicking(null);
+          }}
+        />
+      ) : null}
 
       {multilingual ? (
-        <Pressable
-          accessibilityRole="button"
-          style={row}
-          onPress={() => setPicking(picking === 'language' ? null : 'language')}
-        >
+        <Pressable accessibilityRole="button" style={row} onPress={() => setPicking('language')}>
           <Text style={[styles.title, styles.grow, { color: colors.ink }]}>Language</Text>
-          <Text style={{ color: colors.inkMuted }}>{languageName}</Text>
+          <Text style={[styles.value, { color: colors.inkMuted }]}>{languageName}</Text>
+          <Icon name="forward" color={colors.inkMuted} size={22} />
         </Pressable>
       ) : null}
-      {multilingual && picking === 'language'
-        ? whisperLanguages.map((l) => (
-            <Pressable
-              key={l.code}
-              accessibilityRole="radio"
-              accessibilityState={{ selected: l.code === language }}
-              style={row}
-              onPress={() => {
-                void models.setLanguage(l.code);
-                setPicking(null);
-              }}
-            >
-              <Text style={{ color: colors.ink }}>{l.name}</Text>
-            </Pressable>
-          ))
-        : null}
+      {multilingual && picking === 'language' ? (
+        <OptionSheet
+          title="Language"
+          selectedKey={language}
+          options={whisperLanguages.map((l) => ({ key: l.code, label: l.name }))}
+          onClose={() => setPicking(null)}
+          onPick={(code) => {
+            void models.setLanguage(code);
+            setPicking(null);
+          }}
+        />
+      ) : null}
 
       <View style={[row, styles.last]}>
         <View style={styles.grow}>
           <Text style={[styles.title, { color: colors.ink }]}>When to transcribe</Text>
-          <Text style={{ color: colors.inkMuted }}>Pauses below 20% battery unless charging</Text>
+          <Text style={[styles.desc, { color: colors.inkMuted }]}>
+            Pauses below 20% battery unless charging
+          </Text>
         </View>
-        <Text style={{ color: colors.inkMuted }}>Right away</Text>
+        <Text style={[styles.value, { color: colors.inkMuted }]}>Right away</Text>
       </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  root: { borderWidth: 1, borderRadius: 12, overflow: 'hidden', gap: 0 },
+  root: { borderWidth: 1, borderRadius: 20, overflow: 'hidden', gap: 0 },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    padding: 16,
+    paddingHorizontal: 20,
+    paddingVertical: 20,
     gap: 12,
     borderBottomWidth: 1,
   },
   last: { borderBottomWidth: 0 },
   grow: { flex: 1 },
-  title: { fontWeight: '700', fontSize: 16 },
+  title: { fontFamily: fonts.bold, fontSize: 18 },
+  desc: { fontFamily: fonts.regular, fontSize: 16 },
+  value: { fontFamily: fonts.regular, fontSize: 16 },
   track: { height: 6, marginHorizontal: 16, borderRadius: 3, overflow: 'hidden' },
   fill: { height: 6 },
   button: { margin: 16, padding: 12, borderRadius: 10, alignItems: 'center' },
