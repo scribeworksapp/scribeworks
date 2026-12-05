@@ -57,7 +57,7 @@ export function deviceNameFrom(names: DeviceNames): string {
   return 'Phone';
 }
 
-// Hosts plain http may reach (D18): local development only, so the swd_ secret never crosses a network in clear
+// Hosts plain http may reach (SlideWorks D18): local development only, so the swd_ secret never crosses a network in clear
 // text. localhost, loopback, the Android emulator's host, private LAN ranges and *.local names.
 export function isLocalDevHost(hostname: string): boolean {
   const host = hostname.toLowerCase();
@@ -83,14 +83,14 @@ function parseTyped(input: string): URL | null {
   }
 }
 
-// True when the address is a well-formed http address to a host D18 doesn't allow: the screen asks for https.
+// True when the address is a well-formed http address to a host SlideWorks D18 doesn't allow: the screen asks for https.
 export function httpRefused(input: string): boolean {
   const url = parseTyped(input);
   return url !== null && url.protocol === 'http:' && !isLocalDevHost(url.hostname);
 }
 
 // Lower-case scheme and host, no path or trailing slash, default port dropped. An address typed without a scheme is
-// https. Anything that isn't an https address, or an http address to a local development host (D18), with a host is
+// https. Anything that isn't an https address, or an http address to a local development host (SlideWorks D18), with a host is
 // null.
 export function normaliseOrigin(input: string): string | null {
   const url = parseTyped(input);
