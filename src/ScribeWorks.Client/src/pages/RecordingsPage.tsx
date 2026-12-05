@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { getRecordings } from '../api/recordings';
-import type { RecordingsPage as RecordingsData } from '../api/recordingsTypes';
+import type { OwnerFilter, RecordingsPage as RecordingsData } from '../api/recordingsTypes';
 import { useLiveEvent, useReReadOnLive } from '../realtime/hooks';
 import { formatClock } from './recording/formatClock';
 import { EmptyRecordings } from './recordings/EmptyRecordings';
@@ -14,6 +14,9 @@ export function RecordingsPage() {
   const [params, setParams] = useSearchParams();
   const q = params.get('q') ?? '';
   const source = params.get('source') ?? '';
+  const ownerParam = params.get('owner');
+  const owner: OwnerFilter = ownerParam === 'others' || ownerParam === 'all' ? ownerParam : 'mine';
+  const [ownerName, setOwnerName] = useState('');
   const [search, setSearch] = useState(q);
   const [data, setData] = useState<RecordingsData | null>(null);
   const [failed, setFailed] = useState(false);
@@ -28,7 +31,7 @@ export function RecordingsPage() {
   useReReadOnLive(reReadNow);
 
   const update = useCallback(
-    (next: { q?: string; source?: string }) => {
+    (next: { q?: string; source?: string; owner?: string }) => {
       setFailed(false);
       setParams(
         (current) => {
@@ -59,8 +62,8 @@ export function RecordingsPage() {
   const shownQuery = useRef<string | null>(null);
   useEffect(() => {
     let current = true;
-    const query = `${q}&${source}`;
-    getRecordings(q, source).then(
+    const query = `${q}&${source}&${owner}`;
+    getRecordings(q, source, owner === 'mine' ? undefined : owner).then(
       (page) => {
         if (!current) return;
         shownQuery.current = query;
@@ -72,7 +75,7 @@ export function RecordingsPage() {
     return () => {
       current = false;
     };
-  }, [q, source, attempt, reRead]);
+  }, [q, source, owner, attempt, reRead]);
 
   const retry = () => {
     setFailed(false);
@@ -90,13 +93,26 @@ export function RecordingsPage() {
     );
   }
   if (!data) return <h1 className="page-title">Recordings</h1>;
-  if (data.isEmpty) return <EmptyRecordings />;
+  if (data.isEmpty && (owner === 'all' || (owner === 'mine' && data.counts.sharedWithMe === 0))) {
+    return <EmptyRecordings />;
+  }
+
+  const shown =
+    owner !== 'mine' && ownerName ? data.rows.filter((r) => r.ownerName === ownerName) : data.rows;
+  const owners = [...new Set(data.rows.map((r) => r.ownerName))].sort();
+  const emptyMessage =
+    data.isEmpty && owner === 'others'
+      ? 'Nothing has been shared with you yet.'
+      : data.isEmpty && owner === 'mine'
+        ? 'You have no recordings of your own yet.'
+        : 'No recordings match.';
 
   return (
     <div className="space-y-4">
       <h1 className="page-title">
         Recordings{' '}
         <span className="text-meta font-normal text-ink-muted">
+          {owner === 'others' ? 'Shared with me · ' : owner === 'all' ? 'All · ' : ''}
           {data.total} · {formatClock(data.totalDurationMs / 1000)}
         </span>
       </h1>
@@ -106,8 +122,14 @@ export function RecordingsPage() {
         sources={data.sources}
         source={source}
         onSource={(kind) => update({ source: kind })}
+        owner={owner}
+        counts={data.counts}
+        onOwner={(next) => update({ owner: next === 'mine' ? '' : next })}
+        owners={owners}
+        ownerName={ownerName}
+        onOwnerName={setOwnerName}
       />
-      <RecordingsTable rows={data.rows} />
+      <RecordingsTable rows={shown} showOwner={owner !== 'mine'} emptyMessage={emptyMessage} />
     </div>
   );
 }

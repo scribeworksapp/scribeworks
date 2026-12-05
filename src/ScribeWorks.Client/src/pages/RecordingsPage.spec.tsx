@@ -49,7 +49,10 @@ test('recordings: source chip filters', async ({ mount }) => {
     'aria-pressed',
     'true',
   );
-  await component.getByRole('button', { name: /^All/ }).click();
+  await component
+    .getByRole('group', { name: 'Source' })
+    .getByRole('button', { name: /^All/ })
+    .click();
   await expect(component.getByTestId('where')).toHaveText('/');
 });
 
@@ -84,7 +87,15 @@ test('recordings: load failure offers retry', async ({ mount, page }) => {
     calls += 1;
     if (calls === 1) return route.fulfill({ status: 500, json: { error: 'boom' } });
     return route.fulfill({
-      json: { rows: [], sources: [], total: 0, totalDurationMs: 0, isEmpty: true },
+      json: {
+        rows: [],
+        sources: [],
+        total: 0,
+        totalDurationMs: 0,
+        isEmpty: true,
+        owner: 'mine',
+        counts: { mine: 0, sharedWithMe: 0, all: 0 },
+      },
     });
   });
   const component = await mount(<RecordingsStory />);
@@ -183,4 +194,130 @@ test('RecordingsPage_WhenReReadSucceedsAfterFailure_ShouldClearTheError', async 
   await expect(component.getByRole('row')).toHaveCount(golden.rows.length + 1);
   await expect(component.getByRole('alert')).toHaveCount(0);
   expect(served.count).toBe(2);
+});
+
+// Serves the golden list for any owner filter, with the rows and counts given.
+async function serveOwner(page: Page, rows: RecordingRow[], isEmpty = false) {
+  const asked: string[] = [];
+  await page.route(/\/api\/recordings(\?.*)?$/, (route) => {
+    asked.push(new URL(route.request().url()).search);
+    return route.fulfill({ json: { ...golden, rows, total: rows.length, isEmpty } });
+  });
+  return asked;
+}
+
+const sharedRows: RecordingRow[] = [
+  { ...golden.rows[0], sharedLabel: '4 Dec · with you' },
+  {
+    ...golden.rows[0],
+    id: '5a1b2c3d-0000-4000-8000-000000000001',
+    title: 'Weekly team sync',
+    ownerName: 'Priya Shah',
+    sharedLabel: 'Link · 2 Dec',
+  },
+];
+
+test('RecordingsPage_WhenDefault_ShouldShowMineWithFromPhone', async ({ mount, page }) => {
+  const asked = await serveOwner(page, golden.rows);
+  const component = await mount(<RecordingsStory />);
+
+  await expect(component.getByRole('button', { name: /^Mine/ })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await expect(component.getByRole('columnheader', { name: 'From phone' })).toBeVisible();
+  await expect(component.getByRole('columnheader', { name: 'Owner' })).toHaveCount(0);
+  expect(asked).toEqual(['']);
+});
+
+for (const scheme of ['light', 'dark'] as const) {
+  test(`RecordingsPage_WhenSharedWithMe_ShouldShowOwnerAndShared (${scheme})`, async ({
+    mount,
+    page,
+  }) => {
+    await page.emulateMedia({ colorScheme: scheme });
+    const asked = await serveOwner(page, sharedRows);
+    const component = await mount(<RecordingsStory />);
+
+    await component
+      .getByRole('group', { name: 'Owner' })
+      .getByRole('button', { name: /^Shared with me/ })
+      .click();
+
+    await expect(component.getByTestId('where')).toHaveText('/?owner=others');
+    await expect(component.getByRole('columnheader', { name: 'Owner' })).toBeVisible();
+    await expect(component.getByRole('columnheader', { name: 'Shared' })).toBeVisible();
+    await expect(component.getByRole('columnheader', { name: 'From phone' })).toHaveCount(0);
+    await expect(component.getByText('Link · 2 Dec')).toBeVisible();
+    await expect(component.getByRole('cell', { name: /Priya Shah/ })).toBeVisible();
+    expect(asked).toContain('?owner=others');
+    await expect(component).toHaveScreenshot(`recordings-shared-with-me-${scheme}.png`);
+  });
+}
+
+test('RecordingsPage_WhenAll_ShouldMixOwnAndOthersLabels', async ({ mount, page }) => {
+  await serveOwner(page, golden.rows);
+  const component = await mount(<RecordingsStory />);
+
+  await component
+    .getByRole('group', { name: 'Owner' })
+    .getByRole('button', { name: /^All/ })
+    .click();
+
+  await expect(component.getByTestId('where')).toHaveText('/?owner=all');
+  await expect(component.getByRole('cell', { name: 'Shared · 2' })).toBeVisible();
+  await expect(component.getByRole('cell', { name: 'Private' })).toBeVisible();
+  await expect(component.getByRole('cell', { name: 'Mia Chen' })).toBeVisible();
+});
+
+test('RecordingsPage_WhenOwnerFilterChosen_ShouldNarrowByOwnerName', async ({ mount, page }) => {
+  await serveOwner(page, sharedRows);
+  const component = await mount(<RecordingsStory />);
+  await component
+    .getByRole('group', { name: 'Owner' })
+    .getByRole('button', { name: /^Shared with me/ })
+    .click();
+  await expect(component.getByRole('row')).toHaveCount(3);
+
+  await component.getByRole('combobox').selectOption('Priya Shah');
+
+  await expect(component.getByRole('row')).toHaveCount(2);
+  await expect(component.getByRole('link', { name: 'Weekly team sync' })).toBeVisible();
+});
+
+test('RecordingsPage_WhenMineClicked_ShouldDropOwnerFromUrl', async ({ mount, page }) => {
+  await serveOwner(page, golden.rows);
+  const component = await mount(<RecordingsStory />);
+  await component
+    .getByRole('group', { name: 'Owner' })
+    .getByRole('button', { name: /^All/ })
+    .click();
+  await expect(component.getByTestId('where')).toHaveText('/?owner=all');
+
+  await component
+    .getByRole('group', { name: 'Owner' })
+    .getByRole('button', { name: /^Mine/ })
+    .click();
+
+  await expect(component.getByTestId('where')).toHaveText('/');
+});
+
+test('RecordingsPage_WhenNothingSharedYet_ShouldSayThatInsteadOfTheEmptyState', async ({
+  mount,
+  page,
+}) => {
+  await page.route(/\/api\/recordings(\?.*)?$/, (route) => {
+    const filtered = new URL(route.request().url()).searchParams.has('owner');
+    const rows = filtered ? [] : golden.rows;
+    return route.fulfill({ json: { ...golden, rows, total: rows.length, isEmpty: filtered } });
+  });
+  const component = await mount(<RecordingsStory />);
+
+  await component
+    .getByRole('group', { name: 'Owner' })
+    .getByRole('button', { name: /^Shared with me/ })
+    .click();
+
+  await expect(component.getByText('Nothing has been shared with you yet.')).toBeVisible();
+  await expect(component.getByRole('heading', { name: 'No recordings yet' })).toHaveCount(0);
 });

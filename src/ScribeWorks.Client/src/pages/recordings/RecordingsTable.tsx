@@ -6,9 +6,33 @@ import { RecordingSourceIcon } from './RecordingSourceIcon';
 const TH = 'bg-ground px-3 py-2 text-xs font-semibold uppercase tracking-[0.04em] text-ink-faint';
 const TD = 'h-[31px] border-t border-edge px-3 text-ink-dim whitespace-nowrap';
 
-export function RecordingsTable({ rows }: { rows: RecordingRow[] }) {
+function OwnerCell({ row }: { row: RecordingRow }) {
+  return (
+    <span className="inline-flex items-center gap-2">
+      {row.ownerPhotoUrl ? (
+        <img src={row.ownerPhotoUrl} alt="" className="h-5 w-5 rounded-full" />
+      ) : (
+        <span
+          aria-hidden="true"
+          className="inline-flex h-5 w-5 items-center justify-center rounded-full border border-edge-strong text-[11px] font-semibold text-ink-muted"
+        >
+          {row.ownerName.charAt(0).toUpperCase()}
+        </span>
+      )}
+      {row.ownerName}
+    </span>
+  );
+}
+
+type TableProps = { rows: RecordingRow[]; showOwner?: boolean; emptyMessage?: string };
+
+export function RecordingsTable({
+  rows,
+  showOwner = false,
+  emptyMessage = 'No recordings match.',
+}: TableProps) {
   if (rows.length === 0) {
-    return <p className="text-meta text-ink-muted">No recordings match.</p>;
+    return <p className="text-meta text-ink-muted">{emptyMessage}</p>;
   }
   return (
     <div className="overflow-hidden rounded-[10px] border border-edge bg-panel">
@@ -16,11 +40,16 @@ export function RecordingsTable({ rows }: { rows: RecordingRow[] }) {
         <thead>
           <tr className="text-left">
             <th className={`${TH} text-left`}>Title</th>
+            {showOwner && <th className={`${TH} text-left`}>Owner</th>}
             <th className={`${TH} text-left`}>Source</th>
             <th className={`${TH} text-left`}>Recorded</th>
             <th className={`${TH} text-right`}>Length</th>
             <th className={`${TH} text-right`}>Words</th>
-            <th className={`${TH} text-left`}>From phone</th>
+            {showOwner ? (
+              <th className={`${TH} text-left`}>Shared</th>
+            ) : (
+              <th className={`${TH} text-left`}>From phone</th>
+            )}
           </tr>
         </thead>
         <tbody>
@@ -38,6 +67,11 @@ export function RecordingsTable({ rows }: { rows: RecordingRow[] }) {
                   {row.title}
                 </Link>
               </td>
+              {showOwner && (
+                <td className={TD}>
+                  <OwnerCell row={row} />
+                </td>
+              )}
               <td className={TD}>
                 <span className="inline-flex items-center gap-[5px] text-ink-muted">
                   <RecordingSourceIcon kind={row.sourceKind} size={14} />
@@ -49,7 +83,9 @@ export function RecordingsTable({ rows }: { rows: RecordingRow[] }) {
               <td className={`${TD} text-right font-mono text-[12.5px]`}>
                 {row.words.toLocaleString('en-US')}
               </td>
-              <td className={TD}>{row.phoneName ?? ''}</td>
+              <td className={TD}>
+                {showOwner ? (row.sharingLabel ?? row.sharedLabel ?? '') : (row.phoneName ?? '')}
+              </td>
             </tr>
           ))}
         </tbody>
