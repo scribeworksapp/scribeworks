@@ -16,10 +16,7 @@
         "ITSAppUsesNonExemptEncryption": false,
         "NSMicrophoneUsageDescription": "ScribeWorks uses the microphone to record audio on this phone when you tap Record. The recording is transcribed on the phone and then uploaded to your own server.",
         "NSBluetoothAlwaysUsageDescription": "ScribeWorks uses Bluetooth to find your Plaud recorder when it is nearby and copy its recordings to this phone.",
-        "UIBackgroundModes": [
-          "bluetooth-central",
-          "audio"
-        ]
+        "UIBackgroundModes": ["bluetooth-central", "audio"]
       }
     },
     "android": {
@@ -77,9 +74,7 @@
       [
         "expo-share-intent",
         {
-          "androidIntentFilters": [
-            "audio/*"
-          ],
+          "androidIntentFilters": ["audio/*"],
           "androidMultiIntentFilters": [],
           "iosActivationRules": {
             "NSExtensionActivationSupportsFileWithMaxCount": 1
@@ -90,9 +85,7 @@
         "react-native-ble-plx",
         {
           "isBackgroundEnabled": true,
-          "modes": [
-            "central"
-          ],
+          "modes": ["central"],
           "neverForLocation": true,
           "bluetoothAlwaysPermission": "ScribeWorks uses Bluetooth to find your Plaud recorder when it is nearby and copy its recordings to this phone."
         }

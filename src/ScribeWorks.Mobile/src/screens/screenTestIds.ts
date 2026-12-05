@@ -1,0 +1,20 @@
+// Contract C6: the root testID of every v1 screen. A screen's root view carries its id, and the routes test asserts
+// only these, so a task that replaces a placeholder screen keeps the id on its new root view.
+export const screenTestIds = {
+  signIn: 'screen-p1-sign-in',
+  recordings: 'screen-p2-recordings',
+  record: 'screen-p3-record',
+  recording: 'screen-p4-recording',
+  sources: 'screen-p5-sources',
+  settings: 'screen-p6-settings',
+  plaudConnect: 'screen-p7-plaud-connect',
+  plaudDevice: 'screen-p8-plaud-device',
+  shared: 'screen-p9-shared',
+} as const;
+
+// The three sections P6 (Settings) is made of; each section's root view carries its id.
+export const settingsSectionTestIds = {
+  account: 'section-settings-account',
+  transcription: 'section-settings-transcription',
+  upload: 'section-settings-upload',
+} as const;
