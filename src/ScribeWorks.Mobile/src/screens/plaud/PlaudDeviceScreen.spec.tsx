@@ -74,6 +74,8 @@ describe('device', () => {
     const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
     const { deviceSources } = await setup();
 
+    expect(screen.queryByText('Forget')).toBeNull();
+    await fireEvent.press(screen.getByLabelText('More'));
     await fireEvent.press(screen.getByText('Forget'));
     expect(deviceSources.get(notePro.id)).toBeDefined();
     const buttons = alert.mock.calls[0][2] ?? [];
