@@ -1,11 +1,16 @@
-import { ScrollView, StyleSheet } from 'react-native';
-import { useTheme } from '../../theme';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { fonts, useTheme } from '../../theme';
 import { screenTestIds } from '../screenTestIds';
 import { AccountSection } from './AccountSection';
 import { TranscriptionSection } from './TranscriptionSection';
 import { UploadSection } from './UploadSection';
 
-// P6: the settings page is its three sections.
+function Header({ children }: { children: string }) {
+  const { colors } = useTheme();
+  return <Text style={[styles.header, { color: colors.inkMuted }]}>{children}</Text>;
+}
+
+// P6: the settings page is its three sections, each under a small-caps header.
 export function SettingsScreen() {
   const { colors } = useTheme();
   return (
@@ -14,13 +19,28 @@ export function SettingsScreen() {
       contentContainerStyle={styles.content}
       testID={screenTestIds.settings}
     >
-      <AccountSection />
-      <TranscriptionSection />
-      <UploadSection />
+      <Text accessibilityRole="header" style={[styles.title, { color: colors.ink }]}>
+        Settings
+      </Text>
+      <View style={styles.group}>
+        <Header>SERVER</Header>
+        <AccountSection />
+      </View>
+      <View style={styles.group}>
+        <Header>TRANSCRIPTION</Header>
+        <TranscriptionSection />
+      </View>
+      <View style={styles.group}>
+        <Header>UPLOAD</Header>
+        <UploadSection />
+      </View>
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  content: { padding: 16, gap: 12 },
+  content: { padding: 16, gap: 20 },
+  title: { fontFamily: fonts.bold, fontSize: 32 },
+  group: { gap: 8 },
+  header: { fontFamily: fonts.bold, fontSize: 14, letterSpacing: 1, paddingHorizontal: 4 },
 });

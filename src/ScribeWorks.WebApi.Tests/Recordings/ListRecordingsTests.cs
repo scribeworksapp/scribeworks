@@ -22,6 +22,20 @@ public class ListRecordingsTests : RecordingsFixture
     }
 
     [Test]
+    public async Task List_WhenRecordings_ShouldSumTheirDurationsForTheCallerOnly()
+    {
+        using var owner = ClientFor(await TestUsers.ApprovedAsync("list-total-owner@example.test"));
+        using var other = ClientFor(await TestUsers.ApprovedAsync("list-total-other@example.test"));
+        await CreateAsync(owner, NewRequest("total-a"));
+        await CreateAsync(owner, NewRequest("total-b"));
+        await CreateAsync(other, NewRequest("total-c"));
+
+        var body = await JsonOf(await owner.GetAsync("/api/recordings"));
+
+        body!["totalDurationMs"]!.GetValue<long>().ShouldBe(2 * 3_723_000);
+    }
+
+    [Test]
     public async Task List_WhenOtherUsersRecordings_ShouldNotShowThem()
     {
         using var owner = ClientFor(await TestUsers.ApprovedAsync("list-owner@example.test"));

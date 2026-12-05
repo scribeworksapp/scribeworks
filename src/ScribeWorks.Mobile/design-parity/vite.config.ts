@@ -13,7 +13,15 @@ export default defineConfig({
   server: { port: 5188, strictPort: true, fs: { allow: [path.resolve(__dirname, '..', '..')] } },
   resolve: {
     alias: [
+      {
+        find: /^@expo\/vector-icons\/MaterialCommunityIcons$/,
+        replacement: stub('vector-icons-material-community.tsx'),
+      },
       { find: /^react-native$/, replacement: 'react-native-web' },
+      {
+        find: /^react-native-safe-area-context$/,
+        replacement: stub('react-native-safe-area-context.ts'),
+      },
       { find: /^expo-router$/, replacement: stub('expo-router.ts') },
       { find: /^expo-audio$/, replacement: stub('expo-audio.ts') },
       { find: /^expo-file-system$/, replacement: stub('expo-file-system.ts') },
@@ -22,6 +30,8 @@ export default defineConfig({
       { find: /^expo-document-picker$/, replacement: stub('expo-document-picker.ts') },
       { find: /^expo-web-browser$/, replacement: stub('expo-web-browser.ts') },
       { find: /^expo-share-intent$/, replacement: stub('expo-share-intent.ts') },
+      { find: /^react-native-ble-plx$/, replacement: stub('react-native-ble-plx.ts') },
+      { find: /^.*\/bluetoothAccess$/, replacement: stub('bluetoothAccess.ts') },
       { find: /^.*\/createServices$/, replacement: stub('createServices.ts') },
       { find: /^.*\/useFileSource$/, replacement: stub('useFileSource.ts') },
     ],

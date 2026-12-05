@@ -1,6 +1,7 @@
 using Agoda.IoC.Core;
 using Microsoft.EntityFrameworkCore;
 using ScribeWorks.WebApi.Data;
+using ScribeWorks.WebApi.Features.Live;
 using ScribeWorks.WebApi.Infrastructure;
 using ScribeWorks.WebApi.Infrastructure.Identity;
 
@@ -26,7 +27,13 @@ public interface IUserAccounts
 }
 
 [RegisterPerRequest(For = typeof(IUserAccounts))]
-public class UserAccounts(AppDbContext db, IConfiguration configuration, TimeProvider clock, ICurrentUser currentUser) : IUserAccounts
+public class UserAccounts(
+    AppDbContext db,
+    IConfiguration configuration,
+    TimeProvider clock,
+    ICurrentUser currentUser,
+    ILiveEvents live,
+    ILogger<UserAccounts> logger) : IUserAccounts
 {
     public const string ADMIN_EMAIL_SETTING = "SCRIBEWORKS_ADMIN_EMAIL";
 
@@ -34,6 +41,7 @@ public class UserAccounts(AppDbContext db, IConfiguration configuration, TimePro
     public async Task<User> SignInAsync(string email, string name, string? photoUrl)
     {
         var user = await db.Users.SingleOrDefaultAsync(u => u.Email == email);
+        var isNew = user == null;
         if (user == null)
         {
             user = new User { Id = Guid.NewGuid(), Email = email, Name = name, CreatedAt = clock.GetUtcNow() };
@@ -47,6 +55,10 @@ public class UserAccounts(AppDbContext db, IConfiguration configuration, TimePro
             user.IsAdmin = true;
         }
         await db.SaveChangesAsync();
+        if (isNew && user.State == UserState.Pending)
+        {
+            await SendLiveAsync(() => live.ToAdminsAsync(new PeopleChanged()), nameof(PeopleChanged));
+        }
         return user;
     }
 
@@ -59,6 +71,7 @@ public class UserAccounts(AppDbContext db, IConfiguration configuration, TimePro
         var user = await GetAsync(id);
         user.State = UserState.Approved;
         await db.SaveChangesAsync();
+        await SendStateChangedAsync(id);
     }
 
     public async Task RejectAsync(Guid id)
@@ -71,6 +84,28 @@ public class UserAccounts(AppDbContext db, IConfiguration configuration, TimePro
         user.State = UserState.Rejected;
         user.IsAdmin = false;
         await db.SaveChangesAsync();
+        await SendStateChangedAsync(id);
+    }
+
+    // The person's own screens re-read their account, and admins' screens re-read the people list.
+    private async Task SendStateChangedAsync(Guid id)
+    {
+        await SendLiveAsync(() => live.ToPersonAsync(id, new AccountChanged()), nameof(AccountChanged));
+        await SendLiveAsync(() => live.ToAdminsAsync(new PeopleChanged()), nameof(PeopleChanged));
+    }
+
+    // A screen that misses a live event reads fresh on its next load, so a send that fails is logged and the change still
+    // succeeds.
+    private async Task SendLiveAsync(Func<Task> send, string liveEvent)
+    {
+        try
+        {
+            await send();
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Could not send live event {LiveEvent}", liveEvent);
+        }
     }
 
     private async Task<User> GetAsync(Guid id)

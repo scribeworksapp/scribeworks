@@ -44,5 +44,9 @@ public class Recording
 
     public DateTimeOffset UploadedAt { get; set; }
 
+    public DateTimeOffset? CopiedAt { get; set; }
+
+    public DateTimeOffset? TranscribedAt { get; set; }
+
     public DateTimeOffset? DeletedAt { get; set; }
 }

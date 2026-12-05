@@ -1,0 +1,22 @@
+{
+  "rows": [
+    {
+      "id": "00000000-0000-4000-8000-000000000201",
+      "name": "Sam Lee",
+      "email": "sam@example.com",
+      "photoUrl": null,
+      "state": "pending",
+      "isAdmin": false,
+      "joinedLabel": "Today 09:12"
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000202",
+      "name": "Joel",
+      "email": "joel@example.com",
+      "photoUrl": null,
+      "state": "approved",
+      "isAdmin": true,
+      "joinedLabel": "1 Dec"
+    }
+  ]
+}

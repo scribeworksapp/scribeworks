@@ -45,6 +45,13 @@ module.exports = tseslint.config(
     },
   },
   {
+    // A floating promise hides a rejection and races the next line: expo-file-system 58 made
+    // File.copy/move/write async (SCR-353). Type-aware, so only the app's own source is linted.
+    files: ['src/**/*.{ts,tsx}', 'app/**/*.{ts,tsx}'],
+    languageOptions: { parserOptions: { projectService: true, tsconfigRootDir: __dirname } },
+    rules: { '@typescript-eslint/no-floating-promises': 'error' },
+  },
+  {
     ignores: testFiles,
     rules: {
       'no-restricted-imports': [

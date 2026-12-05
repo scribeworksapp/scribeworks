@@ -1,0 +1,129 @@
+import { readFileSync } from 'node:fs';
+import { expect, test } from '@playwright/experimental-ct-react';
+import type { Page } from 'playwright';
+import { DesignParityStory } from './DesignParityStory';
+
+// Same viewport and scale as design/scr-2-v1/shoot.mjs, so the baselines pair with the mock-up PNGs.
+test.use({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 });
+
+const fixture = (name: string) =>
+  JSON.parse(readFileSync(new URL(`./fixtures/${name}.json`, import.meta.url), 'utf8')) as unknown;
+
+const recordingId = (fixture('recording-page') as { id: string }).id;
+
+async function serve(page: Page, me: string, routes: Record<string, string>) {
+  const all: Record<string, string> = { '/api/me': me, ...routes };
+  await page.route('**/api/**', (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path.endsWith('/audio'))
+      return route.fulfill({ status: 200, contentType: 'audio/ogg', body: '' });
+    const name = all[path];
+    if (!name) return route.fulfill({ status: 404, json: { error: `no fixture for ${path}` } });
+    return route.fulfill({ json: fixture(name) });
+  });
+}
+
+const views: {
+  name: string;
+  route: string;
+  me: string;
+  api: Record<string, string>;
+  wait: string;
+}[] = [
+  {
+    name: 'w1-recordings',
+    route: '/',
+    me: 'me',
+    api: { '/api/recordings': 'recordings-page' },
+    wait: 'Candidate interview, backend',
+  },
+  {
+    name: 'w2-recording',
+    route: `/recordings/${recordingId}`,
+    me: 'me',
+    api: { [`/api/recordings/${recordingId}`]: 'recording-page' },
+    wait: 'Assume shared, three instances behind a load balancer.',
+  },
+  {
+    name: 'w3-sign-in',
+    route: '/sign-in',
+    me: 'me-signed-out',
+    api: { '/api/auth/options': 'auth-options' },
+    wait: 'Continue with Google',
+  },
+  {
+    name: 'w4-empty',
+    route: '/',
+    me: 'me',
+    api: { '/api/recordings': 'recordings-page-empty' },
+    wait: 'No recordings yet',
+  },
+  {
+    name: 'w5-settings',
+    route: '/settings',
+    me: 'me',
+    api: {
+      '/api/auth/device-sessions': 'device-sessions',
+      '/api/admin/people': 'people',
+      '/api/storage': 'storage',
+    },
+    wait: 'iPhone 15',
+  },
+];
+
+test.describe('design parity: W1–W5 in light and dark', () => {
+  for (const view of views) {
+    for (const scheme of ['light', 'dark'] as const) {
+      test(`${view.name} (${scheme})`, async ({ mount, page }) => {
+        await page.emulateMedia({ colorScheme: scheme });
+        await serve(page, view.me, view.api);
+        await mount(<DesignParityStory />, { hooksConfig: { route: view.route } });
+
+        await expect(page.getByText(view.wait).first()).toBeVisible();
+        await expect(page).toHaveScreenshot(`${view.name}-${scheme}.png`, { fullPage: true });
+      });
+    }
+  }
+});
+
+const settingsTabs: { name: string; tab: string; wait: string }[] = [
+  { name: 'w5-settings-people', tab: 'People', wait: 'Sam Lee' },
+  { name: 'w5-settings-storage', tab: 'Storage', wait: '212 GB free' },
+];
+
+test.describe('design parity: W5 Settings People and Storage tabs in light and dark', () => {
+  for (const view of settingsTabs) {
+    for (const scheme of ['light', 'dark'] as const) {
+      test(`${view.name} (${scheme})`, async ({ mount, page }) => {
+        await page.emulateMedia({ colorScheme: scheme });
+        await serve(page, 'me', {
+          '/api/auth/device-sessions': 'device-sessions',
+          '/api/admin/people': 'people',
+          '/api/storage': 'storage',
+        });
+        await mount(<DesignParityStory />, { hooksConfig: { route: '/settings' } });
+
+        await page.getByRole('tab', { name: view.tab }).click();
+        await expect(page.getByText(view.wait).first()).toBeVisible();
+        await expect(page).toHaveScreenshot(`${view.name}-${scheme}.png`, { fullPage: true });
+      });
+    }
+  }
+});
+
+test.describe('design parity: W2 with an active transcript row', () => {
+  for (const scheme of ['light', 'dark'] as const) {
+    test(`w2-recording-active-row (${scheme})`, async ({ mount, page }) => {
+      await page.emulateMedia({ colorScheme: scheme });
+      await serve(page, 'me', { [`/api/recordings/${recordingId}`]: 'recording-page' });
+      await mount(<DesignParityStory />, { hooksConfig: { route: `/recordings/${recordingId}` } });
+
+      const row = page.getByRole('button', { name: /Assume shared, three instances/ });
+      await row.click();
+      await expect(row.locator('xpath=ancestor::li')).toHaveAttribute('aria-current', 'true');
+      await expect(page).toHaveScreenshot(`w2-recording-active-row-${scheme}.png`, {
+        fullPage: true,
+      });
+    });
+  }
+});

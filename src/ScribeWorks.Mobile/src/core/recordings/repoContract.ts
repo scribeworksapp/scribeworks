@@ -68,6 +68,18 @@ export function describeRecordingsRepoContract(
       expect(await repo.list()).toEqual([]);
     });
 
+    it('hasExternalId is true for a stored row, also a soft-deleted one', async () => {
+      expect(await repo.hasExternalId('plaud', 'ext-1')).toBe(false);
+      const { recording } = await repo.add(input());
+      expect(await repo.hasExternalId('plaud', 'ext-1')).toBe(true);
+      expect(await repo.hasExternalId('file', 'ext-1')).toBe(false);
+
+      await repo.softDelete(recording.id);
+
+      expect(await repo.list()).toEqual([]);
+      expect(await repo.hasExternalId('plaud', 'ext-1')).toBe(true);
+    });
+
     it('appendSegments keeps order and clearSegments empties', async () => {
       const { recording } = await repo.add(input());
       await repo.appendSegments(recording.id, [{ startMs: 0, endMs: 1000, text: 'one' }]);

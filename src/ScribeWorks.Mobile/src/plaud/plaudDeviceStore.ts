@@ -15,11 +15,15 @@ export interface PlaudDeviceStoreDeps {
   nearbyTtlMs?: number;
   // True for a recorder the registry should hold as soon as it is seen (one that is already unlocked).
   adopt?: (discovered: DiscoveredDevice) => Promise<boolean>;
+  // True when at least one recorder has been paired with this phone, in any launch.
+  hasPaired?: () => Promise<boolean>;
 }
 
 export interface PlaudDeviceStore {
   nearby: NearbyDevicesStore;
   sources: DeviceSourcesRegistry;
+  // Whether a recorder is paired, so the app only scans once there is something to find.
+  hasPaired(): Promise<boolean>;
   // Scans until the signal aborts, keeping the nearby list current.
   watch(signal: AbortSignal): Promise<void>;
 }
@@ -99,6 +103,7 @@ export function createPlaudDeviceStore(deps: PlaudDeviceStoreDeps): PlaudDeviceS
   return {
     nearby,
     sources: registry,
+    hasPaired: async () => sources.size > 0 || ((await deps.hasPaired?.()) ?? false),
     async watch(signal) {
       await deps.discovery.scan(signal, (discovered) => {
         seen.set(discovered.id, { discovered, at: deps.now() });

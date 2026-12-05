@@ -21,15 +21,23 @@ export function PersonMenu() {
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => setOpen(!open)}
-        className="flex items-center gap-2 rounded-lg px-2 py-1 text-[13px] text-ink-muted hover:text-ink"
+        className="flex items-center gap-2 rounded-lg px-2 py-1 text-[14px] font-semibold text-ink-muted hover:text-ink"
       >
-        {me?.photoUrl && (
+        {me?.photoUrl ? (
           <img
             src={me.photoUrl}
             alt=""
-            className="h-6 w-6 rounded-full"
+            className="h-7 w-7 rounded-full"
             referrerPolicy="no-referrer"
           />
+        ) : (
+          <span
+            aria-hidden="true"
+            data-testid="avatar"
+            className="flex h-7 w-7 items-center justify-center rounded-full bg-signal-soft text-[13px] font-bold text-signal-text"
+          >
+            {me?.name?.trim().charAt(0).toUpperCase()}
+          </span>
         )}
         <span data-testid="who">{me?.name}</span>
       </button>

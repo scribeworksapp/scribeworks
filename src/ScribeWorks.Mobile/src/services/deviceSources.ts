@@ -16,7 +16,9 @@ let pipelineRef: Pick<Pipeline, 'kick'> | undefined;
 
 // The one store behind both the registry of recorders and the nearby list.
 export function getPlaudDeviceStore(): PlaudDeviceStore {
+  const settings = createFileDeviceSettings();
   store ??= createPlaudDeviceStore({
+    hasPaired: async () => (await settings.serials()).length > 0,
     discovery: createDeviceDiscovery(),
     now: Date.now,
     adopt: async (discovered) => (await secureStorePlaudKeyStore.get(discovered.id)) !== null,
@@ -26,11 +28,10 @@ export function getPlaudDeviceStore(): PlaudDeviceStore {
         hooks,
         keyStore: secureStorePlaudKeyStore,
         repo: createRepo(),
-        // TODO: createServices passes its pipeline to createDeviceSources; until then PipelineHost's repo subscription
-        // starts the pipeline for a copied row
+        // createServices hands its pipeline to createDeviceSources.
         pipeline: { kick: () => pipelineRef?.kick() },
         files: createExpoCopyFiles(),
-        settings: createFileDeviceSettings(),
+        settings,
         connect: async () => {
           const id = plaudAddresses.get(discovered.id);
           if (!id) throw new Error('The recorder is not in range: scan for it first');
@@ -45,6 +46,6 @@ export function getPlaudDeviceStore(): PlaudDeviceStore {
 
 // The registry of paired Plaud recorders.
 export function createDeviceSources(pipeline?: Pick<Pipeline, 'kick'>): DeviceSourcesRegistry {
-  pipelineRef ??= pipeline;
+  if (pipeline) pipelineRef = pipeline;
   return getPlaudDeviceStore().sources;
 }

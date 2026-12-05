@@ -8,7 +8,7 @@ test.describe('design parity', () => {
     await page.goto('/?screen=p5-sources');
 
     await expect(page.getByTestId('screen-p5-sources')).toBeVisible();
-    await expect(page.getByText('Phone mic', { exact: true })).toBeVisible();
+    await expect(page.getByText('Phone microphone', { exact: true })).toBeVisible();
   });
 
   for (const name of screenNames) {

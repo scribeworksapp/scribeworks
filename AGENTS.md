@@ -9,19 +9,19 @@
 
 ## Project overview
 
-ScribeWorks. Open source (MIT) and generic: no org-specific integrations, branding or registry prefixes in the repo, so any company can deploy it on its own infrastructure.
+ScribeWorks is open source (MIT) and generic. The repo has no org-specific integrations, branding or registry prefixes, so any company can deploy it on its own infrastructure.
 
-ASP.NET Core (.NET 10) API with a React SPA (Vite + TypeScript) served from the same container, and an Expo phone app in `src/ScribeWorks.Mobile`.
+It is an ASP.NET Core (.NET 10) API with a React SPA (Vite + TypeScript) served from the same container, plus an Expo phone app in `src/ScribeWorks.Mobile`.
 
 ## Where the plan lives
 
-The ShipLean project **SCR** (ScribeWorks). Each Feature is an SCR key; SCR-1 set up this repo.
+In the ShipLean project **SCR** (ScribeWorks). Each Feature has an SCR key, and SCR-1 set up this repo.
 
 ## Project layout
 
 | Path | What |
 |---|---|
-| `src/ScribeWorks.slnx` | Solution (XML format — build/test this, not a `.sln`) |
+| `src/ScribeWorks.slnx` | Solution in XML format. Build and test this, not a `.sln` |
 | `src/ScribeWorks.WebApi/Features/<Feature>/` | Entity, service, controller, request and view models, grouped by feature rather than by class type. `Notes` is the template's sample; replace it |
 | `src/ScribeWorks.WebApi/Infrastructure/` | Controller base, exception → status mapping, `Identity/` (auth schemes, the `SignedIn`/`Approved`/`Admin` policies; the default policy is `Approved`) |
 | `src/ScribeWorks.WebApi/Data/` | `AppDbContext` |
@@ -33,9 +33,10 @@ The ShipLean project **SCR** (ScribeWorks). Each Feature is an SCR key; SCR-1 se
 | `src/ScribeWorks.Mobile/` | Expo app (expo-router). `app/` holds only routes; screens in `src/screens/`. See its README |
 | `store/` | Release scripts Mobile release runs (`app_version.py`, `save_builds.py`) and their tests |
 | `design/brand/` | Brand kit (SCR-13): logo, app icon, favicon, Rubric palette tokens for light and dark, and the rules for using them. Start here for any colour, icon or logo |
-| `design/scr-2-v1/` | SCR-2 v1 mockups: every phone and web screen (HTML + light/dark PNGs) and decisions D6–D16. The reference for building v1 |
+| `design/scr-2-v1/` | SCR-2 v1 mockups: every phone and web screen (HTML + light/dark PNGs) and decisions D6 to D16. The reference for building v1 |
 | `design/scr-<key>-<name>/` | Mockups for each later Feature (SCR-3 summaries, 4 clean-up, 5 speakers, 6 LLM choice, 7 MCP, 8+10 sign-in and sharing, 9 webhooks, 11+12 websites): HTML, light/dark PNGs and a README with that Feature's decisions. `design/shoot-mockups.mjs` regenerates the PNGs |
 | `docs/mobile-release.md` | How a build reaches TestFlight and Play, and the one-time Expo, Apple and Play setup |
+| `docs/live-updates.md` | Live updates: what updates, transports, reverse proxy, `SCRIBEWORKS_PUBLIC_URL` and the origin check, Redis and sticky sessions |
 | `src/Directory.Build.props`, `.editorconfig` | net10, warnings as errors, Sonar + Agoda analyzers, `TimeProvider`-only clock (`src/BannedSymbols.txt`) |
 | `src/Dockerfile`, `src/docker-compose.yml` | Single image: node stage builds the SPA into wwwroot, then dotnet publish; runs as the non-root app user |
 | `.github/workflows/` | `ci.yml` (backend, frontend, playwright-in-container, docker smoke; path-filtered mobile-checks, mobile-android-build, store-scripts), `docker-publish.yml` (GHCR `:latest` + `:sha` on main), `mobile-release.yml` (EAS build + submit), `ci-caches.yml` (Android build caches from main) |
@@ -60,21 +61,30 @@ Branch per work item (`feature/<SCR-key>-<slug>`), PR to `main`, the SCR key in 
 
 ## External resources
 
-- [Agoda.IoC](https://github.com/Agoda-com/Agoda.IoC) — attribute-based DI used here
+- [Agoda.IoC](https://github.com/Agoda-com/Agoda.IoC), the attribute-based DI this repo uses
 
 ## Important notes
 
-- **Tests are black-box**: `WebApplicationFactory` through the HTTP surface (against a temp SQLite file when there is a database); unit tests only for pure helpers. Fixtures inherit `ApiTestFixture`: `Client` is the bootstrap admin, `ClientFor(email)` signs in as anyone (test-only `Test` scheme, header `X-Test-User`), `AnonymousClient` is signed out, and `TestUsers` sets people up in each state. Naming: `Method_When_Should`. Never weaken or delete existing tests — see `.claude/skills/preserve-existing-tests/`.
-- **DI via Agoda.IoC attributes** (`[RegisterSingleton]`/`[RegisterPerRequest]`/`[RegisterTransient]`) on the class — no `services.Add*` registration in `Program.cs` for our own types.
+- **Tests are black-box**: `WebApplicationFactory` through the HTTP surface (against a temp SQLite file when there is a database); unit tests only for pure helpers. Fixtures inherit `ApiTestFixture`: `Client` is the bootstrap admin, `ClientFor(email)` signs in as anyone (test-only `Test` scheme, header `X-Test-User`), `AnonymousClient` is signed out, and `TestUsers` sets people up in each state. Naming: `Method_When_Should`. Never weaken or delete existing tests. See `.claude/skills/preserve-existing-tests/`.
+- **DI via Agoda.IoC attributes** (`[RegisterSingleton]`/`[RegisterPerRequest]`/`[RegisterTransient]`) on the class. Don't register our own types with `services.Add*` in `Program.cs`.
 - **One top-level type per file**, named after the type. Only exception: an interface with exactly one implementing class may sit in that class's file, above it.
 - **Controllers are one-liners** delegating to services; contract declared via attributes (`[ProducesResponseType]` etc.); no loops/branching/business logic in actions. Services throw `NotFoundException` / `BadRequestException` / `ConflictException`, and the filter maps them to 404 / 400 / 409.
-- **API view models and one request per screen** — see `.claude/skills/api-response-for-browser/`.
-- **No `Date` objects in the SPA; dates are pre-formatted strings from the server** — see `.claude/skills/no-browser-datetime/`.
+- **API view models and one request per screen.** See `.claude/skills/api-response-for-browser/`.
+- **No `Date` objects in the SPA. Dates are pre-formatted strings from the server.** See `.claude/skills/no-browser-datetime/`.
 - **The clock is `TimeProvider`.** `DateTime.Now`/`UtcNow` and friends are banned at build time; inject `TimeProvider`, and tests pin a `FakeTimeProvider`.
-- **Read config at runtime** (via `IServiceProvider`/injected `IConfiguration`), not in top-level `Program` statements — `WebApplicationFactory` test overrides are appended after that code runs and get silently ignored.
+- **Read config at runtime** (via `IServiceProvider`/injected `IConfiguration`), not in top-level `Program` statements. `WebApplicationFactory` appends test overrides after that code has run, so it never sees them.
 - **Outbound HTTP goes through a named `HttpClient`**, so a test stubs that socket by name (`ApiTestFixture.NamedHandlers`) rather than the code growing a test branch.
 - **Env vars are prefixed `SCRIBEWORKS_`** (`_DB_PATH`, `_BLOB_PATH` (uploaded audio, default `/data/blobs`), `_ADMIN_EMAIL`, `_SEQ_URL`, `_SEQ_API_KEY`). `SCRIBEWORKS_ADMIN_EMAIL` is the first admin: that email becomes an approved admin on first sign-in, honoured only while no admin exists. Logs go to the console, and to Seq too once `SCRIBEWORKS_SEQ_URL` is set.
+  - `SCRIBEWORKS_REDIS_URL` is Redis for the event queue and the SignalR backplane. Unset means in-memory, which works for one instance only.
+  - `SCRIBEWORKS_SMTP_HOST`, `_PORT`, `_USER`, `_PASSWORD` and `_FROM` are the outgoing mail server, for email from SCR-9. Nothing uses them yet.
+  - `SCRIBEWORKS_TEST_REDIS_URL` points the tests that need Redis at one. Without it, those tests are skipped.
+- **Live updates** go over SignalR at `/hubs/live` (`Features/Live/`). Only `Features/Live` touches `IHubContext`; everything else sends through `ILiveEvents`, and an architecture test holds that line. Inside a hub, read the caller from `Context.User`. `ICurrentUser` and `IHttpContextAccessor` are empty or stale under Server-Sent Events and long polling.
+  - With `SCRIBEWORKS_REDIS_URL` set, `Features/Live/Scale` puts the hub on the Redis backplane and shares device-session ends between instances. It reads the setting at run time. Multi-instance isn't usable before SCR-294: until the Redis event queue lands, `EventQueueProvider` throws when the setting is set, so a test host that sets it swaps in `new EventQueueProvider(new ConfigurationBuilder().Build())`. See [docs/live-updates.md](docs/live-updates.md) for proxies, sticky sessions and `SCRIBEWORKS_PUBLIC_URL`.
 - **SQLite stays on ext4** (named Docker volume). Never bind-mount the DB onto a NAS/9p/SMB path.
-- **Playwright screenshot baselines are environment-pinned.** `pnpm run test-ct` locally runs functional assertions fine, but `toHaveScreenshot()` will likely fail even on unchanged code — your machine's fonts don't match the `mcr.microsoft.com/playwright:v1.62.0-resolute` image the baselines were generated in and CI runs in. Only regenerate baselines through that container — see README's Playwright section.
+- **Playwright screenshot baselines are environment-pinned.** `pnpm run test-ct` locally runs functional assertions fine, but `toHaveScreenshot()` will likely fail even on unchanged code, because your machine's fonts don't match the `mcr.microsoft.com/playwright:v1.62.0-resolute` image that generated the baselines and that CI runs in. Regenerate baselines only in that container, as README's Playwright section shows.
 - **The app is one pnpm workspace package.** Add a dependency with `pnpm --dir src/ScribeWorks.Mobile add <pkg>` (Expo packages: `npx expo install <pkg>` from the app folder) and commit `src/pnpm-lock.yaml`. The server image never installs the app (`src/.dockerignore`).
 - **App builds are EAS only.** `android/` and `ios/` are generated by `expo prebuild` and never committed. CI proves the native side compiles (`mobile-android-build`) only when native inputs change.
+
+## Words
+
+Before you finish any prose people read, run the `humanizer` skill (`.claude/skills/humanizer/`) on it. That covers READMEs, `docs/`, the design READMEs, UI text and PR descriptions, but not code or code comments.

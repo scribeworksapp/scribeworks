@@ -58,6 +58,37 @@ describe('createSherpaDecoder', () => {
     expect((await decoder.decode(new Float32Array(160))).language).toBe('de');
   });
 
+  it('SherpaDecoder_WhenTheFolderIsAFileUri_ShouldGiveTheBindingAPlainDecodedPath', async () => {
+    engine({ text: '', lang: '' });
+    const base = 'file:///data/user/0/app/files/speech-models/my%20model';
+    await createSherpaDecoder(
+      {
+        id: 'whisper-small',
+        files: { encoder: `${base}/e.onnx`, decoder: `${base}/d.onnx`, tokens: `${base}/t.txt` },
+      },
+      'en',
+    );
+    expect(stt.createSTT).toHaveBeenCalledWith(
+      expect.objectContaining({
+        modelPath: { type: 'file', path: '/data/user/0/app/files/speech-models/my model' },
+      }),
+    );
+  });
+
+  it('SherpaDecoder_WhenTheFolderIsAPlainPath_ShouldPassItUnchanged', async () => {
+    engine({ text: '', lang: '' });
+    await createSherpaDecoder(
+      {
+        id: 'whisper-small',
+        files: { encoder: '/a%20b/e.onnx', decoder: '/a%20b/d.onnx', tokens: '/a%20b/t.txt' },
+      },
+      'en',
+    );
+    expect(stt.createSTT).toHaveBeenCalledWith(
+      expect.objectContaining({ modelPath: { type: 'file', path: '/a%20b' } }),
+    );
+  });
+
   it('SherpaDecoder_WhenFilesAreInDifferentFolders_ShouldThrow', async () => {
     await expect(
       createSherpaDecoder(

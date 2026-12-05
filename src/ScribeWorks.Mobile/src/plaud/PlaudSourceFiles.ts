@@ -47,6 +47,14 @@ export function createExpoCopyFiles(): CopyFiles {
         handle.close();
       }
     },
+    async partFiles(prefix) {
+      const directory = new Directory(folder());
+      return directory
+        .list()
+        .filter((entry) => entry instanceof File)
+        .filter((file) => file.name.startsWith(prefix) && file.name.endsWith('.part'))
+        .map((file) => file.uri);
+    },
     async remove(uri) {
       const file = new File(uri);
       if (file.exists) file.delete();

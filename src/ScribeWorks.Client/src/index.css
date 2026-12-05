@@ -1,6 +1,12 @@
 @import 'tailwindcss';
 @import './styles/tokens.css';
 
+/* Noto Sans is bundled (no CDN), as the mock-ups use it. */
+@import '@fontsource/noto-sans/400.css';
+@import '@fontsource/noto-sans/500.css';
+@import '@fontsource/noto-sans/600.css';
+@import '@fontsource/noto-sans/700.css';
+
 /* Playwright CT bundles each spec's components through its own virtual
    entry modules, which automatic content detection doesn't reliably walk —
    force an explicit scan of the whole source tree so utility classes used
@@ -8,7 +14,7 @@
 @source './**/*.{ts,tsx}';
 
 @theme {
-  --font-sans: ui-sans-serif, system-ui, sans-serif;
+  --font-sans: 'Noto Sans', ui-sans-serif, system-ui, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, monospace;
 
   --text-meta: 0.8125rem;
@@ -26,6 +32,14 @@
 
   button {
     cursor: pointer;
+  }
+
+  /* Tailwind's preflight makes headings inherit the body weight; the mock-ups set them bold. */
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-weight: 700;
   }
 }
 
