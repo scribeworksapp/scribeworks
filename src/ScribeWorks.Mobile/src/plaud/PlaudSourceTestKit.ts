@@ -27,6 +27,8 @@ export function createMemoryCopyFiles(): MemoryCopyFiles {
     },
     head: async (uri, length) => (files.get(uri) ?? new Uint8Array(0)).slice(0, length),
     remove: async (uri) => void files.delete(uri),
+    partFiles: async (prefix) =>
+      [...files.keys()].filter((uri) => uri.endsWith('.part') && uri.includes(`/${prefix}`)),
   };
 }
 
