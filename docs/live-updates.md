@@ -20,7 +20,7 @@ Someone with no connection open misses the event, and their screens read fresh d
 
 SignalR tries WebSockets first. When a network blocks them it falls back to Server-Sent Events, and then to long polling. All three are on by default and need nothing from you, as long as the reverse proxy lets them through (below).
 
-A connection closes when the cookie or phone session it opened with expires. The server also checks every open connection once a minute and closes the ones whose person was rejected or removed, or whose phone session has ended.
+A browser's connection closes when the cookie it opened with expires. A phone's session has no expiry time on its connection, so its socket closes on the server's check instead: every open connection is checked once a minute, and the ones whose person was rejected or removed, or whose phone session has ended or expired, are closed within 60 seconds.
 
 ## Running locally
 
@@ -83,12 +83,14 @@ If a proxy in front of ScribeWorks requires its own login on every request (oaut
 
 Run more than one instance only with Redis, set through `SCRIBEWORKS_REDIS_URL`.
 
-This isn't usable yet. The event queue doesn't support Redis until SCR-294 lands, and with `SCRIBEWORKS_REDIS_URL` set the server stops at startup with "The Redis event queue is not built yet". Until then, run one instance and leave `SCRIBEWORKS_REDIS_URL` unset.
+This isn't usable yet. The event queue doesn't support Redis until the Redis event queue (not built yet) lands, and with `SCRIBEWORKS_REDIS_URL` set the server stops at startup with "The Redis event queue is not built yet". Until then, run one instance and leave `SCRIBEWORKS_REDIS_URL` unset.
 
 `SCRIBEWORKS_REDIS_URL` is a StackExchange.Redis connection string, such as `redis:6379` or `redis.example.com:6380,password=…,ssl=true`. With it set, live updates use Redis for two things:
 
 - The SignalR backplane: an event raised on one instance reaches a person connected to any instance.
 - Phone session ends: when a phone's session ends on one instance, every instance closes that phone's connections at once. They go out on the channel `<prefix>:device-session-ended`.
+
+Put the instances behind a load balancer with cookie-based sticky sessions. IP-based affinity is unreliable for phones, which change IP on cellular, so prefer cookies.
 
 Redis channels start with the connection string's `channelPrefix`, or `scribeworks` when it doesn't set one. Give each deployment that shares one Redis its own prefix, such as `redis:6379,channelPrefix=scribeworks-staging`.
 

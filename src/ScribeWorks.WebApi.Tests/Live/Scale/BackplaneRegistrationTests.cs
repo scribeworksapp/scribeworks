@@ -1,3 +1,4 @@
+using System.Net;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.AspNetCore.SignalR.StackExchangeRedis;
@@ -52,6 +53,28 @@ public sealed class BackplaneRegistrationTests
             services.GetRequiredService<HubLifetimeManager<LiveHub>>().ShouldBeOfType<DefaultHubLifetimeManager<LiveHub>>();
             services.GetRequiredService<LiveRedis>().IsSet.ShouldBeFalse();
         });
+    }
+
+    [Test]
+    public async Task Startup_WhenRedisCannotBeReached_ShouldStillStartAndAnswer()
+    {
+        var dbPath = TestAppFactory.NewDatabasePath();
+        try
+        {
+            using var factory = TestAppFactory.Create(
+                dbPath,
+                "admin@example.test",
+                new FakeTimeProvider(),
+                new Dictionary<string, string?> { [LiveRedis.REDIS_URL_SETTING] = UNREACHABLE },
+                configureServices: services => services.AddSingleton(new EventQueueProvider(new ConfigurationBuilder().Build())));
+            using var client = factory.CreateClient();
+
+            (await client.GetAsync("/health")).StatusCode.ShouldBe(HttpStatusCode.OK);
+        }
+        finally
+        {
+            TestAppFactory.DeleteDatabase(dbPath);
+        }
     }
 
     private static void WithHost(string? redisUrl, Action<IServiceProvider> assert)

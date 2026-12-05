@@ -39,7 +39,7 @@ The multi-instance live-updates tests need a Redis and are skipped without one. 
 | `SCRIBEWORKS_DB_PATH` | SQLite file, default `/data/scribe-works.db` |
 | `SCRIBEWORKS_SEQ_URL`, `SCRIBEWORKS_SEQ_API_KEY` | When set, logs go to Seq as well as the console |
 | `SCRIBEWORKS_PUBLIC_URL` | The address people and phones reach the server at, such as `https://scribe.example.com`. Open the web app at exactly this origin: live updates refuse (403) a browser on any other, so set it behind a TLS proxy or when people use another host name ([docs/live-updates.md](docs/live-updates.md)) |
-| `SCRIBEWORKS_REDIS_URL` | Redis for the event queue and the live-updates backplane, when more than one instance runs. Unset is in-memory, one instance only. Not usable yet: the server won't start with it set until the Redis event queue lands (SCR-294) |
+| `SCRIBEWORKS_REDIS_URL` | Redis for the event queue and the live-updates backplane, when more than one instance runs. Unset is in-memory, one instance only. Not usable yet: the server won't start with it set until the Redis event queue lands (the Redis event queue, not built yet) |
 
 `GET /health` is anonymous and reports the commit the image was built from.
 

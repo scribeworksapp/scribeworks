@@ -18,9 +18,6 @@ public sealed class LiveRedis : IDisposable
 
     private readonly Lazy<Task<ConnectionMultiplexer>>? _connection;
 
-    // The connection once it has been made, for Dispose.
-    private ConnectionMultiplexer? _connected;
-
     public LiveRedis(IConfiguration configuration)
     {
         if (UrlOf(configuration) is not { } url)
@@ -55,11 +52,19 @@ public sealed class LiveRedis : IDisposable
         {
             throw new InvalidOperationException($"{REDIS_URL_SETTING} is not set.");
         }
-        _connected = await _connection.Value;
-        return _connected.GetSubscriber();
+        return (await _connection.Value).GetSubscriber();
     }
 
     // IDisposable, not IAsyncDisposable: a host disposed synchronously (WebApplicationFactory.Dispose) refuses a singleton
     // that is only IAsyncDisposable.
-    public void Dispose() => _connected?.Dispose();
+    // A connection still being made is disposed once it is made.
+    public void Dispose()
+    {
+        if (_connection is { IsValueCreated: true })
+        {
+            _ = _connection.Value.ContinueWith(
+                static async made => (await made).Dispose(),
+                TaskContinuationOptions.OnlyOnRanToCompletion);
+        }
+    }
 }
