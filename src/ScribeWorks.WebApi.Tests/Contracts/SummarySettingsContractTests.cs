@@ -2,14 +2,24 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using ScribeWorks.WebApi.Features.Summaries.Llm;
 using ScribeWorks.WebApi.Features.SummarySettings.Contracts;
+using ScribeWorks.WebApi.Tests.Summaries.Settings;
 using ScribeWorks.WebApi.Infrastructure;
 
 namespace ScribeWorks.WebApi.Tests.Contracts;
 
 [TestFixture]
-public class SummarySettingsContractTests : ApiTestFixture
+public class SummarySettingsContractTests : SummarySettingsFixture
 {
+    // The endpoint is set up through the environment (as the golden's example is), so every field of the views is filled.
+    protected override Dictionary<string, string?> ExtraConfig => new()
+    {
+        [LlmSetup.BASE_URL_KEY] = "https://openrouter.ai/api/v1",
+        [LlmSetup.API_KEY_KEY] = "example-key-3f9a",
+        [LlmSetup.MODEL_KEY] = "meta-llama/llama-3.1-8b-instruct",
+    };
+
     [Test]
     public void SettingsAdmin_WhenRoundTripped_ShouldMatchGolden()
     {
@@ -70,10 +80,8 @@ public class SummarySettingsContractTests : ApiTestFixture
         RoundTrip<ErrorResponse>("summary-settings/settings-error.json").ShouldNotBeNull();
     }
 
-    private const string SETTINGS = "/api/settings/summaries";
-
     [Test]
-    public async Task GetSettings_WhenStubbed_ShouldReturnAdminShape()
+    public async Task GetSettings_WhenAdmin_ShouldReturnAdminShape()
     {
         var body = await Client.GetFromJsonAsync<JsonNode>(SETTINGS);
 
@@ -118,7 +126,11 @@ public class SummarySettingsContractTests : ApiTestFixture
     {
         using var member = ClientFor(await TestUsers.ApprovedAsync("put-mine-member@example.test"));
 
-        var response = await member.PutAsJsonAsync($"{SETTINGS}/mine", Golden.Load("summary-settings/mine-request.json"));
+        // The golden's template id is an example; the request is the golden's shape with a template this host has.
+        var request = Golden.Load("summary-settings/mine-request.json").AsObject();
+        request["templateId"] = MeetingId;
+
+        var response = await member.PutAsJsonAsync($"{SETTINGS}/mine", request);
 
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
         ContractShape.AssertMatches(await response.Content.ReadFromJsonAsync<JsonNode>(), "summary-settings/settings-member.json");
@@ -139,6 +151,7 @@ public class SummarySettingsContractTests : ApiTestFixture
     [Test]
     public async Task TestConnection_WhenAdmin_ShouldReturnResultShape()
     {
+        Llm.RespondOk("meta-llama/llama-3.1-8b-instruct");
         var response = await Client.PostAsJsonAsync($"{SETTINGS}/test", Golden.Load("summary-settings/test-connection-request.json"));
 
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
