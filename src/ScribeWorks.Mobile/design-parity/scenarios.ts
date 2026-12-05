@@ -2,10 +2,21 @@
 import type { Services } from '../src/services/Services';
 import type { NearbyDevice } from '../src/core/devices/NearbyDevicesStore';
 import { createFakeNearbyDevicesStore } from '../src/core/devices/fakeNearbyDevicesStore';
+import type {
+  DeviceSource,
+  DeviceSourcesRegistry,
+  DiscoveredDevice,
+} from '../src/core/sources/DeviceSource';
+import {
+  createFakeDeviceDiscovery,
+  createFakeDeviceSources,
+} from '../src/core/sources/fakeDeviceSources';
 import { createMemoryRepo } from '../src/core/recordings/memoryRepo';
 import type { NewRecording } from '../src/core/recordings/RecordingsRepo';
 import type { PipelineStage } from '../src/core/recordings/types';
 import { createFakeSessionStore } from '../src/core/session/fakeSessionStore';
+import { PlaudConnectScreen } from '../src/screens/plaud/PlaudConnectScreen';
+import { PlaudDeviceScreen } from '../src/screens/plaud/PlaudDeviceScreen';
 import { RecordingScreen } from '../src/screens/recording/RecordingScreen';
 import { RecordScreen } from '../src/screens/record/RecordScreen';
 import { RecordingsScreen } from '../src/screens/home/RecordingsScreen';
@@ -195,6 +206,72 @@ async function driveMeter(): Promise<void> {
   await frame();
 }
 
+const plaudNote: DiscoveredDevice = {
+  sourceKind: 'plaud',
+  id: 'p1',
+  name: 'Plaud NOTE',
+  protocolVersion: 20,
+};
+
+async function seedConnect(): Promise<Partial<Services>> {
+  return { deviceDiscovery: createFakeDeviceDiscovery([plaudNote]) };
+}
+
+// P7 shows the device already picked: the steps below "Find it" only exist once a device is chosen.
+async function pickFoundDevice(): Promise<void> {
+  const frame = () => new Promise((resolve) => setTimeout(resolve, 30));
+  await frame();
+  document.querySelector<HTMLElement>('[data-testid="found-p1"]')?.click();
+  await frame();
+}
+
+const item = (
+  externalId: string,
+  recordedAt: string,
+  durationMs: number,
+  mb: number,
+  copied = false,
+) => ({
+  externalId,
+  recordedAt,
+  durationMs,
+  sizeBytes: mb * 1_000_000,
+  copied,
+});
+
+async function seedDevice(): Promise<Partial<Services>> {
+  const real = createFakeDeviceSources();
+  const base = real.add(plaudNote);
+  await base.unlock({ email: 'joel@example.com', password: 'x' });
+  const patched: DeviceSource = {
+    ...base,
+    info: async () => ({ batteryPct: 64, storageUsedPct: 18, firmware: '1.7' }),
+    list: async () => [
+      item('1', '2026-12-05T10:02:00+07:00', 2538000, 19.4),
+      item('2', '2026-12-05T07:15:00+07:00', 1084000, 8.3),
+      item('3', '2026-12-04T16:40:00+07:00', 411000, 3.1),
+      item('4', '2026-12-04T14:00:00+07:00', 3520000, 26.4, true),
+      item('5', '2026-12-03T10:00:00+07:00', 1915000, 14.4, true),
+    ],
+  };
+  const deviceSources: DeviceSourcesRegistry = {
+    ...real,
+    list: () => [patched],
+    get: (id) => (id === plaudNote.id ? patched : undefined),
+  };
+  harness.params = { id: plaudNote.id };
+  const device: NearbyDevice = {
+    sourceKind: 'plaud',
+    id: plaudNote.id,
+    name: plaudNote.name,
+    batteryPct: 64,
+    newCount: 3,
+    state: 'copying',
+    progress: 0.38,
+  };
+  return { deviceSources, nearbyDevices: createFakeNearbyDevicesStore([device]) };
+}
+
 export const scenarios: Record<(typeof screenNames)[number], Scenario> = {
   'p1-sign-in': { Screen: SignInScreen },
   'p2-recordings': { Screen: RecordingsScreen, seed: seedHome },
@@ -202,8 +279,8 @@ export const scenarios: Record<(typeof screenNames)[number], Scenario> = {
   'p4-recording': { Screen: RecordingScreen, seed: seedRecording },
   'p5-sources': { Screen: SourcesScreen },
   'p6-settings': { Screen: SettingsScreen, seed: seedSignedIn },
-  // P7 (connect a Plaud) and P8 (the device) are placeholders until the Plaud screens land: adding each is one line, e.g.
-  // 'p7-connect-plaud': { Screen: PlaudConnectScreen },
+  'p7-connect-plaud': { Screen: PlaudConnectScreen, seed: seedConnect, after: pickFoundDevice },
+  'p8-plaud-device': { Screen: PlaudDeviceScreen, seed: seedDevice },
   'p9-shared': {
     Screen: SharedScreen,
     seed: async () => {
