@@ -31,8 +31,9 @@ public partial class SummaryService(
 
     public async Task<SummaryCardView> SummariseAsync(Guid recordingId, Guid? templateId)
     {
+        var userId = UserId;
         await FindRecordingAsync(recordingId);
-        await queue.EnqueueAsync(new SummaryJob(recordingId, SummaryJobReason.Requested, templateId));
+        await queue.EnqueueAsync(new SummaryJob(recordingId, SummaryJobReason.Requested, templateId, userId));
         return await views.CardAsync(recordingId);
     }
 
@@ -140,11 +141,13 @@ public partial class SummaryService(
 
     private static string ByLabel(SummaryVersion version, Dictionary<Guid, string> names)
     {
+        var person = version.ByUserId is { } id && names.TryGetValue(id, out var name) ? name : null;
         if (version.Kind != SummaryVersionKind.Edited)
         {
-            return version.Model ?? "Unknown model";
+            var model = version.Model ?? "Unknown model";
+            return person == null ? model : $"{model} · asked by {person}";
         }
-        return version.ByUserId is { } id && names.TryGetValue(id, out var name) ? name : "Hand edit";
+        return person ?? "Hand edit";
     }
 
     private Guid UserId => currentUser.Id ?? throw new InvalidOperationException("A summary is always reached by a signed-in person.");

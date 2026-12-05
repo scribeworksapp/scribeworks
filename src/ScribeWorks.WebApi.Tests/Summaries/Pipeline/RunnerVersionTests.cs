@@ -34,6 +34,27 @@ public class RunnerVersionTests : RunnerFixture
     }
 
     [Test]
+    public async Task Run_WhenAPersonAsked_ShouldMarkTheVersionTheirs()
+    {
+        var asker = Guid.NewGuid();
+        var (id, _) = await QueuedAsync(new SummarySpec { Reason = SummaryJobReason.Requested, RequestedTemplateId = Id(BuiltInTemplates.INTERVIEW), RequestedByUserId = asker });
+
+        await RunAsync(id);
+
+        (await Probe.ReadAsync(id))!.Current!.ByUserId.ShouldBe(asker);
+    }
+
+    [Test]
+    public async Task Run_WhenNobodyAsked_ShouldLeaveVersionByEmpty()
+    {
+        var (id, _) = await QueuedAsync(mode: "fixed", fixedKey: BuiltInTemplates.MEETING);
+
+        await RunAsync(id);
+
+        (await Probe.ReadAsync(id))!.Current!.ByUserId.ShouldBeNull();
+    }
+
+    [Test]
     public async Task Regenerate_WhenItSucceeds_ShouldAddAVersionAndMakeItCurrent()
     {
         var (id, _) = await QueuedAsync(new SummarySpec

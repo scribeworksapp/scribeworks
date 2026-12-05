@@ -58,6 +58,7 @@ public sealed class SummaryQueue(IServiceScopeFactory scopes, SummaryWork work, 
                 _ => Data.SummaryJobReason.Requested,
             };
             summary.RequestedTemplateId = job.TemplateId;
+            summary.RequestedByUserId = job.RequestedByUserId;
             summary.QueuedAt = now;
             summary.StartedAt = null;
             summary.UpdatedAt = now;

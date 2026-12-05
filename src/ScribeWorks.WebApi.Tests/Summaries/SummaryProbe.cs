@@ -24,6 +24,13 @@ public sealed class SummaryProbe(IServiceProvider services)
         return new SummarySnapshot(summary, versions, parts);
     }
 
+    // The id of a person by email, so a test can compare it with a requester or a version's author.
+    public async Task<Guid> UserIdAsync(string email)
+    {
+        using var scope = services.CreateScope();
+        return await scope.ServiceProvider.GetRequiredService<AppDbContext>().Users.AsNoTracking().Where(u => u.Email == email).Select(u => u.Id).SingleAsync();
+    }
+
     public async Task<int> CountAsync()
     {
         using var scope = services.CreateScope();
