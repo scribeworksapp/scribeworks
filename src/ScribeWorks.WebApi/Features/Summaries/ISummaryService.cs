@@ -1,0 +1,24 @@
+using ScribeWorks.WebApi.Features.Summaries.Contracts;
+
+namespace ScribeWorks.WebApi.Features.Summaries;
+
+// The caller's summaries (C1, C2). Every method is scoped to the caller's own recordings: someone else's, a deleted one or an unknown id is a
+// NotFoundException (404). "Has a summary" means the recording has a current version; "failed" is state failed; "none" is no current version
+// and nothing queued, running or failed (so none, notSetUp and tooShort count as none).
+public interface ISummaryService
+{
+    Task<SummaryCardView> GetAsync(Guid recordingId);
+
+    // Summarise now, regenerate, or take a Detect choice: queues a job and returns the card with the new state (202).
+    Task<SummaryCardView> SummariseAsync(Guid recordingId, Guid? templateId);
+
+    // Saves a hand edit as a new version. A blank text is a BadRequestException.
+    Task<SummaryCardView> EditAsync(Guid recordingId, string markdown);
+
+    Task<SummaryVersionsView> VersionsAsync(Guid recordingId);
+
+    Task<SummaryCardView> RestoreAsync(Guid recordingId, int number);
+
+    // format is "md", "txt" or "both" (the summary, then the transcript); anything else is a BadRequestException.
+    Task<SummaryFile> DownloadAsync(Guid recordingId, string format);
+}

@@ -1,0 +1,27 @@
+namespace ScribeWorks.WebApi.Features.Summaries.Contracts;
+
+/// <summary>
+/// The summary card (C1): GET /api/recordings/{id}/summary, and RecordingPageView.Summary, for the web cookie and the phone bearer alike.
+/// State is one of <see cref="SummaryStates"/>. While a job runs (state queued, detecting, summarising or combining) the content fields still
+/// show the current version if there is one, and Regenerating says what is being made. PollAfterMs is null when nothing is running: readers poll only while it is set.
+/// </summary>
+public record SummaryCardView(
+    string State,
+    string StateLabel,
+    string? StateDetail,
+    int? PartsDone,
+    int? PartsTotal,
+    int? PollAfterMs,
+    SummaryTemplateRef? Template,
+    NotSureView? NotSure,
+    string? Regenerating,
+    string? EditedLabel,
+    string? MadeLabel,
+    bool OlderTemplateVersion,
+    string? Error,
+    bool CanSetUp,
+    string? Overview,
+    IReadOnlyList<SummarySectionView> Sections,
+    string? Markdown,
+    string? CopyText,
+    SummaryDetailsView? Details);

@@ -1,3 +1,5 @@
+using ScribeWorks.WebApi.Features.Summaries.Contracts;
+
 namespace ScribeWorks.WebApi.Features.Recordings.Contracts;
 
 /// <summary>GET /api/recordings/{id} (C2); also the PATCH response.</summary>
@@ -15,4 +17,5 @@ public record RecordingPageView(
     string? Language,
     string? AudioUrl,
     string? AudioLabel,
-    IReadOnlyList<SegmentView> Segments);
+    IReadOnlyList<SegmentView> Segments,
+    SummaryCardView Summary);
