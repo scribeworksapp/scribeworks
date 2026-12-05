@@ -17,4 +17,23 @@ export default tseslint.config(
   // exports `plugins` as a legacy string array, which ESLint 10's flat
   // config rejects; the properly-shaped flat variant lives under `.flat`.
   reactHooks.configs.flat['recommended-latest'],
+  {
+    // The Docker frontend stage copies only this package, so a static import of the golden
+    // contracts (src/contracts) breaks the image's tsc build. Specs read them at run time with
+    // readFileSync(new URL(...)), and stubContract uses import.meta.glob.
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: ['**/contracts/**'],
+              message:
+                'Read golden contracts at run time (readFileSync(new URL(...))) or via stubContract: the Docker build has no src/contracts.',
+            },
+          ],
+        },
+      ],
+    },
+  },
 );
