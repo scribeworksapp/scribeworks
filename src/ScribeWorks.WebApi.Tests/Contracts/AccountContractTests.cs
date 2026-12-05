@@ -73,6 +73,35 @@ public class AccountContractTests : ApiTestFixture
     }
 
     [Test]
+    public async Task Invite_WhenNoPublicUrl_ShouldUseTheRequestOriginInTheLink()
+    {
+        var link = await CreateInviteAsync("contract-origin@example.test");
+
+        link["url"]!.GetValue<string>().ShouldStartWith($"{Client.BaseAddress!.GetLeftPart(UriPartial.Authority)}/invite/");
+    }
+
+    [Test]
+    public async Task Invite_WhenAdminRole_ShouldLookUpAsAdmin()
+    {
+        var body = await InviteHelpers.CreateInviteAsync(Client, ["contract-admin-role@example.test"], "admin");
+
+        var lookup = await AnonymousClient.GetFromJsonAsync<JsonNode>($"/api/invites/{InviteHelpers.TokenOf(body["links"]![0]!)}");
+
+        lookup!["role"]!.GetValue<string>().ShouldBe("admin");
+    }
+
+    [Test]
+    public async Task Invites_WhenBlankOrNullEmail_ShouldSkipAsInvalid()
+    {
+        using var response = await Client.PostAsJsonAsync("/api/admin/invites", new { emails = new string?[] { null, "  " }, role = "member" });
+
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        var body = (await response.Content.ReadFromJsonAsync<JsonNode>())!;
+        body["links"]!.AsArray().ShouldBeEmpty();
+        body["skipped"]!.AsArray().Select(s => s!["reason"]!.GetValue<string>()).ShouldBe(["invalid_email", "invalid_email"]);
+    }
+
+    [Test]
     public async Task Invite_WhenCancelled_ShouldBeNotFoundEverywhere()
     {
         var link = await CreateInviteAsync("contract-cancel@example.test");

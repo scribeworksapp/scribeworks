@@ -11,10 +11,8 @@ namespace ScribeWorks.WebApi.Features.Accounts.Invites;
 #pragma warning disable S1135
 // TODO: replace the placeholder: an in-memory stand-in that keeps what was created so lookup, re-issue and cancel behave, but
 // loses it on restart and never checks whether the email already has an account.
-// AG0009 asks for fields rather than the whole accessor, but the accessor is how a service reaches the request's host.
-#pragma warning disable AG0009
 [RegisterSingleton(For = typeof(IInviteService))]
-public sealed class FakeInviteService(TimeProvider clock, IHttpContextAccessor http) : IInviteService
+public sealed class FakeInviteService(TimeProvider clock, InviteLinks links) : IInviteService
 {
     private const int MAX_EMAILS = 50;
     private const string EXPIRES_FORMAT = "d MMM";
@@ -22,7 +20,7 @@ public sealed class FakeInviteService(TimeProvider clock, IHttpContextAccessor h
 
     private readonly ConcurrentDictionary<Guid, Stored> _invites = new();
 
-    public Task<InvitesCreatedView> CreateAsync(IReadOnlyList<string>? emails, string? role)
+    public Task<InvitesCreatedView> CreateAsync(IReadOnlyList<string>? emails, string? role, string origin)
     {
         if (emails is not { Count: > 0 })
         {
@@ -38,29 +36,29 @@ public sealed class FakeInviteService(TimeProvider clock, IHttpContextAccessor h
             "member" => false,
             _ => throw new BadRequestException("bad_role"),
         };
-        var links = new List<InviteLink>();
+        var created = new List<InviteLink>();
         var skipped = new List<SkippedInvite>();
         foreach (var raw in emails)
         {
-            var email = raw.Trim().ToLowerInvariant();
+            var email = raw?.Trim().ToLowerInvariant() ?? string.Empty;
             if (!email.Contains('@') || email.StartsWith('@') || email.EndsWith('@'))
             {
-                skipped.Add(new SkippedInvite(raw, "invalid_email"));
+                skipped.Add(new SkippedInvite(raw ?? string.Empty, "invalid_email"));
                 continue;
             }
             var id = Guid.NewGuid();
             var invite = new Stored(email, isAdmin, NewToken(), clock.GetUtcNow() + Validity);
             _invites[id] = invite;
-            links.Add(LinkFor(id, invite));
+            created.Add(LinkFor(id, invite, origin));
         }
-        return Task.FromResult(new InvitesCreatedView(links, skipped));
+        return Task.FromResult(new InvitesCreatedView(created, skipped));
     }
 
-    public Task<InviteLink> ReissueAsync(Guid inviteId)
+    public Task<InviteLink> ReissueAsync(Guid inviteId, string origin)
     {
         var invite = Open(inviteId);
         invite.Token = NewToken();
-        return Task.FromResult(LinkFor(inviteId, invite));
+        return Task.FromResult(LinkFor(inviteId, invite, origin));
     }
 
     public Task CancelAsync(Guid inviteId)
@@ -111,11 +109,8 @@ public sealed class FakeInviteService(TimeProvider clock, IHttpContextAccessor h
         return (id, invite);
     }
 
-    private InviteLink LinkFor(Guid id, Stored invite)
-    {
-        var request = http.HttpContext?.Request;
-        return new InviteLink(id, invite.Email, $"{request?.Scheme}://{request?.Host}/invite/{invite.Token}", Label(invite));
-    }
+    private InviteLink LinkFor(Guid id, Stored invite, string origin)
+        => new(id, invite.Email, links.UrlFor(origin, invite.Token), Label(invite));
 
     private static string Label(Stored invite) => invite.ExpiresAt.UtcDateTime.ToString(EXPIRES_FORMAT, CultureInfo.InvariantCulture);
 

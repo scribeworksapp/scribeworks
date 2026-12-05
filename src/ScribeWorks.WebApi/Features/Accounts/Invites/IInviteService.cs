@@ -5,10 +5,11 @@ namespace ScribeWorks.WebApi.Features.Accounts.Invites;
 public interface IInviteService
 {
     // 1 to 50 emails (BadRequestException no_emails / too_many_emails, bad_role for a role that is not member or admin).
-    Task<InvitesCreatedView> CreateAsync(IReadOnlyList<string>? emails, string? role);
+    // origin is the request's own, "{scheme}://{host}", for InviteLinks.
+    Task<InvitesCreatedView> CreateAsync(IReadOnlyList<string>? emails, string? role, string origin);
 
     // A new token for an open invite; the old link stops working. NotFound for an unknown, used or cancelled invite.
-    Task<InviteLink> ReissueAsync(Guid inviteId);
+    Task<InviteLink> ReissueAsync(Guid inviteId, string origin);
 
     // Soft cancel. NotFound for an unknown, used or cancelled invite.
     Task CancelAsync(Guid inviteId);
