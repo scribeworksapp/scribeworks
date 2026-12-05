@@ -56,7 +56,7 @@ export function makeTestKeys(): PlaudKeys {
     if (cached) return cached;
     const pair = forge.pki.rsa.generateKeyPair({ bits: 2048, e: 0x10001 });
     const pem = forge.pki.privateKeyInfoToPem(forge.pki.wrapRsaPrivateKey(forge.pki.privateKeyToAsn1(pair.privateKey)));
-    cached = { serial: '888888888888', snSignature: 'c2lnbmF0dXJl', accountPrivateKeyPem: pem };
+    cached = { serial: '888888888888', snSignature: 'c2lnbmF0dXJl', accountPrivateKeyPem: pem, bindToken: 'test-user'.padEnd(32, '0') };
     return cached;
 }
 
