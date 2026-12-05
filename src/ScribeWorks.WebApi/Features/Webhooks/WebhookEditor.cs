@@ -150,7 +150,7 @@ public class WebhookEditor(
             .Select(e => new PayloadSampleView(e.Type, payloads.Sample(e.Type, false), payloads.Sample(e.Type, true)))
             .ToList();
         var oldSecretStops = webhook?.OldSecretUntil is { } until && until > clock.GetUtcNow()
-            ? $"Old secret stops {WebhookLabels.Time(until)}"
+            ? $"Old secret stops working {WebhookLabels.Time(until)}"
             : null;
         return new WebhookEditView(
             webhook?.Id,

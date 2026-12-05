@@ -219,7 +219,7 @@ public class EditTests : WebhooksFixture
         events.Single(e => e!["type"]!.GetValue<string>() == "transcript.ready")!["selected"]!.GetValue<bool>().ShouldBeTrue();
         events.Single(e => e!["type"]!.GetValue<string>() == "recording.deleted")!["selected"]!.GetValue<bool>().ShouldBeFalse();
         body["deliveriesCount"]!.GetValue<int>().ShouldBe(2);
-        body["oldSecretStopsLabel"]!.GetValue<string>().ShouldStartWith("Old secret stops ");
+        body["oldSecretStopsLabel"]!.GetValue<string>().ShouldStartWith("Old secret stops working ");
     }
 
     [Test]

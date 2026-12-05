@@ -29,7 +29,7 @@ public class RotateTests : WebhooksFixture
         var text = await read.Content.ReadAsStringAsync();
         text.ShouldNotContain(secret);
         var view = JsonNode.Parse(text)!;
-        view["oldSecretStopsLabel"]!.GetValue<string>().ShouldBe("Old secret stops " + ScribeWorks.WebApi.Features.Webhooks.WebhookLabels.Time(Clock.GetUtcNow().AddHours(24)));
+        view["oldSecretStopsLabel"]!.GetValue<string>().ShouldBe("Old secret stops working " + ScribeWorks.WebApi.Features.Webhooks.WebhookLabels.Time(Clock.GetUtcNow().AddHours(24)));
         view["secretHint"]!.GetValue<string>().ShouldBe("whsec_••••" + secret[^4..]);
         (await Kit.WebhookAsync(id)).OldSecretProtected.ShouldNotBeNull();
     }
