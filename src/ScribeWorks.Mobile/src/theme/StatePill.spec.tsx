@@ -45,12 +45,11 @@ describe('StatePill', () => {
 });
 
 describe('StatePill layout (SCR-317)', () => {
-  it('never shrinks below its label and keeps it on one line', async () => {
+  it('never shrinks below its label', async () => {
     await render(<StatePill stage="failed" />);
 
     expect(StyleSheet.flatten(screen.getByTestId('state-pill-failed').props.style).flexShrink).toBe(
       0,
     );
-    expect(screen.getByText('Failed').props.numberOfLines).toBe(1);
   });
 });

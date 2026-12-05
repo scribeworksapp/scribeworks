@@ -35,7 +35,7 @@ export function OptionSheet({
           <Text style={[styles.title, { color: colors.ink }]}>{title}</Text>
           <ScrollView
             testID="option-sheet-scroll"
-            contentContainerStyle={{ paddingBottom: insets.bottom }}
+            contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 16) }}
           >
             {options.map((option) => {
               const selected = option.key === selectedKey;

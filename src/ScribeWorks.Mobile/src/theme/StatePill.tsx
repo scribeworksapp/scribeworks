@@ -68,7 +68,7 @@ export function StatePill({ stage, progress = 0, waitingForModel, failedIn }: St
       : stageText(stage, progress);
   return (
     <View style={[styles.pill, { backgroundColor: bg }]} testID={`state-pill-${stage}`}>
-      <Text style={[styles.text, { color: fg }]} numberOfLines={1}>
+      <Text style={[styles.text, { color: fg }]}>
         {stage === 'uploaded' ? '✓ ' : ''}
         {text}
       </Text>
@@ -77,8 +77,8 @@ export function StatePill({ stage, progress = 0, waitingForModel, failedIn }: St
 }
 
 const styles = StyleSheet.create({
-  // flexShrink 0: the pill is as wide as its label and never gives width to a neighbour. The label stays on one line;
-  // lineHeight 18 (not 15) fits Noto Sans' ~1.36 em line box so Android does not clip the glyphs.
+  // flexShrink 0: the pill is as wide as its label and never gives width to a neighbour. The label is laid out with the real font (embedded at build
+  // time, see app.json expo-font) so its width is right on the first layout; lineHeight 18 (not 15) fits Noto Sans' ~1.36 em line box so Android does not clip the glyphs.
   pill: {
     flexShrink: 0,
     paddingHorizontal: 10,
