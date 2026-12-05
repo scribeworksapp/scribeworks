@@ -87,13 +87,16 @@ test('recordings: load failure offers retry', async ({ mount, page }) => {
   expect(calls).toBe(2);
 });
 
-// Serves the golden list with the rows each request is given, and counts the requests.
-async function serveList(page: Page, answers: RecordingRow[][]) {
+// Serves the golden list with the rows each request is given (the last repeats), and counts the requests. A number is
+// an error status.
+async function serveList(page: Page, answers: (RecordingRow[] | number)[]) {
   const served = { count: 0 };
   await page.route('**/api/recordings', (route) => {
     const rows = answers[Math.min(served.count, answers.length - 1)];
     served.count += 1;
-    return route.fulfill({ json: { ...golden, rows, total: rows.length } });
+    return typeof rows === 'number'
+      ? route.fulfill({ status: rows, json: { error: 'Server error' } })
+      : route.fulfill({ json: { ...golden, rows, total: rows.length } });
   });
   return served;
 }
@@ -139,4 +142,19 @@ test('RecordingsPage_WhenConnectionComesBack_ShouldReRead', async ({ mount, page
 
   await expect(component.getByRole('link', { name: uploaded.title })).toBeVisible();
   expect(served.count).toBe(2);
+});
+
+test('RecordingsPage_WhenReReadFails_ShouldKeepTheRows', async ({ mount, page }) => {
+  const served = await serveList(page, [golden.rows, 500, [uploaded, ...golden.rows]]);
+  const component = await mount(<RecordingsStory />);
+  await expect(component.getByRole('row')).toHaveCount(golden.rows.length + 1);
+
+  const failedRead = page.waitForResponse('**/api/recordings');
+  await pushLive(page, { type: 'recordingChanged', recordingId: uploaded.id });
+  await failedRead;
+  await pushLive(page, { type: 'recordingChanged', recordingId: uploaded.id });
+
+  await expect(component.getByRole('link', { name: uploaded.title })).toBeVisible();
+  await expect(component.getByRole('alert')).toHaveCount(0);
+  expect(served.count).toBe(3);
 });

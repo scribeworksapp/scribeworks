@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { getRecordings } from '../api/recordings';
 import type { RecordingsPage as RecordingsData } from '../api/recordingsTypes';
@@ -53,11 +53,20 @@ export function RecordingsPage() {
 
   // One request per screen, refetched when the URL's q or source changes or a live change arrives. Latest wins: the
   // cleanup marks an older request stale, so its late answer never overwrites a newer one.
+  // A failed re-read of the query already shown keeps its rows (the next change or reconnect reads again); a failed
+  // read of a new query or a first load says so.
+  const shownQuery = useRef<string | null>(null);
   useEffect(() => {
     let current = true;
+    const query = `${q}&${source}`;
     getRecordings(q, source).then(
-      (page) => current && setData(page),
-      () => current && setFailed(true),
+      (page) => {
+        if (!current) return;
+        shownQuery.current = query;
+        setData(page);
+        setFailed(false);
+      },
+      () => current && shownQuery.current !== query && setFailed(true),
     );
     return () => {
       current = false;
