@@ -12,6 +12,7 @@ const glyphs = {
   forward: 'chevron-right',
   more: 'dots-horizontal',
   search: 'magnify',
+  close: 'close',
   mic: 'microphone-outline',
   record: 'record-circle-outline',
   pause: 'pause',
