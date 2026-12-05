@@ -1,0 +1,88 @@
+import type { FC } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import type { SpeakerRow } from '../../../core/speakers/SpeakersApi';
+import { fonts, useTheme } from '../../../theme';
+import { SpeakerAvatar } from './SpeakerAvatar';
+import type { Turn } from './turns';
+
+export interface SpeakerTurnProps {
+  turn: Turn;
+  row: SpeakerRow | undefined;
+  playingIndex: number;
+  onSeek(ms: number): void;
+  onName(speakerId: string): void;
+}
+
+// One turn: the speaker's avatar and name, then their lines.
+export const SpeakerTurn: FC<SpeakerTurnProps> = ({ turn, row, playingIndex, onSeek, onName }) => {
+  const { colors } = useTheme();
+  return (
+    <View style={[styles.turn, { borderColor: colors.edge }]}>
+      {turn.showHeader && row && (
+        <Pressable
+          testID={`speaker-name-${row.id}`}
+          accessibilityRole="button"
+          accessibilityLabel={`Name ${row.label}`}
+          onPress={() => onName(row.id)}
+          style={styles.header}
+        >
+          <SpeakerAvatar row={row} size={26} />
+          <Text
+            style={{
+              color: row.name ? colors.ink : colors.inkMuted,
+              fontFamily: row.name ? fonts.bold : fonts.regular,
+              fontStyle: row.name ? 'normal' : 'italic',
+              fontSize: 17,
+            }}
+          >
+            {row.label}
+          </Text>
+          {!row.name && (
+            <Text style={{ color: colors.signalText, fontFamily: fonts.bold, fontSize: 15 }}>
+              Name
+            </Text>
+          )}
+        </Pressable>
+      )}
+      {turn.lines.map((line) => (
+        <Pressable
+          key={line.index}
+          testID={`speaker-line-${line.index}`}
+          accessibilityRole="button"
+          accessibilityState={{ selected: line.index === playingIndex }}
+          onPress={() => onSeek(line.startMs)}
+          style={[
+            styles.line,
+            line.index === playingIndex && { backgroundColor: colors.signalSoft },
+          ]}
+        >
+          <Text
+            style={[
+              styles.time,
+              line.index === playingIndex
+                ? { color: colors.signalText, fontWeight: '700' }
+                : { color: colors.inkMuted },
+            ]}
+          >
+            {line.timeLabel}
+          </Text>
+          <Text style={[styles.text, { color: colors.ink }]}>{line.text}</Text>
+        </Pressable>
+      ))}
+    </View>
+  );
+};
+
+const styles = StyleSheet.create({
+  turn: { paddingVertical: 8, borderTopWidth: StyleSheet.hairlineWidth },
+  header: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16 },
+  line: {
+    flexDirection: 'row',
+    gap: 16,
+    paddingVertical: 8,
+    paddingHorizontal: 16,
+    borderRadius: 12,
+  },
+  time: { width: 76, fontSize: 15, lineHeight: 28, fontFamily: 'monospace' },
+  text: { flex: 1, fontSize: 20, lineHeight: 28, fontFamily: fonts.regular },
+});

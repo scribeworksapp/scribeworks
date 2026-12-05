@@ -1,0 +1,123 @@
+import { fireEvent, render, screen } from '@testing-library/react-native';
+import { FlatList } from 'react-native';
+import { createFakeSpeakersApi } from '../../../core/speakers/fakeSpeakersApi';
+import type { RecordingSpeakers, SpeakerRow } from '../../../core/speakers/SpeakersApi';
+import { IdentifyingLine } from './IdentifyingLine';
+import { SpeakersTranscript } from './SpeakersTranscript';
+
+async function fakeView(): Promise<RecordingSpeakers> {
+  return createFakeSpeakersApi().get('server-1');
+}
+
+async function mount(
+  view: RecordingSpeakers,
+  over: Partial<Parameters<typeof SpeakersTranscript>[0]> = {},
+) {
+  const onSeek = jest.fn();
+  const onName = jest.fn();
+  await render(
+    <SpeakersTranscript
+      view={view}
+      playheadMs={0}
+      playingIndex={-1}
+      onSeek={onSeek}
+      onName={onName}
+      {...over}
+    />,
+  );
+  return { onSeek, onName };
+}
+
+describe('SpeakersTranscript', () => {
+  afterEach(() => jest.restoreAllMocks());
+
+  it('Chips_ShouldShowEachSpeakerWithShare', async () => {
+    const view = await fakeView();
+    await mount(view);
+
+    for (const row of view.speakers.rows) {
+      const chip = screen.getByTestId(`speaker-chip-${row.id}`);
+      const name = row.name ? row.name.split(' ')[0] : `Speaker ${row.number}`;
+      expect(chip).toHaveTextContent(new RegExp(name));
+      expect(chip).toHaveTextContent(new RegExp(`${row.sharePct}%`));
+      expect(chip.props.accessibilityLabel).toContain(row.label);
+    }
+  });
+
+  it('Chips_Tap_ShouldScrollToThatSpeakersNextTurnAfterThePlayhead', async () => {
+    const spy = jest.spyOn(FlatList.prototype, 'scrollToIndex').mockImplementation(() => undefined);
+    // Turns are one line each: speaker-1 at 0 and 28 s, so after 5 s the next is turn 2.
+    await mount(await fakeView(), { playheadMs: 5_000 });
+
+    await fireEvent.press(screen.getByTestId('speaker-chip-speaker-1'));
+
+    expect(spy).toHaveBeenCalledWith({ index: 2, animated: true });
+  });
+
+  it('Turns_ShouldShowAvatarNameAndLines', async () => {
+    await mount(await fakeView(), { playingIndex: 1 });
+
+    expect(screen.getAllByTestId('speaker-avatar').length).toBeGreaterThan(4);
+    expect(screen.getAllByTestId('speaker-name-speaker-2')[0]).toHaveTextContent(/Lena Fischer/);
+    expect(screen.getByText('Line 1.')).toBeTruthy();
+    expect(screen.getByTestId('speaker-line-1').props.accessibilityState.selected).toBe(true);
+    expect(screen.getByTestId('speaker-line-0').props.accessibilityState.selected).toBe(false);
+  });
+
+  it('Turns_TapALine_ShouldCallOnSeek', async () => {
+    const { onSeek } = await mount(await fakeView());
+
+    await fireEvent.press(screen.getByTestId('speaker-line-1'));
+
+    expect(onSeek).toHaveBeenCalledWith(14_000);
+  });
+
+  it('Turns_TapAName_ShouldCallOnName', async () => {
+    const { onName } = await mount(await fakeView());
+
+    await fireEvent.press(screen.getAllByTestId('speaker-name-speaker-3')[0]);
+
+    expect(onName).toHaveBeenCalledWith('speaker-3');
+    expect(screen.getAllByText('Name').length).toBeGreaterThan(0);
+  });
+
+  it('Turns_AboveSixSpeakers_ShouldUseGreyNumberedAvatars', async () => {
+    const view = await fakeView();
+    const rows: SpeakerRow[] = Array.from({ length: 7 }, (_, i) => ({
+      ...view.speakers.rows[0],
+      id: `s${i + 1}`,
+      number: i + 1,
+      name: null,
+      label: `Speaker ${i + 1}`,
+      initials: String(i + 1),
+      tint: i + 1 > 6 ? 0 : i + 1,
+    }));
+    const segments = rows.map((r, i) => ({
+      ...view.segments[0],
+      index: i,
+      startMs: i * 1000,
+      endMs: i * 1000 + 1000,
+      speakerId: r.id,
+    }));
+    await mount({ ...view, speakers: { ...view.speakers, rows }, segments });
+
+    const seventh = screen.getByTestId('speaker-name-s7');
+    expect(seventh).toHaveTextContent(/7/);
+    expect(seventh).toHaveTextContent(/Speaker 7/);
+  });
+});
+
+describe('IdentifyingLine', () => {
+  it.each(['queued', 'running'] as const)(
+    'IdentifyingLine_WhenQueuedOrRunning_ShouldSayIdentifyingSpeakers (%s)',
+    async (state) => {
+      await render(<IdentifyingLine state={state} />);
+      expect(screen.getByText(/Identifying speakers/)).toBeTruthy();
+    },
+  );
+
+  it('says speakers could not be identified and to retry on the web when failed', async () => {
+    await render(<IdentifyingLine state="failed" />);
+    expect(screen.getByText(/couldn't be identified.*web/)).toBeTruthy();
+  });
+});

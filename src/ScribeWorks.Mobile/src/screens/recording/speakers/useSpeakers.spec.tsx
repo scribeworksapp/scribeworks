@@ -105,4 +105,30 @@ describe('useSpeakers', () => {
       'Mara Okafor',
     );
   });
+
+  it('keeps the old view while a refreshOn change reloads', async () => {
+    const fake = createFakeSpeakersApi();
+    let release: (() => void) | undefined;
+    let slow = false;
+    const api: SpeakersApi = {
+      ...fake,
+      get: async (id) => {
+        if (slow) await new Promise<void>((r) => (release = r));
+        return fake.get(id);
+      },
+    };
+    const { result, rerender } = await renderHook(
+      ({ on }: { on: boolean }) => useSpeakers('server-1', on),
+      { wrapper: wrapperFor(api), initialProps: { on: false } },
+    );
+    await waitFor(() => expect(result.current.state).toBe('done'));
+
+    slow = true;
+    await rerender({ on: true });
+
+    expect(result.current.view).not.toBeNull();
+    expect(result.current.state).toBe('done');
+    await act(async () => release?.());
+    expect(result.current.state).toBe('done');
+  });
 });

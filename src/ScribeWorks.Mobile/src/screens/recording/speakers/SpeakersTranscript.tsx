@@ -1,6 +1,10 @@
 import type { FC } from 'react';
-import { View } from 'react-native';
+import { useMemo, useRef } from 'react';
+import { FlatList } from 'react-native';
 import type { RecordingSpeakers } from '../../../core/speakers/SpeakersApi';
+import { SpeakerChips } from './SpeakerChips';
+import { SpeakerTurn } from './SpeakerTurns';
+import { buildTurns, nextTurnOf, type Turn } from './turns';
 
 export interface SpeakersTranscriptProps {
   view: RecordingSpeakers;
@@ -11,7 +15,44 @@ export interface SpeakersTranscriptProps {
   onName(speakerId: string): void;
 }
 
-// TODO: the transcript grouped into speaker turns replaces this empty view.
-export const SpeakersTranscript: FC<SpeakersTranscriptProps> = () => (
-  <View testID="speakers-transcript" />
-);
+export const SpeakersTranscript: FC<SpeakersTranscriptProps> = ({
+  view,
+  playheadMs,
+  playingIndex,
+  onSeek,
+  onName,
+}) => {
+  const list = useRef<FlatList<Turn>>(null);
+  const turns = useMemo(() => buildTurns(view.segments), [view.segments]);
+  const rows = view.speakers.rows;
+
+  const jumpTo = (speakerId: string) => {
+    const index = nextTurnOf(turns, speakerId, playheadMs);
+    if (index >= 0) list.current?.scrollToIndex({ index, animated: true });
+  };
+
+  return (
+    <FlatList
+      ref={list}
+      testID="speakers-transcript"
+      data={turns}
+      keyExtractor={(t) => String(t.startMs)}
+      extraData={playingIndex}
+      onScrollToIndexFailed={(info) => {
+        // Turns vary in height: go near it first, then to it.
+        list.current?.scrollToOffset({ offset: info.averageItemLength * info.index });
+        setTimeout(() => list.current?.scrollToIndex({ index: info.index }), 100);
+      }}
+      ListHeaderComponent={<SpeakerChips rows={rows} onPick={jumpTo} />}
+      renderItem={({ item }) => (
+        <SpeakerTurn
+          turn={item}
+          row={rows.find((r) => r.id === item.speakerId)}
+          playingIndex={playingIndex}
+          onSeek={onSeek}
+          onName={onName}
+        />
+      )}
+    />
+  );
+};
