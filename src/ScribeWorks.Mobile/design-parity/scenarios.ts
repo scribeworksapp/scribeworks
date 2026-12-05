@@ -179,10 +179,7 @@ async function seedRecording(): Promise<Partial<Services>> {
 
 // A recording with a server copy, whose speakers the fake serves as the golden K2 view.
 async function seedSpeakersRecording(
-  golden: { segments: { startMs: number; endMs: number; text: string }[] } & Omit<
-    RecordingSpeakers,
-    'segments' | 'audioUrl'
-  > & { segments: RecordingSpeakers['segments']; audioUrl: string | null },
+  golden: RecordingSpeakers,
   local: { audio: boolean; uploaded: boolean; title: string; sourceName: string },
   playedSeconds: number,
 ): Promise<Partial<Services>> {
@@ -214,7 +211,7 @@ async function seedSpeakersRecording(
 // P10: the done golden, playing the line at 14:52.
 const seedSpeakersDone = () =>
   seedSpeakersRecording(
-    doneGolden as never,
+    doneGolden as RecordingSpeakers,
     { audio: true, uploaded: true, title: 'Weekly planning', sourceName: 'Plaud NOTE' },
     892,
   );
@@ -222,7 +219,7 @@ const seedSpeakersDone = () =>
 // P13: the audio stayed on the phone, so the server has no speakers.
 const seedNeedsAudio = () =>
   seedSpeakersRecording(
-    needsAudioGolden as never,
+    needsAudioGolden as RecordingSpeakers,
     { audio: true, uploaded: false, title: '1:1 with Sam', sourceName: 'Phone mic' },
     0,
   );
@@ -393,12 +390,17 @@ export const scenarios: Record<(typeof screenNames)[number], Scenario> = {
       createElement(RecordingScreen, { now: () => new Date(`${mockupsDay}T10:48:00+07:00`) }),
     seed: seedSpeakersDone,
   },
+  // The naming sheet on the unnamed Speaker 4 is opened by screens.spec.ts.
+  'p11-name-speaker': {
+    Screen: () =>
+      createElement(RecordingScreen, { now: () => new Date(`${mockupsDay}T10:48:00+07:00`) }),
+    seed: seedSpeakersDone,
+  },
   'p13-needs-audio': {
     Screen: () =>
       createElement(RecordingScreen, { now: () => new Date(`${mockupsDay}T10:48:00+07:00`) }),
     seed: seedNeedsAudio,
   },
-  'p12-settings-upload-note': { Screen: SettingsScreen, seed: seedSignedIn },
   'p5-sources': { Screen: SourcesScreen, seed: seedPairedDevice },
   'p6-settings': { Screen: SettingsScreen, seed: seedSignedIn },
   'p7-connect-plaud': { Screen: PlaudConnectScreen, seed: seedConnect, after: pickFoundDevice },

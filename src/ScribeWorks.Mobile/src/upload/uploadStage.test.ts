@@ -221,13 +221,10 @@ describe('uploadStage', () => {
     });
 
     it('drops the flag when the server refuses the send, so a kick does not send it again', async () => {
-      const fake = createFakeRecordingsApi();
-      const fail = true;
       const api: RecordingsApi = {
-        ...fake,
-        putAudio: async (id, uri, mimeType) => {
-          if (fail) throw new ApiFailure('client', undefined, 'no');
-          return fake.putAudio(id, uri, mimeType);
+        ...createFakeRecordingsApi(),
+        putAudio: async () => {
+          throw new ApiFailure('client', undefined, 'no');
         },
       };
       const t = await uploadedWithFlag({ api });

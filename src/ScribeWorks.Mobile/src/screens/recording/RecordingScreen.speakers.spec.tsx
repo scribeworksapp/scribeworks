@@ -74,11 +74,13 @@ async function setup({
   serverId = 'server-1' as string | null,
   audioUri = base.audioUri,
   failGet = false,
+  getFailure,
 }: {
   state?: RecordingSpeakers['speakers']['state'];
   serverId?: string | null;
   audioUri?: string | null;
   failGet?: boolean;
+  getFailure?: ApiFailure;
 } = {}) {
   const repo: RecordingsRepo = createFakeRecordingsRepo();
   const pipeline = createFakePipeline();
@@ -88,6 +90,7 @@ async function setup({
     ...fake,
     get: async () => {
       if (failGet) throw new ApiFailure('offline');
+      if (getFailure) throw getFailure;
       return viewIn(state, done);
     },
   };
@@ -256,5 +259,34 @@ describe('recording screen with speakers', () => {
       await repo.update('rec-1', { audioUploaded: true, uploadAudioOnce: false });
     });
     await waitFor(() => expect(mockProps.notice?.uploading).toBe(false));
+  });
+
+  it('Screen_WhenTheUploadFailed_ShouldSayThatInWordsAndOfferTheUploadAgain', async () => {
+    const { repo } = await setup({ state: 'needs_audio' });
+    await act(async () => {
+      await repo.update('rec-1', {
+        uploadAudioOnce: true,
+        error: { stage: 'upload', message: 'Request failed: client' },
+      });
+    });
+
+    expect(await screen.findByTestId('audio-upload-failed')).toHaveTextContent(
+      /The audio didn't upload\./,
+    );
+    await waitFor(() => expect(mockProps.notice?.uploading).toBe(false));
+  });
+
+  it('Screen_WhenTheServerRefusesTheRead_ShouldSaySoInWords', async () => {
+    await setup({ getFailure: new ApiFailure('server', 500) });
+
+    expect(await screen.findByTestId('speakers-failure')).toHaveTextContent(
+      "Speakers couldn't be loaded from your server.",
+    );
+  });
+
+  it('Screen_WhenThePhoneIsNotApprovedYet_ShouldSaySpeakersWaitForApproval', async () => {
+    await setup({ getFailure: new ApiFailure('pending') });
+
+    expect(await screen.findByTestId('speakers-failure')).toHaveTextContent(/admin approves/);
   });
 });

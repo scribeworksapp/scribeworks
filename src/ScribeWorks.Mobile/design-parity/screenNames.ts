@@ -7,7 +7,7 @@ export const screenNames = [
   'p4-recording',
   'p5-sources',
   'p10-recording-speakers',
-  'p12-settings-upload-note',
+  'p11-name-speaker',
   'p13-needs-audio',
   'p6-settings',
   'p7-connect-plaud',
