@@ -17,6 +17,7 @@ export function SummaryCard({
 }: CardProps & { onSeek: (ms: number) => void; recordingId: string }) {
   const [mode, setMode] = useState<SummaryMode>('view');
   const [folded, setFolded] = useState(false);
+  const [pickerOpen, setPickerOpen] = useState(false);
   // S13 and S14 stand in for the card: no header, no fold.
   const standIn = card.state === 'notSetUp';
   return (
@@ -36,20 +37,32 @@ export function SummaryCard({
               <ChevronIcon className={folded ? '' : 'rotate-90'} />
             </button>
             <div className="min-w-0 flex-1">
-              <SummaryHeader card={card} onCard={onCard} onMode={setMode} />
+              <SummaryHeader
+                card={card}
+                onCard={onCard}
+                recordingId={recordingId}
+                onMode={setMode}
+                pickerOpen={pickerOpen}
+                onPickerOpen={setPickerOpen}
+              />
             </div>
           </div>
           {!folded && mode === 'view' && (
             <>
-              <SummaryStateView card={card} onCard={onCard} recordingId={recordingId} />
+              <SummaryStateView
+                card={card}
+                onCard={onCard}
+                recordingId={recordingId}
+                onPickTemplate={() => setPickerOpen(true)}
+              />
               <SummaryBody card={card} onSeek={onSeek} />
             </>
           )}
           {!folded && mode === 'edit' && (
-            <SummaryEditor card={card} onCard={onCard} onMode={setMode} />
+            <SummaryEditor card={card} onCard={onCard} recordingId={recordingId} onMode={setMode} />
           )}
           {!folded && mode === 'history' && (
-            <HistoryPanel card={card} onCard={onCard} onMode={setMode} />
+            <HistoryPanel card={card} onCard={onCard} recordingId={recordingId} onMode={setMode} />
           )}
         </>
       )}

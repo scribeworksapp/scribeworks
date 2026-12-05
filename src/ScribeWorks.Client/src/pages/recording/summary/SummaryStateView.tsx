@@ -30,7 +30,8 @@ export function SummaryStateView({
   card,
   onCard,
   recordingId,
-}: CardProps & { recordingId: string }) {
+  onPickTemplate,
+}: CardProps & { recordingId: string; onPickTemplate?: () => void }) {
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
 
@@ -131,6 +132,11 @@ export function SummaryStateView({
           </p>
           <div className="flex flex-wrap gap-2">
             {card.notSure.choices.map((choice) => action(choice.label, choice.templateId))}
+            {onPickTemplate && (
+              <button type="button" className="btn-ghost" onClick={onPickTemplate}>
+                Another template
+              </button>
+            )}
           </div>
         </div>
       )}

@@ -2,8 +2,22 @@ import type { SummaryCard } from '../../../api/summaryTypes';
 import { summaryTestIds } from './testIds';
 import type { SummaryMode } from './types';
 
-// TODO replace this placeholder with the History button
-export function HistoryButton(props: { card: SummaryCard; onMode: (mode: SummaryMode) => void }) {
-  void props;
-  return <span data-testid={summaryTestIds.historyButton} />;
+export function HistoryButton({
+  card,
+  onMode,
+}: {
+  card: SummaryCard;
+  onMode: (mode: SummaryMode) => void;
+}) {
+  if (card.state !== 'ready') return <span data-testid={summaryTestIds.historyButton} />;
+  return (
+    <button
+      type="button"
+      className="btn-ghost"
+      data-testid={summaryTestIds.historyButton}
+      onClick={() => onMode('history')}
+    >
+      History
+    </button>
+  );
 }
