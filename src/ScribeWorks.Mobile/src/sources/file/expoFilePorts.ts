@@ -36,7 +36,7 @@ export function createExpoFilePorts(): FilePorts {
         modifiedAtMs = null;
       }
       const target = new File(importsDirectory(), `${randomUUID()}-${picked.name}`);
-      source.copy(target);
+      await source.copy(target);
       return { uri: target.uri, size: target.size, modifiedAtMs };
     },
     readHead: async (uri, length) => {

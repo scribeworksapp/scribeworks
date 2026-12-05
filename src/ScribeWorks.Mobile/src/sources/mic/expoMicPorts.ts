@@ -59,7 +59,7 @@ export function createExpoMicPorts(recorder: AudioRecorder): MicPorts {
       const folderUri = `${Paths.document.uri}recordings/`;
       new Directory(folderUri).create({ intermediates: true, idempotent: true });
       const target = new File(`${folderUri}${id}.m4a`);
-      new File(uri).move(target);
+      await new File(uri).move(target);
       return target.uri;
     },
     removeFile: async (uri) => {
