@@ -18,6 +18,9 @@ export interface MicPorts {
   requestPermission(): Promise<MicPermission>;
   // Configures the audio session, prepares the recorder and starts it.
   startRecording(): Promise<void>;
+  // Pauses the recorder; resumeRecording carries on in the same file.
+  pauseRecording(): Promise<void>;
+  resumeRecording(): Promise<void>;
   // Stops the recorder. The uri is the file the recorder wrote.
   stopRecording(): Promise<{ uri: string; durationMs: number }>;
   // Moves a finished recording into the app's recordings folder and returns its new uri.
@@ -37,8 +40,11 @@ export class MicPermissionError extends Error {
 export interface MicSource {
   // Asks for the microphone if needed, then starts. Throws MicPermissionError when denied.
   start(): Promise<void>;
-  // Saves the recording, adds it to the repo as queued and kicks the pipeline.
-  stop(): Promise<LocalRecording>;
+  // Pauses and resumes the same recording. Both throw when not recording.
+  pause(): Promise<void>;
+  resume(): Promise<void>;
+  // Saves the recording, adds it to the repo as queued and kicks the pipeline. A non-blank title replaces the default.
+  stop(options?: { title?: string }): Promise<LocalRecording>;
   // Stops and throws the audio away.
   discard(): Promise<void>;
 }
@@ -81,7 +87,17 @@ export function createMicSource(
       startedAt = at;
     },
 
-    async stop() {
+    async pause() {
+      if (startedAt === null) throw new Error('Not recording');
+      await ports.pauseRecording();
+    },
+
+    async resume() {
+      if (startedAt === null) throw new Error('Not recording');
+      await ports.resumeRecording();
+    },
+
+    async stop(options) {
       if (stopped === null) {
         if (startedAt === null) throw new Error('Not recording');
         // If this throws, the recorder's partial file stays where it is and the recording is still open.
@@ -104,7 +120,9 @@ export function createMicSource(
         sourceKind: captured.sourceKind,
         sourceName: captured.sourceName,
         externalId: captured.externalId,
-        title: captured.suggestedTitle ?? defaultTitle(captured.sourceName, captured.recordedAt),
+        title:
+          options?.title?.trim() ||
+          (captured.suggestedTitle ?? defaultTitle(captured.sourceName, captured.recordedAt)),
         recordedAt: captured.recordedAt,
         durationMs: captured.durationMs,
         audioUri: captured.fileUri,

@@ -10,6 +10,8 @@ function fakePorts(over: Partial<MicPorts> = {}): MicPorts & { removed: string[]
     getPermission: async () => ({ granted: true, canAskAgain: true }),
     requestPermission: async () => ({ granted: true, canAskAgain: true }),
     startRecording: async () => undefined,
+    pauseRecording: async () => undefined,
+    resumeRecording: async () => undefined,
     stopRecording: async () => ({ uri: 'file:///cache/rec.m4a', durationMs: 4200 }),
     storeFile: async (_uri, id) => `file:///document/recordings/${id}.m4a`,
     removeFile: async (uri) => {
@@ -109,5 +111,39 @@ describe('micSource', () => {
     expect(recording.audioUri).toBe('file:///document/recordings/uuid-1.m4a');
     expect(await repo.list()).toHaveLength(1);
     await expect(source.stop()).rejects.toThrow('Not recording');
+  });
+
+  it('pause and resume go to the recorder, and need a started recording', async () => {
+    const calls: string[] = [];
+    const ports = fakePorts({
+      pauseRecording: async () => void calls.push('pause'),
+      resumeRecording: async () => void calls.push('resume'),
+    });
+    const source = createMicSource(ports, {
+      repo: createFakeRecordingsRepo(),
+      pipeline: createFakePipeline(),
+    });
+    await expect(source.pause()).rejects.toThrow('Not recording');
+
+    await source.start();
+    await source.pause();
+    await source.resume();
+
+    expect(calls).toEqual(['pause', 'resume']);
+  });
+
+  it('a typed title replaces the default and a blank one does not', async () => {
+    const make = () =>
+      createMicSource(fakePorts(), {
+        repo: createFakeRecordingsRepo(),
+        pipeline: createFakePipeline(),
+      });
+    const named = make();
+    await named.start();
+    expect((await named.stop({ title: ' Standup ' })).title).toBe('Standup');
+
+    const blank = make();
+    await blank.start();
+    expect((await blank.stop({ title: '  ' })).title).toBe('Phone mic · 5 Dec 07:15');
   });
 });

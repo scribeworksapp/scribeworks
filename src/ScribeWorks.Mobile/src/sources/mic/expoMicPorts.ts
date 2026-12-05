@@ -39,6 +39,13 @@ export function createExpoMicPorts(recorder: AudioRecorder): MicPorts {
       await recorder.prepareToRecordAsync();
       recorder.record();
     },
+    pauseRecording: async () => {
+      recorder.pause();
+    },
+    // expo-audio resumes a paused recorder with record().
+    resumeRecording: async () => {
+      recorder.record();
+    },
     stopRecording: async () => {
       const durationMs = recorder.getStatus().durationMillis;
       await recorder.stop();
