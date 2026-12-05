@@ -1,3 +1,4 @@
+import type { LiveConnection, LiveConnectionOptions } from '@scribeworks/core';
 import type { AudioDecoder } from '../core/audio/AudioDecoder';
 import type { NearbyDevicesStore } from '../core/devices/NearbyDevicesStore';
 import type { Pipeline, Stage } from '../core/pipeline/Pipeline';
@@ -28,4 +29,6 @@ export interface Services {
   pipeline: Pipeline;
   transcribeStage: Stage;
   uploadStage: Stage;
+  // Opens a connection to the server's live hub (contract L4); specs pass createFakeLiveConnection.
+  live: (options: LiveConnectionOptions) => LiveConnection;
 }

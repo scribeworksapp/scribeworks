@@ -3,6 +3,7 @@ import type { DiscoveredDevice } from '../../core/sources/DeviceSource';
 import { serialFromManufacturerData } from '../protocol/codec';
 import {
   createPlaudDiscovery,
+  firmwareFromManufacturerData,
   protocolFromManufacturerData,
   type PlaudAddresses,
   type ScanPort,
@@ -71,6 +72,28 @@ describe('discovery', () => {
   it('discovery: reads the real Note Pro advertisement', () => {
     expect(serialFromManufacturerData(NOTE_PRO, 'android')).toBe(SERIAL);
     expect(protocolFromManufacturerData(NOTE_PRO)).toBe(20);
+    expect(firmwareFromManufacturerData(NOTE_PRO)).toBe('1.7');
+    expect(firmwareFromManufacturerData(Uint8Array.from([0x5d, 0x00, ...NOTE_PRO]))).toBe('1.7');
+  });
+
+  it('discovery: reports serial and firmware on the discovered device', async () => {
+    const { port, emit, advert } = scanner();
+    const found: DiscoveredDevice[] = [];
+    const abort = new AbortController();
+    const scanning = createPlaudDiscovery({ scanner: port, addresses: new Map() }).scan(
+      abort.signal,
+      (d) => found.push(d),
+    );
+    emit(advert('F9:2D:E8:64:05:BD', NOTE_PRO));
+    abort.abort();
+    await scanning;
+    expect(found[0].serial).toBe(SERIAL);
+    expect(found[0].firmware).toBe('1.7');
+  });
+
+  it('discovery: firmware is unknown when the version field is not 4 bytes', () => {
+    const odd = Uint8Array.from([0x02, 0x71, 0x03, 0x02, 0x07, 0x01]);
+    expect(firmwareFromManufacturerData(odd)).toBeUndefined();
   });
 
   it('discovery: protocol is unknown without the 0x44 marker after the serial', () => {

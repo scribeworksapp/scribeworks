@@ -1,8 +1,8 @@
 # SCR-11 and SCR-12 mockups: the docs site and the landing page
 
-scribeworks.app, one plain HTML page that says what ScribeWorks is, and docs.scribeworks.app, a Starlight site like slide-works/docs. Desktop and phone widths, light and dark.
+These mockups cover two sites. scribeworks.app is one plain HTML page that says what ScribeWorks is, and docs.scribeworks.app is a Starlight site like slide-works/docs. Both are drawn at desktop and phone widths, in light and dark.
 
-Open [`scr-11-12-websites-mockups.html`](scr-11-12-websites-mockups.html) in a browser for every screen with its notes and a light/dark toggle. The PNGs in `png/` are the same screens at 2×, in light and dark. They follow the brand kit in [`../brand`](../brand/README.md) and extend the settled v1 screens in [`../scr-2-v1`](../scr-2-v1/README.md).
+Open [`scr-11-12-websites-mockups.html`](scr-11-12-websites-mockups.html) in a browser to see every screen with its notes and a light/dark toggle. The PNGs in `png/` are the same screens at 2×, in light and dark. The screens follow the brand kit in [`../brand`](../brand/README.md) and extend the settled v1 screens in [`../scr-2-v1`](../scr-2-v1/README.md).
 
 ![Landing, desktop](png/w6-landing-desktop-light.png)
 
@@ -22,9 +22,9 @@ Open [`scr-11-12-websites-mockups.html`](scr-11-12-websites-mockups.html) in a b
 
 ## Decisions
 
-Settled by Joel on 2026-12-05 in the Lavish review. They are recorded on the Feature in ShipLean.
+Joel settled these on 2026-12-05 in the Lavish review, and they are recorded on the Feature in ShipLean.
 
-### SCR-11 D1–D5
+### SCR-11 D1 to D5
 
 | # | Question | Answer |
 |---|---|---|
@@ -34,7 +34,7 @@ Settled by Joel on 2026-12-05 in the Lavish review. They are recorded on the Fea
 | D4 | Features that aren't built yet | Landing: a "Coming" list. Docs: pages in the nav with a Planned badge, each saying what's planned and linking its issue |
 | D5 | Analytics on the landing and docs | None |
 
-### SCR-12 D1–D7
+### SCR-12 D1 to D7
 
 | # | Question | Answer |
 |---|---|---|

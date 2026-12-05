@@ -12,6 +12,12 @@ function directoryOf(path: string): string {
   return path.slice(0, path.lastIndexOf('/'));
 }
 
+// The binding opens the model folder with plain filesystem calls (java.io.File on Android, NSFileManager on iOS), so a
+// file:// URI from expo-file-system becomes a plain path here. A path that is already plain is left as it is.
+function plainPath(path: string): string {
+  return path.startsWith('file://') ? decodeURIComponent(path.slice('file://'.length)) : path;
+}
+
 // 'detect' is no hint; whisper's own detection then picks the language per phrase.
 function whisperLanguage(language: string): string {
   return language === 'detect' ? '' : language;
@@ -33,8 +39,8 @@ export async function createSherpaDecoder(model: ModelFiles, language: string): 
     if (path === undefined) throw new Error(`The ${model.id} model has no ${role} file.`);
     return path;
   });
-  const directory = directoryOf(files[0]!);
-  if (files.some((file) => directoryOf(file) !== directory))
+  const directory = plainPath(directoryOf(files[0]!));
+  if (files.some((file) => plainPath(directoryOf(file)) !== directory))
     throw new Error(`The ${model.id} model files are not in one folder.`);
 
   const stt = await createSTT(

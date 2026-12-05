@@ -31,6 +31,8 @@ export interface CopyFiles {
   read(uri: string): AsyncIterable<Uint8Array>;
   head(uri: string, length: number): Promise<Uint8Array>;
   remove(uri: string): Promise<void>;
+  // The `.part` files whose name starts with the prefix.
+  partFiles(prefix: string): Promise<string[]>;
 }
 
 // Per-device settings, kept by serial.
@@ -38,6 +40,8 @@ export interface DeviceSettingsStore {
   load(serial: string): Promise<DeviceSettings | null>;
   save(serial: string, settings: DeviceSettings): Promise<void>;
   remove(serial: string): Promise<void>;
+  // The serials of every recorder that has settings saved, that is, every paired one.
+  serials(): Promise<string[]>;
 }
 
 export interface SyncState {
@@ -126,13 +130,15 @@ export function createPlaudSource(deps: PlaudSourceDeps): DeviceSource {
   let unlocked = false;
   let settings: DeviceSettings = { ...DEFAULT_SETTINGS };
   let syncing = false;
+  // A setSettings call made before the saved settings were read wins over them.
+  let settingsChanged = false;
 
   void keyStore.get(serial).then((keys) => {
     unlocked = keys !== null;
     notify();
   });
   void deps.settings.load(serial).then((saved) => {
-    if (saved) settings = { ...DEFAULT_SETTINGS, ...saved };
+    if (saved && !settingsChanged) settings = { ...DEFAULT_SETTINGS, ...saved };
     notify();
   });
 
@@ -205,8 +211,12 @@ export function createPlaudSource(deps: PlaudSourceDeps): DeviceSource {
     try {
       const { session, keys } = await openSession();
       try {
-        const known = await copiedIds();
-        const fresh = (await session.list()).filter((r) => !known.has(externalIdOf(r.id)));
+        const listed = await session.list();
+        // Rows the repo holds, deleted ones included (a recording deleted on the phone stays deleted), are not copied.
+        const held = await Promise.all(
+          listed.map((r) => repo.hasExternalId('plaud', externalIdOf(r.id))),
+        );
+        const fresh = listed.filter((_, at) => !held[at]);
         state.newCount = fresh.length;
         report();
         const failures: { externalId: string; message: string }[] = [];
@@ -312,17 +322,22 @@ export function createPlaudSource(deps: PlaudSourceDeps): DeviceSource {
     get unlocked() {
       return unlocked;
     },
-    // TODO: read the battery and storage figures from the recorder; none are read yet
+    // TODO: fill battery, storage and firmware once PlaudSession reads them from the recorder; until then each stays
+    // undefined rather than guessed.
     info: async (): Promise<DeviceInfo> => ({}),
     unlock: async (credentials: DeviceCredentials) => {
       await unlock(serial, credentials, { store: keyStore });
       unlocked = true;
+      // Saving the settings is what records this recorder as paired across launches.
+      await deps.settings.save(serial, settings);
       notify();
+      hooks.onSettings?.();
     },
     list,
     syncNew,
     settings: () => settings,
     setSettings: async (patch) => {
+      settingsChanged = true;
       settings = { ...settings, ...patch };
       await deps.settings.save(serial, settings);
       notify();
@@ -331,6 +346,7 @@ export function createPlaudSource(deps: PlaudSourceDeps): DeviceSource {
     forget: async () => {
       await keyStore.remove(serial);
       await deps.settings.remove(serial);
+      for (const part of await files.partFiles(`${serial}-`)) await files.remove(part);
       unlocked = false;
       settings = { ...DEFAULT_SETTINGS };
       notify();

@@ -15,7 +15,7 @@ namespace ScribeWorks.WebApi.Migrations
         protected override void BuildModel(ModelBuilder modelBuilder)
         {
 #pragma warning disable 612, 618
-            modelBuilder.HasAnnotation("ProductVersion", "10.0.10");
+            modelBuilder.HasAnnotation("ProductVersion", "10.0.15");
 
             modelBuilder.Entity("ScribeWorks.WebApi.Features.Accounts.User", b =>
                 {
@@ -149,6 +149,9 @@ namespace ScribeWorks.WebApi.Migrations
                     b.Property<string>("AudioContentType")
                         .HasColumnType("TEXT");
 
+                    b.Property<long?>("CopiedAt")
+                        .HasColumnType("INTEGER");
+
                     b.Property<long?>("DeletedAt")
                         .HasColumnType("INTEGER");
 
@@ -187,6 +190,9 @@ namespace ScribeWorks.WebApi.Migrations
                         .IsRequired()
                         .HasMaxLength(200)
                         .HasColumnType("TEXT");
+
+                    b.Property<long?>("TranscribedAt")
+                        .HasColumnType("INTEGER");
 
                     b.Property<long>("UploadedAt")
                         .HasColumnType("INTEGER");

@@ -130,6 +130,16 @@ export function createSqliteRepo(db: SqlDb, options: SqliteRepoOptions): Recordi
   }
 
   return {
+    hasExternalId: (sourceKind, externalId) =>
+      serial(
+        async () =>
+          (
+            await db.all<Row>(
+              'SELECT id FROM recordings WHERE source_kind = ? AND external_id = ? LIMIT 1',
+              [sourceKind, externalId],
+            )
+          ).length > 0,
+      ),
     add: (input: NewRecording) =>
       serial(async () => {
         const existing = (

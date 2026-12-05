@@ -1,6 +1,6 @@
 # SCR-8 and SCR-10 mockups: sign-in, sharing and the identity proxy
 
-What SCR-8 adds on top of SCR-2's Google sign-in with admin approval (D3, D14): the phone's browser handoff in detail, invite-only mode and invite links, roles, and sharing a recording with people or by a link on the server. SCR-10 puts the server behind a company identity proxy.
+SCR-8 builds on SCR-2's Google sign-in with admin approval (D3, D14). It adds the phone's browser handoff in detail, invite-only mode and invite links, roles, and sharing a recording with people or by a link on the server. SCR-10 puts the server behind a company identity proxy.
 
 Open [`scr-8-10-signin-sharing-mockups.html`](scr-8-10-signin-sharing-mockups.html) in a browser for every screen with its notes and a light/dark toggle. The PNGs in `png/` are the same screens at 2×, in light and dark. They follow the brand kit in [`../brand`](../brand/README.md) and extend the settled v1 screens in [`../scr-2-v1`](../scr-2-v1/README.md).
 
@@ -32,9 +32,9 @@ Open [`scr-8-10-signin-sharing-mockups.html`](scr-8-10-signin-sharing-mockups.ht
 
 ## Decisions
 
-Settled by Joel on 2026-12-05 in the Lavish review. They are recorded on the Feature in ShipLean.
+Joel settled these on 2026-12-05 in the Lavish review, and they are recorded on the Feature in ShipLean.
 
-### SCR-8 D1–D10
+### SCR-8 D1 to D10
 
 | # | Question | Answer |
 |---|---|---|
@@ -49,12 +49,12 @@ Settled by Joel on 2026-12-05 in the Lavish review. They are recorded on the Fea
 | D9 | Does the phone show recordings shared with you? | Yes, under a Shared chip. They play from the server and aren't copied to the phone |
 | D10 | Move the v1 token's data to the first user? | Drop it from SCR-8 if D21 is accepted. There's nothing to move |
 
-### SCR-10 D1–D2
+### SCR-10 D1 and D2
 
 | # | Question | Answer |
 |---|---|---|
 | D1 | Behind a proxy, is a new person let in on their first visit? | Yes, approved on first visit, with a setting to make them wait |
-| D2 | How does the phone's API traffic get past the proxy? | The phone uses its own path, /api/app/, which the proxy lets through. It accepts only the phone's key |
+| D2 | How does the phone's API traffic get past the proxy? | The phone uses its own path, /api/app/, which the proxy lets through. That path accepts only the phone's key |
 
 ## Regenerating the PNGs
 

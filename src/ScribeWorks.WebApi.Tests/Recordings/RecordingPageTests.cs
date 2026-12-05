@@ -22,25 +22,29 @@ public class RecordingPageTests : RecordingsFixture
         ContractShape.AssertMatches(body, "recordings/recording-page.json");
         body!["recordedLabel"]!.GetValue<string>().ShouldBe("5 Dec 2026, 07:15");
         body["uploadedLabel"]!.GetValue<string>().ShouldBe("2 Jan 2026, 10:04");
+        body["copiedLabel"]!.GetValue<string>().ShouldBe("5 Dec 2026, 08:12 · Pixel 9");
+        body["transcribedLabel"]!.GetValue<string>().ShouldBe("5 Dec 2026, 08:29 · on Pixel 9");
         body["lengthLabel"]!.GetValue<string>().ShouldBe("1:02:03");
         body["sourceLabel"]!.GetValue<string>().ShouldBe("Plaud");
         body["words"]!.GetValue<int>().ShouldBe(14);
         body["audioUrl"]!.GetValue<string>().ShouldBe($"/api/recordings/{id}/audio");
         body["audioLabel"]!.GetValue<string>().ShouldBe("m4a · 2.0 KB");
-        body["segments"]![1]!["timeLabel"]!.GetValue<string>().ShouldBe("00:04");
-        body["segments"]![2]!["timeLabel"]!.GetValue<string>().ShouldBe("1:02:02");
+        body["segments"]![1]!["timeLabel"]!.GetValue<string>().ShouldBe("00:00:04");
+        body["segments"]![2]!["timeLabel"]!.GetValue<string>().ShouldBe("01:02:02");
     }
 
     [Test]
     public async Task Page_WhenNoAudioAndNoPhoneName_ShouldBeNull()
     {
-        var id = await CreateAsync(Client, NewRequest("page-bare", sourceKind: "mic", phoneName: null));
+        var id = await CreateAsync(Client, NewRequest("page-bare", sourceKind: "mic", phoneName: null) with { CopiedAt = null, TranscribedAt = null });
 
         var body = await JsonOf(await Client.GetAsync($"/api/recordings/{id}"));
 
         body!["audioUrl"].ShouldBeNull();
         body["audioLabel"].ShouldBeNull();
         body["phoneName"].ShouldBeNull();
+        body["copiedLabel"].ShouldBeNull();
+        body["transcribedLabel"].ShouldBeNull();
         body["sourceLabel"]!.GetValue<string>().ShouldBe("Phone mic");
     }
 

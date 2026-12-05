@@ -17,7 +17,8 @@ export function createExpoFilePorts(): FilePorts {
   return {
     pick: async () => {
       const result = await getDocumentAsync({
-        type: ['audio/*', 'application/ogg'],
+        // Any file can be picked (Drive and the phone label audio inconsistently); acceptImport checks the pick.
+        type: '*/*',
         copyToCacheDirectory: false,
         multiple: false,
       });
@@ -35,7 +36,7 @@ export function createExpoFilePorts(): FilePorts {
         modifiedAtMs = null;
       }
       const target = new File(importsDirectory(), `${randomUUID()}-${picked.name}`);
-      source.copy(target);
+      await source.copy(target);
       return { uri: target.uri, size: target.size, modifiedAtMs };
     },
     readHead: async (uri, length) => {

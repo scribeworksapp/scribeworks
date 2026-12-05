@@ -199,4 +199,81 @@ describe('plaudSource', () => {
       PlaudSilentDeviceError,
     );
   });
+
+  it('plaud source: forget removes partial files', async () => {
+    const files = createMemoryCopyFiles();
+    const { source } = rig({ files });
+    const mine = [IDS[0], IDS[1]].map((id) => files.uriFor(`${SERIAL}-${id}`, 'part'));
+    const other = files.uriFor('8810000000000002-1', 'part');
+    const finished = files.uriFor(`${SERIAL}-${IDS[0]}`, 'opus');
+    for (const uri of [...mine, other, finished]) await files.append(uri, new Uint8Array([1, 2]));
+
+    await source.forget();
+
+    expect([...files.files.keys()].sort()).toEqual([finished, other].sort());
+  });
+
+  it('plaud source: settings changed before the saved ones load are kept', async () => {
+    const settings = createMemoryDeviceSettings();
+    settings.saved.set(SERIAL, { deleteAfterCopy: false, backgroundCopy: false });
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    const source = createPlaudSource({
+      discovered: { sourceKind: 'plaud', id: SERIAL, name: 'Plaud Note Pro', protocolVersion: 20 },
+      keyStore: createFakePlaudKeyStore(),
+      repo: createMemoryRepo(),
+      files: createMemoryCopyFiles(),
+      settings: {
+        ...settings,
+        load: async (serial) => (await held, settings.saved.get(serial) ?? null),
+      },
+      pipeline: { kick: () => undefined },
+      connect: async () => {
+        throw new Error('not used');
+      },
+    });
+
+    await source.setSettings({ deleteAfterCopy: true });
+    release();
+    await new Promise((resolve) => setImmediate(resolve));
+
+    expect(source.settings()).toEqual({ deleteAfterCopy: true, backgroundCopy: true });
+  });
+
+  it('plaud source: skips recordings deleted on the phone', async () => {
+    const { source, repo, files, devices } = rig();
+    await source.syncNew(signal(), noProgress);
+    const [first] = await repo.list({ sourceKind: 'plaud' });
+    await repo.softDelete(first.id);
+    const started = devices[1]?.syncStarts.length ?? 0;
+
+    expect(await source.syncNew(signal(), noProgress)).toEqual({ copied: 0 });
+
+    expect(devices[1].syncStarts).toHaveLength(started);
+    expect(await repo.list({ sourceKind: 'plaud' })).toHaveLength(1);
+    expect([...files.files.keys()].filter((k) => k.endsWith('.part'))).toEqual([]);
+  });
+
+  it('plaud source: unlock records the recorder as paired and tells the registry', async () => {
+    const settings = createMemoryDeviceSettings();
+    const onSettings = vi.fn();
+    const source = createPlaudSource({
+      discovered: { sourceKind: 'plaud', id: SERIAL, name: 'Plaud Note Pro', protocolVersion: 20 },
+      keyStore: createFakePlaudKeyStore(),
+      repo: createMemoryRepo(),
+      files: createMemoryCopyFiles(),
+      settings,
+      pipeline: { kick: () => undefined },
+      unlock: async () => createFakePlaudDevice({ recordings: [] }).keys,
+      hooks: { onSettings },
+      connect: async () => {
+        throw new Error('not used');
+      },
+    });
+
+    await source.unlock({ email: 'a@b.c', password: 'x' });
+
+    expect(await settings.serials()).toEqual([SERIAL]);
+    expect(onSettings).toHaveBeenCalledTimes(1);
+  });
 });

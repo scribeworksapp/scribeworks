@@ -48,4 +48,16 @@ describe('transcription settings', () => {
     await fireEvent.press(screen.getByText('Thai'));
     expect(models.language()).toBe('th');
   });
+
+  it('opens the language picker on press, marks the current option and closes on pick', async () => {
+    const models = createFakeModelStore();
+    await renderSection(models);
+    expect(screen.queryAllByRole('radio')).toHaveLength(0);
+    await fireEvent.press(screen.getByText('Language'));
+    expect(screen.getAllByRole('radio').length).toBeGreaterThan(1);
+    expect(screen.getByRole('radio', { name: 'Detect', selected: true })).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('radio', { name: 'Thai' }));
+    expect(screen.queryAllByRole('radio')).toHaveLength(0);
+    expect(screen.getByText('Thai')).toBeOnTheScreen();
+  });
 });

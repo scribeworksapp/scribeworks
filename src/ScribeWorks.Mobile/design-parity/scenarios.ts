@@ -1,4 +1,5 @@
 // One scenario per phone screen: the C6 core fakes seeded with what design/scr-2-v1/scr-2-v1-mockups.html shows.
+import { createElement } from 'react';
 import type { Services } from '../src/services/Services';
 import type { NearbyDevice } from '../src/core/devices/NearbyDevicesStore';
 import { createFakeNearbyDevicesStore } from '../src/core/devices/fakeNearbyDevicesStore';
@@ -189,21 +190,28 @@ async function seedSignedIn(): Promise<Partial<Services>> {
   return { session };
 }
 
+// The record screen counts from its own clock; the scenario moves this one to the mock-up's 12:47.
+let recordClock = 0;
+const recordNow = () => recordClock;
+
 async function driveMeter(): Promise<void> {
+  recordClock = 0;
   const frame = () => new Promise((resolve) => setTimeout(resolve, 30));
   const press = document.querySelector<HTMLElement>('[aria-label="Record"]');
   press?.click();
   await frame();
   harness.recorder.isRecording = true;
-  for (let i = 0; i < 40; i++) {
-    harness.recorder.durationMillis = 767000 - (40 - i) * 100;
+  for (let i = 0; i < 25; i++) {
+    harness.recorder.durationMillis = 767000 - (25 - i) * 100;
     harness.recorder.metering = -60 + 45 * Math.abs(Math.sin(i / 3)) * (0.6 + 0.4 * Math.cos(i));
     touch();
     await frame();
   }
   harness.recorder.durationMillis = 767000;
+  recordClock = 767000;
   touch();
-  await frame();
+  // One tick of the screen's clock (250 ms) shows the new time.
+  await new Promise((resolve) => setTimeout(resolve, 400));
 }
 
 const plaudNote: DiscoveredDevice = {
@@ -211,10 +219,29 @@ const plaudNote: DiscoveredDevice = {
   id: 'p1',
   name: 'Plaud NOTE',
   protocolVersion: 20,
+  serial: '8810B30280253374',
+  firmware: '1.7',
 };
+
+// P5 lists the paired recorder under Connected, as the mock-up does.
+async function seedPairedDevice(): Promise<Partial<Services>> {
+  const deviceSources = createFakeDeviceSources();
+  deviceSources.add(plaudNote);
+  return { deviceSources };
+}
 
 async function seedConnect(): Promise<Partial<Services>> {
   return { deviceDiscovery: createFakeDeviceDiscovery([plaudNote]) };
+}
+
+// P1 shows the mock-up's sample server typed in, so the button is at full strength.
+async function typeServer(): Promise<void> {
+  const input = document.querySelector<HTMLInputElement>('[data-testid="sign-in-server-input"]');
+  if (!input) return;
+  const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!;
+  setValue.call(input, 'scribe.example.com');
+  input.dispatchEvent(new Event('input', { bubbles: true }));
+  await new Promise((resolve) => setTimeout(resolve, 30));
 }
 
 // P7 shows the device already picked: the steps below "Find it" only exist once a device is chosen.
@@ -222,6 +249,20 @@ async function pickFoundDevice(): Promise<void> {
   const frame = () => new Promise((resolve) => setTimeout(resolve, 30));
   await frame();
   document.querySelector<HTMLElement>('[data-testid="found-p1"]')?.click();
+  await frame();
+}
+
+// Opens P2's search and types a query.
+async function searchForCall(): Promise<void> {
+  const frame = () => new Promise((resolve) => setTimeout(resolve, 30));
+  await frame();
+  document.querySelector<HTMLElement>('[data-testid="search-open"]')?.click();
+  await frame();
+  const input = document.querySelector<HTMLInputElement>('[data-testid="search-input"]');
+  if (!input) return;
+  const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!;
+  setValue.call(input, 'call');
+  input.dispatchEvent(new Event('input', { bubbles: true }));
   await frame();
 }
 
@@ -273,11 +314,27 @@ async function seedDevice(): Promise<Partial<Services>> {
 }
 
 export const scenarios: Record<(typeof screenNames)[number], Scenario> = {
-  'p1-sign-in': { Screen: SignInScreen },
-  'p2-recordings': { Screen: RecordingsScreen, seed: seedHome },
-  'p3-record': { Screen: RecordScreen, after: driveMeter },
-  'p4-recording': { Screen: RecordingScreen, seed: seedRecording },
-  'p5-sources': { Screen: SourcesScreen },
+  'p1-sign-in': { Screen: SignInScreen, after: typeServer },
+  'p2-recordings': {
+    // The mock-ups' clock: 10:48 on their day.
+    Screen: () =>
+      createElement(RecordingsScreen, { now: () => new Date(`${mockupsDay}T10:48:00+07:00`) }),
+    seed: seedHome,
+  },
+  // The search field open with a query, together with the All chip.
+  'p2-recordings-search': {
+    Screen: () =>
+      createElement(RecordingsScreen, { now: () => new Date(`${mockupsDay}T10:48:00+07:00`) }),
+    seed: seedHome,
+    after: searchForCall,
+  },
+  'p3-record': { Screen: () => createElement(RecordScreen, { now: recordNow }), after: driveMeter },
+  'p4-recording': {
+    Screen: () =>
+      createElement(RecordingScreen, { now: () => new Date(`${mockupsDay}T10:48:00+07:00`) }),
+    seed: seedRecording,
+  },
+  'p5-sources': { Screen: SourcesScreen, seed: seedPairedDevice },
   'p6-settings': { Screen: SettingsScreen, seed: seedSignedIn },
   'p7-connect-plaud': { Screen: PlaudConnectScreen, seed: seedConnect, after: pickFoundDevice },
   'p8-plaud-device': { Screen: PlaudDeviceScreen, seed: seedDevice },

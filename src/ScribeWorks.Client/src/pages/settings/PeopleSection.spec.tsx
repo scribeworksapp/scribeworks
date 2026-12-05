@@ -1,13 +1,14 @@
 import { expect, test } from '@playwright/experimental-ct-react';
 import type { Page } from 'playwright';
 import { readFileSync } from 'node:fs';
+import { dropLive, goLive, pushLive } from '../../test-support/live';
 import { PeopleSectionStory } from './PeopleSectionStory';
 
 // Read at run time, like RecordingPage.spec: a static JSON import makes the client build (tsc) need
 // src/contracts, which the Docker frontend stage doesn't copy.
 const people = JSON.parse(
   readFileSync(new URL('../../../../contracts/identity/people.json', import.meta.url), 'utf8'),
-) as { rows: { id: string }[] };
+) as { rows: { id: string; state: string }[] };
 
 const me = (isAdmin: boolean) => ({
   signedIn: true,
@@ -30,11 +31,11 @@ async function serve(page: Page, isAdmin: boolean) {
     rows.find((r) => r.id === id)!.state = action === 'approve' ? 'approved' : 'rejected';
     return route.fulfill({ status: 204 });
   });
-  return posts;
+  return { posts, rows };
 }
 
 test('people: admin approves a pending person', async ({ mount, page }) => {
-  const posts = await serve(page, true);
+  const { posts } = await serve(page, true);
   const component = await mount(<PeopleSectionStory />);
 
   await component.getByRole('tab', { name: 'People' }).click();
@@ -47,7 +48,7 @@ test('people: admin approves a pending person', async ({ mount, page }) => {
 });
 
 test('people: reject asks first', async ({ mount, page }) => {
-  const posts = await serve(page, true);
+  const { posts } = await serve(page, true);
   const component = await mount(<PeopleSectionStory />);
 
   await component.getByRole('tab', { name: 'People' }).click();
@@ -71,4 +72,73 @@ test('people: hidden for non-admins', async ({ mount, page }) => {
 
   await expect(component.getByRole('tab', { name: 'Phones' })).toBeVisible();
   await expect(component.getByRole('tab', { name: 'People' })).toHaveCount(0);
+});
+
+// A person who signed up in another tab or on another device.
+const newcomer = {
+  id: 'd4e6f8a0-2b3c-4d5e-8f60-9a1b3c5d7e92',
+  name: 'Robin Okafor',
+  email: 'robin@example.com',
+  photoUrl: null,
+  state: 'pending',
+  isAdmin: false,
+  joinedLabel: '5 Dec 2026, 11:52',
+};
+
+test('PeopleSection_WhenPeopleChangedArrives_ShouldShowTheNewPerson', async ({ mount, page }) => {
+  const { rows } = await serve(page, true);
+  const component = await mount(<PeopleSectionStory />);
+  await component.getByRole('tab', { name: 'People' }).click();
+  await expect(component.getByRole('row', { name: /Alex Chen/ })).toBeVisible();
+
+  rows.push(newcomer);
+  await pushLive(page, { type: 'peopleChanged' });
+
+  await expect(component.getByRole('row', { name: /Robin Okafor/ })).toContainText('Waiting');
+});
+
+test('PeopleSection_WhenConnectionComesBack_ShouldReRead', async ({ mount, page }) => {
+  const { rows } = await serve(page, true);
+  const component = await mount(<PeopleSectionStory />);
+  await component.getByRole('tab', { name: 'People' }).click();
+  await expect(component.getByRole('row', { name: /Alex Chen/ })).toBeVisible();
+
+  await dropLive(page);
+  rows.push(newcomer);
+  await goLive(page);
+
+  await expect(component.getByRole('row', { name: /Robin Okafor/ })).toContainText('Waiting');
+});
+
+test('people: tab badge counts pending people and clears after approving them', async ({
+  mount,
+  page,
+}) => {
+  await serve(page, true);
+  const component = await mount(<PeopleSectionStory />);
+  const pending = people.rows.filter((r) => r.state === 'pending').length;
+  const badge = component.getByTestId('people-pending-badge');
+
+  await expect(badge).toHaveText(`${pending} pending`);
+  await expect(component.getByRole('tab', { name: `People ${pending} pending` })).toBeVisible();
+  await component.getByRole('tab', { name: /People/ }).click();
+  await component
+    .getByRole('row', { name: /Alex Chen/ })
+    .getByRole('button', { name: 'Approve' })
+    .click();
+
+  await expect(component.getByRole('row', { name: /Alex Chen/ })).toContainText('Approved');
+  await expect(badge).toHaveCount(0);
+});
+
+test('people: badge is there on first load, before any approve or reject', async ({
+  mount,
+  page,
+}) => {
+  await serve(page, true);
+  const component = await mount(<PeopleSectionStory />);
+  await component.getByRole('tab', { name: /People/ }).click();
+
+  await expect(component.getByRole('row', { name: /Alex Chen/ })).toContainText('Waiting');
+  await expect(component.getByTestId('people-pending-badge')).toBeVisible();
 });

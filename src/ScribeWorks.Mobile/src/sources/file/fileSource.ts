@@ -1,4 +1,5 @@
 import type { CapturedAudio } from '../../core/sources/types';
+import { acceptImport, IMPORT_REJECTED_MESSAGE } from './acceptImport';
 
 // How much of a file is hashed for its externalId (the rest is covered by the size).
 export const FINGERPRINT_BYTES = 1024 * 1024;
@@ -39,9 +40,7 @@ export class UnreadableAudioError extends Error {
     readonly fileName: string,
   ) {
     super(
-      reason === 'not_audio'
-        ? `${fileName} is not an audio file.`
-        : `${fileName} could not be read as audio.`,
+      reason === 'not_audio' ? IMPORT_REJECTED_MESSAGE : `${fileName} could not be read as audio.`,
     );
     this.name = 'UnreadableAudioError';
   }
@@ -56,29 +55,10 @@ export interface FileSource {
   discard(audio: CapturedAudio): Promise<void>;
 }
 
-const acceptedNonAudioTypes = ['application/ogg', 'application/octet-stream'];
-const mimeByExtension: Record<string, string> = {
-  m4a: 'audio/mp4',
-  mp4: 'audio/mp4',
-  aac: 'audio/aac',
-  mp3: 'audio/mpeg',
-  wav: 'audio/wav',
-  ogg: 'audio/ogg',
-  opus: 'audio/ogg',
-  oga: 'audio/ogg',
-  flac: 'audio/flac',
-};
-
 function mimeFor(file: PickedFile): string {
-  const declared = file.mimeType?.toLowerCase();
-  if (declared && declared.startsWith('audio/')) return declared;
-  const extension = file.name.split('.').pop()?.toLowerCase() ?? '';
-  const guessed = mimeByExtension[extension];
-  if (declared && !acceptedNonAudioTypes.includes(declared) && !guessed) {
-    throw new UnreadableAudioError('not_audio', file.name);
-  }
-  if (!guessed) throw new UnreadableAudioError('not_audio', file.name);
-  return guessed;
+  const check = acceptImport(file.name, file.mimeType);
+  if (!check.accepted) throw new UnreadableAudioError('not_audio', file.name);
+  return check.mimeType;
 }
 
 // ISO 8601 with the phone's UTC offset, which is what C6 CapturedAudio.recordedAt carries.

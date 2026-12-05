@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { recordingApi } from '../../api/recording';
+import { DownloadIcon } from '../../components/icons';
 import type { TranscriptFormat } from '../../api/recordingsTypes';
 
 const formats: TranscriptFormat[] = ['txt', 'md', 'srt', 'vtt'];
@@ -14,8 +15,9 @@ export function DownloadMenu({ id, hasAudio }: { id: string; hasAudio: boolean }
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => setOpen(!open)}
-        className="rounded-lg border border-edge-strong bg-panel px-3 py-2 text-sm font-semibold text-ink"
+        className="inline-flex items-center gap-2 rounded-lg border border-edge-strong bg-panel px-3 py-2 text-sm font-bold text-ink"
       >
+        <DownloadIcon size={16} />
         Download ▾
       </button>
       {open && (
@@ -39,5 +41,35 @@ export function DownloadMenu({ id, hasAudio }: { id: string; hasAudio: boolean }
         </div>
       )}
     </div>
+  );
+}
+
+// The mock-up's DOWNLOAD card: the same links as the menu, laid out as rows.
+export function DownloadCard({ id, hasAudio }: { id: string; hasAudio: boolean }) {
+  const link = 'font-semibold text-signal-text';
+  return (
+    <section aria-label="Download" className="panel p-4">
+      <h2 className="text-xs font-bold tracking-widest text-ink-muted uppercase">Download</h2>
+      <dl className="mt-3 grid grid-cols-[96px_1fr] gap-x-3 gap-y-2 text-sm">
+        {hasAudio && (
+          <>
+            <dt className="text-ink-muted">Audio</dt>
+            <dd>
+              <a className={link} href={recordingApi.audioDownloadUrl(id)} download>
+                Audio file
+              </a>
+            </dd>
+          </>
+        )}
+        <dt className="text-ink-muted">Transcript</dt>
+        <dd className="flex flex-wrap gap-x-2">
+          {formats.map((format) => (
+            <a key={format} className={link} href={recordingApi.transcriptUrl(id, format)} download>
+              .{format}
+            </a>
+          ))}
+        </dd>
+      </dl>
+    </section>
   );
 }

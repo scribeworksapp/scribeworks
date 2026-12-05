@@ -4,8 +4,8 @@ import lockupLight from './assets/lockup-light.svg';
 import { PersonMenu } from './PersonMenu';
 
 const navClass = ({ isActive }: { isActive: boolean }) =>
-  `rounded-lg px-2.5 py-1.5 text-[13.5px] font-semibold no-underline ${
-    isActive ? 'bg-ground text-ink' : 'text-ink-muted hover:text-ink'
+  `rounded-lg px-3 py-1.5 text-[15px] no-underline ${
+    isActive ? 'bg-signal-soft font-bold text-ink' : 'font-semibold text-ink-muted hover:text-ink'
   }`;
 
 // The layout every signed-in page renders inside: the top bar, then the routed page.
