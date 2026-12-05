@@ -1,3 +1,5 @@
+import type { SummaryCard, SummaryRowLabel } from './summaryTypes';
+
 // C2: recordings on the web. Labels are pre-formatted by the server; no Date objects in the SPA.
 export type SourceKind = 'mic' | 'file' | 'plaud';
 
@@ -11,6 +13,7 @@ export type RecordingRow = {
   words: number;
   phoneName: string | null;
   hasAudio: boolean;
+  summary: SummaryRowLabel;
 };
 
 export type SourceCount = { kind: SourceKind; label: string; count: number };
@@ -41,6 +44,7 @@ export type RecordingPage = {
   audioUrl: string | null;
   audioLabel: string | null;
   segments: TranscriptSegment[];
+  summary: SummaryCard;
 };
 
 // PATCH /api/recordings/{id}

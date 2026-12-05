@@ -1,0 +1,24 @@
+import { api } from './client';
+import type {
+  EditSummaryRequest,
+  SummariseRequest,
+  SummaryCard,
+  SummaryDownloadFormat,
+  SummaryVersions,
+} from './summaryTypes';
+
+const base = (recordingId: string) => `/api/recordings/${encodeURIComponent(recordingId)}/summary`;
+
+export const summaryApi = {
+  get: (recordingId: string) => api.get<SummaryCard>(base(recordingId)),
+  // Summarise now, regenerate (templateId set to change it), or take a Detect choice.
+  summarise: (recordingId: string, request: SummariseRequest = {}) =>
+    api.post<SummaryCard>(base(recordingId), request),
+  edit: (recordingId: string, markdown: string) =>
+    api.put<SummaryCard>(base(recordingId), { markdown } satisfies EditSummaryRequest),
+  versions: (recordingId: string) => api.get<SummaryVersions>(`${base(recordingId)}/versions`),
+  restore: (recordingId: string, number: number) =>
+    api.post<SummaryCard>(`${base(recordingId)}/versions/${number}/restore`),
+  downloadUrl: (recordingId: string, format: SummaryDownloadFormat) =>
+    `${base(recordingId)}/download?format=${format}`,
+};

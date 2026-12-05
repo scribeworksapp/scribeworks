@@ -2,10 +2,19 @@ import { useState } from 'react';
 import { recordingApi } from '../../api/recording';
 import { DownloadIcon } from '../../components/icons';
 import type { TranscriptFormat } from '../../api/recordingsTypes';
+import type { SummaryCard } from '../../api/summaryTypes';
 
 const formats: TranscriptFormat[] = ['txt', 'md', 'srt', 'vtt'];
 
-export function DownloadMenu({ id, hasAudio }: { id: string; hasAudio: boolean }) {
+// summary is the live card; the summary download links come from it in a later task.
+export function DownloadMenu({
+  id,
+  hasAudio,
+}: {
+  id: string;
+  hasAudio: boolean;
+  summary: SummaryCard;
+}) {
   const [open, setOpen] = useState(false);
   const item = 'block rounded-md px-3 py-1.5 text-sm text-ink hover:bg-signal-soft';
   return (

@@ -1,20 +1,28 @@
 import { useEffect, useState, type ComponentType } from 'react';
+import { useNavigate, useParams } from 'react-router-dom';
 import { listPeople } from '../api/people';
 import { useMe } from '../SignInGate';
 import { PeopleSection } from './settings/PeopleSection';
 import { PhonesSection } from './settings/PhonesSection';
 import { StorageSection } from './settings/StorageSection';
+import { SummariesSection } from './settings/summaries/SummariesSection';
+import { TemplatesSection } from './settings/summaries/TemplatesSection';
 
 type SectionProps = { onPendingChange?: (pending: number) => void };
 const sections: { id: string; label: string; Section: ComponentType<SectionProps> }[] = [
   { id: 'phones', label: 'Phones', Section: PhonesSection },
+  { id: 'summaries', label: 'Summaries', Section: SummariesSection },
+  { id: 'summary-templates', label: 'Summary templates', Section: TemplatesSection },
   { id: 'people', label: 'People', Section: PeopleSection },
   { id: 'storage', label: 'Storage', Section: StorageSection },
 ];
 
 export function SettingsPage() {
   const me = useMe();
-  const [active, setActive] = useState('phones');
+  const { section } = useParams();
+  const navigate = useNavigate();
+  const [picked, setPicked] = useState('phones');
+  const active = section ?? picked;
   const [pending, setPending] = useState(0);
   const isAdmin = me?.isAdmin === true;
   // The badge needs the count before the People tab is opened, so load the list once here.
@@ -40,7 +48,10 @@ export function SettingsPage() {
               role="tab"
               type="button"
               aria-selected={id === active}
-              onClick={() => setActive(id)}
+              onClick={() => {
+                setPicked(id);
+                navigate(`/settings/${id}`);
+              }}
               className={`rounded-lg px-2.5 py-[7px] text-left text-[13.5px] font-bold ${
                 id === active
                   ? 'border border-edge bg-panel text-ink'

@@ -67,4 +67,25 @@ describe('client', () => {
 
     expect(onUnauthorized).toHaveBeenCalledWith('/sign-in?returnTo=%2Frecordings%2F7%3Fx%3D1');
   });
+
+  it('carries the status and the field of a 400', async () => {
+    stubFetch(400, { error: 'A template needs a name.', field: 'name' });
+
+    const error = await api.post('/api/summary-templates', {}).catch((e: unknown) => e);
+
+    expect(error).toBeInstanceOf(ApiError);
+    expect(error).toMatchObject({
+      status: 400,
+      field: 'name',
+      message: 'A template needs a name.',
+    });
+  });
+
+  it('leaves the field out when the 400 names none', async () => {
+    stubFetch(400, { error: 'The summary cannot be blank.' });
+
+    const error = await api.put('/api/recordings/7/summary', {}).catch((e: unknown) => e);
+
+    expect((error as ApiError).field).toBeUndefined();
+  });
 });

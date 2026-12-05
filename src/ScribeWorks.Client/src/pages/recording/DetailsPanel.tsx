@@ -1,6 +1,14 @@
 import type { RecordingPage } from '../../api/recordingsTypes';
+import type { SummaryCard } from '../../api/summaryTypes';
+import { SummaryDetails } from './summary/SummaryDetails';
 
-export function DetailsPanel({ recording }: { recording: RecordingPage }) {
+export function DetailsPanel({
+  recording,
+  summary,
+}: {
+  recording: RecordingPage;
+  summary: SummaryCard;
+}) {
   const rows: [string, string][] = [
     ['Source', recording.sourceLabel],
     ['Recorded', recording.recordedLabel],
@@ -20,6 +28,7 @@ export function DetailsPanel({ recording }: { recording: RecordingPage }) {
           </div>
         ))}
       </dl>
+      <SummaryDetails card={summary} />
     </section>
   );
 }

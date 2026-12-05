@@ -4,6 +4,7 @@ import { ChevronIcon, SearchIcon } from '../components/icons';
 import { ApiError } from '../api/client';
 import { recordingApi } from '../api/recording';
 import type { RecordingPage as RecordingView } from '../api/recordingsTypes';
+import type { SummaryCard as SummaryCardView } from '../api/summaryTypes';
 import { currentSegment } from './recording/currentSegment';
 import { DeleteDialog } from './recording/DeleteDialog';
 import { DetailsPanel } from './recording/DetailsPanel';
@@ -12,6 +13,8 @@ import { findMatches } from './recording/findMatches';
 import { Player } from './recording/Player';
 import { RecordingSourceIcon } from './recordings/RecordingSourceIcon';
 import { RenameTitle } from './recording/RenameTitle';
+import { SummaryCard } from './recording/summary/SummaryCard';
+import { useSummaryPoll } from './recording/summary/useSummaryPoll';
 import { TranscriptView } from './recording/TranscriptView';
 
 type Load =
@@ -80,6 +83,9 @@ function RecordingBody({
   const [activeMatch, setActiveMatch] = useState(0);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  // The live card: the card, the side panel and the download menu all read this one.
+  const [summary, setSummary] = useState<SummaryCardView>(recording.summary);
+  useSummaryPoll(recording.id, summary, setSummary);
 
   const matches = useMemo(
     () =>
@@ -126,7 +132,7 @@ function RecordingBody({
           title={recording.title}
           onSave={async (title) => onRenamed(await recordingApi.rename(recording.id, title))}
         />
-        <DownloadMenu id={recording.id} hasAudio={recording.audioUrl !== null} />
+        <DownloadMenu id={recording.id} hasAudio={recording.audioUrl !== null} summary={summary} />
       </div>
       <p className="flex flex-wrap items-center gap-x-5 gap-y-1 text-sm text-ink-muted">
         <span className="inline-flex items-center gap-1.5">
@@ -163,68 +169,71 @@ function RecordingBody({
       </div>
 
       <div className="grid items-start gap-4 lg:grid-cols-[1fr_300px]">
-        <section aria-label="Transcript" className="panel">
-          <div className="flex items-center justify-between gap-3 border-b border-edge p-3">
-            <span className="text-meta text-ink-muted">Click a line to play from there</span>
-            <div className="flex items-center gap-2">
-              <span className="relative">
-                <SearchIcon
-                  size={14}
-                  aria-hidden="true"
-                  className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-ink-muted"
-                />
-                <input
-                  type="search"
-                  aria-label="Find in transcript"
-                  placeholder="Find in transcript"
-                  value={query}
-                  onChange={(e) => {
-                    setQuery(e.target.value);
-                    setActiveMatch(0);
-                  }}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') step(e.shiftKey ? -1 : 1);
-                  }}
-                  className="rounded-lg border border-edge-strong bg-panel py-1.5 pl-8 pr-3 text-sm text-ink"
-                />
-              </span>
-              {query.trim() !== '' && (
-                <>
-                  <span aria-live="polite" className="text-meta text-ink-muted">
-                    {matches.length === 0
-                      ? 'No matches'
-                      : `${activeMatch + 1} of ${matches.length}`}
-                  </span>
-                  <button
-                    type="button"
-                    aria-label="Previous match"
-                    onClick={() => step(-1)}
-                    className="px-1 text-ink"
-                  >
-                    ↑
-                  </button>
-                  <button
-                    type="button"
-                    aria-label="Next match"
-                    onClick={() => step(1)}
-                    className="px-1 text-ink"
-                  >
-                    ↓
-                  </button>
-                </>
-              )}
-            </div>
-          </div>
-          <TranscriptView
-            segments={recording.segments}
-            playing={playing}
-            matches={matches}
-            activeMatch={activeMatch}
-            onSeek={seek}
-          />
-        </section>
         <div className="grid gap-4">
-          <DetailsPanel recording={recording} />
+          <SummaryCard card={summary} onCard={setSummary} onSeek={seek} />
+          <section aria-label="Transcript" className="panel">
+            <div className="flex items-center justify-between gap-3 border-b border-edge p-3">
+              <span className="text-meta text-ink-muted">Click a line to play from there</span>
+              <div className="flex items-center gap-2">
+                <span className="relative">
+                  <SearchIcon
+                    size={14}
+                    aria-hidden="true"
+                    className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-ink-muted"
+                  />
+                  <input
+                    type="search"
+                    aria-label="Find in transcript"
+                    placeholder="Find in transcript"
+                    value={query}
+                    onChange={(e) => {
+                      setQuery(e.target.value);
+                      setActiveMatch(0);
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') step(e.shiftKey ? -1 : 1);
+                    }}
+                    className="rounded-lg border border-edge-strong bg-panel py-1.5 pl-8 pr-3 text-sm text-ink"
+                  />
+                </span>
+                {query.trim() !== '' && (
+                  <>
+                    <span aria-live="polite" className="text-meta text-ink-muted">
+                      {matches.length === 0
+                        ? 'No matches'
+                        : `${activeMatch + 1} of ${matches.length}`}
+                    </span>
+                    <button
+                      type="button"
+                      aria-label="Previous match"
+                      onClick={() => step(-1)}
+                      className="px-1 text-ink"
+                    >
+                      ↑
+                    </button>
+                    <button
+                      type="button"
+                      aria-label="Next match"
+                      onClick={() => step(1)}
+                      className="px-1 text-ink"
+                    >
+                      ↓
+                    </button>
+                  </>
+                )}
+              </div>
+            </div>
+            <TranscriptView
+              segments={recording.segments}
+              playing={playing}
+              matches={matches}
+              activeMatch={activeMatch}
+              onSeek={seek}
+            />
+          </section>
+        </div>
+        <div className="grid gap-4">
+          <DetailsPanel recording={recording} summary={summary} />
           <DownloadCard id={recording.id} hasAudio={recording.audioUrl !== null} />
           <button
             type="button"
