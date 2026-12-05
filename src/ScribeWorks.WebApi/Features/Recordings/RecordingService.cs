@@ -20,24 +20,25 @@ public interface IRecordingService
 
     Task PutAudioAsync(Guid id, string? contentType, Stream body, CancellationToken cancellationToken);
 
-    Task<RecordingsPageView> ListAsync(string? query, string? source);
-
     Task<RecordingPageView> GetAsync(Guid id);
 
     Task<RecordingPageView> RenameAsync(Guid id, string title);
 
     Task<AudioFile> GetAudioAsync(Guid id, bool download);
+
+    // A viewer's "Remove from my list".
+    Task HideAsync(Guid id);
 }
 
 [RegisterPerRequest(For = typeof(IRecordingService))]
-public class RecordingService(AppDbContext db, ICurrentUser currentUser, IBlobStore blobs, TimeProvider clock, IRecordingEvents events, ILiveEvents live, ILogger<RecordingService> logger)
+public class RecordingService(AppDbContext db, ICurrentUser currentUser, IRecordingAccess access, IBlobStore blobs, TimeProvider clock, IRecordingEvents events, ILiveEvents live, ILogger<RecordingService> logger)
     : IRecordingService
 {
     private static readonly string[] AudioTypes = ["audio/mp4", "audio/ogg", "audio/mpeg", "audio/wav"];
 
     public async Task<CreateRecordingResult> CreateAsync(CreateRecordingRequest request)
     {
-        var kind = ParseKind(request.SourceKind);
+        var kind = SourceKinds.Parse(request.SourceKind);
         var existing = await db.Recordings.AsNoTracking()
             .SingleOrDefaultAsync(r => r.UserId == UserId && r.SourceKind == kind && r.ExternalId == request.ExternalId);
         if (existing != null)
@@ -104,33 +105,7 @@ public class RecordingService(AppDbContext db, ICurrentUser currentUser, IBlobSt
         }
     }
 
-    public async Task<RecordingsPageView> ListAsync(string? query, string? source)
-    {
-        var mine = db.Recordings.AsNoTracking().Where(r => r.UserId == UserId && r.DeletedAt == null);
-        var filtered = mine;
-        if (!string.IsNullOrWhiteSpace(source))
-        {
-            var kind = ParseKind(source);
-            filtered = filtered.Where(r => r.SourceKind == kind);
-        }
-        if (!string.IsNullOrWhiteSpace(query))
-        {
-            var needle = query.Trim();
-            filtered = filtered.Where(r => EF.Functions.Like(r.Title, $"%{EscapeLike(needle)}%", "\\"));
-        }
-
-        var recordings = await filtered.OrderByDescending(r => r.RecordedAt).ToListAsync();
-        var rows = recordings.Select(RowOf).ToList();
-        var totalDurationMs = recordings.Sum(r => r.DurationMs);
-        var counts = await mine.GroupBy(r => r.SourceKind).Select(g => new { Kind = g.Key, Count = g.Count() }).ToListAsync();
-        var sources = counts
-            .OrderByDescending(g => g.Count).ThenBy(g => g.Kind)
-            .Select(g => new SourceCount(RecordingLabels.Kind(g.Kind), RecordingLabels.Source(g.Kind), g.Count))
-            .ToList();
-        return new RecordingsPageView(rows, sources, rows.Count, totalDurationMs, counts.Count == 0);
-    }
-
-    public async Task<RecordingPageView> GetAsync(Guid id) => await PageOfAsync(await FindAsync(id, track: false));
+    public async Task<RecordingPageView> GetAsync(Guid id) => await PageOfAsync((await access.ForReadAsync(id)).Recording);
 
     public async Task<RecordingPageView> RenameAsync(Guid id, string title)
     {
@@ -143,7 +118,7 @@ public class RecordingService(AppDbContext db, ICurrentUser currentUser, IBlobSt
 
     public async Task<AudioFile> GetAudioAsync(Guid id, bool download)
     {
-        var recording = await FindAsync(id, track: false);
+        var recording = (await access.ForReadAsync(id)).Recording;
         if (recording.AudioBlobKey == null)
         {
             throw new NotFoundException("This recording has no audio.");
@@ -153,6 +128,8 @@ public class RecordingService(AppDbContext db, ICurrentUser currentUser, IBlobSt
         var downloadName = download ? $"{recording.Title}.{RecordingLabels.Extension(contentType)}" : null;
         return new AudioFile(blobs.PathOf(recording.AudioBlobKey), contentType, downloadName);
     }
+
+    public Task HideAsync(Guid id) => access.HideAsync(id);
 
     // Open screens re-read on a live event; one that misses it reads fresh on its next load, so a send that fails is logged
     // and the change still succeeds.
@@ -181,6 +158,10 @@ public class RecordingService(AppDbContext db, ICurrentUser currentUser, IBlobSt
     {
         var segments = await db.RecordingSegments.AsNoTracking().Where(s => s.RecordingId == r.Id).OrderBy(s => s.Index).ToListAsync();
         var hasAudio = r.AudioBlobKey != null;
+        var ownerName = await db.Users.AsNoTracking().Where(u => u.Id == r.UserId).Select(u => u.Name).SingleAsync();
+#pragma warning disable S1135
+        // TODO: replace the placeholder: a viewer's page (viewer access, shared label, no phone name, upload time or download).
+#pragma warning restore S1135
         return new RecordingPageView(
             r.Id,
             r.Title,
@@ -197,26 +178,13 @@ public class RecordingService(AppDbContext db, ICurrentUser currentUser, IBlobSt
             r.Language,
             hasAudio ? $"/api/recordings/{r.Id}/audio" : null,
             hasAudio ? RecordingLabels.Audio(r.AudioContentType!, r.AudioBytes ?? 0) : null,
-            segments.Select(s => new SegmentView((int)s.StartMs, RecordingLabels.Clock(s.StartMs), s.Text)).ToList());
+            segments.Select(s => new SegmentView((int)s.StartMs, RecordingLabels.Clock(s.StartMs), s.Text)).ToList(),
+            "owner",
+            ownerName,
+            SharingLabels.For(LinkScope.People, 0),
+            null,
+            true);
     }
-
-    private static RecordingRow RowOf(Recording r) => new(
-        r.Id,
-        r.Title,
-        RecordingLabels.Kind(r.SourceKind),
-        RecordingLabels.Source(r.SourceKind),
-        RecordingLabels.Moment(r.RecordedAt, r.RecordedOffset),
-        RecordingLabels.Length(r.DurationMs),
-        r.Words,
-        r.PhoneName,
-        r.AudioBlobKey != null);
-
-    private static string EscapeLike(string text) => text.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_");
-
-    private static SourceKind ParseKind(string value)
-        => Enum.TryParse<SourceKind>(value, ignoreCase: true, out var kind) && Enum.IsDefined(kind)
-            ? kind
-            : throw new BadRequestException($"Unknown source kind '{value}'.");
 
     private static string TrimmedTitle(string title)
         => title.Trim() is { Length: > 0 } trimmed ? trimmed : throw new BadRequestException("Title cannot be blank.");

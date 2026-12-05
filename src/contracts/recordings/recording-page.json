@@ -45,5 +45,10 @@
       "timeLabel": "00:00:21",
       "text": "Fine, let's pick that up in the follow-up. Thanks everyone."
     }
-  ]
+  ],
+  "access": "owner",
+  "ownerName": "Joel",
+  "sharingLabel": "Shared · 2",
+  "sharedLabel": null,
+  "canDownloadAudio": true
 }
