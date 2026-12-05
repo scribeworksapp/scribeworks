@@ -1,4 +1,3 @@
-using System.Net;
 using Microsoft.AspNetCore.Http.Connections;
 using ScribeWorks.WebApi.Features.Live.Access;
 
@@ -23,8 +22,9 @@ public sealed class SweepTests(HttpTransportType transport) : LiveSessionsFixtur
         await Should.NotThrowAsync(receiver.ClosedAsync);
     }
 
-    // Over WebSockets, the 90-day clock jump this needs also closes the connection without the sweep (SignalR's own
-    // TimeProvider-driven checks see it); over long polling only the sweep closes it, so that variant is the proof.
+    // SignalR never reads the DI TimeProvider, so nothing but the sweep closes the connection on this clock jump, over either
+    // transport. The 90-day jump fires the sweep's timer once per 60 s skipped (about 129,600 rounds); the first round aborts
+    // the connection, so the rest find nothing to check.
     [Test]
     public async Task Sweep_WhenDeviceSessionExpired_ShouldCloseItsSocket()
     {
@@ -57,7 +57,4 @@ public sealed class SweepTests(HttpTransportType transport) : LiveSessionsFixtur
         await ShouldStillReceiveAsync(webReceiver, web);
         await ShouldStillReceiveAsync(phone, phoneOwner);
     }
-
-    private async Task RejectAsync(string email)
-        => (await Client.PostAsync($"/api/admin/people/{await IdOfAsync(email)}/reject", null)).StatusCode.ShouldBe(HttpStatusCode.NoContent);
 }

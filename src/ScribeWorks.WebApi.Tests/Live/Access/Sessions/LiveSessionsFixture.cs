@@ -1,3 +1,4 @@
+using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Http.Connections;
@@ -9,6 +10,9 @@ namespace ScribeWorks.WebApi.Tests.Live.Access.Sessions;
 
 // Phones and people connected to /hubs/live over one transport, for the session-end and sweep tests (contract L3). A phone
 // connects with its device secret as an Authorization bearer header.
+//
+// Every test app runs the 60 s session sweep on Clock, so a long Clock.Advance with connections open pays for one sweep round
+// (a store read per open connection) per 60 s skipped: a 90-day jump is about 129,600 rounds.
 public abstract class LiveSessionsFixture(HttpTransportType transport) : DeviceSignInFixture
 {
     protected HttpTransportType Transport => transport;
@@ -27,6 +31,9 @@ public abstract class LiveSessionsFixture(HttpTransportType transport) : DeviceS
 
         (await receiver.NextAsync()).GetProperty("type").GetString().ShouldBe("accountChanged");
     }
+
+    protected async Task RejectAsync(string email)
+        => (await Client.PostAsync($"/api/admin/people/{await IdOfAsync(email)}/reject", null)).StatusCode.ShouldBe(HttpStatusCode.NoContent);
 
     protected async Task<Guid> IdOfAsync(string email)
     {

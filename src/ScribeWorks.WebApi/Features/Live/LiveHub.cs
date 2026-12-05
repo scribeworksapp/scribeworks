@@ -16,7 +16,8 @@ namespace ScribeWorks.WebApi.Features.Live;
 //
 // Every connection is registered with HubConnections for the session sweep, and one opened with a device session with
 // DeviceConnections, so ending that session aborts it (contract L3). A device connection whose session ended as it opened
-// is aborted before it joins any group.
+// is aborted before it joins any group. If OnConnectedAsync throws after registering, it unregisters before rethrowing,
+// because SignalR then never calls OnDisconnectedAsync.
 [Authorize(Policy = LiveHubPolicy.NAME)]
 public sealed class LiveHub(HubConnections connections, DeviceConnections deviceConnections) : Hub
 {
@@ -31,28 +32,44 @@ public sealed class LiveHub(HubConnections connections, DeviceConnections device
     public override async Task OnConnectedAsync()
     {
         var user = Context.User ?? throw new HubException("The connection has no signed-in caller.");
+        var sessionId = DeviceSessionClaim.Of(user);
         connections.Opened(Context);
-        if (DeviceSessionClaim.Of(user) is { } sessionId && !await deviceConnections.AddAsync(sessionId, Context))
+        try
         {
-            return;
+            if (sessionId is { } id && !await deviceConnections.AddAsync(id, Context))
+            {
+                return;
+            }
+            var userId = Guid.Parse(user.FindFirstValue(ScribeWorksClaims.USER_ID)!);
+            await Groups.AddToGroupAsync(Context.ConnectionId, PersonGroup(userId), Context.ConnectionAborted);
+            if (user.FindFirstValue(ScribeWorksClaims.IS_ADMIN) == SessionPrincipal.IS_ADMIN_VALUE
+                && user.FindFirstValue(ScribeWorksClaims.STATE) == nameof(UserState.Approved))
+            {
+                await Groups.AddToGroupAsync(Context.ConnectionId, ADMINS_GROUP, Context.ConnectionAborted);
+            }
+            await base.OnConnectedAsync();
         }
-        var userId = Guid.Parse(user.FindFirstValue(ScribeWorksClaims.USER_ID)!);
-        await Groups.AddToGroupAsync(Context.ConnectionId, PersonGroup(userId), Context.ConnectionAborted);
-        if (user.FindFirstValue(ScribeWorksClaims.IS_ADMIN) == SessionPrincipal.IS_ADMIN_VALUE
-            && user.FindFirstValue(ScribeWorksClaims.STATE) == nameof(UserState.Approved))
+        catch
         {
-            await Groups.AddToGroupAsync(Context.ConnectionId, ADMINS_GROUP, Context.ConnectionAborted);
+            // SignalR does not call OnDisconnectedAsync when OnConnectedAsync throws, so undo the registration here, or the
+            // sweep would re-check this dead connection every round for good.
+            Unregister(sessionId);
+            throw;
         }
-        await base.OnConnectedAsync();
     }
 
     public override async Task OnDisconnectedAsync(Exception? exception)
     {
-        connections.Closed(Context.ConnectionId);
-        if (Context.User is { } user && DeviceSessionClaim.Of(user) is { } sessionId)
-        {
-            deviceConnections.Remove(sessionId, Context.ConnectionId);
-        }
+        Unregister(Context.User is { } user ? DeviceSessionClaim.Of(user) : null);
         await base.OnDisconnectedAsync(exception);
+    }
+
+    private void Unregister(Guid? sessionId)
+    {
+        connections.Closed(Context.ConnectionId);
+        if (sessionId is { } id)
+        {
+            deviceConnections.Remove(id, Context.ConnectionId);
+        }
     }
 }
