@@ -10,6 +10,8 @@ import {
   createFakeDeviceSources,
 } from '../core/sources/fakeDeviceSources';
 import { createFakeSources } from '../core/sources/fakeSources';
+import { createFakePendingNames } from '../core/speakers/fakePendingNames';
+import { createFakeSpeakersApi } from '../core/speakers/fakeSpeakersApi';
 import {
   createFakeModelStore,
   createFakePowerPolicy,
@@ -24,6 +26,8 @@ export function createCoreFakeServices(): Services {
   return {
     repo: createFakeRecordingsRepo(),
     api: createFakeRecordingsApi(),
+    speakers: createFakeSpeakersApi(),
+    pendingNames: createFakePendingNames(),
     session: createFakeSessionStore(),
     transcriber: createFakeTranscriber(),
     decoder: createFakeAudioDecoder(),

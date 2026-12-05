@@ -33,6 +33,8 @@ export interface LocalRecording {
   error?: { stage: string; message: string };
   serverId?: string;
   audioUploaded: boolean;
+  // Upload this one recording's audio even though uploading audio is off; cleared once it is sent.
+  uploadAudioOnce?: boolean;
   uploadedAt?: string;
   words?: number;
   language?: string;

@@ -42,3 +42,18 @@ describe('services', () => {
     );
   });
 });
+
+describe('speakers services', () => {
+  it('no provider gives the two speakers fakes', async () => {
+    let seen: ReturnType<typeof useServices> | undefined;
+    function Probe() {
+      seen = useServices();
+      return <Text testID="probe">ok</Text>;
+    }
+    await render(<Probe />);
+
+    expect((await seen!.speakers.get('x')).speakers.rows).toHaveLength(4);
+    await seen!.pendingNames.add({ serverId: 'x', speakerId: 'a', name: 'N' });
+    expect(await seen!.pendingNames.list()).toHaveLength(1);
+  });
+});
