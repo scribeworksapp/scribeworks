@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.Extensions.DependencyInjection;
 using ScribeWorks.WebApi.Features.Webhooks.Data;
@@ -118,8 +119,8 @@ public class WebhookKitTests : WebhooksFixture
         var webhooks = Enumerable.Range(0, 200).Select(_ => WebhookIds.NewWebhook()).ToList();
         var deliveries = Enumerable.Range(0, 200).Select(_ => WebhookIds.NewDelivery()).ToList();
 
-        webhooks.ShouldAllBe(id => System.Text.RegularExpressions.Regex.IsMatch(id, "^wh_[0-9A-Za-z]{6}$"));
-        deliveries.ShouldAllBe(id => System.Text.RegularExpressions.Regex.IsMatch(id, "^msg_[0-9A-Za-z]{16}$"));
+        webhooks.ShouldAllBe(id => Regex.IsMatch(id, "^wh_[0-9A-Za-z]{6}$"));
+        deliveries.ShouldAllBe(id => Regex.IsMatch(id, "^msg_[0-9A-Za-z]{16}$"));
         webhooks.Distinct().Count().ShouldBe(200);
         deliveries.Distinct().Count().ShouldBe(200);
     }

@@ -56,7 +56,7 @@ public sealed class WebhookKit(IServiceProvider services, TimeProvider clock)
         {
             Id = WebhookIds.NewDelivery(),
             WebhookId = webhookId,
-            EventId = "evt_" + Guid.NewGuid().ToString("N")[..17].ToUpperInvariant(),
+            EventId = EventIds.New(clock.GetUtcNow()),
             EventType = EventTypes.TRANSCRIPT_READY,
             RecordingTitle = "Plaud · 5 Dec 07:15",
             OwnerName = "Test",
