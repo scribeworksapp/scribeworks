@@ -34,3 +34,15 @@ test('verify: the tabs switch to Python and C#', async ({ mount }) => {
   await expect(code).toContainText('HMACSHA256');
   await expect(component.getByRole('button', { name: 'Copy' })).toBeVisible();
 });
+
+for (const scheme of ['light', 'dark'] as const) {
+  test(`parity: W12 how to check a signature matches in ${scheme}`, async ({ mount, page }) => {
+    await page.setViewportSize({ width: 1392, height: 900 });
+    await page.emulateMedia({ colorScheme: scheme });
+    const component = await mount(<VerifySignaturePageStory />, {
+      hooksConfig: { route: '/settings/webhooks/verify' },
+    });
+    await expect(component.getByTestId('verify-code')).toBeVisible();
+    await expect(component).toHaveScreenshot(`w12-how-to-check-a-signature-${scheme}.png`);
+  });
+}

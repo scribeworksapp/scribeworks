@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { webhooksApi } from '../../api/webhooks';
 import type { DeliveriesPage, DeliveryFilter, DeliveryRow } from '../../api/webhooksTypes';
+import { httpTone } from './httpTone';
 import { StatusPill } from './StatusPill';
 
 type Props = { webhookId: string; recordingId: string | null };
@@ -228,9 +229,15 @@ export function DeliveryLog({ webhookId, recordingId }: Props) {
                       {row.timeLabel}
                     </Link>
                   </td>
-                  <td className={`${CELL} font-mono text-ink`}>{row.event}</td>
+                  <td className={CELL}>
+                    <code className="rounded-md border border-edge bg-ground px-2 py-0.5 font-mono text-xs text-ink">
+                      {row.event}
+                    </code>
+                  </td>
                   <td className={`${CELL} font-bold text-ink`}>{row.recordingTitle}</td>
-                  <td className={`${CELL} text-right font-mono text-ink`}>{row.httpLabel}</td>
+                  <td className={`${CELL} text-right font-mono ${httpTone(row.httpLabel)}`}>
+                    {row.httpLabel}
+                  </td>
                   <td className={`${CELL} text-right font-mono text-ink`}>{row.durationLabel}</td>
                   <td className={`${CELL} text-right text-ink`}>{row.triesLabel}</td>
                   <td className={CELL}>

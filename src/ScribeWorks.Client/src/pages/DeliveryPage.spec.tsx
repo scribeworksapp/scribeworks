@@ -114,3 +114,13 @@ test('delivery: an unknown id says not found', async ({ mount }) => {
   await expect(component.getByText('Delivery not found.')).toBeVisible();
   await expect(component.getByRole('link', { name: 'Back to the delivery log' })).toBeVisible();
 });
+
+for (const scheme of ['light', 'dark'] as const) {
+  test(`parity: W11 one delivery matches in ${scheme}`, async ({ mount, page }) => {
+    await page.setViewportSize({ width: 1392, height: 900 });
+    await page.emulateMedia({ colorScheme: scheme });
+    const component = await mount(<DeliveryPageStory />, { hooksConfig: { route: route(golden) } });
+    await expect(component.getByTestId('try')).toHaveCount(2);
+    await expect(component).toHaveScreenshot(`w11-one-delivery-${scheme}.png`);
+  });
+}

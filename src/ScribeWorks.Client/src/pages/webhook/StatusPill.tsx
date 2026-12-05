@@ -1,14 +1,14 @@
 import type { Status } from '../../api/webhooksTypes';
 
 const TONES: Record<string, string> = {
-  active: 'border-ok bg-ok-soft text-ok',
-  delivered: 'border-ok bg-ok-soft text-ok',
-  failing: 'border-wait bg-wait-soft text-wait',
-  retrying: 'border-wait bg-wait-soft text-wait',
-  turnedOff: 'border-danger bg-danger-soft text-danger',
-  failed: 'border-danger bg-danger-soft text-danger',
-  test: 'border-info bg-info-soft text-info',
-  sending: 'border-info bg-info-soft text-info',
+  active: 'border-transparent bg-ok-soft text-ok',
+  delivered: 'border-transparent bg-ok-soft text-ok',
+  failing: 'border-transparent bg-wait-soft text-wait',
+  retrying: 'border-transparent bg-wait-soft text-wait',
+  turnedOff: 'border-transparent bg-danger-soft text-danger',
+  failed: 'border-transparent bg-danger-soft text-danger',
+  test: 'border-transparent bg-info-soft text-info',
+  sending: 'border-transparent bg-info-soft text-info',
 };
 const QUIET = 'border-edge-strong bg-ground text-ink-muted';
 

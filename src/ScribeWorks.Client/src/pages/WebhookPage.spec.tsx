@@ -65,3 +65,15 @@ test('webhook page: a new webhook asks for a blank form, for the server when ask
   const calls = await page.evaluate(() => window.calls);
   expect(calls).toContain('GET /api/webhooks/new?scope=server');
 });
+
+for (const scheme of ['light', 'dark'] as const) {
+  test(`parity: W10 delivery log matches in ${scheme}`, async ({ mount, page }) => {
+    await page.setViewportSize({ width: 1392, height: 900 });
+    await page.emulateMedia({ colorScheme: scheme });
+    const component = await mount(<WebhookPageStory />, {
+      hooksConfig: { route: `/settings/webhooks/${id}/deliveries` },
+    });
+    await expect(component.getByTestId('delivery').first()).toBeVisible();
+    await expect(component).toHaveScreenshot(`w10-delivery-log-${scheme}.png`);
+  });
+}

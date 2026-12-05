@@ -62,3 +62,13 @@ test('notices: nothing is rendered when there are none, or when the request fail
     .toBe(1);
   await expect(failed.getByRole('alert')).toHaveCount(0);
 });
+
+for (const scheme of ['light', 'dark'] as const) {
+  test(`parity: S10 banner matches in ${scheme}`, async ({ mount, page }) => {
+    await page.setViewportSize({ width: 1392, height: 900 });
+    await page.emulateMedia({ colorScheme: scheme });
+    const component = await mount(<WebhookNoticesStory />, { hooksConfig: { route: '/' } });
+    await expect(component.getByRole('alert')).toBeVisible();
+    await expect(component).toHaveScreenshot(`s10-banner-${scheme}.png`);
+  });
+}

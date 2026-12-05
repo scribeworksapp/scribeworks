@@ -114,3 +114,16 @@ test('webhooks box: says so when nothing was sent yet', async ({ mount }) => {
   await expect(component).toContainText('No webhook has been sent this recording yet.');
   await expect(component.getByTestId('webhooks-box-row')).toHaveCount(0);
 });
+
+for (const scheme of ['light', 'dark'] as const) {
+  test(`parity: W13 a recording with its webhooks matches in ${scheme}`, async ({
+    mount,
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1392, height: 900 });
+    await page.emulateMedia({ colorScheme: scheme });
+    const component = await mount(<WebhooksBoxStory initial={golden} />);
+    await expect(component.getByTestId('webhooks-box-row')).toHaveCount(2);
+    await expect(component).toHaveScreenshot(`w13-recording-webhooks-${scheme}.png`);
+  });
+}

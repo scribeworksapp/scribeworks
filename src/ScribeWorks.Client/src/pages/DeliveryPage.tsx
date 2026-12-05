@@ -4,6 +4,7 @@ import { ApiError } from '../api/client';
 import { webhooksApi } from '../api/webhooks';
 import type { DeliveryDetail, Header, TryRow } from '../api/webhooksTypes';
 import { ChevronIcon } from '../components/icons';
+import { httpTone } from './webhook/httpTone';
 import { StatusPill } from './webhook/StatusPill';
 
 type Load =
@@ -38,11 +39,23 @@ function TryResponse({ row }: { row: TryRow }) {
   return (
     <section data-testid="try-response" className="panel grid gap-2 p-5">
       <h2 className={HEADING}>Response · try {row.number}</h2>
-      <p className="font-mono text-sm font-bold text-ink">
-        {row.httpLabel} · {row.durationLabel}
+      <p className="font-mono text-sm text-ink">
+        <span className={httpTone(row.httpLabel)}>{row.httpLabel}</span> · {row.durationLabel}
       </p>
       {row.responseHeaders !== null && (
-        <pre className={`${CODE} m-0 whitespace-pre-wrap`}>{row.responseHeaders}</pre>
+        <pre className={`${CODE} m-0 whitespace-pre-wrap`}>
+          {row.responseHeaders.split('\n').map((line, i) => {
+            const colon = line.indexOf(':');
+            return colon < 0 ? (
+              <span key={i}>{line}</span>
+            ) : (
+              <span key={i}>
+                <span className="text-info">{line.slice(0, colon + 1)}</span>
+                {line.slice(colon + 1)}
+              </span>
+            );
+          })}
+        </pre>
       )}
       {row.responseBody !== null && (
         <pre className={`${CODE} m-0 whitespace-pre-wrap`}>{row.responseBody}</pre>
@@ -227,11 +240,16 @@ export function DeliveryPage() {
                   >
                     <div className="flex justify-between gap-3">
                       <span className="text-ink">
-                        <span className="mr-2 font-bold">{t.number}</span>
+                        <span
+                          className={`mr-2 inline-flex size-6 items-center justify-center rounded-full border text-xs font-bold ${t.httpLabel.startsWith('2') ? 'border-ok bg-ok text-panel' : 'border-danger text-danger'}`}
+                        >
+                          {t.number}
+                        </span>
                         {t.timeLabel}
                       </span>
-                      <span className="font-mono text-sm font-bold text-ink">
-                        {t.httpLabel} {t.durationLabel}
+                      <span className="font-mono text-sm text-ink">
+                        <span className={httpTone(t.httpLabel)}>{t.httpLabel}</span>{' '}
+                        {t.durationLabel}
                       </span>
                     </div>
                     <span className="text-meta text-ink-muted">{t.note}</span>
@@ -248,7 +266,7 @@ export function DeliveryPage() {
               </p>
             )}
             {view.canRedeliver && (
-              <p className="rounded-panel border border-info bg-info-soft p-4 text-meta text-info">
+              <p className="rounded-panel bg-info-soft p-4 text-meta text-info">
                 Redeliver sends the same body with the same webhook-id, and a new timestamp and
                 signature. A receiver that already handled that id can safely ignore it.
               </p>
