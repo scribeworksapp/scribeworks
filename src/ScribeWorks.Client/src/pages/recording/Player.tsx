@@ -1,17 +1,8 @@
 import { useState, type RefObject } from 'react';
 import { PauseIcon, PlayIcon, ReplayIcon } from '../../components/icons';
+import { formatClock } from './formatClock';
 
 const speeds = [1, 1.5, 2];
-
-// MM:SS under an hour, H:MM:SS over it; non-finite input (NaN before metadata loads) shows 00:00.
-// Plain arithmetic on the element's seconds, no Date.
-export function formatClock(totalSeconds: number): string {
-  const whole = Number.isFinite(totalSeconds) ? Math.max(0, Math.floor(totalSeconds)) : 0;
-  const h = Math.floor(whole / 3600);
-  const m = Math.floor((whole % 3600) / 60);
-  const s = String(whole % 60).padStart(2, '0');
-  return h > 0 ? `${h}:${String(m).padStart(2, '0')}:${s}` : `${String(m).padStart(2, '0')}:${s}`;
-}
 
 type Props = {
   audioRef: RefObject<HTMLAudioElement | null>;
