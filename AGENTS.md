@@ -37,6 +37,7 @@ In the ShipLean project **SCR** (ScribeWorks). Each Feature has an SCR key, and 
 | `design/scr-<key>-<name>/` | Mockups for each later Feature (SCR-3 summaries, 4 clean-up, 5 speakers, 6 LLM choice, 7 MCP, 8+10 sign-in and sharing, 9 webhooks, 11+12 websites): HTML, light/dark PNGs and a README with that Feature's decisions. `design/shoot-mockups.mjs` regenerates the PNGs |
 | `docs/mobile-release.md` | How a build reaches TestFlight and Play, and the one-time Expo, Apple and Play setup |
 | `docs/live-updates.md` | Live updates: what updates, transports, reverse proxy, `SCRIBEWORKS_PUBLIC_URL` and the origin check, Redis and sticky sessions |
+| `docs/webhooks.md` | Webhooks: personal and server webhooks, events, what a delivery looks like, checking the signature, retries, the delivery log, Zapier and n8n recipes, admin settings |
 | `src/Directory.Build.props`, `.editorconfig` | net10, warnings as errors, Sonar + Agoda analyzers, `TimeProvider`-only clock (`src/BannedSymbols.txt`) |
 | `src/Dockerfile`, `src/docker-compose.yml` | Single image: node stage builds the SPA into wwwroot, then dotnet publish; runs as the non-root app user |
 | `.github/workflows/` | `ci.yml` (backend, frontend, playwright-in-container, docker smoke; path-filtered mobile-checks, mobile-android-build, store-scripts), `docker-publish.yml` (GHCR `:latest` + `:sha` on main), `mobile-release.yml` (EAS build + submit), `ci-caches.yml` (Android build caches from main) |
