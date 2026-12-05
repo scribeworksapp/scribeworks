@@ -34,7 +34,7 @@ builder.Services.AddSerilog((services, logger) =>
 // Resolve the path at runtime, not builder time, for the same reason.
 builder.Services.AddDbContext<AppDbContext>((provider, options) =>
 {
-    var dbPath = provider.GetRequiredService<IConfiguration>()["SCRIBEWORKS_DB_PATH"] ?? "/data/scribe-works.db";
+    var dbPath = provider.GetRequiredService<IConfiguration>()[DataProtectionSetup.DB_PATH_SETTING] ?? DataProtectionSetup.DEFAULT_DB_PATH;
     options.UseSqlite($"Data Source={dbPath}");
 });
 builder.Services.AddScribeWorksAuth();
