@@ -211,6 +211,8 @@ const plaudNote: DiscoveredDevice = {
   id: 'p1',
   name: 'Plaud NOTE',
   protocolVersion: 20,
+  serial: '8810B30280253374',
+  firmware: '1.7',
 };
 
 async function seedConnect(): Promise<Partial<Services>> {
