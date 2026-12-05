@@ -53,7 +53,7 @@ export function SourcesScreen() {
       const { recording, created } = await addCapturedFile(repo, files, audio, title);
       if (created) {
         pipeline.kick();
-        router.push('/');
+        router.push({ pathname: '/recording/[id]', params: { id: recording.id } });
       } else {
         router.push({
           pathname: '/recording/[id]',

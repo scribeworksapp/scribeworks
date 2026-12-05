@@ -94,7 +94,10 @@ describe('sources', () => {
       stage: 'queued',
     });
     expect(recording.title).toMatch(/^File · 2 Dec \d{2}:\d{2}$/);
-    expect(mockPush).toHaveBeenCalledWith('/');
+    expect(mockPush).toHaveBeenCalledWith({
+      pathname: '/recording/[id]',
+      params: { id: recording.id },
+    });
   });
 
   it('picker import of an octet-stream .opus goes by its extension', async () => {
