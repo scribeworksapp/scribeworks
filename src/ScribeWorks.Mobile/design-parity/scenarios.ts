@@ -301,7 +301,12 @@ async function seedDevice(): Promise<Partial<Services>> {
 
 export const scenarios: Record<(typeof screenNames)[number], Scenario> = {
   'p1-sign-in': { Screen: SignInScreen, after: typeServer },
-  'p2-recordings': { Screen: RecordingsScreen, seed: seedHome },
+  'p2-recordings': {
+    // The mock-ups' clock: 10:48 on their day.
+    Screen: () =>
+      createElement(RecordingsScreen, { now: () => new Date(`${mockupsDay}T10:48:00+07:00`) }),
+    seed: seedHome,
+  },
   'p3-record': { Screen: () => createElement(RecordScreen, { now: recordNow }), after: driveMeter },
   'p4-recording': { Screen: RecordingScreen, seed: seedRecording },
   'p5-sources': { Screen: SourcesScreen, seed: seedPairedDevice },

@@ -3,6 +3,8 @@ import type { NearbyDevice } from '../../core/devices/NearbyDevicesStore';
 import { createFakeNearbyDevicesStore } from '../../core/devices/fakeNearbyDevicesStore';
 import { createFakeRecordingsRepo } from '../../core/recordings/fakeRecordingsRepo';
 import type { NewRecording, RecordingsRepo } from '../../core/recordings/RecordingsRepo';
+import type { ModelStore } from '../../core/transcribe/ModelStore';
+import { createFakeModelStore } from '../../core/transcribe/fakeTranscribe';
 import { createFakeDeviceSources } from '../../core/sources/fakeDeviceSources';
 import { checkBluetoothAccess, requestBluetoothAccess } from '../../plaud/ble/bluetoothAccess';
 import { ServicesProvider } from '../../services/ServicesProvider';
@@ -38,10 +40,18 @@ const device: NearbyDevice = {
   progress: 0,
 };
 
-async function renderHome(repo: RecordingsRepo, devices: NearbyDevice[] = []) {
+const noon = () => new Date('2026-12-05T12:00:00+07:00');
+
+async function renderHome(
+  repo: RecordingsRepo,
+  devices: NearbyDevice[] = [],
+  models: ModelStore = createFakeModelStore(),
+) {
   await render(
-    <ServicesProvider overrides={{ repo, nearbyDevices: createFakeNearbyDevicesStore(devices) }}>
-      <RecordingsScreen />
+    <ServicesProvider
+      overrides={{ repo, models, nearbyDevices: createFakeNearbyDevicesStore(devices) }}
+    >
+      <RecordingsScreen now={noon} />
     </ServicesProvider>,
   );
 }
@@ -157,6 +167,42 @@ describe('home', () => {
     await renderHome(repo);
 
     expect(await screen.findByText('Server unreachable')).toBeOnTheScreen();
-    expect(screen.getByText('Failed')).toBeOnTheScreen();
+    // states-light.png: a failed upload reads "Upload failed" (it said "Failed" before).
+    expect(screen.getByText('Upload failed')).toBeOnTheScreen();
+  });
+
+  it('a recording waiting for the Whisper model says so, not Transcribing or Queued', async () => {
+    const models: ModelStore = {
+      ...createFakeModelStore(),
+      state: () => ({ status: 'missing', progress: 0 }),
+    };
+    const repo = createFakeRecordingsRepo();
+    const first = await repo.add({ ...base, externalId: 'a', title: 'First' });
+    await repo.update(first.recording.id, { stage: 'transcribing', progress: 0 });
+    await repo.add({ ...base, externalId: 'b', title: 'Second' });
+
+    await renderHome(repo, [], models);
+
+    await screen.findByText('First');
+    expect(screen.getAllByText('Waiting for model')).toHaveLength(2);
+    expect(screen.queryByText(/Transcribing|Queued/)).toBeNull();
+  });
+
+  it('groups rows under TODAY and THIS WEEK, with the weekday on older rows', async () => {
+    const repo = createFakeRecordingsRepo();
+    await repo.add({ ...base, externalId: 'a', title: 'Now' });
+    await repo.add({
+      ...base,
+      externalId: 'b',
+      title: 'Earlier',
+      recordedAt: '2026-12-02T12:44:00+07:00',
+    });
+
+    await renderHome(repo);
+
+    expect(await screen.findByText('TODAY')).toBeOnTheScreen();
+    expect(screen.getByText('THIS WEEK')).toBeOnTheScreen();
+    expect(screen.getByText('Plaud · Wed · 12:44 · 18:04')).toBeOnTheScreen();
+    expect(screen.getByText('Plaud · 07:15 · 18:04')).toBeOnTheScreen();
   });
 });
