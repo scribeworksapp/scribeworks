@@ -144,6 +144,7 @@ public sealed class SummaryTemplateService(AppDbContext db, ICurrentUser current
         var sections = (await SectionsOfAsync([id]))[id];
         var name = $"{source.Name} copy";
         var copy = NewRow(name.Length > TemplateInput.NAME_MAX ? name[..TemplateInput.NAME_MAX].TrimEnd() : name, source.WhenToUse, source.Instructions, source.InDetect, false, me.Id);
+        copy.DuplicatedFromName = source.Name;
         db.SummaryTemplates.Add(copy);
         db.SummaryTemplateSections.AddRange(sections.Select((s, position) => SectionRow(copy.Id, position, s.Heading, s.Instruction)));
         await db.SaveChangesAsync();
@@ -228,10 +229,7 @@ public sealed class SummaryTemplateService(AppDbContext db, ICurrentUser current
         return new TemplateRowView(
             t.Id, t.Name, KindOf(t), t.Changed, UpdateAvailable(t), t.WhenToUse, string.Join(" · ", sections.Select(s => s.Heading)),
             t.InDetect, t.BuiltInKey == BuiltInTemplates.GENERAL,
-#pragma warning disable S1135 // A plain TODO marks the stand-in.
-            // TODO: needs a column on the template row to remember what it was copied from; always null until there is one.
-#pragma warning restore S1135
-            null,
+            t.DuplicatedFromName,
             canEdit, true, canEdit && t.BuiltInKey == null, canEdit && t.Changed);
     }
 

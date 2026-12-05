@@ -32,6 +32,12 @@ public sealed record SummarySpec
 
     public int? DetectConfidence { get; init; }
 
+    public Guid? DetectTopTemplateId { get; init; }
+
+    public string? DetectTopTemplateName { get; init; }
+
+    public Guid? RequestedByUserId { get; init; }
+
     public Guid? RunnerUpTemplateId { get; init; }
 
     public string? RunnerUpTemplateName { get; init; }

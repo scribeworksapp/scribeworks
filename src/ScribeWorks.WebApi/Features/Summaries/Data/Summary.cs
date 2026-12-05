@@ -47,6 +47,15 @@ public class Summary
 
     public int? RunnerUpConfidence { get; set; }
 
+    // Detect's top choice, kept when it was not sure so the card can offer it beside the runner-up. Null for a sure result
+    // and for a run that did not use Detect. Snapshots, like the template columns.
+    public Guid? DetectTopTemplateId { get; set; }
+
+    public string? DetectTopTemplateName { get; set; }
+
+    // Who asked for the job in hand. Not a foreign key: it is a record of the request, and null for an upload.
+    public Guid? RequestedByUserId { get; set; }
+
     public long? SampleFromMs { get; set; }
 
     public long? SampleToMs { get; set; }

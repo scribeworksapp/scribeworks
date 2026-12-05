@@ -295,6 +295,12 @@ namespace ScribeWorks.WebApi.Migrations
                     b.Property<int?>("DetectConfidence")
                         .HasColumnType("INTEGER");
 
+                    b.Property<Guid?>("DetectTopTemplateId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("DetectTopTemplateName")
+                        .HasColumnType("TEXT");
+
                     b.Property<bool>("Detected")
                         .HasColumnType("INTEGER");
 
@@ -321,6 +327,9 @@ namespace ScribeWorks.WebApi.Migrations
 
                     b.Property<string>("Reason")
                         .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("RequestedByUserId")
                         .HasColumnType("TEXT");
 
                     b.Property<Guid?>("RequestedTemplateId")
@@ -411,6 +420,10 @@ namespace ScribeWorks.WebApi.Migrations
                     b.Property<long>("CreatedAt")
                         .HasColumnType("INTEGER");
 
+                    b.Property<string>("DuplicatedFromName")
+                        .HasMaxLength(60)
+                        .HasColumnType("TEXT");
+
                     b.Property<bool>("InDetect")
                         .HasColumnType("INTEGER");
 
@@ -420,7 +433,7 @@ namespace ScribeWorks.WebApi.Migrations
 
                     b.Property<string>("Name")
                         .IsRequired()
-                        .HasMaxLength(80)
+                        .HasMaxLength(60)
                         .HasColumnType("TEXT");
 
                     b.Property<Guid?>("OwnerUserId")
@@ -453,7 +466,7 @@ namespace ScribeWorks.WebApi.Migrations
 
                     b.ToTable("SummaryTemplates", t =>
                         {
-                            t.HasCheckConstraint("CK_SummaryTemplates_Name_Length", "length(\"Name\") <= 80");
+                            t.HasCheckConstraint("CK_SummaryTemplates_Name_Length", "length(\"Name\") <= 60");
                         });
                 });
 
