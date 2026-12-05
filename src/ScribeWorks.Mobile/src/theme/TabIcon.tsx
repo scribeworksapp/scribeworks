@@ -29,6 +29,7 @@ const glyphs = {
   speed: 'speedometer',
   folder: 'folder-outline',
   cloud: 'cloud-outline',
+  webhook: 'webhook',
 } as const satisfies Record<string, ComponentProps<typeof MaterialCommunityIcons>['name']>;
 
 export type IconName = keyof typeof glyphs;

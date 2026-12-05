@@ -1,6 +1,6 @@
 import { StyleSheet, Switch, Text, View } from 'react-native';
 import type { WebhooksSummary } from '../../core/webhooks/WebhooksApi';
-import { fonts, useTheme } from '../../theme';
+import { fonts, Icon, useTheme } from '../../theme';
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
@@ -32,6 +32,7 @@ export function SendToWebhooksRow({
   return (
     <View style={styles.root} testID="send-to-webhooks-row">
       <View style={styles.line}>
+        <Icon name="webhook" color={colors.inkMuted} size={22} />
         <View style={styles.grow}>
           <Text style={{ color: colors.ink, fontFamily: fonts.semibold }}>Send to webhooks</Text>
           <Text style={[styles.hint, { color: colors.inkMuted }]}>
@@ -53,7 +54,7 @@ export function SendToWebhooksRow({
 }
 
 const styles = StyleSheet.create({
-  root: { padding: 14, gap: 6 },
+  root: { paddingHorizontal: 14, paddingVertical: 12, gap: 6 },
   line: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   grow: { flex: 1, gap: 2 },
   hint: { fontFamily: fonts.regular, fontSize: 14, lineHeight: 18 },

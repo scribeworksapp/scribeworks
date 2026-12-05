@@ -59,6 +59,7 @@ export function IntegrationsSection() {
           if (url) void Linking.openURL(url);
         }}
       >
+        <Icon name="webhook" color={colors.inkMuted} size={24} />
         <View style={styles.grow}>
           <Text style={[styles.title, { color: colors.ink }]}>Webhooks</Text>
           <Text style={[styles.desc, { color: colors.inkMuted }]}>{line}</Text>
@@ -87,14 +88,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     borderWidth: 1,
     borderRadius: 20,
-    paddingHorizontal: 20,
-    paddingVertical: 20,
-    gap: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 18,
+    gap: 10,
   },
   grow: { flex: 1 },
   title: { fontFamily: fonts.bold, fontSize: 18 },
   desc: { fontFamily: fonts.regular, fontSize: 16 },
-  pill: { borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 },
+  pill: { borderRadius: 999, paddingHorizontal: 8, paddingVertical: 4 },
   pillText: { fontFamily: fonts.bold, fontSize: 14 },
   note: { fontFamily: fonts.regular, fontSize: 14, paddingHorizontal: 4 },
 });
