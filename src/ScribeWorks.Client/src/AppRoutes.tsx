@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { Outlet, useNavigate, useRoutes, type RouteObject } from 'react-router-dom';
 import { setOnUnauthorized } from './api/client';
 import { DeviceSignInPage } from './pages/DeviceSignInPage';
+import { InvitePage } from './pages/InvitePage';
 import { PendingPage } from './pages/PendingPage';
 import { RecordingPage } from './pages/RecordingPage';
 import { RecordingsPage } from './pages/RecordingsPage';
@@ -12,6 +13,7 @@ import { Shell } from './Shell';
 
 const routes: RouteObject[] = [
   { path: '/sign-in', element: <SignInPage /> },
+  { path: '/invite/:token', element: <InvitePage /> },
   { path: '/pending', element: <PendingPage /> },
   {
     element: (
