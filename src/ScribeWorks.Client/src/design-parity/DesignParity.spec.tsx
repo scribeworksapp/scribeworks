@@ -85,3 +85,28 @@ test.describe('design parity: W1–W5 in light and dark', () => {
     }
   }
 });
+
+const settingsTabs: { name: string; tab: string; wait: string }[] = [
+  { name: 'w5-settings-people', tab: 'People', wait: 'Sam Lee' },
+  { name: 'w5-settings-storage', tab: 'Storage', wait: '212 GB free' },
+];
+
+test.describe('design parity: W5 Settings People and Storage tabs in light and dark', () => {
+  for (const view of settingsTabs) {
+    for (const scheme of ['light', 'dark'] as const) {
+      test(`${view.name} (${scheme})`, async ({ mount, page }) => {
+        await page.emulateMedia({ colorScheme: scheme });
+        await serve(page, 'me', {
+          '/api/auth/device-sessions': 'device-sessions',
+          '/api/admin/people': 'people',
+          '/api/storage': 'storage',
+        });
+        await mount(<DesignParityStory />, { hooksConfig: { route: '/settings' } });
+
+        await page.getByRole('tab', { name: view.tab }).click();
+        await expect(page.getByText(view.wait).first()).toBeVisible();
+        await expect(page).toHaveScreenshot(`${view.name}-${scheme}.png`, { fullPage: true });
+      });
+    }
+  }
+});
