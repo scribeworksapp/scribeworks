@@ -1,12 +1,13 @@
 using System.Net.Http.Json;
 using System.Text.Json.Nodes;
+using ScribeWorks.WebApi.Features.Accounts.Invites;
 
 namespace ScribeWorks.WebApi.Tests.Auth;
 
 // Sets invites up through the admin endpoint (C2), for every wave-1 server test.
 public static class InviteHelpers
 {
-    private const string INVITE_PATH = "/invite/";
+    private const string INVITE_PATH = InviteLinks.INVITE_PATH;
 
     // POST /api/admin/invites as this admin client; returns the response body ({ links, skipped }).
     public static async Task<JsonNode> CreateInviteAsync(HttpClient adminClient, string[] emails, string role)

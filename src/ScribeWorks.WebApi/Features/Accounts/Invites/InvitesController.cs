@@ -14,17 +14,19 @@ public class InvitesController(IInviteService invites) : ApiControllerBase
     [ProducesResponseType<InvitesCreatedView>(StatusCodes.Status200OK)]
     [ProducesResponseType<ErrorResponse>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType<ErrorResponse>(StatusCodes.Status403Forbidden)]
-    public Task<InvitesCreatedView> Create(InvitesRequest request) => invites.CreateAsync(request.Emails, request.Role);
+    public Task<InvitesCreatedView> Create(InvitesRequest request) => invites.CreateAsync(request.Emails, request.Role, Origin);
 
     [HttpPost("{id:guid}/link")]
     [ProducesResponseType<InviteLink>(StatusCodes.Status200OK)]
     [ProducesResponseType<ErrorResponse>(StatusCodes.Status403Forbidden)]
     [ProducesResponseType<ErrorResponse>(StatusCodes.Status404NotFound)]
-    public Task<InviteLink> Reissue(Guid id) => invites.ReissueAsync(id);
+    public Task<InviteLink> Reissue(Guid id) => invites.ReissueAsync(id, Origin);
 
     [HttpDelete("{id:guid}")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType<ErrorResponse>(StatusCodes.Status403Forbidden)]
     [ProducesResponseType<ErrorResponse>(StatusCodes.Status404NotFound)]
     public Task<NoContentResult> Cancel(Guid id) => NoContentAfter(invites.CancelAsync(id));
+
+    private string Origin => $"{Request.Scheme}://{Request.Host}";
 }
