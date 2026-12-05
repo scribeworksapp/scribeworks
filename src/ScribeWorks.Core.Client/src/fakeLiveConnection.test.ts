@@ -38,7 +38,7 @@ describe('fake live connection', () => {
     expect(fake.state()).toBe('offline');
   });
 
-  it('fake_WhenStoppedOrRefused_ShouldNeverChangeStateAgain', async () => {
+  it('fake_WhenStoppedOrRefused_ShouldNeverChangeStateOrDeliverAgain', async () => {
     const stopped = createFakeLiveConnection();
     const stoppedStates: LiveState[] = [];
     const stoppedRefusals: number[] = [];
@@ -55,7 +55,12 @@ describe('fake live connection', () => {
     const refusals: number[] = [];
     refused.onState((s) => refusedStates.push(s));
     refused.onRefused((status) => refusals.push(status));
+    const events: LiveEvent[] = [];
+    refused.onEvent((e) => events.push(e));
+    stopped.onEvent((e) => events.push(e));
     refused.refuse(403);
+    refused.deliver({ type: 'accountChanged' });
+    stopped.deliver({ type: 'accountChanged' });
     refused.goLive();
     refused.drop();
     refused.refuse(401);
@@ -63,6 +68,7 @@ describe('fake live connection', () => {
     expect(stoppedStates).toEqual(['live', 'offline']);
     expect(stoppedRefusals).toEqual([]);
     expect(stopped.state()).toBe('offline');
+    expect(events).toEqual([]);
     expect(refusedStates).toEqual(['offline']);
     expect(refusals).toEqual([403]);
     expect(refused.state()).toBe('offline');

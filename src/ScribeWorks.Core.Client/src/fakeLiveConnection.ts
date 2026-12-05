@@ -42,9 +42,10 @@ export function createFakeLiveConnection(): FakeLiveConnection {
     onState: states.add,
     onEvent: events.add,
     onRefused: refusals.add,
-    // As the real connection does, a frame of unknown type is dropped (a story may push anything).
+    // As the real connection does, a frame of unknown type, or any frame once finished, is dropped (a story may push
+    // anything).
     deliver(e) {
-      if (isLiveEvent(e)) events.emit(e);
+      if (!finished && isLiveEvent(e)) events.emit(e);
     },
     goLive: () => go('live'),
     drop: () => go('reconnecting'),
