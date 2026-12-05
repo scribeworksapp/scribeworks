@@ -20,7 +20,9 @@ public interface IRecordingService
 
     Task PutAudioAsync(Guid id, string? contentType, Stream body, CancellationToken cancellationToken);
 
-    Task<RecordingsPageView> ListAsync(string? query, string? source);
+    // summary is any (or empty), has, none or failed: has is a current summary text with no failure, failed is a failed job,
+    // none is everything else (no row, or a first job still waiting). q also matches the current summary text.
+    Task<RecordingsPageView> ListAsync(string? query, string? source, string? summary);
 
     Task<RecordingPageView> GetAsync(Guid id);
 
@@ -92,7 +94,7 @@ public class RecordingService(AppDbContext db, ICurrentUser currentUser, IBlobSt
         await db.SaveChangesAsync(cancellationToken);
     }
 
-    public async Task<RecordingsPageView> ListAsync(string? query, string? source)
+    public async Task<RecordingsPageView> ListAsync(string? query, string? source, string? summary)
     {
         var mine = db.Recordings.AsNoTracking().Where(r => r.UserId == UserId && r.DeletedAt == null);
         var filtered = mine;
@@ -104,8 +106,12 @@ public class RecordingService(AppDbContext db, ICurrentUser currentUser, IBlobSt
         if (!string.IsNullOrWhiteSpace(query))
         {
             var needle = query.Trim();
-            filtered = filtered.Where(r => EF.Functions.Like(r.Title, $"%{EscapeLike(needle)}%", "\\"));
+            var pattern = $"%{EscapeLike(needle)}%";
+            filtered = filtered.Where(r => EF.Functions.Like(r.Title, pattern, "\\")
+                || db.Summaries.Any(s => s.RecordingId == r.Id
+                    && db.SummaryVersions.Any(v => v.RecordingId == r.Id && v.Number == s.CurrentVersionNumber && EF.Functions.Like(v.Markdown, pattern, "\\"))));
         }
+        filtered = FilteredBySummary(filtered, summary);
 
         var found = await filtered.OrderByDescending(r => r.RecordedAt).ToListAsync();
         var summaries = await summaryViews.RowSummariesAsync(found.Select(r => r.Id).ToList());
@@ -183,6 +189,20 @@ public class RecordingService(AppDbContext db, ICurrentUser currentUser, IBlobSt
         r.PhoneName,
         r.AudioBlobKey != null,
         summary);
+
+    private IQueryable<Recording> FilteredBySummary(IQueryable<Recording> recordings, string? filter)
+    {
+        var failed = db.Summaries.Where(s => s.State == Features.Summaries.Data.SummaryState.Failed).Select(s => s.RecordingId);
+        var has = db.Summaries.Where(s => s.State != Features.Summaries.Data.SummaryState.Failed && s.CurrentVersionNumber != null).Select(s => s.RecordingId);
+        return filter?.Trim().ToLowerInvariant() switch
+        {
+            null or "" or "any" => recordings,
+            "has" => recordings.Where(r => has.Contains(r.Id)),
+            "failed" => recordings.Where(r => failed.Contains(r.Id)),
+            "none" => recordings.Where(r => !has.Contains(r.Id) && !failed.Contains(r.Id)),
+            _ => throw new BadRequestException($"Unknown summary filter '{filter}'."),
+        };
+    }
 
     private static string EscapeLike(string text) => text.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_");
 

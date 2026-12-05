@@ -55,6 +55,54 @@ test('recordings: search updates url and refetches', async ({ mount }) => {
   await expect(component.getByRole('row')).toHaveCount(4);
 });
 
+test('list: summary column shows the pill', async ({ mount }) => {
+  const component = await mount(<RecordingsStory routes={{ 'GET /api/recordings': list }} />);
+
+  await expect(component.getByRole('columnheader', { name: 'Summary' })).toBeVisible();
+  const meeting = component.getByRole('row').filter({ hasText: 'Plaud · 5 Dec 07:15' });
+  await expect(meeting.getByRole('cell').nth(5)).toHaveText('Meeting');
+  const none = component.getByRole('row').filter({ hasText: 'Voice note.m4a' });
+  await expect(none.getByRole('cell').nth(5)).toHaveText('None · Summarise');
+  await expect(component.getByRole('searchbox')).toHaveAttribute(
+    'placeholder',
+    'Search titles and summaries',
+  );
+});
+
+test('list: summary filter sends summary=failed', async ({ mount }) => {
+  const component = await mount(
+    <RecordingsStory
+      routes={{
+        'GET /api/recordings': list,
+        'GET /api/recordings?summary=failed': list,
+      }}
+    />,
+  );
+
+  await component.getByRole('combobox').selectOption('failed');
+  await expect(component.getByTestId('where')).toHaveText('/?summary=failed');
+  await expect(component.getByRole('combobox')).toHaveValue('failed');
+  await component.getByRole('combobox').selectOption('');
+  await expect(component.getByTestId('where')).toHaveText('/');
+});
+
+test('list: None · Summarise posts and shows Queued', async ({ mount }) => {
+  const component = await mount(
+    <RecordingsStory
+      routes={{
+        'GET /api/recordings': list,
+        'POST /api/recordings/c41e8b97-0d25-4a3c-b6f8-91a2e7d05c63/summary':
+          '__fixtures__/summary-card-queued.json',
+      }}
+    />,
+  );
+
+  const row = component.getByRole('row').filter({ hasText: 'Voice note.m4a' });
+  await row.getByRole('button', { name: 'Summarise Voice note.m4a' }).click();
+  await expect(row.getByRole('cell').nth(5)).toHaveText('Queued');
+  await expect(component.getByRole('button', { name: /^Summarise/ })).toHaveCount(1);
+});
+
 test('recordings: empty state', async ({ mount }) => {
   const component = await mount(
     <RecordingsStory routes={{ 'GET /api/recordings': 'recordings/recordings-page-empty.json' }} />,

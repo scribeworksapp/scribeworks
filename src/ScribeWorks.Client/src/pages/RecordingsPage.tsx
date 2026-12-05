@@ -1,24 +1,29 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { getRecordings } from '../api/recordings';
-import type { RecordingsPage as RecordingsData } from '../api/recordingsTypes';
+import type { RecordingsPage as RecordingsData, SummaryFilter } from '../api/recordingsTypes';
 import { EmptyRecordings } from './recordings/EmptyRecordings';
 import { RecordingsTable } from './recordings/RecordingsTable';
 import { RecordingsToolbar } from './recordings/RecordingsToolbar';
 
 const DEBOUNCE_MS = 250;
 
+function toSummaryFilter(value: string | null): SummaryFilter {
+  return value === 'has' || value === 'none' || value === 'failed' ? value : '';
+}
+
 export function RecordingsPage() {
   const [params, setParams] = useSearchParams();
   const q = params.get('q') ?? '';
   const source = params.get('source') ?? '';
+  const summary = toSummaryFilter(params.get('summary'));
   const [search, setSearch] = useState(q);
   const [data, setData] = useState<RecordingsData | null>(null);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
 
   const update = useCallback(
-    (next: { q?: string; source?: string }) => {
+    (next: { q?: string; source?: string; summary?: string }) => {
       setFailed(false);
       setParams(
         (current) => {
@@ -42,17 +47,17 @@ export function RecordingsPage() {
     return () => clearTimeout(timer);
   }, [search, q, update]);
 
-  // One request per screen, refetched when the URL's q or source changes.
+  // One request per screen, refetched when the URL's q, source or summary changes.
   useEffect(() => {
     let current = true;
-    getRecordings(q, source).then(
+    getRecordings(q, source, summary).then(
       (page) => current && setData(page),
       () => current && setFailed(true),
     );
     return () => {
       current = false;
     };
-  }, [q, source, attempt]);
+  }, [q, source, summary, attempt]);
 
   const retry = () => {
     setFailed(false);
@@ -83,6 +88,8 @@ export function RecordingsPage() {
         sources={data.sources}
         source={source}
         onSource={(kind) => update({ source: kind })}
+        summary={summary}
+        onSummary={(value) => update({ summary: value })}
       />
       <RecordingsTable rows={data.rows} />
     </div>
