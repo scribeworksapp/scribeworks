@@ -1,7 +1,11 @@
 import type { AudioDecoder } from '../core/audio/AudioDecoder';
-import { createFakeAudioDecoder } from '../core/audio/fakeAudioDecoder';
+import { audioDecodeNative } from '../../modules/audio-decode';
+import { createNativeAudioDecoder } from '../audio/nativeAudioDecoder';
 
-// TODO: replace with the native audio decoder module
 export function createDecoder(): AudioDecoder {
-  return createFakeAudioDecoder();
+  return createNativeAudioDecoder({
+    open: (uri, fromMs) => audioDecodeNative().open(uri, fromMs),
+    read: (id, chunkMs) => audioDecodeNative().read(id, chunkMs),
+    close: (id) => audioDecodeNative().close(id),
+  });
 }
