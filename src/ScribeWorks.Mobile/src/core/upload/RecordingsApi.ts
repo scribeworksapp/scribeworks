@@ -13,8 +13,6 @@ export interface CreateRecordingRequest {
   language: string;
   engine: string;
   segments: Segment[];
-  // Optional in C1. A PUT of the audio follows, so the server holds recording.uploaded until it lands (default false).
-  audioFollows?: boolean;
   // The recording's webhook opt-out: false keeps its events away from webhooks (default true).
   sendToWebhooks?: boolean;
 }

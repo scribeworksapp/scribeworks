@@ -75,10 +75,7 @@ public class RecordingService(AppDbContext db, ICurrentUser currentUser, IBlobSt
         }));
         await db.SaveChangesAsync();
         await events.RaiseAsync(EventTypes.TRANSCRIPT_READY, recording.Id, recording.UserId);
-        if (!request.AudioFollows)
-        {
-            await events.RaiseAsync(EventTypes.RECORDING_UPLOADED, recording.Id, recording.UserId);
-        }
+        await events.RaiseAsync(EventTypes.RECORDING_UPLOADED, recording.Id, recording.UserId);
         return new CreateRecordingResult(new CreateRecordingResponse(recording.Id, false), true);
     }
 
@@ -100,7 +97,8 @@ public class RecordingService(AppDbContext db, ICurrentUser currentUser, IBlobSt
         await db.SaveChangesAsync(cancellationToken);
         if (firstAudio)
         {
-            await events.RaiseAsync(EventTypes.RECORDING_UPLOADED, recording.Id, recording.UserId);
+            // No bus event: recording.uploaded was raised when the recording was created. Open pages just reload.
+            await SendLiveAsync(recording.UserId, new RecordingChanged(recording.Id));
         }
     }
 
