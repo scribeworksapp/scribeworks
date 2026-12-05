@@ -13,7 +13,7 @@ namespace ScribeWorks.WebApi.Features.Accounts.Invites;
 public sealed class InviteService(AppDbContext db, TimeProvider clock, ICurrentUser currentUser, InviteLinks links) : IInviteService
 {
     private const int MAX_EMAILS = 50;
-    private const string EXPIRES_FORMAT = "d MMM";
+    public const string EXPIRES_FORMAT = "d MMM";
     private static readonly TimeSpan Validity = TimeSpan.FromDays(7);
 
     public async Task<InvitesCreatedView> CreateAsync(IReadOnlyList<string>? emails, string? role, string origin)

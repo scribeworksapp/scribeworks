@@ -1,6 +1,8 @@
+using System.Globalization;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json.Nodes;
+using ScribeWorks.WebApi.Features.Accounts.Invites;
 using ScribeWorks.WebApi.Tests.Auth;
 
 namespace ScribeWorks.WebApi.Tests.Invites;
@@ -28,7 +30,8 @@ public class InviteExpiryTests : ApiTestFixture
         using var response = await Client.PostAsync($"/api/admin/invites/{link["inviteId"]!.GetValue<string>()}/link", null);
 
         var reissued = (await response.Content.ReadFromJsonAsync<JsonNode>())!;
-        reissued["expiresLabel"]!.GetValue<string>().ShouldNotBe(link["expiresLabel"]!.GetValue<string>());
+        var expected = Clock.GetUtcNow().AddDays(7).UtcDateTime.ToString(InviteService.EXPIRES_FORMAT, CultureInfo.InvariantCulture);
+        reissued["expiresLabel"]!.GetValue<string>().ShouldBe(expected);
         (await AnonymousClient.GetAsync($"/api/invites/{InviteHelpers.TokenOf(reissued)}")).StatusCode.ShouldBe(HttpStatusCode.OK);
     }
 
