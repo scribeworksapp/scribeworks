@@ -177,7 +177,6 @@ public class SummaryViews(AppDbContext db, ICurrentUser currentUser, ILlmSetting
     {
         // Model, host and parts belong to the text the model wrote, so a hand edit shows the generated version it grew from.
         var written = versions.LastOrDefault(v => v.Number <= current.Number && v.Kind == SummaryVersionKind.Generated);
-        var confidence = summary.DetectConfidence;
         return new SummaryDetailsView(
             template?.Label ?? current.TemplateName ?? "Unknown",
             DetectedLabel(summary),
