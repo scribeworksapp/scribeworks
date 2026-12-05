@@ -1,6 +1,9 @@
 using Agoda.IoC.Core;
+using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using ScribeWorks.WebApi.Data;
+using ScribeWorks.WebApi.Features.Recordings.Data;
+using ScribeWorks.WebApi.Features.Recordings.Sharing.Data;
 using ScribeWorks.WebApi.Infrastructure;
 using ScribeWorks.WebApi.Infrastructure.Identity;
 
@@ -16,19 +19,90 @@ public interface IRecordingAccess
     Task HideAsync(Guid id);
 }
 
-#pragma warning disable S1135
-// TODO: replace the placeholder: admit viewers (a person share, or a server-wide link), record their visits, and hide.
-#pragma warning restore S1135
 [RegisterPerRequest(For = typeof(IRecordingAccess))]
-public class RecordingAccess(AppDbContext db, ICurrentUser currentUser) : IRecordingAccess
+public class RecordingAccess(AppDbContext db, ICurrentUser currentUser, TimeProvider clock) : IRecordingAccess
 {
     public async Task<RecordingRead> ForReadAsync(Guid id)
     {
-        var userId = currentUser.Id ?? throw new InvalidOperationException("A recording is always reached by a signed-in person.");
-        var recording = await db.Recordings.AsNoTracking().SingleOrDefaultAsync(r => r.Id == id && r.UserId == userId && r.DeletedAt == null)
+        var userId = CallerId();
+        var recording = await db.Recordings.AsNoTracking().SingleOrDefaultAsync(r => r.Id == id && r.DeletedAt == null)
             ?? throw new NotFoundException("not_found");
-        return new RecordingRead(recording, IsOwner: true);
+        if (recording.UserId == userId)
+        {
+            return new RecordingRead(recording, IsOwner: true);
+        }
+
+        // A viewer holds an unrevoked share, or the recording's link is server-wide. The owner's state is not checked (D21).
+        var share = await db.RecordingShares.SingleOrDefaultAsync(s => s.RecordingId == id && s.UserId == userId);
+        var viaShare = share is { RevokedAt: null };
+        if (!viaShare && recording.LinkScope != LinkScope.Server)
+        {
+            throw new NotFoundException("not_found");
+        }
+
+        var now = clock.GetUtcNow();
+        if (share == null)
+        {
+            await AddLinkRowAsync(id, userId, now);
+        }
+        else
+        {
+            if (!viaShare)
+            {
+                // Revoked, but the link is server-wide: the visit makes it an active Link row, whatever it was (D19).
+                share.Via = ShareVia.Link;
+                share.RevokedAt = null;
+                share.CreatedAt = now;
+            }
+
+            Visit(share, now);
+            await db.SaveChangesAsync();
+        }
+
+        return new RecordingRead(recording, IsOwner: false);
     }
 
-    public Task HideAsync(Guid id) => throw new NotFoundException("not_found");
+    private static void Visit(RecordingShare share, DateTimeOffset now)
+    {
+        share.LastOpenedAt = now;
+        share.HiddenAt = null;
+    }
+
+    // Two first opens at once can both insert; the unique (RecordingId, UserId) index refuses the second, which then
+    // visits the row the first made.
+    private async Task AddLinkRowAsync(Guid id, Guid userId, DateTimeOffset now)
+    {
+        var added = new RecordingShare { Id = Guid.NewGuid(), RecordingId = id, UserId = userId, Via = ShareVia.Link, CreatedAt = now, LastOpenedAt = now };
+        db.RecordingShares.Add(added);
+        try
+        {
+            await db.SaveChangesAsync();
+        }
+        catch (DbUpdateException e) when (e.InnerException is SqliteException { SqliteExtendedErrorCode: 2067 })
+        {
+            db.Entry(added).State = EntityState.Detached;
+            var existing = await db.RecordingShares.SingleOrDefaultAsync(s => s.RecordingId == id && s.UserId == userId) ?? throw new InvalidOperationException("The share row could not be added and does not exist.");
+            if (existing.RevokedAt != null)
+            {
+                existing.Via = ShareVia.Link;
+                existing.RevokedAt = null;
+                existing.CreatedAt = now;
+            }
+
+            Visit(existing, now);
+            await db.SaveChangesAsync();
+        }
+    }
+
+    public async Task HideAsync(Guid id)
+    {
+        var userId = CallerId();
+        var share = await db.RecordingShares.SingleOrDefaultAsync(s => s.RecordingId == id && s.UserId == userId && s.RevokedAt == null
+                && db.Recordings.Any(r => r.Id == id && r.DeletedAt == null && r.UserId != userId))
+            ?? throw new NotFoundException("not_found");
+        share.HiddenAt = clock.GetUtcNow();
+        await db.SaveChangesAsync();
+    }
+
+    private Guid CallerId() => currentUser.Id ?? throw new InvalidOperationException("A recording is always reached by a signed-in person.");
 }

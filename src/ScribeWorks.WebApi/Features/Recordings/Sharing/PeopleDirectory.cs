@@ -32,12 +32,13 @@ public class PeopleDirectory(AppDbContext db, ICurrentUser currentUser) : IPeopl
             return new PeopleSearchView([]);
         }
 
-        var pattern = $"%{needle.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_")}%";
-        var people = await Approved()
-            .Where(u => EF.Functions.Like(u.Name, pattern, "\\") || EF.Functions.Like(u.Email, pattern, "\\"))
-            .OrderBy(u => u.Name).ThenBy(u => u.Email)
+        // Matched in memory: SQLite's LIKE folds ASCII case only, so "él" would not find "Élodie".
+        var candidates = await Approved().ToListAsync();
+        var people = candidates
+            .Where(u => u.Name.Contains(needle, StringComparison.OrdinalIgnoreCase) || u.Email.Contains(needle, StringComparison.OrdinalIgnoreCase))
+            .OrderBy(u => u.Name, StringComparer.OrdinalIgnoreCase).ThenBy(u => u.Email, StringComparer.OrdinalIgnoreCase)
             .Take(MAX_RESULTS)
-            .ToListAsync();
+            .ToList();
         return new PeopleSearchView(people.Select(MatchOf).ToList());
     }
 
