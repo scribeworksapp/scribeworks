@@ -1,10 +1,11 @@
 import { createHash } from 'node:crypto';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   base64Url,
   challengeFor,
   deviceNameFrom,
   httpRefused,
+  isScribeWorksServer,
   newState,
   newVerifier,
   normaliseOrigin,
@@ -140,5 +141,31 @@ describe('handoff', () => {
     expect(parseRedirect(redirect({ state, iss: origin }), { state, origin })).toEqual({
       kind: 'incomplete',
     });
+  });
+
+  it('never accepts a reply with the wrong issuer or state, so the verifier has no code to go with', () => {
+    expect(
+      parseRedirect(redirect({ code: 'c', state, iss: 'https://evil.example' }), { state, origin }),
+    ).toEqual({ kind: 'foreign' });
+    expect(
+      parseRedirect(redirect({ code: 'c', state: 'other', iss: origin }), { state, origin }),
+    ).toEqual({
+      kind: 'foreign',
+    });
+    expect(parseRedirect(redirect({ code: 'c', state }), { state, origin })).toEqual({
+      kind: 'foreign',
+    });
+  });
+
+  it('knows a ScribeWorks server by its auth options', async () => {
+    const answer = (body: string, status = 200) =>
+      vi.fn().mockResolvedValue(new Response(body, { status })) as unknown as typeof fetch;
+    expect(await isScribeWorksServer(answer('{"google":true}'), origin)).toBe(true);
+    expect(await isScribeWorksServer(answer('{"google":false}'), origin)).toBe(true);
+    expect(await isScribeWorksServer(answer('<html></html>'), origin)).toBe(false);
+    expect(await isScribeWorksServer(answer('{"other":1}'), origin)).toBe(false);
+    expect(await isScribeWorksServer(answer('{"google":true}', 404), origin)).toBe(false);
+    const down = vi.fn().mockRejectedValue(new Error('offline')) as unknown as typeof fetch;
+    expect(await isScribeWorksServer(down, origin)).toBe(false);
   });
 });

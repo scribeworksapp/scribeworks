@@ -1,3 +1,4 @@
+import { useLocalSearchParams } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { useState } from 'react';
 import {
@@ -14,6 +15,7 @@ import { ExchangeError, exchangeCode } from '../../signIn/exchange';
 import {
   challengeFor,
   httpRefused,
+  isScribeWorksServer,
   newState,
   newVerifier,
   normaliseOrigin,
@@ -23,6 +25,7 @@ import {
 } from '../../signIn/handoff';
 import { useServices } from '../../services/ServicesProvider';
 import { fonts, useTheme } from '../../theme';
+import { FinishingSteps, type StepState } from './FinishingSteps';
 import { screenTestIds } from '../screenTestIds';
 import { deviceName, randomBytes, sha256Base64 } from './handoffDevice';
 import { signInTestIds } from './testIds';
@@ -31,7 +34,29 @@ import { signInTestIds } from './testIds';
 // The repo's self-hosting notes (the README's Deploy section).
 export const SELF_HOST_URL = 'https://github.com/scribeworksapp/scribeworks#deploy';
 
-const GENERIC_ERROR = "Couldn't sign in. Try again.";
+const GENERIC_ERROR: Failure = { title: "Couldn't sign in.", text: 'Try again.' };
+
+// P12 and S10–S12: one message in words with an icon, never colour alone. S9 (cancelled) is a quiet note instead.
+type Failure = { title: string; text: string };
+type Steps = Record<'server' | 'signedIn' | 'phoneKey' | 'ready', StepState>;
+
+const EXPIRED: Failure = {
+  title: 'Sign-in expired.',
+  text: 'The sign-in link only lasts a few minutes. Start again. Nothing was saved on this phone.',
+};
+const hostOf = (origin: string): string => origin.replace(/^https?:\/\//, '');
+const notAServer = (origin: string): Failure => ({
+  title: '',
+  text: `${hostOf(origin)} didn't answer as a ScribeWorks server. Check the address.`,
+});
+const wrongServer = (origin: string): Failure => ({
+  title: '',
+  text: `That reply didn't come from ${hostOf(origin)}, so it was ignored.`,
+});
+
+const SIGNED_OUT_NOTICE = 'This phone was signed out on the web.';
+const CANCELLED_NOTICE = 'Sign-in cancelled';
+const PENDING_MESSAGE = "An admin hasn't approved this account yet. Nothing uploads until they do.";
 
 // P1: the person types their server, signs in with Google in the system browser (PKCE handoff, C4) and comes back with a
 // device session, which the gate then shows the app for.
@@ -40,33 +65,51 @@ export function SignInScreen() {
   const { session } = useServices();
   const [typed, setTyped] = useState('');
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<Failure | null>(null);
+  const [cancelled, setCancelled] = useState(false);
+  const [steps, setSteps] = useState<Steps | null>(null);
+  const [pending, setPending] = useState(false);
+  const { notice } = useLocalSearchParams<{ notice?: string }>();
   const origin = normaliseOrigin(typed);
+
+  function fail(failure: Failure) {
+    setSteps(null);
+    setError(failure);
+  }
 
   async function signIn(server: string) {
     setBusy(true);
     setError(null);
+    setCancelled(false);
+    setPending(false);
     try {
+      // S12: ask the typed address before the browser opens.
+      if (!(await isScribeWorksServer(fetch, server))) return fail(notAServer(server));
+
       const verifier = newVerifier(randomBytes);
       const state = newState(randomBytes);
       const challenge = await challengeFor(verifier, sha256Base64);
       const url = signInUrl(server, { challenge, state, deviceName: deviceName() });
       const result = await WebBrowser.openAuthSessionAsync(url, SIGN_IN_REDIRECT);
-      // Closing the browser is a quiet return.
-      if (result.type === 'cancel' || result.type === 'dismiss') return;
-      if (result.type !== 'success') return setError(GENERIC_ERROR);
+      // S9: closing the browser sheet is a quiet return.
+      if (result.type === 'cancel' || result.type === 'dismiss') return setCancelled(true);
+      if (result.type !== 'success') return fail(GENERIC_ERROR);
 
       const redirect = parseRedirect(result.url, { state, origin: server });
-      if (redirect.kind === 'cancelled') return;
-      if (redirect.kind === 'foreign') {
-        return setError(`Sign-in didn't come from ${server}. Try again.`);
-      }
-      if (redirect.kind === 'incomplete') return setError(GENERIC_ERROR);
+      if (redirect.kind === 'cancelled') return setCancelled(true);
+      // S11: nothing is exchanged, so the verifier never leaves the phone.
+      if (redirect.kind === 'foreign') return fail(wrongServer(server));
+      if (redirect.kind === 'incomplete') return fail(GENERIC_ERROR);
 
-      await session.set(await exchangeCode(fetch, server, redirect.code, verifier));
+      setSteps({ server: 'done', signedIn: 'done', phoneKey: 'running', ready: 'waiting' });
+      const stored = await exchangeCode(fetch, server, redirect.code, verifier);
+      setSteps({ server: 'done', signedIn: 'done', phoneKey: 'done', ready: 'done' });
+      setPending(stored.me.state === 'pending');
+      await session.set(stored);
     } catch (failure) {
+      // S10: an expired or reused code.
       const expired = failure instanceof ExchangeError && failure.code === 'sign_in_expired';
-      setError(expired ? 'That sign-in expired. Try again.' : GENERIC_ERROR);
+      fail(expired ? EXPIRED : GENERIC_ERROR);
     } finally {
       setBusy(false);
     }
@@ -87,53 +130,99 @@ export function SignInScreen() {
             Record anything. Transcribed on this phone, kept on your own server.
           </Text>
         </View>
-        <View style={styles.form}>
-          <Text style={[styles.label, { color: colors.inkMuted }]}>Your server</Text>
-          <TextInput
-            testID={signInTestIds.server}
-            accessibilityLabel="Your server"
-            value={typed}
-            onChangeText={setTyped}
-            autoCapitalize="none"
-            autoCorrect={false}
-            keyboardType="url"
-            placeholder="scribe.example.com"
-            placeholderTextColor={colors.inkFaint}
-            style={[
-              styles.input,
-              { color: colors.ink, backgroundColor: colors.panel, borderColor: colors.edgeStrong },
-            ]}
-          />
-          {httpRefused(typed) ? (
-            <Text
-              testID={signInTestIds.httpRefused}
-              style={{ color: colors.danger, fontFamily: fonts.regular }}
+        {steps ? (
+          <FinishingSteps {...steps} />
+        ) : (
+          <View style={styles.form}>
+            {notice === 'signed_out' && !error && !cancelled ? (
+              <Text testID={signInTestIds.notice} style={[styles.note, { color: colors.inkMuted }]}>
+                {SIGNED_OUT_NOTICE}
+              </Text>
+            ) : null}
+            <Text style={[styles.label, { color: colors.inkMuted }]}>Your server</Text>
+            <TextInput
+              testID={signInTestIds.server}
+              accessibilityLabel="Your server"
+              value={typed}
+              onChangeText={setTyped}
+              autoCapitalize="none"
+              autoCorrect={false}
+              keyboardType="url"
+              placeholder="scribe.example.com"
+              placeholderTextColor={colors.inkFaint}
+              style={[
+                styles.input,
+                {
+                  color: colors.ink,
+                  backgroundColor: colors.panel,
+                  borderColor: colors.edgeStrong,
+                },
+              ]}
+            />
+            {httpRefused(typed) ? (
+              <Text
+                testID={signInTestIds.httpRefused}
+                style={{ color: colors.danger, fontFamily: fonts.regular }}
+              >
+                Use an https address. Plain http works only for servers on your own computer or
+                network.
+              </Text>
+            ) : null}
+            <Pressable
+              testID={signInTestIds.signIn}
+              accessibilityRole="button"
+              accessibilityState={{ disabled }}
+              disabled={disabled}
+              onPress={() => origin && void signIn(origin)}
+              style={[
+                styles.button,
+                { backgroundColor: colors.signal, opacity: disabled ? 0.5 : 1 },
+              ]}
             >
-              Use an https address. Plain http works only for servers on your own computer or
-              network.
-            </Text>
-          ) : null}
-          <Pressable
-            testID={signInTestIds.signIn}
-            accessibilityRole="button"
-            accessibilityState={{ disabled }}
-            disabled={disabled}
-            onPress={() => origin && void signIn(origin)}
-            style={[styles.button, { backgroundColor: colors.signal, opacity: disabled ? 0.5 : 1 }]}
-          >
-            <Text style={[styles.buttonLabel, { color: colors.signalInk }]}>
-              Continue with Google
-            </Text>
-          </Pressable>
-          {error ? (
-            <Text
-              testID={signInTestIds.error}
-              style={{ color: colors.danger, fontFamily: fonts.regular }}
-            >
-              {error}
-            </Text>
-          ) : null}
-        </View>
+              <Text style={[styles.buttonLabel, { color: colors.signalInk }]}>
+                {error ? 'Sign in again' : 'Sign in'}
+              </Text>
+            </Pressable>
+            {cancelled ? (
+              <Text testID={signInTestIds.notice} style={[styles.note, { color: colors.inkMuted }]}>
+                {CANCELLED_NOTICE}
+              </Text>
+            ) : null}
+            {error ? (
+              <View style={styles.failure}>
+                <Text style={{ color: colors.danger }}>{'\u26A0'}</Text>
+                <Text
+                  testID={signInTestIds.error}
+                  accessibilityRole="alert"
+                  style={[styles.failureText, { color: colors.danger, fontFamily: fonts.regular }]}
+                >
+                  {error.title ? (
+                    <Text style={{ fontFamily: fonts.bold }}>{error.title} </Text>
+                  ) : null}
+                  {error.text}
+                </Text>
+              </View>
+            ) : null}
+            {error ? (
+              <Text
+                testID={signInTestIds.anotherServer}
+                accessibilityRole="link"
+                onPress={() => {
+                  setTyped('');
+                  setError(null);
+                }}
+                style={[styles.note, styles.link, { color: colors.signalText }]}
+              >
+                Use another server
+              </Text>
+            ) : null}
+          </View>
+        )}
+        {pending ? (
+          <Text testID={signInTestIds.pending} style={[styles.note, { color: colors.inkMuted }]}>
+            {PENDING_MESSAGE}
+          </Text>
+        ) : null}
         <Text style={[styles.note, { color: colors.inkMuted }]}>
           New accounts wait until an admin approves them.
         </Text>
@@ -172,6 +261,8 @@ const styles = StyleSheet.create({
   },
   button: { borderRadius: 14, height: 56, alignItems: 'center', justifyContent: 'center' },
   buttonLabel: { fontSize: 17, fontFamily: fonts.regular },
+  failure: { flexDirection: 'row', gap: 8 },
+  failureText: { flex: 1 },
   note: { fontSize: 15, fontFamily: fonts.regular, textAlign: 'center', lineHeight: 24 },
   link: { fontFamily: fonts.bold },
 });
