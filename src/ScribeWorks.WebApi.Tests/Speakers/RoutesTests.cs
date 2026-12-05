@@ -124,9 +124,18 @@ public class RoutesTests : SpeakerJobsFixture
         var id = await CreateAsync(Client, NewRequest($"routes-shape-{route.Name}"));
         await PutAudioAsync(Client, id, new byte[2048]);
         await WaitUntilIdleAsync(id);
-        await SeedSpeakersAsync(id, (1, null, [0]));
-        var speaker = (await ReadSpeakersAsync(id)).Speakers.Single().Id;
-        using var request = route.Request(id, speaker, route.Body);
+        // Two real speakers, so merge has a speaker to merge into and unmerge has a merge to undo.
+        await SeedSpeakersAsync(id, (1, null, [0]), (2, null, [1]));
+        var speakers = (await ReadSpeakersAsync(id)).Speakers;
+        var first = speakers.Single(s => s.Number == 1).Id;
+        var second = speakers.Single(s => s.Number == 2).Id;
+        if (route.Name == "unmerge")
+        {
+            await SetMergedAsync(id, 1, 2);
+        }
+
+        var body = route.Name == "merge" ? new { intoSpeakerId = second } : route.Body;
+        using var request = route.Request(id, first, body);
 
         var response = await Client.SendAsync(request);
 

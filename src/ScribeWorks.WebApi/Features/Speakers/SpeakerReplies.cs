@@ -22,6 +22,7 @@ public interface ISpeakerReplies
 public class SpeakerReplies(IRecordingService recordings, ISpeakerGuard guard, ISpeakerJobs jobs) : ISpeakerReplies
 {
     public const string NEEDS_AUDIO = "needs_audio";
+    public const string INVALID_REQUEST = "invalid_request";
 
     public async Task<RecordingPageView> AfterAsync(Guid recordingId, Task change)
     {
@@ -32,6 +33,11 @@ public class SpeakerReplies(IRecordingService recordings, ISpeakerGuard guard, I
     public async Task<RecordingPageView> AfterIdentifyAsync(Guid recordingId, IdentifyRequest request)
     {
         var recording = await guard.FindEditableAsync(recordingId);
+        if (request.KeepFixes == null || request.ExpectedSpeakers is < 1 or > 50)
+        {
+            throw new BadRequestException(INVALID_REQUEST);
+        }
+
         if (recording.AudioBlobKey == null)
         {
             throw new ConflictException(NEEDS_AUDIO);

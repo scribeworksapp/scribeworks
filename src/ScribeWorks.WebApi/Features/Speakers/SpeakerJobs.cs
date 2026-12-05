@@ -37,7 +37,7 @@ public class SpeakerJobs(AppDbContext db, ISpeakerGuard guard, ILiveEvents live,
     public async Task IdentifyAsync(Guid recordingId, IdentifyRequest request)
     {
         var recording = await guard.FindEditableAsync(recordingId);
-        await QueueAsync(recording, request.KeepFixes, request.ExpectedSpeakers);
+        await QueueAsync(recording, request.KeepFixes ?? true, request.ExpectedSpeakers);
     }
 
     private async Task QueueAsync(Recording recording, bool keepFixes, int? expectedSpeakers)

@@ -52,6 +52,24 @@ public class IdentifyTests : SpeakerJobsFixture
         (await JsonOf(response))!["error"]!.GetValue<string>().ShouldBe("needs_audio");
     }
 
+    private static IEnumerable<TestCaseData> InvalidIdentifyBodies()
+    {
+        yield return new TestCaseData(new { }).SetName("Identify_WhenKeepFixesIsMissing_ShouldBe400InvalidRequest");
+        yield return new TestCaseData(new { keepFixes = true, expectedSpeakers = 0 }).SetName("Identify_WhenExpectedSpeakersIs0_ShouldBe400InvalidRequest");
+        yield return new TestCaseData(new { keepFixes = true, expectedSpeakers = 51 }).SetName("Identify_WhenExpectedSpeakersIs51_ShouldBe400InvalidRequest");
+    }
+
+    [TestCaseSource(nameof(InvalidIdentifyBodies))]
+    public async Task Identify_WhenBodyInvalid_ShouldBe400InvalidRequest(object body)
+    {
+        var id = await CreateSettledAsync($"identify-invalid-{Guid.NewGuid():N}");
+
+        var response = await Client.PostAsJsonAsync($"/api/recordings/{id}/speakers/identify", body);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        (await JsonOf(response))!["error"]!.GetValue<string>().ShouldBe("invalid_request");
+    }
+
     [Test]
     public async Task Identify_WhenBusy_ShouldBe409SpeakersBusy()
     {

@@ -30,26 +30,6 @@ public class SpeakerRequestValidationTests
         Failures(new SplitSegmentRequest(0, null)).ShouldBe(0);
     }
 
-    [TestCase(0)]
-    [TestCase(51)]
-    public void Identify_WhenExpectedSpeakersIsOutside1To50_ShouldFail(int expected)
-    {
-        Failures(new IdentifyRequest(true, expected)).ShouldBe(1);
-    }
-
-    [TestCase(1)]
-    [TestCase(50)]
-    public void Identify_WhenExpectedSpeakersIsInside1To50_ShouldPass(int expected)
-    {
-        Failures(new IdentifyRequest(true, expected)).ShouldBe(0);
-    }
-
-    [Test]
-    public void Identify_WhenExpectedSpeakersIsNull_ShouldPass()
-    {
-        Failures(new IdentifyRequest(false, null)).ShouldBe(0);
-    }
-
     private static int Failures<T>(T request)
         where T : class
     {
