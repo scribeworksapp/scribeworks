@@ -113,6 +113,17 @@ runs:
         ./gradlew "${args[@]}"
         ccache --show-stats
 
+    # Runs the JVM unit tests of the app's local native modules (src/ScribeWorks.Mobile/modules/*).
+    - name: JVM unit tests (testDebugUnitTest)
+      shell: bash
+      working-directory: src/ScribeWorks.Mobile/android
+      env:
+        NDK_VERSION: ${{ steps.ndk.outputs.version }}
+      run: |
+        args=(testDebugUnitTest -PreactNativeArchitectures=arm64-v8a,x86_64 --console=plain)
+        if [ -n "$NDK_VERSION" ]; then args+=("-PndkVersion=$NDK_VERSION"); fi
+        ./gradlew "${args[@]}"
+
     - name: Save the Gradle cache
       if: inputs.save-caches == 'true'
       uses: actions/cache/save@v4
