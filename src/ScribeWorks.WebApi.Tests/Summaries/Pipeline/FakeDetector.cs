@@ -1,0 +1,36 @@
+using ScribeWorks.WebApi.Features.Summaries.Engine;
+using ScribeWorks.WebApi.Features.Summaries.Llm;
+
+namespace ScribeWorks.WebApi.Tests.Summaries.Pipeline;
+
+// A test double for IDetector: answers with Result, or fails the first FailTimes calls.
+public sealed class FakeDetector : IDetector
+{
+    public DetectResult? Result { get; set; }
+
+    public int FailTimes { get; set; }
+
+    public int Calls { get; private set; }
+
+    public IReadOnlyList<DetectCandidate> LastCandidates { get; private set; } = [];
+
+    public void Reset()
+    {
+        Result = null;
+        FailTimes = 0;
+        Calls = 0;
+        LastCandidates = [];
+    }
+
+    public Task<DetectResult> DetectAsync(TranscriptInput transcript, IReadOnlyList<DetectCandidate> candidates, LlmEndpoint endpoint, CancellationToken cancellationToken)
+    {
+        Calls++;
+        LastCandidates = candidates;
+        if (Calls <= FailTimes)
+        {
+            throw new LlmFailureException(new LlmFailure(LlmFailureKind.TimedOut, "example.com did not answer."));
+        }
+
+        return Task.FromResult(Result ?? throw new InvalidOperationException("The test set no detect result."));
+    }
+}
