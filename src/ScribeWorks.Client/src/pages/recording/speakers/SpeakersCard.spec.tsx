@@ -72,7 +72,7 @@ test('Card_RowMenu_ShouldCallOpenNameOpenMergeAndPlayClip', async ({ mount, page
     'data-speaker-id',
     mara.id,
   );
-  await component.getByTestId(testIds.placeholderClose).click();
+  await component.getByTestId(testIds.nameDialog).getByRole('button', { name: 'Cancel' }).click();
 
   await menuButton.click();
   await item.getByRole('menuitem', { name: 'Merge into…' }).click();
