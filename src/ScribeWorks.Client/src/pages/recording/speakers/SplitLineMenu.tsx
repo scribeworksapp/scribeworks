@@ -5,6 +5,7 @@ import { moveSegments, splitSegment } from '../../../api/speakers';
 import { useSpeakerActions } from './SpeakerActions';
 import { SpeakerAvatar } from './SpeakerAvatar';
 import { testIds } from './testIds';
+import { useModal } from './useModal';
 import type { OpenVia } from './useLineGestures';
 import { wordLabel, wordStarts } from './wordAt';
 
@@ -44,24 +45,15 @@ export function SplitLineMenu({ segment, via, at, splitAt, onClose }: Props) {
   const labelId = useId();
   const needsPicker = via === 'key' && splitAt === null;
 
-  useEffect(() => {
-    menu.current?.querySelector<HTMLElement>('[role="menuitem"], select')?.focus();
-  }, []);
+  useModal(menu, onClose, '[role="menuitem"], select');
 
-  // Escape and a press outside close the menu, wherever focus is.
+  // A press outside closes the menu (Escape is the modal's).
   useEffect(() => {
-    const onKey = (event: globalThis.KeyboardEvent) => {
-      if (event.key === 'Escape') onClose();
-    };
     const onPress = (event: PointerEvent) => {
       if (!menu.current?.contains(event.target as Node)) onClose();
     };
-    document.addEventListener('keydown', onKey);
     document.addEventListener('pointerdown', onPress);
-    return () => {
-      document.removeEventListener('keydown', onKey);
-      document.removeEventListener('pointerdown', onPress);
-    };
+    return () => document.removeEventListener('pointerdown', onPress);
   }, [onClose]);
 
   const arrows = (event: KeyboardEvent<HTMLDivElement>) => {
@@ -99,6 +91,7 @@ export function SplitLineMenu({ segment, via, at, splitAt, onClose }: Props) {
     <div
       ref={menu}
       role="dialog"
+      aria-modal="true"
       aria-label={`Line actions for ${segment.timeLabel}`}
       data-testid={testIds.splitMenu}
       data-index={segment.index}

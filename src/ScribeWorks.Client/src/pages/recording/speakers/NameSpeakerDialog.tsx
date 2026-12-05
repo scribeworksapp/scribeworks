@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { ApiError } from '../../../api/client';
 import type { SpeakerName } from '../../../api/recordingsTypes';
 import { names as fetchNames, rename } from '../../../api/speakers';
+import { Backdrop, useModal } from './useModal';
 import { NameSuggestions } from './NameSuggestions';
 import { useSpeakerActions } from './SpeakerActions';
 import { SpeakerAvatar } from './SpeakerAvatar';
@@ -18,9 +19,6 @@ function failureText(error: unknown): string {
   }
   return 'Couldn’t save the name. Try again.';
 }
-
-const focusable =
-  'button:not([disabled]), input:not([disabled]), [href], [tabindex]:not([tabindex="-1"])';
 
 // W7: hear up to three samples of a speaker, pick a name you've used or type one, and save it.
 export function NameSpeakerDialog({
@@ -41,12 +39,7 @@ export function NameSpeakerDialog({
   const dialog = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
 
-  // Focus moves in, and goes back to whatever opened the dialog.
-  useEffect(() => {
-    const opener = document.activeElement as HTMLElement | null;
-    input.current?.focus();
-    return () => opener?.focus();
-  }, []);
+  useModal(dialog, onClose, 'input');
 
   // Suggestions follow the typing, after a short pause. A failed lookup shows no list; the typed name still works.
   // Renaming starts on the current name, which would only suggest itself, so that asks for the full list.
@@ -87,135 +80,118 @@ export function NameSpeakerDialog({
     }
   };
 
-  const keys = (event: React.KeyboardEvent) => {
-    if (event.key === 'Escape') {
-      event.stopPropagation();
-      onClose();
-      return;
-    }
-    if (event.key !== 'Tab' || !dialog.current) return;
-    const items = [...dialog.current.querySelectorAll<HTMLElement>(focusable)];
-    const first = items[0];
-    const last = items[items.length - 1];
-    if (event.shiftKey && document.activeElement === first) {
-      event.preventDefault();
-      last.focus();
-    } else if (!event.shiftKey && document.activeElement === last) {
-      event.preventDefault();
-      first.focus();
-    }
-  };
-
   return (
-    <div
-      ref={dialog}
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby={titleId}
-      data-testid={testIds.nameDialog}
-      data-speaker-id={speakerId}
-      onKeyDown={keys}
-      className="panel fixed top-1/2 left-1/2 z-50 grid w-[min(28rem,92vw)] -translate-x-1/2 -translate-y-1/2 gap-3 p-4 shadow-xl"
-    >
-      <div className="flex items-center gap-2">
-        <SpeakerAvatar row={row} size="lg" />
-        <h2 id={titleId} className="text-lg font-bold text-ink">
-          {row.name ? `Rename ${row.label}` : `Who is ${row.label}?`}
-        </h2>
-      </div>
+    <>
+      <Backdrop onClose={onClose} />
+      <div
+        ref={dialog}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        data-testid={testIds.nameDialog}
+        data-speaker-id={speakerId}
+        className="panel fixed top-1/2 left-1/2 z-50 grid w-[min(28rem,92vw)] -translate-x-1/2 -translate-y-1/2 gap-3 p-4 shadow-xl"
+      >
+        <div className="flex items-center gap-2">
+          <SpeakerAvatar row={row} size="lg" />
+          <h2 id={titleId} className="text-lg font-bold text-ink">
+            {row.name ? `Rename ${row.label}` : `Who is ${row.label}?`}
+          </h2>
+        </div>
 
-      {shown && (
-        <div className="flex items-center gap-3 rounded-lg border border-edge p-2">
-          <button
-            type="button"
-            aria-label="Play sample"
-            className="rounded-full bg-ink px-3 py-2 text-white"
-            onClick={() => playClip(shown.startMs, shown.endMs)}
-          >
-            ▶
-          </button>
-          <div className="min-w-0 flex-1">
-            <p className="text-sm text-ink">“{shown.text}”</p>
-            <p className="text-meta text-ink-muted">
-              Sample {sample + 1} of {samples.length} ·{' '}
-              {Math.round((shown.endMs - shown.startMs) / 1000)} s
-            </p>
-          </div>
-          {samples.length > 1 && (
-            <div className="flex gap-1">
-              <button
-                type="button"
-                aria-label="Previous sample"
-                disabled={sample === 0}
-                onClick={() => setSample(sample - 1)}
-              >
-                ‹
-              </button>
-              <button
-                type="button"
-                aria-label="Next sample"
-                disabled={sample === samples.length - 1}
-                onClick={() => setSample(sample + 1)}
-              >
-                ›
-              </button>
+        {shown && (
+          <div className="flex items-center gap-3 rounded-lg border border-edge p-2">
+            <button
+              type="button"
+              aria-label="Play sample"
+              className="rounded-full bg-ink px-3 py-2 text-white"
+              onClick={() => playClip(shown.startMs, shown.endMs)}
+            >
+              ▶
+            </button>
+            <div className="min-w-0 flex-1">
+              <p className="text-sm text-ink">“{shown.text}”</p>
+              <p className="text-meta text-ink-muted">
+                Sample {sample + 1} of {samples.length} ·{' '}
+                {Math.round((shown.endMs - shown.startMs) / 1000)} s
+              </p>
             </div>
-          )}
-        </div>
-      )}
+            {samples.length > 1 && (
+              <div className="flex gap-1">
+                <button
+                  type="button"
+                  aria-label="Previous sample"
+                  disabled={sample === 0}
+                  onClick={() => setSample(sample - 1)}
+                >
+                  ‹
+                </button>
+                <button
+                  type="button"
+                  aria-label="Next sample"
+                  disabled={sample === samples.length - 1}
+                  onClick={() => setSample(sample + 1)}
+                >
+                  ›
+                </button>
+              </div>
+            )}
+          </div>
+        )}
 
-      <NameSuggestions
-        names={suggestions}
-        rows={recording.speakers.rows}
-        speakerId={speakerId}
-        onPick={setName}
-        onMerge={() => openMerge(speakerId)}
-      />
-
-      <label className="grid gap-1 text-sm text-ink">
-        <span className="sr-only">Name</span>
-        <input
-          ref={input}
-          value={name}
-          placeholder="Or type a name"
-          onChange={(event) => setName(event.target.value)}
-          onKeyDown={(event) => event.key === 'Enter' && void save()}
-          className="rounded-lg border border-edge px-3 py-2"
+        <NameSuggestions
+          names={suggestions}
+          rows={recording.speakers.rows}
+          speakerId={speakerId}
+          onPick={setName}
+          onMerge={() => openMerge(speakerId)}
         />
-      </label>
-      {tooLong && (
-        <p role="alert" className="text-meta text-danger">
-          Names can be up to {maxLength} characters.
-        </p>
-      )}
-      {error && (
-        <p role="alert" className="text-meta text-danger">
-          {error}
-        </p>
-      )}
 
-      <div className="flex items-center justify-between gap-2">
-        <p className="text-meta text-ink-muted">
-          Names {row.lines} {row.lines === 1 ? 'line' : 'lines'} · {row.talkLabel}
-        </p>
-        <div className="flex gap-2">
-          <button
-            type="button"
-            className="rounded-lg border border-edge px-3 py-1.5 text-sm text-ink"
-            onClick={onClose}
-          >
-            Cancel
-          </button>
-          <button
-            type="button"
-            disabled={!valid || saving}
-            className="rounded-lg bg-signal px-3 py-1.5 text-sm font-semibold text-white disabled:opacity-50"
-            onClick={() => void save()}
-          >
-            {valid ? `Name ${trimmed}` : 'Name'}
-          </button>
+        <label className="grid gap-1 text-sm text-ink">
+          <span className="sr-only">Name</span>
+          <input
+            ref={input}
+            value={name}
+            placeholder="Or type a name"
+            onChange={(event) => setName(event.target.value)}
+            onKeyDown={(event) => event.key === 'Enter' && void save()}
+            className="rounded-lg border border-edge px-3 py-2"
+          />
+        </label>
+        {tooLong && (
+          <p role="alert" className="text-meta text-danger">
+            Names can be up to {maxLength} characters.
+          </p>
+        )}
+        {error && (
+          <p role="alert" className="text-meta text-danger">
+            {error}
+          </p>
+        )}
+
+        <div className="flex items-center justify-between gap-2">
+          <p className="text-meta text-ink-muted">
+            Names {row.lines} {row.lines === 1 ? 'line' : 'lines'} · {row.talkLabel}
+          </p>
+          <div className="flex gap-2">
+            <button
+              type="button"
+              className="rounded-lg border border-edge px-3 py-1.5 text-sm text-ink"
+              onClick={onClose}
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              disabled={!valid || saving}
+              className="rounded-lg bg-signal px-3 py-1.5 text-sm font-semibold text-white disabled:opacity-50"
+              onClick={() => void save()}
+            >
+              {valid ? `Name ${trimmed}` : 'Name'}
+            </button>
+          </div>
         </div>
       </div>
-    </div>
+    </>
   );
 }
