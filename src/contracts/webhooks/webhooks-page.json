@@ -2,7 +2,7 @@
   "serverName": "scribe.example.com",
   "rows": [
     {
-      "id": "wh_n8Q4tz",
+      "id": "wh_7Hc2Lq",
       "name": "Notion meeting notes",
       "urlLabel": "hooks.zapier.com/hooks/catch/1840221/3kq9z/",
       "eventsLabel": "recording.uploaded +1",
@@ -17,7 +17,7 @@
       "lastDeliveryLabel": null
     },
     {
-      "id": "wh_7Hc2Lq",
+      "id": "wh_n8Q4tz",
       "name": "My n8n flow",
       "urlLabel": "n8n.priya-home.net/webhook/scribe",
       "eventsLabel": "recording.uploaded +2",

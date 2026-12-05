@@ -9,11 +9,11 @@
       "deliveriesUrl": null
     },
     {
-      "webhookId": "wh_n8Q4tz",
+      "webhookId": "wh_7Hc2Lq",
       "name": "Notion meeting notes",
       "isServer": false,
       "lastLabel": "200 · 5 Dec 2026, 10:54:10 UTC",
-      "deliveriesUrl": "/settings/webhooks/wh_n8Q4tz/deliveries?recording=0193c7a1-5d3e-7b21-9c44-6a1e0f2b8d10"
+      "deliveriesUrl": "/settings/webhooks/wh_7Hc2Lq/deliveries?recording=0193c7a1-5d3e-7b21-9c44-6a1e0f2b8d10"
     }
   ]
 }
