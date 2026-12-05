@@ -146,3 +146,34 @@ test('log: a recording filter is sent, and the line above the table clears it', 
   await expect(component.getByTestId('log-narrowed')).toHaveCount(0);
   await expect.poll(() => logReads(page)).toContain(`GET ${LOG}?filter=all`);
 });
+
+test('log: Redeliver stands out on a failed row only', async ({ mount }) => {
+  const component = await mount(<DeliveryLogStory />);
+
+  const failed = component
+    .getByTestId('delivery')
+    .nth(3)
+    .getByRole('button', { name: /Redeliver/ });
+  const delivered = component
+    .getByTestId('delivery')
+    .nth(1)
+    .getByRole('button', { name: /Redeliver/ });
+  await expect(failed).toHaveClass(/btn-signal/);
+  await expect(delivered).toHaveClass(/btn-ghost/);
+});
+
+test('log: a double click on Redeliver sends one request', async ({ mount, page }) => {
+  const component = await mount(<DeliveryLogStory />);
+  await expect(component.getByTestId('delivery')).toHaveCount(6);
+
+  await component
+    .getByTestId('delivery')
+    .nth(3)
+    .getByRole('button', { name: /Redeliver/ })
+    .dblclick();
+
+  await expect.poll(async () => (await logReads(page)).length).toBe(2);
+  expect(
+    (await calls(page)).filter((c) => c.startsWith('POST') && c.endsWith('/redeliver')),
+  ).toHaveLength(1);
+});

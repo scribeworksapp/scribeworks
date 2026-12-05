@@ -26,6 +26,7 @@ export function DeliveryLog({ webhookId, recordingId }: Props) {
   const [actionError, setActionError] = useState<string | null>(null);
   const [rowErrors, setRowErrors] = useState<Record<string, string>>({});
   const latest = useRef(0);
+  const sending = useRef(new Set<string>());
   const mounted = useRef(true);
 
   // Loads from the top, or the page after `after`, and drops an answer a newer request has overtaken.
@@ -59,11 +60,16 @@ export function DeliveryLog({ webhookId, recordingId }: Props) {
   }, [load]);
 
   const redeliver = (id: string) => {
+    if (sending.current.has(id)) return;
+    sending.current.add(id);
     setRowErrors((errors) => ({ ...errors, [id]: '' }));
-    webhooksApi.redeliver(webhookId, id).then(
-      () => load(),
-      () => setRowErrors((errors) => ({ ...errors, [id]: "Couldn't redeliver. Try again." })),
-    );
+    webhooksApi
+      .redeliver(webhookId, id)
+      .then(
+        () => load(),
+        () => setRowErrors((errors) => ({ ...errors, [id]: "Couldn't redeliver. Try again." })),
+      )
+      .finally(() => sending.current.delete(id));
   };
 
   const retryNow = () => {
@@ -235,9 +241,7 @@ export function DeliveryLog({ webhookId, recordingId }: Props) {
                       <button
                         type="button"
                         aria-label={`Redeliver ${row.event} at ${row.timeLabel}`}
-                        className={
-                          row.status.kind === 'failed' ? 'btn-ghost' : 'font-bold text-signal-text'
-                        }
+                        className={row.status.kind === 'failed' ? 'btn-signal' : 'btn-ghost'}
                         onClick={() => redeliver(row.id)}
                       >
                         Redeliver
