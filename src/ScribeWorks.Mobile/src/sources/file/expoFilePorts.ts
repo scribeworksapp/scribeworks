@@ -17,7 +17,8 @@ export function createExpoFilePorts(): FilePorts {
   return {
     pick: async () => {
       const result = await getDocumentAsync({
-        type: ['audio/*', 'application/ogg'],
+        // Any file can be picked (Drive and the phone label audio inconsistently); acceptImport checks the pick.
+        type: '*/*',
         copyToCacheDirectory: false,
         multiple: false,
       });

@@ -4,6 +4,7 @@ import { createFakePipeline } from '../../core/pipeline/fakePipeline';
 import { createFakeDeviceSources } from '../../core/sources/fakeDeviceSources';
 import { createSources } from '../../services/sources';
 import { ServicesProvider } from '../../services/ServicesProvider';
+import { IMPORT_REJECTED_MESSAGE } from '../../sources/file/acceptImport';
 import { createFakeFilePorts } from '../../sources/file/fakeFilePorts';
 import { SourcesScreen } from './SourcesScreen';
 
@@ -96,13 +97,26 @@ describe('sources', () => {
     expect(mockPush).toHaveBeenCalledWith('/');
   });
 
-  it('picker import of a non-audio file explains', async () => {
+  it('picker import of an octet-stream .opus goes by its extension', async () => {
+    const repo = await renderSources();
+    mockFiles.pickNext({
+      uri: 'content://memo',
+      name: 'voice.opus',
+      mimeType: 'application/octet-stream',
+    });
+
+    await fireEvent.press(screen.getByTestId('source-file'));
+
+    await waitFor(async () => expect(await repo.list()).toHaveLength(1));
+  });
+
+  it('picker import of a non-audio file explains and imports nothing', async () => {
     const repo = await renderSources();
     mockFiles.pickNext({ uri: 'content://memo', name: 'notes.pdf', mimeType: 'application/pdf' });
 
     await fireEvent.press(screen.getByTestId('source-file'));
 
-    expect(await screen.findByText('notes.pdf is not an audio file.')).toBeOnTheScreen();
+    expect(await screen.findByText(IMPORT_REJECTED_MESSAGE)).toBeOnTheScreen();
     expect(await repo.list()).toHaveLength(0);
   });
 });
