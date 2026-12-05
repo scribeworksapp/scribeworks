@@ -1,7 +1,12 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import type { TranscriptSegment } from '../../api/recordingsTypes';
 import { formatClock } from './formatClock';
 import type { Match } from './findMatches';
+import { groupTurns } from './speakers/groupTurns';
+import { LineCheckbox } from './speakers/LineCheckbox';
+import { useSpeakerActions } from './speakers/SpeakerActions';
+import { TurnHeader } from './speakers/TurnHeader';
+import { useSplitMenu } from './speakers/useSplitMenu';
 
 type Props = {
   segments: TranscriptSegment[];
@@ -40,6 +45,12 @@ function Line({
 }
 
 export function TranscriptView({ segments, playing, matches, activeMatch, onSeek }: Props) {
+  const { recording } = useSpeakerActions();
+  const { lineProps, menu } = useSplitMenu();
+  const turns = useMemo(
+    () => groupTurns(segments, recording.speakers.rows),
+    [segments, recording.speakers.rows],
+  );
   const activeSegment = matches[activeMatch]?.segment;
   const lineRefs = useRef<(HTMLLIElement | null)[]>([]);
   useEffect(() => {
@@ -48,38 +59,51 @@ export function TranscriptView({ segments, playing, matches, activeMatch, onSeek
   }, [activeSegment, activeMatch]);
 
   return (
-    <ol className="grid gap-0.5 p-2">
-      {segments.map((segment, i) => (
-        <li
-          key={segment.startMs}
-          ref={(el) => {
-            lineRefs.current[i] = el;
-          }}
-          aria-current={i === playing ? 'true' : undefined}
-          className={`rounded-lg ${i === playing ? 'bg-signal-soft' : ''}`}
-        >
-          <button
-            type="button"
-            onClick={() => onSeek(segment.startMs)}
-            className="grid w-full grid-cols-[5rem_1fr] gap-5 px-3 py-0 text-left"
-          >
-            <span
-              className={`font-mono text-meta leading-8 ${i === playing ? 'font-bold text-signal-text' : 'text-ink-muted'}`}
-            >
-              {formatClock(segment.startMs / 1000)}
-            </span>
-            <span className="text-[1.0625rem] leading-8 text-ink">
-              <Line
-                text={segment.text}
-                matches={matches
-                  .map((m, idx): [Match, number] => [m, idx])
-                  .filter(([m]) => m.segment === i)}
-                activeMatch={activeMatch}
-              />
-            </span>
-          </button>
-        </li>
+    <div className="grid gap-0.5 p-2">
+      {turns.map((turn) => (
+        <section key={turn.lines[0].segment.index} className="grid gap-0.5">
+          <TurnHeader speaker={turn.speaker} />
+          <ol className="grid gap-0.5">
+            {turn.lines.map(({ segment, position: i }) => (
+              <li
+                key={segment.index}
+                ref={(el) => {
+                  lineRefs.current[i] = el;
+                }}
+                aria-current={i === playing ? 'true' : undefined}
+                className={`flex items-stretch rounded-lg ${i === playing ? 'bg-signal-soft' : ''}`}
+              >
+                <LineCheckbox index={segment.index} />
+                <button
+                  type="button"
+                  onClick={() => onSeek(segment.startMs)}
+                  className="grid min-w-0 flex-1 grid-cols-[5rem_1fr] gap-5 px-3 py-0 text-left"
+                >
+                  <span
+                    className={`font-mono text-meta leading-8 ${i === playing ? 'font-bold text-signal-text' : 'text-ink-muted'}`}
+                  >
+                    {formatClock(segment.startMs / 1000)}
+                  </span>
+                  <span
+                    tabIndex={0}
+                    {...lineProps(segment)}
+                    className="text-[1.0625rem] leading-8 text-ink"
+                  >
+                    <Line
+                      text={segment.text}
+                      matches={matches
+                        .map((m, idx): [Match, number] => [m, idx])
+                        .filter(([m]) => m.segment === i)}
+                      activeMatch={activeMatch}
+                    />
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ol>
+        </section>
       ))}
-    </ol>
+      {menu}
+    </div>
   );
 }

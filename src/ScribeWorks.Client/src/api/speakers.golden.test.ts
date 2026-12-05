@@ -1,0 +1,154 @@
+import { readFileSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { stubFetch } from '../test-support/stubFetch';
+import type { RecordingPage } from './recordingsTypes';
+import { identify, merge, moveSegments, names, rename, splitSegment, unmerge } from './speakers';
+
+// Vitest runs from the package folder; the golden files are two folders up.
+const contracts = join(process.cwd(), '../contracts');
+const read = (file: string): unknown => JSON.parse(readFileSync(join(contracts, file), 'utf8'));
+
+function sent(fetchMock: ReturnType<typeof stubFetch>) {
+  const [path, init] = fetchMock.mock.calls[0];
+  return { path, method: init.method, body: init.body ? JSON.parse(init.body) : undefined };
+}
+
+// Every key a RecordingPage has. A new key in the type fails this test until the golden files carry it.
+const pageKeys: (keyof RecordingPage)[] = [
+  'id',
+  'title',
+  'sourceKind',
+  'sourceLabel',
+  'recordedLabel',
+  'uploadedLabel',
+  'copiedLabel',
+  'transcribedLabel',
+  'lengthLabel',
+  'durationMs',
+  'words',
+  'phoneName',
+  'engine',
+  'language',
+  'audioUrl',
+  'audioLabel',
+  'segments',
+  'speakers',
+];
+const segmentKeys = ['index', 'startMs', 'endMs', 'timeLabel', 'text', 'speakerId'];
+const speakersKeys = [
+  'state',
+  'progressPct',
+  'statusLabel',
+  'errorLabel',
+  'foundLabel',
+  'engineLabel',
+  'fixesLabel',
+  'shortLabel',
+  'rows',
+  'timeline',
+];
+const rowKeys = [
+  'id',
+  'number',
+  'name',
+  'label',
+  'initials',
+  'tint',
+  'isYou',
+  'talkLabel',
+  'sharePct',
+  'lines',
+  'isShort',
+  'samples',
+];
+
+const sorted = (o: object) => Object.keys(o).sort();
+
+describe('speakers api against the golden request files', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('rename sends name-request.json', async () => {
+    const fetchMock = stubFetch(200, {});
+    const request = read('speakers/name-request.json') as { name: string };
+    await rename('r', 's', request.name);
+    expect(sent(fetchMock)).toMatchObject({ method: 'PATCH', body: request });
+  });
+
+  it('merge sends merge-request.json', async () => {
+    const fetchMock = stubFetch(200, {});
+    const request = read('speakers/merge-request.json') as { intoSpeakerId: string };
+    await merge('r', 's', request.intoSpeakerId);
+    expect(sent(fetchMock)).toMatchObject({ method: 'POST', body: request });
+    expect(sent(fetchMock).path).toBe('/api/recordings/r/speakers/s/merge');
+  });
+
+  it('unmerge sends no body', async () => {
+    const fetchMock = stubFetch(200, {});
+    await unmerge('r', 's');
+    expect(sent(fetchMock)).toMatchObject({ method: 'POST', body: undefined });
+  });
+
+  it('moveSegments sends move-request.json', async () => {
+    const fetchMock = stubFetch(200, {});
+    const request = read('speakers/move-request.json') as {
+      indexes: number[];
+      toSpeakerId: string | null;
+    };
+    await moveSegments('r', request.indexes, request.toSpeakerId);
+    expect(sent(fetchMock)).toMatchObject({ method: 'POST', body: request });
+    expect(sent(fetchMock).path).toBe('/api/recordings/r/segments/move');
+  });
+
+  it('splitSegment sends split-request.json', async () => {
+    const fetchMock = stubFetch(200, {});
+    const request = read('speakers/split-request.json') as {
+      atChar: number;
+      toSpeakerId: string | null;
+    };
+    await splitSegment('r', 12, request.atChar, request.toSpeakerId);
+    expect(sent(fetchMock)).toMatchObject({ method: 'POST', body: request });
+    expect(sent(fetchMock).path).toBe('/api/recordings/r/segments/12/split');
+  });
+
+  it('identify sends identify-request.json', async () => {
+    const fetchMock = stubFetch(202, {});
+    const request = read('speakers/identify-request.json') as {
+      keepFixes: boolean;
+      expectedSpeakers: number | null;
+    };
+    await identify('r', request.keepFixes, request.expectedSpeakers);
+    expect(sent(fetchMock)).toMatchObject({ method: 'POST', body: request });
+    expect(sent(fetchMock).path).toBe('/api/recordings/r/speakers/identify');
+  });
+
+  it('names reads speaker-names.json', async () => {
+    const reply = read('speakers/speaker-names.json');
+    const fetchMock = stubFetch(200, reply);
+    expect(await names('Le')).toEqual(reply);
+    expect(sent(fetchMock)).toMatchObject({ method: 'GET', path: '/api/speaker-names?q=Le' });
+  });
+});
+
+describe('recording-page golden files against the RecordingPage type', () => {
+  const files = [
+    'recordings/recording-page.json',
+    ...readdirSync(join(contracts, 'speakers'))
+      .filter((f) => f.startsWith('recording-page-'))
+      .map((f) => `speakers/${f}`),
+  ];
+
+  it('has every golden file this test is meant to cover', () => {
+    expect(files.length).toBe(7);
+  });
+
+  it.each(files)('%s has exactly the keys of the type', (file) => {
+    const page = read(file) as RecordingPage;
+    expect(sorted(page)).toEqual([...pageKeys].sort());
+    for (const segment of page.segments) expect(sorted(segment)).toEqual([...segmentKeys].sort());
+    expect(sorted(page.speakers)).toEqual([...speakersKeys].sort());
+    for (const row of page.speakers.rows) expect(sorted(row)).toEqual([...rowKeys].sort());
+    for (const block of page.speakers.timeline)
+      expect(sorted(block)).toEqual(['endMs', 'speakerId', 'startMs']);
+  });
+});

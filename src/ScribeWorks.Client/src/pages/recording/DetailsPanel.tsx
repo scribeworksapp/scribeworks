@@ -11,6 +11,12 @@ export function DetailsPanel({ recording }: { recording: RecordingPage }) {
     ['Uploaded', recording.uploadedLabel],
     ['Phone', recording.phoneName ?? '—'],
     ['Model', recording.engine],
+    ...(recording.speakers.foundLabel
+      ? [['Speakers', recording.speakers.foundLabel] as [string, string]]
+      : []),
+    ...(recording.speakers.engineLabel
+      ? [['Diarization', recording.speakers.engineLabel] as [string, string]]
+      : []),
     ['Audio', recording.audioLabel ?? 'Kept on the phone'],
   ];
   return (
