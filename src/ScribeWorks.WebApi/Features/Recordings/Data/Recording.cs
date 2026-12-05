@@ -49,4 +49,6 @@ public class Recording
     public DateTimeOffset? TranscribedAt { get; set; }
 
     public DateTimeOffset? DeletedAt { get; set; }
+
+    public LinkScope LinkScope { get; set; } = LinkScope.People;
 }
