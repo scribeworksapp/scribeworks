@@ -110,3 +110,20 @@ test.describe('design parity: W5 Settings People and Storage tabs in light and d
     }
   }
 });
+
+test.describe('design parity: W2 with an active transcript row', () => {
+  for (const scheme of ['light', 'dark'] as const) {
+    test(`w2-recording-active-row (${scheme})`, async ({ mount, page }) => {
+      await page.emulateMedia({ colorScheme: scheme });
+      await serve(page, 'me', { [`/api/recordings/${recordingId}`]: 'recording-page' });
+      await mount(<DesignParityStory />, { hooksConfig: { route: `/recordings/${recordingId}` } });
+
+      const row = page.getByRole('button', { name: /Assume shared, three instances/ });
+      await row.click();
+      await expect(row.locator('xpath=ancestor::li')).toHaveAttribute('aria-current', 'true');
+      await expect(page).toHaveScreenshot(`w2-recording-active-row-${scheme}.png`, {
+        fullPage: true,
+      });
+    });
+  }
+});

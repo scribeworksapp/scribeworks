@@ -60,14 +60,14 @@ export function TranscriptView({ segments, playing, matches, activeMatch, onSeek
           <button
             type="button"
             onClick={() => onSeek(segment.startMs)}
-            className="grid w-full grid-cols-[72px_1fr] gap-3 px-3 py-2 text-left"
+            className="grid w-full grid-cols-[4rem_1fr] gap-5 px-3 py-0 text-left"
           >
             <span
-              className={`font-mono text-meta ${i === playing ? 'font-bold text-signal-text' : 'text-ink-muted'}`}
+              className={`font-mono text-meta leading-8 ${i === playing ? 'font-bold text-signal-text' : 'text-ink-muted'}`}
             >
               {segment.timeLabel}
             </span>
-            <span className="text-ink">
+            <span className="text-[1.0625rem] leading-8 text-ink">
               <Line
                 text={segment.text}
                 matches={matches
