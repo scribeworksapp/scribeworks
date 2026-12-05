@@ -14,6 +14,15 @@ public sealed class CapturingOutlet : IEventOutlet
 
     public Task HandleAsync(RecordingEvent e, CancellationToken ct) => _events.Writer.WriteAsync(e, ct).AsTask();
 
+    // Drops anything left over, so a test that failed midway can't leave events for the next one.
+    public void Clear()
+    {
+        while (_events.Reader.TryRead(out _))
+        {
+            // Read and dropped.
+        }
+    }
+
     // The next event handed to this outlet, or a timeout if none comes.
     public async Task<RecordingEvent> NextAsync()
     {

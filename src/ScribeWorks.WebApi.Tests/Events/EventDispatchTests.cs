@@ -17,6 +17,9 @@ public class EventDispatchTests : RecordingsFixture
         services.AddSingleton<IEventOutlet>(_outlet);
     };
 
+    [SetUp]
+    public void ClearCaptured() => _outlet.Clear();
+
     [Test]
     public async Task Dispatch_WhenAnOutletThrows_ShouldStillReachTheOthers()
     {
@@ -28,5 +31,17 @@ public class EventDispatchTests : RecordingsFixture
         transcript.Type.ShouldBe(EventTypes.TRANSCRIPT_READY);
         uploaded.Type.ShouldBe(EventTypes.RECORDING_UPLOADED);
         uploaded.RecordingId.ShouldBe(id);
+    }
+
+    [Test]
+    public async Task Dispatch_WhenAMessageIsUnreadable_ShouldCarryOnWithTheNext()
+    {
+        await Factory.Services.GetRequiredService<EventQueueProvider>().Current.EnqueueAsync("not json", CancellationToken.None);
+
+        var id = await CreateAsync(Client, NewRequest("dispatch-unreadable") with { AudioFollows = true });
+
+        var next = await _outlet.NextAsync();
+        next.Type.ShouldBe(EventTypes.TRANSCRIPT_READY);
+        next.RecordingId.ShouldBe(id);
     }
 }

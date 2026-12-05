@@ -15,6 +15,9 @@ public class RecordingEventsTests : RecordingsFixture
 
     protected override Action<IServiceCollection>? ConfigureTestServices => services => services.AddSingleton<IEventOutlet>(_outlet);
 
+    [SetUp]
+    public void ClearCaptured() => _outlet.Clear();
+
     [Test]
     public async Task Create_WhenAudioDoesNotFollow_ShouldRaiseTranscriptReadyAndUploaded()
     {
