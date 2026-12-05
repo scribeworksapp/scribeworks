@@ -2,20 +2,12 @@
 import { act, createElement } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import { readFileSync } from 'node:fs';
 import { stubContract } from '../../../test-support/stubContract';
 import type { SummaryCard } from '../../../api/summaryTypes';
 import { useSummaryPoll } from './useSummaryPoll';
 
-const load = (name: string) =>
-  JSON.parse(
-    readFileSync(
-      new URL(`../../../../../contracts/summaries/${name}.json`, import.meta.url),
-      'utf8',
-    ),
-  ) as SummaryCard;
-const ready = load('summary-card-ready');
-const running = load('summary-card-running');
+let ready: SummaryCard;
+let running: SummaryCard;
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -27,12 +19,16 @@ function Probe(props: { card: SummaryCard; onCard: (card: SummaryCard) => void }
 describe('useSummaryPoll', () => {
   let restore: () => void;
   let calls: number;
-  beforeEach(() => {
-    vi.useFakeTimers();
+  beforeEach(async () => {
     calls = 0;
     restore = stubContract({
       'GET /api/recordings/rec-1/summary': 'summaries/summary-card-ready.json',
+      'GET /cards/ready': 'summaries/summary-card-ready.json',
+      'GET /cards/running': 'summaries/summary-card-running.json',
     });
+    ready = await (await fetch('/cards/ready')).json();
+    running = await (await fetch('/cards/running')).json();
+    vi.useFakeTimers();
     const stubbed = globalThis.fetch;
     globalThis.fetch = (...args) => {
       calls += 1;
