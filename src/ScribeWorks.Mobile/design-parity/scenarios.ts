@@ -1,4 +1,5 @@
 // One scenario per phone screen: the C6 core fakes seeded with what design/scr-2-v1/scr-2-v1-mockups.html shows.
+import { createElement } from 'react';
 import type { Services } from '../src/services/Services';
 import type { NearbyDevice } from '../src/core/devices/NearbyDevicesStore';
 import { createFakeNearbyDevicesStore } from '../src/core/devices/fakeNearbyDevicesStore';
@@ -274,7 +275,12 @@ async function seedDevice(): Promise<Partial<Services>> {
 
 export const scenarios: Record<(typeof screenNames)[number], Scenario> = {
   'p1-sign-in': { Screen: SignInScreen },
-  'p2-recordings': { Screen: RecordingsScreen, seed: seedHome },
+  'p2-recordings': {
+    // The mock-ups' clock: 10:48 on their day.
+    Screen: () =>
+      createElement(RecordingsScreen, { now: () => new Date(`${mockupsDay}T10:48:00+07:00`) }),
+    seed: seedHome,
+  },
   'p3-record': { Screen: RecordScreen, after: driveMeter },
   'p4-recording': { Screen: RecordingScreen, seed: seedRecording },
   'p5-sources': { Screen: SourcesScreen },

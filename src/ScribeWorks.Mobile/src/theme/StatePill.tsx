@@ -1,6 +1,7 @@
 import { StyleSheet, Text, View } from 'react-native';
 import type { PipelineStage } from '../core/recordings/types';
 import { useTheme } from './useTheme';
+import { fonts } from './tokens';
 import type { ThemeColors } from './tokens';
 
 type Tone = 'info' | 'wait' | 'ok' | 'danger';
@@ -44,14 +45,32 @@ function toneColors(colors: ThemeColors, tone: Tone) {
   return { fg: colors[tone], bg: colors[`${tone}Soft` as const] };
 }
 
-export function StatePill({ stage, progress = 0 }: { stage: PipelineStage; progress?: number }) {
+// A recording whose model is not on the phone yet cannot move: say so instead of a stage it is not in.
+const waitsForModel: PipelineStage[] = ['queued', 'transcribing'];
+
+export interface StatePillProps {
+  stage: PipelineStage;
+  progress?: number;
+  // True while the selected speech model is not ready; the pill then names what it waits for.
+  waitingForModel?: boolean;
+  // The pipeline stage a failed recording failed in: an upload failure says so.
+  failedIn?: string;
+}
+
+export function StatePill({ stage, progress = 0, waitingForModel, failedIn }: StatePillProps) {
   const { colors } = useTheme();
-  const { fg, bg } = toneColors(colors, stageTones[stage]);
+  const waiting = waitingForModel === true && waitsForModel.includes(stage);
+  const { fg, bg } = toneColors(colors, waiting ? 'wait' : stageTones[stage]);
+  const text = waiting
+    ? 'Waiting for model'
+    : stage === 'failed' && failedIn === 'upload'
+      ? 'Upload failed'
+      : stageText(stage, progress);
   return (
     <View style={[styles.pill, { backgroundColor: bg }]} testID={`state-pill-${stage}`}>
       <Text style={[styles.text, { color: fg }]}>
         {stage === 'uploaded' ? '✓ ' : ''}
-        {stageText(stage, progress)}
+        {text}
       </Text>
     </View>
   );
@@ -59,5 +78,5 @@ export function StatePill({ stage, progress = 0 }: { stage: PipelineStage; progr
 
 const styles = StyleSheet.create({
   pill: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, alignSelf: 'flex-start' },
-  text: { fontSize: 13, fontWeight: '700' },
+  text: { fontSize: 13, fontFamily: fonts.bold },
 });

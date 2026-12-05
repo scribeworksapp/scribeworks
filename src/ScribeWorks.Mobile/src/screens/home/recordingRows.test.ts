@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { durationLabel } from './recordingRows';
+import { durationLabel, groupRows, rowMeta } from './recordingRows';
 
 describe('durationLabel', () => {
   it.each([
@@ -8,5 +8,32 @@ describe('durationLabel', () => {
     [3725000, '1:02:05'],
   ])('formats %i ms as %s', (ms, label) => {
     expect(durationLabel(ms)).toBe(label);
+  });
+});
+
+describe('groupRows', () => {
+  const at = (recordedAt: string) =>
+    ({ id: recordedAt, recordedAt, sourceName: 'Plaud', durationMs: 60000 }) as never;
+
+  it('splits into today, this week and earlier by the day in the row offset', () => {
+    const now = new Date(2026, 11, 5, 10, 48);
+    const groups = groupRows(
+      [
+        at('2026-12-05T00:10:00+07:00'),
+        at('2026-11-29T09:00:00+07:00'),
+        at('2026-11-20T09:00:00Z'),
+      ],
+      now,
+    );
+
+    expect(groups.map((g) => [g.label, g.rows.length])).toEqual([
+      ['TODAY', 1],
+      ['THIS WEEK', 1],
+      ['EARLIER', 1],
+    ]);
+  });
+
+  it('adds the weekday to the meta of an older row', () => {
+    expect(rowMeta(at('2026-12-02T12:44:00+07:00'), true)).toBe('Plaud · Wed · 12:44 · 1:00');
   });
 });

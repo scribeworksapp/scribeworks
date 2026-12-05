@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { FlatList, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { NearbyDevice } from '../../core/devices/NearbyDevicesStore';
 import {
   checkBluetoothAccess,
@@ -10,16 +10,20 @@ import {
 import type { LocalRecording } from '../../core/recordings/types';
 import type { SourceKind } from '../../core/sources/types';
 import { useServices } from '../../services/ServicesProvider';
-import { useTheme } from '../../theme';
+import { fonts, Icon, useTheme } from '../../theme';
 import { StatePill } from '../../theme/StatePill';
 import { screenTestIds } from '../screenTestIds';
-import { rowMeta, sourceChips } from './recordingRows';
+import { groupRows, rowMeta, sourceChips } from './recordingRows';
 
 // P2: every recording from every source in one list, with source chips and a device card while one is nearby (D8).
-export function RecordingsScreen() {
+export function RecordingsScreen({ now = () => new Date() }: { now?: () => Date }) {
   const { colors } = useTheme();
   const router = useRouter();
-  const { repo, nearbyDevices, deviceSources } = useServices();
+  const { repo, nearbyDevices, deviceSources, models } = useServices();
+  const [, rerender] = useState(0);
+  useEffect(() => models.subscribe(() => rerender((n) => n + 1)), [models]);
+  // A recording can't be transcribed until the selected model is on the phone; its pill says so.
+  const waitingForModel = models.state(models.selectedId()).status !== 'ready';
   const [all, setAll] = useState<LocalRecording[]>([]);
   const [filter, setFilter] = useState<SourceKind | null>(null);
   const [devices, setDevices] = useState<NearbyDevice[]>(() => nearbyDevices.list());
@@ -82,21 +86,28 @@ export function RecordingsScreen() {
     >
       <Text style={[styles.heading, { color: colors.ink }]}>Recordings</Text>
       {all.length > 0 && (
-        <View style={styles.chips}>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          style={styles.chipScroll}
+          contentContainerStyle={styles.chips}
+        >
           <Chip
-            label={`All ${all.length}`}
+            label="All"
+            count={all.length}
             active={filter === null}
             onPress={() => setFilter(null)}
           />
           {chips.map((chip) => (
             <Chip
               key={chip.kind}
-              label={`${chip.name} ${chip.count}`}
+              label={chip.name}
+              count={chip.count}
               active={filter === chip.kind}
               onPress={() => setFilter(chip.kind)}
             />
           ))}
-        </View>
+        </ScrollView>
       )}
       {paired && !bluetoothAllowed ? (
         <Pressable
@@ -119,52 +130,93 @@ export function RecordingsScreen() {
           testID={`device-card-${device.id}`}
           accessibilityRole="button"
           onPress={() => router.push(`/plaud/${device.id}`)}
-          style={[styles.card, { backgroundColor: colors.panel, borderColor: colors.edge }]}
+          style={[styles.deviceCard, { backgroundColor: colors.panel, borderColor: colors.edge }]}
         >
-          <Text style={[styles.title, { color: colors.ink }]}>{device.name} nearby</Text>
-          <Text style={{ color: colors.inkMuted }}>
-            {device.state === 'copying'
-              ? `Copying · ${Math.round(device.progress * 100)}%`
-              : `${device.newCount} new recordings`}
-            {device.batteryPct === undefined ? '' : ` · battery ${device.batteryPct}%`}
-          </Text>
+          <View style={[styles.tile, { backgroundColor: colors.ground, borderColor: colors.edge }]}>
+            <Icon name="device" color={colors.ink} size={26} />
+          </View>
+          <View style={styles.deviceBody}>
+            <View style={styles.rowTop}>
+              <Text style={[styles.title, styles.rowTitle, { color: colors.ink }]}>
+                {device.name} nearby
+              </Text>
+              {device.state === 'copying' && (
+                <StatePill stage="copying" progress={device.progress} />
+              )}
+            </View>
+            <Text style={{ color: colors.inkMuted, fontFamily: fonts.regular }}>
+              {`${device.newCount} new recordings`}
+              {device.batteryPct === undefined ? '' : ` · battery ${device.batteryPct}%`}
+            </Text>
+            {device.state === 'copying' && <Bar fraction={device.progress} />}
+          </View>
         </Pressable>
       ))}
       {all.length === 0 ? (
         <View style={styles.empty} testID="home-empty">
           <Text style={[styles.title, { color: colors.ink }]}>No recordings yet</Text>
-          <Text style={{ color: colors.inkMuted }}>
+          <Text style={{ color: colors.inkMuted, fontFamily: fonts.regular }}>
             Tap Record to capture one, or add audio from Sources.
           </Text>
           <Pressable accessibilityRole="button" onPress={() => router.push('/sources')}>
-            <Text style={{ color: colors.signalText, fontWeight: '700' }}>Open Sources</Text>
+            <Text style={{ color: colors.signalText, fontFamily: fonts.bold }}>Open Sources</Text>
           </Pressable>
         </View>
       ) : (
         <FlatList
-          data={rows}
-          keyExtractor={(r) => r.id}
-          renderItem={({ item }) => (
-            <Pressable
-              testID={`recording-row-${item.id}`}
-              accessibilityRole="button"
-              onPress={() => router.push(`/recording/${item.id}`)}
-              style={[styles.row, { borderColor: colors.edge, backgroundColor: colors.panel }]}
-            >
-              <View style={styles.rowTop}>
-                <Text
-                  style={[styles.title, styles.rowTitle, { color: colors.ink }]}
-                  numberOfLines={1}
-                >
-                  {item.title}
-                </Text>
-                <StatePill stage={item.stage} progress={item.progress} />
+          data={groupRows(rows, now())}
+          keyExtractor={(g) => g.key}
+          contentContainerStyle={styles.groups}
+          renderItem={({ item: group }) => (
+            <View style={styles.group}>
+              <Text style={[styles.groupLabel, { color: colors.inkMuted }]}>{group.label}</Text>
+              <View
+                style={[
+                  styles.groupCard,
+                  { backgroundColor: colors.panel, borderColor: colors.edge },
+                ]}
+              >
+                {group.rows.map((item, i) => (
+                  <Pressable
+                    key={item.id}
+                    testID={`recording-row-${item.id}`}
+                    accessibilityRole="button"
+                    onPress={() => router.push(`/recording/${item.id}`)}
+                    style={[
+                      styles.row,
+                      i > 0 && { borderTopWidth: 1, borderTopColor: colors.edge },
+                    ]}
+                  >
+                    <View style={styles.rowTop}>
+                      <Text
+                        style={[styles.title, styles.rowTitle, { color: colors.ink }]}
+                        numberOfLines={1}
+                      >
+                        {item.title}
+                      </Text>
+                      <StatePill
+                        stage={item.stage}
+                        progress={item.progress}
+                        waitingForModel={waitingForModel}
+                        failedIn={item.error?.stage}
+                      />
+                    </View>
+                    <Text style={{ color: colors.inkMuted, fontFamily: fonts.regular }}>
+                      {rowMeta(item, group.key !== 'today')}
+                    </Text>
+                    {(item.stage === 'copying' || item.stage === 'transcribing') &&
+                      !(waitingForModel && item.stage === 'transcribing') && (
+                        <Bar fraction={item.progress} />
+                      )}
+                    {item.stage === 'failed' && item.error && (
+                      <Text style={{ color: colors.danger, fontFamily: fonts.regular }}>
+                        {item.error.message}
+                      </Text>
+                    )}
+                  </Pressable>
+                ))}
               </View>
-              <Text style={{ color: colors.inkMuted }}>{rowMeta(item)}</Text>
-              {item.stage === 'failed' && item.error && (
-                <Text style={{ color: colors.danger }}>{item.error.message}</Text>
-              )}
-            </Pressable>
+            </View>
           )}
         />
       )}
@@ -174,7 +226,8 @@ export function RecordingsScreen() {
           onPress={() => router.push('/sources')}
           style={[styles.import, { backgroundColor: colors.panel, borderColor: colors.edgeStrong }]}
         >
-          <Text style={{ color: colors.ink, fontWeight: '700' }}>Import</Text>
+          <Icon name="file" color={colors.ink} size={20} />
+          <Text style={{ color: colors.ink, fontFamily: fonts.bold, fontSize: 16 }}>Import</Text>
         </Pressable>
         <Pressable
           accessibilityRole="button"
@@ -189,7 +242,34 @@ export function RecordingsScreen() {
   );
 }
 
-function Chip({ label, active, onPress }: { label: string; active: boolean; onPress: () => void }) {
+function Bar({ fraction }: { fraction: number }) {
+  const { colors } = useTheme();
+  return (
+    <View style={[styles.bar, { backgroundColor: colors.edge }]}>
+      <View
+        style={[
+          styles.barFill,
+          {
+            backgroundColor: colors.info,
+            width: `${Math.round(Math.min(1, Math.max(0, fraction)) * 100)}%`,
+          },
+        ]}
+      />
+    </View>
+  );
+}
+
+function Chip({
+  label,
+  count,
+  active,
+  onPress,
+}: {
+  label: string;
+  count?: number;
+  active: boolean;
+  onPress: () => void;
+}) {
   const { colors } = useTheme();
   return (
     <Pressable
@@ -201,8 +281,16 @@ function Chip({ label, active, onPress }: { label: string; active: boolean; onPr
         { borderColor: colors.edgeStrong, backgroundColor: active ? colors.ink : 'transparent' },
       ]}
     >
-      <Text style={{ color: active ? colors.ground : colors.inkMuted, fontWeight: '700' }}>
+      <Text
+        style={{
+          color: active ? colors.ground : colors.inkMuted,
+          fontFamily: fonts.bold,
+          fontSize: 16,
+        }}
+      >
         {label}
+        {count === undefined ? '' : ' '}
+        {count === undefined ? null : <Text style={{ fontFamily: fonts.regular }}>{count}</Text>}
       </Text>
     </Pressable>
   );
@@ -210,30 +298,68 @@ function Chip({ label, active, onPress }: { label: string; active: boolean; onPr
 
 const styles = StyleSheet.create({
   root: { flex: 1, padding: 16, gap: 12 },
-  heading: { fontSize: 30, fontWeight: '800' },
-  chips: { flexDirection: 'row', gap: 8, flexWrap: 'wrap' },
-  chip: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8 },
-  card: { borderWidth: 1, borderRadius: 12, padding: 14, gap: 4 },
-  title: { fontSize: 17, fontWeight: '700' },
+  heading: { fontSize: 30, fontFamily: fonts.bold },
+  chipScroll: { flexGrow: 0, flexShrink: 0 },
+  chips: { flexDirection: 'row', gap: 8, alignItems: 'center' },
+  chip: {
+    borderWidth: 1,
+    borderRadius: 999,
+    paddingHorizontal: 18,
+    height: 44,
+    justifyContent: 'center',
+  },
+  card: { borderWidth: 1, borderRadius: 16, padding: 14, gap: 4 },
+  deviceCard: {
+    borderWidth: 1,
+    borderRadius: 16,
+    padding: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+  },
+  tile: {
+    width: 52,
+    height: 52,
+    borderRadius: 14,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  deviceBody: { flex: 1, gap: 6 },
+  title: { fontSize: 17, fontFamily: fonts.bold },
   empty: { flex: 1, justifyContent: 'center', alignItems: 'center', gap: 8 },
-  row: { borderBottomWidth: 1, padding: 14, gap: 4 },
+  groups: { gap: 16, paddingBottom: 140 },
+  group: { gap: 8 },
+  groupLabel: { fontSize: 13, fontFamily: fonts.bold, letterSpacing: 1.2, paddingHorizontal: 4 },
+  groupCard: { borderWidth: 1, borderRadius: 16, overflow: 'hidden' },
+  row: { padding: 14, gap: 6 },
   rowTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   rowTitle: { flex: 1 },
+  bar: { height: 6, borderRadius: 3, overflow: 'hidden' },
+  barFill: { height: 6, borderRadius: 3 },
   actions: {
     position: 'absolute',
-    right: 16,
-    bottom: 16,
+    right: 20,
+    bottom: 20,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
   },
-  import: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 18, paddingVertical: 12 },
+  import: {
+    borderWidth: 1,
+    borderRadius: 999,
+    paddingHorizontal: 22,
+    height: 56,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
   record: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
+    width: 80,
+    height: 80,
+    borderRadius: 40,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  dot: { width: 22, height: 22, borderRadius: 11 },
+  dot: { width: 28, height: 28, borderRadius: 14 },
 });

@@ -21,4 +21,24 @@ describe('StatePill', () => {
 
     expect(screen.getByText('Transcribing 63%')).toBeOnTheScreen();
   });
+
+  it('says Waiting for model for a queued or transcribing recording without the model', async () => {
+    await render(<StatePill stage="transcribing" progress={0.5} waitingForModel />);
+
+    expect(screen.getByText('Waiting for model')).toBeOnTheScreen();
+  });
+
+  it('keeps the stage word for stages the model does not hold up', async () => {
+    await render(<StatePill stage="uploading" waitingForModel />);
+
+    expect(screen.getByText('Uploading')).toBeOnTheScreen();
+  });
+
+  it('says Upload failed when the upload failed, and plain Failed otherwise', async () => {
+    await render(<StatePill stage="failed" failedIn="upload" />);
+    expect(screen.getByText('Upload failed')).toBeOnTheScreen();
+
+    await render(<StatePill stage="failed" failedIn="transcribe" />);
+    expect(screen.getByText('Failed')).toBeOnTheScreen();
+  });
 });
