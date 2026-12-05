@@ -14,6 +14,7 @@ import { Player } from './recording/Player';
 import { RecordingSourceIcon } from './recordings/RecordingSourceIcon';
 import { RenameTitle } from './recording/RenameTitle';
 import { TranscriptView } from './recording/TranscriptView';
+import { WebhooksBox } from './recording/WebhooksBox';
 
 type Load =
   | { state: 'loading' }
@@ -249,6 +250,11 @@ function RecordingBody({
         </section>
         <div className="grid gap-4">
           <DetailsPanel recording={recording} />
+          <WebhooksBox
+            recordingId={recording.id}
+            webhooks={recording.webhooks}
+            onChange={(webhooks) => onRenamed({ ...recording, webhooks })}
+          />
           <DownloadCard id={recording.id} hasAudio={recording.audioUrl !== null} />
           <button
             type="button"

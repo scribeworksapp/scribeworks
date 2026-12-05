@@ -2,6 +2,7 @@ import { NavLink, Outlet } from 'react-router-dom';
 import lockupDark from './assets/lockup-dark.svg';
 import lockupLight from './assets/lockup-light.svg';
 import { PersonMenu } from './PersonMenu';
+import { WebhookNotices } from './WebhookNotices';
 
 const navClass = ({ isActive }: { isActive: boolean }) =>
   `rounded-lg px-3 py-1.5 text-[15px] no-underline ${
@@ -30,6 +31,7 @@ export function Shell() {
         </div>
       </header>
       <main className="mx-auto w-full max-w-[1240px] px-6 py-6">
+        <WebhookNotices />
         <Outlet />
       </main>
     </>
