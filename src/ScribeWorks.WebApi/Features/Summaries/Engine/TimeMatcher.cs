@@ -32,27 +32,66 @@ public static partial class TimeMatcher
         }
 
         var tokenised = segments.Select(s => (s.StartMs, Tokens: Tokenise(s.Text))).ToList();
+        var weights = Weights(tokenised);
+        var endMs = segments.Max(s => s.EndMs);
         var lines = markdown.Replace("\r", "").Split('\n');
         for (var i = 0; i < lines.Length; i++)
         {
             var line = lines[i].TrimEnd();
-            if (!BulletPattern().IsMatch(line) || TimePattern().IsMatch(line))
+            if (!BulletPattern().IsMatch(line))
             {
                 continue;
             }
 
             var body = OwnerPattern().Replace(BulletPattern().Replace(line, ""), "");
-            var startMs = BestStart(Tokenise(body), tokenised);
-            if (startMs != null)
+            var times = TimePattern().Matches(line);
+            if (times.Count == 0)
             {
-                lines[i] = line + " [" + RecordingLabels.Time(startMs.Value) + "]";
+                var startMs = BestStart(Tokenise(body), tokenised, weights);
+                if (startMs != null)
+                {
+                    lines[i] = line + " [" + RecordingLabels.Time(startMs.Value) + "]";
+                }
+            }
+            else if (times.Count == 1 && CorrectedStart(Tokenise(body), times[0], endMs, tokenised, weights) is { } corrected)
+            {
+                lines[i] = line.Remove(times[0].Index, times[0].Length).Insert(times[0].Index, "[" + RecordingLabels.Time(corrected) + "]");
             }
         }
 
         return string.Join('\n', lines);
     }
 
-    private static long? BestStart(HashSet<string> bullet, List<(long StartMs, HashSet<string> Tokens)> segments)
+    // A model time whose segment does not match the bullet (fewer than MinShared words or under MinShare of them, so a segment
+    // that shares only the topic word still fails) is wrong when another segment matches well, by the same thresholds as for an
+    // untimed bullet. The better segment's time then replaces it; with no good match the model's time stays.
+    private static long? CorrectedStart(HashSet<string> bullet, Match time, long endMs, List<(long StartMs, HashSet<string> Tokens)> segments, Dictionary<string, double> weights)
+    {
+        if (bullet.Count == 0)
+        {
+            return null;
+        }
+
+        var at = (((time.Groups[1].Success ? long.Parse(time.Groups[1].Value) : 0) * 60 + long.Parse(time.Groups[2].Value)) * 60
+            + long.Parse(time.Groups[3].Value)) * 1000;
+        if (at > endMs)
+        {
+            return null;  // a time past the recording end is the normaliser's to drop (D2), not ours to fix
+        }
+
+        var named = segments.LastOrDefault(s => s.StartMs <= at);
+        if (named.Tokens != null && Matches(bullet, named.Tokens))
+        {
+            return null;
+        }
+
+        var best = BestStart(bullet, segments, weights);
+        return best == null || best == named.StartMs ? null : best;
+    }
+
+    // Among the segments that match by the thresholds, the one whose shared words are rarest across the transcript wins (so
+    // "deadlock" outweighs "transaction" in a lecture about transactions); the earliest on a tie.
+    private static long? BestStart(HashSet<string> bullet, List<(long StartMs, HashSet<string> Tokens)> segments, Dictionary<string, double> weights)
     {
         if (bullet.Count == 0)
         {
@@ -60,18 +99,33 @@ public static partial class TimeMatcher
         }
 
         long? best = null;
-        var bestShared = 0;
+        var bestWeight = 0.0;
         foreach (var (startMs, tokens) in segments)
         {
-            var shared = bullet.Count(tokens.Contains);
-            if (shared > bestShared)
+            if (!Matches(bullet, tokens))
             {
-                bestShared = shared;
+                continue;
+            }
+
+            var weight = bullet.Where(tokens.Contains).Sum(t => weights.GetValueOrDefault(t, 1.0));
+            if (weight > bestWeight)
+            {
+                bestWeight = weight;
                 best = startMs;
             }
         }
 
-        return bestShared >= MinShared && bestShared >= MinShare * bullet.Count ? best : null;
+        return best;
+    }
+
+    private static Dictionary<string, double> Weights(List<(long StartMs, HashSet<string> Tokens)> segments)
+        => segments.SelectMany(s => s.Tokens).GroupBy(t => t, StringComparer.Ordinal)
+            .ToDictionary(g => g.Key, g => Math.Log(1.0 + (double)segments.Count / g.Count()), StringComparer.Ordinal);
+
+    private static bool Matches(HashSet<string> bullet, HashSet<string> segment)
+    {
+        var shared = bullet.Count(segment.Contains);
+        return shared >= MinShared && shared >= MinShare * bullet.Count;
     }
 
     private static HashSet<string> Tokenise(string text)
@@ -158,6 +212,6 @@ public static partial class TimeMatcher
     [GeneratedRegex(@"^\s*\*\*[^*]{1,60}:\*\*\s*")]
     private static partial Regex OwnerPattern();
 
-    [GeneratedRegex(@"\[(?:\d+:)?\d{1,2}:\d{2}\]")]
+    [GeneratedRegex(@"\[(?:(\d+):)?(\d{1,2}):(\d{2})\]")]
     private static partial Regex TimePattern();  // a time anywhere counts: models write "[00:11]." or put it mid-line
 }

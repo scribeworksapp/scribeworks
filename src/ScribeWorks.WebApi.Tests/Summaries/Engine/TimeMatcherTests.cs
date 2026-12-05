@@ -1,4 +1,5 @@
 using ScribeWorks.WebApi.Features.Summaries.Engine;
+using ScribeWorks.WebApi.Tests.Summaries.RealModel;
 
 namespace ScribeWorks.WebApi.Tests.Summaries.Engine;
 
@@ -76,4 +77,48 @@ public class TimeMatcherTests
         result.ShouldContain("- วัดห้องด้านหลัง [01:12]");
         result.ShouldContain("- ซื้อสีทาทางเดิน\n");
     }
+
+    // Real output of the 8,192 lecture combine (SCR-413): write skew at [04:35], where the lecture is still on begin and commit.
+    [Test]
+    public void FillMissing_WhenModelTimeSegmentSharesNoMeaningfulWords_ShouldReplaceItWithBestMatch()
+    {
+        var result = TimeMatcher.FillMissing(
+            "## Main ideas\n- Write skew happens when two transactions read the same facts and write different rows, violating a business rule. [04:35]\n",
+            Lecture());
+
+        result.ShouldNotContain("[04:35]");
+        result.ShouldContain("violating a business rule. [26:20]");
+    }
+
+    [Test]
+    public void FillMissing_WhenModelTimeIsOffAndTheWordsAreRare_ShouldPickTheSegmentWithTheRareWords()
+    {
+        // Real: "Deadlock ... [20:20]" and "Two-phase locking ... [19:05]" from the 8,192 combine; the lecture covers them at 33-34 min.
+        var result = TimeMatcher.FillMissing(
+            "## Terms\n- Deadlock: A cycle of transactions waiting for each other, often caused by locks held on the same resource. [20:20]\n"
+            + "- Two-phase locking: A strict discipline that holds all locks until the transaction commits or aborts. [19:05]\n",
+            Lecture());
+
+        result.ShouldContain("same resource. [33:30]");
+        result.ShouldContain("commits or aborts. [32:20]");
+    }
+
+    [Test]
+    public void FillMissing_WhenNothingMatchesWell_ShouldLeaveTheModelTime()
+    {
+        var result = TimeMatcher.FillMissing("## Key points\n- Budget approved for the new marketing campaign [04:35]\n", Lecture());
+
+        result.ShouldBe("## Key points\n- Budget approved for the new marketing campaign [04:35]\n");
+    }
+
+    [Test]
+    public void FillMissing_WhenModelTimeSegmentMatches_ShouldKeepIt()
+    {
+        var result = TimeMatcher.FillMissing("## Key points\n- The plumber about the dripping tap [00:00]\n", English);
+
+        result.ShouldBe("## Key points\n- The plumber about the dripping tap [00:00]\n");
+    }
+
+    private static TranscriptSegment[] Lecture()
+        => LectureTranscript.Lecture.Segments.Select((s, i) => new TranscriptSegment(i, s.StartMs, s.EndMs, s.Text)).ToArray();
 }
