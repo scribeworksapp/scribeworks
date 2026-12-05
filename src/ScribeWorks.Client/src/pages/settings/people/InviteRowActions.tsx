@@ -14,6 +14,7 @@ export function InviteRowActions({ invite, onDone, onError }: Props) {
   const [shown, setShown] = useState<string | null>(null);
 
   async function reissue() {
+    setShown(null);
     try {
       const link = await reissueInviteLink(invite.id);
       try {

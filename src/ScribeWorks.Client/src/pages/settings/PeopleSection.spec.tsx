@@ -55,6 +55,9 @@ const kim = {
 async function serve(page: Page, isAdmin: boolean, opts: { lastAdmin?: boolean } = {}) {
   const rows = structuredClone([...golden.people, tom, kim]);
   const invites = structuredClone(golden.invites);
+  // Server numbers that deliberately differ from what the rows add up to: a client that works the counts out
+  // itself would show other numbers. C3: all counts people only.
+  const counts = { all: 9, waiting: 1, invited: 3, admins: 4 };
   const calls: string[] = [];
   const bodies: unknown[] = [];
   await page.route('**/api/me', (route) => route.fulfill({ json: me(isAdmin) }));
@@ -62,12 +65,7 @@ async function serve(page: Page, isAdmin: boolean, opts: { lastAdmin?: boolean }
     route.fulfill({
       json: {
         signup: golden.signup,
-        counts: {
-          all: rows.length + invites.length,
-          waiting: rows.filter((r) => r.status === 'waiting').length,
-          invited: invites.length,
-          admins: rows.filter((r) => r.role === 'admin').length,
-        },
+        counts,
         people: rows,
         invites,
       },
@@ -88,7 +86,9 @@ async function serve(page: Page, isAdmin: boolean, opts: { lastAdmin?: boolean }
     if (action === 'reject' && opts.lastAdmin) {
       return route.fulfill({ status: 409, json: { error: 'last_admin' } });
     }
-    rows.find((r) => r.id === id)!.status = action === 'approve' ? 'active' : 'disabled';
+    const person = rows.find((r) => r.id === id)!;
+    if (person.status === 'waiting') counts.waiting -= 1;
+    person.status = action === 'approve' ? 'active' : 'disabled';
     return route.fulfill({ status: 204 });
   });
   await page.route('**/api/admin/invites/*/link', (route) => {
@@ -99,6 +99,7 @@ async function serve(page: Page, isAdmin: boolean, opts: { lastAdmin?: boolean }
     const id = new URL(route.request().url()).pathname.split('/')[4];
     calls.push(`${route.request().method()} invite ${id}`);
     invites.splice(0, invites.length, ...invites.filter((i) => i.id !== id));
+    counts.invited -= 1;
     return route.fulfill({ status: 204 });
   });
   return { posts: calls, rows, bodies };
@@ -137,6 +138,8 @@ test('people: reject asks first', async ({ mount, page }) => {
   await alex.getByRole('button', { name: 'Yes, reject' }).click();
 
   await expect(alex).toContainText('Disabled');
+  await expect(alex).not.toContainText('Reject Alex Chen?');
+  await expect(alex.getByRole('button', { name: 'Enable' })).toBeVisible();
   expect(posts).toEqual([`POST reject ${people.people[0].id}`]);
 });
 
@@ -148,14 +151,25 @@ test('people: filter tabs show counts from the view and narrow the rows', async 
   const component = await mount(<PeopleSectionStory />);
   await open(component);
 
-  await expect(component.getByRole('button', { name: 'All 5', exact: true })).toBeVisible();
+  // The server's numbers, not the row counts (4 people, 1 invite, 1 admin).
+  await expect(component.getByRole('button', { name: 'All 9' })).toBeVisible();
   await expect(component.getByRole('button', { name: 'Waiting 1' })).toBeVisible();
-  await expect(component.getByRole('button', { name: 'Invited 1' })).toBeVisible();
-  await expect(component.getByRole('button', { name: 'Admins 1' })).toBeVisible();
+  await expect(component.getByRole('button', { name: 'Invited 3' })).toBeVisible();
+  await expect(component.getByRole('button', { name: 'Admins 4' })).toBeVisible();
+
+  await component.getByRole('button', { name: /^Waiting/ }).click();
+  await expect(component.getByRole('row', { name: /Alex Chen/ })).toBeVisible();
+  await expect(component.getByRole('row', { name: /Sam Rivera/ })).toHaveCount(0);
+  await expect(component.getByRole('row', { name: /mia.chen/ })).toHaveCount(0);
 
   await component.getByRole('button', { name: /^Invited/ }).click();
   await expect(component.getByRole('row', { name: /mia.chen@acme.example/ })).toBeVisible();
   await expect(component.getByRole('row', { name: /Alex Chen/ })).toHaveCount(0);
+  await component.getByRole('searchbox').fill('nobody');
+  await expect(component.getByRole('row', { name: /mia.chen/ })).toHaveCount(0);
+  await component.getByRole('searchbox').fill('MIA');
+  await expect(component.getByRole('row', { name: /mia.chen/ })).toBeVisible();
+  await component.getByRole('searchbox').fill('');
 
   await component.getByRole('button', { name: /^Admins/ }).click();
   await expect(component.getByRole('row', { name: /Sam Rivera/ })).toBeVisible();
@@ -182,7 +196,7 @@ test('people: disable from the menu, and enable a disabled person', async ({ mou
 
   const tomRow = component.getByRole('row', { name: /Tom Reyes/ });
   await tomRow.getByRole('button', { name: 'More actions for Tom Reyes' }).click();
-  await tomRow.getByRole('button', { name: 'Disable' }).click();
+  await tomRow.getByRole('menuitem', { name: 'Disable' }).click();
   await expect(tomRow).toContainText('Disabled');
   await tomRow.getByRole('button', { name: 'Enable' }).click();
   await expect(tomRow).toContainText('Active');
@@ -238,10 +252,79 @@ test('people: last_admin on a disable shows the message and keeps the person act
 
   const tomRow = component.getByRole('row', { name: /Tom Reyes/ });
   await tomRow.getByRole('button', { name: 'More actions for Tom Reyes' }).click();
-  await tomRow.getByRole('button', { name: 'Disable' }).click();
+  await tomRow.getByRole('menuitem', { name: 'Disable' }).click();
 
   await expect(component.getByRole('alert')).toHaveText('There has to be at least one admin.');
   await expect(tomRow).toContainText('Active');
+});
+
+test('people: the more-actions menu keeps its trigger, and Escape closes it and returns focus', async ({
+  mount,
+  page,
+}) => {
+  await serve(page, true);
+  const component = await mount(<PeopleSectionStory />);
+  await open(component);
+
+  const trigger = component.getByRole('button', { name: 'More actions for Tom Reyes' });
+  await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+  await trigger.click();
+  await expect(trigger).toHaveAttribute('aria-expanded', 'true');
+  await expect(component.getByRole('menu', { name: 'Actions for Tom Reyes' })).toBeVisible();
+
+  await page.keyboard.press('Escape');
+  await expect(component.getByRole('menu')).toHaveCount(0);
+  await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+  await expect(trigger).toBeFocused();
+});
+
+test('people: a failed role change leaves the select on the server value', async ({
+  mount,
+  page,
+}) => {
+  await serve(page, true, { lastAdmin: true });
+  const component = await mount(<PeopleSectionStory />);
+  await open(component);
+
+  const select = component.getByRole('combobox', { name: 'Role for Tom Reyes' });
+  await expect(select).toHaveValue('member');
+  await select.selectOption('admin');
+
+  await expect(component.getByRole('alert')).toBeVisible();
+  await expect(select).toHaveValue('member');
+});
+
+test('people: two re-issues in a row show only the latest link when the clipboard is refused', async ({
+  mount,
+  page,
+}) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText: () => Promise.reject(new Error('denied')) },
+    });
+  });
+  const urls = [
+    'https://scribe.acme.example/invite/first',
+    'https://scribe.acme.example/invite/second',
+  ];
+  const { posts } = await serve(page, true);
+  await page.route('**/api/admin/invites/*/link', (route) => {
+    posts.push('POST link');
+    return route.fulfill({ json: { ...linkGolden, url: urls[posts.length - 1] } });
+  });
+  const component = await mount(<PeopleSectionStory />);
+  await open(component);
+
+  const mia = component.getByRole('row', { name: /mia.chen@acme.example/ });
+  const field = mia.getByRole('textbox', { name: /New link/ });
+  await mia.getByRole('button', { name: 'Copy link' }).click();
+  await mia.getByRole('button', { name: 'Make new link' }).click();
+  await expect(field).toHaveValue(urls[0]);
+
+  await mia.getByRole('button', { name: 'Copy link' }).click();
+  await mia.getByRole('button', { name: 'Make new link' }).click();
+  await expect(field).toHaveValue(urls[1]);
+  await expect(field).toHaveCount(1);
 });
 
 test('people: invite row Copy link confirms, re-issues and copies the new link', async ({
