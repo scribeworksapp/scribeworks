@@ -1,13 +1,16 @@
 namespace ScribeWorks.WebApi.Features.Recordings.Contracts;
 
-/// <summary>GET /api/recordings/{id} (C2); also the PATCH response.</summary>
+/// <summary>
+/// GET /api/recordings/{id} (C2, C4); also the PATCH response. Access is "owner" or "viewer". SharingLabel is the owner's,
+/// SharedLabel the viewer's; CanDownloadAudio is the owner's only (D7); PhoneName and UploadedLabel are null for a viewer.
+/// </summary>
 public record RecordingPageView(
     Guid Id,
     string Title,
     string SourceKind,
     string SourceLabel,
     string RecordedLabel,
-    string UploadedLabel,
+    string? UploadedLabel,
     string? CopiedLabel,
     string? TranscribedLabel,
     string LengthLabel,
@@ -17,4 +20,9 @@ public record RecordingPageView(
     string? Language,
     string? AudioUrl,
     string? AudioLabel,
-    IReadOnlyList<SegmentView> Segments);
+    IReadOnlyList<SegmentView> Segments,
+    string Access,
+    string OwnerName,
+    string? SharingLabel,
+    string? SharedLabel,
+    bool CanDownloadAudio);

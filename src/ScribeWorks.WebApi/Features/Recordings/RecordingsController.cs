@@ -5,7 +5,7 @@ using ScribeWorks.WebApi.Infrastructure;
 namespace ScribeWorks.WebApi.Features.Recordings;
 
 [Route("api/recordings")]
-public class RecordingsController(IRecordingService recordings) : ApiControllerBase
+public class RecordingsController(IRecordingService recordings, IRecordingList list) : ApiControllerBase
 {
     private const long MAX_AUDIO_BYTES = 500L * 1024 * 1024;
 
@@ -25,7 +25,8 @@ public class RecordingsController(IRecordingService recordings) : ApiControllerB
 
     [HttpGet]
     [ProducesResponseType<RecordingsPageView>(StatusCodes.Status200OK)]
-    public Task<RecordingsPageView> List(string? q, string? source) => recordings.ListAsync(q, source);
+    [ProducesResponseType<ErrorResponse>(StatusCodes.Status400BadRequest)]
+    public Task<RecordingsPageView> List(string? q, string? source, string? owner) => list.ListAsync(q, source, owner);
 
     [HttpGet("{id:guid}")]
     [ProducesResponseType<RecordingPageView>(StatusCodes.Status200OK)]
@@ -37,6 +38,11 @@ public class RecordingsController(IRecordingService recordings) : ApiControllerB
     [ProducesResponseType<ErrorResponse>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType<ErrorResponse>(StatusCodes.Status404NotFound)]
     public Task<RecordingPageView> Rename(Guid id, RenameRecordingRequest request) => recordings.RenameAsync(id, request.Title);
+
+    [HttpPost("{id:guid}/hide")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ErrorResponse>(StatusCodes.Status404NotFound)]
+    public Task<NoContentResult> Hide(Guid id) => NoContentAfter(recordings.HideAsync(id));
 
     [HttpGet("{id:guid}/audio")]
     [Produces("audio/mp4", "audio/ogg", "audio/mpeg", "audio/wav")]

@@ -100,5 +100,10 @@
       "timeLabel": "00:02:36",
       "text": "Assume shared, three instances behind a load balancer."
     }
-  ]
+  ],
+  "access": "owner",
+  "ownerName": "Joel",
+  "sharingLabel": "Private",
+  "sharedLabel": null,
+  "canDownloadAudio": true
 }

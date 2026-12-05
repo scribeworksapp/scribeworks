@@ -1,0 +1,16 @@
+{
+  "linkScope": "people",
+  "publicLinksEnabled": false,
+  "url": "https://scribe.acme.example/recordings/0b6f3a52-6c1e-4d0b-9a77-2f5f1c8e4d11",
+  "people": [
+    {
+      "userId": "5a1d7c3e-92b4-4f08-a6d1-3c8e0b7f2a19",
+      "name": "Mia Chen",
+      "email": "mia.chen@acme.example",
+      "photoUrl": null,
+      "level": "view",
+      "addedLabel": "added 4 Dec",
+      "openedLabel": null
+    }
+  ]
+}
