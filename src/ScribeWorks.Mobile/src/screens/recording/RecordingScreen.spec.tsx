@@ -14,6 +14,7 @@ const mockBack = jest.fn();
 jest.mock('expo-router', () => ({
   useRouter: () => ({ back: mockBack }),
   useLocalSearchParams: () => ({ id: 'rec-1' }),
+  useIsFocused: () => true,
 }));
 
 const base: NewRecording = {
