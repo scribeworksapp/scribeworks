@@ -4,6 +4,8 @@ import {
   type CreateRecordingRequest,
   type Me,
   type RecordingsApi,
+  type ServerRecordingPage,
+  type SharedRecordingsPage,
 } from '../core/upload/RecordingsApi';
 
 export interface FileUploadResult {
@@ -113,15 +115,18 @@ export function createHttpRecordingsApi(session: SessionStore, ports: HttpPorts)
       const { body } = await send('/api/me');
       return JSON.parse(body) as Me;
     },
-    // TODO: read the shared list, a recording and its audio stream over HTTP.
     async listShared() {
-      throw new Error('not built yet');
+      const { body } = await send('/api/recordings?owner=others');
+      return JSON.parse(body) as SharedRecordingsPage;
     },
-    async getRecording() {
-      throw new Error('not built yet');
+    async getRecording(id) {
+      const { body } = await send(`/api/recordings/${encodeURIComponent(id)}`);
+      return JSON.parse(body) as ServerRecordingPage;
     },
-    audioSource() {
-      throw new Error('not built yet');
+    // The stream, never the download (D7): the player sends the bearer itself.
+    audioSource(id) {
+      const { base, auth } = current();
+      return { uri: `${base}/api/recordings/${encodeURIComponent(id)}/audio`, headers: auth };
     },
   };
 }

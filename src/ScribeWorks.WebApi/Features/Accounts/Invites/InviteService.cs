@@ -3,6 +3,7 @@ using Agoda.IoC.Core;
 using Microsoft.EntityFrameworkCore;
 using ScribeWorks.WebApi.Data;
 using ScribeWorks.WebApi.Features.Accounts.Invites.Data;
+using ScribeWorks.WebApi.Features.Live;
 using ScribeWorks.WebApi.Infrastructure;
 using ScribeWorks.WebApi.Infrastructure.Identity;
 
@@ -10,7 +11,7 @@ namespace ScribeWorks.WebApi.Features.Accounts.Invites;
 
 // Invites (C2, D4, D13): one-time links per email. Only the token's hash is stored, and a token is never logged.
 [RegisterPerRequest(For = typeof(IInviteService))]
-public sealed class InviteService(AppDbContext db, TimeProvider clock, ICurrentUser currentUser, InviteLinks links) : IInviteService
+public sealed class InviteService(AppDbContext db, TimeProvider clock, ICurrentUser currentUser, InviteLinks links, ILiveEvents live, ILogger<InviteService> logger) : IInviteService
 {
     private const int MAX_EMAILS = 50;
     public const string EXPIRES_FORMAT = "d MMM";
@@ -67,6 +68,7 @@ public sealed class InviteService(AppDbContext db, TimeProvider clock, ICurrentU
             }
         }
         await db.SaveChangesAsync();
+        await SendPeopleChangedAsync();
         return new InvitesCreatedView(created.Select(c => LinkFor(c.Invite, c.Token, origin)).ToList(), skipped);
     }
 
@@ -78,6 +80,7 @@ public sealed class InviteService(AppDbContext db, TimeProvider clock, ICurrentU
         invite.TokenHash = InviteTokens.Hash(token);
         invite.ExpiresAt = clock.GetUtcNow() + Validity;
         await db.SaveChangesAsync();
+        await SendPeopleChangedAsync();
         return LinkFor(invite, token, origin);
     }
 
@@ -87,6 +90,7 @@ public sealed class InviteService(AppDbContext db, TimeProvider clock, ICurrentU
             ?? throw new NotFoundException("not_found");
         invite.CancelledAt = clock.GetUtcNow();
         await db.SaveChangesAsync();
+        await SendPeopleChangedAsync();
     }
 
     public async Task<InviteView> LookupAsync(string token)
@@ -102,13 +106,19 @@ public sealed class InviteService(AppDbContext db, TimeProvider clock, ICurrentU
         return new ValidInvite(invite.Id, invite.Email, invite.IsAdmin);
     }
 
-    public async Task MarkUsedAsync(Guid inviteId, Guid userId)
+    public async Task MarkUsedAsync(Guid inviteId, Guid userId, string token)
     {
-        var invite = await db.Invites.SingleOrDefaultAsync(i => i.Id == inviteId && i.UsedAt == null && i.CancelledAt == null)
-            ?? throw new NotFoundException("not_found");
-        invite.UsedAt = clock.GetUtcNow();
-        invite.UsedByUserId = userId;
-        await db.SaveChangesAsync();
+        // No PeopleChanged here: this runs inside the sign-in transaction, and UserAccounts sends it after the commit.
+        var hash = InviteTokens.Hash(token);
+        var now = clock.GetUtcNow();
+        // One conditional UPDATE, so the checks and the write can't be separated by a re-issue, cancel or another accept.
+        var matched = await db.Invites
+            .Where(i => i.Id == inviteId && i.TokenHash == hash && i.UsedAt == null && i.CancelledAt == null && i.ExpiresAt > now)
+            .ExecuteUpdateAsync(set => set.SetProperty(i => i.UsedAt, now).SetProperty(i => i.UsedByUserId, userId));
+        if (matched == 0)
+        {
+            throw new NotFoundException("not_found");
+        }
     }
 
     // Unknown or cancelled: 404. Used: 410. Expired: 410.
@@ -141,6 +151,20 @@ public sealed class InviteService(AppDbContext db, TimeProvider clock, ICurrentU
         foreach (var open in await db.Invites.Where(i => i.Email == email && i.UsedAt == null && i.CancelledAt == null && i.ExpiresAt > now).ToListAsync())
         {
             open.CancelledAt = now;
+        }
+    }
+
+    // An open People page lists the open invites and counts them, so any change to them re-reads it. A send that fails is logged
+    // and the change still succeeds, as for the account events.
+    private async Task SendPeopleChangedAsync()
+    {
+        try
+        {
+            await live.ToAdminsAsync(new PeopleChanged());
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Could not send live event {LiveEvent}", nameof(PeopleChanged));
         }
     }
 

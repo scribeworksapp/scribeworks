@@ -1,32 +1,32 @@
+using System.Globalization;
 using Agoda.IoC.Core;
 using Microsoft.EntityFrameworkCore;
 using ScribeWorks.WebApi.Data;
+using ScribeWorks.WebApi.Features.Accounts.Invites;
 using ScribeWorks.WebApi.Features.Accounts.SignUp;
 using ScribeWorks.WebApi.Infrastructure;
 using ScribeWorks.WebApi.Infrastructure.Identity;
 
 namespace ScribeWorks.WebApi.Features.Accounts.Admin;
 
-// S1135 flags each placeholder marker below as an error; they stay until the real people rules replace the placeholders.
-#pragma warning disable S1135
-
 // What an admin does with the list of people (C3): see everyone, approve, reject, change a role. The state changes themselves
 // belong to IUserAccounts.
 public interface IPeopleAdmin
 {
-    // Waiting first, then active, then disabled; newest first within each.
+    // Waiting first, then active, then disabled; newest first within each. Invites: open ones only, newest first.
     Task<PeopleView> ListAsync();
 
     Task ApproveAsync(Guid id);
 
+    // Disable, on any state. 409 cannot_reject_yourself, then 409 last_admin for the only approved admin.
     Task RejectAsync(Guid id);
 
-    // "admin" or "member"; anything else is a BadRequestException (bad_role).
+    // "admin" or "member"; anything else is a BadRequestException (bad_role). Demoting the only approved admin is 409 last_admin.
     Task SetRoleAsync(Guid id, string? role);
 }
 
 [RegisterPerRequest(For = typeof(IPeopleAdmin))]
-public class PeopleAdmin(AppDbContext db, IUserAccounts accounts, SignUpSettings signUp, ICurrentUser currentUser) : IPeopleAdmin
+public class PeopleAdmin(AppDbContext db, IUserAccounts accounts, SignUpSettings signUp, ICurrentUser currentUser, TimeProvider clock) : IPeopleAdmin
 {
     public async Task<PeopleView> ListAsync()
     {
@@ -34,26 +34,62 @@ public class PeopleAdmin(AppDbContext db, IUserAccounts accounts, SignUpSettings
             .OrderBy(u => u.State == UserState.Pending ? 0 : u.State == UserState.Approved ? 1 : 2)
             .ThenByDescending(u => u.CreatedAt)
             .ToListAsync();
-        // TODO: replace the placeholder: recordings is each person's own non-deleted recordings, invites are the open invites.
-        var people = users.Select(u => PersonRow.From(u, 0, currentUser.Id)).ToList();
-        IReadOnlyList<InviteRow> invites = [];
+        var recordings = await db.Recordings.AsNoTracking()
+            .Where(r => r.DeletedAt == null)
+            .GroupBy(r => r.UserId)
+            .Select(g => new { UserId = g.Key, Count = g.Count() })
+            .ToDictionaryAsync(g => g.UserId, g => g.Count);
+        var people = users.Select(u => PersonRow.From(u, recordings.GetValueOrDefault(u.Id), currentUser.Id)).ToList();
+        var now = clock.GetUtcNow();
+        var invites = (await db.Invites.AsNoTracking()
+                .Where(i => i.UsedAt == null && i.CancelledAt == null && i.ExpiresAt > now)
+                .OrderByDescending(i => i.CreatedAt)
+                .ToListAsync())
+            .Select(i => new InviteRow(i.Id, i.Email, i.IsAdmin ? "admin" : "member", i.ExpiresAt.UtcDateTime.ToString(InviteService.EXPIRES_FORMAT, CultureInfo.InvariantCulture)))
+            .ToList();
         var counts = new PeopleCounts(
             people.Count,
             users.Count(u => u.State == UserState.Pending),
-            0,
+            invites.Count,
             users.Count(u => u.State == UserState.Approved && u.IsAdmin));
         return new PeopleView(new SignUpView(signUp.Mode, signUp.AllowedDomains), counts, people, invites);
     }
 
     public Task ApproveAsync(Guid id) => accounts.ApproveAsync(id);
 
-    public Task RejectAsync(Guid id) => accounts.RejectAsync(id);
-
-    // TODO: replace the placeholder: demoting the last approved admin is a 409 last_admin; today the role passes straight through.
-    public Task SetRoleAsync(Guid id, string? role) => role switch
+    // Yourself first (cannot_reject_yourself, in IUserAccounts), then the last approved admin.
+    public async Task RejectAsync(Guid id)
     {
-        "admin" => accounts.SetRoleAsync(id, true),
-        "member" => accounts.SetRoleAsync(id, false),
-        _ => throw new BadRequestException("bad_role"),
-    };
+        if (id != currentUser.Id)
+        {
+            await GuardLastAdminAsync(id);
+        }
+        await accounts.RejectAsync(id);
+    }
+
+    public async Task SetRoleAsync(Guid id, string? role)
+    {
+        var isAdmin = role switch
+        {
+            "admin" => true,
+            "member" => false,
+            _ => throw new BadRequestException("bad_role"),
+        };
+        if (!isAdmin)
+        {
+            await GuardLastAdminAsync(id);
+        }
+        await accounts.SetRoleAsync(id, isAdmin);
+    }
+
+    // Turning off or demoting the only approved admin would leave nobody to run the server. An unknown id passes through to
+    // IUserAccounts, which answers 404.
+    private async Task GuardLastAdminAsync(Guid id)
+    {
+        var admins = await db.Users.AsNoTracking().Where(u => u.IsAdmin && u.State == UserState.Approved).Select(u => u.Id).ToListAsync();
+        if (admins.Count == 1 && admins[0] == id)
+        {
+            throw new ConflictException("last_admin");
+        }
+    }
 }
