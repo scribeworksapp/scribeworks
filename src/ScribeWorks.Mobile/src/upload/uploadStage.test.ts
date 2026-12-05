@@ -220,9 +220,9 @@ describe('uploadStage', () => {
       expect(t.networkChecks.slice(-2)).toEqual([false, true]);
     });
 
-    it('keeps the flag when the send fails so the next kick retries', async () => {
+    it('drops the flag when the server refuses the send, so a kick does not send it again', async () => {
       const fake = createFakeRecordingsApi();
-      let fail = true;
+      const fail = true;
       const api: RecordingsApi = {
         ...fake,
         putAudio: async (id, uri, mimeType) => {
@@ -232,16 +232,13 @@ describe('uploadStage', () => {
       };
       const t = await uploadedWithFlag({ api });
       await t.run();
-      expect((await t.row()).uploadAudioOnce).toBe(true);
+      expect((await t.row()).uploadAudioOnce).toBe(false);
       expect((await t.row()).audioUploaded).toBe(false);
       expect(await t.row()).toMatchObject({
         stage: 'uploaded',
         error: { stage: 'upload', message: 'no' },
       });
-      expect(t.stage.accepts(await t.row())).toBe(true);
-      fail = false;
-      await t.run();
-      expect(await t.row()).toMatchObject({ audioUploaded: true, stage: 'uploaded' });
+      expect(t.stage.accepts(await t.row())).toBe(false);
     });
 
     it('retries after waiting for wifi and then a failed send', async () => {
@@ -250,7 +247,7 @@ describe('uploadStage', () => {
       const api: RecordingsApi = {
         ...fake,
         putAudio: async (id, uri, mimeType) => {
-          if (fail) throw new ApiFailure('client', undefined, 'no');
+          if (fail) throw new ApiFailure('server', 500, 'no');
           return fake.putAudio(id, uri, mimeType);
         },
       };

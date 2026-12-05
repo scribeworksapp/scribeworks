@@ -375,9 +375,24 @@ export function RecordingScreen({ now = () => new Date() }: { now?: () => Date }
       {speakersState === 'needs_audio' && (
         <NoSpeakersNotice
           hasLocalAudio={hasAudio}
-          uploading={rec.uploadAudioOnce === true && !rec.audioUploaded}
+          uploading={rec.uploadAudioOnce === true && !rec.audioUploaded && !rec.error}
           onUploadOnce={() => void uploadAudioOnce()}
         />
+      )}
+      {speakersState === 'needs_audio' && rec.error?.stage === 'upload' && !rec.audioUploaded && (
+        <Text
+          style={{ color: colors.danger, fontFamily: fonts.regular }}
+          testID="audio-upload-failed"
+        >
+          The audio didn't upload. You can try again.
+        </Text>
+      )}
+      {speakerView.failure && (
+        <Text style={{ color: colors.danger, fontFamily: fonts.regular }} testID="speakers-failure">
+          {speakerView.failure.kind === 'pending'
+            ? 'Speakers will show once an admin approves this phone.'
+            : "Speakers couldn't be loaded from your server."}
+        </Text>
       )}
       {(speakersState === 'queued' ||
         speakersState === 'running' ||

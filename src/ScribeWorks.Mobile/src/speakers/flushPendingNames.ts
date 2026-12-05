@@ -32,7 +32,7 @@ async function flush({
       if (!(error instanceof ApiFailure)) throw error;
       if (error.kind === 'client' && error.status === 409) continue;
       if (error.kind === 'client') {
-        await pendingNames.remove(item);
+        await removeIfUnchanged(pendingNames, item);
         continue;
       }
       return;

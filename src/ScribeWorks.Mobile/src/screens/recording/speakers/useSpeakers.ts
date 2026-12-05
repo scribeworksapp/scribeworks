@@ -98,7 +98,8 @@ export function useSpeakers(serverId: string | undefined, refreshOn?: unknown): 
         const next = await speakers.name(serverId, speakerId, name);
         if (live.current && current.current === serverId) setView(next);
         // The server has the new name, so a name waiting for this speaker is out of date and must not be sent later.
-        await pendingNames.remove({ serverId, speakerId });
+        // The rename is done; a failure to tidy the queue must not undo it.
+        await pendingNames.remove({ serverId, speakerId }).catch(() => undefined);
       } catch (error) {
         // Only "can't reach the server" waits; anything else is the screen's to show.
         // A cleared name can't wait: a waiting name is always text.

@@ -15,6 +15,10 @@ import {
 import { createMemoryRepo } from '../src/core/recordings/memoryRepo';
 import type { NewRecording } from '../src/core/recordings/RecordingsRepo';
 import type { PipelineStage } from '../src/core/recordings/types';
+import { createFakeSpeakersApi } from '../src/core/speakers/fakeSpeakersApi';
+import type { RecordingSpeakers } from '../src/core/speakers/SpeakersApi';
+import doneGolden from '../../contracts/speakers/recording-page-speakers.json';
+import needsAudioGolden from '../../contracts/speakers/recording-page-needs-audio.json';
 import { createFakeSessionStore } from '../src/core/session/fakeSessionStore';
 import { PlaudConnectScreen } from '../src/screens/plaud/PlaudConnectScreen';
 import { PlaudDeviceScreen } from '../src/screens/plaud/PlaudDeviceScreen';
@@ -172,6 +176,56 @@ async function seedRecording(): Promise<Partial<Services>> {
   harness.player = { playing: true, currentTime: 707 };
   return { repo };
 }
+
+// A recording with a server copy, whose speakers the fake serves as the golden K2 view.
+async function seedSpeakersRecording(
+  golden: { segments: { startMs: number; endMs: number; text: string }[] } & Omit<
+    RecordingSpeakers,
+    'segments' | 'audioUrl'
+  > & { segments: RecordingSpeakers['segments']; audioUrl: string | null },
+  local: { audio: boolean; uploaded: boolean; title: string; sourceName: string },
+  playedSeconds: number,
+): Promise<Partial<Services>> {
+  const repo = createMemoryRepo({ newId: () => 'r1' });
+  const { recording } = await repo.add({
+    ...row(local.title, 'mic', local.sourceName, `${mockupsDay}T10:00:00+07:00`, 1915000, 'a'),
+    audioUri: local.audio ? 'file:///harness/a.m4a' : null,
+  });
+  await repo.update(recording.id, {
+    stage: 'uploaded',
+    serverId: 'server-1',
+    audioUploaded: local.uploaded,
+  });
+  await repo.appendSegments(
+    recording.id,
+    golden.segments.map((s) => ({ startMs: s.startMs, endMs: s.endMs, text: s.text })),
+  );
+  const speakers = createFakeSpeakersApi();
+  speakers.get = async () => ({
+    speakers: golden.speakers,
+    segments: golden.segments,
+    audioUrl: golden.audioUrl ?? 'https://scribe.example.com/api/recordings/server-1/audio',
+  });
+  harness.params = { id: recording.id };
+  harness.player = { playing: true, currentTime: playedSeconds };
+  return { repo, speakers };
+}
+
+// P10: the done golden, playing the line at 14:52.
+const seedSpeakersDone = () =>
+  seedSpeakersRecording(
+    doneGolden as never,
+    { audio: true, uploaded: true, title: 'Weekly planning', sourceName: 'Plaud NOTE' },
+    892,
+  );
+
+// P13: the audio stayed on the phone, so the server has no speakers.
+const seedNeedsAudio = () =>
+  seedSpeakersRecording(
+    needsAudioGolden as never,
+    { audio: true, uploaded: false, title: '1:1 with Sam', sourceName: 'Phone mic' },
+    0,
+  );
 
 async function seedSignedIn(): Promise<Partial<Services>> {
   const session = createFakeSessionStore({
@@ -334,6 +388,17 @@ export const scenarios: Record<(typeof screenNames)[number], Scenario> = {
       createElement(RecordingScreen, { now: () => new Date(`${mockupsDay}T10:48:00+07:00`) }),
     seed: seedRecording,
   },
+  'p10-recording-speakers': {
+    Screen: () =>
+      createElement(RecordingScreen, { now: () => new Date(`${mockupsDay}T10:48:00+07:00`) }),
+    seed: seedSpeakersDone,
+  },
+  'p13-needs-audio': {
+    Screen: () =>
+      createElement(RecordingScreen, { now: () => new Date(`${mockupsDay}T10:48:00+07:00`) }),
+    seed: seedNeedsAudio,
+  },
+  'p12-settings-upload-note': { Screen: SettingsScreen, seed: seedSignedIn },
   'p5-sources': { Screen: SourcesScreen, seed: seedPairedDevice },
   'p6-settings': { Screen: SettingsScreen, seed: seedSignedIn },
   'p7-connect-plaud': { Screen: PlaudConnectScreen, seed: seedConnect, after: pickFoundDevice },

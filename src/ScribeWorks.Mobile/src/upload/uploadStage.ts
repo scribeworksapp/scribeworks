@@ -100,10 +100,13 @@ export function createUploadStage(deps: UploadStageDeps): Stage {
           }
           const retryable = error.kind === 'server' || error.kind === 'offline';
           if (!retryable || tries >= maxTries) {
-            // A row already on the server goes back to uploaded, keeping uploadAudioOnce, so the next kick retries.
+            // A row already on the server goes back to uploaded. A send the server refused (not a failure that
+            // may pass) drops its flag, so a kick doesn't send it again; a retryable failure keeps it.
+            const onceSend = isAudioOnceSend(initial);
             await repo.update(initial.id, {
-              stage: isAudioOnceSend(initial) ? 'uploaded' : 'failed',
+              stage: onceSend ? 'uploaded' : 'failed',
               error: { stage: 'upload', message: error.message },
+              ...(onceSend && !retryable ? { uploadAudioOnce: false } : {}),
             });
             return;
           }

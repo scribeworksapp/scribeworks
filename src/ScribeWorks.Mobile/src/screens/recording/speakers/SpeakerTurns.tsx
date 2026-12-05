@@ -1,5 +1,5 @@
 import type { FC } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import type { SpeakerRow } from '../../../core/speakers/SpeakersApi';
 import { fonts, useTheme } from '../../../theme';
 import { SpeakerAvatar } from './SpeakerAvatar';
@@ -73,6 +73,8 @@ export const SpeakerTurn: FC<SpeakerTurnProps> = ({ turn, row, playingIndex, onS
   );
 };
 
+const mono = Platform.select({ ios: 'Menlo', default: 'monospace' });
+
 const styles = StyleSheet.create({
   turn: { paddingVertical: 8, borderTopWidth: StyleSheet.hairlineWidth },
   header: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16 },
@@ -83,6 +85,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     borderRadius: 12,
   },
-  time: { width: 76, fontSize: 15, lineHeight: 28, fontFamily: 'monospace' },
+  time: { width: 76, fontSize: 15, lineHeight: 28, fontFamily: mono },
   text: { flex: 1, fontSize: 20, lineHeight: 28, fontFamily: fonts.regular },
 });

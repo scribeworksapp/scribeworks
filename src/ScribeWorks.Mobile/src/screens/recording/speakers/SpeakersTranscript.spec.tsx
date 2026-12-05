@@ -64,6 +64,16 @@ describe('SpeakersTranscript', () => {
     expect(screen.getByTestId('speaker-line-0').props.accessibilityState.selected).toBe(false);
   });
 
+  it('Turns_PlayingPosition_ShouldHighlightTheLineAtThatPositionNotTheOneWithThatIndex', async () => {
+    const view = await fakeView();
+    // A split line gets a higher index than its neighbours, so index and position part ways.
+    view.segments = view.segments.map((s) => ({ ...s, index: s.index + 10 }));
+    await mount(view, { playingIndex: 1 });
+
+    expect(screen.getByTestId('speaker-line-11').props.accessibilityState.selected).toBe(true);
+    expect(screen.getByTestId('speaker-line-10').props.accessibilityState.selected).toBe(false);
+  });
+
   it('Turns_TapALine_ShouldCallOnSeek', async () => {
     const { onSeek } = await mount(await fakeView());
 
