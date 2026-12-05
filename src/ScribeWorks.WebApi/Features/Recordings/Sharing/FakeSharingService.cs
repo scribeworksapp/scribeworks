@@ -3,6 +3,7 @@ using Agoda.IoC.Core;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using ScribeWorks.WebApi.Data;
+using ScribeWorks.WebApi.Features.DeviceSessions;
 using ScribeWorks.WebApi.Features.Recordings.Data;
 using ScribeWorks.WebApi.Features.Recordings.Sharing.Contracts;
 using ScribeWorks.WebApi.Infrastructure;
@@ -16,17 +17,17 @@ namespace ScribeWorks.WebApi.Features.Recordings.Sharing;
 // final routes and status codes.
 #pragma warning restore S1135
 [RegisterSingleton(For = typeof(ISharingService))]
-public class FakeSharingService(IServiceScopeFactory scopes, TimeProvider clock) : ISharingService
+public class FakeSharingService(IServiceScopeFactory scopes, TimeProvider clock, IConfiguration configuration) : ISharingService
 {
     private readonly ConcurrentDictionary<Guid, State> _states = new();
 
-    public async Task<SharingView> GetAsync(Guid recordingId, string baseUrl)
+    public async Task<SharingView> GetAsync(Guid recordingId, string origin)
     {
         await RequireOwnerAsync(recordingId);
-        return ViewOf(recordingId, baseUrl);
+        return ViewOf(recordingId, origin);
     }
 
-    public async Task<SharingView> AddPeopleAsync(Guid recordingId, IReadOnlyList<Guid> userIds, string baseUrl)
+    public async Task<SharingView> AddPeopleAsync(Guid recordingId, IReadOnlyList<Guid> userIds, string origin)
     {
         await RequireOwnerAsync(recordingId);
         var people = await ShareableAsync(userIds);
@@ -43,10 +44,10 @@ public class FakeSharingService(IServiceScopeFactory scopes, TimeProvider clock)
                 state.People[id] = new Share(people[id], clock.GetUtcNow());
             }
         }
-        return ViewOf(recordingId, baseUrl);
+        return ViewOf(recordingId, origin);
     }
 
-    public async Task<SharingView> RemovePersonAsync(Guid recordingId, Guid userId, string baseUrl)
+    public async Task<SharingView> RemovePersonAsync(Guid recordingId, Guid userId, string origin)
     {
         await RequireOwnerAsync(recordingId);
         var state = StateOf(recordingId);
@@ -54,10 +55,10 @@ public class FakeSharingService(IServiceScopeFactory scopes, TimeProvider clock)
         {
             state.People.Remove(userId);
         }
-        return ViewOf(recordingId, baseUrl);
+        return ViewOf(recordingId, origin);
     }
 
-    public async Task<SharingView> SetLinkScopeAsync(Guid recordingId, string scope, string baseUrl)
+    public async Task<SharingView> SetLinkScopeAsync(Guid recordingId, string scope, string origin)
     {
         await RequireOwnerAsync(recordingId);
         var parsed = scope switch
@@ -68,19 +69,19 @@ public class FakeSharingService(IServiceScopeFactory scopes, TimeProvider clock)
             _ => throw new BadRequestException("bad_scope"),
         };
         StateOf(recordingId).Scope = parsed;
-        return ViewOf(recordingId, baseUrl);
+        return ViewOf(recordingId, origin);
     }
 
-    public async Task<SharingView> StopAsync(Guid recordingId, string baseUrl)
+    public async Task<SharingView> StopAsync(Guid recordingId, string origin)
     {
         await RequireOwnerAsync(recordingId);
         _states.TryRemove(recordingId, out _);
-        return ViewOf(recordingId, baseUrl);
+        return ViewOf(recordingId, origin);
     }
 
     private State StateOf(Guid recordingId) => _states.GetOrAdd(recordingId, _ => new State());
 
-    private SharingView ViewOf(Guid recordingId, string baseUrl)
+    private SharingView ViewOf(Guid recordingId, string origin)
     {
         var state = StateOf(recordingId);
         var now = clock.GetUtcNow();
@@ -93,7 +94,7 @@ public class FakeSharingService(IServiceScopeFactory scopes, TimeProvider clock)
         var people = shares
             .Select(s => new SharedPersonView(s.Person.UserId, s.Person.Name, s.Person.Email, s.Person.PhotoUrl, "view", SharingLabels.Added(s.AddedAt, now), null))
             .ToList();
-        return new SharingView(state.Scope == LinkScope.Server ? "server" : "people", false, $"{baseUrl}/recordings/{recordingId}", people);
+        return new SharingView(state.Scope == LinkScope.Server ? "server" : "people", false, $"{(configuration[DeviceSignIn.PUBLIC_URL_SETTING] ?? origin).TrimEnd('/')}/recordings/{recordingId}", people);
     }
 
     private async Task RequireOwnerAsync(Guid recordingId)

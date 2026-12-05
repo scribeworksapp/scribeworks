@@ -26,7 +26,11 @@ public class OwnerParamTests : RecordingsFixture
         withParam!["rows"]!.AsArray().Single()!["id"]!.GetValue<Guid>().ShouldBe(id);
         withParam["owner"]!.GetValue<string>().ShouldBe("mine");
         without!["owner"]!.GetValue<string>().ShouldBe("mine");
-        withParam["rows"]!.AsArray().Single()!["access"]!.GetValue<string>().ShouldBe("owner");
+        var row = withParam["rows"]!.AsArray().Single()!;
+        row["access"]!.GetValue<string>().ShouldBe("owner");
+        row["ownerName"]!.GetValue<string>().ShouldBe("owner-mine");
+        row["sharingLabel"]!.GetValue<string>().ShouldBe("Private");
+        withParam["counts"]!["mine"]!.GetValue<int>().ShouldBe(1);
     }
 
     [TestCase("others")]
