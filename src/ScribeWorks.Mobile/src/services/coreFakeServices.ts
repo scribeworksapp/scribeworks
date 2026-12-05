@@ -1,0 +1,40 @@
+import { createFakeAudioDecoder } from '../core/audio/fakeAudioDecoder';
+import { createFakeNearbyDevicesStore } from '../core/devices/fakeNearbyDevicesStore';
+import { createFakePipeline } from '../core/pipeline/fakePipeline';
+import { createFakeTranscribeStage, createFakeUploadStage } from '../core/pipeline/fakeStages';
+import { createFakeRecordingsRepo } from '../core/recordings/fakeRecordingsRepo';
+import { createFakeSessionStore } from '../core/session/fakeSessionStore';
+import {
+  createFakeDeviceDiscovery,
+  createFakeDeviceSources,
+} from '../core/sources/fakeDeviceSources';
+import { createFakeSources } from '../core/sources/fakeSources';
+import {
+  createFakeModelStore,
+  createFakePowerPolicy,
+  createFakeTranscriber,
+} from '../core/transcribe/fakeTranscribe';
+import { createFakeRecordingsApi, createFakeUploadSettings } from '../core/upload/fakeUpload';
+import type { Services } from './Services';
+
+// A set built straight from the core fakes (never from the service factories), for a screen rendered without the root
+// layout, so a screen spec keeps working when the factories become real.
+export function createCoreFakeServices(): Services {
+  return {
+    repo: createFakeRecordingsRepo(),
+    api: createFakeRecordingsApi(),
+    session: createFakeSessionStore(),
+    transcriber: createFakeTranscriber(),
+    decoder: createFakeAudioDecoder(),
+    power: createFakePowerPolicy(),
+    models: createFakeModelStore(),
+    uploadSettings: createFakeUploadSettings(),
+    nearbyDevices: createFakeNearbyDevicesStore(),
+    deviceSources: createFakeDeviceSources(),
+    deviceDiscovery: createFakeDeviceDiscovery(),
+    sources: createFakeSources(),
+    pipeline: createFakePipeline(),
+    transcribeStage: createFakeTranscribeStage(),
+    uploadStage: createFakeUploadStage(),
+  };
+}
