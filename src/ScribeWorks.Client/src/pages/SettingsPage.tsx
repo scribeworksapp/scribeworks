@@ -1,4 +1,5 @@
 import { useState, type ComponentType } from 'react';
+import { useMe } from '../SignInGate';
 import { PeopleSection } from './settings/PeopleSection';
 import { PhonesSection } from './settings/PhonesSection';
 import { StorageSection } from './settings/StorageSection';
@@ -10,14 +11,17 @@ const sections: { id: string; label: string; Section: ComponentType }[] = [
 ];
 
 export function SettingsPage() {
+  const me = useMe();
   const [active, setActive] = useState('phones');
-  const { Section } = sections.find((s) => s.id === active) ?? sections[0];
+  // The People tab is for admins; it hides once /api/me says the person is not one.
+  const visible = sections.filter((s) => s.id !== 'people' || me?.isAdmin !== false);
+  const { Section } = visible.find((s) => s.id === active) ?? visible[0];
   return (
     <>
       <h1 className="page-title">Settings</h1>
       <div className="mt-6 grid grid-cols-[180px_1fr] gap-6">
         <div role="tablist" aria-orientation="vertical" className="grid content-start gap-0.5">
-          {sections.map(({ id, label }) => (
+          {visible.map(({ id, label }) => (
             <button
               key={id}
               role="tab"

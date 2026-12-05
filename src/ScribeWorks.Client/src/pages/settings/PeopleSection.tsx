@@ -1,4 +1,114 @@
+import { useEffect, useState } from 'react';
+import { approvePerson, listPeople, rejectPerson } from '../../api/people';
+import type { PersonRow } from '../../api/peopleTypes';
+import { useMe } from '../../SignInGate';
+
+const roleLabel = { pending: 'Waiting', approved: 'Approved', rejected: 'Rejected' } as const;
+
 export function PeopleSection() {
-  // TODO: replace this placeholder with the people approval list
-  return <p className="text-meta text-ink-muted">People</p>;
+  const me = useMe();
+  const [rows, setRows] = useState<PersonRow[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [confirming, setConfirming] = useState<string | null>(null);
+  const isAdmin = me?.isAdmin === true;
+
+  const failed = (e: unknown) => setError(e instanceof Error ? e.message : 'That did not work');
+
+  useEffect(() => {
+    if (isAdmin) {
+      listPeople()
+        .then((people) => setRows(people.rows))
+        .catch((e: unknown) => setError(e instanceof Error ? e.message : 'Could not load people'));
+    }
+  }, [isAdmin]);
+
+  if (!isAdmin) return null;
+
+  async function act(action: (id: string) => Promise<void>, id: string) {
+    setError(null);
+    setConfirming(null);
+    try {
+      await action(id);
+      setRows((await listPeople()).rows);
+    } catch (e) {
+      failed(e);
+    }
+  }
+
+  return (
+    <section className="panel p-6" aria-labelledby="people-heading">
+      <h2 id="people-heading" className="text-lg font-bold text-ink">
+        People
+      </h2>
+      <p className="mt-2 text-meta text-ink-muted">
+        The first admin is SCRIBEWORKS_ADMIN_EMAIL, honoured only while there is no admin. Anyone
+        else who signs in with Google waits here until an admin approves them.
+      </p>
+      {error && (
+        <p role="alert" className="mt-3 text-meta text-danger">
+          {error}
+        </p>
+      )}
+      <table className="mt-4 w-full border-collapse text-meta">
+        <thead>
+          <tr className="text-left text-ink-faint">
+            <th className="py-2 font-semibold">Person</th>
+            <th className="py-2 font-semibold">Role</th>
+            <th className="py-2 font-semibold">Since</th>
+            <th />
+          </tr>
+        </thead>
+        <tbody>
+          {(rows ?? []).map((row) => (
+            <tr key={row.id} className="border-t border-edge">
+              <td className="py-2">
+                <div className="font-semibold text-ink">{row.name}</div>
+                <div className="text-ink-muted">{row.email}</div>
+              </td>
+              <td className="py-2">{row.isAdmin ? 'Admin' : roleLabel[row.state]}</td>
+              <td className="py-2">{row.joinedLabel}</td>
+              <td className="py-2 text-right">
+                {confirming === row.id ? (
+                  <span className="inline-flex items-center gap-2">
+                    <span>Reject {row.name}?</span>
+                    <button
+                      type="button"
+                      className="font-semibold text-danger"
+                      onClick={() => void act(rejectPerson, row.id)}
+                    >
+                      Yes, reject
+                    </button>
+                    <button type="button" className="btn-ghost" onClick={() => setConfirming(null)}>
+                      Cancel
+                    </button>
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center gap-3">
+                    {row.state !== 'approved' && (
+                      <button
+                        type="button"
+                        className="btn-ghost"
+                        onClick={() => void act(approvePerson, row.id)}
+                      >
+                        Approve
+                      </button>
+                    )}
+                    {row.state !== 'rejected' && !row.isAdmin && (
+                      <button
+                        type="button"
+                        className="font-semibold text-danger"
+                        onClick={() => setConfirming(row.id)}
+                      >
+                        Reject
+                      </button>
+                    )}
+                  </span>
+                )}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </section>
+  );
 }
