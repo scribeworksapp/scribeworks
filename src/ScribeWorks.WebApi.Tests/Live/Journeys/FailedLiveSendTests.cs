@@ -22,7 +22,7 @@ public sealed class FailedLiveSendTests : DeviceSignInFixture
     {
         var email = await TestUsers.PendingAsync("failed-send-approve@example.test");
         var body = (await Client.GetFromJsonAsync<JsonNode>(PEOPLE))!;
-        var id = body["rows"]!.AsArray().Single(r => r!["email"]!.GetValue<string>() == email)!["id"]!.GetValue<string>();
+        var id = body["people"]!.AsArray().Single(r => r!["email"]!.GetValue<string>() == email)!["id"]!.GetValue<string>();
 
         (await Client.PostAsync($"{PEOPLE}/{id}/approve", null)).StatusCode.ShouldBe(HttpStatusCode.NoContent);
     }

@@ -106,7 +106,7 @@ public sealed class LiveHubTests(HttpTransportType transport) : ApiTestFixture
     private async Task<Guid> IdOfAsync(string email)
     {
         var body = (await Client.GetFromJsonAsync<JsonNode>(PEOPLE))!;
-        var row = body["rows"]!.AsArray().Single(r => r!["email"]!.GetValue<string>() == email)!;
+        var row = body["people"]!.AsArray().Single(r => r!["email"]!.GetValue<string>() == email)!;
         return Guid.Parse(row["id"]!.GetValue<string>());
     }
 }

@@ -9,6 +9,18 @@ public sealed class TestUsers(IServiceProvider services, string adminEmail)
 {
     public Task<string> AdminAsync() => PendingAsync(adminEmail);
 
+    // An approved admin (approved, then made admin through SetRoleAsync).
+    public async Task<string> AdminAsync(string email)
+    {
+        var user = await ProvisionAsync(email);
+        await InScopeAsync(async accounts =>
+        {
+            await accounts.ApproveAsync(user.Id);
+            await accounts.SetRoleAsync(user.Id, true);
+        });
+        return email;
+    }
+
     public async Task<string> ApprovedAsync(string email)
     {
         var user = await ProvisionAsync(email);

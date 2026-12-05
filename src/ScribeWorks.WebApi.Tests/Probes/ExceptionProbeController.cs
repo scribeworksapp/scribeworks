@@ -12,4 +12,10 @@ public class ExceptionProbeController : ApiControllerBase
 
     [HttpGet("too-many-requests")]
     public OkResult TooManyRequests() => throw new TooManyRequestsException("slow down");
+
+    [HttpGet("forbidden")]
+    public OkResult Forbidden() => throw new ForbiddenException("owner_only");
+
+    [HttpGet("gone")]
+    public OkResult Gone() => throw new GoneException("invite_used");
 }
