@@ -1,5 +1,3 @@
-import { sha256 } from '@noble/hashes/sha2.js';
-import { bytesToHex } from '@noble/hashes/utils.js';
 import { Directory, File, FileMode, Paths } from 'expo-file-system';
 import { createDownloadResumable } from 'expo-file-system/legacy';
 import type { ModelStore } from '../core/transcribe/ModelStore';
@@ -35,6 +33,9 @@ const files: ModelFilesPort = {
     new Directory(path).create({ intermediates: true, idempotent: true }),
   // Hashed in chunks: the encoder is hundreds of MB, far too big to read at once.
   sha256: async (path) => {
+    // Loaded on first use: @noble/hashes is ESM only, which screen specs under Jest cannot import up front.
+    const { sha256 } = await import('@noble/hashes/sha2.js');
+    const { bytesToHex } = await import('@noble/hashes/utils.js');
     const handle = new File(path).open(FileMode.ReadOnly);
     try {
       const hash = sha256.create();
@@ -104,7 +105,7 @@ function fileSettings(path: string): SettingsPort {
 
 // C6 ModelStore on expo-file-system: models live under the app's document folder, one folder per model.
 export function createFileModelStore(): ModelStore {
-  const root = new Directory(Paths.document, 'speech-models').uri.replace(/\/$/, '');
+  const root = `${Paths.document.uri.replace(/\/$/, '')}/speech-models`;
   return createModelStore({
     catalog: modelCatalog,
     root,
