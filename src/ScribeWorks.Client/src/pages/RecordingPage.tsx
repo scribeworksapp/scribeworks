@@ -4,6 +4,7 @@ import { ChevronIcon, FileIcon, MicIcon, PlaudIcon } from '../components/icons';
 import { ApiError } from '../api/client';
 import { recordingApi } from '../api/recording';
 import type { RecordingPage as RecordingView } from '../api/recordingsTypes';
+import { useLiveEvent, useReReadOnLive } from '../realtime/hooks';
 import { currentSegment } from './recording/currentSegment';
 import { DeleteDialog } from './recording/DeleteDialog';
 import { DetailsPanel } from './recording/DetailsPanel';
@@ -21,8 +22,21 @@ type Load =
 
 export function RecordingPage() {
   const { id = '' } = useParams();
+  const navigate = useNavigate();
   const [load, setLoad] = useState<Load>({ state: 'loading' });
+  const [reRead, setReRead] = useState(0);
+  const reReadNow = () => setReRead((n) => n + 1);
 
+  // A change to this recording made anywhere (its audio arriving, a rename) re-reads it; deleted elsewhere goes back to
+  // the list. A connection that comes back re-reads too, as it may have missed events.
+  useLiveEvent((e) => {
+    if (e.type === 'recordingChanged' && e.recordingId === id) reReadNow();
+    if (e.type === 'recordingDeleted' && e.recordingId === id) navigate('/', { replace: true });
+  });
+  useReReadOnLive(reReadNow);
+
+  // A re-read keeps the page mounted, so a title being typed in RenameTitle stays. Latest wins: the cleanup marks an
+  // older request stale, so its late answer never overwrites a newer one.
   useEffect(() => {
     let current = true;
     recordingApi
@@ -37,7 +51,7 @@ export function RecordingPage() {
     return () => {
       current = false;
     };
-  }, [id]);
+  }, [id, reRead]);
 
   if (load.state === 'loading') return <p className="text-meta text-ink-muted">Loading…</p>;
   if (load.state === 'missing') {
