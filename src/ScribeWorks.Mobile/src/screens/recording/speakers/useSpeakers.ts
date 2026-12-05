@@ -42,8 +42,12 @@ export function useSpeakers(serverId: string | undefined, refreshOn?: unknown): 
     }
   }, [speakers, serverId]);
 
+  // Another recording starts blank; the same one keeps its view until the reload returns.
   useEffect(() => {
     setView(null);
+  }, [serverId]);
+
+  useEffect(() => {
     void reload();
   }, [reload, refreshOn]);
 

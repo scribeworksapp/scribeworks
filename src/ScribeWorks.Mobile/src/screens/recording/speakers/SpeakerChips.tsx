@@ -1,0 +1,58 @@
+import type { FC } from 'react';
+import { Pressable, ScrollView, StyleSheet, Text } from 'react-native';
+import type { SpeakerRow } from '../../../core/speakers/SpeakersApi';
+import { fonts, useTheme } from '../../../theme';
+import { SpeakerAvatar } from './SpeakerAvatar';
+
+export interface SpeakerChipsProps {
+  rows: SpeakerRow[];
+  onPick(speakerId: string): void;
+}
+
+// First name, or "Speaker N" when unnamed.
+export function chipName(row: SpeakerRow): string {
+  return row.name ? row.name.split(/\s+/)[0] : `Speaker ${row.number}`;
+}
+
+export const SpeakerChips: FC<SpeakerChipsProps> = ({ rows, onPick }) => {
+  const { colors } = useTheme();
+  return (
+    <ScrollView
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      contentContainerStyle={styles.row}
+    >
+      {rows.map((row) => (
+        <Pressable
+          key={row.id}
+          testID={`speaker-chip-${row.id}`}
+          accessibilityRole="button"
+          accessibilityLabel={`${row.label}, ${row.sharePct}% of the talking`}
+          onPress={() => onPick(row.id)}
+          style={[styles.chip, { borderColor: colors.edge, backgroundColor: colors.panel }]}
+        >
+          <SpeakerAvatar row={row} size={24} />
+          <Text style={{ color: colors.ink, fontFamily: fonts.bold, fontSize: 16 }}>
+            {chipName(row)}
+          </Text>
+          <Text style={{ color: colors.inkMuted, fontFamily: fonts.bold, fontSize: 14 }}>
+            {row.sharePct}%
+          </Text>
+        </Pressable>
+      ))}
+    </ScrollView>
+  );
+};
+
+const styles = StyleSheet.create({
+  row: { gap: 8, paddingBottom: 10 },
+  chip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    borderWidth: 1,
+    borderRadius: 20,
+    paddingVertical: 6,
+    paddingHorizontal: 10,
+  },
+});
