@@ -167,7 +167,7 @@ export function readOpusStream(bytes: Uint8Array): OpusStream {
   if (head.mappingFamily !== 0 || head.channels < 1 || head.channels > 2) {
     throw new OggFormatError('Unsupported Opus channel mapping');
   }
-  const audio = raw.slice(2);
+  const audio = raw.slice(2).filter((packet) => packet.data.length > 0);
   const packets: OpusPacket[] = audio.map((packet) => ({
     data: packet.data,
     pageIndex: packet.pageIndex,
