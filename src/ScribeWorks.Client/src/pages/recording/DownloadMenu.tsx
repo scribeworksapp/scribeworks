@@ -2,14 +2,22 @@ import { useState } from 'react';
 import { recordingApi } from '../../api/recording';
 import { DownloadIcon } from '../../components/icons';
 import type { TranscriptFormat } from '../../api/recordingsTypes';
-import type { SummaryCard } from '../../api/summaryTypes';
+import { summaryApi } from '../../api/summary';
+import type { SummaryCard, SummaryDownloadFormat } from '../../api/summaryTypes';
 
 const formats: TranscriptFormat[] = ['txt', 'md', 'srt', 'vtt'];
 
-// summary is the live card; the summary download links come from it in a later task.
+const summaryRows: [SummaryDownloadFormat, string][] = [
+  ['md', 'Summary .md'],
+  ['txt', 'Summary .txt'],
+  ['both', 'Both .md'],
+];
+
+// summary is the live card; its download rows show only when it is ready.
 export function DownloadMenu({
   id,
   hasAudio,
+  summary,
 }: {
   id: string;
   hasAudio: boolean;
@@ -47,6 +55,18 @@ export function DownloadMenu({
               Transcript .{format}
             </a>
           ))}
+          {summary.state === 'ready' &&
+            summaryRows.map(([format, label]) => (
+              <a
+                key={format}
+                role="menuitem"
+                className={item}
+                href={summaryApi.downloadUrl(id, format)}
+                download
+              >
+                {label}
+              </a>
+            ))}
         </div>
       )}
     </div>
