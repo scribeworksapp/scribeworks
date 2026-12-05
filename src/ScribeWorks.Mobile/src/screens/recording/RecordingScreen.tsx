@@ -30,6 +30,11 @@ import {
   transcriptText,
   whenLabel,
 } from './segmentLogic';
+import { IdentifyingLine } from './speakers/IdentifyingLine';
+import { NameSpeakerSheet } from './speakers/NameSpeakerSheet';
+import { NoSpeakersNotice } from './speakers/NoSpeakersNotice';
+import { SpeakersTranscript } from './speakers/SpeakersTranscript';
+import { useSpeakers } from './speakers/useSpeakers';
 
 // The meta row's icon for where the recording came from.
 const sourceIcons: Record<SourceKind, IconName> = { mic: 'mic', file: 'file', plaud: 'device' };
@@ -39,7 +44,7 @@ export function RecordingScreen({ now = () => new Date() }: { now?: () => Date }
   const { colors } = useTheme();
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { repo, pipeline, models } = useServices();
+  const { repo, pipeline, models, speakers, session } = useServices();
   const [rec, setRec] = useState<LocalRecording | undefined>();
   // The first lookup has not returned yet: until it has, the row is not "missing", it is loading.
   const [loaded, setLoaded] = useState(false);
@@ -56,6 +61,8 @@ export function RecordingScreen({ now = () => new Date() }: { now?: () => Date }
   const [renameError, setRenameError] = useState<string | null>(null);
   const player = useAudioPlayer(rec?.audioUri ?? null);
   const status = useAudioPlayerStatus(player);
+  const speakerView = useSpeakers(rec?.serverId, rec?.audioUploaded);
+  const [namingId, setNamingId] = useState<string | null>(null);
 
   useEffect(() => {
     let live = true;
@@ -128,6 +135,18 @@ export function RecordingScreen({ now = () => new Date() }: { now?: () => Date }
   const shownMs = dragFraction === null ? playedMs : dragFraction * durationMs;
 
   const closeMenu = () => setMenuOpen(false);
+
+  const speakersState = speakerView.state;
+  const speakersRecording = speakerView.view;
+  const playingSpeakerLine = speakersRecording
+    ? activeSegmentIndex(speakersRecording.segments, playedMs)
+    : -1;
+  const naming = speakersRecording?.speakers.rows.find((r) => r.id === namingId) ?? null;
+
+  const uploadAudioOnce = async () => {
+    await repo.update(rec.id, { uploadAudioOnce: true });
+    pipeline.kick();
+  };
 
   const saveRename = async () => {
     try {
@@ -353,40 +372,83 @@ export function RecordingScreen({ now = () => new Date() }: { now?: () => Date }
         </Text>
       )}
 
-      <FlatList
-        data={segments}
-        keyExtractor={(s) => String(s.startMs)}
-        extraData={playing}
-        ItemSeparatorComponent={() => <View style={styles.gap} />}
-        ListEmptyComponent={
-          <Text style={{ color: colors.inkMuted, fontFamily: fonts.regular }}>
-            No transcript on the phone yet.
-          </Text>
-        }
-        renderItem={({ item, index }) => (
-          <Pressable
-            testID={`segment-${index}`}
-            accessibilityRole="button"
-            accessibilityState={{ selected: index === playing }}
-            onPress={() => void player.seekTo(item.startMs / 1000)}
-            style={[styles.segment, index === playing && { backgroundColor: colors.signalSoft }]}
-          >
-            <Text
-              style={[
-                styles.time,
-                index === playing
-                  ? { color: colors.signalText, fontWeight: '700' }
-                  : { color: colors.inkMuted },
-              ]}
-            >
-              {clockLabel(item.startMs)}
+      {speakersState === 'needs_audio' && (
+        <NoSpeakersNotice
+          hasLocalAudio={hasAudio}
+          uploading={rec.uploadAudioOnce === true && !rec.audioUploaded}
+          onUploadOnce={() => void uploadAudioOnce()}
+        />
+      )}
+      {(speakersState === 'queued' ||
+        speakersState === 'running' ||
+        speakersState === 'failed') && <IdentifyingLine state={speakersState} />}
+
+      {speakersState === 'done' && speakersRecording ? (
+        <SpeakersTranscript
+          view={speakersRecording}
+          playheadMs={playedMs}
+          playingIndex={playingSpeakerLine}
+          onSeek={(ms) => void player.seekTo(ms / 1000)}
+          onName={setNamingId}
+        />
+      ) : (
+        <FlatList
+          data={segments}
+          keyExtractor={(s) => String(s.startMs)}
+          extraData={playing}
+          ItemSeparatorComponent={() => <View style={styles.gap} />}
+          ListEmptyComponent={
+            <Text style={{ color: colors.inkMuted, fontFamily: fonts.regular }}>
+              No transcript on the phone yet.
             </Text>
-            <Text style={[styles.text, { color: colors.ink }]}>{item.text}</Text>
-          </Pressable>
-        )}
-      />
+          }
+          renderItem={({ item, index }) => (
+            <Pressable
+              testID={`segment-${index}`}
+              accessibilityRole="button"
+              accessibilityState={{ selected: index === playing }}
+              onPress={() => void player.seekTo(item.startMs / 1000)}
+              style={[styles.segment, index === playing && { backgroundColor: colors.signalSoft }]}
+            >
+              <Text
+                style={[
+                  styles.time,
+                  index === playing
+                    ? { color: colors.signalText, fontWeight: '700' }
+                    : { color: colors.inkMuted },
+                ]}
+              >
+                {clockLabel(item.startMs)}
+              </Text>
+              <Text style={[styles.text, { color: colors.ink }]}>{item.text}</Text>
+            </Pressable>
+          )}
+        />
+      )}
+      {speakersRecording && (
+        <NameSpeakerSheet
+          speaker={naming}
+          audio={{
+            localUri: rec.audioUri,
+            remoteUrl: speakersRecording.audioUrl,
+            headers: bearerHeader(session.get()?.secret),
+          }}
+          names={(prefix) => speakers.names(prefix)}
+          onSave={async (name) => {
+            if (!naming) return;
+            await speakerView.rename(naming.id, name);
+            setNamingId(null);
+          }}
+          onClose={() => setNamingId(null)}
+        />
+      )}
     </View>
   );
+}
+
+// The sign-in header to play the server's audio with.
+function bearerHeader(secret: string | undefined): Record<string, string> {
+  return secret ? { Authorization: `Bearer ${secret}` } : {};
 }
 
 const mono = Platform.select({ ios: 'Menlo', default: 'monospace' });
