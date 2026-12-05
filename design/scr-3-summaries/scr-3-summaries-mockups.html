@@ -1,0 +1,1390 @@
+<!doctype html>
+<html lang="en" data-lavish-annotate="on">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ScribeWorks · SCR-3 summaries mockups</title>
+<style>
+*, *::before, *::after { box-sizing: border-box; }
+:where(.grid, .row, .phones, .webs, .qs, .flex) > * { min-width: 0; }
+:where(p, h1, h2, h3, li, td, th, label) { overflow-wrap: anywhere; }
+
+/* ---------- review chrome (neutral, not the product) ---------- */
+html { background: #f3f3f1; }
+body { margin: 0; font: 14px/1.5 Inter, system-ui, sans-serif; color: #1c1c1a; }
+main { max-width: 1440px; margin: 0 auto; padding: 28px 24px 120px; display: grid; gap: 44px; }
+h1 { margin: 0; font-size: 26px; font-weight: 700; letter-spacing: -0.01em; }
+h2 { margin: 0 0 4px; font-size: 19px; font-weight: 650; }
+h3 { margin: 0; font-size: 15px; font-weight: 650; }
+p { margin: 0; }
+.muted { color: #5f5f5a; } .sm { font-size: 12.5px; }
+code { font: 12px ui-monospace, SFMono-Regular, monospace; background: #e7e7e3; padding: 1px 5px; border-radius: 4px; }
+.card { background: #fff; border: 1px solid #e0e0db; border-radius: 12px; padding: 18px; }
+.lead { display: grid; gap: 10px; max-width: 900px; }
+.lead ul { margin: 0; padding-left: 18px; display: grid; gap: 3px; }
+.controls { position: sticky; top: 0; z-index: 20; background: rgba(243,243,241,.94); backdrop-filter: blur(6px); border-bottom: 1px solid #e0e0db; margin: 0 -24px; padding: 10px 24px; display: flex; gap: 18px; flex-wrap: wrap; align-items: center; }
+.seg { display: inline-flex; border: 1px solid #d4d4ce; border-radius: 9px; overflow: hidden; background: #fff; }
+.seg label { display: inline-flex; align-items: center; gap: 6px; padding: 6px 11px; font-size: 13px; cursor: pointer; border-right: 1px solid #e6e6e1; }
+.seg label:last-child { border-right: 0; }
+.seg input { position: absolute; opacity: 0; pointer-events: none; }
+.seg label:has(input:checked) { background: #1c1c1a; color: #fff; }
+.ctl { display: flex; gap: 8px; align-items: center; }
+.ctl > span { font-size: 12px; color: #5f5f5a; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
+.jump { display: flex; gap: 12px; font-size: 13px; flex-wrap: wrap; }
+.jump a { color: #3a3a36; text-decoration: none; border-bottom: 1px dotted #9a9a94; }
+.sec-hd { display: grid; gap: 4px; margin-bottom: 16px; max-width: 900px; }
+.qref { display: inline-block; font: 600 11px Inter, sans-serif; background: #1c1c1a; color: #fff; border-radius: 999px; padding: 1px 7px; margin-left: 4px; vertical-align: 1px; text-decoration: none; }
+.cap { display: grid; gap: 3px; max-width: 360px; }
+.cap h3 { font-size: 14px; }
+.cap p { font-size: 12.5px; color: #5f5f5a; }
+
+/* ---------- product tokens (design/brand/tokens.css, SCR-13) ---------- */
+.app {
+  --ground: #faf7f2; --panel: #ffffff; --edge: #e8e1d6; --edge-strong: #d6ccbe;
+  --ink: #1d1a17; --ink-dim: #2f2a26; --ink-muted: #6b635a; --ink-faint: #756d64;
+  --signal: #c8401e; --signal-ink: #ffffff; --signal-text: #b23517; --signal-soft: #fbe7df;
+  --danger: #a3123a; --danger-soft: #fbe4ea; --ok: #18794e; --ok-soft: #e3f4ea;
+  --info: #2f5d8a; --info-soft: #e4edf6; --wait: #8a6100; --wait-soft: #f8efd6;
+  font: 14px/1.45 ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  background: var(--ground); color: var(--ink-dim);
+}
+body.dark .app {
+  --ground: #151210; --panel: #1e1a17; --edge: #2f2925; --edge-strong: #3d3530;
+  --ink: #f3eee7; --ink-dim: #e2dbd2; --ink-muted: #a89f95; --ink-faint: #968d83;
+  --signal: #f0643f; --signal-ink: #1a0d08; --signal-text: #f47a58; --signal-soft: #3a211a;
+  --danger: #ff7a98; --danger-soft: #3d1a24; --ok: #4cc38a; --ok-soft: #15302a;
+  --info: #8bb8e8; --info-soft: #1b2733; --wait: #e0b24f; --wait-soft: #2f2715;
+  color-scheme: dark;
+}
+.app .lt { display: inline; } .app .dk { display: none; }
+body.dark .app .lt { display: none; } body.dark .app .dk { display: inline; }
+.app .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-variant-numeric: tabular-nums; }
+.app .num { font-variant-numeric: tabular-nums; }
+.app svg.i { width: 18px; height: 18px; flex: none; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.app svg.i.s { width: 14px; height: 14px; }
+.app svg.i.l { width: 22px; height: 22px; }
+
+/* pills */
+.pill { display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; font-weight: 600; padding: 2px 8px; border-radius: 999px; white-space: nowrap; line-height: 1.5; }
+.p-ok { background: var(--ok-soft); color: var(--ok); }
+.p-run { background: var(--info-soft); color: var(--info); }
+.p-wait { background: var(--wait-soft); color: var(--wait); }
+.p-bad { background: var(--danger-soft); color: var(--danger); }
+.p-dev { background: transparent; color: var(--ink-muted); border: 1px solid var(--edge-strong); }
+.p-rec { background: var(--signal-soft); color: var(--signal-text); }
+.src { display: inline-flex; align-items: center; gap: 5px; color: var(--ink-muted); white-space: nowrap; }
+.bar { height: 4px; border-radius: 4px; background: var(--edge); overflow: hidden; }
+.bar > i { display: block; height: 100%; background: var(--info); border-radius: 4px; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; border-radius: 10px; padding: 9px 14px; font: 600 14px/1.2 inherit; font-family: inherit; border: 1px solid transparent; white-space: nowrap; }
+.btn-p { background: var(--signal); color: var(--signal-ink); }
+.btn-g { background: transparent; color: var(--ink-muted); border-color: var(--edge-strong); }
+.btn-d { background: transparent; color: var(--danger); border-color: var(--danger); }
+.btn-sm { padding: 5px 10px; font-size: 12.5px; border-radius: 8px; }
+.lnk { color: var(--signal-text); font-weight: 600; }
+.tog { width: 38px; height: 22px; border-radius: 999px; background: var(--edge-strong); position: relative; flex: none; }
+.tog::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: var(--panel); box-shadow: 0 1px 2px rgba(0,0,0,.25); }
+.tog.on { background: var(--ok); } .tog.on::after { left: 19px; }
+
+/* ---------- phone frame ---------- */
+.phones { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 30px 22px; }
+.ph-wrap { display: grid; gap: 10px; justify-items: center; align-content: start; }
+.ph-wrap .cap { justify-self: stretch; }
+.phone { width: 340px; height: 712px; border-radius: 38px; border: 9px solid #121212; background: #121212; box-shadow: 0 10px 30px rgba(0,0,0,.14); overflow: hidden; position: relative; }
+.phone .app { height: 100%; border-radius: 29px; overflow: hidden; display: flex; flex-direction: column; }
+.sb { height: 30px; flex: none; display: flex; justify-content: space-between; align-items: center; padding: 0 22px; font-size: 12px; font-weight: 600; color: var(--ink); }
+.sb b { width: 70px; height: 18px; border-radius: 10px; background: #121212; }
+.ab { flex: none; display: flex; align-items: center; gap: 10px; padding: 6px 16px 10px; }
+.ab h1 { font-size: 22px; font-weight: 700; color: var(--ink); margin: 0; flex: 1; letter-spacing: -0.01em; }
+.ab .ico { color: var(--ink-muted); display: inline-flex; padding: 4px; }
+.ab.back h1 { font-size: 17px; font-weight: 650; }
+.body { flex: 1; overflow: hidden; padding: 0 16px 12px; display: flex; flex-direction: column; gap: 10px; }
+.tb { flex: none; display: grid; grid-template-columns: repeat(3, 1fr); border-top: 1px solid var(--edge); background: var(--panel); padding: 7px 0 16px; }
+.tb span { display: grid; justify-items: center; gap: 2px; font-size: 10.5px; color: var(--ink-faint); font-weight: 600; }
+.tb span.on { color: var(--ink); }
+.chips { display: flex; gap: 6px; overflow: hidden; flex: none; }
+.chip { font-size: 12.5px; font-weight: 600; padding: 5px 11px; border-radius: 999px; border: 1px solid var(--edge-strong); color: var(--ink-muted); white-space: nowrap; display: inline-flex; gap: 5px; align-items: center; }
+.chip.on { background: var(--ink); color: var(--ground); border-color: var(--ink); }
+.chip i { font-style: normal; opacity: .7; font-weight: 500; }
+.dev { flex: none; background: var(--panel); border: 1px solid var(--edge); border-radius: 12px; padding: 10px 12px; display: grid; grid-template-columns: auto minmax(0,1fr) auto; gap: 4px 10px; align-items: center; }
+.dev .di { width: 34px; height: 34px; border-radius: 9px; background: var(--ground); border: 1px solid var(--edge); display: grid; place-items: center; color: var(--ink-muted); grid-row: span 2; }
+.dev b { color: var(--ink); font-size: 13.5px; }
+.dev .sm2 { font-size: 12px; color: var(--ink-muted); }
+.dev .bar { grid-column: 2 / 4; }
+.list { background: var(--panel); border: 1px solid var(--edge); border-radius: 12px; overflow: hidden; flex: none; }
+.row { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 3px 10px; padding: 9px 12px; border-top: 1px solid var(--edge); align-items: center; }
+.row:first-child { border-top: 0; }
+.row .t { color: var(--ink); font-weight: 600; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.row .m { font-size: 12px; color: var(--ink-muted); display: flex; gap: 6px; align-items: center; white-space: nowrap; overflow: hidden; }
+.row .m .dotsep::before { content: "·"; margin-right: 6px; }
+.row .bar { grid-column: 1 / 3; margin-top: 2px; }
+.row.sel { background: var(--signal-soft); }
+.fab { position: absolute; right: 18px; bottom: 78px; display: flex; gap: 10px; align-items: center; }
+.fab .rec { width: 62px; height: 62px; border-radius: 50%; background: var(--signal); color: var(--signal-ink); display: grid; place-items: center; box-shadow: 0 6px 16px rgba(200,64,30,.35); }
+.fab .rec span { width: 20px; height: 20px; border-radius: 50%; background: var(--signal-ink); }
+.fab .imp { height: 42px; border-radius: 21px; padding: 0 14px; background: var(--panel); border: 1px solid var(--edge-strong); color: var(--ink-dim); display: inline-flex; align-items: center; gap: 6px; font-weight: 600; font-size: 13px; box-shadow: 0 3px 10px rgba(0,0,0,.08); }
+.grp { font-size: 11.5px; font-weight: 700; color: var(--ink-faint); text-transform: uppercase; letter-spacing: .05em; margin: 4px 2px -4px; flex: none; }
+.set { background: var(--panel); border: 1px solid var(--edge); border-radius: 12px; overflow: hidden; flex: none; }
+.set > div { display: grid; grid-template-columns: auto minmax(0,1fr) auto; gap: 1px 12px; align-items: center; padding: 10px 12px; border-top: 1px solid var(--edge); }
+.set > div:first-child { border-top: 0; }
+.set .k { color: var(--ink); font-weight: 600; font-size: 14px; }
+.set .v { font-size: 12px; color: var(--ink-muted); grid-column: 2; }
+.set .ic { color: var(--ink-muted); grid-row: span 2; display: inline-flex; }
+.set .r { grid-row: span 2; grid-column: 3; color: var(--ink-faint); display: inline-flex; align-items: center; gap: 4px; font-size: 13px; }
+.set > div.noic { grid-template-columns: minmax(0,1fr) auto; }
+.set > div.noic .v { grid-column: 1; }
+.set > div.noic .r { grid-column: 2; }
+.set > div.off { opacity: .55; }
+.note { font-size: 12px; color: var(--ink-muted); padding: 0 2px; flex: none; }
+.warn { flex: none; border-radius: 12px; padding: 10px 12px; background: var(--danger-soft); color: var(--danger); font-size: 12.5px; display: grid; grid-template-columns: auto minmax(0,1fr); gap: 2px 8px; }
+.warn b { font-size: 13px; }
+.okbox { flex: none; border-radius: 12px; padding: 10px 12px; background: var(--ok-soft); color: var(--ok); font-size: 12.5px; display: grid; grid-template-columns: auto minmax(0,1fr); gap: 2px 8px; }
+.okbox b { font-size: 13px; }
+.steps { display: grid; gap: 0; flex: none; }
+.step { display: grid; grid-template-columns: 26px minmax(0,1fr); gap: 2px 10px; padding-bottom: 12px; position: relative; }
+.step .n { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 700; border: 1.5px solid var(--edge-strong); color: var(--ink-muted); background: var(--ground); position: relative; z-index: 1; }
+.step.done .n { background: var(--ok); border-color: var(--ok); color: var(--panel); }
+.step.cur .n { border-color: var(--ink); color: var(--ink); }
+.step::before { content: ""; position: absolute; left: 12px; top: 24px; bottom: 0; border-left: 1.5px solid var(--edge-strong); }
+.step:last-child::before { display: none; }
+.step .h { color: var(--ink); font-weight: 650; font-size: 14px; padding-top: 2px; }
+.step .d { grid-column: 2; font-size: 12.5px; color: var(--ink-muted); display: grid; gap: 8px; }
+.field { background: var(--panel); border: 1px solid var(--edge-strong); border-radius: 10px; padding: 10px 12px; color: var(--ink); font-size: 14px; display: flex; gap: 8px; align-items: center; }
+.field.ph { color: var(--ink-faint); }
+.label { font-size: 12px; font-weight: 600; color: var(--ink-muted); margin-bottom: -4px; }
+
+/* recording screen */
+.recbody { flex: 1; display: grid; grid-template-rows: auto auto 1fr auto auto; gap: 14px; padding: 6px 20px 22px; text-align: center; }
+.recstate { display: inline-flex; gap: 7px; align-items: center; justify-content: center; color: var(--signal-text); font-weight: 700; font-size: 13px; text-transform: uppercase; letter-spacing: .06em; }
+.recstate i { width: 10px; height: 10px; border-radius: 50%; background: var(--signal); animation: blink 1.2s infinite; }
+@keyframes blink { 50% { opacity: .25; } }
+.timer { font-size: 54px; font-weight: 300; color: var(--ink); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.wave { align-self: center; }
+.recctl { display: flex; justify-content: center; align-items: center; gap: 34px; }
+.recctl .stop { width: 76px; height: 76px; border-radius: 50%; background: var(--signal); display: grid; place-items: center; }
+.recctl .stop span { width: 26px; height: 26px; border-radius: 6px; background: var(--signal-ink); }
+.recctl .side { width: 52px; height: 52px; border-radius: 50%; border: 1px solid var(--edge-strong); display: grid; place-items: center; color: var(--ink-muted); }
+.recctl small { display: block; font-size: 11px; color: var(--ink-muted); margin-top: 4px; }
+
+/* phone detail */
+.player { flex: none; background: var(--panel); border: 1px solid var(--edge); border-radius: 12px; padding: 10px 12px; display: grid; grid-template-columns: auto minmax(0,1fr); gap: 4px 12px; align-items: center; }
+.player .pb { width: 38px; height: 38px; border-radius: 50%; background: var(--ink); color: var(--ground); display: grid; place-items: center; grid-row: span 2; }
+.scrub { height: 4px; border-radius: 4px; background: var(--edge); position: relative; }
+.scrub i { position: absolute; left: 0; top: 0; bottom: 0; width: 28%; background: var(--ink); border-radius: 4px; }
+.scrub b { position: absolute; left: 28%; top: 50%; width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 50%; background: var(--ink); }
+.ptime { display: flex; justify-content: space-between; font-size: 11.5px; color: var(--ink-muted); font-variant-numeric: tabular-nums; }
+.tx { flex: 1; overflow: hidden; display: grid; align-content: start; gap: 1px; }
+.seg-l { display: grid; grid-template-columns: 52px minmax(0,1fr); gap: 8px; padding: 6px 8px; border-radius: 8px; font-size: 14px; color: var(--ink-dim); }
+.seg-l .ts { font-size: 11.5px; color: var(--ink-faint); padding-top: 2px; font-family: ui-monospace, SFMono-Regular, monospace; }
+.seg-l.cur { background: var(--signal-soft); color: var(--ink); }
+.seg-l.cur .ts { color: var(--signal-text); font-weight: 600; }
+
+/* ---------- web frame ---------- */
+.webs { display: grid; gap: 34px; }
+.web-wrap { display: grid; gap: 10px; }
+.browser { border-radius: 12px; overflow: hidden; border: 1px solid #cfcfc9; box-shadow: 0 10px 30px rgba(0,0,0,.10); background: #e9e9e5; }
+.bchrome { display: flex; align-items: center; gap: 12px; padding: 8px 12px; background: #e9e9e5; border-bottom: 1px solid #d6d6d0; }
+.bchrome .dots { display: flex; gap: 6px; } .bchrome .dots i { width: 11px; height: 11px; border-radius: 50%; background: #c9c9c3; display: block; }
+.bchrome .url { flex: 1; max-width: 560px; background: #fff; border-radius: 7px; padding: 4px 12px; font-size: 12px; color: #5f5f5a; font-family: ui-monospace, monospace; }
+body.dark .browser, body.dark .bchrome { background: #2a2a28; border-color: #3a3a37; }
+body.dark .bchrome .url { background: #1b1b1a; color: #a8a8a2; }
+.browser .app { height: 760px; overflow: hidden; display: flex; flex-direction: column; }
+.browser .app.short { height: 600px; }
+.wh { flex: none; border-bottom: 1px solid var(--edge); background: var(--panel); }
+.wh .in { max-width: 1240px; margin: 0 auto; display: flex; align-items: center; gap: 26px; padding: 10px 24px; }
+.wh img { height: 24px; width: auto; }
+.wh nav { display: flex; gap: 4px; flex: 1; }
+.wh nav span { font-size: 13.5px; font-weight: 600; color: var(--ink-muted); padding: 6px 10px; border-radius: 8px; }
+.wh nav span.on { color: var(--ink); background: var(--ground); }
+.wh .who { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--ink-muted); }
+.av { width: 28px; height: 28px; border-radius: 50%; background: var(--signal-soft); color: var(--signal-text); display: grid; place-items: center; font-size: 12px; font-weight: 700; }
+.wm { flex: 1; overflow: hidden; }
+.wm .in { max-width: 1240px; margin: 0 auto; padding: 22px 24px; display: grid; gap: 14px; }
+.ptitle { display: flex; align-items: baseline; gap: 12px; }
+.ptitle h2 { font-size: 24px; font-weight: 700; color: var(--ink); margin: 0; letter-spacing: -0.01em; }
+.ptitle span { color: var(--ink-faint); font-size: 13px; }
+.toolbar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.search { display: flex; align-items: center; gap: 8px; background: var(--panel); border: 1px solid var(--edge-strong); border-radius: 9px; padding: 6px 10px; width: 300px; color: var(--ink-faint); font-size: 13.5px; }
+.wseg { display: inline-flex; border: 1px solid var(--edge-strong); border-radius: 9px; overflow: hidden; background: var(--panel); }
+.wseg span { font-size: 12.5px; font-weight: 600; padding: 6px 11px; color: var(--ink-muted); border-right: 1px solid var(--edge); display: inline-flex; gap: 6px; align-items: center; white-space: nowrap; }
+.wseg span:last-child { border-right: 0; }
+.wseg span.on { background: var(--ink); color: var(--ground); }
+.wseg span i { font-style: normal; opacity: .65; font-weight: 500; }
+.tbl { background: var(--panel); border: 1px solid var(--edge); border-radius: 10px; overflow: hidden; }
+.tbl table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.tbl th { text-align: left; font-size: 11.5px; font-weight: 600; color: var(--ink-faint); text-transform: uppercase; letter-spacing: .04em; padding: 8px 12px; border-bottom: 1px solid var(--edge); background: var(--ground); white-space: nowrap; }
+.tbl td { padding: 0 12px; height: 34px; border-top: 1px solid var(--edge); color: var(--ink-dim); white-space: nowrap; }
+.tbl tr:first-child td { border-top: 0; }
+.tbl td.tt { color: var(--ink); font-weight: 600; max-width: 420px; overflow: hidden; text-overflow: ellipsis; }
+.tbl td.tt.def { color: var(--ink-muted); font-weight: 500; font-style: italic; }
+.tbl td.r, .tbl th.r { text-align: right; }
+.tbl tr.hover td { background: var(--ground); }
+.tbl td .mono { font-size: 12.5px; }
+.tfoot { display: flex; justify-content: space-between; font-size: 12.5px; color: var(--ink-faint); }
+
+/* web recording page */
+.crumb { font-size: 13px; color: var(--ink-muted); display: flex; gap: 6px; align-items: center; }
+.crumb .lnk { font-weight: 600; }
+.rhead { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 6px 20px; align-items: start; }
+.rhead h2 { font-size: 24px; font-weight: 700; color: var(--ink); margin: 0; letter-spacing: -0.01em; display: flex; gap: 8px; align-items: center; }
+.rhead h2 svg { color: var(--ink-faint); }
+.rmeta { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; font-size: 13px; color: var(--ink-muted); }
+.ractions { display: flex; gap: 8px; grid-row: span 2; }
+.wplayer { position: relative; background: var(--panel); border: 1px solid var(--edge); border-radius: 12px; padding: 10px 14px; display: grid; grid-template-columns: auto auto minmax(0,1fr) auto auto; gap: 14px; align-items: center; }
+.wplayer .pb { width: 38px; height: 38px; border-radius: 50%; background: var(--ink); color: var(--ground); display: grid; place-items: center; }
+.wplayer .skip { color: var(--ink-muted); display: inline-flex; }
+.wplayer .tm { font-size: 12.5px; color: var(--ink-muted); font-variant-numeric: tabular-nums; font-family: ui-monospace, monospace; }
+.wplayer .spd { font-size: 12px; font-weight: 700; color: var(--ink-muted); border: 1px solid var(--edge-strong); border-radius: 6px; padding: 2px 7px; }
+.wform { display: block; width: 100%; height: 40px; }
+.rgrid { display: grid; grid-template-columns: minmax(0,1fr) 290px; gap: 18px; align-items: start; }
+.wtx { background: var(--panel); border: 1px solid var(--edge); border-radius: 12px; padding: 8px; display: grid; gap: 1px; }
+.wtx .tsrch { display: flex; justify-content: space-between; align-items: center; padding: 4px 8px 8px; border-bottom: 1px solid var(--edge); margin-bottom: 4px; font-size: 12.5px; color: var(--ink-faint); }
+.wtx .tsrch .search { width: 240px; padding: 4px 9px; font-size: 12.5px; }
+.wseg-l { display: grid; grid-template-columns: 76px minmax(0,1fr); gap: 10px; padding: 6px 10px; border-radius: 8px; font-size: 14.5px; line-height: 1.55; color: var(--ink-dim); cursor: pointer; }
+.wseg-l:hover { background: var(--ground); }
+.wseg-l .ts { font-size: 12px; color: var(--ink-faint); padding-top: 3px; font-family: ui-monospace, SFMono-Regular, monospace; }
+.wseg-l:hover .ts { color: var(--signal-text); text-decoration: underline; }
+.wseg-l.cur { background: var(--signal-soft); color: var(--ink); }
+.wseg-l.cur .ts { color: var(--signal-text); font-weight: 600; }
+.side { display: grid; gap: 12px; }
+.dl { background: var(--panel); border: 1px solid var(--edge); border-radius: 12px; padding: 12px 14px; display: grid; gap: 7px; }
+.dl h4 { margin: 0 0 2px; font-size: 11.5px; text-transform: uppercase; letter-spacing: .05em; color: var(--ink-faint); font-weight: 700; }
+.dl div { display: grid; grid-template-columns: 96px minmax(0,1fr); gap: 8px; font-size: 12.5px; }
+.dl div span:first-child { color: var(--ink-faint); }
+.dl div span:last-child { color: var(--ink-dim); }
+.dl .mono { font-size: 12px; }
+
+/* web sign-in / empty */
+.center { flex: 1; display: grid; place-items: center; padding: 24px; }
+.signin { width: 380px; background: var(--panel); border: 1px solid var(--edge); border-radius: 16px; padding: 30px 28px; display: grid; gap: 16px; justify-items: center; text-align: center; }
+.signin img.lock { height: 30px; width: auto; }
+.signin p { color: var(--ink-muted); font-size: 13.5px; }
+.signin .btn { width: 100%; padding: 11px 14px; }
+.gdot { width: 18px; height: 18px; border-radius: 50%; background: conic-gradient(#ea4335 0 25%, #fbbc05 0 50%, #34a853 0 75%, #4285f4 0); display: inline-block; }
+.empty { width: 640px; display: grid; grid-template-columns: minmax(0,1fr) 170px; gap: 26px; background: var(--panel); border: 1px solid var(--edge); border-radius: 16px; padding: 28px; }
+.empty h3 { color: var(--ink); font-size: 19px; margin: 0 0 6px; }
+.empty ol { margin: 10px 0 0; padding-left: 20px; display: grid; gap: 7px; color: var(--ink-dim); font-size: 13.5px; }
+.qr { width: 170px; height: 170px; border-radius: 10px; border: 1px solid var(--edge); background: #fff; padding: 10px; }
+.storebtns { display: flex; gap: 8px; margin-top: 14px; }
+
+/* web settings */
+.sgrid { display: grid; grid-template-columns: 200px minmax(0,1fr); gap: 24px; }
+.snav { display: grid; gap: 2px; align-content: start; }
+.snav span { font-size: 13.5px; font-weight: 600; color: var(--ink-muted); padding: 7px 10px; border-radius: 8px; }
+.snav span.on { color: var(--ink); background: var(--panel); border: 1px solid var(--edge); }
+.spanel { background: var(--panel); border: 1px solid var(--edge); border-radius: 12px; padding: 16px 18px; display: grid; gap: 10px; }
+.spanel h3 { color: var(--ink); font-size: 15px; margin: 0; }
+.spanel p { font-size: 13px; color: var(--ink-muted); }
+
+/* ---------- pipeline diagram + states ---------- */
+.diag { background: #fff; border: 1px solid #e0e0db; border-radius: 12px; padding: 18px; }
+.diag svg { width: 100%; height: auto; display: block; }
+body.dark .diag { background: #151210; border-color: #2f2925; }
+.states { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 10px; }
+.st { background: var(--panel); border: 1px solid var(--edge); border-radius: 10px; padding: 10px 12px; display: grid; gap: 4px; font-size: 12.5px; color: var(--ink-muted); }
+.stage { border-radius: 12px; padding: 16px; background: var(--ground); }
+
+/* ---------- questions ---------- */
+.qs { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 430px), 1fr)); gap: 14px; }
+.q { display: grid; gap: 10px; align-content: start; }
+.q .opt { display: grid; grid-template-columns: auto minmax(0,1fr); gap: 2px 9px; padding: 8px 10px; border: 1px solid #e3e3de; border-radius: 9px; cursor: pointer; font-size: 13.5px; }
+.q .opt:has(input:checked) { border-color: #1c1c1a; background: #f7f7f4; }
+.q .opt small { grid-column: 2; color: #5f5f5a; font-size: 12px; }
+.q .rec { font: 600 10.5px Inter, sans-serif; background: #e3f4ea; color: #18794e; padding: 1px 7px; border-radius: 999px; margin-left: 6px; }
+.q textarea { font: 13px Inter, sans-serif; border: 1px solid #d4d4ce; border-radius: 8px; padding: 7px 9px; min-height: 40px; resize: vertical; width: 100%; }
+.q button, .sendall button { justify-self: start; font: 600 13px Inter, sans-serif; border: 1px solid #1c1c1a; background: #1c1c1a; color: #fff; border-radius: 8px; padding: 7px 14px; cursor: pointer; }
+.q .queued { font-size: 12px; color: #18794e; font-weight: 600; }
+.q .ctxl { font-size: 12.5px; color: #5f5f5a; }
+.sendall { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+.sendall button.alt { background: #fff; color: #1c1c1a; }
+.dtab th { text-align: left; font-size: 11.5px; text-transform: uppercase; letter-spacing: .04em; color: #5f5f5a; padding: 9px 14px; background: #f7f7f4; border-bottom: 1px solid #e0e0db; }
+.dtab td { padding: 9px 14px; border-top: 1px solid #eeeeea; vertical-align: top; }
+
+/* ---------- SCR-3 additions: summaries ---------- */
+.sum { background: var(--panel); border: 1px solid var(--edge); border-radius: 12px; padding: 12px 16px 14px; display: grid; gap: 12px; }
+.sum-hd { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; min-width: 0; }
+.sum-hd h3 { margin: 0; font-size: 15px; font-weight: 700; color: var(--ink); display: inline-flex; gap: 7px; align-items: center; }
+.sum-hd h3 svg { color: var(--ink-faint); }
+.sum-hd .smeta { font-size: 12px; color: var(--ink-faint); }
+.sum-hd .grow { flex: 1; }
+.tsel { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--edge-strong); border-radius: 8px; padding: 3px 8px 3px 10px; font-size: 12.5px; font-weight: 600; color: var(--ink-dim); background: var(--panel); white-space: nowrap; }
+.tsel small { font-weight: 500; color: var(--ink-faint); font-size: 11.5px; }
+.tsel.open { border-color: var(--ink); }
+.tsel.dis { opacity: .5; }
+.icob { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 28px; border-radius: 8px; color: var(--ink-muted); border: 1px solid transparent; }
+.ov { font-size: 14.5px; line-height: 1.6; color: var(--ink); }
+.sum-2 { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 4px 24px; }
+.ssec { display: grid; gap: 4px; align-content: start; }
+.ssec h4 { margin: 0 0 2px; font-size: 11.5px; text-transform: uppercase; letter-spacing: .05em; color: var(--ink-faint); font-weight: 700; display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+.ssec h4 .hint { text-transform: none; letter-spacing: 0; font-weight: 500; font-size: 12px; color: var(--ink-muted); }
+.pts { margin: 0; padding: 0; list-style: none; display: grid; gap: 2px; }
+.pts li { display: grid; grid-template-columns: 12px minmax(0,1fr) auto; gap: 6px; font-size: 13.5px; line-height: 1.5; color: var(--ink-dim); padding: 2px 0; }
+.pts li::before { content: ""; width: 5px; height: 5px; border-radius: 50%; background: var(--ink-faint); margin: 8px 0 0 3px; }
+.at { font: 11.5px ui-monospace, SFMono-Regular, monospace; color: var(--ink-faint); text-decoration: none; padding-top: 2px; cursor: pointer; white-space: nowrap; }
+.at:hover { color: var(--signal-text); text-decoration: underline; }
+.at.on { color: var(--signal-text); font-weight: 600; }
+.ais { display: grid; border: 1px solid var(--edge); border-radius: 10px; overflow: hidden; }
+.ai { display: grid; grid-template-columns: minmax(0,1fr) auto 46px; gap: 12px; align-items: center; padding: 0 12px; min-height: 34px; border-top: 1px solid var(--edge); font-size: 13.5px; color: var(--ink-dim); }
+.ai:first-child { border-top: 0; }
+.ai .at { text-align: right; padding-top: 0; }
+.own { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 600; color: var(--ink-dim); border: 1px solid var(--edge-strong); border-radius: 999px; padding: 1px 8px 1px 6px; white-space: nowrap; }
+.own small { font-weight: 500; color: var(--ink-faint); font-size: 11.5px; }
+.own.none { border-style: dashed; color: var(--ink-faint); font-weight: 500; }
+.edited { display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; font-weight: 600; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--edge-strong); color: var(--ink-muted); white-space: nowrap; }
+.mdedit { background: var(--panel); border: 1px solid var(--edge-strong); border-radius: 10px; padding: 12px 14px; font-size: 13.5px; line-height: 1.65; color: var(--ink); white-space: pre-wrap; box-shadow: 0 0 0 3px var(--signal-soft); }
+.mdedit .h { color: var(--ink-faint); }
+.mdedit .caret { display: inline-block; width: 1.5px; height: 1.1em; background: var(--ink); vertical-align: -2px; }
+.edfoot { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; font-size: 12.5px; color: var(--ink-muted); }
+
+/* menus and dialogs */
+.rel { position: relative; }
+.menu { position: absolute; z-index: 5; background: var(--panel); border: 1px solid var(--edge-strong); border-radius: 10px; box-shadow: 0 12px 30px rgba(0,0,0,.18); padding: 5px; display: grid; gap: 1px; width: 330px; }
+.menu .mi { display: grid; grid-template-columns: 18px minmax(0,1fr) auto; gap: 1px 8px; padding: 7px 8px; border-radius: 7px; font-size: 13px; color: var(--ink-dim); align-items: center; }
+.menu .mi b { color: var(--ink); font-weight: 600; }
+.menu .mi small { grid-column: 2 / 4; font-size: 11.5px; color: var(--ink-muted); }
+.menu .mi.on { background: var(--ground); }
+.menu .mi svg { color: var(--ink); }
+.menu .mfoot { border-top: 1px solid var(--edge); margin-top: 4px; padding: 7px 8px 3px; font-size: 11.5px; color: var(--ink-muted); }
+.scrim { position: absolute; inset: 0; background: rgba(20,16,12,.38); display: grid; place-items: center; z-index: 6; }
+body.dark .scrim { background: rgba(0,0,0,.55); }
+.dialog { width: 460px; max-width: calc(100% - 40px); background: var(--panel); border: 1px solid var(--edge); border-radius: 14px; padding: 18px 20px; display: grid; gap: 12px; box-shadow: 0 20px 50px rgba(0,0,0,.25); }
+.dialog h3 { margin: 0; color: var(--ink); font-size: 17px; }
+.dialog p { font-size: 13.5px; color: var(--ink-muted); }
+.dialog .acts { display: flex; justify-content: flex-end; gap: 8px; }
+.hist { display: grid; border: 1px solid var(--edge); border-radius: 10px; overflow: hidden; }
+.hist > div { display: grid; grid-template-columns: 30px minmax(0,1fr) auto; gap: 1px 10px; padding: 7px 12px; border-top: 1px solid var(--edge); font-size: 13px; align-items: center; }
+.hist > div:first-child { border-top: 0; }
+.hist .vn { font: 600 12px ui-monospace, monospace; color: var(--ink-faint); grid-row: span 2; }
+.hist b { color: var(--ink); font-weight: 600; }
+.hist small { grid-column: 2; font-size: 11.5px; color: var(--ink-muted); }
+.hist .r { grid-row: span 2; grid-column: 3; }
+.hist > div.cur { background: var(--ground); }
+
+/* state cards */
+.sstates { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr)); gap: 14px; }
+.sst { display: grid; gap: 6px; align-content: start; }
+.sst > b { color: var(--ink); font-size: 13px; }
+.sst > span { font-size: 12.5px; color: var(--ink-muted); }
+.sbox { background: var(--panel); border: 1px solid var(--edge); border-radius: 12px; padding: 12px 14px; display: grid; gap: 10px; }
+.sbox .msg { font-size: 13.5px; color: var(--ink-dim); }
+.sbox .msg b { color: var(--ink); }
+.sbox .acts { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.chunks { display: grid; grid-template-columns: repeat(5, minmax(0,1fr)); gap: 6px; }
+.chunks span { font-size: 11.5px; font-weight: 600; border-radius: 7px; padding: 4px 6px; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border: 1px solid var(--edge); color: var(--ink-faint); }
+.chunks span.d { background: var(--ok-soft); color: var(--ok); border-color: transparent; }
+.chunks span.r { background: var(--info-soft); color: var(--info); border-color: var(--info); }
+.chunks span.x { background: var(--danger-soft); color: var(--danger); border-color: transparent; }
+.ghosty { display: grid; gap: 7px; opacity: .5; }
+.ghosty i { display: block; height: 9px; border-radius: 5px; background: var(--edge); }
+.banner { display: grid; grid-template-columns: auto minmax(0,1fr); gap: 8px; align-items: start; border-radius: 10px; padding: 8px 12px; font-size: 12.5px; background: var(--info-soft); color: var(--info); flex-wrap: wrap; }
+.banner b { font-weight: 650; }
+
+/* flow diagram (chunking) */
+.flow { display: grid; grid-template-columns: minmax(0,1.1fr) 26px minmax(0,1.4fr) 26px minmax(0,1.4fr) 26px minmax(0,1fr) 26px minmax(0,1.1fr); align-items: center; gap: 0; }
+.flow .fb { background: var(--panel); border: 1px solid var(--edge-strong); border-radius: 10px; padding: 10px 12px; display: grid; gap: 4px; font-size: 12px; color: var(--ink-muted); align-self: stretch; align-content: start; }
+.flow .fb b { color: var(--ink); font-size: 13.5px; }
+.flow .fb.hl { background: var(--signal-soft); border-color: var(--signal); }
+.flow .ar { text-align: center; color: var(--ink-muted); font-size: 18px; }
+.flow .parts { display: grid; grid-template-columns: repeat(5, minmax(0,1fr)); gap: 4px; margin-top: 2px; }
+.flow .parts i { height: 22px; border-radius: 5px; border: 1px solid var(--edge-strong); background: var(--ground); font: 600 10.5px ui-monospace, monospace; font-style: normal; display: grid; place-items: center; color: var(--ink-muted); }
+
+/* settings additions */
+.frow { display: grid; grid-template-columns: 170px minmax(0,1fr); gap: 4px 16px; align-items: center; padding: 8px 0; border-top: 1px solid var(--edge); }
+.frow:first-of-type { border-top: 0; }
+.frow > .fl { font-size: 13px; font-weight: 600; color: var(--ink); }
+.frow > .fh { grid-column: 2; font-size: 12px; color: var(--ink-muted); }
+.frow .field { padding: 6px 10px; font-size: 13.5px; border-radius: 8px; }
+.frow .field .mono { font-size: 12.5px; }
+.frow .field .tail { margin-left: auto; font-size: 12px; color: var(--ink-faint); white-space: nowrap; }
+.fills { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; font-size: 12px; color: var(--ink-muted); }
+.fills .chip { font-size: 12px; padding: 3px 10px; }
+.privacy { border-radius: 12px; padding: 12px 14px; background: var(--info-soft); color: var(--ink-dim); display: grid; grid-template-columns: auto minmax(0,1fr); gap: 4px 10px; font-size: 13px; }
+.privacy > svg { color: var(--info); margin-top: 1px; }
+.privacy b { color: var(--info); font-size: 13.5px; }
+.privacy ul { margin: 2px 0 0; padding-left: 18px; display: grid; gap: 2px; }
+.later { border: 1px dashed var(--edge-strong); border-radius: 10px; padding: 9px 12px; display: flex; gap: 10px; align-items: center; font-size: 13px; color: var(--ink-muted); }
+.lockf { display: inline-flex; gap: 5px; align-items: center; font-size: 12px; color: var(--ink-faint); }
+
+/* phone additions */
+.ptabs { flex: none; display: grid; grid-template-columns: 1fr 1fr; border: 1px solid var(--edge-strong); border-radius: 10px; overflow: hidden; }
+.ptabs span { text-align: center; font-size: 13px; font-weight: 600; padding: 6px 0; color: var(--ink-muted); }
+.ptabs span.on { background: var(--ink); color: var(--ground); }
+.psum { flex: 1; overflow: hidden; display: grid; align-content: start; gap: 10px; }
+.psum .ov { font-size: 14px; line-height: 1.5; }
+.psum .pts li { font-size: 13.5px; }
+.pai { display: grid; gap: 3px; padding: 7px 0; border-top: 1px solid var(--edge); font-size: 13.5px; color: var(--ink-dim); }
+.pai .m { display: flex; gap: 8px; align-items: center; }
+.sheet { position: absolute; left: 0; right: 0; bottom: 0; background: var(--panel); border-top: 1px solid var(--edge); border-radius: 18px 18px 0 0; padding: 10px 8px 26px; display: grid; gap: 2px; box-shadow: 0 -8px 30px rgba(0,0,0,.16); z-index: 3; }
+.sheet .grab { justify-self: center; width: 40px; height: 5px; border-radius: 3px; background: var(--edge-strong); margin-bottom: 6px; }
+.sheet .si { display: grid; grid-template-columns: 26px minmax(0,1fr); gap: 1px 10px; padding: 9px 12px; border-radius: 10px; font-size: 14.5px; color: var(--ink); align-items: center; }
+.sheet .si svg { color: var(--ink-muted); }
+.sheet .si small { grid-column: 2; font-size: 12px; color: var(--ink-muted); }
+.sheet .sep { height: 1px; background: var(--edge); margin: 4px 12px; }
+.phdim { position: absolute; inset: 0; background: rgba(0,0,0,.3); z-index: 2; }
+
+/* copy output */
+.mdout { margin: 0; font: 12.5px/1.6 ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--ink-dim); background: var(--panel); border: 1px solid var(--edge); border-radius: 10px; padding: 12px 14px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.toast { display: inline-flex; gap: 8px; align-items: center; background: var(--ink); color: var(--ground); border-radius: 10px; padding: 8px 12px; font-size: 13px; font-weight: 600; }
+
+/* review markers inside product frames stay readable in dark */
+body.dark .app .qref { background: #e9e9e5; color: #1c1c1a; }
+.webs .web-wrap { align-content: start; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></symbol>
+    <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M10 13v4M14 12v5M12 11v7"/></symbol>
+    <symbol id="i-share" viewBox="0 0 24 24"><path d="M12 15V3M8 7l4-4 4 4"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></symbol>
+    <symbol id="i-bt" viewBox="0 0 24 24"><path d="m7 7 10 10-5 4V3l5 4L7 17"/></symbol>
+    <symbol id="i-rec" viewBox="0 0 24 24"><rect x="6" y="2.5" width="12" height="19" rx="3"/><circle cx="12" cy="8" r="1.6"/><path d="M9.5 14h5M9.5 17h5"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+    <symbol id="i-chev" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+    <symbol id="i-back" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke-width="3"/></symbol>
+    <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.4" fill="currentColor"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/><circle cx="19" cy="12" r="1.4" fill="currentColor"/></symbol>
+    <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.6 1.6 0 0 0-1-1.5 1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.6 1.6 0 0 0 1.5-1 1.6 1.6 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3H9a1.6 1.6 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8V9a1.6 1.6 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1z"/></symbol>
+    <symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01" stroke-width="2.2"/></symbol>
+    <symbol id="i-plug" viewBox="0 0 24 24"><path d="M9 2v6M15 2v6M6 8h12v3a6 6 0 0 1-12 0zM12 17v5"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3 2 20h20z"/><path d="M12 10v4M12 17h.01"/></symbol>
+    <symbol id="i-cloud" viewBox="0 0 24 24"><path d="M7 18a4.5 4.5 0 0 1-.6-9A6 6 0 0 1 18 9.5a4 4 0 0 1-.5 8.5z"/></symbol>
+    <symbol id="i-dl" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></symbol>
+    <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/></symbol>
+    <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 6.5A1.5 1.5 0 0 1 4.5 5H9l2 2h8.5A1.5 1.5 0 0 1 21 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z"/></symbol>
+    <symbol id="i-bat" viewBox="0 0 24 24"><rect x="2.5" y="7" width="17" height="10" rx="2"/><path d="M22 10.5v3"/><rect x="5" y="9.5" width="7" height="5" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-r15" viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 3-6.2"/><path d="M4 4v4h4"/></symbol>
+    <symbol id="i-f15" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-3-6.2"/><path d="M20 4v4h-4"/></symbol>
+    <symbol id="i-phone" viewBox="0 0 24 24"><rect x="6.5" y="2.5" width="11" height="19" rx="2.5"/><path d="M11 18.5h2"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8.5" y="8.5" width="11.5" height="11.5" rx="2"/><path d="M15.5 8.5V5.5a1.5 1.5 0 0 0-1.5-1.5H5.5A1.5 1.5 0 0 0 4 5.5V14a1.5 1.5 0 0 0 1.5 1.5h3"/></symbol>
+    <symbol id="i-redo" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.4-5.7"/><path d="M20 4v5h-5"/></symbol>
+    <symbol id="i-hist" viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4v5h5"/><path d="M12 8v4l3 2"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></symbol>
+    <symbol id="i-say" viewBox="0 0 24 24"><path d="M4 5h16v11H10l-5 4v-4H4z"/></symbol>
+    <symbol id="i-doc" viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z"/><path d="M14.5 3v4.5H19M9 12h7M9 16h7M9 8h3"/></symbol>
+    <symbol id="i-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="i-up" viewBox="0 0 24 24"><path d="m6 15 6-6 6 6"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+    <symbol id="i-server" viewBox="0 0 24 24"><rect x="3.5" y="4" width="17" height="7" rx="1.5"/><rect x="3.5" y="13" width="17" height="7" rx="1.5"/><path d="M7 7.5h.01M7 16.5h.01" stroke-width="2.4"/></symbol>
+  </defs>
+</svg>
+
+<main>
+  <header class="lead">
+    <p class="sm muted">SCR-3 · design mockups · 5 Dec 2026 · extends the settled v1 screens (SCR-2, D6–D16) and the brand kit (SCR-13) · LLM endpoint settled as SCR-3 D1</p>
+    <h1>SCR-3 · Summaries of each recording</h1>
+    <p>A transcript of an hour-long meeting is too long to read again. After a recording is uploaded, the server asks a language model for a summary: an overview, the key points, the decisions and the action items, with an owner when someone said who. The summary sits on the recording page above the transcript. You can pick a template (meeting, interview, lecture, 1:1), regenerate it, or edit it by hand. The model is one OpenAI-compatible endpoint that the admin sets for the whole server (D1): OpenRouter, OpenAI, or a local Ollama or llama.cpp server. Long transcripts are split into parts and combined, so a 2-hour lecture works on a small context window.</p>
+    <ul class="sm">
+      <li><b>Drawn:</b> the web recording page with the summary (W6), editing (W7), templates, regenerate and history (W8–W10), copy and export, the phone (P10–P12), the list with a summary column (W11), Settings › Summaries for admins and everyone else (W12, W13), and the summary states, including chunk progress and "not set up" (S9–S20).</li>
+      <li><b>Kept from v1:</b> W2's layout (player on top, transcript, details side panel, D15). The summary goes in the main column above the transcript. The side panel gains a Summary block.</li>
+      <li><b>Owners are honest:</b> speakers aren't identified yet, so an owner is a name worked out from what was said. Items where nobody was named say "No owner said".</li>
+      <li><b>Not drawn:</b> choosing a provider per person or per task (SCR-6), transcript clean-up (SCR-4), speakers (SCR-5). Custom templates are a question (Q4), not drawn as a screen.</li>
+      <li>The markers <span class="qref" style="margin:0">Q3</span> link each screen to the open question it depends on, at the bottom.</li>
+    </ul>
+  </header>
+
+  <div class="controls">
+    <div class="ctl"><span>Theme</span>
+      <div class="seg" role="radiogroup" aria-label="Theme">
+        <label><input type="radio" name="theme" value="light" checked> Light</label>
+        <label><input type="radio" name="theme" value="dark"> Dark</label>
+      </div>
+    </div>
+    <nav class="jump" aria-label="Sections">
+      <a href="#page">Recording page</a><a href="#edit">Edit, templates, regenerate</a><a href="#phone">Phone</a><a href="#list">List</a><a href="#settings">Settings</a><a href="#states">States</a><a href="#questions">Questions</a>
+    </nav>
+  </div>
+
+  <!-- ============ W6 RECORDING PAGE ============ -->
+  <section id="page">
+    <div class="sec-hd">
+      <h2>The recording page, with a summary</h2>
+      <p class="muted">W2 from v1 with the summary added in the main column, above the transcript. Nothing else moves. The example is a 32-minute weekly planning meeting summarised with the Meeting template.</p>
+    </div>
+    <div class="webs">
+      <div class="web-wrap">
+        <div class="browser">
+          <div class="bchrome"><span class="dots"><i></i><i></i><i></i></span><span class="url">scribe.example.com/recordings/0193a7c2</span></div>
+          <div class="app" style="height:1135px">
+            <div class="wh"><div class="in"><img class="lt" src="../brand/logo/lockup-light.svg" alt="ScribeWorks"><img class="dk" src="../brand/logo/lockup-dark.svg" alt="ScribeWorks">
+              <nav><span class="on">Recordings</span><span>Settings</span></nav>
+              <span class="who"><span class="av">J</span>Joel</span></div></div>
+            <div class="wm"><div class="in">
+              <div class="crumb"><span class="lnk">Recordings</span><svg class="i s"><use href="#i-chev"/></svg><span>Weekly planning</span></div>
+              <div class="rhead">
+                <h2>Weekly planning <svg class="i"><use href="#i-edit"/></svg></h2>
+                <div class="ractions"><span class="btn btn-g btn-sm"><svg class="i s"><use href="#i-dl"/></svg>Download ▾</span><span class="btn btn-g btn-sm"><svg class="i s"><use href="#i-more"/></svg></span></div>
+                <div class="rmeta"><span class="src"><svg class="i s"><use href="#i-rec"/></svg>Plaud NOTE</span><span>Wed 3 Dec 2026, 10:00</span><span class="mono">31:55</span><span class="mono">4,402 words</span><span>English (detected)</span></div>
+              </div>
+              <div class="wplayer">
+                <span class="skip"><svg class="i"><use href="#i-r15"/></svg></span>
+                <span class="pb"><svg class="i"><use href="#i-play"/></svg></span>
+                <svg class="wform" viewBox="0 0 600 40" preserveAspectRatio="none" aria-hidden="true" id="wf6"></svg>
+                <span class="tm" id="tm6">00:11:20 / 00:31:55</span>
+                <span class="spd">1×</span>
+              </div>
+              <div class="rgrid">
+                <div style="display:grid; gap:14px; min-width:0">
+                  <section class="sum" id="sum6" aria-label="Summary">
+                    <div class="sum-hd">
+                      <h3><svg class="i s"><use href="#i-doc"/></svg>Summary</h3>
+                      <span class="tsel">Meeting <svg class="i s"><use href="#i-down"/></svg></span>
+                      <span class="smeta">Made 3 Dec 10:41</span>
+                      <span class="grow"></span>
+                      <span class="btn btn-g btn-sm"><svg class="i s"><use href="#i-copy"/></svg>Copy</span>
+                      <span class="btn btn-g btn-sm"><svg class="i s"><use href="#i-edit"/></svg>Edit</span>
+                      <span class="btn btn-g btn-sm"><svg class="i s"><use href="#i-redo"/></svg>Regenerate</span>
+                      <span class="icob" title="Hide summary"><svg class="i s"><use href="#i-up"/></svg></span>
+                    </div>
+                    <p class="ov">The team agreed to ship the Android beta to 20 testers on Monday and to move the iOS build a week later. Most of the time went on the bug that imports WhatsApp audio twice, and on who covers support while Dana is away.</p>
+                    <div class="sum-2">
+                      <div class="ssec"><h4>Key points</h4>
+                        <ul class="pts">
+                          <li><span>The Android build is ready apart from the import bug.</span><a class="at" data-t="252">04:12</a></li>
+                          <li><span>WhatsApp renames a file each time it's shared, so the import sees a new file and copies it again.</span><a class="at" data-t="570">09:30</a></li>
+                          <li><span>Apple flagged the microphone text: it says the app needs the mic, not why.</span><a class="at" data-t="902">15:02</a></li>
+                          <li><span>Support tickets doubled since the newsletter, mostly about the server address.</span><a class="at" data-t="1300">21:40</a></li>
+                        </ul>
+                      </div>
+                      <div class="ssec"><h4>Decisions</h4>
+                        <ul class="pts">
+                          <li><span>Ship the Android beta to 20 testers on Monday 8 Dec.</span><a class="at" data-t="738">12:18</a></li>
+                          <li><span>Match imports on a hash of the audio, not the file name.</span><a class="at" data-t="655">10:55</a></li>
+                          <li><span>Move the iOS build to the week after Android.</span><a class="at" data-t="1005">16:45</a></li>
+                        </ul>
+                      </div>
+                    </div>
+                    <div class="ssec"><h4>Action items <span class="hint">Owners are worked out from what was said, such as “Marco, what did you find?”. Speakers aren't identified yet, so check them.</span></h4>
+                      <div class="ais">
+                        <div class="ai"><span>Fix the duplicate-import bug and add a test with a renamed file, by Thursday.</span><span class="own"><svg class="i s"><use href="#i-say"/></svg>Marco</span><a class="at on" data-t="680">11:20</a></div>
+                        <div class="ai"><span>Rewrite the microphone text and resubmit to Apple.</span><span class="own"><svg class="i s"><use href="#i-say"/></svg>Priya</span><a class="at" data-t="1018">16:58</a></div>
+                        <div class="ai"><span>Cover support from Wednesday to Friday.</span><span class="own"><svg class="i s"><use href="#i-say"/></svg>Tom</span><a class="at" data-t="1651">27:31</a></div>
+                        <div class="ai"><span>Write the welcome email for testers.</span><span class="own none">No owner said</span><a class="at" data-t="1445">24:05</a></div>
+                      </div>
+                    </div>
+                  </section>
+                  <div class="wtx" id="wtx6">
+                    <div class="tsrch"><span>Transcript · click a line to play from there</span><span class="search"><svg class="i s"><use href="#i-search"/></svg>Find in transcript</span></div>
+                  </div>
+                </div>
+                <div class="side">
+                  <div class="dl"><h4>Recording</h4>
+                    <div><span>Source</span><span>Plaud NOTE <span class="mono">••••4821</span></span></div>
+                    <div><span>Recorded</span><span>3 Dec 10:00</span></div>
+                    <div><span>Transcribed</span><span>3 Dec 10:36 · on Pixel 8</span></div>
+                    <div><span>Model</span><span class="mono">whisper-small</span></div>
+                    <div><span>Uploaded</span><span>3 Dec 10:38</span></div>
+                    <div><span>Audio</span><span>opus · 14.6 MB</span></div>
+                  </div>
+                  <div class="dl"><h4>Summary <span class="pill p-dev" style="margin-left:4px; text-transform:none; letter-spacing:0">New</span></h4>
+                    <div><span>Template</span><span>Meeting</span></div>
+                    <div><span>Made</span><span>3 Dec 10:41 · after upload</span></div>
+                    <div><span>Model</span><span class="mono">llama-3.1-8b-instruct</span></div>
+                    <div><span>Sent to</span><span>openrouter.ai · text only</span></div>
+                    <div><span>Parts</span><span>1 (fits in one)</span></div>
+                    <div><span>Versions</span><span>1 · <span class="lnk">History</span></span></div>
+                  </div>
+                  <div class="dl"><h4>Download</h4>
+                    <div><span>Audio</span><span class="lnk">.opus</span></div>
+                    <div><span>Transcript</span><span><span class="lnk">.txt</span> · <span class="lnk">.md</span> · <span class="lnk">.srt</span> · <span class="lnk">.vtt</span></span></div>
+                    <div><span>Summary</span><span><span class="lnk">.md</span> · <span class="lnk">.txt</span></span></div>
+                    <div><span>Both</span><span><span class="lnk">.md</span> <span style="color:var(--ink-faint)">summary, then transcript</span></span></div>
+                  </div>
+                  <span class="btn btn-d btn-sm" style="justify-self:start">Delete recording</span>
+                </div>
+              </div>
+            </div></div>
+          </div>
+        </div>
+        <div class="cap" style="max-width:900px"><h3>SCR-3 · W6 · A recording with its summary <a class="qref" href="#q-layout">Q1</a><a class="qref" href="#q-when">Q2</a><a class="qref" href="#q-ts">Q9</a></h3><p><b>New:</b> the Summary card above the transcript, and a Summary block and download row in the side panel. The card has the template picker, Copy (as Markdown), Edit and Regenerate, and folds away with the arrow. Each point links to the moment it came from: click a time (they work) and the player and transcript jump there. Action-item owners carry a speech icon to say they were worked out from what was said, not from who was speaking. The side panel says which model made it and where the text went.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ EDIT / TEMPLATE / REGENERATE ============ -->
+  <section id="edit">
+    <div class="sec-hd">
+      <h2>Edit, templates, regenerate and history</h2>
+      <p class="muted">A summary can be fixed by hand, made again with another template, or rolled back. Regenerating never silently throws away a hand edit (if Q3 goes the recommended way).</p>
+    </div>
+    <div class="webs">
+      <!-- W7 edit -->
+      <div class="web-wrap">
+        <div class="browser">
+          <div class="bchrome"><span class="dots"><i></i><i></i><i></i></span><span class="url">scribe.example.com/recordings/0193a7c2</span></div>
+          <div class="app" style="height:860px">
+            <div class="wh"><div class="in"><img class="lt" src="../brand/logo/lockup-light.svg" alt="ScribeWorks"><img class="dk" src="../brand/logo/lockup-dark.svg" alt="ScribeWorks">
+              <nav><span class="on">Recordings</span><span>Settings</span></nav>
+              <span class="who"><span class="av">J</span>Joel</span></div></div>
+            <div class="wm"><div class="in">
+              <div class="rhead">
+                <h2>Weekly planning <svg class="i"><use href="#i-edit"/></svg></h2>
+                <div class="ractions"><span class="btn btn-g btn-sm"><svg class="i s"><use href="#i-dl"/></svg>Download ▾</span><span class="btn btn-g btn-sm"><svg class="i s"><use href="#i-more"/></svg></span></div>
+                <div class="rmeta"><span class="src"><svg class="i s"><use href="#i-rec"/></svg>Plaud NOTE</span><span>Wed 3 Dec 2026, 10:00</span><span class="mono">31:55</span><span class="mono">4,402 words</span></div>
+              </div>
+              <div class="rgrid">
+                <div style="display:grid; gap:14px; min-width:0">
+                  <section class="sum">
+                    <div class="sum-hd">
+                      <h3><svg class="i s"><use href="#i-edit"/></svg>Editing the summary</h3>
+                      <span class="tsel dis">Meeting <svg class="i s"><use href="#i-down"/></svg></span>
+                      <span class="grow"></span>
+                      <span class="btn btn-g btn-sm">Cancel</span>
+                      <span class="btn btn-p btn-sm"><svg class="i s"><use href="#i-check"/></svg>Save</span>
+                    </div>
+<div class="mdedit"><span class="h">## </span>Overview
+The team agreed to ship the Android beta to 20 testers on Monday and to move the iOS build a week later. Most of the time went on the bug that imports WhatsApp audio twice, and on who covers support while Dana is away.
+
+<span class="h">## </span>Key points
+- The Android build is ready apart from the import bug. <span class="h">[04:12]</span>
+- WhatsApp renames a file each time it's shared, so the import sees a new file and copies it again. <span class="h">[09:30]</span>
+- Apple flagged the microphone text: it says the app needs the mic, not why. <span class="h">[15:02]</span>
+- Support tickets doubled since the newsletter, mostly about the server address. <span class="h">[21:40]</span>
+
+<span class="h">## </span>Decisions
+- Ship the Android beta to 20 testers on Monday 8 Dec. <span class="h">[12:18]</span>
+- Match imports on a hash of the audio, not the file name. <span class="h">[10:55]</span>
+- Move the iOS build to the week after Android. <span class="h">[16:45]</span>
+
+<span class="h">## </span>Action items
+- **Marco:** Fix the duplicate-import bug and add a test with a renamed file, by Thursday. <span class="h">[11:20]</span>
+- **Priya:** Rewrite the microphone text and resubmit to Apple. <span class="h">[16:58]</span>
+- **Tom:** Cover support from Wednesday to Friday. <span class="h">[27:31]</span>
+- **Joel:**<span class="caret"></span> Write the welcome email for testers. <span class="h">[24:05]</span></div>
+                    <div class="edfoot"><span>Markdown. The <b>##</b> headings are the sections and <b>[mm:ss]</b> stays a link to the transcript.</span><span class="grow" style="flex:1"></span><span>Saving marks it <span class="edited"><svg class="i s"><use href="#i-edit"/></svg>Edited by hand</span></span></div>
+                  </section>
+                  <div class="wtx">
+                    <div class="tsrch"><span>Transcript · click a line to play from there</span><span class="search"><svg class="i s"><use href="#i-search"/></svg>Find in transcript</span></div>
+                    <div class="wseg-l"><span class="ts">00:00:06</span><span>Morning. Short one today, I've got a hard stop at half ten.</span></div>
+                    <div class="wseg-l"><span class="ts">00:00:14</span><span>Three things: the Android beta, the import bug, and support cover next week.</span></div>
+                  </div>
+                </div>
+                <div class="side">
+                  <div class="dl"><h4>Summary</h4>
+                    <div><span>Template</span><span>Meeting</span></div>
+                    <div><span>Made</span><span>3 Dec 10:41 · after upload</span></div>
+                    <div><span>Model</span><span class="mono">llama-3.1-8b-instruct</span></div>
+                    <div><span>Versions</span><span>1 · <span class="lnk">History</span></span></div>
+                  </div>
+                </div>
+              </div>
+            </div></div>
+          </div>
+        </div>
+        <div class="cap" style="max-width:900px"><h3>SCR-3 · W7 · Editing a summary by hand <a class="qref" href="#q-edit">Q7</a><a class="qref" href="#q-regen">Q3</a></h3><p>Edit swaps the card for one Markdown text box, the same text Copy gives you. Here Joel takes the welcome email nobody claimed. Save is the one signal button on the screen. Saving keeps the old text as a version and marks the summary "Edited by hand", which shows in the card header, the side panel and the list.</p></div>
+      </div>
+
+      <div class="webs" style="grid-template-columns: repeat(auto-fit, minmax(min(100%, 640px), 1fr)); gap:22px">
+        <!-- W8 template menu -->
+        <div class="web-wrap">
+          <div class="browser">
+            <div class="bchrome"><span class="dots"><i></i><i></i><i></i></span><span class="url">scribe.example.com/recordings/0193a7c2</span></div>
+            <div class="app short" style="height:470px">
+              <div class="wh"><div class="in"><img class="lt" src="../brand/logo/lockup-light.svg" alt="ScribeWorks"><img class="dk" src="../brand/logo/lockup-dark.svg" alt="ScribeWorks"><nav><span class="on">Recordings</span><span>Settings</span></nav><span class="who"><span class="av">J</span></span></div></div>
+              <div class="wm"><div class="in">
+                <div class="rhead"><h2 style="font-size:20px">Weekly planning</h2></div>
+                <section class="sum">
+                  <div class="sum-hd">
+                    <h3><svg class="i s"><use href="#i-doc"/></svg>Summary</h3>
+                    <span class="rel"><span class="tsel open">Meeting <svg class="i s"><use href="#i-up"/></svg></span>
+                      <div class="menu" style="top:32px; left:0">
+                        <div class="mi on"><svg class="i s"><use href="#i-check"/></svg><b>Meeting</b><span class="pill p-dev">Your default</span><small>Overview, key points, decisions, action items</small></div>
+                        <div class="mi"><span></span><b>Interview</b><span></span><small>Overview, topics, notable answers, follow-ups</small></div>
+                        <div class="mi"><span></span><b>Lecture</b><span></span><small>Overview, main ideas, terms, questions to review</small></div>
+                        <div class="mi"><span></span><b>1:1</b><span></span><small>Overview, topics, decisions, action items, for next time</small></div>
+                        <div class="mfoot">Picking another template makes a new version. This one stays in History.</div>
+                      </div></span>
+                    <span class="edited"><svg class="i s"><use href="#i-edit"/></svg>Edited by hand · 3 Dec 16:10</span>
+                    <span class="grow"></span>
+                    <span class="btn btn-g btn-sm"><svg class="i s"><use href="#i-copy"/></svg>Copy</span>
+                  </div>
+                  <p class="ov">The team agreed to ship the Android beta to 20 testers on Monday and to move the iOS build a week later. Most of the time went on the bug that imports WhatsApp audio twice, and on who covers support while Dana is away.</p>
+                  <div class="ghosty"><i style="width:92%"></i><i style="width:80%"></i><i style="width:86%"></i><i style="width:60%"></i><i style="width:74%"></i><i style="width:88%"></i></div>
+                </section>
+              </div></div>
+            </div>
+          </div>
+          <div class="cap"><h3>SCR-3 · W8 · Picking a template <a class="qref" href="#q-tpl">Q4</a><a class="qref" href="#q-default">Q5</a></h3><p>The four built-in templates, each with the sections it writes. Your default is marked. Picking another one regenerates straight away, as W9 describes, and the summary card shows the S16 banner while it runs. The "Edited by hand" marker sits next to the picker until the next version.</p></div>
+        </div>
+
+        <!-- W9 regenerate confirm -->
+        <div class="web-wrap">
+          <div class="browser">
+            <div class="bchrome"><span class="dots"><i></i><i></i><i></i></span><span class="url">scribe.example.com/recordings/0193a7c2</span></div>
+            <div class="app short" style="height:470px; position:relative">
+              <div class="wh"><div class="in"><img class="lt" src="../brand/logo/lockup-light.svg" alt="ScribeWorks"><img class="dk" src="../brand/logo/lockup-dark.svg" alt="ScribeWorks"><nav><span class="on">Recordings</span><span>Settings</span></nav><span class="who"><span class="av">J</span></span></div></div>
+              <div class="wm"><div class="in">
+                <div class="rhead"><h2 style="font-size:20px">Weekly planning</h2></div>
+                <section class="sum">
+                  <div class="sum-hd"><h3><svg class="i s"><use href="#i-doc"/></svg>Summary</h3><span class="tsel">Meeting <svg class="i s"><use href="#i-down"/></svg></span><span class="edited"><svg class="i s"><use href="#i-edit"/></svg>Edited by hand</span></div>
+                  <div class="ghosty"><i style="width:92%"></i><i style="width:80%"></i><i style="width:86%"></i><i style="width:60%"></i><i style="width:74%"></i></div>
+                </section>
+              </div></div>
+              <div class="scrim">
+                <div class="dialog" role="dialog" aria-label="Regenerate this summary?">
+                  <h3>Regenerate this summary?</h3>
+                  <p>You edited this summary by hand on 3 Dec 16:10. Regenerating writes a new one from the transcript.</p>
+                  <div style="display:flex; gap:10px; align-items:center; font-size:13px; color:var(--ink-muted)">Template <span class="tsel">Meeting <svg class="i s"><use href="#i-down"/></svg></span></div>
+                  <div class="okbox" style="background:var(--ground); color:var(--ink-dim); border:1px solid var(--edge)"><svg class="i s"><use href="#i-hist"/></svg><b style="color:var(--ink)">Your edits are kept</b><span></span><span>Your version stays in History as version 2. You can go back to it at any time.</span></div>
+                  <div class="acts"><span class="btn btn-g btn-sm">Cancel</span><span class="btn btn-p btn-sm"><svg class="i s"><use href="#i-redo"/></svg>Regenerate</span></div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="cap"><h3>SCR-3 · W9 · Regenerating over hand edits <a class="qref" href="#q-regen">Q3</a></h3><p>The confirm step only appears when the current version was edited by hand. Without hand edits, Regenerate just runs. You can change the template here too. The old version is never lost: it moves to History.</p></div>
+        </div>
+
+        <!-- W10 history -->
+        <div class="web-wrap">
+          <div class="browser">
+            <div class="bchrome"><span class="dots"><i></i><i></i><i></i></span><span class="url">scribe.example.com/recordings/0193a7c2</span></div>
+            <div class="app short" style="height:470px">
+              <div class="wh"><div class="in"><img class="lt" src="../brand/logo/lockup-light.svg" alt="ScribeWorks"><img class="dk" src="../brand/logo/lockup-dark.svg" alt="ScribeWorks"><nav><span class="on">Recordings</span><span>Settings</span></nav><span class="who"><span class="av">J</span></span></div></div>
+              <div class="wm"><div class="in">
+                <div class="rhead"><h2 style="font-size:20px">Weekly planning</h2></div>
+                <section class="sum">
+                  <div class="sum-hd">
+                    <h3><svg class="i s"><use href="#i-doc"/></svg>Summary</h3>
+                    <span class="tsel">Meeting <svg class="i s"><use href="#i-down"/></svg></span>
+                    <span class="smeta">Made today 09:12</span>
+                    <span class="grow"></span>
+                    <span class="rel"><span class="btn btn-g btn-sm" style="border-color:var(--ink); color:var(--ink)"><svg class="i s"><use href="#i-hist"/></svg>History · 3</span>
+                      <div class="menu" style="top:34px; right:0; width:380px">
+                        <div class="hist">
+                          <div class="cur"><span class="vn">v3</span><b>Meeting · regenerated</b><span class="r pill p-ok">Current</span><small>Today 09:12 · llama-3.1-8b-instruct</small></div>
+                          <div><span class="vn">v2</span><b>Edited by hand · Joel</b><span class="r"><span class="btn btn-g btn-sm">Restore</span></span><small>3 Dec 16:10 · took the welcome email</small></div>
+                          <div><span class="vn">v1</span><b>Meeting · after upload</b><span class="r"><span class="btn btn-g btn-sm">Restore</span></span><small>3 Dec 10:41 · llama-3.1-8b-instruct</small></div>
+                        </div>
+                        <div class="mfoot">Restore makes that version current. Nothing is deleted. Hover a version to preview it.</div>
+                      </div></span>
+                  </div>
+                  <p class="ov">The team agreed to ship the Android beta to 20 testers on Monday and to move the iOS build a week later.</p>
+                  <div class="ghosty"><i style="width:92%"></i><i style="width:80%"></i><i style="width:86%"></i><i style="width:60%"></i></div>
+                </section>
+              </div></div>
+            </div>
+          </div>
+          <div class="cap"><h3>SCR-3 · W10 · Summary history <a class="qref" href="#q-regen">Q3</a></h3><p>Every regenerate and every saved edit adds a version. Restore brings one back as the current summary. A version is a few KB of text, so keeping them is cheap.</p></div>
+        </div>
+
+        <!-- Copy output -->
+        <div class="web-wrap">
+          <div class="app stage" style="display:grid; gap:12px; align-content:start">
+            <span class="toast" style="justify-self:start"><svg class="i s"><use href="#i-check"/></svg>Summary copied as Markdown</span>
+<pre class="mdout"># Weekly planning
+Wed 3 Dec 2026, 10:00 · 31:55 · Meeting summary
+
+## Overview
+The team agreed to ship the Android beta to 20 testers on Monday and to move the iOS build a week later. Most of the time went on the bug that imports WhatsApp audio twice, and on who covers support while Dana is away.
+
+## Key points
+- The Android build is ready apart from the import bug. (04:12)
+- WhatsApp renames a file each time it's shared, so the import sees a new file and copies it again. (09:30)
+…
+
+## Action items
+- **Marco:** Fix the duplicate-import bug and add a test with a renamed file, by Thursday. (11:20)
+- **Joel:** Write the welcome email for testers. (24:05)
+…
+
+Link: https://scribe.example.com/recordings/0193a7c2</pre>
+          </div>
+          <div class="cap"><h3>Copy and export</h3><p>Copy puts this on the clipboard, ready for a chat, an email or a notes app. Times are plain text, and the link at the end opens the recording (only for people who can see it). Download in the side panel and the Download ▾ menu offers the summary as .md and .txt, and one .md with the summary and then the transcript.</p></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ PHONE ============ -->
+  <section id="phone">
+    <div class="sec-hd">
+      <h2>Phone</h2>
+      <p class="muted">P4 from v1 with a Summary tab. On a phone a stacked summary pushes the transcript off the screen, so the two are tabs here. The phone reads, copies and shares. Editing and regenerating stay on the web (if Q6 goes the recommended way).</p>
+    </div>
+    <div class="phones">
+      <!-- P10 -->
+      <div class="ph-wrap">
+        <div class="phone"><div class="app">
+          <div class="sb"><span>11:02</span><b></b><span>5G ▮</span></div>
+          <div class="ab back"><span class="ico"><svg class="i"><use href="#i-back"/></svg></span><h1 style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis">Weekly planning</h1><span class="ico"><svg class="i"><use href="#i-more"/></svg></span></div>
+          <div class="body">
+            <div class="rmeta" style="font-size:12px; gap:8px; flex:none">
+              <span class="src"><svg class="i s"><use href="#i-rec"/></svg>Plaud NOTE</span><span>Wed 10:00</span><span class="num">31:55</span><span class="pill p-ok"><svg class="i s"><use href="#i-check"/></svg>Synced</span>
+            </div>
+            <div class="player">
+              <span class="pb"><svg class="i"><use href="#i-play"/></svg></span>
+              <div class="scrub"><i style="width:35%"></i><b style="left:35%"></b></div>
+              <div class="ptime"><span>11:20</span><span>1×</span><span>-20:35</span></div>
+            </div>
+            <div class="ptabs"><span class="on">Summary</span><span>Transcript</span></div>
+            <div class="psum">
+              <div style="display:flex; gap:8px; align-items:center; font-size:12px; color:var(--ink-faint)"><span class="tsel" style="font-size:12px">Meeting</span>Made 3 Dec 10:41</div>
+              <p class="ov">The team agreed to ship the Android beta to 20 testers on Monday and to move the iOS build a week later. Most of the time went on the bug that imports WhatsApp audio twice.</p>
+              <div class="ssec"><h4>Decisions</h4>
+                <ul class="pts">
+                  <li><span>Ship the Android beta to 20 testers on Monday 8 Dec.</span><a class="at">12:18</a></li>
+                  <li><span>Match imports on a hash of the audio.</span><a class="at">10:55</a></li>
+                  <li><span>Move iOS to the week after Android.</span><a class="at">16:45</a></li>
+                </ul>
+              </div>
+              <div class="ssec"><h4>Action items</h4>
+                <div class="pai"><span>Fix the duplicate-import bug and add a test, by Thursday.</span><span class="m"><span class="own"><svg class="i s"><use href="#i-say"/></svg>Marco</span><a class="at on">11:20</a></span></div>
+                <div class="pai"><span>Rewrite the microphone text and resubmit to Apple.</span><span class="m"><span class="own"><svg class="i s"><use href="#i-say"/></svg>Priya</span><a class="at">16:58</a></span></div>
+              </div>
+            </div>
+          </div>
+          <div class="tb"><span class="on"><svg class="i"><use href="#i-list"/></svg>Recordings</span><span><svg class="i"><use href="#i-plug"/></svg>Sources</span><span><svg class="i"><use href="#i-gear"/></svg>Settings</span></div>
+        </div></div>
+        <div class="cap"><h3>SCR-3 · P10 · A recording's summary on the phone <a class="qref" href="#q-phone">Q6</a><a class="qref" href="#q-layout">Q1</a></h3><p><b>New:</b> Summary and Transcript tabs under the player. Summary opens first when there is one. Tap a time to play from there and switch to the transcript at that line. Same sections as the web, in the same order. The template shows but can't be changed here.</p></div>
+      </div>
+
+      <!-- P11 -->
+      <div class="ph-wrap">
+        <div class="phone"><div class="app">
+          <div class="sb"><span>09:18</span><b></b><span>5G ▮</span></div>
+          <div class="ab back"><span class="ico"><svg class="i"><use href="#i-back"/></svg></span><h1 style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis">Lecture 6: Consensus and Raft</h1><span class="ico"><svg class="i"><use href="#i-more"/></svg></span></div>
+          <div class="body">
+            <div class="rmeta" style="font-size:12px; gap:8px; flex:none">
+              <span class="src"><svg class="i s"><use href="#i-file"/></svg>Files</span><span>Wed 09:00</span><span class="num">1:21:05</span><span class="pill p-ok"><svg class="i s"><use href="#i-check"/></svg>Synced</span>
+            </div>
+            <div class="player">
+              <span class="pb"><svg class="i"><use href="#i-play"/></svg></span>
+              <div class="scrub"><i style="width:0%"></i><b style="left:0%"></b></div>
+              <div class="ptime"><span>0:00</span><span>1×</span><span>-1:21:05</span></div>
+            </div>
+            <div class="ptabs"><span class="on">Summary</span><span>Transcript</span></div>
+            <div class="sbox">
+              <div style="display:flex; gap:8px; align-items:center"><span class="pill p-run">Summarising part 3 of 5</span><span style="font-size:12px; color:var(--ink-faint)">Lecture</span></div>
+              <div class="chunks"><span class="d">1 ✓</span><span class="d">2 ✓</span><span class="r">3</span><span>4</span><span>5</span></div>
+              <p class="msg">This lecture is long, so the server summarises it in five parts and then combines them. You can read the transcript while you wait.</p>
+            </div>
+            <div class="ghosty" style="flex:none"><i style="width:92%"></i><i style="width:80%"></i><i style="width:86%"></i><i style="width:60%"></i><i style="width:74%"></i><i style="width:88%"></i><i style="width:50%"></i></div>
+            <p class="note">Summaries are made on your server, not on this phone. Closing the app doesn't stop it.</p>
+          </div>
+          <div class="tb"><span class="on"><svg class="i"><use href="#i-list"/></svg>Recordings</span><span><svg class="i"><use href="#i-plug"/></svg>Sources</span><span><svg class="i"><use href="#i-gear"/></svg>Settings</span></div>
+        </div></div>
+        <div class="cap"><h3>SCR-3 · P11 · Summary still being made <a class="qref" href="#q-when">Q2</a></h3><p>An 81-minute lecture on a server with an 8k context window. The parts are written as words ("part 3 of 5") and as ticks, not by colour alone. The other states (queued, failed, not set up, too short) use the same text as the web cards in S9–S17.</p></div>
+      </div>
+
+      <!-- P12 -->
+      <div class="ph-wrap">
+        <div class="phone"><div class="app" style="position:relative">
+          <div class="sb"><span>11:03</span><b></b><span>5G ▮</span></div>
+          <div class="ab back"><span class="ico"><svg class="i"><use href="#i-back"/></svg></span><h1>Weekly planning</h1><span class="ico"><svg class="i"><use href="#i-more"/></svg></span></div>
+          <div class="body">
+            <div class="ptabs"><span class="on">Summary</span><span>Transcript</span></div>
+            <p class="ov" style="font-size:14px">The team agreed to ship the Android beta to 20 testers on Monday and to move the iOS build a week later.</p>
+            <div class="ghosty"><i style="width:92%"></i><i style="width:80%"></i><i style="width:86%"></i></div>
+          </div>
+          <div class="phdim"></div>
+          <div class="sheet">
+            <span class="grab"></span>
+            <div class="si"><svg class="i"><use href="#i-copy"/></svg><span>Copy summary</span></div>
+            <div class="si"><svg class="i"><use href="#i-share"/></svg><span>Share summary</span><small>As text, to any app</small></div>
+            <div class="si"><svg class="i"><use href="#i-share"/></svg><span>Share transcript</span></div>
+            <div class="sep"></div>
+            <div class="si"><svg class="i"><use href="#i-edit"/></svg><span>Rename</span></div>
+            <div class="si"><svg class="i"><use href="#i-redo"/></svg><span>Transcribe again</span><small>The summary is made again afterwards</small></div>
+            <div class="sep"></div>
+            <div class="si" style="color:var(--danger)"><svg class="i" style="color:var(--danger)"><use href="#i-alert"/></svg><span>Delete recording</span></div>
+            <p class="note" style="padding:6px 12px 0">To edit the summary or change its template, open the recording on the web.</p>
+          </div>
+        </div></div>
+        <div class="cap"><h3>SCR-3 · P12 · Copy and share on the phone <a class="qref" href="#q-phone">Q6</a></h3><p><b>New:</b> Copy summary and Share summary in P4's ⋯ menu. Share sends the same Markdown as the web's Copy. Transcribing again replaces the transcript, so the summary is made again after it, as a new version.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ LIST ============ -->
+  <section id="list">
+    <div class="sec-hd">
+      <h2>The list</h2>
+      <p class="muted">W1 from v1 with a Summary column, so you can see at a glance which recordings have one and which are still running.</p>
+    </div>
+    <div class="webs">
+      <div class="web-wrap">
+        <div class="browser">
+          <div class="bchrome"><span class="dots"><i></i><i></i><i></i></span><span class="url">scribe.example.com/recordings</span></div>
+          <div class="app">
+            <div class="wh"><div class="in"><img class="lt" src="../brand/logo/lockup-light.svg" alt="ScribeWorks"><img class="dk" src="../brand/logo/lockup-dark.svg" alt="ScribeWorks">
+              <nav><span class="on">Recordings</span><span>Settings</span></nav>
+              <span class="who"><span class="av">J</span>Joel</span></div></div>
+            <div class="wm"><div class="in">
+              <div class="ptitle"><h2>Recordings</h2><span>214 · 86 h 12 m</span></div>
+              <div class="toolbar">
+                <span class="search"><svg class="i s"><use href="#i-search"/></svg>Search titles and summaries</span>
+                <span class="wseg"><span class="on">All <i>214</i></span><span><svg class="i s"><use href="#i-rec"/></svg>Plaud <i>131</i></span><span><svg class="i s"><use href="#i-mic"/></svg>Phone mic <i>58</i></span><span><svg class="i s"><use href="#i-file"/></svg>Imported <i>25</i></span></span>
+                <span class="wseg"><span><svg class="i s"><use href="#i-doc"/></svg>Summary: any ▾</span></span>
+                <span style="flex:1"></span>
+                <span class="sm" style="color:var(--ink-faint)">Newest first ▾</span>
+              </div>
+              <div class="tbl"><table>
+                <thead><tr><th>Title</th><th>Source</th><th>Recorded</th><th class="r">Length</th><th class="r">Words</th><th>Summary</th><th>From phone</th></tr></thead>
+                <tbody>
+                  <tr><td class="tt">Voice note: contractor list</td><td><span class="src"><svg class="i s"><use href="#i-mic"/></svg>Phone mic</span></td><td>Today 08:41</td><td class="r mono">3:12</td><td class="r mono">402</td><td><span class="pill p-run">Summarising</span></td><td>Pixel 8</td></tr>
+                  <tr class="hover"><td class="tt">Candidate interview, backend</td><td><span class="src"><svg class="i s"><use href="#i-rec"/></svg>Plaud NOTE</span></td><td>Thu 4 Dec 14:00</td><td class="r mono">58:40</td><td class="r mono">8,951</td><td><span class="pill p-ok"><svg class="i s"><use href="#i-check"/></svg>Interview</span></td><td>Pixel 8</td></tr>
+                  <tr><td class="tt">Lecture 6: Consensus and Raft</td><td><span class="src"><svg class="i s"><use href="#i-file"/></svg>Files</span></td><td>Wed 3 Dec 09:00</td><td class="r mono">1:21:05</td><td class="r mono">11,872</td><td><span class="pill p-run">Part 3 of 5</span></td><td>Pixel 8</td></tr>
+                  <tr><td class="tt">Weekly planning</td><td><span class="src"><svg class="i s"><use href="#i-rec"/></svg>Plaud NOTE</span></td><td>Wed 3 Dec 10:00</td><td class="r mono">31:55</td><td class="r mono">4,402</td><td><span class="pill p-ok"><svg class="i s"><use href="#i-check"/></svg>Meeting · edited</span></td><td>Pixel 8</td></tr>
+                  <tr><td class="tt">Dictation: blog draft intro</td><td><span class="src"><svg class="i s"><use href="#i-mic"/></svg>Phone mic</span></td><td>Sun 30 Nov 21:14</td><td class="r mono">6:03</td><td class="r mono">911</td><td><span class="pill p-ok"><svg class="i s"><use href="#i-check"/></svg>Meeting</span></td><td>iPhone 15</td></tr>
+                  <tr><td class="tt">Podcast clip for reference</td><td><span class="src"><svg class="i s"><use href="#i-share"/></svg>Podcasts</span></td><td>Sat 29 Nov 12:30</td><td class="r mono">18:27</td><td class="r mono">2,840</td><td><span class="pill p-bad"><svg class="i s"><use href="#i-alert"/></svg>Failed</span></td><td>iPhone 15</td></tr>
+                  <tr><td class="tt def">Plaud · 28 Nov 14:05</td><td><span class="src"><svg class="i s"><use href="#i-rec"/></svg>Plaud NOTE</span></td><td>Fri 28 Nov 14:05</td><td class="r mono">22:10</td><td class="r mono">3,120</td><td><span class="pill p-wait">Queued</span></td><td>Pixel 8</td></tr>
+                  <tr><td class="tt">School parents' evening</td><td><span class="src"><svg class="i s"><use href="#i-rec"/></svg>Plaud NOTE</span></td><td>Thu 27 Nov 16:30</td><td class="r mono">24:48</td><td class="r mono">3,377</td><td><span class="pill p-ok"><svg class="i s"><use href="#i-check"/></svg>Meeting</span></td><td>Pixel 8</td></tr>
+                  <tr><td class="tt">Architecture sync: blob stores</td><td><span class="src"><svg class="i s"><use href="#i-rec"/></svg>Plaud NOTE</span></td><td>Tue 25 Nov 11:00</td><td class="r mono">47:31</td><td class="r mono">7,006</td><td><span class="pill p-ok"><svg class="i s"><use href="#i-check"/></svg>Meeting</span></td><td>Pixel 8</td></tr>
+                  <tr><td class="tt">Customer call, onboarding feedback</td><td><span class="src"><svg class="i s"><use href="#i-file"/></svg>Files</span></td><td>Mon 24 Nov 15:15</td><td class="r mono">36:09</td><td class="r mono">5,118</td><td><span class="pill p-ok"><svg class="i s"><use href="#i-check"/></svg>Interview</span></td><td>Pixel 8</td></tr>
+                  <tr><td class="tt def">Phone mic · 23 Nov 20:41</td><td><span class="src"><svg class="i s"><use href="#i-mic"/></svg>Phone mic</span></td><td>Sun 23 Nov 20:41</td><td class="r mono">0:21</td><td class="r mono">38</td><td><span class="pill p-dev">Too short</span></td><td>iPhone 15</td></tr>
+                  <tr><td class="tt">1:1 notes to self</td><td><span class="src"><svg class="i s"><use href="#i-mic"/></svg>Phone mic</span></td><td>Fri 21 Nov 17:50</td><td class="r mono">4:26</td><td class="r mono">597</td><td><span class="pill p-ok"><svg class="i s"><use href="#i-check"/></svg>1:1</span></td><td>Pixel 8</td></tr>
+                  <tr><td class="tt">Plumbing quote walkthrough</td><td><span class="src"><svg class="i s"><use href="#i-rec"/></svg>Plaud NOTE</span></td><td>Thu 20 Nov 09:40</td><td class="r mono">14:02</td><td class="r mono">1,955</td><td><span style="color:var(--ink-faint)">None</span> · <span class="lnk">Summarise</span></td><td>Pixel 8</td></tr>
+                </tbody>
+              </table></div>
+              <div class="tfoot"><span>Showing 13 of 214</span><span>Load more</span></div>
+            </div></div>
+          </div>
+        </div>
+        <div class="cap" style="max-width:900px"><h3>SCR-3 · W11 · Recordings, with a Summary column <a class="qref" href="#q-when">Q2</a></h3><p><b>New:</b> the Summary column, a Summary filter (any, has one, none, failed), and search that also looks in summaries. The pill names the template, so "Interview" and "1:1" stand out. "edited" means someone changed it by hand. Recordings from before summaries were set up show "None" with a Summarise link. Very short ones say "Too short" rather than "Failed".</p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ SETTINGS ============ -->
+  <section id="settings">
+    <div class="sec-hd">
+      <h2>Settings › Summaries</h2>
+      <p class="muted">W5 from v1 gains a Summaries section. Admins set the one endpoint for the whole server (D1). Everyone else sees which model their transcripts go to, and picks their own default template.</p>
+    </div>
+    <div class="webs">
+      <!-- W12 admin -->
+      <div class="web-wrap">
+        <div class="browser">
+          <div class="bchrome"><span class="dots"><i></i><i></i><i></i></span><span class="url">scribe.example.com/settings/summaries</span></div>
+          <div class="app" style="height:1525px">
+            <div class="wh"><div class="in"><img class="lt" src="../brand/logo/lockup-light.svg" alt="ScribeWorks"><img class="dk" src="../brand/logo/lockup-dark.svg" alt="ScribeWorks"><nav><span>Recordings</span><span class="on">Settings</span></nav><span class="who"><span class="av">J</span>Joel</span></div></div>
+            <div class="wm"><div class="in">
+              <div class="sgrid">
+                <div class="snav"><span>Phones</span><span>People</span><span>Storage</span><span class="on">Summaries</span></div>
+                <div style="display:grid; gap:12px; min-width:0">
+                  <div class="spanel">
+                    <div style="display:flex; gap:10px; align-items:center"><h3>Language model</h3><span class="pill p-ok"><svg class="i s"><use href="#i-check"/></svg>Connected</span><span class="grow" style="flex:1"></span><span class="lockf"><svg class="i s"><use href="#i-lock"/></svg>Admins only</span></div>
+                    <p>One OpenAI-compatible endpoint for this server. It works with OpenRouter, OpenAI, and a local Ollama or llama.cpp server.</p>
+                    <div class="fills">Fill in for <span class="chip on">OpenRouter</span><span class="chip">OpenAI</span><span class="chip">Ollama</span><span class="chip">llama.cpp</span></div>
+                    <div>
+                      <div class="frow"><span class="fl">Base URL</span><span class="field">https://openrouter.ai/api/v1</span><span class="fh">Ollama is usually http://localhost:11434/v1 and llama.cpp http://localhost:8080/v1.</span></div>
+                      <div class="frow"><span class="fl">API key</span><span class="field"><span class="mono">••••••••••••3f9a</span><span class="tail"><span class="lnk">Replace</span></span></span><span class="fh">Stored on the server and never shown again. Leave it empty for Ollama and llama.cpp.</span></div>
+                      <div class="frow"><span class="fl">Model</span><span class="field">meta-llama/llama-3.1-8b-instruct<span class="tail">▾</span></span><span class="fh">The list comes from the endpoint. You can also type a name.</span></div>
+                      <div class="frow"><span class="fl">Context window</span><span class="field"><span class="mono">8,192</span><span class="tail">tokens</span></span><span class="fh">Longer transcripts are split into parts that fit. If you're not sure, leave 8,192. It's slower but works on every model.</span></div>
+                    </div>
+                    <div style="display:flex; gap:10px; align-items:center"><span class="btn btn-g btn-sm"><svg class="i s"><use href="#i-plug"/></svg>Test connection</span></div>
+                    <div class="okbox"><svg class="i s"><use href="#i-check"/></svg><b>The model answered in 1.4 s</b><span></span><span>With 8,192 tokens, a 1-hour transcript (about 9,000 words) is summarised in about 4 parts.</span></div>
+                  </div>
+
+                  <div class="privacy">
+                    <svg class="i"><use href="#i-lock"/></svg>
+                    <b>What leaves this server: transcripts go to openrouter.ai</b>
+                    <span></span>
+                    <div>
+                      <ul>
+                        <li>For each summary, ScribeWorks sends the transcript text, its timestamps and the recording's title to <b style="font-size:13px">https://openrouter.ai/api/v1</b>. Audio is never sent.</li>
+                        <li>OpenRouter passes it to the model's provider, and their terms apply.</li>
+                        <li>To keep everything on your own network, point this at Ollama or llama.cpp on a machine you run.</li>
+                        <li>Everyone on this server sees this note in their Settings › Summaries.</li>
+                      </ul>
+                    </div>
+                  </div>
+
+                  <div class="spanel">
+                    <h3>Defaults</h3>
+                    <div>
+                      <div class="frow"><span class="fl">Summarise automatically <a class="qref" href="#q-when">Q2</a></span><span style="display:flex; gap:10px; align-items:center"><span class="tog on"></span><span style="font-size:13px; color:var(--ink-dim)">After each upload</span></span><span class="fh">Turn off to summarise only when someone presses Summarise. Worth it on a paid endpoint.</span></div>
+                      <div class="frow"><span class="fl">Default template <a class="qref" href="#q-default">Q5</a></span><span><span class="tsel">Meeting <svg class="i s"><use href="#i-down"/></svg></span></span><span class="fh">For people who haven't picked their own.</span></div>
+                      <div class="frow"><span class="fl">Summary language <a class="qref" href="#q-lang">Q8</a></span><span><span class="tsel">Same as the transcript <svg class="i s"><use href="#i-down"/></svg></span></span><span class="fh">A Thai recording gets a Thai summary.</span></div>
+                      <div class="frow"><span class="fl">Existing recordings</span><span style="display:flex; gap:10px; align-items:center; flex-wrap:wrap"><span style="font-size:13px; color:var(--ink-dim)"><span class="mono">38</span> recordings have no summary.</span><span class="btn btn-g btn-sm">Summarise all 38</span></span><span class="fh">Runs one at a time in the background, oldest last. You can stop it.</span></div>
+                    </div>
+                  </div>
+
+                  <div class="spanel">
+                    <div style="display:flex; gap:10px; align-items:center"><h3>Templates</h3><a class="qref" href="#q-tpl" style="margin:0">Q4</a></div>
+                    <p>Each template is a set of sections and the instructions sent with the transcript. People pick one per recording.</p>
+                    <div class="tbl"><table>
+                      <thead><tr><th>Template</th><th>Good for</th><th>Sections</th><th></th></tr></thead>
+                      <tbody>
+                        <tr><td class="tt">Meeting <span class="pill p-dev" style="margin-left:6px">Default</span></td><td>Team syncs, planning, calls</td><td>Overview · Key points · Decisions · Action items</td><td class="r"><span class="lnk">View instructions</span></td></tr>
+                        <tr><td class="tt">Interview</td><td>Candidate and research interviews</td><td>Overview · Topics · Notable answers · Follow-ups</td><td class="r"><span class="lnk">View instructions</span></td></tr>
+                        <tr><td class="tt">Lecture</td><td>Lectures, talks, courses</td><td>Overview · Main ideas · Terms · Questions to review</td><td class="r"><span class="lnk">View instructions</span></td></tr>
+                        <tr><td class="tt">1:1</td><td>One-to-ones, coaching</td><td>Overview · Topics · Decisions · Action items · Next time</td><td class="r"><span class="lnk">View instructions</span></td></tr>
+                      </tbody>
+                    </table></div>
+                    <div class="later"><svg class="i s"><use href="#i-plus"/></svg><span><b style="color:var(--ink-dim)">Your own templates</b> · copy a built-in one and change its sections and instructions</span><span style="flex:1"></span><span class="pill p-dev">Later</span></div>
+                  </div>
+
+                  <div style="display:flex; gap:10px; align-items:center"><span class="btn btn-p">Save</span><span class="sm" style="color:var(--ink-faint)">Changes apply to new summaries. Existing ones aren't redone.</span></div>
+                </div>
+              </div>
+            </div></div>
+          </div>
+        </div>
+        <div class="cap" style="max-width:900px"><h3>SCR-3 · W12 · Settings › Summaries, for an admin <a class="qref" href="#q-env">Q11</a><a class="qref" href="#q-send">Q10</a><a class="qref" href="#q-tpl">Q4</a></h3><p><b>New:</b> the Summaries section. "Fill in for" sets the base URL and hides the key field for local servers. Test connection sends a short prompt and reports the time, or the error (S18, S19). The privacy note names the host the transcripts go to, in plain words, and every user sees it. The context window sets how many parts a long transcript is split into. Built-in templates can be read but not changed. Save is the screen's one signal button.</p></div>
+      </div>
+
+      <!-- W13 non-admin -->
+      <div class="web-wrap">
+        <div class="browser">
+          <div class="bchrome"><span class="dots"><i></i><i></i><i></i></span><span class="url">scribe.example.com/settings/summaries</span></div>
+          <div class="app short" style="height:320px">
+            <div class="wh"><div class="in"><img class="lt" src="../brand/logo/lockup-light.svg" alt="ScribeWorks"><img class="dk" src="../brand/logo/lockup-dark.svg" alt="ScribeWorks"><nav><span>Recordings</span><span class="on">Settings</span></nav><span class="who"><span class="av">S</span>Sam</span></div></div>
+            <div class="wm"><div class="in">
+              <div class="sgrid">
+                <div class="snav"><span>Phones</span><span class="on">Summaries</span></div>
+                <div style="display:grid; gap:12px; min-width:0">
+                  <div class="spanel">
+                    <h3>Your summaries</h3>
+                    <div>
+                      <div class="frow"><span class="fl">Default template</span><span><span class="tsel">Interview <svg class="i s"><use href="#i-down"/></svg></span></span><span class="fh">Used for your new recordings. You can change it on any recording. The server's default is Meeting.</span></div>
+                    </div>
+                  </div>
+                  <div class="privacy">
+                    <svg class="i"><use href="#i-lock"/></svg>
+                    <b>Your transcripts go to openrouter.ai</b>
+                    <span></span>
+                    <span>Summaries on this server are made by <span class="mono" style="font-size:12px">meta-llama/llama-3.1-8b-instruct</span> through openrouter.ai. Your transcript text and titles are sent there. Audio is never sent. Joel, your admin, chose this. Ask them if you need it changed.</span>
+                  </div>
+                </div>
+              </div>
+            </div></div>
+          </div>
+        </div>
+        <div class="cap" style="max-width:900px"><h3>SCR-3 · W13 · Settings › Summaries, for everyone else <a class="qref" href="#q-default">Q5</a><a class="qref" href="#q-send">Q10</a></h3><p>Sam isn't an admin. Sam picks a personal default template and sees, in plain words, where transcripts go and who decided. No endpoint, key or model fields. Picking a provider for yourself is SCR-6.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ STATES ============ -->
+  <section id="states">
+    <div class="sec-hd">
+      <h2>States</h2>
+      <p class="muted">How a long transcript is summarised, and every state the Summary card can be in. The same words appear on the phone (P11) and in the list's Summary column (W11). Every state is written in words, never shown by colour alone.</p>
+    </div>
+    <div class="app stage" style="display:grid; gap:18px">
+      <div style="display:grid; gap:8px">
+        <b style="color:var(--ink); font-size:14px">How long transcripts work</b>
+        <div class="flow">
+          <div class="fb"><b>Transcript</b><span>Lecture 6 · 1:21:05</span><span class="mono">11,872 words</span></div>
+          <span class="ar">→</span>
+          <div class="fb"><b>Split into parts</b><span>Each part fits the context window (8,192 tokens), at segment boundaries, with a little overlap.</span><div class="parts"><i>1</i><i>2</i><i>3</i><i>4</i><i>5</i></div></div>
+          <span class="ar">→</span>
+          <div class="fb hl"><b>Summarise each part</b><span>One request per part, with the template's sections. Each part's notes are saved as it finishes.</span></div>
+          <span class="ar">→</span>
+          <div class="fb"><b>Combine</b><span>One request merges the notes and drops repeats.</span></div>
+          <span class="ar">→</span>
+          <div class="fb"><b>Summary</b><span>Template sections, with times pointing back into the transcript.</span></div>
+        </div>
+        <p class="sm" style="color:var(--ink-muted)">A transcript that fits in one request skips the split and the combine. If part 4 fails, a retry starts at part 4. If the combined notes are still too long for one request, they're combined in rounds.</p>
+      </div>
+
+      <div class="sstates">
+        <div class="sst"><b>S9 · Queued</b>
+          <div class="sbox"><div class="acts"><span class="pill p-wait">Queued</span><span class="msg">Waiting for 2 other summaries to finish.</span></div></div>
+          <span>One summary runs at a time per server, so a small local model isn't swamped.</span></div>
+
+        <div class="sst"><b>S10 · Summarising a long transcript</b>
+          <div class="sbox"><div class="acts"><span class="pill p-run">Summarising part 3 of 5</span><span class="msg" style="color:var(--ink-faint); font-size:12.5px">Lecture · started 2 min ago</span></div>
+            <div class="chunks"><span class="d">Part 1 ✓</span><span class="d">Part 2 ✓</span><span class="r">Part 3</span><span>Part 4</span><span>Part 5</span></div></div>
+          <span>Shows only when there's more than one part. One part shows "Summarising".</span></div>
+
+        <div class="sst"><b>S11 · Combining</b>
+          <div class="sbox"><div class="acts"><span class="pill p-run">Combining 5 parts</span></div>
+            <div class="chunks"><span class="d">Part 1 ✓</span><span class="d">Part 2 ✓</span><span class="d">Part 3 ✓</span><span class="d">Part 4 ✓</span><span class="d">Part 5 ✓</span></div></div>
+          <span>The last step: one request turns five sets of notes into one summary.</span></div>
+
+        <div class="sst"><b>S12 · Failed, with retry</b>
+          <div class="sbox"><div class="acts"><span class="pill p-bad"><svg class="i s"><use href="#i-alert"/></svg>Summary failed</span></div>
+            <p class="msg">The model's server didn't answer within 2 minutes on part 4 of 5. Parts 1 to 3 are kept.</p>
+            <div class="acts"><span class="btn btn-g btn-sm"><svg class="i s"><use href="#i-redo"/></svg>Try again</span><span class="lnk" style="font-size:12.5px">Check Settings › Summaries</span></div></div>
+          <span>The reason is in plain words. It retries twice on its own first. Only admins see the Settings link.</span></div>
+
+        <div class="sst"><b>S13 · Not set up, for an admin</b>
+          <div class="sbox"><p class="msg"><b>Summaries need a language model.</b> Add an OpenAI-compatible endpoint (OpenRouter, OpenAI, Ollama or llama.cpp) and every recording gets an overview, key points, decisions and action items.</p>
+            <div class="acts"><span class="btn btn-p btn-sm">Set up summaries</span></div></div>
+          <span>In place of the Summary card on W6. Signal is fine here: it's the only main action on the page.</span></div>
+
+        <div class="sst"><b>S14 · Not set up, for everyone else</b>
+          <div class="sbox"><p class="msg"><b>Summaries aren't set up on this server.</b> Joel, your admin, can turn them on in Settings.</p></div>
+          <span>No button: nothing a non-admin can do here. The phone shows the same text on the Summary tab.</span></div>
+
+        <div class="sst"><b>S15 · Too short to summarise</b>
+          <div class="sbox"><div class="acts"><span class="pill p-dev">Too short</span><span class="msg">38 words. The transcript says it all.</span><span class="lnk" style="font-size:12.5px">Summarise anyway</span></div></div>
+          <span>Under 80 words isn't summarised automatically. The cut-off is a placeholder.</span></div>
+
+        <div class="sst"><b>S16 · Regenerating</b>
+          <div class="sbox"><div class="banner"><svg class="i s"><use href="#i-redo"/></svg><span><b>Making a new summary with Interview.</b> The current one stays until it's ready.</span></div>
+            <div class="ghosty" style="opacity:.8"><i style="width:92%"></i><i style="width:80%"></i><i style="width:70%"></i></div></div>
+          <span>The old summary stays readable. If the new one fails, nothing changes and the banner says why.</span></div>
+
+        <div class="sst"><b>S17 · Not summarised yet</b>
+          <div class="sbox"><div class="acts"><span class="msg">No summary yet.</span><span class="tsel">Meeting <svg class="i s"><use href="#i-down"/></svg></span><span class="btn btn-g btn-sm">Summarise</span></div></div>
+          <span>Recordings from before summaries were set up, or when "Summarise automatically" is off.</span></div>
+
+        <div class="sst"><b>S18 · Test connection: wrong key</b>
+          <div class="warn"><svg class="i s"><use href="#i-alert"/></svg><b>Couldn't connect: 401 Unauthorized</b><span></span><span>openrouter.ai turned down the API key. Check it, or replace it with a new one.</span></div>
+          <span>On W12, under Test connection. Saving still works, so you can fix the key later.</span></div>
+
+        <div class="sst"><b>S19 · Test connection: no such model</b>
+          <div class="warn"><svg class="i s"><use href="#i-alert"/></svg><b>The server has no model called llama3.1:8b</b><span></span><span>Ollama at localhost:11434 has qwen2.5:7b, mistral:7b and gemma2:9b. Pick one, or run <span class="mono">ollama pull llama3.1:8b</span>.</span></div>
+          <span>The model list comes from the endpoint, so the message can say what's there.</span></div>
+
+        <div class="sst"><b>S20 · Set by the server's environment <a class="qref" href="#q-env">Q11</a></b>
+          <div class="sbox">
+            <div class="frow" style="border:0; padding:0"><span class="fl">Base URL</span><span class="field" style="opacity:.7">http://ollama.lan:11434/v1<span class="tail"><svg class="i s"><use href="#i-lock"/></svg></span></span><span class="fh">Set by <span class="mono">SCRIBEWORKS_LLM_BASE_URL</span>. Change it there and restart.</span></div></div>
+          <span>Only if Q11 goes the recommended way: environment variables win and lock the field.</span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ QUESTIONS ============ -->
+  <section id="questions">
+    <div class="sec-hd">
+      <h2>Open questions</h2>
+      <p class="muted">Each question is preselected with my recommendation. Change any you disagree with and add notes, then queue each answer, or use "Queue all". The answers become decisions on SCR-3. Already settled, so not asked: one OpenAI-compatible endpoint per server (D1), and providers per person or per task are SCR-6.</p>
+    </div>
+    <div class="qs">
+
+      <form class="q card" id="q-layout" data-lavish-question="Q1 layout">
+        <h3>Q1 · Where does the summary go on the web recording page?</h3>
+        <label class="opt"><input type="radio" name="a" value="Stacked above the transcript, collapsible" checked><span>Above the transcript, and it can be folded away<span class="rec">recommended</span></span><small>As in W6. Read the gist, then the detail. Folding is remembered per person.</small></label>
+        <label class="opt"><input type="radio" name="a" value="Tabs: Summary | Transcript"><span>Tabs: Summary and Transcript</span><small>Less scrolling, but you can't see both, and every time link switches tabs.</small></label>
+        <label class="opt"><input type="radio" name="a" value="In the side panel"><span>In the side panel</span><small>The transcript doesn't move, but 290 px is too narrow for action items with owners.</small></label>
+        <textarea name="notes" placeholder="Notes (optional)"></textarea>
+        <button type="submit">Queue answer</button><span class="queued" hidden>Queued ✓</span>
+      </form>
+
+      <form class="q card" id="q-when" data-lavish-question="Q2 when">
+        <h3>Q2 · When is a summary made?</h3>
+        <label class="opt"><input type="radio" name="a" value="Automatically after upload, with a server switch to turn it off" checked><span>Automatically after upload, with a server switch to turn it off<span class="rec">recommended</span></span><small>Most people want one for every recording. The switch (W12) is for paid endpoints.</small></label>
+        <label class="opt"><input type="radio" name="a" value="Only on demand"><span>Only when someone presses Summarise</span><small>No spend by surprise, and one more click on every recording.</small></label>
+        <label class="opt"><input type="radio" name="a" value="Each person chooses"><span>Each person chooses in their own settings</span><small>Flexible. The admin can't cap spend unless there's a server switch too.</small></label>
+        <textarea name="notes" placeholder="Notes (optional)"></textarea>
+        <button type="submit">Queue answer</button><span class="queued" hidden>Queued ✓</span>
+      </form>
+
+      <form class="q card" id="q-regen" data-lavish-question="Q3 regenerate">
+        <h3>Q3 · What does Regenerate do to hand edits?</h3>
+        <label class="opt"><input type="radio" name="a" value="New version; earlier ones kept in History and restorable" checked><span>Makes a new version. Earlier ones stay in History and can be restored<span class="rec">recommended</span></span><small>As in W9 and W10. Nothing is lost, and versions are a few KB of text.</small></label>
+        <label class="opt"><input type="radio" name="a" value="Overwrite after a warning"><span>Overwrites after a warning</span><small>Simplest. Hand edits are gone once you confirm.</small></label>
+        <label class="opt"><input type="radio" name="a" value="Blocked while there are hand edits"><span>Regenerate is off while there are hand edits</span><small>Safe, but you have to throw your edits away to try another template.</small></label>
+        <textarea name="notes" placeholder="Notes (optional)"></textarea>
+        <button type="submit">Queue answer</button><span class="queued" hidden>Queued ✓</span>
+      </form>
+
+      <form class="q card" id="q-tpl" data-lavish-question="Q4 custom templates">
+        <h3>Q4 · Custom templates: in this feature or later?</h3>
+        <label class="opt"><input type="radio" name="a" value="Later; four built-ins now, instructions viewable" checked><span>Later. The four built-in ones now, with their instructions viewable<span class="rec">recommended</span></span><small>Ships sooner. Tune the four on real recordings first, then decide what custom templates need.</small></label>
+        <label class="opt"><input type="radio" name="a" value="Admins can add templates now"><span>Admins can add templates now</span><small>Name, sections and instructions, shared by everyone on the server.</small></label>
+        <label class="opt"><input type="radio" name="a" value="Everyone can add their own now"><span>Everyone can add their own now</span><small>Most flexible. More screens, and a prompt editor that needs testing.</small></label>
+        <textarea name="notes" placeholder="Notes (optional)"></textarea>
+        <button type="submit">Queue answer</button><span class="queued" hidden>Queued ✓</span>
+      </form>
+
+      <form class="q card" id="q-default" data-lavish-question="Q5 default template">
+        <h3>Q5 · Whose default template is it?</h3>
+        <label class="opt"><input type="radio" name="a" value="Per person, falling back to the server default" checked><span>Each person's, falling back to the server's (Meeting)<span class="rec">recommended</span></span><small>As in W12 and W13. A recruiter defaults to Interview, a student to Lecture.</small></label>
+        <label class="opt"><input type="radio" name="a" value="One server default"><span>One default for the server</span><small>One setting fewer. Fine for one person or one team.</small></label>
+        <label class="opt"><input type="radio" name="a" value="Model picks from the transcript"><span>The model picks a template from the transcript</span><small>No setting at all. An extra request per recording, and a wrong guess is confusing.</small></label>
+        <textarea name="notes" placeholder="Notes (optional)"></textarea>
+        <button type="submit">Queue answer</button><span class="queued" hidden>Queued ✓</span>
+      </form>
+
+      <form class="q card" id="q-phone" data-lavish-question="Q6 phone">
+        <h3>Q6 · What can you do with a summary on the phone?</h3>
+        <label class="opt"><input type="radio" name="a" value="Read, copy and share; edit and regenerate on the web" checked><span>Read, copy and share. Edit and regenerate on the web<span class="rec">recommended</span></span><small>As in P10 to P12. The phone stays a capture and reading app.</small></label>
+        <label class="opt"><input type="radio" name="a" value="Full: template, regenerate and edit on the phone"><span>Everything: change the template, regenerate and edit on the phone too</span><small>Same as the web. Editing Markdown on a phone is awkward.</small></label>
+        <label class="opt"><input type="radio" name="a" value="Not on the phone in this feature"><span>Not on the phone in this feature</span><small>Web only for now. The phone needs no changes.</small></label>
+        <textarea name="notes" placeholder="Notes (optional)"></textarea>
+        <button type="submit">Queue answer</button><span class="queued" hidden>Queued ✓</span>
+      </form>
+
+      <form class="q card" id="q-edit" data-lavish-question="Q7 editing and action items">
+        <h3>Q7 · How do you edit a summary, and are action items tasks?</h3>
+        <label class="opt"><input type="radio" name="a" value="One Markdown text; action items are plain text with an owner" checked><span>One Markdown text box. Action items are plain text with an owner<span class="rec">recommended</span></span><small>As in W7. Same text as Copy. Tasks belong in the tool you already use.</small></label>
+        <label class="opt"><input type="radio" name="a" value="Markdown, and action items can be ticked off on the page"><span>Markdown, and action items can be ticked off on the page</span><small>Ticking isn't a hand edit. Needs a done state per item that survives regenerating.</small></label>
+        <label class="opt"><input type="radio" name="a" value="A form per section"><span>A form per section (add, remove, reorder, set owner)</span><small>Tidier for people who don't know Markdown. Much more to build.</small></label>
+        <textarea name="notes" placeholder="Notes (optional)"></textarea>
+        <button type="submit">Queue answer</button><span class="queued" hidden>Queued ✓</span>
+      </form>
+
+      <form class="q card" id="q-lang" data-lavish-question="Q8 language">
+        <h3>Q8 · What language is the summary in?</h3>
+        <label class="opt"><input type="radio" name="a" value="Same as the transcript" checked><span>The same language as the transcript<span class="rec">recommended</span></span><small>No setting needed. Small models write best in the language they were given.</small></label>
+        <label class="opt"><input type="radio" name="a" value="A language each person sets"><span>A language each person sets</span><small>Thai meeting, English summary. Small models translate less reliably.</small></label>
+        <label class="opt"><input type="radio" name="a" value="One language for the server"><span>One language for the whole server</span><small>Simple for a team that works in one language.</small></label>
+        <textarea name="notes" placeholder="Notes (optional)"></textarea>
+        <button type="submit">Queue answer</button><span class="queued" hidden>Queued ✓</span>
+      </form>
+
+      <form class="q card" id="q-ts" data-lavish-question="Q9 timestamps">
+        <h3>Q9 · Do points link back to the moment they came from?</h3>
+        <label class="opt"><input type="radio" name="a" value="Yes, every point, decision and action item has a time" checked><span>Yes: every point, decision and action item has a time<span class="rec">recommended</span></span><small>Lets you check the model against what was said. Times that don't match a segment are dropped.</small></label>
+        <label class="opt"><input type="radio" name="a" value="Only action items and decisions"><span>Only decisions and action items</span><small>Fewer times to get wrong.</small></label>
+        <label class="opt"><input type="radio" name="a" value="No timestamps"><span>No times</span><small>A simpler prompt. Small models do a little better without them.</small></label>
+        <textarea name="notes" placeholder="Notes (optional)"></textarea>
+        <button type="submit">Queue answer</button><span class="queued" hidden>Queued ✓</span>
+      </form>
+
+      <form class="q card" id="q-send" data-lavish-question="Q10 what is sent">
+        <h3>Q10 · What is sent to the model?</h3>
+        <p class="ctxl">Whatever the answer, Settings says it in plain words (W12, W13).</p>
+        <label class="opt"><input type="radio" name="a" value="Transcript text with segment times, and the title. Never audio." checked><span>The transcript text with its segment times, and the title. Never audio<span class="rec">recommended</span></span><small>Times are needed for Q9. The title helps the model with context.</small></label>
+        <label class="opt"><input type="radio" name="a" value="Transcript text only"><span>The transcript text only</span><small>The least that works. No time links, and titles stay private.</small></label>
+        <label class="opt"><input type="radio" name="a" value="Also audio to models that accept it"><span>Also the audio, to models that accept it</span><small>Better on unclear speech. Far more data leaves the server, and few endpoints take audio.</small></label>
+        <textarea name="notes" placeholder="Notes (optional)"></textarea>
+        <button type="submit">Queue answer</button><span class="queued" hidden>Queued ✓</span>
+      </form>
+
+      <form class="q card" id="q-env" data-lavish-question="Q11 where the endpoint is set">
+        <h3>Q11 · Where is the endpoint set?</h3>
+        <label class="opt"><input type="radio" name="a" value="Settings by an admin; env vars win and lock the fields" checked><span>In Settings by an admin. Environment variables, if set, win and lock the fields<span class="rec">recommended</span></span><small>Easy for a home server, and scriptable for Docker and Kubernetes (S20).</small></label>
+        <label class="opt"><input type="radio" name="a" value="Environment variables only, read-only in Settings"><span>Environment variables only, shown read-only in Settings</span><small>No secret in the database. Changing the model means a restart.</small></label>
+        <label class="opt"><input type="radio" name="a" value="Settings only"><span>Settings only</span><small>One place to look. Harder to deploy from config.</small></label>
+        <textarea name="notes" placeholder="Notes (optional)"></textarea>
+        <button type="submit">Queue answer</button><span class="queued" hidden>Queued ✓</span>
+      </form>
+
+      <form class="q card" id="q-other" data-lavish-question="Q12 other">
+        <h3>Q12 · Anything else for summaries?</h3>
+        <p class="ctxl">For example: suggest a title from the summary for untitled recordings like "Plaud · 28 Nov 14:05" (SCR-2 pointed auto-titles at SCR-3, but SCR-3 doesn't mention them), a fifth built-in template, or a state that's missing.</p>
+        <textarea name="notes" placeholder="Anything else" style="min-height:90px"></textarea>
+        <button type="submit">Queue answer</button><span class="queued" hidden>Queued ✓</span>
+      </form>
+    </div>
+
+    <div class="sendall" style="margin-top:16px">
+      <button type="button" id="queueAll">Queue all answers</button>
+      <button type="button" class="alt" id="copyAll">Copy all answers as text</button>
+      <span data-lavish-copy-all-status role="status" aria-live="polite" class="sm muted"></span>
+    </div>
+  </section>
+</main>
+
+<script>
+// theme (also honours #dark in the URL, for screenshots)
+function setTheme(dark) {
+  document.body.classList.toggle('dark', dark);
+  for (const r of document.querySelectorAll('input[name=theme]')) r.checked = (r.value === 'dark') === dark;
+}
+for (const r of document.querySelectorAll('input[name=theme]')) {
+  r.addEventListener('change', () => setTheme(r.value === 'dark' && r.checked));
+}
+if (location.hash === '#dark') setTheme(true);
+
+// W6: transcript window + summary time links that seek
+const lines6 = [
+  ['00:00:06', "Morning. Short one today, I've got a hard stop at half ten."],
+  ['00:00:14', "Three things: the Android beta, the import bug, and support cover next week."],
+  ['00:04:05', "So where are we with the Android build?"],
+  ['00:04:12', "It's ready apart from the import bug. Everything else passed on the test phones."],
+  ['00:04:24', "How many testers have signed up?"],
+  ['00:04:29', "Twenty-three, from the newsletter. I'd start with twenty."],
+  ['00:09:22', "Okay, the import bug. Marco, what did you find?"],
+  ['00:09:30', "WhatsApp renames the file every time you share it, so we see a new file each time."],
+  ['00:09:44', "And we match on the file name, so it gets imported again."],
+  ['00:10:48', "Can we match on the audio instead?"],
+  ['00:10:55', "Yes. Hash the audio and match on that. The name can change all it likes."],
+  ['00:11:09', "How long would that take?"],
+  ['00:11:20', "I'll fix it tomorrow and add a test with a renamed file. Should be done by Thursday."],
+  ['00:11:34', "Great. Then nothing blocks Android."],
+  ['00:12:10', "So do we ship on Monday?"],
+  ['00:12:18', "Let's do it. Android beta to twenty testers on Monday the eighth."],
+  ['00:14:55', "iOS. Priya, what did Apple say?"],
+  ['00:15:02', "They flagged the microphone text. It says we need the mic, not why."],
+  ['00:15:15', "That's the prompt we moved anyway."],
+  ['00:16:38', "I don't want to rush the resubmit. Can iOS go a week later?"],
+  ['00:16:45', "Fine by me. iOS the week after Android."],
+  ['00:16:58', "I'll rewrite the microphone text today and resubmit to Apple."],
+  ['00:21:31', "Support. How bad is it?"],
+  ['00:21:40', "Tickets doubled since the newsletter. Most of them are about the server address."],
+  ['00:21:55', "That's the QR code fix, it's already in."],
+  ['00:23:58', "Someone needs to write the welcome email for testers."],
+  ['00:24:05', "Yes, something short with the server address and how to send feedback."],
+  ['00:24:14', "Let's come back to who."],
+  ['00:27:20', "Dana's away Wednesday to Friday. Who's on support?"],
+  ['00:27:31', "I'll cover it, Wednesday to Friday."],
+  ['00:27:40', "Thanks Tom. Anything else? No? Done, then."],
+];
+const total6 = 31*60+55;
+const toSec = t => t.split(':').reduce((a, b) => a*60 + +b, 0);
+const fmt = s => [Math.floor(s/3600), Math.floor(s/60)%60, s%60].map(n => String(n).padStart(2,'0')).join(':');
+
+function drawWave(svg, frac) {
+  let out = '';
+  for (let x = 0; x < 600; x += 4) {
+    const h = 6 + Math.abs(Math.sin(x*0.07) * Math.cos(x*0.013) * 26) + (x % 12 === 0 ? 4 : 0);
+    out += `<rect x="${x}" y="${20 - h/2}" width="2.4" height="${h}" rx="1.2" fill="${x < frac*600 ? 'var(--ink)' : 'var(--edge-strong)'}"/>`;
+  }
+  svg.innerHTML = out;
+}
+
+const wtx6 = document.getElementById('wtx6'), tm6 = document.getElementById('tm6'), wf6 = document.getElementById('wf6');
+function seek6(sec) {
+  let idx = 0;
+  lines6.forEach(([t], i) => { if (toSec(t) <= sec) idx = i; });
+  const from = Math.max(0, Math.min(idx - 3, lines6.length - 8));
+  wtx6.querySelectorAll('.wseg-l, .gap').forEach(el => el.remove());
+  if (from > 0) {
+    const g = document.createElement('div');
+    g.className = 'gap'; g.style.cssText = 'font-size:12px;color:var(--ink-faint);padding:2px 10px';
+    g.textContent = `… ${from} earlier lines`;
+    wtx6.appendChild(g);
+  }
+  lines6.slice(from, from + 8).forEach(([t, text], k) => {
+    const i = from + k;
+    const d = document.createElement('div');
+    d.className = 'wseg-l' + (i === idx ? ' cur' : '');
+    d.setAttribute('role', 'button'); d.tabIndex = 0;
+    d.innerHTML = `<span class="ts">${t}</span><span></span>`;
+    d.lastChild.textContent = text;
+    d.addEventListener('click', () => seek6(toSec(t)));
+    wtx6.appendChild(d);
+  });
+  const s = toSec(lines6[idx][0]);
+  tm6.textContent = fmt(s) + ' / ' + fmt(total6);
+  drawWave(wf6, s / total6);
+  document.querySelectorAll('#sum6 .at').forEach(a => a.classList.toggle('on', +a.dataset.t === s));
+}
+document.querySelectorAll('#sum6 .at').forEach(a => a.addEventListener('click', e => { e.preventDefault(); seek6(+a.dataset.t); }));
+seek6(680);
+
+// questions
+function answerOf(form) {
+  const fd = new FormData(form);
+  return { choice: fd.get('a'), notes: (fd.get('notes') || '').trim() };
+}
+function queueForm(form) {
+  const key = form.getAttribute('data-lavish-question');
+  const title = form.querySelector('h3').textContent;
+  const { choice, notes } = answerOf(form);
+  if (!choice && !notes) return false;
+  const text = `${title} → ${choice || '(no pick)'}${notes ? ' | notes: ' + notes : ''}`;
+  if (window.lavish?.queuePrompt) {
+    window.lavish.queuePrompt(`SCR-3 mockups. ${text}`, { tag: 'choice', text, element: form, queueKey: key, data: { question: key, answer: choice || null, notes } });
+  }
+  const q = form.querySelector('.queued'); if (q) q.hidden = false;
+  return true;
+}
+for (const f of document.querySelectorAll('form.q')) {
+  f.addEventListener('submit', e => { e.preventDefault(); queueForm(f); });
+  f.addEventListener('change', () => { const q = f.querySelector('.queued'); if (q) q.hidden = true; });
+}
+document.getElementById('queueAll').addEventListener('click', () => {
+  document.querySelectorAll('form.q').forEach(queueForm);
+});
+document.getElementById('copyAll').addEventListener('click', async (e) => {
+  const out = [...document.querySelectorAll('form.q')].map(f => {
+    const { choice, notes } = answerOf(f);
+    return `${f.querySelector('h3').textContent}\n  ${choice || '(no pick)'}${notes ? '\n  notes: ' + notes : ''}`;
+  }).join('\n');
+  const status = e.target.parentElement.querySelector('[data-lavish-copy-all-status]');
+  try { await navigator.clipboard.writeText(out); status.textContent = 'Copied. Paste it into the chat.'; }
+  catch { status.textContent = 'Copy failed; select the text manually.'; }
+});
+</script>
+</body>
+</html>

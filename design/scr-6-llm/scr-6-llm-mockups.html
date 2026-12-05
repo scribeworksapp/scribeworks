@@ -1,0 +1,1348 @@
+<!doctype html>
+<html lang="en" data-lavish-annotate="on">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ScribeWorks · SCR-6 LLM providers mockups</title>
+<style>
+*, *::before, *::after { box-sizing: border-box; }
+:where(.grid, .row, .phones, .webs, .qs, .flex) > * { min-width: 0; }
+:where(p, h1, h2, h3, li, td, th, label) { overflow-wrap: anywhere; }
+
+/* ---------- review chrome (neutral, not the product) ---------- */
+html { background: #f3f3f1; }
+body { margin: 0; font: 14px/1.5 Inter, system-ui, sans-serif; color: #1c1c1a; }
+main { max-width: 1440px; margin: 0 auto; padding: 28px 24px 120px; display: grid; gap: 44px; }
+h1 { margin: 0; font-size: 26px; font-weight: 700; letter-spacing: -0.01em; }
+h2 { margin: 0 0 4px; font-size: 19px; font-weight: 650; }
+h3 { margin: 0; font-size: 15px; font-weight: 650; }
+p { margin: 0; }
+.muted { color: #5f5f5a; } .sm { font-size: 12.5px; }
+code { font: 12px ui-monospace, SFMono-Regular, monospace; background: #e7e7e3; padding: 1px 5px; border-radius: 4px; }
+.card { background: #fff; border: 1px solid #e0e0db; border-radius: 12px; padding: 18px; }
+.lead { display: grid; gap: 10px; max-width: 900px; }
+.lead ul { margin: 0; padding-left: 18px; display: grid; gap: 3px; }
+.controls { position: sticky; top: 0; z-index: 20; background: rgba(243,243,241,.94); backdrop-filter: blur(6px); border-bottom: 1px solid #e0e0db; margin: 0 -24px; padding: 10px 24px; display: flex; gap: 18px; flex-wrap: wrap; align-items: center; }
+.seg { display: inline-flex; border: 1px solid #d4d4ce; border-radius: 9px; overflow: hidden; background: #fff; }
+.seg label { display: inline-flex; align-items: center; gap: 6px; padding: 6px 11px; font-size: 13px; cursor: pointer; border-right: 1px solid #e6e6e1; }
+.seg label:last-child { border-right: 0; }
+.seg input { position: absolute; opacity: 0; pointer-events: none; }
+.seg label:has(input:checked) { background: #1c1c1a; color: #fff; }
+.ctl { display: flex; gap: 8px; align-items: center; }
+.ctl > span { font-size: 12px; color: #5f5f5a; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
+.jump { display: flex; gap: 12px; font-size: 13px; flex-wrap: wrap; }
+.jump a { color: #3a3a36; text-decoration: none; border-bottom: 1px dotted #9a9a94; }
+.sec-hd { display: grid; gap: 4px; margin-bottom: 16px; max-width: 900px; }
+.qref { display: inline-block; font: 600 11px Inter, sans-serif; background: #1c1c1a; color: #fff; border-radius: 999px; padding: 1px 7px; margin-left: 4px; vertical-align: 1px; text-decoration: none; }
+.cap { display: grid; gap: 3px; max-width: 360px; }
+.cap h3 { font-size: 14px; }
+.cap p { font-size: 12.5px; color: #5f5f5a; }
+
+/* ---------- product tokens (design/brand/tokens.css, SCR-13) ---------- */
+.app {
+  --ground: #faf7f2; --panel: #ffffff; --edge: #e8e1d6; --edge-strong: #d6ccbe;
+  --ink: #1d1a17; --ink-dim: #2f2a26; --ink-muted: #6b635a; --ink-faint: #756d64;
+  --signal: #c8401e; --signal-ink: #ffffff; --signal-text: #b23517; --signal-soft: #fbe7df;
+  --danger: #a3123a; --danger-soft: #fbe4ea; --ok: #18794e; --ok-soft: #e3f4ea;
+  --info: #2f5d8a; --info-soft: #e4edf6; --wait: #8a6100; --wait-soft: #f8efd6;
+  font: 14px/1.45 ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  background: var(--ground); color: var(--ink-dim);
+}
+body.dark .app {
+  --ground: #151210; --panel: #1e1a17; --edge: #2f2925; --edge-strong: #3d3530;
+  --ink: #f3eee7; --ink-dim: #e2dbd2; --ink-muted: #a89f95; --ink-faint: #968d83;
+  --signal: #f0643f; --signal-ink: #1a0d08; --signal-text: #f47a58; --signal-soft: #3a211a;
+  --danger: #ff7a98; --danger-soft: #3d1a24; --ok: #4cc38a; --ok-soft: #15302a;
+  --info: #8bb8e8; --info-soft: #1b2733; --wait: #e0b24f; --wait-soft: #2f2715;
+  color-scheme: dark;
+}
+.app .lt { display: inline; } .app .dk { display: none; }
+body.dark .app .lt { display: none; } body.dark .app .dk { display: inline; }
+.app .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-variant-numeric: tabular-nums; }
+.app .num { font-variant-numeric: tabular-nums; }
+.app svg.i { width: 18px; height: 18px; flex: none; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.app svg.i.s { width: 14px; height: 14px; }
+.app svg.i.l { width: 22px; height: 22px; }
+
+/* pills */
+.pill { display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; font-weight: 600; padding: 2px 8px; border-radius: 999px; white-space: nowrap; line-height: 1.5; }
+.p-ok { background: var(--ok-soft); color: var(--ok); }
+.p-run { background: var(--info-soft); color: var(--info); }
+.p-wait { background: var(--wait-soft); color: var(--wait); }
+.p-bad { background: var(--danger-soft); color: var(--danger); }
+.p-dev { background: transparent; color: var(--ink-muted); border: 1px solid var(--edge-strong); }
+.p-rec { background: var(--signal-soft); color: var(--signal-text); }
+.src { display: inline-flex; align-items: center; gap: 5px; color: var(--ink-muted); white-space: nowrap; }
+.bar { height: 4px; border-radius: 4px; background: var(--edge); overflow: hidden; }
+.bar > i { display: block; height: 100%; background: var(--info); border-radius: 4px; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; border-radius: 10px; padding: 9px 14px; font: 600 14px/1.2 inherit; font-family: inherit; border: 1px solid transparent; white-space: nowrap; }
+.btn-p { background: var(--signal); color: var(--signal-ink); }
+.btn-g { background: transparent; color: var(--ink-muted); border-color: var(--edge-strong); }
+.btn-d { background: transparent; color: var(--danger); border-color: var(--danger); }
+.btn-sm { padding: 5px 10px; font-size: 12.5px; border-radius: 8px; }
+.lnk { color: var(--signal-text); font-weight: 600; }
+.tog { width: 38px; height: 22px; border-radius: 999px; background: var(--edge-strong); position: relative; flex: none; }
+.tog::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: var(--panel); box-shadow: 0 1px 2px rgba(0,0,0,.25); }
+.tog.on { background: var(--ok); } .tog.on::after { left: 19px; }
+
+/* ---------- phone frame ---------- */
+.phones { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 30px 22px; }
+.ph-wrap { display: grid; gap: 10px; justify-items: center; align-content: start; }
+.ph-wrap .cap { justify-self: stretch; }
+.phone { width: 340px; height: 712px; border-radius: 38px; border: 9px solid #121212; background: #121212; box-shadow: 0 10px 30px rgba(0,0,0,.14); overflow: hidden; position: relative; }
+.phone .app { height: 100%; border-radius: 29px; overflow: hidden; display: flex; flex-direction: column; }
+.sb { height: 30px; flex: none; display: flex; justify-content: space-between; align-items: center; padding: 0 22px; font-size: 12px; font-weight: 600; color: var(--ink); }
+.sb b { width: 70px; height: 18px; border-radius: 10px; background: #121212; }
+.ab { flex: none; display: flex; align-items: center; gap: 10px; padding: 6px 16px 10px; }
+.ab h1 { font-size: 22px; font-weight: 700; color: var(--ink); margin: 0; flex: 1; letter-spacing: -0.01em; }
+.ab .ico { color: var(--ink-muted); display: inline-flex; padding: 4px; }
+.ab.back h1 { font-size: 17px; font-weight: 650; }
+.body { flex: 1; overflow: hidden; padding: 0 16px 12px; display: flex; flex-direction: column; gap: 10px; }
+.tb { flex: none; display: grid; grid-template-columns: repeat(3, 1fr); border-top: 1px solid var(--edge); background: var(--panel); padding: 7px 0 16px; }
+.tb span { display: grid; justify-items: center; gap: 2px; font-size: 10.5px; color: var(--ink-faint); font-weight: 600; }
+.tb span.on { color: var(--ink); }
+.chips { display: flex; gap: 6px; overflow: hidden; flex: none; }
+.chip { font-size: 12.5px; font-weight: 600; padding: 5px 11px; border-radius: 999px; border: 1px solid var(--edge-strong); color: var(--ink-muted); white-space: nowrap; display: inline-flex; gap: 5px; align-items: center; }
+.chip.on { background: var(--ink); color: var(--ground); border-color: var(--ink); }
+.chip i { font-style: normal; opacity: .7; font-weight: 500; }
+.dev { flex: none; background: var(--panel); border: 1px solid var(--edge); border-radius: 12px; padding: 10px 12px; display: grid; grid-template-columns: auto minmax(0,1fr) auto; gap: 4px 10px; align-items: center; }
+.dev .di { width: 34px; height: 34px; border-radius: 9px; background: var(--ground); border: 1px solid var(--edge); display: grid; place-items: center; color: var(--ink-muted); grid-row: span 2; }
+.dev b { color: var(--ink); font-size: 13.5px; }
+.dev .sm2 { font-size: 12px; color: var(--ink-muted); }
+.dev .bar { grid-column: 2 / 4; }
+.list { background: var(--panel); border: 1px solid var(--edge); border-radius: 12px; overflow: hidden; flex: none; }
+.row { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 3px 10px; padding: 9px 12px; border-top: 1px solid var(--edge); align-items: center; }
+.row:first-child { border-top: 0; }
+.row .t { color: var(--ink); font-weight: 600; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.row .m { font-size: 12px; color: var(--ink-muted); display: flex; gap: 6px; align-items: center; white-space: nowrap; overflow: hidden; }
+.row .m .dotsep::before { content: "·"; margin-right: 6px; }
+.row .bar { grid-column: 1 / 3; margin-top: 2px; }
+.row.sel { background: var(--signal-soft); }
+.fab { position: absolute; right: 18px; bottom: 78px; display: flex; gap: 10px; align-items: center; }
+.fab .rec { width: 62px; height: 62px; border-radius: 50%; background: var(--signal); color: var(--signal-ink); display: grid; place-items: center; box-shadow: 0 6px 16px rgba(200,64,30,.35); }
+.fab .rec span { width: 20px; height: 20px; border-radius: 50%; background: var(--signal-ink); }
+.fab .imp { height: 42px; border-radius: 21px; padding: 0 14px; background: var(--panel); border: 1px solid var(--edge-strong); color: var(--ink-dim); display: inline-flex; align-items: center; gap: 6px; font-weight: 600; font-size: 13px; box-shadow: 0 3px 10px rgba(0,0,0,.08); }
+.grp { font-size: 11.5px; font-weight: 700; color: var(--ink-faint); text-transform: uppercase; letter-spacing: .05em; margin: 4px 2px -4px; flex: none; }
+.set { background: var(--panel); border: 1px solid var(--edge); border-radius: 12px; overflow: hidden; flex: none; }
+.set > div { display: grid; grid-template-columns: auto minmax(0,1fr) auto; gap: 1px 12px; align-items: center; padding: 10px 12px; border-top: 1px solid var(--edge); }
+.set > div:first-child { border-top: 0; }
+.set .k { color: var(--ink); font-weight: 600; font-size: 14px; }
+.set .v { font-size: 12px; color: var(--ink-muted); grid-column: 2; }
+.set .ic { color: var(--ink-muted); grid-row: span 2; display: inline-flex; }
+.set .r { grid-row: span 2; grid-column: 3; color: var(--ink-faint); display: inline-flex; align-items: center; gap: 4px; font-size: 13px; }
+.set > div.noic { grid-template-columns: minmax(0,1fr) auto; }
+.set > div.noic .v { grid-column: 1; }
+.set > div.noic .r { grid-column: 2; }
+.set > div.off { opacity: .55; }
+.note { font-size: 12px; color: var(--ink-muted); padding: 0 2px; flex: none; }
+.warn { flex: none; border-radius: 12px; padding: 10px 12px; background: var(--danger-soft); color: var(--danger); font-size: 12.5px; display: grid; grid-template-columns: auto minmax(0,1fr); gap: 2px 8px; }
+.warn b { font-size: 13px; }
+.okbox { flex: none; border-radius: 12px; padding: 10px 12px; background: var(--ok-soft); color: var(--ok); font-size: 12.5px; display: grid; grid-template-columns: auto minmax(0,1fr); gap: 2px 8px; }
+.okbox b { font-size: 13px; }
+.steps { display: grid; gap: 0; flex: none; }
+.step { display: grid; grid-template-columns: 26px minmax(0,1fr); gap: 2px 10px; padding-bottom: 12px; position: relative; }
+.step .n { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 700; border: 1.5px solid var(--edge-strong); color: var(--ink-muted); background: var(--ground); position: relative; z-index: 1; }
+.step.done .n { background: var(--ok); border-color: var(--ok); color: var(--panel); }
+.step.cur .n { border-color: var(--ink); color: var(--ink); }
+.step::before { content: ""; position: absolute; left: 12px; top: 24px; bottom: 0; border-left: 1.5px solid var(--edge-strong); }
+.step:last-child::before { display: none; }
+.step .h { color: var(--ink); font-weight: 650; font-size: 14px; padding-top: 2px; }
+.step .d { grid-column: 2; font-size: 12.5px; color: var(--ink-muted); display: grid; gap: 8px; }
+.field { background: var(--panel); border: 1px solid var(--edge-strong); border-radius: 10px; padding: 10px 12px; color: var(--ink); font-size: 14px; display: flex; gap: 8px; align-items: center; }
+.field.ph { color: var(--ink-faint); }
+.label { font-size: 12px; font-weight: 600; color: var(--ink-muted); margin-bottom: -4px; }
+
+/* recording screen */
+.recbody { flex: 1; display: grid; grid-template-rows: auto auto 1fr auto auto; gap: 14px; padding: 6px 20px 22px; text-align: center; }
+.recstate { display: inline-flex; gap: 7px; align-items: center; justify-content: center; color: var(--signal-text); font-weight: 700; font-size: 13px; text-transform: uppercase; letter-spacing: .06em; }
+.recstate i { width: 10px; height: 10px; border-radius: 50%; background: var(--signal); animation: blink 1.2s infinite; }
+@keyframes blink { 50% { opacity: .25; } }
+.timer { font-size: 54px; font-weight: 300; color: var(--ink); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.wave { align-self: center; }
+.recctl { display: flex; justify-content: center; align-items: center; gap: 34px; }
+.recctl .stop { width: 76px; height: 76px; border-radius: 50%; background: var(--signal); display: grid; place-items: center; }
+.recctl .stop span { width: 26px; height: 26px; border-radius: 6px; background: var(--signal-ink); }
+.recctl .side { width: 52px; height: 52px; border-radius: 50%; border: 1px solid var(--edge-strong); display: grid; place-items: center; color: var(--ink-muted); }
+.recctl small { display: block; font-size: 11px; color: var(--ink-muted); margin-top: 4px; }
+
+/* phone detail */
+.player { flex: none; background: var(--panel); border: 1px solid var(--edge); border-radius: 12px; padding: 10px 12px; display: grid; grid-template-columns: auto minmax(0,1fr); gap: 4px 12px; align-items: center; }
+.player .pb { width: 38px; height: 38px; border-radius: 50%; background: var(--ink); color: var(--ground); display: grid; place-items: center; grid-row: span 2; }
+.scrub { height: 4px; border-radius: 4px; background: var(--edge); position: relative; }
+.scrub i { position: absolute; left: 0; top: 0; bottom: 0; width: 28%; background: var(--ink); border-radius: 4px; }
+.scrub b { position: absolute; left: 28%; top: 50%; width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 50%; background: var(--ink); }
+.ptime { display: flex; justify-content: space-between; font-size: 11.5px; color: var(--ink-muted); font-variant-numeric: tabular-nums; }
+.tx { flex: 1; overflow: hidden; display: grid; align-content: start; gap: 1px; }
+.seg-l { display: grid; grid-template-columns: 52px minmax(0,1fr); gap: 8px; padding: 6px 8px; border-radius: 8px; font-size: 14px; color: var(--ink-dim); }
+.seg-l .ts { font-size: 11.5px; color: var(--ink-faint); padding-top: 2px; font-family: ui-monospace, SFMono-Regular, monospace; }
+.seg-l.cur { background: var(--signal-soft); color: var(--ink); }
+.seg-l.cur .ts { color: var(--signal-text); font-weight: 600; }
+
+/* ---------- web frame ---------- */
+.webs { display: grid; gap: 34px; }
+.web-wrap { display: grid; gap: 10px; }
+.browser { border-radius: 12px; overflow: hidden; border: 1px solid #cfcfc9; box-shadow: 0 10px 30px rgba(0,0,0,.10); background: #e9e9e5; }
+.bchrome { display: flex; align-items: center; gap: 12px; padding: 8px 12px; background: #e9e9e5; border-bottom: 1px solid #d6d6d0; }
+.bchrome .dots { display: flex; gap: 6px; } .bchrome .dots i { width: 11px; height: 11px; border-radius: 50%; background: #c9c9c3; display: block; }
+.bchrome .url { flex: 1; max-width: 560px; background: #fff; border-radius: 7px; padding: 4px 12px; font-size: 12px; color: #5f5f5a; font-family: ui-monospace, monospace; }
+body.dark .browser, body.dark .bchrome { background: #2a2a28; border-color: #3a3a37; }
+body.dark .bchrome .url { background: #1b1b1a; color: #a8a8a2; }
+.browser .app { height: 760px; overflow: hidden; display: flex; flex-direction: column; }
+.browser .app.short { height: 600px; }
+.wh { flex: none; border-bottom: 1px solid var(--edge); background: var(--panel); }
+.wh .in { max-width: 1240px; margin: 0 auto; display: flex; align-items: center; gap: 26px; padding: 10px 24px; }
+.wh img { height: 24px; width: auto; }
+.wh nav { display: flex; gap: 4px; flex: 1; }
+.wh nav span { font-size: 13.5px; font-weight: 600; color: var(--ink-muted); padding: 6px 10px; border-radius: 8px; }
+.wh nav span.on { color: var(--ink); background: var(--ground); }
+.wh .who { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--ink-muted); }
+.av { width: 28px; height: 28px; border-radius: 50%; background: var(--signal-soft); color: var(--signal-text); display: grid; place-items: center; font-size: 12px; font-weight: 700; }
+.wm { flex: 1; overflow: hidden; }
+.wm .in { max-width: 1240px; margin: 0 auto; padding: 22px 24px; display: grid; gap: 14px; }
+.ptitle { display: flex; align-items: baseline; gap: 12px; }
+.ptitle h2 { font-size: 24px; font-weight: 700; color: var(--ink); margin: 0; letter-spacing: -0.01em; }
+.ptitle span { color: var(--ink-faint); font-size: 13px; }
+.toolbar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.search { display: flex; align-items: center; gap: 8px; background: var(--panel); border: 1px solid var(--edge-strong); border-radius: 9px; padding: 6px 10px; width: 300px; color: var(--ink-faint); font-size: 13.5px; }
+.wseg { display: inline-flex; border: 1px solid var(--edge-strong); border-radius: 9px; overflow: hidden; background: var(--panel); }
+.wseg span { font-size: 12.5px; font-weight: 600; padding: 6px 11px; color: var(--ink-muted); border-right: 1px solid var(--edge); display: inline-flex; gap: 6px; align-items: center; white-space: nowrap; }
+.wseg span:last-child { border-right: 0; }
+.wseg span.on { background: var(--ink); color: var(--ground); }
+.wseg span i { font-style: normal; opacity: .65; font-weight: 500; }
+.tbl { background: var(--panel); border: 1px solid var(--edge); border-radius: 10px; overflow: hidden; }
+.tbl table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.tbl th { text-align: left; font-size: 11.5px; font-weight: 600; color: var(--ink-faint); text-transform: uppercase; letter-spacing: .04em; padding: 8px 12px; border-bottom: 1px solid var(--edge); background: var(--ground); white-space: nowrap; }
+.tbl td { padding: 0 12px; height: 34px; border-top: 1px solid var(--edge); color: var(--ink-dim); white-space: nowrap; }
+.tbl tr:first-child td { border-top: 0; }
+.tbl td.tt { color: var(--ink); font-weight: 600; max-width: 420px; overflow: hidden; text-overflow: ellipsis; }
+.tbl td.tt.def { color: var(--ink-muted); font-weight: 500; font-style: italic; }
+.tbl td.r, .tbl th.r { text-align: right; }
+.tbl tr.hover td { background: var(--ground); }
+.tbl td .mono { font-size: 12.5px; }
+.tfoot { display: flex; justify-content: space-between; font-size: 12.5px; color: var(--ink-faint); }
+
+/* web recording page */
+.crumb { font-size: 13px; color: var(--ink-muted); display: flex; gap: 6px; align-items: center; }
+.crumb .lnk { font-weight: 600; }
+.rhead { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 6px 20px; align-items: start; }
+.rhead h2 { font-size: 24px; font-weight: 700; color: var(--ink); margin: 0; letter-spacing: -0.01em; display: flex; gap: 8px; align-items: center; }
+.rhead h2 svg { color: var(--ink-faint); }
+.rmeta { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; font-size: 13px; color: var(--ink-muted); }
+.ractions { display: flex; gap: 8px; grid-row: span 2; }
+.wplayer { position: relative; background: var(--panel); border: 1px solid var(--edge); border-radius: 12px; padding: 10px 14px; display: grid; grid-template-columns: auto auto minmax(0,1fr) auto auto; gap: 14px; align-items: center; }
+.wplayer .pb { width: 38px; height: 38px; border-radius: 50%; background: var(--ink); color: var(--ground); display: grid; place-items: center; }
+.wplayer .skip { color: var(--ink-muted); display: inline-flex; }
+.wplayer .tm { font-size: 12.5px; color: var(--ink-muted); font-variant-numeric: tabular-nums; font-family: ui-monospace, monospace; }
+.wplayer .spd { font-size: 12px; font-weight: 700; color: var(--ink-muted); border: 1px solid var(--edge-strong); border-radius: 6px; padding: 2px 7px; }
+.wform { display: block; width: 100%; height: 40px; }
+.rgrid { display: grid; grid-template-columns: minmax(0,1fr) 290px; gap: 18px; align-items: start; }
+.wtx { background: var(--panel); border: 1px solid var(--edge); border-radius: 12px; padding: 8px; display: grid; gap: 1px; }
+.wtx .tsrch { display: flex; justify-content: space-between; align-items: center; padding: 4px 8px 8px; border-bottom: 1px solid var(--edge); margin-bottom: 4px; font-size: 12.5px; color: var(--ink-faint); }
+.wtx .tsrch .search { width: 240px; padding: 4px 9px; font-size: 12.5px; }
+.wseg-l { display: grid; grid-template-columns: 76px minmax(0,1fr); gap: 10px; padding: 6px 10px; border-radius: 8px; font-size: 14.5px; line-height: 1.55; color: var(--ink-dim); cursor: pointer; }
+.wseg-l:hover { background: var(--ground); }
+.wseg-l .ts { font-size: 12px; color: var(--ink-faint); padding-top: 3px; font-family: ui-monospace, SFMono-Regular, monospace; }
+.wseg-l:hover .ts { color: var(--signal-text); text-decoration: underline; }
+.wseg-l.cur { background: var(--signal-soft); color: var(--ink); }
+.wseg-l.cur .ts { color: var(--signal-text); font-weight: 600; }
+.side { display: grid; gap: 12px; }
+.dl { background: var(--panel); border: 1px solid var(--edge); border-radius: 12px; padding: 12px 14px; display: grid; gap: 7px; }
+.dl h4 { margin: 0 0 2px; font-size: 11.5px; text-transform: uppercase; letter-spacing: .05em; color: var(--ink-faint); font-weight: 700; }
+.dl div { display: grid; grid-template-columns: 96px minmax(0,1fr); gap: 8px; font-size: 12.5px; }
+.dl div span:first-child { color: var(--ink-faint); }
+.dl div span:last-child { color: var(--ink-dim); }
+.dl .mono { font-size: 12px; }
+
+/* web sign-in / empty */
+.center { flex: 1; display: grid; place-items: center; padding: 24px; }
+.signin { width: 380px; background: var(--panel); border: 1px solid var(--edge); border-radius: 16px; padding: 30px 28px; display: grid; gap: 16px; justify-items: center; text-align: center; }
+.signin img.lock { height: 30px; width: auto; }
+.signin p { color: var(--ink-muted); font-size: 13.5px; }
+.signin .btn { width: 100%; padding: 11px 14px; }
+.gdot { width: 18px; height: 18px; border-radius: 50%; background: conic-gradient(#ea4335 0 25%, #fbbc05 0 50%, #34a853 0 75%, #4285f4 0); display: inline-block; }
+.empty { width: 640px; display: grid; grid-template-columns: minmax(0,1fr) 170px; gap: 26px; background: var(--panel); border: 1px solid var(--edge); border-radius: 16px; padding: 28px; }
+.empty h3 { color: var(--ink); font-size: 19px; margin: 0 0 6px; }
+.empty ol { margin: 10px 0 0; padding-left: 20px; display: grid; gap: 7px; color: var(--ink-dim); font-size: 13.5px; }
+.qr { width: 170px; height: 170px; border-radius: 10px; border: 1px solid var(--edge); background: #fff; padding: 10px; }
+.storebtns { display: flex; gap: 8px; margin-top: 14px; }
+
+/* web settings */
+.sgrid { display: grid; grid-template-columns: 200px minmax(0,1fr); gap: 24px; }
+.snav { display: grid; gap: 2px; align-content: start; }
+.snav span { font-size: 13.5px; font-weight: 600; color: var(--ink-muted); padding: 7px 10px; border-radius: 8px; }
+.snav span.on { color: var(--ink); background: var(--panel); border: 1px solid var(--edge); }
+.spanel { background: var(--panel); border: 1px solid var(--edge); border-radius: 12px; padding: 16px 18px; display: grid; gap: 10px; }
+.spanel h3 { color: var(--ink); font-size: 15px; margin: 0; }
+.spanel p { font-size: 13px; color: var(--ink-muted); }
+
+/* ---------- pipeline diagram + states ---------- */
+.diag { background: #fff; border: 1px solid #e0e0db; border-radius: 12px; padding: 18px; }
+.diag svg { width: 100%; height: auto; display: block; }
+body.dark .diag { background: #151210; border-color: #2f2925; }
+.states { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 10px; }
+.st { background: var(--panel); border: 1px solid var(--edge); border-radius: 10px; padding: 10px 12px; display: grid; gap: 4px; font-size: 12.5px; color: var(--ink-muted); }
+.stage { border-radius: 12px; padding: 16px; background: var(--ground); }
+
+/* ---------- questions ---------- */
+.qs { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 430px), 1fr)); gap: 14px; }
+.q { display: grid; gap: 10px; align-content: start; }
+.q .opt { display: grid; grid-template-columns: auto minmax(0,1fr); gap: 2px 9px; padding: 8px 10px; border: 1px solid #e3e3de; border-radius: 9px; cursor: pointer; font-size: 13.5px; }
+.q .opt:has(input:checked) { border-color: #1c1c1a; background: #f7f7f4; }
+.q .opt small { grid-column: 2; color: #5f5f5a; font-size: 12px; }
+.q .rec { font: 600 10.5px Inter, sans-serif; background: #e3f4ea; color: #18794e; padding: 1px 7px; border-radius: 999px; margin-left: 6px; }
+.q textarea { font: 13px Inter, sans-serif; border: 1px solid #d4d4ce; border-radius: 8px; padding: 7px 9px; min-height: 40px; resize: vertical; width: 100%; }
+.q button, .sendall button { justify-self: start; font: 600 13px Inter, sans-serif; border: 1px solid #1c1c1a; background: #1c1c1a; color: #fff; border-radius: 8px; padding: 7px 14px; cursor: pointer; }
+.q .queued { font-size: 12px; color: #18794e; font-weight: 600; }
+.q .ctxl { font-size: 12.5px; color: #5f5f5a; }
+.sendall { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+.sendall button.alt { background: #fff; color: #1c1c1a; }
+.dtab th { text-align: left; font-size: 11.5px; text-transform: uppercase; letter-spacing: .04em; color: #5f5f5a; padding: 9px 14px; background: #f7f7f4; border-bottom: 1px solid #e0e0db; }
+.dtab td { padding: 9px 14px; border-top: 1px solid #eeeeea; vertical-align: top; }
+
+/* ---------- SCR-6 additions ---------- */
+.web-wrap { align-content: start; }
+.st { align-content: start; }
+body.dark .app .qref { background: #e2dbd2; color: #151210; }
+.p-local { background: var(--ok-soft); color: var(--ok); }
+.p-cloud { background: var(--wait-soft); color: var(--wait); }
+.browser .app.tall { height: 1060px; }
+.browser .app.mid { height: 880px; }
+.browser .app.dlgh { height: 770px; }
+.app.rel { position: relative; }
+.scrim { position: absolute; inset: 0; background: rgba(20,16,12,.42); display: grid; place-items: start center; padding-top: 34px; z-index: 5; }
+body.dark .scrim { background: rgba(0,0,0,.6); }
+.dlg { width: min(92%, 820px); background: var(--panel); border: 1px solid var(--edge); border-radius: 14px; padding: 18px 20px; display: grid; gap: 12px; box-shadow: 0 18px 50px rgba(0,0,0,.25); }
+.dlg.wide { width: min(94%, 1040px); }
+.dlg .dh { display: flex; align-items: baseline; gap: 10px; }
+.dlg .dh h3 { margin: 0; color: var(--ink); font-size: 17px; }
+.dlg .dh span { color: var(--ink-muted); font-size: 12.5px; }
+.dlg .dh .x { margin-left: auto; color: var(--ink-faint); font-size: 18px; line-height: 1; }
+.dfoot { display: flex; gap: 8px; justify-content: flex-end; align-items: center; border-top: 1px solid var(--edge); padding-top: 12px; }
+.dfoot .grow { flex: 1; font-size: 12px; color: var(--ink-muted); }
+.types { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 8px; }
+.tcard { border: 1px solid var(--edge-strong); border-radius: 10px; padding: 9px 11px; display: grid; grid-template-columns: auto minmax(0,1fr); gap: 1px 9px; align-items: center; }
+.tcard b { color: var(--ink); font-size: 13.5px; }
+.tcard small { grid-column: 2; font-size: 11.5px; color: var(--ink-muted); }
+.tcard .ic { grid-row: span 2; color: var(--ink-muted); display: inline-flex; }
+.tcard.on { border-color: var(--ink); background: var(--ground); box-shadow: inset 0 0 0 1px var(--ink); }
+.fgrid { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 10px 14px; }
+.fgrid.three { grid-template-columns: 2fr 1fr 1fr; }
+.fl { display: grid; gap: 4px; min-width: 0; align-content: start; }
+.fl > span:first-child { font-size: 12px; font-weight: 600; color: var(--ink-muted); }
+.fl .hint { font-size: 11.5px; color: var(--ink-faint); }
+.inp { background: var(--panel); border: 1px solid var(--edge-strong); border-radius: 8px; padding: 6px 10px; color: var(--ink); font-size: 13px; display: flex; gap: 8px; align-items: center; min-height: 32px; white-space: nowrap; overflow: hidden; }
+.inp.ph { color: var(--ink-faint); }
+.inp .mono { font-size: 12.5px; }
+.inp.dis { background: var(--ground); color: var(--ink-faint); }
+.swrow { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 1px 14px; align-items: center; padding: 8px 0; border-top: 1px solid var(--edge); }
+.swrow:first-of-type { border-top: 0; }
+.swrow b { color: var(--ink); font-size: 13.5px; font-weight: 600; }
+.swrow small { grid-column: 1; font-size: 12px; color: var(--ink-muted); }
+.swrow .tog { grid-row: span 2; grid-column: 2; }
+.swrow.off { opacity: .55; }
+.shead { display: flex; align-items: center; gap: 10px; }
+.shead h3 { flex: 1; }
+.privacy { border: 1px solid var(--edge); border-left: 3px solid var(--ink); border-radius: 10px; padding: 10px 14px; display: grid; gap: 6px; font-size: 12.5px; color: var(--ink-muted); background: var(--panel); }
+.privacy b { color: var(--ink); font-size: 13.5px; }
+.privacy .flow { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; color: var(--ink-dim); }
+.privacy .flow > span { display: inline-flex; gap: 6px; align-items: center; }
+.tbl td.sub { color: var(--ink-muted); font-size: 12px; }
+.tbl td .def { color: var(--ink-faint); font-style: italic; }
+.tbl tr.grp td { height: 26px; background: var(--ground); font-size: 11px; font-weight: 700; color: var(--ink-faint); text-transform: uppercase; letter-spacing: .05em; }
+.tbl tr.sel td { background: var(--signal-soft); }
+.tbl tr.dim td { color: var(--ink-faint); }
+.tbl td .mname { color: var(--ink); font-weight: 600; }
+.tbl td .mid { font: 11.5px ui-monospace, SFMono-Regular, monospace; color: var(--ink-faint); margin-left: 6px; }
+.radio { width: 14px; height: 14px; border-radius: 50%; border: 1.5px solid var(--edge-strong); display: inline-block; vertical-align: -2px; }
+.radio.on { border: 4.5px solid var(--ink); }
+.cbx { width: 14px; height: 14px; border-radius: 4px; border: 1.5px solid var(--edge-strong); display: inline-grid; place-items: center; vertical-align: -2px; }
+.cbx.on { background: var(--ink); border-color: var(--ink); color: var(--ground); }
+.cbx.on::after { content: ""; width: 7px; height: 4px; border-left: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(-45deg) translate(1px,-1px); }
+.fchips { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.testbox { border: 1px solid var(--edge); border-radius: 10px; padding: 10px 12px; display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1.3fr); gap: 12px; font-size: 12.5px; }
+.testbox .out { background: var(--ground); border-radius: 8px; padding: 8px 10px; color: var(--ink-dim); display: grid; gap: 3px; }
+.choice { border: 1px solid var(--edge-strong); border-radius: 10px; padding: 10px 12px; display: grid; grid-template-columns: auto minmax(0,1fr) auto; gap: 2px 10px; align-items: center; }
+.choice b { color: var(--ink); font-size: 13.5px; }
+.choice small { grid-column: 2; font-size: 12px; color: var(--ink-muted); }
+.choice .radio { grid-row: span 2; }
+.choice.on { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+.choice.locked { background: var(--ground); border-style: dashed; }
+.choice.locked b { color: var(--ink-muted); }
+.lockp { display: inline-flex; gap: 5px; align-items: center; font-size: 11.5px; font-weight: 600; color: var(--ink-muted); border: 1px solid var(--edge-strong); border-radius: 999px; padding: 2px 8px; grid-row: span 2; white-space: nowrap; }
+.kpis { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 10px; }
+.kpi { background: var(--panel); border: 1px solid var(--edge); border-radius: 12px; padding: 12px 14px; display: grid; gap: 2px; }
+.kpi span { font-size: 12px; color: var(--ink-muted); }
+.kpi b { font: 600 22px/1.2 ui-monospace, SFMono-Regular, monospace; color: var(--ink); font-variant-numeric: tabular-nums; }
+.kpi small { font-size: 11.5px; color: var(--ink-faint); }
+.chart { background: var(--panel); border: 1px solid var(--edge); border-radius: 12px; padding: 12px 14px; display: grid; gap: 6px; }
+.chart h4, .sumcard h4 { margin: 0; font-size: 13px; color: var(--ink); }
+.chart svg { width: 100%; height: 150px; display: block; }
+.chart svg rect.b { fill: var(--info); }
+.chart svg rect.b.part { fill: var(--info); opacity: .55; }
+.chart svg rect.b:hover { fill: var(--ink); }
+.chart svg text { font: 11px ui-sans-serif, system-ui, sans-serif; fill: var(--ink-muted); }
+.chart svg text.v { font-family: ui-monospace, SFMono-Regular, monospace; fill: var(--ink-dim); }
+.chart svg line { stroke: var(--edge); }
+.two { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 12px; }
+.sumcard { background: var(--panel); border: 1px solid var(--edge); border-radius: 12px; padding: 10px 14px; display: grid; gap: 6px; position: relative; }
+.sumcard .sh { display: flex; gap: 8px; align-items: center; }
+.sumcard .sh h4 { flex: 1; }
+.sumcard p { font-size: 13.5px; color: var(--ink-dim); }
+.sumcard .by { font-size: 11.5px; color: var(--ink-faint); display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.menu { position: absolute; right: 12px; top: 40px; z-index: 3; width: 300px; background: var(--panel); border: 1px solid var(--edge-strong); border-radius: 10px; box-shadow: 0 10px 30px rgba(0,0,0,.16); padding: 5px; display: grid; }
+.menu > div { padding: 7px 9px; border-radius: 7px; font-size: 13px; color: var(--ink-dim); display: grid; gap: 1px; }
+.menu > div small { font-size: 11.5px; color: var(--ink-faint); }
+.menu > div.hl { background: var(--ground); }
+.menu hr { border: 0; border-top: 1px solid var(--edge); margin: 4px 0; }
+.dl .ai { display: grid; grid-template-columns: minmax(0,1fr); gap: 2px; padding-top: 6px; border-top: 1px solid var(--edge); }
+.dl .ai:first-of-type { border-top: 0; padding-top: 0; }
+.dl .ai .an { display: flex; justify-content: space-between; gap: 6px; align-items: center; font-size: 12.5px; color: var(--ink); font-weight: 600; }
+.dl .ai .am { font-size: 12px; color: var(--ink-muted); display: block; }
+.dl .tot { display: flex; justify-content: space-between; font-size: 12.5px; border-top: 1px solid var(--edge); padding-top: 7px; color: var(--ink); font-weight: 600; }
+.banner { border-radius: 10px; padding: 8px 12px; font-size: 12.5px; display: grid; grid-template-columns: auto minmax(0,1fr) auto; gap: 2px 10px; align-items: center; }
+.banner.bad { background: var(--danger-soft); color: var(--danger); }
+.banner.wt { background: var(--wait-soft); color: var(--wait); }
+.banner.inf { background: var(--info-soft); color: var(--info); }
+.banner b { font-size: 13px; }
+.banner .act { grid-row: span 2; grid-column: 3; }
+.banner > span:not(.act) { grid-column: 2; }
+.st .mini { background: var(--ground); border: 1px solid var(--edge); border-radius: 8px; padding: 8px 10px; display: grid; gap: 6px; margin-top: 4px; }
+.st .mini .ln { display: flex; gap: 8px; align-items: center; justify-content: space-between; flex-wrap: wrap; color: var(--ink-dim); }
+.states.big { grid-template-columns: repeat(auto-fill, minmax(min(100%, 400px), 1fr)); }
+.sheet { position: absolute; left: 0; right: 0; bottom: 0; background: var(--panel); border-top: 1px solid var(--edge); border-radius: 18px 18px 0 0; padding: 10px 16px 24px; display: grid; gap: 10px; box-shadow: 0 -8px 30px rgba(0,0,0,.16); }
+.sheet .grab { justify-self: center; width: 40px; height: 5px; border-radius: 3px; background: var(--edge-strong); }
+.phdim { position: absolute; inset: 0; background: rgba(0,0,0,.35); }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></symbol>
+    <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M10 13v4M14 12v5M12 11v7"/></symbol>
+    <symbol id="i-share" viewBox="0 0 24 24"><path d="M12 15V3M8 7l4-4 4 4"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></symbol>
+    <symbol id="i-bt" viewBox="0 0 24 24"><path d="m7 7 10 10-5 4V3l5 4L7 17"/></symbol>
+    <symbol id="i-rec" viewBox="0 0 24 24"><rect x="6" y="2.5" width="12" height="19" rx="3"/><circle cx="12" cy="8" r="1.6"/><path d="M9.5 14h5M9.5 17h5"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+    <symbol id="i-chev" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+    <symbol id="i-back" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke-width="3"/></symbol>
+    <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.4" fill="currentColor"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/><circle cx="19" cy="12" r="1.4" fill="currentColor"/></symbol>
+    <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.6 1.6 0 0 0-1-1.5 1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.6 1.6 0 0 0 1.5-1 1.6 1.6 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3H9a1.6 1.6 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8V9a1.6 1.6 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1z"/></symbol>
+    <symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01" stroke-width="2.2"/></symbol>
+    <symbol id="i-plug" viewBox="0 0 24 24"><path d="M9 2v6M15 2v6M6 8h12v3a6 6 0 0 1-12 0zM12 17v5"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3 2 20h20z"/><path d="M12 10v4M12 17h.01"/></symbol>
+    <symbol id="i-cloud" viewBox="0 0 24 24"><path d="M7 18a4.5 4.5 0 0 1-.6-9A6 6 0 0 1 18 9.5a4 4 0 0 1-.5 8.5z"/></symbol>
+    <symbol id="i-dl" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></symbol>
+    <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/></symbol>
+    <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 6.5A1.5 1.5 0 0 1 4.5 5H9l2 2h8.5A1.5 1.5 0 0 1 21 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z"/></symbol>
+    <symbol id="i-bat" viewBox="0 0 24 24"><rect x="2.5" y="7" width="17" height="10" rx="2"/><path d="M22 10.5v3"/><rect x="5" y="9.5" width="7" height="5" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-r15" viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 3-6.2"/><path d="M4 4v4h4"/></symbol>
+    <symbol id="i-f15" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-3-6.2"/><path d="M20 4v4h-4"/></symbol>
+    <symbol id="i-phone" viewBox="0 0 24 24"><rect x="6.5" y="2.5" width="11" height="19" rx="2.5"/><path d="M11 18.5h2"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></symbol>
+    <symbol id="i-server" viewBox="0 0 24 24"><rect x="3.5" y="4" width="17" height="7" rx="1.5"/><rect x="3.5" y="13" width="17" height="7" rx="1.5"/><path d="M7 7.5h.01M7 16.5h.01" stroke-width="2.4"/></symbol>
+    <symbol id="i-key" viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="m11 12 8-8M16 7l2.5 2.5M14 9l2 2"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.5-4.5L4 8M4 4v4h4M4 13a8 8 0 0 0 14.5 4.5L20 16M20 20v-4h-4"/></symbol>
+    <symbol id="i-flask" viewBox="0 0 24 24"><path d="M9 3h6M10 3v6l-5.5 9.5A1.7 1.7 0 0 0 6 21h12a1.7 1.7 0 0 0 1.5-2.5L14 9V3"/><path d="M7.5 15h9"/></symbol>
+    <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6"/></symbol>
+    <symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 20h16M7 16v-5M12 16V6M17 16v-8"/></symbol>
+  </defs>
+</svg>
+
+<main>
+  <header class="lead">
+    <p class="sm muted">SCR-6 · design for review · builds on SCR-2 v1 (D6–D16) and SCR-3 D1 (one instance-wide OpenAI-compatible endpoint) · brand kit in <code>design/brand</code> (SCR-13)</p>
+    <h1>SCR-6 · Choose the LLM: OpenRouter or a local model</h1>
+    <p>SCR-3 gives a server one LLM endpoint: a base URL, a key and a model. That fits nobody exactly. A company wants transcripts to stay on its own GPU box. One person on a laptop wants the cheapest good model on OpenRouter. This feature turns the one endpoint into <b>providers</b> (OpenRouter, a local server, or a custom endpoint) and lets the admin pick a <b>model per task</b>. Every screen says, in words, whether the transcript text stays on your network (<span style="font-size:11.5px;font-weight:600;padding:1px 8px;border-radius:999px;background:#e3f4ea;color:#18794e">Local</span>) or leaves it (<span style="font-size:11.5px;font-weight:600;padding:1px 8px;border-radius:999px;background:#f8efd6;color:#8a6100">Cloud</span>). People can bring their own key if the admin allows it. Each recording keeps which model made its summary and clean-up, with the tokens and the cost.</p>
+    <ul class="sm">
+      <li><b>Drawn:</b> how a task picks its model; web Settings › AI for the admin (providers, models per task, own keys, the privacy note); adding a provider (local server with model discovery, OpenRouter key, custom endpoint); the model picker with prices, context and a Test button; Settings › AI for a person (own key allowed, and locked by the admin); the W2 recording page with the model, tokens and cost in its details panel; Settings › Usage; two phone screens; states.</li>
+      <li><b>Upgrade path (proposed):</b> SCR-3's single endpoint becomes a Custom endpoint provider and the default model, so nothing changes until an admin adds a provider.</li>
+      <li><b>Not drawn:</b> SCR-3's own settings screen (another agent draws it), the summary itself and its templates (SCR-3), the Clean/Raw toggle and vocabulary (SCR-4), speaker naming (SCR-5), sign-in providers (SCR-8). The summary card and Clean/Raw toggle appear on W13 only as context.</li>
+      <li>Prices, model names and context lengths are placeholders in the style of OpenRouter's list on 5 Dec 2026. People, companies and recordings are made up.</li>
+      <li>The markers <span class="qref" style="margin:0">Q3</span> link each screen to the open question it depends on, at the bottom.</li>
+    </ul>
+  </header>
+
+  <div class="controls">
+    <div class="ctl"><span>Theme</span>
+      <div class="seg" role="radiogroup" aria-label="Theme">
+        <label><input type="radio" name="theme" value="light" checked> Light</label>
+        <label><input type="radio" name="theme" value="dark"> Dark</label>
+      </div>
+    </div>
+    <nav class="jump" aria-label="Sections">
+      <a href="#model">How a task picks its model</a><a href="#admin">Admin: Settings › AI</a><a href="#picker">Model picker</a><a href="#person">A person's settings</a><a href="#recording">On a recording</a><a href="#usage">Usage</a><a href="#phone">Phone</a><a href="#states">States</a><a href="#questions">Open questions</a>
+    </nav>
+  </div>
+
+  <!-- ============ MODEL ============ -->
+  <section id="model">
+    <div class="sec-hd">
+      <h2>How a task picks its model</h2>
+      <p class="muted">After a recording reaches the server, up to three LLM tasks run on its transcript. Each task asks the same question: whose model, and on which provider? The answer decides where the transcript text goes. Audio never goes to an LLM; only text does.</p>
+    </div>
+    <div class="diag app" style="padding:18px">
+      <svg viewBox="0 0 1240 336" role="img" aria-label="A task picks the uploader's own key, the task's model or the default model, then a provider, which is local or cloud">
+        <style>
+          .bx { fill: var(--panel); stroke: var(--edge-strong); stroke-width: 1.2; }
+          .bx.v1 { stroke: var(--ink); stroke-width: 1.6; }
+          .bx.later { stroke-dasharray: 5 4; fill: none; }
+          .bx.hl { fill: var(--signal-soft); stroke: var(--signal); }
+          .bx.lo { fill: var(--ok-soft); stroke: var(--ok); }
+          .bx.cl { fill: var(--wait-soft); stroke: var(--wait); }
+          .tx1 { font: 600 14px ui-sans-serif, system-ui, sans-serif; fill: var(--ink); }
+          .tx2 { font: 12px ui-sans-serif, system-ui, sans-serif; fill: var(--ink-muted); }
+          .tx3 { font: 700 11px ui-sans-serif, system-ui, sans-serif; fill: var(--ink-faint); letter-spacing: .06em; }
+          .ar { stroke: var(--ink-muted); stroke-width: 1.5; fill: none; }
+          .ar.d { stroke-dasharray: 4 4; }
+        </style>
+        <defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="var(--ink-muted)"/></marker></defs>
+
+        <text x="10" y="18" class="tx3">ON YOUR SERVER</text>
+        <rect x="10" y="118" width="190" height="78" rx="10" class="bx v1"/><text x="26" y="144" class="tx1">Transcript</text><text x="26" y="163" class="tx2">uploaded by the phone</text><text x="26" y="180" class="tx2">(SCR-2)</text>
+
+        <text x="246" y="18" class="tx3">TASKS</text>
+        <rect x="240" y="30" width="200" height="56" rx="10" class="bx"/><text x="256" y="54" class="tx1">Summary</text><text x="256" y="72" class="tx2">SCR-3</text>
+        <rect x="240" y="129" width="200" height="56" rx="10" class="bx"/><text x="256" y="153" class="tx1">Clean-up</text><text x="256" y="171" class="tx2">SCR-4</text>
+        <rect x="240" y="228" width="200" height="56" rx="10" class="bx"/><text x="256" y="252" class="tx1">Speaker naming hints</text><text x="256" y="270" class="tx2">SCR-5</text>
+        <path d="M200 140 C 220 140, 220 58, 238 58" class="ar" marker-end="url(#ah)"/>
+        <path d="M200 157 H238" class="ar" marker-end="url(#ah)"/>
+        <path d="M200 174 C 220 174, 220 256, 238 256" class="ar" marker-end="url(#ah)"/>
+
+        <text x="486" y="18" class="tx3">WHICH MODEL</text>
+        <rect x="480" y="86" width="270" height="142" rx="12" class="bx hl"/>
+        <text x="498" y="112" class="tx1">First match wins</text>
+        <text x="498" y="138" class="tx2">1. The uploader's own key, if they set one</text>
+        <text x="514" y="155" class="tx2">and the admin allows own keys</text>
+        <text x="498" y="178" class="tx2">2. The server's model for this task</text>
+        <text x="498" y="201" class="tx2">3. The server's default model</text>
+        <path d="M440 58 C 462 58, 460 140, 478 140" class="ar" marker-end="url(#ah)"/>
+        <path d="M440 157 H478" class="ar" marker-end="url(#ah)"/>
+        <path d="M440 256 C 462 256, 460 174, 478 174" class="ar" marker-end="url(#ah)"/>
+
+        <text x="796" y="18" class="tx3">PROVIDER</text>
+        <rect x="790" y="30" width="200" height="56" rx="10" class="bx v1"/><text x="806" y="54" class="tx1">OpenRouter</text><text x="806" y="72" class="tx2">model list and prices</text>
+        <rect x="790" y="129" width="200" height="56" rx="10" class="bx v1"/><text x="806" y="153" class="tx1">Local server</text><text x="806" y="171" class="tx2">Ollama, LM Studio, vLLM…</text>
+        <rect x="790" y="228" width="200" height="56" rx="10" class="bx v1"/><text x="806" y="252" class="tx1">Custom endpoint</text><text x="806" y="270" class="tx2">any OpenAI-compatible URL</text>
+        <path d="M750 130 C 770 130, 770 58, 788 58" class="ar" marker-end="url(#ah)"/>
+        <path d="M750 157 H788" class="ar" marker-end="url(#ah)"/>
+        <path d="M750 184 C 770 184, 770 256, 788 256" class="ar" marker-end="url(#ah)"/>
+
+        <text x="1036" y="18" class="tx3">WHERE THE TEXT GOES</text>
+        <rect x="1030" y="30" width="200" height="100" rx="10" class="bx cl"/><text x="1046" y="56" class="tx1">Cloud</text><text x="1046" y="78" class="tx2">Leaves your network.</text><text x="1046" y="96" class="tx2">OpenRouter and the</text><text x="1046" y="114" class="tx2">model's host see it.</text>
+        <rect x="1030" y="170" width="200" height="100" rx="10" class="bx lo"/><text x="1046" y="196" class="tx1">Local</text><text x="1046" y="218" class="tx2">Stays on your network.</text><text x="1046" y="236" class="tx2">Free to run; tokens</text><text x="1046" y="254" class="tx2">are counted, no cost.</text>
+        <path d="M990 58 H1028" class="ar" marker-end="url(#ah)"/>
+        <path d="M990 157 C 1010 157, 1010 200, 1028 200" class="ar" marker-end="url(#ah)"/>
+        <path d="M990 258 C 1010 258, 1010 245, 1028 245" class="ar d" marker-end="url(#ah)"/>
+        <path d="M990 248 C 1016 248, 1004 118, 1028 118" class="ar d" marker-end="url(#ah)"/>
+        <text x="1040" y="292" class="tx2">Custom: the admin says which</text>
+
+        <text x="10" y="326" class="tx2">If a call fails after retries, the task's fallback model runs, if one is set. A local task never falls back to a cloud model. Each run is kept on the recording: model, provider, tokens and cost.</text>
+      </svg>
+    </div>
+  </section>
+
+  <!-- ============ ADMIN ============ -->
+  <section id="admin">
+    <div class="sec-hd">
+      <h2>Admin: Settings › AI</h2>
+      <p class="muted">A new <b>AI</b> page in the web Settings from W5, next to Phones, People and Storage. Only admins see providers and the server's models. Following the brand rules, the one signal button on each screen is its main action: "Add provider" here, "Add provider" or "Use for Summary" in the dialogs.</p>
+    </div>
+    <div class="webs">
+
+      <!-- W6 settings ai admin -->
+      <div class="web-wrap">
+        <div class="browser">
+          <div class="bchrome"><span class="dots"><i></i><i></i><i></i></span><span class="url">scribe.example.com/settings/ai</span></div>
+          <div class="app tall">
+            <div class="wh"><div class="in"><img class="lt" src="../brand/logo/lockup-light.svg" alt="ScribeWorks"><img class="dk" src="../brand/logo/lockup-dark.svg" alt="ScribeWorks">
+              <nav><span>Recordings</span><span class="on">Settings</span></nav>
+              <span class="who"><span class="av">J</span>Joel</span></div></div>
+            <div class="wm"><div class="in">
+              <div class="sgrid">
+                <div class="snav"><span>Phones</span><span>People</span><span>Storage</span><span class="on">AI</span><span>Usage</span></div>
+                <div style="display:grid; gap:12px; min-width:0">
+                  <div class="privacy">
+                    <b>Where transcripts go</b>
+                    <div class="flow">
+                      <span>Summary <svg class="i s"><use href="#i-chev"/></svg> Claude Haiku 5.5 on OpenRouter <span class="pill p-cloud"><svg class="i s"><use href="#i-cloud"/></svg>Cloud</span></span>
+                      <span>Clean-up <svg class="i s"><use href="#i-chev"/></svg> qwen3:14b on Office GPU <span class="pill p-local"><svg class="i s"><use href="#i-server"/></svg>Local</span></span>
+                      <span>Speaker hints <svg class="i s"><use href="#i-chev"/></svg> Claude Haiku 5.5 on OpenRouter <span class="pill p-cloud"><svg class="i s"><use href="#i-cloud"/></svg>Cloud</span></span>
+                    </div>
+                    <span>Transcript text for 2 of 3 tasks leaves your network, to OpenRouter and the model's host. OpenRouter is set to use only hosts that don't keep the text. Audio never goes to an LLM. People see this same note in their own Settings › AI.</span>
+                  </div>
+
+                  <div class="spanel">
+                    <div class="shead"><h3>Providers</h3><span class="btn btn-p btn-sm"><svg class="i s"><use href="#i-plus"/></svg>Add provider</span></div>
+                    <p>Where models come from. A provider can be OpenRouter, a server on your network, or any OpenAI-compatible URL.</p>
+                    <div class="tbl"><table>
+                      <thead><tr><th>Provider</th><th>Type</th><th>Where</th><th>Address</th><th class="r">Models</th><th>Status</th><th class="r">Credit</th><th></th></tr></thead>
+                      <tbody>
+                        <tr><td class="tt">OpenRouter</td><td>OpenRouter</td><td><span class="pill p-cloud"><svg class="i s"><use href="#i-cloud"/></svg>Cloud</span></td><td class="sub mono">openrouter.ai</td><td class="r mono">318</td><td><span class="pill p-ok"><svg class="i s"><use href="#i-check"/></svg>Working</span></td><td class="r mono">$18.42 left</td><td class="r"><span class="lnk">Edit</span></td></tr>
+                        <tr><td class="tt">Office GPU</td><td>Local server · Ollama</td><td><span class="pill p-local"><svg class="i s"><use href="#i-server"/></svg>Local</span></td><td class="sub mono">http://10.0.4.12:11434</td><td class="r mono">4</td><td><span class="pill p-ok"><svg class="i s"><use href="#i-check"/></svg>Working</span></td><td class="r sub">Free</td><td class="r"><span class="lnk">Edit</span></td></tr>
+                        <tr><td class="tt">Studio Mac</td><td>Local server · LM Studio</td><td><span class="pill p-local"><svg class="i s"><use href="#i-server"/></svg>Local</span></td><td class="sub mono">http://studio.lan:1234</td><td class="r mono">2</td><td><span class="pill p-dev">Not in use</span></td><td class="r sub">Free</td><td class="r"><span class="lnk">Edit</span></td></tr>
+                        <tr><td class="tt">From setup</td><td>Custom endpoint</td><td><span class="pill p-cloud"><svg class="i s"><use href="#i-cloud"/></svg>Cloud</span></td><td class="sub mono">https://api.openai.com/v1</td><td class="r mono">1</td><td><span class="pill p-dev">Not in use</span></td><td class="r sub">Not reported</td><td class="r"><span class="lnk">Edit</span></td></tr>
+                      </tbody>
+                    </table></div>
+                    <p class="sm" style="font-size:12px">"From setup" is the endpoint SCR-3 configured. It moved here on upgrade and stays until you remove it.</p>
+                  </div>
+
+                  <div class="spanel">
+                    <div class="shead"><h3>Models for each task <a class="qref" href="#questions">Q4</a><a class="qref" href="#questions">Q6</a></h3></div>
+                    <p>The default model runs every task you don't set. "≈ per hour" is the cost of one recorded hour (about 12,000 tokens of transcript) at the provider's price.</p>
+                    <div class="tbl"><table>
+                      <thead><tr><th>Task</th><th>Model</th><th>Where</th><th>If it fails</th><th class="r">≈ per hour</th><th></th></tr></thead>
+                      <tbody>
+                        <tr><td class="tt">Default</td><td><span class="mname" style="color:var(--ink); font-weight:600">Claude Haiku 5.5</span> <span class="sub">· OpenRouter</span></td><td><span class="pill p-cloud">Cloud</span></td><td>Gemini 3.1 Flash Lite</td><td class="r mono">$0.016</td><td class="r"><span class="lnk">Change</span></td></tr>
+                        <tr><td class="tt">Summary <span class="sub" style="font-weight:400">SCR-3</span></td><td><span class="def">Uses the default</span></td><td><span class="pill p-cloud">Cloud</span></td><td><span class="def">Default's fallback</span></td><td class="r mono">$0.016</td><td class="r"><span class="lnk">Set</span></td></tr>
+                        <tr><td class="tt">Clean-up <span class="sub" style="font-weight:400">SCR-4</span></td><td><span style="color:var(--ink); font-weight:600">qwen3:14b</span> <span class="sub">· Office GPU</span></td><td><span class="pill p-local">Local</span></td><td>gemma3:12b <span class="sub">· Office GPU</span></td><td class="r sub">Free</td><td class="r"><span class="lnk">Change</span></td></tr>
+                        <tr><td class="tt">Speaker naming hints <span class="sub" style="font-weight:400">SCR-5</span></td><td><span class="def">Uses the default</span></td><td><span class="pill p-cloud">Cloud</span></td><td><span class="def">Default's fallback</span></td><td class="r mono">$0.009</td><td class="r"><span class="lnk">Set</span></td></tr>
+                      </tbody>
+                    </table></div>
+                  </div>
+
+                  <div class="spanel">
+                    <h3>People's own keys <a class="qref" href="#questions">Q2</a><a class="qref" href="#questions">Q9</a></h3>
+                    <div>
+                      <div class="swrow"><b>Allow people to use their own keys</b><span class="tog on"></span><small>Someone can add their own OpenRouter key in their Settings › AI. Their recordings then use their key and their models, and the cost is theirs. You see that they use their own key, never the key.</small></div>
+                      <div class="swrow"><b>Only use OpenRouter hosts that don't keep the text</b><span class="tog on"></span><small>Sends <span class="mono">provider.data_collection = deny</span> on every OpenRouter call, the server's and people's own. Some cheap and free models disappear from the picker.</small></div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div></div>
+          </div>
+        </div>
+        <div class="cap" style="max-width:900px"><h3>SCR-6 · W6 · Settings › AI (admin) <a class="qref" href="#questions">Q1</a><a class="qref" href="#questions">Q4</a><a class="qref" href="#questions">Q2</a></h3><p>New page. The privacy note sits on top and says, per task, where the transcript goes, in words and with a Local or Cloud pill. Below it: providers with their health and OpenRouter credit, then one row per task with a default model and an optional fallback, then the switch for people's own keys. Nothing here sends a request until you press Test or Save.</p></div>
+      </div>
+
+      <!-- W7 add local provider -->
+      <div class="web-wrap">
+        <div class="browser">
+          <div class="bchrome"><span class="dots"><i></i><i></i><i></i></span><span class="url">scribe.example.com/settings/ai</span></div>
+          <div class="app dlgh rel">
+            <div class="wh"><div class="in"><img class="lt" src="../brand/logo/lockup-light.svg" alt="ScribeWorks"><img class="dk" src="../brand/logo/lockup-dark.svg" alt="ScribeWorks">
+              <nav><span>Recordings</span><span class="on">Settings</span></nav>
+              <span class="who"><span class="av">J</span>Joel</span></div></div>
+            <div class="scrim">
+              <div class="dlg">
+                <div class="dh"><h3>Add a provider</h3><span>Where ScribeWorks gets models from</span><span class="x">×</span></div>
+                <div class="types">
+                  <div class="tcard"><span class="ic"><svg class="i"><use href="#i-cloud"/></svg></span><b>OpenRouter</b><small>Hundreds of models, one key, prices shown</small></div>
+                  <div class="tcard on"><span class="ic"><svg class="i"><use href="#i-server"/></svg></span><b>Local server</b><small>Ollama, llama.cpp, LM Studio, vLLM</small></div>
+                  <div class="tcard"><span class="ic"><svg class="i"><use href="#i-plug"/></svg></span><b>Custom endpoint</b><small>Any OpenAI-compatible URL</small></div>
+                </div>
+                <div class="fgrid">
+                  <label class="fl"><span>Name</span><span class="inp">Office GPU</span></label>
+                  <label class="fl"><span>Address</span><span class="inp"><span class="mono">http://10.0.4.12:11434</span><span style="flex:1"></span><span class="btn btn-g btn-sm" style="padding:2px 8px"><svg class="i s"><use href="#i-refresh"/></svg>Find models</span></span><span class="hint">As the ScribeWorks server reaches it, not your browser.</span></label>
+                </div>
+                <div class="okbox"><svg class="i s"><use href="#i-check"/></svg><b>Found Ollama 0.9 with 5 models</b><span></span><span>Context lengths come from the server. Tick the ones ScribeWorks may use.</span></div>
+                <div class="tbl"><table>
+                  <thead><tr><th style="width:30px"></th><th>Model</th><th class="r">Size</th><th class="r">Context</th><th>Notes</th></tr></thead>
+                  <tbody>
+                    <tr><td><span class="cbx on"></span></td><td class="tt">qwen3:14b</td><td class="r mono">9.3 GB</td><td class="r mono">40,960</td><td class="sub">Fits a 2-hour recording in one pass</td></tr>
+                    <tr><td><span class="cbx on"></span></td><td class="tt">gemma3:12b</td><td class="r mono">8.1 GB</td><td class="r mono">131,072</td><td class="sub"></td></tr>
+                    <tr><td><span class="cbx on"></span></td><td class="tt">qwen3:8b</td><td class="r mono">5.2 GB</td><td class="r mono">8,192</td><td><span class="pill p-wait">Small context</span> <span class="sub">Recordings over ~35 min are split into parts</span></td></tr>
+                    <tr><td><span class="cbx on"></span></td><td class="tt">llama3.1:8b</td><td class="r mono">4.9 GB</td><td class="r mono">131,072</td><td class="sub"></td></tr>
+                    <tr class="dim"><td><span class="cbx"></span></td><td class="tt" style="color:var(--ink-faint)">nomic-embed-text</td><td class="r mono">0.3 GB</td><td class="r mono">8,192</td><td class="sub">Not a chat model, can't be used</td></tr>
+                  </tbody>
+                </table></div>
+                <div class="swrow" style="border-top:1px solid var(--edge)"><b>This server is on my network</b><span class="pill p-local"><svg class="i s"><use href="#i-server"/></svg>Local</span><small>Every Local server is marked Local. ScribeWorks can't check where a URL runs, so use Custom endpoint for anything hosted elsewhere.</small></div>
+                <div class="dfoot"><span class="grow">New models pulled on the server show up the next time the list is refreshed (every 10 min, or press Find models).</span><span class="btn btn-g btn-sm">Cancel</span><span class="btn btn-p btn-sm">Add provider</span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="cap" style="max-width:900px"><h3>SCR-6 · W7 · Add a local server, with model discovery <a class="qref" href="#questions">Q1</a></h3><p>Pick the type, type the address, and press Find models. ScribeWorks reads the server's model list (<span class="mono">/v1/models</span>, plus Ollama's own API for sizes and context lengths). It flags models with a small context, and greys out ones that can't chat. A local server is always marked Local.</p></div>
+      </div>
+
+      <div class="webs" style="grid-template-columns: repeat(auto-fit, minmax(min(100%, 640px), 1fr)); gap:22px">
+        <!-- W8 openrouter -->
+        <div class="web-wrap">
+          <div class="browser">
+            <div class="bchrome"><span class="dots"><i></i><i></i><i></i></span><span class="url">scribe.example.com/settings/ai</span></div>
+            <div class="app short rel" style="height:640px">
+              <div class="wh"><div class="in"><img class="lt" src="../brand/logo/lockup-light.svg" alt="ScribeWorks"><img class="dk" src="../brand/logo/lockup-dark.svg" alt="ScribeWorks"><nav><span>Recordings</span><span class="on">Settings</span></nav><span class="who"><span class="av">J</span></span></div></div>
+              <div class="scrim" style="padding-top:22px">
+                <div class="dlg" style="width:94%">
+                  <div class="dh"><h3>Add a provider</h3><span class="x">×</span></div>
+                  <div class="types">
+                    <div class="tcard on"><span class="ic"><svg class="i"><use href="#i-cloud"/></svg></span><b>OpenRouter</b><small>One key, many models</small></div>
+                    <div class="tcard"><span class="ic"><svg class="i"><use href="#i-server"/></svg></span><b>Local server</b><small>On your network</small></div>
+                    <div class="tcard"><span class="ic"><svg class="i"><use href="#i-plug"/></svg></span><b>Custom</b><small>Any URL</small></div>
+                  </div>
+                  <label class="fl"><span>OpenRouter key</span><span class="inp"><span class="mono">sk-or-v1-••••••••••••3f9a</span><span style="flex:1"></span><span class="btn btn-g btn-sm" style="padding:2px 8px">Check key</span></span><span class="hint">Stored on the server, encrypted. The browser never sees it again.</span></label>
+                  <div class="okbox"><svg class="i s"><use href="#i-check"/></svg><b>The key works</b><span></span><span><span class="mono">$18.42</span> credit left. This key has a <span class="mono">$25</span> monthly limit, set on OpenRouter.</span></div>
+                  <div><div class="swrow"><b>Only use hosts that don't keep the text</b><span class="tog on"></span><small>Recommended. Hides models whose hosts log or train on prompts.</small></div></div>
+                  <div class="banner wt"><svg class="i s"><use href="#i-cloud"/></svg><b>Cloud</b><span>Transcript text for any task that uses OpenRouter leaves your network.</span></div>
+                  <div class="dfoot"><span class="btn btn-g btn-sm">Cancel</span><span class="btn btn-p btn-sm">Add provider</span></div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="cap"><h3>SCR-6 · W8 · Add OpenRouter <a class="qref" href="#questions">Q5</a><a class="qref" href="#questions">Q9</a></h3><p>One key. Check key asks OpenRouter for the credit and the key's own limit, as SlideWorks SW-1261 does. Spend limits live on OpenRouter, not in ScribeWorks (Q5).</p></div>
+        </div>
+
+        <!-- W9 custom -->
+        <div class="web-wrap">
+          <div class="browser">
+            <div class="bchrome"><span class="dots"><i></i><i></i><i></i></span><span class="url">scribe.example.com/settings/ai</span></div>
+            <div class="app short rel" style="height:640px">
+              <div class="wh"><div class="in"><img class="lt" src="../brand/logo/lockup-light.svg" alt="ScribeWorks"><img class="dk" src="../brand/logo/lockup-dark.svg" alt="ScribeWorks"><nav><span>Recordings</span><span class="on">Settings</span></nav><span class="who"><span class="av">J</span></span></div></div>
+              <div class="scrim" style="padding-top:22px">
+                <div class="dlg" style="width:94%">
+                  <div class="dh"><h3>Add a provider</h3><span class="x">×</span></div>
+                  <div class="types">
+                    <div class="tcard"><span class="ic"><svg class="i"><use href="#i-cloud"/></svg></span><b>OpenRouter</b><small>One key, many models</small></div>
+                    <div class="tcard"><span class="ic"><svg class="i"><use href="#i-server"/></svg></span><b>Local server</b><small>On your network</small></div>
+                    <div class="tcard on"><span class="ic"><svg class="i"><use href="#i-plug"/></svg></span><b>Custom</b><small>Any URL</small></div>
+                  </div>
+                  <div class="fgrid">
+                    <label class="fl"><span>Name</span><span class="inp">Northwind Azure EU</span></label>
+                    <label class="fl"><span>Base URL</span><span class="inp"><span class="mono">https://nw-eu.openai.azure.example/v1</span></span></label>
+                    <label class="fl"><span>Key</span><span class="inp"><span class="mono">••••••••••••c21e</span></span></label>
+                    <label class="fl"><span>Model</span><span class="inp"><span class="mono">gpt-5-mini</span></span><span class="hint">This server has no model list, so type it.</span></label>
+                  </div>
+                  <div class="fgrid three">
+                    <label class="fl"><span>Context length</span><span class="inp"><span class="mono">128,000</span></span></label>
+                    <label class="fl"><span>$ in / M tokens</span><span class="inp"><span class="mono">0.25</span></span></label>
+                    <label class="fl"><span>$ out / M tokens</span><span class="inp"><span class="mono">2.00</span></span></label>
+                  </div>
+                  <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; font-size:12.5px; color:var(--ink-muted)"><b style="color:var(--ink)">Where does it run?</b><span class="chip"><span class="radio"></span>On my network</span><span class="chip on" style="background:var(--panel); color:var(--ink); border-color:var(--ink)"><span class="radio on"></span>Outside it (cloud)</span></div>
+                  <div class="dfoot"><span class="grow">Prices are optional. Without them, this model shows tokens but no cost.</span><span class="btn btn-g btn-sm">Test</span><span class="btn btn-p btn-sm">Add provider</span></div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="cap"><h3>SCR-6 · W9 · Add a custom endpoint <a class="qref" href="#questions">Q1</a></h3><p>For anything else that speaks the OpenAI API, such as a company's Azure deployment. You say where it runs, because that sets its Local or Cloud pill. Context length drives splitting long recordings, and prices make cost show up.</p></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ PICKER ============ -->
+  <section id="picker">
+    <div class="sec-hd">
+      <h2>The model picker</h2>
+      <p class="muted">One picker for every place a model is chosen: a task's model or fallback, a person's own models, and "Regenerate with another model" on a recording. It lists every model from every provider the person can use, local ones first.</p>
+    </div>
+    <div class="webs">
+      <div class="web-wrap">
+        <div class="browser">
+          <div class="bchrome"><span class="dots"><i></i><i></i><i></i></span><span class="url">scribe.example.com/settings/ai</span></div>
+          <div class="app rel" style="height:900px">
+            <div class="wh"><div class="in"><img class="lt" src="../brand/logo/lockup-light.svg" alt="ScribeWorks"><img class="dk" src="../brand/logo/lockup-dark.svg" alt="ScribeWorks">
+              <nav><span>Recordings</span><span class="on">Settings</span></nav>
+              <span class="who"><span class="av">J</span>Joel</span></div></div>
+            <div class="scrim" style="padding-top:22px">
+              <div class="dlg wide">
+                <div class="dh"><h3>Model for Summary</h3><span>Now: uses the default (Claude Haiku 5.5)</span><span class="x">×</span></div>
+                <div class="toolbar">
+                  <span class="search" style="width:260px"><svg class="i s"><use href="#i-search"/></svg>Search 324 models</span>
+                  <span class="wseg"><span class="on">All</span><span><svg class="i s"><use href="#i-server"/></svg>Local <i>6</i></span><span><svg class="i s"><use href="#i-cloud"/></svg>Cloud <i>318</i></span></span>
+                  <span class="chip">Context ≥ 32k</span>
+                  <span class="chip">Provider: any ▾</span>
+                  <span style="flex:1"></span>
+                  <span class="sm" style="color:var(--ink-faint)">Cheapest first ▾</span>
+                </div>
+                <div class="tbl"><table>
+                  <thead><tr><th style="width:30px"></th><th>Model</th><th>Provider</th><th>Where</th><th class="r">Context</th><th class="r">In / M</th><th class="r">Out / M</th><th class="r">≈ per hour</th><th></th></tr></thead>
+                  <tbody>
+                    <tr class="grp"><td colspan="9">On your servers</td></tr>
+                    <tr><td><span class="radio"></span></td><td><span class="mname">qwen3:14b</span></td><td>Office GPU</td><td><span class="pill p-local">Local</span></td><td class="r mono">41k</td><td class="r sub">Free</td><td class="r sub">Free</td><td class="r sub">Free</td><td class="r"><span class="lnk">Test</span></td></tr>
+                    <tr><td><span class="radio"></span></td><td><span class="mname">gemma3:12b</span></td><td>Office GPU</td><td><span class="pill p-local">Local</span></td><td class="r mono">131k</td><td class="r sub">Free</td><td class="r sub">Free</td><td class="r sub">Free</td><td class="r"><span class="lnk">Test</span></td></tr>
+                    <tr><td><span class="radio"></span></td><td><span class="mname">qwen3:8b</span></td><td>Office GPU</td><td><span class="pill p-local">Local</span></td><td class="r mono">8k <span class="pill p-wait" style="font-family:ui-sans-serif, system-ui, sans-serif">Splits</span></td><td class="r sub">Free</td><td class="r sub">Free</td><td class="r sub">Free</td><td class="r"><span class="lnk">Test</span></td></tr>
+                    <tr class="grp"><td colspan="9">OpenRouter · only hosts that don't keep the text</td></tr>
+                    <tr><td><span class="radio"></span></td><td><span class="mname">Mistral Small 3.2</span><span class="mid">mistralai/mistral-small-3.2</span></td><td>OpenRouter</td><td><span class="pill p-cloud">Cloud</span></td><td class="r mono">128k</td><td class="r mono">$0.075</td><td class="r mono">$0.20</td><td class="r mono">$0.001</td><td class="r"><span class="lnk">Test</span></td></tr>
+                    <tr><td><span class="radio"></span></td><td><span class="mname">Gemini 3.1 Flash Lite</span><span class="mid">google/gemini-3.1-flash-lite</span></td><td>OpenRouter</td><td><span class="pill p-cloud">Cloud</span></td><td class="r mono">1M</td><td class="r mono">$0.25</td><td class="r mono">$1.50</td><td class="r mono">$0.004</td><td class="r"><span class="lnk">Test</span></td></tr>
+                    <tr><td><span class="radio"></span></td><td><span class="mname">DeepSeek V3.2</span><span class="mid">deepseek/deepseek-v3.2</span></td><td>OpenRouter</td><td><span class="pill p-cloud">Cloud</span></td><td class="r mono">164k</td><td class="r mono">$0.27</td><td class="r mono">$0.40</td><td class="r mono">$0.004</td><td class="r"><span class="lnk">Test</span></td></tr>
+                    <tr><td><span class="radio"></span></td><td><span class="mname">GPT-5 mini</span><span class="mid">openai/gpt-5-mini</span></td><td>OpenRouter</td><td><span class="pill p-cloud">Cloud</span></td><td class="r mono">400k</td><td class="r mono">$0.25</td><td class="r mono">$2.00</td><td class="r mono">$0.005</td><td class="r"><span class="lnk">Test</span></td></tr>
+                    <tr class="sel"><td><span class="radio on"></span></td><td><span class="mname">Claude Haiku 5.5</span><span class="mid">anthropic/claude-haiku-5.5</span></td><td>OpenRouter</td><td><span class="pill p-cloud">Cloud</span></td><td class="r mono">200k</td><td class="r mono">$1.00</td><td class="r mono">$5.00</td><td class="r mono">$0.016</td><td class="r"><span class="lnk">Test</span></td></tr>
+                    <tr><td><span class="radio"></span></td><td><span class="mname">Claude Sonnet 5</span><span class="mid">anthropic/claude-sonnet-5</span></td><td>OpenRouter</td><td><span class="pill p-cloud">Cloud</span></td><td class="r mono">1M</td><td class="r mono">$3.00</td><td class="r mono">$15.00</td><td class="r mono">$0.048</td><td class="r"><span class="lnk">Test</span></td></tr>
+                  </tbody>
+                </table></div>
+                <div class="tfoot"><span>Showing 9 of 324 · 41 hidden because their hosts keep the text</span><span class="lnk">Show them</span></div>
+                <div class="testbox">
+                  <div style="display:grid; gap:6px; align-content:start">
+                    <b style="color:var(--ink); font-size:13.5px">Test Claude Haiku 5.5 on Summary</b>
+                    <span class="inp" style="font-size:12.5px">Sample: Weekly team sync · 12:40 ▾</span>
+                    <span>Runs the real Summary prompt on a recording you pick. It costs what it says below.</span>
+                    <div class="okbox"><svg class="i s"><use href="#i-check"/></svg><b>Answered in 3.4 s</b><span></span><span class="mono" style="font-size:12px">2,914 in · 286 out · $0.0043</span></div>
+                  </div>
+                  <div class="out">
+                    <b style="color:var(--ink)">Overview</b>
+                    <span>The team agreed to ship the import screen on Thursday and move the permissions prompt to the first press of Record.</span>
+                    <b style="color:var(--ink)">Actions</b>
+                    <span>Priya: update the empty state copy. Tom: check iOS background audio.</span>
+                  </div>
+                </div>
+                <div class="dfoot"><span class="grow">≈ per hour: one recorded hour is about 12,000 tokens in and 800 out for a summary.</span><span class="btn btn-g btn-sm">Keep using the default</span><span class="btn btn-g btn-sm">Cancel</span><span class="btn btn-p btn-sm">Use for Summary</span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="cap" style="max-width:900px"><h3>SCR-6 · W10 · The model picker <a class="qref" href="#questions">Q1</a><a class="qref" href="#questions">Q9</a></h3><p>Search, Local and Cloud filters, a context filter and sort. Local models come first and are free. OpenRouter rows show the price per million tokens in and out, and a cost per recorded hour for this task, so prices compare at a glance. A model with a small context gets a "Splits" pill. Test runs the real prompt on a recording you pick and shows the answer, the time, the tokens and the cost. The list comes from the server, so the browser never sees a key.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ PERSON ============ -->
+  <section id="person">
+    <div class="sec-hd">
+      <h2>A person's Settings › AI</h2>
+      <p class="muted">What someone who isn't an admin sees. They choose between the server's models and their own key. When the admin has turned own keys off, the option stays visible but locked, with the reason in words.</p>
+    </div>
+    <div class="webs" style="grid-template-columns: repeat(auto-fit, minmax(min(100%, 640px), 1fr)); gap:22px">
+      <!-- W11 own key -->
+      <div class="web-wrap">
+        <div class="browser">
+          <div class="bchrome"><span class="dots"><i></i><i></i><i></i></span><span class="url">scribe.example.com/settings/ai</span></div>
+          <div class="app" style="height:740px">
+            <div class="wh"><div class="in"><img class="lt" src="../brand/logo/lockup-light.svg" alt="ScribeWorks"><img class="dk" src="../brand/logo/lockup-dark.svg" alt="ScribeWorks">
+              <nav><span>Recordings</span><span class="on">Settings</span></nav>
+              <span class="who"><span class="av">P</span></span></div></div>
+            <div class="wm"><div class="in">
+              <div class="sgrid" style="grid-template-columns:120px minmax(0,1fr); gap:16px">
+                <div class="snav"><span>Phones</span><span class="on">AI</span><span>Usage</span></div>
+                <div style="display:grid; gap:10px; min-width:0">
+                  <div class="spanel">
+                    <h3>Which models run on your recordings</h3>
+                    <div class="choice"><span class="radio"></span><b>Use the server's models</b><small>Set by your admin. Free to you.</small></div>
+                    <div class="choice on"><span class="radio on"></span><b>Use my own OpenRouter key</b><small>Your key, your models, your cost. Only for your recordings.</small></div>
+                    <label class="fl"><span>Your OpenRouter key</span><span class="inp"><span class="mono">sk-or-v1-••••••••a07c</span><span style="flex:1"></span><span class="pill p-ok"><svg class="i s"><use href="#i-check"/></svg>$4.10 left</span></span></label>
+                    <div class="tbl"><table>
+                      <thead><tr><th>Task</th><th>Model</th><th>Where</th><th></th></tr></thead>
+                      <tbody>
+                        <tr><td class="tt">Default</td><td>GPT-5 mini</td><td><span class="pill p-cloud">Cloud</span></td><td class="r"><span class="lnk">Change</span></td></tr>
+                        <tr><td class="tt">Summary</td><td><span class="def">Uses your default</span></td><td><span class="pill p-cloud">Cloud</span></td><td class="r"><span class="lnk">Set</span></td></tr>
+                        <tr><td class="tt">Clean-up</td><td>qwen3:14b <span class="sub">· server's</span></td><td><span class="pill p-local">Local</span></td><td class="r"><span class="lnk">Change</span></td></tr>
+                        <tr><td class="tt">Speaker hints</td><td><span class="def">Uses your default</span></td><td><span class="pill p-cloud">Cloud</span></td><td class="r"><span class="lnk">Set</span></td></tr>
+                      </tbody>
+                    </table></div>
+                    <p style="font-size:12px">A task can stay on the server's model. Clean-up does here, so it stays local.</p>
+                  </div>
+                  <div class="privacy"><b>Where your transcripts go</b><span>Summary and speaker hints go to OpenRouter under your key <span class="pill p-cloud">Cloud</span>. Clean-up stays on the office server <span class="pill p-local">Local</span>. Your admin can see that you use your own key, but not the key or what it costs you.</span></div>
+                  <div class="tfoot"><span>This month on your key: <span class="mono">412k tokens · $0.93</span></span><span class="lnk">Usage</span></div>
+                </div>
+              </div>
+            </div></div>
+          </div>
+        </div>
+        <div class="cap"><h3>SCR-6 · W11 · A person with their own key <a class="qref" href="#questions">Q2</a><a class="qref" href="#questions">Q3</a></h3><p>Priya chose her own OpenRouter key. She picks her own default and can leave any task on the server's model. The privacy note is written for her recordings. Her key never leaves the server once saved.</p></div>
+      </div>
+
+      <!-- W12 locked -->
+      <div class="web-wrap">
+        <div class="browser">
+          <div class="bchrome"><span class="dots"><i></i><i></i><i></i></span><span class="url">scribe.example.com/settings/ai</span></div>
+          <div class="app" style="height:740px">
+            <div class="wh"><div class="in"><img class="lt" src="../brand/logo/lockup-light.svg" alt="ScribeWorks"><img class="dk" src="../brand/logo/lockup-dark.svg" alt="ScribeWorks">
+              <nav><span>Recordings</span><span class="on">Settings</span></nav>
+              <span class="who"><span class="av">S</span></span></div></div>
+            <div class="wm"><div class="in">
+              <div class="sgrid" style="grid-template-columns:120px minmax(0,1fr); gap:16px">
+                <div class="snav"><span>Phones</span><span class="on">AI</span><span>Usage</span></div>
+                <div style="display:grid; gap:10px; min-width:0">
+                  <div class="spanel">
+                    <h3>Which models run on your recordings</h3>
+                    <div class="choice on"><span class="radio on"></span><b>Use the server's models</b><small>Set by your admin. Free to you.</small></div>
+                    <div class="choice locked"><span class="radio"></span><b>Use my own key</b><span class="lockp"><svg class="i s"><use href="#i-lock"/></svg>Turned off by your admin</span><small>Your admin keeps every recording on the server's models.</small></div>
+                    <div class="tbl"><table>
+                      <thead><tr><th>Task</th><th>Model</th><th>Where</th></tr></thead>
+                      <tbody>
+                        <tr><td class="tt">Summary</td><td>Claude Haiku 5.5</td><td><span class="pill p-cloud">Cloud</span></td></tr>
+                        <tr><td class="tt">Clean-up</td><td>qwen3:14b</td><td><span class="pill p-local">Local</span></td></tr>
+                        <tr><td class="tt">Speaker hints</td><td>Claude Haiku 5.5</td><td><span class="pill p-cloud">Cloud</span></td></tr>
+                      </tbody>
+                    </table></div>
+                    <p style="font-size:12px">Only an admin can change these. Ask Joel.</p>
+                  </div>
+                  <div class="privacy"><b>Where your transcripts go</b><span>Summary and speaker hints send your transcript text to OpenRouter <span class="pill p-cloud">Cloud</span>, using only hosts that don't keep it. Clean-up stays on the office server <span class="pill p-local">Local</span>. Audio never goes to an LLM.</span></div>
+                </div>
+              </div>
+            </div></div>
+          </div>
+        </div>
+        <div class="cap"><h3>SCR-6 · W12 · Own keys locked by the admin <a class="qref" href="#questions">Q2</a></h3><p>Sam sees the server's models read-only, the same privacy note, and the own-key option locked with the reason written on it. The lock is a pill with a word and an icon, not a greyed-out row alone.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ RECORDING ============ -->
+  <section id="recording">
+    <div class="sec-hd">
+      <h2>On a recording</h2>
+      <p class="muted">The W2 recording page from SCR-2, unchanged in layout (D15): player on top, then the transcript, with the details side panel. SCR-6 adds an <b>AI</b> card to the side panel and a model choice to Regenerate.</p>
+    </div>
+    <div class="webs">
+      <div class="web-wrap">
+        <div class="browser">
+          <div class="bchrome"><span class="dots"><i></i><i></i><i></i></span><span class="url">scribe.example.com/recordings/0193b2f4</span></div>
+          <div class="app" style="height:900px">
+            <div class="wh"><div class="in"><img class="lt" src="../brand/logo/lockup-light.svg" alt="ScribeWorks"><img class="dk" src="../brand/logo/lockup-dark.svg" alt="ScribeWorks">
+              <nav><span class="on">Recordings</span><span>Settings</span></nav>
+              <span class="who"><span class="av">J</span>Joel</span></div></div>
+            <div class="wm"><div class="in">
+              <div class="crumb"><span class="lnk">Recordings</span><svg class="i s"><use href="#i-chev"/></svg><span>Candidate interview, backend</span></div>
+              <div class="rhead">
+                <h2>Candidate interview, backend <svg class="i"><use href="#i-edit"/></svg></h2>
+                <div class="ractions"><span class="btn btn-g btn-sm"><svg class="i s"><use href="#i-dl"/></svg>Download ▾</span><span class="btn btn-g btn-sm"><svg class="i s"><use href="#i-more"/></svg></span></div>
+                <div class="rmeta"><span class="src"><svg class="i s"><use href="#i-rec"/></svg>Plaud NOTE</span><span>Thu 4 Dec 2026, 14:00</span><span class="mono">58:40</span><span class="mono">8,951 words</span><span>English (detected)</span></div>
+              </div>
+              <div class="wplayer">
+                <span class="skip"><svg class="i"><use href="#i-r15"/></svg></span>
+                <span class="pb" id="wpb"><svg class="i"><use href="#i-play"/></svg></span>
+                <svg class="wform" viewBox="0 0 600 40" preserveAspectRatio="none" aria-hidden="true" id="wform"></svg>
+                <span class="tm" id="wtm">00:01:47 / 00:58:40</span>
+                <span class="spd">1×</span>
+              </div>
+              <div class="rgrid">
+                <div style="display:grid; gap:12px; min-width:0">
+                  <div class="sumcard">
+                    <div class="sh"><h4>Summary</h4><span class="sm" style="color:var(--ink-faint)">SCR-3</span><span class="btn btn-g btn-sm"><svg class="i s"><use href="#i-refresh"/></svg>Regenerate ▾</span></div>
+                    <p>A backend candidate with two years on event ingestion. Strong on idempotency and replay testing; learned not to trust device clocks. Moved on to a shared rate-limiter exercise.</p>
+                    <span class="by">Made by Claude Haiku 5.5 · OpenRouter <span class="pill p-cloud">Cloud</span> · 4 Dec 15:44</span>
+                    <div class="menu">
+                      <div class="hl"><span>Regenerate with Claude Haiku 5.5</span><small>The Summary model · ≈ $0.016</small></div>
+                      <div><span>Regenerate with qwen3:14b</span><small>Office GPU · Local · free</small></div>
+                      <hr>
+                      <div><span>Pick another model…</span><small>Opens the model picker</small></div>
+                    </div>
+                  </div>
+                  <div class="wtx" id="wtx">
+                    <div class="tsrch"><span>Click a line to play from there</span><span class="wseg"><span class="on">Clean</span><span>Raw</span></span><span class="search"><svg class="i s"><use href="#i-search"/></svg>Find in transcript</span></div>
+                  </div>
+                </div>
+                <div class="side">
+                  <div class="dl"><h4>Recording</h4>
+                    <div><span>Source</span><span>Plaud NOTE <span class="mono">••••4821</span></span></div>
+                    <div><span>Recorded</span><span>4 Dec 14:00</span></div>
+                    <div><span>Transcribed</span><span>4 Dec 15:41 · on Pixel 8</span></div>
+                    <div><span>Model</span><span class="mono">whisper-small</span></div>
+                    <div><span>Uploaded</span><span>4 Dec 15:43</span></div>
+                  </div>
+                  <div class="dl"><h4>AI <a class="qref" href="#questions">Q3</a></h4>
+                    <div class="ai"><span class="an">Summary <span class="pill p-cloud">Cloud</span></span><span class="am">Claude Haiku 5.5 · OpenRouter</span><span class="am mono">14,210 in · 812 out · $0.018</span></div>
+                    <div class="ai"><span class="an">Clean-up <span class="pill p-local">Local</span></span><span class="am">qwen3:14b · Office GPU</span><span class="am mono">13,950 in · 13,402 out · free</span></div>
+                    <div class="ai"><span class="an">Speaker hints <span class="pill p-cloud">Cloud</span></span><span class="am">Claude Haiku 5.5 · OpenRouter</span><span class="am mono">9,120 in · 140 out · $0.010</span></div>
+                    <div class="tot"><span>Total</span><span class="mono">$0.028</span></div>
+                    <span class="am" style="font-size:11.5px; color:var(--ink-faint)">Server's models. Cost as OpenRouter reported it.</span>
+                  </div>
+                  <div class="dl"><h4>Download</h4>
+                    <div><span>Audio</span><span class="lnk">.opus</span></div>
+                    <div><span>Transcript</span><span><span class="lnk">.txt</span> · <span class="lnk">.md</span> · <span class="lnk">.srt</span></span></div>
+                  </div>
+                </div>
+              </div>
+            </div></div>
+          </div>
+        </div>
+        <div class="cap" style="max-width:900px"><h3>SCR-6 · W13 · A recording: which model made what <a class="qref" href="#questions">Q3</a><a class="qref" href="#questions">Q8</a></h3><p>New: the AI card in the side panel. Per task it shows the model, the provider, a Local or Cloud pill, and the tokens and cost the provider reported. Local runs say "free". The summary card (SCR-3) says which model made it, and Regenerate offers the task's model, a local model, or the picker. The summary card and the Clean/Raw toggle are drawn only as context. Click a transcript line to seek, as in SCR-2.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ USAGE ============ -->
+  <section id="usage">
+    <div class="sec-hd">
+      <h2>Usage</h2>
+      <p class="muted">Settings › Usage. An admin sees the whole server. A person sees only their own recordings, the same page with one row.</p>
+    </div>
+    <div class="webs">
+      <div class="web-wrap">
+        <div class="browser">
+          <div class="bchrome"><span class="dots"><i></i><i></i><i></i></span><span class="url">scribe.example.com/settings/usage</span></div>
+          <div class="app" style="height:690px">
+            <div class="wh"><div class="in"><img class="lt" src="../brand/logo/lockup-light.svg" alt="ScribeWorks"><img class="dk" src="../brand/logo/lockup-dark.svg" alt="ScribeWorks">
+              <nav><span>Recordings</span><span class="on">Settings</span></nav>
+              <span class="who"><span class="av">J</span>Joel</span></div></div>
+            <div class="wm"><div class="in">
+              <div class="sgrid">
+                <div class="snav"><span>Phones</span><span>People</span><span>Storage</span><span>AI</span><span class="on">Usage</span></div>
+                <div style="display:grid; gap:12px; min-width:0">
+                  <div class="toolbar">
+                    <span class="wseg"><span>Oct</span><span>Nov</span><span class="on">Dec 2026</span></span>
+                    <span style="flex:1"></span>
+                    <span class="btn btn-g btn-sm"><svg class="i s"><use href="#i-dl"/></svg>Export CSV</span>
+                  </div>
+                  <div class="kpis">
+                    <div class="kpi"><span>Cost on the server's keys</span><b>$3.84</b><small>1 to 5 Dec · OpenRouter reported</small></div>
+                    <div class="kpi"><span>Tokens</span><b>4.62M</b><small>in and out, all providers</small></div>
+                    <div class="kpi"><span>Ran locally</span><b>57%</b><small>of tokens · free</small></div>
+                    <div class="kpi"><span>Recordings processed</span><b>212</b><small>3 used a fallback</small></div>
+                  </div>
+                  <div class="chart">
+                    <h4>Cost per month on the server's keys</h4>
+                    <svg viewBox="0 0 900 150" role="img" aria-label="Cost per month: Jul $4.10, Aug $6.85, Sep $9.20, Oct $11.40, Nov $14.75, Dec so far $3.84">
+                      <line x1="40" y1="124" x2="890" y2="124"/>
+                      <g>
+                        <rect class="b" x="80" y="94" width="56" height="30" rx="4"><title>Jul: $4.10</title></rect><text class="v" x="108" y="88" text-anchor="middle">$4.10</text><text x="108" y="142" text-anchor="middle">Jul</text>
+                        <rect class="b" x="220" y="74" width="56" height="50" rx="4"><title>Aug: $6.85</title></rect><text class="v" x="248" y="68" text-anchor="middle">$6.85</text><text x="248" y="142" text-anchor="middle">Aug</text>
+                        <rect class="b" x="360" y="57" width="56" height="67" rx="4"><title>Sep: $9.20</title></rect><text class="v" x="388" y="51" text-anchor="middle">$9.20</text><text x="388" y="142" text-anchor="middle">Sep</text>
+                        <rect class="b" x="500" y="41" width="56" height="83" rx="4"><title>Oct: $11.40</title></rect><text class="v" x="528" y="35" text-anchor="middle">$11.40</text><text x="528" y="142" text-anchor="middle">Oct</text>
+                        <rect class="b" x="640" y="17" width="56" height="107" rx="4"><title>Nov: $14.75</title></rect><text class="v" x="668" y="11" text-anchor="middle">$14.75</text><text x="668" y="142" text-anchor="middle">Nov</text>
+                        <rect class="b part" x="780" y="96" width="56" height="28" rx="4"><title>Dec so far: $3.84</title></rect><text class="v" x="808" y="90" text-anchor="middle">$3.84</text><text x="808" y="142" text-anchor="middle">Dec so far</text>
+                      </g>
+                    </svg>
+                  </div>
+                  <div class="two">
+                    <div class="tbl"><table>
+                      <thead><tr><th>By task</th><th class="r">Tokens</th><th class="r">Cost</th></tr></thead>
+                      <tbody>
+                        <tr><td class="tt">Summary <span class="sub" style="font-weight:400">Haiku 5.5 · Cloud</span></td><td class="r mono">1.31M</td><td class="r mono">$2.41</td></tr>
+                        <tr><td class="tt">Clean-up <span class="sub" style="font-weight:400">qwen3:14b · Local</span></td><td class="r mono">2.64M</td><td class="r sub">free</td></tr>
+                        <tr><td class="tt">Speaker hints <span class="sub" style="font-weight:400">Haiku 5.5 · Cloud</span></td><td class="r mono">0.63M</td><td class="r mono">$1.31</td></tr>
+                        <tr><td class="tt">Tests and regenerates</td><td class="r mono">0.04M</td><td class="r mono">$0.12</td></tr>
+                      </tbody>
+                    </table></div>
+                    <div class="tbl"><table>
+                      <thead><tr><th>By person</th><th class="r">Recordings</th><th class="r">Tokens</th><th class="r">Cost</th></tr></thead>
+                      <tbody>
+                        <tr><td class="tt">Joel</td><td class="r mono">96</td><td class="r mono">2.08M</td><td class="r mono">$1.74</td></tr>
+                        <tr><td class="tt">Sam Lee</td><td class="r mono">61</td><td class="r mono">1.33M</td><td class="r mono">$1.19</td></tr>
+                        <tr><td class="tt">Tom Okafor</td><td class="r mono">38</td><td class="r mono">0.80M</td><td class="r mono">$0.91</td></tr>
+                        <tr><td class="tt">Priya Nair</td><td class="r mono">17</td><td class="r mono">0.41M</td><td class="r"><span class="pill p-dev"><svg class="i s"><use href="#i-key"/></svg>Own key</span></td></tr>
+                      </tbody>
+                    </table></div>
+                  </div>
+                  <p class="sm" style="color:var(--ink-faint); font-size:12px">Cost is what each provider reported per call. Local models report tokens only. Custom endpoints show cost only if you entered prices. Own-key cost is paid by that person and shown only to them.</p>
+                </div>
+              </div>
+            </div></div>
+          </div>
+        </div>
+        <div class="cap" style="max-width:900px"><h3>SCR-6 · W14 · Usage (admin) <a class="qref" href="#questions">Q3</a><a class="qref" href="#questions">Q5</a></h3><p>New page. Cost and tokens for a month, a bar per month (hover a bar for its value), then by task and by person. People on their own key show tokens and an "Own key" pill instead of a cost. No budgets or caps here; the OpenRouter credit and key limit are on Settings › AI (Q5).</p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ PHONE ============ -->
+  <section id="phone">
+    <div class="sec-hd">
+      <h2>Phone</h2>
+      <p class="muted">The phone transcribes; the server runs the LLM tasks. So the phone only reads: which models the server uses, where the text goes, and per recording what each task cost. Changing anything happens on the web (Q7).</p>
+    </div>
+    <div class="phones">
+      <!-- P10 settings -->
+      <div class="ph-wrap">
+        <div class="phone"><div class="app">
+          <div class="sb"><span>10:51</span><b></b><span>5G ▮</span></div>
+          <div class="ab"><h1>Settings</h1></div>
+          <div class="body">
+            <div class="grp">Server</div>
+            <div class="set">
+              <div class="noic"><span class="k">scribe.example.com</span><span class="r"><span class="pill p-ok">Connected</span></span><span class="v">Signed in with Google · Sign out</span></div>
+            </div>
+            <div class="grp">Transcription</div>
+            <div class="set">
+              <div class="noic"><span class="k">Model</span><span class="r">Whisper small<svg class="i s"><use href="#i-chev"/></svg></span><span class="v">On this phone · 466 MB</span></div>
+            </div>
+            <div class="grp">AI on your server</div>
+            <div class="set">
+              <div class="noic"><span class="k">Summary</span><span class="r"><span class="pill p-cloud">Cloud</span></span><span class="v">Claude Haiku 5.5 · OpenRouter</span></div>
+              <div class="noic"><span class="k">Clean-up</span><span class="r"><span class="pill p-local">Local</span></span><span class="v">qwen3:14b · Office GPU</span></div>
+              <div class="noic"><span class="k">Speaker hints</span><span class="r"><span class="pill p-cloud">Cloud</span></span><span class="v">Claude Haiku 5.5 · OpenRouter</span></div>
+              <div class="noic"><span class="k">Models</span><span class="r">The server's</span><span class="v">Own keys are turned off</span></div>
+            </div>
+            <p class="note">Transcript text for Summary and Speaker hints leaves your network. Audio never goes to an LLM. Change models on the web, in Settings › AI.</p>
+            <div class="grp">Upload</div>
+            <div class="set">
+              <div class="noic"><span class="k">Upload audio</span><span class="r"><span class="tog on"></span></span><span class="v">Off keeps audio on this phone</span></div>
+            </div>
+          </div>
+          <div class="tb"><span><svg class="i"><use href="#i-list"/></svg>Recordings</span><span><svg class="i"><use href="#i-plug"/></svg>Sources</span><span class="on"><svg class="i"><use href="#i-gear"/></svg>Settings</span></div>
+        </div></div>
+        <div class="cap"><h3>SCR-6 · P10 · Settings, with AI on your server <a class="qref" href="#questions">Q7</a></h3><p>P6 from SCR-2 with a new read-only group. It's the same privacy note as the web, so someone recording on the phone knows where the text will go before they press Record.</p></div>
+      </div>
+
+      <!-- P11 recording details sheet -->
+      <div class="ph-wrap">
+        <div class="phone"><div class="app" style="position:relative">
+          <div class="sb"><span>11:02</span><b></b><span>5G ▮</span></div>
+          <div class="ab back"><span class="ico"><svg class="i"><use href="#i-back"/></svg></span><h1 style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis">Weekly team sync</h1><span class="ico"><svg class="i"><use href="#i-more"/></svg></span></div>
+          <div class="body">
+            <div class="rmeta" style="font-size:12px; gap:8px; flex:none"><span class="src"><svg class="i s"><use href="#i-rec"/></svg>Plaud NOTE</span><span>Today 09:30</span><span class="num">34:12</span><span class="pill p-ok"><svg class="i s"><use href="#i-check"/></svg>Synced</span></div>
+            <div class="tx">
+              <div class="seg-l"><span class="ts">00:12</span><span>Okay, three things today. The import screen first.</span></div>
+              <div class="seg-l"><span class="ts">00:20</span><span>It's done apart from the empty state copy.</span></div>
+              <div class="seg-l"><span class="ts">00:27</span><span>Can we ship it Thursday?</span></div>
+            </div>
+          </div>
+          <div class="phdim"></div>
+          <div class="sheet">
+            <span class="grab"></span>
+            <b style="color:var(--ink); font-size:16px">Details</b>
+            <div class="set">
+              <div class="noic"><span class="k">Transcribed</span><span class="r">Pixel 8</span><span class="v mono">whisper-small · 09:58</span></div>
+              <div class="noic"><span class="k">Summary</span><span class="r"><span class="pill p-cloud">Cloud</span></span><span class="v">Claude Haiku 5.5<br><span class="mono">8,240 in · 610 out · $0.011</span></span></div>
+              <div class="noic"><span class="k">Clean-up</span><span class="r"><span class="pill p-local">Local</span></span><span class="v">qwen3:14b<br><span class="mono">8,010 in · 7,720 out · free</span></span></div>
+              <div class="noic"><span class="k">Speaker hints</span><span class="r"><span class="pill p-cloud">Cloud</span></span><span class="v">Claude Haiku 5.5<br><span class="mono">5,300 in · 96 out · $0.006</span></span></div>
+            </div>
+            <p class="note">Total <span class="mono">$0.017</span>, as OpenRouter reported it.</p>
+          </div>
+          <div class="tb" style="visibility:hidden"><span></span><span></span><span></span></div>
+        </div></div>
+        <div class="cap"><h3>SCR-6 · P11 · Details on a recording <a class="qref" href="#questions">Q7</a><a class="qref" href="#questions">Q3</a></h3><p>P4's ⋯ menu gets a Details item. The sheet is W13's details panel for the phone: how it was transcribed, and which model ran each task, with tokens and cost.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ STATES ============ -->
+  <section id="states">
+    <div class="sec-hd">
+      <h2>States</h2>
+      <p class="muted">What goes wrong with providers and models, and what an empty server shows. Every state is written in words with an icon, never colour alone. A failed AI task never blocks the recording: the transcript is always there.</p>
+    </div>
+    <div class="app stage">
+      <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:14px; font-size:13px">
+        <span class="pill p-wait">Summary queued</span>→<span class="pill p-run">Summarising</span>→<span class="pill p-ok"><svg class="i s"><use href="#i-check"/></svg>Summary ready</span>
+        <span style="width:18px"></span><span class="pill p-wait">Waiting for Office GPU</span><span class="pill p-wait">Split into 3 parts</span><span class="pill p-wait">Made by the fallback</span><span class="pill p-bad">Summary failed</span><span class="pill p-local">Local</span><span class="pill p-cloud">Cloud</span>
+      </div>
+      <div class="states big">
+        <div class="st" style="border-color:var(--danger)"><b style="color:var(--danger)">S9 · Local server unreachable</b>
+          <div class="mini"><div class="ln"><span>Office GPU <span class="mono" style="font-size:11.5px">10.0.4.12:11434</span></span><span class="pill p-bad"><svg class="i s"><use href="#i-alert"/></svg>Unreachable since 08:12</span></div></div>
+          <span>Clean-up for 3 recordings waits and retries every 5 minutes. Its fallback is on the same server, and a local task never falls back to the cloud, so nothing leaves the network. Admins see this on Settings › AI and on each recording ("Waiting for Office GPU").</span></div>
+
+        <div class="st" style="border-color:var(--danger)"><b style="color:var(--danger)">S10 · OpenRouter key refused</b>
+          <div class="banner bad"><svg class="i s"><use href="#i-alert"/></svg><b>OpenRouter refused the server's key</b><span class="act"><span class="btn btn-d btn-sm">Replace key</span></span><span>Since 07:40. Summary and speaker hints are on hold.</span></div>
+          <span>Tasks on OpenRouter wait instead of failing. A fallback on another provider runs if one is set. Admins get the banner on every page until it's fixed.</span></div>
+
+        <div class="st"><b style="color:var(--ink)">S11 · Out of OpenRouter credit</b>
+          <div class="banner wt"><svg class="i s"><use href="#i-alert"/></svg><b>No OpenRouter credit left</b><span class="act"><span class="lnk">Top up on OpenRouter</span></span><span><span class="mono">$0.00</span> left · 6 recordings waiting</span></div>
+          <span>The same hold as S10, with its own label, as SlideWorks does it. Waiting tasks run once the credit check passes again.</span></div>
+
+        <div class="st"><b style="color:var(--ink)">S12 · Model removed upstream</b>
+          <div class="banner wt"><svg class="i s"><use href="#i-alert"/></svg><b>Claude Haiku 5.5 is no longer on OpenRouter</b><span class="act"><span class="lnk">Pick a model</span></span><span>Default now runs on its fallback, Gemini 3.1 Flash Lite.</span></div>
+          <span>Found by the daily model-list refresh, or by a "model not found" answer. With no fallback, its tasks wait. Old recordings keep the name of the model that made them.</span></div>
+
+        <div class="st"><b style="color:var(--ink)">S13 · Own keys turned off</b>
+          <div class="banner inf"><svg class="i s"><use href="#i-lock"/></svg><b>Your admin turned off own keys on 5 Dec</b><span>New recordings use the server's models. Your key was deleted from the server.</span></div>
+          <span>Shown once to each person who had a key, then W12's lock. Summaries already made with their key stay as they are.</span></div>
+
+        <div class="st" style="border-color:var(--danger)"><b style="color:var(--danger)">S14 · A person's own key fails</b>
+          <div class="mini"><div class="ln"><span>Summary</span><span class="pill p-bad"><svg class="i s"><use href="#i-alert"/></svg>Your key was refused</span></div></div>
+          <span>Priya's recording shows it on W13 with "Fix your key". It never falls back to the server's key, so the server never pays for a personal choice without the admin knowing.</span></div>
+
+        <div class="st"><b style="color:var(--ink)">S15 · Model too small, so the transcript is split</b>
+          <div class="mini"><div class="ln"><span>Summary · qwen3:8b <span class="pill p-local">Local</span></span><span class="pill p-wait">Split into 3 parts</span></div><div class="ln" style="font-size:12px; color:var(--ink-muted)"><span>Lecture 6 · <span class="mono">1:21:05 · 15.8k tokens</span>, model holds <span class="mono">8k</span></span></div></div>
+          <span>Summarised in parts, then combined (SCR-3's chunking). The AI card says so, because a split summary can miss links between parts. The picker warned with "Splits".</span></div>
+
+        <div class="st"><b style="color:var(--ink)">S16 · Made by the fallback</b>
+          <div class="mini"><div class="ln"><span>Summary · Gemini 3.1 Flash Lite</span><span class="pill p-wait">Made by the fallback</span></div><div class="ln" style="font-size:12px; color:var(--ink-muted)"><span>Claude Haiku 5.5 timed out twice at 15:44</span><span class="lnk">Regenerate</span></div></div>
+          <span>On the summary card and in the AI card. Usage counts these, so an admin notices a flaky primary.</span></div>
+
+        <div class="st"><b style="color:var(--ink)">S17 · No provider yet</b>
+          <div class="mini"><div class="ln"><span>Summaries, clean-up and speaker hints are off</span><span class="pill p-dev">Not set up</span></div></div>
+          <span>Recordings still upload, transcribe and play. An admin sees "Add a provider in Settings › AI" where the summary would be. Everyone else sees "Summaries aren't set up on this server".</span></div>
+
+        <div class="st" style="border-color:var(--danger)"><b style="color:var(--danger)">S18 · Nothing found at the address</b>
+          <div class="warn" style="margin-top:4px"><svg class="i s"><use href="#i-alert"/></svg><b>No model list at http://studio.lan:1234</b><span></span><span>Check the address, and that the server listens on the network, not only on localhost.</span></div>
+          <span>Shown in W7 after Find models. Custom endpoint still works for servers with no model list.</span></div>
+
+        <div class="st"><b style="color:var(--ink)">S19 · Test failed</b>
+          <div class="warn" style="margin-top:4px"><svg class="i s"><use href="#i-alert"/></svg><b>No answer in 60 s</b><span></span><span>Local models load on first use, which can take a minute. Try again.</span></div>
+          <span>In the picker's Test panel (W10). The model can still be chosen; the warning stays next to it until a test passes.</span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ QUESTIONS ============ -->
+  <section id="questions">
+    <div class="sec-hd">
+      <h2>Open questions</h2>
+      <p class="muted"><b>Decided 5 Dec 2026:</b> Joel picked the recommended answer for Q1–Q9. They are recorded as SCR-6 D1–D9.</p>
+    </div>
+    <div class="qs">
+
+      <form class="q card" id="q-providers" data-lavish-question="Q1 providers">
+        <h3>Q1 · Which providers are first-class?</h3>
+        <p class="ctxl">"First-class" means its own add screen and model discovery. Anything OpenAI-compatible works through Custom either way.</p>
+        <label class="opt"><input type="radio" name="a" value="OpenRouter + Local server (discovery) + Custom" checked><span>OpenRouter, Local server with discovery, and Custom<span class="rec">Recommended</span></span><small>As drawn in W7–W9. Covers one person on OpenRouter and a company on its own GPU.</small></label>
+        <label class="opt"><input type="radio" name="a" value="OpenRouter + Custom only"><span>OpenRouter and Custom only</span><small>Local servers go through Custom with a typed model name. Less to build, worse setup.</small></label>
+        <label class="opt"><input type="radio" name="a" value="Also direct OpenAI / Anthropic / Gemini"><span>Also OpenAI, Anthropic and Gemini directly</span><small>For companies with a contract with one vendor. Three more adapters to keep working.</small></label>
+        <textarea name="notes" placeholder="Notes (optional)"></textarea>
+        <button type="submit">Queue answer</button><span class="queued" hidden>Queued ✓</span>
+      </form>
+
+      <form class="q card" id="q-ownkeys" data-lavish-question="Q2 own keys">
+        <h3>Q2 · Can people use their own keys by default?</h3>
+        <label class="opt"><input type="radio" name="a" value="Off by default; admin turns it on" checked><span>Off by default; the admin turns it on<span class="rec">Recommended</span></span><small>The admin decides where transcripts go before anyone else can change it. W6 shows it on, W12 shows it off.</small></label>
+        <label class="opt"><input type="radio" name="a" value="On by default; admin can forbid"><span>On by default; the admin can turn it off</span><small>Friendlier for a family or a small team. A company has to remember to turn it off.</small></label>
+        <label class="opt"><input type="radio" name="a" value="Not in this feature"><span>Not in this feature: server models only</span><small>Drops W11, W12 and S13–S14. Halves the settings work.</small></label>
+        <textarea name="notes" placeholder="Notes (optional)"></textarea>
+        <button type="submit">Queue answer</button><span class="queued" hidden>Queued ✓</span>
+      </form>
+
+      <form class="q card" id="q-cost" data-lavish-question="Q3 cost">
+        <h3>Q3 · Who sees cost?</h3>
+        <label class="opt"><input type="radio" name="a" value="Everyone sees tokens+cost on their own recordings; admins see all; local says free" checked><span>Everyone sees tokens and cost on their own recordings; admins see the whole server; local says "free"<span class="rec">Recommended</span></span><small>As drawn in W13, W14 and P11. Recordings are private to the uploader (SCR-2 D18, proposed), so nobody sees anyone else's.</small></label>
+        <label class="opt"><input type="radio" name="a" value="Admins only"><span>Admins only</span><small>People see the model but no cost. Less noise, less awareness.</small></label>
+        <label class="opt"><input type="radio" name="a" value="Tokens only, no cost"><span>Tokens only, never cost</span><small>Avoids showing prices that may be wrong, but makes Usage much less useful.</small></label>
+        <textarea name="notes" placeholder="Notes (optional)"></textarea>
+        <button type="submit">Queue answer</button><span class="queued" hidden>Queued ✓</span>
+      </form>
+
+      <form class="q card" id="q-pertask" data-lavish-question="Q4 per task">
+        <h3>Q4 · One model per task, or a default with overrides?</h3>
+        <label class="opt"><input type="radio" name="a" value="Default model + optional per-task overrides" checked><span>A default model, with an optional model per task<span class="rec">Recommended</span></span><small>As in W6. One model is enough to start, SCR-3's endpoint maps onto the default, and a new task later needs no setup.</small></label>
+        <label class="opt"><input type="radio" name="a" value="A required model for each task"><span>A model for every task, all required</span><small>Explicit, but every new task means another required setting.</small></label>
+        <label class="opt"><input type="radio" name="a" value="One model for everything"><span>One model for everything</span><small>Simplest. Clean-up is the most token-heavy task, and it then can't move to a local model on its own.</small></label>
+        <textarea name="notes" placeholder="Notes (optional)"></textarea>
+        <button type="submit">Queue answer</button><span class="queued" hidden>Queued ✓</span>
+      </form>
+
+      <form class="q card" id="q-budget" data-lavish-question="Q5 budgets">
+        <h3>Q5 · Budgets and spend caps?</h3>
+        <label class="opt"><input type="radio" name="a" value="None in ScribeWorks; use the OpenRouter key's limit, show credit" checked><span>None in ScribeWorks: show credit and the key's limit, set the limit on OpenRouter<span class="rec">Recommended</span></span><small>OpenRouter keys already have limits, and local models cost nothing. S11 covers running out.</small></label>
+        <label class="opt"><input type="radio" name="a" value="Monthly cap for the server, warn at 80%, pause at 100%"><span>A monthly cap for the server: warn at 80%, pause cloud tasks at 100%</span><small>Works for custom endpoints too. Needs prices we trust and a new paused state.</small></label>
+        <label class="opt"><input type="radio" name="a" value="Server cap plus per-person caps"><span>A server cap and a cap per person</span><small>For bigger teams. The most settings and states.</small></label>
+        <textarea name="notes" placeholder="Notes (optional)"></textarea>
+        <button type="submit">Queue answer</button><span class="queued" hidden>Queued ✓</span>
+      </form>
+
+      <form class="q card" id="q-fallback" data-lavish-question="Q6 fallback">
+        <h3>Q6 · A fallback model if the main one fails?</h3>
+        <label class="opt"><input type="radio" name="a" value="Optional fallback per task; never local to cloud" checked><span>An optional fallback for each task; a local task never falls back to the cloud<span class="rec">Recommended</span></span><small>As in W6, S9 and S16. Keeps summaries coming without breaking the privacy promise.</small></label>
+        <label class="opt"><input type="radio" name="a" value="No fallback; wait and retry"><span>No fallback: wait and retry</span><small>Simplest and predictable. Summaries are late whenever the provider is down.</small></label>
+        <label class="opt"><input type="radio" name="a" value="One fallback for the whole server"><span>One fallback model for the whole server</span><small>One setting, but a cloud fallback would then cover a local task unless we add the same rule.</small></label>
+        <textarea name="notes" placeholder="Notes (optional)"></textarea>
+        <button type="submit">Queue answer</button><span class="queued" hidden>Queued ✓</span>
+      </form>
+
+      <form class="q card" id="q-phone" data-lavish-question="Q7 phone">
+        <h3>Q7 · Does the phone app show any of this?</h3>
+        <label class="opt"><input type="radio" name="a" value="Read-only: models, local/cloud, per-recording details" checked><span>Read-only: the server's models, Local or Cloud, and per-recording details<span class="rec">Recommended</span></span><small>As in P10 and P11. People who only use the phone still learn where their text goes.</small></label>
+        <label class="opt"><input type="radio" name="a" value="Nothing on the phone"><span>Nothing on the phone</span><small>No mobile work in this feature. The privacy note is only on the web.</small></label>
+        <label class="opt"><input type="radio" name="a" value="Full settings on the phone too"><span>Full settings on the phone too, including own keys</span><small>Pasting keys on a phone is awkward, and it doubles the settings UI.</small></label>
+        <textarea name="notes" placeholder="Notes (optional)"></textarea>
+        <button type="submit">Queue answer</button><span class="queued" hidden>Queued ✓</span>
+      </form>
+
+      <form class="q card" id="q-regen" data-lavish-question="Q8 regenerate">
+        <h3>Q8 · Can someone regenerate one recording with a different model?</h3>
+        <label class="opt"><input type="radio" name="a" value="Yes, from models the server already uses plus the picker" checked><span>Yes: the task's model, other models in use on the server, or the picker<span class="rec">Recommended</span></span><small>As in W13's Regenerate menu. Cost is shown before it runs. Usage counts it as "Tests and regenerates".</small></label>
+        <label class="opt"><input type="radio" name="a" value="Yes, but only models used by a task"><span>Yes, but only models already set for a task</span><small>No picker for people. Keeps cost predictable for the admin.</small></label>
+        <label class="opt"><input type="radio" name="a" value="No, task model only"><span>No: Regenerate always uses the task's model</span><small>Simplest. To try another model, change the task.</small></label>
+        <textarea name="notes" placeholder="Notes (optional)"></textarea>
+        <button type="submit">Queue answer</button><span class="queued" hidden>Queued ✓</span>
+      </form>
+
+      <form class="q card" id="q-nokeep" data-lavish-question="Q9 data collection">
+        <h3>Q9 · "Only use hosts that don't keep the text" on OpenRouter</h3>
+        <label class="opt"><input type="radio" name="a" value="On by default, admin can turn off, applies to own keys too" checked><span>On by default; the admin can turn it off; it applies to own keys too<span class="rec">Recommended</span></span><small>Transcripts are private by nature. It hides about 1 in 8 models, mostly free ones (W10).</small></label>
+        <label class="opt"><input type="radio" name="a" value="Off by default"><span>Off by default</span><small>More and cheaper models. Some hosts log or train on prompts.</small></label>
+        <label class="opt"><input type="radio" name="a" value="Always on, no switch"><span>Always on, no switch</span><small>One less setting, and free models are never available.</small></label>
+        <textarea name="notes" placeholder="Notes (optional)"></textarea>
+        <button type="submit">Queue answer</button><span class="queued" hidden>Queued ✓</span>
+      </form>
+
+      <form class="q card" id="q-else" data-lavish-question="Q10 other">
+        <h3>Q10 · Anything else?</h3>
+        <p class="ctxl">For example: a provider you want first-class, a screen that's missing, or something drawn here that belongs in another feature.</p>
+        <textarea name="notes" placeholder="Anything else" style="min-height:90px"></textarea>
+        <button type="submit">Queue answer</button><span class="queued" hidden>Queued ✓</span>
+      </form>
+    </div>
+
+    <div class="sendall" style="margin-top:16px">
+      <button type="button" id="queueAll">Queue all answers</button>
+      <button type="button" class="alt" id="copyAll">Copy all answers as text</button>
+      <span data-lavish-copy-all-status role="status" aria-live="polite" class="sm muted"></span>
+    </div>
+  </section>
+</main>
+
+<script>
+// theme
+for (const r of document.querySelectorAll('input[name=theme]')) {
+  r.addEventListener('change', () => document.body.classList.toggle('dark', r.value === 'dark' && r.checked));
+}
+
+// web transcript + click-to-seek
+const lines = [
+  ['00:00:04', "Thanks for making the time. Let's start with what you worked on most recently."],
+  ['00:00:11', "Sure. For the last two years I've been on the ingestion side of a logistics platform."],
+  ['00:00:19', "Mostly event pipelines: getting scans from depots into one place within a few seconds."],
+  ['00:00:31', "What was the hardest part of that?"],
+  ['00:00:35', "Duplicates. Scanners retry when the network drops, so the same event can arrive three times."],
+  ['00:00:46', "We keyed everything on the device id plus the scanner's own sequence number and made writes idempotent."],
+  ['00:01:02', "How did you test that it actually held up?"],
+  ['00:01:07', "We replayed a day of production traffic with random drops and reorderings, and compared counts."],
+  ['00:01:23', "Did you find anything surprising?"],
+  ['00:01:27', "Clock skew. Two depots had devices an hour out, which broke our ordering assumptions."],
+  ['00:01:41', "So we stopped trusting device time for ordering and only used it for display."],
+  ['00:01:47', "That's a good lesson. How would you design the storage if you started again?"],
+  ['00:01:55', "Append-only log first, then projections. We built the tables first and paid for it."],
+  ['00:02:08', "Let's switch to something more hands-on. I'll share a small exercise."],
+  ['00:02:14', "It's a rate limiter. Talk me through how you'd approach it before you write anything."],
+  ['00:02:24', "First question is whether it's per instance or shared across instances, because that changes everything."],
+  ['00:02:36', "Assume shared, three instances behind a load balancer."],
+];
+const total = 58*60+40, wtx = document.getElementById('wtx'), tm = document.getElementById('wtm');
+const toSec = t => t.split(':').reduce((a, b) => a*60 + +b, 0);
+const fmt = s => [Math.floor(s/3600), Math.floor(s/60)%60, s%60].map(n => String(n).padStart(2,'0')).join(':');
+lines.forEach(([t, text], i) => {
+  const d = document.createElement('div');
+  d.className = 'wseg-l' + (i === 11 ? ' cur' : '');
+  d.setAttribute('role', 'button'); d.tabIndex = 0;
+  d.innerHTML = `<span class="ts">${t}</span><span></span>`;
+  d.lastChild.textContent = text;
+  d.addEventListener('click', () => seek(i));
+  wtx.appendChild(d);
+});
+// waveform
+const wf = document.getElementById('wform');
+let svg = '';
+for (let x = 0; x < 600; x += 4) {
+  const h = 6 + Math.abs(Math.sin(x*0.07) * Math.cos(x*0.013) * 26) + (x % 12 === 0 ? 4 : 0);
+  svg += `<rect x="${x}" y="${20 - h/2}" width="2.4" height="${h}" rx="1.2" data-x="${x}"/>`;
+}
+wf.innerHTML = svg;
+function seek(i) {
+  [...wtx.querySelectorAll('.wseg-l')].forEach((el, j) => el.classList.toggle('cur', j === i));
+  const s = toSec(lines[i][0]);
+  tm.textContent = fmt(s) + ' / ' + fmt(total);
+  const px = Math.max(4, s / total * 600);
+  wf.querySelectorAll('rect').forEach(r => r.setAttribute('fill', +r.dataset.x < px ? 'var(--ink)' : 'var(--edge-strong)'));
+}
+seek(11);
+
+// questions
+function answerOf(form) {
+  const fd = new FormData(form);
+  return { choice: fd.get('a'), notes: (fd.get('notes') || '').trim() };
+}
+function queueForm(form) {
+  const key = form.getAttribute('data-lavish-question');
+  const title = form.querySelector('h3').textContent;
+  const { choice, notes } = answerOf(form);
+  if (!choice && !notes) return false;
+  const text = `${title} → ${choice || '(no pick)'}${notes ? ' | notes: ' + notes : ''}`;
+  if (window.lavish?.queuePrompt) {
+    window.lavish.queuePrompt(`SCR-6 mockups. ${text}`, { tag: 'choice', text, element: form, queueKey: key, data: { question: key, answer: choice || null, notes } });
+  }
+  const q = form.querySelector('.queued'); if (q) q.hidden = false;
+  return true;
+}
+for (const f of document.querySelectorAll('form.q')) {
+  f.addEventListener('submit', e => { e.preventDefault(); queueForm(f); });
+  f.addEventListener('change', () => { const q = f.querySelector('.queued'); if (q) q.hidden = true; });
+}
+document.getElementById('queueAll').addEventListener('click', () => {
+  document.querySelectorAll('form.q').forEach(queueForm);
+});
+document.getElementById('copyAll').addEventListener('click', async (e) => {
+  const out = [...document.querySelectorAll('form.q')].map(f => {
+    const { choice, notes } = answerOf(f);
+    return `${f.querySelector('h3').textContent}\n  ${choice || '(no pick)'}${notes ? '\n  notes: ' + notes : ''}`;
+  }).join('\n');
+  const status = e.target.parentElement.querySelector('[data-lavish-copy-all-status]');
+  try { await navigator.clipboard.writeText(out); status.textContent = 'Copied. Paste it into the chat.'; }
+  catch { status.textContent = 'Copy failed; select the text manually.'; }
+});
+</script>
+</body>
+</html>

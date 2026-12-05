@@ -1,0 +1,1109 @@
+<!doctype html>
+<html lang="en" data-lavish-annotate="on">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ScribeWorks · SCR-7 MCP mockups</title>
+<style>
+*, *::before, *::after { box-sizing: border-box; }
+:where(.grid, .row, .phones, .webs, .qs, .flex) > * { min-width: 0; }
+:where(p, h1, h2, h3, li, td, th, label) { overflow-wrap: anywhere; }
+
+/* ---------- review chrome (neutral, not the product) ---------- */
+html { background: #f3f3f1; }
+body { margin: 0; font: 14px/1.5 Inter, system-ui, sans-serif; color: #1c1c1a; }
+main { max-width: 1440px; margin: 0 auto; padding: 28px 24px 120px; display: grid; gap: 44px; }
+h1 { margin: 0; font-size: 26px; font-weight: 700; letter-spacing: -0.01em; }
+h2 { margin: 0 0 4px; font-size: 19px; font-weight: 650; }
+h3 { margin: 0; font-size: 15px; font-weight: 650; }
+p { margin: 0; }
+.muted { color: #5f5f5a; } .sm { font-size: 12.5px; }
+code { font: 12px ui-monospace, SFMono-Regular, monospace; background: #e7e7e3; padding: 1px 5px; border-radius: 4px; }
+.card { background: #fff; border: 1px solid #e0e0db; border-radius: 12px; padding: 18px; }
+.lead { display: grid; gap: 10px; max-width: 900px; }
+.lead ul { margin: 0; padding-left: 18px; display: grid; gap: 3px; }
+.controls { position: sticky; top: 0; z-index: 20; background: rgba(243,243,241,.94); backdrop-filter: blur(6px); border-bottom: 1px solid #e0e0db; margin: 0 -24px; padding: 10px 24px; display: flex; gap: 18px; flex-wrap: wrap; align-items: center; }
+.seg { display: inline-flex; border: 1px solid #d4d4ce; border-radius: 9px; overflow: hidden; background: #fff; }
+.seg label { display: inline-flex; align-items: center; gap: 6px; padding: 6px 11px; font-size: 13px; cursor: pointer; border-right: 1px solid #e6e6e1; }
+.seg label:last-child { border-right: 0; }
+.seg input { position: absolute; opacity: 0; pointer-events: none; }
+.seg label:has(input:checked) { background: #1c1c1a; color: #fff; }
+.ctl { display: flex; gap: 8px; align-items: center; }
+.ctl > span { font-size: 12px; color: #5f5f5a; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
+.jump { display: flex; gap: 12px; font-size: 13px; flex-wrap: wrap; }
+.jump a { color: #3a3a36; text-decoration: none; border-bottom: 1px dotted #9a9a94; }
+.sec-hd { display: grid; gap: 4px; margin-bottom: 16px; max-width: 900px; }
+.qref { display: inline-block; font: 600 11px Inter, sans-serif; background: #1c1c1a; color: #fff; border-radius: 999px; padding: 1px 7px; margin-left: 4px; vertical-align: 1px; text-decoration: none; }
+.cap { display: grid; gap: 3px; max-width: 360px; }
+.cap h3 { font-size: 14px; }
+.cap p { font-size: 12.5px; color: #5f5f5a; }
+
+/* ---------- product tokens (design/brand/tokens.css, SCR-13) ---------- */
+.app {
+  --ground: #faf7f2; --panel: #ffffff; --edge: #e8e1d6; --edge-strong: #d6ccbe;
+  --ink: #1d1a17; --ink-dim: #2f2a26; --ink-muted: #6b635a; --ink-faint: #756d64;
+  --signal: #c8401e; --signal-ink: #ffffff; --signal-text: #b23517; --signal-soft: #fbe7df;
+  --danger: #a3123a; --danger-soft: #fbe4ea; --ok: #18794e; --ok-soft: #e3f4ea;
+  --info: #2f5d8a; --info-soft: #e4edf6; --wait: #8a6100; --wait-soft: #f8efd6;
+  font: 14px/1.45 ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  background: var(--ground); color: var(--ink-dim);
+}
+body.dark .app {
+  --ground: #151210; --panel: #1e1a17; --edge: #2f2925; --edge-strong: #3d3530;
+  --ink: #f3eee7; --ink-dim: #e2dbd2; --ink-muted: #a89f95; --ink-faint: #968d83;
+  --signal: #f0643f; --signal-ink: #1a0d08; --signal-text: #f47a58; --signal-soft: #3a211a;
+  --danger: #ff7a98; --danger-soft: #3d1a24; --ok: #4cc38a; --ok-soft: #15302a;
+  --info: #8bb8e8; --info-soft: #1b2733; --wait: #e0b24f; --wait-soft: #2f2715;
+  color-scheme: dark;
+}
+.app .lt { display: inline; } .app .dk { display: none; }
+body.dark .app .lt { display: none; } body.dark .app .dk { display: inline; }
+.app .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-variant-numeric: tabular-nums; }
+.app .num { font-variant-numeric: tabular-nums; }
+.app svg.i { width: 18px; height: 18px; flex: none; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.app svg.i.s { width: 14px; height: 14px; }
+.app svg.i.l { width: 22px; height: 22px; }
+
+/* pills */
+.pill { display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; font-weight: 600; padding: 2px 8px; border-radius: 999px; white-space: nowrap; line-height: 1.5; }
+.p-ok { background: var(--ok-soft); color: var(--ok); }
+.p-run { background: var(--info-soft); color: var(--info); }
+.p-wait { background: var(--wait-soft); color: var(--wait); }
+.p-bad { background: var(--danger-soft); color: var(--danger); }
+.p-dev { background: transparent; color: var(--ink-muted); border: 1px solid var(--edge-strong); }
+.p-rec { background: var(--signal-soft); color: var(--signal-text); }
+.src { display: inline-flex; align-items: center; gap: 5px; color: var(--ink-muted); white-space: nowrap; }
+.bar { height: 4px; border-radius: 4px; background: var(--edge); overflow: hidden; }
+.bar > i { display: block; height: 100%; background: var(--info); border-radius: 4px; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; border-radius: 10px; padding: 9px 14px; font: 600 14px/1.2 inherit; font-family: inherit; border: 1px solid transparent; white-space: nowrap; }
+.btn-p { background: var(--signal); color: var(--signal-ink); }
+.btn-g { background: transparent; color: var(--ink-muted); border-color: var(--edge-strong); }
+.btn-d { background: transparent; color: var(--danger); border-color: var(--danger); }
+.btn-sm { padding: 5px 10px; font-size: 12.5px; border-radius: 8px; }
+.lnk { color: var(--signal-text); font-weight: 600; }
+.tog { width: 38px; height: 22px; border-radius: 999px; background: var(--edge-strong); position: relative; flex: none; }
+.tog::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: var(--panel); box-shadow: 0 1px 2px rgba(0,0,0,.25); }
+.tog.on { background: var(--ok); } .tog.on::after { left: 19px; }
+
+/* ---------- phone frame ---------- */
+.phones { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 30px 22px; }
+.ph-wrap { display: grid; gap: 10px; justify-items: center; align-content: start; }
+.ph-wrap .cap { justify-self: stretch; }
+.phone { width: 340px; height: 712px; border-radius: 38px; border: 9px solid #121212; background: #121212; box-shadow: 0 10px 30px rgba(0,0,0,.14); overflow: hidden; position: relative; }
+.phone .app { height: 100%; border-radius: 29px; overflow: hidden; display: flex; flex-direction: column; }
+.sb { height: 30px; flex: none; display: flex; justify-content: space-between; align-items: center; padding: 0 22px; font-size: 12px; font-weight: 600; color: var(--ink); }
+.sb b { width: 70px; height: 18px; border-radius: 10px; background: #121212; }
+.ab { flex: none; display: flex; align-items: center; gap: 10px; padding: 6px 16px 10px; }
+.ab h1 { font-size: 22px; font-weight: 700; color: var(--ink); margin: 0; flex: 1; letter-spacing: -0.01em; }
+.ab .ico { color: var(--ink-muted); display: inline-flex; padding: 4px; }
+.ab.back h1 { font-size: 17px; font-weight: 650; }
+.body { flex: 1; overflow: hidden; padding: 0 16px 12px; display: flex; flex-direction: column; gap: 10px; }
+.tb { flex: none; display: grid; grid-template-columns: repeat(3, 1fr); border-top: 1px solid var(--edge); background: var(--panel); padding: 7px 0 16px; }
+.tb span { display: grid; justify-items: center; gap: 2px; font-size: 10.5px; color: var(--ink-faint); font-weight: 600; }
+.tb span.on { color: var(--ink); }
+.chips { display: flex; gap: 6px; overflow: hidden; flex: none; }
+.chip { font-size: 12.5px; font-weight: 600; padding: 5px 11px; border-radius: 999px; border: 1px solid var(--edge-strong); color: var(--ink-muted); white-space: nowrap; display: inline-flex; gap: 5px; align-items: center; }
+.chip.on { background: var(--ink); color: var(--ground); border-color: var(--ink); }
+.chip i { font-style: normal; opacity: .7; font-weight: 500; }
+.dev { flex: none; background: var(--panel); border: 1px solid var(--edge); border-radius: 12px; padding: 10px 12px; display: grid; grid-template-columns: auto minmax(0,1fr) auto; gap: 4px 10px; align-items: center; }
+.dev .di { width: 34px; height: 34px; border-radius: 9px; background: var(--ground); border: 1px solid var(--edge); display: grid; place-items: center; color: var(--ink-muted); grid-row: span 2; }
+.dev b { color: var(--ink); font-size: 13.5px; }
+.dev .sm2 { font-size: 12px; color: var(--ink-muted); }
+.dev .bar { grid-column: 2 / 4; }
+.list { background: var(--panel); border: 1px solid var(--edge); border-radius: 12px; overflow: hidden; flex: none; }
+.row { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 3px 10px; padding: 9px 12px; border-top: 1px solid var(--edge); align-items: center; }
+.row:first-child { border-top: 0; }
+.row .t { color: var(--ink); font-weight: 600; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.row .m { font-size: 12px; color: var(--ink-muted); display: flex; gap: 6px; align-items: center; white-space: nowrap; overflow: hidden; }
+.row .m .dotsep::before { content: "·"; margin-right: 6px; }
+.row .bar { grid-column: 1 / 3; margin-top: 2px; }
+.row.sel { background: var(--signal-soft); }
+.fab { position: absolute; right: 18px; bottom: 78px; display: flex; gap: 10px; align-items: center; }
+.fab .rec { width: 62px; height: 62px; border-radius: 50%; background: var(--signal); color: var(--signal-ink); display: grid; place-items: center; box-shadow: 0 6px 16px rgba(200,64,30,.35); }
+.fab .rec span { width: 20px; height: 20px; border-radius: 50%; background: var(--signal-ink); }
+.fab .imp { height: 42px; border-radius: 21px; padding: 0 14px; background: var(--panel); border: 1px solid var(--edge-strong); color: var(--ink-dim); display: inline-flex; align-items: center; gap: 6px; font-weight: 600; font-size: 13px; box-shadow: 0 3px 10px rgba(0,0,0,.08); }
+.grp { font-size: 11.5px; font-weight: 700; color: var(--ink-faint); text-transform: uppercase; letter-spacing: .05em; margin: 4px 2px -4px; flex: none; }
+.set { background: var(--panel); border: 1px solid var(--edge); border-radius: 12px; overflow: hidden; flex: none; }
+.set > div { display: grid; grid-template-columns: auto minmax(0,1fr) auto; gap: 1px 12px; align-items: center; padding: 10px 12px; border-top: 1px solid var(--edge); }
+.set > div:first-child { border-top: 0; }
+.set .k { color: var(--ink); font-weight: 600; font-size: 14px; }
+.set .v { font-size: 12px; color: var(--ink-muted); grid-column: 2; }
+.set .ic { color: var(--ink-muted); grid-row: span 2; display: inline-flex; }
+.set .r { grid-row: span 2; grid-column: 3; color: var(--ink-faint); display: inline-flex; align-items: center; gap: 4px; font-size: 13px; }
+.set > div.noic { grid-template-columns: minmax(0,1fr) auto; }
+.set > div.noic .v { grid-column: 1; }
+.set > div.noic .r { grid-column: 2; }
+.set > div.off { opacity: .55; }
+.note { font-size: 12px; color: var(--ink-muted); padding: 0 2px; flex: none; }
+.warn { flex: none; border-radius: 12px; padding: 10px 12px; background: var(--danger-soft); color: var(--danger); font-size: 12.5px; display: grid; grid-template-columns: auto minmax(0,1fr); gap: 2px 8px; }
+.warn b { font-size: 13px; }
+.okbox { flex: none; border-radius: 12px; padding: 10px 12px; background: var(--ok-soft); color: var(--ok); font-size: 12.5px; display: grid; grid-template-columns: auto minmax(0,1fr); gap: 2px 8px; }
+.okbox b { font-size: 13px; }
+.steps { display: grid; gap: 0; flex: none; }
+.step { display: grid; grid-template-columns: 26px minmax(0,1fr); gap: 2px 10px; padding-bottom: 12px; position: relative; }
+.step .n { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 700; border: 1.5px solid var(--edge-strong); color: var(--ink-muted); background: var(--ground); position: relative; z-index: 1; }
+.step.done .n { background: var(--ok); border-color: var(--ok); color: var(--panel); }
+.step.cur .n { border-color: var(--ink); color: var(--ink); }
+.step::before { content: ""; position: absolute; left: 12px; top: 24px; bottom: 0; border-left: 1.5px solid var(--edge-strong); }
+.step:last-child::before { display: none; }
+.step .h { color: var(--ink); font-weight: 650; font-size: 14px; padding-top: 2px; }
+.step .d { grid-column: 2; font-size: 12.5px; color: var(--ink-muted); display: grid; gap: 8px; }
+.field { background: var(--panel); border: 1px solid var(--edge-strong); border-radius: 10px; padding: 10px 12px; color: var(--ink); font-size: 14px; display: flex; gap: 8px; align-items: center; }
+.field.ph { color: var(--ink-faint); }
+.label { font-size: 12px; font-weight: 600; color: var(--ink-muted); margin-bottom: -4px; }
+
+/* recording screen */
+.recbody { flex: 1; display: grid; grid-template-rows: auto auto 1fr auto auto; gap: 14px; padding: 6px 20px 22px; text-align: center; }
+.recstate { display: inline-flex; gap: 7px; align-items: center; justify-content: center; color: var(--signal-text); font-weight: 700; font-size: 13px; text-transform: uppercase; letter-spacing: .06em; }
+.recstate i { width: 10px; height: 10px; border-radius: 50%; background: var(--signal); animation: blink 1.2s infinite; }
+@keyframes blink { 50% { opacity: .25; } }
+.timer { font-size: 54px; font-weight: 300; color: var(--ink); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.wave { align-self: center; }
+.recctl { display: flex; justify-content: center; align-items: center; gap: 34px; }
+.recctl .stop { width: 76px; height: 76px; border-radius: 50%; background: var(--signal); display: grid; place-items: center; }
+.recctl .stop span { width: 26px; height: 26px; border-radius: 6px; background: var(--signal-ink); }
+.recctl .side { width: 52px; height: 52px; border-radius: 50%; border: 1px solid var(--edge-strong); display: grid; place-items: center; color: var(--ink-muted); }
+.recctl small { display: block; font-size: 11px; color: var(--ink-muted); margin-top: 4px; }
+
+/* phone detail */
+.player { flex: none; background: var(--panel); border: 1px solid var(--edge); border-radius: 12px; padding: 10px 12px; display: grid; grid-template-columns: auto minmax(0,1fr); gap: 4px 12px; align-items: center; }
+.player .pb { width: 38px; height: 38px; border-radius: 50%; background: var(--ink); color: var(--ground); display: grid; place-items: center; grid-row: span 2; }
+.scrub { height: 4px; border-radius: 4px; background: var(--edge); position: relative; }
+.scrub i { position: absolute; left: 0; top: 0; bottom: 0; width: 28%; background: var(--ink); border-radius: 4px; }
+.scrub b { position: absolute; left: 28%; top: 50%; width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 50%; background: var(--ink); }
+.ptime { display: flex; justify-content: space-between; font-size: 11.5px; color: var(--ink-muted); font-variant-numeric: tabular-nums; }
+.tx { flex: 1; overflow: hidden; display: grid; align-content: start; gap: 1px; }
+.seg-l { display: grid; grid-template-columns: 52px minmax(0,1fr); gap: 8px; padding: 6px 8px; border-radius: 8px; font-size: 14px; color: var(--ink-dim); }
+.seg-l .ts { font-size: 11.5px; color: var(--ink-faint); padding-top: 2px; font-family: ui-monospace, SFMono-Regular, monospace; }
+.seg-l.cur { background: var(--signal-soft); color: var(--ink); }
+.seg-l.cur .ts { color: var(--signal-text); font-weight: 600; }
+
+/* ---------- web frame ---------- */
+.webs { display: grid; gap: 34px; }
+.web-wrap { display: grid; gap: 10px; }
+.browser { border-radius: 12px; overflow: hidden; border: 1px solid #cfcfc9; box-shadow: 0 10px 30px rgba(0,0,0,.10); background: #e9e9e5; }
+.bchrome { display: flex; align-items: center; gap: 12px; padding: 8px 12px; background: #e9e9e5; border-bottom: 1px solid #d6d6d0; }
+.bchrome .dots { display: flex; gap: 6px; } .bchrome .dots i { width: 11px; height: 11px; border-radius: 50%; background: #c9c9c3; display: block; }
+.bchrome .url { flex: 1; max-width: 560px; background: #fff; border-radius: 7px; padding: 4px 12px; font-size: 12px; color: #5f5f5a; font-family: ui-monospace, monospace; }
+body.dark .browser, body.dark .bchrome { background: #2a2a28; border-color: #3a3a37; }
+body.dark .bchrome .url { background: #1b1b1a; color: #a8a8a2; }
+.browser .app { height: 760px; overflow: hidden; display: flex; flex-direction: column; }
+.browser .app.short { height: 600px; }
+.wh { flex: none; border-bottom: 1px solid var(--edge); background: var(--panel); }
+.wh .in { max-width: 1240px; margin: 0 auto; display: flex; align-items: center; gap: 26px; padding: 10px 24px; }
+.wh img { height: 24px; width: auto; }
+.wh nav { display: flex; gap: 4px; flex: 1; }
+.wh nav span { font-size: 13.5px; font-weight: 600; color: var(--ink-muted); padding: 6px 10px; border-radius: 8px; }
+.wh nav span.on { color: var(--ink); background: var(--ground); }
+.wh .who { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--ink-muted); }
+.av { width: 28px; height: 28px; border-radius: 50%; background: var(--signal-soft); color: var(--signal-text); display: grid; place-items: center; font-size: 12px; font-weight: 700; }
+.wm { flex: 1; overflow: hidden; }
+.wm .in { max-width: 1240px; margin: 0 auto; padding: 22px 24px; display: grid; gap: 14px; }
+.ptitle { display: flex; align-items: baseline; gap: 12px; }
+.ptitle h2 { font-size: 24px; font-weight: 700; color: var(--ink); margin: 0; letter-spacing: -0.01em; }
+.ptitle span { color: var(--ink-faint); font-size: 13px; }
+.toolbar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.search { display: flex; align-items: center; gap: 8px; background: var(--panel); border: 1px solid var(--edge-strong); border-radius: 9px; padding: 6px 10px; width: 300px; color: var(--ink-faint); font-size: 13.5px; }
+.wseg { display: inline-flex; border: 1px solid var(--edge-strong); border-radius: 9px; overflow: hidden; background: var(--panel); }
+.wseg span { font-size: 12.5px; font-weight: 600; padding: 6px 11px; color: var(--ink-muted); border-right: 1px solid var(--edge); display: inline-flex; gap: 6px; align-items: center; white-space: nowrap; }
+.wseg span:last-child { border-right: 0; }
+.wseg span.on { background: var(--ink); color: var(--ground); }
+.wseg span i { font-style: normal; opacity: .65; font-weight: 500; }
+.tbl { background: var(--panel); border: 1px solid var(--edge); border-radius: 10px; overflow: hidden; }
+.tbl table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.tbl th { text-align: left; font-size: 11.5px; font-weight: 600; color: var(--ink-faint); text-transform: uppercase; letter-spacing: .04em; padding: 8px 12px; border-bottom: 1px solid var(--edge); background: var(--ground); white-space: nowrap; }
+.tbl td { padding: 0 12px; height: 34px; border-top: 1px solid var(--edge); color: var(--ink-dim); white-space: nowrap; }
+.tbl tr:first-child td { border-top: 0; }
+.tbl td.tt { color: var(--ink); font-weight: 600; max-width: 420px; overflow: hidden; text-overflow: ellipsis; }
+.tbl td.tt.def { color: var(--ink-muted); font-weight: 500; font-style: italic; }
+.tbl td.r, .tbl th.r { text-align: right; }
+.tbl tr.hover td { background: var(--ground); }
+.tbl td .mono { font-size: 12.5px; }
+.tfoot { display: flex; justify-content: space-between; font-size: 12.5px; color: var(--ink-faint); }
+
+/* web recording page */
+.crumb { font-size: 13px; color: var(--ink-muted); display: flex; gap: 6px; align-items: center; }
+.crumb .lnk { font-weight: 600; }
+.rhead { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 6px 20px; align-items: start; }
+.rhead h2 { font-size: 24px; font-weight: 700; color: var(--ink); margin: 0; letter-spacing: -0.01em; display: flex; gap: 8px; align-items: center; }
+.rhead h2 svg { color: var(--ink-faint); }
+.rmeta { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; font-size: 13px; color: var(--ink-muted); }
+.ractions { display: flex; gap: 8px; grid-row: span 2; }
+.wplayer { position: relative; background: var(--panel); border: 1px solid var(--edge); border-radius: 12px; padding: 10px 14px; display: grid; grid-template-columns: auto auto minmax(0,1fr) auto auto; gap: 14px; align-items: center; }
+.wplayer .pb { width: 38px; height: 38px; border-radius: 50%; background: var(--ink); color: var(--ground); display: grid; place-items: center; }
+.wplayer .skip { color: var(--ink-muted); display: inline-flex; }
+.wplayer .tm { font-size: 12.5px; color: var(--ink-muted); font-variant-numeric: tabular-nums; font-family: ui-monospace, monospace; }
+.wplayer .spd { font-size: 12px; font-weight: 700; color: var(--ink-muted); border: 1px solid var(--edge-strong); border-radius: 6px; padding: 2px 7px; }
+.wform { display: block; width: 100%; height: 40px; }
+.rgrid { display: grid; grid-template-columns: minmax(0,1fr) 290px; gap: 18px; align-items: start; }
+.wtx { background: var(--panel); border: 1px solid var(--edge); border-radius: 12px; padding: 8px; display: grid; gap: 1px; }
+.wtx .tsrch { display: flex; justify-content: space-between; align-items: center; padding: 4px 8px 8px; border-bottom: 1px solid var(--edge); margin-bottom: 4px; font-size: 12.5px; color: var(--ink-faint); }
+.wtx .tsrch .search { width: 240px; padding: 4px 9px; font-size: 12.5px; }
+.wseg-l { display: grid; grid-template-columns: 76px minmax(0,1fr); gap: 10px; padding: 6px 10px; border-radius: 8px; font-size: 14.5px; line-height: 1.55; color: var(--ink-dim); cursor: pointer; }
+.wseg-l:hover { background: var(--ground); }
+.wseg-l .ts { font-size: 12px; color: var(--ink-faint); padding-top: 3px; font-family: ui-monospace, SFMono-Regular, monospace; }
+.wseg-l:hover .ts { color: var(--signal-text); text-decoration: underline; }
+.wseg-l.cur { background: var(--signal-soft); color: var(--ink); }
+.wseg-l.cur .ts { color: var(--signal-text); font-weight: 600; }
+.side { display: grid; gap: 12px; }
+.dl { background: var(--panel); border: 1px solid var(--edge); border-radius: 12px; padding: 12px 14px; display: grid; gap: 7px; }
+.dl h4 { margin: 0 0 2px; font-size: 11.5px; text-transform: uppercase; letter-spacing: .05em; color: var(--ink-faint); font-weight: 700; }
+.dl div { display: grid; grid-template-columns: 96px minmax(0,1fr); gap: 8px; font-size: 12.5px; }
+.dl div span:first-child { color: var(--ink-faint); }
+.dl div span:last-child { color: var(--ink-dim); }
+.dl .mono { font-size: 12px; }
+
+/* web sign-in / empty */
+.center { flex: 1; display: grid; place-items: center; padding: 24px; }
+.signin { width: 380px; background: var(--panel); border: 1px solid var(--edge); border-radius: 16px; padding: 30px 28px; display: grid; gap: 16px; justify-items: center; text-align: center; }
+.signin img.lock { height: 30px; width: auto; }
+.signin p { color: var(--ink-muted); font-size: 13.5px; }
+.signin .btn { width: 100%; padding: 11px 14px; }
+.gdot { width: 18px; height: 18px; border-radius: 50%; background: conic-gradient(#ea4335 0 25%, #fbbc05 0 50%, #34a853 0 75%, #4285f4 0); display: inline-block; }
+.empty { width: 640px; display: grid; grid-template-columns: minmax(0,1fr) 170px; gap: 26px; background: var(--panel); border: 1px solid var(--edge); border-radius: 16px; padding: 28px; }
+.empty h3 { color: var(--ink); font-size: 19px; margin: 0 0 6px; }
+.empty ol { margin: 10px 0 0; padding-left: 20px; display: grid; gap: 7px; color: var(--ink-dim); font-size: 13.5px; }
+.qr { width: 170px; height: 170px; border-radius: 10px; border: 1px solid var(--edge); background: #fff; padding: 10px; }
+.storebtns { display: flex; gap: 8px; margin-top: 14px; }
+
+/* web settings */
+.sgrid { display: grid; grid-template-columns: 200px minmax(0,1fr); gap: 24px; }
+.snav { display: grid; gap: 2px; align-content: start; }
+.snav span { font-size: 13.5px; font-weight: 600; color: var(--ink-muted); padding: 7px 10px; border-radius: 8px; }
+.snav span.on { color: var(--ink); background: var(--panel); border: 1px solid var(--edge); }
+.spanel { background: var(--panel); border: 1px solid var(--edge); border-radius: 12px; padding: 16px 18px; display: grid; gap: 10px; }
+.spanel h3 { color: var(--ink); font-size: 15px; margin: 0; }
+.spanel p { font-size: 13px; color: var(--ink-muted); }
+
+/* ---------- pipeline diagram + states ---------- */
+.diag { background: #fff; border: 1px solid #e0e0db; border-radius: 12px; padding: 18px; }
+.diag svg { width: 100%; height: auto; display: block; }
+body.dark .diag { background: #151210; border-color: #2f2925; }
+.states { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 10px; }
+.st { background: var(--panel); border: 1px solid var(--edge); border-radius: 10px; padding: 10px 12px; display: grid; gap: 4px; font-size: 12.5px; color: var(--ink-muted); }
+.stage { border-radius: 12px; padding: 16px; background: var(--ground); }
+
+/* ---------- questions ---------- */
+.qs { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 430px), 1fr)); gap: 14px; }
+.q { display: grid; gap: 10px; align-content: start; }
+.q .opt { display: grid; grid-template-columns: auto minmax(0,1fr); gap: 2px 9px; padding: 8px 10px; border: 1px solid #e3e3de; border-radius: 9px; cursor: pointer; font-size: 13.5px; }
+.q .opt:has(input:checked) { border-color: #1c1c1a; background: #f7f7f4; }
+.q .opt small { grid-column: 2; color: #5f5f5a; font-size: 12px; }
+.q .rec { font: 600 10.5px Inter, sans-serif; background: #e3f4ea; color: #18794e; padding: 1px 7px; border-radius: 999px; margin-left: 6px; }
+.q textarea { font: 13px Inter, sans-serif; border: 1px solid #d4d4ce; border-radius: 8px; padding: 7px 9px; min-height: 40px; resize: vertical; width: 100%; }
+.q button, .sendall button { justify-self: start; font: 600 13px Inter, sans-serif; border: 1px solid #1c1c1a; background: #1c1c1a; color: #fff; border-radius: 8px; padding: 7px 14px; cursor: pointer; }
+.q .queued { font-size: 12px; color: #18794e; font-weight: 600; }
+.q .ctxl { font-size: 12.5px; color: #5f5f5a; }
+.sendall { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+.sendall button.alt { background: #fff; color: #1c1c1a; }
+.dtab th { text-align: left; font-size: 11.5px; text-transform: uppercase; letter-spacing: .04em; color: #5f5f5a; padding: 9px 14px; background: #f7f7f4; border-bottom: 1px solid #e0e0db; }
+.dtab td { padding: 9px 14px; border-top: 1px solid #eeeeea; vertical-align: top; }
+
+/* ---------- SCR-7 additions ---------- */
+.browser .app.tall { height: 860px; }
+.browser .app.mid { height: 680px; }
+.browser .app.auto { height: auto; }
+.browser .app.auto .wm { overflow: visible; }
+.flow { display: grid; grid-template-columns: repeat(5, minmax(0,1fr)); gap: 10px; }
+.flow .fs { background: var(--panel); border: 1px solid var(--edge); border-radius: 12px; padding: 12px 14px; display: grid; gap: 4px; align-content: start; position: relative; font-size: 12.5px; color: var(--ink-muted); }
+.flow .fs b { color: var(--ink); font-size: 13.5px; }
+.flow .fs .n { font: 700 11px ui-sans-serif, system-ui, sans-serif; color: var(--ink-faint); letter-spacing: .06em; text-transform: uppercase; }
+.flow .fs.hl { background: var(--signal-soft); border-color: var(--signal); }
+.flow .fs:not(:last-child)::after { content: "→"; position: absolute; right: -10px; top: 50%; transform: translate(50%, -50%); color: var(--ink-faint); font-size: 14px; z-index: 1; }
+@media (max-width: 900px) { .flow { grid-template-columns: minmax(0,1fr); } .flow .fs::after { display: none; } }
+
+.tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--edge); flex-wrap: wrap; }
+.tabs span { padding: 7px 12px; font-size: 13px; font-weight: 600; color: var(--ink-muted); border-bottom: 2px solid transparent; margin-bottom: -1px; cursor: pointer; display: inline-flex; gap: 6px; align-items: center; }
+.tabs span.on { color: var(--ink); border-bottom-color: var(--ink); }
+.tabp { display: grid; gap: 12px; padding-top: 4px; }
+.tabp[hidden] { display: none; }
+.tabp h4 { margin: 0; font-size: 13px; color: var(--ink); font-weight: 650; }
+.urlbox { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 8px; align-items: center; }
+.urlbox .field { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; padding: 8px 12px; }
+.code { font: 12.5px/1.6 ui-monospace, SFMono-Regular, Menlo, monospace; background: var(--ground); border: 1px solid var(--edge); border-radius: 9px; padding: 9px 76px 9px 11px; color: var(--ink); white-space: pre-wrap; overflow-wrap: break-word; word-break: normal; position: relative; margin: 0; }
+.code .cp { position: absolute; top: 6px; right: 6px; font-family: ui-sans-serif, system-ui, sans-serif; }
+.code .c { color: var(--ink-faint); }
+.olist { margin: 0; padding-left: 20px; display: grid; gap: 6px; font-size: 13px; color: var(--ink-dim); }
+.olist b { color: var(--ink); }
+.twocol { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 16px; }
+.hint { font-size: 12px; color: var(--ink-muted); }
+.kv { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 12.5px; color: var(--ink-muted); }
+.pill.p-acc { background: transparent; color: var(--ink-dim); border: 1px solid var(--edge-strong); }
+.confirm { background: var(--danger-soft); }
+.confirm td { color: var(--danger) !important; }
+.tbl td.wrap { white-space: normal; padding-top: 6px; padding-bottom: 6px; height: auto; }
+.tbl td.ell { max-width: 300px; overflow: hidden; text-overflow: ellipsis; }
+
+/* consent */
+.consent { width: 440px; max-width: 100%; background: var(--panel); border: 1px solid var(--edge); border-radius: 16px; padding: 26px 26px 22px; display: grid; gap: 14px; }
+.consent img.lock { height: 26px; width: auto; }
+.consent h3 { margin: 0; font-size: 19px; color: var(--ink); letter-spacing: -0.01em; }
+.consent .who2 { display: flex; gap: 10px; align-items: center; font-size: 12.5px; color: var(--ink-muted); background: var(--ground); border: 1px solid var(--edge); border-radius: 10px; padding: 8px 10px; }
+.consent .who2 .av { flex: none; }
+.perms { display: grid; border-top: 1px solid var(--edge); }
+.perm { display: grid; grid-template-columns: auto minmax(0,1fr); gap: 1px 10px; padding: 10px 0; border-bottom: 1px solid var(--edge); align-items: start; }
+.perm b { color: var(--ink); font-size: 13.5px; }
+.perm span.d { grid-column: 2; font-size: 12px; color: var(--ink-muted); }
+.chk { width: 18px; height: 18px; border-radius: 5px; border: 1.5px solid var(--edge-strong); display: grid; place-items: center; margin-top: 1px; }
+.chk.on { background: var(--ink); border-color: var(--ink); color: var(--ground); }
+.chk.fixed { background: var(--edge); border-color: var(--edge-strong); color: var(--ink-muted); }
+.chk svg.i { width: 12px; height: 12px; stroke-width: 2.6; }
+.cant { font-size: 12px; color: var(--ink-muted); display: grid; grid-template-columns: auto minmax(0,1fr); gap: 8px; }
+.btnrow { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 10px; }
+.btnrow .btn { width: 100%; }
+.fine { font-size: 11.5px; color: var(--ink-faint); text-align: center; }
+
+/* agent chat (illustrative, not ScribeWorks UI) */
+.chat { flex: 1; overflow: hidden; display: grid; grid-template-rows: minmax(0,1fr) auto; background: var(--ground); }
+.chat .scroll { overflow: hidden; padding: 22px 0; }
+.chat .col { max-width: 760px; margin: 0 auto; padding: 0 24px; display: grid; gap: 14px; }
+.bub { justify-self: end; background: var(--panel); border: 1px solid var(--edge); border-radius: 16px 16px 4px 16px; padding: 9px 14px; color: var(--ink); max-width: 70%; }
+.ans { display: grid; gap: 10px; color: var(--ink-dim); font-size: 14.5px; line-height: 1.6; }
+.ans p b { color: var(--ink); }
+.tcall { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 12px; color: var(--ink-muted); }
+.tcall .tc { display: inline-flex; gap: 6px; align-items: center; border: 1px solid var(--edge-strong); border-radius: 8px; padding: 3px 9px; background: var(--panel); }
+.tcall .tc code, .mono-s { font: 12px ui-monospace, SFMono-Regular, Menlo, monospace; background: none; padding: 0; color: var(--ink); }
+.cite { display: grid; grid-template-columns: auto minmax(0,1fr) auto; gap: 1px 10px; align-items: center; border: 1px solid var(--edge); border-radius: 10px; padding: 8px 12px; background: var(--panel); max-width: 560px; }
+.cite .ic { grid-row: span 2; color: var(--ink-muted); display: inline-flex; }
+.cite b { color: var(--ink); font-size: 13.5px; }
+.cite .u { font: 11.5px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--signal-text); grid-column: 2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cite .ts2 { grid-row: span 2; font: 600 12px ui-monospace, SFMono-Regular, monospace; color: var(--ink-muted); border: 1px solid var(--edge-strong); border-radius: 6px; padding: 2px 6px; }
+.composer { border-top: 1px solid var(--edge); padding: 12px 24px 16px; }
+.composer .in2 { max-width: 760px; margin: 0 auto; background: var(--panel); border: 1px solid var(--edge-strong); border-radius: 14px; padding: 10px 14px; color: var(--ink-faint); font-size: 14px; display: flex; justify-content: space-between; align-items: center; }
+.agentbar { flex: none; display: flex; align-items: center; gap: 10px; padding: 10px 18px; border-bottom: 1px solid var(--edge); background: var(--panel); font-size: 13px; color: var(--ink-muted); }
+.agentbar b { color: var(--ink); }
+.agentbar .gen { width: 26px; height: 26px; border-radius: 8px; background: var(--ink); color: var(--ground); display: grid; place-items: center; font-weight: 700; font-size: 12px; }
+
+/* opened-from-link marker on W10 */
+.fromlink { display: inline-flex; gap: 6px; align-items: center; font-size: 12px; color: var(--ink-muted); }
+.dl.opt { border-style: dashed; }
+.dl .ag { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 8px; font-size: 12.5px; }
+
+/* phone browser chrome */
+.mbar { flex: none; margin: 2px 12px 8px; background: var(--edge); border-radius: 10px; padding: 7px 10px; font: 12px ui-monospace, SFMono-Regular, monospace; color: var(--ink-muted); display: flex; gap: 6px; align-items: center; overflow: hidden; white-space: nowrap; }
+.phone .consent { width: auto; border: 0; padding: 4px 18px 18px; border-radius: 0; background: transparent; gap: 12px; }
+
+/* states with mini UI */
+.st .mini { background: var(--ground); border: 1px solid var(--edge); border-radius: 10px; padding: 12px; display: grid; gap: 8px; margin-top: 6px; }
+.st .mini .btn { justify-self: start; }
+.st .mini .tcall .tc { background: var(--panel); }
+.errbox { border-radius: 8px; padding: 8px 10px; background: var(--danger-soft); color: var(--danger); font-size: 12px; display: grid; grid-template-columns: auto minmax(0,1fr); gap: 2px 8px; }
+.waitbox { border-radius: 8px; padding: 8px 10px; background: var(--wait-soft); color: var(--wait); font-size: 12px; display: grid; grid-template-columns: auto minmax(0,1fr); gap: 2px 8px; }
+.waitbox b, .errbox b { font-size: 12.5px; }
+
+/* tools reference */
+.toolref .tbl td { vertical-align: middle; }
+.toolref .tbl td.tn { font: 600 12.5px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--ink); }
+.toolref .tbl td.args { font: 12px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--ink-muted); white-space: normal; }
+.toolref .tbl td.what { white-space: normal; padding-top: 7px; padding-bottom: 7px; height: auto; min-width: 260px; }
+.toolref .tbl tr.later td { color: var(--ink-muted); }
+.toolref .tbl tr.later td.tn { color: var(--ink-muted); }
+
+.tabgal { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 600px), 1fr)); gap: 14px; }
+.tabgal .spanel { align-content: start; }
+.tabgal .tabp[hidden] { display: grid; }
+.notes-stale li { margin-bottom: 2px; }
+.kv.one { flex-wrap: nowrap; align-items: flex-start; }
+.kv.one > span { min-width: 0; flex: 1 1 auto; }
+.kv.one > svg { margin-top: 2px; }
+.app .st { align-content: start; }
+.web-wrap { align-content: start; }
+body.dark .app .qref { background: var(--ink); color: var(--ground); }
+@media (max-width: 1000px) { .twocol { grid-template-columns: minmax(0,1fr); } }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></symbol>
+    <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M10 13v4M14 12v5M12 11v7"/></symbol>
+    <symbol id="i-share" viewBox="0 0 24 24"><path d="M12 15V3M8 7l4-4 4 4"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></symbol>
+    <symbol id="i-bt" viewBox="0 0 24 24"><path d="m7 7 10 10-5 4V3l5 4L7 17"/></symbol>
+    <symbol id="i-rec" viewBox="0 0 24 24"><rect x="6" y="2.5" width="12" height="19" rx="3"/><circle cx="12" cy="8" r="1.6"/><path d="M9.5 14h5M9.5 17h5"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+    <symbol id="i-chev" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+    <symbol id="i-back" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke-width="3"/></symbol>
+    <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.4" fill="currentColor"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/><circle cx="19" cy="12" r="1.4" fill="currentColor"/></symbol>
+    <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.6 1.6 0 0 0-1-1.5 1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.6 1.6 0 0 0 1.5-1 1.6 1.6 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3H9a1.6 1.6 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8V9a1.6 1.6 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1z"/></symbol>
+    <symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01" stroke-width="2.2"/></symbol>
+    <symbol id="i-plug" viewBox="0 0 24 24"><path d="M9 2v6M15 2v6M6 8h12v3a6 6 0 0 1-12 0zM12 17v5"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3 2 20h20z"/><path d="M12 10v4M12 17h.01"/></symbol>
+    <symbol id="i-cloud" viewBox="0 0 24 24"><path d="M7 18a4.5 4.5 0 0 1-.6-9A6 6 0 0 1 18 9.5a4 4 0 0 1-.5 8.5z"/></symbol>
+    <symbol id="i-dl" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></symbol>
+    <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/></symbol>
+    <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 6.5A1.5 1.5 0 0 1 4.5 5H9l2 2h8.5A1.5 1.5 0 0 1 21 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z"/></symbol>
+    <symbol id="i-bat" viewBox="0 0 24 24"><rect x="2.5" y="7" width="17" height="10" rx="2"/><path d="M22 10.5v3"/><rect x="5" y="9.5" width="7" height="5" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-r15" viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 3-6.2"/><path d="M4 4v4h4"/></symbol>
+    <symbol id="i-f15" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-3-6.2"/><path d="M20 4v4h-4"/></symbol>
+    <symbol id="i-phone" viewBox="0 0 24 24"><rect x="6.5" y="2.5" width="11" height="19" rx="2.5"/><path d="M11 18.5h2"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8.5" y="8.5" width="12" height="12" rx="2"/><path d="M15.5 8.5V5a1.5 1.5 0 0 0-1.5-1.5H5A1.5 1.5 0 0 0 3.5 5v9A1.5 1.5 0 0 0 5 15.5h3.5"/></symbol>
+    <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></symbol>
+    <symbol id="i-bot" viewBox="0 0 24 24"><rect x="4" y="8" width="16" height="11" rx="3"/><path d="M12 4v4M9 13h.01M15 13h.01" stroke-width="2.2"/></symbol>
+    <symbol id="i-key" viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="m11 12 9-9M17 6l3 3M14.5 8.5l2 2"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 5 6v6c0 4.5 3 7.5 7 9 4-1.5 7-4.5 7-9V6z"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+    <symbol id="i-ext" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></symbol>
+    <symbol id="i-term" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m7 9 3 3-3 3M13 15h4"/></symbol>
+    <symbol id="i-tool" viewBox="0 0 24 24"><path d="M14.5 6.5a4 4 0 0 0-5.3 5.3L4 17l3 3 5.2-5.2a4 4 0 0 0 5.3-5.3l-2.5 2.5-2.5-.5-.5-2.5z"/></symbol>
+    <symbol id="i-send" viewBox="0 0 24 24"><path d="M5 12h13M13 6l6 6-6 6"/></symbol>
+  </defs>
+</svg>
+
+<main>
+  <header class="lead">
+    <p class="sm muted">SCR-7 · design mockups · 5 Dec 2026 · builds on the settled v1 screens (SCR-2, D6–D16) and the brand kit (SCR-13)</p>
+    <h1>SCR-7: your agents can read what was said</h1>
+    <p>People want Claude, Cursor or ChatGPT to use what was said in a recording, and today that means copy and paste. SCR-7 adds an MCP server at <code>/mcp</code> on your ScribeWorks server. An agent connects with OAuth that ScribeWorks runs itself, ported from ShipLean and SlideWorks. You sign in with the same Google account as the web (D14), you see what the agent is asking for, and you allow it. After that the agent can list and search your recordings, read a transcript or part of one, and rename a recording. It only ever sees your own recordings. Every result links back to the recording page at the right moment, so you can check what the agent quoted.</p>
+    <ul class="sm">
+      <li><b>Drawn:</b> how an agent connects; web Settings › Agents with the MCP URL and setup tabs for Claude, Cursor, ChatGPT and any other client; the sign-in and consent screens on the web, and consent on a phone; the connected agents list with revoke; an activity log; the tools as a reference card; an agent answering a question and linking back to W2 at a timestamp; the phone's Settings row; and the states (not signed in, pending approval, revoked, agent access turned off, and more).</li>
+      <li><b>Not drawn:</b> summaries and action items themselves (SCR-3), cleaned transcripts (SCR-4), speakers (SCR-5), other identity providers (SCR-8), an identity proxy in front of the server (SCR-10), webhooks (SCR-9), and sharing recordings between people (later). The tools that depend on SCR-3, SCR-4 and SCR-5 are listed in the reference card, greyed out.</li>
+      <li><b>SCR-7's Q1 is mostly answered already.</b> It asked whether MCP or sign-in (SCR-8) comes first, because OAuth needs real users. SCR-2 D3 and D14 (settled) put Google sign-in, real users and admin approval into v1, and D21 (proposed) removes the shared instance token. So MCP can build on v1's users, and SCR-8 only adds other ways to sign in. See <a class="qref" href="#q1" style="margin:0">Q1</a>.</li>
+      <li>Screen IDs carry on from SCR-2: web W6–W10, phone P10–P11, states S9–S16. A1 is the agent's own window, drawn for illustration. The markers <span class="qref" style="margin:0">Q3</span> link each screen to the question it depends on.</li>
+    </ul>
+  </header>
+
+  <div class="controls">
+    <div class="ctl"><span>Theme</span>
+      <div class="seg" role="radiogroup" aria-label="Theme">
+        <label><input type="radio" name="theme" value="light" checked> Light</label>
+        <label><input type="radio" name="theme" value="dark"> Dark</label>
+      </div>
+    </div>
+    <nav class="jump" aria-label="Sections">
+      <a href="#model">How an agent connects</a><a href="#web">Web: Settings › Agents</a><a href="#tools">Tools</a><a href="#inuse">In use</a><a href="#phone">Phone</a><a href="#states">States</a><a href="#questions">Questions</a>
+    </nav>
+  </div>
+
+  <!-- ============ MODEL ============ -->
+  <section id="model">
+    <div class="sec-hd">
+      <h2>How an agent connects</h2>
+      <p class="muted">The standard MCP authorization flow, with ScribeWorks as its own authorization server, the way ShipLean and SlideWorks do it. Nothing new to run: the same server, the same Google sign-in, the same people list. The only new things a person sees are the consent screen and Settings › Agents.</p>
+    </div>
+    <div class="app stage">
+      <div class="flow">
+        <div class="fs"><span class="n">1 · Add</span><b>Paste the URL into the agent</b><span>https://scribe.example.com/mcp, from Settings › Agents (W6).</span></div>
+        <div class="fs"><span class="n">2 · Discover</span><b>The agent registers itself</b><span>/mcp answers 401 with where to sign in. The agent registers as a client and opens the sign-in page in a browser <a class="qref" href="#q10">Q10</a>.</span></div>
+        <div class="fs"><span class="n">3 · Sign in</span><b>Google, if you're signed out</b><span>The same sign-in as the web (D14). A person still waiting for approval stops here (S10).</span></div>
+        <div class="fs hl"><span class="n">4 · Consent</span><b>You allow what it asks for</b><span>Read, and rename if you leave it ticked (W8) <a class="qref" href="#q3">Q3</a>.</span></div>
+        <div class="fs"><span class="n">5 · Use</span><b>A token for you alone</b><span>Every tool call runs as you, over your recordings only <a class="qref" href="#q4">Q4</a>. Revoke it any time (W7).</span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ WEB ============ -->
+  <section id="web">
+    <div class="sec-hd">
+      <h2>Web: Settings › Agents</h2>
+      <p class="muted">A new <b>Agents</b> section in the v1 Settings page (W5). Every approved person has it, admins and others alike, because each person connects their own agents to their own recordings.</p>
+    </div>
+    <div class="webs">
+
+      <!-- W6 connect -->
+      <div class="web-wrap">
+        <div class="browser">
+          <div class="bchrome"><span class="dots"><i></i><i></i><i></i></span><span class="url">scribe.example.com/settings/agents</span></div>
+          <div class="app auto">
+            <div class="wh"><div class="in"><img class="lt" src="../brand/logo/lockup-light.svg" alt="ScribeWorks"><img class="dk" src="../brand/logo/lockup-dark.svg" alt="ScribeWorks">
+              <nav><span>Recordings</span><span class="on">Settings</span></nav>
+              <span class="who"><span class="av">M</span>Mira</span></div></div>
+            <div class="wm"><div class="in">
+              <div class="sgrid">
+                <div class="snav"><span>Phones</span><span class="on">Agents</span></div>
+                <div style="display:grid; gap:12px; align-content:start">
+                  <div class="spanel">
+                    <h3>Connect an agent</h3>
+                    <p>Let Claude, Cursor, ChatGPT or any MCP client search and read your recordings. You sign in and choose what it can do. It sees only your recordings, never anyone else's.</p>
+                    <div class="label" style="margin-bottom:0">Your MCP server address</div>
+                    <div class="urlbox"><span class="field">https://scribe.example.com/mcp</span><span class="btn btn-p"><svg class="i s"><use href="#i-copy"/></svg>Copy</span></div>
+                    <div class="tabs" id="ctabs" role="tablist">
+                      <span class="on" data-tab="claude" role="tab">Claude</span><span data-tab="cursor" role="tab">Cursor</span><span data-tab="chatgpt" role="tab">ChatGPT</span><span data-tab="other" role="tab">Other clients</span>
+                    </div>
+
+                    <div class="tabp" data-panel="claude">
+                      <div class="twocol">
+                        <div style="display:grid; gap:8px; align-content:start">
+                          <h4>claude.ai and the Claude apps</h4>
+                          <ol class="olist">
+                            <li>In Claude, open <b>Settings › Connectors</b>.</li>
+                            <li>Choose <b>Add custom connector</b>. Name it ScribeWorks and paste the address above.</li>
+                            <li>Press <b>Connect</b>. A ScribeWorks window opens: sign in with Google and press Allow.</li>
+                          </ol>
+                          <p class="hint">Once it's added on claude.ai, the desktop and phone apps have it too.</p>
+                        </div>
+                        <div style="display:grid; gap:8px; align-content:start">
+                          <h4>Claude Code</h4>
+                          <ol class="olist"><li>In a terminal, run:</li></ol>
+                          <pre class="code">claude mcp add --transport http scribeworks https://scribe.example.com/mcp<span class="btn btn-g btn-sm cp"><svg class="i s"><use href="#i-copy"/></svg>Copy</span></pre>
+                          <ol class="olist" start="2">
+                            <li>In Claude Code, run <b>/mcp</b>, pick scribeworks and choose <b>Authenticate</b>.</li>
+                            <li>Your browser opens. Sign in and press Allow.</li>
+                          </ol>
+                          <p class="hint">Add <span class="mono">--scope user</span> to use it in every project.</p>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div class="tabp" data-panel="cursor" hidden>
+                      <h4>Cursor</h4>
+                      <div class="kv"><span class="btn btn-g btn-sm"><svg class="i s"><use href="#i-ext"/></svg>Add to Cursor</span><span>or add this to <span class="mono">~/.cursor/mcp.json</span>:</span></div>
+                      <pre class="code">{
+  "mcpServers": {
+    "scribeworks": { "url": "https://scribe.example.com/mcp" }
+  }
+}<span class="btn btn-g btn-sm cp"><svg class="i s"><use href="#i-copy"/></svg>Copy</span></pre>
+                      <ol class="olist">
+                        <li>In <b>Cursor Settings › MCP</b>, scribeworks shows <b>Needs login</b>. Click it.</li>
+                        <li>Your browser opens. Sign in and press Allow.</li>
+                      </ol>
+                    </div>
+
+                    <div class="tabp" data-panel="chatgpt" hidden>
+                      <h4>ChatGPT</h4>
+                      <ol class="olist">
+                        <li>In ChatGPT, open <b>Settings › Apps and connectors</b>. Under <b>Advanced</b>, turn on developer mode if your plan needs it.</li>
+                        <li>Choose <b>Create</b>. Name it ScribeWorks, paste the address above, and pick <b>OAuth</b> for authentication.</li>
+                        <li>Press <b>Connect</b>. Sign in with Google and press Allow.</li>
+                      </ol>
+                      <p class="hint">Which ChatGPT plans allow custom connectors changes from time to time. If you don't see Create, your plan doesn't have it.</p>
+                    </div>
+
+                    <div class="tabp" data-panel="other" hidden>
+                      <h4>Any other MCP client</h4>
+                      <p class="hint">ScribeWorks speaks MCP over Streamable HTTP and signs agents in with OAuth. A client that supports both needs only the address. Most read a config like this:</p>
+                      <pre class="code">{
+  "mcpServers": {
+    "scribeworks": {
+      "type": "http",
+      "url": "https://scribe.example.com/mcp"
+    }
+  }
+}<span class="btn btn-g btn-sm cp"><svg class="i s"><use href="#i-copy"/></svg>Copy</span></pre>
+                      <p class="hint">There's no token to paste. Clients that can't sign in with OAuth can't connect yet <a class="qref" href="#q1">Q1</a>.</p>
+                    </div>
+                  </div>
+
+                  <div class="spanel">
+                    <h3>Connected agents <span class="pill p-dev" style="margin-left:6px">4</span></h3>
+                    <p>Claude (claude.ai) used today 10:41 · Claude Code yesterday · Cursor Wed · ChatGPT not used yet. <span class="lnk">Manage</span></p>
+                  </div>
+                </div>
+              </div>
+            </div></div>
+          </div>
+        </div>
+        <div class="cap" style="max-width:900px"><h3>SCR-7 · W6 · Settings › Agents: connect an agent <a class="qref" href="#q1">Q1</a><a class="qref" href="#q10">Q10</a></h3><p>New section in W5's Settings. The address and its Copy button come first, because that's all most clients need. The tabs switch (try them) between Claude, Cursor, ChatGPT and a generic JSON config. Claude's tab covers both claude.ai and Claude Code. The signal colour is on Copy, the one action on this screen. The steps inside each client name their menus as they are today. They will drift, so the docs site (SCR-11) should own the long version and this page should link to it.</p></div>
+      </div>
+
+      <div>
+        <div class="sec-hd" style="margin-bottom:10px"><h3>W6 · the four setup tabs side by side</h3><p class="muted sm">The same panels as the tabs above, laid out so they can be reviewed at once.</p></div>
+        <div class="app stage"><div class="tabgal" id="tabgal"></div></div>
+      </div>
+
+      <!-- W7 connected agents -->
+      <div class="web-wrap">
+        <div class="browser">
+          <div class="bchrome"><span class="dots"><i></i><i></i><i></i></span><span class="url">scribe.example.com/settings/agents#connected</span></div>
+          <div class="app auto" style="padding-bottom:24px">
+            <div class="wh"><div class="in"><img class="lt" src="../brand/logo/lockup-light.svg" alt="ScribeWorks"><img class="dk" src="../brand/logo/lockup-dark.svg" alt="ScribeWorks">
+              <nav><span>Recordings</span><span class="on">Settings</span></nav>
+              <span class="who"><span class="av">M</span>Mira</span></div></div>
+            <div class="wm"><div class="in">
+              <div class="sgrid">
+                <div class="snav"><span>Phones</span><span class="on">Agents</span></div>
+                <div class="spanel">
+                  <h3>Connected agents</h3>
+                  <p>Agents you have allowed. Each one sees only your recordings. Revoking one stops it at once. You can connect it again later.</p>
+                  <div class="tbl"><table>
+                    <thead><tr><th>Agent</th><th>Connected</th><th>Last used</th><th>Can</th><th></th><th></th></tr></thead>
+                    <tbody>
+                      <tr><td class="tt"><span class="src" style="color:var(--ink)"><svg class="i s"><use href="#i-bot"/></svg>Claude</span> <span style="color:var(--ink-faint); font-weight:500">claude.ai</span></td><td>Tue 2 Dec</td><td>Today 10:41</td><td><span class="pill p-acc">Read</span> <span class="pill p-acc">Rename</span></td><td class="r"><span class="lnk">Activity</span></td><td class="r"><span class="lnk" style="color:var(--danger)">Revoke</span></td></tr>
+                      <tr><td class="tt"><span class="src" style="color:var(--ink)"><svg class="i s"><use href="#i-term"/></svg>Claude Code</span> <span style="color:var(--ink-faint); font-weight:500">localhost</span></td><td>Fri 28 Nov</td><td>Yesterday 17:02</td><td><span class="pill p-acc">Read</span> <span class="pill p-acc">Rename</span></td><td class="r"><span class="lnk">Activity</span></td><td class="r"><span class="lnk" style="color:var(--danger)">Revoke</span></td></tr>
+                      <tr class="hover"><td class="tt"><span class="src" style="color:var(--ink)"><svg class="i s"><use href="#i-term"/></svg>Cursor</span> <span style="color:var(--ink-faint); font-weight:500">localhost</span></td><td>Tue 25 Nov</td><td>Wed 3 Dec</td><td><span class="pill p-acc">Read</span></td><td class="r"><span class="lnk">Activity</span></td><td class="r"><span class="lnk" style="color:var(--danger)">Revoke</span></td></tr>
+                      <tr class="confirm"><td colspan="4" style="white-space:normal"><svg class="i s" style="vertical-align:-2px"><use href="#i-alert"/></svg> <b>Revoke Cursor?</b> Its next call fails and it has to sign in again.</td><td class="r"><span class="btn btn-g btn-sm">Cancel</span></td><td class="r"><span class="btn btn-d btn-sm">Revoke Cursor</span></td></tr>
+                      <tr><td class="tt"><span class="src" style="color:var(--ink)"><svg class="i s"><use href="#i-bot"/></svg>ChatGPT</span> <span style="color:var(--ink-faint); font-weight:500">chatgpt.com</span></td><td>Thu 20 Nov</td><td style="color:var(--ink-faint)">Not used yet</td><td><span class="pill p-acc">Read</span> <span class="pill p-acc">Rename</span></td><td class="r"><span class="lnk">Activity</span></td><td class="r"><span class="lnk" style="color:var(--danger)">Revoke</span></td></tr>
+                    </tbody>
+                  </table></div>
+                  <p class="hint">"Connected" is when you pressed Allow. The name and site come from the agent when it registers, and the consent screen showed you the same ones.</p>
+                </div>
+              </div>
+            </div></div>
+          </div>
+        </div>
+        <div class="cap" style="max-width:900px"><h3>SCR-7 · W7 · Connected agents <a class="qref" href="#q3">Q3</a><a class="qref" href="#q7">Q7</a></h3><p>One row per agent you allowed: its name and site, when you connected it, when it was last used, and what it can do, in words. Revoke is danger text, and it asks once more with an outlined danger button that names the agent. The Activity link opens W9. Reconnecting the same client replaces its row, so a row never appears twice.</p></div>
+      </div>
+
+      <div class="webs" style="grid-template-columns: repeat(auto-fit, minmax(min(100%, 640px), 1fr)); gap:22px">
+        <!-- W8 consent -->
+        <div class="web-wrap">
+          <div class="browser">
+            <div class="bchrome"><span class="dots"><i></i><i></i><i></i></span><span class="url">scribe.example.com/oauth/authorize?client_id=c_7Hq…</span></div>
+            <div class="app mid"><div class="center">
+              <div class="consent">
+                <img class="lock lt" src="../brand/logo/lockup-light.svg" alt="ScribeWorks"><img class="lock dk" src="../brand/logo/lockup-dark.svg" alt="ScribeWorks">
+                <h3>Claude wants to use your ScribeWorks</h3>
+                <div class="kv one"><svg class="i s"><use href="#i-bot"/></svg><span>Claude · <span class="mono">claude.ai</span> · after you choose, you go back to claude.ai</span></div>
+                <div class="perms">
+                  <div class="perm"><span class="chk fixed"><svg class="i"><use href="#i-check"/></svg></span><b>Read your recordings, transcripts and summaries</b><span class="d">Titles, dates and lengths, transcript text with timestamps, and summaries once you have them.</span></div>
+                  <div class="perm"><span class="chk on"><svg class="i"><use href="#i-check"/></svg></span><b>Rename recordings and speakers</b><span class="d">Untick this to keep Claude read-only.</span></div>
+                </div>
+                <div class="cant"><svg class="i s"><use href="#i-lock"/></svg><span>It can't delete anything, download audio, or see anyone else's recordings.</span></div>
+                <div class="btnrow"><span class="btn btn-g">Deny</span><span class="btn btn-p">Allow</span></div>
+                <div class="who2"><span class="av">M</span><span style="min-width:0">Signed in as <b style="color:var(--ink)">Mira Okafor</b> · mira@example.com<br><span class="lnk" style="font-weight:600">Not you? Switch account</span></span></div>
+                <p class="fine">You can revoke this any time in Settings › Agents.</p>
+              </div>
+            </div></div>
+          </div>
+          <div class="cap"><h3>SCR-7 · W8 · Consent <a class="qref" href="#q3">Q3</a><a class="qref" href="#q2">Q2</a><a class="qref" href="#q10">Q10</a></h3><p>What the agent's "Connect" opens. It shows who is asking (the name and site the agent registered with), what it will be able to do, what it can't do, and who you're signed in as. Read is always included. Rename is ticked, and you can untick it. Allow is the one signal button. Deny returns you to the agent with an error and saves nothing.</p></div>
+        </div>
+
+        <!-- S9 sign in first -->
+        <div class="web-wrap">
+          <div class="browser">
+            <div class="bchrome"><span class="dots"><i></i><i></i><i></i></span><span class="url">scribe.example.com/sign-in?next=/oauth/authorize…</span></div>
+            <div class="app mid"><div class="center">
+              <div class="signin">
+                <img class="lock lt" src="../brand/logo/lockup-light.svg" alt="ScribeWorks"><img class="lock dk" src="../brand/logo/lockup-dark.svg" alt="ScribeWorks">
+                <h3 style="margin:0; color:var(--ink); font-size:18px">Sign in to connect Claude</h3>
+                <p>Claude (claude.ai) asked to use your ScribeWorks. Sign in first, then you choose what it can do.</p>
+                <span class="btn btn-p"><span class="gdot" style="background:conic-gradient(#fff 0 100%); opacity:.9"></span>Continue with Google</span>
+                <p style="font-size:12px">New accounts wait until an admin approves them, and can't connect an agent until then.</p>
+              </div>
+            </div></div>
+          </div>
+          <div class="cap"><h3>SCR-7 · S9 · Not signed in yet</h3><p>W3 with the agent named, when the agent's sign-in opens and there's no ScribeWorks session in that browser. After Google you land on the consent screen (W8), not on Recordings. Someone not yet approved goes to S10 instead.</p></div>
+        </div>
+      </div>
+
+        <!-- W9 activity -->
+        <div class="web-wrap">
+          <div class="browser">
+            <div class="bchrome"><span class="dots"><i></i><i></i><i></i></span><span class="url">scribe.example.com/settings/agents/activity</span></div>
+            <div class="app auto" style="padding-bottom:20px">
+              <div class="wh"><div class="in"><img class="lt" src="../brand/logo/lockup-light.svg" alt="ScribeWorks"><img class="dk" src="../brand/logo/lockup-dark.svg" alt="ScribeWorks"><nav><span>Recordings</span><span class="on">Settings</span></nav><span class="who"><span class="av">M</span>Mira</span></div></div>
+              <div class="wm"><div class="in">
+                <div class="crumb"><span class="lnk">Agents</span><svg class="i s"><use href="#i-chev"/></svg><span>Activity</span></div>
+                <div class="toolbar"><span class="wseg"><span class="on">All</span><span>Claude</span><span>Claude Code</span><span>Cursor</span><span>ChatGPT</span></span></div>
+                <div class="tbl"><table>
+                  <thead><tr><th>When</th><th>Agent</th><th>Tool</th><th>On</th><th>Result</th></tr></thead>
+                  <tbody>
+                    <tr><td class="mono">Today 10:41</td><td>Claude</td><td class="mono">get_transcript</td><td class="ell">Weekly team sync · 13:30–15:30</td><td><span class="pill p-ok">OK</span></td></tr>
+                    <tr><td class="mono">Today 10:41</td><td>Claude</td><td class="mono">search_recordings</td><td class="ell">"launch date" · 3 found</td><td><span class="pill p-ok">OK</span></td></tr>
+                    <tr><td class="mono">Today 09:15</td><td>Claude Code</td><td class="mono">get_transcript</td><td class="ell">Architecture sync: blob stores</td><td><span class="pill p-ok">OK</span></td></tr>
+                    <tr><td class="mono">Yesterday 17:02</td><td>Claude Code</td><td class="mono">rename_recording</td><td class="ell">Plaud · 4 Dec 16:40 → 1:1 with Tom</td><td><span class="pill p-ok">OK</span></td></tr>
+                    <tr><td class="mono">Wed 16:20</td><td>Cursor</td><td class="mono">rename_recording</td><td class="ell">Lecture 6: Consensus and Raft</td><td><span class="pill p-bad">Not allowed</span></td></tr>
+                    <tr><td class="mono">Wed 16:19</td><td>Cursor</td><td class="mono">get_transcript</td><td class="ell">Lecture 6 · 0:00–20:00</td><td><span class="pill p-ok">OK</span></td></tr>
+                    <tr><td class="mono">Tue 11:05</td><td>Claude</td><td class="mono">get_summary</td><td class="ell">Candidate interview, backend</td><td><span class="pill p-wait">No summary yet</span></td></tr>
+                    <tr><td class="mono">Mon 08:30</td><td>Claude</td><td class="mono">list_recordings</td><td class="ell">last 7 days · 9 found</td><td><span class="pill p-ok">OK</span></td></tr>
+                  </tbody>
+                </table></div>
+                <div class="tfoot"><span>Kept for 30 days</span><span>Load more</span></div>
+              </div></div>
+            </div>
+          </div>
+          <div class="cap" style="max-width:900px"><h3>SCR-7 · W9 · Agent activity <a class="qref" href="#q7">Q7</a></h3><p>Each tool call an agent made as you: when, which agent, which tool, on what, and how it went. It answers "what did Claude look at?" and "why didn't the rename work?" (Cursor only has Read). Whether to build this at all is Q7. The recommendation is this page, kept for 30 days, and nothing on the recording page.</p></div>
+        </div>
+    </div>
+  </section>
+
+  <!-- ============ TOOLS ============ -->
+  <section id="tools" class="toolref">
+    <div class="sec-hd">
+      <h2>Tools</h2>
+      <p class="muted">What an agent can call, as a reference card. Each tool runs as the person who allowed the agent, over that person's recordings only. Every result that names a recording or a transcript line includes a <code>url</code> back to W2, with <code>?t=</code> set to the second <a class="qref" href="#q5">Q5</a>. Greyed rows wait for the feature named in the last column <a class="qref" href="#q8">Q8</a>.</p>
+    </div>
+    <div class="app stage">
+      <div class="tbl"><table>
+        <thead><tr><th>Tool</th><th>What it does</th><th>Takes</th><th>Needs</th><th>Comes with</th></tr></thead>
+        <tbody>
+          <tr><td class="tn">list_recordings</td><td class="what">Your recordings, newest first: title, recorded, length, source, words, url.</td><td class="args">from, to, source, limit, cursor</td><td><span class="pill p-acc">Read</span></td><td>SCR-7</td></tr>
+          <tr><td class="tn">search_recordings</td><td class="what">Finds a phrase in titles and transcript text. Each hit has the recording, the matching line, its timestamp and a url to that second.</td><td class="args">query, from, to, source, limit</td><td><span class="pill p-acc">Read</span></td><td>SCR-7</td></tr>
+          <tr><td class="tn">get_recording</td><td class="what">One recording's details: everything in W2's side panel, without audio.</td><td class="args">recording</td><td><span class="pill p-acc">Read</span></td><td>SCR-7</td></tr>
+          <tr><td class="tn">get_transcript</td><td class="what">Transcript lines with timestamps, for the whole recording or a time range, a page at a time <a class="qref" href="#q9">Q9</a>.</td><td class="args">recording, from, to, version=raw, cursor</td><td><span class="pill p-acc">Read</span></td><td>SCR-7 (raw)</td></tr>
+          <tr><td class="tn">rename_recording</td><td class="what">Sets a recording's title, as Rename does on the phone and the web (D16).</td><td class="args">recording, title</td><td><span class="pill p-acc">Rename</span></td><td>SCR-7 <a class="qref" href="#q2">Q2</a></td></tr>
+          <tr class="later"><td class="tn">get_transcript · clean</td><td class="what">The cleaned-up text instead of the raw one. Falls back to raw where there's no clean version.</td><td class="args">version=clean</td><td><span class="pill p-acc">Read</span></td><td>SCR-4</td></tr>
+          <tr class="later"><td class="tn">get_summary</td><td class="what">A recording's summary. Says so plainly when there isn't one yet.</td><td class="args">recording</td><td><span class="pill p-acc">Read</span></td><td>SCR-3</td></tr>
+          <tr class="later"><td class="tn">list_action_items</td><td class="what">Action items from one recording or across a date range, each with its timestamp and url.</td><td class="args">recording, or from + to</td><td><span class="pill p-acc">Read</span></td><td>SCR-3</td></tr>
+          <tr class="later"><td class="tn">rename_speaker</td><td class="what">Names a speaker in one recording ("Speaker 2" → "Priya").</td><td class="args">recording, speaker, name</td><td><span class="pill p-acc">Rename</span></td><td>SCR-5</td></tr>
+        </tbody>
+      </table></div>
+      <p class="hint" style="margin-top:10px">Not a tool on purpose: delete, upload, download audio, and anything that touches another person's recordings. <code>recording</code> takes the id from any result. Searching transcript text needs full-text search on the server (SQLite FTS5 in v1), which W1's title search could later use too.</p>
+    </div>
+  </section>
+
+  <!-- ============ IN USE ============ -->
+  <section id="inuse">
+    <div class="sec-hd">
+      <h2>In use: ask, answer, check</h2>
+      <p class="muted">An agent answers a question from your recordings and cites them, and the link opens the recording at the moment it quotes.</p>
+    </div>
+    <div class="webs">
+      <!-- A1 agent chat -->
+      <div class="web-wrap">
+        <div class="browser">
+          <div class="bchrome"><span class="dots"><i></i><i></i><i></i></span><span class="url">an agent's chat window (illustrative)</span></div>
+          <div class="app mid" style="display:flex; flex-direction:column">
+            <div class="agentbar"><span class="gen">C</span><b>Claude</b><span>· connectors: ScribeWorks</span></div>
+            <div class="chat">
+              <div class="scroll"><div class="col">
+                <div class="bub">What did we decide about the launch date?</div>
+                <div class="tcall"><span class="tc"><svg class="i s"><use href="#i-tool"/></svg>ScribeWorks · <code>search_recordings</code> "launch date"</span><span>3 recordings</span></div>
+                <div class="tcall"><span class="tc"><svg class="i s"><use href="#i-tool"/></svg>ScribeWorks · <code>get_transcript</code> Weekly team sync, 13:30–15:30</span><span>14 lines</span></div>
+                <div class="ans">
+                  <p>You moved the public launch from <b>13 January to 20 January</b>. The Android build was submitted on Monday and review can take up to seven days, and support wanted a week with the build before customers see it. Someone said they'd tell support by Friday. The transcript has no speaker names, so I can't say who.</p>
+                  <p>If review isn't through by 13 January, you agreed to talk again on the 15th.</p>
+                  <div class="cite"><span class="ic"><svg class="i"><use href="#i-link"/></svg></span><b>Weekly team sync · Tue 2 Dec</b><span class="ts2">14:32</span><span class="u">scribe.example.com/recordings/0193c1a7?t=872</span></div>
+                  <p style="font-size:13px; color:var(--ink-muted)">An earlier 1:1 on 28 Nov still says 13 January. The team sync on 2 Dec is the later decision.</p>
+                </div>
+              </div></div>
+              <div class="composer"><div class="in2"><span>Reply…</span><svg class="i"><use href="#i-send"/></svg></div></div>
+            </div>
+          </div>
+        </div>
+        <div class="cap" style="max-width:900px"><h3>SCR-7 · A1 · An agent using it (illustrative) <a class="qref" href="#q5">Q5</a><a class="qref" href="#q9">Q9</a></h3><p>Not a ScribeWorks screen: this is the agent's own window, drawn plainly to show what the tools make possible. The agent searches, reads only the two minutes around the hit, answers, and cites the recording with a link to 14:32. It says what it can't know (who spoke) because v1 has no speakers.</p></div>
+      </div>
+
+      <!-- W10 W2 from deep link -->
+      <div class="web-wrap">
+        <div class="browser">
+          <div class="bchrome"><span class="dots"><i></i><i></i><i></i></span><span class="url">scribe.example.com/recordings/0193c1a7?t=872</span></div>
+          <div class="app">
+            <div class="wh"><div class="in"><img class="lt" src="../brand/logo/lockup-light.svg" alt="ScribeWorks"><img class="dk" src="../brand/logo/lockup-dark.svg" alt="ScribeWorks">
+              <nav><span class="on">Recordings</span><span>Settings</span></nav>
+              <span class="who"><span class="av">M</span>Mira</span></div></div>
+            <div class="wm"><div class="in">
+              <div class="crumb"><span class="lnk">Recordings</span><svg class="i s"><use href="#i-chev"/></svg><span>Weekly team sync</span></div>
+              <div class="rhead">
+                <h2>Weekly team sync <svg class="i"><use href="#i-edit"/></svg></h2>
+                <div class="ractions"><span class="btn btn-g btn-sm"><svg class="i s"><use href="#i-dl"/></svg>Download ▾</span><span class="btn btn-g btn-sm"><svg class="i s"><use href="#i-more"/></svg></span></div>
+                <div class="rmeta"><span class="src"><svg class="i s"><use href="#i-rec"/></svg>Plaud NOTE</span><span>Tue 2 Dec 2026, 10:00</span><span class="mono">41:12</span><span class="mono">5,804 words</span><span>English</span></div>
+              </div>
+              <div class="wplayer">
+                <span class="skip"><svg class="i"><use href="#i-r15"/></svg></span>
+                <span class="pb"><svg class="i"><use href="#i-play"/></svg></span>
+                <svg class="wform" viewBox="0 0 600 40" preserveAspectRatio="none" aria-hidden="true" id="wform10"></svg>
+                <span class="tm">00:14:32 / 00:41:12</span>
+                <span class="spd">1×</span>
+              </div>
+              <div class="rgrid">
+                <div class="wtx">
+                  <div class="tsrch"><span class="fromlink"><svg class="i s"><use href="#i-link"/></svg>Opened at 14:32 from a link. Press play to listen from here.</span><span class="search"><svg class="i s"><use href="#i-search"/></svg>Find in transcript</span></div>
+                  <div class="wseg-l"><span class="ts">00:13:41</span><span>Next thing: launch date. Where are we with the Android review?</span></div>
+                  <div class="wseg-l"><span class="ts">00:13:52</span><span>We submitted on Monday. Google says up to seven days for a new app.</span></div>
+                  <div class="wseg-l"><span class="ts">00:14:05</span><span>So the 13th of January is tight if anything bounces.</span></div>
+                  <div class="wseg-l"><span class="ts">00:14:18</span><span>And support wanted a week with the build before customers see it.</span></div>
+                  <div class="wseg-l cur"><span class="ts">00:14:32</span><span>Then let's move the public launch to the 20th. Same plan, one week later.</span></div>
+                  <div class="wseg-l"><span class="ts">00:14:44</span><span>Agreed. Marketing only has to change the date in the email.</span></div>
+                  <div class="wseg-l"><span class="ts">00:14:51</span><span>I'll tell support by Friday.</span></div>
+                  <div class="wseg-l"><span class="ts">00:15:03</span><span>Good. If review isn't through by the 13th, we talk again on the 15th.</span></div>
+                  <div class="wseg-l"><span class="ts">00:15:16</span><span>Next: the pricing page. Has anyone looked at the draft?</span></div>
+                  <div class="wseg-l"><span class="ts">00:15:24</span><span>I did. The comparison table is too long for a phone.</span></div>
+                </div>
+                <div class="side">
+                  <div class="dl"><h4>Recording</h4>
+                    <div><span>Source</span><span>Plaud NOTE <span class="mono">••••4821</span></span></div>
+                    <div><span>Recorded</span><span>2 Dec 10:00</span></div>
+                    <div><span>Transcribed</span><span>2 Dec 11:02 · on Pixel 8</span></div>
+                    <div><span>Uploaded</span><span>2 Dec 11:04</span></div>
+                  </div>
+                  <div class="dl opt"><h4>Read by agents</h4>
+                    <div class="ag"><span>Claude · transcript 13:30–15:30</span><span class="mono" style="color:var(--ink-faint)">10:41</span></div>
+                    <div class="ag"><span>Claude · found in search</span><span class="mono" style="color:var(--ink-faint)">10:41</span></div>
+                    <div class="ag"><span class="lnk">All agent activity</span><span></span></div>
+                  </div>
+                  <span class="btn btn-d btn-sm" style="justify-self:start">Delete recording</span>
+                </div>
+              </div>
+            </div></div>
+          </div>
+        </div>
+        <div class="cap" style="max-width:900px"><h3>SCR-7 · W10 · A recording opened from an agent's link <a class="qref" href="#q5">Q5</a><a class="qref" href="#q7">Q7</a></h3><p>W2 as settled (D15), opened from A1's link. New: <span class="mono">?t=872</span> moves the player to 14:32 and highlights that line, without playing, and a note in the transcript bar says why. The dashed "Read by agents" card is Q7's per-recording alternative. The recommendation leaves it out.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ PHONE ============ -->
+  <section id="phone">
+    <div class="sec-hd">
+      <h2>Phone</h2>
+      <p class="muted">Agents are connected and managed on the web. The phone gets one row in Settings. It also shows the consent page, when someone adds ScribeWorks from an agent's phone app.</p>
+    </div>
+    <div class="phones">
+      <!-- P10 settings -->
+      <div class="ph-wrap">
+        <div class="phone"><div class="app">
+          <div class="sb"><span>10:51</span><b></b><span>5G ▮</span></div>
+          <div class="ab"><h1>Settings</h1></div>
+          <div class="body">
+            <div class="grp">Server</div>
+            <div class="set">
+              <div class="noic"><span class="k">scribe.example.com</span><span class="r"><span class="pill p-ok">Connected</span></span><span class="v">Signed in with Google · Sign out</span></div>
+            </div>
+            <div class="grp">Agents</div>
+            <div class="set">
+              <div><span class="ic"><svg class="i l"><use href="#i-bot"/></svg></span><span class="k">Connected agents</span><span class="r">4<svg class="i s"><use href="#i-ext"/></svg></span><span class="v">Claude used today 10:41 · manage on the web</span></div>
+            </div>
+            <div class="grp">Transcription</div>
+            <div class="set">
+              <div class="noic"><span class="k">Model</span><span class="r">Whisper small<svg class="i s"><use href="#i-chev"/></svg></span><span class="v">On this phone · 466 MB · multilingual</span></div>
+              <div class="noic"><span class="k">When to transcribe</span><span class="r">Right away<svg class="i s"><use href="#i-chev"/></svg></span><span class="v">Pauses below 20% battery unless charging</span></div>
+            </div>
+            <div class="grp">Upload</div>
+            <div class="set">
+              <div class="noic"><span class="k">Upload audio</span><span class="r"><span class="tog on"></span></span><span class="v">Off keeps audio on this phone; only text is sent</span></div>
+              <div class="noic"><span class="k">Use mobile data</span><span class="r"><span class="tog"></span></span><span class="v">Otherwise waits for Wi-Fi</span></div>
+            </div>
+          </div>
+          <div class="tb"><span><svg class="i"><use href="#i-list"/></svg>Recordings</span><span><svg class="i"><use href="#i-plug"/></svg>Sources</span><span class="on"><svg class="i"><use href="#i-gear"/></svg>Settings</span></div>
+        </div></div>
+        <div class="cap"><h3>SCR-7 · P10 · Settings with an Agents row</h3><p>P6 with one new group. The row shows how many agents are connected and when one was last used, and opens W7 in the browser. Connecting, revoking and the activity log stay on the web, so the phone app needs no new screens.</p></div>
+      </div>
+
+      <!-- P11 consent on phone -->
+      <div class="ph-wrap">
+        <div class="phone"><div class="app">
+          <div class="sb"><span>12:10</span><b></b><span>5G ▮</span></div>
+          <div class="mbar"><svg class="i s"><use href="#i-lock"/></svg>scribe.example.com/oauth/authorize</div>
+          <div class="body" style="padding:0">
+            <div class="consent">
+              <img class="lock lt" src="../brand/logo/lockup-light.svg" alt="ScribeWorks"><img class="lock dk" src="../brand/logo/lockup-dark.svg" alt="ScribeWorks">
+              <h3>ChatGPT wants to use your ScribeWorks</h3>
+              <div class="kv one"><svg class="i s"><use href="#i-bot"/></svg><span>ChatGPT · <span class="mono">chatgpt.com</span></span></div>
+              <div class="perms">
+                <div class="perm"><span class="chk fixed"><svg class="i"><use href="#i-check"/></svg></span><b>Read your recordings, transcripts and summaries</b></div>
+                <div class="perm"><span class="chk on"><svg class="i"><use href="#i-check"/></svg></span><b>Rename recordings and speakers</b><span class="d">Untick to keep it read-only.</span></div>
+              </div>
+              <div class="cant"><svg class="i s"><use href="#i-lock"/></svg><span>It can't delete anything, download audio, or see anyone else's recordings.</span></div>
+              <div class="btnrow"><span class="btn btn-g">Deny</span><span class="btn btn-p">Allow</span></div>
+              <div class="who2"><span class="av">M</span><span style="min-width:0">Signed in as <b style="color:var(--ink)">Mira Okafor</b><br><span class="lnk">Not you? Switch account</span></span></div>
+            </div>
+          </div>
+        </div></div>
+        <div class="cap"><h3>SCR-7 · P11 · Consent on a phone <a class="qref" href="#q3">Q3</a></h3><p>W8 in the phone's browser, which an agent's phone app opens when you add ScribeWorks there. It's the same page, laid out for a narrow screen. It isn't part of the ScribeWorks app, and the app doesn't need to be installed.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ STATES ============ -->
+  <section id="states">
+    <div class="sec-hd">
+      <h2>States</h2>
+      <p class="muted">What happens when connecting or calling a tool doesn't go the simple way. An agent always gets an error it can repeat to the person in words, and the web says the same thing.</p>
+    </div>
+    <div class="app stage">
+      <div class="states">
+        <div class="st"><b style="color:var(--ink)">S10 · Waiting for approval</b><span>Someone who signed in but isn't approved yet (S8, D14) can't connect an agent. There's no Allow button. Back to Claude tells the agent "access denied".</span>
+          <div class="mini">
+            <div class="waitbox"><svg class="i s"><use href="#i-alert"/></svg><b>An admin hasn't approved this account yet</b><span></span><span>You can connect Claude once you're approved. An admin approves people in Settings › People.</span></div>
+            <span class="btn btn-g btn-sm">Back to Claude</span>
+          </div></div>
+        <div class="st"><b style="color:var(--ink)">S11 · Revoked</b><span>After Revoke in W7, the agent's next call fails, and the agent has to sign in again. The row leaves W7. Its activity stays in W9.</span>
+          <div class="mini">
+            <div class="tcall"><span class="tc"><svg class="i s"><use href="#i-tool"/></svg><code>search_recordings</code></span></div>
+            <div class="errbox"><svg class="i s"><use href="#i-x"/></svg><b>ScribeWorks access was revoked</b><span></span><span>Reconnect ScribeWorks in this agent's settings to use it again.</span></div>
+          </div></div>
+        <div class="st" style="border-color:var(--danger)"><b style="color:var(--danger)">S12 · Agent access turned off for this server</b><span>An admin's switch in Settings <a class="qref" href="#q6">Q6</a>. Every call to /mcp is refused, and the consent page and W6 say why. Connections are kept, so switching it back on restores them.</span>
+          <div class="mini">
+            <div class="set"><div class="noic"><span class="k">Agent access (MCP)</span><span class="r"><span class="tog"></span></span><span class="v">Off: agents can't connect or call tools</span></div></div>
+            <div class="warn"><svg class="i s"><use href="#i-alert"/></svg><b>Agent access is off on this server</b><span></span><span>An admin turned it off. Your 4 connections are kept.</span></div>
+          </div></div>
+        <div class="st"><b style="color:var(--ink)">S13 · Access expires</b><span>Access tokens are short-lived and refresh on their own, as in ShipLean. If an agent sits unused until its refresh token runs out, it asks you to sign in again. The row in W7 shows "Sign-in expired".</span></div>
+        <div class="st"><b style="color:var(--ink)">S14 · Person removed</b><span>When an admin removes or rejects someone in Settings › People, all of that person's agent connections are revoked with them.</span></div>
+        <div class="st"><b style="color:var(--ink)">S15 · Recording not found</b><span>A deleted recording, or another person's id, gets the same answer: "No recording with that id." That doesn't tell the agent whether someone else's recording exists. A link to a deleted recording opens W2's "This recording was deleted" with Undo.</span></div>
+        <div class="st"><b style="color:var(--ink)">S16 · Nothing there yet</b><span>No recordings: list and search return an empty list and a hint ("Record or import on the phone app"). No summary yet (until SCR-3, or before it runs): get_summary says so, and the agent falls back to the transcript.</span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ QUESTIONS ============ -->
+  <section id="questions">
+    <div class="sec-hd">
+      <h2>Open questions</h2>
+      <p class="muted"><b>Decided 5 Dec 2026:</b> Joel picked the recommended answer for Q1–Q10. They are recorded as SCR-7 D1–D10.</p>
+    </div>
+    <div class="qs">
+
+      <form class="q card" id="q1" data-lavish-question="Q1 order">
+        <h3>Q1 · What does MCP sign-in build on, and does it wait for SCR-8?</h3>
+        <p class="ctxl">SCR-7 asked this when v1 had only an instance token. Since then SCR-2 D3 and D14 (settled) put Google sign-in, real users and admin approval into v1, and D21 (proposed) removes the instance token. So OAuth has real users to sign in.</p>
+        <label class="opt"><input type="radio" name="a" value="Build on v1's Google sign-in; OAuth only; no instance or personal tokens; SCR-8 just adds sign-in methods" checked><span>Build on v1's Google sign-in, OAuth only, no tokens to paste<span class="rec">Recommended</span></span><small>Nothing waits for SCR-8. When SCR-8 adds other ways to sign in, the consent flow uses them for free.</small></label>
+        <label class="opt"><input type="radio" name="a" value="OAuth plus personal access tokens for clients that can't do OAuth"><span>OAuth, plus personal access tokens for clients that can't do OAuth</span><small>Covers older clients and scripts. One more secret type to issue, list and revoke.</small></label>
+        <label class="opt"><input type="radio" name="a" value="Wait for SCR-8 before building MCP"><span>Wait for SCR-8 first</span><small>There's nothing left to wait for unless SCR-8 changes how users work.</small></label>
+        <textarea name="notes" placeholder="Notes (optional)"></textarea>
+        <button type="submit">Queue answer</button><span class="queued" hidden>Queued ✓</span>
+      </form>
+
+      <form class="q card" id="q2" data-lavish-question="Q2 writes">
+        <h3>Q2 · Are write tools in the first cut?</h3>
+        <label class="opt"><input type="radio" name="a" value="Yes: rename_recording now, rename_speaker with SCR-5; no other writes" checked><span>Yes, rename only: rename_recording now, rename_speaker when SCR-5 lands<span class="rec">Recommended</span></span><small>"Title this from what was said" is the most useful write. It's small and easy to undo, and it's what the feature asked for.</small></label>
+        <label class="opt"><input type="radio" name="a" value="Read-only first, writes later"><span>Read-only first</span><small>Simplest consent screen and one scope. Renames come back as a later story.</small></label>
+        <label class="opt"><input type="radio" name="a" value="More writes: rename plus delete and notes"><span>More writes, such as delete</span><small>Riskier. A wrong agent call could delete work, even with soft delete.</small></label>
+        <textarea name="notes" placeholder="Notes (optional)"></textarea>
+        <button type="submit">Queue answer</button><span class="queued" hidden>Queued ✓</span>
+      </form>
+
+      <form class="q card" id="q3" data-lavish-question="Q3 scopes">
+        <h3>Q3 · How finely can you limit what an agent does?</h3>
+        <label class="opt"><input type="radio" name="a" value="Two scopes, read and rename; rename can be unticked on consent" checked><span>Two scopes, Read and Rename, and you can untick Rename on the consent screen<span class="rec">Recommended</span></span><small>As in W8 and W7. Simple to explain, and a read-only agent is one click away.</small></label>
+        <label class="opt"><input type="radio" name="a" value="All or nothing, one scope"><span>All or nothing: one scope</span><small>The fewest moving parts. You can't connect an agent read-only.</small></label>
+        <label class="opt"><input type="radio" name="a" value="A scope per tool group (recordings, transcripts, summaries, rename)"><span>A scope per tool group (recordings, transcripts, summaries, rename)</span><small>Finer control that few people will use, and a longer consent screen.</small></label>
+        <textarea name="notes" placeholder="Notes (optional)"></textarea>
+        <button type="submit">Queue answer</button><span class="queued" hidden>Queued ✓</span>
+      </form>
+
+      <form class="q card" id="q4" data-lavish-question="Q4 admin">
+        <h3>Q4 · Can an admin's agent see everyone's recordings?</h3>
+        <p class="ctxl">Follows SCR-2 D18 (proposed): only the uploader sees a recording, admins included.</p>
+        <label class="opt"><input type="radio" name="a" value="No: an agent sees only its person's recordings, admins included (follows D18)" checked><span>No: an agent sees only its own person's recordings, admins included<span class="rec">Recommended</span></span><small>Same rule as the web, so there's nothing extra to explain. Sharing, when it comes, applies to both.</small></label>
+        <label class="opt"><input type="radio" name="a" value="Yes, admins' agents see all recordings"><span>Yes, an admin's agent sees every recording</span><small>Useful for a team's own server. It contradicts D18, and it makes an admin's agent token far more sensitive.</small></label>
+        <textarea name="notes" placeholder="Notes (optional)"></textarea>
+        <button type="submit">Queue answer</button><span class="queued" hidden>Queued ✓</span>
+      </form>
+
+      <form class="q card" id="q5" data-lavish-question="Q5 links">
+        <h3>Q5 · Do tool results link back to the recording at a timestamp?</h3>
+        <label class="opt"><input type="radio" name="a" value="Yes: every recording and line carries a url with ?t=seconds; W2 seeks and highlights, no autoplay" checked><span>Yes: every recording and every line has a url with <code>?t=</code>, and W2 seeks there and highlights the line without playing<span class="rec">Recommended</span></span><small>Agents cite it, and you can check a quote in one click (A1, W10).</small></label>
+        <label class="opt"><input type="radio" name="a" value="Recording url only, no timestamp"><span>The recording's url only, no timestamp</span><small>Less to build in W2. You have to find the moment yourself.</small></label>
+        <label class="opt"><input type="radio" name="a" value="No links"><span>No links</span><small>The agent quotes, and you can't easily check it.</small></label>
+        <textarea name="notes" placeholder="Notes (optional)"></textarea>
+        <button type="submit">Queue answer</button><span class="queued" hidden>Queued ✓</span>
+      </form>
+
+      <form class="q card" id="q6" data-lavish-question="Q6 switch">
+        <h3>Q6 · Can an admin turn agent access off for the whole server?</h3>
+        <label class="opt"><input type="radio" name="a" value="Yes: on by default, admin switch in Settings; off refuses calls but keeps connections" checked><span>Yes: on by default, with an admin switch in Settings. Off refuses every call and keeps connections<span class="rec">Recommended</span></span><small>A company running its own server can say no to agents without a redeploy (S12).</small></label>
+        <label class="opt"><input type="radio" name="a" value="Environment variable only"><span>An environment variable only</span><small>Nothing to build in the UI. Changing it needs a restart.</small></label>
+        <label class="opt"><input type="radio" name="a" value="Off by default, admin turns it on"><span>Off by default, and an admin turns it on</span><small>Safest for companies. One more step for a person running it for themselves.</small></label>
+        <label class="opt"><input type="radio" name="a" value="No switch"><span>No switch</span><small>Each person decides by connecting or not.</small></label>
+        <textarea name="notes" placeholder="Notes (optional)"></textarea>
+        <button type="submit">Queue answer</button><span class="queued" hidden>Queued ✓</span>
+      </form>
+
+      <form class="q card" id="q7" data-lavish-question="Q7 activity">
+        <h3>Q7 · Do we build an activity log of agent calls?</h3>
+        <label class="opt"><input type="radio" name="a" value="Yes: per-person log in Settings › Agents, 30 days, not on the recording page" checked><span>Yes: your own log in Settings › Agents, kept 30 days, nothing on the recording page<span class="rec">Recommended</span></span><small>W9. Answers "what did it read?" and explains failures, for one small table.</small></label>
+        <label class="opt"><input type="radio" name="a" value="Yes, plus a Read by agents card on each recording"><span>Yes, plus a "Read by agents" card on each recording</span><small>W10's dashed card. More to build on W2, for something people rarely check.</small></label>
+        <label class="opt"><input type="radio" name="a" value="No log, only Last used in the agents list"><span>No log: only "Last used" in W7</span><small>Least work. When something goes wrong there's nothing to look at.</small></label>
+        <textarea name="notes" placeholder="Notes (optional)"></textarea>
+        <button type="submit">Queue answer</button><span class="queued" hidden>Queued ✓</span>
+      </form>
+
+      <form class="q card" id="q8" data-lavish-question="Q8 later tools">
+        <h3>Q8 · What about tools whose data doesn't exist yet?</h3>
+        <p class="ctxl">Summaries and action items (SCR-3), clean transcripts (SCR-4) and speakers (SCR-5) aren't in v1.</p>
+        <label class="opt"><input type="radio" name="a" value="Each tool ships with its feature; clean falls back to raw" checked><span>Each tool ships with its feature, and <code>version=clean</code> falls back to raw<span class="rec">Recommended</span></span><small>An agent never sees a tool that can only fail. SCR-3, SCR-4 and SCR-5 each add their tool as part of their work.</small></label>
+        <label class="opt"><input type="radio" name="a" value="List every tool now; unfinished ones say not available yet"><span>List every tool now, and the unfinished ones say "not available yet"</span><small>A stable tool list, and agents waste calls on tools that can't answer yet.</small></label>
+        <textarea name="notes" placeholder="Notes (optional)"></textarea>
+        <button type="submit">Queue answer</button><span class="queued" hidden>Queued ✓</span>
+      </form>
+
+      <form class="q card" id="q9" data-lavish-question="Q9 size">
+        <h3>Q9 · How do long transcripts and search reach an agent?</h3>
+        <p class="ctxl">An 80-minute lecture is about 12,000 words, which uses a lot of an agent's context.</p>
+        <label class="opt"><input type="radio" name="a" value="Search titles and text (FTS) returning hits with timestamps; get_transcript by time range, paged at ~15 min" checked><span>Search covers titles and transcript text and returns hits with timestamps. get_transcript takes a time range and pages about 15 minutes at a time<span class="rec">Recommended</span></span><small>The agent reads around the hit, as in A1. Needs full-text search on the server.</small></label>
+        <label class="opt"><input type="radio" name="a" value="get_transcript returns the whole transcript"><span>get_transcript always returns the whole transcript</span><small>Simple, and it fills the agent's context on long recordings.</small></label>
+        <label class="opt"><input type="radio" name="a" value="Search titles only, like W1"><span>Search titles only, like W1</span><small>No full-text index, but the agent can't find what was said.</small></label>
+        <textarea name="notes" placeholder="Notes (optional)"></textarea>
+        <button type="submit">Queue answer</button><span class="queued" hidden>Queued ✓</span>
+      </form>
+
+      <form class="q card" id="q10" data-lavish-question="Q10 clients">
+        <h3>Q10 · Which agents can register with your server?</h3>
+        <p class="ctxl">claude.ai and ChatGPT register themselves (dynamic client registration) the first time they connect.</p>
+        <label class="opt"><input type="radio" name="a" value="Any client can register, as ShipLean does; consent shows its name and site; only approved people can allow" checked><span>Any client can register, as in ShipLean. Consent shows its name and site, and only approved people can press Allow<span class="rec">Recommended</span></span><small>The person allowing it is the safeguard. Works with every client in W6 with no admin step.</small></label>
+        <label class="opt"><input type="radio" name="a" value="Admin allowlist of clients"><span>An admin keeps an allowlist of clients</span><small>Tighter for companies, and each new client waits for an admin.</small></label>
+        <textarea name="notes" placeholder="Notes (optional)"></textarea>
+        <button type="submit">Queue answer</button><span class="queued" hidden>Queued ✓</span>
+      </form>
+
+      <form class="q card" id="q11" data-lavish-question="Q11 other">
+        <h3>Q11 · Anything else for SCR-7?</h3>
+        <p class="ctxl">For example: a client that's missing from W6, a tool you want, or something drawn here that shouldn't be.</p>
+        <textarea name="notes" placeholder="Anything else" style="min-height:90px"></textarea>
+        <button type="submit">Queue answer</button><span class="queued" hidden>Queued ✓</span>
+      </form>
+    </div>
+
+    <div class="sendall" style="margin-top:16px">
+      <button type="button" id="queueAll">Queue all answers</button>
+      <button type="button" class="alt" id="copyAll">Copy all answers as text</button>
+      <span data-lavish-copy-all-status role="status" aria-live="polite" class="sm muted"></span>
+    </div>
+  </section>
+</main>
+
+<script>
+// theme
+for (const r of document.querySelectorAll('input[name=theme]')) {
+  r.addEventListener('change', () => document.body.classList.toggle('dark', r.value === 'dark' && r.checked));
+}
+if (location.hash === '#dark') { document.body.classList.add('dark'); const d = document.querySelector('input[name=theme][value=dark]'); if (d) d.checked = true; }
+
+// W6 tab gallery (clones each panel) and tab switching
+const gal = document.getElementById('tabgal');
+document.querySelectorAll('#ctabs + .tabp, .tabp[data-panel]').forEach(p => {
+  if (p.closest('#tabgal')) return;
+  const card = document.createElement('div');
+  card.className = 'spanel';
+  const c = p.cloneNode(true);
+  c.hidden = false;
+  card.appendChild(c);
+  gal.appendChild(card);
+});
+const tabs = document.querySelectorAll('#ctabs span');
+tabs.forEach(t => t.addEventListener('click', () => {
+  tabs.forEach(x => x.classList.toggle('on', x === t));
+  document.querySelectorAll('.browser .tabp[data-panel]').forEach(p => p.hidden = p.dataset.panel !== t.dataset.tab);
+}));
+
+// W10 waveform, played up to 14:32 of 41:12
+const wf = document.getElementById('wform10');
+let svg = '';
+const px = 872 / (41*60+12) * 600;
+for (let x = 0; x < 600; x += 4) {
+  const h = 6 + Math.abs(Math.sin(x*0.05) * Math.cos(x*0.017) * 26) + (x % 12 === 0 ? 4 : 0);
+  svg += `<rect x="${x}" y="${20 - h/2}" width="2.4" height="${h}" rx="1.2" fill="${x < px ? 'var(--ink)' : 'var(--edge-strong)'}"/>`;
+}
+wf.innerHTML = svg;
+
+// questions
+function answerOf(form) {
+  const fd = new FormData(form);
+  return { choice: fd.get('a'), notes: (fd.get('notes') || '').trim() };
+}
+function queueForm(form) {
+  const key = form.getAttribute('data-lavish-question');
+  const title = form.querySelector('h3').textContent;
+  const { choice, notes } = answerOf(form);
+  if (!choice && !notes) return false;
+  const text = `${title} → ${choice || '(no pick)'}${notes ? ' | notes: ' + notes : ''}`;
+  if (window.lavish?.queuePrompt) {
+    window.lavish.queuePrompt(`SCR-7 mockups. ${text}`, { tag: 'choice', text, element: form, queueKey: key, data: { question: key, answer: choice || null, notes } });
+  }
+  const q = form.querySelector('.queued'); if (q) q.hidden = false;
+  return true;
+}
+for (const f of document.querySelectorAll('form.q')) {
+  f.addEventListener('submit', e => { e.preventDefault(); queueForm(f); });
+  f.addEventListener('change', () => { const q = f.querySelector('.queued'); if (q) q.hidden = true; });
+}
+document.getElementById('queueAll').addEventListener('click', () => {
+  document.querySelectorAll('form.q').forEach(queueForm);
+});
+document.getElementById('copyAll').addEventListener('click', async (e) => {
+  const out = [...document.querySelectorAll('form.q')].map(f => {
+    const { choice, notes } = answerOf(f);
+    return `${f.querySelector('h3').textContent}\n  ${choice || '(no pick)'}${notes ? '\n  notes: ' + notes : ''}`;
+  }).join('\n');
+  const status = e.target.parentElement.querySelector('[data-lavish-copy-all-status]');
+  try { await navigator.clipboard.writeText(out); status.textContent = 'Copied. Paste it into the chat.'; }
+  catch { status.textContent = 'Copy failed; select the text manually.'; }
+});
+</script>
+</body>
+</html>

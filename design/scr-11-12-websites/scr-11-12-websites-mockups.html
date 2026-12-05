@@ -1,0 +1,1169 @@
+<!doctype html>
+<html lang="en" data-lavish-annotate>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ScribeWorks · SCR-11 + SCR-12 websites mockups</title>
+<style>
+*, *::before, *::after { box-sizing: border-box; }
+:where(.grid, .row, .phones, .webs, .qs, .flex) > * { min-width: 0; }
+:where(p, h1, h2, h3, li, td, th, label) { overflow-wrap: anywhere; }
+
+/* ---------- review chrome (neutral, not the product) ---------- */
+html { background: #f3f3f1; }
+body { margin: 0; font: 14px/1.5 Inter, system-ui, sans-serif; color: #1c1c1a; }
+main { max-width: 1440px; margin: 0 auto; padding: 28px 24px 120px; display: grid; gap: 44px; }
+h1 { margin: 0; font-size: 26px; font-weight: 700; letter-spacing: -0.01em; }
+h2 { margin: 0 0 4px; font-size: 19px; font-weight: 650; }
+h3 { margin: 0; font-size: 15px; font-weight: 650; }
+p { margin: 0; }
+.muted { color: #5f5f5a; } .sm { font-size: 12.5px; }
+code { font: 12px ui-monospace, SFMono-Regular, monospace; background: #e7e7e3; padding: 1px 5px; border-radius: 4px; }
+.card { background: #fff; border: 1px solid #e0e0db; border-radius: 12px; padding: 18px; }
+.lead { display: grid; gap: 10px; max-width: 900px; }
+.lead ul { margin: 0; padding-left: 18px; display: grid; gap: 3px; }
+.controls { position: sticky; top: 0; z-index: 20; background: rgba(243,243,241,.94); backdrop-filter: blur(6px); border-bottom: 1px solid #e0e0db; margin: 0 -24px; padding: 10px 24px; display: flex; gap: 18px; flex-wrap: wrap; align-items: center; }
+.seg { display: inline-flex; border: 1px solid #d4d4ce; border-radius: 9px; overflow: hidden; background: #fff; }
+.seg label { display: inline-flex; align-items: center; gap: 6px; padding: 6px 11px; font-size: 13px; cursor: pointer; border-right: 1px solid #e6e6e1; }
+.seg label:last-child { border-right: 0; }
+.seg input { position: absolute; opacity: 0; pointer-events: none; }
+.seg label:has(input:checked) { background: #1c1c1a; color: #fff; }
+.ctl { display: flex; gap: 8px; align-items: center; }
+.ctl > span { font-size: 12px; color: #5f5f5a; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
+.jump { display: flex; gap: 12px; font-size: 13px; flex-wrap: wrap; }
+.jump a { color: #3a3a36; text-decoration: none; border-bottom: 1px dotted #9a9a94; }
+.sec-hd { display: grid; gap: 4px; margin-bottom: 16px; max-width: 900px; }
+.qref { display: inline-block; font: 600 11px Inter, sans-serif; background: #1c1c1a; color: #fff; border-radius: 999px; padding: 1px 7px; margin-left: 4px; vertical-align: 1px; text-decoration: none; }
+.cap { display: grid; gap: 3px; max-width: 360px; }
+.cap h3 { font-size: 14px; }
+.cap p { font-size: 12.5px; color: #5f5f5a; }
+
+/* ---------- product tokens (design/brand/tokens.css, SCR-13) ---------- */
+.app {
+  --ground: #faf7f2; --panel: #ffffff; --edge: #e8e1d6; --edge-strong: #d6ccbe;
+  --ink: #1d1a17; --ink-dim: #2f2a26; --ink-muted: #6b635a; --ink-faint: #756d64;
+  --signal: #c8401e; --signal-ink: #ffffff; --signal-text: #b23517; --signal-soft: #fbe7df;
+  --danger: #a3123a; --danger-soft: #fbe4ea; --ok: #18794e; --ok-soft: #e3f4ea;
+  --info: #2f5d8a; --info-soft: #e4edf6; --wait: #8a6100; --wait-soft: #f8efd6;
+  font: 14px/1.45 ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  background: var(--ground); color: var(--ink-dim);
+}
+body.dark .app {
+  --ground: #151210; --panel: #1e1a17; --edge: #2f2925; --edge-strong: #3d3530;
+  --ink: #f3eee7; --ink-dim: #e2dbd2; --ink-muted: #a89f95; --ink-faint: #968d83;
+  --signal: #f0643f; --signal-ink: #1a0d08; --signal-text: #f47a58; --signal-soft: #3a211a;
+  --danger: #ff7a98; --danger-soft: #3d1a24; --ok: #4cc38a; --ok-soft: #15302a;
+  --info: #8bb8e8; --info-soft: #1b2733; --wait: #e0b24f; --wait-soft: #2f2715;
+  color-scheme: dark;
+}
+.app .lt { display: inline; } .app .dk { display: none; }
+body.dark .app .lt { display: none; } body.dark .app .dk { display: inline; }
+.app .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-variant-numeric: tabular-nums; }
+.app .num { font-variant-numeric: tabular-nums; }
+.app svg.i { width: 18px; height: 18px; flex: none; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.app svg.i.s { width: 14px; height: 14px; }
+.app svg.i.l { width: 22px; height: 22px; }
+
+/* pills */
+.pill { display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; font-weight: 600; padding: 2px 8px; border-radius: 999px; white-space: nowrap; line-height: 1.5; }
+.p-ok { background: var(--ok-soft); color: var(--ok); }
+.p-run { background: var(--info-soft); color: var(--info); }
+.p-wait { background: var(--wait-soft); color: var(--wait); }
+.p-bad { background: var(--danger-soft); color: var(--danger); }
+.p-dev { background: transparent; color: var(--ink-muted); border: 1px solid var(--edge-strong); }
+.p-rec { background: var(--signal-soft); color: var(--signal-text); }
+.src { display: inline-flex; align-items: center; gap: 5px; color: var(--ink-muted); white-space: nowrap; }
+.bar { height: 4px; border-radius: 4px; background: var(--edge); overflow: hidden; }
+.bar > i { display: block; height: 100%; background: var(--info); border-radius: 4px; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; border-radius: 10px; padding: 9px 14px; font: 600 14px/1.2 inherit; font-family: inherit; border: 1px solid transparent; white-space: nowrap; }
+.btn-p { background: var(--signal); color: var(--signal-ink); }
+.btn-g { background: transparent; color: var(--ink-muted); border-color: var(--edge-strong); }
+.btn-d { background: transparent; color: var(--danger); border-color: var(--danger); }
+.btn-sm { padding: 5px 10px; font-size: 12.5px; border-radius: 8px; }
+.lnk { color: var(--signal-text); font-weight: 600; }
+.tog { width: 38px; height: 22px; border-radius: 999px; background: var(--edge-strong); position: relative; flex: none; }
+.tog::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: var(--panel); box-shadow: 0 1px 2px rgba(0,0,0,.25); }
+.tog.on { background: var(--ok); } .tog.on::after { left: 19px; }
+
+/* ---------- phone frame ---------- */
+.phones { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 30px 22px; }
+.ph-wrap { display: grid; gap: 10px; justify-items: center; align-content: start; }
+.ph-wrap .cap { justify-self: stretch; }
+.phone { width: 340px; height: 712px; border-radius: 38px; border: 9px solid #121212; background: #121212; box-shadow: 0 10px 30px rgba(0,0,0,.14); overflow: hidden; position: relative; }
+.phone .app { height: 100%; border-radius: 29px; overflow: hidden; display: flex; flex-direction: column; }
+.sb { height: 30px; flex: none; display: flex; justify-content: space-between; align-items: center; padding: 0 22px; font-size: 12px; font-weight: 600; color: var(--ink); }
+.sb b { width: 70px; height: 18px; border-radius: 10px; background: #121212; }
+.ab { flex: none; display: flex; align-items: center; gap: 10px; padding: 6px 16px 10px; }
+.ab h1 { font-size: 22px; font-weight: 700; color: var(--ink); margin: 0; flex: 1; letter-spacing: -0.01em; }
+.ab .ico { color: var(--ink-muted); display: inline-flex; padding: 4px; }
+.ab.back h1 { font-size: 17px; font-weight: 650; }
+.body { flex: 1; overflow: hidden; padding: 0 16px 12px; display: flex; flex-direction: column; gap: 10px; }
+.tb { flex: none; display: grid; grid-template-columns: repeat(3, 1fr); border-top: 1px solid var(--edge); background: var(--panel); padding: 7px 0 16px; }
+.tb span { display: grid; justify-items: center; gap: 2px; font-size: 10.5px; color: var(--ink-faint); font-weight: 600; }
+.tb span.on { color: var(--ink); }
+.chips { display: flex; gap: 6px; overflow: hidden; flex: none; }
+.chip { font-size: 12.5px; font-weight: 600; padding: 5px 11px; border-radius: 999px; border: 1px solid var(--edge-strong); color: var(--ink-muted); white-space: nowrap; display: inline-flex; gap: 5px; align-items: center; }
+.chip.on { background: var(--ink); color: var(--ground); border-color: var(--ink); }
+.chip i { font-style: normal; opacity: .7; font-weight: 500; }
+.dev { flex: none; background: var(--panel); border: 1px solid var(--edge); border-radius: 12px; padding: 10px 12px; display: grid; grid-template-columns: auto minmax(0,1fr) auto; gap: 4px 10px; align-items: center; }
+.dev .di { width: 34px; height: 34px; border-radius: 9px; background: var(--ground); border: 1px solid var(--edge); display: grid; place-items: center; color: var(--ink-muted); grid-row: span 2; }
+.dev b { color: var(--ink); font-size: 13.5px; }
+.dev .sm2 { font-size: 12px; color: var(--ink-muted); }
+.dev .bar { grid-column: 2 / 4; }
+.list { background: var(--panel); border: 1px solid var(--edge); border-radius: 12px; overflow: hidden; flex: none; }
+.row { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 3px 10px; padding: 9px 12px; border-top: 1px solid var(--edge); align-items: center; }
+.row:first-child { border-top: 0; }
+.row .t { color: var(--ink); font-weight: 600; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.row .m { font-size: 12px; color: var(--ink-muted); display: flex; gap: 6px; align-items: center; white-space: nowrap; overflow: hidden; }
+.row .m .dotsep::before { content: "·"; margin-right: 6px; }
+.row .bar { grid-column: 1 / 3; margin-top: 2px; }
+.row.sel { background: var(--signal-soft); }
+.fab { position: absolute; right: 18px; bottom: 78px; display: flex; gap: 10px; align-items: center; }
+.fab .rec { width: 62px; height: 62px; border-radius: 50%; background: var(--signal); color: var(--signal-ink); display: grid; place-items: center; box-shadow: 0 6px 16px rgba(200,64,30,.35); }
+.fab .rec span { width: 20px; height: 20px; border-radius: 50%; background: var(--signal-ink); }
+.fab .imp { height: 42px; border-radius: 21px; padding: 0 14px; background: var(--panel); border: 1px solid var(--edge-strong); color: var(--ink-dim); display: inline-flex; align-items: center; gap: 6px; font-weight: 600; font-size: 13px; box-shadow: 0 3px 10px rgba(0,0,0,.08); }
+.grp { font-size: 11.5px; font-weight: 700; color: var(--ink-faint); text-transform: uppercase; letter-spacing: .05em; margin: 4px 2px -4px; flex: none; }
+.set { background: var(--panel); border: 1px solid var(--edge); border-radius: 12px; overflow: hidden; flex: none; }
+.set > div { display: grid; grid-template-columns: auto minmax(0,1fr) auto; gap: 1px 12px; align-items: center; padding: 10px 12px; border-top: 1px solid var(--edge); }
+.set > div:first-child { border-top: 0; }
+.set .k { color: var(--ink); font-weight: 600; font-size: 14px; }
+.set .v { font-size: 12px; color: var(--ink-muted); grid-column: 2; }
+.set .ic { color: var(--ink-muted); grid-row: span 2; display: inline-flex; }
+.set .r { grid-row: span 2; grid-column: 3; color: var(--ink-faint); display: inline-flex; align-items: center; gap: 4px; font-size: 13px; }
+.set > div.noic { grid-template-columns: minmax(0,1fr) auto; }
+.set > div.noic .v { grid-column: 1; }
+.set > div.noic .r { grid-column: 2; }
+.set > div.off { opacity: .55; }
+.note { font-size: 12px; color: var(--ink-muted); padding: 0 2px; flex: none; }
+.warn { flex: none; border-radius: 12px; padding: 10px 12px; background: var(--danger-soft); color: var(--danger); font-size: 12.5px; display: grid; grid-template-columns: auto minmax(0,1fr); gap: 2px 8px; }
+.warn b { font-size: 13px; }
+.okbox { flex: none; border-radius: 12px; padding: 10px 12px; background: var(--ok-soft); color: var(--ok); font-size: 12.5px; display: grid; grid-template-columns: auto minmax(0,1fr); gap: 2px 8px; }
+.okbox b { font-size: 13px; }
+.steps { display: grid; gap: 0; flex: none; }
+.step { display: grid; grid-template-columns: 26px minmax(0,1fr); gap: 2px 10px; padding-bottom: 12px; position: relative; }
+.step .n { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 700; border: 1.5px solid var(--edge-strong); color: var(--ink-muted); background: var(--ground); position: relative; z-index: 1; }
+.step.done .n { background: var(--ok); border-color: var(--ok); color: var(--panel); }
+.step.cur .n { border-color: var(--ink); color: var(--ink); }
+.step::before { content: ""; position: absolute; left: 12px; top: 24px; bottom: 0; border-left: 1.5px solid var(--edge-strong); }
+.step:last-child::before { display: none; }
+.step .h { color: var(--ink); font-weight: 650; font-size: 14px; padding-top: 2px; }
+.step .d { grid-column: 2; font-size: 12.5px; color: var(--ink-muted); display: grid; gap: 8px; }
+.field { background: var(--panel); border: 1px solid var(--edge-strong); border-radius: 10px; padding: 10px 12px; color: var(--ink); font-size: 14px; display: flex; gap: 8px; align-items: center; }
+.field.ph { color: var(--ink-faint); }
+.label { font-size: 12px; font-weight: 600; color: var(--ink-muted); margin-bottom: -4px; }
+
+/* recording screen */
+.recbody { flex: 1; display: grid; grid-template-rows: auto auto 1fr auto auto; gap: 14px; padding: 6px 20px 22px; text-align: center; }
+.recstate { display: inline-flex; gap: 7px; align-items: center; justify-content: center; color: var(--signal-text); font-weight: 700; font-size: 13px; text-transform: uppercase; letter-spacing: .06em; }
+.recstate i { width: 10px; height: 10px; border-radius: 50%; background: var(--signal); animation: blink 1.2s infinite; }
+@keyframes blink { 50% { opacity: .25; } }
+.timer { font-size: 54px; font-weight: 300; color: var(--ink); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.wave { align-self: center; }
+.recctl { display: flex; justify-content: center; align-items: center; gap: 34px; }
+.recctl .stop { width: 76px; height: 76px; border-radius: 50%; background: var(--signal); display: grid; place-items: center; }
+.recctl .stop span { width: 26px; height: 26px; border-radius: 6px; background: var(--signal-ink); }
+.recctl .side { width: 52px; height: 52px; border-radius: 50%; border: 1px solid var(--edge-strong); display: grid; place-items: center; color: var(--ink-muted); }
+.recctl small { display: block; font-size: 11px; color: var(--ink-muted); margin-top: 4px; }
+
+/* phone detail */
+.player { flex: none; background: var(--panel); border: 1px solid var(--edge); border-radius: 12px; padding: 10px 12px; display: grid; grid-template-columns: auto minmax(0,1fr); gap: 4px 12px; align-items: center; }
+.player .pb { width: 38px; height: 38px; border-radius: 50%; background: var(--ink); color: var(--ground); display: grid; place-items: center; grid-row: span 2; }
+.scrub { height: 4px; border-radius: 4px; background: var(--edge); position: relative; }
+.scrub i { position: absolute; left: 0; top: 0; bottom: 0; width: 28%; background: var(--ink); border-radius: 4px; }
+.scrub b { position: absolute; left: 28%; top: 50%; width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 50%; background: var(--ink); }
+.ptime { display: flex; justify-content: space-between; font-size: 11.5px; color: var(--ink-muted); font-variant-numeric: tabular-nums; }
+.tx { flex: 1; overflow: hidden; display: grid; align-content: start; gap: 1px; }
+.seg-l { display: grid; grid-template-columns: 52px minmax(0,1fr); gap: 8px; padding: 6px 8px; border-radius: 8px; font-size: 14px; color: var(--ink-dim); }
+.seg-l .ts { font-size: 11.5px; color: var(--ink-faint); padding-top: 2px; font-family: ui-monospace, SFMono-Regular, monospace; }
+.seg-l.cur { background: var(--signal-soft); color: var(--ink); }
+.seg-l.cur .ts { color: var(--signal-text); font-weight: 600; }
+
+/* ---------- web frame ---------- */
+.webs { display: grid; gap: 34px; }
+.web-wrap { display: grid; gap: 10px; }
+.browser { border-radius: 12px; overflow: hidden; border: 1px solid #cfcfc9; box-shadow: 0 10px 30px rgba(0,0,0,.10); background: #e9e9e5; }
+.bchrome { display: flex; align-items: center; gap: 12px; padding: 8px 12px; background: #e9e9e5; border-bottom: 1px solid #d6d6d0; }
+.bchrome .dots { display: flex; gap: 6px; } .bchrome .dots i { width: 11px; height: 11px; border-radius: 50%; background: #c9c9c3; display: block; }
+.bchrome .url { flex: 1; max-width: 560px; background: #fff; border-radius: 7px; padding: 4px 12px; font-size: 12px; color: #5f5f5a; font-family: ui-monospace, monospace; }
+body.dark .browser, body.dark .bchrome { background: #2a2a28; border-color: #3a3a37; }
+body.dark .bchrome .url { background: #1b1b1a; color: #a8a8a2; }
+.browser > .app { height: 760px; overflow: hidden; display: flex; flex-direction: column; }
+.browser > .app.short { height: 600px; }
+.wh { flex: none; border-bottom: 1px solid var(--edge); background: var(--panel); }
+.wh .in { max-width: 1240px; margin: 0 auto; display: flex; align-items: center; gap: 26px; padding: 10px 24px; }
+.wh img { height: 24px; width: auto; }
+.wh nav { display: flex; gap: 4px; flex: 1; }
+.wh nav span { font-size: 13.5px; font-weight: 600; color: var(--ink-muted); padding: 6px 10px; border-radius: 8px; }
+.wh nav span.on { color: var(--ink); background: var(--ground); }
+.wh .who { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--ink-muted); }
+.av { width: 28px; height: 28px; border-radius: 50%; background: var(--signal-soft); color: var(--signal-text); display: grid; place-items: center; font-size: 12px; font-weight: 700; }
+.wm { flex: 1; overflow: hidden; }
+.wm .in { max-width: 1240px; margin: 0 auto; padding: 22px 24px; display: grid; gap: 14px; }
+.ptitle { display: flex; align-items: baseline; gap: 12px; }
+.ptitle h2 { font-size: 24px; font-weight: 700; color: var(--ink); margin: 0; letter-spacing: -0.01em; }
+.ptitle span { color: var(--ink-faint); font-size: 13px; }
+.toolbar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.search { display: flex; align-items: center; gap: 8px; background: var(--panel); border: 1px solid var(--edge-strong); border-radius: 9px; padding: 6px 10px; width: 300px; color: var(--ink-faint); font-size: 13.5px; }
+.wseg { display: inline-flex; border: 1px solid var(--edge-strong); border-radius: 9px; overflow: hidden; background: var(--panel); }
+.wseg span { font-size: 12.5px; font-weight: 600; padding: 6px 11px; color: var(--ink-muted); border-right: 1px solid var(--edge); display: inline-flex; gap: 6px; align-items: center; white-space: nowrap; }
+.wseg span:last-child { border-right: 0; }
+.wseg span.on { background: var(--ink); color: var(--ground); }
+.wseg span i { font-style: normal; opacity: .65; font-weight: 500; }
+.tbl { background: var(--panel); border: 1px solid var(--edge); border-radius: 10px; overflow: hidden; }
+.tbl table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.tbl th { text-align: left; font-size: 11.5px; font-weight: 600; color: var(--ink-faint); text-transform: uppercase; letter-spacing: .04em; padding: 8px 12px; border-bottom: 1px solid var(--edge); background: var(--ground); white-space: nowrap; }
+.tbl td { padding: 0 12px; height: 34px; border-top: 1px solid var(--edge); color: var(--ink-dim); white-space: nowrap; }
+.tbl tr:first-child td { border-top: 0; }
+.tbl td.tt { color: var(--ink); font-weight: 600; max-width: 420px; overflow: hidden; text-overflow: ellipsis; }
+.tbl td.tt.def { color: var(--ink-muted); font-weight: 500; font-style: italic; }
+.tbl td.r, .tbl th.r { text-align: right; }
+.tbl tr.hover td { background: var(--ground); }
+.tbl td .mono { font-size: 12.5px; }
+.tfoot { display: flex; justify-content: space-between; font-size: 12.5px; color: var(--ink-faint); }
+
+/* web recording page */
+.crumb { font-size: 13px; color: var(--ink-muted); display: flex; gap: 6px; align-items: center; }
+.crumb .lnk { font-weight: 600; }
+.rhead { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 6px 20px; align-items: start; }
+.rhead h2 { font-size: 24px; font-weight: 700; color: var(--ink); margin: 0; letter-spacing: -0.01em; display: flex; gap: 8px; align-items: center; }
+.rhead h2 svg { color: var(--ink-faint); }
+.rmeta { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; font-size: 13px; color: var(--ink-muted); }
+.ractions { display: flex; gap: 8px; grid-row: span 2; }
+.wplayer { position: relative; background: var(--panel); border: 1px solid var(--edge); border-radius: 12px; padding: 10px 14px; display: grid; grid-template-columns: auto auto minmax(0,1fr) auto auto; gap: 14px; align-items: center; }
+.wplayer .pb { width: 38px; height: 38px; border-radius: 50%; background: var(--ink); color: var(--ground); display: grid; place-items: center; }
+.wplayer .skip { color: var(--ink-muted); display: inline-flex; }
+.wplayer .tm { font-size: 12.5px; color: var(--ink-muted); font-variant-numeric: tabular-nums; font-family: ui-monospace, monospace; }
+.wplayer .spd { font-size: 12px; font-weight: 700; color: var(--ink-muted); border: 1px solid var(--edge-strong); border-radius: 6px; padding: 2px 7px; }
+.wform { display: block; width: 100%; height: 40px; }
+.rgrid { display: grid; grid-template-columns: minmax(0,1fr) 290px; gap: 18px; align-items: start; }
+.wtx { background: var(--panel); border: 1px solid var(--edge); border-radius: 12px; padding: 8px; display: grid; gap: 1px; }
+.wtx .tsrch { display: flex; justify-content: space-between; align-items: center; padding: 4px 8px 8px; border-bottom: 1px solid var(--edge); margin-bottom: 4px; font-size: 12.5px; color: var(--ink-faint); }
+.wtx .tsrch .search { width: 240px; padding: 4px 9px; font-size: 12.5px; }
+.wseg-l { display: grid; grid-template-columns: 76px minmax(0,1fr); gap: 10px; padding: 6px 10px; border-radius: 8px; font-size: 14.5px; line-height: 1.55; color: var(--ink-dim); cursor: pointer; }
+.wseg-l:hover { background: var(--ground); }
+.wseg-l .ts { font-size: 12px; color: var(--ink-faint); padding-top: 3px; font-family: ui-monospace, SFMono-Regular, monospace; }
+.wseg-l:hover .ts { color: var(--signal-text); text-decoration: underline; }
+.wseg-l.cur { background: var(--signal-soft); color: var(--ink); }
+.wseg-l.cur .ts { color: var(--signal-text); font-weight: 600; }
+.side { display: grid; gap: 12px; }
+.dl { background: var(--panel); border: 1px solid var(--edge); border-radius: 12px; padding: 12px 14px; display: grid; gap: 7px; }
+.dl h4 { margin: 0 0 2px; font-size: 11.5px; text-transform: uppercase; letter-spacing: .05em; color: var(--ink-faint); font-weight: 700; }
+.dl div { display: grid; grid-template-columns: 96px minmax(0,1fr); gap: 8px; font-size: 12.5px; }
+.dl div span:first-child { color: var(--ink-faint); }
+.dl div span:last-child { color: var(--ink-dim); }
+.dl .mono { font-size: 12px; }
+
+/* web sign-in / empty */
+.center { flex: 1; display: grid; place-items: center; padding: 24px; }
+.signin { width: 380px; background: var(--panel); border: 1px solid var(--edge); border-radius: 16px; padding: 30px 28px; display: grid; gap: 16px; justify-items: center; text-align: center; }
+.signin img.lock { height: 30px; width: auto; }
+.signin p { color: var(--ink-muted); font-size: 13.5px; }
+.signin .btn { width: 100%; padding: 11px 14px; }
+.gdot { width: 18px; height: 18px; border-radius: 50%; background: conic-gradient(#ea4335 0 25%, #fbbc05 0 50%, #34a853 0 75%, #4285f4 0); display: inline-block; }
+.empty { width: 640px; display: grid; grid-template-columns: minmax(0,1fr) 170px; gap: 26px; background: var(--panel); border: 1px solid var(--edge); border-radius: 16px; padding: 28px; }
+.empty h3 { color: var(--ink); font-size: 19px; margin: 0 0 6px; }
+.empty ol { margin: 10px 0 0; padding-left: 20px; display: grid; gap: 7px; color: var(--ink-dim); font-size: 13.5px; }
+.qr { width: 170px; height: 170px; border-radius: 10px; border: 1px solid var(--edge); background: #fff; padding: 10px; }
+.storebtns { display: flex; gap: 8px; margin-top: 14px; }
+
+/* web settings */
+.sgrid { display: grid; grid-template-columns: 200px minmax(0,1fr); gap: 24px; }
+.snav { display: grid; gap: 2px; align-content: start; }
+.snav span { font-size: 13.5px; font-weight: 600; color: var(--ink-muted); padding: 7px 10px; border-radius: 8px; }
+.snav span.on { color: var(--ink); background: var(--panel); border: 1px solid var(--edge); }
+.spanel { background: var(--panel); border: 1px solid var(--edge); border-radius: 12px; padding: 16px 18px; display: grid; gap: 10px; }
+.spanel h3 { color: var(--ink); font-size: 15px; margin: 0; }
+.spanel p { font-size: 13px; color: var(--ink-muted); }
+
+/* ---------- pipeline diagram + states ---------- */
+.diag { background: #fff; border: 1px solid #e0e0db; border-radius: 12px; padding: 18px; }
+.diag svg { width: 100%; height: auto; display: block; }
+body.dark .diag { background: #151210; border-color: #2f2925; }
+.states { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 10px; }
+.st { background: var(--panel); border: 1px solid var(--edge); border-radius: 10px; padding: 10px 12px; display: grid; gap: 4px; font-size: 12.5px; color: var(--ink-muted); }
+.stage { border-radius: 12px; padding: 16px; background: var(--ground); }
+
+/* ---------- questions ---------- */
+.qs { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 430px), 1fr)); gap: 14px; }
+.q { display: grid; gap: 10px; align-content: start; }
+.q .opt { display: grid; grid-template-columns: auto minmax(0,1fr); gap: 2px 9px; padding: 8px 10px; border: 1px solid #e3e3de; border-radius: 9px; cursor: pointer; font-size: 13.5px; }
+.q .opt:has(input:checked) { border-color: #1c1c1a; background: #f7f7f4; }
+.q .opt small { grid-column: 2; color: #5f5f5a; font-size: 12px; }
+.q .rec { font: 600 10.5px Inter, sans-serif; background: #e3f4ea; color: #18794e; padding: 1px 7px; border-radius: 999px; margin-left: 6px; }
+.q textarea { font: 13px Inter, sans-serif; border: 1px solid #d4d4ce; border-radius: 8px; padding: 7px 9px; min-height: 40px; resize: vertical; width: 100%; }
+.q button, .sendall button { justify-self: start; font: 600 13px Inter, sans-serif; border: 1px solid #1c1c1a; background: #1c1c1a; color: #fff; border-radius: 8px; padding: 7px 14px; cursor: pointer; }
+.q .queued { font-size: 12px; color: #18794e; font-weight: 600; }
+.q .ctxl { font-size: 12.5px; color: #5f5f5a; }
+.sendall { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+.sendall button.alt { background: #fff; color: #1c1c1a; }
+.dtab th { text-align: left; font-size: 11.5px; text-transform: uppercase; letter-spacing: .04em; color: #5f5f5a; padding: 9px 14px; background: #f7f7f4; border-bottom: 1px solid #e0e0db; }
+.dtab td { padding: 9px 14px; border-top: 1px solid #eeeeea; vertical-align: top; }
+
+/* ================= SCR-11 / SCR-12 additions ================= */
+.app { --code-bg: #f5f0e8; --code-hd: #ede6db; }
+body.dark .app { --code-bg: #100e0c; --code-hd: #1a1613; }
+.app code { font: .88em/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; background: var(--code-bg); color: var(--ink); border: 1px solid var(--edge); border-radius: 5px; padding: 1px 5px; }
+.app pre code { background: none; border: 0; padding: 0; font: inherit; color: inherit; }
+
+/* frames */
+.browser > .app.page { height: auto; display: block; }
+.browser.narrow { width: 392px; border-radius: 22px; justify-self: center; }
+.browser.narrow .bchrome { padding: 8px 12px; }
+.browser.narrow .bchrome .dots { display: none; }
+.browser.narrow .bchrome .url { text-align: center; }
+.browser > .app.rel { position: relative; }
+.wrow { display: grid; gap: 26px; align-items: start; }
+.wrow.lp2 { grid-template-columns: 392px minmax(0,1fr); }
+.wrow.dx3 { grid-template-columns: 392px 392px minmax(0,1fr); }
+.wcol { display: grid; gap: 18px; align-content: start; }
+.stage h4 { margin: 0 0 10px; font-size: 13px; color: var(--ink); }
+
+/* code blocks (landing and docs) */
+.code { background: var(--code-bg); border: 1px solid var(--edge); border-radius: 12px; overflow: hidden; min-width: 0; }
+.code .ch { display: flex; align-items: center; gap: 10px; padding: 7px 12px; border-bottom: 1px solid var(--edge); font-size: 12px; color: var(--ink-muted); font-weight: 600; background: var(--code-hd); }
+.code .ch .tdots { display: inline-flex; gap: 5px; } .code .ch .tdots i { width: 9px; height: 9px; border-radius: 50%; background: var(--edge-strong); display: block; }
+.code .ch .cp { margin-left: auto; display: inline-flex; color: var(--ink-faint); }
+.code pre { margin: 0; padding: 12px 14px; font: 13px/1.7 ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--ink-dim); white-space: pre; overflow-x: auto; scrollbar-width: none; }
+.code .k { color: var(--info); } .code .s { color: var(--ok); } .code .c { color: var(--ink-faint); } .code .p { color: var(--ink-faint); user-select: none; } .code .o { color: var(--ink-muted); }
+
+/* ---------- SCR-12 landing ---------- */
+.lp .lw { max-width: 1120px; margin: 0 auto; padding: 0 32px; }
+.lp-hd { border-bottom: 1px solid var(--edge); }
+.lp-hd .lw { display: flex; align-items: center; gap: 22px; height: 62px; }
+.lp-hd img { height: 26px; width: auto; }
+.lp-hd nav { flex: 1; display: flex; justify-content: flex-end; align-items: center; gap: 22px; font-size: 14px; font-weight: 600; color: var(--ink-muted); }
+.lp-hd nav .gh { display: inline-flex; gap: 6px; align-items: center; color: var(--ink); }
+.lp h1.big { font-size: 48px; line-height: 1.06; letter-spacing: -0.028em; color: var(--ink); font-weight: 750; margin: 0; }
+.lp .sub { font-size: 18px; line-height: 1.55; color: var(--ink-muted); }
+.lp .hero .lw { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1.1fr); gap: 44px; align-items: center; padding-top: 72px; padding-bottom: 80px; }
+.lp .hero .copy { display: grid; gap: 20px; }
+.lp .cta { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.lp .btn { padding: 11px 18px; font-size: 15px; border-radius: 11px; }
+.lp .fine { font-size: 13px; color: var(--ink-muted); display: flex; gap: 6px 16px; flex-wrap: wrap; }
+.lp .fine span { display: inline-flex; align-items: center; gap: 5px; }
+.lp .fine svg { color: var(--ok); }
+.hero-art { position: relative; height: 420px; }
+.hero-art .mweb { position: absolute; left: 0; top: 0; width: 1160px; zoom: .45; }
+.hero-art .mph { position: absolute; right: 0; bottom: 0; zoom: .52; }
+.mweb .browser { box-shadow: 0 18px 50px rgba(0,0,0,.16); }
+.lp-sec { border-top: 1px solid var(--edge); padding: 76px 0; }
+.lp-sec.alt { background: var(--panel); }
+.lp h2.h { font-size: 32px; line-height: 1.15; letter-spacing: -0.018em; color: var(--ink); margin: 0; font-weight: 720; }
+.lp .kick { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; color: var(--ink-faint); }
+.lp .shd { display: grid; gap: 10px; max-width: 680px; margin-bottom: 34px; }
+.lp .shd p, .lp .ptext { font-size: 16.5px; color: var(--ink-muted); }
+/* how it works */
+.how { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 18px; }
+.how .stp { background: var(--panel); border: 1px solid var(--edge); border-radius: 14px; padding: 18px; display: grid; gap: 9px; align-content: start; position: relative; }
+.how .stp + .stp::before { content: ""; position: absolute; left: -15px; top: 30px; width: 9px; height: 9px; border-top: 2px solid var(--ink-faint); border-right: 2px solid var(--ink-faint); transform: rotate(45deg); }
+.how .n { font: 600 12px ui-monospace, monospace; color: var(--ink-faint); }
+.how h3 { font-size: 17px; color: var(--ink); margin: 0; }
+.how p { font-size: 14px; color: var(--ink-muted); }
+.how .vis { border-top: 1px dashed var(--edge); padding-top: 11px; margin-top: 2px; display: flex; gap: 6px; flex-wrap: wrap; align-items: center; font-size: 12.5px; color: var(--ink-muted); }
+.how .vis .bar { flex: 1 1 100%; }
+.how .vis .tline { display: grid; grid-template-columns: auto minmax(0,1fr); gap: 8px; padding: 5px 7px; border-radius: 7px; background: var(--signal-soft); color: var(--ink); font-size: 12.5px; flex: 1 1 100%; }
+.how .vis .tline .ts { font: 600 11px ui-monospace, monospace; color: var(--signal-text); padding-top: 1px; }
+/* privacy */
+.priv { display: grid; grid-template-columns: minmax(0,.9fr) minmax(0,1.1fr); gap: 52px; align-items: start; }
+.priv .l { display: grid; gap: 14px; }
+.plist { border: 1px solid var(--edge); border-radius: 14px; background: var(--ground); overflow: hidden; }
+.plist > div { display: grid; grid-template-columns: auto minmax(0,1fr); gap: 3px 14px; padding: 15px 18px; border-top: 1px solid var(--edge); }
+.plist > div:first-child { border-top: 0; }
+.plist .ck { width: 28px; height: 28px; border-radius: 50%; background: var(--ok-soft); color: var(--ok); display: grid; place-items: center; grid-row: span 2; }
+.plist b { color: var(--ink); font-size: 15px; }
+.plist span.d { font-size: 14px; color: var(--ink-muted); }
+/* self-host */
+.sh { display: grid; grid-template-columns: minmax(0,.9fr) minmax(0,1.1fr); gap: 52px; align-items: center; }
+.sh .l { display: grid; gap: 14px; }
+.sh ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; font-size: 15px; color: var(--ink-dim); }
+.sh li { display: grid; grid-template-columns: auto minmax(0,1fr); gap: 10px; align-items: start; }
+.sh li svg { color: var(--ink-faint); margin-top: 3px; }
+.sh .r { display: grid; gap: 12px; }
+.lp .more { font-size: 15px; display: inline-flex; gap: 6px; align-items: center; }
+/* sources */
+.srcs { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 16px; }
+.srcc { background: var(--panel); border: 1px solid var(--edge); border-radius: 14px; padding: 20px; display: grid; gap: 9px; align-content: start; }
+.srcc .si { width: 42px; height: 42px; border-radius: 11px; background: var(--ground); border: 1px solid var(--edge); display: grid; place-items: center; color: var(--ink); }
+.srcc h3 { font-size: 17px; color: var(--ink); margin: 0; }
+.srcc p { font-size: 14px; color: var(--ink-muted); }
+.srcc .tags { display: flex; gap: 6px; flex-wrap: wrap; }
+.laterrow { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 16px; align-items: center; font-size: 13.5px; color: var(--ink-muted); }
+.laterrow .lc { border: 1px dashed var(--edge-strong); border-radius: 10px; padding: 7px 12px; display: inline-flex; gap: 7px; align-items: center; }
+/* coming */
+.coming { display: grid; grid-template-columns: repeat(5, minmax(0,1fr)); gap: 12px; }
+.cm { border: 1px dashed var(--edge-strong); border-radius: 12px; padding: 14px; display: grid; gap: 6px; align-content: start; }
+.cm .top { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+.cm b { color: var(--ink); font-size: 14.5px; }
+.cm span.d { font-size: 13px; color: var(--ink-muted); }
+/* get the app */
+.getapp { display: grid; justify-items: center; text-align: center; gap: 14px; }
+.badges { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; }
+.sbadge { display: inline-flex; align-items: center; gap: 10px; background: var(--ink); color: var(--ground); border-radius: 10px; padding: 8px 18px 8px 13px; min-width: 176px; text-align: left; }
+.sbadge svg.i { width: 24px; height: 24px; }
+.sbadge small { display: block; font-size: 10.5px; opacity: .85; line-height: 1.15; }
+.sbadge b { display: block; font-size: 17px; line-height: 1.15; font-weight: 600; }
+.sbadge.soon { background: transparent; color: var(--ink-muted); border: 1px dashed var(--edge-strong); }
+.sbadge.soon small { opacity: 1; }
+/* footer */
+.lp-ft { border-top: 1px solid var(--edge); background: var(--panel); padding: 40px 0 26px; }
+.lp-ft .cols { display: grid; grid-template-columns: minmax(0,1.5fr) repeat(3, minmax(0,1fr)); gap: 24px; }
+.lp-ft .b { display: grid; gap: 10px; align-content: start; font-size: 13.5px; color: var(--ink-muted); }
+.lp-ft .b img { height: 24px; width: auto; }
+.lp-ft h4 { font-size: 11.5px; text-transform: uppercase; letter-spacing: .06em; color: var(--ink-faint); margin: 0 0 8px; }
+.lp-ft .lk { display: grid; gap: 6px; font-size: 14px; color: var(--ink-muted); align-content: start; }
+.lp-ft .legal { margin-top: 28px; padding-top: 16px; border-top: 1px solid var(--edge); font-size: 12.5px; color: var(--ink-faint); display: flex; justify-content: space-between; gap: 8px 16px; flex-wrap: wrap; }
+/* landing at phone width */
+.lp.narrow .lw { padding: 0 18px; }
+.lp.narrow .lp-hd .lw { height: 54px; gap: 12px; }
+.lp.narrow .lp-hd img { height: 22px; }
+.lp.narrow .lp-hd nav { gap: 14px; }
+.lp.narrow .lp-hd nav .wide { display: none; }
+.lp.narrow h1.big { font-size: 34px; }
+.lp.narrow .sub { font-size: 16px; }
+.lp.narrow .hero .lw, .lp.narrow .priv, .lp.narrow .sh { grid-template-columns: minmax(0,1fr); gap: 28px; }
+.lp.narrow .hero .lw { padding-top: 36px; padding-bottom: 44px; }
+.lp.narrow .hero-art { height: 250px; }
+.lp.narrow .hero-art .mweb { zoom: .27; }
+.lp.narrow .hero-art .mph { zoom: .33; }
+.lp.narrow .lp-sec { padding: 48px 0; }
+.lp.narrow h2.h { font-size: 26px; }
+.lp.narrow .shd { margin-bottom: 24px; }
+.lp.narrow .shd p, .lp.narrow .ptext { font-size: 15.5px; }
+.lp.narrow .how, .lp.narrow .srcs { grid-template-columns: minmax(0,1fr); gap: 18px; }
+.lp.narrow .how .stp + .stp::before { left: 26px; top: -14px; transform: rotate(135deg); }
+.lp.narrow .coming { grid-template-columns: repeat(2, minmax(0,1fr)); }
+.lp.narrow .code pre { font-size: 11.5px; }
+.lp.narrow .lp-ft .cols { grid-template-columns: repeat(2, minmax(0,1fr)); }
+.lp.narrow .lp-ft .cols .b { grid-column: 1 / -1; }
+
+/* ---------- SCR-11 docs (Starlight shell) ---------- */
+.dx { display: flex; flex-direction: column; height: 100%; }
+.page > .dx { height: auto; }
+.lp-sec.alt .srcc { background: var(--ground); }
+.dx-hd { flex: none; height: 58px; border-bottom: 1px solid var(--edge); display: grid; grid-template-columns: 268px minmax(0,1fr) auto; align-items: center; padding: 0 20px; gap: 16px; background: var(--ground); }
+.dx-hd .brand { display: flex; align-items: center; gap: 10px; }
+.dx-hd .brand img { height: 24px; width: auto; }
+.dx-hd .brand .tag { font-size: 13px; font-weight: 600; color: var(--ink-muted); border-left: 1px solid var(--edge-strong); padding-left: 10px; }
+.sbox { display: flex; align-items: center; gap: 8px; border: 1px solid var(--edge-strong); background: var(--panel); border-radius: 9px; padding: 6px 10px; color: var(--ink-faint); font-size: 13.5px; }
+.dx-hd .sbox { justify-self: center; width: 100%; max-width: 440px; }
+.kbd { margin-left: auto; font: 600 11px ui-monospace, monospace; border: 1px solid var(--edge-strong); border-radius: 5px; padding: 1px 5px; color: var(--ink-faint); }
+.dx-hd .tools { display: flex; align-items: center; gap: 14px; color: var(--ink-muted); font-size: 13px; }
+.thsel { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--edge-strong); border-radius: 8px; padding: 4px 9px; font-weight: 600; color: var(--ink-muted); font-size: 13px; }
+.icb { width: 36px; height: 36px; border-radius: 9px; display: grid; place-items: center; color: var(--ink-muted); }
+.dx-body { flex: 1; min-height: 0; display: grid; grid-template-columns: 288px minmax(0,1fr) 250px; overflow: hidden; }
+.dx-nav { border-right: 1px solid var(--edge); padding: 20px 14px; display: grid; align-content: start; gap: 18px; }
+.dx-nav h5 { margin: 0 0 4px; padding: 0 10px; font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--ink-faint); }
+.dx-nav .g > span { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 5px 10px; border-radius: 7px; font-size: 14px; color: var(--ink-muted); }
+.dx-nav .g > span.on { background: var(--signal-soft); color: var(--signal-text); font-weight: 600; }
+.bpl { font-size: 10.5px; font-weight: 600; border: 1px solid var(--edge-strong); color: var(--ink-faint); border-radius: 999px; padding: 0 7px; line-height: 1.6; white-space: nowrap; }
+.dx-main { overflow: hidden; padding: 34px 48px 40px; min-width: 0; }
+.dx-art { max-width: 760px; display: grid; align-content: start; gap: 16px; color: var(--ink-dim); font-size: 15.5px; line-height: 1.65; }
+.dx-art h1 { font-size: 36px; color: var(--ink); margin: 0; letter-spacing: -0.02em; line-height: 1.15; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+.dx-art .lede { font-size: 18px; color: var(--ink-muted); line-height: 1.55; }
+.dx-art h2 { font-size: 23px; color: var(--ink); margin: 18px 0 -4px; letter-spacing: -0.01em; line-height: 1.3; }
+.dx-art ul, .dx-art ol { margin: 0; padding-left: 22px; display: grid; gap: 4px; }
+.dx-art b { color: var(--ink); }
+.dx-tbl { border: 1px solid var(--edge); border-radius: 10px; overflow: hidden; }
+.dx-tbl table { width: 100%; border-collapse: collapse; font-size: 13.5px; line-height: 1.45; }
+.dx-tbl th { text-align: left; background: var(--panel); font-weight: 650; color: var(--ink); padding: 8px 12px; border-bottom: 1px solid var(--edge); white-space: nowrap; }
+.dx-tbl td { padding: 8px 12px; border-top: 1px solid var(--edge); vertical-align: top; color: var(--ink-dim); }
+.dx-tbl tr:nth-child(2) td { border-top: 0; }
+.dx-tbl td { overflow-wrap: normal; }
+.dx-tbl td:nth-child(-n+3) { white-space: nowrap; }
+.dx-tbl td:first-child .pill { display: flex; width: max-content; margin-top: 4px; }
+.dx-tbl td code { font-size: 12.5px; }
+.co { border-left: 4px solid; border-radius: 0 10px 10px 0; padding: 11px 14px; display: grid; gap: 3px; font-size: 14.5px; line-height: 1.55; }
+.co .ct { display: flex; align-items: center; gap: 7px; font-weight: 700; font-size: 14px; }
+.co p { color: var(--ink-dim); }
+.co.note { background: var(--info-soft); border-color: var(--info); } .co.note .ct { color: var(--info); }
+.co.tip { background: var(--ok-soft); border-color: var(--ok); } .co.tip .ct { color: var(--ok); }
+.co.caution { background: var(--wait-soft); border-color: var(--wait); } .co.caution .ct { color: var(--wait); }
+.co.danger { background: var(--danger-soft); border-color: var(--danger); } .co.danger .ct { color: var(--danger); }
+.dx-toc { padding: 34px 22px; display: grid; align-content: start; gap: 5px; font-size: 13px; }
+.dx-toc h5 { font-size: 12.5px; color: var(--ink); margin: 0 0 4px; font-weight: 700; }
+.dx-toc span { color: var(--ink-muted); }
+.dx-toc span.sub { padding-left: 12px; }
+.dx-toc span.on { color: var(--signal-text); font-weight: 600; }
+.dx-toc .gap { height: 10px; }
+.pn { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 12px; }
+.pn > div { border: 1px solid var(--edge); border-radius: 10px; padding: 11px 14px; display: grid; gap: 1px; font-size: 13px; color: var(--ink-faint); }
+.pn > div b { font-size: 15.5px; color: var(--signal-text); }
+.pn > div:last-child { text-align: right; }
+.editl { font-size: 13px; color: var(--ink-muted); display: flex; gap: 6px; align-items: center; border-top: 1px solid var(--edge); padding-top: 16px; margin-top: 8px; justify-content: space-between; }
+/* docs at phone width */
+.dx.narrow .dx-hd { grid-template-columns: minmax(0,1fr) auto; padding: 0 8px 0 14px; height: 54px; gap: 8px; }
+.dx.narrow .dx-hd .brand img { height: 22px; }
+.dx.narrow .dx-hd .tools { gap: 0; }
+.dx.narrow .dx-body { grid-template-columns: minmax(0,1fr); }
+.mtoc { flex: none; border-bottom: 1px solid var(--edge); padding: 9px 14px; display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--ink-muted); background: var(--ground); }
+.mtoc b { color: var(--ink); font-weight: 600; } .mtoc .cur { margin-left: auto; color: var(--ink-faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dx.narrow .dx-main { padding: 20px 16px; }
+.dx.narrow .dx-art { font-size: 15px; gap: 14px; }
+.dx.narrow .dx-art h1 { font-size: 28px; }
+.dx.narrow .dx-art .lede { font-size: 16px; }
+.dx.narrow .dx-art h2 { font-size: 20px; }
+.dx.narrow .code pre { font-size: 12px; }
+.mmenu { flex: 1; min-height: 0; padding: 14px; display: flex; flex-direction: column; gap: 16px; overflow: hidden; background: var(--ground); }
+.mmenu .dx-nav { border: 0; padding: 0; gap: 14px; }
+.mmenu .foot { margin-top: auto; display: flex; align-items: center; justify-content: space-between; border-top: 1px solid var(--edge); padding-top: 12px; color: var(--ink-muted); font-size: 13px; }
+/* search dialog */
+.sdlg-wrap { position: absolute; inset: 0; background: rgba(20,16,12,.42); display: grid; justify-items: center; align-items: start; padding-top: 56px; }
+body.dark .sdlg-wrap { background: rgba(0,0,0,.6); }
+.sdlg { width: 660px; background: var(--panel); border: 1px solid var(--edge); border-radius: 14px; box-shadow: 0 24px 60px rgba(0,0,0,.25); overflow: hidden; }
+.sdlg .sin { display: flex; gap: 10px; align-items: center; padding: 12px 16px; border-bottom: 1px solid var(--edge); font-size: 16px; color: var(--ink); }
+.sdlg .sin .caret { width: 1.5px; height: 20px; background: var(--ink); margin-left: -8px; }
+.sdlg .sin .lnk { margin-left: auto; font-size: 13.5px; }
+.sres { padding: 12px; display: grid; gap: 10px; }
+.sres .cnt { font-size: 12.5px; color: var(--ink-faint); padding: 0 2px; }
+.sres .pg { border: 1px solid var(--edge); border-radius: 10px; overflow: hidden; }
+.sres .pg > div { padding: 8px 12px; border-top: 1px solid var(--edge); display: grid; gap: 1px; }
+.sres .pg > div:first-child { border-top: 0; background: var(--ground); }
+.sres .pg > div:first-child b { font-size: 14px; }
+.sres .pg > div.sel { background: var(--signal-soft); }
+.sres b { color: var(--ink); font-size: 13.5px; font-weight: 600; }
+.sres small { font-size: 12.5px; color: var(--ink-muted); }
+.sres .pg > div:not(:first-child) { padding-left: 28px; }
+.app mark { background: var(--signal-soft); color: var(--signal-text); border-radius: 3px; padding: 0 2px; font-weight: 600; }
+.sres .pg > div.sel mark { background: var(--panel); }
+.callouts { display: grid; grid-template-columns: minmax(0,1fr); gap: 12px; }
+
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></symbol>
+    <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M10 13v4M14 12v5M12 11v7"/></symbol>
+    <symbol id="i-share" viewBox="0 0 24 24"><path d="M12 15V3M8 7l4-4 4 4"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></symbol>
+    <symbol id="i-bt" viewBox="0 0 24 24"><path d="m7 7 10 10-5 4V3l5 4L7 17"/></symbol>
+    <symbol id="i-rec" viewBox="0 0 24 24"><rect x="6" y="2.5" width="12" height="19" rx="3"/><circle cx="12" cy="8" r="1.6"/><path d="M9.5 14h5M9.5 17h5"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+    <symbol id="i-chev" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+    <symbol id="i-back" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke-width="3"/></symbol>
+    <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.4" fill="currentColor"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/><circle cx="19" cy="12" r="1.4" fill="currentColor"/></symbol>
+    <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.6 1.6 0 0 0-1-1.5 1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.6 1.6 0 0 0 1.5-1 1.6 1.6 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3H9a1.6 1.6 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8V9a1.6 1.6 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1z"/></symbol>
+    <symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01" stroke-width="2.2"/></symbol>
+    <symbol id="i-plug" viewBox="0 0 24 24"><path d="M9 2v6M15 2v6M6 8h12v3a6 6 0 0 1-12 0zM12 17v5"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3 2 20h20z"/><path d="M12 10v4M12 17h.01"/></symbol>
+    <symbol id="i-cloud" viewBox="0 0 24 24"><path d="M7 18a4.5 4.5 0 0 1-.6-9A6 6 0 0 1 18 9.5a4 4 0 0 1-.5 8.5z"/></symbol>
+    <symbol id="i-dl" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></symbol>
+    <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/></symbol>
+    <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 6.5A1.5 1.5 0 0 1 4.5 5H9l2 2h8.5A1.5 1.5 0 0 1 21 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z"/></symbol>
+    <symbol id="i-bat" viewBox="0 0 24 24"><rect x="2.5" y="7" width="17" height="10" rx="2"/><path d="M22 10.5v3"/><rect x="5" y="9.5" width="7" height="5" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-r15" viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 3-6.2"/><path d="M4 4v4h4"/></symbol>
+    <symbol id="i-f15" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-3-6.2"/><path d="M20 4v4h-4"/></symbol>
+    <symbol id="i-phone" viewBox="0 0 24 24"><rect x="6.5" y="2.5" width="11" height="19" rx="2.5"/><path d="M11 18.5h2"/></symbol>
+    <symbol id="i-gh" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M12 .5C5.73.5.5 5.73.5 12c0 5.08 3.29 9.38 7.86 10.9.58.1.79-.25.79-.56v-2c-3.2.7-3.87-1.37-3.87-1.37-.52-1.33-1.28-1.68-1.28-1.68-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.84 1.19 3.1 0 4.42-2.7 5.39-5.26 5.68.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 23.5 12C23.5 5.73 18.27.5 12 .5z"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></symbol>
+    <symbol id="i-bulb" viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2V16h5v-.1c0-.8.4-1.5 1-2A6 6 0 0 0 12 3z"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 4.5 6v5.5c0 4.6 3.1 8.3 7.5 9.5 4.4-1.2 7.5-4.9 7.5-9.5V6z"/><path d="m9 12 2.2 2.2L15.5 10"/></symbol>
+    <symbol id="i-server" viewBox="0 0 24 24"><rect x="3.5" y="4" width="17" height="7" rx="2"/><rect x="3.5" y="13" width="17" height="7" rx="2"/><path d="M7.5 7.5h.01M7.5 16.5h.01M11 7.5h5M11 16.5h5"/></symbol>
+    <symbol id="i-web" viewBox="0 0 24 24"><rect x="2.5" y="4" width="19" height="16" rx="2.5"/><path d="M2.5 8.5h19M6 6.3h.01M8.5 6.3h.01M6 12.5h8M6 15.5h11"/></symbol>
+    <symbol id="i-ext" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+    <symbol id="i-apple" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M16.4 12.6c0-2.3 1.9-3.4 2-3.5-1.1-1.6-2.8-1.8-3.4-1.8-1.4-.1-2.8.9-3.5.9-.7 0-1.8-.8-3-.8-1.6 0-3 .9-3.8 2.3-1.6 2.8-.4 6.9 1.2 9.2.8 1.1 1.7 2.4 2.9 2.3 1.2 0 1.6-.7 3-.7s1.8.7 3 .7c1.3 0 2.1-1.1 2.8-2.3.9-1.3 1.3-2.6 1.3-2.6s-2.5-1-2.5-3.7zM14.1 5.8c.6-.8 1.1-1.8 1-2.8-.9 0-2 .6-2.7 1.4-.6.7-1.1 1.7-1 2.7 1 .1 2-.5 2.7-1.3z"/></symbol>
+    <symbol id="i-gplay" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M4.2 2.6 13.7 12l-9.5 9.4c-.4-.2-.7-.7-.7-1.2V3.8c0-.5.3-1 .7-1.2zm10.6 10.5 2.4 2.4-11 6.3 8.6-8.7zm3.6-3.5 2.6 1.5c.8.5.8 1.3 0 1.8l-2.6 1.5-2.6-2.4 2.6-2.4zM6.2 2.2l11 6.3-2.4 2.4-8.6-8.7z"/></symbol>
+  </defs>
+</svg>
+
+<main>
+  <header class="lead">
+    <p class="sm muted">SCR-12 + SCR-11 · websites · Q1–Q9 decided 5 Dec 2026 · built on the brand kit (SCR-13) and the settled v1 screens (SCR-2)</p>
+    <h1>ScribeWorks websites: the landing page and the docs</h1>
+    <p>Two public sites. <b>scribeworks.app</b> (SCR-12) is one page that says what ScribeWorks is, why it's private, and where to get the app and the server. <b>docs.scribeworks.app</b> (SCR-11) tells people how to install, configure and use it. Both use the brand tokens, follow the system's light or dark setting, and tell the same story as SCR-2: any source, transcribed on the phone, kept on your own server, read on the web with click-to-seek.</p>
+    <ul class="sm">
+      <li><b>Drawn:</b> the landing page at desktop and phone widths (W6, W7), the store badges before the apps are published (S9), the docs shell with the "Install with Docker" page (W8), the docs at phone width with the menu closed and open (W9, W10), docs search (W11), a page for a planned feature (W12), and the callout styles (S10).</li>
+      <li><b>Not drawn:</b> other docs pages' content, the privacy policy text (Q8), 404 pages, the docs home page, the deploy setup, and the store listings. The in-app store buttons and QR code are SCR-2's W4.</li>
+      <li><b>Only v1 is described as working.</b> Summaries, clean-up, speakers, MCP and webhooks appear only under "Coming" on the landing and with a Planned badge in the docs (Q7).</li>
+      <li>Every frame is a browser at a real width: 1392 px for desktop and 392 px for a phone. Use the theme toggle to see light and dark. The sites themselves have no toggle except the docs' theme select, which Starlight includes.</li>
+    </ul>
+  </header>
+
+  <div class="controls">
+    <div class="ctl"><span>Theme</span>
+      <div class="seg" role="radiogroup" aria-label="Theme">
+        <label><input type="radio" name="theme" value="light" checked> Light</label>
+        <label><input type="radio" name="theme" value="dark"> Dark</label>
+      </div>
+    </div>
+    <nav class="jump" aria-label="Sections">
+      <a href="#landing">Landing (SCR-12)</a><a href="#docs">Docs (SCR-11)</a><a href="#questions">Questions</a>
+    </nav>
+  </div>
+
+  <!-- ============ LANDING ============ -->
+  <section id="landing">
+    <div class="sec-hd">
+      <h2>Landing: scribeworks.app (SCR-12)</h2>
+      <p class="muted">Plain HTML and CSS in one page, like slideworks.app. The sections are the hero, how it works, privacy, self-host, sources, what's coming, get the app and the footer. The hero pictures are small copies of SCR-2's W2 (a recording on the web) and P2 (the phone's Recordings list). Following the brand rules, the only vermilion button is "Run your own server".</p>
+    </div>
+    <div class="webs">
+      <div class="web-wrap">
+        <div class="browser"><div class="bchrome"><span class="dots"><i></i><i></i><i></i></span><span class="url">scribeworks.app</span></div><div class="app page"><div class="lp">
+  <header class="lp-hd"><div class="lw"><img class="lt" src="../brand/logo/lockup-light.svg" alt="ScribeWorks"><img class="dk" src="../brand/logo/lockup-dark.svg" alt="ScribeWorks">
+    <nav><span class="wide">How it works</span><span class="wide">Privacy</span><span class="wide">Self-host</span><span>Docs</span><span class="gh"><svg class="i"><use href="#i-gh"/></svg><span class="wide">GitHub</span></span></nav></div></header>
+
+  <section class="hero"><div class="lw">
+    <div class="copy">
+      <h1 class="big">Record anything. Transcribed on your phone, kept on your server.</h1>
+      <p class="sub">ScribeWorks takes audio from your phone's mic, any audio file, or a Plaud recorder. It turns the audio into text on the phone and uploads both to a server you run. Read and search it on the web, and click any line to hear it.</p>
+      <div class="cta"><span class="btn btn-p">Run your own server</span><span class="btn btn-g">Get the app</span></div>
+      <div class="fine"><span><svg class="i s"><use href="#i-check"/></svg>Open source, MIT</span><span><svg class="i s"><use href="#i-check"/></svg>iOS and Android</span><span><svg class="i s"><use href="#i-check"/></svg>No ScribeWorks cloud</span></div>
+    </div>
+    <div class="hero-art"><div class="mweb" aria-hidden="true"><div class="browser"><div class="bchrome"><span class="dots"><i></i><i></i><i></i></span><span class="url">scribe.example.com/recordings/0193b2f4</span></div>
+  <div class="app">
+    <div class="wh"><div class="in"><img class="lt" src="../brand/logo/lockup-light.svg" alt="ScribeWorks"><img class="dk" src="../brand/logo/lockup-dark.svg" alt="ScribeWorks"><nav><span class="on">Recordings</span><span>Settings</span></nav><span class="who"><span class="av">M</span>Maya</span></div></div>
+    <div class="wm"><div class="in">
+      <div class="crumb"><span class="lnk">Recordings</span><svg class="i s"><use href="#i-chev"/></svg><span>Candidate interview, backend</span></div>
+      <div class="rhead"><h2>Candidate interview, backend <svg class="i"><use href="#i-edit"/></svg></h2>
+        <div class="ractions"><span class="btn btn-g btn-sm"><svg class="i s"><use href="#i-dl"/></svg>Download ▾</span></div>
+        <div class="rmeta"><span class="src"><svg class="i s"><use href="#i-rec"/></svg>Plaud NOTE</span><span>Thu 4 Dec 2026, 14:00</span><span class="mono">58:40</span><span class="mono">8,951 words</span></div></div>
+      <div class="wplayer"><span class="skip"><svg class="i"><use href="#i-r15"/></svg></span><span class="pb"><svg class="i"><use href="#i-play"/></svg></span>
+        <svg class="wform" viewBox="0 0 600 40" preserveAspectRatio="none"><rect x="0" y="15.0" width="2.4" height="10.0" rx="1.2" fill="var(--ink)"/><rect x="4" y="13.4" width="2.4" height="13.2" rx="1.2" fill="var(--ink)"/><rect x="8" y="10.1" width="2.4" height="19.7" rx="1.2" fill="var(--ink)"/><rect x="12" y="5.4" width="2.4" height="29.1" rx="1.2" fill="var(--ink)"/><rect x="16" y="5.6" width="2.4" height="28.9" rx="1.2" fill="var(--ink)"/><rect x="20" y="4.6" width="2.4" height="30.8" rx="1.2" fill="var(--edge-strong)"/><rect x="24" y="2.7" width="2.4" height="34.6" rx="1.2" fill="var(--edge-strong)"/><rect x="28" y="5.8" width="2.4" height="28.5" rx="1.2" fill="var(--edge-strong)"/><rect x="32" y="7.7" width="2.4" height="24.7" rx="1.2" fill="var(--edge-strong)"/><rect x="36" y="8.2" width="2.4" height="23.5" rx="1.2" fill="var(--edge-strong)"/><rect x="40" y="13.2" width="2.4" height="13.6" rx="1.2" fill="var(--edge-strong)"/><rect x="44" y="16.3" width="2.4" height="7.3" rx="1.2" fill="var(--edge-strong)"/><rect x="48" y="12.7" width="2.4" height="14.6" rx="1.2" fill="var(--edge-strong)"/><rect x="52" y="12.2" width="2.4" height="15.7" rx="1.2" fill="var(--edge-strong)"/><rect x="56" y="10.2" width="2.4" height="19.6" rx="1.2" fill="var(--edge-strong)"/><rect x="60" y="6.9" width="2.4" height="26.1" rx="1.2" fill="var(--edge-strong)"/><rect x="64" y="8.5" width="2.4" height="23.0" rx="1.2" fill="var(--edge-strong)"/><rect x="68" y="8.8" width="2.4" height="22.5" rx="1.2" fill="var(--edge-strong)"/><rect x="72" y="7.7" width="2.4" height="24.6" rx="1.2" fill="var(--edge-strong)"/><rect x="76" y="11.1" width="2.4" height="17.7" rx="1.2" fill="var(--edge-strong)"/><rect x="80" y="12.8" width="2.4" height="14.3" rx="1.2" fill="var(--edge-strong)"/><rect x="84" y="12.7" width="2.4" height="14.7" rx="1.2" fill="var(--edge-strong)"/><rect x="88" y="16.3" width="2.4" height="7.3" rx="1.2" fill="var(--edge-strong)"/><rect x="92" y="16.3" width="2.4" height="7.5" rx="1.2" fill="var(--edge-strong)"/><rect x="96" y="13.3" width="2.4" height="13.5" rx="1.2" fill="var(--edge-strong)"/><rect x="100" y="14.7" width="2.4" height="10.6" rx="1.2" fill="var(--edge-strong)"/><rect x="104" y="14.6" width="2.4" height="10.7" rx="1.2" fill="var(--edge-strong)"/><rect x="108" y="12.9" width="2.4" height="14.1" rx="1.2" fill="var(--edge-strong)"/><rect x="112" y="15.5" width="2.4" height="9.0" rx="1.2" fill="var(--edge-strong)"/><rect x="116" y="16.2" width="2.4" height="7.6" rx="1.2" fill="var(--edge-strong)"/><rect x="120" y="14.9" width="2.4" height="10.2" rx="1.2" fill="var(--edge-strong)"/><rect x="124" y="16.6" width="2.4" height="6.7" rx="1.2" fill="var(--edge-strong)"/><rect x="128" y="16.5" width="2.4" height="7.1" rx="1.2" fill="var(--edge-strong)"/><rect x="132" y="14.7" width="2.4" height="10.7" rx="1.2" fill="var(--edge-strong)"/><rect x="136" y="16.8" width="2.4" height="6.5" rx="1.2" fill="var(--edge-strong)"/><rect x="140" y="15.8" width="2.4" height="8.4" rx="1.2" fill="var(--edge-strong)"/><rect x="144" y="12.6" width="2.4" height="14.7" rx="1.2" fill="var(--edge-strong)"/><rect x="148" y="13.4" width="2.4" height="13.2" rx="1.2" fill="var(--edge-strong)"/><rect x="152" y="12.2" width="2.4" height="15.6" rx="1.2" fill="var(--edge-strong)"/><rect x="156" y="9.3" width="2.4" height="21.4" rx="1.2" fill="var(--edge-strong)"/><rect x="160" y="10.8" width="2.4" height="18.4" rx="1.2" fill="var(--edge-strong)"/><rect x="164" y="10.9" width="2.4" height="18.2" rx="1.2" fill="var(--edge-strong)"/><rect x="168" y="9.6" width="2.4" height="20.8" rx="1.2" fill="var(--edge-strong)"/><rect x="172" y="13.0" width="2.4" height="14.1" rx="1.2" fill="var(--edge-strong)"/><rect x="176" y="14.9" width="2.4" height="10.2" rx="1.2" fill="var(--edge-strong)"/><rect x="180" y="14.7" width="2.4" height="10.6" rx="1.2" fill="var(--edge-strong)"/><rect x="184" y="14.1" width="2.4" height="11.9" rx="1.2" fill="var(--edge-strong)"/><rect x="188" y="11.4" width="2.4" height="17.1" rx="1.2" fill="var(--edge-strong)"/><rect x="192" y="7.0" width="2.4" height="25.9" rx="1.2" fill="var(--edge-strong)"/><rect x="196" y="7.1" width="2.4" height="25.7" rx="1.2" fill="var(--edge-strong)"/><rect x="200" y="6.0" width="2.4" height="28.1" rx="1.2" fill="var(--edge-strong)"/><rect x="204" y="3.6" width="2.4" height="32.7" rx="1.2" fill="var(--edge-strong)"/><rect x="208" y="6.3" width="2.4" height="27.5" rx="1.2" fill="var(--edge-strong)"/><rect x="212" y="7.8" width="2.4" height="24.4" rx="1.2" fill="var(--edge-strong)"/><rect x="216" y="8.2" width="2.4" height="23.6" rx="1.2" fill="var(--edge-strong)"/><rect x="220" y="13.2" width="2.4" height="13.6" rx="1.2" fill="var(--edge-strong)"/><rect x="224" y="16.6" width="2.4" height="6.7" rx="1.2" fill="var(--edge-strong)"/><rect x="228" y="11.8" width="2.4" height="16.4" rx="1.2" fill="var(--edge-strong)"/><rect x="232" y="10.5" width="2.4" height="19.1" rx="1.2" fill="var(--edge-strong)"/><rect x="236" y="7.6" width="2.4" height="24.8" rx="1.2" fill="var(--edge-strong)"/><rect x="240" y="3.5" width="2.4" height="33.1" rx="1.2" fill="var(--edge-strong)"/><rect x="244" y="4.3" width="2.4" height="31.5" rx="1.2" fill="var(--edge-strong)"/><rect x="248" y="4.1" width="2.4" height="31.8" rx="1.2" fill="var(--edge-strong)"/><rect x="252" y="2.9" width="2.4" height="34.1" rx="1.2" fill="var(--edge-strong)"/><rect x="256" y="6.8" width="2.4" height="26.5" rx="1.2" fill="var(--edge-strong)"/><rect x="260" y="9.4" width="2.4" height="21.3" rx="1.2" fill="var(--edge-strong)"/><rect x="264" y="10.5" width="2.4" height="19.0" rx="1.2" fill="var(--edge-strong)"/><rect x="268" y="15.9" width="2.4" height="8.2" rx="1.2" fill="var(--edge-strong)"/><rect x="272" y="14.7" width="2.4" height="10.5" rx="1.2" fill="var(--edge-strong)"/><rect x="276" y="9.7" width="2.4" height="20.6" rx="1.2" fill="var(--edge-strong)"/><rect x="280" y="9.2" width="2.4" height="21.6" rx="1.2" fill="var(--edge-strong)"/><rect x="284" y="7.5" width="2.4" height="25.0" rx="1.2" fill="var(--edge-strong)"/><rect x="288" y="4.6" width="2.4" height="30.7" rx="1.2" fill="var(--edge-strong)"/><rect x="292" y="6.7" width="2.4" height="26.6" rx="1.2" fill="var(--edge-strong)"/><rect x="296" y="7.6" width="2.4" height="24.9" rx="1.2" fill="var(--edge-strong)"/><rect x="300" y="7.1" width="2.4" height="25.8" rx="1.2" fill="var(--edge-strong)"/><rect x="304" y="11.2" width="2.4" height="17.7" rx="1.2" fill="var(--edge-strong)"/><rect x="308" y="13.5" width="2.4" height="13.1" rx="1.2" fill="var(--edge-strong)"/><rect x="312" y="13.8" width="2.4" height="12.4" rx="1.2" fill="var(--edge-strong)"/><rect x="316" y="16.1" width="2.4" height="7.9" rx="1.2" fill="var(--edge-strong)"/><rect x="320" y="14.3" width="2.4" height="11.4" rx="1.2" fill="var(--edge-strong)"/><rect x="324" y="11.0" width="2.4" height="17.9" rx="1.2" fill="var(--edge-strong)"/><rect x="328" y="12.4" width="2.4" height="15.3" rx="1.2" fill="var(--edge-strong)"/><rect x="332" y="12.2" width="2.4" height="15.5" rx="1.2" fill="var(--edge-strong)"/><rect x="336" y="10.6" width="2.4" height="18.8" rx="1.2" fill="var(--edge-strong)"/><rect x="340" y="13.4" width="2.4" height="13.3" rx="1.2" fill="var(--edge-strong)"/><rect x="344" y="14.3" width="2.4" height="11.4" rx="1.2" fill="var(--edge-strong)"/><rect x="348" y="13.3" width="2.4" height="13.4" rx="1.2" fill="var(--edge-strong)"/><rect x="352" y="16.2" width="2.4" height="7.7" rx="1.2" fill="var(--edge-strong)"/><rect x="356" y="16.8" width="2.4" height="6.5" rx="1.2" fill="var(--edge-strong)"/><rect x="360" y="15.0" width="2.4" height="10.1" rx="1.2" fill="var(--edge-strong)"/><rect x="364" y="16.9" width="2.4" height="6.2" rx="1.2" fill="var(--edge-strong)"/><rect x="368" y="16.5" width="2.4" height="7.1" rx="1.2" fill="var(--edge-strong)"/><rect x="372" y="13.7" width="2.4" height="12.5" rx="1.2" fill="var(--edge-strong)"/><rect x="376" y="14.9" width="2.4" height="10.2" rx="1.2" fill="var(--edge-strong)"/><rect x="380" y="14.1" width="2.4" height="11.8" rx="1.2" fill="var(--edge-strong)"/><rect x="384" y="11.5" width="2.4" height="17.1" rx="1.2" fill="var(--edge-strong)"/><rect x="388" y="13.2" width="2.4" height="13.6" rx="1.2" fill="var(--edge-strong)"/><rect x="392" y="13.4" width="2.4" height="13.2" rx="1.2" fill="var(--edge-strong)"/><rect x="396" y="12.1" width="2.4" height="15.8" rx="1.2" fill="var(--edge-strong)"/><rect x="400" y="15.3" width="2.4" height="9.3" rx="1.2" fill="var(--edge-strong)"/><rect x="404" y="17.0" width="2.4" height="6.1" rx="1.2" fill="var(--edge-strong)"/><rect x="408" y="13.0" width="2.4" height="14.1" rx="1.2" fill="var(--edge-strong)"/><rect x="412" y="12.8" width="2.4" height="14.4" rx="1.2" fill="var(--edge-strong)"/><rect x="416" y="10.8" width="2.4" height="18.5" rx="1.2" fill="var(--edge-strong)"/><rect x="420" y="7.0" width="2.4" height="26.0" rx="1.2" fill="var(--edge-strong)"/><rect x="424" y="7.8" width="2.4" height="24.4" rx="1.2" fill="var(--edge-strong)"/><rect x="428" y="7.3" width="2.4" height="25.4" rx="1.2" fill="var(--edge-strong)"/><rect x="432" y="5.6" width="2.4" height="28.9" rx="1.2" fill="var(--edge-strong)"/><rect x="436" y="8.7" width="2.4" height="22.6" rx="1.2" fill="var(--edge-strong)"/><rect x="440" y="10.6" width="2.4" height="18.7" rx="1.2" fill="var(--edge-strong)"/><rect x="444" y="11.3" width="2.4" height="17.5" rx="1.2" fill="var(--edge-strong)"/><rect x="448" y="16.3" width="2.4" height="7.3" rx="1.2" fill="var(--edge-strong)"/><rect x="452" y="14.3" width="2.4" height="11.3" rx="1.2" fill="var(--edge-strong)"/><rect x="456" y="9.1" width="2.4" height="21.8" rx="1.2" fill="var(--edge-strong)"/><rect x="460" y="8.2" width="2.4" height="23.5" rx="1.2" fill="var(--edge-strong)"/><rect x="464" y="6.0" width="2.4" height="28.0" rx="1.2" fill="var(--edge-strong)"/><rect x="468" y="2.6" width="2.4" height="34.8" rx="1.2" fill="var(--edge-strong)"/><rect x="472" y="4.2" width="2.4" height="31.7" rx="1.2" fill="var(--edge-strong)"/><rect x="476" y="4.8" width="2.4" height="30.5" rx="1.2" fill="var(--edge-strong)"/><rect x="480" y="4.4" width="2.4" height="31.2" rx="1.2" fill="var(--edge-strong)"/><rect x="484" y="8.9" width="2.4" height="22.3" rx="1.2" fill="var(--edge-strong)"/><rect x="488" y="12.0" width="2.4" height="16.0" rx="1.2" fill="var(--edge-strong)"/><rect x="492" y="13.5" width="2.4" height="13.0" rx="1.2" fill="var(--edge-strong)"/><rect x="496" y="14.9" width="2.4" height="10.1" rx="1.2" fill="var(--edge-strong)"/><rect x="500" y="11.6" width="2.4" height="16.9" rx="1.2" fill="var(--edge-strong)"/><rect x="504" y="6.7" width="2.4" height="26.6" rx="1.2" fill="var(--edge-strong)"/><rect x="508" y="6.6" width="2.4" height="26.8" rx="1.2" fill="var(--edge-strong)"/><rect x="512" y="5.4" width="2.4" height="29.2" rx="1.2" fill="var(--edge-strong)"/><rect x="516" y="3.2" width="2.4" height="33.7" rx="1.2" fill="var(--edge-strong)"/><rect x="520" y="5.9" width="2.4" height="28.3" rx="1.2" fill="var(--edge-strong)"/><rect x="524" y="7.4" width="2.4" height="25.1" rx="1.2" fill="var(--edge-strong)"/><rect x="528" y="7.7" width="2.4" height="24.6" rx="1.2" fill="var(--edge-strong)"/><rect x="532" y="12.4" width="2.4" height="15.3" rx="1.2" fill="var(--edge-strong)"/><rect x="536" y="15.2" width="2.4" height="9.6" rx="1.2" fill="var(--edge-strong)"/><rect x="540" y="14.0" width="2.4" height="11.9" rx="1.2" fill="var(--edge-strong)"/><rect x="544" y="13.6" width="2.4" height="12.8" rx="1.2" fill="var(--edge-strong)"/><rect x="548" y="11.7" width="2.4" height="16.6" rx="1.2" fill="var(--edge-strong)"/><rect x="552" y="8.4" width="2.4" height="23.2" rx="1.2" fill="var(--edge-strong)"/><rect x="556" y="9.8" width="2.4" height="20.3" rx="1.2" fill="var(--edge-strong)"/><rect x="560" y="10.0" width="2.4" height="20.1" rx="1.2" fill="var(--edge-strong)"/><rect x="564" y="8.7" width="2.4" height="22.7" rx="1.2" fill="var(--edge-strong)"/><rect x="568" y="11.8" width="2.4" height="16.4" rx="1.2" fill="var(--edge-strong)"/><rect x="572" y="13.2" width="2.4" height="13.6" rx="1.2" fill="var(--edge-strong)"/><rect x="576" y="12.7" width="2.4" height="14.6" rx="1.2" fill="var(--edge-strong)"/><rect x="580" y="16.0" width="2.4" height="7.9" rx="1.2" fill="var(--edge-strong)"/><rect x="584" y="16.9" width="2.4" height="6.3" rx="1.2" fill="var(--edge-strong)"/><rect x="588" y="14.1" width="2.4" height="11.7" rx="1.2" fill="var(--edge-strong)"/><rect x="592" y="15.8" width="2.4" height="8.3" rx="1.2" fill="var(--edge-strong)"/><rect x="596" y="15.9" width="2.4" height="8.1" rx="1.2" fill="var(--edge-strong)"/></svg><span class="tm">00:01:47 / 00:58:40</span><span class="spd">1×</span></div>
+      <div class="rgrid"><div class="wtx"><div class="tsrch"><span>Click a line to play from there</span><span class="search"><svg class="i s"><use href="#i-search"/></svg>Find in transcript</span></div><div class="wseg-l"><span class="ts">00:01:23</span><span>Did you find anything surprising?</span></div><div class="wseg-l"><span class="ts">00:01:27</span><span>Clock skew. Two depots had devices an hour out, which broke our ordering assumptions.</span></div><div class="wseg-l"><span class="ts">00:01:41</span><span>So we stopped trusting device time for ordering and only used it for display.</span></div><div class="wseg-l cur"><span class="ts">00:01:47</span><span>That's a good lesson. How would you design the storage if you started again?</span></div><div class="wseg-l"><span class="ts">00:01:55</span><span>Append-only log first, then projections. We built the tables first and paid for it.</span></div><div class="wseg-l"><span class="ts">00:02:08</span><span>Let's switch to something more hands-on. I'll share a small exercise.</span></div><div class="wseg-l"><span class="ts">00:02:14</span><span>It's a rate limiter. Talk me through how you'd approach it before you write anything.</span></div><div class="wseg-l"><span class="ts">00:02:24</span><span>First question is whether it's per instance or shared across instances.</span></div></div>
+        <div class="side"><div class="dl"><h4>Recording</h4>
+          <div><span>Source</span><span>Plaud NOTE</span></div><div><span>Recorded</span><span>4 Dec 14:00</span></div>
+          <div><span>Transcribed</span><span>4 Dec 15:41 · on Pixel 8</span></div><div><span>Uploaded</span><span>4 Dec 15:43</span></div>
+          <div><span>Audio</span><span>opus · 27.1 MB</span></div></div></div></div>
+    </div></div>
+  </div></div></div><div class="mph" aria-hidden="true"><div class="phone"><div class="app" style="position:relative">
+  <div class="sb"><span>10:48</span><b></b><span>5G ▮</span></div>
+  <div class="ab"><h1>Recordings</h1><span class="ico"><svg class="i"><use href="#i-search"/></svg></span></div>
+  <div class="body">
+    <div class="chips"><span class="chip on">All <i>214</i></span><span class="chip">Plaud <i>131</i></span><span class="chip">Phone <i>58</i></span><span class="chip">Imported <i>25</i></span></div>
+    <div class="dev"><span class="di"><svg class="i"><use href="#i-rec"/></svg></span><b>Plaud NOTE nearby</b><span class="pill p-run">Copying 1 of 3</span><span class="sm2">3 new recordings · battery 64%</span><span></span><div class="bar"><i style="width:38%"></i></div></div>
+    <div class="grp">Today</div>
+    <div class="list">
+      <div class="row"><span class="t">Design review: onboarding</span><span class="pill p-run">Transcribing 63%</span><span class="m"><svg class="i s"><use href="#i-rec"/></svg>Plaud<span class="dotsep">10:02</span><span class="dotsep num">42:18</span></span><span></span><div class="bar"><i style="width:63%"></i></div></div>
+      <div class="row"><span class="t">Voice note: contractor list</span><span class="pill p-run">Uploading</span><span class="m"><svg class="i s"><use href="#i-mic"/></svg>Phone mic<span class="dotsep">08:41</span><span class="dotsep num">3:12</span></span></div>
+      <div class="row"><span class="t">Weekly team sync</span><span class="pill p-ok"><svg class="i s"><use href="#i-check"/></svg>Synced</span><span class="m"><svg class="i s"><use href="#i-rec"/></svg>Plaud<span class="dotsep">07:15</span><span class="dotsep num">31:55</span></span></div>
+    </div>
+    <div class="grp">This week</div>
+    <div class="list">
+      <div class="row"><span class="t">Candidate interview, backend</span><span class="pill p-ok"><svg class="i s"><use href="#i-check"/></svg>Synced</span><span class="m"><svg class="i s"><use href="#i-rec"/></svg>Plaud<span class="dotsep">Thu</span><span class="dotsep num">58:40</span></span></div>
+      <div class="row"><span class="t">Lecture 6: Consensus and Raft</span><span class="pill p-ok"><svg class="i s"><use href="#i-check"/></svg>Synced</span><span class="m"><svg class="i s"><use href="#i-file"/></svg>Files<span class="dotsep">Wed</span><span class="dotsep num">1:21:05</span></span></div>
+    </div>
+  </div>
+  <div class="fab"><span class="imp"><svg class="i s"><use href="#i-file"/></svg>Import</span><span class="rec"><span></span></span></div>
+  <div class="tb"><span class="on"><svg class="i"><use href="#i-list"/></svg>Recordings</span><span><svg class="i"><use href="#i-plug"/></svg>Sources</span><span><svg class="i"><use href="#i-gear"/></svg>Settings</span></div>
+</div></div></div></div>
+  </div></section>
+
+  <section class="lp-sec"><div class="lw">
+    <div class="shd"><span class="kick">How it works</span><h2 class="h">From any source to a transcript you can search</h2>
+      <p>Every recording takes the same path, whatever it came from.</p></div>
+    <div class="how">
+      <div class="stp"><span class="n">1</span><h3>Any source</h3><p>Record with the phone, import a file, share one in from another app, or copy from a Plaud recorder over Bluetooth.</p>
+        <div class="vis"><span class="chip"><svg class="i s"><use href="#i-mic"/></svg>Phone mic</span><span class="chip"><svg class="i s"><use href="#i-file"/></svg>File</span><span class="chip"><svg class="i s"><use href="#i-bt"/></svg>Plaud</span></div></div>
+      <div class="stp"><span class="n">2</span><h3>Your phone</h3><p>Transcribes on the device with a speech model it downloads once. No cloud speech service. It works offline.</p>
+        <div class="vis"><span class="pill p-run">Transcribing 63%</span><div class="bar"><i style="width:63%"></i></div></div></div>
+      <div class="stp"><span class="n">3</span><h3>Your server</h3><p>The phone uploads the audio and the transcript to the ScribeWorks server you run. It's one Docker container.</p>
+        <div class="vis"><span class="src"><svg class="i s"><use href="#i-server"/></svg><span class="mono">scribe.example.com</span></span><span class="pill p-ok"><svg class="i s"><use href="#i-check"/></svg>Synced</span></div></div>
+      <div class="stp"><span class="n">4</span><h3>The web</h3><p>Find any recording, read the transcript and play it back. Click a line to hear that moment.</p>
+        <div class="vis"><div class="tline"><span class="ts">01:47</span><span>How would you design the storage if you started again?</span></div></div></div>
+    </div>
+  </div></section>
+
+  <section class="lp-sec alt"><div class="lw priv">
+    <div class="l"><span class="kick">Privacy</span><h2 class="h">Your audio goes to two places: your phone and your server</h2>
+      <p class="ptext">There is no ScribeWorks cloud. You don't make an account with us, and we never see your recordings. The code is open, so you can check.</p></div>
+    <div class="plist">
+      <div><span class="ck"><svg class="i s"><use href="#i-check"/></svg></span><b>Transcribed on your phone</b><span class="d">Speech-to-text runs on the device. Audio isn't sent to a transcription service.</span></div>
+      <div><span class="ck"><svg class="i s"><use href="#i-check"/></svg></span><b>Stored on your server</b><span class="d">Recordings and transcripts live on the server you run, on your own disk.</span></div>
+      <div><span class="ck"><svg class="i s"><use href="#i-check"/></svg></span><b>No Plaud cloud</b><span class="d">After a one-time unlock, the app copies recordings straight from the Plaud over Bluetooth.</span></div>
+      <div><span class="ck"><svg class="i s"><use href="#i-check"/></svg></span><b>You choose who gets in</b><span class="d">People sign in with Google, and an admin on your server approves each one.</span></div>
+    </div>
+  </div></section>
+
+  <section class="lp-sec"><div class="lw sh">
+    <div class="l"><span class="kick">Self-host</span><h2 class="h">Your server in one command</h2>
+      <p class="ptext">Save a compose file, add your Google sign-in details, and start it.</p>
+      <ul>
+        <li><svg class="i s"><use href="#i-check"/></svg><span>One container serves the web app and the API the phone talks to.</span></li>
+        <li><svg class="i s"><use href="#i-check"/></svg><span>SQLite and the audio files sit on one Docker volume.</span></li>
+        <li><svg class="i s"><use href="#i-check"/></svg><span>To update, pull the new image and start it again.</span></li>
+      </ul>
+      <span class="lnk more">Read the install guide <svg class="i s"><use href="#i-arrow"/></svg></span></div>
+    <div class="r">
+      <div class="code"><div class="ch">compose.yml<span class="cp"><svg class="i s"><use href="#i-copy"/></svg></span></div><pre><span class="k">services</span>:
+  <span class="k">scribeworks</span>:
+    <span class="k">image</span>: <span class="s">ghcr.io/scribeworksapp/scribeworks:latest</span>
+    <span class="k">ports</span>: [<span class="s">"8080:8080"</span>]
+    <span class="k">env_file</span>: <span class="s">.env</span>
+    <span class="k">volumes</span>: [<span class="s">"scribeworks-data:/data"</span>]
+<span class="k">volumes</span>:
+  <span class="k">scribeworks-data</span>: {}</pre></div>
+      <div class="code"><div class="ch"><span class="tdots"><i></i><i></i><i></i></span>Terminal<span class="cp"><svg class="i s"><use href="#i-copy"/></svg></span></div><pre><span class="p">$ </span>docker compose up -d
+<span class="o"> ✔ Container scribeworks-1  Started</span></pre></div>
+    </div>
+  </div></section>
+
+  <section class="lp-sec alt"><div class="lw">
+    <div class="shd"><span class="kick">Sources</span><h2 class="h">Not tied to one recorder</h2>
+      <p>Audio comes in through sources. Each one feeds the same pipeline, so adding a recorder later doesn't change anything else.</p></div>
+    <div class="srcs">
+      <div class="srcc"><span class="si"><svg class="i l"><use href="#i-mic"/></svg></span><h3>Phone microphone</h3><p>Record in the app. A level meter shows it can hear you, and it transcribes when you stop.</p></div>
+      <div class="srcc"><span class="si"><svg class="i l"><use href="#i-share"/></svg></span><h3>Audio files</h3><p>Import a file, or use "Share to ScribeWorks" from WhatsApp, Voice Memos, a podcast app or anywhere else.</p></div>
+      <div class="srcc"><span class="si"><svg class="i l"><use href="#i-bt"/></svg></span><h3>Plaud recorder</h3><p>Copies new recordings over Bluetooth in the background while the recorder is nearby. No Plaud account or cloud. The app checks the firmware when you connect it.</p>
+        <div class="tags"><span class="pill p-dev">NOTE</span><span class="pill p-dev">NOTE Pro</span></div></div>
+    </div>
+    <div class="laterrow"><span class="pill p-dev">Later</span><span class="lc"><svg class="i s"><use href="#i-bt"/></svg>Other voice recorders</span><span class="lc"><svg class="i s"><use href="#i-folder"/></svg>A watched folder</span><span class="lc"><svg class="i s"><use href="#i-cloud"/></svg>Cloud accounts</span></div>
+  </div></section>
+
+  <section class="lp-sec"><div class="lw">
+    <div class="shd"><span class="kick">Coming</span><h2 class="h">What's coming</h2>
+      <p>Not in the app yet. Each one is planned and open on GitHub.</p></div>
+    <div class="coming">
+      <div class="cm"><div class="top"><b>Summaries</b><span class="pill p-dev">Coming</span></div><span class="d">A short summary of each recording.</span></div>
+      <div class="cm"><div class="top"><b>Clean-up</b><span class="pill p-dev">Coming</span></div><span class="d">Tidier transcripts that use your own vocabulary.</span></div>
+      <div class="cm"><div class="top"><b>Speakers</b><span class="pill p-dev">Coming</span></div><span class="d">Who said what.</span></div>
+      <div class="cm"><div class="top"><b>MCP</b><span class="pill p-dev">Coming</span></div><span class="d">Let your agents search and read your recordings.</span></div>
+      <div class="cm"><div class="top"><b>Webhooks</b><span class="pill p-dev">Coming</span></div><span class="d">Send new transcripts to the tools you use.</span></div>
+    </div>
+  </div></section>
+
+  <section class="lp-sec alt"><div class="lw getapp">
+    <span class="kick">Phone app</span><h2 class="h">Get the app</h2>
+    <p class="ptext">Free on iOS and Android. Type your server's address, sign in with Google, and start recording.</p>
+    <div class="badges"><span class="sbadge"><svg class="i"><use href="#i-apple"/></svg><span><small>Download on the</small><b>App Store</b></span></span><span class="sbadge"><svg class="i"><use href="#i-gplay"/></svg><span><small>Get it on</small><b>Google Play</b></span></span></div>
+    <p style="font-size:13.5px; color:var(--ink-faint)">Your server's Recordings page also has a QR code that opens the app with the address filled in.</p>
+  </div></section>
+
+  <footer class="lp-ft"><div class="lw">
+    <div class="cols">
+      <div class="b"><img class="lt" src="../brand/logo/lockup-light.svg" alt="ScribeWorks"><img class="dk" src="../brand/logo/lockup-dark.svg" alt="ScribeWorks"><span>Record anything. Transcribed on your phone, kept on your server.</span></div>
+      <div><h4>Product</h4><div class="lk"><span>How it works</span><span>Privacy</span><span>Sources</span><span>Get the app</span></div></div>
+      <div><h4>Docs</h4><div class="lk"><span>Install with Docker</span><span>Configuration</span><span>The phone app</span></div></div>
+      <div><h4>Project</h4><div class="lk"><span>GitHub</span><span>Releases</span><span>Privacy policy</span></div></div>
+    </div>
+    <div class="legal"><span>Open source under the MIT licence.</span><span>Plaud is a trademark of its owner. ScribeWorks isn't affiliated with Plaud.</span></div>
+  </div></footer>
+</div></div></div>
+        <div class="cap" style="max-width:900px"><h3>SCR-12 · W6 · Landing, desktop <a class="qref" href="#q3">Q3</a><a class="qref" href="#q4">Q4</a><a class="qref" href="#q6">Q6</a><a class="qref" href="#q7">Q7</a><a class="qref" href="#q8">Q8</a><a class="qref" href="#q9">Q9</a></h3><p>The whole page at 1392 px. The hero says what it is in one line, with two buttons: run a server (the docs install page) and get the app (the badges lower down). "How it works" is the SCR-2 pipeline in four steps. Privacy lists only what v1 does. Self-host shows the compose file and the one command, and links to the docs for the Google client. Sources lists the three v1 sources, with later ones marked "Later". "What's coming" lists the planned features, marked "Coming" with no dates. The footer says ScribeWorks isn't affiliated with Plaud.</p></div>
+      </div>
+      <div class="wrow lp2">
+        <div class="web-wrap">
+          <div class="browser narrow"><div class="bchrome"><span class="dots"><i></i><i></i><i></i></span><span class="url">scribeworks.app</span></div><div class="app page"><div class="lp narrow">
+  <header class="lp-hd"><div class="lw"><img class="lt" src="../brand/logo/lockup-light.svg" alt="ScribeWorks"><img class="dk" src="../brand/logo/lockup-dark.svg" alt="ScribeWorks">
+    <nav><span class="wide">How it works</span><span class="wide">Privacy</span><span class="wide">Self-host</span><span>Docs</span><span class="gh"><svg class="i"><use href="#i-gh"/></svg><span class="wide">GitHub</span></span></nav></div></header>
+
+  <section class="hero"><div class="lw">
+    <div class="copy">
+      <h1 class="big">Record anything. Transcribed on your phone, kept on your server.</h1>
+      <p class="sub">ScribeWorks takes audio from your phone's mic, any audio file, or a Plaud recorder. It turns the audio into text on the phone and uploads both to a server you run. Read and search it on the web, and click any line to hear it.</p>
+      <div class="cta"><span class="btn btn-p">Run your own server</span><span class="btn btn-g">Get the app</span></div>
+      <div class="fine"><span><svg class="i s"><use href="#i-check"/></svg>Open source, MIT</span><span><svg class="i s"><use href="#i-check"/></svg>iOS and Android</span><span><svg class="i s"><use href="#i-check"/></svg>No ScribeWorks cloud</span></div>
+    </div>
+    <div class="hero-art"><div class="mweb" aria-hidden="true"><div class="browser"><div class="bchrome"><span class="dots"><i></i><i></i><i></i></span><span class="url">scribe.example.com/recordings/0193b2f4</span></div>
+  <div class="app">
+    <div class="wh"><div class="in"><img class="lt" src="../brand/logo/lockup-light.svg" alt="ScribeWorks"><img class="dk" src="../brand/logo/lockup-dark.svg" alt="ScribeWorks"><nav><span class="on">Recordings</span><span>Settings</span></nav><span class="who"><span class="av">M</span>Maya</span></div></div>
+    <div class="wm"><div class="in">
+      <div class="crumb"><span class="lnk">Recordings</span><svg class="i s"><use href="#i-chev"/></svg><span>Candidate interview, backend</span></div>
+      <div class="rhead"><h2>Candidate interview, backend <svg class="i"><use href="#i-edit"/></svg></h2>
+        <div class="ractions"><span class="btn btn-g btn-sm"><svg class="i s"><use href="#i-dl"/></svg>Download ▾</span></div>
+        <div class="rmeta"><span class="src"><svg class="i s"><use href="#i-rec"/></svg>Plaud NOTE</span><span>Thu 4 Dec 2026, 14:00</span><span class="mono">58:40</span><span class="mono">8,951 words</span></div></div>
+      <div class="wplayer"><span class="skip"><svg class="i"><use href="#i-r15"/></svg></span><span class="pb"><svg class="i"><use href="#i-play"/></svg></span>
+        <svg class="wform" viewBox="0 0 600 40" preserveAspectRatio="none"><rect x="0" y="15.0" width="2.4" height="10.0" rx="1.2" fill="var(--ink)"/><rect x="4" y="13.4" width="2.4" height="13.2" rx="1.2" fill="var(--ink)"/><rect x="8" y="10.1" width="2.4" height="19.7" rx="1.2" fill="var(--ink)"/><rect x="12" y="5.4" width="2.4" height="29.1" rx="1.2" fill="var(--ink)"/><rect x="16" y="5.6" width="2.4" height="28.9" rx="1.2" fill="var(--ink)"/><rect x="20" y="4.6" width="2.4" height="30.8" rx="1.2" fill="var(--edge-strong)"/><rect x="24" y="2.7" width="2.4" height="34.6" rx="1.2" fill="var(--edge-strong)"/><rect x="28" y="5.8" width="2.4" height="28.5" rx="1.2" fill="var(--edge-strong)"/><rect x="32" y="7.7" width="2.4" height="24.7" rx="1.2" fill="var(--edge-strong)"/><rect x="36" y="8.2" width="2.4" height="23.5" rx="1.2" fill="var(--edge-strong)"/><rect x="40" y="13.2" width="2.4" height="13.6" rx="1.2" fill="var(--edge-strong)"/><rect x="44" y="16.3" width="2.4" height="7.3" rx="1.2" fill="var(--edge-strong)"/><rect x="48" y="12.7" width="2.4" height="14.6" rx="1.2" fill="var(--edge-strong)"/><rect x="52" y="12.2" width="2.4" height="15.7" rx="1.2" fill="var(--edge-strong)"/><rect x="56" y="10.2" width="2.4" height="19.6" rx="1.2" fill="var(--edge-strong)"/><rect x="60" y="6.9" width="2.4" height="26.1" rx="1.2" fill="var(--edge-strong)"/><rect x="64" y="8.5" width="2.4" height="23.0" rx="1.2" fill="var(--edge-strong)"/><rect x="68" y="8.8" width="2.4" height="22.5" rx="1.2" fill="var(--edge-strong)"/><rect x="72" y="7.7" width="2.4" height="24.6" rx="1.2" fill="var(--edge-strong)"/><rect x="76" y="11.1" width="2.4" height="17.7" rx="1.2" fill="var(--edge-strong)"/><rect x="80" y="12.8" width="2.4" height="14.3" rx="1.2" fill="var(--edge-strong)"/><rect x="84" y="12.7" width="2.4" height="14.7" rx="1.2" fill="var(--edge-strong)"/><rect x="88" y="16.3" width="2.4" height="7.3" rx="1.2" fill="var(--edge-strong)"/><rect x="92" y="16.3" width="2.4" height="7.5" rx="1.2" fill="var(--edge-strong)"/><rect x="96" y="13.3" width="2.4" height="13.5" rx="1.2" fill="var(--edge-strong)"/><rect x="100" y="14.7" width="2.4" height="10.6" rx="1.2" fill="var(--edge-strong)"/><rect x="104" y="14.6" width="2.4" height="10.7" rx="1.2" fill="var(--edge-strong)"/><rect x="108" y="12.9" width="2.4" height="14.1" rx="1.2" fill="var(--edge-strong)"/><rect x="112" y="15.5" width="2.4" height="9.0" rx="1.2" fill="var(--edge-strong)"/><rect x="116" y="16.2" width="2.4" height="7.6" rx="1.2" fill="var(--edge-strong)"/><rect x="120" y="14.9" width="2.4" height="10.2" rx="1.2" fill="var(--edge-strong)"/><rect x="124" y="16.6" width="2.4" height="6.7" rx="1.2" fill="var(--edge-strong)"/><rect x="128" y="16.5" width="2.4" height="7.1" rx="1.2" fill="var(--edge-strong)"/><rect x="132" y="14.7" width="2.4" height="10.7" rx="1.2" fill="var(--edge-strong)"/><rect x="136" y="16.8" width="2.4" height="6.5" rx="1.2" fill="var(--edge-strong)"/><rect x="140" y="15.8" width="2.4" height="8.4" rx="1.2" fill="var(--edge-strong)"/><rect x="144" y="12.6" width="2.4" height="14.7" rx="1.2" fill="var(--edge-strong)"/><rect x="148" y="13.4" width="2.4" height="13.2" rx="1.2" fill="var(--edge-strong)"/><rect x="152" y="12.2" width="2.4" height="15.6" rx="1.2" fill="var(--edge-strong)"/><rect x="156" y="9.3" width="2.4" height="21.4" rx="1.2" fill="var(--edge-strong)"/><rect x="160" y="10.8" width="2.4" height="18.4" rx="1.2" fill="var(--edge-strong)"/><rect x="164" y="10.9" width="2.4" height="18.2" rx="1.2" fill="var(--edge-strong)"/><rect x="168" y="9.6" width="2.4" height="20.8" rx="1.2" fill="var(--edge-strong)"/><rect x="172" y="13.0" width="2.4" height="14.1" rx="1.2" fill="var(--edge-strong)"/><rect x="176" y="14.9" width="2.4" height="10.2" rx="1.2" fill="var(--edge-strong)"/><rect x="180" y="14.7" width="2.4" height="10.6" rx="1.2" fill="var(--edge-strong)"/><rect x="184" y="14.1" width="2.4" height="11.9" rx="1.2" fill="var(--edge-strong)"/><rect x="188" y="11.4" width="2.4" height="17.1" rx="1.2" fill="var(--edge-strong)"/><rect x="192" y="7.0" width="2.4" height="25.9" rx="1.2" fill="var(--edge-strong)"/><rect x="196" y="7.1" width="2.4" height="25.7" rx="1.2" fill="var(--edge-strong)"/><rect x="200" y="6.0" width="2.4" height="28.1" rx="1.2" fill="var(--edge-strong)"/><rect x="204" y="3.6" width="2.4" height="32.7" rx="1.2" fill="var(--edge-strong)"/><rect x="208" y="6.3" width="2.4" height="27.5" rx="1.2" fill="var(--edge-strong)"/><rect x="212" y="7.8" width="2.4" height="24.4" rx="1.2" fill="var(--edge-strong)"/><rect x="216" y="8.2" width="2.4" height="23.6" rx="1.2" fill="var(--edge-strong)"/><rect x="220" y="13.2" width="2.4" height="13.6" rx="1.2" fill="var(--edge-strong)"/><rect x="224" y="16.6" width="2.4" height="6.7" rx="1.2" fill="var(--edge-strong)"/><rect x="228" y="11.8" width="2.4" height="16.4" rx="1.2" fill="var(--edge-strong)"/><rect x="232" y="10.5" width="2.4" height="19.1" rx="1.2" fill="var(--edge-strong)"/><rect x="236" y="7.6" width="2.4" height="24.8" rx="1.2" fill="var(--edge-strong)"/><rect x="240" y="3.5" width="2.4" height="33.1" rx="1.2" fill="var(--edge-strong)"/><rect x="244" y="4.3" width="2.4" height="31.5" rx="1.2" fill="var(--edge-strong)"/><rect x="248" y="4.1" width="2.4" height="31.8" rx="1.2" fill="var(--edge-strong)"/><rect x="252" y="2.9" width="2.4" height="34.1" rx="1.2" fill="var(--edge-strong)"/><rect x="256" y="6.8" width="2.4" height="26.5" rx="1.2" fill="var(--edge-strong)"/><rect x="260" y="9.4" width="2.4" height="21.3" rx="1.2" fill="var(--edge-strong)"/><rect x="264" y="10.5" width="2.4" height="19.0" rx="1.2" fill="var(--edge-strong)"/><rect x="268" y="15.9" width="2.4" height="8.2" rx="1.2" fill="var(--edge-strong)"/><rect x="272" y="14.7" width="2.4" height="10.5" rx="1.2" fill="var(--edge-strong)"/><rect x="276" y="9.7" width="2.4" height="20.6" rx="1.2" fill="var(--edge-strong)"/><rect x="280" y="9.2" width="2.4" height="21.6" rx="1.2" fill="var(--edge-strong)"/><rect x="284" y="7.5" width="2.4" height="25.0" rx="1.2" fill="var(--edge-strong)"/><rect x="288" y="4.6" width="2.4" height="30.7" rx="1.2" fill="var(--edge-strong)"/><rect x="292" y="6.7" width="2.4" height="26.6" rx="1.2" fill="var(--edge-strong)"/><rect x="296" y="7.6" width="2.4" height="24.9" rx="1.2" fill="var(--edge-strong)"/><rect x="300" y="7.1" width="2.4" height="25.8" rx="1.2" fill="var(--edge-strong)"/><rect x="304" y="11.2" width="2.4" height="17.7" rx="1.2" fill="var(--edge-strong)"/><rect x="308" y="13.5" width="2.4" height="13.1" rx="1.2" fill="var(--edge-strong)"/><rect x="312" y="13.8" width="2.4" height="12.4" rx="1.2" fill="var(--edge-strong)"/><rect x="316" y="16.1" width="2.4" height="7.9" rx="1.2" fill="var(--edge-strong)"/><rect x="320" y="14.3" width="2.4" height="11.4" rx="1.2" fill="var(--edge-strong)"/><rect x="324" y="11.0" width="2.4" height="17.9" rx="1.2" fill="var(--edge-strong)"/><rect x="328" y="12.4" width="2.4" height="15.3" rx="1.2" fill="var(--edge-strong)"/><rect x="332" y="12.2" width="2.4" height="15.5" rx="1.2" fill="var(--edge-strong)"/><rect x="336" y="10.6" width="2.4" height="18.8" rx="1.2" fill="var(--edge-strong)"/><rect x="340" y="13.4" width="2.4" height="13.3" rx="1.2" fill="var(--edge-strong)"/><rect x="344" y="14.3" width="2.4" height="11.4" rx="1.2" fill="var(--edge-strong)"/><rect x="348" y="13.3" width="2.4" height="13.4" rx="1.2" fill="var(--edge-strong)"/><rect x="352" y="16.2" width="2.4" height="7.7" rx="1.2" fill="var(--edge-strong)"/><rect x="356" y="16.8" width="2.4" height="6.5" rx="1.2" fill="var(--edge-strong)"/><rect x="360" y="15.0" width="2.4" height="10.1" rx="1.2" fill="var(--edge-strong)"/><rect x="364" y="16.9" width="2.4" height="6.2" rx="1.2" fill="var(--edge-strong)"/><rect x="368" y="16.5" width="2.4" height="7.1" rx="1.2" fill="var(--edge-strong)"/><rect x="372" y="13.7" width="2.4" height="12.5" rx="1.2" fill="var(--edge-strong)"/><rect x="376" y="14.9" width="2.4" height="10.2" rx="1.2" fill="var(--edge-strong)"/><rect x="380" y="14.1" width="2.4" height="11.8" rx="1.2" fill="var(--edge-strong)"/><rect x="384" y="11.5" width="2.4" height="17.1" rx="1.2" fill="var(--edge-strong)"/><rect x="388" y="13.2" width="2.4" height="13.6" rx="1.2" fill="var(--edge-strong)"/><rect x="392" y="13.4" width="2.4" height="13.2" rx="1.2" fill="var(--edge-strong)"/><rect x="396" y="12.1" width="2.4" height="15.8" rx="1.2" fill="var(--edge-strong)"/><rect x="400" y="15.3" width="2.4" height="9.3" rx="1.2" fill="var(--edge-strong)"/><rect x="404" y="17.0" width="2.4" height="6.1" rx="1.2" fill="var(--edge-strong)"/><rect x="408" y="13.0" width="2.4" height="14.1" rx="1.2" fill="var(--edge-strong)"/><rect x="412" y="12.8" width="2.4" height="14.4" rx="1.2" fill="var(--edge-strong)"/><rect x="416" y="10.8" width="2.4" height="18.5" rx="1.2" fill="var(--edge-strong)"/><rect x="420" y="7.0" width="2.4" height="26.0" rx="1.2" fill="var(--edge-strong)"/><rect x="424" y="7.8" width="2.4" height="24.4" rx="1.2" fill="var(--edge-strong)"/><rect x="428" y="7.3" width="2.4" height="25.4" rx="1.2" fill="var(--edge-strong)"/><rect x="432" y="5.6" width="2.4" height="28.9" rx="1.2" fill="var(--edge-strong)"/><rect x="436" y="8.7" width="2.4" height="22.6" rx="1.2" fill="var(--edge-strong)"/><rect x="440" y="10.6" width="2.4" height="18.7" rx="1.2" fill="var(--edge-strong)"/><rect x="444" y="11.3" width="2.4" height="17.5" rx="1.2" fill="var(--edge-strong)"/><rect x="448" y="16.3" width="2.4" height="7.3" rx="1.2" fill="var(--edge-strong)"/><rect x="452" y="14.3" width="2.4" height="11.3" rx="1.2" fill="var(--edge-strong)"/><rect x="456" y="9.1" width="2.4" height="21.8" rx="1.2" fill="var(--edge-strong)"/><rect x="460" y="8.2" width="2.4" height="23.5" rx="1.2" fill="var(--edge-strong)"/><rect x="464" y="6.0" width="2.4" height="28.0" rx="1.2" fill="var(--edge-strong)"/><rect x="468" y="2.6" width="2.4" height="34.8" rx="1.2" fill="var(--edge-strong)"/><rect x="472" y="4.2" width="2.4" height="31.7" rx="1.2" fill="var(--edge-strong)"/><rect x="476" y="4.8" width="2.4" height="30.5" rx="1.2" fill="var(--edge-strong)"/><rect x="480" y="4.4" width="2.4" height="31.2" rx="1.2" fill="var(--edge-strong)"/><rect x="484" y="8.9" width="2.4" height="22.3" rx="1.2" fill="var(--edge-strong)"/><rect x="488" y="12.0" width="2.4" height="16.0" rx="1.2" fill="var(--edge-strong)"/><rect x="492" y="13.5" width="2.4" height="13.0" rx="1.2" fill="var(--edge-strong)"/><rect x="496" y="14.9" width="2.4" height="10.1" rx="1.2" fill="var(--edge-strong)"/><rect x="500" y="11.6" width="2.4" height="16.9" rx="1.2" fill="var(--edge-strong)"/><rect x="504" y="6.7" width="2.4" height="26.6" rx="1.2" fill="var(--edge-strong)"/><rect x="508" y="6.6" width="2.4" height="26.8" rx="1.2" fill="var(--edge-strong)"/><rect x="512" y="5.4" width="2.4" height="29.2" rx="1.2" fill="var(--edge-strong)"/><rect x="516" y="3.2" width="2.4" height="33.7" rx="1.2" fill="var(--edge-strong)"/><rect x="520" y="5.9" width="2.4" height="28.3" rx="1.2" fill="var(--edge-strong)"/><rect x="524" y="7.4" width="2.4" height="25.1" rx="1.2" fill="var(--edge-strong)"/><rect x="528" y="7.7" width="2.4" height="24.6" rx="1.2" fill="var(--edge-strong)"/><rect x="532" y="12.4" width="2.4" height="15.3" rx="1.2" fill="var(--edge-strong)"/><rect x="536" y="15.2" width="2.4" height="9.6" rx="1.2" fill="var(--edge-strong)"/><rect x="540" y="14.0" width="2.4" height="11.9" rx="1.2" fill="var(--edge-strong)"/><rect x="544" y="13.6" width="2.4" height="12.8" rx="1.2" fill="var(--edge-strong)"/><rect x="548" y="11.7" width="2.4" height="16.6" rx="1.2" fill="var(--edge-strong)"/><rect x="552" y="8.4" width="2.4" height="23.2" rx="1.2" fill="var(--edge-strong)"/><rect x="556" y="9.8" width="2.4" height="20.3" rx="1.2" fill="var(--edge-strong)"/><rect x="560" y="10.0" width="2.4" height="20.1" rx="1.2" fill="var(--edge-strong)"/><rect x="564" y="8.7" width="2.4" height="22.7" rx="1.2" fill="var(--edge-strong)"/><rect x="568" y="11.8" width="2.4" height="16.4" rx="1.2" fill="var(--edge-strong)"/><rect x="572" y="13.2" width="2.4" height="13.6" rx="1.2" fill="var(--edge-strong)"/><rect x="576" y="12.7" width="2.4" height="14.6" rx="1.2" fill="var(--edge-strong)"/><rect x="580" y="16.0" width="2.4" height="7.9" rx="1.2" fill="var(--edge-strong)"/><rect x="584" y="16.9" width="2.4" height="6.3" rx="1.2" fill="var(--edge-strong)"/><rect x="588" y="14.1" width="2.4" height="11.7" rx="1.2" fill="var(--edge-strong)"/><rect x="592" y="15.8" width="2.4" height="8.3" rx="1.2" fill="var(--edge-strong)"/><rect x="596" y="15.9" width="2.4" height="8.1" rx="1.2" fill="var(--edge-strong)"/></svg><span class="tm">00:01:47 / 00:58:40</span><span class="spd">1×</span></div>
+      <div class="rgrid"><div class="wtx"><div class="tsrch"><span>Click a line to play from there</span><span class="search"><svg class="i s"><use href="#i-search"/></svg>Find in transcript</span></div><div class="wseg-l"><span class="ts">00:01:23</span><span>Did you find anything surprising?</span></div><div class="wseg-l"><span class="ts">00:01:27</span><span>Clock skew. Two depots had devices an hour out, which broke our ordering assumptions.</span></div><div class="wseg-l"><span class="ts">00:01:41</span><span>So we stopped trusting device time for ordering and only used it for display.</span></div><div class="wseg-l cur"><span class="ts">00:01:47</span><span>That's a good lesson. How would you design the storage if you started again?</span></div><div class="wseg-l"><span class="ts">00:01:55</span><span>Append-only log first, then projections. We built the tables first and paid for it.</span></div><div class="wseg-l"><span class="ts">00:02:08</span><span>Let's switch to something more hands-on. I'll share a small exercise.</span></div><div class="wseg-l"><span class="ts">00:02:14</span><span>It's a rate limiter. Talk me through how you'd approach it before you write anything.</span></div><div class="wseg-l"><span class="ts">00:02:24</span><span>First question is whether it's per instance or shared across instances.</span></div></div>
+        <div class="side"><div class="dl"><h4>Recording</h4>
+          <div><span>Source</span><span>Plaud NOTE</span></div><div><span>Recorded</span><span>4 Dec 14:00</span></div>
+          <div><span>Transcribed</span><span>4 Dec 15:41 · on Pixel 8</span></div><div><span>Uploaded</span><span>4 Dec 15:43</span></div>
+          <div><span>Audio</span><span>opus · 27.1 MB</span></div></div></div></div>
+    </div></div>
+  </div></div></div><div class="mph" aria-hidden="true"><div class="phone"><div class="app" style="position:relative">
+  <div class="sb"><span>10:48</span><b></b><span>5G ▮</span></div>
+  <div class="ab"><h1>Recordings</h1><span class="ico"><svg class="i"><use href="#i-search"/></svg></span></div>
+  <div class="body">
+    <div class="chips"><span class="chip on">All <i>214</i></span><span class="chip">Plaud <i>131</i></span><span class="chip">Phone <i>58</i></span><span class="chip">Imported <i>25</i></span></div>
+    <div class="dev"><span class="di"><svg class="i"><use href="#i-rec"/></svg></span><b>Plaud NOTE nearby</b><span class="pill p-run">Copying 1 of 3</span><span class="sm2">3 new recordings · battery 64%</span><span></span><div class="bar"><i style="width:38%"></i></div></div>
+    <div class="grp">Today</div>
+    <div class="list">
+      <div class="row"><span class="t">Design review: onboarding</span><span class="pill p-run">Transcribing 63%</span><span class="m"><svg class="i s"><use href="#i-rec"/></svg>Plaud<span class="dotsep">10:02</span><span class="dotsep num">42:18</span></span><span></span><div class="bar"><i style="width:63%"></i></div></div>
+      <div class="row"><span class="t">Voice note: contractor list</span><span class="pill p-run">Uploading</span><span class="m"><svg class="i s"><use href="#i-mic"/></svg>Phone mic<span class="dotsep">08:41</span><span class="dotsep num">3:12</span></span></div>
+      <div class="row"><span class="t">Weekly team sync</span><span class="pill p-ok"><svg class="i s"><use href="#i-check"/></svg>Synced</span><span class="m"><svg class="i s"><use href="#i-rec"/></svg>Plaud<span class="dotsep">07:15</span><span class="dotsep num">31:55</span></span></div>
+    </div>
+    <div class="grp">This week</div>
+    <div class="list">
+      <div class="row"><span class="t">Candidate interview, backend</span><span class="pill p-ok"><svg class="i s"><use href="#i-check"/></svg>Synced</span><span class="m"><svg class="i s"><use href="#i-rec"/></svg>Plaud<span class="dotsep">Thu</span><span class="dotsep num">58:40</span></span></div>
+      <div class="row"><span class="t">Lecture 6: Consensus and Raft</span><span class="pill p-ok"><svg class="i s"><use href="#i-check"/></svg>Synced</span><span class="m"><svg class="i s"><use href="#i-file"/></svg>Files<span class="dotsep">Wed</span><span class="dotsep num">1:21:05</span></span></div>
+    </div>
+  </div>
+  <div class="fab"><span class="imp"><svg class="i s"><use href="#i-file"/></svg>Import</span><span class="rec"><span></span></span></div>
+  <div class="tb"><span class="on"><svg class="i"><use href="#i-list"/></svg>Recordings</span><span><svg class="i"><use href="#i-plug"/></svg>Sources</span><span><svg class="i"><use href="#i-gear"/></svg>Settings</span></div>
+</div></div></div></div>
+  </div></section>
+
+  <section class="lp-sec"><div class="lw">
+    <div class="shd"><span class="kick">How it works</span><h2 class="h">From any source to a transcript you can search</h2>
+      <p>Every recording takes the same path, whatever it came from.</p></div>
+    <div class="how">
+      <div class="stp"><span class="n">1</span><h3>Any source</h3><p>Record with the phone, import a file, share one in from another app, or copy from a Plaud recorder over Bluetooth.</p>
+        <div class="vis"><span class="chip"><svg class="i s"><use href="#i-mic"/></svg>Phone mic</span><span class="chip"><svg class="i s"><use href="#i-file"/></svg>File</span><span class="chip"><svg class="i s"><use href="#i-bt"/></svg>Plaud</span></div></div>
+      <div class="stp"><span class="n">2</span><h3>Your phone</h3><p>Transcribes on the device with a speech model it downloads once. No cloud speech service. It works offline.</p>
+        <div class="vis"><span class="pill p-run">Transcribing 63%</span><div class="bar"><i style="width:63%"></i></div></div></div>
+      <div class="stp"><span class="n">3</span><h3>Your server</h3><p>The phone uploads the audio and the transcript to the ScribeWorks server you run. It's one Docker container.</p>
+        <div class="vis"><span class="src"><svg class="i s"><use href="#i-server"/></svg><span class="mono">scribe.example.com</span></span><span class="pill p-ok"><svg class="i s"><use href="#i-check"/></svg>Synced</span></div></div>
+      <div class="stp"><span class="n">4</span><h3>The web</h3><p>Find any recording, read the transcript and play it back. Click a line to hear that moment.</p>
+        <div class="vis"><div class="tline"><span class="ts">01:47</span><span>How would you design the storage if you started again?</span></div></div></div>
+    </div>
+  </div></section>
+
+  <section class="lp-sec alt"><div class="lw priv">
+    <div class="l"><span class="kick">Privacy</span><h2 class="h">Your audio goes to two places: your phone and your server</h2>
+      <p class="ptext">There is no ScribeWorks cloud. You don't make an account with us, and we never see your recordings. The code is open, so you can check.</p></div>
+    <div class="plist">
+      <div><span class="ck"><svg class="i s"><use href="#i-check"/></svg></span><b>Transcribed on your phone</b><span class="d">Speech-to-text runs on the device. Audio isn't sent to a transcription service.</span></div>
+      <div><span class="ck"><svg class="i s"><use href="#i-check"/></svg></span><b>Stored on your server</b><span class="d">Recordings and transcripts live on the server you run, on your own disk.</span></div>
+      <div><span class="ck"><svg class="i s"><use href="#i-check"/></svg></span><b>No Plaud cloud</b><span class="d">After a one-time unlock, the app copies recordings straight from the Plaud over Bluetooth.</span></div>
+      <div><span class="ck"><svg class="i s"><use href="#i-check"/></svg></span><b>You choose who gets in</b><span class="d">People sign in with Google, and an admin on your server approves each one.</span></div>
+    </div>
+  </div></section>
+
+  <section class="lp-sec"><div class="lw sh">
+    <div class="l"><span class="kick">Self-host</span><h2 class="h">Your server in one command</h2>
+      <p class="ptext">Save a compose file, add your Google sign-in details, and start it.</p>
+      <ul>
+        <li><svg class="i s"><use href="#i-check"/></svg><span>One container serves the web app and the API the phone talks to.</span></li>
+        <li><svg class="i s"><use href="#i-check"/></svg><span>SQLite and the audio files sit on one Docker volume.</span></li>
+        <li><svg class="i s"><use href="#i-check"/></svg><span>To update, pull the new image and start it again.</span></li>
+      </ul>
+      <span class="lnk more">Read the install guide <svg class="i s"><use href="#i-arrow"/></svg></span></div>
+    <div class="r">
+      <div class="code"><div class="ch">compose.yml<span class="cp"><svg class="i s"><use href="#i-copy"/></svg></span></div><pre><span class="k">services</span>:
+  <span class="k">scribeworks</span>:
+    <span class="k">image</span>: <span class="s">ghcr.io/scribeworksapp/scribeworks:latest</span>
+    <span class="k">ports</span>: [<span class="s">"8080:8080"</span>]
+    <span class="k">env_file</span>: <span class="s">.env</span>
+    <span class="k">volumes</span>: [<span class="s">"scribeworks-data:/data"</span>]
+<span class="k">volumes</span>:
+  <span class="k">scribeworks-data</span>: {}</pre></div>
+      <div class="code"><div class="ch"><span class="tdots"><i></i><i></i><i></i></span>Terminal<span class="cp"><svg class="i s"><use href="#i-copy"/></svg></span></div><pre><span class="p">$ </span>docker compose up -d
+<span class="o"> ✔ Container scribeworks-1  Started</span></pre></div>
+    </div>
+  </div></section>
+
+  <section class="lp-sec alt"><div class="lw">
+    <div class="shd"><span class="kick">Sources</span><h2 class="h">Not tied to one recorder</h2>
+      <p>Audio comes in through sources. Each one feeds the same pipeline, so adding a recorder later doesn't change anything else.</p></div>
+    <div class="srcs">
+      <div class="srcc"><span class="si"><svg class="i l"><use href="#i-mic"/></svg></span><h3>Phone microphone</h3><p>Record in the app. A level meter shows it can hear you, and it transcribes when you stop.</p></div>
+      <div class="srcc"><span class="si"><svg class="i l"><use href="#i-share"/></svg></span><h3>Audio files</h3><p>Import a file, or use "Share to ScribeWorks" from WhatsApp, Voice Memos, a podcast app or anywhere else.</p></div>
+      <div class="srcc"><span class="si"><svg class="i l"><use href="#i-bt"/></svg></span><h3>Plaud recorder</h3><p>Copies new recordings over Bluetooth in the background while the recorder is nearby. No Plaud account or cloud. The app checks the firmware when you connect it.</p>
+        <div class="tags"><span class="pill p-dev">NOTE</span><span class="pill p-dev">NOTE Pro</span></div></div>
+    </div>
+    <div class="laterrow"><span class="pill p-dev">Later</span><span class="lc"><svg class="i s"><use href="#i-bt"/></svg>Other voice recorders</span><span class="lc"><svg class="i s"><use href="#i-folder"/></svg>A watched folder</span><span class="lc"><svg class="i s"><use href="#i-cloud"/></svg>Cloud accounts</span></div>
+  </div></section>
+
+  <section class="lp-sec"><div class="lw">
+    <div class="shd"><span class="kick">Coming</span><h2 class="h">What's coming</h2>
+      <p>Not in the app yet. Each one is planned and open on GitHub.</p></div>
+    <div class="coming">
+      <div class="cm"><div class="top"><b>Summaries</b><span class="pill p-dev">Coming</span></div><span class="d">A short summary of each recording.</span></div>
+      <div class="cm"><div class="top"><b>Clean-up</b><span class="pill p-dev">Coming</span></div><span class="d">Tidier transcripts that use your own vocabulary.</span></div>
+      <div class="cm"><div class="top"><b>Speakers</b><span class="pill p-dev">Coming</span></div><span class="d">Who said what.</span></div>
+      <div class="cm"><div class="top"><b>MCP</b><span class="pill p-dev">Coming</span></div><span class="d">Let your agents search and read your recordings.</span></div>
+      <div class="cm"><div class="top"><b>Webhooks</b><span class="pill p-dev">Coming</span></div><span class="d">Send new transcripts to the tools you use.</span></div>
+    </div>
+  </div></section>
+
+  <section class="lp-sec alt"><div class="lw getapp">
+    <span class="kick">Phone app</span><h2 class="h">Get the app</h2>
+    <p class="ptext">Free on iOS and Android. Type your server's address, sign in with Google, and start recording.</p>
+    <div class="badges"><span class="sbadge"><svg class="i"><use href="#i-apple"/></svg><span><small>Download on the</small><b>App Store</b></span></span><span class="sbadge"><svg class="i"><use href="#i-gplay"/></svg><span><small>Get it on</small><b>Google Play</b></span></span></div>
+    <p style="font-size:13.5px; color:var(--ink-faint)">Your server's Recordings page also has a QR code that opens the app with the address filled in.</p>
+  </div></section>
+
+  <footer class="lp-ft"><div class="lw">
+    <div class="cols">
+      <div class="b"><img class="lt" src="../brand/logo/lockup-light.svg" alt="ScribeWorks"><img class="dk" src="../brand/logo/lockup-dark.svg" alt="ScribeWorks"><span>Record anything. Transcribed on your phone, kept on your server.</span></div>
+      <div><h4>Product</h4><div class="lk"><span>How it works</span><span>Privacy</span><span>Sources</span><span>Get the app</span></div></div>
+      <div><h4>Docs</h4><div class="lk"><span>Install with Docker</span><span>Configuration</span><span>The phone app</span></div></div>
+      <div><h4>Project</h4><div class="lk"><span>GitHub</span><span>Releases</span><span>Privacy policy</span></div></div>
+    </div>
+    <div class="legal"><span>Open source under the MIT licence.</span><span>Plaud is a trademark of its owner. ScribeWorks isn't affiliated with Plaud.</span></div>
+  </div></footer>
+</div></div></div>
+          <div class="cap"><h3>SCR-12 · W7 · Landing, phone width <a class="qref" href="#q3">Q3</a></h3><p>The same page at 392 px. Everything is one column, and the header keeps only Docs and the GitHub icon. The hero pictures shrink but keep the phone over the web page. The four steps stack, with the arrows pointing down. The compose file scrolls sideways inside its box, not the page.</p></div>
+        </div>
+        <div class="wcol">
+          <div class="app stage">
+            <h4>S9 · Get the app, before the apps are in the stores <a class="qref" href="#q5">Q5</a></h4>
+            <div class="getapp">
+              <h2 style="font-size:24px; margin:0; color:var(--ink)">Get the app</h2>
+              <p style="font-size:14.5px; color:var(--ink-muted)">The apps aren't in the stores yet. They're on the way.</p>
+              <div class="badges"><span class="sbadge soon"><svg class="i"><use href="#i-apple"/></svg><span><small>App Store</small><b>Coming soon</b></span></span><span class="sbadge soon"><svg class="i"><use href="#i-gplay"/></svg><span><small>Google Play</small><b>Coming soon</b></span></span></div>
+              <p style="font-size:13.5px; color:var(--ink-muted)">Want it now? <span class="lnk">Build the app from source</span></p>
+            </div>
+          </div>
+          <div class="cap" style="max-width:none"><h3>S9 · Before the store listings <a class="qref" href="#q5">Q5</a></h3><p>Replaces W6's badges until the apps are published. The badges become outlines, they don't link anywhere, and they say "Coming soon" in words. The hero's "Get the app" button still scrolls here. One edit swaps in the real badges and links on launch day.</p></div>
+          <div class="card sm" style="display:grid; gap:6px">
+            <b>Notes on the drawn badges</b>
+            <span class="muted">The App Store and Google Play badges here are drawn stand-ins. The real site uses Apple's and Google's official badge artwork.</span>
+            <b style="margin-top:6px">Where the links go</b>
+            <span class="muted">"Run your own server" and "Read the install guide" open docs.scribeworks.app's Install with Docker page. GitHub is github.com/scribeworksapp/scribeworks. "Privacy policy" is a second page on this site (Q8).</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ DOCS ============ -->
+  <section id="docs">
+    <div class="sec-hd">
+      <h2>Docs: docs.scribeworks.app (SCR-11)</h2>
+      <p class="muted">The Starlight shell, as in slide-works/docs, with the ScribeWorks brand CSS: warm paper and ink grounds, and vermilion text for links, the current nav item and the current "On this page" entry. There are no filled vermilion buttons. The nav has four groups: Get started, Configure, Use and Integrate.</p>
+    </div>
+    <div class="webs">
+      <div class="web-wrap">
+        <div class="browser"><div class="bchrome"><span class="dots"><i></i><i></i><i></i></span><span class="url">docs.scribeworks.app/start/install/</span></div><div class="app page"><div class="dx"><header class="dx-hd"><span class="brand"><img class="lt" src="../brand/logo/lockup-light.svg" alt="ScribeWorks"><img class="dk" src="../brand/logo/lockup-dark.svg" alt="ScribeWorks"><span class="tag">Docs</span></span>
+      <span class="sbox"><svg class="i s"><use href="#i-search"/></svg>Search<span class="kbd">Ctrl K</span></span>
+      <span class="tools"><span class="icb"><svg class="i"><use href="#i-gh"/></svg></span><span class="thsel"><svg class="i s"><use href="#i-sun"/></svg>Auto ▾</span></span></header><div class="dx-body"><nav class="dx-nav"><div class="g"><h5>Get started</h5><span>What is ScribeWorks</span><span class="on">Install with Docker</span><span>Sign-in and approvals</span><span>Update and back up</span></div><div class="g"><h5>Configure</h5><span>Configuration reference</span><span>Database</span><span>Audio storage</span><span>Google sign-in</span><span>Identity proxy<span class="bpl">Planned</span></span><span>LLM<span class="bpl">Planned</span></span></div><div class="g"><h5>Use</h5><span>The phone app</span><span>Sources and Plaud</span><span>The web app</span></div><div class="g"><h5>Integrate</h5><span>MCP<span class="bpl">Planned</span></span><span>Webhooks<span class="bpl">Planned</span></span></div></nav><main class="dx-main"><div class="dx-art">
+  <h1>Install with Docker</h1>
+  <p class="lede">Run ScribeWorks on one machine with Docker Compose. It takes about ten minutes.</p>
+  <div class="co note"><span class="ct"><svg class="i s"><use href="#i-info"/></svg>Note</span><p>There is no hosted ScribeWorks. You run this server, and the phone app uploads to it.</p></div>
+  <h2>What you need</h2>
+  <ul><li>Docker with Compose.</li><li>A Google Cloud project, for a Google OAuth client.</li><li>An HTTPS address, if phones will upload from outside your network.</li></ul>
+  <h2>1. Create a Google OAuth client</h2>
+  <ol><li>In the Google Cloud console, open <b>APIs &amp; Services › Credentials</b> and create an <b>OAuth client ID</b> of type <b>Web application</b>.</li>
+  <li>Add <code>https://scribe.example.com/signin-google</code> under <b>Authorised redirect URIs</b>.</li><li>Keep the client ID and secret for the next step.</li></ol>
+  <h2>2. Create the compose file and settings</h2>
+  <div class="code"><div class="ch">compose.yml<span class="cp"><svg class="i s"><use href="#i-copy"/></svg></span></div><pre><span class="k">services</span>:
+  <span class="k">scribeworks</span>:
+    <span class="k">image</span>: <span class="s">ghcr.io/scribeworksapp/scribeworks:latest</span>
+    <span class="k">ports</span>: [<span class="s">"8080:8080"</span>]
+    <span class="k">env_file</span>: <span class="s">.env</span>
+    <span class="k">volumes</span>: [<span class="s">"scribeworks-data:/data"</span>]
+<span class="k">volumes</span>:
+  <span class="k">scribeworks-data</span>: {}</pre></div>
+  <div class="code"><div class="ch">.env<span class="cp"><svg class="i s"><use href="#i-copy"/></svg></span></div><pre><span class="c"># .env next to compose.yml. Keep it out of git.</span>
+<span class="k">SCRIBEWORKS_PUBLIC_URL</span>=<span class="s">https://scribe.example.com</span>
+<span class="k">SCRIBEWORKS_GOOGLE_CLIENT_ID</span>=<span class="s">&lt;client id&gt;</span>
+<span class="k">SCRIBEWORKS_GOOGLE_CLIENT_SECRET</span>=<span class="s">&lt;client secret&gt;</span>
+<span class="k">SCRIBEWORKS_ADMIN_EMAIL</span>=<span class="s">you@example.com</span></pre></div>
+  <h2>3. Start it</h2>
+  <div class="code"><div class="ch"><span class="tdots"><i></i><i></i><i></i></span>Terminal<span class="cp"><svg class="i s"><use href="#i-copy"/></svg></span></div><pre><span class="p">$ </span>docker compose up -d
+<span class="p">$ </span>curl -fsS http://localhost:8080/health</pre></div>
+  <p>Migrations run when the server starts, so there is nothing to set up by hand.</p>
+  <div class="co caution"><span class="ct"><svg class="i s"><use href="#i-alert"/></svg>Caution</span><p>Keep <code>/data</code> on a named Docker volume, as above. SQLite can corrupt its file on a network share (NFS or SMB).</p></div>
+  <h2>4. Sign in and connect a phone</h2>
+  <p>Open the server and sign in with the admin email. The Recordings page shows a QR code. Scan it with the phone app to fill in the address.</p>
+  <h2>Settings</h2>
+  <p>These are the settings this page uses. See the <span class="lnk">Configuration reference</span> for the rest.</p>
+  <div class="dx-tbl"><table><tr><th>Variable</th><th>Required</th><th>Default</th><th>What it does</th></tr><tr><td><code>SCRIBEWORKS_PUBLIC_URL</code><span class="pill p-wait">Placeholder name</span></td><td>Yes</td><td>None</td><td>The HTTPS address people and phones reach the server at. The Google sign-in callback is built from it.</td></tr><tr><td><code>SCRIBEWORKS_GOOGLE_CLIENT_ID</code><span class="pill p-wait">Placeholder name</span></td><td>Yes</td><td>None</td><td>The Google OAuth client ID.</td></tr><tr><td><code>SCRIBEWORKS_GOOGLE_CLIENT_SECRET</code><span class="pill p-wait">Placeholder name</span></td><td>Yes</td><td>None</td><td>The Google OAuth client secret.</td></tr><tr><td><code>SCRIBEWORKS_ADMIN_EMAIL</code></td><td>Recommended</td><td>None</td><td>The first admin. That person is approved as admin when they sign in, but only while no admin exists.</td></tr><tr><td><code>SCRIBEWORKS_DB_PATH</code></td><td>No</td><td><code>/data/scribe-works.db</code></td><td>The SQLite database file.</td></tr><tr><td><code>SCRIBEWORKS_SEQ_URL</code></td><td>No</td><td>Unset</td><td>Also send logs to Seq at this address. Unset, logs go to the console only.</td></tr><tr><td><code>SCRIBEWORKS_SEQ_API_KEY</code></td><td>No</td><td>Unset</td><td>The Seq API key, if your Seq needs one.</td></tr></table></div>
+  <div class="editl"><span><svg class="i s"><use href="#i-edit"/></svg>Edit page</span><span>Last updated 5 Dec 2026</span></div>
+  <div class="pn"><div><small>Previous</small><b>What is ScribeWorks</b></div><div><small>Next</small><b>Sign-in and approvals</b></div></div>
+</div></main><aside class="dx-toc"><h5>On this page</h5><span>Overview</span><span>What you need</span><span>1. Create a Google OAuth client</span>
+      <span class="on">2. Create the compose file and settings</span><span>3. Start it</span><span>4. Sign in and connect a phone</span><span>Settings</span></aside></div></div></div></div>
+        <div class="cap" style="max-width:900px"><h3>SCR-11 · W8 · Install with Docker, desktop <a class="qref" href="#q1">Q1</a><a class="qref" href="#q6">Q6</a><a class="qref" href="#q7">Q7</a></h3><p>The header has the lockup with "Docs", search, GitHub and the theme select (Auto, Light, Dark). The left nav is grouped. Pages for features that aren't built carry a Planned badge. The right column is "On this page", tracking the section you're reading. Code blocks have a file name or terminal title and a copy button. The settings table marks names that aren't final as "Placeholder name": the public URL and the Google client settings. SCRIBEWORKS_ADMIN_EMAIL is settled by SCR-2 D14, and the database and Seq names are in the repo today. The page ends with "Edit page" and previous and next links.</p></div>
+      </div>
+      <div class="wrow dx3">
+        <div class="web-wrap">
+          <div class="browser narrow"><div class="bchrome"><span class="dots"><i></i><i></i><i></i></span><span class="url">docs.scribeworks.app/start/install/</span></div><div class="app" style="height:980px"><div class="dx narrow"><header class="dx-hd"><span class="brand"><img class="lt" src="../brand/logo/lockup-light.svg" alt="ScribeWorks"><img class="dk" src="../brand/logo/lockup-dark.svg" alt="ScribeWorks"><span class="tag">Docs</span></span>
+          <span class="tools"><span class="icb"><svg class="i"><use href="#i-search"/></svg></span><span class="icb"><svg class="i"><use href="#i-menu"/></svg></span></span></header><div class="mtoc"><b>On this page</b>▾<span class="cur">Overview</span></div>
+      <div class="dx-body"><main class="dx-main"><div class="dx-art">
+  <h1>Install with Docker</h1>
+  <p class="lede">Run ScribeWorks on one machine with Docker Compose. It takes about ten minutes.</p>
+  <div class="co note"><span class="ct"><svg class="i s"><use href="#i-info"/></svg>Note</span><p>There is no hosted ScribeWorks. You run this server, and the phone app uploads to it.</p></div>
+  <h2>What you need</h2>
+  <ul><li>Docker with Compose.</li><li>A Google Cloud project, for a Google OAuth client.</li><li>An HTTPS address, if phones will upload from outside your network.</li></ul>
+  <h2>1. Create a Google OAuth client</h2>
+  <ol><li>In the Google Cloud console, open <b>APIs &amp; Services › Credentials</b> and create an <b>OAuth client ID</b> of type <b>Web application</b>.</li>
+  <li>Add <code>https://scribe.example.com/signin-google</code> under <b>Authorised redirect URIs</b>.</li><li>Keep the client ID and secret for the next step.</li></ol>
+  <h2>2. Create the compose file and settings</h2>
+  <div class="code"><div class="ch">compose.yml<span class="cp"><svg class="i s"><use href="#i-copy"/></svg></span></div><pre><span class="k">services</span>:
+  <span class="k">scribeworks</span>:
+    <span class="k">image</span>: <span class="s">ghcr.io/scribeworksapp/scribeworks:latest</span>
+    <span class="k">ports</span>: [<span class="s">"8080:8080"</span>]
+    <span class="k">env_file</span>: <span class="s">.env</span>
+    <span class="k">volumes</span>: [<span class="s">"scribeworks-data:/data"</span>]
+<span class="k">volumes</span>:
+  <span class="k">scribeworks-data</span>: {}</pre></div></div></main></div></div></div></div>
+          <div class="cap"><h3>SCR-11 · W9 · Phone width, menu closed <a class="qref" href="#q1">Q1</a></h3><p>The nav folds into the menu button, and "On this page" becomes a bar under the header showing the section you're in. Code blocks keep their size and scroll sideways.</p></div>
+        </div>
+        <div class="web-wrap">
+          <div class="browser narrow"><div class="bchrome"><span class="dots"><i></i><i></i><i></i></span><span class="url">docs.scribeworks.app/start/install/</span></div><div class="app" style="height:980px"><div class="dx narrow"><header class="dx-hd"><span class="brand"><img class="lt" src="../brand/logo/lockup-light.svg" alt="ScribeWorks"><img class="dk" src="../brand/logo/lockup-dark.svg" alt="ScribeWorks"><span class="tag">Docs</span></span>
+          <span class="tools"><span class="icb"><svg class="i"><use href="#i-search"/></svg></span><span class="icb"><svg class="i"><use href="#i-x"/></svg></span></span></header><div class="mmenu"><span class="sbox"><svg class="i s"><use href="#i-search"/></svg>Search</span><nav class="dx-nav"><div class="g"><h5>Get started</h5><span>What is ScribeWorks</span><span class="on">Install with Docker</span><span>Sign-in and approvals</span><span>Update and back up</span></div><div class="g"><h5>Configure</h5><span>Configuration reference</span><span>Database</span><span>Audio storage</span><span>Google sign-in</span><span>Identity proxy<span class="bpl">Planned</span></span><span>LLM<span class="bpl">Planned</span></span></div><div class="g"><h5>Use</h5><span>The phone app</span><span>Sources and Plaud</span><span>The web app</span></div><div class="g"><h5>Integrate</h5><span>MCP<span class="bpl">Planned</span></span><span>Webhooks<span class="bpl">Planned</span></span></div></nav>
+      <div class="foot"><span class="icb"><svg class="i"><use href="#i-gh"/></svg></span><span class="thsel"><svg class="i s"><use href="#i-sun"/></svg>Auto ▾</span></div></div></div></div></div>
+          <div class="cap"><h3>SCR-11 · W10 · Phone width, menu open <a class="qref" href="#q1">Q1</a><a class="qref" href="#q7">Q7</a></h3><p>The menu fills the screen under the header: search, the same four groups, then GitHub and the theme select at the bottom.</p></div>
+        </div>
+        <div class="wcol">
+          <div class="app stage">
+            <h4>S10 · Callouts (Starlight asides)</h4>
+            <div class="callouts">
+  <div class="co note"><span class="ct"><svg class="i s"><use href="#i-info"/></svg>Note</span><p>There is no hosted ScribeWorks. You run this server, and the phone app uploads to it.</p></div>
+  <div class="co tip"><span class="ct"><svg class="i s"><use href="#i-bulb"/></svg>Tip</span><p>Scan the QR code on the Recordings page to fill in the server address on the phone.</p></div>
+  <div class="co caution"><span class="ct"><svg class="i s"><use href="#i-alert"/></svg>Caution</span><p>Keep <code>/data</code> on a named Docker volume. SQLite can corrupt its file on a network share.</p></div>
+  <div class="co danger"><span class="ct"><svg class="i s"><use href="#i-alert"/></svg>Danger</span><p>Don't commit <code>.env</code>. It holds the Google client secret.</p></div>
+</div>
+          </div>
+          <div class="cap" style="max-width:none"><h3>S10 · Callout styles</h3><p>Starlight's four asides in the brand colours: note uses info blue, tip uses ok green, caution uses wait amber and danger uses danger red. None of them uses vermilion, so a warning never looks like a link or a button. Each one says its kind in words and has an icon, so the colour is never the only signal.</p></div>
+        </div>
+      </div>
+      <div class="web-wrap">
+        <div class="browser"><div class="bchrome"><span class="dots"><i></i><i></i><i></i></span><span class="url">docs.scribeworks.app/start/install/</span></div><div class="app rel" style="height:640px"><div class="dx"><header class="dx-hd"><span class="brand"><img class="lt" src="../brand/logo/lockup-light.svg" alt="ScribeWorks"><img class="dk" src="../brand/logo/lockup-dark.svg" alt="ScribeWorks"><span class="tag">Docs</span></span>
+      <span class="sbox"><svg class="i s"><use href="#i-search"/></svg>Search<span class="kbd">Ctrl K</span></span>
+      <span class="tools"><span class="icb"><svg class="i"><use href="#i-gh"/></svg></span><span class="thsel"><svg class="i s"><use href="#i-sun"/></svg>Auto ▾</span></span></header><div class="dx-body"><nav class="dx-nav"><div class="g"><h5>Get started</h5><span>What is ScribeWorks</span><span class="on">Install with Docker</span><span>Sign-in and approvals</span><span>Update and back up</span></div><div class="g"><h5>Configure</h5><span>Configuration reference</span><span>Database</span><span>Audio storage</span><span>Google sign-in</span><span>Identity proxy<span class="bpl">Planned</span></span><span>LLM<span class="bpl">Planned</span></span></div><div class="g"><h5>Use</h5><span>The phone app</span><span>Sources and Plaud</span><span>The web app</span></div><div class="g"><h5>Integrate</h5><span>MCP<span class="bpl">Planned</span></span><span>Webhooks<span class="bpl">Planned</span></span></div></nav><main class="dx-main"><div class="dx-art">
+  <h1>Install with Docker</h1>
+  <p class="lede">Run ScribeWorks on one machine with Docker Compose. It takes about ten minutes.</p>
+  <div class="co note"><span class="ct"><svg class="i s"><use href="#i-info"/></svg>Note</span><p>There is no hosted ScribeWorks. You run this server, and the phone app uploads to it.</p></div>
+  <h2>What you need</h2>
+  <ul><li>Docker with Compose.</li><li>A Google Cloud project, for a Google OAuth client.</li><li>An HTTPS address, if phones will upload from outside your network.</li></ul>
+  <h2>1. Create a Google OAuth client</h2>
+  <ol><li>In the Google Cloud console, open <b>APIs &amp; Services › Credentials</b> and create an <b>OAuth client ID</b> of type <b>Web application</b>.</li>
+  <li>Add <code>https://scribe.example.com/signin-google</code> under <b>Authorised redirect URIs</b>.</li><li>Keep the client ID and secret for the next step.</li></ol>
+  <h2>2. Create the compose file and settings</h2>
+  <div class="code"><div class="ch">compose.yml<span class="cp"><svg class="i s"><use href="#i-copy"/></svg></span></div><pre><span class="k">services</span>:
+  <span class="k">scribeworks</span>:
+    <span class="k">image</span>: <span class="s">ghcr.io/scribeworksapp/scribeworks:latest</span>
+    <span class="k">ports</span>: [<span class="s">"8080:8080"</span>]
+    <span class="k">env_file</span>: <span class="s">.env</span>
+    <span class="k">volumes</span>: [<span class="s">"scribeworks-data:/data"</span>]
+<span class="k">volumes</span>:
+  <span class="k">scribeworks-data</span>: {}</pre></div></div></main><aside class="dx-toc"><h5>On this page</h5><span>Overview</span><span>What you need</span><span>1. Create a Google OAuth client</span>
+      <span class="on">2. Create the compose file and settings</span><span>3. Start it</span><span>4. Sign in and connect a phone</span><span>Settings</span></aside></div></div>
+  <div class="sdlg-wrap"><div class="sdlg">
+    <div class="sin"><svg class="i"><use href="#i-search"/></svg><span>admin</span><span class="caret"></span><span class="lnk">Cancel</span></div>
+    <div class="sres"><span class="cnt">3 pages match</span>
+      <div class="pg"><div><b>Sign-in and approvals</b></div>
+        <div class="sel"><b>The first admin</b><small>…<mark>SCRIBEWORKS_ADMIN_EMAIL</mark> makes the first <mark>admin</mark>, but only while no <mark>admin</mark> exists…</small></div>
+        <div><b>Approve people</b><small>…new people wait until an <mark>admin</mark> approves them in Settings › People…</small></div></div>
+      <div class="pg"><div><b>Install with Docker</b></div>
+        <div><b>4. Sign in and connect a phone</b><small>…sign in with the <mark>admin</mark> email. The Recordings page shows a QR code…</small></div></div>
+      <div class="pg"><div><b>Configuration reference</b></div>
+        <div><b>Sign-in</b><small>…<mark>SCRIBEWORKS_ADMIN_EMAIL</mark>: the first <mark>admin</mark>…</small></div></div>
+    </div></div></div></div></div>
+        <div class="cap" style="max-width:900px"><h3>SCR-11 · W11 · Search <a class="qref" href="#q1">Q1</a></h3><p>Ctrl K, or the search box, opens Starlight's Pagefind search. It runs in the browser, so there is no search service. Results are grouped by page, and the matching sections sit under each page with the words highlighted.</p></div>
+      </div>
+      <div class="web-wrap">
+        <div class="browser"><div class="bchrome"><span class="dots"><i></i><i></i><i></i></span><span class="url">docs.scribeworks.app/integrate/mcp/</span></div><div class="app" style="height:600px"><div class="dx"><header class="dx-hd"><span class="brand"><img class="lt" src="../brand/logo/lockup-light.svg" alt="ScribeWorks"><img class="dk" src="../brand/logo/lockup-dark.svg" alt="ScribeWorks"><span class="tag">Docs</span></span>
+      <span class="sbox"><svg class="i s"><use href="#i-search"/></svg>Search<span class="kbd">Ctrl K</span></span>
+      <span class="tools"><span class="icb"><svg class="i"><use href="#i-gh"/></svg></span><span class="thsel"><svg class="i s"><use href="#i-sun"/></svg>Auto ▾</span></span></header><div class="dx-body"><nav class="dx-nav"><div class="g"><h5>Get started</h5><span>What is ScribeWorks</span><span>Install with Docker</span><span>Sign-in and approvals</span><span>Update and back up</span></div><div class="g"><h5>Configure</h5><span>Configuration reference</span><span>Database</span><span>Audio storage</span><span>Google sign-in</span><span>Identity proxy<span class="bpl">Planned</span></span><span>LLM<span class="bpl">Planned</span></span></div><div class="g"><h5>Use</h5><span>The phone app</span><span>Sources and Plaud</span><span>The web app</span></div><div class="g"><h5>Integrate</h5><span class="on">MCP<span class="bpl">Planned</span></span><span>Webhooks<span class="bpl">Planned</span></span></div></nav><main class="dx-main"><div class="dx-art">
+    <h1>MCP <span class="pill p-dev">Planned</span></h1>
+    <p class="lede">Let your agents (Claude, Cursor, ChatGPT and others) search your recordings and read transcripts.</p>
+    <div class="co note"><span class="ct"><svg class="i s"><use href="#i-info"/></svg>Not built yet</span><p>This page says what's planned. Follow the work, or add your use case, on the <span class="lnk">GitHub issue</span>.</p></div>
+    <h2>What's planned</h2>
+    <ul><li>An MCP server at <code>/mcp</code> on your ScribeWorks server, with OAuth sign-in.</li><li>Tools to list and search recordings and to read a transcript, whole or by time range.</li><li>Each person's agent sees only that person's recordings.</li></ul>
+  </div></main><aside class="dx-toc"><h5>On this page</h5><span>Overview</span><span class="on">What's planned</span></aside></div></div></div></div>
+        <div class="cap" style="max-width:900px"><h3>SCR-11 · W12 · A page for a planned feature <a class="qref" href="#q7">Q7</a></h3><p>MCP, webhooks, the LLM and the identity proxy aren't in v1. Each has a short page with a Planned badge, the plan in a few bullets and a link to its GitHub issue. The feature replaces the page with real docs when it ships.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ QUESTIONS ============ -->
+  <section id="questions">
+    <div class="sec-hd">
+      <h2>Questions</h2>
+      <p class="muted"><b>Decided 5 Dec 2026:</b> Joel picked the recommended answer for Q1–Q9. They are recorded as SCR-11 D1–D5 (generator, repos, install, planned pages, analytics) and SCR-12 D1–D7 (repos, hero line, pictures only, store badges, coming list, privacy page, analytics). The forms below show those answers.</p>
+    </div>
+    <div class="qs">
+<form class="q card" id="q1" data-lavish-question="Q1 generator">
+        <h3>Q1 · Which docs generator?</h3><p class="ctxl">SCR-11 says to build it like ShipLean's and SlideWorks' docs. slide-works/docs is Starlight 0.42 (Astro) with a brand CSS file, Pagefind search and a link checker, and the brand kit already names Starlight for this site.</p><label class="opt"><input type="radio" name="a" value="Same as SlideWorks docs: Starlight" checked><span>Same as SlideWorks docs: Starlight<span class="rec">Recommended</span></span><small>Copy slide-works/docs: config, sidebar file, brand CSS, link validator and deploy workflow. Search, theme select and the phone menu come built in.</small></label><label class="opt"><input type="radio" name="a" value="Docusaurus"><span>Docusaurus</span><small>React-based and well known, but a second docs stack to keep up.</small></label><label class="opt"><input type="radio" name="a" value="VitePress"><span>VitePress</span><small>Fast and simple. Also a second stack, with less built in.</small></label>
+        <textarea name="notes" placeholder="Notes (optional)"></textarea>
+        <button type="submit">Queue answer</button><span class="queued" hidden>Queued ✓</span>
+      </form>
+<form class="q card" id="q2" data-lavish-question="Q2 repos">
+        <h3>Q2 · One repo for the landing and the docs, or two?</h3><p class="ctxl">SlideWorks has slide-works/slideworks.app and slide-works/docs: two Cloudflare Pages projects, uploaded by GitHub Actions (SW-105).</p><label class="opt"><input type="radio" name="a" value="Two: scribeworksapp/scribeworks.app and scribeworksapp/docs" checked><span>Two: scribeworksapp/scribeworks.app and scribeworksapp/docs<span class="rec">Recommended</span></span><small>As SlideWorks, and as the ShipLean descriptions say. Plain HTML for the landing, Starlight for the docs, deployed separately.</small></label><label class="opt"><input type="radio" name="a" value="One repo, two Pages projects"><span>One repo, two Pages projects</span><small>One place to change copy and the shared brand CSS. Two deploy jobs in one workflow.</small></label><label class="opt"><input type="radio" name="a" value="One Starlight site: the landing is its splash page"><span>One Starlight site: the landing is its splash page</span><small>One build. The landing then looks like a docs page, and scribeworks.app and docs.scribeworks.app have to point at one project.</small></label>
+        <textarea name="notes" placeholder="Notes (optional)"></textarea>
+        <button type="submit">Queue answer</button><span class="queued" hidden>Queued ✓</span>
+      </form>
+<form class="q card" id="q3" data-lavish-question="Q3 hero">
+        <h3>Q3 · The hero line</h3><p class="ctxl">The biggest words on the landing page. Option A is the line already on P1 (phone sign-in).</p><label class="opt"><input type="radio" name="a" value="Record anything. Transcribed on your phone, kept on your server." checked><span>Record anything. Transcribed on your phone, kept on your server.<span class="rec">Recommended</span></span><small>Matches P1, and says the three things that matter: any source, on-device, your server.</small></label><label class="opt"><input type="radio" name="a" value="Private transcripts of anything you record, on a server you run."><span>Private transcripts of anything you record, on a server you run.</span><small>The W3 sign-in line. Leads with privacy.</small></label><label class="opt"><input type="radio" name="a" value="Your recordings, transcribed on your phone. Your server, not ours."><span>Your recordings, transcribed on your phone. Your server, not ours.</span><small>Sharper on privacy, slightly more slogan-like.</small></label><label class="opt"><input type="radio" name="a" value="Self-hosted transcription for your phone and your Plaud."><span>Self-hosted transcription for your phone and your Plaud.</span><small>Aimed at people who already search for "self-hosted". Names Plaud in the headline.</small></label>
+        <textarea name="notes" placeholder="Notes (optional)"></textarea>
+        <button type="submit">Queue answer</button><span class="queued" hidden>Queued ✓</span>
+      </form>
+<form class="q card" id="q4" data-lavish-question="Q4 demo">
+        <h3>Q4 · A live demo, or pictures only?</h3><label class="opt"><input type="radio" name="a" value="Pictures only: drawn screens now, real screenshots once v1 ships" checked><span>Pictures only: drawn screens now, real screenshots once v1 ships<span class="rec">Recommended</span></span><small>Nothing to host or keep safe. The page stays plain HTML and CSS.</small></label><label class="opt"><input type="radio" name="a" value="A read-only demo server with sample recordings"><span>A read-only demo server with sample recordings</span><small>People can click a transcript line and hear it. A server to run, and sample audio we have the rights to.</small></label><label class="opt"><input type="radio" name="a" value="A short screen recording"><span>A short screen recording</span><small>Shows the phone-to-web flow in 30 seconds. Needs re-recording whenever the UI changes.</small></label>
+        <textarea name="notes" placeholder="Notes (optional)"></textarea>
+        <button type="submit">Queue answer</button><span class="queued" hidden>Queued ✓</span>
+      </form>
+<form class="q card" id="q5" data-lavish-question="Q5 badges">
+        <h3>Q5 · Store badges before the apps are published</h3><p class="ctxl">The apps aren't in either store yet (S9 draws the option below).</p><label class="opt"><input type="radio" name="a" value="Show the badges marked &quot;Coming soon&quot;, not linked, with a link to build the app from source" checked><span>Show the badges marked "Coming soon", not linked, with a link to build the app from source<span class="rec">Recommended</span></span><small>The page is honest from day one and needs one edit when the apps go live.</small></label><label class="opt"><input type="radio" name="a" value="Hide &quot;Get the app&quot; until the apps are published"><span>Hide "Get the app" until the apps are published</span><small>Nothing unfinished on the page, but the hero's "Get the app" button has nowhere to go.</small></label><label class="opt"><input type="radio" name="a" value="Link the betas: TestFlight and an Android build on GitHub Releases"><span>Link the betas: TestFlight and an Android build on GitHub Releases</span><small>People can try it now. TestFlight public links have a tester limit.</small></label>
+        <textarea name="notes" placeholder="Notes (optional)"></textarea>
+        <button type="submit">Queue answer</button><span class="queued" hidden>Queued ✓</span>
+      </form>
+<form class="q card" id="q6" data-lavish-question="Q6 install">
+        <h3>Q6 · Where does "Install with Docker" start?</h3><p class="ctxl">Today the repo has src/docker-compose.yml with build: . and CI already pushes the image to GHCR.</p><label class="opt"><input type="radio" name="a" value="From the published image: a compose.yml in the docs that pulls ghcr.io/scribeworksapp/scribeworks" checked><span>From the published image: a compose.yml in the docs that pulls ghcr.io/scribeworksapp/scribeworks<span class="rec">Recommended</span></span><small>No clone and no build, so "one command" is true. As drawn on W6 and W8.</small></label><label class="opt"><input type="radio" name="a" value="Clone the repo and build, as the SlideWorks quick start does"><span>Clone the repo and build, as the SlideWorks quick start does</span><small>Always runs the source you have. The first build takes minutes, and it needs the .NET and Node build in Docker.</small></label><label class="opt"><input type="radio" name="a" value="Both: the image first, and build from source on a second page"><span>Both: the image first, and build from source on a second page</span><small>Covers contributors too, with one more page to keep right.</small></label>
+        <textarea name="notes" placeholder="Notes (optional)"></textarea>
+        <button type="submit">Queue answer</button><span class="queued" hidden>Queued ✓</span>
+      </form>
+<form class="q card" id="q7" data-lavish-question="Q7 planned">
+        <h3>Q7 · Features that aren't built yet</h3><p class="ctxl">The docs pages list asks for LLM, identity proxy, MCP and webhooks, and none of them is in v1.</p><label class="opt"><input type="radio" name="a" value="Landing: a &quot;Coming&quot; list. Docs: pages in the nav with a Planned badge, each saying what's planned and linking its issue" checked><span>Landing: a "Coming" list. Docs: pages in the nav with a Planned badge, each saying what's planned and linking its issue<span class="rec">Recommended</span></span><small>As drawn on W6, W8 and W12. People can see where it's going, and each feature replaces its page when it ships.</small></label><label class="opt"><input type="radio" name="a" value="Landing: a &quot;Coming&quot; list. Docs: no page until it ships"><span>Landing: a "Coming" list. Docs: no page until it ships</span><small>The docs only ever describe what works. The nav grows as features land.</small></label><label class="opt"><input type="radio" name="a" value="Neither: only what ships"><span>Neither: only what ships</span><small>The plainest. People can't tell that MCP or summaries are on the way.</small></label>
+        <textarea name="notes" placeholder="Notes (optional)"></textarea>
+        <button type="submit">Queue answer</button><span class="queued" hidden>Queued ✓</span>
+      </form>
+<form class="q card" id="q8" data-lavish-question="Q8 privacy">
+        <h3>Q8 · Where does the privacy policy live?</h3><p class="ctxl">App Store and Google Play listings need a privacy policy URL.</p><label class="opt"><input type="radio" name="a" value="scribeworks.app/privacy, a second page on the landing site" checked><span>scribeworks.app/privacy, a second page on the landing site<span class="rec">Recommended</span></span><small>Short: the app sends data only to the server you type in. Linked from the footer and the store listings.</small></label><label class="opt"><input type="radio" name="a" value="A page in the docs"><span>A page in the docs</span><small>Keeps the landing to one page. Store reviewers get sent into the docs.</small></label><label class="opt"><input type="radio" name="a" value="PRIVACY.md in the GitHub repo"><span>PRIVACY.md in the GitHub repo</span><small>No site change. A GitHub page is a weaker look in a store listing.</small></label>
+        <textarea name="notes" placeholder="Notes (optional)"></textarea>
+        <button type="submit">Queue answer</button><span class="queued" hidden>Queued ✓</span>
+      </form>
+<form class="q card" id="q9" data-lavish-question="Q9 analytics">
+        <h3>Q9 · Analytics on the landing and docs</h3><label class="opt"><input type="radio" name="a" value="None" checked><span>None<span class="rec">Recommended</span></span><small>Fits the privacy story. Cloudflare still shows request counts without a script.</small></label><label class="opt"><input type="radio" name="a" value="Cloudflare Web Analytics (no cookies)"><span>Cloudflare Web Analytics (no cookies)</span><small>Page views and referrers, with a script on each page.</small></label>
+        <textarea name="notes" placeholder="Notes (optional)"></textarea>
+        <button type="submit">Queue answer</button><span class="queued" hidden>Queued ✓</span>
+      </form>
+<form class="q card" id="q10" data-lavish-question="Q10 other">
+        <h3>Q10 · Anything else for the sites?</h3>
+        <p class="ctxl">For example: a section missing from the landing page, a docs page to add, or wording you'd change.</p>
+        <textarea name="notes" placeholder="Anything else" style="min-height:90px"></textarea>
+        <button type="submit">Queue answer</button><span class="queued" hidden>Queued ✓</span>
+      </form>
+    </div>
+    <div class="sendall" style="margin-top:16px">
+      <button type="button" id="queueAll">Queue all answers</button>
+      <button type="button" class="alt" id="copyAll">Copy all answers as text</button>
+      <span data-lavish-copy-all-status role="status" aria-live="polite" class="sm muted"></span>
+    </div>
+  </section>
+</main>
+
+<script>
+// theme
+for (const r of document.querySelectorAll('input[name=theme]')) {
+  r.addEventListener('change', () => document.body.classList.toggle('dark', r.value === 'dark' && r.checked));
+}
+if (location.hash === '#dark') { document.body.classList.add('dark'); document.querySelector('input[name=theme][value=dark]').checked = true; }
+
+// questions
+function answerOf(form) {
+  const fd = new FormData(form);
+  return { choice: fd.get('a'), notes: (fd.get('notes') || '').trim() };
+}
+function queueForm(form) {
+  const key = form.getAttribute('data-lavish-question');
+  const title = form.querySelector('h3').textContent;
+  const { choice, notes } = answerOf(form);
+  if (!choice && !notes) return false;
+  const text = `${title} → ${choice || '(no pick)'}${notes ? ' | notes: ' + notes : ''}`;
+  if (window.lavish?.queuePrompt) {
+    window.lavish.queuePrompt(`SCR-11/SCR-12 websites mockups. ${text}`, { tag: 'choice', text, element: form, queueKey: key, data: { question: key, answer: choice || null, notes } });
+  }
+  const q = form.querySelector('.queued'); if (q) q.hidden = false;
+  return true;
+}
+for (const f of document.querySelectorAll('form.q')) {
+  f.addEventListener('submit', e => { e.preventDefault(); queueForm(f); });
+  f.addEventListener('change', () => { const q = f.querySelector('.queued'); if (q) q.hidden = true; });
+}
+document.getElementById('queueAll').addEventListener('click', () => {
+  document.querySelectorAll('form.q').forEach(queueForm);
+});
+document.getElementById('copyAll').addEventListener('click', async (e) => {
+  const out = [...document.querySelectorAll('form.q')].map(f => {
+    const { choice, notes } = answerOf(f);
+    return `${f.querySelector('h3').textContent}\n  ${choice || '(no pick)'}${notes ? '\n  notes: ' + notes : ''}`;
+  }).join('\n');
+  const status = e.target.parentElement.querySelector('[data-lavish-copy-all-status]');
+  try { await navigator.clipboard.writeText(out); status.textContent = 'Copied. Paste it into the chat.'; }
+  catch { status.textContent = 'Copy failed; select the text manually.'; }
+});
+</script>
+</body>
+</html>

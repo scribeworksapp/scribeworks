@@ -1,0 +1,1282 @@
+<!doctype html>
+<html lang="en" data-lavish-annotate="on">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ScribeWorks · SCR-5 speaker identification mockups</title>
+<style>
+*, *::before, *::after { box-sizing: border-box; }
+:where(.grid, .row, .phones, .webs, .qs, .flex) > * { min-width: 0; }
+:where(p, h1, h2, h3, li, td, th, label) { overflow-wrap: anywhere; }
+
+/* ---------- review chrome (neutral, not the product) ---------- */
+html { background: #f3f3f1; }
+body { margin: 0; font: 14px/1.5 Inter, system-ui, sans-serif; color: #1c1c1a; }
+main { max-width: 1440px; margin: 0 auto; padding: 28px 24px 120px; display: grid; gap: 44px; }
+h1 { margin: 0; font-size: 26px; font-weight: 700; letter-spacing: -0.01em; }
+h2 { margin: 0 0 4px; font-size: 19px; font-weight: 650; }
+h3 { margin: 0; font-size: 15px; font-weight: 650; }
+p { margin: 0; }
+.muted { color: #5f5f5a; } .sm { font-size: 12.5px; }
+code { font: 12px ui-monospace, SFMono-Regular, monospace; background: #e7e7e3; padding: 1px 5px; border-radius: 4px; }
+.card { background: #fff; border: 1px solid #e0e0db; border-radius: 12px; padding: 18px; }
+.lead { display: grid; gap: 10px; max-width: 900px; }
+.lead ul { margin: 0; padding-left: 18px; display: grid; gap: 3px; }
+.controls { position: sticky; top: 0; z-index: 20; background: rgba(243,243,241,.94); backdrop-filter: blur(6px); border-bottom: 1px solid #e0e0db; margin: 0 -24px; padding: 10px 24px; display: flex; gap: 18px; flex-wrap: wrap; align-items: center; }
+.seg { display: inline-flex; border: 1px solid #d4d4ce; border-radius: 9px; overflow: hidden; background: #fff; }
+.seg label { display: inline-flex; align-items: center; gap: 6px; padding: 6px 11px; font-size: 13px; cursor: pointer; border-right: 1px solid #e6e6e1; }
+.seg label:last-child { border-right: 0; }
+.seg input { position: absolute; opacity: 0; pointer-events: none; }
+.seg label:has(input:checked) { background: #1c1c1a; color: #fff; }
+.ctl { display: flex; gap: 8px; align-items: center; }
+.ctl > span { font-size: 12px; color: #5f5f5a; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
+.jump { display: flex; gap: 12px; font-size: 13px; flex-wrap: wrap; }
+.jump a { color: #3a3a36; text-decoration: none; border-bottom: 1px dotted #9a9a94; }
+.sec-hd { display: grid; gap: 4px; margin-bottom: 16px; max-width: 900px; }
+.qref { display: inline-block; font: 600 11px Inter, sans-serif; background: #1c1c1a; color: #fff; border-radius: 999px; padding: 1px 7px; margin-left: 4px; vertical-align: 1px; text-decoration: none; }
+.cap { display: grid; gap: 3px; max-width: 360px; }
+.cap h3 { font-size: 14px; }
+.cap p { font-size: 12.5px; color: #5f5f5a; }
+
+/* ---------- product tokens (design/brand/tokens.css, SCR-13) ---------- */
+.app {
+  --ground: #faf7f2; --panel: #ffffff; --edge: #e8e1d6; --edge-strong: #d6ccbe;
+  --ink: #1d1a17; --ink-dim: #2f2a26; --ink-muted: #6b635a; --ink-faint: #756d64;
+  --signal: #c8401e; --signal-ink: #ffffff; --signal-text: #b23517; --signal-soft: #fbe7df;
+  --danger: #a3123a; --danger-soft: #fbe4ea; --ok: #18794e; --ok-soft: #e3f4ea;
+  --info: #2f5d8a; --info-soft: #e4edf6; --wait: #8a6100; --wait-soft: #f8efd6;
+  font: 14px/1.45 ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  background: var(--ground); color: var(--ink-dim);
+}
+body.dark .app {
+  --ground: #151210; --panel: #1e1a17; --edge: #2f2925; --edge-strong: #3d3530;
+  --ink: #f3eee7; --ink-dim: #e2dbd2; --ink-muted: #a89f95; --ink-faint: #968d83;
+  --signal: #f0643f; --signal-ink: #1a0d08; --signal-text: #f47a58; --signal-soft: #3a211a;
+  --danger: #ff7a98; --danger-soft: #3d1a24; --ok: #4cc38a; --ok-soft: #15302a;
+  --info: #8bb8e8; --info-soft: #1b2733; --wait: #e0b24f; --wait-soft: #2f2715;
+  color-scheme: dark;
+}
+.app .lt { display: inline; } .app .dk { display: none; }
+body.dark .app .lt { display: none; } body.dark .app .dk { display: inline; }
+.app .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-variant-numeric: tabular-nums; }
+.app .num { font-variant-numeric: tabular-nums; }
+.app svg.i { width: 18px; height: 18px; flex: none; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.app svg.i.s { width: 14px; height: 14px; }
+.app svg.i.l { width: 22px; height: 22px; }
+
+/* pills */
+.pill { display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; font-weight: 600; padding: 2px 8px; border-radius: 999px; white-space: nowrap; line-height: 1.5; }
+.p-ok { background: var(--ok-soft); color: var(--ok); }
+.p-run { background: var(--info-soft); color: var(--info); }
+.p-wait { background: var(--wait-soft); color: var(--wait); }
+.p-bad { background: var(--danger-soft); color: var(--danger); }
+.p-dev { background: transparent; color: var(--ink-muted); border: 1px solid var(--edge-strong); }
+.p-rec { background: var(--signal-soft); color: var(--signal-text); }
+.src { display: inline-flex; align-items: center; gap: 5px; color: var(--ink-muted); white-space: nowrap; }
+.bar { height: 4px; border-radius: 4px; background: var(--edge); overflow: hidden; }
+.bar > i { display: block; height: 100%; background: var(--info); border-radius: 4px; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; border-radius: 10px; padding: 9px 14px; font: 600 14px/1.2 inherit; font-family: inherit; border: 1px solid transparent; white-space: nowrap; }
+.btn-p { background: var(--signal); color: var(--signal-ink); }
+.btn-g { background: transparent; color: var(--ink-muted); border-color: var(--edge-strong); }
+.btn-d { background: transparent; color: var(--danger); border-color: var(--danger); }
+.btn-sm { padding: 5px 10px; font-size: 12.5px; border-radius: 8px; }
+.lnk { color: var(--signal-text); font-weight: 600; }
+.tog { width: 38px; height: 22px; border-radius: 999px; background: var(--edge-strong); position: relative; flex: none; }
+.tog::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: var(--panel); box-shadow: 0 1px 2px rgba(0,0,0,.25); }
+.tog.on { background: var(--ok); } .tog.on::after { left: 19px; }
+
+/* ---------- phone frame ---------- */
+.phones { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 30px 22px; }
+.ph-wrap { display: grid; gap: 10px; justify-items: center; align-content: start; }
+.ph-wrap .cap { justify-self: stretch; }
+.phone { width: 340px; height: 712px; border-radius: 38px; border: 9px solid #121212; background: #121212; box-shadow: 0 10px 30px rgba(0,0,0,.14); overflow: hidden; position: relative; }
+.phone .app { height: 100%; border-radius: 29px; overflow: hidden; display: flex; flex-direction: column; }
+.sb { height: 30px; flex: none; display: flex; justify-content: space-between; align-items: center; padding: 0 22px; font-size: 12px; font-weight: 600; color: var(--ink); }
+.sb b { width: 70px; height: 18px; border-radius: 10px; background: #121212; }
+.ab { flex: none; display: flex; align-items: center; gap: 10px; padding: 6px 16px 10px; }
+.ab h1 { font-size: 22px; font-weight: 700; color: var(--ink); margin: 0; flex: 1; letter-spacing: -0.01em; }
+.ab .ico { color: var(--ink-muted); display: inline-flex; padding: 4px; }
+.ab.back h1 { font-size: 17px; font-weight: 650; }
+.body { flex: 1; overflow: hidden; padding: 0 16px 12px; display: flex; flex-direction: column; gap: 10px; }
+.tb { flex: none; display: grid; grid-template-columns: repeat(3, 1fr); border-top: 1px solid var(--edge); background: var(--panel); padding: 7px 0 16px; }
+.tb span { display: grid; justify-items: center; gap: 2px; font-size: 10.5px; color: var(--ink-faint); font-weight: 600; }
+.tb span.on { color: var(--ink); }
+.chips { display: flex; gap: 6px; overflow: hidden; flex: none; }
+.chip { font-size: 12.5px; font-weight: 600; padding: 5px 11px; border-radius: 999px; border: 1px solid var(--edge-strong); color: var(--ink-muted); white-space: nowrap; display: inline-flex; gap: 5px; align-items: center; }
+.chip.on { background: var(--ink); color: var(--ground); border-color: var(--ink); }
+.chip i { font-style: normal; opacity: .7; font-weight: 500; }
+.dev { flex: none; background: var(--panel); border: 1px solid var(--edge); border-radius: 12px; padding: 10px 12px; display: grid; grid-template-columns: auto minmax(0,1fr) auto; gap: 4px 10px; align-items: center; }
+.dev .di { width: 34px; height: 34px; border-radius: 9px; background: var(--ground); border: 1px solid var(--edge); display: grid; place-items: center; color: var(--ink-muted); grid-row: span 2; }
+.dev b { color: var(--ink); font-size: 13.5px; }
+.dev .sm2 { font-size: 12px; color: var(--ink-muted); }
+.dev .bar { grid-column: 2 / 4; }
+.list { background: var(--panel); border: 1px solid var(--edge); border-radius: 12px; overflow: hidden; flex: none; }
+.row { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 3px 10px; padding: 9px 12px; border-top: 1px solid var(--edge); align-items: center; }
+.row:first-child { border-top: 0; }
+.row .t { color: var(--ink); font-weight: 600; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.row .m { font-size: 12px; color: var(--ink-muted); display: flex; gap: 6px; align-items: center; white-space: nowrap; overflow: hidden; }
+.row .m .dotsep::before { content: "·"; margin-right: 6px; }
+.row .bar { grid-column: 1 / 3; margin-top: 2px; }
+.row.sel { background: var(--signal-soft); }
+.fab { position: absolute; right: 18px; bottom: 78px; display: flex; gap: 10px; align-items: center; }
+.fab .rec { width: 62px; height: 62px; border-radius: 50%; background: var(--signal); color: var(--signal-ink); display: grid; place-items: center; box-shadow: 0 6px 16px rgba(200,64,30,.35); }
+.fab .rec span { width: 20px; height: 20px; border-radius: 50%; background: var(--signal-ink); }
+.fab .imp { height: 42px; border-radius: 21px; padding: 0 14px; background: var(--panel); border: 1px solid var(--edge-strong); color: var(--ink-dim); display: inline-flex; align-items: center; gap: 6px; font-weight: 600; font-size: 13px; box-shadow: 0 3px 10px rgba(0,0,0,.08); }
+.grp { font-size: 11.5px; font-weight: 700; color: var(--ink-faint); text-transform: uppercase; letter-spacing: .05em; margin: 4px 2px -4px; flex: none; }
+.set { background: var(--panel); border: 1px solid var(--edge); border-radius: 12px; overflow: hidden; flex: none; }
+.set > div { display: grid; grid-template-columns: auto minmax(0,1fr) auto; gap: 1px 12px; align-items: center; padding: 10px 12px; border-top: 1px solid var(--edge); }
+.set > div:first-child { border-top: 0; }
+.set .k { color: var(--ink); font-weight: 600; font-size: 14px; }
+.set .v { font-size: 12px; color: var(--ink-muted); grid-column: 2; }
+.set .ic { color: var(--ink-muted); grid-row: span 2; display: inline-flex; }
+.set .r { grid-row: span 2; grid-column: 3; color: var(--ink-faint); display: inline-flex; align-items: center; gap: 4px; font-size: 13px; }
+.set > div.noic { grid-template-columns: minmax(0,1fr) auto; }
+.set > div.noic .v { grid-column: 1; }
+.set > div.noic .r { grid-column: 2; }
+.set > div.off { opacity: .55; }
+.note { font-size: 12px; color: var(--ink-muted); padding: 0 2px; flex: none; }
+.warn { flex: none; border-radius: 12px; padding: 10px 12px; background: var(--danger-soft); color: var(--danger); font-size: 12.5px; display: grid; grid-template-columns: auto minmax(0,1fr); gap: 2px 8px; }
+.warn b { font-size: 13px; }
+.okbox { flex: none; border-radius: 12px; padding: 10px 12px; background: var(--ok-soft); color: var(--ok); font-size: 12.5px; display: grid; grid-template-columns: auto minmax(0,1fr); gap: 2px 8px; }
+.okbox b { font-size: 13px; }
+.steps { display: grid; gap: 0; flex: none; }
+.step { display: grid; grid-template-columns: 26px minmax(0,1fr); gap: 2px 10px; padding-bottom: 12px; position: relative; }
+.step .n { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 700; border: 1.5px solid var(--edge-strong); color: var(--ink-muted); background: var(--ground); position: relative; z-index: 1; }
+.step.done .n { background: var(--ok); border-color: var(--ok); color: var(--panel); }
+.step.cur .n { border-color: var(--ink); color: var(--ink); }
+.step::before { content: ""; position: absolute; left: 12px; top: 24px; bottom: 0; border-left: 1.5px solid var(--edge-strong); }
+.step:last-child::before { display: none; }
+.step .h { color: var(--ink); font-weight: 650; font-size: 14px; padding-top: 2px; }
+.step .d { grid-column: 2; font-size: 12.5px; color: var(--ink-muted); display: grid; gap: 8px; }
+.field { background: var(--panel); border: 1px solid var(--edge-strong); border-radius: 10px; padding: 10px 12px; color: var(--ink); font-size: 14px; display: flex; gap: 8px; align-items: center; }
+.field.ph { color: var(--ink-faint); }
+.label { font-size: 12px; font-weight: 600; color: var(--ink-muted); margin-bottom: -4px; }
+
+/* recording screen */
+.recbody { flex: 1; display: grid; grid-template-rows: auto auto 1fr auto auto; gap: 14px; padding: 6px 20px 22px; text-align: center; }
+.recstate { display: inline-flex; gap: 7px; align-items: center; justify-content: center; color: var(--signal-text); font-weight: 700; font-size: 13px; text-transform: uppercase; letter-spacing: .06em; }
+.recstate i { width: 10px; height: 10px; border-radius: 50%; background: var(--signal); animation: blink 1.2s infinite; }
+@keyframes blink { 50% { opacity: .25; } }
+.timer { font-size: 54px; font-weight: 300; color: var(--ink); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.wave { align-self: center; }
+.recctl { display: flex; justify-content: center; align-items: center; gap: 34px; }
+.recctl .stop { width: 76px; height: 76px; border-radius: 50%; background: var(--signal); display: grid; place-items: center; }
+.recctl .stop span { width: 26px; height: 26px; border-radius: 6px; background: var(--signal-ink); }
+.recctl .side { width: 52px; height: 52px; border-radius: 50%; border: 1px solid var(--edge-strong); display: grid; place-items: center; color: var(--ink-muted); }
+.recctl small { display: block; font-size: 11px; color: var(--ink-muted); margin-top: 4px; }
+
+/* phone detail */
+.player { flex: none; background: var(--panel); border: 1px solid var(--edge); border-radius: 12px; padding: 10px 12px; display: grid; grid-template-columns: auto minmax(0,1fr); gap: 4px 12px; align-items: center; }
+.player .pb { width: 38px; height: 38px; border-radius: 50%; background: var(--ink); color: var(--ground); display: grid; place-items: center; grid-row: span 2; }
+.scrub { height: 4px; border-radius: 4px; background: var(--edge); position: relative; }
+.scrub i { position: absolute; left: 0; top: 0; bottom: 0; width: 28%; background: var(--ink); border-radius: 4px; }
+.scrub b { position: absolute; left: 28%; top: 50%; width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 50%; background: var(--ink); }
+.ptime { display: flex; justify-content: space-between; font-size: 11.5px; color: var(--ink-muted); font-variant-numeric: tabular-nums; }
+.tx { flex: 1; overflow: hidden; display: grid; align-content: start; gap: 1px; }
+.seg-l { display: grid; grid-template-columns: 52px minmax(0,1fr); gap: 8px; padding: 6px 8px; border-radius: 8px; font-size: 14px; color: var(--ink-dim); }
+.seg-l .ts { font-size: 11.5px; color: var(--ink-faint); padding-top: 2px; font-family: ui-monospace, SFMono-Regular, monospace; }
+.seg-l.cur { background: var(--signal-soft); color: var(--ink); }
+.seg-l.cur .ts { color: var(--signal-text); font-weight: 600; }
+
+/* ---------- web frame ---------- */
+.webs { display: grid; gap: 34px; }
+.web-wrap { display: grid; gap: 10px; }
+.browser { border-radius: 12px; overflow: hidden; border: 1px solid #cfcfc9; box-shadow: 0 10px 30px rgba(0,0,0,.10); background: #e9e9e5; }
+.bchrome { display: flex; align-items: center; gap: 12px; padding: 8px 12px; background: #e9e9e5; border-bottom: 1px solid #d6d6d0; }
+.bchrome .dots { display: flex; gap: 6px; } .bchrome .dots i { width: 11px; height: 11px; border-radius: 50%; background: #c9c9c3; display: block; }
+.bchrome .url { flex: 1; max-width: 560px; background: #fff; border-radius: 7px; padding: 4px 12px; font-size: 12px; color: #5f5f5a; font-family: ui-monospace, monospace; }
+body.dark .browser, body.dark .bchrome { background: #2a2a28; border-color: #3a3a37; }
+body.dark .bchrome .url { background: #1b1b1a; color: #a8a8a2; }
+.browser .app { height: 760px; overflow: hidden; display: flex; flex-direction: column; }
+.browser .app.short { height: 600px; }
+.wh { flex: none; border-bottom: 1px solid var(--edge); background: var(--panel); }
+.wh .in { max-width: 1240px; margin: 0 auto; display: flex; align-items: center; gap: 26px; padding: 10px 24px; }
+.wh img { height: 24px; width: auto; }
+.wh nav { display: flex; gap: 4px; flex: 1; }
+.wh nav span { font-size: 13.5px; font-weight: 600; color: var(--ink-muted); padding: 6px 10px; border-radius: 8px; }
+.wh nav span.on { color: var(--ink); background: var(--ground); }
+.wh .who { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--ink-muted); }
+.av { width: 28px; height: 28px; border-radius: 50%; background: var(--signal-soft); color: var(--signal-text); display: grid; place-items: center; font-size: 12px; font-weight: 700; }
+.wm { flex: 1; overflow: hidden; }
+.wm .in { max-width: 1240px; margin: 0 auto; padding: 22px 24px; display: grid; gap: 14px; }
+.ptitle { display: flex; align-items: baseline; gap: 12px; }
+.ptitle h2 { font-size: 24px; font-weight: 700; color: var(--ink); margin: 0; letter-spacing: -0.01em; }
+.ptitle span { color: var(--ink-faint); font-size: 13px; }
+.toolbar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.search { display: flex; align-items: center; gap: 8px; background: var(--panel); border: 1px solid var(--edge-strong); border-radius: 9px; padding: 6px 10px; width: 300px; color: var(--ink-faint); font-size: 13.5px; }
+.wseg { display: inline-flex; border: 1px solid var(--edge-strong); border-radius: 9px; overflow: hidden; background: var(--panel); }
+.wseg span { font-size: 12.5px; font-weight: 600; padding: 6px 11px; color: var(--ink-muted); border-right: 1px solid var(--edge); display: inline-flex; gap: 6px; align-items: center; white-space: nowrap; }
+.wseg span:last-child { border-right: 0; }
+.wseg span.on { background: var(--ink); color: var(--ground); }
+.wseg span i { font-style: normal; opacity: .65; font-weight: 500; }
+.tbl { background: var(--panel); border: 1px solid var(--edge); border-radius: 10px; overflow: hidden; }
+.tbl table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.tbl th { text-align: left; font-size: 11.5px; font-weight: 600; color: var(--ink-faint); text-transform: uppercase; letter-spacing: .04em; padding: 8px 12px; border-bottom: 1px solid var(--edge); background: var(--ground); white-space: nowrap; }
+.tbl td { padding: 0 12px; height: 34px; border-top: 1px solid var(--edge); color: var(--ink-dim); white-space: nowrap; }
+.tbl tr:first-child td { border-top: 0; }
+.tbl td.tt { color: var(--ink); font-weight: 600; max-width: 420px; overflow: hidden; text-overflow: ellipsis; }
+.tbl td.tt.def { color: var(--ink-muted); font-weight: 500; font-style: italic; }
+.tbl td.r, .tbl th.r { text-align: right; }
+.tbl tr.hover td { background: var(--ground); }
+.tbl td .mono { font-size: 12.5px; }
+.tfoot { display: flex; justify-content: space-between; font-size: 12.5px; color: var(--ink-faint); }
+
+/* web recording page */
+.crumb { font-size: 13px; color: var(--ink-muted); display: flex; gap: 6px; align-items: center; }
+.crumb .lnk { font-weight: 600; }
+.rhead { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 6px 20px; align-items: start; }
+.rhead h2 { font-size: 24px; font-weight: 700; color: var(--ink); margin: 0; letter-spacing: -0.01em; display: flex; gap: 8px; align-items: center; }
+.rhead h2 svg { color: var(--ink-faint); }
+.rmeta { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; font-size: 13px; color: var(--ink-muted); }
+.ractions { display: flex; gap: 8px; grid-row: span 2; }
+.wplayer { position: relative; background: var(--panel); border: 1px solid var(--edge); border-radius: 12px; padding: 10px 14px; display: grid; grid-template-columns: auto auto minmax(0,1fr) auto auto; gap: 14px; align-items: center; }
+.wplayer .pb { width: 38px; height: 38px; border-radius: 50%; background: var(--ink); color: var(--ground); display: grid; place-items: center; }
+.wplayer .skip { color: var(--ink-muted); display: inline-flex; }
+.wplayer .tm { font-size: 12.5px; color: var(--ink-muted); font-variant-numeric: tabular-nums; font-family: ui-monospace, monospace; }
+.wplayer .spd { font-size: 12px; font-weight: 700; color: var(--ink-muted); border: 1px solid var(--edge-strong); border-radius: 6px; padding: 2px 7px; }
+.wform { display: block; width: 100%; height: 40px; }
+.rgrid { display: grid; grid-template-columns: minmax(0,1fr) 290px; gap: 18px; align-items: start; }
+.wtx { background: var(--panel); border: 1px solid var(--edge); border-radius: 12px; padding: 8px; display: grid; gap: 1px; }
+.wtx .tsrch { display: flex; justify-content: space-between; align-items: center; padding: 4px 8px 8px; border-bottom: 1px solid var(--edge); margin-bottom: 4px; font-size: 12.5px; color: var(--ink-faint); }
+.wtx .tsrch .search { width: 240px; padding: 4px 9px; font-size: 12.5px; }
+.wseg-l { display: grid; grid-template-columns: 76px minmax(0,1fr); gap: 10px; padding: 6px 10px; border-radius: 8px; font-size: 14.5px; line-height: 1.55; color: var(--ink-dim); cursor: pointer; }
+.wseg-l:hover { background: var(--ground); }
+.wseg-l .ts { font-size: 12px; color: var(--ink-faint); padding-top: 3px; font-family: ui-monospace, SFMono-Regular, monospace; }
+.wseg-l:hover .ts { color: var(--signal-text); text-decoration: underline; }
+.wseg-l.cur { background: var(--signal-soft); color: var(--ink); }
+.wseg-l.cur .ts { color: var(--signal-text); font-weight: 600; }
+.side { display: grid; gap: 12px; }
+.dl { background: var(--panel); border: 1px solid var(--edge); border-radius: 12px; padding: 12px 14px; display: grid; gap: 7px; }
+.dl h4 { margin: 0 0 2px; font-size: 11.5px; text-transform: uppercase; letter-spacing: .05em; color: var(--ink-faint); font-weight: 700; }
+.dl div { display: grid; grid-template-columns: 96px minmax(0,1fr); gap: 8px; font-size: 12.5px; }
+.dl div span:first-child { color: var(--ink-faint); }
+.dl div span:last-child { color: var(--ink-dim); }
+.dl .mono { font-size: 12px; }
+
+/* web sign-in / empty */
+.center { flex: 1; display: grid; place-items: center; padding: 24px; }
+.signin { width: 380px; background: var(--panel); border: 1px solid var(--edge); border-radius: 16px; padding: 30px 28px; display: grid; gap: 16px; justify-items: center; text-align: center; }
+.signin img.lock { height: 30px; width: auto; }
+.signin p { color: var(--ink-muted); font-size: 13.5px; }
+.signin .btn { width: 100%; padding: 11px 14px; }
+.gdot { width: 18px; height: 18px; border-radius: 50%; background: conic-gradient(#ea4335 0 25%, #fbbc05 0 50%, #34a853 0 75%, #4285f4 0); display: inline-block; }
+.empty { width: 640px; display: grid; grid-template-columns: minmax(0,1fr) 170px; gap: 26px; background: var(--panel); border: 1px solid var(--edge); border-radius: 16px; padding: 28px; }
+.empty h3 { color: var(--ink); font-size: 19px; margin: 0 0 6px; }
+.empty ol { margin: 10px 0 0; padding-left: 20px; display: grid; gap: 7px; color: var(--ink-dim); font-size: 13.5px; }
+.qr { width: 170px; height: 170px; border-radius: 10px; border: 1px solid var(--edge); background: #fff; padding: 10px; }
+.storebtns { display: flex; gap: 8px; margin-top: 14px; }
+
+/* web settings */
+.sgrid { display: grid; grid-template-columns: 200px minmax(0,1fr); gap: 24px; }
+.snav { display: grid; gap: 2px; align-content: start; }
+.snav span { font-size: 13.5px; font-weight: 600; color: var(--ink-muted); padding: 7px 10px; border-radius: 8px; }
+.snav span.on { color: var(--ink); background: var(--panel); border: 1px solid var(--edge); }
+.spanel { background: var(--panel); border: 1px solid var(--edge); border-radius: 12px; padding: 16px 18px; display: grid; gap: 10px; }
+.spanel h3 { color: var(--ink); font-size: 15px; margin: 0; }
+.spanel p { font-size: 13px; color: var(--ink-muted); }
+
+/* ---------- pipeline diagram + states ---------- */
+.diag { background: #fff; border: 1px solid #e0e0db; border-radius: 12px; padding: 18px; }
+.diag svg { width: 100%; height: auto; display: block; }
+body.dark .diag { background: #151210; border-color: #2f2925; }
+.states { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 10px; }
+.st { background: var(--panel); border: 1px solid var(--edge); border-radius: 10px; padding: 10px 12px; display: grid; gap: 4px; font-size: 12.5px; color: var(--ink-muted); }
+.stage { border-radius: 12px; padding: 16px; background: var(--ground); }
+
+/* ---------- questions ---------- */
+.qs { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 430px), 1fr)); gap: 14px; }
+.q { display: grid; gap: 10px; align-content: start; }
+.q .opt { display: grid; grid-template-columns: auto minmax(0,1fr); gap: 2px 9px; padding: 8px 10px; border: 1px solid #e3e3de; border-radius: 9px; cursor: pointer; font-size: 13.5px; }
+.q .opt:has(input:checked) { border-color: #1c1c1a; background: #f7f7f4; }
+.q .opt small { grid-column: 2; color: #5f5f5a; font-size: 12px; }
+.q .rec { font: 600 10.5px Inter, sans-serif; background: #e3f4ea; color: #18794e; padding: 1px 7px; border-radius: 999px; margin-left: 6px; }
+.q textarea { font: 13px Inter, sans-serif; border: 1px solid #d4d4ce; border-radius: 8px; padding: 7px 9px; min-height: 40px; resize: vertical; width: 100%; }
+.q button, .sendall button { justify-self: start; font: 600 13px Inter, sans-serif; border: 1px solid #1c1c1a; background: #1c1c1a; color: #fff; border-radius: 8px; padding: 7px 14px; cursor: pointer; }
+.q .queued { font-size: 12px; color: #18794e; font-weight: 600; }
+.q .ctxl { font-size: 12.5px; color: #5f5f5a; }
+.sendall { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+.sendall button.alt { background: #fff; color: #1c1c1a; }
+.dtab th { text-align: left; font-size: 11.5px; text-transform: uppercase; letter-spacing: .04em; color: #5f5f5a; padding: 9px 14px; background: #f7f7f4; border-bottom: 1px solid #e0e0db; }
+.dtab td { padding: 9px 14px; border-top: 1px solid #eeeeea; vertical-align: top; }
+
+/* ---------- SCR-5 speakers (new) ---------- */
+/* Speaker tints: neutral hues that avoid signal, danger, ok, info and wait.
+   Initials on tint pass 6:1+ in both themes; the ring uses the text colour so the shape passes 3:1. */
+.app {
+  --s1-bg: #d9eeec; --s1-fg: #1d5e5a;  /* teal */
+  --s2-bg: #ebe4f6; --s2-fg: #5b3f8f;  /* violet */
+  --s3-bg: #e9eed6; --s3-fg: #4f5c17;  /* olive */
+  --s4-bg: #f1e6d8; --s4-fg: #6a4824;  /* sand */
+  --s5-bg: #e3e7ee; --s5-fg: #3b4a60;  /* slate */
+  --s6-bg: #f4e2ee; --s6-fg: #7a2d63;  /* plum */
+  --s0-bg: #ebe8e3; --s0-fg: #57514a;  /* grey: 7th speaker onwards, unknown */
+}
+body.dark .app {
+  --s1-bg: #163331; --s1-fg: #86d3cb;
+  --s2-bg: #2a2340; --s2-fg: #c5b1f2;
+  --s3-bg: #272c15; --s3-fg: #c3d083;
+  --s4-bg: #33281c; --s4-fg: #dcbd93;
+  --s5-bg: #212833; --s5-fg: #b3c0d3;
+  --s6-bg: #36202f; --s6-fg: #eaa7d2;
+  --s0-bg: #2b2724; --s0-fg: #c9c1b7;
+}
+.k1 { --sb: var(--s1-bg); --sf: var(--s1-fg); } .k2 { --sb: var(--s2-bg); --sf: var(--s2-fg); }
+.k3 { --sb: var(--s3-bg); --sf: var(--s3-fg); } .k4 { --sb: var(--s4-bg); --sf: var(--s4-fg); }
+.k5 { --sb: var(--s5-bg); --sf: var(--s5-fg); } .k6 { --sb: var(--s6-bg); --sf: var(--s6-fg); }
+.k0 { --sb: var(--s0-bg); --sf: var(--s0-fg); }
+.sav { width: 24px; height: 24px; border-radius: 50%; background: var(--sb); color: var(--sf); box-shadow: inset 0 0 0 1.5px var(--sf); display: inline-grid; place-items: center; font-size: 10px; font-weight: 700; flex: none; letter-spacing: -.02em; }
+.sav.s { width: 18px; height: 18px; font-size: 8.5px; box-shadow: inset 0 0 0 1.2px var(--sf); }
+.sav.l { width: 32px; height: 32px; font-size: 12px; }
+.sname { color: var(--ink); font-weight: 650; }
+.sname.un { font-style: italic; color: var(--ink-muted); font-weight: 600; }
+
+/* web transcript grouped into turns */
+.turn { display: grid; gap: 0; padding-top: 6px; }
+.turn + .turn { border-top: 1px solid var(--edge); margin-top: 4px; }
+.turn-h { display: grid; grid-template-columns: 76px minmax(0,1fr); gap: 10px; padding: 4px 10px 0; align-items: center; }
+.turn-h .who2 { display: flex; gap: 8px; align-items: center; min-width: 0; font-size: 13.5px; flex-wrap: wrap; }
+.turn-h .who2 .mono { font-size: 11.5px; color: var(--ink-faint); }
+.turn-h .hint { font-size: 12px; color: var(--ink-muted); }
+.turn .wseg-l { padding-top: 3px; padding-bottom: 3px; }
+.wseg-l.selx { background: var(--edge); color: var(--ink); }
+.wseg-l .ck { display: inline-flex; align-items: center; gap: 6px; }
+.cbx { width: 14px; height: 14px; border-radius: 4px; border: 1.5px solid var(--edge-strong); background: var(--panel); display: inline-grid; place-items: center; flex: none; }
+.cbx.on { background: var(--ink); border-color: var(--ink); color: var(--ground); }
+.cbx.on svg { width: 10px; height: 10px; stroke-width: 3; }
+
+/* speaker timeline lanes under the waveform */
+.lanes { grid-column: 1 / -1; display: grid; gap: 3px; border-top: 1px solid var(--edge); padding-top: 8px; }
+.lane { display: grid; grid-template-columns: 132px minmax(0,1fr); gap: 10px; align-items: center; font-size: 11.5px; color: var(--ink-muted); }
+.lane > span { display: flex; gap: 6px; align-items: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lane svg { width: 100%; height: 9px; display: block; }
+
+/* speaker side panel */
+.spk { background: var(--panel); border: 1px solid var(--edge); border-radius: 12px; padding: 12px 14px; display: grid; gap: 4px; }
+.spk h4 { margin: 0 0 4px; font-size: 11.5px; text-transform: uppercase; letter-spacing: .05em; color: var(--ink-faint); font-weight: 700; display: flex; justify-content: space-between; align-items: center; }
+.spk h4 .lnk { text-transform: none; letter-spacing: 0; font-size: 12px; }
+.srow { display: grid; grid-template-columns: 24px minmax(0,1fr) auto; gap: 2px 9px; align-items: center; padding: 5px 6px; margin: 0 -6px; border-radius: 8px; font-size: 13px; }
+.srow .sav { grid-row: span 2; }
+.srow .tt2 { display: flex; gap: 6px; align-items: center; min-width: 0; white-space: nowrap; overflow: hidden; }
+.srow .tt2 .sname { overflow: hidden; text-overflow: ellipsis; }
+.srow .tm2 { font-family: ui-monospace, SFMono-Regular, monospace; font-size: 12px; color: var(--ink-muted); text-align: right; }
+.srow .sbar { grid-column: 2 / 4; height: 4px; border-radius: 4px; background: var(--edge); overflow: hidden; }
+.srow .sbar i { display: block; height: 100%; background: var(--sf); border-radius: 4px; }
+.srow .sub { grid-column: 2 / 4; font-size: 11.5px; color: var(--ink-muted); display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.srow.hov { background: var(--ground); }
+.srow .acts { display: inline-flex; gap: 2px; color: var(--ink-muted); }
+.srow .acts span { display: inline-flex; padding: 2px; border-radius: 5px; }
+.p-m { background: transparent; color: var(--ink-muted); border: 1px solid var(--edge-strong); font-weight: 600; }
+.spk .foot { font-size: 11.5px; color: var(--ink-faint); border-top: 1px solid var(--edge); padding-top: 7px; margin-top: 4px; }
+
+/* popovers, menus, dialogs */
+.pop { position: absolute; z-index: 5; width: 372px; background: var(--panel); border: 1px solid var(--edge-strong); border-radius: 12px; box-shadow: 0 14px 36px rgba(0,0,0,.20); padding: 14px; display: grid; gap: 10px; font-size: 13px; }
+body.dark .pop, body.dark .menu, body.dark .dlg { box-shadow: 0 14px 36px rgba(0,0,0,.55); }
+.pop h5, .dlg h5 { margin: 0; font-size: 15px; color: var(--ink); font-weight: 700; display: flex; gap: 8px; align-items: center; }
+.pop .lbl, .dlg .lbl { font-size: 11px; font-weight: 700; color: var(--ink-faint); text-transform: uppercase; letter-spacing: .05em; }
+.clip { display: grid; grid-template-columns: auto minmax(0,1fr) auto; gap: 10px; align-items: center; background: var(--ground); border: 1px solid var(--edge); border-radius: 10px; padding: 7px 10px; }
+.clip .pb2 { width: 28px; height: 28px; border-radius: 50%; background: var(--ink); color: var(--ground); display: grid; place-items: center; }
+.clip .pb2 svg { width: 13px; height: 13px; }
+.clip .cm { font-size: 12px; color: var(--ink-muted); display: grid; gap: 3px; min-width: 0; }
+.clip .cm q { color: var(--ink-dim); font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; quotes: "“" "”"; }
+.clip .nav2 { display: flex; gap: 2px; color: var(--ink-muted); font-size: 11.5px; align-items: center; white-space: nowrap; }
+.sugs { display: grid; border: 1px solid var(--edge); border-radius: 10px; overflow: hidden; }
+.sug { display: grid; grid-template-columns: 24px minmax(0,1fr) auto; gap: 1px 9px; align-items: center; padding: 7px 10px; border-top: 1px solid var(--edge); }
+.sug:first-child { border-top: 0; }
+.sug .sav { grid-row: span 2; }
+.sug .meta { grid-column: 2; font-size: 11.5px; color: var(--ink-muted); }
+.sug .conf { grid-row: span 2; display: grid; justify-items: end; gap: 3px; font-size: 11.5px; color: var(--ink-muted); }
+.sug .conf b { font-family: ui-monospace, SFMono-Regular, monospace; color: var(--ink); font-size: 12.5px; }
+.sug .conf .cbar { width: 54px; height: 4px; border-radius: 4px; background: var(--edge); overflow: hidden; }
+.sug .conf .cbar i { display: block; height: 100%; background: var(--ink-muted); }
+.sug.on { background: var(--signal-soft); }
+.sug.dim .sname { color: var(--ink-muted); }
+.chk { display: grid; grid-template-columns: auto minmax(0,1fr); gap: 1px 8px; align-items: start; font-size: 13px; color: var(--ink-dim); }
+.chk .cbx { margin-top: 2px; }
+.chk small { grid-column: 2; font-size: 11.5px; color: var(--ink-muted); }
+.acts2 { display: flex; gap: 8px; justify-content: flex-end; align-items: center; }
+.acts2 .grow { flex: 1; font-size: 12px; color: var(--ink-muted); }
+.menu { position: absolute; z-index: 6; min-width: 230px; background: var(--panel); border: 1px solid var(--edge-strong); border-radius: 10px; box-shadow: 0 12px 30px rgba(0,0,0,.18); padding: 5px; display: grid; font-size: 13px; }
+.menu > span { display: flex; gap: 9px; align-items: center; padding: 6px 9px; border-radius: 7px; color: var(--ink-dim); white-space: nowrap; }
+.menu > span.on { background: var(--ground); color: var(--ink); }
+.menu > span .kb { margin-left: auto; font-size: 11.5px; color: var(--ink-faint); font-family: ui-monospace, monospace; }
+.menu > hr { border: 0; border-top: 1px solid var(--edge); margin: 4px 2px; }
+.menu .mh { font-size: 11px; font-weight: 700; color: var(--ink-faint); text-transform: uppercase; letter-spacing: .05em; padding: 6px 9px 3px; }
+.selbar { position: absolute; z-index: 4; left: 50%; transform: translateX(-50%); bottom: 14px; display: flex; gap: 12px; align-items: center; background: var(--ink); color: var(--ground); border-radius: 12px; padding: 8px 10px 8px 14px; font-size: 13px; box-shadow: 0 10px 26px rgba(0,0,0,.22); white-space: nowrap; }
+.selbar .mono { font-size: 12px; opacity: .8; }
+.selbar .sb2 { display: inline-flex; gap: 6px; align-items: center; border: 1px solid color-mix(in srgb, var(--ground) 35%, transparent); border-radius: 8px; padding: 5px 10px; font-weight: 600; font-size: 12.5px; }
+.selbar .sb2.on { background: var(--ground); color: var(--ink); }
+.scrim { position: absolute; inset: 0; background: rgba(20,16,14,.42); z-index: 3; }
+body.dark .scrim { background: rgba(0,0,0,.6); }
+.dlg { position: absolute; z-index: 4; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 470px; background: var(--panel); border: 1px solid var(--edge-strong); border-radius: 14px; padding: 18px; display: grid; gap: 12px; box-shadow: 0 18px 44px rgba(0,0,0,.25); font-size: 13px; }
+.dlg p { color: var(--ink-muted); font-size: 13px; }
+.pick { display: grid; border: 1px solid var(--edge); border-radius: 10px; overflow: hidden; }
+.pick > div { display: grid; grid-template-columns: 16px 24px minmax(0,1fr) auto; gap: 10px; align-items: center; padding: 7px 10px; border-top: 1px solid var(--edge); font-size: 13px; }
+.pick > div:first-child { border-top: 0; }
+.pick > div.on { background: var(--signal-soft); }
+.pick .rad { width: 14px; height: 14px; border-radius: 50%; border: 1.5px solid var(--edge-strong); }
+.pick .on .rad { border: 4.5px solid var(--ink); }
+.pick .mono { font-size: 12px; color: var(--ink-muted); }
+.pick > div.off { opacity: .5; }
+.preview { background: var(--ground); border: 1px solid var(--edge); border-radius: 10px; padding: 9px 12px; font-size: 12.5px; color: var(--ink-dim); display: grid; gap: 3px; }
+.ghost-l { height: 10px; border-radius: 5px; background: var(--edge); }
+.caret { display: inline-block; width: 2px; height: 1.15em; background: var(--ink); vertical-align: -3px; margin: 0 1px; animation: blink 1s steps(1) infinite; }
+.split-mark { border-bottom: 2px dotted var(--ink-muted); }
+
+/* settings: voice profiles */
+.consent { border: 1px solid var(--edge-strong); border-radius: 10px; padding: 10px 12px; display: grid; grid-template-columns: auto minmax(0,1fr); gap: 3px 10px; font-size: 12.5px; color: var(--ink-dim); background: var(--ground); }
+.consent b { color: var(--ink); font-size: 13px; }
+.consent ul { margin: 2px 0 0; padding-left: 16px; display: grid; gap: 2px; color: var(--ink-muted); grid-column: 2; }
+.swrow { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 2px 14px; align-items: center; }
+.swrow b { color: var(--ink); font-size: 14px; }
+.swrow span.v2 { font-size: 12.5px; color: var(--ink-muted); }
+.swrow .tog { grid-row: span 2; grid-column: 2; }
+
+/* summary hand-off (SCR-3 owns the summary itself) */
+.ai { display: grid; grid-template-columns: 16px minmax(0,1fr) auto; gap: 4px 10px; align-items: center; padding: 0 12px; min-height: 40px; border-top: 1px solid var(--edge); font-size: 13.5px; color: var(--ink-dim); }
+.ai:first-child { border-top: 0; }
+.owner { display: inline-flex; gap: 6px; align-items: center; border: 1px solid var(--edge-strong); border-radius: 999px; padding: 2px 9px 2px 3px; font-size: 12px; font-weight: 600; color: var(--ink); white-space: nowrap; }
+.owner.un { color: var(--ink-muted); font-style: italic; }
+
+/* phone additions */
+.pturn { display: grid; gap: 0; }
+.pturn + .pturn { border-top: 1px solid var(--edge); padding-top: 5px; margin-top: 3px; }
+.pturn-h { display: flex; gap: 7px; align-items: center; padding: 2px 8px 0; font-size: 13px; }
+.pturn-h .mono { font-size: 11px; color: var(--ink-faint); margin-left: auto; }
+.pturn .seg-l { padding-top: 3px; padding-bottom: 3px; }
+.pspk { flex: none; display: flex; gap: 6px; overflow: hidden; }
+.pspk .chip { padding: 3px 9px 3px 3px; gap: 6px; color: var(--ink); }
+.pspk .chip .mono { font-size: 11px; color: var(--ink-muted); }
+.sheet { position: absolute; left: 0; right: 0; bottom: 0; z-index: 4; background: var(--panel); border-top: 1px solid var(--edge); border-radius: 18px 18px 0 0; padding: 10px 16px 24px; display: grid; gap: 11px; box-shadow: 0 -8px 30px rgba(0,0,0,.16); }
+.sheet .grab { justify-self: center; width: 40px; height: 5px; border-radius: 3px; background: var(--edge-strong); }
+.notice { flex: none; border-radius: 12px; padding: 10px 12px; background: var(--wait-soft); color: var(--ink-dim); font-size: 12.5px; display: grid; grid-template-columns: auto minmax(0,1fr); gap: 3px 9px; }
+.notice > svg { color: var(--wait); }
+.notice b { color: var(--ink); font-size: 13px; }
+.notice .btn { grid-column: 2; justify-self: start; margin-top: 4px; }
+
+/* states grid with mini panels */
+.st .spk { margin-top: 6px; }
+.st .mini { font-size: 12px; color: var(--ink-muted); }
+.st .row2 { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; align-items: center; font-size: 12.5px; }
+.legend > span { display: inline-flex; gap: 6px; align-items: center; }
+.states .st { align-content: start; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></symbol>
+    <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M10 13v4M14 12v5M12 11v7"/></symbol>
+    <symbol id="i-share" viewBox="0 0 24 24"><path d="M12 15V3M8 7l4-4 4 4"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></symbol>
+    <symbol id="i-bt" viewBox="0 0 24 24"><path d="m7 7 10 10-5 4V3l5 4L7 17"/></symbol>
+    <symbol id="i-rec" viewBox="0 0 24 24"><rect x="6" y="2.5" width="12" height="19" rx="3"/><circle cx="12" cy="8" r="1.6"/><path d="M9.5 14h5M9.5 17h5"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+    <symbol id="i-chev" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+    <symbol id="i-back" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke-width="3"/></symbol>
+    <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.4" fill="currentColor"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/><circle cx="19" cy="12" r="1.4" fill="currentColor"/></symbol>
+    <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.6 1.6 0 0 0-1-1.5 1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.6 1.6 0 0 0 1.5-1 1.6 1.6 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3H9a1.6 1.6 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8V9a1.6 1.6 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1z"/></symbol>
+    <symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01" stroke-width="2.2"/></symbol>
+    <symbol id="i-plug" viewBox="0 0 24 24"><path d="M9 2v6M15 2v6M6 8h12v3a6 6 0 0 1-12 0zM12 17v5"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3 2 20h20z"/><path d="M12 10v4M12 17h.01"/></symbol>
+    <symbol id="i-cloud" viewBox="0 0 24 24"><path d="M7 18a4.5 4.5 0 0 1-.6-9A6 6 0 0 1 18 9.5a4 4 0 0 1-.5 8.5z"/></symbol>
+    <symbol id="i-dl" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></symbol>
+    <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/></symbol>
+    <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 6.5A1.5 1.5 0 0 1 4.5 5H9l2 2h8.5A1.5 1.5 0 0 1 21 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z"/></symbol>
+    <symbol id="i-bat" viewBox="0 0 24 24"><rect x="2.5" y="7" width="17" height="10" rx="2"/><path d="M22 10.5v3"/><rect x="5" y="9.5" width="7" height="5" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-r15" viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 3-6.2"/><path d="M4 4v4h4"/></symbol>
+    <symbol id="i-f15" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-3-6.2"/><path d="M20 4v4h-4"/></symbol>
+    <symbol id="i-phone" viewBox="0 0 24 24"><rect x="6.5" y="2.5" width="11" height="19" rx="2.5"/><path d="M11 18.5h2"/></symbol>
+    <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M3 19c.6-3.3 3-5 6-5s5.4 1.7 6 5"/><path d="M15.5 5.2a3 3 0 0 1 0 5.6M17.5 14.3c1.8.6 3 2.2 3.5 4.7"/></symbol>
+    <symbol id="i-merge" viewBox="0 0 24 24"><path d="M6 3v4c0 4 6 5 6 9v5"/><path d="M18 3v4c0 4-6 5-6 9"/><path d="m9 18 3 3 3-3"/></symbol>
+    <symbol id="i-split" viewBox="0 0 24 24"><path d="M12 21v-5c0-4-6-5-6-9V3"/><path d="M12 16c0-4 6-5 6-9V3"/><path d="m3 6 3-3 3 3M15 6l3-3 3 3"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></symbol>
+    <symbol id="i-wave" viewBox="0 0 24 24"><path d="M3 12h1.5M7 8v8M11 5v14M15 9v6M19 7v10M22 12h-1"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8.5 10.5V7.5a3.5 3.5 0 0 1 7 0v3"/></symbol>
+    <symbol id="i-swap" viewBox="0 0 24 24"><path d="M4 8h14l-4-4M20 16H6l4 4"/></symbol>
+    <symbol id="i-cut" viewBox="0 0 24 24"><circle cx="6" cy="6" r="2.6"/><circle cx="6" cy="18" r="2.6"/><path d="M8.2 7.5 20 17M8.2 16.5 20 7"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.3-4.9L4 8"/><path d="M4 3v5h5"/><path d="M4 13a8 8 0 0 0 14.3 4.9L20 16"/><path d="M20 21v-5h-5"/></symbol>
+  </defs>
+</svg>
+
+<main>
+  <header class="lead">
+    <p class="sm muted">SCR-5 · design mockups · builds on SCR-2 v1 (D6–D16) and the brand kit in <code>design/brand</code> (SCR-13) · nothing here is decided yet</p>
+    <h1>SCR-5 · Speaker identification</h1>
+    <p>A transcript without speakers loses who said what, and decisions and action items depend on that. ScribeWorks splits each recording into speakers (Speaker 1, 2, …), lets you name them on the recording page, and, if you opt in, remembers a named voice so later recordings suggest the name. Names then flow into the summary and action items (SCR-3). The phone transcribes as it does today. The mockups assume the server finds the speakers from the uploaded audio (Q1), because audio is uploaded by default (SCR-2 D1) and voice profiles live on the server anyway.</p>
+    <ul class="sm">
+      <li><b>Drawn:</b> the web recording page (W2) with the transcript grouped into speaker turns, a speaker timeline and a Speakers card in the side panel; naming a speaker with a sample clip and voice-profile suggestions; merging two speakers; moving lines to another speaker; splitting a line; Settings › Voice profiles; the phone recording page (P4) with speakers, naming on the phone and a Speakers group in phone settings; and the states.</li>
+      <li><b>Speaker colours</b> are six neutral tints (teal, violet, olive, sand, slate, plum) plus grey for the seventh speaker on. None of them is the signal vermilion, danger red or a pipeline-state colour. Each one is always drawn with a name or initials. The initials pass 6:1 on their tint in both themes.</li>
+      <li><b>Not drawn:</b> the summary and action items themselves (SCR-3, drawn by another agent; W11 only shows how names reach them); editing the transcript text; searching or filtering the recordings list by speaker; sharing recordings or voice profiles between people (recordings are private to the uploader, SCR-2 D18 proposed).</li>
+      <li>The markers <span class="qref" style="margin:0">Q1</span> link each screen to the open questions it depends on, at the bottom.</li>
+    </ul>
+  </header>
+
+  <div class="controls">
+    <div class="ctl"><span>Theme</span>
+      <div class="seg" role="radiogroup" aria-label="Theme">
+        <label><input type="radio" name="theme" value="light" checked> Light</label>
+        <label><input type="radio" name="theme" value="dark"> Dark</label>
+      </div>
+    </div>
+    <nav class="jump" aria-label="Sections">
+      <a href="#model">How it works</a><a href="#web">Web</a><a href="#phone">Phone app</a><a href="#states">States</a><a href="#questions">Open questions</a>
+    </nav>
+  </div>
+
+  <!-- ============ MODEL ============ -->
+  <section id="model">
+    <div class="sec-hd">
+      <h2>How it works</h2>
+      <p class="muted">Two jobs. <b>Diarization</b> splits the audio into turns and groups turns that sound like the same person, without knowing who anyone is. <b>Naming</b> is you saying "Speaker 2 is Mara", helped by voice profiles. sherpa-onnx, which the phone already uses to transcribe, has diarization models and a C# API, so the same library can run on the phone or the server. Where it runs is Q1.</p>
+    </div>
+    <div class="diag app" style="padding:18px">
+      <svg viewBox="0 0 1240 258" role="img" aria-label="The phone transcribes and uploads; the server identifies speakers, matches voice profiles, and names flow into the summary">
+        <style>
+          .bx { fill: var(--panel); stroke: var(--edge-strong); stroke-width: 1.2; }
+          .bx.v1 { stroke: var(--ink); stroke-width: 1.6; }
+          .bx.later { stroke-dasharray: 5 4; fill: none; }
+          .bx.hl { fill: var(--signal-soft); stroke: var(--signal); }
+          .tx1 { font: 600 14px ui-sans-serif, system-ui, sans-serif; fill: var(--ink); }
+          .tx2 { font: 12px ui-sans-serif, system-ui, sans-serif; fill: var(--ink-muted); }
+          .tx3 { font: 700 11px ui-sans-serif, system-ui, sans-serif; fill: var(--ink-faint); letter-spacing: .06em; }
+          .ar { stroke: var(--ink-muted); stroke-width: 1.5; fill: none; }
+          .ar.d { stroke-dasharray: 4 4; stroke: var(--edge-strong); }
+        </style>
+        <defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="var(--ink-muted)"/></marker></defs>
+        <text x="10" y="18" class="tx3">ON THE PHONE (SCR-2, UNCHANGED)</text>
+        <rect x="10" y="30" width="250" height="84" rx="10" class="bx v1"/><text x="26" y="54" class="tx1">Transcribe</text><text x="26" y="74" class="tx2">sherpa-onnx, on device</text><text x="26" y="92" class="tx2">segments + word times</text>
+        <rect x="10" y="134" width="250" height="84" rx="10" class="bx v1"/><text x="26" y="158" class="tx1">Upload</text><text x="26" y="178" class="tx2">audio (on by default, D1)</text><text x="26" y="196" class="tx2">+ transcript segments</text>
+        <path d="M135 114 V132" class="ar" marker-end="url(#ah)"/>
+
+        <text x="320" y="18" class="tx3">ON YOUR SERVER (Q1)</text>
+        <rect x="310" y="30" width="600" height="188" rx="12" class="bx hl"/>
+        <rect x="330" y="60" width="170" height="84" rx="9" class="bx"/><text x="346" y="84" class="tx1">Identify speakers</text><text x="346" y="104" class="tx2">diarization: turns and</text><text x="346" y="122" class="tx2">Speaker 1, 2, 3 … (Q2)</text>
+        <rect x="520" y="60" width="170" height="84" rx="9" class="bx"/><text x="536" y="84" class="tx1">Match voices</text><text x="536" y="104" class="tx2">your voice profiles,</text><text x="536" y="122" class="tx2">opt-in (Q3, Q5, Q6)</text>
+        <rect x="710" y="60" width="182" height="84" rx="9" class="bx"/><text x="726" y="84" class="tx1">Names</text><text x="726" y="104" class="tx2">applied or suggested (Q4),</text><text x="726" y="122" class="tx2">fixed by you on the web</text>
+        <path d="M500 102 H518" class="ar" marker-end="url(#ah)"/><path d="M690 102 H708" class="ar" marker-end="url(#ah)"/>
+        <text x="330" y="176" class="tx2">Speaker labels are stored per transcript segment. A segment that spans</text>
+        <text x="330" y="194" class="tx2">two speakers is cut at the word where the voice changes.</text>
+        <path d="M260 176 C 285 176, 290 102, 328 102" class="ar" marker-end="url(#ah)"/>
+
+        <text x="970" y="18" class="tx3">USES THE NAMES</text>
+        <rect x="960" y="30" width="270" height="84" rx="10" class="bx v1"/><text x="976" y="54" class="tx1">Transcript and downloads</text><text x="976" y="74" class="tx2">turns on the web and phone;</text><text x="976" y="92" class="tx2">names in .txt .md .srt .vtt</text>
+        <rect x="960" y="134" width="270" height="84" rx="10" class="bx later"/><text x="976" y="158" class="tx1">Summary and action items</text><text x="976" y="178" class="tx2">SCR-3: owners are speakers,</text><text x="976" y="196" class="tx2">renames flow through</text>
+        <path d="M892 92 C 925 92, 930 72, 958 72" class="ar" marker-end="url(#ah)"/>
+        <path d="M892 112 C 925 112, 930 176, 958 176" class="ar" marker-end="url(#ah)"/>
+        <path d="M135 218 V250" class="ar d"/>
+        <text x="146" y="246" class="tx2">Audio kept on the phone: the server can't hear it, so no speakers (S12)</text>
+      </svg>
+    </div>
+  </section>
+
+  <!-- ============ WEB ============ -->
+  <section id="web">
+    <div class="sec-hd">
+      <h2>Web</h2>
+      <p class="muted">The web recording page (W2) keeps its v1 layout: player on top, transcript, details side panel (D15). Speakers add turns to the transcript, a timeline under the waveform, and a Speakers card at the top of the side panel. Naming and fixing speakers happens here.</p>
+    </div>
+    <div class="webs">
+
+      <!-- W6 recording with speakers -->
+      <div class="web-wrap">
+        <div class="browser">
+          <div class="bchrome"><span class="dots"><i></i><i></i><i></i></span><span class="url">scribe.example.com/recordings/0193a7c1</span></div>
+          <div class="app" style="height:1010px">
+            <div class="wh"><div class="in"><img class="lt" src="../brand/logo/lockup-light.svg" alt="ScribeWorks"><img class="dk" src="../brand/logo/lockup-dark.svg" alt="ScribeWorks">
+              <nav><span class="on">Recordings</span><span>Settings</span></nav>
+              <span class="who"><span class="av">J</span>Joel</span></div></div>
+            <div class="wm"><div class="in">
+              <div class="crumb"><span class="lnk">Recordings</span><svg class="i s"><use href="#i-chev"/></svg><span>Weekly planning</span></div>
+              <div class="rhead">
+                <h2>Weekly planning <svg class="i"><use href="#i-edit"/></svg></h2>
+                <div class="ractions"><span class="btn btn-g btn-sm"><svg class="i s"><use href="#i-dl"/></svg>Download ▾</span><span class="btn btn-g btn-sm"><svg class="i s"><use href="#i-more"/></svg></span></div>
+                <div class="rmeta"><span class="src"><svg class="i s"><use href="#i-rec"/></svg>Plaud NOTE</span><span>Wed 3 Dec 2026, 10:00</span><span class="mono">31:55</span><span class="mono">4,402 words</span><span class="src"><svg class="i s"><use href="#i-users"/></svg>4 speakers</span></div>
+              </div>
+              <div class="wplayer">
+                <span class="skip"><svg class="i"><use href="#i-r15"/></svg></span>
+                <span class="pb"><svg class="i"><use href="#i-pause"/></svg></span>
+                <svg class="wform" viewBox="0 0 600 40" preserveAspectRatio="none" aria-hidden="true" id="wform"></svg>
+                <span class="tm">00:14:52 / 00:31:55</span>
+                <span class="spd">1×</span>
+                <div class="lanes" id="lanes" aria-label="Who spoke when"></div>
+              </div>
+              <div class="rgrid">
+                <div class="wtx">
+                  <div class="tsrch"><span>Click a line to play from there · click a name to rename</span><span class="search"><svg class="i s"><use href="#i-search"/></svg>Find in transcript</span></div>
+                  <div class="turn k1">
+                    <div class="turn-h"><span class="sav">J</span><span class="who2"><span class="sname">Joel</span></span></div>
+                    <div class="wseg-l"><span class="ts">00:13:48</span><span>Next one is the onboarding drop-off. Mara, you had numbers?</span></div>
+                  </div>
+                  <div class="turn k2">
+                    <div class="turn-h"><span class="sav">MO</span><span class="who2"><span class="sname">Mara Okafor</span></span></div>
+                    <div class="wseg-l"><span class="ts">00:13:55</span><span>Yes. About a third never finish the second screen.</span></div>
+                    <div class="wseg-l"><span class="ts">00:14:03</span><span>Most of them leave on the microphone prompt, before we've said why we need it.</span></div>
+                    <div class="wseg-l"><span class="ts">00:14:12</span><span>I'd move the prompt to the first time they press record.</span></div>
+                  </div>
+                  <div class="turn k3">
+                    <div class="turn-h"><span class="sav">DP</span><span class="who2"><span class="sname">Dev Patel</span></span></div>
+                    <div class="wseg-l"><span class="ts">00:14:21</span><span>That's a small change on our side. I can do it this sprint.</span></div>
+                    <div class="wseg-l"><span class="ts">00:14:30</span><span>We'd need new copy for the line above the button, though.</span></div>
+                  </div>
+                  <div class="turn k4">
+                    <div class="turn-h"><span class="sav">4</span><span class="who2"><span class="sname un">Speaker 4</span><span class="hint">Suggested: <b style="color:var(--ink)">Lena Fischer</b> 86%</span><span class="lnk" style="font-size:12px">Confirm</span><span class="lnk" style="font-size:12px">Name…</span></span></div>
+                    <div class="wseg-l"><span class="ts">00:14:40</span><span>I can write that. Send me the screen and I'll have two options by Friday.</span></div>
+                  </div>
+                  <div class="turn k1">
+                    <div class="turn-h"><span class="sav">J</span><span class="who2"><span class="sname">Joel</span></span></div>
+                    <div class="wseg-l cur"><span class="ts">00:14:52</span><span>Good. Dev makes the change, and we test both lines of copy next week.</span></div>
+                    <div class="wseg-l"><span class="ts">00:15:01</span><span>Who's booking the sessions?</span></div>
+                  </div>
+                  <div class="turn k2">
+                    <div class="turn-h"><span class="sav">MO</span><span class="who2"><span class="sname">Mara Okafor</span></span></div>
+                    <div class="wseg-l"><span class="ts">00:15:06</span><span>I'll book five usability sessions for Tuesday.</span></div>
+                  </div>
+                  <div class="turn k3">
+                    <div class="turn-h"><span class="sav">DP</span><span class="who2"><span class="sname">Dev Patel</span></span></div>
+                    <div class="wseg-l"><span class="ts">00:15:14</span><span>Second thing: the Markdown download drops the timestamps.</span></div>
+                    <div class="wseg-l"><span class="ts">00:15:22</span><span>Someone on the support list noticed it yesterday.</span></div>
+                  </div>
+                </div>
+                <div class="side">
+                  <div class="spk">
+                    <h4><span>Speakers · 4</span><span class="lnk" style="color:var(--ink-muted)"><svg class="i s" style="vertical-align:-2px"><use href="#i-refresh"/></svg> Identify again</span></h4>
+                    <div class="srow k1"><span class="sav">J</span><span class="tt2"><span class="sname">Joel</span><span class="pill p-m" style="font-size:10.5px; padding:0 6px">You</span></span><span class="tm2">11:40</span><span class="sbar"><i style="width:37%"></i></span></div>
+                    <div class="srow k2 hov"><span class="sav">MO</span><span class="tt2"><span class="sname">Mara Okafor</span></span><span class="acts"><span title="Rename"><svg class="i s"><use href="#i-edit"/></svg></span><span title="Play a sample"><svg class="i s"><use href="#i-play"/></svg></span><span title="More"><svg class="i s"><use href="#i-more"/></svg></span></span><span class="sbar"><i style="width:28%"></i></span><span class="sub"><span class="mono">9:05</span>·<span class="pill p-m" style="font-size:10.5px; padding:0 6px"><svg class="i s" style="width:11px;height:11px"><use href="#i-check"/></svg>Matched 94%</span></span></div>
+                    <div class="srow k3"><span class="sav">DP</span><span class="tt2"><span class="sname">Dev Patel</span></span><span class="tm2">7:52</span><span class="sbar"><i style="width:25%"></i></span></div>
+                    <div class="srow k4"><span class="sav">4</span><span class="tt2"><span class="sname un">Speaker 4</span></span><span class="tm2">3:18</span><span class="sbar"><i style="width:10%"></i></span><span class="sub">Lena Fischer? 86% · <span class="lnk">Confirm</span> · <span class="lnk">Name…</span></span></div>
+                    <div class="foot">Wrong person on a line? Select the lines and move them. Two speakers who are one person: ⋯ › Merge.</div>
+                  </div>
+                  <div class="dl"><h4>Recording</h4>
+                    <div><span>Source</span><span>Plaud NOTE <span class="mono">••••4821</span></span></div>
+                    <div><span>Transcribed</span><span>3 Dec 10:41 · on Pixel 8</span></div>
+                    <div><span>Model</span><span class="mono">whisper-small</span></div>
+                    <div><span>Speakers</span><span>3 Dec 10:45 · on server</span></div>
+                    <div><span>Diarization</span><span class="mono">pyannote-seg-3.0</span></div>
+                    <div><span>Audio</span><span>opus · 14.6 MB</span></div>
+                  </div>
+                  <div class="dl"><h4>Download</h4>
+                    <div><span>Transcript</span><span><span class="lnk">.txt</span> · <span class="lnk">.md</span> · <span class="lnk">.srt</span> · <span class="lnk">.vtt</span></span></div>
+                    <div><span></span><span style="color:var(--ink-muted)">with speaker names</span></div>
+                  </div>
+                </div>
+              </div>
+            </div></div>
+          </div>
+        </div>
+        <div class="cap" style="max-width:900px"><h3>SCR-5 · W6 · A recording, with speakers (W2 extended) <a class="qref" href="#q-where">Q1</a><a class="qref" href="#q-auto">Q4</a><a class="qref" href="#q-many">Q7</a></h3><p>New on W2: the transcript is grouped into turns. Each turn starts with an avatar and the speaker's name, so colour is never the only cue. A timeline under the waveform shows who spoke when, one labelled lane per speaker. The Speakers card sits at the top of the side panel, with talk time and share per speaker. Hover a row to rename, play a sample, or open ⋯ (Merge into…, Forget voice). Mara was named by her voice profile, so she shows "Matched 94%". Speaker 4 is below the auto-apply line, so the profile only suggests Lena Fischer and waits for Confirm. The side panel also says where and when speakers were found. Downloads include the names.</p></div>
+      </div>
+
+      <!-- W7 naming -->
+      <div class="web-wrap">
+        <div class="browser">
+          <div class="bchrome"><span class="dots"><i></i><i></i><i></i></span><span class="url">scribe.example.com/recordings/0193a7c1</span></div>
+          <div class="app" style="height:800px">
+            <div class="wh"><div class="in"><img class="lt" src="../brand/logo/lockup-light.svg" alt="ScribeWorks"><img class="dk" src="../brand/logo/lockup-dark.svg" alt="ScribeWorks">
+              <nav><span class="on">Recordings</span><span>Settings</span></nav>
+              <span class="who"><span class="av">J</span>Joel</span></div></div>
+            <div class="wm"><div class="in">
+              <div class="rhead"><h2 style="font-size:20px">Weekly planning</h2><div></div></div>
+              <div class="rgrid">
+                <div class="wtx" style="position:relative">
+                  <div class="turn k3">
+                    <div class="turn-h"><span class="sav">DP</span><span class="who2"><span class="sname">Dev Patel</span></span></div>
+                    <div class="wseg-l"><span class="ts">00:14:21</span><span>That's a small change on our side. I can do it this sprint.</span></div>
+                    <div class="wseg-l"><span class="ts">00:14:30</span><span>We'd need new copy for the line above the button, though.</span></div>
+                  </div>
+                  <div class="turn k4">
+                    <div class="turn-h"><span class="sav">4</span><span class="who2"><span class="sname un" style="text-decoration:underline; text-underline-offset:3px">Speaker 4</span></span></div>
+                    <div class="wseg-l"><span class="ts">00:14:40</span><span>I can write that. Send me the screen and I'll have two options by Friday.</span></div>
+                  </div>
+                  <div class="turn k1">
+                    <div class="turn-h"><span class="sav">J</span><span class="who2"><span class="sname">Joel</span></span></div>
+                    <div class="wseg-l"><span class="ts">00:14:52</span><span>Good. Dev makes the change, and we test both lines of copy next week.</span></div>
+                    <div class="wseg-l"><span class="ts">00:15:01</span><span>Who's booking the sessions?</span></div>
+                  </div>
+                  <div class="turn k2">
+                    <div class="turn-h"><span class="sav">MO</span><span class="who2"><span class="sname">Mara Okafor</span></span></div>
+                    <div class="wseg-l"><span class="ts">00:15:06</span><span>I'll book five usability sessions for Tuesday.</span></div>
+                  </div>
+                  <div class="turn k3">
+                    <div class="turn-h"><span class="sav">DP</span><span class="who2"><span class="sname">Dev Patel</span></span></div>
+                    <div class="wseg-l"><span class="ts">00:15:14</span><span>Second thing: the Markdown download drops the timestamps.</span></div>
+                  </div>
+
+                  <div class="pop k4" style="left:118px; top:150px">
+                    <h5><span class="sav">4</span>Who is Speaker 4?</h5>
+                    <div class="clip">
+                      <span class="pb2"><svg class="i"><use href="#i-play"/></svg></span>
+                      <span class="cm"><q>I can write that. Send me the screen and…</q><span class="mono">Sample 1 of 3 · 00:14:40 · 7 s</span></span>
+                      <span class="nav2"><svg class="i s"><use href="#i-back"/></svg><svg class="i s"><use href="#i-chev"/></svg></span>
+                    </div>
+                    <span class="lbl">From your voice profiles</span>
+                    <div class="sugs">
+                      <div class="sug on k0"><span class="sav">LF</span><span class="sname">Lena Fischer</span><span class="conf"><b>86%</b><span class="cbar"><i style="width:86%"></i></span></span><span class="meta">Likely · heard in 6 recordings</span></div>
+                      <div class="sug dim k0"><span class="sav">TR</span><span class="sname">Tomás Ruiz</span><span class="conf"><b>41%</b><span class="cbar"><i style="width:41%"></i></span></span><span class="meta">Unlikely · 2 recordings</span></div>
+                      <div class="sug dim k3"><span class="sav">DP</span><span class="sname">Dev Patel</span><span class="conf"><b>38%</b><span class="cbar"><i style="width:38%"></i></span></span><span class="meta">Already Speaker 3 here · <span class="lnk">Merge instead</span></span></div>
+                    </div>
+                    <div class="field" style="padding:7px 10px; font-size:13px"><svg class="i s" style="color:var(--ink-faint)"><use href="#i-search"/></svg><span style="color:var(--ink-faint)">Or type a name</span></div>
+                    <div class="chk"><span class="cbx on"><svg class="i"><use href="#i-check"/></svg></span><span>Remember this voice</span><small>Adds these 3 samples to Lena's voice profile on this server.</small></div>
+                    <div class="acts2"><span class="grow">Names 6 lines · 3:18</span><span class="btn btn-g btn-sm">Cancel</span><span class="btn btn-p btn-sm">Name Lena Fischer</span></div>
+                  </div>
+                </div>
+                <div class="side">
+                  <div class="spk">
+                    <h4><span>Speakers · 4</span></h4>
+                    <div class="srow k1"><span class="sav">J</span><span class="tt2"><span class="sname">Joel</span></span><span class="tm2">11:40</span><span class="sbar"><i style="width:37%"></i></span></div>
+                    <div class="srow k2"><span class="sav">MO</span><span class="tt2"><span class="sname">Mara Okafor</span></span><span class="tm2">9:05</span><span class="sbar"><i style="width:28%"></i></span></div>
+                    <div class="srow k3"><span class="sav">DP</span><span class="tt2"><span class="sname">Dev Patel</span></span><span class="tm2">7:52</span><span class="sbar"><i style="width:25%"></i></span></div>
+                    <div class="srow k4 hov"><span class="sav">4</span><span class="tt2"><span class="sname un">Speaker 4</span></span><span class="tm2">3:18</span><span class="sbar"><i style="width:10%"></i></span></div>
+                  </div>
+                </div>
+              </div>
+            </div></div>
+          </div>
+        </div>
+        <div class="cap" style="max-width:900px"><h3>SCR-5 · W7 · Name a speaker <a class="qref" href="#q-auto">Q4</a><a class="qref" href="#q-consent">Q6</a></h3><p>Click "Speaker 4" in the transcript or the Speakers card. Play a sample first: three short clips where only this speaker talks, with the words shown. Suggestions come from your voice profiles, best first, each with a match score and the word Likely or Unlikely. A suggestion who is already a speaker in this recording offers Merge instead (W8). Or type any name. "Remember this voice" only appears when voice profiles are on, and it's a choice per person. The name applies to every line of Speaker 4 and flows into the summary.</p></div>
+      </div>
+
+      <!-- W8 merge -->
+      <div class="web-wrap">
+        <div class="browser">
+          <div class="bchrome"><span class="dots"><i></i><i></i><i></i></span><span class="url">scribe.example.com/recordings/0193b2f4</span></div>
+          <div class="app short" style="position:relative">
+            <div class="wh"><div class="in"><img class="lt" src="../brand/logo/lockup-light.svg" alt="ScribeWorks"><img class="dk" src="../brand/logo/lockup-dark.svg" alt="ScribeWorks">
+              <nav><span class="on">Recordings</span><span>Settings</span></nav>
+              <span class="who"><span class="av">J</span>Joel</span></div></div>
+            <div class="wm"><div class="in">
+              <div class="rhead"><h2 style="font-size:20px">Candidate interview, backend</h2><div></div></div>
+              <div class="rgrid">
+                <div class="wtx" style="gap:10px; padding:16px">
+                  <div class="ghost-l" style="width:70%"></div><div class="ghost-l" style="width:92%"></div><div class="ghost-l" style="width:55%"></div><div class="ghost-l" style="width:84%"></div><div class="ghost-l" style="width:64%"></div><div class="ghost-l" style="width:90%"></div><div class="ghost-l" style="width:48%"></div><div class="ghost-l" style="width:77%"></div>
+                </div>
+                <div class="side"><div class="spk"><h4>Speakers · 4</h4><div class="ghost-l"></div><div class="ghost-l"></div><div class="ghost-l"></div></div></div>
+              </div>
+            </div></div>
+            <div class="scrim"></div>
+            <div class="dlg">
+              <h5><svg class="i"><use href="#i-merge"/></svg>Merge Speaker 4 into…</h5>
+              <p>Use this when one person was split in two, for example after they moved closer to the recorder. All of Speaker 4's lines move, and Speaker 4 goes away.</p>
+              <div class="clip k4">
+                <span class="pb2"><svg class="i"><use href="#i-play"/></svg></span>
+                <span class="cm"><q>Sorry, I was on mute. To add to that, we also had…</q><span class="mono">Speaker 4 · sample 1 of 3 · 00:31:12</span></span>
+                <span class="sav">4</span>
+              </div>
+              <div class="pick">
+                <div class="on k2"><span class="rad"></span><span class="sav">PR</span><span class="sname">Priya Raman</span><span class="mono">24:51</span></div>
+                <div class="k1"><span class="rad"></span><span class="sav">J</span><span class="sname">Joel</span><span class="mono">21:30</span></div>
+                <div class="k3"><span class="rad"></span><span class="sav">3</span><span class="sname un">Speaker 3</span><span class="mono">10:09</span></div>
+              </div>
+              <div class="preview"><span><b style="color:var(--ink)">17 lines · 2:10</b> move to Priya Raman.</span><span style="color:var(--ink-muted)">Priya's talk time becomes 27:01. Her action items in the summary are updated.</span></div>
+              <div class="acts2"><span class="grow">You can undo this for 10 seconds.</span><span class="btn btn-g btn-sm">Cancel</span><span class="btn btn-p btn-sm">Merge into Priya Raman</span></div>
+            </div>
+          </div>
+        </div>
+        <div class="cap" style="max-width:900px"><h3>SCR-5 · W8 · Merge two speakers <a class="qref" href="#q-reid">Q9</a></h3><p>From a speaker's ⋯ menu, or Merge instead in W7. Shown on the candidate interview, where the candidate's voice was split into two speakers. Play a sample to check, pick who it really is, and the preview says what moves. The merged speaker keeps the target's name. No voice profile is touched, because the candidate wasn't remembered (W7 is where that choice is made). Undo is in a message that stays for 10 seconds.</p></div>
+      </div>
+
+      <!-- W9 reassign lines -->
+      <div class="web-wrap">
+        <div class="browser">
+          <div class="bchrome"><span class="dots"><i></i><i></i><i></i></span><span class="url">scribe.example.com/recordings/0193a7c1</span></div>
+          <div class="app short">
+            <div class="wh"><div class="in"><img class="lt" src="../brand/logo/lockup-light.svg" alt="ScribeWorks"><img class="dk" src="../brand/logo/lockup-dark.svg" alt="ScribeWorks">
+              <nav><span class="on">Recordings</span><span>Settings</span></nav>
+              <span class="who"><span class="av">J</span>Joel</span></div></div>
+            <div class="wm"><div class="in">
+              <div class="rhead"><h2 style="font-size:20px">Weekly planning</h2><div></div></div>
+              <div class="rgrid">
+                <div class="wtx" style="position:relative; padding-bottom:70px">
+                  <div class="turn k3">
+                    <div class="turn-h"><span class="sav">DP</span><span class="who2"><span class="sname">Dev Patel</span></span></div>
+                    <div class="wseg-l"><span class="ts">00:21:34</span><span>The export fix is merged. It goes out with Thursday's release.</span></div>
+                    <div class="wseg-l selx"><span class="ts ck"><span class="cbx on"><svg class="i"><use href="#i-check"/></svg></span>00:21:40</span><span>Can I add one thing about the pricing page?</span></div>
+                    <div class="wseg-l selx"><span class="ts ck"><span class="cbx on"><svg class="i"><use href="#i-check"/></svg></span>00:21:44</span><span>The annual toggle is still hidden on small screens.</span></div>
+                    <div class="wseg-l selx"><span class="ts ck"><span class="cbx on"><svg class="i"><use href="#i-check"/></svg></span>00:21:52</span><span>I've got a screenshot from a customer, I'll send it over.</span></div>
+                  </div>
+                  <div class="turn k1">
+                    <div class="turn-h"><span class="sav">J</span><span class="who2"><span class="sname">Joel</span></span></div>
+                    <div class="wseg-l"><span class="ts">00:22:02</span><span>Thanks Lena. Let's put that on next week's list.</span></div>
+                  </div>
+                  <div class="menu" style="right:18px; bottom:62px">
+                    <span class="mh">Move 3 lines to</span>
+                    <span class="k1"><span class="sav s">J</span>Joel</span>
+                    <span class="k2"><span class="sav s">MO</span>Mara Okafor</span>
+                    <span class="k4 on"><span class="sav s">LF</span>Lena Fischer<span class="kb">was Speaker 4</span></span>
+                    <hr>
+                    <span><svg class="i s"><use href="#i-plus"/></svg>New speaker (Speaker 5)</span>
+                  </div>
+                  <div class="selbar"><b>3 lines</b><span class="mono">00:21:40–00:21:58</span><span class="sb2 on"><svg class="i s"><use href="#i-swap"/></svg>Move to ▾</span><span class="sb2"><svg class="i s"><use href="#i-play"/></svg>Play</span><svg class="i s" style="opacity:.8"><use href="#i-x"/></svg></div>
+                </div>
+                <div class="side">
+                  <div class="spk">
+                    <h4><span>Speakers · 4</span></h4>
+                    <div class="srow k1"><span class="sav">J</span><span class="tt2"><span class="sname">Joel</span></span><span class="tm2">11:40</span><span class="sbar"><i style="width:37%"></i></span></div>
+                    <div class="srow k2"><span class="sav">MO</span><span class="tt2"><span class="sname">Mara Okafor</span></span><span class="tm2">9:05</span><span class="sbar"><i style="width:28%"></i></span></div>
+                    <div class="srow k3"><span class="sav">DP</span><span class="tt2"><span class="sname">Dev Patel</span></span><span class="tm2">7:52</span><span class="sbar"><i style="width:25%"></i></span></div>
+                    <div class="srow k4"><span class="sav">LF</span><span class="tt2"><span class="sname">Lena Fischer</span></span><span class="tm2">3:18</span><span class="sbar"><i style="width:10%"></i></span></div>
+                  </div>
+                </div>
+              </div>
+            </div></div>
+          </div>
+        </div>
+        <div class="cap" style="max-width:900px"><h3>SCR-5 · W9 · Move lines to another speaker <a class="qref" href="#q-reid">Q9</a></h3><p>Click one line's checkbox (it appears on hover), then shift-click to select a range. A bar shows how many lines and the time span. Move to lists this recording's speakers, or makes a new one. Here Lena's three lines were put under Dev. After the move, the turns regroup and talk times update. One line works the same way, and the line's ⋯ menu has "Move to" for a single line. A fix you make by hand is kept if speakers are identified again (Q9).</p></div>
+      </div>
+
+      <div class="webs" style="grid-template-columns: repeat(auto-fit, minmax(min(100%, 640px), 1fr)); gap:22px">
+        <!-- W10 split a line -->
+        <div class="web-wrap">
+          <div class="browser">
+            <div class="bchrome"><span class="dots"><i></i><i></i><i></i></span><span class="url">scribe.example.com/recordings/0193a7c1</span></div>
+            <div class="app" style="height:330px">
+              <div class="wm"><div class="in">
+                <div class="wtx" style="position:relative">
+                  <div class="turn k2">
+                    <div class="turn-h"><span class="sav">MO</span><span class="who2"><span class="sname">Mara Okafor</span></span></div>
+                    <div class="wseg-l"><span class="ts">00:27:10</span><span>So we ship the prompt change first and watch the numbers for a week.</span></div>
+                    <div class="wseg-l" style="background:var(--ground)"><span class="ts">00:27:18</span><span>Then we decide on the copy. <span class="caret"></span><span class="split-mark">Sounds good, I'll set up the dashboard tonight.</span></span></div>
+                  </div>
+                  <div class="turn k1">
+                    <div class="turn-h"><span class="sav">J</span><span class="who2"><span class="sname">Joel</span></span></div>
+                    <div class="wseg-l"><span class="ts">00:27:29</span><span>Great, that's everything. Thanks all.</span></div>
+                  </div>
+                  <div class="menu" style="left:250px; top:112px">
+                    <span class="on"><svg class="i s"><use href="#i-cut"/></svg>Split line before “Sounds”</span>
+                    <span><svg class="i s"><use href="#i-swap"/></svg>Move this line to<span class="kb">▸</span></span>
+                    <span><svg class="i s"><use href="#i-play"/></svg>Play from here</span>
+                    <hr>
+                    <span class="mh">After the split, the second part is</span>
+                    <span class="k3"><span class="sav s">DP</span>Dev Patel<span class="kb">▾</span></span>
+                  </div>
+                </div>
+              </div></div>
+            </div>
+          </div>
+          <div class="cap"><h3>SCR-5 · W10 · Split a line between two speakers</h3><p>The transcriber sometimes puts two people in one line. Right-click (or long-press) at the word where the voice changes, and choose Split line. The second part goes to the speaker you pick, and both parts keep their own start time. This needs word timestamps from the phone. Changing the words themselves isn't part of SCR-5.</p></div>
+        </div>
+
+        <!-- W11 hand-off to summary -->
+        <div class="web-wrap">
+          <div class="browser">
+            <div class="bchrome"><span class="dots"><i></i><i></i><i></i></span><span class="url">scribe.example.com/recordings/0193a7c1</span></div>
+            <div class="app" style="height:330px">
+              <div class="wm"><div class="in">
+                <div class="spk" style="gap:0; padding:0; overflow:hidden">
+                  <h4 style="padding:12px 14px 6px; margin:0"><span>Action items · drawn by SCR-3</span></h4>
+                  <div class="ai k3"><span class="cbx"></span><span>Move the microphone prompt to the first press of Record</span><span class="owner"><span class="sav s">DP</span>Dev Patel</span></div>
+                  <div class="ai k4"><span class="cbx"></span><span>Write two options for the line above the button · Fri</span><span class="owner un"><span class="sav s">4</span>Speaker 4 <span class="lnk" style="font-style:normal">Name</span></span></div>
+                  <div class="ai k2"><span class="cbx"></span><span>Book five usability sessions · Tue</span><span class="owner"><span class="sav s">MO</span>Mara Okafor</span></div>
+                </div>
+                <p style="font-size:12.5px; color:var(--ink-muted)">Owners are speakers of this recording, not free text. Naming Speaker 4 here, in the transcript or in the Speakers card names the owner too.</p>
+              </div></div>
+            </div>
+          </div>
+          <div class="cap"><h3>SCR-5 · W11 · How names reach the summary</h3><p>Only the hand-off is drawn here; the summary and action items belong to SCR-3. An action item's owner is a speaker, with the same avatar and tint as in the transcript. A speaker without a name shows as "Speaker 4" with a Name link that opens W7. Merging speakers (W8) moves their action items too.</p></div>
+        </div>
+
+        <!-- W12 settings voice profiles -->
+        <div class="web-wrap" style="grid-column: 1 / -1">
+          <div class="browser">
+            <div class="bchrome"><span class="dots"><i></i><i></i><i></i></span><span class="url">scribe.example.com/settings/voices</span></div>
+            <div class="app" style="height:720px">
+              <div class="wh"><div class="in"><img class="lt" src="../brand/logo/lockup-light.svg" alt="ScribeWorks"><img class="dk" src="../brand/logo/lockup-dark.svg" alt="ScribeWorks"><nav><span>Recordings</span><span class="on">Settings</span></nav><span class="who"><span class="av">J</span></span></div></div>
+              <div class="wm"><div class="in">
+                <div class="sgrid">
+                  <div class="snav"><span>Phones</span><span>People</span><span>Storage</span><span class="on">Voice profiles</span></div>
+                  <div style="display:grid; gap:12px">
+                    <div class="spanel">
+                      <div class="swrow"><b>Remember voices I name</b><span class="tog on"></span><span class="v2">When you name a speaker, you can save their voice. Later recordings then suggest the name.</span></div>
+                      <div class="consent"><svg class="i s" style="margin-top:2px"><use href="#i-lock"/></svg><b>A voice profile is a voice print</b>
+                        <ul>
+                          <li>It's a set of numbers made from someone's speech that can tell their voice apart from others. It isn't audio.</li>
+                          <li>It's stored on this server, used only for your recordings, and never sent anywhere else. Nobody else on this server sees it.</li>
+                          <li>Only save the voices of people who know you're doing it. In some places a voice print counts as biometric data and needs their consent.</li>
+                          <li>Deleting a profile deletes the voice print. Names already given in past recordings stay.</li>
+                        </ul></div>
+                    </div>
+                    <div class="spanel">
+                      <div style="display:flex; justify-content:space-between; align-items:baseline; gap:12px"><h3>Your voice profiles · 6</h3><span style="font-size:12.5px; color:var(--ink-muted)">Suggest from 60% · name on its own from 90% <a class="qref" href="#q-auto">Q4</a></span></div>
+                      <div class="tbl"><table>
+                        <thead><tr><th>Voice</th><th class="r">Recordings</th><th>Last heard</th><th class="r">Samples</th><th>Saved</th><th></th></tr></thead>
+                        <tbody>
+                          <tr class="k0"><td class="tt"><span style="display:inline-flex; gap:8px; align-items:center"><span class="sav s">J</span>Joel <span class="pill p-m" style="font-size:10.5px; padding:0 6px">You</span></span></td><td class="r mono">131</td><td>Today 08:41</td><td class="r mono">40</td><td>1 Dec</td><td class="r"><span class="lnk">Play</span><span class="lnk" style="color:var(--danger); margin-left:14px">Delete</span></td></tr>
+                          <tr class="k0"><td class="tt"><span style="display:inline-flex; gap:8px; align-items:center"><span class="sav s">MO</span>Mara Okafor</span></td><td class="r mono">23</td><td>Wed 3 Dec</td><td class="r mono">31</td><td>2 Dec</td><td class="r"><span class="lnk">Play</span><span class="lnk" style="color:var(--danger); margin-left:14px">Delete</span></td></tr>
+                          <tr class="k0 hover"><td class="tt"><span style="display:inline-flex; gap:8px; align-items:center"><span class="sav s">DP</span>Dev Patel</span></td><td class="r mono">19</td><td>Wed 3 Dec</td><td class="r mono">27</td><td>2 Dec</td><td class="r"><span class="lnk">Play</span><span class="lnk" style="color:var(--danger); margin-left:14px">Delete</span></td></tr>
+                          <tr class="k0"><td class="tt"><span style="display:inline-flex; gap:8px; align-items:center"><span class="sav s">LF</span>Lena Fischer</span></td><td class="r mono">6</td><td>Wed 3 Dec</td><td class="r mono">9</td><td>3 Dec</td><td class="r"><span class="lnk">Play</span><span class="lnk" style="color:var(--danger); margin-left:14px">Delete</span></td></tr>
+                          <tr class="k0"><td class="tt"><span style="display:inline-flex; gap:8px; align-items:center"><span class="sav s">TR</span>Tomás Ruiz</span></td><td class="r mono">2</td><td>Tue 25 Nov</td><td class="r mono">3</td><td>25 Nov</td><td class="r"><span class="lnk">Play</span><span class="lnk" style="color:var(--danger); margin-left:14px">Delete</span></td></tr>
+                          <tr class="k0"><td class="tt"><span style="display:inline-flex; gap:8px; align-items:center"><span class="sav s">AB</span>Ana Bauer</span></td><td class="r mono">1</td><td>Thu 27 Nov</td><td class="r mono">2</td><td>27 Nov</td><td class="r"><span class="lnk">Play</span><span class="lnk" style="color:var(--danger); margin-left:14px">Delete</span></td></tr>
+                        </tbody>
+                      </table></div>
+                      <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap"><span style="font-size:12.5px; color:var(--ink-muted)">Turning the switch off stops new suggestions and saving. It keeps the profiles until you delete them.</span><span class="btn btn-d btn-sm"><svg class="i s"><use href="#i-trash"/></svg>Delete all voice profiles</span></div>
+                    </div>
+                  </div>
+                </div>
+              </div></div>
+            </div>
+          </div>
+          <div class="cap" style="max-width:900px"><h3>SCR-5 · W12 · Settings › Voice profiles (W5 extended) <a class="qref" href="#q-optin">Q3</a><a class="qref" href="#q-scope">Q5</a><a class="qref" href="#q-consent">Q6</a></h3><p>A new Voice profiles page next to Phones, People and Storage. The switch is off until you turn it on. The note says plainly what a voice print is, where it's kept and whose consent it needs. Each profile shows how many of your recordings it's been heard in, when it was last heard and how many samples it holds. Play plays a stored reference clip from one of your recordings. Delete is danger text with a confirm step. Your own voice is marked You. The thresholds line is read-only until Q4 is settled.</p></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ PHONE ============ -->
+  <section id="phone">
+    <div class="sec-hd">
+      <h2>Phone app</h2>
+      <p class="muted">The phone shows speakers once the server has found them: the recording syncs back with names. Naming works on the phone too (Q8). Merging, moving lines and splitting stay on the web, where there's room to select.</p>
+    </div>
+    <div class="phones">
+
+      <!-- P10 recording with speakers -->
+      <div class="ph-wrap">
+        <div class="phone"><div class="app">
+          <div class="sb"><span>11:02</span><b></b><span>5G ▮</span></div>
+          <div class="ab back"><span class="ico"><svg class="i"><use href="#i-back"/></svg></span><h1 style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis">Weekly planning</h1><span class="ico"><svg class="i"><use href="#i-more"/></svg></span></div>
+          <div class="body">
+            <div class="rmeta" style="font-size:12px; gap:8px; flex:none">
+              <span class="src"><svg class="i s"><use href="#i-rec"/></svg>Plaud NOTE</span><span>Wed 10:00</span><span class="num">31:55</span><span class="pill p-ok"><svg class="i s"><use href="#i-check"/></svg>Synced</span>
+            </div>
+            <div class="player">
+              <span class="pb"><svg class="i"><use href="#i-pause"/></svg></span>
+              <div class="scrub"><i style="width:47%"></i><b style="left:47%"></b></div>
+              <div class="ptime"><span>14:52</span><span>1×</span><span>-17:03</span></div>
+            </div>
+            <div class="pspk">
+              <span class="chip k1"><span class="sav s">J</span>Joel <span class="mono">37%</span></span>
+              <span class="chip k2"><span class="sav s">MO</span>Mara <span class="mono">28%</span></span>
+              <span class="chip k3"><span class="sav s">DP</span>Dev <span class="mono">25%</span></span>
+              <span class="chip k4"><span class="sav s">4</span><i style="opacity:1; font-style:italic">Speaker 4</i></span>
+            </div>
+            <div class="tx">
+              <div class="pturn k2">
+                <div class="pturn-h"><span class="sav s">MO</span><span class="sname">Mara Okafor</span></div>
+                <div class="seg-l"><span class="ts">14:03</span><span>Most of them leave on the microphone prompt.</span></div>
+                <div class="seg-l"><span class="ts">14:12</span><span>I'd move it to the first time they press record.</span></div>
+              </div>
+              <div class="pturn k3">
+                <div class="pturn-h"><span class="sav s">DP</span><span class="sname">Dev Patel</span></div>
+                <div class="seg-l"><span class="ts">14:21</span><span>That's a small change. I can do it this sprint.</span></div>
+              </div>
+              <div class="pturn k4">
+                <div class="pturn-h"><span class="sav s">4</span><span class="sname un">Speaker 4</span><span class="lnk" style="font-size:12px">Lena? Confirm</span></div>
+                <div class="seg-l"><span class="ts">14:40</span><span>I can write that. Two options by Friday.</span></div>
+              </div>
+              <div class="pturn k1">
+                <div class="pturn-h"><span class="sav s">J</span><span class="sname">Joel</span></div>
+                <div class="seg-l cur"><span class="ts">14:52</span><span>Good. Dev makes the change, and we test both lines next week.</span></div>
+              </div>
+            </div>
+          </div>
+          <div class="tb"><span class="on"><svg class="i"><use href="#i-list"/></svg>Recordings</span><span><svg class="i"><use href="#i-plug"/></svg>Sources</span><span><svg class="i"><use href="#i-gear"/></svg>Settings</span></div>
+        </div></div>
+        <div class="cap"><h3>SCR-5 · P10 · A recording on the phone, with speakers (P4 extended) <a class="qref" href="#q-phone">Q8</a></h3><p>New on P4: a row of speaker chips with each one's share of talk time, and the transcript grouped into turns with an avatar and a name. Tap a chip to jump to that speaker's next turn. Tap a name, or "Confirm", to name them (P11). The speakers arrive a minute or two after the upload, when the phone next syncs.</p></div>
+      </div>
+
+      <!-- P11 name sheet -->
+      <div class="ph-wrap">
+        <div class="phone"><div class="app" style="position:relative">
+          <div class="sb"><span>11:03</span><b></b><span>5G ▮</span></div>
+          <div class="ab back"><span class="ico"><svg class="i"><use href="#i-back"/></svg></span><h1>Weekly planning</h1></div>
+          <div class="body"><div class="tx">
+            <div class="pturn k3"><div class="pturn-h"><span class="sav s">DP</span><span class="sname">Dev Patel</span></div><div class="seg-l"><span class="ts">14:21</span><span>That's a small change.</span></div></div>
+          </div></div>
+          <div class="scrim" style="border-radius:29px"></div>
+          <div class="sheet k4">
+            <span class="grab"></span>
+            <div style="display:flex; gap:10px; align-items:center"><span class="sav l">4</span><b style="color:var(--ink); font-size:16px">Who is Speaker 4?</b></div>
+            <div class="clip">
+              <span class="pb2"><svg class="i"><use href="#i-play"/></svg></span>
+              <span class="cm"><q>I can write that. Send me…</q><span class="mono">Sample 1 of 3 · 7 s</span></span>
+              <span class="nav2"><svg class="i s"><use href="#i-chev"/></svg></span>
+            </div>
+            <div class="sugs">
+              <div class="sug on k0"><span class="sav">LF</span><span class="sname">Lena Fischer</span><span class="conf"><b>86%</b><span class="cbar"><i style="width:86%"></i></span></span><span class="meta">Likely · 6 recordings</span></div>
+              <div class="sug dim k0"><span class="sav">TR</span><span class="sname">Tomás Ruiz</span><span class="conf"><b>41%</b><span class="cbar"><i style="width:41%"></i></span></span><span class="meta">Unlikely · 2 recordings</span></div>
+            </div>
+            <div class="field ph" style="padding:9px 12px">Or type a name</div>
+            <div class="chk"><span class="cbx on"><svg class="i"><use href="#i-check"/></svg></span><span>Remember this voice</span><small>Saved on scribe.example.com, for your recordings only.</small></div>
+            <div class="btn btn-p" style="width:100%">Name Lena Fischer</div>
+          </div>
+        </div></div>
+        <div class="cap"><h3>SCR-5 · P11 · Name a speaker on the phone <a class="qref" href="#q-phone">Q8</a><a class="qref" href="#q-consent">Q6</a></h3><p>The same choices as W7 in a sheet: play a sample, pick a suggestion or type a name, and choose whether to remember the voice. The name is saved on the server, so the web shows it straight away. If the phone is offline, the name waits with the other uploads.</p></div>
+      </div>
+
+      <!-- P12 settings -->
+      <div class="ph-wrap">
+        <div class="phone"><div class="app">
+          <div class="sb"><span>10:51</span><b></b><span>5G ▮</span></div>
+          <div class="ab"><h1>Settings</h1></div>
+          <div class="body">
+            <div class="grp">Transcription</div>
+            <div class="set">
+              <div class="noic"><span class="k">Model</span><span class="r">Whisper small<svg class="i s"><use href="#i-chev"/></svg></span><span class="v">On this phone · 466 MB · multilingual</span></div>
+              <div class="noic"><span class="k">When to transcribe</span><span class="r">Right away<svg class="i s"><use href="#i-chev"/></svg></span><span class="v">Pauses below 20% battery unless charging</span></div>
+            </div>
+            <div class="grp">Upload</div>
+            <div class="set">
+              <div class="noic"><span class="k">Upload audio</span><span class="r"><span class="tog on"></span></span><span class="v">Off keeps audio on this phone; only text is sent. Speakers need the audio.</span></div>
+            </div>
+            <div class="grp">Speakers</div>
+            <div class="set">
+              <div class="noic"><span class="k">Identify speakers</span><span class="r"><span class="tog on"></span></span><span class="v">Your server does it after the upload</span></div>
+              <div class="noic"><span class="k">Remember voices</span><span class="r">On · 6<svg class="i s"><use href="#i-chev"/></svg></span><span class="v">Suggest names in later recordings. Profiles are on your server.</span></div>
+            </div>
+            <p class="note">Merging and splitting speakers, and deleting voice profiles, happen on the web.</p>
+          </div>
+          <div class="tb"><span><svg class="i"><use href="#i-list"/></svg>Recordings</span><span><svg class="i"><use href="#i-plug"/></svg>Sources</span><span class="on"><svg class="i"><use href="#i-gear"/></svg>Settings</span></div>
+        </div></div>
+        <div class="cap"><h3>SCR-5 · P12 · Phone settings, with Speakers (P6 extended) <a class="qref" href="#q-where">Q1</a><a class="qref" href="#q-optin">Q3</a></h3><p>New on P6: a Speakers group. "Identify speakers" is on by default and is per account, so it's the same switch as on the web. "Remember voices" opens the same switch and consent note as W12, with a read-only list of profiles. The Upload audio note now says speakers need the audio. If Q1 lands on the phone, this group also gets a model choice.</p></div>
+      </div>
+
+      <!-- P13 audio kept on phone -->
+      <div class="ph-wrap">
+        <div class="phone"><div class="app">
+          <div class="sb"><span>18:20</span><b></b><span>5G ▮</span></div>
+          <div class="ab back"><span class="ico"><svg class="i"><use href="#i-back"/></svg></span><h1 style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis">1:1 with Sam</h1><span class="ico"><svg class="i"><use href="#i-more"/></svg></span></div>
+          <div class="body">
+            <div class="rmeta" style="font-size:12px; gap:8px; flex:none">
+              <span class="src"><svg class="i s"><use href="#i-mic"/></svg>Phone mic</span><span>Today 17:30</span><span class="num">28:14</span><span class="pill p-ok"><svg class="i s"><use href="#i-check"/></svg>Synced</span>
+            </div>
+            <div class="player">
+              <span class="pb"><svg class="i"><use href="#i-play"/></svg></span>
+              <div class="scrub"><i style="width:0"></i><b style="left:0"></b></div>
+              <div class="ptime"><span>0:00</span><span>1×</span><span>-28:14</span></div>
+            </div>
+            <div class="notice"><svg class="i s"><use href="#i-users"/></svg><b>No speakers for this recording</b><span></span><span>Your server finds speakers from the audio, and this recording's audio stayed on this phone (Upload audio is off).</span><span class="btn btn-g btn-sm">Upload audio for this one</span></div>
+            <div class="tx">
+              <div class="seg-l"><span class="ts">00:04</span><span>Thanks for doing this at the end of the day.</span></div>
+              <div class="seg-l"><span class="ts">00:09</span><span>No problem. I wanted to talk about the on-call rota.</span></div>
+              <div class="seg-l"><span class="ts">00:16</span><span>Sure. What's not working?</span></div>
+              <div class="seg-l"><span class="ts">00:20</span><span>Two of us cover every weekend in December.</span></div>
+              <div class="seg-l"><span class="ts">00:27</span><span>That's on me. Let's fix it before Friday.</span></div>
+            </div>
+          </div>
+          <div class="tb"><span class="on"><svg class="i"><use href="#i-list"/></svg>Recordings</span><span><svg class="i"><use href="#i-plug"/></svg>Sources</span><span><svg class="i"><use href="#i-gear"/></svg>Settings</span></div>
+        </div></div>
+        <div class="cap"><h3>SCR-5 · P13 · Audio kept on the phone (state S12) <a class="qref" href="#q-where">Q1</a></h3><p>With Upload audio off (SCR-2 D1 allows it), the server can't hear the recording, so there are no speakers. The transcript reads as in v1, with a quiet notice and a one-off "Upload audio for this one". If Q1 picks "both", the phone finds the speakers here instead and this notice goes away.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ STATES ============ -->
+  <section id="states">
+    <div class="sec-hd">
+      <h2>States</h2>
+      <p class="muted">Speaker states shown on the web recording page (the Speakers card) and on the phone. The transcript is always readable, even while speakers are being found or after it fails. Each state is written in words, never shown by colour alone.</p>
+    </div>
+    <div class="app stage">
+      <div class="legend" style="margin-bottom:12px">
+        <span class="pill p-run">Identifying speakers 40%</span><span class="pill p-bad">Speakers failed</span><span class="pill p-dev">One speaker</span><span class="pill p-wait">Needs the audio</span><span class="pill p-m"><svg class="i s" style="width:11px;height:11px"><use href="#i-check"/></svg>Matched 94%</span><span style="color:var(--ink-muted)">·</span>
+        <span class="k1"><span class="sav s">1</span></span><span class="k2"><span class="sav s">2</span></span><span class="k3"><span class="sav s">3</span></span><span class="k4"><span class="sav s">4</span></span><span class="k5"><span class="sav s">5</span></span><span class="k6"><span class="sav s">6</span></span><span class="k0"><span class="sav s">7</span></span><span style="color:var(--ink-muted)">speaker tints 1–6, then grey</span>
+      </div>
+      <div class="states">
+        <div class="st"><b style="color:var(--ink)">S9 · Identifying speakers</b><span>Starts after the upload. The transcript is readable straight away, without turns.</span>
+          <div class="spk"><h4>Speakers</h4><div class="row2"><span class="pill p-run">Identifying speakers 40%</span></div><div class="bar"><i style="width:40%"></i></div><span class="mini">About 2 min for a 32 min recording. Names appear when it's done.</span></div></div>
+        <div class="st" style="border-color:var(--danger)"><b style="color:var(--danger)">S10 · Speakers failed</b><span>The transcript stays as in v1. Retry runs it again. The reason is in words.</span>
+          <div class="spk"><h4>Speakers</h4><div class="warn"><svg class="i s"><use href="#i-alert"/></svg><b>Couldn't identify speakers</b><span></span><span>The server ran out of memory on this 3 h 10 min recording.</span></div><span class="btn btn-g btn-sm" style="justify-self:start"><svg class="i s"><use href="#i-refresh"/></svg>Retry</span></div></div>
+        <div class="st"><b style="color:var(--ink)">S11 · One speaker</b><span>A lecture or a voice note. No turn headers, so it reads like v1. You can still name the voice.</span>
+          <div class="spk"><h4>Speakers</h4><div class="srow k1" style="margin:0"><span class="sav">J</span><span class="tt2"><span class="sname">Joel</span><span class="pill p-dev" style="font-size:10.5px; padding:0 6px">One speaker</span></span><span class="tm2">6:03</span><span class="sbar"><i style="width:100%"></i></span></div><span class="mini">Wrong? <span class="lnk">Identify again with 2 or more speakers</span></span></div></div>
+        <div class="st"><b style="color:var(--ink)">S12 · Audio not on the server</b><span>Upload audio was off on the phone, so the server can't hear it (drawn on the phone as P13).</span>
+          <div class="spk"><h4>Speakers</h4><div class="row2"><span class="pill p-wait">Needs the audio</span></div><span class="mini">This recording's audio stayed on Pixel 8. Open it on the phone and choose "Upload audio for this one".</span></div></div>
+        <div class="st"><b style="color:var(--ink)">S13 · Voice profiles off</b><span>Naming works the same. There are no suggestions and no Remember tick, just one line in W7.</span>
+          <div class="spk"><h4>Who is Speaker 2?</h4><div class="field" style="padding:6px 10px; font-size:12.5px; color:var(--ink-faint)">Type a name</div><span class="mini">Want ScribeWorks to suggest names next time? <span class="lnk">Turn on voice profiles</span></span></div></div>
+        <div class="st"><b style="color:var(--ink)">S14 · Many speakers</b><span>Nine found in a 40-person workshop. Speakers 7 on are grey with a number. Names still show on every turn.</span>
+          <div class="spk"><h4>Speakers · 9</h4>
+            <div class="row2"><span class="k1"><span class="sav s">1</span></span><span class="k2"><span class="sav s">2</span></span><span class="k3"><span class="sav s">3</span></span><span class="k4"><span class="sav s">4</span></span><span class="k5"><span class="sav s">5</span></span><span class="k6"><span class="sav s">6</span></span><span class="k0"><span class="sav s">7</span></span><span class="k0"><span class="sav s">8</span></span><span class="k0"><span class="sav s">9</span></span></div>
+            <span class="mini">Speakers 8 and 9 talk for under 20 s each. Is one of them someone else? <span class="lnk">Review short speakers</span></span></div></div>
+        <div class="st"><b style="color:var(--ink)">S15 · Identify again after fixes</b><span>For when the first try was poor. It asks before it touches your fixes (Q9).</span>
+          <div class="spk"><h4>Identify speakers again?</h4><span class="mini">You named 3 speakers and moved 6 lines by hand.</span>
+            <div class="pick" style="font-size:12.5px"><div class="on" style="grid-template-columns:16px minmax(0,1fr)"><span class="rad"></span><span>Keep my names and fixes</span></div><div style="grid-template-columns:16px minmax(0,1fr)"><span class="rad"></span><span>Start over</span></div></div>
+            <div class="row2"><span class="mini">Expected speakers</span><span class="field" style="padding:3px 9px; font-size:12.5px">Detect ▾</span></div></div></div>
+        <div class="st"><b style="color:var(--ink)">S16 · Transcribe again</b><span>The phone's ⋯ › Transcribe again (P4) makes new segments. Speakers are found again and matched to the old ones by voice, so names and fixes carry over where the words line up.</span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ QUESTIONS ============ -->
+  <section id="questions">
+    <div class="sec-hd">
+      <h2>Open questions</h2>
+      <p class="muted"><b>Decided 5 Dec 2026:</b> Joel picked the recommended answer for Q1–Q9. They are recorded as SCR-5 D1–D9. Joel also asked for self-enrolled voice profiles that phones can download and use, or that server-side transcription can use. That is a new Feature, SCR-14.</p>
+    </div>
+    <div class="qs">
+
+      <form class="q card" id="q-where" data-lavish-question="Q1 where">
+        <h3>Q1 · Where does diarization run?</h3>
+        <p class="ctxl">sherpa-onnx has speaker diarization (a segmentation model plus a speaker-embedding model) on both the phone and .NET. Audio is uploaded by default (D1).</p>
+        <label class="opt"><input type="radio" name="a" value="Server, from the uploaded audio" checked><span>On the server, from the uploaded audio<span class="rec">Recommended</span></span><small>No extra battery or time on the phone, bigger models, can re-run later, and the voice profiles it matches against are already there. Recordings whose audio stays on the phone get no speakers (S12).</small></label>
+        <label class="opt"><input type="radio" name="a" value="Both: server when audio is uploaded, phone when it isn't"><span>Both: the server when audio is uploaded, the phone when it isn't</span><small>Every recording gets speakers, but there are two code paths, and the phone has to upload voice prints for matching.</small></label>
+        <label class="opt"><input type="radio" name="a" value="Phone only, right after transcribing"><span>On the phone only, right after transcribing</span><small>One place, works with audio kept local, but adds minutes and battery to every recording and needs a model download.</small></label>
+        <textarea name="notes" placeholder="Notes (optional)"></textarea>
+        <button type="submit">Queue answer</button><span class="queued" hidden>Queued ✓</span>
+      </form>
+
+      <form class="q card" id="q-count" data-lavish-question="Q2 count">
+        <h3>Q2 · Is the number of speakers asked up front, or detected?</h3>
+        <label class="opt"><input type="radio" name="a" value="Detected; optional count when identifying again" checked><span>Detected, with an optional count when you identify again<span class="rec">Recommended</span></span><small>No extra step on Stop or import, and the Plaud copies in the background so nobody's there to ask. S15 lets you say "3" when detection was off.</small></label>
+        <label class="opt"><input type="radio" name="a" value="Ask on Stop / import (optional field)"><span>An optional "How many people?" on Stop and import</span><small>Better first results when filled in. Doesn't work for background Plaud copies.</small></label>
+        <textarea name="notes" placeholder="Notes (optional)"></textarea>
+        <button type="submit">Queue answer</button><span class="queued" hidden>Queued ✓</span>
+      </form>
+
+      <form class="q card" id="q-optin" data-lavish-question="Q3 optin">
+        <h3>Q3 · Are voice profiles on or off by default?</h3>
+        <label class="opt"><input type="radio" name="a" value="Off; offered once the first time you name someone" checked><span>Off, offered once the first time you name someone<span class="rec">Recommended</span></span><small>A voice print is biometric data, so it should be a choice. Asking at the moment it's useful gets a real answer.</small></label>
+        <label class="opt"><input type="radio" name="a" value="On by default"><span>On by default</span><small>Suggestions work from day one. Saves voice prints people didn't agree to.</small></label>
+        <label class="opt"><input type="radio" name="a" value="Off; only in Settings"><span>Off, and only turned on in Settings</span><small>Quietest. Most people won't find it.</small></label>
+        <textarea name="notes" placeholder="Notes (optional)"></textarea>
+        <button type="submit">Queue answer</button><span class="queued" hidden>Queued ✓</span>
+      </form>
+
+      <form class="q card" id="q-auto" data-lavish-question="Q4 auto">
+        <h3>Q4 · Do suggestions apply on their own above a confidence, or always ask?</h3>
+        <label class="opt"><input type="radio" name="a" value="Apply at 90%+, marked Matched; suggest 60–90%; hide below" checked><span>Apply at 90% and above, marked "Matched"; suggest from 60%; hide below<span class="rec">Recommended</span></span><small>Your regulars get named with no clicks, and "Matched 94%" says it wasn't you, so a wrong owner is easy to spot. Thresholds are tuned once we measure.</small></label>
+        <label class="opt"><input type="radio" name="a" value="Always ask: pre-fill, one-click Confirm"><span>Always ask: pre-fill the best match, one click to confirm</span><small>Never wrong without you seeing it. A click per speaker per recording.</small></label>
+        <label class="opt"><input type="radio" name="a" value="Apply the best match always, fix by hand"><span>Always apply the best match, and you fix it if wrong</span><small>Fewest clicks. Wrong names reach action items unnoticed.</small></label>
+        <textarea name="notes" placeholder="Notes (optional)"></textarea>
+        <button type="submit">Queue answer</button><span class="queued" hidden>Queued ✓</span>
+      </form>
+
+      <form class="q card" id="q-scope" data-lavish-question="Q5 scope">
+        <h3>Q5 · Whose is a voice profile?</h3>
+        <label class="opt"><input type="radio" name="a" value="Per user, private" checked><span>Per user, private to the person who saved it<span class="rec">Recommended</span></span><small>Matches private recordings (D18, proposed). A shared profile would tell others who's in your recordings.</small></label>
+        <label class="opt"><input type="radio" name="a" value="Shared across the server"><span>Shared by everyone on the server</span><small>A team names Mara once. Needs a consent story for the whole team, and leaks who's where.</small></label>
+        <label class="opt"><input type="radio" name="a" value="Per user, plus each person's own voice shared"><span>Per user, plus each person can share their own voice with the server</span><small>Self-consent only: you can publish your voice, never someone else's. A good later step.</small></label>
+        <textarea name="notes" placeholder="Notes (optional)"></textarea>
+        <button type="submit">Queue answer</button><span class="queued" hidden>Queued ✓</span>
+      </form>
+
+      <form class="q card" id="q-consent" data-lavish-question="Q6 consent">
+        <h3>Q6 · How do we handle consent for other people's voice prints?</h3>
+        <label class="opt"><input type="radio" name="a" value="Account switch + consent note + per-person Remember tick" checked><span>An account switch with a consent note, and a "Remember this voice" tick each time you name someone<span class="rec">Recommended</span></span><small>The note says what a voice print is and that the person should know. The tick keeps each save a choice about one person.</small></label>
+        <label class="opt"><input type="radio" name="a" value="Only your own voice"><span>Only your own voice can be saved</span><small>No consent problem, and it still labels you in every recording. Others are named by hand each time.</small></label>
+        <label class="opt"><input type="radio" name="a" value="Switch and note only, no per-person tick"><span>The switch and note only; everyone you name is remembered</span><small>Fewer clicks. Easy to save a one-off candidate's voice without meaning to.</small></label>
+        <textarea name="notes" placeholder="Notes (optional)"></textarea>
+        <button type="submit">Queue answer</button><span class="queued" hidden>Queued ✓</span>
+      </form>
+
+      <form class="q card" id="q-many" data-lavish-question="Q7 many">
+        <h3>Q7 · How many speakers before grouping becomes noise?</h3>
+        <label class="opt"><input type="radio" name="a" value="No cap; 6 tints then grey; flag very short speakers" checked><span>No cap: six tints, then grey avatars with a number, and flag very short speakers<span class="rec">Recommended</span></span><small>Names carry the meaning, so more speakers still read. Tiny speakers are usually one person split, so S14 points at them.</small></label>
+        <label class="opt"><input type="radio" name="a" value="Cap at 8; the rest become Others"><span>Cap at 8; the rest become "Others"</span><small>Tidier, but loses who said what in a big meeting.</small></label>
+        <label class="opt"><input type="radio" name="a" value="Above 6, show names only (no turns)"><span>Above 6, drop the turn grouping and show a name on each line</span><small>Less vertical space in fast back-and-forth.</small></label>
+        <textarea name="notes" placeholder="Notes (optional)"></textarea>
+        <button type="submit">Queue answer</button><span class="queued" hidden>Queued ✓</span>
+      </form>
+
+      <form class="q card" id="q-phone" data-lavish-question="Q8 phone">
+        <h3>Q8 · What can you do with speakers on the phone?</h3>
+        <label class="opt"><input type="radio" name="a" value="See and name; merge/move/split on the web" checked><span>See and name them; merge, move lines and split on the web<span class="rec">Recommended</span></span><small>Naming right after a meeting is the common case. Selecting ranges on a phone is fiddly and rare.</small></label>
+        <label class="opt"><input type="radio" name="a" value="See only"><span>See only</span><small>Smallest phone change. You open the web to name anyone.</small></label>
+        <label class="opt"><input type="radio" name="a" value="Everything on both"><span>Everything on both</span><small>Full parity, about twice the UI work.</small></label>
+        <textarea name="notes" placeholder="Notes (optional)"></textarea>
+        <button type="submit">Queue answer</button><span class="queued" hidden>Queued ✓</span>
+      </form>
+
+      <form class="q card" id="q-reid" data-lavish-question="Q9 reid">
+        <h3>Q9 · Do your fixes survive when speakers are identified again?</h3>
+        <label class="opt"><input type="radio" name="a" value="Kept by default; Start over is a choice" checked><span>Kept by default, with Start over as a choice<span class="rec">Recommended</span></span><small>Fixes are stored as edits over the machine's labels, so a re-run or a new model never quietly undoes your work (S15).</small></label>
+        <label class="opt"><input type="radio" name="a" value="Re-run replaces everything"><span>A re-run replaces everything</span><small>Simpler storage. Loses work, so the button needs a warning.</small></label>
+        <textarea name="notes" placeholder="Notes (optional)"></textarea>
+        <button type="submit">Queue answer</button><span class="queued" hidden>Queued ✓</span>
+      </form>
+
+      <form class="q card" id="q-other" data-lavish-question="Q10 other">
+        <h3>Q10 · Anything else for speakers?</h3>
+        <p class="ctxl">For example: searching recordings by speaker, a Speakers column on W1, or something drawn here that shouldn't be in SCR-5.</p>
+        <textarea name="notes" placeholder="Anything else" style="min-height:90px"></textarea>
+        <button type="submit">Queue answer</button><span class="queued" hidden>Queued ✓</span>
+      </form>
+    </div>
+
+    <div class="sendall" style="margin-top:16px">
+      <button type="button" id="queueAll">Queue all answers</button>
+      <button type="button" class="alt" id="copyAll">Copy all answers as text</button>
+      <span data-lavish-copy-all-status role="status" aria-live="polite" class="sm muted"></span>
+    </div>
+  </section>
+</main>
+
+<script>
+// theme
+for (const r of document.querySelectorAll('input[name=theme]')) {
+  r.addEventListener('change', () => document.body.classList.toggle('dark', r.value === 'dark' && r.checked));
+}
+if (location.hash === '#dark') { document.body.classList.add('dark'); document.querySelector('input[name=theme][value=dark]').checked = true; }
+
+// W6 waveform (played up to 00:14:52 of 31:55)
+const wf = document.getElementById('wform');
+const played = (14*60+52) / (31*60+55) * 600;
+let svg = '';
+for (let x = 0; x < 600; x += 4) {
+  const h = 6 + Math.abs(Math.sin(x*0.07) * Math.cos(x*0.013) * 26) + (x % 12 === 0 ? 4 : 0);
+  svg += `<rect x="${x}" y="${20 - h/2}" width="2.4" height="${h}" rx="1.2" fill="${x < played ? 'var(--ink)' : 'var(--edge-strong)'}"/>`;
+}
+wf.innerHTML = svg;
+
+// W6 speaker lanes: one labelled lane per speaker, deterministic turns
+const speakers = [
+  { k: 'k1', ini: 'J', name: 'Joel', w: 37 },
+  { k: 'k2', ini: 'MO', name: 'Mara Okafor', w: 28 },
+  { k: 'k3', ini: 'DP', name: 'Dev Patel', w: 25 },
+  { k: 'k4', ini: '4', name: 'Speaker 4', w: 10, un: true },
+];
+let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+const turns = []; let t = 0;
+while (t < 600) {
+  let r = rnd() * 100, i = 0;
+  while (r > speakers[i].w && i < speakers.length - 1) { r -= speakers[i].w; i++; }
+  const len = 4 + rnd() * 18;
+  turns.push([i, t, Math.min(len, 600 - t)]); t += len + 0.6;
+}
+const lanes = document.getElementById('lanes');
+speakers.forEach((s, i) => {
+  const rects = turns.filter(x => x[0] === i).map(([, x, w]) => `<rect x="${x.toFixed(1)}" y="0" width="${w.toFixed(1)}" height="9" rx="2" fill="var(--sf)"/>`).join('');
+  const d = document.createElement('div');
+  d.className = 'lane ' + s.k;
+  d.innerHTML = `<span><span class="sav s">${s.ini}</span><span class="${s.un ? 'sname un' : ''}" style="${s.un ? '' : 'color:var(--ink-dim)'}">${s.name}</span></span><svg viewBox="0 0 600 9" preserveAspectRatio="none"><rect x="0" y="3.5" width="600" height="2" fill="var(--edge)"/>${rects}<rect x="${played.toFixed(1)}" y="0" width="1.5" height="9" fill="var(--ink)"/></svg>`;
+  lanes.appendChild(d);
+});
+
+// questions
+function answerOf(form) {
+  const fd = new FormData(form);
+  return { choice: fd.get('a'), notes: (fd.get('notes') || '').trim() };
+}
+function queueForm(form) {
+  const key = form.getAttribute('data-lavish-question');
+  const title = form.querySelector('h3').textContent;
+  const { choice, notes } = answerOf(form);
+  if (!choice && !notes) return false;
+  const text = `${title} → ${choice || '(no pick)'}${notes ? ' | notes: ' + notes : ''}`;
+  if (window.lavish?.queuePrompt) {
+    window.lavish.queuePrompt(`SCR-5 mockups. ${text}`, { tag: 'choice', text, element: form, queueKey: key, data: { question: key, answer: choice || null, notes } });
+  }
+  const q = form.querySelector('.queued'); if (q) q.hidden = false;
+  return true;
+}
+for (const f of document.querySelectorAll('form.q')) {
+  f.addEventListener('submit', e => { e.preventDefault(); queueForm(f); });
+  f.addEventListener('change', () => { const q = f.querySelector('.queued'); if (q) q.hidden = true; });
+}
+document.getElementById('queueAll').addEventListener('click', () => {
+  document.querySelectorAll('form.q').forEach(queueForm);
+});
+document.getElementById('copyAll').addEventListener('click', async (e) => {
+  const out = [...document.querySelectorAll('form.q')].map(f => {
+    const { choice, notes } = answerOf(f);
+    return `${f.querySelector('h3').textContent}\n  ${choice || '(no pick)'}${notes ? '\n  notes: ' + notes : ''}`;
+  }).join('\n');
+  const status = e.target.parentElement.querySelector('[data-lavish-copy-all-status]');
+  try { await navigator.clipboard.writeText(out); status.textContent = 'Copied. Paste it into the chat.'; }
+  catch { status.textContent = 'Copy failed; select the text manually.'; }
+});
+</script>
+</body>
+</html>

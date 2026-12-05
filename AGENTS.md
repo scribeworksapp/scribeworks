@@ -34,6 +34,7 @@ The ShipLean project **SCR** (ScribeWorks). Each Feature is an SCR key; SCR-1 se
 | `store/` | Release scripts Mobile release runs (`app_version.py`, `save_builds.py`) and their tests |
 | `design/brand/` | Brand kit (SCR-13): logo, app icon, favicon, Rubric palette tokens for light and dark, and the rules for using them. Start here for any colour, icon or logo |
 | `design/scr-2-v1/` | SCR-2 v1 mockups: every phone and web screen (HTML + light/dark PNGs) and decisions D6–D16. The reference for building v1 |
+| `design/scr-<key>-<name>/` | Mockups for each later Feature (SCR-3 summaries, 4 clean-up, 5 speakers, 6 LLM choice, 7 MCP, 8+10 sign-in and sharing, 9 webhooks, 11+12 websites): HTML, light/dark PNGs and a README with that Feature's decisions. `design/shoot-mockups.mjs` regenerates the PNGs |
 | `docs/mobile-release.md` | How a build reaches TestFlight and Play, and the one-time Expo, Apple and Play setup |
 | `src/Directory.Build.props`, `.editorconfig` | net10, warnings as errors, Sonar + Agoda analyzers, `TimeProvider`-only clock (`src/BannedSymbols.txt`) |
 | `src/Dockerfile`, `src/docker-compose.yml` | Single image: node stage builds the SPA into wwwroot, then dotnet publish; runs as the non-root app user |
