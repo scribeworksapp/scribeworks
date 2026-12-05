@@ -6,7 +6,7 @@ namespace ScribeWorks.WebApi.Tests.Speakers;
 
 // Every K3 route's status codes and reply shape, against the stubs. Each wave-1 task replaces a stub and keeps these green.
 [TestFixture]
-public class RoutesTests : SpeakersApiFixture
+public class RoutesTests : SpeakerJobsFixture
 {
     private static readonly Guid SomeSpeaker = Guid.Parse("11111111-1111-1111-1111-111111111111");
 
@@ -54,6 +54,7 @@ public class RoutesTests : SpeakersApiFixture
     {
         var id = await CreateAsync(Client, NewRequest($"routes-not-yours-{route.Name}"));
         await PutAudioAsync(Client, id, new byte[2048]);
+        await WaitUntilIdleAsync(id);
         using var other = ClientFor(await TestUsers.ApprovedAsync("speakers-routes-other@example.test"));
         using var request = route.Request(id, SomeSpeaker, route.Body);
 
@@ -68,6 +69,7 @@ public class RoutesTests : SpeakersApiFixture
     {
         var id = await CreateAsync(Client, NewRequest($"routes-busy-{route.Name}"));
         await PutAudioAsync(Client, id, new byte[2048]);
+        await WaitUntilIdleAsync(id);
         await SetStateAsync(id, SpeakersState.Running, 40);
         using var request = route.Request(id, SomeSpeaker, route.Body);
 
@@ -82,6 +84,7 @@ public class RoutesTests : SpeakersApiFixture
     {
         var id = await CreateAsync(Client, NewRequest($"routes-invalid-{route.Name}"));
         await PutAudioAsync(Client, id, new byte[2048]);
+        await WaitUntilIdleAsync(id);
         using var request = route.Request(id, SomeSpeaker, route.InvalidBody);
 
         var response = await Client.SendAsync(request);
@@ -94,6 +97,7 @@ public class RoutesTests : SpeakersApiFixture
     {
         var id = await CreateAsync(Client, NewRequest("routes-identify"));
         await PutAudioAsync(Client, id, new byte[2048]);
+        await WaitUntilIdleAsync(id);
         using var request = EditRoutes.Single(r => r.Name == "identify").Request(id, SomeSpeaker, new { keepFixes = false, expectedSpeakers = 3 });
 
         var response = await Client.SendAsync(request);
@@ -119,6 +123,7 @@ public class RoutesTests : SpeakersApiFixture
     {
         var id = await CreateAsync(Client, NewRequest($"routes-shape-{route.Name}"));
         await PutAudioAsync(Client, id, new byte[2048]);
+        await WaitUntilIdleAsync(id);
         using var request = route.Request(id, SomeSpeaker, route.Body);
 
         var response = await Client.SendAsync(request);
@@ -141,6 +146,7 @@ public class RoutesTests : SpeakersApiFixture
     {
         var id = await CreateAsync(Client, NewRequest("routes-state"));
         await PutAudioAsync(Client, id, new byte[2048]);
+        await WaitUntilIdleAsync(id);
 
         await SetStateAsync(id, SpeakersState.Running, 40);
         var running = (await JsonOf(await Client.GetAsync($"/api/recordings/{id}")))!["speakers"]!;
