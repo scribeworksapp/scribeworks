@@ -24,6 +24,10 @@ public interface IUserAccounts
 
     // → Rejected, and no longer admin. NotFoundException for an unknown id, ConflictException for yourself.
     Task RejectAsync(Guid id);
+
+    // Makes the person an admin or a member. No guard (the last-admin rule lives in PeopleAdmin). NotFoundException for an
+    // unknown id.
+    Task SetRoleAsync(Guid id, bool isAdmin);
 }
 
 [RegisterPerRequest(For = typeof(IUserAccounts))]
@@ -83,6 +87,14 @@ public class UserAccounts(
         var user = await GetAsync(id);
         user.State = UserState.Rejected;
         user.IsAdmin = false;
+        await db.SaveChangesAsync();
+        await SendStateChangedAsync(id);
+    }
+
+    public async Task SetRoleAsync(Guid id, bool isAdmin)
+    {
+        var user = await GetAsync(id);
+        user.IsAdmin = isAdmin;
         await db.SaveChangesAsync();
         await SendStateChangedAsync(id);
     }
