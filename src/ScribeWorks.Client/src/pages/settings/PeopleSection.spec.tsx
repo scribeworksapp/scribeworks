@@ -366,11 +366,9 @@ test('people: Invite people opens the invite dialog', async ({ mount, page }) =>
   const component = await mount(<PeopleSectionStory />);
   await open(component);
 
-  const button = component.getByRole('button', { name: /Invite people/ });
-  await expect(button).toHaveAttribute('aria-expanded', 'false');
-  await button.click();
-  // The dialog itself is drawn and tested with InviteDialog; here it is asked to open.
-  await expect(button).toHaveAttribute('aria-expanded', 'true');
+  await expect(component.getByRole('dialog')).toHaveCount(0);
+  await component.getByRole('button', { name: /Invite people/ }).click();
+  await expect(page.getByRole('dialog')).toBeVisible();
 });
 
 test('people: hidden for non-admins', async ({ mount, page }) => {
