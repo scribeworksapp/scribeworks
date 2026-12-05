@@ -18,6 +18,12 @@ for (const scheme of ['light', 'dark'] as const) {
   });
 }
 
+test('recordings: header shows the total duration as HH:MM:SS', async ({ mount }) => {
+  const component = await mount(<RecordingsStory routes={{ 'GET /api/recordings': list }} />);
+
+  await expect(component.getByRole('heading', { name: /Recordings/ })).toContainText('86:12:00');
+});
+
 test('recordings: source chip filters', async ({ mount }) => {
   const component = await mount(
     <RecordingsStory
@@ -69,7 +75,9 @@ test('recordings: load failure offers retry', async ({ mount, page }) => {
   await page.route('**/api/recordings', (route) => {
     calls += 1;
     if (calls === 1) return route.fulfill({ status: 500, json: { error: 'boom' } });
-    return route.fulfill({ json: { rows: [], sources: [], total: 0, totalDurationMs: 0, isEmpty: true } });
+    return route.fulfill({
+      json: { rows: [], sources: [], total: 0, totalDurationMs: 0, isEmpty: true },
+    });
   });
   const component = await mount(<RecordingsStory />);
 

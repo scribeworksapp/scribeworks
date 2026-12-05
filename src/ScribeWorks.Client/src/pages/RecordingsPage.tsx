@@ -76,7 +76,10 @@ export function RecordingsPage() {
   return (
     <div className="space-y-4">
       <h1 className="page-title">
-        Recordings <span className="text-meta font-normal text-ink-muted">{data.total} · {formatClock(data.totalDurationMs / 1000)}</span>
+        Recordings{' '}
+        <span className="text-meta font-normal text-ink-muted">
+          {data.total} · {formatClock(data.totalDurationMs / 1000)}
+        </span>
       </h1>
       <RecordingsToolbar
         search={search}

@@ -34,6 +34,8 @@ export type RecordingPage = {
   sourceLabel: string;
   recordedLabel: string;
   uploadedLabel: string;
+  copiedLabel: string | null;
+  transcribedLabel: string | null;
   lengthLabel: string;
   words: number;
   phoneName: string | null;

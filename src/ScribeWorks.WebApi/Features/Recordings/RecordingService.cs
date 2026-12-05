@@ -58,6 +58,8 @@ public class RecordingService(AppDbContext db, ICurrentUser currentUser, IBlobSt
             Engine = request.Engine,
             Words = RecordingLabels.Words(request.Segments.Select(s => s.Text)),
             UploadedAt = clock.GetUtcNow(),
+            CopiedAt = request.CopiedAt,
+            TranscribedAt = request.TranscribedAt,
         };
         db.Recordings.Add(recording);
         db.RecordingSegments.AddRange(request.Segments.Select((s, index) => new RecordingSegment
@@ -158,6 +160,8 @@ public class RecordingService(AppDbContext db, ICurrentUser currentUser, IBlobSt
             RecordingLabels.Source(r.SourceKind),
             RecordingLabels.Moment(r.RecordedAt, r.RecordedOffset),
             RecordingLabels.Moment(r.UploadedAt, r.RecordedOffset),
+            RecordingLabels.Stamp(r.CopiedAt, r.RecordedOffset, r.PhoneName, "· "),
+            RecordingLabels.Stamp(r.TranscribedAt, r.RecordedOffset, r.PhoneName, "· on "),
             RecordingLabels.Length(r.DurationMs),
             r.Words,
             r.PhoneName,

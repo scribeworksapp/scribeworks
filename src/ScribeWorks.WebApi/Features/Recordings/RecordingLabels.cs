@@ -20,6 +20,18 @@ public static class RecordingLabels
     public static string Moment(DateTimeOffset moment, TimeSpan offset)
         => moment.ToOffset(offset).ToString("d MMM yyyy, HH:mm", Culture);
 
+    // "5 Dec 2026, 08:31 · Pixel 8"; null when the moment was never sent. The phone part is dropped when unknown.
+    public static string? Stamp(DateTimeOffset? moment, TimeSpan offset, string? phoneName, string phonePrefix)
+    {
+        if (moment == null)
+        {
+            return null;
+        }
+
+        var text = Moment(moment.Value, offset);
+        return phoneName == null ? text : $"{text} {phonePrefix}{phoneName}";
+    }
+
     // h:mm:ss, or m:ss under an hour.
     public static string Length(long durationMs)
     {
