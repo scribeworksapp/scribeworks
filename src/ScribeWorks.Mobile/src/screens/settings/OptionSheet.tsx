@@ -1,4 +1,5 @@
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { fonts, Icon, useTheme } from '../../theme';
 
 export type SheetOption = { key: string; label: string; detail?: string };
@@ -20,6 +21,7 @@ export function OptionSheet({
   onClose: () => void;
 }) {
   const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
   return (
     <Modal visible transparent animationType="fade" onRequestClose={onClose}>
       <View style={styles.backdrop}>
@@ -31,7 +33,10 @@ export function OptionSheet({
         />
         <View style={[styles.sheet, { backgroundColor: colors.panel, borderColor: colors.edge }]}>
           <Text style={[styles.title, { color: colors.ink }]}>{title}</Text>
-          <ScrollView>
+          <ScrollView
+            testID="option-sheet-scroll"
+            contentContainerStyle={{ paddingBottom: insets.bottom }}
+          >
             {options.map((option) => {
               const selected = option.key === selectedKey;
               return (
@@ -69,7 +74,6 @@ const styles = StyleSheet.create({
     borderTopLeftRadius: 20,
     borderTopRightRadius: 20,
     borderWidth: 1,
-    paddingBottom: 16,
   },
   title: { fontFamily: fonts.bold, fontSize: 20, padding: 20 },
   option: {

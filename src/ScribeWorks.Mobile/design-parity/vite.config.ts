@@ -18,6 +18,10 @@ export default defineConfig({
         replacement: stub('vector-icons-material-community.tsx'),
       },
       { find: /^react-native$/, replacement: 'react-native-web' },
+      {
+        find: /^react-native-safe-area-context$/,
+        replacement: stub('react-native-safe-area-context.ts'),
+      },
       { find: /^expo-router$/, replacement: stub('expo-router.ts') },
       { find: /^expo-audio$/, replacement: stub('expo-audio.ts') },
       { find: /^expo-file-system$/, replacement: stub('expo-file-system.ts') },
