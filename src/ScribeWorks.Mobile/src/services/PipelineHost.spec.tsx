@@ -8,12 +8,20 @@ import { createFakeSessionStore } from '../core/session/fakeSessionStore';
 import { createFakePowerPolicy } from '../core/transcribe/fakeTranscribe';
 import { createFakeDeviceSources } from '../core/sources/fakeDeviceSources';
 import { attachBackgroundCopy } from '../plaud/background/startBackgroundCopy';
+import { checkBluetoothAccess } from '../plaud/ble/bluetoothAccess';
+import { getPlaudDeviceStore } from './deviceSources';
 import { PipelineHost } from './PipelineHost';
 import { ServicesProvider } from './ServicesProvider';
 import { createPipeline, type HostedPipeline } from './pipeline';
 
 jest.mock('../plaud/background/startBackgroundCopy', () => ({
   attachBackgroundCopy: jest.fn(() => jest.fn()),
+}));
+
+jest.mock('../plaud/ble/bluetoothAccess', () => ({
+  // Not allowed unless a test says so, so the other tests never start a real scan.
+  checkBluetoothAccess: jest.fn(async () => ({ granted: false, message: 'no' })),
+  onBluetoothGranted: jest.fn(() => jest.fn()),
 }));
 
 function setup() {
@@ -85,6 +93,35 @@ describe('pipeline host', () => {
     expect(detach).not.toHaveBeenCalled();
     await view.unmount();
     expect(detach).toHaveBeenCalledTimes(1);
+  });
+
+  it('nearby: watch starts with the app and stops on unmount', async () => {
+    const t = setup();
+    let signal: AbortSignal | undefined;
+    const watch = jest.fn((own: AbortSignal) => {
+      signal = own;
+      return new Promise<void>(() => undefined);
+    });
+    jest.spyOn(getPlaudDeviceStore(), 'watch').mockImplementation(watch);
+    jest.mocked(checkBluetoothAccess).mockResolvedValueOnce({ granted: true });
+
+    const view = await t.mount();
+
+    await waitFor(() => expect(watch).toHaveBeenCalledTimes(1));
+    expect(signal?.aborted).toBe(false);
+    await view.unmount();
+    expect(signal?.aborted).toBe(true);
+  });
+
+  it('nearby: does not scan while Bluetooth is not allowed', async () => {
+    const t = setup();
+    const watch = jest.fn(async () => undefined);
+    jest.spyOn(getPlaudDeviceStore(), 'watch').mockImplementation(watch);
+
+    await t.mount();
+    await new Promise((resolve) => setImmediate(resolve));
+
+    expect(watch).not.toHaveBeenCalled();
   });
 
   it('resumes on launch', async () => {

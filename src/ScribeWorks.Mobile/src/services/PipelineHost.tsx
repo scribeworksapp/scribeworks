@@ -2,10 +2,13 @@ import NetInfo from '@react-native-community/netinfo';
 import { useEffect } from 'react';
 import { AppState } from 'react-native';
 import { attachBackgroundCopy } from '../plaud/background/startBackgroundCopy';
+import { checkBluetoothAccess, onBluetoothGranted } from '../plaud/ble/bluetoothAccess';
+import { getPlaudDeviceStore } from './deviceSources';
 import { isHostedPipeline } from './pipeline';
 import { useServices } from './ServicesProvider';
 
-// Runs the pipeline at launch and whenever something it waits on changes. Renders nothing.
+// Runs the pipeline at launch and whenever something it waits on changes, and keeps the nearby-recorders scan going while
+// the app is open. Renders nothing.
 export function PipelineHost() {
   const { pipeline, repo, power, session, deviceSources } = useServices();
 
@@ -36,6 +39,27 @@ export function PipelineHost() {
     const unsubscribeSession = session.subscribe(kick);
     const detachBackgroundCopy = attachBackgroundCopy(deviceSources);
 
+    // The scan needs Bluetooth access, which a screen asks for (never launch), so it starts at launch only when access is
+    // already there and starts later when a screen gets it.
+    let watching: AbortController | null = null;
+    const startWatch = () => {
+      if (watching) return;
+      const own = new AbortController();
+      watching = own;
+      void checkBluetoothAccess()
+        .then((access) =>
+          access.granted && !own.signal.aborted
+            ? getPlaudDeviceStore().watch(own.signal)
+            : undefined,
+        )
+        .catch(() => undefined)
+        .finally(() => {
+          if (watching === own) watching = null;
+        });
+    };
+    startWatch();
+    const unsubscribeGranted = onBluetoothGranted(startWatch);
+
     return () => {
       unsubscribeRepo();
       appState.remove();
@@ -43,6 +67,9 @@ export function PipelineHost() {
       unsubscribeNetwork();
       unsubscribeSession();
       detachBackgroundCopy();
+      unsubscribeGranted();
+      watching?.abort();
+      watching = null;
     };
   }, [pipeline, repo, power, session, deviceSources]);
 

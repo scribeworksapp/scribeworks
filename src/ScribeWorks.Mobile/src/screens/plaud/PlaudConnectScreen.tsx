@@ -2,6 +2,7 @@ import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import type { DiscoveredDevice } from '../../core/sources/DeviceSource';
+import { requestBluetoothAccess } from '../../plaud/ble/bluetoothAccess';
 import {
   PlaudBadLoginError,
   PlaudNetworkError,
@@ -36,24 +37,36 @@ export function PlaudConnectScreen() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [, rerender] = useState(0);
+  const [bluetoothMessage, setBluetoothMessage] = useState<string | null>(null);
 
   useEffect(() => deviceSources.subscribe(() => rerender((n) => n + 1)), [deviceSources]);
 
   useEffect(() => {
     const controller = new AbortController();
     setScanning(true);
-    deviceDiscovery
-      .scan(controller.signal, (device) =>
-        setFound((list) =>
-          list.some((d) => d.id === device.id)
-            ? list.map((d) => (d.id === device.id ? device : d))
-            : [...list, device],
-        ),
-      )
-      .catch(() => undefined)
-      .finally(() => {
-        if (!controller.signal.aborted) setScanning(false);
-      });
+    setBluetoothMessage(null);
+    void requestBluetoothAccess()
+      .then((access) => {
+        if (controller.signal.aborted) return;
+        if (!access.granted) {
+          setBluetoothMessage(access.message);
+          setScanning(false);
+          return;
+        }
+        return deviceDiscovery
+          .scan(controller.signal, (device) =>
+            setFound((list) =>
+              list.some((d) => d.id === device.id)
+                ? list.map((d) => (d.id === device.id ? device : d))
+                : [...list, device],
+            ),
+          )
+          .catch(() => undefined)
+          .finally(() => {
+            if (!controller.signal.aborted) setScanning(false);
+          });
+      })
+      .catch(() => setScanning(false));
     return () => controller.abort();
   }, [deviceDiscovery]);
 
@@ -92,7 +105,15 @@ export function PlaudConnectScreen() {
       testID={screenTestIds.plaudConnect}
     >
       <Text style={heading}>Find it</Text>
-      {found.length === 0 ? (
+      {bluetoothMessage ? (
+        <Text
+          accessibilityRole="alert"
+          style={{ color: colors.danger, fontSize: 16, lineHeight: 24 }}
+        >
+          {bluetoothMessage}
+        </Text>
+      ) : null}
+      {found.length === 0 && !bluetoothMessage ? (
         <Text style={text}>
           {scanning ? 'Looking for a Plaud nearby…' : 'No Plaud found. Wake it and try again.'}
         </Text>
