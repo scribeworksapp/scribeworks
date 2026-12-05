@@ -235,7 +235,10 @@ export function RecordingScreen({ now = () => new Date() }: { now?: () => Date }
 
       <View style={styles.metaRow}>
         <Icon name="device" color={colors.inkMuted} size={18} />
-        <Text style={[styles.meta, { color: colors.inkMuted }]} numberOfLines={1}>
+        <Text
+          style={[styles.meta, styles.metaSource, { color: colors.inkMuted }]}
+          numberOfLines={1}
+        >
           {rec.sourceName}
         </Text>
         <Text style={[styles.meta, { color: colors.inkMuted }]} numberOfLines={1}>
@@ -389,8 +392,9 @@ const styles = StyleSheet.create({
   renameRow: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12 },
   input: { flex: 1, borderWidth: 1, borderRadius: 8, padding: 8, fontSize: 17 },
   metaRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  meta: { fontSize: 15, lineHeight: 18, fontFamily: fonts.regular, flexShrink: 1 },
-  pillSlot: { flex: 1, alignItems: 'flex-end' },
+  meta: { fontSize: 15, lineHeight: 18, fontFamily: fonts.regular, flexShrink: 0 },
+  metaSource: { flexShrink: 1 },
+  pillSlot: { flexShrink: 0, marginLeft: 'auto' },
   menu: { borderWidth: 1, borderRadius: 12, overflow: 'hidden' },
   menuItem: { padding: 14 },
   stateRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
