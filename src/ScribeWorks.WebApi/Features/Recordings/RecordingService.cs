@@ -6,6 +6,7 @@ using ScribeWorks.WebApi.Features.Events;
 using ScribeWorks.WebApi.Features.Live;
 using ScribeWorks.WebApi.Features.Recordings.Contracts;
 using ScribeWorks.WebApi.Features.Recordings.Data;
+using ScribeWorks.WebApi.Features.Speakers.Contracts;
 using ScribeWorks.WebApi.Infrastructure;
 using ScribeWorks.WebApi.Infrastructure.Identity;
 
@@ -179,7 +180,7 @@ public class RecordingService(AppDbContext db, ICurrentUser currentUser, IBlobSt
 
     private async Task<RecordingPageView> PageOfAsync(Recording r)
     {
-        var segments = await db.RecordingSegments.AsNoTracking().Where(s => s.RecordingId == r.Id).OrderBy(s => s.Index).ToListAsync();
+        var segments = await db.RecordingSegments.AsNoTracking().Where(s => s.RecordingId == r.Id).OrderBy(s => s.StartMs).ThenBy(s => s.Index).ToListAsync();
         var hasAudio = r.AudioBlobKey != null;
         return new RecordingPageView(
             r.Id,
@@ -191,14 +192,35 @@ public class RecordingService(AppDbContext db, ICurrentUser currentUser, IBlobSt
             RecordingLabels.Stamp(r.CopiedAt, r.RecordedOffset, r.PhoneName, "· "),
             RecordingLabels.Stamp(r.TranscribedAt, r.RecordedOffset, r.PhoneName, "· on "),
             RecordingLabels.Length(r.DurationMs),
+            r.DurationMs,
             r.Words,
             r.PhoneName,
             r.Engine,
             r.Language,
             hasAudio ? $"/api/recordings/{r.Id}/audio" : null,
             hasAudio ? RecordingLabels.Audio(r.AudioContentType!, r.AudioBytes ?? 0) : null,
-            segments.Select(s => new SegmentView((int)s.StartMs, RecordingLabels.Clock(s.StartMs), s.Text)).ToList());
+            segments.Select(s => new SegmentView(s.Index, (int)s.StartMs, (int)s.EndMs, RecordingLabels.Clock(s.StartMs), s.Text, SpeakerId: null)).ToList(),
+            SpeakersBlockOf(r));
     }
+
+    // S1135 flags the marker below as an error; it stays until the speakers view replaces this block.
+#pragma warning disable S1135
+    // TODO: replace the null speakerId on each segment and this block with the speakers view once the speakers seam exists.
+#pragma warning restore S1135
+    private static SpeakersView SpeakersBlockOf(Recording r)
+        => r.AudioBlobKey == null
+            ? new SpeakersView(
+                "needs_audio",
+                null,
+                $"This recording's audio stayed on {r.PhoneName ?? "the phone"}. Open it on the phone and choose \"Upload audio for this one\".",
+                null,
+                null,
+                null,
+                null,
+                null,
+                [],
+                [])
+            : new SpeakersView("none", null, null, null, null, null, null, null, [], []);
 
     private static RecordingRow RowOf(Recording r) => new(
         r.Id,
