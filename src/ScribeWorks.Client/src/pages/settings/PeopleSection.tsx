@@ -1,10 +1,13 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { approvePerson, listPeople, rejectPerson } from '../../api/people';
 import type { PersonRow } from '../../api/peopleTypes';
+import { useLiveEvent, useReReadOnLive } from '../../realtime/hooks';
 import { useMe } from '../../SignInGate';
 
 const roleLabel = { pending: 'Waiting', approved: 'Approved', rejected: 'Rejected' } as const;
 
+// Settings > People (C5), for admins. It re-reads the list when someone signs up or is approved or rejected elsewhere
+// (peopleChanged) and when the live connection comes back.
 export function PeopleSection() {
   const me = useMe();
   const [rows, setRows] = useState<PersonRow[] | null>(null);
@@ -14,13 +17,19 @@ export function PeopleSection() {
 
   const failed = (e: unknown) => setError(e instanceof Error ? e.message : 'That did not work');
 
-  useEffect(() => {
+  const load = useCallback(() => {
     if (isAdmin) {
       listPeople()
         .then((people) => setRows(people.rows))
         .catch((e: unknown) => setError(e instanceof Error ? e.message : 'Could not load people'));
     }
   }, [isAdmin]);
+
+  useEffect(load, [load]);
+  useLiveEvent((e) => {
+    if (e.type === 'peopleChanged') load();
+  });
+  useReReadOnLive(load);
 
   if (!isAdmin) return null;
 
