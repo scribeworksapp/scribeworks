@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using ScribeWorks.WebApi.Data;
 using ScribeWorks.WebApi.Features.Accounts;
+using ScribeWorks.WebApi.Features.Accounts.Invites.Data;
 using ScribeWorks.WebApi.Features.Recordings.Data;
 using ScribeWorks.WebApi.Features.Recordings.Sharing.Data;
 
@@ -34,8 +35,8 @@ public class SharingSchemaTests : ApiTestFixture
     {
         using var scope = Factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-        var owner = new User { Id = Guid.NewGuid(), Email = "owner@example.com", Name = "Owner" };
-        var viewer = new User { Id = Guid.NewGuid(), Email = "viewer@example.com", Name = "Viewer" };
+        var owner = new User { Id = Guid.NewGuid(), Email = $"owner-{Guid.NewGuid():N}@example.com", Name = "Owner" };
+        var viewer = new User { Id = Guid.NewGuid(), Email = $"viewer-{Guid.NewGuid():N}@example.com", Name = "Viewer" };
         var recording = NewRecording(owner.Id);
         db.Users.AddRange(owner, viewer);
         db.Recordings.Add(recording);
@@ -51,21 +52,68 @@ public class SharingSchemaTests : ApiTestFixture
     public async Task Recording_WhenCreatedWithoutLinkScope_ShouldDefaultToPeople()
     {
         var recordingId = Guid.NewGuid();
-        using (var scope = Factory.Services.CreateScope())
-        {
-            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-            var owner = new User { Id = Guid.NewGuid(), Email = "scope@example.com", Name = "Owner" };
-            db.Users.Add(owner);
-            db.Recordings.Add(NewRecording(owner.Id, recordingId));
-            await db.SaveChangesAsync();
-        }
+        using var scope = Factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var owner = new User { Id = Guid.NewGuid(), Email = $"scope-{Guid.NewGuid():N}@example.com", Name = "Owner" };
+        db.Users.Add(owner);
+        await db.SaveChangesAsync();
 
-        using var readScope = Factory.Services.CreateScope();
-        var readDb = readScope.ServiceProvider.GetRequiredService<AppDbContext>();
-        var stored = await readDb.Recordings.AsNoTracking().SingleAsync(r => r.Id == recordingId);
+        // Raw insert that leaves LinkScope out, so only the database default can fill it, and the stored text is visible.
+        await db.Database.ExecuteSqlInterpolatedAsync($"""
+            INSERT INTO "Recordings" ("Id", "UserId", "SourceKind", "SourceName", "ExternalId", "Title", "RecordedAt",
+                "RecordedOffsetMinutes", "DurationMs", "Words", "UploadedAt")
+            VALUES ({recordingId}, {owner.Id}, 'Plaud', 'Plaud', 'device-file-1', 'Plaud', 0, 0, 0, 0, 0)
+            """);
+        var stored = await db.Database
+            .SqlQuery<string>($"SELECT \"LinkScope\" AS Value FROM \"Recordings\" WHERE \"Id\" = {recordingId}")
+            .SingleAsync();
 
-        stored.LinkScope.ShouldBe(LinkScope.People);
+        stored.ShouldBe("People");
     }
+
+    [Test]
+    public async Task Invite_WhenSameTokenHashTwice_ShouldViolateUniqueIndex()
+    {
+        using var scope = Factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var admin = new User { Id = Guid.NewGuid(), Email = $"admin-{Guid.NewGuid():N}@example.com", Name = "Admin" };
+        db.Users.Add(admin);
+        db.Invites.Add(NewInvite(admin.Id, $"one-{Guid.NewGuid():N}@example.com", "same-hash"));
+        await db.SaveChangesAsync();
+
+        db.Invites.Add(NewInvite(admin.Id, $"two-{Guid.NewGuid():N}@example.com", "same-hash"));
+
+        await Should.ThrowAsync<DbUpdateException>(() => db.SaveChangesAsync());
+    }
+
+    [Test]
+    public async Task Recording_WhenDeletedWhileItHasAShare_ShouldBeRefusedByForeignKey()
+    {
+        using var scope = Factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var owner = new User { Id = Guid.NewGuid(), Email = $"owner-{Guid.NewGuid():N}@example.com", Name = "Owner" };
+        var viewer = new User { Id = Guid.NewGuid(), Email = $"viewer-{Guid.NewGuid():N}@example.com", Name = "Viewer" };
+        var recording = NewRecording(owner.Id);
+        db.Users.AddRange(owner, viewer);
+        db.Recordings.Add(recording);
+        db.RecordingShares.Add(NewShare(recording.Id, viewer.Id, ShareVia.Person));
+        await db.SaveChangesAsync();
+
+        await Should.ThrowAsync<Exception>(() =>
+            db.Database.ExecuteSqlInterpolatedAsync($"DELETE FROM \"Recordings\" WHERE \"Id\" = {recording.Id}"));
+
+        (await db.RecordingShares.CountAsync()).ShouldBe(1);
+    }
+
+    private static Invite NewInvite(Guid invitedBy, string email, string tokenHash) => new()
+    {
+        Id = Guid.NewGuid(),
+        Email = email,
+        TokenHash = tokenHash,
+        InvitedByUserId = invitedBy,
+        CreatedAt = new DateTimeOffset(2026, 12, 5, 0, 0, 0, TimeSpan.Zero),
+        ExpiresAt = new DateTimeOffset(2026, 12, 12, 0, 0, 0, TimeSpan.Zero),
+    };
 
     private static Recording NewRecording(Guid userId, Guid? id = null) => new()
     {
