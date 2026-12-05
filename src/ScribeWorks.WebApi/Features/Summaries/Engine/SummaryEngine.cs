@@ -45,7 +45,9 @@ public sealed class SummaryEngine(ILlmClient client) : ISummaryEngine
         }
 
         var markdown = total == 1 ? notes[0] : await CombineAsync(template, transcript, endpoint, notes, budget, progress, cancellationToken);
-        return new EngineResult(SummaryMarkdownNormaliser.Normalise(markdown, template.Sections, transcript.DurationMs), total);
+        // Times first, so a time the model made up past the end is still dropped by the normaliser.
+        var timed = TimeMatcher.FillMissing(markdown, transcript.Segments);
+        return new EngineResult(SummaryMarkdownNormaliser.Normalise(timed, template.Sections, transcript.DurationMs), total);
     }
 
     private async Task<string> CombineAsync(

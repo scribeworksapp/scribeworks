@@ -94,4 +94,25 @@ public class SummaryEngineTests
         result.Markdown.ShouldContain("- Part 1 point [01:05]");
         result.Markdown.ShouldContain($"- Part {parts.Count} point [{parts.Count:00}:05]");
     }
+
+    [Test]
+    public async Task Summarise_WhenCombineReplyHasNoTimes_ShouldGiveBulletsTheirSegmentTime()
+    {
+        var segments = new[]
+        {
+            new TranscriptSegment(0, 0, 60_000, new string('x', 6000) + " the harbour flat keys"),
+            new TranscriptSegment(1, 60_000, 120_000, new string('y', 6000) + " plumber coming thursday"),
+            new TranscriptSegment(2, 120_000, 180_000, new string('z', 6000) + " measure the back room"),
+        };
+        var transcript = new TranscriptInput("Notes", "en", 180_000, segments);
+        var client = new ScriptedLlmClient((messages, _) => "## Key points\n- The plumber is coming on Thursday\n- Measure the back room\n- Something unrelated about budgets\n");
+
+        var result = await new SummaryEngine(client).SummariseAsync(
+            EngineFixtures.Meeting, transcript, EngineFixtures.Endpoint(4096), [], new EngineFixtures.Recorder(), CancellationToken.None);
+
+        result.Parts.ShouldBeGreaterThan(1);
+        result.Markdown.ShouldContain("- The plumber is coming on Thursday [01:00]");
+        result.Markdown.ShouldContain("- Measure the back room [02:00]");
+        result.Markdown.ShouldContain("- Something unrelated about budgets\n");
+    }
 }
