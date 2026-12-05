@@ -3,6 +3,9 @@ import type { BackgroundCopyHost } from './BackgroundCopyHost';
 
 const DEFAULT_TIMEOUT_MS = 30 * 60 * 1000;
 
+// One copy at a time in this JS runtime, however many tasks the OS starts (each Android headless start builds its own).
+let running = false;
+
 export interface BackgroundCopyTaskDeps {
   registry: DeviceSourcesRegistry;
   host: BackgroundCopyHost;
@@ -17,10 +20,9 @@ function eligible(source: DeviceSource): boolean {
 
 // The headless task: copies new recordings from every device with background copy on, then stops the service, also
 // when a copy throws. One device failing does not stop the others; the first error is rethrown after the service stops.
-// A second run while one is going returns at once: the first one stops the service.
+// A second run while one is going, from any task, returns at once: the first one stops the service.
 export function createBackgroundCopyTask(deps: BackgroundCopyTaskDeps): () => Promise<void> {
   const { registry, host, timeoutMs = DEFAULT_TIMEOUT_MS } = deps;
-  let running = false;
   return async () => {
     if (running) return;
     running = true;

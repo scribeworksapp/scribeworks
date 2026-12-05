@@ -37,5 +37,6 @@ export function attachBackgroundCopy(registry: DeviceSourcesRegistry): () => voi
   return () => {
     stopFollowing();
     stopRestore();
+    void host.unregisterScan();
   };
 }
