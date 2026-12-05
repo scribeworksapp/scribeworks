@@ -8,7 +8,7 @@ export function createFakeSources(): SourcesRegistry {
       kind: 'plaud',
       name: 'Plaud',
       description: 'Copy from a Plaud recorder',
-      route: '/plaud-connect',
+      route: '/plaud/connect',
     },
   ];
   return { list: () => sources };

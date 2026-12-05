@@ -10,7 +10,10 @@ import type {
 export function createFakeDeviceSource(
   discovered: DiscoveredDevice,
   items: DeviceRecordingItem[] = [],
+  // The registry's hooks: a source tells it when it is forgotten or its settings change.
+  hooks: { onForget?: () => void; onSettings?: () => void } = {},
 ): DeviceSource {
+  const protocolVersion = discovered.protocolVersion ?? 20;
   let settings: DeviceSettings = { deleteAfterCopy: false, backgroundCopy: true };
   let unlocked = false;
   const listeners = new Set<() => void>();
@@ -19,8 +22,8 @@ export function createFakeDeviceSource(
     kind: discovered.sourceKind,
     id: discovered.id,
     name: discovered.name,
-    protocolVersion: discovered.protocolVersion ?? 1,
-    supported: true,
+    protocolVersion,
+    supported: protocolVersion !== 30,
     get unlocked() {
       return unlocked;
     },
@@ -35,8 +38,10 @@ export function createFakeDeviceSource(
     setSettings: async (patch) => {
       settings = { ...settings, ...patch };
       notify();
+      hooks.onSettings?.();
     },
     forget: async () => {
+      hooks.onForget?.();
       notify();
     },
     subscribe: (listener) => {
@@ -49,15 +54,22 @@ export function createFakeDeviceSource(
 export function createFakeDeviceSources(): DeviceSourcesRegistry {
   const sources = new Map<string, DeviceSource>();
   const listeners = new Set<() => void>();
+  const notify = () => listeners.forEach((l) => l());
   return {
     list: () => [...sources.values()],
     get: (id) => sources.get(id),
     add: (discovered) => {
       const existing = sources.get(discovered.id);
       if (existing) return existing;
-      const source = createFakeDeviceSource(discovered);
+      const source = createFakeDeviceSource(discovered, [], {
+        onForget: () => {
+          sources.delete(discovered.id);
+          notify();
+        },
+        onSettings: notify,
+      });
       sources.set(discovered.id, source);
-      listeners.forEach((l) => l());
+      notify();
       return source;
     },
     subscribe: (listener) => {

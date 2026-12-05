@@ -93,3 +93,52 @@ describe('fakes', () => {
     expect(fakes.pipeline.kicks).toBe(1);
   });
 });
+
+describe('fake device sources registry', () => {
+  const plaud = { sourceKind: 'plaud', id: 'p1', name: 'Plaud' } as const;
+
+  it('forget removes the source and notifies', async () => {
+    const registry = createFakeDeviceSources();
+    const source = registry.add(plaud);
+    let calls = 0;
+    registry.subscribe(() => calls++);
+
+    await source.forget();
+
+    expect(registry.list()).toEqual([]);
+    expect(registry.get('p1')).toBeUndefined();
+    expect(calls).toBe(1);
+  });
+
+  it('setSettings notifies registry subscribers', async () => {
+    const registry = createFakeDeviceSources();
+    const source = registry.add(plaud);
+    let calls = 0;
+    registry.subscribe(() => calls++);
+
+    await source.setSettings({ deleteAfterCopy: true });
+
+    expect(source.settings().deleteAfterCopy).toBe(true);
+    expect(calls).toBe(1);
+  });
+
+  it('add notifies once and is idempotent', () => {
+    const registry = createFakeDeviceSources();
+    let calls = 0;
+    registry.subscribe(() => calls++);
+    registry.add(plaud);
+    registry.add(plaud);
+
+    expect(calls).toBe(1);
+  });
+
+  it('protocol version defaults to 20 and 30 is unsupported', () => {
+    const registry = createFakeDeviceSources();
+
+    expect(registry.add(plaud)).toMatchObject({ protocolVersion: 20, supported: true });
+    expect(registry.add({ ...plaud, id: 'p2', protocolVersion: 30 })).toMatchObject({
+      protocolVersion: 30,
+      supported: false,
+    });
+  });
+});
