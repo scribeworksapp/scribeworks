@@ -9,7 +9,7 @@ import {
 import { createFakePlaudDevice, generateAccountKey } from './testing/FakePlaudDevice';
 import forge from 'node-forge';
 
-const options = { bindToken: 'user-0123', replyTimeoutMs: 500, writeLimitWaitMs: 1000 };
+const options = { replyTimeoutMs: 500, writeLimitWaitMs: 1000 };
 const sync = (chunk: Uint8Array[]) =>
   chunk.reduce((all, c) => Uint8Array.from([...all, ...c]), new Uint8Array());
 

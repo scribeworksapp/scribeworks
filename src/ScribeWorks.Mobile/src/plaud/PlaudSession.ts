@@ -54,8 +54,8 @@ export interface PlaudDownloadResult {
 }
 
 export interface PlaudSessionOptions {
-  // The bind token the device was paired with (the Plaud user id; padded to 32 characters).
-  bindToken: string;
+  // Overrides keys.bindToken, the token the device was paired with.
+  bindToken?: string;
   // Reads the Unix time for the session list request.
   now?: () => number;
   replyTimeoutMs?: number;
@@ -82,13 +82,14 @@ export class PlaudSession {
   static async connect(
     link: BleLink,
     keys: PlaudKeys,
-    options: PlaudSessionOptions,
+    options: PlaudSessionOptions = {},
   ): Promise<PlaudSession> {
     const session = new PlaudSession(link, {
       now: () => Math.floor(Date.now() / 1000),
       replyTimeoutMs: 10_000,
       writeLimitWaitMs: 3_000,
       ...options,
+      bindToken: options.bindToken ?? keys.bindToken,
     });
     try {
       session.listen();

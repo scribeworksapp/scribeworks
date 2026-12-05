@@ -92,6 +92,7 @@ export function createFakePlaudDevice(options: FakePlaudDeviceOptions = {}): Fak
     serial,
     snSignature: btoa(String.fromCharCode(...signature)),
     accountPrivateKeyPem: forge.pki.privateKeyToPem(account.privateKey),
+    bindToken: bindToken.padEnd(32, '0'),
   };
 
   const listeners = new Set<(bytes: Uint8Array) => void>();
@@ -224,6 +225,10 @@ export function createFakePlaudDevice(options: FakePlaudDeviceOptions = {}): Fak
     }
   };
 
+  // The MTU exchange finishes shortly after connecting, as on a real link.
+  const raiseTimer = setTimeout(() => {
+    link.maxWrite = options.finalMaxWrite ?? 247;
+  }, options.raiseWriteLimitAfterMs ?? 20);
   const link: BleLink = {
     maxWrite: options.initialMaxWrite ?? 20,
     async write(bytes) {
@@ -251,13 +256,10 @@ export function createFakePlaudDevice(options: FakePlaudDeviceOptions = {}): Fak
       return () => void listeners.delete(listener);
     },
     async close() {
+      clearTimeout(raiseTimer);
       listeners.clear();
     },
   };
   device.link = link;
-  // The MTU exchange finishes shortly after connecting, as on a real link.
-  setTimeout(() => {
-    link.maxWrite = options.finalMaxWrite ?? 247;
-  }, options.raiseWriteLimitAfterMs ?? 20);
   return device;
 }
