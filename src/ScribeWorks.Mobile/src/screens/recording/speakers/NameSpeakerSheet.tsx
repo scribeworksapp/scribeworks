@@ -51,11 +51,16 @@ function Sheet({
   const player = useAudioPlayer(source);
   const status = useAudioPlayerStatus(player);
   const [playing, setPlaying] = useState<number | null>(null);
+  // The player's time can still be where the last sample stopped for a moment after a seek. A sample only counts as
+  // finished once the time has been seen before its end, so an old position never stops it at once.
+  const armed = useRef(false);
 
   // Stop a sample at its end.
   useEffect(() => {
     if (playing === null) return;
-    if (status.currentTime * 1000 >= samples[playing].endMs) {
+    const atMs = status.currentTime * 1000;
+    if (atMs < samples[playing].endMs) armed.current = true;
+    else if (armed.current) {
       player.pause();
       setPlaying(null);
     }
@@ -67,22 +72,24 @@ function Sheet({
       setPlaying(null);
       return;
     }
-    setPlaying(index);
+    armed.current = false;
     await player.seekTo(samples[index].startMs / 1000);
     player.play();
+    setPlaying(index);
   };
 
   // Names you have used before; when the lookup fails the list is empty and typing still works.
   useEffect(() => {
+    if (!name) return;
     const call = ++latest.current;
-    names(text.trim())
+    names(name)
       .then((found) => {
         if (call === latest.current) setSuggestions(found);
       })
       .catch(() => {
         if (call === latest.current) setSuggestions([]);
       });
-  }, [text, names]);
+  }, [name, names]);
 
   const close = () => {
     player.pause();
@@ -161,7 +168,7 @@ function Sheet({
               </View>
             ))}
 
-            {suggestions.length > 0 ? (
+            {name && suggestions.length > 0 ? (
               <View style={[styles.list, { borderColor: colors.edge }]}>
                 {suggestions.map((s) => (
                   <Pressable

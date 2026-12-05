@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
-import { useAudioPlayer } from 'expo-audio';
+import { useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
 import { createFakeSpeakersApi } from '../../../core/speakers/fakeSpeakersApi';
 import type { SpeakerRow } from '../../../core/speakers/SpeakersApi';
 import { ApiFailure } from '../../../core/upload/RecordingsApi';
@@ -51,6 +51,47 @@ describe('NameSpeakerSheet', () => {
     expect(player.seekTo).toHaveBeenCalledWith(5);
   });
 
+  it('Sheet_ReplayingASample_ShouldStopAtItsEnd', async () => {
+    const p = await props();
+    const player = jest.mocked(useAudioPlayer)(null);
+    const at = (seconds: number) =>
+      jest
+        .mocked(useAudioPlayerStatus)
+        .mockReturnValue({ playing: true, currentTime: seconds, duration: 60 } as never);
+    at(0);
+    const view = await render(<NameSpeakerSheet {...p} />);
+
+    // Sample 1 ends at 56 s: play it to its end.
+    await fireEvent.press(screen.getByLabelText('Play sample 1'));
+    await screen.findByLabelText('Pause sample 1');
+    at(50);
+    await view.rerender(<NameSpeakerSheet {...p} />);
+    at(56.2);
+    await view.rerender(<NameSpeakerSheet {...p} />);
+    await screen.findByLabelText('Play sample 1');
+    expect(player.pause).toHaveBeenCalledTimes(1);
+
+    // Sample 2 ends at 12 s. The player still reports 56.2 s from before; that must not stop it.
+    await fireEvent.press(screen.getByLabelText('Play sample 2'));
+    await screen.findByLabelText('Pause sample 2');
+    expect(player.seekTo).toHaveBeenLastCalledWith(5);
+    expect(player.pause).toHaveBeenCalledTimes(1);
+    at(8);
+    await view.rerender(<NameSpeakerSheet {...p} />);
+    expect(screen.getByLabelText('Pause sample 2')).toBeOnTheScreen();
+    at(12.1);
+    await view.rerender(<NameSpeakerSheet {...p} />);
+    await screen.findByLabelText('Play sample 2');
+    expect(player.pause).toHaveBeenCalledTimes(2);
+  });
+
+  it('Sheet_OnOpen_ShouldNotLookUpNames', async () => {
+    const names = jest.fn(async () => []);
+    await render(<NameSpeakerSheet {...await props({ names })} />);
+
+    expect(names).not.toHaveBeenCalled();
+  });
+
   it('Sheet_WithNoAudio_ShouldHidePlay', async () => {
     const p = await props({ audio: { localUri: null, remoteUrl: null, headers: {} } });
     await render(<NameSpeakerSheet {...p} />);
@@ -86,7 +127,7 @@ describe('NameSpeakerSheet', () => {
     expect(screen.getByLabelText('Name Zed')).toBeOnTheScreen();
   });
 
-  it('Sheet_Save_ShouldCallOnSaveAndClose', async () => {
+  it('Sheet_Save_ShouldCallOnSaveWithTheTrimmedName', async () => {
     const p = await props();
     await render(<NameSpeakerSheet {...p} />);
 
