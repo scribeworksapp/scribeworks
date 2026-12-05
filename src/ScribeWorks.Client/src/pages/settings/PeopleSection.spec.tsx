@@ -8,7 +8,7 @@ import { PeopleSectionStory } from './PeopleSectionStory';
 // src/contracts, which the Docker frontend stage doesn't copy.
 const people = JSON.parse(
   readFileSync(new URL('../../../../contracts/identity/people.json', import.meta.url), 'utf8'),
-) as { rows: { id: string; state: string }[] };
+) as { people: { id: string; status: string }[] };
 
 const me = (isAdmin: boolean) => ({
   signedIn: true,
@@ -21,14 +21,16 @@ const me = (isAdmin: boolean) => ({
 
 // Serves the golden list and records the posts; a post turns that person's state.
 async function serve(page: Page, isAdmin: boolean) {
-  const rows = structuredClone(people.rows) as Record<string, unknown>[];
+  const rows = structuredClone(people.people) as Record<string, unknown>[];
   const posts: string[] = [];
   await page.route('**/api/me', (route) => route.fulfill({ json: me(isAdmin) }));
-  await page.route('**/api/admin/people', (route) => route.fulfill({ json: { rows } }));
+  await page.route('**/api/admin/people', (route) =>
+    route.fulfill({ json: { ...people, people: rows } }),
+  );
   await page.route('**/api/admin/people/*/*', (route) => {
     const [, , , , id, action] = new URL(route.request().url()).pathname.split('/');
     posts.push(`${action} ${id}`);
-    rows.find((r) => r.id === id)!.state = action === 'approve' ? 'approved' : 'rejected';
+    rows.find((r) => r.id === id)!.status = action === 'approve' ? 'active' : 'disabled';
     return route.fulfill({ status: 204 });
   });
   return { posts, rows };
@@ -44,7 +46,7 @@ test('people: admin approves a pending person', async ({ mount, page }) => {
   await alex.getByRole('button', { name: 'Approve' }).click();
 
   await expect(alex).toContainText('Approved');
-  expect(posts).toEqual([`approve ${people.rows[0].id}`]);
+  expect(posts).toEqual([`approve ${people.people[0].id}`]);
 });
 
 test('people: reject asks first', async ({ mount, page }) => {
@@ -63,7 +65,7 @@ test('people: reject asks first', async ({ mount, page }) => {
   await alex.getByRole('button', { name: 'Yes, reject' }).click();
 
   await expect(alex).toContainText('Rejected');
-  expect(posts).toEqual([`reject ${people.rows[0].id}`]);
+  expect(posts).toEqual([`reject ${people.people[0].id}`]);
 });
 
 test('people: hidden for non-admins', async ({ mount, page }) => {
@@ -80,9 +82,11 @@ const newcomer = {
   name: 'Robin Okafor',
   email: 'robin@example.com',
   photoUrl: null,
-  state: 'pending',
-  isAdmin: false,
+  role: 'member',
+  status: 'waiting',
+  recordings: 0,
   joinedLabel: '5 Dec 2026, 11:52',
+  isYou: false,
 };
 
 test('PeopleSection_WhenPeopleChangedArrives_ShouldShowTheNewPerson', async ({ mount, page }) => {
@@ -116,7 +120,7 @@ test('people: tab badge counts pending people and clears after approving them', 
 }) => {
   await serve(page, true);
   const component = await mount(<PeopleSectionStory />);
-  const pending = people.rows.filter((r) => r.state === 'pending').length;
+  const pending = people.people.filter((r) => r.status === 'waiting').length;
   const badge = component.getByTestId('people-pending-badge');
 
   await expect(badge).toHaveText(`${pending} pending`);

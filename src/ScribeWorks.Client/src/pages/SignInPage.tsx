@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { api } from '../api/client';
-import type { AuthOptions } from '../api/meTypes';
+import type { AuthOptions } from '../api/authOptionsTypes';
 import { GoogleGlyph } from '../components/icons';
 import lockupDark from '../assets/lockup-dark.svg';
 import lockupLight from '../assets/lockup-light.svg';

@@ -4,7 +4,7 @@ import type { PersonRow } from '../../api/peopleTypes';
 import { useLiveEvent, useReReadOnLive } from '../../realtime/hooks';
 import { useMe } from '../../SignInGate';
 
-const roleLabel = { pending: 'Waiting', approved: 'Approved', rejected: 'Rejected' } as const;
+const roleLabel = { waiting: 'Waiting', active: 'Approved', disabled: 'Rejected' } as const;
 
 const PILL = 'inline-block rounded-full border px-2.5 py-0.5 text-xs font-bold';
 const pillClass = {
@@ -14,10 +14,10 @@ const pillClass = {
 };
 
 function rolePill(row: PersonRow) {
-  if (row.isAdmin) return <span className={pillClass.admin}>Admin</span>;
+  if (row.role === 'admin') return <span className={pillClass.admin}>Admin</span>;
   return (
-    <span className={row.state === 'pending' ? pillClass.pending : pillClass.neutral}>
-      {roleLabel[row.state]}
+    <span className={row.status === 'waiting' ? pillClass.pending : pillClass.neutral}>
+      {roleLabel[row.status]}
     </span>
   );
 }
@@ -36,7 +36,7 @@ export function PeopleSection({ onPendingChange }: Props) {
 
   // Report the pending count whenever the list changes, including the first load.
   useEffect(() => {
-    if (rows) onPendingChange?.(rows.filter((r) => r.state === 'pending').length);
+    if (rows) onPendingChange?.(rows.filter((r) => r.status === 'waiting').length);
   }, [rows, onPendingChange]);
 
   const failed = (e: unknown) => setError(e instanceof Error ? e.message : 'That did not work');
@@ -50,7 +50,7 @@ export function PeopleSection({ onPendingChange }: Props) {
     const current = () => mounted.current && id === seq.current;
     listPeople().then(
       (people) => {
-        if (current()) setRows(people.rows);
+        if (current()) setRows(people.people);
       },
       (e: unknown) => {
         if (current()) setError(e instanceof Error ? e.message : 'Could not load people');
@@ -150,7 +150,7 @@ export function PeopleSection({ onPendingChange }: Props) {
                     </span>
                   ) : (
                     <span className="inline-flex items-center gap-3">
-                      {row.state !== 'approved' && (
+                      {row.status !== 'active' && (
                         <button
                           type="button"
                           className="btn-ghost"
@@ -159,7 +159,7 @@ export function PeopleSection({ onPendingChange }: Props) {
                           Approve
                         </button>
                       )}
-                      {row.state !== 'rejected' && !row.isAdmin && (
+                      {row.status !== 'disabled' && row.role !== 'admin' && (
                         <button
                           type="button"
                           className="font-bold text-danger"

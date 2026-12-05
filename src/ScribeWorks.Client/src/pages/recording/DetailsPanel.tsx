@@ -8,7 +8,7 @@ export function DetailsPanel({ recording }: { recording: RecordingPage }) {
     ...(recording.transcribedLabel
       ? [['Transcribed', recording.transcribedLabel] as [string, string]]
       : []),
-    ['Uploaded', recording.uploadedLabel],
+    ['Uploaded', recording.uploadedLabel ?? '—'],
     ['Phone', recording.phoneName ?? '—'],
     ['Model', recording.engine],
     ['Audio', recording.audioLabel ?? 'Kept on the phone'],
