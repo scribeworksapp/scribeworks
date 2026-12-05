@@ -213,6 +213,13 @@ const plaudNote: DiscoveredDevice = {
   protocolVersion: 20,
 };
 
+// P5 lists the paired recorder under Connected, as the mock-up does.
+async function seedPairedDevice(): Promise<Partial<Services>> {
+  const deviceSources = createFakeDeviceSources();
+  deviceSources.add(plaudNote);
+  return { deviceSources };
+}
+
 async function seedConnect(): Promise<Partial<Services>> {
   return { deviceDiscovery: createFakeDeviceDiscovery([plaudNote]) };
 }
@@ -277,7 +284,7 @@ export const scenarios: Record<(typeof screenNames)[number], Scenario> = {
   'p2-recordings': { Screen: RecordingsScreen, seed: seedHome },
   'p3-record': { Screen: RecordScreen, after: driveMeter },
   'p4-recording': { Screen: RecordingScreen, seed: seedRecording },
-  'p5-sources': { Screen: SourcesScreen },
+  'p5-sources': { Screen: SourcesScreen, seed: seedPairedDevice },
   'p6-settings': { Screen: SettingsScreen, seed: seedSignedIn },
   'p7-connect-plaud': { Screen: PlaudConnectScreen, seed: seedConnect, after: pickFoundDevice },
   'p8-plaud-device': { Screen: PlaudDeviceScreen, seed: seedDevice },

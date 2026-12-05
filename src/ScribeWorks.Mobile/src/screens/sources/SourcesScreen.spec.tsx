@@ -1,6 +1,7 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { createFakeRecordingsRepo } from '../../core/recordings/fakeRecordingsRepo';
 import { createFakePipeline } from '../../core/pipeline/fakePipeline';
+import { createFakeDeviceSources } from '../../core/sources/fakeDeviceSources';
 import { createSources } from '../../services/sources';
 import { ServicesProvider } from '../../services/ServicesProvider';
 import { createFakeFilePorts } from '../../sources/file/fakeFilePorts';
@@ -14,11 +15,11 @@ jest.mock('../../sources/file/expoFilePorts', () => ({
   createExpoFilePorts: () => mockFiles.ports,
 }));
 
-async function renderSources() {
+async function renderSources(deviceSources = createFakeDeviceSources()) {
   const repo = createFakeRecordingsRepo();
   await render(
     <ServicesProvider
-      overrides={{ repo, sources: createSources(), pipeline: createFakePipeline() }}
+      overrides={{ repo, sources: createSources(), pipeline: createFakePipeline(), deviceSources }}
     >
       <SourcesScreen />
     </ServicesProvider>,
@@ -34,17 +35,47 @@ describe('sources', () => {
     });
   });
 
-  it('lists mic, file and Plaud', async () => {
+  it('splits Connected from Add a source', async () => {
     await renderSources();
 
+    expect(screen.getByText('CONNECTED')).toBeOnTheScreen();
+    expect(screen.getByText('ADD A SOURCE')).toBeOnTheScreen();
     expect(screen.getByText('Phone microphone')).toBeOnTheScreen();
-    expect(screen.getByText('Audio file')).toBeOnTheScreen();
+    expect(screen.getByText('Files and Share')).toBeOnTheScreen();
     expect(screen.getByText('Plaud recorder')).toBeOnTheScreen();
-    expect(screen.getByText('More sources later')).toBeOnTheScreen();
+    expect(screen.getByText('Other recorders')).toBeOnTheScreen();
+    expect(screen.getByText('Watched folder')).toBeOnTheScreen();
+    expect(screen.getByText('Cloud accounts')).toBeOnTheScreen();
+    expect(screen.getAllByText('Later')).toHaveLength(3);
 
     await fireEvent.press(screen.getByTestId('source-mic'));
     await fireEvent.press(screen.getByTestId('source-plaud'));
     expect(mockPush.mock.calls).toEqual([['/record'], ['/plaud/connect']]);
+  });
+
+  it('shows a newly paired recorder under Connected without reopening', async () => {
+    const deviceSources = createFakeDeviceSources();
+    await renderSources(deviceSources);
+    expect(screen.queryByText('Plaud NOTE')).not.toBeOnTheScreen();
+
+    await act(async () => {
+      deviceSources.add({ sourceKind: 'plaud', id: 'p1', name: 'Plaud NOTE', protocolVersion: 20 });
+    });
+
+    expect(screen.getByText('Plaud NOTE')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByTestId('device-p1'));
+    expect(mockPush).toHaveBeenCalledWith('/plaud/p1');
+  });
+
+  it('drops a forgotten recorder', async () => {
+    const deviceSources = createFakeDeviceSources();
+    const device = deviceSources.add({ sourceKind: 'plaud', id: 'p1', name: 'Plaud NOTE' });
+    await renderSources(deviceSources);
+    expect(screen.getByText('Plaud NOTE')).toBeOnTheScreen();
+
+    await act(async () => device.forget());
+
+    expect(screen.queryByText('Plaud NOTE')).not.toBeOnTheScreen();
   });
 
   it('picker import adds a file recording', async () => {
