@@ -11,16 +11,26 @@ import { useDialogFocus } from './invite/useDialogFocus';
 
 // W9: emails and a role in, one link per person out. The links are shown once, so they are kept
 // only while the dialog is open.
-export function InviteDialog({
-  open,
-  onClose,
-  onCreated,
-}: {
-  open: boolean;
-  onClose: () => void;
-  onCreated: () => void;
-}) {
-  const { dialog, onKeyDown } = useDialogFocus(open, onClose);
+const MAX_EMAILS = 50;
+
+// New copy (not in the mock-up): the server's codes in plain words.
+const NO_EMAILS = 'Add at least one email address.';
+const TOO_MANY = `Invite up to ${MAX_EMAILS} people at a time.`;
+const failureText = (e: unknown) =>
+  e instanceof Error && e.message === 'no_emails'
+    ? NO_EMAILS
+    : e instanceof Error && e.message === 'too_many_emails'
+      ? TOO_MANY
+      : 'Could not create the links. Try again.';
+
+// The form is mounted only while open, so closing drops the one-time links and any reply still
+// in flight; a reopened dialog is a fresh, empty one.
+export function InviteDialog(props: { open: boolean; onClose: () => void; onCreated: () => void }) {
+  return props.open ? <InviteForm onClose={props.onClose} onCreated={props.onCreated} /> : null;
+}
+
+function InviteForm({ onClose, onCreated }: { onClose: () => void; onCreated: () => void }) {
+  const { dialog, onKeyDown } = useDialogFocus(true, onClose);
   const [emails, setEmails] = useState<string[]>([]);
   const [draft, setDraft] = useState('');
   const [role, setRole] = useState<PersonRole>('member');
@@ -28,14 +38,12 @@ export function InviteDialog({
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  if (!open) return null;
-
   const create = async () => {
     const all = addEmails(emails, splitEmails(draft));
     setEmails(all);
     setDraft('');
-    if (all.length === 0) {
-      setError('Add at least one email address.');
+    if (all.length === 0 || all.length > MAX_EMAILS) {
+      setError(all.length === 0 ? NO_EMAILS : TOO_MANY);
       return;
     }
     setBusy(true);
@@ -43,14 +51,14 @@ export function InviteDialog({
     try {
       setCreated(await createInvites({ emails: all, role }));
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not create the links.');
+      setError(failureText(e));
     } finally {
       setBusy(false);
     }
   };
 
   const done = () => {
-    if (created) onCreated();
+    if (created && created.links.length > 0) onCreated();
     onClose();
   };
 

@@ -35,12 +35,16 @@ export function useDialogFocus(open: boolean, onClose: () => void) {
     };
   }, [open]);
 
+  useEffect(() => {
+    if (!open) return;
+    const onEscape = (event: globalThis.KeyboardEvent) => {
+      if (event.key === 'Escape') onClose();
+    };
+    document.addEventListener('keydown', onEscape);
+    return () => document.removeEventListener('keydown', onEscape);
+  }, [open, onClose]);
+
   const onKeyDown = (event: KeyboardEvent) => {
-    if (event.key === 'Escape') {
-      event.stopPropagation();
-      onClose();
-      return;
-    }
     if (event.key !== 'Tab' || !dialog.current) return;
     const items = Array.from(dialog.current.querySelectorAll<HTMLElement>(FOCUSABLE));
     if (items.length === 0) {

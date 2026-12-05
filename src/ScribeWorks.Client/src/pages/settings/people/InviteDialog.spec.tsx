@@ -120,9 +120,12 @@ test('invite: pasting lines splits them and a skipped email says why', async ({ 
   });
 });
 
-test('invite: 400 no_emails shows a message and keeps the form', async ({ mount, page }) => {
+test('invite: 400 no_emails shows words, not the code, and keeps the form', async ({
+  mount,
+  page,
+}) => {
   await page.route('**/api/admin/invites', (route) =>
-    route.fulfill({ status: 400, json: { error: 'Add at least one email address.' } }),
+    route.fulfill({ status: 400, json: { error: 'no_emails' } }),
   );
   const component = await mount(<InviteDialogStory />);
   await component.getByRole('button', { name: 'Invite people' }).click();
@@ -130,6 +133,116 @@ test('invite: 400 no_emails shows a message and keeps the form', async ({ mount,
   await page.getByRole('button', { name: 'Create links' }).click();
   await expect(page.getByRole('alert')).toHaveText('Add at least one email address.');
   await expect(page.getByRole('button', { name: 'Create links' })).toBeEnabled();
+});
+
+test('invite: 400 too_many_emails shows words, and 51 addresses never leave the browser', async ({
+  mount,
+  page,
+}) => {
+  let calls = 0;
+  await page.route('**/api/admin/invites', (route) => {
+    calls++;
+    return route.fulfill({ status: 400, json: { error: 'too_many_emails' } });
+  });
+  const component = await mount(<InviteDialogStory />);
+  await component.getByRole('button', { name: 'Invite people' }).click();
+  await page.getByLabel('Add another email').fill('a@acme.example');
+  await page.getByRole('button', { name: 'Create links' }).click();
+  await expect(page.getByRole('alert')).toHaveText('Invite up to 50 people at a time.');
+  expect(calls).toBe(1);
+  const many = Array.from({ length: 51 }, (_, n) => `p${n}@acme.example`).join('\n');
+  await page.getByLabel('Add another email').evaluate((el, text) => {
+    const data = new DataTransfer();
+    data.setData('text', text);
+    el.dispatchEvent(
+      new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }),
+    );
+  }, many);
+  await page.getByRole('button', { name: 'Create links' }).click();
+  await expect(page.getByRole('alert')).toHaveText('Invite up to 50 people at a time.');
+  expect(calls).toBe(1);
+});
+
+test('invite: closing and reopening shows an empty form', async ({ mount, page }) => {
+  await page.route('**/api/admin/invites', (route) => route.fulfill({ json: links }));
+  const component = await mount(<InviteDialogStory />);
+  await component.getByRole('button', { name: 'Invite people' }).click();
+  await page.getByLabel('Add another email').fill('mia.chen@acme.example');
+  await page.getByRole('button', { name: 'Create links' }).click();
+  await expect(
+    page.getByText('mia.chen · https://scribe.acme.example/invite/k3H9qTabc'),
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'Close' }).click();
+  await component.getByRole('button', { name: 'Invite people' }).click();
+  await expect(page.getByText('Links to send')).toBeHidden();
+  await expect(page.getByText('mia.chen@acme.example')).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Create links' })).toBeEnabled();
+  await expect(page.getByLabel('Role')).toBeEnabled();
+});
+
+test('invite: a reply that lands after closing never fills a reopened dialog', async ({
+  mount,
+  page,
+}) => {
+  let release = () => {};
+  const gate = new Promise<void>((resolve) => (release = resolve));
+  await page.route('**/api/admin/invites', async (route) => {
+    await gate;
+    await route.fulfill({ json: links });
+  });
+  const component = await mount(<InviteDialogStory />);
+  await component.getByRole('button', { name: 'Invite people' }).click();
+  await page.getByLabel('Add another email').fill('mia.chen@acme.example');
+  await page.getByRole('button', { name: 'Create links' }).click();
+  await page.getByRole('button', { name: 'Close' }).click();
+  await component.getByRole('button', { name: 'Invite people' }).click();
+  release();
+  await page.waitForTimeout(300);
+  await expect(page.getByText('Links to send')).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Create links' })).toBeEnabled();
+  await expect(component.getByTestId('created')).toHaveText('0');
+});
+
+test('invite: Done after every email was skipped does not call onCreated', async ({
+  mount,
+  page,
+}) => {
+  await page.route('**/api/admin/invites', (route) =>
+    route.fulfill({
+      json: { links: [], skipped: [{ email: 'sam@acme.example', reason: 'already_member' }] },
+    }),
+  );
+  const component = await mount(<InviteDialogStory />);
+  await component.getByRole('button', { name: 'Invite people' }).click();
+  await page.getByLabel('Add another email').fill('sam@acme.example');
+  await page.getByRole('button', { name: 'Create links' }).click();
+  await expect(page.getByText('sam@acme.example is already a member')).toBeVisible();
+  await page.getByRole('button', { name: 'Done' }).click();
+  await expect(page.getByRole('dialog')).toBeHidden();
+  await expect(component.getByTestId('created')).toHaveText('0');
+});
+
+test('invite: a refused clipboard write says so, politely', async ({ mount, page }) => {
+  await page.route('**/api/admin/invites', (route) => route.fulfill({ json: links }));
+  const component = await mount(<InviteDialogStory />);
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText: () => Promise.reject(new Error('denied')) },
+    });
+  });
+  await component.getByRole('button', { name: 'Invite people' }).click();
+  await page.getByLabel('Add another email').fill('mia.chen@acme.example');
+  await page.getByRole('button', { name: 'Create links' }).click();
+  await page.getByRole('button', { name: 'Copy all' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Copy failed' })).toHaveCount(1);
+});
+
+test('invite: Shift+Tab from the first control wraps to the last', async ({ mount, page }) => {
+  const component = await mount(<InviteDialogStory />);
+  await component.getByRole('button', { name: 'Invite people' }).click();
+  await page.getByRole('button', { name: 'Close' }).focus();
+  await page.keyboard.press('Shift+Tab');
+  await expect(page.getByRole('button', { name: 'Create links' })).toBeFocused();
 });
 
 test('invite: Escape closes and Tab stays inside', async ({ mount, page }) => {
