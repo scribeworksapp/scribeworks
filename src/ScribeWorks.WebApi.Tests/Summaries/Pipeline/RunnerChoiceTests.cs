@@ -22,6 +22,8 @@ public class RunnerChoiceTests : RunnerFixture
         snapshot.Summary.NotSure.ShouldBeTrue();
         snapshot.Summary.Detected.ShouldBeFalse();
         snapshot.Summary.DetectConfidence.ShouldBe(48);
+        snapshot.Summary.DetectTopTemplateId.ShouldBe(Id(BuiltInTemplates.MEETING));
+        snapshot.Summary.DetectTopTemplateName.ShouldBe("Meeting");
         snapshot.Summary.RunnerUpTemplateId.ShouldBe(Id(BuiltInTemplates.ONE_ON_ONE));
         snapshot.Summary.RunnerUpTemplateName.ShouldBe("1:1");
         snapshot.Summary.RunnerUpConfidence.ShouldBe(41);
@@ -43,6 +45,8 @@ public class RunnerChoiceTests : RunnerFixture
         snapshot.Summary.Detected.ShouldBeTrue();
         snapshot.Summary.NotSure.ShouldBeFalse();
         snapshot.Summary.DetectConfidence.ShouldBe(92);
+        snapshot.Summary.DetectTopTemplateId.ShouldBeNull();
+        snapshot.Summary.DetectTopTemplateName.ShouldBeNull();
         snapshot.Summary.SampleToMs.ShouldBe(9_000);
         snapshot.Current!.Detected.ShouldBeTrue();
     }

@@ -6,7 +6,7 @@ namespace ScribeWorks.WebApi.Features.Summaries.Data;
 // was written from, so an upgrade can refresh an unchanged one and only flag a changed one.
 public class SummaryTemplate
 {
-    public const int NAME_MAX = 80;
+    public const int NAME_MAX = 60;
 
     public Guid Id { get; set; }
 
@@ -19,6 +19,9 @@ public class SummaryTemplate
     public int BuiltInContentVersion { get; set; }
 
     public required string Name { get; set; }
+
+    // The name of the template this one was copied from, when it is a duplicate. A snapshot: it does not follow renames.
+    public string? DuplicatedFromName { get; set; }
 
     public required string WhenToUse { get; set; }
 

@@ -15,6 +15,7 @@ public sealed class SummaryTemplateConfiguration : IEntityTypeConfiguration<Summ
         template.HasIndex(t => t.OwnerUserId);
         template.Property(t => t.Scope).HasConversion<string>();
         template.Property(t => t.Name).HasMaxLength(SummaryTemplate.NAME_MAX);
+        template.Property(t => t.DuplicatedFromName).HasMaxLength(SummaryTemplate.NAME_MAX);
         template.ToTable(table => table.HasCheckConstraint("CK_SummaryTemplates_Name_Length", $"length(\"Name\") <= {SummaryTemplate.NAME_MAX}"));
     }
 }

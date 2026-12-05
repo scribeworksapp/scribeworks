@@ -170,6 +170,8 @@ public sealed class SummaryJobRunner(
         summary.Detected = detect?.Detected ?? false;
         summary.NotSure = detect?.NotSure ?? false;
         summary.DetectConfidence = chosen.Result?.Confidence;
+        summary.DetectTopTemplateId = detect?.NotSure == true ? detect.Top.Id : null;
+        summary.DetectTopTemplateName = detect?.NotSure == true ? detect.Top.Name : null;
         summary.RunnerUpTemplateId = detect?.RunnerUp?.Id;
         summary.RunnerUpTemplateName = detect?.RunnerUp?.Name;
         summary.RunnerUpConfidence = chosen.Result?.RunnerUpConfidence;
