@@ -38,7 +38,7 @@ public class FailClosedAuthTests
     }
 
     [TestCase("/")]
-    [TestCase("/api/notes")]
+    [TestCase("/api/probes/ping")]
     public async Task AnyOtherPath_WhenNoTokenConfigured_Returns401(string path)
     {
         var response = await _client.GetAsync(path);

@@ -15,6 +15,8 @@ public sealed class ApiExceptionFilterAttribute : ExceptionFilterAttribute
             NotFoundException e => new NotFoundObjectResult(new ErrorResponse(e.Message)),
             BadRequestException e => new BadRequestObjectResult(new ErrorResponse(e.Message)),
             ConflictException e => new ConflictObjectResult(new ErrorResponse(e.Message)),
+            UnsupportedMediaTypeException e => new ObjectResult(new ErrorResponse(e.Message)) { StatusCode = StatusCodes.Status415UnsupportedMediaType },
+            TooManyRequestsException e => new ObjectResult(new ErrorResponse(e.Message)) { StatusCode = StatusCodes.Status429TooManyRequests },
             _ => null,
         };
         if (result == null)
