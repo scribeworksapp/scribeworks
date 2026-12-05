@@ -1,4 +1,8 @@
 using Agoda.IoC.Core;
+using Microsoft.EntityFrameworkCore;
+using ScribeWorks.WebApi.Data;
+using ScribeWorks.WebApi.Features.Live;
+using ScribeWorks.WebApi.Features.Recordings.Data;
 using ScribeWorks.WebApi.Features.Speakers.Contracts;
 using ScribeWorks.WebApi.Features.Speakers.Data;
 
@@ -14,15 +18,37 @@ public interface ISpeakerJobs
     Task IdentifyAsync(Guid recordingId, IdentifyRequest request);
 }
 
-// S1135 flags the marker as an error; each one stays until the real class replaces this one.
-#pragma warning disable S1135
 [RegisterPerRequest(For = typeof(ISpeakerJobs))]
-public class SpeakerJobs(ISpeakerGuard guard) : ISpeakerJobs
+public class SpeakerJobs(AppDbContext db, ISpeakerGuard guard, ILiveEvents live, SpeakerJobSignal signal) : ISpeakerJobs
 {
-    // TODO: queue a run for this recording.
-    public Task EnqueueAsync(Guid recordingId) => Task.CompletedTask;
+    // Audio that arrives for a recording with no run yet starts one. A recording that was already looked at keeps its speakers;
+    // the person asks again with Identify.
+    public async Task EnqueueAsync(Guid recordingId)
+    {
+        var recording = await db.Recordings.SingleOrDefaultAsync(r => r.Id == recordingId && r.DeletedAt == null);
+        if (recording is not { AudioBlobKey: not null, SpeakersState: SpeakersState.None })
+        {
+            return;
+        }
 
-    // TODO: queue a run with these choices and set the state to queued.
-    public async Task IdentifyAsync(Guid recordingId, IdentifyRequest request) => await guard.FindEditableAsync(recordingId);
+        await QueueAsync(recording, keepFixes: false, expectedSpeakers: null);
+    }
+
+    public async Task IdentifyAsync(Guid recordingId, IdentifyRequest request)
+    {
+        var recording = await guard.FindEditableAsync(recordingId);
+        await QueueAsync(recording, request.KeepFixes, request.ExpectedSpeakers);
+    }
+
+    private async Task QueueAsync(Recording recording, bool keepFixes, int? expectedSpeakers)
+    {
+        recording.SpeakersState = SpeakersState.Queued;
+        recording.SpeakersProgress = 0;
+        recording.SpeakersError = null;
+        recording.SpeakersKeepFixes = keepFixes;
+        recording.SpeakersExpected = expectedSpeakers;
+        await db.SaveChangesAsync();
+        await live.ToPersonAsync(recording.UserId, new RecordingChanged(recording.Id));
+        signal.Wake();
+    }
 }
-#pragma warning restore S1135

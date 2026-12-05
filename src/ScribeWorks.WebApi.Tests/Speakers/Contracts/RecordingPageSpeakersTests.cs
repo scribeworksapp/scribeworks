@@ -1,11 +1,11 @@
 using System.Net;
+using ScribeWorks.WebApi.Features.Speakers.Data;
 using ScribeWorks.WebApi.Tests.Contracts;
-using ScribeWorks.WebApi.Tests.Recordings;
 
 namespace ScribeWorks.WebApi.Tests.Speakers.Contracts;
 
 [TestFixture]
-public class RecordingPageSpeakersTests : RecordingsFixture
+public class RecordingPageSpeakersTests : SpeakerJobsFixture
 {
     [Test]
     public async Task Get_WhenNoAudio_ShouldSayNeedsAudioAndNameThePhone()
@@ -52,10 +52,12 @@ public class RecordingPageSpeakersTests : RecordingsFixture
     }
 
     [Test]
-    public async Task Get_WhenAudioIsThereAndNothingWasQueued_ShouldSayNone()
+    public async Task Get_WhenAudioIsThereAndTheStoredStateIsNone_ShouldSayNone()
     {
         var id = await CreateAsync(Client, NewRequest("speakers-none"));
         await PutAudioAsync(Client, id, new byte[2048]);
+        await WaitUntilIdleAsync(id);
+        await SetStateAsync(id, SpeakersState.None);
 
         var body = await JsonOf(await Client.GetAsync($"/api/recordings/{id}"));
 
