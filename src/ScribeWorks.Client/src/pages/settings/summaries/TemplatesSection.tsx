@@ -72,7 +72,7 @@ export function TemplatesSection() {
                 </p>
               </div>
               {page.canCreateServer && (
-                <Link className="btn-ghost" to={NEW_TEMPLATE}>
+                <Link className="btn-ghost" to={`${NEW_TEMPLATE}?scope=server`}>
                   New server template
                 </Link>
               )}
