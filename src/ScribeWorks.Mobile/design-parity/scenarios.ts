@@ -234,6 +234,16 @@ async function seedConnect(): Promise<Partial<Services>> {
   return { deviceDiscovery: createFakeDeviceDiscovery([plaudNote]) };
 }
 
+// P1 shows the mock-up's sample server typed in, so the button is at full strength.
+async function typeServer(): Promise<void> {
+  const input = document.querySelector<HTMLInputElement>('[data-testid="sign-in-server-input"]');
+  if (!input) return;
+  const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!;
+  setValue.call(input, 'scribe.example.com');
+  input.dispatchEvent(new Event('input', { bubbles: true }));
+  await new Promise((resolve) => setTimeout(resolve, 30));
+}
+
 // P7 shows the device already picked: the steps below "Find it" only exist once a device is chosen.
 async function pickFoundDevice(): Promise<void> {
   const frame = () => new Promise((resolve) => setTimeout(resolve, 30));
@@ -290,7 +300,7 @@ async function seedDevice(): Promise<Partial<Services>> {
 }
 
 export const scenarios: Record<(typeof screenNames)[number], Scenario> = {
-  'p1-sign-in': { Screen: SignInScreen },
+  'p1-sign-in': { Screen: SignInScreen, after: typeServer },
   'p2-recordings': { Screen: RecordingsScreen, seed: seedHome },
   'p3-record': { Screen: () => createElement(RecordScreen, { now: recordNow }), after: driveMeter },
   'p4-recording': { Screen: RecordingScreen, seed: seedRecording },
