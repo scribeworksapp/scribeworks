@@ -1,8 +1,5 @@
-using System.ComponentModel.DataAnnotations;
-
 namespace ScribeWorks.WebApi.Features.Speakers.Contracts;
 
-/// <summary>POST /api/recordings/{id}/segments/move (K3). A null ToSpeakerId makes a new speaker.</summary>
-public record MoveSegmentsRequest(
-    [param: Required, MinLength(1)] IReadOnlyList<int> Indexes,
-    Guid? ToSpeakerId);
+// POST /api/recordings/{id}/segments/move (K3). A null ToSpeakerId makes a new speaker. Every field is nullable and carries no
+// validation attribute, so a bad body reaches the service, which answers the contract's { "error": "invalid_request" }.
+public record MoveSegmentsRequest(IReadOnlyList<int>? Indexes, Guid? ToSpeakerId);

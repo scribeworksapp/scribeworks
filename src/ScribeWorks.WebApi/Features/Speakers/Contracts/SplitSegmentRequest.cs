@@ -1,12 +1,6 @@
-using System.ComponentModel.DataAnnotations;
-using System.Text.Json.Serialization;
-
 namespace ScribeWorks.WebApi.Features.Speakers.Contracts;
 
-/// <summary>
-/// POST /api/recordings/{id}/segments/{index}/split (K3). AtChar is the start of a word inside the text (400 otherwise).
-/// A null ToSpeakerId gives the second part a new speaker.
-/// </summary>
-public record SplitSegmentRequest(
-    [property: JsonRequired] [param: Range(0, int.MaxValue)] int AtChar,
-    Guid? ToSpeakerId);
+// POST /api/recordings/{id}/segments/{index}/split (K3). AtChar is the start of a word inside the text (400 otherwise). A null
+// ToSpeakerId gives the second part a new speaker. AtChar is nullable and carries no validation attribute, so a missing or bad
+// value reaches the service, which answers the contract's { "error": "invalid_request" }.
+public record SplitSegmentRequest(int? AtChar, Guid? ToSpeakerId);

@@ -25,30 +25,6 @@ public class SpeakerRequestValidationTests
         Failures(new RenameSpeakerRequest(null)).ShouldBe(0);
     }
 
-    [Test]
-    public void Move_WhenIndexesIsEmpty_ShouldFail()
-    {
-        Failures(new MoveSegmentsRequest([], null)).ShouldBe(1);
-    }
-
-    [Test]
-    public void Move_WhenIndexesHasOne_ShouldPass()
-    {
-        Failures(new MoveSegmentsRequest([12], null)).ShouldBe(0);
-    }
-
-    [Test]
-    public void Split_WhenAtCharIsNegative_ShouldFail()
-    {
-        Failures(new SplitSegmentRequest(-1, null)).ShouldBe(1);
-    }
-
-    [Test]
-    public void Split_WhenAtCharIsZeroOrMore_ShouldPass()
-    {
-        Failures(new SplitSegmentRequest(0, null)).ShouldBe(0);
-    }
-
     [TestCase(0)]
     [TestCase(51)]
     public void Identify_WhenExpectedSpeakersIsOutside1To50_ShouldFail(int expected)
