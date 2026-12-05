@@ -6,6 +6,7 @@ import { useLineGestures, type LineHandlers, type OpenVia } from './useLineGestu
 import { caretOffsetAtPoint, caretOffsetInSelection, wordStartAt } from './wordAt';
 
 type Opened = {
+  id: number;
   segment: TranscriptSegment;
   via: OpenVia;
   at: { x: number; y: number };
@@ -37,6 +38,8 @@ export function useSplitMenu(): {
   const opener = useRef<HTMLElement | null>(null);
   // Set when a long press opened the menu, so the lift of the finger doesn't also play the line.
   const longPressed = useRef(false);
+  const serial = useRef(0);
+  const openId = useRef<number | null>(null);
 
   const gestures = useLineGestures((segment, via, at) => {
     const element = line.current;
@@ -48,7 +51,9 @@ export function useSplitMenu(): {
           : caretOffsetAtPoint(element, at.x, at.y);
     if (via === 'longpress') longPressed.current = true;
     opener.current = element;
+    openId.current = ++serial.current;
     setOpened({
+      id: openId.current,
       segment,
       via,
       at,
@@ -56,7 +61,10 @@ export function useSplitMenu(): {
     });
   });
 
-  const close = useCallback(() => {
+  // A menu that finishes sending after another one opened must not close the newer one or take its focus.
+  const close = useCallback((id: number) => {
+    if (openId.current !== id) return;
+    openId.current = null;
     setOpened(null);
     opener.current?.focus();
   }, []);
@@ -91,11 +99,7 @@ export function useSplitMenu(): {
   };
 
   const menu = opened && (
-    <SplitLineMenu
-      key={`${opened.segment.index}-${opened.via}-${opened.at.x}-${opened.at.y}`}
-      {...opened}
-      onClose={close}
-    />
+    <SplitLineMenu key={opened.id} {...opened} onClose={() => close(opened.id)} />
   );
   return { lineProps, menu };
 }
