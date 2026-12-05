@@ -94,4 +94,18 @@ describe('plxBleLink', () => {
     expect(stuck.log.at(-1)).toBe(`write-response ${PLAUD_WRITE} 300`);
     expect(stuck.log[0]).toBe('connect uuid {}');
   });
+
+  it('plxBleLink: a failed cancel after a failed discovery keeps the discovery error', async () => {
+    const { manager } = fakeManager(247);
+    manager.discoverAllServicesAndCharacteristicsForDevice = async () => {
+      throw new Error('discovery failed');
+    };
+    manager.cancelDeviceConnection = async () => {
+      throw new Error('cancel failed');
+    };
+
+    await expect(openPlxBleLink(manager, 'AA:BB', { platform: 'android' })).rejects.toThrow(
+      'discovery failed',
+    );
+  });
 });

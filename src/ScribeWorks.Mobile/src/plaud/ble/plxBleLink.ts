@@ -95,7 +95,8 @@ export async function openPlxBleLink(
     await manager.discoverAllServicesAndCharacteristicsForDevice(deviceId);
   } catch (error) {
     disconnected.remove();
-    await manager.cancelDeviceConnection(deviceId);
+    // A failed cancel must not hide the error that made us cancel.
+    await manager.cancelDeviceConnection(deviceId).catch(() => undefined);
     throw error;
   }
   const monitor = manager.monitorCharacteristicForDevice(
