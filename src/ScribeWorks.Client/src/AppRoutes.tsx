@@ -6,6 +6,7 @@ import { PendingPage } from './pages/PendingPage';
 import { RecordingPage } from './pages/RecordingPage';
 import { RecordingsPage } from './pages/RecordingsPage';
 import { SettingsPage } from './pages/SettingsPage';
+import { TemplateEditorPage } from './pages/settings/summaries/TemplateEditorPage';
 import { SignInPage } from './pages/SignInPage';
 import { RequireSignIn } from './SignInGate';
 import { Shell } from './Shell';
@@ -31,6 +32,8 @@ const routes: RouteObject[] = [
       { index: true, element: <RecordingsPage /> },
       { path: '/recordings/:id', element: <RecordingPage /> },
       { path: '/settings', element: <SettingsPage /> },
+      { path: '/settings/summary-templates/:id', element: <TemplateEditorPage /> },
+      { path: '/settings/:section', element: <SettingsPage /> },
     ],
   },
 ];
