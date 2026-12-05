@@ -1,30 +1,103 @@
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
-import { api } from './api/client';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
+import { Navigate, useLocation } from 'react-router-dom';
+import { api, signInUrl } from './api/client';
 import type { Me } from './api/meTypes';
 
-const MeContext = createContext<Me | null>(null);
+const SIGNED_OUT: Me = {
+  signedIn: false,
+  name: null,
+  email: null,
+  photoUrl: null,
+  state: null,
+  isAdmin: false,
+};
+
+type MeState = {
+  me: Me | null;
+  // GET /api/me itself failed (network or server error). That is not "signed out".
+  failed: boolean;
+  retry: () => void;
+  signOut: () => Promise<void>;
+};
+
+const MeContext = createContext<MeState>({
+  me: null,
+  failed: false,
+  retry: () => {},
+  signOut: async () => {},
+});
 
 // Loads GET /api/me once for the whole app. It is anonymous-safe (never 401).
 export function MeProvider({ children }: { children: ReactNode }) {
   const [me, setMe] = useState<Me | null>(null);
+  const [failed, setFailed] = useState(false);
   const requested = useRef(false);
+
+  const load = useCallback(() => {
+    setFailed(false);
+    api.get<Me>('/api/me').then(setMe, () => setFailed(true));
+  }, []);
 
   useEffect(() => {
     if (requested.current) return;
     requested.current = true;
-    void api.get<Me>('/api/me').then(setMe);
+    load();
+  }, [load]);
+
+  const signOut = useCallback(async () => {
+    await api.post('/api/auth/sign-out');
+    setMe(SIGNED_OUT);
   }, []);
 
-  return <MeContext.Provider value={me}>{children}</MeContext.Provider>;
+  const value = useMemo(() => ({ me, failed, retry: load, signOut }), [me, failed, load, signOut]);
+  return <MeContext.Provider value={value}>{children}</MeContext.Provider>;
 }
 
 // The signed-in person, or null until /api/me has loaded.
 export function useMe(): Me | null {
-  return useContext(MeContext);
+  return useContext(MeContext).me;
 }
 
-// Guards the signed-in pages.
-export function RequireSignIn({ children }: { allowPending?: boolean; children: ReactNode }) {
-  // TODO: route on /api/me: signed out → /sign-in?returnTo=, pending → /pending unless allowPending
+// Ends the session on the server, then the app sees a signed-out person.
+export function useSignOut(): () => Promise<void> {
+  return useContext(MeContext).signOut;
+}
+
+// Guards the signed-in pages: signed out goes to sign-in (and comes back), pending waits on /pending
+// unless the page allows it, approved gets the page.
+export function RequireSignIn({
+  allowPending,
+  children,
+}: {
+  allowPending?: boolean;
+  children: ReactNode;
+}) {
+  const { me, failed, retry } = useContext(MeContext);
+  const location = useLocation();
+
+  if (failed) {
+    return (
+      <div role="alert" className="mx-auto mt-24 max-w-sm text-center">
+        <p className="text-ink">We couldn&apos;t check whether you&apos;re signed in.</p>
+        <button type="button" className="btn-signal mt-4" onClick={retry}>
+          Try again
+        </button>
+      </div>
+    );
+  }
+  if (!me) return null;
+  if (!me.signedIn) {
+    return <Navigate to={signInUrl(location.pathname + location.search)} replace />;
+  }
+  if (me.state === 'pending' && !allowPending) return <Navigate to="/pending" replace />;
   return <>{children}</>;
 }

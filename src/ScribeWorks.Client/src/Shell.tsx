@@ -1,7 +1,7 @@
 import { NavLink, Outlet } from 'react-router-dom';
 import lockupDark from './assets/lockup-dark.svg';
 import lockupLight from './assets/lockup-light.svg';
-import { useMe } from './SignInGate';
+import { PersonMenu } from './PersonMenu';
 
 const navClass = ({ isActive }: { isActive: boolean }) =>
   `rounded-lg px-2.5 py-1.5 text-[13.5px] font-semibold no-underline ${
@@ -10,7 +10,6 @@ const navClass = ({ isActive }: { isActive: boolean }) =>
 
 // The layout every signed-in page renders inside: the top bar, then the routed page.
 export function Shell() {
-  const me = useMe();
   return (
     <>
       <header className="sticky top-0 z-10 border-b border-edge bg-panel">
@@ -27,10 +26,7 @@ export function Shell() {
               Settings
             </NavLink>
           </nav>
-          {/* TODO: person menu with sign-out */}
-          <span className="flex items-center gap-2 text-[13px] text-ink-muted" data-testid="who">
-            {me?.name}
-          </span>
+          <PersonMenu />
         </div>
       </header>
       <main className="mx-auto w-full max-w-[1240px] px-6 py-6">
