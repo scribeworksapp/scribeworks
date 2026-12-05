@@ -45,8 +45,9 @@ public sealed class SummaryEngine(ILlmClient client) : ISummaryEngine
         }
 
         var markdown = total == 1 ? notes[0] : await CombineAsync(template, transcript, endpoint, notes, budget, progress, cancellationToken);
-        // Times first, so a time the model made up past the end is still dropped by the normaliser.
-        var timed = TimeMatcher.FillMissing(markdown, transcript.Segments);
+        // Garbled times and time-only lines out, then times, so a time the model made up past the end is still dropped by the
+        // normaliser and a bullet whose garbled time was removed is timed by the fallback.
+        var timed = TimeMatcher.FillMissing(SummaryMarkdownNormaliser.Tidy(markdown), transcript.Segments);
         return new EngineResult(SummaryMarkdownNormaliser.Normalise(timed, template.Sections, transcript.DurationMs), total);
     }
 

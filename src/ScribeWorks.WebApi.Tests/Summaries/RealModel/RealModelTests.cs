@@ -44,13 +44,8 @@ public partial class RealModelTests : RealModelFixture
         AssertGood(outcome, LectureTranscript.Lecture);
         outcome.Card.Template!.Name.ShouldBe(LectureTranscript.Lecture.ExpectedTemplate);
 
-        // The lecture is about 12,500 tokens: three parts at the default window of 8,192, one part once a part may hold it all
-        // (60% of the window, so from about a 21,000-token window). Only a small window must split.
-        var window = int.TryParse(Environment.GetEnvironmentVariable("SCRIBEWORKS_TEST_REAL_LLM_CONTEXT"), out var tokens) ? tokens : 8192;
-        if (window <= 16384)
-        {
-            outcome.Parts.ShouldBeGreaterThan(1);
-        }
+        // The lecture is about 12,400 tokens and a part never holds more than 6,000 (D30), so it splits at every window.
+        outcome.Parts.ShouldBeGreaterThan(1);
     }
 
     private static void AssertGood(Outcome outcome, RealTranscript transcript)
