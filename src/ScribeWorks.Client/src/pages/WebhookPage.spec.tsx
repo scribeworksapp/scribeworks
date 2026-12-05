@@ -22,8 +22,8 @@ test('webhook page: an existing webhook shows its name, its pill and both tabs',
   await expect(component.getByRole('link', { name: 'Settings', exact: true })).toBeVisible();
   await expect(component.getByRole('link', { name: 'Deliveries' })).toBeVisible();
   await expect(component.getByTestId('webhook-form')).toBeVisible();
-  await expect(component.getByTestId('placeholder-SecretPanel')).toBeVisible();
-  await expect(component.getByTestId('placeholder-TestEventPanel')).toBeVisible();
+  await expect(component.getByTestId('secret-hint')).toBeVisible();
+  await expect(component.getByRole('combobox', { name: 'Test event' })).toBeVisible();
 });
 
 test('webhook page: the Deliveries tab passes the recording from the address', async ({
@@ -61,7 +61,7 @@ test('webhook page: a new webhook asks for a blank form, for the server when ask
 
   await expect(component.getByRole('heading', { name: 'New webhook' })).toBeVisible();
   await expect(component.getByTestId('webhook-form')).toBeVisible();
-  await expect(component.getByTestId('placeholder-SecretPanel')).toHaveCount(0);
+  await expect(component.getByTestId('secret-hint')).toHaveCount(0);
   const calls = await page.evaluate(() => window.calls);
   expect(calls).toContain('GET /api/webhooks/new?scope=server');
 });
