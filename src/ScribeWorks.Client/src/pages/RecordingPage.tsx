@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ChevronIcon } from '../components/icons';
+import { ChevronIcon, SearchIcon } from '../components/icons';
 import { ApiError } from '../api/client';
 import { recordingApi } from '../api/recording';
 import type { RecordingPage as RecordingView } from '../api/recordingsTypes';
@@ -167,20 +167,27 @@ function RecordingBody({
           <div className="flex items-center justify-between gap-3 border-b border-edge p-3">
             <span className="text-meta text-ink-muted">Click a line to play from there</span>
             <div className="flex items-center gap-2">
-              <input
-                type="search"
-                aria-label="Find in transcript"
-                placeholder="Find in transcript"
-                value={query}
-                onChange={(e) => {
-                  setQuery(e.target.value);
-                  setActiveMatch(0);
-                }}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') step(e.shiftKey ? -1 : 1);
-                }}
-                className="rounded-lg border border-edge-strong bg-panel px-3 py-1.5 text-sm text-ink"
-              />
+              <span className="relative">
+                <SearchIcon
+                  size={14}
+                  aria-hidden="true"
+                  className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-ink-muted"
+                />
+                <input
+                  type="search"
+                  aria-label="Find in transcript"
+                  placeholder="Find in transcript"
+                  value={query}
+                  onChange={(e) => {
+                    setQuery(e.target.value);
+                    setActiveMatch(0);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') step(e.shiftKey ? -1 : 1);
+                  }}
+                  className="rounded-lg border border-edge-strong bg-panel py-1.5 pl-8 pr-3 text-sm text-ink"
+                />
+              </span>
               {query.trim() !== '' && (
                 <>
                   <span aria-live="polite" className="text-meta text-ink-muted">
