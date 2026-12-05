@@ -35,7 +35,7 @@ export function SignInPage() {
         </picture>
         <h1 className="sr-only">Sign in</h1>
         <p className="text-[15px] text-ink-muted">
-          Private transcripts of anything you record, on a server you run.
+          Transcripts of anything you record, stored on a server you run.
         </p>
         {error && (
           <p role="alert" className="text-[14px] text-danger">
