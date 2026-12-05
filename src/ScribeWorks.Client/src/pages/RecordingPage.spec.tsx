@@ -16,6 +16,47 @@ const golden = JSON.parse(
 const id = golden.id;
 const route = { hooksConfig: { route: `/recordings/${id}` } };
 
+// A valid, silent WAV (10 s, 8 kHz, 8-bit mono), so the player's <audio> loads instead of erroring.
+function silentWav(): Buffer {
+  const data = Buffer.alloc(80_000, 128);
+  const header = Buffer.alloc(44);
+  header.write('RIFF', 0);
+  header.writeUInt32LE(36 + data.length, 4);
+  header.write('WAVEfmt ', 8);
+  header.writeUInt32LE(16, 16);
+  header.writeUInt16LE(1, 20);
+  header.writeUInt16LE(1, 22);
+  header.writeUInt32LE(8000, 24);
+  header.writeUInt32LE(8000, 28);
+  header.writeUInt16LE(1, 32);
+  header.writeUInt16LE(8, 34);
+  header.write('data', 36);
+  header.writeUInt32LE(data.length, 40);
+  return Buffer.concat([header, data]);
+}
+
+// The audio URL is answered at the test boundary, so no spec depends on an unrouted URL. A spec that wants the audio
+// to fail routes it again.
+test.beforeEach(async ({ page }) => {
+  const wav = silentWav();
+  await page.route(`**/api/recordings/${id}/audio**`, (r) => {
+    // A browser can only seek a source that answers byte ranges.
+    const range = /bytes=(\d+)-(\d*)/.exec(r.request().headers()['range'] ?? '');
+    if (!range) return r.fulfill({ body: wav, contentType: 'audio/wav' });
+    const start = Number(range[1]);
+    const end = range[2] ? Math.min(Number(range[2]), wav.length - 1) : wav.length - 1;
+    return r.fulfill({
+      status: 206,
+      body: wav.subarray(start, end + 1),
+      headers: {
+        'Content-Type': 'audio/wav',
+        'Accept-Ranges': 'bytes',
+        'Content-Range': `bytes ${start}-${end}/${wav.length}`,
+      },
+    });
+  });
+});
+
 for (const scheme of ['light', 'dark'] as const) {
   test(`recording: transcript from golden (${scheme})`, async ({ mount, page }) => {
     await page.emulateMedia({ colorScheme: scheme });
@@ -387,7 +428,12 @@ test('RecordingPage_WhenViewer_ShouldOfferTranscriptsOnly', async ({ mount, page
   await expect(component.getByLabel('Download')).toContainText('Only the owner');
   await component.getByRole('button', { name: /Download transcript/ }).click();
   await expect(component.getByRole('menuitem', { name: 'Audio' })).toHaveCount(0);
-  await expect(component.getByRole('menuitem', { name: 'Transcript .txt' })).toBeVisible();
+  for (const format of ['txt', 'md', 'srt', 'vtt']) {
+    await expect(
+      component.getByRole('menuitem', { name: `Transcript .${format}` }),
+    ).toHaveAttribute('href', `/api/recordings/${id}/transcript?format=${format}`);
+  }
+  await expect(component.getByRole('menuitem')).toHaveCount(4);
 });
 
 test('RecordingPage_WhenViewerDownloadsAndAccessWent_ShouldShowAccessLost', async ({
@@ -401,6 +447,32 @@ test('RecordingPage_WhenViewerDownloadsAndAccessWent_ShouldShowAccessLost', asyn
 
   await expect(component.getByText('You no longer have access')).toBeVisible();
   await expect(component.getByRole('link', { name: 'Back to Recordings' })).toBeVisible();
+  await expect(component.getByRole('heading', { name: viewerGolden.title })).toBeVisible();
+  await expect(component.locator('audio')).toHaveCount(0);
+  await expect(component.getByLabel('Transcript', { exact: true })).toHaveCount(0);
+  await expect(component.getByLabel('Details')).toHaveCount(0);
+});
+
+test('RecordingPage_WhenAudioFailsAndPageReReadAnswers404_ShouldShowAccessLost', async ({
+  mount,
+  page,
+}) => {
+  await page.route(`**/api/recordings/${id}/audio**`, (r) => r.fulfill({ status: 404 }));
+  await serveRecording(page, [{ ...viewerGolden, id }, 404]);
+  const component = await mount(<RecordingPageStory />, route);
+
+  await expect(component.getByText('You no longer have access')).toBeVisible();
+});
+
+test('RecordingPage_WhenAudioFailsAndPageReReadAnswers200_ShouldStay', async ({ mount, page }) => {
+  await page.route(`**/api/recordings/${id}/audio**`, (r) => r.fulfill({ status: 500 }));
+  const served = await serveRecording(page, [{ ...viewerGolden, id }]);
+  const component = await mount(<RecordingPageStory />, route);
+
+  await expect.poll(() => served.count).toBe(2);
+  await expect(component.getByRole('heading', { name: viewerGolden.title })).toBeVisible();
+  await expect(component.getByText('You no longer have access')).toHaveCount(0);
+  await expect(component.locator('audio')).toHaveCount(1);
 });
 
 test('RecordingPage_WhenViewerRemovesFromList_ShouldPostHideAndGoToOthers', async ({
@@ -417,6 +489,6 @@ test('RecordingPage_WhenViewerRemovesFromList_ShouldPostHideAndGoToOthers', asyn
 
   await component.getByRole('button', { name: 'Remove from my list' }).click();
 
-  await expect(component.getByText('Recordings list')).toBeVisible();
+  await expect(component.getByText('Recordings list ?owner=others')).toBeVisible();
   expect(hidden).toBe(true);
 });

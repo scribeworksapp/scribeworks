@@ -40,6 +40,9 @@ export function AccessLost() {
       role="alert"
       className="panel grid justify-items-start gap-3 p-6"
     >
+      <span className="text-ink-faint">
+        <LockIcon />
+      </span>
       <h2 className="text-lg font-bold text-ink">You no longer have access</h2>
       <p className="text-ink-muted">
         It may have been unshared or deleted. Ask the person who sent you the link.

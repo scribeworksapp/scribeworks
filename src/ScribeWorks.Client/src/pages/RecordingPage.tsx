@@ -86,7 +86,9 @@ export function RecordingPage() {
       recording={load.recording}
       lost={load.lost}
       onProbe={reReadNow}
-      onLost={() => setLoad({ ...load, lost: true })}
+      onLost={() =>
+        setLoad((shown) => (shown.state === 'ready' ? { ...shown, lost: true } : shown))
+      }
       onRenamed={(recording) => {
         sequence.current += 1;
         setLoad({ state: 'ready', recording, lost: false });
@@ -120,21 +122,14 @@ function RecordingBody({
 
   const viewer = recording.access === 'viewer';
 
-  // An <audio> element doesn't say why it failed, so a failure asks the server for the first byte: a 404 means access went.
-  const audioUrl = recording.audioUrl;
+  // An <audio> element doesn't say why it failed, so each error reads the page again: a 404 shows S20, anything else
+  // leaves the page as it is.
   useEffect(() => {
     const element = audio.current;
-    if (!element || audioUrl === null) return;
-    const probe = () => {
-      // A source that never loaded failed for some other reason; access going shows up on a source that had loaded.
-      if (element.readyState === HTMLMediaElement.HAVE_NOTHING) return;
-      fetch(audioUrl, { headers: { Range: 'bytes=0-0' } })
-        .then((response) => response.status === 404 && onLost())
-        .catch(() => undefined);
-    };
-    element.addEventListener('error', probe);
-    return () => element.removeEventListener('error', probe);
-  }, [audioUrl, lost, onLost]);
+    if (!element) return;
+    element.addEventListener('error', onProbe);
+    return () => element.removeEventListener('error', onProbe);
+  }, [onProbe, recording.audioUrl, lost]);
 
   const matches = useMemo(
     () =>
