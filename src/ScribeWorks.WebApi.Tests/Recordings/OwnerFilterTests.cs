@@ -289,22 +289,14 @@ public class OwnerFilterTests : RecordingsFixture
     }
 
     [Test]
-    public async Task List_WhenCallerPending_ShouldBeEmpty()
+    public async Task List_WhenCallerPending_ShouldBeRefused()
     {
         using var pending = ClientFor(await TestUsers.PendingAsync("of-pending@example.test"));
 
         var response = await pending.GetAsync("/api/recordings?owner=all");
 
-        if (response.StatusCode == HttpStatusCode.OK)
-        {
-            var page = (await JsonOf(response))!;
-            Rows(page).ShouldBeEmpty();
-            page["isEmpty"]!.GetValue<bool>().ShouldBeTrue();
-        }
-        else
-        {
-            response.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
-        }
+        response.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        (await JsonOf(response))!["error"]!.GetValue<string>().ShouldBe("pending_approval");
     }
 
     [Test]
