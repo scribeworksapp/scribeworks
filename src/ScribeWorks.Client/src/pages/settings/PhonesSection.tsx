@@ -55,9 +55,15 @@ export function PhonesSection() {
           <table className="w-full border-collapse text-meta">
             <thead>
               <tr className="bg-ground text-left text-xs font-bold tracking-wider text-ink-muted uppercase">
-                <th className="px-3 py-2.5 font-bold">Phone</th>
-                <th className="px-3 py-2.5 font-bold">Last used</th>
-                <th className="px-3 py-2.5" />
+                <th scope="col" className="px-3 py-2.5 font-bold">
+                  Phone
+                </th>
+                <th scope="col" className="px-3 py-2.5 font-bold">
+                  Last used
+                </th>
+                <th scope="col" className="px-3 py-2.5">
+                  <span className="sr-only">Actions</span>
+                </th>
               </tr>
             </thead>
             <tbody>
@@ -76,10 +82,7 @@ export function PhonesSection() {
                     </span>
                     <div className="text-ink-muted">Signed in {device.signedInLabel}</div>
                   </td>
-                  <td className="px-3 py-2.5 text-ink">
-                    <span className="sr-only">Last used </span>
-                    {device.lastUsedLabel}
-                  </td>
+                  <td className="px-3 py-2.5 text-ink">{device.lastUsedLabel}</td>
                   <td className="px-3 py-2.5 text-right">
                     <button
                       type="button"

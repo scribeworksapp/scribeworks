@@ -52,10 +52,18 @@ export function PeopleSection() {
       <table className="mt-4 w-full border-collapse text-meta">
         <thead>
           <tr className="text-left text-xs tracking-wider text-ink-muted uppercase">
-            <th className="py-2 font-bold">Person</th>
-            <th className="py-2 font-bold">Role</th>
-            <th className="py-2 font-bold">Since</th>
-            <th />
+            <th scope="col" className="py-2 font-bold">
+              Person
+            </th>
+            <th scope="col" className="py-2 font-bold">
+              Role
+            </th>
+            <th scope="col" className="py-2 font-bold">
+              Since
+            </th>
+            <th scope="col">
+              <span className="sr-only">Actions</span>
+            </th>
           </tr>
         </thead>
         <tbody>
