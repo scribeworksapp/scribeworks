@@ -130,6 +130,9 @@ export function createFakePlaudDevice(options: FakePlaudDeviceOptions = {}): Fak
     const plain = concat(secret.key, secret.nonce, secret.aad, check);
     const wrapped = fromBinaryString(publicKey.encrypt(toBinaryString(plain), 'RSAES-PKCS1-V1_5'));
     buildFeChunks(FE12, wrapped).forEach(sendPlain);
+    // From here the app's packets are encrypted: one whose first bytes happen to read as an unlock chunk must not be
+    // taken for one.
+    state.unlocked = true;
   };
 
   const onUnlockPacket = (packet: Uint8Array) => {

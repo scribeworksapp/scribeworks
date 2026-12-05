@@ -4,9 +4,14 @@ import {
   createFakeDeviceDiscovery,
   createFakeDeviceSources,
 } from '../../core/sources/fakeDeviceSources';
+import { requestBluetoothAccess } from '../../plaud/ble/bluetoothAccess';
 import { PlaudBadLoginError } from '../../plaud/unlock/plaudErrors';
 import { ServicesProvider } from '../../services/ServicesProvider';
 import { PlaudConnectScreen } from './PlaudConnectScreen';
+
+jest.mock('../../plaud/ble/bluetoothAccess', () => ({
+  requestBluetoothAccess: jest.fn(async () => ({ granted: true })),
+}));
 
 const mockPush = jest.fn();
 jest.mock('expo-router', () => ({ useRouter: () => ({ push: mockPush }) }));
@@ -36,6 +41,26 @@ async function signIn(password: string) {
   await fireEvent.changeText(screen.getByLabelText('Plaud password'), password);
   await fireEvent.press(screen.getByText('Unlock'));
 }
+
+describe('ble permission', () => {
+  it('ble permission: denied shows the message and does not scan', async () => {
+    jest
+      .mocked(requestBluetoothAccess)
+      .mockResolvedValueOnce({ granted: false, message: 'Allow Bluetooth to find your Plaud.' });
+    const discovery = createFakeDeviceDiscovery([notePro]);
+    const scan = jest.spyOn(discovery, 'scan');
+
+    await render(
+      <ServicesProvider overrides={{ deviceDiscovery: discovery }}>
+        <PlaudConnectScreen />
+      </ServicesProvider>,
+    );
+
+    expect(await screen.findByText('Allow Bluetooth to find your Plaud.')).toBeOnTheScreen();
+    expect(scan).not.toHaveBeenCalled();
+    expect(screen.queryByText('Plaud Note Pro')).toBeNull();
+  });
+});
 
 describe('connect', () => {
   it('scan, unlock, then listed', async () => {
