@@ -18,7 +18,7 @@ public class TokenAuthTests : ApiTestFixture
     [TestCase("other-token")]
     public async Task Api_WhenPresentedAnyConfiguredToken_Returns200(string token)
     {
-        var response = await GetNotesAsync(token);
+        var response = await GetProbeAsync(token);
 
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
     }
@@ -29,18 +29,18 @@ public class TokenAuthTests : ApiTestFixture
     [TestCase("dashboard-token, other-token")]
     public async Task Api_WhenPresentedAnythingElse_Returns401(string? token)
     {
-        var response = await GetNotesAsync(token);
+        var response = await GetProbeAsync(token);
 
         response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
     }
 
-    private async Task<HttpResponseMessage> GetNotesAsync(string? token)
+    private async Task<HttpResponseMessage> GetProbeAsync(string? token)
     {
         using var client = Factory.CreateClient();
         if (token != null)
         {
             client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
         }
-        return await client.GetAsync("/api/notes");
+        return await client.GetAsync("/api/probes/ping");
     }
 }

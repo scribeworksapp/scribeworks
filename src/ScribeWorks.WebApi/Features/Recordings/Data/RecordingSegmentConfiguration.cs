@@ -1,0 +1,14 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+
+namespace ScribeWorks.WebApi.Features.Recordings.Data;
+
+// The RecordingSegments table, keyed by (RecordingId, Index). Recordings are soft-deleted, so the key is Restrict.
+public sealed class RecordingSegmentConfiguration : IEntityTypeConfiguration<RecordingSegment>
+{
+    public void Configure(EntityTypeBuilder<RecordingSegment> segment)
+    {
+        segment.HasKey(s => new { s.RecordingId, s.Index });
+        segment.HasOne<Recording>().WithMany().HasForeignKey(s => s.RecordingId).OnDelete(DeleteBehavior.Restrict);
+    }
+}

@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
+using ScribeWorks.WebApi.Tests.Probes;
 
 namespace ScribeWorks.WebApi.Tests;
 
@@ -40,6 +41,8 @@ public static class TestAppFactory
                 }
             });
             builder.ConfigureServices(services => services.AddSingleton<TimeProvider>(clock));
+            // The probe controllers live in this assembly, which the app does not reference.
+            builder.ConfigureServices(services => services.AddControllers().AddApplicationPart(typeof(PingProbeController).Assembly));
             foreach (var (name, handler) in namedHandlers ?? [])
             {
                 builder.ConfigureServices(services => services
