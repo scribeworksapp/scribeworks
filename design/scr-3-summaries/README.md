@@ -29,7 +29,7 @@ Open [`scr-3-summaries-mockups.html`](scr-3-summaries-mockups.html) in a browser
 
 ## Decisions
 
-Settled by Joel on 2026-12-05 in the Lavish review. They are recorded on SCR-3 in ShipLean.
+Settled by Joel on 2026-12-05 in the Lavish review (D13–D21 in a second round, about templates and Detect). They are recorded on SCR-3 in ShipLean.
 
 | # | Question | Answer |
 |---|---|---|
@@ -45,22 +45,15 @@ Settled by Joel on 2026-12-05 in the Lavish review. They are recorded on SCR-3 i
 | D10 | Do points link back to the moment they came from? | Yes: every point, decision and action item has a time |
 | D11 | What is sent to the model? | The transcript text with its segment times, and the title. Never audio |
 | D12 | Where is the endpoint set? | In Settings by an admin. Environment variables, if set, win and lock the fields |
-
-## Open questions
-
-Q12–Q20 came with template management and Detect, added after Joel's review. They wait for his answers in the HTML page.
-
-| # | Question | Recommended |
-|---|---|---|
-| Q12 | Who can make and edit templates? | Admins edit server templates. Everyone can make their own |
-| Q13 | How much of the transcript does Detect read? | The first 10%, at least 3 and at most 10 minutes. All of it if it's shorter |
-| Q14 | Can Detect choose custom templates? | Yes: any template you can use that's in Detect, judged on its "when to use it" |
-| Q15 | What happens when Detect isn't sure? | Below 60%: summarise with General, mark it "Not sure", and offer the top two |
-| Q16 | Are Voice note and General built-in templates? | Yes: six built-ins (Meeting, Interview, Lecture, 1:1, Voice note, General) |
-| Q17 | Can admins change the built-in templates? | Yes, in place, marked "Changed", with Reset to built-in. Upgrades never overwrite a change |
-| Q18 | When a template changes, what happens to summaries made with it? | Nothing. They say "made with an older version" next to Regenerate |
-| Q19 | How free is a template's prompt? | Sections plus instructions. ScribeWorks adds the format, times and language |
-| Q20 | What do people get before they choose? | Detect |
+| D13 | Who can make and edit templates? | Admins edit server templates. Everyone can make their own |
+| D14 | How much of the transcript does Detect read? | The first 10%, at least 3 and at most 10 minutes. All of it if it's shorter |
+| D15 | Can Detect choose custom templates? | Yes: any template you can use that's in Detect, judged on its "when to use it" |
+| D16 | What happens when Detect isn't sure? | Below 60%: summarise with General, mark it "Not sure", and offer the top two |
+| D17 | Are Voice note and General built-in templates? | Yes: six built-ins (Meeting, Interview, Lecture, 1:1, Voice note, General) |
+| D18 | Can admins change the built-in templates? | Yes, in place, marked "Changed", with Reset to built-in. Upgrades never overwrite a change |
+| D19 | When a template changes, what happens to summaries made with it? | Nothing. They say "made with an older version" next to Regenerate |
+| D20 | How free is a template's prompt? | Sections plus instructions. ScribeWorks adds the format, times and language |
+| D21 | What do people get before they choose? | Detect |
 
 ## Regenerating the PNGs
 
