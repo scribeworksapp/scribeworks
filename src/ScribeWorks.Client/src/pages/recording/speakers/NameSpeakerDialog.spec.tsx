@@ -21,6 +21,7 @@ const patchPath = (id: string) => `**/api/recordings/${goldenRecordingId}/speake
 async function serve(
   page: Page,
   patch: { status: number; json: unknown } = { status: 200, json: golden },
+  suggestable: SpeakerNames['names'] = suggestionsGolden.names,
 ) {
   const queries: string[] = [];
   const patched: unknown[] = [];
@@ -30,9 +31,7 @@ async function serve(
   await page.route('**/api/speaker-names*', (r) => {
     const q = new URL(r.request().url()).searchParams.get('q') ?? '';
     queries.push(q);
-    const names = suggestionsGolden.names.filter((n) =>
-      n.name.toLowerCase().startsWith(q.toLowerCase()),
-    );
+    const names = suggestable.filter((n) => n.name.toLowerCase().startsWith(q.toLowerCase()));
     return r.fulfill({ json: { names } });
   });
   await page.route(patchPath('*'), (r) => {
@@ -54,33 +53,57 @@ async function open(component: Locator, speakerId: string) {
 test('Name_ShouldPlayEachSampleAndShowItsWords', async ({ mount, page }) => {
   await serve(page);
   const component = await mount(<SpeakersStory />, route);
-  await component.locator('audio').evaluate((a: HTMLAudioElement) => {
+  const audio = component.locator('audio');
+  await audio.evaluate((a: HTMLAudioElement) => {
     a.play = () => Promise.resolve();
   });
-  const dialog = await open(component, unnamed.id);
+  const item = component
+    .getByTestId(testIds.speakersCard)
+    .locator(`[data-speaker-id="${mara.id}"]`);
+  await item.hover();
+  await item.getByRole('button', { name: 'Actions for Mara Okafor' }).click();
+  await item.getByRole('menuitem', { name: 'Rename' }).click();
+  const dialog = component.getByRole('dialog');
+  const count = mara.samples.length;
+  expect(count).toBeGreaterThanOrEqual(2);
 
-  await expect(dialog).toContainText(unnamed.samples[0].text);
-  await dialog.getByRole('button', { name: 'Play sample' }).click();
-  expect(
-    await component.locator('audio').evaluate((a: HTMLAudioElement) => a.currentTime),
-  ).toBeCloseTo(unnamed.samples[0].startMs / 1000, 1);
-  await expect(dialog).toContainText('Sample 1 of 1');
+  const playAndCheck = async (i: number) => {
+    await expect(dialog).toContainText(mara.samples[i].text);
+    await expect(dialog).toContainText(`Sample ${i + 1} of ${count}`);
+    await dialog.getByRole('button', { name: 'Play sample' }).click();
+    expect(await audio.evaluate((a: HTMLAudioElement) => a.currentTime)).toBeCloseTo(
+      mara.samples[i].startMs / 1000,
+      1,
+    );
+  };
+  await expect(dialog.getByRole('button', { name: 'Previous sample' })).toBeDisabled();
+  await playAndCheck(0);
+  await dialog.getByRole('button', { name: 'Next sample' }).click();
+  await playAndCheck(1);
+  await expect(dialog.getByRole('button', { name: 'Next sample' })).toBeDisabled();
+  await dialog.getByRole('button', { name: 'Previous sample' }).click();
+  await playAndCheck(0);
 });
 
 test('Name_ShouldSuggestNamesAsYouType', async ({ mount, page }) => {
-  const { queries } = await serve(page);
+  const names = [
+    { name: 'Lena Fischer', usedLabel: '6 recordings' },
+    { name: 'Tomas Ruiz', usedLabel: '2 recordings' },
+    { name: 'Priya Nair', usedLabel: '1 recording' },
+  ];
+  const { queries } = await serve(page, undefined, names);
   const component = await mount(<SpeakersStory />, route);
   const dialog = await open(component, unnamed.id);
 
-  for (const suggestion of suggestionsGolden.names)
-    await expect(dialog).toContainText(
-      suggestion.usedLabel === '1 recording' ? 'Dev Patel' : suggestion.name,
-    );
-  await expect(dialog).toContainText('6 recordings');
+  for (const suggestion of names) {
+    const button = dialog.getByRole('button', { name: new RegExp(suggestion.name) });
+    await expect(button).toContainText(suggestion.name);
+    await expect(button).toContainText(suggestion.usedLabel);
+  }
   await dialog.getByPlaceholder('Or type a name').fill('Le');
   await expect.poll(() => queries).toContain('Le');
   await expect(dialog.getByRole('button', { name: /Lena Fischer/ })).toBeVisible();
-  await expect(dialog.getByRole('button', { name: /Mara Okafor/ })).toHaveCount(0);
+  await expect(dialog.getByRole('button', { name: /Tomas Ruiz/ })).toHaveCount(0);
   await expect(dialog).not.toContainText('voice');
 });
 
@@ -135,7 +158,8 @@ test('Name_WhenBlankOrTooLong_ShouldNotSend', async ({ mount, page }) => {
   await expect(dialog.getByRole('alert')).toContainText('100');
   await field.press('Enter');
 
-  await page.waitForTimeout(300);
+  // Let any request that was going to be sent leave the page.
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => done(null))));
   expect(patched).toHaveLength(0);
 });
 
@@ -162,7 +186,7 @@ for (const [status, error] of [
 }
 
 test('Name_WhenRenaming_ShouldStartWithTheCurrentName', async ({ mount, page }) => {
-  await serve(page);
+  const { queries } = await serve(page);
   const component = await mount(<SpeakersStory />, route);
   const item = component
     .getByTestId(testIds.speakersCard)
@@ -173,6 +197,7 @@ test('Name_WhenRenaming_ShouldStartWithTheCurrentName', async ({ mount, page }) 
 
   const dialog = component.getByRole('dialog');
   await expect(dialog.getByPlaceholder('Or type a name')).toHaveValue('Mara Okafor');
+  await expect.poll(() => queries).toEqual(['']);
 });
 
 test('Dialog_ShouldTrapFocusCloseOnEscapeAndReturnFocus', async ({ mount, page }) => {

@@ -48,15 +48,24 @@ export function NameSpeakerDialog({
     return () => opener?.focus();
   }, []);
 
+  // Suggestions follow the typing, after a short pause. A failed lookup shows no list; the typed name still works.
+  // Renaming starts on the current name, which would only suggest itself, so that asks for the full list.
+  const query = name === row?.name ? '' : name.trim();
   useEffect(() => {
     let current = true;
-    fetchNames(name.trim())
-      .then((result) => current && setSuggestions(result.names))
-      .catch(() => current && setSuggestions([]));
+    const timer = setTimeout(() => {
+      fetchNames(query)
+        .then((result) => current && setSuggestions(result.names))
+        .catch((failure: unknown) => {
+          console.warn('Could not load name suggestions', failure);
+          if (current) setSuggestions([]);
+        });
+    }, 200);
     return () => {
       current = false;
+      clearTimeout(timer);
     };
-  }, [name]);
+  }, [query]);
 
   if (!row) return null;
   const samples = row.samples.slice(0, 3);
