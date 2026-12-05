@@ -60,6 +60,7 @@ export function SpeakerTimeline() {
                 <span className="truncate">{row.label}</span>
               </span>
               <div className="relative h-4">
+                <span aria-hidden="true" className="absolute inset-x-0 top-1/2 h-px bg-edge" />
                 {blocks.map((block) => (
                   <button
                     key={`${block.startMs}-${block.endMs}`}
