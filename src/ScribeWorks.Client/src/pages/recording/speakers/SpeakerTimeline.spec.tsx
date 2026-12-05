@@ -15,7 +15,7 @@ test('Timeline_OnTheSpeakersGolden_ShouldDrawALanePerSpeakerWithItsLabel', async
   const golden = read('speakers');
   const component = await mount(<SpeakersStory golden="speakers" />, route);
   const timeline = component.getByTestId(testIds.speakerTimeline);
-  const lanes = timeline.getByRole('group');
+  const lanes = timeline.getByRole('listitem');
 
   await expect(lanes).toHaveCount(golden.speakers.rows.length);
   for (const [i, speaker] of golden.speakers.rows.entries()) {
@@ -53,9 +53,9 @@ test('Timeline_OnManySpeakers_ShouldStayReadable', async ({ mount }) => {
   const timeline = component.getByTestId(testIds.speakerTimeline);
   const grey = golden.speakers.rows.find((r) => r.number === 7)!;
 
-  await expect(timeline.getByRole('group')).toHaveCount(golden.speakers.rows.length);
+  await expect(timeline.getByRole('listitem')).toHaveCount(golden.speakers.rows.length);
   const avatar = timeline
-    .getByRole('group', { name: new RegExp(`^${grey.label},`) })
+    .getByRole('listitem', { name: new RegExp(`^${grey.label},`) })
     .getByRole('img');
   await expect(avatar).toHaveAttribute('data-tint', '0');
   await expect(avatar).toHaveText('7');
@@ -76,5 +76,23 @@ for (const name of ['identifying', 'failed', 'needs-audio', 'none'] as const) {
 
     await expect(component.getByText(read(name).segments[0].text)).toBeVisible();
     await expect(component.getByTestId(testIds.speakerTimeline)).toHaveCount(0);
+  });
+}
+
+for (const state of ['queued', 'running', 'failed'] as const) {
+  test(`Timeline_WhenReRunIs_${state}_ShouldKeepShowingTheStoredBlocks`, async ({
+    mount,
+    page,
+  }) => {
+    const stored = read('speakers');
+    const view = { ...stored, speakers: { ...stored.speakers, state } };
+    await page.route(`**/api/recordings/${goldenRecordingId}`, (r) =>
+      r.request().method() === 'GET' ? r.fulfill({ json: view }) : r.fallback(),
+    );
+    const component = await mount(<SpeakersStory />, route);
+    const timeline = component.getByTestId(testIds.speakerTimeline);
+
+    await expect(timeline.getByRole('listitem')).toHaveCount(stored.speakers.rows.length);
+    await expect(timeline.getByRole('button')).toHaveCount(stored.speakers.timeline.length);
   });
 }
