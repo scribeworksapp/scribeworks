@@ -5,11 +5,15 @@ FROM node:22-alpine AS frontend
 # pnpm at the version the workspace root's package.json (packageManager) pins, through Node's own corepack.
 RUN corepack enable
 WORKDIR /source
-# The pnpm workspace root (one lockfile for every package in src/) and the SPA's manifest. The install takes only the
-# SPA and the workspace packages it depends on, so another package in the workspace (the app) needs nothing copied here.
+# The pnpm workspace root (one lockfile for every package in src/), the SPA's manifest and the manifest of the shared
+# client package it depends on (@scribeworks/core). The install takes only the SPA and the workspace packages it depends
+# on, so another package in the workspace (the app) needs nothing copied here.
 COPY package.json pnpm-workspace.yaml pnpm-lock.yaml ./
 COPY ScribeWorks.Client/package.json ScribeWorks.Client/
+COPY ScribeWorks.Core.Client/package.json ScribeWorks.Core.Client/
 RUN pnpm install --frozen-lockfile --filter scribe-works-client...
+# @scribeworks/core ships TypeScript source with no build step: the SPA's build compiles it.
+COPY ScribeWorks.Core.Client/ ScribeWorks.Core.Client/
 COPY ScribeWorks.Client/ ScribeWorks.Client/
 RUN pnpm --dir ScribeWorks.Client run build
 

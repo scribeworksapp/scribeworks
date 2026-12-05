@@ -14,6 +14,9 @@ export default defineConfig({
     proxy: {
       // Kestrel's port, from src/ScribeWorks.WebApi/Properties/launchSettings.json.
       '/api': { target: 'http://localhost:5029', changeOrigin: true },
+      // The live hub (SignalR: WebSockets, SSE and long polling). No changeOrigin: Host and Origin stay localhost:3000,
+      // which is what LiveHub's origin check expects of a browser.
+      '/hubs': { target: 'http://localhost:5029', ws: true },
     },
   },
   build: {

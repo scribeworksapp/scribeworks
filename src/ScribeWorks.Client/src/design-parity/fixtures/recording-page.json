@@ -5,6 +5,8 @@
   "sourceLabel": "Plaud NOTE",
   "recordedLabel": "Thu 4 Dec 2026, 14:00",
   "uploadedLabel": "4 Dec 15:43",
+  "copiedLabel": "4 Dec 15:22 · Pixel 8",
+  "transcribedLabel": "4 Dec 15:41 · on Pixel 8",
   "lengthLabel": "58:40",
   "words": 8951,
   "phoneName": "Pixel 8",
@@ -15,87 +17,87 @@
   "segments": [
     {
       "startMs": 4000,
-      "timeLabel": "00:04",
+      "timeLabel": "00:00:04",
       "text": "Thanks for making the time. Let's start with what you worked on most recently."
     },
     {
       "startMs": 11000,
-      "timeLabel": "00:11",
+      "timeLabel": "00:00:11",
       "text": "Sure. For the last two years I've been on the ingestion side of a logistics platform."
     },
     {
       "startMs": 19000,
-      "timeLabel": "00:19",
+      "timeLabel": "00:00:19",
       "text": "Mostly event pipelines: getting scans from depots into one place within a few seconds."
     },
     {
       "startMs": 31000,
-      "timeLabel": "00:31",
+      "timeLabel": "00:00:31",
       "text": "What was the hardest part of that?"
     },
     {
       "startMs": 35000,
-      "timeLabel": "00:35",
+      "timeLabel": "00:00:35",
       "text": "Duplicates. Scanners retry when the network drops, so the same event can arrive three times."
     },
     {
       "startMs": 46000,
-      "timeLabel": "00:46",
+      "timeLabel": "00:00:46",
       "text": "We keyed everything on the device id plus the scanner's own sequence number and made writes idempotent."
     },
     {
       "startMs": 62000,
-      "timeLabel": "01:02",
+      "timeLabel": "00:01:02",
       "text": "How did you test that it actually held up?"
     },
     {
       "startMs": 67000,
-      "timeLabel": "01:07",
+      "timeLabel": "00:01:07",
       "text": "We replayed a day of production traffic with random drops and reorderings, and compared counts."
     },
     {
       "startMs": 83000,
-      "timeLabel": "01:23",
+      "timeLabel": "00:01:23",
       "text": "Did you find anything surprising?"
     },
     {
       "startMs": 87000,
-      "timeLabel": "01:27",
+      "timeLabel": "00:01:27",
       "text": "Clock skew. Two depots had devices an hour out, which broke our ordering assumptions."
     },
     {
       "startMs": 101000,
-      "timeLabel": "01:41",
+      "timeLabel": "00:01:41",
       "text": "So we stopped trusting device time for ordering and only used it for display."
     },
     {
       "startMs": 107000,
-      "timeLabel": "01:47",
+      "timeLabel": "00:01:47",
       "text": "That's a good lesson. How would you design the storage if you started again?"
     },
     {
       "startMs": 115000,
-      "timeLabel": "01:55",
+      "timeLabel": "00:01:55",
       "text": "Append-only log first, then projections. We built the tables first and paid for it."
     },
     {
       "startMs": 128000,
-      "timeLabel": "02:08",
+      "timeLabel": "00:02:08",
       "text": "Let's switch to something more hands-on. I'll share a small exercise."
     },
     {
       "startMs": 134000,
-      "timeLabel": "02:14",
+      "timeLabel": "00:02:14",
       "text": "It's a rate limiter. Talk me through how you'd approach it before you write anything."
     },
     {
       "startMs": 144000,
-      "timeLabel": "02:24",
+      "timeLabel": "00:02:24",
       "text": "First question is whether it's per instance or shared across instances, because that changes everything."
     },
     {
       "startMs": 156000,
-      "timeLabel": "02:36",
+      "timeLabel": "00:02:36",
       "text": "Assume shared, three instances behind a load balancer."
     }
   ],

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { getStorage } from '../../api/storage';
 import type { Storage } from '../../api/recordingsTypes';
+import { useLiveEvent, useReReadOnLive } from '../../realtime/hooks';
 import { useMe } from '../../SignInGate';
 
 // Settings > Storage (W5, D24): disk use and the retention rule. Admins only: it renders nothing for anyone else and
@@ -9,17 +10,31 @@ export function StorageSection() {
   const me = useMe();
   const isAdmin = me?.isAdmin === true;
   const [storage, setStorage] = useState<Storage | null>(null);
+  const [reRead, setReRead] = useState(0);
+  const reReadNow = () => setReRead((n) => n + 1);
 
+  // Recordings added, changed or deleted anywhere change the figures; a connection that comes back may have missed some.
+  useLiveEvent((e) => {
+    if (e.type === 'recordingChanged' || e.type === 'recordingDeleted') reReadNow();
+  });
+  useReReadOnLive(reReadNow);
+
+  // Latest wins: the cleanup marks an older request stale, so its late answer never overwrites a newer one.
   useEffect(() => {
     if (!isAdmin) return;
     let live = true;
-    void getStorage().then((view) => {
-      if (live) setStorage(view);
-    });
+    getStorage().then(
+      (view) => {
+        if (live) setStorage(view);
+      },
+      () => {
+        // Deliberate: a failed read keeps the figures already shown; the next change or reconnect reads again.
+      },
+    );
     return () => {
       live = false;
     };
-  }, [isAdmin]);
+  }, [isAdmin, reRead]);
 
   if (!isAdmin) return null;
   if (storage === null) return <p className="text-meta text-ink-muted">Loading storage…</p>;

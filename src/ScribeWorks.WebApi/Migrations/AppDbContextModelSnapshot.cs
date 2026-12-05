@@ -157,6 +157,9 @@ namespace ScribeWorks.WebApi.Migrations
                     b.Property<string>("AudioContentType")
                         .HasColumnType("TEXT");
 
+                    b.Property<long?>("CopiedAt")
+                        .HasColumnType("INTEGER");
+
                     b.Property<long?>("DeletedAt")
                         .HasColumnType("INTEGER");
 
@@ -195,6 +198,9 @@ namespace ScribeWorks.WebApi.Migrations
                         .IsRequired()
                         .HasMaxLength(200)
                         .HasColumnType("TEXT");
+
+                    b.Property<long?>("TranscribedAt")
+                        .HasColumnType("INTEGER");
 
                     b.Property<long>("UploadedAt")
                         .HasColumnType("INTEGER");

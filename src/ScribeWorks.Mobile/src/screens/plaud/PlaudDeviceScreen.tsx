@@ -17,13 +17,14 @@ import { fonts, Icon, useTheme } from '../../theme';
 import { screenTestIds } from '../screenTestIds';
 import { deviceClockLabel, deviceRowLabel, deviceRowStates, sizeLabel } from './deviceRows';
 
-// P8: one paired Plaud: its state, the two copy switches (D9, D10), what is on it, and Forget.
+// P8: one paired Plaud: its state, the two copy switches (D9, D10), what is on it, and Forget in the ⋯ menu.
 export function PlaudDeviceScreen() {
   const { colors, scheme } = useTheme();
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { deviceSources, nearbyDevices } = useServices();
   const [, rerender] = useState(0);
+  const [menuOpen, setMenuOpen] = useState(false);
   const [info, setInfo] = useState<DeviceInfo>({});
   const [items, setItems] = useState<DeviceRecordingItem[]>([]);
   const [nearby, setNearby] = useState<NearbyDevice | undefined>(() =>
@@ -83,7 +84,8 @@ export function PlaudDeviceScreen() {
   const states = deviceRowStates(items, nearby?.state === 'copying');
   const newCount = states.filter((s) => s !== 'copied').length;
 
-  const forget = () =>
+  const forget = () => {
+    setMenuOpen(false);
     Alert.alert('Forget this Plaud?', 'Recordings already copied stay on this phone.', [
       { text: 'Cancel', style: 'cancel' },
       {
@@ -94,6 +96,7 @@ export function PlaudDeviceScreen() {
         },
       },
     ]);
+  };
 
   return (
     <ScrollView
@@ -101,7 +104,27 @@ export function PlaudDeviceScreen() {
       contentContainerStyle={styles.content}
       testID={screenTestIds.plaudDevice}
     >
-      <Text style={[styles.name, { color: colors.ink }]}>{source.name}</Text>
+      <View style={styles.header}>
+        <Text style={[styles.name, styles.grow, { color: colors.ink }]}>{source.name}</Text>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="More"
+          onPress={() => setMenuOpen((open) => !open)}
+          hitSlop={8}
+        >
+          <Icon name="more" color={colors.ink} size={28} />
+        </Pressable>
+      </View>
+      {menuOpen && (
+        <View
+          style={[styles.menu, { backgroundColor: colors.panel, borderColor: colors.edge }]}
+          testID="plaud-device-menu"
+        >
+          <Pressable accessibilityRole="button" onPress={forget} style={styles.menuItem}>
+            <Text style={{ color: colors.danger, fontFamily: fonts.semibold }}>Forget</Text>
+          </Pressable>
+        </View>
+      )}
       <View style={styles.facts}>
         {nearby ? (
           <Text
@@ -252,10 +275,6 @@ export function PlaudDeviceScreen() {
           </View>
         </>
       ) : null}
-
-      <Pressable accessibilityRole="button" onPress={forget} style={styles.forget}>
-        <Text style={{ color: colors.danger, fontFamily: fonts.bold, fontSize: 16 }}>Forget</Text>
-      </Pressable>
     </ScrollView>
   );
 }
@@ -310,5 +329,7 @@ const styles = StyleSheet.create({
   section: { fontFamily: fonts.bold, fontSize: 14, letterSpacing: 0.8, marginTop: 8 },
   bar: { height: 4, borderRadius: 2, marginTop: 8, overflow: 'hidden' },
   fill: { height: 4 },
-  forget: { alignItems: 'center', paddingVertical: 16 },
+  header: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  menu: { borderWidth: 1, borderRadius: 12, overflow: 'hidden' },
+  menuItem: { padding: 14 },
 });

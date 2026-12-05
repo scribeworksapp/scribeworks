@@ -1,11 +1,18 @@
+import { useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useMe, useSignOut } from '../SignInGate';
 
-// S8: a person Google signed in whom no admin has approved yet.
+// S8: a person Google signed in whom no admin has approved yet. LiveProvider re-reads me when an admin approves them
+// (accountChanged), and the page then moves on by itself.
 export function PendingPage() {
   const me = useMe();
   const signOut = useSignOut();
   const navigate = useNavigate();
+  const approved = me?.state === 'approved';
+
+  useEffect(() => {
+    if (approved) navigate('/', { replace: true });
+  }, [approved, navigate]);
 
   const onSignOut = async () => {
     await signOut();

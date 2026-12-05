@@ -2,6 +2,8 @@ using Agoda.IoC.Core;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Net.Http.Headers;
 using ScribeWorks.WebApi.Data;
+using ScribeWorks.WebApi.Features.Events;
+using ScribeWorks.WebApi.Features.Live;
 using ScribeWorks.WebApi.Features.Recordings.Contracts;
 using ScribeWorks.WebApi.Features.Recordings.Data;
 using ScribeWorks.WebApi.Features.Summaries;
@@ -32,7 +34,8 @@ public interface IRecordingService
 }
 
 [RegisterPerRequest(For = typeof(IRecordingService))]
-public class RecordingService(AppDbContext db, ICurrentUser currentUser, IBlobStore blobs, TimeProvider clock, ISummaryQueue summaryQueue, ISummaryViews summaryViews) : IRecordingService
+public class RecordingService(AppDbContext db, ICurrentUser currentUser, IBlobStore blobs, TimeProvider clock, IRecordingEvents events, ILiveEvents live, ILogger<RecordingService> logger, ISummaryQueue summaryQueue, ISummaryViews summaryViews)
+    : IRecordingService
 {
     private static readonly string[] AudioTypes = ["audio/mp4", "audio/ogg", "audio/mpeg", "audio/wav"];
 
@@ -62,6 +65,8 @@ public class RecordingService(AppDbContext db, ICurrentUser currentUser, IBlobSt
             Engine = request.Engine,
             Words = RecordingLabels.Words(request.Segments.Select(s => s.Text)),
             UploadedAt = clock.GetUtcNow(),
+            CopiedAt = request.CopiedAt,
+            TranscribedAt = request.TranscribedAt,
         };
         db.Recordings.Add(recording);
         db.RecordingSegments.AddRange(request.Segments.Select((s, index) => new RecordingSegment
@@ -74,6 +79,11 @@ public class RecordingService(AppDbContext db, ICurrentUser currentUser, IBlobSt
         }));
         await db.SaveChangesAsync();
         await summaryQueue.EnqueueAsync(new SummaryJob(recording.Id, SummaryJobReason.AfterUpload));
+        await events.RaiseAsync(EventTypes.TRANSCRIPT_READY, recording.Id, recording.UserId);
+        if (!request.AudioFollows)
+        {
+            await events.RaiseAsync(EventTypes.RECORDING_UPLOADED, recording.Id, recording.UserId);
+        }
         return new CreateRecordingResult(new CreateRecordingResponse(recording.Id, false), true);
     }
 
@@ -86,12 +96,17 @@ public class RecordingService(AppDbContext db, ICurrentUser currentUser, IBlobSt
             throw new UnsupportedMediaTypeException($"Audio must be one of {string.Join(", ", AudioTypes)}.");
         }
 
+        var firstAudio = recording.AudioBlobKey == null;
         var key = recording.Id.ToString("N");
         await blobs.SaveAsync(key, body, cancellationToken);
         recording.AudioBlobKey = key;
         recording.AudioContentType = mediaType;
         recording.AudioBytes = new FileInfo(blobs.PathOf(key)).Length;
         await db.SaveChangesAsync(cancellationToken);
+        if (firstAudio)
+        {
+            await events.RaiseAsync(EventTypes.RECORDING_UPLOADED, recording.Id, recording.UserId);
+        }
     }
 
     public async Task<RecordingsPageView> ListAsync(string? query, string? source, string? summary)
@@ -113,15 +128,16 @@ public class RecordingService(AppDbContext db, ICurrentUser currentUser, IBlobSt
         }
         filtered = FilteredBySummary(filtered, summary);
 
-        var found = await filtered.OrderByDescending(r => r.RecordedAt).ToListAsync();
-        var summaries = await summaryViews.RowSummariesAsync(found.Select(r => r.Id).ToList());
-        var rows = found.Select(r => RowOf(r, summaries[r.Id])).ToList();
+        var recordings = await filtered.OrderByDescending(r => r.RecordedAt).ToListAsync();
+        var summaries = await summaryViews.RowSummariesAsync(recordings.Select(r => r.Id).ToList());
+        var rows = recordings.Select(r => RowOf(r, summaries[r.Id])).ToList();
+        var totalDurationMs = recordings.Sum(r => r.DurationMs);
         var counts = await mine.GroupBy(r => r.SourceKind).Select(g => new { Kind = g.Key, Count = g.Count() }).ToListAsync();
         var sources = counts
             .OrderByDescending(g => g.Count).ThenBy(g => g.Kind)
             .Select(g => new SourceCount(RecordingLabels.Kind(g.Kind), RecordingLabels.Source(g.Kind), g.Count))
             .ToList();
-        return new RecordingsPageView(rows, sources, rows.Count, counts.Count == 0);
+        return new RecordingsPageView(rows, sources, rows.Count, totalDurationMs, counts.Count == 0);
     }
 
     public async Task<RecordingPageView> GetAsync(Guid id) => await PageOfAsync(await FindAsync(id, track: false));
@@ -131,6 +147,7 @@ public class RecordingService(AppDbContext db, ICurrentUser currentUser, IBlobSt
         var recording = await FindAsync(id);
         recording.Title = TrimmedTitle(title);
         await db.SaveChangesAsync();
+        await SendLiveAsync(recording.UserId, new RecordingChanged(recording.Id));
         return await PageOfAsync(recording);
     }
 
@@ -145,6 +162,20 @@ public class RecordingService(AppDbContext db, ICurrentUser currentUser, IBlobSt
         var contentType = recording.AudioContentType!;
         var downloadName = download ? $"{recording.Title}.{RecordingLabels.Extension(contentType)}" : null;
         return new AudioFile(blobs.PathOf(recording.AudioBlobKey), contentType, downloadName);
+    }
+
+    // Open screens re-read on a live event; one that misses it reads fresh on its next load, so a send that fails is logged
+    // and the change still succeeds.
+    private async Task SendLiveAsync(Guid ownerId, LiveEvent e)
+    {
+        try
+        {
+            await live.ToPersonAsync(ownerId, e);
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Could not send live event {LiveEvent} for recording owner {UserId}", e.GetType().Name, ownerId);
+        }
     }
 
     private Guid UserId => currentUser.Id ?? throw new InvalidOperationException("A recording is always reached by a signed-in person.");
@@ -167,6 +198,8 @@ public class RecordingService(AppDbContext db, ICurrentUser currentUser, IBlobSt
             RecordingLabels.Source(r.SourceKind),
             RecordingLabels.Moment(r.RecordedAt, r.RecordedOffset),
             RecordingLabels.Moment(r.UploadedAt, r.RecordedOffset),
+            RecordingLabels.Stamp(r.CopiedAt, r.RecordedOffset, r.PhoneName, "· "),
+            RecordingLabels.Stamp(r.TranscribedAt, r.RecordedOffset, r.PhoneName, "· on "),
             RecordingLabels.Length(r.DurationMs),
             r.Words,
             r.PhoneName,
@@ -174,7 +207,7 @@ public class RecordingService(AppDbContext db, ICurrentUser currentUser, IBlobSt
             r.Language,
             hasAudio ? $"/api/recordings/{r.Id}/audio" : null,
             hasAudio ? RecordingLabels.Audio(r.AudioContentType!, r.AudioBytes ?? 0) : null,
-            segments.Select(s => new SegmentView((int)s.StartMs, RecordingLabels.Time(s.StartMs), s.Text)).ToList(),
+            segments.Select(s => new SegmentView((int)s.StartMs, RecordingLabels.Clock(s.StartMs), s.Text)).ToList(),
             await summaryViews.CardAsync(r.Id));
     }
 

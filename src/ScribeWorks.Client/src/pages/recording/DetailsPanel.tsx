@@ -12,6 +12,10 @@ export function DetailsPanel({
   const rows: [string, string][] = [
     ['Source', recording.sourceLabel],
     ['Recorded', recording.recordedLabel],
+    ...(recording.copiedLabel ? [['Copied', recording.copiedLabel] as [string, string]] : []),
+    ...(recording.transcribedLabel
+      ? [['Transcribed', recording.transcribedLabel] as [string, string]]
+      : []),
     ['Uploaded', recording.uploadedLabel],
     ['Phone', recording.phoneName ?? '—'],
     ['Model', recording.engine],
