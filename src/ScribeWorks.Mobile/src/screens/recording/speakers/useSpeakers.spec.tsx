@@ -223,4 +223,74 @@ describe('useSpeakers', () => {
 
     await waitFor(() => expect(api.calls.filter((c) => c.method === 'get')).toHaveLength(2));
   });
+
+  it("a successful online rename removes that speaker's waiting name", async () => {
+    const api = createFakeSpeakersApi();
+    const pendingNames = createFakePendingNames();
+    await pendingNames.add({ serverId: 'server-1', speakerId: 'speaker-3', name: 'Old' });
+    await pendingNames.add({ serverId: 'server-1', speakerId: 'speaker-1', name: 'Keep' });
+    const { result } = await renderHook(() => useSpeakers('server-1'), {
+      wrapper: wrapperFor(api, pendingNames),
+    });
+    await waitFor(() => expect(result.current.state).toBe('done'));
+
+    await act(() => result.current.rename('speaker-3', 'New'));
+
+    expect(await pendingNames.list()).toEqual([
+      { serverId: 'server-1', speakerId: 'speaker-1', name: 'Keep' },
+    ]);
+    await waitFor(() =>
+      expect(result.current.view?.speakers.rows.find((r) => r.id === 'speaker-3')?.name).toBe(
+        'New',
+      ),
+    );
+  });
+
+  it('clearing a name online removes its waiting name too', async () => {
+    const api = createFakeSpeakersApi();
+    const pendingNames = createFakePendingNames();
+    await pendingNames.add({ serverId: 'server-1', speakerId: 'speaker-3', name: 'Old' });
+    const { result } = await renderHook(() => useSpeakers('server-1'), {
+      wrapper: wrapperFor(api, pendingNames),
+    });
+    await waitFor(() => expect(result.current.state).toBe('done'));
+
+    await act(() => result.current.rename('speaker-3', null));
+
+    expect(await pendingNames.list()).toEqual([]);
+  });
+
+  it.each([
+    ['unauthorized', undefined],
+    ['server', 503],
+    ['client', 404],
+  ] as const)(
+    'a %s failure on read is surfaced, then cleared by a good read',
+    async (kind, status) => {
+      const api = createFakeSpeakersApi();
+      api.failWith('get', new ApiFailure(kind, status));
+      const { result } = await renderHook(() => useSpeakers('server-1'), {
+        wrapper: wrapperFor(api),
+      });
+
+      await waitFor(() => expect(result.current.failure?.kind).toBe(kind));
+      expect(result.current.state).toBe('none');
+
+      api.failWith('get', null);
+      await act(() => result.current.reload());
+      expect(result.current.failure).toBeNull();
+      expect(result.current.state).toBe('done');
+    },
+  );
+
+  it('an offline read stays silent', async () => {
+    const api = createFakeSpeakersApi();
+    api.failWith('get', new ApiFailure('offline'));
+    const { result } = await renderHook(() => useSpeakers('server-1'), {
+      wrapper: wrapperFor(api),
+    });
+
+    await waitFor(() => expect(api.calls).toHaveLength(1));
+    expect(result.current.failure).toBeNull();
+  });
 });

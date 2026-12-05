@@ -17,7 +17,7 @@ export function PipelineHost() {
     const kick = () => {
       pipeline.kick();
       // Names typed while offline go out when the phone is back, the app is opened or the session changes.
-      void flushPendingNames({ speakers, pendingNames });
+      flushPendingNames({ speakers, pendingNames }).catch(() => undefined);
     };
     const setActive = (active: boolean) => {
       if (isHostedPipeline(pipeline)) pipeline.setActive(active);

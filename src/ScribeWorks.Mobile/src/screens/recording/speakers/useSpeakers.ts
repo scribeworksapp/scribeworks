@@ -14,6 +14,9 @@ export interface UseSpeakers {
   // Names (or clears, with null) a speaker. Any failure but offline rejects with the ApiFailure and the old name stays.
   // While the server can't be reached the name waits on the phone and shows at once; the promise still resolves.
   rename(speakerId: string, name: string | null): Promise<void>;
+  // The last read's failure when it was not just "can't reach the server" (signed out, refused, a server error);
+  // null after a good read. Offline stays silent: the screen keeps what it had.
+  failure: ApiFailure | null;
   reload(): Promise<void>;
 }
 
@@ -22,6 +25,7 @@ export interface UseSpeakers {
 export function useSpeakers(serverId: string | undefined, refreshOn?: unknown): UseSpeakers {
   const { speakers, pendingNames } = useServices();
   const [loaded, setView] = useState<RecordingSpeakers | null>(null);
+  const [failure, setFailure] = useState<ApiFailure | null>(null);
   const [waiting, setWaiting] = useState<PendingName[]>([]);
   const live = useRef(true);
   const current = useRef(serverId);
@@ -38,10 +42,15 @@ export function useSpeakers(serverId: string | undefined, refreshOn?: unknown): 
     if (!serverId) return;
     try {
       const next = await speakers.get(serverId);
-      if (live.current && current.current === serverId) setView(next);
+      if (live.current && current.current === serverId) {
+        setView(next);
+        setFailure(null);
+      }
     } catch (error) {
-      // Offline or refused: the screen stays as it was (the v1 screen if nothing was ever read).
       if (!(error instanceof ApiFailure)) throw error;
+      // Offline: the screen stays as it was (the v1 screen if nothing was ever read). Anything else is surfaced.
+      if (error.kind !== 'offline' && live.current && current.current === serverId)
+        setFailure(error);
     }
   }, [speakers, serverId]);
 
@@ -88,6 +97,8 @@ export function useSpeakers(serverId: string | undefined, refreshOn?: unknown): 
       try {
         const next = await speakers.name(serverId, speakerId, name);
         if (live.current && current.current === serverId) setView(next);
+        // The server has the new name, so a name waiting for this speaker is out of date and must not be sent later.
+        await pendingNames.remove({ serverId, speakerId });
       } catch (error) {
         // Only "can't reach the server" waits; anything else is the screen's to show.
         // A cleared name can't wait: a waiting name is always text.
@@ -99,7 +110,7 @@ export function useSpeakers(serverId: string | undefined, refreshOn?: unknown): 
     [speakers, pendingNames, serverId],
   );
 
-  return { state, view, rename, reload };
+  return { state, view, failure, rename, reload };
 }
 
 function initialsOf(name: string): string {

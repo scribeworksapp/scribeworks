@@ -97,4 +97,18 @@ describe('flushPendingNames', () => {
 
     expect(sent(deps.speakers)).toEqual(['A', 'B', 'C']);
   });
+
+  it('keeps a name that was retyped while the old one was being sent', async () => {
+    const deps = await setup();
+    const name = deps.speakers.name;
+    deps.speakers.name = async (serverId, speakerId, text) => {
+      if (speakerId === 'speaker-1')
+        await deps.pendingNames.add({ serverId: 'r1', speakerId: 'speaker-1', name: 'A2' });
+      return name(serverId, speakerId, text);
+    };
+
+    await flushPendingNames(deps);
+
+    expect(await left(deps.pendingNames)).toEqual(['A2']);
+  });
 });

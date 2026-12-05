@@ -1,4 +1,4 @@
-import type { PendingNames } from '../core/speakers/PendingNames';
+import type { PendingName, PendingNames } from '../core/speakers/PendingNames';
 import type { SpeakersApi } from '../core/speakers/SpeakersApi';
 import { ApiFailure } from '../core/upload/RecordingsApi';
 
@@ -37,6 +37,14 @@ async function flush({
       }
       return;
     }
-    await pendingNames.remove(item);
+    await removeIfUnchanged(pendingNames, item);
   }
+}
+
+// A name retyped while the old one was being sent is newer: it stays for the next flush.
+async function removeIfUnchanged(pendingNames: PendingNames, sent: PendingName) {
+  const now = (await pendingNames.list()).find(
+    (i) => i.serverId === sent.serverId && i.speakerId === sent.speakerId,
+  );
+  if (now && now.name === sent.name) await pendingNames.remove(sent);
 }
