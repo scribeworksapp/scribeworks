@@ -1,0 +1,25 @@
+{
+  "state": "failed",
+  "stateLabel": "Summary failed",
+  "stateDetail": null,
+  "partsDone": 2,
+  "partsTotal": 5,
+  "pollAfterMs": null,
+  "template": {
+    "id": "5d1e9a77-0c42-4b83-a6f0-7b3c8e2d4f19",
+    "name": "Lecture",
+    "label": "Lecture · detected"
+  },
+  "notSure": null,
+  "regenerating": null,
+  "editedLabel": null,
+  "madeLabel": null,
+  "olderTemplateVersion": false,
+  "error": "The model's server didn't answer within 2 minutes on part 4 of 5. Parts 1 to 3 are kept.",
+  "canSetUp": true,
+  "overview": null,
+  "sections": [],
+  "markdown": null,
+  "copyText": null,
+  "details": null
+}

@@ -9,7 +9,11 @@
       "lengthLabel": "3:41",
       "words": 540,
       "phoneName": null,
-      "hasAudio": false
+      "hasAudio": false,
+      "summary": {
+        "kind": "none",
+        "label": "None"
+      }
     },
     {
       "id": "0b6f3a52-6c1e-4d0b-9a77-2f5f1c8e4d11",
@@ -20,7 +24,11 @@
       "lengthLabel": "1:02:03",
       "words": 9120,
       "phoneName": "Pixel 9",
-      "hasAudio": true
+      "hasAudio": true,
+      "summary": {
+        "kind": "has",
+        "label": "Meeting"
+      }
     },
     {
       "id": "7d2c9e10-3a4b-4f6e-8b21-5e0a9c3d7f42",
@@ -31,7 +39,11 @@
       "lengthLabel": "12:08",
       "words": 1830,
       "phoneName": "Pixel 9",
-      "hasAudio": true
+      "hasAudio": true,
+      "summary": {
+        "kind": "none",
+        "label": "None"
+      }
     }
   ],
   "sources": [

@@ -1,0 +1,21 @@
+{
+  "state": "notSetUp",
+  "stateLabel": "Summaries aren't set up",
+  "stateDetail": "Summaries need a language model. Add an OpenAI-compatible endpoint (OpenRouter, OpenAI, Ollama or llama.cpp) and every recording gets an overview, key points, decisions and action items.",
+  "partsDone": null,
+  "partsTotal": null,
+  "pollAfterMs": null,
+  "template": null,
+  "notSure": null,
+  "regenerating": null,
+  "editedLabel": null,
+  "madeLabel": null,
+  "olderTemplateVersion": false,
+  "error": null,
+  "canSetUp": true,
+  "overview": null,
+  "sections": [],
+  "markdown": null,
+  "copyText": null,
+  "details": null
+}

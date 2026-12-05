@@ -1,0 +1,28 @@
+{
+  "versions": [
+    {
+      "number": 3,
+      "label": "Meeting · regenerated",
+      "byLabel": "llama-3.1-8b-instruct",
+      "madeLabel": "6 Dec 09:12",
+      "isCurrent": true,
+      "previewMarkdown": "## Overview\nThe team agreed to ship the Android beta to 20 testers on Monday and to move the iOS build a week later.\n"
+    },
+    {
+      "number": 2,
+      "label": "Edited by hand",
+      "byLabel": "Joel",
+      "madeLabel": "3 Dec 16:10",
+      "isCurrent": false,
+      "previewMarkdown": "## Overview\nThe team agreed to ship the Android beta to 20 testers on Monday.\n"
+    },
+    {
+      "number": 1,
+      "label": "Meeting · after upload",
+      "byLabel": "llama-3.1-8b-instruct",
+      "madeLabel": "3 Dec 10:41",
+      "isCurrent": false,
+      "previewMarkdown": "## Overview\nThe team agreed to ship the Android beta.\n"
+    }
+  ]
+}

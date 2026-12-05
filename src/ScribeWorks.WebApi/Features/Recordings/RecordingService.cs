@@ -4,6 +4,8 @@ using Microsoft.Net.Http.Headers;
 using ScribeWorks.WebApi.Data;
 using ScribeWorks.WebApi.Features.Recordings.Contracts;
 using ScribeWorks.WebApi.Features.Recordings.Data;
+using ScribeWorks.WebApi.Features.Summaries;
+using ScribeWorks.WebApi.Features.Summaries.Contracts;
 using ScribeWorks.WebApi.Infrastructure;
 using ScribeWorks.WebApi.Infrastructure.Identity;
 
@@ -28,7 +30,7 @@ public interface IRecordingService
 }
 
 [RegisterPerRequest(For = typeof(IRecordingService))]
-public class RecordingService(AppDbContext db, ICurrentUser currentUser, IBlobStore blobs, TimeProvider clock) : IRecordingService
+public class RecordingService(AppDbContext db, ICurrentUser currentUser, IBlobStore blobs, TimeProvider clock, ISummaryQueue summaryQueue, ISummaryViews summaryViews) : IRecordingService
 {
     private static readonly string[] AudioTypes = ["audio/mp4", "audio/ogg", "audio/mpeg", "audio/wav"];
 
@@ -69,6 +71,7 @@ public class RecordingService(AppDbContext db, ICurrentUser currentUser, IBlobSt
             Text = s.Text,
         }));
         await db.SaveChangesAsync();
+        await summaryQueue.EnqueueAsync(new SummaryJob(recording.Id, SummaryJobReason.AfterUpload));
         return new CreateRecordingResult(new CreateRecordingResponse(recording.Id, false), true);
     }
 
@@ -104,7 +107,9 @@ public class RecordingService(AppDbContext db, ICurrentUser currentUser, IBlobSt
             filtered = filtered.Where(r => EF.Functions.Like(r.Title, $"%{EscapeLike(needle)}%", "\\"));
         }
 
-        var rows = (await filtered.OrderByDescending(r => r.RecordedAt).ToListAsync()).Select(RowOf).ToList();
+        var found = await filtered.OrderByDescending(r => r.RecordedAt).ToListAsync();
+        var summaries = await summaryViews.RowSummariesAsync(found.Select(r => r.Id).ToList());
+        var rows = found.Select(r => RowOf(r, summaries[r.Id])).ToList();
         var counts = await mine.GroupBy(r => r.SourceKind).Select(g => new { Kind = g.Key, Count = g.Count() }).ToListAsync();
         var sources = counts
             .OrderByDescending(g => g.Count).ThenBy(g => g.Kind)
@@ -163,10 +168,11 @@ public class RecordingService(AppDbContext db, ICurrentUser currentUser, IBlobSt
             r.Language,
             hasAudio ? $"/api/recordings/{r.Id}/audio" : null,
             hasAudio ? RecordingLabels.Audio(r.AudioContentType!, r.AudioBytes ?? 0) : null,
-            segments.Select(s => new SegmentView((int)s.StartMs, RecordingLabels.Time(s.StartMs), s.Text)).ToList());
+            segments.Select(s => new SegmentView((int)s.StartMs, RecordingLabels.Time(s.StartMs), s.Text)).ToList(),
+            await summaryViews.CardAsync(r.Id));
     }
 
-    private static RecordingRow RowOf(Recording r) => new(
+    private static RecordingRow RowOf(Recording r, SummaryRowView summary) => new(
         r.Id,
         r.Title,
         RecordingLabels.Kind(r.SourceKind),
@@ -175,7 +181,8 @@ public class RecordingService(AppDbContext db, ICurrentUser currentUser, IBlobSt
         RecordingLabels.Length(r.DurationMs),
         r.Words,
         r.PhoneName,
-        r.AudioBlobKey != null);
+        r.AudioBlobKey != null,
+        summary);
 
     private static string EscapeLike(string text) => text.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_");
 

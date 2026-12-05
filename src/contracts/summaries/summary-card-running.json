@@ -1,0 +1,25 @@
+{
+  "state": "summarising",
+  "stateLabel": "Summarising part 3 of 5",
+  "stateDetail": "Lecture · started 2 min ago",
+  "partsDone": 2,
+  "partsTotal": 5,
+  "pollAfterMs": 3000,
+  "template": {
+    "id": "5d1e9a77-0c42-4b83-a6f0-7b3c8e2d4f19",
+    "name": "Lecture",
+    "label": "Lecture · detected"
+  },
+  "notSure": null,
+  "regenerating": null,
+  "editedLabel": null,
+  "madeLabel": null,
+  "olderTemplateVersion": false,
+  "error": null,
+  "canSetUp": false,
+  "overview": null,
+  "sections": [],
+  "markdown": null,
+  "copyText": null,
+  "details": null
+}
