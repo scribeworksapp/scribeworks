@@ -31,6 +31,19 @@ public class TokenEstimateTests
     }
 
     [Test]
+    public void PartBudgetTokens_WhenWindowIsLarge_ShouldStopAtSixThousand()
+    {
+        TokenEstimate.PartBudgetTokens(32_768).ShouldBe(6000);
+        TokenEstimate.PartBudgetTokens(1_000_000).ShouldBe(6000);
+    }
+
+    [Test]
+    public void PartsFor_When12400TokenLectureAt32k_ShouldBe3()
+    {
+        TokenEstimate.PartsFor(characters: 4 * 12_400, contextTokens: 32_768).ShouldBe(3);
+    }
+
+    [Test]
     public void PartBudgetTokens_WhenWindowGiven_ShouldBeSixtyPercent()
     {
         TokenEstimate.PartBudgetTokens(10_000).ShouldBe(6000);
