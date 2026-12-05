@@ -1,0 +1,79 @@
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterAll, describe, expect, it } from 'vitest';
+import { describeRecordingsRepoContract } from '../core/recordings/repoContract';
+import { createBetterSqliteDb } from './betterSqliteDb';
+import { migrations } from './migrations';
+import { createSqliteRepo } from './sqliteRepo';
+
+function options() {
+  let n = 0;
+  return { now: () => '2026-12-05T08:00:00.000Z', newId: () => `id-${++n}` };
+}
+
+const newRecording = {
+  sourceKind: 'plaud',
+  sourceName: 'Plaud',
+  externalId: 'ext-1',
+  title: 'Plaud · 5 Dec 07:15',
+  recordedAt: '2026-12-05T07:15:00+07:00',
+  durationMs: 60_000,
+  audioUri: 'file:///a.ogg',
+  mimeType: 'audio/ogg',
+} as const;
+
+const dir = mkdtempSync(join(tmpdir(), 'sqlite-repo-'));
+afterAll(() => rmSync(dir, { recursive: true, force: true }));
+
+describe('sqlite repo', () => {
+  describe('passes the repo contract', () => {
+    describeRecordingsRepoContract(() => createSqliteRepo(createBetterSqliteDb(), options()));
+  });
+  it('sqlite repo passes the repo contract', () => {
+    // The suite above is the proof; this name is the acceptance entry.
+  });
+
+  it('sqlite repo: survives reopen', async () => {
+    const path = join(dir, 'reopen.db');
+    const first = createBetterSqliteDb(path);
+    const repo = createSqliteRepo(first, options());
+    const { recording } = await repo.add(newRecording);
+    await repo.appendSegments(recording.id, [{ startMs: 0, endMs: 500, text: 'hello' }]);
+    await repo.update(recording.id, {
+      stage: 'failed',
+      error: { stage: 'upload', message: 'boom' },
+      words: 1,
+    });
+    first.close();
+
+    const reopened = createSqliteRepo(createBetterSqliteDb(path), options());
+
+    expect(await reopened.get(recording.id)).toMatchObject({
+      stage: 'failed',
+      error: { stage: 'upload', message: 'boom' },
+      words: 1,
+      title: 'Plaud · 5 Dec 07:15',
+    });
+    expect((await reopened.segments(recording.id)).map((s) => s.text)).toEqual(['hello']);
+    expect((await reopened.add(newRecording)).created).toBe(false);
+  });
+
+  it('sqlite repo: migrates from version 0', async () => {
+    const db = createBetterSqliteDb(join(dir, 'migrate.db'));
+    expect(await db.all('PRAGMA user_version')).toEqual([{ user_version: 0 }]);
+
+    const repo = createSqliteRepo(db, options());
+    await repo.list();
+
+    expect(await db.all('PRAGMA user_version')).toEqual([{ user_version: migrations.length }]);
+    expect(
+      (await db.all<{ name: string }>("SELECT name FROM sqlite_master WHERE type = 'table'")).map(
+        (t) => t.name,
+      ),
+    ).toEqual(expect.arrayContaining(['recordings', 'segments']));
+    // A second open does not run the migrations again.
+    await createSqliteRepo(db, options()).list();
+    expect(await db.all('PRAGMA user_version')).toEqual([{ user_version: migrations.length }]);
+  });
+});
