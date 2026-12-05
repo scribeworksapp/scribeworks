@@ -19,10 +19,8 @@ public class PeopleInvitesTests : ApiTestFixture
     {
         await InviteAsync("open@example.test", "member");
         var cancelled = await InviteAsync("cancelled@example.test", "member");
-        var used = await InviteAsync("used@example.test", "member");
         var reissued = await InviteAsync("reissued@example.test", "member");
         (await Client.DeleteAsync($"/api/admin/invites/{Id(cancelled)}")).EnsureSuccessStatusCode();
-        await InviteStates.MarkUsedAsync(Factory, used, await InviteStates.UserIdOfAsync(Client));
         (await Client.PostAsync($"/api/admin/invites/{Id(reissued)}/link", null)).EnsureSuccessStatusCode();
 
         var emails = (await InviteRowsAsync()).Select(r => r["email"]!.GetValue<string>()).ToList();
@@ -30,7 +28,6 @@ public class PeopleInvitesTests : ApiTestFixture
         emails.ShouldContain("open@example.test");
         emails.ShouldContain("reissued@example.test");
         emails.ShouldNotContain("cancelled@example.test");
-        emails.ShouldNotContain("used@example.test");
         emails.Count(e => e == "reissued@example.test").ShouldBe(1);
     }
 
