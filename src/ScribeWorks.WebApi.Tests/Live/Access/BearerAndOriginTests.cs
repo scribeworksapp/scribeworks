@@ -15,7 +15,8 @@ using ScribeWorks.WebApi.Tests.DeviceSessions;
 namespace ScribeWorks.WebApi.Tests.Live.Access;
 
 // Contract L3, the access half, over each of /hubs/live's three transports: a phone connects with its device secret as an
-// Authorization bearer or as the access_token query (on /hubs only), and a page on another site can't connect.
+// Authorization bearer or as the access_token query, and a page on another site can't connect. HubOriginTests has the
+// edges that need no socket.
 [TestFixture(HttpTransportType.WebSockets)]
 [TestFixture(HttpTransportType.ServerSentEvents)]
 [TestFixture(HttpTransportType.LongPolling)]
@@ -42,21 +43,7 @@ public sealed class BearerAndOriginTests(HttpTransportType transport) : DeviceSi
         await LiveEvents.ToPersonAsync(await IdOfAsync(ADMIN_EMAIL), new RecordingChanged(Guid.NewGuid()));
         await LiveEvents.ToPersonAsync(personId, new RecordingChanged(marker));
 
-        receiver.Url.Query.ShouldStartWith("?" + DeviceBearer.ACCESS_TOKEN_QUERY + "=");
         (await receiver.NextAsync()).GetProperty("recordingId").GetString().ShouldBe(marker.ToString("D"));
-    }
-
-    [Test]
-    public async Task Api_WhenAccessTokenQuery_ShouldBe401()
-    {
-        var (_, secret) = await PhoneOfNewPersonAsync("api-query-phone@example.test");
-        using var phone = PhoneWith(secret);
-        (await phone.GetAsync("/api/probes/whoami")).StatusCode.ShouldBe(HttpStatusCode.OK);
-
-        var response = await AnonymousClient.GetAsync($"/api/probes/whoami?{DeviceBearer.ACCESS_TOKEN_QUERY}={Uri.EscapeDataString(secret)}");
-
-        response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
-        (await ErrorOf(response)).ShouldBe(AuthSetup.NOT_SIGNED_IN);
     }
 
     [Test]
