@@ -70,6 +70,13 @@ export function WebhooksSection() {
             Add webhook
           </Link>
         </div>
+        <p className="text-meta text-ink-muted">
+          Send events about your recordings to a URL: Zapier, n8n, Slack, Notion or your own code.
+          Every delivery is signed with the webhook&apos;s secret.{' '}
+          <Link to="/settings/webhooks/verify" className="font-bold text-signal-text">
+            How to check a signature
+          </Link>
+        </p>
         {page.rows.length === 0 ? (
           <div data-testid="webhooks-empty" className="grid gap-1">
             <p className="font-bold text-ink">No webhooks yet</p>
@@ -79,13 +86,6 @@ export function WebhooksSection() {
           </div>
         ) : (
           <>
-            <p className="text-meta text-ink-muted">
-              Send events about your recordings to a URL: Zapier, n8n, Slack, Notion or your own
-              code. Every delivery is signed with the webhook&apos;s secret.{' '}
-              <Link to="/settings/webhooks/verify" className="font-bold text-signal-text">
-                How to check a signature
-              </Link>
-            </p>
             <div className="overflow-hidden rounded-panel border border-edge">
               <table className="w-full border-collapse text-meta">
                 <thead>
@@ -141,13 +141,6 @@ export function WebhooksSection() {
               </table>
             </div>
           </>
-        )}
-        {page.rows.length === 0 && (
-          <p className="text-meta text-ink-muted">
-            <Link to="/settings/webhooks/verify" className="font-bold text-signal-text">
-              How to check a signature
-            </Link>
-          </p>
         )}
       </section>
 

@@ -70,3 +70,13 @@ test('server webhooks: a member is told only admins can see them', async ({ moun
   await expect(component.getByTestId('server-webhook')).toHaveCount(0);
   await expect(component.getByRole('table')).toHaveCount(0);
 });
+
+for (const scheme of ['light', 'dark'] as const) {
+  test(`parity: W7 server webhooks matches in ${scheme}`, async ({ mount, page }) => {
+    await page.setViewportSize({ width: 1100, height: 900 });
+    await page.emulateMedia({ colorScheme: scheme });
+    const component = await mount(<ServerWebhooksSectionStory />);
+    await expect(component.getByTestId('server-webhook')).toHaveCount(3);
+    await expect(component).toHaveScreenshot(`w7-server-webhooks-${scheme}.png`);
+  });
+}
