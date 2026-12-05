@@ -14,6 +14,9 @@ export function ShellProbe({ next }: { next: RecordingPage }) {
       <button onClick={() => actions.openName(first.id)}>Open name</button>
       <button onClick={() => actions.openMerge(second.id)}>Open merge</button>
       <button onClick={() => actions.merged(second.id)}>Merged</button>
+      <button onClick={() => actions.merged(actions.recording.speakers.rows[2].id)}>
+        Merged again
+      </button>
       <button onClick={() => actions.apply(next)}>Apply</button>
       <button onClick={() => actions.playClip(1000, 2000)}>Play clip</button>
       <button onClick={() => actions.seek(5000)}>Seek</button>

@@ -22,7 +22,7 @@ const unmergePath = `**/api/recordings/${done.id}/speakers/${mergedAway}/unmerge
 async function showToast(mount: Parameters<Parameters<typeof test>[2]>[0]['mount'], page: Page) {
   await page.clock.install();
   const component = await mount(<ShellProbeStory recording={done} next={running} />);
-  await component.getByRole('button', { name: 'Merged' }).click();
+  await component.getByRole('button', { name: 'Merged', exact: true }).click();
   const toast = component.getByTestId(testIds.undoMergeToast);
   await expect(toast).toBeVisible();
   return { component, toast };
@@ -82,4 +82,41 @@ test('Toast_ShouldBeAnnouncedToScreenReaders', async ({ mount, page }) => {
   const { toast } = await showToast(mount, page);
   await expect(toast).toHaveAttribute('role', 'status');
   await expect(toast).toHaveAttribute('aria-live', 'polite');
+});
+
+test('Undo_AfterAFailedUndoAndAnotherMerge_ShouldStartFresh', async ({ mount, page }) => {
+  await page.route(unmergePath, (r) =>
+    r.fulfill({ status: 409, json: { error: 'speakers_busy' } }),
+  );
+  const { component, toast } = await showToast(mount, page);
+  await toast.getByRole('button', { name: 'Undo' }).click();
+  await expect(toast).toContainText('Couldn’t undo the merge');
+
+  // Another speaker is merged: the same toast gets a new speaker.
+  await component.getByRole('button', { name: 'Merged again' }).click();
+
+  await expect(toast).toHaveAttribute('data-speaker-id', done.speakers.rows[2].id);
+  await expect(toast).not.toContainText('Couldn’t undo');
+  await expect(toast.getByRole('button', { name: 'Undo' })).toBeEnabled();
+  await page.clock.fastForward(10_001);
+  await expect(toast).toHaveCount(0);
+});
+
+test('Undo_WhileTheUndoIsInFlight_ShouldNotLeaveWhenTenSecondsPass', async ({ mount, page }) => {
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route(unmergePath, async (r) => {
+    await held;
+    await r.fulfill({ json: running });
+  });
+  const { component, toast } = await showToast(mount, page);
+  await toast.getByRole('button', { name: 'Undo' }).click();
+  await expect(toast.getByRole('button', { name: 'Undo' })).toBeDisabled();
+
+  await page.clock.fastForward(15_000);
+  await expect(toast).toBeVisible();
+  release();
+
+  await expect(component.getByTestId('probe-state')).toHaveText('running');
+  await expect(toast).toHaveCount(0);
 });

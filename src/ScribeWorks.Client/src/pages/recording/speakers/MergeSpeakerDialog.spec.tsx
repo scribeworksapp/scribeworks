@@ -59,7 +59,7 @@ test('Merge_PickATarget_ShouldPreviewLinesTimeAndTheNewTalkTime', async ({ mount
   await serve(page);
   const component = await mount(<SpeakersStory />, route);
   const dialog = await openMerge(component);
-  const preview = dialog.getByTestId('merge-preview');
+  const preview = dialog.getByTestId(testIds.mergePreview);
 
   await expect(preview).toContainText(
     `${unnamed.lines} lines · ${unnamed.talkLabel} move to ${joel.label}.`,

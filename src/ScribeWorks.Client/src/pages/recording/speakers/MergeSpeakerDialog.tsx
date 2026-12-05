@@ -153,7 +153,10 @@ export function MergeSpeakerDialog({
         ))}
       </fieldset>
       {target && (
-        <div data-testid="merge-preview" className="rounded-lg border border-edge p-2 text-sm">
+        <div
+          data-testid={testIds.mergePreview}
+          className="rounded-lg border border-edge p-2 text-sm"
+        >
           <p className="text-ink">
             <strong>
               {source.lines} {source.lines === 1 ? 'line' : 'lines'} · {source.talkLabel}

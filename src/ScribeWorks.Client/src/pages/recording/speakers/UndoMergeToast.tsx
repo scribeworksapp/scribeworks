@@ -8,28 +8,31 @@ const undoWindowMs = 10_000;
 // W8: stays for 10 seconds after a merge, with Undo. speakerId is the speaker that was merged away.
 export function UndoMergeToast({ speakerId, onDone }: { speakerId: string; onDone: () => void }) {
   const { recording, apply } = useSpeakerActions();
-  const [failed, setFailed] = useState(false);
-  const [sending, setSending] = useState(false);
+  // Kept per speaker, so the next merge's toast starts fresh even though the shell doesn't remount it.
+  const [failedFor, setFailedFor] = useState<string | null>(null);
+  const [sendingFor, setSendingFor] = useState<string | null>(null);
+  const failed = failedFor === speakerId;
+  const sending = sendingFor === speakerId;
   const done = useRef(onDone);
   useEffect(() => {
     done.current = onDone;
   });
 
-  // The toast leaves by itself after 10 seconds, unless the undo failed and it's waiting to be read.
+  // The toast leaves by itself after 10 seconds, unless an undo is in flight, or it failed and is waiting to be read.
   useEffect(() => {
-    if (failed) return;
+    if (failed || sending) return;
     const timer = setTimeout(() => done.current(), undoWindowMs);
     return () => clearTimeout(timer);
-  }, [speakerId, failed]);
+  }, [speakerId, failed, sending]);
 
   const undo = async () => {
-    setSending(true);
+    setSendingFor(speakerId);
     try {
       apply(await unmerge(recording.id, speakerId));
       onDone();
     } catch {
-      setFailed(true);
-      setSending(false);
+      setFailedFor(speakerId);
+      setSendingFor(null);
     }
   };
 

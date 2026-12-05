@@ -121,15 +121,19 @@ test('Context_OpenNameAndOpenMerge_ShouldMountTheRightDialogWithTheSpeakerId', a
   await expect(component.getByTestId(testIds.mergeDialog)).toHaveCount(0);
 });
 
-test('Context_Merged_ShouldMountTheUndoToast', async ({ mount }) => {
+test('Context_Merged_ShouldMountTheUndoToast', async ({ mount, page }) => {
+  await page.clock.install();
   const component = await mount(<ShellProbeStory recording={done} next={running} />);
 
-  await component.getByRole('button', { name: 'Merged' }).click();
+  await component.getByRole('button', { name: 'Merged', exact: true }).click();
   await expect(component.getByTestId(testIds.undoMergeToast)).toHaveAttribute(
     'data-speaker-id',
     done.speakers.rows[1].id,
   );
   await expect(component.getByTestId(testIds.undoMergeToast)).toContainText('Speakers merged');
+
+  await page.clock.fastForward(10_001);
+  await expect(component.getByTestId(testIds.undoMergeToast)).toHaveCount(0);
 });
 
 test('Context_Apply_ShouldSwapTheView', async ({ mount }) => {
