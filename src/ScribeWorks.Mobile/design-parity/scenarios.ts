@@ -308,7 +308,11 @@ export const scenarios: Record<(typeof screenNames)[number], Scenario> = {
     seed: seedHome,
   },
   'p3-record': { Screen: () => createElement(RecordScreen, { now: recordNow }), after: driveMeter },
-  'p4-recording': { Screen: RecordingScreen, seed: seedRecording },
+  'p4-recording': {
+    Screen: () =>
+      createElement(RecordingScreen, { now: () => new Date(`${mockupsDay}T10:48:00+07:00`) }),
+    seed: seedRecording,
+  },
   'p5-sources': { Screen: SourcesScreen, seed: seedPairedDevice },
   'p6-settings': { Screen: SettingsScreen, seed: seedSignedIn },
   'p7-connect-plaud': { Screen: PlaudConnectScreen, seed: seedConnect, after: pickFoundDevice },

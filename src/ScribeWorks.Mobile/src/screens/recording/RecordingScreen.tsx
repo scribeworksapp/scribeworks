@@ -1,23 +1,54 @@
 import { useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { File } from 'expo-file-system';
-import { useEffect, useState } from 'react';
-import { Alert, FlatList, Pressable, Share, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Alert,
+  FlatList,
+  PanResponder,
+  Platform,
+  Pressable,
+  Share,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
 import type { LocalRecording, Segment } from '../../core/recordings/types';
+import type { SourceKind } from '../../core/sources/types';
 import { useServices } from '../../services/ServicesProvider';
-import { useTheme } from '../../theme';
+import { fonts, Icon, type IconName, useTheme } from '../../theme';
 import { StatePill } from '../../theme/StatePill';
-import { durationLabel, rowMeta } from '../home/recordingRows';
+import { durationLabel } from '../home/recordingRows';
 import { screenTestIds } from '../screenTestIds';
-import { activeSegmentIndex, retryStage, transcriptText } from './segmentLogic';
+import {
+  activeSegmentIndex,
+  remainingLabel,
+  retryStage,
+  seekFraction,
+  transcriptText,
+  whenLabel,
+} from './segmentLogic';
+
+// The meta row's icon for where the recording came from.
+const sourceIcons: Record<SourceKind, IconName> = { mic: 'mic', file: 'file', plaud: 'device' };
 
 // P4: the audio player, the transcript (tap a line to jump to it) and the ⋯ menu.
-export function RecordingScreen() {
+export function RecordingScreen({ now = () => new Date() }: { now?: () => Date }) {
   const { colors } = useTheme();
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { repo, pipeline } = useServices();
+  const { repo, pipeline, models } = useServices();
   const [rec, setRec] = useState<LocalRecording | undefined>();
+  // The first lookup has not returned yet: until it has, the row is not "missing", it is loading.
+  const [loaded, setLoaded] = useState(false);
+  const [, rerender] = useState(0);
+  useEffect(() => models.subscribe(() => rerender((n) => n + 1)), [models]);
+  const waitingForModel = models.state(models.selectedId()).status !== 'ready';
+  const [dragFraction, setDragFraction] = useState<number | null>(null);
+  const trackWidth = useRef(0);
+  const dragStart = useRef(0);
+  const seekTo = useRef<(fraction: number) => void>(() => undefined);
   const [segments, setSegments] = useState<Segment[]>([]);
   const [menuOpen, setMenuOpen] = useState(false);
   const [renaming, setRenaming] = useState<string | null>(null);
@@ -27,11 +58,14 @@ export function RecordingScreen() {
 
   useEffect(() => {
     let live = true;
+    // A new id starts unloaded, so the last recording's state never shows as this one's "not found".
+    setLoaded(false);
     const load = () =>
       void Promise.all([repo.get(id), repo.segments(id)]).then(([row, segs]) => {
         if (!live) return;
         setRec(row);
         setSegments(segs);
+        setLoaded(true);
       });
     load();
     const off = repo.subscribe(load);
@@ -41,19 +75,56 @@ export function RecordingScreen() {
     };
   }, [repo, id]);
 
+  const durationMs = rec?.durationMs ?? 0;
+  seekTo.current = (fraction) => void player.seekTo((fraction * durationMs) / 1000);
+  // Tap or drag on the track seeks. The thumb and the fill ignore touches, so locationX is the track's.
+  const pan = useMemo(
+    () =>
+      PanResponder.create({
+        onStartShouldSetPanResponder: () => true,
+        onMoveShouldSetPanResponder: () => true,
+        onPanResponderGrant: (e) => {
+          dragStart.current = e.nativeEvent.locationX;
+          setDragFraction(seekFraction(dragStart.current, trackWidth.current));
+        },
+        onPanResponderMove: (_e, g) =>
+          setDragFraction(seekFraction(dragStart.current + g.dx, trackWidth.current)),
+        onPanResponderRelease: (_e, g) => {
+          seekTo.current(seekFraction(dragStart.current + g.dx, trackWidth.current));
+          setDragFraction(null);
+        },
+        onPanResponderTerminate: () => setDragFraction(null),
+      }),
+    [],
+  );
+
+  if (!loaded) {
+    return (
+      <View
+        style={[styles.root, { backgroundColor: colors.ground }]}
+        testID={screenTestIds.recording}
+      />
+    );
+  }
+
   if (!rec || rec.deletedAt) {
     return (
       <View
         style={[styles.root, styles.center, { backgroundColor: colors.ground }]}
         testID={screenTestIds.recording}
       >
-        <Text style={{ color: colors.inkMuted }}>This recording is not on the phone.</Text>
+        <Text style={{ color: colors.inkMuted, fontFamily: fonts.regular }}>
+          This recording is not on the phone.
+        </Text>
       </View>
     );
   }
 
   const hasAudio = rec.audioUri !== null;
-  const playing = activeSegmentIndex(segments, (status.currentTime ?? 0) * 1000);
+  const playedMs = (status.currentTime ?? 0) * 1000;
+  const playing = activeSegmentIndex(segments, playedMs);
+  const fraction = dragFraction ?? (durationMs > 0 ? Math.min(1, playedMs / durationMs) : 0);
+  const shownMs = dragFraction === null ? playedMs : dragFraction * durationMs;
 
   const closeMenu = () => setMenuOpen(false);
 
@@ -128,45 +199,68 @@ export function RecordingScreen() {
       testID={screenTestIds.recording}
     >
       <View style={styles.header}>
-        <View style={styles.headerText}>
-          {renaming === null ? (
-            <Text style={[styles.title, { color: colors.ink }]} numberOfLines={2}>
-              {rec.title}
-            </Text>
-          ) : (
-            <View style={styles.renameRow}>
-              <TextInput
-                testID="rename-input"
-                value={renaming}
-                onChangeText={setRenaming}
-                autoFocus
-                style={[styles.input, { color: colors.ink, borderColor: colors.edgeStrong }]}
-              />
-              <Pressable accessibilityRole="button" onPress={() => void saveRename()}>
-                <Text style={{ color: colors.signalText, fontWeight: '700' }}>Save</Text>
-              </Pressable>
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => {
-                  setRenaming(null);
-                  setRenameError(null);
-                }}
-              >
-                <Text style={{ color: colors.inkMuted }}>Cancel</Text>
-              </Pressable>
-            </View>
-          )}
-          {renameError && <Text style={{ color: colors.danger }}>{renameError}</Text>}
-          <Text style={{ color: colors.inkMuted }}>{rowMeta(rec)}</Text>
-        </View>
+        {renaming === null ? (
+          <Text style={[styles.title, { color: colors.ink }]} numberOfLines={1}>
+            {rec.title}
+          </Text>
+        ) : (
+          <View style={styles.renameRow}>
+            <TextInput
+              testID="rename-input"
+              value={renaming}
+              onChangeText={setRenaming}
+              autoFocus
+              style={[styles.input, { color: colors.ink, borderColor: colors.edgeStrong }]}
+            />
+            <Pressable accessibilityRole="button" onPress={() => void saveRename()}>
+              <Text style={{ color: colors.signalText, fontFamily: fonts.bold }}>Save</Text>
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => {
+                setRenaming(null);
+                setRenameError(null);
+              }}
+            >
+              <Text style={{ color: colors.inkMuted, fontFamily: fonts.regular }}>Cancel</Text>
+            </Pressable>
+          </View>
+        )}
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="More"
           onPress={() => setMenuOpen((open) => !open)}
-          style={styles.more}
+          hitSlop={8}
         >
-          <Text style={[styles.moreGlyph, { color: colors.ink }]}>⋯</Text>
+          <Icon name="more" color={colors.ink} size={28} />
         </Pressable>
+      </View>
+      {renameError && (
+        <Text style={{ color: colors.danger, fontFamily: fonts.regular }}>{renameError}</Text>
+      )}
+
+      <View style={styles.metaRow}>
+        <Icon name={sourceIcons[rec.sourceKind]} color={colors.inkMuted} size={18} />
+        <Text
+          style={[styles.meta, styles.metaSource, { color: colors.inkMuted }]}
+          numberOfLines={1}
+        >
+          {rec.sourceName}
+        </Text>
+        <Text style={[styles.meta, { color: colors.inkMuted }]} numberOfLines={1}>
+          {whenLabel(rec.recordedAt, now())}
+        </Text>
+        <Text style={[styles.meta, { color: colors.inkMuted }]} numberOfLines={1}>
+          {durationLabel(rec.durationMs)}
+        </Text>
+        <View style={styles.pillSlot}>
+          <StatePill
+            stage={rec.stage}
+            progress={rec.progress}
+            waitingForModel={waitingForModel}
+            failedIn={rec.error?.stage}
+          />
+        </View>
       </View>
 
       {menuOpen && (
@@ -186,7 +280,7 @@ export function RecordingScreen() {
                 <Text
                   style={{
                     color: item.label === 'Delete' ? colors.danger : colors.ink,
-                    fontWeight: '600',
+                    fontFamily: fonts.semibold,
                   }}
                 >
                   {item.label}
@@ -196,17 +290,16 @@ export function RecordingScreen() {
         </View>
       )}
 
-      <View style={styles.stateRow}>
-        <StatePill stage={rec.stage} progress={rec.progress} />
-        {rec.stage === 'failed' && (
-          <>
-            <Text style={{ color: colors.danger, flex: 1 }}>{rec.error?.message}</Text>
-            <Pressable accessibilityRole="button" onPress={() => void retry()}>
-              <Text style={{ color: colors.signalText, fontWeight: '700' }}>Retry</Text>
-            </Pressable>
-          </>
-        )}
-      </View>
+      {rec.stage === 'failed' && (
+        <View style={styles.stateRow}>
+          <Text style={{ color: colors.danger, flex: 1, fontFamily: fonts.regular }}>
+            {rec.error?.message}
+          </Text>
+          <Pressable accessibilityRole="button" onPress={() => void retry()}>
+            <Text style={{ color: colors.signalText, fontFamily: fonts.bold }}>Retry</Text>
+          </Pressable>
+        </View>
+      )}
 
       {hasAudio ? (
         <View
@@ -217,17 +310,44 @@ export function RecordingScreen() {
             accessibilityRole="button"
             accessibilityLabel={status.playing ? 'Pause' : 'Play'}
             onPress={() => (status.playing ? player.pause() : player.play())}
+            style={[styles.playButton, { backgroundColor: colors.ink }]}
           >
-            <Text style={{ color: colors.ink, fontWeight: '700' }}>
-              {status.playing ? 'Pause' : 'Play'}
-            </Text>
+            <Icon name={status.playing ? 'pause' : 'play'} color={colors.ground} size={40} />
           </Pressable>
-          <Text style={{ color: colors.inkMuted }}>
-            {durationLabel((status.currentTime ?? 0) * 1000)} / {durationLabel(rec.durationMs)}
-          </Text>
+          <View style={styles.scrub}>
+            <View
+              {...pan.panHandlers}
+              onLayout={(e) => {
+                trackWidth.current = e.nativeEvent.layout.width;
+              }}
+              accessibilityRole="adjustable"
+              accessibilityLabel="Seek"
+              testID="recording-scrubber"
+              style={styles.trackHit}
+            >
+              <View pointerEvents="none" style={[styles.track, { backgroundColor: colors.edge }]} />
+              <View
+                pointerEvents="none"
+                style={[styles.fill, { backgroundColor: colors.ink, width: `${fraction * 100}%` }]}
+              />
+              <View
+                pointerEvents="none"
+                style={[styles.thumb, { backgroundColor: colors.ink, left: `${fraction * 100}%` }]}
+              />
+            </View>
+            <View style={styles.times}>
+              <Text style={[styles.meta, { color: colors.ink }]}>{durationLabel(shownMs)}</Text>
+              <Text style={[styles.meta, { color: colors.ink }]}>
+                {remainingLabel(shownMs, rec.durationMs)}
+              </Text>
+            </View>
+          </View>
         </View>
       ) : (
-        <Text style={{ color: colors.inkMuted }} testID="audio-on-server">
+        <Text
+          style={{ color: colors.inkMuted, fontFamily: fonts.regular }}
+          testID="audio-on-server"
+        >
           Audio is on your server
         </Text>
       )}
@@ -236,8 +356,11 @@ export function RecordingScreen() {
         data={segments}
         keyExtractor={(s) => String(s.startMs)}
         extraData={playing}
+        ItemSeparatorComponent={() => <View style={styles.gap} />}
         ListEmptyComponent={
-          <Text style={{ color: colors.inkMuted }}>No transcript on the phone yet.</Text>
+          <Text style={{ color: colors.inkMuted, fontFamily: fonts.regular }}>
+            No transcript on the phone yet.
+          </Text>
         }
         renderItem={({ item, index }) => (
           <Pressable
@@ -245,15 +368,19 @@ export function RecordingScreen() {
             accessibilityRole="button"
             accessibilityState={{ selected: index === playing }}
             onPress={() => void player.seekTo(item.startMs / 1000)}
-            style={[
-              styles.segment,
-              index === playing && { backgroundColor: colors.panel, borderColor: colors.signal },
-            ]}
+            style={[styles.segment, index === playing && { backgroundColor: colors.signalSoft }]}
           >
-            <Text style={[styles.time, { color: colors.inkMuted }]}>
+            <Text
+              style={[
+                styles.time,
+                index === playing
+                  ? { color: colors.signalText, fontWeight: '700' }
+                  : { color: colors.inkMuted },
+              ]}
+            >
               {durationLabel(item.startMs)}
             </Text>
-            <Text style={{ color: colors.ink, flex: 1 }}>{item.text}</Text>
+            <Text style={[styles.text, { color: colors.ink }]}>{item.text}</Text>
           </Pressable>
         )}
       />
@@ -261,34 +388,51 @@ export function RecordingScreen() {
   );
 }
 
+const mono = Platform.select({ ios: 'Menlo', default: 'monospace' });
+
 const styles = StyleSheet.create({
-  root: { flex: 1, padding: 16, gap: 12 },
+  root: { flex: 1, paddingHorizontal: 20, paddingTop: 8, gap: 14 },
   center: { alignItems: 'center', justifyContent: 'center' },
-  header: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
-  headerText: { flex: 1, gap: 4 },
-  title: { fontSize: 22, fontWeight: '800' },
-  renameRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  header: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  title: { flex: 1, fontSize: 24, lineHeight: 30, fontFamily: fonts.bold },
+  renameRow: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12 },
   input: { flex: 1, borderWidth: 1, borderRadius: 8, padding: 8, fontSize: 17 },
-  more: { padding: 8 },
-  moreGlyph: { fontSize: 24, fontWeight: '800' },
+  metaRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  meta: { fontSize: 15, lineHeight: 18, fontFamily: fonts.regular, flexShrink: 0 },
+  metaSource: { flexShrink: 1 },
+  pillSlot: { flexShrink: 0, marginLeft: 'auto' },
   menu: { borderWidth: 1, borderRadius: 12, overflow: 'hidden' },
   menuItem: { padding: 14 },
   stateRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   player: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
+    gap: 16,
     borderWidth: 1,
-    borderRadius: 12,
+    borderRadius: 20,
     padding: 14,
   },
+  playButton: {
+    width: 76,
+    height: 76,
+    borderRadius: 38,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  scrub: { flex: 1, gap: 6 },
+  trackHit: { height: 32, justifyContent: 'center' },
+  track: { height: 6, borderRadius: 3 },
+  fill: { position: 'absolute', left: 0, height: 6, borderRadius: 3 },
+  thumb: { position: 'absolute', width: 22, height: 22, borderRadius: 11, marginLeft: -11 },
+  times: { flexDirection: 'row', justifyContent: 'space-between' },
+  gap: { height: 4 },
   segment: {
     flexDirection: 'row',
-    gap: 10,
-    padding: 10,
-    borderWidth: 1,
-    borderColor: 'transparent',
-    borderRadius: 8,
+    gap: 20,
+    paddingVertical: 10,
+    paddingHorizontal: 16,
+    borderRadius: 12,
   },
-  time: { width: 44, fontVariant: ['tabular-nums'] },
+  time: { width: 52, fontSize: 15, lineHeight: 28, fontFamily: mono },
+  text: { flex: 1, fontSize: 20, lineHeight: 28, fontFamily: fonts.regular },
 });
