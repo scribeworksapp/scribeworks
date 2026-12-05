@@ -1,0 +1,18 @@
+{
+  "devices": [
+    {
+      "id": "00000000-0000-4000-8000-000000000301",
+      "deviceName": "Pixel 8",
+      "signedInLabel": "1 Dec, 08:02",
+      "lastUsedLabel": "Today 08:44",
+      "current": true
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000302",
+      "deviceName": "iPhone 15",
+      "signedInLabel": "28 Nov, 19:20",
+      "lastUsedLabel": "Sun 30 Nov",
+      "current": false
+    }
+  ]
+}

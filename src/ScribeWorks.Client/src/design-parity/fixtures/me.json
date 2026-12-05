@@ -1,0 +1,8 @@
+{
+  "signedIn": true,
+  "name": "Joel",
+  "email": "joel@example.com",
+  "photoUrl": null,
+  "state": "approved",
+  "isAdmin": true
+}
