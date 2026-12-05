@@ -68,6 +68,11 @@ public class RecordingWebhooks(AppDbContext db, ICurrentUser currentUser, IWebho
         }
 
         var what = delivery.LastStatusCode?.ToString() ?? delivery.LastError;
-        return what == null ? "Sending" : $"{what} · {WebhookLabels.Time(delivery.LastTryAt ?? delivery.CreatedAt)}";
+        if (what == null && delivery.Status is DeliveryStatus.Sending or DeliveryStatus.Retrying)
+        {
+            return "Sending";
+        }
+        // A finished delivery with no code and no error reads "–", as the webhooks list does.
+        return $"{what ?? "–"} · {WebhookLabels.Time(delivery.LastTryAt ?? delivery.CreatedAt)}";
     }
 }
