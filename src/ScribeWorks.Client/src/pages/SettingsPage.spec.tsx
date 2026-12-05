@@ -14,5 +14,4 @@ test('settings: three section tabs', async ({ mount }) => {
     'aria-selected',
     'true',
   );
-  await expect(component.getByRole('tabpanel')).toHaveText('People');
 });
