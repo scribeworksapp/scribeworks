@@ -428,6 +428,42 @@ body.dark .scrim { background: rgba(0,0,0,.55); }
 /* review markers inside product frames stay readable in dark */
 body.dark .app .qref { background: #e9e9e5; color: #1c1c1a; }
 .webs .web-wrap { align-content: start; }
+
+/* ---------- r2: templates and Detect ---------- */
+.mgrp { font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--ink-faint); padding: 6px 8px 2px; }
+.menu .mi.cmp { padding: 5px 8px; }
+.det { font-size: 11.5px; font-weight: 500; color: var(--ink-faint); }
+.flow .fb .stg { font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--signal-text); }
+.rcard { border: 1px solid var(--edge-strong); border-radius: 10px; padding: 10px 12px; display: grid; grid-template-columns: 18px minmax(0,1fr); gap: 6px 10px; align-items: center; }
+.rcard.on { border-color: var(--ink); background: var(--ground); }
+.rcard .rd { width: 16px; height: 16px; border-radius: 50%; border: 1.5px solid var(--edge-strong); position: relative; }
+.rcard.on .rd { border-color: var(--ink); }
+.rcard.on .rd::after { content: ""; position: absolute; inset: 3px; border-radius: 50%; background: var(--ink); }
+.rcard > b { color: var(--ink); font-size: 14px; }
+.rcard .sub { grid-column: 2; font-size: 12.5px; color: var(--ink-muted); display: grid; gap: 8px; }
+.cks { display: flex; flex-wrap: wrap; gap: 6px; }
+.ck { display: inline-flex; gap: 6px; align-items: center; font-size: 12.5px; font-weight: 600; color: var(--ink-dim); border: 1px solid var(--edge-strong); border-radius: 8px; padding: 3px 9px 3px 6px; background: var(--panel); }
+.ck i { width: 14px; height: 14px; border-radius: 4px; border: 1.5px solid var(--edge-strong); display: grid; place-items: center; font-style: normal; font-size: 9px; line-height: 1; }
+.ck.on i { background: var(--ink); border-color: var(--ink); color: var(--ground); }
+.ck.off { color: var(--ink-faint); font-weight: 500; }
+.acts-l { display: flex; gap: 12px; justify-content: flex-end; font-size: 12.5px; white-space: nowrap; }
+.acts-l .lnk { font-weight: 600; color: var(--ink-muted); text-decoration: underline; text-decoration-color: var(--edge-strong); text-underline-offset: 3px; }
+.acts-l .dz { color: var(--danger); font-weight: 600; }
+.tbl td.wrap { white-space: normal; padding-top: 6px; padding-bottom: 6px; height: auto; line-height: 1.4; }
+.tbl td.tt .pill { margin-left: 4px; }
+.ted { display: grid; grid-template-columns: minmax(0,1fr) 330px; gap: 18px; align-items: start; }
+.secl { display: grid; border: 1px solid var(--edge); border-radius: 10px; overflow: hidden; }
+.secr { display: grid; grid-template-columns: 14px 170px minmax(0,1fr) 16px; gap: 10px; align-items: center; padding: 6px 10px; border-top: 1px solid var(--edge); }
+.secr:first-child { border-top: 0; }
+.secr .hd { color: var(--ink-faint); font-size: 13px; letter-spacing: -3px; }
+.secr .field { padding: 5px 9px; font-size: 13px; border-radius: 7px; min-width: 0; }
+.secr svg { color: var(--ink-faint); }
+.tarea { background: var(--panel); border: 1px solid var(--edge-strong); border-radius: 10px; padding: 9px 12px; font-size: 13.5px; line-height: 1.55; color: var(--ink); }
+.fsec { display: grid; gap: 6px; }
+.fsec > .fl { font-size: 13px; font-weight: 600; color: var(--ink); }
+.fsec .fh { font-size: 12px; color: var(--ink-muted); }
+.fsec .field { padding: 7px 10px; font-size: 13.5px; border-radius: 8px; }
+.wseg.sm span { padding: 4px 10px; }
 </style>
 </head>
 <body>
@@ -475,13 +511,14 @@ body.dark .app .qref { background: #e9e9e5; color: #1c1c1a; }
   <header class="lead">
     <p class="sm muted">SCR-3 · design mockups · 5 Dec 2026 · extends the settled v1 screens (SCR-2, D6–D16) and the brand kit (SCR-13) · LLM endpoint settled as SCR-3 D1</p>
     <h1>SCR-3 · Summaries of each recording</h1>
-    <p>A transcript of an hour-long meeting is too long to read again. After a recording is uploaded, the server asks a language model for a summary: an overview, the key points, the decisions and the action items, with an owner when someone said who. The summary sits on the recording page above the transcript. You can pick a template (meeting, interview, lecture, 1:1), regenerate it, or edit it by hand. The model is one OpenAI-compatible endpoint that the admin sets for the whole server (D1): OpenRouter, OpenAI, or a local Ollama or llama.cpp server. Long transcripts are split into parts and combined, so a 2-hour lecture works on a small context window.</p>
+    <p>A transcript of an hour-long meeting is too long to read again. After a recording is uploaded, the server asks a language model for a summary: an overview, the key points, the decisions and the action items, with an owner when someone said who. The summary sits on the recording page above the transcript. Each person either picks a fixed template (meeting, interview, lecture, 1:1 and others) or lets <b>Detect</b> read the start of the recording and choose one. You can change the template on any recording, regenerate it, or edit it by hand. Templates are managed in Settings: admins edit the server's, and everyone can make their own. The model is one OpenAI-compatible endpoint that the admin sets for the whole server (D1): OpenRouter, OpenAI, or a local Ollama or llama.cpp server. Long transcripts are split into parts and combined, so a 2-hour lecture works on a small context window.</p>
     <ul class="sm">
-      <li><b>Drawn:</b> the web recording page with the summary (W6), editing (W7), templates, regenerate and history (W8–W10), copy and export, the phone (P10–P12), the list with a summary column (W11), Settings › Summaries for admins and everyone else (W12, W13), and the summary states, including chunk progress and "not set up" (S9–S20).</li>
-      <li><b>Kept from v1:</b> W2's layout (player on top, transcript, details side panel, D15). The summary goes in the main column above the transcript. The side panel gains a Summary block.</li>
+      <li><b>Drawn:</b> the web recording page with the summary and the detected template (W6), editing (W7), the template picker, regenerate and history (W8–W10), copy and export, the phone (P10–P12), the list with a summary column (W11), Settings › Summaries for admins and everyone else (W12, W13), managing templates (W14 list, W15 editor), Detect (a two-stage diagram and the per-person setting, W16), and the summary states, including chunk progress, detecting the type, "not sure" and "not set up" (S9–S22).</li>
+      <li><b>Kept from v1:</b> W2's layout (player on top, transcript, details side panel, D15). The summary goes in the main column above the transcript. The side panel gains a Summary block, which also logs what Detect decided.</li>
       <li><b>Owners are honest:</b> speakers aren't identified yet, so an owner is a name worked out from what was said. Items where nobody was named say "No owner said".</li>
-      <li><b>Not drawn:</b> choosing a provider per person or per task (SCR-6), transcript clean-up (SCR-4), speakers (SCR-5). Custom templates are a question (Q4), not drawn as a screen.</li>
-      <li>The markers <span class="qref" style="margin:0">Q3</span> link each screen to the open question it depends on, at the bottom.</li>
+      <li><b>Decided:</b> Q1–Q11 were answered on 5 Dec 2026 and are now D2–D12, listed at the bottom. Templates moved into SCR-3 (D5) and Detect was added (D6), both from Joel's note. Q12–Q21 are new.</li>
+      <li><b>Not drawn:</b> choosing a provider per person or per task, including a separate model for Detect (SCR-6), transcript clean-up (SCR-4), speakers (SCR-5), and sharing templates between servers.</li>
+      <li>The markers <span class="qref" style="margin:0">D4</span> <span class="qref" style="margin:0">Q13</span> link each screen to the decision or open question it depends on, at the bottom.</li>
     </ul>
   </header>
 
@@ -493,7 +530,7 @@ body.dark .app .qref { background: #e9e9e5; color: #1c1c1a; }
       </div>
     </div>
     <nav class="jump" aria-label="Sections">
-      <a href="#page">Recording page</a><a href="#edit">Edit, templates, regenerate</a><a href="#phone">Phone</a><a href="#list">List</a><a href="#settings">Settings</a><a href="#states">States</a><a href="#questions">Questions</a>
+      <a href="#page">Recording page</a><a href="#edit">Edit, templates, regenerate</a><a href="#phone">Phone</a><a href="#list">List</a><a href="#settings">Settings</a><a href="#templates">Templates and Detect</a><a href="#states">States</a><a href="#decided">Decided</a><a href="#questions">Questions</a>
     </nav>
   </div>
 
@@ -530,7 +567,7 @@ body.dark .app .qref { background: #e9e9e5; color: #1c1c1a; }
                   <section class="sum" id="sum6" aria-label="Summary">
                     <div class="sum-hd">
                       <h3><svg class="i s"><use href="#i-doc"/></svg>Summary</h3>
-                      <span class="tsel">Meeting <svg class="i s"><use href="#i-down"/></svg></span>
+                      <span class="tsel">Meeting <small>· detected</small> <svg class="i s"><use href="#i-down"/></svg></span>
                       <span class="smeta">Made 3 Dec 10:41</span>
                       <span class="grow"></span>
                       <span class="btn btn-g btn-sm"><svg class="i s"><use href="#i-copy"/></svg>Copy</span>
@@ -579,7 +616,10 @@ body.dark .app .qref { background: #e9e9e5; color: #1c1c1a; }
                     <div><span>Audio</span><span>opus · 14.6 MB</span></div>
                   </div>
                   <div class="dl"><h4>Summary <span class="pill p-dev" style="margin-left:4px; text-transform:none; letter-spacing:0">New</span></h4>
-                    <div><span>Template</span><span>Meeting</span></div>
+                    <div><span>Template</span><span>Meeting · detected</span></div>
+                    <div><span>Detected</span><span>Meeting · <span class="mono">92%</span> sure</span></div>
+                    <div><span>Next best</span><span>1:1 · <span class="mono">5%</span></span></div>
+                    <div><span>Sample read</span><span><span class="mono">00:00–03:12</span> (first 10%)</span></div>
                     <div><span>Made</span><span>3 Dec 10:41 · after upload</span></div>
                     <div><span>Model</span><span class="mono">llama-3.1-8b-instruct</span></div>
                     <div><span>Sent to</span><span>openrouter.ai · text only</span></div>
@@ -598,7 +638,7 @@ body.dark .app .qref { background: #e9e9e5; color: #1c1c1a; }
             </div></div>
           </div>
         </div>
-        <div class="cap" style="max-width:900px"><h3>SCR-3 · W6 · A recording with its summary <a class="qref" href="#q-layout">Q1</a><a class="qref" href="#q-when">Q2</a><a class="qref" href="#q-ts">Q9</a></h3><p><b>New:</b> the Summary card above the transcript, and a Summary block and download row in the side panel. The card has the template picker, Copy (as Markdown), Edit and Regenerate, and folds away with the arrow. Each point links to the moment it came from: click a time (they work) and the player and transcript jump there. Action-item owners carry a speech icon to say they were worked out from what was said, not from who was speaking. The side panel says which model made it and where the text went.</p></div>
+        <div class="cap" style="max-width:900px"><h3>SCR-3 · W6 · A recording with its summary <a class="qref" href="#decided">D2</a><a class="qref" href="#decided">D3</a><a class="qref" href="#decided">D6</a><a class="qref" href="#decided">D10</a></h3><p><b>New:</b> the Summary card above the transcript, and a Summary block and download row in the side panel. The card has the template picker, Copy (as Markdown), Edit and Regenerate, and folds away with the arrow. Joel uses Detect, so the picker says "Meeting · detected". Picking another template regenerates (W8). The side panel logs what Detect decided: the type, how sure it was, the runner-up and which part of the transcript it read. Each point links to the moment it came from: click a time (they work) and the player and transcript jump there. Action-item owners carry a speech icon to say they were worked out from what was said, not from who was speaking. The side panel says which model made it and where the text went.</p></div>
       </div>
     </div>
   </section>
@@ -607,7 +647,7 @@ body.dark .app .qref { background: #e9e9e5; color: #1c1c1a; }
   <section id="edit">
     <div class="sec-hd">
       <h2>Edit, templates, regenerate and history</h2>
-      <p class="muted">A summary can be fixed by hand, made again with another template, or rolled back. Regenerating never silently throws away a hand edit (if Q3 goes the recommended way).</p>
+      <p class="muted">A summary can be fixed by hand, made again with another template, or rolled back. Regenerating never silently throws away a hand edit (D4).</p>
     </div>
     <div class="webs">
       <!-- W7 edit -->
@@ -673,7 +713,7 @@ The team agreed to ship the Android beta to 20 testers on Monday and to move the
             </div></div>
           </div>
         </div>
-        <div class="cap" style="max-width:900px"><h3>SCR-3 · W7 · Editing a summary by hand <a class="qref" href="#q-edit">Q7</a><a class="qref" href="#q-regen">Q3</a></h3><p>Edit swaps the card for one Markdown text box, the same text Copy gives you. Here Joel takes the welcome email nobody claimed. Save is the one signal button on the screen. Saving keeps the old text as a version and marks the summary "Edited by hand", which shows in the card header, the side panel and the list.</p></div>
+        <div class="cap" style="max-width:900px"><h3>SCR-3 · W7 · Editing a summary by hand <a class="qref" href="#decided">D8</a><a class="qref" href="#decided">D4</a></h3><p>Edit swaps the card for one Markdown text box, the same text Copy gives you. Here Joel takes the welcome email nobody claimed. Save is the one signal button on the screen. Saving keeps the old text as a version and marks the summary "Edited by hand", which shows in the card header, the side panel and the list.</p></div>
       </div>
 
       <div class="webs" style="grid-template-columns: repeat(auto-fit, minmax(min(100%, 640px), 1fr)); gap:22px">
@@ -681,20 +721,27 @@ The team agreed to ship the Android beta to 20 testers on Monday and to move the
         <div class="web-wrap">
           <div class="browser">
             <div class="bchrome"><span class="dots"><i></i><i></i><i></i></span><span class="url">scribe.example.com/recordings/0193a7c2</span></div>
-            <div class="app short" style="height:470px">
+            <div class="app short" style="height:600px">
               <div class="wh"><div class="in"><img class="lt" src="../brand/logo/lockup-light.svg" alt="ScribeWorks"><img class="dk" src="../brand/logo/lockup-dark.svg" alt="ScribeWorks"><nav><span class="on">Recordings</span><span>Settings</span></nav><span class="who"><span class="av">J</span></span></div></div>
               <div class="wm"><div class="in">
                 <div class="rhead"><h2 style="font-size:20px">Weekly planning</h2></div>
                 <section class="sum">
                   <div class="sum-hd">
                     <h3><svg class="i s"><use href="#i-doc"/></svg>Summary</h3>
-                    <span class="rel"><span class="tsel open">Meeting <svg class="i s"><use href="#i-up"/></svg></span>
+                    <span class="rel"><span class="tsel open">Meeting <small>· detected</small> <svg class="i s"><use href="#i-up"/></svg></span>
                       <div class="menu" style="top:32px; left:0">
-                        <div class="mi on"><svg class="i s"><use href="#i-check"/></svg><b>Meeting</b><span class="pill p-dev">Your default</span><small>Overview, key points, decisions, action items</small></div>
-                        <div class="mi"><span></span><b>Interview</b><span></span><small>Overview, topics, notable answers, follow-ups</small></div>
-                        <div class="mi"><span></span><b>Lecture</b><span></span><small>Overview, main ideas, terms, questions to review</small></div>
-                        <div class="mi"><span></span><b>1:1</b><span></span><small>Overview, topics, decisions, action items, for next time</small></div>
-                        <div class="mfoot">Picking another template makes a new version. This one stays in History.</div>
+                        <div class="mgrp">Built-in</div>
+                        <div class="mi on"><svg class="i s"><use href="#i-check"/></svg><b>Meeting</b><span class="pill p-dev">Detected · 92%</span><small>Overview, key points, decisions, action items</small></div>
+                        <div class="mi cmp"><span></span><b>Interview</b><span></span></div>
+                        <div class="mi cmp"><span></span><b>Lecture</b><span></span></div>
+                        <div class="mi"><span></span><b>1:1</b><span class="det">next best · 5%</span><small>Overview, topics, decisions, action items, next time</small></div>
+                        <div class="mi cmp"><span></span><b>Voice note</b><span></span></div>
+                        <div class="mi cmp"><span></span><b>General</b><span></span></div>
+                        <div class="mgrp">Server</div>
+                        <div class="mi cmp"><span></span><b>Customer call</b><span></span></div>
+                        <div class="mgrp">Yours</div>
+                        <div class="mi cmp"><span></span><b>Candidate debrief</b><span></span></div>
+                        <div class="mfoot">Picking another template makes a new version. This one stays in History. <span class="lnk">Manage templates</span></div>
                       </div></span>
                     <span class="edited"><svg class="i s"><use href="#i-edit"/></svg>Edited by hand · 3 Dec 16:10</span>
                     <span class="grow"></span>
@@ -706,14 +753,14 @@ The team agreed to ship the Android beta to 20 testers on Monday and to move the
               </div></div>
             </div>
           </div>
-          <div class="cap"><h3>SCR-3 · W8 · Picking a template <a class="qref" href="#q-tpl">Q4</a><a class="qref" href="#q-default">Q5</a></h3><p>The four built-in templates, each with the sections it writes. Your default is marked. Picking another one regenerates straight away, as W9 describes, and the summary card shows the S16 banner while it runs. The "Edited by hand" marker sits next to the picker until the next version.</p></div>
+          <div class="cap"><h3>SCR-3 · W8 · Picking a template <a class="qref" href="#decided">D5</a><a class="qref" href="#decided">D6</a><a class="qref" href="#q-detcustom">Q14</a></h3><p>Built-in, server and your own templates. The one Detect chose is ticked and says how sure it was, and the runner-up is marked. Picking another one regenerates straight away (W9 covers hand edits) and the card shows the S16 banner. "Manage templates" opens W14. The "Edited by hand" marker sits next to the picker until the next version.</p></div>
         </div>
 
         <!-- W9 regenerate confirm -->
         <div class="web-wrap">
           <div class="browser">
             <div class="bchrome"><span class="dots"><i></i><i></i><i></i></span><span class="url">scribe.example.com/recordings/0193a7c2</span></div>
-            <div class="app short" style="height:470px; position:relative">
+            <div class="app short" style="height:600px; position:relative">
               <div class="wh"><div class="in"><img class="lt" src="../brand/logo/lockup-light.svg" alt="ScribeWorks"><img class="dk" src="../brand/logo/lockup-dark.svg" alt="ScribeWorks"><nav><span class="on">Recordings</span><span>Settings</span></nav><span class="who"><span class="av">J</span></span></div></div>
               <div class="wm"><div class="in">
                 <div class="rhead"><h2 style="font-size:20px">Weekly planning</h2></div>
@@ -733,14 +780,14 @@ The team agreed to ship the Android beta to 20 testers on Monday and to move the
               </div>
             </div>
           </div>
-          <div class="cap"><h3>SCR-3 · W9 · Regenerating over hand edits <a class="qref" href="#q-regen">Q3</a></h3><p>The confirm step only appears when the current version was edited by hand. Without hand edits, Regenerate just runs. You can change the template here too. The old version is never lost: it moves to History.</p></div>
+          <div class="cap"><h3>SCR-3 · W9 · Regenerating over hand edits <a class="qref" href="#decided">D4</a></h3><p>The confirm step only appears when the current version was edited by hand. Without hand edits, Regenerate just runs. You can change the template here too. The old version is never lost: it moves to History.</p></div>
         </div>
 
         <!-- W10 history -->
         <div class="web-wrap">
           <div class="browser">
             <div class="bchrome"><span class="dots"><i></i><i></i><i></i></span><span class="url">scribe.example.com/recordings/0193a7c2</span></div>
-            <div class="app short" style="height:470px">
+            <div class="app short" style="height:440px">
               <div class="wh"><div class="in"><img class="lt" src="../brand/logo/lockup-light.svg" alt="ScribeWorks"><img class="dk" src="../brand/logo/lockup-dark.svg" alt="ScribeWorks"><nav><span class="on">Recordings</span><span>Settings</span></nav><span class="who"><span class="av">J</span></span></div></div>
               <div class="wm"><div class="in">
                 <div class="rhead"><h2 style="font-size:20px">Weekly planning</h2></div>
@@ -766,7 +813,7 @@ The team agreed to ship the Android beta to 20 testers on Monday and to move the
               </div></div>
             </div>
           </div>
-          <div class="cap"><h3>SCR-3 · W10 · Summary history <a class="qref" href="#q-regen">Q3</a></h3><p>Every regenerate and every saved edit adds a version. Restore brings one back as the current summary. A version is a few KB of text, so keeping them is cheap.</p></div>
+          <div class="cap"><h3>SCR-3 · W10 · Summary history <a class="qref" href="#decided">D4</a></h3><p>Every regenerate and every saved edit adds a version. Restore brings one back as the current summary. A version is a few KB of text, so keeping them is cheap.</p></div>
         </div>
 
         <!-- Copy output -->
@@ -801,7 +848,7 @@ Link: https://scribe.example.com/recordings/0193a7c2</pre>
   <section id="phone">
     <div class="sec-hd">
       <h2>Phone</h2>
-      <p class="muted">P4 from v1 with a Summary tab. On a phone a stacked summary pushes the transcript off the screen, so the two are tabs here. The phone reads, copies and shares. Editing and regenerating stay on the web (if Q6 goes the recommended way).</p>
+      <p class="muted">P4 from v1 with a Summary tab. On a phone a stacked summary pushes the transcript off the screen, so the two are tabs here. The phone reads, copies and shares. Editing and regenerating stay on the web (D7).</p>
     </div>
     <div class="phones">
       <!-- P10 -->
@@ -820,7 +867,7 @@ Link: https://scribe.example.com/recordings/0193a7c2</pre>
             </div>
             <div class="ptabs"><span class="on">Summary</span><span>Transcript</span></div>
             <div class="psum">
-              <div style="display:flex; gap:8px; align-items:center; font-size:12px; color:var(--ink-faint)"><span class="tsel" style="font-size:12px">Meeting</span>Made 3 Dec 10:41</div>
+              <div style="display:flex; gap:8px; align-items:center; font-size:12px; color:var(--ink-faint)"><span class="tsel" style="font-size:12px">Meeting · detected</span>3 Dec 10:41</div>
               <p class="ov">The team agreed to ship the Android beta to 20 testers on Monday and to move the iOS build a week later. Most of the time went on the bug that imports WhatsApp audio twice.</p>
               <div class="ssec"><h4>Decisions</h4>
                 <ul class="pts">
@@ -837,7 +884,7 @@ Link: https://scribe.example.com/recordings/0193a7c2</pre>
           </div>
           <div class="tb"><span class="on"><svg class="i"><use href="#i-list"/></svg>Recordings</span><span><svg class="i"><use href="#i-plug"/></svg>Sources</span><span><svg class="i"><use href="#i-gear"/></svg>Settings</span></div>
         </div></div>
-        <div class="cap"><h3>SCR-3 · P10 · A recording's summary on the phone <a class="qref" href="#q-phone">Q6</a><a class="qref" href="#q-layout">Q1</a></h3><p><b>New:</b> Summary and Transcript tabs under the player. Summary opens first when there is one. Tap a time to play from there and switch to the transcript at that line. Same sections as the web, in the same order. The template shows but can't be changed here.</p></div>
+        <div class="cap"><h3>SCR-3 · P10 · A recording's summary on the phone <a class="qref" href="#decided">D7</a><a class="qref" href="#decided">D2</a></h3><p><b>New:</b> Summary and Transcript tabs under the player. Summary opens first when there is one. Tap a time to play from there and switch to the transcript at that line. Same sections as the web, in the same order. The template shows but can't be changed here.</p></div>
       </div>
 
       <!-- P11 -->
@@ -865,7 +912,7 @@ Link: https://scribe.example.com/recordings/0193a7c2</pre>
           </div>
           <div class="tb"><span class="on"><svg class="i"><use href="#i-list"/></svg>Recordings</span><span><svg class="i"><use href="#i-plug"/></svg>Sources</span><span><svg class="i"><use href="#i-gear"/></svg>Settings</span></div>
         </div></div>
-        <div class="cap"><h3>SCR-3 · P11 · Summary still being made <a class="qref" href="#q-when">Q2</a></h3><p>An 81-minute lecture on a server with an 8k context window. The parts are written as words ("part 3 of 5") and as ticks, not by colour alone. The other states (queued, failed, not set up, too short) use the same text as the web cards in S9–S17.</p></div>
+        <div class="cap"><h3>SCR-3 · P11 · Summary still being made <a class="qref" href="#decided">D3</a></h3><p>An 81-minute lecture on a server with an 8k context window. The parts are written as words ("part 3 of 5") and as ticks, not by colour alone. The other states (queued, failed, not set up, too short) use the same text as the web cards in S9–S22.</p></div>
       </div>
 
       <!-- P12 -->
@@ -892,7 +939,7 @@ Link: https://scribe.example.com/recordings/0193a7c2</pre>
             <p class="note" style="padding:6px 12px 0">To edit the summary or change its template, open the recording on the web.</p>
           </div>
         </div></div>
-        <div class="cap"><h3>SCR-3 · P12 · Copy and share on the phone <a class="qref" href="#q-phone">Q6</a></h3><p><b>New:</b> Copy summary and Share summary in P4's ⋯ menu. Share sends the same Markdown as the web's Copy. Transcribing again replaces the transcript, so the summary is made again after it, as a new version.</p></div>
+        <div class="cap"><h3>SCR-3 · P12 · Copy and share on the phone <a class="qref" href="#decided">D7</a></h3><p><b>New:</b> Copy summary and Share summary in P4's ⋯ menu. Share sends the same Markdown as the web's Copy. Transcribing again replaces the transcript, so the summary is made again after it, as a new version.</p></div>
       </div>
     </div>
   </section>
@@ -923,7 +970,7 @@ Link: https://scribe.example.com/recordings/0193a7c2</pre>
               <div class="tbl"><table>
                 <thead><tr><th>Title</th><th>Source</th><th>Recorded</th><th class="r">Length</th><th class="r">Words</th><th>Summary</th><th>From phone</th></tr></thead>
                 <tbody>
-                  <tr><td class="tt">Voice note: contractor list</td><td><span class="src"><svg class="i s"><use href="#i-mic"/></svg>Phone mic</span></td><td>Today 08:41</td><td class="r mono">3:12</td><td class="r mono">402</td><td><span class="pill p-run">Summarising</span></td><td>Pixel 8</td></tr>
+                  <tr><td class="tt">Voice note: contractor list</td><td><span class="src"><svg class="i s"><use href="#i-mic"/></svg>Phone mic</span></td><td>Today 08:41</td><td class="r mono">3:12</td><td class="r mono">402</td><td><span class="pill p-run">Detecting type</span></td><td>Pixel 8</td></tr>
                   <tr class="hover"><td class="tt">Candidate interview, backend</td><td><span class="src"><svg class="i s"><use href="#i-rec"/></svg>Plaud NOTE</span></td><td>Thu 4 Dec 14:00</td><td class="r mono">58:40</td><td class="r mono">8,951</td><td><span class="pill p-ok"><svg class="i s"><use href="#i-check"/></svg>Interview</span></td><td>Pixel 8</td></tr>
                   <tr><td class="tt">Lecture 6: Consensus and Raft</td><td><span class="src"><svg class="i s"><use href="#i-file"/></svg>Files</span></td><td>Wed 3 Dec 09:00</td><td class="r mono">1:21:05</td><td class="r mono">11,872</td><td><span class="pill p-run">Part 3 of 5</span></td><td>Pixel 8</td></tr>
                   <tr><td class="tt">Weekly planning</td><td><span class="src"><svg class="i s"><use href="#i-rec"/></svg>Plaud NOTE</span></td><td>Wed 3 Dec 10:00</td><td class="r mono">31:55</td><td class="r mono">4,402</td><td><span class="pill p-ok"><svg class="i s"><use href="#i-check"/></svg>Meeting · edited</span></td><td>Pixel 8</td></tr>
@@ -932,7 +979,7 @@ Link: https://scribe.example.com/recordings/0193a7c2</pre>
                   <tr><td class="tt def">Plaud · 28 Nov 14:05</td><td><span class="src"><svg class="i s"><use href="#i-rec"/></svg>Plaud NOTE</span></td><td>Fri 28 Nov 14:05</td><td class="r mono">22:10</td><td class="r mono">3,120</td><td><span class="pill p-wait">Queued</span></td><td>Pixel 8</td></tr>
                   <tr><td class="tt">School parents' evening</td><td><span class="src"><svg class="i s"><use href="#i-rec"/></svg>Plaud NOTE</span></td><td>Thu 27 Nov 16:30</td><td class="r mono">24:48</td><td class="r mono">3,377</td><td><span class="pill p-ok"><svg class="i s"><use href="#i-check"/></svg>Meeting</span></td><td>Pixel 8</td></tr>
                   <tr><td class="tt">Architecture sync: blob stores</td><td><span class="src"><svg class="i s"><use href="#i-rec"/></svg>Plaud NOTE</span></td><td>Tue 25 Nov 11:00</td><td class="r mono">47:31</td><td class="r mono">7,006</td><td><span class="pill p-ok"><svg class="i s"><use href="#i-check"/></svg>Meeting</span></td><td>Pixel 8</td></tr>
-                  <tr><td class="tt">Customer call, onboarding feedback</td><td><span class="src"><svg class="i s"><use href="#i-file"/></svg>Files</span></td><td>Mon 24 Nov 15:15</td><td class="r mono">36:09</td><td class="r mono">5,118</td><td><span class="pill p-ok"><svg class="i s"><use href="#i-check"/></svg>Interview</span></td><td>Pixel 8</td></tr>
+                  <tr><td class="tt">Customer call, onboarding feedback</td><td><span class="src"><svg class="i s"><use href="#i-file"/></svg>Files</span></td><td>Mon 24 Nov 15:15</td><td class="r mono">36:09</td><td class="r mono">5,118</td><td><span class="pill p-ok"><svg class="i s"><use href="#i-check"/></svg>Customer call</span></td><td>Pixel 8</td></tr>
                   <tr><td class="tt def">Phone mic · 23 Nov 20:41</td><td><span class="src"><svg class="i s"><use href="#i-mic"/></svg>Phone mic</span></td><td>Sun 23 Nov 20:41</td><td class="r mono">0:21</td><td class="r mono">38</td><td><span class="pill p-dev">Too short</span></td><td>iPhone 15</td></tr>
                   <tr><td class="tt">1:1 notes to self</td><td><span class="src"><svg class="i s"><use href="#i-mic"/></svg>Phone mic</span></td><td>Fri 21 Nov 17:50</td><td class="r mono">4:26</td><td class="r mono">597</td><td><span class="pill p-ok"><svg class="i s"><use href="#i-check"/></svg>1:1</span></td><td>Pixel 8</td></tr>
                   <tr><td class="tt">Plumbing quote walkthrough</td><td><span class="src"><svg class="i s"><use href="#i-rec"/></svg>Plaud NOTE</span></td><td>Thu 20 Nov 09:40</td><td class="r mono">14:02</td><td class="r mono">1,955</td><td><span style="color:var(--ink-faint)">None</span> · <span class="lnk">Summarise</span></td><td>Pixel 8</td></tr>
@@ -942,7 +989,7 @@ Link: https://scribe.example.com/recordings/0193a7c2</pre>
             </div></div>
           </div>
         </div>
-        <div class="cap" style="max-width:900px"><h3>SCR-3 · W11 · Recordings, with a Summary column <a class="qref" href="#q-when">Q2</a></h3><p><b>New:</b> the Summary column, a Summary filter (any, has one, none, failed), and search that also looks in summaries. The pill names the template, so "Interview" and "1:1" stand out. "edited" means someone changed it by hand. Recordings from before summaries were set up show "None" with a Summarise link. Very short ones say "Too short" rather than "Failed".</p></div>
+        <div class="cap" style="max-width:900px"><h3>SCR-3 · W11 · Recordings, with a Summary column <a class="qref" href="#decided">D3</a></h3><p><b>New:</b> the Summary column, a Summary filter (any, has one, none, failed), and search that also looks in summaries. The pill names the template, so "Interview" and "1:1" stand out. "edited" means someone changed it by hand. Recordings from before summaries were set up show "None" with a Summarise link. Very short ones say "Too short" rather than "Failed". "Detecting type" is stage 1 of Detect (S21).</p></div>
       </div>
     </div>
   </section>
@@ -958,11 +1005,11 @@ Link: https://scribe.example.com/recordings/0193a7c2</pre>
       <div class="web-wrap">
         <div class="browser">
           <div class="bchrome"><span class="dots"><i></i><i></i><i></i></span><span class="url">scribe.example.com/settings/summaries</span></div>
-          <div class="app" style="height:1525px">
+          <div class="app" style="height:1200px">
             <div class="wh"><div class="in"><img class="lt" src="../brand/logo/lockup-light.svg" alt="ScribeWorks"><img class="dk" src="../brand/logo/lockup-dark.svg" alt="ScribeWorks"><nav><span>Recordings</span><span class="on">Settings</span></nav><span class="who"><span class="av">J</span>Joel</span></div></div>
             <div class="wm"><div class="in">
               <div class="sgrid">
-                <div class="snav"><span>Phones</span><span>People</span><span>Storage</span><span class="on">Summaries</span></div>
+                <div class="snav"><span>Phones</span><span>People</span><span>Storage</span><span class="on">Summaries</span><span>Summary templates</span></div>
                 <div style="display:grid; gap:12px; min-width:0">
                   <div class="spanel">
                     <div style="display:flex; gap:10px; align-items:center"><h3>Language model</h3><span class="pill p-ok"><svg class="i s"><use href="#i-check"/></svg>Connected</span><span class="grow" style="flex:1"></span><span class="lockf"><svg class="i s"><use href="#i-lock"/></svg>Admins only</span></div>
@@ -995,26 +1042,11 @@ Link: https://scribe.example.com/recordings/0193a7c2</pre>
                   <div class="spanel">
                     <h3>Defaults</h3>
                     <div>
-                      <div class="frow"><span class="fl">Summarise automatically <a class="qref" href="#q-when">Q2</a></span><span style="display:flex; gap:10px; align-items:center"><span class="tog on"></span><span style="font-size:13px; color:var(--ink-dim)">After each upload</span></span><span class="fh">Turn off to summarise only when someone presses Summarise. Worth it on a paid endpoint.</span></div>
-                      <div class="frow"><span class="fl">Default template <a class="qref" href="#q-default">Q5</a></span><span><span class="tsel">Meeting <svg class="i s"><use href="#i-down"/></svg></span></span><span class="fh">For people who haven't picked their own.</span></div>
-                      <div class="frow"><span class="fl">Summary language <a class="qref" href="#q-lang">Q8</a></span><span><span class="tsel">Same as the transcript <svg class="i s"><use href="#i-down"/></svg></span></span><span class="fh">A Thai recording gets a Thai summary.</span></div>
+                      <div class="frow"><span class="fl">Summarise automatically <a class="qref" href="#decided">D3</a></span><span style="display:flex; gap:10px; align-items:center"><span class="tog on"></span><span style="font-size:13px; color:var(--ink-dim)">After each upload</span></span><span class="fh">Turn off to summarise only when someone presses Summarise. Worth it on a paid endpoint.</span></div>
+                      <div class="frow"><span class="fl">Default for new people <a class="qref" href="#q-srvdefault">Q20</a></span><span><span class="tsel">Detect the type <svg class="i s"><use href="#i-down"/></svg></span></span><span class="fh">Or a fixed template, such as "Always Meeting". It applies to people who haven't chosen their own (W16).</span></div>
+                      <div class="frow"><span class="fl">Summary language <a class="qref" href="#decided">D9</a></span><span><span class="tsel">Same as the transcript <svg class="i s"><use href="#i-down"/></svg></span></span><span class="fh">A Thai recording gets a Thai summary.</span></div>
                       <div class="frow"><span class="fl">Existing recordings</span><span style="display:flex; gap:10px; align-items:center; flex-wrap:wrap"><span style="font-size:13px; color:var(--ink-dim)"><span class="mono">38</span> recordings have no summary.</span><span class="btn btn-g btn-sm">Summarise all 38</span></span><span class="fh">Runs one at a time in the background, oldest last. You can stop it.</span></div>
                     </div>
-                  </div>
-
-                  <div class="spanel">
-                    <div style="display:flex; gap:10px; align-items:center"><h3>Templates</h3><a class="qref" href="#q-tpl" style="margin:0">Q4</a></div>
-                    <p>Each template is a set of sections and the instructions sent with the transcript. People pick one per recording.</p>
-                    <div class="tbl"><table>
-                      <thead><tr><th>Template</th><th>Good for</th><th>Sections</th><th></th></tr></thead>
-                      <tbody>
-                        <tr><td class="tt">Meeting <span class="pill p-dev" style="margin-left:6px">Default</span></td><td>Team syncs, planning, calls</td><td>Overview · Key points · Decisions · Action items</td><td class="r"><span class="lnk">View instructions</span></td></tr>
-                        <tr><td class="tt">Interview</td><td>Candidate and research interviews</td><td>Overview · Topics · Notable answers · Follow-ups</td><td class="r"><span class="lnk">View instructions</span></td></tr>
-                        <tr><td class="tt">Lecture</td><td>Lectures, talks, courses</td><td>Overview · Main ideas · Terms · Questions to review</td><td class="r"><span class="lnk">View instructions</span></td></tr>
-                        <tr><td class="tt">1:1</td><td>One-to-ones, coaching</td><td>Overview · Topics · Decisions · Action items · Next time</td><td class="r"><span class="lnk">View instructions</span></td></tr>
-                      </tbody>
-                    </table></div>
-                    <div class="later"><svg class="i s"><use href="#i-plus"/></svg><span><b style="color:var(--ink-dim)">Your own templates</b> · copy a built-in one and change its sections and instructions</span><span style="flex:1"></span><span class="pill p-dev">Later</span></div>
                   </div>
 
                   <div style="display:flex; gap:10px; align-items:center"><span class="btn btn-p">Save</span><span class="sm" style="color:var(--ink-faint)">Changes apply to new summaries. Existing ones aren't redone.</span></div>
@@ -1023,23 +1055,24 @@ Link: https://scribe.example.com/recordings/0193a7c2</pre>
             </div></div>
           </div>
         </div>
-        <div class="cap" style="max-width:900px"><h3>SCR-3 · W12 · Settings › Summaries, for an admin <a class="qref" href="#q-env">Q11</a><a class="qref" href="#q-send">Q10</a><a class="qref" href="#q-tpl">Q4</a></h3><p><b>New:</b> the Summaries section. "Fill in for" sets the base URL and hides the key field for local servers. Test connection sends a short prompt and reports the time, or the error (S18, S19). The privacy note names the host the transcripts go to, in plain words, and every user sees it. The context window sets how many parts a long transcript is split into. Built-in templates can be read but not changed. Save is the screen's one signal button.</p></div>
+        <div class="cap" style="max-width:900px"><h3>SCR-3 · W12 · Settings › Summaries, for an admin <a class="qref" href="#decided">D12</a><a class="qref" href="#decided">D11</a><a class="qref" href="#decided">D3</a><a class="qref" href="#q-srvdefault">Q20</a></h3><p><b>New:</b> the Summaries section. "Fill in for" sets the base URL and hides the key field for local servers. Test connection sends a short prompt and reports the time, or the error (S18, S19). The privacy note names the host the transcripts go to, in plain words, and every user sees it. The context window sets how many parts a long transcript is split into. Templates have their own section, Summary templates (W14). Each admin's own Detect-or-fixed choice (W16) sits at the top of this page. Save is the screen's one signal button.</p></div>
       </div>
 
       <!-- W13 non-admin -->
       <div class="web-wrap">
         <div class="browser">
           <div class="bchrome"><span class="dots"><i></i><i></i><i></i></span><span class="url">scribe.example.com/settings/summaries</span></div>
-          <div class="app short" style="height:320px">
+          <div class="app short" style="height:440px">
             <div class="wh"><div class="in"><img class="lt" src="../brand/logo/lockup-light.svg" alt="ScribeWorks"><img class="dk" src="../brand/logo/lockup-dark.svg" alt="ScribeWorks"><nav><span>Recordings</span><span class="on">Settings</span></nav><span class="who"><span class="av">S</span>Sam</span></div></div>
             <div class="wm"><div class="in">
               <div class="sgrid">
-                <div class="snav"><span>Phones</span><span class="on">Summaries</span></div>
+                <div class="snav"><span>Phones</span><span class="on">Summaries</span><span>Summary templates</span></div>
                 <div style="display:grid; gap:12px; min-width:0">
                   <div class="spanel">
                     <h3>Your summaries</h3>
-                    <div>
-                      <div class="frow"><span class="fl">Default template</span><span><span class="tsel">Interview <svg class="i s"><use href="#i-down"/></svg></span></span><span class="fh">Used for your new recordings. You can change it on any recording. The server's default is Meeting.</span></div>
+                    <div style="display:grid; gap:8px">
+                      <div class="rcard"><span class="rd"></span><b>Detect the type</b><div class="sub"><span>Reads the start of each recording and picks a template.</span></div></div>
+                      <div class="rcard on"><span class="rd"></span><b style="display:flex; gap:8px; align-items:center">Always use <span class="tsel">Interview <svg class="i s"><use href="#i-down"/></svg></span></b><div class="sub"><span>Every new recording gets this template. The server's default is Detect.</span></div></div>
                     </div>
                   </div>
                   <div class="privacy">
@@ -1053,7 +1086,157 @@ Link: https://scribe.example.com/recordings/0193a7c2</pre>
             </div></div>
           </div>
         </div>
-        <div class="cap" style="max-width:900px"><h3>SCR-3 · W13 · Settings › Summaries, for everyone else <a class="qref" href="#q-default">Q5</a><a class="qref" href="#q-send">Q10</a></h3><p>Sam isn't an admin. Sam picks a personal default template and sees, in plain words, where transcripts go and who decided. No endpoint, key or model fields. Picking a provider for yourself is SCR-6.</p></div>
+        <div class="cap" style="max-width:900px"><h3>SCR-3 · W13 · Settings › Summaries, for everyone else <a class="qref" href="#decided">D6</a><a class="qref" href="#decided">D11</a></h3><p>Sam isn't an admin and only records candidate interviews, so Sam chose "Always use Interview" instead of Detect (W16 shows the Detect side). Sam also sees, in plain words, where transcripts go and who decided. No endpoint, key or model fields. Picking a provider for yourself is SCR-6.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ TEMPLATES + DETECT ============ -->
+  <section id="templates">
+    <div class="sec-hd">
+      <h2>Managing templates, and Detect</h2>
+      <p class="muted">Templates are managed in SCR-3 (D5). There are two kinds. <b>Server templates</b> are the built-in ones plus any an admin adds; admins edit them and everyone can use them. <b>Your templates</b> are personal; anyone can make them, usually by duplicating a server template. Each person's default is either a fixed template or <b>Detect</b>, which reads the start of a recording, picks the template that fits, and then summarises in a fresh context window.</p>
+    </div>
+
+    <div class="app stage" style="display:grid; gap:8px; margin-bottom:34px">
+      <b style="color:var(--ink); font-size:14px">How Detect works: two stages</b>
+      <div class="flow">
+        <div class="fb"><b>Transcript</b><span>Customer call, onboarding feedback</span><span class="mono">36:09 · 5,118 words</span></div>
+        <span class="ar">→</span>
+        <div class="fb hl"><span class="stg">Stage 1 · Detect</span><b>Read the start, pick a type</b><span>Reads the first 10% (here 00:00–03:37). Gets the "when to use it" text of each template that's in Detect. Returns a template and how sure it is.</span><span class="mono" style="color:var(--ink-dim)">→ Customer call · 86%</span></div>
+        <span class="ar">→</span>
+        <div class="fb"><b>Sure enough?</b><span>60% or more: use it.</span><span>Below 60%: use General, and mark the summary "Not sure" with the top two as one-click choices (S22).</span></div>
+        <span class="ar">→</span>
+        <div class="fb hl"><span class="stg">Stage 2 · Summarise</span><b>Fresh context window</b><span>The chosen template's sections and instructions over the whole transcript, split into parts as before. Nothing from stage 1 is carried over except the choice.</span></div>
+        <span class="ar">→</span>
+        <div class="fb"><b>Summary</b><span>"Customer call · detected". The side panel logs the type, how sure, the runner-up and the sample read.</span></div>
+      </div>
+      <p class="sm" style="color:var(--ink-muted)">People with a fixed template skip stage 1. Stage 1 is one short request on the same endpoint and model (D1). Using a different model for detection is SCR-6. The 60% line and the sample size are placeholders (Q13, Q15).</p>
+    </div>
+
+    <div class="webs">
+      <!-- W14 template list -->
+      <div class="web-wrap">
+        <div class="browser">
+          <div class="bchrome"><span class="dots"><i></i><i></i><i></i></span><span class="url">scribe.example.com/settings/summary-templates</span></div>
+          <div class="app" style="height:900px">
+            <div class="wh"><div class="in"><img class="lt" src="../brand/logo/lockup-light.svg" alt="ScribeWorks"><img class="dk" src="../brand/logo/lockup-dark.svg" alt="ScribeWorks"><nav><span>Recordings</span><span class="on">Settings</span></nav><span class="who"><span class="av">J</span>Joel</span></div></div>
+            <div class="wm"><div class="in">
+              <div class="sgrid">
+                <div class="snav"><span>Phones</span><span>People</span><span>Storage</span><span>Summaries</span><span class="on">Summary templates</span></div>
+                <div style="display:grid; gap:12px; min-width:0">
+                  <div class="spanel">
+                    <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap"><h3>Server templates</h3><span class="lockf"><svg class="i s"><use href="#i-lock"/></svg>Admins edit these. Everyone can use them.</span><span class="grow" style="flex:1"></span><span class="btn btn-g btn-sm"><svg class="i s"><use href="#i-plus"/></svg>New server template</span></div>
+                    <div class="tbl"><table>
+                      <thead><tr><th>Template</th><th>When to use it</th><th>Sections</th><th>In Detect</th><th></th></tr></thead>
+                      <tbody>
+                        <tr><td class="tt">Meeting <span class="pill p-dev">Built-in</span></td><td class="wrap">Several people discussing work: syncs, planning, project calls</td><td class="wrap">Overview · Key points · Decisions · Action items</td><td>Yes</td><td><span class="acts-l"><span class="lnk">Edit</span><span class="lnk">Duplicate</span></span></td></tr>
+                        <tr><td class="tt">Interview <span class="pill p-dev">Built-in</span> <span class="pill p-wait">Changed</span></td><td class="wrap">One side asks questions, the other answers: hiring, research, podcasts</td><td class="wrap">Overview · Topics · Notable answers · Follow-ups</td><td>Yes</td><td><span class="acts-l"><span class="lnk">Edit</span><span class="lnk">Duplicate</span><span class="lnk">Reset to built-in</span></span></td></tr>
+                        <tr><td class="tt">Lecture <span class="pill p-dev">Built-in</span></td><td class="wrap">One person teaching or presenting, with few interruptions</td><td class="wrap">Overview · Main ideas · Terms · Questions to review</td><td>Yes</td><td><span class="acts-l"><span class="lnk">Edit</span><span class="lnk">Duplicate</span></span></td></tr>
+                        <tr><td class="tt">1:1 <span class="pill p-dev">Built-in</span></td><td class="wrap">Two people: a manager and a report, coaching, mentoring</td><td class="wrap">Overview · Topics · Decisions · Action items · Next time</td><td>Yes</td><td><span class="acts-l"><span class="lnk">Edit</span><span class="lnk">Duplicate</span></span></td></tr>
+                        <tr><td class="tt">Voice note <span class="pill p-dev">Built-in</span></td><td class="wrap">One person talking to themselves: ideas, reminders, dictation</td><td class="wrap">Summary · To-dos</td><td>Yes</td><td><span class="acts-l"><span class="lnk">Edit</span><span class="lnk">Duplicate</span></span></td></tr>
+                        <tr><td class="tt">General <span class="pill p-dev">Built-in</span></td><td class="wrap">When nothing else fits</td><td class="wrap">Overview · Key points · Action items</td><td>Fallback</td><td><span class="acts-l"><span class="lnk">Edit</span><span class="lnk">Duplicate</span></span></td></tr>
+                        <tr><td class="tt">Customer call <span class="pill p-dev">Server</span></td><td class="wrap">Calls with a customer about their account, feedback or a problem</td><td class="wrap">Overview · Their problems · What we promised · Follow-ups</td><td>Yes</td><td><span class="acts-l"><span class="lnk">Edit</span><span class="lnk">Duplicate</span><span class="dz">Delete</span></span></td></tr>
+                      </tbody>
+                    </table></div>
+                  </div>
+                  <div class="spanel">
+                    <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap"><h3>Your templates</h3><span class="lockf"><svg class="i s"><use href="#i-lock"/></svg>Only you see these.</span><span class="grow" style="flex:1"></span><span class="btn btn-g btn-sm"><svg class="i s"><use href="#i-plus"/></svg>New template</span></div>
+                    <div class="tbl"><table>
+                      <thead><tr><th>Template</th><th>When to use it</th><th>Sections</th><th>In Detect</th><th></th></tr></thead>
+                      <tbody>
+                        <tr><td class="tt">Candidate debrief <span class="det">from Interview</span></td><td class="wrap">My own notes straight after a candidate interview</td><td class="wrap">Verdict · Strengths · Concerns · Next steps</td><td>Yes</td><td><span class="acts-l"><span class="lnk">Edit</span><span class="lnk">Duplicate</span><span class="dz">Delete</span></span></td></tr>
+                        <tr><td class="tt">CS lecture notes <span class="det">from Lecture</span></td><td class="wrap">Distributed systems lectures</td><td class="wrap">Main ideas · Terms · Likely exam questions</td><td>No</td><td><span class="acts-l"><span class="lnk">Edit</span><span class="lnk">Duplicate</span><span class="dz">Delete</span></span></td></tr>
+                      </tbody>
+                    </table></div>
+                  </div>
+                  <p class="sm" style="color:var(--ink-faint)">Deleting a template doesn't change summaries already made with it. They keep their text and their template's name.</p>
+                </div>
+              </div>
+            </div></div>
+          </div>
+        </div>
+        <div class="cap" style="max-width:900px"><h3>SCR-3 · W14 · Settings › Summary templates <a class="qref" href="#decided">D5</a><a class="qref" href="#q-who">Q12</a><a class="qref" href="#q-builtins">Q16</a><a class="qref" href="#q-editbuiltin">Q17</a></h3><p><b>New:</b> a Settings section for templates, seen here by an admin. Server templates: the six built-ins (Voice note and General are new, so Detect has somewhere to land) and Customer call, which Joel added. An admin's change to a built-in is marked "Changed" and can be reset. Your templates: personal ones, here two copies Joel made. "In Detect" says whether Detect may choose it; General is the fallback. Sam (not an admin) sees the same page, but server templates only offer View and Duplicate, and Duplicate makes a personal copy.</p></div>
+      </div>
+
+      <!-- W15 editor -->
+      <div class="web-wrap">
+        <div class="browser">
+          <div class="bchrome"><span class="dots"><i></i><i></i><i></i></span><span class="url">scribe.example.com/settings/summary-templates/customer-call</span></div>
+          <div class="app" style="height:895px">
+            <div class="wh"><div class="in"><img class="lt" src="../brand/logo/lockup-light.svg" alt="ScribeWorks"><img class="dk" src="../brand/logo/lockup-dark.svg" alt="ScribeWorks"><nav><span>Recordings</span><span class="on">Settings</span></nav><span class="who"><span class="av">J</span>Joel</span></div></div>
+            <div class="wm"><div class="in">
+              <div class="crumb"><span class="lnk">Summary templates</span><svg class="i s"><use href="#i-chev"/></svg><span>Customer call</span></div>
+              <div class="ted">
+                <div class="spanel" style="gap:14px">
+                  <div class="fsec"><span class="fl">Name</span><span class="field">Customer call</span></div>
+                  <div class="fsec"><span class="fl">Who can use it</span><span><span class="wseg sm"><span class="on">Everyone on this server</span><span>Just me</span></span></span><span class="fh">Only admins can make server templates. For everyone else this is always "Just me".</span></div>
+                  <div class="fsec"><span class="fl">When to use it</span><div class="tarea">Calls with a customer about their account, feedback or a problem. Usually one or two of us and one or two of them.</div>
+                    <span class="fh">Detect reads this to choose a template. Write it the way you'd explain it to a colleague.</span>
+                    <span style="display:flex; gap:10px; align-items:center; font-size:13px; color:var(--ink-dim)"><span class="tog on"></span>Detect may choose this template</span></div>
+                  <div class="fsec"><span class="fl">Sections</span>
+                    <div class="secl">
+                      <div class="secr"><span class="hd">⋮⋮</span><span class="field">Overview</span><span class="field">Two or three sentences: who called and why.</span><svg class="i s"><use href="#i-x"/></svg></div>
+                      <div class="secr"><span class="hd">⋮⋮</span><span class="field">Their problems</span><span class="field">Each problem in their words, with a time.</span><svg class="i s"><use href="#i-x"/></svg></div>
+                      <div class="secr"><span class="hd">⋮⋮</span><span class="field">What we promised</span><span class="field">Anything we said we'd do, with who and by when.</span><svg class="i s"><use href="#i-x"/></svg></div>
+                      <div class="secr"><span class="hd">⋮⋮</span><span class="field">Follow-ups</span><span class="field">Action items, with an owner when someone was named.</span><svg class="i s"><use href="#i-x"/></svg></div>
+                    </div>
+                    <span class="lnk" style="font-size:13px">+ Add section</span>
+                    <span class="fh">Each section becomes a ## heading with times, so Copy, Edit and time links work for every template.</span></div>
+                  <div class="fsec"><span class="fl">Instructions</span><div class="tarea">You're summarising a call between our team and a customer. Keep the customer's own words where they matter. Don't guess at numbers or dates that weren't said.</div>
+                    <span class="fh">Sent with every part of the transcript. ScribeWorks adds the output format, the times and the language.</span></div>
+                  <div style="display:flex; gap:8px; align-items:center"><span class="btn btn-p">Save</span><span class="btn btn-g">Cancel</span><span class="grow" style="flex:1"></span><span class="btn btn-d btn-sm">Delete template</span></div>
+                </div>
+                <div class="spanel">
+                  <h3>Try it</h3>
+                  <p>Run this template on one of your recordings before saving. Nothing is saved to the recording.</p>
+                  <span class="tsel" style="justify-self:start">Customer call, onboarding feedback <svg class="i s"><use href="#i-down"/></svg></span>
+                  <span class="btn btn-g btn-sm" style="justify-self:start"><svg class="i s"><use href="#i-redo"/></svg>Try on this recording</span>
+                  <div class="ssec" style="border-top:1px solid var(--edge); padding-top:10px"><h4>Their problems</h4>
+                    <ul class="pts"><li><span>The setup email went to spam, so they never got the server address.</span><a class="at">03:41</a></li><li><span>The QR code didn't open the app on their Android phone.</span><a class="at">09:12</a></li></ul></div>
+                  <div class="ssec"><h4>What we promised</h4>
+                    <ul class="pts"><li><span>Send the address by text today.</span><a class="at">12:30</a></li></ul></div>
+                  <div class="ghosty"><i style="width:90%"></i><i style="width:70%"></i></div>
+                  <span class="sm" style="color:var(--ink-faint)">Took 6.2 s · 2 parts</span>
+                </div>
+              </div>
+            </div></div>
+          </div>
+        </div>
+        <div class="cap" style="max-width:900px"><h3>SCR-3 · W15 · Editing a template <a class="qref" href="#q-format">Q19</a><a class="qref" href="#q-detcustom">Q14</a><a class="qref" href="#q-tplchange">Q18</a></h3><p><b>New:</b> one editor for every template. Name, who can use it, "when to use it" (the text Detect reads), whether Detect may choose it, the sections (each with a one-line instruction, drag to reorder) and free instructions. ScribeWorks adds the format, times and language, so every template keeps working with Copy, Edit and time links. Try it runs the template once on a recording you pick. A built-in opens in the same editor for admins, with "Reset to built-in" where Delete is. Save is the one signal button.</p></div>
+      </div>
+
+      <!-- W16 personal setting -->
+      <div class="web-wrap">
+        <div class="browser">
+          <div class="bchrome"><span class="dots"><i></i><i></i><i></i></span><span class="url">scribe.example.com/settings/summaries</span></div>
+          <div class="app short" style="height:460px">
+            <div class="wh"><div class="in"><img class="lt" src="../brand/logo/lockup-light.svg" alt="ScribeWorks"><img class="dk" src="../brand/logo/lockup-dark.svg" alt="ScribeWorks"><nav><span>Recordings</span><span class="on">Settings</span></nav><span class="who"><span class="av">J</span>Joel</span></div></div>
+            <div class="wm"><div class="in">
+              <div class="sgrid">
+                <div class="snav"><span>Phones</span><span>People</span><span>Storage</span><span class="on">Summaries</span><span>Summary templates</span></div>
+                <div style="display:grid; gap:12px; min-width:0">
+                  <div class="spanel">
+                    <h3>Your summaries</h3>
+                    <p>Which template your new recordings get. You can change it on any recording afterwards, and changing this doesn't redo old summaries.</p>
+                    <div style="display:grid; gap:8px">
+                      <div class="rcard on"><span class="rd"></span><b>Detect the type</b>
+                        <div class="sub">
+                          <span>Reads the first 10% of each transcript (at least 3, at most 10 minutes) and picks the template that fits best. One extra short request per recording. <a class="qref" href="#q-sample">Q13</a></span>
+                          <span>Chooses from your templates and the server's that are in Detect:</span>
+                          <span class="cks"><span class="ck on"><i>✓</i>Meeting</span><span class="ck on"><i>✓</i>Interview</span><span class="ck on"><i>✓</i>Lecture</span><span class="ck on"><i>✓</i>1:1</span><span class="ck on"><i>✓</i>Voice note</span><span class="ck on"><i>✓</i>Customer call</span><span class="ck on"><i>✓</i>Candidate debrief</span><span class="ck off"><i></i>CS lecture notes</span></span>
+                          <span>When it's under 60% sure, it uses General and says "Not sure" on the recording. <a class="qref" href="#q-conf">Q15</a></span>
+                        </div></div>
+                      <div class="rcard"><span class="rd"></span><b style="display:flex; gap:8px; align-items:center">Always use <span class="tsel">Meeting <svg class="i s"><use href="#i-down"/></svg></span></b>
+                        <div class="sub"><span>Every new recording gets this template, with no detection step. Good if you only record one kind of thing.</span></div></div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div></div>
+          </div>
+        </div>
+        <div class="cap" style="max-width:900px"><h3>SCR-3 · W16 · Your default: a fixed template or Detect <a class="qref" href="#decided">D6</a><a class="qref" href="#q-sample">Q13</a><a class="qref" href="#q-conf">Q15</a><a class="qref" href="#q-srvdefault">Q20</a></h3><p><b>New:</b> each person picks Detect or "Always use" a template. Joel records all sorts, so he uses Detect, and he has left his CS lecture notes out of it. Sam only records interviews, so W13 shows "Always use Interview". For admins this panel sits at the top of W12. People who haven't chosen get the server's default (Q20).</p></div>
       </div>
     </div>
   </section>
@@ -1062,7 +1245,7 @@ Link: https://scribe.example.com/recordings/0193a7c2</pre>
   <section id="states">
     <div class="sec-hd">
       <h2>States</h2>
-      <p class="muted">How a long transcript is summarised, and every state the Summary card can be in. The same words appear on the phone (P11) and in the list's Summary column (W11). Every state is written in words, never shown by colour alone.</p>
+      <p class="muted">How a long transcript is summarised, and every state the Summary card can be in, including the two Detect states (S21, S22). The same words appear on the phone (P11) and in the list's Summary column (W11). Every state is written in words, never shown by colour alone.</p>
     </div>
     <div class="app stage" style="display:grid; gap:18px">
       <div style="display:grid; gap:8px">
@@ -1132,125 +1315,139 @@ Link: https://scribe.example.com/recordings/0193a7c2</pre>
           <div class="warn"><svg class="i s"><use href="#i-alert"/></svg><b>The server has no model called llama3.1:8b</b><span></span><span>Ollama at localhost:11434 has qwen2.5:7b, mistral:7b and gemma2:9b. Pick one, or run <span class="mono">ollama pull llama3.1:8b</span>.</span></div>
           <span>The model list comes from the endpoint, so the message can say what's there.</span></div>
 
-        <div class="sst"><b>S20 · Set by the server's environment <a class="qref" href="#q-env">Q11</a></b>
+        <div class="sst"><b>S20 · Set by the server's environment <a class="qref" href="#decided">D12</a></b>
           <div class="sbox">
             <div class="frow" style="border:0; padding:0"><span class="fl">Base URL</span><span class="field" style="opacity:.7">http://ollama.lan:11434/v1<span class="tail"><svg class="i s"><use href="#i-lock"/></svg></span></span><span class="fh">Set by <span class="mono">SCRIBEWORKS_LLM_BASE_URL</span>. Change it there and restart.</span></div></div>
-          <span>Only if Q11 goes the recommended way: environment variables win and lock the field.</span></div>
+          <span>D12: environment variables win and lock the field.</span></div>
+
+        <div class="sst"><b>S21 · Detecting the type <a class="qref" href="#decided">D6</a></b>
+          <div class="sbox"><div class="acts"><span class="pill p-run">Detecting the type</span><span class="msg" style="color:var(--ink-faint); font-size:12.5px">Reading 00:00–03:12, the first 10%</span></div>
+            <div class="ghosty"><i style="width:92%"></i><i style="width:80%"></i><i style="width:60%"></i></div></div>
+          <span>Stage 1 takes a few seconds. Then the card moves to "Summarising" (S10) and names the template it chose.</span></div>
+
+        <div class="sst"><b>S22 · Detect wasn't sure <a class="qref" href="#q-conf">Q15</a></b>
+          <div class="sbox"><div class="acts"><span class="pill p-wait">Not sure · used General</span></div>
+            <p class="msg">It looked like a Meeting (48%) or a 1:1 (41%), so this summary uses General.</p>
+            <div class="acts"><span class="btn btn-g btn-sm">Use Meeting</span><span class="btn btn-g btn-sm">Use 1:1</span><span class="lnk" style="font-size:12.5px">Another template</span></div></div>
+          <span>Shown above the General summary. Each button makes a new version (D4).</span></div>
       </div>
     </div>
   </section>
 
   <!-- ============ QUESTIONS ============ -->
   <section id="questions">
+    <div class="sec-hd" id="decided">
+      <h2>Decided 5 Dec 2026</h2>
+      <p class="muted">Joel answered Q1–Q11 on 5 Dec 2026, all with the recommendation. They are now SCR-3 D2–D12. Q4's "later" for custom templates was changed by his note: templates are managed in SCR-3, with Detect as a per-person option. D1 (one OpenAI-compatible endpoint per server) was settled before.</p>
+    </div>
+    <div class="card" style="padding:0; overflow:hidden; margin-bottom:34px">
+      <table class="dtab" style="width:100%; border-collapse:collapse; font-size:13.5px">
+        <thead><tr><th>#</th><th>Question</th><th>Answer</th></tr></thead>
+        <tbody>
+        <tr><td style="white-space:nowrap"><b>D1</b></td><td style="white-space:nowrap">The model</td><td>One OpenAI-compatible endpoint per server: base URL, key, model. Works with OpenRouter, OpenAI, Ollama and llama.cpp. Choosing providers per person or per task is SCR-6.</td></tr>
+        <tr><td style="white-space:nowrap"><b>D2</b></td><td style="white-space:nowrap">Summary layout on the web (Q1)</td><td>Above the transcript, and it can be folded away (W6).</td></tr>
+        <tr><td style="white-space:nowrap"><b>D3</b></td><td style="white-space:nowrap">When a summary is made (Q2)</td><td>Automatically after upload, with a server switch to turn it off (W12).</td></tr>
+        <tr><td style="white-space:nowrap"><b>D4</b></td><td style="white-space:nowrap">Regenerate and hand edits (Q3)</td><td>Makes a new version. Earlier ones stay in History and can be restored (W9, W10).</td></tr>
+        <tr><td style="white-space:nowrap"><b>D5</b></td><td style="white-space:nowrap">Templates (Q4)</td><td><b>Managed in SCR-3:</b> built-in and admin-made server templates, plus personal templates for everyone (W14, W15). <i>Changed from the recommendation ("later") by Joel's note.</i></td></tr>
+        <tr><td style="white-space:nowrap"><b>D6</b></td><td style="white-space:nowrap">Default template (Q5)</td><td>Each person's own, falling back to the server's. <i>Extended by Joel's note:</i> a person's default is either a fixed template or Detect, a two-stage mode that picks the template from the start of the recording (W16).</td></tr>
+        <tr><td style="white-space:nowrap"><b>D7</b></td><td style="white-space:nowrap">Summary on the phone (Q6)</td><td>Read, copy and share. Edit and regenerate on the web (P10–P12).</td></tr>
+        <tr><td style="white-space:nowrap"><b>D8</b></td><td style="white-space:nowrap">Editing and action items (Q7)</td><td>One Markdown text box. Action items are plain text with an owner (W7).</td></tr>
+        <tr><td style="white-space:nowrap"><b>D9</b></td><td style="white-space:nowrap">Summary language (Q8)</td><td>The same language as the transcript.</td></tr>
+        <tr><td style="white-space:nowrap"><b>D10</b></td><td style="white-space:nowrap">Time links (Q9)</td><td>Every point, decision and action item links to the moment it came from.</td></tr>
+        <tr><td style="white-space:nowrap"><b>D11</b></td><td style="white-space:nowrap">What is sent to the model (Q10)</td><td>The transcript text with its segment times, and the title. Never audio.</td></tr>
+        <tr><td style="white-space:nowrap"><b>D12</b></td><td style="white-space:nowrap">Where the endpoint is set (Q11)</td><td>In Settings by an admin. Environment variables, if set, win and lock the fields (S20).</td></tr>
+        </tbody>
+      </table>
+    </div>
+
     <div class="sec-hd">
       <h2>Open questions</h2>
-      <p class="muted">Each question is preselected with my recommendation. Change any you disagree with and add notes, then queue each answer, or use "Queue all". The answers become decisions on SCR-3. Already settled, so not asked: one OpenAI-compatible endpoint per server (D1), and providers per person or per task are SCR-6.</p>
+      <p class="muted">New questions about managing templates and Detect. Each is preselected with my recommendation. Change any you disagree with and add notes, then queue each answer, or use "Queue all". The answers become decisions on SCR-3.</p>
     </div>
     <div class="qs">
 
-      <form class="q card" id="q-layout" data-lavish-question="Q1 layout">
-        <h3>Q1 · Where does the summary go on the web recording page?</h3>
-        <label class="opt"><input type="radio" name="a" value="Stacked above the transcript, collapsible" checked><span>Above the transcript, and it can be folded away<span class="rec">recommended</span></span><small>As in W6. Read the gist, then the detail. Folding is remembered per person.</small></label>
-        <label class="opt"><input type="radio" name="a" value="Tabs: Summary | Transcript"><span>Tabs: Summary and Transcript</span><small>Less scrolling, but you can't see both, and every time link switches tabs.</small></label>
-        <label class="opt"><input type="radio" name="a" value="In the side panel"><span>In the side panel</span><small>The transcript doesn't move, but 290 px is too narrow for action items with owners.</small></label>
+      <form class="q card" id="q-who" data-lavish-question="Q12 who edits templates">
+        <h3>Q12 · Who can make and edit templates?</h3>
+        <label class="opt"><input type="radio" name="a" value="Admins edit server templates; everyone can make their own" checked><span>Admins edit server templates. Everyone can make their own<span class="rec">recommended</span></span><small>As in W14. Anyone else duplicates a server template to change it.</small></label>
+        <label class="opt"><input type="radio" name="a" value="Admins only"><span>Admins only</span><small>One shared set, simplest to support. Nobody else can tailor them.</small></label>
+        <label class="opt"><input type="radio" name="a" value="Everyone can make server templates"><span>Everyone can make server templates</span><small>Easy sharing, but anyone can change what everyone gets.</small></label>
         <textarea name="notes" placeholder="Notes (optional)"></textarea>
         <button type="submit">Queue answer</button><span class="queued" hidden>Queued ✓</span>
       </form>
 
-      <form class="q card" id="q-when" data-lavish-question="Q2 when">
-        <h3>Q2 · When is a summary made?</h3>
-        <label class="opt"><input type="radio" name="a" value="Automatically after upload, with a server switch to turn it off" checked><span>Automatically after upload, with a server switch to turn it off<span class="rec">recommended</span></span><small>Most people want one for every recording. The switch (W12) is for paid endpoints.</small></label>
-        <label class="opt"><input type="radio" name="a" value="Only on demand"><span>Only when someone presses Summarise</span><small>No spend by surprise, and one more click on every recording.</small></label>
-        <label class="opt"><input type="radio" name="a" value="Each person chooses"><span>Each person chooses in their own settings</span><small>Flexible. The admin can't cap spend unless there's a server switch too.</small></label>
+      <form class="q card" id="q-sample" data-lavish-question="Q13 detect sample size">
+        <h3>Q13 · How much of the transcript does Detect read?</h3>
+        <label class="opt"><input type="radio" name="a" value="First 10%, at least 3 and at most 10 minutes; all of it if shorter" checked><span>The first 10%, at least 3 and at most 10 minutes. All of it if it's shorter<span class="rec">recommended</span></span><small>10% of a 2-hour lecture is 12 minutes, a lot for a small model. 10% of a 5-minute note is 30 seconds, too little to judge.</small></label>
+        <label class="opt"><input type="radio" name="a" value="Exactly the first 10%"><span>Exactly the first 10%</span><small>Simple rule. Fails at both ends.</small></label>
+        <label class="opt"><input type="radio" name="a" value="A fixed first 5 minutes"><span>A fixed first 5 minutes</span><small>Predictable cost. Misses meetings that start with ten minutes of small talk.</small></label>
         <textarea name="notes" placeholder="Notes (optional)"></textarea>
         <button type="submit">Queue answer</button><span class="queued" hidden>Queued ✓</span>
       </form>
 
-      <form class="q card" id="q-regen" data-lavish-question="Q3 regenerate">
-        <h3>Q3 · What does Regenerate do to hand edits?</h3>
-        <label class="opt"><input type="radio" name="a" value="New version; earlier ones kept in History and restorable" checked><span>Makes a new version. Earlier ones stay in History and can be restored<span class="rec">recommended</span></span><small>As in W9 and W10. Nothing is lost, and versions are a few KB of text.</small></label>
-        <label class="opt"><input type="radio" name="a" value="Overwrite after a warning"><span>Overwrites after a warning</span><small>Simplest. Hand edits are gone once you confirm.</small></label>
-        <label class="opt"><input type="radio" name="a" value="Blocked while there are hand edits"><span>Regenerate is off while there are hand edits</span><small>Safe, but you have to throw your edits away to try another template.</small></label>
+      <form class="q card" id="q-detcustom" data-lavish-question="Q14 detect custom templates">
+        <h3>Q14 · Can Detect choose custom templates?</h3>
+        <label class="opt"><input type="radio" name="a" value="Yes: any template the person can use that's in Detect, judged on its when-to-use-it text" checked><span>Yes: any template you can use that's in Detect, judged on its "when to use it"<span class="rec">recommended</span></span><small>That's what lets Customer call or Candidate debrief be picked without anyone choosing.</small></label>
+        <label class="opt"><input type="radio" name="a" value="Built-ins only"><span>Built-ins only</span><small>Predictable and easy to test. Custom templates are picked by hand.</small></label>
+        <label class="opt"><input type="radio" name="a" value="Built-ins and server templates, not personal ones"><span>Built-ins and server templates, not personal ones</span><small>Admins control what Detect can pick.</small></label>
         <textarea name="notes" placeholder="Notes (optional)"></textarea>
         <button type="submit">Queue answer</button><span class="queued" hidden>Queued ✓</span>
       </form>
 
-      <form class="q card" id="q-tpl" data-lavish-question="Q4 custom templates">
-        <h3>Q4 · Custom templates: in this feature or later?</h3>
-        <label class="opt"><input type="radio" name="a" value="Later; four built-ins now, instructions viewable" checked><span>Later. The four built-in ones now, with their instructions viewable<span class="rec">recommended</span></span><small>Ships sooner. Tune the four on real recordings first, then decide what custom templates need.</small></label>
-        <label class="opt"><input type="radio" name="a" value="Admins can add templates now"><span>Admins can add templates now</span><small>Name, sections and instructions, shared by everyone on the server.</small></label>
-        <label class="opt"><input type="radio" name="a" value="Everyone can add their own now"><span>Everyone can add their own now</span><small>Most flexible. More screens, and a prompt editor that needs testing.</small></label>
+      <form class="q card" id="q-conf" data-lavish-question="Q15 low confidence">
+        <h3>Q15 · What happens when Detect isn't sure?</h3>
+        <label class="opt"><input type="radio" name="a" value="Below 60%: use General, mark Not sure, offer the top two" checked><span>Below 60%: summarise with General, mark it "Not sure", and offer the top two<span class="rec">recommended</span></span><small>As in S22. You always get a summary, and one click fixes it.</small></label>
+        <label class="opt"><input type="radio" name="a" value="Use the person's own fallback template"><span>Use a fallback template each person picks</span><small>One more setting in W16.</small></label>
+        <label class="opt"><input type="radio" name="a" value="Don't summarise; ask the person to pick"><span>Don't summarise. Ask the person to pick</span><small>No wasted run, but the summary waits for you.</small></label>
         <textarea name="notes" placeholder="Notes (optional)"></textarea>
         <button type="submit">Queue answer</button><span class="queued" hidden>Queued ✓</span>
       </form>
 
-      <form class="q card" id="q-default" data-lavish-question="Q5 default template">
-        <h3>Q5 · Whose default template is it?</h3>
-        <label class="opt"><input type="radio" name="a" value="Per person, falling back to the server default" checked><span>Each person's, falling back to the server's (Meeting)<span class="rec">recommended</span></span><small>As in W12 and W13. A recruiter defaults to Interview, a student to Lecture.</small></label>
-        <label class="opt"><input type="radio" name="a" value="One server default"><span>One default for the server</span><small>One setting fewer. Fine for one person or one team.</small></label>
-        <label class="opt"><input type="radio" name="a" value="Model picks from the transcript"><span>The model picks a template from the transcript</span><small>No setting at all. An extra request per recording, and a wrong guess is confusing.</small></label>
+      <form class="q card" id="q-builtins" data-lavish-question="Q16 built-in templates">
+        <h3>Q16 · Are Voice note and General built-in templates?</h3>
+        <label class="opt"><input type="radio" name="a" value="Yes: six built-ins" checked><span>Yes: six built-ins (Meeting, Interview, Lecture, 1:1, Voice note, General)<span class="rec">recommended</span></span><small>Detect needs somewhere to put voice notes and anything that fits nothing.</small></label>
+        <label class="opt"><input type="radio" name="a" value="Add General only"><span>Add General only</span><small>Voice notes get General.</small></label>
+        <label class="opt"><input type="radio" name="a" value="Keep the four; none-fits uses the fixed default"><span>Keep the four. "None fits" uses Meeting</span><small>Fewer templates, and voice notes summarised as meetings.</small></label>
         <textarea name="notes" placeholder="Notes (optional)"></textarea>
         <button type="submit">Queue answer</button><span class="queued" hidden>Queued ✓</span>
       </form>
 
-      <form class="q card" id="q-phone" data-lavish-question="Q6 phone">
-        <h3>Q6 · What can you do with a summary on the phone?</h3>
-        <label class="opt"><input type="radio" name="a" value="Read, copy and share; edit and regenerate on the web" checked><span>Read, copy and share. Edit and regenerate on the web<span class="rec">recommended</span></span><small>As in P10 to P12. The phone stays a capture and reading app.</small></label>
-        <label class="opt"><input type="radio" name="a" value="Full: template, regenerate and edit on the phone"><span>Everything: change the template, regenerate and edit on the phone too</span><small>Same as the web. Editing Markdown on a phone is awkward.</small></label>
-        <label class="opt"><input type="radio" name="a" value="Not on the phone in this feature"><span>Not on the phone in this feature</span><small>Web only for now. The phone needs no changes.</small></label>
+      <form class="q card" id="q-editbuiltin" data-lavish-question="Q17 editing built-ins">
+        <h3>Q17 · Can admins change the built-in templates?</h3>
+        <label class="opt"><input type="radio" name="a" value="Yes, in place, marked Changed, with Reset; upgrades never overwrite a change" checked><span>Yes, in place, marked "Changed", with Reset to built-in. Upgrades never overwrite a change<span class="rec">recommended</span></span><small>Admins tune them for their team. When a new ScribeWorks version improves a built-in, a changed one says "Update available" instead.</small></label>
+        <label class="opt"><input type="radio" name="a" value="No: built-ins are locked; duplicate to change"><span>No. Built-ins are locked; duplicate one to change it</span><small>Simpler upgrades, but near-twin templates in every menu.</small></label>
         <textarea name="notes" placeholder="Notes (optional)"></textarea>
         <button type="submit">Queue answer</button><span class="queued" hidden>Queued ✓</span>
       </form>
 
-      <form class="q card" id="q-edit" data-lavish-question="Q7 editing and action items">
-        <h3>Q7 · How do you edit a summary, and are action items tasks?</h3>
-        <label class="opt"><input type="radio" name="a" value="One Markdown text; action items are plain text with an owner" checked><span>One Markdown text box. Action items are plain text with an owner<span class="rec">recommended</span></span><small>As in W7. Same text as Copy. Tasks belong in the tool you already use.</small></label>
-        <label class="opt"><input type="radio" name="a" value="Markdown, and action items can be ticked off on the page"><span>Markdown, and action items can be ticked off on the page</span><small>Ticking isn't a hand edit. Needs a done state per item that survives regenerating.</small></label>
-        <label class="opt"><input type="radio" name="a" value="A form per section"><span>A form per section (add, remove, reorder, set owner)</span><small>Tidier for people who don't know Markdown. Much more to build.</small></label>
+      <form class="q card" id="q-tplchange" data-lavish-question="Q18 template changes and old summaries">
+        <h3>Q18 · When a template changes, what happens to summaries made with it?</h3>
+        <label class="opt"><input type="radio" name="a" value="Nothing; they say made with an older version, with Regenerate" checked><span>Nothing. They say "made with an older version" next to Regenerate<span class="rec">recommended</span></span><small>No surprise spend, and nobody's summary changes under them.</small></label>
+        <label class="opt"><input type="radio" name="a" value="Offer to regenerate them all, with a count"><span>Offer to regenerate them all, with a count</span><small>"Regenerate 42 summaries?" on Save. Handy when you fix a template.</small></label>
+        <label class="opt"><input type="radio" name="a" value="Regenerate them automatically"><span>Regenerate them automatically</span><small>Always current. It costs money and overwrites what people read.</small></label>
         <textarea name="notes" placeholder="Notes (optional)"></textarea>
         <button type="submit">Queue answer</button><span class="queued" hidden>Queued ✓</span>
       </form>
 
-      <form class="q card" id="q-lang" data-lavish-question="Q8 language">
-        <h3>Q8 · What language is the summary in?</h3>
-        <label class="opt"><input type="radio" name="a" value="Same as the transcript" checked><span>The same language as the transcript<span class="rec">recommended</span></span><small>No setting needed. Small models write best in the language they were given.</small></label>
-        <label class="opt"><input type="radio" name="a" value="A language each person sets"><span>A language each person sets</span><small>Thai meeting, English summary. Small models translate less reliably.</small></label>
-        <label class="opt"><input type="radio" name="a" value="One language for the server"><span>One language for the whole server</span><small>Simple for a team that works in one language.</small></label>
+      <form class="q card" id="q-format" data-lavish-question="Q19 template format">
+        <h3>Q19 · How free is a template's prompt?</h3>
+        <label class="opt"><input type="radio" name="a" value="Sections plus instructions; ScribeWorks adds format, times and language" checked><span>Sections plus instructions. ScribeWorks adds the format, times and language<span class="rec">recommended</span></span><small>As in W15. Copy, Edit, time links and chunking work the same for every template.</small></label>
+        <label class="opt"><input type="radio" name="a" value="One free prompt; output shown as it comes"><span>One free prompt, with the output shown as it comes</span><small>Full control. Sections, time links and combining parts may break.</small></label>
         <textarea name="notes" placeholder="Notes (optional)"></textarea>
         <button type="submit">Queue answer</button><span class="queued" hidden>Queued ✓</span>
       </form>
 
-      <form class="q card" id="q-ts" data-lavish-question="Q9 timestamps">
-        <h3>Q9 · Do points link back to the moment they came from?</h3>
-        <label class="opt"><input type="radio" name="a" value="Yes, every point, decision and action item has a time" checked><span>Yes: every point, decision and action item has a time<span class="rec">recommended</span></span><small>Lets you check the model against what was said. Times that don't match a segment are dropped.</small></label>
-        <label class="opt"><input type="radio" name="a" value="Only action items and decisions"><span>Only decisions and action items</span><small>Fewer times to get wrong.</small></label>
-        <label class="opt"><input type="radio" name="a" value="No timestamps"><span>No times</span><small>A simpler prompt. Small models do a little better without them.</small></label>
+      <form class="q card" id="q-srvdefault" data-lavish-question="Q20 default for new people">
+        <h3>Q20 · What do people get before they choose?</h3>
+        <label class="opt"><input type="radio" name="a" value="Detect" checked><span>Detect<span class="rec">recommended</span></span><small>Works for any kind of recording. Costs one short extra request each. The admin can change it in W12.</small></label>
+        <label class="opt"><input type="radio" name="a" value="Always Meeting"><span>Always Meeting</span><small>Cheapest, and right for a team that only records meetings.</small></label>
+        <label class="opt"><input type="radio" name="a" value="Ask on first sign-in"><span>Ask them on first sign-in</span><small>Everyone chooses, at the cost of one more onboarding step.</small></label>
         <textarea name="notes" placeholder="Notes (optional)"></textarea>
         <button type="submit">Queue answer</button><span class="queued" hidden>Queued ✓</span>
       </form>
 
-      <form class="q card" id="q-send" data-lavish-question="Q10 what is sent">
-        <h3>Q10 · What is sent to the model?</h3>
-        <p class="ctxl">Whatever the answer, Settings says it in plain words (W12, W13).</p>
-        <label class="opt"><input type="radio" name="a" value="Transcript text with segment times, and the title. Never audio." checked><span>The transcript text with its segment times, and the title. Never audio<span class="rec">recommended</span></span><small>Times are needed for Q9. The title helps the model with context.</small></label>
-        <label class="opt"><input type="radio" name="a" value="Transcript text only"><span>The transcript text only</span><small>The least that works. No time links, and titles stay private.</small></label>
-        <label class="opt"><input type="radio" name="a" value="Also audio to models that accept it"><span>Also the audio, to models that accept it</span><small>Better on unclear speech. Far more data leaves the server, and few endpoints take audio.</small></label>
-        <textarea name="notes" placeholder="Notes (optional)"></textarea>
-        <button type="submit">Queue answer</button><span class="queued" hidden>Queued ✓</span>
-      </form>
-
-      <form class="q card" id="q-env" data-lavish-question="Q11 where the endpoint is set">
-        <h3>Q11 · Where is the endpoint set?</h3>
-        <label class="opt"><input type="radio" name="a" value="Settings by an admin; env vars win and lock the fields" checked><span>In Settings by an admin. Environment variables, if set, win and lock the fields<span class="rec">recommended</span></span><small>Easy for a home server, and scriptable for Docker and Kubernetes (S20).</small></label>
-        <label class="opt"><input type="radio" name="a" value="Environment variables only, read-only in Settings"><span>Environment variables only, shown read-only in Settings</span><small>No secret in the database. Changing the model means a restart.</small></label>
-        <label class="opt"><input type="radio" name="a" value="Settings only"><span>Settings only</span><small>One place to look. Harder to deploy from config.</small></label>
-        <textarea name="notes" placeholder="Notes (optional)"></textarea>
-        <button type="submit">Queue answer</button><span class="queued" hidden>Queued ✓</span>
-      </form>
-
-      <form class="q card" id="q-other" data-lavish-question="Q12 other">
-        <h3>Q12 · Anything else for summaries?</h3>
-        <p class="ctxl">For example: suggest a title from the summary for untitled recordings like "Plaud · 28 Nov 14:05" (SCR-2 pointed auto-titles at SCR-3, but SCR-3 doesn't mention them), a fifth built-in template, or a state that's missing.</p>
+      <form class="q card" id="q-other" data-lavish-question="Q21 other">
+        <h3>Q21 · Anything else for summaries?</h3>
+        <p class="ctxl">For example: suggest a title from the summary for untitled recordings like "Plaud · 28 Nov 14:05" (SCR-2 pointed auto-titles at SCR-3, but SCR-3 doesn't mention them), sharing templates between servers, or a state that's missing.</p>
         <textarea name="notes" placeholder="Anything else" style="min-height:90px"></textarea>
         <button type="submit">Queue answer</button><span class="queued" hidden>Queued ✓</span>
       </form>

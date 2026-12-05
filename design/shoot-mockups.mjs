@@ -1,7 +1,8 @@
 // Renders every screen of a mockup page to PNGs next to it, in light and dark, at 2x.
 // Works for any design/<folder>/<name>-mockups.html built on the SCR-2 page's markup:
 // each .ph-wrap / .web-wrap holds a .phone or .browser frame and a .cap h3 title, and
-// the diagram (#model .diag) and the named sections in SECTIONS are shot whole.
+// the diagrams (#model .diag, SCR-3's #templates > .stage) and the named sections in SECTIONS
+// are shot whole.
 // Needs playwright-core and a Chromium binary in CHROME, for example
 // ~/.cache/ms-playwright/chromium_headless_shell-*/chrome-headless-shell-linux64/chrome-headless-shell
 //   CHROME=<path> node design/shoot-mockups.mjs design/scr-3-summaries/scr-3-summaries-mockups.html
@@ -23,8 +24,10 @@ await page.goto(pathToFileURL(file).href, { waitUntil: 'load' });
 for (const theme of ['light', 'dark']) {
   await page.evaluate((t) => document.body.classList.toggle('dark', t === 'dark'), theme);
   const shots = [];
-  const diag = await page.$('#model .diag');
-  if (diag) shots.push(['overview', diag]);
+  for (const [name, sel] of [['overview', '#model .diag'], ['detect', '#templates > .stage']]) {
+    const el = await page.$(sel);
+    if (el) shots.push([name, el]);
+  }
   for (const id of SECTIONS) {
     const el = await page.$(`section#${id}`);
     if (el) shots.push([id, el]);
