@@ -16,8 +16,15 @@ export interface FakeSpeakersApi extends SpeakersApi {
   failWith(method: FakeSpeakersMethod, failure: ApiFailure | null): void;
 }
 
-const talk = ['3:18', '2:05', '1:40', '0:42'];
-const lineCounts = [6, 4, 3, 1];
+const lineMs = 14_000;
+// Which speaker says each of the eight lines; every speaker has two, so the rows below agree with the segments.
+const order = [1, 2, 1, 3, 4, 2, 3, 4];
+
+function clock(ms: number): string {
+  const total = Math.floor(ms / 1000);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${pad(Math.floor(total / 3600))}:${pad(Math.floor(total / 60) % 60)}:${pad(total % 60)}`;
+}
 
 function initialsOf(name: string): string {
   return name
@@ -28,42 +35,47 @@ function initialsOf(name: string): string {
     .join('');
 }
 
-// Four speakers, the third one unnamed; the golden shape of a done recording.
-function initialRows(): SpeakerRow[] {
-  const names: (string | null)[] = ['Mara Okafor', 'Lena Fischer', null, 'Sam Ortiz'];
-  return names.map((name, i) => ({
-    id: `speaker-${i + 1}`,
-    number: i + 1,
-    name,
-    label: name ?? `Speaker ${i + 1}`,
-    initials: name ? initialsOf(name) : String(i + 1),
-    tint: i + 1,
-    isYou: i === 0,
-    talkLabel: talk[i],
-    sharePct: [43, 27, 22, 8][i],
-    lines: lineCounts[i],
-    isShort: false,
-    samples: [
-      { startMs: i * 60_000, endMs: i * 60_000 + 7_000, text: `Sample from speaker ${i + 1}.` },
-    ],
-  }));
-}
-
 function initialSegments(): SpeakerSegment[] {
-  const order = [1, 2, 1, 3, 4, 2, 1, 3];
   return order.map((n, index) => ({
     index,
-    startMs: index * 10_000,
-    endMs: index * 10_000 + 9_000,
-    timeLabel: `00:00:${String(index * 10).padStart(2, '0')}`,
+    startMs: index * lineMs,
+    endMs: (index + 1) * lineMs,
+    timeLabel: clock(index * lineMs),
     text: `Line ${index + 1}.`,
     speakerId: `speaker-${n}`,
   }));
 }
 
+// Four speakers, the third one unnamed; the golden shape of a done recording. Talk, share, lines and samples are
+// worked out from the segments.
+function initialRows(segments: SpeakerSegment[]): SpeakerRow[] {
+  const names: (string | null)[] = ['Mara Okafor', 'Lena Fischer', null, 'Sam Ortiz'];
+  const totalMs = segments.reduce((sum, s) => sum + s.endMs - s.startMs, 0);
+  return names.map((name, i) => {
+    const id = `speaker-${i + 1}`;
+    const mine = segments.filter((s) => s.speakerId === id);
+    const talkMs = mine.reduce((sum, s) => sum + s.endMs - s.startMs, 0);
+    const seconds = Math.round(talkMs / 1000);
+    return {
+      id,
+      number: i + 1,
+      name,
+      label: name ?? `Speaker ${i + 1}`,
+      initials: name ? initialsOf(name) : String(i + 1),
+      tint: i + 1,
+      isYou: i === 0,
+      talkLabel: `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`,
+      sharePct: Math.round((talkMs / totalMs) * 100),
+      lines: mine.length,
+      isShort: talkMs < 20_000,
+      samples: mine.slice(0, 1).map((s) => ({ startMs: s.startMs, endMs: s.endMs, text: s.text })),
+    };
+  });
+}
+
 export function createFakeSpeakersApi(): FakeSpeakersApi {
-  const rows = initialRows();
   const segments = initialSegments();
+  const rows = initialRows(segments);
   const failures = new Map<FakeSpeakersMethod, ApiFailure>();
   const known = ['Lena Fischer', 'Mara Okafor', 'Sam Ortiz'];
 
