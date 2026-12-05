@@ -1,4 +1,8 @@
 using Agoda.IoC.Core;
+using Microsoft.EntityFrameworkCore;
+using ScribeWorks.WebApi.Data;
+using ScribeWorks.WebApi.Features.Recordings.Data;
+using ScribeWorks.WebApi.Features.Speakers.Data;
 using ScribeWorks.WebApi.Features.Speakers.Engine;
 
 namespace ScribeWorks.WebApi.Features.Speakers;
@@ -10,13 +14,80 @@ public interface ISpeakerResults
     Task ApplyAsync(Guid recordingId, IReadOnlyList<SpeakerTurn> turns, bool keepFixes);
 }
 
-// S1135 flags the marker as an error; it stays until the real class replaces this one.
-#pragma warning disable S1135
+// Turns a run's turns into Speaker rows and each line's MachineSpeakerId, in one save. Keeping fixes carries names, merges and
+// hand moves over by time overlap; starting over removes the old speakers and clears hand moves. Rows are never deleted.
 [RegisterPerRequest(For = typeof(ISpeakerResults))]
-public class SpeakerResults : ISpeakerResults
+public class SpeakerResults(AppDbContext db, TimeProvider clock) : ISpeakerResults
 {
-    // TODO: write speakers and machine labels from the turns.
-    public Task ApplyAsync(Guid recordingId, IReadOnlyList<SpeakerTurn> turns, bool keepFixes)
-        => throw new NotSupportedException("Saving speakers isn't built yet.");
+    public async Task ApplyAsync(Guid recordingId, IReadOnlyList<SpeakerTurn> turns, bool keepFixes)
+    {
+        var segments = await db.RecordingSegments.Where(s => s.RecordingId == recordingId).OrderBy(s => s.StartMs).ThenBy(s => s.Index).ToListAsync();
+        var speakers = await db.Speakers.Where(s => s.RecordingId == recordingId).ToListAsync();
+        var now = clock.GetUtcNow();
+
+        var clusters = SpeakerAssignment.Assign(segments.Select(s => (s.StartMs, s.EndMs)).ToList(), turns);
+        var used = clusters.Where(c => c != null).Select(c => c!.Value).ToHashSet();
+        var usedTurns = turns.Where(t => used.Contains(t.Cluster)).ToList();
+
+        var alive = speakers.Where(s => s.RemovedAt == null).ToList();
+        var reuse = keepFixes ? Reuse(alive, segments, usedTurns) : new Dictionary<int, Guid>();
+
+        var byCluster = new Dictionary<int, Speaker>();
+        var nextNumber = SpeakerNumbers.Next(speakers);
+        foreach (var cluster in usedTurns.OrderBy(t => t.StartMs).ThenBy(t => t.EndMs).Select(t => t.Cluster).Distinct())
+        {
+            if (reuse.TryGetValue(cluster, out var oldId))
+            {
+                byCluster[cluster] = alive.Single(s => s.Id == oldId);
+                continue;
+            }
+
+            var created = new Speaker { Id = Guid.NewGuid(), RecordingId = recordingId, Number = nextNumber++, CreatedAt = now };
+            db.Speakers.Add(created);
+            byCluster[cluster] = created;
+        }
+
+        if (keepFixes)
+        {
+            RemoveUnmatched(alive, segments, reuse.Values, now);
+        }
+        else
+        {
+            foreach (var speaker in alive)
+            {
+                speaker.RemovedAt = now;
+            }
+        }
+
+        for (var i = 0; i < segments.Count; i++)
+        {
+            segments[i].MachineSpeakerId = clusters[i] is { } cluster ? byCluster[cluster].Id : null;
+            if (!keepFixes)
+            {
+                segments[i].HandSpeakerId = null;
+            }
+        }
+
+        await db.SaveChangesAsync();
+    }
+
+    // Called before the lines are relabelled: an old speaker's talk is where the previous run put it.
+    private static Dictionary<int, Guid> Reuse(List<Speaker> alive, List<RecordingSegment> segments, IReadOnlyList<SpeakerTurn> usedTurns)
+    {
+        var oldTalk = alive.ToDictionary(
+            speaker => speaker.Id,
+            speaker => (IReadOnlyList<(long StartMs, long EndMs)>)segments.Where(s => s.MachineSpeakerId == speaker.Id).Select(s => (s.StartMs, s.EndMs)).ToList());
+        return SpeakerCarryOver.Match(oldTalk, usedTurns).ToDictionary(p => p.Key, p => p.Value);
+    }
+
+    private static void RemoveUnmatched(List<Speaker> alive, List<RecordingSegment> segments, IEnumerable<Guid> matched, DateTimeOffset now)
+    {
+        var byHand = segments.Where(s => s.HandSpeakerId != null).Select(s => s.HandSpeakerId!.Value).ToHashSet();
+        var byMerge = alive.Where(s => s.MergedIntoId != null).Select(s => s.MergedIntoId!.Value).ToHashSet();
+        var gone = SpeakerCarryOver.Unmatched(alive.Select(s => s.Id), matched, byHand, byMerge);
+        foreach (var speaker in alive.Where(s => gone.Contains(s.Id)))
+        {
+            speaker.RemovedAt = now;
+        }
+    }
 }
-#pragma warning restore S1135
