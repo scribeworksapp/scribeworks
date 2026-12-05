@@ -108,7 +108,7 @@ test('Context_OpenNameAndOpenMerge_ShouldMountTheRightDialogWithTheSpeakerId', a
     first.id,
   );
   await expect(component.getByTestId(testIds.mergeDialog)).toHaveCount(0);
-  await component.getByTestId(testIds.placeholderClose).click();
+  await component.getByTestId(testIds.nameDialog).getByRole('button', { name: 'Cancel' }).click();
   await expect(component.getByTestId(testIds.nameDialog)).toHaveCount(0);
 
   await component.getByRole('button', { name: 'Open merge' }).click();
