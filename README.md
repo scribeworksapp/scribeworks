@@ -62,3 +62,5 @@ docker run --rm -v "$PWD":/work -w /work mcr.microsoft.com/playwright:v1.62.0-re
 `docker-publish.yml` pushes `ghcr.io/<owner>/<repo>:latest` and `:<sha>` on every push to `main`. `src/docker-compose.yml` shows how to run it.
 Keep the database on a named volume at `/data`, never on a bind mount to a NAS path.
 Behind a reverse proxy, live updates need WebSocket upgrades, unbuffered `/hubs` responses and the right `SCRIBEWORKS_PUBLIC_URL`; [docs/live-updates.md](docs/live-updates.md) covers the setup.
+
+Webhooks (personal and server, signed deliveries, retries, the delivery log) are covered in [docs/webhooks.md](docs/webhooks.md).
