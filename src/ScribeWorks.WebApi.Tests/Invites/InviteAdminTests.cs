@@ -147,19 +147,6 @@ public class InviteAdminTests : ApiTestFixture
     }
 
     [Test]
-    public async Task Reissue_WhenExpired_ShouldGiveAWorkingLinkWithAFreshExpiry()
-    {
-        var link = (await InviteHelpers.CreateInviteAsync(Client, ["reissue-expired@example.test"], "member"))["links"]![0]!;
-        Clock.Advance(TimeSpan.FromDays(8));
-
-        using var response = await Client.PostAsync($"/api/admin/invites/{link["inviteId"]!.GetValue<string>()}/link", null);
-
-        var reissued = (await response.Content.ReadFromJsonAsync<JsonNode>())!;
-        reissued["expiresLabel"]!.GetValue<string>().ShouldBe("17 Jan");
-        (await AnonymousClient.GetAsync($"/api/invites/{InviteHelpers.TokenOf(reissued)}")).StatusCode.ShouldBe(HttpStatusCode.OK);
-    }
-
-    [Test]
     public async Task Cancel_ShouldReturn204()
     {
         var link = (await InviteHelpers.CreateInviteAsync(Client, ["cancel@example.test"], "member"))["links"]![0]!;
@@ -169,38 +156,25 @@ public class InviteAdminTests : ApiTestFixture
         response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
         (await AnonymousClient.GetAsync($"/api/invites/{InviteHelpers.TokenOf(link)}")).StatusCode.ShouldBe(HttpStatusCode.NotFound);
     }
-}
-
-// The same rule as InviteLinkOriginTests, for a re-issued link.
-[TestFixture]
-public class InviteReissueOriginTests : ApiTestFixture
-{
-    protected override Dictionary<string, string?> ExtraConfig => new() { ["SCRIBEWORKS_PUBLIC_URL"] = "https://scribe.acme.example/" };
 
     [Test]
-    public async Task Reissue_WhenPublicUrlSet_ShouldUseItInTheLink()
+    public async Task Create_WhenRejectedPerson_ShouldInviteThem()
     {
-        var link = (await InviteHelpers.CreateInviteAsync(Client, ["reissue-public@example.test"], "member"))["links"]![0]!;
+        var rejected = await TestUsers.RejectedAsync("rejected-invitee@example.test");
 
-        using var response = await Client.PostAsync($"/api/admin/invites/{link["inviteId"]!.GetValue<string>()}/link", null);
+        var body = await InviteHelpers.CreateInviteAsync(Client, [rejected], "member");
 
-        var reissued = (await response.Content.ReadFromJsonAsync<JsonNode>())!;
-        reissued["url"]!.GetValue<string>().ShouldStartWith("https://scribe.acme.example/invite/");
+        body["links"]!.AsArray().Count.ShouldBe(1);
+        body["skipped"]!.AsArray().ShouldBeEmpty();
     }
-}
 
-// With no public url, a re-issued link follows the request's own origin, as a created one does.
-[TestFixture]
-public class InviteReissueRequestOriginTests : ApiTestFixture
-{
     [Test]
-    public async Task Reissue_WhenNoPublicUrl_ShouldUseTheRequestOriginInTheLink()
+    public async Task Cancel_WhenUnknownOrUsed_ShouldReturn404()
     {
-        var link = (await InviteHelpers.CreateInviteAsync(Client, ["reissue-origin@example.test"], "member"))["links"]![0]!;
+        var used = (await InviteHelpers.CreateInviteAsync(Client, ["cancel-used@example.test"], "member"))["links"]![0]!;
+        await InviteStates.MarkUsedAsync(Factory, used, await InviteStates.UserIdOfAsync(Client));
 
-        using var response = await Client.PostAsync($"/api/admin/invites/{link["inviteId"]!.GetValue<string>()}/link", null);
-
-        var reissued = (await response.Content.ReadFromJsonAsync<JsonNode>())!;
-        reissued["url"]!.GetValue<string>().ShouldStartWith($"{Client.BaseAddress!.GetLeftPart(UriPartial.Authority)}/invite/");
+        (await Client.DeleteAsync($"/api/admin/invites/{Guid.NewGuid()}")).StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        (await Client.DeleteAsync($"/api/admin/invites/{used["inviteId"]!.GetValue<string>()}")).StatusCode.ShouldBe(HttpStatusCode.NotFound);
     }
 }

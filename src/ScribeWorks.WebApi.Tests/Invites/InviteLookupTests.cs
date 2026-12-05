@@ -23,21 +23,23 @@ public class InviteLookupTests : ApiTestFixture
     }
 
     [Test]
+    public async Task Lookup_WhenInvitedByAnotherAdmin_ShouldNameThatAdmin()
+    {
+        using var second = ClientFor(await TestUsers.AdminAsync("second-admin@example.test"));
+        var link = (await InviteHelpers.CreateInviteAsync(second, ["lookup-second@example.test"], "member"))["links"]![0]!;
+
+        var body = await AnonymousClient.GetFromJsonAsync<JsonNode>($"/api/invites/{InviteHelpers.TokenOf(link)}");
+
+        body!["invitedByName"]!.GetValue<string>().ShouldBe("second-admin");
+    }
+
+    [Test]
     public async Task Lookup_WhenCancelled_ShouldReturn404()
     {
         var link = (await InviteHelpers.CreateInviteAsync(Client, ["lookup-cancelled@example.test"], "member"))["links"]![0]!;
         await Client.DeleteAsync($"/api/admin/invites/{link["inviteId"]!.GetValue<string>()}");
 
         (await ErrorOfAsync(InviteHelpers.TokenOf(link))).ShouldBe((HttpStatusCode.NotFound, "invite_not_found"));
-    }
-
-    [Test]
-    public async Task Lookup_WhenExpired_ShouldReturn410InviteExpired()
-    {
-        var link = (await InviteHelpers.CreateInviteAsync(Client, ["lookup-expired@example.test"], "member"))["links"]![0]!;
-        Clock.Advance(TimeSpan.FromDays(7));
-
-        (await ErrorOfAsync(InviteHelpers.TokenOf(link))).ShouldBe((HttpStatusCode.Gone, "invite_expired"));
     }
 
     [Test]

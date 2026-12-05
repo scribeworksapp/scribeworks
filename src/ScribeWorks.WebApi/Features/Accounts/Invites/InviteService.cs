@@ -135,10 +135,10 @@ public sealed class InviteService(AppDbContext db, TimeProvider clock, ICurrentU
         return invite;
     }
 
-    // A second open invite for the same email replaces the first.
+    // A second open invite for the same email replaces the first. An expired one is left alone: its link keeps answering 410.
     private async Task CancelOpenAsync(string email, DateTimeOffset now)
     {
-        foreach (var open in await db.Invites.Where(i => i.Email == email && i.UsedAt == null && i.CancelledAt == null).ToListAsync())
+        foreach (var open in await db.Invites.Where(i => i.Email == email && i.UsedAt == null && i.CancelledAt == null && i.ExpiresAt > now).ToListAsync())
         {
             open.CancelledAt = now;
         }
