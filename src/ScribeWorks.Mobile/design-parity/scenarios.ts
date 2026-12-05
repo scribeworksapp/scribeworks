@@ -1,4 +1,5 @@
 // One scenario per phone screen: the C6 core fakes seeded with what design/scr-2-v1/scr-2-v1-mockups.html shows.
+import { createElement } from 'react';
 import type { Services } from '../src/services/Services';
 import type { NearbyDevice } from '../src/core/devices/NearbyDevicesStore';
 import { createFakeNearbyDevicesStore } from '../src/core/devices/fakeNearbyDevicesStore';
@@ -189,21 +190,28 @@ async function seedSignedIn(): Promise<Partial<Services>> {
   return { session };
 }
 
+// The record screen counts from its own clock; the scenario moves this one to the mock-up's 12:47.
+let recordClock = 0;
+const recordNow = () => recordClock;
+
 async function driveMeter(): Promise<void> {
+  recordClock = 0;
   const frame = () => new Promise((resolve) => setTimeout(resolve, 30));
   const press = document.querySelector<HTMLElement>('[aria-label="Record"]');
   press?.click();
   await frame();
   harness.recorder.isRecording = true;
-  for (let i = 0; i < 40; i++) {
-    harness.recorder.durationMillis = 767000 - (40 - i) * 100;
+  for (let i = 0; i < 25; i++) {
+    harness.recorder.durationMillis = 767000 - (25 - i) * 100;
     harness.recorder.metering = -60 + 45 * Math.abs(Math.sin(i / 3)) * (0.6 + 0.4 * Math.cos(i));
     touch();
     await frame();
   }
   harness.recorder.durationMillis = 767000;
+  recordClock = 767000;
   touch();
-  await frame();
+  // One tick of the screen's clock (250 ms) shows the new time.
+  await new Promise((resolve) => setTimeout(resolve, 400));
 }
 
 const plaudNote: DiscoveredDevice = {
@@ -284,7 +292,7 @@ async function seedDevice(): Promise<Partial<Services>> {
 export const scenarios: Record<(typeof screenNames)[number], Scenario> = {
   'p1-sign-in': { Screen: SignInScreen },
   'p2-recordings': { Screen: RecordingsScreen, seed: seedHome },
-  'p3-record': { Screen: RecordScreen, after: driveMeter },
+  'p3-record': { Screen: () => createElement(RecordScreen, { now: recordNow }), after: driveMeter },
   'p4-recording': { Screen: RecordingScreen, seed: seedRecording },
   'p5-sources': { Screen: SourcesScreen, seed: seedPairedDevice },
   'p6-settings': { Screen: SettingsScreen, seed: seedSignedIn },
