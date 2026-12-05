@@ -163,6 +163,7 @@ public class SummaryTemplateTests : TemplatesFixture
         copy["sections"]!.AsArray().Count.ShouldBe(5);
         var yours = (await _member.GetFromJsonAsync<JsonNode>(TEMPLATES))!["yours"]!.AsArray();
         yours.ShouldContain(r => r!["id"]!.GetValue<Guid>() == copy["id"]!.GetValue<Guid>());
+        yours.Single(r => r!["id"]!.GetValue<Guid>() == copy["id"]!.GetValue<Guid>())!["duplicatedFromName"]!.GetValue<string>().ShouldBe("1:1");
     }
 
     [Test]
@@ -208,9 +209,10 @@ public class SummaryTemplateTests : TemplatesFixture
     [Test]
     public async Task List_WhenMember_ShouldMatchMemberShapeAndOfferNoServerCreate()
     {
+        await DuplicateAsync(_member, "Interview");
         var body = (await _member.GetFromJsonAsync<JsonNode>(TEMPLATES))!;
 
-        ContractShape.AssertMatches(WithoutYours(body), "summary-templates/templates-page-member.json");
+        ContractShape.AssertMatches(OnlyCopiesInYours(body), "summary-templates/templates-page-member.json");
         body["canCreateServer"]!.GetValue<bool>().ShouldBeFalse();
         body["server"]!.AsArray().ShouldAllBe(row => !row!["canEdit"]!.GetValue<bool>());
     }
@@ -218,9 +220,10 @@ public class SummaryTemplateTests : TemplatesFixture
     [Test]
     public async Task List_WhenAdmin_ShouldMatchAdminShape()
     {
+        await DuplicateAsync(Client, "Interview");
         var body = (await Client.GetFromJsonAsync<JsonNode>(TEMPLATES))!;
 
-        ContractShape.AssertMatches(WithoutYours(body), "summary-templates/templates-page-admin.json");
+        ContractShape.AssertMatches(OnlyCopiesInYours(body), "summary-templates/templates-page-admin.json");
         body["canCreateServer"]!.GetValue<bool>().ShouldBeTrue();
         body["server"]!.AsArray().Take(6).ShouldAllBe(row => row!["kind"]!.GetValue<string>() == "builtIn" && row["canEdit"]!.GetValue<bool>() && !row["canDelete"]!.GetValue<bool>());
     }
@@ -231,14 +234,18 @@ public class SummaryTemplateTests : TemplatesFixture
         (await AnonymousClient.GetAsync(TEMPLATES)).StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
     }
 
-    // The goldens' "yours" row says which template it was copied from. Nothing stores that yet (the template row has no column
-    // for it), so a copy's duplicatedFromName is null and only the server rows are held to the golden.
-    private static JsonNode WithoutYours(JsonNode page)
+    // The goldens' "yours" row is a copy, so it names what it was copied from. A template someone wrote from scratch has no such
+    // name, so the check runs on the copies in "yours" (the test made one just before).
+    private static JsonNode OnlyCopiesInYours(JsonNode page)
     {
         var copy = JsonNode.Parse(page.ToJsonString())!;
-        copy["yours"] = new JsonArray();
+        copy["yours"] = new JsonArray(copy["yours"]!.AsArray().Where(r => r!["duplicatedFromName"] != null).Select(r => JsonNode.Parse(r!.ToJsonString())).ToArray());
+        copy["yours"]!.AsArray().Count.ShouldBeGreaterThan(0);
         return copy;
     }
+
+    private static async Task DuplicateAsync(HttpClient client, string serverName)
+        => (await client.PostAsync($"{TEMPLATES}/{await ServerIdAsync(client, serverName)}/duplicate", null)).StatusCode.ShouldBe(HttpStatusCode.Created);
 
     private async Task ShouldRefuseAsync(object body, string field)
     {
