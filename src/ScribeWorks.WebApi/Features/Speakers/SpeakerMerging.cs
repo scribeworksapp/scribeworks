@@ -1,6 +1,9 @@
 using Agoda.IoC.Core;
+using Microsoft.EntityFrameworkCore;
+using ScribeWorks.WebApi.Data;
 using ScribeWorks.WebApi.Features.Speakers.Contracts;
 using ScribeWorks.WebApi.Features.Speakers.Data;
+using ScribeWorks.WebApi.Infrastructure;
 
 namespace ScribeWorks.WebApi.Features.Speakers;
 
@@ -13,15 +16,44 @@ public interface ISpeakerMerging
     Task UnmergeAsync(Guid recordingId, Guid speakerId);
 }
 
-// S1135 flags the marker as an error; each one stays until the real class replaces this one.
-#pragma warning disable S1135
 [RegisterPerRequest(For = typeof(ISpeakerMerging))]
-public class SpeakerMerging(ISpeakerGuard guard) : ISpeakerMerging
+public class SpeakerMerging(ISpeakerGuard guard, AppDbContext db) : ISpeakerMerging
 {
-    // TODO: merge the speaker into the other one.
-    public async Task MergeAsync(Guid recordingId, Guid speakerId, MergeSpeakerRequest request) => await guard.FindEditableAsync(recordingId);
+    public const string INVALID_REQUEST = "invalid_request";
 
-    // TODO: undo the merge.
-    public async Task UnmergeAsync(Guid recordingId, Guid speakerId) => await guard.FindEditableAsync(recordingId);
+    public async Task MergeAsync(Guid recordingId, Guid speakerId, MergeSpeakerRequest request)
+    {
+        await guard.FindEditableAsync(recordingId);
+        var from = await InRecordingAsync(recordingId, speakerId);
+        var into = await InRecordingAsync(recordingId, request.IntoSpeakerId ?? throw new BadRequestException(INVALID_REQUEST));
+
+        // The target must be a live speaker of its own: a merged or removed one would send the lines to a speaker that is
+        // gone, and merging into a merged speaker is how a loop starts.
+        if (from.Id == into.Id || IsGone(from) || IsGone(into))
+        {
+            throw new BadRequestException(INVALID_REQUEST);
+        }
+
+        from.MergedIntoId = into.Id;
+        await db.SaveChangesAsync();
+    }
+
+    public async Task UnmergeAsync(Guid recordingId, Guid speakerId)
+    {
+        await guard.FindEditableAsync(recordingId);
+        var speaker = await InRecordingAsync(recordingId, speakerId);
+        if (speaker.MergedIntoId == null)
+        {
+            throw new BadRequestException(INVALID_REQUEST);
+        }
+
+        speaker.MergedIntoId = null;
+        await db.SaveChangesAsync();
+    }
+
+    private static bool IsGone(Speaker speaker) => speaker.MergedIntoId != null || speaker.RemovedAt != null;
+
+    private async Task<Speaker> InRecordingAsync(Guid recordingId, Guid speakerId)
+        => await db.Speakers.SingleOrDefaultAsync(s => s.Id == speakerId && s.RecordingId == recordingId)
+            ?? throw new BadRequestException(INVALID_REQUEST);
 }
-#pragma warning restore S1135
