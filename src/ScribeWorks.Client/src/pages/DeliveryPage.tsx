@@ -65,7 +65,6 @@ export function DeliveryPage() {
   useEffect(() => {
     if (id === undefined || deliveryId === undefined) return;
     let current = true;
-    setLoad({ state: 'loading' });
     webhooksApi
       .delivery(id, deliveryId)
       .then((view) => current && setLoad({ state: 'ready', view }))
