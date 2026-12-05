@@ -49,12 +49,16 @@ export function SettingsPage() {
             >
               {label}
               {id === 'people' && pending > 0 && (
-                <span
-                  data-testid="people-pending-badge"
-                  className="ml-2 rounded-full bg-wait-soft px-1.5 text-xs font-bold text-wait"
-                >
-                  {pending}
-                </span>
+                <>
+                  {' '}
+                  <span
+                    data-testid="people-pending-badge"
+                    className="ml-1 rounded-full bg-wait-soft px-1.5 text-xs font-bold text-wait"
+                  >
+                    {pending}
+                    <span className="sr-only"> pending</span>
+                  </span>
+                </>
               )}
             </button>
           ))}

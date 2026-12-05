@@ -82,7 +82,8 @@ test('people: tab badge counts pending people and clears after approving them', 
   const pending = people.rows.filter((r) => r.state === 'pending').length;
   const badge = component.getByTestId('people-pending-badge');
 
-  await expect(badge).toHaveText(String(pending));
+  await expect(badge).toHaveText(`${pending} pending`);
+  await expect(component.getByRole('tab', { name: `People ${pending} pending` })).toBeVisible();
   await component.getByRole('tab', { name: /People/ }).click();
   await component
     .getByRole('row', { name: /Alex Chen/ })
@@ -91,4 +92,16 @@ test('people: tab badge counts pending people and clears after approving them', 
 
   await expect(component.getByRole('row', { name: /Alex Chen/ })).toContainText('Approved');
   await expect(badge).toHaveCount(0);
+});
+
+test('people: badge is there on first load, before any approve or reject', async ({
+  mount,
+  page,
+}) => {
+  await serve(page, true);
+  const component = await mount(<PeopleSectionStory />);
+  await component.getByRole('tab', { name: /People/ }).click();
+
+  await expect(component.getByRole('row', { name: /Alex Chen/ })).toContainText('Waiting');
+  await expect(component.getByTestId('people-pending-badge')).toBeVisible();
 });

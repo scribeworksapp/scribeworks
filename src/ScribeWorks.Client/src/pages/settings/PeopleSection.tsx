@@ -31,10 +31,10 @@ export function PeopleSection({ onPendingChange }: Props) {
   const [confirming, setConfirming] = useState<string | null>(null);
   const isAdmin = me?.isAdmin === true;
 
-  const show = (list: PersonRow[]) => {
-    setRows(list);
-    onPendingChange?.(list.filter((r) => r.state === 'pending').length);
-  };
+  // Report the pending count whenever the list changes, including the first load.
+  useEffect(() => {
+    if (rows) onPendingChange?.(rows.filter((r) => r.state === 'pending').length);
+  }, [rows, onPendingChange]);
 
   const failed = (e: unknown) => setError(e instanceof Error ? e.message : 'That did not work');
 
@@ -53,7 +53,7 @@ export function PeopleSection({ onPendingChange }: Props) {
     setConfirming(null);
     try {
       await action(id);
-      show((await listPeople()).rows);
+      setRows((await listPeople()).rows);
     } catch (e) {
       failed(e);
     }
