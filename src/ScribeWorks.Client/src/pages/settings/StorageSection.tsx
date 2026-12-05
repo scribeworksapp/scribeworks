@@ -23,9 +23,14 @@ export function StorageSection() {
   useEffect(() => {
     if (!isAdmin) return;
     let live = true;
-    void getStorage().then((view) => {
-      if (live) setStorage(view);
-    });
+    getStorage().then(
+      (view) => {
+        if (live) setStorage(view);
+      },
+      () => {
+        // Deliberate: a failed read keeps the figures already shown; the next change or reconnect reads again.
+      },
+    );
     return () => {
       live = false;
     };
