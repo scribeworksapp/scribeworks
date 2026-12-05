@@ -19,6 +19,7 @@ import type { SourceKind } from '../../core/sources/types';
 import { useServices } from '../../services/ServicesProvider';
 import { fonts, Icon, type IconName, useTheme } from '../../theme';
 import { StatePill } from '../../theme/StatePill';
+import { clockLabel } from '../../core/format/clockLabel';
 import { durationLabel } from '../home/recordingRows';
 import { screenTestIds } from '../screenTestIds';
 import {
@@ -336,7 +337,7 @@ export function RecordingScreen({ now = () => new Date() }: { now?: () => Date }
               />
             </View>
             <View style={styles.times}>
-              <Text style={[styles.meta, { color: colors.ink }]}>{durationLabel(shownMs)}</Text>
+              <Text style={[styles.meta, { color: colors.ink }]}>{clockLabel(shownMs)}</Text>
               <Text style={[styles.meta, { color: colors.ink }]}>
                 {remainingLabel(shownMs, rec.durationMs)}
               </Text>
@@ -378,7 +379,7 @@ export function RecordingScreen({ now = () => new Date() }: { now?: () => Date }
                   : { color: colors.inkMuted },
               ]}
             >
-              {durationLabel(item.startMs)}
+              {clockLabel(item.startMs)}
             </Text>
             <Text style={[styles.text, { color: colors.ink }]}>{item.text}</Text>
           </Pressable>
@@ -433,6 +434,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     borderRadius: 12,
   },
-  time: { width: 52, fontSize: 15, lineHeight: 28, fontFamily: mono },
+  time: { width: 76, fontSize: 15, lineHeight: 28, fontFamily: mono },
   text: { flex: 1, fontSize: 20, lineHeight: 28, fontFamily: fonts.regular },
 });

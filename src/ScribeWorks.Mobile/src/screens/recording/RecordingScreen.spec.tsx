@@ -164,8 +164,8 @@ describe('recording', () => {
 
   it('recording: shows elapsed and remaining time', async () => {
     await setup();
-    expect(screen.getAllByText('0:00').length).toBeGreaterThan(1);
-    expect(screen.getByText('-1:00')).toBeOnTheScreen();
+    expect(screen.getAllByText('00:00:00').length).toBeGreaterThan(1);
+    expect(screen.getByText('-00:01:00')).toBeOnTheScreen();
   });
 });
 
@@ -178,7 +178,7 @@ describe('player and date helpers', () => {
   });
 
   it('writes the time left', () => {
-    expect(remainingLabel(711_000, 2_538_000)).toBe('-30:27');
+    expect(remainingLabel(711_000, 2_538_000)).toBe('-00:30:27');
   });
 
   it('says Today for today and the weekday otherwise', () => {

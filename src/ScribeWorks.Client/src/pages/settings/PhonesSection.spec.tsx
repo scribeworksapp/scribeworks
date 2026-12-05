@@ -8,7 +8,13 @@ test('phones: heading, explanation and column headers', async ({ mount }) => {
   await expect(component).toContainText(
     'Phones that can upload to this server. Signing a phone out stops its uploads. Anything already on the server stays.',
   );
-  await expect(component.getByRole('columnheader')).toHaveText(['Phone', 'Last used', 'Actions']);
+  await expect(component.getByRole('columnheader')).toHaveText([
+    'Phone',
+    'Sources',
+    'Last used',
+    'Recordings',
+    'Actions',
+  ]);
 });
 
 test('phones: lists signed-in phones', async ({ mount }) => {
@@ -18,9 +24,19 @@ test('phones: lists signed-in phones', async ({ mount }) => {
   await expect(rows).toHaveCount(2);
   await expect(rows.nth(0)).toContainText('Pixel 9');
   await expect(rows.nth(0)).toContainText('Signed in 5 Dec 2026, 08:02');
-  await expect(rows.nth(0).getByRole('cell').nth(1)).toHaveText('5 Dec 2026, 08:31');
+  await expect(rows.nth(0).getByRole('cell').nth(2)).toHaveText('5 Dec 2026, 08:31');
   await expect(rows.nth(1)).toContainText('Galaxy Tab');
-  await expect(rows.nth(1).getByRole('cell').nth(1)).toHaveText('1 Dec 2026, 10:12');
+  await expect(rows.nth(1).getByRole('cell').nth(2)).toHaveText('1 Dec 2026, 10:12');
+});
+
+test('phones: shows sources and recording counts', async ({ mount }) => {
+  const component = await mount(<PhonesSectionStory />);
+
+  const rows = component.getByTestId('phone');
+  await expect(rows.nth(0).getByTestId('phone-sources')).toHaveText('Phone mic, Plaud');
+  await expect(rows.nth(0).getByTestId('phone-recordings')).toHaveText('42');
+  await expect(rows.nth(1).getByTestId('phone-sources')).toHaveText('—');
+  await expect(rows.nth(1).getByTestId('phone-recordings')).toHaveText('0');
 });
 
 test('phones: sign out asks then removes', async ({ mount, page }) => {
