@@ -12,6 +12,6 @@ export async function requestBluetoothAccess(): Promise<BluetoothAccess> {
   return { granted: true };
 }
 
-export function onBluetoothGranted(_listener: () => void): () => void {
+export function onBluetoothGranted(): () => void {
   return () => {};
 }
