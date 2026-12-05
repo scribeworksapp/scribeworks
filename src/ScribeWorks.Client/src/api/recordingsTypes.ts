@@ -1,3 +1,5 @@
+import type { RecordingWebhooks } from './webhooksTypes';
+
 // C2: recordings on the web. Labels are pre-formatted by the server; no Date objects in the SPA.
 export type SourceKind = 'mic' | 'file' | 'plaud';
 
@@ -44,6 +46,7 @@ export type RecordingPage = {
   audioUrl: string | null;
   audioLabel: string | null;
   segments: TranscriptSegment[];
+  webhooks: RecordingWebhooks;
 };
 
 // PATCH /api/recordings/{id}
