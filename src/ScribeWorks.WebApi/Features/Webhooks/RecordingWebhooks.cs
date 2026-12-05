@@ -1,6 +1,11 @@
 using Agoda.IoC.Core;
+using Microsoft.EntityFrameworkCore;
+using ScribeWorks.WebApi.Data;
 using ScribeWorks.WebApi.Features.Recordings.Data;
 using ScribeWorks.WebApi.Features.Webhooks.Contracts;
+using ScribeWorks.WebApi.Features.Webhooks.Data;
+using ScribeWorks.WebApi.Infrastructure;
+using ScribeWorks.WebApi.Infrastructure.Identity;
 
 namespace ScribeWorks.WebApi.Features.Webhooks;
 
@@ -13,14 +18,56 @@ public interface IRecordingWebhooks
 }
 
 [RegisterPerRequest(For = typeof(IRecordingWebhooks))]
-public class RecordingWebhooks : IRecordingWebhooks
+public class RecordingWebhooks(AppDbContext db, ICurrentUser currentUser, IWebhookAccess access) : IRecordingWebhooks
 {
-    // The recording page reads this on every load, so it already answers: the switch, and no rows yet.
-    // S1135 flags the markers below as errors; they stay until the box lists its webhooks and the switch can be set.
-#pragma warning disable S1135
-    public Task<RecordingWebhooksView> ViewAsync(Recording recording)
-        => Task.FromResult(new RecordingWebhooksView(recording.SendToWebhooks, [])); // TODO: the webhook rows
+    public async Task<RecordingWebhooksView> ViewAsync(Recording recording)
+    {
+        // Newest first, so the first delivery seen for a webhook is the one the row shows. Test deliveries are left out.
+        var deliveries = (await (
+            from delivery in db.WebhookDeliveries.AsNoTracking()
+            where delivery.RecordingId == recording.Id && !delivery.IsTest
+            select delivery).ToListAsync())
+            .OrderByDescending(d => d.CreatedAt).ThenBy(d => d.Id, StringComparer.Ordinal)
+            .ToList();
+        var newest = deliveries.GroupBy(d => d.WebhookId).ToDictionary(g => g.Key, g => g.First());
+        var ids = newest.Keys.ToList();
+        var webhooks = await db.Webhooks.AsNoTracking()
+            .Where(w => ids.Contains(w.Id) && w.DeletedAt == null && (w.Scope == WebhookScope.Server || w.OwnerId == recording.UserId))
+            .ToListAsync();
 
-    public Task<RecordingWebhooksView> SetAsync(Guid recordingId, bool send) => throw new NotSupportedException(); // TODO: set the switch
-#pragma warning restore S1135
+        var rows = webhooks
+            .OrderBy(w => w.Scope == WebhookScope.Server)
+            .ThenBy(w => w.Name, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(w => w.Id, StringComparer.Ordinal)
+            .Select(w => new RecordingWebhookRowView(
+                w.Id,
+                w.Name,
+                w.Scope == WebhookScope.Server,
+                LastLabel(newest[w.Id]),
+                w.Scope == WebhookScope.Server && !access.IsAdmin ? null : $"/settings/webhooks/{w.Id}/deliveries?recording={recording.Id}"))
+            .ToList();
+        return new RecordingWebhooksView(recording.SendToWebhooks, rows);
+    }
+
+    public async Task<RecordingWebhooksView> SetAsync(Guid recordingId, bool send)
+    {
+        var userId = currentUser.Id ?? throw new InvalidOperationException("A recording is always reached by a signed-in person.");
+        var recording = await db.Recordings.SingleOrDefaultAsync(r => r.Id == recordingId && r.UserId == userId && r.DeletedAt == null)
+            ?? throw new NotFoundException("Recording not found.");
+        recording.SendToWebhooks = send;
+        await db.SaveChangesAsync();
+        return await ViewAsync(recording);
+    }
+
+    // "200 · 5 Dec 2026, 10:54:10 UTC", "Skipped". A try that never got a reply says what went wrong in place of a status code.
+    private static string LastLabel(WebhookDelivery delivery)
+    {
+        if (delivery.Status == DeliveryStatus.Skipped)
+        {
+            return "Skipped";
+        }
+
+        var what = delivery.LastStatusCode?.ToString() ?? delivery.LastError;
+        return what == null ? "Sending" : $"{what} · {WebhookLabels.Time(delivery.LastTryAt ?? delivery.CreatedAt)}";
+    }
 }
