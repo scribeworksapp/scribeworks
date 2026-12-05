@@ -8,6 +8,8 @@ public record RecordingPageView(
     string SourceLabel,
     string RecordedLabel,
     string UploadedLabel,
+    string? CopiedLabel,
+    string? TranscribedLabel,
     string LengthLabel,
     int Words,
     string? PhoneName,
