@@ -1,6 +1,11 @@
-import type { FC } from 'react';
-import { View } from 'react-native';
+import { useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
+import { useEffect, useRef, useState, type FC } from 'react';
+import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { SpeakerNameSuggestion, SpeakerRow } from '../../../core/speakers/SpeakersApi';
+import { fonts, Icon, useTheme } from '../../../theme';
+import { sampleSource } from './sampleSource';
+import { SpeakerAvatar } from './SpeakerAvatar';
 
 export interface NameSpeakerSheetProps {
   // The speaker being named; null while the sheet is closed.
@@ -17,7 +22,241 @@ export interface NameSpeakerSheetProps {
   onClose(): void;
 }
 
-// TODO: the sheet to hear samples and name the speaker replaces this empty view.
-export const NameSpeakerSheet: FC<NameSpeakerSheetProps> = () => (
-  <View testID="name-speaker-sheet" />
-);
+const maxNameLength = 100;
+const maxSamples = 3;
+
+export const NameSpeakerSheet: FC<NameSpeakerSheetProps> = (props) =>
+  props.speaker ? <Sheet {...props} speaker={props.speaker} /> : null;
+
+function Sheet({
+  speaker,
+  audio,
+  names,
+  onSave,
+  onClose,
+}: NameSpeakerSheetProps & { speaker: SpeakerRow }) {
+  const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
+  const [text, setText] = useState(speaker.name ?? '');
+  const [suggestions, setSuggestions] = useState<SpeakerNameSuggestion[]>([]);
+  const [saving, setSaving] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const latest = useRef(0);
+
+  const name = text.trim();
+  const valid = name.length > 0 && name.length <= maxNameLength;
+  const samples = speaker.samples.slice(0, maxSamples);
+  const source = sampleSource(audio);
+
+  const player = useAudioPlayer(source);
+  const status = useAudioPlayerStatus(player);
+  const [playing, setPlaying] = useState<number | null>(null);
+
+  // Stop a sample at its end.
+  useEffect(() => {
+    if (playing === null) return;
+    if (status.currentTime * 1000 >= samples[playing].endMs) {
+      player.pause();
+      setPlaying(null);
+    }
+  }, [status.currentTime, playing, samples, player]);
+
+  const play = async (index: number) => {
+    if (playing === index) {
+      player.pause();
+      setPlaying(null);
+      return;
+    }
+    setPlaying(index);
+    await player.seekTo(samples[index].startMs / 1000);
+    player.play();
+  };
+
+  // Names you have used before; when the lookup fails the list is empty and typing still works.
+  useEffect(() => {
+    const call = ++latest.current;
+    names(text.trim())
+      .then((found) => {
+        if (call === latest.current) setSuggestions(found);
+      })
+      .catch(() => {
+        if (call === latest.current) setSuggestions([]);
+      });
+  }, [text, names]);
+
+  const close = () => {
+    player.pause();
+    onClose();
+  };
+
+  const save = async () => {
+    if (!valid || saving) return;
+    setSaving(true);
+    setFailed(false);
+    try {
+      await onSave(name);
+    } catch {
+      setFailed(true);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const title = speaker.name ? `Rename ${speaker.name}` : `Who is ${speaker.label}?`;
+
+  return (
+    <Modal visible transparent animationType="slide" onRequestClose={close}>
+      <View style={styles.backdrop} testID="name-speaker-sheet">
+        <Pressable
+          accessibilityLabel="Close"
+          accessibilityRole="button"
+          style={StyleSheet.absoluteFill}
+          onPress={close}
+        />
+        <View style={[styles.sheet, { backgroundColor: colors.panel, borderColor: colors.edge }]}>
+          <ScrollView
+            keyboardShouldPersistTaps="handled"
+            contentContainerStyle={[styles.content, { paddingBottom: Math.max(insets.bottom, 16) }]}
+          >
+            <View style={styles.titleRow}>
+              <SpeakerAvatar row={speaker} size={44} />
+              <Text accessibilityRole="header" style={[styles.title, { color: colors.ink }]}>
+                {title}
+              </Text>
+            </View>
+
+            {samples.map((sample, index) => (
+              <View
+                key={`${sample.startMs}-${sample.endMs}`}
+                style={[
+                  styles.sample,
+                  { backgroundColor: colors.ground, borderColor: colors.edge },
+                ]}
+              >
+                {source ? (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={
+                      playing === index ? `Pause sample ${index + 1}` : `Play sample ${index + 1}`
+                    }
+                    style={[styles.playButton, { backgroundColor: colors.ink }]}
+                    onPress={() => void play(index)}
+                  >
+                    <Icon
+                      name={playing === index ? 'pause' : 'play'}
+                      color={colors.panel}
+                      size={22}
+                    />
+                  </Pressable>
+                ) : null}
+                <View style={styles.grow}>
+                  <Text style={[styles.words, { color: colors.ink }]}>“{sample.text}”</Text>
+                  <Text style={[styles.meta, { color: colors.inkMuted }]}>
+                    {`Sample ${index + 1} of ${samples.length} · ${Math.max(
+                      1,
+                      Math.round((sample.endMs - sample.startMs) / 1000),
+                    )} s`}
+                  </Text>
+                </View>
+              </View>
+            ))}
+
+            {suggestions.length > 0 ? (
+              <View style={[styles.list, { borderColor: colors.edge }]}>
+                {suggestions.map((s) => (
+                  <Pressable
+                    key={s.name}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Use ${s.name}`}
+                    style={[styles.suggestion, { borderColor: colors.edge }]}
+                    onPress={() => setText(s.name)}
+                  >
+                    <Text style={[styles.suggestionName, { color: colors.ink }]}>{s.name}</Text>
+                    <Text style={[styles.meta, { color: colors.inkMuted }]}>{s.usedLabel}</Text>
+                  </Pressable>
+                ))}
+              </View>
+            ) : null}
+
+            <TextInput
+              accessibilityLabel="Speaker name"
+              placeholder="Or type a name"
+              placeholderTextColor={colors.inkMuted}
+              value={text}
+              onChangeText={setText}
+              autoCapitalize="words"
+              style={[styles.input, { color: colors.ink, borderColor: colors.edgeStrong }]}
+            />
+
+            {failed ? (
+              <Text accessibilityRole="alert" style={[styles.error, { color: colors.danger }]}>
+                Could not save that name. Try again.
+              </Text>
+            ) : null}
+
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={valid ? `Name ${name}` : 'Name'}
+              accessibilityState={{ disabled: !valid || saving }}
+              disabled={!valid || saving}
+              style={[
+                styles.save,
+                { backgroundColor: colors.signal, opacity: valid && !saving ? 1 : 0.5 },
+              ]}
+              onPress={() => void save()}
+            >
+              <Text style={[styles.saveText, { color: colors.signalInk }]}>
+                {valid ? `Name ${name}` : 'Name'}
+              </Text>
+            </Pressable>
+          </ScrollView>
+        </View>
+      </View>
+    </Modal>
+  );
+}
+
+const styles = StyleSheet.create({
+  backdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.4)' },
+  sheet: {
+    maxHeight: '90%',
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+    borderWidth: 1,
+  },
+  content: { padding: 20, gap: 12 },
+  titleRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  title: { flex: 1, fontFamily: fonts.bold, fontSize: 22 },
+  sample: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    padding: 12,
+    borderWidth: 1,
+    borderRadius: 12,
+  },
+  playButton: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  grow: { flex: 1 },
+  words: { fontFamily: fonts.regular, fontSize: 17 },
+  meta: { fontFamily: fonts.regular, fontSize: 15 },
+  list: { borderWidth: 1, borderRadius: 12, overflow: 'hidden' },
+  suggestion: { minHeight: 48, padding: 12, borderTopWidth: 1 },
+  suggestionName: { fontFamily: fonts.semibold, fontSize: 18 },
+  input: {
+    minHeight: 52,
+    borderWidth: 1,
+    borderRadius: 12,
+    paddingHorizontal: 16,
+    fontSize: 18,
+    fontFamily: fonts.regular,
+  },
+  error: { fontFamily: fonts.medium, fontSize: 16 },
+  save: { minHeight: 52, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  saveText: { fontFamily: fonts.semibold, fontSize: 18 },
+});
