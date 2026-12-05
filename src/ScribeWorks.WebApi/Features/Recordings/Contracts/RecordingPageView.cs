@@ -1,0 +1,18 @@
+namespace ScribeWorks.WebApi.Features.Recordings.Contracts;
+
+/// <summary>GET /api/recordings/{id} (C2); also the PATCH response.</summary>
+public record RecordingPageView(
+    Guid Id,
+    string Title,
+    string SourceKind,
+    string SourceLabel,
+    string RecordedLabel,
+    string UploadedLabel,
+    string LengthLabel,
+    int Words,
+    string? PhoneName,
+    string? Engine,
+    string? Language,
+    string? AudioUrl,
+    string? AudioLabel,
+    IReadOnlyList<SegmentView> Segments);
