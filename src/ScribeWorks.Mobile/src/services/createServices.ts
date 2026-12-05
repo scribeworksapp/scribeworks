@@ -17,21 +17,26 @@ import { createUploadStage } from './uploadStage';
 
 // The app's services, one factory file each.
 export function createServices(): Services {
+  const session = createSession();
+  const api = createApi(session);
+  const uploadSettings = createUploadSettings();
+  const transcribeStage = createTranscribeStage();
+  const uploadStage = createUploadStage(api, uploadSettings);
   return {
     repo: createRepo(),
-    api: createApi(),
-    session: createSession(),
+    api,
+    session,
     transcriber: createTranscriber(),
     decoder: createDecoder(),
     power: createPower(),
     models: createModels(),
-    uploadSettings: createUploadSettings(),
+    uploadSettings,
     nearbyDevices: createNearbyDevices(),
     deviceSources: createDeviceSources(),
     deviceDiscovery: createDeviceDiscovery(),
     sources: createSources(),
-    pipeline: createPipeline(),
-    transcribeStage: createTranscribeStage(),
-    uploadStage: createUploadStage(),
+    pipeline: createPipeline({ stages: [transcribeStage, uploadStage] }),
+    transcribeStage,
+    uploadStage,
   };
 }

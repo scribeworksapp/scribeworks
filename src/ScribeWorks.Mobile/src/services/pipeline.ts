@@ -2,8 +2,6 @@ import { runPipeline } from '../core/pipeline/runPipeline';
 import type { Pipeline, Stage } from '../core/pipeline/Pipeline';
 import type { RecordingsRepo } from '../core/recordings/RecordingsRepo';
 import { createRepo } from './repo';
-import { createTranscribeStage } from './transcribeStage';
-import { createUploadStage } from './uploadStage';
 
 // The real pipeline, which the host also tells whether the app is in the foreground.
 export interface HostedPipeline extends Pipeline {
@@ -17,24 +15,22 @@ export function isHostedPipeline(pipeline: Pipeline): pipeline is HostedPipeline
 
 export interface PipelineOptions {
   repo?: RecordingsRepo;
-  stages?: Stage[];
+  // The stages are wired by createServices, which owns what they depend on.
+  stages: Stage[];
 }
 
-// Defaults to the app's repo and the real transcribe and upload stages.
-export function createPipeline(options: PipelineOptions = {}): HostedPipeline {
+// Defaults to the app's repo.
+export function createPipeline(options: PipelineOptions): HostedPipeline {
   let active = true;
   const gate = (stage: Stage): Stage => ({
     ...stage,
     accepts: (rec) => active && stage.accepts(rec),
   });
-  const runner = runPipeline(
-    (options.stages ?? [createTranscribeStage(), createUploadStage()]).map(gate),
-    {
-      repo: options.repo ?? createRepo(),
-      signal: new AbortController().signal,
-      now: () => new Date().toISOString(),
-    },
-  );
+  const runner = runPipeline(options.stages.map(gate), {
+    repo: options.repo ?? createRepo(),
+    signal: new AbortController().signal,
+    now: () => new Date().toISOString(),
+  });
   return {
     kick: runner.kick,
     resume: runner.resume,

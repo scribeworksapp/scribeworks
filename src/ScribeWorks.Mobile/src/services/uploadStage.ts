@@ -1,7 +1,19 @@
+import * as Device from 'expo-device';
 import type { Stage } from '../core/pipeline/Pipeline';
-import { createFakeUploadStage } from '../core/pipeline/fakeStages';
+import type { RecordingsApi } from '../core/upload/RecordingsApi';
+import type { UploadSettings } from '../core/upload/UploadSettings';
+import { networkAllowed, removeFile, sleep } from '../upload/deviceEdges';
+import { createUploadStage as createStage } from '../upload/uploadStage';
 
-// TODO: replace with the stage that uploads the transcript and audio
-export function createUploadStage(): Stage {
-  return createFakeUploadStage();
+export function createUploadStage(api: RecordingsApi, settings: UploadSettings): Stage {
+  return createStage({
+    api,
+    settings,
+    phoneName: Device.modelName ?? Device.deviceName ?? 'Phone',
+    networkAllowed,
+    sleep,
+    random: Math.random,
+    removeFile,
+    now: () => new Date().toISOString(),
+  });
 }

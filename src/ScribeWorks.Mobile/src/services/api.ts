@@ -1,7 +1,8 @@
+import type { SessionStore } from '../core/session/SessionStore';
 import type { RecordingsApi } from '../core/upload/RecordingsApi';
-import { createFakeRecordingsApi } from '../core/upload/fakeUpload';
+import { expoHttpPorts } from '../upload/expoHttpPorts';
+import { createHttpRecordingsApi } from '../upload/httpRecordingsApi';
 
-// TODO: replace with the HTTP client that sends the device bearer
-export function createApi(): RecordingsApi {
-  return createFakeRecordingsApi();
+export function createApi(session: SessionStore): RecordingsApi {
+  return createHttpRecordingsApi(session, expoHttpPorts);
 }
