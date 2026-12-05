@@ -34,14 +34,17 @@ export function VerifySignaturePage() {
       </nav>
       <div className="grid items-start gap-4 lg:grid-cols-[380px_minmax(0,1fr)]">
         <section className="panel grid gap-3 p-6">
-          <h1 className="text-lg font-bold text-ink">
+          <h1 className="text-xl font-bold text-ink">
             Check that a delivery came from your server
           </h1>
-          <p className="text-meta text-ink-muted">
+          <p className="text-base text-ink-muted">
             Anyone can post to your URL. The signature proves the delivery came from{' '}
             {window.location.host} and wasn&apos;t changed on the way.
           </p>
-          <ol data-testid="verify-steps" className="grid list-decimal gap-2 pl-5 text-sm text-ink">
+          <ol
+            data-testid="verify-steps"
+            className="grid list-decimal gap-2 pl-5 text-base text-ink"
+          >
             <li>Read the raw body, before any JSON parsing.</li>
             <li>
               Join <code>webhook-id</code>, <code>webhook-timestamp</code> and the body with dots.
@@ -59,7 +62,7 @@ export function VerifySignaturePage() {
               you&apos;ve already handled.
             </li>
           </ol>
-          <p className="rounded-lg border border-info bg-info-soft p-3 text-sm text-info">
+          <p className="rounded-lg bg-info-soft p-3 text-base text-info">
             Or use a Standard Webhooks library: <code>standardwebhooks</code> on npm and PyPI checks
             all of this for you.
           </p>
@@ -72,7 +75,11 @@ export function VerifySignaturePage() {
             >
               Example
             </h2>
-            <div role="tablist" aria-label="Language" className="flex gap-1">
+            <div
+              role="tablist"
+              aria-label="Language"
+              className="flex overflow-hidden rounded-lg border border-edge-strong"
+            >
               {TABS.map((t, i) => (
                 <button
                   key={t.name}
@@ -83,7 +90,7 @@ export function VerifySignaturePage() {
                     setTab(i);
                     setCopied(false);
                   }}
-                  className={`rounded-lg border border-edge-strong px-3 py-1 text-sm font-bold ${
+                  className={`px-3 py-1 text-sm font-bold ${
                     i === tab ? 'bg-ink text-panel' : 'bg-panel text-ink-muted'
                   }`}
                 >
@@ -95,7 +102,7 @@ export function VerifySignaturePage() {
           <pre
             role="tabpanel"
             data-testid="verify-code"
-            className="overflow-x-auto rounded-lg border border-edge bg-ground p-4 font-mono text-xs text-ink"
+            className="overflow-x-auto rounded-lg border border-edge bg-ground p-4 font-mono text-sm text-ink"
           >
             {current.code}
           </pre>

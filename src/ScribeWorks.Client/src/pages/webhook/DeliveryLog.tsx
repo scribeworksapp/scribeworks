@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { webhooksApi } from '../../api/webhooks';
 import type { DeliveriesPage, DeliveryFilter, DeliveryRow } from '../../api/webhooksTypes';
+import { httpTone } from './httpTone';
 import { StatusPill } from './StatusPill';
 
 type Props = { webhookId: string; recordingId: string | null };
@@ -28,12 +29,13 @@ export function DeliveryLog({ webhookId, recordingId }: Props) {
   const latest = useRef(0);
   const sending = useRef(new Set<string>());
   const mounted = useRef(true);
+  const retrying = useRef(false);
 
   // Loads from the top, or the page after `after`, and drops an answer a newer request has overtaken.
   const load = useCallback(
     (after?: string) => {
       const ticket = ++latest.current;
-      webhooksApi
+      return webhooksApi
         .deliveries(webhookId, { filter, event, recording: recording ?? undefined, after })
         .then(
           (view) => {
@@ -73,11 +75,18 @@ export function DeliveryLog({ webhookId, recordingId }: Props) {
   };
 
   const retryNow = () => {
+    if (retrying.current) return;
+    retrying.current = true;
     setActionError(null);
-    webhooksApi.retryNow(webhookId).then(
-      () => load(),
-      () => setActionError("Couldn't retry now. Try again."),
-    );
+    webhooksApi
+      .retryNow(webhookId)
+      .then(
+        () => load(),
+        () => setActionError("Couldn't retry now. Try again."),
+      )
+      .finally(() => {
+        retrying.current = false;
+      });
   };
 
   if (page === null)
@@ -228,9 +237,15 @@ export function DeliveryLog({ webhookId, recordingId }: Props) {
                       {row.timeLabel}
                     </Link>
                   </td>
-                  <td className={`${CELL} font-mono text-ink`}>{row.event}</td>
+                  <td className={CELL}>
+                    <code className="rounded-md border border-edge bg-ground px-2 py-0.5 font-mono text-xs text-ink">
+                      {row.event}
+                    </code>
+                  </td>
                   <td className={`${CELL} font-bold text-ink`}>{row.recordingTitle}</td>
-                  <td className={`${CELL} text-right font-mono text-ink`}>{row.httpLabel}</td>
+                  <td className={`${CELL} text-right font-mono ${httpTone(row.httpLabel)}`}>
+                    {row.httpLabel}
+                  </td>
                   <td className={`${CELL} text-right font-mono text-ink`}>{row.durationLabel}</td>
                   <td className={`${CELL} text-right text-ink`}>{row.triesLabel}</td>
                   <td className={CELL}>
@@ -241,7 +256,11 @@ export function DeliveryLog({ webhookId, recordingId }: Props) {
                       <button
                         type="button"
                         aria-label={`Redeliver ${row.event} at ${row.timeLabel}`}
-                        className={row.status.kind === 'failed' ? 'btn-signal' : 'btn-ghost'}
+                        className={
+                          row.status.kind === 'failed'
+                            ? 'btn-ghost'
+                            : 'font-bold text-ink underline underline-offset-2'
+                        }
                         onClick={() => redeliver(row.id)}
                       >
                         Redeliver

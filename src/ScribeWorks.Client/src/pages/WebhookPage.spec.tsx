@@ -115,3 +115,15 @@ for (const scheme of ['light', 'dark'] as const) {
     await expect(component).toHaveScreenshot(`w8-edit-a-webhook-${scheme}.png`);
   });
 }
+
+for (const scheme of ['light', 'dark'] as const) {
+  test(`parity: W10 delivery log matches in ${scheme}`, async ({ mount, page }) => {
+    await page.setViewportSize({ width: 1392, height: 900 });
+    await page.emulateMedia({ colorScheme: scheme });
+    const component = await mount(<WebhookPageStory />, {
+      hooksConfig: { route: `/settings/webhooks/${id}/deliveries` },
+    });
+    await expect(component.getByTestId('delivery').first()).toBeVisible();
+    await expect(component).toHaveScreenshot(`w10-delivery-log-${scheme}.png`);
+  });
+}

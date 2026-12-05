@@ -147,19 +147,17 @@ test('log: a recording filter is sent, and the line above the table clears it', 
   await expect.poll(() => logReads(page)).toContain(`GET ${LOG}?filter=all`);
 });
 
-test('log: Redeliver stands out on a failed row only', async ({ mount }) => {
+test('log: Redeliver is a button on a failed row and a plain link elsewhere', async ({ mount }) => {
   const component = await mount(<DeliveryLogStory />);
+  const rows = component.getByTestId('delivery');
 
-  const failed = component
-    .getByTestId('delivery')
-    .nth(3)
-    .getByRole('button', { name: /Redeliver/ });
-  const delivered = component
-    .getByTestId('delivery')
-    .nth(1)
-    .getByRole('button', { name: /Redeliver/ });
-  await expect(failed).toHaveClass(/btn-signal/);
-  await expect(delivered).toHaveClass(/btn-ghost/);
+  const failed = rows.filter({ hasText: 'Failed' }).getByRole('button', { name: /Redeliver/ });
+  const delivered = rows
+    .filter({ hasText: 'Delivered' })
+    .getByRole('button', { name: /Redeliver/ })
+    .first();
+  await expect(failed).toHaveClass(/btn-ghost/);
+  await expect(delivered).toHaveClass(/underline/);
 });
 
 test('log: a double click on Redeliver sends one request', async ({ mount, page }) => {
@@ -176,4 +174,15 @@ test('log: a double click on Redeliver sends one request', async ({ mount, page 
   expect(
     (await calls(page)).filter((c) => c.startsWith('POST') && c.endsWith('/redeliver')),
   ).toHaveLength(1);
+});
+
+test('log: a double click on Retry now sends one request', async ({ mount, page }) => {
+  const component = await mount(<DeliveryLogStory />);
+  await expect(component.getByTestId('log-banner')).toBeVisible();
+
+  await component.getByRole('button', { name: 'Retry now' }).dblclick();
+
+  await expect
+    .poll(async () => (await calls(page)).filter((c) => c.endsWith('/retry-now')).length)
+    .toBe(1);
 });

@@ -11,6 +11,8 @@ declare global {
   interface Window {
     // Each reply the box handed to its page, in order.
     changes?: RecordingWebhooks[];
+    // The body of each PUT the box sent, in order.
+    bodies?: string[];
   }
 }
 
@@ -28,6 +30,12 @@ export function WebhooksBoxStory({
     stubWebhooks(routes);
     logCalls();
     window.changes = [];
+    window.bodies = [];
+    const inner = globalThis.fetch;
+    globalThis.fetch = (input, init) => {
+      if ((init?.method ?? 'GET').toUpperCase() === 'PUT') window.bodies?.push(String(init?.body));
+      return inner(input, init);
+    };
   });
   const [webhooks, setWebhooks] = useState(initial);
   return (

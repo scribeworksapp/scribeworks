@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { recordingApi } from '../../api/recording';
 import type { RecordingWebhooks } from '../../api/webhooksTypes';
+import { httpTone } from '../webhook/httpTone';
 
 type Props = {
   recordingId: string;
@@ -26,17 +27,18 @@ export function WebhooksBox({ recordingId, webhooks, onChange }: Props) {
   }
 
   return (
-    <section aria-label="Webhooks" className="panel p-4">
+    <section aria-label="Webhooks" className="panel border-2 border-ink p-4">
       <h2 className="text-xs font-bold tracking-widest text-ink-muted uppercase">Webhooks</h2>
-      <label className="mt-3 flex items-center gap-2 text-sm font-bold text-ink">
+      <label className="mt-3 flex items-center justify-between gap-2 text-base font-bold text-ink">
+        Send to webhooks
         <input
           type="checkbox"
           role="switch"
+          className="relative h-6 w-11 shrink-0 cursor-pointer appearance-none rounded-full bg-edge-strong transition-colors before:absolute before:top-0.5 before:left-0.5 before:size-5 before:rounded-full before:bg-panel before:transition-transform checked:bg-ok checked:before:translate-x-5 disabled:opacity-60"
           checked={webhooks.sendToWebhooks}
           disabled={busy}
           onChange={(e) => void change(e.target.checked)}
         />
-        Send to webhooks
       </label>
       {error !== null && (
         <p role="alert" data-testid="webhooks-box-error" className="mt-2 text-sm text-danger">
@@ -50,18 +52,27 @@ export function WebhooksBox({ recordingId, webhooks, onChange }: Props) {
       ) : webhooks.rows.length === 0 ? (
         <p className="mt-3 text-sm text-ink-muted">No webhook has been sent this recording yet.</p>
       ) : (
-        <ul className="mt-3 grid gap-2 text-sm">
+        <ul className="mt-3 grid gap-2 text-base">
           {webhooks.rows.map((row) => {
+            const [code, when] = row.lastLabel.includes(' · ')
+              ? [row.lastLabel.split(' · ')[0], row.lastLabel.split(' · ').slice(1).join(' · ')]
+              : [null, row.lastLabel];
             const content = (
-              <>
-                <span className="font-bold text-ink">{row.name}</span>
-                {row.isServer && (
-                  <span className="ml-2 rounded-full border border-edge-strong bg-ground px-2 py-0.5 text-xs font-bold text-ink-muted">
-                    Server
-                  </span>
-                )}
-                <span className="block text-ink-muted">{row.lastLabel}</span>
-              </>
+              <span className="flex items-baseline justify-between gap-3">
+                <span>
+                  <span className="text-ink">{row.name}</span>
+                  {row.isServer && (
+                    <span className="ml-2 rounded-full border border-edge-strong bg-ground px-2 py-0.5 text-xs font-bold text-ink">
+                      Server
+                    </span>
+                  )}
+                </span>
+                <span className="text-meta text-ink-muted">
+                  {code !== null && <span className={`font-mono ${httpTone(code)}`}>{code}</span>}
+                  {code !== null && ' · '}
+                  {when}
+                </span>
+              </span>
             );
             return (
               <li key={row.webhookId} data-testid="webhooks-box-row">

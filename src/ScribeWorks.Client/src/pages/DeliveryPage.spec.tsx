@@ -38,13 +38,37 @@ test('delivery: shows the request, the body and both tries', async ({ mount }) =
   await expect(component).toContainText('The first 4 KB of each response body is kept.');
 });
 
+test('delivery: each response header sits on its own line', async ({ mount }) => {
+  const component = await mount(<DeliveryPageStory />, { hooksConfig: { route: route(golden) } });
+
+  const headers = component.getByTestId('try-response').first().getByTestId('response-header');
+  const count = await headers.count();
+  expect(count).toBeGreaterThan(1);
+  const tops: number[] = [];
+  for (let i = 0; i < count; i++) tops.push((await headers.nth(i).boundingBox())!.y);
+  expect(new Set(tops).size).toBe(count);
+  expect([...tops].sort((a, b) => a - b)).toEqual(tops);
+});
+
+test('delivery: Copy says Copied, then goes back to Copy', async ({ mount, page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.clock.install();
+  const component = await mount(<DeliveryPageStory />, { hooksConfig: { route: route(golden) } });
+
+  await component.getByRole('button', { name: 'Copy' }).click();
+  await expect(component.getByRole('button', { name: 'Copied' })).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toContain('"type"');
+
+  await page.clock.fastForward(2500);
+  await expect(component.getByRole('button', { name: 'Copy' })).toBeVisible();
+});
+
 test('delivery: marks the signature header', async ({ mount }) => {
   const component = await mount(<DeliveryPageStory />, { hooksConfig: { route: route(golden) } });
 
   const marked = component.locator('[data-testid="request-header"][data-highlight="true"]');
   await expect(marked).toHaveCount(1);
   await expect(marked).toContainText('webhook-signature');
-  await expect(marked).toContainText('signature');
 });
 
 test('delivery: Redeliver shows the new try', async ({ mount, page }) => {
@@ -114,3 +138,13 @@ test('delivery: an unknown id says not found', async ({ mount }) => {
   await expect(component.getByText('Delivery not found.')).toBeVisible();
   await expect(component.getByRole('link', { name: 'Back to the delivery log' })).toBeVisible();
 });
+
+for (const scheme of ['light', 'dark'] as const) {
+  test(`parity: W11 one delivery matches in ${scheme}`, async ({ mount, page }) => {
+    await page.setViewportSize({ width: 1392, height: 900 });
+    await page.emulateMedia({ colorScheme: scheme });
+    const component = await mount(<DeliveryPageStory />, { hooksConfig: { route: route(golden) } });
+    await expect(component.getByTestId('try')).toHaveCount(2);
+    await expect(component).toHaveScreenshot(`w11-one-delivery-${scheme}.png`);
+  });
+}
