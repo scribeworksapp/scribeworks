@@ -92,7 +92,7 @@ public class RecordingList(AppDbContext db, ICurrentUser currentUser, TimeProvid
         r, r.PhoneName, me.Name, me.PhotoUrl, "owner", SharingLabels.For(r.LinkScope, personShares), null);
 
     private static RecordingRow OtherRow(SharedEntry x, DateTimeOffset now) => x.Share.Via == ShareVia.Link
-        ? RowOf(x.Recording, null, x.OwnerName, x.OwnerPhotoUrl, "link", null, SharingLabels.LinkOpened(x.Share.LastOpenedAt ?? x.Share.CreatedAt, now))
+        ? RowOf(x.Recording, null, x.OwnerName, x.OwnerPhotoUrl, "link", null, SharingLabels.LinkOpened(x.Share.CreatedAt, now))
         : RowOf(x.Recording, null, x.OwnerName, x.OwnerPhotoUrl, "view", null, SharingLabels.WithYou(x.Share.CreatedAt, now));
 
     private static RecordingRow RowOf(Recording r, string? phoneName, string ownerName, string? ownerPhotoUrl, string access, string? sharingLabel, string? sharedLabel) => new(

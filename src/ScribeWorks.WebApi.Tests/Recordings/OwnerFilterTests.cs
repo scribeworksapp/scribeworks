@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text.Json.Nodes;
+using ScribeWorks.WebApi.Features.Recordings.Contracts;
 using ScribeWorks.WebApi.Tests.Contracts;
 
 namespace ScribeWorks.WebApi.Tests.Recordings;
@@ -50,7 +51,7 @@ public class OwnerFilterTests : RecordingsFixture
         row["id"]!.GetValue<Guid>().ShouldBe(id);
         row["ownerName"]!.GetValue<string>().ShouldBe("of-others-owner");
         row["access"]!.GetValue<string>().ShouldBe("view");
-        row["sharedLabel"]!.GetValue<string>().ShouldBe("2 Jan · with you");
+        row["sharedLabel"]!.GetValue<string>().ShouldBe($"{Clock.GetUtcNow().UtcDateTime:d MMM} · with you");
         row["sharingLabel"].ShouldBeNull();
         row["phoneName"].ShouldBeNull();
     }
@@ -199,8 +200,126 @@ public class OwnerFilterTests : RecordingsFixture
         var row = Rows(after).Single()!;
         row["id"]!.GetValue<Guid>().ShouldBe(id);
         row["access"]!.GetValue<string>().ShouldBe("link");
-        row["sharedLabel"]!.GetValue<string>().ShouldBe("Link · 2 Jan");
+        row["sharedLabel"]!.GetValue<string>().ShouldBe($"Link · {Clock.GetUtcNow().UtcDateTime:d MMM}");
         row["sharingLabel"].ShouldBeNull();
         Count(after, "sharedWithMe").ShouldBe(1);
+    }
+
+    [Test]
+    public async Task List_WhenLinkRowReopenedLater_ShouldKeepFirstOpenDate()
+    {
+        using var owner = ClientFor(await TestUsers.ApprovedAsync("of-reopen-owner@example.test"));
+        using var viewer = ClientFor(await TestUsers.ApprovedAsync("of-reopen-viewer@example.test"));
+        var id = await CreateAsync(owner, NewRequest("of-reopen"));
+        await SetLinkScopeAsync(owner, id, "server");
+        var start = Clock.GetUtcNow();
+        await OpenAsViewerAsync(viewer, id);
+        Clock.Advance(TimeSpan.FromDays(3));
+        await OpenAsViewerAsync(viewer, id);
+
+        var row = Rows(await ListAsync(viewer, "?owner=others")).Single()!;
+
+        row["sharedLabel"]!.GetValue<string>().ShouldBe($"Link · {start.UtcDateTime:d MMM}");
+    }
+
+    [Test]
+    public async Task List_WhenAllAndRecordedAtInterleaved_ShouldMergeNewestFirst()
+    {
+        using var owner = ClientFor(await TestUsers.ApprovedAsync("of-merge-owner@example.test"));
+        using var viewer = ClientFor(await TestUsers.ApprovedAsync("of-merge-viewer@example.test"));
+        var viewerId = await UserIdOfAsync(owner, "of-merge-viewer@example.test");
+        static CreateRecordingRequest At(CreateRecordingRequest r, int day) => r with { RecordedAt = new DateTimeOffset(2026, 11, day, 9, 0, 0, TimeSpan.Zero) };
+        var own1 = await CreateAsync(viewer, At(NewRequest("of-merge-own1"), 1));
+        var own2 = await CreateAsync(viewer, At(NewRequest("of-merge-own2"), 3));
+        var shared1 = await CreateAsync(owner, At(NewRequest("of-merge-s1"), 2));
+        var shared2 = await CreateAsync(owner, At(NewRequest("of-merge-s2"), 4));
+        await ShareAsync(owner, shared1, viewerId);
+        await ShareAsync(owner, shared2, viewerId);
+
+        var page = await ListAsync(viewer, "?owner=all");
+
+        Rows(page).Select(r => r!["id"]!.GetValue<Guid>()).ToList().ShouldBe([shared2, own2, shared1, own1]);
+    }
+
+    [Test]
+    public async Task List_WhenAllAndFiltered_ShouldCountSourceChipsAcrossBothSets()
+    {
+        using var owner = ClientFor(await TestUsers.ApprovedAsync("of-chips-owner@example.test"));
+        using var viewer = ClientFor(await TestUsers.ApprovedAsync("of-chips-viewer@example.test"));
+        var viewerId = await UserIdOfAsync(owner, "of-chips-viewer@example.test");
+        var own = await CreateAsync(viewer, NewRequest("of-chips-own", "plaud", "Weekly own"));
+        await CreateAsync(viewer, NewRequest("of-chips-mic", "mic", "Memo", phoneName: null));
+        var s1 = await CreateAsync(owner, NewRequest("of-chips-s1", "plaud", "Weekly shared"));
+        var s2 = await CreateAsync(owner, NewRequest("of-chips-s2", "plaud", "Other"));
+        var s3 = await CreateAsync(owner, NewRequest("of-chips-s3", "file", "Voice.m4a"));
+        await ShareAsync(owner, s1, viewerId);
+        await ShareAsync(owner, s2, viewerId);
+        await ShareAsync(owner, s3, viewerId);
+
+        var bySource = await ListAsync(viewer, "?owner=all&source=plaud");
+        var byQuery = await ListAsync(viewer, "?owner=all&q=weekly");
+
+        Rows(bySource).Select(r => r!["id"]!.GetValue<Guid>()).ShouldBe([own, s1, s2], ignoreOrder: true);
+        Rows(byQuery).Select(r => r!["id"]!.GetValue<Guid>()).ShouldBe([own, s1], ignoreOrder: true);
+        foreach (var page in new[] { bySource, byQuery })
+        {
+            page["sources"]!.AsArray().Select(c => (c!["kind"]!.GetValue<string>(), c["count"]!.GetValue<int>()))
+                .ShouldBe([("plaud", 3), ("file", 1), ("mic", 1)], ignoreOrder: true);
+            Count(page, "mine").ShouldBe(2);
+            Count(page, "sharedWithMe").ShouldBe(3);
+            Count(page, "all").ShouldBe(5);
+        }
+    }
+
+    [Test]
+    public async Task List_WhenOwnerDisabled_ShouldStillListSharedRecordingForViewer()
+    {
+        using var owner = ClientFor(await TestUsers.ApprovedAsync("of-disabled-owner@example.test"));
+        using var viewer = ClientFor(await TestUsers.ApprovedAsync("of-disabled-viewer@example.test"));
+        var viewerId = await UserIdOfAsync(owner, "of-disabled-viewer@example.test");
+        var ownerId = await UserIdOfAsync(viewer, "of-disabled-owner@example.test");
+        var id = await CreateAsync(owner, NewRequest("of-disabled"));
+        await ShareAsync(owner, id, viewerId);
+
+        (await Client.PostAsync($"/api/admin/people/{ownerId}/reject", null)).StatusCode.ShouldBe(HttpStatusCode.NoContent);
+
+        var row = Rows(await ListAsync(viewer, "?owner=others")).Single()!;
+        row["id"]!.GetValue<Guid>().ShouldBe(id);
+        row["ownerName"]!.GetValue<string>().ShouldBe("of-disabled-owner");
+    }
+
+    [Test]
+    public async Task List_WhenCallerPending_ShouldBeEmpty()
+    {
+        using var pending = ClientFor(await TestUsers.PendingAsync("of-pending@example.test"));
+
+        var response = await pending.GetAsync("/api/recordings?owner=all");
+
+        if (response.StatusCode == HttpStatusCode.OK)
+        {
+            var page = (await JsonOf(response))!;
+            Rows(page).ShouldBeEmpty();
+            page["isEmpty"]!.GetValue<bool>().ShouldBeTrue();
+        }
+        else
+        {
+            response.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        }
+    }
+
+    [Test]
+    public async Task List_WhenPersonShareThenServerScope_ShouldStayWithYou()
+    {
+        using var owner = ClientFor(await TestUsers.ApprovedAsync("of-keep-owner@example.test"));
+        using var viewer = ClientFor(await TestUsers.ApprovedAsync("of-keep-viewer@example.test"));
+        var id = await CreateAsync(owner, NewRequest("of-keep"));
+        await ShareAsync(owner, id, await UserIdOfAsync(owner, "of-keep-viewer@example.test"));
+        await SetLinkScopeAsync(owner, id, "server");
+        await OpenAsViewerAsync(viewer, id);
+
+        var row = Rows(await ListAsync(viewer, "?owner=others")).Single()!;
+
+        row["access"]!.GetValue<string>().ShouldBe("view");
+        row["sharedLabel"]!.GetValue<string>().ShouldEndWith("· with you");
     }
 }
