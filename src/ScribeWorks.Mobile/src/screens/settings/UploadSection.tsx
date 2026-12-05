@@ -36,7 +36,7 @@ export function UploadSection() {
         <View style={styles.grow}>
           <Text style={[styles.title, { color: colors.ink }]}>Upload audio</Text>
           <Text style={[styles.desc, { color: colors.inkMuted }]}>
-            Off keeps audio on this phone; only text is sent
+            Off keeps audio on this phone; only text is sent. Speakers need the audio.
           </Text>
         </View>
         <Switch

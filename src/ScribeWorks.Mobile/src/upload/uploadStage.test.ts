@@ -183,4 +183,102 @@ describe('uploadStage', () => {
     expect(t.stage.accepts({ ...row, stage: 'uploaded' })).toBe(false);
     expect(t.stage.accepts({ ...row, stage: 'uploaded', audioUploaded: true })).toBe(true);
   });
+
+  describe('upload audio for this one', () => {
+    const uploadedWithFlag = async (options: Parameters<typeof setup>[0] = {}) => {
+      const t = await setup(options);
+      await t.settings.set({ uploadAudio: false });
+      await t.run();
+      await t.repo.update((await t.row()).id, { uploadAudioOnce: true });
+      return t;
+    };
+
+    it('sends the audio once even when upload audio is off', async () => {
+      const t = await uploadedWithFlag();
+      expect(t.fake.audio).toEqual([]);
+      expect(t.stage.accepts(await t.row())).toBe(true);
+      await t.run();
+      expect(t.fake.created).toHaveLength(1);
+      expect(t.fake.audio).toEqual([
+        { id: 'server-1', uri: 'file:///a.ogg', mimeType: 'audio/ogg' },
+      ]);
+      const row = await t.row();
+      expect(row).toMatchObject({ stage: 'uploaded', audioUploaded: true });
+      expect(row.uploadAudioOnce ?? false).toBe(false);
+      expect(t.settings.get().uploadAudio).toBe(false);
+    });
+
+    it('waits for wifi like other uploads, and uses mobile data only when allowed', async () => {
+      const t = await uploadedWithFlag({ wifi: false });
+      await t.run();
+      expect((await t.row()).stage).toBe('waiting_network');
+      expect(t.fake.audio).toEqual([]);
+      expect((await t.row()).uploadAudioOnce).toBe(true);
+      await t.settings.set({ useMobileData: true });
+      await t.run();
+      expect(t.fake.audio).toHaveLength(1);
+      expect(t.networkChecks.slice(-2)).toEqual([false, true]);
+    });
+
+    it('keeps the flag when the send fails so the next kick retries', async () => {
+      const fake = createFakeRecordingsApi();
+      let fail = true;
+      const api: RecordingsApi = {
+        ...fake,
+        putAudio: async (id, uri, mimeType) => {
+          if (fail) throw new ApiFailure('client', undefined, 'no');
+          return fake.putAudio(id, uri, mimeType);
+        },
+      };
+      const t = await uploadedWithFlag({ api });
+      await t.run();
+      expect((await t.row()).uploadAudioOnce).toBe(true);
+      expect((await t.row()).audioUploaded).toBe(false);
+      expect(await t.row()).toMatchObject({
+        stage: 'uploaded',
+        error: { stage: 'upload', message: 'no' },
+      });
+      expect(t.stage.accepts(await t.row())).toBe(true);
+      fail = false;
+      await t.run();
+      expect(await t.row()).toMatchObject({ audioUploaded: true, stage: 'uploaded' });
+    });
+
+    it('retries after waiting for wifi and then a failed send', async () => {
+      const fake = createFakeRecordingsApi();
+      let fail = true;
+      const api: RecordingsApi = {
+        ...fake,
+        putAudio: async (id, uri, mimeType) => {
+          if (fail) throw new ApiFailure('client', undefined, 'no');
+          return fake.putAudio(id, uri, mimeType);
+        },
+      };
+      const t = await setup({ wifi: false, api });
+      await t.settings.set({ uploadAudio: false });
+      // Already on the server, then flagged while off Wi-Fi.
+      await t.repo.update((await t.row()).id, {
+        serverId: 'server-1',
+        stage: 'uploaded',
+        uploadAudioOnce: true,
+      });
+      await t.run();
+      expect((await t.row()).stage).toBe('waiting_network');
+      await t.settings.set({ useMobileData: true });
+      await t.run();
+      expect(await t.row()).toMatchObject({ stage: 'uploaded', uploadAudioOnce: true });
+      expect(t.stage.accepts(await t.row())).toBe(true);
+      fail = false;
+      await t.run();
+      expect(await t.row()).toMatchObject({ stage: 'uploaded', audioUploaded: true });
+      expect(fake.audio).toHaveLength(1);
+    });
+
+    it('leaves rows without the flag alone', async () => {
+      const t = await setup();
+      await t.settings.set({ uploadAudio: false });
+      await t.run();
+      expect(t.stage.accepts(await t.row())).toBe(false);
+    });
+  });
 });
