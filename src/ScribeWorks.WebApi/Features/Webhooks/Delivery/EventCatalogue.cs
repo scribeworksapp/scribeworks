@@ -18,7 +18,7 @@ public sealed class EventCatalogue : IEventCatalogue
     public IReadOnlyList<EventInfo> All { get; } =
     [
         Available(EventTypes.RECORDING_UPLOADED, "A recording reached the server. Its audio follows if the phone uploads it."),
-        Available(EventTypes.TRANSCRIPT_READY, "A transcript is ready to read, including after \"Transcribe again\"."),
+        Available(EventTypes.TRANSCRIPT_READY, "A transcript is ready to read, straight after the recording is uploaded."),
         Later(EventTypes.CLEANUP_READY, "The cleaned-up transcript is ready.", "It arrives with the clean-up feature."),
         Later(EventTypes.SUMMARY_READY, "A summary was written, or written again.", "It arrives with the summaries feature."),
         Later(EventTypes.SPEAKERS_NAMED, "Someone named or renamed a speaker.", "It arrives with the speakers feature."),

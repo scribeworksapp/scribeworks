@@ -15,7 +15,7 @@
     },
     {
       "type": "transcript.ready",
-      "description": "A transcript is ready to read, including after \"Transcribe again\".",
+      "description": "A transcript is ready to read, straight after the recording is uploaded.",
       "selected": false,
       "available": true,
       "offLabel": null,
