@@ -84,17 +84,50 @@ public class MergeTests : SpeakersFixture
         await SetRemovedAsync(id, 1);
         var otherSpeaker = await IdOfAsync(other, 1);
 
-        foreach (var (from, into) in new[] { (2, await IdOfAsync(id, 2)), (2, await IdOfAsync(id, 3)), (2, await IdOfAsync(id, 1)), (2, otherSpeaker), (2, Guid.NewGuid()) })
+        var live = await IdOfAsync(id, 2);
+        var cases = new (Guid From, Guid Into)[]
         {
-            var response = await MergeAsync(Client, id, from, into);
+            (live, live),                                  // itself
+            (live, await IdOfAsync(id, 3)),                // into a merged speaker
+            (live, await IdOfAsync(id, 1)),                // into a removed speaker
+            (live, otherSpeaker),                          // into another recording's speaker
+            (live, Guid.NewGuid()),                        // into nobody
+            (await IdOfAsync(id, 1), live),                // a removed speaker
+            (await IdOfAsync(id, 3), live),                // an already merged speaker
+            (otherSpeaker, live),                          // another recording's speaker
+        };
+
+        foreach (var (from, into) in cases)
+        {
+            var response = await Client.PostAsJsonAsync($"/api/recordings/{id}/speakers/{from}/merge", new { intoSpeakerId = into });
             response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
             (await JsonOf(response))!["error"]!.GetValue<string>().ShouldBe("invalid_request");
         }
+    }
 
-        (await MergeAsync(Client, id, 1, await IdOfAsync(id, 2))).StatusCode.ShouldBe(HttpStatusCode.BadRequest);
-        (await MergeAsync(Client, id, 3, await IdOfAsync(id, 2))).StatusCode.ShouldBe(HttpStatusCode.BadRequest);
-        var response2 = await Client.PostAsJsonAsync($"/api/recordings/{id}/speakers/{otherSpeaker}/merge", new { intoSpeakerId = await IdOfAsync(id, 2) });
-        response2.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+    [Test]
+    public async Task Merge_WhenTheBodyHasNoTarget_ShouldBe400InvalidRequest()
+    {
+        var id = await SeededAsync("merge-no-target");
+
+        var response = await Client.PostAsJsonAsync($"/api/recordings/{id}/speakers/{await IdOfAsync(id, 1)}/merge", new { });
+
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        (await JsonOf(response))!["error"]!.GetValue<string>().ShouldBe("invalid_request");
+    }
+
+    [Test]
+    public async Task Unmerge_WhenTheSpeakerWasRemoved_ShouldBeAllowed()
+    {
+        var id = await SeededAsync("unmerge-removed");
+        await SetMergedAsync(id, 1, 2);
+        await SetRemovedAsync(id, 1);
+
+        (await UnmergeAsync(Client, id, 1)).StatusCode.ShouldBe(HttpStatusCode.OK);
+
+        var speaker = (await ReadSpeakersAsync(id)).Speakers.Single(s => s.Number == 1);
+        speaker.MergedIntoId.ShouldBeNull();
+        speaker.RemovedAt.ShouldNotBeNull();
     }
 
     [Test]

@@ -25,7 +25,7 @@ public class SpeakerMerging(ISpeakerGuard guard, AppDbContext db) : ISpeakerMerg
     {
         await guard.FindEditableAsync(recordingId);
         var from = await InRecordingAsync(recordingId, speakerId);
-        var into = await InRecordingAsync(recordingId, request.IntoSpeakerId);
+        var into = await InRecordingAsync(recordingId, request.IntoSpeakerId ?? throw new BadRequestException(INVALID_REQUEST));
 
         // The target must be a live speaker of its own: a merged or removed one would send the lines to a speaker that is
         // gone, and merging into a merged speaker is how a loop starts.
