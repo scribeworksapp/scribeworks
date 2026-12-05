@@ -30,9 +30,11 @@ export function createExpoMicPorts(recorder: AudioRecorder): MicPorts {
     getPermission: async () => toPermission(await getRecordingPermissionsAsync()),
     requestPermission: async () => toPermission(await requestRecordingPermissionsAsync()),
     startRecording: async () => {
-      // Keeps recording with the screen locked; the config plugin enables background recording.
+      // Set before prepare: prepareToRecordAsync binds the foreground service only if the mode already asked for it
+      // (AudioRecorder.kt:98), and record() throws when the service is not bound (AudioRecorder.kt:116).
       await setAudioModeAsync({
         allowsRecording: true,
+        allowsBackgroundRecording: true,
         playsInSilentMode: true,
         shouldPlayInBackground: true,
       });
