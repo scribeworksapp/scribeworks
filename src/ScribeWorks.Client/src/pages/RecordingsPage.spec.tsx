@@ -206,6 +206,15 @@ async function serveOwner(page: Page, rows: RecordingRow[], isEmpty = false) {
   return asked;
 }
 
+const ownRows = golden.rows.filter((r) => r.access === 'owner');
+const otherOwnedRow: RecordingRow = {
+  ...golden.rows[0],
+  ownerName: 'Priya Shah',
+  access: 'view',
+  sharingLabel: null,
+  sharedLabel: '4 Dec · with you',
+};
+
 const sharedRows: RecordingRow[] = [
   { ...golden.rows[0], sharedLabel: '4 Dec · with you' },
   {
@@ -256,15 +265,7 @@ for (const scheme of ['light', 'dark'] as const) {
 }
 
 test('RecordingsPage_WhenAll_ShouldMixOwnAndOthersLabels', async ({ mount, page }) => {
-  const own = golden.rows.find((r) => r.access === 'owner' && r.sharingLabel === 'Shared · 2')!;
-  const others: RecordingRow = {
-    ...golden.rows[0],
-    ownerName: 'Priya Shah',
-    access: 'view',
-    sharingLabel: null,
-    sharedLabel: '4 Dec · with you',
-  };
-  await serveOwner(page, [own, others]);
+  await serveOwner(page, [...ownRows, otherOwnedRow]);
   const component = await mount(<RecordingsStory />);
 
   await component
@@ -273,12 +274,12 @@ test('RecordingsPage_WhenAll_ShouldMixOwnAndOthersLabels', async ({ mount, page 
     .click();
 
   await expect(component.getByTestId('where')).toHaveText('/?owner=all');
-  await expect(component.getByRole('row', { name: new RegExp(own.title) })).toContainText(
-    'Shared · 2',
-  );
-  await expect(component.getByRole('row', { name: new RegExp(others.title) })).toContainText(
-    '4 Dec · with you',
-  );
+  await expect(component.getByRole('cell', { name: 'Private' })).toBeVisible();
+  const rowFor = (title: string) => component.getByRole('row', { name: new RegExp(title) });
+  await expect(rowFor('Plaud · 5 Dec 07:15')).toContainText('Shared · 2');
+  await expect(rowFor('Phone mic · 4 Dec 16:40')).toContainText('Private');
+  await expect(rowFor(otherOwnedRow.title)).toContainText('Priya Shah');
+  await expect(rowFor(otherOwnedRow.title)).toContainText('4 Dec · with you');
 });
 
 test('RecordingsPage_WhenOwnerFilterChosen_ShouldNarrowByOwnerName', async ({ mount, page }) => {
@@ -333,7 +334,7 @@ test('RecordingsPage_WhenOwnRecordingsButNothingShared_ShouldSayNothingShared', 
   page,
 }) => {
   await serveCategories(page, { mine: 2, sharedWithMe: 0, all: 2 }, (o) =>
-    o === 'others' ? [] : golden.rows,
+    o === 'others' ? [] : ownRows,
   );
   const component = await mount(<RecordingsStory />);
 
@@ -349,8 +350,8 @@ test('RecordingsPage_WhenSharedButNoOwnRecordings_ShouldSayNoOwnRecordingsOnMine
   mount,
   page,
 }) => {
-  await serveCategories(page, { mine: 0, sharedWithMe: 2, all: 2 }, (o) =>
-    o === 'others' ? golden.rows : [],
+  await serveCategories(page, { mine: 0, sharedWithMe: 1, all: 1 }, (o) =>
+    o === 'others' || o === 'all' ? [otherOwnedRow] : [],
   );
   const component = await mount(<RecordingsStory />);
 
@@ -362,10 +363,16 @@ test('RecordingsPage_WhenSearchMatchesNothingInANonEmptyCategory_ShouldSayNoMatc
   mount,
   page,
 }) => {
-  await serveCategories(page, { mine: 2, sharedWithMe: 0, all: 2 }, () => golden.rows);
+  await serveCategories(page, { mine: 2, sharedWithMe: 0, all: 2 }, () => ownRows);
   await page.route(/\/api\/recordings\?q=zzz$/, (route) =>
     route.fulfill({
-      json: { ...golden, rows: [], total: 0, isEmpty: false, counts: golden.counts },
+      json: {
+        ...golden,
+        rows: [],
+        total: 0,
+        isEmpty: false,
+        counts: { mine: 2, sharedWithMe: 0, all: 2 },
+      },
     }),
   );
   const component = await mount(<RecordingsStory />);
