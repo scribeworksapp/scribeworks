@@ -1,7 +1,6 @@
 import type { ModelStore } from '../core/transcribe/ModelStore';
-import { createFakeModelStore } from '../core/transcribe/fakeTranscribe';
+import { createFileModelStore } from '../models/fileModelStore';
 
-// TODO: replace with the downloading model store
 export function createModels(): ModelStore {
-  return createFakeModelStore();
+  return createFileModelStore();
 }

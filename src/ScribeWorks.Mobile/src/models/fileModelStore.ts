@@ -1,0 +1,115 @@
+import { sha256 } from '@noble/hashes/sha2.js';
+import { bytesToHex } from '@noble/hashes/utils.js';
+import { Directory, File, FileMode, Paths } from 'expo-file-system';
+import { createDownloadResumable } from 'expo-file-system/legacy';
+import type { ModelStore } from '../core/transcribe/ModelStore';
+import { modelCatalog } from './modelCatalog';
+import {
+  createModelStore,
+  type DownloadPort,
+  type ModelFilesPort,
+  type ModelSettings,
+  type SettingsPort,
+} from './createModelStore';
+
+const CHUNK = 4 * 1024 * 1024;
+
+const abortError = () => {
+  const error = new Error('The download was paused');
+  error.name = 'AbortError';
+  return error;
+};
+
+const resumeFile = (dest: string) => new File(`${dest}.resume`);
+
+const files: ModelFilesPort = {
+  exists: async (path) => new File(path).exists,
+  remove: async (path) => {
+    const file = new File(path);
+    if (file.exists) file.delete();
+    const folder = new Directory(path);
+    if (folder.exists) folder.delete();
+  },
+  move: async (from, to) => new File(from).move(new File(to)),
+  ensureDirectory: async (path) =>
+    new Directory(path).create({ intermediates: true, idempotent: true }),
+  // Hashed in chunks: the encoder is hundreds of MB, far too big to read at once.
+  sha256: async (path) => {
+    const handle = new File(path).open(FileMode.ReadOnly);
+    try {
+      const hash = sha256.create();
+      for (;;) {
+        const chunk = await handle.readBytes(CHUNK);
+        if (chunk.length === 0) break;
+        hash.update(chunk);
+      }
+      return bytesToHex(hash.digest());
+    } finally {
+      handle.close();
+    }
+  },
+};
+
+const downloads: DownloadPort = {
+  async download(url, dest, { resume, onProgress, signal }) {
+    if (signal.aborted) throw abortError();
+    const saved = resume && resumeFile(dest).exists ? await resumeFile(dest).text() : null;
+    const task = createDownloadResumable(
+      url,
+      dest,
+      {},
+      ({ totalBytesWritten }) => onProgress(totalBytesWritten),
+      saved ?? undefined,
+    );
+    let aborted = false;
+    const onAbort = () => {
+      aborted = true;
+      void task.pauseAsync().then((state) => {
+        if (state.resumeData) {
+          const file = resumeFile(dest);
+          if (!file.exists) file.create();
+          file.write(state.resumeData);
+        }
+      });
+    };
+    signal.addEventListener('abort', onAbort, { once: true });
+    try {
+      const result = await (saved ? task.resumeAsync() : task.downloadAsync());
+      if (aborted || !result) throw abortError();
+      if (result.status < 200 || result.status >= 300) {
+        throw new Error(`The download failed (HTTP ${result.status})`);
+      }
+      const marker = resumeFile(dest);
+      if (marker.exists) marker.delete();
+    } finally {
+      signal.removeEventListener('abort', onAbort);
+    }
+  },
+};
+
+function fileSettings(path: string): SettingsPort {
+  return {
+    async load() {
+      const file = new File(path);
+      if (!file.exists) return null;
+      return JSON.parse(await file.text()) as ModelSettings;
+    },
+    async save(settings) {
+      const file = new File(path);
+      if (!file.exists) file.create({ intermediates: true });
+      file.write(JSON.stringify(settings));
+    },
+  };
+}
+
+// C6 ModelStore on expo-file-system: models live under the app's document folder, one folder per model.
+export function createFileModelStore(): ModelStore {
+  const root = new Directory(Paths.document, 'speech-models').uri.replace(/\/$/, '');
+  return createModelStore({
+    catalog: modelCatalog,
+    root,
+    files,
+    downloads,
+    settings: fileSettings(`${root}/settings.json`),
+  });
+}
