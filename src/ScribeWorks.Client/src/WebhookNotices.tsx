@@ -1,8 +1,62 @@
-// TODO: replaced by the real S10 turned-off banner screen, keeping this file, export and props. Until then it is hidden, so the page keeps its look.
+import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { webhooksApi } from './api/webhooks';
+import type { Notice } from './api/webhooksTypes';
+
+// S10: a banner on every page for each webhook that was turned off. It reads the notices once when the shell mounts.
+// Opening the log or closing a banner marks the notice seen and removes it. No notices, or a failed read: nothing.
 export function WebhookNotices() {
+  const [notices, setNotices] = useState<Notice[]>([]);
+
+  useEffect(() => {
+    let mounted = true;
+    webhooksApi.notices().then(
+      (view) => {
+        if (mounted) setNotices(view.notices);
+      },
+      () => {},
+    );
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  const dismiss = (id: string) => {
+    setNotices((current) => current.filter((n) => n.id !== id));
+    webhooksApi.seen(id).catch(() => {});
+  };
+
+  if (notices.length === 0) return null;
   return (
-    <div data-testid="placeholder-WebhookNotices" className="sr-only">
-      WebhookNotices
+    <div className="mb-4 grid gap-3">
+      {notices.map((notice) => (
+        <div
+          key={notice.id}
+          role="alert"
+          data-testid="webhook-notice"
+          className="flex items-start gap-4 rounded-lg border border-danger bg-danger-soft p-4 text-danger"
+        >
+          <div className="grid flex-1 gap-1">
+            <p className="font-bold">{notice.title}</p>
+            <p className="text-sm">{notice.text}</p>
+            <Link
+              to={notice.logUrl}
+              onClick={() => dismiss(notice.id)}
+              className="text-sm font-bold underline"
+            >
+              Open the delivery log
+            </Link>
+          </div>
+          <button
+            type="button"
+            aria-label={`Close: ${notice.title}`}
+            onClick={() => dismiss(notice.id)}
+            className="px-2 text-lg font-bold"
+          >
+            ×
+          </button>
+        </div>
+      ))}
     </div>
   );
 }
