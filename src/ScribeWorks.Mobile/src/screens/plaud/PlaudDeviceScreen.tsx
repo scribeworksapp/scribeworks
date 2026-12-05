@@ -104,7 +104,13 @@ export function PlaudDeviceScreen() {
       <Text style={[styles.name, { color: colors.ink }]}>{source.name}</Text>
       <View style={styles.facts}>
         {nearby ? (
-          <Text style={[styles.pill, { color: colors.ok, backgroundColor: colors.okSoft }]}>
+          <Text
+            style={[
+              styles.pill,
+              styles.nearby,
+              { color: colors.ok, backgroundColor: colors.okSoft },
+            ]}
+          >
             Nearby
           </Text>
         ) : null}
@@ -123,7 +129,7 @@ export function PlaudDeviceScreen() {
           </View>
         )}
         {info.storageUsedPct === undefined ? null : (
-          <Text style={[styles.fact, { color: colors.inkMuted }]}>
+          <Text numberOfLines={1} style={[styles.fact, styles.shrink, { color: colors.inkMuted }]}>
             Storage {info.storageUsedPct}% used
           </Text>
         )}
@@ -258,13 +264,14 @@ const styles = StyleSheet.create({
   root: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, gap: 12 },
   content: { padding: 20, gap: 12 },
   name: { fontSize: 24, fontFamily: fonts.bold },
-  facts: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  fact: { fontFamily: fonts.regular, fontSize: 14 },
+  facts: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  fact: { fontFamily: fonts.regular, fontSize: 12 },
   mono: {
     fontFamily: Platform.select({ ios: 'Menlo', default: 'monospace' }),
-    fontSize: 13,
+    fontSize: 12,
+    flexShrink: 0,
   },
-  battery: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  battery: { flexDirection: 'row', alignItems: 'center', gap: 4, flexShrink: 0 },
   batteryBody: {
     width: 22,
     height: 11,
@@ -284,6 +291,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 4,
   },
+  nearby: { flexShrink: 0, fontSize: 13, paddingHorizontal: 8 },
+  shrink: { flexShrink: 1 },
   pillText: { fontFamily: fonts.bold, fontSize: 15 },
   pill: {
     fontFamily: fonts.bold,
