@@ -15,8 +15,9 @@ import {
   View,
 } from 'react-native';
 import type { LocalRecording, Segment } from '../../core/recordings/types';
+import type { SourceKind } from '../../core/sources/types';
 import { useServices } from '../../services/ServicesProvider';
-import { fonts, Icon, useTheme } from '../../theme';
+import { fonts, Icon, type IconName, useTheme } from '../../theme';
 import { StatePill } from '../../theme/StatePill';
 import { durationLabel } from '../home/recordingRows';
 import { screenTestIds } from '../screenTestIds';
@@ -28,6 +29,9 @@ import {
   transcriptText,
   whenLabel,
 } from './segmentLogic';
+
+// The meta row's icon for where the recording came from.
+const sourceIcons: Record<SourceKind, IconName> = { mic: 'mic', file: 'file', plaud: 'device' };
 
 // P4: the audio player, the transcript (tap a line to jump to it) and the ⋯ menu.
 export function RecordingScreen({ now = () => new Date() }: { now?: () => Date }) {
@@ -54,6 +58,8 @@ export function RecordingScreen({ now = () => new Date() }: { now?: () => Date }
 
   useEffect(() => {
     let live = true;
+    // A new id starts unloaded, so the last recording's state never shows as this one's "not found".
+    setLoaded(false);
     const load = () =>
       void Promise.all([repo.get(id), repo.segments(id)]).then(([row, segs]) => {
         if (!live) return;
@@ -234,7 +240,7 @@ export function RecordingScreen({ now = () => new Date() }: { now?: () => Date }
       )}
 
       <View style={styles.metaRow}>
-        <Icon name="device" color={colors.inkMuted} size={18} />
+        <Icon name={sourceIcons[rec.sourceKind]} color={colors.inkMuted} size={18} />
         <Text
           style={[styles.meta, styles.metaSource, { color: colors.inkMuted }]}
           numberOfLines={1}
