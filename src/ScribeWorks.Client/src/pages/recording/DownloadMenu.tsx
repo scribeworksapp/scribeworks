@@ -5,7 +5,16 @@ import type { TranscriptFormat } from '../../api/recordingsTypes';
 
 const formats: TranscriptFormat[] = ['txt', 'md', 'srt', 'vtt'];
 
-export function DownloadMenu({ id, hasAudio }: { id: string; hasAudio: boolean }) {
+type Props = {
+  id: string;
+  // Audio is offered only when it exists and the person may download it (D7).
+  hasAudio: boolean;
+  canDownloadAudio: boolean;
+  // A download that may have lost access: the page re-reads itself and shows S20 on a 404.
+  onDownload?: () => void;
+};
+
+export function DownloadMenu({ id, hasAudio, canDownloadAudio, onDownload }: Props) {
   const [open, setOpen] = useState(false);
   const item = 'block rounded-md px-3 py-1.5 text-sm text-ink hover:bg-signal-soft';
   return (
@@ -18,12 +27,18 @@ export function DownloadMenu({ id, hasAudio }: { id: string; hasAudio: boolean }
         className="inline-flex items-center gap-2 rounded-lg border border-edge-strong bg-panel px-3 py-2 text-sm font-bold text-ink"
       >
         <DownloadIcon size={16} />
-        Download ▾
+        {canDownloadAudio ? 'Download' : 'Download transcript'} ▾
       </button>
       {open && (
         <div role="menu" className="panel absolute right-0 z-10 mt-1 grid min-w-44 p-1 shadow-lg">
-          {hasAudio && (
-            <a role="menuitem" className={item} href={recordingApi.audioDownloadUrl(id)} download>
+          {hasAudio && canDownloadAudio && (
+            <a
+              role="menuitem"
+              className={item}
+              href={recordingApi.audioDownloadUrl(id)}
+              download
+              onClick={onDownload}
+            >
               Audio
             </a>
           )}
@@ -34,6 +49,7 @@ export function DownloadMenu({ id, hasAudio }: { id: string; hasAudio: boolean }
               className={item}
               href={recordingApi.transcriptUrl(id, format)}
               download
+              onClick={onDownload}
             >
               Transcript .{format}
             </a>
@@ -45,26 +61,43 @@ export function DownloadMenu({ id, hasAudio }: { id: string; hasAudio: boolean }
 }
 
 // The mock-up's DOWNLOAD card: the same links as the menu, laid out as rows.
-export function DownloadCard({ id, hasAudio }: { id: string; hasAudio: boolean }) {
+export function DownloadCard({ id, hasAudio, canDownloadAudio, onDownload }: Props) {
   const link = 'font-semibold text-signal-text';
   return (
     <section aria-label="Download" className="panel p-4">
       <h2 className="text-xs font-bold tracking-widest text-ink-muted uppercase">Download</h2>
       <dl className="mt-3 grid grid-cols-[96px_1fr] gap-x-3 gap-y-2 text-sm">
-        {hasAudio && (
+        {canDownloadAudio && hasAudio && (
           <>
             <dt className="text-ink-muted">Audio</dt>
             <dd>
-              <a className={link} href={recordingApi.audioDownloadUrl(id)} download>
+              <a
+                className={link}
+                href={recordingApi.audioDownloadUrl(id)}
+                download
+                onClick={onDownload}
+              >
                 Audio file
               </a>
             </dd>
           </>
         )}
+        {!canDownloadAudio && (
+          <>
+            <dt className="text-ink-muted">Audio</dt>
+            <dd className="text-ink-faint">Only the owner</dd>
+          </>
+        )}
         <dt className="text-ink-muted">Transcript</dt>
         <dd className="flex flex-wrap gap-x-2">
           {formats.map((format) => (
-            <a key={format} className={link} href={recordingApi.transcriptUrl(id, format)} download>
+            <a
+              key={format}
+              className={link}
+              href={recordingApi.transcriptUrl(id, format)}
+              download
+              onClick={onDownload}
+            >
               .{format}
             </a>
           ))}

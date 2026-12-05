@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { getRecordings } from '../api/recordings';
-import type { RecordingsPage as RecordingsData } from '../api/recordingsTypes';
+import type { OwnerFilter, RecordingsPage as RecordingsData } from '../api/recordingsTypes';
 import { useLiveEvent, useReReadOnLive } from '../realtime/hooks';
 import { formatClock } from './recording/formatClock';
 import { EmptyRecordings } from './recordings/EmptyRecordings';
@@ -14,6 +14,9 @@ export function RecordingsPage() {
   const [params, setParams] = useSearchParams();
   const q = params.get('q') ?? '';
   const source = params.get('source') ?? '';
+  const ownerParam = params.get('owner');
+  const owner: OwnerFilter = ownerParam === 'others' || ownerParam === 'all' ? ownerParam : 'mine';
+  const [ownerName, setOwnerName] = useState('');
   const [search, setSearch] = useState(q);
   const [data, setData] = useState<RecordingsData | null>(null);
   const [failed, setFailed] = useState(false);
@@ -28,7 +31,7 @@ export function RecordingsPage() {
   useReReadOnLive(reReadNow);
 
   const update = useCallback(
-    (next: { q?: string; source?: string }) => {
+    (next: { q?: string; source?: string; owner?: string }) => {
       setFailed(false);
       setParams(
         (current) => {
@@ -59,8 +62,8 @@ export function RecordingsPage() {
   const shownQuery = useRef<string | null>(null);
   useEffect(() => {
     let current = true;
-    const query = `${q}&${source}`;
-    getRecordings(q, source).then(
+    const query = `${q}&${source}&${owner}`;
+    getRecordings(q, source, owner === 'mine' ? undefined : owner).then(
       (page) => {
         if (!current) return;
         shownQuery.current = query;
@@ -72,7 +75,12 @@ export function RecordingsPage() {
     return () => {
       current = false;
     };
-  }, [q, source, attempt, reRead]);
+  }, [q, source, owner, attempt, reRead]);
+
+  // The Owner: anyone choice is dropped when the rows now loaded no longer include that owner.
+  const owners = [...new Set((data?.rows ?? []).map((r) => r.ownerName))].sort();
+  const ownerGone = ownerName !== '' && data !== null && !owners.includes(ownerName);
+  if (ownerGone) setOwnerName('');
 
   const retry = () => {
     setFailed(false);
@@ -90,13 +98,32 @@ export function RecordingsPage() {
     );
   }
   if (!data) return <h1 className="page-title">Recordings</h1>;
+  // C4: isEmpty means the caller has nothing at all, own or shared.
   if (data.isEmpty) return <EmptyRecordings />;
+
+  const shown =
+    owner !== 'mine' && ownerName && !ownerGone
+      ? data.rows.filter((r) => r.ownerName === ownerName)
+      : data.rows;
+  // An empty category (by the counts) is told apart from a search or source that matches nothing.
+  const categoryCount = {
+    mine: data.counts.mine,
+    others: data.counts.sharedWithMe,
+    all: data.counts.all,
+  }[owner];
+  const emptyMessage =
+    categoryCount > 0
+      ? 'No recordings match.'
+      : owner === 'others'
+        ? 'Nothing has been shared with you yet.'
+        : 'You have no recordings of your own yet.';
 
   return (
     <div className="space-y-4">
       <h1 className="page-title">
         Recordings{' '}
         <span className="text-meta font-normal text-ink-muted">
+          {owner === 'others' ? 'Shared with me · ' : owner === 'all' ? 'All · ' : ''}
           {data.total} · {formatClock(data.totalDurationMs / 1000)}
         </span>
       </h1>
@@ -106,8 +133,14 @@ export function RecordingsPage() {
         sources={data.sources}
         source={source}
         onSource={(kind) => update({ source: kind })}
+        owner={owner}
+        counts={data.counts}
+        onOwner={(next) => update({ owner: next === 'mine' ? '' : next })}
+        owners={owners}
+        ownerName={ownerGone ? '' : ownerName}
+        onOwnerName={setOwnerName}
       />
-      <RecordingsTable rows={data.rows} />
+      <RecordingsTable rows={shown} showOwner={owner !== 'mine'} emptyMessage={emptyMessage} />
     </div>
   );
 }
