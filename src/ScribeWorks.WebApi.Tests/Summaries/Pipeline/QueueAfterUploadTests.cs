@@ -56,6 +56,18 @@ public class QueueAfterUploadTests : QueueFixture
     }
 
     [Test]
+    public async Task AfterUpload_WhenThaiOfRealisticLength_ShouldQueueIt()
+    {
+        var id = await UploadTextAsync(ThaiSamples.VoiceNote, "th");
+        var tiny = await UploadTextAsync(ThaiSamples.Tiny, "th");
+        await WhenIdleAsync();
+
+        Runner.Calls.ShouldContain(id);
+        Runner.Calls.ShouldNotContain(tiny);
+        (await Probe.ReadAsync(tiny)).ShouldBeNull();
+    }
+
+    [Test]
     public async Task Requested_WhenAutoOff_ShouldStillQueue()
     {
         Settings.Setup = FakeLlmSettings.Ready() with { Endpoint = null, AutoSummarise = false };

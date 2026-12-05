@@ -9,7 +9,7 @@ public static class SummaryLabels
     public const int POLL_MS = 3000;
 
     // Under this many words a transcript is not summarised automatically (S15).
-    public const int TOO_SHORT_WORDS = 80;
+    public const int TOO_SHORT_WORDS = Engine.SpeechLength.MIN_WORDS;
 
     private static readonly CultureInfo Culture = CultureInfo.InvariantCulture;
 

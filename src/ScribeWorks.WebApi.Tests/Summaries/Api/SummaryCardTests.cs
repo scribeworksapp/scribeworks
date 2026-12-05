@@ -224,6 +224,19 @@ public class SummaryCardTests : SummaryApiFixture
     }
 
     [Test]
+    public async Task Card_WhenThaiOfRealisticLength_ShouldNotBeTooShort()
+    {
+        var longId = await CreateAsync(Client, "card-thai-long", ThaiSamples.VoiceNote);
+        var tinyId = await CreateAsync(Client, "card-thai-tiny", ThaiSamples.Tiny);
+
+        var thaiLong = await BodyOf(await Client.GetAsync(Url(longId)));
+        var tiny = await BodyOf(await Client.GetAsync(Url(tinyId)));
+
+        thaiLong["state"]!.GetValue<string>().ShouldBe("none");
+        tiny["state"]!.GetValue<string>().ShouldBe("tooShort");
+    }
+
+    [Test]
     public async Task Card_WhenOtherPersonsRecording_Should404()
     {
         var id = await ReadyAsync("card-others");

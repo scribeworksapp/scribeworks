@@ -38,9 +38,11 @@ public abstract class BackfillFixture : ApiTestFixture
         Settings.Setup = FakeLlmSettings.Ready();
     }
 
-    protected async Task<Guid> UploadAsync(DateTimeOffset recordedAt, int words = 120)
+    protected Task<Guid> UploadAsync(DateTimeOffset recordedAt, int words = 120)
+        => UploadTextAsync(recordedAt, string.Join(' ', Enumerable.Repeat("word", words)));
+
+    protected async Task<Guid> UploadTextAsync(DateTimeOffset recordedAt, string text)
     {
-        var text = string.Join(' ', Enumerable.Repeat("word", words));
         var request = new CreateRecordingRequest(
             "plaud",
             "Plaud NotePin",

@@ -37,9 +37,7 @@ public abstract partial class RealModelFixture : ApiTestFixture
     protected sealed record Outcome(SummaryCardView Card, int Parts, double Seconds, long DurationMs);
 
     // Uploads the transcript, waits for the worker and returns the finished card.
-    // asked = a person presses Summarise after the upload. A Thai transcript needs it: the queue skips an upload of fewer than 80
-    // "words" counted between spaces, and Thai has no spaces (a bug; see the SCR-182 report).
-    protected async Task<Outcome> SummariseAsync(RealTranscript transcript, bool asked = false)
+    protected async Task<Outcome> SummariseAsync(RealTranscript transcript)
     {
         var request = new CreateRecordingRequest(
             "plaud", "Plaud NotePin", $"real-{Interlocked.Increment(ref _next)}", transcript.Title,
@@ -49,11 +47,6 @@ public abstract partial class RealModelFixture : ApiTestFixture
         var response = await Client.PostAsJsonAsync("/api/recordings", request);
         response.EnsureSuccessStatusCode();
         var id = (await response.Content.ReadFromJsonAsync<CreateRecordingResponse>())!.Id;
-        if (asked)
-        {
-            (await Client.PostAsJsonAsync($"/api/recordings/{id}/summary", new SummariseRequest(null))).EnsureSuccessStatusCode();
-        }
-
         await Factory.Services.GetRequiredService<SummaryWork>().WhenIdleAsync();
         watch.Stop();
 

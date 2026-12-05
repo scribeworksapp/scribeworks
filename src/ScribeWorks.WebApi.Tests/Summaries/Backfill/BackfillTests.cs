@@ -64,6 +64,19 @@ public class BackfillTests : BackfillFixture
     }
 
     [Test]
+    public async Task Start_WhenThaiOfRealisticLength_ShouldQueueItAndLeaveTinyOut()
+    {
+        var thai = await UploadTextAsync(Day, ThaiSamples.VoiceNote);
+        var tiny = await UploadTextAsync(Day, ThaiSamples.Tiny);
+        Queue.Clear();
+
+        await PostAsync(Client, "start");
+
+        Queue.Jobs.Select(j => j.RecordingId).ShouldContain(thai);
+        Queue.Jobs.Select(j => j.RecordingId).ShouldNotContain(tiny);
+    }
+
+    [Test]
     public async Task Stop_ShouldCancelBackfill()
     {
         var before = Queue.Cancels;
