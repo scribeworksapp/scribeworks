@@ -13,7 +13,7 @@ public interface IRetryNow
 }
 
 [RegisterPerRequest(For = typeof(IRetryNow))]
-public class RetryNow(IWebhookAccess access, AppDbContext db, RetryScheduleProvider schedules, IDeliverySender sender) : IRetryNow
+public class RetryNow(IWebhookAccess access, AppDbContext db, RetryScheduleProvider schedules, IDeliverySender sender, ILogger<RetryNow> logger) : IRetryNow
 {
     public async Task RunAsync(string id, CancellationToken ct)
     {
@@ -28,7 +28,15 @@ public class RetryNow(IWebhookAccess access, AppDbContext db, RetryScheduleProvi
             // Whoever takes a try off the schedule sends it, so a try the pump already took isn't sent twice.
             if (await schedules.Current.RemoveAsync(deliveryId))
             {
-                await sender.SendAsync(deliveryId, false, ct);
+                try
+                {
+                    await sender.SendAsync(deliveryId, false, ct);
+                }
+                catch (Exception ex) when (!ct.IsCancellationRequested)
+                {
+                    // One delivery that can't be sent doesn't stop the others, as in the pump.
+                    logger.LogError(ex, "Retry now could not send delivery {DeliveryId}", deliveryId);
+                }
             }
         }
     }

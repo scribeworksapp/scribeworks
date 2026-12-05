@@ -1,5 +1,5 @@
-using System.Net;
 using Agoda.IoC.Core;
+using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.EntityFrameworkCore;
 using ScribeWorks.WebApi.Data;
 using ScribeWorks.WebApi.Features.Webhooks.Data;
@@ -103,14 +103,11 @@ public sealed class DeliveryOutcome(AppDbContext db, RetryScheduleProvider sched
     {
         if (result.StatusCode is { } code)
         {
-            var phrase = Enum.IsDefined(typeof(HttpStatusCode), code) ? SplitWords(((HttpStatusCode)code).ToString()) : null;
-            return phrase == null ? code.ToString() : $"{code} {phrase}";
+            var phrase = ReasonPhrases.GetReasonPhrase(code);
+            return phrase.Length == 0 ? code.ToString() : $"{code} {phrase}";
         }
 
         return result.Error is { Length: > 0 } error ? error : "no reply";
     }
 
-    // "BadGateway" -> "Bad Gateway"
-    private static string SplitWords(string name)
-        => string.Concat(name.Select((c, i) => i > 0 && char.IsUpper(c) ? " " + c : c.ToString()));
 }
