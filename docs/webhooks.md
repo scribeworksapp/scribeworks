@@ -48,7 +48,7 @@ The page says what is wrong when it refuses a webhook:
 | Event | Fires when |
 |---|---|
 | `recording.uploaded` | The phone creates a recording on the server. |
-| `transcript.ready` | A transcript is on the server. It also fires again after "Transcribe again" on the phone. |
+| `transcript.ready` | A transcript is on the server. It fires once per recording, straight after `recording.uploaded`, when the phone creates the recording. "Transcribe again" on the phone does not raise it. |
 | `cleanup.ready` | The clean-up of a transcript finishes. Not on yet. |
 | `summary.ready` | A summary is written, or written again. Not on yet. |
 | `speakers.named` | Someone names or renames a speaker. Not on yet. |
@@ -318,8 +318,9 @@ A receiver succeeds when it answers with a 2xx status within 10 seconds. ScribeW
 - A delivery that works clears the failing state.
 - A delivery that used all four tries and failed counts as one failure. After 10 failed deliveries in a row, the webhook
   turns itself off. Redeliveries and test events never count.
-- When a webhook is turned off, its owner sees a banner on every web page until they look. Open the webhook's delivery
-  log and choose Turn on once the receiver is fixed. Events raised while it was off are not sent for it afterwards.
+- When a webhook is turned off, its owner sees a banner on every web page until the owner opens the delivery log or
+  closes the banner. Once the receiver is fixed, open the delivery log (for admins and server webhooks, Settings ›
+  Server webhooks) and choose Turn on. Events raised while it was off are not sent for it afterwards.
 - Retry now, in the delivery log, tries every waiting retry straight away.
 
 ## The delivery log
@@ -425,7 +426,7 @@ may use any address and `http`. Server webhooks get every recording, so review t
 By default the event queue and the retry schedule live in the server's memory, which is right for one instance. With
 more than one instance, set `SCRIBEWORKS_REDIS_URL` so the instances share the queue and each event is delivered once.
 
-Without Redis, a restart loses nothing it can recover. Nothing is marked Failed at start-up: waiting retries go back on
+Without Redis, a normal restart loses nothing. Nothing is marked Failed at start-up: waiting retries go back on
 the schedule from the delivery log, and events still queued at shutdown are saved to `pending-events.jsonl` beside the
 database and re-queued at start. A server that is killed instead of stopped can lose the events in its queue and the
 try it was sending. Redeliver covers that. With Redis, none of this runs.
