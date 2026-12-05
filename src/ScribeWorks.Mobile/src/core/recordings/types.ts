@@ -38,5 +38,7 @@ export interface LocalRecording {
   language?: string;
   engine?: string;
   createdAt: string;
+  // False keeps this recording's events away from webhooks; sent with the upload and set on the server later.
+  sendToWebhooks: boolean;
   deletedAt?: string;
 }

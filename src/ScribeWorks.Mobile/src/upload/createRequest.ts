@@ -21,7 +21,6 @@ export function buildCreateRequest(
     language: rec.language,
     engine: rec.engine,
     segments,
-    // TODO: send the person's webhook choice.
-    sendToWebhooks: true,
+    sendToWebhooks: rec.sendToWebhooks,
   };
 }

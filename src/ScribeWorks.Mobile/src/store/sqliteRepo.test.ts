@@ -59,6 +59,23 @@ describe('sqlite repo', () => {
     expect((await reopened.add(newRecording)).created).toBe(false);
   });
 
+  it('migrations: an old database gains send_to_webhooks = 1', async () => {
+    const db = createBetterSqliteDb(join(dir, 'old.db'));
+    // A database as the first migration left it, with a row already in it.
+    await db.exec(migrations[0]);
+    await db.exec('PRAGMA user_version = 1');
+    await db.run(
+      `INSERT INTO recordings (id, source_kind, source_name, external_id, title, recorded_at, duration_ms,
+         mime_type, stage, created_at)
+       VALUES ('old-1', 'plaud', 'Plaud', 'old', 'Old', '2026-12-01T08:00:00+07:00', 1000, 'audio/ogg', 'uploaded', '2026-12-01T00:00:00Z')`,
+    );
+
+    const repo = createSqliteRepo(db, options());
+
+    expect((await repo.get('old-1'))?.sendToWebhooks).toBe(true);
+    expect(await db.all('PRAGMA user_version')).toEqual([{ user_version: migrations.length }]);
+  });
+
   it('sqlite repo: migrates from version 0', async () => {
     const db = createBetterSqliteDb(join(dir, 'migrate.db'));
     expect(await db.all('PRAGMA user_version')).toEqual([{ user_version: 0 }]);

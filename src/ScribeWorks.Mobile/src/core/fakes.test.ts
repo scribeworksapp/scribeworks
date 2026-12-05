@@ -83,6 +83,7 @@ describe('fakes', () => {
         title: 't',
         recordedAt: '2026-12-05T07:15:00+07:00',
         durationMs: 1,
+        sendToWebhooks: true,
         phoneName: 'p',
         language: 'en',
         engine: 'fake',

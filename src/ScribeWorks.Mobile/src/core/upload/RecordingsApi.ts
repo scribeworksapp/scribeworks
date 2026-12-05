@@ -13,8 +13,8 @@ export interface CreateRecordingRequest {
   language: string;
   engine: string;
   segments: Segment[];
-  // The recording's webhook opt-out: false keeps its events away from webhooks (default true).
-  sendToWebhooks?: boolean;
+  // The recording's webhook opt-out: false keeps its events away from webhooks.
+  sendToWebhooks: boolean;
 }
 
 // C3 /api/me.

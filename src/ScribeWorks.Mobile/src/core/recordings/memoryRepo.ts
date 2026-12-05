@@ -46,6 +46,7 @@ export function createMemoryRepo(options: MemoryRepoOptions = {}): RecordingsRep
         stage: stage ?? 'queued',
         progress: 0,
         audioUploaded: false,
+        sendToWebhooks: true,
         createdAt: now(),
       };
       rows.set(recording.id, recording);

@@ -34,6 +34,7 @@ interface Row {
   language: string | null;
   engine: string | null;
   created_at: string;
+  send_to_webhooks: number;
   deleted_at: string | null;
 }
 
@@ -51,6 +52,7 @@ function toRecording(row: Row): LocalRecording {
     stage: row.stage,
     progress: row.progress,
     audioUploaded: row.audio_uploaded === 1,
+    sendToWebhooks: row.send_to_webhooks === 1,
     createdAt: row.created_at,
   };
   if (row.error_stage !== null && row.error_message !== null)
@@ -84,6 +86,7 @@ const patchColumns: Record<keyof RecordingPatch, (v: never) => Record<string, Sq
   words: (v: number | undefined) => ({ words: v ?? null }),
   language: (v: string | undefined) => ({ language: v ?? null }),
   engine: (v: string | undefined) => ({ engine: v ?? null }),
+  sendToWebhooks: (v: boolean) => ({ send_to_webhooks: v ? 1 : 0 }),
   deletedAt: (v: string | undefined) => ({ deleted_at: v ?? null }),
 };
 
