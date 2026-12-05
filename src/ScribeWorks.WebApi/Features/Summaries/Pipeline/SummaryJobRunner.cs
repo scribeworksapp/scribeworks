@@ -152,6 +152,7 @@ public sealed class SummaryJobRunner(
             Model = endpoint.Model,
             Host = endpoint.Host,
             Parts = result.Parts,
+            ByUserId = summary.RequestedByUserId,
             MadeAt = now,
         });
         db.SummaryParts.RemoveRange(await db.SummaryParts.Where(p => p.RecordingId == summary.RecordingId).ToListAsync(cancellationToken));

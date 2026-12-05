@@ -69,5 +69,19 @@ public class QueueAfterUploadTests : QueueFixture
         var row = (await Probe.ReadAsync(id))!.Summary;
         row.Reason.ShouldBe(SummaryJobReason.Requested);
         row.RequestedTemplateId.ShouldBe(template);
+        row.RequestedByUserId.ShouldBeNull();
+    }
+
+    [Test]
+    public async Task Requested_WhenAPersonAsked_ShouldKeepWhoOnTheRow()
+    {
+        var id = await UploadAsync();
+        await WhenIdleAsync();
+        var asker = Guid.NewGuid();
+
+        await Queue.EnqueueAsync(new(id, Features.Summaries.SummaryJobReason.Requested, null, asker));
+        await WhenIdleAsync();
+
+        (await Probe.ReadAsync(id))!.Summary.RequestedByUserId.ShouldBe(asker);
     }
 }

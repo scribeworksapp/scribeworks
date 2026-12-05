@@ -124,6 +124,52 @@ public class SummaryActionTests : SummaryApiFixture
     }
 
     [Test]
+    public async Task Summarise_ShouldRecordWhoAsked()
+    {
+        const string email = "summarise-asker@example.test";
+        using var person = ClientFor(await TestUsers.ApprovedAsync(email));
+        var id = await CreateAsync(person, "summarise-asker");
+
+        (await person.PostAsync(Url(id), content: null)).StatusCode.ShouldBe(HttpStatusCode.Accepted);
+
+        Queue.Jobs.Single(j => j.RecordingId == id && j.Reason == SummaryJobReason.Requested).RequestedByUserId.ShouldBe(await Probe.UserIdAsync(email));
+    }
+
+    [Test]
+    public async Task Summarise_WhenUpload_ShouldLeaveRequesterEmpty()
+    {
+        var id = await CreateAsync(Client, "summarise-upload");
+
+        Queue.Jobs.Single(j => j.RecordingId == id && j.Reason == SummaryJobReason.AfterUpload).RequestedByUserId.ShouldBeNull();
+    }
+
+    [Test]
+    public async Task Versions_WhenGeneratedForAPerson_ShouldNameThem()
+    {
+        const string email = "versions-asker@example.test";
+        using var person = ClientFor(await TestUsers.ApprovedAsync(email));
+        var asker = await Probe.UserIdAsync(email);
+        var id = await CreateAsync(person, "versions-asker");
+        await Seed.SummaryAsync(id, new SummarySpec
+        {
+            TemplateId = Guid.NewGuid(),
+            TemplateName = "Meeting",
+            TemplateVersion = 1,
+            Versions = [new SpecVersion("## Overview\nFirst.\n", Model: "llama"), new SpecVersion("## Overview\nSecond.\n", Model: "llama", ByUserId: asker)],
+        });
+
+        var body = await BodyOf(await person.GetAsync(Url(id, "/versions")));
+
+        ContractShape.AssertMatches(body, "summaries/summary-versions.json");
+        var rows = body["versions"]!.AsArray();
+        rows[0]!["byLabel"]!.GetValue<string>().ShouldEndWith(" · asked by " + await NameOfAsync(person));
+        rows[0]!["byLabel"]!.GetValue<string>().ShouldStartWith("llama");
+        rows[1]!["byLabel"]!.GetValue<string>().ShouldBe("llama");
+    }
+
+    private static async Task<string> NameOfAsync(HttpClient client) => (await client.GetFromJsonAsync<System.Text.Json.Nodes.JsonNode>("/api/me"))!["name"]!.GetValue<string>();
+
+    [Test]
     public async Task Summarise_WhenOtherPersonsRecording_Should404()
     {
         var id = await CreateAsync(Client, "summarise-others");
