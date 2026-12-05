@@ -28,14 +28,16 @@ test('webhook page: an existing webhook shows its name, its pill and both tabs',
 
 test('webhook page: the Deliveries tab passes the recording from the address', async ({
   mount,
+  page,
 }) => {
   const component = await mount(<WebhookPageStory />, {
     hooksConfig: { route: `/settings/webhooks/${id}/deliveries?recording=0193c7a1` },
   });
 
-  const log = component.getByTestId('placeholder-DeliveryLog');
-  await expect(log).toHaveAttribute('data-webhook-id', id);
-  await expect(log).toHaveAttribute('data-recording-id', '0193c7a1');
+  await expect(component.getByTestId('log-narrowed')).toBeVisible();
+  await expect
+    .poll(() => page.evaluate(() => window.calls!))
+    .toContain(`GET /api/webhooks/${id}/deliveries?filter=all&recording=0193c7a1`);
   await expect(component.getByTestId('webhook-form')).toHaveCount(0);
 });
 
