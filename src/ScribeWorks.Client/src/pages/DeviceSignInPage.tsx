@@ -16,6 +16,9 @@ type Step =
 // How long the page may stay visible after Continue before it offers the Open the app button.
 const OPEN_APP_DELAY_MS = 2000;
 
+// The server's own check on state (DeviceSignIn): it is echoed into the scribeworks:// URL, so it must match.
+const STATE_PATTERN = /^[A-Za-z0-9_-]{16,128}$/;
+
 // /device-sign-in?challenge=&state=&device= (C4): the phone app opens it in the system browser. Continue mints a
 // one-use code, then sends the person back to the app with it; the Open the app button shows if the page is still
 // visible 2 s later (the browser didn't follow the redirect). Pending people may use it, so the app can show them the pending answer itself.
@@ -23,11 +26,14 @@ export function DeviceSignInPage() {
   const [params] = useSearchParams();
   const me = useMe();
   const signOut = useSignOut();
+  const [signOutFailed, setSignOutFailed] = useState(false);
   const [step, setStep] = useState<Step>({ kind: 'confirm' });
   const minted = step.kind === 'minted';
   useEffect(() => {
     if (!minted) return;
     const timer = setTimeout(() => {
+      // Still visible means the browser didn't hand back to the app.
+      if (document.visibilityState !== 'visible') return;
       setStep((current) => (current.kind === 'minted' ? { ...current, stayed: true } : current));
     }, OPEN_APP_DELAY_MS);
     return () => clearTimeout(timer);
@@ -36,7 +42,7 @@ export function DeviceSignInPage() {
   const state = params.get('state') ?? '';
   const deviceName = (params.get('device') ?? '').trim();
 
-  if (challenge === '' || state === '' || deviceName === '') {
+  if (challenge === '' || !STATE_PATTERN.test(state) || deviceName === '') {
     return (
       <main data-testid={IDS.page} className="mx-auto grid max-w-sm gap-4 px-4 py-16">
         <h1 className="page-title">Sign in to ScribeWorks</h1>
@@ -61,7 +67,7 @@ export function DeviceSignInPage() {
 
   const minting = step.kind === 'minting';
   const firstName = me?.name?.trim().split(/\s+/)[0] ?? '';
-  const cancelUrl = `scribeworks://signed-in?error=cancelled&state=${encodeURIComponent(state)}`;
+  const cancelUrl = `scribeworks://signed-in?error=cancelled&state=${encodeURIComponent(state)}&iss=${encodeURIComponent(window.location.origin)}`;
   return (
     <main data-testid={IDS.page} className="mx-auto grid max-w-sm gap-4 px-4 py-10">
       <picture>
@@ -119,10 +125,18 @@ export function DeviceSignInPage() {
             type="button"
             data-testid={IDS.useAnother}
             className="font-medium text-signal underline"
-            onClick={() => void signOut()}
+            onClick={() => {
+              setSignOutFailed(false);
+              signOut().catch(() => setSignOutFailed(true));
+            }}
           >
             Use another account
           </button>
+        </p>
+      )}
+      {signOutFailed && (
+        <p role="alert" data-testid={IDS.signOutError} className="text-meta text-danger">
+          Couldn't sign you out. Try again.
         </p>
       )}
     </main>

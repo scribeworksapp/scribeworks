@@ -6,5 +6,6 @@ export const DEVICE_SIGN_IN_TEST_IDS = {
   account: 'device-sign-in-account',
   cancel: 'device-sign-in-cancel',
   useAnother: 'device-sign-in-use-another',
+  signOutError: 'device-sign-in-sign-out-error',
   openApp: 'device-sign-in-open-app',
 } as const;

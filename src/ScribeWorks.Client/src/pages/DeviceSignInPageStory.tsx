@@ -8,7 +8,13 @@ const MINT_ERROR = 'That sign-in request has expired.';
 
 // Mounts the confirm page for its component test, with the network stubbed by C4's golden files (the error body is
 // the API's { error } shape, which has no golden file). Each request is logged on window.calls as "METHOD path".
-export function DeviceSignInPageStory({ mintFails = false }: { mintFails?: boolean }) {
+export function DeviceSignInPageStory({
+  mintFails = false,
+  signOutFails = false,
+}: {
+  mintFails?: boolean;
+  signOutFails?: boolean;
+}) {
   useState(() => {
     const calls: string[] = [];
     (window as unknown as { calls: string[] }).calls = calls;
@@ -21,7 +27,10 @@ export function DeviceSignInPageStory({ mintFails = false }: { mintFails?: boole
     globalThis.fetch = async (input, init) => {
       const method = init?.method ?? 'GET';
       calls.push(`${method} ${String(input)}`);
-      if (mintFails && method === 'POST') {
+      if (signOutFails && String(input) === '/api/auth/sign-out') {
+        return new Response(JSON.stringify({ error: 'down' }), { status: 500 });
+      }
+      if (mintFails && method === 'POST' && String(input).includes('device-sessions')) {
         return new Response(JSON.stringify({ error: MINT_ERROR }), { status: 400 });
       }
       return stubbed(input, init);

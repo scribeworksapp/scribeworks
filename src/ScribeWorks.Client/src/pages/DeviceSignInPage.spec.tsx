@@ -52,33 +52,80 @@ test('device sign-in: Use another account signs out and returns here', async ({ 
 
   const standIn = page.getByTestId('sign-in-stand-in');
   await expect(standIn).toContainText('/sign-in');
-  await expect(standIn).toContainText(encodeURIComponent('/device-sign-in?challenge='));
+  const returnTo = `/device-sign-in?${query}&device=Pixel%209`;
+  await expect(standIn).toHaveText(`/sign-in?returnTo=${encodeURIComponent(returnTo)}`);
   const calls = await page.evaluate(() => (window as unknown as { calls: string[] }).calls);
   expect(calls).toContain('POST /api/auth/sign-out');
 });
 
-test('device sign-in: Cancel hands back to the app as cancelled', async ({ mount }) => {
+test('device sign-in: Cancel hands back to the app as cancelled', async ({ mount, page }) => {
   const component = await mount(<DeviceSignInPageStory />, {
     hooksConfig: { route: `/device-sign-in?${query}&device=Pixel%209` },
   });
 
+  const origin = await page.evaluate(() => window.location.origin);
   await expect(component.getByRole('link', { name: 'Cancel' })).toHaveAttribute(
     'href',
-    /^scribeworks:\/\/signed-in\?error=cancelled&state=Zm9vYmFyYmF6cXV4$/,
+    `scribeworks://signed-in?error=cancelled&state=Zm9vYmFyYmF6cXV4&iss=${encodeURIComponent(origin)}`,
   );
 });
 
-test('device sign-in: Open the app waits 2 seconds after Continue', async ({ mount, page }) => {
+test('device sign-in: Open the app appears at 2 seconds when the page is still visible', async ({
+  mount,
+  page,
+}) => {
+  await page.clock.install({ time: new Date('2030-01-01T00:00:00Z') });
+  const component = await mount(<DeviceSignInPageStory />, {
+    hooksConfig: { route: `/device-sign-in?${query}&device=Pixel%209` },
+  });
+
+  await page.clock.pauseAt(new Date('2030-01-02T00:00:00Z'));
+  await component.getByRole('button', { name: 'Continue' }).click();
+  await expect(component.getByRole('button', { name: 'Continue' })).toHaveCount(0);
+  await page.clock.runFor(1999);
+  await expect(component.getByRole('link', { name: 'Open the app' })).toHaveCount(0);
+  await page.clock.runFor(1);
+  await expect(component.getByRole('link', { name: 'Open the app' })).toHaveAttribute(
+    'href',
+    'scribeworks://signed-in?code=Qm1x9v2LkT0aRz5nYwHc3dEoPuJ7sXgA&state=Zm9vYmFyYmF6cXV4&iss=https%3A%2F%2Fscribe.example.com',
+  );
+});
+
+test('device sign-in: Open the app stays away when the page is hidden (the app took over)', async ({
+  mount,
+  page,
+}) => {
   await page.clock.install();
   const component = await mount(<DeviceSignInPageStory />, {
     hooksConfig: { route: `/device-sign-in?${query}&device=Pixel%209` },
   });
+  await page.evaluate(() =>
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' }),
+  );
 
   await component.getByRole('button', { name: 'Continue' }).click();
   await expect(component.getByRole('button', { name: 'Continue' })).toHaveCount(0);
+  await page.clock.runFor(3000);
   await expect(component.getByRole('link', { name: 'Open the app' })).toHaveCount(0);
-  await page.clock.fastForward(2100);
-  await expect(component.getByRole('link', { name: 'Open the app' })).toBeVisible();
+});
+
+test('device sign-in: a malformed state is an incomplete link', async ({ mount }) => {
+  const component = await mount(<DeviceSignInPageStory />, {
+    hooksConfig: { route: '/device-sign-in?challenge=abc&state=short%26x&device=Pixel%209' },
+  });
+
+  await expect(component.getByRole('alert')).toContainText('This link is incomplete');
+  await expect(component.getByRole('link', { name: 'Cancel' })).toHaveCount(0);
+});
+
+test('device sign-in: a failed sign-out says so and can be retried', async ({ mount }) => {
+  const component = await mount(<DeviceSignInPageStory signOutFails />, {
+    hooksConfig: { route: `/device-sign-in?${query}&device=Pixel%209` },
+  });
+
+  await component.getByRole('button', { name: 'Use another account' }).click();
+  await expect(component.getByRole('alert')).toHaveText("Couldn't sign you out. Try again.");
+  await expect(component.getByRole('button', { name: 'Use another account' })).toBeEnabled();
 });
 
 for (const colorScheme of ['light', 'dark'] as const) {
