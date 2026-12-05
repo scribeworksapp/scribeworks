@@ -74,5 +74,7 @@ test('settings: an admin sees Server webhooks', async ({ mount, page }) => {
     'aria-selected',
     'true',
   );
-  await expect(component.getByTestId('placeholder-ServerWebhooksSection')).toBeVisible();
+  await expect(
+    component.getByText('Every recording on this server', { exact: true }),
+  ).toBeVisible();
 });
