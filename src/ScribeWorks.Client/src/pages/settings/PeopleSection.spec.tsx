@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/experimental-ct-react';
-import type { Page } from 'playwright';
+import type { Locator, Page } from 'playwright';
 import { readFileSync } from 'node:fs';
 import { dropLive, goLive, pushLive } from '../../test-support/live';
 import { PeopleSectionStory } from './PeopleSectionStory';
@@ -19,21 +19,93 @@ const me = (isAdmin: boolean) => ({
   isAdmin,
 });
 
-// Serves the golden list and records the posts; a post turns that person's state.
-async function serve(page: Page, isAdmin: boolean) {
-  const rows = structuredClone(people.people) as Record<string, unknown>[];
-  const posts: string[] = [];
+const golden = JSON.parse(
+  readFileSync(new URL('../../../../contracts/identity/people.json', import.meta.url), 'utf8'),
+) as { signup: unknown; people: Record<string, unknown>[]; invites: Record<string, unknown>[] };
+const linkGolden = JSON.parse(
+  readFileSync(new URL('../../../../contracts/admin/invite-link.json', import.meta.url), 'utf8'),
+) as { url: string };
+
+const tom = {
+  id: 'b1b1b1b1-0000-4000-8000-000000000001',
+  name: 'Tom Reyes',
+  email: 'tom@acme.example',
+  photoUrl: null,
+  role: 'member',
+  status: 'active',
+  recordings: 12,
+  joinedLabel: '2 Dec 2026',
+  isYou: false,
+};
+const kim = {
+  id: 'b1b1b1b1-0000-4000-8000-000000000002',
+  name: 'Alex Kim',
+  email: 'alex.kim@acme.example',
+  photoUrl: null,
+  role: 'member',
+  status: 'disabled',
+  recordings: 31,
+  joinedLabel: '1 Dec 2026',
+  isYou: false,
+};
+
+// Serves the golden list (plus an active and a disabled person) with counts worked out from the rows. Every call is
+// recorded; approve and reject turn that person's status, a role call turns the role (or answers 409 last_admin),
+// and the invite calls re-issue and remove.
+async function serve(page: Page, isAdmin: boolean, opts: { lastAdmin?: boolean } = {}) {
+  const rows = structuredClone([...golden.people, tom, kim]);
+  const invites = structuredClone(golden.invites);
+  const calls: string[] = [];
+  const bodies: unknown[] = [];
   await page.route('**/api/me', (route) => route.fulfill({ json: me(isAdmin) }));
   await page.route('**/api/admin/people', (route) =>
-    route.fulfill({ json: { ...people, people: rows } }),
+    route.fulfill({
+      json: {
+        signup: golden.signup,
+        counts: {
+          all: rows.length + invites.length,
+          waiting: rows.filter((r) => r.status === 'waiting').length,
+          invited: invites.length,
+          admins: rows.filter((r) => r.role === 'admin').length,
+        },
+        people: rows,
+        invites,
+      },
+    }),
   );
   await page.route('**/api/admin/people/*/*', (route) => {
     const [, , , , id, action] = new URL(route.request().url()).pathname.split('/');
-    posts.push(`${action} ${id}`);
+    calls.push(`${route.request().method()} ${action} ${id}`);
+    if (action === 'role') {
+      if (opts.lastAdmin) {
+        return route.fulfill({ status: 409, json: { error: 'last_admin' } });
+      }
+      const body = route.request().postDataJSON() as { role: string };
+      bodies.push(body);
+      rows.find((r) => r.id === id)!.role = body.role;
+      return route.fulfill({ status: 204 });
+    }
+    if (action === 'reject' && opts.lastAdmin) {
+      return route.fulfill({ status: 409, json: { error: 'last_admin' } });
+    }
     rows.find((r) => r.id === id)!.status = action === 'approve' ? 'active' : 'disabled';
     return route.fulfill({ status: 204 });
   });
-  return { posts, rows };
+  await page.route('**/api/admin/invites/*/link', (route) => {
+    calls.push(`POST link ${new URL(route.request().url()).pathname.split('/')[4]}`);
+    return route.fulfill({ json: linkGolden });
+  });
+  await page.route('**/api/admin/invites/*', (route) => {
+    const id = new URL(route.request().url()).pathname.split('/')[4];
+    calls.push(`${route.request().method()} invite ${id}`);
+    invites.splice(0, invites.length, ...invites.filter((i) => i.id !== id));
+    return route.fulfill({ status: 204 });
+  });
+  return { posts: calls, rows, bodies };
+}
+
+async function open(component: Locator) {
+  await component.getByRole('tab', { name: /People/ }).click();
 }
 
 test('people: admin approves a pending person', async ({ mount, page }) => {
@@ -45,8 +117,8 @@ test('people: admin approves a pending person', async ({ mount, page }) => {
   await expect(alex).toContainText('Waiting');
   await alex.getByRole('button', { name: 'Approve' }).click();
 
-  await expect(alex).toContainText('Approved');
-  expect(posts).toEqual([`approve ${people.people[0].id}`]);
+  await expect(alex).toContainText('Active');
+  expect(posts).toEqual([`POST approve ${people.people[0].id}`]);
 });
 
 test('people: reject asks first', async ({ mount, page }) => {
@@ -64,8 +136,158 @@ test('people: reject asks first', async ({ mount, page }) => {
   await alex.getByRole('button', { name: 'Reject' }).click();
   await alex.getByRole('button', { name: 'Yes, reject' }).click();
 
-  await expect(alex).toContainText('Rejected');
-  expect(posts).toEqual([`reject ${people.people[0].id}`]);
+  await expect(alex).toContainText('Disabled');
+  expect(posts).toEqual([`POST reject ${people.people[0].id}`]);
+});
+
+test('people: filter tabs show counts from the view and narrow the rows', async ({
+  mount,
+  page,
+}) => {
+  await serve(page, true);
+  const component = await mount(<PeopleSectionStory />);
+  await open(component);
+
+  await expect(component.getByRole('button', { name: 'All 5', exact: true })).toBeVisible();
+  await expect(component.getByRole('button', { name: 'Waiting 1' })).toBeVisible();
+  await expect(component.getByRole('button', { name: 'Invited 1' })).toBeVisible();
+  await expect(component.getByRole('button', { name: 'Admins 1' })).toBeVisible();
+
+  await component.getByRole('button', { name: /^Invited/ }).click();
+  await expect(component.getByRole('row', { name: /mia.chen@acme.example/ })).toBeVisible();
+  await expect(component.getByRole('row', { name: /Alex Chen/ })).toHaveCount(0);
+
+  await component.getByRole('button', { name: /^Admins/ }).click();
+  await expect(component.getByRole('row', { name: /Sam Rivera/ })).toBeVisible();
+  await expect(component.getByRole('row', { name: /Tom Reyes/ })).toHaveCount(0);
+
+  await component.getByRole('button', { name: /^All/ }).click();
+  await component.getByRole('searchbox').fill('kim');
+  await expect(component.getByRole('row', { name: /Alex Kim/ })).toBeVisible();
+  await expect(component.getByRole('row', { name: /Tom Reyes/ })).toHaveCount(0);
+});
+
+test('people: the sign-up line names the mode and the allowed domains', async ({ mount, page }) => {
+  await serve(page, true);
+  const component = await mount(<PeopleSectionStory />);
+  await open(component);
+
+  await expect(component.getByText(/New people wait for approval/)).toContainText('acme.example');
+});
+
+test('people: disable from the menu, and enable a disabled person', async ({ mount, page }) => {
+  const { posts } = await serve(page, true);
+  const component = await mount(<PeopleSectionStory />);
+  await open(component);
+
+  const tomRow = component.getByRole('row', { name: /Tom Reyes/ });
+  await tomRow.getByRole('button', { name: 'More actions for Tom Reyes' }).click();
+  await tomRow.getByRole('button', { name: 'Disable' }).click();
+  await expect(tomRow).toContainText('Disabled');
+  await tomRow.getByRole('button', { name: 'Enable' }).click();
+  await expect(tomRow).toContainText('Active');
+
+  expect(posts).toEqual([`POST reject ${tom.id}`, `POST approve ${tom.id}`]);
+});
+
+test('people: you cannot disable yourself', async ({ mount, page }) => {
+  await serve(page, true);
+  const component = await mount(<PeopleSectionStory />);
+  await open(component);
+
+  const you = component.getByRole('row', { name: /Sam Rivera/ });
+  await expect(you).toContainText('(you)');
+  await expect(you.getByRole('button', { name: /More actions/ })).toHaveCount(0);
+});
+
+test('people: changing a role sends the new role', async ({ mount, page }) => {
+  const { posts, bodies } = await serve(page, true);
+  const component = await mount(<PeopleSectionStory />);
+  await open(component);
+
+  const select = component.getByRole('combobox', { name: 'Role for Tom Reyes' });
+  await select.selectOption('admin');
+
+  await expect(select).toHaveValue('admin');
+  expect(posts).toEqual([`PUT role ${tom.id}`]);
+  expect(bodies).toEqual([{ role: 'admin' }]);
+});
+
+test('people: last_admin on a role change shows the message and keeps the old role', async ({
+  mount,
+  page,
+}) => {
+  await serve(page, true, { lastAdmin: true });
+  const component = await mount(<PeopleSectionStory />);
+  await open(component);
+
+  const select = component.getByRole('combobox', { name: 'Role for Sam Rivera' });
+  await select.selectOption('member');
+
+  await expect(component.getByRole('alert')).toHaveText('There has to be at least one admin.');
+  await expect(select).toHaveValue('admin');
+});
+
+test('people: last_admin on a disable shows the message and keeps the person active', async ({
+  mount,
+  page,
+}) => {
+  await serve(page, true, { lastAdmin: true });
+  const component = await mount(<PeopleSectionStory />);
+  await open(component);
+
+  const tomRow = component.getByRole('row', { name: /Tom Reyes/ });
+  await tomRow.getByRole('button', { name: 'More actions for Tom Reyes' }).click();
+  await tomRow.getByRole('button', { name: 'Disable' }).click();
+
+  await expect(component.getByRole('alert')).toHaveText('There has to be at least one admin.');
+  await expect(tomRow).toContainText('Active');
+});
+
+test('people: invite row Copy link confirms, re-issues and copies the new link', async ({
+  mount,
+  page,
+  context,
+}) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  const { posts } = await serve(page, true);
+  const component = await mount(<PeopleSectionStory />);
+  await open(component);
+
+  const mia = component.getByRole('row', { name: /mia.chen@acme.example/ });
+  await expect(mia).toContainText('Invited · until 12 Dec');
+  await mia.getByRole('button', { name: 'Copy link' }).click();
+  await expect(mia).toContainText('This makes a new link. The one you sent before stops working.');
+  expect(posts).toEqual([]);
+
+  await mia.getByRole('button', { name: 'Make new link' }).click();
+  await expect(mia.getByRole('status')).toHaveText('Link copied');
+  expect(posts).toEqual([`POST link ${golden.invites[0].id}`]);
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(linkGolden.url);
+});
+
+test('people: Cancel on an invite removes the row', async ({ mount, page }) => {
+  const { posts } = await serve(page, true);
+  const component = await mount(<PeopleSectionStory />);
+  await open(component);
+
+  const mia = component.getByRole('row', { name: /mia.chen@acme.example/ });
+  await mia.getByRole('button', { name: 'Cancel' }).click();
+
+  await expect(component.getByRole('row', { name: /mia.chen@acme.example/ })).toHaveCount(0);
+  expect(posts).toEqual([`DELETE invite ${golden.invites[0].id}`]);
+});
+
+test('people: Invite people opens the invite dialog', async ({ mount, page }) => {
+  await serve(page, true);
+  const component = await mount(<PeopleSectionStory />);
+  await open(component);
+
+  const button = component.getByRole('button', { name: /Invite people/ });
+  await expect(button).toHaveAttribute('aria-expanded', 'false');
+  await button.click();
+  // The dialog itself is drawn and tested with InviteDialog; here it is asked to open.
+  await expect(button).toHaveAttribute('aria-expanded', 'true');
 });
 
 test('people: hidden for non-admins', async ({ mount, page }) => {
@@ -131,7 +353,7 @@ test('people: tab badge counts pending people and clears after approving them', 
     .getByRole('button', { name: 'Approve' })
     .click();
 
-  await expect(component.getByRole('row', { name: /Alex Chen/ })).toContainText('Approved');
+  await expect(component.getByRole('row', { name: /Alex Chen/ })).toContainText('Active');
   await expect(badge).toHaveCount(0);
 });
 
@@ -146,3 +368,14 @@ test('people: badge is there on first load, before any approve or reject', async
   await expect(component.getByRole('row', { name: /Alex Chen/ })).toContainText('Waiting');
   await expect(component.getByTestId('people-pending-badge')).toBeVisible();
 });
+
+for (const scheme of ['light', 'dark'] as const) {
+  test(`people: W8 panel ${scheme}`, async ({ mount, page }) => {
+    await page.emulateMedia({ colorScheme: scheme });
+    await serve(page, true);
+    const component = await mount(<PeopleSectionStory />);
+    await open(component);
+    await expect(component.getByRole('row', { name: /mia.chen@acme.example/ })).toBeVisible();
+    await expect(component.locator('section')).toHaveScreenshot(`people-w8-${scheme}.png`);
+  });
+}
