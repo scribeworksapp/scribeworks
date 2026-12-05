@@ -11,7 +11,7 @@ namespace ScribeWorks.WebApi.Features.Webhooks.Delivery;
 
 // Sends one try of a delivery (contract H6 and H7): reads the delivery again, checks the recording's opt-out and the address,
 // posts the stored body with signed headers, writes the WebhookAttempt row and hands the result to IDeliveryOutcome, which
-// decides what happens next. It never logs a body, a secret or a signature.
+// owns the delivery's status, Tries and Last* fields and decides what happens next. It never logs a body, a secret or a signature.
 [RegisterPerRequest(For = typeof(IDeliverySender))]
 public sealed class DeliverySender(
     AppDbContext db,
@@ -50,7 +50,8 @@ public sealed class DeliverySender(
             return new AttemptResult(false, null, WebhookOutlet.OPTED_OUT, 0);
         }
 
-        var number = delivery.Tries + 1;
+        // The delivery's Tries and Last* fields belong to IDeliveryOutcome; the try's number is counted from the attempt rows.
+        var number = await db.WebhookAttempts.CountAsync(a => a.DeliveryId == delivery.Id, ct) + 1;
         var sentAt = clock.GetUtcNow();
         var attempt = new WebhookAttempt
         {
@@ -75,11 +76,6 @@ public sealed class DeliverySender(
         }
 
         db.WebhookAttempts.Add(attempt);
-        delivery.Tries = number;
-        delivery.LastStatusCode = result.StatusCode;
-        delivery.LastError = result.Error;
-        delivery.LastDurationMs = result.DurationMs;
-        delivery.LastTryAt = sentAt;
         await db.SaveChangesAsync(ct);
 
         logger.LogInformation("Delivery {DeliveryId} try {Number} to webhook {WebhookId}: delivered {Delivered}, status {Status}",

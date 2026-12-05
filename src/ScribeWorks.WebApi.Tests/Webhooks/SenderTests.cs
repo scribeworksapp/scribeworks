@@ -66,11 +66,7 @@ public class SenderTests : WebhooksFixture
         attempt.IsRedelivery.ShouldBeFalse();
         attempt.RequestHeaders.ShouldContain("webhook-id: " + delivery);
         attempt.RequestHeaders.ShouldContain("scribeworks-attempt: 1");
-        var row = (await Kit.DeliveriesAsync(webhook)).Single();
-        row.Tries.ShouldBe(1);
-        row.LastStatusCode.ShouldBe(200);
-        row.LastError.ShouldBeNull();
-        row.LastTryAt.ShouldBe(Clock.GetUtcNow());
+        (await Kit.DeliveriesAsync(webhook)).Single().Tries.ShouldBe(0);
         _outcome.Calls.ShouldContain(c => c.DeliveryId == delivery && c.Result.Delivered && !c.IsRedelivery);
     }
 
@@ -78,7 +74,7 @@ public class SenderTests : WebhooksFixture
     public async Task Send_WhenReceiverSays502_ShouldRecordTheResponseAndReportAFailedTry()
     {
         var url = "https://bad-gateway.example.test/hook";
-        var (webhook, delivery) = await SeedAsync("sender-502", url);
+        var (_, delivery) = await SeedAsync("sender-502", url);
         Receiver.Reply(url, HttpStatusCode.BadGateway, "upstream down");
 
         var result = await SendAsync(delivery, isRedelivery: false);
@@ -89,9 +85,6 @@ public class SenderTests : WebhooksFixture
         attempt.StatusCode.ShouldBe(502);
         attempt.ResponseBody.ShouldBe("upstream down");
         attempt.ResponseHeaders!.ShouldContain("content-type: text/plain");
-        var row = (await Kit.DeliveriesAsync(webhook)).Single();
-        row.Tries.ShouldBe(1);
-        row.LastStatusCode.ShouldBe(502);
         _outcome.Calls.ShouldContain(c => c.DeliveryId == delivery && !c.Result.Delivered && c.Result.StatusCode == 502);
     }
 
@@ -99,7 +92,7 @@ public class SenderTests : WebhooksFixture
     public async Task Send_WhenReceiverTimesOut_ShouldRecordTimeout()
     {
         var url = "https://slow.example.test/hook";
-        var (webhook, delivery) = await SeedAsync("sender-timeout", url);
+        var (_, delivery) = await SeedAsync("sender-timeout", url);
         Receiver.Fail(url, new TaskCanceledException("The request timed out.", new TimeoutException()));
 
         var result = await SendAsync(delivery, isRedelivery: false);
@@ -110,7 +103,6 @@ public class SenderTests : WebhooksFixture
         var attempt = (await Kit.AttemptsAsync(delivery)).ShouldHaveSingleItem();
         attempt.Error.ShouldBe("timeout");
         attempt.StatusCode.ShouldBeNull();
-        (await Kit.DeliveriesAsync(webhook)).Single().LastError.ShouldBe("timeout");
         _outcome.Calls.ShouldContain(c => c.DeliveryId == delivery && c.Result.Error == "timeout");
     }
 
@@ -146,7 +138,7 @@ public class SenderTests : WebhooksFixture
     public async Task Send_WhenPersonalAddressTurnsPrivate_ShouldNotMakeARequest()
     {
         var url = "https://turns-private.example.test/hook";
-        var (webhook, delivery) = await SeedAsync("sender-private", url);
+        var (_, delivery) = await SeedAsync("sender-private", url);
         Hosts.Map("turns-private.example.test", "10.0.0.5");
 
         var result = await SendAsync(delivery, isRedelivery: false);
@@ -158,7 +150,6 @@ public class SenderTests : WebhooksFixture
         var attempt = (await Kit.AttemptsAsync(delivery)).ShouldHaveSingleItem();
         attempt.Error.ShouldBe("private address");
         attempt.Url.ShouldBe(url);
-        (await Kit.DeliveriesAsync(webhook)).Single().Tries.ShouldBe(1);
         _outcome.Calls.ShouldContain(c => c.DeliveryId == delivery && c.Result.Error == "private address");
     }
 
