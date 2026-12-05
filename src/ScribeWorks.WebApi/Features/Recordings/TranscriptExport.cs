@@ -34,7 +34,7 @@ public partial class TranscriptExport(AppDbContext db, ICurrentUser currentUser)
             ?? throw new NotFoundException("Recording not found.");
         var segments = await db.RecordingSegments.AsNoTracking().Where(s => s.RecordingId == id).OrderBy(s => s.StartMs).ThenBy(s => s.Index).ToListAsync();
         var speakers = await db.Speakers.AsNoTracking().Where(s => s.RecordingId == id).ToDictionaryAsync(s => s.Id);
-        var lines = segments.Select(s => new Line(s, EffectiveSpeakers.Of(s, speakers) is { } speakerId ? SpeakerLabel.Of(speakers[speakerId]) : null)).ToList();
+        var lines = segments.Select(s => ToLine(s, speakers)).ToList();
 
         var (text, contentType) = chosen switch
         {
@@ -100,7 +100,7 @@ public partial class TranscriptExport(AppDbContext db, ICurrentUser currentUser)
         var turns = new List<List<Line>>();
         foreach (var line in lines)
         {
-            if (turns.Count > 0 && turns[^1][0].Label == line.Label)
+            if (turns.Count > 0 && turns[^1][0].SpeakerId == line.SpeakerId)
             {
                 turns[^1].Add(line);
             }
@@ -115,11 +115,15 @@ public partial class TranscriptExport(AppDbContext db, ICurrentUser currentUser)
 
     // A WebVTT voice tag: <v Name>text</v>. The name and text are escaped for the characters VTT reserves.
     private static string Voice(Line line)
-        => line.Label == null ? line.Segment.Text : $"<v {VttEscape(line.Label)}>{VttEscape(line.Segment.Text)}</v>";
+        => line.Label == null ? VttEscape(line.Segment.Text) : $"<v {VttEscape(line.Label)}>{VttEscape(line.Segment.Text)}</v>";
 
     private static string VttEscape(string value) => value.Replace("&", "&amp;").Replace("<", "&lt;").Replace(">", "&gt;");
 
-    private sealed record Line(RecordingSegment Segment, string? Label);
+    private static Line ToLine(RecordingSegment segment, Dictionary<Guid, Speaker> speakers)
+        => EffectiveSpeakers.Of(segment, speakers) is { } speakerId ? new Line(segment, speakerId, SpeakerLabel.Of(speakers[speakerId])) : new Line(segment, null, null);
+
+    // Turns follow the speaker, not the label: two people who share a name stay apart.
+    private sealed record Line(RecordingSegment Segment, Guid? SpeakerId, string? Label);
 
     // HH:MM:SS,mmm (srt) or HH:MM:SS.mmm (vtt).
     private static string Stamp(long ms, char separator)
