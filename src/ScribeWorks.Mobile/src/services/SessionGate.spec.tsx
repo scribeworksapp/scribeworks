@@ -63,6 +63,8 @@ const mockReplace = jest.fn();
 jest.mock('expo-router', () => ({
   useRouter: () => ({ replace: mockReplace }),
   usePathname: () => '/',
+  // SignInScreen reads the notice param; at '/' there is none.
+  useLocalSearchParams: () => ({}),
 }));
 
 beforeEach(() => mockReplace.mockClear());
