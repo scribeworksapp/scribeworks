@@ -2,6 +2,7 @@ using Agoda.IoC.Core;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Net.Http.Headers;
 using ScribeWorks.WebApi.Data;
+using ScribeWorks.WebApi.Features.Events;
 using ScribeWorks.WebApi.Features.Recordings.Contracts;
 using ScribeWorks.WebApi.Features.Recordings.Data;
 using ScribeWorks.WebApi.Infrastructure;
@@ -28,7 +29,7 @@ public interface IRecordingService
 }
 
 [RegisterPerRequest(For = typeof(IRecordingService))]
-public class RecordingService(AppDbContext db, ICurrentUser currentUser, IBlobStore blobs, TimeProvider clock) : IRecordingService
+public class RecordingService(AppDbContext db, ICurrentUser currentUser, IBlobStore blobs, TimeProvider clock, IRecordingEvents events) : IRecordingService
 {
     private static readonly string[] AudioTypes = ["audio/mp4", "audio/ogg", "audio/mpeg", "audio/wav"];
 
@@ -69,6 +70,11 @@ public class RecordingService(AppDbContext db, ICurrentUser currentUser, IBlobSt
             Text = s.Text,
         }));
         await db.SaveChangesAsync();
+        await events.RaiseAsync(EventTypes.TRANSCRIPT_READY, recording.Id, recording.UserId);
+        if (!request.AudioFollows)
+        {
+            await events.RaiseAsync(EventTypes.RECORDING_UPLOADED, recording.Id, recording.UserId);
+        }
         return new CreateRecordingResult(new CreateRecordingResponse(recording.Id, false), true);
     }
 
@@ -81,12 +87,17 @@ public class RecordingService(AppDbContext db, ICurrentUser currentUser, IBlobSt
             throw new UnsupportedMediaTypeException($"Audio must be one of {string.Join(", ", AudioTypes)}.");
         }
 
+        var firstAudio = recording.AudioBlobKey == null;
         var key = recording.Id.ToString("N");
         await blobs.SaveAsync(key, body, cancellationToken);
         recording.AudioBlobKey = key;
         recording.AudioContentType = mediaType;
         recording.AudioBytes = new FileInfo(blobs.PathOf(key)).Length;
         await db.SaveChangesAsync(cancellationToken);
+        if (firstAudio)
+        {
+            await events.RaiseAsync(EventTypes.RECORDING_UPLOADED, recording.Id, recording.UserId);
+        }
     }
 
     public async Task<RecordingsPageView> ListAsync(string? query, string? source)
