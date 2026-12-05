@@ -26,6 +26,7 @@ export function createServices(): Services {
   const models = createModels();
   const transcribeStage = createTranscribeStage({ transcriber, decoder, models, power });
   const uploadStage = createUploadStage(api, uploadSettings);
+  const pipeline = createPipeline({ stages: [transcribeStage, uploadStage] });
   return {
     repo: createRepo(),
     api,
@@ -36,10 +37,10 @@ export function createServices(): Services {
     models,
     uploadSettings,
     nearbyDevices: createNearbyDevices(),
-    deviceSources: createDeviceSources(),
+    deviceSources: createDeviceSources(pipeline),
     deviceDiscovery: createDeviceDiscovery(),
     sources: createSources(),
-    pipeline: createPipeline({ stages: [transcribeStage, uploadStage] }),
+    pipeline,
     transcribeStage,
     uploadStage,
   };
