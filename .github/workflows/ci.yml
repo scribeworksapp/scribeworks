@@ -78,7 +78,7 @@ jobs:
           dotnet-version: 10.0.x
       - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
       # Keyed on the script and its checksums, so the models download again only when they change.
-        uses: actions/cache@v4
+      - uses: actions/cache@v4
         with:
           path: models
           key: speaker-models-${{ hashFiles('src/tools/fetch-speaker-models.sh', 'src/tools/speaker-models.sha256') }}
