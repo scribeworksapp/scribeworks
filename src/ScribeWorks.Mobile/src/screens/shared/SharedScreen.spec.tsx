@@ -65,6 +65,18 @@ describe('shared', () => {
     expect(mockReplace).toHaveBeenCalledWith('/');
   });
 
+  it('shows the shared file name and the Recorded field', async () => {
+    share('content://memo', 'PTT-20261202-WA0007.opus');
+    await renderShared();
+
+    expect(await screen.findByText('PTT-20261202-WA0007.opus')).toBeOnTheScreen();
+    expect(screen.getByText('Recorded')).toBeOnTheScreen();
+    expect(screen.getByTestId('shared-recorded').props.children).toMatch(
+      /^\d{1,2} [A-Z][a-z]{2} \d{4}, \d{2}:\d{2}$/,
+    );
+    expect(screen.getByText('from the file')).toBeOnTheScreen();
+  });
+
   it('same file twice opens existing', async () => {
     share('content://memo');
     const repo = createFakeRecordingsRepo();
