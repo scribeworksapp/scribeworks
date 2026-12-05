@@ -9,5 +9,6 @@ export const testIds = {
   lineCheckbox: 'line-checkbox',
   selectionBar: 'selection-bar',
   splitMenu: 'split-menu',
+  mergePreview: 'merge-preview',
   placeholderClose: 'placeholder-close',
 } as const;
