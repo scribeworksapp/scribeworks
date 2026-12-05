@@ -56,7 +56,13 @@ export function PersonRowActions({ person, onApprove, onReject }: Props) {
   }
   if (person.isYou) return null;
   return (
-    <span className="relative inline-block">
+    <span
+      className="relative inline-block"
+      onBlur={(e) => {
+        // Focus left the trigger and the menu: close, so no menu is left open behind the user.
+        if (!e.currentTarget.contains(e.relatedTarget)) setStep('idle');
+      }}
+    >
       <button
         ref={trigger}
         type="button"

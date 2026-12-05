@@ -278,6 +278,27 @@ test('people: the more-actions menu keeps its trigger, and Escape closes it and 
   await expect(trigger).toBeFocused();
 });
 
+test('people: Tab out of the more-actions menu closes it', async ({ mount, page }) => {
+  await serve(page, true);
+  const component = await mount(<PeopleSectionStory />);
+  await open(component);
+
+  const trigger = component.getByRole('button', { name: 'More actions for Tom Reyes' });
+  await trigger.click();
+  await expect(component.getByRole('menu')).toBeVisible();
+
+  await page.keyboard.press('Tab');
+  await expect(component.getByRole('menu')).toHaveCount(0);
+  await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+
+  // Shift+Tab from the item lands on the trigger (still inside); one more leaves.
+  await trigger.click();
+  await page.keyboard.press('Shift+Tab');
+  await expect(component.getByRole('menu')).toBeVisible();
+  await page.keyboard.press('Shift+Tab');
+  await expect(component.getByRole('menu')).toHaveCount(0);
+});
+
 test('people: a failed role change leaves the select on the server value', async ({
   mount,
   page,
@@ -294,15 +315,10 @@ test('people: a failed role change leaves the select on the server value', async
   await expect(select).toHaveValue('member');
 });
 
-test('people: two re-issues in a row show only the latest link when the clipboard is refused', async ({
+test('people: a refused clipboard write then a good one drops the old read-only link', async ({
   mount,
   page,
 }) => {
-  await page.addInitScript(() => {
-    Object.defineProperty(navigator, 'clipboard', {
-      value: { writeText: () => Promise.reject(new Error('denied')) },
-    });
-  });
   const urls = [
     'https://scribe.acme.example/invite/first',
     'https://scribe.acme.example/invite/second',
@@ -314,17 +330,26 @@ test('people: two re-issues in a row show only the latest link when the clipboar
   });
   const component = await mount(<PeopleSectionStory />);
   await open(component);
+  // The first write is refused, later ones succeed.
+  await page.evaluate(() => {
+    let writes = 0;
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: {
+        writeText: () => (++writes === 1 ? Promise.reject(new Error('denied')) : Promise.resolve()),
+      },
+    });
+  });
 
   const mia = component.getByRole('row', { name: /mia.chen@acme.example/ });
-  const field = mia.getByRole('textbox', { name: /New link/ });
   await mia.getByRole('button', { name: 'Copy link' }).click();
   await mia.getByRole('button', { name: 'Make new link' }).click();
-  await expect(field).toHaveValue(urls[0]);
+  await expect(mia.getByRole('textbox', { name: /New link/ })).toHaveValue(urls[0]);
 
   await mia.getByRole('button', { name: 'Copy link' }).click();
   await mia.getByRole('button', { name: 'Make new link' }).click();
-  await expect(field).toHaveValue(urls[1]);
-  await expect(field).toHaveCount(1);
+  await expect(mia.getByRole('status')).toHaveText('Link copied');
+  await expect(mia.getByRole('textbox')).toHaveCount(0);
 });
 
 test('people: invite row Copy link confirms, re-issues and copies the new link', async ({
@@ -366,8 +391,11 @@ test('people: Invite people opens the invite dialog', async ({ mount, page }) =>
   const component = await mount(<PeopleSectionStory />);
   await open(component);
 
-  await expect(component.getByRole('dialog')).toHaveCount(0);
-  await component.getByRole('button', { name: /Invite people/ }).click();
+  const button = component.getByRole('button', { name: /Invite people/ });
+  await expect(button).toHaveAttribute('aria-expanded', 'false');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await button.click();
+  await expect(button).toHaveAttribute('aria-expanded', 'true');
   await expect(page.getByRole('dialog')).toBeVisible();
 });
 
