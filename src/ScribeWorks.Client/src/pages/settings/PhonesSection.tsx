@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { listDeviceSessions, revokeDeviceSession } from '../../api/deviceSessions';
+import { PhoneIcon } from '../../components/icons';
 import type { DeviceRow } from '../../api/deviceSessionsTypes';
 
 // Settings > Phones (C4): each phone signed in as this person. Sign out asks first, then deletes the session.
@@ -32,10 +33,14 @@ export function PhonesSection() {
   if (devices === null) return <p className="text-meta text-ink-muted">Loading phones…</p>;
 
   return (
-    <section aria-labelledby="phones-title" className="grid gap-3">
-      <h2 id="phones-title" className="text-base font-bold text-ink">
-        Phones
+    <section aria-labelledby="phones-title" className="panel grid gap-3 p-6">
+      <h2 id="phones-title" className="text-lg font-bold text-ink">
+        Phones signed in
       </h2>
+      <p className="text-meta text-ink-muted">
+        Phones that can upload to this server. Signing a phone out stops its uploads. Anything
+        already on the server stays.
+      </p>
       {error !== null && (
         <p role="alert" data-testid="phones-error" className="text-meta text-danger">
           {error}
@@ -46,32 +51,50 @@ export function PhonesSection() {
           No phones are signed in.
         </p>
       ) : (
-        <ul className="panel divide-y divide-edge">
-          {devices.map((device) => (
-            <li
-              key={device.id}
-              data-testid="phone"
-              className="flex items-start justify-between gap-3 p-3 text-meta"
-            >
-              <div className="grid">
-                <span data-testid="phone-name" className="font-semibold text-ink">
-                  {device.deviceName}
-                  {device.current && <span className="ml-2 text-ink-muted">This phone</span>}
-                </span>
-                <span className="text-ink-muted">Signed in {device.signedInLabel}</span>
-                <span className="text-ink-muted">Last used {device.lastUsedLabel}</span>
-              </div>
-              <button
-                type="button"
-                className="btn-ghost"
-                aria-label={`Sign out ${device.deviceName}`}
-                onClick={() => setAsking(device)}
-              >
-                Sign out
-              </button>
-            </li>
-          ))}
-        </ul>
+        <div className="overflow-hidden rounded-panel border border-edge">
+          <table className="w-full border-collapse text-meta">
+            <thead>
+              <tr className="bg-ground text-left text-xs font-bold tracking-wider text-ink-muted uppercase">
+                <th className="px-3 py-2.5 font-bold">Phone</th>
+                <th className="px-3 py-2.5 font-bold">Last used</th>
+                <th className="px-3 py-2.5" />
+              </tr>
+            </thead>
+            <tbody>
+              {devices.map((device) => (
+                <tr key={device.id} data-testid="phone" className="border-t border-edge">
+                  <td className="px-3 py-2.5">
+                    <span
+                      data-testid="phone-name"
+                      className="inline-flex items-center gap-2 font-bold text-ink"
+                    >
+                      <PhoneIcon className="size-4 text-ink-muted" />
+                      {device.deviceName}
+                      {device.current && (
+                        <span className="font-normal text-ink-muted">This phone</span>
+                      )}
+                    </span>
+                    <div className="text-ink-muted">Signed in {device.signedInLabel}</div>
+                  </td>
+                  <td className="px-3 py-2.5 text-ink">
+                    <span className="sr-only">Last used </span>
+                    {device.lastUsedLabel}
+                  </td>
+                  <td className="px-3 py-2.5 text-right">
+                    <button
+                      type="button"
+                      className="font-bold text-danger"
+                      aria-label={`Sign out ${device.deviceName}`}
+                      onClick={() => setAsking(device)}
+                    >
+                      Sign out
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
       {asking !== null && (
         <div
