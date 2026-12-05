@@ -26,6 +26,8 @@ const glyphs = {
   warning: 'alert-outline',
   delete: 'trash-can-outline',
   speed: 'speedometer',
+  folder: 'folder-outline',
+  cloud: 'cloud-outline',
 } as const satisfies Record<string, ComponentProps<typeof MaterialCommunityIcons>['name']>;
 
 export type IconName = keyof typeof glyphs;
