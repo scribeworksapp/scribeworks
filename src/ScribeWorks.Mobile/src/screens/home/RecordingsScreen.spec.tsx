@@ -20,11 +20,14 @@ jest.mock('../../plaud/ble/bluetoothAccess', () => ({
 }));
 
 const mockPush = jest.fn();
+// Bumping it re-runs every focus effect: the screen coming into focus again.
+let mockFocusTick = 0;
 jest.mock('expo-router', () => {
   const { useEffect } = jest.requireActual('react');
   return {
     useRouter: () => ({ push: mockPush }),
-    useFocusEffect: (effect: () => void | (() => void)) => useEffect(effect, [effect]),
+    useFocusEffect: (effect: () => void | (() => void)) =>
+      useEffect(effect, [effect, mockFocusTick]),
   };
 });
 
@@ -293,11 +296,18 @@ describe('home shared chip', () => {
   const renderWith = async (api: RecordingsApi) => {
     const repo = createFakeRecordingsRepo();
     await repo.add({ ...base, externalId: 'a', title: 'Mine' });
-    await render(
+    const tree = () => (
       <ServicesProvider overrides={{ repo, api, session }}>
         <RecordingsScreen now={noon} />
-      </ServicesProvider>,
+      </ServicesProvider>
     );
+    const view = await render(tree());
+    return {
+      refocus: async () => {
+        mockFocusTick += 1;
+        await view.rerender(tree());
+      },
+    };
   };
 
   it('has no Shared chip when nothing is shared', async () => {
@@ -363,5 +373,32 @@ describe('home shared chip', () => {
     const me = jest.spyOn(refused, 'me');
     await renderWith(refused);
     await waitFor(() => expect(me).toHaveBeenCalled());
+  });
+
+  it('keeps the chip and its count when a later refresh fails offline', async () => {
+    const api = createFakeRecordingsApi();
+    const good = api.listShared;
+    const { refocus } = await renderWith(api);
+    expect(await screen.findByText(/^Shared 1/)).toBeTruthy();
+
+    const failing = jest.fn(async () => {
+      throw new ApiFailure('offline');
+    });
+    api.listShared = failing;
+    await refocus();
+    await waitFor(() => expect(failing).toHaveBeenCalled());
+    await failing.mock.results[0].value.catch(() => undefined);
+
+    expect(screen.getByText(/^Shared 1/)).toBeTruthy();
+    api.listShared = good;
+  });
+
+  it('closes an open search when Shared is selected', async () => {
+    await renderWith(createFakeRecordingsApi());
+    await fireEvent.press(await screen.findByTestId('search-open'));
+    expect(screen.getByTestId('search-input')).toBeTruthy();
+
+    await fireEvent.press(await screen.findByText(/^Shared 1/));
+    expect(screen.queryByTestId('search-input')).toBeNull();
   });
 });
