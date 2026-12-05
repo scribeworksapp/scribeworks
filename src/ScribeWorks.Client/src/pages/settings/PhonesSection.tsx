@@ -11,11 +11,19 @@ export function PhonesSection() {
   const [asking, setAsking] = useState<DeviceRow | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  // Latest wins: a read applies only while mounted and when no later read or sign-out has started since.
   const mounted = useRef(true);
+  const seq = useRef(0);
   const load = useCallback(() => {
-    void listDeviceSessions().then((view) => {
-      if (mounted.current) setDevices(view.devices);
-    });
+    const id = ++seq.current;
+    listDeviceSessions().then(
+      (view) => {
+        if (mounted.current && id === seq.current) setDevices(view.devices);
+      },
+      () => {
+        if (mounted.current && id === seq.current) setError("Couldn't load phones. Try again.");
+      },
+    );
   }, []);
 
   useEffect(() => {
@@ -33,6 +41,7 @@ export function PhonesSection() {
   const signOut = async (device: DeviceRow) => {
     try {
       await revokeDeviceSession(device.id);
+      seq.current++; // a read already in flight may still list this phone; the devicesChanged it raises re-reads.
       setDevices((current) => (current ?? []).filter((d) => d.id !== device.id));
       setError(null);
     } catch {
@@ -41,7 +50,14 @@ export function PhonesSection() {
     setAsking(null);
   };
 
-  if (devices === null) return <p className="text-meta text-ink-muted">Loading phones…</p>;
+  if (devices === null)
+    return error === null ? (
+      <p className="text-meta text-ink-muted">Loading phones…</p>
+    ) : (
+      <p role="alert" data-testid="phones-error" className="text-meta text-danger">
+        {error}
+      </p>
+    );
 
   return (
     <section aria-labelledby="phones-title" className="panel grid gap-3 p-6">

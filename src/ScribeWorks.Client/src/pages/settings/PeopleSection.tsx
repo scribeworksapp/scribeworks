@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { approvePerson, listPeople, rejectPerson } from '../../api/people';
 import type { PersonRow } from '../../api/peopleTypes';
 import { useLiveEvent, useReReadOnLive } from '../../realtime/hooks';
@@ -17,14 +17,29 @@ export function PeopleSection() {
 
   const failed = (e: unknown) => setError(e instanceof Error ? e.message : 'That did not work');
 
+  // Latest wins: a read applies only while mounted and when no later read has started since.
+  const mounted = useRef(true);
+  const seq = useRef(0);
   const load = useCallback(() => {
-    if (isAdmin) {
-      listPeople()
-        .then((people) => setRows(people.rows))
-        .catch((e: unknown) => setError(e instanceof Error ? e.message : 'Could not load people'));
-    }
+    if (!isAdmin) return;
+    const id = ++seq.current;
+    const current = () => mounted.current && id === seq.current;
+    listPeople().then(
+      (people) => {
+        if (current()) setRows(people.rows);
+      },
+      (e: unknown) => {
+        if (current()) setError(e instanceof Error ? e.message : 'Could not load people');
+      },
+    );
   }, [isAdmin]);
 
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
   useEffect(load, [load]);
   useLiveEvent((e) => {
     if (e.type === 'peopleChanged') load();
@@ -38,10 +53,11 @@ export function PeopleSection() {
     setConfirming(null);
     try {
       await action(id);
-      setRows((await listPeople()).rows);
     } catch (e) {
-      failed(e);
+      if (mounted.current) failed(e);
+      return;
     }
+    load();
   }
 
   return (
