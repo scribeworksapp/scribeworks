@@ -84,7 +84,7 @@ export function RecordingsTable({
                 {row.words.toLocaleString('en-US')}
               </td>
               <td className={TD}>
-                {showOwner ? (row.sharingLabel ?? row.sharedLabel ?? '') : (row.phoneName ?? '')}
+                {showOwner ? (row.sharingLabel ?? row.sharedLabel) : (row.phoneName ?? '')}
               </td>
             </tr>
           ))}

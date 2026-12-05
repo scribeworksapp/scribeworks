@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/experimental-ct-react';
-import type { Page } from 'playwright';
+import type { Locator, Page } from 'playwright';
 import { readFileSync } from 'node:fs';
 import type { RecordingRow, RecordingsPage } from '../api/recordingsTypes';
 import { dropLive, goLive, pushLive } from '../test-support/live';
@@ -256,7 +256,15 @@ for (const scheme of ['light', 'dark'] as const) {
 }
 
 test('RecordingsPage_WhenAll_ShouldMixOwnAndOthersLabels', async ({ mount, page }) => {
-  await serveOwner(page, golden.rows);
+  const own = golden.rows.find((r) => r.access === 'owner' && r.sharingLabel === 'Shared · 2')!;
+  const others: RecordingRow = {
+    ...golden.rows[0],
+    ownerName: 'Priya Shah',
+    access: 'view',
+    sharingLabel: null,
+    sharedLabel: '4 Dec · with you',
+  };
+  await serveOwner(page, [own, others]);
   const component = await mount(<RecordingsStory />);
 
   await component
@@ -265,9 +273,12 @@ test('RecordingsPage_WhenAll_ShouldMixOwnAndOthersLabels', async ({ mount, page 
     .click();
 
   await expect(component.getByTestId('where')).toHaveText('/?owner=all');
-  await expect(component.getByRole('cell', { name: 'Shared · 2' })).toBeVisible();
-  await expect(component.getByRole('cell', { name: 'Private' })).toBeVisible();
-  await expect(component.getByRole('cell', { name: 'Mia Chen' })).toBeVisible();
+  await expect(component.getByRole('row', { name: new RegExp(own.title) })).toContainText(
+    'Shared · 2',
+  );
+  await expect(component.getByRole('row', { name: new RegExp(others.title) })).toContainText(
+    '4 Dec · with you',
+  );
 });
 
 test('RecordingsPage_WhenOwnerFilterChosen_ShouldNarrowByOwnerName', async ({ mount, page }) => {
@@ -302,22 +313,102 @@ test('RecordingsPage_WhenMineClicked_ShouldDropOwnerFromUrl', async ({ mount, pa
   await expect(component.getByTestId('where')).toHaveText('/');
 });
 
-test('RecordingsPage_WhenNothingSharedYet_ShouldSayThatInsteadOfTheEmptyState', async ({
+// Serves a list whose counts say what each category holds; the owner filter in the request picks the rows.
+async function serveCategories(
+  page: Page,
+  counts: RecordingsPage['counts'],
+  rowsFor: (owner: string | null) => RecordingRow[],
+) {
+  await page.route(/\/api\/recordings(\?.*)?$/, (route) => {
+    const owner = new URL(route.request().url()).searchParams.get('owner');
+    const rows = rowsFor(owner);
+    return route.fulfill({ json: { ...golden, rows, total: rows.length, isEmpty: false, counts } });
+  });
+}
+
+const ownerGroup = (c: Locator) => c.getByRole('group', { name: 'Owner' });
+
+test('RecordingsPage_WhenOwnRecordingsButNothingShared_ShouldSayNothingShared', async ({
   mount,
   page,
 }) => {
-  await page.route(/\/api\/recordings(\?.*)?$/, (route) => {
-    const filtered = new URL(route.request().url()).searchParams.has('owner');
-    const rows = filtered ? [] : golden.rows;
-    return route.fulfill({ json: { ...golden, rows, total: rows.length, isEmpty: filtered } });
-  });
+  await serveCategories(page, { mine: 2, sharedWithMe: 0, all: 2 }, (o) =>
+    o === 'others' ? [] : golden.rows,
+  );
   const component = await mount(<RecordingsStory />);
 
-  await component
-    .getByRole('group', { name: 'Owner' })
+  await ownerGroup(component)
     .getByRole('button', { name: /^Shared with me/ })
     .click();
 
   await expect(component.getByText('Nothing has been shared with you yet.')).toBeVisible();
+  await expect(component.getByText('No recordings match.')).toHaveCount(0);
+});
+
+test('RecordingsPage_WhenSharedButNoOwnRecordings_ShouldSayNoOwnRecordingsOnMine', async ({
+  mount,
+  page,
+}) => {
+  await serveCategories(page, { mine: 0, sharedWithMe: 2, all: 2 }, (o) =>
+    o === 'others' ? golden.rows : [],
+  );
+  const component = await mount(<RecordingsStory />);
+
+  await expect(component.getByText('You have no recordings of your own yet.')).toBeVisible();
   await expect(component.getByRole('heading', { name: 'No recordings yet' })).toHaveCount(0);
+});
+
+test('RecordingsPage_WhenSearchMatchesNothingInANonEmptyCategory_ShouldSayNoMatch', async ({
+  mount,
+  page,
+}) => {
+  await serveCategories(page, { mine: 2, sharedWithMe: 0, all: 2 }, () => golden.rows);
+  await page.route(/\/api\/recordings\?q=zzz$/, (route) =>
+    route.fulfill({
+      json: { ...golden, rows: [], total: 0, isEmpty: false, counts: golden.counts },
+    }),
+  );
+  const component = await mount(<RecordingsStory />);
+
+  await component.getByRole('searchbox').fill('zzz');
+
+  await expect(component.getByText('No recordings match.')).toBeVisible();
+});
+
+test('RecordingsPage_WhenOwnerNameNoLongerInRows_ShouldResetTheOwnerFilter', async ({
+  mount,
+  page,
+}) => {
+  await serveOwner(page, sharedRows);
+  const component = await mount(<RecordingsStory />, { hooksConfig: { route: '/?owner=others' } });
+  await component.getByRole('combobox').selectOption('Priya Shah');
+  await expect(component.getByRole('row')).toHaveCount(2);
+
+  await page.unroute(/\/api\/recordings(\?.*)?$/);
+  await serveOwner(page, [sharedRows[0]]);
+  await component.getByRole('searchbox').fill('candidate');
+
+  await expect(component.getByRole('combobox')).toHaveValue('');
+  await expect(component.getByRole('row')).toHaveCount(2);
+  await expect(component.getByRole('link', { name: sharedRows[0].title })).toBeVisible();
+});
+
+test('RecordingsPage_WhenMountedAtOwnerOthers_ShouldKeepOwnerInSearchAndSourceRequests', async ({
+  mount,
+  page,
+}) => {
+  const asked = await serveOwner(page, sharedRows);
+  const component = await mount(<RecordingsStory />, { hooksConfig: { route: '/?owner=others' } });
+  await expect(component.getByRole('columnheader', { name: 'Owner' })).toBeVisible();
+
+  await component.getByRole('searchbox').fill('sync');
+  await expect(component.getByTestId('where')).toHaveText('/?owner=others&q=sync');
+  await component
+    .getByRole('group', { name: 'Source' })
+    .getByRole('button', { name: /^Plaud/ })
+    .click();
+
+  await expect(component.getByTestId('where')).toHaveText('/?owner=others&q=sync&source=plaud');
+  expect(asked[0]).toBe('?owner=others');
+  await expect.poll(() => asked.at(-1)).toBe('?q=sync&source=plaud&owner=others');
 });

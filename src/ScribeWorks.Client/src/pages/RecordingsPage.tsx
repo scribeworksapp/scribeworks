@@ -77,6 +77,11 @@ export function RecordingsPage() {
     };
   }, [q, source, owner, attempt, reRead]);
 
+  // The Owner: anyone choice is dropped when the rows now loaded no longer include that owner.
+  const owners = [...new Set((data?.rows ?? []).map((r) => r.ownerName))].sort();
+  const ownerGone = ownerName !== '' && data !== null && !owners.includes(ownerName);
+  if (ownerGone) setOwnerName('');
+
   const retry = () => {
     setFailed(false);
     setAttempt(attempt + 1);
@@ -93,19 +98,25 @@ export function RecordingsPage() {
     );
   }
   if (!data) return <h1 className="page-title">Recordings</h1>;
-  if (data.isEmpty && (owner === 'all' || (owner === 'mine' && data.counts.sharedWithMe === 0))) {
-    return <EmptyRecordings />;
-  }
+  // C4: isEmpty means the caller has nothing at all, own or shared.
+  if (data.isEmpty) return <EmptyRecordings />;
 
   const shown =
-    owner !== 'mine' && ownerName ? data.rows.filter((r) => r.ownerName === ownerName) : data.rows;
-  const owners = [...new Set(data.rows.map((r) => r.ownerName))].sort();
+    owner !== 'mine' && ownerName && !ownerGone
+      ? data.rows.filter((r) => r.ownerName === ownerName)
+      : data.rows;
+  // An empty category (by the counts) is told apart from a search or source that matches nothing.
+  const categoryCount = {
+    mine: data.counts.mine,
+    others: data.counts.sharedWithMe,
+    all: data.counts.all,
+  }[owner];
   const emptyMessage =
-    data.isEmpty && owner === 'others'
-      ? 'Nothing has been shared with you yet.'
-      : data.isEmpty && owner === 'mine'
-        ? 'You have no recordings of your own yet.'
-        : 'No recordings match.';
+    categoryCount > 0
+      ? 'No recordings match.'
+      : owner === 'others'
+        ? 'Nothing has been shared with you yet.'
+        : 'You have no recordings of your own yet.';
 
   return (
     <div className="space-y-4">
@@ -126,7 +137,7 @@ export function RecordingsPage() {
         counts={data.counts}
         onOwner={(next) => update({ owner: next === 'mine' ? '' : next })}
         owners={owners}
-        ownerName={ownerName}
+        ownerName={ownerGone ? '' : ownerName}
         onOwnerName={setOwnerName}
       />
       <RecordingsTable rows={shown} showOwner={owner !== 'mine'} emptyMessage={emptyMessage} />
