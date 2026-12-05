@@ -38,4 +38,31 @@ public class SummaryMarkdownNormaliserTests
         SummaryMarkdownNormaliser.Normalise("Just a paragraph.\n## Key points\n- a [00:01]\n", Sections, 5000)
             .ShouldStartWith("## Overview\nJust a paragraph.");
     }
+
+    [Test]
+    public void Normalise_WhenLineIsOnlyATime_ShouldDropIt()
+    {
+        var result = SummaryMarkdownNormaliser.Normalise("## Key points\n[06:35]\n- [07:40]\n- Real point [08:45]\n[09:00].\n", Sections, 3_600_000);
+
+        result.ShouldBe("## Key points\n- Real point [08:45]\n");
+    }
+
+    [Test]
+    public void Normalise_WhenTimeIsGarbled_ShouldRemoveTheTokenAndKeepTheBullet()
+    {
+        // Real: the 4,096 lecture wrote "[051:20] [29:00]" and "[18:00, 21:35, 24:00]".
+        var result = SummaryMarkdownNormaliser.Normalise(
+            "## Key points\n- Isolation levels [051:20] [29:00]\n- Anomalies [18:00, 21:35, 24:00]\n- Odd [12:75]\n- Kept [1:17:00]\n", Sections, 4_830_000);
+
+        result.ShouldContain("- Isolation levels [29:00]\n");
+        result.ShouldContain("- Anomalies\n");
+        result.ShouldContain("- Odd\n");
+        result.ShouldContain("- Kept [1:17:00]");
+    }
+
+    [Test]
+    public void Normalise_WhenBracketIsNotATime_ShouldKeepIt()
+    {
+        SummaryMarkdownNormaliser.Normalise("## Key points\n- See [note 3: caveats] and [x]\n", Sections, 1000).ShouldContain("- See [note 3: caveats] and [x]");
+    }
 }

@@ -115,4 +115,21 @@ public class SummaryEngineTests
         result.Markdown.ShouldContain("- Measure the back room [02:00]");
         result.Markdown.ShouldContain("- Something unrelated about budgets\n");
     }
+
+    [Test]
+    public async Task Summarise_WhenModelWritesAGarbledTime_ShouldRemoveItAndLetTheFallbackTimeTheBullet()
+    {
+        var segments = new[]
+        {
+            new TranscriptSegment(0, 0, 60_000, "the harbour flat keys"),
+            new TranscriptSegment(1, 60_000, 120_000, "plumber coming thursday to fix the tap"),
+        };
+        var transcript = new TranscriptInput("Notes", "en", 120_000, segments);
+        var client = new ScriptedLlmClient((_, _) => "## Key points\n[00:30]\n- The plumber is coming on Thursday to fix the tap [051:20]\n");
+
+        var result = await new SummaryEngine(client).SummariseAsync(
+            EngineFixtures.Meeting, transcript, EngineFixtures.Endpoint(8192), [], new EngineFixtures.Recorder(), CancellationToken.None);
+
+        result.Markdown.ShouldBe("## Key points\n- The plumber is coming on Thursday to fix the tap [01:00]\n");
+    }
 }
