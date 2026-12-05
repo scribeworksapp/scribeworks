@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ChevronIcon, FileIcon, MicIcon, PlaudIcon } from '../components/icons';
+import { ChevronIcon, SearchIcon } from '../components/icons';
 import { ApiError } from '../api/client';
 import { recordingApi } from '../api/recording';
 import type { RecordingPage as RecordingView } from '../api/recordingsTypes';
@@ -11,6 +11,7 @@ import { DetailsPanel } from './recording/DetailsPanel';
 import { DownloadCard, DownloadMenu } from './recording/DownloadMenu';
 import { findMatches } from './recording/findMatches';
 import { Player } from './recording/Player';
+import { RecordingSourceIcon } from './recordings/RecordingSourceIcon';
 import { RenameTitle } from './recording/RenameTitle';
 import { TranscriptView } from './recording/TranscriptView';
 
@@ -89,12 +90,6 @@ export function RecordingPage() {
   );
 }
 
-function SourceIcon({ kind }: { kind: RecordingView['sourceKind'] }) {
-  if (kind === 'plaud') return <PlaudIcon size={16} />;
-  if (kind === 'mic') return <MicIcon size={16} />;
-  return <FileIcon size={16} />;
-}
-
 function RecordingBody({
   recording,
   onRenamed,
@@ -159,7 +154,7 @@ function RecordingBody({
       </div>
       <p className="flex flex-wrap items-center gap-x-5 gap-y-1 text-sm text-ink-muted">
         <span className="inline-flex items-center gap-1.5">
-          <SourceIcon kind={recording.sourceKind} />
+          <RecordingSourceIcon kind={recording.sourceKind} size={16} />
           {recording.sourceLabel}
         </span>
         <span>{recording.recordedLabel}</span>
@@ -196,20 +191,27 @@ function RecordingBody({
           <div className="flex items-center justify-between gap-3 border-b border-edge p-3">
             <span className="text-meta text-ink-muted">Click a line to play from there</span>
             <div className="flex items-center gap-2">
-              <input
-                type="search"
-                aria-label="Find in transcript"
-                placeholder="Find in transcript"
-                value={query}
-                onChange={(e) => {
-                  setQuery(e.target.value);
-                  setActiveMatch(0);
-                }}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') step(e.shiftKey ? -1 : 1);
-                }}
-                className="rounded-lg border border-edge-strong bg-panel px-3 py-1.5 text-sm text-ink"
-              />
+              <span className="relative">
+                <SearchIcon
+                  size={14}
+                  aria-hidden="true"
+                  className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-ink-muted"
+                />
+                <input
+                  type="search"
+                  aria-label="Find in transcript"
+                  placeholder="Find in transcript"
+                  value={query}
+                  onChange={(e) => {
+                    setQuery(e.target.value);
+                    setActiveMatch(0);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') step(e.shiftKey ? -1 : 1);
+                  }}
+                  className="rounded-lg border border-edge-strong bg-panel py-1.5 pl-8 pr-3 text-sm text-ink"
+                />
+              </span>
               {query.trim() !== '' && (
                 <>
                   <span aria-live="polite" className="text-meta text-ink-muted">

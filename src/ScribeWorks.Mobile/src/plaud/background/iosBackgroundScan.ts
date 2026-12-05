@@ -12,7 +12,7 @@ export function createIosBackgroundHost(
 ): BackgroundCopyHost {
   return {
     registerScan: async (serials) => {
-      manager.stopDeviceScan();
+      await manager.stopDeviceScan();
       const known = new Set(serials);
       await manager.startDeviceScan(
         [PLAUD_SERVICE_UUID],

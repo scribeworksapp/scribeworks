@@ -6,14 +6,38 @@ import { useMe } from '../../SignInGate';
 
 const roleLabel = { pending: 'Waiting', approved: 'Approved', rejected: 'Rejected' } as const;
 
-// Settings > People (C5), for admins. It re-reads the list when someone signs up or is approved or rejected elsewhere
-// (peopleChanged) and when the live connection comes back.
-export function PeopleSection() {
+const PILL = 'inline-block rounded-full border px-2.5 py-0.5 text-xs font-bold';
+const pillClass = {
+  pending: `${PILL} border-transparent bg-wait-soft text-wait`,
+  admin: `${PILL} border-edge-strong text-ink`,
+  neutral: `${PILL} border-edge text-ink-muted`,
+};
+
+function rolePill(row: PersonRow) {
+  if (row.isAdmin) return <span className={pillClass.admin}>Admin</span>;
+  return (
+    <span className={row.state === 'pending' ? pillClass.pending : pillClass.neutral}>
+      {roleLabel[row.state]}
+    </span>
+  );
+}
+
+// Settings > People (C5), for admins. onPendingChange keeps the tab badge in step with the list this section loads.
+// It re-reads the list when someone signs up or is approved or rejected elsewhere (peopleChanged) and when the live
+// connection comes back.
+type Props = { onPendingChange?: (pending: number) => void };
+
+export function PeopleSection({ onPendingChange }: Props) {
   const me = useMe();
   const [rows, setRows] = useState<PersonRow[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [confirming, setConfirming] = useState<string | null>(null);
   const isAdmin = me?.isAdmin === true;
+
+  // Report the pending count whenever the list changes, including the first load.
+  useEffect(() => {
+    if (rows) onPendingChange?.(rows.filter((r) => r.state === 'pending').length);
+  }, [rows, onPendingChange]);
 
   const failed = (e: unknown) => setError(e instanceof Error ? e.message : 'That did not work');
 
@@ -61,87 +85,97 @@ export function PeopleSection() {
   }
 
   return (
-    <section className="panel p-6" aria-labelledby="people-heading">
+    <section className="panel grid gap-3 p-6" aria-labelledby="people-heading">
       <h2 id="people-heading" className="text-lg font-bold text-ink">
         People
       </h2>
-      <p className="mt-2 text-meta text-ink-muted">
-        The first admin is SCRIBEWORKS_ADMIN_EMAIL, honoured only while there is no admin. Anyone
-        else who signs in with Google waits here until an admin approves them.
+      <p className="text-meta text-ink-muted">
+        The first admin is{' '}
+        <code className="font-mono text-[12.5px] font-semibold text-ink">
+          SCRIBEWORKS_ADMIN_EMAIL
+        </code>
+        , honoured only while there is no admin. Anyone else who signs in with Google waits here
+        until an admin approves them.
       </p>
       {error && (
-        <p role="alert" className="mt-3 text-meta text-danger">
+        <p role="alert" className="text-meta text-danger">
           {error}
         </p>
       )}
-      <table className="mt-4 w-full border-collapse text-meta">
-        <thead>
-          <tr className="text-left text-xs tracking-wider text-ink-muted uppercase">
-            <th scope="col" className="py-2 font-bold">
-              Person
-            </th>
-            <th scope="col" className="py-2 font-bold">
-              Role
-            </th>
-            <th scope="col" className="py-2 font-bold">
-              Since
-            </th>
-            <th scope="col">
-              <span className="sr-only">Actions</span>
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {(rows ?? []).map((row) => (
-            <tr key={row.id} className="border-t border-edge">
-              <td className="py-2">
-                <div className="font-semibold text-ink">{row.name}</div>
-                <div className="text-ink-muted">{row.email}</div>
-              </td>
-              <td className="py-2">{row.isAdmin ? 'Admin' : roleLabel[row.state]}</td>
-              <td className="py-2">{row.joinedLabel}</td>
-              <td className="py-2 text-right">
-                {confirming === row.id ? (
-                  <span className="inline-flex items-center gap-2">
-                    <span>Reject {row.name}?</span>
-                    <button
-                      type="button"
-                      className="font-bold text-danger"
-                      onClick={() => void act(rejectPerson, row.id)}
-                    >
-                      Yes, reject
-                    </button>
-                    <button type="button" className="btn-ghost" onClick={() => setConfirming(null)}>
-                      Cancel
-                    </button>
-                  </span>
-                ) : (
-                  <span className="inline-flex items-center gap-3">
-                    {row.state !== 'approved' && (
-                      <button
-                        type="button"
-                        className="btn-ghost"
-                        onClick={() => void act(approvePerson, row.id)}
-                      >
-                        Approve
-                      </button>
-                    )}
-                    {row.state !== 'rejected' && !row.isAdmin && (
+      <div className="overflow-hidden rounded-panel border border-edge">
+        <table className="w-full border-collapse text-meta">
+          <thead>
+            <tr className="bg-ground text-left text-xs font-bold tracking-wider text-ink-muted uppercase">
+              <th scope="col" className="px-3 py-2.5 font-bold">
+                Person
+              </th>
+              <th scope="col" className="px-3 py-2.5 font-bold">
+                Role
+              </th>
+              <th scope="col" className="px-3 py-2.5 font-bold">
+                Since
+              </th>
+              <th scope="col" className="px-3 py-2.5">
+                <span className="sr-only">Actions</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {(rows ?? []).map((row) => (
+              <tr key={row.id} className="border-t border-edge">
+                <td className="px-3 py-2.5">
+                  <div className="font-semibold text-ink">{row.name}</div>
+                  <div className="text-ink-muted">{row.email}</div>
+                </td>
+                <td className="px-3 py-2.5">{rolePill(row)}</td>
+                <td className="px-3 py-2.5">{row.joinedLabel}</td>
+                <td className="px-3 py-2.5 text-right">
+                  {confirming === row.id ? (
+                    <span className="inline-flex items-center gap-2">
+                      <span>Reject {row.name}?</span>
                       <button
                         type="button"
                         className="font-bold text-danger"
-                        onClick={() => setConfirming(row.id)}
+                        onClick={() => void act(rejectPerson, row.id)}
                       >
-                        Reject
+                        Yes, reject
                       </button>
-                    )}
-                  </span>
-                )}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+                      <button
+                        type="button"
+                        className="btn-ghost"
+                        onClick={() => setConfirming(null)}
+                      >
+                        Cancel
+                      </button>
+                    </span>
+                  ) : (
+                    <span className="inline-flex items-center gap-3">
+                      {row.state !== 'approved' && (
+                        <button
+                          type="button"
+                          className="btn-ghost"
+                          onClick={() => void act(approvePerson, row.id)}
+                        >
+                          Approve
+                        </button>
+                      )}
+                      {row.state !== 'rejected' && !row.isAdmin && (
+                        <button
+                          type="button"
+                          className="font-bold text-danger"
+                          onClick={() => setConfirming(row.id)}
+                        >
+                          Reject
+                        </button>
+                      )}
+                    </span>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </section>
   );
 }

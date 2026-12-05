@@ -87,7 +87,7 @@ export function SharedScreen() {
     resetShareIntent();
     if (created) {
       pipeline.kick();
-      router.replace('/');
+      router.push({ pathname: '/recording/[id]', params: { id: recording.id } });
     } else {
       router.replace({
         pathname: '/recording/[id]',

@@ -91,6 +91,26 @@ describe('nativeAudioDecoder', () => {
     expect(calls.closed).toEqual([]);
   });
 
+  it('maps a "No audio track" native error to the no-sound message, other unsupported errors to the old one', async () => {
+    async function failWith(message: string) {
+      const { native } = fakeNative([], {
+        failOpen: Object.assign(new Error(message), { code: 'ERR_UNSUPPORTED_AUDIO' }),
+      });
+      return collect(
+        createNativeAudioDecoder(native).decode('file:///a.mp4', {
+          fromMs: 0,
+          signal: new AbortController().signal,
+        }),
+      ).catch((e: unknown) => e as Error);
+    }
+    const noSound = await failWith('No audio track in file:///a.mp4');
+    expect(noSound).toBeInstanceOf(UnsupportedAudioError);
+    expect((noSound as Error).message).toBe('This file has no sound to transcribe.');
+    const other = await failWith('Unknown codec');
+    expect(other).toBeInstanceOf(UnsupportedAudioError);
+    expect((other as Error).message).toBe('This audio format is not supported');
+  });
+
   it('rethrows other open failures unchanged', async () => {
     const boom = new Error('disk');
     const { native } = fakeNative([], { failOpen: boom });

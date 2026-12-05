@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
+import { IMPORT_REJECTED_MESSAGE } from './acceptImport';
 import {
   createFileSource,
   UnreadableAudioError,
@@ -32,6 +33,7 @@ function fakePorts(files: Record<string, { data: Uint8Array; durationMs: number 
   return {
     ports,
     removed,
+    copied,
     pickNext: (file: PickedFile | null) => {
       next = file;
     },
@@ -113,7 +115,38 @@ describe('fileSource', () => {
 
     expect(error).toBeInstanceOf(UnreadableAudioError);
     expect((error as UnreadableAudioError).reason).toBe('not_audio');
+    expect((error as UnreadableAudioError).message).toBe(IMPORT_REJECTED_MESSAGE);
     expect(removed).toEqual([]);
+  });
+
+  it.each([
+    ['photo.jpg', 'image/jpeg'],
+    ['data.bin', 'application/octet-stream'],
+  ])('rejects %s (%s) without copying it', async (name, mimeType) => {
+    const { ports, removed, copied } = fakePorts({
+      [`a/${name}`]: { data: bytes(10, 1), durationMs: 5 },
+    });
+
+    const error = await createFileSource(ports, now)
+      .fromFile({ uri: `a/${name}`, name, mimeType })
+      .catch((e: unknown) => e);
+
+    expect(error).toBeInstanceOf(UnreadableAudioError);
+    expect((error as UnreadableAudioError).reason).toBe('not_audio');
+    expect(copied.size).toBe(0);
+    expect(removed).toEqual([]);
+  });
+
+  it('takes an octet-stream .opus by its extension', async () => {
+    const { ports } = fakePorts({ 'a/v.opus': { data: bytes(10, 1), durationMs: 5000 } });
+
+    const audio = await createFileSource(ports, now).fromFile({
+      uri: 'a/v.opus',
+      name: 'v.opus',
+      mimeType: 'application/octet-stream',
+    });
+
+    expect(audio.mimeType).toBe('audio/ogg');
   });
 
   it('throws a typed error and removes the copy when the audio cannot be measured', async () => {
