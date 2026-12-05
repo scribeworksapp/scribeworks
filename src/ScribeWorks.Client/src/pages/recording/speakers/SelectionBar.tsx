@@ -46,6 +46,7 @@ export function SelectionBar() {
       setOpen(false);
       return;
     }
+    if ((event.target as HTMLElement).getAttribute('role') !== 'menuitem') return;
     const items = Array.from(
       menu.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [],
     );

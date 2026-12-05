@@ -19,7 +19,6 @@ const names = read<SpeakerNames>('speakers/speaker-names.json');
 const route = { hooksConfig: { route: `/recordings/${goldenRecordingId}` } };
 const base = `**/api/recordings/${goldenRecordingId}`;
 const unnamed = done.speakers.rows.find((row) => row.name === null)!;
-const mara = done.speakers.rows.find((row) => row.name === 'Mara Okafor')!;
 
 async function serve(page: Page, view: RecordingPage = done) {
   await page.route(base, (r) =>
@@ -131,37 +130,96 @@ for (const scheme of ['light', 'dark'] as const) {
   });
 }
 
-test('Modal_FocusOutsideThenTab_ShouldComeBackInside', async ({ mount, page }) => {
+async function openMerge(component: Locator) {
+  const item = component
+    .getByTestId(testIds.speakersCard)
+    .locator(`[data-speaker-id="${unnamed.id}"]`);
+  await item.hover();
+  await item.getByRole('button', { name: `Actions for ${unnamed.label}` }).click();
+  await item.getByRole('menuitem', { name: /Merge/ }).click();
+  return component.getByTestId(testIds.mergeDialog);
+}
+
+test('Merge_ShouldBeModalTrapTabAndCloseOnBackdropOrEscape', async ({ mount, page }) => {
   await serve(page);
   const component = await mount(<SpeakersStory />, route);
-  await component
-    .getByTestId(testIds.speakersCard)
-    .locator(`[data-speaker-id="${mara.id}"]`)
-    .hover();
-  await component
-    .getByTestId(testIds.speakersCard)
-    .getByRole('button', { name: 'Identify again' })
-    .click();
-  const dialog = component.getByRole('dialog', { name: 'Identify speakers again?' });
+  const dialog = await openMerge(component);
   await expect(dialog).toHaveAttribute('aria-modal', 'true');
   await page.evaluate(() => (document.activeElement as HTMLElement).blur());
   await page.keyboard.press('Tab');
   await expect(dialog.locator(':focus')).toHaveCount(1);
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
+
+  const again = await openMerge(component);
+  await page.mouse.click(5, 5);
+  await expect(again).toHaveCount(0);
 });
 
-test('Backdrop_Press_ShouldCloseTheNameDialog', async ({ mount, page }) => {
+test('Name_ShouldBeAPopoverWithoutBackdropAndCloseOnEscapeOrOutsidePress', async ({
+  mount,
+  page,
+}) => {
   await serve(page);
   const component = await mount(<SpeakersStory />, route);
-  await component
-    .getByTestId(testIds.speakersCard)
-    .locator(`[data-speaker-id="${unnamed.id}"]`)
-    .getByRole('button', { name: 'Name…' })
-    .click();
-  await expect(component.getByTestId(testIds.nameDialog)).toBeVisible();
+  const open = async () => {
+    await component
+      .getByTestId(testIds.speakersCard)
+      .locator(`[data-speaker-id="${unnamed.id}"]`)
+      .getByRole('button', { name: 'Name…' })
+      .click();
+    return component.getByTestId(testIds.nameDialog);
+  };
+  let dialog = await open();
+  await expect(dialog).toHaveAttribute('role', 'dialog');
+  await expect(dialog).not.toHaveAttribute('aria-modal');
+  await expect(dialog.getByRole('textbox')).toBeFocused();
+  await expect(page.locator('[data-modal-backdrop]')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+
+  dialog = await open();
   await page.mouse.click(5, 5);
-  await expect(component.getByTestId(testIds.nameDialog)).toHaveCount(0);
+  await expect(dialog).toHaveCount(0);
+});
+
+test('IdentifyAgain_ShouldBeAnInlineCardWithoutBackdropAndReturnFocus', async ({ mount, page }) => {
+  await serve(page);
+  const component = await mount(<SpeakersStory />, route);
+  const opener = component
+    .getByTestId(testIds.speakersCard)
+    .getByRole('button', { name: 'Identify again' });
+  await opener.click();
+  const dialog = component.getByRole('dialog', { name: 'Identify speakers again?' });
+  await expect(dialog).not.toHaveAttribute('aria-modal');
+  await expect(page.locator('[data-modal-backdrop]')).toHaveCount(0);
+  await expect(dialog.getByLabel('Keep my names and fixes')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await expect(opener).toBeFocused();
+});
+
+test('Split_Menu_ShouldBeModalTrapTabAndLeaveArrowsToTheWordList', async ({ mount, page }) => {
+  await serve(page);
+  const component = await mount(<SpeakersStory />, route);
+  const line = done.segments.find((s) => s.index === 8)!;
+  await component.getByText(line.text).focus();
+  await page.keyboard.press('ContextMenu');
+  const menu = component.getByTestId(testIds.splitMenu);
+  await expect(menu).toHaveAttribute('aria-modal', 'true');
+  // No caret, so the word list shows; arrow keys there change the option instead of moving between menu items.
+  const picker = menu.getByRole('combobox').first();
+  await picker.focus();
+  await page.keyboard.press('ArrowDown');
+  await expect(picker).toBeFocused();
+  await expect(picker).not.toHaveValue('');
+  // Tab never leaves the menu.
+  for (let i = 0; i < 8; i++) {
+    await page.keyboard.press('Tab');
+    await expect(menu.locator(':focus')).toHaveCount(1);
+  }
+  await page.keyboard.press('Escape');
+  await expect(menu).toHaveCount(0);
 });
 
 test('MoveMenu_ShouldTakeArrowKeysAndCloseOnOutsidePressOrEscape', async ({ mount, page }) => {

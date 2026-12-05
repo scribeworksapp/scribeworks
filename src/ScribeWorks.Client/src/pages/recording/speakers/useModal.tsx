@@ -4,11 +4,13 @@ const focusable =
   'button:not([disabled]), input:not([disabled]), select:not([disabled]), [href], [tabindex]:not([tabindex="-1"])';
 
 // A modal's keyboard behaviour: focus moves in on open (to the first match of `first`, else the first control), Tab stays
-// inside wherever focus is, Escape closes, and focus goes back to what opened it.
+// inside wherever focus is (for a modal), Escape closes, and focus goes back to what opened it.
 export function useModal(
   dialog: RefObject<HTMLElement | null>,
   onClose: () => void,
   first = 'input, button',
+  // Tab stays inside (trap), and a press outside closes (outside).
+  { trap = true, outside = false }: { trap?: boolean; outside?: boolean } = {},
 ) {
   const close = useRef(onClose);
   useEffect(() => {
@@ -25,7 +27,7 @@ export function useModal(
         close.current();
         return;
       }
-      if (event.key !== 'Tab' || !element) return;
+      if (!trap || event.key !== 'Tab' || !element) return;
       const items = Array.from(element.querySelectorAll<HTMLElement>(focusable));
       if (items.length === 0) return;
       const head = items[0];
@@ -42,12 +44,17 @@ export function useModal(
         head.focus();
       }
     };
+    const onPress = (event: PointerEvent) => {
+      if (!element?.contains(event.target as Node)) close.current();
+    };
     document.addEventListener('keydown', onKey, true);
+    if (outside) document.addEventListener('pointerdown', onPress, true);
     return () => {
       document.removeEventListener('keydown', onKey, true);
+      document.removeEventListener('pointerdown', onPress, true);
       if (opener instanceof HTMLElement) opener.focus();
     };
-  }, [dialog, first]);
+  }, [dialog, first, trap, outside]);
 }
 
 // The dim layer behind a modal; a press on it closes the modal.

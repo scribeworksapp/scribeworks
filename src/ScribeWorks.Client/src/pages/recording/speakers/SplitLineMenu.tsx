@@ -58,6 +58,8 @@ export function SplitLineMenu({ segment, via, at, splitAt, onClose }: Props) {
 
   const arrows = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+    // In the word list an arrow key still changes the option.
+    if ((event.target as HTMLElement).getAttribute('role') !== 'menuitem') return;
     const items = Array.from(
       menu.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [],
     );
