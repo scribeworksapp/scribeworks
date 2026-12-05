@@ -19,15 +19,11 @@ export function EventsField({ events, selected, error, onChange }: Props) {
     <fieldset className="grid gap-2" aria-describedby={error ? 'webhook-events-error' : undefined}>
       <legend className="sr-only">Events</legend>
       <div className="flex items-baseline gap-3">
-        <span className="font-bold text-ink">Events</span>
-        <span className="ml-auto text-meta text-ink-muted" data-testid="events-count">
+        <span className="text-sm font-bold text-ink">Events</span>
+        <span className="ml-auto text-sm text-ink-muted" data-testid="events-count">
           {selected.length} of {events.length}
         </span>
-        <button
-          type="button"
-          className="text-meta font-bold text-ink underline"
-          onClick={selectAll}
-        >
+        <button type="button" className="text-sm font-bold text-ink underline" onClick={selectAll}>
           Select all
         </button>
       </div>
@@ -40,16 +36,16 @@ export function EventsField({ events, selected, error, onChange }: Props) {
           >
             <input
               type="checkbox"
-              className="mt-1"
+              className="mt-1 size-4 accent-ink"
               checked={selected.includes(event.type)}
               disabled={!event.available}
               onChange={() => toggle(event.type)}
             />
             <span className="grid flex-1 gap-0.5">
               <span className="flex items-center gap-2">
-                <code className="font-mono font-bold">{event.type}</code>
+                <code className="font-mono text-sm font-bold">{event.type}</code>
                 {!event.available && event.offLabel && (
-                  <span className="rounded-full border border-edge-strong px-2 py-0.5 text-xs">
+                  <span className="ml-auto rounded-full border border-edge-strong px-2 py-0.5 text-xs font-bold">
                     {event.offLabel}
                   </span>
                 )}

@@ -107,6 +107,6 @@ for (const scheme of ['light', 'dark'] as const) {
     await component.getByRole('button', { name: 'Rotate' }).click();
     const dialog = page.getByRole('dialog', { name: 'Rotate the signing secret?' });
     await expect(dialog).toBeVisible();
-    await expect(component).toHaveScreenshot(`w9-rotate-the-secret-${scheme}.png`);
+    await expect(page).toHaveScreenshot(`w9-rotate-the-secret-${scheme}.png`);
   });
 }

@@ -30,6 +30,6 @@ for (const scheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme: scheme });
     const component = await mount(<SecretOnceStory />);
     await expect(component.getByTestId('secret-value')).toBeVisible();
-    await expect(component).toHaveScreenshot(`w9-the-secret-shown-once-${scheme}.png`);
+    await expect(page).toHaveScreenshot(`w9-the-secret-shown-once-${scheme}.png`);
   });
 }

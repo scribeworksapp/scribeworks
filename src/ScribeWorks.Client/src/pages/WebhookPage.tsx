@@ -38,6 +38,7 @@ export function WebhookPage() {
   const [load, setLoad] = useState<Load>({ state: 'loading' });
   const [shown, setShown] = useState<Shown | null>(null);
   const [reRead, setReRead] = useState(0);
+  const [previewHost, setPreviewHost] = useState<HTMLElement | null>(null);
 
   useEffect(() => {
     let current = true;
@@ -119,18 +120,34 @@ export function WebhookPage() {
         <div className="grid items-start gap-4 lg:grid-cols-[1fr_360px]">
           <WebhookForm
             view={view}
+            previewHost={previewHost}
             onSaved={(saved) => setLoad({ state: 'ready', view: saved })}
             onCreated={(secret) => setShown({ secret, title: 'Webhook created' })}
             onDeleted={() => navigate(listPath)}
-          />
-          <div className="grid gap-4">
+          >
             {view.id !== null && (
               <SecretPanel
                 view={view}
                 onRotated={(secret) => setShown({ secret, title: 'New signing secret' })}
               />
             )}
+          </WebhookForm>
+          <div className="grid gap-4">
             <TestEventPanel view={view} />
+            <div ref={setPreviewHost} className="panel p-4 empty:hidden" />
+            <section className="panel grid gap-2 p-4">
+              <h3 className="text-xs font-bold tracking-wider text-ink-muted uppercase">
+                Check the signature
+              </h3>
+              <p className="text-meta text-ink-muted">
+                Your receiver should check{' '}
+                <code className="font-mono text-ink">webhook-signature</code> before it trusts a
+                delivery.{' '}
+                <Link to="/settings/webhooks/verify" className="font-bold text-signal-text">
+                  How, with code
+                </Link>
+              </p>
+            </section>
           </div>
         </div>
       )}
