@@ -113,7 +113,9 @@ public class RecordingContractTests : RecordingsFixture
 
         var body = await JsonOf(response);
         ContractShape.AssertMatches(body, "sharing/sharing.json");
-        body.ShouldNotBeNull();
+        var people = body!["people"]!.AsArray();
+        people.Count.ShouldBe(1);
+        people[0]!["userId"]!.GetValue<Guid>().ShouldBe(friendId);
     }
 
     [Test]
@@ -128,11 +130,14 @@ public class RecordingContractTests : RecordingsFixture
         using var searcher = ClientFor(await TestUsers.ApprovedAsync("contract-search@example.test"));
         await TestUsers.ApprovedAsync("contract-found@example.test");
 
-        var response = await searcher.GetAsync("/api/people?q=contract-found");
+        // The caller's own name matches too, and must not be listed.
+        var response = await searcher.GetAsync("/api/people?q=contract-");
 
         var body = await JsonOf(response);
         ContractShape.AssertMatches(body, "sharing/people-search.json");
-        body.ShouldNotBeNull();
+        var emails = body!["people"]!.AsArray().Select(p => p!["email"]!.GetValue<string>()).ToList();
+        emails.ShouldContain("contract-found@example.test");
+        emails.ShouldNotContain("contract-search@example.test");
     }
 
     [Test]

@@ -11,29 +11,29 @@ public class SharingController(ISharingService sharing) : ApiControllerBase
     [HttpGet]
     [ProducesResponseType<SharingView>(StatusCodes.Status200OK)]
     [ProducesResponseType<ErrorResponse>(StatusCodes.Status404NotFound)]
-    public Task<SharingView> Get(Guid id) => sharing.GetAsync(id, BaseUrl);
+    public Task<SharingView> Get(Guid id) => sharing.GetAsync(id, Origin);
 
     [HttpPost("people")]
     [ProducesResponseType<SharingView>(StatusCodes.Status200OK)]
     [ProducesResponseType<ErrorResponse>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType<ErrorResponse>(StatusCodes.Status404NotFound)]
-    public Task<SharingView> AddPeople(Guid id, AddSharePeopleRequest request) => sharing.AddPeopleAsync(id, request.UserIds, BaseUrl);
+    public Task<SharingView> AddPeople(Guid id, AddSharePeopleRequest request) => sharing.AddPeopleAsync(id, request.UserIds, Origin);
 
     [HttpDelete("people/{userId:guid}")]
     [ProducesResponseType<SharingView>(StatusCodes.Status200OK)]
     [ProducesResponseType<ErrorResponse>(StatusCodes.Status404NotFound)]
-    public Task<SharingView> RemovePerson(Guid id, Guid userId) => sharing.RemovePersonAsync(id, userId, BaseUrl);
+    public Task<SharingView> RemovePerson(Guid id, Guid userId) => sharing.RemovePersonAsync(id, userId, Origin);
 
     [HttpPut("link")]
     [ProducesResponseType<SharingView>(StatusCodes.Status200OK)]
     [ProducesResponseType<ErrorResponse>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType<ErrorResponse>(StatusCodes.Status404NotFound)]
-    public Task<SharingView> SetLink(Guid id, SetLinkScopeRequest request) => sharing.SetLinkScopeAsync(id, request.Scope, BaseUrl);
+    public Task<SharingView> SetLink(Guid id, SetLinkScopeRequest request) => sharing.SetLinkScopeAsync(id, request.Scope, Origin);
 
     [HttpDelete]
     [ProducesResponseType<SharingView>(StatusCodes.Status200OK)]
     [ProducesResponseType<ErrorResponse>(StatusCodes.Status404NotFound)]
-    public Task<SharingView> Stop(Guid id) => sharing.StopAsync(id, BaseUrl);
+    public Task<SharingView> Stop(Guid id) => sharing.StopAsync(id, Origin);
 
-    private string BaseUrl => $"{Request.Scheme}://{Request.Host}";
+    private string Origin => $"{Request.Scheme}://{Request.Host}";
 }
