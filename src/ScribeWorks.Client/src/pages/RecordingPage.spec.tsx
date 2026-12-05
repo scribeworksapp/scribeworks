@@ -242,6 +242,17 @@ test('RecordingPage_WhenReReadFails_ShouldKeepThePage', async ({ mount, page }) 
   await expect(component.getByLabel('Title')).toHaveValue('Typed here');
 });
 
+test('RecordingPage_WhenReReadAnswers404_ShouldShowMissing', async ({ mount, page }) => {
+  const served = await serveRecording(page, [golden, 404]);
+  const component = await mount(<RecordingPageStory />, route);
+  await expect(component.getByRole('heading', { name: golden.title })).toBeVisible();
+
+  await pushMarker(page);
+
+  await expect(component.getByText("This recording isn't here")).toBeVisible();
+  expect(served.count).toBe(2);
+});
+
 test('RecordingPage_WhenRenameOpenUntouchedAndChangeArrives_ShouldFollowTheNewTitle', async ({
   mount,
   page,

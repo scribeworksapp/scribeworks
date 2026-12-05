@@ -145,16 +145,34 @@ test('RecordingsPage_WhenConnectionComesBack_ShouldReRead', async ({ mount, page
 });
 
 test('RecordingsPage_WhenReReadFails_ShouldKeepTheRows', async ({ mount, page }) => {
-  const served = await serveList(page, [golden.rows, 500, [uploaded, ...golden.rows]]);
+  const served = await serveList(page, [golden.rows, 500]);
   const component = await mount(<RecordingsStory />);
   await expect(component.getByRole('row')).toHaveCount(golden.rows.length + 1);
 
   const failedRead = page.waitForResponse('**/api/recordings');
   await pushLive(page, { type: 'recordingChanged', recordingId: uploaded.id });
-  await failedRead;
+  expect((await failedRead).status()).toBe(500);
+  // One frame, so React has rendered whatever the failed answer set.
+  await page.evaluate(
+    () => new Promise<void>((done) => requestAnimationFrame(() => setTimeout(done, 0))),
+  );
+
+  await expect(component.getByRole('alert')).toHaveCount(0);
+  await expect(component.getByRole('row')).toHaveCount(golden.rows.length + 1);
+  expect(served.count).toBe(2);
+});
+
+test('RecordingsPage_WhenReReadSucceedsAfterFailure_ShouldClearTheError', async ({
+  mount,
+  page,
+}) => {
+  const served = await serveList(page, [500, golden.rows]);
+  const component = await mount(<RecordingsStory />);
+  await expect(component.getByRole('alert')).toContainText('could not be loaded');
+
   await pushLive(page, { type: 'recordingChanged', recordingId: uploaded.id });
 
-  await expect(component.getByRole('link', { name: uploaded.title })).toBeVisible();
+  await expect(component.getByRole('row')).toHaveCount(golden.rows.length + 1);
   await expect(component.getByRole('alert')).toHaveCount(0);
-  expect(served.count).toBe(3);
+  expect(served.count).toBe(2);
 });
