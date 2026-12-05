@@ -13,6 +13,10 @@ export default defineConfig({
   server: { port: 5188, strictPort: true, fs: { allow: [path.resolve(__dirname, '..', '..')] } },
   resolve: {
     alias: [
+      {
+        find: /^@expo\/vector-icons\/MaterialCommunityIcons$/,
+        replacement: stub('vector-icons-material-community.tsx'),
+      },
       { find: /^react-native$/, replacement: 'react-native-web' },
       { find: /^expo-router$/, replacement: stub('expo-router.ts') },
       { find: /^expo-audio$/, replacement: stub('expo-audio.ts') },
