@@ -8,6 +8,7 @@ using ScribeWorks.WebApi.Features.Recordings.Data;
 using ScribeWorks.WebApi.Features.Summaries.Contracts;
 using ScribeWorks.WebApi.Features.Summaries.Data;
 using ScribeWorks.WebApi.Features.Summaries.Llm;
+using ScribeWorks.WebApi.Features.Summaries.Pipeline;
 using ScribeWorks.WebApi.Infrastructure;
 using ScribeWorks.WebApi.Infrastructure.Identity;
 
@@ -40,7 +41,7 @@ public class SummaryViews(AppDbContext db, ICurrentUser currentUser, ILlmSetting
                 .Select(v => new { v.RecordingId, v.Number })
                 .ToListAsync())
             .ToLookup(v => v.RecordingId, v => v.Number);
-        var words = await db.Recordings.AsNoTracking().Where(r => recordingIds.Contains(r.Id)).ToDictionaryAsync(r => r.Id, r => r.Words);
+        var words = await SpeechLengths.ForAsync(db, recordingIds);
         var byRecording = summaries.ToDictionary(s => s.RecordingId);
         return recordingIds.Distinct().ToDictionary(id => id, id =>
         {
@@ -72,8 +73,9 @@ public class SummaryViews(AppDbContext db, ICurrentUser currentUser, ILlmSetting
                 : $"Summaries aren't set up on this server. {await AdminNameAsync()} can turn them on in Settings.";
             return Bare(SummaryStates.NotSetUp, "Summaries aren't set up", detail, isAdmin);
         }
-        return recording.Words < SummaryLabels.TOO_SHORT_WORDS
-            ? Bare(SummaryStates.TooShort, "Too short", $"{recording.Words} words. The transcript says it all.", false)
+        var speech = (await SpeechLengths.ForAsync(db, [recording.Id])).GetValueOrDefault(recording.Id);
+        return speech < SummaryLabels.TOO_SHORT_WORDS
+            ? Bare(SummaryStates.TooShort, "Too short", $"{speech} words. The transcript says it all.", false)
             : Bare(SummaryStates.None, "No summary yet", null, false);
     }
 

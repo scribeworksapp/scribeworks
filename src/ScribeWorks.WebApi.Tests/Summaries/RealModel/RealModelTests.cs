@@ -20,7 +20,7 @@ public partial class RealModelTests : RealModelFixture
     [Test]
     public async Task ThaiVoiceNote_WhenSummarised_ShouldBeWrittenInThai()
     {
-        var outcome = await SummariseAsync(VoiceNoteTranscript.Thai, asked: true);
+        var outcome = await SummariseAsync(VoiceNoteTranscript.Thai);
 
         AssertGood(outcome, VoiceNoteTranscript.Thai);
         outcome.Card.Template!.Name.ShouldBe(VoiceNoteTranscript.Thai.ExpectedTemplate);

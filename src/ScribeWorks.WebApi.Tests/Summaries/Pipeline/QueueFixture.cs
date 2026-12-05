@@ -49,9 +49,10 @@ public abstract class QueueFixture : ApiTestFixture
 
     protected Task WhenIdleAsync() => Factory.Services.GetRequiredService<SummaryWork>().WhenIdleAsync();
 
-    protected async Task<Guid> UploadAsync(int words = 120)
+    protected Task<Guid> UploadAsync(int words = 120) => UploadTextAsync(string.Join(' ', Enumerable.Repeat("word", words)), "en");
+
+    protected async Task<Guid> UploadTextAsync(string text, string language)
     {
-        var text = string.Join(' ', Enumerable.Repeat("word", words));
         var request = new CreateRecordingRequest(
             "plaud",
             "Plaud NotePin",
@@ -60,7 +61,7 @@ public abstract class QueueFixture : ApiTestFixture
             new DateTimeOffset(2026, 12, 5, 7, 15, 0, TimeSpan.FromHours(7)),
             60_000,
             "Pixel 9",
-            "en",
+            language,
             "whisper-small",
             [new SegmentInput(0, 4200, text)]);
         var response = await Client.PostAsJsonAsync("/api/recordings", request);

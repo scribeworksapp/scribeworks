@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using ScribeWorks.WebApi.Data;
 using ScribeWorks.WebApi.Features.Summaries;
 using ScribeWorks.WebApi.Features.Summaries.Data;
+using ScribeWorks.WebApi.Features.Summaries.Engine;
 using ScribeWorks.WebApi.Features.Summaries.Llm;
 using ScribeWorks.WebApi.Features.Summaries.Pipeline;
 using ScribeWorks.WebApi.Features.SummarySettings.Contracts;
@@ -20,7 +21,7 @@ public sealed class BackfillService(AppDbContext db, ISummaryQueue queue, ILlmSe
 {
     public async Task<BackfillStatusView> StatusAsync()
     {
-        var without = await WithoutSummary().CountAsync();
+        var without = (await WithoutSummaryAsync()).Count;
         var active = db.Summaries.AsNoTracking()
             .Where(s => s.Reason == StoredReason.Backfill && (s.State == SummaryState.Queued || s.State == SummaryState.Detecting || s.State == SummaryState.Summarising || s.State == SummaryState.Combining));
         var runStart = await active.OrderBy(s => s.QueuedAt).Select(s => (DateTimeOffset?)s.QueuedAt).FirstOrDefaultAsync();
@@ -56,17 +57,25 @@ public sealed class BackfillService(AppDbContext db, ISummaryQueue queue, ILlmSe
         {
             throw new ConflictException("Set up the model endpoint before summarising existing recordings.");
         }
-        var ids = await WithoutSummary().OrderByDescending(r => r.RecordedAt).ThenByDescending(r => r.Id).Select(r => r.Id).ToListAsync();
+        var ids = await WithoutSummaryAsync();
         foreach (var id in ids)
         {
             await queue.EnqueueAsync(new SummaryJob(id, QueueReason.Backfill));
         }
     }
 
-    // Recordings (not deleted, long enough) with no current summary version: no row, a failed row, or a row with no text yet.
-    private IQueryable<Recordings.Data.Recording> WithoutSummary() => db.Recordings.AsNoTracking()
-        .Where(r => r.DeletedAt == null && r.Words >= SummaryQueue.MIN_WORDS
-            && !db.Summaries.Any(s => s.RecordingId == r.Id && s.CurrentVersionNumber != null));
+    // Ids of recordings (not deleted, long enough by SpeechLength) with no current summary version: no row, a failed row, or a row
+    // with no text yet. Newest first.
+    private async Task<List<Guid>> WithoutSummaryAsync()
+    {
+        var candidates = await db.Recordings.AsNoTracking()
+            .Where(r => r.DeletedAt == null && !db.Summaries.Any(s => s.RecordingId == r.Id && s.CurrentVersionNumber != null))
+            .OrderByDescending(r => r.RecordedAt).ThenByDescending(r => r.Id)
+            .Select(r => r.Id)
+            .ToListAsync();
+        var lengths = await SpeechLengths.ForAsync(db, candidates);
+        return candidates.Where(id => lengths.GetValueOrDefault(id) >= SpeechLength.MIN_WORDS).ToList();
+    }
 
     private static string Resting(int without) => without switch
     {

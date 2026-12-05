@@ -2,6 +2,7 @@ using Agoda.IoC.Core;
 using Microsoft.EntityFrameworkCore;
 using ScribeWorks.WebApi.Data;
 using ScribeWorks.WebApi.Features.Summaries.Data;
+using ScribeWorks.WebApi.Features.Summaries.Engine;
 using ScribeWorks.WebApi.Features.Summaries.Llm;
 
 namespace ScribeWorks.WebApi.Features.Summaries.Pipeline;
@@ -13,24 +14,23 @@ namespace ScribeWorks.WebApi.Features.Summaries.Pipeline;
 [RegisterSingleton(For = typeof(ISummaryQueue))]
 public sealed class SummaryQueue(IServiceScopeFactory scopes, SummaryWork work, TimeProvider clock) : ISummaryQueue
 {
-    public const int MIN_WORDS = 80;
-
     public async Task EnqueueAsync(SummaryJob job)
     {
         using var scope = scopes.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         var recording = await db.Recordings.AsNoTracking()
             .Where(r => r.Id == job.RecordingId && r.DeletedAt == null)
-            .Select(r => new { r.Words })
+            .Select(r => r.Id)
             .SingleOrDefaultAsync();
-        if (recording == null)
+        if (recording == Guid.Empty)
         {
             return;
         }
         if (job.Reason == SummaryJobReason.AfterUpload)
         {
             var setup = await scope.ServiceProvider.GetRequiredService<ILlmSettings>().GetAsync(CancellationToken.None);
-            if (!setup.AutoSummarise || setup.Endpoint == null || recording.Words < MIN_WORDS)
+            if (!setup.AutoSummarise || setup.Endpoint == null
+                || (await SpeechLengths.ForAsync(db, [job.RecordingId])).GetValueOrDefault(job.RecordingId) < SpeechLength.MIN_WORDS)
             {
                 return;
             }
