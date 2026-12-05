@@ -51,11 +51,19 @@ export function PeopleSection() {
       )}
       <table className="mt-4 w-full border-collapse text-meta">
         <thead>
-          <tr className="text-left text-ink-faint">
-            <th className="py-2 font-semibold">Person</th>
-            <th className="py-2 font-semibold">Role</th>
-            <th className="py-2 font-semibold">Since</th>
-            <th />
+          <tr className="text-left text-xs tracking-wider text-ink-muted uppercase">
+            <th scope="col" className="py-2 font-bold">
+              Person
+            </th>
+            <th scope="col" className="py-2 font-bold">
+              Role
+            </th>
+            <th scope="col" className="py-2 font-bold">
+              Since
+            </th>
+            <th scope="col">
+              <span className="sr-only">Actions</span>
+            </th>
           </tr>
         </thead>
         <tbody>
@@ -73,7 +81,7 @@ export function PeopleSection() {
                     <span>Reject {row.name}?</span>
                     <button
                       type="button"
-                      className="font-semibold text-danger"
+                      className="font-bold text-danger"
                       onClick={() => void act(rejectPerson, row.id)}
                     >
                       Yes, reject
@@ -96,7 +104,7 @@ export function PeopleSection() {
                     {row.state !== 'rejected' && !row.isAdmin && (
                       <button
                         type="button"
-                        className="font-semibold text-danger"
+                        className="font-bold text-danger"
                         onClick={() => setConfirming(row.id)}
                       >
                         Reject

@@ -20,8 +20,7 @@ export function SettingsPage() {
   const { Section } = visible.find((s) => s.id === active) ?? visible[0];
   return (
     <>
-      <h1 className="page-title">Settings</h1>
-      <div className="mt-6 grid grid-cols-[180px_1fr] gap-6">
+      <div className="grid grid-cols-[180px_1fr] gap-6">
         <div role="tablist" aria-orientation="vertical" className="grid content-start gap-0.5">
           {visible.map(({ id, label }) => (
             <button
@@ -30,7 +29,7 @@ export function SettingsPage() {
               type="button"
               aria-selected={id === active}
               onClick={() => setActive(id)}
-              className={`rounded-lg px-2.5 py-[7px] text-left text-[13.5px] font-semibold ${
+              className={`rounded-lg px-2.5 py-[7px] text-left text-[13.5px] font-bold ${
                 id === active
                   ? 'border border-edge bg-panel text-ink'
                   : 'border border-transparent text-ink-muted'
