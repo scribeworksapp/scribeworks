@@ -106,14 +106,19 @@ public sealed class InviteService(AppDbContext db, TimeProvider clock, ICurrentU
         return new ValidInvite(invite.Id, invite.Email, invite.IsAdmin);
     }
 
-    public async Task MarkUsedAsync(Guid inviteId, Guid userId)
+    public async Task MarkUsedAsync(Guid inviteId, Guid userId, string token)
     {
-        var invite = await db.Invites.SingleOrDefaultAsync(i => i.Id == inviteId && i.UsedAt == null && i.CancelledAt == null)
-            ?? throw new NotFoundException("not_found");
-        invite.UsedAt = clock.GetUtcNow();
-        invite.UsedByUserId = userId;
-        await db.SaveChangesAsync();
-        await SendPeopleChangedAsync();
+        // No PeopleChanged here: this runs inside the sign-in transaction, and UserAccounts sends it after the commit.
+        var hash = InviteTokens.Hash(token);
+        var now = clock.GetUtcNow();
+        // One conditional UPDATE, so the checks and the write can't be separated by a re-issue, cancel or another accept.
+        var matched = await db.Invites
+            .Where(i => i.Id == inviteId && i.TokenHash == hash && i.UsedAt == null && i.CancelledAt == null && i.ExpiresAt > now)
+            .ExecuteUpdateAsync(set => set.SetProperty(i => i.UsedAt, now).SetProperty(i => i.UsedByUserId, userId));
+        if (matched == 0)
+        {
+            throw new NotFoundException("not_found");
+        }
     }
 
     // Unknown or cancelled: 404. Used: 410. Expired: 410.
