@@ -8344,10 +8344,6 @@ snapshots:
     dependencies:
       node-addon-api: 8.9.2
 
-  better-sqlite3@13.2.0:
-    dependencies:
-      node-addon-api: 8.9.2
-
   bidi-js@1.1.0:
     dependencies:
       require-from-string: 2.0.2
