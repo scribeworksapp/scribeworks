@@ -1,7 +1,27 @@
-import type { SourcesRegistry } from '../core/sources/types';
-import { createFakeSources } from '../core/sources/fakeSources';
+import type { RecordingSource, SourcesRegistry } from '../core/sources/types';
 
-// TODO: replace with the registry of real sources
+const sources: RecordingSource[] = [
+  {
+    kind: 'mic',
+    name: 'Phone microphone',
+    description: 'Record with this phone',
+    route: '/record',
+  },
+  {
+    kind: 'file',
+    name: 'Audio file',
+    description: 'Import an audio file, or share one to ScribeWorks from any app',
+    route: '/shared',
+  },
+  {
+    kind: 'plaud',
+    name: 'Plaud recorder',
+    description: 'Copies over Bluetooth, no Plaud cloud',
+    route: '/plaud/connect',
+  },
+];
+
+// The sources v1 brings audio in from (D6), in the order the Sources screen lists them.
 export function createSources(): SourcesRegistry {
-  return createFakeSources();
+  return { list: () => sources };
 }
