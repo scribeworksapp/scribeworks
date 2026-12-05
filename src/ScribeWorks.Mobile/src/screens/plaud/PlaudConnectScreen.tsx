@@ -59,7 +59,7 @@ export function PlaudConnectScreen() {
 
   const picked = found.find((d) => d.id === pickedId) ?? null;
   const connected = picked ? deviceSources.get(picked.id)?.unlocked === true : false;
-  const unsupported = picked?.protocolVersion === unsupportedProtocol;
+  const unsupported = (picked?.protocolVersion ?? 0) >= unsupportedProtocol;
 
   const pick = (device: DiscoveredDevice) => {
     setPickedId(device.id);
