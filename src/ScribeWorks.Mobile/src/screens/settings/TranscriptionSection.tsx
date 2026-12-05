@@ -23,11 +23,13 @@ export function TranscriptionSection() {
 
   const download = (id: string) => {
     setError(null);
-    models.ensure(id, () => undefined, new AbortController().signal).catch((e: unknown) => {
-      if (!(e instanceof Error && e.name === 'AbortError')) {
-        setError(e instanceof Error ? e.message : 'The download failed');
-      }
-    });
+    models
+      .ensure(id, () => undefined, new AbortController().signal)
+      .catch((e: unknown) => {
+        if (!(e instanceof Error && e.name === 'AbortError')) {
+          setError(e instanceof Error ? e.message : 'The download failed');
+        }
+      });
   };
 
   const detail = (model: ModelInfo) => {

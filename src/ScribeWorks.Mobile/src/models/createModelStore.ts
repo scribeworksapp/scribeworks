@@ -1,9 +1,4 @@
-import type {
-  ModelFiles,
-  ModelInfo,
-  ModelState,
-  ModelStore,
-} from '../core/transcribe/ModelStore';
+import type { ModelFiles, ModelInfo, ModelState, ModelStore } from '../core/transcribe/ModelStore';
 import type { CatalogModel } from './modelCatalog';
 
 // What the store needs from the device: files, a hasher, a resumable download and a place to keep two settings.
@@ -71,7 +66,9 @@ export function createModelStore(deps: ModelStoreDeps): ModelStore {
   };
   const modelFiles = (model: CatalogModel): ModelFiles => ({
     id: model.info.id,
-    files: Object.fromEntries(model.files.map((f) => [f.role, `${folder(model.info.id)}/${f.name}`])),
+    files: Object.fromEntries(
+      model.files.map((f) => [f.role, `${folder(model.info.id)}/${f.name}`]),
+    ),
   });
 
   // Restores the settings and finds the models already on the phone.

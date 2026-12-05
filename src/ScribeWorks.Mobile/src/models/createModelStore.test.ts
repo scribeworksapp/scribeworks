@@ -32,7 +32,8 @@ function setup(options: { corrupt?: string; saved?: ModelSettings } = {}) {
   const files: ModelFilesPort = {
     exists: async (path) => disk.has(path),
     remove: async (path) => {
-      for (const key of [...disk.keys()]) if (key === path || key.startsWith(`${path}/`)) disk.delete(key);
+      for (const key of [...disk.keys()])
+        if (key === path || key.startsWith(`${path}/`)) disk.delete(key);
     },
     move: async (from, to) => {
       disk.set(to, disk.get(from) ?? '');
