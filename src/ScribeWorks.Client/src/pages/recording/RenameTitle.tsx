@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { PencilIcon } from '../../components/icons';
 
 type Props = { title: string; onSave: (title: string) => Promise<void> };
 
@@ -28,7 +29,7 @@ export function RenameTitle({ title, onSave }: Props) {
           onClick={() => setDraft(title)}
           className="text-ink-muted"
         >
-          ✎
+          <PencilIcon size={16} />
         </button>
       </div>
     );
