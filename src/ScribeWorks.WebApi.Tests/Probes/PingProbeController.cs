@@ -3,7 +3,7 @@ using ScribeWorks.WebApi.Infrastructure;
 
 namespace ScribeWorks.WebApi.Tests.Probes;
 
-// Test-only route registered as an application part from TestAppFactory. The token-auth tests use it as a guarded /api route.
+// Test-only route registered as an application part from TestAppFactory. The policy tests use it as a route under the default (approved) gate.
 [Route("api/probes")]
 public class PingProbeController : ApiControllerBase
 {

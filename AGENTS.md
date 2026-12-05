@@ -23,7 +23,7 @@ The ShipLean project **SCR** (ScribeWorks). Each Feature is an SCR key; SCR-1 se
 |---|---|
 | `src/ScribeWorks.slnx` | Solution (XML format — build/test this, not a `.sln`) |
 | `src/ScribeWorks.WebApi/Features/<Feature>/` | Entity, service, controller, request and view models, grouped by feature rather than by class type. `Notes` is the template's sample; replace it |
-| `src/ScribeWorks.WebApi/Infrastructure/` | Controller base, exception → status mapping, bearer-token middleware |
+| `src/ScribeWorks.WebApi/Infrastructure/` | Controller base, exception → status mapping, `Identity/` (auth schemes, the `SignedIn`/`Approved`/`Admin` policies; the default policy is `Approved`) |
 | `src/ScribeWorks.WebApi/Data/` | `AppDbContext` |
 | `src/ScribeWorks.WebApi/Migrations/` | EF Core migrations (committed; applied on startup) |
 | `src/ScribeWorks.WebApi.Tests/` | NUnit black-box tests through `WebApplicationFactory` |
@@ -64,7 +64,7 @@ Branch per work item (`feature/<SCR-key>-<slug>`), PR to `main`, the SCR key in 
 
 ## Important notes
 
-- **Tests are black-box**: `WebApplicationFactory` through the HTTP surface (against a temp SQLite file when there is a database); unit tests only for pure helpers. Fixtures inherit `ApiTestFixture`. Naming: `Method_When_Should`. Never weaken or delete existing tests — see `.claude/skills/preserve-existing-tests/`.
+- **Tests are black-box**: `WebApplicationFactory` through the HTTP surface (against a temp SQLite file when there is a database); unit tests only for pure helpers. Fixtures inherit `ApiTestFixture`: `Client` is the bootstrap admin, `ClientFor(email)` signs in as anyone (test-only `Test` scheme, header `X-Test-User`), `AnonymousClient` is signed out, and `TestUsers` sets people up in each state. Naming: `Method_When_Should`. Never weaken or delete existing tests — see `.claude/skills/preserve-existing-tests/`.
 - **DI via Agoda.IoC attributes** (`[RegisterSingleton]`/`[RegisterPerRequest]`/`[RegisterTransient]`) on the class — no `services.Add*` registration in `Program.cs` for our own types.
 - **One top-level type per file**, named after the type. Only exception: an interface with exactly one implementing class may sit in that class's file, above it.
 - **Controllers are one-liners** delegating to services; contract declared via attributes (`[ProducesResponseType]` etc.); no loops/branching/business logic in actions. Services throw `NotFoundException` / `BadRequestException` / `ConflictException`, and the filter maps them to 404 / 400 / 409.
@@ -73,7 +73,7 @@ Branch per work item (`feature/<SCR-key>-<slug>`), PR to `main`, the SCR key in 
 - **The clock is `TimeProvider`.** `DateTime.Now`/`UtcNow` and friends are banned at build time; inject `TimeProvider`, and tests pin a `FakeTimeProvider`.
 - **Read config at runtime** (via `IServiceProvider`/injected `IConfiguration`), not in top-level `Program` statements — `WebApplicationFactory` test overrides are appended after that code runs and get silently ignored.
 - **Outbound HTTP goes through a named `HttpClient`**, so a test stubs that socket by name (`ApiTestFixture.NamedHandlers`) rather than the code growing a test branch.
-- **Env vars are prefixed `SCRIBEWORKS_`** (`_DB_PATH`, `_API_TOKEN`, `_API_EXTRA_TOKENS`, `_SEQ_URL`, `_SEQ_API_KEY`). Logs go to the console, and to Seq too once `SCRIBEWORKS_SEQ_URL` is set.
+- **Env vars are prefixed `SCRIBEWORKS_`** (`_DB_PATH`, `_ADMIN_EMAIL`, `_SEQ_URL`, `_SEQ_API_KEY`). `SCRIBEWORKS_ADMIN_EMAIL` is the first admin: that email becomes an approved admin on first sign-in, honoured only while no admin exists. Logs go to the console, and to Seq too once `SCRIBEWORKS_SEQ_URL` is set.
 - **SQLite stays on ext4** (named Docker volume). Never bind-mount the DB onto a NAS/9p/SMB path.
 - **Playwright screenshot baselines are environment-pinned.** `pnpm run test-ct` locally runs functional assertions fine, but `toHaveScreenshot()` will likely fail even on unchanged code — your machine's fonts don't match the `mcr.microsoft.com/playwright:v1.62.0-resolute` image the baselines were generated in and CI runs in. Only regenerate baselines through that container — see README's Playwright section.
 - **The app is one pnpm workspace package.** Add a dependency with `pnpm --dir src/ScribeWorks.Mobile add <pkg>` (Expo packages: `npx expo install <pkg>` from the app folder) and commit `src/pnpm-lock.yaml`. The server image never installs the app (`src/.dockerignore`).
