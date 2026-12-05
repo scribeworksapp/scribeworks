@@ -1,0 +1,22 @@
+{
+  "rows": [
+    {
+      "id": "3f1d6a20-8b4c-4e91-a5d7-0c2b9e8f1a34",
+      "name": "Alex Chen",
+      "email": "alex@example.com",
+      "photoUrl": null,
+      "state": "pending",
+      "isAdmin": false,
+      "joinedLabel": "5 Dec 2026"
+    },
+    {
+      "id": "9a8e2b61-5d3f-4c70-b1e4-7f6a0d2c8b95",
+      "name": "Sam Rivera",
+      "email": "sam@example.com",
+      "photoUrl": "https://lh3.googleusercontent.com/a/example=s96-c",
+      "state": "approved",
+      "isAdmin": true,
+      "joinedLabel": "1 Dec 2026"
+    }
+  ]
+}
