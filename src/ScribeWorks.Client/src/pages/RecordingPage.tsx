@@ -35,22 +35,29 @@ export function RecordingPage() {
   });
   useReReadOnLive(reReadNow);
 
-  // A re-read keeps the page mounted, so a title being typed in RenameTitle stays. Latest wins: the cleanup marks an
-  // older request stale, so its late answer never overwrites a newer one.
+  // A re-read keeps the page mounted, so a title being typed in RenameTitle stays. Latest wins: each request, and a
+  // rename's answer, takes the next sequence number, and an answer that is no longer the newest is dropped.
+  const sequence = useRef(0);
   useEffect(() => {
-    let current = true;
+    const mine = ++sequence.current;
     recordingApi
       .get(id)
-      .then((recording) => current && setLoad({ state: 'ready', recording }))
+      .then((recording) => mine === sequence.current && setLoad({ state: 'ready', recording }))
       .catch((e: unknown) => {
-        if (!current) return;
-        if (e instanceof ApiError && e.status === 404) setLoad({ state: 'missing' });
-        else
-          setLoad({ state: 'failed', message: e instanceof Error ? e.message : 'Request failed' });
+        if (mine !== sequence.current) return;
+        if (e instanceof ApiError && e.status === 404) {
+          setLoad({ state: 'missing' });
+          return;
+        }
+        const message = e instanceof Error ? e.message : 'Request failed';
+        // Once this recording is shown, a failed background re-read keeps it (and the player and a title being typed);
+        // the next change or reconnect reads again.
+        setLoad((shown) =>
+          shown.state === 'ready' && shown.recording.id === id
+            ? shown
+            : { state: 'failed', message },
+        );
       });
-    return () => {
-      current = false;
-    };
   }, [id, reRead]);
 
   if (load.state === 'loading') return <p className="text-meta text-ink-muted">Loading…</p>;
@@ -74,7 +81,10 @@ export function RecordingPage() {
   return (
     <RecordingBody
       recording={load.recording}
-      onRenamed={(recording) => setLoad({ state: 'ready', recording })}
+      onRenamed={(recording) => {
+        sequence.current += 1;
+        setLoad({ state: 'ready', recording });
+      }}
     />
   );
 }
