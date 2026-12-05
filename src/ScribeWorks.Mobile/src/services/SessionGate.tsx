@@ -1,9 +1,9 @@
 import { useRouter } from 'expo-router';
-import { useEffect, useRef, useSyncExternalStore, type ReactNode } from 'react';
+import { useEffect, useSyncExternalStore, type ReactNode } from 'react';
 import { AppState, StyleSheet, Text, View } from 'react-native';
 import { SignInScreen } from '../screens/signIn/SignInScreen';
 import { liveConnector, startLive } from '../live/startLive';
-import { refreshMe, refreshMeOnForeground } from '../session/refreshMe';
+import { onServerSignedOut, refreshMe, refreshMeOnForeground } from '../session/refreshMe';
 import { useTheme } from '../theme';
 import { useServices } from './ServicesProvider';
 
@@ -25,22 +25,13 @@ export function SessionGate({ children }: { children: ReactNode }) {
   const current = useSyncExternalStore(session.subscribe, session.get);
   const signedIn = current !== null;
   const router = useRouter();
-  const endedByServer = useRef(false);
-  const wasSignedIn = useRef(signedIn);
 
-  useEffect(() => {
-    if (wasSignedIn.current && !signedIn && endedByServer.current) router.replace(signedOutHref);
-    if (signedIn) endedByServer.current = false;
-    wasSignedIn.current = signedIn;
-  }, [signedIn, router]);
+  // Any caller of refreshMe (this gate, the home list, a shared recording) that finds the session ended lands here.
+  useEffect(() => onServerSignedOut(() => router.replace(signedOutHref)), [router]);
 
   useEffect(() => {
     if (!signedIn) return;
-    const fetchMe = async () => {
-      const me = await api.me();
-      if (!me.signedIn) endedByServer.current = true;
-      return me;
-    };
+    const fetchMe = () => api.me();
     const refresh = () => void refreshMe(session, fetchMe);
     const stopRefresh = refreshMeOnForeground(session, fetchMe, AppState);
     const stopLive = startLive(session, AppState, liveConnector(session, live), refresh, refresh);

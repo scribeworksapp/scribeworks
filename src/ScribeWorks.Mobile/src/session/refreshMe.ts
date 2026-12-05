@@ -9,6 +9,14 @@ const sameMe = (a: Me, b: Me) =>
   a.state === b.state &&
   a.isAdmin === b.isAdmin;
 
+// The one place a session ends because the server said so (S13): refreshMe tells these listeners after it clears the
+// session, whoever called it. A person signing out on the phone clears the session directly and is not announced here.
+const serverSignedOut = new Set<() => void>();
+export function onServerSignedOut(listener: () => void): () => void {
+  serverSignedOut.add(listener);
+  return () => void serverSignedOut.delete(listener);
+}
+
 // GET /api/me with the session's bearer (C3). A fresh answer replaces `me` when it differs, and that session change is what
 // kicks the pipeline; signedIn: false means the secret was ended or expired, so the session is cleared. A failed request
 // (offline, server down) leaves the session as it is: the next foreground tries again.
@@ -25,6 +33,7 @@ export async function refreshMe(session: SessionStore, fetchMe: () => Promise<Me
   if (session.get()?.secret !== before.secret) return;
   if (!me.signedIn) {
     await session.clear();
+    serverSignedOut.forEach((listener) => listener());
     return;
   }
   if (!sameMe(before.me, me)) await session.set({ ...before, me });

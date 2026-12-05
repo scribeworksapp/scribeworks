@@ -8,6 +8,7 @@ import type { Me } from '../core/upload/RecordingsApi';
 import { createFakeRecordingsApi } from '../core/upload/fakeUpload';
 import { screenTestIds } from '../screens/screenTestIds';
 import { ServicesProvider } from './ServicesProvider';
+import { refreshMe } from '../session/refreshMe';
 import { SessionGate, gateTestIds, signedOutHref } from './SessionGate';
 
 const me = (state: Me['state']): Me => ({
@@ -146,6 +147,20 @@ describe('gate', () => {
     expect(signedOutHref).toBe('/sign-in?notice=signed_out');
     expect(session.get()).toBeNull();
     expect((await repo.list()).map((r) => r.title)).toEqual(['Queued note']);
+  });
+
+  it('a 401 found by another screen (home list, shared recording) leads to the notice too', async () => {
+    const session = createFakeSessionStore(sessionWith(me('approved')));
+    await mount(session, me('approved'));
+    expect(mockReplace).not.toHaveBeenCalled();
+
+    // What RecordingsScreen and SharedRecordingScreen do after a 401: re-check me with the same helper.
+    await act(async () => {
+      await refreshMe(session, async () => signedOut);
+    });
+
+    expect(mockReplace).toHaveBeenCalledWith(signedOutHref);
+    expect(session.get()).toBeNull();
   });
 
   it('signing out on the phone does not show the notice', async () => {
