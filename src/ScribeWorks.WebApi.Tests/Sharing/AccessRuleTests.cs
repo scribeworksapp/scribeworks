@@ -128,4 +128,31 @@ public class AccessRuleTests : RecordingsFixture
 
         (await OpenAsViewerAsync(viewer, id)).StatusCode.ShouldBe(HttpStatusCode.OK);
     }
+
+    [Test]
+    public async Task Access_WhenPersonRemovedThenServerScope_ShouldVisitAsLinkAndAllowHide()
+    {
+        var (owner, id, viewer, viewerId) = await SetUpAsync("access-removed");
+        await ShareAsync(owner, id, viewerId);
+        await owner.DeleteAsync($"/api/recordings/{id}/sharing/people/{viewerId}");
+        await SetLinkScopeAsync(owner, id, "server");
+
+        (await OpenAsViewerAsync(viewer, id)).StatusCode.ShouldBe(HttpStatusCode.OK);
+
+        (await HideAsync(viewer, id)).StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        // The row is a Link row now: back to people revokes it.
+        await SetLinkScopeAsync(owner, id, "people");
+        (await OpenAsViewerAsync(viewer, id)).StatusCode.ShouldBe(HttpStatusCode.NotFound);
+    }
+
+    [Test]
+    public async Task Access_WhenFirstOpensAreSimultaneous_ShouldAllReturn200()
+    {
+        var (owner, id, viewer, _) = await SetUpAsync("access-race");
+        await SetLinkScopeAsync(owner, id, "server");
+
+        var responses = await Task.WhenAll(Enumerable.Range(0, 8).Select(_ => OpenAsViewerAsync(viewer, id)));
+
+        responses.ShouldAllBe(r => r.StatusCode == HttpStatusCode.OK);
+    }
 }

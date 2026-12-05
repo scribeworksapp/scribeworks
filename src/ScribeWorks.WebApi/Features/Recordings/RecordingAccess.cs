@@ -42,23 +42,55 @@ public class RecordingAccess(AppDbContext db, ICurrentUser currentUser, TimeProv
         var now = clock.GetUtcNow();
         if (share == null)
         {
-            db.RecordingShares.Add(new RecordingShare { Id = Guid.NewGuid(), RecordingId = id, UserId = userId, Via = ShareVia.Link, CreatedAt = now, LastOpenedAt = now });
+            await AddLinkRowAsync(id, userId, now);
         }
-        else if (viaShare)
+        else
         {
-            share.LastOpenedAt = now;
-            share.HiddenAt = null;
-        }
-        else if (share.Via == ShareVia.Link)
-        {
-            share.RevokedAt = null;
-            share.CreatedAt = now;
-            share.LastOpenedAt = now;
-            share.HiddenAt = null;
+            if (!viaShare)
+            {
+                // Revoked, but the link is server-wide: the visit makes it an active Link row, whatever it was (D19).
+                share.Via = ShareVia.Link;
+                share.RevokedAt = null;
+                share.CreatedAt = now;
+            }
+
+            Visit(share, now);
+            await db.SaveChangesAsync();
         }
 
-        await db.SaveChangesAsync();
         return new RecordingRead(recording, IsOwner: false);
+    }
+
+    private static void Visit(RecordingShare share, DateTimeOffset now)
+    {
+        share.LastOpenedAt = now;
+        share.HiddenAt = null;
+    }
+
+    // Two first opens at once can both insert; the unique (RecordingId, UserId) index refuses the second, which then
+    // visits the row the first made.
+    private async Task AddLinkRowAsync(Guid id, Guid userId, DateTimeOffset now)
+    {
+        var added = new RecordingShare { Id = Guid.NewGuid(), RecordingId = id, UserId = userId, Via = ShareVia.Link, CreatedAt = now, LastOpenedAt = now };
+        db.RecordingShares.Add(added);
+        try
+        {
+            await db.SaveChangesAsync();
+        }
+        catch (DbUpdateException)
+        {
+            db.Entry(added).State = EntityState.Detached;
+            var existing = await db.RecordingShares.SingleOrDefaultAsync(s => s.RecordingId == id && s.UserId == userId) ?? throw new InvalidOperationException("The share row could not be added and does not exist.");
+            if (existing.RevokedAt != null)
+            {
+                existing.Via = ShareVia.Link;
+                existing.RevokedAt = null;
+                existing.CreatedAt = now;
+            }
+
+            Visit(existing, now);
+            await db.SaveChangesAsync();
+        }
     }
 
     public async Task HideAsync(Guid id)

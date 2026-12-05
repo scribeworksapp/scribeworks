@@ -1,4 +1,6 @@
 using System.Net.Http.Json;
+using Microsoft.Extensions.DependencyInjection;
+using ScribeWorks.WebApi.Features.Accounts;
 using ScribeWorks.WebApi.Features.Recordings.Sharing.Contracts;
 using ScribeWorks.WebApi.Tests.Recordings;
 
@@ -13,17 +15,33 @@ public class PeopleSearchTests : RecordingsFixture
         return [.. found!.People.Select(p => p.Email)];
     }
 
+    // A person whose name differs from their email (the fixture names people by the part before the @).
+    private async Task<string> ApprovedAsync(string email, string name)
+    {
+        using var scope = Factory.Services.CreateScope();
+        var accounts = scope.ServiceProvider.GetRequiredService<IUserAccounts>();
+        var user = await accounts.SignInAsync(email, name, null);
+        await accounts.ApproveAsync(user.Id);
+        return email;
+    }
+
     [Test]
     public async Task Search_ShouldFindByNameOrEmailExcludingMeAndPending()
     {
-        using var me = ClientFor(await TestUsers.ApprovedAsync("zed-me@find.example"));
-        await TestUsers.ApprovedAsync("zed-two@find.example");
-        await TestUsers.ApprovedAsync("amy@find.example");
-        await TestUsers.PendingAsync("zed-pending@find.example");
-        await TestUsers.RejectedAsync("zed-off@find.example");
+        using var me = ClientFor(await ApprovedAsync("quinn.me@find.example", "Quinn Tester"));
+        await ApprovedAsync("ava.k@find.example", "Wanda Zephyr");
+        await ApprovedAsync("zephyrine@find.example", "Bo Plain");
+        await TestUsers.PendingAsync("zephyr-pending@find.example");
+        await TestUsers.RejectedAsync("zephyr-off@find.example");
 
-        (await SearchAsync(me, "ZED")).ShouldBe(["zed-two@find.example"]);
-        (await SearchAsync(me, "@find.example")).ShouldBe(["amy@find.example", "zed-two@find.example"]);
+        // Name only: "Wanda" is in no email.
+        (await SearchAsync(me, "wanda")).ShouldBe(["ava.k@find.example"]);
+        // Email only: "plain" is in Bo's name too, so use a part that is only in the address.
+        (await SearchAsync(me, "ephyrine@")).ShouldBe(["zephyrine@find.example"]);
+        // Both, case-insensitive, without the caller, the pending or the turned-off person.
+        (await SearchAsync(me, "ZEPHYR")).ShouldBe(["zephyrine@find.example", "ava.k@find.example"]);
+        // The caller never finds themselves.
+        (await SearchAsync(me, "quinn")).ShouldBeEmpty();
     }
 
     [Test]
@@ -41,27 +59,26 @@ public class PeopleSearchTests : RecordingsFixture
     public async Task Search_WhenNameHasNonAsciiLetters_ShouldIgnoreCase()
     {
         using var me = ClientFor(await TestUsers.ApprovedAsync("accent-me@example.test"));
-        await TestUsers.ApprovedAsync("Élodie@accent.example");
+        await ApprovedAsync("em@acme.example", "Élodie Martin");
 
-        // The fixture names a person by the part of their email before the @.
-        (await SearchAsync(me, "él")).ShouldBe(["Élodie@accent.example"]);
-        (await SearchAsync(me, "ÉLO")).ShouldBe(["Élodie@accent.example"]);
+        (await SearchAsync(me, "él")).ShouldBe(["em@acme.example"]);
+        (await SearchAsync(me, "ÉLO")).ShouldBe(["em@acme.example"]);
+        (await SearchAsync(me, "élodie martin")).ShouldBe(["em@acme.example"]);
     }
 
     [Test]
-    public async Task Search_WhenManyMatch_ShouldReturnTenOrderedByName()
+    public async Task Search_WhenManyMatch_ShouldReturnTenOrderedByNameNotEmail()
     {
         using var me = ClientFor(await TestUsers.ApprovedAsync("many-me@example.test"));
-        for (var i = 12; i >= 1; i--)
+        // Names run opposite to emails: the person named "Person 01" has the last email.
+        for (var i = 1; i <= 12; i++)
         {
-            await TestUsers.ApprovedAsync($"many-{i:00}@crowd.example");
+            await ApprovedAsync($"crowd-{13 - i:00}@crowd.example", $"Person {i:00}");
         }
 
         var emails = await SearchAsync(me, "crowd.example");
 
-        emails.Length.ShouldBe(10);
-        emails.ShouldBe([.. emails.OrderBy(e => e, StringComparer.OrdinalIgnoreCase)]);
-        emails[0].ShouldBe("many-01@crowd.example");
+        emails.ShouldBe([.. Enumerable.Range(1, 10).Select(i => $"crowd-{13 - i:00}@crowd.example")]);
     }
 
     [Test]
