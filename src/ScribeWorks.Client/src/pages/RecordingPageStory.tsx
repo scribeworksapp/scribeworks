@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Route, Routes, useLocation, useNavigate } from 'react-router-dom';
+import { ToastProvider } from '../components/Toast';
 import { LiveStoryHost } from '../test-support/liveInStory';
 import { stubWebhooks } from '../test-support/webhookStubs';
 import { RecordingPage } from './RecordingPage';
@@ -44,12 +45,15 @@ export function RecordingPageStory() {
   useState(() => stubWebhooks());
   return (
     <LiveStoryHost>
-      <Navigator />
-      <LateContent />
-      <Routes>
-        <Route path="/" element={<ListMarker />} />
-        <Route path="/recordings/:id" element={<RecordingPage />} />
-      </Routes>
+      {/* The app's root has a ToastProvider (main.tsx); the clean-up controls on the page need it. */}
+      <ToastProvider>
+        <Navigator />
+        <LateContent />
+        <Routes>
+          <Route path="/" element={<ListMarker />} />
+          <Route path="/recordings/:id" element={<RecordingPage />} />
+        </Routes>
+      </ToastProvider>
     </LiveStoryHost>
   );
 }

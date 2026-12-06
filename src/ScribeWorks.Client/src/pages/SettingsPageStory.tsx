@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Route, Routes } from 'react-router-dom';
+import { ToastProvider } from '../components/Toast';
 import { MeProvider } from '../SignInGate';
 import { stubWebhooks } from '../test-support/webhookStubs';
 import { SettingsPage } from './SettingsPage';
@@ -10,9 +11,12 @@ export function SettingsPageStory() {
   useState(() => stubWebhooks());
   return (
     <MeProvider>
-      <Routes>
-        <Route path="/settings/:section?" element={<SettingsPage />} />
-      </Routes>
+      {/* The app's root has a ToastProvider (main.tsx); the vocabulary section needs it. */}
+      <ToastProvider>
+        <Routes>
+          <Route path="/settings/:section?" element={<SettingsPage />} />
+        </Routes>
+      </ToastProvider>
     </MeProvider>
   );
 }

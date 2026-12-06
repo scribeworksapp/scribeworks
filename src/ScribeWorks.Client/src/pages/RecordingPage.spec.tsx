@@ -239,10 +239,12 @@ test('recording: download menu links', async ({ mount, page }) => {
     'href',
     `/api/recordings/${id}/audio?download=1`,
   );
-  for (const format of ['txt', 'md', 'srt', 'vtt']) {
-    await expect(
-      component.getByRole('menuitem', { name: `Transcript .${format}` }),
-    ).toHaveAttribute('href', `/api/recordings/${id}/transcript?format=${format}`);
+  // Not cleaned up yet, so only the raw transcript is offered, and raw has no .md (C-CL5).
+  for (const format of ['txt', 'srt', 'vtt']) {
+    await expect(component.getByRole('menuitem', { name: `Raw .${format}` })).toHaveAttribute(
+      'href',
+      `/api/recordings/${id}/transcript?format=${format}`,
+    );
   }
 });
 
@@ -503,12 +505,14 @@ test('RecordingPage_WhenViewer_ShouldOfferTranscriptsOnly', async ({ mount, page
   await expect(component.getByLabel('Download')).toContainText('Only the owner');
   await component.getByRole('button', { name: /Download transcript/ }).click();
   await expect(component.getByRole('menuitem', { name: 'Audio' })).toHaveCount(0);
-  for (const format of ['txt', 'md', 'srt', 'vtt']) {
-    await expect(
-      component.getByRole('menuitem', { name: `Transcript .${format}` }),
-    ).toHaveAttribute('href', `/api/recordings/${id}/transcript?format=${format}`);
+  // Not cleaned up yet, so only the raw transcript is offered, and raw has no .md (C-CL5).
+  for (const format of ['txt', 'srt', 'vtt']) {
+    await expect(component.getByRole('menuitem', { name: `Raw .${format}` })).toHaveAttribute(
+      'href',
+      `/api/recordings/${id}/transcript?format=${format}`,
+    );
   }
-  await expect(component.getByRole('menuitem')).toHaveCount(4);
+  await expect(component.getByRole('menuitem')).toHaveCount(3);
 });
 
 test('RecordingPage_WhenViewerDownloadsAndAccessWent_ShouldShowAccessLost', async ({
@@ -518,7 +522,7 @@ test('RecordingPage_WhenViewerDownloadsAndAccessWent_ShouldShowAccessLost', asyn
   await serveRecording(page, [{ ...viewerGolden, id }, 404]);
   const component = await mount(<RecordingPageStory />, route);
   await component.getByRole('button', { name: /Download transcript/ }).click();
-  await component.getByRole('menuitem', { name: 'Transcript .txt' }).click();
+  await component.getByRole('menuitem', { name: 'Raw .txt' }).click();
 
   await expect(component.getByText('You no longer have access')).toBeVisible();
   await expect(component.getByRole('link', { name: 'Back to Recordings' })).toBeVisible();
