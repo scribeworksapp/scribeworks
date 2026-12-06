@@ -38,6 +38,7 @@ public partial class TranscriptExport(AppDbContext db, IRecordingAccess access, 
 
         var recording = (await access.ForReadAsync(id)).Recording;
         var segments = await db.RecordingSegments.AsNoTracking().Where(s => s.RecordingId == id).OrderBy(s => s.StartMs).ThenBy(s => s.Index).ToListAsync();
+        HashSet<int>? paragraphStarts = null;
         if (chosenVersion == "clean")
         {
             var clean = await cleanup.CleanTextAsync(id) ?? throw new NotFoundException("This recording has no clean text yet.");
@@ -45,22 +46,43 @@ public partial class TranscriptExport(AppDbContext db, IRecordingAccess access, 
             {
                 segment.Text = clean[segment.Index];
             }
+            paragraphStarts = [.. await db.CleanSegments.AsNoTracking().Where(s => s.RecordingId == id && s.ParagraphStart).Select(s => s.Index).ToListAsync()];
         }
         var speakers = await db.Speakers.AsNoTracking().Where(s => s.RecordingId == id).ToDictionaryAsync(s => s.Id);
         var lines = segments.Select(s => ToLine(s, speakers)).ToList();
 
         var (text, contentType) = chosen switch
         {
-            "txt" => (Plain(lines), "text/plain"),
-            "md" => (Markdown(recording, lines), "text/markdown"),
+            "txt" => (Plain(lines, paragraphStarts), "text/plain"),
+            "md" => (Markdown(recording, lines, paragraphStarts), "text/markdown"),
             "srt" => (string.Join("\n", lines.Select((l, i) => $"{i + 1}\n{Stamp(l.Segment.StartMs, ',')} --> {Stamp(l.Segment.EndMs, ',')}\n{(l.Label == null ? "" : l.Label + ": ")}{l.Segment.Text}\n")), "application/x-subrip"),
             _ => ("WEBVTT\n\n" + string.Join("\n", lines.Select(l => $"{Stamp(l.Segment.StartMs, '.')} --> {Stamp(l.Segment.EndMs, '.')}\n{Voice(l)}\n")), "text/vtt"),
         };
         return new TranscriptFile(new UTF8Encoding(false).GetBytes(text + "\n"), $"{contentType}; charset=utf-8", $"{SafeName(recording.Title)}.{chosen}");
     }
 
-    private static string Plain(List<Line> lines)
+    // Clean text without speakers reads in paragraphs: segments run on in a paragraph, and a blank line separates paragraphs.
+    private static List<List<Line>> Paragraphs(List<Line> lines, HashSet<int> starts)
     {
+        var paragraphs = new List<List<Line>>();
+        foreach (var line in lines)
+        {
+            if (paragraphs.Count == 0 || starts.Contains(line.Segment.Index))
+            {
+                paragraphs.Add([]);
+            }
+            paragraphs[^1].Add(line);
+        }
+        return paragraphs;
+    }
+
+    private static string Plain(List<Line> lines, HashSet<int>? paragraphStarts)
+    {
+        if (lines.All(l => l.Label == null) && paragraphStarts != null)
+        {
+            return string.Join("\n\n", Paragraphs(lines, paragraphStarts).Select(p => string.Join(' ', p.Select(l => l.Segment.Text))));
+        }
+
         if (lines.All(l => l.Label == null))
         {
             return string.Join('\n', lines.Select(l => l.Segment.Text));
@@ -70,7 +92,7 @@ public partial class TranscriptExport(AppDbContext db, IRecordingAccess access, 
         return string.Join("\n\n", Turns(lines).Select(turn => string.Join('\n', turn.Select((l, i) => i == 0 && l.Label != null ? $"{l.Label}: {l.Segment.Text}" : l.Segment.Text))));
     }
 
-    private static string Markdown(Recording r, List<Line> lines)
+    private static string Markdown(Recording r, List<Line> lines, HashSet<int>? paragraphStarts)
     {
         var output = new List<string>
         {
@@ -82,6 +104,12 @@ public partial class TranscriptExport(AppDbContext db, IRecordingAccess access, 
             $"- Words: {r.Words}",
             "",
         };
+        if (lines.All(l => l.Label == null) && paragraphStarts != null)
+        {
+            output.AddRange(Paragraphs(lines, paragraphStarts).SelectMany((p, i) => (i > 0 ? new[] { "" } : []).Append($"[{RecordingLabels.Time(p[0].Segment.StartMs)}] {string.Join(' ', p.Select(l => l.Segment.Text))}")));
+            return string.Join('\n', output);
+        }
+
         if (lines.All(l => l.Label == null))
         {
             output.AddRange(lines.Select(l => $"[{RecordingLabels.Time(l.Segment.StartMs)}] {l.Segment.Text}"));

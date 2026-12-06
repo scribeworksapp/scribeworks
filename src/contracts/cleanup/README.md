@@ -72,7 +72,7 @@ When more than one applies, the order is failed, partFailed, vocabularyChanged, 
 
 ## `ChangesView`
 
-`segments[]`: one per clean segment, `index` and `timeLabel` as in the view; `tokens` = `WordDiff.Diff(raw text, CleanSegment.Text, CleanupFixSpans.From(CleanSegment.Fixes))`, with `kind` the lower-camel `DiffKind` and `heardAs` set only for `vocab`. `legend[]` is fixed text: same "Unchanged", removed "Removed", added "Added or reworded", vocab "Fixed by your vocabulary".
+`segments[]`: one per clean segment, `index`, `startMs` (the raw segment's start, the source of the view's `startMs`, for click-to-seek) and `timeLabel` as in the view; `tokens` = `WordDiff.Diff(raw text, CleanSegment.Text, CleanupFixSpans.From(CleanSegment.Fixes))`, with `kind` the lower-camel `DiffKind` and `heardAs` set only for `vocab`. `legend[]` is fixed text: same "Unchanged", removed "Removed", added "Added or reworded", vocab "Fixed by your vocabulary".
 
 ## What the stub does until S3
 

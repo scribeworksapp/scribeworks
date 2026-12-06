@@ -9,8 +9,7 @@ using ScribeWorks.WebApi.Tests.Cleanup;
 
 namespace ScribeWorks.WebApi.Tests.Contracts;
 
-// C-CL1 to C-CL5 over the stub views: the real guards, and the golden of each state picked by the seeded row. Wave 1's S3 replaces the stubs and
-// keeps these tests. One host serves every test; each test makes its own person and recording.
+// C-CL1 to C-CL5 over the real views: each state is arranged with the rows the runner or the vocabulary writer would leave. One host serves every test; each test makes its own person and recording.
 [TestFixture]
 public class CleanupContractTests : CleanupFixture
 {
@@ -64,7 +63,9 @@ public class CleanupContractTests : CleanupFixture
         var response = await client.GetAsync($"/api/recordings/{id}/cleanup/changes");
 
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
-        ContractShape.AssertMatches(await BodyOf(response), "cleanup/changes.json");
+        var body = await BodyOf(response);
+        ContractShape.AssertMatches(body, "cleanup/changes.json");
+        body["segments"]![0]!["startMs"]!.GetValue<long>().ShouldBe(0);
     }
 
     [Test]
@@ -210,7 +211,7 @@ public class CleanupContractTests : CleanupFixture
     [Test]
     public void ChangesAndErrors_WhenRoundTripped_ShouldMatchGolden()
     {
-        RoundTrip<ChangesView>("cleanup/changes.json").ShouldNotBeNull();
+        RoundTrip<ChangesView>("cleanup/changes.json")!["segments"]![0]!["startMs"]!.GetValue<long>().ShouldBe(12000);
         RoundTrip<ErrorResponse>("cleanup/error-not-found.json").ShouldNotBeNull();
         RoundTrip<ErrorResponse>("cleanup/error-no-clean-text.json").ShouldNotBeNull();
         RoundTrip<ErrorResponse>("cleanup/error-bad-request.json").ShouldNotBeNull();
@@ -241,7 +242,7 @@ public class CleanupContractTests : CleanupFixture
         // An upload only gets a clean-up row when clean-up is on and a model is set; take the row away unless the state has one.
         var endpoint = Settings.Setup.Endpoint;
         Settings.Setup = Settings.Setup with { Endpoint = null };
-        var id = await UploadAsync(client);
+        var id = await UploadAsync(client, state == "vocabulary-changed" ? "we use cube control and then cube control again" : "hello there world");
         Settings.Setup = Settings.Setup with { Endpoint = state == "not-set-up" ? null : endpoint };
         if (state == "off")
         {
@@ -249,12 +250,12 @@ public class CleanupContractTests : CleanupFixture
         }
         if (hasRow)
         {
-            await SeedAsync(state, id);
+            await SeedAsync(state, id, email);
         }
         return (client, id);
     }
 
-    private async Task SeedAsync(string state, Guid id)
+    private async Task SeedAsync(string state, Guid id, string email)
     {
         switch (state)
         {
@@ -277,12 +278,24 @@ public class CleanupContractTests : CleanupFixture
                 await Seed.TranscriptAsync(id, CleanTranscriptState.Ready, row =>
                 {
                     row.KeptRawCount = 0;
-                    row.RerunRequested = true;
+                    row.StartedAt = Clock.GetUtcNow().AddHours(-1);
                 });
+                await Seed.TermAsync(await Seed.UserIdAsync(email), "kubectl", ["cube control"]);
                 break;
             default:
                 await Seed.TranscriptAsync(id, CleanTranscriptState.Ready, row => row.KeptRawCount = 0);
                 break;
+        }
+        if (state is "ready" or "partial" or "kept-raw" or "vocabulary-changed")
+        {
+            await Seed.SegmentsAsync(id, new CleanSegment
+            {
+                Index = 0,
+                Text = "We deploy it with kubectl on the Halyard cluster.",
+                ParagraphStart = true,
+                KeptRaw = state == "kept-raw",
+                Fixes = [new CleanSegmentFix(18, 25, Guid.NewGuid(), "cube control", "kubectl", "mine")],
+            });
         }
     }
 
