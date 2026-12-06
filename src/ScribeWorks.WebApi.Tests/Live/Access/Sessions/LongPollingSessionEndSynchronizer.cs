@@ -26,6 +26,16 @@ public sealed class LongPollingSessionEndSynchronizer
 
     private TaskCompletionSource _flushPollCompleted = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
+    private int _deferServerAbortUntilHeldPollUnauthorized;
+
+    private int _heldPollUnauthorizedObserved;
+
+    private readonly object _abortDeferLock = new();
+
+    private Action? _pendingServerAbortObservation;
+
+    private TaskCompletionSource _heldPollUnauthorizedRecorded = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
     public HttpStatusCode? HeldPollStatusCode { get; private set; }
 
     public string? HeldPollError { get; private set; }
@@ -43,6 +53,12 @@ public sealed class LongPollingSessionEndSynchronizer
         Interlocked.Exchange(ref _takingHolds, 0);
         Interlocked.Exchange(ref _awaitingFlushPollComplete, 0);
         Interlocked.Exchange(ref _flushMessageSent, 0);
+        Interlocked.Exchange(ref _deferServerAbortUntilHeldPollUnauthorized, 0);
+        Interlocked.Exchange(ref _heldPollUnauthorizedObserved, 0);
+        lock (_abortDeferLock)
+        {
+            _pendingServerAbortObservation = null;
+        }
         ReleaseHeldPollIfAny();
         ResetSignals();
         HeldPollStatusCode = null;
@@ -103,10 +119,47 @@ public sealed class LongPollingSessionEndSynchronizer
 
     public bool AwaitingHeldPollResponseCapture => Volatile.Read(ref _captureHeldPollResponse) == 1;
 
+    public void ArmDeferServerAbortUntilHeldPollUnauthorized()
+    {
+        _heldPollUnauthorizedRecorded = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        Interlocked.Exchange(ref _heldPollUnauthorizedObserved, 0);
+        Interlocked.Exchange(ref _deferServerAbortUntilHeldPollUnauthorized, 1);
+    }
+
+    public bool TryDeferServerAbort(Action completeAbortObservation)
+    {
+        if (Volatile.Read(ref _deferServerAbortUntilHeldPollUnauthorized) == 0
+            || Volatile.Read(ref _heldPollUnauthorizedObserved) == 1)
+        {
+            return false;
+        }
+        lock (_abortDeferLock)
+        {
+            _pendingServerAbortObservation = completeAbortObservation;
+        }
+        return true;
+    }
+
+    public Task WaitForHeldPollUnauthorizedAsync(TimeSpan timeout)
+        => TaskTimeout.AwaitAsync(_heldPollUnauthorizedRecorded.Task, timeout);
+
     public void RecordHeldPollResponse(HttpStatusCode statusCode, string? error)
     {
         HeldPollStatusCode = statusCode;
         HeldPollError = error;
+        if (statusCode != HttpStatusCode.Unauthorized)
+        {
+            return;
+        }
+        Interlocked.Exchange(ref _heldPollUnauthorizedObserved, 1);
+        _heldPollUnauthorizedRecorded.TrySetResult();
+        Action? pending;
+        lock (_abortDeferLock)
+        {
+            pending = _pendingServerAbortObservation;
+            _pendingServerAbortObservation = null;
+        }
+        pending?.Invoke();
     }
 
     public Task WaitForPollHeldAsync(TimeSpan timeout)
@@ -136,5 +189,12 @@ public sealed class LongPollingSessionEndSynchronizer
         Interlocked.Exchange(ref _takingHolds, 0);
         Interlocked.Exchange(ref _awaitingFlushPollComplete, 0);
         Interlocked.Exchange(ref _flushMessageSent, 0);
+        _heldPollUnauthorizedRecorded = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        Interlocked.Exchange(ref _deferServerAbortUntilHeldPollUnauthorized, 0);
+        Interlocked.Exchange(ref _heldPollUnauthorizedObserved, 0);
+        lock (_abortDeferLock)
+        {
+            _pendingServerAbortObservation = null;
+        }
     }
 }

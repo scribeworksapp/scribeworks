@@ -8,7 +8,8 @@ using ScribeWorks.WebApi.Features.Live.Access;
 namespace ScribeWorks.WebApi.Tests.Live.Access.Sessions;
 
 // Contract L3, device session end: ending a phone's session aborts hub connections it opened at once, and connections whose
-// session ended as they opened are aborted too. Long polling may surface revocation as a held poll 401 or a clean abort.
+// session ended as they opened are aborted too. Long-polling session-end shapes live in dedicated fixtures (401 and clean abort).
+[NonParallelizable]
 [TestFixture(HttpTransportType.WebSockets)]
 [TestFixture(HttpTransportType.LongPolling)]
 public sealed class SessionEndTests(HttpTransportType transport) : LiveSessionsFixture(transport)
@@ -78,16 +79,6 @@ public sealed class SessionEndTests(HttpTransportType transport) : LiveSessionsF
             Assert.Ignore("WebSockets-only session-end abort shape.");
         }
         await RunCleanAbortAsync("ended-ws@example.test");
-    }
-
-    [Test]
-    public async Task Connect_WhenDeviceSessionEndedJustBeforeOnLongPollingCleanAbort_ShouldCloseCleanly()
-    {
-        if (Transport != HttpTransportType.LongPolling)
-        {
-            Assert.Ignore("LongPolling clean-abort shape.");
-        }
-        await RunCleanAbortAsync("ended-lp-clean@example.test");
     }
 
     private async Task RunCleanAbortAsync(string email)

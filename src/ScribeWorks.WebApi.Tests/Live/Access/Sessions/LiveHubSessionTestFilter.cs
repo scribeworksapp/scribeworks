@@ -5,7 +5,7 @@ using ScribeWorks.WebApi.Features.Live;
 namespace ScribeWorks.WebApi.Tests.Live.Access.Sessions;
 
 // Observes LiveHub connect, server abort, and disconnect for session-end tests.
-public sealed class LiveHubSessionTestFilter : IHubFilter
+public sealed class LiveHubSessionTestFilter(LongPollingSessionEndSynchronizer? longPollingSync = null) : IHubFilter
 {
     private static readonly TimeSpan DefaultWait = TimeSpan.FromSeconds(10);
 
@@ -23,13 +23,16 @@ public sealed class LiveHubSessionTestFilter : IHubFilter
         => TaskTimeout.AwaitAsync(_firstConnectionId.Task, timeout ?? DefaultWait);
 
     public Task<ConnectionObservationResult> WaitForObservationAsync(string connectionId, TimeSpan? timeout = null)
-        => TaskTimeout.AwaitAsync(_observations.GetOrAdd(connectionId, _ => new ConnectionObservation()).WhenCompleted(), timeout ?? DefaultWait);
+        => TaskTimeout.AwaitAsync(Observation(connectionId).WhenCompleted(), timeout ?? DefaultWait);
 
     public Task WaitForServerAbortAsync(string connectionId, TimeSpan? timeout = null)
-        => TaskTimeout.AwaitAsync(_observations.GetOrAdd(connectionId, _ => new ConnectionObservation()).WhenServerAbortFinished(), timeout ?? DefaultWait);
+        => TaskTimeout.AwaitAsync(Observation(connectionId).WhenServerAbortFinished(), timeout ?? DefaultWait);
 
     public Task WaitForOnConnectedReturnedAsync(string connectionId, TimeSpan? timeout = null)
-        => TaskTimeout.AwaitAsync(_observations.GetOrAdd(connectionId, _ => new ConnectionObservation()).WhenOnConnectedReturned(), timeout ?? DefaultWait);
+        => TaskTimeout.AwaitAsync(Observation(connectionId).WhenOnConnectedReturned(), timeout ?? DefaultWait);
+
+    private ConnectionObservation Observation(string connectionId)
+        => _observations.GetOrAdd(connectionId, _ => new ConnectionObservation(longPollingSync));
 
     public async Task OnConnectedAsync(HubLifetimeContext context, Func<HubLifetimeContext, Task> next)
     {
@@ -40,7 +43,7 @@ public sealed class LiveHubSessionTestFilter : IHubFilter
         }
         var connectionId = context.Context.ConnectionId;
         _firstConnectionId.TrySetResult(connectionId);
-        var observation = _observations.GetOrAdd(connectionId, _ => new ConnectionObservation());
+        var observation = Observation(connectionId);
         context.Context.ConnectionAborted.Register(observation.MarkAborted);
         try
         {
@@ -61,7 +64,7 @@ public sealed class LiveHubSessionTestFilter : IHubFilter
     {
         if (context.Hub is LiveHub)
         {
-            _observations.GetOrAdd(context.Context.ConnectionId, _ => new ConnectionObservation()).MarkDisconnected(exception);
+            Observation(context.Context.ConnectionId).MarkDisconnected(exception);
         }
         await next(context, exception);
     }
@@ -77,7 +80,7 @@ public sealed class LiveHubSessionTestFilter : IHubFilter
         public Exception? OnConnectedException { get; init; }
     }
 
-    private sealed class ConnectionObservation
+    private sealed class ConnectionObservation(LongPollingSessionEndSynchronizer? longPollingSync)
     {
         private readonly TaskCompletionSource<ConnectionObservationResult> _completed = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
@@ -112,9 +115,17 @@ public sealed class LiveHubSessionTestFilter : IHubFilter
 
         public void MarkAborted()
         {
-            Interlocked.Exchange(ref _aborted, 1);
-            _serverAbortFinished.TrySetResult();
-            PublishIfReady();
+            void Finish()
+            {
+                Interlocked.Exchange(ref _aborted, 1);
+                _serverAbortFinished.TrySetResult();
+                PublishIfReady();
+            }
+            if (longPollingSync?.TryDeferServerAbort(Finish) == true)
+            {
+                return;
+            }
+            Finish();
         }
 
         public void MarkDisconnected(Exception? exception)
