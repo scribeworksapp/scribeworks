@@ -10,7 +10,7 @@ enum Thermal {
     switch state {
     case .nominal, .fair: return false
     case .serious, .critical: return true
-    @unknown default: return true
+    @unknown default: return false  // A state this build does not know is not treated as hot, so it cannot pause transcription for good.
     }
   }
 

@@ -134,6 +134,7 @@ function setup(options: { platform?: 'android' | 'ios'; appState?: string } = {}
   const mic = createFakeMicSource();
   const power = createFakePowerPolicy();
   const settings = createFakeLockedSyncSettings();
+  const thermal = createFakeThermal();
   const wrap = <K extends 'end' | 'schedule' | 'update' | 'begin'>(name: K) => {
     const original = lockedSync[name] as (...args: never[]) => unknown;
     (lockedSync as unknown as Record<string, unknown>)[name] = (...args: never[]) => {
@@ -151,7 +152,7 @@ function setup(options: { platform?: 'android' | 'ios'; appState?: string } = {}
     lockedSyncSettings: settings,
     lockCardPresenter: presenter,
     session: createFakeSessionStore(),
-    thermal: createFakeThermal(),
+    thermal,
     mobileDataOnce: createMobileDataOnce(),
     uploadSettings: createFakeUploadSettings(),
   });
@@ -175,6 +176,7 @@ function setup(options: { platform?: 'android' | 'ios'; appState?: string } = {}
     repo,
     mic,
     power,
+    thermal,
     settings,
     order,
     env,
@@ -436,6 +438,41 @@ describe('locked-sync host', () => {
     t.lockedSync.emit('window', { state: 'closed', kind: 'continued', reason: 'limit' });
     await flush();
     expect(t.calls('schedule')).toEqual([]);
+  });
+
+  it('Host_ThermalIsSubscribedOnce', async () => {
+    // In production the native `thermal` event reaches the host through thermal.subscribe (nativeThermal), so a
+    // second listener on the event, or a second subscribe, would run every thermal change twice.
+    const t = setup();
+    let subscriptions = 0;
+    const subscribe = t.thermal.subscribe.bind(t.thermal);
+    t.thermal.subscribe = (listener) => {
+      subscriptions++;
+      return subscribe(listener);
+    };
+    let eventListeners = 0;
+    const addListener = t.lockedSync.addListener.bind(t.lockedSync);
+    (t.lockedSync as { addListener: unknown }).addListener = (event: 'thermal', l: never) => {
+      if (event === 'thermal') eventListeners++;
+      return addListener(event, l);
+    };
+    await t.add('a');
+    t.handle();
+    await flush();
+    expect(subscriptions + eventListeners).toBe(1);
+  });
+
+  it('Host_OneThermalChangeKicksOnce', async () => {
+    const t = setup();
+    await t.add('a');
+    t.handle();
+    await flush();
+    t.lockedSync.emit('window', { state: 'open', kind: 'service' });
+    await flush();
+    const kicks = t.order.filter((o) => o === 'kick').length;
+    t.thermal.set(true);
+    await flush();
+    expect(t.order.filter((o) => o === 'kick').length).toBe(kicks + 1);
   });
 
   it('Host_UseMobileDataAllowsWaitingIds', async () => {

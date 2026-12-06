@@ -389,6 +389,7 @@ export function startLockedSync(services: Services, env: HostEnv): LockedSyncHan
       void onRowsChanged();
     }),
   );
+  // The native `thermal` event reaches here through this subscription (nativeThermal), so there is no second listener.
   cleanups.push(thermal.subscribe(trigger));
   cleanups.push(session.subscribe(trigger));
   cleanups.push(env.onNetwork(trigger));
@@ -426,7 +427,6 @@ export function startLockedSync(services: Services, env: HostEnv): LockedSyncHan
       })();
     }),
   );
-  listen(lockedSync.addListener('thermal', trigger));
 
   // Learn the rows already there, so only a row that appears later counts as a Stop in the app.
   void onRowsChanged();
