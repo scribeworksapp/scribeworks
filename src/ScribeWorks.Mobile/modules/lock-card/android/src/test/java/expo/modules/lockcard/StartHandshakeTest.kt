@@ -37,3 +37,44 @@ class StartHandshakeTest {
     assertThrows(IllegalStateException::class.java) { StartHandshake().await(20) }
   }
 }
+
+class HandshakeSlotTest {
+  @Test
+  fun `a late start after a timeout finds no reservation and starts nothing`() {
+    val slot = HandshakeSlot()
+    val handshake = slot.open()
+    assertTrue(slot.fail(IllegalStateException("timeout"), handshake))
+    assertFalse(slot.isPending)
+    assertFalse(slot.complete())
+  }
+
+  @Test
+  fun `a double startFailed settles once`() {
+    val slot = HandshakeSlot()
+    val handshake = slot.open()
+    assertTrue(slot.fail(java.io.IOException("first"), handshake))
+    assertFalse(slot.fail(java.io.IOException("second"), handshake))
+    val error = assertThrows(java.io.IOException::class.java) { handshake.await(100) }
+    assertEquals("first", error.message)
+  }
+
+  @Test
+  fun `a stale startFailed does not touch a newer reservation`() {
+    val slot = HandshakeSlot()
+    val old = slot.open()
+    slot.fail(IllegalStateException("timeout"), old)
+    val newer = slot.open()
+    assertFalse(slot.fail(IllegalStateException("late"), old))
+    assertTrue(slot.isPending)
+    assertTrue(slot.complete())
+    newer.await(100)
+  }
+
+  @Test
+  fun `a discard fails the pending handshake`() {
+    val slot = HandshakeSlot()
+    val handshake = slot.open()
+    assertTrue(slot.fail(IllegalStateException("discarded")))
+    assertThrows(IllegalStateException::class.java) { handshake.await(100) }
+  }
+}

@@ -166,3 +166,35 @@ class StartHandshake {
     }
   }
 }
+
+/**
+ * The one pending start. Not thread-safe by itself: the controller calls it under its lock, so a timeout cleanup and
+ * the service's begin cannot interleave. With no pending start, a late begin does nothing.
+ */
+class HandshakeSlot {
+  private var pending: StartHandshake? = null
+
+  val isPending: Boolean get() = pending != null
+
+  fun open(): StartHandshake = StartHandshake().also { pending = it }
+
+  /** The live handshake, or null when none (never opened, already settled, timed out or discarded). */
+  fun current(): StartHandshake? = pending
+
+  /** Completes and clears the pending handshake. False when there was none. */
+  fun complete(): Boolean {
+    val h = pending ?: return false
+    pending = null
+    h.complete()
+    return true
+  }
+
+  /** Fails and clears the pending handshake when it is [expected] (or any, when null). True when this call settled it. */
+  fun fail(error: Throwable, expected: StartHandshake? = null): Boolean {
+    val h = pending ?: return false
+    if (expected != null && expected !== h) return false
+    pending = null
+    h.fail(error)
+    return true
+  }
+}

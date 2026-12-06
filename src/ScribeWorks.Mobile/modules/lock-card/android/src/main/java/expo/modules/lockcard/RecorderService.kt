@@ -55,19 +55,27 @@ class RecorderService : Service() {
   }
 
   private fun start() {
+    // startForegroundService() obliges a startForeground() call whatever happens next.
+    val live = RecorderController.reserved
+    val card = RecorderController.cardState() ?: CardState(Phase.RECORDING, 0, 0)
     try {
-      val refused = RecorderController.recording
-      if (!refused && !RecorderController.active) RecorderController.reserve()
-      val card = RecorderController.cardState() ?: CardState(Phase.RECORDING, 0, 0)
       ServiceCompat.startForeground(
         this,
         LockCard.NOTIFICATION_ID,
         LockCard.build(this, card),
         ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE,
       )
-      // A START while recording is refused; the existing recording carries on.
-      if (!refused) RecorderController.begin(this)
-      RecorderController.started()
+    } catch (e: Exception) {
+      RecorderController.startFailed(this, e)
+      return
+    }
+    if (!live) {
+      // No live reservation (late START after a timeout or discard): start nothing. A recording already running stays.
+      if (!RecorderController.recording) dismiss()
+      return
+    }
+    try {
+      RecorderController.begin(this)
     } catch (e: Exception) {
       RecorderController.startFailed(this, e)
     }

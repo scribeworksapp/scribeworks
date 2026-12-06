@@ -25,7 +25,7 @@ object RecorderController {
   private val state = RecorderState()
   private var recorder: MediaRecorder? = null
   private var file: File? = null
-  private var handshake: StartHandshake? = null
+  private val slot = HandshakeSlot()
 
   private fun now() = SystemClock.elapsedRealtime()
 
@@ -42,21 +42,23 @@ object RecorderController {
     )
   }
 
-  /** Claims the recording and returns the handshake the service completes once it is recording. Refuses a second start. */
+  /** Claims the recording and returns the handshake [begin] completes once it is recording. Refuses a second start. */
   fun reserve(): StartHandshake = synchronized(lock) {
     check(!state.active) { "A recording is already in progress" }
     reserveLocked()
-    StartHandshake().also { handshake = it }
+    slot.open()
   }
 
-  /** The service calls this once it is foreground and recording. */
-  fun started() = synchronized(lock) { handshake?.complete(); handshake = null }
+  /** True while a reservation is waiting for the service to begin. */
+  val reserved: Boolean get() = synchronized(lock) { slot.isPending }
 
-  /** The service calls this when it could not start; cleans up state, file, recorder and card. */
-  fun startFailed(context: Context, error: Throwable) {
-    val pending = synchronized(lock) { handshake.also { handshake = null } }
-    discard(context)
-    pending?.fail(error)
+  /**
+   * The service (or the module's timeout) reports a failed start. Discards only when [expected] (or, for the service,
+   * the current handshake) is still pending, so a second report or a stale one never touches a newer recording.
+   */
+  fun startFailed(context: Context, error: Throwable, expected: StartHandshake? = null) {
+    val settled = synchronized(lock) { slot.fail(error, expected) }
+    if (settled) discard(context)
   }
 
   /** True once the MediaRecorder is running (a reservation alone does not count). */
@@ -65,10 +67,12 @@ object RecorderController {
   /** True when a recording is reserved or running. */
   val active: Boolean get() = synchronized(lock) { state.active }
 
-  /** Called by the service once it is in the foreground. Creates the MediaRecorder for a reserved recording. */
+  /**
+   * Called by the service once it is in the foreground. Needs the live reservation: with none (timed out, discarded,
+   * or already running) it starts nothing. Completes the handshake inside the lock.
+   */
   fun begin(context: Context) = synchronized(lock) {
-    if (!state.active) reserveLocked()
-    if (recorder != null) return@synchronized
+    if (!slot.isPending || !state.active || recorder != null) return@synchronized
     val id = checkNotNull(state.id)
     val dir = File(context.filesDir, "recordings").also { it.mkdirs() }
     val target = File(dir, "$id.m4a")
@@ -86,6 +90,7 @@ object RecorderController {
       rec.start()
       recorder = rec
       file = target
+      slot.complete()
     } catch (e: Exception) {
       // The caller (startFailed) discards the state; free the recorder and the empty file here.
       try { rec?.release() } catch (_: RuntimeException) {}
@@ -142,6 +147,7 @@ object RecorderController {
   /** Stops, deletes the file, writes no pending stop and removes the card. Never calls afterStop(). */
   fun discard(context: Context) {
     synchronized(lock) {
+      slot.fail(IllegalStateException("The recording was discarded before it started"))
       val rec = recorder
       if (rec != null) finishRecorder(rec)
       file?.delete()

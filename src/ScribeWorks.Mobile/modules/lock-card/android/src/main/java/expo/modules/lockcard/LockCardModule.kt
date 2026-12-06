@@ -48,7 +48,7 @@ class LockCardModule : Module() {
         // Resolves only after the service called startForeground and the MediaRecorder started.
         handshake.await(START_TIMEOUT_MS)
       } catch (e: Exception) {
-        RecorderController.startFailed(context, e)
+        RecorderController.startFailed(context, e, handshake)
         throw CodedException("ERR_START_FAILED", "The recorder could not start: ${e.message}", e)
       }
       RecorderController.status()
