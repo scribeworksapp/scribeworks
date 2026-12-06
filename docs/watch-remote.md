@@ -13,7 +13,7 @@ Agents prove only that the code compiles and that the pure logic passes its test
 - When the phone can't be reached it shows "Phone not connected" (Apple Watch: "iPhone not connected"), the time as dashes, and the buttons off. A command that fails to send shows "Couldn't reach your phone" (Apple Watch: "iPhone") for 3 seconds. Nothing is retried, because a late Stop or Bookmark would land at the wrong moment (D11).
 - The bookmark line under the time reads "Bookmark N added" and the Apple Watch shows "Saved" after a stop. Both appear only once the phone has confirmed: on Apple Watch when the phone replies and its next state shows the new count or the idle phase.
 
-The design is in `design/scr-562-watch-remote/`: screens W1 to W9 for Wear OS and A1 to A8 for Apple Watch. Open `scr-562-watch-remote-mockups.html` in a browser. There are no PNGs for W9, so use the HTML.
+The design is in `design/scr-562-watch-remote/`: screens W1 to W9 for Wear OS and A1 to A8 for Apple Watch. Open `scr-562-watch-remote-mockups.html` in a browser. The W9 PNGs are committed next to the HTML. The HTML shows all screens in one page.
 
 ## What runs where
 
@@ -51,14 +51,16 @@ The Apple Watch app is a new signed target in the app, like the lock-screen widg
 
 Until this is done, treat an iOS build error about a missing profile or bundle id as this setup and not as a code fault.
 
-## Open device checks from the lock-screen card
+## Guards that unit tests cover
 
-These two are from wave 0 of this Feature and are still unverified. They matter here because the watch uses the same paths.
+Two earlier device checks (the recorder's recording id check and the idle guard) can't be run by hand. A Smart Stack tap carries no recording id and always acts on the current recording, and an idle watch shows no command buttons. These unit tests cover them instead:
 
-| # | Check | Result |
-|---|---|---|
-| L1 | iPhone: `handleCardIntent` checks the recording id (SCR-770). Start a recording, stop it, start a second one, then send a command for the first one's id from the watch app (for example by tapping a button on a Smart Stack card left over from the first). The second recording must not change. | |
-| L2 | Android: `WatchCommandService` drops commands while idle. With no recording, send each command from the watch. Nothing starts, and no recording or card appears. | |
+- Android, recording id: `RecorderStateTest` in `modules/lock-card/android/src/test/java/expo/modules/lockcard/` has `an action for a different recording id does nothing` and `after a stop and a new start an action carrying the old id does nothing` (both call `RecorderState.matches`), and `nothing matches a recording id when idle`.
+- Android, idle: `WatchCommandServiceTest` in `.../lockcard/watch/` has `nothing starts while not recording`, which fails if the `isRecording` check is removed from the command handler.
+- iPhone, recording id: `WatchCommandGateTests` in `swift-tests/Tests/WatchLogicTests/` has `testACommandForAnotherRecordingDoesNotMatch`, `testACommandWhenIdleDoesNotMatch`, `testTheRunningRecordingMatches` and `testTheCardsButtonsSendNoIdAndAlwaysMatch`. They test the rule `Recorder.handleCardIntent` applies.
+- Staleness (a command more than 5000 ms from the phone clock): Android `CommandGateTest` (`a command more than 5000 ms from the phone clock is dropped`, `a command within 5000 ms either way acts`) and `WatchCommandServiceTest` (`a stale command starts nothing`); iPhone `WatchCommandGateTests` (`testOldCommandIsStale`, `testFutureCommandIsStale`).
+
+SCR-770 stays open.
 
 ## Device-check script
 
@@ -78,14 +80,14 @@ The Wear app screen (SCR-717) was held back from the first merge. Rows W1 to W8 
 | W4 | Tap Resume. | The time ticks on from the frozen value with no jump. | |
 | W5 | Tap Bookmark twice. | The line under the time reads "Bookmark 1 added", then "Bookmark 2 added", each for about 2 seconds, and the count goes up. A short haptic on each tap. | |
 | W6 | Tap Stop on the watch. | A "Stop and save?" prompt. Confirm. The watch shows "Saved" for 2 seconds, then "Not recording". On the phone the recording is in the list once with its real length. | |
-| W7 | Tap Stop, then cancel the prompt. | The recording carries on. | |
+| W7 | Start another recording on the phone. Tap Stop on the watch, then cancel the prompt. | The recording carries on. | |
 | W8 | Lock the phone, then repeat W3 to W6 from the watch. | Every command works with the phone locked. The phone stays locked. | |
 | W9 | Add the ScribeWorks Tile on the watch. With nothing recording, look at it. | "Not recording" and "Start on your phone", no buttons. | |
 | W10 | Start a recording. Look at the Tile. | "Recording", a ticking time, and three icon buttons with no text on them (Pause, Bookmark and Stop). No title. The icons are legible and match Pause, Bookmark and Stop. | |
 | W11 | Let a recording run past one hour, then look at the Tile and the app. | The time reads `h:mm:ss` (for example `1:02:03`), not total minutes such as `62:03`, and doesn't wrap to 0 at 24 hours. | |
 | W12 | On the Tile, tap Pause, then Resume, then Bookmark. | Each acts once and the Tile redraws. The paused time is frozen. Two deliberate taps on Bookmark send two bookmarks. | |
 | W13 | On the Tile, tap Stop. | The recording stops and saves at once, with no prompt (D13). | |
-| W14 | Cold Tile tap (SCR-797). Start a recording, then force-stop ScribeWorks on the watch (Settings, Apps, Force stop) so its process isn't running. Without opening the app, tap Bookmark on the Tile. | The bookmark reaches the phone. This is the case no unit test can cover: a Tile request in a process that has no collector. If it fails, say whether the Tile showed "Phone not connected" or did nothing. | |
+| W14 | Cold Tile tap (SCR-797). Start a recording, then end the ScribeWorks process on the watch with `adb shell am kill app.scribeworks.mobile` (the Wear app uses the same application id as the phone app), or wait for the system to reclaim it. Don't use Force stop, which leaves the app in a stopped state that a normal Tile request never meets. Without opening the app, tap Bookmark on the Tile. | The bookmark reaches the phone. This is the case no unit test can cover: a Tile request in a process that has no collector. If it fails, say whether the Tile showed "Phone not connected" or did nothing. | |
 | W15 | Start a recording and look at the watch face and Recents. | An ongoing activity on the face with "Recording" and a ticking time, and an entry in Recents. Tapping it opens the app. No title. | |
 | W16 | Pause. | The activity reads "Paused" with the time frozen. | |
 | W17 | Stop. | The activity goes away. | |
@@ -94,7 +96,7 @@ The Wear app screen (SCR-717) was held back from the first merge. Rows W1 to W8 
 | W20 | D7 control: uninstall the Wear app from the watch and start a recording. | Nothing changes for the phone. The watch may now show the phone's own card. This confirms the bridging switch belongs to our Wear app. Reinstall it afterwards. | |
 | W21 | Out of range: start a recording, take the phone out of Bluetooth range, then look at the watch. | "Phone not connected", the time as dashes, and the buttons off. Bring the phone back. The time and buttons return. | |
 | W22 | Out of range, then tap a button the instant the link drops (turn off the phone's Bluetooth, tap Pause within a second). | "Couldn't reach your phone" for about 3 seconds. The phone is not paused later when the link returns. | |
-| W23 | A command 6 seconds late: start a recording, turn on airplane mode on the watch, tap Pause, wait 6 seconds, then turn airplane mode off. | The watch showed an error for the tap. When the link returns the phone is not paused: a late command is dropped, not delivered. Say what happens. | |
+| W23 | No retry (staleness itself is covered by unit tests). Start a recording, turn on airplane mode on the watch, tap Pause, wait 6 seconds, then turn airplane mode off. | The watch showed an error for the tap. When the link returns the phone is not paused: the failed command is not sent again. Say what happens. | |
 | W24 | Watch clock: on a watch that took its time from the phone, check the time on the watch against the phone. | They agree within a few seconds. If the watch is far ahead or behind, say by how much and what the time shows. | |
 
 ### iPhone: TestFlight build with an Apple Watch
@@ -110,11 +112,11 @@ Use an iPhone with iOS 18 or later and an Apple Watch with watchOS 10 or later. 
 | A5 | Tap Resume. | The time ticks on from the frozen value. | |
 | A6 | Tap Bookmark twice. | A haptic on each tap. The line reads "Bookmark 1 added", then "Bookmark 2 added", only after the iPhone has confirmed. It doesn't appear when the iPhone is out of reach. | |
 | A7 | Tap Stop. | A "Stop and save?" prompt. Confirm. The watch shows "Saved" for 2 seconds, then "Not recording", and only once the iPhone has confirmed. On the iPhone the recording is in the list once. | |
-| A8 | Tap Stop, then cancel. | The recording carries on. | |
+| A8 | Start another recording on the iPhone. Tap Stop on the watch, then cancel. | The recording carries on. | |
 | A9 | Lock the iPhone and leave the ScribeWorks app suspended (open another app, then lock). Repeat A4 to A7 from the watch. | Every command works. The command wakes the app (SCR-795). If a command shows "Couldn't reach your iPhone" while the iPhone is nearby, say how long the app had been suspended. | |
 | A10 | Send a command with the iPhone's Bluetooth off, or with the iPhone out of range. | The watch shows "iPhone not connected" and the buttons are off. | |
 | A11 | Tap a button as the link drops. | "Couldn't reach your iPhone" for 3 seconds. Nothing is delivered later. | |
-| A12 | Stale command: put the watch in airplane mode, tap Pause, wait 6 seconds, then turn airplane mode off. | The iPhone does not pause when the link returns. | |
+| A12 | No retry (staleness itself is covered by unit tests). Put the watch in airplane mode, tap Pause, wait 6 seconds, then turn airplane mode off. | The iPhone does not pause when the link returns. | |
 | A13 | Switch to a second watch paired to the same iPhone, if you have one. | The watch app works on the new watch after the iPhone re-activates the session. Skip this without a second watch. | |
 | A14 | Smart Stack, iPhone unlocked: start a recording, raise the watch and scroll to the Smart Stack. | The Live Activity shows "Recording", the time and three icon buttons (Pause, Bookmark and Stop), with no title. | |
 | A15 | Tap Pause, Bookmark and Stop on the Smart Stack card, one recording each time, with the iPhone unlocked. | Each acts on the iPhone recording. Stop stops at once with no prompt. | |

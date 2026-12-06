@@ -213,7 +213,8 @@ npx eas-cli build:version:get -p android -e production
 Then:
 
 ```bash
-gh workflow run wear-release.yml -R scribeworksapp/scribeworks --ref main -f phone_version_code=<the number>
+PHONE_VERSION_CODE=123   # replace with the number from the command above
+gh workflow run wear-release.yml -R scribeworksapp/scribeworks --ref main -f phone_version_code="$PHONE_VERSION_CODE"
 sleep 10; gh run watch -R scribeworksapp/scribeworks --exit-status $(gh run list -R scribeworksapp/scribeworks --workflow wear-release.yml -L 1 --json databaseId --jq '.[0].databaseId')
 ```
 
