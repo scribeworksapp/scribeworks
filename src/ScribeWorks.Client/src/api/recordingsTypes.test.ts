@@ -1,0 +1,99 @@
+import { afterEach, describe, expect, it } from 'vitest';
+import { expectMatchesGolden } from '../test-support/goldenShape';
+import { stubContract } from '../test-support/stubContract';
+import { recordingApi } from './recording';
+import { getRecordings } from './recordings';
+import type { RecordingPage, RecordingRow, RecordingsPage } from './recordingsTypes';
+
+const row: RecordingRow = {
+  id: '',
+  title: '',
+  sourceKind: 'mic',
+  sourceLabel: '',
+  recordedLabel: '',
+  lengthLabel: '',
+  words: 0,
+  phoneName: null,
+  hasAudio: false,
+  ownerName: '',
+  ownerPhotoUrl: null,
+  access: 'owner',
+  sharingLabel: null,
+  sharedLabel: null,
+};
+const page: RecordingsPage = {
+  rows: [row],
+  sources: [{ kind: 'mic', label: '', count: 0 }],
+  total: 0,
+  totalDurationMs: 0,
+  isEmpty: false,
+  owner: 'all',
+  counts: { mine: 0, sharedWithMe: 0, all: 0 },
+};
+const detail: RecordingPage = {
+  id: '',
+  title: '',
+  sourceKind: 'mic',
+  sourceLabel: '',
+  recordedLabel: '',
+  uploadedLabel: '',
+  copiedLabel: '',
+  transcribedLabel: '',
+  lengthLabel: '',
+  durationMs: 0,
+  words: 0,
+  phoneName: '',
+  engine: '',
+  language: '',
+  audioUrl: '',
+  audioLabel: '',
+  segments: [{ index: 0, startMs: 0, endMs: 0, timeLabel: '', text: '', speakerId: null }],
+  speakers: {
+    state: 'none',
+    progressPct: null,
+    statusLabel: null,
+    errorLabel: null,
+    foundLabel: null,
+    engineLabel: null,
+    fixesLabel: null,
+    shortLabel: null,
+    rows: [],
+    timeline: [],
+  },
+  access: 'owner',
+  ownerName: '',
+  sharingLabel: '',
+  sharedLabel: null,
+  canDownloadAudio: true,
+};
+
+describe('recordingsTypes', () => {
+  let restore = () => {};
+  afterEach(() => restore());
+
+  it('matches golden', async () => {
+    expectMatchesGolden('recordings/recordings-page.json', page);
+    expectMatchesGolden('recordings/recordings-page-empty.json', {
+      ...page,
+      rows: [],
+      sources: [],
+    });
+    expectMatchesGolden('recordings/recording-page.json', detail);
+    expectMatchesGolden('recordings/recording-page-viewer.json', {
+      ...detail,
+      access: 'viewer',
+      uploadedLabel: null,
+      phoneName: null,
+      sharingLabel: null,
+      sharedLabel: '',
+      canDownloadAudio: false,
+    } satisfies RecordingPage);
+
+    restore = stubContract({
+      'GET /api/recordings?owner=others': 'recordings/recordings-page.json',
+      'POST /api/recordings/r1/hide': { status: 204 },
+    });
+    expect((await getRecordings('', '', 'others')).counts.sharedWithMe).toBe(1);
+    await expect(recordingApi.hide('r1')).resolves.toBeUndefined();
+  });
+});

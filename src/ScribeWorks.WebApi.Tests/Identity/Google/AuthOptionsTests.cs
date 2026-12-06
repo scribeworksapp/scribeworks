@@ -17,6 +17,8 @@ public class AuthOptionsTests : ApiTestFixture
         var body = JsonNode.Parse(await response.Content.ReadAsStringAsync());
         ContractShape.AssertMatches(body, "identity/auth-options.json");
         body!["google"]!.GetValue<bool>().ShouldBeFalse();
+        body["signupMode"]!.GetValue<string>().ShouldBe("approval");
+        body["allowedDomains"]!.AsArray().ShouldBeEmpty();
     }
 
     [Test]

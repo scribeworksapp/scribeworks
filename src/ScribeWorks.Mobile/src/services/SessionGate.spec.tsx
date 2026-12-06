@@ -1,13 +1,15 @@
 import { createFakeLiveConnection, type FakeLiveConnection } from '@scribeworks/core/testing';
 import { act, render, screen, waitFor } from '@testing-library/react-native';
 import { Text } from 'react-native';
+import { createFakeRecordingsRepo } from '../core/recordings/fakeRecordingsRepo';
 import { createFakeSessionStore } from '../core/session/fakeSessionStore';
 import type { Session } from '../core/session/SessionStore';
 import type { Me } from '../core/upload/RecordingsApi';
 import { createFakeRecordingsApi } from '../core/upload/fakeUpload';
 import { screenTestIds } from '../screens/screenTestIds';
 import { ServicesProvider } from './ServicesProvider';
-import { SessionGate, gateTestIds } from './SessionGate';
+import { refreshMe } from '../session/refreshMe';
+import { SessionGate, gateTestIds, signedOutHref } from './SessionGate';
 
 const me = (state: Me['state']): Me => ({
   signedIn: true,
@@ -37,6 +39,7 @@ function mount(
   session: ReturnType<typeof createFakeSessionStore>,
   answer: Me | (() => Me),
   connections: FakeLiveConnection[] = [],
+  repo = createFakeRecordingsRepo(),
 ) {
   const api = {
     ...createFakeRecordingsApi(),
@@ -48,13 +51,23 @@ function mount(
     return connection;
   };
   return render(
-    <ServicesProvider overrides={{ session, api, live }}>
+    <ServicesProvider overrides={{ session, api, live, repo }}>
       <SessionGate>
         <Text testID="app">app</Text>
       </SessionGate>
     </ServicesProvider>,
   );
 }
+
+const mockReplace = jest.fn();
+jest.mock('expo-router', () => ({
+  useRouter: () => ({ replace: mockReplace }),
+  usePathname: () => '/',
+  // SignInScreen reads the notice param; at '/' there is none.
+  useLocalSearchParams: () => ({}),
+}));
+
+beforeEach(() => mockReplace.mockClear());
 
 describe('gate', () => {
   it('no session shows sign-in', async () => {
@@ -118,5 +131,66 @@ describe('gate', () => {
 
     await waitFor(() => expect(screen.getByTestId(screenTestIds.signIn)).toBeOnTheScreen());
     expect(session.get()).toBeNull();
+  });
+
+  it('a 401 goes to sign-in with the signed-out notice and leaves the upload queue alone', async () => {
+    const session = createFakeSessionStore(sessionWith(me('approved')));
+    const repo = createFakeRecordingsRepo();
+    await repo.add({
+      sourceKind: 'file',
+      sourceName: 'Phone',
+      externalId: 'x1',
+      title: 'Queued note',
+      recordedAt: '2026-12-05T01:00:00Z',
+      durationMs: 1000,
+      audioUri: 'file:///a.m4a',
+      mimeType: 'audio/mp4',
+    });
+    await mount(session, signedOut, [], repo);
+
+    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/sign-in?notice=signed_out'));
+    expect(signedOutHref).toBe('/sign-in?notice=signed_out');
+    expect(session.get()).toBeNull();
+    expect((await repo.list()).map((r) => r.title)).toEqual(['Queued note']);
+  });
+
+  it('a 401 found by another screen (home list, shared recording) leads to the notice too', async () => {
+    const session = createFakeSessionStore(sessionWith(me('approved')));
+    await mount(session, me('approved'));
+    expect(mockReplace).not.toHaveBeenCalled();
+
+    // What RecordingsScreen and SharedRecordingScreen do after a 401: re-check me with the same helper.
+    await act(async () => {
+      await refreshMe(session, async () => signedOut);
+    });
+
+    expect(mockReplace).toHaveBeenCalledWith(signedOutHref);
+    expect(session.get()).toBeNull();
+  });
+
+  it('a remounted gate navigates once, not once per mount', async () => {
+    const session = createFakeSessionStore(sessionWith(me('approved')));
+    const first = await mount(session, me('approved'));
+    await first.unmount();
+    await mount(session, me('approved'));
+    mockReplace.mockClear();
+
+    await act(async () => {
+      await refreshMe(session, async () => signedOut);
+    });
+
+    expect(mockReplace).toHaveBeenCalledTimes(1);
+  });
+
+  it('signing out on the phone does not show the notice', async () => {
+    const session = createFakeSessionStore(sessionWith(me('approved')));
+    await mount(session, me('approved'));
+
+    await act(async () => {
+      await session.clear();
+    });
+
+    expect(screen.getByTestId(screenTestIds.signIn)).toBeOnTheScreen();
+    expect(mockReplace).not.toHaveBeenCalled();
   });
 });

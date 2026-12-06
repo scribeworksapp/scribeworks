@@ -4,6 +4,8 @@ import {
   type CreateRecordingRequest,
   type Me,
   type RecordingsApi,
+  type ServerRecordingPage,
+  type SharedRecordingsPage,
 } from '../core/upload/RecordingsApi';
 
 export interface FileUploadResult {
@@ -112,6 +114,19 @@ export function createHttpRecordingsApi(session: SessionStore, ports: HttpPorts)
     async me() {
       const { body } = await send('/api/me');
       return JSON.parse(body) as Me;
+    },
+    async listShared() {
+      const { body } = await send('/api/recordings?owner=others');
+      return JSON.parse(body) as SharedRecordingsPage;
+    },
+    async getRecording(id) {
+      const { body } = await send(`/api/recordings/${encodeURIComponent(id)}`);
+      return JSON.parse(body) as ServerRecordingPage;
+    },
+    // The stream, never the download (D7): the player sends the bearer itself.
+    audioSource(id) {
+      const { base, auth } = current();
+      return { uri: `${base}/api/recordings/${encodeURIComponent(id)}/audio`, headers: auth };
     },
   };
 }

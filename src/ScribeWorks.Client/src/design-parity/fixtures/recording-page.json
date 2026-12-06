@@ -164,5 +164,10 @@
     "shortLabel": null,
     "rows": [],
     "timeline": []
-  }
+  },
+  "access": "owner",
+  "ownerName": "Joel",
+  "sharingLabel": "Private",
+  "sharedLabel": null,
+  "canDownloadAudio": true
 }

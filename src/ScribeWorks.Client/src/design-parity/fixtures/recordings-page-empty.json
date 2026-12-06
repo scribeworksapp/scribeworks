@@ -3,5 +3,11 @@
   "sources": [],
   "total": 0,
   "totalDurationMs": 0,
-  "isEmpty": true
+  "isEmpty": true,
+  "owner": "mine",
+  "counts": {
+    "mine": 0,
+    "sharedWithMe": 0,
+    "all": 0
+  }
 }

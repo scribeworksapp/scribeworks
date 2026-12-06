@@ -1,15 +1,22 @@
 import type { RecordingPage } from '../../api/recordingsTypes';
 
+// The owner sees where it came from (phone, upload); a viewer sees who owns it and not the owner's phone (W12).
 export function DetailsPanel({ recording }: { recording: RecordingPage }) {
+  const owner = recording.access === 'owner';
   const rows: [string, string][] = [
+    ...(owner ? [] : [['Owner', recording.ownerName] as [string, string]]),
     ['Source', recording.sourceLabel],
     ['Recorded', recording.recordedLabel],
-    ...(recording.copiedLabel ? [['Copied', recording.copiedLabel] as [string, string]] : []),
+    ...(owner && recording.copiedLabel
+      ? [['Copied', recording.copiedLabel] as [string, string]]
+      : []),
     ...(recording.transcribedLabel
       ? [['Transcribed', recording.transcribedLabel] as [string, string]]
       : []),
-    ['Uploaded', recording.uploadedLabel],
-    ['Phone', recording.phoneName ?? '—'],
+    ...(owner && recording.uploadedLabel
+      ? [['Uploaded', recording.uploadedLabel] as [string, string]]
+      : []),
+    ...(owner && recording.phoneName ? [['Phone', recording.phoneName] as [string, string]] : []),
     ['Model', recording.engine],
     ...(recording.speakers.foundLabel
       ? [['Speakers', recording.speakers.foundLabel] as [string, string]]
@@ -17,7 +24,7 @@ export function DetailsPanel({ recording }: { recording: RecordingPage }) {
     ...(recording.speakers.engineLabel
       ? [['Diarization', recording.speakers.engineLabel] as [string, string]]
       : []),
-    ['Audio', recording.audioLabel ?? 'Kept on the phone'],
+    ...(owner ? [['Audio', recording.audioLabel ?? 'Kept on the phone'] as [string, string]] : []),
   ];
   return (
     <section aria-label="Details" className="panel p-4">

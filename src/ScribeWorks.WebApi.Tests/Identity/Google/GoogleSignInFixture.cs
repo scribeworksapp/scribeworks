@@ -74,6 +74,31 @@ public abstract class GoogleSignInFixture : ApiTestFixture
         return await browser.GetAsync($"{GoogleSignInSetup.CALLBACK_PATH}?code=test-code&state={Uri.EscapeDataString(query["state"].ToString())}");
     }
 
+    // The whole trip started from an invite link: GET /api/auth/google?returnTo=%2F&invite=<rawInvite>, Google vouches for this
+    // verified email, and the browser returns to the callback. Returns the callback's response.
+    protected async Task<HttpResponseMessage> SignInWithInviteAsync(HttpClient browser, string subject, string email, string rawInvite, string? name = "Invited Person")
+    {
+        var query = await StartWithInviteAsync(browser, rawInvite);
+        Provider.NextIdToken = Provider.Mint(CLIENT_ID, Clock.GetUtcNow(), subject, email, name, true, query["nonce"].ToString());
+        return await browser.GetAsync($"{GoogleSignInSetup.CALLBACK_PATH}?code=test-code&state={Uri.EscapeDataString(query["state"].ToString())}");
+    }
+
+    // GET /api/auth/google?returnTo=%2F&invite=<rawInvite>, which must send the browser to Google. Returns that redirect's query.
+    protected static async Task<Dictionary<string, StringValues>> StartWithInviteAsync(HttpClient browser, string rawInvite)
+    {
+        using var start = await browser.GetAsync($"/api/auth/google?returnTo=%2F&invite={rawInvite}");
+        start.StatusCode.ShouldBe(HttpStatusCode.Found);
+        return QueryHelpers.ParseQuery(start.Headers.Location!.Query);
+    }
+
+    // Accepts the invite behind this link as the person with this email, the way a person does.
+    protected async Task AcceptInviteAsync(System.Text.Json.Nodes.JsonNode link)
+    {
+        using var browser = Browser();
+        using var response = await SignInWithInviteAsync(browser, "sub-" + link["email"]!.GetValue<string>(), link["email"]!.GetValue<string>(), ScribeWorks.WebApi.Tests.Auth.InviteHelpers.TokenOf(link));
+        response.Headers.Location!.OriginalString.ShouldBe("/");
+    }
+
     protected static async Task<JsonElement> MeAsync(HttpClient browser)
     {
         using var me = await browser.GetAsync("/api/me");

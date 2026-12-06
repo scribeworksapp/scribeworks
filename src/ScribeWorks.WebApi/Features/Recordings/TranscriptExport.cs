@@ -7,11 +7,10 @@ using ScribeWorks.WebApi.Data;
 using ScribeWorks.WebApi.Features.Recordings.Data;
 using ScribeWorks.WebApi.Features.Speakers.Data;
 using ScribeWorks.WebApi.Infrastructure;
-using ScribeWorks.WebApi.Infrastructure.Identity;
 
 namespace ScribeWorks.WebApi.Features.Recordings;
 
-// Renders the caller's transcript as txt, md, srt or vtt. A recording that is not the caller's or is deleted is a 404, an
+// Renders a transcript the caller may read (owner or viewer) as txt, md, srt or vtt. A recording the caller may not read, or a deleted one, is a 404, an
 // unknown format a 400.
 public interface ITranscriptExport
 {
@@ -19,7 +18,7 @@ public interface ITranscriptExport
 }
 
 [RegisterPerRequest(For = typeof(ITranscriptExport))]
-public partial class TranscriptExport(AppDbContext db, ICurrentUser currentUser) : ITranscriptExport
+public partial class TranscriptExport(AppDbContext db, IRecordingAccess access) : ITranscriptExport
 {
     public async Task<TranscriptFile> ExportAsync(Guid id, string? format)
     {
@@ -29,9 +28,7 @@ public partial class TranscriptExport(AppDbContext db, ICurrentUser currentUser)
             throw new BadRequestException("Format must be one of txt, md, srt, vtt.");
         }
 
-        var userId = currentUser.Id ?? throw new InvalidOperationException("A recording is always reached by a signed-in person.");
-        var recording = await db.Recordings.AsNoTracking().SingleOrDefaultAsync(r => r.Id == id && r.UserId == userId && r.DeletedAt == null)
-            ?? throw new NotFoundException("Recording not found.");
+        var recording = (await access.ForReadAsync(id)).Recording;
         var segments = await db.RecordingSegments.AsNoTracking().Where(s => s.RecordingId == id).OrderBy(s => s.StartMs).ThenBy(s => s.Index).ToListAsync();
         var speakers = await db.Speakers.AsNoTracking().Where(s => s.RecordingId == id).ToDictionaryAsync(s => s.Id);
         var lines = segments.Select(s => ToLine(s, speakers)).ToList();

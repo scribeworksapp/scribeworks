@@ -34,6 +34,11 @@ const pageKeys: (keyof RecordingPage)[] = [
   'audioLabel',
   'segments',
   'speakers',
+  'access',
+  'ownerName',
+  'sharingLabel',
+  'sharedLabel',
+  'canDownloadAudio',
 ];
 const segmentKeys = ['index', 'startMs', 'endMs', 'timeLabel', 'text', 'speakerId'];
 const speakersKeys = [
@@ -133,13 +138,14 @@ describe('speakers api against the golden request files', () => {
 describe('recording-page golden files against the RecordingPage type', () => {
   const files = [
     'recordings/recording-page.json',
+    'recordings/recording-page-viewer.json',
     ...readdirSync(join(contracts, 'speakers'))
       .filter((f) => f.startsWith('recording-page-'))
       .map((f) => `speakers/${f}`),
   ];
 
   it('has every golden file this test is meant to cover', () => {
-    expect(files.length).toBe(7);
+    expect(files.length).toBe(8);
   });
 
   it.each(files)('%s has exactly the keys of the type', (file) => {

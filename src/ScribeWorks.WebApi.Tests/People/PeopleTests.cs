@@ -21,13 +21,13 @@ public class PeopleTests : ApiTestFixture
         var body = (await Client.GetFromJsonAsync<JsonNode>(PEOPLE))!;
 
         ContractShape.AssertMatches(body, "identity/people.json");
-        var states = body["rows"]!.AsArray().Select(r => r!["state"]!.GetValue<string>()).ToList();
-        states.ShouldBe(states.OrderBy(s => Array.IndexOf(["pending", "approved", "rejected"], s)).ToList());
-        states.ShouldContain("pending");
-        states.ShouldContain("rejected");
-        var pending = body["rows"]!.AsArray().Single(r => r!["email"]!.GetValue<string>() == "listed-pending@example.test")!;
+        var statuses = body["people"]!.AsArray().Select(r => r!["status"]!.GetValue<string>()).ToList();
+        statuses.ShouldBe(statuses.OrderBy(s => Array.IndexOf(["waiting", "active", "disabled"], s)).ToList());
+        statuses.ShouldContain("waiting");
+        statuses.ShouldContain("disabled");
+        var pending = body["people"]!.AsArray().Single(r => r!["email"]!.GetValue<string>() == "listed-pending@example.test")!;
         pending["joinedLabel"]!.GetValue<string>().ShouldBe("2 Jan 2026");
-        pending["isAdmin"]!.GetValue<bool>().ShouldBeFalse();
+        pending["role"]!.GetValue<string>().ShouldBe("member");
     }
 
     [Test]
@@ -56,7 +56,7 @@ public class PeopleTests : ApiTestFixture
         var response = await Client.PostAsync($"{PEOPLE}/{id}/approve", null);
 
         response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
-        (await StateOfAsync("to-approve-people@example.test")).ShouldBe("approved");
+        (await StatusOfAsync("to-approve-people@example.test")).ShouldBe("active");
     }
 
     [Test]
@@ -76,7 +76,7 @@ public class PeopleTests : ApiTestFixture
         var response = await Client.PostAsync($"{PEOPLE}/{id}/reject", null);
 
         response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
-        (await StateOfAsync("to-reject-people@example.test")).ShouldBe("rejected");
+        (await StatusOfAsync("to-reject-people@example.test")).ShouldBe("disabled");
     }
 
     [Test]
@@ -87,16 +87,70 @@ public class PeopleTests : ApiTestFixture
         var response = await Client.PostAsync($"{PEOPLE}/{id}/reject", null);
 
         response.StatusCode.ShouldBe(HttpStatusCode.Conflict);
-        (await StateOfAsync(ADMIN_EMAIL)).ShouldBe("approved");
+        (await StatusOfAsync(ADMIN_EMAIL)).ShouldBe("active");
+    }
+
+    [Test]
+    public async Task Role_WhenAdminMakesMemberAdmin_ShouldReturn204AndListAsAdmin()
+    {
+        await TestUsers.ApprovedAsync("to-promote-people@example.test");
+        var id = await IdOfAsync("to-promote-people@example.test");
+
+        var response = await Client.PutAsJsonAsync($"{PEOPLE}/{id}/role", new { role = "admin" });
+
+        response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        (await RowOfAsync("to-promote-people@example.test"))["role"]!.GetValue<string>().ShouldBe("admin");
+    }
+
+    [Test]
+    public async Task Role_WhenBadRole_ShouldReturn400()
+    {
+        var id = await IdOfAsync(ADMIN_EMAIL);
+
+        var response = await Client.PutAsJsonAsync($"{PEOPLE}/{id}/role", new { role = "owner" });
+
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        (await response.Content.ReadFromJsonAsync<JsonNode>())!["error"]!.GetValue<string>().ShouldBe("bad_role");
+    }
+
+    [Test]
+    public async Task Role_WhenUnknownId_ShouldReturn404()
+    {
+        var response = await Client.PutAsJsonAsync($"{PEOPLE}/{Guid.NewGuid()}/role", new { role = "member" });
+
+        response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
+    }
+
+    [Test]
+    public async Task Role_WhenNotAdmin_ShouldReturn403()
+    {
+        using var member = ClientFor(await TestUsers.ApprovedAsync("member-role@example.test"));
+        var id = await IdOfAsync(ADMIN_EMAIL);
+
+        var response = await member.PutAsJsonAsync($"{PEOPLE}/{id}/role", new { role = "member" });
+
+        response.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+    }
+
+    [Test]
+    public async Task People_ShouldMarkTheCallerIsYou()
+    {
+        await TestUsers.ApprovedAsync("someone-else-people@example.test");
+
+        var body = (await Client.GetFromJsonAsync<JsonNode>(PEOPLE))!;
+
+        var mine = body["people"]!.AsArray().Where(r => r!["isYou"]!.GetValue<bool>()).ToList();
+        mine.Count.ShouldBe(1);
+        mine[0]!["email"]!.GetValue<string>().ShouldBe(ADMIN_EMAIL);
     }
 
     private async Task<string> IdOfAsync(string email) => (await RowOfAsync(email))["id"]!.GetValue<string>();
 
-    private async Task<string> StateOfAsync(string email) => (await RowOfAsync(email))["state"]!.GetValue<string>();
+    private async Task<string> StatusOfAsync(string email) => (await RowOfAsync(email))["status"]!.GetValue<string>();
 
     private async Task<JsonNode> RowOfAsync(string email)
     {
         var body = (await Client.GetFromJsonAsync<JsonNode>(PEOPLE))!;
-        return body["rows"]!.AsArray().Single(r => r!["email"]!.GetValue<string>() == email)!;
+        return body["people"]!.AsArray().Single(r => r!["email"]!.GetValue<string>() == email)!;
     }
 }

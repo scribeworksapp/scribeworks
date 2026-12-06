@@ -14,6 +14,7 @@ public sealed class RecordingConfiguration : IEntityTypeConfiguration<Recording>
         recording.HasOne<User>().WithMany().HasForeignKey(r => r.UserId).OnDelete(DeleteBehavior.Restrict);
         recording.HasIndex(r => new { r.UserId, r.SourceKind, r.ExternalId }).IsUnique();
         recording.Property(r => r.SourceKind).HasConversion<string>();
+        recording.Property(r => r.LinkScope).HasConversion<string>().HasDefaultValue(LinkScope.People);
         recording.Property(r => r.SpeakersState).HasConversion<string>().HasDefaultValue(SpeakersState.None);
         recording.Property(r => r.Title).HasMaxLength(Recording.TITLE_MAX);
         recording.Property(r => r.ExternalId).HasMaxLength(Recording.EXTERNAL_ID_MAX);

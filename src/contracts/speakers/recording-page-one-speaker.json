@@ -156,5 +156,10 @@
         "endMs": 930000
       }
     ]
-  }
+  },
+  "access": "owner",
+  "ownerName": "Joel",
+  "sharingLabel": "Private",
+  "sharedLabel": null,
+  "canDownloadAudio": true
 }
