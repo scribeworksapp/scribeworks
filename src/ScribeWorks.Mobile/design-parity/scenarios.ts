@@ -29,6 +29,8 @@ import { PlaudDeviceScreen } from '../src/screens/plaud/PlaudDeviceScreen';
 import { RecordingScreen } from '../src/screens/recording/RecordingScreen';
 import { RecordScreen } from '../src/screens/record/RecordScreen';
 import { RecordingsScreen } from '../src/screens/home/RecordingsScreen';
+import { WriteAsSheet } from '../src/screens/recording/cleanup/WriteAsSheet';
+import { VocabularyScreen } from '../src/screens/settings/VocabularyScreen';
 import { SettingsScreen } from '../src/screens/settings/SettingsScreen';
 import { SharedScreen } from '../src/screens/shared/SharedScreen';
 import { SignInScreen } from '../src/screens/signIn/SignInScreen';
@@ -492,5 +494,21 @@ export const scenarios: Record<(typeof screenNames)[number], Scenario> = {
       createElement(RecordingScreen, { now: () => new Date(`${mockupsDay}T10:48:00+07:00`) }),
     seed: seedKeepOut,
     after: openMenu,
+  },
+  'p10-settings-cleanup': { Screen: SettingsScreen, seed: seedSignedIn },
+  'p11-vocabulary': { Screen: VocabularyScreen, seed: seedSignedIn },
+  'p12-recording-clean-raw': {
+    Screen: () =>
+      createElement(RecordingScreen, { now: () => new Date(`${mockupsDay}T10:48:00+07:00`) }),
+    seed: seedRecording,
+  },
+  'p13-write-as': {
+    Screen: () =>
+      createElement(WriteAsSheet, {
+        line: { index: 0, startMs: 684000, text: transcript[0][1] },
+        serverId: 'server-1',
+        onClose: () => undefined,
+      }),
+    seed: seedSignedIn,
   },
 };
