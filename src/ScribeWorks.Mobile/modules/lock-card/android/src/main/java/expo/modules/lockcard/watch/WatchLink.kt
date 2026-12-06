@@ -10,7 +10,6 @@ interface WatchStatePublisher {
 
 /** Publishes nothing. */
 object NoopWatchStatePublisher : WatchStatePublisher {
-  // TODO: the Data Layer publisher replaces this.
   override fun publish(context: Context, state: WatchState) = Unit
 }
 
@@ -40,7 +39,7 @@ class WatchStateSender(
 
 /** The phone's side of the watch protocol (C3). */
 object WatchLink {
-  @Volatile var publisher: WatchStatePublisher = NoopWatchStatePublisher
+  @Volatile var publisher: WatchStatePublisher = DataLayerStatePublisher()
   val gate = CommandGate()
 
   @Volatile private var appContext: Context? = null
