@@ -82,7 +82,14 @@ describe('shared recording', () => {
           ...page,
           segments: [
             ...page.segments,
-            { startMs: 12_500, timeLabel: '00:00:12', text: 'Second line' },
+            {
+              index: 1,
+              startMs: 12_500,
+              endMs: 15_000,
+              timeLabel: '00:00:12',
+              text: 'Second line',
+              speakerId: null,
+            },
           ],
         };
       },

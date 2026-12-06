@@ -1,5 +1,6 @@
 import type { SourceKind } from '../sources/types';
 import type { Segment } from '../recordings/types';
+import type { SpeakerSegment, SpeakersView } from '../speakers/SpeakersApi';
 
 // C1 request body. Dates are ISO 8601 with an offset.
 export interface CreateRecordingRequest {
@@ -61,11 +62,7 @@ export interface SharedRecordingsPage {
   counts: { mine: number; sharedWithMe: number; all: number };
 }
 
-export interface ServerSegment {
-  startMs: number;
-  timeLabel: string;
-  text: string;
-}
+export type ServerSegment = SpeakerSegment;
 
 // GET /api/recordings/{id}. A viewer's page has null uploadedLabel and phoneName.
 export interface ServerRecordingPage {
@@ -78,6 +75,7 @@ export interface ServerRecordingPage {
   copiedLabel: string | null;
   transcribedLabel: string | null;
   lengthLabel: string;
+  durationMs: number;
   words: number;
   phoneName: string | null;
   engine: string;
@@ -85,6 +83,7 @@ export interface ServerRecordingPage {
   audioUrl: string | null;
   audioLabel: string | null;
   segments: ServerSegment[];
+  speakers: SpeakersView;
   access: 'owner' | 'viewer';
   ownerName: string;
   sharingLabel: string | null;
