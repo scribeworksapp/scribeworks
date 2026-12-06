@@ -32,6 +32,9 @@ The concept is called Rubric. Medieval scribes painted headings and the first ca
 | `png/apple-touch-icon-180.png`, `png/icon-192.png`, `png/icon-512.png` | Web app `<link rel="apple-touch-icon">` and a web manifest |
 | `png/favicon-32.png`, `png/favicon-16.png` | Fallback favicons where SVG is not supported |
 | `png/lockup-*-104h.png` | The lockups as 2× PNGs (52 px tall on screen) for places that won't take SVG |
+| `png/app-icon-{48,64,96,120,128,256,500}.png` | The app icon at standard sizes for other sites: 120 for the Google OAuth consent screen, 500 for GitHub, Slack and other avatars, the rest for integrations and extension stores |
+| `png/favicon.ico` | 16, 32 and 48 px in one file, for anything that asks for `/favicon.ico` |
+| `png/social-card-1200x630.png`, `png/social-card-dark-1200x630.png` | Link previews (`og:image`, X, Slack, LinkedIn): the lockup centred on `ground` |
 | `tokens.json` | The source of truth for colour, with light and dark values for every token |
 | `tokens.css` | Generated from `tokens.json`: a Tailwind v4 `@theme` block (light) and a `prefers-color-scheme: dark` override |
 | `overview.png` | The picture above |

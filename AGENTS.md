@@ -34,7 +34,7 @@ In the ShipLean project **SCR** (ScribeWorks). Each Feature has an SCR key, and 
 | `store/` | Release scripts Mobile release runs (`app_version.py`, `save_builds.py`) and their tests |
 | `design/brand/` | Brand kit (SCR-13): logo, app icon, favicon, Rubric palette tokens for light and dark, and the rules for using them. Start here for any colour, icon or logo |
 | `design/scr-2-v1/` | SCR-2 v1 mockups: every phone and web screen (HTML + light/dark PNGs) and decisions D6 to D16. The reference for building v1 |
-| `design/scr-<key>-<name>/` | Mockups for each later Feature (SCR-3 summaries, 4 clean-up, 5 speakers, 6 LLM choice, 7 MCP, 8+10 sign-in and sharing, 9 webhooks, 11+12 websites, 560 the lock-screen card with SCR-556): HTML, light/dark PNGs and a README with that Feature's decisions. `design/shoot-mockups.mjs` regenerates the PNGs |
+| `design/scr-<key>-<name>/` | Mockups for each later Feature (SCR-3 summaries, 4 clean-up, 5 speakers, 6 LLM choice, 7 MCP, 8+10 sign-in and sharing, 9 webhooks, 11+12 websites, 558 lock-screen start, 560 the lock-screen card with SCR-556): HTML, light/dark PNGs and a README with that Feature's decisions. `design/shoot-mockups.mjs` regenerates the PNGs |
 | `docs/mobile-release.md` | How a build reaches TestFlight and Play, and the one-time Expo, Apple and Play setup |
 | `docs/live-updates.md` | Live updates: what updates, transports, reverse proxy, `SCRIBEWORKS_PUBLIC_URL` and the origin check, Redis and sticky sessions |
 | `docs/webhooks.md` | Webhooks: personal and server webhooks, events, what a delivery looks like, checking the signature, retries, the delivery log, Zapier and n8n recipes, admin settings |
