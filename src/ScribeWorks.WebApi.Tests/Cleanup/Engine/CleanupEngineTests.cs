@@ -92,6 +92,7 @@ public class CleanupEngineTests
         output.Segments[0].KeptRaw.ShouldBeFalse();
         output.Segments[1].KeptRaw.ShouldBeTrue();
         output.Segments[2].KeptRaw.ShouldBeFalse();
+        output.KeptRawCount.ShouldBe(0);
         progress.Reports[^1].ShouldBe(new CleanupProgress(3, 3));
         model.Calls.Count.ShouldBe(1 + 3 + 1);
     }

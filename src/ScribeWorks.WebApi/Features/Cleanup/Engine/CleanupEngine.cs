@@ -39,7 +39,8 @@ public sealed class CleanupEngine(ILlmClient client) : ICleanupEngine
                 removed += result.Removed;
                 rewrites += result.Rewrites;
                 fixes += result.Segment.Fixes.Count;
-                keptRaw += result.Segment.KeptRaw ? 1 : 0;
+                // A failed part's segments show raw too, but KeptRawCount is the meaning guard's count (S14), so only parts that got a reply add to it.
+                keptRaw += replies != null && result.Segment.KeptRaw ? 1 : 0;
             }
             progress.Report(new CleanupProgress(part.PartIndex + 1, parts.Count));
         }
