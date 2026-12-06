@@ -1,0 +1,1141 @@
+<!doctype html>
+<html lang="en" data-lavish-annotate="on">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ScribeWorks · SCR-558 start a recording without unlocking mockups</title>
+<style>
+*, *::before, *::after { box-sizing: border-box; }
+:where(.grid, .row, .phones, .webs, .qs, .flex) > * { min-width: 0; }
+:where(p, h1, h2, h3, li, td, th, label) { overflow-wrap: anywhere; }
+
+/* ---------- review chrome (neutral, not the product) ---------- */
+html { background: #f3f3f1; }
+body { margin: 0; font: 14px/1.5 Inter, system-ui, sans-serif; color: #1c1c1a; }
+main { max-width: 1440px; margin: 0 auto; padding: 28px 24px 120px; display: grid; gap: 44px; }
+h1 { margin: 0; font-size: 26px; font-weight: 700; letter-spacing: -0.01em; }
+h2 { margin: 0 0 4px; font-size: 19px; font-weight: 650; }
+h3 { margin: 0; font-size: 15px; font-weight: 650; }
+p { margin: 0; }
+.muted { color: #5f5f5a; } .sm { font-size: 12.5px; }
+code { font: 12px ui-monospace, SFMono-Regular, monospace; background: #e7e7e3; padding: 1px 5px; border-radius: 4px; }
+.card { background: #fff; border: 1px solid #e0e0db; border-radius: 12px; padding: 18px; }
+.lead { display: grid; gap: 10px; max-width: 900px; }
+.lead ul { margin: 0; padding-left: 18px; display: grid; gap: 3px; }
+.controls { position: sticky; top: 0; z-index: 20; background: rgba(243,243,241,.94); backdrop-filter: blur(6px); border-bottom: 1px solid #e0e0db; margin: 0 -24px; padding: 10px 24px; display: flex; gap: 18px; flex-wrap: wrap; align-items: center; }
+.seg { display: inline-flex; border: 1px solid #d4d4ce; border-radius: 9px; overflow: hidden; background: #fff; }
+.seg label { display: inline-flex; align-items: center; gap: 6px; padding: 6px 11px; font-size: 13px; cursor: pointer; border-right: 1px solid #e6e6e1; }
+.seg label:last-child { border-right: 0; }
+.seg input { position: absolute; opacity: 0; pointer-events: none; }
+.seg label:has(input:checked) { background: #1c1c1a; color: #fff; }
+.ctl { display: flex; gap: 8px; align-items: center; }
+.ctl > span { font-size: 12px; color: #5f5f5a; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
+.jump { display: flex; gap: 12px; font-size: 13px; flex-wrap: wrap; }
+.jump a { color: #3a3a36; text-decoration: none; border-bottom: 1px dotted #9a9a94; }
+.sec-hd { display: grid; gap: 4px; margin-bottom: 16px; max-width: 900px; }
+.qref { display: inline-block; font: 600 11px Inter, sans-serif; background: #1c1c1a; color: #fff; border-radius: 999px; padding: 1px 7px; margin-left: 4px; vertical-align: 1px; text-decoration: none; }
+.cap { display: grid; gap: 3px; max-width: 360px; }
+.cap h3 { font-size: 14px; }
+.cap p { font-size: 12.5px; color: #5f5f5a; }
+
+/* ---------- product tokens (design/brand/tokens.css, SCR-13) ---------- */
+.app {
+  --ground: #faf7f2; --panel: #ffffff; --edge: #e8e1d6; --edge-strong: #d6ccbe;
+  --ink: #1d1a17; --ink-dim: #2f2a26; --ink-muted: #6b635a; --ink-faint: #756d64;
+  --signal: #c8401e; --signal-ink: #ffffff; --signal-text: #b23517; --signal-soft: #fbe7df;
+  --danger: #a3123a; --danger-soft: #fbe4ea; --ok: #18794e; --ok-soft: #e3f4ea;
+  --info: #2f5d8a; --info-soft: #e4edf6; --wait: #8a6100; --wait-soft: #f8efd6;
+  font: 14px/1.45 ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  background: var(--ground); color: var(--ink-dim);
+}
+body.dark .app {
+  --ground: #151210; --panel: #1e1a17; --edge: #2f2925; --edge-strong: #3d3530;
+  --ink: #f3eee7; --ink-dim: #e2dbd2; --ink-muted: #a89f95; --ink-faint: #968d83;
+  --signal: #f0643f; --signal-ink: #1a0d08; --signal-text: #f47a58; --signal-soft: #3a211a;
+  --danger: #ff7a98; --danger-soft: #3d1a24; --ok: #4cc38a; --ok-soft: #15302a;
+  --info: #8bb8e8; --info-soft: #1b2733; --wait: #e0b24f; --wait-soft: #2f2715;
+  color-scheme: dark;
+}
+.app .lt { display: inline; } .app .dk { display: none; }
+body.dark .app .lt { display: none; } body.dark .app .dk { display: inline; }
+.app .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-variant-numeric: tabular-nums; }
+.app .num { font-variant-numeric: tabular-nums; }
+.app svg.i { width: 18px; height: 18px; flex: none; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.app svg.i.s { width: 14px; height: 14px; }
+.app svg.i.l { width: 22px; height: 22px; }
+
+/* pills */
+.pill { display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; font-weight: 600; padding: 2px 8px; border-radius: 999px; white-space: nowrap; line-height: 1.5; }
+.p-ok { background: var(--ok-soft); color: var(--ok); }
+.p-run { background: var(--info-soft); color: var(--info); }
+.p-wait { background: var(--wait-soft); color: var(--wait); }
+.p-bad { background: var(--danger-soft); color: var(--danger); }
+.p-dev { background: transparent; color: var(--ink-muted); border: 1px solid var(--edge-strong); }
+.p-rec { background: var(--signal-soft); color: var(--signal-text); }
+.src { display: inline-flex; align-items: center; gap: 5px; color: var(--ink-muted); white-space: nowrap; }
+.bar { height: 4px; border-radius: 4px; background: var(--edge); overflow: hidden; }
+.bar > i { display: block; height: 100%; background: var(--info); border-radius: 4px; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; border-radius: 10px; padding: 9px 14px; font: 600 14px/1.2 inherit; font-family: inherit; border: 1px solid transparent; white-space: nowrap; }
+.btn-p { background: var(--signal); color: var(--signal-ink); }
+.btn-g { background: transparent; color: var(--ink-muted); border-color: var(--edge-strong); }
+.btn-d { background: transparent; color: var(--danger); border-color: var(--danger); }
+.btn-sm { padding: 5px 10px; font-size: 12.5px; border-radius: 8px; }
+.lnk { color: var(--signal-text); font-weight: 600; }
+.tog { width: 38px; height: 22px; border-radius: 999px; background: var(--edge-strong); position: relative; flex: none; }
+.tog::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: var(--panel); box-shadow: 0 1px 2px rgba(0,0,0,.25); }
+.tog.on { background: var(--ok); } .tog.on::after { left: 19px; }
+
+/* ---------- phone frame ---------- */
+.phones { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 30px 22px; }
+.ph-wrap { display: grid; gap: 10px; justify-items: center; align-content: start; }
+.ph-wrap .cap { justify-self: stretch; }
+.phone { width: 340px; height: 712px; border-radius: 38px; border: 9px solid #121212; background: #121212; box-shadow: 0 10px 30px rgba(0,0,0,.14); overflow: hidden; position: relative; }
+.phone .app { height: 100%; border-radius: 29px; overflow: hidden; display: flex; flex-direction: column; }
+.sb { height: 30px; flex: none; display: flex; justify-content: space-between; align-items: center; padding: 0 22px; font-size: 12px; font-weight: 600; color: var(--ink); }
+.sb b { width: 70px; height: 18px; border-radius: 10px; background: #121212; }
+.ab { flex: none; display: flex; align-items: center; gap: 10px; padding: 6px 16px 10px; }
+.ab h1 { font-size: 22px; font-weight: 700; color: var(--ink); margin: 0; flex: 1; letter-spacing: -0.01em; }
+.ab .ico { color: var(--ink-muted); display: inline-flex; padding: 4px; }
+.ab.back h1 { font-size: 17px; font-weight: 650; }
+.body { flex: 1; overflow: hidden; padding: 0 16px 12px; display: flex; flex-direction: column; gap: 10px; }
+.tb { flex: none; display: grid; grid-template-columns: repeat(3, 1fr); border-top: 1px solid var(--edge); background: var(--panel); padding: 7px 0 16px; }
+.tb span { display: grid; justify-items: center; gap: 2px; font-size: 10.5px; color: var(--ink-faint); font-weight: 600; }
+.tb span.on { color: var(--ink); }
+.chips { display: flex; gap: 6px; overflow: hidden; flex: none; }
+.chip { font-size: 12.5px; font-weight: 600; padding: 5px 11px; border-radius: 999px; border: 1px solid var(--edge-strong); color: var(--ink-muted); white-space: nowrap; display: inline-flex; gap: 5px; align-items: center; }
+.chip.on { background: var(--ink); color: var(--ground); border-color: var(--ink); }
+.chip i { font-style: normal; opacity: .7; font-weight: 500; }
+.dev { flex: none; background: var(--panel); border: 1px solid var(--edge); border-radius: 12px; padding: 10px 12px; display: grid; grid-template-columns: auto minmax(0,1fr) auto; gap: 4px 10px; align-items: center; }
+.dev .di { width: 34px; height: 34px; border-radius: 9px; background: var(--ground); border: 1px solid var(--edge); display: grid; place-items: center; color: var(--ink-muted); grid-row: span 2; }
+.dev b { color: var(--ink); font-size: 13.5px; }
+.dev .sm2 { font-size: 12px; color: var(--ink-muted); }
+.dev .bar { grid-column: 2 / 4; }
+.list { background: var(--panel); border: 1px solid var(--edge); border-radius: 12px; overflow: hidden; flex: none; }
+.row { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 3px 10px; padding: 9px 12px; border-top: 1px solid var(--edge); align-items: center; }
+.row:first-child { border-top: 0; }
+.row .t { color: var(--ink); font-weight: 600; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.row .m { font-size: 12px; color: var(--ink-muted); display: flex; gap: 6px; align-items: center; white-space: nowrap; overflow: hidden; }
+.row .m .dotsep::before { content: "·"; margin-right: 6px; }
+.row .bar { grid-column: 1 / 3; margin-top: 2px; }
+.row.sel { background: var(--signal-soft); }
+.fab { position: absolute; right: 18px; bottom: 78px; display: flex; gap: 10px; align-items: center; }
+.fab .rec { width: 62px; height: 62px; border-radius: 50%; background: var(--signal); color: var(--signal-ink); display: grid; place-items: center; box-shadow: 0 6px 16px rgba(200,64,30,.35); }
+.fab .rec span { width: 20px; height: 20px; border-radius: 50%; background: var(--signal-ink); }
+.fab .imp { height: 42px; border-radius: 21px; padding: 0 14px; background: var(--panel); border: 1px solid var(--edge-strong); color: var(--ink-dim); display: inline-flex; align-items: center; gap: 6px; font-weight: 600; font-size: 13px; box-shadow: 0 3px 10px rgba(0,0,0,.08); }
+.grp { font-size: 11.5px; font-weight: 700; color: var(--ink-faint); text-transform: uppercase; letter-spacing: .05em; margin: 4px 2px -4px; flex: none; }
+.set { background: var(--panel); border: 1px solid var(--edge); border-radius: 12px; overflow: hidden; flex: none; }
+.set > div { display: grid; grid-template-columns: auto minmax(0,1fr) auto; gap: 1px 12px; align-items: center; padding: 10px 12px; border-top: 1px solid var(--edge); }
+.set > div:first-child { border-top: 0; }
+.set .k { color: var(--ink); font-weight: 600; font-size: 14px; }
+.set .v { font-size: 12px; color: var(--ink-muted); grid-column: 2; }
+.set .ic { color: var(--ink-muted); grid-row: span 2; display: inline-flex; }
+.set .r { grid-row: span 2; grid-column: 3; color: var(--ink-faint); display: inline-flex; align-items: center; gap: 4px; font-size: 13px; }
+.set > div.noic { grid-template-columns: minmax(0,1fr) auto; }
+.set > div.noic .v { grid-column: 1; }
+.set > div.noic .r { grid-column: 2; }
+.set > div.off { opacity: .55; }
+.note { font-size: 12px; color: var(--ink-muted); padding: 0 2px; flex: none; }
+.warn { flex: none; border-radius: 12px; padding: 10px 12px; background: var(--danger-soft); color: var(--danger); font-size: 12.5px; display: grid; grid-template-columns: auto minmax(0,1fr); gap: 2px 8px; }
+.warn b { font-size: 13px; }
+.okbox { flex: none; border-radius: 12px; padding: 10px 12px; background: var(--ok-soft); color: var(--ok); font-size: 12.5px; display: grid; grid-template-columns: auto minmax(0,1fr); gap: 2px 8px; }
+.okbox b { font-size: 13px; }
+.steps { display: grid; gap: 0; flex: none; }
+.step { display: grid; grid-template-columns: 26px minmax(0,1fr); gap: 2px 10px; padding-bottom: 12px; position: relative; }
+.step .n { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 700; border: 1.5px solid var(--edge-strong); color: var(--ink-muted); background: var(--ground); position: relative; z-index: 1; }
+.step.done .n { background: var(--ok); border-color: var(--ok); color: var(--panel); }
+.step.cur .n { border-color: var(--ink); color: var(--ink); }
+.step::before { content: ""; position: absolute; left: 12px; top: 24px; bottom: 0; border-left: 1.5px solid var(--edge-strong); }
+.step:last-child::before { display: none; }
+.step .h { color: var(--ink); font-weight: 650; font-size: 14px; padding-top: 2px; }
+.step .d { grid-column: 2; font-size: 12.5px; color: var(--ink-muted); display: grid; gap: 8px; }
+.field { background: var(--panel); border: 1px solid var(--edge-strong); border-radius: 10px; padding: 10px 12px; color: var(--ink); font-size: 14px; display: flex; gap: 8px; align-items: center; }
+.field.ph { color: var(--ink-faint); }
+.label { font-size: 12px; font-weight: 600; color: var(--ink-muted); margin-bottom: -4px; }
+
+/* recording screen */
+.recbody { flex: 1; display: grid; grid-template-rows: auto auto 1fr auto auto; gap: 14px; padding: 6px 20px 22px; text-align: center; }
+.recstate { display: inline-flex; gap: 7px; align-items: center; justify-content: center; color: var(--signal-text); font-weight: 700; font-size: 13px; text-transform: uppercase; letter-spacing: .06em; }
+.recstate i { width: 10px; height: 10px; border-radius: 50%; background: var(--signal); animation: blink 1.2s infinite; }
+@keyframes blink { 50% { opacity: .25; } }
+.timer { font-size: 54px; font-weight: 300; color: var(--ink); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.wave { align-self: center; }
+.recctl { display: flex; justify-content: center; align-items: center; gap: 34px; }
+.recctl .stop { width: 76px; height: 76px; border-radius: 50%; background: var(--signal); display: grid; place-items: center; }
+.recctl .stop span { width: 26px; height: 26px; border-radius: 6px; background: var(--signal-ink); }
+.recctl .side { width: 52px; height: 52px; border-radius: 50%; border: 1px solid var(--edge-strong); display: grid; place-items: center; color: var(--ink-muted); }
+.recctl small { display: block; font-size: 11px; color: var(--ink-muted); margin-top: 4px; }
+
+/* phone detail */
+.player { flex: none; background: var(--panel); border: 1px solid var(--edge); border-radius: 12px; padding: 10px 12px; display: grid; grid-template-columns: auto minmax(0,1fr); gap: 4px 12px; align-items: center; }
+.player .pb { width: 38px; height: 38px; border-radius: 50%; background: var(--ink); color: var(--ground); display: grid; place-items: center; grid-row: span 2; }
+.scrub { height: 4px; border-radius: 4px; background: var(--edge); position: relative; }
+.scrub i { position: absolute; left: 0; top: 0; bottom: 0; width: 28%; background: var(--ink); border-radius: 4px; }
+.scrub b { position: absolute; left: 28%; top: 50%; width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 50%; background: var(--ink); }
+.ptime { display: flex; justify-content: space-between; font-size: 11.5px; color: var(--ink-muted); font-variant-numeric: tabular-nums; }
+.tx { flex: 1; overflow: hidden; display: grid; align-content: start; gap: 1px; }
+.seg-l { display: grid; grid-template-columns: 52px minmax(0,1fr); gap: 8px; padding: 6px 8px; border-radius: 8px; font-size: 14px; color: var(--ink-dim); }
+.seg-l .ts { font-size: 11.5px; color: var(--ink-faint); padding-top: 2px; font-family: ui-monospace, SFMono-Regular, monospace; }
+.seg-l.cur { background: var(--signal-soft); color: var(--ink); }
+.seg-l.cur .ts { color: var(--signal-text); font-weight: 600; }
+
+/* ---------- web frame ---------- */
+.webs { display: grid; gap: 34px; }
+.web-wrap { display: grid; gap: 10px; }
+.browser { border-radius: 12px; overflow: hidden; border: 1px solid #cfcfc9; box-shadow: 0 10px 30px rgba(0,0,0,.10); background: #e9e9e5; }
+.bchrome { display: flex; align-items: center; gap: 12px; padding: 8px 12px; background: #e9e9e5; border-bottom: 1px solid #d6d6d0; }
+.bchrome .dots { display: flex; gap: 6px; } .bchrome .dots i { width: 11px; height: 11px; border-radius: 50%; background: #c9c9c3; display: block; }
+.bchrome .url { flex: 1; max-width: 560px; background: #fff; border-radius: 7px; padding: 4px 12px; font-size: 12px; color: #5f5f5a; font-family: ui-monospace, monospace; }
+body.dark .browser, body.dark .bchrome { background: #2a2a28; border-color: #3a3a37; }
+body.dark .bchrome .url { background: #1b1b1a; color: #a8a8a2; }
+.browser .app { height: 760px; overflow: hidden; display: flex; flex-direction: column; }
+.browser .app.short { height: 600px; }
+.wh { flex: none; border-bottom: 1px solid var(--edge); background: var(--panel); }
+.wh .in { max-width: 1240px; margin: 0 auto; display: flex; align-items: center; gap: 26px; padding: 10px 24px; }
+.wh img { height: 24px; width: auto; }
+.wh nav { display: flex; gap: 4px; flex: 1; }
+.wh nav span { font-size: 13.5px; font-weight: 600; color: var(--ink-muted); padding: 6px 10px; border-radius: 8px; }
+.wh nav span.on { color: var(--ink); background: var(--ground); }
+.wh .who { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--ink-muted); }
+.av { width: 28px; height: 28px; border-radius: 50%; background: var(--signal-soft); color: var(--signal-text); display: grid; place-items: center; font-size: 12px; font-weight: 700; }
+.wm { flex: 1; overflow: hidden; }
+.wm .in { max-width: 1240px; margin: 0 auto; padding: 22px 24px; display: grid; gap: 14px; }
+.ptitle { display: flex; align-items: baseline; gap: 12px; }
+.ptitle h2 { font-size: 24px; font-weight: 700; color: var(--ink); margin: 0; letter-spacing: -0.01em; }
+.ptitle span { color: var(--ink-faint); font-size: 13px; }
+.toolbar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.search { display: flex; align-items: center; gap: 8px; background: var(--panel); border: 1px solid var(--edge-strong); border-radius: 9px; padding: 6px 10px; width: 300px; color: var(--ink-faint); font-size: 13.5px; }
+.wseg { display: inline-flex; border: 1px solid var(--edge-strong); border-radius: 9px; overflow: hidden; background: var(--panel); }
+.wseg span { font-size: 12.5px; font-weight: 600; padding: 6px 11px; color: var(--ink-muted); border-right: 1px solid var(--edge); display: inline-flex; gap: 6px; align-items: center; white-space: nowrap; }
+.wseg span:last-child { border-right: 0; }
+.wseg span.on { background: var(--ink); color: var(--ground); }
+.wseg span i { font-style: normal; opacity: .65; font-weight: 500; }
+.tbl { background: var(--panel); border: 1px solid var(--edge); border-radius: 10px; overflow: hidden; }
+.tbl table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.tbl th { text-align: left; font-size: 11.5px; font-weight: 600; color: var(--ink-faint); text-transform: uppercase; letter-spacing: .04em; padding: 8px 12px; border-bottom: 1px solid var(--edge); background: var(--ground); white-space: nowrap; }
+.tbl td { padding: 0 12px; height: 34px; border-top: 1px solid var(--edge); color: var(--ink-dim); white-space: nowrap; }
+.tbl tr:first-child td { border-top: 0; }
+.tbl td.tt { color: var(--ink); font-weight: 600; max-width: 420px; overflow: hidden; text-overflow: ellipsis; }
+.tbl td.tt.def { color: var(--ink-muted); font-weight: 500; font-style: italic; }
+.tbl td.r, .tbl th.r { text-align: right; }
+.tbl tr.hover td { background: var(--ground); }
+.tbl td .mono { font-size: 12.5px; }
+.tfoot { display: flex; justify-content: space-between; font-size: 12.5px; color: var(--ink-faint); }
+
+/* web recording page */
+.crumb { font-size: 13px; color: var(--ink-muted); display: flex; gap: 6px; align-items: center; }
+.crumb .lnk { font-weight: 600; }
+.rhead { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 6px 20px; align-items: start; }
+.rhead h2 { font-size: 24px; font-weight: 700; color: var(--ink); margin: 0; letter-spacing: -0.01em; display: flex; gap: 8px; align-items: center; }
+.rhead h2 svg { color: var(--ink-faint); }
+.rmeta { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; font-size: 13px; color: var(--ink-muted); }
+.ractions { display: flex; gap: 8px; grid-row: span 2; }
+.wplayer { position: relative; background: var(--panel); border: 1px solid var(--edge); border-radius: 12px; padding: 10px 14px; display: grid; grid-template-columns: auto auto minmax(0,1fr) auto auto; gap: 14px; align-items: center; }
+.wplayer .pb { width: 38px; height: 38px; border-radius: 50%; background: var(--ink); color: var(--ground); display: grid; place-items: center; }
+.wplayer .skip { color: var(--ink-muted); display: inline-flex; }
+.wplayer .tm { font-size: 12.5px; color: var(--ink-muted); font-variant-numeric: tabular-nums; font-family: ui-monospace, monospace; }
+.wplayer .spd { font-size: 12px; font-weight: 700; color: var(--ink-muted); border: 1px solid var(--edge-strong); border-radius: 6px; padding: 2px 7px; }
+.wform { display: block; width: 100%; height: 40px; }
+.rgrid { display: grid; grid-template-columns: minmax(0,1fr) 290px; gap: 18px; align-items: start; }
+.wtx { background: var(--panel); border: 1px solid var(--edge); border-radius: 12px; padding: 8px; display: grid; gap: 1px; }
+.wtx .tsrch { display: flex; justify-content: space-between; align-items: center; padding: 4px 8px 8px; border-bottom: 1px solid var(--edge); margin-bottom: 4px; font-size: 12.5px; color: var(--ink-faint); }
+.wtx .tsrch .search { width: 240px; padding: 4px 9px; font-size: 12.5px; }
+.wseg-l { display: grid; grid-template-columns: 76px minmax(0,1fr); gap: 10px; padding: 6px 10px; border-radius: 8px; font-size: 14.5px; line-height: 1.55; color: var(--ink-dim); cursor: pointer; }
+.wseg-l:hover { background: var(--ground); }
+.wseg-l .ts { font-size: 12px; color: var(--ink-faint); padding-top: 3px; font-family: ui-monospace, SFMono-Regular, monospace; }
+.wseg-l:hover .ts { color: var(--signal-text); text-decoration: underline; }
+.wseg-l.cur { background: var(--signal-soft); color: var(--ink); }
+.wseg-l.cur .ts { color: var(--signal-text); font-weight: 600; }
+.side { display: grid; gap: 12px; }
+.dl { background: var(--panel); border: 1px solid var(--edge); border-radius: 12px; padding: 12px 14px; display: grid; gap: 7px; }
+.dl h4 { margin: 0 0 2px; font-size: 11.5px; text-transform: uppercase; letter-spacing: .05em; color: var(--ink-faint); font-weight: 700; }
+.dl div { display: grid; grid-template-columns: 96px minmax(0,1fr); gap: 8px; font-size: 12.5px; }
+.dl div span:first-child { color: var(--ink-faint); }
+.dl div span:last-child { color: var(--ink-dim); }
+.dl .mono { font-size: 12px; }
+
+/* web sign-in / empty */
+.center { flex: 1; display: grid; place-items: center; padding: 24px; }
+.signin { width: 380px; background: var(--panel); border: 1px solid var(--edge); border-radius: 16px; padding: 30px 28px; display: grid; gap: 16px; justify-items: center; text-align: center; }
+.signin img.lock { height: 30px; width: auto; }
+.signin p { color: var(--ink-muted); font-size: 13.5px; }
+.signin .btn { width: 100%; padding: 11px 14px; }
+.gdot { width: 18px; height: 18px; border-radius: 50%; background: conic-gradient(#ea4335 0 25%, #fbbc05 0 50%, #34a853 0 75%, #4285f4 0); display: inline-block; }
+.empty { width: 640px; display: grid; grid-template-columns: minmax(0,1fr) 170px; gap: 26px; background: var(--panel); border: 1px solid var(--edge); border-radius: 16px; padding: 28px; }
+.empty h3 { color: var(--ink); font-size: 19px; margin: 0 0 6px; }
+.empty ol { margin: 10px 0 0; padding-left: 20px; display: grid; gap: 7px; color: var(--ink-dim); font-size: 13.5px; }
+.qr { width: 170px; height: 170px; border-radius: 10px; border: 1px solid var(--edge); background: #fff; padding: 10px; }
+.storebtns { display: flex; gap: 8px; margin-top: 14px; }
+
+/* web settings */
+.sgrid { display: grid; grid-template-columns: 200px minmax(0,1fr); gap: 24px; }
+.snav { display: grid; gap: 2px; align-content: start; }
+.snav span { font-size: 13.5px; font-weight: 600; color: var(--ink-muted); padding: 7px 10px; border-radius: 8px; }
+.snav span.on { color: var(--ink); background: var(--panel); border: 1px solid var(--edge); }
+.spanel { background: var(--panel); border: 1px solid var(--edge); border-radius: 12px; padding: 16px 18px; display: grid; gap: 10px; }
+.spanel h3 { color: var(--ink); font-size: 15px; margin: 0; }
+.spanel p { font-size: 13px; color: var(--ink-muted); }
+
+/* ---------- pipeline diagram + states ---------- */
+.diag { background: #fff; border: 1px solid #e0e0db; border-radius: 12px; padding: 18px; }
+.diag svg { width: 100%; height: auto; display: block; }
+body.dark .diag { background: #151210; border-color: #2f2925; }
+.states { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 10px; }
+.st { background: var(--panel); border: 1px solid var(--edge); border-radius: 10px; padding: 10px 12px; display: grid; gap: 4px; font-size: 12.5px; color: var(--ink-muted); }
+.stage { border-radius: 12px; padding: 16px; background: var(--ground); }
+
+/* ---------- questions ---------- */
+.qs { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 430px), 1fr)); gap: 14px; }
+.q { display: grid; gap: 10px; align-content: start; }
+.q .opt { display: grid; grid-template-columns: auto minmax(0,1fr); gap: 2px 9px; padding: 8px 10px; border: 1px solid #e3e3de; border-radius: 9px; cursor: pointer; font-size: 13.5px; }
+.q .opt:has(input:checked) { border-color: #1c1c1a; background: #f7f7f4; }
+.q .opt small { grid-column: 2; color: #5f5f5a; font-size: 12px; }
+.q .rec { font: 600 10.5px Inter, sans-serif; background: #e3f4ea; color: #18794e; padding: 1px 7px; border-radius: 999px; margin-left: 6px; }
+.q textarea { font: 13px Inter, sans-serif; border: 1px solid #d4d4ce; border-radius: 8px; padding: 7px 9px; min-height: 40px; resize: vertical; width: 100%; }
+.q button, .sendall button { justify-self: start; font: 600 13px Inter, sans-serif; border: 1px solid #1c1c1a; background: #1c1c1a; color: #fff; border-radius: 8px; padding: 7px 14px; cursor: pointer; }
+.q .queued { font-size: 12px; color: #18794e; font-weight: 600; }
+.q .ctxl { font-size: 12.5px; color: #5f5f5a; }
+.sendall { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+.sendall button.alt { background: #fff; color: #1c1c1a; }
+.dtab th { text-align: left; font-size: 11.5px; text-transform: uppercase; letter-spacing: .04em; color: #5f5f5a; padding: 9px 14px; background: #f7f7f4; border-bottom: 1px solid #e0e0db; }
+.dtab td { padding: 9px 14px; border-top: 1px solid #eeeeea; vertical-align: top; }
+
+/* ---------- SCR-9 additions (webhooks) ---------- */
+.snav .gh { font-size: 11px; font-weight: 700; color: var(--ink-faint); text-transform: uppercase; letter-spacing: .05em; padding: 12px 10px 3px; }
+.snav .gh:first-child { padding-top: 2px; }
+.ev { font: 11.5px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--ink-dim); background: var(--ground); border: 1px solid var(--edge); border-radius: 6px; padding: 0 6px; white-space: nowrap; }
+.evs { display: inline-flex; gap: 4px; align-items: center; }
+.evs i { font-style: normal; font-size: 12px; color: var(--ink-faint); }
+.tbl td .u { font: 12px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--ink-muted); }
+.tbl td.u { max-width: 190px; overflow: hidden; text-overflow: ellipsis; font: 12px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--ink-muted); }
+.tbl td .bad { color: var(--danger); font-weight: 600; }
+.tbl td .good { color: var(--ok); font-weight: 600; }
+.tbl tr.sel td { background: var(--signal-soft); }
+.tbl td .lnk, .tbl td .lnkm { font-size: 12.5px; }
+.lnkm { color: var(--ink-muted); font-weight: 600; text-decoration: underline; text-decoration-color: var(--edge-strong); text-underline-offset: 2px; }
+.scope { display: grid; grid-template-columns: auto minmax(0,1fr); gap: 2px 12px; align-items: start; border: 1.5px solid var(--ink); border-radius: 12px; padding: 11px 14px; color: var(--ink-dim); background: var(--panel); font-size: 13px; }
+.scope .si { width: 34px; height: 34px; border-radius: 9px; background: var(--ink); color: var(--ground); display: grid; place-items: center; grid-row: span 2; }
+.scope b { font-size: 15px; color: var(--ink); }
+.scope.me { border: 1px solid var(--edge-strong); }
+.scope.me .si { background: var(--ground); color: var(--ink-muted); border: 1px solid var(--edge); }
+.waitbox { flex: none; border-radius: 12px; padding: 10px 12px; background: var(--wait-soft); color: var(--wait); font-size: 12.5px; display: grid; grid-template-columns: auto minmax(0,1fr); gap: 2px 8px; }
+.waitbox b, .warn b { font-size: 13px; }
+.warn.act, .waitbox.act { grid-template-columns: auto minmax(0,1fr) auto; align-items: center; }
+.act .tx { display: grid; gap: 2px; }
+.act .acts { display: flex; gap: 8px; }
+.act > svg { align-self: start; margin-top: 2px; }
+.warn .acts .btn { color: var(--danger); border-color: var(--danger); background: var(--panel); }
+.infobox { border-radius: 10px; padding: 9px 12px; background: var(--info-soft); color: var(--info); font-size: 12.5px; display: grid; grid-template-columns: auto minmax(0,1fr); gap: 2px 8px; }
+.wlabel { font-size: 12.5px; font-weight: 650; color: var(--ink); }
+.whint { font-size: 12px; color: var(--ink-muted); }
+.wfield { background: var(--panel); border: 1px solid var(--edge-strong); border-radius: 9px; padding: 7px 10px; color: var(--ink); font-size: 13.5px; display: flex; gap: 8px; align-items: center; min-width: 0; overflow: hidden; white-space: nowrap; }
+.wfield.mono { font-size: 12.5px; }
+.fgrid { display: grid; grid-template-columns: minmax(0,1fr) 340px; gap: 18px; align-items: start; }
+.form { background: var(--panel); border: 1px solid var(--edge); border-radius: 12px; padding: 16px 18px; display: grid; gap: 16px; }
+.fs { display: grid; gap: 6px; }
+.fs .hd { display: flex; align-items: baseline; gap: 10px; }
+.fs .hd .wlabel { flex: 1; }
+.cbl { border: 1px solid var(--edge); border-radius: 10px; overflow: hidden; }
+.cbx { display: grid; grid-template-columns: 18px minmax(0,1fr) auto; gap: 1px 10px; padding: 7px 10px; border-top: 1px solid var(--edge); align-items: start; }
+.cbx:first-child { border-top: 0; }
+.cbx .box, .rad .dot { width: 16px; height: 16px; border: 1.5px solid var(--edge-strong); border-radius: 4px; margin-top: 2px; display: grid; place-items: center; background: var(--panel); color: var(--ground); }
+.cbx .box.on { background: var(--ink); border-color: var(--ink); }
+.cbx .box svg { width: 12px; height: 12px; stroke: currentColor; fill: none; stroke-width: 3; }
+.cbx .nm { font: 600 12.5px/1.6 ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--ink); }
+.cbx .d { grid-column: 2 / 4; font-size: 12.5px; color: var(--ink-muted); }
+.cbx.off .box, .cbx.off .nm { opacity: .5; }
+.rads { display: grid; gap: 6px; }
+.rad { display: grid; grid-template-columns: 18px minmax(0,1fr); gap: 1px 10px; padding: 8px 10px; border: 1px solid var(--edge); border-radius: 10px; cursor: pointer; align-items: start; }
+.rad .dot { border-radius: 50%; }
+.rad.on { border-color: var(--ink); }
+.rad.on .dot { border: 5px solid var(--ink); }
+.rad b { color: var(--ink); font-size: 13px; font-weight: 650; }
+.rad small { grid-column: 2; font-size: 12px; color: var(--ink-muted); }
+.swrow { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 1px 12px; align-items: center; }
+.swrow .k { color: var(--ink); font-weight: 650; font-size: 13px; }
+.swrow .v { font-size: 12px; color: var(--ink-muted); grid-column: 1; }
+.swrow .tog { grid-row: 1 / 3; grid-column: 2; }
+.fbtns { display: flex; gap: 8px; align-items: center; border-top: 1px solid var(--edge); padding-top: 14px; }
+.code { margin: 0; background: var(--ground); border: 1px solid var(--edge); border-radius: 10px; padding: 10px 12px; font: 11.5px/1.6 ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--ink-dim); white-space: pre; overflow: hidden; }
+.code .k { color: var(--info); } .code .s { color: var(--ok); } .code .n { color: var(--wait); } .code .c { color: var(--ink-faint); font-style: italic; }
+.code .hl { background: var(--signal-soft); color: var(--ink); border-radius: 3px; }
+.wtabs { display: flex; gap: 4px; border-bottom: 1px solid var(--edge); }
+.wtabs span { padding: 6px 12px; font-weight: 600; font-size: 13.5px; color: var(--ink-muted); border-bottom: 2px solid transparent; margin-bottom: -1px; display: inline-flex; gap: 6px; align-items: center; }
+.wtabs span.on { color: var(--ink); border-color: var(--ink); }
+.wtabs span i { font-style: normal; font-weight: 500; color: var(--ink-faint); font-family: ui-monospace, monospace; font-size: 12px; }
+.scrim { position: absolute; inset: 0; background: rgba(29,26,23,.40); display: grid; place-items: center; padding: 20px; }
+body.dark .scrim { background: rgba(0,0,0,.6); }
+.dialog { width: min(100%, 540px); background: var(--panel); border: 1px solid var(--edge); border-radius: 16px; padding: 20px 22px; display: grid; gap: 12px; box-shadow: 0 20px 50px rgba(0,0,0,.25); }
+.dialog h3 { margin: 0; color: var(--ink); font-size: 17px; }
+.dialog p { font-size: 13px; color: var(--ink-muted); margin: 0; }
+.secret { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 10px; align-items: center; background: var(--ground); border: 1px dashed var(--edge-strong); border-radius: 10px; padding: 8px 8px 8px 12px; }
+.secret code { all: unset; font: 600 13px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--ink); overflow-wrap: anywhere; }
+.att { display: grid; gap: 0; }
+.att > div { display: grid; grid-template-columns: 22px minmax(0,1fr) auto; gap: 1px 8px; padding: 6px 0; border-top: 1px solid var(--edge); font-size: 12.5px; align-items: center; }
+.att > div:first-child { border-top: 0; }
+.att .n { width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; font: 700 11px ui-sans-serif, system-ui, sans-serif; border: 1.5px solid var(--edge-strong); color: var(--ink-muted); }
+.att .n.ok { background: var(--ok); border-color: var(--ok); color: var(--panel); }
+.att .n.bad { border-color: var(--danger); color: var(--danger); }
+.att .when { color: var(--ink-dim); }
+.att .s2 { grid-column: 2 / 4; color: var(--ink-faint); font-size: 12px; }
+.dhead { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 6px 20px; align-items: center; }
+.dhead h2 { font-size: 22px; font-weight: 700; color: var(--ink); margin: 0; letter-spacing: -0.01em; display: flex; gap: 10px; align-items: center; min-width: 0; }
+.dhead h2 .ev { font-size: 14px; padding: 1px 8px; }
+.dgrid { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 16px; align-items: start; }
+.card2 { background: var(--panel); border: 1px solid var(--edge); border-radius: 12px; padding: 12px 14px; display: grid; gap: 9px; min-width: 0; align-content: start; }
+.card2 h4 { margin: 0; font-size: 11.5px; text-transform: uppercase; letter-spacing: .05em; color: var(--ink-faint); font-weight: 700; display: flex; gap: 8px; align-items: center; }
+.card2 h4 span { flex: 1; }
+.reqline { font: 12.5px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.reqline b { color: var(--ok); margin-right: 8px; }
+.help { display: grid; gap: 12px; }
+.help h3 { margin: 0; color: var(--ink); font-size: 16px; }
+.help ol { margin: 0; padding-left: 20px; display: grid; gap: 5px; font-size: 13px; color: var(--ink-dim); }
+.ctabs { display: inline-flex; border: 1px solid var(--edge-strong); border-radius: 8px; overflow: hidden; align-self: start; justify-self: start; }
+.ctabs span { font-size: 12px; font-weight: 600; padding: 3px 10px; color: var(--ink-muted); border-right: 1px solid var(--edge); }
+.ctabs span:last-child { border-right: 0; }
+.ctabs span.on { background: var(--ink); color: var(--ground); }
+.sheet { position: absolute; left: 0; right: 0; bottom: 0; background: var(--panel); border-radius: 20px 20px 0 0; padding: 8px 16px 26px; display: grid; gap: 8px; box-shadow: 0 -8px 30px rgba(0,0,0,.18); }
+.sheet .grab { width: 38px; height: 4px; border-radius: 4px; background: var(--edge-strong); justify-self: center; margin-bottom: 4px; }
+.sheet .it { display: flex; align-items: center; gap: 12px; padding: 9px 2px; font-size: 14.5px; color: var(--ink); border-top: 1px solid var(--edge); }
+.sheet .it:first-of-type { border-top: 0; }
+.sheet .it svg { color: var(--ink-muted); }
+.phscrim { position: absolute; inset: 0; background: rgba(29,26,23,.38); }
+body.dark .phscrim { background: rgba(0,0,0,.55); }
+.mail { background: var(--panel); border: 1px solid var(--edge); border-radius: 10px; overflow: hidden; font-size: 12.5px; }
+.mail .mh { padding: 8px 12px; border-bottom: 1px solid var(--edge); display: grid; gap: 1px; background: var(--ground); }
+.mail .mh b { color: var(--ink); font-size: 13px; }
+.mail .mb { padding: 10px 12px; display: grid; gap: 8px; color: var(--ink-dim); }
+.mini { background: var(--panel); border: 1px solid var(--edge); border-radius: 10px; padding: 10px 12px; display: grid; gap: 8px; margin-top: 4px; }
+.pls { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 520px), 1fr)); gap: 16px; }
+.pls .card2 .code { font-size: 12px; }
+.evtab td code, .evtab td .ev { white-space: nowrap; }
+.dtab td code { white-space: nowrap; }
+.states .st { align-content: start; }
+.tbl td.bad { color: var(--danger); font-weight: 600; }
+.tbl td.good { color: var(--ok); }
+body.dark .app .qref { background: #f3eee7; color: #151210; }
+.app code { background: var(--ground); color: var(--ink-dim); border: 1px solid var(--edge); }
+
+/* ---------- SCR-558: system surfaces (lock screen, Quick Settings, Control Center) ---------- */
+/* System UI is drawn approximately and always on a dark wallpaper, in both page themes. */
+.os { height: 100%; border-radius: 29px; overflow: hidden; position: relative; color: #fff; display: flex; flex-direction: column; font: 14px/1.4 ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+.os.wa { background: linear-gradient(165deg, #1f2b38 0%, #3d3f5c 48%, #8a5a52 100%); }
+.os.wi { background: linear-gradient(172deg, #17223a 0%, #36345f 50%, #8c5468 100%); }
+.os.dim::after { content: ""; position: absolute; inset: 0; background: rgba(0,0,0,.45); pointer-events: none; }
+.osb { height: 30px; flex: none; display: flex; justify-content: space-between; align-items: center; padding: 0 20px; font-size: 12px; font-weight: 600; position: relative; z-index: 2; }
+.osb .l, .osb .r { display: inline-flex; gap: 6px; align-items: center; }
+.osb .isl { position: absolute; left: 50%; top: 6px; transform: translateX(-50%); width: 92px; height: 22px; border-radius: 12px; background: #000; }
+.osb .pcam { position: absolute; left: 50%; top: 9px; transform: translateX(-50%); width: 11px; height: 11px; border-radius: 50%; background: #000; }
+.micdot { width: 8px; height: 8px; border-radius: 50%; background: #2fd06b; display: inline-block; }
+.micdot.ios { background: #ff9f0a; }
+.lvchip { display: inline-flex; align-items: center; gap: 5px; background: #d8452a; color: #fff; border-radius: 999px; padding: 1px 8px 1px 6px; font-size: 11.5px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.lvchip i { width: 6px; height: 6px; border-radius: 50%; background: #fff; }
+.lk-lock { display: flex; justify-content: center; margin-top: 8px; opacity: .9; }
+.lk-clock { text-align: center; font-weight: 300; letter-spacing: -0.02em; line-height: 1; font-variant-numeric: tabular-nums; }
+.wa .lk-clock { font-size: 64px; margin-top: 26px; }
+.wi .lk-clock { font-size: 82px; font-weight: 600; margin-top: 4px; }
+.lk-date { text-align: center; font-size: 15px; opacity: .9; }
+.wi .lk-date { font-weight: 600; margin-top: 18px; }
+.lk-sp { flex: 1; }
+.lk-hint { text-align: center; font-size: 12px; opacity: .75; padding: 0 0 14px; }
+.lk-corners { display: flex; justify-content: space-between; padding: 0 34px 18px; align-items: center; }
+.lk-btn { width: 50px; height: 50px; border-radius: 50%; background: rgba(0,0,0,.38); display: grid; place-items: center; position: relative; }
+.lk-btn.ours { background: rgba(255,255,255,.92); color: #c8401e; }
+.lk-bar { width: 128px; height: 5px; border-radius: 3px; background: rgba(255,255,255,.85); margin: 0 auto 8px; }
+.os svg.i { width: 18px; height: 18px; flex: none; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.os svg.i.s { width: 14px; height: 14px; }
+.os svg.i.l { width: 22px; height: 22px; }
+.os .mk { width: 18px; height: 18px; border-radius: 5px; flex: none; }
+.os .mk.l { width: 26px; height: 26px; border-radius: 7px; }
+
+/* Android notification */
+.ntf { margin: 0 10px; background: rgba(245,243,240,.94); color: #1b1b1b; border-radius: 22px; padding: 12px 14px; display: grid; gap: 8px; }
+.ntf.dk { background: rgba(32,33,38,.92); color: #f1f1f1; }
+.ntf .hd { display: flex; align-items: center; gap: 7px; font-size: 12px; color: #555; }
+.ntf.dk .hd { color: #b8b8b8; }
+.ntf .hd b { color: inherit; font-weight: 600; }
+.ntf .t { font-size: 15px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+.ntf .t .tm { font-variant-numeric: tabular-nums; }
+.ntf .x { font-size: 13px; color: #444; }
+.ntf.dk .x { color: #c9c9c9; }
+.ntf .acts { display: flex; gap: 6px; }
+.ntf .acts span { flex: 1; text-align: center; font-size: 13px; font-weight: 600; padding: 7px 0; border-radius: 999px; background: rgba(0,0,0,.07); }
+.ntf.dk .acts span { background: rgba(255,255,255,.1); }
+.ntf .acts span.stop { background: #c8401e; color: #fff; }
+.recdot { width: 9px; height: 9px; border-radius: 50%; background: #d8452a; display: inline-block; flex: none; }
+
+/* Android Quick Settings */
+.qsp { background: rgba(18,20,26,.94); margin: 0; padding: 8px 14px 16px; border-radius: 0 0 28px 28px; display: grid; gap: 12px; position: relative; z-index: 1; }
+.qsp .top { display: flex; justify-content: space-between; font-size: 13px; color: #d9d9d9; padding: 2px 4px; }
+.qsp .bri { height: 34px; border-radius: 999px; background: #2a2e37; position: relative; overflow: hidden; }
+.qsp .bri i { position: absolute; inset: 0 45% 0 0; background: #b9c6e8; border-radius: 999px; }
+.tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.tile { display: grid; grid-template-columns: auto minmax(0,1fr); gap: 0 10px; align-items: center; background: #2a2e37; color: #e8e8e8; border-radius: 999px; padding: 9px 12px; min-height: 52px; position: relative; }
+.tile .ic { grid-row: span 2; display: inline-flex; }
+.tile b { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tile small { font-size: 11px; opacity: .75; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tile.on { background: #c9d6f5; color: #102040; }
+.tile.ours { background: #2a2e37; }
+.tile.ours.on { background: #f6c9b9; color: #4a1406; }
+.tile.ours.na { opacity: .55; }
+.qsp .more { display: flex; justify-content: center; gap: 6px; align-items: center; font-size: 12px; color: #bdbdbd; }
+
+/* iPhone Live Activity + Control Center + Siri + Face ID */
+.la { margin: 0 10px; background: rgba(24,24,28,.78); border-radius: 22px; padding: 13px 14px; display: grid; gap: 10px; }
+.la .row1 { display: flex; align-items: center; gap: 9px; }
+.la .row1 .tt { flex: 1; display: grid; }
+.la .row1 .tt b { font-size: 15px; }
+.la .row1 .tt small { font-size: 12px; opacity: .7; }
+.la .row1 .tm { font-size: 26px; font-weight: 600; font-variant-numeric: tabular-nums; color: #ff7a59; }
+.la .acts { display: flex; gap: 8px; }
+.la .acts span { flex: 1; display: inline-flex; gap: 6px; justify-content: center; align-items: center; font-size: 13px; font-weight: 600; padding: 8px 0; border-radius: 999px; background: rgba(255,255,255,.14); }
+.la .acts span.stop { background: #f0643f; color: #1a0d08; }
+.lbl556 { position: absolute; z-index: 5; font: 600 10.5px/1 Inter, system-ui, sans-serif; background: #1c1c1a; color: #fff; border-radius: 999px; padding: 4px 8px; }
+.ccg { padding: 14px 18px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; position: relative; z-index: 2; }
+.ccg > div { aspect-ratio: 1; border-radius: 18px; background: rgba(60,60,70,.62); display: grid; place-items: center; }
+.ccg > div.w2 { grid-column: span 2; aspect-ratio: auto; border-radius: 22px; }
+.ccg > div.on { background: #fff; color: #222; }
+.ccg > div.ours { background: rgba(255,255,255,.92); color: #c8401e; position: relative; }
+.ccg > div.ours small { position: absolute; bottom: -18px; left: 50%; transform: translateX(-50%); color: #fff; font-size: 10.5px; white-space: nowrap; font-weight: 600; }
+.ccg .mod { padding: 10px; display: grid; gap: 4px; text-align: left; place-items: start; font-size: 11.5px; }
+.siri { margin: 0 12px; background: rgba(30,30,34,.86); border-radius: 22px; padding: 14px; display: grid; gap: 8px; }
+.siri .said { font-size: 17px; font-weight: 600; line-height: 1.3; }
+.siri .ans { font-size: 13.5px; opacity: .85; }
+.siri-orb { width: 74px; height: 74px; border-radius: 50%; margin: 0 auto 18px; background: conic-gradient(from 30deg, #ff5f6d, #ffc371, #5ee7df, #8f6ed5, #ff5f6d); filter: blur(1.5px); box-shadow: 0 0 30px rgba(255,140,160,.6); }
+.fid { width: 64px; height: 64px; margin: 0 auto; border-radius: 16px; display: grid; place-items: center; color: #fff; }
+.fid svg { width: 60px; height: 60px; stroke: #fff; fill: none; stroke-width: 2; stroke-linecap: round; }
+.sysdlg { position: absolute; left: 16px; right: 16px; top: 190px; z-index: 6; background: #2b2d33; color: #ececec; border-radius: 26px; padding: 22px 20px 16px; display: grid; gap: 12px; box-shadow: 0 16px 40px rgba(0,0,0,.4); font: 14px/1.4 system-ui, sans-serif; }
+.sysdlg.lt { background: #f3f1ee; color: #1b1b1b; }
+.sysdlg h4 { margin: 0; font-size: 18px; font-weight: 500; text-align: center; }
+.sysdlg p { font-size: 13.5px; text-align: center; opacity: .85; }
+.sysdlg .btns { display: flex; justify-content: flex-end; gap: 18px; font-weight: 600; font-size: 14px; color: #a9c1ff; }
+.sysdlg.lt .btns { color: #2f5fbf; }
+.toastos { margin: 0 10px; background: rgba(32,33,38,.94); border-radius: 18px; padding: 11px 13px; display: grid; grid-template-columns: auto minmax(0,1fr); gap: 2px 10px; align-items: center; font-size: 13px; }
+.toastos b { font-size: 13.5px; }
+.toastos small { grid-column: 2; opacity: .78; font-size: 12px; }
+
+/* tap marker + callouts on mockups */
+.tap { position: absolute; width: 44px; height: 44px; border-radius: 50%; border: 3px solid #ffd44d; box-shadow: 0 0 0 6px rgba(255,212,77,.28); z-index: 6; pointer-events: none; }
+.tap.hold::after { content: "hold"; position: absolute; top: -20px; left: 50%; transform: translateX(-50%); font: 700 10px/1 Inter, system-ui, sans-serif; color: #1c1c1a; background: #ffd44d; padding: 3px 6px; border-radius: 999px; }
+.flowcap { display: flex; align-items: center; gap: 8px; font-size: 12px; color: #5f5f5a; font-weight: 600; }
+.flowcap .n { width: 20px; height: 20px; border-radius: 50%; background: #1c1c1a; color: #fff; display: grid; place-items: center; font-size: 11px; }
+.platform { display: inline-flex; align-items: center; gap: 6px; font: 600 11px/1 Inter, sans-serif; text-transform: uppercase; letter-spacing: .05em; color: #5f5f5a; border: 1px solid #d4d4ce; background: #fff; border-radius: 999px; padding: 4px 9px; }
+.subhd { display: flex; gap: 10px; align-items: baseline; margin: 6px 0 14px; flex-wrap: wrap; }
+.subhd h3 { font-size: 16px; }
+
+/* in-app additions */
+.warnbox { background: var(--wait-soft); color: var(--ink-dim); border-radius: 12px; padding: 10px 12px; font-size: 12.5px; display: grid; grid-template-columns: auto minmax(0,1fr); gap: 8px; flex: none; }
+.warnbox svg { color: var(--wait); margin-top: 1px; }
+.chk { display: grid; grid-template-columns: auto minmax(0,1fr) auto; gap: 1px 10px; align-items: center; }
+.chk .okc { width: 20px; height: 20px; border-radius: 50%; background: var(--ok-soft); color: var(--ok); display: grid; place-items: center; grid-row: span 2; }
+.chk .tbd { width: 20px; height: 20px; border-radius: 50%; border: 1.5px dashed var(--edge-strong); grid-row: span 2; }
+.steps { display: grid; gap: 6px; font-size: 12.5px; color: var(--ink-dim); counter-reset: st; padding: 10px 12px; }
+.steps div { display: grid; grid-template-columns: 20px minmax(0,1fr); gap: 8px; }
+.steps div::before { counter-increment: st; content: counter(st); width: 18px; height: 18px; border-radius: 50%; background: var(--edge); color: var(--ink); font-size: 11px; font-weight: 700; display: grid; place-items: center; }
+.mini-lk { height: 50px; border-radius: 10px; background: linear-gradient(172deg, #17223a, #36345f 50%, #8c5468); position: relative; margin: 2px 12px 10px; }
+.mini-lk span { position: absolute; bottom: 9px; width: 24px; height: 24px; border-radius: 50%; background: rgba(0,0,0,.4); display: grid; place-items: center; color: #fff; }
+.mini-lk span.ours { background: #fff; color: #c8401e; outline: 2px solid #ffd44d; outline-offset: 2px; }
+.ltag { display: inline-flex; align-items: center; gap: 3px; color: var(--ink-muted); }
+
+/* flow diagram */
+.flow { background: #fff; border: 1px solid #e0e0db; border-radius: 12px; padding: 14px; overflow: hidden; }
+.flow svg { width: 100%; height: auto; display: block; }
+.flow text { font-family: Inter, system-ui, sans-serif; }
+.legend2 { display: flex; gap: 16px; flex-wrap: wrap; font-size: 12.5px; color: #5f5f5a; margin-top: 8px; }
+.legend2 span { display: inline-flex; gap: 6px; align-items: center; }
+.legend2 i { width: 22px; height: 0; border-top: 2px solid #1c1c1a; }
+.legend2 i.d { border-top-style: dashed; border-color: #a3123a; }
+.inh { width: 100%; border-collapse: collapse; font-size: 13px; }
+.inh td, .inh th { padding: 8px 12px; border-top: 1px solid #eeeeea; text-align: left; vertical-align: top; }
+.inh th { font-size: 11.5px; text-transform: uppercase; letter-spacing: .04em; color: #5f5f5a; background: #f7f7f4; border-top: 0; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></symbol>
+    <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M10 13v4M14 12v5M12 11v7"/></symbol>
+    <symbol id="i-share" viewBox="0 0 24 24"><path d="M12 15V3M8 7l4-4 4 4"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></symbol>
+    <symbol id="i-bt" viewBox="0 0 24 24"><path d="m7 7 10 10-5 4V3l5 4L7 17"/></symbol>
+    <symbol id="i-rec" viewBox="0 0 24 24"><rect x="6" y="2.5" width="12" height="19" rx="3"/><circle cx="12" cy="8" r="1.6"/><path d="M9.5 14h5M9.5 17h5"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+    <symbol id="i-chev" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+    <symbol id="i-back" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke-width="3"/></symbol>
+    <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.4" fill="currentColor"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/><circle cx="19" cy="12" r="1.4" fill="currentColor"/></symbol>
+    <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.6 1.6 0 0 0-1-1.5 1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.6 1.6 0 0 0 1.5-1 1.6 1.6 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3H9a1.6 1.6 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8V9a1.6 1.6 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1z"/></symbol>
+    <symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01" stroke-width="2.2"/></symbol>
+    <symbol id="i-plug" viewBox="0 0 24 24"><path d="M9 2v6M15 2v6M6 8h12v3a6 6 0 0 1-12 0zM12 17v5"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3 2 20h20z"/><path d="M12 10v4M12 17h.01"/></symbol>
+    <symbol id="i-cloud" viewBox="0 0 24 24"><path d="M7 18a4.5 4.5 0 0 1-.6-9A6 6 0 0 1 18 9.5a4 4 0 0 1-.5 8.5z"/></symbol>
+    <symbol id="i-dl" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></symbol>
+    <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/></symbol>
+    <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 6.5A1.5 1.5 0 0 1 4.5 5H9l2 2h8.5A1.5 1.5 0 0 1 21 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z"/></symbol>
+    <symbol id="i-bat" viewBox="0 0 24 24"><rect x="2.5" y="7" width="17" height="10" rx="2"/><path d="M22 10.5v3"/><rect x="5" y="9.5" width="7" height="5" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-r15" viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 3-6.2"/><path d="M4 4v4h4"/></symbol>
+    <symbol id="i-f15" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-3-6.2"/><path d="M20 4v4h-4"/></symbol>
+    <symbol id="i-phone" viewBox="0 0 24 24"><rect x="6.5" y="2.5" width="11" height="19" rx="2.5"/><path d="M11 18.5h2"/></symbol>
+    <symbol id="i-hook" viewBox="0 0 24 24"><circle cx="6" cy="17" r="2.6"/><circle cx="18" cy="17" r="2.6"/><circle cx="12" cy="6" r="2.6"/><path d="M10.7 8.4 7.3 14.6M8.6 17h6.8M13.3 8.4l3.4 6.2"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></symbol>
+    <symbol id="i-rot" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.3-4.5L4 8"/><path d="M4 3v5h5"/><path d="M4 13a8 8 0 0 0 14.3 4.5L20 16"/><path d="M20 21v-5h-5"/></symbol>
+    <symbol id="i-send" viewBox="0 0 24 24"><path d="M21 3 10 14"/><path d="m21 3-7 18-4-7-7-4z"/></symbol>
+    <symbol id="i-mail" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3.5 6.5 8.5 6.5 8.5-6.5"/></symbol>
+    <symbol id="i-key" viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="m11 12 9-9M17 6l3 3M14 9l2 2"/></symbol>
+    <symbol id="i-server" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01" stroke-width="2.4"/></symbol>
+    <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></symbol>
+    <symbol id="i-bmk" viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4.5L6 21z"/></symbol>
+    <symbol id="i-flash" viewBox="0 0 24 24"><path d="M8 2h8l-1 6H9zM9 8h6v13H9z"/><path d="M12 12v3"/></symbol>
+    <symbol id="i-cam" viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></symbol>
+    <symbol id="i-wifi" viewBox="0 0 24 24"><path d="M2.5 9a14 14 0 0 1 19 0M5.5 12.5a9.5 9.5 0 0 1 13 0M8.5 16a5 5 0 0 1 7 0"/><path d="M12 19.5h.01" stroke-width="2.6"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></symbol>
+    <symbol id="i-rotate" viewBox="0 0 24 24"><rect x="7" y="3" width="10" height="18" rx="2"/><path d="M3 9a6 6 0 0 1 3-4M21 15a6 6 0 0 1-3 4"/></symbol>
+    <symbol id="i-recbtn" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6.5" y="6.5" width="11" height="11" rx="2" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-plane" viewBox="0 0 24 24"><path d="M10 14 3 12l1-2 7 1 4-7h2l-2 8 5 1 1-2h1.5l-1 4 1 4H21l-1-2-5 1 2 8h-2l-4-7"/></symbol>
+    <symbol id="i-faceid" viewBox="0 0 24 24"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><path d="M9 9.5v1.5M15 9.5v1.5M12 9.5v4h-1M9.5 16a4 4 0 0 0 5 0"/></symbol>
+    <symbol id="i-vib" viewBox="0 0 24 24"><rect x="8" y="4" width="8" height="16" rx="1.5"/><path d="M4 8v8M20 8v8M1.5 10v4M22.5 10v4"/></symbol>
+  </defs>
+</svg>
+
+<main>
+  <header class="lead">
+    <p class="sm muted">SCR-558 · design mockups for review · part of the SCR-557 epic "Locked phone: what you can do without unlocking" · builds on SCR-2 v1 and the brand kit in <code>design/brand</code> (SCR-13)</p>
+    <h1>SCR-558: Start a recording without unlocking (opt-in)</h1>
+    <p>A meeting starts and the phone is locked on the table. Today you unlock it, open ScribeWorks and tap Record, and the first minute is gone. With <b>Start recording from the lock screen</b> turned on in Settings, one tap on a locked phone starts recording. On Android the tap is on a <b>Record tile</b> in Quick Settings. On iPhone it's a <b>ScribeWorks control</b> on the Lock Screen, in Control Center or on the Action button, or a Siri phrase. The phone stays locked. The recording then shows on the lock screen the way SCR-556 designs it, with Pause, Bookmark and Stop. The setting is off by default. The system mic indicator and our notification always show, so a recording can't start silently.</p>
+    <ul class="sm">
+      <li><b>Drawn:</b> how a locked start runs on each platform. Phone app: the new Settings row (P10), the setup page for Android (P11) and iPhone (P13), the Android "Add tile" prompt (P12), and a recording started this way in the list (P14). System surfaces: Android Quick Settings, the lock screen after a start, and the tile while recording (L1–L3). iPhone Lock Screen control, Control Center, Siri, and the Face ID fallback in case the spike fails (L4–L8). States S9–S16.</li>
+      <li><b>Not drawn:</b> the lock-screen notification and Live Activity themselves (Pause, Bookmark, Stop). They belong to <b>SCR-556</b> and appear here only as placeholders, marked "SCR-556". Samsung side key, Pixel Quick Tap and setting up the Action button belong to <b>SCR-559</b>. Transcribing and uploading while locked are <b>SCR-560</b>.</li>
+      <li><b>System UI is approximate.</b> Quick Settings, the Lock Screen, Control Center, Siri and Face ID are drawn loosely to show where our pieces sit. They are not pixel copies of Android or iOS. Only the parts labelled ScribeWorks are ours to design.</li>
+      <li><b>Made-up scene:</b> it's Sat 6 Dec, 09:58. Priya is about to start the weekly team sync, and her phone is locked on the table.</li>
+      <li>Markers such as <span class="qref" style="margin:0">D1</span> link a screen to the SCR-558 decision it follows. The decisions are at the bottom.</li>
+    </ul>
+  </header>
+
+  <div class="controls">
+    <div class="ctl"><span>Theme</span>
+      <div class="seg" role="radiogroup" aria-label="Theme">
+        <label><input type="radio" name="theme" value="light" checked> Light</label>
+        <label><input type="radio" name="theme" value="dark"> Dark</label>
+      </div>
+    </div>
+    <nav class="jump" aria-label="Sections">
+      <a href="#how">How it works</a><a href="#setup">Turn it on (app)</a><a href="#android">Android, locked</a><a href="#iphone">iPhone, locked</a><a href="#states">States</a><a href="#decisions">Decisions</a>
+    </nav>
+  </div>
+
+  <!-- ============ HOW ============ -->
+  <section id="how">
+    <div class="sec-hd">
+      <h2>How a locked start works</h2>
+      <p class="muted">The two platforms take different routes to the same result: the recorder is running, the phone is still locked, and SCR-556's lock-screen card is showing. The red dashed paths are the fallbacks.</p>
+    </div>
+    <div class="flow">
+      <svg viewBox="0 0 1200 430" role="img" aria-label="Flow of a locked start on Android and iPhone">
+        <defs>
+          <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#1c1c1a"/></marker>
+          <marker id="ard" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#a3123a"/></marker>
+        </defs>
+        <!-- lanes -->
+        <rect x="0" y="0" width="1200" height="200" rx="10" fill="#f7f7f4"/>
+        <rect x="0" y="216" width="1200" height="214" rx="10" fill="#f4f2f7"/>
+        <text x="16" y="26" font-size="12" font-weight="700" fill="#5f5f5a" letter-spacing=".06em">ANDROID</text>
+        <text x="16" y="242" font-size="12" font-weight="700" fill="#5f5f5a" letter-spacing=".06em">IPHONE</text>
+
+        <!-- android boxes -->
+        <g font-size="12.5" fill="#1c1c1a">
+          <rect x="16" y="44" width="200" height="72" rx="10" fill="#fff" stroke="#d6ccbe"/>
+          <text x="30" y="68" font-weight="700">Record tile</text>
+          <text x="30" y="86" fill="#5f5f5a">Quick Settings, phone locked</text>
+          <text x="30" y="103" fill="#5f5f5a">TileService</text>
+
+          <rect x="266" y="44" width="250" height="72" rx="10" fill="#fff" stroke="#1c1c1a" stroke-width="1.5"/>
+          <text x="280" y="68" font-weight="700">Start screen (invisible)</text>
+          <text x="280" y="86" fill="#5f5f5a">showWhenLocked · not exported</text>
+          <text x="280" y="103" fill="#5f5f5a">shows nothing, closes at once</text>
+
+          <rect x="566" y="44" width="250" height="72" rx="10" fill="#fff" stroke="#d6ccbe"/>
+          <text x="580" y="68" font-weight="700">Recorder service</text>
+          <text x="580" y="86" fill="#5f5f5a">foreground service, type microphone</text>
+          <text x="580" y="103" fill="#5f5f5a">our Kotlin module (SCR-557 D1)</text>
+
+          <rect x="866" y="44" width="318" height="72" rx="10" fill="#fbe7df" stroke="#c8401e"/>
+          <text x="880" y="68" font-weight="700">Lock screen shows it (SCR-556)</text>
+          <text x="880" y="86" fill="#5f5f5a">notification, Live Update chip, Now Bar</text>
+          <text x="880" y="103" fill="#5f5f5a">tile flips to "Recording"</text>
+
+          <rect x="266" y="140" width="250" height="48" rx="10" fill="#fff" stroke="#a3123a" stroke-dasharray="5 4"/>
+          <text x="280" y="160" font-weight="700" fill="#a3123a">Setting off, or first unlock needed</text>
+          <text x="280" y="177" fill="#5f5f5a">ask to unlock first (D2, S9, S10)</text>
+        </g>
+        <path d="M216 80H262" stroke="#1c1c1a" stroke-width="1.6" marker-end="url(#ar)"/>
+        <path d="M516 80H562" stroke="#1c1c1a" stroke-width="1.6" marker-end="url(#ar)"/>
+        <path d="M816 80H862" stroke="#1c1c1a" stroke-width="1.6" marker-end="url(#ar)"/>
+        <path d="M116 116V164H262" stroke="#a3123a" stroke-width="1.5" stroke-dasharray="5 4" fill="none" marker-end="url(#ard)"/>
+        <path d="M516 164H690V120" stroke="#a3123a" stroke-width="1.5" stroke-dasharray="5 4" fill="none" marker-end="url(#ard)"/>
+        <text x="540" y="157" font-size="11" fill="#a3123a">after unlock</text>
+        <g font-size="11.5" fill="#5f5f5a"><text x="866" y="140"><tspan font-weight="700">Why the invisible screen:</tspan> from Android 14 the</text>
+        <text x="866" y="155">mic can only start from a visible screen, a notification</text>
+        <text x="866" y="170">tap or a widget tap. A tile alone isn't enough, so the</text>
+        <text x="866" y="185">tile opens a screen for a moment.</text></g>
+
+        <!-- iphone boxes -->
+        <g font-size="12.5" fill="#1c1c1a">
+          <rect x="16" y="258" width="200" height="94" rx="10" fill="#fff" stroke="#d6ccbe"/>
+          <text x="30" y="282" font-weight="700">Any of</text>
+          <text x="30" y="300" fill="#5f5f5a">Lock Screen control</text>
+          <text x="30" y="317" fill="#5f5f5a">Control Center · Action button</text>
+          <text x="30" y="334" fill="#5f5f5a">Siri phrase (App Shortcut)</text>
+
+          <rect x="266" y="258" width="250" height="94" rx="10" fill="#fff" stroke="#1c1c1a" stroke-width="1.5"/>
+          <text x="280" y="282" font-weight="700">Start recording intent</text>
+          <text x="280" y="300" fill="#5f5f5a">AudioRecordingIntent</text>
+          <text x="280" y="317" fill="#5f5f5a">+ LiveActivityIntent</text>
+          <text x="280" y="334" fill="#5f5f5a">runs in the app's own process</text>
+
+          <rect x="566" y="258" width="250" height="94" rx="10" fill="#fff" stroke="#d6ccbe"/>
+          <text x="580" y="282" font-weight="700">Recorder</text>
+          <text x="580" y="300" fill="#5f5f5a">audio session + recorder start</text>
+          <text x="580" y="317" fill="#5f5f5a">Live Activity starts with it</text>
+          <text x="580" y="334" fill="#5f5f5a">(must happen together)</text>
+
+          <rect x="866" y="258" width="318" height="94" rx="10" fill="#fbe7df" stroke="#c8401e"/>
+          <text x="880" y="282" font-weight="700">Lock Screen shows it (SCR-556)</text>
+          <text x="880" y="300" fill="#5f5f5a">Live Activity with Pause, Bookmark, Stop</text>
+          <text x="880" y="317" fill="#5f5f5a">control flips to "Recording"</text>
+          <text x="880" y="334" fill="#5f5f5a">orange mic dot</text>
+
+          <rect x="266" y="372" width="250" height="48" rx="10" fill="#fff" stroke="#a3123a" stroke-dasharray="5 4"/>
+          <text x="280" y="392" font-weight="700" fill="#a3123a">If the spike says it can't (D6)</text>
+          <text x="280" y="409" fill="#5f5f5a">requiresAuthentication → Face ID</text>
+        </g>
+        <path d="M216 305H262" stroke="#1c1c1a" stroke-width="1.6" marker-end="url(#ar)"/>
+        <path d="M516 305H562" stroke="#1c1c1a" stroke-width="1.6" marker-end="url(#ar)"/>
+        <path d="M816 305H862" stroke="#1c1c1a" stroke-width="1.6" marker-end="url(#ar)"/>
+        <path d="M116 352V396H262" stroke="#a3123a" stroke-width="1.5" stroke-dasharray="5 4" fill="none" marker-end="url(#ard)"/>
+        <path d="M516 396H690V356" stroke="#a3123a" stroke-width="1.5" stroke-dasharray="5 4" fill="none" marker-end="url(#ard)"/>
+        <text x="540" y="389" font-size="11" fill="#a3123a">after Face ID</text>
+        <g font-size="11.5" fill="#5f5f5a"><text x="866" y="372"><tspan font-weight="700">Unconfirmed:</tspan> whether the audio session can</text>
+        <text x="866" y="387">start on a locked iPhone without Face ID. Forum</text>
+        <text x="866" y="402">reports say it fails. Device spike first; the Face ID</text>
+        <text x="866" y="417">path is the fallback.</text></g>
+      </svg>
+      <div class="legend2"><span><i></i>Normal path, phone stays locked</span><span><i class="d"></i>Fallback: asks to unlock or for Face ID, then the same path</span></div>
+    </div>
+  </section>
+
+  <!-- ============ SETUP ============ -->
+  <section id="setup">
+    <div class="sec-hd">
+      <h2>Turn it on (in the app)</h2>
+      <p class="muted">Off by default. Settings gets a new Recording group with one row. Turning it on opens a short setup page that checks what's needed and helps put the shortcut where a locked phone can reach it. Android can add its tile with a system prompt. iPhone can't add a control for the person, so the page shows the steps.</p>
+    </div>
+    <div class="phones">
+
+      <!-- P10 settings -->
+      <div class="ph-wrap">
+        <div class="phone"><div class="app">
+          <div class="sb"><span>09:41</span><b></b><span>5G ▮</span></div>
+          <div class="ab"><h1>Settings</h1></div>
+          <div class="body">
+            <div class="grp">Server</div>
+            <div class="set">
+              <div class="noic"><span class="k">scribe.example.com</span><span class="r"><span class="pill p-ok">Connected</span></span><span class="v">Signed in with Google · Sign out</span></div>
+            </div>
+            <div class="grp">Transcription</div>
+            <div class="set">
+              <div class="noic"><span class="k">Model</span><span class="r">Whisper small<svg class="i s"><use href="#i-chev"/></svg></span><span class="v">On this phone · 466 MB · multilingual</span></div>
+            </div>
+            <div class="grp">Upload</div>
+            <div class="set">
+              <div class="noic"><span class="k">Upload audio</span><span class="r"><span class="tog on"></span></span><span class="v">Off keeps audio on this phone; only text is sent</span></div>
+            </div>
+            <div class="grp">Recording</div>
+            <div class="set" style="border-color:var(--ink)">
+              <div><span class="ic"><svg class="i l"><use href="#i-lock"/></svg></span><span class="k">Start from the lock screen</span><span class="r">Off<svg class="i s"><use href="#i-chev"/></svg></span><span class="v">One tap on a locked phone starts recording</span></div>
+            </div>
+            <div class="grp">Integrations</div>
+            <div class="set">
+              <div><span class="ic"><svg class="i l"><use href="#i-hook"/></svg></span><span class="k">Webhooks</span><span class="r">2 on<svg class="i s"><use href="#i-chev"/></svg></span></div>
+            </div>
+          </div>
+          <div class="tb"><span><svg class="i"><use href="#i-list"/></svg>Recordings</span><span><svg class="i"><use href="#i-plug"/></svg>Sources</span><span class="on"><svg class="i"><use href="#i-gear"/></svg>Settings</span></div>
+        </div></div>
+        <div class="cap"><h3>SCR-558 · P10 · Settings, new Recording group</h3><p>P6 as it is on main, with a Recording group between Upload and Integrations. The row says Off or On in words and opens P11 or P13. Later lock-screen rows from SCR-559 and SCR-560 go in the same group.</p></div>
+      </div>
+
+      <!-- P11 android setup -->
+      <div class="ph-wrap">
+        <div class="phone"><div class="app">
+          <div class="sb"><span>09:42</span><b></b><span>5G ▮</span></div>
+          <div class="ab back"><span class="ico"><svg class="i"><use href="#i-back"/></svg></span><h1>Lock screen start</h1></div>
+          <div class="body">
+            <div class="set">
+              <div class="noic"><span class="k">Start recording from the lock screen</span><span class="r"><span class="tog on"></span></span><span class="v">The phone stays locked</span></div>
+            </div>
+            <div class="warnbox"><svg class="i"><use href="#i-alert"/></svg><span>Anyone holding your phone can start a recording. The green mic dot and the recording notification always show. Stopping always saves.</span></div>
+            <div class="grp">Ready on this phone</div>
+            <div class="set">
+              <div class="chk"><span class="okc"><svg class="i s"><use href="#i-check"/></svg></span><span class="k">Microphone</span><span class="r">Allowed</span><span class="v">Needed to record</span></div>
+              <div class="chk"><span class="okc"><svg class="i s"><use href="#i-check"/></svg></span><span class="k">Notifications</span><span class="r">Allowed</span><span class="v">Shows the recording on the lock screen</span></div>
+              <div class="chk"><span class="tbd"></span><span class="k">Record tile</span><span class="r"><span class="btn btn-p btn-sm">Add tile</span></span><span class="v">Not in Quick Settings yet</span></div>
+            </div>
+            <div class="grp">Other ways to start</div>
+            <div class="set">
+              <div class="off"><span class="ic"><svg class="i l"><use href="#i-phone"/></svg></span><span class="k">Side key and Quick Tap</span><span class="r">SCR-559</span><span class="v">Samsung, Pixel and other phone shortcuts</span></div>
+            </div>
+          </div>
+          <div class="tb"><span><svg class="i"><use href="#i-list"/></svg>Recordings</span><span><svg class="i"><use href="#i-plug"/></svg>Sources</span><span class="on"><svg class="i"><use href="#i-gear"/></svg>Settings</span></div>
+        </div></div>
+        <div class="cap"><h3>SCR-558 · P11 · Setup on Android <a class="qref" href="#d7">D7</a></h3><p>The switch, the risk in plain words, and a checklist. "Add tile" opens the system prompt (P12). A row that isn't ready says why. The side key row is greyed out until SCR-559 builds it. There's no "Ready to record" notification here (<a class="qref" href="#d4" style="margin:0">D4</a>).</p></div>
+      </div>
+
+      <!-- P12 android add tile prompt -->
+      <div class="ph-wrap">
+        <div class="phone"><div class="app" style="position:relative">
+          <div class="sb"><span>09:42</span><b></b><span>5G ▮</span></div>
+          <div class="ab back"><span class="ico"><svg class="i"><use href="#i-back"/></svg></span><h1>Lock screen start</h1></div>
+          <div class="body">
+            <div class="set">
+              <div class="noic"><span class="k">Start recording from the lock screen</span><span class="r"><span class="tog on"></span></span><span class="v">The phone stays locked</span></div>
+            </div>
+            <div class="warnbox"><svg class="i"><use href="#i-alert"/></svg><span>Anyone holding your phone can start a recording. The green mic dot and the recording notification always show. Stopping always saves.</span></div>
+            <div class="grp">Ready on this phone</div>
+            <div class="set">
+              <div class="chk"><span class="okc"><svg class="i s"><use href="#i-check"/></svg></span><span class="k">Microphone</span><span class="r">Allowed</span><span class="v">Needed to record</span></div>
+              <div class="chk"><span class="okc"><svg class="i s"><use href="#i-check"/></svg></span><span class="k">Notifications</span><span class="r">Allowed</span><span class="v">Shows the recording on the lock screen</span></div>
+              <div class="chk"><span class="tbd"></span><span class="k">Record tile</span><span class="r"><span class="btn btn-p btn-sm">Add tile</span></span><span class="v">Not in Quick Settings yet</span></div>
+            </div>
+          </div>
+          <div class="phscrim"></div>
+          <div class="sysdlg">
+            <div style="display:flex; justify-content:center"><img src="../brand/logo/mark.svg" alt="" width="34" height="34" style="border-radius:9px"></div>
+            <h4>Add tile to Quick Settings?</h4>
+            <p>ScribeWorks wants to add this tile to Quick Settings.</p>
+            <div style="display:flex; justify-content:center"><div class="tile" style="width:190px; background:#3a3e48"><span class="ic"><svg class="i"><use href="#i-recbtn"/></svg></span><b>Record</b><small>ScribeWorks</small></div></div>
+            <div class="btns"><span>Don't add tile</span><span>Add tile</span></div>
+          </div>
+          <div class="tb"><span><svg class="i"><use href="#i-list"/></svg>Recordings</span><span><svg class="i"><use href="#i-plug"/></svg>Sources</span><span class="on"><svg class="i"><use href="#i-gear"/></svg>Settings</span></div>
+        </div></div>
+        <div class="cap"><h3>SCR-558 · P12 · Android's "Add tile" prompt</h3><p>This is a system dialog (Android 13 and later), so its wording isn't ours. After "Add tile", the Record tile row turns to a tick. On older Android the button becomes "How to add" with the drag-it-in steps. The tile is called "Record", with ScribeWorks underneath.</p></div>
+      </div>
+
+      <!-- P13 iphone setup -->
+      <div class="ph-wrap">
+        <div class="phone"><div class="app">
+          <div class="sb"><span>09:42</span><b></b><span>5G ▮</span></div>
+          <div class="ab back"><span class="ico"><svg class="i"><use href="#i-back"/></svg></span><h1>Lock screen start</h1></div>
+          <div class="body" style="gap:8px">
+            <div class="set">
+              <div class="noic"><span class="k">Start recording from the lock screen</span><span class="r"><span class="tog on"></span></span><span class="v">The phone stays locked</span></div>
+            </div>
+            <div class="warnbox"><svg class="i"><use href="#i-alert"/></svg><span>Anyone holding your phone can start a recording. The orange mic dot and the Live Activity always show. Stopping always saves.</span></div>
+            <div class="set">
+              <div class="chk"><span class="okc"><svg class="i s"><use href="#i-check"/></svg></span><span class="k">Microphone, Live Activities</span><span class="r">Allowed</span></div>
+            </div>
+            <div class="grp">Put it on your Lock Screen</div>
+            <div class="set">
+              <div class="steps" style="display:grid; grid-template-columns:none; border-top:0">
+                <div><span>Touch and hold the Lock Screen, then tap <b>Customise</b>.</span></div>
+                <div><span>Tap <b>−</b> on a bottom button, then <b>+</b>.</span></div>
+                <div><span>Pick <b>ScribeWorks · Record</b>.</span></div>
+              </div>
+              <div style="display:block; padding:0; border-top:0"><div class="mini-lk"><span class="ours" style="left:16px"><svg class="i s"><use href="#i-recbtn"/></svg></span><span style="right:16px"><svg class="i s"><use href="#i-cam"/></svg></span></div></div>
+            </div>
+            <div class="set">
+              <div class="noic"><span class="k">Siri</span><span class="r"></span><span class="v">"Start a recording in ScribeWorks"</span></div>
+              <div class="noic off"><span class="k">Action button</span><span class="r">SCR-559</span></div>
+            </div>
+          </div>
+          <div class="tb"><span><svg class="i"><use href="#i-list"/></svg>Recordings</span><span><svg class="i"><use href="#i-plug"/></svg>Sources</span><span class="on"><svg class="i"><use href="#i-gear"/></svg>Settings</span></div>
+        </div></div>
+        <div class="cap"><h3>SCR-558 · P13 · Setup on iPhone <a class="qref" href="#d6">D6</a><a class="qref" href="#d7">D7</a></h3><p>The iPhone version of P11. iOS doesn't tell an app whether its control is on the Lock Screen, so this is a list of steps, not a tick. The control is also in Control Center (L6) with no setup needed. If the spike forces Face ID, the switch's second line becomes "Asks for Face ID first on iPhone".</p></div>
+      </div>
+
+      <!-- P14 recordings list -->
+      <div class="ph-wrap">
+        <div class="phone"><div class="app" style="position:relative">
+          <div class="sb"><span>10:12</span><b></b><span>5G ▮</span></div>
+          <div class="ab"><h1>Recordings</h1><span class="ico"><svg class="i"><use href="#i-search"/></svg></span></div>
+          <div class="body">
+            <div class="chips"><span class="chip on">All <i>214</i></span><span class="chip">Plaud <i>131</i></span><span class="chip">Phone <i>59</i></span><span class="chip">Imported <i>25</i></span></div>
+            <div class="grp">Today</div>
+            <div class="list">
+              <div class="row" style="border-color:var(--ink)"><span class="t" style="color:var(--ink-muted); font-weight:500">Phone mic · 6 Dec 09:58</span><span class="pill p-rec"><span class="recdot" style="width:7px;height:7px"></span>Recording <span class="num">14:06</span></span>
+                <span class="m" style="grid-column:1/3"><svg class="i s"><use href="#i-mic"/></svg>Phone mic<span class="dotsep">09:58</span><span class="dotsep ltag"><svg class="i s"><use href="#i-lock"/></svg>Lock screen</span></span></div>
+              <div class="row"><span class="t">Voice note: contractor list</span><span class="pill p-ok"><svg class="i s"><use href="#i-check"/></svg>Synced</span>
+                <span class="m"><svg class="i s"><use href="#i-mic"/></svg>Phone mic<span class="dotsep">08:41</span><span class="dotsep num">3:12</span></span></div>
+            </div>
+            <div class="grp">This week</div>
+            <div class="list">
+              <div class="row"><span class="t">Candidate interview, backend</span><span class="pill p-ok"><svg class="i s"><use href="#i-check"/></svg>Synced</span>
+                <span class="m"><svg class="i s"><use href="#i-rec"/></svg>Plaud<span class="dotsep">Thu</span><span class="dotsep num">58:40</span></span></div>
+              <div class="row"><span class="t">1:1 with Sam</span><span class="pill p-ok"><svg class="i s"><use href="#i-check"/></svg>Synced</span>
+                <span class="m"><svg class="i s"><use href="#i-mic"/></svg>Phone mic<span class="dotsep">Wed</span><span class="dotsep num">31:05</span></span></div>
+            </div>
+          </div>
+          <div class="fab"><span class="imp"><svg class="i s"><use href="#i-file"/></svg>Import</span><span class="rec" aria-label="Record"><span></span></span></div>
+          <div class="tb"><span class="on"><svg class="i"><use href="#i-list"/></svg>Recordings</span><span><svg class="i"><use href="#i-plug"/></svg>Sources</span><span><svg class="i"><use href="#i-gear"/></svg>Settings</span></div>
+        </div></div>
+        <div class="cap"><h3>SCR-558 · P14 · After unlocking: the recording is already in the list <a class="qref" href="#d5">D5</a></h3><p>P2 when Priya unlocks 14 minutes into the meeting. The recording has the default "Source · date" title and a small "Lock screen" tag, which also shows in its details. Tapping the row opens P3 with the timer already running.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ ANDROID LOCKED ============ -->
+  <section id="android">
+    <div class="sec-hd">
+      <h2>Android, phone locked</h2>
+      <p class="muted">Swipe down on the lock screen, tap Record, and the panel closes. The phone stays locked. Drawn on a Galaxy-like phone (the S25 Ultra is the test device). Quick Settings works the same way on Pixel and other phones.</p>
+    </div>
+    <div class="phones">
+
+      <!-- L1 QS -->
+      <div class="ph-wrap">
+        <div class="phone"><div class="os wa">
+          <div class="osb"><span class="l">09:58</span><span class="pcam"></span><span class="r">5G ▮ 82%</span></div>
+          <div class="qsp">
+            <div class="top"><span>Sat 6 December</span><span><svg class="i s"><use href="#i-lock"/></svg></span></div>
+            <div class="bri"><i></i></div>
+            <div class="tiles">
+              <div class="tile on"><span class="ic"><svg class="i"><use href="#i-wifi"/></svg></span><b>Internet</b><small>Office Wi-Fi</small></div>
+              <div class="tile on"><span class="ic"><svg class="i"><use href="#i-bt"/></svg></span><b>Bluetooth</b><small>On</small></div>
+              <div class="tile ours" style="outline:2px solid #ffd44d; outline-offset:2px"><span class="ic"><svg class="i"><use href="#i-recbtn"/></svg></span><b>Record</b><small>ScribeWorks</small></div>
+              <div class="tile"><span class="ic"><svg class="i"><use href="#i-moon"/></svg></span><b>Do not disturb</b><small>Off</small></div>
+              <div class="tile"><span class="ic"><svg class="i"><use href="#i-flash"/></svg></span><b>Flashlight</b><small>Off</small></div>
+              <div class="tile"><span class="ic"><svg class="i"><use href="#i-rotate"/></svg></span><b>Auto rotate</b><small>Off</small></div>
+            </div>
+            <div class="more"><svg class="i s"><use href="#i-lock"/></svg>Unlock to edit tiles</div>
+          </div>
+          <span class="tap" style="left:26px; top:176px"></span>
+          <div class="lk-sp"></div>
+          <div class="lk-hint">Locked</div>
+        </div></div>
+        <div class="cap"><h3>SCR-558 · L1 · Quick Settings on a locked phone</h3><p><span class="flowcap" style="display:inline-flex"><span class="n">1</span></span> Swipe down twice and tap <b>Record</b>. The tile says "Record" with ScribeWorks underneath and shows nothing about any recording. Nothing visible happens between the tap and L2: the start screen opens and closes in a moment.</p></div>
+      </div>
+
+      <!-- L2 lock screen recording -->
+      <div class="ph-wrap">
+        <div class="phone"><div class="os wa" style="position:relative">
+          <div class="osb"><span class="l"><span class="lvchip"><i></i>0:04</span></span><span class="pcam"></span><span class="r"><span class="micdot"></span>5G ▮ 82%</span></div>
+          <div class="lk-lock"><svg class="i"><use href="#i-lock"/></svg></div>
+          <div class="lk-clock">09:58</div>
+          <div class="lk-date">Sat 6 December</div>
+          <div style="height:26px"></div>
+          <span class="lbl556" style="right:22px; top:178px">SCR-556</span>
+          <div class="ntf">
+            <div class="hd"><img src="../brand/logo/mark.svg" alt="" class="mk"><b>ScribeWorks</b><span>· now</span></div>
+            <div class="t"><span class="recdot"></span>Recording<span class="tm">0:04</span></div>
+            <div class="acts"><span>Pause</span><span>Bookmark</span><span class="stop">Stop</span></div>
+          </div>
+          <div class="lk-sp"></div>
+          <div class="lk-corners"><span class="lk-btn"><svg class="i"><use href="#i-phone"/></svg></span><span class="lk-btn"><svg class="i"><use href="#i-cam"/></svg></span></div>
+        </div></div>
+        <div class="cap"><h3>SCR-558 · L2 · Recording, still locked <a class="qref" href="#d3">D3</a></h3><p><span class="flowcap" style="display:inline-flex"><span class="n">2</span></span> One short vibration. Then SCR-556's notification, the red timer chip in the status bar, and the system's green mic dot. On a Galaxy it's also in the Now Bar. This page doesn't design that card: it's a placeholder for SCR-556.</p></div>
+      </div>
+
+      <!-- L3 QS recording -->
+      <div class="ph-wrap">
+        <div class="phone"><div class="os wa">
+          <div class="osb"><span class="l"><span class="lvchip"><i></i>14:06</span></span><span class="pcam"></span><span class="r"><span class="micdot"></span>5G ▮ 80%</span></div>
+          <div class="qsp">
+            <div class="top"><span>Sat 6 December</span><span><svg class="i s"><use href="#i-lock"/></svg></span></div>
+            <div class="bri"><i></i></div>
+            <div class="tiles">
+              <div class="tile on"><span class="ic"><svg class="i"><use href="#i-wifi"/></svg></span><b>Internet</b><small>Office Wi-Fi</small></div>
+              <div class="tile on"><span class="ic"><svg class="i"><use href="#i-bt"/></svg></span><b>Bluetooth</b><small>On</small></div>
+              <div class="tile ours on" style="grid-column:span 2"><span class="ic"><svg class="i"><use href="#i-stop"/></svg></span><b>Recording 14:06</b><small>ScribeWorks · Tap to stop</small></div>
+            </div>
+          </div>
+          <div style="height:10px"></div>
+          <div class="ntf dk">
+            <div class="hd"><img src="../brand/logo/mark.svg" alt="" class="mk"><b>ScribeWorks</b><span>· 14 min</span></div>
+            <div class="t"><span class="recdot"></span>Recording<span class="tm">14:06</span></div>
+            <div class="acts"><span>Pause</span><span>Bookmark</span><span class="stop">Stop</span></div>
+          </div>
+          <span class="lbl556" style="right:22px; top:236px">SCR-556</span>
+          <div class="lk-sp"></div>
+          <div class="lk-hint">Locked</div>
+        </div></div>
+        <div class="cap"><h3>SCR-558 · L3 · The tile while recording <a class="qref" href="#d1">D1</a></h3><p>The tile turns on and shows "Recording" with the time. Tapping it stops and saves, like Stop on the notification. A recording started inside the app shows here the same way. Paused shows "Paused 14:06 · Tap to stop".</p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ IPHONE LOCKED ============ -->
+  <section id="iphone">
+    <div class="sec-hd">
+      <h2>iPhone, phone locked</h2>
+      <p class="muted">One ScribeWorks control (a Control widget) works in three places: a Lock Screen bottom button, Control Center, and the Action button (SCR-559). Siri runs the same intent. Whether it can start <b>without Face ID</b> is the open spike. L8 shows what happens if it can't.</p>
+    </div>
+    <div class="phones">
+
+      <!-- L4 lock screen control -->
+      <div class="ph-wrap">
+        <div class="phone"><div class="os wi" style="position:relative">
+          <div class="osb"><span class="l">5G</span><span class="isl"></span><span class="r">▮ 82%</span></div>
+          <div class="lk-lock"><svg class="i"><use href="#i-lock"/></svg></div>
+          <div class="lk-date">Saturday 6 December</div>
+          <div class="lk-clock">9:58</div>
+          <div class="lk-sp"></div>
+          <div class="lk-corners"><span class="lk-btn ours"><svg class="i l"><use href="#i-recbtn"/></svg></span><span class="lk-btn"><svg class="i"><use href="#i-cam"/></svg></span></div>
+          <span class="tap hold" style="left:37px; bottom:28px"></span>
+          <div class="lk-bar"></div>
+        </div></div>
+        <div class="cap"><h3>SCR-558 · L4 · Lock Screen control</h3><p><span class="flowcap" style="display:inline-flex"><span class="n">1</span></span> The ScribeWorks control replaces the torch in a bottom corner. iOS makes Lock Screen buttons need a press and hold, which also stops pocket starts. The icon is the record glyph, not our logo, to match the other buttons.</p></div>
+      </div>
+
+      <!-- L5 live activity -->
+      <div class="ph-wrap">
+        <div class="phone"><div class="os wi" style="position:relative">
+          <div class="osb"><span class="l">5G</span><span class="isl"></span><span class="r"><span class="micdot ios"></span>▮ 82%</span></div>
+          <div class="lk-lock"><svg class="i"><use href="#i-lock"/></svg></div>
+          <div class="lk-date">Saturday 6 December</div>
+          <div class="lk-clock">9:58</div>
+          <div style="height:30px"></div>
+          <span class="lbl556" style="left:22px; top:196px">SCR-556</span>
+          <div class="la">
+            <div class="row1"><img src="../brand/logo/mark-dark.svg" alt="" class="mk l"><span class="tt"><b>Recording</b><small>ScribeWorks</small></span><span class="tm">0:03</span></div>
+            <div class="acts"><span><svg class="i s"><use href="#i-pause"/></svg>Pause</span><span><svg class="i s"><use href="#i-bmk"/></svg>Mark</span><span class="stop"><svg class="i s"><use href="#i-stop"/></svg>Stop</span></div>
+          </div>
+          <div class="lk-sp"></div>
+          <div class="lk-corners"><span class="lk-btn ours" style="background:#f0643f; color:#1a0d08"><svg class="i l"><use href="#i-stop"/></svg></span><span class="lk-btn"><svg class="i"><use href="#i-cam"/></svg></span></div>
+          <div class="lk-bar"></div>
+        </div></div>
+        <div class="cap"><h3>SCR-558 · L5 · Recording, still locked <a class="qref" href="#d1">D1</a><a class="qref" href="#d3">D3</a></h3><p><span class="flowcap" style="display:inline-flex"><span class="n">2</span></span> A short haptic, then SCR-556's Live Activity and the orange mic dot. The control is a toggle, so it turns into Stop while recording. The Live Activity here is a placeholder for SCR-556's design.</p></div>
+      </div>
+
+      <!-- L6 control center -->
+      <div class="ph-wrap">
+        <div class="phone"><div class="os wi dim" style="position:relative">
+          <div class="osb"><span class="l">5G</span><span class="isl"></span><span class="r">▮ 82%</span></div>
+          <div style="height:40px"></div>
+          <div class="ccg">
+            <div class="w2 mod" style="grid-row: span 2; aspect-ratio:auto; display:grid; grid-template-columns:1fr 1fr; gap:8px; place-items:center"><svg class="i"><use href="#i-plane"/></svg><svg class="i"><use href="#i-wifi"/></svg><svg class="i"><use href="#i-bt"/></svg><svg class="i"><use href="#i-moon"/></svg></div>
+            <div class="w2 mod" style="grid-row: span 2"><b style="font-size:12px">Not playing</b><span style="opacity:.7">Music</span></div>
+            <div><svg class="i"><use href="#i-flash"/></svg></div>
+            <div><svg class="i"><use href="#i-cam"/></svg></div>
+            <div class="ours"><svg class="i l"><use href="#i-recbtn"/></svg><small>Record</small></div>
+            <div><svg class="i"><use href="#i-rotate"/></svg></div>
+          </div>
+          <span class="tap" style="left:178px; top:171px"></span>
+          <div class="lk-sp"></div>
+        </div></div>
+        <div class="cap"><h3>SCR-558 · L6 · Control Center</h3><p>Swipe down from the top right, even when locked. The same control, added by the person through Control Center's edit mode. In Control Center a single tap is enough, with no press and hold.</p></div>
+      </div>
+
+      <!-- L7 siri -->
+      <div class="ph-wrap">
+        <div class="phone"><div class="os wi dim" style="position:relative">
+          <div class="osb"><span class="l">5G</span><span class="isl"></span><span class="r"><span class="micdot ios"></span>▮ 82%</span></div>
+          <div class="lk-sp"></div>
+          <div class="siri" style="position:relative; z-index:2">
+            <div class="said">"Start a recording in ScribeWorks"</div>
+            <div style="display:flex; gap:9px; align-items:center"><img src="../brand/logo/mark-dark.svg" alt="" class="mk l"><span class="ans">Recording. Stop it from the Lock Screen.</span></div>
+          </div>
+          <div style="height:18px"></div>
+          <div class="siri-orb" style="position:relative; z-index:2"></div>
+        </div></div>
+        <div class="cap"><h3>SCR-558 · L7 · Siri</h3><p>An App Shortcut, so it works with no setup. Siri reads one short line back and the Live Activity from L5 appears. The phrases are "Start a recording in ScribeWorks" and "Record with ScribeWorks". Siri never says the title or anything else about the recording.</p></div>
+      </div>
+
+      <!-- L8 face id fallback -->
+      <div class="ph-wrap">
+        <div class="phone"><div class="os wi dim" style="position:relative">
+          <div class="osb"><span class="l">5G</span><span class="isl"></span><span class="r">▮ 82%</span></div>
+          <div style="height:120px"></div>
+          <div style="position:relative; z-index:2; display:grid; gap:14px; justify-items:center; text-align:center; padding:0 30px">
+            <div class="fid"><svg viewBox="0 0 24 24"><use href="#i-faceid"/></svg></div>
+            <b style="font-size:16px">Face ID</b>
+            <span style="font-size:13px; opacity:.85">ScribeWorks · Start recording</span>
+          </div>
+          <div class="lk-sp"></div>
+          <div class="toastos" style="position:relative; z-index:2; margin-bottom:24px"><svg class="i"><use href="#i-info"/></svg><b>Starts after Face ID</b><small>The phone locks again after the recording starts.</small></div>
+        </div></div>
+        <div class="cap"><h3>SCR-558 · L8 · Fallback if the spike fails: Face ID first <a class="qref" href="#d6">D6</a></h3><p>Only if a locked iPhone can't start the mic. The control is marked "needs authentication", so iOS asks for Face ID and then runs the same intent without opening the app. It's a glance, not a full unlock. Siri would ask for Face ID the same way.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ STATES ============ -->
+  <section id="states">
+    <div class="sec-hd">
+      <h2>States</h2>
+      <p class="muted">What the tile, the control and Siri do when a plain start can't happen. Messages on a locked phone never name a recording or a person.</p>
+    </div>
+    <div class="app stage">
+      <div class="states">
+        <div class="st"><b style="color:var(--ink)">S9 · Setting off, tile or control used <a class="qref" href="#d2">D2</a></b><span>The tile and the control can still be on the panel after the setting is turned off. Using them asks to unlock (Face ID on iPhone), then starts recording. The tile's second line says "Unlock to record".</span>
+          <div class="toastos" style="color:#fff; margin:6px 0 0"><svg class="i"><use href="#i-lock"/></svg><b>Unlock to record</b><small>Turn on "Start from the lock screen" in ScribeWorks to skip this.</small></div></div>
+        <div class="st"><b style="color:var(--ink)">S10 · Before the first unlock after a restart</b><span>Storage is locked until the first unlock (SCR-557 D7). The tile shows "Unlock once to record". The iPhone control and Siri reply the same way. Nothing is recorded.</span>
+          <div class="toastos" style="color:#fff; margin:6px 0 0"><svg class="i"><use href="#i-lock"/></svg><b>Unlock once to record</b><small>Needed after the phone restarts.</small></div></div>
+        <div class="st"><b style="color:var(--ink)">S11 · Microphone busy</b><span>A phone call or another app has the mic. No recording starts. A notification says so, and the tile goes back to Record. ScribeWorks doesn't retry by itself.</span>
+          <div class="ntf dk" style="margin:6px 0 0"><div class="hd"><img src="../brand/logo/mark.svg" alt="" class="mk"><b>ScribeWorks</b></div><div class="t" style="font-size:13.5px">Couldn't start recording</div><div class="x">The microphone is in use by a call.</div></div></div>
+        <div class="st"><b style="color:var(--ink)">S12 · Microphone permission taken away</b><span>The person turned the mic off for ScribeWorks in system settings. The notification asks them to open the app, which needs an unlock. P11 and P13 show the Microphone row as not ready.</span>
+          <div class="ntf dk" style="margin:6px 0 0"><div class="hd"><img src="../brand/logo/mark.svg" alt="" class="mk"><b>ScribeWorks</b></div><div class="t" style="font-size:13.5px">Microphone not allowed</div><div class="x">Open ScribeWorks to allow it.</div></div></div>
+        <div class="st"><b style="color:var(--ink)">S13 · Already recording <a class="qref" href="#d1">D1</a></b><span>There's only ever one recording. If one is running, whether it was started in the app or from the lock screen, the tile and the control show it (L3, L5), and a tap stops and saves it. Siri's "Start a recording" replies "Already recording".</span></div>
+        <div class="st"><b style="color:var(--ink)">S14 · Notifications off (Android)</b><span>Without notification permission the recording can't show on the lock screen, so a locked start is refused. The tile shows "Unlock to record" and P11 marks Notifications as not ready, with a button to fix it.</span></div>
+        <div class="st"><b style="color:var(--ink)">S15 · Not enough space</b><span>Under about 200 MB free, the start is refused with "Not enough space to record". It's the same check as the in-app Record button.</span></div>
+        <div class="st"><b style="color:var(--ink)">S16 · Signed out or offline</b><span>Recording doesn't need the server. A locked start works the same way. Transcription and upload wait as usual (SCR-560 covers doing them while locked).</span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ INHERITED ============ -->
+  <section id="inherited">
+    <div class="sec-hd">
+      <h2>Taken from the epic (still open on SCR-557)</h2>
+      <p class="muted">These mockups assume the epic's recommended answers. If any of them changes, these screens change too.</p>
+    </div>
+    <div class="card" style="padding:0; overflow:hidden">
+      <table class="inh">
+        <tr><th style="width:70px">Epic</th><th>Assumed here</th><th>Where it shows</th></tr>
+        <tr><td><b>D3</b></td><td>The lock screen shows only "Recording" or "Paused" and the time. It never shows a title, people or text.</td><td>L2, L3, L5, L7, S9–S12</td></tr>
+        <tr><td><b>D4</b></td><td>Stop, Pause and Bookmark work without unlocking, and Stop always saves.</td><td>L3 and L5 (tapping the tile or control stops)</td></tr>
+        <tr><td><b>D5</b> · epic Q1</td><td>A locked start is opt-in and off by default. The mic indicator and our notification always show.</td><td>P10, P11, P13, S9</td></tr>
+        <tr><td><b>D6</b></td><td>Android uses an invisible <code>showWhenLocked</code> start screen. It's never on the main React Native activity.</td><td>How it works, L1</td></tr>
+        <tr><td><b>D7</b></td><td>There's no recording before the first unlock after a restart.</td><td>S10</td></tr>
+        <tr><td><b>D8</b></td><td>Side key, Quick Tap and the Action button setup are in SCR-559, not here.</td><td>P11, P13 (greyed rows)</td></tr>
+      </table>
+    </div>
+  </section>
+
+  <!-- ============ DECISIONS ============ -->
+  <section id="decisions">
+    <div class="sec-hd">
+      <h2>Decisions</h2>
+      <p class="muted"><b>Decided 6 Dec 2026:</b> Joel picked the recommended answer for all seven questions. They are recorded on SCR-558 as D1–D7. The question forms are kept in the r1 review copy (not in the repo).</p>
+    </div>
+    <div class="card" style="padding:0; overflow:hidden">
+      <table class="inh">
+        <tr><th style="width:56px"></th><th style="width:26%">Question</th><th>Answer</th><th style="width:130px">Screens</th></tr>
+        <tr id="d1"><td><b>D1</b></td><td>Tile or control while recording</td><td>Shows "Recording" and the time. A tap stops and saves, including a recording started in the app.</td><td>L3, L5, S13</td></tr>
+        <tr id="d2"><td><b>D2</b></td><td>Setting off, tile, control or Siri used</td><td>Ask to unlock (Face ID on iPhone), then start recording. The tile's second line says "Unlock to record".</td><td>S9</td></tr>
+        <tr id="d3"><td><b>D3</b></td><td>Knowing it started without looking</td><td>One short vibration on start and two on stop. No sound.</td><td>L2, L5</td></tr>
+        <tr id="d4"><td><b>D4</b></td><td>Android "Ready to record" notification and home-screen widget</td><td>Neither in this feature. The Quick Settings tile is enough.</td><td>P11</td></tr>
+        <tr id="d5"><td><b>D5</b></td><td>Mark recordings started from the lock screen</td><td>Yes: a small "Lock screen" tag on the list row and in the details, on the phone and the web. The server stores how the recording started.</td><td>P14</td></tr>
+        <tr id="d6"><td><b>D6</b></td><td>iPhone, if the spike shows a locked start can't work</td><td>Ship with Face ID first (the control and intent need authentication), with the same setting and screens. Android isn't affected.</td><td>L8, P13</td></tr>
+        <tr id="d7"><td><b>D7</b></td><td>Turning the setting on</td><td>A setup page with the risk line, a readiness checklist, "Add tile" through the system prompt on Android, and the Lock Screen steps on iPhone.</td><td>P11, P12, P13</td></tr>
+      </table>
+    </div>
+  </section>
+</main>
+
+<script>
+// theme (#dark in the URL opens dark, for screenshots)
+const setTheme = dark => {
+  document.body.classList.toggle('dark', dark);
+  for (const r of document.querySelectorAll('input[name=theme]')) r.checked = (r.value === 'dark') === dark;
+};
+for (const r of document.querySelectorAll('input[name=theme]')) {
+  r.addEventListener('change', () => setTheme(r.value === 'dark' && r.checked));
+}
+if (location.hash === '#dark') setTheme(true);
+
+</script>
+</body>
+</html>

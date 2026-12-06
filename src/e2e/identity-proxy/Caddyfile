@@ -1,0 +1,30 @@
+# Test proxy for E1. Two users: alice / alice-pw, bob / bob-pw, carol / carol-pw (test credentials only).
+{
+	admin off
+	auto_https off
+}
+
+:8080 {
+	# Strip the identity headers on EVERY route, pass-through routes included.
+	request_header -X-Forwarded-Email
+	request_header -X-Forwarded-User
+
+	# The pass-through paths of docs/identity-proxy.md, same meaning: case-insensitive, by path segment.
+	@passthrough path_regexp (?i)^/(api/app|api/hooks/fetch|health|mcp|\.well-known/oauth-protected-resource|\.well-known/oauth-authorization-server|oauth/(token|register|revoke))(/|$)
+
+	handle @passthrough {
+		reverse_proxy scribeworks:8080
+	}
+
+	handle {
+		basic_auth {
+			alice $2a$14$L8anzB77P6DiUkL2fwlTfesVCTPHHaNgqsYiELQVCDFlruT1lr3OO
+			bob $2a$14$7ybjNLnRx/Aug9dF03N.kOVYnOahFHhhJulQePTTvikDGazbkkuum
+			carol $2a$14$wRzkTRdBzTCPzn.WFG5xSun.2A1FvZB1cbUXcs0mZPR9fgpJaHPiS
+		}
+		reverse_proxy scribeworks:8080 {
+			header_up X-Forwarded-Email "{http.auth.user.id}@example.com"
+			header_up X-Forwarded-User "{http.auth.user.id}"
+		}
+	}
+}

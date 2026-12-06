@@ -323,6 +323,7 @@ describe('liveConnector', () => {
     await store.clear();
 
     expect(seen[0].baseUrl).toBe('https://scribe.example');
+    expect(seen[0].hubPath).toBe('/api/app/hubs/live');
     expect(first).toBe('swd_x');
     expect(token()).toBeNull();
   });

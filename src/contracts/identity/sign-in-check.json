@@ -1,0 +1,15 @@
+{
+  "cameFrom": "172.18.0.1 · not in 10.0.4.0/24, 127.0.0.1",
+  "cameFromTrusted": false,
+  "checks": [
+    { "name": "peer", "label": "Came from", "outcome": "failed", "detail": "172.18.0.1 · not in 10.0.4.0/24, 127.0.0.1" },
+    { "name": "header", "label": "Email header", "outcome": "not_checked", "detail": "X-Forwarded-Email · present, ignored" },
+    { "name": "email", "label": "Email", "outcome": "not_checked", "detail": "Not checked" },
+    { "name": "name", "label": "Name header", "outcome": "not_checked", "detail": "X-Forwarded-User · present, ignored" }
+  ],
+  "problem": {
+    "title": "The email header came from an address that isn't trusted",
+    "advice": "ScribeWorks ignored it. Add the proxy's address to SCRIBEWORKS_TRUSTED_PROXIES, or stop other machines reaching ScribeWorks directly."
+  },
+  "signedInBy": "Your existing session (cookie), so this page still loads"
+}

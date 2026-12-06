@@ -97,7 +97,7 @@ export function createFakeSpeakersApi(): FakeSpeakersApi {
       })),
     },
     segments: segments.map((s) => ({ ...s })),
-    audioUrl: 'https://scribeworks.example/api/recordings/server-1/audio',
+    audioUrl: 'https://scribeworks.example/api/app/recordings/server-1/audio',
   });
 
   const fake: FakeSpeakersApi = {

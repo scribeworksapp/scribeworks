@@ -10,6 +10,8 @@ import {
 } from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
 import { api, signInUrl } from './api/client';
+import { AuthOptionsProvider, useAuthOptions, useAuthOptionsStatus } from './AuthOptionsContext';
+import { NoIdentityPage } from './pages/NoIdentityPage';
 import type { Me } from './api/meTypes';
 
 const SIGNED_OUT: Me = {
@@ -59,7 +61,11 @@ export function MeProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo(() => ({ me, failed, retry: load, signOut }), [me, failed, load, signOut]);
-  return <MeContext.Provider value={value}>{children}</MeContext.Provider>;
+  return (
+    <AuthOptionsProvider>
+      <MeContext.Provider value={value}>{children}</MeContext.Provider>
+    </AuthOptionsProvider>
+  );
 }
 
 // The signed-in person, or null until /api/me has loaded.
@@ -88,6 +94,8 @@ export function RequireSignIn({
   children: ReactNode;
 }) {
   const { me, failed, retry } = useContext(MeContext);
+  const options = useAuthOptions();
+  const optionsStatus = useAuthOptionsStatus();
   const location = useLocation();
 
   if (failed) {
@@ -102,6 +110,26 @@ export function RequireSignIn({
   }
   if (!me) return null;
   if (!me.signedIn) {
+    // Wait for the options: behind a proxy this is W17, never the sign-in page (C7).
+    if (optionsStatus === 'failed') {
+      // Without the options we can't tell Google from a proxy, so we guess neither.
+      return (
+        <div role="alert" className="mx-auto mt-24 max-w-sm text-center">
+          <p className="text-ink">We couldn&apos;t reach the server to see how to sign you in.</p>
+          <button
+            type="button"
+            className="btn-signal mt-4"
+            onClick={() => window.location.reload()}
+          >
+            Try again
+          </button>
+        </div>
+      );
+    }
+    if (!options) return null;
+    if (options.mode === 'proxy' && options.proxy) {
+      return <NoIdentityPage proxyName={options.proxy.name} refused={options.proxy.refused} />;
+    }
     return <Navigate to={signInUrl(location.pathname + location.search)} replace />;
   }
   if (me.state === 'pending' && !allowPending) return <Navigate to="/pending" replace />;

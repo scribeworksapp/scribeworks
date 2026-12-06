@@ -188,7 +188,7 @@ describe('recording screen with speakers', () => {
     expect(mockProps.sheet?.speaker?.id).toBe('speaker-3');
     expect(mockProps.sheet?.audio).toEqual({
       localUri: 'file:///a.m4a',
-      remoteUrl: 'https://scribeworks.example/api/recordings/server-1/audio',
+      remoteUrl: 'https://scribeworks.example/api/app/recordings/server-1/audio',
       headers: { Authorization: 'Bearer swd_secret' },
     });
     await expect(mockProps.sheet?.names('le')).resolves.toEqual([

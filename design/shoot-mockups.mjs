@@ -1,7 +1,8 @@
 // Renders every screen of a mockup page to PNGs next to it, in light and dark, at 2x.
 // Works for any design/<folder>/<name>-mockups.html built on the SCR-2 page's markup:
 // each .ph-wrap / .web-wrap holds a .phone or .browser frame and a .cap h3 title, and
-// the diagrams (#model .diag, SCR-3's #templates > .stage) and the named sections in SECTIONS
+// the diagrams (#model .diag, SCR-3's #templates > .stage, SCR-560's #life .flowcard) and the named sections in SECTIONS
+// (SCR-558's diagram is section#how)
 // are shot whole.
 // Needs playwright-core and a Chromium binary in CHROME, for example
 // ~/.cache/ms-playwright/chromium_headless_shell-*/chrome-headless-shell-linux64/chrome-headless-shell
@@ -11,7 +12,7 @@ import { pathToFileURL } from 'node:url';
 import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
 
-const SECTIONS = ['states', 'tools', 'events', 'inuse'];
+const SECTIONS = ['how', 'states', 'tools', 'events', 'inuse'];
 const file = path.resolve(process.argv[2]);
 const out = path.join(path.dirname(file), 'png');
 const slug = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
@@ -24,7 +25,7 @@ await page.goto(pathToFileURL(file).href, { waitUntil: 'load' });
 for (const theme of ['light', 'dark']) {
   await page.evaluate((t) => document.body.classList.toggle('dark', t === 'dark'), theme);
   const shots = [];
-  for (const [name, sel] of [['overview', '#model .diag'], ['detect', '#templates > .stage']]) {
+  for (const [name, sel] of [['overview', '#model .diag'], ['detect', '#templates > .stage'], ['lifecycle', '#life .flowcard']]) {
     const el = await page.$(sel);
     if (el) shots.push([name, el]);
   }

@@ -138,3 +138,12 @@ for (const colorScheme of ['light', 'dark'] as const) {
     await expect(component).toHaveScreenshot(`device-sign-in-${colorScheme}.png`);
   });
 }
+
+test('device sign-in: confirm page names the proxy', async ({ mount }) => {
+  const component = await mount(<DeviceSignInPageStory proxy />, {
+    hooksConfig: { route: `/device-sign-in?${query}&device=Pixel%209` },
+  });
+
+  await expect(component).toContainText("You're signing in through Acme sign-in");
+  await expect(component).not.toContainText('Google');
+});

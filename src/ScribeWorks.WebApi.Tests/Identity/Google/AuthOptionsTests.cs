@@ -19,6 +19,7 @@ public class AuthOptionsTests : ApiTestFixture
         body!["google"]!.GetValue<bool>().ShouldBeFalse();
         body["signupMode"]!.GetValue<string>().ShouldBe("approval");
         body["allowedDomains"]!.AsArray().ShouldBeEmpty();
+        body["mode"]!.GetValue<string>().ShouldBe("off");
     }
 
     [Test]

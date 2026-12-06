@@ -3,7 +3,8 @@
 
 Writes, next to this folder (design/brand/):
   logo/   mark, mark-dark, mark-mono, favicon, lockup-light, lockup-dark (SVG, text outlined to paths)
-  png/    app icon, Android adaptive foreground, splash, favicons, PWA icons, lockups
+  png/    app icon (plus standard sizes), Android adaptive foreground, splash, favicons and favicon.ico, PWA icons,
+          lockups, social cards
   tokens.css, overview.png
 
 Every SVG it writes is plain paths, so nothing depends on a font being installed.
@@ -17,6 +18,7 @@ Every SVG it writes is plain paths, so nothing depends on a font being installed
 import argparse
 import io
 import json
+import struct
 import urllib.request
 from pathlib import Path
 
@@ -169,8 +171,36 @@ def lockup(fill, ink, mark_ink, fraunces, inter):
 
 def png(svg_text, out, width, height, background=None):
     out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_bytes(png_bytes(svg_text, width, height, background))
+
+
+def png_bytes(svg_text, width, height, background=None):
     data = resvg_py.svg_to_bytes(svg_string=svg_text, width=width, height=height, background=background, skip_system_fonts=True)
-    out.write_bytes(bytes(data))
+    return bytes(data)
+
+
+def ico(svg_text, out, sizes):
+    """A .ico holding one PNG per size (Vista and later read PNG entries), for /favicon.ico requests."""
+    images = [png_bytes(svg_text, s, s) for s in sizes]
+    header = struct.pack("<HHH", 0, 1, len(images))
+    offset = len(header) + 16 * len(images)
+    entries, blobs = b"", b""
+    for size, data in zip(sizes, images):
+        dim = 0 if size >= 256 else size
+        entries += struct.pack("<BBBBHHII", dim, dim, 0, 0, 1, 32, len(data), offset)
+        blobs += data
+        offset += len(data)
+    out.write_bytes(header + entries + blobs)
+
+
+def social_card(ground, lockup_svg, lockup_width):
+    """1200 x 630 link preview (Open Graph, X, Slack, LinkedIn): the lockup centred on the ground colour."""
+    W, H = 1200, 630
+    scale = min(0.7 * W / lockup_width, 2.6)
+    inner = lockup_svg.split("</title>", 1)[1].rsplit("</svg>", 1)[0]
+    x, y = (W - lockup_width * scale) / 2, (H - 52 * scale) / 2
+    body = f'<rect width="{W}" height="{H}" fill="{ground}"/><g transform="translate({num(x)} {num(y)}) scale({num(scale)})">{inner}</g>'
+    return svg(f"0 0 {W} {H}", body, W, H)
 
 
 def tokens_css(tokens):
@@ -313,6 +343,13 @@ def main():
     png(marks["favicon"], out / "favicon-16.png", 16, 16)
     png(marks["lockup-light"], out / "lockup-light-104h.png", round(light_w * 2), 104)
     png(marks["lockup-dark"], out / "lockup-dark-104h.png", round(dark_w * 2), 104)
+    # Standard square sizes of the app icon for third-party sites: 120 is the Google OAuth consent-screen logo,
+    # 500 suits GitHub, Slack and other avatars, the rest cover extension stores and integrations.
+    for size in (48, 64, 96, 120, 128, 256, 500):
+        png(marks["app-icon"], out / f"app-icon-{size}.png", size, size)
+    ico(marks["favicon"], out / "favicon.ico", (16, 32, 48))
+    png(social_card(light["ground"], marks["lockup-light"], light_w), out / "social-card-1200x630.png", 1200, 630)
+    png(social_card(dark["ground"], marks["lockup-dark"], dark_w), out / "social-card-dark-1200x630.png", 1200, 630)
 
     (BRAND / "tokens.css").write_text(tokens_css(tokens))
     png(overview(tokens, fraunces, inter, label_face, marks), BRAND / "overview.png", 1600, 980)

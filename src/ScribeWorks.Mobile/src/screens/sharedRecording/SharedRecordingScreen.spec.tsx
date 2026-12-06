@@ -47,7 +47,7 @@ describe('shared recording', () => {
     await setup();
     await screen.findByText('Okay, let us start.');
     expect(useAudioPlayer).toHaveBeenLastCalledWith({
-      uri: 'https://scribe.example.com/api/recordings/shared-1/audio',
+      uri: 'https://scribe.example.com/api/app/recordings/shared-1/audio',
       headers: { Authorization: 'Bearer fake-secret' },
     });
   });

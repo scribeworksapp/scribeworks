@@ -39,10 +39,17 @@ describe('httpWebhooksApi', () => {
 
     const summary = await api.summary();
 
-    expect(calls[0].url).toBe('https://scribe.example.com/api/webhooks/summary');
+    expect(calls[0].url).toBe('https://scribe.example.com/api/app/webhooks/summary');
     expect(calls[0].init?.headers).toMatchObject({ Authorization: 'Bearer swd_secret' });
     expect(summary).toEqual(golden('webhooks/summary.json'));
     expect(shapeDiff(summary, golden('webhooks/summary.json'))).toEqual([]);
+  });
+
+  it('webhooks calls are under /api/app/', async () => {
+    const { api, calls } = apiWith(() => ({ status: 200, body: golden('webhooks/summary.json') }));
+    await api.summary();
+    await api.setSendToWebhooks('r1', true);
+    expect(calls.every((c) => c.url.startsWith('https://scribe.example.com/api/app/'))).toBe(true);
   });
 
   it('httpWebhooksApi: setSendToWebhooks puts { send }', async () => {
@@ -53,7 +60,7 @@ describe('httpWebhooksApi', () => {
 
     await api.setSendToWebhooks('rec/1', false);
 
-    expect(calls[0].url).toBe('https://scribe.example.com/api/recordings/rec%2F1/webhooks');
+    expect(calls[0].url).toBe('https://scribe.example.com/api/app/recordings/rec%2F1/webhooks');
     expect(calls[0].init?.method).toBe('PUT');
     expect(calls[0].init?.headers).toMatchObject({ Authorization: 'Bearer swd_secret' });
     expect(JSON.parse(calls[0].init?.body as string)).toEqual(golden('webhooks/send-request.json'));

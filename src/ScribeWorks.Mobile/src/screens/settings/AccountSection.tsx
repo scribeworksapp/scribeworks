@@ -1,26 +1,67 @@
-import { useState, useSyncExternalStore } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useServices } from '../../services/ServicesProvider';
 import { fonts, useTheme } from '../../theme';
+import { appUrl } from '../../upload/appUrl';
 import { settingsSectionTestIds } from '../screenTestIds';
 
-export const accountTestIds = { signOut: 'account-sign-out' } as const;
+export const accountTestIds = {
+  signOut: 'account-sign-out',
+  signedInVia: 'account-signed-in-via',
+} as const;
+
+// The part of GET /api/app/auth/options (C7) that says how this phone signed in.
+interface SignInMethod {
+  mode: string;
+  proxy: { name: string } | null;
+}
+
+function methodLine(method: SignInMethod | null, email: string | null): string | null {
+  const who = email ? ` as ${email}` : '';
+  if (method?.mode === 'proxy' && method.proxy) {
+    return `Signed in through ${method.proxy.name}${who}`;
+  }
+  if (method?.mode === 'google') return `Signed in with Google${who}`;
+  return null;
+}
 
 // P6 › Account: the server, who is signed in and whether they are approved, and Sign out. Sign out ends this phone's session
-// on the server (DELETE /api/auth/device-sessions/current) and clears it here. If the server can't be reached the phone still
+// on the server (DELETE /api/app/auth/device-sessions/current) and clears it here. If the server can't be reached the phone still
 // signs out; the session can be ended from Settings › Phones on the web.
 export function AccountSection() {
   const { colors } = useTheme();
   const { session } = useServices();
   const current = useSyncExternalStore(session.subscribe, session.get);
   const [busy, setBusy] = useState(false);
+  const [method, setMethod] = useState<SignInMethod | null>(null);
+  const serverUrl = current?.serverUrl;
+
+  // P15: one read when Settings opens. If it fails the card simply shows no sign-in line.
+  useEffect(() => {
+    if (!serverUrl) return;
+    let live = true;
+    void (async () => {
+      try {
+        const response = await fetch(appUrl(serverUrl, '/api/auth/options'));
+        if (!response.ok) return;
+        const body = (await response.json()) as SignInMethod;
+        if (live) setMethod(body);
+      } catch {
+        // Offline or not JSON: no line.
+      }
+    })();
+    return () => {
+      live = false;
+    };
+  }, [serverUrl]);
+
   if (!current) return null;
 
   async function signOut() {
     if (!current) return;
     setBusy(true);
     try {
-      await fetch(`${current.serverUrl}/api/auth/device-sessions/current`, {
+      await fetch(appUrl(current.serverUrl, '/api/auth/device-sessions/current'), {
         method: 'DELETE',
         headers: { Authorization: `Bearer ${current.secret}` },
       });
@@ -34,6 +75,7 @@ export function AccountSection() {
 
   const { me } = current;
   const pending = me.state === 'pending';
+  const via = methodLine(method, me.email);
   return (
     <View
       style={[styles.root, { backgroundColor: colors.panel, borderColor: colors.edge }]}
@@ -41,6 +83,14 @@ export function AccountSection() {
     >
       <View style={styles.grow}>
         <Text style={[styles.title, { color: colors.ink }]}>{current.serverUrl}</Text>
+        {via ? (
+          <Text
+            testID={accountTestIds.signedInVia}
+            style={[styles.line, { color: colors.inkMuted }]}
+          >
+            {via}
+          </Text>
+        ) : null}
         <Text style={[styles.line, { color: colors.inkMuted }]}>
           {me.name ?? 'Signed in'} · {me.email} ·{' '}
           <Text

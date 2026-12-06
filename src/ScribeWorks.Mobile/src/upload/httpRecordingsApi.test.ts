@@ -67,6 +67,23 @@ describe('api', () => {
     }
   });
 
+  it('createRequester sends every call under /api/app/', async () => {
+    const { api, calls } = apiWith(() => ({ status: 200, body: {} }));
+    await api.me();
+    await api.listShared();
+    expect(calls.map((c) => c.url)).toEqual([
+      'https://scribe.example.com/api/app/me',
+      'https://scribe.example.com/api/app/recordings?owner=others',
+    ]);
+  });
+
+  it('audio uri is under /api/app/', () => {
+    const { api } = apiWith(() => ({ status: 200 }));
+    expect(api.audioSource('r1').uri).toBe(
+      'https://scribe.example.com/api/app/recordings/r1/audio',
+    );
+  });
+
   it('request matches golden', async () => {
     const { api, calls } = apiWith(() => ({
       status: 201,
@@ -77,7 +94,7 @@ describe('api', () => {
       id: (golden('recordings/create-response.json') as { id: string }).id,
       created: true,
     });
-    expect(calls[0].url).toBe('https://scribe.example.com/api/recordings');
+    expect(calls[0].url).toBe('https://scribe.example.com/api/app/recordings');
     expect(calls[0].init?.method).toBe('POST');
     expect(calls[0].init?.headers).toMatchObject({ Authorization: 'Bearer swd_secret' });
     expect(JSON.parse(calls[0].init?.body as string)).toEqual(
@@ -89,7 +106,7 @@ describe('api', () => {
     const { api, calls } = apiWith(() => ({ status: 200, body: { id: 'x', hasAudio: false } }));
     expect((await api.createRecording(request)).created).toBe(false);
     await api.putAudio('x', 'file:///a.ogg', 'audio/ogg');
-    expect(calls[1].url).toBe('https://scribe.example.com/api/recordings/x/audio');
+    expect(calls[1].url).toBe('https://scribe.example.com/api/app/recordings/x/audio');
     expect(calls[1].init?.method).toBe('PUT');
     expect(calls[1].init?.headers).toMatchObject({ 'Content-Type': 'audio/ogg' });
   });
@@ -97,7 +114,7 @@ describe('api', () => {
   it('listShared asks for owner=others with the bearer', async () => {
     const { api, calls } = apiWith(() => ({ status: 200, body: { rows: [], counts: {} } }));
     await api.listShared();
-    expect(calls[0].url).toBe('https://scribe.example.com/api/recordings?owner=others');
+    expect(calls[0].url).toBe('https://scribe.example.com/api/app/recordings?owner=others');
     expect(calls[0].init?.headers).toMatchObject({ Authorization: 'Bearer swd_secret' });
   });
 
@@ -109,13 +126,13 @@ describe('api', () => {
 
     const found = apiWith(() => ({ status: 200, body: { id: 'r1' } }));
     expect(await found.api.getRecording('r1')).toEqual({ id: 'r1' });
-    expect(found.calls[0].url).toBe('https://scribe.example.com/api/recordings/r1');
+    expect(found.calls[0].url).toBe('https://scribe.example.com/api/app/recordings/r1');
   });
 
   it('audioSource is the stream with the bearer and never download=1', () => {
     const { api } = apiWith(() => ({ status: 200 }));
     const source = api.audioSource('r 1');
-    expect(source.uri).toBe('https://scribe.example.com/api/recordings/r%201/audio');
+    expect(source.uri).toBe('https://scribe.example.com/api/app/recordings/r%201/audio');
     expect(source.uri).not.toContain('download');
     expect(source.headers).toEqual({ Authorization: 'Bearer swd_secret' });
   });
@@ -142,7 +159,7 @@ describe('getSummary', () => {
     expect(result).toEqual(card);
     expect(result.state).toBe('ready');
     expect(result.sections[0].items[0].atLabel).toBe('04:12');
-    expect(calls[0].url).toBe('https://scribe.example.com/api/recordings/rec%201/summary');
+    expect(calls[0].url).toBe('https://scribe.example.com/api/app/recordings/rec%201/summary');
     expect(calls[0].init?.headers).toMatchObject({ Authorization: 'Bearer swd_secret' });
   });
 

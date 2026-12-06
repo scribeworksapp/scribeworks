@@ -1,3 +1,5 @@
+import { appUrl } from '../upload/appUrl';
+
 // The app side of the sign-in handoff (contract C4): PKCE with an issuer check (RFC 9207). Pure: randomness and SHA-256
 // come in as functions, so this runs under Vitest without React Native.
 
@@ -140,7 +142,7 @@ export function parseRedirect(url: string, expected: { state: string; origin: st
 // How long the S12 probe waits for an answer before the address counts as not a ScribeWorks server.
 export const SERVER_PROBE_TIMEOUT_MS = 10_000;
 
-// S12: before the browser opens, the typed address must answer GET /api/auth/options (C1) as JSON with a `google` flag,
+// S12: before the browser opens, the typed address must answer GET /api/app/auth/options (D7) as JSON with a `google` flag,
 // within SERVER_PROBE_TIMEOUT_MS. Anything else, including no answer, is not a ScribeWorks server.
 export async function isScribeWorksServer(fetcher: typeof fetch, origin: string): Promise<boolean> {
   const abort = new AbortController();
@@ -153,7 +155,7 @@ export async function isScribeWorksServer(fetcher: typeof fetch, origin: string)
   });
   const probe = async (): Promise<boolean> => {
     try {
-      const response = await fetcher(`${origin}/api/auth/options`, { signal: abort.signal });
+      const response = await fetcher(appUrl(origin, '/api/auth/options'), { signal: abort.signal });
       if (!response.ok) return false;
       const body: unknown = JSON.parse(await response.text());
       return (
