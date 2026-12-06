@@ -100,6 +100,27 @@ describe('sources', () => {
     });
   });
 
+  it('picking a file already added opens the existing recording with the notice', async () => {
+    const repo = await renderSources();
+    const file = { uri: 'content://memo', name: 'memo.m4a', mimeType: 'audio/mp4' };
+    mockFiles.pickNext(file);
+    await fireEvent.press(screen.getByTestId('source-file'));
+    await waitFor(async () => expect(await repo.list()).toHaveLength(1));
+    const [first] = await repo.list();
+    mockPush.mockClear();
+
+    mockFiles.pickNext(file);
+    await fireEvent.press(screen.getByTestId('source-file'));
+
+    await waitFor(() =>
+      expect(mockPush).toHaveBeenCalledWith({
+        pathname: '/recording/[id]',
+        params: { id: first.id, notice: 'already-added' },
+      }),
+    );
+    expect(await repo.list()).toHaveLength(1);
+  });
+
   it('picker import of an octet-stream .opus goes by its extension', async () => {
     const repo = await renderSources();
     mockFiles.pickNext({
