@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="app_name">ScribeWorks</string>
+  <string name="tile_label">Recording</string>
+  <string name="channel_recording_name">Recording</string>
+  <string name="channel_recording_description">Shows while the phone is recording.</string>
+</resources>

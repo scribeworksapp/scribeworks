@@ -4,6 +4,7 @@ import android.content.Context
 import android.media.MediaRecorder
 import android.os.Build
 import android.os.SystemClock
+import expo.modules.lockcard.watch.WatchLink
 import java.io.File
 import java.util.TimeZone
 import java.util.UUID
@@ -105,8 +106,12 @@ object RecorderController {
     state.start(UUID.randomUUID().toString(), now(), wall, TimeZone.getDefault().getOffset(wall) / 60_000)
   }
 
-  fun pause(context: Context) = synchronized(lock) {
+  // The four actions take an optional expectedId (a watch command's recording id). When set, it must equal the running
+  // id, checked under the lock in the same step that applies the action. The card's buttons pass nothing.
+
+  fun pause(context: Context, expectedId: String? = null) = synchronized(lock) {
     val rec = recorder ?: return@synchronized
+    if (!state.matches(expectedId)) return@synchronized
     if (state.phase == Phase.RECORDING) {
       rec.pause()
       state.pause(now())
@@ -114,8 +119,9 @@ object RecorderController {
     }
   }
 
-  fun resume(context: Context) = synchronized(lock) {
+  fun resume(context: Context, expectedId: String? = null) = synchronized(lock) {
     val rec = recorder ?: return@synchronized
+    if (!state.matches(expectedId)) return@synchronized
     if (state.phase == Phase.PAUSED) {
       rec.resume()
       state.resume(now())
@@ -123,15 +129,16 @@ object RecorderController {
     }
   }
 
-  fun bookmark(context: Context) = synchronized(lock) {
-    if (recorder != null && state.bookmark(now())) changed(context)
+  fun bookmark(context: Context, expectedId: String? = null) = synchronized(lock) {
+    if (recorder != null && state.matches(expectedId) && state.bookmark(now())) changed(context)
   }
 
   /** Stops, saves the PendingStop, then emits onStopped, onStatus idle and hands the card on (C7 seam). Null when idle. */
-  fun stop(context: Context): PendingStop? {
+  fun stop(context: Context, expectedId: String? = null): PendingStop? {
     val stop: PendingStop
     synchronized(lock) {
       val rec = recorder ?: return null
+      if (!state.matches(expectedId)) return null
       val target = checkNotNull(file)
       finishRecorder(rec)
       stop = state.stop(now(), "file://${target.absolutePath}") { PendingStops.append(context, it) }
@@ -172,7 +179,10 @@ object RecorderController {
   }
 
   private fun emitStatus() {
-    listener?.onStatus(synchronized(lock) { statusLocked() })
+    val status = synchronized(lock) { statusLocked() }
+    listener?.onStatus(status)
+    // The watches get every status, with or without a JS listener.
+    WatchLink.onStatus(status)
   }
 
   fun cardState(): CardState? = synchronized(lock) { state.card(now()) }

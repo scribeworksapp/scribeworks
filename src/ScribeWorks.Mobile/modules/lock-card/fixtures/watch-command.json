@@ -1,0 +1,30 @@
+[
+  {
+    "v": 1,
+    "id": "c0a80101-0000-4000-8000-000000000001",
+    "command": "pause",
+    "recordingId": "6f1c2a52-8a4b-4d0e-9a51-2f3c7e9b1d10",
+    "sentAtMs": 1765027800000
+  },
+  {
+    "v": 1,
+    "id": "c0a80101-0000-4000-8000-000000000002",
+    "command": "resume",
+    "recordingId": "6f1c2a52-8a4b-4d0e-9a51-2f3c7e9b1d10",
+    "sentAtMs": 1765027801000
+  },
+  {
+    "v": 1,
+    "id": "c0a80101-0000-4000-8000-000000000003",
+    "command": "bookmark",
+    "recordingId": "6f1c2a52-8a4b-4d0e-9a51-2f3c7e9b1d10",
+    "sentAtMs": 1765027802000
+  },
+  {
+    "v": 1,
+    "id": "c0a80101-0000-4000-8000-000000000004",
+    "command": "stop",
+    "recordingId": "6f1c2a52-8a4b-4d0e-9a51-2f3c7e9b1d10",
+    "sentAtMs": 1765027803000
+  }
+]

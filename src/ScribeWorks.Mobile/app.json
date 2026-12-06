@@ -110,7 +110,8 @@
             "extraProguardRules": "-keep class com.k2fsa.sherpa.onnx.** { *; }"
           }
         }
-      ]
+      ],
+      "./plugins/withWearModule"
     ],
     "experiments": {
       "typedRoutes": true

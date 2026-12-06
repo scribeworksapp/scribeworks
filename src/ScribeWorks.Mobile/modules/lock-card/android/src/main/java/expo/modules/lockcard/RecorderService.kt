@@ -7,6 +7,7 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.IBinder
 import androidx.core.app.ServiceCompat
+import expo.modules.lockcard.watch.WatchLink
 
 /**
  * Hosts the recording in the foreground (type microphone). The card's buttons arrive here as intents and work with
@@ -20,6 +21,8 @@ class RecorderService : Service() {
     const val ACTION_BOOKMARK = "expo.modules.lockcard.BOOKMARK"
     const val ACTION_STOP = "expo.modules.lockcard.STOP"
     const val ACTION_DISCARD = "expo.modules.lockcard.DISCARD"
+    /** The recording id a watch command was sent for; the recorder applies the action only to that recording. */
+    const val EXTRA_RECORDING_ID = "expo.modules.lockcard.RECORDING_ID"
     const val CONTINUE_AFTER_STOP = "expo.modules.lockcard.CONTINUE_AFTER_STOP"
     private const val LOCKED_SYNC_SERVICE = "expo.modules.lockcard.LockedSyncService"
 
@@ -33,6 +36,7 @@ class RecorderService : Service() {
   override fun onCreate() {
     super.onCreate()
     instance = this
+    WatchLink.attach(this)
   }
 
   override fun onDestroy() {
@@ -43,14 +47,19 @@ class RecorderService : Service() {
   override fun onBind(intent: Intent?): IBinder? = null
 
   override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+    // Set by a watch command only; the card's buttons send none.
+    val expectedId = intent?.getStringExtra(EXTRA_RECORDING_ID)
     when (intent?.action) {
       ACTION_START -> start()
-      ACTION_PAUSE -> RecorderController.pause(this)
-      ACTION_RESUME -> RecorderController.resume(this)
-      ACTION_BOOKMARK -> RecorderController.bookmark(this)
-      ACTION_STOP -> if (RecorderController.stop(this) == null) stopSelf()
+      ACTION_PAUSE -> RecorderController.pause(this, expectedId)
+      ACTION_RESUME -> RecorderController.resume(this, expectedId)
+      ACTION_BOOKMARK -> RecorderController.bookmark(this, expectedId)
+      // A command for another recording stops nothing and must not end the service under the one that is running.
+      ACTION_STOP -> if (RecorderController.stop(this, expectedId) == null && !RecorderController.recording) stopSelf()
       ACTION_DISCARD -> RecorderController.discard(this)
     }
+    // A watch command that found nothing to act on leaves no idle service behind.
+    if (expectedId != null && !RecorderController.active) stopSelf()
     return START_NOT_STICKY
   }
 
