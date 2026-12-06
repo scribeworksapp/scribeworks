@@ -15,9 +15,9 @@ A semicolon-separated list of `key=value` settings (keys are case-insensitive):
 | `region` | One of `serviceUrl` or `region` | AWS region, e.g. `ap-southeast-1`. |
 | `accessKey` | With `secretKey`, or neither | Access key id. Omit both to use the AWS SDK default credential chain (IAM role, environment variables, shared profile). |
 | `secretKey` | With `accessKey`, or neither | Secret access key. Never logged. |
-| `forcePathStyle` | No | `true` or `false`. Use `true` for many self-hosted S3-compatible services. Default `false`. |
+| `forcePathStyle` | No | `true` or `false`. Use `true` for many self-hosted S3-compatible services. Default `false`. A key with no value (for example `forcePathStyle=` or only spaces after `=`) is omitted and leaves the default. |
 | `prefix` | No | String prepended to every object key. |
-| `anonymous` | No | `true` sends unsigned requests, for a service that identifies the caller itself. Cannot be combined with `accessKey` / `secretKey`. |
+| `anonymous` | No | `true` sends unsigned requests, for a service that identifies the caller itself. Cannot be combined with `accessKey` / `secretKey`. Like other booleans, a key with no value is omitted and leaves the default `false`. |
 
 An unknown key, a missing `bucket`, a bad boolean, or other parse errors stop startup with a message that names `SCRIBEWORKS_BLOB_S3_CONNECTION`. At startup the app logs a safe description of the connection (without the secret key) and checks that the bucket exists and can be reached.
 

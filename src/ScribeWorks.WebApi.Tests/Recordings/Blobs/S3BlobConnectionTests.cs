@@ -1,3 +1,4 @@
+using System.Data.Common;
 using System.Net;
 using ScribeWorks.WebApi.Features.Recordings.Blobs;
 using ScribeWorks.WebApi.Tests.Support;
@@ -43,9 +44,8 @@ public class S3BlobConnectionTests
     [TestCase("bucket=b;region=r;color=red", "unknown setting 'color'")]
     [TestCase("bucket=b;serviceUrl=ftp://x", "not an http(s) URL")]
     [TestCase("bucket=b;region=r;forcePathStyle=maybe", "not true or false")]
-    [TestCase("bucket=b;region=r;forcePathStyle=", "not true or false")]
+    [TestCase("bucket=b;region=r;forcePathStyle=\"\"", "not true or false")]
     [TestCase("bucket=b;region=r;anonymous=maybe", "anonymous that is not true or false")]
-    [TestCase("bucket=b;region=r;anonymous=", "not true or false")]
     [TestCase("bucket=b;region=r;anonymous=true;accessKey=ak;secretKey=sk", "together with accessKey")]
     [TestCase("bucket=b;serviceUrl=http://user:pass@rustfs:9000", "must not include credentials")]
     public void Parse_WhenUnusable_ShouldNameTheProblem(string text, string expected)
@@ -79,6 +79,57 @@ public class S3BlobConnectionTests
 
         connection.SecretKey.ShouldBe("s;ecret");
         connection.Prefix.ShouldBe("pre;fix");
+    }
+
+    [Test]
+    public void Parse_WhenQuotedValuesContainEquals_ShouldReadThem()
+    {
+        var connection = S3BlobConnection.Parse("bucket=b;region=r;accessKey=ak;secretKey=\"s=ecret\";prefix=\"a=b\"");
+
+        connection.SecretKey.ShouldBe("s=ecret");
+        connection.Prefix.ShouldBe("a=b");
+    }
+
+    [TestCase("bucket=b;region=r;forcePathStyle=", false)]
+    [TestCase("bucket=b;region=r;forcePathStyle=  ", false)]
+    [TestCase("bucket=b;region=r;anonymous=", false)]
+    [TestCase("bucket=b;region=r;anonymous=  ", false)]
+    public void Parse_WhenBooleanKeyHasNoValue_ShouldUseTheDefault(string text, bool expected)
+    {
+        var connection = S3BlobConnection.Parse(text);
+
+        connection.ForcePathStyle.ShouldBe(expected);
+        connection.Anonymous.ShouldBe(expected);
+    }
+
+    [TestCase("bucket=b;region=r;forcePathStyle= true", true)]
+    [TestCase("bucket=b;region=r; forcePathStyle=true", true)]
+    [TestCase("bucket=b;region=r;forcePathStyle=TRUE", true)]
+    [TestCase("bucket=b;region=r;anonymous=FALSE", false)]
+    public void Parse_WhenBooleanHasSurroundingWhitespaceOrMixedCase_ShouldParse(string text, bool expectedForcePathStyle)
+    {
+        var connection = S3BlobConnection.Parse(text);
+
+        if (text.Contains("anonymous=", StringComparison.OrdinalIgnoreCase))
+        {
+            connection.Anonymous.ShouldBe(expectedForcePathStyle);
+        }
+        else
+        {
+            connection.ForcePathStyle.ShouldBe(expectedForcePathStyle);
+        }
+    }
+
+    [Test]
+    public void ConnectionStringBuilder_WhenBooleanKeyHasNoValue_DropsTheKey()
+    {
+        var builder = new DbConnectionStringBuilder
+        {
+            ConnectionString = "bucket=b;region=r;forcePathStyle=;anonymous=  ",
+        };
+
+        builder.Keys.Cast<string>().Any(name => name.Equals("forcePathStyle", StringComparison.OrdinalIgnoreCase)).ShouldBeFalse();
+        builder.Keys.Cast<string>().Any(name => name.Equals("anonymous", StringComparison.OrdinalIgnoreCase)).ShouldBeFalse();
     }
 
     [Test]

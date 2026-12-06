@@ -63,9 +63,9 @@ public class S3AudioTests
             var previous = new byte[] { 11, 22, 33 };
             await writer.SaveAsync(key, new MemoryStream(previous), CancellationToken.None);
 
-            var dirsBefore = Directory.GetDirectories(Path.GetTempPath(), "scribe-s3-*");
-            using var readOnly = new S3BlobStore(S3TestBuckets.AsAnonymous(connection));
-            var failScratch = Directory.GetDirectories(Path.GetTempPath(), "scribe-s3-*").Except(dirsBefore).ShouldHaveSingleItem();
+            var failScratch = Path.Combine(Path.GetTempPath(), $"scribe-s3-test-{Guid.NewGuid():N}");
+            Directory.CreateDirectory(failScratch);
+            using var readOnly = new S3BlobStore(S3TestBuckets.AsAnonymous(connection), failScratch);
             var failing = new byte[] { 44, 55, 66 };
             await Should.ThrowAsync<Amazon.S3.AmazonS3Exception>(async () =>
                 await readOnly.SaveAsync(key, new MemoryStream(failing), CancellationToken.None));

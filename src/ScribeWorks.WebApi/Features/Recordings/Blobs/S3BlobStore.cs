@@ -12,25 +12,26 @@ public sealed class S3BlobStore : IBlobStore, IDisposable
 {
     private const int BufferSize = 81920;
 
-    private readonly string _uploadScratch = Path.Combine(Path.GetTempPath(), $"scribe-s3-{Guid.NewGuid():N}");
+    private readonly string _uploadScratch;
     private readonly AmazonS3Client _client;
     private readonly bool _ownsClient;
 
-    public S3BlobStore(S3BlobConnection connection)
-        : this(connection, CreateClient(connection), ownsClient: true)
+    public S3BlobStore(S3BlobConnection connection, string? uploadScratchDirectory = null)
+        : this(connection, CreateClient(connection), ownsClient: true, uploadScratchDirectory)
     {
     }
 
-    public S3BlobStore(S3BlobConnection connection, AmazonS3Client client)
-        : this(connection, client, ownsClient: false)
+    public S3BlobStore(S3BlobConnection connection, AmazonS3Client client, string? uploadScratchDirectory = null)
+        : this(connection, client, ownsClient: false, uploadScratchDirectory)
     {
     }
 
-    private S3BlobStore(S3BlobConnection connection, AmazonS3Client client, bool ownsClient)
+    private S3BlobStore(S3BlobConnection connection, AmazonS3Client client, bool ownsClient, string? uploadScratchDirectory)
     {
         Connection = connection;
         _client = client;
         _ownsClient = ownsClient;
+        _uploadScratch = uploadScratchDirectory ?? Path.Combine(Path.GetTempPath(), $"scribe-s3-{Guid.NewGuid():N}");
         Directory.CreateDirectory(_uploadScratch);
     }
 
@@ -92,7 +93,7 @@ public sealed class S3BlobStore : IBlobStore, IDisposable
                 ?? throw new InvalidOperationException("S3 object metadata did not include a last-modified time.");
             var etag = metadata.ETag ?? throw new InvalidOperationException("S3 object metadata did not include an ETag.");
             var length = metadata.ContentLength;
-            var stream = new S3RangedBlobStream(_client, Connection.Bucket, objectKey, etag, length, cancellationToken);
+            var stream = new S3RangedBlobStream(_client, Connection.Bucket, objectKey, etag, length);
             return new BlobContent(stream, new DateTimeOffset(DateTime.SpecifyKind(lastModified, DateTimeKind.Utc), TimeSpan.Zero));
         }
         catch (AmazonS3Exception e) when (e.StatusCode == HttpStatusCode.NotFound)

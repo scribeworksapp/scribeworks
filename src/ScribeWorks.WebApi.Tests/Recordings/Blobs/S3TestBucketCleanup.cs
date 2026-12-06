@@ -16,18 +16,23 @@ internal sealed class S3TestBucketCleanup
 
     public async Task DisposeAllAsync()
     {
+        var failures = new List<Exception>();
         foreach (var connection in _buckets.ToArray())
         {
             try
             {
                 await S3TestBuckets.DeleteBucketAsync(connection);
             }
-            catch
+            catch (Exception exception)
             {
-                // A later bucket must still be deleted.
+                failures.Add(new InvalidOperationException($"Failed to delete test bucket '{connection.Bucket}'.", exception));
             }
         }
 
         _buckets.Clear();
+        if (failures.Count > 0)
+        {
+            throw new AggregateException("One or more test buckets could not be deleted.", failures);
+        }
     }
 }

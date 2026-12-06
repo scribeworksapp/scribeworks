@@ -13,13 +13,9 @@ internal sealed class S3RangedBlobStream : Stream
     private readonly string _objectKey;
     private readonly string _etag;
     private readonly long _length;
-    private readonly SemaphoreSlim _openLock = new(1, 1);
 
     private long _position;
-    private int _openGeneration;
-    private Task<GetObjectResponse>? _inflightOpen;
-    private GetObjectResponse? _response;
-    private Stream? _source;
+    private GetObjectResponse? _current;
     private bool _disposed;
 
     public S3RangedBlobStream(
@@ -27,10 +23,8 @@ internal sealed class S3RangedBlobStream : Stream
         string bucket,
         string objectKey,
         string etag,
-        long length,
-        CancellationToken cancellationToken)
+        long length)
     {
-        _ = cancellationToken;
         _client = client;
         _bucket = bucket;
         _objectKey = objectKey;
@@ -65,10 +59,7 @@ internal sealed class S3RangedBlobStream : Stream
             return 0;
         }
 
-        WaitForSource(CancellationToken.None);
-        var read = _source!.Read(buffer, offset, count);
-        _position += read;
-        return read;
+        return ReadAsync(buffer.AsMemory(offset, count), CancellationToken.None).AsTask().GetAwaiter().GetResult();
     }
 
     public override long Seek(long offset, SeekOrigin origin)
@@ -88,8 +79,7 @@ internal sealed class S3RangedBlobStream : Stream
 
         if (next != _position)
         {
-            AbortOpen();
-            ResetResponse();
+            CloseCurrent();
             _position = next;
         }
 
@@ -111,8 +101,7 @@ internal sealed class S3RangedBlobStream : Stream
         if (disposing && !_disposed)
         {
             _disposed = true;
-            AbortOpen();
-            ResetResponse();
+            CloseCurrent();
         }
 
         base.Dispose(disposing);
@@ -127,144 +116,40 @@ internal sealed class S3RangedBlobStream : Stream
             return 0;
         }
 
-        await PopulateSourceAsync(cancellationToken).ConfigureAwait(false);
-        ObjectDisposedException.ThrowIf(_disposed, this);
-        if (_source is null)
+        if (_position >= _length)
         {
-            throw new IOException("The blob stream is not open.");
+            return 0;
+        }
+
+        if (_current is null)
+        {
+            try
+            {
+                var response = await _client.GetObjectAsync(RangedRequest(), cancellationToken).ConfigureAwait(false);
+                _current = response;
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
+            catch (Exception exception)
+            {
+                throw MapGetException(exception);
+            }
         }
 
         try
         {
-            var read = await _source.ReadAsync(buffer, cancellationToken).ConfigureAwait(false);
+            var read = await _current.ResponseStream.ReadAsync(buffer, cancellationToken).ConfigureAwait(false);
             _position += read;
             return read;
         }
-        catch (OperationCanceledException)
+        catch
         {
-            ResetResponse();
-            throw;
-        }
-        catch (Exception)
-        {
-            ResetResponse();
+            CloseCurrent();
             throw;
         }
     }
-
-    private void WaitForSource(CancellationToken cancellationToken)
-    {
-        if (_source is not null)
-        {
-            return;
-        }
-
-        if (_position >= _length)
-        {
-            _source = Stream.Null;
-            return;
-        }
-
-        cancellationToken.ThrowIfCancellationRequested();
-        PopulateSourceAsync(cancellationToken).GetAwaiter().GetResult();
-    }
-
-    private async Task PopulateSourceAsync(CancellationToken cancellationToken)
-    {
-        if (_source is not null)
-        {
-            return;
-        }
-
-        if (_position >= _length)
-        {
-            _source = Stream.Null;
-            return;
-        }
-
-        Task<GetObjectResponse> open;
-        var generation = _openGeneration;
-        await _openLock.WaitAsync(cancellationToken).ConfigureAwait(false);
-        try
-        {
-            if (_source is not null)
-            {
-                return;
-            }
-
-            if (_position >= _length)
-            {
-                _source = Stream.Null;
-                return;
-            }
-
-            generation = _openGeneration;
-            if (_inflightOpen is null)
-            {
-                _inflightOpen = _client.GetObjectAsync(RangedRequest(), cancellationToken);
-            }
-
-            open = _inflightOpen;
-        }
-        finally
-        {
-            _openLock.Release();
-        }
-
-        try
-        {
-            var response = await open.ConfigureAwait(false);
-            await _openLock.WaitAsync(cancellationToken).ConfigureAwait(false);
-            try
-            {
-                if (_disposed || generation != _openGeneration)
-                {
-                    response.Dispose();
-                    return;
-                }
-
-                if (_source is not null)
-                {
-                    response.Dispose();
-                    return;
-                }
-
-                _response = response;
-                _source = response.ResponseStream;
-            }
-            finally
-            {
-                _openLock.Release();
-            }
-        }
-        catch (OperationCanceledException)
-        {
-            ResetResponse();
-            throw;
-        }
-        catch (Exception exception)
-        {
-            ResetResponse();
-            throw MapGetException(exception);
-        }
-        finally
-        {
-            await _openLock.WaitAsync(CancellationToken.None).ConfigureAwait(false);
-            try
-            {
-                if (ReferenceEquals(_inflightOpen, open))
-                {
-                    _inflightOpen = null;
-                }
-            }
-            finally
-            {
-                _openLock.Release();
-            }
-        }
-    }
-
-    private void AbortOpen() => Interlocked.Increment(ref _openGeneration);
 
     private GetObjectRequest RangedRequest() => new()
     {
@@ -284,14 +169,12 @@ internal sealed class S3RangedBlobStream : Stream
             _ => exception,
         };
 
-    private void ResetResponse()
+    private void CloseCurrent()
     {
-        if (_response is not null)
+        if (_current is not null)
         {
-            _response.Dispose();
-            _response = null;
+            _current.Dispose();
+            _current = null;
         }
-
-        _source = null;
     }
 }

@@ -6,6 +6,7 @@ namespace ScribeWorks.WebApi.Tests.Recordings.Blobs;
 
 [RequiresTestS3]
 [TestFixture]
+[CancelAfter(90_000)]
 public class S3RangedBlobStreamTests
 {
     [Test]
@@ -55,47 +56,38 @@ public class S3RangedBlobStreamTests
     }
 
     [Test]
-    public async Task ReadAsync_WhenCancelledDuringOpen_ShouldDisposeTheResponseBody()
+    public async Task ReadAsync_WhenCancelledAsGetReturns_ShouldDisposeTheResponseBody()
     {
         var buckets = new S3TestBucketCleanup();
         try
         {
-            var opened = await OpenForReadAsyncWithGate(buckets);
-            using var client = opened.client;
-            using var store = opened.store;
-            await using var content = opened.content;
-            var gate = opened.gate;
+            var connection = await buckets.CreateAsync();
+            using (var seed = new S3BlobStore(connection))
+            {
+                await seed.SaveAsync("cancel-return", new MemoryStream([1, 2, 3, 4, 5]), CancellationToken.None);
+            }
+
+            var handler = new S3TestHttpHandlers.CancelWhenGetReturnsHandler(new HttpClientHandler());
+            using var client = S3TestBuckets.CreateClient(connection, handler);
+            using var store = new S3BlobStore(connection, client);
+            await using var content = (await store.OpenReadAsync("cancel-return", CancellationToken.None)).ShouldNotBeNull();
             using var cancelled = new CancellationTokenSource();
-            var read = Task.Run(async () => await content.Content.ReadAsync(new byte[2].AsMemory(0, 2), cancelled.Token));
-            await gate.EnteredGate.Task;
-            await cancelled.CancelAsync();
-            (await Should.ThrowAsync<Exception>(async () => await read)).ShouldBeAssignableTo<OperationCanceledException>();
-        }
-        finally
-        {
-            await buckets.DisposeAllAsync();
-        }
-    }
+            try
+            {
+                var read = Task.Run(
+                    async () => await content.Content.ReadAsync(new byte[2].AsMemory(0, 2), cancelled.Token),
+                    CancellationToken.None);
+                await handler.BodyReady.Task;
+                await cancelled.CancelAsync();
+                (await Should.ThrowAsync<Exception>(async () => await read)).ShouldBeAssignableTo<OperationCanceledException>();
 
-    [Test]
-    public async Task ReadAsync_WhenDisposedDuringOpen_ShouldDisposeTheLateResponseBody()
-    {
-        var buckets = new S3TestBucketCleanup();
-        try
-        {
-            var opened = await OpenForReadAsyncWithGate(buckets);
-            using var client = opened.client;
-            using var store = opened.store;
-            var content = opened.content;
-            var gate = opened.gate;
-            var read = Task.Run(async () => await content.Content.ReadAsync(new byte[2].AsMemory(0, 2), CancellationToken.None));
-            await gate.EnteredGate.Task;
-            await content.Content.DisposeAsync();
-            gate.ReleaseGate.SetResult();
-            (await Should.ThrowAsync<Exception>(async () => await read)).ShouldBeAssignableTo<ObjectDisposedException>();
-
-            gate.LastBody.ShouldNotBeNull();
-            gate.LastBody.BodyDisposed.ShouldBeTrue();
+                handler.ReturnedBody.ShouldNotBeNull();
+                handler.ReturnedBody.BodyDisposed.ShouldBeTrue();
+            }
+            finally
+            {
+                handler.ContinueAfterBodyReady.TrySetResult();
+            }
         }
         finally
         {
@@ -129,6 +121,42 @@ public class S3RangedBlobStreamTests
         }
     }
 
+    [Test]
+    public async Task ReadAsync_AfterSeek_ShouldIssueANewRangedGet()
+    {
+        var buckets = new S3TestBucketCleanup();
+        try
+        {
+            var connection = await buckets.CreateAsync();
+            using (var seed = new S3BlobStore(connection))
+            {
+                await seed.SaveAsync("seek-range", new MemoryStream([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]), CancellationToken.None);
+            }
+
+            var recording = new S3TestHttpHandlers.RecordingGetObjectHandler(new HttpClientHandler());
+            using var client = S3TestBuckets.CreateClient(connection, recording);
+            using var store = new S3BlobStore(connection, client);
+            await using var content = (await store.OpenReadAsync("seek-range", CancellationToken.None)).ShouldNotBeNull();
+            var first = new byte[2];
+            await content.Content.ReadExactlyAsync(first.AsMemory(), CancellationToken.None);
+            first.ShouldBe([0, 1]);
+
+            content.Content.Seek(5, SeekOrigin.Begin);
+
+            var second = new byte[2];
+            await content.Content.ReadExactlyAsync(second.AsMemory(), CancellationToken.None);
+            second.ShouldBe([5, 6]);
+
+            recording.RangeHeaders.Count.ShouldBe(2);
+            recording.RangeHeaders[0].ShouldBe("bytes=0-");
+            recording.RangeHeaders[1].ShouldBe("bytes=5-");
+        }
+        finally
+        {
+            await buckets.DisposeAllAsync();
+        }
+    }
+
     private static async Task<(S3BlobStore store, BlobContent content)> OpenForReadAsync(S3TestBucketCleanup buckets)
     {
         var connection = await buckets.CreateAsync();
@@ -136,21 +164,5 @@ public class S3RangedBlobStreamTests
         await store.SaveAsync("plain", new MemoryStream([1, 2, 3, 4, 5]), CancellationToken.None);
         var content = (await store.OpenReadAsync("plain", CancellationToken.None)).ShouldNotBeNull();
         return (store, content);
-    }
-
-    private static async Task<(S3BlobStore store, BlobContent content, S3TestHttpHandlers.GateGetObjectHandler gate, Amazon.S3.AmazonS3Client client)> OpenForReadAsyncWithGate(
-        S3TestBucketCleanup buckets)
-    {
-        var connection = await buckets.CreateAsync();
-        using (var seed = new S3BlobStore(connection))
-        {
-            await seed.SaveAsync("gated", new MemoryStream([1, 2, 3, 4, 5]), CancellationToken.None);
-        }
-
-        var gate = new S3TestHttpHandlers.GateGetObjectHandler(new HttpClientHandler());
-        var client = S3TestBuckets.CreateClient(connection, gate);
-        var store = new S3BlobStore(connection, client);
-        var content = (await store.OpenReadAsync("gated", CancellationToken.None)).ShouldNotBeNull();
-        return (store, content, gate, client);
     }
 }

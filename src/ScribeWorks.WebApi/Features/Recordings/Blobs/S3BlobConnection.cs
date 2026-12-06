@@ -24,8 +24,6 @@ public sealed record S3BlobConnection(
 
     public static S3BlobConnection Parse(string connectionString)
     {
-        RejectBlankBooleanSegments(connectionString);
-
         var builder = new DbConnectionStringBuilder();
         try
         {
@@ -151,76 +149,6 @@ public sealed record S3BlobConnection(
         }
 
         return text;
-    }
-
-    private static void RejectBlankBooleanSegments(string connectionString)
-    {
-        foreach (var (key, value) in Segments(connectionString))
-        {
-            if (!key.Equals("forcePathStyle", StringComparison.OrdinalIgnoreCase)
-                && !key.Equals("anonymous", StringComparison.OrdinalIgnoreCase))
-            {
-                continue;
-            }
-
-            if (value.Length == 0)
-            {
-                throw new FormatException(BlankBooleanMessage(key));
-            }
-        }
-    }
-
-    private static IEnumerable<(string Key, string Value)> Segments(string connectionString)
-    {
-        var index = 0;
-        while (index < connectionString.Length)
-        {
-            var keyStart = index;
-            while (index < connectionString.Length && connectionString[index] != '=')
-            {
-                index++;
-            }
-
-            if (index >= connectionString.Length)
-            {
-                yield break;
-            }
-
-            var key = connectionString[keyStart..index].Trim();
-            index++;
-            if (index < connectionString.Length && connectionString[index] == '"')
-            {
-                index++;
-                var valueStart = index;
-                while (index < connectionString.Length && connectionString[index] != '"')
-                {
-                    index++;
-                }
-
-                var quoted = connectionString[valueStart..index];
-                if (index < connectionString.Length && connectionString[index] == '"')
-                {
-                    index++;
-                }
-
-                yield return (key, quoted);
-            }
-            else
-            {
-                var valueStart = index;
-                while (index < connectionString.Length && connectionString[index] != ';')
-                {
-                    index++;
-                }
-
-                yield return (key, connectionString[valueStart..index]);
-            }
-
-            if (index < connectionString.Length && connectionString[index] == ';')
-            {
-                index++;
-            }
-        }
     }
 
     private static string SafeServiceUrl(Uri? serviceUrl)

@@ -33,41 +33,66 @@ internal static class S3TestHttpHandlers
         }
     }
 
-    internal sealed class GateGetObjectHandler(HttpMessageHandler inner) : DelegatingHandler(inner)
+    internal sealed class CancelWhenGetReturnsHandler(HttpMessageHandler inner) : DelegatingHandler(inner)
     {
-        public TaskCompletionSource EnteredGate { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        public TaskCompletionSource ReleaseGate { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        public TrackingBodyStream? LastBody { get; private set; }
+        public TaskCompletionSource BodyReady { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public TaskCompletionSource ContinueAfterBodyReady { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public TrackingBodyStream? ReturnedBody { get; private set; }
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            var response = await base.SendAsync(request, cancellationToken).ConfigureAwait(false);
+            if (!IsObjectGet(request) || response.Content is null)
+            {
+                return response;
+            }
+
+            await using var original = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
+            var tracked = new TrackingBodyStream();
+            await original.CopyToAsync(tracked, cancellationToken).ConfigureAwait(false);
+            tracked.Position = 0;
+            response.Content = new StreamContent(tracked);
+            try
+            {
+                BodyReady.TrySetResult();
+                await using (cancellationToken.Register(
+                    static state => ((TaskCompletionSource)state!).TrySetResult(),
+                    ContinueAfterBodyReady))
+                {
+                    await ContinueAfterBodyReady.Task.ConfigureAwait(false);
+                }
+
+                cancellationToken.ThrowIfCancellationRequested();
+            }
+            catch (OperationCanceledException)
+            {
+                await tracked.DisposeAsync().ConfigureAwait(false);
+                ReturnedBody = tracked;
+                throw;
+            }
+
+            ReturnedBody = tracked;
+            return response;
+        }
+
+        private static bool IsObjectGet(HttpRequestMessage request)
+            => request.Method == HttpMethod.Get
+               && request.RequestUri is not null
+               && !request.RequestUri.Query.Contains("list-type=2", StringComparison.Ordinal);
+    }
+
+    internal sealed class RecordingGetObjectHandler(HttpMessageHandler inner) : DelegatingHandler(inner)
+    {
+        internal List<string> RangeHeaders { get; } = [];
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             if (IsObjectGet(request))
             {
-                EnteredGate.TrySetResult();
-                using (cancellationToken.Register(
-                    static state =>
-                    {
-                        var (gate, token) = ((TaskCompletionSource, CancellationToken))state!;
-                        gate.TrySetCanceled(token);
-                    },
-                    (ReleaseGate, cancellationToken)))
-                {
-                    await ReleaseGate.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
-                }
+                RangeHeaders.Add(request.Headers.Range?.ToString() ?? "");
             }
 
-            var response = await base.SendAsync(request, cancellationToken).ConfigureAwait(false);
-            if (IsObjectGet(request) && response.Content is not null)
-            {
-                await using var original = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
-                var tracked = new TrackingBodyStream();
-                await original.CopyToAsync(tracked, cancellationToken).ConfigureAwait(false);
-                tracked.Position = 0;
-                LastBody = tracked;
-                response.Content = new StreamContent(tracked);
-            }
-
-            return response;
+            return await base.SendAsync(request, cancellationToken).ConfigureAwait(false);
         }
 
         private static bool IsObjectGet(HttpRequestMessage request)
