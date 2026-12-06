@@ -110,7 +110,8 @@ object LockStart {
     ports.background {
       try {
         handshake.await(ports.awaitMs)
-        settle(StartOutcome.STARTED) { ports.vibrate() }
+        ports.vibrate()
+        ports.main { onDone(StartOutcome.STARTED) }
       } catch (e: Exception) {
         settle(StartOutcome.START_FAILED) { ports.startFailed(e, handshake) }
       }
