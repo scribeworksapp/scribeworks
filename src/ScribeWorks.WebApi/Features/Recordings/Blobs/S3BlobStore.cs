@@ -14,11 +14,23 @@ public sealed class S3BlobStore : IBlobStore, IDisposable
 
     private readonly string _uploadScratch = Path.Combine(Path.GetTempPath(), $"scribe-s3-{Guid.NewGuid():N}");
     private readonly AmazonS3Client _client;
+    private readonly bool _ownsClient;
 
     public S3BlobStore(S3BlobConnection connection)
+        : this(connection, CreateClient(connection), ownsClient: true)
+    {
+    }
+
+    public S3BlobStore(S3BlobConnection connection, AmazonS3Client client)
+        : this(connection, client, ownsClient: false)
+    {
+    }
+
+    private S3BlobStore(S3BlobConnection connection, AmazonS3Client client, bool ownsClient)
     {
         Connection = connection;
-        _client = CreateClient(connection);
+        _client = client;
+        _ownsClient = ownsClient;
         Directory.CreateDirectory(_uploadScratch);
     }
 
@@ -29,12 +41,21 @@ public sealed class S3BlobStore : IBlobStore, IDisposable
         try
         {
             await _client.ListObjectsV2Async(
-                new ListObjectsV2Request { BucketName = Connection.Bucket, MaxKeys = 1 },
+                new ListObjectsV2Request
+                {
+                    BucketName = Connection.Bucket,
+                    Prefix = Connection.Prefix,
+                    MaxKeys = 1,
+                },
                 cancellationToken);
         }
-        catch (AmazonS3Exception e) when (e.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.Forbidden)
+        catch (OperationCanceledException)
         {
-            throw BucketUnreachable(e);
+            throw;
+        }
+        catch (Exception exception)
+        {
+            throw BucketUnreachable(exception);
         }
     }
 
@@ -109,7 +130,11 @@ public sealed class S3BlobStore : IBlobStore, IDisposable
 
     public void Dispose()
     {
-        _client.Dispose();
+        if (_ownsClient)
+        {
+            _client.Dispose();
+        }
+
         TryDeleteTree(_uploadScratch);
     }
 
@@ -167,7 +192,7 @@ public sealed class S3BlobStore : IBlobStore, IDisposable
         }
     }
 
-    private InvalidOperationException BucketUnreachable(Exception? inner)
+    private InvalidOperationException BucketUnreachable(Exception inner)
         => new(
             $"{S3BlobConnection.SETTING} cannot reach bucket '{Connection.Bucket}'. Create the bucket and check credentials and network access.",
             inner);

@@ -1,3 +1,4 @@
+using System.Net;
 using ScribeWorks.WebApi.Features.Recordings.Blobs;
 using ScribeWorks.WebApi.Tests.Support;
 
@@ -72,6 +73,51 @@ public class S3BlobConnectionTests
     }
 
     [Test]
+    public void Parse_WhenQuotedValuesContainSemicolons_ShouldReadThem()
+    {
+        var connection = S3BlobConnection.Parse("bucket=b;region=r;accessKey=ak;secretKey=\"s;ecret\";prefix=\"pre;fix\"");
+
+        connection.SecretKey.ShouldBe("s;ecret");
+        connection.Prefix.ShouldBe("pre;fix");
+    }
+
+    [Test]
+    [RequiresTestS3]
+    public async Task Startup_WhenListReturnsAccessDenied_ShouldThrow()
+    {
+        var connection = S3BlobConnection.Parse($"{RequiresTestS3Attribute.ConnectionSettings};bucket=denied-probe");
+        var handler = new S3TestHttpHandlers.InterceptListObjectsHandler(new HttpClientHandler())
+        {
+            ListObjectsResponse = S3TestHttpHandlers.XmlError(HttpStatusCode.Forbidden, S3TestHttpHandlers.AccessDeniedXml),
+        };
+        using var client = S3TestBuckets.CreateClient(connection, handler);
+        using var store = new S3BlobStore(connection, client);
+
+        var failure = await Should.ThrowAsync<InvalidOperationException>(async () => await store.EnsureBucketExistsAsync(CancellationToken.None));
+
+        failure.Message.ShouldContain(S3BlobConnection.SETTING);
+        failure.Message.ShouldContain(connection.Bucket);
+    }
+
+    [Test]
+    [RequiresTestS3]
+    public async Task Startup_WhenListReturnsPermanentRedirect_ShouldThrow()
+    {
+        var connection = S3BlobConnection.Parse($"{RequiresTestS3Attribute.ConnectionSettings};bucket=redirect-probe");
+        var handler = new S3TestHttpHandlers.InterceptListObjectsHandler(new HttpClientHandler())
+        {
+            ListObjectsResponse = S3TestHttpHandlers.XmlError(HttpStatusCode.MovedPermanently, S3TestHttpHandlers.PermanentRedirectXml),
+        };
+        using var client = S3TestBuckets.CreateClient(connection, handler);
+        using var store = new S3BlobStore(connection, client);
+
+        var failure = await Should.ThrowAsync<InvalidOperationException>(async () => await store.EnsureBucketExistsAsync(CancellationToken.None));
+
+        failure.Message.ShouldContain(S3BlobConnection.SETTING);
+        failure.Message.ShouldContain(connection.Bucket);
+    }
+
+    [Test]
     [RequiresTestS3]
     public async Task Startup_WhenBucketIsMissing_ShouldThrow()
     {
@@ -89,9 +135,10 @@ public class S3BlobConnectionTests
     [RequiresTestS3]
     public async Task Startup_WhenAccessIsDenied_ShouldThrow()
     {
-        var owned = await S3TestBuckets.NewBucketAsync();
+        var buckets = new S3TestBucketCleanup();
         try
         {
+            var owned = await buckets.CreateAsync();
             var denied = S3BlobConnection.Parse(
                 $"{RequiresTestS3Attribute.ConnectionSettings};bucket={owned.Bucket};accessKey=wrong-key;secretKey=wrong-secret");
             using var store = new S3BlobStore(denied);
@@ -103,7 +150,30 @@ public class S3BlobConnectionTests
         }
         finally
         {
-            await S3TestBuckets.DeleteBucketAsync(owned);
+            await buckets.DisposeAllAsync();
         }
+    }
+
+    [Test]
+    [RequiresTestS3]
+    public async Task Cleanup_WhenSetupFailsAfterBucketCreation_ShouldStillDeleteTheBucket()
+    {
+        var buckets = new S3TestBucketCleanup();
+        S3BlobConnection? connection = null;
+        try
+        {
+            connection = await buckets.CreateAsync();
+            throw new InvalidOperationException("setup failed");
+        }
+        catch (InvalidOperationException)
+        {
+            // Expected
+        }
+        finally
+        {
+            await buckets.DisposeAllAsync();
+        }
+
+        (await S3TestBuckets.BucketExistsAsync(connection!)).ShouldBeFalse();
     }
 }

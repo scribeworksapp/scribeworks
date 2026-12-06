@@ -41,10 +41,11 @@ public class BlobStoreChoiceTests
     [RequiresTestS3]
     public async Task BlobStoreChoice_WhenS3Set_ShouldUseS3()
     {
-        var connection = await S3TestBuckets.NewBucketAsync();
+        var buckets = new S3TestBucketCleanup();
         var dbPath = TestAppFactory.NewDatabasePath();
         try
         {
+            var connection = await buckets.CreateAsync();
             await using var factory = TestAppFactory.Create(
                 dbPath,
                 "admin@example.test",
@@ -58,8 +59,14 @@ public class BlobStoreChoiceTests
         }
         finally
         {
-            TestAppFactory.DeleteDatabase(dbPath);
-            await S3TestBuckets.DeleteBucketAsync(connection);
+            try
+            {
+                TestAppFactory.DeleteDatabase(dbPath);
+            }
+            finally
+            {
+                await buckets.DisposeAllAsync();
+            }
         }
     }
 

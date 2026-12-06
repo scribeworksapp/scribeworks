@@ -90,15 +90,36 @@ internal static class S3TestBuckets
             $"serviceUrl={connection.ServiceUrl};bucket={connection.Bucket};prefix={connection.Prefix};forcePathStyle=true;anonymous=true");
     }
 
-    public static AmazonS3Client CreateClient(S3BlobConnection connection)
-        => new(
-            connection.Anonymous
-                ? new AnonymousAWSCredentials()
-                : new BasicAWSCredentials(connection.AccessKey, connection.SecretKey),
-            new AmazonS3Config
-            {
-                ServiceURL = connection.ServiceUrl!.ToString(),
-                ForcePathStyle = connection.ForcePathStyle,
-                AuthenticationRegion = connection.Region ?? "us-east-1",
-            });
+    public static AmazonS3Client CreateClient(S3BlobConnection connection, HttpMessageHandler? handler = null)
+    {
+        var config = new AmazonS3Config
+        {
+            ForcePathStyle = connection.ForcePathStyle,
+            AuthenticationRegion = connection.Region ?? "us-east-1",
+            ServiceURL = connection.ServiceUrl!.ToString(),
+        };
+        if (handler is not null)
+        {
+            config.HttpClientFactory = new HandlerFactory(handler);
+        }
+
+        if (connection.Anonymous)
+        {
+            return new AmazonS3Client(new AnonymousAWSCredentials(), config);
+        }
+
+        return new AmazonS3Client(new BasicAWSCredentials(connection.AccessKey, connection.SecretKey), config);
+    }
+
+    public static async Task<bool> BucketExistsAsync(S3BlobConnection connection)
+    {
+        using var client = CreateClient(connection);
+        var buckets = await client.ListBucketsAsync();
+        return buckets.Buckets?.Any(entry => entry.BucketName == connection.Bucket) == true;
+    }
+
+    private sealed class HandlerFactory(HttpMessageHandler handler) : HttpClientFactory
+    {
+        public override HttpClient CreateHttpClient(IClientConfig clientConfig) => new(handler, disposeHandler: false);
+    }
 }

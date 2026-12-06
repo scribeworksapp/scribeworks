@@ -57,6 +57,12 @@ dotnet_diagnostic.AG0051.severity = none
 # authenticated client, so each fixture states only what it tests.
 dotnet_diagnostic.AG0010.severity = none
 
+[src/ScribeWorks.WebApi.Tests/Recordings/Blobs/S3TestHttpHandlers.cs]
+# AG0002: handlers are test-only HttpMessageHandler shims, not production API.
+dotnet_diagnostic.AG0002.severity = none
+# AG0032: ReleaseGate.Task.WaitAsync is the deterministic open gate, not a sync-over-async production path.
+dotnet_diagnostic.AG0032.severity = none
+
 [src/ScribeWorks.WebApi/Features/Recordings/Blobs/S3RangedBlobStream.cs]
 # AG0022: Stream requires sync Read for contract tests; the byte[] ReadAsync override must forward to Memory so reads stay async-only.
 dotnet_diagnostic.AG0022.severity = none

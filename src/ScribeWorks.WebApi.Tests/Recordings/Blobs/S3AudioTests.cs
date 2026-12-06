@@ -54,38 +54,40 @@ public class S3AudioTests
     [Test]
     public async Task S3Save_WhenUploadFails_ShouldKeepTheOldObjectAndDeleteTheTempFile()
     {
-        var connection = await S3TestBuckets.NewBucketAsync();
+        var buckets = new S3TestBucketCleanup();
         try
         {
-            var dirsBefore = Directory.GetDirectories(Path.GetTempPath(), "scribe-s3-*");
+            var connection = await buckets.CreateAsync();
             using var writer = new S3BlobStore(connection);
-            var scratch = Directory.GetDirectories(Path.GetTempPath(), "scribe-s3-*").Except(dirsBefore).ShouldHaveSingleItem();
             var key = Guid.NewGuid().ToString("N");
             var previous = new byte[] { 11, 22, 33 };
             await writer.SaveAsync(key, new MemoryStream(previous), CancellationToken.None);
 
+            var dirsBefore = Directory.GetDirectories(Path.GetTempPath(), "scribe-s3-*");
             using var readOnly = new S3BlobStore(S3TestBuckets.AsAnonymous(connection));
+            var failScratch = Directory.GetDirectories(Path.GetTempPath(), "scribe-s3-*").Except(dirsBefore).ShouldHaveSingleItem();
             var failing = new byte[] { 44, 55, 66 };
             await Should.ThrowAsync<Amazon.S3.AmazonS3Exception>(async () =>
                 await readOnly.SaveAsync(key, new MemoryStream(failing), CancellationToken.None));
 
+            Directory.GetFiles(failScratch).ShouldBeEmpty();
+
             await using var content = (await writer.OpenReadAsync(key, CancellationToken.None)).ShouldNotBeNull();
             (await ReadAllAsync(content.Content)).ShouldBe(previous);
-
-            Directory.GetFiles(scratch).ShouldBeEmpty();
         }
         finally
         {
-            await S3TestBuckets.DeleteBucketAsync(connection);
+            await buckets.DisposeAllAsync();
         }
     }
 
     private async Task WithBucketAndClientAsync(Func<HttpClient, S3BlobConnection, Task> run)
     {
-        var connection = await S3TestBuckets.NewBucketAsync();
+        var buckets = new S3TestBucketCleanup();
         var dbPath = TestAppFactory.NewDatabasePath();
         try
         {
+            var connection = await buckets.CreateAsync();
             await using var factory = TestAppFactory.Create(
                 dbPath,
                 AdminEmail,
@@ -97,8 +99,14 @@ public class S3AudioTests
         }
         finally
         {
-            TestAppFactory.DeleteDatabase(dbPath);
-            await S3TestBuckets.DeleteBucketAsync(connection);
+            try
+            {
+                TestAppFactory.DeleteDatabase(dbPath);
+            }
+            finally
+            {
+                await buckets.DisposeAllAsync();
+            }
         }
     }
 

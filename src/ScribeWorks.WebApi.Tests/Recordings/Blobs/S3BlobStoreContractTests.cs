@@ -8,21 +8,31 @@ namespace ScribeWorks.WebApi.Tests.Recordings.Blobs;
 [TestFixture]
 public sealed class S3BlobStoreContractTests : BlobStoreContract
 {
+    private S3TestBucketCleanup _buckets = null!;
     private S3BlobConnection _connection = null!;
     private S3BlobStore _store = null!;
 
     [SetUp]
     public async Task CreateBucket()
     {
-        _connection = await S3TestBuckets.NewBucketAsync();
+        _buckets = new S3TestBucketCleanup();
+        _connection = await _buckets.CreateAsync();
         _store = new S3BlobStore(_connection);
     }
 
     [TearDown]
     public async Task DeleteBucket()
     {
-        _store.Dispose();
-        await S3TestBuckets.DeleteBucketAsync(_connection);
+        try
+        {
+            _store.Dispose();
+        }
+        catch
+        {
+            // The bucket delete must still run.
+        }
+
+        await _buckets.DisposeAllAsync();
     }
 
     protected override Task<IBlobStore> CreateStoreAsync() => Task.FromResult<IBlobStore>(_store);
