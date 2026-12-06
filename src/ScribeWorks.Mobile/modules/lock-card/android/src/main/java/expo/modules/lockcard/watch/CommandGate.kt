@@ -1,7 +1,6 @@
 package expo.modules.lockcard.watch
 
 import expo.modules.lockcard.RecorderService
-import kotlin.math.abs
 
 /**
  * The C2 rules the phone applies before it acts on a watch command: not stale, not a duplicate, a known command.
@@ -12,6 +11,10 @@ class CommandGate(private val capacity: Int = 64) {
   companion object {
     const val MAX_SKEW_MS = 5_000L
   }
+
+  // Overflow-safe: a decoded sentAtMs can be any Long, so the difference is only taken after the range check.
+  private fun withinSkew(now: Long, sentAtMs: Long): Boolean =
+    sentAtMs >= now - MAX_SKEW_MS && sentAtMs <= now + MAX_SKEW_MS
 
   private val seen = LinkedHashSet<String>()
 
@@ -24,7 +27,7 @@ class CommandGate(private val capacity: Int = 64) {
       "stop" -> RecorderService.ACTION_STOP
       else -> return null
     }
-    if (abs(nowWallMs - command.sentAtMs) > MAX_SKEW_MS) return null
+    if (!withinSkew(nowWallMs, command.sentAtMs)) return null
     synchronized(seen) {
       if (command.id in seen) return null
       seen.add(command.id)

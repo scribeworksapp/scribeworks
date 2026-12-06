@@ -50,4 +50,34 @@ class WatchLinkTest {
     sender.onStatus(context, status)
     assertEquals(2, calls)
   }
+
+  @Test
+  fun `WatchLink onStatus publishes the mapped state to the attached publisher`() {
+    val publisher = Recording()
+    val previous = WatchLink.publisher
+    try {
+      WatchLink.publisher = publisher
+      WatchLink.attach(object : android.content.ContextWrapper(null) {
+        override fun getApplicationContext(): Context = this
+      })
+      WatchLink.onStatus(status)
+      assertEquals(1, publisher.states.size)
+      val sent = publisher.states.single()
+      assertEquals(WatchState("recording", "X", 5_000, sent.sentAtMs, 1), sent)
+    } finally {
+      WatchLink.publisher = previous
+    }
+  }
+
+  @Test
+  fun `two threads publish strictly increasing sentAtMs in publication order`() {
+    val publisher = Recording()
+    val sender = WatchStateSender({ 1_000L }, { publisher })
+    val threads = List(2) { Thread { repeat(200) { sender.onStatus(context, status) } } }
+    threads.forEach { it.start() }
+    threads.forEach { it.join() }
+    val sent = synchronized(publisher) { publisher.states.map { it.sentAtMs } }
+    assertEquals(400, sent.size)
+    assertTrue(sent.zipWithNext().all { (a, b) -> b > a })
+  }
 }

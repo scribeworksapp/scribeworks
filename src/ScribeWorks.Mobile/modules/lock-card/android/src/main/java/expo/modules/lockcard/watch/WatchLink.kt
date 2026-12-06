@@ -26,12 +26,12 @@ class WatchStateSender(
 
   fun onStatus(context: Context, status: Map<String, Any?>) {
     try {
-      val state = synchronized(this) {
+      // Assign and publish in one block, so a newer state is never overwritten by an older one (publish only enqueues).
+      synchronized(this) {
         val sentAtMs = maxOf(clock(), lastSentAtMs + 1)
         lastSentAtMs = sentAtMs
-        WatchState.fromStatus(status, sentAtMs)
+        publisher().publish(context, WatchState.fromStatus(status, sentAtMs))
       }
-      publisher().publish(context, state)
     } catch (e: Exception) {
       Log.w("WatchLink", "Could not publish the watch state", e)
     }

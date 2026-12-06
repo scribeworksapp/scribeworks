@@ -4,6 +4,7 @@ import android.content.Intent
 import android.util.Log
 import com.google.android.gms.wearable.MessageEvent
 import com.google.android.gms.wearable.WearableListenerService
+import expo.modules.lockcard.RecorderController
 import expo.modules.lockcard.RecorderService
 
 /**
@@ -19,16 +20,26 @@ class WatchCommandService : WearableListenerService() {
       Log.d(TAG, "Dropped an undecodable watch command")
       return
     }
+    if (!RecorderController.active) {
+      // Android 8+ refuses startService from the background when no foreground service runs.
+      Log.d(TAG, "Dropped watch command ${command.id}: nothing is recording")
+      return
+    }
     val action = WatchLink.gate.actionFor(command, System.currentTimeMillis())
     if (action == null) {
       Log.d(TAG, "Dropped watch command ${command.id}")
       return
     }
-    startService(
-      Intent(this, RecorderService::class.java)
-        .setAction(action)
-        .putExtra(RecorderService.EXTRA_RECORDING_ID, command.recordingId),
-    )
+    try {
+      startService(
+        Intent(this, RecorderService::class.java)
+          .setAction(action)
+          .putExtra(RecorderService.EXTRA_RECORDING_ID, command.recordingId),
+      )
+    } catch (e: IllegalStateException) {
+      // The recorder stopped between the check and the hand-off.
+      Log.d(TAG, "Dropped watch command ${command.id}: the recorder service is gone", e)
+    }
   }
 
   private companion object {

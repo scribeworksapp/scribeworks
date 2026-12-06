@@ -98,4 +98,10 @@ class WatchProtocolTest {
     val commandWithExtra = JSONObject(command.toString()).put("x", true)
     assertNotNull(WatchProtocol.decodeCommand(bytes(commandWithExtra)))
   }
+
+  @Test
+  fun `a bookmarkCount outside the Int range decodes to null`() {
+    assertNull(WatchProtocol.decodeState(bytes(JSONObject(state.toString()).put("bookmarkCount", 4_294_967_297L))))
+    assertNull(WatchProtocol.decodeState(bytes(JSONObject(state.toString()).put("bookmarkCount", -4_294_967_297L))))
+  }
 }

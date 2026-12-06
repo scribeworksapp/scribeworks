@@ -58,12 +58,14 @@ object WatchProtocol {
 
   fun decodeState(bytes: ByteArray): WatchState? {
     val json = parse(bytes) ?: return null
+    val bookmarks = integer(json, "bookmarkCount") ?: return null
+    if (bookmarks < Int.MIN_VALUE || bookmarks > Int.MAX_VALUE) return null
     return WatchState(
       phase = json.opt("phase") as? String ?: return null,
       recordingId = json.opt("recordingId") as? String ?: return null,
       elapsedMs = integer(json, "elapsedMs") ?: return null,
       sentAtMs = integer(json, "sentAtMs") ?: return null,
-      bookmarkCount = (integer(json, "bookmarkCount") ?: return null).toInt(),
+      bookmarkCount = bookmarks.toInt(),
     )
   }
 

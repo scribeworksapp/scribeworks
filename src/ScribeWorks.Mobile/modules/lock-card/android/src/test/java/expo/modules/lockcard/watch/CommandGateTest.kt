@@ -34,6 +34,8 @@ class CommandGateTest {
   fun `capacity is 64 ids`() {
     val gate = CommandGate()
     for (i in 1..65) assertNotEquals("id $i", null, gate.actionFor(command("id$i"), now))
+    // id2 is still remembered right after the 65th id, so capacity 63 would fail here.
+    assertNull(gate.actionFor(command("id2"), now))
     // id1 was evicted by the 65th, so it acts again.
     assertEquals(RecorderService.ACTION_BOOKMARK, gate.actionFor(command("id1"), now))
     // id1 evicted id2 just now; id4 is still remembered and stays a duplicate.
@@ -77,5 +79,13 @@ class CommandGateTest {
     for ((i, name) in names.withIndex()) {
       assertNotEquals(name, RecorderService.ACTION_START, gate.actionFor(command("n$i", name), now))
     }
+  }
+
+  // Fails with abs(now - sentAtMs): the subtraction overflows for Long.MIN_VALUE and the command gets through.
+  @Test
+  fun `extreme sentAtMs values are dropped`() {
+    val gate = CommandGate()
+    assertNull(gate.actionFor(command("min", sentAtMs = Long.MIN_VALUE), now))
+    assertNull(gate.actionFor(command("max", sentAtMs = Long.MAX_VALUE), now))
   }
 }
