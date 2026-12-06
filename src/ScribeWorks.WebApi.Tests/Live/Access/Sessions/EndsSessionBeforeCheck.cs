@@ -21,7 +21,31 @@ public sealed class EndsSessionBeforeCheck : IHubSessionCheck
 
     private Guid? _armed;
 
+    private int _pollsBeforeSessionEnd;
+
+    private TaskCompletionSource? _pollsSeen;
+
     public bool Ended { get; private set; }
+
+    // Waits for this many hub long-polling GETs (the id query on /hubs/live) before ending the armed session, so the test
+    // proves a poll after the end closes cleanly rather than depending on scheduler luck.
+    public void AwaitHubPollsBeforeSessionEnd(int count)
+    {
+        _pollsBeforeSessionEnd = count;
+        _pollsSeen = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+    }
+
+    public void HubPollObserved()
+    {
+        if (_pollsBeforeSessionEnd <= 0)
+        {
+            return;
+        }
+        if (Interlocked.Decrement(ref _pollsBeforeSessionEnd) == 0)
+        {
+            _pollsSeen?.TrySetResult();
+        }
+    }
 
     public IHubSessionCheck Around(IHubSessionCheck inner, IServiceProvider services)
     {
@@ -37,6 +61,10 @@ public sealed class EndsSessionBeforeCheck : IHubSessionCheck
         if (_armed is { } sessionId && DeviceSessionClaim.Of(caller) == sessionId)
         {
             _armed = null;
+            if (_pollsSeen is { } pollsSeen)
+            {
+                await pollsSeen.Task;
+            }
             await using var scope = _scopes.CreateAsyncScope();
             var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
             var now = scope.ServiceProvider.GetRequiredService<TimeProvider>().GetUtcNow();
