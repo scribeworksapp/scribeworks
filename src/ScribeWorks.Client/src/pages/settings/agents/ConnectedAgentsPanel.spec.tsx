@@ -74,6 +74,24 @@ test('revoking an agent that is already gone re-reads the list', async ({ mount,
   await expect(component.getByTestId('agent')).toHaveCount(1);
 });
 
+test('a failed revoke (500) shows an inline alert and keeps the row', async ({ mount, page }) => {
+  const component = await mount(<ConnectedAgentsPanelStory />);
+  await page.evaluate(() => {
+    (window as unknown as ConnectedStoryWindow).revokeStatus = 500;
+  });
+
+  await component.getByRole('button', { name: 'Revoke Claude', exact: true }).click();
+  await component
+    .getByTestId('agent-confirm')
+    .getByRole('button', { name: 'Revoke Claude' })
+    .click();
+
+  await expect(component.getByTestId('agents-error')).toHaveText(
+    "Couldn't revoke Claude. Try again.",
+  );
+  await expect(component.getByTestId('agent')).toHaveCount(2);
+});
+
 test('cancel keeps the row', async ({ mount, page }) => {
   const component = await mount(<ConnectedAgentsPanelStory />);
 

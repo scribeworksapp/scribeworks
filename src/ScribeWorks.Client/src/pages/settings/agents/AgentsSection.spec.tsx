@@ -65,3 +65,43 @@ test('agents section: does not scroll without the hash', async ({ mount, page })
     [],
   );
 });
+
+test('agents section: a failed reload after a good load shows an error, not the stale view alone', async ({
+  mount,
+  page,
+}) => {
+  let reads = 0;
+  await page.route('**/api/agents', (route) =>
+    ++reads === 1
+      ? route.fulfill({ json: { ...view, enabled: false, canSwitch: true } })
+      : route.fulfill({ status: 500, json: {} }),
+  );
+  await page.route('**/api/admin/agents', (route) => route.fulfill({ json: view }));
+
+  const component = await mount(<AgentsSection />);
+  await expect(component.getByTestId('connect-panel')).toBeVisible();
+  await expect(component.getByRole('alert')).toHaveCount(0);
+
+  // Turning agent access on makes the page re-read, and that read fails.
+  await component.getByRole('switch', { name: 'Agent access (MCP)' }).click();
+  await expect(component.getByRole('alert')).toContainText("Couldn't refresh agents");
+  await expect(component.getByTestId('connect-panel')).toBeVisible();
+});
+
+test('agent access switch: the confirm dialog takes focus and gives it back on cancel', async ({
+  mount,
+  page,
+}) => {
+  await page.route('**/api/agents', (route) =>
+    route.fulfill({ json: { ...view, canSwitch: true } }),
+  );
+  const component = await mount(<AgentsSection />);
+  const toggle = component.getByRole('switch', { name: 'Agent access (MCP)' });
+
+  await toggle.click();
+  await expect(component.getByRole('dialog').getByRole('button', { name: 'Cancel' })).toBeFocused();
+
+  await page.keyboard.press('Escape');
+  await expect(component.getByRole('dialog')).toHaveCount(0);
+  await expect(toggle).toBeFocused();
+});

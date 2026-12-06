@@ -146,11 +146,39 @@ test('shows gone when Allow gets 404', async ({ mount }) => {
   await expect(component.getByRole('alert')).toContainText('expired or was already answered');
 });
 
-test('shows agent access off when Allow gets 409', async ({ mount }) => {
+test('shows agent access off, with a way back, when Allow gets 409', async ({ mount, page }) => {
+  const calls = await recordCalls(page);
   const component = await mount(
-    <ConsentPageStory view="agents/consent-ready.json" decisionStatus={409} />,
+    <ConsentPageStory
+      view="agents/consent-ready.json"
+      decisionStatus={409}
+      viewAfterPost="agents/consent-agents-off.json"
+    />,
     { hooksConfig: { route } },
   );
   await component.getByRole('button', { name: 'Allow' }).click();
   await expect(component.getByText('Agent access is off on this server')).toBeVisible();
+  await expect(component.getByRole('link', { name: 'Back to Claude' })).toHaveAttribute(
+    'href',
+    'https://claude.ai/callback?error=access_denied&state=xyz',
+  );
+  expect(calls.filter((call) => call.startsWith('GET /api/oauth/consent/r1'))).toHaveLength(2);
+});
+
+test('signs out and reads the request again when Switch account is pressed', async ({
+  mount,
+  page,
+}) => {
+  const calls = await recordCalls(page);
+  const component = await mount(
+    <ConsentPageStory
+      view="agents/consent-ready.json"
+      viewAfterPost="agents/consent-sign-in.json"
+    />,
+    { hooksConfig: { route } },
+  );
+  await component.getByRole('button', { name: /switch account/i }).click();
+  await expect(component.getByRole('heading')).toHaveText('Sign in to connect Claude');
+  expect(calls.filter((call) => call.startsWith('POST /api/auth/sign-out'))).toHaveLength(1);
+  expect(calls.filter((call) => call.startsWith('GET /api/oauth/consent/r1'))).toHaveLength(2);
 });

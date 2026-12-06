@@ -39,13 +39,14 @@ export function AgentsSection() {
 
   const loaded = view !== null;
   useEffect(() => {
-    if (loaded && hash === '#connected') connected.current?.scrollIntoView?.();
+    if (loaded && hash === '#connected') connected.current?.scrollIntoView();
   }, [loaded, hash]);
 
   if (error && !view) return <p role="alert">Couldn't load agents. Try again.</p>;
   if (!view) return null;
   return (
     <div className="grid gap-6">
+      {error && <p role="alert">Couldn't refresh agents. What you see may be out of date.</p>}
       <div data-testid="connect-panel">
         <ConnectPanel view={view} onChanged={load} />
       </div>

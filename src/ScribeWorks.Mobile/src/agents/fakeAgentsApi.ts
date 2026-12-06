@@ -28,6 +28,13 @@ export const fakeAgentsPage: AgentsPage = {
   ],
 };
 
+// Agents are connected but none has been used: the server sends its own label (D31). The text is one the phone could not invent..
+export const fakeUnusedAgentsPage: AgentsPage = {
+  ...fakeAgentsPage,
+  summaryLabel: 'Nothing used yet 99',
+  agents: fakeAgentsPage.agents.map((agent) => ({ ...agent, lastUsedLabel: 'Not used yet' })),
+};
+
 export function createFakeAgentsApi(page: AgentsPage | Error = fakeAgentsPage): AgentsApi {
   return { get: () => (page instanceof Error ? Promise.reject(page) : Promise.resolve(page)) };
 }

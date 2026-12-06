@@ -81,6 +81,71 @@ test('activity page: says no activity yet when empty', async ({ mount }) => {
   await expect(component.getByRole('button', { name: 'Load more' })).toHaveCount(0);
 });
 
+test('activity page: a late Load more answer after the filter changed is dropped', async ({
+  mount,
+  page,
+}) => {
+  const cursor = golden.agents[1];
+  const component = await mount(<ActivityPageStory />);
+  await expect(component.getByTestId('activity-row')).toHaveCount(golden.rows.length);
+
+  await page.evaluate(() => {
+    window.holdRequests = 'before=';
+  });
+  await component.getByRole('button', { name: 'Load more' }).click();
+  await component.getByRole('button', { name: cursor.name }).click();
+  await expect(component.getByTestId('activity-row')).toHaveCount(golden.rows.length);
+  await page.evaluate(() => window.release!());
+
+  // The stale second page must not be appended to the other agent's list. Wait until the held answer has been
+  // handed to the page and the page has had a frame to act on it.
+  await page.waitForFunction(() => window.heldAnswered === true);
+  await page.evaluate(
+    () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
+  );
+  await expect(component.getByTestId('activity-row')).toHaveCount(golden.rows.length);
+  await expect(component.getByRole('button', { name: 'Load more' })).toBeEnabled();
+});
+
+test('activity page: the old filter rows are hidden while the new filter loads', async ({
+  mount,
+  page,
+}) => {
+  const cursor = golden.agents[1];
+  const component = await mount(<ActivityPageStory />);
+  await expect(component.getByTestId('activity-row')).toHaveCount(golden.rows.length);
+
+  await page.evaluate(() => {
+    window.holdRequests = 'agent=';
+  });
+  await component.getByRole('button', { name: cursor.name }).click();
+
+  await expect(component.getByTestId('activity-row')).toHaveCount(0);
+  await expect(component.getByRole('status')).toHaveText('Loading…');
+  await expect(component.getByRole('button', { name: 'Load more' })).toHaveCount(0);
+
+  await page.evaluate(() => window.release!());
+  await expect(component.getByTestId('activity-row')).toHaveCount(golden.rows.length);
+});
+
+test('activity page: a failed Load more clears when the filter changes', async ({
+  mount,
+  page,
+}) => {
+  const cursor = golden.agents[1];
+  const component = await mount(<ActivityPageStory />);
+  await page.evaluate(() => {
+    window.failMore = true;
+  });
+  await component.getByRole('button', { name: 'Load more' }).click();
+  await expect(component.getByText("Couldn't load more.")).toBeVisible();
+
+  await component.getByRole('button', { name: cursor.name }).click();
+
+  await expect(component.getByTestId('activity-row')).toHaveCount(golden.rows.length);
+  await expect(component.getByText("Couldn't load more.")).toHaveCount(0);
+});
+
 for (const scheme of ['light', 'dark'] as const) {
   test(`parity: W9 agent activity matches in ${scheme}`, async ({ mount, page }) => {
     await page.setViewportSize({ width: 1392, height: 900 });

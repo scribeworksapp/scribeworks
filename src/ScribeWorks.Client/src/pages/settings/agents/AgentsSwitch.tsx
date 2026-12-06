@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { agentsApi } from '../../../api/agents';
 
 // The admin's server-wide switch for agent access (S12). Turning it off asks once; turning it on does not. Connections
@@ -7,6 +7,17 @@ export function AgentsSwitch({ enabled, onChanged }: { enabled: boolean; onChang
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
+  const toggle = useRef<HTMLButtonElement>(null);
+  const turnOffNo = useRef<HTMLButtonElement>(null);
+
+  // The dialog takes focus when it opens and hands it back to the switch when it closes.
+  useEffect(() => {
+    if (asking) turnOffNo.current?.focus();
+  }, [asking]);
+  const close = () => {
+    setAsking(false);
+    toggle.current?.focus();
+  };
 
   const set = async (next: boolean) => {
     setBusy(true);
@@ -18,7 +29,7 @@ export function AgentsSwitch({ enabled, onChanged }: { enabled: boolean; onChang
       setError(true);
     } finally {
       setBusy(false);
-      setAsking(false);
+      close();
     }
   };
 
@@ -39,6 +50,7 @@ export function AgentsSwitch({ enabled, onChanged }: { enabled: boolean; onChang
           aria-checked={enabled}
           aria-labelledby="agents-switch-label"
           disabled={busy}
+          ref={toggle}
           className="btn-ghost"
           onClick={() => (enabled ? setAsking(true) : void set(true))}
         >
@@ -56,6 +68,7 @@ export function AgentsSwitch({ enabled, onChanged }: { enabled: boolean; onChang
           aria-modal="true"
           aria-labelledby="agents-switch-ask"
           className="panel grid gap-3 p-4"
+          onKeyDown={(event) => event.key === 'Escape' && close()}
         >
           <h3 id="agents-switch-ask" className="text-base font-bold text-ink">
             Turn off agent access?
@@ -72,7 +85,7 @@ export function AgentsSwitch({ enabled, onChanged }: { enabled: boolean; onChang
             >
               Turn off
             </button>
-            <button type="button" className="btn-ghost" onClick={() => setAsking(false)}>
+            <button type="button" className="btn-ghost" ref={turnOffNo} onClick={close}>
               Cancel
             </button>
           </div>

@@ -32,7 +32,7 @@ export function ConnectedAgentsPanelStory({ empty = false }: { empty?: boolean }
       const url = String(input);
       story.calls.push(`${method} ${url}`);
       if (method === 'DELETE' && story.revokeStatus !== 204) {
-        story.removed.push(url);
+        if (story.revokeStatus === 404) story.removed.push(url);
         return Response.json({ error: 'No agent with that id.' }, { status: story.revokeStatus });
       }
       const response = await stubbed(input, init);

@@ -141,3 +141,35 @@ for (const scheme of ['light', 'dark'] as const) {
     await expect(component).toHaveScreenshot(`s12-agent-access-off-${scheme}.png`);
   });
 }
+
+test('connect: Copied is announced through a live region', async ({ mount, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  const component = await mount(<ConnectPanelStory patch={member} />);
+  const field = component.getByTestId('copy-field').first();
+
+  await component.getByRole('button', { name: 'Copy MCP server address' }).click();
+
+  await expect(field.getByRole('status')).toHaveText('Copied');
+});
+
+test('connect: arrow keys move between the tabs with a roving tabindex', async ({ mount }) => {
+  const component = await mount(<ConnectPanelStory patch={member} />);
+  const tabs = component.getByRole('tab');
+
+  await expect(tabs.nth(0)).toHaveAttribute('tabindex', '0');
+  await expect(tabs.nth(1)).toHaveAttribute('tabindex', '-1');
+
+  await tabs.nth(0).focus();
+  await tabs.nth(0).press('ArrowRight');
+  await expect(tabs.nth(1)).toBeFocused();
+  await expect(tabs.nth(1)).toHaveAttribute('aria-selected', 'true');
+  await expect(tabs.nth(1)).toHaveAttribute('tabindex', '0');
+  await expect(tabs.nth(0)).toHaveAttribute('tabindex', '-1');
+
+  await tabs.nth(1).press('End');
+  await expect(tabs.nth(3)).toBeFocused();
+  await tabs.nth(3).press('ArrowRight');
+  await expect(tabs.nth(0)).toBeFocused();
+  await tabs.nth(0).press('ArrowLeft');
+  await expect(tabs.nth(3)).toBeFocused();
+});

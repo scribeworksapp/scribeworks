@@ -553,6 +553,37 @@ test('recording: shows the note until play', async ({ mount, page }) => {
   await expect(component.getByText('Click a line to play from there')).toBeVisible();
 });
 
+test('recording: a recording with no audio has no press-play note', async ({ mount, page }) => {
+  await page.route(`**/api/recordings/${id}`, (r) =>
+    r.fulfill({ json: { ...golden, audioUrl: null, audioLabel: null } }),
+  );
+  const component = await mount(<RecordingPageStory />, linked('9'));
+
+  await expect(component.getByText('Audio kept on the phone').first()).toBeVisible();
+  await expect(component.getByText(/Press play/)).toHaveCount(0);
+  await expect(component.getByText('Click a line to play from there')).toBeVisible();
+  // The line is still highlighted: only the note about the player is left out.
+  await expect(component.locator('li[aria-current="true"]')).toHaveCount(1);
+});
+
+test('recording: a new ?t= on the mounted page re-applies the link', async ({ mount, page }) => {
+  await page.route(`**/api/recordings/${id}`, (r) => r.fulfill({ json: golden }));
+  const component = await mount(<RecordingPageStory />, linked('9'));
+  await expect.poll(async () => (await audioState(component)).time).toBeCloseTo(9, 1);
+  await component.getByRole('button', { name: 'Play', exact: true }).click();
+  await expect(component.getByText(/Opened at/)).toHaveCount(0);
+  await component.locator('audio').evaluate((a: HTMLAudioElement) => a.pause());
+
+  await page.evaluate(
+    (to) => (window as unknown as { goTo: (to: string) => void }).goTo(to),
+    `/recordings/${id}?t=5`,
+  );
+
+  await expect(component.getByText('Opened at 00:00:05 from a link.')).toBeVisible();
+  await expect.poll(async () => (await audioState(component)).time).toBeCloseTo(5, 1);
+  expect((await audioState(component)).paused).toBe(true);
+});
+
 for (const bad of ['abc', '-5']) {
   test(`recording: ignores a bad t (${bad})`, async ({ mount, page }) => {
     await page.route(`**/api/recordings/${id}`, (r) => r.fulfill({ json: golden }));

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { agentsApi } from '../../../api/agents';
 import type { ActivityPage as ActivityData, ActivityResult } from '../../../api/agentsTypes';
@@ -26,17 +26,29 @@ export function ActivityPage() {
   const [params, setParams] = useSearchParams();
   const agent = params.get('agent') ?? '';
   const [data, setData] = useState<ActivityData | null>(null);
+  // The agent filter the rows in `data` were read for. Rows are shown only while it matches the chosen one.
+  const [loadedFor, setLoadedFor] = useState('');
+  const chosen = useRef(agent);
   const [failed, setFailed] = useState(false);
   const [moreFailed, setMoreFailed] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
+  // A new filter starts clean: the old filter's "Couldn't load more" and its load in flight don't carry over.
+  const [seenAgent, setSeenAgent] = useState(agent);
+  if (seenAgent !== agent) {
+    setSeenAgent(agent);
+    setMoreFailed(false);
+    setLoadingMore(false);
+  }
 
   // Latest wins: a late answer for an agent no longer chosen is dropped.
   useEffect(() => {
     let current = true;
+    chosen.current = agent;
     agentsApi.activity(agent || undefined).then(
       (page) => {
         if (!current) return;
         setData(page);
+        setLoadedFor(agent);
         setFailed(false);
       },
       () => current && setFailed(true),
@@ -48,10 +60,13 @@ export function ActivityPage() {
 
   const loadMore = () => {
     if (!data?.nextCursor) return;
+    const asked = agent;
     setLoadingMore(true);
     setMoreFailed(false);
     agentsApi.activity(agent || undefined, data.nextCursor).then(
       (page) => {
+        // The filter changed while this was in flight: the rows belong to another list.
+        if (chosen.current !== asked) return;
         setData((prev) =>
           prev
             ? { ...prev, rows: [...prev.rows, ...page.rows], nextCursor: page.nextCursor }
@@ -60,6 +75,7 @@ export function ActivityPage() {
         setLoadingMore(false);
       },
       () => {
+        if (chosen.current !== asked) return;
         setMoreFailed(true);
         setLoadingMore(false);
       },
@@ -110,7 +126,11 @@ export function ActivityPage() {
               </button>
             ))}
           </div>
-          {data.rows.length === 0 ? (
+          {loadedFor !== agent ? (
+            <p role="status" className="text-meta text-ink-muted">
+              Loading…
+            </p>
+          ) : data.rows.length === 0 ? (
             <p data-testid="no-activity" className="text-meta text-ink-muted">
               No activity yet.
             </p>
@@ -159,7 +179,7 @@ export function ActivityPage() {
           )}
           <div className="flex items-center justify-between text-meta text-ink-muted">
             <span>Kept for 30 days</span>
-            {data.nextCursor !== null && (
+            {loadedFor === agent && data.nextCursor !== null && (
               <span className="inline-flex items-center gap-3">
                 {moreFailed && (
                   <span role="alert" className="text-danger">
