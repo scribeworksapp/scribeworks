@@ -10,8 +10,6 @@ namespace ScribeWorks.WebApi.Tests.Agents.Search;
 [CancelAfter(300000)]
 public class PostgresSearchTsvectorSerializationEqualityTests : RecordingsFixture
 {
-    private static readonly HashSet<string> Round6InstalledFor = new(StringComparer.Ordinal);
-
     [SetUp]
     public async Task RequirePostgresAndRoundSixReferenceAsync()
     {
@@ -20,28 +18,8 @@ public class PostgresSearchTsvectorSerializationEqualityTests : RecordingsFixtur
             Assert.Ignore($"{TestPostgresDatabases.TestDbSetting}=postgres is required for this fixture.");
         }
 
-        lock (Round6InstalledFor)
-        {
-            if (Round6InstalledFor.Contains(DbPath))
-            {
-                return;
-            }
-        }
-
-        var sqlPath = Path.Combine(AppContext.BaseDirectory, "Agents", "Search", "Sql", "scribeworks_segment_search_vector_round6.sql");
-        File.Exists(sqlPath).ShouldBeTrue(sqlPath);
-        var sql = await File.ReadAllTextAsync(sqlPath);
-        var settings = TestPostgresDatabases.SettingsFor(DbPath, null);
-        settings.TryGetValue(DatabaseProviders.ConnectionSetting, out var connectionString).ShouldBeTrue();
-        await using var connection = new NpgsqlConnection(connectionString);
-        await connection.OpenAsync();
-        await using var command = connection.CreateCommand();
-        command.CommandText = sql;
-        await command.ExecuteNonQueryAsync();
-        lock (Round6InstalledFor)
-        {
-            Round6InstalledFor.Add(DbPath);
-        }
+        await using var connection = await OpenConnectionAsync();
+        await PostgresSearchTsvectorTestSql.EnsureRoundSixReferenceAsync(connection);
     }
 
     [Test]

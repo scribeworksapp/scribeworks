@@ -154,7 +154,7 @@ public class PostgresSearchTsvectorBudgetTests : RecordingsFixture
                 SELECT scribeworks_segment_search_vector(@text) AS vec
             )
             SELECT pg_column_size(vec) <= 1048575
-               AND pg_column_size(vec) <= scribeworks_tsvector_datum_bound_max() + 64
+               AND pg_column_size(vec) <= 1040000 + 64
             FROM built
             """;
         command.Parameters.AddWithValue("text", segment);

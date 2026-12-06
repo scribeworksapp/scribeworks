@@ -87,24 +87,6 @@ namespace ScribeWorks.WebApi.Migrations.Postgres
                 );
                 $$;
 
-                CREATE OR REPLACE FUNCTION scribeworks_tsvector_datum_bound_max() RETURNS int
-                LANGUAGE sql IMMUTABLE PARALLEL SAFE
-                SET search_path FROM CURRENT
-                AS $$
-                SELECT 1040000;
-                $$;
-
-                CREATE OR REPLACE FUNCTION scribeworks_lexeme_datum_bytes(term text, position_count int) RETURNS int
-                LANGUAGE sql IMMUTABLE PARALLEL SAFE
-                SET search_path FROM CURRENT
-                AS $$
-                SELECT 4
-                    + octet_length(term)
-                    + ((2 - octet_length(term) % 2) % 2)
-                    + 2
-                    + (2 * position_count);
-                $$;
-
                 CREATE OR REPLACE FUNCTION scribeworks_segment_search_vector_fast(input text) RETURNS tsvector
                 LANGUAGE sql IMMUTABLE PARALLEL SAFE
                 SET search_path FROM CURRENT
@@ -116,11 +98,11 @@ namespace ScribeWorks.WebApi.Migrations.Postgres
                     FROM scribeworks_search_token_rows(input) AS t
                 ),
                 lexeme_agg AS (
-                    SELECT tok.term,
+                    SELECT min(tok.term) AS term,
                            min(tok.term_ord) AS first_ord,
                            (array_agg(DISTINCT tok.pos ORDER BY tok.pos))[1:256] AS positions
                     FROM tokens AS tok
-                    GROUP BY tok.term
+                    GROUP BY tok.term COLLATE "C"
                 ),
                 lexeme_entries AS (
                     SELECT agg.first_ord,
@@ -147,11 +129,11 @@ namespace ScribeWorks.WebApi.Migrations.Postgres
                     FROM scribeworks_search_token_rows(input) AS t
                 ),
                 lexeme_agg AS (
-                    SELECT tok.term,
+                    SELECT min(tok.term) AS term,
                            min(tok.term_ord) AS first_ord,
                            (array_agg(DISTINCT tok.pos ORDER BY tok.pos))[1:256] AS positions
                     FROM tokens AS tok
-                    GROUP BY tok.term
+                    GROUP BY tok.term COLLATE "C"
                 ),
                 lexeme_entries AS (
                     SELECT agg.first_ord,
@@ -173,7 +155,7 @@ namespace ScribeWorks.WebApi.Migrations.Postgres
                 admitted AS (
                     SELECT budget.first_ord, budget.lex_text
                     FROM lexeme_budget AS budget
-                    WHERE budget.datum_bound <= scribeworks_tsvector_datum_bound_max()
+                    WHERE budget.datum_bound <= 1040000
                 )
                 SELECT coalesce(
                     (
@@ -282,8 +264,6 @@ namespace ScribeWorks.WebApi.Migrations.Postgres
                 DROP FUNCTION IF EXISTS scribeworks_segment_search_vector(text);
                 DROP FUNCTION IF EXISTS scribeworks_segment_search_vector_budgeted(text);
                 DROP FUNCTION IF EXISTS scribeworks_segment_search_vector_fast(text);
-                DROP FUNCTION IF EXISTS scribeworks_lexeme_datum_bytes(text, int);
-                DROP FUNCTION IF EXISTS scribeworks_tsvector_datum_bound_max();
                 DROP FUNCTION IF EXISTS scribeworks_search_tsquery(text);
                 DROP FUNCTION IF EXISTS scribeworks_search_query_terms(text);
                 DROP FUNCTION IF EXISTS scribeworks_search_index_terms(text);
