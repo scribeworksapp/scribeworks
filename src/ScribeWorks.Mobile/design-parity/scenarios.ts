@@ -603,11 +603,10 @@ export const scenarios: Record<(typeof screenNames)[number], Scenario> = {
     seed: seedRecord(false),
     after: () => driveMeter(41000),
   },
-  // P11 and P13 of design/scr-558-lock-screen-start. The shell draws nothing yet, so their baselines stay red until the
-  // app setup task draws the screen and commits them from CI.
+  // P11 and P13 of design/scr-558-lock-screen-start: the lock-screen start setup page on Android and on iPhone.
   'p11-lock-start-android': { Screen: LockStartScreen, seed: seedLockStart('android') },
   'p13-lock-start-iphone': { Screen: LockStartScreen, seed: seedLockStart('ios') },
-  // P14: red until the phone tag task draws the tag and commits the baseline from CI.
+  // P14: the Lock screen tag on a list row, wrapping to its own line at the parity width.
   'p14-recordings-lock-screen-tag': {
     Screen: () =>
       createElement(RecordingsScreen, { now: () => new Date(`${mockupsDay}T10:48:00+07:00`) }),
