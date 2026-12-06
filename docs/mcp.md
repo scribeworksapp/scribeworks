@@ -63,6 +63,23 @@ Admins have a switch on the same page. With agent access off, nobody can connect
 connected is refused with a 403, `agents_off`. The connections are kept, and they work again when the switch goes back on.
 Turning off or rejecting a person also revokes every agent they connected.
 
+## Through an MCP gateway
+
+Some deployments put an MCP gateway in front of ScribeWorks. The gateway signs people in upstream and tells ScribeWorks who is
+calling by setting a request header on `/mcp`. Set `SCRIBEWORKS_MCP_GATEWAY_EMAIL_HEADER` to that header's name (for example
+`x-user-email`). The value must be exactly one usable email address. On a request whose raw path is exactly `/mcp`, ScribeWorks
+trusts that header and the agent bearer is not needed. Unset or blank, `/mcp` accepts only OAuth agent bearers as today.
+
+This setting does not make the header trustworthy by itself. A correct deployment **must**:
+
+- strip or replace any client-supplied copy of the header on every request that reaches `/mcp`;
+- ensure clients cannot reach ScribeWorks except through that gateway;
+- forward the exact origin-form path `/mcp` unchanged (not `/MCP`, `/mcp/`, or a decoded spelling).
+
+If any of these fail, anyone who can reach `/mcp` can act as anyone else.
+
+The gateway connection shows on Settings › Agents like any other agent, with read and rename scope, while it is used.
+
 ## Behind a proxy
 
 Agents carry their own OAuth tokens, so an identity proxy has to let these paths through untouched: `/mcp`, `/oauth/token`,

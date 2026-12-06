@@ -1,12 +1,16 @@
 using System.Security.Claims;
 using System.Text.Encodings.Web;
 using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Http.Features;
 using Microsoft.Extensions.Options;
 using Microsoft.Net.Http.Headers;
 using ScribeWorks.WebApi.Features.Accounts;
+using ScribeWorks.WebApi.Features.Agents.Connections;
 using ScribeWorks.WebApi.Features.Agents.OAuth.Stores;
+using ScribeWorks.WebApi.Features.Agents.Settings;
 using ScribeWorks.WebApi.Features.DeviceSessions;
 using ScribeWorks.WebApi.Infrastructure.Identity;
+using ScribeWorks.WebApi.Infrastructure.Identity.Proxy.Header;
 
 namespace ScribeWorks.WebApi.Infrastructure.Mcp;
 
@@ -16,13 +20,18 @@ namespace ScribeWorks.WebApi.Infrastructure.Mcp;
 // missing or bad token gets 401 with the resource metadata URL, so a client can find the authorization server from the /mcp
 // URL alone. A phone's swd_ device secret is refused without a lookup: it is never an access token.
 //
+// When SCRIBEWORKS_MCP_GATEWAY_EMAIL_HEADER is set, the raw request target's path is exactly /mcp, and the request carries
+// that header, it is the person and any bearer is ignored. A blank, repeated or unusable header counts as no header, and the
+// request falls back to the bearer check; a non-exact path ignores the header the same way.
+//
 // The stores are read in a scope of their own: the request's per-request services are built from the request's principal,
 // and authentication runs before there is one.
 public sealed class AgentBearerHandler(
     IOptionsMonitor<AuthenticationSchemeOptions> options,
     ILoggerFactory logger,
     UrlEncoder encoder,
-    IServiceScopeFactory scopes)
+    IServiceScopeFactory scopes,
+    McpGatewaySettings gateway)
     : AuthenticationHandler<AuthenticationSchemeOptions>(options, logger, encoder)
 {
     public const string METADATA_PATH = "/.well-known/oauth-protected-resource/mcp";
@@ -31,8 +40,23 @@ public sealed class AgentBearerHandler(
 
     private bool _tokenRefused;
 
+    private bool _agentsOffRefused;
+
     protected override async Task<AuthenticateResult> HandleAuthenticateAsync()
     {
+        if (gateway.EmailHeader is { } headerName && EmailFrom(headerName) is { } email)
+        {
+            if (IsExactMcpRequestPath())
+            {
+                return await AuthenticateGatewayAsync(email);
+            }
+
+            Logger.LogWarning(
+                "MCP gateway ignored the {Header} header: the request path was not exactly {McpPath}.",
+                headerName,
+                McpGatewaySettings.ExactRequestPath);
+        }
+
         var header = Request.Headers.Authorization.ToString();
         if (!header.StartsWith(BEARER_PREFIX, StringComparison.OrdinalIgnoreCase) || header[BEARER_PREFIX.Length..].Trim() is not { Length: > 0 } token)
         {
@@ -61,9 +85,79 @@ public sealed class AgentBearerHandler(
         return AuthenticateResult.Success(new AuthenticationTicket(principal, Scheme.Name));
     }
 
+    private async Task<AuthenticateResult> AuthenticateGatewayAsync(string email)
+    {
+        await using var scope = scopes.CreateAsyncScope();
+        var services = scope.ServiceProvider;
+        if (!await services.GetRequiredService<IAgentAccessSwitch>().IsOnAsync())
+        {
+            _agentsOffRefused = true;
+            return AuthenticateResult.Fail("Agent access is off on this server.");
+        }
+        var outcome = await services.GetRequiredService<IUserAccounts>().SignInThroughProxyAsync(email, null);
+        if (outcome.Result == SignInResult.Rejected || outcome.User is not { State: UserState.Approved } user)
+        {
+            Logger.LogInformation("MCP gateway refused user {UserId}: the account is not approved.", outcome.User?.Id);
+            return AuthenticateResult.Fail("The account cannot use MCP through the gateway.");
+        }
+        var connection = await services.GetRequiredService<IAgentConnections>().GetOrCreateGatewayAsync(user.Id);
+        await services.GetRequiredService<IAgentTokens>().TouchAsync(connection.Id);
+        var principal = SessionPrincipal.For(user, Scheme.Name);
+        ((ClaimsIdentity)principal.Identity!).AddClaims(
+        [
+            new Claim(AgentClaims.CONNECTION_ID, connection.Id.ToString()),
+            new Claim(AgentClaims.CLIENT_NAME, McpGatewayClient.ClientName),
+            new Claim(AgentClaims.SCOPE, McpGatewayClient.Scope),
+        ]);
+        return AuthenticateResult.Success(new AuthenticationTicket(principal, Scheme.Name));
+    }
+
+    private bool IsExactMcpRequestPath()
+    {
+        var rawTarget = Context.Features.Get<IHttpRequestFeature>()?.RawTarget;
+        if (string.IsNullOrEmpty(rawTarget))
+        {
+            return false;
+        }
+        var path = rawTarget;
+        var queryIndex = rawTarget.IndexOf('?', StringComparison.Ordinal);
+        if (queryIndex >= 0)
+        {
+            path = rawTarget[..queryIndex];
+        }
+        return string.Equals(path, McpGatewaySettings.ExactRequestPath, StringComparison.Ordinal);
+    }
+
+    // The header's one usable email, or null when it is absent, blank, repeated or not an email. The value is never logged.
+    private string? EmailFrom(string headerName)
+    {
+        var values = Request.Headers[headerName];
+        if (values.Count == 0)
+        {
+            return null;
+        }
+        if (values.Count != 1 || values[0]?.Trim() is not { Length: > 0 } raw)
+        {
+            Logger.LogWarning("MCP gateway ignored the {Header} header: it was blank or sent more than once.", headerName);
+            return null;
+        }
+        if (ProxyEmail.Normalise(raw) is not { } normalised)
+        {
+            Logger.LogWarning("MCP gateway ignored the {Header} header: it is not a usable email.", headerName);
+            return null;
+        }
+        return normalised;
+    }
+
     // Never a redirect: 401 with the challenge RFC 9728 describes, plus error="invalid_token" when a token was refused.
     protected override async Task HandleChallengeAsync(AuthenticationProperties properties)
     {
+        if (_agentsOffRefused)
+        {
+            Response.StatusCode = StatusCodes.Status403Forbidden;
+            await Response.WriteAsJsonAsync(new AgentsOffBody(AgentsOffFilter.ERROR, AgentsOffFilter.MESSAGE));
+            return;
+        }
         await using var scope = scopes.CreateAsyncScope();
         var challenge = $"Bearer resource_metadata=\"{scope.ServiceProvider.GetRequiredService<IPublicUrls>().Base}{METADATA_PATH}\"";
         if (_tokenRefused)
@@ -79,4 +173,6 @@ public sealed class AgentBearerHandler(
         _tokenRefused = true;
         return AuthenticateResult.Fail("The access token is unknown, expired, revoked or for another resource.");
     }
+
+    private sealed record AgentsOffBody(string Error, string Message);
 }

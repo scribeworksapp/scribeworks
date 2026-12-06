@@ -1,8 +1,10 @@
 using Agoda.IoC.Core;
 using Microsoft.EntityFrameworkCore;
 using ScribeWorks.WebApi.Data;
+using ScribeWorks.WebApi.Features.Agents.OAuth.Data;
 using ScribeWorks.WebApi.Features.Agents.OAuth.Stores;
 using ScribeWorks.WebApi.Infrastructure;
+using ScribeWorks.WebApi.Infrastructure.Mcp;
 
 namespace ScribeWorks.WebApi.Features.Agents.Connections;
 
@@ -24,6 +26,10 @@ public interface IAgentConnections
 
     // Revokes one connection whoever owns it, for a refresh token that was replayed.
     Task RevokeConnectionAsync(Guid connectionId);
+
+    // The person's live MCP gateway connection, or a new one when every gateway connection is revoked. Safe under concurrent
+    // first calls.
+    Task<AgentConnectionView> GetOrCreateGatewayAsync(Guid userId);
 }
 
 [RegisterPerRequest(For = typeof(IAgentConnections))]
@@ -47,7 +53,7 @@ public sealed class AgentConnections(AppDbContext db, IOAuthClients clients, Tim
         };
         // The older connection is revoked and the new one added in one transaction, so a failure leaves one or the other.
         await using var transaction = await db.Database.BeginTransactionAsync();
-        await RevokeWhereAsync(c => c.UserId == userId && c.ClientName == client.ClientName && c.ClientSite == site && c.RevokedAt == null, now);
+        await RevokeWhereAsync(c => c.UserId == userId && c.ClientName == client.ClientName && c.ClientSite == site && c.RevokedAt == null && c.ClientId != McpGatewayClient.ClientId, now);
         db.AgentConnections.Add(connection);
         await db.SaveChangesAsync();
         await transaction.CommitAsync();
@@ -69,6 +75,70 @@ public sealed class AgentConnections(AppDbContext db, IOAuthClients clients, Tim
 
     public async Task RevokeConnectionAsync(Guid connectionId)
         => await RevokeWhereAsync(c => c.Id == connectionId && c.RevokedAt == null, clock.GetUtcNow());
+
+    public async Task<AgentConnectionView> GetOrCreateGatewayAsync(Guid userId)
+    {
+        await EnsureGatewayClientAsync();
+        var now = clock.GetUtcNow();
+        var live = await db.AgentConnections.AsNoTracking()
+            .Where(c => c.UserId == userId && c.ClientId == McpGatewayClient.ClientId && c.RevokedAt == null)
+            .SingleOrDefaultAsync();
+        if (live != null)
+        {
+            return ToView(live, now);
+        }
+        var revokedCount = await db.AgentConnections.AsNoTracking()
+            .CountAsync(c => c.UserId == userId && c.ClientId == McpGatewayClient.ClientId && c.RevokedAt != null);
+        var connection = new AgentConnection
+        {
+            Id = McpGatewayConnectionIds.ForUser(userId, revokedCount),
+            UserId = userId,
+            ClientId = McpGatewayClient.ClientId,
+            ClientName = McpGatewayClient.ClientName,
+            ClientSite = McpGatewayClient.ClientSite,
+            Scope = McpGatewayClient.Scope,
+            ConnectedAt = now,
+            RefreshExpiresAt = now + OAuthLifetimes.RefreshToken,
+        };
+        try
+        {
+            db.AgentConnections.Add(connection);
+            await db.SaveChangesAsync();
+            return ToView(connection, now);
+        }
+        catch (DbUpdateException exception) when (exception.IsUniqueViolation())
+        {
+            db.ChangeTracker.Clear();
+            live = await db.AgentConnections.AsNoTracking()
+                .Where(c => c.UserId == userId && c.ClientId == McpGatewayClient.ClientId && c.RevokedAt == null)
+                .SingleAsync();
+            return ToView(live, now);
+        }
+    }
+
+    private async Task EnsureGatewayClientAsync()
+    {
+        if (await db.OAuthClients.AsNoTracking().AnyAsync(c => c.ClientId == McpGatewayClient.ClientId))
+        {
+            return;
+        }
+        try
+        {
+            db.OAuthClients.Add(new OAuthClientRow
+            {
+                ClientId = McpGatewayClient.ClientId,
+                ClientName = McpGatewayClient.ClientName,
+                ClientUri = null,
+                RedirectUrisJson = "[]",
+                CreatedAt = clock.GetUtcNow(),
+            });
+            await db.SaveChangesAsync();
+        }
+        catch (DbUpdateException exception) when (exception.IsUniqueViolation())
+        {
+            db.ChangeTracker.Clear();
+        }
+    }
 
     private async Task<int> RevokeWhereAsync(System.Linq.Expressions.Expression<Func<AgentConnection, bool>> which, DateTimeOffset now)
     {
