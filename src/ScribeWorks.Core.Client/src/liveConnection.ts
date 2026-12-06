@@ -16,6 +16,8 @@ export interface LiveConnectionOptions {
   baseUrl: string;
   // The phone's swd_ secret. Absent on the web, where the browser sends the cookie.
   accessToken?: () => string | null;
+  // The hub's path on the server. Defaults to LIVE_HUB_PATH; the phone passes its /api/app/ alias (D5).
+  hubPath?: string;
 }
 
 export interface LiveConnection {

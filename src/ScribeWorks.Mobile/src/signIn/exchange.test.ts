@@ -21,7 +21,7 @@ describe('exchange', () => {
     });
   });
 
-  it('posts code and verifier and parses the 201', async () => {
+  it('exchange posts to /api/app/auth/device-sessions/exchange and parses the 201', async () => {
     const calls: { url: string; body: unknown }[] = [];
     const fake = (async (url: string, init: RequestInit) => {
       calls.push({ url, body: JSON.parse(init.body as string) });
@@ -32,7 +32,7 @@ describe('exchange', () => {
 
     expect(calls).toEqual([
       {
-        url: 'https://scribe.example/api/auth/device-sessions/exchange',
+        url: 'https://scribe.example/api/app/auth/device-sessions/exchange',
         body: { code: 'c0de', verifier: 'v3rifier' },
       },
     ]);

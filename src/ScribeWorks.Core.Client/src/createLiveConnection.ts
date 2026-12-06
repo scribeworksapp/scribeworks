@@ -13,7 +13,7 @@ export function createLiveConnection(options: LiveConnectionOptions): LiveConnec
     : {};
   return openLiveConnection((retryPolicy) =>
     new HubConnectionBuilder()
-      .withUrl(options.baseUrl + LIVE_HUB_PATH, http)
+      .withUrl(options.baseUrl + (options.hubPath ?? LIVE_HUB_PATH), http)
       .withAutomaticReconnect(retryPolicy)
       .configureLogging(LogLevel.None)
       .build(),

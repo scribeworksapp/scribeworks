@@ -8,6 +8,7 @@ import {
   type SharedRecordingsPage,
 } from '../core/upload/RecordingsApi';
 import type { SummaryCard } from '../core/summary/types';
+import { appUrl } from './appUrl';
 
 export interface FileUploadResult {
   status: number;
@@ -67,7 +68,7 @@ export function createRequester(session: SessionStore, ports: Pick<HttpPorts, 'f
     const { base, auth } = current();
     let response: Response;
     try {
-      response = await ports.fetch(`${base}${path}`, {
+      response = await ports.fetch(appUrl(base, path), {
         ...init,
         headers: { ...auth, ...init.headers },
       });
@@ -105,7 +106,7 @@ export function createHttpRecordingsApi(session: SessionStore, ports: HttpPorts)
       let result: FileUploadResult;
       try {
         result = await ports.uploadFile(
-          `${base}/api/recordings/${encodeURIComponent(id)}/audio`,
+          appUrl(base, `/api/recordings/${encodeURIComponent(id)}/audio`),
           uri,
           {
             method: 'PUT',
@@ -138,7 +139,10 @@ export function createHttpRecordingsApi(session: SessionStore, ports: HttpPorts)
     // The stream, never the download (D7): the player sends the bearer itself.
     audioSource(id) {
       const { base, auth } = current();
-      return { uri: `${base}/api/recordings/${encodeURIComponent(id)}/audio`, headers: auth };
+      return {
+        uri: appUrl(base, `/api/recordings/${encodeURIComponent(id)}/audio`),
+        headers: auth,
+      };
     },
   };
 }

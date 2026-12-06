@@ -7,6 +7,7 @@ import type {
   SpeakersView,
 } from '../core/speakers/SpeakersApi';
 import { ApiFailure } from '../core/upload/RecordingsApi';
+import { appUrl } from '../upload/appUrl';
 import { failureFor, type HttpPorts } from '../upload/httpRecordingsApi';
 
 // The speakers part of the server's recording page (K2); the page has more, the phone reads only these.
@@ -25,7 +26,7 @@ export function createHttpSpeakersApi(session: SessionStore, ports: HttpPorts): 
     const base = s.serverUrl.replace(/\/+$/, '');
     let response: Response;
     try {
-      response = await ports.fetch(`${base}${path}`, {
+      response = await ports.fetch(appUrl(base, path), {
         ...init,
         headers: { Authorization: `Bearer ${s.secret}`, ...init.headers },
       });
@@ -43,7 +44,7 @@ export function createHttpSpeakersApi(session: SessionStore, ports: HttpPorts): 
     return {
       speakers: page.speakers,
       segments: page.segments,
-      audioUrl: page.audioUrl ? `${base}${page.audioUrl}` : null,
+      audioUrl: page.audioUrl ? appUrl(base, page.audioUrl) : null,
     };
   };
 
