@@ -10,6 +10,7 @@ import {
 } from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
 import { api, signInUrl } from './api/client';
+import { AuthOptionsProvider } from './AuthOptionsContext';
 import type { Me } from './api/meTypes';
 
 const SIGNED_OUT: Me = {
@@ -59,7 +60,11 @@ export function MeProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo(() => ({ me, failed, retry: load, signOut }), [me, failed, load, signOut]);
-  return <MeContext.Provider value={value}>{children}</MeContext.Provider>;
+  return (
+    <AuthOptionsProvider>
+      <MeContext.Provider value={value}>{children}</MeContext.Provider>
+    </AuthOptionsProvider>
+  );
 }
 
 // The signed-in person, or null until /api/me has loaded.

@@ -1,5 +1,7 @@
 {
   "google": true,
   "signupMode": "approval",
-  "allowedDomains": []
+  "allowedDomains": [],
+  "mode": "google",
+  "proxy": null
 }
