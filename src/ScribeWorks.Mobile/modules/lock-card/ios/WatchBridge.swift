@@ -18,3 +18,20 @@ enum WatchBridges {
     // TODO: start the WatchConnectivity session.
   }
 }
+
+/// Passes states to `WatchBridges.current` one at a time and drops one whose `sentAtMs` is lower than the last it
+/// passed, so a late, older publish can't overwrite the application context (which keeps only the last value).
+final class WatchPublisher {
+  static let shared = WatchPublisher()
+
+  private let lock = NSLock()
+  private var lastSentAtMs = Int64.min
+
+  func publish(_ state: WatchState) {
+    lock.lock()
+    defer { lock.unlock() }
+    guard state.sentAtMs > lastSentAtMs else { return }
+    lastSentAtMs = state.sentAtMs
+    WatchBridges.current.publish(state)
+  }
+}

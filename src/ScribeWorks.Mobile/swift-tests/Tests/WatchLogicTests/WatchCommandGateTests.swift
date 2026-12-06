@@ -57,6 +57,14 @@ final class WatchCommandGateTests: XCTestCase {
     XCTAssertNotNil(gate.accept(data(id: "b", sentAtMs: now + 5_000), nowMs: now))
   }
 
+  func testExtremeSentAtDoesNotTrapAndIsRejected() {
+    let gate = WatchCommandGate()
+    XCTAssertNil(gate.accept(data(id: "min", sentAtMs: Int.min), nowMs: now))
+    XCTAssertNil(gate.accept(data(id: "max", sentAtMs: Int.max), nowMs: now))
+    XCTAssertNil(gate.accept(data(id: "nowmin", sentAtMs: now + Int.min), nowMs: now))
+    XCTAssertNil(gate.accept(data(id: "minnow", sentAtMs: Int.min), nowMs: Int.max))
+  }
+
   func testUnknownCommandIsIgnored() {
     XCTAssertNil(WatchCommandGate().accept(data(command: "start"), nowMs: now))
   }

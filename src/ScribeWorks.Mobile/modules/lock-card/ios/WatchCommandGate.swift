@@ -21,7 +21,7 @@ final class WatchCommandGate {
   func accept(_ data: Data, nowMs: Int) -> WatchCommand? {
     guard let command = WatchProtocol.decodeCommand(data),
       Self.commands.contains(command.command),
-      abs(Int64(nowMs) - command.sentAtMs) <= Self.windowMs
+      Self.withinWindow(Int64(nowMs), command.sentAtMs)
     else { return nil }
     lock.lock()
     defer { lock.unlock() }
@@ -29,6 +29,13 @@ final class WatchCommandGate {
     seen.append(command.id)
     if seen.count > capacity { seen.removeFirst(seen.count - capacity) }
     return command
+  }
+
+  /// Within `windowMs` either way, without a subtraction that could overflow on a hostile `sentAtMs`.
+  static func withinWindow(_ nowMs: Int64, _ sentAtMs: Int64) -> Bool {
+    let (diff, overflow) = nowMs.subtractingReportingOverflow(sentAtMs)
+    guard !overflow, diff != Int64.min else { return false }
+    return abs(diff) <= windowMs
   }
 
   /// A command carries `expected` (nil for the card's buttons, which send none). It applies only to the running

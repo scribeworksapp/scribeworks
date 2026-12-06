@@ -36,6 +36,15 @@ final class StateOrderTests: XCTestCase {
     XCTAssertEqual(StateOrder.apply(current: state(1_000_000), incoming: incoming), incoming)
   }
 
+  func testExtremeSentAtDoesNotTrap() {
+    let low = state(Int64.min)
+    let high = state(Int64.max)
+    XCTAssertEqual(StateOrder.apply(current: low, incoming: high), high)
+    XCTAssertEqual(StateOrder.apply(current: high, incoming: low), low)
+    XCTAssertEqual(StateOrder.apply(current: state(0), incoming: low), low)
+    XCTAssertEqual(StateOrder.apply(current: high, incoming: high), high)
+  }
+
   func testLinkStateNeedsReachabilityAndAState() {
     let latest = state(1)
     XCTAssertEqual(linkState(reachable: true, latest: latest), .connected(latest))

@@ -9,7 +9,8 @@ enum StateOrder {
   static func apply(current: WatchState?, incoming: WatchState) -> WatchState {
     guard let current else { return incoming }
     if incoming.sentAtMs > current.sentAtMs { return incoming }
-    if current.sentAtMs - incoming.sentAtMs > clockResetMs { return incoming }
+    let (age, overflow) = current.sentAtMs.subtractingReportingOverflow(incoming.sentAtMs)
+    if overflow || age > clockResetMs { return incoming }
     return current
   }
 }

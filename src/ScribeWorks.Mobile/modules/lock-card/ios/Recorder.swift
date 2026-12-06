@@ -27,9 +27,9 @@ final class LockCardRecorder: NSObject {
 
   private static let lingerSeconds: TimeInterval = 15 * 60
 
-  /// Serialises the watch publish with its `sentAtMs`, so states reach the bridge in `sentAtMs` order. Held while the
-  /// bridge's `publish` runs, never together with `lock`.
-  private let watchLock = NSLock()
+  /// C1 states built under `lock` in the step of the transition, so `sentAtMs` order is transition order; `withLock`
+  /// hands them to `WatchPublisher` after unlocking, which drops one older than what it already passed on.
+  private var pendingWatchStates: [WatchState] = []
   private var lastWatchSentAtMs = 0
 
   private let lock = NSLock()
@@ -65,6 +65,7 @@ final class LockCardRecorder: NSObject {
     let events: [(String, [String: Any?])]
     let notes: [Notification.Name]
     let sink: ((String, [String: Any?]) -> Void)?
+    let watchStates: [WatchState]
     do {
       defer { lock.unlock() }
       result = try body()
@@ -72,31 +73,28 @@ final class LockCardRecorder: NSObject {
       notes = pendingNotifications
       sink = emit
       pendingEvents = []
+      watchStates = pendingWatchStates
       pendingNotifications = []
+      pendingWatchStates = []
     }
-    for (name, payload) in events {
-      sink?(name, payload)
-      if name == "onStatus" { publishToWatch(payload) }
-    }
+    for (name, payload) in events { sink?(name, payload) }
+    for state in watchStates { WatchPublisher.shared.publish(state) }
     for note in notes { NotificationCenter.default.post(name: note, object: nil) }
     return result
   }
 
+  /// Called under `lock`. An `onStatus` also queues the watch state (C1), with a strictly increasing `sentAtMs`
+  /// (`max(now, last + 1)`; a new process starts later on the clock, so it keeps rising).
   private func queueEvent(_ name: String, _ payload: [String: Any?]) {
     pendingEvents.append((name, payload))
+    if name == "onStatus" {
+      let wallMs = Int((Date().timeIntervalSince1970 * 1000).rounded())
+      lastWatchSentAtMs = max(wallMs, lastWatchSentAtMs + 1)
+      pendingWatchStates.append(WatchProtocol.stateFromStatus(payload, sentAtMs: lastWatchSentAtMs))
+    }
   }
 
   private var now: TimeInterval { ProcessInfo.processInfo.systemUptime }
-
-  /// C1: the watch gets the state of every `onStatus`, whether or not JS listens. `sentAtMs` is the wall clock, kept
-  /// strictly increasing (`max(now, last + 1)`); a new process starts later on the clock, so it keeps rising.
-  private func publishToWatch(_ status: [String: Any?]) {
-    watchLock.lock()
-    defer { watchLock.unlock() }
-    let wallMs = Int((Date().timeIntervalSince1970 * 1000).rounded())
-    lastWatchSentAtMs = max(wallMs, lastWatchSentAtMs + 1)
-    WatchBridges.current.publish(WatchProtocol.stateFromStatus(status, sentAtMs: lastWatchSentAtMs))
-  }
 
   // MARK: - Commands (C1)
 

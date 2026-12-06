@@ -107,7 +107,7 @@ final class WatchProtocolTests: XCTestCase {
 
   func testStatusIdleMapsToEmptyIdAndZeros() {
     let status: [String: Any?] = [
-      "phase": "idle", "id": nil, "elapsedMs": 0, "meteringDb": nil, "bookmarkCount": 0
+      "phase": "idle", "id": "abc", "elapsedMs": 754_000, "meteringDb": nil, "bookmarkCount": 3
     ]
     XCTAssertEqual(
       WatchProtocol.stateFromStatus(status, sentAtMs: 7),
