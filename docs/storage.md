@@ -1,0 +1,57 @@
+# Recording audio storage
+
+By default, recording audio is kept in a folder on the server’s disk (`SCRIBEWORKS_BLOB_PATH`, default `/data/blobs`). Nothing else is required for a normal install.
+
+To store audio in an S3-compatible bucket instead, set `SCRIBEWORKS_BLOB_S3_CONNECTION`. The bucket must already exist; the app does not create it.
+
+## `SCRIBEWORKS_BLOB_S3_CONNECTION`
+
+A semicolon-separated list of `key=value` settings (keys are case-insensitive):
+
+| Key | Required | Meaning |
+|-----|----------|---------|
+| `bucket` | Yes | Bucket name. |
+| `serviceUrl` | One of `serviceUrl` or `region` | Base URL of an S3-compatible service, e.g. `http://rustfs:9000`. |
+| `region` | One of `serviceUrl` or `region` | AWS region, e.g. `ap-southeast-1`. |
+| `accessKey` | With `secretKey`, or neither | Access key id. Omit both to use the AWS SDK default credential chain (IAM role, environment variables, shared profile). |
+| `secretKey` | With `accessKey`, or neither | Secret access key. Never logged. |
+| `forcePathStyle` | No | `true` or `false`. Use `true` for many self-hosted S3-compatible services. Default `false`. A key with no value (for example `forcePathStyle=` or only spaces after `=`) is omitted and leaves the default. |
+| `prefix` | No | String prepended to every object key. |
+| `anonymous` | No | `true` sends unsigned requests, for a service that identifies the caller itself. Cannot be combined with `accessKey` / `secretKey`. Like other booleans, a key with no value is omitted and leaves the default `false`. |
+
+An unknown key, a missing `bucket`, a bad boolean, or other parse errors stop startup with a message that names `SCRIBEWORKS_BLOB_S3_CONNECTION`. At startup the app logs a safe description of the connection (without the secret key) and checks that the bucket exists and can be reached.
+
+### AWS example
+
+```bash
+SCRIBEWORKS_BLOB_S3_CONNECTION="bucket=my-scribeworks-audio;region=ap-southeast-1"
+```
+
+Use an IAM role or environment/profile credentials on the host; do not put keys in the connection string when the SDK can pick them up automatically.
+
+### Self-hosted S3-compatible example (e.g. RustFS, MinIO)
+
+```bash
+SCRIBEWORKS_BLOB_S3_CONNECTION="bucket=scribeworks;serviceUrl=https://s3.example.internal;accessKey=scribeworks;secretKey=***;forcePathStyle=true"
+```
+
+Replace the URL, bucket name, and keys with your deployment.
+
+### Anonymous mode
+
+```bash
+SCRIBEWORKS_BLOB_S3_CONNECTION="bucket=scribeworks;serviceUrl=http://s3.storefront.svc.cluster.local;forcePathStyle=true;anonymous=true"
+```
+
+## Local disk for uploads and speaker detection
+
+Uploads and speaker detection need a writable temp area on the server, even when blobs live in S3:
+
+- **Uploads:** the HTTP request body may not be seekable and has no known length, so audio is copied to a temp file, then uploaded with a known length. Failed uploads leave the previous object untouched.
+- **Speaker detection:** ffmpeg and related tools need a file path, so the store may download a blob to a temp file that is removed when the copy is disposed.
+
+Ensure the container or VM has enough ephemeral disk for peak upload size and concurrent jobs.
+
+## Default
+
+If `SCRIBEWORKS_BLOB_S3_CONNECTION` is unset or blank, the folder store at `SCRIBEWORKS_BLOB_PATH` is used, as today.

@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using ScribeWorks.WebApi.Data;
+using ScribeWorks.WebApi.Tests.Support;
 using ScribeWorks.WebApi.Features.Agents.OAuth.Stores;
 
 namespace ScribeWorks.WebApi.Tests.Agents.Data;
@@ -138,6 +139,11 @@ public class OAuthStoresTests : AgentsDataFixture
     // as text in any table shows up as its ASCII bytes.
     private async Task<string> DatabaseBytesAsTextAsync()
     {
+        if (TestPostgresDatabases.IsEnabled)
+        {
+            return await UseAsync<AppDbContext, string>(PostgresAppSchemaText.AllBaseTableRowsAsync);
+        }
+
         var dbPath = Factory.Services.GetRequiredService<IConfiguration>()["SCRIBEWORKS_DB_PATH"].ShouldNotBeNull();
         var text = new StringBuilder();
         foreach (var path in new[] { dbPath, $"{dbPath}-wal", $"{dbPath}-journal" }.Where(File.Exists))

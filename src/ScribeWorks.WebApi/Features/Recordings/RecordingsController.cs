@@ -49,10 +49,24 @@ public class RecordingsController(IRecordingService recordings, IRecordingList l
     [ProducesResponseType<FileResult>(StatusCodes.Status200OK)]
     [ProducesResponseType<FileResult>(StatusCodes.Status206PartialContent)]
     [ProducesResponseType<ErrorResponse>(StatusCodes.Status404NotFound)]
-    public async Task<PhysicalFileResult> GetAudio(Guid id, int download = 0) => Stream(await recordings.GetAudioAsync(id, download == 1));
+    public async Task<FileStreamResult> GetAudio(Guid id, int download = 0, CancellationToken cancellationToken = default)
+    {
+        var audio = await recordings.GetAudioAsync(id, download == 1, cancellationToken);
+        try
+        {
+            return new FileStreamResult(audio.Content.Content, audio.ContentType)
+            {
+                FileDownloadName = audio.DownloadName,
+                LastModified = audio.Content.LastModified,
+                EnableRangeProcessing = true,
+            };
+        }
+        catch
+        {
+            await audio.Content.DisposeAsync();
+            throw;
+        }
+    }
 
     private static ObjectResult Reply(CreateRecordingResult result) => new(result.Response) { StatusCode = result.StatusCode };
-
-    private PhysicalFileResult Stream(AudioFile audio)
-        => PhysicalFile(audio.Path, audio.ContentType, audio.DownloadName, enableRangeProcessing: true);
 }

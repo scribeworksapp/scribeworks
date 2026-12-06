@@ -56,3 +56,4 @@ dotnet_diagnostic.AG0051.severity = none
 # AG0010: fixtures inherit ApiTestFixture on purpose. It owns the app, the temp database and the
 # authenticated client, so each fixture states only what it tests.
 dotnet_diagnostic.AG0010.severity = none
+

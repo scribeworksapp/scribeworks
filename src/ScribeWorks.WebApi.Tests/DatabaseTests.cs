@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using ScribeWorks.WebApi.Data;
+using ScribeWorks.WebApi.Tests.Support;
 using ScribeWorks.WebApi.Features.Accounts;
 using ScribeWorks.WebApi.Features.Recordings.Data;
 
@@ -21,19 +22,22 @@ public class DatabaseTests : ApiTestFixture
 
     // Schema tests: the documented exception to API-only tests, because no route writes these tables yet.
     [Test]
-    public async Task Migrate_WhenFreshDatabase_ShouldCreateV1Tables()
+    public async Task Migrate_WhenFreshDatabase_ShouldCreateCoreTables()
     {
         using var scope = Factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
 
-        var tables = await db.Database
-            .SqlQueryRaw<string>("SELECT name AS Value FROM sqlite_master WHERE type = 'table'")
-            .ToListAsync();
+        foreach (var table in new[] { "Users", "DeviceSessions", "DeviceSignInCodes", "Recordings", "RecordingSegments" })
+        {
+            (await SchemaProbe.TableExistsAsync(db, table)).ShouldBeTrue(table);
+        }
 
-        new[] { "Users", "DeviceSessions", "DeviceSignInCodes", "Recordings", "RecordingSegments" }
-            .ShouldBeSubsetOf(tables);
-        tables.ShouldNotContain("Notes");
-        (await db.Database.GetAppliedMigrationsAsync()).ShouldContain(m => m.EndsWith("_V1"));
+        (await SchemaProbe.TableExistsAsync(db, "Notes")).ShouldBeFalse();
+
+        if (!db.Database.IsNpgsql())
+        {
+            (await db.Database.GetAppliedMigrationsAsync()).ShouldContain(m => m.EndsWith("_V1"));
+        }
     }
 
     [Test]

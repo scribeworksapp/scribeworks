@@ -30,7 +30,7 @@ public interface IRecordingService
 
     Task<RecordingPageView> RenameAsync(Guid id, string title);
 
-    Task<AudioFile> GetAudioAsync(Guid id, bool download);
+    Task<AudioFile> GetAudioAsync(Guid id, bool download, CancellationToken cancellationToken = default);
 
     // A viewer's "Remove from my list".
     Task HideAsync(Guid id);
@@ -120,10 +120,9 @@ public class RecordingService(AppDbContext db, ICurrentUser currentUser, IRecord
 
         var firstAudio = recording.AudioBlobKey == null;
         var key = recording.Id.ToString("N");
-        await blobs.SaveAsync(key, body, cancellationToken);
+        recording.AudioBytes = await blobs.SaveAsync(key, body, cancellationToken);
         recording.AudioBlobKey = key;
         recording.AudioContentType = mediaType;
-        recording.AudioBytes = new FileInfo(blobs.PathOf(key)).Length;
         await db.SaveChangesAsync(cancellationToken);
         if (firstAudio)
         {
@@ -144,7 +143,7 @@ public class RecordingService(AppDbContext db, ICurrentUser currentUser, IRecord
         return await PageOfAsync(new RecordingRead(recording, IsOwner: true));
     }
 
-    public async Task<AudioFile> GetAudioAsync(Guid id, bool download)
+    public async Task<AudioFile> GetAudioAsync(Guid id, bool download, CancellationToken cancellationToken = default)
     {
         // Access first, so a stranger gets the same 404 whatever the flag; then a viewer may play but not download (D7).
         var read = await access.ForReadAsync(id);
@@ -161,7 +160,13 @@ public class RecordingService(AppDbContext db, ICurrentUser currentUser, IRecord
 
         var contentType = recording.AudioContentType!;
         var downloadName = download ? $"{recording.Title}.{RecordingLabels.Extension(contentType)}" : null;
-        return new AudioFile(blobs.PathOf(recording.AudioBlobKey), contentType, downloadName);
+        var content = await blobs.OpenReadAsync(recording.AudioBlobKey, cancellationToken);
+        if (content is null)
+        {
+            throw new NotFoundException("This recording has no audio.");
+        }
+
+        return new AudioFile(content, contentType, downloadName);
     }
 
     public Task HideAsync(Guid id) => access.HideAsync(id);

@@ -23,18 +23,9 @@ public class StorageSummary(AppDbContext db, IBlobStore blobs) : IStorageSummary
         var live = db.Recordings.AsNoTracking().Where(r => r.DeletedAt == null);
         var bytes = await live.SumAsync(r => r.AudioBytes ?? 0);
         var count = await live.CountAsync();
-        return new StorageView(RecordingLabels.Size(bytes), count, $"{WholeSize(FreeBytes())} free", RETENTION);
-    }
-
-    // The blob folder may not exist yet, so ask about the nearest folder above it that does.
-    private long FreeBytes()
-    {
-        var folder = new DirectoryInfo(blobs.PathOf(string.Empty));
-        while (!folder.Exists && folder.Parent != null)
-        {
-            folder = folder.Parent;
-        }
-        return new DriveInfo(folder.FullName).AvailableFreeSpace;
+        var free = blobs.FreeBytes();
+        var freeLabel = free is null ? "No fixed limit" : $"{WholeSize(free.Value)} free";
+        return new StorageView(RecordingLabels.Size(bytes), count, freeLabel, RETENTION);
     }
 
     private static string WholeSize(long bytes)

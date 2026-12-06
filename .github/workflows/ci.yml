@@ -67,8 +67,33 @@ jobs:
           --health-interval 5s
           --health-timeout 3s
           --health-retries 10
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1 -U postgres"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+      rustfs:
+        image: ghcr.io/rustfs/rustfs:1.0.3
+        env:
+          RUSTFS_ACCESS_KEY: scribeworks
+          RUSTFS_SECRET_KEY: scribeworks-secret
+        ports:
+          - 9000:9000
+        options: >-
+          --health-cmd "curl -sf http://localhost:9000/health/ready || exit 1"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
     env:
       SCRIBEWORKS_TEST_REDIS_URL: localhost:6379
+      SCRIBEWORKS_TEST_POSTGRES: Host=localhost;Port=5432;Username=postgres;Password=postgres
+      SCRIBEWORKS_TEST_S3: serviceUrl=http://localhost:9000;accessKey=scribeworks;secretKey=scribeworks-secret;forcePathStyle=true
       # The speaker engine's tests run for real here: a missing ffmpeg or model is a failure, never a skip.
       SCRIBEWORKS_REQUIRE_ENGINE: "1"
       SCRIBEWORKS_MODELS_PATH: ${{ github.workspace }}/models
@@ -79,6 +104,61 @@ jobs:
           dotnet-version: 10.0.x
       - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
       # Keyed on the script and its checksums, so the models download again only when they change.
+      - uses: actions/cache@v4
+        with:
+          path: models
+          key: speaker-models-${{ hashFiles('src/tools/fetch-speaker-models.sh', 'src/tools/speaker-models.sha256') }}
+      - run: src/tools/fetch-speaker-models.sh "$SCRIBEWORKS_MODELS_PATH"
+      - run: dotnet test src/ScribeWorks.slnx --configuration Release
+
+  backend-postgres:
+    runs-on: ubuntu-latest
+    services:
+      redis:
+        image: redis:7
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1 -U postgres"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+      rustfs:
+        image: ghcr.io/rustfs/rustfs:1.0.3
+        env:
+          RUSTFS_ACCESS_KEY: scribeworks
+          RUSTFS_SECRET_KEY: scribeworks-secret
+        ports:
+          - 9000:9000
+        options: >-
+          --health-cmd "curl -sf http://localhost:9000/health/ready || exit 1"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    env:
+      SCRIBEWORKS_TEST_REDIS_URL: localhost:6379
+      SCRIBEWORKS_TEST_POSTGRES: Host=localhost;Port=5432;Username=postgres;Password=postgres
+      SCRIBEWORKS_TEST_S3: serviceUrl=http://localhost:9000;accessKey=scribeworks;secretKey=scribeworks-secret;forcePathStyle=true
+      SCRIBEWORKS_TEST_DB: postgres
+      SCRIBEWORKS_REQUIRE_ENGINE: "1"
+      SCRIBEWORKS_MODELS_PATH: ${{ github.workspace }}/models
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
       - uses: actions/cache@v4
         with:
           path: models

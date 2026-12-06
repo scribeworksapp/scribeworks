@@ -10,6 +10,8 @@ public abstract class RecordingsFixture : ApiTestFixture
 {
     private readonly string _blobPath = Path.Combine(Path.GetTempPath(), $"scribe-works-blobs-{Guid.NewGuid():N}");
 
+    protected string BlobPath => _blobPath;
+
     protected override Dictionary<string, string?> ExtraConfig => new() { ["SCRIBEWORKS_BLOB_PATH"] = _blobPath };
 
     [OneTimeTearDown]

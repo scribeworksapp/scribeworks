@@ -11,7 +11,7 @@ namespace ScribeWorks.WebApi.Features.Webhooks.Delivery;
 // still there and still sent to webhooks is the same 404, and the reply never says why.
 public interface IFetchReader
 {
-    Task<IActionResult> OpenAsync(string token);
+    Task<IActionResult> OpenAsync(string token, CancellationToken cancellationToken = default);
 }
 
 [RegisterPerRequest(For = typeof(IFetchReader))]
@@ -19,11 +19,11 @@ public sealed class FetchReader(AppDbContext db, IFetchLinks links, IBlobStore b
 {
     private const string NOT_FOUND = "Link not found.";
 
-    public async Task<IActionResult> OpenAsync(string token)
+    public async Task<IActionResult> OpenAsync(string token, CancellationToken cancellationToken = default)
     {
         var target = links.Read(token) ?? throw new NotFoundException(NOT_FOUND);
         var recording = await db.Recordings.AsNoTracking()
-            .SingleOrDefaultAsync(r => r.Id == target.RecordingId && r.DeletedAt == null && r.SendToWebhooks)
+            .SingleOrDefaultAsync(r => r.Id == target.RecordingId && r.DeletedAt == null && r.SendToWebhooks, cancellationToken)
             ?? throw new NotFoundException(NOT_FOUND);
 
         if (target.Kind == FetchLinks.AUDIO)
@@ -34,10 +34,28 @@ public sealed class FetchReader(AppDbContext db, IFetchLinks links, IBlobStore b
                 throw new NotFoundException(NOT_FOUND);
             }
 
-            return new PhysicalFileResult(blobs.PathOf(recording.AudioBlobKey), recording.AudioContentType!) { EnableRangeProcessing = true };
+            var content = await blobs.OpenReadAsync(recording.AudioBlobKey, cancellationToken);
+            if (content is null)
+            {
+                throw new NotFoundException(NOT_FOUND);
+            }
+
+            try
+            {
+                return new FileStreamResult(content.Content, recording.AudioContentType!)
+                {
+                    LastModified = content.LastModified,
+                    EnableRangeProcessing = true,
+                };
+            }
+            catch
+            {
+                await content.DisposeAsync();
+                throw;
+            }
         }
 
-        var segments = await db.RecordingSegments.AsNoTracking().Where(s => s.RecordingId == recording.Id).OrderBy(s => s.Index).ToListAsync();
+        var segments = await db.RecordingSegments.AsNoTracking().Where(s => s.RecordingId == recording.Id).OrderBy(s => s.Index).ToListAsync(cancellationToken);
         return new OkObjectResult(new FetchedTranscript(
             recording.Id,
             recording.Language,

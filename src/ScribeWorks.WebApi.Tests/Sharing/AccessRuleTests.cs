@@ -1,4 +1,7 @@
 using System.Net;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using ScribeWorks.WebApi.Data;
 using ScribeWorks.WebApi.Tests.Recordings;
 
 namespace ScribeWorks.WebApi.Tests.Sharing;
@@ -7,6 +10,16 @@ namespace ScribeWorks.WebApi.Tests.Sharing;
 [TestFixture]
 public class AccessRuleTests : RecordingsFixture
 {
+    protected override Action<IServiceCollection>? ConfigureTestServices => services =>
+    {
+        services.AddSingleton<RecordingShareInsertCollisionHarness>();
+        services.AddSingleton<RecordingShareInsertCollisionInterceptor>();
+        services.ConfigureDbContext<AppDbContext>((provider, options) =>
+            options.AddInterceptors(provider.GetRequiredService<RecordingShareInsertCollisionInterceptor>()));
+    };
+
+    [TearDown]
+    public void ResetCollisionHarness() => Factory.Services.GetRequiredService<RecordingShareInsertCollisionHarness>().Reset();
     private async Task<(HttpClient Owner, Guid Id, HttpClient Viewer, Guid ViewerId)> SetUpAsync(string name)
     {
         var owner = ClientFor(await TestUsers.ApprovedAsync($"{name}-owner@example.test"));
@@ -154,5 +167,34 @@ public class AccessRuleTests : RecordingsFixture
         var responses = await Task.WhenAll(Enumerable.Range(0, 8).Select(_ => OpenAsViewerAsync(viewer, id)));
 
         responses.ShouldAllBe(r => r.StatusCode == HttpStatusCode.OK);
+    }
+
+    [Test]
+    public async Task Access_WhenShareInsertCollides_ShouldReturn200WithOneRow()
+    {
+        var (owner, id, viewer, viewerId) = await SetUpAsync("access-collision");
+        await SetLinkScopeAsync(owner, id, "server");
+
+        var visitNow = Clock.GetUtcNow();
+        var seededId = Guid.NewGuid();
+        var seededAt = visitNow.AddDays(-30);
+        var harness = Factory.Services.GetRequiredService<RecordingShareInsertCollisionHarness>();
+        harness.RecordingId = id;
+        harness.UserId = viewerId;
+        harness.SeededShareId = seededId;
+        harness.SeededCreatedAt = seededAt;
+        harness.SeededLastOpenedAt = visitNow.AddDays(-10);
+        harness.SeededHiddenAt = visitNow.AddDays(-3);
+
+        (await OpenAsViewerAsync(viewer, id)).StatusCode.ShouldBe(HttpStatusCode.OK);
+
+        harness.Fired.ShouldBeTrue();
+        using var scope = Factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var share = await db.RecordingShares.SingleAsync(s => s.RecordingId == id && s.UserId == viewerId);
+        share.Id.ShouldBe(seededId);
+        share.CreatedAt.ShouldBe(seededAt);
+        share.LastOpenedAt.ShouldBe(visitNow);
+        share.HiddenAt.ShouldBeNull();
     }
 }

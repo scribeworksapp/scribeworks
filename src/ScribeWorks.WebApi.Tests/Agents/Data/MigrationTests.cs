@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 using ScribeWorks.WebApi.Data;
+using ScribeWorks.WebApi.Tests.Support;
 using ScribeWorks.WebApi.Features.Agents.Settings;
 
 namespace ScribeWorks.WebApi.Tests.Agents.Data;
@@ -12,16 +13,19 @@ public class MigrationTests : AgentsDataFixture
 {
     private const string BEFORE = "20261206041112_V5";
 
-    private static readonly string[] Tables =
-        ["OAuthClients", "OAuthRequests", "OAuthCodes", "AgentConnections", "AgentTokens", "AgentActivity", "ServerSettings", "RecordingSegmentsFts"];
+    private static readonly string[] AgentTables =
+        ["OAuthClients", "OAuthRequests", "OAuthCodes", "AgentConnections", "AgentTokens", "AgentActivity", "ServerSettings"];
 
     [Test]
     public async Task Migration_WhenApplied_ShouldCreateAgentTablesAndSeedSwitchOn()
     {
-        var found = await UseAsync<AppDbContext, List<string>>(async db => await db.Database
-            .SqlQuery<string>($"SELECT name AS Value FROM sqlite_master WHERE type = 'table'").ToListAsync());
-
-        Tables.Except(found).ShouldBeEmpty();
+        await UseAsync<AppDbContext>(async db =>
+        {
+            foreach (var table in AgentTables)
+            {
+                (await SchemaProbe.TableExistsAsync(db, table)).ShouldBeTrue(table);
+            }
+        });
         (await UseAsync<IAgentAccessSwitch, bool>(s => s.IsOnAsync())).ShouldBeTrue();
         await UseAsync<IAgentAccessSwitch>(s => s.SetAsync(false));
         (await UseAsync<IAgentAccessSwitch, bool>(s => s.IsOnAsync())).ShouldBeFalse();
@@ -29,6 +33,17 @@ public class MigrationTests : AgentsDataFixture
     }
 
     [Test]
+    [SqliteOnly("SQLite fts5 virtual table RecordingSegmentsFts exists only on SQLite.")]
+    public async Task Migration_WhenAppliedOnSqlite_ShouldCreateFtsTable()
+    {
+        await UseAsync<AppDbContext>(async db =>
+        {
+            (await SchemaProbe.TableExistsAsync(db, "RecordingSegmentsFts")).ShouldBeTrue();
+        });
+    }
+
+    [Test]
+    [SqliteOnly("Rolls back SQLite migrations and reads sqlite_master.")]
     public async Task Migration_WhenRolledBack_ShouldDropTablesTriggersAndFts()
     {
         var dbPath = TestAppFactory.NewDatabasePath();
@@ -50,6 +65,7 @@ public class MigrationTests : AgentsDataFixture
     }
 
     [Test]
+    [SqliteOnly("Queries SQLite fts5 RecordingSegmentsFts with MATCH.")]
     public async Task Migration_WhenSegmentsAlreadyExist_ShouldBackfillTheFts()
     {
         var dbPath = TestAppFactory.NewDatabasePath();

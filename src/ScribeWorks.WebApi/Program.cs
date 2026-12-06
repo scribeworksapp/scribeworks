@@ -2,9 +2,9 @@ using System.Reflection;
 using System.Text.Json.Serialization;
 using Agoda.IoC.NetCore;
 using Microsoft.AspNetCore.Http.Connections;
-using Microsoft.EntityFrameworkCore;
 using ScribeWorks.WebApi;
 using ScribeWorks.WebApi.Data;
+using ScribeWorks.WebApi.Features.Recordings.Blobs;
 using ScribeWorks.WebApi.Features.DeviceSessions;
 using ScribeWorks.WebApi.Features.Summaries.Llm;
 using ScribeWorks.WebApi.Features.Live;
@@ -41,11 +41,8 @@ builder.Services.AddSerilog((services, logger) =>
 }, preserveStaticLogger: true);
 
 // Resolve the path at runtime, not builder time, for the same reason.
-builder.Services.AddDbContext<AppDbContext>((provider, options) =>
-{
-    var dbPath = provider.GetRequiredService<IConfiguration>()[DataProtectionSetup.DB_PATH_SETTING] ?? DataProtectionSetup.DEFAULT_DB_PATH;
-    options.UseSqlite($"Data Source={dbPath}");
-});
+builder.Services.AddScribeWorksDatabase();
+builder.Services.AddScribeWorksBlobStore();
 builder.Services.AddScribeWorksAuth();
 builder.Services.AddScribeWorksMcp();
 builder.Services.AddScribeWorksLlm();
@@ -77,11 +74,7 @@ if (proxySignIn.IsConfigured && string.IsNullOrWhiteSpace(app.Configuration[Devi
         DeviceSignIn.PUBLIC_URL_SETTING);
 }
 
-// Single-instance app: apply migrations on startup, no orchestration needed.
-using (var scope = app.Services.CreateScope())
-{
-    await scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.MigrateAsync();
-}
+await app.MigrateScribeWorksDatabaseAsync();
 
 // SPA assets ship inside wwwroot (built there by src/ScribeWorks.Client). Static files
 // sit before authentication: the shell is public, the data it fetches is not.

@@ -11,6 +11,8 @@ namespace ScribeWorks.WebApi.Tests.Vocabulary;
 [TestFixture]
 public class VocabularyWriterTests : CleanupFixture
 {
+    protected override bool RunsCleanupWorker => false;
+
     private Guid _me;
 
     [SetUp]

@@ -52,6 +52,19 @@ public class FetchTests : WebhooksFixture
     }
 
     [Test]
+    public async Task FetchAudio_WhenBlobFileIsMissing_ShouldReturn404()
+    {
+        var id = await CreateAsync(Client, NewRequest("fetch-missing-blob"));
+        (await PutAudioAsync(Client, id, [4, 5, 6])).EnsureSuccessStatusCode();
+        File.Delete(Path.Combine(BlobPath, id.ToString("N")));
+        var path = await LinkAsync(id, "audio");
+
+        var response = await AnonymousClient.GetAsync(path);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
+    }
+
+    [Test]
     public async Task Fetch_WhenAudioNotYetUploaded_ShouldBe404()
     {
         var id = await CreateAsync(Client, NewRequest("fetch-no-audio"));

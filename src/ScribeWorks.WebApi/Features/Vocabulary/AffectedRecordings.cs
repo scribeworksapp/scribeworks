@@ -29,12 +29,13 @@ public sealed class AffectedRecordings(AppDbContext db)
             wanted = wanted.Where(recent.Contains).ToList();
         }
 
+        var useILike = db.Database.IsNpgsql();
         var byRecording = new Dictionary<Guid, HashSet<string>>();
         foreach (var form in wanted)
         {
             var like = $"%{EscapeLike(form)}%";
             var segments = db.RecordingSegments.AsNoTracking()
-                .Where(s => EF.Functions.Like(s.Text, like, "\\"))
+                .Where(s => useILike ? EF.Functions.ILike(s.Text, like, "\\") : EF.Functions.Like(s.Text, like, "\\"))
                 .Join(db.Recordings.AsNoTracking().Where(r => r.UserId == userId && r.DeletedAt == null),
                     s => s.RecordingId, r => r.Id, (s, r) => new { s.RecordingId, s.Text });
             if (onlyRecordingId is { } only)

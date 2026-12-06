@@ -1,5 +1,9 @@
 using System.Net;
+using Microsoft.Extensions.DependencyInjection;
+using ScribeWorks.WebApi.Features.Recordings;
+using ScribeWorks.WebApi.Tests.Auth;
 using ScribeWorks.WebApi.Tests.Contracts;
+using ScribeWorks.WebApi.Tests.Webhooks;
 
 namespace ScribeWorks.WebApi.Tests.Recordings;
 
@@ -41,5 +45,35 @@ public class StorageTests : RecordingsFixture
         using var person = ClientFor(await TestUsers.ApprovedAsync("storage-person@example.test"));
 
         (await person.GetAsync("/api/storage")).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+    }
+
+    [Test]
+    public async Task Storage_WhenStoreHasNoLimit_ShouldSayNoFixedLimit()
+    {
+        await using var host = TestAppFactory.Create(
+            DbPath,
+            ADMIN_EMAIL,
+            Clock,
+            ExtraConfig,
+            configureServices: services => services.Swap<IBlobStore>(new UnlimitedBlobStore()));
+        using var client = ClientFor(host, await new TestUsers(host.Services, ADMIN_EMAIL).AdminAsync());
+
+        var body = await JsonOf(await client.GetAsync("/api/storage"));
+
+        body!["freeLabel"]!.GetValue<string>().ShouldBe("No fixed limit");
+    }
+
+    private sealed class UnlimitedBlobStore : IBlobStore
+    {
+        public long? FreeBytes() => null;
+
+        public Task<LocalBlobFile> GetLocalFileAsync(string key, CancellationToken cancellationToken)
+            => throw new NotSupportedException();
+
+        public Task<BlobContent?> OpenReadAsync(string key, CancellationToken cancellationToken)
+            => throw new NotSupportedException();
+
+        public Task<long> SaveAsync(string key, Stream content, CancellationToken cancellationToken)
+            => throw new NotSupportedException();
     }
 }

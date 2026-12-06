@@ -6,6 +6,7 @@ using ScribeWorks.WebApi.Features.Agents.Connections;
 using ScribeWorks.WebApi.Features.Agents.OAuth.Data;
 using ScribeWorks.WebApi.Infrastructure;
 using ScribeWorks.WebApi.Infrastructure.Identity;
+using ScribeWorks.WebApi.Infrastructure.Mcp;
 
 namespace ScribeWorks.WebApi.Features.Agents.OAuth.Stores;
 
@@ -124,9 +125,12 @@ public sealed class AgentTokens(AppDbContext db, IAgentConnections connections, 
     {
         var now = clock.GetUtcNow();
         var stale = now - TouchInterval;
+        var until = now + OAuthLifetimes.RefreshToken;
         await db.AgentConnections
             .Where(c => c.Id == connectionId && (c.LastUsedAt == null || c.LastUsedAt <= stale))
-            .ExecuteUpdateAsync(set => set.SetProperty(c => c.LastUsedAt, now));
+            .ExecuteUpdateAsync(set => set
+                .SetProperty(c => c.LastUsedAt, now)
+                .SetProperty(c => c.RefreshExpiresAt, c => c.ClientId == McpGatewayClient.ClientId ? until : c.RefreshExpiresAt));
     }
 
     // The refresh token's expiry is the connection's, so S13 can say when sign-in ran out.
