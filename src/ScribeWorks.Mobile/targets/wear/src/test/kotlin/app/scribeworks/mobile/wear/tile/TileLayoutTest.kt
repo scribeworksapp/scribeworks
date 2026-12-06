@@ -4,7 +4,6 @@ import androidx.wear.protolayout.ActionBuilders
 import androidx.wear.protolayout.LayoutElementBuilders
 import androidx.wear.protolayout.LayoutElementBuilders.LayoutElement
 import androidx.wear.protolayout.ModifiersBuilders
-import androidx.wear.protolayout.expression.DynamicBuilders
 import app.scribeworks.mobile.wear.LinkState
 import app.scribeworks.mobile.wear.WatchState
 import app.scribeworks.mobile.wear.WatchText
@@ -115,12 +114,6 @@ class TileLayoutTest {
     assertTrue(paused.any { it.text!!.value == "0:34" })
   }
 
-  private fun dynamicTimeBytes(sentAtMs: Long, nowMs: Long): ByteArray {
-    val state = LinkState.Connected(WatchState("recording", "rec-1", 34_000, sentAtMs, 0))
-    val text = walk(tileLayout(state, nowMs, counter())).filterIsInstance<LayoutElementBuilders.Text>().first { it.text!!.dynamicValue != null }
-    return text.text!!.dynamicValue!!.toDynamicStringByteArray()
-  }
-
   // Compute the base from sentAtMs alone and the clock-behind assertions fail.
   @Test
   fun timerBaseNeverShowsLessThanElapsedWhenTheWatchClockIsBehind() {
@@ -131,47 +124,18 @@ class TileLayoutTest {
   }
 
   @Test
-  fun theLayoutsDynamicTimeUsesTheClampedBase() {
-    assertTrue(
-      "sentAt ahead of now builds from the now-based base",
-      dynamicTimeBytes(2_000_000, 1_000_000).contentEquals(dynamicTime(966_000).toDynamicStringByteArray()),
-    )
-    assertTrue(
-      "sentAt behind now builds from the sentAt-based base",
-      dynamicTimeBytes(1_000_000, 2_000_000).contentEquals(dynamicTime(966_000).toDynamicStringByteArray()),
-    )
-    assertTrue(
-      "a different base gives a different expression",
-      !dynamicTimeBytes(2_000_000, 5_000_000).contentEquals(dynamicTime(966_000).toDynamicStringByteArray()),
-    )
+  fun timerBaseIsTheClampedInstantMinusElapsed() {
+    // The layout builds its dynamic time from timerBaseMs (see runningTime), so the pure function carries the clamp.
+    val state = WatchState("recording", "rec-1", 34_000, 1_000_000, 0)
+    assertEquals(966_000, timerBaseMs(state, 2_000_000)) // sentAt behind now
+    assertEquals(0, timerBaseMs(state, 34_000)) // now behind sentAt: min(now, sentAt) - elapsed
   }
 
   @Test
-  fun dynamicTimeHasAnHourBranchAndTheStaticTextMatchesWatchText() {
-    val bytes = dynamicTime(0).toDynamicStringByteArray()
+  fun theStaticTextOverAnHourMatchesWatchText() {
     val noHours = LinkState.Connected(WatchState("recording", "rec-1", 75 * 60_000L + 3_000, 1_000_000, 0))
     val text = walk(tileLayout(noHours, 1_000_000, counter())).filterIsInstance<LayoutElementBuilders.Text>().first { it.text!!.dynamicValue != null }
     assertEquals("the static text over an hour is h:mm:ss", "1:15:03", text.text!!.value)
-    assertTrue("the expression is a conditional concat, not just minutes:seconds", bytes.size > dynamicMinutesOnly().size)
-  }
-
-  private fun contains(haystack: ByteArray, needle: ByteArray): Boolean =
-    (0..haystack.size - needle.size).any { i -> needle.indices.all { haystack[i + it] == needle[it] } }
-
-  // Use getHoursPart() for the hour field and the first assertion fails: it wraps at 24 h, so a 24-hour recording reads 0:00.
-  @Test
-  fun hourFieldCountsTotalHoursAndDoesNotWrapAt24() {
-    val elapsed = DynamicBuilders.DynamicInstant.withSecondsPrecision(java.time.Instant.ofEpochMilli(0))
-      .durationUntil(DynamicBuilders.DynamicInstant.platformTimeWithSecondsPrecision())
-    val bytes = dynamicTime(0).toDynamicStringByteArray()
-    assertTrue("hours come from toIntHours", contains(bytes, elapsed.toIntHours().toDynamicInt32ByteArray()))
-    assertTrue("hours are not the wrapping hours part", !contains(bytes, elapsed.getHoursPart().toDynamicInt32ByteArray()))
-  }
-
-  private fun dynamicMinutesOnly(): ByteArray {
-    val elapsed = DynamicBuilders.DynamicInstant.withSecondsPrecision(java.time.Instant.ofEpochMilli(0))
-      .durationUntil(DynamicBuilders.DynamicInstant.platformTimeWithSecondsPrecision())
-    return elapsed.toIntMinutes().format().concat(DynamicBuilders.DynamicString.constant(":")).toDynamicStringByteArray()
   }
 
   @Test

@@ -6,8 +6,6 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.wear.protolayout.ActionBuilders
 import androidx.wear.protolayout.LayoutElementBuilders.LayoutElement
 import androidx.wear.protolayout.StateBuilders
-import androidx.wear.protolayout.expression.DynamicBuilders.DynamicString
-import androidx.wear.protolayout.expression.DynamicDataBuilders.DynamicDataValue
 import app.scribeworks.mobile.wear.FakePhoneLink
 import app.scribeworks.mobile.wear.LinkState
 import app.scribeworks.mobile.wear.PhoneLink
@@ -32,23 +30,16 @@ import java.util.concurrent.atomic.AtomicInteger
 
 private fun connected(phase: String = "recording") = LinkState.Connected(WatchState(phase, "rec-1", 34_000, 1_000_000, 2))
 
-/** What the Tiles renderer hands the service after a tap: the clicked id, plus the request state of that clickable's LoadAction. */
-@Suppress("UNCHECKED_CAST")
-private fun tapOn(layout: LayoutElement, id: String): StateBuilders.State {
+/** What a tap on `id` hands the click handler, read from the rendered layout through public getters only: the id, the button's nonce and the recording id. */
+private class Tap(val id: String, val nonce: String?, val rec: String?)
+
+private fun tapOn(layout: LayoutElement, id: String): Tap {
   val clickable = clickables(layout).first { it.id == id }
-  val load = (clickable.onClick as ActionBuilders.LoadAction).requestState!!
-  val builder = StateBuilders.State.Builder()
-  val values = load.keyToValueMapping
-  builder.addKeyToValueMapping(TileKeys.TAP, values[TileKeys.TAP] as DynamicDataValue<DynamicString>)
-  builder.addKeyToValueMapping(TileKeys.REC, values[TileKeys.REC] as DynamicDataValue<DynamicString>)
-  // The builder can't set lastClickableId (the renderer does), so set it on the proto by reflection.
-  val state = builder.build()
-  val proto = state.javaClass.getMethod("toProto").invoke(state)
-  val protoBuilder = proto.javaClass.getMethod("toBuilder").invoke(proto)
-  protoBuilder.javaClass.getMethod("setLastClickableId", String::class.java).invoke(protoBuilder, id)
-  val withId = protoBuilder.javaClass.getMethod("build").invoke(protoBuilder)
-  return StateBuilders.State::class.java.getMethod("fromProto", withId.javaClass).invoke(null, withId) as StateBuilders.State
+  val values = (clickable.onClick as ActionBuilders.LoadAction).requestState!!.keyToValueMapping
+  return Tap(id, values[TileKeys.TAP]?.stringValue, values[TileKeys.REC]?.stringValue)
 }
+
+private suspend fun TileClicks.handle(tap: Tap) = handle(tap.id, tap.nonce, tap.rec)
 
 /** A link whose first `bookmark` send suspends until `release` completes; `entered` completes once it is inside `send`. */
 private class GatedLink(private val inner: FakePhoneLink) : PhoneLink by inner {
