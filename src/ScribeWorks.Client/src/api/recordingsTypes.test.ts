@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { expectMatchesGolden } from '../test-support/goldenShape';
 import { stubContract } from '../test-support/stubContract';
+import type { CleanupView } from './cleanupTypes';
 import { recordingApi } from './recording';
 import { getRecordings } from './recordings';
 import type { RecordingPage, RecordingRow, RecordingsPage } from './recordingsTypes';
@@ -89,6 +90,19 @@ const detail: RecordingPage = {
     copyText: null,
     details: null,
   } satisfies SummaryCard,
+  cleanup: {
+    state: 'none',
+    mode: null,
+    defaultMode: 'light',
+    openIn: 'clean',
+    pillLabel: '',
+    progress: null,
+    banner: null,
+    card: null,
+    failedParts: [],
+    modes: [{ id: 'light', label: '', description: '', isDefault: true }],
+    segments: null,
+  } satisfies CleanupView,
 };
 
 describe('recordingsTypes', () => {
