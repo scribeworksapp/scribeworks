@@ -9,7 +9,9 @@ public static class ProxyHttpClients
 
     public static IServiceCollection AddProxyHttpClients(this IServiceCollection services)
     {
-        services.AddHttpClient(KEYS_CLIENT, client => client.Timeout = TIMEOUT);
+        // No redirects: a key or discovery URL that redirects would be followed without its https/issuer checks.
+        services.AddHttpClient(KEYS_CLIENT, client => client.Timeout = TIMEOUT)
+            .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false });
         return services;
     }
 }
