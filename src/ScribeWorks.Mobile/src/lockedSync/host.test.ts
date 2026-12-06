@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import type { CardPayload } from '../../modules/lock-card';
-import { createFakeLockCardPresenter } from '../core/lockedSync/fakeLockCardPresenter';
 import { createFakeLockedSync } from '../core/lockedSync/fakeLockedSync';
 import { createFakeLockedSyncSettings } from '../core/lockedSync/fakeLockedSyncSettings';
 import type { LockCardPresenter, PresenterResult } from '../core/lockedSync/LockCardPresenter';
@@ -36,6 +35,8 @@ function controllablePipeline(order: string[]) {
   let release: (() => void) | null = null;
   let held: Promise<void> | null = null;
   let hold = false;
+  let stopGate: Promise<void> | null = null;
+  let openStop: (() => void) | null = null;
   const base = createFakePipeline();
   const p = {
     ...base,
@@ -43,6 +44,13 @@ function controllablePipeline(order: string[]) {
     resumes: 0,
     holdDrains(on: boolean) {
       hold = on;
+    },
+    // The next stop() stays pending until releaseStop().
+    holdStop() {
+      stopGate = new Promise<void>((r) => (openStop = r));
+    },
+    releaseStop() {
+      openStop?.();
     },
     finishDrain() {
       release?.();
@@ -70,9 +78,14 @@ function controllablePipeline(order: string[]) {
       p.active = active;
       order.push(`active:${active}`);
     },
+    // Like HostedPipeline.stop(): gate off first, then abort, then resolve when idle.
     async stop() {
       order.push('stop');
+      p.active = false;
       release?.();
+      const gate = stopGate;
+      stopGate = null;
+      await gate;
     },
     async idle() {
       order.push('idle');
@@ -585,7 +598,138 @@ describe('locked-sync host', () => {
     expect(t.pipeline.resumes).toBe(1);
   });
 
-  it('keeps the unused presenter fake importable', () => {
-    expect(createFakeLockCardPresenter().calls).toEqual([]);
+  const failUpload = async (t: ReturnType<typeof setup>, id: string) => {
+    const r = await t.add(id);
+    await t.repo.update(r.id, { stage: 'failed', error: { stage: 'upload', message: 'x' } });
+    return r;
+  };
+  const waitingRow = async (t: ReturnType<typeof setup>, id: string) => {
+    const r = await t.add(id);
+    await t.repo.update(r.id, { stage: 'waiting_network' });
+    return r;
+  };
+
+  it('Host_GateOnAfterWaitingWhileInFrontIos', async () => {
+    const t = setup({ platform: 'ios', appState: 'active' });
+    await waitingRow(t, 'a');
+    t.handle();
+    await flush();
+    await t.lockedSync.begin(card('x'));
+    await flush();
+    expect(t.pipeline.active).toBe(true);
+  });
+
+  it('Host_GateOnAfterWorkerWindowWhileInFront', async () => {
+    const t = setup({ appState: 'active' });
+    await waitingRow(t, 'a');
+    t.handle();
+    await flush();
+    t.lockedSync.emit('window', { state: 'open', kind: 'worker' });
+    await flush();
+    expect(t.calls('end')).toHaveLength(1);
+    expect(t.pipeline.active).toBe(true);
+  });
+
+  it('Host_GateOnAfterStoppedWhileInFront', async () => {
+    const t = setup({ appState: 'active' });
+    await t.add('a', 'transcribing');
+    t.pipeline.holdDrains(true);
+    t.handle();
+    await t.lockedSync.begin(card('x'));
+    await flush();
+    t.lockedSync.emit('window', { state: 'closed', kind: 'continued', reason: 'stopped' });
+    await flush();
+    expect(t.pipeline.active).toBe(true);
+  });
+
+  it('Host_OpenDuringCloseCleanupIsNotEndedByOldCleanup', async () => {
+    const t = setup();
+    await t.add('a', 'transcribing');
+    t.pipeline.holdDrains(true);
+    t.handle();
+    await t.lockedSync.begin(card('x'));
+    await flush();
+    t.pipeline.holdStop();
+    t.lockedSync.emit('window', { state: 'closed', kind: 'service', reason: 'expired' });
+    await flush();
+    const endsBefore = t.calls('end').length;
+    t.pipeline.holdDrains(true);
+    t.lockedSync.emit('window', { state: 'open', kind: 'worker' });
+    await flush();
+    let resolved = false;
+    const task = runLockedSyncTask(t.services, t.env).then(() => (resolved = true));
+    t.pipeline.releaseStop();
+    await flush();
+    // The old cleanup ends its own window once, and nothing touches the new one.
+    expect(t.calls('end').length).toBe(endsBefore + 1);
+    expect(resolved).toBe(false);
+    expect(t.pipeline.active).toBe(true);
+    t.lockedSync.emit('window', { state: 'closed', kind: 'worker', reason: 'expired' });
+    await task;
+    expect(resolved).toBe(true);
+  });
+
+  it('Host_OpenEventAfterBeginResolvesIsStillOwn', async () => {
+    const t = setup({ appState: 'active' });
+    await t.add('a');
+    const failed = await failUpload(t, 'b');
+    t.handle();
+    await flush();
+    // Native sends the open event after begin() has already resolved.
+    t.lockedSync.begin = async () => true;
+    t.setAppState('background');
+    await flush();
+    t.lockedSync.emit('window', { state: 'open', kind: 'service' });
+    await flush();
+    expect(t.pipeline.resumes).toBe(0);
+    expect((await t.repo.get(failed.id))?.stage).toBe('failed');
+  });
+
+  it('Host_DisposeRemovesListeners', async () => {
+    const t = setup();
+    await t.add('a', 'transcribing');
+    t.pipeline.holdDrains(true);
+    t.handle().dispose();
+    t.lockedSync.emit('window', { state: 'open', kind: 'service' });
+    await flush();
+    expect(t.calls('update')).toHaveLength(0);
+    expect(t.pipeline.active).toBe(true);
+  });
+
+  it('Host_CardUpdateNotThrottledAtStageChange', async () => {
+    const t = setup();
+    const r = await t.add('a', 'transcribing');
+    t.pipeline.holdDrains(true);
+    t.handle();
+    await t.lockedSync.begin(card('x'));
+    await flush();
+    const before = t.calls('update').length;
+    await t.repo.update(r.id, { stage: 'uploading' });
+    await flush();
+    expect(t.calls('update').length).toBeGreaterThan(before);
+  });
+
+  it('Host_ForegroundWithoutWindowDoesNotResume', async () => {
+    const t = setup({ appState: 'active' });
+    await waitingRow(t, 'a');
+    t.handle();
+    await flush();
+    t.setAppState('background');
+    await flush();
+    t.setAppState('active');
+    await flush();
+    expect(t.calls('begin')).toHaveLength(0);
+    expect(t.pipeline.resumes).toBe(0);
+  });
+
+  it('Host_IosDisarmsWhenSettingTurnedOff', async () => {
+    const t = setup({ platform: 'ios', appState: 'active' });
+    await t.add('a');
+    t.handle();
+    await flush();
+    expect(t.calls('arm').at(-1)).toMatchObject({ card: { text: 'Working' } });
+    await t.settings.set({ transcribeWhileLocked: false });
+    await flush();
+    expect(t.calls('arm').at(-1)).toMatchObject({ card: null });
   });
 });

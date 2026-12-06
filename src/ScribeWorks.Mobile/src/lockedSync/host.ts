@@ -30,19 +30,23 @@ export function isLockedSyncPipeline(pipeline: Pipeline): pipeline is LockedSync
 export interface LockedSyncHandle {
   // Resolves once the current window (or, with none open, the next one) has closed and its cleanup has finished.
   windowSettled(): Promise<void>;
+  // Removes every listener this host added and forgets the handle, so a runtime can start a fresh host.
+  dispose(): void;
 }
 
 const UPDATE_EVERY_MS = 1000;
 const SYNCED_LINGER_MS = 60_000;
 
 const handles = new WeakMap<object, LockedSyncHandle>();
-const noHandle: LockedSyncHandle = { windowSettled: async () => undefined };
+const openChecks = new WeakMap<object, () => boolean>();
+const noHandle: LockedSyncHandle = {
+  windowSettled: async () => undefined,
+  dispose: () => undefined,
+};
 
 // True while a background window is open in this runtime. PipelineHost asks, so it never gates the pipeline off under it.
 export function isWindowOpen(lockedSync: object): boolean {
-  const handle = handles.get(lockedSync) as
-    (LockedSyncHandle & { isOpen?: () => boolean }) | undefined;
-  return handle?.isOpen?.() ?? false;
+  return openChecks.get(lockedSync)?.() ?? false;
 }
 
 interface Deferred {
@@ -77,9 +81,17 @@ export function startLockedSync(services: Services, env: HostEnv): LockedSyncHan
   let lastUpdateAt = Number.NEGATIVE_INFINITY;
   let seenSignature: string | null = null;
   let seenIds: Set<string> | null = null;
-  let current = deferred();
-  let currentSettled = false;
+  // One per window: a close cleanup settles the window it closed, never a newer one.
+  let win: { done: Deferred; settled: boolean } = { done: deferred(), settled: false };
+  // Callers that asked for the next window while none was open.
   const waiters: Deferred[] = [];
+  // The close cleanup still running. An open that arrives meanwhile waits for it.
+  let cleaning: Promise<void> | null = null;
+  let ownPending = false;
+  let pendingOpens = 0;
+  let stoppedSinceResume = false;
+  let lastCardKey = '';
+  let armedKey: string | null | undefined;
 
   const allowed = () => {
     const s = lockedSyncSettings.get();
@@ -119,28 +131,41 @@ export function startLockedSync(services: Services, env: HostEnv): LockedSyncHan
     }
   };
 
-  const settle = () => {
-    if (currentSettled) return;
-    currentSettled = true;
-    current.resolve();
-    for (const w of waiters.splice(0)) w.resolve();
+  const sendUpdate = (card: CardPayload) => {
+    lastUpdateAt = env.now();
+    lockedSync.update(card);
   };
 
   // Every way a window ends goes through here. `open` and the generation change first, so a drain that is still running
   // sees it is stale and the `closed` event native sends back is ignored.
   const closeWindow = async (cleanup: () => Promise<void>) => {
+    const closing = win;
     open = false;
     preparing = false;
     gen++;
     applyGate();
+    const run = (async () => {
+      try {
+        await cleanup();
+      } finally {
+        // The cleanup's stop() turns the gate off; the app in front needs it back on.
+        applyGate();
+        if (!closing.settled) {
+          closing.settled = true;
+          closing.done.resolve();
+        }
+      }
+    })();
+    cleaning = run;
     try {
-      await cleanup();
+      await run;
     } finally {
-      settle();
+      if (cleaning === run) cleaning = null;
     }
   };
 
   const endAfterWaiting = async (result: PresenterResult) => {
+    stoppedSinceResume = true;
     await pipeline.stop();
     if (result.card) lockedSync.end(result.card, 0);
     else lockedSync.end(null, 0);
@@ -154,7 +179,7 @@ export function startLockedSync(services: Services, env: HostEnv): LockedSyncHan
     lockedSync.writeWidget(result.widget);
     if (result.phase === 'working') {
       didWork = true;
-      if (result.card) lockedSync.update(result.card);
+      if (result.card) sendUpdate(result.card);
       return 'finished';
     }
     if (result.phase === 'done') {
@@ -199,14 +224,22 @@ export function startLockedSync(services: Services, env: HostEnv): LockedSyncHan
   };
 
   const onOpen = async (own: boolean) => {
+    // A close cleanup that is still running must finish before this window starts.
+    pendingOpens++;
+    try {
+      while (cleaning) await cleaning;
+    } finally {
+      pendingOpens--;
+    }
     if (open) return;
     open = true;
     gen++;
     const myGen = gen;
     didWork = false;
     budgetUsed = false;
-    current = deferred();
-    currentSettled = false;
+    win = { done: deferred(), settled: false };
+    const mine = win;
+    for (const w of waiters.splice(0)) void mine.done.promise.then(w.resolve);
     applyGate();
     preparing = true;
     // Stops made from the lock card sit in a native file until drain turns them into rows.
@@ -229,18 +262,19 @@ export function startLockedSync(services: Services, env: HostEnv): LockedSyncHan
       return;
     }
     if (result.phase === 'working') didWork = true;
-    if (result.card) lockedSync.update(result.card);
+    if (result.card) sendUpdate(result.card);
     preparing = false;
     await drive(myGen);
   };
 
-  let beginning = false;
+  // Set before begin(), so the open event counts as ours whenever it arrives; cleared when begin refuses.
   const begin = async (card: CardPayload) => {
-    beginning = true;
+    ownPending = true;
     try {
-      await lockedSync.begin(card);
-    } finally {
-      beginning = false;
+      if (!(await lockedSync.begin(card))) ownPending = false;
+    } catch (error) {
+      ownPending = false;
+      throw error;
     }
   };
 
@@ -248,6 +282,7 @@ export function startLockedSync(services: Services, env: HostEnv): LockedSyncHan
     if (!open) return;
     if (reason === 'budget') budgetUsed = true;
     await closeWindow(async () => {
+      stoppedSinceResume = true;
       await pipeline.stop();
       const result = present(await repo.list());
       lockedSync.writeWidget(result.widget);
@@ -261,11 +296,16 @@ export function startLockedSync(services: Services, env: HostEnv): LockedSyncHan
     if (open) {
       await closeWindow(async () => {
         lockedSync.end(null, 0);
+        stoppedSinceResume = true;
         await pipeline.stop();
       });
     }
     applyGate();
-    await pipeline.resume();
+    // Resume only after the host stopped the pipeline: that is what strands a row in a working stage.
+    if (stoppedSinceResume) {
+      stoppedSinceResume = false;
+      await pipeline.resume();
+    }
     pipeline.kick();
   };
 
@@ -286,11 +326,23 @@ export function startLockedSync(services: Services, env: HostEnv): LockedSyncHan
     const changed = signature !== seenSignature;
     const ids = new Set(rows.map((r) => r.id));
     const result = present(rows);
-    if (open) {
-      const now = env.now();
-      if (result.card && now - lastUpdateAt >= UPDATE_EVERY_MS) {
-        lastUpdateAt = now;
-        lockedSync.update(result.card);
+    const cardKey = `${result.phase}|${result.card?.title ?? ''}`;
+    const cardChanged = cardKey !== lastCardKey;
+    lastCardKey = cardKey;
+    // The throttle never drops the update for a stage, phase or title change.
+    if (
+      open &&
+      result.card &&
+      (changed || cardChanged || env.now() - lastUpdateAt >= UPDATE_EVERY_MS)
+    ) {
+      sendUpdate(result.card);
+    }
+    if (env.platform === 'ios' && inFront) {
+      const wants = result.phase === 'working' && allowed() && result.card;
+      const key = wants && result.card ? JSON.stringify(result.card) : null;
+      if (key !== armedKey) {
+        armedKey = key;
+        lockedSync.arm(wants ? result.card : null);
       }
     }
     if (changed) {
@@ -300,7 +352,6 @@ export function startLockedSync(services: Services, env: HostEnv): LockedSyncHan
       lockedSync.writeWidget(result.widget);
       if (env.platform === 'ios' && inFront) {
         const wants = result.phase === 'working' && allowed() && result.card;
-        lockedSync.arm(wants ? result.card : null);
         const stopped =
           previous !== null && rows.some((r) => r.stage === 'queued' && !previous.has(r.id));
         if (stopped && wants && !open && result.card) await begin(result.card);
@@ -309,26 +360,36 @@ export function startLockedSync(services: Services, env: HostEnv): LockedSyncHan
     }
   };
 
-  const unsubscribers: (() => void)[] = [];
-  unsubscribers.push(repo.subscribe(() => void onRowsChanged()));
-  unsubscribers.push(power.subscribe(trigger));
-  unsubscribers.push(thermal.subscribe(trigger));
-  unsubscribers.push(session.subscribe(trigger));
-  unsubscribers.push(env.onNetwork(trigger));
-  unsubscribers.push(lockedSyncSettings.subscribe(() => void onRowsChanged()));
-  unsubscribers.push(
+  const cleanups: (() => void)[] = [];
+  cleanups.push(repo.subscribe(() => void onRowsChanged()));
+  cleanups.push(
+    power.subscribe(() => {
+      trigger();
+      void onRowsChanged();
+    }),
+  );
+  cleanups.push(thermal.subscribe(trigger));
+  cleanups.push(session.subscribe(trigger));
+  cleanups.push(env.onNetwork(trigger));
+  cleanups.push(lockedSyncSettings.subscribe(() => void onRowsChanged()));
+  cleanups.push(
     env.onAppState((state) => {
       if (state === 'background') void goToBackground();
       else if (!inFront) void goToFront();
       else inFront = true;
     }),
   );
-
-  const subscriptions = [
+  const listen = (subscription: { remove(): void }) => cleanups.push(() => subscription.remove());
+  listen(
     lockedSync.addListener('window', (event) => {
-      if (event.state === 'open') void onOpen(beginning);
-      else void onClosed(event.reason);
+      if (event.state === 'open') {
+        const own = ownPending;
+        ownPending = false;
+        void onOpen(own);
+      } else void onClosed(event.reason);
     }),
+  );
+  listen(
     lockedSync.addListener('action', (event) => {
       void (async () => {
         const rows = await repo.list();
@@ -343,23 +404,26 @@ export function startLockedSync(services: Services, env: HostEnv): LockedSyncHan
         else pipeline.kick();
       })();
     }),
-    lockedSync.addListener('thermal', trigger),
-  ];
-  void unsubscribers;
-  void subscriptions;
+  );
+  listen(lockedSync.addListener('thermal', trigger));
 
   // Learn the rows already there, so only a row that appears later counts as a Stop in the app.
   void onRowsChanged();
 
-  const handle: LockedSyncHandle & { isOpen(): boolean } = {
-    isOpen: () => open,
+  const handle: LockedSyncHandle = {
     windowSettled() {
-      if (open || (!currentSettled && gen > 0)) return current.promise;
+      if (open || (pendingOpens === 0 && !win.settled && gen > 0)) return win.done.promise;
       const waiter = deferred();
       waiters.push(waiter);
       return waiter.promise;
     },
+    dispose() {
+      for (const cleanup of cleanups.splice(0)) cleanup();
+      handles.delete(services.lockedSync);
+      openChecks.delete(services.lockedSync);
+    },
   };
   handles.set(services.lockedSync, handle);
+  openChecks.set(services.lockedSync, () => open);
   return handle;
 }
