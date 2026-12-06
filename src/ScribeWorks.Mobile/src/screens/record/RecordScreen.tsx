@@ -228,7 +228,7 @@ export function RecordScreen() {
             onPress={() => void cardPermission.openSettings()}
             style={[styles.bannerButton, { borderColor: colors.wait }]}
           >
-            <Text style={{ color: colors.wait, fontFamily: fonts.medium, fontSize: 16 }}>
+            <Text style={{ color: colors.wait, fontFamily: fonts.medium, fontSize: 14 }}>
               Turn on
             </Text>
           </Pressable>
@@ -403,19 +403,19 @@ const styles = StyleSheet.create({
     alignSelf: 'stretch',
     flexDirection: 'row',
     alignItems: 'flex-start',
-    gap: 12,
+    gap: 10,
     borderRadius: 16,
-    padding: 16,
-    marginBottom: 12,
+    padding: 14,
+    marginBottom: 8,
   },
   bannerText: { flex: 1, gap: 2 },
-  bannerTitle: { fontSize: 17, fontFamily: fonts.bold },
-  bannerBody: { fontSize: 16, fontFamily: fonts.regular, lineHeight: 24 },
+  bannerTitle: { fontSize: 14, fontFamily: fonts.bold },
+  bannerBody: { fontSize: 14, fontFamily: fonts.regular, lineHeight: 20 },
   bannerButton: {
     borderWidth: 1,
     borderRadius: 14,
-    paddingHorizontal: 16,
-    paddingVertical: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
     alignSelf: 'center',
   },
   count: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 4 },
