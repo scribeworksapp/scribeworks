@@ -6,13 +6,15 @@ using ScribeWorks.WebApi.Features.Accounts;
 using ScribeWorks.WebApi.Features.Live;
 using ScribeWorks.WebApi.Infrastructure.Identity.Gate;
 using ScribeWorks.WebApi.Infrastructure.Identity.Google;
+using ScribeWorks.WebApi.Infrastructure.Identity.Proxy;
 
 namespace ScribeWorks.WebApi.Infrastructure.Identity;
 
 // How people sign in: Program.cs calls these two hooks, and everything about authentication lives here. The web has a
 // cookie session; a phone sends a device bearer; the default scheme is a selector that sends a request presenting a device
-// bearer (an Authorization bearer header, or the access_token query on /hubs only; see DeviceBearer) to the device scheme
-// and every other one to the cookie, so every policy treats a phone exactly as the same person's cookie. Every endpoint needs an approved person unless it is marked AllowAnonymous or
+// bearer (an Authorization bearer header, or the access_token query on /hubs only; see DeviceBearer) to the device scheme,
+// a request outside the pass-through paths to the proxy scheme when proxy sign-in is on, and every other one to the cookie
+// (SchemeSelector), so every policy treats a phone exactly as the same person's cookie. Every endpoint needs an approved person unless it is marked AllowAnonymous or
 // names another policy: SignedIn admits a pending person too, and Admin only an admin.
 public static class AuthSetup
 {
@@ -35,9 +37,16 @@ public static class AuthSetup
                 options.DefaultSignInScheme = CookieAuthenticationDefaults.AuthenticationScheme;
                 options.DefaultSignOutScheme = CookieAuthenticationDefaults.AuthenticationScheme;
             })
-            .AddPolicyScheme(DeviceBearer.SELECTOR_SCHEME, DeviceBearer.SELECTOR_SCHEME, options => options.ForwardDefaultSelector = context
-                => DeviceBearer.IsPresentedOn(context.Request) ? DeviceBearer.SCHEME : CookieAuthenticationDefaults.AuthenticationScheme)
+            .AddPolicyScheme(DeviceBearer.SELECTOR_SCHEME, DeviceBearer.SELECTOR_SCHEME, options => options.ForwardDefaultSelector = SchemeSelector.Select)
             .AddScheme<AuthenticationSchemeOptions, DeviceBearerHandler>(DeviceBearer.SCHEME, _ => { })
+            .AddScheme<AuthenticationSchemeOptions, ProxySignInHandler>(ProxySignInHandler.SCHEME, options =>
+            {
+                // Challenge, forbid, sign-in and sign-out stay the cookie's.
+                options.ForwardChallenge = CookieAuthenticationDefaults.AuthenticationScheme;
+                options.ForwardForbid = CookieAuthenticationDefaults.AuthenticationScheme;
+                options.ForwardSignIn = CookieAuthenticationDefaults.AuthenticationScheme;
+                options.ForwardSignOut = CookieAuthenticationDefaults.AuthenticationScheme;
+            })
             .AddCookie(CookieAuthenticationDefaults.AuthenticationScheme, options =>
             {
                 options.Cookie.Name = SESSION_COOKIE;
