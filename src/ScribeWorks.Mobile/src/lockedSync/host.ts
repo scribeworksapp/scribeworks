@@ -150,6 +150,12 @@ export function startLockedSync(services: Services, env: HostEnv): LockedSyncHan
       } finally {
         // The cleanup's stop() turns the gate off; the app in front needs it back on.
         applyGate();
+        // In front nothing else resumes: the app is not about to come back, so reset the stopped stage here.
+        if (inFront && stoppedSinceResume) {
+          stoppedSinceResume = false;
+          await pipeline.resume();
+          pipeline.kick();
+        }
         if (!closing.settled) {
           closing.settled = true;
           closing.done.resolve();

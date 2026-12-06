@@ -732,4 +732,25 @@ describe('locked-sync host', () => {
     await flush();
     expect(t.calls('arm').at(-1)).toMatchObject({ card: null });
   });
+
+  it('Host_ClosedInFrontResumesAndKicks', async () => {
+    const t = setup({ appState: 'active' });
+    await t.add('a', 'transcribing');
+    t.pipeline.holdDrains(true);
+    t.handle();
+    await flush();
+    t.lockedSync.emit('window', { state: 'open', kind: 'worker' });
+    await flush();
+    t.order.length = 0;
+    t.lockedSync.emit('window', { state: 'closed', kind: 'worker', reason: 'limit' });
+    await flush();
+    // The stopped stage is reset and drained again, with the gate back on first.
+    const stop = t.order.indexOf('stop');
+    const resume = t.order.indexOf('resume');
+    expect(t.pipeline.resumes).toBe(1);
+    expect(resume).toBeGreaterThan(stop);
+    expect(t.order.slice(resume).includes('kick')).toBe(true);
+    expect(t.order.lastIndexOf('active:true')).toBeLessThan(resume);
+    expect(t.pipeline.active).toBe(true);
+  });
 });
