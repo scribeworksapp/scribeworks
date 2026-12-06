@@ -1,0 +1,104 @@
+package expo.modules.lockcard
+
+import android.app.NotificationManager
+import android.app.Service
+import android.content.Context
+import android.content.Intent
+import android.content.pm.ServiceInfo
+import android.os.IBinder
+import androidx.core.app.ServiceCompat
+
+/**
+ * Hosts the recording in the foreground (type microphone). The card's buttons arrive here as intents and work with
+ * no JS running; the recording itself is owned by [RecorderController].
+ */
+class RecorderService : Service() {
+  companion object {
+    const val ACTION_START = "expo.modules.lockcard.START"
+    const val ACTION_PAUSE = "expo.modules.lockcard.PAUSE"
+    const val ACTION_RESUME = "expo.modules.lockcard.RESUME"
+    const val ACTION_BOOKMARK = "expo.modules.lockcard.BOOKMARK"
+    const val ACTION_STOP = "expo.modules.lockcard.STOP"
+    const val ACTION_DISCARD = "expo.modules.lockcard.DISCARD"
+    const val CONTINUE_AFTER_STOP = "expo.modules.lockcard.CONTINUE_AFTER_STOP"
+    private const val LOCKED_SYNC_SERVICE = "expo.modules.lockcard.LockedSyncService"
+
+    @Volatile var instance: RecorderService? = null
+
+    fun cancelCard(context: Context) {
+      context.getSystemService(NotificationManager::class.java).cancel(LockCard.NOTIFICATION_ID)
+    }
+  }
+
+  override fun onCreate() {
+    super.onCreate()
+    instance = this
+  }
+
+  override fun onDestroy() {
+    if (instance === this) instance = null
+    super.onDestroy()
+  }
+
+  override fun onBind(intent: Intent?): IBinder? = null
+
+  override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+    when (intent?.action) {
+      ACTION_START -> start()
+      ACTION_PAUSE -> RecorderController.pause(this)
+      ACTION_RESUME -> RecorderController.resume(this)
+      ACTION_BOOKMARK -> RecorderController.bookmark(this)
+      ACTION_STOP -> if (RecorderController.stop(this) == null) stopSelf()
+      ACTION_DISCARD -> RecorderController.discard(this)
+    }
+    return START_NOT_STICKY
+  }
+
+  private fun start() {
+    // startForegroundService() obliges a startForeground() call whatever happens next.
+    val live = RecorderController.reserved
+    val card = RecorderController.cardState() ?: CardState(Phase.RECORDING, 0, 0)
+    try {
+      ServiceCompat.startForeground(
+        this,
+        LockCard.NOTIFICATION_ID,
+        LockCard.build(this, card),
+        ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE,
+      )
+    } catch (e: Exception) {
+      RecorderController.startFailed(this, e)
+      return
+    }
+    if (!live) {
+      // No live reservation (late START after a timeout or discard): start nothing. A recording already running stays.
+      if (!RecorderController.recording) dismiss()
+      return
+    }
+    try {
+      RecorderController.begin(this)
+    } catch (e: Exception) {
+      RecorderController.startFailed(this, e)
+    }
+  }
+
+  /** Stop: keep the notification, hand it to LockedSyncService when that class exists, else remove it. */
+  fun afterStop() {
+    stopForeground(STOP_FOREGROUND_DETACH)
+    val handedOver = try {
+      val intent = Intent(this, Class.forName(LOCKED_SYNC_SERVICE)).setAction(CONTINUE_AFTER_STOP)
+      startForegroundService(intent)
+      true
+    } catch (e: ClassNotFoundException) {
+      false
+    }
+    if (!handedOver) cancelCard(this)
+    stopSelf()
+  }
+
+  /** Discard or a failed start: remove the card and the foreground state without handing over. */
+  fun dismiss() {
+    stopForeground(STOP_FOREGROUND_REMOVE)
+    cancelCard(this)
+    stopSelf()
+  }
+}

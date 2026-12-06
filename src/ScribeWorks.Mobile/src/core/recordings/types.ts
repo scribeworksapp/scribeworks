@@ -43,4 +43,6 @@ export interface LocalRecording {
   // False keeps this recording's events away from webhooks; sent with the upload and set on the server later.
   sendToWebhooks: boolean;
   deletedAt?: string;
+  // Marks the person made while recording, as ms offsets (pauses excluded); absent = none.
+  bookmarksMs?: number[];
 }

@@ -1,0 +1,18 @@
+[
+  {
+    "id": "3f2b9c1e-7a4d-4e8b-9c0a-1d2e3f4a5b6c",
+    "fileUri": "file:///data/user/0/app.scribeworks.mobile/files/recordings/3f2b9c1e-7a4d-4e8b-9c0a-1d2e3f4a5b6c.m4a",
+    "durationMs": 121000,
+    "startedAtMs": 1765008000000,
+    "utcOffsetMinutes": 420,
+    "bookmarksMs": [4200, 17500]
+  },
+  {
+    "id": "9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d",
+    "fileUri": "file:///var/mobile/Containers/Data/Application/0000/Documents/recordings/9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d.m4a",
+    "durationMs": 33000,
+    "startedAtMs": 1765011600000,
+    "utcOffsetMinutes": -210,
+    "bookmarksMs": []
+  }
+]

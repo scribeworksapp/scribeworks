@@ -11,7 +11,8 @@ import { useServices } from './ServicesProvider';
 // Runs the pipeline at launch and whenever something it waits on changes, and keeps the nearby-recorders scan going while
 // the app is open. Renders nothing.
 export function PipelineHost() {
-  const { pipeline, repo, power, session, deviceSources, speakers, pendingNames } = useServices();
+  const { pipeline, mic, repo, power, session, deviceSources, speakers, pendingNames } =
+    useServices();
 
   useEffect(() => {
     const kick = () => {
@@ -24,6 +25,7 @@ export function PipelineHost() {
     };
     setActive(AppState.currentState !== 'background');
     void pipeline.resume();
+    void mic.drain();
 
     // A stage's own progress writes also notify the repo, so only a row appearing or changing stage kicks.
     let seen: string | null = null;
@@ -80,7 +82,7 @@ export function PipelineHost() {
       watching?.abort();
       watching = null;
     };
-  }, [pipeline, repo, power, session, deviceSources, speakers, pendingNames]);
+  }, [pipeline, mic, repo, power, session, deviceSources, speakers, pendingNames]);
 
   return null;
 }

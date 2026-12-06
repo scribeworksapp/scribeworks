@@ -1,6 +1,8 @@
 import type { LiveConnection, LiveConnectionOptions } from '@scribeworks/core';
 import type { AudioDecoder } from '../core/audio/AudioDecoder';
 import type { NearbyDevicesStore } from '../core/devices/NearbyDevicesStore';
+import type { CardPermission } from '../core/recorder/CardPermission';
+import type { MicSource } from '../core/recorder/MicSource';
 import type { Pipeline, Stage } from '../core/pipeline/Pipeline';
 import type { RecordingsRepo } from '../core/recordings/RecordingsRepo';
 import type { SessionStore } from '../core/session/SessionStore';
@@ -36,6 +38,9 @@ export interface Services {
   deviceDiscovery: DeviceDiscovery;
   sources: SourcesRegistry;
   pipeline: Pipeline;
+  // The phone mic's recording session, and whether the lock-screen card can show; one instance per JS runtime.
+  mic: MicSource;
+  cardPermission: CardPermission;
   transcribeStage: Stage;
   uploadStage: Stage;
   // The last synced vocabulary (C-V7), kept on the phone.

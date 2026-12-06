@@ -40,11 +40,14 @@ public interface IRecordingService
 public class RecordingService(AppDbContext db, ICurrentUser currentUser, IRecordingAccess access, IBlobStore blobs, TimeProvider clock, IRecordingEvents events, IRecordingWebhooks webhooks, ILiveEvents live, ISpeakerJobs speakerJobs, ISpeakersView speakersView, ILogger<RecordingService> logger, ISummaryQueue summaryQueue, ISummaryViews summaryViews, ICleanupQueue cleanupQueue, ICleanupViews cleanupViews)
     : IRecordingService
 {
+    private const int MaxBookmarks = 1000;
+
     private static readonly string[] AudioTypes = ["audio/mp4", "audio/ogg", "audio/mpeg", "audio/wav"];
 
     public async Task<CreateRecordingResult> CreateAsync(CreateRecordingRequest request)
     {
         var kind = SourceKinds.Parse(request.SourceKind);
+        var bookmarks = ValidBookmarks(request);
         var existing = await db.Recordings.AsNoTracking()
             .SingleOrDefaultAsync(r => r.UserId == UserId && r.SourceKind == kind && r.ExternalId == request.ExternalId);
         if (existing != null)
@@ -71,6 +74,7 @@ public class RecordingService(AppDbContext db, ICurrentUser currentUser, IRecord
             CopiedAt = request.CopiedAt,
             TranscribedAt = request.TranscribedAt,
             SendToWebhooks = request.SendToWebhooks,
+            BookmarksMs = bookmarks,
         };
         db.Recordings.Add(recording);
         db.RecordingSegments.AddRange(request.Segments.Select((s, index) => new RecordingSegment
@@ -87,6 +91,22 @@ public class RecordingService(AppDbContext db, ICurrentUser currentUser, IRecord
         await events.RaiseAsync(EventTypes.TRANSCRIPT_READY, recording.Id, recording.UserId);
         await events.RaiseAsync(EventTypes.RECORDING_UPLOADED, recording.Id, recording.UserId);
         return new CreateRecordingResult(new CreateRecordingResponse(recording.Id, false), true);
+    }
+
+    private static long[] ValidBookmarks(CreateRecordingRequest request)
+    {
+        var marks = request.BookmarksMs ?? [];
+        if (marks.Count > MaxBookmarks)
+        {
+            throw new BadRequestException($"BookmarksMs must have at most {MaxBookmarks} marks.", "bookmarksMs");
+        }
+
+        if (marks.Any(m => m < 0 || m > request.DurationMs))
+        {
+            throw new BadRequestException("Every bookmark must be between 0 and DurationMs.", "bookmarksMs");
+        }
+
+        return marks.Distinct().Order().ToArray();
     }
 
     public async Task PutAudioAsync(Guid id, string? contentType, Stream body, CancellationToken cancellationToken)
