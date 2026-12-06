@@ -55,4 +55,38 @@ describe('HostedPipeline', () => {
 
     await expect(pipeline.idle()).resolves.toBeUndefined();
   });
+
+  it('pipeline_StopDeactivates', async () => {
+    let started: () => void = () => undefined;
+    const running = new Promise<void>((resolve) => (started = resolve));
+    const runs: string[] = [];
+    const stage: Stage = {
+      name: 'hold',
+      accepts: (rec) => rec.stage === 'queued',
+      run: (rec, { signal }) =>
+        new Promise<void>((_resolve, reject) => {
+          runs.push(rec.externalId);
+          started();
+          signal.addEventListener('abort', () => reject(new Error('stopped')));
+        }),
+    };
+    const { repo, pipeline } = setup([stage]);
+    const { recording } = await repo.add(newRow);
+    pipeline.kick();
+    await running;
+
+    await pipeline.stop();
+
+    // The stage was aborted and the row left where it was.
+    expect((await repo.get(recording.id))?.stage).toBe('queued');
+    // Inactive: a kick runs no stage until setActive(true).
+    pipeline.kick();
+    await pipeline.idle();
+    expect(runs).toEqual(['a']);
+    pipeline.setActive(true);
+    pipeline.kick();
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(runs).toEqual(['a', 'a']);
+    await pipeline.stop();
+  });
 });

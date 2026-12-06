@@ -43,8 +43,8 @@ export function createPipeline(options: PipelineOptions): HostedPipeline {
     resume: runner.resume,
     setActive,
     async stop() {
-      // TODO: also abort the stage in progress, then wait for the pipeline to go idle.
       setActive(false);
+      await runner.stop();
     },
     idle: runner.idle,
   };
