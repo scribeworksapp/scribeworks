@@ -1,3 +1,4 @@
+using System.Text;
 using ScribeWorks.WebApi.Features.Recordings;
 
 namespace ScribeWorks.WebApi.Tests.Recordings.Blobs;
@@ -84,6 +85,34 @@ public abstract class BlobStoreContract
         var store = await CreateStoreAsync();
 
         (await store.OpenReadAsync(Key("missing"), CancellationToken.None)).ShouldBeNull();
+    }
+
+    [Test]
+    public async Task OpenRead_WhenSyncRead_ShouldReturnBytes()
+    {
+        var store = await CreateStoreAsync();
+        var bytes = Payload(11, 64);
+        await store.SaveAsync(Key("sync-read"), new MemoryStream(bytes), CancellationToken.None);
+
+        await using var content = (await store.OpenReadAsync(Key("sync-read"), CancellationToken.None)).ShouldNotBeNull();
+        using var reader = new BinaryReader(content.Content, Encoding.UTF8, leaveOpen: true);
+
+        reader.ReadBytes(bytes.Length).ShouldBe(bytes);
+    }
+
+    [Test]
+    public async Task OpenRead_WhenBufferReadAsync_ShouldReturnBytes()
+    {
+        var store = await CreateStoreAsync();
+        var bytes = Payload(12, 64);
+        await store.SaveAsync(Key("buffer-read-async"), new MemoryStream(bytes), CancellationToken.None);
+
+        await using var content = (await store.OpenReadAsync(Key("buffer-read-async"), CancellationToken.None)).ShouldNotBeNull();
+        var scratch = new byte[bytes.Length];
+        var read = await content.Content.ReadAsync(scratch, 0, scratch.Length, CancellationToken.None);
+
+        read.ShouldBe(bytes.Length);
+        scratch.ShouldBe(bytes);
     }
 
     [Test]

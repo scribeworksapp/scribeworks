@@ -15,5 +15,6 @@ public class FetchController(IFetchReader reader) : ApiControllerBase
     [ProducesResponseType<FetchedTranscript>(StatusCodes.Status200OK)]
     [ProducesResponseType<FileResult>(StatusCodes.Status200OK)]
     [ProducesResponseType<ErrorResponse>(StatusCodes.Status404NotFound)]
-    public Task<IActionResult> Get(string token) => reader.OpenAsync(token);
+    public Task<IActionResult> Get(string token, CancellationToken cancellationToken)
+        => reader.OpenAsync(token, cancellationToken);
 }

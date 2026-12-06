@@ -25,7 +25,14 @@ internal sealed class SeekableBlobStream(Stream source, long length) : Stream
         // Read-only.
     }
 
-    public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+    public override int Read(byte[] buffer, int offset, int count)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        SyncUnderlying();
+        var read = source.Read(buffer, offset, count);
+        _position += read;
+        return read;
+    }
 
     public override long Seek(long offset, SeekOrigin origin)
     {
