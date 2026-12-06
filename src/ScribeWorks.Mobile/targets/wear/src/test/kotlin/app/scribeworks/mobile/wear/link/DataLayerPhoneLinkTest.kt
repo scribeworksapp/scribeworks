@@ -38,20 +38,22 @@ class DataLayerPhoneLinkTest {
       return initial.await()
     }
 
-    override suspend fun register(onChange: (ByteArray) -> Unit): AutoCloseable {
-      // The listener is live from the start of registration, as in Play Services.
-      listeners += onChange
-      registerGate?.await()
-      if (registerFailures > 0) {
-        registerFailures--
-        listeners -= onChange
-        throw IOException("register")
-      }
-      return AutoCloseable {
-        closed++
-        listeners -= onChange
-      }
-    }
+    override suspend fun register(onChange: (ByteArray) -> Unit): AutoCloseable =
+      // The same rollback the Play Services port uses; the listener is live from the start of registration.
+      registerOrRollback(
+        add = {
+          listeners += onChange
+          registerGate?.await()
+          if (registerFailures > 0) {
+            registerFailures--
+            throw IOException("register")
+          }
+        },
+        remove = {
+          closed++
+          listeners -= onChange
+        },
+      )
 
     fun fire(bytes: ByteArray) = listeners.toList().forEach { it(bytes) }
   }
@@ -59,6 +61,7 @@ class DataLayerPhoneLinkTest {
   private class FakeNodes(var ids: Set<String>) : PhoneNodesPort {
     val listeners = mutableListOf<() -> Unit>()
     var holdLookups = false
+    var registerGate: CompletableDeferred<Unit>? = null
     val held = mutableListOf<CompletableDeferred<Set<String>>>()
     var lookups = 0
     var closed = 0
@@ -71,13 +74,17 @@ class DataLayerPhoneLinkTest {
       return answer.await()
     }
 
-    override suspend fun register(onChange: () -> Unit): AutoCloseable {
-      listeners += onChange
-      return AutoCloseable {
-        closed++
-        listeners -= onChange
-      }
-    }
+    override suspend fun register(onChange: () -> Unit): AutoCloseable =
+      registerOrRollback(
+        add = {
+          listeners += onChange
+          registerGate?.await()
+        },
+        remove = {
+          closed++
+          listeners -= onChange
+        },
+      )
 
     fun fire() = listeners.toList().forEach { it() }
   }
@@ -316,11 +323,41 @@ class DataLayerPhoneLinkTest {
     backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { r.link.state.collect { seen += it } }
     runCurrent()
     assertEquals(LinkState.NotConnected, r.link.state.value)
+    // No Connected, not even the cached one, before a fresh lookup confirms the phone.
+    assertTrue(seen.isNotEmpty() && seen.all { it == LinkState.NotConnected })
     r.nodes.held.last().complete(setOf("phone"))
     runCurrent()
     // The older item must not become the baseline, and the cached Connected must not be trusted before the lookup.
     assertEquals(LinkState.Connected(newer), r.link.state.value)
-    assertEquals(LinkState.NotConnected, seen[1])
+    assertEquals(LinkState.Connected(newer), seen.last())
+  }
+
+  @Test
+  fun a_state_registration_pending_when_the_collector_is_cancelled_is_still_removed() = runTest {
+    val r = rig()
+    r.states.registerGate = CompletableDeferred()
+    val job = collect(r)
+    assertEquals(0, r.states.closed)
+    job.cancel()
+    advanceTimeBy(5_001)
+    runCurrent()
+    // Fails without registerOrRollback: the cancelled registration would never be removed.
+    assertEquals(1, r.states.closed)
+    assertTrue(r.states.listeners.isEmpty())
+  }
+
+  @Test
+  fun a_node_registration_pending_when_the_collector_is_cancelled_is_still_removed() = runTest {
+    val r = rig()
+    r.nodes.registerGate = CompletableDeferred()
+    val job = collect(r)
+    assertEquals(0, r.nodes.closed)
+    job.cancel()
+    advanceTimeBy(5_001)
+    runCurrent()
+    // Fails without registerOrRollback: the cancelled registration would never be removed.
+    assertEquals(1, r.nodes.closed)
+    assertTrue(r.nodes.listeners.isEmpty())
   }
 
   @Test

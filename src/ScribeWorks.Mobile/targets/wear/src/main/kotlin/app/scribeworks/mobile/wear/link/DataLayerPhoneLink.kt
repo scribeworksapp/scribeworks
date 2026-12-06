@@ -100,7 +100,11 @@ class DataLayerPhoneLink(
         // The upstream only ends after a failure: back off, then listen again (a subscription, not a D11 command retry).
         delay(retryDelayMs)
       }
-    }.stateIn(scope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), LinkState.NotConnected)
+    }.stateIn(scope, SharingStarted.WhileSubscribed(
+        stopTimeoutMillis = STOP_TIMEOUT_MS,
+        // Reset the replay cache to NotConnected when the upstream stops, so a new subscriber never gets an old Connected.
+        replayExpirationMillis = 0,
+      ), LinkState.NotConnected)
 
   override suspend fun send(command: String, recordingId: String): SendResult {
     return try {

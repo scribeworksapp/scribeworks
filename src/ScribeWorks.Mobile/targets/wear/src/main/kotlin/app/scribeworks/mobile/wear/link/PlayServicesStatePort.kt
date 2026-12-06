@@ -28,7 +28,9 @@ internal class PlayServicesStatePort(private val client: DataClient) : StatePort
           event.dataItem.data?.let(onChange)
         }
       }
-    client.addListener(listener).await()
-    return AutoCloseable { client.removeListener(listener) }
+    return registerOrRollback(
+      add = { client.addListener(listener).await() },
+      remove = { client.removeListener(listener) },
+    )
   }
 }

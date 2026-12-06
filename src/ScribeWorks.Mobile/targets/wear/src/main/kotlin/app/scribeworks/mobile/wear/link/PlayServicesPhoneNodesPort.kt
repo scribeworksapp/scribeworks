@@ -15,8 +15,10 @@ internal class PlayServicesPhoneNodesPort(private val client: CapabilityClient) 
 
   override suspend fun register(onChange: () -> Unit): AutoCloseable {
     val listener = CapabilityClient.OnCapabilityChangedListener { onChange() }
-    client.addListener(listener, WatchProtocol.PHONE_CAPABILITY).await()
     // Remove with the same capability-name overload that added it.
-    return AutoCloseable { client.removeListener(listener, WatchProtocol.PHONE_CAPABILITY) }
+    return registerOrRollback(
+      add = { client.addListener(listener, WatchProtocol.PHONE_CAPABILITY).await() },
+      remove = { client.removeListener(listener, WatchProtocol.PHONE_CAPABILITY) },
+    )
   }
 }
