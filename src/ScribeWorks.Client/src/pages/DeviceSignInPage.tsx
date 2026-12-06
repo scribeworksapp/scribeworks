@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { ApiError } from '../api/client';
 import { createDeviceSessionCode } from '../api/deviceSessions';
+import { useAuthOptions } from '../AuthOptionsContext';
 import { useMe, useSignOut } from '../SignInGate';
 import lockupDark from '../assets/lockup-dark.svg';
 import lockupLight from '../assets/lockup-light.svg';
@@ -25,6 +26,8 @@ const STATE_PATTERN = /^[A-Za-z0-9_-]{16,128}$/;
 export function DeviceSignInPage() {
   const [params] = useSearchParams();
   const me = useMe();
+  const options = useAuthOptions();
+  const proxyName = options?.mode === 'proxy' ? options.proxy?.name : null;
   const signOut = useSignOut();
   const [signOutFailed, setSignOutFailed] = useState(false);
   const [step, setStep] = useState<Step>({ kind: 'confirm' });
@@ -115,8 +118,11 @@ export function DeviceSignInPage() {
         </p>
       )}
       <p className="text-meta text-ink-muted">
-        This phone gets its own key for this server. It isn't your Google password. You can sign the
-        phone out on the web, in Settings › Phones.
+        This phone gets its own key for this server.{' '}
+        {proxyName
+          ? `You're signing in through ${proxyName}; the phone never sees your sign-in. `
+          : "It isn't your Google password. "}
+        You can sign the phone out on the web, in Settings › Phones.
       </p>
       {firstName !== '' && (
         <p className="text-meta text-ink-muted">

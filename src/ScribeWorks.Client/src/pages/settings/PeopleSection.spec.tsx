@@ -488,3 +488,24 @@ for (const scheme of ['light', 'dark'] as const) {
     await expect(component.locator('section')).toHaveScreenshot(`people-w8-${scheme}.png`);
   });
 }
+
+test('people hides invite in proxy mode', async ({ mount, page }) => {
+  await serve(page, true);
+  await page.route('**/api/auth/options', (route) =>
+    route.fulfill({
+      json: {
+        google: false,
+        signupMode: 'approval',
+        allowedDomains: [],
+        mode: 'proxy',
+        proxy: { name: 'Acme sign-in', signOutUrl: null, refused: null },
+      },
+    }),
+  );
+  const component = await mount(<PeopleSectionStory />);
+
+  await component.getByRole('tab', { name: 'People' }).click();
+
+  await expect(component.getByRole('row', { name: /Alex Chen/ })).toBeVisible();
+  await expect(component.getByRole('button', { name: /Invite people/ })).toHaveCount(0);
+});
