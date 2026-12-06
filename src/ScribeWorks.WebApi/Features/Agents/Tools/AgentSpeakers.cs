@@ -21,7 +21,7 @@ public interface IAgentSpeakers
 public sealed class SpeakerLookup(IReadOnlyDictionary<Guid, Speaker> speakers)
 {
     public ToolSpeaker? Of(RecordingSegment segment)
-        => EffectiveSpeakers.Resolve(segment.HandSpeakerId ?? segment.MachineSpeakerId, speakers) is { } id ? AgentSpeakers.Show(speakers[id]) : null;
+        => EffectiveSpeakers.Of(segment, speakers) is { } id ? AgentSpeakers.Show(speakers[id]) : null;
 }
 
 [RegisterPerRequest(For = typeof(IAgentSpeakers))]

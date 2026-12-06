@@ -32,7 +32,7 @@ public sealed class Fts5TranscriptSearch(AppDbContext db, RecordingLinks links) 
             return hits;
         }
         var lines = await LineRowsAsync(userId, match, from, to, source, limit - hits.Count);
-        hits.AddRange(lines.Select(row => new SearchHit(RecordingOf(row), "transcript", new SearchLine(row.StartMs, RecordingLabels.Length(row.StartMs), row.Text, links.At(row.Id, row.StartMs)))));
+        hits.AddRange(lines.Select(row => new SearchHit(RecordingOf(row), "transcript", new SearchLine(row.StartMs, RecordingLabels.Length(row.StartMs), row.Text, links.At(row.Id, row.StartMs), SegmentIndex: row.SegmentIndex))));
         return hits;
     }
 
@@ -63,11 +63,13 @@ public sealed class Fts5TranscriptSearch(AppDbContext db, RecordingLinks links) 
         var parameters = new List<SqliteParameter> { new("@user", userId), new("@match", match), new("@limit", limit) };
         var where = Filters(parameters, from, to, source);
         var sql = $"""
-            SELECT r."Id", r."Title", r."RecordedAt", r."RecordedOffsetMinutes", f."StartMs", f."Text"
-            FROM "RecordingSegmentsFts" f
+            SELECT r."Id", r."Title", r."RecordedAt", r."RecordedOffsetMinutes", f."StartMs", f."Text", s."Index" AS "SegmentIndex"
+            FROM (SELECT "RecordingId", "StartMs", "Text", rank FROM "RecordingSegmentsFts" WHERE "RecordingSegmentsFts" MATCH @match) f
             JOIN "Recordings" r ON r."Id" = f."RecordingId"
-            WHERE f."RecordingSegmentsFts" MATCH @match AND r."UserId" = @user AND r."DeletedAt" IS NULL{where}
-            ORDER BY f.rank, r."RecordedAt" DESC, f."StartMs"
+            JOIN "RecordingSegments" s ON s."RecordingId" = f."RecordingId" AND s."StartMs" = f."StartMs" AND s."Text" = f."Text"
+            WHERE r."UserId" = @user AND r."DeletedAt" IS NULL{where}
+            GROUP BY s."RecordingId", s."Index"
+            ORDER BY MIN(f.rank), r."RecordedAt" DESC, f."StartMs"
             LIMIT @limit
             """;
         return db.Database.SqlQueryRaw<LineRow>(sql, parameters.ToArray<object>()).ToListAsync();
@@ -97,5 +99,5 @@ public sealed class Fts5TranscriptSearch(AppDbContext db, RecordingLinks links) 
 
     private record RecordingRow(Guid Id, string Title, long RecordedAt, int RecordedOffsetMinutes);
 
-    private sealed record LineRow(Guid Id, string Title, long RecordedAt, int RecordedOffsetMinutes, long StartMs, string Text) : RecordingRow(Id, Title, RecordedAt, RecordedOffsetMinutes);
+    private sealed record LineRow(Guid Id, string Title, long RecordedAt, int RecordedOffsetMinutes, long StartMs, string Text, int SegmentIndex) : RecordingRow(Id, Title, RecordedAt, RecordedOffsetMinutes);
 }

@@ -13,8 +13,6 @@ namespace ScribeWorks.WebApi.Features.Agents.OAuth.Authorize;
 [RegisterPerRequest(Concrete = true)]
 public class AuthorizeHandler(IOAuthClients clients, IOAuthRequests requests, IPublicUrls urls)
 {
-    private const string CONSENT_PATH = "/oauth/consent?request=";
-
     public async Task<IActionResult> HandleAsync(AuthorizeQuery query)
     {
         var client = string.IsNullOrEmpty(query.ClientId) ? null : await clients.FindAsync(query.ClientId);
@@ -33,7 +31,7 @@ public class AuthorizeHandler(IOAuthClients clients, IOAuthRequests requests, IP
         }
         var requestId = await requests.CreateAsync(new PendingAuthorization(
             client.ClientId, redirectUri, query.State, query.CodeChallenge!, ScopeOf(query.Scope), urls.Mcp));
-        return new RedirectResult(CONSENT_PATH + Uri.EscapeDataString(requestId));
+        return new RedirectResult(OAuthRedirect.CONSENT_PATH + Uri.EscapeDataString(requestId));
     }
 
     // A missing scope, or one with no scope we know, asks for everything; otherwise only the known ones asked for.

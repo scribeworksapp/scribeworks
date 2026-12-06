@@ -34,7 +34,6 @@ public sealed class AgentConnections(AppDbContext db, IOAuthClients clients, Tim
         var client = await clients.FindAsync(clientId) ?? throw new NotFoundException("client_not_found");
         var now = clock.GetUtcNow();
         var site = client.Site;
-        await RevokeWhereAsync(c => c.UserId == userId && c.ClientName == client.ClientName && c.ClientSite == site && c.RevokedAt == null, now);
         var connection = new AgentConnection
         {
             Id = Guid.NewGuid(),
@@ -46,8 +45,12 @@ public sealed class AgentConnections(AppDbContext db, IOAuthClients clients, Tim
             ConnectedAt = now,
             RefreshExpiresAt = now + OAuthLifetimes.RefreshToken,
         };
+        // The older connection is revoked and the new one added in one transaction, so a failure leaves one or the other.
+        await using var transaction = await db.Database.BeginTransactionAsync();
+        await RevokeWhereAsync(c => c.UserId == userId && c.ClientName == client.ClientName && c.ClientSite == site && c.RevokedAt == null, now);
         db.AgentConnections.Add(connection);
         await db.SaveChangesAsync();
+        await transaction.CommitAsync();
         return ToView(connection, now);
     }
 

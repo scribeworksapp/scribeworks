@@ -52,14 +52,14 @@ public class AgentFlowTests : AgentFlowFixture
 
         var (listError, list) = await CallAsync(mcp, "list_recordings");
         listError.ShouldBeFalse();
-        // The golden has a next page; this person has one page, so nextCursor is null and only the recording's keys are compared.
-        var goldenKeys = Golden.Load("mcp/list-recordings.json")["recordings"]![0]!.AsObject().Select(p => p.Key).Order().ToArray();
-        list.GetProperty("recordings")[0].EnumerateObject().Select(p => p.Name).Order().ToArray().ShouldBe(goldenKeys);
+        // This person has one page, so nextCursor is null (D32).
+        ContractShape.AssertMatches(JsonNode.Parse(list.GetRawText())!, "mcp/list-recordings-last-page.json");
         list.GetProperty("nextCursor").ValueKind.ShouldBe(JsonValueKind.Null);
         list.GetProperty("recordings").EnumerateArray().Select(r => r.GetProperty("id").GetGuid()).ShouldBe([id]);
 
         var (searchError, search) = await CallAsync(mcp, "search_recordings", new { query = "budget approved" });
         searchError.ShouldBeFalse();
+        ContractShape.AssertMatches(JsonNode.Parse(search.GetRawText())!, "mcp/search-recordings.json");
         var hit = search.GetProperty("hits").EnumerateArray().Single(h => h.GetProperty("match").GetString() == "transcript");
         hit.GetProperty("recording").GetProperty("id").GetGuid().ShouldBe(id);
         hit.GetProperty("line").GetProperty("startMs").GetInt32().ShouldBe(600000);
@@ -75,9 +75,9 @@ public class AgentFlowTests : AgentFlowFixture
         next.GetProperty("nextCursor").ValueKind.ShouldBe(JsonValueKind.Null);
 
         var (_, recording) = await CallAsync(mcp, "get_recording", new { recording = id });
-        // An uploaded recording has no transcribedAt, which the golden fills in, so only the keys are compared.
-        recording.EnumerateObject().Select(p => p.Name).Order().ToArray()
-            .ShouldBe(Golden.Load("mcp/get-recording.json").AsObject().Select(p => p.Key).Order().ToArray());
+        // An uploaded recording has no transcribedAt and no language (D32).
+        ContractShape.AssertMatches(JsonNode.Parse(recording.GetRawText())!, "mcp/get-recording-untranscribed.json");
+        recording.GetProperty("transcribedLabel").ValueKind.ShouldBe(JsonValueKind.Null);
         recording.GetProperty("title").GetString().ShouldBe("Weekly team sync");
         recording.GetProperty("pages").GetInt32().ShouldBe(2);
 
@@ -89,9 +89,8 @@ public class AgentFlowTests : AgentFlowFixture
         // Every call is in the person's own activity log.
         var activity = await Json(await person.GetAsync("/api/agents/activity"));
         var rows = activity["rows"]!.AsArray();
-        // The golden has a next page; this log fits one page, so only the row's keys are compared.
-        rows[0]!.AsObject().Select(p => p.Key).Order().ToArray()
-            .ShouldBe(Golden.Load("agents/activity-page.json")["rows"]![0]!.AsObject().Select(p => p.Key).Order().ToArray());
+        // This log fits one page, so nextCursor is null (D32).
+        ContractShape.AssertMatches(activity, "agents/activity-page-last.json");
         activity["nextCursor"].ShouldBeNull();
         rows.Select(r => r!["tool"]!.GetValue<string>()).Distinct().Order().ShouldBe(["get_recording", "get_transcript", "list_recordings", "rename_recording", "search_recordings"]);
         rows.Count.ShouldBe(6, "one row per tool call, get_transcript twice");

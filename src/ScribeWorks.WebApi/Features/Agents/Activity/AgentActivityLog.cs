@@ -46,7 +46,9 @@ public sealed class AgentActivityLog(AppDbContext db, TimeProvider clock) : IAge
 
     public async Task<AgentActivityPage> PageAsync(Guid userId, Guid? connectionId, string? before, int size)
     {
-        var rows = db.AgentActivity.AsNoTracking().Where(a => a.UserId == userId);
+        // Rows are trimmed only when the person's next tool call is recorded, so the read cuts off at the same age.
+        var oldest = clock.GetUtcNow() - Retention;
+        var rows = db.AgentActivity.AsNoTracking().Where(a => a.UserId == userId && a.At >= oldest);
         if (connectionId != null)
         {
             rows = rows.Where(a => a.ConnectionId == connectionId);

@@ -51,7 +51,7 @@ public class AgentsSettingsTests : Data.AgentsDataFixture
         Clock.Advance(TimeSpan.FromSeconds(1));
         var second = await AgentConnectionsHelper.ConnectAsync(this, ME, "Cursor", "cursor.com", "read");
         using var me = ClientFor(ME);
-        (await JsonOf(await me.GetAsync("/api/agents")))["summaryLabel"].ShouldBeNull();
+        (await JsonOf(await me.GetAsync("/api/agents")))["summaryLabel"]!.GetValue<string>().ShouldBe("Not used yet");
         await TouchAsync(first.ConnectionId);
         Clock.Advance(TimeSpan.FromMinutes(5));
         await TouchAsync(second.ConnectionId);
@@ -60,6 +60,17 @@ public class AgentsSettingsTests : Data.AgentsDataFixture
 
         page["summaryLabel"]!.GetValue<string>().ShouldBe("Cursor used today 03:09");
         page["agents"]!.AsArray().Select(a => a!["lastUsedLabel"]!.GetValue<string>()).ShouldBe(["Today 03:09", "Today 03:04"]);
+    }
+
+    [Test]
+    public async Task GetAgents_WhenNoAgentIsConnected_ShouldHaveNullSummaryLabel()
+    {
+        using var me = ClientFor(await TestUsers.ApprovedAsync("summary-none@example.test"));
+
+        var page = await JsonOf(await me.GetAsync("/api/agents"));
+
+        page["agents"]!.AsArray().ShouldBeEmpty();
+        page["summaryLabel"].ShouldBeNull();
     }
 
     [Test]
@@ -100,6 +111,20 @@ public class AgentsSettingsTests : Data.AgentsDataFixture
         response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
         (await UseAsync<IAgentTokens, AgentPrincipal?>(t => t.ValidateAsync(connection.AccessToken, resource))).ShouldBeNull();
         (await JsonOf(await me.GetAsync("/api/agents")))["agents"]!.AsArray().ShouldBeEmpty();
+    }
+
+    [Test]
+    public async Task Revoke_ShouldStopTheTokenOnAnMcpCall()
+    {
+        const string ME = "revoke-mcp@example.test";
+        await using var agent = await Mcp.McpTestClient.ForAgentAsync(this, ME, "read");
+        (await agent.CallToolAsync("list_recordings")).IsError.ShouldBeFalse();
+        using var me = ClientFor(ME);
+
+        (await me.DeleteAsync($"/api/agents/{agent.ConnectionId}")).StatusCode.ShouldBe(HttpStatusCode.NoContent);
+
+        var refused = await Should.ThrowAsync<HttpRequestException>(() => agent.CallToolAsync("list_recordings"));
+        refused.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
     }
 
     [Test]

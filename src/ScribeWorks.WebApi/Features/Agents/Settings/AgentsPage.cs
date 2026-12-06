@@ -35,7 +35,7 @@ public sealed class AgentsPage(
             urls.Mcp,
             await accessSwitch.IsOnAsync(),
             isAdmin,
-            AgentLabels.Summary(latest?.ClientName, latest?.LastUsedAt, now),
+            live.Count == 0 ? null : AgentLabels.Summary(latest?.ClientName, latest?.LastUsedAt, now) ?? AgentLabels.NOT_USED,
             [.. live.Select(c => RowOf(c, now))]);
     }
 
@@ -58,8 +58,9 @@ public sealed class AgentsPage(
         var userId = Me();
         var now = clock.GetUtcNow();
         var page = await activity.PageAsync(userId, agent, before, PAGE_SIZE);
+        var oldest = now - AgentActivityLog.Retention;
         var names = await db.AgentActivity.AsNoTracking()
-            .Where(a => a.UserId == userId)
+            .Where(a => a.UserId == userId && a.At >= oldest)
             .GroupBy(a => a.ConnectionId)
             .Select(g => new { Id = g.Key, Name = g.OrderByDescending(a => a.At).Select(a => a.ClientName).First() })
             .ToListAsync();

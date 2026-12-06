@@ -53,6 +53,21 @@ public class SpeakerToolsTests : ToolsFixture
     }
 
     [Test]
+    public async Task SearchRecordings_WhenTwoLinesShareTimeAndText_ShouldNameEachLinesOwnSpeaker()
+    {
+        var (person, agent) = await PersonWithAgentAsync("spk-dup@example.test");
+        await using var _ = agent;
+        var id = await UploadAsync(person, "Echo", [Line(4, "Right, agreed."), Line(4, "Right, agreed.")]);
+        await SeedSpeakersAsync(id, (1, "Ana", [0]), (2, "Ben", [1]));
+
+        var (isError, json) = await agent.CallToolAsync("search_recordings", new { query = "agreed" });
+
+        isError.ShouldBeFalse();
+        json.GetProperty("hits").EnumerateArray().Select(h => h.GetProperty("line").GetProperty("speaker").GetString()).Order()
+            .ShouldBe(["Ana", "Ben"]);
+    }
+
+    [Test]
     public async Task GetTranscript_WhenNoSpeakers_ShouldGiveNull()
     {
         var (person, agent) = await PersonWithAgentAsync("spk-none@example.test");
