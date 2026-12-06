@@ -34,11 +34,14 @@ public abstract class ApiTestFixture
     // Any further service to swap on the test host after Program.cs has run.
     protected virtual Action<IServiceCollection>? ConfigureTestServices => null;
 
+    // A fixture that tests the real clean-up engine overrides this; every other host runs PassThroughCleanupEngine.
+    protected virtual bool WithRealCleanupEngine => false;
+
     [OneTimeSetUp]
     public async Task CreateAppAndClients()
     {
         _dbPath = TestAppFactory.NewDatabasePath();
-        _factory = TestAppFactory.Create(_dbPath, ADMIN_EMAIL, Clock, ExtraConfig, NamedHandlers, ConfigureTestServices);
+        _factory = TestAppFactory.Create(_dbPath, ADMIN_EMAIL, Clock, ExtraConfig, NamedHandlers, ConfigureTestServices, WithRealCleanupEngine);
         TestUsers = new TestUsers(_factory.Services, ADMIN_EMAIL);
         AnonymousClient = _factory.CreateClient();
         Client = ClientFor(await TestUsers.AdminAsync());

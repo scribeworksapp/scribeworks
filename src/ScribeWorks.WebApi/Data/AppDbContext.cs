@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using ScribeWorks.WebApi.Features.Accounts;
 using ScribeWorks.WebApi.Features.Accounts.Invites.Data;
+using ScribeWorks.WebApi.Features.Cleanup.Data;
 using ScribeWorks.WebApi.Features.DeviceSessions.Data;
 using ScribeWorks.WebApi.Features.Recordings.Data;
 using ScribeWorks.WebApi.Features.Recordings.Sharing.Data;
@@ -31,6 +32,16 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<SummaryVersion> SummaryVersions => Set<SummaryVersion>();
 
     public DbSet<SummaryPart> SummaryParts => Set<SummaryPart>();
+
+    public DbSet<CleanTranscript> CleanTranscripts => Set<CleanTranscript>();
+
+    public DbSet<CleanSegment> CleanSegments => Set<CleanSegment>();
+
+    public DbSet<VocabularyTerm> VocabularyTerms => Set<VocabularyTerm>();
+
+    public DbSet<VocabularyHeardAs> VocabularyHeardAs => Set<VocabularyHeardAs>();
+
+    public DbSet<VocabularyApplication> VocabularyApplications => Set<VocabularyApplication>();
 
     public DbSet<LlmSettingsRow> LlmSettings => Set<LlmSettingsRow>();
 
