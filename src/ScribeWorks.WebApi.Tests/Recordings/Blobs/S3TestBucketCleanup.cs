@@ -1,3 +1,5 @@
+using NUnit.Framework;
+using NUnit.Framework.Interfaces;
 using ScribeWorks.WebApi.Features.Recordings.Blobs;
 
 namespace ScribeWorks.WebApi.Tests.Recordings.Blobs;
@@ -7,6 +9,25 @@ internal sealed class S3TestBucketCleanup
 {
     private readonly List<S3BlobConnection> _buckets = [];
 
+    public static async Task WithAsync(Func<S3TestBucketCleanup, Task> run)
+    {
+        var buckets = new S3TestBucketCleanup();
+        Exception? failure = null;
+        try
+        {
+            await run(buckets);
+        }
+        catch (Exception exception)
+        {
+            failure = exception;
+            throw;
+        }
+        finally
+        {
+            await buckets.DisposeAllAsync(failure);
+        }
+    }
+
     public async Task<S3BlobConnection> CreateAsync(string prefix = "")
     {
         var connection = await S3TestBuckets.NewBucketAsync(prefix);
@@ -14,7 +35,9 @@ internal sealed class S3TestBucketCleanup
         return connection;
     }
 
-    public async Task DisposeAllAsync()
+    public void Register(S3BlobConnection connection) => _buckets.Add(connection);
+
+    public async Task DisposeAllAsync(Exception? testFailure = null)
     {
         var failures = new List<Exception>();
         foreach (var connection in _buckets.ToArray())
@@ -30,9 +53,23 @@ internal sealed class S3TestBucketCleanup
         }
 
         _buckets.Clear();
-        if (failures.Count > 0)
+        if (failures.Count == 0)
         {
-            throw new AggregateException("One or more test buckets could not be deleted.", failures);
+            return;
         }
+
+        var cleanup = new AggregateException("One or more test buckets could not be deleted.", failures);
+        TestContext.Error.WriteLine(cleanup.ToString());
+        if (testFailure is not null)
+        {
+            throw testFailure;
+        }
+
+        if (TestContext.CurrentContext.Result.Outcome.Status == TestStatus.Failed)
+        {
+            return;
+        }
+
+        throw cleanup;
     }
 }

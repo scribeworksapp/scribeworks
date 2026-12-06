@@ -70,7 +70,7 @@ public class S3AudioTests
             await Should.ThrowAsync<Amazon.S3.AmazonS3Exception>(async () =>
                 await readOnly.SaveAsync(key, new MemoryStream(failing), CancellationToken.None));
 
-            Directory.GetFiles(failScratch).ShouldBeEmpty();
+            Directory.GetFiles(failScratch, "*.tmp", SearchOption.AllDirectories).ShouldBeEmpty();
 
             await using var content = (await writer.OpenReadAsync(key, CancellationToken.None)).ShouldNotBeNull();
             (await ReadAllAsync(content.Content)).ShouldBe(previous);

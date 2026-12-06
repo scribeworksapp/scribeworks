@@ -40,6 +40,11 @@ public sealed record S3BlobConnection(
             throw new FormatException($"{SETTING} has an unknown setting '{unknown}'.");
         }
 
+        RejectBlankIfPresent(builder, "bucket");
+        RejectBlankIfPresent(builder, "serviceUrl");
+        RejectBlankIfPresent(builder, "accessKey");
+        RejectBlankIfPresent(builder, "secretKey");
+
         var bucket = RequiredValue(builder, "bucket") ?? throw new FormatException($"{SETTING} needs a bucket.");
         var region = OptionalValue(builder, "region");
         var serviceUrlText = OptionalValue(builder, "serviceUrl");
@@ -120,6 +125,19 @@ public sealed record S3BlobConnection(
 
     private static bool HasKey(DbConnectionStringBuilder builder, string key)
         => builder.Keys.Cast<string>().Any(name => name.Equals(key, StringComparison.OrdinalIgnoreCase));
+
+    private static void RejectBlankIfPresent(DbConnectionStringBuilder builder, string key)
+    {
+        if (!HasKey(builder, key))
+        {
+            return;
+        }
+
+        if (!builder.TryGetValue(key, out var raw) || raw is not string text || string.IsNullOrWhiteSpace(text))
+        {
+            throw new FormatException($"{SETTING} has a {key} that is empty.");
+        }
+    }
 
     private static string? RequiredValue(DbConnectionStringBuilder builder, string key)
     {

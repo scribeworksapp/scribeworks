@@ -12,8 +12,7 @@ public class S3RangedBlobStreamTests
     [Test]
     public async Task ReadAsync_WhenCancelledBeforeRead_ShouldThrowAndLeaveNoResponse()
     {
-        var buckets = new S3TestBucketCleanup();
-        try
+        await S3TestBucketCleanup.WithAsync(async buckets =>
         {
             var (store, content) = await OpenForReadAsync(buckets);
             using var _ = store;
@@ -26,18 +25,13 @@ public class S3RangedBlobStreamTests
 
             var scratch = new byte[2];
             await content.Content.ReadExactlyAsync(scratch.AsMemory(0, 2), CancellationToken.None);
-        }
-        finally
-        {
-            await buckets.DisposeAllAsync();
-        }
+        });
     }
 
     [Test]
     public async Task ReadAsync_WhenByteArrayOverload_ShouldReturnBytes()
     {
-        var buckets = new S3TestBucketCleanup();
-        try
+        await S3TestBucketCleanup.WithAsync(async buckets =>
         {
             var (store, content) = await OpenForReadAsync(buckets);
             using var _ = store;
@@ -48,18 +42,13 @@ public class S3RangedBlobStreamTests
 
             read.ShouldBe(bytes.Length);
             scratch.ShouldBe(bytes);
-        }
-        finally
-        {
-            await buckets.DisposeAllAsync();
-        }
+        });
     }
 
     [Test]
     public async Task ReadAsync_WhenCancelledAsGetReturns_ShouldDisposeTheResponseBody()
     {
-        var buckets = new S3TestBucketCleanup();
-        try
+        await S3TestBucketCleanup.WithAsync(async buckets =>
         {
             var connection = await buckets.CreateAsync();
             using (var seed = new S3BlobStore(connection))
@@ -72,34 +61,22 @@ public class S3RangedBlobStreamTests
             using var store = new S3BlobStore(connection, client);
             await using var content = (await store.OpenReadAsync("cancel-return", CancellationToken.None)).ShouldNotBeNull();
             using var cancelled = new CancellationTokenSource();
-            try
-            {
-                var read = Task.Run(
-                    async () => await content.Content.ReadAsync(new byte[2].AsMemory(0, 2), cancelled.Token),
-                    CancellationToken.None);
-                await handler.BodyReady.Task;
-                await cancelled.CancelAsync();
-                (await Should.ThrowAsync<Exception>(async () => await read)).ShouldBeAssignableTo<OperationCanceledException>();
+            var read = Task.Run(
+                async () => await content.Content.ReadAsync(new byte[2].AsMemory(0, 2), cancelled.Token),
+                CancellationToken.None);
+            await handler.BodyReady.Task.WaitAsync(TimeSpan.FromSeconds(30));
+            await cancelled.CancelAsync();
+            (await Should.ThrowAsync<Exception>(async () => await read)).ShouldBeAssignableTo<OperationCanceledException>();
 
-                handler.ReturnedBody.ShouldNotBeNull();
-                handler.ReturnedBody.BodyDisposed.ShouldBeTrue();
-            }
-            finally
-            {
-                handler.ContinueAfterBodyReady.TrySetResult();
-            }
-        }
-        finally
-        {
-            await buckets.DisposeAllAsync();
-        }
+            handler.Body.ShouldNotBeNull();
+            handler.Body.BodyDisposed.ShouldBeTrue();
+        });
     }
 
     [Test]
     public async Task ReadAsync_WhenBodyReadFails_ShouldDisposeTheResponseBody()
     {
-        var buckets = new S3TestBucketCleanup();
-        try
+        await S3TestBucketCleanup.WithAsync(async buckets =>
         {
             var connection = await buckets.CreateAsync();
             using (var seed = new S3BlobStore(connection))
@@ -114,18 +91,13 @@ public class S3RangedBlobStreamTests
             await Should.ThrowAsync<IOException>(() => content.Content.ReadAsync(new byte[1].AsMemory(), CancellationToken.None).AsTask());
             failing.LastBody.ShouldNotBeNull();
             failing.LastBody.BodyDisposed.ShouldBeTrue();
-        }
-        finally
-        {
-            await buckets.DisposeAllAsync();
-        }
+        });
     }
 
     [Test]
     public async Task ReadAsync_AfterSeek_ShouldIssueANewRangedGet()
     {
-        var buckets = new S3TestBucketCleanup();
-        try
+        await S3TestBucketCleanup.WithAsync(async buckets =>
         {
             var connection = await buckets.CreateAsync();
             using (var seed = new S3BlobStore(connection))
@@ -150,11 +122,7 @@ public class S3RangedBlobStreamTests
             recording.RangeHeaders.Count.ShouldBe(2);
             recording.RangeHeaders[0].ShouldBe("bytes=0-");
             recording.RangeHeaders[1].ShouldBe("bytes=5-");
-        }
-        finally
-        {
-            await buckets.DisposeAllAsync();
-        }
+        });
     }
 
     private static async Task<(S3BlobStore store, BlobContent content)> OpenForReadAsync(S3TestBucketCleanup buckets)

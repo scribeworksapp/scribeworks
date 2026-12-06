@@ -36,8 +36,7 @@ internal static class S3TestHttpHandlers
     internal sealed class CancelWhenGetReturnsHandler(HttpMessageHandler inner) : DelegatingHandler(inner)
     {
         public TaskCompletionSource BodyReady { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        public TaskCompletionSource ContinueAfterBodyReady { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        public TrackingBodyStream? ReturnedBody { get; private set; }
+        public TrackingBodyStream? Body { get; private set; }
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
@@ -51,27 +50,9 @@ internal static class S3TestHttpHandlers
             var tracked = new TrackingBodyStream();
             await original.CopyToAsync(tracked, cancellationToken).ConfigureAwait(false);
             tracked.Position = 0;
+            Body = tracked;
             response.Content = new StreamContent(tracked);
-            try
-            {
-                BodyReady.TrySetResult();
-                await using (cancellationToken.Register(
-                    static state => ((TaskCompletionSource)state!).TrySetResult(),
-                    ContinueAfterBodyReady))
-                {
-                    await ContinueAfterBodyReady.Task.ConfigureAwait(false);
-                }
-
-                cancellationToken.ThrowIfCancellationRequested();
-            }
-            catch (OperationCanceledException)
-            {
-                await tracked.DisposeAsync().ConfigureAwait(false);
-                ReturnedBody = tracked;
-                throw;
-            }
-
-            ReturnedBody = tracked;
+            BodyReady.TrySetResult();
             return response;
         }
 

@@ -127,13 +127,16 @@ internal sealed class S3RangedBlobStream : Stream
             {
                 var response = await _client.GetObjectAsync(RangedRequest(), cancellationToken).ConfigureAwait(false);
                 _current = response;
+                cancellationToken.ThrowIfCancellationRequested();
             }
             catch (OperationCanceledException)
             {
+                CloseCurrent();
                 throw;
             }
             catch (Exception exception)
             {
+                CloseCurrent();
                 throw MapGetException(exception);
             }
         }

@@ -20,6 +20,23 @@ public sealed class S3BlobStoreContractTests : BlobStoreContract
         _store = new S3BlobStore(_connection);
     }
 
+    [Test]
+    public void Dispose_WhenScratchRootSupplied_ShouldDeleteOnlyTheStoreSubdirectory()
+    {
+        var root = Path.Combine(Path.GetTempPath(), $"scribe-s3-root-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(root);
+        var sentinel = Path.Combine(root, "sentinel.txt");
+        File.WriteAllText(sentinel, "stay");
+
+        using (var store = new S3BlobStore(_connection, root))
+        {
+            store.Connection.Bucket.ShouldNotBeEmpty();
+        }
+
+        File.Exists(sentinel).ShouldBeTrue();
+        Directory.GetFiles(root).ShouldBe([sentinel]);
+    }
+
     [TearDown]
     public async Task DeleteBucket()
     {

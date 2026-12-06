@@ -16,22 +16,23 @@ public sealed class S3BlobStore : IBlobStore, IDisposable
     private readonly AmazonS3Client _client;
     private readonly bool _ownsClient;
 
-    public S3BlobStore(S3BlobConnection connection, string? uploadScratchDirectory = null)
-        : this(connection, CreateClient(connection), ownsClient: true, uploadScratchDirectory)
+    public S3BlobStore(S3BlobConnection connection, string? uploadScratchRoot = null)
+        : this(connection, CreateClient(connection), ownsClient: true, uploadScratchRoot)
     {
     }
 
-    public S3BlobStore(S3BlobConnection connection, AmazonS3Client client, string? uploadScratchDirectory = null)
-        : this(connection, client, ownsClient: false, uploadScratchDirectory)
+    public S3BlobStore(S3BlobConnection connection, AmazonS3Client client, string? uploadScratchRoot = null)
+        : this(connection, client, ownsClient: false, uploadScratchRoot)
     {
     }
 
-    private S3BlobStore(S3BlobConnection connection, AmazonS3Client client, bool ownsClient, string? uploadScratchDirectory)
+    private S3BlobStore(S3BlobConnection connection, AmazonS3Client client, bool ownsClient, string? uploadScratchRoot)
     {
         Connection = connection;
         _client = client;
         _ownsClient = ownsClient;
-        _uploadScratch = uploadScratchDirectory ?? Path.Combine(Path.GetTempPath(), $"scribe-s3-{Guid.NewGuid():N}");
+        var root = uploadScratchRoot ?? Path.GetTempPath();
+        _uploadScratch = Path.Combine(root, $"scribe-s3-{Guid.NewGuid():N}");
         Directory.CreateDirectory(_uploadScratch);
     }
 

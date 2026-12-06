@@ -48,6 +48,10 @@ public class S3BlobConnectionTests
     [TestCase("bucket=b;region=r;anonymous=maybe", "anonymous that is not true or false")]
     [TestCase("bucket=b;region=r;anonymous=true;accessKey=ak;secretKey=sk", "together with accessKey")]
     [TestCase("bucket=b;serviceUrl=http://user:pass@rustfs:9000", "must not include credentials")]
+    [TestCase("bucket=\" \";region=r", "bucket that is empty")]
+    [TestCase("bucket=\"\";region=r", "bucket that is empty")]
+    [TestCase("bucket=b;region=r;secretKey=\" \"", "secretKey that is empty")]
+    [TestCase("bucket=b;region=r;serviceUrl=\"\"", "serviceUrl that is empty")]
     public void Parse_WhenUnusable_ShouldNameTheProblem(string text, string expected)
     {
         var failure = Should.Throw<FormatException>(() => S3BlobConnection.Parse(text));
