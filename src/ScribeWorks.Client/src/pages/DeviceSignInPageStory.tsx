@@ -11,15 +11,20 @@ const MINT_ERROR = 'That sign-in request has expired.';
 export function DeviceSignInPageStory({
   mintFails = false,
   signOutFails = false,
+  proxy = false,
 }: {
   mintFails?: boolean;
   signOutFails?: boolean;
+  proxy?: boolean;
 }) {
   useState(() => {
     const calls: string[] = [];
     (window as unknown as { calls: string[] }).calls = calls;
     stubContract({
       'GET /api/me': 'identity/me.json',
+      'GET /api/auth/options': proxy
+        ? 'identity/auth-options-proxy.json'
+        : 'identity/auth-options.json',
       'POST /api/auth/sign-out': { status: 204 },
       'POST /api/auth/device-sessions/codes': 'device-sign-in/code-response.json',
     });

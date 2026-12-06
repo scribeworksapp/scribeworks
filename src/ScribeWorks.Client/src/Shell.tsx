@@ -1,6 +1,7 @@
 import { NavLink, Outlet } from 'react-router-dom';
 import lockupDark from './assets/lockup-dark.svg';
 import lockupLight from './assets/lockup-light.svg';
+import { useAuthOptions } from './AuthOptionsContext';
 import { PersonMenu } from './PersonMenu';
 import { WebhookNotices } from './WebhookNotices';
 
@@ -11,6 +12,8 @@ const navClass = ({ isActive }: { isActive: boolean }) =>
 
 // The layout every signed-in page renders inside: the top bar, then the routed page.
 export function Shell() {
+  const options = useAuthOptions();
+  const proxyName = options?.mode === 'proxy' ? options.proxy?.name : null;
   return (
     <>
       <header className="sticky top-0 z-10 border-b border-edge bg-panel">
@@ -27,6 +30,11 @@ export function Shell() {
               Settings
             </NavLink>
           </nav>
+          {proxyName && (
+            <span data-testid="proxy-label" className="text-xs font-semibold text-ink-muted">
+              {proxyName}
+            </span>
+          )}
           <PersonMenu />
         </div>
       </header>

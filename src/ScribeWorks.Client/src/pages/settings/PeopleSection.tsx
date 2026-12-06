@@ -3,6 +3,7 @@ import { approvePerson, listPeople, rejectPerson, setPersonRole } from '../../ap
 import type { People, PersonRole } from '../../api/peopleTypes';
 import { SearchIcon } from '../../components/icons';
 import { useLiveEvent, useReReadOnLive } from '../../realtime/hooks';
+import { useAuthOptions } from '../../AuthOptionsContext';
 import { useMe } from '../../SignInGate';
 import { InviteRowActions } from './people/InviteRowActions';
 import { InviteDialog } from './people/InviteDialog';
@@ -27,6 +28,8 @@ type Props = { onPendingChange?: (pending: number) => void };
 
 export function PeopleSection({ onPendingChange }: Props) {
   const me = useMe();
+  const options = useAuthOptions();
+  const inProxyMode = options?.mode === 'proxy';
   const [view, setView] = useState<People | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [filter, setFilter] = useState<PeopleFilter>('all');
@@ -129,15 +132,17 @@ export function PeopleSection({ onPendingChange }: Props) {
             </button>
           ))}
         </div>
-        <button
-          type="button"
-          className="btn-signal ml-auto"
-          aria-haspopup="dialog"
-          aria-expanded={inviting}
-          onClick={() => setInviting(true)}
-        >
-          + Invite people
-        </button>
+        {!inProxyMode && (
+          <button
+            type="button"
+            className="btn-signal ml-auto"
+            aria-haspopup="dialog"
+            aria-expanded={inviting}
+            onClick={() => setInviting(true)}
+          >
+            + Invite people
+          </button>
+        )}
       </div>
       <div className="overflow-x-auto rounded-panel border border-edge">
         <table className="w-full border-collapse text-meta">
