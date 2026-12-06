@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using ScribeWorks.WebApi.Data;
 using ScribeWorks.WebApi.Features.Accounts.Invites;
 using ScribeWorks.WebApi.Features.Accounts.SignUp;
+using ScribeWorks.WebApi.Features.Agents.Connections;
 using ScribeWorks.WebApi.Infrastructure;
 using ScribeWorks.WebApi.Infrastructure.Identity;
 
@@ -26,7 +27,7 @@ public interface IPeopleAdmin
 }
 
 [RegisterPerRequest(For = typeof(IPeopleAdmin))]
-public class PeopleAdmin(AppDbContext db, IUserAccounts accounts, SignUpSettings signUp, ICurrentUser currentUser, TimeProvider clock) : IPeopleAdmin
+public class PeopleAdmin(AppDbContext db, IUserAccounts accounts, SignUpSettings signUp, ICurrentUser currentUser, IAgentConnections agentConnections, TimeProvider clock) : IPeopleAdmin
 {
     public async Task<PeopleView> ListAsync()
     {
@@ -57,7 +58,8 @@ public class PeopleAdmin(AppDbContext db, IUserAccounts accounts, SignUpSettings
 
     public Task ApproveAsync(Guid id) => accounts.ApproveAsync(id);
 
-    // Yourself first (cannot_reject_yourself, in IUserAccounts), then the last approved admin.
+    // Yourself first (cannot_reject_yourself, in IUserAccounts), then the last approved admin. A rejected person's agents are
+    // revoked too (S14).
     public async Task RejectAsync(Guid id)
     {
         if (id != currentUser.Id)
@@ -65,6 +67,7 @@ public class PeopleAdmin(AppDbContext db, IUserAccounts accounts, SignUpSettings
             await GuardLastAdminAsync(id);
         }
         await accounts.RejectAsync(id);
+        await agentConnections.RevokeAllForUserAsync(id);
     }
 
     public async Task SetRoleAsync(Guid id, string? role)

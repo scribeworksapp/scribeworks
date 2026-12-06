@@ -30,6 +30,8 @@ const glyphs = {
   folder: 'folder-outline',
   cloud: 'cloud-outline',
   webhook: 'webhook',
+  agent: 'robot-outline',
+  external: 'open-in-new',
 } as const satisfies Record<string, ComponentProps<typeof MaterialCommunityIcons>['name']>;
 
 export type IconName = keyof typeof glyphs;

@@ -121,6 +121,11 @@ test.describe('design parity: W2 with an active transcript row', () => {
       const row = page.getByRole('button', { name: /Assume shared, three instances/ });
       await row.click();
       await expect(row.locator('xpath=ancestor::li')).toHaveAttribute('aria-current', 'true');
+      // The click centres the row (TranscriptView scrollIntoView), and where the window ends up depends on layout at that
+      // moment; the sticky header is drawn at that offset in a full-page shot. Back to the top so the shot is the same
+      // every run.
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
       await expect(page).toHaveScreenshot(`w2-recording-active-row-${scheme}.png`, {
         fullPage: true,
       });

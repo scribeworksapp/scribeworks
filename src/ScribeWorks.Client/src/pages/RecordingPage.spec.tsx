@@ -18,8 +18,8 @@ const id = golden.id;
 const route = { hooksConfig: { route: `/recordings/${id}` } };
 
 // A valid, silent WAV (10 s, 8 kHz, 8-bit mono), so the player's <audio> loads instead of erroring.
-function silentWav(): Buffer {
-  const data = Buffer.alloc(80_000, 128);
+function silentWav(seconds = 10): Buffer {
+  const data = Buffer.alloc(seconds * 8000, 128);
   const header = Buffer.alloc(44);
   header.write('RIFF', 0);
   header.writeUInt32LE(36 + data.length, 4);
@@ -38,8 +38,8 @@ function silentWav(): Buffer {
 
 // The audio URL is answered at the test boundary, so no spec depends on an unrouted URL. A spec that wants the audio
 // to fail routes it again.
-test.beforeEach(async ({ page }) => {
-  const wav = silentWav();
+async function routeAudio(page: Page, seconds = 10) {
+  const wav = silentWav(seconds);
   await page.route(`**/api/recordings/${id}/audio**`, (r) => {
     // A browser can only seek a source that answers byte ranges.
     const range = /bytes=(\d+)-(\d*)/.exec(r.request().headers()['range'] ?? '');
@@ -56,7 +56,9 @@ test.beforeEach(async ({ page }) => {
       },
     });
   });
-});
+}
+
+test.beforeEach(async ({ page }) => routeAudio(page));
 
 for (const scheme of ['light', 'dark'] as const) {
   test(`recording: transcript from golden (${scheme})`, async ({ mount, page }) => {
@@ -528,3 +530,163 @@ test('recording: transcript shows the server time label', async ({ mount, page }
 
   await expect(component.getByText('07:07:07')).toBeVisible();
 });
+
+// W10: a link from an agent (?t=<seconds>) opens the page at that moment without playing.
+const linked = (t: string) => ({ hooksConfig: { route: `/recordings/${id}?t=${t}` } });
+const audioState = (component: { locator: (s: string) => import('playwright').Locator }) =>
+  component
+    .locator('audio')
+    .evaluate((a: HTMLAudioElement) => ({ paused: a.paused, time: a.currentTime }));
+
+test('recording: opens at the linked second without playing', async ({ mount, page }) => {
+  await page.route(`**/api/recordings/${id}`, (r) => r.fulfill({ json: golden }));
+  const component = await mount(<RecordingPageStory />, linked('9'));
+
+  await expect.poll(async () => (await audioState(component)).time).toBeCloseTo(9, 1);
+  expect((await audioState(component)).paused).toBe(true);
+});
+
+test('recording: highlights and scrolls to the linked line', async ({ mount, page }) => {
+  const long = {
+    ...golden,
+    durationMs: 800_000,
+    segments: Array.from({ length: 80 }, (_, i) => ({
+      ...golden.segments[0],
+      index: i,
+      startMs: i * 10_000,
+      endMs: i * 10_000 + 9_000,
+      timeLabel: `00:${String(Math.floor(i / 6)).padStart(2, '0')}:${String((i % 6) * 10).padStart(2, '0')}`,
+      text: `Line number ${i}`,
+    })),
+  };
+  await page.route(`**/api/recordings/${id}`, (r) => r.fulfill({ json: long }));
+  await routeAudio(page, 800);
+  const component = await mount(<RecordingPageStory />, linked('605'));
+
+  const line = component.locator('li', { hasText: 'Line number 60' });
+  await expect(line).toHaveAttribute('aria-current', 'true');
+  await expect(line).toBeInViewport();
+});
+
+test('recording: keeps the linked line in view when the layout shifts after mount', async ({
+  mount,
+  page,
+}) => {
+  const long = {
+    ...golden,
+    durationMs: 800_000,
+    segments: Array.from({ length: 80 }, (_, i) => ({
+      ...golden.segments[0],
+      index: i,
+      startMs: i * 10_000,
+      endMs: i * 10_000 + 9_000,
+      timeLabel: `00:${String(Math.floor(i / 6)).padStart(2, '0')}:${String((i % 6) * 10).padStart(2, '0')}`,
+      text: `Line number ${i}`,
+    })),
+  };
+  await page.route(`**/api/recordings/${id}`, (r) => r.fulfill({ json: long }));
+  await routeAudio(page, 800);
+  const component = await mount(<RecordingPageStory />, linked('605'));
+  const line = component.locator('li', { hasText: 'Line number 60' });
+  await expect(line).toBeInViewport();
+
+  await page.evaluate(() => (window as unknown as { shiftLayout: () => void }).shiftLayout());
+  await expect(page.getByTestId('late-content')).toHaveCount(1);
+  await expect(line).toBeInViewport();
+
+  // Once the person scrolls, a later shift no longer pulls them back.
+  await page.mouse.wheel(0, -300);
+  await page.evaluate(() => (window as unknown as { shiftLayout: () => void }).shiftLayout());
+  await expect(page.getByTestId('late-content')).toHaveCount(2);
+  await expect(line).not.toBeInViewport();
+});
+
+test('recording: shows the note until play', async ({ mount, page }) => {
+  await page.route(`**/api/recordings/${id}`, (r) => r.fulfill({ json: golden }));
+  const component = await mount(<RecordingPageStory />, linked('9'));
+  const note = component.getByText(
+    'Opened at 00:00:09 from a link. Press play to listen from here.',
+  );
+
+  await expect(note).toBeVisible();
+  await component.getByRole('button', { name: 'Play', exact: true }).click();
+  await expect(note).toHaveCount(0);
+  await expect(component.getByText('Click a line to play from there')).toBeVisible();
+});
+
+test('recording: a recording with no audio has no press-play note', async ({ mount, page }) => {
+  await page.route(`**/api/recordings/${id}`, (r) =>
+    r.fulfill({ json: { ...golden, audioUrl: null, audioLabel: null } }),
+  );
+  const component = await mount(<RecordingPageStory />, linked('9'));
+
+  await expect(component.getByText('Audio kept on the phone').first()).toBeVisible();
+  await expect(component.getByText(/Press play/)).toHaveCount(0);
+  await expect(component.getByText('Click a line to play from there')).toBeVisible();
+  // The line is still highlighted: only the note about the player is left out.
+  await expect(component.locator('li[aria-current="true"]')).toHaveCount(1);
+});
+
+test('recording: a new ?t= on the mounted page re-applies the link', async ({ mount, page }) => {
+  await page.route(`**/api/recordings/${id}`, (r) => r.fulfill({ json: golden }));
+  const component = await mount(<RecordingPageStory />, linked('9'));
+  await expect.poll(async () => (await audioState(component)).time).toBeCloseTo(9, 1);
+  await component.getByRole('button', { name: 'Play', exact: true }).click();
+  await expect(component.getByText(/Opened at/)).toHaveCount(0);
+  await component.locator('audio').evaluate((a: HTMLAudioElement) => a.pause());
+
+  await page.evaluate(
+    (to) => (window as unknown as { goTo: (to: string) => void }).goTo(to),
+    `/recordings/${id}?t=5`,
+  );
+
+  await expect(component.getByText('Opened at 00:00:05 from a link.')).toBeVisible();
+  await expect.poll(async () => (await audioState(component)).time).toBeCloseTo(5, 1);
+  expect((await audioState(component)).paused).toBe(true);
+});
+
+for (const bad of ['abc', '-5']) {
+  test(`recording: ignores a bad t (${bad})`, async ({ mount, page }) => {
+    await page.route(`**/api/recordings/${id}`, (r) => r.fulfill({ json: golden }));
+    const component = await mount(<RecordingPageStory />, linked(bad));
+
+    await expect(component.getByText(golden.segments[0].text)).toBeVisible();
+    await expect(component.locator('audio')).toHaveCount(1);
+    await expect(component.getByText(/Opened at/)).toHaveCount(0);
+    await expect(component.locator('li[aria-current="true"]')).toHaveCount(0);
+    expect((await audioState(component)).time).toBe(0);
+  });
+}
+
+test('recording: clamps t past the end', async ({ mount, page }) => {
+  const short = { ...golden, durationMs: 10_000 };
+  await page.route(`**/api/recordings/${id}`, (r) => r.fulfill({ json: short }));
+  const component = await mount(<RecordingPageStory />, linked('99999'));
+
+  await expect(component.getByText('Opened at 00:00:10 from a link.')).toBeVisible();
+  await expect.poll(async () => (await audioState(component)).time).toBeCloseTo(10, 0);
+  expect((await audioState(component)).paused).toBe(true);
+});
+
+test('recording: a click on a line still plays from it', async ({ mount, page }) => {
+  await page.route(`**/api/recordings/${id}`, (r) => r.fulfill({ json: golden }));
+  const component = await mount(<RecordingPageStory />, linked('9'));
+  await expect.poll(async () => (await audioState(component)).time).toBeCloseTo(9, 1);
+
+  await component.getByText(golden.segments[1].text).click();
+
+  await expect.poll(async () => (await audioState(component)).paused).toBe(false);
+  await expect(component.getByText(/Opened at/)).toHaveCount(0);
+});
+
+for (const scheme of ['light', 'dark'] as const) {
+  test(`recording: opened from a link (${scheme})`, async ({ mount, page }) => {
+    await page.emulateMedia({ colorScheme: scheme });
+    await page.route(`**/api/recordings/${id}`, (r) => r.fulfill({ json: golden }));
+    const component = await mount(<RecordingPageStory />, linked('9'));
+
+    await expect(component.getByText(/Opened at 00:00:09/)).toBeVisible();
+    await expect.poll(async () => (await audioState(component)).time).toBeCloseTo(9, 1);
+    await expect(component).toHaveScreenshot(`recording-linked-${scheme}.png`);
+  });
+}

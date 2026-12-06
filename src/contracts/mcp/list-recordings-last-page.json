@@ -1,0 +1,17 @@
+{
+  "recordings": [
+    {
+      "id": "3f2b8c1e-5a47-4d0e-9b36-7c1d2e4f5a60",
+      "title": "Weekly team sync",
+      "recordedAt": "2026-12-05T13:30:00+07:00",
+      "recordedLabel": "Fri 5 Dec, 13:30",
+      "durationMs": 7200000,
+      "durationLabel": "2 h",
+      "source": "file",
+      "words": 18420,
+      "url": "https://scribe.example.com/recordings/3f2b8c1e-5a47-4d0e-9b36-7c1d2e4f5a60"
+    }
+  ],
+  "nextCursor": null,
+  "hint": null
+}

@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { Outlet, useNavigate, useRoutes, type RouteObject } from 'react-router-dom';
 import { setOnUnauthorized } from './api/client';
+import { ConsentPage } from './pages/consent/ConsentPage';
 import { DeliveryPage } from './pages/DeliveryPage';
 import { DeviceSignInPage } from './pages/DeviceSignInPage';
 import { InvitePage } from './pages/InvitePage';
@@ -8,6 +9,7 @@ import { PendingPage } from './pages/PendingPage';
 import { RecordingPage } from './pages/RecordingPage';
 import { RecordingsPage } from './pages/RecordingsPage';
 import { SettingsPage } from './pages/SettingsPage';
+import { ActivityPage } from './pages/settings/agents/ActivityPage';
 import { TemplateEditorPage } from './pages/settings/summaries/TemplateEditorPage';
 import { SignInPage } from './pages/SignInPage';
 import { VerifySignaturePage } from './pages/VerifySignaturePage';
@@ -19,6 +21,8 @@ const routes: RouteObject[] = [
   { path: '/sign-in', element: <SignInPage /> },
   { path: '/invite/:token', element: <InvitePage /> },
   { path: '/pending', element: <PendingPage /> },
+  // Outside the sign-in gate: the page answers a signed-out visitor itself (S9).
+  { path: '/oauth/consent', element: <ConsentPage /> },
   {
     element: (
       <RequireSignIn allowPending>
@@ -37,6 +41,7 @@ const routes: RouteObject[] = [
       { index: true, element: <RecordingsPage /> },
       { path: '/recordings/:id', element: <RecordingPage /> },
       { path: '/settings/:section?', element: <SettingsPage /> },
+      { path: '/settings/agents/activity', element: <ActivityPage /> },
       { path: '/settings/summary-templates/:id', element: <TemplateEditorPage /> },
       { path: '/settings/webhooks/new', element: <WebhookPage /> },
       { path: '/settings/webhooks/verify', element: <VerifySignaturePage /> },

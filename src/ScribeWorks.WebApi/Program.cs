@@ -13,6 +13,7 @@ using ScribeWorks.WebApi.Features.Live.Scale;
 using ScribeWorks.WebApi.Features.Webhooks.Delivery;
 using ScribeWorks.WebApi.Infrastructure.Identity;
 using ScribeWorks.WebApi.Infrastructure.Identity.Proxy;
+using ScribeWorks.WebApi.Infrastructure.Mcp;
 using Serilog;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -46,6 +47,7 @@ builder.Services.AddDbContext<AppDbContext>((provider, options) =>
     options.UseSqlite($"Data Source={dbPath}");
 });
 builder.Services.AddScribeWorksAuth();
+builder.Services.AddScribeWorksMcp();
 builder.Services.AddScribeWorksLlm();
 builder.Services.AddWebhookHttpClients();
 builder.Services.AddProxyHttpClients();
@@ -101,6 +103,7 @@ var version = ApiMarker.Assembly
     .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "unknown";
 app.MapGet("/health", () => Results.Ok(new { status = "ok", version })).AllowAnonymous();
 app.MapControllers();
+app.MapScribeWorksMcp();
 // Live updates: WebSockets, then Server-Sent Events, then long polling for networks that block the first. A connection
 // closes when its cookie or bearer expires.
 app.MapHub<LiveHub>(LiveHub.PATH, options =>

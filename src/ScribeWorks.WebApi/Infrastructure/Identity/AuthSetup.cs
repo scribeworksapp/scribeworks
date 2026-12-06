@@ -14,7 +14,7 @@ namespace ScribeWorks.WebApi.Infrastructure.Identity;
 // cookie session; a phone sends a device bearer; the default scheme is a selector that sends a request presenting a device
 // bearer (an Authorization bearer header, or the access_token query on /hubs only; see DeviceBearer) to the device scheme,
 // a request outside the pass-through paths to the proxy scheme when proxy sign-in is on, and every other one to the cookie
-// (SchemeSelector), so every policy treats a phone exactly as the same person's cookie. Every endpoint needs an approved person unless it is marked AllowAnonymous or
+// (SchemeSelector; a request to /mcp goes to the agent bearer scheme before any of that), so every policy treats a phone exactly as the same person's cookie. Every endpoint needs an approved person unless it is marked AllowAnonymous or
 // names another policy: SignedIn admits a pending person too, and Admin only an admin.
 public static class AuthSetup
 {

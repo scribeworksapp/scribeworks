@@ -4,15 +4,25 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using ScribeWorks.WebApi.Infrastructure.Identity;
 using ScribeWorks.WebApi.Infrastructure.Identity.Proxy;
+using ScribeWorks.WebApi.Infrastructure.Mcp;
 
 namespace ScribeWorks.WebApi.Tests.Identity.Proxy;
 
-// C5, in order: app request, device bearer, proxy on and not pass-through, else the cookie. (SCR-7's /mcp rule, rule 0, is
-// not here: SCR-7 has not merged.)
+// C5, in order: /mcp (SCR-7's rule 0), app request, device bearer, proxy on and not pass-through, else the cookie.
 [TestFixture]
 public class SchemeSelectorTests
 {
     private const string COOKIE = CookieAuthenticationDefaults.AuthenticationScheme;
+
+    [TestCase("/mcp")]
+    [TestCase("/MCP/tools")]
+    public void Select_WhenMcpPath_ShouldBeAgentBearerEvenWithProxyOnAndADeviceBearer(string path)
+    {
+        var context = ContextFor(path, proxyOn: true);
+        context.Request.Headers.Authorization = "Bearer secret";
+
+        SchemeSelector.Select(context).ShouldBe(AgentPolicy.SCHEME);
+    }
 
     [Test]
     public void Select_WhenAppRequest_ShouldBeDeviceBearer()

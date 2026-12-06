@@ -1,0 +1,10 @@
+{
+  "state": "signIn",
+  "clientName": "Claude",
+  "clientSite": "claude.ai",
+  "returnsTo": "claude.ai",
+  "renameRequested": true,
+  "signInUrl": "/api/auth/google?returnTo=%2Foauth%2Fconsent%3Frequest%3D9f2c4a7e",
+  "signedInAs": null,
+  "deniedUrl": null
+}
