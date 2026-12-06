@@ -1,0 +1,7 @@
+Try these, and send feedback from TestFlight if anything is off:
+- Sign in: type your server's address under "Your server" and tap Sign in.
+- Tap Record, speak for a few seconds, stop. Wait for the model download on the first one.
+- Share an audio file into ScribeWorks from Files or Voice Memos and check it appears in the list.
+- Read the transcript in the app, then open it in the web app.
+- Name a speaker and check the name shows on the web.
+- Sign out.

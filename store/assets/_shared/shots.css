@@ -1,0 +1,7 @@
+/* One marketing screenshot: the night surface, a headline, and a phone near the bottom edge.
+   The set's asset.html sets --w, --h, --phone-w and --phone-top. */
+.shot { container-type: inline-size; position: relative; width: var(--w); height: var(--h); overflow: hidden; background: var(--night-surface); margin: 0 0 40px; color: var(--night-ink); }
+.shot .head { position: absolute; top: 6.2%; left: 7%; right: 7%; text-align: center; }
+.shot h2 { font-family: var(--font); font-weight: 800; font-size: 7.4cqw; line-height: 1.1; letter-spacing: -0.015em; text-wrap: balance; }
+.shot .head p { color: var(--night-dim); opacity: 0.86; font-size: 3.7cqw; line-height: 1.35; margin-top: 2.2cqw; text-wrap: balance; }
+.shot .phone-box { position: absolute; left: calc((100% - var(--phone-w)) / 2); top: var(--phone-top); width: var(--phone-w); }

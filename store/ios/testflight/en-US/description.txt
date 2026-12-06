@@ -1,0 +1,5 @@
+Thanks for testing ScribeWorks. It records audio on your phone, transcribes it there, and keeps the recording and transcript on your own ScribeWorks server.
+
+Record with the phone's mic, or share an audio file into the app. The first recording downloads the speech-to-text model (about 375 MB), so give it a minute before the transcript appears. Then open your server's web app to read and search it.
+
+Tell us what broke, what confused you and what you expected instead: take a screenshot in TestFlight, or use Send Beta Feedback.
