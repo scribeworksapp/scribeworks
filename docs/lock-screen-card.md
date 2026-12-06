@@ -36,7 +36,7 @@ The design is on screens A1, I1 and P10 of `design/scr-560-lock-screen/`, shared
 
 ### Privacy
 
-No lock-screen surface ever shows a title, a person's name or transcript text. The notification, the Live Activity and the Dynamic Island say only "Recording", "Paused" or "Saved", the time and the bookmark count. On Android the notification is public, so the buttons stay even when the person hides lock-screen content.
+No lock-screen surface ever shows a title, a person's name or transcript text. While recording, the notification, the Live Activity and the Dynamic Island say only "Recording", "Paused" or "Saved", the time and the bookmark count. The card after Stop (Transcribing, Uploading, Synced, the waiting text and its buttons) is in `docs/locked-sync.md` and never shows a title either. On Android the notification is public, so the buttons stay even when the person hides lock-screen content.
 
 ### Permission and the banner
 
@@ -85,7 +85,7 @@ Run the Android part on the S25 Ultra and the iOS part on a TestFlight build on 
 3. Tap Pause on the card. Expected: "Paused" with the time frozen. Wait 10 seconds and check it stayed put.
 4. Tap Resume. Expected: the time ticks on from the frozen value.
 5. Tap Bookmark twice. Expected: the count on the card goes up each time, and the phone stays locked. If a button asks you to unlock first, say so.
-6. Tap Stop on the locked card. Expected: the recording's Live Activity ends. What shows next depends on the iOS version and is checked in `docs/locked-sync.md`.
+6. Tap Stop on the locked card. Expected on iOS 26 and later: the Live Activity ends at once and the system's progress card takes over (checked in `docs/locked-sync.md`). Expected on iOS 17 to 25: the Live Activity stays and shows "Saved · syncs when you open ScribeWorks" for 15 minutes (D10).
 7. Unlock and open ScribeWorks. Expected: the recording is in the list once, with the real length (not 0:00).
 8. Record again and tap Stop in the app. Expected: the same result as step 7.
 9. Turn Live Activities off for ScribeWorks in Settings, then open the Record screen. Expected: a banner with Turn on. Start recording anyway. Expected: recording works. Turn Live Activities back on.
