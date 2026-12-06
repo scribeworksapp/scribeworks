@@ -2,10 +2,25 @@
   {
     "v": 1,
     "phase": "recording",
+    "recordingId": "6f1c2a52-8a4b-4d0e-9a51-2f3c7e9b1d10",
     "elapsedMs": 754000,
     "sentAtMs": 1765027800000,
     "bookmarkCount": 2
   },
-  { "v": 1, "phase": "paused", "elapsedMs": 112000, "sentAtMs": 1765027860000, "bookmarkCount": 0 },
-  { "v": 1, "phase": "idle", "elapsedMs": 0, "sentAtMs": 1765027920000, "bookmarkCount": 0 }
+  {
+    "v": 1,
+    "phase": "paused",
+    "recordingId": "6f1c2a52-8a4b-4d0e-9a51-2f3c7e9b1d10",
+    "elapsedMs": 112000,
+    "sentAtMs": 1765027860000,
+    "bookmarkCount": 0
+  },
+  {
+    "v": 1,
+    "phase": "idle",
+    "recordingId": "",
+    "elapsedMs": 0,
+    "sentAtMs": 1765027920000,
+    "bookmarkCount": 0
+  }
 ]
