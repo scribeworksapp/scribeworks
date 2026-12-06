@@ -30,18 +30,12 @@ data class NotificationSpec(
   val actionLabel: String?,
   /** 0 keeps the card until it is swiped. */
   val timeoutAfterMs: Long,
-  /** The lock-screen version while the phone is locked and private notifications are hidden. */
-  val publicTitle: String,
-  val publicText: String,
 )
 
 object CardMapping {
-  const val PUBLIC_TITLE = "ScribeWorks"
-  const val PUBLIC_TEXT = "Syncing recordings"
-
   /**
-   * The window's live card: the stage in the title, the percent beside it when the bar is determinate (unless the card's
-   * own text already says it), the bar itself, ongoing as JS asked.
+   * The window's live card: JS's title and text exactly as given (the percent is in JS's title), the determinate bar from
+   * `progress`, ongoing as JS asked. Kotlin reads none of the words.
    */
   fun live(card: CardView): NotificationSpec = spec(card, ongoing = card.ongoing, timeoutAfterMs = 0)
 
@@ -50,17 +44,14 @@ object CardMapping {
 
   private fun spec(card: CardView, ongoing: Boolean, timeoutAfterMs: Long): NotificationSpec {
     val percent = card.progress?.let { Math.round(it.coerceIn(0.0, 1.0) * 100).toInt() }
-    val title = if (percent != null && !card.text.contains("%")) "${card.title} $percent%" else card.title
     return NotificationSpec(
-      title = title,
+      title = card.title,
       text = card.text,
       progressPercent = percent,
       ongoing = ongoing,
       actionId = card.actionId,
       actionLabel = card.actionLabel,
       timeoutAfterMs = timeoutAfterMs,
-      publicTitle = PUBLIC_TITLE,
-      publicText = PUBLIC_TEXT,
     )
   }
 }

@@ -15,14 +15,17 @@ import android.os.Build
 object CardNotifier {
   private const val REQUEST_ACTION = 11
 
-  /** The card for [spec]: private on the lock screen with the generic public version, silent, no full-screen intent. */
+  /** The card for [spec]: public on the lock screen like SCR-556's (JS's words are generic, D3), silent, no full-screen intent. */
   fun build(context: Context, spec: NotificationSpec): Notification {
     LockCard.ensureChannel(context)
-    val builder = base(context, spec.title, spec.text, Notification.VISIBILITY_PRIVATE)
+    val builder = Notification.Builder(context, LockCard.CHANNEL_ID)
+      .setSmallIcon(android.R.drawable.ic_btn_speak_now)
+      .setContentTitle(spec.title)
+      .setContentText(spec.text)
+      .setVisibility(Notification.VISIBILITY_PUBLIC)
       .setOngoing(spec.ongoing)
       .setOnlyAlertOnce(true)
       .setAutoCancel(false)
-      .setPublicVersion(base(context, spec.publicTitle, spec.publicText, Notification.VISIBILITY_PUBLIC).setOngoing(spec.ongoing).build())
     spec.progressPercent?.let { builder.setProgress(100, it, false) }
     if (spec.timeoutAfterMs > 0) builder.setTimeoutAfter(spec.timeoutAfterMs)
     val id = spec.actionId
@@ -44,13 +47,6 @@ object CardNotifier {
   private fun notify(context: Context, spec: NotificationSpec) {
     context.getSystemService(NotificationManager::class.java).notify(LockCard.NOTIFICATION_ID, build(context, spec))
   }
-
-  private fun base(context: Context, title: String, text: String, visibility: Int): Notification.Builder =
-    Notification.Builder(context, LockCard.CHANNEL_ID)
-      .setSmallIcon(android.R.drawable.ic_btn_speak_now)
-      .setContentTitle(title)
-      .setContentText(text)
-      .setVisibility(visibility)
 
   private fun action(context: Context, id: String, label: String): Notification.Action {
     val intent = Intent(context, CardActionReceiver::class.java).putExtra(CardActionReceiver.EXTRA_ID, id)

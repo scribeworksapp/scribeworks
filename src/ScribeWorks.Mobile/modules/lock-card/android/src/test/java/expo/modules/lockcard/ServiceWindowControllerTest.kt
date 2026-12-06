@@ -19,7 +19,7 @@ private class FakeService(private val calls: MutableList<String>) : HeldWindow {
 }
 
 private class FakeCards(private val calls: MutableList<String>) : CardSink {
-  override fun update(card: CardView) { calls += "update:${card.text}" }
+  override fun update(card: CardView) { calls += "update:${card.text}:${if (card.ongoing) "ongoing" else "swipeable"}" }
   override fun post(card: CardView, lingerMs: Long) { calls += "post:${card.title}:$lingerMs" }
   override fun cancel() { calls += "cancel" }
 }
@@ -55,7 +55,7 @@ class ServiceWindowControllerTest {
 
   private fun states() = events.map { "${it["state"]}:${it["kind"]}${it["reason"]?.let { r -> ":$r" } ?: ""}" }
 
-  @Test
+  @Test(timeout = 10_000)
   fun ServiceWindow_BeginRefusedResolvesFalse() {
     var refuse = true
     lateinit var c: ServiceWindowController
@@ -71,7 +71,7 @@ class ServiceWindowControllerTest {
     assertEquals(listOf("open:service"), states())
   }
 
-  @Test
+  @Test(timeout = 10_000)
   fun `begin settles only after the service reports the window open`() {
     val started = CountDownLatch(1)
     val c = controller(timeoutMs = 5_000, starter = { started.countDown() })
@@ -87,7 +87,7 @@ class ServiceWindowControllerTest {
     assertEquals(listOf("open:service"), states())
   }
 
-  @Test
+  @Test(timeout = 10_000)
   fun `a service that never answers resolves false and a late start is refused`() {
     val c = controller(timeoutMs = 30)
     assertFalse(c.begin(card))
@@ -97,7 +97,7 @@ class ServiceWindowControllerTest {
     assertFalse(Windows.isOpen)
   }
 
-  @Test
+  @Test(timeout = 10_000)
   fun `startForeground failing in the service fails the waiting begin`() {
     val holder = AtomicReference<ServiceWindowController>()
     val c = ServiceWindowController(
@@ -117,7 +117,7 @@ class ServiceWindowControllerTest {
     assertFalse(Windows.isOpen)
   }
 
-  @Test
+  @Test(timeout = 10_000)
   fun `a duplicate CONTINUE_AFTER_STOP opens no second window and starts no second task`() {
     val c = controller()
     assertEquals(Admission.Open(CardView.SAVING), c.startService(StartKind.CONTINUE))
@@ -126,7 +126,7 @@ class ServiceWindowControllerTest {
     assertEquals(listOf("open:service"), states())
   }
 
-  @Test
+  @Test(timeout = 10_000)
   fun `a CONTINUE_AFTER_STOP while a worker window is open is refused`() {
     Windows.openWorker()
     val c = controller()
@@ -134,7 +134,7 @@ class ServiceWindowControllerTest {
     assertEquals(Windows.Kind.WORKER, Windows.openKind)
   }
 
-  @Test
+  @Test(timeout = 10_000)
   fun LockedSyncService_ContinueAfterStopShowsSaving() {
     val c = controller()
     val admission = c.startService(StartKind.CONTINUE)
@@ -142,15 +142,15 @@ class ServiceWindowControllerTest {
     assertEquals("Saving…", CardView.SAVING.text)
     // The first update replaces it.
     c.update(card)
-    assertEquals(listOf("update:1 of 2"), calls)
+    assertEquals(listOf("update:1 of 2:ongoing"), calls)
   }
 
-  @Test
+  @Test(timeout = 10_000)
   fun `an unknown intent is refused`() {
     assertEquals(Admission.Refuse("unknown start"), controller().admit(StartKind.fromAction(null)))
   }
 
-  @Test
+  @Test(timeout = 10_000)
   fun ServiceWindow_EndWithCardDetachesOnce() {
     val c = controller()
     c.startService(StartKind.CONTINUE)
@@ -160,7 +160,7 @@ class ServiceWindowControllerTest {
     assertEquals("closed once", listOf("open:service", "closed:service:done"), states())
   }
 
-  @Test
+  @Test(timeout = 10_000)
   fun `end with no card cancels`() {
     val c = controller()
     c.startService(StartKind.CONTINUE)
@@ -168,7 +168,7 @@ class ServiceWindowControllerTest {
     assertEquals(listOf("detach", "cancel", "stop", "release"), calls)
   }
 
-  @Test
+  @Test(timeout = 10_000)
   fun ServiceWindow_EndWithoutServicePostsOnly() {
     val c = controller()
     c.end(card, 0)
@@ -183,7 +183,7 @@ class ServiceWindowControllerTest {
     assertEquals(listOf("open:service", "closed:service:budget"), states())
   }
 
-  @Test
+  @Test(timeout = 10_000)
   fun `end without a service frees a worker window`() {
     val latch = Windows.openWorker()!!
     controller().end(null, 0)
@@ -191,7 +191,7 @@ class ServiceWindowControllerTest {
     assertEquals(listOf("open:worker", "closed:worker:done"), states())
   }
 
-  @Test
+  @Test(timeout = 10_000)
   fun LockedSyncService_TimeoutEmitsBudget() {
     val c = controller()
     c.startService(StartKind.CONTINUE)
@@ -202,7 +202,7 @@ class ServiceWindowControllerTest {
     assertFalse(Windows.isOpen)
   }
 
-  @Test
+  @Test(timeout = 10_000)
   fun `a service destroyed without end closes the window as stopped, once`() {
     val c = controller()
     c.startService(StartKind.CONTINUE)
@@ -212,7 +212,7 @@ class ServiceWindowControllerTest {
     assertEquals(listOf("release"), calls)
   }
 
-  @Test
+  @Test(timeout = 10_000)
   fun `a destroy after end sends nothing more`() {
     val c = controller()
     c.startService(StartKind.CONTINUE)
@@ -221,17 +221,74 @@ class ServiceWindowControllerTest {
     assertEquals(listOf("open:service", "closed:service:done"), states())
   }
 
-  @Test
+  @Test(timeout = 10_000)
   fun `update after the window closed does not repost`() {
     val c = controller()
     c.update(card)
     assertTrue(calls.isEmpty())
   }
 
-  @Test
+  @Test(timeout = 10_000)
   fun `begin is refused while a window is open`() {
     Windows.openWorker()
     assertFalse(controller().begin(card))
     assertEquals(listOf("open:worker"), states())
+  }
+
+  @Test(timeout = 10_000)
+  fun `update during a worker window posts the card, swipeable, on the same sink`() {
+    Windows.openWorker()
+    val c = controller()
+    c.update(card)
+    assertEquals("a worker window posts no card of its own, so JS's update must reach the notification", listOf("update:1 of 2:swipeable"), calls)
+  }
+
+  @Test(timeout = 10_000)
+  fun `update with no window open posts nothing`() {
+    controller().update(card)
+    assertTrue(calls.isEmpty())
+  }
+
+  @Test(timeout = 10_000)
+  fun `a start refused during a worker window keeps the card JS last posted`() {
+    Windows.openWorker()
+    val c = controller()
+    c.update(card)
+    for (kind in listOf(StartKind.RESUME, StartKind.CONTINUE)) {
+      val refused = c.admit(kind)
+      assertTrue(refused is Admission.Refuse)
+      assertEquals("the service answers startForeground with this card and detaches, not removes", card.copy(ongoing = false), (refused as Admission.Refuse).keep)
+    }
+    assertEquals(Windows.Kind.WORKER, Windows.openKind)
+  }
+
+  @Test(timeout = 10_000)
+  fun `a refused start during a worker window before JS's first update keeps a swipeable Saving card`() {
+    Windows.openWorker()
+    assertEquals(Admission.Refuse("another window is open", CardView.SAVING), controller().admit(StartKind.RESUME))
+  }
+
+  @Test(timeout = 10_000)
+  fun `a refused start with another service window open keeps nothing`() {
+    Windows.openService()
+    assertEquals(Admission.Refuse("another window is open", null), controller().admit(StartKind.RESUME))
+  }
+
+  @Test(timeout = 10_000)
+  fun `end with no service held does not close a service window another path opened`() {
+    assertTrue(Windows.openService())
+    controller().end(null, 0)
+    assertEquals(Windows.Kind.SERVICE, Windows.openKind)
+  }
+
+  @Test(timeout = 10_000)
+  fun `the card remembered from one window is not kept by the next`() {
+    val c = controller()
+    c.startService(StartKind.CONTINUE)
+    c.update(card)
+    c.end(null, 0)
+    Windows.openWorker()
+    // The old window's card is forgotten: only the generic one is kept, never `card`.
+    assertEquals(Admission.Refuse("another window is open", CardView.SAVING), c.admit(StartKind.RESUME))
   }
 }

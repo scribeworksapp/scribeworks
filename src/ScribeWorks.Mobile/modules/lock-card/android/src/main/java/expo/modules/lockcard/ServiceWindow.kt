@@ -25,7 +25,7 @@ object ServiceWindow {
     log = { message, error -> Log.w(TAG, message, error) },
   )
 
-  /** Resolves true once the service window is open, false when it could not open. Runs off the main thread (Expo's async queue). */
+  /** Resolves true once the service window is open, false when it could not open. Blocks up to 5 s, so the module runs it on its own executor, never on the main thread or Expo's shared queue. */
   fun begin(context: Context, card: CardPayload): Boolean {
     appContext = context.applicationContext
     return controller.begin(card.toView())

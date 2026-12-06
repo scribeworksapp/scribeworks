@@ -1,6 +1,8 @@
 package expo.modules.lockcard
 
 import android.content.Context
+import java.util.concurrent.Executors
+import expo.modules.kotlin.Promise
 import expo.modules.kotlin.exception.CodedException
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
@@ -9,6 +11,8 @@ import expo.modules.kotlin.modules.ModuleDefinition
 class LockedSyncModule : Module() {
   private val context: Context
     get() = appContext.reactContext?.applicationContext ?: throw CodedException("ERR_NO_CONTEXT", "No Android context", null)
+
+  private val beginExecutor = Executors.newCachedThreadPool { runnable -> Thread(runnable, "LockedSync-begin").apply { isDaemon = true } }
 
   private val sink = SyncEvents.Sink { name, body -> sendEvent(name, body) }
   private val observed = ObservedEvents(attach = { SyncEvents.attach(sink) }, detach = { SyncEvents.detach(sink) })
@@ -26,7 +30,18 @@ class LockedSyncModule : Module() {
 
     OnDestroy { observed.destroyed() }
 
-    AsyncFunction("begin") { card: CardPayload -> ServiceWindow.begin(context, card) }
+    // begin() waits up to 5 s for the service, so it runs on the module's own executor and settles the promise itself:
+    // Expo's shared async queue stays free for every other module's calls.
+    AsyncFunction("begin") { card: CardPayload, promise: Promise ->
+      val ctx = context
+      beginExecutor.execute {
+        try {
+          promise.resolve(ServiceWindow.begin(ctx, card))
+        } catch (e: Exception) {
+          promise.reject(CodedException("ERR_BEGIN", e.message ?: "begin failed", e))
+        }
+      }
+    }
 
     // iOS only: arming has no meaning on Android.
     Function("arm") { _: CardPayload? -> }

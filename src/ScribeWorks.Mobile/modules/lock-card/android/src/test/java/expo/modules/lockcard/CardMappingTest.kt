@@ -7,7 +7,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class CardMappingTest {
-  private val transcribing = CardView("Transcribing", "1 of 2 · then uploads to books.example", 0.42, true, null, null)
+  private val transcribing = CardView("Transcribing 42%", "1 of 2 · then uploads to books.example", 0.42, true, null, null)
 
   @Test
   fun CardNotifier_MapsPayload() {
@@ -29,10 +29,14 @@ class CardMappingTest {
   }
 
   @Test
-  fun `a text that already names the percent is not given a second one`() {
+  fun `the title and text are shown exactly as JS sent them, whatever they contain`() {
     val hot = CardView("Paused · phone hot", "1 of 2 at 42%. Carries on when it cools down.", 0.42, true, null, null)
     assertEquals("Paused · phone hot", CardMapping.live(hot).title)
+    assertEquals(hot.text, CardMapping.live(hot).text)
     assertEquals(42, CardMapping.live(hot).progressPercent)
+    // Native appends nothing to a title, even with a bar and no percent in the words.
+    assertEquals("Transcribing", CardMapping.live(transcribing.copy(title = "Transcribing", text = "1 of 2")).title)
+    assertEquals("Transcribing", CardMapping.closing(transcribing.copy(title = "Transcribing"), 5).title)
   }
 
   @Test
@@ -52,12 +56,14 @@ class CardMappingTest {
 
   @Test
   fun CardNotifier_PublicVersionHasNoCardText() {
-    for (spec in listOf(CardMapping.live(transcribing), CardMapping.closing(transcribing, 1000))) {
-      assertEquals(CardMapping.PUBLIC_TITLE, spec.publicTitle)
-      assertEquals(CardMapping.PUBLIC_TEXT, spec.publicText)
-      assertFalse(spec.publicText.contains("books.example"))
-      assertFalse(spec.publicText.contains("%"))
-      assertFalse(spec.publicTitle.contains("Transcribing"))
+    // D1: the card is VISIBILITY_PUBLIC with no separate public version, so the spec carries one set of words, JS's only.
+    // Native adds none of its own: the generic cards are the only text Kotlin owns, and none names a recording.
+    for (generic in listOf(CardView.SAVING, CardView.RESUMING)) {
+      val spec = CardMapping.live(generic)
+      assertEquals(generic.title, spec.title)
+      assertEquals(generic.text, spec.text)
     }
+    assertEquals("Saving…", CardView.SAVING.text)
+    assertEquals("Syncing…", CardView.RESUMING.text)
   }
 }

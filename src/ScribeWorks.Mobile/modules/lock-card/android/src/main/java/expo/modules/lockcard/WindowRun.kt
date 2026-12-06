@@ -32,19 +32,18 @@ enum class WindowRunOutcome { ALREADY_OPEN, CLOSED }
  */
 class WindowRun(
   private val open: () -> CountDownLatch? = Windows::openWorker,
-  private val release: (String) -> Unit = { Windows.release(it) },
+  private val release: (CountDownLatch, String) -> Unit = { latch, reason -> Windows.releaseWorker(latch, reason) },
 ) {
-  private val lock = Any()
-
   /**
    * Opens a worker window and holds it. Returns [WindowRunOutcome.ALREADY_OPEN] at once when any window is open (nothing
-   * is started and nothing is closed). Otherwise calls `start`, then waits up to `timeoutMs`. If `start` throws, the
-   * window is closed with `limit` and the error propagates.
+   * is started and nothing is closed). Otherwise calls `start`, then waits up to `timeoutMs`. `start` gets `finish` (the
+   * task is done: closes as `done`) and `fail` (the task could not start, on whatever thread: closes as `limit`). If
+   * `start` itself throws, the window is closed with `limit` and the error propagates.
    */
-  fun run(timeoutMs: Long, start: (finish: () -> Unit) -> Unit): WindowRunOutcome {
+  fun run(timeoutMs: Long, start: (finish: () -> Unit, fail: (Throwable) -> Unit) -> Unit): WindowRunOutcome {
     val mine = open() ?: return WindowRunOutcome.ALREADY_OPEN
     try {
-      start { closeIfMine(mine, "done") }
+      start({ closeIfMine(mine, "done") }, { closeIfMine(mine, "limit") })
       if (!mine.await(timeoutMs, TimeUnit.MILLISECONDS)) closeIfMine(mine, "limit")
     } catch (e: Throwable) {
       closeIfMine(mine, "limit")
@@ -53,9 +52,24 @@ class WindowRun(
     return WindowRunOutcome.CLOSED
   }
 
-  // A late `finish` or `cancel` after the window closed must not close a newer window (a service one, say): once this
-  // run's latch is counted down it is no longer ours to close.
-  private fun closeIfMine(mine: CountDownLatch, reason: String) {
-    synchronized(lock) { if (mine.count > 0L) release(reason) }
-  }
+  // A late `finish` or `fail` after the window closed must not close a newer window (a service one, say). The check that
+  // this run's latch is still the current one and the close are one step under Windows' own lock.
+  private fun closeIfMine(mine: CountDownLatch, reason: String) = release(mine, reason)
+}
+
+/**
+ * Runs [body] on another thread (the UI thread, in the worker) and sends anything it throws to [fail] instead of letting
+ * it reach that thread's uncaught handler, which would crash the app. [post] is the thread hop, abstracted so the JVM can
+ * run it on a fake looper.
+ */
+fun postGuarded(post: (Runnable) -> Unit, fail: (Throwable) -> Unit, body: () -> Unit) {
+  post(
+    Runnable {
+      try {
+        body()
+      } catch (e: Throwable) {
+        fail(e)
+      }
+    },
+  )
 }

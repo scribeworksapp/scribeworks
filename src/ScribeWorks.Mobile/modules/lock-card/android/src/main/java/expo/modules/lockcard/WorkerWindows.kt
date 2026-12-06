@@ -8,9 +8,9 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import java.util.concurrent.TimeUnit
 
-/** Enqueues the one unique worker window. Split from [WorkerWindows] so the name, policy and constraints are testable on the JVM. */
+/** Enqueues the one unique worker window (always REPLACE). Split from [WorkerWindows] so the name, policy and constraints are testable on the JVM. */
 fun interface WindowEnqueuer {
-  fun enqueueUnique(name: String, replace: Boolean, spec: WindowConstraintSpec)
+  fun enqueueUnique(name: String, spec: WindowConstraintSpec)
 }
 
 /** C1 `schedule`: one WorkManager job at a time; a new call replaces the one waiting. */
@@ -22,11 +22,11 @@ object WorkerWindows {
   }
 
   internal fun schedule(enqueuer: WindowEnqueuer, reason: String, delayMs: Long) {
-    enqueuer.enqueueUnique(UNIQUE_NAME, true, WindowConstraintSpec.forReason(reason, delayMs))
+    enqueuer.enqueueUnique(UNIQUE_NAME, WindowConstraintSpec.forReason(reason, delayMs))
   }
 
   private class WorkManagerEnqueuer(private val context: Context) : WindowEnqueuer {
-    override fun enqueueUnique(name: String, replace: Boolean, spec: WindowConstraintSpec) {
+    override fun enqueueUnique(name: String, spec: WindowConstraintSpec) {
       val constraints = Constraints.Builder()
         .setRequiredNetworkType(
           if (spec.network == WindowConstraintSpec.Network.UNMETERED) NetworkType.UNMETERED else NetworkType.CONNECTED
@@ -39,7 +39,7 @@ object WorkerWindows {
         .build()
       WorkManager.getInstance(context).enqueueUniqueWork(
         name,
-        if (replace) ExistingWorkPolicy.REPLACE else ExistingWorkPolicy.KEEP,
+        ExistingWorkPolicy.REPLACE,
         request,
       )
     }

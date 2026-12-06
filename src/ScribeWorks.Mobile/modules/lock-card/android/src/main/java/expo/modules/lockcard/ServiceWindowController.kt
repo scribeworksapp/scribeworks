@@ -35,8 +35,12 @@ sealed class Admission {
   /** This service already holds the window. Answer startForeground with [card] and start nothing. */
   data class Duplicate(val card: CardView) : Admission()
 
-  /** Not wanted (a late start, another window open, unknown intent). Answer startForeground, then stop and remove the card. */
-  data class Refuse(val reason: String) : Admission()
+  /**
+   * Not wanted (a late start, another window open, unknown intent). Answer startForeground, then stop. With [keep] the
+   * card another window is showing stays: answer startForeground with it, detach and repost it non-ongoing. Without it,
+   * remove the card.
+   */
+  data class Refuse(val reason: String, val keep: CardView? = null) : Admission()
 }
 
 /** The running service, as the controller closes it. */
@@ -86,7 +90,8 @@ class ServiceWindowController(
   private val slot = HandshakeSlot()
   private var startCard: CardView? = null
   private var held: HeldWindow? = null
-  private var lastCard: CardView = CardView.SAVING
+  /** The card on screen: the service's, or the last one JS posted during a worker window. Null when none is known. */
+  private var lastCard: CardView? = null
 
   /** Called from JS's begin(). True once the service window is open; false on any refusal. Blocks, so never on the main thread. */
   fun begin(card: CardView): Boolean {
@@ -134,12 +139,15 @@ class ServiceWindowController(
   fun admit(kind: StartKind): Admission = synchronized(lock) {
     if (held != null) {
       if (kind == StartKind.BEGIN) slot.complete()
-      return Admission.Duplicate(lastCard)
+      return Admission.Duplicate(lastCard ?: CardView.SAVING)
     }
     if (kind == StartKind.UNKNOWN) return Admission.Refuse("unknown start")
     if (Windows.isOpen) {
       if (kind == StartKind.BEGIN) slot.fail(IllegalStateException("Another background window is open"))
-      return Admission.Refuse("another window is open")
+      // Before JS's first update() there is no known card, but startForeground replaces whatever is on screen anyway. A
+      // worker window (the only other kind) keeps a swipeable "Saving…" that JS's first update() then replaces, rather
+      // than a card that vanishes under it.
+      return Admission.Refuse("another window is open", keep = lastCard ?: CardView.SAVING.takeIf { Windows.openKind == Windows.Kind.WORKER })
     }
     when (kind) {
       StartKind.BEGIN -> {
@@ -173,18 +181,24 @@ class ServiceWindowController(
     }
   }
 
-  /** JS update(card): repost on the same id while the window is open. A late update after the close does nothing. */
+  /**
+   * JS update(card): repost on the same id while any window is open, the service's or a worker's (a worker posts no card
+   * of its own). A worker window can end without JS's end(), so its card is never ongoing: the person can swipe it away.
+   * A late update after the close does nothing.
+   */
   fun update(card: CardView) {
-    synchronized(lock) {
-      if (held == null) return
-      lastCard = card
+    val shown = synchronized(lock) {
+      if (held == null && Windows.openKind != Windows.Kind.WORKER) return
+      val shown = if (held == null) card.copy(ongoing = false) else card
+      lastCard = shown
+      shown
     }
-    cards.update(card)
+    cards.update(shown)
   }
 
   /** JS end(card, lingerMs). See the C1 contract: with a service, detach once, post or cancel, stop, then `closed done`. */
   fun end(card: CardView?, lingerMs: Long) {
-    val service = synchronized(lock) { held.also { held = null } }
+    val service = synchronized(lock) { held.also { held = null; lastCard = null } }
     if (service != null) {
       service.detachForeground()
       leave(card, lingerMs)
@@ -194,14 +208,14 @@ class ServiceWindowController(
     } else {
       leave(card, lingerMs)
       // A worker window waits on a latch: this frees it. With nothing open this is a no-op and sends nothing.
-      if (Windows.openKind == Windows.Kind.WORKER) Windows.release("done")
+      Windows.releaseIf(Windows.Kind.WORKER, "done")
     }
   }
 
   /** The 6 h / 24 h dataSync budget is used up. Stops at once; JS posts the card when it sees `closed budget`. */
   fun onTimeout(service: HeldWindow) {
     val mine = synchronized(lock) {
-      if (held !== service) false else { held = null; true }
+      if (held !== service) false else { held = null; lastCard = null; true }
     }
     if (!mine) return
     service.detachForeground()
@@ -213,7 +227,7 @@ class ServiceWindowController(
   /** The service is gone without end() (the task finished or the process is being torn down). */
   fun onDestroy(service: HeldWindow) {
     val mine = synchronized(lock) {
-      if (held !== service) false else { held = null; true }
+      if (held !== service) false else { held = null; lastCard = null; true }
     }
     if (!mine) return
     service.releaseWakeLock()
