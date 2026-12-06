@@ -10,6 +10,10 @@ import XCTest
 /// - testADuplicateCommandPostsNothingAndRepliesOnce / testAStaleCommandPostsNothingAndRepliesOnce: the gate; the
 ///   `replies.count == 1` assertion fails if the reply is dropped or called twice
 /// - testAnUndecodableMessageRepliesOnceAndPostsNothing / testAMessageWithoutACommandRepliesOnce: the guard
+/// - testAPublishWaitsForAnActivationReplayInFlight: the core's `lock` held across `updateContext`; without it the
+///   newer publish reaches the port while the replay is blocked, so the wait assertion fails and the order inverts
+/// - testAPublishWaitsForAnActivationReplayInFlight: the core's `lock` held across `updateContext`; without it the
+///   newer publish reaches the port while the replay is blocked, so the wait assertion fails and the order inverts
 /// - testTheReplyCarriesOkOnly: the reply's content (no state)
 final class PhoneSessionCoreTests: XCTestCase {
   private let now = 1_765_027_800_000
@@ -47,6 +51,66 @@ final class PhoneSessionCoreTests: XCTestCase {
     var replies: [[String: Any]] = []
     core.handleCommand(data, reply: { replies.append($0) })
     return replies
+  }
+
+  /// A port whose first `updateContext` blocks until released, to hold one send in flight.
+  private final class BlockingPort: PhoneSessionPort {
+    var isActivated = false
+    let isPaired = true
+    let isWatchAppInstalled = true
+    let entered = DispatchSemaphore(value: 0)
+    let release = DispatchSemaphore(value: 0)
+    private let guardLock = NSLock()
+    private var calls = 0
+    private var written: [Data] = []
+    func activate() {}
+    func updateContext(_ data: Data) throws {
+      guardLock.lock()
+      calls += 1
+      let first = calls == 1
+      guardLock.unlock()
+      if first {
+        entered.signal()
+        _ = release.wait(timeout: .now() + 5)
+      }
+      guardLock.lock()
+      written.append(data)
+      guardLock.unlock()
+    }
+    var contexts: [Data] {
+      guardLock.lock()
+      defer { guardLock.unlock() }
+      return written
+    }
+  }
+
+  func testAPublishWaitsForAnActivationReplayInFlight() {
+    let blocking = BlockingPort()
+    let core = PhoneSessionCore(port: blocking, now: { [now] in now }, post: { _, _ in })
+    core.publish(state(1))  // kept: the session is not activated yet
+    blocking.isActivated = true
+
+    let replayDone = DispatchSemaphore(value: 0)
+    let publishDone = DispatchSemaphore(value: 0)
+    // A: the activation replay of the old state; it blocks inside the port.
+    DispatchQueue.global().async {
+      core.sessionStateDidChange()
+      replayDone.signal()
+    }
+    XCTAssertEqual(blocking.entered.wait(timeout: .now() + 5), .success, "the replay never reached the port")
+    // B: a newer state published while A is in flight.
+    DispatchQueue.global().async {
+      core.publish(self.state(2))
+      publishDone.signal()
+    }
+    // B must still be waiting, and must not have reached the port.
+    XCTAssertEqual(publishDone.wait(timeout: .now() + 0.3), .timedOut, "publish ran while a send was in flight")
+    XCTAssertTrue(blocking.contexts.isEmpty)
+
+    blocking.release.signal()
+    XCTAssertEqual(replayDone.wait(timeout: .now() + 5), .success)
+    XCTAssertEqual(publishDone.wait(timeout: .now() + 5), .success)
+    XCTAssertEqual(blocking.contexts, [WatchProtocol.encode(state(1)), WatchProtocol.encode(state(2))])
   }
 
   func testActivateActivatesOnce() {
