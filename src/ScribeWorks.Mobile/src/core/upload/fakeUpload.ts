@@ -155,7 +155,7 @@ export function createFakeRecordingsApi(): FakeRecordingsApi {
       return sharedRecordingPage;
     },
     audioSource: (id) => ({
-      uri: `https://scribe.example.com/api/recordings/${encodeURIComponent(id)}/audio`,
+      uri: `https://scribe.example.com/api/app/recordings/${encodeURIComponent(id)}/audio`,
       headers: { Authorization: 'Bearer fake-secret' },
     }),
   };

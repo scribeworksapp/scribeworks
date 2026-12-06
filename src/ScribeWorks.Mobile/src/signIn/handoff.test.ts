@@ -13,6 +13,7 @@ import {
   parseRedirect,
   signInUrl,
 } from './handoff';
+import { golden } from '../upload/goldenShape';
 
 // RFC 7636 Appendix B.
 const rfcVerifierBytes = Uint8Array.from([
@@ -156,6 +157,15 @@ describe('handoff', () => {
     expect(parseRedirect(redirect({ code: 'c', state }), { state, origin })).toEqual({
       kind: 'foreign',
     });
+  });
+
+  it('server check reads /api/app/auth/options and accepts a proxy server', async () => {
+    const proxy = JSON.stringify(golden('identity/auth-options-proxy.json'));
+    const fetcher = vi.fn().mockResolvedValue(new Response(proxy, { status: 200 }));
+    expect(
+      await isScribeWorksServer(fetcher as unknown as typeof fetch, 'https://scribe.example'),
+    ).toBe(true);
+    expect(fetcher.mock.calls[0][0]).toBe('https://scribe.example/api/app/auth/options');
   });
 
   it('knows a ScribeWorks server by its auth options', async () => {
