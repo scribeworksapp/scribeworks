@@ -5,10 +5,12 @@ on:
     branches: [main]
   pull_request:
 
-# A newer push to a pull request cancels the run it supersedes; runs on main always finish.
+# A newer push to a pull request cancels the run it supersedes; runs on main always finish. A pull request from a
+# feature/* branch is a shared branch that several agents push to at once, so its runs always finish too: otherwise the
+# slow native jobs are cancelled by the next agent's push and never report.
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' && !startsWith(github.head_ref, 'feature/') }}
 
 jobs:
   # Path filters, computed once so a skipped job never takes a runner. Each output is 'true' or 'false', and always

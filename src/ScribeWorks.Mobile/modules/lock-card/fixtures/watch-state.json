@@ -1,0 +1,11 @@
+[
+  {
+    "v": 1,
+    "phase": "recording",
+    "elapsedMs": 754000,
+    "sentAtMs": 1765027800000,
+    "bookmarkCount": 2
+  },
+  { "v": 1, "phase": "paused", "elapsedMs": 112000, "sentAtMs": 1765027860000, "bookmarkCount": 0 },
+  { "v": 1, "phase": "idle", "elapsedMs": 0, "sentAtMs": 1765027920000, "bookmarkCount": 0 }
+]

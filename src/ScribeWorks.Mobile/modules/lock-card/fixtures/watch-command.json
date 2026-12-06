@@ -1,0 +1,6 @@
+[
+  { "v": 1, "command": "pause", "sentAtMs": 1765027800000 },
+  { "v": 1, "command": "resume", "sentAtMs": 1765027801000 },
+  { "v": 1, "command": "bookmark", "sentAtMs": 1765027802000 },
+  { "v": 1, "command": "stop", "sentAtMs": 1765027803000 }
+]
