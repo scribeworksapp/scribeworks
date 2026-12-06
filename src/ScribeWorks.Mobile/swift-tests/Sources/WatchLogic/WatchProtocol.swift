@@ -1,0 +1,1 @@
+../../../modules/lock-card/ios/WatchProtocol.swift

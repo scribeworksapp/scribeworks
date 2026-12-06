@@ -27,6 +27,11 @@ final class LockCardRecorder: NSObject {
 
   private static let lingerSeconds: TimeInterval = 15 * 60
 
+  /// Serialises the watch publish with its `sentAtMs`, so states reach the bridge in `sentAtMs` order. Held while the
+  /// bridge's `publish` runs, never together with `lock`.
+  private let watchLock = NSLock()
+  private var lastWatchSentAtMs = 0
+
   private let lock = NSLock()
   private var recorder: AVAudioRecorder?
   private var clock = ElapsedClock()
@@ -69,7 +74,10 @@ final class LockCardRecorder: NSObject {
       pendingEvents = []
       pendingNotifications = []
     }
-    for (name, payload) in events { sink?(name, payload) }
+    for (name, payload) in events {
+      sink?(name, payload)
+      if name == "onStatus" { publishToWatch(payload) }
+    }
     for note in notes { NotificationCenter.default.post(name: note, object: nil) }
     return result
   }
@@ -79,6 +87,16 @@ final class LockCardRecorder: NSObject {
   }
 
   private var now: TimeInterval { ProcessInfo.processInfo.systemUptime }
+
+  /// C1: the watch gets the state of every `onStatus`, whether or not JS listens. `sentAtMs` is the wall clock, kept
+  /// strictly increasing (`max(now, last + 1)`); a new process starts later on the clock, so it keeps rising.
+  private func publishToWatch(_ status: [String: Any?]) {
+    watchLock.lock()
+    defer { watchLock.unlock() }
+    let wallMs = Int((Date().timeIntervalSince1970 * 1000).rounded())
+    lastWatchSentAtMs = max(wallMs, lastWatchSentAtMs + 1)
+    WatchBridges.current.publish(WatchProtocol.stateFromStatus(status, sentAtMs: lastWatchSentAtMs))
+  }
 
   // MARK: - Commands (C1)
 
@@ -128,15 +146,23 @@ final class LockCardRecorder: NSObject {
     }
   }
 
-  func pause() throws {
+  /// `expectedRecordingId` comes from a watch command: it applies only to the running recording, checked here under
+  /// the lock in the step that applies the action. The module's calls and the card's buttons pass none.
+  func pause(expectedRecordingId: String? = nil) throws {
     try withLock {
+      guard WatchCommandGate.matches(expected: expectedRecordingId, running: self.id) else {
+        throw RecorderException("Not the running recording")
+      }
       guard phase == "recording" else { throw RecorderException("Not recording") }
       pauseLocked()
     }
   }
 
-  func resume() throws {
+  func resume(expectedRecordingId: String? = nil) throws {
     try withLock {
+      guard WatchCommandGate.matches(expected: expectedRecordingId, running: self.id) else {
+        throw RecorderException("Not the running recording")
+      }
       guard phase == "paused", let recorder else { throw RecorderException("Not paused") }
       try AVAudioSession.sharedInstance().setActive(true)
       guard recorder.record() else { throw RecorderException("The microphone could not resume") }
@@ -146,16 +172,22 @@ final class LockCardRecorder: NSObject {
     }
   }
 
-  func bookmark() throws {
+  func bookmark(expectedRecordingId: String? = nil) throws {
     try withLock {
+      guard WatchCommandGate.matches(expected: expectedRecordingId, running: self.id) else {
+        throw RecorderException("Not the running recording")
+      }
       guard phase != "idle" else { throw RecorderException("Not recording") }
       guard clock.addBookmark(at: now) else { return }
       publishChange()
     }
   }
 
-  func stop() throws -> PendingStop {
+  func stop(expectedRecordingId: String? = nil) throws -> PendingStop {
     try withLock {
+      guard WatchCommandGate.matches(expected: expectedRecordingId, running: self.id) else {
+        throw RecorderException("Not the running recording")
+      }
       guard phase != "idle", let recorder, let id, let fileURL else {
         throw RecorderException("Not recording")
       }
@@ -203,12 +235,14 @@ final class LockCardRecorder: NSObject {
 
   @objc private func handleCardIntent(_ notification: Notification) {
     guard let action = notification.userInfo?["action"] as? String else { return }
+    // The card's buttons send no recording id; a watch command sends the one it showed (see `WatchCommandGate`).
+    let expected = notification.userInfo?["recordingId"] as? String
     // A button tapped after the recording ended (or a double tap) is not an error: nothing to do.
     switch action {
-    case "pause": try? pause()
-    case "resume": try? resume()
-    case "bookmark": try? bookmark()
-    case "stop": _ = try? stop()
+    case "pause": try? pause(expectedRecordingId: expected)
+    case "resume": try? resume(expectedRecordingId: expected)
+    case "bookmark": try? bookmark(expectedRecordingId: expected)
+    case "stop": _ = try? stop(expectedRecordingId: expected)
     default: break
     }
   }

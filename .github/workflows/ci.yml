@@ -279,6 +279,19 @@ jobs:
           done
           echo "LockCardStopIntent is not in the app binary: ${binaries[*]}" >&2
           exit 1
+      # The watch app is a target of its own, embedded in the iPhone app under Watch/.
+      - name: The watch app is embedded
+        working-directory: src/ScribeWorks.Mobile/ios/build/Build/Products/Debug-iphonesimulator
+        run: |
+          app=ScribeWorks.app
+          ls -R "$app/Watch" | head -20
+          if ! ls -d "$app"/Watch/*.app >/dev/null 2>&1; then
+            echo "No watch app (Watch/*.app) inside $app" >&2
+            exit 1
+          fi
+      # The pure Swift of the watch protocol (codec, command gate, state order), on macOS.
+      - name: Watch protocol tests
+        run: swift test --package-path src/ScribeWorks.Mobile/swift-tests
 
   # The release scripts Mobile release runs (store/), unit-tested (store filter).
   store-scripts:
