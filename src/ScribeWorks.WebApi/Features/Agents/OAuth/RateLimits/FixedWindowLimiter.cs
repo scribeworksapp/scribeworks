@@ -1,11 +1,12 @@
 using System.Collections.Concurrent;
 using System.Net;
+using ScribeWorks.WebApi.Infrastructure.RateLimits;
 
 namespace ScribeWorks.WebApi.Features.Agents.OAuth.RateLimits;
 
-// A per-caller budget for an anonymous endpoint: each caller (CallerKey, from the remote address) gets perMinute calls
-// in a fixed one-minute window on the app's clock. Per process, like the rest of ScribeWorks' in-memory state. Windows
-// that have ended are swept at most once a window, so a request never scans every caller.
+// A per-caller budget for an anonymous endpoint: each caller (CallerKey, from the remote address, already the client's behind a
+// trusted proxy) gets perMinute calls in a fixed one-minute window on the app's clock. Per process, like the rest of ScribeWorks'
+// in-memory state. Windows that have ended are swept at most once a window, so a request never scans every caller.
 public abstract class FixedWindowLimiter(TimeProvider clock, int perMinute)
 {
     private static readonly TimeSpan WINDOW = TimeSpan.FromMinutes(1);

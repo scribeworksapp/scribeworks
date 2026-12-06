@@ -41,12 +41,13 @@ test('delivery: shows the request, the body and both tries', async ({ mount }) =
 test('delivery: each response header sits on its own line', async ({ mount }) => {
   const component = await mount(<DeliveryPageStory />, { hooksConfig: { route: route(golden) } });
 
+  const try2 = golden.tries.find((row) => row.number === 2)!;
+  const headerCount = try2.responseHeaders!.split('\n').length;
   const headers = component.getByTestId('try-response').first().getByTestId('response-header');
-  const count = await headers.count();
-  expect(count).toBeGreaterThan(1);
+  await expect(headers).toHaveCount(headerCount);
   const tops: number[] = [];
-  for (let i = 0; i < count; i++) tops.push((await headers.nth(i).boundingBox())!.y);
-  expect(new Set(tops).size).toBe(count);
+  for (let i = 0; i < headerCount; i++) tops.push((await headers.nth(i).boundingBox())!.y);
+  expect(new Set(tops).size).toBe(headerCount);
   expect([...tops].sort((a, b) => a - b)).toEqual(tops);
 });
 
@@ -55,6 +56,7 @@ test('delivery: Copy says Copied, then goes back to Copy', async ({ mount, page,
   await page.clock.install();
   const component = await mount(<DeliveryPageStory />, { hooksConfig: { route: route(golden) } });
 
+  await expect(component.getByRole('button', { name: 'Copy' })).toBeVisible();
   await component.getByRole('button', { name: 'Copy' }).click();
   await expect(component.getByRole('button', { name: 'Copied' })).toBeVisible();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toContain('"type"');
