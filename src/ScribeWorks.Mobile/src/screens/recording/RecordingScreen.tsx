@@ -36,6 +36,12 @@ import {
   whenLabel,
 } from './segmentLogic';
 import { CleanRawSwitch } from './cleanup/CleanRawSwitch';
+import {
+  hasCleanText,
+  textParts,
+  transcriptRows,
+  type TranscriptRow,
+} from './cleanup/cleanSegments';
 import { CleanupStatus } from './cleanup/CleanupStatus';
 import { LineActions, type TranscriptLine } from './cleanup/LineActions';
 import { ModeSheet } from './cleanup/ModeSheet';
@@ -86,7 +92,11 @@ export function RecordingScreen({ now = () => new Date() }: { now?: () => Date }
   const [actionLine, setActionLine] = useState<TranscriptLine | null>(null);
   const [writeAsLine, setWriteAsLine] = useState<TranscriptLine | null>(null);
   const [scrollTo, setScrollTo] = useState<number | null>(null);
-  const list = useRef<FlatList<Segment>>(null);
+  const list = useRef<FlatList<TranscriptRow>>(null);
+  const rows = useMemo(
+    () => transcriptRows(segments, cleanup.view, cleanup.version),
+    [segments, cleanup.view, cleanup.version],
+  );
   const tab = pickedTab ?? (hasSummaryToRead(summary.card) ? 'summary' : 'transcript');
 
   useEffect(() => {
@@ -96,9 +106,11 @@ export function RecordingScreen({ now = () => new Date() }: { now?: () => Date }
   // A time tapped on the summary switches to the transcript; the list exists only then, so scroll after it mounts.
   useEffect(() => {
     if (tab !== 'transcript' || scrollTo === null) return;
-    list.current?.scrollToIndex({ index: scrollTo, animated: false });
+    // Clean lines keep their raw segment's index, so find the row that stands for it.
+    const at = rows.findIndex((r) => r.index === scrollTo);
+    if (at >= 0) list.current?.scrollToIndex({ index: at, animated: false });
     setScrollTo(null);
-  }, [tab, scrollTo]);
+  }, [tab, scrollTo, rows]);
   const speakerView = useSpeakers(rec?.serverId, rec?.audioUploaded);
   const [namingId, setNamingId] = useState<string | null>(null);
 
@@ -527,7 +539,7 @@ export function RecordingScreen({ now = () => new Date() }: { now?: () => Date }
         <>
           <CleanRawSwitch
             version={cleanup.version}
-            hasCleanText={(cleanup.view?.segments ?? null) !== null}
+            hasCleanText={hasCleanText(cleanup.view)}
             onChange={cleanup.setVersion}
           />
           <CleanupStatus
@@ -538,6 +550,7 @@ export function RecordingScreen({ now = () => new Date() }: { now?: () => Date }
               )
             }
             onPickMode={() => setModeOpen(true)}
+            error={cleanup.startError}
           />
           {speakersState === 'needs_audio' && (
             <NoSpeakersNotice
@@ -587,8 +600,8 @@ export function RecordingScreen({ now = () => new Date() }: { now?: () => Date }
                   animated: false,
                 })
               }
-              data={segments}
-              keyExtractor={(s) => String(s.startMs)}
+              data={rows}
+              keyExtractor={(r) => String(r.startMs)}
               extraData={playing}
               ItemSeparatorComponent={() => <View style={styles.gap} />}
               ListEmptyComponent={
@@ -600,27 +613,38 @@ export function RecordingScreen({ now = () => new Date() }: { now?: () => Date }
                 <Pressable
                   testID={`segment-${index}`}
                   accessibilityRole="button"
-                  accessibilityState={{ selected: index === playing }}
+                  accessibilityState={{ selected: item.index === playing }}
                   onPress={() => void player.seekTo(item.startMs / 1000)}
                   onLongPress={() =>
-                    setActionLine({ index, startMs: item.startMs, text: item.text })
+                    setActionLine({ index: item.index, startMs: item.startMs, text: item.text })
                   }
                   style={[
                     styles.segment,
-                    index === playing && { backgroundColor: colors.signalSoft },
+                    item.paragraphStart && index > 0 && styles.paragraph,
+                    item.index === playing && { backgroundColor: colors.signalSoft },
                   ]}
                 >
                   <Text
                     style={[
                       styles.time,
-                      index === playing
+                      item.index === playing
                         ? { color: colors.signalText, fontWeight: '700' }
                         : { color: colors.inkMuted },
                     ]}
                   >
                     {clockLabel(item.startMs)}
                   </Text>
-                  <Text style={[styles.text, { color: colors.ink }]}>{item.text}</Text>
+                  <Text style={[styles.text, { color: colors.ink }]}>
+                    {textParts(item.text, item.fixes).map((part, at) =>
+                      part.fix ? (
+                        <Text key={at} style={styles.fix}>
+                          {part.text}
+                        </Text>
+                      ) : (
+                        part.text
+                      ),
+                    )}
+                  </Text>
                 </Pressable>
               )}
             />
@@ -630,10 +654,7 @@ export function RecordingScreen({ now = () => new Date() }: { now?: () => Date }
       <ModeSheet
         open={modeOpen}
         view={cleanup.view}
-        onPick={(mode) => {
-          setModeOpen(false);
-          void cleanup.start({ mode });
-        }}
+        onPick={(mode) => cleanup.start({ mode })}
         onClose={() => setModeOpen(false)}
       />
       <LineActions
@@ -723,6 +744,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     borderRadius: 12,
   },
+  paragraph: { marginTop: 12 },
+  fix: { textDecorationLine: 'underline', textDecorationStyle: 'dotted' },
   time: { width: 76, fontSize: 15, lineHeight: 28, fontFamily: mono },
   text: { flex: 1, fontSize: 20, lineHeight: 28, fontFamily: fonts.regular },
 });
