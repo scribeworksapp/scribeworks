@@ -44,6 +44,20 @@ public sealed class TestPostgresConnectionPoolTests
             configure?.Invoke(services);
         };
 
+    private static void RegisterStartupFailureAfterMigrationAndSeed(IServiceCollection services)
+    {
+        foreach (var descriptor in services.Where(d => d.ServiceType == typeof(IHostedService)).ToList())
+        {
+            if (descriptor.ImplementationType is { } implementationType
+                && typeof(BackgroundService).IsAssignableFrom(implementationType))
+            {
+                services.Remove(descriptor);
+            }
+        }
+
+        services.AddSingleton<IHostedService, StartupFailureAfterBootHostedService>();
+    }
+
     [Test]
     public async Task TestAppFactory_WhenManyHostsDisposed_ShouldNotLeaveIdleConnectionsToThoseDatabases()
     {
@@ -145,15 +159,20 @@ public sealed class TestPostgresConnectionPoolTests
             "admin@example.test",
             clock,
             extraConfig: new Dictionary<string, string?> { [DatabaseProviders.ConnectionSetting] = connection },
-            configureServices: PoolTestServices(services => services.AddSingleton<IHostedService, StartupFailureAfterBootHostedService>()));
-        IReadOnlyList<int> backendPids = Array.Empty<int>();
+            configureServices: RegisterStartupFailureAfterMigrationAndSeed);
+        IReadOnlyList<int> backendPids;
         try
         {
-            var startup = Task.Run(() => _ = factory.Services);
-            var failure = await Should.ThrowAsync<Exception>(async () => await startup);
-            failure.GetBaseException().Message.ShouldContain("Intentional startup failure");
-            backendPids = StartupFailureAfterBootHostedService.BackendPidsAfterMigrations;
+            var failure = await Should.ThrowAsync<Exception>(async () =>
+            {
+                await Task.Run(() => _ = factory.CreateClient());
+            });
+            failure.GetBaseException().Message.ShouldContain(StartupFailureAfterBootHostedService.FailureMessage);
+            backendPids = StartupFailureAfterBootHostedService.BackendPidsWhenStartupFailed;
             backendPids.Count.ShouldBeGreaterThan(0);
+            TestPostgresConnectionMonitoring.ListBackendPidsForDatabase(databaseName).Count.ShouldBe(
+                0,
+                "a failed CreateHost must clear pooled PostgreSQL sessions before dispose when the pool connection string was captured pre-start");
         }
         finally
         {
