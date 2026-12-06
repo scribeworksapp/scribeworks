@@ -377,7 +377,7 @@ export function RecordingScreen({ now = () => new Date() }: { now?: () => Date }
         <Text style={{ color: colors.danger, fontFamily: fonts.regular }}>{renameError}</Text>
       )}
 
-      <View style={styles.metaRow}>
+      <View style={[styles.metaRow, rec.startedFrom === 'lockScreen' && styles.metaRowWrap]}>
         <Icon name={sourceIcons[rec.sourceKind]} color={colors.inkMuted} size={18} />
         <Text
           style={[styles.meta, styles.metaSource, { color: colors.inkMuted }]}
@@ -719,6 +719,7 @@ const styles = StyleSheet.create({
   input: { flex: 1, borderWidth: 1, borderRadius: 8, padding: 8, fontSize: 17 },
   metaRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   meta: { fontSize: 15, lineHeight: 18, fontFamily: fonts.regular, flexShrink: 0 },
+  metaRowWrap: { flexWrap: 'wrap', rowGap: 2 },
   metaSource: { flexShrink: 1 },
   addedNote: { fontFamily: fonts.regular, fontSize: 15, borderRadius: 12, padding: 12 },
   pillSlot: { flexShrink: 0, marginLeft: 'auto' },

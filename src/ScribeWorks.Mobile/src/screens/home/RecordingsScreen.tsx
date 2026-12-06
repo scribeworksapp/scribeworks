@@ -370,8 +370,7 @@ export function RecordingsScreen({ now = () => new Date() }: { now?: () => Date 
                         <Text style={{ color: colors.inkMuted, fontFamily: fonts.regular }}>
                           {rowMeta(item, group.key !== 'today')}
                         </Text>
-                        <Text style={{ color: colors.inkMuted, fontFamily: fonts.regular }}>·</Text>
-                        <LockScreenTag />
+                        <LockScreenTag leadingDot />
                       </View>
                     ) : (
                       <Text style={{ color: colors.inkMuted, fontFamily: fonts.regular }}>
@@ -471,7 +470,7 @@ function Chip({
 }
 
 const styles = StyleSheet.create({
-  metaLine: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  metaLine: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 6 },
   root: { flex: 1, padding: 16, gap: 12 },
   headingRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   iconButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
