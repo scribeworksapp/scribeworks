@@ -15,6 +15,7 @@ public record RecordingRow(
     string LengthLabel,
     int Words,
     string? PhoneName,
+    bool StartedFromLockScreen,
     bool HasAudio,
     string OwnerName,
     string? OwnerPhotoUrl,
