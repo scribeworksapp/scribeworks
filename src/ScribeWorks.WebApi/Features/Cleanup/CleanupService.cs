@@ -5,11 +5,8 @@ using ScribeWorks.WebApi.Infrastructure.Identity;
 
 namespace ScribeWorks.WebApi.Features.Cleanup;
 
-#pragma warning disable S1135 // The TODO marks temporary behaviour, as the brief asks.
-// TODO: replaced by the real service. It runs the real guards, then only queues the job and returns the stub view.
-#pragma warning restore S1135
 [RegisterPerRequest(For = typeof(ICleanupService))]
-public sealed class StubCleanupService(CleanupGuards guards, ICleanupViews views, ICleanupQueue queue, ICurrentUser currentUser) : ICleanupService
+public sealed class CleanupService(CleanupGuards guards, ICleanupViews views, ICleanupQueue queue, ICurrentUser currentUser) : ICleanupService
 {
     public async Task<CleanupView> GetAsync(Guid recordingId)
     {

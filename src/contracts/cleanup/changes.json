@@ -2,6 +2,7 @@
   "segments": [
     {
       "index": 0,
+      "startMs": 12000,
       "timeLabel": "00:12",
       "tokens": [
         {
@@ -63,6 +64,7 @@
     },
     {
       "index": 1,
+      "startMs": 19500,
       "timeLabel": "00:19",
       "tokens": [
         {
@@ -99,6 +101,7 @@
     },
     {
       "index": 2,
+      "startMs": 27000,
       "timeLabel": "00:27",
       "tokens": [
         {
