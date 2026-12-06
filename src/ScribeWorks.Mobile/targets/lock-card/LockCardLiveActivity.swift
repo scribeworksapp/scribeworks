@@ -15,7 +15,6 @@ struct LockCardLockScreen: View {
   }
 }
 
-/// Shared by both widgets, so the two configurations can't drift apart.
 private func lockCardConfiguration() -> some WidgetConfiguration {
   ActivityConfiguration(for: LockCardAttributes.self) { context in
     LockCardLockScreen(state: context.state)
@@ -39,17 +38,19 @@ private func lockCardConfiguration() -> some WidgetConfiguration {
   }
 }
 
-struct LockCardLiveActivity: Widget {
-  var body: some WidgetConfiguration {
-    lockCardConfiguration()
+extension WidgetConfiguration {
+  /// Adds the Apple Watch Smart Stack layout on iOS 18+; earlier systems keep the default families.
+  func withSmartStackFamily() -> some WidgetConfiguration {
+    if #available(iOS 18.0, *) {
+      return supplementalActivityFamilies([.small])
+    } else {
+      return self
+    }
   }
 }
 
-/// The same Live Activity with the Apple Watch Smart Stack layout added. `.supplementalActivityFamilies` needs iOS 18
-/// and can't be guarded in place, so the bundle picks this widget on iOS 18 and `LockCardLiveActivity` before.
-@available(iOS 18.0, *)
-struct LockCardLiveActivitySmall: Widget {
+struct LockCardLiveActivity: Widget {
   var body: some WidgetConfiguration {
-    lockCardConfiguration().supplementalActivityFamilies([.small])
+    lockCardConfiguration().withSmartStackFamily()
   }
 }
