@@ -37,6 +37,8 @@ enum ContinuedTask {
   private static let lock = NSLock()
   /// Highest completedUnitCount reported for the open task, so progress never goes backwards (guarded by `lock`).
   private static var highestUnits: Int64 = 0
+  /// The card title the floor belongs to. A different title is a new stage, which starts its own floor (guarded by `lock`).
+  private static var floorTitle: String?
   private static var registered = false
   private static var observing = false
   private static var armed: CardPayload?
@@ -215,6 +217,7 @@ enum ContinuedTask {
     let card = latest
     let waiter = takeWaiterLocked(entry)
     highestUnits = 0
+    floorTitle = nil
     lock.unlock()
 
     task.progress.totalUnitCount = 100
@@ -257,9 +260,13 @@ enum ContinuedTask {
   @available(iOS 26.0, *)
   private static func apply(_ card: CardPayload, to task: BGContinuedProcessingTask) {
     task.updateTitle(card.title, subtitle: card.text)
-    // Never report less than before, and keep the last value when the card has no progress, so iOS always sees a
-    // set, non-regressing progress on a live task.
+    // Within one stage never report less than before, and keep the last value when the card has no progress, so iOS
+    // always sees a set, non-regressing progress on a live task. A new title is a new stage: its floor starts at 0.
     lock.lock()
+    if floorTitle != card.title {
+      floorTitle = card.title
+      highestUnits = 0
+    }
     if let progress = card.progress {
       highestUnits = max(highestUnits, Int64((min(max(progress, 0), 1) * 100).rounded()))
     }
