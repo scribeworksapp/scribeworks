@@ -53,7 +53,7 @@ export function SignInPage() {
       ) : (
         <>
           <p className="text-[15px] text-ink-muted">
-            Private transcripts of anything you record, on a server you run.
+            Transcripts of anything you record, stored on a server you run.
           </p>
           {error && <AlertNotice title={ERRORS[error] ?? ERRORS.failed} />}
           {loadFailed && (

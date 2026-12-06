@@ -1,7 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { getRecordings } from '../api/recordings';
-import type { OwnerFilter, RecordingsPage as RecordingsData } from '../api/recordingsTypes';
+import type {
+  OwnerFilter,
+  RecordingsPage as RecordingsData,
+  SummaryFilter,
+} from '../api/recordingsTypes';
 import { useLiveEvent, useReReadOnLive } from '../realtime/hooks';
 import { formatClock } from './recording/formatClock';
 import { EmptyRecordings } from './recordings/EmptyRecordings';
@@ -10,10 +14,15 @@ import { RecordingsToolbar } from './recordings/RecordingsToolbar';
 
 const DEBOUNCE_MS = 250;
 
+function toSummaryFilter(value: string | null): SummaryFilter {
+  return value === 'has' || value === 'none' || value === 'failed' ? value : '';
+}
+
 export function RecordingsPage() {
   const [params, setParams] = useSearchParams();
   const q = params.get('q') ?? '';
   const source = params.get('source') ?? '';
+  const summary = toSummaryFilter(params.get('summary'));
   const ownerParam = params.get('owner');
   const owner: OwnerFilter = ownerParam === 'others' || ownerParam === 'all' ? ownerParam : 'mine';
   const [ownerName, setOwnerName] = useState('');
@@ -31,7 +40,7 @@ export function RecordingsPage() {
   useReReadOnLive(reReadNow);
 
   const update = useCallback(
-    (next: { q?: string; source?: string; owner?: string }) => {
+    (next: { q?: string; source?: string; owner?: string; summary?: string }) => {
       setFailed(false);
       setParams(
         (current) => {
@@ -55,15 +64,15 @@ export function RecordingsPage() {
     return () => clearTimeout(timer);
   }, [search, q, update]);
 
-  // One request per screen, refetched when the URL's q or source changes or a live change arrives. Latest wins: the
-  // cleanup marks an older request stale, so its late answer never overwrites a newer one.
+  // One request per screen, refetched when the URL's q, source, owner or summary changes or a live change arrives.
+  // Latest wins: the cleanup marks an older request stale, so its late answer never overwrites a newer one.
   // A failed re-read of the query already shown keeps its rows (the next change or reconnect reads again); a failed
   // read of a new query or a first load says so.
   const shownQuery = useRef<string | null>(null);
   useEffect(() => {
     let current = true;
-    const query = `${q}&${source}&${owner}`;
-    getRecordings(q, source, owner === 'mine' ? undefined : owner).then(
+    const query = `${q}&${source}&${owner}&${summary}`;
+    getRecordings(q, source, owner === 'mine' ? undefined : owner, summary).then(
       (page) => {
         if (!current) return;
         shownQuery.current = query;
@@ -75,7 +84,7 @@ export function RecordingsPage() {
     return () => {
       current = false;
     };
-  }, [q, source, owner, attempt, reRead]);
+  }, [q, source, owner, summary, attempt, reRead]);
 
   // The Owner: anyone choice is dropped when the rows now loaded no longer include that owner.
   const owners = [...new Set((data?.rows ?? []).map((r) => r.ownerName))].sort();
@@ -133,6 +142,8 @@ export function RecordingsPage() {
         sources={data.sources}
         source={source}
         onSource={(kind) => update({ source: kind })}
+        summary={summary}
+        onSummary={(value) => update({ summary: value })}
         owner={owner}
         counts={data.counts}
         onOwner={(next) => update({ owner: next === 'mine' ? '' : next })}

@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Text.Json.Nodes;
 using ScribeWorks.WebApi.Tests.Dtos;
 
 namespace ScribeWorks.WebApi.Tests;
@@ -23,6 +24,28 @@ public class ExceptionMappingTests : ApiTestFixture
 
         response.StatusCode.ShouldBe(HttpStatusCode.TooManyRequests);
         (await response.Content.ReadFromJsonAsync<ErrorDto>())!.Error.ShouldBe("slow down");
+    }
+
+    [Test]
+    public async Task BadRequest_WhenFieldGiven_ShouldReturnField()
+    {
+        var response = await Client.GetAsync("/api/probes/bad-request-field");
+
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        var body = (await response.Content.ReadFromJsonAsync<JsonNode>())!;
+        body["error"]!.GetValue<string>().ShouldBe("A template needs a name.");
+        body["field"]!.GetValue<string>().ShouldBe("name");
+    }
+
+    [Test]
+    public async Task BadRequest_WhenNoField_ShouldOmitField()
+    {
+        var response = await Client.GetAsync("/api/probes/bad-request-no-field");
+
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        var body = (await response.Content.ReadFromJsonAsync<JsonNode>())!.AsObject();
+        body["error"]!.GetValue<string>().ShouldBe("Not a thing.");
+        body.ContainsKey("field").ShouldBeFalse();
     }
 
     [Test]

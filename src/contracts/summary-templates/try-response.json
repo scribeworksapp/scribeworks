@@ -1,0 +1,37 @@
+{
+  "sections": [
+    {
+      "heading": "Their problems",
+      "items": [
+        {
+          "text": "The setup email went to spam, so they never got the server address.",
+          "owner": null,
+          "noOwnerSaid": false,
+          "atMs": 221000,
+          "atLabel": "03:41"
+        },
+        {
+          "text": "The QR code didn't open the app on their Android phone.",
+          "owner": null,
+          "noOwnerSaid": false,
+          "atMs": 552000,
+          "atLabel": "09:12"
+        }
+      ]
+    },
+    {
+      "heading": "What we promised",
+      "items": [
+        {
+          "text": "Send the address by text today.",
+          "owner": "Sam",
+          "noOwnerSaid": false,
+          "atMs": 750000,
+          "atLabel": "12:30"
+        }
+      ]
+    }
+  ],
+  "tookLabel": "Took 6.2 s",
+  "partsLabel": "2 parts"
+}

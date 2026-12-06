@@ -6,6 +6,8 @@ import { PeopleSection } from './settings/PeopleSection';
 import { PhonesSection } from './settings/PhonesSection';
 import { ServerWebhooksSection } from './settings/ServerWebhooksSection';
 import { StorageSection } from './settings/StorageSection';
+import { SummariesSection } from './settings/summaries/SummariesSection';
+import { TemplatesSection } from './settings/summaries/TemplatesSection';
 import { WebhooksSection } from './settings/WebhooksSection';
 
 type SectionProps = { onPendingChange?: (pending: number) => void };
@@ -13,6 +15,8 @@ type SectionEntry = { id: string; label: string; Section: ComponentType<SectionP
 
 const you: SectionEntry[] = [
   { id: 'phones', label: 'Phones', Section: PhonesSection },
+  { id: 'summaries', label: 'Summaries', Section: SummariesSection },
+  { id: 'summary-templates', label: 'Summary templates', Section: TemplatesSection },
   { id: 'webhooks', label: 'Webhooks', Section: WebhooksSection },
 ];
 const server: SectionEntry[] = [

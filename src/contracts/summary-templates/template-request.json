@@ -1,0 +1,17 @@
+{
+  "name": "Customer call",
+  "scope": "server",
+  "whenToUse": "Calls with a customer about their account, feedback or a problem.",
+  "inDetect": true,
+  "sections": [
+    {
+      "heading": "Overview",
+      "instruction": "Two or three sentences: who called and why."
+    },
+    {
+      "heading": "Their problems",
+      "instruction": "Each problem in their words, with a time."
+    }
+  ],
+  "instructions": "You're summarising a call between our team and a customer. Don't guess at numbers or dates that weren't said."
+}

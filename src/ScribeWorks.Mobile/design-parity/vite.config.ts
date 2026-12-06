@@ -27,6 +27,7 @@ export default defineConfig({
       { find: /^expo-file-system$/, replacement: stub('expo-file-system.ts') },
       { find: /^expo-crypto$/, replacement: stub('expo-crypto.ts') },
       { find: /^expo-device$/, replacement: stub('expo-device.ts') },
+      { find: /^expo-clipboard$/, replacement: stub('expo-clipboard.ts') },
       { find: /^expo-document-picker$/, replacement: stub('expo-document-picker.ts') },
       { find: /^expo-web-browser$/, replacement: stub('expo-web-browser.ts') },
       { find: /^expo-share-intent$/, replacement: stub('expo-share-intent.ts') },

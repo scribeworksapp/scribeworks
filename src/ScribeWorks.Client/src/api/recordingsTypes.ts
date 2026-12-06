@@ -1,3 +1,4 @@
+import type { SummaryCard, SummaryRowLabel } from './summaryTypes';
 import type { RecordingWebhooks } from './webhooksTypes';
 
 // C2: recordings on the web. Labels are pre-formatted by the server; no Date objects in the SPA.
@@ -23,11 +24,15 @@ export type RecordingRow = {
   // Own rows carry sharingLabel, others' rows carry sharedLabel; the other is null.
   sharingLabel: string | null;
   sharedLabel: string | null;
+  summary: SummaryRowLabel;
 };
 
 export type SourceCount = { kind: SourceKind; label: string; count: number };
 
-// GET /api/recordings?q=&source=&owner=
+// The Summary filter: '' is any. The server also accepts 'any'.
+export type SummaryFilter = '' | 'has' | 'none' | 'failed';
+
+// GET /api/recordings?q=&source=&owner=&summary=
 export type RecordingsPage = {
   rows: RecordingRow[];
   sources: SourceCount[];
@@ -127,6 +132,7 @@ export type RecordingPage = {
   sharedLabel: string | null; // viewer only
   canDownloadAudio: boolean; // owner only (D7)
   webhooks: RecordingWebhooks | null; // owner only
+  summary: SummaryCard;
 };
 
 // PATCH /api/recordings/{id}

@@ -141,7 +141,7 @@ export function SignInScreen() {
           />
           <Text style={[styles.title, { color: colors.ink }]}>ScribeWorks</Text>
           <Text style={[styles.tagline, { color: colors.inkMuted }]}>
-            Record anything. Transcribed on this phone, kept on your own server.
+            Record anything. Transcribed on this phone, stored on your own server.
           </Text>
         </View>
         {steps ? (

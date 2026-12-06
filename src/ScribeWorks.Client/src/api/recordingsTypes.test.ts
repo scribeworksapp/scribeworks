@@ -4,6 +4,7 @@ import { stubContract } from '../test-support/stubContract';
 import { recordingApi } from './recording';
 import { getRecordings } from './recordings';
 import type { RecordingPage, RecordingRow, RecordingsPage } from './recordingsTypes';
+import type { SummaryCard } from './summaryTypes';
 
 const row: RecordingRow = {
   id: '',
@@ -20,6 +21,7 @@ const row: RecordingRow = {
   access: 'owner',
   sharingLabel: null,
   sharedLabel: null,
+  summary: { kind: 'none', label: '' },
 };
 const page: RecordingsPage = {
   rows: [row],
@@ -66,6 +68,27 @@ const detail: RecordingPage = {
   sharedLabel: null,
   canDownloadAudio: true,
   webhooks: { sendToWebhooks: true, rows: [] },
+  summary: {
+    state: 'none',
+    stateLabel: '',
+    stateDetail: null,
+    partsDone: null,
+    partsTotal: null,
+    pollAfterMs: null,
+    template: null,
+    notSure: null,
+    regenerating: null,
+    editedLabel: null,
+    madeLabel: null,
+    olderTemplateVersion: false,
+    error: null,
+    canSetUp: false,
+    overview: null,
+    sections: [],
+    markdown: null,
+    copyText: null,
+    details: null,
+  } satisfies SummaryCard,
 };
 
 describe('recordingsTypes', () => {

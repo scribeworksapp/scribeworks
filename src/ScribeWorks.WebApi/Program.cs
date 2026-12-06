@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Http.Connections;
 using Microsoft.EntityFrameworkCore;
 using ScribeWorks.WebApi;
 using ScribeWorks.WebApi.Data;
+using ScribeWorks.WebApi.Features.Summaries.Llm;
 using ScribeWorks.WebApi.Features.Live;
 using ScribeWorks.WebApi.Features.Live.Access;
 using ScribeWorks.WebApi.Features.Live.Scale;
@@ -43,6 +44,7 @@ builder.Services.AddDbContext<AppDbContext>((provider, options) =>
     options.UseSqlite($"Data Source={dbPath}");
 });
 builder.Services.AddScribeWorksAuth();
+builder.Services.AddScribeWorksLlm();
 builder.Services.AddWebhookHttpClients();
 builder.Services.AutoWireAssembly([ApiMarker.Assembly], isMockMode: false);
 // Framework registration: the AGENTS.md "no services.Add* in Program.cs" rule is

@@ -25,6 +25,7 @@ const mockProps: {
 jest.mock('expo-router', () => ({
   useRouter: () => ({ back: jest.fn() }),
   useLocalSearchParams: () => ({ id: 'rec-1' }),
+  useIsFocused: () => true,
 }));
 jest.mock('./speakers/SpeakersTranscript', () => ({
   SpeakersTranscript: (props: SpeakersTranscriptProps) => {

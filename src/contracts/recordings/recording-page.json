@@ -100,5 +100,26 @@
         "deliveriesUrl": "/settings/webhooks/wh_7Hc2Lq/deliveries?recording=0193c7a1-5d3e-7b21-9c44-6a1e0f2b8d10"
       }
     ]
+  },
+  "summary": {
+    "state": "none",
+    "stateLabel": "No summary yet",
+    "stateDetail": null,
+    "partsDone": null,
+    "partsTotal": null,
+    "pollAfterMs": null,
+    "template": null,
+    "notSure": null,
+    "regenerating": null,
+    "editedLabel": null,
+    "madeLabel": null,
+    "olderTemplateVersion": false,
+    "error": null,
+    "canSetUp": false,
+    "overview": null,
+    "sections": [],
+    "markdown": null,
+    "copyText": null,
+    "details": null
   }
 }

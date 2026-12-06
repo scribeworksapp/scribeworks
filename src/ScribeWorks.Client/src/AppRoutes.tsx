@@ -8,6 +8,7 @@ import { PendingPage } from './pages/PendingPage';
 import { RecordingPage } from './pages/RecordingPage';
 import { RecordingsPage } from './pages/RecordingsPage';
 import { SettingsPage } from './pages/SettingsPage';
+import { TemplateEditorPage } from './pages/settings/summaries/TemplateEditorPage';
 import { SignInPage } from './pages/SignInPage';
 import { VerifySignaturePage } from './pages/VerifySignaturePage';
 import { WebhookPage } from './pages/WebhookPage';
@@ -36,6 +37,7 @@ const routes: RouteObject[] = [
       { index: true, element: <RecordingsPage /> },
       { path: '/recordings/:id', element: <RecordingPage /> },
       { path: '/settings/:section?', element: <SettingsPage /> },
+      { path: '/settings/summary-templates/:id', element: <TemplateEditorPage /> },
       { path: '/settings/webhooks/new', element: <WebhookPage /> },
       { path: '/settings/webhooks/verify', element: <VerifySignaturePage /> },
       { path: '/settings/webhooks/:id', element: <WebhookPage /> },

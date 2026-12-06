@@ -6,3 +6,5 @@ SCR-8's contracts C1–C5 live here too: sign-up settings and auth options (`ide
 
 `speakers/` holds the shapes SCR-5 adds (speaker identification). The `recording-page-*.json` files are the recording view in each speakers state (done, running, failed, needs audio, one speaker, many speakers); the request files and `speaker-names.json` are the speaker commands. A null in a golden file matches null or any kind, so a field that can be null is filled in the file where it shows the shape. `recordings/recording-page.json` carries the same new keys with state `none`.
  The shape check compares every array element with the first, so the first element of a list is the one where a nullable field (such as a speaker's `name`) is null; it is not a rule about order.
+
+The goldens in `summaries/` are SCR-3's (summary card, summarise and edit requests, history, the C3 `summary.md` and the 404/400 replies). The card goldens are one per distinct state shape: a null in a golden matches any value, so `summary-card-none.json` (mostly nulls) matches every card, and `recording-page.json` uses it for its `summary` field; the fuller cards pin down the fields a state fills in.

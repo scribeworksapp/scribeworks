@@ -72,6 +72,58 @@ test('recordings: search updates url and refetches', async ({ mount }) => {
   await expect(component.getByRole('row')).toHaveCount(4);
 });
 
+test('list: summary column shows the pill', async ({ mount }) => {
+  const component = await mount(<RecordingsStory routes={{ 'GET /api/recordings': list }} />);
+
+  await expect(component.getByRole('columnheader', { name: 'Summary' })).toBeVisible();
+  const meeting = component.getByRole('row').filter({ hasText: 'Plaud · 5 Dec 07:15' });
+  await expect(meeting.getByRole('cell').nth(5)).toHaveText('Meeting');
+  const none = component.getByRole('row').filter({ hasText: 'Phone mic · 4 Dec 16:40' });
+  await expect(none.getByRole('cell').nth(5)).toHaveText('None · Summarise');
+  // Summaries are the owner's: a row shared with the caller shows the pill without Summarise.
+  const shared = component.getByRole('row').filter({ hasText: 'Voice note.m4a' });
+  await expect(shared.getByRole('cell').nth(5)).toHaveText('None');
+  await expect(component.getByRole('searchbox')).toHaveAttribute(
+    'placeholder',
+    'Search titles and summaries',
+  );
+});
+
+test('list: summary filter sends summary=failed', async ({ mount }) => {
+  const component = await mount(
+    <RecordingsStory
+      routes={{
+        'GET /api/recordings': list,
+        'GET /api/recordings?summary=failed': list,
+      }}
+    />,
+  );
+
+  await component.getByRole('combobox', { name: /^Summary/ }).selectOption('failed');
+  await expect(component.getByTestId('where')).toHaveText('/?summary=failed');
+  await expect(component.getByRole('combobox', { name: /^Summary/ })).toHaveValue('failed');
+  await component.getByRole('combobox', { name: /^Summary/ }).selectOption('');
+  await expect(component.getByTestId('where')).toHaveText('/');
+});
+
+test('list: None · Summarise posts and shows Queued', async ({ mount }) => {
+  const component = await mount(
+    <RecordingsStory
+      routes={{
+        'GET /api/recordings': list,
+        'POST /api/recordings/7d2c9e10-3a4b-4f6e-8b21-5e0a9c3d7f42/summary':
+          '__fixtures__/summary-card-queued.json',
+      }}
+    />,
+  );
+
+  const row = component.getByRole('row').filter({ hasText: 'Phone mic · 4 Dec 16:40' });
+  await row.getByRole('button', { name: 'Summarise Phone mic · 4 Dec 16:40' }).click();
+  await expect(row.getByRole('cell').nth(5)).toHaveText('Queued');
+  // The only other None row is shared with the caller, so no Summarise button is left.
+  await expect(component.getByRole('button', { name: /^Summarise/ })).toHaveCount(0);
+});
+
 test('recordings: empty state', async ({ mount }) => {
   const component = await mount(
     <RecordingsStory routes={{ 'GET /api/recordings': 'recordings/recordings-page-empty.json' }} />,
@@ -291,7 +343,7 @@ test('RecordingsPage_WhenOwnerFilterChosen_ShouldNarrowByOwnerName', async ({ mo
     .click();
   await expect(component.getByRole('row')).toHaveCount(3);
 
-  await component.getByRole('combobox').selectOption('Priya Shah');
+  await component.getByRole('combobox', { name: /^Owner/ }).selectOption('Priya Shah');
 
   await expect(component.getByRole('row')).toHaveCount(2);
   await expect(component.getByRole('link', { name: 'Weekly team sync' })).toBeVisible();
@@ -388,14 +440,14 @@ test('RecordingsPage_WhenOwnerNameNoLongerInRows_ShouldResetTheOwnerFilter', asy
 }) => {
   await serveOwner(page, sharedRows);
   const component = await mount(<RecordingsStory />, { hooksConfig: { route: '/?owner=others' } });
-  await component.getByRole('combobox').selectOption('Priya Shah');
+  await component.getByRole('combobox', { name: /^Owner/ }).selectOption('Priya Shah');
   await expect(component.getByRole('row')).toHaveCount(2);
 
   await page.unroute(/\/api\/recordings(\?.*)?$/);
   await serveOwner(page, [sharedRows[0]]);
   await component.getByRole('searchbox').fill('candidate');
 
-  await expect(component.getByRole('combobox')).toHaveValue('');
+  await expect(component.getByRole('combobox', { name: /^Owner/ })).toHaveValue('');
   await expect(component.getByRole('row')).toHaveCount(2);
   await expect(component.getByRole('link', { name: sharedRows[0].title })).toBeVisible();
 });
