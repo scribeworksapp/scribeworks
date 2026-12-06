@@ -14,6 +14,7 @@ themselves, as the Trigger column says:
 | Store submit | [store-submit.yml](../.github/workflows/store-submit.yml) | By hand | Sends the build testers already have to review. Never pushes the listing. |
 | Store listing | [store-listing.yml](../.github/workflows/store-listing.yml) | Pull requests that touch `store/**` | Pull-request check for `store/`. Not a required check (it is path-filtered). |
 | CI caches | [ci-caches.yml](../.github/workflows/ci-caches.yml) | Push to `main`, or by hand | Saves the Android CI build's caches from `main`. Not part of a release. |
+| Wear release | [wear-release.yml](../.github/workflows/wear-release.yml) | By hand, from `main` | Builds the Wear OS bundle and uploads it to a Wear OS track of the same Play listing. See [Releasing the Wear app](#releasing-the-wear-app). |
 
 The version is `major.minor.patch`. Major and minor are the first two numbers of `expo.version` in
 `src/ScribeWorks.Mobile/app.json`, changed by hand. The patch is the Mobile release run number, written into the
@@ -176,6 +177,55 @@ Things the listing push does not do for you:
 - A locale that `MIRROR_LOCALES` mirrors must not also be committed under `store/`: staging refuses it.
 - Text files in `store/` have no trailing newline or spaces (`supply` counts every byte against Play's limits).
 - The app's own icons and splash come from `design/brand` and are not part of the listing.
+
+## Releasing the Wear app
+
+The Wear OS app and the Apple Watch app (see [watch-remote.md](watch-remote.md)) ship differently.
+
+- **Apple Watch.** It is a target inside the iOS app, so the normal iOS build carries it. The first signed build needs its bundle id registered: follow [Before the first iOS build with the watch app](watch-remote.md#before-the-first-ios-build-with-the-watch-app-for-joel).
+- **Wear OS.** EAS builds only the phone app, so the Wear bundle comes from the Wear release workflow. It is a separate bundle in the same Play listing (`app.scribeworks.mobile`).
+
+### One-time setup (by hand)
+
+1. Put the Play upload key in four GitHub secrets. Download the Android upload keystore from EAS with `npx eas-cli credentials --platform android` (production, then the option to download the existing keystore). It prints the keystore file, its password, the key alias and the key password. Then:
+
+   ```bash
+   base64 -w0 keystore.jks | gh secret set WEAR_UPLOAD_KEYSTORE_BASE64 -R scribeworksapp/scribeworks
+   gh secret set WEAR_UPLOAD_KEYSTORE_PASSWORD -R scribeworksapp/scribeworks
+   gh secret set WEAR_UPLOAD_KEY_ALIAS -R scribeworksapp/scribeworks
+   gh secret set WEAR_UPLOAD_KEY_PASSWORD -R scribeworksapp/scribeworks
+   ```
+
+   `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON` is already set for the store jobs and is the fifth secret the workflow reads. Delete the keystore file from your disk afterwards.
+2. In Play Console, add Wear OS as a form factor for the app (Test and release, Advanced settings, Form factors, Add form factor, Wear OS). Play takes Wear bundles only on Wear tracks, and the form factor has to exist first.
+3. Upload the Wear OS screenshots (1:1) to the Wear OS part of the store listing, and answer the Wear OS questions Play asks. Play states the exact size and count; check its form. Take the screenshots from the `wear-screenshots` artifact of a CI run, or from the mock-ups in `design/scr-562-watch-remote/png/`. Play reviews the Wear form factor separately, so expect a review the first time.
+4. Check that the service account's release permission covers the Wear tracks. It is not checked here.
+
+### Each release
+
+The workflow runs from `main` only. `phone_version_code` has no default, because the Wear version code is `1000000000 + phone_version_code` and has to be unique. Take it from EAS:
+
+```bash
+cd src/ScribeWorks.Mobile
+npx eas-cli build:version:get -p android -e production
+```
+
+Then:
+
+```bash
+gh workflow run wear-release.yml -R scribeworksapp/scribeworks --ref main -f phone_version_code=<the number>
+sleep 10; gh run watch -R scribeworksapp/scribeworks --exit-status $(gh run list -R scribeworksapp/scribeworks --workflow wear-release.yml -L 1 --json databaseId --jq '.[0].databaseId')
+```
+
+| Input | Default | Means |
+|---|---|---|
+| `phone_version_code` | none, required | The phone app's current Android version code. |
+| `track` | `wear:qa` | The Play track. Wear tracks are the track name with a `wear:` prefix. `wear:qa` is Wear internal testing. The workflow refuses anything without `wear:`. |
+| `release_status` | `draft` | Keep `draft` until the Wear OS form factor is set up and reviewed in Play Console. Then `completed` rolls it out. |
+
+The workflow builds the signed bundle, keeps it as the `wear-release-aab` artifact (30 days) and uploads it to Play with fastlane `supply`, using `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON`. If the upload step fails, download the artifact and upload it by hand in Play Console on the Wear OS track.
+
+Nobody has run this workflow yet. It needs the five secrets and the Wear OS form factor first, and a first dispatch can't happen before they exist. The `wear:` prefix comes from Google's tracks page, which names `wear:qa`, `wear:beta` and `wear:production`; the first real dispatch confirms it. A release started with one of the four `WEAR_UPLOAD_*` secrets missing fails at once and names the secret.
 
 ## Start the Play closed test
 
