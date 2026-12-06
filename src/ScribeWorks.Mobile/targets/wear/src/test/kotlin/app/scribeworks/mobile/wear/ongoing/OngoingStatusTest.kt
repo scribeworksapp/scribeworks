@@ -32,4 +32,17 @@ class OngoingStatusTest {
     // The recording began 30 s of wall time ago, and the device has been up 1000 s.
     assertEquals(970_000L, elapsedRealtimeBase(wallBaseMs = 70_000, nowWallMs = 100_000, nowElapsedRealtimeMs = 1_000_000))
   }
+
+  @Test
+  fun phoneClockAheadNeverShowsLessThanElapsed() {
+    // Phone sent at 500_000 but the watch clock reads 100_000, with 34 s elapsed: base must give at least 34 s shown.
+    val base = clampedWallBase(sentAtMs = 500_000, elapsedMs = 34_000, nowWallMs = 100_000)
+    assertEquals(66_000L, base)
+    assertEquals(34_000L, 100_000L - base)
+  }
+
+  @Test
+  fun phoneClockBehindKeepsSentAtBase() {
+    assertEquals(66_000L, clampedWallBase(sentAtMs = 100_000, elapsedMs = 34_000, nowWallMs = 130_000))
+  }
 }

@@ -23,3 +23,9 @@ fun ongoingStatus(state: WatchState): OngoingStatus? =
  */
 fun elapsedRealtimeBase(wallBaseMs: Long, nowWallMs: Long, nowElapsedRealtimeMs: Long): Long =
   nowElapsedRealtimeMs - (nowWallMs - wallBaseMs)
+
+/**
+ * The wall-clock base for the timer, never later than `nowWallMs - elapsedMs`. When the phone's clock is ahead of the
+ * watch's, `sentAtMs - elapsedMs` would show less than the elapsed time, which C1 forbids as a display minimum.
+ */
+fun clampedWallBase(sentAtMs: Long, elapsedMs: Long, nowWallMs: Long): Long = minOf(nowWallMs, sentAtMs) - elapsedMs

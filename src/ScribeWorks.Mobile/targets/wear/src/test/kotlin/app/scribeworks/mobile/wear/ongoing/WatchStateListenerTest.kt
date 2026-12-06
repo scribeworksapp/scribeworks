@@ -76,7 +76,7 @@ class WatchStateListenerTest {
   }
 
   @Test
-  fun lastStateSurvivesARestart() {
+  fun orderingHoldsAcrossHandlerInstancesSharingOneStore() {
     val store = FakeStore()
     Rig(store = store).send(state("idle", 2_000))
     val restarted = Rig(store = store)

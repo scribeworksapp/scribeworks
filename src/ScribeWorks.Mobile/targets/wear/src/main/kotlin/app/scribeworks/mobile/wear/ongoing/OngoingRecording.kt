@@ -33,7 +33,7 @@ object OngoingRecording {
   fun show(context: Context, state: WatchState) {
     try {
       val ongoing = ongoingStatus(state) ?: return hide(context)
-      val status = buildStatus(ongoing)
+      val status = buildStatus(ongoing, state)
       val open =
         PendingIntent.getActivity(
           context,
@@ -69,17 +69,17 @@ object OngoingRecording {
     }
   }
 
-  private fun buildStatus(ongoing: OngoingStatus): Status {
+  private fun buildStatus(ongoing: OngoingStatus, state: WatchState): Status {
     val builder = Status.Builder()
-    val base = ongoing.timerWallBaseMs
-    if (base == null) {
+    val nowWall = System.currentTimeMillis()
+    if (ongoing.timerWallBaseMs == null) {
       builder.addTemplate("#text#").addPart("text", Status.TextPart(ongoing.text))
     } else {
       builder
         .addTemplate("${ongoing.text} · #time#")
         .addPart(
           "time",
-          Status.StopwatchPart(elapsedRealtimeBase(base, System.currentTimeMillis(), SystemClock.elapsedRealtime())),
+          Status.StopwatchPart(elapsedRealtimeBase(clampedWallBase(state.sentAtMs, state.elapsedMs, nowWall), nowWall, SystemClock.elapsedRealtime())),
         )
     }
     return builder.build()
