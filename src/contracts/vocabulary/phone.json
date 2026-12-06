@@ -17,6 +17,7 @@
       "heardAs": [
         "cube control"
       ],
+      "note": null,
       "list": "mine",
       "locked": false,
       "overridesServer": false,
@@ -30,6 +31,7 @@
         "hal yard",
         "howl yard"
       ],
+      "note": "Our object store",
       "list": "server",
       "locked": true,
       "overridesServer": false,

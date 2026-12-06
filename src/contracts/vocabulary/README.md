@@ -58,7 +58,7 @@ C-V5 import: rows come from the CSV with columns `write_as,heard_as,note`; sever
 
 C-V6 export: `write_as,heard_as,note`, forms joined by `|`, one line per term of the asked list, a trailing newline, fields with commas, quotes or newlines in double quotes. The contract test compares the whole file, so S5 arranges the three golden terms (kubectl, MinIO, Grafana Loki) for the test caller before it checks.
 
-C-V7 `PhoneVocabularyView`: `stamp` changes whenever the merged list does (the newest `AddedAt` or change time, as UTC ISO 8601). `hotwords` holds the `writeAs` of the merged list, at most 500, yours first. `counts` come from `IVocabularyResolver.ForUserAsync`. `rows`: `list` is `mine` or `server`, `locked` is true for server words, `overridesServer` from `MergedTerm`, `appliedLabel` like "38×", `isNew` is true for words added since the person's last request.
+C-V7 `PhoneVocabularyView`: `stamp` changes whenever the merged list does (the newest `AddedAt` or change time, as UTC ISO 8601). `hotwords` holds the `writeAs` of the merged list, at most 500, yours first. `counts` come from `IVocabularyResolver.ForUserAsync`. `rows`: `note` is the term's `Note` (null when none; the phone sends it back on edit), `list` is `mine` or `server`, `locked` is true for server words, `overridesServer` from `MergedTerm`, `appliedLabel` like "38×", `isNew` is true for words added since the person's last request.
 
 C-S1 `CleanupSettingsView`:
 
