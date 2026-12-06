@@ -38,18 +38,18 @@ namespace ScribeWorks.WebApi.Migrations.Postgres
                 LANGUAGE sql IMMUTABLE PARALLEL SAFE
                 SET search_path FROM CURRENT
                 AS $$
-                SELECT ranked.term, ranked.term_ord::int
+                SELECT eligible.term,
+                       row_number() OVER (ORDER BY eligible.ord)::int AS term_ord
                 FROM (
-                    SELECT split.term,
-                           row_number() OVER (ORDER BY split.ord) AS term_ord
+                    SELECT split.term, split.ord
                     FROM scribeworks_fold_search_text(input) AS folded
                     CROSS JOIN LATERAL regexp_split_to_table(
                         folded COLLATE "pg_c_utf8",
                         scribeworks_search_separator_class() COLLATE "pg_c_utf8"
                     ) WITH ORDINALITY AS split(term, ord)
                     WHERE split.term <> ''
-                ) AS ranked
-                WHERE octet_length(ranked.term) <= 2046;
+                        AND octet_length(split.term) <= 2046
+                ) AS eligible;
                 $$;
 
                 CREATE OR REPLACE FUNCTION scribeworks_collect_search_terms(input text, term_limit int) RETURNS text[]
@@ -91,19 +91,38 @@ namespace ScribeWorks.WebApi.Migrations.Postgres
                 LANGUAGE sql IMMUTABLE PARALLEL SAFE
                 SET search_path FROM CURRENT
                 AS $$
-                WITH entries AS (
+                WITH tokens AS (
                     SELECT t.term,
                            LEAST(t.term_ord, 16383) AS pos,
-                           t.term_ord,
-                           sum(octet_length(quote_literal(t.term) || ':' || LEAST(t.term_ord, 16383)::text) + 1)
-                               OVER (ORDER BY t.term_ord) AS used_bytes
+                           t.term_ord
                     FROM scribeworks_search_token_rows(input) AS t
+                ),
+                lexeme_meta AS (
+                    SELECT tok.term,
+                           min(tok.term_ord) AS first_ord,
+                           octet_length(quote_literal(tok.term)) AS lex_bytes,
+                           LEAST(count(*)::int, 256) AS pos_count
+                    FROM tokens AS tok
+                    GROUP BY tok.term
+                ),
+                lexeme_budget AS (
+                    SELECT meta.term,
+                           meta.first_ord,
+                           meta.lex_bytes + (2 * meta.pos_count) + 2 AS entry_bytes,
+                           sum(meta.lex_bytes + (2 * meta.pos_count) + 2)
+                               OVER (ORDER BY meta.first_ord) AS used_bytes
+                    FROM lexeme_meta AS meta
+                ),
+                allowed_terms AS (
+                    SELECT budget.term
+                    FROM lexeme_budget AS budget
+                    WHERE budget.used_bytes <= 983040
                 )
                 SELECT coalesce(
                     (
-                        SELECT string_agg(quote_literal(e.term) || ':' || e.pos, ' ' ORDER BY e.term_ord)::tsvector
-                        FROM entries AS e
-                        WHERE e.used_bytes <= 983040
+                        SELECT string_agg(quote_literal(tok.term) || ':' || tok.pos, ' ' ORDER BY tok.term_ord)::tsvector
+                        FROM tokens AS tok
+                        WHERE tok.term IN (SELECT allowed.term FROM allowed_terms AS allowed)
                     ),
                     ''::tsvector);
                 $$;

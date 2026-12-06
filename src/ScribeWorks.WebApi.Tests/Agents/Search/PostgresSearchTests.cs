@@ -185,6 +185,55 @@ public class PostgresSearchTests : RecordingsFixture
     }
 
     [Test]
+    public async Task PostgresSearch_WhenManyDuplicateTokensPrecedeMarker_BackfillShouldStillIndexMarker()
+    {
+        var settings = TestPostgresDatabases.SettingsFor(DbPath, null);
+        settings.TryGetValue(DatabaseProviders.ConnectionSetting, out var connectionString).ShouldBeTrue();
+        connectionString.ShouldNotBeNullOrWhiteSpace();
+
+        var repeated = "dup" + new string('a', 2040);
+        var segment = string.Join(' ', Enumerable.Repeat(repeated, 500)) + " afterduplicates";
+
+        await using var connection = new NpgsqlConnection(connectionString);
+        await connection.OpenAsync();
+        await using var command = connection.CreateCommand();
+        command.CommandText = """
+            INSERT INTO "RecordingSegmentsFts" ("RecordingId", "Index", "StartMs", "Text", "SearchVector")
+            SELECT gen_random_uuid(), 0, 0, @text, scribeworks_segment_search_vector(@text)
+            """;
+        command.Parameters.AddWithValue("text", segment);
+        await command.ExecuteNonQueryAsync();
+
+        await using var probe = connection.CreateCommand();
+        probe.CommandText = "SELECT scribeworks_search_tsquery('afterduplicates') IS NOT NULL";
+        ((bool)(await probe.ExecuteScalarAsync())!).ShouldBeTrue();
+    }
+
+    [Test]
+    public async Task PostgresSearch_WhenQueryHasOversizedTokensBeforeLegalTerms_ShouldNotCountSkippedTowardCap()
+    {
+        var settings = TestPostgresDatabases.SettingsFor(DbPath, null);
+        settings.TryGetValue(DatabaseProviders.ConnectionSetting, out var connectionString).ShouldBeTrue();
+        connectionString.ShouldNotBeNullOrWhiteSpace();
+
+        var huge = new string('x', 2050);
+        var query = string.Join(' ', Enumerable.Repeat(huge, 12)) + " findable";
+
+        await using var connection = new NpgsqlConnection(connectionString);
+        await connection.OpenAsync();
+        await using var command = connection.CreateCommand();
+        command.CommandText = """
+            SELECT coalesce(array_length(scribeworks_search_query_terms(@q), 1), 0),
+                   'findable' = ANY(scribeworks_search_query_terms(@q))
+            """;
+        command.Parameters.AddWithValue("q", query);
+        await using var reader = await command.ExecuteReaderAsync();
+        await reader.ReadAsync();
+        reader.GetInt32(0).ShouldBe(1);
+        reader.GetBoolean(1).ShouldBeTrue();
+    }
+
+    [Test]
     public async Task PostgresSearch_WhenBackfillIndexesOversizedVectorText_ShouldNotThrow()
     {
         var settings = TestPostgresDatabases.SettingsFor(DbPath, null);
