@@ -17,7 +17,7 @@ dotnet run --project src/ScribeWorks.WebApi   # Kestrel on :5029, settings from 
 cd src && pnpm install && cd ScribeWorks.Client && pnpm run dev   # Vite with HMR on :3000, proxies /api -> :5029
 ```
 
-Open http://localhost:3000. Nobody can sign in yet: Google sign-in and phone sign-in arrive later, so `/api` answers 401 until then.
+Open http://localhost:3000. Nobody can sign in until you set up Google sign-in or an identity proxy (see Configuration below), so `/api` answers 401 until then.
 
 Tests:
 
@@ -37,7 +37,18 @@ The speaker engine's tests need `ffmpeg` on the PATH and the speaker models. Fet
 | Variable | What |
 |---|---|
 | `SCRIBEWORKS_ADMIN_EMAIL` | The first admin: this email becomes an approved admin when it first signs in, only while no admin exists. Everyone else who signs in waits for an admin to approve them. Unset means nobody is admin |
-| `SCRIBEWORKS_GOOGLE_CLIENT_ID`, `SCRIBEWORKS_GOOGLE_CLIENT_SECRET` | Google OAuth client for sign-in (redirect URI `<server>/api/auth/google/callback`). Unset means the sign-in page says Google sign-in isn't configured and nobody can sign in |
+| `SCRIBEWORKS_GOOGLE_CLIENT_ID`, `SCRIBEWORKS_GOOGLE_CLIENT_SECRET` | Google OAuth client for sign-in (redirect URI `<server>/api/auth/google/callback`). With neither Google nor a proxy header set, the sign-in page says sign-in isn't configured and nobody can sign in. Can't be set together with a proxy header |
+| `SCRIBEWORKS_AUTH_PROXY_TOKEN_HEADER` | Sign in through an identity proxy, token mode (recommended): the header holding the proxy's signed JWT. Unset by default. Not with the email header or Google. See [docs/identity-proxy.md](docs/identity-proxy.md) |
+| `SCRIBEWORKS_AUTH_PROXY_TOKEN_ISSUER` | Required with the token header: the token's issuer, an `https` URL (`http` to loopback only) |
+| `SCRIBEWORKS_AUTH_PROXY_TOKEN_JWKS_URL` | Where to fetch the signing keys. Unset means the issuer's `/.well-known/openid-configuration` |
+| `SCRIBEWORKS_AUTH_PROXY_TOKEN_AUDIENCE` | When set, the token's `aud` must contain it. Unset by default |
+| `SCRIBEWORKS_AUTH_PROXY_EMAIL_CLAIM`, `SCRIBEWORKS_AUTH_PROXY_NAME_CLAIM` | Token claims for the email and display name, default `email` and `name` |
+| `SCRIBEWORKS_AUTH_PROXY_EMAIL_HEADER` | Header mode: the header holding the person's email, trusted only from loopback or `SCRIBEWORKS_TRUSTED_PROXIES`. Unset by default |
+| `SCRIBEWORKS_AUTH_PROXY_NAME_HEADER` | Header mode: an optional header with the display name. Unset by default |
+| `SCRIBEWORKS_AUTH_PROXY_SIGN_OUT_URL` | Where Sign out goes after it ends the ScribeWorks session: a `/path` or an absolute http(s) URL. Unset means no Sign out |
+| `SCRIBEWORKS_AUTH_PROXY_NAME` | What people see the proxy called. Default `Company sign-in` |
+| `SCRIBEWORKS_AUTH_PROXY_REQUIRE_APPROVAL` | `true` makes new proxy people wait for approval. Default `false`, which approves them on their first visit |
+| `SCRIBEWORKS_TRUSTED_PROXIES` | Comma-separated CIDRs or addresses of the proxies in front: they may send the header-mode email header, and their `X-Forwarded-For` is honoured for the client address. Unset by default, which trusts none |
 | `SCRIBEWORKS_MODELS_PATH` | Folder with the two speaker models (`segmentation.onnx`, `embedding.onnx`), default `/app/models`, where the Docker image already has them. From source, fetch them with `src/tools/fetch-speaker-models.sh <folder>`. Finding speakers also needs `ffmpeg` on the PATH (in the image already). Processing a recording loads both models into memory, so give the container headroom (the amount has not been measured yet) |
 | `SCRIBEWORKS_DB_PATH` | SQLite file, default `/data/scribe-works.db` |
 | `SCRIBEWORKS_SEQ_URL`, `SCRIBEWORKS_SEQ_API_KEY` | When set, logs go to Seq as well as the console |
@@ -65,5 +76,7 @@ docker run --rm -v "$PWD":/work -w /work mcr.microsoft.com/playwright:v1.62.0-re
 `docker-publish.yml` pushes `ghcr.io/<owner>/<repo>:latest` and `:<sha>` on every push to `main`. `src/docker-compose.yml` shows how to run it.
 Keep the database on a named volume at `/data`, never on a bind mount to a NAS path.
 Behind a reverse proxy, live updates need WebSocket upgrades, unbuffered `/hubs` responses and the right `SCRIBEWORKS_PUBLIC_URL`; [docs/live-updates.md](docs/live-updates.md) covers the setup.
+
+Running behind an identity proxy (oauth2-proxy, Cloudflare Access, Pomerium), phone included, is covered in [docs/identity-proxy.md](docs/identity-proxy.md).
 
 Webhooks (personal and server, signed deliveries, retries, the delivery log) are covered in [docs/webhooks.md](docs/webhooks.md).
