@@ -7,7 +7,7 @@ import org.junit.Test
 
 class WatchLinkTest {
   private class Recording : WatchStatePublisher {
-    val states = mutableListOf<WatchState>()
+    val states: MutableList<WatchState> = java.util.Collections.synchronizedList(mutableListOf<WatchState>())
     override fun publish(context: Context, state: WatchState) { states += state }
   }
 
@@ -69,15 +69,37 @@ class WatchLinkTest {
     }
   }
 
+  // Fails if publish runs outside the sender's lock: B would publish during A's block and the order would invert.
   @Test
   fun `two threads publish strictly increasing sentAtMs in publication order`() {
-    val publisher = Recording()
+    val published = java.util.Collections.synchronizedList(mutableListOf<WatchState>())
+    val entered = java.util.concurrent.CountDownLatch(1)
+    val release = java.util.concurrent.CountDownLatch(1)
+    val first = java.util.concurrent.atomic.AtomicBoolean(true)
+    val publisher = object : WatchStatePublisher {
+      override fun publish(context: Context, state: WatchState) {
+        if (first.getAndSet(false)) {
+          entered.countDown()
+          release.await(5, java.util.concurrent.TimeUnit.SECONDS)
+        }
+        published += state
+      }
+    }
     val sender = WatchStateSender({ 1_000L }, { publisher })
-    val threads = List(2) { Thread { repeat(200) { sender.onStatus(context, status) } } }
-    threads.forEach { it.start() }
-    threads.forEach { it.join() }
-    val sent = synchronized(publisher) { publisher.states.map { it.sentAtMs } }
-    assertEquals(400, sent.size)
-    assertTrue(sent.zipWithNext().all { (a, b) -> b > a })
+    val a = Thread { sender.onStatus(context, status) }
+    val b = Thread { sender.onStatus(context, status) }
+    a.start()
+    assertTrue(entered.await(2, java.util.concurrent.TimeUnit.SECONDS))
+    b.start()
+    val deadline = System.currentTimeMillis() + 2_000
+    while (System.currentTimeMillis() < deadline &&
+      b.state != Thread.State.BLOCKED && b.state != Thread.State.WAITING && b.state != Thread.State.TERMINATED
+    ) Thread.sleep(5)
+    release.countDown()
+    a.join(5_000)
+    b.join(5_000)
+    val sent = synchronized(published) { published.map { it.sentAtMs } }
+    assertEquals(2, sent.size)
+    assertTrue(sent.zipWithNext().all { (x, y) -> y > x })
   }
 }

@@ -20,7 +20,8 @@ class WatchCommandService : WearableListenerService() {
       Log.d(TAG, "Dropped an undecodable watch command")
       return
     }
-    if (!RecorderController.active) {
+    // `recording` is true only while a MediaRecorder runs (recording or paused), not while a start is merely reserved.
+    if (!RecorderController.recording) {
       // Android 8+ refuses startService from the background when no foreground service runs.
       Log.d(TAG, "Dropped watch command ${command.id}: nothing is recording")
       return
