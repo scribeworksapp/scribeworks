@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { describeRecordingsRepoContract } from '../core/recordings/repoContract';
 import { createBetterSqliteDb } from './betterSqliteDb';
+import { buildCreateRequest } from '../upload/createRequest';
 import { migrations } from './migrations';
 import { createSqliteRepo } from './sqliteRepo';
 
@@ -74,6 +75,29 @@ describe('sqlite repo', () => {
 
     expect((await repo.get('old-1'))?.sendToWebhooks).toBe(true);
     expect(await db.all('PRAGMA user_version')).toEqual([{ user_version: migrations.length }]);
+  });
+
+  it('migrations: an old database migrates with no bookmarks', async () => {
+    const db = createBetterSqliteDb(join(dir, 'old-bookmarks.db'));
+    await db.exec(migrations[0]);
+    await db.exec('PRAGMA user_version = 1');
+    await db.run(
+      `INSERT INTO recordings (id, source_kind, source_name, external_id, title, recorded_at, duration_ms,
+         mime_type, stage, created_at)
+       VALUES ('old-2', 'plaud', 'Plaud', 'old', 'Old', '2026-12-01T08:00:00+07:00', 1000, 'audio/ogg', 'uploaded', '2026-12-01T00:00:00Z')`,
+    );
+
+    const repo = createSqliteRepo(db, options());
+
+    expect((await repo.get('old-2'))?.bookmarksMs).toBeUndefined();
+  });
+
+  it('bookmarks: a saved row goes through buildCreateRequest with them', async () => {
+    const repo = createSqliteRepo(createBetterSqliteDb(), options());
+    const { recording } = await repo.add({ ...newRecording, bookmarksMs: [4200, 17500] });
+    const done = await repo.update(recording.id, { language: 'en', engine: 'whisper' });
+
+    expect(buildCreateRequest(done, [], 'Pixel').bookmarksMs).toEqual([4200, 17500]);
   });
 
   it('sqlite repo: migrates from version 0', async () => {
