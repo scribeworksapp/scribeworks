@@ -20,7 +20,14 @@ describe('PendingStops.swift', () => {
     expect(keys.size).toBeGreaterThan(0);
     for (const key of keys) {
       expect(properties, key).toContain(key);
-      expect(struct, key).toContain(`"${key}": ${key}`);
+      expect(struct, key).toMatch(new RegExp(`"${key}":\\s*${key}\\b`));
     }
+  });
+
+  it('reads a stop with no startedFrom key as app (C2)', () => {
+    const swift = readFileSync(join(root, 'modules/lock-card/ios/PendingStops.swift'), 'utf8');
+    expect(swift).toMatch(
+      /decodeIfPresent\(StartedFrom\.self, forKey: \.startedFrom\) \?\? \.app\s*$/m,
+    );
   });
 });
