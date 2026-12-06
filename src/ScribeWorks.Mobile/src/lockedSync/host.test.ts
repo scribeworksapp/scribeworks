@@ -931,6 +931,54 @@ describe('locked-sync host', () => {
       expect(t.calls('end')).toEqual([]);
     });
 
+    const chargingCardUp = async (t: ReturnType<typeof setup>) => {
+      await t.settings.set({ onlyWhileCharging: true });
+      t.power.set({ charging: false });
+      t.handle();
+      await flush();
+      t.setAppState('background');
+      await flush();
+      expect(t.calls('end').at(-1)).toMatchObject({ card: waitingCard });
+    };
+
+    it('Host_Android_SettingOffReplacesChargingCardAndSchedulesWifi', async () => {
+      const t = setup({ appState: 'active' });
+      await t.add('a', 'waiting_network');
+      await chargingCardUp(t);
+      await t.settings.set({ onlyWhileCharging: false });
+      await flush();
+      expect(t.calls('end').at(-1)).toMatchObject({ card: { text: 'Waiting' }, lingerMs: 0 });
+      expect(t.calls('schedule').at(-1)).toEqual({
+        method: 'schedule',
+        reason: 'wifi',
+        delayMs: 1000,
+      });
+    });
+
+    it('Host_Android_EverythingSyncedInFrontRemovesChargingCard', async () => {
+      const t = setup({ appState: 'active' });
+      const a = await t.add('a');
+      await t.settings.set({ onlyWhileCharging: true });
+      t.power.set({ charging: false });
+      t.handle();
+      await flush();
+      t.lockedSync.emit('window', { state: 'open', kind: 'worker' });
+      await flush();
+      expect(t.calls('end').at(-1)).toMatchObject({ card: waitingCard });
+      await t.repo.update(a.id, { stage: 'uploaded' });
+      await flush();
+      expect(t.calls('end').at(-1)).toEqual({ method: 'end', card: null, lingerMs: 0 });
+    });
+
+    it('Host_Android_ComingToFrontRemovesChargingCard', async () => {
+      const t = setup({ appState: 'active' });
+      await t.add('a');
+      await chargingCardUp(t);
+      t.setAppState('active');
+      await flush();
+      expect(t.calls('end').at(-1)).toEqual({ method: 'end', card: null, lingerMs: 0 });
+    });
+
     it('Host_Ios_OnlyWhileChargingSchedulesNothing', async () => {
       const t = setup({ platform: 'ios', appState: 'active' });
       await t.add('a');
@@ -959,7 +1007,7 @@ describe('locked-sync host', () => {
 
     it('Host_Android_TwoStalledLimitClosesStopRescheduling', async () => {
       const t = setup();
-      await t.add('a', 'transcribing');
+      await t.add('a', 'transcribed');
       t.handle();
       await openWindow(t);
       await closeAtLimit(t);
@@ -973,9 +1021,21 @@ describe('locked-sync host', () => {
       expect(t.calls('end').at(-1)).toMatchObject({ card: { title: 'ScribeWorks' }, lingerMs: 0 });
     });
 
+    it('Host_Android_HotWindowsAlwaysScheduleLater', async () => {
+      const t = setup();
+      await t.add('a', 'paused_hot');
+      t.thermal.set(true);
+      t.handle();
+      for (let i = 0; i < 3; i++) {
+        await openWindow(t);
+        await closeAtLimit(t);
+      }
+      expect(t.calls('schedule')).toEqual([later, later, later]);
+    });
+
     it('Host_Android_ProgressingWindowKeepsRescheduling', async () => {
       const t = setup();
-      const r = await t.add('a', 'transcribing');
+      const r = await t.add('a', 'transcribed');
       t.handle();
       for (let i = 1; i <= 4; i++) {
         await openWindow(t);
@@ -987,7 +1047,7 @@ describe('locked-sync host', () => {
 
     it('Host_Android_CardActionResetsTheStalledCount', async () => {
       const t = setup();
-      await t.add('a', 'transcribing');
+      await t.add('a', 'transcribed');
       t.handle();
       await openWindow(t);
       await closeAtLimit(t);
@@ -1003,7 +1063,7 @@ describe('locked-sync host', () => {
 
     it('Host_Android_AppToFrontResetsTheStalledCount', async () => {
       const t = setup();
-      await t.add('a', 'transcribing');
+      await t.add('a', 'transcribed');
       t.handle();
       await openWindow(t);
       await closeAtLimit(t);

@@ -111,6 +111,8 @@ export function startLockedSync(services: Services, env: HostEnv): LockedSyncHan
   let openSnapshot = '';
   let stalledSnapshot = '';
   let stalledWindows = 0;
+  // True while the "Waits for charging" card is the one the host last posted and nothing has replaced it.
+  let chargingCardUp = false;
 
   const allowed = () => {
     const s = lockedSyncSettings.get();
@@ -135,15 +137,27 @@ export function startLockedSync(services: Services, env: HostEnv): LockedSyncHan
     const result = present(await repo.list());
     lockedSync.writeWidget(result.widget);
     if (result.phase === 'done') {
+      chargingCardUp = false;
       lockedSync.end(null, 0);
       return;
     }
+    chargingCardUp = true;
     lockedSync.end(CHARGING_CARD, 0);
     lockedSync.schedule('charging', 0);
   };
 
   const snapshot = (rows: readonly LocalRecording[]) =>
     rows.map((r) => `${r.id}:${r.stage}:${r.progress}`).join('|');
+
+  // A window is stalled only when upload work is all that is left: rows in a transcribe stage or paused for heat can
+  // change nothing a window could see, and a hot phone must keep getting 'later' so cooling finds a window.
+  const uploadWorkOnly = (rows: readonly LocalRecording[]) => {
+    if (thermal.hot) return false;
+    const work = rows.filter((r) => !['uploaded', 'failed', 'waiting_network'].includes(r.stage));
+    return (
+      work.length > 0 && work.every((r) => r.stage === 'transcribed' || r.stage === 'uploading')
+    );
+  };
 
   const resetStalled = () => {
     stalledWindows = 0;
@@ -334,10 +348,12 @@ export function startLockedSync(services: Services, env: HostEnv): LockedSyncHan
   };
 
   // Set before begin(), so the open event counts as ours whenever it arrives; cleared when begin refuses.
-  const begin = async (card: CardPayload) => {
+  const begin = async (card: CardPayload): Promise<boolean> => {
     ownPending = true;
     try {
-      if (!(await lockedSync.begin(card))) ownPending = false;
+      const began = await lockedSync.begin(card);
+      if (!began) ownPending = false;
+      return began;
     } catch (error) {
       ownPending = false;
       throw error;
@@ -355,7 +371,8 @@ export function startLockedSync(services: Services, env: HostEnv): LockedSyncHan
       lockedSync.writeWidget(result.widget);
       if (result.phase !== 'done' && result.card) lockedSync.end(result.card, 0);
       const atLimit = reason === 'limit' || reason === 'expired';
-      if (atLimit) {
+      if (atLimit && !uploadWorkOnly(rows)) resetStalled();
+      else if (atLimit) {
         const after = snapshot(rows);
         // Stalled: this window left the rows exactly as it found them, and as the previous stalled window left them.
         if (after === openSnapshot && (stalledWindows === 0 || after === stalledSnapshot)) {
@@ -378,9 +395,43 @@ export function startLockedSync(services: Services, env: HostEnv): LockedSyncHan
     });
   };
 
+  // The charging card no longer applies (setting off, nothing left, or the app is in front): replace or clear it, and ask
+  // for the right worker, since 'charging' replaced the earlier one under the same unique work name. True when it acted.
+  const reconcileCharging = async (): Promise<boolean> => {
+    if (!chargingCardUp || open) return false;
+    const result = present(await repo.list());
+    if (result.phase !== 'done' && waitsForCharging()) return false;
+    chargingCardUp = false;
+    lockedSync.writeWidget(result.widget);
+    if (result.phase === 'done' || !allowed()) {
+      lockedSync.end(null, 0);
+      return true;
+    }
+    if (inFront) {
+      lockedSync.end(null, 0);
+      if (result.schedule) lockedSync.schedule(result.schedule.reason, result.schedule.delayMs);
+      return true;
+    }
+    if (result.phase === 'working' && result.card) {
+      if (!(await begin(result.card))) {
+        lockedSync.end(null, 0);
+        lockedSync.schedule('later', LIMIT_RESCHEDULE_MS);
+      }
+      return true;
+    }
+    lockedSync.end(result.card, 0);
+    if (result.schedule) lockedSync.schedule(result.schedule.reason, result.schedule.delayMs);
+    return true;
+  };
+
   const goToFront = async () => {
     inFront = true;
     resetStalled();
+    if (chargingCardUp && !open) {
+      chargingCardUp = false;
+      lockedSync.end(null, 0);
+    }
+    chargingCardUp = false;
     if (open) {
       await closeWindow(async () => {
         lockedSync.end(null, 0);
@@ -400,11 +451,13 @@ export function startLockedSync(services: Services, env: HostEnv): LockedSyncHan
   const goToBackground = async () => {
     inFront = false;
     applyGate();
+    if (await reconcileCharging()) return;
     const result = present(await repo.list());
     lockedSync.writeWidget(result.widget);
     if (env.platform === 'android' && !open && result.phase === 'working' && allowed()) {
       if (result.card) await begin(result.card);
     } else if (!open && result.phase !== 'done' && waitsForCharging()) {
+      chargingCardUp = true;
       lockedSync.end(CHARGING_CARD, 0);
       lockedSync.schedule('charging', 0);
     }
@@ -420,6 +473,11 @@ export function startLockedSync(services: Services, env: HostEnv): LockedSyncHan
     const cardKey = `${result.phase}|${result.card?.title ?? ''}`;
     const cardChanged = cardKey !== lastCardKey;
     lastCardKey = cardKey;
+    // Everything synced in front while the charging card was up (a worker window posted it): nothing is left to wait for.
+    if (inFront && chargingCardUp && !open && result.phase === 'done') {
+      chargingCardUp = false;
+      lockedSync.end(null, 0);
+    }
     // The throttle never drops the update for a stage, phase or title change.
     if (
       open &&
@@ -463,7 +521,12 @@ export function startLockedSync(services: Services, env: HostEnv): LockedSyncHan
   cleanups.push(thermal.subscribe(trigger));
   cleanups.push(session.subscribe(trigger));
   cleanups.push(env.onNetwork(trigger));
-  cleanups.push(lockedSyncSettings.subscribe(() => void onRowsChanged()));
+  cleanups.push(
+    lockedSyncSettings.subscribe(() => {
+      void onRowsChanged();
+      void reconcileCharging();
+    }),
+  );
   cleanups.push(
     env.onAppState((state) => {
       if (state === 'background') void goToBackground();
