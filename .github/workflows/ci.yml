@@ -238,6 +238,10 @@ jobs:
         run: pnpm exec expo prebuild --platform ios --clean --no-install
       - name: Install pods
         working-directory: src/ScribeWorks.Mobile/ios
+        env:
+          # sherpa-onnx's podspec downloads its prebuilt frameworks from GitHub releases; unauthenticated calls hit the
+          # rate limit on shared runners.
+          GITHUB_TOKEN: ${{ github.token }}
         run: pod install
       - name: Build for the simulator
         working-directory: src/ScribeWorks.Mobile/ios
