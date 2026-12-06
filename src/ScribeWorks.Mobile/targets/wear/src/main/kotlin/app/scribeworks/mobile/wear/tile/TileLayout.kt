@@ -102,7 +102,8 @@ internal fun dynamicTime(baseMs: Long): DynamicString {
   val base = DynamicInstant.withSecondsPrecision(Instant.ofEpochMilli(baseMs))
   val elapsed = base.durationUntil(DynamicInstant.platformTimeWithSecondsPrecision())
   val twoDigits = DynamicInt32.IntFormatter.Builder().setMinIntegerDigits(2).build()
-  val hours = elapsed.toIntHours() // not getHoursPart(): that wraps at 24 h
+  // toIntHours(), not getHoursPart(): the latter wraps at 24 h. The 24 h display is a device check (docs/watch-remote.md).
+  val hours = elapsed.toIntHours()
   val minutes = elapsed.getMinutesPart()
   val hasHours = hours.gt(0)
   val hoursPrefix = DynamicString.onCondition(hasHours).use(hours.format().concat(DynamicString.constant(":"))).elseUse("")
