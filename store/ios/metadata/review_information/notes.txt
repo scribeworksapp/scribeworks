@@ -1,0 +1,14 @@
+ScribeWorks records audio on the phone, transcribes it on the phone, and uploads the audio and transcript to the user's own ScribeWorks server. A web app on that server is where recordings are read, searched and shared.
+
+The app needs a ScribeWorks server. The hosted one is prod.scribeworks.app.
+
+Sign in: on the sign-in screen, "Your server" is blank. Type prod.scribeworks.app there and tap Sign in. Sign-in happens in the system browser, on the server's web sign-in page. Use the account from the App Review sign-in fields set in App Store Connect (they are not in this repository, which is public). Then return to the app.
+
+Try it: tap Record, speak for a few seconds and stop. The first recording downloads the speech-to-text model (about 375 MB, progress shown in Settings > Transcription), so its transcript appears only after that download finishes. Transcription then runs on the phone. The audio and transcript are uploaded to the user's server.
+
+Permissions and background modes:
+- Microphone: records when you tap Record.
+- Bluetooth and the bluetooth-central background mode: copy recordings from a Bluetooth voice recorder that the user pairs. The app does not use Bluetooth otherwise.
+- audio background mode: keeps a recording going when the screen is locked.
+
+The app uses no location and no camera. Audio and transcripts go only to the server the user signs in to.
