@@ -49,6 +49,7 @@ export function createModelStore(deps: ModelStoreDeps): ModelStore {
   const infos: ModelInfo[] = catalog.map((m) => m.info);
   const states = new Map<string, ModelState>();
   const jobs = new Map<string, Promise<ModelFiles>>();
+  const stops = new Map<string, AbortController>();
   const listeners = new Set<() => void>();
   let selected = catalog[0].info.id;
   let language = 'detect';
@@ -174,10 +175,21 @@ export function createModelStore(deps: ModelStoreDeps): ModelStore {
       }
       const running = jobs.get(id);
       if (running) return running;
-      const job = fetchModel(model, onProgress, signal).finally(() => jobs.delete(id));
+      // The store's own controller, so cancel() can stop the job; the caller's signal stops it too.
+      const stop = new AbortController();
+      const abort = () => stop.abort();
+      if (signal.aborted) abort();
+      signal.addEventListener('abort', abort, { once: true });
+      stops.set(id, stop);
+      const job = fetchModel(model, onProgress, stop.signal).finally(() => {
+        signal.removeEventListener('abort', abort);
+        stops.delete(id);
+        jobs.delete(id);
+      });
       jobs.set(id, job);
       return job;
     },
+    cancel: (id) => stops.get(id)?.abort(),
     subscribe(listener) {
       listeners.add(listener);
       return () => void listeners.delete(listener);

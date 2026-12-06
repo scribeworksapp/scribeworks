@@ -64,6 +64,7 @@ export function createFakeModelStore(): ModelStore {
       onProgress(1);
       return { id, files: {} };
     },
+    cancel: () => undefined,
     subscribe(listener) {
       listeners.add(listener);
       return () => void listeners.delete(listener);
