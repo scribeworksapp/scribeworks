@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>ScribeWorks Play feature graphic</title>
+    <link rel="stylesheet" href="../_shared/common.css" />
+    <link rel="stylesheet" href="../_shared/screens.css" />
+    <style>
+      .feature { position: relative; width: 1024px; height: 500px; overflow: hidden; background: var(--night-surface); color: var(--night-ink); }
+      .text { position: absolute; left: 64px; top: 104px; width: 520px; }
+      .text img { display: block; height: 52px; width: auto; }
+      .text h1 { font-weight: 800; font-size: 56px; line-height: 1.08; letter-spacing: -0.015em; margin-top: 34px; text-wrap: balance; }
+      .text p { color: var(--night-dim); opacity: 0.86; font-size: 24px; line-height: 1.35; text-wrap: balance; margin-top: 16px; }
+      .phone-box { position: absolute; left: 640px; top: 60px; width: 330px; }
+    </style>
+  </head>
+  <body data-frame="android">
+    <script src="../_shared/screens.js"></script>
+    <script>
+      document.body.innerHTML = `<section class="feature" data-shot="1-feature"><div class="text">
+        <img src="../../../design/brand/logo/lockup-dark.svg" alt="ScribeWorks" />
+        <h1>Every recording in one list</h1><p>Transcribed on your phone, kept on your own server.</p></div>
+        ${SW.phone('transcript', false)}</section>`;
+      SW.fit();
+    </script>
+  </body>
+</html>

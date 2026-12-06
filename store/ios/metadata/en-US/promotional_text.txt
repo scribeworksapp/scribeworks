@@ -1,0 +1,1 @@
+Record or import audio, get the transcript on your phone, and keep it all on your own server. Open source and self-hostable.
