@@ -15,6 +15,9 @@ class WatchProtocolTest {
     return JSONArray(stream.bufferedReader().use { it.readText() })
   }
 
+  // Android's org.json has no `similar`: same keys, equal values (both sides come through the same parser).
+  private fun same(a: JSONObject, b: JSONObject) = a.keys().asSequence().toSet() == b.keys().asSequence().toSet() && a.keys().asSequence().all { a.get(it) == b.get(it) }
+
   private fun bytes(json: JSONObject) = json.toString().toByteArray(Charsets.UTF_8)
 
   @Test
@@ -39,7 +42,7 @@ class WatchProtocolTest {
       assertEquals(json.getLong("sentAtMs"), state.sentAtMs)
       assertEquals(json.getInt("bookmarkCount"), state.bookmarkCount)
       assertEquals(state, WatchProtocol.decodeState(WatchProtocol.encodeState(state)))
-      assertTrue("encoded state $i matches the golden", json.similar(JSONObject(String(WatchProtocol.encodeState(state)))))
+      assertTrue("encoded state $i matches the golden", same(json, JSONObject(String(WatchProtocol.encodeState(state)))))
     }
   }
 
@@ -57,7 +60,7 @@ class WatchProtocolTest {
       assertEquals(json.getString("recordingId"), command.recordingId)
       assertEquals(json.getLong("sentAtMs"), command.sentAtMs)
       assertEquals(command, WatchProtocol.decodeCommand(WatchProtocol.encodeCommand(command)))
-      assertTrue("encoded command $i matches the golden", json.similar(JSONObject(String(WatchProtocol.encodeCommand(command)))))
+      assertTrue("encoded command $i matches the golden", same(json, JSONObject(String(WatchProtocol.encodeCommand(command)))))
       seen += command.command
     }
     assertEquals(listOf("pause", "resume", "bookmark", "stop"), seen)
