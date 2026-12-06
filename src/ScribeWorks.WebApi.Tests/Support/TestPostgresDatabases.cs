@@ -140,10 +140,7 @@ public static class TestPostgresDatabases
     private static void DropDatabase(string name)
     {
         var connectionString = ConnectionStringFor(name);
-        using (var own = new NpgsqlConnection(connectionString))
-        {
-            NpgsqlConnection.ClearPool(own);
-        }
+        TestPostgresConnectionMonitoring.ClearConnectionPool(connectionString);
 
         using var admin = OpenAdmin();
         Execute(admin, $"DROP DATABASE IF EXISTS \"{name}\" WITH (FORCE)");
