@@ -5,10 +5,11 @@ on:
     branches: [main]
   pull_request:
 
-# A newer push to a pull request cancels the run it supersedes; runs on main always finish.
+# Runs are never cancelled: pushes from several agents cancelled the slow native jobs (SCR-556). GitHub still keeps only
+# the newest pending run per ref.
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: false
 
 jobs:
   # Path filters, computed once so a skipped job never takes a runner. Each output is 'true' or 'false', and always
@@ -141,6 +142,7 @@ jobs:
       # The phone screens through react-native-web (design/scr-2-v1 parity, SCR-2 D26): baselines live in
       # src/ScribeWorks.Mobile/design-parity/. Runs after test-ct so the Client's install is already used.
       - name: phone design parity
+        if: ${{ !cancelled() }}
         working-directory: src
         run: |
           pnpm install --frozen-lockfile --filter scribe-works-mobile...
