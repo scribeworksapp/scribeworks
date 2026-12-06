@@ -4,6 +4,6 @@
     "modules": ["LockCardModule", "LockedSyncModule"]
   },
   "android": {
-    "modules": ["expo.modules.lockcard.LockCardModule"]
+    "modules": ["expo.modules.lockcard.LockCardModule", "expo.modules.lockcard.LockedSyncModule"]
   }
 }
