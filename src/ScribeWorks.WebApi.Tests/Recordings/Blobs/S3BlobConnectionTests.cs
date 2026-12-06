@@ -42,8 +42,11 @@ public class S3BlobConnectionTests
     [TestCase("bucket=b;region=r;color=red", "unknown setting 'color'")]
     [TestCase("bucket=b;serviceUrl=ftp://x", "not an http(s) URL")]
     [TestCase("bucket=b;region=r;forcePathStyle=maybe", "not true or false")]
+    [TestCase("bucket=b;region=r;forcePathStyle=", "not true or false")]
     [TestCase("bucket=b;region=r;anonymous=maybe", "anonymous that is not true or false")]
+    [TestCase("bucket=b;region=r;anonymous=", "not true or false")]
     [TestCase("bucket=b;region=r;anonymous=true;accessKey=ak;secretKey=sk", "together with accessKey")]
+    [TestCase("bucket=b;serviceUrl=http://user:pass@rustfs:9000", "must not include credentials")]
     public void Parse_WhenUnusable_ShouldNameTheProblem(string text, string expected)
     {
         var failure = Should.Throw<FormatException>(() => S3BlobConnection.Parse(text));
@@ -61,6 +64,14 @@ public class S3BlobConnectionTests
     }
 
     [Test]
+    public void ToString_WhenServiceUrlHasAQuery_ShouldOmitTheQuery()
+    {
+        var connection = S3BlobConnection.Parse("bucket=b;serviceUrl=http://rustfs:9000/data?token=hidden");
+
+        connection.ToString().ShouldBe("bucket=b;region=;serviceUrl=http://rustfs:9000/data;accessKey=;secretKey=;forcePathStyle=False;prefix=;anonymous=False");
+    }
+
+    [Test]
     [RequiresTestS3]
     public async Task Startup_WhenBucketIsMissing_ShouldThrow()
     {
@@ -68,6 +79,31 @@ public class S3BlobConnectionTests
         var connection = S3BlobConnection.Parse($"{RequiresTestS3Attribute.ConnectionSettings};bucket={bucket}");
         using var store = new S3BlobStore(connection);
 
-        await Should.ThrowAsync<InvalidOperationException>(async () => await store.EnsureBucketExistsAsync(CancellationToken.None));
+        var failure = await Should.ThrowAsync<InvalidOperationException>(async () => await store.EnsureBucketExistsAsync(CancellationToken.None));
+
+        failure.Message.ShouldContain(S3BlobConnection.SETTING);
+        failure.Message.ShouldContain(bucket);
+    }
+
+    [Test]
+    [RequiresTestS3]
+    public async Task Startup_WhenAccessIsDenied_ShouldThrow()
+    {
+        var owned = await S3TestBuckets.NewBucketAsync();
+        try
+        {
+            var denied = S3BlobConnection.Parse(
+                $"{RequiresTestS3Attribute.ConnectionSettings};bucket={owned.Bucket};accessKey=wrong-key;secretKey=wrong-secret");
+            using var store = new S3BlobStore(denied);
+
+            var failure = await Should.ThrowAsync<InvalidOperationException>(async () => await store.EnsureBucketExistsAsync(CancellationToken.None));
+
+            failure.Message.ShouldContain(S3BlobConnection.SETTING);
+            failure.Message.ShouldContain(owned.Bucket);
+        }
+        finally
+        {
+            await S3TestBuckets.DeleteBucketAsync(owned);
+        }
     }
 }

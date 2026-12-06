@@ -82,7 +82,8 @@ public class BlobStoreChoiceTests
                 _ = factory.Server;
             });
 
-            failure.Message.ShouldContain("SCRIBEWORKS_BLOB_S3_CONNECTION");
+            failure.Message.ShouldContain(S3BlobConnection.SETTING);
+            failure.Message.ShouldContain(bucket);
         }
         finally
         {

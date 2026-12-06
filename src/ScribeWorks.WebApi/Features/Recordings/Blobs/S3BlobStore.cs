@@ -4,31 +4,44 @@ using Amazon.Runtime;
 using Amazon.S3;
 using Amazon.S3.Model;
 using Amazon.S3.Transfer;
-using Amazon.S3.Util;
 using ScribeWorks.WebApi.Features.Recordings;
 
 namespace ScribeWorks.WebApi.Features.Recordings.Blobs;
 
-public sealed class S3BlobStore(S3BlobConnection connection) : IBlobStore, IDisposable
+public sealed class S3BlobStore : IBlobStore, IDisposable
 {
     private const int BufferSize = 81920;
 
-    private readonly AmazonS3Client _client = CreateClient(connection);
+    private readonly string _uploadScratch = Path.Combine(Path.GetTempPath(), $"scribe-s3-{Guid.NewGuid():N}");
+    private readonly AmazonS3Client _client;
 
-    public S3BlobConnection Connection { get; } = connection;
+    public S3BlobStore(S3BlobConnection connection)
+    {
+        Connection = connection;
+        _client = CreateClient(connection);
+        Directory.CreateDirectory(_uploadScratch);
+    }
+
+    public S3BlobConnection Connection { get; }
 
     public async Task EnsureBucketExistsAsync(CancellationToken cancellationToken)
     {
-        if (!await AmazonS3Util.DoesS3BucketExistV2Async(_client, Connection.Bucket))
+        try
         {
-            throw MissingBucket(null);
+            await _client.ListObjectsV2Async(
+                new ListObjectsV2Request { BucketName = Connection.Bucket, MaxKeys = 1 },
+                cancellationToken);
+        }
+        catch (AmazonS3Exception e) when (e.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.Forbidden)
+        {
+            throw BucketUnreachable(e);
         }
     }
 
     public async Task<long> SaveAsync(string key, Stream content, CancellationToken cancellationToken)
     {
         var objectKey = ObjectKey(key);
-        var tempPath = Path.Combine(Path.GetTempPath(), $"scribe-s3-{Guid.NewGuid():N}.tmp");
+        var tempPath = Path.Combine(_uploadScratch, $"{Guid.NewGuid():N}.tmp");
         try
         {
             await using (var file = new FileStream(tempPath, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None, BufferSize, FileOptions.Asynchronous))
@@ -63,11 +76,7 @@ public sealed class S3BlobStore(S3BlobConnection connection) : IBlobStore, IDisp
         }
         catch (AmazonS3Exception e) when (e.StatusCode == HttpStatusCode.NotFound)
         {
-            if (!await BucketExistsAsync())
-            {
-                throw MissingBucket(e);
-            }
-
+            await EnsureBucketExistsAsync(cancellationToken);
             return null;
         }
     }
@@ -76,7 +85,7 @@ public sealed class S3BlobStore(S3BlobConnection connection) : IBlobStore, IDisp
     {
         cancellationToken.ThrowIfCancellationRequested();
         var objectKey = ObjectKey(key);
-        var tempPath = Path.Combine(Path.GetTempPath(), $"scribe-s3-local-{Guid.NewGuid():N}.tmp");
+        var tempPath = Path.Combine(_uploadScratch, $"{Guid.NewGuid():N}.tmp");
         try
         {
             var transfer = new TransferUtility(_client);
@@ -86,11 +95,7 @@ public sealed class S3BlobStore(S3BlobConnection connection) : IBlobStore, IDisp
         catch (AmazonS3Exception e) when (e.StatusCode == HttpStatusCode.NotFound)
         {
             TryDelete(tempPath);
-            if (!await BucketExistsAsync())
-            {
-                throw MissingBucket(e);
-            }
-
+            await EnsureBucketExistsAsync(cancellationToken);
             throw new FileNotFoundException("Blob not found.", key);
         }
         catch
@@ -102,7 +107,11 @@ public sealed class S3BlobStore(S3BlobConnection connection) : IBlobStore, IDisp
 
     public long? FreeBytes() => null;
 
-    public void Dispose() => _client.Dispose();
+    public void Dispose()
+    {
+        _client.Dispose();
+        TryDeleteTree(_uploadScratch);
+    }
 
     private static AmazonS3Client CreateClient(S3BlobConnection connection)
     {
@@ -134,9 +143,6 @@ public sealed class S3BlobStore(S3BlobConnection connection) : IBlobStore, IDisp
 
     private string ObjectKey(string key) => Connection.Prefix + key;
 
-    private async Task<bool> BucketExistsAsync()
-        => await AmazonS3Util.DoesS3BucketExistV2Async(_client, Connection.Bucket);
-
     private async Task<T> WithBucketCheck<T>(Func<Task<T>> call)
     {
         try
@@ -145,7 +151,7 @@ public sealed class S3BlobStore(S3BlobConnection connection) : IBlobStore, IDisp
         }
         catch (AmazonS3Exception e) when (e.ErrorCode == "NoSuchBucket")
         {
-            throw MissingBucket(e);
+            throw BucketUnreachable(e);
         }
     }
 
@@ -157,12 +163,14 @@ public sealed class S3BlobStore(S3BlobConnection connection) : IBlobStore, IDisp
         }
         catch (AmazonS3Exception e) when (e.ErrorCode == "NoSuchBucket")
         {
-            throw MissingBucket(e);
+            throw BucketUnreachable(e);
         }
     }
 
-    private InvalidOperationException MissingBucket(Exception? inner)
-        => new($"The S3 bucket '{Connection.Bucket}' does not exist. Create it before using {S3BlobConnection.SETTING}.", inner);
+    private InvalidOperationException BucketUnreachable(Exception? inner)
+        => new(
+            $"{S3BlobConnection.SETTING} cannot reach bucket '{Connection.Bucket}'. Create the bucket and check credentials and network access.",
+            inner);
 
     private static void TryDelete(string path)
     {
@@ -176,6 +184,21 @@ public sealed class S3BlobStore(S3BlobConnection connection) : IBlobStore, IDisp
         catch (IOException)
         {
             // The save's own error is the one to report; a leftover temp file is harmless.
+        }
+    }
+
+    private static void TryDeleteTree(string path)
+    {
+        try
+        {
+            if (Directory.Exists(path))
+            {
+                Directory.Delete(path, recursive: true);
+            }
+        }
+        catch (IOException)
+        {
+            // A leftover temp folder is harmless once the store is disposed.
         }
     }
 }

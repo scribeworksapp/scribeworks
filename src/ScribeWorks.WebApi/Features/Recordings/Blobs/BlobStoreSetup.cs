@@ -21,7 +21,6 @@ public static class BlobStoreSetup
 
             return new FileBlobStore(configuration);
         });
-        services.AddSingleton<IHostedService, BlobStoreStartup>();
         return services;
     }
 }

@@ -13,7 +13,7 @@ internal sealed class S3RangedBlobStream : Stream
     private readonly string _objectKey;
     private readonly string _etag;
     private readonly long _length;
-    private readonly CancellationToken _cancellationToken;
+    private readonly SemaphoreSlim _openLock = new(1, 1);
 
     private long _position;
     private GetObjectResponse? _response;
@@ -28,12 +28,12 @@ internal sealed class S3RangedBlobStream : Stream
         long length,
         CancellationToken cancellationToken)
     {
+        _ = cancellationToken;
         _client = client;
         _bucket = bucket;
         _objectKey = objectKey;
         _etag = etag;
         _length = length;
-        _cancellationToken = cancellationToken;
     }
 
     public override bool CanRead => !_disposed;
@@ -63,7 +63,7 @@ internal sealed class S3RangedBlobStream : Stream
             return 0;
         }
 
-        EnsureResponse();
+        WaitForSource(CancellationToken.None);
         var read = _source!.Read(buffer, offset, count);
         _position += read;
         return read;
@@ -86,7 +86,7 @@ internal sealed class S3RangedBlobStream : Stream
 
         if (next != _position)
         {
-            CloseResponse();
+            ResetResponse();
             _position = next;
         }
 
@@ -97,6 +97,9 @@ internal sealed class S3RangedBlobStream : Stream
 
     public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
 
+    public override Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken)
+        => ReadMemoryAsync(buffer.AsMemory(offset, count), cancellationToken).AsTask();
+
     public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
         => ReadMemoryAsync(buffer, cancellationToken);
 
@@ -105,7 +108,8 @@ internal sealed class S3RangedBlobStream : Stream
         if (disposing && !_disposed)
         {
             _disposed = true;
-            CloseResponse();
+            ResetResponse();
+            _openLock.Dispose();
         }
 
         base.Dispose(disposing);
@@ -114,18 +118,19 @@ internal sealed class S3RangedBlobStream : Stream
     private async ValueTask<int> ReadMemoryAsync(Memory<byte> buffer, CancellationToken cancellationToken)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
+        cancellationToken.ThrowIfCancellationRequested();
         if (buffer.Length == 0)
         {
             return 0;
         }
 
-        await EnsureResponseAsync().ConfigureAwait(false);
+        await PopulateSourceAsync(cancellationToken).ConfigureAwait(false);
         var read = await _source!.ReadAsync(buffer, cancellationToken).ConfigureAwait(false);
         _position += read;
         return read;
     }
 
-    private void EnsureResponse()
+    private void WaitForSource(CancellationToken cancellationToken)
     {
         if (_source is not null)
         {
@@ -138,48 +143,11 @@ internal sealed class S3RangedBlobStream : Stream
             return;
         }
 
-        GetObjectResponse? opened = null;
-        Exception? failure = null;
-        using (var done = new ManualResetEventSlim(initialState: false))
-        {
-            _ = Task.Run(async () =>
-            {
-                try
-                {
-                    opened = await _client.GetObjectAsync(RangedRequest(), _cancellationToken).ConfigureAwait(false);
-                }
-                catch (Exception caught)
-                {
-                    failure = caught;
-                }
-                finally
-                {
-                    done.Set();
-                }
-            }, _cancellationToken);
-            done.Wait(_cancellationToken);
-        }
-
-        if (failure is AmazonS3Exception { StatusCode: HttpStatusCode.PreconditionFailed } precondition)
-        {
-            throw new IOException("The blob changed while it was being read.", precondition);
-        }
-
-        if (failure is AmazonS3Exception { StatusCode: HttpStatusCode.NotFound })
-        {
-            throw new IOException("The blob is no longer available.", failure);
-        }
-
-        if (failure is not null)
-        {
-            throw failure;
-        }
-
-        _response = opened;
-        _source = opened!.ResponseStream;
+        cancellationToken.ThrowIfCancellationRequested();
+        PopulateSourceAsync(cancellationToken).GetAwaiter().GetResult();
     }
 
-    private async Task EnsureResponseAsync()
+    private async Task PopulateSourceAsync(CancellationToken cancellationToken)
     {
         if (_source is not null)
         {
@@ -192,18 +160,39 @@ internal sealed class S3RangedBlobStream : Stream
             return;
         }
 
+        await _openLock.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            _response = await _client.GetObjectAsync(RangedRequest(), _cancellationToken).ConfigureAwait(false);
-            _source = _response.ResponseStream;
+            if (_source is not null)
+            {
+                return;
+            }
+
+            if (_position >= _length)
+            {
+                _source = Stream.Null;
+                return;
+            }
+
+            try
+            {
+                _response = await _client.GetObjectAsync(RangedRequest(), cancellationToken).ConfigureAwait(false);
+                _source = _response.ResponseStream;
+            }
+            catch (OperationCanceledException)
+            {
+                ResetResponse();
+                throw;
+            }
+            catch (Exception exception)
+            {
+                ResetResponse();
+                throw MapGetException(exception);
+            }
         }
-        catch (AmazonS3Exception e) when (e.StatusCode == HttpStatusCode.PreconditionFailed)
+        finally
         {
-            throw new IOException("The blob changed while it was being read.", e);
-        }
-        catch (AmazonS3Exception e) when (e.StatusCode == HttpStatusCode.NotFound)
-        {
-            throw new IOException("The blob is no longer available.", e);
+            _openLock.Release();
         }
     }
 
@@ -215,7 +204,17 @@ internal sealed class S3RangedBlobStream : Stream
         ByteRange = new ByteRange($"bytes={_position}-"),
     };
 
-    private void CloseResponse()
+    private static Exception MapGetException(Exception exception)
+        => exception switch
+        {
+            AmazonS3Exception { StatusCode: HttpStatusCode.PreconditionFailed } precondition
+                => new IOException("The blob changed while it was being read.", precondition),
+            AmazonS3Exception { StatusCode: HttpStatusCode.NotFound } missing
+                => new IOException("The blob is no longer available.", missing),
+            _ => exception,
+        };
+
+    private void ResetResponse()
     {
         if (_response is not null)
         {

@@ -24,6 +24,8 @@ public sealed record S3BlobConnection(
 
     public static S3BlobConnection Parse(string connectionString)
     {
+        RejectBlankBooleanSettings(connectionString);
+
         var builder = new DbConnectionStringBuilder();
         try
         {
@@ -44,10 +46,19 @@ public sealed record S3BlobConnection(
         var region = Value(builder, "region");
         var serviceUrlText = Value(builder, "serviceUrl");
         Uri? serviceUrl = null;
-        if (serviceUrlText is not null
-            && (!Uri.TryCreate(serviceUrlText, UriKind.Absolute, out serviceUrl) || serviceUrl.Scheme is not ("http" or "https")))
+        if (serviceUrlText is not null)
         {
-            throw new FormatException($"{SETTING} has a serviceUrl that is not an http(s) URL.");
+            if (!Uri.TryCreate(serviceUrlText, UriKind.Absolute, out serviceUrl) || serviceUrl.Scheme is not ("http" or "https"))
+            {
+                throw new FormatException($"{SETTING} has a serviceUrl that is not an http(s) URL.");
+            }
+
+            if (!string.IsNullOrEmpty(serviceUrl.UserInfo))
+            {
+                throw new FormatException($"{SETTING} has a serviceUrl that must not include credentials.");
+            }
+
+            serviceUrl = new UriBuilder(serviceUrl) { Query = "", Fragment = "" }.Uri;
         }
 
         if (region is null && serviceUrl is null)
@@ -62,19 +73,8 @@ public sealed record S3BlobConnection(
             throw new FormatException($"{SETTING} needs accessKey and secretKey together, or neither.");
         }
 
-        var forcePathStyleText = Value(builder, "forcePathStyle");
-        var forcePathStyle = false;
-        if (forcePathStyleText is not null && !bool.TryParse(forcePathStyleText, out forcePathStyle))
-        {
-            throw new FormatException($"{SETTING} has a forcePathStyle that is not true or false.");
-        }
-
-        var anonymousText = Value(builder, "anonymous");
-        var anonymous = false;
-        if (anonymousText is not null && !bool.TryParse(anonymousText, out anonymous))
-        {
-            throw new FormatException($"{SETTING} has an anonymous that is not true or false.");
-        }
+        var forcePathStyle = ParseBool(builder, "forcePathStyle", defaultValue: false);
+        var anonymous = ParseBool(builder, "anonymous", defaultValue: false);
 
         if (anonymous && accessKey is not null)
         {
@@ -85,9 +85,78 @@ public sealed record S3BlobConnection(
     }
 
     public override string ToString()
-        => $"bucket={Bucket};region={Region};serviceUrl={ServiceUrl};accessKey={AccessKey};"
+        => $"bucket={Bucket};region={Region};serviceUrl={SafeServiceUrl(ServiceUrl)};accessKey={AccessKey};"
            + $"secretKey={(SecretKey is null ? "" : "***")};forcePathStyle={ForcePathStyle};prefix={Prefix};anonymous={Anonymous}";
+
+    private static bool ParseBool(DbConnectionStringBuilder builder, string key, bool defaultValue)
+    {
+        if (!builder.TryGetValue(key, out var raw))
+        {
+            return defaultValue;
+        }
+
+        if (raw is not string text)
+        {
+            return defaultValue;
+        }
+
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            throw new FormatException($"{SETTING} has a {key} that is not true or false.");
+        }
+
+        if (!bool.TryParse(text.Trim(), out var parsed))
+        {
+            throw new FormatException(string.Equals(key, "anonymous", StringComparison.OrdinalIgnoreCase)
+                ? $"{SETTING} has an anonymous that is not true or false."
+                : $"{SETTING} has a forcePathStyle that is not true or false.");
+        }
+
+        return parsed;
+    }
+
+    private static string SafeServiceUrl(Uri? serviceUrl)
+    {
+        if (serviceUrl is null)
+        {
+            return "";
+        }
+
+        var stripped = new UriBuilder(serviceUrl) { UserName = "", Password = "", Query = "", Fragment = "" }.Uri;
+        var text = stripped.ToString();
+        return text.EndsWith('/') ? text[..^1] : text;
+    }
 
     private static string? Value(DbConnectionStringBuilder builder, string key)
         => builder.TryGetValue(key, out var value) && value is string text && !string.IsNullOrWhiteSpace(text) ? text.Trim() : null;
+
+    private static void RejectBlankBooleanSettings(string connectionString)
+    {
+        foreach (var part in connectionString.Split(';'))
+        {
+            var segment = part.Trim();
+            if (segment.Length == 0)
+            {
+                continue;
+            }
+
+            var separator = segment.IndexOf('=');
+            if (separator < 0)
+            {
+                continue;
+            }
+
+            var key = segment[..separator].Trim();
+            if (!key.Equals("forcePathStyle", StringComparison.OrdinalIgnoreCase)
+                && !key.Equals("anonymous", StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            if (segment[(separator + 1)..].Trim().Length == 0)
+            {
+                throw new FormatException($"{SETTING} has a {key} that is not true or false.");
+            }
+        }
+    }
 }

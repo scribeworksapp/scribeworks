@@ -56,3 +56,9 @@ dotnet_diagnostic.AG0051.severity = none
 # AG0010: fixtures inherit ApiTestFixture on purpose. It owns the app, the temp database and the
 # authenticated client, so each fixture states only what it tests.
 dotnet_diagnostic.AG0010.severity = none
+
+[src/ScribeWorks.WebApi/Features/Recordings/Blobs/S3RangedBlobStream.cs]
+# AG0022: Stream requires sync Read for contract tests; the byte[] ReadAsync override must forward to Memory so reads stay async-only.
+dotnet_diagnostic.AG0022.severity = none
+# AG0032: sync Read blocks on one owned PopulateSourceAsync task so it cannot race a concurrent async read on the same stream instance.
+dotnet_diagnostic.AG0032.severity = none

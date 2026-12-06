@@ -1,8 +1,10 @@
+using Agoda.IoC.Core;
 using ScribeWorks.WebApi.Features.Recordings;
 
 namespace ScribeWorks.WebApi.Features.Recordings.Blobs;
 
 // Logs the chosen store and refuses to start when S3 is configured for a bucket that is not there.
+[RegisterSingleton(For = typeof(IHostedService))]
 public sealed class BlobStoreStartup(IServiceProvider services, ILogger<BlobStoreStartup> logger) : IHostedService
 {
     public async Task StartAsync(CancellationToken cancellationToken)
@@ -12,16 +14,7 @@ public sealed class BlobStoreStartup(IServiceProvider services, ILogger<BlobStor
         if (store is S3BlobStore s3)
         {
             logger.LogInformation("Blob store: S3 ({Description})", s3.Connection.ToString());
-            try
-            {
-                await s3.EnsureBucketExistsAsync(cancellationToken);
-            }
-            catch (Exception)
-            {
-                throw new InvalidOperationException(
-                    $"SCRIBEWORKS_BLOB_S3_CONNECTION names bucket '{s3.Connection.Bucket}', which does not exist or cannot be reached.");
-            }
-
+            await s3.EnsureBucketExistsAsync(cancellationToken);
             return;
         }
 
