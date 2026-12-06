@@ -21,3 +21,4 @@ export { InfoIcon } from './InfoIcon';
 export { WarnIcon } from './WarnIcon';
 export { ServerIcon } from './ServerIcon';
 export { CopyIcon } from './CopyIcon';
+export { LockIcon } from './LockIcon';

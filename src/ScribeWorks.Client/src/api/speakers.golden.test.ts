@@ -28,6 +28,7 @@ const pageKeys: (keyof RecordingPage)[] = [
   'durationMs',
   'words',
   'phoneName',
+  'startedFromLockScreen',
   'engine',
   'language',
   'audioUrl',

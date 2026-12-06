@@ -11,7 +11,7 @@ const toPermission = (r: { granted: boolean; canAskAgain: boolean }) => ({
   canAskAgain: r.canAskAgain,
 });
 
-const micPermission: MicPermissionPort = {
+export const micPermission: MicPermissionPort = {
   get: async () => toPermission(await getRecordingPermissionsAsync()),
   request: async () => toPermission(await requestRecordingPermissionsAsync()),
 };

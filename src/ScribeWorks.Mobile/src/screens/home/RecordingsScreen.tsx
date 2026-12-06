@@ -14,6 +14,7 @@ import { refreshMe } from '../../session/refreshMe';
 import { useServices } from '../../services/ServicesProvider';
 import { fonts, Icon, useTheme } from '../../theme';
 import { StatePill } from '../../theme/StatePill';
+import { LockScreenTag } from '../shared/LockScreenTag';
 import { screenTestIds } from '../screenTestIds';
 import { filterRecordings } from './filterRecordings';
 import { groupRows, rowMeta, sharedMeta, sourceChips } from './recordingRows';
@@ -364,9 +365,18 @@ export function RecordingsScreen({ now = () => new Date() }: { now?: () => Date 
                         failedIn={item.error?.stage}
                       />
                     </View>
-                    <Text style={{ color: colors.inkMuted, fontFamily: fonts.regular }}>
-                      {rowMeta(item, group.key !== 'today')}
-                    </Text>
+                    {item.startedFrom === 'lockScreen' ? (
+                      <View style={styles.metaLine}>
+                        <Text style={{ color: colors.inkMuted, fontFamily: fonts.regular }}>
+                          {rowMeta(item, group.key !== 'today')}
+                        </Text>
+                        <LockScreenTag leadingDot />
+                      </View>
+                    ) : (
+                      <Text style={{ color: colors.inkMuted, fontFamily: fonts.regular }}>
+                        {rowMeta(item, group.key !== 'today')}
+                      </Text>
+                    )}
                     {(item.stage === 'copying' || item.stage === 'transcribing') &&
                       !(waitingForModel && item.stage === 'transcribing') && (
                         <Bar fraction={item.progress} />
@@ -460,6 +470,7 @@ function Chip({
 }
 
 const styles = StyleSheet.create({
+  metaLine: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 6 },
   root: { flex: 1, padding: 16, gap: 12 },
   headingRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   iconButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },

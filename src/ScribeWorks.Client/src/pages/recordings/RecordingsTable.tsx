@@ -5,6 +5,7 @@ import type { RecordingRow } from '../../api/recordingsTypes';
 import { summaryApi } from '../../api/summary';
 import type { SummaryRowLabel } from '../../api/summaryTypes';
 import { isDefaultTitle } from './isDefaultTitle';
+import { LockScreenTag } from '../../components/LockScreenTag';
 import { RecordingSourceIcon } from './RecordingSourceIcon';
 
 const TH = 'bg-ground px-3 py-2 text-xs font-semibold uppercase tracking-[0.04em] text-ink-faint';
@@ -143,6 +144,7 @@ export function RecordingsTable({
                 <span className="inline-flex items-center gap-[5px] text-ink-muted">
                   <RecordingSourceIcon kind={row.sourceKind} size={14} />
                   {row.sourceLabel}
+                  {row.startedFromLockScreen && <LockScreenTag />}
                 </span>
               </td>
               <td className={TD}>{row.recordedLabel}</td>

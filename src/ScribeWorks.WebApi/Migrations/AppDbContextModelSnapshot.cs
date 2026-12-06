@@ -743,6 +743,12 @@ namespace ScribeWorks.WebApi.Migrations
                         .HasColumnType("TEXT")
                         .HasDefaultValue("None");
 
+                    b.Property<string>("StartedFrom")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT")
+                        .HasDefaultValue("App");
+
                     b.Property<string>("Title")
                         .IsRequired()
                         .HasMaxLength(200)

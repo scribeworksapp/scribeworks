@@ -67,6 +67,17 @@ export function describeRecordingsRepoContract(
       ]);
     });
 
+    it('repoContract: startedFrom round-trips; absent stays absent', async () => {
+      const locked = await repo.add(input({ externalId: 'l', startedFrom: 'lockScreen' }));
+      const plain = await repo.add(input({ externalId: 'a' }));
+
+      expect((await repo.get(locked.recording.id))?.startedFrom).toBe('lockScreen');
+      expect((await repo.get(plain.recording.id))?.startedFrom).toBeUndefined();
+      expect((await repo.update(locked.recording.id, { progress: 0.5 })).startedFrom).toBe(
+        'lockScreen',
+      );
+    });
+
     it('list is newest recordedAt first and filters by source', async () => {
       await repo.add(input({ externalId: 'a', recordedAt: '2026-12-01T08:00:00+07:00' }));
       await repo.add(input({ externalId: 'b', recordedAt: '2026-12-03T08:00:00+07:00' }));

@@ -7,6 +7,7 @@ import PlaudConnect from '../app/plaud/connect';
 import Record from '../app/record';
 import Recording from '../app/recording/[id]';
 import Shared from '../app/shared';
+import LockScreenStart from '../app/lock-screen-start';
 import Vocabulary from '../app/vocabulary';
 import SharedRecording from '../app/shared-recording/[id]';
 import SignIn from '../app/sign-in';
@@ -44,6 +45,12 @@ const routes = [
     file: 'vocabulary',
     component: Vocabulary,
     testId: screenTestIds.vocabulary,
+  },
+  {
+    url: '/lock-screen-start',
+    file: 'lock-screen-start',
+    component: LockScreenStart,
+    testId: screenTestIds.lockStart,
   },
   {
     url: '/shared-recording/r1',

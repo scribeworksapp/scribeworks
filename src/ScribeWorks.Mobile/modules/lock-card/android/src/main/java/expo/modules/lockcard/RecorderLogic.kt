@@ -80,15 +80,17 @@ class RecorderState {
     private set
   private var startedAtMs = 0L
   private var utcOffsetMinutes = 0
+  private var startedFrom = StartedFrom.APP
 
   val active: Boolean get() = phase != null
 
   /** Refused (IllegalStateException) while a recording is in progress. */
-  fun start(id: String, now: Long, wallMs: Long, utcOffsetMinutes: Int) {
+  fun start(id: String, now: Long, wallMs: Long, utcOffsetMinutes: Int, from: StartedFrom = StartedFrom.APP) {
     check(!active) { "Already recording" }
     this.id = id
     this.startedAtMs = wallMs
     this.utcOffsetMinutes = utcOffsetMinutes
+    this.startedFrom = from
     phase = Phase.RECORDING
     clock.start(now)
   }
@@ -124,6 +126,7 @@ class RecorderState {
       startedAtMs = startedAtMs,
       utcOffsetMinutes = utcOffsetMinutes,
       bookmarksMs = clock.bookmarks,
+      startedFrom = startedFrom,
     )
     sink(stop)
     reset()

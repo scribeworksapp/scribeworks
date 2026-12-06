@@ -1,10 +1,20 @@
-import type { LockCardNative, PendingStop, RecorderStatus } from '../../../modules/lock-card';
+import type {
+  LockCardNative,
+  LockStartStatus,
+  PendingStop,
+  RecorderStatus,
+  StartedFrom,
+} from '../../../modules/lock-card';
 
 type Method = Exclude<keyof LockCardNative, 'addListener' | 'getStatus'>;
 
 export interface FakeLockCard extends LockCardNative {
   // Simulates a Stop pressed on the lock-screen card: the same path as stop(), without the call.
   emitStoppedFromCard(): PendingStop;
+  // Simulates a tile or control start: like start(), but the next stop carries 'lockScreen'.
+  startFromLockScreen(): Promise<RecorderStatus>;
+  // Sets what lockStartStatus() returns.
+  setLockStart(status: LockStartStatus): void;
   setMeteringDb(db: number): void;
   // Adds recorded time while recording.
   advance(ms: number): void;
@@ -29,6 +39,8 @@ export function createFakeLockCard(options: { now?: () => number } = {}): FakeLo
   let startedAtMs = 0;
   let marks: number[] = [];
   let counter = 0;
+  let startedFrom: StartedFrom = 'app';
+  let lockStart: LockStartStatus = { enabled: false, supported: true, tileAdded: false };
   const stops: PendingStop[] = [];
   const failures = new Map<Method, Error>();
   const statusListeners = new Set<(status: RecorderStatus) => void>();
@@ -53,6 +65,7 @@ export function createFakeLockCard(options: { now?: () => number } = {}): FakeLo
       startedAtMs,
       utcOffsetMinutes: 0,
       bookmarksMs: [...marks],
+      startedFrom,
     };
     stops.push(stop);
     status = { ...idle };
@@ -65,21 +78,46 @@ export function createFakeLockCard(options: { now?: () => number } = {}): FakeLo
     if (status.phase === 'idle') throw new Error(`Not recording: ${what}`);
   };
 
+  const begin = (from: StartedFrom): RecorderStatus => {
+    if (status.phase !== 'idle') throw new Error('Already recording');
+    counter++;
+    startedAtMs = now();
+    startedFrom = from;
+    status = {
+      phase: 'recording',
+      id: `00000000-0000-4000-8000-${String(counter).padStart(12, '0')}`,
+      elapsedMs: 0,
+      meteringDb,
+      bookmarkCount: 0,
+    };
+    emitStatus();
+    return { ...status };
+  };
+
   const fake: FakeLockCard = {
     async start() {
       guard('start');
-      if (status.phase !== 'idle') throw new Error('Already recording');
-      counter++;
-      startedAtMs = now();
-      status = {
-        phase: 'recording',
-        id: `00000000-0000-4000-8000-${String(counter).padStart(12, '0')}`,
-        elapsedMs: 0,
-        meteringDb,
-        bookmarkCount: 0,
-      };
-      emitStatus();
-      return { ...status };
+      return begin('app');
+    },
+    async startFromLockScreen() {
+      guard('start');
+      return begin('lockScreen');
+    },
+    async setLockStartEnabled(enabled) {
+      guard('setLockStartEnabled');
+      lockStart = { ...lockStart, enabled };
+    },
+    async lockStartStatus() {
+      guard('lockStartStatus');
+      return { ...lockStart };
+    },
+    async requestAddTile() {
+      guard('requestAddTile');
+      lockStart = { ...lockStart, tileAdded: true };
+      return 'added';
+    },
+    setLockStart(next) {
+      lockStart = { ...next };
     },
     async pause() {
       guard('pause');

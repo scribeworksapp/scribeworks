@@ -11,6 +11,7 @@
   "durationMs": 1915000,
   "words": 4120,
   "phoneName": "Pixel 8",
+  "startedFromLockScreen": false,
   "engine": "whisper-small",
   "language": "en",
   "audioUrl": "/api/recordings/0b6f3a52-6c1e-4d0b-9a77-2f5f1c8e4d11/audio",
