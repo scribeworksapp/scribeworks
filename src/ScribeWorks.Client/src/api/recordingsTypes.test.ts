@@ -65,6 +65,7 @@ const detail: RecordingPage = {
   sharingLabel: '',
   sharedLabel: null,
   canDownloadAudio: true,
+  webhooks: { sendToWebhooks: true, rows: [] },
 };
 
 describe('recordingsTypes', () => {

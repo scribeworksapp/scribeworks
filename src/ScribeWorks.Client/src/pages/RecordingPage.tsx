@@ -22,6 +22,7 @@ import { SpeakerShell } from './recording/speakers/SpeakerShell';
 import { SpeakersCard } from './recording/speakers/SpeakersCard';
 import { SpeakerTimeline } from './recording/speakers/SpeakerTimeline';
 import { TranscriptView } from './recording/TranscriptView';
+import { WebhooksBox } from './recording/WebhooksBox';
 
 // While speakers are being found, the page reads the recording again this often, on top of the live event.
 const speakersReloadMs = 3000;
@@ -335,6 +336,13 @@ function RecordingBody({
               <div className="grid gap-4">
                 <SpeakersCard />
                 <DetailsPanel recording={recording} />
+                {recording.webhooks && (
+                  <WebhooksBox
+                    recordingId={recording.id}
+                    webhooks={recording.webhooks}
+                    onChange={(webhooks) => onChanged({ ...recording, webhooks })}
+                  />
+                )}
                 <DownloadCard
                   id={recording.id}
                   hasAudio={recording.audioUrl !== null}

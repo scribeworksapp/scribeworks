@@ -88,7 +88,7 @@ public class RecordingContractTests : RecordingsFixture
             Guid.NewGuid(), "Plaud · 5 Dec 07:15", "plaud", "Plaud", "5 Dec 2026, 07:15", null, "5 Dec 2026, 08:12", "5 Dec 2026, 08:29", "1:02:03", 3723000, 9120, null, "whisper-small", "en",
             "/api/recordings/x/audio", "m4a · 27.1 MB", [new SegmentView(0, 0, 4200, "00:00:00", "Okay.", null)],
             new SpeakersView("none", null, null, null, null, null, null, null, [], []),
-            "viewer", "Mia Chen", null, "Shared 4 Dec", false);
+            "viewer", "Mia Chen", null, "Shared 4 Dec", false, null);
 
         RoundTrip<RecordingPageView>("recordings/recording-page-viewer.json").ShouldNotBeNull();
         var actual = JsonSerializer.SerializeToNode(viewer, JsonSerializerOptions.Web);

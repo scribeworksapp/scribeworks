@@ -13,6 +13,7 @@ import type { PowerPolicy } from '../core/transcribe/PowerPolicy';
 import type { Transcriber } from '../core/transcribe/Transcriber';
 import type { RecordingsApi } from '../core/upload/RecordingsApi';
 import type { UploadSettings } from '../core/upload/UploadSettings';
+import type { WebhooksApi } from '../core/webhooks/WebhooksApi';
 
 // Everything a screen or the pipeline reaches through useServices().
 export interface Services {
@@ -20,6 +21,7 @@ export interface Services {
   api: RecordingsApi;
   speakers: SpeakersApi;
   pendingNames: PendingNames;
+  webhooks: WebhooksApi;
   session: SessionStore;
   transcriber: Transcriber;
   decoder: AudioDecoder;

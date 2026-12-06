@@ -1,5 +1,6 @@
 import { api } from './client';
 import type { RecordingPage, TranscriptFormat } from './recordingsTypes';
+import type { RecordingWebhooks, SendToWebhooksRequest } from './webhooksTypes';
 
 const base = (id: string) => `/api/recordings/${encodeURIComponent(id)}`;
 
@@ -9,6 +10,8 @@ export const recordingApi = {
   remove: (id: string) => api.del<void>(base(id)),
   // A viewer's "Remove from my list". 204; the owner or a stranger gets 404.
   hide: (id: string) => api.post<void>(`${base(id)}/hide`),
+  setSendToWebhooks: (id: string, send: boolean) =>
+    api.put<RecordingWebhooks>(`${base(id)}/webhooks`, { send } satisfies SendToWebhooksRequest),
   audioDownloadUrl: (id: string) => `${base(id)}/audio?download=1`,
   transcriptUrl: (id: string, format: TranscriptFormat) =>
     `${base(id)}/transcript?format=${format}`,

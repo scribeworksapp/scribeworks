@@ -90,6 +90,7 @@ const sharedRecordingPage: ServerRecordingPage = {
   sharingLabel: null,
   sharedLabel: 'Shared 4 Dec',
   canDownloadAudio: false,
+  webhooks: null,
 };
 
 export function createFakeRecordingsApi(): FakeRecordingsApi {

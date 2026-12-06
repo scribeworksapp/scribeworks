@@ -161,5 +161,9 @@
   "ownerName": "Joel",
   "sharingLabel": "Private",
   "sharedLabel": null,
-  "canDownloadAudio": true
+  "canDownloadAudio": true,
+  "webhooks": {
+    "sendToWebhooks": true,
+    "rows": []
+  }
 }

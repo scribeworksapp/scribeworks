@@ -5,6 +5,7 @@ using ScribeWorks.WebApi.Features.DeviceSessions.Data;
 using ScribeWorks.WebApi.Features.Recordings.Data;
 using ScribeWorks.WebApi.Features.Recordings.Sharing.Data;
 using ScribeWorks.WebApi.Features.Speakers.Data;
+using ScribeWorks.WebApi.Features.Webhooks.Data;
 
 namespace ScribeWorks.WebApi.Data;
 
@@ -25,6 +26,14 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<RecordingShare> RecordingShares => Set<RecordingShare>();
 
     public DbSet<Speaker> Speakers => Set<Speaker>();
+
+    public DbSet<Webhook> Webhooks => Set<Webhook>();
+
+    public DbSet<WebhookDelivery> WebhookDeliveries => Set<WebhookDelivery>();
+
+    public DbSet<WebhookAttempt> WebhookAttempts => Set<WebhookAttempt>();
+
+    public DbSet<WebhookNotice> WebhookNotices => Set<WebhookNotice>();
 
     // SQLite can't compare or order its default DateTimeOffset text, so every instant is stored as UTC ticks (INTEGER),
     // which it can: expiry filters and sorts then run in SQL.

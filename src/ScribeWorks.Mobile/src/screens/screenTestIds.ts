@@ -13,9 +13,10 @@ export const screenTestIds = {
   sharedRecording: 'screen-p13-shared-recording',
 } as const;
 
-// The three sections P6 (Settings) is made of; each section's root view carries its id.
+// The sections P6 (Settings) is made of; each section's root view carries its id.
 export const settingsSectionTestIds = {
   account: 'section-settings-account',
   transcription: 'section-settings-transcription',
   upload: 'section-settings-upload',
+  integrations: 'section-settings-integrations',
 } as const;

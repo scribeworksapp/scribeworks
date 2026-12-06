@@ -1,0 +1,19 @@
+{
+  "id": "0193c7a1-8e02-7a4f-b6d3-1f5c7e9a2b44",
+  "language": "en",
+  "words": 6804,
+  "format": "text",
+  "text": "Okay, let's start with the roadmap for the new year.\nFirst item is the mobile release, which is on track for next week.",
+  "segments": [
+    {
+      "start_ms": 0,
+      "end_ms": 4200,
+      "text": "Okay, let's start with the roadmap for the new year."
+    },
+    {
+      "start_ms": 4200,
+      "end_ms": 9800,
+      "text": "First item is the mobile release, which is on track for next week."
+    }
+  ]
+}

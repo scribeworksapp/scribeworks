@@ -18,6 +18,7 @@ import {
   createFakeTranscriber,
 } from '../core/transcribe/fakeTranscribe';
 import { createFakeRecordingsApi, createFakeUploadSettings } from '../core/upload/fakeUpload';
+import { createFakeWebhooksApi } from '../core/webhooks/fakeWebhooksApi';
 import type { Services } from './Services';
 
 // A set built straight from the core fakes (never from the service factories), for a screen rendered without the root
@@ -28,6 +29,7 @@ export function createCoreFakeServices(): Services {
     api: createFakeRecordingsApi(),
     speakers: createFakeSpeakersApi(),
     pendingNames: createFakePendingNames(),
+    webhooks: createFakeWebhooksApi(),
     session: createFakeSessionStore(),
     transcriber: createFakeTranscriber(),
     decoder: createFakeAudioDecoder(),

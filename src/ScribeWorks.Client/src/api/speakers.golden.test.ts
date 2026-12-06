@@ -39,6 +39,7 @@ const pageKeys: (keyof RecordingPage)[] = [
   'sharingLabel',
   'sharedLabel',
   'canDownloadAudio',
+  'webhooks',
 ];
 const segmentKeys = ['index', 'startMs', 'endMs', 'timeLabel', 'text', 'speakerId'];
 const speakersKeys = [

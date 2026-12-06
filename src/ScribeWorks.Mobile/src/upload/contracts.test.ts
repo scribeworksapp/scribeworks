@@ -22,6 +22,7 @@ const recording: LocalRecording = {
   audioUploaded: false,
   language: 'en',
   engine: 'whisper-small',
+  sendToWebhooks: true,
   createdAt: '2026-12-05T00:00:00Z',
 };
 
@@ -30,6 +31,17 @@ describe('contracts: C1 and C3 types', () => {
     const request = buildCreateRequest(recording, segments, 'Pixel 9');
     expect(shapeDiff(request, golden('recordings/create-request.json'))).toEqual([]);
     expect(request).toEqual(golden('recordings/create-request.json'));
+  });
+
+  it('buildCreateRequest: sends sendToWebhooks', () => {
+    const on = buildCreateRequest(recording, segments, 'Pixel 9');
+    const off = buildCreateRequest({ ...recording, sendToWebhooks: false }, segments, 'Pixel 9');
+
+    expect(on.sendToWebhooks).toBe(true);
+    expect(off.sendToWebhooks).toBe(false);
+    expect('audioFollows' in on).toBe(false);
+    expect(shapeDiff(on, golden('recordings/create-request.json'))).toEqual([]);
+    expect(on).toEqual(golden('recordings/create-request.json'));
   });
 
   it('the create response golden parses to an id', () => {

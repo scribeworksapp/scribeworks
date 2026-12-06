@@ -8,6 +8,7 @@ using ScribeWorks.WebApi.Features.Recordings.Contracts;
 using ScribeWorks.WebApi.Features.Recordings.Data;
 using ScribeWorks.WebApi.Features.Recordings.Sharing.Data;
 using ScribeWorks.WebApi.Features.Speakers;
+using ScribeWorks.WebApi.Features.Webhooks;
 using ScribeWorks.WebApi.Infrastructure;
 using ScribeWorks.WebApi.Infrastructure.Identity;
 
@@ -33,7 +34,7 @@ public interface IRecordingService
 }
 
 [RegisterPerRequest(For = typeof(IRecordingService))]
-public class RecordingService(AppDbContext db, ICurrentUser currentUser, IRecordingAccess access, IBlobStore blobs, TimeProvider clock, IRecordingEvents events, ILiveEvents live, ISpeakerJobs speakerJobs, ISpeakersView speakersView, ILogger<RecordingService> logger)
+public class RecordingService(AppDbContext db, ICurrentUser currentUser, IRecordingAccess access, IBlobStore blobs, TimeProvider clock, IRecordingEvents events, IRecordingWebhooks webhooks, ILiveEvents live, ISpeakerJobs speakerJobs, ISpeakersView speakersView, ILogger<RecordingService> logger)
     : IRecordingService
 {
     private static readonly string[] AudioTypes = ["audio/mp4", "audio/ogg", "audio/mpeg", "audio/wav"];
@@ -66,6 +67,7 @@ public class RecordingService(AppDbContext db, ICurrentUser currentUser, IRecord
             UploadedAt = clock.GetUtcNow(),
             CopiedAt = request.CopiedAt,
             TranscribedAt = request.TranscribedAt,
+            SendToWebhooks = request.SendToWebhooks,
         };
         db.Recordings.Add(recording);
         db.RecordingSegments.AddRange(request.Segments.Select((s, index) => new RecordingSegment
@@ -78,10 +80,7 @@ public class RecordingService(AppDbContext db, ICurrentUser currentUser, IRecord
         }));
         await db.SaveChangesAsync();
         await events.RaiseAsync(EventTypes.TRANSCRIPT_READY, recording.Id, recording.UserId);
-        if (!request.AudioFollows)
-        {
-            await events.RaiseAsync(EventTypes.RECORDING_UPLOADED, recording.Id, recording.UserId);
-        }
+        await events.RaiseAsync(EventTypes.RECORDING_UPLOADED, recording.Id, recording.UserId);
         return new CreateRecordingResult(new CreateRecordingResponse(recording.Id, false), true);
     }
 
@@ -103,7 +102,8 @@ public class RecordingService(AppDbContext db, ICurrentUser currentUser, IRecord
         await db.SaveChangesAsync(cancellationToken);
         if (firstAudio)
         {
-            await events.RaiseAsync(EventTypes.RECORDING_UPLOADED, recording.Id, recording.UserId);
+            // No bus event: recording.uploaded was raised when the recording was created. Open pages just reload.
+            await SendLiveAsync(recording.UserId, new RecordingChanged(recording.Id));
         }
         await speakerJobs.EnqueueAsync(recording.Id);
     }
@@ -208,7 +208,8 @@ public class RecordingService(AppDbContext db, ICurrentUser currentUser, IRecord
             ownerName,
             sharingLabel,
             sharedLabel,
-            read.IsOwner);
+            read.IsOwner,
+            read.IsOwner ? await webhooks.ViewAsync(r) : null);
     }
 
     private static string TrimmedTitle(string title)

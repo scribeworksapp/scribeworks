@@ -53,6 +53,26 @@ public class SharedAccessTests : RecordingsFixture
     }
 
     [Test]
+    public async Task Get_WhenViewer_ShouldNotShowTheOwnersWebhooks()
+    {
+        var (id, viewer) = await SharedWithViewerAsync("sa-nowh");
+
+        var body = await JsonOf(await viewer.GetAsync($"/api/recordings/{id}"));
+
+        body!["webhooks"].ShouldBeNull();
+    }
+
+    [Test]
+    public async Task PutWebhooks_WhenViewer_ShouldReturn404()
+    {
+        var (id, viewer) = await SharedWithViewerAsync("sa-putwh");
+
+        var response = await viewer.PutAsJsonAsync($"/api/recordings/{id}/webhooks", new { send = false });
+
+        response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
+    }
+
+    [Test]
     public async Task Get_WhenOwner_ShouldSaySharingLabel()
     {
         var (id, _) = await SharedWithViewerAsync("sa-owner");
@@ -63,6 +83,7 @@ public class SharedAccessTests : RecordingsFixture
         body["sharingLabel"]!.GetValue<string>().ShouldBe("Shared · 1");
         body["sharedLabel"].ShouldBeNull();
         body["canDownloadAudio"]!.GetValue<bool>().ShouldBeTrue();
+        body["webhooks"]!["sendToWebhooks"]!.GetValue<bool>().ShouldBeTrue();
         body["phoneName"]!.GetValue<string>().ShouldBe("Pixel 9");
     }
 

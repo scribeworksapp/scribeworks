@@ -50,6 +50,9 @@ public class Recording
 
     public DateTimeOffset? TranscribedAt { get; set; }
 
+    // False keeps the recording out of every webhook, personal and server.
+    public bool SendToWebhooks { get; set; } = true;
+
     public DateTimeOffset? DeletedAt { get; set; }
 
     public LinkScope LinkScope { get; set; } = LinkScope.People;

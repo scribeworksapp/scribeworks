@@ -1,0 +1,21 @@
+{
+  "type": "recording.deleted",
+  "id": "evt_01JEXK6M2R4T8V0YB",
+  "occurred_at": "2026-12-04T11:20:41Z",
+  "webhook": {
+    "id": "wh_7Hc2Lq",
+    "scope": "user"
+  },
+  "recording": {
+    "id": "0193c7a1-5d3e-7b21-9c44-6a1e0f2b8d10",
+    "title": "Weekly team sync",
+    "owner": {
+      "id": "0193c79e-2a11-7c05-8f31-4b7d9e6a1c22",
+      "name": "Priya Raman"
+    }
+  },
+  "deleted_by": {
+    "id": "0193c79e-2a11-7c05-8f31-4b7d9e6a1c22",
+    "name": "Priya Raman"
+  }
+}

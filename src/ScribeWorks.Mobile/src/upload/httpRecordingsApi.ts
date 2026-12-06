@@ -54,7 +54,8 @@ function offline(): ApiFailure {
   return new ApiFailure('offline', undefined, 'No connection to the server');
 }
 
-export function createHttpRecordingsApi(session: SessionStore, ports: HttpPorts): RecordingsApi {
+// The session's server and bearer token, and one request with the C6 failure mapping; shared by the HTTP clients.
+export function createRequester(session: SessionStore, ports: Pick<HttpPorts, 'fetch'>) {
   const current = () => {
     const s = session.get();
     if (!s) throw new ApiFailure('unauthorized', undefined, 'Signed out');
@@ -76,6 +77,12 @@ export function createHttpRecordingsApi(session: SessionStore, ports: HttpPorts)
     if (!response.ok) throw failureFor(response.status, body);
     return { status: response.status, body };
   }
+
+  return { current, send };
+}
+
+export function createHttpRecordingsApi(session: SessionStore, ports: HttpPorts): RecordingsApi {
+  const { current, send } = createRequester(session, ports);
 
   return {
     async createRecording(request: CreateRecordingRequest) {

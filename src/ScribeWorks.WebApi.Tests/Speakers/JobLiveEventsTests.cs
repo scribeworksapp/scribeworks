@@ -9,8 +9,9 @@ namespace ScribeWorks.WebApi.Tests.Speakers;
 [TestFixture]
 public class JobLiveEventsTests : SpeakerJobsFixture
 {
-    // What creating the recording and uploading its audio send on their own, through the event bus.
-    private const int OTHER_EVENTS = 3;
+    // What creating the recording and uploading its audio send on their own: transcript.ready at create (through the bus)
+    // and recordingChanged on the first audio (D33: recording.uploaded rides with the transcript, so it adds none).
+    private const int OTHER_EVENTS = 2;
 
     private readonly RecordingLiveEvents _live = new();
 

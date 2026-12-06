@@ -19,6 +19,7 @@ import { createFakeSpeakersApi } from '../src/core/speakers/fakeSpeakersApi';
 import type { RecordingSpeakers } from '../src/core/speakers/SpeakersApi';
 import doneGolden from '../../contracts/speakers/recording-page-speakers.json';
 import needsAudioGolden from '../../contracts/speakers/recording-page-needs-audio.json';
+import { createFakeWebhooksApi } from '../src/core/webhooks/fakeWebhooksApi';
 import { createFakeSessionStore } from '../src/core/session/fakeSessionStore';
 import { PlaudConnectScreen } from '../src/screens/plaud/PlaudConnectScreen';
 import { PlaudDeviceScreen } from '../src/screens/plaud/PlaudDeviceScreen';
@@ -364,6 +365,57 @@ async function seedDevice(): Promise<Partial<Services>> {
   return { deviceSources, nearbyDevices: createFakeNearbyDevicesStore([device]) };
 }
 
+// P10: the Settings page with the person's webhooks (two on, one failing) and two server webhooks.
+async function seedSettingsWithWebhooks(): Promise<Partial<Services>> {
+  const webhooks = createFakeWebhooksApi();
+  webhooks.summaryValue = { ...webhooks.summaryValue, mineOn: 2, mineFailing: 1, serverCount: 2 };
+  return { ...(await seedSignedIn()), webhooks };
+}
+
+// P11: an uploaded recording with "Send to webhooks" off, so the menu's hint names the counts.
+async function seedKeepOut(): Promise<Partial<Services>> {
+  const repo = createMemoryRepo({ newId: () => 'r1' });
+  const { recording } = await repo.add({
+    ...row('1:1 with Sam', 'mic', 'Phone mic', '2026-12-03T17:20:00+07:00', 1865000, 'sam'),
+    audioUri: 'file:///harness/sam.m4a',
+  });
+  await repo.update(recording.id, {
+    stage: 'uploaded',
+    serverId: 'srv-1',
+    sendToWebhooks: false,
+  });
+  await repo.appendSegments(recording.id, [
+    { startMs: 48000, endMs: 72000, text: 'How are you finding the new team so far?' },
+    {
+      startMs: 72000,
+      endMs: 85000,
+      text: 'Mostly good. I want to talk about the on-call rota, though.',
+    },
+    { startMs: 85000, endMs: 93000, text: "Sure. What's not working?" },
+  ]);
+  harness.params = { id: recording.id };
+  harness.player = { playing: false, currentTime: 72 };
+  const webhooks = createFakeWebhooksApi();
+  webhooks.summaryValue = { ...webhooks.summaryValue, mineOn: 2, serverCount: 2 };
+  return { repo, webhooks };
+}
+
+// Scrolls Settings to the bottom, where the Integrations section is.
+async function scrollToIntegrations(): Promise<void> {
+  await new Promise((resolve) => setTimeout(resolve, 150));
+  const page = document.querySelector<HTMLElement>('[data-testid="screen-p6-settings"]');
+  if (page) page.scrollTop = page.scrollHeight;
+  await new Promise((resolve) => setTimeout(resolve, 50));
+}
+
+// Opens the recording's menu and waits for the counts under the switch.
+async function openMenu(): Promise<void> {
+  const frame = () => new Promise((resolve) => setTimeout(resolve, 30));
+  await frame();
+  document.querySelector<HTMLElement>('[aria-label="More"]')?.click();
+  await new Promise((resolve) => setTimeout(resolve, 150));
+}
+
 export const scenarios: Record<(typeof screenNames)[number], Scenario> = {
   'p1-sign-in': { Screen: SignInScreen, after: typeServer },
   'p2-recordings': {
@@ -419,5 +471,16 @@ export const scenarios: Record<(typeof screenNames)[number], Scenario> = {
       };
       return {};
     },
+  },
+  'p10-settings-with-webhooks': {
+    Screen: SettingsScreen,
+    seed: seedSettingsWithWebhooks,
+    after: scrollToIntegrations,
+  },
+  'p11-keep-one-recording-out': {
+    Screen: () =>
+      createElement(RecordingScreen, { now: () => new Date(`${mockupsDay}T10:48:00+07:00`) }),
+    seed: seedKeepOut,
+    after: openMenu,
   },
 };
