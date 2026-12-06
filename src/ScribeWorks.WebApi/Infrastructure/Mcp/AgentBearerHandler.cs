@@ -10,8 +10,6 @@ using ScribeWorks.WebApi.Features.Agents.OAuth.Stores;
 using ScribeWorks.WebApi.Features.Agents.Settings;
 using ScribeWorks.WebApi.Features.DeviceSessions;
 using ScribeWorks.WebApi.Infrastructure.Identity;
-using ScribeWorks.WebApi.Infrastructure.Identity.Proxy.Header;
-
 namespace ScribeWorks.WebApi.Infrastructure.Mcp;
 
 // The AgentBearer scheme: an OAuth access token in the Authorization header, issued for the resource {public}/mcp. The token
@@ -44,17 +42,9 @@ public sealed class AgentBearerHandler(
 
     protected override async Task<AuthenticateResult> HandleAuthenticateAsync()
     {
-        if (gateway.EmailHeader is { } headerName && EmailFrom(headerName) is { } email)
+        if (gateway.EmailHeader is { } headerName && IsExactMcpRequestPath() && EmailFrom(headerName) is { } email)
         {
-            if (IsExactMcpRequestPath())
-            {
-                return await AuthenticateGatewayAsync(email);
-            }
-
-            Logger.LogWarning(
-                "MCP gateway ignored the {Header} header: the request path was not exactly {McpPath}.",
-                headerName,
-                McpGatewaySettings.ExactRequestPath);
+            return await AuthenticateGatewayAsync(email);
         }
 
         var header = Request.Headers.Authorization.ToString();
@@ -141,7 +131,7 @@ public sealed class AgentBearerHandler(
             Logger.LogWarning("MCP gateway ignored the {Header} header: it was blank or sent more than once.", headerName);
             return null;
         }
-        if (ProxyEmail.Normalise(raw) is not { } normalised)
+        if (McpGatewayEmail.Parse(raw) is not { } normalised)
         {
             Logger.LogWarning("MCP gateway ignored the {Header} header: it is not a usable email.", headerName);
             return null;

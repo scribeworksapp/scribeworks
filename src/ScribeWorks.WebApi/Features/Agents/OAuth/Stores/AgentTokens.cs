@@ -125,16 +125,12 @@ public sealed class AgentTokens(AppDbContext db, IAgentConnections connections, 
     {
         var now = clock.GetUtcNow();
         var stale = now - TouchInterval;
-        var touched = await db.AgentConnections
+        var until = now + OAuthLifetimes.RefreshToken;
+        await db.AgentConnections
             .Where(c => c.Id == connectionId && (c.LastUsedAt == null || c.LastUsedAt <= stale))
-            .ExecuteUpdateAsync(set => set.SetProperty(c => c.LastUsedAt, now));
-        if (touched > 0)
-        {
-            var until = now + OAuthLifetimes.RefreshToken;
-            await db.AgentConnections
-                .Where(c => c.Id == connectionId && c.ClientId == McpGatewayClient.ClientId)
-                .ExecuteUpdateAsync(set => set.SetProperty(c => c.RefreshExpiresAt, until));
-        }
+            .ExecuteUpdateAsync(set => set
+                .SetProperty(c => c.LastUsedAt, now)
+                .SetProperty(c => c.RefreshExpiresAt, c => c.ClientId == McpGatewayClient.ClientId ? until : c.RefreshExpiresAt));
     }
 
     // The refresh token's expiry is the connection's, so S13 can say when sign-in ran out.

@@ -3,7 +3,7 @@ using System.Security.Cryptography;
 namespace ScribeWorks.WebApi.Infrastructure.Mcp;
 
 // Deterministic gateway connection ids so concurrent first calls race on one primary key instead of many live rows.
-internal static class McpGatewayConnectionIds
+public static class McpGatewayConnectionIds
 {
     public static Guid ForUser(Guid userId, int revokedGatewayConnections)
     {

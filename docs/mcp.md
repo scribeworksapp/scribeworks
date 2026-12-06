@@ -79,6 +79,11 @@ This setting does not make the header trustworthy by itself. A correct deploymen
 If any of these fail, anyone who can reach `/mcp` can act as anyone else.
 
 The gateway connection shows on Settings › Agents like any other agent, with read and rename scope, while it is used.
+Revoking that connection signs the gateway out; the person's next call through the gateway starts a new one.
+
+New people who arrive only through the gateway follow the same approval rule as proxy sign-in: they are approved on first
+visit unless `SCRIBEWORKS_AUTH_PROXY_REQUIRE_APPROVAL` is `true`, in which case an admin must approve them before the gateway
+can act as them. A deployment that uses the gateway without browser proxy sign-in should set that variable explicitly.
 
 ## Behind a proxy
 

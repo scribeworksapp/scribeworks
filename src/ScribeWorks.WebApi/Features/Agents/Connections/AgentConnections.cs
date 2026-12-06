@@ -76,44 +76,46 @@ public sealed class AgentConnections(AppDbContext db, IOAuthClients clients, Tim
     public async Task RevokeConnectionAsync(Guid connectionId)
         => await RevokeWhereAsync(c => c.Id == connectionId && c.RevokedAt == null, clock.GetUtcNow());
 
+    private const int GatewayCreateAttempts = 5;
+
     public async Task<AgentConnectionView> GetOrCreateGatewayAsync(Guid userId)
     {
         await EnsureGatewayClientAsync();
-        var now = clock.GetUtcNow();
-        var live = await db.AgentConnections.AsNoTracking()
-            .Where(c => c.UserId == userId && c.ClientId == McpGatewayClient.ClientId && c.RevokedAt == null)
-            .SingleOrDefaultAsync();
-        if (live != null)
+        for (var attempt = 0; attempt < GatewayCreateAttempts; attempt++)
         {
-            return ToView(live, now);
-        }
-        var revokedCount = await db.AgentConnections.AsNoTracking()
-            .CountAsync(c => c.UserId == userId && c.ClientId == McpGatewayClient.ClientId && c.RevokedAt != null);
-        var connection = new AgentConnection
-        {
-            Id = McpGatewayConnectionIds.ForUser(userId, revokedCount),
-            UserId = userId,
-            ClientId = McpGatewayClient.ClientId,
-            ClientName = McpGatewayClient.ClientName,
-            ClientSite = McpGatewayClient.ClientSite,
-            Scope = McpGatewayClient.Scope,
-            ConnectedAt = now,
-            RefreshExpiresAt = now + OAuthLifetimes.RefreshToken,
-        };
-        try
-        {
-            db.AgentConnections.Add(connection);
-            await db.SaveChangesAsync();
-            return ToView(connection, now);
-        }
-        catch (DbUpdateException exception) when (exception.IsUniqueViolation())
-        {
-            db.ChangeTracker.Clear();
-            live = await db.AgentConnections.AsNoTracking()
+            var now = clock.GetUtcNow();
+            var live = await db.AgentConnections.AsNoTracking()
                 .Where(c => c.UserId == userId && c.ClientId == McpGatewayClient.ClientId && c.RevokedAt == null)
-                .SingleAsync();
-            return ToView(live, now);
+                .SingleOrDefaultAsync();
+            if (live != null)
+            {
+                return ToView(live, now);
+            }
+            var revokedCount = await db.AgentConnections.AsNoTracking()
+                .CountAsync(c => c.UserId == userId && c.ClientId == McpGatewayClient.ClientId && c.RevokedAt != null);
+            var connection = new AgentConnection
+            {
+                Id = McpGatewayConnectionIds.ForUser(userId, revokedCount),
+                UserId = userId,
+                ClientId = McpGatewayClient.ClientId,
+                ClientName = McpGatewayClient.ClientName,
+                ClientSite = McpGatewayClient.ClientSite,
+                Scope = McpGatewayClient.Scope,
+                ConnectedAt = now,
+                RefreshExpiresAt = now + OAuthLifetimes.RefreshToken,
+            };
+            try
+            {
+                db.AgentConnections.Add(connection);
+                await db.SaveChangesAsync();
+                return ToView(connection, now);
+            }
+            catch (DbUpdateException exception) when (exception.IsUniqueViolation())
+            {
+                db.ChangeTracker.Clear();
+            }
         }
+        throw new InvalidOperationException("Could not get or create the MCP gateway connection.");
     }
 
     private async Task EnsureGatewayClientAsync()

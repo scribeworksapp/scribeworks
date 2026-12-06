@@ -3,8 +3,9 @@ using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.DependencyInjection;
 using ScribeWorks.WebApi.Data;
+using ScribeWorks.WebApi.Features.Agents.OAuth.Data;
+using Microsoft.Extensions.DependencyInjection;
 using ScribeWorks.WebApi.Features.Agents.Activity;
 using ScribeWorks.WebApi.Features.Agents.Connections;
 using ScribeWorks.WebApi.Features.Agents.OAuth.Stores;
@@ -87,6 +88,55 @@ public class McpGatewayTests : McpGatewayFixture
             });
 
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
+    }
+
+    [TestCase("a@b.com,c@d.com")]
+    [TestCase("a@b.com;d@e.com")]
+    [TestCase("a @b.com")]
+    [TestCase("a@@b.com")]
+    [TestCase("")]
+    public async Task Gateway_WhenHeaderIsNotOneUsableEmailWithBearer_ShouldKeepTheBearer(string headerValue)
+    {
+        var email = BearerValidationEmail(headerValue);
+        await TestUsers.ApprovedAsync(email);
+        var person = ClientFor(email);
+        await AgentTestRecordings.UploadAsync(person, "Bearer kept me", []);
+        var (_, accessToken, _) = await ConnectAsync(email);
+        using var response = await CallToolWithOptionalHeaderAsync(
+            ListRecordingsTool.NAME,
+            "{}",
+            headerValue.Length > 0 ? headerValue : "   ",
+            accessToken);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        var json = await ToolResultAsync(response);
+        json.GetProperty("recordings").EnumerateArray().Single().GetProperty("title").GetString().ShouldBe("Bearer kept me");
+    }
+
+    [TestCase("a@b.com,c@d.com")]
+    [TestCase("a@b.com;d@e.com")]
+    [TestCase("a @b.com")]
+    [TestCase("a@@b.com")]
+    [TestCase("")]
+    public async Task Gateway_WhenHeaderIsNotOneUsableEmailWithoutBearer_Should401(string headerValue)
+    {
+        _ = BearerValidationEmail(headerValue);
+        using var response = await PostInitializeAsync(
+            "/mcp",
+            request =>
+            {
+                if (headerValue.Length > 0)
+                {
+                    request.Headers.TryAddWithoutValidation(Header, headerValue).ShouldBeTrue();
+                }
+                else
+                {
+                    request.Headers.TryAddWithoutValidation(Header, "   ").ShouldBeTrue();
+                }
+            });
+
+        response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+        response.Headers.WwwAuthenticate.ToString().ShouldBe(ResourceMetadata);
     }
 
     [Test]
@@ -275,6 +325,17 @@ public class McpGatewayTests : McpGatewayFixture
         response.Headers.WwwAuthenticate.ToString().ShouldBe(ResourceMetadata);
     }
 
+    private static string BearerValidationEmail(string headerValue)
+    {
+        var label = headerValue.Length == 0
+            ? "blank"
+            : headerValue.Replace("@", "-at-", StringComparison.Ordinal)
+                .Replace(",", "-", StringComparison.Ordinal)
+                .Replace(";", "-", StringComparison.Ordinal)
+                .Replace(" ", "-", StringComparison.Ordinal);
+        return $"gw-bearer-{label}@example.test";
+    }
+
     private static Action<HttpRequestMessage> WithHeader(string email)
         => request => request.Headers.TryAddWithoutValidation(Header, email).ShouldBeTrue();
 
@@ -282,6 +343,20 @@ public class McpGatewayTests : McpGatewayFixture
     {
         var body = $$$"""{"jsonrpc":"2.0","id":7,"method":"tools/call","params":{"name":"{{{tool}}}","arguments":{{{argumentsJson}}}}}""";
         return PostMcpAsync("/mcp", body, WithHeader(email), "/mcp");
+    }
+
+    private Task<HttpResponseMessage> CallToolWithOptionalHeaderAsync(string tool, string argumentsJson, string headerValue, string bearer)
+    {
+        var body = $$$"""{"jsonrpc":"2.0","id":7,"method":"tools/call","params":{"name":"{{{tool}}}","arguments":{{{argumentsJson}}}}}""";
+        return PostMcpAsync(
+            "/mcp",
+            body,
+            request =>
+            {
+                request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", bearer);
+                request.Headers.TryAddWithoutValidation(Header, headerValue).ShouldBeTrue();
+            },
+            "/mcp");
     }
 
     private Task<HttpResponseMessage> PostInitializeAsync(
@@ -354,13 +429,27 @@ public class McpGatewayTests : McpGatewayFixture
             return (await log.PageAsync(userId, null, null, 50)).Rows;
         });
 
+    private const string OAuthNamedMcpGatewayClientId = "oauth-named-mcp-gateway";
+
     private Task<Guid> ConnectOAuthNamedMcpGatewayAsync(string email)
         => AgentConnectionsHelper.InScopeAsync(this, async services =>
         {
+            var db = services.GetRequiredService<AppDbContext>();
+            var now = services.GetRequiredService<TimeProvider>().GetUtcNow();
+            if (!await db.OAuthClients.AnyAsync(c => c.ClientId == OAuthNamedMcpGatewayClientId))
+            {
+                db.OAuthClients.Add(new Features.Agents.OAuth.Data.OAuthClientRow
+                {
+                    ClientId = OAuthNamedMcpGatewayClientId,
+                    ClientName = McpGatewayClient.ClientName,
+                    ClientUri = null,
+                    RedirectUrisJson = "[]",
+                    CreatedAt = now,
+                });
+                await db.SaveChangesAsync();
+            }
             var userId = (await services.GetRequiredService<Features.Accounts.IUserAccounts>()
                 .SignInAsync(email, email.Split('@')[0], null)).Id;
-            var client = await services.GetRequiredService<IOAuthClients>().RegisterAsync(
-                new ClientRegistration(McpGatewayClient.ClientName, "https://oauth.example.test", ["https://oauth.example.test/callback"]));
-            return (await services.GetRequiredService<IAgentConnections>().CreateAsync(userId, client.ClientId, "read")).Id;
+            return (await services.GetRequiredService<IAgentConnections>().CreateAsync(userId, OAuthNamedMcpGatewayClientId, "read")).Id;
         });
 }
