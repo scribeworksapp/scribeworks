@@ -87,42 +87,85 @@ namespace ScribeWorks.WebApi.Migrations.Postgres
                 );
                 $$;
 
+                CREATE OR REPLACE FUNCTION scribeworks_tsvector_datum_bound_max() RETURNS int
+                LANGUAGE sql IMMUTABLE PARALLEL SAFE
+                SET search_path FROM CURRENT
+                AS $$
+                SELECT 1040000;
+                $$;
+
+                CREATE OR REPLACE FUNCTION scribeworks_lexeme_datum_bytes(term text, position_count int) RETURNS int
+                LANGUAGE sql IMMUTABLE PARALLEL SAFE
+                SET search_path FROM CURRENT
+                AS $$
+                SELECT 4
+                    + octet_length(term)
+                    + ((2 - octet_length(term) % 2) % 2)
+                    + 2
+                    + (2 * position_count);
+                $$;
+
                 CREATE OR REPLACE FUNCTION scribeworks_segment_search_vector(input text) RETURNS tsvector
                 LANGUAGE sql IMMUTABLE PARALLEL SAFE
                 SET search_path FROM CURRENT
                 AS $$
                 WITH tokens AS (
                     SELECT t.term,
-                           LEAST(t.term_ord, 16383) AS pos,
+                           LEAST(t.term_ord, 16383)::int AS pos,
                            t.term_ord
                     FROM scribeworks_search_token_rows(input) AS t
                 ),
-                lexeme_meta AS (
-                    SELECT tok.term,
-                           min(tok.term_ord) AS first_ord,
-                           octet_length(quote_literal(tok.term)) AS lex_bytes,
-                           LEAST(count(*)::int, 256) AS pos_count
+                distinct_positions AS (
+                    SELECT tok.term, tok.pos
+                    FROM tokens AS tok
+                    GROUP BY tok.term, tok.pos
+                ),
+                lexeme_first AS (
+                    SELECT tok.term, min(tok.term_ord) AS first_ord
                     FROM tokens AS tok
                     GROUP BY tok.term
                 ),
-                lexeme_budget AS (
-                    SELECT meta.term,
-                           meta.first_ord,
-                           meta.lex_bytes + (2 * meta.pos_count) + 2 AS entry_bytes,
-                           sum(meta.lex_bytes + (2 * meta.pos_count) + 2)
-                               OVER (ORDER BY meta.first_ord) AS used_bytes
-                    FROM lexeme_meta AS meta
+                positions_ranked AS (
+                    SELECT dp.term,
+                           lf.first_ord,
+                           dp.pos,
+                           row_number() OVER (PARTITION BY dp.term ORDER BY dp.pos) AS pos_rank
+                    FROM distinct_positions AS dp
+                    INNER JOIN lexeme_first AS lf ON lf.term = dp.term
                 ),
-                allowed_terms AS (
-                    SELECT budget.term
+                lexeme_positions AS (
+                    SELECT ranked.term,
+                           ranked.first_ord,
+                           coalesce(array_agg(ranked.pos ORDER BY ranked.pos), ARRAY[]::int[]) AS positions
+                    FROM positions_ranked AS ranked
+                    WHERE ranked.pos_rank <= 256
+                    GROUP BY ranked.term, ranked.first_ord
+                ),
+                lexeme_entries AS (
+                    SELECT lp.term,
+                           lp.first_ord,
+                           lp.positions,
+                           quote_literal(lp.term) || ':' || array_to_string(lp.positions, ',') AS lex_text,
+                           scribeworks_lexeme_datum_bytes(lp.term, cardinality(lp.positions)) AS lex_datum_bytes
+                    FROM lexeme_positions AS lp
+                    WHERE cardinality(lp.positions) > 0
+                ),
+                lexeme_budget AS (
+                    SELECT entry.term,
+                           entry.first_ord,
+                           entry.lex_text,
+                           8 + sum(entry.lex_datum_bytes) OVER (ORDER BY entry.first_ord) AS datum_bound
+                    FROM lexeme_entries AS entry
+                ),
+                admitted AS (
+                    SELECT budget.term, budget.first_ord, budget.lex_text
                     FROM lexeme_budget AS budget
-                    WHERE budget.used_bytes <= 983040
+                    WHERE budget.datum_bound <= scribeworks_tsvector_datum_bound_max()
                 )
                 SELECT coalesce(
                     (
-                        SELECT string_agg(quote_literal(tok.term) || ':' || tok.pos, ' ' ORDER BY tok.term_ord)::tsvector
-                        FROM tokens AS tok
-                        WHERE tok.term IN (SELECT allowed.term FROM allowed_terms AS allowed)
+                        SELECT string_agg(ad.lex_text, ' ' ORDER BY ad.first_ord)::tsvector
+                        FROM admitted AS ad
                     ),
                     ''::tsvector);
                 $$;
@@ -211,6 +254,8 @@ namespace ScribeWorks.WebApi.Migrations.Postgres
                 DROP FUNCTION IF EXISTS scribeworks_recording_segments_fts_insert();
                 DROP TABLE IF EXISTS "RecordingSegmentsFts";
                 DROP FUNCTION IF EXISTS scribeworks_segment_search_vector(text);
+                DROP FUNCTION IF EXISTS scribeworks_lexeme_datum_bytes(text, int);
+                DROP FUNCTION IF EXISTS scribeworks_tsvector_datum_bound_max();
                 DROP FUNCTION IF EXISTS scribeworks_search_tsquery(text);
                 DROP FUNCTION IF EXISTS scribeworks_search_query_terms(text);
                 DROP FUNCTION IF EXISTS scribeworks_search_index_terms(text);
