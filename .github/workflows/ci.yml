@@ -249,7 +249,7 @@ jobs:
         working-directory: src/ScribeWorks.Mobile/ios
         run: |
           set -o pipefail
-          if ! xcodebuild -workspace ScribeWorks.xcworkspace -scheme ScribeWorks -sdk iphonesimulator \
+          if ! xcodebuild -workspace ScribeWorks.xcworkspace -scheme ScribeWorks -destination "generic/platform=iOS Simulator" \
             -configuration Debug -derivedDataPath build CODE_SIGNING_ALLOWED=NO build > xcodebuild.log 2>&1; then
             grep -E "error:|\*\* BUILD FAILED" xcodebuild.log | head -50 || true
             echo "---- last 150 lines ----"
