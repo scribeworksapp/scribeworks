@@ -18,7 +18,7 @@
   },
   {
     "name": "get_transcript",
-    "description": "Get the transcript of one of the person\u0027s own recordings, at most 15 minutes of audio from from (the start by default), stopping early at to. Each line has its start time and a url that opens the recording at that moment. When there is more, nextCursor starts the next page.",
+    "description": "Get the transcript of one of the person\u0027s own recordings, at most 15 minutes of audio from from (the start by default), stopping early at to. Each line has its start time, who said it (speaker and speakerId, null when unknown) and a url that opens the recording at that moment. When there is more, nextCursor starts the next page.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -137,6 +137,36 @@
       "required": [
         "recording",
         "title"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "rename_speaker",
+    "description": "Name a speaker in one of the person\u0027s own recordings, or give name as null to go back to \u0022Speaker N\u0022. Use the speaker ids from get_recording or from the lines of get_transcript. This changes the name they see.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "recording": {
+          "description": "The recording\u0027s id.",
+          "type": "string"
+        },
+        "speaker": {
+          "description": "The speaker\u0027s id.",
+          "type": "string"
+        },
+        "name": {
+          "description": "The speaker\u0027s name, 1 to 100 characters. Null or empty goes back to \u0022Speaker N\u0022.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "recording",
+        "speaker"
       ],
       "additionalProperties": false
     }

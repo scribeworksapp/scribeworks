@@ -14,7 +14,7 @@ namespace ScribeWorks.WebApi.Features.Agents.Tools;
 
 // search_recordings: titles first, then transcript lines by rank, in the person's own recordings. Scope read.
 [McpServerToolType]
-public sealed class SearchRecordingsTool(ICurrentAgent agent, ITranscriptSearch search, IToolActivity activity, AppDbContext db)
+public sealed class SearchRecordingsTool(ICurrentAgent agent, ITranscriptSearch search, IAgentSpeakers speakers, IToolActivity activity, AppDbContext db)
 {
     public const string NAME = "search_recordings";
 
@@ -37,11 +37,40 @@ public sealed class SearchRecordingsTool(ICurrentAgent agent, ITranscriptSearch 
         => McpToolErrors.Run(async () =>
         {
             Validate(query, limit);
-            var hits = await search.SearchAsync(agent.UserId, query, ParseFrom(from), ParseTo(to), ParseSource(source), limit ?? DEFAULT_LIMIT);
+            var found = await search.SearchAsync(agent.UserId, query, ParseFrom(from), ParseTo(to), ParseSource(source), limit ?? DEFAULT_LIMIT);
+            var hits = await NameSpeakersAsync(found);
             activity.Target(null, $"\"{Cut(query)}\" · {hits.Count} found");
             var hint = hits.Count == 0 && !await db.Recordings.AnyAsync(r => r.UserId == agent.UserId && r.DeletedAt == null) ? NO_RECORDINGS_HINT : null;
             return new SearchRecordingsResult(hits, hint);
         });
+
+    // The search finds lines by their text; who said each one is read from the line's own segment.
+    private async Task<IReadOnlyList<SearchHit>> NameSpeakersAsync(IReadOnlyList<SearchHit> hits)
+    {
+        var named = new List<SearchHit>();
+        var lookups = new Dictionary<Guid, SpeakerLookup>();
+        foreach (var hit in hits)
+        {
+            if (hit.Line is not { } line)
+            {
+                named.Add(hit);
+                continue;
+            }
+
+            var id = hit.Recording.Id;
+            if (!lookups.TryGetValue(id, out var who))
+            {
+                who = lookups[id] = await speakers.LookupAsync(id);
+            }
+
+            var segment = await db.RecordingSegments.AsNoTracking()
+                .FirstOrDefaultAsync(s => s.RecordingId == id && s.StartMs == line.StartMs && s.Text == line.Text);
+            var speaker = segment == null ? null : who.Of(segment);
+            named.Add(hit with { Line = line with { Speaker = speaker?.Label, SpeakerId = speaker?.Id } });
+        }
+
+        return named;
+    }
 
     // The schema attributes only describe the arguments to the client; nothing enforces them, so check here.
     private static void Validate(string query, int? limit)

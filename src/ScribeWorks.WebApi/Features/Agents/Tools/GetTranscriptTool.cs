@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
+using ScribeWorks.WebApi.Features.Recordings.Data;
 using ScribeWorks.WebApi.Infrastructure;
 using ScribeWorks.WebApi.Infrastructure.Mcp;
 
@@ -19,9 +20,10 @@ public sealed class GetTranscriptTool
     private const string CLEAN = "clean";
 
     [McpServerTool(Name = NAME)]
-    [Description("Get the transcript of one of the person's own recordings, at most 15 minutes of audio from from (the start by default), stopping early at to. Each line has its start time and a url that opens the recording at that moment. When there is more, nextCursor starts the next page.")]
+    [Description("Get the transcript of one of the person's own recordings, at most 15 minutes of audio from from (the start by default), stopping early at to. Each line has its start time, who said it (speaker and speakerId, null when unknown) and a url that opens the recording at that moment. When there is more, nextCursor starts the next page.")]
     public Task<CallToolResult> GetTranscript(
         IAgentRecordings recordings,
+        IAgentSpeakers speakers,
         RecordingLinks links,
         IToolActivity activity,
         [Description("The recording's id.")] string recording,
@@ -45,15 +47,19 @@ public sealed class GetTranscriptTool
 
             var segments = await recordings.SegmentsAsync(r.Id, window.StartMs, window.EndMs);
             var anythingAfter = window.ReachesPageEnd && await recordings.AnySegmentAsync(r.Id, window.EndMs, stopMs);
+            var who = await speakers.LookupAsync(r.Id);
             return new GetTranscriptResult(
                 new ToolRecording(r.Id, r.Title, links.For(r.Id)),
                 RAW,
                 note,
                 fromLabel,
                 toLabel,
-                segments.Select(s => new TranscriptLine(s.StartMs, TranscriptPaging.Label(s.StartMs), s.Text, links.At(r.Id, s.StartMs))).ToList(),
+                segments.Select(s => Line(s, who.Of(s), links.At(r.Id, s.StartMs))).ToList(),
                 TranscriptPaging.NextCursor(window, anythingAfter));
         });
+
+    private static TranscriptLine Line(RecordingSegment s, ToolSpeaker? speaker, string url)
+        => new(s.StartMs, TranscriptPaging.Label(s.StartMs), s.Text, url, speaker?.Label, speaker?.Id);
 
     // clean has no data yet (D8), so it falls back to raw and says so; anything but raw or clean is an argument error.
     private static string? VersionNote(string? version)

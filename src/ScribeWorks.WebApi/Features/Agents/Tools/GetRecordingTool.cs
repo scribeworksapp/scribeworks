@@ -16,6 +16,7 @@ public sealed class GetRecordingTool
     [Description("Get one of the person's own recordings: when it was made, how long it is, where it came from, its language and how many 15-minute pages of transcript get_transcript returns.")]
     public Task<CallToolResult> GetRecording(
         IAgentRecordings recordings,
+        IAgentSpeakers speakers,
         RecordingLinks links,
         IToolActivity activity,
         [Description("The recording's id.")] string recording)
@@ -37,6 +38,7 @@ public sealed class GetRecordingTool
                 r.TranscribedAt is { } transcribed ? ListRecordingsTool.Moment(transcribed, r.RecordedOffset) : null,
                 ListRecordingsTool.Moment(r.UploadedAt, r.RecordedOffset),
                 links.For(r.Id),
-                TranscriptPaging.PageCount(r.DurationMs));
+                TranscriptPaging.PageCount(r.DurationMs),
+                await speakers.EffectiveAsync(r.Id));
         });
 }

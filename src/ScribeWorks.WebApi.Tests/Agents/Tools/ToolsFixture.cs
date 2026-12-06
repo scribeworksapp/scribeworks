@@ -2,12 +2,12 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using ScribeWorks.WebApi.Features.Recordings.Contracts;
 using ScribeWorks.WebApi.Tests.Agents.Mcp;
-using ScribeWorks.WebApi.Tests.Recordings;
+using ScribeWorks.WebApi.Tests.Speakers;
 
 namespace ScribeWorks.WebApi.Tests.Agents.Tools;
 
 // Shared plumbing for the real tools' tests: a person with a recording uploaded through the API, and an agent for them.
-public abstract class ToolsFixture : RecordingsFixture
+public abstract class ToolsFixture : SpeakersFixture
 {
     protected const string NO_RECORDING = "No recording with that id.";
 

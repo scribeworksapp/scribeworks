@@ -55,7 +55,7 @@ export function ReadyConsent({
               className="mt-1 h-4 w-4 accent-signal"
             />
             <label htmlFor="consent-rename" className="grid gap-0.5">
-              <span className="font-semibold text-ink">Rename recordings</span>
+              <span className="font-semibold text-ink">Rename recordings and speakers</span>
               <span className="text-[14px] text-ink-muted">
                 Untick this to keep {view.clientName} read-only.
               </span>

@@ -65,7 +65,7 @@ test('shows W8 with who is asking and who is signed in', async ({ mount }) => {
   await expect(component.getByRole('heading')).toHaveText('Claude wants to use your ScribeWorks');
   await expect(component).toContainText('after you choose, you go back to claude.ai');
   await expect(component.getByLabel(/Read your recordings and transcripts/)).toBeDisabled();
-  await expect(component.getByLabel(/Rename recordings/)).toBeChecked();
+  await expect(component.getByLabel(/Rename recordings and speakers/)).toBeChecked();
   await expect(component).toContainText("It can't delete anything");
   await expect(component).toContainText('Mira Okafor');
 });
@@ -108,7 +108,7 @@ test('allows read-only when Rename is unticked', async ({ mount, page }) => {
   const component = await mount(<ConsentPageStory view="agents/consent-ready.json" />, {
     hooksConfig: { route },
   });
-  await component.getByLabel(/Rename recordings/).uncheck();
+  await component.getByLabel(/Rename recordings and speakers/).uncheck();
   const redirect = captureRedirect(page);
   await component.getByRole('button', { name: 'Allow' }).click();
   await redirect;
@@ -123,7 +123,7 @@ test('shows no Rename row when the agent asked only to read', async ({ mount }) 
     },
   );
   await expect(component.getByLabel(/Read your recordings/)).toBeVisible();
-  await expect(component.getByLabel(/Rename recordings/)).toHaveCount(0);
+  await expect(component.getByLabel(/Rename recordings and speakers/)).toHaveCount(0);
 });
 
 test('denies and follows the redirect', async ({ mount, page }) => {
