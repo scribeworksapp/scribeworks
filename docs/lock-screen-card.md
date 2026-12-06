@@ -31,7 +31,7 @@ The design is on screens A1, I1 and P10 of `design/scr-560-lock-screen/`, shared
 - The card is a Live Activity on the Lock Screen and in the Dynamic Island. It needs iOS 17 or later. On iOS 16.x there is no card, and recording works in the app as usual.
 - The clock ticks by itself with no updates from the app. Pause freezes it.
 - A phone call or Siri pauses the recording and the card shows "Paused". Nobody resumes it for you. Resume from the card or in the app (D14).
-- After Stop the card shows "Saved · syncs when you open ScribeWorks" and ends 15 minutes later (D8). Nothing syncs while the phone is locked on any iOS version until the locked-sync Feature ships, so the text is true everywhere.
+- What the card does after Stop depends on the iOS version, and `docs/locked-sync.md` covers it: iOS 26 and later hand over to the system's progress card, and iOS 17 to 25 show "Saved · syncs when you open ScribeWorks".
 - iOS removes any Live Activity after 8 hours. The recording carries on, and the app and the system mic indicator still show it. ScribeWorks does not restart the card (D9).
 
 ### Privacy
@@ -51,7 +51,7 @@ The Live Activity is drawn by a widget extension in `src/ScribeWorks.Mobile/targ
 1. Find the widget's bundle id. It comes from the target's configuration and the app's `app.scribeworks.mobile` id. Read it from the prebuilt Xcode project (`npx expo prebuild --platform ios` in a scratch copy) or from the first EAS build log. Don't guess it.
 2. Register that bundle id in the Apple developer portal and add it to the EAS credentials: run `npx eas-cli credentials --platform ios` and let it create a provisioning profile for the new target. `docs/mobile-release.md` has the one-time Apple setup it builds on.
 3. If `@bacons/apple-targets` asks for an Apple team id, put in the one for the team that owns the app. This page doesn't know it.
-4. No App Group is needed for this Feature (D12). The locked-sync Feature adds one with the widgets that use it.
+4. No App Group is needed for the recording card (D12). The locked-sync Feature adds one; `docs/locked-sync.md` lists that step.
 5. Run one `eas build --platform ios` and check that it signs both targets. If it does, send it to TestFlight with the usual release.
 
 Until this is done, treat an iOS build error about a missing profile or bundle id as this setup and not as a code fault.
@@ -68,10 +68,10 @@ Run the Android part on the S25 Ultra and the iOS part on a TestFlight build on 
 4. Tap Pause on the card, without unlocking. Expected: "Paused · m:ss" with the time frozen. Wait 10 seconds and check it stayed put.
 5. Tap Resume. Expected: the time ticks on from the frozen value, with no jump.
 6. Tap Bookmark twice. Expected: the card shows 2 marks, or the count goes up twice, and the phone stays locked.
-7. Tap Stop on the locked card. Expected: the card goes away and the phone stays locked.
-8. Unlock and open ScribeWorks. Expected: the recording is in the list, once, queued or already uploading, with its real length (not 0:00). The Record screen no longer shows RECORDING.
-9. Wait for the upload. Expected: the recording uploads and transcribes without a second Stop. Open it and check the length matches what you recorded.
-10. Record again and tap Stop in the app. Expected: the same result as step 8, with the card going away.
+7. Tap Stop on the locked card. Expected: the phone stays locked. What the card shows next (transcribing, uploading, synced) is checked in `docs/locked-sync.md`.
+8. Unlock and open ScribeWorks. Expected: the recording is in the list, once, with its real length (not 0:00). The Record screen no longer shows RECORDING.
+9. Open the recording and check the length matches what you recorded.
+10. Record again and tap Stop in the app. Expected: the same result as step 8.
 11. Turn notifications off for ScribeWorks in system settings, then open the Record screen. Expected: a banner with Turn on. Start recording anyway. Expected: recording works and the clock runs. Tap Turn on and check it opens the settings. Turn notifications back on.
 12. Start a recording, then force-kill the app from the recent apps list. Expected: the recording and the card carry on. Lock the phone and tap Stop on the card. Reopen ScribeWorks. Expected: the recording is in the list exactly once, with its real length.
 13. Start a recording and call the phone from another phone. Question for the tester: does recording carry on while you talk, and what does the card show? Expected: it keeps recording (D14). Say what you see.
@@ -85,10 +85,9 @@ Run the Android part on the S25 Ultra and the iOS part on a TestFlight build on 
 3. Tap Pause on the card. Expected: "Paused" with the time frozen. Wait 10 seconds and check it stayed put.
 4. Tap Resume. Expected: the time ticks on from the frozen value.
 5. Tap Bookmark twice. Expected: the count on the card goes up each time, and the phone stays locked. If a button asks you to unlock first, say so.
-6. Tap Stop on the locked card. Expected: the card shows "Saved · syncs when you open ScribeWorks" and the time stops at the recording's length.
-7. Unlock and open ScribeWorks. Expected: the recording is in the list once, queued, with the real length (not 0:00). Wait for the upload. Expected: it uploads and transcribes.
-8. Leave the phone for 15 minutes after step 6. Expected: the "Saved" card goes away.
-9. Record again and tap Stop in the app. Expected: the same saved result, and the Live Activity shows "Saved · syncs when you open ScribeWorks" as in step 6.
+6. Tap Stop on the locked card. Expected: the recording's Live Activity ends. What shows next depends on the iOS version and is checked in `docs/locked-sync.md`.
+7. Unlock and open ScribeWorks. Expected: the recording is in the list once, with the real length (not 0:00).
+8. Record again and tap Stop in the app. Expected: the same result as step 7.
 10. Turn Live Activities off for ScribeWorks in Settings, then open the Record screen. Expected: a banner with Turn on. Start recording anyway. Expected: recording works. Turn Live Activities back on.
 11. Start a recording and force-quit the app from the app switcher. Question for the tester: does the recording carry on, and does the card stay? Then tap Stop on the card and reopen ScribeWorks. Expected: the recording is in the list exactly once, with its real length.
 12. Start a recording and call the phone from another phone, or ask Siri something. Expected: the recording pauses and the card shows "Paused" (D14). When the call ends it does not resume by itself. Resume from the card and check the time continues.
