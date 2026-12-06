@@ -20,6 +20,17 @@ namespace ScribeWorks.WebApi.Tests.Agents.Gateway;
 public class McpGatewayTests : McpGatewayFixture
 {
     [Test]
+    public async Task Gateway_WhenLocalPartUsesDotsAndPlusTag_ShouldAccept()
+    {
+        const string email = "first.last+tag@example.com";
+        var usersBefore = await UserCountAsync();
+        using var response = await PostInitializeAsync("/mcp", WithHeader(email));
+
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await UserCountAsync()).ShouldBe(usersBefore + 1);
+    }
+
+    [Test]
     public async Task Gateway_WhenHeaderIsPaddedValidEmail_ShouldTrimAndAccept()
     {
         const string email = "gw-padded-valid@example.test";
@@ -42,6 +53,9 @@ public class McpGatewayTests : McpGatewayFixture
     [TestCase("a@x..com")]
     [TestCase("a@-x.com")]
     [TestCase("<a@x.com>")]
+    [TestCase(".user@example.com")]
+    [TestCase("user.@example.com")]
+    [TestCase("user..name@example.com")]
     public async Task Gateway_WhenHeaderIsNotAValidMailbox_Should401WithoutCreatingAUser(string headerValue)
     {
         var usersBefore = await UserCountAsync();

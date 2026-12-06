@@ -25,5 +25,8 @@ public enum GatewayInsertCollisionMode
     AlwaysCompeteAndRevoke,
     CompeteOAuthClientInsert,
     FailGatewayConnectionSave,
+    FailGatewayOAuthClientSave,
+    SpuriousUniqueViolationOnConnectionSave,
+    SpuriousUniqueViolationOnOAuthClientSave,
     CompeteRevokeUntilLastSaveThenLive,
 }

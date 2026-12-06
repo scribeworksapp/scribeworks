@@ -24,11 +24,30 @@ public static class McpGatewayEmail
         }
         var local = trimmed[..at];
         var domain = trimmed[(at + 1)..];
-        if (local.Length == 0 || !IsValidDomain(domain))
+        if (!IsValidLocal(local) || !IsValidDomain(domain))
         {
             return null;
         }
         return trimmed.ToLowerInvariant();
+    }
+
+    private static bool IsValidLocal(string local)
+    {
+        if (local.Length == 0 || local[0] == '.' || local[^1] == '.' || local.Contains("..", StringComparison.Ordinal))
+        {
+            return false;
+        }
+        return local.All(IsDotAtomCharacter);
+    }
+
+    private static bool IsDotAtomCharacter(char character)
+    {
+        if (char.IsAsciiLetterOrDigit(character))
+        {
+            return true;
+        }
+        return character is '.' or '!' or '#' or '$' or '%' or '&' or '\'' or '*' or '+' or '-' or '/' or '=' or '?' or '^' or '_'
+            or '`' or '{' or '|' or '}' or '~';
     }
 
     private static bool IsValidDomain(string domain)

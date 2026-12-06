@@ -30,6 +30,14 @@ public sealed class GatewayInsertCollisionInterceptor(IServiceScopeFactory scope
 
         foreach (var client in PendingGatewayClientInserts(db))
         {
+            if (harness.Mode == GatewayInsertCollisionMode.FailGatewayOAuthClientSave)
+            {
+                throw new DbUpdateException("Gateway OAuth client save failed.", new InvalidOperationException("simulated database failure"));
+            }
+            if (harness.Mode == GatewayInsertCollisionMode.SpuriousUniqueViolationOnOAuthClientSave)
+            {
+                throw GatewayTestDbExceptions.UniqueViolation("spurious oauth client unique");
+            }
             if (harness.Mode == GatewayInsertCollisionMode.CompeteOAuthClientInsert)
             {
                 await CompeteOAuthClientAsync(cancellationToken);
@@ -41,6 +49,10 @@ public sealed class GatewayInsertCollisionInterceptor(IServiceScopeFactory scope
             if (harness.Mode == GatewayInsertCollisionMode.FailGatewayConnectionSave)
             {
                 throw new DbUpdateException("Gateway connection save failed.", new InvalidOperationException("simulated database failure"));
+            }
+            if (harness.Mode == GatewayInsertCollisionMode.SpuriousUniqueViolationOnConnectionSave)
+            {
+                throw GatewayTestDbExceptions.UniqueViolation("spurious connection unique");
             }
 
             if (harness.Mode is GatewayInsertCollisionMode.CompeteWithLiveRow

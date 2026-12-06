@@ -149,12 +149,11 @@ public class GetOrCreateGatewayConnectionTests : GatewayCollisionFixture
     }
 
     [Test]
-    public async Task GetOrCreateGateway_WhenOAuthClientInsertCollides_ShouldKeepUnrelatedTrackedState()
+    public async Task GetOrCreateGateway_WhenOAuthClientInsertCollides_ShouldUseTheWinningClient()
     {
         var email = $"gw-client-collision-{Guid.NewGuid():N}@example.test";
         await TestUsers.ApprovedAsync(email);
         var userId = await UserIdAsync(email);
-        const string trackedName = "still-tracked";
         await UseAsync<AppDbContext>(async db =>
         {
             await db.AgentConnections.Where(c => c.ClientId == McpGatewayClient.ClientId).ExecuteDeleteAsync();
@@ -162,20 +161,59 @@ public class GetOrCreateGatewayConnectionTests : GatewayCollisionFixture
         });
         Harness.Mode = GatewayInsertCollisionMode.CompeteOAuthClientInsert;
 
-        await AgentConnectionsHelper.InScopeAsync(this, async services =>
+        var connection = await UseAsync<IAgentConnections, AgentConnectionView>(connections => connections.GetOrCreateGatewayAsync(userId));
+
+        connection.ClientId.ShouldBe(McpGatewayClient.ClientId);
+        (await UseAsync<AppDbContext, bool>(async db =>
+            await db.OAuthClients.AnyAsync(c => c.ClientId == McpGatewayClient.ClientId))).ShouldBeTrue();
+    }
+
+    [Test]
+    public async Task GetOrCreateGateway_WhenSpuriousUniqueViolationOnConnectionInsert_ShouldFailImmediately()
+    {
+        var email = $"gw-spurious-connection-{Guid.NewGuid():N}@example.test";
+        await TestUsers.ApprovedAsync(email);
+        var userId = await UserIdAsync(email);
+        Harness.Mode = GatewayInsertCollisionMode.SpuriousUniqueViolationOnConnectionSave;
+
+        await Should.ThrowAsync<GatewayConnectionUnavailableException>(() =>
+            UseAsync<IAgentConnections, AgentConnectionView>(connections => connections.GetOrCreateGatewayAsync(userId)));
+
+        (await LiveGatewayCountAsync(userId)).ShouldBe(0);
+    }
+
+    [Test]
+    public async Task GetOrCreateGateway_WhenSpuriousUniqueViolationOnClientInsert_ShouldFailImmediately()
+    {
+        var email = $"gw-spurious-client-{Guid.NewGuid():N}@example.test";
+        await TestUsers.ApprovedAsync(email);
+        var userId = await UserIdAsync(email);
+        await UseAsync<AppDbContext>(async db =>
+        {
+            await db.AgentConnections.Where(c => c.ClientId == McpGatewayClient.ClientId).ExecuteDeleteAsync();
+            await db.OAuthClients.Where(c => c.ClientId == McpGatewayClient.ClientId).ExecuteDeleteAsync();
+        });
+        Harness.Mode = GatewayInsertCollisionMode.SpuriousUniqueViolationOnOAuthClientSave;
+
+        await Should.ThrowAsync<GatewayConnectionUnavailableException>(() =>
+            UseAsync<IAgentConnections, AgentConnectionView>(connections => connections.GetOrCreateGatewayAsync(userId)));
+    }
+
+    [Test]
+    public async Task GetOrCreateGateway_WhenContextHasPendingChanges_ShouldThrowInvalidOperation()
+    {
+        var email = $"gw-pending-change-{Guid.NewGuid():N}@example.test";
+        await TestUsers.ApprovedAsync(email);
+        var userId = await UserIdAsync(email);
+
+        await Should.ThrowAsync<InvalidOperationException>(() => AgentConnectionsHelper.InScopeAsync(this, async services =>
         {
             var db = services.GetRequiredService<AppDbContext>();
             var user = await db.Users.SingleAsync(u => u.Id == userId);
-            user.Name = trackedName;
-            var connection = await services.GetRequiredService<IAgentConnections>().GetOrCreateGatewayAsync(userId);
-            db.ChangeTracker.Entries().Select(entry => entry.Entity).ShouldContain(user);
-            user.Name.ShouldBe(trackedName);
-            connection.ClientId.ShouldBe(McpGatewayClient.ClientId);
+            user.Name = "pending";
+            await services.GetRequiredService<IAgentConnections>().GetOrCreateGatewayAsync(userId);
             return true;
-        });
-
-        (await UseAsync<AppDbContext, bool>(async db =>
-            await db.OAuthClients.AnyAsync(c => c.ClientId == McpGatewayClient.ClientId))).ShouldBeTrue();
+        }));
     }
 
     [Test]

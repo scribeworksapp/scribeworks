@@ -1,5 +1,7 @@
 using System.Net;
-using System.Text.Json;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
+using ScribeWorks.WebApi.Data;
 using ScribeWorks.WebApi.Infrastructure.Mcp;
 
 namespace ScribeWorks.WebApi.Tests.Agents.Gateway;
@@ -8,14 +10,30 @@ namespace ScribeWorks.WebApi.Tests.Agents.Gateway;
 public class McpGatewayCollisionHttpTests : GatewayCollisionFixture
 {
     [Test]
-    public async Task Gateway_WhenConnectionSaveFails_Should503WithoutEscaping()
+    public async Task Gateway_WhenOAuthClientInsertFails_Should503WithExactBodyAndLog()
     {
-        Harness.Mode = GatewayInsertCollisionMode.FailGatewayConnectionSave;
-        using var response = await PostInitializeAsync("/mcp", WithHeader($"gw-http-save-fail-{Guid.NewGuid():N}@example.test"));
+        await RemoveGatewayClientAsync();
+        Harness.Mode = GatewayInsertCollisionMode.FailGatewayOAuthClientSave;
+        using var response = await PostInitializeAsync("/mcp", WithHeader($"gw-http-client-fail-{Guid.NewGuid():N}@example.test"));
 
         response.StatusCode.ShouldBe(HttpStatusCode.ServiceUnavailable);
-        using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
-        document.RootElement.GetProperty("error").GetString().ShouldBe(GatewayConnectionUnavailableException.Error);
+        (await response.Content.ReadAsStringAsync()).ShouldBe(GatewayUnavailableJson);
+        AgentConnectionLogs.Lines.ShouldContain(line =>
+            line.StartsWith($"{LogLevel.Error}:", StringComparison.Ordinal)
+            && line.Contains("Could not save the MCP gateway OAuth client.", StringComparison.Ordinal));
+    }
+
+    [Test]
+    public async Task Gateway_WhenConnectionInsertFails_Should503WithExactBodyAndLog()
+    {
+        Harness.Mode = GatewayInsertCollisionMode.FailGatewayConnectionSave;
+        using var response = await PostInitializeAsync("/mcp", WithHeader($"gw-http-connection-fail-{Guid.NewGuid():N}@example.test"));
+
+        response.StatusCode.ShouldBe(HttpStatusCode.ServiceUnavailable);
+        (await response.Content.ReadAsStringAsync()).ShouldBe(GatewayUnavailableJson);
+        AgentConnectionLogs.Lines.ShouldContain(line =>
+            line.StartsWith($"{LogLevel.Error}:", StringComparison.Ordinal)
+            && line.Contains("Could not save the MCP gateway connection.", StringComparison.Ordinal));
     }
 
     [Test]
@@ -26,10 +44,15 @@ public class McpGatewayCollisionHttpTests : GatewayCollisionFixture
         using var response = await PostInitializeAsync("/mcp", WithHeader(email));
 
         response.StatusCode.ShouldBe(HttpStatusCode.ServiceUnavailable);
-        using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
-        document.RootElement.GetProperty("error").GetString().ShouldBe(GatewayConnectionUnavailableException.Error);
-        document.RootElement.GetProperty("message").GetString().ShouldBe(GatewayConnectionUnavailableException.UserMessage);
+        (await response.Content.ReadAsStringAsync()).ShouldBe(GatewayUnavailableJson);
     }
+
+    private Task RemoveGatewayClientAsync()
+        => UseAsync<AppDbContext>(async db =>
+        {
+            await db.AgentConnections.Where(c => c.ClientId == McpGatewayClient.ClientId).ExecuteDeleteAsync();
+            await db.OAuthClients.Where(c => c.ClientId == McpGatewayClient.ClientId).ExecuteDeleteAsync();
+        });
 
     private static Action<HttpRequestMessage> WithHeader(string email)
         => request => request.Headers.TryAddWithoutValidation(Header, email).ShouldBeTrue();
