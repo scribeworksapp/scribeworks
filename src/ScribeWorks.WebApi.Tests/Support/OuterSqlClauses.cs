@@ -1,6 +1,8 @@
+using System.Text.RegularExpressions;
+
 namespace ScribeWorks.WebApi.Tests.Support;
 
-// Reads the outermost query's WHERE and ORDER BY at parenthesis depth 0, ignoring quoted identifiers and string literals.
+// Reads the outermost query's WHERE and ORDER BY at parenthesis depth 0, outside quoted identifiers and literals.
 public static class OuterSqlClauses
 {
     public static string? OuterWhere(string sql)
@@ -18,13 +20,8 @@ public static class OuterSqlClauses
 
     public static string? OuterOrderBy(string sql)
     {
-        var order = FindKeyword(sql, "ORDER");
+        var order = FindKeyword(sql, "ORDER BY");
         if (order < 0)
-        {
-            return null;
-        }
-
-        if (!sql.AsSpan(order).StartsWith("ORDER BY", StringComparison.OrdinalIgnoreCase))
         {
             return null;
         }
@@ -34,89 +31,23 @@ public static class OuterSqlClauses
         return sql[start..end].Trim();
     }
 
-    public static IReadOnlyList<string> DepthZeroParts(string clause)
-    {
-        var parts = new List<string>();
-        var start = 0;
-        var i = 0;
-        while (i <= clause.Length)
-        {
-            if (i < clause.Length && !IsAndOrAtDepthZero(clause, i))
-            {
-                i++;
-                continue;
-            }
-
-            var piece = clause[start..i].Trim();
-            if (piece.Length > 0)
-            {
-                parts.Add(piece);
-            }
-
-            if (i >= clause.Length)
-            {
-                break;
-            }
-
-            if (MatchesKeyword(clause, i, "AND"))
-            {
-                i += 3;
-            }
-            else if (MatchesKeyword(clause, i, "OR"))
-            {
-                i += 2;
-            }
-
-            start = i;
-        }
-
-        return parts;
-    }
-
-    public static string? DepthZeroPartContaining(string clause, string columnName)
-    {
-        foreach (var part in DepthZeroParts(clause))
-        {
-            if (part.Contains(columnName, StringComparison.OrdinalIgnoreCase))
-            {
-                return part;
-            }
-        }
-
-        return null;
-    }
-
-    private static bool IsAndOrAtDepthZero(string sql, int index)
-    {
-        return MatchesKeyword(sql, index, "AND") && DepthAt(sql, index) == 0
-            || MatchesKeyword(sql, index, "OR") && DepthAt(sql, index) == 0;
-    }
+    public static string NormalizeWhitespace(string clause)
+        => Regex.Replace(clause.Trim(), @"\s+", " ", RegexOptions.CultureInvariant);
 
     private static int ClauseEnd(string sql, int start)
     {
-        for (var i = start; i < sql.Length; i++)
+        ScanTo(sql, start, out var depth, out var quote);
+        for (var i = start; i < sql.Length;)
         {
-            if (DepthAt(sql, i) != 0)
-            {
-                continue;
-            }
-
-            if (MatchesKeyword(sql, i, "ORDER")
-                && sql.AsSpan(i).StartsWith("ORDER BY", StringComparison.OrdinalIgnoreCase))
+            if (depth == 0 && quote == QuoteKind.None
+                && (TryKeywordAt(sql, i, "ORDER BY") || TryKeywordAt(sql, i, "GROUP BY")
+                    || TryKeywordAt(sql, i, "LIMIT") || TryKeywordAt(sql, i, "OFFSET") || TryKeywordAt(sql, i, "FETCH")))
             {
                 return i;
             }
 
-            if (MatchesKeyword(sql, i, "GROUP")
-                && sql.AsSpan(i).StartsWith("GROUP BY", StringComparison.OrdinalIgnoreCase))
-            {
-                return i;
-            }
-
-            if (MatchesKeyword(sql, i, "LIMIT") || MatchesKeyword(sql, i, "OFFSET") || MatchesKeyword(sql, i, "FETCH"))
-            {
-                return i;
-            }
+            Step(sql, ref i, ref depth, ref quote);
+            i++;
         }
 
         return sql.Length;
@@ -124,30 +55,100 @@ public static class OuterSqlClauses
 
     private static int FindKeyword(string sql, string keyword)
     {
-        for (var i = 0; i < sql.Length; i++)
+        ScanTo(sql, 0, out var depth, out var quote);
+        for (var i = 0; i < sql.Length;)
         {
-            if (DepthAt(sql, i) != 0)
+            if (depth == 0 && quote == QuoteKind.None && TryKeywordAt(sql, i, keyword))
             {
-                continue;
+                return i;
             }
 
-            if (!MatchesKeyword(sql, i, keyword))
-            {
-                continue;
-            }
-
-            if (keyword == "ORDER" && !sql.AsSpan(i).StartsWith("ORDER BY", StringComparison.OrdinalIgnoreCase))
-            {
-                continue;
-            }
-
-            return i;
+            Step(sql, ref i, ref depth, ref quote);
+            i++;
         }
 
         return -1;
     }
 
-    private static bool MatchesKeyword(string sql, int index, string keyword)
+    private static void ScanTo(string sql, int index, out int depth, out QuoteKind quote)
+    {
+        depth = 0;
+        quote = QuoteKind.None;
+        for (var i = 0; i < index;)
+        {
+            Step(sql, ref i, ref depth, ref quote);
+            i++;
+        }
+    }
+
+    private static void Step(string sql, ref int i, ref int depth, ref QuoteKind quote)
+    {
+        var c = sql[i];
+        if (quote != QuoteKind.None)
+        {
+            if (quote == QuoteKind.Single && c == '\'')
+            {
+                if (i + 1 < sql.Length && sql[i + 1] == '\'')
+                {
+                    i++;
+                    return;
+                }
+
+                quote = QuoteKind.None;
+                return;
+            }
+
+            if (quote == QuoteKind.Double && c == '"')
+            {
+                if (i + 1 < sql.Length && sql[i + 1] == '"')
+                {
+                    i++;
+                    return;
+                }
+
+                quote = QuoteKind.None;
+                return;
+            }
+
+            if (quote == QuoteKind.Backtick && c == '`')
+            {
+                quote = QuoteKind.None;
+                return;
+            }
+
+            if (quote == QuoteKind.Bracket && c == ']')
+            {
+                quote = QuoteKind.None;
+                return;
+            }
+
+            return;
+        }
+
+        switch (c)
+        {
+            case '\'':
+                quote = QuoteKind.Single;
+                return;
+            case '"':
+                quote = QuoteKind.Double;
+                return;
+            case '`':
+                quote = QuoteKind.Backtick;
+                return;
+            case '[':
+                quote = QuoteKind.Bracket;
+                return;
+            case '(':
+                depth++;
+                return;
+            case ')':
+                depth--;
+                return;
+        }
+    }
+
+    private static bool TryKeywordAt(string sql, int index, string keyword)
     {
         if (index + keyword.Length > sql.Length)
         {
@@ -159,89 +160,20 @@ public static class OuterSqlClauses
             return false;
         }
 
-        var before = index == 0 || !char.IsLetterOrDigit(sql[index - 1]);
-        var after = index + keyword.Length >= sql.Length || !char.IsLetterOrDigit(sql[index + keyword.Length]);
+        var before = index == 0 || !IsIdentifierPart(sql[index - 1]);
+        var after = index + keyword.Length >= sql.Length || !IsIdentifierPart(sql[index + keyword.Length]);
         return before && after;
     }
 
-    private static int DepthAt(string sql, int index)
+    private static bool IsIdentifierPart(char c)
+        => char.IsLetterOrDigit(c) || c is '_' or '$';
+
+    private enum QuoteKind
     {
-        var depth = 0;
-        var i = 0;
-        while (i < index)
-        {
-            i = SkipLiteral(sql, i, out var advanced);
-            if (advanced)
-            {
-                continue;
-            }
-
-            if (sql[i] == '(')
-            {
-                depth++;
-            }
-            else if (sql[i] == ')')
-            {
-                depth--;
-            }
-
-            i++;
-        }
-
-        return depth;
-    }
-
-    private static int SkipLiteral(string sql, int i, out bool advanced)
-    {
-        advanced = false;
-        if (sql[i] == '\'')
-        {
-            i++;
-            while (i < sql.Length)
-            {
-                if (sql[i] == '\'' && i + 1 < sql.Length && sql[i + 1] == '\'')
-                {
-                    i += 2;
-                    continue;
-                }
-
-                if (sql[i] == '\'')
-                {
-                    i++;
-                    break;
-                }
-
-                i++;
-            }
-
-            advanced = true;
-            return i;
-        }
-
-        if (sql[i] == '"')
-        {
-            i++;
-            while (i < sql.Length)
-            {
-                if (sql[i] == '"' && i + 1 < sql.Length && sql[i + 1] == '"')
-                {
-                    i += 2;
-                    continue;
-                }
-
-                if (sql[i] == '"')
-                {
-                    i++;
-                    break;
-                }
-
-                i++;
-            }
-
-            advanced = true;
-            return i;
-        }
-
-        return i;
+        None,
+        Single,
+        Double,
+        Backtick,
+        Bracket,
     }
 }

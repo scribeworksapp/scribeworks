@@ -2,8 +2,8 @@ namespace ScribeWorks.WebApi.Tests.Support;
 
 public static class SqlTranslationSqlExpectations
 {
-    private const string RecordingsTitlePredicateSqlite =
-        "(\"r\".\"Title\" LIKE @needle ESCAPE '\\' OR EXISTS (\n" +
+    private const string RecordingsWhereSqlite =
+        "\"r\".\"UserId\" = @userId AND \"r\".\"DeletedAt\" IS NULL AND \"r\".\"SourceKind\" = @_8__locals1_kind AND (\"r\".\"Title\" LIKE @needle ESCAPE '\\' OR EXISTS (\n" +
         "    SELECT 1\n" +
         "    FROM \"Summaries\" AS \"s\"\n" +
         "    WHERE \"s\".\"RecordingId\" = \"r\".\"Id\" AND EXISTS (\n" +
@@ -11,8 +11,8 @@ public static class SqlTranslationSqlExpectations
         "        FROM \"SummaryVersions\" AS \"s0\"\n" +
         "        WHERE \"s0\".\"RecordingId\" = \"r\".\"Id\" AND \"s0\".\"Number\" = \"s\".\"CurrentVersionNumber\" AND \"s0\".\"Markdown\" LIKE @needle ESCAPE '\\')))";
 
-    private const string RecordingsTitlePredicatePostgres =
-        "(r.\"Title\" ILIKE @needle ESCAPE '\\' OR EXISTS (\n" +
+    private const string RecordingsWherePostgres =
+        "r.\"UserId\" = @userId AND r.\"DeletedAt\" IS NULL AND r.\"SourceKind\" = @_8__locals1_kind AND (r.\"Title\" ILIKE @needle ESCAPE '\\' OR EXISTS (\n" +
         "    SELECT 1\n" +
         "    FROM \"Summaries\" AS s\n" +
         "    WHERE s.\"RecordingId\" = r.\"Id\" AND EXISTS (\n" +
@@ -20,22 +20,25 @@ public static class SqlTranslationSqlExpectations
         "        FROM \"SummaryVersions\" AS s0\n" +
         "        WHERE s0.\"RecordingId\" = r.\"Id\" AND s0.\"Number\" = s.\"CurrentVersionNumber\" AND s0.\"Markdown\" ILIKE @needle0 ESCAPE '\\')))";
 
+    private const string DeviceSessionsWhereSqlite =
+        "\"d\".\"UserId\" = @userId AND \"d\".\"EndedAt\" IS NULL AND \"d\".\"ExpiresAt\" > @now";
+
+    private const string DeviceSessionsWherePostgres =
+        "d.\"UserId\" = @userId AND d.\"EndedAt\" IS NULL AND d.\"ExpiresAt\" > @now";
+
     public static void AssertRecordingsListSql(string sql, bool postgres)
     {
         var where = OuterSqlClauses.OuterWhere(sql).ShouldNotBeNull();
         var orderBy = OuterSqlClauses.OuterOrderBy(sql).ShouldNotBeNull();
-        var parts = OuterSqlClauses.DepthZeroParts(where);
 
         if (postgres)
         {
-            OuterSqlClauses.DepthZeroPartContaining(where, "SourceKind").ShouldBe(@"r.""SourceKind"" = @_8__locals1_kind");
-            parts[parts.Count - 1].ShouldBe(RecordingsTitlePredicatePostgres);
+            OuterSqlClauses.NormalizeWhitespace(where).ShouldBe(OuterSqlClauses.NormalizeWhitespace(RecordingsWherePostgres));
             orderBy.ShouldBe(@"r.""RecordedAt"" DESC");
         }
         else
         {
-            OuterSqlClauses.DepthZeroPartContaining(where, "SourceKind").ShouldBe(@"""r"".""SourceKind"" = @_8__locals1_kind");
-            parts[parts.Count - 1].ShouldBe(RecordingsTitlePredicateSqlite);
+            OuterSqlClauses.NormalizeWhitespace(where).ShouldBe(OuterSqlClauses.NormalizeWhitespace(RecordingsWhereSqlite));
             orderBy.ShouldBe(@"""r"".""RecordedAt"" DESC");
         }
     }
@@ -47,14 +50,12 @@ public static class SqlTranslationSqlExpectations
 
         if (postgres)
         {
-            OuterSqlClauses.DepthZeroPartContaining(where, "EndedAt").ShouldBe(@"d.""EndedAt"" IS NULL");
-            OuterSqlClauses.DepthZeroPartContaining(where, "ExpiresAt").ShouldBe(@"d.""ExpiresAt"" > @now");
+            OuterSqlClauses.NormalizeWhitespace(where).ShouldBe(OuterSqlClauses.NormalizeWhitespace(DeviceSessionsWherePostgres));
             orderBy.ShouldBe(@"d.""CreatedAt"" DESC, d.""Id""");
         }
         else
         {
-            OuterSqlClauses.DepthZeroPartContaining(where, "EndedAt").ShouldBe(@"""d"".""EndedAt"" IS NULL");
-            OuterSqlClauses.DepthZeroPartContaining(where, "ExpiresAt").ShouldBe(@"""d"".""ExpiresAt"" > @now");
+            OuterSqlClauses.NormalizeWhitespace(where).ShouldBe(OuterSqlClauses.NormalizeWhitespace(DeviceSessionsWhereSqlite));
             orderBy.ShouldBe(@"""d"".""CreatedAt"" DESC, ""d"".""Id""");
         }
     }
