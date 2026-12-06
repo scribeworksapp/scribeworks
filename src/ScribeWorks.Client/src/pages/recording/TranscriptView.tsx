@@ -12,6 +12,8 @@ type Props = {
   playing: number;
   matches: Match[];
   activeMatch: number;
+  // The line an agent's link opened the page at: scrolled into view once.
+  linkedLine?: number;
   onSeek: (startMs: number) => void;
 };
 
@@ -43,7 +45,14 @@ function Line({
   return <>{parts}</>;
 }
 
-export function TranscriptView({ segments, playing, matches, activeMatch, onSeek }: Props) {
+export function TranscriptView({
+  segments,
+  playing,
+  matches,
+  activeMatch,
+  linkedLine,
+  onSeek,
+}: Props) {
   const { recording } = useSpeakerActions();
   const { lineProps, menu } = useSplitMenu();
   const turns = useMemo(
@@ -56,6 +65,11 @@ export function TranscriptView({ segments, playing, matches, activeMatch, onSeek
     if (activeSegment !== undefined)
       lineRefs.current[activeSegment]?.scrollIntoView?.({ block: 'center' });
   }, [activeSegment, activeMatch]);
+
+  useEffect(() => {
+    if (linkedLine !== undefined && linkedLine >= 0)
+      lineRefs.current[linkedLine]?.scrollIntoView?.({ block: 'center' });
+  }, [linkedLine]);
 
   return (
     <div className="grid gap-0.5 p-2">
