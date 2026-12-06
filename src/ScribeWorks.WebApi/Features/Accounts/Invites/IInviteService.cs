@@ -4,7 +4,7 @@ namespace ScribeWorks.WebApi.Features.Accounts.Invites;
 // ("invite_used", "invite_expired"). A token that is not 43 characters of [A-Za-z0-9_-] is invite_not_found.
 public interface IInviteService
 {
-    // 1 to 50 emails (BadRequestException no_emails / too_many_emails, bad_role for a role that is not member or admin).
+    // ConflictException("proxy_sign_in") when proxy sign-in is on (D9). 1 to 50 emails (BadRequestException no_emails / too_many_emails, bad_role for a role that is not member or admin).
     // origin is the request's own, "{scheme}://{host}", for InviteLinks.
     Task<InvitesCreatedView> CreateAsync(IReadOnlyList<string>? emails, string? role, string origin);
 
