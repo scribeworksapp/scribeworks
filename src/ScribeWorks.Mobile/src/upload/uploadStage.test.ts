@@ -14,6 +14,7 @@ async function setup(
     once?: boolean;
     api?: RecordingsApi;
     stage?: LocalRecording['stage'];
+    signal?: AbortSignal;
   } = {},
 ) {
   const repo: RecordingsRepo = createMemoryRepo();
@@ -51,7 +52,11 @@ async function setup(
     removeFile: async () => undefined,
     now: () => '2026-12-05T08:00:00.000Z',
   });
-  const ctx: StageContext = { repo, signal: new AbortController().signal, onProgress: () => {} };
+  const ctx: StageContext = {
+    repo,
+    signal: options.signal ?? new AbortController().signal,
+    onProgress: () => {},
+  };
   const run = async () => stage.run((await repo.get(recording.id)) as LocalRecording, ctx);
   const row = async () => (await repo.get(recording.id)) as LocalRecording;
   return {
@@ -98,6 +103,48 @@ describe('uploadStage', () => {
 
     expect(t.networkChecks).toEqual([false]);
     expect((await t.row()).stage).toBe('waiting_network');
+  });
+
+  it('uploadStage_AbortDuringUploadLeavesRowWaiting', async () => {
+    const controller = new AbortController();
+    let started!: () => void;
+    const requestStarted = new Promise<void>((resolve) => (started = resolve));
+    const api: RecordingsApi = {
+      ...createFakeRecordingsApi(),
+      createRecording: () => {
+        started();
+        return new Promise(() => undefined); // never settles: a request that is still in flight
+      },
+    };
+    const t = await setup({ api, signal: controller.signal });
+    const running = t.run();
+    await requestStarted;
+    controller.abort();
+
+    await expect(running).rejects.toThrow('Upload aborted');
+    expect(await t.row()).toMatchObject({ stage: 'transcribed' });
+    expect((await t.row()).error).toBeUndefined();
+  });
+
+  it('uploadStage_AbortDuringAudioPutLeavesRowWaiting', async () => {
+    const controller = new AbortController();
+    let started!: () => void;
+    const putStarted = new Promise<void>((resolve) => (started = resolve));
+    const api: RecordingsApi = {
+      ...createFakeRecordingsApi(),
+      putAudio: () => {
+        started();
+        return new Promise(() => undefined);
+      },
+    };
+    const t = await setup({ api, signal: controller.signal });
+    await t.settings.set({ uploadAudio: true });
+    const running = t.run();
+    await putStarted;
+    controller.abort();
+
+    await expect(running).rejects.toThrow('Upload aborted');
+    expect((await t.row()).stage).toBe('transcribed');
   });
 
   it('creates then sends audio', async () => {

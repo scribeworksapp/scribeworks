@@ -35,15 +35,17 @@ function parse(raw: string | null): Session | null {
 export function createSecureSessionStore(
   secure: SyncSecureStore,
   options: SecureOptions,
+  // False where the keychain class does not exist (Android): nothing to migrate.
+  migrateKeychainClass = true,
 ): SessionStore {
   let loaded = false;
   let session: Session | null = null;
   const listeners = new Set<() => void>();
   const notify = () => [...listeners].forEach((l) => l());
-  // A keychain item keeps its accessibility class when updated, so an existing install is deleted and written again.
+  // expo-secure-store 58 passes kSecAttrAccessible to SecItemUpdate when keychainAccessible is given, so writing the
+  // item again moves it to the new class in place. No delete: a crash between delete and set would lose the session.
   const migrate = () => {
     void (async () => {
-      await secure.deleteItemAsync(SESSION_KEY, options);
       // The person may have signed out or in meanwhile: write what is current, not what was read.
       if (session) secure.setItem(SESSION_KEY, JSON.stringify(session), options);
       secure.setItem(MIGRATED_KEY, '1', options);
@@ -62,7 +64,14 @@ export function createSecureSessionStore(
     }
     session = parse(raw);
     loaded = true;
-    if (session && secure.getItem(MIGRATED_KEY, options) !== '1') migrate();
+    if (!session || !migrateKeychainClass) return;
+    try {
+      if (secure.getItem(MIGRATED_KEY, options) === '1') return;
+    } catch {
+      // The marker is unreadable: try again on a later launch rather than fail this read.
+      return;
+    }
+    migrate();
   };
 
   return {
@@ -72,6 +81,8 @@ export function createSecureSessionStore(
     },
     async set(next) {
       secure.setItem(SESSION_KEY, JSON.stringify(next), options);
+      // Written with the current class, so a later launch has nothing to migrate.
+      if (migrateKeychainClass) secure.setItem(MIGRATED_KEY, '1', options);
       session = next;
       loaded = true;
       notify();

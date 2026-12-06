@@ -51,6 +51,17 @@ function isAudioOnceSend(rec: LocalRecording): boolean {
   );
 }
 
+// RecordingsApi takes no signal, so the stage stops waiting for the request when the signal aborts: the drain
+// returns at once and the row goes back to where it was, instead of holding a closing window open.
+function abortable<T>(work: Promise<T>, signal: AbortSignal): Promise<T> {
+  if (signal.aborted) return Promise.reject(new Error('Upload aborted'));
+  return new Promise<T>((resolve, reject) => {
+    const onAbort = () => reject(new Error('Upload aborted'));
+    signal.addEventListener('abort', onAbort, { once: true });
+    work.then(resolve, reject).finally(() => signal.removeEventListener('abort', onAbort));
+  });
+}
+
 export function createUploadStage(deps: UploadStageDeps): Stage {
   const { api, settings } = deps;
   return {
@@ -82,13 +93,14 @@ export function createUploadStage(deps: UploadStageDeps): Stage {
         let rec = (await repo.get(initial.id)) ?? initial;
         if (!rec.serverId) {
           const segments = await repo.segments(rec.id);
-          const created = await api.createRecording(
-            buildCreateRequest(rec, segments, deps.phoneName),
+          const created = await abortable(
+            api.createRecording(buildCreateRequest(rec, segments, deps.phoneName)),
+            signal,
           );
           rec = await repo.update(rec.id, { serverId: created.id });
         }
         if ((uploadAudio || rec.uploadAudioOnce) && rec.audioUri && !rec.audioUploaded) {
-          await api.putAudio(rec.serverId as string, rec.audioUri, rec.mimeType);
+          await abortable(api.putAudio(rec.serverId as string, rec.audioUri, rec.mimeType), signal);
           await repo.update(rec.id, { audioUploaded: true, uploadAudioOnce: false });
         }
         await repo.update(rec.id, { stage: 'uploaded', progress: 1, uploadedAt: deps.now() });
@@ -100,7 +112,11 @@ export function createUploadStage(deps: UploadStageDeps): Stage {
           await attempt();
           return;
         } catch (error) {
-          if (signal.aborted) throw error;
+          if (signal.aborted) {
+            // Not a failure: the row goes back to the stage it was in, to be picked up by the next drain.
+            await repo.update(initial.id, { stage: initial.stage });
+            throw error;
+          }
           if (!(error instanceof ApiFailure)) throw error;
           if (error.kind === 'pending') {
             await repo.update(initial.id, { stage: 'waiting_approval' });

@@ -95,7 +95,7 @@ describe('session', () => {
     expect(secure.optionsSeen.every((o) => o === options)).toBe(true);
   });
 
-  it('secureSession_MigratesOnceByDeleteThenSet', async () => {
+  it('secureSession_MigratesOnceBySettingAgain', async () => {
     const secure = memorySecure();
     secure.values.set(SESSION_KEY, JSON.stringify(session));
     const store = createSecureSessionStore(secure, options);
@@ -103,11 +103,7 @@ describe('session', () => {
     expect(store.get()).toEqual(session);
     await flush();
 
-    expect(secure.calls).toEqual([
-      `delete ${SESSION_KEY}`,
-      `set ${SESSION_KEY}`,
-      `set ${MIGRATED_KEY}`,
-    ]);
+    expect(secure.calls).toEqual([`set ${SESSION_KEY}`, `set ${MIGRATED_KEY}`]);
     expect(JSON.parse(secure.values.get(SESSION_KEY) as string)).toEqual(session);
 
     secure.calls.length = 0;
@@ -146,5 +142,45 @@ describe('session', () => {
     expect(store.get()).toBeNull();
     secure.failReads = false;
     expect(store.get()).toEqual(session);
+  });
+
+  it('secureSession_SetWritesTheMigratedMarker', async () => {
+    const secure = memorySecure();
+    await createSecureSessionStore(secure, options).set(session);
+    secure.calls.length = 0;
+
+    expect(createSecureSessionStore(secure, options).get()).toEqual(session);
+    await flush();
+
+    expect(secure.values.get(MIGRATED_KEY)).toBe('1');
+    expect(secure.calls).toEqual([]);
+  });
+
+  it('secureSession_UnreadableMarkerDoesNotThrowFromGet', async () => {
+    const secure = memorySecure();
+    secure.values.set(SESSION_KEY, JSON.stringify(session));
+    const realGet = secure.getItem.bind(secure);
+    secure.getItem = (key, o) => {
+      if (key === MIGRATED_KEY) throw new Error('locked');
+      return realGet(key, o);
+    };
+    const store = createSecureSessionStore(secure, options);
+
+    expect(() => store.get()).not.toThrow();
+    expect(store.get()).toEqual(session);
+    await flush();
+    expect(secure.calls).toEqual([]);
+  });
+
+  it('secureSession_NoMigrationWhenDisabled', async () => {
+    const secure = memorySecure();
+    secure.values.set(SESSION_KEY, JSON.stringify(session));
+    const store = createSecureSessionStore(secure, options, false);
+
+    expect(store.get()).toEqual(session);
+    await store.set(session);
+    await flush();
+
+    expect(secure.calls).toEqual([`set ${SESSION_KEY}`]);
   });
 });
