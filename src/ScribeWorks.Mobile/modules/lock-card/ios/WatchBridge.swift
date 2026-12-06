@@ -1,6 +1,11 @@
 import Foundation
+import WatchConnectivity
 
 /// Where the recorder hands the watch state it publishes (C1), after the recorder's lock is released.
+///
+/// `WatchPublisher` calls `publish` while holding its own lock, so an implementation must never call into
+/// `LockCardRecorder` or post `.scribeWorksLockCardIntent` synchronously from `publish`: it stores the state and hands
+/// it to the session, nothing else.
 protocol WatchBridge: AnyObject {
   func publish(_ state: WatchState)
 }
@@ -11,11 +16,11 @@ final class NoopWatchBridge: WatchBridge {
 }
 
 enum WatchBridges {
-  static var current: WatchBridge = NoopWatchBridge()
+  static var current: WatchBridge = WCSession.isSupported() ? WatchSessionBridge() : NoopWatchBridge()
 
   /// Called once at launch.
   static func activate() {
-    // TODO: start the WatchConnectivity session.
+    (current as? WatchSessionBridge)?.activate()
   }
 }
 
