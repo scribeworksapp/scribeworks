@@ -1,6 +1,6 @@
 # ScribeWorks
 
-ScribeWorks is open source under the MIT licence, so you can deploy it on your own infrastructure.
+ScribeWorks is open source under the MIT licence, so you can deploy it on your own infrastructure. The user guide is at https://docs.scribeworks.app/.
 
 ## Stack
 
@@ -36,8 +36,11 @@ The speaker engine's tests need `ffmpeg` on the PATH and the speaker models. Fet
 
 | Variable | What |
 |---|---|
-| `SCRIBEWORKS_ADMIN_EMAIL` | The first admin: this email becomes an approved admin when it first signs in, only while no admin exists. Everyone else who signs in waits for an admin to approve them. Unset means nobody is admin |
+| `SCRIBEWORKS_ADMIN_EMAIL` | The first admin: this email becomes an approved admin when it first signs in, only while no admin exists. It works even on an invite-only server. Everyone else follows the sign-up rules below: with Google they wait for an admin to approve them unless an invite or an allowed domain lets them in, and behind a proxy they are approved on first visit unless `SCRIBEWORKS_AUTH_PROXY_REQUIRE_APPROVAL` is `true`. Unset means nobody is admin |
 | `SCRIBEWORKS_GOOGLE_CLIENT_ID`, `SCRIBEWORKS_GOOGLE_CLIENT_SECRET` | Google OAuth client for sign-in (redirect URI `<server>/api/auth/google/callback`). With neither Google nor a proxy header set, the sign-in page says sign-in isn't configured and nobody can sign in. Can't be set together with a proxy header |
+| `ASPNETCORE_FORWARDEDHEADERS_ENABLED` | Set to `true` for Google sign-in behind a proxy that ends TLS. ScribeWorks builds Google's redirect URI from the request it receives, and it only trusts `X-Forwarded-For` (through `SCRIBEWORKS_TRUSTED_PROXIES`), so without this the URI starts with `http://` and Google refuses it. It is an ASP.NET Core setting, not a ScribeWorks one, and it makes ASP.NET Core also honour `X-Forwarded-Proto` and `X-Forwarded-For` from any sender, so use it only when the proxy is the one way in. Not needed behind an identity proxy |
+| `SCRIBEWORKS_SIGNUP_ENABLED` | Google sign-in only. `false` makes the server invite only: someone new who isn't invited, from an allowed domain or the first admin is turned away. Unset, or any other value (a typo such as `no` included), means new people wait for approval. See [docs/people.md](docs/people.md) |
+| `SCRIBEWORKS_ALLOWED_DOMAINS` | Google sign-in only. Comma-separated email domains, such as `example.com, example.org`, whose people are approved the first time they sign in, with no wait and no invite. Write the domain without the `@`. A subdomain has to be listed itself. Unset means none |
 | `SCRIBEWORKS_AUTH_PROXY_TOKEN_HEADER` | Sign in through an identity proxy, token mode (recommended): the header holding the proxy's signed JWT. Unset by default. Not with the email header or Google. See [docs/identity-proxy.md](docs/identity-proxy.md) |
 | `SCRIBEWORKS_AUTH_PROXY_TOKEN_ISSUER` | Required with the token header: the token's issuer, an `https` URL (`http` to loopback only) |
 | `SCRIBEWORKS_AUTH_PROXY_TOKEN_JWKS_URL` | Where to fetch the signing keys. Unset means the issuer's `/.well-known/openid-configuration` |
@@ -50,9 +53,12 @@ The speaker engine's tests need `ffmpeg` on the PATH and the speaker models. Fet
 | `SCRIBEWORKS_AUTH_PROXY_REQUIRE_APPROVAL` | `true` makes new proxy people wait for approval. Default `false`, which approves them on their first visit |
 | `SCRIBEWORKS_TRUSTED_PROXIES` | Comma-separated CIDRs or addresses of the proxies in front: they may send the header-mode email header, and their `X-Forwarded-For` is honoured for the client address. Unset by default, which trusts none |
 | `SCRIBEWORKS_MODELS_PATH` | Folder with the two speaker models (`segmentation.onnx`, `embedding.onnx`), default `/app/models`, where the Docker image already has them. From source, fetch them with `src/tools/fetch-speaker-models.sh <folder>`. Finding speakers also needs `ffmpeg` on the PATH (in the image already). Processing a recording loads both models into memory, so give the container headroom (the amount has not been measured yet) |
+| `SCRIBEWORKS_SPEAKERS_MAX_MINUTES` | The longest recording, in minutes, that the speaker finder reads. Default `240`. A longer recording gets no speakers. At the default, the decoded audio takes about 1 GB of memory. Anything that isn't a whole number above 0 falls back to the default. Read from the process environment, so set it there and not in `appsettings` |
 | `SCRIBEWORKS_DB_PATH` | SQLite file, default `/data/scribe-works.db` |
+| `SCRIBEWORKS_BLOB_PATH` | Folder for uploaded audio, default `/data/blobs`. Keep it on the same named volume as the database, not on a NAS path |
 | `SCRIBEWORKS_SEQ_URL`, `SCRIBEWORKS_SEQ_API_KEY` | When set, logs go to Seq as well as the console |
-| `SCRIBEWORKS_PUBLIC_URL` | The address people and phones reach the server at, such as `https://scribe.example.com`. Open the web app at exactly this origin: live updates refuse (403) a browser on any other, so set it behind a TLS proxy or when people use another host name ([docs/live-updates.md](docs/live-updates.md)) |
+| `SCRIBEWORKS_LLM_BASE_URL`, `SCRIBEWORKS_LLM_API_KEY`, `SCRIBEWORKS_LLM_MODEL`, `SCRIBEWORKS_LLM_CONTEXT_TOKENS` | The AI model that writes summaries and cleans up transcripts: one OpenAI-compatible endpoint (base URL ending in `/v1` or the like), an optional API key, the model name, and its context window in tokens (default `8192`). Unset means an admin sets the endpoint in Settings › Summaries. Any of them that is set wins over Settings and locks that field there. A context window that isn't a whole number of at least 1 is ignored. See [docs/summaries.md](docs/summaries.md) |
+| `SCRIBEWORKS_PUBLIC_URL` | The address people and phones reach the server at, such as `https://scribe.example.com`. It is also the address in invite links, recording share links and the MCP address agents are given. Open the web app at exactly this origin: live updates refuse (403) a browser on any other, so set it behind a TLS proxy or when people use another host name ([docs/live-updates.md](docs/live-updates.md)) |
 | `SCRIBEWORKS_REDIS_URL` | Redis for the event queue and the live-updates backplane, when more than one instance runs. Unset is in-memory, one instance only. With it set, the event queue and webhook retries live in Redis too; see [docs/webhooks.md](docs/webhooks.md) |
 
 `GET /health` is anonymous and reports the commit the image was built from.
@@ -65,6 +71,30 @@ switches between Clean, Changes and Raw. Clean-up sends the AI model the transcr
 It does nothing until an AI model is set up. Vocabulary is a personal list plus a server list that admins edit, and both
 import and export as CSV. [docs/cleanup.md](docs/cleanup.md) covers what is sent, the modes, the CSV format and what the
 phone does with the list.
+
+## Summaries
+
+Each recording can get a summary: an overview, then sections such as key points, decisions and action items, written from
+the transcript by an AI model. ScribeWorks sends the model the title, the language, the timestamps and the transcript text,
+never audio. It needs one OpenAI-compatible endpoint, which can be a cloud service or a model you run yourself, set under
+Settings › Summaries or with the `SCRIBEWORKS_LLM_*` variables. With none set, no summaries are written and nothing else
+breaks. [docs/summaries.md](docs/summaries.md) covers the endpoint, running a local model with llama.cpp, the admin
+settings and the templates.
+
+## Agents (MCP)
+
+AI assistants such as Claude, Cursor and ChatGPT can search and read a person's own recordings, and rename them, through
+an MCP server at `<server>/mcp`. Each person connects an agent by signing in and pressing Allow, and can revoke it in
+Settings › Agents. An admin can switch agent access off for the whole server. [docs/mcp.md](docs/mcp.md) covers the
+connection, the tools and what an agent can and can't do.
+
+## Sign-up and sharing
+
+With Google sign-in, an admin chooses how new people get in: wait for approval (the default), join by invite only, or
+skip the wait when their email is on an allowed domain. Admins invite people by email, give them the member or admin role,
+and approve or turn off accounts in Settings › People. Anyone can share a recording they own with named people, or with
+anyone signed in to the server who has the link. [docs/people.md](docs/people.md) covers the modes, invites, roles and
+sharing. Behind an identity proxy the proxy decides who gets in; see [docs/identity-proxy.md](docs/identity-proxy.md).
 
 ## Component tests (Playwright)
 

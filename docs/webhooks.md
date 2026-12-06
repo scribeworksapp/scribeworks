@@ -49,9 +49,9 @@ The page says what is wrong when it refuses a webhook:
 |---|---|
 | `recording.uploaded` | The phone creates a recording on the server. |
 | `transcript.ready` | A transcript is on the server. It fires once per recording, straight after `recording.uploaded`, when the phone creates the recording. "Transcribe again" on the phone does not raise it. |
-| `cleanup.ready` | The clean-up of a transcript finishes. Not on yet. |
-| `summary.ready` | A summary is written, or written again. Not on yet. |
-| `speakers.named` | Someone names or renames a speaker. Not on yet. |
+| `cleanup.ready` | The clean-up of a transcript finishes. Not raised yet: clean-up exists, but nothing sends this event. |
+| `summary.ready` | A summary is written, or written again. Not raised yet: summaries exist, but nothing sends this event. |
+| `speakers.named` | Someone names or renames a speaker. Not raised yet: speakers exist, but nothing sends this event. |
 | `recording.deleted` | A recording is deleted. It carries who deleted it, and never any content or links. |
 
 `POST /api/recordings` (201) raises `transcript.ready` and `recording.uploaded` every time, and the first audio upload
@@ -59,7 +59,8 @@ raises no event. So `recording.uploaded` can arrive before the audio does: its `
 audio fetch link answers 404 until the audio arrives. A recording sent with Upload audio off never gets audio.
 
 `cleanup.ready`, `summary.ready` and `speakers.named` show in the event picker greyed out with "Not on this server
-yet". You can't pick them until the feature that raises them ships.
+yet". You can't pick them, because no part of the server raises them. A receiver sees only `recording.uploaded`,
+`transcript.ready` and `recording.deleted`.
 
 `webhook.test` is the event of the test delivery (see [Test event](#redeliver-and-the-test-event)). You can't pick it.
 
