@@ -14,19 +14,6 @@ namespace ScribeWorks.WebApi.Migrations.Postgres
             // from appearing between backfill and trigger install without holding an exclusive lock for the whole copy.
             // Collation pg_c_utf8 keeps Unicode letter/digit/mark classes and lower() stable even when the database uses LOCALE C.
             migrationBuilder.Sql("""
-                CREATE OR REPLACE FUNCTION scribeworks_is_search_separator(c text) RETURNS boolean
-                LANGUAGE sql IMMUTABLE PARALLEL SAFE
-                SET search_path FROM CURRENT
-                AS $$
-                SELECT length(c) <> 1
-                    OR c COLLATE "pg_c_utf8" ~ '^[[:space:]]$'
-                    OR c COLLATE "pg_c_utf8" ~ '^[[:cntrl:]]$'
-                    OR c COLLATE "pg_c_utf8" ~ '^[[:punct:]]$'
-                    OR c IN (
-                        chr(8203), chr(8204), chr(8205), chr(8206), chr(8207),
-                        chr(8232), chr(8233), chr(65279));
-                $$;
-
                 CREATE OR REPLACE FUNCTION scribeworks_fold_search_text(input text) RETURNS text
                 LANGUAGE sql IMMUTABLE PARALLEL SAFE
                 SET search_path FROM CURRENT
@@ -37,67 +24,57 @@ namespace ScribeWorks.WebApi.Migrations.Postgres
                         NFC) COLLATE "pg_c_utf8");
                 $$;
 
-                CREATE OR REPLACE FUNCTION scribeworks_collect_search_terms(folded text, term_limit int) RETURNS text[]
-                LANGUAGE plpgsql IMMUTABLE PARALLEL SAFE
+                CREATE OR REPLACE FUNCTION scribeworks_search_separator_class() RETURNS text
+                LANGUAGE sql IMMUTABLE PARALLEL SAFE
                 SET search_path FROM CURRENT
                 AS $$
-                DECLARE
-                    i int;
-                    c text;
-                    current text := '';
-                    terms text[] := ARRAY[]::text[];
-                    max_octets constant int := 2046;
-                    max_positions constant int := 16383;
-                BEGIN
-                    IF folded IS NULL OR folded = '' THEN
-                        RETURN terms;
-                    END IF;
+                SELECT '[[:space:][:cntrl:][:punct:]' ||
+                    chr(8203) || chr(8204) || chr(8205) || chr(8206) || chr(8207) ||
+                    chr(8232) || chr(8233) || chr(65279) || ']+';
+                $$;
 
-                    i := 1;
-                    WHILE i <= length(folded) LOOP
-                        c := substr(folded, i, 1);
-                        IF NOT scribeworks_is_search_separator(c) THEN
-                            current := current || c;
-                        ELSIF current <> '' THEN
-                            IF octet_length(current) <= max_octets THEN
-                                terms := array_append(terms, current);
-                            END IF;
-                            current := '';
-                            IF coalesce(array_length(terms, 1), 0) >= max_positions
-                                OR (term_limit > 0 AND coalesce(array_length(terms, 1), 0) >= term_limit) THEN
-                                EXIT;
-                            END IF;
-                        END IF;
-                        i := i + 1;
-                    END LOOP;
+                CREATE OR REPLACE FUNCTION scribeworks_search_token_rows(input text)
+                RETURNS TABLE(term text, term_ord int)
+                LANGUAGE sql IMMUTABLE PARALLEL SAFE
+                SET search_path FROM CURRENT
+                AS $$
+                SELECT ranked.term, ranked.term_ord::int
+                FROM (
+                    SELECT split.term,
+                           row_number() OVER (ORDER BY split.ord) AS term_ord
+                    FROM scribeworks_fold_search_text(input) AS folded
+                    CROSS JOIN LATERAL regexp_split_to_table(
+                        folded COLLATE "pg_c_utf8",
+                        scribeworks_search_separator_class() COLLATE "pg_c_utf8"
+                    ) WITH ORDINALITY AS split(term, ord)
+                    WHERE split.term <> ''
+                ) AS ranked
+                WHERE octet_length(ranked.term) <= 2046;
+                $$;
 
-                    IF current <> ''
-                        AND coalesce(array_length(terms, 1), 0) < max_positions
-                        AND (term_limit = 0 OR coalesce(array_length(terms, 1), 0) < term_limit)
-                        AND octet_length(current) <= max_octets THEN
-                        terms := array_append(terms, current);
-                    END IF;
-
-                    RETURN terms;
-                END;
+                CREATE OR REPLACE FUNCTION scribeworks_collect_search_terms(input text, term_limit int) RETURNS text[]
+                LANGUAGE sql IMMUTABLE PARALLEL SAFE
+                SET search_path FROM CURRENT
+                AS $$
+                SELECT coalesce(
+                    array_agg(t.term ORDER BY t.term_ord),
+                    ARRAY[]::text[])
+                FROM scribeworks_search_token_rows(input) AS t
+                WHERE term_limit <= 0 OR t.term_ord <= term_limit;
                 $$;
 
                 CREATE OR REPLACE FUNCTION scribeworks_search_index_terms(input text) RETURNS text[]
                 LANGUAGE sql IMMUTABLE PARALLEL SAFE
                 SET search_path FROM CURRENT
                 AS $$
-                SELECT scribeworks_collect_search_terms(
-                    scribeworks_fold_search_text(input),
-                    0);
+                SELECT scribeworks_collect_search_terms(input, 0);
                 $$;
 
                 CREATE OR REPLACE FUNCTION scribeworks_search_query_terms(input text) RETURNS text[]
                 LANGUAGE sql IMMUTABLE PARALLEL SAFE
                 SET search_path FROM CURRENT
                 AS $$
-                SELECT scribeworks_collect_search_terms(
-                    scribeworks_fold_search_text(input),
-                    12);
+                SELECT scribeworks_collect_search_terms(input, 12);
                 $$;
 
                 CREATE OR REPLACE FUNCTION scribeworks_search_tsquery(input text) RETURNS tsquery
@@ -114,10 +91,19 @@ namespace ScribeWorks.WebApi.Migrations.Postgres
                 LANGUAGE sql IMMUTABLE PARALLEL SAFE
                 SET search_path FROM CURRENT
                 AS $$
-                SELECT COALESCE(
+                WITH entries AS (
+                    SELECT t.term,
+                           LEAST(t.term_ord, 16383) AS pos,
+                           t.term_ord,
+                           sum(octet_length(quote_literal(t.term) || ':' || LEAST(t.term_ord, 16383)::text) + 1)
+                               OVER (ORDER BY t.term_ord) AS used_bytes
+                    FROM scribeworks_search_token_rows(input) AS t
+                )
+                SELECT coalesce(
                     (
-                        SELECT string_agg(quote_literal(t) || ':' || ord::int, ' ' ORDER BY ord)::tsvector
-                        FROM unnest(scribeworks_search_index_terms(input)) WITH ORDINALITY AS u(t, ord)
+                        SELECT string_agg(quote_literal(e.term) || ':' || e.pos, ' ' ORDER BY e.term_ord)::tsvector
+                        FROM entries AS e
+                        WHERE e.used_bytes <= 983040
                     ),
                     ''::tsvector);
                 $$;
@@ -210,8 +196,9 @@ namespace ScribeWorks.WebApi.Migrations.Postgres
                 DROP FUNCTION IF EXISTS scribeworks_search_query_terms(text);
                 DROP FUNCTION IF EXISTS scribeworks_search_index_terms(text);
                 DROP FUNCTION IF EXISTS scribeworks_collect_search_terms(text, int);
+                DROP FUNCTION IF EXISTS scribeworks_search_token_rows(text);
+                DROP FUNCTION IF EXISTS scribeworks_search_separator_class();
                 DROP FUNCTION IF EXISTS scribeworks_fold_search_text(text);
-                DROP FUNCTION IF EXISTS scribeworks_is_search_separator(text);
                 DROP FUNCTION IF EXISTS scribeworks_ascii_downcase(text);
                 """);
         }

@@ -151,6 +151,60 @@ public class PostgresSearchTests : RecordingsFixture
     }
 
     [Test]
+    public async Task PostgresSearch_WhenDistinctTermsExceedVectorBudget_ShouldIndexEarlyTermsWithoutFailing()
+    {
+        var settings = TestPostgresDatabases.SettingsFor(DbPath, null);
+        settings.TryGetValue(DatabaseProviders.ConnectionSetting, out var connectionString).ShouldBeTrue();
+        connectionString.ShouldNotBeNullOrWhiteSpace();
+
+        var terms = new List<string> { "findfirst" };
+        terms.AddRange(Enumerable.Range(2, 548).Select(i => $"big{i:D4}" + new string('x', 2030)));
+        terms.Add("findlast");
+        var segment = string.Join(' ', terms);
+
+        await using var connection = new NpgsqlConnection(connectionString);
+        await connection.OpenAsync();
+        await using (var vector = connection.CreateCommand())
+        {
+            vector.CommandText = "SELECT scribeworks_segment_search_vector(@text) IS NOT NULL";
+            vector.Parameters.AddWithValue("text", segment);
+            ((bool)(await vector.ExecuteScalarAsync())!).ShouldBeTrue();
+        }
+
+        var owner = await OwnerAsync("vector-budget");
+        await AgentTestRecordings.UploadAsync(owner.Http, "Budget", [new SegmentInput(0, 3000, segment)]);
+        await using var agent = await McpTestClient.ForAgentAsync(this, owner.Email, "read");
+
+        var (firstOk, firstHits) = await agent.CallToolAsync(SearchRecordingsTool.NAME, new { query = "findfirst" });
+        firstOk.ShouldBeFalse();
+        firstHits.GetProperty("hits").GetArrayLength().ShouldBe(1);
+
+        var (lastOk, lastHits) = await agent.CallToolAsync(SearchRecordingsTool.NAME, new { query = "findlast" });
+        lastOk.ShouldBeFalse();
+        lastHits.GetProperty("hits").GetArrayLength().ShouldBe(0);
+    }
+
+    [Test]
+    public async Task PostgresSearch_WhenBackfillIndexesOversizedVectorText_ShouldNotThrow()
+    {
+        var settings = TestPostgresDatabases.SettingsFor(DbPath, null);
+        settings.TryGetValue(DatabaseProviders.ConnectionSetting, out var connectionString).ShouldBeTrue();
+        connectionString.ShouldNotBeNullOrWhiteSpace();
+
+        var segment = string.Join(' ', Enumerable.Range(1, 550).Select(i => $"back{i:D4}" + new string('b', 2030)));
+
+        await using var connection = new NpgsqlConnection(connectionString);
+        await connection.OpenAsync();
+        await using var command = connection.CreateCommand();
+        command.CommandText = """
+            INSERT INTO "RecordingSegmentsFts" ("RecordingId", "Index", "StartMs", "Text", "SearchVector")
+            SELECT gen_random_uuid(), 0, 0, @text, scribeworks_segment_search_vector(@text)
+            """;
+        command.Parameters.AddWithValue("text", segment);
+        await command.ExecuteNonQueryAsync();
+    }
+
+    [Test]
     public async Task PostgresSearch_WhenSegmentContainsOversizedToken_ShouldStillIndexOtherWords()
     {
         var owner = await OwnerAsync("oversized");
