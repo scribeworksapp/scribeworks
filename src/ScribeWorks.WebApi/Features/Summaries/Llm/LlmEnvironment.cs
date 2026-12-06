@@ -11,4 +11,11 @@ public static class LlmEnvironment
     // Null when the variable is not set or is not a whole number of at least 1, so a typo can't lock the field to nothing.
     public static int? ContextTokens(IConfiguration configuration)
         => int.TryParse(Text(configuration, LlmSetup.CONTEXT_TOKENS_KEY), out var tokens) && tokens >= 1 ? tokens : null;
+
+    // Null when the variable is not set or is not a whole number of seconds from 10 to 3600, so a typo can't lock the field.
+    public static int? RequestTimeoutSeconds(IConfiguration configuration)
+        => int.TryParse(Text(configuration, LlmSetup.REQUEST_TIMEOUT_SECONDS_KEY), out var seconds)
+            && seconds is >= LlmSetup.MIN_REQUEST_TIMEOUT_SECONDS and <= LlmSetup.MAX_REQUEST_TIMEOUT_SECONDS
+                ? seconds
+                : null;
 }

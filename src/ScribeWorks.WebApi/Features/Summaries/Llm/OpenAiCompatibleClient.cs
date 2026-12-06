@@ -12,7 +12,7 @@ namespace ScribeWorks.WebApi.Features.Summaries.Llm;
 // show: they name the host and the problem, never the key, the transcript or the provider's reply. Logs carry the host, the
 // model and the kind only.
 [RegisterSingleton(For = typeof(ILlmClient))]
-public sealed class OpenAiCompatibleClient(IHttpClientFactory clients, ILogger<OpenAiCompatibleClient> logger) : ILlmClient
+public sealed class OpenAiCompatibleClient(IHttpClientFactory clients, TimeProvider clock, ILogger<OpenAiCompatibleClient> logger) : ILlmClient
 {
     public async Task<string> CompleteAsync(LlmEndpoint endpoint, IReadOnlyList<LlmMessage> messages, CancellationToken cancellationToken)
     {
@@ -62,19 +62,22 @@ public sealed class OpenAiCompatibleClient(IHttpClientFactory clients, ILogger<O
 
     private async Task<JsonNode?> SendAsync(LlmEndpoint endpoint, HttpRequestMessage request, CancellationToken cancellationToken, bool isModelCall)
     {
+        // The limit is per request and covers reading the answer too; the caller's token (shutdown) is not a timeout.
+        using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(endpoint.RequestTimeoutSeconds), clock);
+        using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, limit.Token);
         try
         {
             using var client = clients.CreateClient(LlmClientSetup.HTTP_CLIENT_NAME);
-            using var response = await client.SendAsync(request, cancellationToken);
+            using var response = await client.SendAsync(request, linked.Token);
             if (!response.IsSuccessStatusCode)
             {
-                throw await FailureOfAsync(endpoint, response, isModelCall, cancellationToken);
+                throw await FailureOfAsync(endpoint, response, isModelCall, linked.Token);
             }
-            return await response.Content.ReadFromJsonAsync<JsonNode>(cancellationToken);
+            return await response.Content.ReadFromJsonAsync<JsonNode>(linked.Token);
         }
-        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        catch (OperationCanceledException) when (limit.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
         {
-            throw Fail(endpoint, LlmFailureKind.TimedOut, $"{endpoint.Host} didn't answer within 2 minutes.");
+            throw Fail(endpoint, LlmFailureKind.TimedOut, $"{endpoint.Host} didn't answer within {Describe(endpoint.RequestTimeoutSeconds)}.");
         }
         catch (HttpRequestException)
         {
@@ -84,6 +87,17 @@ public sealed class OpenAiCompatibleClient(IHttpClientFactory clients, ILogger<O
         {
             throw Fail(endpoint, LlmFailureKind.BadResponse, $"{endpoint.Host} answered, but not with JSON. Check the base URL.");
         }
+    }
+
+    // "5 minutes" for whole minutes, otherwise "90 seconds".
+    private static string Describe(int seconds)
+    {
+        if (seconds % 60 != 0)
+        {
+            return $"{seconds} seconds";
+        }
+        var minutes = seconds / 60;
+        return minutes == 1 ? "1 minute" : $"{minutes} minutes";
     }
 
     private async Task<LlmFailureException> FailureOfAsync(LlmEndpoint endpoint, HttpResponseMessage response, bool isModelCall, CancellationToken cancellationToken)

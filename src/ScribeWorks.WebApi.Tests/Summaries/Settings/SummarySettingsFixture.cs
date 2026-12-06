@@ -41,22 +41,24 @@ public abstract class SummarySettingsFixture : ApiTestFixture
         Llm.RespondOk("llama3.1:8b", "qwen2.5:7b");
     }
 
-    protected static object AdminRequest(string? apiKey = null, string baseUrl = "https://openrouter.ai/api/v1", string model = "llama3.1:8b") => new
+    protected static object AdminRequest(string? apiKey = null, string baseUrl = "https://openrouter.ai/api/v1", string model = "llama3.1:8b", int? timeoutSeconds = null) => new
     {
         baseUrl,
         apiKey,
         model,
         contextTokens = 8192,
+        requestTimeoutSeconds = timeoutSeconds,
         autoSummarise = true,
         newPeopleMode = "detect",
         newPeopleTemplateId = (Guid?)null,
     };
 
-    protected static object TestRequest(string? apiKey = null, string model = "llama3.1:8b", string baseUrl = "http://localhost:11434/v1") => new
+    protected static object TestRequest(string? apiKey = null, string model = "llama3.1:8b", string baseUrl = "http://localhost:11434/v1", int? timeoutSeconds = null) => new
     {
         baseUrl,
         apiKey,
         model,
         contextTokens = 8192,
+        requestTimeoutSeconds = timeoutSeconds,
     };
 }

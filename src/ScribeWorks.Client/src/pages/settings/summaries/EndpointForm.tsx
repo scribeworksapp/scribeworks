@@ -47,6 +47,7 @@ export function EndpointForm({
           apiKey: draft.apiKey === '' ? null : draft.apiKey,
           model: draft.model,
           contextTokens: Number(draft.contextTokens),
+          requestTimeoutSeconds: Number(draft.requestTimeoutSeconds),
         }),
       );
     } catch (e) {
@@ -217,6 +218,30 @@ export function EndpointForm({
           </p>
         )}
         {fieldError('contextTokens')}
+      </div>
+
+      <div className="grid gap-1">
+        <label htmlFor="llm-timeout" className="font-bold text-ink">
+          Request timeout (seconds)
+        </label>
+        <input
+          id="llm-timeout"
+          className="field w-40"
+          type="number"
+          min={10}
+          max={3600}
+          value={draft.requestTimeoutSeconds}
+          readOnly={locked.requestTimeoutSeconds !== null}
+          onChange={(e) => onDraft({ requestTimeoutSeconds: e.target.value })}
+        />
+        {locked.requestTimeoutSeconds !== null ? (
+          <Locked name={locked.requestTimeoutSeconds} />
+        ) : (
+          <p className="text-meta text-ink-muted">
+            How long to wait for one answer. Raise it for a slow local model.
+          </p>
+        )}
+        {fieldError('requestTimeoutSeconds')}
       </div>
 
       <div className="grid gap-2">

@@ -46,6 +46,7 @@ export function SummariesSection() {
         apiKey: draft.apiKey === '' ? null : draft.apiKey,
         model: draft.model,
         contextTokens: Number(draft.contextTokens),
+        requestTimeoutSeconds: Number(draft.requestTimeoutSeconds),
         autoSummarise: draft.autoSummarise,
         newPeopleMode: draft.newPeopleMode,
         newPeopleTemplateId: draft.newPeopleMode === 'fixed' ? draft.newPeopleTemplateId : null,

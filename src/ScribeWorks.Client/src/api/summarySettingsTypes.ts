@@ -28,12 +28,14 @@ export type EndpointLockedBy = {
   apiKey: string | null;
   model: string | null;
   contextTokens: string | null;
+  requestTimeoutSeconds: string | null;
 };
 
 export type SummaryEndpoint = {
   baseUrl: string | null;
   model: string | null;
   contextTokens: number | null;
+  requestTimeoutSeconds: number | null;
   hasKey: boolean;
   keyHint: string | null;
   lockedBy: EndpointLockedBy;
@@ -68,6 +70,7 @@ export type SaveSummarySettingsRequest = {
   apiKey: string | null;
   model: string;
   contextTokens: number;
+  requestTimeoutSeconds: number;
   autoSummarise: boolean;
   newPeopleMode: SummaryMode;
   newPeopleTemplateId: string | null;
@@ -82,6 +85,7 @@ export type TestConnectionRequest = {
   apiKey: string | null;
   model: string;
   contextTokens: number;
+  requestTimeoutSeconds: number;
 };
 
 export type TestConnectionResult = {

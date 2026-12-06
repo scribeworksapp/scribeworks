@@ -54,6 +54,7 @@ public sealed class SummarySettingsService(
         {
             throw new BadRequestException("Choose a model.", "model");
         }
+        CheckTimeout(request.RequestTimeoutSeconds);
         var mode = ParseMode(request.NewPeopleMode, "newPeopleMode");
         var templateId = await FixedTemplateAsync(mode, request.NewPeopleTemplateId, user.Id, "newPeopleTemplateId", serverOnly: true);
 
@@ -75,6 +76,10 @@ public sealed class SummarySettingsService(
         if (LlmEnvironment.ContextTokens(configuration) == null)
         {
             row.ContextTokens = request.ContextTokens;
+        }
+        if (LlmEnvironment.RequestTimeoutSeconds(configuration) == null)
+        {
+            row.RequestTimeoutSeconds = request.RequestTimeoutSeconds;
         }
         // No key in the request (or an empty one) keeps the stored key: the form only sends one to replace it.
         if (LlmEnvironment.Text(configuration, LlmSetup.API_KEY_KEY) == null && !string.IsNullOrWhiteSpace(request.ApiKey))
@@ -110,11 +115,13 @@ public sealed class SummarySettingsService(
         {
             throw new BadRequestException("The base URL must start with http:// or https://.", "baseUrl");
         }
+        CheckTimeout(request.RequestTimeoutSeconds);
         var saved = (await llmSettings.GetAsync(CancellationToken.None)).Endpoint;
+        var timeoutSeconds = request.RequestTimeoutSeconds ?? saved?.RequestTimeoutSeconds ?? LlmSetup.DEFAULT_REQUEST_TIMEOUT_SECONDS;
         var model = request.Model?.Trim() ?? string.Empty;
         // No key in the form means the key that is saved (or set by the environment).
         var key = string.IsNullOrWhiteSpace(request.ApiKey) ? saved?.ApiKey : request.ApiKey.Trim();
-        var endpoint = new LlmEndpoint(baseUrl.TrimEnd('/'), key, model, request.ContextTokens);
+        var endpoint = new LlmEndpoint(baseUrl.TrimEnd('/'), key, model, request.ContextTokens, timeoutSeconds);
 
         try
         {
@@ -147,6 +154,16 @@ public sealed class SummarySettingsService(
         catch (LlmFailureException failure)
         {
             return Failed(TitleOf(failure.Failure.Kind), failure.Failure.Message, []);
+        }
+    }
+
+    private static void CheckTimeout(int? seconds)
+    {
+        if (seconds is < LlmSetup.MIN_REQUEST_TIMEOUT_SECONDS or > LlmSetup.MAX_REQUEST_TIMEOUT_SECONDS)
+        {
+            throw new BadRequestException(
+                $"Choose a request timeout from {LlmSetup.MIN_REQUEST_TIMEOUT_SECONDS} to {LlmSetup.MAX_REQUEST_TIMEOUT_SECONDS} seconds.",
+                "requestTimeoutSeconds");
         }
     }
 
@@ -237,11 +254,13 @@ public sealed class SummarySettingsService(
             LockName(LlmSetup.BASE_URL_KEY, LlmEnvironment.Text(configuration, LlmSetup.BASE_URL_KEY) != null),
             LockName(LlmSetup.API_KEY_KEY, envKey != null),
             LockName(LlmSetup.MODEL_KEY, LlmEnvironment.Text(configuration, LlmSetup.MODEL_KEY) != null),
-            LockName(LlmSetup.CONTEXT_TOKENS_KEY, LlmEnvironment.ContextTokens(configuration) != null));
+            LockName(LlmSetup.CONTEXT_TOKENS_KEY, LlmEnvironment.ContextTokens(configuration) != null),
+            LockName(LlmSetup.REQUEST_TIMEOUT_SECONDS_KEY, LlmEnvironment.RequestTimeoutSeconds(configuration) != null));
         var endpoint = new EndpointView(
             setup.Endpoint?.BaseUrl ?? LlmEnvironment.Text(configuration, LlmSetup.BASE_URL_KEY) ?? row?.BaseUrl ?? string.Empty,
             setup.Endpoint?.Model ?? LlmEnvironment.Text(configuration, LlmSetup.MODEL_KEY) ?? row?.Model ?? string.Empty,
             setup.Endpoint?.ContextTokens ?? LlmEnvironment.ContextTokens(configuration) ?? row?.ContextTokens ?? LlmSetup.DEFAULT_CONTEXT_TOKENS,
+            LlmEnvironment.RequestTimeoutSeconds(configuration) ?? row?.RequestTimeoutSeconds ?? LlmSetup.DEFAULT_REQUEST_TIMEOUT_SECONDS,
             hasKey,
             hasKey ? keyHint : null,
             locked);

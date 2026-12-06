@@ -19,6 +19,8 @@ public class LlmSettingsRow
 
     public int? ContextTokens { get; set; }
 
+    public int? RequestTimeoutSeconds { get; set; }
+
     public bool AutoSummarise { get; set; } = true;
 
     public SummaryMode DefaultMode { get; set; } = SummaryMode.Detect;
