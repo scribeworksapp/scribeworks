@@ -23,7 +23,6 @@ public sealed class ConsentService(
     IUserAccounts accounts) : IConsentService
 {
     private const string SIGN_IN_PATH = "/api/auth/google?returnTo=";
-    private const string CONSENT_PATH = "/oauth/consent?request=";
 
     public async Task<ConsentView> GetAsync(string requestId)
     {
@@ -80,5 +79,5 @@ public sealed class ConsentService(
     private static string DeniedUrl(PendingAuthorization pending)
         => OAuthRedirect.To(pending.RedirectUri, ("error", "access_denied"), ("state", pending.State));
 
-    private static string SignInUrl(string requestId) => SIGN_IN_PATH + Uri.EscapeDataString(CONSENT_PATH + Uri.EscapeDataString(requestId));
+    private static string SignInUrl(string requestId) => SIGN_IN_PATH + Uri.EscapeDataString(OAuthRedirect.CONSENT_PATH + Uri.EscapeDataString(requestId));
 }

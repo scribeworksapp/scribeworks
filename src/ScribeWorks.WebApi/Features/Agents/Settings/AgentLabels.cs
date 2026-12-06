@@ -33,7 +33,7 @@ public static class AgentLabels
 
     public static string LastUsed(DateTimeOffset? lastUsedAt, DateTimeOffset now) => lastUsedAt is { } at ? When(at, now) : NOT_USED;
 
-    // "Claude used today 10:41": the agent used most recently, or null when none has been used.
+    // "Claude used today 10:41": the agent used most recently, or null when none has been used (the caller says "Not used yet" then).
     public static string? Summary(string? name, DateTimeOffset? lastUsedAt, DateTimeOffset now)
     {
         if (name == null || lastUsedAt is not { } at)

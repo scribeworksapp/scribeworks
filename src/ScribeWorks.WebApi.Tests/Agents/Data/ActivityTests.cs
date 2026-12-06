@@ -12,14 +12,30 @@ public class ActivityTests : AgentsDataFixture
         var (connectionId, userId) = await ConnectedAsync(EMAIL);
         var other = await ConnectedAsync("activity-trim-other@example.test");
         await RecordAsync(userId, connectionId, "list_recordings");
+        Clock.Advance(TimeSpan.FromDays(5));
         await RecordAsync(other.UserId, other.ConnectionId, "list_recordings");
-        Clock.Advance(TimeSpan.FromDays(31));
+        Clock.Advance(TimeSpan.FromDays(26));
 
         await RecordAsync(userId, connectionId, "get_recording");
 
         var page = await UseAsync<IAgentActivityLog, AgentActivityPage>(l => l.PageAsync(userId, null, null, 50));
         page.Rows.Select(r => r.Tool).ShouldBe(["get_recording"]);
+        // The other person's row is 26 days old: still shown, so the trim was this person's only.
         (await UseAsync<IAgentActivityLog, AgentActivityPage>(l => l.PageAsync(other.UserId, null, null, 50))).Rows.Count.ShouldBe(1);
+    }
+
+    [Test]
+    public async Task Activity_WhenRowsAreOlderThan30Days_ShouldNotBeShownEvenWithoutANewCall()
+    {
+        var (connectionId, userId) = await ConnectedAsync("activity-old@example.test");
+        await RecordAsync(userId, connectionId, "list_recordings");
+        Clock.Advance(TimeSpan.FromDays(29));
+        await RecordAsync(userId, connectionId, "get_recording");
+        Clock.Advance(TimeSpan.FromDays(2));
+
+        var page = await UseAsync<IAgentActivityLog, AgentActivityPage>(l => l.PageAsync(userId, null, null, 50));
+
+        page.Rows.Select(r => r.Tool).ShouldBe(["get_recording"], "the first row is 31 days old, the second 2");
     }
 
     [Test]

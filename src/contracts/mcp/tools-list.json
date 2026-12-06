@@ -1,7 +1,7 @@
 [
   {
     "name": "get_recording",
-    "description": "Get one of the person\u0027s own recordings: when it was made, how long it is, where it came from, its language and how many 15-minute pages of transcript get_transcript returns.",
+    "description": "Get one of the person\u0027s own recordings: when it was made, how long it is, where it came from, its language and how many 15-minute pages of transcript get_transcript returns, and who spoke (its speakers, with the ids rename_speaker takes).",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -173,7 +173,7 @@
   },
   {
     "name": "search_recordings",
-    "description": "Search the person\u0027s own recordings by title and by what was said. Each hit names the recording and, for a match in the transcript, the line with its time and a url that opens the recording at that moment.",
+    "description": "Search the person\u0027s own recordings by title and by what was said. Each hit names the recording and, for a match in the transcript, the line with its time, who said it and a url that opens the recording at that moment.",
     "inputSchema": {
       "type": "object",
       "properties": {

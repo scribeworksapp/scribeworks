@@ -6,6 +6,9 @@ namespace ScribeWorks.WebApi.Features.Agents.OAuth.Authorize;
 // value (such as a missing state) is left out.
 public static class OAuthRedirect
 {
+    // Where the browser goes to ask the person to allow the agent; the request id follows.
+    public const string CONSENT_PATH = "/oauth/consent?request=";
+
     public static string To(string redirectUri, params (string Name, string? Value)[] parameters)
         => QueryHelpers.AddQueryString(
             redirectUri,

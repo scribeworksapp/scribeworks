@@ -13,7 +13,7 @@ public sealed class GetRecordingTool
     public const string NAME = "get_recording";
 
     [McpServerTool(Name = NAME)]
-    [Description("Get one of the person's own recordings: when it was made, how long it is, where it came from, its language and how many 15-minute pages of transcript get_transcript returns.")]
+    [Description("Get one of the person's own recordings: when it was made, how long it is, where it came from, its language and how many 15-minute pages of transcript get_transcript returns, and who spoke (its speakers, with the ids rename_speaker takes).")]
     public Task<CallToolResult> GetRecording(
         IAgentRecordings recordings,
         IAgentSpeakers speakers,

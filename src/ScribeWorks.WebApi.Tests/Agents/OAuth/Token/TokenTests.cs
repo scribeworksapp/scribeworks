@@ -147,12 +147,15 @@ public class TokenTests : OAuthWireFixture
     [Test]
     public async Task Token_WhenRefusedCodeReused_ShouldLeaveOtherConnectionsAlone()
     {
+        const string OWNER = "refused-code-reused@example.test";
         var (access, _, _) = await TokensAsync(_clientId);
-        var (code, _) = await CodeAsync(_clientId);
+        var (code, connectionId) = await CodeAsync(_clientId, email: OWNER);
         await RedeemAsync(_clientId, code, ("code_verifier", new string('a', 43)));
+        (await ConnectionsOfAsync(OWNER)).ShouldContain(c => c.Id == connectionId);
 
         (await ErrorAsync(await RedeemAsync(_clientId, code))).ShouldBe("invalid_grant");
 
+        (await ConnectionsOfAsync(OWNER)).ShouldNotContain(c => c.Id == connectionId);
         (await McpStatusAsync(access)).ShouldBe(HttpStatusCode.OK);
     }
 

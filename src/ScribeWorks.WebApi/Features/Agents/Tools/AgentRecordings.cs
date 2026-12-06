@@ -33,6 +33,8 @@ public interface IAgentRecordings
 [RegisterPerRequest(For = typeof(IAgentRecordings))]
 public sealed class AgentRecordings(AppDbContext db, ICurrentUser currentUser) : IAgentRecordings
 {
+    private static readonly TimeSpan MAX_OFFSET = TimeSpan.FromHours(14);
+
     public async Task<Recording> OwnAsync(string id)
     {
         if (!Guid.TryParse(id, out var recordingId))
@@ -48,8 +50,19 @@ public sealed class AgentRecordings(AppDbContext db, ICurrentUser currentUser) :
     {
         var rows = Scoped();
         rows = source == null ? rows : rows.Where(r => r.SourceKind == source);
-        // A recording's day is the one it was made in, which depends on the offset it was recorded in, so the day filter
-        // runs on this light projection and only the page's rows are loaded in full.
+        // A recording's day is the one it was made in, which depends on the offset it was recorded in (at most 14 hours
+        // either way). The query narrows by that widest window and the exact day check runs on the few rows it leaves, so
+        // only ids and dates are loaded and then only the page's rows in full.
+        if (from is { } first)
+        {
+            var earliest = new DateTimeOffset(first.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero) - MAX_OFFSET;
+            rows = rows.Where(r => r.RecordedAt >= earliest);
+        }
+        if (to is { } last)
+        {
+            var before = new DateTimeOffset(last.AddDays(1).ToDateTime(TimeOnly.MinValue), TimeSpan.Zero) + MAX_OFFSET;
+            rows = rows.Where(r => r.RecordedAt < before);
+        }
         var keys = (await rows.OrderByDescending(r => r.RecordedAt).ThenBy(r => r.Id)
                 .Select(r => new { r.Id, r.RecordedAt, r.RecordedOffsetMinutes }).ToListAsync())
             .Where(r => InRange(DayOf(r.RecordedAt, r.RecordedOffsetMinutes), from, to))

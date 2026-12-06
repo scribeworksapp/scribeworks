@@ -27,7 +27,7 @@ public sealed class SearchRecordingsTool(ICurrentAgent agent, ITranscriptSearch 
     private const int MAX_QUERY = 300;
 
     [McpServerTool(Name = NAME)]
-    [Description("Search the person's own recordings by title and by what was said. Each hit names the recording and, for a match in the transcript, the line with its time and a url that opens the recording at that moment.")]
+    [Description("Search the person's own recordings by title and by what was said. Each hit names the recording and, for a match in the transcript, the line with its time, who said it and a url that opens the recording at that moment.")]
     public Task<CallToolResult> SearchRecordings(
         [Description("The words to look for.")][StringLength(300, MinimumLength = 1)] string query,
         [Description("Only recordings made on or after this date (ISO 8601, such as 2026-12-01).")] string? from = null,
@@ -64,7 +64,7 @@ public sealed class SearchRecordingsTool(ICurrentAgent agent, ITranscriptSearch 
             }
 
             var segment = await db.RecordingSegments.AsNoTracking()
-                .FirstOrDefaultAsync(s => s.RecordingId == id && s.StartMs == line.StartMs && s.Text == line.Text);
+                .FirstOrDefaultAsync(s => s.RecordingId == id && s.Index == line.SegmentIndex);
             var speaker = segment == null ? null : who.Of(segment);
             named.Add(hit with { Line = line with { Speaker = speaker?.Label, SpeakerId = speaker?.Id } });
         }

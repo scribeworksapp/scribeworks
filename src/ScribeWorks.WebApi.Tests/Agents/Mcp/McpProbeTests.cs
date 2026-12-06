@@ -1,3 +1,5 @@
+using Microsoft.Extensions.DependencyInjection;
+using ScribeWorks.WebApi.Features.Accounts;
 using ScribeWorks.WebApi.Features.Agents.Activity;
 using ScribeWorks.WebApi.Infrastructure.Mcp;
 using ScribeWorks.WebApi.Tests.Contracts;
@@ -44,14 +46,17 @@ public class McpProbeTests : McpProbeFixture
     {
         const string email = "person@example.test";
         await using var agent = await McpTestClient.ForAgentAsync(this, email, "read rename");
-        var person = (await AgentConnectionsHelper.ListConnectionsAsync(this, email)).Single();
+        var connection = (await AgentConnectionsHelper.ListConnectionsAsync(this, email)).Single();
+        // The person's real id, not a value read back from the claim under test.
+        var personId = await AgentConnectionsHelper.InScopeAsync(this,
+            async services => (await services.GetRequiredService<IUserAccounts>().SignInAsync(email, email.Split('@')[0], null)).Id);
 
         var (isError, json) = await agent.CallToolAsync("probe_whoami");
 
         isError.ShouldBeFalse();
-        var personId = json.GetProperty("userId").GetGuid();
-        personId.ShouldBe(json.GetProperty("agentUserId").GetGuid());
-        json.GetProperty("connectionId").GetGuid().ShouldBe(person.Id);
+        json.GetProperty("userId").GetGuid().ShouldBe(personId);
+        json.GetProperty("agentUserId").GetGuid().ShouldBe(personId);
+        json.GetProperty("connectionId").GetGuid().ShouldBe(connection.Id);
         json.GetProperty("clientName").GetString().ShouldBe("Claude");
         json.GetProperty("canRename").GetBoolean().ShouldBeTrue();
     }
