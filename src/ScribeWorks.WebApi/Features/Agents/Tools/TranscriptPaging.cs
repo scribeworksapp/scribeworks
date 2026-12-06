@@ -12,6 +12,9 @@ public static partial class TranscriptPaging
 
     private const int MAX_DIGITS = 9;
 
+    // No time or cursor may point past 100 hours into a recording: anything later is an argument error, not an overflow.
+    public const long MAX_MS = 100L * 60 * 60 * 1000;
+
     // The part of a recording one page covers: [StartMs, EndMs). ReachesPageEnd is false when the caller's `to` cut it short.
     public sealed record Window(long StartMs, long EndMs, bool ReachesPageEnd);
 
@@ -21,7 +24,7 @@ public static partial class TranscriptPaging
         var text = value.Trim();
         if (SecondsPattern().Match(text) is { Success: true } seconds && seconds.Groups[1].Length <= MAX_DIGITS)
         {
-            return (long)Math.Round(double.Parse(text, CultureInfo.InvariantCulture) * 1000);
+            return Capped(argument, (long)Math.Round(double.Parse(text, CultureInfo.InvariantCulture) * 1000));
         }
 
         if (ClockPattern().Match(text) is { Success: true } clock && clock.Groups[1].Length <= MAX_DIGITS)
@@ -35,7 +38,7 @@ public static partial class TranscriptPaging
                 throw Bad(argument);
             }
 
-            return ((hours * 60 + minutes) * 60 + secs) * 1000;
+            return Capped(argument, ((hours * 60 + minutes) * 60 + secs) * 1000);
         }
 
         throw Bad(argument);
@@ -61,7 +64,7 @@ public static partial class TranscriptPaging
         => window.ReachesPageEnd && anythingAfter ? window.EndMs.ToString(CultureInfo.InvariantCulture) : null;
 
     public static long ParseCursor(string cursor)
-        => long.TryParse(cursor, NumberStyles.None, CultureInfo.InvariantCulture, out var ms)
+        => long.TryParse(cursor, NumberStyles.None, CultureInfo.InvariantCulture, out var ms) && ms <= MAX_MS
             ? ms
             : throw new BadRequestException("cursor is not one this tool gave. Use the nextCursor of the previous page.");
 
@@ -76,6 +79,8 @@ public static partial class TranscriptPaging
             ? $"{(long)time.TotalHours}:{time.Minutes:00}:{time.Seconds:00}"
             : $"{time.Minutes}:{time.Seconds:00}";
     }
+
+    private static long Capped(string argument, long ms) => ms <= MAX_MS ? ms : throw Bad(argument);
 
     private static BadRequestException Bad(string argument)
         => new($"{argument} must be seconds, m:ss or h:mm:ss, such as 90, 1:30 or 1:02:05.");

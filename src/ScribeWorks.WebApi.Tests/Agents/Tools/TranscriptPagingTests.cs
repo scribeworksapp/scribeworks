@@ -25,6 +25,9 @@ public class TranscriptPagingTests
     [TestCase("-5")]
     [TestCase("1:2:3:4")]
     [TestCase("99999999999")]
+    [TestCase("999999999")]
+    [TestCase("100:00:01")]
+    [TestCase("6001:00")]
     public void TranscriptPaging_ParseTime_ShouldNameTheArgumentWhenItIsNotATime(string text)
     {
         Should.Throw<BadRequestException>(() => TranscriptPaging.ParseTime("from", text)).Message.ShouldStartWith("from must be");
@@ -70,6 +73,19 @@ public class TranscriptPagingTests
         TranscriptPaging.NextCursor(full, anythingAfter: true).ShouldBe("900000");
         TranscriptPaging.NextCursor(full, anythingAfter: false).ShouldBeNull();
         TranscriptPaging.NextCursor(cut, anythingAfter: true).ShouldBeNull();
+    }
+
+    [Test]
+    public void TranscriptPaging_ParseTime_ShouldAcceptExactlyHundredHours()
+    {
+        TranscriptPaging.ParseTime("to", "100:00:00").ShouldBe(TranscriptPaging.MAX_MS);
+    }
+
+    [TestCase("360000001")]
+    [TestCase("9999999999999999999999")]
+    public void TranscriptPaging_ParseCursor_ShouldRefuseOutOfRange(string cursor)
+    {
+        Should.Throw<BadRequestException>(() => TranscriptPaging.ParseCursor(cursor)).Message.ShouldStartWith("cursor ");
     }
 
     [Test]
