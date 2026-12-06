@@ -57,3 +57,7 @@ dotnet_diagnostic.AG0051.severity = none
 # authenticated client, so each fixture states only what it tests.
 dotnet_diagnostic.AG0010.severity = none
 
+[src/ScribeWorks.WebApi.Tests/TestAppFactory.cs]
+# AG0022: WebApplicationFactory callers use both `using` and `await using`; we must clear the Npgsql pool from both disposal paths.
+dotnet_diagnostic.AG0022.severity = none
+

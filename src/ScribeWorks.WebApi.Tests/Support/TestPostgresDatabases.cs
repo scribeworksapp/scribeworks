@@ -22,6 +22,23 @@ public static class TestPostgresDatabases
 
     public static IReadOnlyCollection<string> OwnedNames => [.. Owned.Keys];
 
+    public static string? ResolvePoolConnectionString(string dbPath, IReadOnlyDictionary<string, string?>? extraConfig)
+    {
+        if (extraConfig != null
+            && extraConfig.TryGetValue(DatabaseProviders.ConnectionSetting, out var explicitConnection)
+            && !string.IsNullOrWhiteSpace(explicitConnection))
+        {
+            return explicitConnection;
+        }
+
+        if (!IsEnabled)
+        {
+            return null;
+        }
+
+        return ConnectionStringFor(DatabaseNameFor(dbPath));
+    }
+
     public static IReadOnlyDictionary<string, string?> SettingsFor(string dbPath, IReadOnlyDictionary<string, string?>? extraConfig)
     {
         if (!IsEnabled)

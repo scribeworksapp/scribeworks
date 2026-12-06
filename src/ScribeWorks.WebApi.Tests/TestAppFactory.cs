@@ -74,6 +74,8 @@ public static class TestAppFactory
         Action<IServiceCollection>? configureServices,
         bool withRealCleanupEngine) : WebApplicationFactory<ApiMarker>
     {
+        private readonly string? _postgresPoolConnectionString = TestPostgresDatabases.ResolvePoolConnectionString(dbPath, extraConfig);
+
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {
             builder.ConfigureAppConfiguration((_, config) =>
@@ -116,30 +118,30 @@ public static class TestAppFactory
             }
         }
 
+        public override async ValueTask DisposeAsync()
+        {
+            await base.DisposeAsync();
+            ClearPostgresPoolForHost();
+        }
+
         protected override void Dispose(bool disposing)
         {
             if (disposing)
             {
+                base.Dispose(disposing);
                 ClearPostgresPoolForHost();
             }
-
-            base.Dispose(disposing);
+            else
+            {
+                base.Dispose(disposing);
+            }
         }
 
         private void ClearPostgresPoolForHost()
         {
-            try
+            if (!string.IsNullOrWhiteSpace(_postgresPoolConnectionString))
             {
-                var configuration = Services.GetRequiredService<IConfiguration>();
-                var connection = configuration[DatabaseProviders.ConnectionSetting];
-                if (!string.IsNullOrWhiteSpace(connection))
-                {
-                    TestPostgresConnectionMonitoring.ClearConnectionPool(connection);
-                }
-            }
-            catch (Exception ex) when (ex is ObjectDisposedException or InvalidOperationException)
-            {
-                _ = ex;
+                TestPostgresConnectionMonitoring.ClearConnectionPool(_postgresPoolConnectionString);
             }
         }
     }

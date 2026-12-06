@@ -13,6 +13,31 @@ public static class BuiltInTemplateSeeding
         ILogger logger,
         CancellationToken cancellationToken)
     {
+        var sync = BuiltInTemplateSeedingStartup.TestSynchronization;
+        if (sync != null)
+        {
+            await sync.EnterSeedAsync(cancellationToken);
+            try
+            {
+                await EnsureCoreAsync(db, clock, logger, cancellationToken);
+            }
+            finally
+            {
+                sync.ExitSeed();
+            }
+
+            return;
+        }
+
+        await EnsureCoreAsync(db, clock, logger, cancellationToken);
+    }
+
+    private static async Task EnsureCoreAsync(
+        AppDbContext db,
+        TimeProvider clock,
+        ILogger logger,
+        CancellationToken cancellationToken)
+    {
         var now = clock.GetUtcNow();
         var rows = await db.SummaryTemplates.Where(t => t.BuiltInKey != null).ToDictionaryAsync(t => t.BuiltInKey!, cancellationToken);
         var added = 0;
