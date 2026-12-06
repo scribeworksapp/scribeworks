@@ -12,6 +12,7 @@ export const screenTestIds = {
   shared: 'screen-p9-shared',
   sharedRecording: 'screen-p13-shared-recording',
   vocabulary: 'screen-p11-vocabulary',
+  lockStart: 'screen-lock-start',
 } as const;
 
 // The sections P6 (Settings) is made of; each section's root view carries its id.

@@ -33,6 +33,8 @@ export interface CreateRecordingRequest {
   sendToWebhooks: boolean;
   // Sent only when the recording has marks.
   bookmarksMs?: number[];
+  // Sent only for a recording started from the lock screen.
+  startedFrom?: 'lockScreen';
 }
 
 // C3 /api/me.
@@ -66,6 +68,7 @@ export interface SharedRecordingRow {
   sharedLabel: string | null;
   // The web's summary pill (SCR-3). The phone doesn't show it.
   summary: { kind: string; label: string };
+  startedFromLockScreen: boolean;
 }
 
 // GET /api/recordings?owner=others
@@ -106,6 +109,7 @@ export interface ServerRecordingPage {
   sharingLabel: string | null;
   sharedLabel: string | null;
   canDownloadAudio: boolean;
+  startedFromLockScreen: boolean;
   // The web's webhooks box (H5), the owner's only: null for a viewer. The phone doesn't show it.
   webhooks: unknown;
   // The summary card (SCR-3). The phone reads its own recordings' summaries with getSummary; summaries are the owner's.

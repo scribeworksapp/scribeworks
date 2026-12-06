@@ -46,4 +46,6 @@ export interface LocalRecording {
   deletedAt?: string;
   // Marks the person made while recording, as ms offsets (pauses excluded); absent = none.
   bookmarksMs?: number[];
+  // Absent = the recording was started in the app.
+  startedFrom?: 'lockScreen';
 }

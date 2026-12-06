@@ -24,6 +24,7 @@ const recording: LocalRecording = {
   engine: 'whisper-small',
   sendToWebhooks: true,
   bookmarksMs: [4200, 17500],
+  startedFrom: 'lockScreen',
   createdAt: '2026-12-05T00:00:00Z',
 };
 
@@ -43,6 +44,22 @@ describe('contracts: C1 and C3 types', () => {
     expect('audioFollows' in on).toBe(false);
     expect(shapeDiff(on, golden('recordings/create-request.json'))).toEqual([]);
     expect(on).toEqual(golden('recordings/create-request.json'));
+  });
+
+  it('createRequest_LockScreen_SendsStartedFrom', () => {
+    const request = buildCreateRequest(recording, segments, 'Pixel 9');
+
+    expect(request.startedFrom).toBe('lockScreen');
+  });
+
+  it('createRequest_App_OmitsStartedFrom', () => {
+    const request = buildCreateRequest(
+      { ...recording, startedFrom: undefined },
+      segments,
+      'Pixel 9',
+    );
+
+    expect('startedFrom' in request).toBe(false);
   });
 
   it('buildCreateRequest: leaves bookmarksMs out when the row has none', () => {

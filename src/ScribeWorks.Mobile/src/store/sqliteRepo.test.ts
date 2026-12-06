@@ -92,6 +92,24 @@ describe('sqlite repo', () => {
     expect((await repo.get('old-2'))?.bookmarksMs).toBeUndefined();
   });
 
+  it('sqliteRepo_MigratesV6_AddsStartedFromNull', async () => {
+    const db = createBetterSqliteDb(join(dir, 'old-started-from.db'));
+    // A database as the bookmarks migration left it: every migration before started_from, with a row already in it.
+    const before = migrations.slice(0, -1);
+    for (const sql of before) await db.exec(sql);
+    await db.exec(`PRAGMA user_version = ${before.length}`);
+    await db.run(
+      `INSERT INTO recordings (id, source_kind, source_name, external_id, title, recorded_at, duration_ms,
+         mime_type, stage, created_at)
+       VALUES ('old-3', 'mic', 'Phone mic', 'old', 'Old', '2026-12-01T08:00:00+07:00', 1000, 'audio/mp4', 'uploaded', '2026-12-01T00:00:00Z')`,
+    );
+
+    const repo = createSqliteRepo(db, options());
+    expect((await repo.get('old-3'))?.startedFrom).toBeUndefined();
+
+    expect(await db.all('SELECT started_from FROM recordings')).toEqual([{ started_from: null }]);
+  });
+
   it('bookmarks: a saved row goes through buildCreateRequest with them', async () => {
     const repo = createSqliteRepo(createBetterSqliteDb(), options());
     const { recording } = await repo.add({ ...newRecording, bookmarksMs: [4200, 17500] });

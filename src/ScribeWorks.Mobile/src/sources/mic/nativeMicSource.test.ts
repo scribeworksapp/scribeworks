@@ -88,6 +88,23 @@ describe('nativeMicSource', () => {
     expect(await lockCard.pendingStops()).toEqual([]);
   });
 
+  it('nativeMicSource_LockScreenStop_SavesStartedFrom', async () => {
+    const { mic, lockCard } = setup();
+    await lockCard.startFromLockScreen();
+    lockCard.advance(1000);
+
+    expect((await mic.stop()).startedFrom).toBe('lockScreen');
+  });
+
+  it('nativeMicSource_AppStop_SavesNoStartedFrom', async () => {
+    const { mic } = setup();
+    await mic.start();
+    const row = await mic.stop();
+
+    expect(row.startedFrom).toBeUndefined();
+    expect('startedFrom' in row).toBe(false);
+  });
+
   it('uses the default title when none was typed', async () => {
     const { mic, lockCard } = setup();
     await mic.start();
