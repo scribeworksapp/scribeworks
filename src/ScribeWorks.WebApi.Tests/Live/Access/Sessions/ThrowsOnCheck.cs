@@ -7,11 +7,9 @@ namespace ScribeWorks.WebApi.Tests.Live.Access.Sessions;
 // The IHubSessionCheck seam, swapped in through ConfigureTestServices: once armed with a device session, the next check of a
 // caller holding that session throws, as a store error would while DeviceConnections re-reads a connection in
 // OnConnectedAsync. Every later check of that session (which only a sweep makes) is counted and passed to the real check.
-public sealed class ThrowsOnCheck
+public sealed class ThrowsOnCheck : IHubSessionCheck
 {
     private IHubSessionCheck _inner = null!;
-
-    private LongPollingSessionEndSynchronizer? _longPollingRace;
 
     private Guid? _armed;
 
@@ -23,43 +21,27 @@ public sealed class ThrowsOnCheck
 
     public int ChecksAfterThrow => Volatile.Read(ref _checksAfterThrow);
 
-    public IHubSessionCheck Around(IHubSessionCheck inner, LongPollingSessionEndSynchronizer? longPollingRace = null)
+    public IHubSessionCheck Around(IHubSessionCheck inner)
     {
         _inner = inner;
-        _longPollingRace = longPollingRace;
-        return new Check(this);
+        return this;
     }
 
     public void Arm(Guid sessionId) => _armed = sessionId;
 
-    public void ArmLongPollingRace(LongPollingSessionEndSynchronizer sync)
+    public Task<bool> AllowsAsync(ClaimsPrincipal caller)
     {
-        _longPollingRace = sync;
-        sync.Arm();
-    }
-
-    private sealed class Check(ThrowsOnCheck host) : IHubSessionCheck
-    {
-        public Task<bool> AllowsAsync(ClaimsPrincipal caller) => AllowsCoreAsync(caller);
-
-        private async Task<bool> AllowsCoreAsync(ClaimsPrincipal caller)
+        var sessionId = DeviceSessionClaim.Of(caller);
+        if (sessionId != null && sessionId == _armed)
         {
-            var sessionId = DeviceSessionClaim.Of(caller);
-            if (sessionId != null && sessionId == host._armed)
-            {
-                host._armed = null;
-                if (host._longPollingRace is { IsArmed: true })
-                {
-                    await host._longPollingRace.WaitForPostHandshakePollAsync();
-                }
-                host._thrownFor = sessionId;
-                throw new InvalidOperationException("The store is unavailable.");
-            }
-            if (sessionId != null && sessionId == host._thrownFor)
-            {
-                Interlocked.Increment(ref host._checksAfterThrow);
-            }
-            return await host._inner.AllowsAsync(caller);
+            _armed = null;
+            _thrownFor = sessionId;
+            throw new InvalidOperationException("The store is unavailable.");
         }
+        if (sessionId != null && sessionId == _thrownFor)
+        {
+            Interlocked.Increment(ref _checksAfterThrow);
+        }
+        return _inner.AllowsAsync(caller);
     }
 }

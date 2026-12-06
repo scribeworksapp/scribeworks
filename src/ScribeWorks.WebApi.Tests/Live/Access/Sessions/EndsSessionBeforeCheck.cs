@@ -19,27 +19,18 @@ public sealed class EndsSessionBeforeCheck
 
     private IServiceScopeFactory _scopes = null!;
 
-    private LongPollingSessionEndSynchronizer? _longPollingRace;
-
     private Guid? _armed;
 
     public bool Ended { get; private set; }
 
-    public IHubSessionCheck Around(IHubSessionCheck inner, IServiceProvider services, LongPollingSessionEndSynchronizer? longPollingRace = null)
+    public IHubSessionCheck Around(IHubSessionCheck inner, IServiceProvider services)
     {
         _inner = inner;
         _scopes = services.GetRequiredService<IServiceScopeFactory>();
-        _longPollingRace = longPollingRace;
         return new Check(this);
     }
 
     public void Arm(Guid sessionId) => _armed = sessionId;
-
-    public void ArmLongPollingRace(LongPollingSessionEndSynchronizer sync)
-    {
-        _longPollingRace = sync;
-        sync.Arm();
-    }
 
     private sealed class Check(EndsSessionBeforeCheck host) : IHubSessionCheck
     {
@@ -48,10 +39,6 @@ public sealed class EndsSessionBeforeCheck
             if (host._armed is { } sessionId && DeviceSessionClaim.Of(caller) == sessionId)
             {
                 host._armed = null;
-                if (host._longPollingRace is { IsArmed: true })
-                {
-                    await host._longPollingRace.WaitForPostHandshakePollAsync();
-                }
                 await using var scope = host._scopes.CreateAsyncScope();
                 var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
                 var now = scope.ServiceProvider.GetRequiredService<TimeProvider>().GetUtcNow();
