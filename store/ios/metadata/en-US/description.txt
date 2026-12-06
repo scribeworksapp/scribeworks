@@ -7,7 +7,7 @@ Transcribed on your phone
 The speech-to-text model runs on the phone. The first recording downloads the model (about 375 MB), and you can see its progress in Settings. After that, transcripts do not need a network. The audio and the transcript are then uploaded to your own ScribeWorks server, not to the makers of ScribeWorks.
 
 See who said what
-The server finds the speakers in a recording. You name each one once and the names carry over to your other recordings.
+The server finds the speakers in a recording. You name each one, and ScribeWorks can suggest names for voices you have asked it to remember.
 
 Summaries and clean-up
 The server can write a summary, tidy up the transcript and use a vocabulary of your own words. This is done by the AI model your server's admin sets up. If none is set up, you still get the transcript.
