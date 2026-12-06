@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Route, Routes } from 'react-router-dom';
+import { ToastProvider } from '../../../components/Toast';
 import { LiveStoryHost } from '../../../test-support/liveInStory';
 import { stubContract, type StubRoute } from '../../../test-support/stubContract';
 import { RecordingPage } from '../../RecordingPage';
@@ -27,10 +28,13 @@ export function SpeakersStory({
   );
   return (
     <LiveStoryHost>
-      <Routes>
-        <Route path="/" element={<p>Recordings list</p>} />
-        <Route path="/recordings/:id" element={<RecordingPage />} />
-      </Routes>
+      {/* The app's root has a ToastProvider (main.tsx); the clean-up and vocabulary controls need it. */}
+      <ToastProvider>
+        <Routes>
+          <Route path="/" element={<p>Recordings list</p>} />
+          <Route path="/recordings/:id" element={<RecordingPage />} />
+        </Routes>
+      </ToastProvider>
     </LiveStoryHost>
   );
 }

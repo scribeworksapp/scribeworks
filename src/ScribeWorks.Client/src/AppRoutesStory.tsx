@@ -1,5 +1,6 @@
 import { useLocation } from 'react-router-dom';
 import { AppRoutes } from './AppRoutes';
+import { ToastProvider } from './components/Toast';
 import { MeProvider } from './SignInGate';
 
 function Where() {
@@ -11,8 +12,11 @@ function Where() {
 export function AppRoutesStory() {
   return (
     <MeProvider>
-      <AppRoutes />
-      <Where />
+      {/* The app's root has a ToastProvider (main.tsx); the clean-up and vocabulary controls need it. */}
+      <ToastProvider>
+        <AppRoutes />
+        <Where />
+      </ToastProvider>
     </MeProvider>
   );
 }
