@@ -1,0 +1,66 @@
+{
+  "serverName": "scribe.example.com",
+  "rows": [
+    {
+      "id": "wh_7Hc2Lq",
+      "name": "Notion meeting notes",
+      "urlLabel": "hooks.zapier.com/hooks/catch/1840221/3kq9z/",
+      "eventsLabel": "recording.uploaded +1",
+      "events": [
+        "recording.uploaded",
+        "transcript.ready"
+      ],
+      "status": {
+        "kind": "active",
+        "label": "Active"
+      },
+      "lastDeliveryLabel": null
+    },
+    {
+      "id": "wh_n8Q4tz",
+      "name": "My n8n flow",
+      "urlLabel": "n8n.priya-home.net/webhook/scribe",
+      "eventsLabel": "recording.uploaded +2",
+      "events": [
+        "recording.uploaded",
+        "transcript.ready",
+        "recording.deleted"
+      ],
+      "status": {
+        "kind": "failing",
+        "label": "Failing"
+      },
+      "lastDeliveryLabel": "502 · 5 Dec 2026, 10:38:41 UTC"
+    },
+    {
+      "id": "wh_Qx3m9B",
+      "name": "Jira intake (testing)",
+      "urlLabel": "jira-relay.example.com/scribe/in",
+      "eventsLabel": "transcript.ready",
+      "events": [
+        "transcript.ready"
+      ],
+      "status": {
+        "kind": "off",
+        "label": "Off"
+      },
+      "lastDeliveryLabel": "200 · 28 Nov 2026, 09:12:30 UTC"
+    }
+  ],
+  "serverWebhooks": [
+    {
+      "name": "Company archive",
+      "host": "archive.example.com",
+      "eventsLabel": "recording.uploaded +2",
+      "contentLabel": "With the text",
+      "addedBy": "Joel Park"
+    },
+    {
+      "name": "Slack #meeting-notes",
+      "host": "relay.example.com",
+      "eventsLabel": "transcript.ready",
+      "contentLabel": "IDs and a link",
+      "addedBy": "Joel Park"
+    }
+  ]
+}

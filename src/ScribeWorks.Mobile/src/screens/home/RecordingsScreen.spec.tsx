@@ -3,11 +3,33 @@ import type { NearbyDevice } from '../../core/devices/NearbyDevicesStore';
 import { createFakeNearbyDevicesStore } from '../../core/devices/fakeNearbyDevicesStore';
 import { createFakeRecordingsRepo } from '../../core/recordings/fakeRecordingsRepo';
 import type { NewRecording, RecordingsRepo } from '../../core/recordings/RecordingsRepo';
+import type { ModelStore } from '../../core/transcribe/ModelStore';
+import { createFakeModelStore } from '../../core/transcribe/fakeTranscribe';
+import { createFakeDeviceSources } from '../../core/sources/fakeDeviceSources';
+import { checkBluetoothAccess, requestBluetoothAccess } from '../../plaud/ble/bluetoothAccess';
+import { ApiFailure, type RecordingsApi } from '../../core/upload/RecordingsApi';
+import { createFakeRecordingsApi } from '../../core/upload/fakeUpload';
+import { createFakeSessionStore } from '../../core/session/fakeSessionStore';
 import { ServicesProvider } from '../../services/ServicesProvider';
 import { RecordingsScreen } from './RecordingsScreen';
 
+jest.mock('../../plaud/ble/bluetoothAccess', () => ({
+  checkBluetoothAccess: jest.fn(async () => ({ granted: true })),
+  requestBluetoothAccess: jest.fn(async () => ({ granted: true })),
+  onBluetoothGranted: jest.fn(() => jest.fn()),
+}));
+
 const mockPush = jest.fn();
-jest.mock('expo-router', () => ({ useRouter: () => ({ push: mockPush }) }));
+// Bumping it re-runs every focus effect: the screen coming into focus again.
+let mockFocusTick = 0;
+jest.mock('expo-router', () => {
+  const { useEffect } = jest.requireActual('react');
+  return {
+    useRouter: () => ({ push: mockPush }),
+    useFocusEffect: (effect: () => void | (() => void)) =>
+      useEffect(effect, [effect, mockFocusTick]),
+  };
+});
 
 const base: NewRecording = {
   sourceKind: 'plaud',
@@ -30,13 +52,54 @@ const device: NearbyDevice = {
   progress: 0,
 };
 
-async function renderHome(repo: RecordingsRepo, devices: NearbyDevice[] = []) {
+const noon = () => new Date('2026-12-05T12:00:00+07:00');
+
+async function renderHome(
+  repo: RecordingsRepo,
+  devices: NearbyDevice[] = [],
+  models: ModelStore = createFakeModelStore(),
+) {
   await render(
-    <ServicesProvider overrides={{ repo, nearbyDevices: createFakeNearbyDevicesStore(devices) }}>
-      <RecordingsScreen />
+    <ServicesProvider
+      overrides={{ repo, models, nearbyDevices: createFakeNearbyDevicesStore(devices) }}
+    >
+      <RecordingsScreen now={noon} />
     </ServicesProvider>,
   );
 }
+
+describe('home bluetooth card', () => {
+  const plaud = { sourceKind: 'plaud', id: 'p1', name: 'Plaud NOTE' } as const;
+
+  async function renderPaired() {
+    const deviceSources = createFakeDeviceSources();
+    deviceSources.add(plaud);
+    await render(
+      <ServicesProvider overrides={{ repo: createFakeRecordingsRepo(), deviceSources }}>
+        <RecordingsScreen />
+      </ServicesProvider>,
+    );
+  }
+
+  it('asks for Bluetooth from the card and shows the message when denied', async () => {
+    jest.mocked(checkBluetoothAccess).mockResolvedValueOnce({ granted: false, message: 'm' });
+    jest
+      .mocked(requestBluetoothAccess)
+      .mockResolvedValueOnce({ granted: false, message: 'Allow it.' });
+    await renderPaired();
+
+    await fireEvent.press(await screen.findByTestId('bluetooth-card'));
+
+    expect(await screen.findByText('Allow it.')).toBeOnTheScreen();
+  });
+
+  it('has no card when Bluetooth is allowed', async () => {
+    await renderPaired();
+    await waitFor(() => expect(checkBluetoothAccess).toHaveBeenCalled());
+
+    expect(screen.queryByTestId('bluetooth-card')).toBeNull();
+  });
+});
 
 describe('home', () => {
   beforeEach(() => mockPush.mockClear());
@@ -116,6 +179,226 @@ describe('home', () => {
     await renderHome(repo);
 
     expect(await screen.findByText('Server unreachable')).toBeOnTheScreen();
-    expect(screen.getByText('Failed')).toBeOnTheScreen();
+    // states-light.png: a failed upload reads "Upload failed" (it said "Failed" before).
+    expect(screen.getByText('Upload failed')).toBeOnTheScreen();
+  });
+
+  it('a recording waiting for the Whisper model says so, not Transcribing or Queued', async () => {
+    const models: ModelStore = {
+      ...createFakeModelStore(),
+      state: () => ({ status: 'missing', progress: 0 }),
+    };
+    const repo = createFakeRecordingsRepo();
+    const first = await repo.add({ ...base, externalId: 'a', title: 'First' });
+    await repo.update(first.recording.id, { stage: 'transcribing', progress: 0 });
+    await repo.add({ ...base, externalId: 'b', title: 'Second' });
+
+    await renderHome(repo, [], models);
+
+    await screen.findByText('First');
+    expect(screen.getAllByText('Waiting for model')).toHaveLength(2);
+    expect(screen.queryByText(/Transcribing|Queued/)).toBeNull();
+  });
+
+  it('groups rows under TODAY and THIS WEEK, with the weekday on older rows', async () => {
+    const repo = createFakeRecordingsRepo();
+    await repo.add({ ...base, externalId: 'a', title: 'Now' });
+    await repo.add({
+      ...base,
+      externalId: 'b',
+      title: 'Earlier',
+      recordedAt: '2026-12-02T12:44:00+07:00',
+    });
+
+    await renderHome(repo);
+
+    expect(await screen.findByText('TODAY')).toBeOnTheScreen();
+    expect(screen.getByText('THIS WEEK')).toBeOnTheScreen();
+    expect(screen.getByText('Plaud · Wed · 12:44 · 18:04')).toBeOnTheScreen();
+    expect(screen.getByText('Plaud · 07:15 · 18:04')).toBeOnTheScreen();
+  });
+});
+
+describe('home search', () => {
+  async function seeded() {
+    const repo = createFakeRecordingsRepo();
+    await repo.add({ ...base, externalId: 'a', title: 'Design review' });
+    await repo.add({
+      ...base,
+      externalId: 'b',
+      title: 'Voice note',
+      sourceKind: 'mic',
+      sourceName: 'Phone mic',
+    });
+    await repo.add({ ...base, externalId: 'c', title: 'Plaud design sync' });
+    await renderHome(repo);
+    await screen.findByText('Design review');
+  }
+
+  it('filters by title as you type, ignoring case', async () => {
+    await seeded();
+    await fireEvent.press(screen.getByTestId('search-open'));
+    await fireEvent.changeText(screen.getByTestId('search-input'), 'DESIGN');
+
+    expect(screen.getByText('Design review')).toBeOnTheScreen();
+    expect(screen.getByText('Plaud design sync')).toBeOnTheScreen();
+    expect(screen.queryByText('Voice note')).toBeNull();
+  });
+
+  it('works together with the active source chip', async () => {
+    await seeded();
+    await fireEvent.press(screen.getByText('Phone mic 1'));
+    await fireEvent.press(screen.getByTestId('search-open'));
+    await fireEvent.changeText(screen.getByTestId('search-input'), 'design');
+
+    expect(screen.getByText('No recordings match')).toBeOnTheScreen();
+    await fireEvent.changeText(screen.getByTestId('search-input'), 'voice');
+    expect(screen.getByText('Voice note')).toBeOnTheScreen();
+  });
+
+  it('shows the empty-result state when nothing matches', async () => {
+    await seeded();
+    await fireEvent.press(screen.getByTestId('search-open'));
+    await fireEvent.changeText(screen.getByTestId('search-input'), 'zzz');
+
+    expect(screen.getByTestId('home-no-match')).toBeOnTheScreen();
+  });
+
+  it('clears the query with the clear button and restores the list', async () => {
+    await seeded();
+    await fireEvent.press(screen.getByTestId('search-open'));
+    await fireEvent.changeText(screen.getByTestId('search-input'), 'voice');
+    await fireEvent.press(screen.getByTestId('search-clear'));
+
+    expect(screen.getByText('Design review')).toBeOnTheScreen();
+    expect(screen.getByText('Voice note')).toBeOnTheScreen();
+  });
+
+  it('closing search restores the list and the heading', async () => {
+    await seeded();
+    await fireEvent.press(screen.getByTestId('search-open'));
+    await fireEvent.changeText(screen.getByTestId('search-input'), 'voice');
+    await fireEvent.press(screen.getByTestId('search-close'));
+
+    expect(screen.getByText('Recordings')).toBeOnTheScreen();
+    expect(screen.getByText('Design review')).toBeOnTheScreen();
+    expect(screen.queryByTestId('search-input')).toBeNull();
+  });
+});
+
+describe('home shared chip', () => {
+  const session = createFakeSessionStore({
+    serverUrl: 'https://scribe.example.com',
+    secret: 'swd_secret',
+    deviceId: 'd1',
+    me: { signedIn: true, state: 'approved' } as never,
+  });
+  const renderWith = async (api: RecordingsApi) => {
+    const repo = createFakeRecordingsRepo();
+    await repo.add({ ...base, externalId: 'a', title: 'Mine' });
+    const tree = () => (
+      <ServicesProvider overrides={{ repo, api, session }}>
+        <RecordingsScreen now={noon} />
+      </ServicesProvider>
+    );
+    const view = await render(tree());
+    return {
+      refocus: async () => {
+        mockFocusTick += 1;
+        await view.rerender(tree());
+      },
+    };
+  };
+
+  it('has no Shared chip when nothing is shared', async () => {
+    const api = createFakeRecordingsApi();
+    const page = await api.listShared();
+    api.listShared = async () => ({
+      ...page,
+      rows: [],
+      counts: { ...page.counts, sharedWithMe: 0 },
+    });
+    const listed = jest.spyOn(api, 'listShared');
+    await renderWith(api);
+
+    await screen.findByText('Mine');
+    await waitFor(() => expect(listed).toHaveBeenCalled());
+    await listed.mock.results[0].value;
+    expect(screen.queryByText(/^Shared/)).toBeNull();
+  });
+
+  it('lists others rows with owner and pill, and a row opens the shared recording', async () => {
+    await renderWith(createFakeRecordingsApi());
+
+    await fireEvent.press(await screen.findByText(/^Shared \d/));
+    expect(await screen.findByText('Mia Chen · 2 Dec 2026, 09:05 · 3:41')).toBeTruthy();
+    expect(screen.getByText('View')).toBeTruthy();
+    expect(screen.queryByLabelText('Search')).toBeNull();
+    expect(
+      screen.getByText("Shared recordings play from the server. They aren't copied to this phone."),
+    ).toBeTruthy();
+    expect(screen.queryByText('Mine')).toBeNull();
+
+    await fireEvent.press(screen.getByTestId('shared-row-shared-1'));
+    expect(mockPush).toHaveBeenCalledWith('/shared-recording/shared-1');
+  });
+
+  it('shows the Link pill for a link-access row', async () => {
+    const api = createFakeRecordingsApi();
+    const page = await api.listShared();
+    api.listShared = async () => ({
+      ...page,
+      rows: [{ ...page.rows[0], access: 'link' as const }],
+    });
+    await renderWith(api);
+
+    await fireEvent.press(await screen.findByText(/^Shared \d/));
+    expect(await screen.findByText('Link')).toBeTruthy();
+    expect(screen.queryByText('View')).toBeNull();
+  });
+
+  it('keeps the list when offline and re-checks the session when refused', async () => {
+    const offline = createFakeRecordingsApi();
+    offline.listShared = async () => {
+      throw new ApiFailure('offline');
+    };
+    await renderWith(offline);
+    await screen.findByText('Mine');
+    expect(screen.queryByText(/^Shared/)).toBeNull();
+
+    const refused = createFakeRecordingsApi();
+    refused.listShared = async () => {
+      throw new ApiFailure('unauthorized', 401);
+    };
+    const me = jest.spyOn(refused, 'me');
+    await renderWith(refused);
+    await waitFor(() => expect(me).toHaveBeenCalled());
+  });
+
+  it('keeps the chip and its count when a later refresh fails offline', async () => {
+    const api = createFakeRecordingsApi();
+    const good = api.listShared;
+    const { refocus } = await renderWith(api);
+    expect(await screen.findByText(/^Shared 1/)).toBeTruthy();
+
+    const failing = jest.fn(async () => {
+      throw new ApiFailure('offline');
+    });
+    api.listShared = failing;
+    await refocus();
+    await waitFor(() => expect(failing).toHaveBeenCalled());
+    await failing.mock.results[0].value.catch(() => undefined);
+
+    expect(screen.getByText(/^Shared 1/)).toBeTruthy();
+    api.listShared = good;
+  });
+
+  it('closes an open search when Shared is selected', async () => {
+    await renderWith(createFakeRecordingsApi());
+    await fireEvent.press(await screen.findByTestId('search-open'));
+    expect(screen.getByTestId('search-input')).toBeTruthy();
+
+    await fireEvent.press(await screen.findByText(/^Shared 1/));
+    expect(screen.queryByTestId('search-input')).toBeNull();
   });
 });

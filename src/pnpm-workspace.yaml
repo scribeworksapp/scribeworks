@@ -2,6 +2,7 @@
 # Install from src/: pnpm install --frozen-lockfile (CI and the Dockerfile add --filter <package>... for one package).
 packages:
   - ScribeWorks.Client
+  - ScribeWorks.Core.Client
   - ScribeWorks.Mobile
 
 # Dependencies whose install scripts may run. Every other dependency's install script stays off; add an entry here,

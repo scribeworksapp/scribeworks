@@ -26,3 +26,37 @@ describe('upload settings', () => {
     expect(screen.getByText('90 days')).toBeOnTheScreen();
   });
 });
+
+describe('upload audio note', () => {
+  it('says speakers need the audio', async () => {
+    await render(
+      <ServicesProvider overrides={{ uploadSettings: createFakeUploadSettings() }}>
+        <UploadSection />
+      </ServicesProvider>,
+    );
+    expect(
+      screen.getByText(
+        'Off keeps audio on this phone; only text is sent. Speakers need the audio.',
+      ),
+    ).toBeOnTheScreen();
+  });
+});
+
+describe('keep audio picker', () => {
+  it('opens on press, marks the current option and closes on pick', async () => {
+    const uploadSettings = createFakeUploadSettings();
+    await render(
+      <ServicesProvider overrides={{ uploadSettings }}>
+        <UploadSection />
+      </ServicesProvider>,
+    );
+    expect(screen.queryAllByRole('radio')).toHaveLength(0);
+    await fireEvent.press(screen.getByText('Keep audio on phone'));
+    const options = screen.getAllByRole('radio');
+    expect(options).toHaveLength(4);
+    expect(screen.getByRole('radio', { name: '30 days', selected: true })).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('radio', { name: 'Forever' }));
+    expect(screen.queryAllByRole('radio')).toHaveLength(0);
+    expect(uploadSettings.get().keepAudioDays).toBe(0);
+  });
+});

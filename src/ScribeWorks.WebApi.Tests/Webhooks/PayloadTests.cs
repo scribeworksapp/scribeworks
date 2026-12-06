@@ -1,0 +1,179 @@
+using System.Text.Json.Nodes;
+using Microsoft.Extensions.DependencyInjection;
+using ScribeWorks.WebApi.Features.Events;
+using ScribeWorks.WebApi.Features.Webhooks.Data;
+using ScribeWorks.WebApi.Features.Webhooks.Delivery;
+using ScribeWorks.WebApi.Tests.Contracts;
+
+namespace ScribeWorks.WebApi.Tests.Webhooks;
+
+[TestFixture]
+public class PayloadTests : WebhooksFixture
+{
+    private const string PUBLIC_URL = "https://scribe.example.test";
+
+    private const string FETCH_PREFIX = PUBLIC_URL + "/api/hooks/fetch/";
+
+    protected override Dictionary<string, string?> ExtraConfig
+        => new(base.ExtraConfig) { ["SCRIBEWORKS_PUBLIC_URL"] = PUBLIC_URL + "/" };
+
+    [Test]
+    public async Task Build_WhenTranscriptReady_ShouldMatchGolden()
+    {
+        var (webhook, recordingId) = await SeededAsync("payload-ready");
+
+        var body = await BuildAsync(EventTypes.TRANSCRIPT_READY, recordingId, webhook);
+
+        ContractShape.AssertMatches(body, "webhooks/events/transcript.ready.json");
+        body["type"]!.GetValue<string>().ShouldBe("transcript.ready");
+        body["webhook"]!["id"]!.GetValue<string>().ShouldBe(webhook.Id);
+        body["webhook"]!["scope"]!.GetValue<string>().ShouldBe("user");
+        body["recording"]!["id"]!.GetValue<string>().ShouldBe(recordingId.ToString());
+        body["recording"]!["title"]!.GetValue<string>().ShouldBe("Plaud · 5 Dec 07:15");
+        body["recording"]!["recorded_at"]!.GetValue<string>().ShouldBe("2026-12-05T00:15:00Z");
+        body["recording"]!["duration_s"]!.GetValue<int>().ShouldBe(3723);
+        body["recording"]!["source"]!.GetValue<string>().ShouldBe("Plaud");
+        body["recording"]!["url"]!.GetValue<string>().ShouldBe($"{PUBLIC_URL}/recordings/{recordingId}");
+        body["transcript"]!["fetch_url"]!.GetValue<string>().ShouldStartWith(FETCH_PREFIX);
+        body["transcript"]!["fetch_expires_at"]!.GetValue<string>().ShouldBe("2026-01-03T03:04:05Z");
+        body["audio"].ShouldBeNull();
+    }
+
+    [Test]
+    public async Task Build_WhenIncludeText_ShouldCarryTextAndNoLink()
+    {
+        var (webhook, recordingId) = await SeededAsync("payload-text", includeText: true);
+
+        var body = await BuildAsync(EventTypes.TRANSCRIPT_READY, recordingId, webhook);
+
+        ContractShape.AssertMatches(body, "webhooks/events/transcript.ready.text.json");
+        var transcript = body["transcript"]!.AsObject();
+        transcript["format"]!.GetValue<string>().ShouldBe("text");
+        transcript["text"]!.GetValue<string>().ShouldBe("Okay, let's start with the roadmap.\nFirst item is the mobile release.\nThanks everyone.");
+        transcript.ContainsKey("fetch_url").ShouldBeFalse();
+        transcript.ContainsKey("fetch_expires_at").ShouldBeFalse();
+    }
+
+    [Test]
+    public async Task Build_WhenUploadedWithoutAudio_ShouldLinkTheAudioWithNullSizeAndType()
+    {
+        // The audio link goes out with the recording, before any audio exists (D12, D33): it is never null.
+        var (webhook, recordingId) = await SeededAsync("payload-no-audio");
+
+        var body = await BuildAsync(EventTypes.RECORDING_UPLOADED, recordingId, webhook);
+
+        var audio = body["audio"]!.AsObject();
+        audio["content_type"].ShouldBeNull();
+        audio["bytes"].ShouldBeNull();
+        audio["fetch_url"]!.GetValue<string>().ShouldStartWith(FETCH_PREFIX);
+        audio["fetch_expires_at"]!.GetValue<string>().ShouldBe("2026-01-03T03:04:05Z");
+    }
+
+    [Test]
+    public async Task Build_WhenUploadedWithAudio_ShouldLinkIt()
+    {
+        var (webhook, recordingId) = await SeededAsync("payload-audio");
+        (await PutAudioAsync(Client, recordingId, [1, 2, 3])).EnsureSuccessStatusCode();
+
+        var body = await BuildAsync(EventTypes.RECORDING_UPLOADED, recordingId, webhook);
+
+        ContractShape.AssertMatches(body, "webhooks/events/recording.uploaded.json");
+        body["audio"]!["content_type"]!.GetValue<string>().ShouldBe("audio/mp4");
+        body["audio"]!["bytes"]!.GetValue<long>().ShouldBe(3);
+        body["audio"]!["fetch_url"]!.GetValue<string>().ShouldStartWith(FETCH_PREFIX);
+    }
+
+    [Test]
+    public async Task Build_WhenUploadedWithIncludeText_ShouldKeepTheAudioLink()
+    {
+        var (webhook, recordingId) = await SeededAsync("payload-uploaded-text", includeText: true);
+        (await PutAudioAsync(Client, recordingId, [1, 2, 3])).EnsureSuccessStatusCode();
+
+        var body = await BuildAsync(EventTypes.RECORDING_UPLOADED, recordingId, webhook);
+
+        ContractShape.AssertMatches(body, "webhooks/events/recording.uploaded.text.json");
+        body["transcript"]!["text"].ShouldNotBeNull();
+    }
+
+    [Test]
+    public async Task Build_WhenDeleted_ShouldCarryNoContentOrLinks()
+    {
+        var (webhook, recordingId) = await SeededAsync("payload-deleted");
+        (await Client.DeleteAsync($"/api/recordings/{recordingId}")).EnsureSuccessStatusCode();
+
+        var body = await BuildAsync(EventTypes.RECORDING_DELETED, recordingId, webhook, actorId: webhook.OwnerId);
+
+        ContractShape.AssertMatches(body, "webhooks/events/recording.deleted.json");
+        body["recording"]!.AsObject().Select(p => p.Key).ShouldBe(["id", "title", "owner"]);
+        body["deleted_by"]!["id"]!.GetValue<string>().ShouldBe(webhook.OwnerId.ToString());
+        body.ContainsKey("transcript").ShouldBeFalse();
+        body.ContainsKey("audio").ShouldBeFalse();
+        body.ToJsonString().ShouldNotContain("fetch");
+    }
+
+    [Test]
+    public async Task Build_WhenTypeHasNoBuilder_ShouldCarryTheEnvelopeAndRecordingOnly()
+    {
+        var (webhook, recordingId) = await SeededAsync("payload-other");
+
+        var body = await BuildAsync(EventTypes.SUMMARY_READY, recordingId, webhook);
+
+        body.Select(p => p.Key).ShouldBe(["type", "id", "occurred_at", "webhook", "recording"]);
+    }
+
+    [Test]
+    public async Task Test_WhenBuilt_ShouldSayTestIsTrue()
+    {
+        var webhook = await Kit.WebhookAsync(await Kit.SeedWebhookAsync(ADMIN_EMAIL));
+
+        var json = Builder().Test(EventTypes.TRANSCRIPT_READY, webhook);
+
+        json.ShouldNotContain('\n');
+        var body = JsonNode.Parse(json)!;
+        ContractShape.AssertMatches(body, "webhooks/events/webhook.test.json");
+        body["test"]!.GetValue<bool>().ShouldBeTrue();
+        body["type"]!.GetValue<string>().ShouldBe("transcript.ready");
+        body["webhook"]!["id"]!.GetValue<string>().ShouldBe(webhook.Id);
+        body["webhook"]!["scope"]!.GetValue<string>().ShouldBe("user");
+    }
+
+    [Test]
+    public async Task Test_WhenUploaded_ShouldCarryAnAudioBlock()
+    {
+        var webhook = await Kit.WebhookAsync(await Kit.SeedWebhookAsync(ADMIN_EMAIL));
+
+        var body = JsonNode.Parse(Builder().Test(EventTypes.RECORDING_UPLOADED, webhook))!.AsObject();
+
+        body["test"]!.GetValue<bool>().ShouldBeTrue();
+        body.Remove("test");
+        ContractShape.AssertMatches(body, "webhooks/events/recording.uploaded.json");
+    }
+
+    [Test]
+    public void Sample_WhenAsked_ShouldBePrettyAndMatchTheGolden()
+    {
+        var json = Builder().Sample(EventTypes.TRANSCRIPT_READY, includeText: false);
+
+        json.ShouldContain('\n');
+        ContractShape.AssertMatches(JsonNode.Parse(json), "webhooks/events/transcript.ready.json");
+        var withText = JsonNode.Parse(Builder().Sample(EventTypes.TRANSCRIPT_READY, includeText: true))!;
+        ContractShape.AssertMatches(withText, "webhooks/events/transcript.ready.text.json");
+        ContractShape.AssertMatches(JsonNode.Parse(Builder().Sample(EventTypes.RECORDING_DELETED, includeText: false)), "webhooks/events/recording.deleted.json");
+    }
+
+    private IPayloadBuilder Builder() => Factory.Services.CreateScope().ServiceProvider.GetRequiredService<IPayloadBuilder>();
+
+    private async Task<(Webhook Webhook, Guid RecordingId)> SeededAsync(string externalId, bool includeText = false)
+    {
+        var webhook = await Kit.WebhookAsync(await Kit.SeedWebhookAsync(ADMIN_EMAIL, w => w.IncludeText = includeText));
+        return (webhook, await CreateAsync(Client, NewRequest(externalId)));
+    }
+
+    private async Task<JsonObject> BuildAsync(string type, Guid recordingId, Webhook webhook, Guid? actorId = null)
+    {
+        var e = new RecordingEvent(EventIds.New(Clock.GetUtcNow()), type, Clock.GetUtcNow(), recordingId, webhook.OwnerId, actorId, new Dictionary<string, string>());
+        using var scope = Factory.Services.CreateScope();
+        var json = await scope.ServiceProvider.GetRequiredService<IPayloadBuilder>().BuildAsync(e, webhook);
+        return JsonNode.Parse(json)!.AsObject();
+    }
+}

@@ -7,6 +7,7 @@ import PlaudConnect from '../app/plaud/connect';
 import Record from '../app/record';
 import Recording from '../app/recording/[id]';
 import Shared from '../app/shared';
+import SharedRecording from '../app/shared-recording/[id]';
 import SignIn from '../app/sign-in';
 import { screenTestIds } from './screens/screenTestIds';
 
@@ -37,6 +38,12 @@ const routes = [
     testId: screenTestIds.plaudDevice,
   },
   { url: '/shared', file: 'shared', component: Shared, testId: screenTestIds.shared },
+  {
+    url: '/shared-recording/r1',
+    file: 'shared-recording/[id]',
+    component: SharedRecording,
+    testId: screenTestIds.sharedRecording,
+  },
 ];
 
 describe('routes', () => {

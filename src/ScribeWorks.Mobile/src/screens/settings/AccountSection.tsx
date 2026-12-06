@@ -1,7 +1,7 @@
 import { useState, useSyncExternalStore } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { useServices } from '../../services/ServicesProvider';
-import { useTheme } from '../../theme';
+import { fonts, useTheme } from '../../theme';
 import { settingsSectionTestIds } from '../screenTestIds';
 
 export const accountTestIds = { signOut: 'account-sign-out' } as const;
@@ -33,31 +33,48 @@ export function AccountSection() {
   }
 
   const { me } = current;
+  const pending = me.state === 'pending';
   return (
     <View
       style={[styles.root, { backgroundColor: colors.panel, borderColor: colors.edge }]}
       testID={settingsSectionTestIds.account}
     >
-      <Text style={[styles.title, { color: colors.ink }]}>{current.serverUrl}</Text>
-      <Text style={{ color: colors.inkMuted }}>
-        {me.name ?? 'Signed in'} · {me.email}
-      </Text>
-      <Text style={{ color: me.state === 'pending' ? colors.wait : colors.ok }}>
-        {me.state === 'pending' ? 'Waiting for approval' : 'Connected'}
-      </Text>
-      <Pressable
-        testID={accountTestIds.signOut}
-        accessibilityRole="button"
-        disabled={busy}
-        onPress={() => void signOut()}
-      >
-        <Text style={{ color: colors.signalText, fontWeight: '600' }}>Sign out</Text>
-      </Pressable>
+      <View style={styles.grow}>
+        <Text style={[styles.title, { color: colors.ink }]}>{current.serverUrl}</Text>
+        <Text style={[styles.line, { color: colors.inkMuted }]}>
+          {me.name ?? 'Signed in'} · {me.email} ·{' '}
+          <Text
+            testID={accountTestIds.signOut}
+            accessibilityRole="button"
+            disabled={busy}
+            onPress={() => void signOut()}
+            style={{ color: colors.signalText, fontFamily: fonts.semibold }}
+          >
+            Sign out
+          </Text>
+        </Text>
+      </View>
+      <View style={[styles.pill, { backgroundColor: pending ? colors.waitSoft : colors.okSoft }]}>
+        <Text style={[styles.pillText, { color: pending ? colors.wait : colors.ok }]}>
+          {pending ? 'Waiting for approval' : 'Connected'}
+        </Text>
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  root: { padding: 16, borderWidth: 1, borderRadius: 12, gap: 6 },
-  title: { fontSize: 17, fontWeight: '600' },
+  root: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    padding: 20,
+    borderWidth: 1,
+    borderRadius: 20,
+  },
+  grow: { flex: 1, gap: 4 },
+  title: { fontFamily: fonts.bold, fontSize: 18 },
+  line: { fontFamily: fonts.regular, fontSize: 16 },
+  pill: { borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6 },
+  pillText: { fontFamily: fonts.semibold, fontSize: 14 },
 });

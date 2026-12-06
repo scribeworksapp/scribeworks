@@ -1,20 +1,34 @@
 import type { RecordingPage } from '../../api/recordingsTypes';
 
+// The owner sees where it came from (phone, upload); a viewer sees who owns it and not the owner's phone (W12).
 export function DetailsPanel({ recording }: { recording: RecordingPage }) {
+  const owner = recording.access === 'owner';
   const rows: [string, string][] = [
+    ...(owner ? [] : [['Owner', recording.ownerName] as [string, string]]),
     ['Source', recording.sourceLabel],
     ['Recorded', recording.recordedLabel],
-    ['Uploaded', recording.uploadedLabel],
-    ['Length', recording.lengthLabel],
-    ['Words', recording.words.toLocaleString('en-US')],
-    ['Phone', recording.phoneName ?? '—'],
+    ...(owner && recording.copiedLabel
+      ? [['Copied', recording.copiedLabel] as [string, string]]
+      : []),
+    ...(recording.transcribedLabel
+      ? [['Transcribed', recording.transcribedLabel] as [string, string]]
+      : []),
+    ...(owner && recording.uploadedLabel
+      ? [['Uploaded', recording.uploadedLabel] as [string, string]]
+      : []),
+    ...(owner && recording.phoneName ? [['Phone', recording.phoneName] as [string, string]] : []),
     ['Model', recording.engine],
-    ['Language', recording.language],
-    ['Audio', recording.audioLabel ?? 'Kept on the phone'],
+    ...(recording.speakers.foundLabel
+      ? [['Speakers', recording.speakers.foundLabel] as [string, string]]
+      : []),
+    ...(recording.speakers.engineLabel
+      ? [['Diarization', recording.speakers.engineLabel] as [string, string]]
+      : []),
+    ...(owner ? [['Audio', recording.audioLabel ?? 'Kept on the phone'] as [string, string]] : []),
   ];
   return (
     <section aria-label="Details" className="panel p-4">
-      <h2 className="text-xs font-bold tracking-wider text-ink-muted uppercase">Recording</h2>
+      <h2 className="text-xs font-bold tracking-widest text-ink-muted uppercase">Recording</h2>
       <dl className="mt-3 grid grid-cols-[96px_1fr] gap-x-3 gap-y-2 text-sm">
         {rows.map(([label, value]) => (
           <div key={label} className="contents">

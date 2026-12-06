@@ -1,6 +1,7 @@
 using Agoda.IoC.Core;
 using Microsoft.EntityFrameworkCore;
 using ScribeWorks.WebApi.Data;
+using ScribeWorks.WebApi.Features.Events;
 using ScribeWorks.WebApi.Infrastructure;
 using ScribeWorks.WebApi.Infrastructure.Identity;
 
@@ -15,14 +16,15 @@ public interface IRecordingDeletion
 }
 
 [RegisterPerRequest(For = typeof(IRecordingDeletion))]
-public class RecordingDeletion(AppDbContext db, ICurrentUser currentUser, TimeProvider clock) : IRecordingDeletion
+public class RecordingDeletion(AppDbContext db, ICurrentUser currentUser, TimeProvider clock, IRecordingEvents events) : IRecordingDeletion
 {
     public async Task DeleteAsync(Guid id)
     {
         var userId = currentUser.Id ?? throw new InvalidOperationException("A recording is always reached by a signed-in person.");
         var recording = await db.Recordings.SingleOrDefaultAsync(r => r.Id == id && r.UserId == userId && r.DeletedAt == null)
-            ?? throw new NotFoundException("Recording not found.");
+            ?? throw new NotFoundException("not_found");
         recording.DeletedAt = clock.GetUtcNow();
         await db.SaveChangesAsync();
+        await events.RaiseAsync(EventTypes.RECORDING_DELETED, recording.Id, recording.UserId, actorId: userId);
     }
 }

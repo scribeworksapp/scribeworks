@@ -61,7 +61,8 @@ public static class TestAppFactory
         });
 
     public static string NewDatabasePath() =>
-        Path.Combine(Path.GetTempPath(), $"scribe-works-tests-{Guid.NewGuid():N}.db");
+        // Each database gets its own folder, so files kept beside it (such as pending-events.jsonl) never reach another test.
+        Path.Combine(Directory.CreateTempSubdirectory("scribe-works-tests-").FullName, "scribe-works.db");
 
     public static string NewWebRoot(string dbPath)
     {
@@ -86,6 +87,10 @@ public static class TestAppFactory
         foreach (var suffix in new[] { "", "-shm", "-wal" })
         {
             File.Delete(dbPath + suffix);
+        }
+        if (Path.GetDirectoryName(dbPath) is { } folder && Directory.Exists(folder) && Path.GetFileName(folder).StartsWith("scribe-works-tests-"))
+        {
+            Directory.Delete(folder, recursive: true);
         }
     }
 }

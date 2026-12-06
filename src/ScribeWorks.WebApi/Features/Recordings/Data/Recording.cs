@@ -1,3 +1,5 @@
+using ScribeWorks.WebApi.Features.Speakers.Data;
+
 namespace ScribeWorks.WebApi.Features.Recordings.Data;
 
 // One recording from any source. Unique per user on (SourceKind, ExternalId), deleted or not. Soft delete only: DeletedAt.
@@ -44,5 +46,32 @@ public class Recording
 
     public DateTimeOffset UploadedAt { get; set; }
 
+    public DateTimeOffset? CopiedAt { get; set; }
+
+    public DateTimeOffset? TranscribedAt { get; set; }
+
+    // False keeps the recording out of every webhook, personal and server.
+    public bool SendToWebhooks { get; set; } = true;
+
     public DateTimeOffset? DeletedAt { get; set; }
+
+    public LinkScope LinkScope { get; set; } = LinkScope.People;
+
+    public SpeakersState SpeakersState { get; set; }
+
+    // 0-100 while a run is queued or running.
+    public int SpeakersProgress { get; set; }
+
+    // Words for a person, when the last run failed.
+    public string? SpeakersError { get; set; }
+
+    public DateTimeOffset? SpeakersFoundAt { get; set; }
+
+    public string? SpeakersEngine { get; set; }
+
+    // The count the person gave when they asked to identify again.
+    public int? SpeakersExpected { get; set; }
+
+    // What the queued run was asked to do with names and fixes already made.
+    public bool SpeakersKeepFixes { get; set; }
 }

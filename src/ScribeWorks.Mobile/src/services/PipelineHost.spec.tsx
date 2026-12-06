@@ -1,3 +1,5 @@
+import { createFakePendingNames } from '../core/speakers/fakePendingNames';
+import { createFakeSpeakersApi } from '../core/speakers/fakeSpeakersApi';
 import NetInfo from '@react-native-community/netinfo';
 import { render, waitFor } from '@testing-library/react-native';
 import { AppState, type AppStateStatus } from 'react-native';
@@ -8,6 +10,8 @@ import { createFakeSessionStore } from '../core/session/fakeSessionStore';
 import { createFakePowerPolicy } from '../core/transcribe/fakeTranscribe';
 import { createFakeDeviceSources } from '../core/sources/fakeDeviceSources';
 import { attachBackgroundCopy } from '../plaud/background/startBackgroundCopy';
+import { checkBluetoothAccess } from '../plaud/ble/bluetoothAccess';
+import { getPlaudDeviceStore } from './deviceSources';
 import { PipelineHost } from './PipelineHost';
 import { ServicesProvider } from './ServicesProvider';
 import { createPipeline, type HostedPipeline } from './pipeline';
@@ -16,11 +20,19 @@ jest.mock('../plaud/background/startBackgroundCopy', () => ({
   attachBackgroundCopy: jest.fn(() => jest.fn()),
 }));
 
+jest.mock('../plaud/ble/bluetoothAccess', () => ({
+  // Not allowed unless a test says so, so the other tests never start a real scan.
+  checkBluetoothAccess: jest.fn(async () => ({ granted: false, message: 'no' })),
+  onBluetoothGranted: jest.fn(() => jest.fn()),
+}));
+
 function setup() {
   const pipeline = Object.assign(createFakePipeline(), { setActive: jest.fn() });
   const repo = createMemoryRepo();
   const power = createFakePowerPolicy();
   const session = createFakeSessionStore();
+  const speakers = createFakeSpeakersApi();
+  const pendingNames = createFakePendingNames();
   let onAppState: (state: AppStateStatus) => void = () => undefined;
   jest.spyOn(AppState, 'addEventListener').mockImplementation((_type, handler) => {
     onAppState = handler;
@@ -36,11 +48,13 @@ function setup() {
     repo,
     power,
     session,
+    speakers,
+    pendingNames,
     appState: (state: AppStateStatus) => onAppState(state),
     network: () => onNetwork(),
     mount: () =>
       render(
-        <ServicesProvider overrides={{ pipeline, repo, power, session }}>
+        <ServicesProvider overrides={{ pipeline, repo, power, session, speakers, pendingNames }}>
           <PipelineHost />
         </ServicesProvider>,
       ),
@@ -87,6 +101,53 @@ describe('pipeline host', () => {
     expect(detach).toHaveBeenCalledTimes(1);
   });
 
+  it('nearby: watch starts with the app and stops on unmount', async () => {
+    const t = setup();
+    let signal: AbortSignal | undefined;
+    const watch = jest.fn((own: AbortSignal) => {
+      signal = own;
+      return new Promise<void>(() => undefined);
+    });
+    jest.spyOn(getPlaudDeviceStore(), 'watch').mockImplementation(watch);
+    jest.spyOn(getPlaudDeviceStore(), 'hasPaired').mockResolvedValue(true);
+    jest.mocked(checkBluetoothAccess).mockResolvedValueOnce({ granted: true });
+
+    const view = await t.mount();
+
+    await waitFor(() => expect(watch).toHaveBeenCalledTimes(1));
+    expect(signal?.aborted).toBe(false);
+    await view.unmount();
+    expect(signal?.aborted).toBe(true);
+  });
+
+  it('nearby: does not scan or check Bluetooth before a recorder is paired', async () => {
+    const t = setup();
+    const watch = jest.fn(async () => undefined);
+    jest.spyOn(getPlaudDeviceStore(), 'watch').mockImplementation(watch);
+    jest.spyOn(getPlaudDeviceStore(), 'hasPaired').mockResolvedValue(false);
+    jest.mocked(checkBluetoothAccess).mockClear();
+    jest.mocked(checkBluetoothAccess).mockResolvedValue({ granted: true });
+
+    await t.mount();
+    await new Promise((resolve) => setImmediate(resolve));
+
+    expect(checkBluetoothAccess).not.toHaveBeenCalled();
+    expect(watch).not.toHaveBeenCalled();
+    jest.mocked(checkBluetoothAccess).mockResolvedValue({ granted: false, message: 'no' });
+  });
+
+  it('nearby: does not scan while Bluetooth is not allowed', async () => {
+    const t = setup();
+    const watch = jest.fn(async () => undefined);
+    jest.spyOn(getPlaudDeviceStore(), 'watch').mockImplementation(watch);
+    jest.spyOn(getPlaudDeviceStore(), 'hasPaired').mockResolvedValue(true);
+
+    await t.mount();
+    await new Promise((resolve) => setImmediate(resolve));
+
+    expect(watch).not.toHaveBeenCalled();
+  });
+
   it('resumes on launch', async () => {
     const t = setup();
 
@@ -114,6 +175,33 @@ describe('pipeline host', () => {
     await expectKick();
     await t.session.clear();
     await expectKick();
+  });
+
+  it('a kick sends the names waiting to be sent', async () => {
+    const t = setup();
+    await t.pendingNames.add({ serverId: 's1', speakerId: 'speaker-3', name: 'Ines' });
+    await t.mount();
+
+    t.network();
+
+    await waitFor(() => expect(t.speakers.calls).toHaveLength(1));
+    expect(t.speakers.calls[0]).toEqual({ method: 'name', args: ['s1', 'speaker-3', 'Ines'] });
+    expect(await t.pendingNames.list()).toEqual([]);
+  });
+
+  it('a name that fails to send in an unexpected way does not break the kick', async () => {
+    const t = setup();
+    await t.pendingNames.add({ serverId: 's1', speakerId: 'speaker-3', name: 'Ines' });
+    t.speakers.name = async () => {
+      throw new TypeError('boom');
+    };
+    await t.mount();
+    const expected = t.pipeline.kicks + 1;
+
+    t.network();
+
+    await waitFor(() => expect(t.pipeline.kicks).toBe(expected));
+    expect(await t.pendingNames.list()).toHaveLength(1);
   });
 
   it('does not kick for a progress update on a row that stays in its stage', async () => {

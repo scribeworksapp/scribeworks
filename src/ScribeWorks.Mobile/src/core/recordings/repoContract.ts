@@ -42,6 +42,20 @@ export function describeRecordingsRepoContract(
       expect(recording).toMatchObject({ stage: 'queued', progress: 0, audioUploaded: false });
     });
 
+    it('repo contract: sendToWebhooks defaults to true and survives an update', async () => {
+      const { recording } = await repo.add(input());
+      expect(recording.sendToWebhooks).toBe(true);
+
+      const off = await repo.update(recording.id, { sendToWebhooks: false });
+      expect(off.sendToWebhooks).toBe(false);
+      expect((await repo.get(recording.id))?.sendToWebhooks).toBe(false);
+      expect((await repo.update(recording.id, { progress: 0.3 })).sendToWebhooks).toBe(false);
+
+      const on = await repo.update(recording.id, { sendToWebhooks: true });
+      expect(on.sendToWebhooks).toBe(true);
+      expect((await repo.list())[0].sendToWebhooks).toBe(true);
+    });
+
     it('list is newest recordedAt first and filters by source', async () => {
       await repo.add(input({ externalId: 'a', recordedAt: '2026-12-01T08:00:00+07:00' }));
       await repo.add(input({ externalId: 'b', recordedAt: '2026-12-03T08:00:00+07:00' }));
@@ -68,6 +82,18 @@ export function describeRecordingsRepoContract(
       expect(await repo.list()).toEqual([]);
     });
 
+    it('hasExternalId is true for a stored row, also a soft-deleted one', async () => {
+      expect(await repo.hasExternalId('plaud', 'ext-1')).toBe(false);
+      const { recording } = await repo.add(input());
+      expect(await repo.hasExternalId('plaud', 'ext-1')).toBe(true);
+      expect(await repo.hasExternalId('file', 'ext-1')).toBe(false);
+
+      await repo.softDelete(recording.id);
+
+      expect(await repo.list()).toEqual([]);
+      expect(await repo.hasExternalId('plaud', 'ext-1')).toBe(true);
+    });
+
     it('appendSegments keeps order and clearSegments empties', async () => {
       const { recording } = await repo.add(input());
       await repo.appendSegments(recording.id, [{ startMs: 0, endMs: 1000, text: 'one' }]);
@@ -91,6 +117,19 @@ export function describeRecordingsRepoContract(
 
       expect(updated).toMatchObject({ stage: 'transcribing', progress: 0.5, id: recording.id });
       expect(await repo.get(recording.id)).toEqual(updated);
+    });
+
+    it('uploadAudioOnce is false by default, then set and cleared by update', async () => {
+      const { recording } = await repo.add(input());
+      expect(recording.uploadAudioOnce ?? false).toBe(false);
+
+      const set = await repo.update(recording.id, { uploadAudioOnce: true });
+      expect(set.uploadAudioOnce).toBe(true);
+      expect((await repo.get(recording.id))?.uploadAudioOnce).toBe(true);
+
+      const cleared = await repo.update(recording.id, { uploadAudioOnce: false });
+      expect(cleared.uploadAudioOnce ?? false).toBe(false);
+      expect((await repo.get(recording.id))?.uploadAudioOnce ?? false).toBe(false);
     });
 
     it('rename accepts 1 to 200 characters and rejects the rest', async () => {

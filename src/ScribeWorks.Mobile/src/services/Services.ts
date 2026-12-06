@@ -1,20 +1,27 @@
+import type { LiveConnection, LiveConnectionOptions } from '@scribeworks/core';
 import type { AudioDecoder } from '../core/audio/AudioDecoder';
 import type { NearbyDevicesStore } from '../core/devices/NearbyDevicesStore';
 import type { Pipeline, Stage } from '../core/pipeline/Pipeline';
 import type { RecordingsRepo } from '../core/recordings/RecordingsRepo';
 import type { SessionStore } from '../core/session/SessionStore';
 import type { DeviceDiscovery, DeviceSourcesRegistry } from '../core/sources/DeviceSource';
+import type { PendingNames } from '../core/speakers/PendingNames';
+import type { SpeakersApi } from '../core/speakers/SpeakersApi';
 import type { SourcesRegistry } from '../core/sources/types';
 import type { ModelStore } from '../core/transcribe/ModelStore';
 import type { PowerPolicy } from '../core/transcribe/PowerPolicy';
 import type { Transcriber } from '../core/transcribe/Transcriber';
 import type { RecordingsApi } from '../core/upload/RecordingsApi';
 import type { UploadSettings } from '../core/upload/UploadSettings';
+import type { WebhooksApi } from '../core/webhooks/WebhooksApi';
 
 // Everything a screen or the pipeline reaches through useServices().
 export interface Services {
   repo: RecordingsRepo;
   api: RecordingsApi;
+  speakers: SpeakersApi;
+  pendingNames: PendingNames;
+  webhooks: WebhooksApi;
   session: SessionStore;
   transcriber: Transcriber;
   decoder: AudioDecoder;
@@ -28,4 +35,6 @@ export interface Services {
   pipeline: Pipeline;
   transcribeStage: Stage;
   uploadStage: Stage;
+  // Opens a connection to the server's live hub (contract L4); specs pass createFakeLiveConnection.
+  live: (options: LiveConnectionOptions) => LiveConnection;
 }

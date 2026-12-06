@@ -1,4 +1,6 @@
-import type { SourceCount } from '../../api/recordingsTypes';
+import type { OwnerFilter, RecordingsPage, SourceCount } from '../../api/recordingsTypes';
+import { SearchIcon } from '../../components/icons';
+import { RecordingSourceIcon } from './RecordingSourceIcon';
 
 type Props = {
   search: string;
@@ -6,34 +8,85 @@ type Props = {
   sources: SourceCount[];
   source: string;
   onSource: (kind: string) => void;
+  owner: OwnerFilter;
+  counts: RecordingsPage['counts'];
+  onOwner: (owner: OwnerFilter) => void;
+  owners: string[];
+  ownerName: string;
+  onOwnerName: (name: string) => void;
 };
 
 function chipClass(active: boolean): string {
-  return `rounded-panel px-3 py-1 text-meta font-medium ${
+  return `inline-flex items-center gap-1.5 whitespace-nowrap border-r border-edge px-[11px] py-1.5 text-[12.5px] font-semibold last:border-r-0 ${
     active ? 'bg-ink text-ground' : 'text-ink-muted hover:text-ink'
   }`;
 }
 
-export function RecordingsToolbar({ search, onSearch, sources, source, onSource }: Props) {
+export function RecordingsToolbar({
+  search,
+  onSearch,
+  sources,
+  source,
+  onSource,
+  owner,
+  counts,
+  onOwner,
+  owners,
+  ownerName,
+  onOwnerName,
+}: Props) {
   const all = sources.reduce((sum, s) => sum + s.count, 0);
   return (
-    <div className="flex flex-wrap items-center gap-3">
-      <input
-        type="search"
-        className="field w-72"
-        placeholder="Search titles"
-        aria-label="Search titles"
-        value={search}
-        onChange={(e) => onSearch(e.target.value)}
-      />
-      <div role="group" aria-label="Source" className="panel flex gap-1 p-0.5">
+    <div className="flex flex-wrap items-center gap-[10px]">
+      <label className="relative block w-[300px]">
+        <SearchIcon
+          size={15}
+          className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-ink-faint"
+        />
+        <input
+          type="search"
+          className="field w-full rounded-[9px] pl-[34px]"
+          placeholder="Search titles"
+          aria-label="Search titles"
+          value={search}
+          onChange={(e) => onSearch(e.target.value)}
+        />
+      </label>
+      <div
+        role="group"
+        aria-label="Owner"
+        className="inline-flex overflow-hidden rounded-[9px] border border-edge-strong bg-panel"
+      >
+        {(
+          [
+            ['mine', 'Mine', counts.mine],
+            ['others', 'Shared with me', counts.sharedWithMe],
+            ['all', 'All', counts.all],
+          ] as const
+        ).map(([value, label, count]) => (
+          <button
+            key={value}
+            type="button"
+            aria-pressed={owner === value}
+            className={chipClass(owner === value)}
+            onClick={() => onOwner(value)}
+          >
+            {label} <span className="font-mono font-medium opacity-65">{count}</span>
+          </button>
+        ))}
+      </div>
+      <div
+        role="group"
+        aria-label="Source"
+        className="inline-flex overflow-hidden rounded-[9px] border border-edge-strong bg-panel"
+      >
         <button
           type="button"
           aria-pressed={source === ''}
           className={chipClass(source === '')}
           onClick={() => onSource('')}
         >
-          All <span className="font-mono">{all}</span>
+          All <span className="font-mono font-medium opacity-65">{all}</span>
         </button>
         {sources.map((s) => (
           <button
@@ -43,10 +96,28 @@ export function RecordingsToolbar({ search, onSearch, sources, source, onSource 
             className={chipClass(source === s.kind)}
             onClick={() => onSource(s.kind)}
           >
-            {s.label} <span className="font-mono">{s.count}</span>
+            <RecordingSourceIcon kind={s.kind} size={14} />
+            {s.label} <span className="font-mono font-medium opacity-65">{s.count}</span>
           </button>
         ))}
       </div>
+      {owner !== 'mine' && (
+        <label className="ml-auto flex items-center gap-1.5 text-meta text-ink-faint">
+          Owner:
+          <select
+            className="field rounded-[9px]"
+            value={ownerName}
+            onChange={(e) => onOwnerName(e.target.value)}
+          >
+            <option value="">anyone</option>
+            {owners.map((name) => (
+              <option key={name} value={name}>
+                {name}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
     </div>
   );
 }

@@ -1,17 +1,22 @@
 import { useEffect } from 'react';
 import { Outlet, useNavigate, useRoutes, type RouteObject } from 'react-router-dom';
 import { setOnUnauthorized } from './api/client';
+import { DeliveryPage } from './pages/DeliveryPage';
 import { DeviceSignInPage } from './pages/DeviceSignInPage';
+import { InvitePage } from './pages/InvitePage';
 import { PendingPage } from './pages/PendingPage';
 import { RecordingPage } from './pages/RecordingPage';
 import { RecordingsPage } from './pages/RecordingsPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { SignInPage } from './pages/SignInPage';
+import { VerifySignaturePage } from './pages/VerifySignaturePage';
+import { WebhookPage } from './pages/WebhookPage';
 import { RequireSignIn } from './SignInGate';
 import { Shell } from './Shell';
 
 const routes: RouteObject[] = [
   { path: '/sign-in', element: <SignInPage /> },
+  { path: '/invite/:token', element: <InvitePage /> },
   { path: '/pending', element: <PendingPage /> },
   {
     element: (
@@ -30,7 +35,12 @@ const routes: RouteObject[] = [
     children: [
       { index: true, element: <RecordingsPage /> },
       { path: '/recordings/:id', element: <RecordingPage /> },
-      { path: '/settings', element: <SettingsPage /> },
+      { path: '/settings/:section?', element: <SettingsPage /> },
+      { path: '/settings/webhooks/new', element: <WebhookPage /> },
+      { path: '/settings/webhooks/verify', element: <VerifySignaturePage /> },
+      { path: '/settings/webhooks/:id', element: <WebhookPage /> },
+      { path: '/settings/webhooks/:id/deliveries', element: <WebhookPage /> },
+      { path: '/settings/webhooks/:id/deliveries/:deliveryId', element: <DeliveryPage /> },
     ],
   },
 ];

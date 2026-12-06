@@ -2,7 +2,10 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react-nativ
 import { Alert } from 'react-native';
 import { createFakeNearbyDevicesStore } from '../../core/devices/fakeNearbyDevicesStore';
 import type { DiscoveredDevice } from '../../core/sources/DeviceSource';
-import { createFakeDeviceSources } from '../../core/sources/fakeDeviceSources';
+import {
+  createFakeDeviceSource,
+  createFakeDeviceSources,
+} from '../../core/sources/fakeDeviceSources';
 import { ServicesProvider } from '../../services/ServicesProvider';
 import { PlaudDeviceScreen } from './PlaudDeviceScreen';
 
@@ -54,7 +57,7 @@ describe('device', () => {
 
     expect(screen.getByLabelText('Delete from device after copy').props.value).toBe(false);
     expect(source.settings().deleteAfterCopy).toBe(false);
-    expect(screen.getByText('Battery 64%')).toBeOnTheScreen();
+    expect(screen.getByText('64%')).toBeOnTheScreen();
   });
 
   it('background copy switch saves', async () => {
@@ -71,6 +74,8 @@ describe('device', () => {
     const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
     const { deviceSources } = await setup();
 
+    expect(screen.queryByText('Forget')).toBeNull();
+    await fireEvent.press(screen.getByLabelText('More'));
     await fireEvent.press(screen.getByText('Forget'));
     expect(deviceSources.get(notePro.id)).toBeDefined();
     const buttons = alert.mock.calls[0][2] ?? [];
@@ -78,5 +83,39 @@ describe('device', () => {
 
     await waitFor(() => expect(deviceSources.get(notePro.id)).toBeUndefined());
     await waitFor(() => expect(mockBack).toHaveBeenCalled());
+  });
+
+  it('shows durations zero-padded and a check on copied rows', async () => {
+    const source = createFakeDeviceSource(
+      notePro,
+      [
+        {
+          externalId: 'a',
+          recordedAt: '2026-12-04T16:40:00+07:00',
+          durationMs: 411_000,
+          sizeBytes: 3_100_000,
+          copied: false,
+        },
+        {
+          externalId: 'b',
+          recordedAt: '2026-12-04T14:00:00+07:00',
+          durationMs: 3_523_000,
+          sizeBytes: 9_000_000,
+          copied: true,
+        },
+      ],
+      {},
+    );
+    await source.unlock({ email: 'joel@example.com', password: 'x' });
+    const deviceSources = { ...createFakeDeviceSources(), get: () => source };
+    await render(
+      <ServicesProvider overrides={{ deviceSources }}>
+        <PlaudDeviceScreen />
+      </ServicesProvider>,
+    );
+
+    expect(await screen.findByText('06:51 · 3.1 MB')).toBeOnTheScreen();
+    expect(screen.getByText('58:43')).toBeOnTheScreen();
+    expect(screen.getByTestId('copied-pill')).toBeOnTheScreen();
   });
 });

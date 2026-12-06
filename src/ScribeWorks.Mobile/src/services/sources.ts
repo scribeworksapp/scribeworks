@@ -4,19 +4,19 @@ const sources: RecordingSource[] = [
   {
     kind: 'mic',
     name: 'Phone microphone',
-    description: 'Record with this phone',
+    description: 'Built in · record from the Recordings tab',
     route: '/record',
   },
   {
     kind: 'file',
-    name: 'Audio file',
-    description: 'Import an audio file, or share one to ScribeWorks from any app',
+    name: 'Files and Share',
+    description: 'Import, or “Share to ScribeWorks” from any app',
     route: '/shared',
   },
   {
     kind: 'plaud',
     name: 'Plaud recorder',
-    description: 'Copies over Bluetooth, no Plaud cloud',
+    description: 'Note, Note Pro · copies over Bluetooth, no Plaud cloud',
     route: '/plaud/connect',
   },
 ];

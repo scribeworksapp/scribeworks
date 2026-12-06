@@ -1,0 +1,28 @@
+{
+  "type": "transcript.ready",
+  "id": "evt_01JEXK4T9W8K3N2QF",
+  "occurred_at": "2026-12-04T10:53:09Z",
+  "webhook": {
+    "id": "wh_7Hc2Lq",
+    "scope": "user"
+  },
+  "recording": {
+    "id": "0193c7a1-5d3e-7b21-9c44-6a1e0f2b8d10",
+    "title": "Weekly team sync",
+    "recorded_at": "2026-12-04T10:00:00Z",
+    "duration_s": 2832,
+    "source": "Phone mic",
+    "owner": {
+      "id": "0193c79e-2a11-7c05-8f31-4b7d9e6a1c22",
+      "name": "Priya Raman"
+    },
+    "url": "https://scribe.example.com/recordings/0193c7a1-5d3e-7b21-9c44-6a1e0f2b8d10"
+  },
+  "transcript": {
+    "id": "0193c7a1-8e02-7a4f-b6d3-1f5c7e9a2b44",
+    "language": "en",
+    "words": 6804,
+    "format": "text",
+    "text": "Okay, let's start with the roadmap for the new year.\nFirst item is the mobile release, which is on track for next week.\n…"
+  }
+}

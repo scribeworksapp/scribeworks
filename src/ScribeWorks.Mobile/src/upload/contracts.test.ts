@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { LocalRecording, Segment } from '../core/recordings/types';
-import type { Me } from '../core/upload/RecordingsApi';
+import type { Me, ServerRecordingPage, SharedRecordingsPage } from '../core/upload/RecordingsApi';
+import { createFakeRecordingsApi } from '../core/upload/fakeUpload';
 import { buildCreateRequest } from './createRequest';
 import { golden, shapeDiff } from './goldenShape';
 
@@ -21,6 +22,7 @@ const recording: LocalRecording = {
   audioUploaded: false,
   language: 'en',
   engine: 'whisper-small',
+  sendToWebhooks: true,
   createdAt: '2026-12-05T00:00:00Z',
 };
 
@@ -29,6 +31,17 @@ describe('contracts: C1 and C3 types', () => {
     const request = buildCreateRequest(recording, segments, 'Pixel 9');
     expect(shapeDiff(request, golden('recordings/create-request.json'))).toEqual([]);
     expect(request).toEqual(golden('recordings/create-request.json'));
+  });
+
+  it('buildCreateRequest: sends sendToWebhooks', () => {
+    const on = buildCreateRequest(recording, segments, 'Pixel 9');
+    const off = buildCreateRequest({ ...recording, sendToWebhooks: false }, segments, 'Pixel 9');
+
+    expect(on.sendToWebhooks).toBe(true);
+    expect(off.sendToWebhooks).toBe(false);
+    expect('audioFollows' in on).toBe(false);
+    expect(shapeDiff(on, golden('recordings/create-request.json'))).toEqual([]);
+    expect(on).toEqual(golden('recordings/create-request.json'));
   });
 
   it('the create response golden parses to an id', () => {
@@ -55,5 +68,39 @@ describe('contracts: C1 and C3 types', () => {
     };
     expect(shapeDiff(approved, golden('identity/me.json'))).toEqual([]);
     expect(shapeDiff(signedOut, golden('identity/me-signed-out.json'))).toEqual([]);
+  });
+});
+
+describe('contracts: C4 types', () => {
+  it('the recordings page golden parses into the shared list type', () => {
+    const page = golden('recordings/recordings-page.json') as SharedRecordingsPage;
+
+    expect(page.rows.map((r) => r.access)).toEqual(['view', 'owner', 'owner']);
+    expect(page.counts.sharedWithMe).toBe(1);
+    expect(page.owner).toBe('all');
+  });
+
+  it('the viewer page golden parses into the recording page type', () => {
+    const page = golden('recordings/recording-page-viewer.json') as ServerRecordingPage;
+
+    expect(page.access).toBe('viewer');
+    expect(page.uploadedLabel).toBeNull();
+    expect(page.phoneName).toBeNull();
+    expect(page.canDownloadAudio).toBe(false);
+    expect(typeof page.segments[0].timeLabel).toBe('string');
+  });
+
+  it('the fake shared list and page keep the golden key sets', async () => {
+    const api = createFakeRecordingsApi();
+
+    expect(shapeDiff(await api.listShared(), golden('recordings/recordings-page.json'))).toEqual(
+      [],
+    );
+    expect(
+      shapeDiff(
+        await api.getRecording('shared-1'),
+        golden('recordings/recording-page-viewer.json'),
+      ),
+    ).toEqual([]);
   });
 });

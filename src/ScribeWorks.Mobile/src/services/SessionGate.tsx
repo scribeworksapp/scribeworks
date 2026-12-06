@@ -1,26 +1,50 @@
+import { usePathname, useRouter } from 'expo-router';
 import { useEffect, useSyncExternalStore, type ReactNode } from 'react';
 import { AppState, StyleSheet, Text, View } from 'react-native';
 import { SignInScreen } from '../screens/signIn/SignInScreen';
-import { refreshMeOnForeground } from '../session/refreshMe';
+import { liveConnector, startLive } from '../live/startLive';
+import { onServerSignedOut, refreshMe, refreshMeOnForeground } from '../session/refreshMe';
 import { useTheme } from '../theme';
 import { useServices } from './ServicesProvider';
+
+// C7: where a phone the server signed out lands, and the notice SignInScreen turns into words (S13).
+export const signedOutHref = '/sign-in?notice=signed_out';
 
 export const gateTestIds = { waiting: 'gate-waiting-for-approval' } as const;
 
 // With no session, sign-in; with one, the app, and a banner over it while the admin hasn't approved the person (S8). While
 // signed in, `me` is refreshed on launch and each foreground, so an approval arrives and a session the server ended signs out.
+// When the server says the session is over (signedIn: false), the phone goes to sign-in with notice=signed_out (S13). Only
+// the session is cleared; the upload queue stays, and uploads resume on the next sign-in. Signing out on the phone clears
+// the session without the notice.
+// In the foreground a live connection brings both at once: accountChanged, each move into live and a refused connection
+// re-read `me`.
 export function SessionGate({ children }: { children: ReactNode }) {
-  const { session, api } = useServices();
+  const { session, api, live } = useServices();
   const { colors } = useTheme();
   const current = useSyncExternalStore(session.subscribe, session.get);
   const signedIn = current !== null;
+  const router = useRouter();
+  const pathname = usePathname();
+
+  // Any caller of refreshMe (this gate, the home list, a shared recording) that finds the session ended lands here.
+  useEffect(() => onServerSignedOut(() => router.replace(signedOutHref)), [router]);
 
   useEffect(() => {
     if (!signedIn) return;
-    return refreshMeOnForeground(session, () => api.me(), AppState);
-  }, [signedIn, session, api]);
+    const fetchMe = () => api.me();
+    const refresh = () => void refreshMe(session, fetchMe);
+    const stopRefresh = refreshMeOnForeground(session, fetchMe, AppState);
+    const stopLive = startLive(session, AppState, liveConnector(session, live), refresh, refresh);
+    return () => {
+      stopRefresh();
+      stopLive();
+    };
+  }, [signedIn, session, api, live]);
 
-  if (!current) return <SignInScreen />;
+  // Signed out: sign-in. At /sign-in itself the navigator stays mounted, so a server sign-out that navigated there (S13) keeps
+  // its route and its notice param.
+  if (!current) return pathname === '/sign-in' ? <>{children}</> : <SignInScreen />;
   if (current.me.state !== 'pending') return <>{children}</>;
   return (
     <View style={styles.fill}>

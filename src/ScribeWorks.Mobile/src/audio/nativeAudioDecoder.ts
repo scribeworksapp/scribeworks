@@ -13,6 +13,10 @@ function toSamples(base64: string): Float32Array {
   return new Float32Array(bytes.buffer, 0, Math.floor(bytes.length / 4));
 }
 
+// Android DecodeSession.kt throws UnsupportedAudioException("No audio track in $uri"); matching its prefix here avoids a
+// native change. iOS throws UnsupportedAudioException() with no reason, so it keeps the generic message.
+export const NO_AUDIO_TRACK_PREFIX = 'No audio track';
+
 function isUnsupported(error: unknown): boolean {
   return (
     typeof error === 'object' &&
@@ -29,7 +33,13 @@ export function createNativeAudioDecoder(native: AudioDecodeNative): AudioDecode
       try {
         id = await native.open(uri, fromMs);
       } catch (error) {
-        if (isUnsupported(error)) throw new UnsupportedAudioError();
+        if (isUnsupported(error)) {
+          const message = (error as { message?: unknown }).message;
+          if (typeof message === 'string' && message.startsWith(NO_AUDIO_TRACK_PREFIX)) {
+            throw new UnsupportedAudioError('This file has no sound to transcribe.');
+          }
+          throw new UnsupportedAudioError();
+        }
         throw error;
       }
       try {

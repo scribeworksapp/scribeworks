@@ -1,18 +1,35 @@
+using ScribeWorks.WebApi.Features.Speakers.Contracts;
+using ScribeWorks.WebApi.Features.Webhooks.Contracts;
+
 namespace ScribeWorks.WebApi.Features.Recordings.Contracts;
 
-/// <summary>GET /api/recordings/{id} (C2); also the PATCH response.</summary>
+/// <summary>
+/// GET /api/recordings/{id} (C2, C4); also the PATCH response. Access is "owner" or "viewer". SharingLabel is the owner's,
+/// SharedLabel the viewer's; CanDownloadAudio is the owner's only (D7); PhoneName and UploadedLabel are null for a viewer.
+/// Webhooks is the webhooks box (H5), the owner's only: null for a viewer, who must not see the owner's webhooks.
+/// </summary>
 public record RecordingPageView(
     Guid Id,
     string Title,
     string SourceKind,
     string SourceLabel,
     string RecordedLabel,
-    string UploadedLabel,
+    string? UploadedLabel,
+    string? CopiedLabel,
+    string? TranscribedLabel,
     string LengthLabel,
+    long DurationMs,
     int Words,
     string? PhoneName,
     string? Engine,
     string? Language,
     string? AudioUrl,
     string? AudioLabel,
-    IReadOnlyList<SegmentView> Segments);
+    IReadOnlyList<SegmentView> Segments,
+    SpeakersView Speakers,
+    string Access,
+    string OwnerName,
+    string? SharingLabel,
+    string? SharedLabel,
+    bool CanDownloadAudio,
+    RecordingWebhooksView? Webhooks);

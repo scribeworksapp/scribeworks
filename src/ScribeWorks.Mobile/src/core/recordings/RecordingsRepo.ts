@@ -21,6 +21,8 @@ export type RecordingPatch = Partial<
 export interface RecordingsRepo {
   // Idempotent on sourceKind + externalId, deleted rows included (a deleted recording stays deleted).
   add(input: NewRecording): Promise<{ recording: LocalRecording; created: boolean }>;
+  // True when a row exists for the pair, soft-deleted rows included: what add would not create.
+  hasExternalId(sourceKind: SourceKind, externalId: string): Promise<boolean>;
   // Newest recordedAt first, without deleted rows.
   list(filter?: { sourceKind?: SourceKind }): Promise<LocalRecording[]>;
   // Deleted rows included, so a stage can still see what it holds.

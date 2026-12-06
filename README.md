@@ -1,16 +1,16 @@
 # ScribeWorks
 
-ScribeWorks. Open source under the MIT licence; deploy it on your own infrastructure.
+ScribeWorks is open source under the MIT licence, so you can deploy it on your own infrastructure.
 
 ## Stack
 
-ASP.NET Core (.NET 10), React SPA (Vite + TypeScript + Tailwind in `src/ScribeWorks.Client`). One container, published to GHCR on every push to `main`. A phone app (Expo) in `src/ScribeWorks.Mobile`, built on EAS ([docs/mobile-release.md](docs/mobile-release.md)).
+The server is ASP.NET Core (.NET 10) with a React SPA (Vite, TypeScript and Tailwind in `src/ScribeWorks.Client`). Both ship in one container, which every push to `main` publishes to GHCR. The phone app is Expo, in `src/ScribeWorks.Mobile`, and EAS builds it ([docs/mobile-release.md](docs/mobile-release.md)).
 
-Data lives in SQLite through EF Core; migrations are committed and applied on startup.
+Data lives in SQLite through EF Core. Migrations are committed, and the server applies them on startup.
 
 ## Run locally
 
-Two processes side by side; the Vite dev server proxies `/api` to Kestrel, so the browser only ever talks to the Vite origin (no CORS setup):
+Run two processes side by side. The Vite dev server proxies `/api` and `/hubs` to Kestrel, so the browser only talks to the Vite origin and you don't need to set up CORS.
 
 ```bash
 dotnet run --project src/ScribeWorks.WebApi   # Kestrel on :5029, settings from appsettings.Development.json
@@ -26,7 +26,11 @@ dotnet test src/ScribeWorks.slnx                 # backend integration tests
 cd src/ScribeWorks.Client && pnpm test           # frontend unit tests (also: lint, format:check, build)
 ```
 
-`pnpm run build` compiles the SPA straight into `src/ScribeWorks.WebApi/wwwroot` (gitignored), which the API serves in production — same wiring as the Docker image.
+The multi-instance live-updates tests need a Redis and are skipped without one. To run them, start one with `docker run -d --rm -p 6379:6379 redis:7` and set `SCRIBEWORKS_TEST_REDIS_URL=localhost:6379`.
+
+The speaker engine's tests need `ffmpeg` on the PATH and the speaker models. Fetch the models with `src/tools/fetch-speaker-models.sh ./models` and set `SCRIBEWORKS_MODELS_PATH` to that folder. Without them those tests show as Ignored, with the reason; set `SCRIBEWORKS_REQUIRE_ENGINE=1` (CI does) to make a missing one a failure.
+
+`pnpm run build` compiles the SPA straight into `src/ScribeWorks.WebApi/wwwroot` (gitignored), and the API serves it from there in production. The Docker image is wired the same way.
 
 ## Configuration
 
@@ -34,8 +38,11 @@ cd src/ScribeWorks.Client && pnpm test           # frontend unit tests (also: li
 |---|---|
 | `SCRIBEWORKS_ADMIN_EMAIL` | The first admin: this email becomes an approved admin when it first signs in, only while no admin exists. Everyone else who signs in waits for an admin to approve them. Unset means nobody is admin |
 | `SCRIBEWORKS_GOOGLE_CLIENT_ID`, `SCRIBEWORKS_GOOGLE_CLIENT_SECRET` | Google OAuth client for sign-in (redirect URI `<server>/api/auth/google/callback`). Unset means the sign-in page says Google sign-in isn't configured and nobody can sign in |
+| `SCRIBEWORKS_MODELS_PATH` | Folder with the two speaker models (`segmentation.onnx`, `embedding.onnx`), default `/app/models`, where the Docker image already has them. From source, fetch them with `src/tools/fetch-speaker-models.sh <folder>`. Finding speakers also needs `ffmpeg` on the PATH (in the image already). Processing a recording loads both models into memory, so give the container headroom (the amount has not been measured yet) |
 | `SCRIBEWORKS_DB_PATH` | SQLite file, default `/data/scribe-works.db` |
-| `SCRIBEWORKS_SEQ_URL`, `SCRIBEWORKS_SEQ_API_KEY` | Also log to Seq when set; console only otherwise |
+| `SCRIBEWORKS_SEQ_URL`, `SCRIBEWORKS_SEQ_API_KEY` | When set, logs go to Seq as well as the console |
+| `SCRIBEWORKS_PUBLIC_URL` | The address people and phones reach the server at, such as `https://scribe.example.com`. Open the web app at exactly this origin: live updates refuse (403) a browser on any other, so set it behind a TLS proxy or when people use another host name ([docs/live-updates.md](docs/live-updates.md)) |
+| `SCRIBEWORKS_REDIS_URL` | Redis for the event queue and the live-updates backplane, when more than one instance runs. Unset is in-memory, one instance only. With it set, the event queue and webhook retries live in Redis too; see [docs/webhooks.md](docs/webhooks.md) |
 
 `GET /health` is anonymous and reports the commit the image was built from.
 
@@ -45,7 +52,7 @@ cd src/ScribeWorks.Client && pnpm test           # frontend unit tests (also: li
 cd src/ScribeWorks.Client && pnpm run test-ct   # functional assertions; screenshots may false-fail locally
 ```
 
-Screenshot assertions (`toHaveScreenshot()`) will likely fail on your machine even on unchanged code: the fonts installed there don't match the container the baselines were generated in. To update a baseline after changing a component, regenerate it inside the image CI uses:
+Screenshot assertions (`toHaveScreenshot()`) will likely fail on your machine even when the code hasn't changed, because your fonts don't match the ones in the container that generated the baselines. To update a baseline after you change a component, regenerate it inside the image CI uses:
 
 ```bash
 cd src
@@ -55,5 +62,8 @@ docker run --rm -v "$PWD":/work -w /work mcr.microsoft.com/playwright:v1.62.0-re
 
 ## Deploy
 
-`docker-publish.yml` pushes `ghcr.io/<owner>/<repo>:latest` and `:<sha>` on every push to `main`. `src/docker-compose.yml` is the shape to run it in.
-The database sits on a named volume at `/data`, never a bind mount onto a NAS path.
+`docker-publish.yml` pushes `ghcr.io/<owner>/<repo>:latest` and `:<sha>` on every push to `main`. `src/docker-compose.yml` shows how to run it.
+Keep the database on a named volume at `/data`, never on a bind mount to a NAS path.
+Behind a reverse proxy, live updates need WebSocket upgrades, unbuffered `/hubs` responses and the right `SCRIBEWORKS_PUBLIC_URL`; [docs/live-updates.md](docs/live-updates.md) covers the setup.
+
+Webhooks (personal and server, signed deliveries, retries, the delivery log) are covered in [docs/webhooks.md](docs/webhooks.md).

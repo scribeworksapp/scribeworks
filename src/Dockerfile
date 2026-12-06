@@ -5,11 +5,15 @@ FROM node:22-alpine AS frontend
 # pnpm at the version the workspace root's package.json (packageManager) pins, through Node's own corepack.
 RUN corepack enable
 WORKDIR /source
-# The pnpm workspace root (one lockfile for every package in src/) and the SPA's manifest. The install takes only the
-# SPA and the workspace packages it depends on, so another package in the workspace (the app) needs nothing copied here.
+# The pnpm workspace root (one lockfile for every package in src/), the SPA's manifest and the manifest of the shared
+# client package it depends on (@scribeworks/core). The install takes only the SPA and the workspace packages it depends
+# on, so another package in the workspace (the app) needs nothing copied here.
 COPY package.json pnpm-workspace.yaml pnpm-lock.yaml ./
 COPY ScribeWorks.Client/package.json ScribeWorks.Client/
+COPY ScribeWorks.Core.Client/package.json ScribeWorks.Core.Client/
 RUN pnpm install --frozen-lockfile --filter scribe-works-client...
+# @scribeworks/core ships TypeScript source with no build step: the SPA's build compiles it.
+COPY ScribeWorks.Core.Client/ ScribeWorks.Core.Client/
 COPY ScribeWorks.Client/ ScribeWorks.Client/
 RUN pnpm --dir ScribeWorks.Client run build
 
@@ -26,14 +30,26 @@ COPY --from=frontend /source/ScribeWorks.WebApi/wwwroot/ ./ScribeWorks.WebApi/ww
 # context, and CI already builds every project with them on and warnings as errors.
 RUN dotnet publish ScribeWorks.WebApi -c Release -o /app -p:SourceRevisionId=$SOURCE_COMMIT -p:RunAnalyzers=false
 
-FROM mcr.microsoft.com/dotnet/aspnet:10.0
-# curl: the HEALTHCHECK below calls GET /health with it.
+# Stage 3: the two models that find speakers, checked against the checksums pinned beside the script. Its own stage so the
+# download is cached until the script or the checksums change, and curl and bzip2 stay out of the final image.
+FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS models
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends curl \
+    && apt-get install -y --no-install-recommends curl ca-certificates bzip2 \
+    && rm -rf /var/lib/apt/lists/*
+COPY tools/ /tools/
+RUN /tools/fetch-speaker-models.sh /models
+
+FROM mcr.microsoft.com/dotnet/aspnet:10.0
+# curl: the HEALTHCHECK below calls GET /health with it. ffmpeg: decodes uploaded audio to 16 kHz mono for the speaker finder.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends curl ffmpeg \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
 COPY --from=build /app .
+# Read by the server through SCRIBEWORKS_MODELS_PATH (default /app/models).
+COPY --from=models /models /app/models
+ENV SCRIBEWORKS_MODELS_PATH=/app/models
 
 # SQLite lives here (SCRIBEWORKS_DB_PATH defaults to /data/scribe-works.db). The compose
 # file mounts a named volume on the WSL2 ext4 disk; never bind-mount this onto a

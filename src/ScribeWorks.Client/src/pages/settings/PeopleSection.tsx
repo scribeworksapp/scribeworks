@@ -1,114 +1,223 @@
-import { useEffect, useState } from 'react';
-import { approvePerson, listPeople, rejectPerson } from '../../api/people';
-import type { PersonRow } from '../../api/peopleTypes';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { approvePerson, listPeople, rejectPerson, setPersonRole } from '../../api/people';
+import type { People, PersonRole } from '../../api/peopleTypes';
+import { SearchIcon } from '../../components/icons';
+import { useLiveEvent, useReReadOnLive } from '../../realtime/hooks';
 import { useMe } from '../../SignInGate';
+import { InviteRowActions } from './people/InviteRowActions';
+import { InviteDialog } from './people/InviteDialog';
+import { PersonRowActions } from './people/PersonRowActions';
+import {
+  FILTERS,
+  friendlyError,
+  tableRows,
+  visibleRows,
+  type PeopleFilter,
+} from './people/peopleView';
+import { SignupLine } from './people/SignupLine';
+import { StatusPill } from './people/StatusPill';
 
-const roleLabel = { pending: 'Waiting', approved: 'Approved', rejected: 'Rejected' } as const;
+const TD = 'px-3 py-2.5';
+const roleSelect = 'field py-1 pr-6 font-medium text-ink';
 
-export function PeopleSection() {
+// Settings > People (C3), for admins: sign-up line, filters, roles, status and open invites. onPendingChange keeps the
+// tab badge in step with the list this section loads. It re-reads the view after every action, when someone signs up
+// or is approved, rejected or invited elsewhere (peopleChanged) and when the live connection comes back.
+type Props = { onPendingChange?: (pending: number) => void };
+
+export function PeopleSection({ onPendingChange }: Props) {
   const me = useMe();
-  const [rows, setRows] = useState<PersonRow[] | null>(null);
+  const [view, setView] = useState<People | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [confirming, setConfirming] = useState<string | null>(null);
+  const [filter, setFilter] = useState<PeopleFilter>('all');
+  const [query, setQuery] = useState('');
+  const [inviting, setInviting] = useState(false);
   const isAdmin = me?.isAdmin === true;
 
-  const failed = (e: unknown) => setError(e instanceof Error ? e.message : 'That did not work');
+  // Report the pending count whenever the list changes, including the first load.
+  useEffect(() => {
+    if (view) onPendingChange?.(view.counts.waiting);
+  }, [view, onPendingChange]);
+
+  const failed = (e: unknown) =>
+    setError(friendlyError(e instanceof Error ? e.message : 'That did not work'));
+
+  // Latest wins: a read applies only while mounted and when no later read has started since.
+  const mounted = useRef(true);
+  const seq = useRef(0);
+  const load = useCallback(() => {
+    if (!isAdmin) return;
+    const id = ++seq.current;
+    const current = () => mounted.current && id === seq.current;
+    listPeople().then(
+      (people) => {
+        if (current()) setView(people);
+      },
+      (e: unknown) => {
+        if (current()) setError(e instanceof Error ? e.message : 'Could not load people');
+      },
+    );
+  }, [isAdmin]);
 
   useEffect(() => {
-    if (isAdmin) {
-      listPeople()
-        .then((people) => setRows(people.rows))
-        .catch((e: unknown) => setError(e instanceof Error ? e.message : 'Could not load people'));
-    }
-  }, [isAdmin]);
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+  useEffect(load, [load]);
+  useLiveEvent((e) => {
+    if (e.type === 'peopleChanged') load();
+  });
+  useReReadOnLive(load);
 
   if (!isAdmin) return null;
 
-  async function act(action: (id: string) => Promise<void>, id: string) {
+  async function act(action: () => Promise<unknown>) {
     setError(null);
-    setConfirming(null);
     try {
-      await action(id);
-      setRows((await listPeople()).rows);
+      await action();
     } catch (e) {
-      failed(e);
+      if (mounted.current) failed(e);
+      return;
     }
+    load();
   }
 
+  const rows = view ? visibleRows(tableRows(view), filter, query) : [];
+  const count = (id: PeopleFilter) => (view ? view.counts[id] : 0);
+
   return (
-    <section className="panel p-6" aria-labelledby="people-heading">
+    <section className="panel grid gap-3 p-6" aria-labelledby="people-heading">
       <h2 id="people-heading" className="text-lg font-bold text-ink">
         People
       </h2>
-      <p className="mt-2 text-meta text-ink-muted">
-        The first admin is SCRIBEWORKS_ADMIN_EMAIL, honoured only while there is no admin. Anyone
-        else who signs in with Google waits here until an admin approves them.
-      </p>
+      {view && <SignupLine signup={view.signup} />}
       {error && (
-        <p role="alert" className="mt-3 text-meta text-danger">
+        <p role="alert" className="text-meta text-danger">
           {error}
         </p>
       )}
-      <table className="mt-4 w-full border-collapse text-meta">
-        <thead>
-          <tr className="text-left text-ink-faint">
-            <th className="py-2 font-semibold">Person</th>
-            <th className="py-2 font-semibold">Role</th>
-            <th className="py-2 font-semibold">Since</th>
-            <th />
-          </tr>
-        </thead>
-        <tbody>
-          {(rows ?? []).map((row) => (
-            <tr key={row.id} className="border-t border-edge">
-              <td className="py-2">
-                <div className="font-semibold text-ink">{row.name}</div>
-                <div className="text-ink-muted">{row.email}</div>
-              </td>
-              <td className="py-2">{row.isAdmin ? 'Admin' : roleLabel[row.state]}</td>
-              <td className="py-2">{row.joinedLabel}</td>
-              <td className="py-2 text-right">
-                {confirming === row.id ? (
-                  <span className="inline-flex items-center gap-2">
-                    <span>Reject {row.name}?</span>
-                    <button
-                      type="button"
-                      className="font-semibold text-danger"
-                      onClick={() => void act(rejectPerson, row.id)}
-                    >
-                      Yes, reject
-                    </button>
-                    <button type="button" className="btn-ghost" onClick={() => setConfirming(null)}>
-                      Cancel
-                    </button>
-                  </span>
-                ) : (
-                  <span className="inline-flex items-center gap-3">
-                    {row.state !== 'approved' && (
-                      <button
-                        type="button"
-                        className="btn-ghost"
-                        onClick={() => void act(approvePerson, row.id)}
-                      >
-                        Approve
-                      </button>
-                    )}
-                    {row.state !== 'rejected' && !row.isAdmin && (
-                      <button
-                        type="button"
-                        className="font-semibold text-danger"
-                        onClick={() => setConfirming(row.id)}
-                      >
-                        Reject
-                      </button>
-                    )}
-                  </span>
-                )}
-              </td>
-            </tr>
+      <div className="flex flex-wrap items-center gap-3">
+        <label className="relative">
+          <span className="sr-only">Find people</span>
+          <SearchIcon className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-ink-faint" />
+          <input
+            type="search"
+            placeholder="Find people"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            className="field w-64 pl-9"
+          />
+        </label>
+        <div
+          role="group"
+          aria-label="Show"
+          className="flex overflow-hidden rounded-panel border border-edge-strong"
+        >
+          {FILTERS.map(({ id, label }) => (
+            <button
+              key={id}
+              type="button"
+              aria-pressed={filter === id}
+              onClick={() => setFilter(id)}
+              className={`px-3 py-1.5 text-meta font-bold ${
+                filter === id ? 'bg-ink text-ground' : 'text-ink-muted hover:text-ink'
+              }`}
+            >
+              {label} <span className="font-medium opacity-70">{count(id)}</span>
+            </button>
           ))}
-        </tbody>
-      </table>
+        </div>
+        <button
+          type="button"
+          className="btn-signal ml-auto"
+          aria-haspopup="dialog"
+          aria-expanded={inviting}
+          onClick={() => setInviting(true)}
+        >
+          + Invite people
+        </button>
+      </div>
+      <div className="overflow-x-auto rounded-panel border border-edge">
+        <table className="w-full border-collapse text-meta">
+          <thead>
+            <tr className="bg-ground text-left text-xs font-bold tracking-wider text-ink-muted uppercase">
+              {['Person', 'Email', 'Role', 'Status', 'Recordings'].map((h) => (
+                <th key={h} scope="col" className="px-3 py-2.5 font-bold">
+                  {h}
+                </th>
+              ))}
+              <th scope="col" className="px-3 py-2.5">
+                <span className="sr-only">Actions</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((row) =>
+              row.kind === 'person' ? (
+                <tr key={row.key} className="border-t border-edge">
+                  <td className={TD}>
+                    <span className="font-semibold text-ink">{row.person.name}</span>
+                    {row.person.isYou && <span className="text-ink-muted"> (you)</span>}
+                  </td>
+                  <td className={TD}>{row.person.email}</td>
+                  <td className={TD}>
+                    {row.person.status === 'disabled' ? (
+                      <span className="rounded-panel border border-dashed border-edge-strong px-3 py-1 text-ink-faint">
+                        {row.person.role === 'admin' ? 'Admin' : 'Member'}
+                      </span>
+                    ) : (
+                      <select
+                        aria-label={`Role for ${row.person.name}`}
+                        className={roleSelect}
+                        value={row.person.role}
+                        onChange={(e) =>
+                          void act(() => setPersonRole(row.person.id, e.target.value as PersonRole))
+                        }
+                      >
+                        <option value="admin">Admin</option>
+                        <option value="member">Member</option>
+                      </select>
+                    )}
+                  </td>
+                  <td className={TD}>
+                    <StatusPill status={row.person.status} />
+                  </td>
+                  <td className={`${TD} tabular-nums`}>{row.person.recordings}</td>
+                  <td className={`${TD} text-right`}>
+                    <PersonRowActions
+                      person={row.person}
+                      onApprove={() => void act(() => approvePerson(row.person.id))}
+                      onReject={() => void act(() => rejectPerson(row.person.id))}
+                    />
+                  </td>
+                </tr>
+              ) : (
+                <tr key={row.key} className="border-t border-edge">
+                  <td className={`${TD} text-ink-muted`}>Not signed in yet</td>
+                  <td className={TD}>{row.invite.email}</td>
+                  <td className={TD}>{row.invite.role === 'admin' ? 'Admin' : 'Member'}</td>
+                  <td className={TD}>
+                    <StatusPill status="invited" expiresLabel={row.invite.expiresLabel} />
+                  </td>
+                  <td className={TD}>&ndash;</td>
+                  <td className={`${TD} text-right`}>
+                    <InviteRowActions
+                      invite={row.invite}
+                      onDone={load}
+                      onError={(e) => {
+                        if (mounted.current) failed(e);
+                      }}
+                    />
+                  </td>
+                </tr>
+              ),
+            )}
+          </tbody>
+        </table>
+      </div>
+      <InviteDialog open={inviting} onClose={() => setInviting(false)} onCreated={load} />
     </section>
   );
 }

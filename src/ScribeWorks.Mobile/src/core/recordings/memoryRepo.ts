@@ -29,6 +29,11 @@ export function createMemoryRepo(options: MemoryRepoOptions = {}): RecordingsRep
   }
 
   return {
+    async hasExternalId(sourceKind, externalId) {
+      return [...rows.values()].some(
+        (r) => r.sourceKind === sourceKind && r.externalId === externalId,
+      );
+    },
     async add(input: NewRecording) {
       const existing = [...rows.values()].find(
         (r) => r.sourceKind === input.sourceKind && r.externalId === input.externalId,
@@ -41,6 +46,7 @@ export function createMemoryRepo(options: MemoryRepoOptions = {}): RecordingsRep
         stage: stage ?? 'queued',
         progress: 0,
         audioUploaded: false,
+        sendToWebhooks: true,
         createdAt: now(),
       };
       rows.set(recording.id, recording);

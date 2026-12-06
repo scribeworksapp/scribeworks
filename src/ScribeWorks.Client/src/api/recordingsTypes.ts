@@ -1,5 +1,11 @@
+import type { RecordingWebhooks } from './webhooksTypes';
+
 // C2: recordings on the web. Labels are pre-formatted by the server; no Date objects in the SPA.
 export type SourceKind = 'mic' | 'file' | 'plaud';
+
+// C4. owner is the list's filter (default mine); access is the caller's on each row.
+export type OwnerFilter = 'mine' | 'others' | 'all';
+export type RowAccess = 'owner' | 'view' | 'link';
 
 export type RecordingRow = {
   id: string;
@@ -11,36 +17,116 @@ export type RecordingRow = {
   words: number;
   phoneName: string | null;
   hasAudio: boolean;
+  ownerName: string;
+  ownerPhotoUrl: string | null;
+  access: RowAccess;
+  // Own rows carry sharingLabel, others' rows carry sharedLabel; the other is null.
+  sharingLabel: string | null;
+  sharedLabel: string | null;
 };
 
 export type SourceCount = { kind: SourceKind; label: string; count: number };
 
-// GET /api/recordings?q=&source=
+// GET /api/recordings?q=&source=&owner=
 export type RecordingsPage = {
   rows: RecordingRow[];
   sources: SourceCount[];
   total: number;
+  totalDurationMs: number;
   isEmpty: boolean;
+  owner: OwnerFilter;
+  counts: { mine: number; sharedWithMe: number; all: number };
 };
 
-export type TranscriptSegment = { startMs: number; timeLabel: string; text: string };
+// K2: a segment's index is stable (a split adds a row); speakerId is null when it has no speaker.
+export type TranscriptSegment = {
+  index: number;
+  startMs: number;
+  endMs: number;
+  timeLabel: string;
+  text: string;
+  speakerId: string | null;
+};
+
+export type SpeakersState = 'none' | 'needs_audio' | 'queued' | 'running' | 'done' | 'failed';
+
+export type SpeakerSample = { startMs: number; endMs: number; text: string };
+
+// tint is 1-6 for the first six speakers and 0 (grey, numbered) above that.
+export type SpeakerRow = {
+  id: string;
+  number: number;
+  name: string | null;
+  label: string;
+  initials: string;
+  tint: number;
+  isYou: boolean;
+  talkLabel: string;
+  sharePct: number;
+  lines: number;
+  isShort: boolean;
+  samples: SpeakerSample[];
+};
+
+export type TimelineBlock = { speakerId: string; startMs: number; endMs: number };
+
+export type Speakers = {
+  state: SpeakersState;
+  progressPct: number | null;
+  statusLabel: string | null;
+  errorLabel: string | null;
+  foundLabel: string | null;
+  engineLabel: string | null;
+  fixesLabel: string | null;
+  shortLabel: string | null;
+  rows: SpeakerRow[];
+  timeline: TimelineBlock[];
+};
+
+// K3 requests
+// PATCH /api/recordings/{id}/speakers/{speakerId}; null clears the name
+export type NameSpeakerRequest = { name: string | null };
+// POST /api/recordings/{id}/speakers/{speakerId}/merge
+export type MergeSpeakerRequest = { intoSpeakerId: string };
+// POST /api/recordings/{id}/segments/move; a null toSpeakerId makes a new speaker
+export type MoveSegmentsRequest = { indexes: number[]; toSpeakerId: string | null };
+// POST /api/recordings/{id}/segments/{index}/split; a null toSpeakerId makes a new speaker
+export type SplitSegmentRequest = { atChar: number; toSpeakerId: string | null };
+// POST /api/recordings/{id}/speakers/identify
+export type IdentifyRequest = { keepFixes: boolean; expectedSpeakers: number | null };
+
+// GET /api/speaker-names?q=
+export type SpeakerName = { name: string; usedLabel: string };
+export type SpeakerNames = { names: SpeakerName[] };
 
 // GET /api/recordings/{id}, and the 200 of PATCH /api/recordings/{id}
+export type PageAccess = 'owner' | 'viewer';
+
 export type RecordingPage = {
   id: string;
   title: string;
   sourceKind: SourceKind;
   sourceLabel: string;
   recordedLabel: string;
-  uploadedLabel: string;
+  uploadedLabel: string | null; // null for a viewer
+  copiedLabel: string | null;
+  transcribedLabel: string | null;
   lengthLabel: string;
+  durationMs: number;
   words: number;
-  phoneName: string | null;
+  phoneName: string | null; // null for a viewer
   engine: string;
   language: string;
   audioUrl: string | null;
   audioLabel: string | null;
   segments: TranscriptSegment[];
+  speakers: Speakers;
+  access: PageAccess;
+  ownerName: string;
+  sharingLabel: string | null; // owner only
+  sharedLabel: string | null; // viewer only
+  canDownloadAudio: boolean; // owner only (D7)
+  webhooks: RecordingWebhooks | null; // owner only
 };
 
 // PATCH /api/recordings/{id}

@@ -21,5 +21,6 @@ export function buildCreateRequest(
     language: rec.language,
     engine: rec.engine,
     segments,
+    sendToWebhooks: rec.sendToWebhooks,
   };
 }

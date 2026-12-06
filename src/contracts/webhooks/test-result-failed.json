@@ -1,0 +1,6 @@
+{
+  "delivered": false,
+  "statusLabel": "Failed · 502 in 2.1 s",
+  "hint": "The receiver answered 502 Bad Gateway. Check the address, and that the receiver is running.",
+  "deliveryId": "msg_8Wd3JkP0qLz5Nv2R"
+}

@@ -30,13 +30,22 @@ export function createExpoMicPorts(recorder: AudioRecorder): MicPorts {
     getPermission: async () => toPermission(await getRecordingPermissionsAsync()),
     requestPermission: async () => toPermission(await requestRecordingPermissionsAsync()),
     startRecording: async () => {
-      // Keeps recording with the screen locked; the config plugin enables background recording.
+      // Set before prepare: prepareToRecordAsync binds the foreground service only if the mode already asked for it
+      // (AudioRecorder.kt:98), and record() throws when the service is not bound (AudioRecorder.kt:116).
       await setAudioModeAsync({
         allowsRecording: true,
+        allowsBackgroundRecording: true,
         playsInSilentMode: true,
         shouldPlayInBackground: true,
       });
       await recorder.prepareToRecordAsync();
+      recorder.record();
+    },
+    pauseRecording: async () => {
+      recorder.pause();
+    },
+    // expo-audio resumes a paused recorder with record().
+    resumeRecording: async () => {
       recorder.record();
     },
     stopRecording: async () => {
@@ -50,7 +59,7 @@ export function createExpoMicPorts(recorder: AudioRecorder): MicPorts {
       const folderUri = `${Paths.document.uri}recordings/`;
       new Directory(folderUri).create({ intermediates: true, idempotent: true });
       const target = new File(`${folderUri}${id}.m4a`);
-      new File(uri).move(target);
+      await new File(uri).move(target);
       return target.uri;
     },
     removeFile: async (uri) => {

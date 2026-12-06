@@ -1,0 +1,49 @@
+using Agoda.IoC.Core;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using ScribeWorks.WebApi.Data;
+using ScribeWorks.WebApi.Features.Recordings;
+using ScribeWorks.WebApi.Infrastructure;
+
+namespace ScribeWorks.WebApi.Features.Webhooks.Delivery;
+
+// Answers a fetch link: the transcript as JSON, or the audio bytes. Anything that isn't a good link to a recording that is
+// still there and still sent to webhooks is the same 404, and the reply never says why.
+public interface IFetchReader
+{
+    Task<IActionResult> OpenAsync(string token);
+}
+
+[RegisterPerRequest(For = typeof(IFetchReader))]
+public sealed class FetchReader(AppDbContext db, IFetchLinks links, IBlobStore blobs) : IFetchReader
+{
+    private const string NOT_FOUND = "Link not found.";
+
+    public async Task<IActionResult> OpenAsync(string token)
+    {
+        var target = links.Read(token) ?? throw new NotFoundException(NOT_FOUND);
+        var recording = await db.Recordings.AsNoTracking()
+            .SingleOrDefaultAsync(r => r.Id == target.RecordingId && r.DeletedAt == null && r.SendToWebhooks)
+            ?? throw new NotFoundException(NOT_FOUND);
+
+        if (target.Kind == FetchLinks.AUDIO)
+        {
+            // The audio link goes out with the recording before any audio exists, so it answers 404 until the audio arrives.
+            if (recording.AudioBlobKey == null)
+            {
+                throw new NotFoundException(NOT_FOUND);
+            }
+
+            return new PhysicalFileResult(blobs.PathOf(recording.AudioBlobKey), recording.AudioContentType!) { EnableRangeProcessing = true };
+        }
+
+        var segments = await db.RecordingSegments.AsNoTracking().Where(s => s.RecordingId == recording.Id).OrderBy(s => s.Index).ToListAsync();
+        return new OkObjectResult(new FetchedTranscript(
+            recording.Id,
+            recording.Language,
+            recording.Words,
+            "text",
+            PayloadParts.TextOf(segments),
+            [.. segments.Select(s => new FetchedSegment(s.StartMs, s.EndMs, s.Text))]));
+    }
+}

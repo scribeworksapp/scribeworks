@@ -5,7 +5,13 @@ import { createFakePipeline } from '../../core/pipeline/fakePipeline';
 import { createFakeRecordingsRepo } from '../../core/recordings/fakeRecordingsRepo';
 import type { NewRecording, RecordingsRepo } from '../../core/recordings/RecordingsRepo';
 import { ServicesProvider } from '../../services/ServicesProvider';
+import type { ModelStore } from '../../core/transcribe/ModelStore';
+import { createFakeSessionStore } from '../../core/session/fakeSessionStore';
+import { createFakeSpeakersApi } from '../../core/speakers/fakeSpeakersApi';
+import { createFakeWebhooksApi } from '../../core/webhooks/fakeWebhooksApi';
+import { createFakeModelStore } from '../../core/transcribe/fakeTranscribe';
 import { RecordingScreen } from './RecordingScreen';
+import { remainingLabel, seekFraction, whenLabel } from './segmentLogic';
 
 const mockBack = jest.fn();
 jest.mock('expo-router', () => ({
@@ -26,6 +32,7 @@ const base: NewRecording = {
 
 async function setup(over: Partial<NewRecording> = {}) {
   const repo: RecordingsRepo = createFakeRecordingsRepo();
+  const webhooks = createFakeWebhooksApi();
   const pipeline = createFakePipeline();
   await repo.add({ ...base, ...over });
   await repo.appendSegments('rec-1', [
@@ -33,17 +40,25 @@ async function setup(over: Partial<NewRecording> = {}) {
     { startMs: 4000, endMs: 9000, text: 'Second line' },
   ]);
   await render(
-    <ServicesProvider overrides={{ repo, pipeline }}>
+    <ServicesProvider
+      overrides={{
+        repo,
+        pipeline,
+        webhooks,
+        speakers: createFakeSpeakersApi(),
+        session: createFakeSessionStore(),
+      }}
+    >
       <RecordingScreen />
     </ServicesProvider>,
   );
   await screen.findByText('Hello there');
-  return { repo, pipeline };
+  return { repo, pipeline, webhooks };
 }
 
 async function openMenu(item: string) {
-  fireEvent.press(screen.getByLabelText('More'));
-  fireEvent.press(await screen.findByText(item));
+  await fireEvent.press(screen.getByLabelText('More'));
+  await fireEvent.press(await screen.findByText(item));
 }
 
 describe('recording', () => {
@@ -51,16 +66,16 @@ describe('recording', () => {
 
   it('recording: tap segment seeks', async () => {
     await setup();
-    fireEvent.press(screen.getByTestId('segment-1'));
+    await fireEvent.press(screen.getByTestId('segment-1'));
     expect(jest.mocked(useAudioPlayer).mock.results[0]?.value.seekTo).toHaveBeenCalledWith(4);
   });
 
   it('recording: rename updates title', async () => {
     const { repo } = await setup();
     await openMenu('Rename');
-    fireEvent.changeText(await screen.findByTestId('rename-input'), '  Standup  ');
+    await fireEvent.changeText(await screen.findByTestId('rename-input'), '  Standup  ');
     await screen.findByDisplayValue('  Standup  ');
-    fireEvent.press(screen.getByText('Save'));
+    await fireEvent.press(screen.getByText('Save'));
     expect(await screen.findByText('Standup')).toBeOnTheScreen();
     expect((await repo.get('rec-1'))?.title).toBe('Standup');
   });
@@ -74,6 +89,97 @@ describe('recording', () => {
     expect(share).toHaveBeenCalledWith({
       message: 'Plaud · 5 Dec 07:15\n\nHello there\nSecond line',
     });
+  });
+
+  it('recording: the menu shows Send to webhooks, on by default', async () => {
+    await setup();
+    await fireEvent.press(screen.getByLabelText('More'));
+    const row = await screen.findByLabelText('Send to webhooks');
+    expect(row.props.value).toBe(true);
+    expect(screen.getByText("Your webhooks and the server's get this recording")).toBeOnTheScreen();
+  });
+
+  it('recording: turning it off before upload stores it and calls no API', async () => {
+    const { repo, webhooks } = await setup();
+    await fireEvent.press(screen.getByLabelText('More'));
+    await fireEvent(await screen.findByLabelText('Send to webhooks'), 'valueChange', false);
+    await waitFor(async () => expect((await repo.get('rec-1'))?.sendToWebhooks).toBe(false));
+    expect(webhooks.sent).toEqual([]);
+    expect(
+      await screen.findByText(/Off: nothing about this recording goes to your 0 webhooks/),
+    ).toBeOnTheScreen();
+  });
+
+  it('recording: turning it off after upload tells the server, then stores it', async () => {
+    const { repo, webhooks } = await setup();
+    await repo.update('rec-1', { serverId: 'srv-1' });
+    webhooks.summaryValue = { ...webhooks.summaryValue, mineOn: 2, serverCount: 1 };
+    await fireEvent.press(screen.getByLabelText('More'));
+    await fireEvent(await screen.findByLabelText('Send to webhooks'), 'valueChange', false);
+    await waitFor(async () => expect((await repo.get('rec-1'))?.sendToWebhooks).toBe(false));
+    expect(webhooks.sent).toEqual([{ serverId: 'srv-1', send: false }]);
+    expect(
+      await screen.findByText(
+        'Off: nothing about this recording goes to your 2 webhooks or the 1 server webhook',
+      ),
+    ).toBeOnTheScreen();
+  });
+
+  it('recording: a failed change puts the switch back and says why', async () => {
+    const { repo, webhooks } = await setup();
+    await repo.update('rec-1', { serverId: 'srv-1' });
+    await fireEvent.press(screen.getByLabelText('More'));
+    const row = await screen.findByLabelText('Send to webhooks');
+    webhooks.failWith = new Error('offline');
+    await fireEvent(row, 'valueChange', false);
+    expect(
+      await screen.findByText("Couldn't reach the server. Try again when you're online."),
+    ).toBeOnTheScreen();
+    expect((await repo.get('rec-1'))?.sendToWebhooks).toBe(true);
+    expect(screen.getByLabelText('Send to webhooks').props.value).toBe(true);
+  });
+
+  it('recording: a failed local save says so, not that the server is unreachable', async () => {
+    const { repo } = await setup();
+    await fireEvent.press(screen.getByLabelText('More'));
+    const row = await screen.findByLabelText('Send to webhooks');
+    jest.spyOn(repo, 'update').mockRejectedValue(new Error('disk full'));
+    await fireEvent(row, 'valueChange', false);
+    expect(
+      await screen.findByText("Couldn't save the change on this phone. Try again."),
+    ).toBeOnTheScreen();
+    expect(screen.queryByText(/Couldn't reach the server/)).toBeNull();
+  });
+
+  it('recording: a second change while one is in flight is ignored', async () => {
+    const { repo, webhooks } = await setup();
+    await repo.update('rec-1', { serverId: 'srv-1' });
+    await fireEvent.press(screen.getByLabelText('More'));
+    const row = await screen.findByLabelText('Send to webhooks');
+    let release: () => void = () => undefined;
+    const calls: boolean[] = [];
+    webhooks.setSendToWebhooks = (_id, send) => {
+      calls.push(send);
+      return new Promise<void>((resolve) => (release = resolve));
+    };
+    await fireEvent(row, 'valueChange', false);
+    await fireEvent(row, 'valueChange', true);
+    expect(calls).toEqual([false]);
+    release();
+    await waitFor(async () => expect((await repo.get('rec-1'))?.sendToWebhooks).toBe(false));
+  });
+
+  it('recording: the webhooks error goes when the menu closes', async () => {
+    const { repo, webhooks } = await setup();
+    await repo.update('rec-1', { serverId: 'srv-1' });
+    await fireEvent.press(screen.getByLabelText('More'));
+    webhooks.failWith = new Error('offline');
+    await fireEvent(await screen.findByLabelText('Send to webhooks'), 'valueChange', false);
+    await screen.findByText("Couldn't reach the server. Try again when you're online.");
+    await fireEvent.press(screen.getByLabelText('More'));
+    await fireEvent.press(screen.getByLabelText('More'));
+    await screen.findByLabelText('Send to webhooks');
+    expect(screen.queryByText(/Couldn't reach the server/)).toBeNull();
   });
 
   it('recording: transcribe again requeues', async () => {
@@ -106,7 +212,7 @@ describe('recording', () => {
       stage: 'failed',
       error: { stage: 'upload', message: 'HTTP 500' },
     });
-    fireEvent.press(await screen.findByText('Retry'));
+    await fireEvent.press(await screen.findByText('Retry'));
     await waitFor(() => expect(pipeline.kicks).toBe(1));
     const row = await repo.get('rec-1');
     expect(row?.stage).toBe('transcribed');
@@ -117,5 +223,70 @@ describe('recording', () => {
     await setup({ audioUri: null });
     expect(screen.getByText('Audio is on your server')).toBeOnTheScreen();
     expect(screen.queryByTestId('recording-player')).toBeNull();
+  });
+
+  it('recording: an existing row never shows the not-found text while it loads', async () => {
+    const repo: RecordingsRepo = createFakeRecordingsRepo();
+    await repo.add({ ...base });
+    await render(
+      <ServicesProvider overrides={{ repo, pipeline: createFakePipeline() }}>
+        <RecordingScreen />
+      </ServicesProvider>,
+    );
+    expect(screen.queryByText('This recording is not on the phone.')).toBeNull();
+    await screen.findByText(base.title);
+    expect(screen.queryByText('This recording is not on the phone.')).toBeNull();
+  });
+
+  it('recording: a row that is not there says so once the lookup returns', async () => {
+    const repo: RecordingsRepo = createFakeRecordingsRepo();
+    await render(
+      <ServicesProvider overrides={{ repo, pipeline: createFakePipeline() }}>
+        <RecordingScreen />
+      </ServicesProvider>,
+    );
+    expect(await screen.findByText('This recording is not on the phone.')).toBeOnTheScreen();
+  });
+
+  it('recording: a recording waiting for the model says so', async () => {
+    const repo: RecordingsRepo = createFakeRecordingsRepo();
+    await repo.add({ ...base });
+    await repo.update('rec-1', { stage: 'transcribing', progress: 0 });
+    const models: ModelStore = {
+      ...createFakeModelStore(),
+      state: () => ({ status: 'missing', progress: 0 }),
+    };
+    await render(
+      <ServicesProvider overrides={{ repo, pipeline: createFakePipeline(), models }}>
+        <RecordingScreen />
+      </ServicesProvider>,
+    );
+    expect(await screen.findByText('Waiting for model')).toBeOnTheScreen();
+    expect(screen.queryByText(/Transcribing/)).toBeNull();
+  });
+
+  it('recording: shows elapsed and remaining time', async () => {
+    await setup();
+    expect(screen.getAllByText('00:00:00').length).toBeGreaterThan(1);
+    expect(screen.getByText('-00:01:00')).toBeOnTheScreen();
+  });
+});
+
+describe('player and date helpers', () => {
+  it('maps a touch on the track to a fraction, clamped', () => {
+    expect(seekFraction(50, 200)).toBe(0.25);
+    expect(seekFraction(-5, 200)).toBe(0);
+    expect(seekFraction(300, 200)).toBe(1);
+    expect(seekFraction(10, 0)).toBe(0);
+  });
+
+  it('writes the time left', () => {
+    expect(remainingLabel(711_000, 2_538_000)).toBe('-00:30:27');
+  });
+
+  it('says Today for today and the weekday otherwise', () => {
+    const now = new Date(2026, 11, 5, 10, 48);
+    expect(whenLabel('2026-12-05T10:02:00+07:00', now)).toBe('Today 10:02');
+    expect(whenLabel('2026-12-01T12:44:00+07:00', now)).toBe('Tue 12:44');
   });
 });

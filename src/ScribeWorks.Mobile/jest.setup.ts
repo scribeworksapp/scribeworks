@@ -91,25 +91,51 @@ jest.mock('expo-document-picker', () => ({
   getDocumentAsync: jest.fn(async () => ({ canceled: true, assets: null })),
 }));
 jest.mock('expo-file-system', () => {
+  // Like the real API: a Directory or File is built from uri parts joined with a slash.
+  const joinUri = (parts: (string | { uri: string })[]) =>
+    parts
+      .map((part) => (typeof part === 'string' ? part : part.uri))
+      .reduce((joined, next) => `${joined.replace(/\/$/, '')}/${next}`);
+  // expo-file-system 58: File copy/move/write are async on Android. They settle on a later tick, so a call
+  // that isn't awaited finds nothing done (SCR-353). `settled` lists what has finished, for a spec to read.
+  const laterTick = (work: () => void) =>
+    new Promise<void>((resolve) =>
+      setImmediate(() => {
+        work();
+        resolve();
+      }),
+    );
   class FakeFile {
+    static settled: string[] = [];
     uri: string;
-    constructor(uri: string) {
-      this.uri = uri;
+    constructor(...parts: (string | { uri: string })[]) {
+      this.uri = joinUri(parts);
     }
     exists = false;
     size = 0;
     create = jest.fn();
-    write = jest.fn();
+    write = jest.fn(() => laterTick(() => undefined));
     delete = jest.fn();
-    copy = jest.fn();
-    move = jest.fn();
+    copy = jest.fn((target: FakeFile) =>
+      laterTick(() => {
+        target.exists = true;
+        target.size = 1234;
+        FakeFile.settled.push(`copy ${this.uri} -> ${target.uri}`);
+      }),
+    );
+    move = jest.fn((target: FakeFile) =>
+      laterTick(() => {
+        target.exists = true;
+        FakeFile.settled.push(`move ${this.uri} -> ${target.uri}`);
+      }),
+    );
     bytes = jest.fn(async () => new Uint8Array());
     text = jest.fn(async () => '');
   }
   class FakeDirectory {
     uri: string;
-    constructor(uri: string) {
-      this.uri = uri;
+    constructor(...parts: (string | { uri: string })[]) {
+      this.uri = joinUri(parts);
     }
     exists = false;
     create = jest.fn();

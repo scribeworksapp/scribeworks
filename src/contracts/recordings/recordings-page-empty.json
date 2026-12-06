@@ -2,5 +2,12 @@
   "rows": [],
   "sources": [],
   "total": 0,
-  "isEmpty": true
+  "totalDurationMs": 0,
+  "isEmpty": true,
+  "owner": "mine",
+  "counts": {
+    "mine": 0,
+    "sharedWithMe": 0,
+    "all": 0
+  }
 }

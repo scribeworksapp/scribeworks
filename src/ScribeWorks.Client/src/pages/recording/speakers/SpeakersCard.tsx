@@ -1,0 +1,255 @@
+import { useState } from 'react';
+import type { SpeakerRow } from '../../../api/recordingsTypes';
+import { identify } from '../../../api/speakers';
+import { IdentifyAgainDialog, identifyErrorText } from './IdentifyAgainDialog';
+import { useSpeakerActions } from './SpeakerActions';
+import { SpeakerAvatar } from './SpeakerAvatar';
+import { testIds } from './testIds';
+
+// The side panel's Speakers card: one row per speaker, and the words for every state the speakers can be in.
+export function SpeakersCard() {
+  const { recording, apply } = useSpeakerActions();
+  const { speakers } = recording;
+  const [asking, setAsking] = useState<{ expected: number | null } | null>(null);
+  const [retryError, setRetryError] = useState<string | null>(null);
+  const [retrying, setRetrying] = useState(false);
+
+  const retry = async () => {
+    setRetrying(true);
+    setRetryError(null);
+    try {
+      apply(await identify(recording.id, true, null));
+    } catch (error) {
+      setRetryError(identifyErrorText(error));
+    } finally {
+      setRetrying(false);
+    }
+  };
+
+  const heading = speakers.rows.length > 0 ? `Speakers · ${speakers.rows.length}` : 'Speakers';
+  const oneSpeaker = speakers.state === 'done' && speakers.rows.length === 1;
+
+  return (
+    <section
+      aria-label="Speakers"
+      data-testid={testIds.speakersCard}
+      data-state={speakers.state}
+      className="panel p-4"
+    >
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="text-xs font-bold tracking-widest text-ink-muted uppercase">{heading}</h2>
+        {speakers.state === 'done' && !oneSpeaker && (
+          <button
+            type="button"
+            className="text-meta font-semibold text-ink-muted underline"
+            onClick={() => setAsking({ expected: null })}
+          >
+            Identify again
+          </button>
+        )}
+      </div>
+
+      {speakers.state === 'none' && (
+        <p className="mt-3 text-sm text-ink-muted">Speakers have not been identified yet.</p>
+      )}
+
+      {(speakers.state === 'queued' || speakers.state === 'running') && (
+        <div className="mt-3 grid gap-2" role="status">
+          <p className="w-fit rounded-full bg-info-soft px-3 py-1 text-sm font-semibold text-info">
+            {speakers.state === 'queued'
+              ? 'Waiting to identify speakers'
+              : `Identifying speakers${speakers.progressPct === null ? '' : ` ${speakers.progressPct}%`}`}
+          </p>
+          {speakers.progressPct !== null && (
+            <div
+              role="progressbar"
+              aria-label="Identifying speakers"
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={speakers.progressPct}
+              className="h-1.5 overflow-hidden rounded-full bg-edge"
+            >
+              <div className="h-full bg-info" style={{ width: `${speakers.progressPct}%` }} />
+            </div>
+          )}
+          {speakers.statusLabel && (
+            <p className="text-meta text-ink-muted">{speakers.statusLabel}</p>
+          )}
+        </div>
+      )}
+
+      {speakers.state === 'failed' && (
+        <div className="mt-3 grid gap-2">
+          <div className="rounded-xl bg-danger-soft px-3 py-2">
+            <p className="text-sm font-semibold text-danger">Couldn’t identify speakers</p>
+            {speakers.errorLabel && <p className="text-meta text-ink">{speakers.errorLabel}</p>}
+          </div>
+          {retryError && (
+            <p role="alert" className="text-meta text-danger">
+              {retryError}
+            </p>
+          )}
+          <div>
+            <button
+              type="button"
+              className="btn-ghost"
+              disabled={retrying}
+              onClick={() => void retry()}
+            >
+              Retry
+            </button>
+          </div>
+        </div>
+      )}
+
+      {speakers.state === 'needs_audio' && (
+        <div className="mt-3 grid gap-2">
+          <p className="w-fit rounded-full bg-wait-soft px-3 py-1 text-sm font-semibold text-wait">
+            Needs the audio
+          </p>
+          {speakers.statusLabel && (
+            <p className="text-meta text-ink-muted">{speakers.statusLabel}</p>
+          )}
+        </div>
+      )}
+
+      {speakers.rows.length > 0 && (
+        <ul className="mt-3 grid gap-1">
+          {speakers.rows.map((row) => (
+            <SpeakerListRow key={row.id} row={row} onlyOne={speakers.rows.length === 1} />
+          ))}
+        </ul>
+      )}
+
+      {speakers.state === 'done' && (
+        <>
+          {oneSpeaker && (
+            <p className="mt-3 text-meta text-ink-muted">
+              One speaker. Wrong?{' '}
+              <button
+                type="button"
+                className="font-semibold underline"
+                onClick={() => setAsking({ expected: 2 })}
+              >
+                Identify again with 2 or more speakers
+              </button>
+            </p>
+          )}
+          {speakers.shortLabel && (
+            <p className="mt-3 rounded-lg border border-edge px-3 py-2 text-meta text-ink">
+              {speakers.shortLabel}
+            </p>
+          )}
+        </>
+      )}
+
+      {asking !== null && (
+        <IdentifyAgainDialog initialExpected={asking.expected} onClose={() => setAsking(null)} />
+      )}
+    </section>
+  );
+}
+
+function SpeakerListRow({ row, onlyOne }: { row: SpeakerRow; onlyOne: boolean }) {
+  const { recording, openName, openMerge, playClip } = useSpeakerActions();
+  const [open, setOpen] = useState(false);
+  const sample = recording.audioUrl !== null ? row.samples[0] : undefined;
+  const choose = (action: () => void) => () => {
+    setOpen(false);
+    action();
+  };
+  return (
+    <li
+      data-speaker-id={row.id}
+      aria-label={row.label}
+      className="group relative grid grid-cols-[auto_minmax(0,1fr)_auto_auto] items-center gap-2 py-1"
+    >
+      <SpeakerAvatar row={row} size="lg" />
+      <span className="flex min-w-0 flex-wrap items-center gap-x-2 text-sm">
+        {row.name === null ? (
+          <>
+            <span className="font-semibold whitespace-nowrap text-ink-muted italic">
+              {row.label}
+            </span>
+            <button
+              type="button"
+              className="flex-none font-semibold text-signal-text"
+              onClick={() => openName(row.id)}
+            >
+              Name…
+            </button>
+          </>
+        ) : (
+          <span className="truncate font-semibold text-ink">{row.name}</span>
+        )}
+        {row.isYou && (
+          <span className="rounded-full border border-edge px-1.5 text-[10.5px] text-ink-muted">
+            You
+          </span>
+        )}
+      </span>
+      <span className="text-meta text-ink-muted tabular-nums">
+        {row.talkLabel} · {row.sharePct}%
+      </span>
+      <span className="relative">
+        <button
+          type="button"
+          aria-label={`Actions for ${row.label}`}
+          aria-haspopup="menu"
+          aria-expanded={open}
+          className="rounded px-1.5 text-ink-muted opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 aria-expanded:opacity-100"
+          onClick={() => setOpen(!open)}
+          onKeyDown={(event) => event.key === 'Escape' && setOpen(false)}
+        >
+          ⋯
+        </button>
+        {open && (
+          <div
+            role="menu"
+            aria-label={`Actions for ${row.label}`}
+            className="panel absolute right-0 z-10 grid min-w-40 p-1 text-sm"
+            onKeyDown={(event) => event.key === 'Escape' && setOpen(false)}
+          >
+            <button
+              type="button"
+              role="menuitem"
+              className="rounded px-2 py-1 text-left"
+              onClick={choose(() => openName(row.id))}
+            >
+              Rename
+            </button>
+            {sample && (
+              <button
+                type="button"
+                role="menuitem"
+                className="rounded px-2 py-1 text-left"
+                onClick={choose(() => playClip(sample.startMs, sample.endMs))}
+              >
+                Play a sample
+              </button>
+            )}
+            {!onlyOne && (
+              <button
+                type="button"
+                role="menuitem"
+                className="rounded px-2 py-1 text-left"
+                onClick={choose(() => openMerge(row.id))}
+              >
+                Merge into…
+              </button>
+            )}
+          </div>
+        )}
+      </span>
+      <span
+        aria-hidden="true"
+        className="col-span-3 col-start-2 h-1 overflow-hidden rounded-full bg-edge"
+      >
+        <span
+          className="block h-full"
+          style={{ width: `${row.sharePct}%`, background: `var(--color-speaker-${row.tint}-ink)` }}
+        />
+      </span>
+    </li>
+  );
+}

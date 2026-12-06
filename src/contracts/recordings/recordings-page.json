@@ -9,7 +9,12 @@
       "lengthLabel": "3:41",
       "words": 540,
       "phoneName": null,
-      "hasAudio": false
+      "hasAudio": false,
+      "ownerName": "Mia Chen",
+      "ownerPhotoUrl": null,
+      "access": "view",
+      "sharingLabel": null,
+      "sharedLabel": null
     },
     {
       "id": "0b6f3a52-6c1e-4d0b-9a77-2f5f1c8e4d11",
@@ -20,7 +25,12 @@
       "lengthLabel": "1:02:03",
       "words": 9120,
       "phoneName": "Pixel 9",
-      "hasAudio": true
+      "hasAudio": true,
+      "ownerName": "Joel",
+      "ownerPhotoUrl": "https://lh3.googleusercontent.com/a/joel",
+      "access": "owner",
+      "sharingLabel": "Shared · 2",
+      "sharedLabel": null
     },
     {
       "id": "7d2c9e10-3a4b-4f6e-8b21-5e0a9c3d7f42",
@@ -31,7 +41,12 @@
       "lengthLabel": "12:08",
       "words": 1830,
       "phoneName": "Pixel 9",
-      "hasAudio": true
+      "hasAudio": true,
+      "ownerName": "Joel",
+      "ownerPhotoUrl": "https://lh3.googleusercontent.com/a/joel",
+      "access": "owner",
+      "sharingLabel": "Private",
+      "sharedLabel": null
     }
   ],
   "sources": [
@@ -52,5 +67,12 @@
     }
   ],
   "total": 3,
-  "isEmpty": false
+  "totalDurationMs": 310320000,
+  "isEmpty": false,
+  "owner": "all",
+  "counts": {
+    "mine": 2,
+    "sharedWithMe": 1,
+    "all": 3
+  }
 }

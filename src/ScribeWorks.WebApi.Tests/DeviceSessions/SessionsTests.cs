@@ -33,6 +33,49 @@ public class SessionsTests : DeviceSignInFixture
     }
 
     [Test]
+    public async Task Sessions_WhenPhoneHasRecordings_ShouldShowSourcesAndCountWithoutDeleted()
+    {
+        using var alice = ClientFor(await TestUsers.ApprovedAsync("counts@example.test"));
+        using var bob = ClientFor(await TestUsers.ApprovedAsync("counts-other@example.test"));
+        await SignInPhoneAsync(alice, "Pixel 9");
+        await SignInPhoneAsync(alice, "Galaxy Tab");
+        await UploadAsync(alice, "c-1", "plaud", "Pixel 9");
+        await UploadAsync(alice, "c-2", "mic", "Pixel 9");
+        await UploadAsync(alice, "c-3", "mic", "Pixel 9");
+        var deleted = await UploadAsync(alice, "c-4", "file", "Pixel 9");
+        await UploadAsync(bob, "c-5", "file", "Pixel 9");
+        (await alice.DeleteAsync($"/api/recordings/{deleted}")).StatusCode.ShouldBe(HttpStatusCode.NoContent);
+
+        var body = (await alice.GetFromJsonAsync<JsonNode>("/api/auth/device-sessions"))!;
+
+        ContractShape.AssertMatches(body, "device-sign-in/device-sessions.json");
+        var devices = body["devices"]!.AsArray().ToDictionary(d => d!["deviceName"]!.GetValue<string>(), d => d!);
+        devices["Pixel 9"]["sources"]!.AsArray().Select(x => x!.GetValue<string>()).ShouldBe(["Phone mic", "Plaud"]);
+        devices["Pixel 9"]["recordings"]!.GetValue<int>().ShouldBe(3);
+        devices["Galaxy Tab"]["sources"]!.AsArray().ShouldBeEmpty();
+        devices["Galaxy Tab"]["recordings"]!.GetValue<int>().ShouldBe(0);
+    }
+
+    private static async Task<string> UploadAsync(HttpClient client, string externalId, string sourceKind, string phoneName)
+    {
+        var response = await client.PostAsJsonAsync("/api/recordings", new
+        {
+            sourceKind,
+            sourceName = "Source",
+            externalId,
+            title = "T",
+            recordedAt = "2026-12-05T07:15:00+07:00",
+            durationMs = 1000,
+            phoneName,
+            language = "en",
+            engine = "whisper-small",
+            segments = new[] { new { startMs = 0, endMs = 1000, text = "hello" } },
+        });
+        response.EnsureSuccessStatusCode();
+        return (await response.Content.ReadFromJsonAsync<JsonNode>())!["id"]!.GetValue<string>();
+    }
+
+    [Test]
     public async Task Sessions_WhenDeleted_ShouldEnd()
     {
         using var person = ClientFor(await TestUsers.ApprovedAsync("deleter@example.test"));

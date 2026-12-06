@@ -1,0 +1,10 @@
+{
+  "people": [
+    {
+      "userId": "5a1d7c3e-92b4-4f08-a6d1-3c8e0b7f2a19",
+      "name": "Mia Chen",
+      "email": "mia.chen@acme.example",
+      "photoUrl": null
+    }
+  ]
+}

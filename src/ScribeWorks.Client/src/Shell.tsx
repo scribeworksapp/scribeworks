@@ -2,10 +2,11 @@ import { NavLink, Outlet } from 'react-router-dom';
 import lockupDark from './assets/lockup-dark.svg';
 import lockupLight from './assets/lockup-light.svg';
 import { PersonMenu } from './PersonMenu';
+import { WebhookNotices } from './WebhookNotices';
 
 const navClass = ({ isActive }: { isActive: boolean }) =>
-  `rounded-lg px-2.5 py-1.5 text-[13.5px] font-semibold no-underline ${
-    isActive ? 'bg-ground text-ink' : 'text-ink-muted hover:text-ink'
+  `rounded-lg px-3 py-1.5 text-[15px] no-underline ${
+    isActive ? 'bg-signal-soft font-bold text-ink' : 'font-semibold text-ink-muted hover:text-ink'
   }`;
 
 // The layout every signed-in page renders inside: the top bar, then the routed page.
@@ -30,6 +31,7 @@ export function Shell() {
         </div>
       </header>
       <main className="mx-auto w-full max-w-[1240px] px-6 py-6">
+        <WebhookNotices />
         <Outlet />
       </main>
     </>

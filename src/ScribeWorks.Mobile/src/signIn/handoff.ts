@@ -136,3 +136,38 @@ export function parseRedirect(url: string, expected: { state: string; origin: st
   const code = query.get('code');
   return code ? { kind: 'code', code } : { kind: 'incomplete' };
 }
+
+// How long the S12 probe waits for an answer before the address counts as not a ScribeWorks server.
+export const SERVER_PROBE_TIMEOUT_MS = 10_000;
+
+// S12: before the browser opens, the typed address must answer GET /api/auth/options (C1) as JSON with a `google` flag,
+// within SERVER_PROBE_TIMEOUT_MS. Anything else, including no answer, is not a ScribeWorks server.
+export async function isScribeWorksServer(fetcher: typeof fetch, origin: string): Promise<boolean> {
+  const abort = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timedOut = new Promise<false>((resolve) => {
+    timer = setTimeout(() => {
+      abort.abort();
+      resolve(false);
+    }, SERVER_PROBE_TIMEOUT_MS);
+  });
+  const probe = async (): Promise<boolean> => {
+    try {
+      const response = await fetcher(`${origin}/api/auth/options`, { signal: abort.signal });
+      if (!response.ok) return false;
+      const body: unknown = JSON.parse(await response.text());
+      return (
+        typeof body === 'object' &&
+        body !== null &&
+        typeof (body as { google?: unknown }).google === 'boolean'
+      );
+    } catch {
+      return false;
+    }
+  };
+  try {
+    return await Promise.race([probe(), timedOut]);
+  } finally {
+    clearTimeout(timer);
+  }
+}

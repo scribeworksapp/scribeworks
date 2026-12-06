@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { screenNames } from './screenNames';
+import { screenNames, webhookTitles } from './screenNames';
 
 // Phone screens rendered through react-native-web, with the C6 core fakes seeded from the mock-ups (decision D26).
 // Compare each baseline with design/scr-2-v1/png/phone-<id>-*-{light,dark}.png.
@@ -8,19 +8,41 @@ test.describe('design parity', () => {
     await page.goto('/?screen=p5-sources');
 
     await expect(page.getByTestId('screen-p5-sources')).toBeVisible();
-    await expect(page.getByText('Phone mic', { exact: true })).toBeVisible();
+    await expect(page.getByText('Phone microphone', { exact: true })).toBeVisible();
   });
 
-  for (const name of screenNames) {
+  for (const name of screenNames.filter((n) => !(n in webhookTitles))) {
     for (const scheme of ['light', 'dark'] as const) {
       test(`phone screens in light and dark: ${name} ${scheme}`, async ({ page }) => {
         await page.emulateMedia({ colorScheme: scheme });
+        // The sheet is a Modal, which react-native-web mounts on the page body and sizes to the page: for P11 the page
+        // is the phone's size and the page is shot.
+        const sheet = name === 'p11-name-speaker';
+        if (sheet) await page.setViewportSize({ width: 322, height: 694 });
         await page.goto(`/?screen=${name}`);
         const phone = page.getByTestId('phone');
         await expect(phone).toHaveAttribute('data-ready', 'yes');
-
-        await expect(phone).toHaveScreenshot(`${name}-${scheme}.png`);
+        if (sheet) {
+          await page.getByRole('button', { name: 'Name Speaker 4' }).click();
+          await expect(page.getByText('Who is Speaker 4?')).toBeVisible();
+          await expect(page).toHaveScreenshot(`${name}-${scheme}.png`);
+        } else {
+          await expect(phone).toHaveScreenshot(`${name}-${scheme}.png`);
+        }
       });
     }
   }
 });
+
+for (const [name, title] of Object.entries(webhookTitles)) {
+  for (const scheme of ['light', 'dark'] as const) {
+    test(`${title} ${scheme}`, async ({ page }) => {
+      await page.emulateMedia({ colorScheme: scheme });
+      await page.goto(`/?screen=${name}`);
+      const phone = page.getByTestId('phone');
+      await expect(phone).toHaveAttribute('data-ready', 'yes');
+
+      await expect(phone).toHaveScreenshot(`${name}-${scheme}.png`);
+    });
+  }
+}

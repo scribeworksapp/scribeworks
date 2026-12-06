@@ -9,6 +9,19 @@ export function deviceRowLabel(recordedAt: string): string {
   return `${Number(m[2])} ${months[Number(m[1]) - 1]} ${m[3]}`;
 }
 
+function pad(n: number): string {
+  return String(n).padStart(2, '0');
+}
+
+// "06:51", or "1:02:03" from an hour up (the mock-up zero-pads minutes on this screen).
+export function deviceClockLabel(ms: number): string {
+  const total = Math.floor(ms / 1000);
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const sec = total % 60;
+  return h > 0 ? `${h}:${pad(m)}:${pad(sec)}` : `${pad(m)}:${pad(sec)}`;
+}
+
 export function sizeLabel(bytes: number): string {
   return `${(bytes / 1_000_000).toFixed(1)} MB`;
 }
