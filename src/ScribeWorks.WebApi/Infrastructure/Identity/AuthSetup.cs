@@ -6,13 +6,14 @@ using ScribeWorks.WebApi.Features.Accounts;
 using ScribeWorks.WebApi.Features.Live;
 using ScribeWorks.WebApi.Infrastructure.Identity.Gate;
 using ScribeWorks.WebApi.Infrastructure.Identity.Google;
+using ScribeWorks.WebApi.Infrastructure.Mcp;
 
 namespace ScribeWorks.WebApi.Infrastructure.Identity;
 
 // How people sign in: Program.cs calls these two hooks, and everything about authentication lives here. The web has a
 // cookie session; a phone sends a device bearer; the default scheme is a selector that sends a request presenting a device
 // bearer (an Authorization bearer header, or the access_token query on /hubs only; see DeviceBearer) to the device scheme
-// and every other one to the cookie, so every policy treats a phone exactly as the same person's cookie. Every endpoint needs an approved person unless it is marked AllowAnonymous or
+// and every other one to the cookie (a request to /mcp goes to the agent bearer scheme), so every policy treats a phone exactly as the same person's cookie. Every endpoint needs an approved person unless it is marked AllowAnonymous or
 // names another policy: SignedIn admits a pending person too, and Admin only an admin.
 public static class AuthSetup
 {
@@ -35,8 +36,7 @@ public static class AuthSetup
                 options.DefaultSignInScheme = CookieAuthenticationDefaults.AuthenticationScheme;
                 options.DefaultSignOutScheme = CookieAuthenticationDefaults.AuthenticationScheme;
             })
-            .AddPolicyScheme(DeviceBearer.SELECTOR_SCHEME, DeviceBearer.SELECTOR_SCHEME, options => options.ForwardDefaultSelector = context
-                => DeviceBearer.IsPresentedOn(context.Request) ? DeviceBearer.SCHEME : CookieAuthenticationDefaults.AuthenticationScheme)
+            .AddPolicyScheme(DeviceBearer.SELECTOR_SCHEME, DeviceBearer.SELECTOR_SCHEME, options => options.ForwardDefaultSelector = context => SchemeFor(context.Request))
             .AddScheme<AuthenticationSchemeOptions, DeviceBearerHandler>(DeviceBearer.SCHEME, _ => { })
             .AddCookie(CookieAuthenticationDefaults.AuthenticationScheme, options =>
             {
@@ -63,6 +63,17 @@ public static class AuthSetup
             .AddPolicy(AdminPolicy.NAME, policy => policy.RequireAuthenticatedUser().AddRequirements(new ApprovedRequirement(), new AdminRequirement()))
             .AddPolicy(LiveHubPolicy.NAME, policy => policy.RequireAuthenticatedUser().AddRequirements(new NotRejectedRequirement()));
         return services;
+    }
+
+    // /mcp is only ever an agent's: its OAuth access token, never the cookie or a device secret. A device secret anywhere else
+    // goes to the device scheme, and every other request to the cookie.
+    private static string SchemeFor(HttpRequest request)
+    {
+        if (request.Path.StartsWithSegments(AgentPolicy.MCP_PATH, StringComparison.OrdinalIgnoreCase))
+        {
+            return AgentPolicy.SCHEME;
+        }
+        return DeviceBearer.IsPresentedOn(request) ? DeviceBearer.SCHEME : CookieAuthenticationDefaults.AuthenticationScheme;
     }
 
     public static WebApplication UseScribeWorksAuth(this WebApplication app)

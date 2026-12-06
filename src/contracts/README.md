@@ -8,3 +8,5 @@ SCR-8's contracts C1–C5 live here too: sign-up settings and auth options (`ide
  The shape check compares every array element with the first, so the first element of a list is the one where a nullable field (such as a speaker's `name`) is null; it is not a rule about order.
 
 `agents/` holds the shapes SCR-7 adds (agent access over MCP): Settings › Agents pages and activity (`agents-page*.json`, `activity-page.json`, `admin-agents-request.json`), the consent screen in each state (`consent-*.json`) and its decision, and the error bodies.
+
+`mcp/` holds the MCP tools' shapes (SCR-7): `tools-list.json` (every tool's name, description and input schema, compared whole), one result golden per tool, the empty list with its hint, the clean transcript with its note, and the refusals (`error-*.json`; the two tool errors are `isError` results, `error-agents-off.json` is the HTTP 403 body).
