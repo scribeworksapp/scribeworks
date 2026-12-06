@@ -14,6 +14,9 @@ public class VocabularyContractTests : CleanupFixture
 {
     private const string VOCABULARY = "/api/vocabulary";
 
+    [SetUp]
+    public async Task EmptyVocabulary() => await Seed.ClearVocabularyAsync();
+
     [Test]
     public async Task GetVocabulary_ForMineAndServer_ShouldMatchTheirGoldens()
     {
