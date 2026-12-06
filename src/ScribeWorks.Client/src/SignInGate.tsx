@@ -10,7 +10,8 @@ import {
 } from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
 import { api, signInUrl } from './api/client';
-import { AuthOptionsProvider } from './AuthOptionsContext';
+import { AuthOptionsProvider, useAuthOptions } from './AuthOptionsContext';
+import { NoIdentityPage } from './pages/NoIdentityPage';
 import type { Me } from './api/meTypes';
 
 const SIGNED_OUT: Me = {
@@ -93,6 +94,7 @@ export function RequireSignIn({
   children: ReactNode;
 }) {
   const { me, failed, retry } = useContext(MeContext);
+  const options = useAuthOptions();
   const location = useLocation();
 
   if (failed) {
@@ -107,6 +109,11 @@ export function RequireSignIn({
   }
   if (!me) return null;
   if (!me.signedIn) {
+    // Wait for the options: behind a proxy this is W17, never the sign-in page (C7).
+    if (!options) return null;
+    if (options.mode === 'proxy' && options.proxy) {
+      return <NoIdentityPage proxyName={options.proxy.name} refused={options.proxy.refused} />;
+    }
     return <Navigate to={signInUrl(location.pathname + location.search)} replace />;
   }
   if (me.state === 'pending' && !allowPending) return <Navigate to="/pending" replace />;

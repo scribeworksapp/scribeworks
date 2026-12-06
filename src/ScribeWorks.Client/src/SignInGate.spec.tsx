@@ -9,6 +9,20 @@ const signedOut = {
   state: null,
   isAdmin: false,
 };
+const googleOptions = {
+  google: true,
+  signupMode: 'approval',
+  allowedDomains: [],
+  mode: 'google',
+  proxy: null,
+};
+const proxyOptions = (refused: string | null) => ({
+  google: false,
+  signupMode: 'approval',
+  allowedDomains: [],
+  mode: 'proxy',
+  proxy: { name: 'Acme sign-in', signOutUrl: null, refused },
+});
 const person = (state: string) => ({
   signedIn: true,
   name: 'Sam Rivera',
@@ -20,6 +34,8 @@ const person = (state: string) => ({
 
 test('gate: signed-out person goes to sign-in', async ({ mount, page }) => {
   await page.route('**/api/me', (route) => route.fulfill({ json: signedOut }));
+  // The gate waits for the auth options before it chooses between sign-in and W17.
+  await page.route('**/api/auth/options', (route) => route.fulfill({ json: googleOptions }));
 
   const component = await mount(<SignInGateStory />, { hooksConfig: { route: '/recordings?x=1' } });
 
@@ -63,4 +79,60 @@ test('gate: failed /api/me shows an error with retry, not sign-in', async ({ mou
   await expect(component.getByText('Sign-in page')).toHaveCount(0);
   await page.getByRole('button', { name: 'Try again' }).click();
   await expect(component.getByText('Recordings page')).toBeVisible();
+});
+
+test('gate: google mode still shows the sign-in page', async ({ mount, page }) => {
+  await page.route('**/api/me', (route) => route.fulfill({ json: signedOut }));
+  await page.route('**/api/auth/options', (route) => route.fulfill({ json: googleOptions }));
+
+  const component = await mount(<SignInGateStory />, { hooksConfig: { route: '/recordings' } });
+
+  await expect(component.getByText('Sign-in page')).toBeVisible();
+  await expect(component.getByText('No sign-in arrived')).toHaveCount(0);
+});
+
+test('gate: proxy mode, signed out, shows no identity arrived', async ({ mount, page }) => {
+  await page.route('**/api/me', (route) => route.fulfill({ json: signedOut }));
+  await page.route('**/api/auth/options', (route) =>
+    route.fulfill({ json: proxyOptions('no_identity') }),
+  );
+
+  const component = await mount(<SignInGateStory />, { hooksConfig: { route: '/recordings' } });
+
+  await expect(component.getByRole('heading')).toHaveText('No sign-in arrived from Acme sign-in');
+  await expect(component.getByText('Sign-in page')).toHaveCount(0);
+});
+
+test('gate: proxy mode with no refusal and no session also shows no identity arrived', async ({
+  mount,
+  page,
+}) => {
+  await page.route('**/api/me', (route) => route.fulfill({ json: signedOut }));
+  await page.route('**/api/auth/options', (route) => route.fulfill({ json: proxyOptions(null) }));
+
+  const component = await mount(<SignInGateStory />, { hooksConfig: { route: '/recordings' } });
+
+  await expect(component.getByRole('heading')).toHaveText('No sign-in arrived from Acme sign-in');
+});
+
+test('gate: account_disabled shows account turned off', async ({ mount, page }) => {
+  await page.route('**/api/me', (route) => route.fulfill({ json: signedOut }));
+  await page.route('**/api/auth/options', (route) =>
+    route.fulfill({ json: proxyOptions('account_disabled') }),
+  );
+
+  const component = await mount(<SignInGateStory />, { hooksConfig: { route: '/recordings' } });
+
+  await expect(component.getByText('Your account is turned off. Ask an admin.')).toBeVisible();
+  await expect(component.getByText('No sign-in arrived')).toHaveCount(0);
+  await expect(component.getByRole('button', { name: 'Try again' })).toBeVisible();
+});
+
+test('gate: proxy mode, pending, still shows the pending page', async ({ mount, page }) => {
+  await page.route('**/api/me', (route) => route.fulfill({ json: person('pending') }));
+  await page.route('**/api/auth/options', (route) => route.fulfill({ json: proxyOptions(null) }));
+
+  const component = await mount(<SignInGateStory />, { hooksConfig: { route: '/recordings' } });
+
+  await expect(component.getByText('Pending page')).toBeVisible();
 });
