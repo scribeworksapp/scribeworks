@@ -58,6 +58,7 @@ These are recorded on SCR-562 in ShipLean.
 | D11 | The phone can't be reached | "Phone not connected" with the buttons off. A send that fails shows "Couldn't reach your phone" for a few seconds, with no retry |
 | D12 | CI for the native builds | Native jobs don't cancel each other |
 | D13 | Stop on the Wear OS Tile | It stops and saves at once, with no "Stop and save?". A Tile has no way to ask, so it works like the Smart Stack button. Only the app screens (W3, A3) confirm |
+| D14 | Tapping the Smart Stack card outside its buttons | The system's own full-screen view of the Live Activity, with Open on iPhone. Opening our watch app would need the Live Activity's attributes compiled into the watch target too |
 
 ### Choices made while drawing
 
@@ -68,7 +69,7 @@ These weren't asked. Each one is easy to change.
 - With no connection the time shows dashes, because the watch can't know about a pause it didn't see.
 - "Couldn't reach your phone" shows for about 3 s. After a stop the watch shows "Saved" for 2 s, then "Not recording".
 - On Apple Watch the words say "iPhone": "Start on your iPhone", "iPhone not connected", "Couldn't reach your iPhone".
-- On the Smart Stack card the three buttons are icon-only capsules, about 54×36 pt each, in one row under the time. Apple advises one control in this layout, so it's tight, but all three fit. Tapping the card outside the buttons opens the watch app.
+- On the Smart Stack card the three buttons are icon-only capsules, about 54×36 pt each, in one row under the time. Apple advises one control in this layout, so it's tight, but all three fit. Tapping the card outside the buttons shows the system's own full-screen view of the Live Activity (D14).
 
 ## Regenerating the PNGs
 
