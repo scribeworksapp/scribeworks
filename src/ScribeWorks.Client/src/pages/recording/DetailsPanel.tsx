@@ -15,7 +15,12 @@ export function DetailsPanel({
   const owner = recording.access === 'owner';
   const rows: [string, string][] = [
     ...(owner ? [] : [['Owner', recording.ownerName] as [string, string]]),
-    ['Source', recording.sourceLabel],
+    [
+      'Source',
+      owner && recording.phoneName
+        ? `${recording.sourceLabel} · ${recording.phoneName}`
+        : recording.sourceLabel,
+    ],
     ['Recorded', recording.recordedLabel],
     ...(owner && recording.copiedLabel
       ? [['Copied', recording.copiedLabel] as [string, string]]
@@ -26,7 +31,6 @@ export function DetailsPanel({
     ...(owner && recording.uploadedLabel
       ? [['Uploaded', recording.uploadedLabel] as [string, string]]
       : []),
-    ...(owner && recording.phoneName ? [['Phone', recording.phoneName] as [string, string]] : []),
     ['Model', recording.engine],
     ...(recording.speakers.foundLabel
       ? [['Speakers', recording.speakers.foundLabel] as [string, string]]

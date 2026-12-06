@@ -482,6 +482,27 @@ test('RecordingPage_WhenOwner_ShouldShowTheSharingLabel', async ({ mount, page }
   await expect(component.getByLabel('Rename')).toBeVisible();
 });
 
+test('RecordingPage_WhenOwnerWithPhoneName_ShouldShowTheSourceWithPhoneSuffix', async ({
+  mount,
+  page,
+}) => {
+  await page.route(`**/api/recordings/${id}`, (r) =>
+    r.fulfill({ json: { ...golden, sourceLabel: 'Plaud NOTE', phoneName: 'Pixel 8' } }),
+  );
+  const component = await mount(<RecordingPageStory />, route);
+  await expect(component.getByLabel('Details')).toContainText('Plaud NOTE · Pixel 8');
+});
+
+test('RecordingPage_WhenNoPhoneName_ShouldShowTheSourceAlone', async ({ mount, page }) => {
+  await page.route(`**/api/recordings/${id}`, (r) =>
+    r.fulfill({ json: { ...golden, sourceLabel: 'Plaud NOTE', phoneName: null } }),
+  );
+  const component = await mount(<RecordingPageStory />, route);
+  const details = component.getByLabel('Details');
+  await expect(details).toContainText('Plaud NOTE');
+  await expect(details).not.toContainText('Plaud NOTE ·');
+});
+
 test('RecordingPage_WhenViewer_ShouldShowTheBannerAndNoOwnerActions', async ({ mount, page }) => {
   await page.route(`**/api/recordings/${id}`, (r) => r.fulfill({ json: { ...viewerGolden, id } }));
   const component = await mount(<RecordingPageStory />, route);
