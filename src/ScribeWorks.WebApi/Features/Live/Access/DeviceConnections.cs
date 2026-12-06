@@ -21,11 +21,7 @@ namespace ScribeWorks.WebApi.Features.Live.Access;
 // connections of that session through AbortHere (SessionEndSubscriber). The same add-then-re-read covers a connection opening
 // on another instance as the session ends.
 [RegisterSingleton(Concrete = true)]
-public sealed partial class DeviceConnections(
-    IHubSessionCheck check,
-    SessionEndPublisher ends,
-    HubClosingConnections closing,
-    ILogger<DeviceConnections> logger)
+public sealed partial class DeviceConnections(IHubSessionCheck check, SessionEndPublisher ends, ILogger<DeviceConnections> logger)
 {
     private readonly Lock _lock = new();
 
@@ -91,10 +87,6 @@ public sealed partial class DeviceConnections(
 
     private void Abort(Guid sessionId, HubCallerContext connection)
     {
-        if (connection.User is { } caller)
-        {
-            closing.MarkClosing(connection.ConnectionId, caller);
-        }
         try
         {
             connection.Abort();

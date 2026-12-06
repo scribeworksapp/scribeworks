@@ -27,7 +27,11 @@ public sealed class UnprobedConnection : IAsyncDisposable
         };
     }
 
-    public static UnprobedConnection Create(WebApplicationFactory<ApiMarker> factory, string secret, HttpTransportType transport)
+    public static UnprobedConnection Create(
+        WebApplicationFactory<ApiMarker> factory,
+        string secret,
+        HttpTransportType transport,
+        HubHttpCapture? httpCapture = null)
     {
         var server = factory.Server;
         var authorization = $"Bearer {secret}";
@@ -36,7 +40,16 @@ public sealed class UnprobedConnection : IAsyncDisposable
             {
                 options.Transports = transport;
                 options.Headers["Authorization"] = authorization;
-                options.HttpMessageHandlerFactory = _ => server.CreateHandler();
+                options.HttpMessageHandlerFactory = _ =>
+                {
+                    var inner = server.CreateHandler();
+                    if (httpCapture != null)
+                    {
+                        httpCapture.InnerHandler = inner;
+                        return httpCapture;
+                    }
+                    return inner;
+                };
                 options.WebSocketFactory = async (context, cancellationToken) =>
                 {
                     var client = server.CreateWebSocketClient();

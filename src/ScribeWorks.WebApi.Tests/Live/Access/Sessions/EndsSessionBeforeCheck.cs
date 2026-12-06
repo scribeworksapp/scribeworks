@@ -13,67 +13,55 @@ namespace ScribeWorks.WebApi.Tests.Live.Access.Sessions;
 // DeviceConnections registering a connection and re-reading it. The end is written straight to the table, not through
 // IDeviceSessions.EndAsync, so it does not abort the connection itself: only the re-read can catch it, as when the end
 // committed before the registration.
-public sealed class EndsSessionBeforeCheck : IHubSessionCheck
+public sealed class EndsSessionBeforeCheck
 {
     private IHubSessionCheck _inner = null!;
 
     private IServiceScopeFactory _scopes = null!;
 
+    private LongPollingSessionEndSynchronizer? _longPollingRace;
+
     private Guid? _armed;
-
-    private int _pollsBeforeSessionEnd;
-
-    private TaskCompletionSource? _pollsSeen;
 
     public bool Ended { get; private set; }
 
-    // Waits for this many hub long-polling GETs (the id query on /hubs/live) before ending the armed session, so the test
-    // proves a poll after the end closes cleanly rather than depending on scheduler luck.
-    public void AwaitHubPollsBeforeSessionEnd(int count)
-    {
-        _pollsBeforeSessionEnd = count;
-        _pollsSeen = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-    }
-
-    public void HubPollObserved()
-    {
-        if (_pollsBeforeSessionEnd <= 0)
-        {
-            return;
-        }
-        if (Interlocked.Decrement(ref _pollsBeforeSessionEnd) == 0)
-        {
-            _pollsSeen?.TrySetResult();
-        }
-    }
-
-    public IHubSessionCheck Around(IHubSessionCheck inner, IServiceProvider services)
+    public IHubSessionCheck Around(IHubSessionCheck inner, IServiceProvider services, LongPollingSessionEndSynchronizer? longPollingRace = null)
     {
         _inner = inner;
         _scopes = services.GetRequiredService<IServiceScopeFactory>();
-        return this;
+        _longPollingRace = longPollingRace;
+        return new Check(this);
     }
 
     public void Arm(Guid sessionId) => _armed = sessionId;
 
-    public async Task<bool> AllowsAsync(ClaimsPrincipal caller)
+    public void ArmLongPollingRace(LongPollingSessionEndSynchronizer sync)
     {
-        if (_armed is { } sessionId && DeviceSessionClaim.Of(caller) == sessionId)
+        _longPollingRace = sync;
+        sync.Arm();
+    }
+
+    private sealed class Check(EndsSessionBeforeCheck host) : IHubSessionCheck
+    {
+        public async Task<bool> AllowsAsync(ClaimsPrincipal caller)
         {
-            _armed = null;
-            if (_pollsSeen is { } pollsSeen)
+            if (host._armed is { } sessionId && DeviceSessionClaim.Of(caller) == sessionId)
             {
-                await pollsSeen.Task;
+                host._armed = null;
+                if (host._longPollingRace is { IsArmed: true })
+                {
+                    await host._longPollingRace.WaitForPostHandshakePollAsync();
+                }
+                await using var scope = host._scopes.CreateAsyncScope();
+                var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+                var now = scope.ServiceProvider.GetRequiredService<TimeProvider>().GetUtcNow();
+                host.Ended = await db.DeviceSessions
+                    .Where(s => s.Id == sessionId && s.EndedAt == null)
+                    .ExecuteUpdateAsync(set => set
+                        .SetProperty(s => s.EndedAt, now)
+                        .SetProperty(s => s.EndReason, (DeviceSessionEndReason?)DeviceSessionEndReason.WebSignOut)) == 1;
             }
-            await using var scope = _scopes.CreateAsyncScope();
-            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-            var now = scope.ServiceProvider.GetRequiredService<TimeProvider>().GetUtcNow();
-            Ended = await db.DeviceSessions
-                .Where(s => s.Id == sessionId && s.EndedAt == null)
-                .ExecuteUpdateAsync(set => set
-                    .SetProperty(s => s.EndedAt, now)
-                    .SetProperty(s => s.EndReason, (DeviceSessionEndReason?)DeviceSessionEndReason.WebSignOut)) == 1;
+            return await host._inner.AllowsAsync(caller);
         }
-        return await _inner.AllowsAsync(caller);
     }
 }

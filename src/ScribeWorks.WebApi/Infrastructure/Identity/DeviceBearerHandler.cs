@@ -6,7 +6,6 @@ using Microsoft.Extensions.Options;
 using ScribeWorks.WebApi.Features.Accounts;
 using ScribeWorks.WebApi.Features.DeviceSessions;
 using ScribeWorks.WebApi.Features.DeviceSessions.Data;
-using ScribeWorks.WebApi.Features.Live.Access;
 using ScribeWorks.WebApi.Infrastructure.Identity.Device;
 
 namespace ScribeWorks.WebApi.Infrastructure.Identity;
@@ -24,9 +23,7 @@ public sealed class DeviceBearerHandler(
     IOptionsMonitor<AuthenticationSchemeOptions> options,
     ILoggerFactory logger,
     UrlEncoder encoder,
-    IServiceScopeFactory scopes,
-    HubConnections hubConnections,
-    HubClosingConnections closingHubConnections)
+    IServiceScopeFactory scopes)
     : AuthenticationHandler<AuthenticationSchemeOptions>(options, logger, encoder)
 {
     public const string SESSION_ENDED = "session_ended";
@@ -53,8 +50,7 @@ public sealed class DeviceBearerHandler(
             {
                 await sessions.EndAsync(session.Id, DeviceSessionEndReason.Expired);
             }
-            var closingPoll = AuthenticateClosingHubPoll(session.Id);
-            return closingPoll ?? Ended();
+            return Ended();
         }
         var user = await scope.ServiceProvider.GetRequiredService<IUserAccounts>().FindAsync(session.UserId);
         if (user == null || user.State == UserState.Rejected)
@@ -72,32 +68,6 @@ public sealed class DeviceBearerHandler(
     protected override Task HandleChallengeAsync(AuthenticationProperties properties) => WriteErrorAsync(StatusCodes.Status401Unauthorized, _refusal);
 
     protected override Task HandleForbiddenAsync(AuthenticationProperties properties) => WriteErrorAsync(StatusCodes.Status403Forbidden, AuthSetup.NOT_ALLOWED);
-
-    // Long-polling opens a connection with one request and polls on others. When the hub aborts a connection because its
-    // session ended (contract L3), the next poll can arrive before the client sees the abort; it must close cleanly (204),
-    // not as 401 session_ended on a brand-new request.
-    private AuthenticateResult? AuthenticateClosingHubPoll(Guid sessionId)
-    {
-        if (!Request.Path.StartsWithSegments("/hubs", StringComparison.OrdinalIgnoreCase))
-        {
-            return null;
-        }
-        var connectionToken = Request.Query["id"].SingleOrDefault();
-        if (string.IsNullOrEmpty(connectionToken))
-        {
-            return null;
-        }
-        ClaimsPrincipal? caller = hubConnections.TryGet(connectionToken, out var connection) ? connection.User : null;
-        if (caller is null && !closingHubConnections.TryAuthenticate(connectionToken, sessionId, out caller))
-        {
-            return null;
-        }
-        if (caller is null || DeviceSessionClaim.Of(caller) != sessionId)
-        {
-            return null;
-        }
-        return AuthenticateResult.Success(new AuthenticationTicket(caller, Scheme.Name));
-    }
 
     private AuthenticateResult Ended()
     {
