@@ -20,13 +20,23 @@ function Navigator() {
   return null;
 }
 
-// Pushes the page down after mount, as late fonts or content would: window.shiftLayout().
+// Pushes the page down after mount, as late fonts or content would: each window.shiftLayout() adds a block above the
+// page. Scroll anchoring is off, as in a browser that lacks it, so the shift really moves the line.
 function LateContent() {
-  const [shifted, setShifted] = useState(false);
+  const [shifts, setShifts] = useState(0);
   useEffect(() => {
-    (window as unknown as { shiftLayout: () => void }).shiftLayout = () => setShifted(true);
+    (window as unknown as { shiftLayout: () => void }).shiftLayout = () => {
+      document.documentElement.style.overflowAnchor = 'none';
+      setShifts((n) => n + 1);
+    };
   }, []);
-  return shifted ? <div data-testid="late-content" style={{ height: 1500 }} /> : null;
+  return (
+    <>
+      {Array.from({ length: shifts }, (_, i) => (
+        <div key={i} data-testid="late-content" style={{ height: 1500 }} />
+      ))}
+    </>
+  );
 }
 
 export function RecordingPageStory() {

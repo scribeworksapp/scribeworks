@@ -17,8 +17,8 @@ const id = golden.id;
 const route = { hooksConfig: { route: `/recordings/${id}` } };
 
 // A valid, silent WAV (10 s, 8 kHz, 8-bit mono), so the player's <audio> loads instead of erroring.
-function silentWav(): Buffer {
-  const data = Buffer.alloc(80_000, 128);
+function silentWav(seconds = 10): Buffer {
+  const data = Buffer.alloc(seconds * 8000, 128);
   const header = Buffer.alloc(44);
   header.write('RIFF', 0);
   header.writeUInt32LE(36 + data.length, 4);
@@ -37,8 +37,8 @@ function silentWav(): Buffer {
 
 // The audio URL is answered at the test boundary, so no spec depends on an unrouted URL. A spec that wants the audio
 // to fail routes it again.
-test.beforeEach(async ({ page }) => {
-  const wav = silentWav();
+async function routeAudio(page: Page, seconds = 10) {
+  const wav = silentWav(seconds);
   await page.route(`**/api/recordings/${id}/audio**`, (r) => {
     // A browser can only seek a source that answers byte ranges.
     const range = /bytes=(\d+)-(\d*)/.exec(r.request().headers()['range'] ?? '');
@@ -55,7 +55,9 @@ test.beforeEach(async ({ page }) => {
       },
     });
   });
-});
+}
+
+test.beforeEach(async ({ page }) => routeAudio(page));
 
 for (const scheme of ['light', 'dark'] as const) {
   test(`recording: transcript from golden (${scheme})`, async ({ mount, page }) => {
@@ -533,11 +535,11 @@ test('recording: highlights and scrolls to the linked line', async ({ mount, pag
     })),
   };
   await page.route(`**/api/recordings/${id}`, (r) => r.fulfill({ json: long }));
+  await routeAudio(page, 800);
   const component = await mount(<RecordingPageStory />, linked('605'));
 
-  // The fixture's audio is shorter than the link, so the player's clock can move the highlight to another line:
-  // find the linked line by its text, not by the highlight.
   const line = component.locator('li', { hasText: 'Line number 60' });
+  await expect(line).toHaveAttribute('aria-current', 'true');
   await expect(line).toBeInViewport();
 });
 
@@ -558,6 +560,7 @@ test('recording: keeps the linked line in view when the layout shifts after moun
     })),
   };
   await page.route(`**/api/recordings/${id}`, (r) => r.fulfill({ json: long }));
+  await routeAudio(page, 800);
   const component = await mount(<RecordingPageStory />, linked('605'));
   const line = component.locator('li', { hasText: 'Line number 60' });
   await expect(line).toBeInViewport();
@@ -568,7 +571,8 @@ test('recording: keeps the linked line in view when the layout shifts after moun
 
   // Once the person scrolls, a later shift no longer pulls them back.
   await page.mouse.wheel(0, -300);
-  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.evaluate(() => (window as unknown as { shiftLayout: () => void }).shiftLayout());
+  await expect(page.getByTestId('late-content')).toHaveCount(2);
   await expect(line).not.toBeInViewport();
 });
 
