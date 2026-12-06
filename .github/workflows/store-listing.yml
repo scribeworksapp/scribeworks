@@ -1,0 +1,87 @@
+name: Store listing
+
+# The pull-request check for store/. Path-filtered, so it is NOT a required check: a required path-filtered check
+# sits pending forever on a pull request that does not touch its paths.
+# Runs the store/ unit tests, stages the listing, checks the stores' limits and images, and dry-runs both stores
+# without writing. On a fork pull request (no secrets) the dry runs end green with one notice. Until the store
+# secrets exist (docs/mobile-release.md, One-time setup), each dry run ends green with a notice instead of failing;
+# once a store's secrets are set, its dry run runs for real.
+
+on:
+  pull_request:
+    paths:
+      - "store/**"
+      - ".github/workflows/store-listing.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: store-listing-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      # The one notice: the dry-run jobs below are skipped on a fork.
+      - name: Note the skipped dry runs on a fork
+        if: ${{ github.event.pull_request.head.repo.fork }}
+        run: echo "::notice::Fork pull request, no secrets, so the store dry runs are skipped."
+      - uses: actions/checkout@v4
+      - name: Unit tests
+        run: python3 -I -m unittest discover -s store/tests
+      - name: Shellcheck
+        run: shellcheck store/push_listing.sh
+      - name: Stage the listing
+        run: python3 -I store/stage_images.py --out "$RUNNER_TEMP/staged"
+      - name: Check limits and images
+        run: python3 -I store/check_listing.py "$RUNNER_TEMP/staged"
+
+  dry-run-android:
+    needs: check
+    if: ${{ !github.event.pull_request.head.repo.fork }}
+    runs-on: ubuntu-latest
+    env:
+      GOOGLE_PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
+    steps:
+      - name: Note the skipped dry run until the Play secret exists
+        if: ${{ env.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON == '' }}
+        run: echo "::notice::No GOOGLE_PLAY_SERVICE_ACCOUNT_JSON secret yet, so the Google Play dry run is skipped."
+      - uses: actions/checkout@v4
+        if: ${{ env.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON != '' }}
+      # fastlane comes from store/Gemfile; the runner image has no bundler.
+      - uses: ruby/setup-ruby@v1
+        if: ${{ env.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON != '' }}
+        with:
+          ruby-version: "3.3"
+      # Play validates the whole edit (text and images) and discards it.
+      - name: Validate the listing on Google Play
+        if: ${{ env.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON != '' }}
+        run: store/push_listing.sh android verify
+
+  dry-run-ios:
+    needs: check
+    if: ${{ !github.event.pull_request.head.repo.fork }}
+    runs-on: ${{ vars.STORE_IOS_RUNNER || 'ubuntu-latest' }}
+    env:
+      ASC_API_KEY_ID: ${{ secrets.ASC_API_KEY_ID }}
+      ASC_API_KEY_ISSUER_ID: ${{ secrets.ASC_API_KEY_ISSUER_ID }}
+      ASC_API_KEY_P8: ${{ secrets.ASC_API_KEY_P8 }}
+    steps:
+      # Skipped only when none of the three is set: a half-set key runs and fails with the missing secret's name.
+      - name: Note the skipped dry run until the App Store secrets exist
+        if: ${{ env.ASC_API_KEY_ID == '' && env.ASC_API_KEY_ISSUER_ID == '' && env.ASC_API_KEY_P8 == '' }}
+        run: echo "::notice::No ASC_API_KEY_* secrets yet, so the App Store dry run is skipped."
+      - uses: actions/checkout@v4
+        if: ${{ env.ASC_API_KEY_ID != '' || env.ASC_API_KEY_ISSUER_ID != '' || env.ASC_API_KEY_P8 != '' }}
+      # fastlane comes from store/Gemfile; the runner image has no bundler.
+      - uses: ruby/setup-ruby@v1
+        if: ${{ env.ASC_API_KEY_ID != '' || env.ASC_API_KEY_ISSUER_ID != '' || env.ASC_API_KEY_P8 != '' }}
+        with:
+          ruby-version: "3.3"
+      # deliver has no validate-only mode: this only downloads the current listing, so it proves the key, the app
+      # record and the runner, not the text or screenshots.
+      - name: Download the current App Store listing
+        if: ${{ env.ASC_API_KEY_ID != '' || env.ASC_API_KEY_ISSUER_ID != '' || env.ASC_API_KEY_P8 != '' }}
+        run: store/push_listing.sh ios verify

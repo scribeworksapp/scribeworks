@@ -1,0 +1,1 @@
+transcribe,recorder,voice,memo,speech,text,transcript,meeting,notes,speakers,summary,audio

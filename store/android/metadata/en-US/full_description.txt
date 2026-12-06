@@ -1,0 +1,24 @@
+ScribeWorks records and transcribes audio on your phone, then keeps it on your own server.
+
+Record or import
+Tap Record to capture audio with the phone's microphone, with a level meter so you can see it is listening. Or share an audio file into the app from any other app. Everything lands in one list of recordings.
+
+Transcribed on your phone
+The speech-to-text model runs on the phone. The first recording downloads the model (about 375 MB), and you can see its progress in Settings. After that, transcripts do not need a network. The audio and the transcript are then uploaded to your own ScribeWorks server, not to the makers of ScribeWorks.
+
+See who said what
+The server finds the speakers in a recording. You name each one, and ScribeWorks can suggest names for voices you have asked it to remember.
+
+Summaries and clean-up
+The server can write a summary, tidy up the transcript and use a vocabulary of your own words. This is done by the AI model your server's admin sets up. If none is set up, you still get the transcript.
+
+Read, search and share on the web
+The ScribeWorks web app lets you read, search and share your recordings from a computer.
+
+Bluetooth voice recorders
+If you pair a Bluetooth voice recorder, the app can copy its recordings to the phone and transcribe them like any other. Bluetooth is used only for that.
+
+Your server, your data
+Sign in to your own ScribeWorks server. On the sign-in screen, type its address under "Your server". Sign-in happens in your browser on the server's own page.
+
+ScribeWorks is open source (MIT) and self-hostable. The code is at github.com/scribeworksapp/scribeworks.
