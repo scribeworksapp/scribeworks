@@ -46,6 +46,7 @@ jobs:
               - src/pnpm-lock.yaml
               - src/ScribeWorks.Mobile/assets/**
               - src/ScribeWorks.Mobile/modules/**
+              - src/ScribeWorks.Mobile/targets/**
               - src/ScribeWorks.Mobile/plugins/**
               - .github/actions/mobile-android-build/**
             store:
@@ -212,6 +213,66 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/mobile-android-build
+
+  # Proves the iOS project (app, local Swift modules, widget extension) compiles for the simulator. Not a required check.
+  mobile-ios-build:
+    needs: changes
+    if: needs.changes.outputs.native == 'true'
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: src/package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: src/pnpm-lock.yaml
+      - name: Install dependencies
+        working-directory: src
+        run: pnpm install --frozen-lockfile --filter scribe-works-mobile...
+      - name: Generate the iOS project
+        working-directory: src/ScribeWorks.Mobile
+        run: pnpm exec expo prebuild --platform ios --clean --no-install
+      - name: Install pods
+        working-directory: src/ScribeWorks.Mobile/ios
+        run: pod install
+      - name: Build for the simulator
+        working-directory: src/ScribeWorks.Mobile/ios
+        run: |
+          set -o pipefail
+          if ! xcodebuild -workspace ScribeWorks.xcworkspace -scheme ScribeWorks -sdk iphonesimulator \
+            -configuration Debug -derivedDataPath build CODE_SIGNING_ALLOWED=NO build > xcodebuild.log 2>&1; then
+            grep -E "error:|\*\* BUILD FAILED" xcodebuild.log | head -50 || true
+            echo "---- last 150 lines ----"
+            tail -150 xcodebuild.log
+            exit 1
+          fi
+          tail -5 xcodebuild.log
+      # The Live Activity buttons run in the app's process, so the app executable must hold the intents
+      # (targets/lock-card/_shared is linked to both targets), and the widget extension must be embedded.
+      - name: The app holds the intents and the widget extension
+        working-directory: src/ScribeWorks.Mobile/ios/build/Build/Products/Debug-iphonesimulator
+        run: |
+          app=ScribeWorks.app
+          ls -R "$app/PlugIns" | head -20
+          if ! ls -d "$app"/PlugIns/*.appex >/dev/null 2>&1; then
+            echo "No widget extension (.appex) inside $app" >&2
+            exit 1
+          fi
+          # Debug builds may keep the code in ScribeWorks.debug.dylib next to the executable.
+          binaries=("$app/ScribeWorks")
+          for f in "$app"/*.debug.dylib; do [ -e "$f" ] && binaries+=("$f"); done
+          for b in "${binaries[@]}"; do
+            if strings -a "$b" | grep -q LockCardStopIntent; then
+              echo "LockCardStopIntent found in $b"
+              exit 0
+            fi
+          done
+          echo "LockCardStopIntent is not in the app binary: ${binaries[*]}" >&2
+          exit 1
 
   # The release scripts Mobile release runs (store/), unit-tested (store filter).
   store-scripts:
