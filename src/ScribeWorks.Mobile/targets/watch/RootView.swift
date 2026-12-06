@@ -4,13 +4,11 @@ import WatchKit
 /// The watch app screen (A1 to A6). Observes the link, sends one command per tap and shows the outcome.
 struct RootView<L: PhoneLink>: View {
   @ObservedObject var link: L
-  @State private var notice: Notice?
-  @State private var noticeTask: Task<Void, Never>?
+  // All feedback decisions live in the reducer (SendFeedback.reduce); this view only runs timers, the haptic and
+  // the link calls.
+  @State private var feedback = FeedbackState()
   @State private var confirmingStop = false
-  // The recording the Stop dialog was opened for; confirming stops that one, even if another has started since.
-  @State private var stopRecordingId = ""
-  @State private var pending: PendingSend?
-  @State private var pendingTask: Task<Void, Never>?
+  @State private var nextId = 0
 
   private var watchState: WatchState? {
     if case .connected(let value) = link.state { return value }
@@ -20,21 +18,18 @@ struct RootView<L: PhoneLink>: View {
   var body: some View {
     NavigationStack {
       RemoteContent(
-        state: link.state, notice: notice,
+        state: link.state, notice: feedback.notice, timerStartMs: feedback.timerStartMs,
         onPauseResume: {
           guard let state = watchState else { return }
-          send(state.phase == "paused" ? "resume" : "pause", recordingId: state.recordingId)
+          send(state.phase == "paused" ? "resume" : "pause", state: state)
         },
         onBookmark: {
           guard let state = watchState else { return }
-          send(
-            "bookmark", recordingId: state.recordingId,
-            pending: PendingSend(
-              kind: .bookmark, recordingId: state.recordingId, bookmarkCount: state.bookmarkCount))
+          send("bookmark", state: state)
         },
         onStop: {
           guard let state = watchState else { return }
-          stopRecordingId = state.recordingId
+          apply(.stopConfirmOpened(recordingId: state.recordingId))
           confirmingStop = true
         }
       )
@@ -43,18 +38,17 @@ struct RootView<L: PhoneLink>: View {
       .tint(WatchColors.signal)
       .confirmationDialog("Stop and save?", isPresented: $confirmingStop, titleVisibility: .visible) {
         Button("Stop and save", role: .destructive) {
-          let id = stopRecordingId
-          send("stop", recordingId: id, pending: PendingSend(kind: .stop, recordingId: id, bookmarkCount: 0))
+          if case .sendStop(let id)? = apply(.stopConfirmed) {
+            send("stop", recordingId: id, bookmarkCount: watchState?.bookmarkCount ?? 0)
+          }
         }
         Button("Cancel", role: .cancel) {}
       } message: {
         Text(stopSummary)
       }
-      .onChange(of: link.state) { _, newState in
+      .onChange(of: link.state, initial: true) { _, newState in
         guard case .connected(let value) = newState else { return }
-        let step = SendFeedback.step(pending: pending, state: value)
-        pending = step.pending
-        if let notice = step.notice { show(notice, seconds: 2) }
+        apply(.phoneState(value, nowMs: Int64(Date().timeIntervalSince1970 * 1000)))
       }
     }
   }
@@ -70,34 +64,41 @@ struct RootView<L: PhoneLink>: View {
     return bookmarks.isEmpty ? WatchText.time(elapsed) : "\(WatchText.time(elapsed)) · \(bookmarks)"
   }
 
-  // The command carries the recordingId of the state on screen. One send, no retry (D11). A reply only means the
-  // phone heard it, so "added" and "Saved" come from the next state (SendFeedback.step); with no matching state in
-  // 3 s nothing is shown.
-  private func send(_ command: String, recordingId: String, pending newPending: PendingSend? = nil) {
-    WKInterfaceDevice.current().play(.click)
-    pendingTask?.cancel()
-    pending = newPending
-    if newPending != nil {
-      pendingTask = Task { @MainActor in
-        try? await Task.sleep(nanoseconds: 3_000_000_000)
-        if !Task.isCancelled { pending = nil }
+  /// Runs one event through the reducer and starts the notice timer when it showed a new notice.
+  @discardableResult private func apply(_ event: FeedbackEvent) -> FeedbackEffect? {
+    let before = feedback.noticeSeq
+    let (next, effect) = SendFeedback.reduce(feedback, event)
+    feedback = next
+    if next.noticeSeq != before, let notice = next.notice {
+      let seq = next.noticeSeq
+      let seconds: UInt64 = notice == .couldntReach ? 3 : 2
+      Task { @MainActor in
+        try? await Task.sleep(nanoseconds: seconds * 1_000_000_000)
+        apply(.noticeExpired(seq: seq))
       }
+    }
+    return effect
+  }
+
+  private func send(_ command: String, state: WatchState) {
+    send(command, recordingId: state.recordingId, bookmarkCount: state.bookmarkCount)
+  }
+
+  // The command carries the recordingId of the state on screen. One send, no retry (D11). A reply only means the
+  // phone heard it, so "added" and "Saved" come from the next state; with no matching state in 3 s the reducer
+  // drops the pending entry with no notice.
+  private func send(_ command: String, recordingId: String, bookmarkCount: Int) {
+    WKInterfaceDevice.current().play(.click)
+    nextId += 1
+    let id = nextId
+    apply(.tap(id: id, command: command, recordingId: recordingId, bookmarkCount: bookmarkCount))
+    Task { @MainActor in
+      try? await Task.sleep(nanoseconds: 3_000_000_000)
+      apply(.timeout(id: id))
     }
     Task { @MainActor in
       let result = await link.send(command, recordingId: recordingId)
-      if let failure = SendFeedback.notice(after: result) {
-        pending = nil
-        show(failure, seconds: 3)
-      }
-    }
-  }
-
-  private func show(_ value: Notice, seconds: UInt64) {
-    noticeTask?.cancel()
-    notice = value
-    noticeTask = Task { @MainActor in
-      try? await Task.sleep(nanoseconds: seconds * 1_000_000_000)
-      if !Task.isCancelled { notice = nil }
+      apply(.reply(id: id, outcome: result))
     }
   }
 }

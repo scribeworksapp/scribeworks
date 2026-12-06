@@ -4,6 +4,8 @@ import SwiftUI
 struct RemoteContent: View {
   let state: LinkState
   let notice: Notice?
+  /// The C1 timer base, fixed when the state arrived (see `FeedbackState.timerStartMs`).
+  var timerStartMs: Int64? = nil
   let onPauseResume: () -> Void
   let onBookmark: () -> Void
   let onStop: () -> Void
@@ -105,12 +107,8 @@ struct RemoteContent: View {
   // can't know about a pause it didn't see).
   @ViewBuilder private func time(_ watchState: WatchState?) -> some View {
     Group {
-      if let watchState, watchState.phase == "recording" {
-        let nowMs = Int64(Date().timeIntervalSince1970 * 1000)
-        let start = Date(
-          timeIntervalSince1970: Double(
-            SendFeedback.timerStartMs(
-              elapsedMs: watchState.elapsedMs, sentAtMs: watchState.sentAtMs, nowMs: nowMs)) / 1000)
+      if let watchState, watchState.phase == "recording", let timerStartMs {
+        let start = Date(timeIntervalSince1970: Double(timerStartMs) / 1000)
         Text(timerInterval: start...Date.distantFuture, pauseTime: nil, countsDown: false)
       } else if let watchState {
         Text(WatchText.time(watchState.elapsedMs))
@@ -176,8 +174,13 @@ private struct RoundButton: View {
 
 #if DEBUG
   private func preview(_ state: LinkState, _ notice: Notice? = nil) -> some View {
-    RemoteContent(
-      state: state, notice: notice, onPauseResume: {}, onBookmark: {}, onStop: {}
+    var start: Int64?
+    if case .connected(let value) = state, value.phase == "recording" {
+      start = SendFeedback.timerStartMs(
+        elapsedMs: value.elapsedMs, sentAtMs: value.sentAtMs, nowMs: Int64(Date().timeIntervalSince1970 * 1000))
+    }
+    return RemoteContent(
+      state: state, notice: notice, timerStartMs: start, onPauseResume: {}, onBookmark: {}, onStop: {}
     )
   }
   private let running = WatchState(
