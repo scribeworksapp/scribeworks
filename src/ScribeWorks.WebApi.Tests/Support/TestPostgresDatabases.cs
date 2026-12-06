@@ -45,6 +45,26 @@ public static class TestPostgresDatabases
         return NamePrefix + hash[..Math.Min(hash.Length, maxHashLength)];
     }
 
+    public static string CreateEmptyLocaleC(ISet<string>? ownership = null)
+    {
+        var name = $"{NamePrefix}{Guid.NewGuid():N}";
+        using (var admin = OpenAdmin())
+        {
+            Execute(admin, $"CREATE DATABASE \"{name}\" TEMPLATE template0 ENCODING 'UTF8' LOCALE 'C'");
+        }
+
+        if (ownership == null)
+        {
+            RecordOwned(name);
+        }
+        else
+        {
+            ownership.Add(name);
+        }
+
+        return ConnectionStringFor(name);
+    }
+
     public static string CreateEmpty(ISet<string>? ownership = null)
     {
         var name = $"{NamePrefix}{Guid.NewGuid():N}";

@@ -5,39 +5,54 @@ using ScribeWorks.WebApi.Tests.Recordings;
 
 namespace ScribeWorks.WebApi.Tests.Agents.Search;
 
-// Cross-provider behaviour aligned with SQLite FTS5 unicode61 remove_diacritics=2 and token boundaries.
+// Cross-provider transcript token behaviour must match SQLite FTS5 unicode61 on both providers.
 [TestFixture]
 [CancelAfter(120000)]
 public class TranscriptSearchFtsParityTests : RecordingsFixture
 {
-    [Test]
-    public async Task Search_WhenTextHasGermanStreet_ShouldFindNativeSpelling()
-    {
-        var owner = await OwnerAsync("strasse");
-        await AgentTestRecordings.UploadAsync(owner.Http, "German", [new SegmentInput(0, 3000, "Turn at the Straße sign.")]);
-        await using var agent = await McpTestClient.ForAgentAsync(this, owner.Email, "read");
+    private static readonly DateTimeOffset OlderRecordedAt = new(2026, 12, 5, 10, 0, 0, TimeSpan.FromHours(7));
+    private static readonly DateTimeOffset NewerRecordedAt = new(2026, 12, 5, 14, 0, 0, TimeSpan.FromHours(7));
 
-        (await HitCountAsync(agent, "straße")).ShouldBe(1);
+    public static IEnumerable<TestCaseData> TranscriptMatchCases()
+    {
+        yield return new TestCaseData("Shipped from Tromsø.", "tromsø", true).SetName("Tromso_native_case");
+        yield return new TestCaseData("Shipped from Tromsø.", "TROMSØ", true).SetName("Tromso_upper_case");
+        yield return new TestCaseData("Shipped from Tromsø.", "tromso", false).SetName("Tromso_ascii_miss");
+        yield return new TestCaseData("Turn at the Straße sign.", "straße", true).SetName("Strasse_native");
+        yield return new TestCaseData("Turn at the Straße sign.", "STRAẞE", true).SetName("Strasse_upper_eszett");
+        yield return new TestCaseData("Turn at the Straße sign.", "strasse", false).SetName("Strasse_ascii_miss");
+        yield return new TestCaseData("The ılık drink is warm.", "ilik", false).SetName("Turkish_dotless_miss");
+        yield return new TestCaseData("Flights to İzmir.", "izmir", true).SetName("Izmir_latin_capital_i");
+        yield return new TestCaseData("An élan toward the finish.", "elan", true).SetName("Elan_fold");
+        yield return new TestCaseData("Saw the Зебра at the zoo.", "зебра", true).SetName("Cyrillic_lower");
+        yield return new TestCaseData("Saw the Зебра at the zoo.", "ЗЕБРА", true).SetName("Cyrillic_upper");
+        yield return new TestCaseData("Travel to 서울 tonight.", "서울", true).SetName("Hangul");
+        yield return new TestCaseData("She said नमस्ते to us.", "नमस्ते", true).SetName("Devanagari_greeting");
+        yield return new TestCaseData("We study हिन्दी together.", "हिन्दी", true).SetName("Devanagari_word");
+        yield return new TestCaseData("เลข เก้า มาครบ.", "เก้า", true).SetName("Thai_syllable");
+        yield return new TestCaseData("Meeting in 東京 next week.", "東京", true).SetName("Cjk");
+        yield return new TestCaseData("قال سلام ثم ودع.", "سلام", true).SetName("Arabic_without_harakat");
+        yield return new TestCaseData("قَالَ سَلَامٌ ثُمَّ وَدَّعَ.", "سلام", false).SetName("Arabic_with_harakat");
+        yield return new TestCaseData("אמר שלום ואז עזב.", "שלום", true).SetName("Hebrew_without_niqqud");
+        yield return new TestCaseData("אָמַר שָׁלוֹם וְאָז עָזַב.", "שלום", false).SetName("Hebrew_with_niqqud");
     }
 
-    [Test]
-    public async Task Search_WithIzmir_ShouldFindTheCapitalI()
+    [TestCaseSource(nameof(TranscriptMatchCases))]
+    public async Task Search_TranscriptTokenBehaviour_ShouldMatchOnBothProviders(string segment, string query, bool expectHit)
     {
-        var owner = await OwnerAsync("izmir");
-        await AgentTestRecordings.UploadAsync(owner.Http, "Turkey", [new SegmentInput(0, 3000, "Flights to İzmir.")]);
+        var owner = await OwnerAsync($"case-{Guid.NewGuid():N}");
+        await AgentTestRecordings.UploadAsync(owner.Http, "Token case", [new SegmentInput(0, 3000, segment)]);
         await using var agent = await McpTestClient.ForAgentAsync(this, owner.Email, "read");
 
-        (await HitCountAsync(agent, "izmir")).ShouldBe(1);
-    }
-
-    [Test]
-    public async Task Search_WithElanAccent_ShouldFindFoldedElan()
-    {
-        var owner = await OwnerAsync("elan");
-        await AgentTestRecordings.UploadAsync(owner.Http, "French", [new SegmentInput(0, 3000, "An élan toward the finish.")]);
-        await using var agent = await McpTestClient.ForAgentAsync(this, owner.Email, "read");
-
-        (await HitCountAsync(agent, "elan")).ShouldBe(1);
+        var count = await HitCountAsync(agent, query);
+        if (expectHit)
+        {
+            count.ShouldBe(1);
+        }
+        else
+        {
+            count.ShouldBe(0);
+        }
     }
 
     [Test]
@@ -52,27 +67,18 @@ public class TranscriptSearchFtsParityTests : RecordingsFixture
     }
 
     [Test]
-    public async Task Search_WithThaiSyllable_ShouldKeepTheToneMarkInTheToken()
-    {
-        var owner = await OwnerAsync("thai");
-        await AgentTestRecordings.UploadAsync(owner.Http, "Thai", [new SegmentInput(0, 3000, "เลข เก้า มาครบ.")]);
-        await using var agent = await McpTestClient.ForAgentAsync(this, owner.Email, "read");
-
-        (await HitCountAsync(agent, "เก้า")).ShouldBe(1);
-    }
-
-    [Test]
     public async Task Search_WithPunctuationBoundaries_ShouldSplitLikeUnicode61()
     {
         var owner = await OwnerAsync("punct");
         await AgentTestRecordings.UploadAsync(owner.Http, "Tokens", [
-            new SegmentInput(0, 3000, "Write alice@example.test then foo-bar, foo_bar, and v1.2 notes."),
+            new SegmentInput(0, 3000, "alice@example.test foo-bar foo_bar v1.2 COVID-19 notes."),
         ]);
         await using var agent = await McpTestClient.ForAgentAsync(this, owner.Email, "read");
 
         (await HitCountAsync(agent, "alice")).ShouldBe(1);
         (await HitCountAsync(agent, "foo")).ShouldBe(1);
         (await HitCountAsync(agent, "v1")).ShouldBe(1);
+        (await HitCountAsync(agent, "covid")).ShouldBe(1);
     }
 
     [Test]
@@ -91,14 +97,54 @@ public class TranscriptSearchFtsParityTests : RecordingsFixture
     {
         var owner = await OwnerAsync("rank");
         var filler = string.Join(' ', Enumerable.Repeat("noise", 50));
-        var shortId = await AgentTestRecordings.UploadAsync(owner.Http, "Short", [new SegmentInput(0, 3000, "needle")]);
-        await AgentTestRecordings.UploadAsync(owner.Http, "Long", [new SegmentInput(0, 3000, $"needle needle {filler}")]);
+        var shortId = await AgentTestRecordings.UploadAsync(
+            owner.Http,
+            "Short",
+            [new SegmentInput(0, 3000, "needle")],
+            recordedAt: OlderRecordedAt);
+        await AgentTestRecordings.UploadAsync(
+            owner.Http,
+            "Long",
+            [new SegmentInput(5000, 8000, $"needle needle {filler}")],
+            recordedAt: NewerRecordedAt);
         await using var agent = await McpTestClient.ForAgentAsync(this, owner.Email, "read");
 
         var (_, json) = await agent.CallToolAsync(SearchRecordingsTool.NAME, new { query = "needle", limit = 1 });
         var hit = json.GetProperty("hits").EnumerateArray().Single();
         hit.GetProperty("recording").GetProperty("id").GetGuid().ShouldBe(shortId);
         hit.GetProperty("line").GetProperty("text").GetString().ShouldBe("needle");
+    }
+
+    [Test]
+    public async Task Search_WithMultiWordQuery_ShouldPreferTheShorterSegmentAtLimitOne()
+    {
+        var owner = await OwnerAsync("rank-phrase");
+        var filler = string.Join(' ', Enumerable.Repeat("filler", 40));
+        var shortId = await AgentTestRecordings.UploadAsync(
+            owner.Http,
+            "Blue short",
+            [new SegmentInput(0, 3000, "blue moon")],
+            recordedAt: OlderRecordedAt);
+        await AgentTestRecordings.UploadAsync(
+            owner.Http,
+            "Blue long",
+            [new SegmentInput(9000, 12000, $"blue moon {filler}")],
+            recordedAt: NewerRecordedAt);
+        await using var agent = await McpTestClient.ForAgentAsync(this, owner.Email, "read");
+
+        var (_, json) = await agent.CallToolAsync(SearchRecordingsTool.NAME, new { query = "blue moon", limit = 1 });
+        var hit = json.GetProperty("hits").EnumerateArray().Single();
+        hit.GetProperty("recording").GetProperty("id").GetGuid().ShouldBe(shortId);
+    }
+
+    [Test]
+    public async Task Search_WhenRussianMonthWord_ShouldFindTheStem()
+    {
+        var owner = await OwnerAsync("may-russian");
+        await AgentTestRecordings.UploadAsync(owner.Http, "Russian", [new SegmentInput(0, 3000, "в мае наступил май.")]);
+        await using var agent = await McpTestClient.ForAgentAsync(this, owner.Email, "read");
+
+        (await HitCountAsync(agent, "май")).ShouldBe(1);
     }
 
     private static async Task<int> HitCountAsync(McpTestClient agent, string query)

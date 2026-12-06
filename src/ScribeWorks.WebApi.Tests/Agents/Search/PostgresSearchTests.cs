@@ -28,25 +28,94 @@ public class PostgresSearchTests : RecordingsFixture
     }
 
     [Test]
-    public async Task PostgresSearch_WhenTromsoQuery_ShouldFindTheNordicTown()
+    public async Task PostgresSearch_WhenLocaleC_ShouldStillIndexUnicodeScripts()
     {
-        var owner = await OwnerAsync("tromso");
-        await AgentTestRecordings.UploadAsync(owner.Http, "Nordic", [new SegmentInput(0, 3000, "Shipped from Tromsø.")]);
-        await using var agent = await McpTestClient.ForAgentAsync(this, owner.Email, "read");
+        var connection = TestPostgresDatabases.CreateEmptyLocaleC();
+        var blobPath = Path.Combine(Path.GetTempPath(), $"scribe-fts-locale-c-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(blobPath);
+        try
+        {
+            await using var factory = TestAppFactory.Create(
+                TestAppFactory.NewDatabasePath(),
+                ADMIN_EMAIL,
+                Clock,
+                extraConfig: new Dictionary<string, string?>
+                {
+                    [DatabaseProviders.ConnectionSetting] = connection,
+                    ["SCRIBEWORKS_BLOB_PATH"] = blobPath,
+                });
+            var email = $"pg-locale-c-{Guid.NewGuid():N}@example.test";
+            await new TestUsers(factory.Services, ADMIN_EMAIL).ApprovedAsync(email);
+            var owner = ClientFor(factory, email);
+            await AgentTestRecordings.UploadAsync(
+                owner,
+                "Locale C",
+                [
+                    new SegmentInput(0, 3000, "Зебра in 서울 said नमस्ते and เลข เก้า."),
+                ]);
 
-        var (_, json) = await agent.CallToolAsync(SearchRecordingsTool.NAME, new { query = "tromso" });
-        json.GetProperty("hits").GetArrayLength().ShouldBe(1);
+            IReadOnlyList<SearchHit> hits;
+            using (var scope = factory.Services.CreateScope())
+            {
+                var services = scope.ServiceProvider;
+                services.GetRequiredService<IHttpContextAccessor>().HttpContext = new DefaultHttpContext
+                {
+                    Request = { Scheme = "http", Host = new HostString("localhost") },
+                };
+                var user = await services.GetRequiredService<IUserAccounts>().SignInAsync(email, "locale-c", null);
+                var search = services.GetRequiredService<ITranscriptSearch>();
+                hits = await search.SearchAsync(user.Id, "зебра", null, null, null, 5);
+                hits.Count.ShouldBe(1);
+                hits = await search.SearchAsync(user.Id, "서울", null, null, null, 5);
+                hits.Count.ShouldBe(1);
+                hits = await search.SearchAsync(user.Id, "नमस्ते", null, null, null, 5);
+                hits.Count.ShouldBe(1);
+                hits = await search.SearchAsync(user.Id, "เก้า", null, null, null, 5);
+                hits.Count.ShouldBe(1);
+            }
+        }
+        finally
+        {
+            Directory.Delete(blobPath, recursive: true);
+        }
     }
 
     [Test]
-    public async Task PostgresSearch_WhenStrasseQuery_ShouldFindTheGermanStreet()
+    public async Task PostgresSearch_WhenRankNormalizationIsEnabled_ShouldPreferTheShorterDocument()
     {
-        var owner = await OwnerAsync("strasse-query");
-        await AgentTestRecordings.UploadAsync(owner.Http, "German", [new SegmentInput(0, 3000, "Park on the Straße.")]);
+        var settings = TestPostgresDatabases.SettingsFor(DbPath, null);
+        settings.TryGetValue(DatabaseProviders.ConnectionSetting, out var connectionString).ShouldBeTrue();
+        connectionString.ShouldNotBeNullOrWhiteSpace();
+
+        await using var connection = new NpgsqlConnection(connectionString);
+        await connection.OpenAsync();
+        await using var command = connection.CreateCommand();
+        command.CommandText = """
+            WITH q AS (SELECT scribeworks_search_tsquery('needle') AS v)
+            SELECT ts_rank_cd(scribeworks_segment_search_vector('needle'), (SELECT v FROM q), 2)
+                 > ts_rank_cd(scribeworks_segment_search_vector('needle needle noise noise noise'), (SELECT v FROM q), 2)
+            """;
+        var shorterWins = (bool)(await command.ExecuteScalarAsync())!;
+        shorterWins.ShouldBeTrue();
+    }
+
+    [Test]
+    public async Task PostgresSearch_WhenSegmentContainsOversizedToken_ShouldStillIndexOtherWords()
+    {
+        var owner = await OwnerAsync("oversized");
+        var huge = new string('x', 2050);
+        await AgentTestRecordings.UploadAsync(
+            owner.Http,
+            "Huge token",
+            [new SegmentInput(0, 3000, $"{huge} keepfindable marker.")]);
         await using var agent = await McpTestClient.ForAgentAsync(this, owner.Email, "read");
 
-        var (_, json) = await agent.CallToolAsync(SearchRecordingsTool.NAME, new { query = "strasse" });
-        json.GetProperty("hits").GetArrayLength().ShouldBe(1);
+        var (foundError, found) = await agent.CallToolAsync(SearchRecordingsTool.NAME, new { query = "keepfindable" });
+        foundError.ShouldBeFalse();
+        found.GetProperty("hits").GetArrayLength().ShouldBe(1);
+        var (hugeError, hugeHits) = await agent.CallToolAsync(SearchRecordingsTool.NAME, new { query = "x" });
+        hugeError.ShouldBeFalse();
+        hugeHits.GetProperty("hits").GetArrayLength().ShouldBe(0);
     }
 
     [Test]
