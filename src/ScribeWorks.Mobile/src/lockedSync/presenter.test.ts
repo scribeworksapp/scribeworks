@@ -99,6 +99,37 @@ describe('presenter', () => {
     expect(r.phase).toBe('done');
   });
 
+  it('waiting_network without mobile data stays the Wi-Fi wait', () => {
+    const r = present([row('waiting_network')], ctx);
+    expect(r.phase).toBe('waiting');
+    expect(r.card?.action).toEqual({ id: 'use_mobile_data', label: 'Use mobile data' });
+    expect(r.schedule).toEqual({ reason: 'wifi', delayMs: 0 });
+  });
+
+  it('waiting_network with mobile data allowed is a network wait, not work', () => {
+    for (const over of [{ useMobileData: true }, { mobileDataOnce: new Set(['once']) }]) {
+      const r = present([row('waiting_network', { id: 'once' })], { ...ctx, ...over });
+      expect(r.phase).toBe('waiting');
+      expect(r.card?.action).toEqual({ id: 'try_again', label: 'Try again' });
+      expect(r.schedule).toEqual({ reason: 'network', delayMs: 0 });
+    }
+  });
+
+  it('schedule is null on iOS for every wait', () => {
+    const ios = { ...ctx, platform: 'ios' as const };
+    const waits = [
+      present([row('transcribed')], ios),
+      present([row('waiting_network')], { ...ios, useMobileData: true }),
+      present([row('waiting_approval')], ios),
+      present([row('queued')], { ...ios, battery: 0.1 }),
+      present([row('queued')], { ...ios, budgetUsed: true }),
+    ];
+    for (const r of waits) {
+      expect(r.phase).toBe('waiting');
+      expect(r.schedule).toBeNull();
+    }
+  });
+
   it('Presenter_Approval', () => {
     const r = present([row('waiting_approval')], ctx);
     expect(r.phase).toBe('waiting');

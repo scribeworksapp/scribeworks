@@ -150,10 +150,9 @@ export function createLockCardPresenter(): LockCardPresenter {
         );
       }
       const wifiOnly = (r: LocalRecording) => !ctx.useMobileData && !ctx.mobileDataOnce.has(r.id);
+      // With mobile data allowed, waiting_network means the upload stage found no network at all, so it is not sendable.
       const sendable = pending.filter(
-        (r) =>
-          r.stage === 'uploading' ||
-          ((r.stage === 'transcribed' || r.stage === 'waiting_network') && !wifiOnly(r)),
+        (r) => r.stage === 'uploading' || (r.stage === 'transcribed' && !wifiOnly(r)),
       );
       if (sendable.length > 0) {
         const current = sendable.find((r) => r.stage === 'uploading') ?? sendable[0];
@@ -183,7 +182,7 @@ export function createLockCardPresenter(): LockCardPresenter {
           widget,
         );
       }
-      if (pending.some((r) => r.stage === 'failed')) {
+      if (pending.some((r) => r.stage === 'failed' || r.stage === 'waiting_network')) {
         return waiting(
           card(host ? `Couldn't reach ${host}` : "Couldn't reach your server", 'Will try again.', {
             action: { id: 'try_again', label: 'Try again' },
