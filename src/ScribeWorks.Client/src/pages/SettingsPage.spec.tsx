@@ -24,6 +24,7 @@ test('settings: section tabs', async ({ mount }) => {
     'Phones',
     'Summaries',
     'Summary templates',
+    'Agents',
     'Webhooks',
     'People',
     'Storage',
@@ -90,6 +91,7 @@ test('settings: a member sees no This server group', async ({ mount, page }) => 
     'Phones',
     'Summaries',
     'Summary templates',
+    'Agents',
     'Webhooks',
   ]);
   await expect(component.getByRole('heading', { name: 'This server', exact: true })).toHaveCount(0);
@@ -110,4 +112,40 @@ test('settings: an admin sees Server webhooks', async ({ mount, page }) => {
   await expect(
     component.getByText('Every recording on this server', { exact: true }),
   ).toBeVisible();
+});
+
+test('settings: opens the tab named in the URL', async ({ mount, page }) => {
+  await signInAs(page, false);
+  await page.route('**/api/agents', (route) =>
+    route.fulfill({
+      json: {
+        mcpUrl: 'https://scribe.example.com/mcp',
+        enabled: true,
+        canSwitch: false,
+        summaryLabel: null,
+        agents: [],
+      },
+    }),
+  );
+  const component = await mount(<SettingsPageStory />, {
+    hooksConfig: { route: '/settings/agents' },
+  });
+
+  await expect(component.getByRole('tab', { name: 'Agents', exact: true })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
+  await expect(component.getByRole('tab', { name: 'Phones', exact: true })).toHaveAttribute(
+    'aria-selected',
+    'false',
+  );
+});
+
+test('settings: shows an Agents tab to a member', async ({ mount, page }) => {
+  await signInAs(page, false);
+  const component = await mount(<SettingsPageStory />, {
+    hooksConfig: { route: '/settings/phones' },
+  });
+
+  await expect(component.getByRole('tab', { name: 'Agents', exact: true })).toBeVisible();
 });

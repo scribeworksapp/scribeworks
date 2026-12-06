@@ -1,0 +1,49 @@
+{
+  "agents": [
+    { "id": "7c1e9a52-3b84-4d6f-a0e1-52f8c4b97d13", "name": "Claude" },
+    { "id": "e4a86b10-9d27-4c35-8f1a-0b6d3e72c948", "name": "Cursor" }
+  ],
+  "rows": [
+    {
+      "id": "0b3d5f71-2a94-4e68-b1c0-9d7e3a5f8c26",
+      "whenLabel": "Today 10:44",
+      "agentName": "Claude",
+      "tool": "get_recording",
+      "onLabel": "A recording that is gone",
+      "result": "notFound",
+      "resultLabel": "Not found",
+      "recordingUrl": null
+    },
+    {
+      "id": "5d8f1a36-7c20-4b94-a3e5-1f6b8c0d2e47",
+      "whenLabel": "Today 10:41",
+      "agentName": "Claude",
+      "tool": "get_transcript",
+      "onLabel": "Weekly team sync · 13:30–15:30",
+      "result": "ok",
+      "resultLabel": "OK",
+      "recordingUrl": "/recordings/3f9b2c6a-8e14-4d70-95a1-c7e0d4b83f52"
+    },
+    {
+      "id": "a91c4e07-6b35-4f82-8d1a-3e5c7f9b0d64",
+      "whenLabel": "Today 10:40",
+      "agentName": "Cursor",
+      "tool": "rename_recording",
+      "onLabel": "Weekly sync → Weekly team sync",
+      "result": "notAllowed",
+      "resultLabel": "Not allowed",
+      "recordingUrl": "/recordings/3f9b2c6a-8e14-4d70-95a1-c7e0d4b83f52"
+    },
+    {
+      "id": "c27e8b50-1d49-4a63-9f0c-6a4d2e8b1f95",
+      "whenLabel": "Yesterday 16:02",
+      "agentName": "Claude",
+      "tool": "search_recordings",
+      "onLabel": "\"launch date\" · 3 found",
+      "result": "failed",
+      "resultLabel": "Failed",
+      "recordingUrl": null
+    }
+  ],
+  "nextCursor": "MjAyNi0xMi0wNVQxNjowMjowMA"
+}

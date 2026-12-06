@@ -19,4 +19,5 @@ export const settingsSectionTestIds = {
   transcription: 'section-settings-transcription',
   upload: 'section-settings-upload',
   integrations: 'section-settings-integrations',
+  agents: 'section-settings-agents',
 } as const;
