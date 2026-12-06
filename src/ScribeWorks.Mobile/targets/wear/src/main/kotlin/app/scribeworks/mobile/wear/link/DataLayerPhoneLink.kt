@@ -10,34 +10,12 @@ import app.scribeworks.mobile.wear.WatchState
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.stateIn
-
-/** The three Play Services clients, as small interfaces so JVM tests can fake them. */
-interface StatePort {
-  /** The bytes of the item at STATE_PATH now, or null when there is none. */
-  suspend fun current(): ByteArray?
-
-  /** The bytes of every change to the item at STATE_PATH. Listening starts when collected. */
-  fun changes(): Flow<ByteArray>
-}
-
-interface PhoneNodesPort {
-  /** The ids of the reachable nodes with the phone capability. */
-  suspend fun reachable(): Set<String>
-
-  /** The reachable ids again after each change. Listening starts when collected. */
-  fun changes(): Flow<Set<String>>
-}
-
-interface CommandPort {
-  suspend fun send(nodeId: String, path: String, bytes: ByteArray)
-}
 
 /**
  * C1 in, C2 out, over the Wearable Data Layer. One instance per process (see PhoneLinks).
