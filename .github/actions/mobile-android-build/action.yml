@@ -113,6 +113,40 @@ runs:
         ./gradlew "${args[@]}"
         ccache --show-stats
 
+    # The Wear OS app (targets/wear, SCR-562) is included in the prebuilt project by plugins/withWearModule.js.
+    # EAS builds the phone with :wear included and no Wear upload key, so configuring must work without the wearUpload*
+    # properties (CI sets none); only a :wear release task may fail without them.
+    - name: Configure without the Wear upload key (:app:tasks)
+      shell: bash
+      working-directory: src/ScribeWorks.Mobile/android
+      env:
+        NDK_VERSION: ${{ steps.ndk.outputs.version }}
+      run: |
+        args=(--console=plain)
+        if [ -n "$NDK_VERSION" ]; then args+=("-PndkVersion=$NDK_VERSION"); fi
+        ./gradlew :app:tasks "${args[@]}" > /dev/null
+
+    # The Data Layer needs the same applicationId and signing key on the phone and the watch (C4): the debug APKs must
+    # carry the same certificate.
+    - name: Phone and Wear debug APKs share a signing certificate
+      shell: bash
+      working-directory: src/ScribeWorks.Mobile
+      run: |
+        apksigner=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+        digest() {
+          local apk
+          apk=$(ls "$1"/*.apk | head -1)
+          "$apksigner" verify --print-certs "$apk" | grep -m1 'certificate SHA-256 digest' | sed 's/.*: //'
+        }
+        phone=$(digest android/app/build/outputs/apk/debug)
+        wear=$(digest targets/wear/build/outputs/apk/debug)
+        echo "phone: $phone"
+        echo "wear:  $wear"
+        if [ -z "$phone" ] || [ "$phone" != "$wear" ]; then
+          echo "The phone and Wear debug APKs are signed with different certificates." >&2
+          exit 1
+        fi
+
     # Keeps the debug APK for a few days so it can be side-loaded for a device check (`adb install`).
     # A debug build loads its JavaScript from Metro (`pnpm start`, then `adb reverse tcp:8081 tcp:8081`).
     - name: Keep the debug APK
@@ -151,6 +185,28 @@ runs:
           echo "Unit tests for $path"
           ./gradlew "${path}:testDebugUnitTest" "${args[@]}"
         done
+
+    # :wear is checked on its own: it is not a module under modules/, and it has Roborazzi screenshot tests.
+    - name: Wear unit tests (:wear:testDebugUnitTest)
+      shell: bash
+      working-directory: src/ScribeWorks.Mobile/android
+      env:
+        NDK_VERSION: ${{ steps.ndk.outputs.version }}
+      run: |
+        args=(-PreactNativeArchitectures=arm64-v8a,x86_64 --console=plain)
+        if [ -n "$NDK_VERSION" ]; then args+=("-PndkVersion=$NDK_VERSION"); fi
+        ./gradlew projects --console=plain | tee wear-projects.txt
+        grep -q "':wear'" wear-projects.txt
+        ./gradlew :wear:testDebugUnitTest "${args[@]}"
+
+    - name: Keep the Wear screenshots
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: wear-screenshots
+        path: src/ScribeWorks.Mobile/targets/wear/build/outputs/roborazzi
+        retention-days: 7
+        if-no-files-found: warn
 
     - name: Save the Gradle cache
       if: inputs.save-caches == 'true'

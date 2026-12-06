@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The preview a watch shows in the Tile picker. TODO: replace with the rendered recording Tile. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+  <item>
+    <shape android:shape="rectangle">
+      <solid android:color="#000000" />
+    </shape>
+  </item>
+  <item
+    android:width="48dp"
+    android:height="48dp"
+    android:gravity="center">
+    <shape android:shape="oval">
+      <solid android:color="#f0643f" />
+    </shape>
+  </item>
+</layer-list>

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <!-- The phone's adaptive icon background (app.json android.adaptiveIcon.backgroundColor). -->
+  <color name="ic_launcher_background">#c8401e</color>
+</resources>
