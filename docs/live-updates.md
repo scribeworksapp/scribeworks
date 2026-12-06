@@ -6,7 +6,7 @@ Open ScribeWorks screens update when something changes on the server, without a 
 
 | Event | Who gets it | Sent when |
 |---|---|---|
-| `recordingChanged` | the recording's owner | a recording is uploaded, its transcript is ready, or it is renamed |
+| `recordingChanged` | the recording's owner | a recording is uploaded, its transcript is ready, it is renamed, or its summary, clean-up or speakers finish or fail |
 | `recordingDeleted` | the recording's owner | a recording is deleted |
 | `devicesChanged` | the person | a phone signs in, or a phone's session ends for any reason |
 | `accountChanged` | the person | an admin approves or rejects them |
@@ -63,6 +63,8 @@ location /hubs/ {
 }
 ```
 
+The phone connects to `/api/app/hubs/live`, so give `/api/app/hubs/` the same settings.
+
 Caddy does all of this by default:
 
 ```
@@ -73,11 +75,11 @@ scribe.example.com {
 
 ### Access logs
 
-A WebSocket can't carry an `Authorization` header, so the phone app sends its device secret in the `access_token` query value on `/hubs`. That value is a credential. ScribeWorks doesn't log query strings, but most proxies do, so remove `access_token` from your proxy's access logs for `/hubs`, or drop the query string from those lines. With nginx, log `$uri` instead of `$request_uri` for `/hubs`. With Caddy, delete the `access_token` key with a `query` filter in the log encoder.
+A WebSocket can't carry an `Authorization` header, so the phone app sends its device secret in the `access_token` query value on `/api/app/hubs/live`. That value is a credential. ScribeWorks doesn't log query strings, but most proxies do, so remove `access_token` from your proxy's access logs for `/api/app/hubs`, or drop the query string from those lines. With nginx, log `$uri` instead of `$request_uri` for `/api/app/hubs`. With Caddy, delete the `access_token` key with a `query` filter in the log encoder.
 
 ### Identity-aware proxies
 
-If a proxy in front of ScribeWorks requires its own login on every request (oauth2-proxy, Cloudflare Access, Pomerium and the like), the phone app's requests never reach the server, because the app carries no proxy login. Exempt `/hubs` from the proxy, along with `/api`, for the phone app to get live updates.
+If a proxy in front of ScribeWorks requires its own login on every request (oauth2-proxy, Cloudflare Access, Pomerium and the like), the phone app's requests never reach the server, because the app carries no proxy login. The phone connects to `/api/app/hubs/live`, and `/api/app/` is already a pass-through path, so exempting it as [docs/identity-proxy.md](identity-proxy.md) describes covers live updates. The browser's `/hubs` stays behind the proxy.
 
 ## More than one instance
 
