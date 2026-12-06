@@ -590,6 +590,7 @@ export function RecordingScreen({ now = () => new Date() }: { now?: () => Date }
               playingIndex={playingSpeakerLine}
               onSeek={(ms) => void player.seekTo(ms / 1000)}
               onName={setNamingId}
+              onLineLongPress={setActionLine}
             />
           ) : (
             <FlatList
