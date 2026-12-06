@@ -9,10 +9,10 @@ public final class LockCardModule: Module {
     Events("onStatus", "onStopped")
 
     OnCreate {
-      LockCardRecorder.shared.emit = { [weak self] name, body in self?.sendEvent(name, body) }
+      LockCardRecorder.shared.setEmit { [weak self] name, body in self?.sendEvent(name, body) }
     }
     OnDestroy {
-      LockCardRecorder.shared.emit = nil
+      LockCardRecorder.shared.setEmit(nil)
     }
 
     AsyncFunction("start") { () -> [String: Any?] in try LockCardRecorder.shared.start() }

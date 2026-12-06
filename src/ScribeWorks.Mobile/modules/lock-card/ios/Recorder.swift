@@ -18,8 +18,12 @@ extension Notification.Name {
 final class LockCardRecorder: NSObject {
   static let shared = LockCardRecorder()
 
-  /// Where events go (the module). Replaced when the JS runtime restarts.
-  var emit: ((String, [String: Any?]) -> Void)?
+  /// Where events go (the module). Replaced when the JS runtime restarts; set it with `setEmit`, which takes the lock.
+  private var emit: ((String, [String: Any?]) -> Void)?
+  /// Events and notifications raised while the lock is held; `withLock` delivers them after unlocking, because
+  /// an observer or the JS side may call back into the recorder (the lock is not recursive).
+  private var pendingEvents: [(String, [String: Any?])] = []
+  private var pendingNotifications: [Notification.Name] = []
 
   private static let lingerSeconds: TimeInterval = 15 * 60
 
@@ -43,126 +47,156 @@ final class LockCardRecorder: NSObject {
       object: nil)
   }
 
+  func setEmit(_ newEmit: ((String, [String: Any?]) -> Void)?) {
+    lock.lock()
+    emit = newEmit
+    lock.unlock()
+  }
+
+  /// Runs `body` under the lock, then delivers what it queued with the lock released.
+  private func withLock<T>(_ body: () throws -> T) rethrows -> T {
+    lock.lock()
+    let result: T
+    let events: [(String, [String: Any?])]
+    let notes: [Notification.Name]
+    let sink: ((String, [String: Any?]) -> Void)?
+    do {
+      defer { lock.unlock() }
+      result = try body()
+      events = pendingEvents
+      notes = pendingNotifications
+      sink = emit
+      pendingEvents = []
+      pendingNotifications = []
+    }
+    for (name, payload) in events { sink?(name, payload) }
+    for note in notes { NotificationCenter.default.post(name: note, object: nil) }
+    return result
+  }
+
+  private func queueEvent(_ name: String, _ payload: [String: Any?]) {
+    pendingEvents.append((name, payload))
+  }
+
   private var now: TimeInterval { ProcessInfo.processInfo.systemUptime }
 
   // MARK: - Commands (C1)
 
   func start() throws -> [String: Any?] {
-    lock.lock()
-    defer { lock.unlock() }
-    guard phase == "idle" else { throw RecorderException("Already recording") }
+    try withLock {
+      guard phase == "idle" else { throw RecorderException("Already recording") }
 
-    let session = AVAudioSession.sharedInstance()
-    try session.setCategory(.playAndRecord, mode: .default, options: [.defaultToSpeaker, .allowBluetooth])
-    try session.setActive(true)
+      let session = AVAudioSession.sharedInstance()
+      try session.setCategory(.playAndRecord, mode: .default, options: [.defaultToSpeaker, .allowBluetooth])
+      try session.setActive(true)
 
-    let newId = UUID().uuidString.lowercased()
-    let directory = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
-      .appendingPathComponent("recordings", isDirectory: true)
-    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-    let url = directory.appendingPathComponent("\(newId).m4a")
+      let newId = UUID().uuidString.lowercased()
+      let directory = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+        .appendingPathComponent("recordings", isDirectory: true)
+      try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+      let url = directory.appendingPathComponent("\(newId).m4a")
 
-    let settings: [String: Any] = [
-      AVFormatIDKey: kAudioFormatMPEG4AAC,
-      AVSampleRateKey: 16_000,
-      AVNumberOfChannelsKey: 1,
-      AVEncoderBitRateKey: 64_000
-    ]
-    let newRecorder = try AVAudioRecorder(url: url, settings: settings)
-    newRecorder.isMeteringEnabled = true
-    guard newRecorder.prepareToRecord(), newRecorder.record() else {
-      try? session.setActive(false, options: .notifyOthersOnDeactivation)
-      throw RecorderException("The microphone could not start")
+      let settings: [String: Any] = [
+        AVFormatIDKey: kAudioFormatMPEG4AAC,
+        AVSampleRateKey: 16_000,
+        AVNumberOfChannelsKey: 1,
+        AVEncoderBitRateKey: 64_000
+      ]
+      let newRecorder = try AVAudioRecorder(url: url, settings: settings)
+      newRecorder.isMeteringEnabled = true
+      guard newRecorder.prepareToRecord(), newRecorder.record() else {
+        try? session.setActive(false, options: .notifyOthersOnDeactivation)
+        throw RecorderException("The microphone could not start")
+      }
+
+      recorder = newRecorder
+      id = newId
+      fileURL = url
+      startedAtMs = Int((Date().timeIntervalSince1970 * 1000).rounded())
+      utcOffsetMinutes = TimeZone.current.secondsFromGMT() / 60
+      clock.start(at: now)
+      phase = "recording"
+
+      if #available(iOS 17.0, *) {
+        let controller = LiveActivityController()
+        controller.begin(phase: "recording", elapsedSeconds: 0, bookmarkCount: 0)
+        activity = controller
+      }
+      let status = statusLocked()
+      queueEvent("onStatus", status)
+      return status
     }
-
-    recorder = newRecorder
-    id = newId
-    fileURL = url
-    startedAtMs = Int((Date().timeIntervalSince1970 * 1000).rounded())
-    utcOffsetMinutes = TimeZone.current.secondsFromGMT() / 60
-    clock.start(at: now)
-    phase = "recording"
-
-    if #available(iOS 17.0, *) {
-      let controller = LiveActivityController()
-      controller.begin(phase: "recording", elapsedSeconds: 0, bookmarkCount: 0)
-      activity = controller
-    }
-    let status = statusLocked()
-    emit?("onStatus", status)
-    return status
   }
 
   func pause() throws {
-    lock.lock()
-    defer { lock.unlock() }
-    guard phase == "recording" else { throw RecorderException("Not recording") }
-    pauseLocked()
+    try withLock {
+      guard phase == "recording" else { throw RecorderException("Not recording") }
+      pauseLocked()
+    }
   }
 
   func resume() throws {
-    lock.lock()
-    defer { lock.unlock() }
-    guard phase == "paused", let recorder else { throw RecorderException("Not paused") }
-    try AVAudioSession.sharedInstance().setActive(true)
-    guard recorder.record() else { throw RecorderException("The microphone could not resume") }
-    clock.resume(at: now)
-    phase = "recording"
-    publishChange()
+    try withLock {
+      guard phase == "paused", let recorder else { throw RecorderException("Not paused") }
+      try AVAudioSession.sharedInstance().setActive(true)
+      guard recorder.record() else { throw RecorderException("The microphone could not resume") }
+      clock.resume(at: now)
+      phase = "recording"
+      publishChange()
+    }
   }
 
   func bookmark() throws {
-    lock.lock()
-    defer { lock.unlock() }
-    guard phase != "idle" else { throw RecorderException("Not recording") }
-    guard clock.addBookmark(at: now) else { return }
-    publishChange()
+    try withLock {
+      guard phase != "idle" else { throw RecorderException("Not recording") }
+      guard clock.addBookmark(at: now) else { return }
+      publishChange()
+    }
   }
 
   func stop() throws -> PendingStop {
-    lock.lock()
-    defer { lock.unlock() }
-    guard phase != "idle", let recorder, let id, let fileURL else {
-      throw RecorderException("Not recording")
-    }
-    let at = now
-    clock.pause(at: at)
-    recorder.stop()
-    let durationMs = max(1, clock.elapsedMs(at: at))
-    let stop = PendingStop(
-      id: id, fileUri: fileURL.absoluteString, durationMs: durationMs, startedAtMs: startedAtMs,
-      utcOffsetMinutes: utcOffsetMinutes, bookmarksMs: clock.bookmarksMs)
-    // Written before anyone is told, so a kill right after loses nothing (C2).
-    try PendingStops.shared.append(stop)
+    try withLock {
+      guard phase != "idle", let recorder, let id, let fileURL else {
+        throw RecorderException("Not recording")
+      }
+      let at = now
+      clock.pause(at: at)
+      recorder.stop()
+      let durationMs = max(1, clock.elapsedMs(at: at))
+      let stop = PendingStop(
+        id: id, fileUri: fileURL.absoluteString, durationMs: durationMs, startedAtMs: startedAtMs,
+        utcOffsetMinutes: utcOffsetMinutes, bookmarksMs: clock.bookmarksMs)
+      // Written before anyone is told, so a kill right after loses nothing (C2).
+      try PendingStops.shared.append(stop)
 
-    let bookmarkCount = clock.bookmarksMs.count
-    let finishedActivity = activity
-    resetLocked()
-    emit?("onStopped", stop.asDictionary)
-    emit?("onStatus", statusLocked())
-    NotificationCenter.default.post(name: .scribeWorksRecordingStopped, object: nil)
-    finishedActivity?.finish(
-      elapsedSeconds: Double(durationMs) / 1000, bookmarkCount: bookmarkCount,
-      lingerSeconds: Self.lingerSeconds)
-    return stop
+      let bookmarkCount = clock.bookmarksMs.count
+      let finishedActivity = activity
+      resetLocked()
+      // Delivered by withLock after unlocking, in this order.
+      queueEvent("onStopped", stop.asDictionary)
+      queueEvent("onStatus", statusLocked())
+      pendingNotifications.append(.scribeWorksRecordingStopped)
+      finishedActivity?.finish(
+        elapsedSeconds: Double(durationMs) / 1000, bookmarkCount: bookmarkCount,
+        lingerSeconds: Self.lingerSeconds)
+      return stop
+    }
   }
 
   func discard() throws {
-    lock.lock()
-    defer { lock.unlock() }
-    guard phase != "idle", let recorder, let fileURL else { return }
-    recorder.stop()
-    try? FileManager.default.removeItem(at: fileURL)
-    let finishedActivity = activity
-    resetLocked()
-    emit?("onStatus", statusLocked())
-    finishedActivity?.endNow()
+    try withLock {
+      guard phase != "idle", let recorder, let fileURL else { return }
+      recorder.stop()
+      try? FileManager.default.removeItem(at: fileURL)
+      let finishedActivity = activity
+      resetLocked()
+      queueEvent("onStatus", statusLocked())
+      finishedActivity?.endNow()
+    }
   }
 
   func status() -> [String: Any?] {
-    lock.lock()
-    defer { lock.unlock() }
-    return statusLocked()
+    withLock { statusLocked() }
   }
 
   // MARK: - Card buttons and interruptions
@@ -184,10 +218,10 @@ final class LockCardRecorder: NSObject {
     guard let raw = notification.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt,
       AVAudioSession.InterruptionType(rawValue: raw) == .began
     else { return }
-    lock.lock()
-    defer { lock.unlock() }
-    guard phase == "recording" else { return }
-    pauseLocked()
+    withLock {
+      guard phase == "recording" else { return }
+      pauseLocked()
+    }
   }
 
   // MARK: - Locked helpers
@@ -203,7 +237,7 @@ final class LockCardRecorder: NSObject {
     activity?.update(
       phase: phase, elapsedSeconds: clock.elapsedSeconds(at: now),
       bookmarkCount: clock.bookmarksMs.count)
-    emit?("onStatus", statusLocked())
+    queueEvent("onStatus", statusLocked())
   }
 
   private func resetLocked() {
