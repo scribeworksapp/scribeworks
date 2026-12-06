@@ -82,6 +82,15 @@ public class ListRecordingsTests : RecordingsFixture
     }
 
     [Test]
+    public async Task RecordingList_WhenSearchDiffersInCase_ShouldFindTheRecording()
+    {
+        using var person = ClientFor(await TestUsers.ApprovedAsync("list-case@example.test"));
+        await CreateAsync(person, NewRequest("case", "plaud", "Quarterly Review"));
+
+        TitlesOf(await JsonOf(await person.GetAsync("/api/recordings?q=QUARTERLY"))).ShouldBe(["Quarterly Review"]);
+    }
+
+    [Test]
     public async Task List_WhenUnknownSource_ShouldReturn400()
     {
         (await Client.GetAsync("/api/recordings?source=tape")).StatusCode.ShouldBe(HttpStatusCode.BadRequest);

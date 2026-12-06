@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 using ScribeWorks.WebApi.Data;
+using ScribeWorks.WebApi.Tests.Support;
 using ScribeWorks.WebApi.Features.Agents.Settings;
 
 namespace ScribeWorks.WebApi.Tests.Agents.Data;
@@ -16,6 +17,7 @@ public class MigrationTests : AgentsDataFixture
         ["OAuthClients", "OAuthRequests", "OAuthCodes", "AgentConnections", "AgentTokens", "AgentActivity", "ServerSettings", "RecordingSegmentsFts"];
 
     [Test]
+    [SqliteOnly("Reads sqlite_master for agent and FTS table names.")]
     public async Task Migration_WhenApplied_ShouldCreateAgentTablesAndSeedSwitchOn()
     {
         var found = await UseAsync<AppDbContext, List<string>>(async db => await db.Database
@@ -29,6 +31,7 @@ public class MigrationTests : AgentsDataFixture
     }
 
     [Test]
+    [SqliteOnly("Rolls back SQLite migrations and reads sqlite_master.")]
     public async Task Migration_WhenRolledBack_ShouldDropTablesTriggersAndFts()
     {
         var dbPath = TestAppFactory.NewDatabasePath();
@@ -50,6 +53,7 @@ public class MigrationTests : AgentsDataFixture
     }
 
     [Test]
+    [SqliteOnly("Queries SQLite fts5 RecordingSegmentsFts with MATCH.")]
     public async Task Migration_WhenSegmentsAlreadyExist_ShouldBackfillTheFts()
     {
         var dbPath = TestAppFactory.NewDatabasePath();

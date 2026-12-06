@@ -34,6 +34,7 @@ public class RecordingList(AppDbContext db, ICurrentUser currentUser, TimeProvid
         SourceKind? kind = string.IsNullOrWhiteSpace(source) ? null : SourceKinds.Parse(source);
         var needle = string.IsNullOrWhiteSpace(query) ? null : $"%{EscapeLike(query.Trim())}%";
         var bySummary = SummaryFilter(summary);
+        var useILike = db.Database.IsNpgsql();
         var now = clock.GetUtcNow();
 
         var mine = db.Recordings.AsNoTracking().Where(r => r.UserId == userId && r.DeletedAt == null);
@@ -56,7 +57,7 @@ public class RecordingList(AppDbContext db, ICurrentUser currentUser, TimeProvid
         {
             var own = mine;
             own = kind == null ? own : own.Where(r => r.SourceKind == kind);
-            own = needle == null ? own : own.Where(Matches(needle));
+            own = needle == null ? own : own.Where(EfLike.RecordingTitleOrSummary(db, needle, useILike));
             own = bySummary == null ? own : own.Where(bySummary);
             var ownRows = await own.OrderByDescending(r => r.RecordedAt).ToListAsync();
             var ids = ownRows.Select(r => r.Id).ToList();
@@ -72,7 +73,9 @@ public class RecordingList(AppDbContext db, ICurrentUser currentUser, TimeProvid
         {
             var others = shared;
             others = kind == null ? others : others.Where(x => x.Recording.SourceKind == kind);
-            others = needle == null ? others : others.Where(x => db.Recordings.Where(Matches(needle)).Select(r => r.Id).Contains(x.Recording.Id));
+            others = needle == null
+                ? others
+                : others.Where(x => db.Recordings.Where(EfLike.RecordingTitleOrSummary(db, needle, useILike)).Select(r => r.Id).Contains(x.Recording.Id));
             others = bySummary == null ? others : others.Where(x => db.Recordings.Where(bySummary).Select(r => r.Id).Contains(x.Recording.Id));
             var otherRows = await others.OrderByDescending(x => x.Recording.RecordedAt).ToListAsync();
             var summaries = await summaryViews.RowSummariesAsync(otherRows.Select(x => x.Recording.Id).ToList());
@@ -124,12 +127,6 @@ public class RecordingList(AppDbContext db, ICurrentUser currentUser, TimeProvid
         sharingLabel,
         sharedLabel,
         summary);
-
-    // The title, or the current summary text (SCR-3).
-    private Expression<Func<Recording, bool>> Matches(string needle)
-        => r => EF.Functions.Like(r.Title, needle, "\\")
-            || db.Summaries.Any(s => s.RecordingId == r.Id
-                && db.SummaryVersions.Any(v => v.RecordingId == r.Id && v.Number == s.CurrentVersionNumber && EF.Functions.Like(v.Markdown, needle, "\\")));
 
     private Expression<Func<Recording, bool>>? SummaryFilter(string? filter)
     {

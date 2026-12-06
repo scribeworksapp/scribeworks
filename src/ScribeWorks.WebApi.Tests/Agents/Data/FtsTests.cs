@@ -1,11 +1,13 @@
 using Microsoft.EntityFrameworkCore;
 using ScribeWorks.WebApi.Data;
+using ScribeWorks.WebApi.Tests.Support;
 using ScribeWorks.WebApi.Features.Recordings.Contracts;
 
 namespace ScribeWorks.WebApi.Tests.Agents.Data;
 
 // The transcript search table (D15). Uploads go through the public API, and the table is read only here.
 [TestFixture]
+[SqliteOnly("Reads SQLite fts5 table RecordingSegmentsFts directly.")]
 public class FtsTests : AgentsDataFixture
 {
     [Test]

@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using ScribeWorks.WebApi.Data;
+using ScribeWorks.WebApi.Tests.Support;
 using ScribeWorks.WebApi.Features.Accounts;
 using ScribeWorks.WebApi.Features.Accounts.Invites.Data;
 using ScribeWorks.WebApi.Features.Recordings.Data;
@@ -13,6 +14,7 @@ namespace ScribeWorks.WebApi.Tests.Data;
 public class SharingSchemaTests : ApiTestFixture
 {
     [Test]
+    [SqliteOnly("Reads sqlite_master and checks a SQLite migration id suffix.")]
     public async Task Migrate_WhenFresh_ShouldCreateInvitesAndRecordingShares()
     {
         using var scope = Factory.Services.CreateScope();
@@ -61,11 +63,11 @@ public class SharingSchemaTests : ApiTestFixture
         // Raw insert that leaves LinkScope out, so only the database default can fill it, and the stored text is visible.
         await db.Database.ExecuteSqlInterpolatedAsync($"""
             INSERT INTO "Recordings" ("Id", "UserId", "SourceKind", "SourceName", "ExternalId", "Title", "RecordedAt",
-                "RecordedOffsetMinutes", "DurationMs", "Words", "UploadedAt")
-            VALUES ({recordingId}, {owner.Id}, 'Plaud', 'Plaud', 'device-file-1', 'Plaud', 0, 0, 0, 0, 0)
+                "RecordedOffsetMinutes", "DurationMs", "Words", "UploadedAt", "SendToWebhooks", "SpeakersProgress", "SpeakersKeepFixes")
+            VALUES ({recordingId}, {owner.Id}, 'Plaud', 'Plaud', 'device-file-1', 'Plaud', 0, 0, 0, 0, 0, {true}, 0, {false})
             """);
         var stored = await db.Database
-            .SqlQuery<string>($"SELECT \"LinkScope\" AS Value FROM \"Recordings\" WHERE \"Id\" = {recordingId}")
+            .SqlQueryRaw<string>("""SELECT "LinkScope" AS "Value" FROM "Recordings" WHERE "Id" = {0}""", recordingId)
             .SingleAsync();
 
         stored.ShouldBe("People");

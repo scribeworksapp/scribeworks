@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using ScribeWorks.WebApi.Data;
+using ScribeWorks.WebApi.Tests.Support;
 using ScribeWorks.WebApi.Features.Accounts;
 using ScribeWorks.WebApi.Features.Recordings.Data;
 
@@ -21,6 +22,7 @@ public class DatabaseTests : ApiTestFixture
 
     // Schema tests: the documented exception to API-only tests, because no route writes these tables yet.
     [Test]
+    [SqliteOnly("Reads sqlite_master and checks a SQLite-only migration id suffix.")]
     public async Task Migrate_WhenFreshDatabase_ShouldCreateV1Tables()
     {
         using var scope = Factory.Services.CreateScope();

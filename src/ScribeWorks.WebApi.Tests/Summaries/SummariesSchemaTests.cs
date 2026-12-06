@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 using ScribeWorks.WebApi.Data;
+using ScribeWorks.WebApi.Tests.Support;
 using ScribeWorks.WebApi.Features.Summaries.Data;
 
 namespace ScribeWorks.WebApi.Tests.Summaries;
@@ -9,6 +10,7 @@ namespace ScribeWorks.WebApi.Tests.Summaries;
 // Schema tests (Agent 0a's documented exception to API-only tests): the Summaries migration applies on a fresh database and
 // on a V2 database that already holds people and recordings, and keeps what they hold.
 [TestFixture]
+[SqliteOnly("Steps named SQLite migrations and reads sqlite_master for table names.")]
 public class SummariesSchemaTests
 {
     private const string V2 = "20261205064936_V2";

@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using ScribeWorks.WebApi.Data;
+using ScribeWorks.WebApi.Tests.Support;
 using ScribeWorks.WebApi.Features.Agents.OAuth.Stores;
 
 namespace ScribeWorks.WebApi.Tests.Agents.Data;
@@ -138,6 +139,24 @@ public class OAuthStoresTests : AgentsDataFixture
     // as text in any table shows up as its ASCII bytes.
     private async Task<string> DatabaseBytesAsTextAsync()
     {
+        if (TestPostgresDatabases.IsEnabled)
+        {
+            return await UseAsync<AppDbContext, string>(async db =>
+            {
+                var parts = await db.Database.SqlQueryRaw<string>(
+                    """
+                    SELECT string_agg(x."Value", '') AS "Value" FROM (
+                        SELECT coalesce("ClientId", '') || coalesce("ClientName", '') || coalesce("ClientUri", '') || coalesce("RedirectUrisJson", '') AS "Value" FROM "OAuthClients"
+                        UNION ALL SELECT coalesce("CodeHash", '') || coalesce("ClientId", '') || coalesce("RedirectUri", '') || coalesce("CodeChallenge", '') || coalesce("Scope", '') || coalesce("Resource", '') FROM "OAuthCodes"
+                        UNION ALL SELECT coalesce("Id", '') || coalesce("ClientId", '') || coalesce("RedirectUri", '') || coalesce("State", '') || coalesce("CodeChallenge", '') || coalesce("Scope", '') || coalesce("Resource", '') FROM "OAuthRequests"
+                        UNION ALL SELECT coalesce("Hash", '') FROM "AgentTokens"
+                        UNION ALL SELECT coalesce("Email", '') FROM "Users"
+                    ) x
+                    """).SingleAsync();
+                return parts;
+            });
+        }
+
         var dbPath = Factory.Services.GetRequiredService<IConfiguration>()["SCRIBEWORKS_DB_PATH"].ShouldNotBeNull();
         var text = new StringBuilder();
         foreach (var path in new[] { dbPath, $"{dbPath}-wal", $"{dbPath}-journal" }.Where(File.Exists))

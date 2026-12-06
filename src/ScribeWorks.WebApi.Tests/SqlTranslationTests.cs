@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Data.Common;
 using System.Net;
+using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
@@ -17,7 +18,11 @@ public class SqlTranslationTests : RecordingsFixture
     private static readonly ConcurrentQueue<string> Sent = new();
 
     protected override Action<IServiceCollection>? ConfigureTestServices => services =>
-        services.ConfigureDbContext<AppDbContext>(options => options.AddInterceptors(new CaptureSql()));
+    {
+        var capture = new CaptureSql();
+        services.ConfigureDbContext<AppDbContext>(options => options.AddInterceptors(capture));
+        services.ConfigureDbContext<PostgresAppDbContext>(options => options.AddInterceptors(capture));
+    };
 
     [SetUp]
     public void ClearCaptured() => Sent.Clear();
@@ -29,10 +34,11 @@ public class SqlTranslationTests : RecordingsFixture
 
         (await Client.GetAsync("/api/recordings?q=plaud&source=plaud")).StatusCode.ShouldBe(HttpStatusCode.OK);
 
-        var select = Sent.Last(sql => sql.Contains("FROM \"Recordings\"") && sql.Contains("ORDER BY"));
-        select.ShouldContain("ORDER BY \"r\".\"RecordedAt\" DESC");
-        select.ShouldContain("LIKE");
-        select.ShouldContain("\"r\".\"SourceKind\" =");
+        var select = LastSql(static sql => sql.Contains("Recordings", StringComparison.Ordinal) && sql.Contains("ORDER BY", StringComparison.Ordinal));
+        select.ShouldContain("RecordedAt", Case.Insensitive);
+        Regex.IsMatch(select, "ORDER BY.*RecordedAt.*DESC", RegexOptions.IgnoreCase | RegexOptions.Singleline).ShouldBeTrue();
+        Regex.IsMatch(select, "ILIKE|LIKE", RegexOptions.IgnoreCase).ShouldBeTrue();
+        select.ShouldContain("SourceKind", Case.Insensitive);
     }
 
     [Test]
@@ -40,9 +46,9 @@ public class SqlTranslationTests : RecordingsFixture
     {
         (await Client.GetAsync("/api/auth/device-sessions")).StatusCode.ShouldBe(HttpStatusCode.OK);
 
-        var select = Sent.Last(sql => sql.Contains("FROM \"DeviceSessions\""));
-        select.ShouldContain("\"d\".\"ExpiresAt\" >");
-        select.ShouldContain("ORDER BY \"d\".\"CreatedAt\" DESC");
+        var select = LastSql(static sql => sql.Contains("DeviceSessions", StringComparison.Ordinal) && sql.Contains("ExpiresAt", StringComparison.OrdinalIgnoreCase));
+        Regex.IsMatch(select, @"ExpiresAt.*[<>]|[<>].*ExpiresAt", RegexOptions.IgnoreCase | RegexOptions.Singleline).ShouldBeTrue();
+        Regex.IsMatch(select, "ORDER BY.*CreatedAt.*DESC", RegexOptions.IgnoreCase | RegexOptions.Singleline).ShouldBeTrue();
     }
 
     [Test]
@@ -50,9 +56,9 @@ public class SqlTranslationTests : RecordingsFixture
     {
         (await Client.GetAsync("/api/admin/people")).StatusCode.ShouldBe(HttpStatusCode.OK);
 
-        var select = Sent.Last(sql => sql.Contains("FROM \"Users\"") && sql.Contains("ORDER BY"));
-        select.ShouldContain("CASE");
-        select.ShouldContain("\"u\".\"CreatedAt\" DESC");
+        var select = LastSql(static sql => sql.Contains("Users", StringComparison.Ordinal) && sql.Contains("ORDER BY", StringComparison.Ordinal));
+        select.ShouldContain("CASE", Case.Insensitive);
+        Regex.IsMatch(select, "ORDER BY.*CreatedAt.*DESC", RegexOptions.IgnoreCase | RegexOptions.Singleline).ShouldBeTrue();
     }
 
     [Test]
@@ -65,6 +71,9 @@ public class SqlTranslationTests : RecordingsFixture
 
         page!["rows"]!.AsArray().Select(r => r!["title"]!.GetValue<string>()).ShouldBe(["100% done"]);
     }
+
+    private static string LastSql(Func<string, bool> predicate)
+        => Sent.LastOrDefault(predicate).ShouldNotBeNull("expected SQL to be captured");
 
     private sealed class CaptureSql : DbCommandInterceptor
     {
