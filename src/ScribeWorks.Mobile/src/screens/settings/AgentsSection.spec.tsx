@@ -2,6 +2,8 @@ import { fireEvent, render, screen } from '@testing-library/react-native';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { Linking } from 'react-native';
+import { createFakeAgentsApi } from '../../agents/fakeAgentsApi';
+import type { AgentsPage } from '../../agents/agentsApi';
 import { createFakeSessionStore } from '../../core/session/fakeSessionStore';
 import { ServicesProvider } from '../../services/ServicesProvider';
 import { AgentsSection } from './AgentsSection';
@@ -29,22 +31,20 @@ const signedIn = () =>
     },
   });
 
-function show(session = signedIn()) {
+const page = (name: string) => JSON.parse(golden(name)) as AgentsPage;
+
+function show(agents = createFakeAgentsApi(page('agents-page.json')), session = signedIn()) {
   return render(
-    <ServicesProvider overrides={{ session }}>
+    <ServicesProvider overrides={{ session, agents }}>
       <AgentsSection />
     </ServicesProvider>,
   );
 }
 
-const answer = (body: string, status = 200) =>
-  jest.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(body, { status }));
-
 describe('agents section', () => {
   afterEach(() => jest.restoreAllMocks());
 
   it('shows the count and summary', async () => {
-    answer(golden('agents-page.json'));
     await show();
     expect(await screen.findByText('Connected agents')).toBeOnTheScreen();
     expect(screen.getByText('Claude used today 10:41 · manage on the web')).toBeOnTheScreen();
@@ -52,13 +52,11 @@ describe('agents section', () => {
   });
 
   it('shows none connected', async () => {
-    answer(golden('agents-page-empty.json'));
-    await show();
+    await show(createFakeAgentsApi(page('agents-page-empty.json')));
     expect(await screen.findByText('No agents connected · connect on the web')).toBeOnTheScreen();
   });
 
   it('opens W7 in the browser', async () => {
-    answer(golden('agents-page.json'));
     const open = jest.spyOn(Linking, 'openURL').mockResolvedValue();
     await show();
     await fireEvent.press(await screen.findByText('Connected agents'));
@@ -66,18 +64,18 @@ describe('agents section', () => {
   });
 
   it('hides when signed out', async () => {
-    const fetchSpy = answer(golden('agents-page.json'));
+    const agents = createFakeAgentsApi(page('agents-page.json'));
+    const get = jest.spyOn(agents, 'get');
     const session = signedIn();
     await session.clear();
-    await show(session);
+    await show(agents, session);
     expect(screen.queryByText('Connected agents')).not.toBeOnTheScreen();
     expect(screen.queryByText('AGENTS')).not.toBeOnTheScreen();
-    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(get).not.toHaveBeenCalled();
   });
 
   it("says it couldn't load", async () => {
-    answer('{}', 500);
-    await show();
+    await show(createFakeAgentsApi(new Error('500')));
     expect(await screen.findByText("Couldn't load agents")).toBeOnTheScreen();
     expect(screen.queryByText('Connected agents')).not.toBeOnTheScreen();
   });

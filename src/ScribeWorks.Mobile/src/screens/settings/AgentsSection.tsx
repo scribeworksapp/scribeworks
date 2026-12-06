@@ -1,10 +1,9 @@
 import { useFocusEffect } from 'expo-router';
-import { useCallback, useMemo, useState, useSyncExternalStore } from 'react';
+import { useCallback, useState, useSyncExternalStore } from 'react';
 import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
-import { createAgentsApi, type AgentsPage } from '../../agents/agentsApi';
+import type { AgentsPage } from '../../agents/agentsApi';
 import { useServices } from '../../services/ServicesProvider';
 import { fonts, Icon, useTheme } from '../../theme';
-import { expoHttpPorts } from '../../upload/expoHttpPorts';
 import { settingsSectionTestIds } from '../screenTestIds';
 
 // null while loading, 'failed' when the page couldn't be fetched.
@@ -13,13 +12,14 @@ type Loaded = AgentsPage | 'failed' | null;
 // P10: one Agents row. Agents are connected and managed on the web only; a tap opens that page in the browser.
 export function AgentsSection() {
   const { colors } = useTheme();
-  const { session } = useServices();
+  const { session, agents: api } = useServices();
   const current = useSyncExternalStore(session.subscribe, session.get);
-  const api = useMemo(() => createAgentsApi(session, expoHttpPorts), [session]);
+  const signedIn = current !== null;
   const [loaded, setLoaded] = useState<Loaded>(null);
 
   useFocusEffect(
     useCallback(() => {
+      if (!signedIn) return undefined;
       let active = true;
       api.get().then(
         (page) => {
@@ -32,7 +32,7 @@ export function AgentsSection() {
       return () => {
         active = false;
       };
-    }, [api]),
+    }, [api, signedIn]),
   );
 
   if (!current || loaded === null) return null;
