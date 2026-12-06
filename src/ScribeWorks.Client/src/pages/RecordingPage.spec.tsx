@@ -5,6 +5,8 @@ import { pushLive } from '../test-support/live';
 import { RecordingPageStory } from './RecordingPageStory';
 import { readFileSync } from 'node:fs';
 import type { RecordingPage } from '../api/recordingsTypes';
+import type { CleanupView } from '../api/cleanupTypes';
+import { cleanupTestIds } from './recording/cleanup/testIds';
 import { summaryTestIds } from './recording/summary/testIds';
 
 const golden = JSON.parse(
@@ -143,6 +145,52 @@ test('recording: find steps through matches', async ({ mount, page }) => {
   await component.getByRole('button', { name: 'Next match' }).click();
   await expect(component.getByText(`2 of ${total}`)).toBeVisible();
   await expect(component.locator('mark[data-active="true"]')).toHaveCount(1);
+});
+
+const cleanedGolden = {
+  ...golden,
+  cleanup: JSON.parse(
+    readFileSync(new URL('../../../contracts/cleanup/cleanup-ready.json', import.meta.url), 'utf8'),
+  ) as CleanupView,
+};
+
+test('recording: find matches raw text in the raw view', async ({ mount, page }) => {
+  await page.route(`**/api/recordings/${id}`, (r) => r.fulfill({ json: cleanedGolden }));
+  const component = await mount(<RecordingPageStory />, {
+    hooksConfig: { route: `/recordings/${id}?view=raw` },
+  });
+
+  await component.getByLabel('Find in transcript').fill('roadmap');
+
+  await expect(component.getByText('1 of 1')).toBeVisible();
+  await expect(component.locator('mark[data-active="true"]')).toHaveText('roadmap');
+  await expect(component.getByTestId(cleanupTestIds.transcript)).toHaveCount(0);
+});
+
+test('recording: a ready clean-up opens in the clean view', async ({ mount, page }) => {
+  await page.route(`**/api/recordings/${id}`, (r) => r.fulfill({ json: cleanedGolden }));
+  const component = await mount(<RecordingPageStory />, route);
+
+  await expect(component.getByTestId(cleanupTestIds.transcript)).toHaveCount(1);
+  await expect(component.getByTestId(cleanupTestIds.viewSwitch)).toHaveCount(1);
+  await expect(component.getByText(golden.segments[0].text)).toHaveCount(0);
+});
+
+test('recording: no clean or changes tab when no model is set up', async ({ mount, page }) => {
+  const notSetUp = JSON.parse(
+    readFileSync(
+      new URL('../../../contracts/cleanup/cleanup-not-set-up.json', import.meta.url),
+      'utf8',
+    ),
+  ) as CleanupView;
+  await page.route(`**/api/recordings/${id}`, (r) =>
+    r.fulfill({ json: { ...golden, cleanup: notSetUp } }),
+  );
+  const component = await mount(<RecordingPageStory />, route);
+
+  await expect(component.getByTestId(cleanupTestIds.banner)).toHaveCount(1);
+  await expect(component.getByTestId(cleanupTestIds.viewSwitch)).toHaveCount(0);
+  await expect(component.getByText(golden.segments[0].text)).toBeVisible();
 });
 
 test('recording: rename saves', async ({ mount, page }) => {

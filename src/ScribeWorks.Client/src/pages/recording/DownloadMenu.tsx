@@ -1,11 +1,10 @@
 import { useState } from 'react';
+import type { CleanupView } from '../../api/cleanupTypes';
 import { recordingApi } from '../../api/recording';
 import { DownloadIcon } from '../../components/icons';
-import type { TranscriptFormat } from '../../api/recordingsTypes';
 import { summaryApi } from '../../api/summary';
 import type { SummaryCard, SummaryDownloadFormat } from '../../api/summaryTypes';
-
-const formats: TranscriptFormat[] = ['txt', 'md', 'srt', 'vtt'];
+import { CleanupDownloads } from './cleanup/CleanupDownloads';
 
 const speakerNote = 'with speaker names';
 
@@ -17,6 +16,7 @@ const summaryRows: [SummaryDownloadFormat, string][] = [
 
 type Props = {
   id: string;
+  cleanup: CleanupView;
   // Audio is offered only when it exists and the person may download it (D7).
   hasAudio: boolean;
   canDownloadAudio: boolean;
@@ -31,6 +31,7 @@ type MenuProps = Props & { summary: SummaryCard | null };
 
 export function DownloadMenu({
   id,
+  cleanup,
   hasAudio,
   canDownloadAudio,
   withSpeakerNames,
@@ -64,18 +65,12 @@ export function DownloadMenu({
               Audio
             </a>
           )}
-          {formats.map((format) => (
-            <a
-              key={format}
-              role="menuitem"
-              className={item}
-              href={recordingApi.transcriptUrl(id, format)}
-              download
-              onClick={onDownload}
-            >
-              Transcript .{format}
-            </a>
-          ))}
+          <CleanupDownloads
+            recordingId={id}
+            cleanup={cleanup}
+            variant="menu"
+            onDownload={onDownload}
+          />
           {withSpeakerNames && <p className="px-3 py-1 text-meta text-ink-muted">{speakerNote}</p>}
           {summary?.state === 'ready' &&
             summaryRows.map(([format, label]) => (
@@ -99,6 +94,7 @@ export function DownloadMenu({
 // The mock-up's DOWNLOAD card: the same links as the menu, laid out as rows.
 export function DownloadCard({
   id,
+  cleanup,
   hasAudio,
   canDownloadAudio,
   withSpeakerNames,
@@ -130,20 +126,12 @@ export function DownloadCard({
             <dd className="text-ink-faint">Only the owner</dd>
           </>
         )}
-        <dt className="text-ink-muted">Transcript</dt>
-        <dd className="flex flex-wrap gap-x-2">
-          {formats.map((format) => (
-            <a
-              key={format}
-              className={link}
-              href={recordingApi.transcriptUrl(id, format)}
-              download
-              onClick={onDownload}
-            >
-              .{format}
-            </a>
-          ))}
-        </dd>
+        <CleanupDownloads
+          recordingId={id}
+          cleanup={cleanup}
+          variant="card"
+          onDownload={onDownload}
+        />
         {withSpeakerNames && (
           <>
             <dt />
