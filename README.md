@@ -46,6 +46,15 @@ The speaker engine's tests need `ffmpeg` on the PATH and the speaker models. Fet
 
 `GET /health` is anonymous and reports the commit the image was built from.
 
+## Clean-up and vocabulary
+
+After an upload, ScribeWorks can tidy the transcript with the same AI model the summaries use: punctuation, paragraphs,
+fewer fillers, and your own words spelt the way you want them. The raw transcript stays as it was, and each recording
+switches between Clean, Changes and Raw. Clean-up sends the AI model the transcript's text and your vocabulary, never audio.
+It does nothing until an AI model is set up. Vocabulary is a personal list plus a server list that admins edit, and both
+import and export as CSV. [docs/cleanup.md](docs/cleanup.md) covers what is sent, the modes, the CSV format and what the
+phone does with the list.
+
 ## Component tests (Playwright)
 
 ```bash

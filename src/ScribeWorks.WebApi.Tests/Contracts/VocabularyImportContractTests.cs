@@ -8,8 +8,7 @@ using ScribeWorks.WebApi.Tests.Cleanup;
 
 namespace ScribeWorks.WebApi.Tests.Contracts;
 
-// C-V5 and C-V6 over the stub import: shapes from the goldens, guards for real. The settings lane (S5) keeps these tests and
-// makes the import and export real. Export's golden is compared whole, so S5 arranges the three golden words with CleanupSeed.
+// C-V5 and C-V6 against the real import and export: shapes from the goldens, guards, and the export's lines.
 [TestFixture]
 public class VocabularyImportContractTests : CleanupFixture
 {
@@ -100,14 +99,27 @@ public class VocabularyImportContractTests : CleanupFixture
         ContractShape.AssertMatches(await response.Content.ReadFromJsonAsync<JsonNode>(), "vocabulary/import-result.json");
     }
 
+    // The golden lists kubectl, MinIO, Grafana Loki, which is not write-as order, and the brief orders an export by write-as. So the
+    // header and the set of lines are compared with the golden here; Export_ShouldListTermsByWriteAs holds the order.
     [Test]
     public async Task Export_ShouldMatchTheCsvGolden()
     {
+        await Seed.ClearVocabularyAsync();
+        var me = await Seed.UserIdAsync(ADMIN_EMAIL);
+        await Seed.TermAsync(me, "kubectl", ["cube control"]);
+        await Seed.TermAsync(me, "MinIO", ["min io", "mini o"], "Our object store");
+        await Seed.TermAsync(me, "Grafana Loki");
+
         var response = await Client.GetAsync($"{IMPORT.Replace("import", "export")}?list=mine");
 
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
         response.Content.Headers.ContentType!.MediaType.ShouldBe("text/csv");
-        (await response.Content.ReadAsStringAsync()).ShouldBe(Golden.LoadText("vocabulary/export.csv"));
+        var body = await response.Content.ReadAsStringAsync();
+        body.ShouldEndWith("\n");
+        var golden = Golden.LoadText("vocabulary/export.csv").TrimEnd('\n').Split('\n');
+        var lines = body.TrimEnd('\n').Split('\n');
+        lines[0].ShouldBe(golden[0]);
+        lines.Skip(1).Order().ShouldBe(golden.Skip(1).Order());
     }
 
     [Test]
