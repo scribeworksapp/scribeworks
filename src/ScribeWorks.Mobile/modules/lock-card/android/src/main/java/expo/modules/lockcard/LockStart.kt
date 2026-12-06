@@ -84,32 +84,35 @@ object LockStart {
 
   internal fun begin(ports: StartPorts, onDone: (StartOutcome) -> Unit) {
     val fired = AtomicBoolean(false)
-    fun finish(outcome: StartOutcome) {
-      if (fired.compareAndSet(false, true)) ports.main { onDone(outcome) }
+    // One gate for the whole settlement: only the winner runs its side effect and reports. Late results do nothing.
+    fun settle(outcome: StartOutcome, sideEffect: () -> Unit = {}) {
+      if (!fired.compareAndSet(false, true)) return
+      sideEffect()
+      ports.main { onDone(outcome) }
     }
 
-    ports.check()?.let { return finish(it) }
+    ports.check()?.let { return settle(it) }
     val handshake = try {
       ports.reserve()
     } catch (e: IllegalStateException) {
-      return finish(StartOutcome.ALREADY_RECORDING)
+      return settle(StartOutcome.ALREADY_RECORDING)
     }
-    // The deadline covers a service start or await that hangs. Whichever result comes second is ignored.
+    // The service starts here, on the main thread, while the activity is visible (Android 14+ needs that).
+    try {
+      ports.startService()
+    } catch (e: Exception) {
+      return settle(StartOutcome.START_FAILED) { ports.startFailed(e, handshake) }
+    }
+    // The deadline covers an await that hangs. Whichever result comes second is ignored.
     ports.mainAfter(ports.deadlineMs) {
-      if (!fired.get()) {
-        ports.startFailed(IllegalStateException("The recorder did not start in time"), handshake)
-        finish(StartOutcome.START_FAILED)
-      }
+      settle(StartOutcome.START_FAILED) { ports.startFailed(IllegalStateException("The recorder did not start in time"), handshake) }
     }
     ports.background {
       try {
-        ports.startService()
         handshake.await(ports.awaitMs)
-        ports.vibrate()
-        finish(StartOutcome.STARTED)
+        settle(StartOutcome.STARTED) { ports.vibrate() }
       } catch (e: Exception) {
-        ports.startFailed(e, handshake)
-        finish(StartOutcome.START_FAILED)
+        settle(StartOutcome.START_FAILED) { ports.startFailed(e, handshake) }
       }
     }
   }

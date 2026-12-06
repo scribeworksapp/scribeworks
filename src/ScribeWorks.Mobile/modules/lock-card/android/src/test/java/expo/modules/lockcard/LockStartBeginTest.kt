@@ -53,7 +53,7 @@ class LockStartBeginTest {
     f.deadline!!.invoke()
     assertEquals(listOf(StartOutcome.START_FAILED), f.done)
     assertEquals(0, f.vibrations)
-    assertTrue(f.failures.isNotEmpty())
+    assertEquals(1, f.failures.size)
   }
 
   @Test
@@ -76,6 +76,19 @@ class LockStartBeginTest {
     f.handshake.complete()
     late.forEach { it() }
     assertEquals(listOf(StartOutcome.START_FAILED), f.done)
+    // The late success must not vibrate, and startFailed ran once (the deadline's).
+    assertEquals(0, f.vibrations)
+    assertEquals(1, f.failures.size)
+  }
+
+  @Test
+  fun `LockStartBegin_LateFailureAfterSuccess_DoesNotCallStartFailed`() {
+    val f = Fixture()
+    f.handshake.complete()
+    f.begin()
+    f.deadline!!.invoke()
+    assertEquals(listOf(StartOutcome.STARTED), f.done)
+    assertTrue(f.failures.isEmpty())
   }
 
   @Test
@@ -98,10 +111,10 @@ class LockStartBeginTest {
   fun `LockStartBegin_StartServiceThrows_CallsStartFailedAndOnDoneOnce`() {
     val f = Fixture(startServiceThrows = true)
     f.begin()
-    f.deadline!!.invoke()
     assertEquals(listOf(StartOutcome.START_FAILED), f.done)
     assertEquals(1, f.failures.size)
     assertEquals(0, f.vibrations)
+    assertEquals(null, f.deadline)
   }
 
   @Test
