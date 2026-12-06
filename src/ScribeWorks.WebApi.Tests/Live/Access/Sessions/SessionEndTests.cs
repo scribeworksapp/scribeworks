@@ -1,4 +1,5 @@
 using System.Net;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http.Connections;
 using Microsoft.Extensions.DependencyInjection;
 using ScribeWorks.WebApi.Features.Live.Access;
@@ -13,8 +14,13 @@ public sealed class SessionEndTests(HttpTransportType transport) : LiveSessionsF
 {
     private readonly EndsSessionBeforeCheck _endsBeforeCheck = new();
 
-    protected override Action<IServiceCollection>? ConfigureTestServices => services => services.AddSingleton<IHubSessionCheck>(provider =>
-        _endsBeforeCheck.Around(new HubSessionCheck(provider.GetRequiredService<IServiceScopeFactory>()), provider));
+    protected override Action<IServiceCollection>? ConfigureTestServices => services =>
+    {
+        services.AddSingleton(_endsBeforeCheck);
+        services.AddSingleton<IStartupFilter, HubPollNotifyStartupFilter>();
+        services.AddSingleton<IHubSessionCheck>(provider =>
+            _endsBeforeCheck.Around(new HubSessionCheck(provider.GetRequiredService<IServiceScopeFactory>()), provider));
+    };
 
     [Test]
     public async Task EndDevice_WhenConnected_ShouldCloseItsSocketAtOnce()
@@ -64,6 +70,7 @@ public sealed class SessionEndTests(HttpTransportType transport) : LiveSessionsF
     {
         using var person = ClientFor(await TestUsers.ApprovedAsync("ended-as-it-opened@example.test"));
         var exchange = await SignInPhoneAsync(person);
+        _endsBeforeCheck.AwaitHubPollsBeforeSessionEnd(1);
         _endsBeforeCheck.Arm(Guid.Parse(SessionIdOf(exchange)));
         await using var phone = UnprobedConnection.Create(Factory, SecretOf(exchange), Transport);
 

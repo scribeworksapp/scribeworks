@@ -30,6 +30,20 @@ public sealed class HubConnections
         }
     }
 
+    public bool TryGet(string connectionId, out HubCallerContext connection)
+    {
+        lock (_lock)
+        {
+            if (_open.TryGetValue(connectionId, out var entry))
+            {
+                connection = entry.Connection;
+                return true;
+            }
+        }
+        connection = null!;
+        return false;
+    }
+
     public IReadOnlyList<HubCallerContext> Snapshot()
     {
         lock (_lock)

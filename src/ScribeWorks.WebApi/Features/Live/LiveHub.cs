@@ -19,7 +19,7 @@ namespace ScribeWorks.WebApi.Features.Live;
 // is aborted before it joins any group. If OnConnectedAsync throws after registering, it unregisters before rethrowing,
 // because SignalR then never calls OnDisconnectedAsync.
 [Authorize(Policy = LiveHubPolicy.NAME)]
-public sealed class LiveHub(HubConnections connections, DeviceConnections deviceConnections) : Hub
+public sealed class LiveHub(HubConnections connections, DeviceConnections deviceConnections, HubClosingConnections closing) : Hub
 {
     public const string PATH = "/hubs/live";
 
@@ -67,6 +67,7 @@ public sealed class LiveHub(HubConnections connections, DeviceConnections device
     private void Unregister(Guid? sessionId)
     {
         connections.Closed(Context.ConnectionId);
+        closing.Closed(Context.ConnectionId);
         if (sessionId is { } id)
         {
             deviceConnections.Remove(id, Context.ConnectionId);
