@@ -14,6 +14,7 @@ import androidx.wear.protolayout.LayoutElementBuilders.LayoutElement
 import androidx.wear.protolayout.LayoutElementBuilders.Row
 import androidx.wear.protolayout.LayoutElementBuilders.Text
 import androidx.wear.protolayout.ModifiersBuilders
+import androidx.wear.protolayout.ResourceBuilders
 import androidx.wear.protolayout.StateBuilders
 import androidx.wear.protolayout.TypeBuilders.StringLayoutConstraint
 import androidx.wear.protolayout.TypeBuilders.StringProp
@@ -23,6 +24,7 @@ import androidx.wear.protolayout.expression.DynamicBuilders.DynamicInt32
 import androidx.wear.protolayout.expression.DynamicBuilders.DynamicString
 import androidx.wear.protolayout.expression.DynamicDataBuilders.DynamicDataValue
 import app.scribeworks.mobile.wear.LinkState
+import app.scribeworks.mobile.wear.R
 import app.scribeworks.mobile.wear.WatchState
 import app.scribeworks.mobile.wear.WatchText
 import java.time.Instant
@@ -34,7 +36,7 @@ object TileKeys {
   val REC = AppDataKey<DynamicString>("rec")
 }
 
-/** The words the Tile adds to `WatchText` (SCR-562 D3, D11). Button labels double as their content descriptions. */
+/** The words the Tile adds to `WatchText` (SCR-562 D3, D11). Buttons are icons; their names are content descriptions only. */
 object TileText {
   const val NOT_RECORDING_HINT = "Start on your phone"
   const val NOT_CONNECTED = "Phone not connected"
@@ -43,8 +45,41 @@ object TileText {
   const val BOOKMARK = "Bookmark"
   const val STOP = "Stop"
 
-  /** Every string a layout may hold apart from `WatchText` output. */
-  val FIXED = setOf(NOT_RECORDING_HINT, NOT_CONNECTED, PAUSE, RESUME, BOOKMARK, STOP)
+  /** Every visible string a layout may hold apart from `WatchText` output. */
+  val FIXED = setOf(NOT_RECORDING_HINT, NOT_CONNECTED)
+
+  /** What a screen reader says for each button; never drawn. */
+  val BUTTON_NAMES = setOf(PAUSE, RESUME, BOOKMARK, STOP)
+}
+
+/** Image resource ids of the button icons: `iconResources` maps each to its drawable for `onTileResourcesRequest`. */
+object TileIcons {
+  const val PAUSE = "tile_ic_pause"
+  const val RESUME = "tile_ic_resume"
+  const val BOOKMARK = "tile_ic_bookmark"
+  const val STOP = "tile_ic_stop"
+
+  val DRAWABLES =
+    mapOf(
+      PAUSE to R.drawable.tile_ic_pause,
+      RESUME to R.drawable.tile_ic_resume,
+      BOOKMARK to R.drawable.tile_ic_bookmark,
+      STOP to R.drawable.tile_ic_stop,
+    )
+}
+
+/** The Tile's resources: one image per button icon. */
+fun tileResources(version: String): ResourceBuilders.Resources {
+  val builder = ResourceBuilders.Resources.Builder().setVersion(version)
+  for ((id, drawable) in TileIcons.DRAWABLES) {
+    builder.addIdToImageMapping(
+      id,
+      ResourceBuilders.ImageResource.Builder()
+        .setAndroidResourceByResId(ResourceBuilders.AndroidImageResourceByResId.Builder().setResourceId(drawable).build())
+        .build(),
+    )
+  }
+  return builder.build()
 }
 
 private const val INK = 0xFFF3EEE7.toInt()
@@ -59,29 +94,32 @@ private fun style(sizeSp: Float, color: Int, weight: Int = LayoutElementBuilders
 private fun label(text: String, sizeSp: Float, color: Int, weight: Int = LayoutElementBuilders.FONT_WEIGHT_NORMAL) =
   Text.Builder().setText(text).setFontStyle(style(sizeSp, color, weight)).setMaxLines(1).build()
 
-/**
- * The elapsed time as "m:ss" that ticks on the watch from the timer base (the phone's `sentAtMs - elapsedMs`), with no
- * Tile refresh. The static text is what a renderer without dynamic support shows.
- */
-private fun runningTime(state: WatchState): Text {
-  val base = DynamicInstant.withSecondsPrecision(Instant.ofEpochMilli(state.sentAtMs - state.elapsedMs))
+/** The instant the timer started on the watch's clock: never later than `nowMs - elapsedMs`, so a slow watch clock can't show less than `elapsedMs`. */
+internal fun timerBaseMs(state: WatchState, nowMs: Long): Long = minOf(nowMs, state.sentAtMs) - state.elapsedMs
+
+/** The dynamic time text, as `WatchText.time` writes it: "m:ss", or "h:mm:ss" from the first hour. */
+internal fun dynamicTime(baseMs: Long): DynamicString {
+  val base = DynamicInstant.withSecondsPrecision(Instant.ofEpochMilli(baseMs))
   val elapsed = base.durationUntil(DynamicInstant.platformTimeWithSecondsPrecision())
   val twoDigits = DynamicInt32.IntFormatter.Builder().setMinIntegerDigits(2).build()
-  val dynamic =
-    elapsed
-      .toIntMinutes()
-      .format()
-      .concat(DynamicString.constant(":"))
-      .concat(elapsed.getSecondsPart().format(twoDigits))
-  return Text.Builder()
-    .setText(StringProp.Builder(WatchText.time(state.elapsedMs)).setDynamicValue(dynamic).build())
+  val hours = elapsed.getHoursPart()
+  val minutes = elapsed.getMinutesPart()
+  val hasHours = hours.gt(0)
+  val hoursPrefix = DynamicString.onCondition(hasHours).use(hours.format().concat(DynamicString.constant(":"))).elseUse("")
+  val minutesText = DynamicString.onCondition(hasHours).use(minutes.format(twoDigits)).elseUse(minutes.format())
+  return hoursPrefix.concat(minutesText).concat(DynamicString.constant(":")).concat(elapsed.getSecondsPart().format(twoDigits))
+}
+
+/** The elapsed time, ticking on the watch with no Tile refresh. The static text is what a renderer without dynamic support shows. */
+private fun runningTime(state: WatchState, nowMs: Long): Text =
+  Text.Builder()
+    .setText(StringProp.Builder(WatchText.time(state.elapsedMs)).setDynamicValue(dynamicTime(timerBaseMs(state, nowMs))).build())
     .setLayoutConstraintsForDynamicText(StringLayoutConstraint.Builder("00:00:00").build())
     .setFontStyle(style(34f, INK, LayoutElementBuilders.FONT_WEIGHT_BOLD))
     .setMaxLines(1)
     .build()
-}
 
-private fun button(id: String, text: String, recordingId: String, nonce: String, filled: Boolean): LayoutElement {
+private fun button(id: String, name: String, icon: String, recordingId: String, nonce: String, filled: Boolean): LayoutElement {
   val requestState =
     StateBuilders.State.Builder()
       .addKeyToValueMapping(TileKeys.TAP, DynamicDataValue.fromString(nonce))
@@ -95,7 +133,7 @@ private fun button(id: String, text: String, recordingId: String, nonce: String,
   val modifiers =
     ModifiersBuilders.Modifiers.Builder()
       .setClickable(clickable)
-      .setSemantics(ModifiersBuilders.Semantics.Builder().setContentDescription(text).build())
+      .setSemantics(ModifiersBuilders.Semantics.Builder().setContentDescription(name).build())
       .setBackground(
         ModifiersBuilders.Background.Builder()
           .setColor(argb(if (filled) SIGNAL else BUTTON))
@@ -110,17 +148,23 @@ private fun button(id: String, text: String, recordingId: String, nonce: String,
     .setHorizontalAlignment(LayoutElementBuilders.HORIZONTAL_ALIGN_CENTER)
     .setVerticalAlignment(LayoutElementBuilders.VERTICAL_ALIGN_CENTER)
     .setModifiers(modifiers)
-    .addContent(label(text, 14f, if (filled) SIGNAL_INK else INK, LayoutElementBuilders.FONT_WEIGHT_MEDIUM))
+    .addContent(
+      LayoutElementBuilders.Image.Builder()
+        .setResourceId(icon)
+        .setWidth(dp(20f))
+        .setHeight(dp(20f))
+        .setColorFilter(
+          LayoutElementBuilders.ColorFilter.Builder().setTint(argb(if (filled) SIGNAL_INK else INK)).build()
+        )
+        .build()
+    )
     .build()
 }
 
 /**
- * W7 and W8. Pure: the same state, time and nonces give the same layout. `nonce` is called once per button, so each
- * button of one layout has its own nonce (the click handler acts on each at most once). Recording has Pause,
- * Bookmark and Stop; paused has Resume, Bookmark and Stop; idle and not connected have no button (SCR-562 D2, D3, D11).
- * Stop acts at once (D13). Nothing here is a title, a person or transcript text (D4).
+ * W7 and W8. `nonce` is called once per button: the click handler acts on each nonce at most once. Stop acts at once
+ * (D13). Idle and not connected have no button.
  */
-@Suppress("UNUSED_PARAMETER") // The timer base needs no clock: sentAtMs - elapsedMs is the same at any `nowMs`.
 fun tileLayout(state: LinkState, nowMs: Long, nonce: () -> String = { UUID.randomUUID().toString() }): LayoutElement {
   val column = Column.Builder().setWidth(expand()).setHeight(wrap())
   column.setHorizontalAlignment(LayoutElementBuilders.HORIZONTAL_ALIGN_CENTER)
@@ -146,17 +190,19 @@ fun tileLayout(state: LinkState, nowMs: Long, nonce: () -> String = { UUID.rando
   }
   val recording = watch.phase == "recording"
   column.addContent(label(WatchText.title(watch), 14f, if (recording) SIGNAL else INK_MUTED))
-  column.addContent(if (recording) runningTime(watch) else label(WatchText.time(watch.elapsedMs), 34f, INK, LayoutElementBuilders.FONT_WEIGHT_BOLD))
+  column.addContent(if (recording) runningTime(watch, nowMs) else label(WatchText.time(watch.elapsedMs), 34f, INK, LayoutElementBuilders.FONT_WEIGHT_BOLD))
   val bookmarks = WatchText.bookmarks(watch.bookmarkCount)
   if (bookmarks.isNotEmpty()) column.addContent(label(bookmarks, 12f, INK_MUTED))
-  val first = if (recording) "pause" to TileText.PAUSE else "resume" to TileText.RESUME
+  val first = if (recording) "pause" else "resume"
+  val firstName = if (recording) TileText.PAUSE else TileText.RESUME
+  val firstIcon = if (recording) TileIcons.PAUSE else TileIcons.RESUME
   column.addContent(
     Row.Builder()
       .setWidth(expand())
-      .addContent(button(first.first, first.second, watch.recordingId, nonce(), filled = false))
-      .addContent(button("bookmark", TileText.BOOKMARK, watch.recordingId, nonce(), filled = false))
+      .addContent(button(first, firstName, firstIcon, watch.recordingId, nonce(), filled = false))
+      .addContent(button("bookmark", TileText.BOOKMARK, TileIcons.BOOKMARK, watch.recordingId, nonce(), filled = false))
       .build()
   )
-  column.addContent(button("stop", TileText.STOP, watch.recordingId, nonce(), filled = true))
+  column.addContent(button("stop", TileText.STOP, TileIcons.STOP, watch.recordingId, nonce(), filled = true))
   return root(column.build())
 }

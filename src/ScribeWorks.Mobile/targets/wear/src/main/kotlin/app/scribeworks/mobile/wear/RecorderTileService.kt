@@ -8,6 +8,7 @@ import androidx.wear.tiles.TileBuilders
 import androidx.wear.tiles.TileService
 import app.scribeworks.mobile.wear.tile.TileClicks
 import app.scribeworks.mobile.wear.tile.tileLayout
+import app.scribeworks.mobile.wear.tile.tileResources
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import kotlinx.coroutines.CoroutineScope
@@ -39,7 +40,7 @@ class RecorderTileService : TileService() {
   override fun onTileResourcesRequest(
     requestParams: RequestBuilders.ResourcesRequest
   ): ListenableFuture<ResourceBuilders.Resources> =
-    Futures.immediateFuture(ResourceBuilders.Resources.Builder().setVersion(RESOURCES_VERSION).build())
+    Futures.immediateFuture(tileResources(RESOURCES_VERSION))
 
   override fun onDestroy() {
     serviceScope.cancel()
@@ -47,7 +48,7 @@ class RecorderTileService : TileService() {
   }
 
   private companion object {
-    const val RESOURCES_VERSION = "1"
+    const val RESOURCES_VERSION = "2"
     const val CONNECT_WAIT_MS = 1_500L
   }
 }

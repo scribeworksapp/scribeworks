@@ -4,6 +4,7 @@ import androidx.wear.protolayout.ActionBuilders
 import androidx.wear.protolayout.LayoutElementBuilders
 import androidx.wear.protolayout.LayoutElementBuilders.LayoutElement
 import androidx.wear.protolayout.ModifiersBuilders
+import androidx.wear.protolayout.expression.DynamicBuilders
 import app.scribeworks.mobile.wear.LinkState
 import app.scribeworks.mobile.wear.WatchState
 import app.scribeworks.mobile.wear.WatchText
@@ -75,26 +76,89 @@ class TileLayoutTest {
     assertEquals(listOf("rec-1", "rec-1", "rec-1"), states.map { it[TileKeys.REC]!!.stringValue })
   }
 
+  // Put a button label back as visible text and the second assertion fails.
   @Test
   fun onlyWatchTextAndFixedStringsAppear() {
     val allowed = TileText.FIXED + WatchText.title(WatchState("recording", "", 0, 0, 0)) + "Paused" + "Not recording"
     for (state in listOf(connected("recording"), connected("paused"), connected("idle", 0), LinkState.NotConnected)) {
       val layout = tileLayout(state, 1_000_000, counter())
-      val extra =
-        (texts(layout) + descriptions(layout)).filter {
-          it !in allowed && it != WatchText.time(34_000) && it != WatchText.bookmarks(2)
-        }
-      assertTrue("unexpected text $extra for $state", extra.isEmpty())
+      val extra = texts(layout).filter { it !in allowed && it != WatchText.time(34_000) && it != WatchText.bookmarks(2) }
+      assertTrue("unexpected visible text $extra for $state", extra.isEmpty())
+      assertTrue("button names are content descriptions only", texts(layout).none { it in TileText.BUTTON_NAMES })
+      val unknownDescriptions = descriptions(layout).filter { it !in TileText.BUTTON_NAMES }
+      assertTrue("unexpected description $unknownDescriptions for $state", unknownDescriptions.isEmpty())
     }
   }
 
   @Test
+  fun buttonsAreIconsNamedByContentDescription() {
+    val layout = tileLayout(connected("recording"), 1_000_000, counter())
+    val images = walk(layout).filterIsInstance<LayoutElementBuilders.Image>().map { it.resourceId!!.value }
+    assertEquals(listOf(TileIcons.PAUSE, TileIcons.BOOKMARK, TileIcons.STOP), images)
+    assertEquals(listOf("Pause", "Bookmark", "Stop"), descriptions(layout))
+    val paused = walk(tileLayout(connected("paused"), 1_000_000, counter())).filterIsInstance<LayoutElementBuilders.Image>()
+    assertEquals(TileIcons.RESUME, paused.first().resourceId!!.value)
+  }
+
+  @Test
+  fun everyIconIdHasADrawable() {
+    assertEquals(setOf(TileIcons.PAUSE, TileIcons.RESUME, TileIcons.BOOKMARK, TileIcons.STOP), TileIcons.DRAWABLES.keys)
+    assertEquals(TileIcons.DRAWABLES.keys, tileResources("1").idToImageMapping.keys)
+  }
+
+  @Test
   fun recordingTimeIsDynamicAndPausedTimeIsFrozen() {
-    val recording = walk(tileLayout(connected("recording"), 0, counter())).filterIsInstance<LayoutElementBuilders.Text>()
+    val recording = walk(tileLayout(connected("recording"), 1_000_000, counter())).filterIsInstance<LayoutElementBuilders.Text>()
     assertNotNull(recording.first { it.text!!.dynamicValue != null })
     val paused = walk(tileLayout(connected("paused"), 0, counter())).filterIsInstance<LayoutElementBuilders.Text>()
     assertTrue(paused.all { it.text!!.dynamicValue == null })
     assertTrue(paused.any { it.text!!.value == "0:34" })
+  }
+
+  private fun dynamicTimeBytes(sentAtMs: Long, nowMs: Long): ByteArray {
+    val state = LinkState.Connected(WatchState("recording", "rec-1", 34_000, sentAtMs, 0))
+    val text = walk(tileLayout(state, nowMs, counter())).filterIsInstance<LayoutElementBuilders.Text>().first { it.text!!.dynamicValue != null }
+    return text.text!!.dynamicValue!!.toDynamicStringByteArray()
+  }
+
+  // Compute the base from sentAtMs alone and the clock-behind assertions fail.
+  @Test
+  fun timerBaseNeverShowsLessThanElapsedWhenTheWatchClockIsBehind() {
+    val state = WatchState("recording", "rec-1", 34_000, 2_000_000, 0)
+    assertEquals("watch clock in step: base = sentAt - elapsed", 1_966_000, timerBaseMs(state, 2_000_000))
+    assertEquals("watch clock behind: base = now - elapsed", 966_000, timerBaseMs(state, 1_000_000))
+    assertEquals("watch clock ahead: base = sentAt - elapsed", 1_966_000, timerBaseMs(state, 5_000_000))
+  }
+
+  @Test
+  fun theLayoutsDynamicTimeUsesTheClampedBase() {
+    assertTrue(
+      "sentAt ahead of now builds from the now-based base",
+      dynamicTimeBytes(2_000_000, 1_000_000).contentEquals(dynamicTime(966_000).toDynamicStringByteArray()),
+    )
+    assertTrue(
+      "sentAt behind now builds from the sentAt-based base",
+      dynamicTimeBytes(1_000_000, 2_000_000).contentEquals(dynamicTime(966_000).toDynamicStringByteArray()),
+    )
+    assertTrue(
+      "a different base gives a different expression",
+      !dynamicTimeBytes(2_000_000, 5_000_000).contentEquals(dynamicTime(966_000).toDynamicStringByteArray()),
+    )
+  }
+
+  @Test
+  fun dynamicTimeHasAnHourBranchAndTheStaticTextMatchesWatchText() {
+    val bytes = dynamicTime(0).toDynamicStringByteArray()
+    val noHours = LinkState.Connected(WatchState("recording", "rec-1", 75 * 60_000L + 3_000, 1_000_000, 0))
+    val text = walk(tileLayout(noHours, 1_000_000, counter())).filterIsInstance<LayoutElementBuilders.Text>().first { it.text!!.dynamicValue != null }
+    assertEquals("the static text over an hour is h:mm:ss", "1:15:03", text.text!!.value)
+    assertTrue("the expression is a conditional concat, not just minutes:seconds", bytes.size > dynamicMinutesOnly().size)
+  }
+
+  private fun dynamicMinutesOnly(): ByteArray {
+    val elapsed = DynamicBuilders.DynamicInstant.withSecondsPrecision(java.time.Instant.ofEpochMilli(0))
+      .durationUntil(DynamicBuilders.DynamicInstant.platformTimeWithSecondsPrecision())
+    return elapsed.toIntMinutes().format().concat(DynamicBuilders.DynamicString.constant(":")).toDynamicStringByteArray()
   }
 
   @Test
