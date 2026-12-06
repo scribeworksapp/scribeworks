@@ -1,5 +1,5 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
-import { Platform } from 'react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { AppState, Platform } from 'react-native';
 import { createFakeLockedSync } from '../../core/lockedSync/fakeLockedSync';
 import { createFakeLockedSyncSettings } from '../../core/lockedSync/fakeLockedSyncSettings';
 import { ServicesProvider } from '../../services/ServicesProvider';
@@ -8,6 +8,9 @@ import { LockedSyncSection } from './LockedSyncSection';
 
 const platform = (os: 'android' | 'ios') =>
   Object.defineProperty(Platform, 'OS', { configurable: true, get: () => os });
+
+const realOs = Platform.OS;
+afterEach(() => platform(realOs as 'android' | 'ios'));
 
 async function setup(os: 'android' | 'ios' = 'android') {
   platform(os);
@@ -96,5 +99,33 @@ describe('LockedSyncSection', () => {
         'Transcribing while locked needs iOS 26 or later. Older iPhones sync when you open the app.',
       ),
     ).toBeOnTheScreen();
+  });
+
+  it('LockedSyncSection_CardRowRefreshesWhenAppBecomesActive', async () => {
+    const t = await setup();
+    t.lockedSync.setCardAllowed(false);
+    let onChange: (state: string) => void = () => undefined;
+    jest.spyOn(AppState, 'addEventListener').mockImplementation((_event, listener) => {
+      onChange = listener as (state: string) => void;
+      return { remove: () => undefined };
+    });
+    await t.render();
+    expect(await screen.findByText('Off')).toBeOnTheScreen();
+    t.lockedSync.setCardAllowed(true);
+    await act(async () => onChange('active'));
+    expect(await screen.findByText('On')).toBeOnTheScreen();
+    await screen.unmount();
+  });
+
+  it('LockedSyncSection_CardRowNeutralBeforeFirstRead', async () => {
+    const t = await setup();
+    let settle: (allowed: boolean) => void = () => undefined;
+    jest.spyOn(t.lockedSync, 'cardAllowed').mockReturnValue(new Promise((r) => (settle = r)));
+    await t.render();
+    expect(screen.queryByText('On')).toBeNull();
+    expect(screen.queryByText('Off')).toBeNull();
+    expect(screen.queryByText(/are (on|off)/)).toBeNull();
+    await act(async () => settle(true));
+    expect(await screen.findByText('On')).toBeOnTheScreen();
   });
 });

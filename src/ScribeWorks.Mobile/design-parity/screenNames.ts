@@ -11,6 +11,7 @@ export const screenNames = [
   'p11-name-speaker',
   'p13-needs-audio',
   'p6-settings',
+  'p6-settings-locked-sync',
   'p7-connect-plaud',
   'p8-plaud-device',
   'p9-shared',

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Platform, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
+import { AppState, Platform, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 import { useServices } from '../../services/ServicesProvider';
 import { fonts, Icon, useTheme } from '../../theme';
 import { settingsSectionTestIds } from '../screenTestIds';
@@ -12,11 +12,16 @@ export function LockedSyncSection() {
   const [, rerender] = useState(0);
   const [cardAllowed, setCardAllowed] = useState<boolean | null>(null);
   useEffect(() => lockedSyncSettings.subscribe(() => rerender((n) => n + 1)), [lockedSyncSettings]);
+  // Read again whenever the app comes back to the front: the person may have just changed it in system settings.
   useEffect(() => {
     let live = true;
-    void lockedSync.cardAllowed().then((allowed) => live && setCardAllowed(allowed));
+    const refresh = () =>
+      void lockedSync.cardAllowed().then((allowed) => live && setCardAllowed(allowed));
+    refresh();
+    const sub = AppState.addEventListener('change', (state) => state === 'active' && refresh());
     return () => {
       live = false;
+      sub.remove();
     };
   }, [lockedSync]);
 
@@ -71,9 +76,11 @@ export function LockedSyncSection() {
           <View style={styles.grow}>
             <Text style={[styles.title, { color: colors.ink }]}>Lock-screen card</Text>
             <Text style={[styles.desc, { color: colors.inkMuted }]}>
-              {cardAllowed === false
-                ? `${cardName} are off. Tap to open the setting.`
-                : `${cardName} are on. Shows "Recording" and the time, never titles.`}
+              {cardAllowed === null
+                ? 'Shows "Recording" and the time, never titles.'
+                : cardAllowed
+                  ? `${cardName} are on. Shows "Recording" and the time, never titles.`
+                  : `${cardName} are off. Tap to open the setting.`}
             </Text>
           </View>
           {cardAllowed === null ? null : (
