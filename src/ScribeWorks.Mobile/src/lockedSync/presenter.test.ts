@@ -44,7 +44,7 @@ describe('presenter', () => {
     const r = present([row('transcribing', { progress: 0.42 }), row('queued')], ctx);
     expect(r.phase).toBe('working');
     expect(r.card).toEqual({
-      title: 'Transcribing',
+      title: 'Transcribing 42%',
       text: '1 of 2 · then uploads to scribe.example.com',
       progress: 0.42,
       ongoing: true,
@@ -56,6 +56,7 @@ describe('presenter', () => {
   it('Presenter_Transcribing_IosText', () => {
     const r = present([row('transcribing'), row('queued')], { ...ctx, platform: 'ios' });
     expect(r.card?.text).toBe('ScribeWorks · 1 of 2 · then uploads');
+    expect(r.card?.title).toBe('Transcribing');
   });
 
   it('Presenter_Uploading_AndroidText', () => {

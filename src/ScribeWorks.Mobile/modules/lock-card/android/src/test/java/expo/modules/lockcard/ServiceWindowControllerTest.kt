@@ -19,7 +19,7 @@ private class FakeService(private val calls: MutableList<String>) : HeldWindow {
 }
 
 private class FakeCards(private val calls: MutableList<String>) : CardSink {
-  override fun update(card: CardView) { calls += "update:${card.text}" }
+  override fun update(card: CardView) { calls += "update:${card.text}:${if (card.ongoing) "ongoing" else "swipeable"}" }
   override fun post(card: CardView, lingerMs: Long) { calls += "post:${card.title}:$lingerMs" }
   override fun cancel() { calls += "cancel" }
 }
@@ -142,7 +142,7 @@ class ServiceWindowControllerTest {
     assertEquals("Saving…", CardView.SAVING.text)
     // The first update replaces it.
     c.update(card)
-    assertEquals(listOf("update:1 of 2"), calls)
+    assertEquals(listOf("update:1 of 2:ongoing"), calls)
   }
 
   @Test
@@ -233,5 +233,48 @@ class ServiceWindowControllerTest {
     Windows.openWorker()
     assertFalse(controller().begin(card))
     assertEquals(listOf("open:worker"), states())
+  }
+
+  @Test
+  fun `update during a worker window posts the card, swipeable, on the same sink`() {
+    Windows.openWorker()
+    val c = controller()
+    c.update(card)
+    assertEquals("a worker window posts no card of its own, so JS's update must reach the notification", listOf("update:1 of 2:swipeable"), calls)
+  }
+
+  @Test
+  fun `update with no window open posts nothing`() {
+    controller().update(card)
+    assertTrue(calls.isEmpty())
+  }
+
+  @Test
+  fun `a start refused during a worker window keeps the card JS last posted`() {
+    Windows.openWorker()
+    val c = controller()
+    c.update(card)
+    for (kind in listOf(StartKind.RESUME, StartKind.CONTINUE)) {
+      val refused = c.admit(kind)
+      assertTrue(refused is Admission.Refuse)
+      assertEquals("the service answers startForeground with this card and detaches, not removes", card.copy(ongoing = false), (refused as Admission.Refuse).keep)
+    }
+    assertEquals(Windows.Kind.WORKER, Windows.openKind)
+  }
+
+  @Test
+  fun `a refused start with no card known keeps nothing`() {
+    Windows.openWorker()
+    assertEquals(Admission.Refuse("another window is open", null), controller().admit(StartKind.RESUME))
+  }
+
+  @Test
+  fun `the card remembered from one window is not kept by the next`() {
+    val c = controller()
+    c.startService(StartKind.CONTINUE)
+    c.update(card)
+    c.end(null, 0)
+    Windows.openWorker()
+    assertEquals(Admission.Refuse("another window is open", null), c.admit(StartKind.RESUME))
   }
 }

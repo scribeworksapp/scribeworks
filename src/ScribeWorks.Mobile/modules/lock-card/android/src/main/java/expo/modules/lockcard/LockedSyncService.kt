@@ -25,15 +25,19 @@ class LockedSyncService : HeadlessJsTaskService(), HeldWindow {
     val card = when (admission) {
       is Admission.Open -> admission.card
       is Admission.Duplicate -> admission.card
-      is Admission.Refuse -> CardView.SAVING
+      is Admission.Refuse -> admission.keep ?: CardView.SAVING
     }
+    // A refused start that keeps another window's card answers startForeground with it, not ongoing, and detaches below.
+    val keeping = admission is Admission.Refuse && admission.keep != null
+    val spec = if (keeping) CardMapping.closing(card, 0) else CardMapping.live(card)
     try {
-      ServiceCompat.startForeground(this, LockCard.NOTIFICATION_ID, CardNotifier.build(this, CardMapping.live(card)), ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+      ServiceCompat.startForeground(this, LockCard.NOTIFICATION_ID, CardNotifier.build(this, spec), ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
     } catch (e: Exception) {
       Log.w(TAG, "startForeground refused", e)
       controller.startFailed(kind, e)
-      if (admission is Admission.Open) {
-        if (kind == StartKind.CONTINUE) RecorderService.cancelCard(this)
+      // A duplicate start leaves the window to the service that already holds it. Every other failure stops this one.
+      if (admission !is Admission.Duplicate) {
+        if (admission is Admission.Open && kind == StartKind.CONTINUE) RecorderService.cancelCard(this)
         stopSelf(startId)
       }
       return START_NOT_STICKY
@@ -42,7 +46,14 @@ class LockedSyncService : HeadlessJsTaskService(), HeldWindow {
       is Admission.Duplicate -> Unit
       is Admission.Refuse -> {
         Log.i(TAG, "Start refused: ${admission.reason}")
-        stopForeground(STOP_FOREGROUND_REMOVE)
+        val keep = admission.keep
+        if (keep != null) {
+          // The card another window is showing stays: detach it, then repost it swipeable.
+          stopForeground(STOP_FOREGROUND_DETACH)
+          CardNotifier.postClosing(this, keep, 0)
+        } else {
+          stopForeground(STOP_FOREGROUND_REMOVE)
+        }
         stopSelf(startId)
       }
       is Admission.Open -> {

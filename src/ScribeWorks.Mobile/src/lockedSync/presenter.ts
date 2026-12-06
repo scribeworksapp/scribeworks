@@ -131,10 +131,15 @@ export function createLockCardPresenter(): LockCardPresenter {
               : ' · then uploads';
         return {
           phase: 'working',
-          card: card('Transcribing', `${then}${place(current)}${after}`, {
-            progress: current.progress,
-            ongoing: true,
-          }),
+          // The design's title: "Transcribing 42%" on Android. Native shows it as given and draws progress as the bar.
+          card: card(
+            ctx.platform === 'ios' ? 'Transcribing' : `Transcribing ${percent(current)}%`,
+            `${then}${place(current)}${after}`,
+            {
+              progress: current.progress,
+              ongoing: true,
+            },
+          ),
           schedule: null,
           widget,
         };
