@@ -12,10 +12,11 @@ export interface NewRecording {
   mimeType: string;
   // Defaults to 'queued'; a source still copying from a device adds 'copying'.
   stage?: PipelineStage;
+  bookmarksMs?: number[];
 }
 
 export type RecordingPatch = Partial<
-  Omit<LocalRecording, 'id' | 'sourceKind' | 'externalId' | 'createdAt'>
+  Omit<LocalRecording, 'id' | 'sourceKind' | 'externalId' | 'createdAt' | 'bookmarksMs'>
 >;
 
 export interface RecordingsRepo {

@@ -36,6 +36,9 @@ In the ShipLean project **SCR** (ScribeWorks). Each Feature has an SCR key, and 
 | `design/scr-2-v1/` | SCR-2 v1 mockups: every phone and web screen (HTML + light/dark PNGs) and decisions D6 to D16. The reference for building v1 |
 | `design/scr-<key>-<name>/` | Mockups for each later Feature (SCR-3 summaries, 4 clean-up, 5 speakers, 6 LLM choice, 7 MCP, 8+10 sign-in and sharing, 9 webhooks, 11+12 websites, 558 lock-screen start, 560 the lock-screen card with SCR-556): HTML, light/dark PNGs and a README with that Feature's decisions. `design/shoot-mockups.mjs` regenerates the PNGs |
 | `docs/mobile-release.md` | How a build reaches TestFlight and Play, how the listing is pushed and submitted for review, and the one-time Expo, Apple and Play setup |
+| `docs/lock-screen-card.md` | The lock-screen card while recording: what shows on Android and iPhone, the privacy rule, the widget's one-time Apple and EAS setup, and the device-check script for Joel and TestFlight testers |
+| `src/ScribeWorks.Mobile/modules/lock-card` | Local Expo module: our own native recorder (Kotlin service on Android, `AVAudioRecorder` on iOS), the pending-stops file and the lock-screen card |
+| `src/ScribeWorks.Mobile/targets/lock-card` | iOS widget extension (`@bacons/apple-targets`) that draws the Live Activity and its Dynamic Island |
 | `docs/live-updates.md` | Live updates: what updates, transports, reverse proxy, `SCRIBEWORKS_PUBLIC_URL` and the origin check, Redis and sticky sessions |
 | `docs/webhooks.md` | Webhooks: personal and server webhooks, events, what a delivery looks like, checking the signature, retries, the delivery log, Zapier and n8n recipes, admin settings |
 | `docs/identity-proxy.md` | Running behind an identity proxy (oauth2-proxy, Cloudflare Access, Pomerium): token and header modes, settings, pass-through paths, the phone |
@@ -46,7 +49,7 @@ In the ShipLean project **SCR** (ScribeWorks). Each Feature has an SCR key, and 
 | `src/Directory.Build.props`, `.editorconfig` | net10, warnings as errors, Sonar + Agoda analyzers, `TimeProvider`-only clock (`src/BannedSymbols.txt`) |
 | `src/tools/` | `fetch-speaker-models.sh` downloads the two speaker models (segmentation and embedding) and checks them against `speaker-models.sha256`; the Dockerfile, CI and developers all use it. Models live in `SCRIBEWORKS_MODELS_PATH` (default `/app/models`); the image also carries `ffmpeg`. Engine tests are Ignored without ffmpeg or the models unless `SCRIBEWORKS_REQUIRE_ENGINE=1` (CI) |
 | `src/Dockerfile`, `src/docker-compose.yml` | Single image: node stage builds the SPA into wwwroot, then dotnet publish; runs as the non-root app user |
-| `.github/workflows/` | `ci.yml` (backend, frontend, playwright-in-container, docker smoke; path-filtered mobile-checks, mobile-android-build, store-scripts), `docker-publish.yml` (GHCR `:latest` + `:sha` on main), `mobile-release.yml` (EAS build + submit + listing + TestFlight), `store-listing.yml` (store/ PR check), `store-submit.yml` (submit for review), `ci-caches.yml` (Android build caches from main) |
+| `.github/workflows/` | `ci.yml` (backend, frontend, playwright-in-container, docker smoke; path-filtered mobile-checks, mobile-android-build, mobile-ios-build, store-scripts), `docker-publish.yml` (GHCR `:latest` + `:sha` on main), `mobile-release.yml` (EAS build + submit + listing + TestFlight), `store-listing.yml` (store/ PR check), `store-submit.yml` (submit for review), `ci-caches.yml` (Android build caches from main) |
 
 ## Build / contribute
 

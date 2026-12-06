@@ -8,6 +8,7 @@
   "phoneName": "Pixel 9",
   "language": "en",
   "engine": "whisper-small",
+  "bookmarksMs": [4200, 17500],
   "segments": [
     {
       "startMs": 0,

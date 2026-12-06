@@ -1,130 +1,257 @@
 import { useRouter } from 'expo-router';
-import { useAudioRecorder, useAudioRecorderState } from 'expo-audio';
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { Linking, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  AppState,
+  Linking,
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
+import { MicPermissionError } from '../../core/recorder/MicSource';
+import type { RecorderStatus } from '../../../modules/lock-card';
 import { useServices } from '../../services/ServicesProvider';
-import { createExpoMicPorts, micRecordingOptions } from '../../sources/mic/expoMicPorts';
-import { createMicSource, MicPermissionError } from '../../sources/mic/micSource';
 import { fonts, Icon, useTheme, type IconName } from '../../theme';
 import { screenTestIds } from '../screenTestIds';
 import { formatElapsed, meterLevel } from './formatElapsed';
 
-type Phase = 'idle' | 'recording' | 'paused' | 'saving';
 type Problem = { kind: 'permission'; canAskAgain: boolean } | { kind: 'error'; message: string };
 
 const BARS = 40;
-const TICK_MS = 250;
+const TICK_MS = 200;
+const BOOKMARKED_MS = 1500;
 
-// P3: record with the phone's microphone. A level meter and the elapsed time while recording; transcribing starts on
-// Stop (D11). The status and the clock are the screen's own: the status flips on the tap, and the clock counts from the
-// injected `now` on a timer, because the recorder's polled state arrives late and only when its duration moves.
-export function RecordScreen({ now = Date.now }: { now?: () => number }) {
+// P3 and P10: record with the phone's microphone. What the screen shows is the native recorder's state (C3): the phase
+// comes from `mic.subscribe`, the clock and the level from polling `mic.status()` on a tick, so a Stop from the lock
+// screen leaves the screen as the in-app Stop does. Transcribing starts on Stop (D11).
+export function RecordScreen() {
   const { colors } = useTheme();
   const router = useRouter();
-  const { repo, pipeline } = useServices();
-  const recorder = useAudioRecorder(micRecordingOptions);
-  const state = useAudioRecorderState(recorder, 100);
-  const source = useMemo(
-    () => createMicSource(createExpoMicPorts(recorder), { repo, pipeline }),
-    [recorder, repo, pipeline],
-  );
-  const [phase, setPhase] = useState<Phase>('idle');
+  const { mic, cardPermission } = useServices();
+  const [status, setStatus] = useState<RecorderStatus>(() => mic.status());
+  const [saving, setSaving] = useState(false);
+  const [starting, setStarting] = useState(false);
   const [problem, setProblem] = useState<Problem | null>(null);
   const [levels, setLevels] = useState<number[]>([]);
-  const [elapsedMs, setElapsedMs] = useState(0);
   const [title, setTitle] = useState('');
   const [titleOpen, setTitleOpen] = useState(false);
-  // startedAt is when counting began, shifted forward by every pause so the clock skips paused time.
-  const clock = useRef({ startedAt: 0, pausedAt: 0 });
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [bookmarked, setBookmarked] = useState(false);
+  const [cardsOn, setCardsOn] = useState<boolean | null>(null);
+  const wasActive = useRef(false);
+  const left = useRef(false);
+  const savingRef = useRef(false);
+  const lastElapsed = useRef(-1);
+
+  const active = status.phase !== 'idle';
+
+  // The router object is new on every render in some hosts, so only its latest `back` is kept.
+  const back = useRef(router.back);
+  back.current = router.back;
+  const leave = useCallback(() => {
+    if (left.current) return;
+    left.current = true;
+    back.current();
+  }, []);
+
+  // One place for every status: onStatus and the tick both land here.
+  const observe = useCallback(
+    (next: RecorderStatus) => {
+      setStatus(next);
+      if (next.phase === 'idle') {
+        setLevels((prev) => (prev.length === 0 ? prev : []));
+        lastElapsed.current = -1;
+        if (wasActive.current && !savingRef.current) leave();
+        return;
+      }
+      wasActive.current = true;
+      if (next.meteringDb !== null && next.elapsedMs !== lastElapsed.current) {
+        lastElapsed.current = next.elapsedMs;
+        setLevels((prev) => [...prev, meterLevel(next.meteringDb ?? undefined)].slice(-BARS));
+      }
+    },
+    [leave],
+  );
 
   useEffect(() => {
-    if (phase !== 'recording') return;
-    setLevels((prev) => [...prev, meterLevel(state.metering)].slice(-BARS));
-  }, [phase, state.metering, state.durationMillis]);
+    observe(mic.status());
+    return mic.subscribe(observe);
+  }, [mic, observe]);
 
   useEffect(() => {
-    if (phase !== 'recording') return;
-    const id = setInterval(() => setElapsedMs(now() - clock.current.startedAt), TICK_MS);
+    if (!active) return;
+    const id = setInterval(() => observe(mic.status()), TICK_MS);
     return () => clearInterval(id);
-  }, [phase, now]);
+  }, [active, mic, observe]);
+
+  // The banner: read when a recording begins and again when the person comes back from the system settings.
+  useEffect(() => {
+    if (!active) return;
+    const refresh = () => void cardPermission.enabled().then(setCardsOn);
+    refresh();
+    const sub = AppState.addEventListener('change', (state) => state === 'active' && refresh());
+    return () => sub.remove();
+  }, [active, cardPermission]);
+
+  const fail = (what: string, error: unknown) =>
+    setProblem({ kind: 'error', message: `${what} ${messageOf(error)}` });
 
   const start = async () => {
     setProblem(null);
-    setLevels([]);
-    setElapsedMs(0);
-    clock.current = { startedAt: now(), pausedAt: 0 };
-    setPhase('recording');
+    setStarting(true);
     try {
-      await source.start();
+      await mic.start();
     } catch (error) {
-      setPhase('idle');
+      setStarting(false);
       setProblem(
         error instanceof MicPermissionError
           ? { kind: 'permission', canAskAgain: error.canAskAgain }
           : { kind: 'error', message: `Recording could not start. ${messageOf(error)}` },
       );
+      return;
+    }
+    setStarting(false);
+    observe(mic.status());
+    try {
+      await cardPermission.askOnce();
+      setCardsOn(await cardPermission.enabled());
+    } catch (error) {
+      fail('Notifications could not be checked.', error);
     }
   };
 
   const pause = async () => {
     try {
-      await source.pause();
-      clock.current.pausedAt = now();
-      setElapsedMs(clock.current.pausedAt - clock.current.startedAt);
-      setPhase('paused');
+      await mic.pause();
+      observe(mic.status());
     } catch (error) {
-      setProblem({ kind: 'error', message: `Recording could not pause. ${messageOf(error)}` });
+      fail('Recording could not pause.', error);
     }
   };
 
   const resume = async () => {
     try {
-      await source.resume();
-      clock.current.startedAt += now() - clock.current.pausedAt;
-      setPhase('recording');
+      await mic.resume();
+      observe(mic.status());
     } catch (error) {
-      setProblem({ kind: 'error', message: `Recording could not resume. ${messageOf(error)}` });
+      fail('Recording could not resume.', error);
     }
   };
+
+  const bookmark = async () => {
+    try {
+      await mic.bookmark();
+      observe(mic.status());
+      setBookmarked(true);
+    } catch (error) {
+      fail('The bookmark could not be saved.', error);
+    }
+  };
+
+  useEffect(() => {
+    if (!bookmarked) return;
+    const id = setTimeout(() => setBookmarked(false), BOOKMARKED_MS);
+    return () => clearTimeout(id);
+  }, [bookmarked]);
 
   const stop = async () => {
-    const before = phase;
-    setPhase('saving');
+    savingRef.current = true;
+    setSaving(true);
     try {
-      await source.stop({ title });
-      router.back();
+      await mic.stop();
+      leave();
     } catch (error) {
-      setProblem({
-        kind: 'error',
-        message: `Recording could not be saved. The audio so far is kept on this phone. ${messageOf(error)}`,
-      });
-      setPhase(before);
+      fail('Recording could not be saved. The audio so far is kept on this phone.', error);
+      savingRef.current = false;
+      setSaving(false);
     }
   };
 
-  const recording = phase !== 'idle';
-  const live = phase === 'recording';
-  const shownMs = recording ? elapsedMs : 0;
+  const nameIt = () => {
+    setMenuOpen(false);
+    setTitleOpen(true);
+  };
+
+  const changeTitle = (text: string) => {
+    setTitle(text);
+    mic.setTitle(text);
+  };
+
+  const live = status.phase === 'recording';
   const pending = Math.max(0, BARS - levels.length);
+  const cardsWord = Platform.OS === 'ios' ? 'Live Activities' : 'Notifications';
 
   return (
     <View style={[styles.root, { backgroundColor: colors.ground }]} testID={screenTestIds.record}>
+      <View style={styles.headerRow}>
+        {active && (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="More"
+            onPress={() => setMenuOpen((open) => !open)}
+            hitSlop={8}
+          >
+            <Icon name="more" color={colors.ink} size={28} />
+          </Pressable>
+        )}
+      </View>
+      {menuOpen && active && (
+        <View
+          style={[styles.menu, { backgroundColor: colors.panel, borderColor: colors.edge }]}
+          testID="record-menu"
+        >
+          <Pressable accessibilityRole="button" onPress={nameIt} style={styles.menuItem}>
+            <Text style={{ color: colors.ink, fontFamily: fonts.semibold }}>
+              Name this recording
+            </Text>
+          </Pressable>
+        </View>
+      )}
+
+      {active && cardsOn === false && (
+        <View
+          style={[styles.banner, { backgroundColor: colors.waitSoft }]}
+          testID="record-cards-off"
+        >
+          <Icon name="bell" color={colors.wait} size={20} />
+          <View style={styles.bannerText}>
+            <Text style={[styles.bannerTitle, { color: colors.wait }]}>{cardsWord} are off</Text>
+            <Text style={[styles.bannerBody, { color: colors.wait }]}>
+              The lock screen can't show this recording or its Stop button.
+            </Text>
+          </View>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Turn on"
+            onPress={() => void cardPermission.openSettings()}
+            style={[styles.bannerButton, { borderColor: colors.wait }]}
+          >
+            <Text style={{ color: colors.wait, fontFamily: fonts.medium, fontSize: 14 }}>
+              Turn on
+            </Text>
+          </Pressable>
+        </View>
+      )}
+
       <View style={styles.statusRow}>
-        {recording && (
+        {active && (
           <View
             style={[styles.dot, { backgroundColor: live ? colors.signalText : colors.inkMuted }]}
           />
         )}
-        <Text
-          style={[
-            styles.status,
-            { color: recording && live ? colors.signalText : colors.inkMuted },
-          ]}
-        >
-          {phase === 'paused' ? 'PAUSED' : recording ? 'RECORDING' : 'READY'}
+        <Text style={[styles.status, { color: live ? colors.signalText : colors.inkMuted }]}>
+          {status.phase === 'paused' ? 'PAUSED' : active ? 'RECORDING' : 'READY'}
         </Text>
       </View>
-      <Text style={[styles.clock, { color: colors.ink }]}>{formatElapsed(shownMs)}</Text>
+      <Text style={[styles.clock, { color: colors.ink }]}>{formatElapsed(status.elapsedMs)}</Text>
+      {status.bookmarkCount > 0 && (
+        <View style={styles.count} testID="record-bookmark-count">
+          <Icon name="bookmark" color={colors.inkMuted} size={18} />
+          <Text style={[styles.countText, { color: colors.inkMuted }]}>{status.bookmarkCount}</Text>
+        </View>
+      )}
       <View style={styles.meter} testID="record-meter">
         {levels.map((level, i) => (
           <View
@@ -165,18 +292,18 @@ export function RecordScreen({ now = Date.now }: { now?: () => number }) {
         <Text style={[styles.chipText, { color: colors.inkMuted }]}>Phone microphone</Text>
       </View>
       <Text style={[styles.note, { color: colors.inkMuted }]}>
-        Saved on the phone as you go, so a crash or a call never loses it.
+        Lock the phone if you like. Stop works from the lock screen.
       </Text>
       <Text style={[styles.note, styles.noteLast, { color: colors.inkMuted }]}>
         Transcribing starts when you stop.
       </Text>
 
-      {titleOpen && recording && (
+      {titleOpen && active && (
         <TextInput
           accessibilityLabel="Recording title"
           autoFocus
           value={title}
-          onChangeText={setTitle}
+          onChangeText={changeTitle}
           placeholder="Name this recording"
           placeholderTextColor={colors.inkMuted}
           style={[styles.titleInput, { color: colors.ink, borderColor: colors.edgeStrong }]}
@@ -185,36 +312,37 @@ export function RecordScreen({ now = Date.now }: { now?: () => number }) {
 
       <View style={styles.controls}>
         <Control
-          label={phase === 'paused' ? 'Resume' : 'Pause'}
-          icon={phase === 'paused' ? 'play' : 'pause'}
-          visible={recording}
-          disabled={phase === 'saving'}
-          onPress={() => void (phase === 'paused' ? resume() : pause())}
+          label={status.phase === 'paused' ? 'Resume' : 'Pause'}
+          icon={status.phase === 'paused' ? 'play' : 'pause'}
+          visible={active}
+          disabled={saving}
+          onPress={() => void (status.phase === 'paused' ? resume() : pause())}
         />
         <View style={styles.mainColumn}>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={recording ? 'Stop' : 'Record'}
-            disabled={phase === 'saving'}
-            onPress={() => void (recording ? stop() : start())}
+            accessibilityLabel={active ? 'Stop' : 'Record'}
+            disabled={saving || starting}
+            onPress={() => void (active ? stop() : start())}
             style={[styles.main, { backgroundColor: colors.signal }]}
           >
             <View
               style={
-                recording
+                active
                   ? [styles.stopGlyph, { backgroundColor: colors.signalInk }]
                   : [styles.recordGlyph, { backgroundColor: colors.signalInk }]
               }
             />
           </Pressable>
-          {recording && <Text style={[styles.label, { color: colors.inkMuted }]}>Stop</Text>}
+          {active && <Text style={[styles.label, { color: colors.inkMuted }]}>Stop</Text>}
         </View>
         <Control
-          label="Title"
-          icon="title"
-          visible={recording}
-          disabled={phase === 'saving'}
-          onPress={() => setTitleOpen((open) => !open)}
+          label="Bookmark"
+          caption={bookmarked ? 'Bookmarked' : 'Bookmark'}
+          icon="bookmark"
+          visible={active}
+          disabled={saving}
+          onPress={() => void bookmark()}
         />
       </View>
     </View>
@@ -223,12 +351,14 @@ export function RecordScreen({ now = Date.now }: { now?: () => number }) {
 
 function Control({
   label,
+  caption = label,
   icon,
   visible,
   disabled,
   onPress,
 }: {
   label: string;
+  caption?: string;
   icon: IconName;
   visible: boolean;
   disabled: boolean;
@@ -247,7 +377,7 @@ function Control({
       >
         <Icon name={icon} color={colors.inkMuted} size={26} />
       </Pressable>
-      <Text style={[styles.label, { color: colors.inkMuted }]}>{label}</Text>
+      <Text style={[styles.label, { color: colors.inkMuted }]}>{caption}</Text>
     </View>
   );
 }
@@ -257,7 +387,39 @@ function messageOf(error: unknown): string {
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, alignItems: 'center', paddingHorizontal: 24, paddingTop: 16, paddingBottom: 24 },
+  root: { flex: 1, alignItems: 'center', paddingHorizontal: 24, paddingTop: 4, paddingBottom: 24 },
+  headerRow: { alignSelf: 'stretch', height: 32, alignItems: 'flex-end', justifyContent: 'center' },
+  menu: {
+    position: 'absolute',
+    top: 48,
+    right: 24,
+    zIndex: 1,
+    borderWidth: 1,
+    borderRadius: 12,
+    overflow: 'hidden',
+  },
+  menuItem: { padding: 14 },
+  banner: {
+    alignSelf: 'stretch',
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 10,
+    borderRadius: 16,
+    padding: 14,
+    marginBottom: 8,
+  },
+  bannerText: { flex: 1, gap: 2 },
+  bannerTitle: { fontSize: 14, fontFamily: fonts.bold },
+  bannerBody: { fontSize: 14, fontFamily: fonts.regular, lineHeight: 20 },
+  bannerButton: {
+    borderWidth: 1,
+    borderRadius: 14,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    alignSelf: 'center',
+  },
+  count: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 4 },
+  countText: { fontSize: 16, fontFamily: fonts.medium },
   statusRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   dot: { width: 10, height: 10, borderRadius: 5 },
   status: { fontSize: 15, fontFamily: fonts.bold, letterSpacing: 1.8 },

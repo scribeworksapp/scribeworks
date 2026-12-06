@@ -1,0 +1,9 @@
+{
+  "platforms": ["apple", "android"],
+  "apple": {
+    "modules": ["LockCardModule"]
+  },
+  "android": {
+    "modules": ["expo.modules.lockcard.LockCardModule"]
+  }
+}

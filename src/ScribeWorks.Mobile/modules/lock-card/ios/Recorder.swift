@@ -1,0 +1,270 @@
+import AVFoundation
+import ExpoModulesCore
+
+final class RecorderException: GenericException<String> {
+  override var code: String { "ERR_LOCK_CARD_RECORDER" }
+  override var reason: String { param }
+}
+
+extension Notification.Name {
+  /// Posted by the Live Activity buttons (`targets/lock-card/_shared/LockCardIntents.swift`).
+  static let scribeWorksLockCardIntent = Notification.Name("ScribeWorksLockCardIntent")
+  /// Posted after a recording is saved, in the app or from the card (read by the locked-sync work).
+  static let scribeWorksRecordingStopped = Notification.Name("ScribeWorksRecordingStopped")
+}
+
+/// The one recorder of the app. A singleton, because the card's buttons run in the app process whether or not JS is
+/// awake: it observes them itself and never needs the module.
+final class LockCardRecorder: NSObject {
+  static let shared = LockCardRecorder()
+
+  /// Where events go (the module). Replaced when the JS runtime restarts; set it with `setEmit`, which takes the lock.
+  private var emit: ((String, [String: Any?]) -> Void)?
+  /// Events and notifications raised while the lock is held; `withLock` delivers them after unlocking, because
+  /// an observer or the JS side may call back into the recorder (the lock is not recursive).
+  private var pendingEvents: [(String, [String: Any?])] = []
+  private var pendingNotifications: [Notification.Name] = []
+
+  private static let lingerSeconds: TimeInterval = 15 * 60
+
+  private let lock = NSLock()
+  private var recorder: AVAudioRecorder?
+  private var clock = ElapsedClock()
+  private var phase = "idle"
+  private var id: String?
+  private var fileURL: URL?
+  private var startedAtMs = 0
+  private var utcOffsetMinutes = 0
+  private var activity: RecordingActivity?
+
+  override private init() {
+    super.init()
+    let center = NotificationCenter.default
+    center.addObserver(
+      self, selector: #selector(handleCardIntent(_:)), name: .scribeWorksLockCardIntent, object: nil)
+    center.addObserver(
+      self, selector: #selector(handleInterruption(_:)), name: AVAudioSession.interruptionNotification,
+      object: nil)
+  }
+
+  func setEmit(_ newEmit: ((String, [String: Any?]) -> Void)?) {
+    lock.lock()
+    emit = newEmit
+    lock.unlock()
+  }
+
+  /// Runs `body` under the lock, then delivers what it queued with the lock released.
+  private func withLock<T>(_ body: () throws -> T) rethrows -> T {
+    lock.lock()
+    let result: T
+    let events: [(String, [String: Any?])]
+    let notes: [Notification.Name]
+    let sink: ((String, [String: Any?]) -> Void)?
+    do {
+      defer { lock.unlock() }
+      result = try body()
+      events = pendingEvents
+      notes = pendingNotifications
+      sink = emit
+      pendingEvents = []
+      pendingNotifications = []
+    }
+    for (name, payload) in events { sink?(name, payload) }
+    for note in notes { NotificationCenter.default.post(name: note, object: nil) }
+    return result
+  }
+
+  private func queueEvent(_ name: String, _ payload: [String: Any?]) {
+    pendingEvents.append((name, payload))
+  }
+
+  private var now: TimeInterval { ProcessInfo.processInfo.systemUptime }
+
+  // MARK: - Commands (C1)
+
+  func start() throws -> [String: Any?] {
+    try withLock {
+      guard phase == "idle" else { throw RecorderException("Already recording") }
+
+      let session = AVAudioSession.sharedInstance()
+      try session.setCategory(.playAndRecord, mode: .default, options: [.defaultToSpeaker, .allowBluetooth])
+      try session.setActive(true)
+
+      let newId = UUID().uuidString.lowercased()
+      let directory = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+        .appendingPathComponent("recordings", isDirectory: true)
+      try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+      let url = directory.appendingPathComponent("\(newId).m4a")
+
+      let settings: [String: Any] = [
+        AVFormatIDKey: kAudioFormatMPEG4AAC,
+        AVSampleRateKey: 16_000,
+        AVNumberOfChannelsKey: 1,
+        AVEncoderBitRateKey: 64_000
+      ]
+      let newRecorder = try AVAudioRecorder(url: url, settings: settings)
+      newRecorder.isMeteringEnabled = true
+      guard newRecorder.prepareToRecord(), newRecorder.record() else {
+        try? session.setActive(false, options: .notifyOthersOnDeactivation)
+        throw RecorderException("The microphone could not start")
+      }
+
+      recorder = newRecorder
+      id = newId
+      fileURL = url
+      startedAtMs = Int((Date().timeIntervalSince1970 * 1000).rounded())
+      utcOffsetMinutes = TimeZone.current.secondsFromGMT() / 60
+      clock.start(at: now)
+      phase = "recording"
+
+      if #available(iOS 17.0, *) {
+        let controller = LiveActivityController()
+        controller.begin(phase: "recording", elapsedSeconds: 0, bookmarkCount: 0)
+        activity = controller
+      }
+      let status = statusLocked()
+      queueEvent("onStatus", status)
+      return status
+    }
+  }
+
+  func pause() throws {
+    try withLock {
+      guard phase == "recording" else { throw RecorderException("Not recording") }
+      pauseLocked()
+    }
+  }
+
+  func resume() throws {
+    try withLock {
+      guard phase == "paused", let recorder else { throw RecorderException("Not paused") }
+      try AVAudioSession.sharedInstance().setActive(true)
+      guard recorder.record() else { throw RecorderException("The microphone could not resume") }
+      clock.resume(at: now)
+      phase = "recording"
+      publishChange()
+    }
+  }
+
+  func bookmark() throws {
+    try withLock {
+      guard phase != "idle" else { throw RecorderException("Not recording") }
+      guard clock.addBookmark(at: now) else { return }
+      publishChange()
+    }
+  }
+
+  func stop() throws -> PendingStop {
+    try withLock {
+      guard phase != "idle", let recorder, let id, let fileURL else {
+        throw RecorderException("Not recording")
+      }
+      let at = now
+      clock.pause(at: at)
+      recorder.stop()
+      let durationMs = max(1, clock.elapsedMs(at: at))
+      let stop = PendingStop(
+        id: id, fileUri: fileURL.absoluteString, durationMs: durationMs, startedAtMs: startedAtMs,
+        utcOffsetMinutes: utcOffsetMinutes, bookmarksMs: clock.bookmarksMs)
+      // Written before anyone is told, so a kill right after loses nothing (C2).
+      try PendingStops.shared.append(stop)
+
+      let bookmarkCount = clock.bookmarksMs.count
+      let finishedActivity = activity
+      resetLocked()
+      // Delivered by withLock after unlocking, in this order.
+      queueEvent("onStopped", stop.asDictionary)
+      queueEvent("onStatus", statusLocked())
+      pendingNotifications.append(.scribeWorksRecordingStopped)
+      finishedActivity?.finish(
+        elapsedSeconds: Double(durationMs) / 1000, bookmarkCount: bookmarkCount,
+        lingerSeconds: Self.lingerSeconds)
+      return stop
+    }
+  }
+
+  func discard() throws {
+    try withLock {
+      guard phase != "idle", let recorder, let fileURL else { return }
+      recorder.stop()
+      try? FileManager.default.removeItem(at: fileURL)
+      let finishedActivity = activity
+      resetLocked()
+      queueEvent("onStatus", statusLocked())
+      finishedActivity?.endNow()
+    }
+  }
+
+  func status() -> [String: Any?] {
+    withLock { statusLocked() }
+  }
+
+  // MARK: - Card buttons and interruptions
+
+  @objc private func handleCardIntent(_ notification: Notification) {
+    guard let action = notification.userInfo?["action"] as? String else { return }
+    // A button tapped after the recording ended (or a double tap) is not an error: nothing to do.
+    switch action {
+    case "pause": try? pause()
+    case "resume": try? resume()
+    case "bookmark": try? bookmark()
+    case "stop": _ = try? stop()
+    default: break
+    }
+  }
+
+  /// A call or Siri takes the microphone: pause and show Paused. The person resumes (D14), so `.ended` does nothing.
+  @objc private func handleInterruption(_ notification: Notification) {
+    guard let raw = notification.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt,
+      AVAudioSession.InterruptionType(rawValue: raw) == .began
+    else { return }
+    withLock {
+      guard phase == "recording" else { return }
+      pauseLocked()
+    }
+  }
+
+  // MARK: - Locked helpers
+
+  private func pauseLocked() {
+    recorder?.pause()
+    clock.pause(at: now)
+    phase = "paused"
+    publishChange()
+  }
+
+  private func publishChange() {
+    activity?.update(
+      phase: phase, elapsedSeconds: clock.elapsedSeconds(at: now),
+      bookmarkCount: clock.bookmarksMs.count)
+    queueEvent("onStatus", statusLocked())
+  }
+
+  private func resetLocked() {
+    recorder = nil
+    id = nil
+    fileURL = nil
+    activity = nil
+    clock = ElapsedClock()
+    phase = "idle"
+    try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+  }
+
+  private func statusLocked() -> [String: Any?] {
+    guard phase != "idle" else {
+      return ["phase": "idle", "id": nil, "elapsedMs": 0, "meteringDb": nil, "bookmarkCount": 0]
+    }
+    var level: Double?
+    if phase == "recording", let recorder {
+      recorder.updateMeters()
+      level = Double(recorder.averagePower(forChannel: 0))
+    }
+    return [
+      "phase": phase,
+      "id": id,
+      "elapsedMs": clock.elapsedMs(at: now),
+      "meteringDb": level,
+      "bookmarkCount": clock.bookmarksMs.count
+    ]
+  }
+}

@@ -44,6 +44,8 @@ export const migrations: readonly string[] = [
      synced_at TEXT NOT NULL,
      view_json TEXT NOT NULL
    )`,
+  // Bookmark offsets in ms as a JSON array; null = none (SCR-556 C6).
+  'ALTER TABLE recordings ADD COLUMN bookmarks_ms TEXT',
 ];
 
 // One run per database object, so the repo and the vocabulary store can share a database without racing each other.

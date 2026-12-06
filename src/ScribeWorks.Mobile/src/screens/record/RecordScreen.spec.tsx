@@ -1,95 +1,64 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
-import {
-  getRecordingPermissionsAsync,
-  requestRecordingPermissionsAsync,
-  useAudioRecorder,
-} from 'expo-audio';
-import { Linking } from 'react-native';
-import { createFakePipeline } from '../../core/pipeline/fakePipeline';
-import { createFakeRecordingsRepo } from '../../core/recordings/fakeRecordingsRepo';
+import { Linking, Platform } from 'react-native';
+import { createFakeCardPermission } from '../../core/recorder/fakeCardPermission';
+import { createFakeMicSource } from '../../core/recorder/fakeMicSource';
+import { MicPermissionError } from '../../core/recorder/MicSource';
+import type { RecorderStatus } from '../../../modules/lock-card';
 import { ServicesProvider } from '../../services/ServicesProvider';
 import { RecordScreen } from './RecordScreen';
 
 const mockBack = jest.fn();
 jest.mock('expo-router', () => ({ useRouter: () => ({ back: mockBack }) }));
 
-const denied = { status: 'denied', granted: false, canAskAgain: false, expires: 'never' };
+const platform = (os: 'android' | 'ios') =>
+  Object.defineProperty(Platform, 'OS', { configurable: true, get: () => os });
 
-function fakeRecorder(over: Record<string, unknown> = {}) {
-  return {
-    isRecording: false,
-    uri: 'file:///cache/Recording.m4a',
-    prepareToRecordAsync: jest.fn(async () => undefined),
-    record: jest.fn(),
-    pause: jest.fn(),
-    stop: jest.fn(async () => undefined),
-    getStatus: jest.fn(() => ({ isRecording: true, durationMillis: 5000, metering: -30 })),
-    ...over,
-  };
-}
+const status = (over: Partial<RecorderStatus> = {}): RecorderStatus => ({
+  phase: 'recording',
+  id: 'rec-1',
+  elapsedMs: 0,
+  meteringDb: -30,
+  bookmarkCount: 0,
+  ...over,
+});
 
-async function setup(recorder = fakeRecorder(), now?: () => number) {
-  jest.mocked(useAudioRecorder).mockReturnValue(recorder as never);
-  const repo = createFakeRecordingsRepo();
-  const pipeline = createFakePipeline();
+async function setup(cardsEnabled = true) {
+  const mic = createFakeMicSource();
+  const cardPermission = createFakeCardPermission(cardsEnabled);
   await render(
-    <ServicesProvider overrides={{ repo, pipeline }}>
-      <RecordScreen now={now} />
+    <ServicesProvider overrides={{ mic, cardPermission }}>
+      <RecordScreen />
     </ServicesProvider>,
   );
-  return { repo, pipeline, recorder };
+  return { mic, cardPermission };
+}
+
+// Taps Record and lets the native recorder say it is recording.
+async function startRecording(mic: ReturnType<typeof createFakeMicSource>, over = {}) {
+  await fireEvent.press(screen.getByLabelText('Record'));
+  await act(async () => mic.setStatus(status(over)));
 }
 
 describe('record', () => {
   beforeEach(() => mockBack.mockClear());
 
-  // Device bug: after the tap the screen read READY 00:00, and later RECORDING with a clock that never moved. The
-  // status waited for the recorder to finish starting, and the clock read the polled recorder state (stubbed here at
-  // 0 ms, as it was on the device), so neither followed the tap.
-  it('reads RECORDING on the tap, before the recorder has finished starting', async () => {
-    let finishPrepare: () => void = () => undefined;
-    const recorder = fakeRecorder({
-      prepareToRecordAsync: jest.fn(
-        () => new Promise<undefined>((r) => (finishPrepare = () => r(undefined))),
-      ),
-    });
-    await setup(recorder);
-
-    await fireEvent.press(screen.getByLabelText('Record'));
-
-    expect(screen.getByText('RECORDING')).toBeOnTheScreen();
-    expect(screen.queryByText('READY')).toBeNull();
-    finishPrepare();
-  });
-
-  it('goes back to READY when the recorder fails to start', async () => {
-    await setup(
-      fakeRecorder({
-        prepareToRecordAsync: jest.fn(async () => {
-          throw new Error('mic busy');
-        }),
-      }),
-    );
-    await fireEvent.press(screen.getByLabelText('Record'));
-    expect(await screen.findByText(/mic busy/)).toBeOnTheScreen();
+  it('Record starts the recorder and the screen follows its status', async () => {
+    const { mic } = await setup();
     expect(screen.getByText('READY')).toBeOnTheScreen();
+
+    await startRecording(mic, { elapsedMs: 41_000 });
+
+    expect(mic.calls).toContain('start');
+    expect(screen.getByText('RECORDING')).toBeOnTheScreen();
+    expect(screen.getByText('00:41')).toBeOnTheScreen();
   });
 
-  it('the clock ticks from our own timer, not the recorder state', async () => {
+  it('the clock and the meter come from polling the recorder status', async () => {
     jest.useFakeTimers();
     try {
-      let t = 1_000_000;
-      await setup(fakeRecorder(), () => t);
-      await fireEvent.press(screen.getByLabelText('Record'));
-      expect(screen.getByText('00:00')).toBeOnTheScreen();
-
-      t += 3000;
-      await act(async () => {
-        jest.advanceTimersByTime(250);
-      });
-      expect(screen.getByText('00:03')).toBeOnTheScreen();
-
-      t += 62_000;
+      const { mic } = await setup();
+      await startRecording(mic);
+      jest.spyOn(mic, 'status').mockReturnValue(status({ elapsedMs: 65_000 }));
       await act(async () => {
         jest.advanceTimersByTime(250);
       });
@@ -99,105 +68,182 @@ describe('record', () => {
     }
   });
 
-  it('pause freezes the clock and resume carries on', async () => {
-    jest.useFakeTimers();
-    try {
-      let t = 0;
-      const { recorder } = await setup(fakeRecorder(), () => t);
-      await fireEvent.press(screen.getByLabelText('Record'));
-      t += 5000;
-      await act(async () => {
-        jest.advanceTimersByTime(250);
-      });
-      await fireEvent.press(screen.getByLabelText('Pause'));
-      expect(recorder.pause).toHaveBeenCalled();
-      expect(screen.getByText('PAUSED')).toBeOnTheScreen();
-      t += 20_000;
-      await act(async () => {
-        jest.advanceTimersByTime(1000);
-      });
-      expect(screen.getByText('00:05')).toBeOnTheScreen();
-
-      await fireEvent.press(screen.getByLabelText('Resume'));
-      expect(screen.getByText('RECORDING')).toBeOnTheScreen();
-      t += 2000;
-      await act(async () => {
-        jest.advanceTimersByTime(250);
-      });
-      expect(screen.getByText('00:07')).toBeOnTheScreen();
-    } finally {
-      jest.useRealTimers();
-    }
-  });
-
-  it('shows Pause, Stop and Title while recording, and no Discard', async () => {
-    await setup();
-    await fireEvent.press(screen.getByLabelText('Record'));
-    expect(screen.getByLabelText('Pause')).toBeOnTheScreen();
-    expect(screen.getByLabelText('Stop')).toBeOnTheScreen();
-    expect(screen.getByLabelText('Title')).toBeOnTheScreen();
-    expect(screen.queryByLabelText('Discard')).toBeNull();
-  });
-
-  it('a typed title names the recording', async () => {
-    const { repo } = await setup();
-    await fireEvent.press(screen.getByLabelText('Record'));
-    await fireEvent.press(screen.getByLabelText('Title'));
-    await fireEvent.changeText(screen.getByLabelText('Recording title'), '  Standup  ');
-    await fireEvent.press(screen.getByLabelText('Stop'));
-    await waitFor(() => expect(mockBack).toHaveBeenCalled());
-    expect((await repo.list())[0].title).toBe('Standup');
-  });
-
-  it('stop adds a queued mic recording with default title', async () => {
-    const { repo, pipeline, recorder } = await setup();
+  it('start failing shows the start error and stays on READY', async () => {
+    const { mic } = await setup();
+    mic.failNext('start', new Error('mic busy'));
 
     await fireEvent.press(screen.getByLabelText('Record'));
-    await screen.findByText('RECORDING');
-    expect(recorder.record).toHaveBeenCalled();
-    await fireEvent.press(screen.getByLabelText('Stop'));
 
-    await waitFor(() => expect(mockBack).toHaveBeenCalled());
-    const rows = await repo.list();
-    expect(rows).toHaveLength(1);
-    expect(rows[0]).toMatchObject({
-      sourceKind: 'mic',
-      sourceName: 'Phone mic',
-      stage: 'queued',
-      durationMs: 5000,
-    });
-    expect(rows[0].title).toMatch(/^Phone mic · \d{1,2} [A-Z][a-z]{2} \d{2}:\d{2}$/);
-    expect(pipeline.kicks).toBe(1);
+    expect(await screen.findByText(/Recording could not start. mic busy/)).toBeOnTheScreen();
+    expect(screen.getByText('READY')).toBeOnTheScreen();
   });
 
-  it('permission denied explains', async () => {
-    jest.mocked(getRecordingPermissionsAsync).mockResolvedValueOnce(denied as never);
-    jest.mocked(requestRecordingPermissionsAsync).mockResolvedValueOnce(denied as never);
+  it('mic denied shows the permission message with Open settings', async () => {
     const openSettings = jest.spyOn(Linking, 'openSettings').mockResolvedValue(undefined);
-    const { recorder } = await setup();
+    const { mic } = await setup();
+    mic.failNext('start', new MicPermissionError(false));
 
     await fireEvent.press(screen.getByLabelText('Record'));
 
     expect(await screen.findByTestId('record-permission-denied')).toBeOnTheScreen();
     expect(screen.getByText(/needs the microphone/)).toBeOnTheScreen();
-    expect(recorder.record).not.toHaveBeenCalled();
     await fireEvent.press(screen.getByText('Open settings'));
     expect(openSettings).toHaveBeenCalled();
     openSettings.mockRestore();
   });
 
-  it('start failure shows error', async () => {
-    await setup(
-      fakeRecorder({
-        prepareToRecordAsync: jest.fn(async () => {
-          throw new Error('mic busy');
-        }),
-      }),
-    );
+  it('asks for notifications once, at the first Record, after the mic', async () => {
+    const { mic, cardPermission } = await setup();
+    await startRecording(mic);
+    expect(cardPermission.askOnceCalls).toBe(1);
+    expect(mic.calls.indexOf('start')).toBeGreaterThanOrEqual(0);
+  });
 
+  it('does not ask for notifications when the mic start fails', async () => {
+    const { mic, cardPermission } = await setup();
+    mic.failNext('start', new MicPermissionError(true));
     await fireEvent.press(screen.getByLabelText('Record'));
+    await screen.findByTestId('record-permission-denied');
+    expect(cardPermission.askOnceCalls).toBe(0);
+  });
 
-    expect(await screen.findByText(/Recording could not start. mic busy/)).toBeOnTheScreen();
-    expect(screen.queryByText('RECORDING')).toBeNull();
+  it('Pause and Resume go to the recorder and follow its status', async () => {
+    const { mic } = await setup();
+    await startRecording(mic);
+
+    await fireEvent.press(screen.getByLabelText('Pause'));
+    expect(mic.calls).toContain('pause');
+    await act(async () => mic.setStatus(status({ phase: 'paused', elapsedMs: 5000 })));
+    expect(screen.getByText('PAUSED')).toBeOnTheScreen();
+    expect(screen.getByText('00:05')).toBeOnTheScreen();
+
+    await fireEvent.press(screen.getByLabelText('Resume'));
+    expect(mic.calls).toContain('resume');
+    await act(async () => mic.setStatus(status()));
+    expect(screen.getByText('RECORDING')).toBeOnTheScreen();
+  });
+
+  it('pause and resume failing show their errors', async () => {
+    const { mic } = await setup();
+    await startRecording(mic);
+    mic.failNext('pause', new Error('no pause'));
+    await fireEvent.press(screen.getByLabelText('Pause'));
+    expect(await screen.findByText(/Recording could not pause. no pause/)).toBeOnTheScreen();
+
+    await act(async () => mic.setStatus(status({ phase: 'paused' })));
+    mic.failNext('resume', new Error('no resume'));
+    await fireEvent.press(screen.getByLabelText('Resume'));
+    expect(await screen.findByText(/Recording could not resume. no resume/)).toBeOnTheScreen();
+  });
+
+  it('Stop saves through the recorder and goes back', async () => {
+    const { mic } = await setup();
+    await startRecording(mic);
+
+    await fireEvent.press(screen.getByLabelText('Stop'));
+
+    await waitFor(() => expect(mockBack).toHaveBeenCalledTimes(1));
+    expect(mic.calls).toContain('stop');
+  });
+
+  it('a failed Stop says the audio is kept and stays on the screen', async () => {
+    const { mic } = await setup();
+    await startRecording(mic);
+    mic.failNext('stop', new Error('disk full'));
+
+    await fireEvent.press(screen.getByLabelText('Stop'));
+
+    expect(
+      await screen.findByText(
+        /Recording could not be saved. The audio so far is kept on this phone. disk full/,
+      ),
+    ).toBeOnTheScreen();
+    expect(mockBack).not.toHaveBeenCalled();
+    expect(screen.getByText('RECORDING')).toBeOnTheScreen();
+  });
+
+  it('a Stop from the lock screen (status goes idle) leaves the screen', async () => {
+    const { mic } = await setup();
+    await startRecording(mic);
+
+    await act(async () => mic.setStatus(status({ phase: 'idle', id: null, meteringDb: null })));
+
+    expect(mockBack).toHaveBeenCalledTimes(1);
+  });
+
+  it('an idle status before any recording does not leave the screen', async () => {
+    const { mic } = await setup();
+    await act(async () => mic.setStatus(status({ phase: 'idle', id: null })));
+    expect(mockBack).not.toHaveBeenCalled();
+  });
+
+  it('Bookmark calls the recorder, shows Bookmarked and the count', async () => {
+    const { mic } = await setup();
+    await startRecording(mic);
+    expect(screen.queryByTestId('record-bookmark-count')).toBeNull();
+    expect(screen.queryByLabelText('Title')).toBeNull();
+
+    await fireEvent.press(screen.getByLabelText('Bookmark'));
+    await act(async () => mic.setStatus(status({ bookmarkCount: 2 })));
+
+    expect(mic.calls).toContain('bookmark');
+    expect(screen.getByText('Bookmarked')).toBeOnTheScreen();
+    expect(screen.getByTestId('record-bookmark-count')).toHaveTextContent(/2$/);
+  });
+
+  it('a failing Bookmark shows its error', async () => {
+    const { mic } = await setup();
+    await startRecording(mic);
+    mic.failNext('bookmark', new Error('full'));
+    await fireEvent.press(screen.getByLabelText('Bookmark'));
+    expect(await screen.findByText(/The bookmark could not be saved. full/)).toBeOnTheScreen();
+  });
+
+  it('More, Name this recording, then typing sets the title', async () => {
+    const { mic } = await setup();
+    await startRecording(mic);
+    expect(screen.queryByLabelText('Recording title')).toBeNull();
+
+    await fireEvent.press(screen.getByLabelText('More'));
+    await fireEvent.press(screen.getByText('Name this recording'));
+    await fireEvent.changeText(screen.getByLabelText('Recording title'), 'Standup');
+
+    expect(mic.titles).toEqual(['Standup']);
+  });
+
+  it('shows the banner when notifications are off, and Turn on opens settings', async () => {
+    platform('android');
+    const { mic, cardPermission } = await setup(false);
+    await startRecording(mic);
+
+    expect(await screen.findByText('Notifications are off')).toBeOnTheScreen();
+    expect(
+      screen.getByText("The lock screen can't show this recording or its Stop button."),
+    ).toBeOnTheScreen();
+    await fireEvent.press(screen.getByLabelText('Turn on'));
+    expect(cardPermission.openSettingsCalls).toBe(1);
+    expect(screen.getByText('RECORDING')).toBeOnTheScreen();
+  });
+
+  it('on iPhone the banner says Live Activities', async () => {
+    platform('ios');
+    const { mic } = await setup(false);
+    await startRecording(mic);
+    expect(await screen.findByText('Live Activities are off')).toBeOnTheScreen();
+  });
+
+  it('shows no banner when notifications are on', async () => {
+    const { mic } = await setup(true);
+    await startRecording(mic);
+    await waitFor(() => expect(screen.getByText('RECORDING')).toBeOnTheScreen());
+    expect(screen.queryByTestId('record-cards-off')).toBeNull();
+  });
+
+  it('says what the lock screen can do and keeps the transcribing line', async () => {
+    await setup();
+    expect(
+      screen.getByText('Lock the phone if you like. Stop works from the lock screen.'),
+    ).toBeOnTheScreen();
+    expect(screen.getByText('Transcribing starts when you stop.')).toBeOnTheScreen();
   });
 });

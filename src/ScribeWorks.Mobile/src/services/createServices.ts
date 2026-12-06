@@ -3,6 +3,8 @@ import { createApi } from './api';
 import { createDecoder } from './decoder';
 import { createDeviceDiscovery } from './deviceDiscovery';
 import { createDeviceSources } from './deviceSources';
+import { createCardPermission } from './cardPermission';
+import { createMic } from './mic';
 import { createModels } from './models';
 import { createNearbyDevices } from './nearbyDevices';
 import { createPendingNames } from './pendingNames';
@@ -34,8 +36,9 @@ export function createServices(): Services {
   const transcribeStage = createTranscribeStage({ transcriber, decoder, models, power });
   const uploadStage = createUploadStage(api, uploadSettings);
   const pipeline = createPipeline({ stages: [transcribeStage, uploadStage] });
+  const repo = createRepo();
   return {
-    repo: createRepo(),
+    repo,
     api,
     speakers: createSpeakers(session),
     pendingNames: createPendingNames(),
@@ -52,6 +55,8 @@ export function createServices(): Services {
     deviceDiscovery: createDeviceDiscovery(),
     sources: createSources(),
     pipeline,
+    mic: createMic(repo, pipeline),
+    cardPermission: createCardPermission(),
     transcribeStage,
     uploadStage,
     vocabularyStore,
