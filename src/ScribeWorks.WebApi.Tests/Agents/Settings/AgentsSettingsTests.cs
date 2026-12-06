@@ -120,24 +120,29 @@ public class AgentsSettingsTests : Data.AgentsDataFixture
     public async Task AdminSwitch_Off_ShouldRefuseMcp()
     {
         const string ME = "switch@example.test";
-        var connection = await ConnectAsync(ME);
+        await using var agent = await Mcp.McpTestClient.ForAgentAsync(this, ME, "read");
+        var connectionId = agent.ConnectionId;
         var resource = await ResourceAsync();
+        (await agent.Client.ListToolsAsync()).ShouldNotBeEmpty();
 
         var off = await Client.PutAsJsonAsync("/api/admin/agents", new { enabled = false });
 
         off.StatusCode.ShouldBe(HttpStatusCode.OK);
         (await JsonOf(off))["enabled"]!.GetValue<bool>().ShouldBeFalse();
         (await UseAsync<IAgentAccessSwitch, bool>(s => s.IsOnAsync())).ShouldBeFalse();
+        var refused = await Should.ThrowAsync<HttpRequestException>(() => agent.Client.ListToolsAsync().AsTask());
+        refused.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
         using var me = ClientFor(ME);
         var mine = await JsonOf(await me.GetAsync("/api/agents"));
         mine["enabled"]!.GetValue<bool>().ShouldBeFalse();
-        mine["agents"]!.AsArray().Select(a => a!["id"]!.GetValue<Guid>()).ShouldBe([connection.ConnectionId]);
+        mine["agents"]!.AsArray().Select(a => a!["id"]!.GetValue<Guid>()).ShouldBe([connectionId]);
 
         var on = await Client.PutAsJsonAsync("/api/admin/agents", new { enabled = true });
 
         (await JsonOf(on))["enabled"]!.GetValue<bool>().ShouldBeTrue();
         (await UseAsync<IAgentAccessSwitch, bool>(s => s.IsOnAsync())).ShouldBeTrue();
-        (await UseAsync<IAgentTokens, AgentPrincipal?>(t => t.ValidateAsync(connection.AccessToken, resource))).ShouldNotBeNull();
+        (await UseAsync<IAgentTokens, AgentPrincipal?>(t => t.ValidateAsync(agent.AccessToken, resource))).ShouldNotBeNull();
+        (await agent.Client.ListToolsAsync()).ShouldNotBeEmpty();
     }
 
     [Test]
