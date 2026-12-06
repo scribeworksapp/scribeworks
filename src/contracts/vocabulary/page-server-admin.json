@@ -1,0 +1,43 @@
+{
+  "list": "server",
+  "canEditServer": true,
+  "counts": {
+    "mine": 23,
+    "server": 41
+  },
+  "rows": [
+    {
+      "id": "0b6f2f0e-6f51-4c1b-9d57-5d0c1f6a1b01",
+      "writeAs": "Halyard",
+      "heardAs": [
+        "hal yard",
+        "howl yard"
+      ],
+      "note": null,
+      "appliedLabel": "38 in 7 recordings",
+      "lastAppliedLabel": "Mon 24 Nov",
+      "addedLabel": "3 Nov · typed",
+      "addedByLabel": "You",
+      "flags": [
+        "commonWord"
+      ],
+      "cleaningCount": 0
+    },
+    {
+      "id": "0b6f2f0e-6f51-4c1b-9d57-5d0c1f6a1b02",
+      "writeAs": "Northwind",
+      "heardAs": [
+        "north wind"
+      ],
+      "note": "Customer name",
+      "appliedLabel": "9 in 3 recordings",
+      "lastAppliedLabel": "Fri 21 Nov",
+      "addedLabel": "3 Nov · CSV",
+      "addedByLabel": "You",
+      "flags": [],
+      "cleaningCount": 0
+    }
+  ],
+  "total": 41,
+  "moreLabel": "Showing 2 of 41"
+}
