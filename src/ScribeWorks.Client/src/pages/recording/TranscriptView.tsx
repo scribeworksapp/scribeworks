@@ -66,9 +66,31 @@ export function TranscriptView({
       lineRefs.current[activeSegment]?.scrollIntoView?.({ block: 'center' });
   }, [activeSegment, activeMatch]);
 
+  // The linked line is scrolled into view, then kept there while the layout settles (fonts, late content above),
+  // until the person scrolls, types, clicks or plays.
   useEffect(() => {
-    if (linkedLine !== undefined && linkedLine >= 0)
-      lineRefs.current[linkedLine]?.scrollIntoView?.({ block: 'center' });
+    if (linkedLine === undefined || linkedLine < 0) return;
+    const scrollToLine = () => lineRefs.current[linkedLine]?.scrollIntoView?.({ block: 'center' });
+    scrollToLine();
+    const events = ['wheel', 'touchmove', 'keydown', 'pointerdown'] as const;
+    const observer =
+      typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(scrollToLine);
+    let stopped = false;
+    const stop = () => {
+      stopped = true;
+      observer?.disconnect();
+      for (const e of events) window.removeEventListener(e, stop);
+      document.removeEventListener('play', stop, true);
+    };
+    observer?.observe(document.body);
+    observer?.observe(document.documentElement);
+    for (const e of events) window.addEventListener(e, stop, { passive: true });
+    // Media events don't bubble: listen in the capture phase for the player starting.
+    document.addEventListener('play', stop, true);
+    void document.fonts?.ready.then(() => {
+      if (!stopped) scrollToLine();
+    });
+    return stop;
   }, [linkedLine]);
 
   return (

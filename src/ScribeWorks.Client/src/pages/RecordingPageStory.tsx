@@ -20,12 +20,32 @@ function Navigator() {
   return null;
 }
 
+// Pushes the page down after mount, as late fonts or content would: each window.shiftLayout() adds a block above the
+// page. Scroll anchoring is off, as in a browser that lacks it, so the shift really moves the line.
+function LateContent() {
+  const [shifts, setShifts] = useState(0);
+  useEffect(() => {
+    (window as unknown as { shiftLayout: () => void }).shiftLayout = () => {
+      document.documentElement.style.overflowAnchor = 'none';
+      setShifts((n) => n + 1);
+    };
+  }, []);
+  return (
+    <>
+      {Array.from({ length: shifts }, (_, i) => (
+        <div key={i} data-testid="late-content" style={{ height: 1500 }} />
+      ))}
+    </>
+  );
+}
+
 export function RecordingPageStory() {
   // The recording's webhooks box asks the webhook routes; the recording itself is the spec's own route.
   useState(() => stubWebhooks());
   return (
     <LiveStoryHost>
       <Navigator />
+      <LateContent />
       <Routes>
         <Route path="/" element={<ListMarker />} />
         <Route path="/recordings/:id" element={<RecordingPage />} />
