@@ -1,6 +1,50 @@
 import type { AgentsView } from '../../../api/agentsTypes';
+import { AgentsSwitch } from './AgentsSwitch';
+import { CopyField } from './CopyField';
+import { SetupTabs } from './SetupTabs';
 
-// TODO: replaced by the real panel
-export function ConnectPanel({ view }: { view: AgentsView; onChanged: () => void }) {
-  return <h2 className="text-lg font-bold">Connect an agent: {view.mcpUrl}</h2>;
+// The top of Settings > Agents (W6, S12): the server's MCP address, how to add it in each client, a one-line summary of
+// the agents already connected, and for admins the server-wide switch.
+export function ConnectPanel({ view, onChanged }: { view: AgentsView; onChanged: () => void }) {
+  const count = view.agents.length;
+  return (
+    <section aria-labelledby="connect-title" className="panel grid gap-4 p-6">
+      <h2 id="connect-title" className="text-lg font-bold text-ink">
+        Connect an agent
+      </h2>
+      <p className="text-meta text-ink-muted">
+        Let Claude, Cursor, ChatGPT or any MCP client search and read your recordings. You sign in
+        and choose what it can do. It sees only your recordings, never anyone else's.
+      </p>
+      {!view.enabled && (
+        <p
+          role="status"
+          data-testid="agents-off"
+          className="rounded-panel border border-edge-strong bg-ground p-3 text-meta text-ink"
+        >
+          <b>Agent access is off on this server.</b> An admin turned it off. Your {count}{' '}
+          {count === 1 ? 'connection is' : 'connections are'} kept.
+        </p>
+      )}
+      <div className="grid gap-1.5">
+        <div className="text-meta font-bold text-ink">Your MCP server address</div>
+        <CopyField label="MCP server address" value={view.mcpUrl} />
+      </div>
+      <SetupTabs url={view.mcpUrl} />
+      <p data-testid="agents-summary" className="text-meta text-ink">
+        <b>Connected agents {count}</b>{' '}
+        {count === 0 ? (
+          <span className="text-ink-muted">No agents connected yet.</span>
+        ) : (
+          <span className="text-ink-muted">
+            {view.agents.map((a) => `${a.name} ${a.lastUsedLabel}`).join(' · ')}.
+          </span>
+        )}{' '}
+        <a className="font-bold text-signal underline" href="#connected">
+          Manage
+        </a>
+      </p>
+      {view.canSwitch && <AgentsSwitch enabled={view.enabled} onChanged={onChanged} />}
+    </section>
+  );
 }
