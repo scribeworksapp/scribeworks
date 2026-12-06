@@ -198,6 +198,8 @@ runs:
         ./gradlew projects --console=plain | tee wear-projects.txt
         grep -q "':wear'" wear-projects.txt
         ./gradlew :wear:testDebugUnitTest "${args[@]}"
+        # A task with no test sources succeeds too, so check that the tests really ran.
+        ls ../targets/wear/build/test-results/testDebugUnitTest/*.xml
 
     - name: Keep the Wear screenshots
       if: always()
@@ -206,7 +208,7 @@ runs:
         name: wear-screenshots
         path: src/ScribeWorks.Mobile/targets/wear/build/outputs/roborazzi
         retention-days: 7
-        if-no-files-found: warn
+        if-no-files-found: error
 
     - name: Save the Gradle cache
       if: inputs.save-caches == 'true'

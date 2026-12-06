@@ -17,7 +17,10 @@ buildscript {
 
 apply plugin: 'com.android.application'
 // AGP 9 has built-in Kotlin support, and applying kotlin-android on top of it fails (as in expo-module-gradle-plugin).
-if (!(findProperty('android.builtInKotlin')?.toString()?.toBoolean() ?: true)) {
+// The prebuilt project sets android.builtInKotlin=false, so then the Kotlin plugin is ours to apply. (Groovy's
+// `false ?: true` is true, so compare the string instead of using the Elvis operator.)
+def builtInKotlin = findProperty('android.builtInKotlin')
+if (builtInKotlin != null && builtInKotlin.toString() == 'false') {
   apply plugin: 'org.jetbrains.kotlin.android'
 }
 apply plugin: 'org.jetbrains.kotlin.plugin.compose'
