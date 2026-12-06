@@ -136,3 +136,20 @@ test('gate: proxy mode, pending, still shows the pending page', async ({ mount, 
 
   await expect(component.getByText('Pending page')).toBeVisible();
 });
+
+test('gate: failed options shows an error with retry, never a guessed sign-in', async ({
+  mount,
+  page,
+}) => {
+  await page.route('**/api/me', (route) => route.fulfill({ json: signedOut }));
+  await page.route('**/api/auth/options', (route) => route.abort());
+
+  const component = await mount(<SignInGateStory />, { hooksConfig: { route: '/recordings' } });
+
+  await expect(page.getByRole('alert')).toContainText("couldn't reach the server");
+  await expect(component.getByText('Sign-in page')).toHaveCount(0);
+  await expect(component.getByText('No sign-in arrived')).toHaveCount(0);
+  const reloaded = page.waitForEvent('framenavigated');
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await reloaded;
+});
