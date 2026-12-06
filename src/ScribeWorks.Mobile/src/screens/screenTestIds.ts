@@ -22,6 +22,7 @@ export const settingsSectionTestIds = {
   upload: 'section-settings-upload',
   cleanup: 'section-settings-cleanup',
   lockedSync: 'section-settings-locked-sync',
+  recording: 'section-settings-recording',
   integrations: 'section-settings-integrations',
   agents: 'section-settings-agents',
 } as const;
