@@ -1,12 +1,5 @@
 import SwiftUI
 
-/// A short line shown under the time, then cleared by `RootView`.
-enum Notice: Equatable {
-  case bookmarkAdded(Int)
-  case saved
-  case couldntReach
-}
-
 /// The watch screen for one `LinkState`. Stateless: `RootView` owns the link, the notice and the confirm.
 struct RemoteContent: View {
   let state: LinkState
@@ -44,6 +37,12 @@ struct RemoteContent: View {
         .font(.headline)
         .foregroundStyle(WatchColors.ink)
         .minimumScaleFactor(0.7)
+      if notice == .couldntReach {
+        Text("Couldn't reach your iPhone")
+          .font(.footnote)
+          .foregroundStyle(WatchColors.signal)
+          .minimumScaleFactor(0.7)
+      }
       Label("Start on your iPhone", systemImage: "iphone")
         .font(.footnote)
         .foregroundStyle(WatchColors.inkMuted)
@@ -107,8 +106,11 @@ struct RemoteContent: View {
   @ViewBuilder private func time(_ watchState: WatchState?) -> some View {
     Group {
       if let watchState, watchState.phase == "recording" {
+        let nowMs = Int64(Date().timeIntervalSince1970 * 1000)
         let start = Date(
-          timeIntervalSince1970: Double(watchState.sentAtMs - watchState.elapsedMs) / 1000)
+          timeIntervalSince1970: Double(
+            SendFeedback.timerStartMs(
+              elapsedMs: watchState.elapsedMs, sentAtMs: watchState.sentAtMs, nowMs: nowMs)) / 1000)
         Text(timerInterval: start...Date.distantFuture, pauseTime: nil, countsDown: false)
       } else if let watchState {
         Text(WatchText.time(watchState.elapsedMs))
@@ -193,6 +195,11 @@ private struct RoundButton: View {
   #Preview("A5 not recording") {
     preview(
       .connected(WatchState(phase: "idle", recordingId: "", elapsedMs: 0, sentAtMs: 0, bookmarkCount: 0)))
+  }
+  #Preview("Couldn't reach, idle") {
+    preview(
+      .connected(WatchState(phase: "idle", recordingId: "", elapsedMs: 0, sentAtMs: 0, bookmarkCount: 0)),
+      .couldntReach)
   }
   #Preview("Saved") {
     preview(

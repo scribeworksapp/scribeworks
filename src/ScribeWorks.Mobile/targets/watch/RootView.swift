@@ -7,6 +7,10 @@ struct RootView<L: PhoneLink>: View {
   @State private var notice: Notice?
   @State private var noticeTask: Task<Void, Never>?
   @State private var confirmingStop = false
+  // The recording the Stop dialog was opened for; confirming stops that one, even if another has started since.
+  @State private var stopRecordingId = ""
+  @State private var pending: PendingSend?
+  @State private var pendingTask: Task<Void, Never>?
 
   private var watchState: WatchState? {
     if case .connected(let value) = link.state { return value }
@@ -19,25 +23,38 @@ struct RootView<L: PhoneLink>: View {
         state: link.state, notice: notice,
         onPauseResume: {
           guard let state = watchState else { return }
-          send(state.phase == "paused" ? "resume" : "pause", state: state)
+          send(state.phase == "paused" ? "resume" : "pause", recordingId: state.recordingId)
         },
         onBookmark: {
           guard let state = watchState else { return }
-          send("bookmark", state: state, onSent: .bookmarkAdded(state.bookmarkCount + 1))
+          send(
+            "bookmark", recordingId: state.recordingId,
+            pending: PendingSend(
+              kind: .bookmark, recordingId: state.recordingId, bookmarkCount: state.bookmarkCount))
         },
-        onStop: { confirmingStop = true }
+        onStop: {
+          guard let state = watchState else { return }
+          stopRecordingId = state.recordingId
+          confirmingStop = true
+        }
       )
       .navigationTitle("ScribeWorks")
       .navigationBarTitleDisplayMode(.inline)
       .tint(WatchColors.signal)
       .confirmationDialog("Stop and save?", isPresented: $confirmingStop, titleVisibility: .visible) {
         Button("Stop and save", role: .destructive) {
-          guard let state = watchState else { return }
-          send("stop", state: state, onSent: .saved)
+          let id = stopRecordingId
+          send("stop", recordingId: id, pending: PendingSend(kind: .stop, recordingId: id, bookmarkCount: 0))
         }
         Button("Cancel", role: .cancel) {}
       } message: {
         Text(stopSummary)
+      }
+      .onChange(of: link.state) { _, newState in
+        guard case .connected(let value) = newState else { return }
+        let step = SendFeedback.step(pending: pending, state: value)
+        pending = step.pending
+        if let notice = step.notice { show(notice, seconds: 2) }
       }
     }
   }
@@ -46,22 +63,31 @@ struct RootView<L: PhoneLink>: View {
     guard let state = watchState else { return "" }
     var elapsed = state.elapsedMs
     if state.phase == "recording" {
-      elapsed += Int64(Date().timeIntervalSince1970 * 1000) - state.sentAtMs
+      elapsed = SendFeedback.displayElapsedMs(
+        elapsedMs: state.elapsedMs, sentAtMs: state.sentAtMs, nowMs: Int64(Date().timeIntervalSince1970 * 1000))
     }
     let bookmarks = WatchText.bookmarks(state.bookmarkCount)
     return bookmarks.isEmpty ? WatchText.time(elapsed) : "\(WatchText.time(elapsed)) · \(bookmarks)"
   }
 
-  // The command carries the recordingId of the state on screen. One send, no retry (D11).
-  private func send(_ command: String, state: WatchState, onSent: Notice? = nil) {
+  // The command carries the recordingId of the state on screen. One send, no retry (D11). A reply only means the
+  // phone heard it, so "added" and "Saved" come from the next state (SendFeedback.step); with no matching state in
+  // 3 s nothing is shown.
+  private func send(_ command: String, recordingId: String, pending newPending: PendingSend? = nil) {
     WKInterfaceDevice.current().play(.click)
+    pendingTask?.cancel()
+    pending = newPending
+    if newPending != nil {
+      pendingTask = Task { @MainActor in
+        try? await Task.sleep(nanoseconds: 3_000_000_000)
+        if !Task.isCancelled { pending = nil }
+      }
+    }
     Task { @MainActor in
-      let result = await link.send(command, recordingId: state.recordingId)
-      switch result {
-      case .sent:
-        if let onSent { show(onSent, seconds: 2) }
-      case .failed, .notConnected:
-        show(.couldntReach, seconds: 3)
+      let result = await link.send(command, recordingId: recordingId)
+      if let failure = SendFeedback.notice(after: result) {
+        pending = nil
+        show(failure, seconds: 3)
       }
     }
   }
