@@ -5,14 +5,25 @@ import { attachBackgroundCopy } from '../plaud/background/startBackgroundCopy';
 import { checkBluetoothAccess, onBluetoothGranted } from '../plaud/ble/bluetoothAccess';
 import { getPlaudDeviceStore } from './deviceSources';
 import { flushPendingNames } from '../speakers/flushPendingNames';
+import { isWindowOpen } from '../lockedSync/host';
 import { isHostedPipeline } from './pipeline';
 import { useServices } from './ServicesProvider';
 
 // Runs the pipeline at launch and whenever something it waits on changes, and keeps the nearby-recorders scan going while
 // the app is open. Renders nothing.
 export function PipelineHost() {
-  const { pipeline, mic, repo, power, thermal, session, deviceSources, speakers, pendingNames } =
-    useServices();
+  const {
+    lockedSync,
+    pipeline,
+    mic,
+    repo,
+    power,
+    thermal,
+    session,
+    deviceSources,
+    speakers,
+    pendingNames,
+  } = useServices();
 
   useEffect(() => {
     const kick = () => {
@@ -38,7 +49,7 @@ export function PipelineHost() {
       });
     });
     const appState = AppState.addEventListener('change', (state) => {
-      setActive(state !== 'background');
+      setActive(state !== 'background' || isWindowOpen(lockedSync));
       if (state === 'active') kick();
     });
     const unsubscribePower = power.subscribe(kick);
@@ -84,7 +95,18 @@ export function PipelineHost() {
       watching?.abort();
       watching = null;
     };
-  }, [pipeline, mic, repo, power, thermal, session, deviceSources, speakers, pendingNames]);
+  }, [
+    lockedSync,
+    pipeline,
+    mic,
+    repo,
+    power,
+    thermal,
+    session,
+    deviceSources,
+    speakers,
+    pendingNames,
+  ]);
 
   return null;
 }
