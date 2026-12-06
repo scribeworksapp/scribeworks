@@ -48,6 +48,9 @@ export function CopyField({
       >
         {state === 'copied' ? 'Copied' : state === 'failed' ? "Couldn't copy" : 'Copy'}
       </button>
+      <span role="status" className="sr-only">
+        {state === 'copied' ? 'Copied' : state === 'failed' ? "Couldn't copy" : ''}
+      </span>
     </div>
   );
 }

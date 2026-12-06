@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Route, Routes, useLocation } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { LiveStoryHost } from '../test-support/liveInStory';
 import { stubWebhooks } from '../test-support/webhookStubs';
 import { RecordingPage } from './RecordingPage';
@@ -11,11 +11,21 @@ function ListMarker() {
   return <p>Recordings list{search && ` ${search}`}</p>;
 }
 
+// Hands the test a way to change the address while the page stays mounted: window.goTo('/recordings/<id>?t=30').
+function Navigator() {
+  const navigate = useNavigate();
+  useEffect(() => {
+    (window as unknown as { goTo: (to: string) => void }).goTo = (to) => void navigate(to);
+  }, [navigate]);
+  return null;
+}
+
 export function RecordingPageStory() {
   // The recording's webhooks box asks the webhook routes; the recording itself is the spec's own route.
   useState(() => stubWebhooks());
   return (
     <LiveStoryHost>
+      <Navigator />
       <Routes>
         <Route path="/" element={<ListMarker />} />
         <Route path="/recordings/:id" element={<RecordingPage />} />

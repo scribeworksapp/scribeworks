@@ -2,7 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react-native';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { Linking } from 'react-native';
-import { createFakeAgentsApi } from '../../agents/fakeAgentsApi';
+import { createFakeAgentsApi, fakeUnusedAgentsPage } from '../../agents/fakeAgentsApi';
 import type { AgentsPage } from '../../agents/agentsApi';
 import { createFakeSessionStore } from '../../core/session/fakeSessionStore';
 import { ServicesProvider } from '../../services/ServicesProvider';
@@ -49,6 +49,11 @@ describe('agents section', () => {
     expect(await screen.findByText('Connected agents')).toBeOnTheScreen();
     expect(screen.getByText('Claude used today 10:41 · manage on the web')).toBeOnTheScreen();
     expect(screen.getByText('2')).toBeOnTheScreen();
+  });
+
+  it('shows the summary label as the server sent it when no agent has been used', async () => {
+    await show(createFakeAgentsApi(fakeUnusedAgentsPage));
+    expect(await screen.findByText('Not used yet · manage on the web')).toBeOnTheScreen();
   });
 
   it('shows none connected', async () => {

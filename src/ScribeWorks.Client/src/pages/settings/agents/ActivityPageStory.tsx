@@ -3,6 +3,16 @@ import { logCalls } from '../../../test-support/webhookStubs';
 import { stubContract } from '../../../test-support/stubContract';
 import { ActivityPage } from './ActivityPage';
 
+declare global {
+  interface Window {
+    // Requests whose address contains this wait until release() is called.
+    holdRequests?: string;
+    release?: () => void;
+    // Requests for a further page (before=) fail.
+    failMore?: boolean;
+  }
+}
+
 // The activity page with the network answered by the golden file, for its component test. Each request is logged
 // on window.calls. The golden's own cursor leads to a second, last page.
 export function ActivityPageStory({ empty = false }: { empty?: boolean }) {
@@ -19,6 +29,15 @@ export function ActivityPageStory({ empty = false }: { empty?: boolean }) {
           },
     );
     logCalls();
+    const logged = globalThis.fetch;
+    globalThis.fetch = async (input, init) => {
+      const url = String(input);
+      if (window.holdRequests && url.includes(window.holdRequests)) {
+        await new Promise<void>((resolve) => (window.release = resolve));
+      }
+      if (window.failMore && url.includes('before=')) throw new Error('offline');
+      return logged(input, init);
+    };
   });
   return <ActivityPage />;
 }

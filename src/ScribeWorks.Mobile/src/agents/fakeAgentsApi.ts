@@ -28,6 +28,13 @@ export const fakeAgentsPage: AgentsPage = {
   ],
 };
 
+// Agents are connected but none has been used: the server sends the label "Not used yet" (D31).
+export const fakeUnusedAgentsPage: AgentsPage = {
+  ...fakeAgentsPage,
+  summaryLabel: 'Not used yet',
+  agents: fakeAgentsPage.agents.map((agent) => ({ ...agent, lastUsedLabel: 'Not used yet' })),
+};
+
 export function createFakeAgentsApi(page: AgentsPage | Error = fakeAgentsPage): AgentsApi {
   return { get: () => (page instanceof Error ? Promise.reject(page) : Promise.resolve(page)) };
 }

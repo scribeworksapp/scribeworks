@@ -1,5 +1,6 @@
-import { useState } from 'react';
+import { useRef, useState, type KeyboardEvent } from 'react';
 import { CopyField } from './CopyField';
+import { cursorInstallLink } from './cursorInstallLink';
 
 const TABS = ['Claude', 'Cursor', 'ChatGPT', 'Other clients'] as const;
 type Tab = (typeof TABS)[number];
@@ -10,19 +11,36 @@ const cursorConfig = (url: string) =>
 const genericConfig = (url: string) =>
   JSON.stringify({ mcpServers: { scribeworks: { type: 'http', url } } }, null, 2);
 
-// Cursor's install link carries the server's config as base64 of {"url": ...}.
-const cursorInstallLink = (url: string) =>
-  `cursor://anysphere.cursor-deeplink/mcp/install?name=scribeworks&config=${btoa(JSON.stringify({ url }))}`;
-
 // The four setup tabs. Every snippet is built from the server's address, so a copy is ready to paste.
 export function SetupTabs({ url }: { url: string }) {
   const [tab, setTab] = useState<Tab>('Claude');
+  const buttons = useRef<Record<string, HTMLButtonElement | null>>({});
+
+  // Arrow keys move between tabs (Home and End jump), and only the selected tab is in the tab order.
+  const onKeyDown = (event: KeyboardEvent) => {
+    const at = TABS.indexOf(tab);
+    const target =
+      event.key === 'ArrowRight'
+        ? (at + 1) % TABS.length
+        : event.key === 'ArrowLeft'
+          ? (at - 1 + TABS.length) % TABS.length
+          : event.key === 'Home'
+            ? 0
+            : event.key === 'End'
+              ? TABS.length - 1
+              : -1;
+    if (target < 0) return;
+    event.preventDefault();
+    setTab(TABS[target]);
+    buttons.current[TABS[target]]?.focus();
+  };
   return (
     <div className="grid gap-3">
       <div
         role="tablist"
         aria-label="Set up your agent"
         className="flex gap-1 border-b border-edge"
+        onKeyDown={onKeyDown}
       >
         {TABS.map((name) => (
           <button
@@ -30,7 +48,11 @@ export function SetupTabs({ url }: { url: string }) {
             type="button"
             role="tab"
             id={`setup-tab-${name}`}
+            ref={(element) => {
+              buttons.current[name] = element;
+            }}
             aria-selected={tab === name}
+            tabIndex={tab === name ? 0 : -1}
             aria-controls="setup-panel"
             className={`-mb-px border-b-2 px-3 py-2 text-meta font-bold ${
               tab === name ? 'border-signal text-ink' : 'border-transparent text-ink-muted'

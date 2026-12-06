@@ -69,11 +69,8 @@ export function ConsentPage() {
       if (error instanceof ApiError && error.status === 404) {
         setLoad({ kind: 'loaded', view: GONE });
       } else if (error instanceof ApiError && error.status === 409) {
-        setLoad((current) =>
-          current.kind === 'loaded'
-            ? { kind: 'loaded', view: { ...current.view, state: 'agentsOff' } }
-            : current,
-        );
+        // The server's own agentsOff view carries deniedUrl, which the ready view lacks.
+        setReads((count) => count + 1);
       } else {
         setProblem("Couldn't reach the server. Try again.");
       }

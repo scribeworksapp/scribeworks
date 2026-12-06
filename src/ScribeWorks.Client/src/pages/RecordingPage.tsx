@@ -141,8 +141,18 @@ function RecordingBody({
     linkedSecond === null ? -1 : currentSegment(recording.segments, linkedSecond * 1000),
   );
   const [linkNote, setLinkNote] = useState(linkedSecond !== null);
+  // A new ?t= on the mounted page is a new link: its note and line show again, and it is applied to the player again.
+  const [shownLink, setShownLink] = useState(linkedSecond);
+  if (shownLink !== linkedSecond) {
+    setShownLink(linkedSecond);
+    setLinkNote(linkedSecond !== null);
+    if (linkedSecond !== null) {
+      setPlaying(currentSegment(recording.segments, linkedSecond * 1000));
+    }
+  }
   // The link is applied to the player once its metadata is in; the seek that does it doesn't count as the person's.
-  const linkApplied = useRef(false);
+  // It holds the second last applied, so a changed link applies again.
+  const linkApplied = useRef<number | null>(null);
   const ownSeek = useRef(false);
   const [query, setQuery] = useState('');
   const [activeMatch, setActiveMatch] = useState(0);
@@ -165,8 +175,8 @@ function RecordingBody({
     const element = audio.current;
     if (!element || linkedSecond === null) return;
     function apply() {
-      if (!element || linkApplied.current) return;
-      linkApplied.current = true;
+      if (!element || linkApplied.current === linkedSecond) return;
+      linkApplied.current = linkedSecond;
       ownSeek.current = element.currentTime !== linkedSecond;
       element.currentTime = linkedSecond!;
     }
@@ -310,7 +320,7 @@ function RecordingBody({
                 <section aria-label="Transcript" className="panel">
                   <div className="flex items-center justify-between gap-3 border-b border-edge p-3">
                     <span className="text-meta text-ink-muted">
-                      {linkNote && linkedSecond !== null
+                      {linkNote && linkedSecond !== null && recording.audioUrl !== null
                         ? `Opened at ${formatClock(linkedSecond)} from a link. Press play to listen from here.`
                         : 'Click a line to play from there'}
                     </span>

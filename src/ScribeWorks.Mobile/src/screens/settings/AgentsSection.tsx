@@ -57,7 +57,7 @@ export function AgentsSection() {
             <Text style={[styles.desc, { color: colors.inkMuted }]}>
               {loaded.agents.length === 0
                 ? 'No agents connected · connect on the web'
-                : `${loaded.summaryLabel ?? 'Not used yet'} · manage on the web`}
+                : `${loaded.summaryLabel} · manage on the web`}
             </Text>
           </View>
           <Text style={[styles.count, { color: colors.inkMuted }]}>{loaded.agents.length}</Text>
