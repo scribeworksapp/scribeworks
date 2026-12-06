@@ -20,12 +20,22 @@ function Navigator() {
   return null;
 }
 
+// Pushes the page down after mount, as late fonts or content would: window.shiftLayout().
+function LateContent() {
+  const [shifted, setShifted] = useState(false);
+  useEffect(() => {
+    (window as unknown as { shiftLayout: () => void }).shiftLayout = () => setShifted(true);
+  }, []);
+  return shifted ? <div data-testid="late-content" style={{ height: 1500 }} /> : null;
+}
+
 export function RecordingPageStory() {
   // The recording's webhooks box asks the webhook routes; the recording itself is the spec's own route.
   useState(() => stubWebhooks());
   return (
     <LiveStoryHost>
       <Navigator />
+      <LateContent />
       <Routes>
         <Route path="/" element={<ListMarker />} />
         <Route path="/recordings/:id" element={<RecordingPage />} />

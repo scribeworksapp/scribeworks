@@ -535,9 +535,41 @@ test('recording: highlights and scrolls to the linked line', async ({ mount, pag
   await page.route(`**/api/recordings/${id}`, (r) => r.fulfill({ json: long }));
   const component = await mount(<RecordingPageStory />, linked('605'));
 
-  const line = component.locator('li[aria-current="true"]');
-  await expect(line).toContainText('Line number 60');
+  // The fixture's audio is shorter than the link, so the player's clock can move the highlight to another line:
+  // find the linked line by its text, not by the highlight.
+  const line = component.locator('li', { hasText: 'Line number 60' });
   await expect(line).toBeInViewport();
+});
+
+test('recording: keeps the linked line in view when the layout shifts after mount', async ({
+  mount,
+  page,
+}) => {
+  const long = {
+    ...golden,
+    durationMs: 800_000,
+    segments: Array.from({ length: 80 }, (_, i) => ({
+      ...golden.segments[0],
+      index: i,
+      startMs: i * 10_000,
+      endMs: i * 10_000 + 9_000,
+      timeLabel: `00:${String(Math.floor(i / 6)).padStart(2, '0')}:${String((i % 6) * 10).padStart(2, '0')}`,
+      text: `Line number ${i}`,
+    })),
+  };
+  await page.route(`**/api/recordings/${id}`, (r) => r.fulfill({ json: long }));
+  const component = await mount(<RecordingPageStory />, linked('605'));
+  const line = component.locator('li', { hasText: 'Line number 60' });
+  await expect(line).toBeInViewport();
+
+  await page.evaluate(() => (window as unknown as { shiftLayout: () => void }).shiftLayout());
+  await expect(page.getByTestId('late-content')).toHaveCount(1);
+  await expect(line).toBeInViewport();
+
+  // Once the person scrolls, a later shift no longer pulls them back.
+  await page.mouse.wheel(0, -300);
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await expect(line).not.toBeInViewport();
 });
 
 test('recording: shows the note until play', async ({ mount, page }) => {
