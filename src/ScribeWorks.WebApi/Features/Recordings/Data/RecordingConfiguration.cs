@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using ScribeWorks.WebApi.Features.Accounts;
+using ScribeWorks.WebApi.Features.Cleanup.Data;
 using ScribeWorks.WebApi.Features.Speakers.Data;
 
 namespace ScribeWorks.WebApi.Features.Recordings.Data;
@@ -18,6 +19,7 @@ public sealed class RecordingConfiguration : IEntityTypeConfiguration<Recording>
         recording.Property(r => r.SpeakersState).HasConversion<string>().HasDefaultValue(SpeakersState.None);
         recording.Property(r => r.Title).HasMaxLength(Recording.TITLE_MAX);
         recording.Property(r => r.ExternalId).HasMaxLength(Recording.EXTERNAL_ID_MAX);
+        recording.Property(r => r.BookmarksMs).AsJson("BookmarksMs").HasDefaultValue(new List<long>());
         recording.ToTable(table =>
         {
             table.HasCheckConstraint("CK_Recordings_Title_Length", $"length(\"Title\") <= {Recording.TITLE_MAX}");

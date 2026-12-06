@@ -56,6 +56,17 @@ export function describeRecordingsRepoContract(
       expect((await repo.list())[0].sendToWebhooks).toBe(true);
     });
 
+    it('bookmarks: a row added with bookmarksMs reads back the same; absent stays absent', async () => {
+      const marked = await repo.add(input({ externalId: 'm', bookmarksMs: [4200, 17500] }));
+      const plain = await repo.add(input({ externalId: 'p' }));
+
+      expect((await repo.get(marked.recording.id))?.bookmarksMs).toEqual([4200, 17500]);
+      expect((await repo.get(plain.recording.id))?.bookmarksMs).toBeUndefined();
+      expect((await repo.update(marked.recording.id, { progress: 0.5 })).bookmarksMs).toEqual([
+        4200, 17500,
+      ]);
+    });
+
     it('list is newest recordedAt first and filters by source', async () => {
       await repo.add(input({ externalId: 'a', recordedAt: '2026-12-01T08:00:00+07:00' }));
       await repo.add(input({ externalId: 'b', recordedAt: '2026-12-03T08:00:00+07:00' }));
