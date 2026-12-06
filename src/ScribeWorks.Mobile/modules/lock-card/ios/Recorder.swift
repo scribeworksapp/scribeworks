@@ -33,6 +33,8 @@ final class LockCardRecorder: NSObject {
   private static let lingerSeconds: TimeInterval = 15 * 60
 
   private let lock = NSLock()
+  /// Held for a whole lock-start post (check and act). Always taken before `lock`, never inside it.
+  private let lockStartSerial = NSLock()
   private var recorder: AVAudioRecorder?
   private var clock = ElapsedClock()
   private var phase = "idle"
@@ -235,7 +237,8 @@ final class LockCardRecorder: NSObject {
   /// - `userInfo["action"]` is `"start"` or `"toggle"`; `userInfo["reply"]` is an `NSMutableDictionary`.
   /// - The observer sets `reply["outcome"]` to one of the nine `LockStartOutcome` raw strings. An empty reply
   ///   (no observer: the pod isn't loaded) means `startFailed`.
-  /// - A second post while one is being handled is serialised by the recorder's lock.
+  /// - A second post while one is being handled waits on `lockStartSerial`, held for the whole check-and-act, so it
+  ///   sees the first one's result.
   @objc private func handleLockStart(_ notification: Notification) {
     guard let reply = notification.userInfo?["reply"] as? NSMutableDictionary else { return }
     let action = notification.userInfo?["action"] as? String
@@ -244,16 +247,21 @@ final class LockCardRecorder: NSObject {
   }
 
   /// One outcome per post. `toggle` stops a running or paused recording; otherwise this starts one after the checks.
+  /// The whole check-and-act holds `lockStartSerial`, so two posts in a row run one after the other: the second start
+  /// always sees a recording (`alreadyRecording`) and the second toggle always stops (`stopped`). The serial lock is
+  /// outside the recorder's `lock` (start/stop/status take that one inside), and nothing under `lock` takes it, so
+  /// the order is fixed and can't deadlock.
   private func runLockStart(toggle: Bool) -> LockStartOutcome {
+    lockStartSerial.lock()
+    defer { lockStartSerial.unlock() }
     if toggle, status()["phase"] as? String != "idle" {
       do {
         _ = try stop()
         LockStartHaptics.stopped()
         return .stopped
       } catch {
-        // The phase changed between the check and the stop (the card's Stop won the lock): nothing left to stop.
         os_log("lock start: stop failed: %{public}@", log: lockStartLog, type: .error, String(describing: error))
-        return .stopped
+        return .startFailed
       }
     }
     if let refusal = LockStartChecks.firstRefusal() { return refusal }
@@ -263,8 +271,6 @@ final class LockCardRecorder: NSObject {
       return .started
     } catch {
       os_log("lock start: start failed: %{public}@", log: lockStartLog, type: .error, String(describing: error))
-      // A second post that lost the race to the first finds a recording: answer as the rules say.
-      if status()["phase"] as? String != "idle" { return toggle ? .started : .alreadyRecording }
       return .startFailed
     }
   }

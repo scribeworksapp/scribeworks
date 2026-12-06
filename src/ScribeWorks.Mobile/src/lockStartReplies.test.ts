@@ -13,6 +13,11 @@ const cases = [
 ].map((m) => m[1]);
 const mapping = replies.match(/lockStartReplyText[^=]*=\s*\[([\s\S]*?)\n\]/)![1];
 
+const intents = readFileSync(
+  join(root, 'targets/lock-card/_shared/LockStartIntents.swift'),
+  'utf8',
+);
+
 describe('lock-start replies', () => {
   it('has a reply for every outcome string', () => {
     expect(cases).toHaveLength(9);
@@ -33,6 +38,10 @@ describe('lock-start replies', () => {
     ]) {
       expect(replies).toContain(`"${text}"`);
     }
+  });
+
+  it('reaches the S11 text from the intents', () => {
+    expect(intents).toContain('lockStartFailedAfterUnlock');
   });
 
   it('never mentions a title', () => {

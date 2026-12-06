@@ -18,11 +18,19 @@ enum LockStartChecks {
     if LockStartStore.beforeFirstUnlock { return .beforeFirstUnlock }
     if LockCardRecorder.shared.status()["phase"] as? String != "idle" { return .alreadyRecording }
     if !LockStartStore.enabled { return .needsUnlock }
-    if AVAudioApplication.shared.recordPermission != .granted { return .noMicPermission }
+    if !micGranted() { return .noMicPermission }
     // An AudioRecordingIntent must show a Live Activity.
     if !ActivityAuthorizationInfo().areActivitiesEnabled { return .cardsOff }
     if freeBytes() < minimumFreeBytes { return .noSpace }
     return nil
+  }
+
+  /// `AVAudioApplication` is iOS 17+; the pod's floor is 16.4.
+  private static func micGranted() -> Bool {
+    if #available(iOS 17.0, *) {
+      return AVAudioApplication.shared.recordPermission == .granted
+    }
+    return AVAudioSession.sharedInstance().recordPermission == .granted
   }
 
   private static func freeBytes() -> Int64 {

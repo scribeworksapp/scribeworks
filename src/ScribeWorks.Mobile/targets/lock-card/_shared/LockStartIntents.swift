@@ -41,10 +41,24 @@ private func postLockStart(_ action: String) -> String {
 // - No timeout: the post is synchronous and the observer answers on the same thread before it returns, so there
 //   is no late reply to drop. A reply can't arrive twice, because the dictionary is read once, after the post.
 // - The foreground continuation posts again and so re-runs every check; it doesn't reuse the first answer.
-// - Two posts in a row: the recorder's lock serialises them. The second gets "alreadyRecording" (start), or
+// - Two posts in a row: the recorder holds one serial lock for the whole check-and-act, so they run in turn. The second gets "alreadyRecording" (start), or
 //   "stopped" / "started" (toggle), whichever the recorder's phase then says.
 
 /// The reply for a post: the dialog text, or nil when the person must unlock and the intent posts again.
+/// The error a continuation throws when the post after the unlock isn't a start or a stop: its description is the
+/// reply text (S11 for "startFailed").
+private struct LockStartContinuationError: LocalizedError {
+  let text: String
+  var errorDescription: String? { text }
+}
+
+private func continueAfterUnlock(_ action: String) throws {
+  let reply = LockStartReply(rawValue: postLockStart(action)) ?? .startFailed
+  if reply == .started || reply == .stopped { return }
+  throw LockStartContinuationError(
+    text: reply.asksForUnlock ? lockStartFailedAfterUnlock : (lockStartReplyText[reply] ?? lockStartFailedAfterUnlock))
+}
+
 private func dialogText(for outcome: String) -> String? {
   let reply = LockStartReply(rawValue: outcome) ?? .startFailed
   return reply.asksForUnlock ? nil : lockStartReplyText[reply]
@@ -58,11 +72,7 @@ struct StartRecordingIntent: AudioRecordingIntent, LiveActivityIntent {
     if let text = dialogText(for: postLockStart("start")) {
       return .result(dialog: IntentDialog(stringLiteral: text))
     }
-    throw needsToContinueInForegroundError(IntentDialog(stringLiteral: lockStartUnlockPrompt)) {
-      // The person unlocked. A continuation can't return a dialog, so a second failure is only logged by the
-      // recorder (category LockStart); the Live Activity not appearing is what the person sees.
-      _ = postLockStart("start")
-    }
+    throw needsToContinueInForegroundError(IntentDialog(stringLiteral: lockStartUnlockPrompt)) { try continueAfterUnlock("start") }
   }
 }
 
@@ -74,9 +84,6 @@ struct RecordControlIntent: AudioRecordingIntent, LiveActivityIntent {
     if let text = dialogText(for: postLockStart("toggle")) {
       return .result(dialog: IntentDialog(stringLiteral: text))
     }
-    throw needsToContinueInForegroundError(IntentDialog(stringLiteral: lockStartUnlockPrompt)) {
-      // As in StartRecordingIntent: posts again with the checks run fresh.
-      _ = postLockStart("toggle")
-    }
+    throw needsToContinueInForegroundError(IntentDialog(stringLiteral: lockStartUnlockPrompt)) { try continueAfterUnlock("toggle") }
   }
 }
