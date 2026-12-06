@@ -262,7 +262,7 @@ body.dark .bchrome .url { background: #1b1b1a; color: #a8a8a2; }
 .signin img.lock { height: 30px; width: auto; }
 .signin p { color: var(--ink-muted); font-size: 13.5px; }
 .signin .btn { width: 100%; padding: 11px 14px; }
-.gdot { width: 18px; height: 18px; border-radius: 50%; background: conic-gradient(#ea4335 0 25%, #fbbc05 0 50%, #34a853 0 75%, #4285f4 0); display: inline-block; }
+.gmark { box-sizing: content-box; padding: 3px; background: #fff; border-radius: 6px; flex: none; }
 .empty { width: 640px; display: grid; grid-template-columns: minmax(0,1fr) 170px; gap: 26px; background: var(--panel); border: 1px solid var(--edge); border-radius: 16px; padding: 28px; }
 .empty h3 { color: var(--ink); font-size: 19px; margin: 0 0 6px; }
 .empty ol { margin: 10px 0 0; padding-left: 20px; display: grid; gap: 7px; color: var(--ink-dim); font-size: 13.5px; }
@@ -435,7 +435,7 @@ body.dark .diag { background: #151210; border-color: #2f2925; }
             </div>
             <div class="label">Your server</div>
             <div class="field">scribe.example.com</div>
-            <div class="btn btn-p" style="width:100%; padding:12px"><span class="gdot" style="background:conic-gradient(#fff 0 100%); opacity:.9"></span>Continue with Google</div>
+            <div class="btn btn-p" style="width:100%; padding:12px"><svg class="gmark" viewBox="0 0 48 48" width="18" height="18" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>Continue with Google</div>
             <p class="note" style="text-align:center">New accounts wait until an admin approves them.<br>No server? <span class="lnk">How to run one</span></p>
           </div>
         </div></div>
@@ -523,7 +523,7 @@ body.dark .diag { background: #151210; border-color: #2f2925; }
             <div class="player">
               <span class="pb"><svg class="i"><use href="#i-pause"/></svg></span>
               <div class="scrub"><i></i><b></b></div>
-              <div class="ptime"><span>11:52</span><span>1×</span><span>-30:26</span></div>
+              <div class="ptime"><span>11:52</span><span>-30:26</span></div>
             </div>
             <div class="tx">
               <div class="seg-l"><span class="ts">11:24</span><span>The numbers from last week say about a third never finish the second screen.</span></div>
@@ -538,7 +538,7 @@ body.dark .diag { background: #151210; border-color: #2f2925; }
           </div>
           <div class="tb"><span class="on"><svg class="i"><use href="#i-list"/></svg>Recordings</span><span><svg class="i"><use href="#i-plug"/></svg>Sources</span><span><svg class="i"><use href="#i-gear"/></svg>Settings</span></div>
         </div></div>
-        <div class="cap"><h3>P4 · A recording on the phone</h3><p>The same reading view as the web: play the audio, tap a line to jump to it, and the line being played is highlighted. The ⋯ menu has Rename, Share transcript, Transcribe again and Delete (in danger colour, with a confirm step). There's no editing of the text in v1.</p></div>
+        <div class="cap"><h3>P4 · A recording on the phone</h3><p>The same reading view as the web: play the audio, tap a line to jump to it, and the line being played is highlighted. The ⋯ menu has Rename, Share transcript, Transcribe again and Delete (in danger colour, with a confirm step). There's no editing of the text in v1 and no playback speed button (deferred, SCR-83 Q4).</p></div>
       </div>
 
       <!-- P5 sources -->
@@ -575,13 +575,13 @@ body.dark .diag { background: #151210; border-color: #2f2925; }
           <div class="body">
             <div class="grp">Server</div>
             <div class="set">
-              <div class="noic"><span class="k">scribe.example.com</span><span class="r"><span class="pill p-ok">Connected</span></span><span class="v">Signed in with Google · Sign out</span></div>
+              <div class="noic"><span class="k">Joel</span><span class="r"><span class="pill p-ok">Connected</span></span><span class="v">joel@example.com · <span class="lnk" style="color:var(--danger); white-space:nowrap">Sign out</span></span></div>
             </div>
             <div class="grp">Transcription</div>
             <div class="set">
-              <div class="noic"><span class="k">Model</span><span class="r">Whisper small<svg class="i s"><use href="#i-chev"/></svg></span><span class="v">On this phone · 466 MB · multilingual</span></div>
+              <div class="noic"><span class="k">Model</span><span class="r">Whisper small<svg class="i s"><use href="#i-chev"/></svg></span><span class="v">On this phone · 375 MB · multilingual</span></div>
               <div class="noic"><span class="k">Language</span><span class="r">Detect<svg class="i s"><use href="#i-chev"/></svg></span></div>
-              <div class="noic"><span class="k">When to transcribe</span><span class="r">Right away<svg class="i s"><use href="#i-chev"/></svg></span><span class="v">Pauses below 20% battery unless charging</span></div>
+              <div class="noic"><span class="k">When to transcribe</span><span class="r">Right away</span><span class="v">Pauses below 20% battery unless charging</span></div>
             </div>
             <div class="grp">Upload</div>
             <div class="set">
@@ -592,7 +592,94 @@ body.dark .diag { background: #151210; border-color: #2f2925; }
           </div>
           <div class="tb"><span><svg class="i"><use href="#i-list"/></svg>Recordings</span><span><svg class="i"><use href="#i-plug"/></svg>Sources</span><span class="on"><svg class="i"><use href="#i-gear"/></svg>Settings</span></div>
         </div></div>
-        <div class="cap"><h3>P6 · Settings <a class="qref" href="#decisions">D12</a></h3><p>Upload audio is on by default, with a switch to keep it on the phone (D1). The model choice waits for the speech-to-text benchmark, so Whisper small is a placeholder.</p></div>
+        <div class="cap"><h3>P6 · Settings <a class="qref" href="#decisions">D12</a></h3><p>Upload audio is on by default, with a switch to keep it on the phone (D1). The server card shows the person's name and email, a Connected pill and Sign out inline (SCR-83 Q10). "When to transcribe" is a plain row with no chevron until a second option exists (Q11). Whisper small is 375 MB; the model choice waits for the speech-to-text benchmark.</p></div>
+      </div>
+
+      <!-- P6 settings -->
+      <div class="ph-wrap">
+        <div class="phone"><div class="app">
+          <div class="sb"><span>10:51</span><b></b><span>5G ▮</span></div>
+          <div class="ab"><h1>Settings</h1></div>
+          <div class="body">
+            <div class="grp">Server</div>
+            <div class="set">
+              <div class="noic"><span class="k">Joel</span><span class="r"><span class="pill p-ok">Connected</span></span><span class="v">joel@example.com · <span class="lnk" style="color:var(--danger); white-space:nowrap">Sign out</span></span></div>
+            </div>
+            <div class="grp">Transcription</div>
+            <div class="set">
+              <div class="noic"><span class="k">Model</span><span class="r">Whisper small<svg class="i s"><use href="#i-chev"/></svg></span><span class="v">Not downloaded · 375 MB · multilingual</span></div>
+              <div class="noic" style="border-top:0; padding-top:0"><span class="btn btn-p" style="grid-column:1/-1; padding:10px">Download model</span></div>
+              <div class="noic"><span class="k">Language</span><span class="r">Detect<svg class="i s"><use href="#i-chev"/></svg></span></div>
+              <div class="noic"><span class="k">When to transcribe</span><span class="r">Right away</span><span class="v">Pauses below 20% battery unless charging</span></div>
+            </div>
+            <div class="grp">Upload</div>
+            <div class="set">
+              <div class="noic"><span class="k">Upload audio</span><span class="r"><span class="tog on"></span></span><span class="v">Off keeps audio on this phone; only text is sent</span></div>
+              <div class="noic"><span class="k">Use mobile data</span><span class="r"><span class="tog"></span></span><span class="v">Otherwise waits for Wi-Fi</span></div>
+              <div class="noic"><span class="k">Keep audio on phone</span><span class="r">30 days<svg class="i s"><use href="#i-chev"/></svg></span><span class="v">After it's on the server</span></div>
+            </div>
+          </div>
+          <div class="tb"><span><svg class="i"><use href="#i-list"/></svg>Recordings</span><span><svg class="i"><use href="#i-plug"/></svg>Sources</span><span class="on"><svg class="i"><use href="#i-gear"/></svg>Settings</span></div>
+        </div></div>
+        <div class="cap"><h3>P6 · Settings, model not downloaded</h3><p>The Model row before the download. The row says how big it is, and one full-width button starts the download (SCR-83 Q12). Whisper small is 375 MB.</p></div>
+      </div>
+
+      <!-- P6 settings -->
+      <div class="ph-wrap">
+        <div class="phone"><div class="app">
+          <div class="sb"><span>10:51</span><b></b><span>5G ▮</span></div>
+          <div class="ab"><h1>Settings</h1></div>
+          <div class="body">
+            <div class="grp">Server</div>
+            <div class="set">
+              <div class="noic"><span class="k">Joel</span><span class="r"><span class="pill p-ok">Connected</span></span><span class="v">joel@example.com · <span class="lnk" style="color:var(--danger); white-space:nowrap">Sign out</span></span></div>
+            </div>
+            <div class="grp">Transcription</div>
+            <div class="set">
+              <div class="noic"><span class="k">Model</span><span class="r">Whisper small<svg class="i s"><use href="#i-chev"/></svg></span><span class="v">Downloading 42% of 375 MB</span></div>
+              <div class="noic" style="border-top:0; padding-top:0; grid-template-columns:minmax(0,1fr) auto; align-items:center"><div class="bar" style="height:6px"><i style="width:42%; background:var(--info)"></i></div><span class="btn btn-g btn-sm" aria-label="Cancel download">Cancel</span></div>
+              <div class="noic"><span class="k">Language</span><span class="r">Detect<svg class="i s"><use href="#i-chev"/></svg></span></div>
+              <div class="noic"><span class="k">When to transcribe</span><span class="r">Right away</span><span class="v">Pauses below 20% battery unless charging</span></div>
+            </div>
+            <div class="grp">Upload</div>
+            <div class="set">
+              <div class="noic"><span class="k">Upload audio</span><span class="r"><span class="tog on"></span></span><span class="v">Off keeps audio on this phone; only text is sent</span></div>
+              <div class="noic"><span class="k">Use mobile data</span><span class="r"><span class="tog"></span></span><span class="v">Otherwise waits for Wi-Fi</span></div>
+              <div class="noic"><span class="k">Keep audio on phone</span><span class="r">30 days<svg class="i s"><use href="#i-chev"/></svg></span><span class="v">After it's on the server</span></div>
+            </div>
+          </div>
+          <div class="tb"><span><svg class="i"><use href="#i-list"/></svg>Recordings</span><span><svg class="i"><use href="#i-plug"/></svg>Sources</span><span class="on"><svg class="i"><use href="#i-gear"/></svg>Settings</span></div>
+        </div></div>
+        <div class="cap"><h3>P6 · Settings, model downloading</h3><p>Progress sits under the row, with a Cancel control next to it. Cancel is secondary (outlined), not signal or danger: stopping a download loses nothing, and the row goes back to "Not downloaded" (SCR-75).</p></div>
+      </div>
+
+      <!-- P6 settings -->
+      <div class="ph-wrap">
+        <div class="phone"><div class="app">
+          <div class="sb"><span>10:51</span><b></b><span>5G ▮</span></div>
+          <div class="ab"><h1>Settings</h1></div>
+          <div class="body">
+            <div class="grp">Server</div>
+            <div class="set">
+              <div class="noic"><span class="k">Joel</span><span class="r"><span class="pill p-ok">Connected</span></span><span class="v">joel@example.com · <span class="lnk" style="color:var(--danger); white-space:nowrap">Sign out</span></span></div>
+            </div>
+            <div class="grp">Transcription</div>
+            <div class="set">
+              <div class="noic"><span class="k">Model</span><span class="r">Whisper small<svg class="i s"><use href="#i-chev"/></svg></span><span class="v"><span style="color:var(--danger)">Download failed</span> · 375 MB · multilingual</span></div>
+              <div class="noic" style="border-top:0; padding-top:0"><span class="btn btn-p" style="grid-column:1/-1; padding:10px">Try again</span></div>
+              <div class="noic"><span class="k">Language</span><span class="r">Detect<svg class="i s"><use href="#i-chev"/></svg></span></div>
+              <div class="noic"><span class="k">When to transcribe</span><span class="r">Right away</span><span class="v">Pauses below 20% battery unless charging</span></div>
+            </div>
+            <div class="grp">Upload</div>
+            <div class="set">
+              <div class="noic"><span class="k">Upload audio</span><span class="r"><span class="tog on"></span></span><span class="v">Off keeps audio on this phone; only text is sent</span></div>
+              <div class="noic"><span class="k">Use mobile data</span><span class="r"><span class="tog"></span></span><span class="v">Otherwise waits for Wi-Fi</span></div>
+              <div class="noic"><span class="k">Keep audio on phone</span><span class="r">30 days<svg class="i s"><use href="#i-chev"/></svg></span><span class="v">After it's on the server</span></div>
+            </div>
+          </div>
+          <div class="tb"><span><svg class="i"><use href="#i-list"/></svg>Recordings</span><span><svg class="i"><use href="#i-plug"/></svg>Sources</span><span class="on"><svg class="i"><use href="#i-gear"/></svg>Settings</span></div>
+        </div></div>
+        <div class="cap"><h3>P6 · Settings, model download failed</h3><p>The row says "Download failed" in the danger colour, with words and not colour alone, and the button reads Try again. Nothing is half-installed.</p></div>
       </div>
     </div>
   </section>
@@ -787,7 +874,7 @@ body.dark .diag { background: #151210; border-color: #2f2925; }
               <div class="signin">
                 <img class="lock lt" src="../brand/logo/lockup-light.svg" alt="ScribeWorks"><img class="lock dk" src="../brand/logo/lockup-dark.svg" alt="ScribeWorks">
                 <p>Private transcripts of anything you record, on a server you run.</p>
-                <span class="btn btn-p"><span class="gdot" style="background:conic-gradient(#fff 0 100%); opacity:.9"></span>Continue with Google</span>
+                <span class="btn btn-p"><svg class="gmark" viewBox="0 0 48 48" width="18" height="18" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>Continue with Google</span>
                 <p style="font-size:12px">New accounts wait until an admin approves them. The first admin is set when the server is installed.</p>
               </div>
             </div></div>
@@ -800,7 +887,7 @@ body.dark .diag { background: #151210; border-color: #2f2925; }
           <div class="browser">
             <div class="bchrome"><span class="dots"><i></i><i></i><i></i></span><span class="url">scribe.example.com/recordings</span></div>
             <div class="app short">
-              <div class="wh"><div class="in"><img class="lt" src="../brand/logo/lockup-light.svg" alt="ScribeWorks"><img class="dk" src="../brand/logo/lockup-dark.svg" alt="ScribeWorks"><nav><span class="on">Recordings</span><span>Settings</span></nav><span class="who"><span class="av">J</span></span></div></div>
+              <div class="wh"><div class="in"><img class="lt" src="../brand/logo/lockup-light.svg" alt="ScribeWorks"><img class="dk" src="../brand/logo/lockup-dark.svg" alt="ScribeWorks"><nav><span class="on">Recordings</span><span>Settings</span></nav><span class="who"><span class="av">J</span>Joel</span></div></div>
               <div class="center"><div class="empty">
                 <div>
                   <h3>No recordings yet</h3>
@@ -824,7 +911,7 @@ body.dark .diag { background: #151210; border-color: #2f2925; }
           <div class="browser">
             <div class="bchrome"><span class="dots"><i></i><i></i><i></i></span><span class="url">scribe.example.com/settings</span></div>
             <div class="app short">
-              <div class="wh"><div class="in"><img class="lt" src="../brand/logo/lockup-light.svg" alt="ScribeWorks"><img class="dk" src="../brand/logo/lockup-dark.svg" alt="ScribeWorks"><nav><span>Recordings</span><span class="on">Settings</span></nav><span class="who"><span class="av">J</span></span></div></div>
+              <div class="wh"><div class="in"><img class="lt" src="../brand/logo/lockup-light.svg" alt="ScribeWorks"><img class="dk" src="../brand/logo/lockup-dark.svg" alt="ScribeWorks"><nav><span>Recordings</span><span class="on">Settings</span></nav><span class="who"><span class="av">J</span>Joel</span></div></div>
               <div class="wm"><div class="in">
                 <div class="sgrid">
                   <div class="snav"><span class="on">Phones</span><span>People <span class="pill p-wait" style="margin-left:4px">1</span></span><span>Storage</span></div>
@@ -833,21 +920,10 @@ body.dark .diag { background: #151210; border-color: #2f2925; }
                       <h3>Phones signed in</h3>
                       <p>Phones that can upload to this server. Signing a phone out stops its uploads. Anything already on the server stays.</p>
                       <div class="tbl"><table>
-                        <thead><tr><th>Phone</th><th>Sources</th><th>Last upload</th><th class="r">Recordings</th><th></th></tr></thead>
+                        <thead><tr><th>Phone</th><th>Sources</th><th>Last used</th><th class="r">Recordings</th><th></th></tr></thead>
                         <tbody>
                           <tr><td class="tt"><span class="src" style="color:var(--ink)"><svg class="i s"><use href="#i-phone"/></svg>Pixel 8</span></td><td>Plaud NOTE, Phone mic, Files</td><td>Today 08:44</td><td class="r mono">187</td><td class="r"><span class="lnk" style="color:var(--danger)">Sign out</span></td></tr>
                           <tr><td class="tt"><span class="src" style="color:var(--ink)"><svg class="i s"><use href="#i-phone"/></svg>iPhone 15</span></td><td>Phone mic, Podcasts</td><td>Sun 30 Nov</td><td class="r mono">27</td><td class="r"><span class="lnk" style="color:var(--danger)">Sign out</span></td></tr>
-                        </tbody>
-                      </table></div>
-                    </div>
-                    <div class="spanel">
-                      <h3>People</h3>
-                      <p>The first admin is <span class="mono">SCRIBEWORKS_ADMIN_EMAIL</span>, honoured only while there is no admin. Anyone else who signs in with Google waits here until an admin approves them.</p>
-                      <div class="tbl"><table>
-                        <thead><tr><th>Person</th><th>Role</th><th>Since</th><th></th></tr></thead>
-                        <tbody>
-                          <tr><td class="tt">Sam Lee</td><td><span class="pill p-wait">Waiting</span></td><td>Today 09:12</td><td class="r"><span class="btn btn-g btn-sm">Approve</span> <span class="lnk" style="color:var(--danger); margin-left:8px">Reject</span></td></tr>
-                          <tr><td class="tt">Joel</td><td><span class="pill p-dev">Admin</span></td><td>1 Dec</td><td></td></tr>
                         </tbody>
                       </table></div>
                     </div>
@@ -856,7 +932,67 @@ body.dark .diag { background: #151210; border-color: #2f2925; }
               </div></div>
             </div>
           </div>
-          <div class="cap"><h3>W5 · Settings <a class="qref" href="#decisions">D14</a></h3><p>Minimal in v1: which phones upload, and People, where an admin approves or rejects new sign-ins (D14). Storage shows disk use and audio retention.</p></div>
+          <div class="cap"><h3>W5 · Settings <a class="qref" href="#decisions">D14</a></h3><p>Settings uses tabs: Phones, People and Storage, one panel at a time (SCR-83 Q20). Phones lists who can upload. "Last used" is when the phone last talked to the server, not just its last upload. The People tab shows a badge with the number of people waiting.</p></div>
+        </div>
+
+        <!-- W5 People tab -->
+        <div class="web-wrap" style="grid-column: 1 / -1">
+          <div class="browser">
+            <div class="bchrome"><span class="dots"><i></i><i></i><i></i></span><span class="url">scribe.example.com/settings</span></div>
+            <div class="app short">
+              <div class="wh"><div class="in"><img class="lt" src="../brand/logo/lockup-light.svg" alt="ScribeWorks"><img class="dk" src="../brand/logo/lockup-dark.svg" alt="ScribeWorks"><nav><span>Recordings</span><span class="on">Settings</span></nav><span class="who"><span class="av">J</span>Joel</span></div></div>
+              <div class="wm"><div class="in">
+                <div class="sgrid">
+                  <div class="snav"><span>Phones</span><span class="on">People <span class="pill p-wait" style="margin-left:4px">1</span></span><span>Storage</span></div>
+                  <div style="display:grid; gap:12px">
+                    <div class="spanel">
+                      <h3>People</h3>
+                      <p>The first admin is <span class="mono">SCRIBEWORKS_ADMIN_EMAIL</span>, honoured only while there is no admin. Anyone else who signs in with Google waits here until an admin approves them.</p>
+                      <div class="tbl"><table>
+                        <thead><tr><th>Person</th><th>Email</th><th>Role</th><th>Since</th><th></th></tr></thead>
+                        <tbody>
+                          <tr><td class="tt">Sam Lee</td><td>sam@example.com</td><td><span class="pill p-wait">Waiting</span></td><td>Today 09:12</td><td class="r"><span class="btn btn-g btn-sm">Approve</span> <span class="lnk" style="color:var(--danger); margin-left:8px">Reject</span></td></tr>
+                          <tr><td class="tt">Joel</td><td>joel@example.com</td><td><span class="pill p-dev">Admin</span></td><td>1 Dec</td><td></td></tr>
+                        <tr><td class="tt">Ana Ruiz</td><td>ana@example.com</td><td><span class="pill p-dev">Approved</span></td><td>2 Dec</td><td></td></tr>
+                          <tr><td class="tt">Kim Park</td><td>kim@example.com</td><td><span class="pill p-dev">Rejected</span></td><td>3 Dec</td><td></td></tr>
+                        </tbody>
+                      </table></div>
+                    </div>
+                  </div>
+                </div>
+              </div></div>
+            </div>
+          </div>
+          <div class="cap"><h3>W5 · Settings, People tab <a class="qref" href="#decisions">D14</a></h3><p>Each person shows their email next to the name, and the role is a pill. Approved and Rejected people get neutral pills, and the badge on the tab counts only the people still waiting (SCR-83 Q21).</p></div>
+        </div>
+
+        <!-- W5 Storage tab -->
+        <div class="web-wrap" style="grid-column: 1 / -1">
+          <div class="browser">
+            <div class="bchrome"><span class="dots"><i></i><i></i><i></i></span><span class="url">scribe.example.com/settings</span></div>
+            <div class="app short">
+              <div class="wh"><div class="in"><img class="lt" src="../brand/logo/lockup-light.svg" alt="ScribeWorks"><img class="dk" src="../brand/logo/lockup-dark.svg" alt="ScribeWorks"><nav><span>Recordings</span><span class="on">Settings</span></nav><span class="who"><span class="av">J</span>Joel</span></div></div>
+              <div class="wm"><div class="in">
+                <div class="sgrid">
+                  <div class="snav"><span>Phones</span><span>People <span class="pill p-wait" style="margin-left:4px">1</span></span><span class="on">Storage</span></div>
+                  <div style="display:grid; gap:12px">
+                    <div class="spanel">
+                      <h3>Storage</h3>
+                      <p>Audio is kept until its recording is deleted</p>
+                      <div class="tbl"><table>
+                        <tbody>
+                          <tr><td>Audio</td><td class="r mono">3.2 GB</td></tr>
+                          <tr><td>Recordings</td><td class="r mono">214</td></tr>
+                          <tr><td>Disk</td><td class="r mono">412 GB free</td></tr>
+                        </tbody>
+                      </table></div>
+                    </div>
+                  </div>
+                </div>
+              </div></div>
+            </div>
+          </div>
+          <div class="cap"><h3>W5 · Settings, Storage tab</h3><p>Admins only. One card like Phones: the title, one sentence on how long audio is kept, and a three-row table for Audio, Recordings and Disk. There is no disk bar in v1 (SCR-83 Q21).</p></div>
         </div>
       </div>
     </div>
