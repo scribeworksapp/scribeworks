@@ -5,7 +5,7 @@ import { NotoSans_700Bold } from '@expo-google-fonts/noto-sans/700Bold';
 import { useFonts } from '@expo-google-fonts/noto-sans/useFonts';
 import { Stack, usePathname, useRouter } from 'expo-router';
 import { ShareIntentProvider, useShareIntentContext } from 'expo-share-intent';
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { Pressable, type ColorValue } from 'react-native';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
@@ -37,13 +37,18 @@ function BackButton({ color }: { color: ColorValue }) {
 
 // A file shared in from another app opens P9, whichever screen the app was on. The provider at the root holds the intent
 // (the hook alone only runs once P9 is mounted, and nothing else opens P9), and P9 reads it from the same context.
+// It opens P9 once per shared file: leaving P9 with the back button (which doesn't reset the intent) must not bounce
+// the person straight back to it.
 function ShareIntentRedirect() {
   const router = useRouter();
   const pathname = usePathname();
   const { shareIntent } = useShareIntentContext();
   const sharedUri = firstSharedFile(shareIntent)?.uri;
+  const opened = useRef<string | undefined>(undefined);
   useEffect(() => {
-    if (sharedUri && pathname !== '/shared') router.push('/shared');
+    if (!sharedUri || opened.current === sharedUri) return;
+    opened.current = sharedUri;
+    if (pathname !== '/shared') router.push('/shared');
   }, [sharedUri, pathname, router]);
   return null;
 }
