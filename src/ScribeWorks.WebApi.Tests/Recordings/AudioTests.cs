@@ -146,7 +146,7 @@ public class AudioTests : RecordingsFixture
     public async Task GetAudio_WhenBlobFileIsMissing_ShouldReturn404()
     {
         var id = await CreateAsync(Client, NewRequest("audio-missing-file"));
-        await PutAudioAsync(Client, id, [1, 2, 3]);
+        (await PutAudioAsync(Client, id, [1, 2, 3])).EnsureSuccessStatusCode();
         var blobKey = id.ToString("N");
         File.Delete(Path.Combine(BlobPath, blobKey));
 

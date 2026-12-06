@@ -25,14 +25,7 @@ internal sealed class SeekableBlobStream(Stream source, long length) : Stream
         // Read-only.
     }
 
-    public override int Read(byte[] buffer, int offset, int count)
-    {
-        ObjectDisposedException.ThrowIf(_disposed, this);
-        SyncUnderlying();
-        var read = source.Read(buffer, offset, count);
-        _position += read;
-        return read;
-    }
+    public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
 
     public override long Seek(long offset, SeekOrigin origin)
     {
@@ -57,6 +50,9 @@ internal sealed class SeekableBlobStream(Stream source, long length) : Stream
 
     public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
 
+    public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+        => ReadMemoryAsync(buffer, cancellationToken);
+
     protected override void Dispose(bool disposing)
     {
         if (disposing && !_disposed)
@@ -68,6 +64,15 @@ internal sealed class SeekableBlobStream(Stream source, long length) : Stream
         base.Dispose(disposing);
     }
 
+    private async ValueTask<int> ReadMemoryAsync(Memory<byte> buffer, CancellationToken cancellationToken)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        SyncUnderlying();
+        var read = await source.ReadAsync(buffer, cancellationToken);
+        _position += read;
+        return read;
+    }
+
     private void SyncUnderlying()
     {
         if (source.CanSeek && source.Position != _position)
@@ -75,5 +80,4 @@ internal sealed class SeekableBlobStream(Stream source, long length) : Stream
             source.Seek(_position, SeekOrigin.Begin);
         }
     }
-
 }

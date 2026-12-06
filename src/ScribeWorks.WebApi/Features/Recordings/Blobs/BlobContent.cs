@@ -5,15 +5,14 @@ public sealed record BlobContent(Stream Content, DateTimeOffset LastModified) : 
 {
     private bool _disposed;
 
-    public ValueTask DisposeAsync()
+    public async ValueTask DisposeAsync()
     {
         if (_disposed)
         {
-            return ValueTask.CompletedTask;
+            return;
         }
 
         _disposed = true;
-        Content.Dispose();
-        return ValueTask.CompletedTask;
+        await Content.DisposeAsync();
     }
 }

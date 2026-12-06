@@ -40,12 +40,14 @@ public sealed class FileBlobStore(IConfiguration configuration) : IBlobStore
     {
         cancellationToken.ThrowIfCancellationRequested();
         var path = PathFor(key);
+        FileStream? file = null;
         try
         {
-            var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete, BUFFER_SIZE, useAsync: true);
-            var lastModified = new DateTimeOffset(File.GetLastWriteTimeUtc(path), TimeSpan.Zero);
+            file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete, BUFFER_SIZE, useAsync: true);
+            var lastModified = new DateTimeOffset(File.GetLastWriteTimeUtc(file.SafeFileHandle), TimeSpan.Zero);
             var length = file.Length;
             var stream = new SeekableBlobStream(file, length);
+            file = null;
             return Task.FromResult<BlobContent?>(new BlobContent(stream, lastModified));
         }
         catch (FileNotFoundException)
@@ -55,6 +57,10 @@ public sealed class FileBlobStore(IConfiguration configuration) : IBlobStore
         catch (DirectoryNotFoundException)
         {
             return Task.FromResult<BlobContent?>(null);
+        }
+        finally
+        {
+            file?.Dispose();
         }
     }
 

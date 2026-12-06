@@ -68,11 +68,13 @@ public abstract class BlobStoreContract
         var previous = Payload(1, 2_000);
         await store.SaveAsync(Key("a"), new MemoryStream(previous), CancellationToken.None);
 
-        await Should.ThrowAsync<IOException>(async () => await store.SaveAsync(Key("a"), new FailingStream([1, 2, 3, 4, 5]), CancellationToken.None));
-        await Should.ThrowAsync<IOException>(async () => await store.SaveAsync(Key("fresh"), new FailingStream([1, 2, 3, 4, 5]), CancellationToken.None));
+        var midway = Payload(9, 50_000);
+        await Should.ThrowAsync<IOException>(async () => await store.SaveAsync(Key("a"), new FailingStream(midway), CancellationToken.None));
+        await Should.ThrowAsync<IOException>(async () => await store.SaveAsync(Key("fresh"), new FailingStream(midway), CancellationToken.None));
 
         await using var content = (await store.OpenReadAsync(Key("a"), CancellationToken.None)).ShouldNotBeNull();
         (await ReadAllAsync(content.Content)).ShouldBe(previous);
+        content.Content.Length.ShouldBe(previous.Length);
         (await store.OpenReadAsync(Key("fresh"), CancellationToken.None)).ShouldBeNull();
     }
 
@@ -119,6 +121,18 @@ public abstract class BlobStoreContract
         var content = await store.OpenReadAsync(Key("dispose"), CancellationToken.None);
 
         await content!.DisposeAsync();
+        await Should.NotThrowAsync(async () => await content.DisposeAsync());
+    }
+
+    [Test]
+    public async Task OpenRead_WhenContentStreamDisposedTwice_ShouldNotThrow()
+    {
+        var store = await CreateStoreAsync();
+        await store.SaveAsync(Key("stream-dispose"), new MemoryStream(Payload(10, 8)), CancellationToken.None);
+        var content = (await store.OpenReadAsync(Key("stream-dispose"), CancellationToken.None)).ShouldNotBeNull();
+
+        await content.Content.DisposeAsync();
+        await Should.NotThrowAsync(async () => await content.Content.DisposeAsync());
         await Should.NotThrowAsync(async () => await content.DisposeAsync());
     }
 
