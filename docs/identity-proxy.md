@@ -120,7 +120,7 @@ Admins open Settings › Sign-in to see how the server is set up. The page shows
 - The proxy settings, read-only, each with the variable that sets it. Change them in the environment and restart.
 - How new people are treated (approved on first visit, or waiting).
 - The pass-through paths above.
-- **Check headers**, a diagnostic for "what did this request carry?". It shows the address the request came from and whether it counts as a trusted proxy, then each check in order: peer (header mode only), header, signature, issuer and audience, expiry, email and name. The first
+- **Check headers**, a diagnostic for "what did this request carry?". It shows the address the request came from and whether it counts as a trusted proxy, then each check in order using the labels on the page: Came from (header mode only), Token header or Email header, Signature, Issuer and audience, Expiry, Email, and Name or Name header. The first
   failed check comes with a plain sentence about what to fix, such as "Token expired 3 min ago" or "Audience is grafana, expected scribeworks-prod". It also says whether this page loaded because of your proxy sign-in or only because of an existing session cookie, which
   tells you whether the proxy is really reaching ScribeWorks. It never shows a token, a signature or a header other than the email and name.
 
