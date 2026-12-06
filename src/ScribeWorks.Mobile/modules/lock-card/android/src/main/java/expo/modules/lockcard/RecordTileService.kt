@@ -15,7 +15,7 @@ class RecordTileService : TileService() {
   private val tick = object : Runnable {
     override fun run() {
       render()
-      if (recordingPhase() != null) handler.postDelayed(this, 1000)
+      if (recordingPhase() == Phase.RECORDING) handler.postDelayed(this, 1000)
     }
   }
 
@@ -57,7 +57,7 @@ class RecordTileService : TileService() {
         LockStart.stopFromLockScreen(this)
         render()
       }
-      TileAction.UNLOCK_ONLY -> unlockAndRun {}
+      TileAction.UNLOCK_ONLY -> unlockAndRun { render() }
       TileAction.UNLOCK_THEN_OPEN_SETUP -> unlockAndRun { launch(setupIntent()) }
       TileAction.UNLOCK_THEN_START -> unlockAndRun { launch(startIntent()) }
       TileAction.START -> launch(startIntent())
