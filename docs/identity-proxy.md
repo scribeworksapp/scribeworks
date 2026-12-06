@@ -249,6 +249,6 @@ Because the JWKS address is the same host, the ScribeWorks server must be able t
 
 1. Open ScribeWorks through the proxy in a private window. You should land signed in, with "Signed in through <name>" in the header.
 2. Open Settings › Sign-in as an admin and press Check headers. Every row should read passed.
-3. From a machine that is not the proxy, call the server directly with a made-up identity header or token. It should answer 401, or the connection should fail (see [Block direct access](#block-direct-access)).
+3. From a machine that is not the proxy, call a protected endpoint such as `/api/recordings` directly with a made-up identity header or token. It should answer 401 (anonymous endpoints such as `/api/me` and `/api/auth/options` answer 200 as signed out), or the connection should fail (see [Block direct access](#block-direct-access)).
 4. Send the email header to a pass-through path, such as `/health`, through the proxy. The proxy must have removed it.
 5. Sign in on the phone, then record and upload.
