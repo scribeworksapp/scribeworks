@@ -27,22 +27,26 @@ class SyncWindowWorker(context: Context, params: WorkerParameters) : CoroutineWo
     // (constraint lost, quota, app update) the coroutine is cancelled, runInterruptible interrupts the waiting thread,
     // and WindowRun closes the window with `limit` before the cancellation propagates.
     runInterruptible(Dispatchers.IO) {
-      WindowRun().run(LIMIT_MS) { finish -> UiThreadUtil.runOnUiThread { startTask(finish) } }
+      WindowRun().run(LIMIT_MS) { finish, fail ->
+        // A failed start is on the UI thread: postGuarded sends it to `fail` (close as `limit`) instead of crashing the app.
+        postGuarded(UiThreadUtil::runOnUiThread, fail) { startTask(finish, fail) }
+      }
     }
     return Result.success()
   }
 
-  private fun startTask(finish: () -> Unit) {
+  private fun startTask(finish: () -> Unit, fail: (Throwable) -> Unit) {
     val host = (applicationContext as ReactApplication).reactHost ?: error("ReactHost is not initialized")
     val current = host.currentReactContext
     if (current != null) {
-      invoke(current, finish)
+      invoke(current, finish, fail)
     } else {
       host.addReactInstanceEventListener(
         object : ReactInstanceEventListener {
           override fun onReactContextInitialized(context: ReactContext) {
             host.removeReactInstanceEventListener(this)
-            invoke(context, finish)
+            // Runs on whatever thread React uses to announce the context, not the one that called startTask.
+            postGuarded(UiThreadUtil::runOnUiThread, fail) { invoke(context, finish, fail) }
           }
         },
       )
@@ -50,22 +54,25 @@ class SyncWindowWorker(context: Context, params: WorkerParameters) : CoroutineWo
     }
   }
 
-  private fun invoke(context: ReactContext, finish: () -> Unit) {
+  // On the UI thread.
+  private fun invoke(context: ReactContext, finish: () -> Unit, fail: (Throwable) -> Unit) {
     val taskContext = HeadlessJsTaskContext.getInstance(context)
     var taskId = -1
-    taskContext.addTaskEventListener(
-      object : HeadlessJsTaskEventListener {
-        override fun onHeadlessJsTaskStart(taskId: Int) {}
+    val listener = object : HeadlessJsTaskEventListener {
+      override fun onHeadlessJsTaskStart(taskId: Int) {}
 
-        override fun onHeadlessJsTaskFinish(finished: Int) {
-          if (finished != taskId) return
-          taskContext.removeTaskEventListener(this)
-          finish()
-        }
-      },
-    )
-    UiThreadUtil.runOnUiThread {
+      override fun onHeadlessJsTaskFinish(finished: Int) {
+        if (finished != taskId) return
+        taskContext.removeTaskEventListener(this)
+        finish()
+      }
+    }
+    taskContext.addTaskEventListener(listener)
+    try {
       taskId = taskContext.startTask(HeadlessJsTaskConfig(TASK_NAME, Arguments.createMap(), TASK_TIMEOUT_MS, true))
+    } catch (e: Throwable) {
+      taskContext.removeTaskEventListener(listener)
+      fail(e)
     }
   }
 

@@ -5,10 +5,10 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class WorkerWindowsTest {
-  private class Call(val name: String, val replace: Boolean, val spec: WindowConstraintSpec)
+  private class Call(val name: String, val spec: WindowConstraintSpec)
 
   private fun schedule(reason: String, delayMs: Long, calls: MutableList<Call>) =
-    WorkerWindows.schedule({ name, replace, spec -> calls += Call(name, replace, spec) }, reason, delayMs)
+    WorkerWindows.schedule({ name, spec -> calls += Call(name, spec) }, reason, delayMs)
 
   @Test
   fun WorkerWindows_ConstraintPerReason() {
@@ -37,6 +37,5 @@ class WorkerWindowsTest {
     schedule("wifi", 0, calls)
     schedule("later", 1000, calls)
     assertEquals(listOf("locked-sync-window", "locked-sync-window"), calls.map { it.name })
-    assertTrue("a new schedule replaces the waiting one", calls.all { it.replace })
   }
 }

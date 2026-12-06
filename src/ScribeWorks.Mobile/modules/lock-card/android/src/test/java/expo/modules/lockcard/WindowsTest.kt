@@ -27,7 +27,7 @@ class WindowsTest {
     SyncEvents.reset()
   }
 
-  @Test
+  @Test(timeout = 10_000)
   fun Windows_OneOpenAtATime() {
     assertTrue(Windows.openService())
     assertFalse("a second service window is refused", Windows.openService())
@@ -39,7 +39,7 @@ class WindowsTest {
     assertEquals(listOf("open", "closed", "open"), seen.map { it["state"] })
   }
 
-  @Test
+  @Test(timeout = 10_000)
   fun Windows_ReleaseFreesWorkerLatch() {
     val latch = Windows.openWorker()!!
     val returned = AtomicBoolean(false)
@@ -56,7 +56,7 @@ class WindowsTest {
     assertTrue(latch.await(1, TimeUnit.SECONDS))
   }
 
-  @Test
+  @Test(timeout = 10_000)
   fun `release with no window open sends nothing and a duplicate release closes once`() {
     assertNull(Windows.release("done"))
     assertTrue(seen.isEmpty())
@@ -65,6 +65,35 @@ class WindowsTest {
     assertNull(Windows.release("done"))
     assertEquals(listOf("open", "closed"), seen.map { it["state"] })
     assertEquals("done", seen.last()["reason"])
+    assertFalse(Windows.isOpen)
+  }
+
+  @Test(timeout = 10_000)
+  fun Windows_StaleWorkerReleaseLeavesAServiceWindowOpen() {
+    val old = Windows.openWorker()!!
+    Windows.release("limit")
+    assertTrue(Windows.openService())
+    assertNull("a stale latch closes nothing", Windows.releaseWorker(old, "limit"))
+    assertEquals(Windows.Kind.SERVICE, Windows.openKind)
+    assertEquals(listOf("open", "closed", "open"), seen.map { it["state"] })
+  }
+
+  @Test(timeout = 10_000)
+  fun Windows_ReleaseWorkerWithTheCurrentLatchCloses() {
+    val mine = Windows.openWorker()!!
+    assertEquals(Windows.Kind.WORKER, Windows.releaseWorker(mine, "limit"))
+    assertFalse(Windows.isOpen)
+    assertEquals("limit", seen.last()["reason"])
+    assertNull("a second release of the same latch is a no-op", Windows.releaseWorker(mine, "limit"))
+    assertEquals(2, seen.size)
+  }
+
+  @Test(timeout = 10_000)
+  fun Windows_ReleaseIfClosesOnlyThatKind() {
+    assertTrue(Windows.openService())
+    assertNull(Windows.releaseIf(Windows.Kind.WORKER, "done"))
+    assertEquals(Windows.Kind.SERVICE, Windows.openKind)
+    assertEquals(Windows.Kind.SERVICE, Windows.releaseIf(Windows.Kind.SERVICE, "done"))
     assertFalse(Windows.isOpen)
   }
 }

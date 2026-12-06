@@ -36,6 +36,9 @@ export interface LockedSyncHandle {
 
 const UPDATE_EVERY_MS = 1000;
 const SYNCED_LINGER_MS = 60_000;
+// Android: a window that closed at its limit (a 9 minute worker) or expired, with work left, schedules the next one soon.
+// Nothing else does: the presenter only schedules for waiting rows. Short, so a long transcription carries on across windows.
+const LIMIT_RESCHEDULE_MS = 60_000;
 
 const handles = new WeakMap<object, LockedSyncHandle>();
 const openChecks = new WeakMap<object, () => boolean>();
@@ -299,6 +302,13 @@ export function startLockedSync(services: Services, env: HostEnv): LockedSyncHan
       lockedSync.writeWidget(result.widget);
       if (result.phase !== 'done' && result.card) lockedSync.end(result.card, 0);
       if (result.schedule) lockedSync.schedule(result.schedule.reason, result.schedule.delayMs);
+      else if (
+        env.platform === 'android' &&
+        (reason === 'limit' || reason === 'expired') &&
+        result.phase === 'working'
+      ) {
+        lockedSync.schedule('later', LIMIT_RESCHEDULE_MS);
+      }
     });
   };
 

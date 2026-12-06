@@ -144,7 +144,10 @@ class ServiceWindowController(
     if (kind == StartKind.UNKNOWN) return Admission.Refuse("unknown start")
     if (Windows.isOpen) {
       if (kind == StartKind.BEGIN) slot.fail(IllegalStateException("Another background window is open"))
-      return Admission.Refuse("another window is open", keep = lastCard)
+      // Before JS's first update() there is no known card, but startForeground replaces whatever is on screen anyway. A
+      // worker window (the only other kind) keeps a swipeable "Saving…" that JS's first update() then replaces, rather
+      // than a card that vanishes under it.
+      return Admission.Refuse("another window is open", keep = lastCard ?: CardView.SAVING.takeIf { Windows.openKind == Windows.Kind.WORKER })
     }
     when (kind) {
       StartKind.BEGIN -> {
@@ -205,7 +208,7 @@ class ServiceWindowController(
     } else {
       leave(card, lingerMs)
       // A worker window waits on a latch: this frees it. With nothing open this is a no-op and sends nothing.
-      if (Windows.openKind == Windows.Kind.WORKER) Windows.release("done")
+      Windows.releaseIf(Windows.Kind.WORKER, "done")
     }
   }
 

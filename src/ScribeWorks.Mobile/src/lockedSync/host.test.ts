@@ -381,6 +381,63 @@ describe('locked-sync host', () => {
     expect(t.order.indexOf('stop')).toBeLessThan(t.order.indexOf('end'));
   });
 
+  it.each(['limit', 'expired'] as const)(
+    'Host_Android_%sCloseWithWorkLeftSchedulesLater',
+    async (reason) => {
+      const t = setup();
+      await t.add('a', 'transcribing');
+      t.handle();
+      t.pipeline.holdDrains(true);
+      await t.lockedSync.begin(card('x'));
+      await flush();
+      t.order.length = 0;
+      t.lockedSync.emit('window', { state: 'closed', kind: 'worker', reason });
+      await flush();
+      expect(t.calls('schedule')).toEqual([
+        { method: 'schedule', reason: 'later', delayMs: 60_000 },
+      ]);
+      expect(t.order.indexOf('stop')).toBeLessThan(t.order.indexOf('schedule'));
+    },
+  );
+
+  it('Host_Android_LimitCloseKeepsThePresentersOwnSchedule', async () => {
+    const t = setup();
+    await t.add('a', 'waiting_network');
+    t.handle();
+    await t.lockedSync.begin(card('x'));
+    await flush();
+    t.lockedSync.emit('window', { state: 'closed', kind: 'worker', reason: 'limit' });
+    await flush();
+    expect(t.calls('schedule')).toEqual([{ method: 'schedule', reason: 'wifi', delayMs: 1000 }]);
+  });
+
+  it.each(['done', 'budget', 'stopped'] as const)(
+    'Host_Android_%sCloseWithWorkLeftSchedulesNothingExtra',
+    async (reason) => {
+      const t = setup();
+      await t.add('a', 'transcribing');
+      t.handle();
+      t.pipeline.holdDrains(true);
+      await t.lockedSync.begin(card('x'));
+      await flush();
+      t.lockedSync.emit('window', { state: 'closed', kind: 'service', reason });
+      await flush();
+      expect(t.calls('schedule')).toEqual([]);
+    },
+  );
+
+  it('Host_IosLimitCloseSchedulesNothing', async () => {
+    const t = setup({ platform: 'ios' });
+    await t.add('a', 'transcribing');
+    t.handle();
+    t.pipeline.holdDrains(true);
+    await t.lockedSync.begin(card('x'));
+    await flush();
+    t.lockedSync.emit('window', { state: 'closed', kind: 'continued', reason: 'limit' });
+    await flush();
+    expect(t.calls('schedule')).toEqual([]);
+  });
+
   it('Host_UseMobileDataAllowsWaitingIds', async () => {
     const t = setup();
     const waiting = await t.add('a', 'waiting_network');

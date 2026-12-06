@@ -52,6 +52,20 @@ object Windows {
     closing
   }
 
+  /**
+   * Closes the window only if it is still the worker window whose latch is [mine]. The check and the close happen under
+   * one lock, so a worker that times out late cannot close a service window that opened after its own window closed.
+   * Null (and nothing sent) when [mine] is not the current latch.
+   */
+  fun releaseWorker(mine: CountDownLatch, reason: String): Kind? = synchronized(lock) {
+    if (latch !== mine) null else release(reason)
+  }
+
+  /** Closes the open window only if it is of [kind], atomically. JS `end` uses it so it never closes a window of another kind. */
+  fun releaseIf(kind: Kind, reason: String): Kind? = synchronized(lock) {
+    if (open != kind) null else release(reason)
+  }
+
   /** Forgets any open window without events. For tests, which share the process-wide object. */
   internal fun reset() {
     synchronized(lock) {
