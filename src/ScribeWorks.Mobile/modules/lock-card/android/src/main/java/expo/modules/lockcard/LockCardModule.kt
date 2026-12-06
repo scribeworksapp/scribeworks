@@ -1,10 +1,15 @@
 package expo.modules.lockcard
 
 import android.content.Context
+import android.app.StatusBarManager
+import android.content.ComponentName
 import android.content.Intent
+import android.graphics.drawable.Icon
+import android.os.Build
 import androidx.core.app.NotificationManagerCompat
 import expo.modules.kotlin.exception.CodedException
 import expo.modules.kotlin.modules.Module
+import expo.modules.kotlin.Promise
 import expo.modules.kotlin.modules.ModuleDefinition
 
 private const val START_TIMEOUT_MS = 5_000L
@@ -74,5 +79,45 @@ class LockCardModule : Module() {
     AsyncFunction("ackStop") { id: String -> PendingStops.ack(context, id) }
 
     AsyncFunction("cardsEnabled") { NotificationManagerCompat.from(context).areNotificationsEnabled() }
+
+    AsyncFunction("setLockStartEnabled") { enabled: Boolean ->
+      LockStartPrefs.setEnabled(context, enabled)
+      LockStart.refreshTile(context)
+    }
+
+    AsyncFunction("lockStartStatus") {
+      mapOf(
+        "enabled" to LockStartPrefs.enabled(context),
+        "supported" to true,
+        "tileAdded" to LockStartPrefs.tileAdded(context),
+      )
+    }
+
+    AsyncFunction("requestAddTile") { promise: Promise ->
+      if (Build.VERSION.SDK_INT < 33) {
+        promise.resolve("unsupported")
+        return@AsyncFunction
+      }
+      val activity = appContext.currentActivity
+      if (activity == null) {
+        promise.reject(CodedException("ERR_NO_ACTIVITY", "No foreground activity to ask from", null))
+        return@AsyncFunction
+      }
+      val manager = activity.getSystemService(StatusBarManager::class.java)
+      manager.requestAddTileService(
+        ComponentName(context, RecordTileService::class.java),
+        "Record",
+        Icon.createWithResource(context, R.drawable.ic_record_tile),
+        context.mainExecutor,
+      ) { code ->
+        val result = when (code) {
+          StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ADDED -> "added"
+          StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ALREADY_ADDED -> "alreadyAdded"
+          else -> "notAdded"
+        }
+        if (result != "notAdded") LockStartPrefs.setTileAdded(context, true)
+        promise.resolve(result)
+      }
+    }
   }
 }
