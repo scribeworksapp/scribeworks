@@ -2,7 +2,9 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Time.Testing;
+using ScribeWorks.WebApi.Features.Cleanup.Engine;
 using ScribeWorks.WebApi.Infrastructure.Identity;
 using ScribeWorks.WebApi.Tests.Auth;
 using ScribeWorks.WebApi.Tests.Probes;
@@ -27,7 +29,8 @@ public static class TestAppFactory
         FakeTimeProvider clock,
         Dictionary<string, string?>? extraConfig = null,
         Dictionary<string, HttpMessageHandler>? namedHandlers = null,
-        Action<IServiceCollection>? configureServices = null)
+        Action<IServiceCollection>? configureServices = null,
+        bool withRealCleanupEngine = false)
         => new WebApplicationFactory<ApiMarker>().WithWebHostBuilder(builder =>
         {
             builder.ConfigureAppConfiguration((_, config) =>
@@ -53,6 +56,15 @@ public static class TestAppFactory
                 builder.ConfigureServices(services => services
                     .AddHttpClient(name)
                     .ConfigurePrimaryHttpMessageHandler(() => handler));
+            }
+            // Every host runs the pass-through engine unless a fixture opts in, so scripted-model tests never see clean-up calls.
+            if (!withRealCleanupEngine)
+            {
+                builder.ConfigureServices(services =>
+                {
+                    services.RemoveAll<ICleanupEngine>();
+                    services.AddSingleton<ICleanupEngine, Cleanup.PassThroughCleanupEngine>();
+                });
             }
             if (configureServices != null)
             {
