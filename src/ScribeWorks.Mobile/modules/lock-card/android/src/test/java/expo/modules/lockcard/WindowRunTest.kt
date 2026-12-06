@@ -86,13 +86,15 @@ class WindowRunTest {
 
   @Test
   fun SyncWindowWorker_CancelClosesAsLimit() {
-    val run = WindowRun()
-    val (thread, result) = inThread { run.run(60_000) { } }
+    val thrown = AtomicReference<Throwable>()
+    val thread = Thread { thrown.set(runCatching { WindowRun().run(60_000) { } }.exceptionOrNull()) }
+    thread.start()
     waitForOpen()
-    run.cancel() // onStopped
+    thread.interrupt() // what runInterruptible does when WorkManager cancels the worker
     thread.join(5_000)
     assertFalse(thread.isAlive)
-    assertEquals(WindowRunOutcome.CLOSED, result.get())
+    assertTrue(thrown.get() is InterruptedException)
+    assertFalse(Windows.isOpen)
     assertEquals("limit", events().last()["reason"])
     assertEquals("one closed event", 2, events().size)
   }
@@ -106,13 +108,11 @@ class WindowRunTest {
   }
 
   @Test
-  fun SyncWindowWorker_LateFinishAndCancelDoNotCloseANewerWindow() {
+  fun SyncWindowWorker_LateFinishDoesNotCloseANewerWindow() {
     var lateFinish: () -> Unit = {}
-    val run = WindowRun()
-    run.run(20) { finish -> lateFinish = finish } // closes at the limit
+    WindowRun().run(20) { finish -> lateFinish = finish } // closes at the limit
     assertTrue(Windows.openService())
     lateFinish()
-    run.cancel()
     assertEquals("the service window is untouched", Windows.Kind.SERVICE, Windows.openKind)
     assertEquals(listOf("open", "closed", "open"), events().map { it["state"] })
   }

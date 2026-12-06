@@ -12,7 +12,7 @@ import com.facebook.react.jstasks.HeadlessJsTaskConfig
 import com.facebook.react.jstasks.HeadlessJsTaskContext
 import com.facebook.react.jstasks.HeadlessJsTaskEventListener
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
+import kotlinx.coroutines.runInterruptible
 
 /**
  * A worker window (D14). WorkManager runs [doWork] on a background thread when the schedule's constraint holds. It opens
@@ -22,17 +22,14 @@ import kotlinx.coroutines.withContext
  * It never starts a foreground service. The next window is JS's own `schedule` call.
  */
 class SyncWindowWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
-  private val run = WindowRun()
-
   override suspend fun doWork(): Result {
-    // The blocking wait is off the main thread; the task itself is started on it.
-    withContext(Dispatchers.IO) { run.run(LIMIT_MS) { finish -> UiThreadUtil.runOnUiThread { startTask(finish) } } }
+    // The blocking wait is off the main thread; the task itself is started on it. When WorkManager stops the worker
+    // (constraint lost, quota, app update) the coroutine is cancelled, runInterruptible interrupts the waiting thread,
+    // and WindowRun closes the window with `limit` before the cancellation propagates.
+    runInterruptible(Dispatchers.IO) {
+      WindowRun().run(LIMIT_MS) { finish -> UiThreadUtil.runOnUiThread { startTask(finish) } }
+    }
     return Result.success()
-  }
-
-  // WorkManager stopped us (constraint lost, quota, app update). Closes the window and frees the waiting thread.
-  override fun onStopped() {
-    run.cancel()
   }
 
   private fun startTask(finish: () -> Unit) {

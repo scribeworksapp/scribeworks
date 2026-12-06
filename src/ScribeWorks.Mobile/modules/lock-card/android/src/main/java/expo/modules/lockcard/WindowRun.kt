@@ -25,7 +25,7 @@ enum class WindowRunOutcome { ALREADY_OPEN, CLOSED }
 /**
  * One worker window, from open to close. The worker thread calls [run]; it blocks on the latch that [Windows] hands out.
  * The latch is counted down by whoever closes the window: JS `end` (through [Windows.release]), the headless task
- * finishing (`finish`, passed to `start`), the timeout, or [cancel] when WorkManager stops the worker. Every close this
+ * finishing (`finish`, passed to `start`), the timeout, or an interrupt of the waiting thread (WorkManager stopped the worker). Every close this
  * class causes is a [Windows.release], so JS sees exactly one `closed` event whatever wins.
  *
  * Nothing here is Android: `start` is the only link to React Native.
@@ -35,7 +35,6 @@ class WindowRun(
   private val release: (String) -> Unit = { Windows.release(it) },
 ) {
   private val lock = Any()
-  private var latch: CountDownLatch? = null
 
   /**
    * Opens a worker window and holds it. Returns [WindowRunOutcome.ALREADY_OPEN] at once when any window is open (nothing
@@ -44,24 +43,14 @@ class WindowRun(
    */
   fun run(timeoutMs: Long, start: (finish: () -> Unit) -> Unit): WindowRunOutcome {
     val mine = open() ?: return WindowRunOutcome.ALREADY_OPEN
-    synchronized(lock) { latch = mine }
     try {
       start { closeIfMine(mine, "done") }
       if (!mine.await(timeoutMs, TimeUnit.MILLISECONDS)) closeIfMine(mine, "limit")
-    } catch (e: InterruptedException) {
-      closeIfMine(mine, "limit")
-      throw e
     } catch (e: Throwable) {
       closeIfMine(mine, "limit")
       throw e
     }
     return WindowRunOutcome.CLOSED
-  }
-
-  /** WorkManager stopped the worker. Closes the window with `limit` if it is still this run's; frees the waiting thread. */
-  fun cancel() {
-    val mine = synchronized(lock) { latch } ?: return
-    closeIfMine(mine, "limit")
   }
 
   // A late `finish` or `cancel` after the window closed must not close a newer window (a service one, say): once this
