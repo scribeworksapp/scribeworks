@@ -36,28 +36,47 @@ private func postLockStart(_ action: String) -> String {
   return reply[LockStartShared.outcomeKey] as? String ?? LockStartReply.startFailed.rawValue
 }
 
-private struct NotBuiltYet: LocalizedError {
-  var errorDescription: String? { "Not built yet" }
+// Handshake rules, as the code below and the recorder implement them:
+// - Exactly one outcome per post. An empty reply means "startFailed".
+// - No timeout: the post is synchronous and the observer answers on the same thread before it returns, so there
+//   is no late reply to drop. A reply can't arrive twice, because the dictionary is read once, after the post.
+// - The foreground continuation posts again and so re-runs every check; it doesn't reuse the first answer.
+// - Two posts in a row: the recorder's lock serialises them. The second gets "alreadyRecording" (start), or
+//   "stopped" / "started" (toggle), whichever the recorder's phase then says.
+
+/// The reply for a post: the dialog text, or nil when the person must unlock and the intent posts again.
+private func dialogText(for outcome: String) -> String? {
+  let reply = LockStartReply(rawValue: outcome) ?? .startFailed
+  return reply.asksForUnlock ? nil : lockStartReplyText[reply]
 }
 
-/// Siri, App Shortcuts and the Action button. Will post "start".
+/// Siri, App Shortcuts and the Action button. Posts "start".
 @available(iOS 18.0, *)
 struct StartRecordingIntent: AudioRecordingIntent, LiveActivityIntent {
   static var title: LocalizedStringResource = "Start recording"
-  func perform() async throws -> some IntentResult {
-    // TODO: map every outcome to a dialog; "needsUnlock" and "startFailed" ask for an unlock.
-    guard postLockStart("start") == LockStartReply.started.rawValue else { throw NotBuiltYet() }
-    return .result()
+  func perform() async throws -> some IntentResult & ProvidesDialog {
+    if let text = dialogText(for: postLockStart("start")) {
+      return .result(dialog: IntentDialog(stringLiteral: text))
+    }
+    throw needsToContinueInForegroundError(IntentDialog(stringLiteral: lockStartUnlockPrompt)) {
+      // The person unlocked. A continuation can't return a dialog, so a second failure is only logged by the
+      // recorder (category LockStart); the Live Activity not appearing is what the person sees.
+      _ = postLockStart("start")
+    }
   }
 }
 
-/// The control. Will post "toggle": stops while recording or paused (D1), starts otherwise.
+/// The control. Posts "toggle": stops while recording or paused (D1), starts otherwise.
 @available(iOS 18.0, *)
 struct RecordControlIntent: AudioRecordingIntent, LiveActivityIntent {
   static var title: LocalizedStringResource = "Record or stop"
-  func perform() async throws -> some IntentResult {
-    // TODO: map every outcome to a dialog, like StartRecordingIntent.
-    guard postLockStart("toggle") == LockStartReply.started.rawValue else { throw NotBuiltYet() }
-    return .result()
+  func perform() async throws -> some IntentResult & ProvidesDialog {
+    if let text = dialogText(for: postLockStart("toggle")) {
+      return .result(dialog: IntentDialog(stringLiteral: text))
+    }
+    throw needsToContinueInForegroundError(IntentDialog(stringLiteral: lockStartUnlockPrompt)) {
+      // As in StartRecordingIntent: posts again with the checks run fresh.
+      _ = postLockStart("toggle")
+    }
   }
 }

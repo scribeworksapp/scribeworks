@@ -1,5 +1,6 @@
 import AVFoundation
 import ExpoModulesCore
+import os.log
 
 final class RecorderException: GenericException<String> {
   override var code: String { "ERR_LOCK_CARD_RECORDER" }
@@ -237,8 +238,35 @@ final class LockCardRecorder: NSObject {
   /// - A second post while one is being handled is serialised by the recorder's lock.
   @objc private func handleLockStart(_ notification: Notification) {
     guard let reply = notification.userInfo?["reply"] as? NSMutableDictionary else { return }
-    // TODO: start or toggle the recorder and answer with the real outcome; until then every post fails.
-    reply.setObject(LockStartOutcome.startFailed.rawValue, forKey: "outcome" as NSString)
+    let action = notification.userInfo?["action"] as? String
+    let outcome = runLockStart(toggle: action == "toggle")
+    reply.setObject(outcome.rawValue, forKey: "outcome" as NSString)
+  }
+
+  /// One outcome per post. `toggle` stops a running or paused recording; otherwise this starts one after the checks.
+  private func runLockStart(toggle: Bool) -> LockStartOutcome {
+    if toggle, status()["phase"] as? String != "idle" {
+      do {
+        _ = try stop()
+        LockStartHaptics.stopped()
+        return .stopped
+      } catch {
+        // The phase changed between the check and the stop (the card's Stop won the lock): nothing left to stop.
+        os_log("lock start: stop failed: %{public}@", log: lockStartLog, type: .error, String(describing: error))
+        return .stopped
+      }
+    }
+    if let refusal = LockStartChecks.firstRefusal() { return refusal }
+    do {
+      _ = try start(from: .lockScreen)
+      LockStartHaptics.started()
+      return .started
+    } catch {
+      os_log("lock start: start failed: %{public}@", log: lockStartLog, type: .error, String(describing: error))
+      // A second post that lost the race to the first finds a recording: answer as the rules say.
+      if status()["phase"] as? String != "idle" { return toggle ? .started : .alreadyRecording }
+      return .startFailed
+    }
   }
 
   /// A call or Siri takes the microphone: pause and show Paused. The person resumes (D14), so `.ended` does nothing.
