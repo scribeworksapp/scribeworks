@@ -35,6 +35,7 @@ export const migrations: readonly string[] = [
      text TEXT NOT NULL,
      PRIMARY KEY (recording_id, seq)
    );`,
+  `ALTER TABLE recordings ADD COLUMN upload_audio_once INTEGER NOT NULL DEFAULT 0;`,
 ];
 
 export async function migrate(db: SqlDb): Promise<void> {

@@ -5,7 +5,17 @@ import type { TranscriptFormat } from '../../api/recordingsTypes';
 
 const formats: TranscriptFormat[] = ['txt', 'md', 'srt', 'vtt'];
 
-export function DownloadMenu({ id, hasAudio }: { id: string; hasAudio: boolean }) {
+const speakerNote = 'with speaker names';
+
+export function DownloadMenu({
+  id,
+  hasAudio,
+  withSpeakerNames,
+}: {
+  id: string;
+  hasAudio: boolean;
+  withSpeakerNames: boolean;
+}) {
   const [open, setOpen] = useState(false);
   const item = 'block rounded-md px-3 py-1.5 text-sm text-ink hover:bg-signal-soft';
   return (
@@ -38,6 +48,7 @@ export function DownloadMenu({ id, hasAudio }: { id: string; hasAudio: boolean }
               Transcript .{format}
             </a>
           ))}
+          {withSpeakerNames && <p className="px-3 py-1 text-meta text-ink-muted">{speakerNote}</p>}
         </div>
       )}
     </div>
@@ -45,7 +56,15 @@ export function DownloadMenu({ id, hasAudio }: { id: string; hasAudio: boolean }
 }
 
 // The mock-up's DOWNLOAD card: the same links as the menu, laid out as rows.
-export function DownloadCard({ id, hasAudio }: { id: string; hasAudio: boolean }) {
+export function DownloadCard({
+  id,
+  hasAudio,
+  withSpeakerNames,
+}: {
+  id: string;
+  hasAudio: boolean;
+  withSpeakerNames: boolean;
+}) {
   const link = 'font-semibold text-signal-text';
   return (
     <section aria-label="Download" className="panel p-4">
@@ -69,6 +88,12 @@ export function DownloadCard({ id, hasAudio }: { id: string; hasAudio: boolean }
             </a>
           ))}
         </dd>
+        {withSpeakerNames && (
+          <>
+            <dt />
+            <dd className="text-ink-muted">{speakerNote}</dd>
+          </>
+        )}
       </dl>
     </section>
   );

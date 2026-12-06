@@ -1,0 +1,129 @@
+import { describe, expect, it } from 'vitest';
+import { createFakeSessionStore } from '../core/session/fakeSessionStore';
+import { ApiFailure } from '../core/upload/RecordingsApi';
+import { golden, shapeDiff } from '../upload/goldenShape';
+import type { HttpPorts } from '../upload/httpRecordingsApi';
+import { createHttpSpeakersApi } from './httpSpeakersApi';
+
+const session = createFakeSessionStore({
+  serverUrl: 'https://scribe.example.com/',
+  secret: 'swd_secret',
+  deviceId: 'd1',
+  me: golden('identity/me.json') as never,
+});
+
+interface Call {
+  url: string;
+  init?: RequestInit;
+}
+
+function apiWith(answer: () => { status: number; body?: unknown } | Error) {
+  const calls: Call[] = [];
+  const ports: HttpPorts = {
+    fetch: async (url, init) => {
+      calls.push({ url: String(url), init });
+      const a = answer();
+      if (a instanceof Error) throw a;
+      return new Response(a.body === undefined ? '' : JSON.stringify(a.body), { status: a.status });
+    },
+    uploadFile: async () => ({ status: 200, body: '' }),
+  };
+  return { api: createHttpSpeakersApi(session, ports), calls };
+}
+
+const page = golden('speakers/recording-page-speakers.json') as {
+  speakers: unknown;
+  segments: unknown;
+  audioUrl: string;
+};
+
+const kindOf = (promise: Promise<unknown>) =>
+  promise.then(
+    () => null,
+    (e: unknown) => (e instanceof ApiFailure ? `${e.kind}:${e.status}` : 'other'),
+  );
+
+describe('httpSpeakersApi', () => {
+  it('get reads the recording and returns the K6 shape', async () => {
+    const { api, calls } = apiWith(() => ({ status: 200, body: page }));
+
+    const result = await api.get('r 1');
+
+    expect(calls[0].url).toBe('https://scribe.example.com/api/recordings/r%201');
+    expect((calls[0].init?.headers as Record<string, string>).Authorization).toBe(
+      'Bearer swd_secret',
+    );
+    expect(shapeDiff(result.speakers, page.speakers, '$.speakers')).toEqual([]);
+    expect(shapeDiff(result.segments, page.segments, '$.segments')).toEqual([]);
+    expect(result.audioUrl).toBe(`https://scribe.example.com${page.audioUrl}`);
+    expect(Object.keys(result).sort()).toEqual(['audioUrl', 'segments', 'speakers']);
+  });
+
+  it('get gives a null audioUrl when the server has no audio', async () => {
+    const { api } = apiWith(() => ({ status: 200, body: { ...page, audioUrl: null } }));
+
+    expect((await api.get('r1')).audioUrl).toBeNull();
+  });
+
+  it('name sends the golden name-request and returns the view after', async () => {
+    const { api, calls } = apiWith(() => ({ status: 200, body: page }));
+    const request = golden('speakers/name-request.json') as { name: string };
+
+    const result = await api.name('r1', 's1', request.name);
+
+    expect(calls[0].url).toBe('https://scribe.example.com/api/recordings/r1/speakers/s1');
+    expect(calls[0].init?.method).toBe('PATCH');
+    expect(JSON.parse(String(calls[0].init?.body))).toEqual(request);
+    expect(result.speakers.state).toBe('done');
+  });
+
+  it('name sends null to clear a name', async () => {
+    const { api, calls } = apiWith(() => ({ status: 200, body: page }));
+
+    await api.name('r1', 's1', null);
+
+    expect(JSON.parse(String(calls[0].init?.body))).toEqual({ name: null });
+  });
+
+  it('names reads speaker-names.json', async () => {
+    const names = golden('speakers/speaker-names.json') as { names: unknown[] };
+    const { api, calls } = apiWith(() => ({ status: 200, body: names }));
+
+    expect(await api.names('Le n')).toEqual(names.names);
+    expect(calls[0].url).toBe('https://scribe.example.com/api/speaker-names?q=Le%20n');
+  });
+
+  it('maps failures to ApiFailure kinds', async () => {
+    const cases: [Parameters<typeof apiWith>[0], string][] = [
+      [() => new TypeError('Network request failed'), 'offline:undefined'],
+      [() => ({ status: 401 }), 'unauthorized:401'],
+      [() => ({ status: 403, body: { error: 'pending_approval' } }), 'pending:403'],
+      [() => ({ status: 403, body: { error: 'rejected' } }), 'rejected:403'],
+      [() => ({ status: 404, body: { error: 'not_found' } }), 'client:404'],
+      [() => ({ status: 400, body: { error: 'invalid_request' } }), 'client:400'],
+      [() => ({ status: 409, body: { error: 'speakers_busy' } }), 'client:409'],
+      [() => ({ status: 503 }), 'server:503'],
+    ];
+    for (const [answer, expected] of cases) {
+      const { api } = apiWith(answer);
+      expect(await kindOf(api.get('r1'))).toBe(expected);
+      expect(await kindOf(api.name('r1', 's1', 'A'))).toBe(expected);
+      expect(await kindOf(api.names('a'))).toBe(expected);
+    }
+  });
+
+  it('signed out is unauthorized without calling the server', async () => {
+    const { api, calls } = apiWith(() => ({ status: 200, body: page }));
+    const out = createFakeSessionStore(null);
+    const signedOut = createHttpSpeakersApi(out, {
+      fetch: async () => {
+        throw new Error('called');
+      },
+      uploadFile: async () => ({ status: 200, body: '' }),
+    });
+
+    expect(await kindOf(signedOut.get('r1'))).toBe('unauthorized:undefined');
+    expect(calls).toEqual([]);
+    void api;
+  });
+});

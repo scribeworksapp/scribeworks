@@ -1,5 +1,6 @@
 import type { Stage } from '../core/pipeline/Pipeline';
 import { uploadAccepts } from '../core/pipeline/Pipeline';
+import type { LocalRecording } from '../core/recordings/types';
 import { ApiFailure, type RecordingsApi } from '../core/upload/RecordingsApi';
 import type { UploadSettings } from '../core/upload/UploadSettings';
 import { cleanUpAudio, hasLocalAudioOnServer } from './audioHousekeeping';
@@ -27,13 +28,34 @@ export interface UploadStageDeps {
   now: () => string;
 }
 
+// An uploaded row whose audio the person asked to send just this once ("Upload audio for this one").
+function wantsAudioOnce(rec: LocalRecording): boolean {
+  return (
+    rec.stage === 'uploaded' &&
+    rec.uploadAudioOnce === true &&
+    rec.audioUri !== null &&
+    !rec.audioUploaded
+  );
+}
+
+// Any stage: a row on the server whose audio is flagged to go just this once and hasn't gone yet.
+function isAudioOnceSend(rec: LocalRecording): boolean {
+  return (
+    rec.serverId !== undefined &&
+    rec.uploadAudioOnce === true &&
+    rec.audioUri !== null &&
+    !rec.audioUploaded
+  );
+}
+
 export function createUploadStage(deps: UploadStageDeps): Stage {
   const { api, settings } = deps;
   return {
     name: 'upload',
-    accepts: (rec) => uploadAccepts.includes(rec.stage) || hasLocalAudioOnServer(rec),
+    accepts: (rec) =>
+      uploadAccepts.includes(rec.stage) || hasLocalAudioOnServer(rec) || wantsAudioOnce(rec),
     async run(initial, { repo, signal }) {
-      if (initial.stage === 'uploaded') {
+      if (initial.stage === 'uploaded' && !wantsAudioOnce(initial)) {
         await cleanUpAudio(initial, {
           repo,
           removeFile: deps.removeFile,
@@ -58,9 +80,9 @@ export function createUploadStage(deps: UploadStageDeps): Stage {
           );
           rec = await repo.update(rec.id, { serverId: created.id });
         }
-        if (uploadAudio && rec.audioUri && !rec.audioUploaded) {
+        if ((uploadAudio || rec.uploadAudioOnce) && rec.audioUri && !rec.audioUploaded) {
           await api.putAudio(rec.serverId as string, rec.audioUri, rec.mimeType);
-          await repo.update(rec.id, { audioUploaded: true });
+          await repo.update(rec.id, { audioUploaded: true, uploadAudioOnce: false });
         }
         await repo.update(rec.id, { stage: 'uploaded', progress: 1, uploadedAt: deps.now() });
       };
@@ -78,9 +100,13 @@ export function createUploadStage(deps: UploadStageDeps): Stage {
           }
           const retryable = error.kind === 'server' || error.kind === 'offline';
           if (!retryable || tries >= maxTries) {
+            // A row already on the server goes back to uploaded. A send the server refused (not a failure that
+            // may pass) drops its flag, so a kick doesn't send it again; a retryable failure keeps it.
+            const onceSend = isAudioOnceSend(initial);
             await repo.update(initial.id, {
-              stage: 'failed',
+              stage: onceSend ? 'uploaded' : 'failed',
               error: { stage: 'upload', message: error.message },
+              ...(onceSend && !retryable ? { uploadAudioOnce: false } : {}),
             });
             return;
           }

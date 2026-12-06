@@ -6,6 +6,7 @@ using ScribeWorks.WebApi.Features.Events;
 using ScribeWorks.WebApi.Features.Live;
 using ScribeWorks.WebApi.Features.Recordings.Contracts;
 using ScribeWorks.WebApi.Features.Recordings.Data;
+using ScribeWorks.WebApi.Features.Speakers;
 using ScribeWorks.WebApi.Infrastructure;
 using ScribeWorks.WebApi.Infrastructure.Identity;
 
@@ -30,7 +31,7 @@ public interface IRecordingService
 }
 
 [RegisterPerRequest(For = typeof(IRecordingService))]
-public class RecordingService(AppDbContext db, ICurrentUser currentUser, IBlobStore blobs, TimeProvider clock, IRecordingEvents events, ILiveEvents live, ILogger<RecordingService> logger)
+public class RecordingService(AppDbContext db, ICurrentUser currentUser, IBlobStore blobs, TimeProvider clock, IRecordingEvents events, ILiveEvents live, ISpeakerJobs speakerJobs, ISpeakersView speakersView, ILogger<RecordingService> logger)
     : IRecordingService
 {
     private static readonly string[] AudioTypes = ["audio/mp4", "audio/ogg", "audio/mpeg", "audio/wav"];
@@ -102,6 +103,7 @@ public class RecordingService(AppDbContext db, ICurrentUser currentUser, IBlobSt
         {
             await events.RaiseAsync(EventTypes.RECORDING_UPLOADED, recording.Id, recording.UserId);
         }
+        await speakerJobs.EnqueueAsync(recording.Id);
     }
 
     public async Task<RecordingsPageView> ListAsync(string? query, string? source)
@@ -179,8 +181,9 @@ public class RecordingService(AppDbContext db, ICurrentUser currentUser, IBlobSt
 
     private async Task<RecordingPageView> PageOfAsync(Recording r)
     {
-        var segments = await db.RecordingSegments.AsNoTracking().Where(s => s.RecordingId == r.Id).OrderBy(s => s.Index).ToListAsync();
+        var segments = await db.RecordingSegments.AsNoTracking().Where(s => s.RecordingId == r.Id).OrderBy(s => s.StartMs).ThenBy(s => s.Index).ToListAsync();
         var hasAudio = r.AudioBlobKey != null;
+        var speakers = await speakersView.BuildAsync(r, segments);
         return new RecordingPageView(
             r.Id,
             r.Title,
@@ -191,13 +194,15 @@ public class RecordingService(AppDbContext db, ICurrentUser currentUser, IBlobSt
             RecordingLabels.Stamp(r.CopiedAt, r.RecordedOffset, r.PhoneName, "· "),
             RecordingLabels.Stamp(r.TranscribedAt, r.RecordedOffset, r.PhoneName, "· on "),
             RecordingLabels.Length(r.DurationMs),
+            r.DurationMs,
             r.Words,
             r.PhoneName,
             r.Engine,
             r.Language,
             hasAudio ? $"/api/recordings/{r.Id}/audio" : null,
             hasAudio ? RecordingLabels.Audio(r.AudioContentType!, r.AudioBytes ?? 0) : null,
-            segments.Select(s => new SegmentView((int)s.StartMs, RecordingLabels.Clock(s.StartMs), s.Text)).ToList());
+            segments.Select(s => new SegmentView(s.Index, (int)s.StartMs, (int)s.EndMs, RecordingLabels.Clock(s.StartMs), s.Text, speakers.SpeakerOfSegment.GetValueOrDefault(s.Index))).ToList(),
+            speakers.Speakers);
     }
 
     private static RecordingRow RowOf(Recording r) => new(

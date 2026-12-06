@@ -76,4 +76,30 @@ describe('sqlite repo', () => {
     await createSqliteRepo(db, options()).list();
     expect(await db.all('PRAGMA user_version')).toEqual([{ user_version: migrations.length }]);
   });
+
+  it('sqlite repo: migration 2 upgrades a version-1 database and keeps its rows', async () => {
+    const db = createBetterSqliteDb(join(dir, 'upgrade.db'));
+    await db.exec(migrations[0]);
+    await db.exec('PRAGMA user_version = 1');
+    await db.run(
+      `INSERT INTO recordings (id, source_kind, source_name, external_id, title, recorded_at, duration_ms,
+         mime_type, stage, progress, audio_uploaded, created_at)
+       VALUES ('old-1', 'plaud', 'Plaud', 'ext-old', 'Old one', '2026-12-01T08:00:00+07:00', 1000,
+         'audio/ogg', 'uploaded', 1, 1, '2026-12-01T08:00:00.000Z')`,
+    );
+    await db.run(
+      "INSERT INTO segments (recording_id, seq, start_ms, end_ms, text) VALUES ('old-1', 0, 0, 500, 'kept')",
+    );
+
+    const repo = createSqliteRepo(db, options());
+
+    expect(await repo.get('old-1')).toMatchObject({
+      title: 'Old one',
+      stage: 'uploaded',
+      audioUploaded: true,
+    });
+    expect((await repo.get('old-1'))?.uploadAudioOnce ?? false).toBe(false);
+    expect((await repo.segments('old-1')).map((s) => s.text)).toEqual(['kept']);
+    expect(await db.all('PRAGMA user_version')).toEqual([{ user_version: 2 }]);
+  });
 });
