@@ -107,7 +107,7 @@ public sealed class AgentConnections(AppDbContext db, IOAuthClients clients, Tim
             };
             try
             {
-                    db.AgentConnections.Add(connection);
+                db.AgentConnections.Add(connection);
                 EnsureOnlyPendingGatewayConnectionInsert(connection);
                 await db.SaveChangesAsync();
                 return ToView(connection, now);
@@ -115,16 +115,22 @@ public sealed class AgentConnections(AppDbContext db, IOAuthClients clients, Tim
             catch (DbUpdateException exception) when (exception.IsUniqueViolation())
             {
                 db.Entry(connection).State = EntityState.Detached;
+                var afterViolation = clock.GetUtcNow();
+                var liveAfterViolation = await db.AgentConnections.AsNoTracking()
+                    .Where(c => c.UserId == userId && c.ClientId == McpGatewayClient.ClientId && c.RevokedAt == null)
+                    .SingleOrDefaultAsync();
+                if (liveAfterViolation != null)
+                {
+                    return ToView(liveAfterViolation, afterViolation);
+                }
                 var row = await db.AgentConnections.AsNoTracking().SingleOrDefaultAsync(c => c.Id == connection.Id);
-                if (row == null)
+                if (row is { RevokedAt: not null, UserId: var rowUserId, ClientId: var rowClientId }
+                    && rowUserId == userId && rowClientId == McpGatewayClient.ClientId)
                 {
-                    logger.LogError(exception, "Unique violation on MCP gateway connection insert but no row with id {ConnectionId}.", connection.Id);
-                    throw new GatewayConnectionUnavailableException();
+                    continue;
                 }
-                if (row.RevokedAt == null)
-                {
-                    return ToView(row, clock.GetUtcNow());
-                }
+                logger.LogError(exception, "Unique violation on MCP gateway connection insert with no usable row for user {UserId} and id {ConnectionId}.", userId, connection.Id);
+                throw new GatewayConnectionUnavailableException();
             }
             catch (DbUpdateException exception)
             {
@@ -159,11 +165,13 @@ public sealed class AgentConnections(AppDbContext db, IOAuthClients clients, Tim
         catch (DbUpdateException exception) when (exception.IsUniqueViolation())
         {
             db.Entry(client).State = EntityState.Detached;
-            if (!await db.OAuthClients.AsNoTracking().AnyAsync(c => c.ClientId == McpGatewayClient.ClientId))
+            var row = await db.OAuthClients.AsNoTracking().SingleOrDefaultAsync(c => c.ClientId == McpGatewayClient.ClientId);
+            if (row is { ClientId: var rowClientId } && rowClientId == McpGatewayClient.ClientId)
             {
-                logger.LogError(exception, "Unique violation on MCP gateway OAuth client insert but no row with client id {ClientId}.", McpGatewayClient.ClientId);
-                throw new GatewayConnectionUnavailableException();
+                return;
             }
+            logger.LogError(exception, "Unique violation on MCP gateway OAuth client insert with no reserved client row.");
+            throw new GatewayConnectionUnavailableException();
         }
         catch (DbUpdateException exception)
         {

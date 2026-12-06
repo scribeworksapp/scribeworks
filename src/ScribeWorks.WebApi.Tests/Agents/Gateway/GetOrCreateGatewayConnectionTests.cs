@@ -123,6 +123,45 @@ public class GetOrCreateGatewayConnectionTests : GatewayCollisionFixture
     }
 
     [Test]
+    public async Task GetOrCreateGateway_WhenFinalAttemptCollidesRevokedButLiveSuccessorExists_ShouldReturnTheSuccessor()
+    {
+        var email = $"gw-successor-final-{Guid.NewGuid():N}@example.test";
+        await TestUsers.ApprovedAsync(email);
+        var userId = await UserIdAsync(email);
+        var successorTime = Clock.GetUtcNow().AddHours(2);
+        Harness.Mode = GatewayInsertCollisionMode.FinalAttemptRevokedWithLiveSuccessor;
+        Harness.CompetitorConnectedAt = successorTime;
+
+        var connection = await UseAsync<IAgentConnections, AgentConnectionView>(connections => connections.GetOrCreateGatewayAsync(userId));
+
+        var successorId = McpGatewayConnectionIds.ForUser(userId, 5);
+        connection.Id.ShouldBe(successorId);
+        connection.ConnectedAt.ShouldBe(successorTime);
+        (await LiveGatewayCountAsync(userId)).ShouldBe(1);
+    }
+
+    [Test]
+    public async Task GetOrCreateGateway_WhenCollidedIdBelongsToAnotherUser_ShouldThrowGatewayConnectionUnavailable()
+    {
+        var email = $"gw-wrong-owner-{Guid.NewGuid():N}@example.test";
+        var otherEmail = $"gw-wrong-owner-other-{Guid.NewGuid():N}@example.test";
+        await TestUsers.ApprovedAsync(email);
+        await TestUsers.ApprovedAsync(otherEmail);
+        var userId = await UserIdAsync(email);
+        var otherUserId = await UserIdAsync(otherEmail);
+        Harness.Mode = GatewayInsertCollisionMode.CompeteWithOtherUsersRowAtSameId;
+        Harness.CompetingUserId = otherUserId;
+        var attemptedId = McpGatewayConnectionIds.ForUser(userId, 0);
+
+        await Should.ThrowAsync<GatewayConnectionUnavailableException>(() =>
+            UseAsync<IAgentConnections, AgentConnectionView>(connections => connections.GetOrCreateGatewayAsync(userId)));
+
+        (await LiveGatewayCountAsync(userId)).ShouldBe(0);
+        (await UseAsync<AppDbContext, Guid>(db => db.AgentConnections.AsNoTracking().Where(c => c.Id == attemptedId).Select(c => c.UserId).SingleAsync()))
+            .ShouldBe(otherUserId);
+    }
+
+    [Test]
     public async Task GetOrCreateGateway_WhenCollisionsNeverLeaveALiveRow_ShouldThrowGatewayConnectionUnavailable()
     {
         var email = $"gw-collision-exhaust-{Guid.NewGuid():N}@example.test";

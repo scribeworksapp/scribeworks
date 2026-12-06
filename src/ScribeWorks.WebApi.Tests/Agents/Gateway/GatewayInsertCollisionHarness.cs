@@ -9,11 +9,14 @@ public sealed class GatewayInsertCollisionHarness
 
     public int GatewayConnectionSaveAttempts { get; set; }
 
+    public Guid? CompetingUserId { get; set; }
+
     public void Reset()
     {
         Mode = GatewayInsertCollisionMode.Off;
         CompetitorConnectedAt = null;
         GatewayConnectionSaveAttempts = 0;
+        CompetingUserId = null;
     }
 }
 
@@ -29,4 +32,6 @@ public enum GatewayInsertCollisionMode
     SpuriousUniqueViolationOnConnectionSave,
     SpuriousUniqueViolationOnOAuthClientSave,
     CompeteRevokeUntilLastSaveThenLive,
+    FinalAttemptRevokedWithLiveSuccessor,
+    CompeteWithOtherUsersRowAtSameId,
 }

@@ -55,28 +55,42 @@ public sealed class GatewayInsertCollisionInterceptor(IServiceScopeFactory scope
                 throw GatewayTestDbExceptions.UniqueViolation("spurious connection unique");
             }
 
+            if (harness.Mode == GatewayInsertCollisionMode.CompeteWithOtherUsersRowAtSameId
+                && harness.CompetingUserId is { } competingUserId)
+            {
+                await CompeteAsync(connection, revoke: true, userId: competingUserId, cancellationToken);
+            }
+
             if (harness.Mode is GatewayInsertCollisionMode.CompeteWithLiveRow
                 or GatewayInsertCollisionMode.CompeteThenRevoke
                 or GatewayInsertCollisionMode.AlwaysCompeteAndRevoke
-                or GatewayInsertCollisionMode.CompeteRevokeUntilLastSaveThenLive)
+                or GatewayInsertCollisionMode.CompeteRevokeUntilLastSaveThenLive
+                or GatewayInsertCollisionMode.FinalAttemptRevokedWithLiveSuccessor)
             {
                 if (harness.Mode is not GatewayInsertCollisionMode.AlwaysCompeteAndRevoke
                     && harness.Mode is not GatewayInsertCollisionMode.CompeteRevokeUntilLastSaveThenLive
+                    && harness.Mode is not GatewayInsertCollisionMode.FinalAttemptRevokedWithLiveSuccessor
                     && await db.AgentConnections.AsNoTracking()
                         .AnyAsync(c => c.UserId == connection.UserId && c.ClientId == McpGatewayClient.ClientId, cancellationToken))
                 {
                     continue;
                 }
-                if (harness.Mode == GatewayInsertCollisionMode.CompeteRevokeUntilLastSaveThenLive)
+                if (harness.Mode is GatewayInsertCollisionMode.CompeteRevokeUntilLastSaveThenLive
+                    or GatewayInsertCollisionMode.FinalAttemptRevokedWithLiveSuccessor)
                 {
                     harness.GatewayConnectionSaveAttempts++;
                     if (harness.GatewayConnectionSaveAttempts < 5)
                     {
                         await CompeteAsync(connection, revoke: true, cancellationToken);
                     }
-                    else
+                    else if (harness.Mode == GatewayInsertCollisionMode.CompeteRevokeUntilLastSaveThenLive)
                     {
                         await CompeteAsync(connection, revoke: false, cancellationToken);
+                    }
+                    else
+                    {
+                        await CompeteAsync(connection, revoke: true, cancellationToken);
+                        await InsertLiveSuccessorAsync(connection, cancellationToken);
                     }
                 }
                 else
@@ -101,7 +115,42 @@ public sealed class GatewayInsertCollisionInterceptor(IServiceScopeFactory scope
             .Where(e => e.State == EntityState.Added && e.Entity.ClientId == McpGatewayClient.ClientId)
             .Select(e => e.Entity);
 
-    private async Task CompeteAsync(AgentConnection template, bool revoke, CancellationToken cancellationToken)
+    private async Task InsertLiveSuccessorAsync(AgentConnection template, CancellationToken cancellationToken)
+    {
+        CompetingDepth.Value++;
+        try
+        {
+            await using var scope = scopes.CreateAsyncScope();
+            var other = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var now = clock.GetUtcNow();
+            await EnsureGatewayClientAsync(other, now, cancellationToken);
+            var revokedCount = await other.AgentConnections.AsNoTracking()
+                .CountAsync(c => c.UserId == template.UserId && c.ClientId == McpGatewayClient.ClientId && c.RevokedAt != null, cancellationToken);
+            var successorId = McpGatewayConnectionIds.ForUser(template.UserId, revokedCount);
+            var connectedAt = harness.CompetitorConnectedAt ?? now;
+            other.AgentConnections.Add(new AgentConnection
+            {
+                Id = successorId,
+                UserId = template.UserId,
+                ClientId = template.ClientId,
+                ClientName = template.ClientName,
+                ClientSite = template.ClientSite,
+                Scope = template.Scope,
+                ConnectedAt = connectedAt,
+                RefreshExpiresAt = template.RefreshExpiresAt,
+            });
+            await other.SaveChangesAsync(cancellationToken);
+        }
+        finally
+        {
+            CompetingDepth.Value--;
+        }
+    }
+
+    private Task CompeteAsync(AgentConnection template, bool revoke, CancellationToken cancellationToken)
+        => CompeteAsync(template, revoke, template.UserId, cancellationToken);
+
+    private async Task CompeteAsync(AgentConnection template, bool revoke, Guid userId, CancellationToken cancellationToken)
     {
         CompetingDepth.Value++;
         try
@@ -114,7 +163,7 @@ public sealed class GatewayInsertCollisionInterceptor(IServiceScopeFactory scope
             other.AgentConnections.Add(new AgentConnection
             {
                 Id = template.Id,
-                UserId = template.UserId,
+                UserId = userId,
                 ClientId = template.ClientId,
                 ClientName = template.ClientName,
                 ClientSite = template.ClientSite,
