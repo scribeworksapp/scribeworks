@@ -1,0 +1,40 @@
+{
+  "stamp": "2026-12-06T07:15:00Z",
+  "hotwords": [
+    "kubectl",
+    "MinIO",
+    "Halyard"
+  ],
+  "counts": {
+    "all": 64,
+    "mine": 23,
+    "server": 41
+  },
+  "rows": [
+    {
+      "id": "0b6f2f0e-6f51-4c1b-9d57-5d0c1f6a1a01",
+      "writeAs": "kubectl",
+      "heardAs": [
+        "cube control"
+      ],
+      "list": "mine",
+      "locked": false,
+      "overridesServer": false,
+      "appliedLabel": "0",
+      "isNew": true
+    },
+    {
+      "id": "0b6f2f0e-6f51-4c1b-9d57-5d0c1f6a1b01",
+      "writeAs": "Halyard",
+      "heardAs": [
+        "hal yard",
+        "howl yard"
+      ],
+      "list": "server",
+      "locked": true,
+      "overridesServer": false,
+      "appliedLabel": "38×",
+      "isNew": false
+    }
+  ]
+}

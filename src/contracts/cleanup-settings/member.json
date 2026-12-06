@@ -1,0 +1,33 @@
+{
+  "autoCleanUp": true,
+  "openIn": "clean",
+  "defaultMode": "light",
+  "modes": [
+    {
+      "id": "verbatim",
+      "label": "Verbatim",
+      "description": "Every word kept. Fixes punctuation, casing and vocabulary words.",
+      "example": "Um, so, so the main thing this week is, uh, the blob store for Halyard."
+    },
+    {
+      "id": "light",
+      "label": "Light",
+      "description": "Also removes fillers, repeats and false starts. Adds paragraphs.",
+      "example": "The main thing this week is the blob store for Halyard."
+    },
+    {
+      "id": "polished",
+      "label": "Polished",
+      "description": "Also smooths broken sentences and grammar. Never adds facts.",
+      "example": "This week's main topic is the blob store for Halyard."
+    }
+  ],
+  "rawExample": "um so so the main thing this week is uh the blob store for hal yard",
+  "model": {
+    "state": "working",
+    "label": "qwen2.5:14b",
+    "address": "ollama.internal:11434",
+    "canEdit": false
+  },
+  "privacyNote": "Clean-up sends the transcript's text and your vocabulary to this address. Audio is never sent."
+}

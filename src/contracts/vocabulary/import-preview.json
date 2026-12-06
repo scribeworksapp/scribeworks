@@ -1,0 +1,56 @@
+{
+  "rows": [
+    {
+      "rowNumber": 2,
+      "writeAs": "Northwind",
+      "heardAs": [
+        "north wind"
+      ],
+      "outcome": "new",
+      "outcomeLabel": "New",
+      "commonWord": false
+    },
+    {
+      "rowNumber": 3,
+      "writeAs": "Halyard",
+      "heardAs": [
+        "hallyard"
+      ],
+      "outcome": "addsHeardAs",
+      "outcomeLabel": "Adds 1 heard-as",
+      "commonWord": false
+    },
+    {
+      "rowNumber": 4,
+      "writeAs": "Tomasz",
+      "heardAs": [
+        "thomas"
+      ],
+      "outcome": "new",
+      "outcomeLabel": "New · common word",
+      "commonWord": true
+    },
+    {
+      "rowNumber": 5,
+      "writeAs": "S3",
+      "heardAs": [
+        "s three"
+      ],
+      "outcome": "skipped",
+      "outcomeLabel": "Skipped · already there",
+      "commonWord": false
+    },
+    {
+      "rowNumber": 31,
+      "writeAs": "",
+      "heardAs": [
+        "grafana"
+      ],
+      "outcome": "problem",
+      "outcomeLabel": "Row 31 · no write-as",
+      "commonWord": false
+    }
+  ],
+  "summaryLabel": "2 new · 1 adds heard-as forms · 1 skipped · 1 problem.",
+  "importCount": 3
+}
