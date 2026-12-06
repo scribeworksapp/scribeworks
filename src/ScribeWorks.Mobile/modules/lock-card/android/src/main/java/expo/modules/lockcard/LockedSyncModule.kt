@@ -11,18 +11,20 @@ class LockedSyncModule : Module() {
     get() = appContext.reactContext?.applicationContext ?: throw CodedException("ERR_NO_CONTEXT", "No Android context", null)
 
   private val sink = SyncEvents.Sink { name, body -> sendEvent(name, body) }
+  private val observed = ObservedEvents(attach = { SyncEvents.attach(sink) }, detach = { SyncEvents.detach(sink) })
 
   override fun definition() = ModuleDefinition {
     Name("LockedSync")
 
     Events("window", "action", "thermal")
 
-    // Events queue in SyncEvents until JS observes, then flush in order.
-    OnStartObserving { SyncEvents.attach(sink) }
+    // Events queue in SyncEvents until JS observes, then flush in order. Expo fires these per event name, so the one sink
+    // detaches only when the last observed name is gone.
+    OnStartObserving { observed.started() }
 
-    OnStopObserving { SyncEvents.detach(sink) }
+    OnStopObserving { observed.stopped() }
 
-    OnDestroy { SyncEvents.detach(sink) }
+    OnDestroy { observed.destroyed() }
 
     AsyncFunction("begin") { card: CardPayload -> ServiceWindow.begin(context, card) }
 

@@ -6,7 +6,6 @@ import android.content.ComponentName
 import android.content.Intent
 import android.graphics.drawable.Icon
 import android.os.Build
-import androidx.core.app.NotificationManagerCompat
 import expo.modules.kotlin.exception.CodedException
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.Promise
@@ -78,7 +77,7 @@ class LockCardModule : Module() {
 
     AsyncFunction("ackStop") { id: String -> PendingStops.ack(context, id) }
 
-    AsyncFunction("cardsEnabled") { NotificationManagerCompat.from(context).areNotificationsEnabled() }
+    AsyncFunction("cardsEnabled") { CardSettings.cardsEnabled(context) }
 
     AsyncFunction("setLockStartEnabled") { enabled: Boolean ->
       LockStartPrefs.setEnabled(context, enabled)
