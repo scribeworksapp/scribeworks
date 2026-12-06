@@ -6,8 +6,7 @@ using ScribeWorks.WebApi.Tests.Cleanup;
 
 namespace ScribeWorks.WebApi.Tests.Contracts;
 
-// C-S1 over the stub service: shapes from the goldens, the field errors for real. The settings lane (S5) keeps these tests and
-// makes the service real.
+// C-S1 against the real service: shapes from the goldens, and the field errors.
 [TestFixture]
 public class CleanupSettingsContractTests : CleanupFixture
 {
