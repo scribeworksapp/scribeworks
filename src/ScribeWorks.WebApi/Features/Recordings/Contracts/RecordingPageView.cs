@@ -1,3 +1,5 @@
+using ScribeWorks.WebApi.Features.Speakers.Contracts;
+
 namespace ScribeWorks.WebApi.Features.Recordings.Contracts;
 
 /// <summary>
@@ -14,6 +16,7 @@ public record RecordingPageView(
     string? CopiedLabel,
     string? TranscribedLabel,
     string LengthLabel,
+    long DurationMs,
     int Words,
     string? PhoneName,
     string? Engine,
@@ -21,6 +24,7 @@ public record RecordingPageView(
     string? AudioUrl,
     string? AudioLabel,
     IReadOnlyList<SegmentView> Segments,
+    SpeakersView Speakers,
     string Access,
     string OwnerName,
     string? SharingLabel,

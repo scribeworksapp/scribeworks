@@ -18,6 +18,12 @@ export function DetailsPanel({ recording }: { recording: RecordingPage }) {
       : []),
     ...(owner && recording.phoneName ? [['Phone', recording.phoneName] as [string, string]] : []),
     ['Model', recording.engine],
+    ...(recording.speakers.foundLabel
+      ? [['Speakers', recording.speakers.foundLabel] as [string, string]]
+      : []),
+    ...(recording.speakers.engineLabel
+      ? [['Diarization', recording.speakers.engineLabel] as [string, string]]
+      : []),
     ...(owner ? [['Audio', recording.audioLabel ?? 'Kept on the phone'] as [string, string]] : []),
   ];
   return (

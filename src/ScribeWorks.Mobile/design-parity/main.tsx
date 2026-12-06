@@ -1,4 +1,3 @@
-import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { ServicesProvider } from '../src/services/ServicesProvider';
 import iconFont from '@expo/vector-icons/build/vendor/react-native-vector-icons/Fonts/MaterialCommunityIcons.ttf?url';
@@ -34,12 +33,14 @@ async function main() {
   await Promise.all(faces.map(([family]) => document.fonts.load(`16px ${family}`, 'Aa\u{F0000}')));
   const overrides = (await scenario.seed?.()) ?? {};
   const { Screen } = scenario;
+  // No StrictMode: the app doesn't use it, and react-native-web's Modal loses its portal when its effects run twice
+  // with no state change after mounting (a sheet with an empty name input never showed).
   createRoot(document.getElementById('root')!).render(
-    <StrictMode>
+    <>
       <ServicesProvider overrides={overrides}>
         <Screen />
       </ServicesProvider>
-    </StrictMode>,
+    </>,
   );
   await new Promise((resolve) => setTimeout(resolve, 300));
   await scenario.after?.();

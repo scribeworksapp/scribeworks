@@ -1,3 +1,5 @@
+import { createFakePendingNames } from '../core/speakers/fakePendingNames';
+import { createFakeSpeakersApi } from '../core/speakers/fakeSpeakersApi';
 import NetInfo from '@react-native-community/netinfo';
 import { render, waitFor } from '@testing-library/react-native';
 import { AppState, type AppStateStatus } from 'react-native';
@@ -29,6 +31,8 @@ function setup() {
   const repo = createMemoryRepo();
   const power = createFakePowerPolicy();
   const session = createFakeSessionStore();
+  const speakers = createFakeSpeakersApi();
+  const pendingNames = createFakePendingNames();
   let onAppState: (state: AppStateStatus) => void = () => undefined;
   jest.spyOn(AppState, 'addEventListener').mockImplementation((_type, handler) => {
     onAppState = handler;
@@ -44,11 +48,13 @@ function setup() {
     repo,
     power,
     session,
+    speakers,
+    pendingNames,
     appState: (state: AppStateStatus) => onAppState(state),
     network: () => onNetwork(),
     mount: () =>
       render(
-        <ServicesProvider overrides={{ pipeline, repo, power, session }}>
+        <ServicesProvider overrides={{ pipeline, repo, power, session, speakers, pendingNames }}>
           <PipelineHost />
         </ServicesProvider>,
       ),
@@ -169,6 +175,33 @@ describe('pipeline host', () => {
     await expectKick();
     await t.session.clear();
     await expectKick();
+  });
+
+  it('a kick sends the names waiting to be sent', async () => {
+    const t = setup();
+    await t.pendingNames.add({ serverId: 's1', speakerId: 'speaker-3', name: 'Ines' });
+    await t.mount();
+
+    t.network();
+
+    await waitFor(() => expect(t.speakers.calls).toHaveLength(1));
+    expect(t.speakers.calls[0]).toEqual({ method: 'name', args: ['s1', 'speaker-3', 'Ines'] });
+    expect(await t.pendingNames.list()).toEqual([]);
+  });
+
+  it('a name that fails to send in an unexpected way does not break the kick', async () => {
+    const t = setup();
+    await t.pendingNames.add({ serverId: 's1', speakerId: 'speaker-3', name: 'Ines' });
+    t.speakers.name = async () => {
+      throw new TypeError('boom');
+    };
+    await t.mount();
+    const expected = t.pipeline.kicks + 1;
+
+    t.network();
+
+    await waitFor(() => expect(t.pipeline.kicks).toBe(expected));
+    expect(await t.pendingNames.list()).toHaveLength(1);
   });
 
   it('does not kick for a progress update on a row that stays in its stage', async () => {

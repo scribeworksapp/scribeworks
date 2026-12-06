@@ -5,16 +5,20 @@ import type { TranscriptFormat } from '../../api/recordingsTypes';
 
 const formats: TranscriptFormat[] = ['txt', 'md', 'srt', 'vtt'];
 
+const speakerNote = 'with speaker names';
+
 type Props = {
   id: string;
   // Audio is offered only when it exists and the person may download it (D7).
   hasAudio: boolean;
   canDownloadAudio: boolean;
+  // The transcript files carry speaker names once speakers are found.
+  withSpeakerNames: boolean;
   // A download that may have lost access: the page re-reads itself and shows S20 on a 404.
   onDownload?: () => void;
 };
 
-export function DownloadMenu({ id, hasAudio, canDownloadAudio, onDownload }: Props) {
+export function DownloadMenu({ id, hasAudio, canDownloadAudio, withSpeakerNames, onDownload }: Props) {
   const [open, setOpen] = useState(false);
   const item = 'block rounded-md px-3 py-1.5 text-sm text-ink hover:bg-signal-soft';
   return (
@@ -54,6 +58,7 @@ export function DownloadMenu({ id, hasAudio, canDownloadAudio, onDownload }: Pro
               Transcript .{format}
             </a>
           ))}
+          {withSpeakerNames && <p className="px-3 py-1 text-meta text-ink-muted">{speakerNote}</p>}
         </div>
       )}
     </div>
@@ -61,7 +66,7 @@ export function DownloadMenu({ id, hasAudio, canDownloadAudio, onDownload }: Pro
 }
 
 // The mock-up's DOWNLOAD card: the same links as the menu, laid out as rows.
-export function DownloadCard({ id, hasAudio, canDownloadAudio, onDownload }: Props) {
+export function DownloadCard({ id, hasAudio, canDownloadAudio, withSpeakerNames, onDownload }: Props) {
   const link = 'font-semibold text-signal-text';
   return (
     <section aria-label="Download" className="panel p-4">
@@ -102,6 +107,12 @@ export function DownloadCard({ id, hasAudio, canDownloadAudio, onDownload }: Pro
             </a>
           ))}
         </dd>
+        {withSpeakerNames && (
+          <>
+            <dt />
+            <dd className="text-ink-muted">{speakerNote}</dd>
+          </>
+        )}
       </dl>
     </section>
   );

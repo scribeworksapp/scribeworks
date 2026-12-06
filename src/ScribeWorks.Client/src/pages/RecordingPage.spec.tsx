@@ -492,3 +492,14 @@ test('RecordingPage_WhenViewerRemovesFromList_ShouldPostHideAndGoToOthers', asyn
   await expect(component.getByText('Recordings list ?owner=others')).toBeVisible();
   expect(hidden).toBe(true);
 });
+
+test('recording: transcript shows the server time label', async ({ mount, page }) => {
+  const view = {
+    ...golden,
+    segments: golden.segments.map((s, i) => (i === 0 ? { ...s, timeLabel: '07:07:07' } : s)),
+  };
+  await page.route(`**/api/recordings/${id}`, (r) => r.fulfill({ json: view }));
+  const component = await mount(<RecordingPageStory />, route);
+
+  await expect(component.getByText('07:07:07')).toBeVisible();
+});

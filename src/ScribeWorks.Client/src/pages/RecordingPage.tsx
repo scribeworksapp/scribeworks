@@ -16,7 +16,15 @@ import { findMatches } from './recording/findMatches';
 import { Player } from './recording/Player';
 import { RecordingSourceIcon } from './recordings/RecordingSourceIcon';
 import { RenameTitle } from './recording/RenameTitle';
+import { LineSelectionProvider } from './recording/speakers/LineSelectionProvider';
+import { SelectionBar } from './recording/speakers/SelectionBar';
+import { SpeakerShell } from './recording/speakers/SpeakerShell';
+import { SpeakersCard } from './recording/speakers/SpeakersCard';
+import { SpeakerTimeline } from './recording/speakers/SpeakerTimeline';
 import { TranscriptView } from './recording/TranscriptView';
+
+// While speakers are being found, the page reads the recording again this often, on top of the live event.
+const speakersReloadMs = 3000;
 
 type Load =
   | { state: 'loading' }
@@ -72,6 +80,16 @@ export function RecordingPage() {
       });
   }, [id, reRead]);
 
+  const findingSpeakers =
+    load.state === 'ready' &&
+    (load.recording.speakers.state === 'queued' || load.recording.speakers.state === 'running');
+  // A read that fails is kept off the screen above, so the next tick simply tries again.
+  useEffect(() => {
+    if (!findingSpeakers) return;
+    const timer = setInterval(() => setReRead((n) => n + 1), speakersReloadMs);
+    return () => clearInterval(timer);
+  }, [findingSpeakers]);
+
   if (load.state === 'loading') return <p className="text-meta text-ink-muted">Loading…</p>;
   if (load.state === 'missing') return <NoAccess />;
   if (load.state === 'failed') {
@@ -89,7 +107,7 @@ export function RecordingPage() {
       onLost={() =>
         setLoad((shown) => (shown.state === 'ready' ? { ...shown, lost: true } : shown))
       }
-      onRenamed={(recording) => {
+      onChanged={(recording) => {
         sequence.current += 1;
         setLoad({ state: 'ready', recording, lost: false });
       }}
@@ -102,14 +120,14 @@ function RecordingBody({
   lost,
   onProbe,
   onLost,
-  onRenamed,
+  onChanged,
 }: {
   recording: RecordingView;
   lost: boolean;
   // Something the page can't read the answer of (audio, a download) failed: read the page again to see if access went.
   onProbe: () => void;
   onLost: () => void;
-  onRenamed: (recording: RecordingView) => void;
+  onChanged: (recording: RecordingView) => void;
 }) {
   const navigate = useNavigate();
   const audio = useRef<HTMLAudioElement>(null);
@@ -173,6 +191,7 @@ function RecordingBody({
   }
 
   return (
+    <SpeakerShell recording={recording} audioRef={audio} onSeek={seek} onChanged={onChanged}>
     <div className="grid gap-4">
       <nav className="flex items-center gap-1 text-sm text-ink-muted">
         <Link to={viewer ? '/?owner=others' : '/'} className="font-bold text-signal-text">
@@ -190,7 +209,7 @@ function RecordingBody({
         ) : (
           <RenameTitle
             title={recording.title}
-            onSave={async (title) => onRenamed(await recordingApi.rename(recording.id, title))}
+            onSave={async (title) => onChanged(await recordingApi.rename(recording.id, title))}
           />
         )}
         <div className="flex items-center gap-2">
@@ -199,6 +218,7 @@ function RecordingBody({
             id={recording.id}
             hasAudio={recording.audioUrl !== null}
             canDownloadAudio={recording.canDownloadAudio}
+            withSpeakerNames={recording.speakers.state === 'done'}
             onDownload={onProbe}
           />
         </div>
@@ -241,9 +261,11 @@ function RecordingBody({
                 onTime={(seconds) => setPlaying(currentSegment(recording.segments, seconds * 1000))}
               />
             )}
+            <SpeakerTimeline />
           </div>
 
           <div className="grid items-start gap-4 lg:grid-cols-[1fr_300px]">
+            <LineSelectionProvider>
             <section aria-label="Transcript" className="panel">
               <div className="flex items-center justify-between gap-3 border-b border-edge p-3">
                 <span className="text-meta text-ink-muted">Click a line to play from there</span>
@@ -296,6 +318,7 @@ function RecordingBody({
                   )}
                 </div>
               </div>
+              <SelectionBar />
               <TranscriptView
                 segments={recording.segments}
                 playing={playing}
@@ -304,12 +327,15 @@ function RecordingBody({
                 onSeek={seek}
               />
             </section>
+            </LineSelectionProvider>
             <div className="grid gap-4">
+              <SpeakersCard />
               <DetailsPanel recording={recording} />
               <DownloadCard
                 id={recording.id}
                 hasAudio={recording.audioUrl !== null}
                 canDownloadAudio={recording.canDownloadAudio}
+                withSpeakerNames={recording.speakers.state === 'done'}
                 onDownload={onProbe}
               />
               {viewer ? (
@@ -341,5 +367,6 @@ function RecordingBody({
         </>
       )}
     </div>
+    </SpeakerShell>
   );
 }

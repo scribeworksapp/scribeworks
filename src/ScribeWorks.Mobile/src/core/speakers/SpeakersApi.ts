@@ -1,0 +1,74 @@
+// K2: the speakers part of the server's recording view, as the phone reads it. Labels are pre-formatted by the server.
+export type SpeakersState = 'none' | 'needs_audio' | 'queued' | 'running' | 'done' | 'failed';
+
+export interface SpeakerSample {
+  startMs: number;
+  endMs: number;
+  text: string;
+}
+
+export interface SpeakerRow {
+  id: string;
+  number: number;
+  name: string | null;
+  label: string;
+  initials: string;
+  // 1 to 6 for the numbers 1 to 6, 0 (grey) above.
+  tint: number;
+  isYou: boolean;
+  talkLabel: string;
+  sharePct: number;
+  lines: number;
+  isShort: boolean;
+  samples: SpeakerSample[];
+}
+
+export interface SpeakerTimelineEntry {
+  speakerId: string;
+  startMs: number;
+  endMs: number;
+}
+
+export interface SpeakersView {
+  state: SpeakersState;
+  progressPct: number | null;
+  statusLabel: string | null;
+  errorLabel: string | null;
+  foundLabel: string | null;
+  engineLabel: string | null;
+  fixesLabel: string | null;
+  shortLabel: string | null;
+  rows: SpeakerRow[];
+  timeline: SpeakerTimelineEntry[];
+}
+
+export interface SpeakerSegment {
+  index: number;
+  startMs: number;
+  endMs: number;
+  timeLabel: string;
+  text: string;
+  speakerId: string | null;
+}
+
+export interface RecordingSpeakers {
+  speakers: SpeakersView;
+  segments: SpeakerSegment[];
+  // Where the audio can be played from, with the person's sign-in; null when the server has none.
+  audioUrl: string | null;
+}
+
+// K3: a name the person has used before.
+export interface SpeakerNameSuggestion {
+  name: string;
+  usedLabel: string;
+}
+
+// The phone's reads and writes of speakers on the server. Failures are ApiFailure.
+export interface SpeakersApi {
+  get(serverId: string): Promise<RecordingSpeakers>;
+  // Names (or clears, with null) one speaker, and gives the view after.
+  name(serverId: string, speakerId: string, name: string | null): Promise<RecordingSpeakers>;
+  // The person's own names that start with the prefix, most used first.
+  names(prefix: string): Promise<SpeakerNameSuggestion[]>;
+}

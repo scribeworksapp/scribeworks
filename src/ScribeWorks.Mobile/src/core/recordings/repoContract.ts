@@ -105,6 +105,19 @@ export function describeRecordingsRepoContract(
       expect(await repo.get(recording.id)).toEqual(updated);
     });
 
+    it('uploadAudioOnce is false by default, then set and cleared by update', async () => {
+      const { recording } = await repo.add(input());
+      expect(recording.uploadAudioOnce ?? false).toBe(false);
+
+      const set = await repo.update(recording.id, { uploadAudioOnce: true });
+      expect(set.uploadAudioOnce).toBe(true);
+      expect((await repo.get(recording.id))?.uploadAudioOnce).toBe(true);
+
+      const cleared = await repo.update(recording.id, { uploadAudioOnce: false });
+      expect(cleared.uploadAudioOnce ?? false).toBe(false);
+      expect((await repo.get(recording.id))?.uploadAudioOnce ?? false).toBe(false);
+    });
+
     it('rename accepts 1 to 200 characters and rejects the rest', async () => {
       const { recording } = await repo.add(input());
 
