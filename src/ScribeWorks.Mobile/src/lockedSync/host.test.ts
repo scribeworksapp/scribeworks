@@ -70,8 +70,10 @@ function controllablePipeline(order: string[]) {
         });
       }
     },
+    resumeFails: false,
     async resume() {
       p.resumes++;
+      if (p.resumeFails) throw new Error('resume failed');
       order.push('resume');
     },
     setActive(active: boolean) {
@@ -752,5 +754,21 @@ describe('locked-sync host', () => {
     expect(t.order.slice(resume).includes('kick')).toBe(true);
     expect(t.order.lastIndexOf('active:true')).toBeLessThan(resume);
     expect(t.pipeline.active).toBe(true);
+  });
+
+  it('Host_HeadlessResolvesWhenResumeRejectsInFront', async () => {
+    const t = setup({ appState: 'active' });
+    await t.add('a', 'transcribing');
+    t.pipeline.holdDrains(true);
+    t.pipeline.resumeFails = true;
+    t.handle();
+    await flush();
+    t.lockedSync.emit('window', { state: 'open', kind: 'worker' });
+    await flush();
+    let resolved = false;
+    const task = runLockedSyncTask(t.services, t.env).then(() => (resolved = true));
+    t.lockedSync.emit('window', { state: 'closed', kind: 'worker', reason: 'limit' });
+    await task;
+    expect(resolved).toBe(true);
   });
 });
