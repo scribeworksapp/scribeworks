@@ -208,7 +208,7 @@ describe('SCR-4 calls', () => {
         golden: `cleanup/${name}.json`,
         call: (api: RecordingsApi) => api.getCleanup('rec 1'),
         method: 'GET',
-        url: 'https://scribe.example.com/api/recordings/rec%201/cleanup',
+        url: 'https://scribe.example.com/api/app/recordings/rec%201/cleanup',
       })),
       {
         name: 'startCleanup',
@@ -216,7 +216,7 @@ describe('SCR-4 calls', () => {
         status: 202,
         call: (api) => api.startCleanup('rec 1', { mode: 'polished', partIndex: null }),
         method: 'POST',
-        url: 'https://scribe.example.com/api/recordings/rec%201/cleanup',
+        url: 'https://scribe.example.com/api/app/recordings/rec%201/cleanup',
         body: golden('cleanup/request.json'),
       },
       {
@@ -224,7 +224,7 @@ describe('SCR-4 calls', () => {
         golden: 'vocabulary/phone.json',
         call: (api) => api.getPhoneVocabulary(),
         method: 'GET',
-        url: 'https://scribe.example.com/api/vocabulary/phone',
+        url: 'https://scribe.example.com/api/app/vocabulary/phone',
       },
       {
         name: 'addTerm',
@@ -232,7 +232,7 @@ describe('SCR-4 calls', () => {
         status: 201,
         call: (api) => api.addTerm(golden('vocabulary/add-request.json') as never),
         method: 'POST',
-        url: 'https://scribe.example.com/api/vocabulary',
+        url: 'https://scribe.example.com/api/app/vocabulary',
         body: golden('vocabulary/add-request.json'),
       },
       {
@@ -240,7 +240,7 @@ describe('SCR-4 calls', () => {
         golden: 'vocabulary/term-row.json',
         call: (api) => api.updateTerm('t 1', golden('vocabulary/update-request.json') as never),
         method: 'PUT',
-        url: 'https://scribe.example.com/api/vocabulary/t%201',
+        url: 'https://scribe.example.com/api/app/vocabulary/t%201',
         body: golden('vocabulary/update-request.json'),
       },
       {
@@ -248,21 +248,21 @@ describe('SCR-4 calls', () => {
         golden: 'vocabulary/affected.json',
         call: (api) => api.getAffected(['cube control', 'cube cuttle'], 'r1'),
         method: 'GET',
-        url: 'https://scribe.example.com/api/vocabulary/affected?heard=cube+control&heard=cube+cuttle&exclude=r1',
+        url: 'https://scribe.example.com/api/app/vocabulary/affected?heard=cube+control&heard=cube+cuttle&exclude=r1',
       },
       ...['member', 'admin', 'not-set-up'].map((name) => ({
         name: `getCleanupSettings ${name}`,
         golden: `cleanup-settings/${name}.json`,
         call: (api: RecordingsApi) => api.getCleanupSettings(),
         method: 'GET',
-        url: 'https://scribe.example.com/api/settings/cleanup',
+        url: 'https://scribe.example.com/api/app/settings/cleanup',
       })),
       {
         name: 'putCleanupSettings',
         golden: 'cleanup-settings/member.json',
         call: (api) => api.putCleanupSettings(settingsRequest as never),
         method: 'PUT',
-        url: 'https://scribe.example.com/api/settings/cleanup',
+        url: 'https://scribe.example.com/api/app/settings/cleanup',
         body: settingsRequest,
       },
     ];
