@@ -128,6 +128,17 @@ final class WatchLinkCoreTests: XCTestCase {
     XCTAssertEqual(commands.map(\.sentAtMs), [42, 42])
   }
 
+  func testDefaultIdGeneratorGivesDistinctValidUUIDs() async {
+    let port = FakePort()
+    let core = WatchLinkCore(port: port)
+    _ = await core.send("pause", recordingId: "rec")
+    _ = await core.send("pause", recordingId: "rec")
+    let ids = port.sent.compactMap(WatchProtocol.decodeCommand).map(\.id)
+    XCTAssertEqual(ids.count, 2)
+    XCTAssertNotEqual(ids[0], ids[1])
+    XCTAssertTrue(ids.allSatisfy { UUID(uuidString: $0) != nil })
+  }
+
   func testSendsOnceAndNeverRetriesAfterAFailure() async {
     let port = FakePort()
     port.onSend = { _, error in error(Boom()) }
