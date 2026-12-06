@@ -12,7 +12,9 @@ public static class TestPostgresDatabases
 
     private const string NamePrefix = "sw_test_";
 
-    private static readonly ConcurrentDictionary<string, string> ConnectionsByPath = new();
+    private static readonly ConcurrentDictionary<string, Lazy<string>> ConnectionsByPath = new();
+
+    private static readonly ConcurrentDictionary<string, SemaphoreSlim> CreationLocks = new(StringComparer.Ordinal);
 
     private static readonly ConcurrentDictionary<string, byte> Owned = new();
 
@@ -34,13 +36,17 @@ public static class TestPostgresDatabases
             return new Dictionary<string, string?>();
         }
 
-        var connectionString = ConnectionsByPath.GetOrAdd(dbPath, CreateSharedForPath);
+        var fullPath = Path.GetFullPath(dbPath);
+        var connectionString = ConnectionsByPath
+            .GetOrAdd(fullPath, path => new Lazy<string>(() => CreateSharedForPath(path), LazyThreadSafetyMode.ExecutionAndPublication))
+            .Value;
         return new Dictionary<string, string?> { [DatabaseProviders.ConnectionSetting] = connectionString };
     }
 
     public static string DatabaseNameFor(string dbPath)
     {
-        var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(dbPath))).ToLowerInvariant();
+        var normalizedPath = Path.GetFullPath(dbPath);
+        var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(normalizedPath))).ToLowerInvariant();
         var maxHashLength = 63 - NamePrefix.Length;
         return NamePrefix + hash[..Math.Min(hash.Length, maxHashLength)];
     }
@@ -107,13 +113,22 @@ public static class TestPostgresDatabases
     private static string CreateSharedForPath(string dbPath)
     {
         var name = DatabaseNameFor(dbPath);
-        if (!DatabaseExists(name))
+        var gate = CreationLocks.GetOrAdd(name, _ => new SemaphoreSlim(1, 1));
+        gate.Wait();
+        try
         {
-            CreateDatabase(name);
-            RecordOwned(name);
-        }
+            if (!DatabaseExists(name))
+            {
+                CreateDatabase(name);
+                RecordOwned(name);
+            }
 
-        return ConnectionStringFor(name);
+            return ConnectionStringFor(name);
+        }
+        finally
+        {
+            gate.Release();
+        }
     }
 
     private static void CreateDatabase(string name)

@@ -75,6 +75,36 @@ public sealed class PostgresAcceptanceTests : RecordingsFixture
     }
 
     [Test]
+    public async Task Postgres_WhenStoredEmailDiffersOnlyInCaseFromSignIn_ShouldReturnSameUser()
+    {
+        var connection = TestPostgresDatabases.CreateEmpty();
+        await using var factory = TestAppFactory.Create(
+            TestAppFactory.NewDatabasePath(),
+            ADMIN_EMAIL,
+            new FakeTimeProvider(new DateTimeOffset(2026, 6, 8, 12, 0, 0, TimeSpan.Zero)),
+            extraConfig: new Dictionary<string, string?> { [DatabaseProviders.ConnectionSetting] = connection });
+        await using var scope = factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var accounts = scope.ServiceProvider.GetRequiredService<IUserAccounts>();
+        var now = new DateTimeOffset(2026, 6, 8, 12, 0, 0, TimeSpan.Zero);
+        var stored = new User
+        {
+            Id = Guid.NewGuid(),
+            Email = "Mixed@Example.test",
+            Name = "Mixed",
+            CreatedAt = now,
+            State = UserState.Approved,
+        };
+        db.Users.Add(stored);
+        await db.SaveChangesAsync();
+
+        var outcome = await accounts.SignInThroughProxyAsync("mixed@example.test", "Mixed");
+        outcome.User.ShouldNotBeNull();
+        outcome.User.Id.ShouldBe(stored.Id);
+        (await db.Users.CountAsync()).ShouldBe(1);
+    }
+
+    [Test]
     public async Task Postgres_WhenEmailsDifferOnlyInCase_ShouldRefuseTheSecond()
     {
         var connection = TestPostgresDatabases.CreateEmpty();

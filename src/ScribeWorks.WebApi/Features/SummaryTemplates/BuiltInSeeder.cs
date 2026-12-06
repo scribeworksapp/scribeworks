@@ -16,52 +16,7 @@ public sealed class BuiltInSeeder(IServiceScopeFactory scopes, TimeProvider cloc
     {
         using var scope = scopes.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-        var now = clock.GetUtcNow();
-        var rows = await db.SummaryTemplates.Where(t => t.BuiltInKey != null).ToDictionaryAsync(t => t.BuiltInKey!, cancellationToken);
-        var added = 0;
-        var updated = 0;
-        for (var order = 0; order < BuiltInTemplates.All.Count; order++)
-        {
-            var code = BuiltInTemplates.All[order];
-            if (!rows.TryGetValue(code.Key, out var row))
-            {
-                var template = new SummaryTemplate
-                {
-                    Id = Guid.NewGuid(),
-                    Scope = SummaryTemplateScope.Server,
-                    BuiltInKey = code.Key,
-                    BuiltInContentVersion = code.ContentVersion,
-                    Name = code.Name,
-                    WhenToUse = code.WhenToUse,
-                    Instructions = code.Instructions,
-                    InDetect = code.InDetect,
-                    SortOrder = order,
-                    CreatedAt = now,
-                    UpdatedAt = now,
-                };
-                db.SummaryTemplates.Add(template);
-                db.SummaryTemplateSections.AddRange(code.Sections.Select((s, position) => Section(template.Id, position, s.Heading, s.Instruction)));
-                added++;
-            }
-            else if (!row.Changed && code.ContentVersion > row.BuiltInContentVersion)
-            {
-                row.Name = code.Name;
-                row.WhenToUse = code.WhenToUse;
-                row.Instructions = code.Instructions;
-                row.InDetect = code.InDetect;
-                row.BuiltInContentVersion = code.ContentVersion;
-                row.Version++;
-                row.UpdatedAt = now;
-                await ReplaceSectionsAsync(db, row.Id, code.Sections.Select(s => (s.Heading, s.Instruction)).ToList(), cancellationToken);
-                updated++;
-            }
-        }
-
-        if (added + updated > 0)
-        {
-            await db.SaveChangesAsync(cancellationToken);
-        }
-        logger.LogInformation("Built-in summary templates: {Added} added, {Updated} updated", added, updated);
+        await BuiltInTemplateSeeding.EnsureAsync(db, clock, logger, cancellationToken);
     }
 
     public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
@@ -73,9 +28,12 @@ public sealed class BuiltInSeeder(IServiceScopeFactory scopes, TimeProvider cloc
         db.SummaryTemplateSections.RemoveRange(old);
         // Positions are part of the key, so the new rows are written after the old ones are gone.
         await db.SaveChangesAsync(cancellationToken);
-        db.SummaryTemplateSections.AddRange(sections.Select((s, position) => Section(templateId, position, s.Heading, s.Instruction)));
+        db.SummaryTemplateSections.AddRange(sections.Select((s, position) => new SummaryTemplateSection
+        {
+            TemplateId = templateId,
+            Position = position,
+            Heading = s.Heading,
+            Instruction = s.Instruction,
+        }));
     }
-
-    private static SummaryTemplateSection Section(Guid templateId, int position, string heading, string instruction)
-        => new() { TemplateId = templateId, Position = position, Heading = heading, Instruction = instruction };
 }

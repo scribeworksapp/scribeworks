@@ -60,7 +60,7 @@ public class UserAccounts(
     // SQLite runs one writer at a time, so reading "is there an admin" and saving can't go stale between the two.
     public async Task<User> SignInAsync(string email, string name, string? photoUrl)
     {
-        var user = await db.Users.SingleOrDefaultAsync(u => u.Email == email);
+        var user = await UsersMatchingEmail(email).SingleOrDefaultAsync();
         var isNew = user == null;
         if (user == null)
         {
@@ -89,7 +89,7 @@ public class UserAccounts(
         {
             return await AcceptInviteAsync(email, name, photoUrl, inviteToken);
         }
-        if (!await db.Users.AnyAsync(u => u.Email == email) && !await IsBootstrapAdminAsync(email))
+        if (!await UsersMatchingEmail(email).AnyAsync() && !await IsBootstrapAdminAsync(email))
         {
             if (IsAllowedDomain(email))
             {
@@ -106,7 +106,7 @@ public class UserAccounts(
     public async Task<SignInOutcome> SignInThroughProxyAsync(string email, string? name)
     {
         email = email.Trim().ToLowerInvariant();
-        var user = await db.Users.SingleOrDefaultAsync(u => u.Email == email);
+        var user = await UsersMatchingEmail(email).SingleOrDefaultAsync();
         if (user == null)
         {
             try
@@ -117,7 +117,7 @@ public class UserAccounts(
             {
                 // Two first requests raced (a page load fires several calls before any has a cookie); the other one won.
                 db.ChangeTracker.Clear();
-                user = await db.Users.SingleAsync(u => u.Email == email);
+                user = await UsersMatchingEmail(email).SingleAsync();
             }
         }
         if (user.State == UserState.Rejected)
@@ -190,7 +190,7 @@ public class UserAccounts(
             return SignInOutcome.Of(SignInResult.WrongAccount);
         }
         await using var transaction = await db.Database.BeginTransactionAsync();
-        var user = await db.Users.SingleOrDefaultAsync(u => u.Email == email);
+        var user = await UsersMatchingEmail(email).SingleOrDefaultAsync();
         var isNew = user == null;
         if (user == null)
         {
@@ -306,6 +306,11 @@ public class UserAccounts(
 
     private async Task<User> GetAsync(Guid id)
         => await db.Users.SingleOrDefaultAsync(u => u.Id == id) ?? throw new NotFoundException("not_found");
+
+    private IQueryable<User> UsersMatchingEmail(string email)
+        => db.Database.IsNpgsql()
+            ? db.Users.Where(u => u.Email.ToLower() == email.ToLower())
+            : db.Users.Where(u => u.Email == email);
 
     private async Task<bool> IsBootstrapAdminAsync(string email)
         => string.Equals(configuration[ADMIN_EMAIL_SETTING]?.Trim(), email.Trim(), StringComparison.OrdinalIgnoreCase)

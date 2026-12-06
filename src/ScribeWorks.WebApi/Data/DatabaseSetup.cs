@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using ScribeWorks.WebApi.Features.Agents.Search;
+using ScribeWorks.WebApi.Features.SummaryTemplates;
 using ScribeWorks.WebApi.Infrastructure.Identity;
 
 namespace ScribeWorks.WebApi.Data;
@@ -21,16 +22,42 @@ public static class DatabaseSetup
         services.AddDbContext<PostgresAppDbContext>((provider, options) =>
         {
             var configuration = provider.GetRequiredService<IConfiguration>();
+            var raw = configuration[DatabaseProviders.ConnectionSetting]!;
+            EnsurePostgresConnectionSupported(raw);
             options.UseNpgsql(
-                configuration[DatabaseProviders.ConnectionSetting],
-                npgsql => npgsql.MigrationsAssembly(typeof(PostgresAppDbContext).Assembly.GetName().Name)
-                    .MigrationsHistoryTable("__EFMigrationsHistory", "public"));
+                raw,
+                npgsql => npgsql.MigrationsAssembly(typeof(PostgresAppDbContext).Assembly.GetName().Name));
+            AppDbContextOptionsApplier.ApplyAppDbContextConfigurations(provider, options);
         });
         services.AddScoped<AppDbContext>(provider => DatabaseProviders.UsesPostgres(provider.GetRequiredService<IConfiguration>())
             ? provider.GetRequiredService<PostgresAppDbContext>()
             : new AppDbContext(provider.GetRequiredService<DbContextOptions<AppDbContext>>()));
         services.AddTranscriptSearch();
         return services;
+    }
+
+    public static void EnsurePostgresConnectionSupported(string connectionString)
+    {
+        var builder = new NpgsqlConnectionStringBuilder(connectionString);
+        if (builder.Multiplexing)
+        {
+            throw new InvalidOperationException(
+                "SCRIBEWORKS_DB_CONNECTION: Multiplexing=true is not supported. Startup migrations and advisory locks require a stable physical session per open connection; disable multiplexing on this connection string.");
+        }
+    }
+
+    public static string FormatPostgresConnectionForLog(string connectionString)
+    {
+        var source = new NpgsqlConnectionStringBuilder(connectionString);
+        var safe = new NpgsqlConnectionStringBuilder
+        {
+            Host = source.Host,
+            Port = source.Port,
+            Database = source.Database,
+            Username = source.Username,
+            SearchPath = source.SearchPath,
+        };
+        return safe.ConnectionString;
     }
 
     public static async Task MigrateScribeWorksDatabaseAsync(this WebApplication app)
@@ -40,8 +67,10 @@ public static class DatabaseSetup
         if (DatabaseProviders.UsesPostgres(configuration))
         {
             var raw = configuration[DatabaseProviders.ConnectionSetting]!;
-            var logged = new NpgsqlConnectionStringBuilder(raw) { Password = null };
-            app.Logger.LogInformation("Database provider Postgres ({Connection})", logged.ConnectionString);
+            EnsurePostgresConnectionSupported(raw);
+            app.Logger.LogInformation(
+                "Database provider Postgres ({Connection})",
+                FormatPostgresConnectionForLog(raw));
         }
         else
         {
@@ -59,6 +88,11 @@ public static class DatabaseSetup
                 try
                 {
                     await db.Database.MigrateAsync();
+                    await BuiltInTemplateSeeding.EnsureAsync(
+                        db,
+                        scope.ServiceProvider.GetRequiredService<TimeProvider>(),
+                        scope.ServiceProvider.GetRequiredService<ILogger<BuiltInSeeder>>(),
+                        default);
                 }
                 finally
                 {

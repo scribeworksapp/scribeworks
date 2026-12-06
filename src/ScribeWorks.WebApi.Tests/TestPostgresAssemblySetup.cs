@@ -8,7 +8,7 @@ public sealed class TestPostgresAssemblySetup
     [OneTimeTearDown]
     public void DropOwnedPostgresDatabases()
     {
-        if (TestPostgresDatabases.IsEnabled)
+        if (TestPostgresDatabases.OwnedNames.Count > 0)
         {
             TestPostgresDatabases.DropAllOwnedThisRun();
         }

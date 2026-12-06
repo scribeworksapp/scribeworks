@@ -21,14 +21,17 @@ public sealed class TestDatabasesCleanupTests
             create.ExecuteNonQuery();
         }
 
-        TestPostgresDatabases.DropOwnedDatabases(owned);
-
-        TestPostgresDatabases.DatabaseExists(firstName).ShouldBeFalse();
-        TestPostgresDatabases.DatabaseExists(secondName).ShouldBeFalse();
-        TestPostgresDatabases.DatabaseExists(foreignName).ShouldBeTrue();
-
-        using (var admin = new Npgsql.NpgsqlConnection(TestPostgresServer.AdminConnectionString))
+        try
         {
+            TestPostgresDatabases.DropOwnedDatabases(owned);
+
+            TestPostgresDatabases.DatabaseExists(firstName).ShouldBeFalse();
+            TestPostgresDatabases.DatabaseExists(secondName).ShouldBeFalse();
+            TestPostgresDatabases.DatabaseExists(foreignName).ShouldBeTrue();
+        }
+        finally
+        {
+            using var admin = new Npgsql.NpgsqlConnection(TestPostgresServer.AdminConnectionString);
             admin.Open();
             using var drop = new Npgsql.NpgsqlCommand($"DROP DATABASE IF EXISTS \"{foreignName}\" WITH (FORCE)", admin);
             drop.ExecuteNonQuery();
