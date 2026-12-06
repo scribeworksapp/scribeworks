@@ -21,6 +21,7 @@ import type { SourceKind } from '../../core/sources/types';
 import { useServices } from '../../services/ServicesProvider';
 import { fonts, Icon, type IconName, useTheme } from '../../theme';
 import { StatePill } from '../../theme/StatePill';
+import { LockScreenTag } from '../shared/LockScreenTag';
 import { clockLabel } from '../../core/format/clockLabel';
 import { durationLabel } from '../home/recordingRows';
 import { screenTestIds } from '../screenTestIds';
@@ -384,6 +385,7 @@ export function RecordingScreen({ now = () => new Date() }: { now?: () => Date }
         >
           {rec.sourceName}
         </Text>
+        {rec.startedFrom === 'lockScreen' && <LockScreenTag />}
         <Text style={[styles.meta, { color: colors.inkMuted }]} numberOfLines={1}>
           {whenLabel(rec.recordedAt, now())}
         </Text>
