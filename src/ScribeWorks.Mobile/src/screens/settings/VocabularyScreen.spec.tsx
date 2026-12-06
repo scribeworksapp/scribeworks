@@ -15,6 +15,7 @@ const stored: StoredVocabulary = {
       id: 't1',
       writeAs: 'kubectl',
       heardAs: ['cube control'],
+      note: null,
       list: 'mine',
       locked: false,
       overridesServer: false,
@@ -25,6 +26,7 @@ const stored: StoredVocabulary = {
       id: 't2',
       writeAs: 'Halyard',
       heardAs: ['hal yard', 'howl yard'],
+      note: null,
       list: 'server',
       locked: true,
       overridesServer: false,
@@ -35,6 +37,7 @@ const stored: StoredVocabulary = {
       id: 't3',
       writeAs: 'MinIO',
       heardAs: ['min io'],
+      note: 'Our object store',
       list: 'mine',
       locked: false,
       overridesServer: false,
@@ -91,7 +94,10 @@ describe('vocabulary screen', () => {
     await fireEvent.press(screen.getByText('Save'));
     await waitFor(() => expect(syncVocabulary).toHaveBeenCalledTimes(1));
     expect(api.updatedTerms).toEqual([
-      { id: 't3', request: { writeAs: 'MinIO', heardAs: ['min io', 'mini o'], note: null } },
+      {
+        id: 't3',
+        request: { writeAs: 'MinIO', heardAs: ['min io', 'mini o'], note: 'Our object store' },
+      },
     ]);
     expect(screen.queryByLabelText('Write as')).not.toBeOnTheScreen();
   });

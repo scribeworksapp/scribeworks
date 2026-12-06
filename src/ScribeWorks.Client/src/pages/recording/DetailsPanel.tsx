@@ -38,7 +38,7 @@ export function DetailsPanel({
   ];
   return (
     <>
-      <CleanupCard cleanup={recording.cleanup} recordingId={recording.id} />
+      <CleanupCard cleanup={recording.cleanup} recordingId={recording.id} canRun={owner} />
       <section aria-label="Details" className="panel p-4">
         <h2 className="text-xs font-bold tracking-widest text-ink-muted uppercase">Recording</h2>
         <dl className="mt-3 grid grid-cols-[96px_1fr] gap-x-3 gap-y-2 text-sm">

@@ -7,6 +7,7 @@ export interface PhoneVocabularyRow {
   id: string;
   writeAs: string;
   heardAs: string[];
+  note: string | null;
   list: VocabularyList;
   locked: boolean;
   overridesServer: boolean;

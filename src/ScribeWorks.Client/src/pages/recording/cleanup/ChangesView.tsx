@@ -18,8 +18,7 @@ type State =
   | { kind: 'error'; message: string };
 
 // The clean text over the raw text: removed, added and vocabulary words, each with its own mark.
-export function ChangesView({ recordingId }: ChangesViewProps) {
-  // TODO: make each time seek through onSeek once the changes contract carries each segment's start in milliseconds.
+export function ChangesView({ recordingId, onSeek }: ChangesViewProps) {
   const [state, setState] = useState<State>({ kind: 'loading' });
 
   const load = useCallback(async () => {
@@ -59,7 +58,13 @@ export function ChangesView({ recordingId }: ChangesViewProps) {
           <ol className="grid gap-3">
             {state.data.segments.map((segment) => (
               <li key={segment.index} className="grid grid-cols-[4rem_1fr] gap-3">
-                <span className="font-mono text-meta text-ink-muted">{segment.timeLabel}</span>
+                <button
+                  type="button"
+                  onClick={() => onSeek(segment.startMs)}
+                  className="font-mono text-meta text-ink-muted hover:text-ink"
+                >
+                  {segment.timeLabel}
+                </button>
                 <p>
                   {segment.tokens.map((token, i) => (
                     <span key={i}>

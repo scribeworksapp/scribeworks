@@ -90,7 +90,12 @@ export type CleanupView = {
 export type DiffKind = 'same' | 'removed' | 'added' | 'vocab';
 
 export type ChangesToken = { text: string; kind: DiffKind; heardAs: string | null };
-export type ChangesSegment = { index: number; timeLabel: string; tokens: ChangesToken[] };
+export type ChangesSegment = {
+  index: number;
+  startMs: number;
+  timeLabel: string;
+  tokens: ChangesToken[];
+};
 export type ChangesLegendItem = { kind: DiffKind; label: string };
 export type ChangesView = { segments: ChangesSegment[]; legend: ChangesLegendItem[] };
 

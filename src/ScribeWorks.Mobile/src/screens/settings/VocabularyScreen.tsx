@@ -63,8 +63,8 @@ export function VocabularyScreen() {
           cleanUpRecordingIds: [],
         });
       } else if (editing) {
-        // TODO: pass the term's note once the phone list carries it; the phone view has none, so this clears it.
-        await api.updateTerm(editing.id, { writeAs, heardAs, note: null });
+        // The phone doesn't edit notes, so it sends the one the list carries back unchanged.
+        await api.updateTerm(editing.id, { writeAs, heardAs, note: editing.note });
       }
     } catch {
       throw new Error('The word was not saved. Check your connection and try again.');

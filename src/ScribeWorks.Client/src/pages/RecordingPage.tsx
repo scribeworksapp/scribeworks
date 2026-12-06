@@ -316,11 +316,14 @@ function RecordingBody({
                   cleanup={recording.cleanup}
                   recordingId={recording.id}
                   isAdmin={isAdmin}
+                  viewer={viewer}
+                  onStarted={(cleanup) => onChanged({ ...recording, cleanup })}
                   modeMenu={
                     <ModeMenu
                       cleanup={recording.cleanup}
                       recordingId={recording.id}
                       variant="banner"
+                      canRun={!viewer}
                     />
                   }
                   onShowChanges={() => setView('changes')}
@@ -337,6 +340,7 @@ function RecordingBody({
                           cleanup={recording.cleanup}
                           recordingId={recording.id}
                           variant="header"
+                          canRun={!viewer}
                         />
                         <CleanupPill cleanup={recording.cleanup} />
                         <span className="text-meta text-ink-muted">
@@ -417,11 +421,13 @@ function RecordingBody({
                         />
                       )}
                     </div>
-                    <SelectionToolbar
-                      recordingId={recording.id}
-                      isAdmin={isAdmin}
-                      containerRef={transcriptBody}
-                    />
+                    {!viewer && (
+                      <SelectionToolbar
+                        recordingId={recording.id}
+                        isAdmin={isAdmin}
+                        containerRef={transcriptBody}
+                      />
+                    )}
                   </section>
                 </LineSelectionProvider>
               </div>
