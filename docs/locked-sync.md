@@ -41,7 +41,7 @@ Nothing runs while the phone is locked. The recording transcribes and uploads th
 Settings › While the phone is locked:
 
 - **Transcribe and upload** is on by default. Off means nothing runs after Stop until you open the app, and no card stays behind.
-- **Only while charging** is off by default. When on, nothing runs after Stop until the phone is plugged in.
+- **Only while charging** is off by default. When on, nothing runs while the phone is locked until it is plugged in. Opening the app still syncs.
 - **Lock-screen card** (Android) or **Live Activities** (iPhone) is a read-only row that says whether the system lets us show it.
 
 ScribeWorks asks for notification permission the first time you record. When it's off, the Record screen shows a banner, and recording still works.
@@ -78,9 +78,9 @@ Run the Android part on the S25 Ultra and the iPhone parts on a TestFlight build
 
 1. Record for 2 minutes, tap Stop in the app, and lock the phone at once. Expected: the system card shows `Transcribing` with a percentage, then `Uploading`, then ends. The recording is on the server.
 2. Record and tap Stop on the Live Activity while locked. Expected: the same as step 1. If it doesn't, say what you saw. This is unconfirmed.
-3. Record, stop and lock the phone as in step 1, and while the system card shows, tap its × the system card's ×. Expected: the work stops, and it finishes when you open the app.
+3. Record, stop and lock the phone as in step 1, and while the system card shows, tap its ×. Expected: the work stops, and it finishes when you open the app.
 4. Add both lock-screen widgets. Expected: they show `N to sync`, then the time of the last sync. Restart the phone. Expected: they show placeholders until the first unlock.
-5. Turn the server off, record and stop, then lock the phone for 10 minutes. Turn the server on so the queued recording can upload while the phone is still locked. Expected: it uploads. This shows the signed-in session can be read while locked.
+5. Record for about 30 minutes, stop, and lock the phone straight away. Expected: transcription, then upload, finish while the phone is locked. The upload starts after 10 or more minutes locked, so this shows the signed-in session can be read while locked.
 
 ### iPhone, iOS 17 to 25
 
