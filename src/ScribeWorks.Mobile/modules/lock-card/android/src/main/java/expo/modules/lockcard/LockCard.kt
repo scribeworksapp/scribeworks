@@ -24,7 +24,6 @@ object LockCard {
     val builder = base(context, card)
       .setOngoing(true)
       .setOnlyAlertOnce(true)
-      .setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
       .addAction(
         action(
           context,
@@ -36,6 +35,7 @@ object LockCard {
       )
       .addAction(action(context, "Bookmark", RecorderService.ACTION_BOOKMARK, REQUEST_BOOKMARK, android.R.drawable.star_off))
       .addAction(action(context, "Stop", RecorderService.ACTION_STOP, REQUEST_STOP, android.R.drawable.ic_delete))
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) builder.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
     openApp(context)?.let { builder.setContentIntent(it) }
     if (Build.VERSION.SDK_INT >= 36) builder.setRequestPromotedOngoing(true)
     return builder.build()
@@ -68,9 +68,10 @@ object LockCard {
   private fun action(context: Context, title: String, action: String, requestCode: Int, icon: Int): Notification.Action {
     val intent = Intent(context, RecorderService::class.java).setAction(action)
     val pending = PendingIntent.getService(context, requestCode, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-    return Notification.Action.Builder(Icon.createWithResource("android", icon), title, pending)
-      .setAuthenticationRequired(false)
-      .build()
+    val builder = Notification.Action.Builder(Icon.createWithResource("android", icon), title, pending)
+    // Without this the buttons need an unlock on a secure lock screen (API 31+).
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) builder.setAuthenticationRequired(false)
+    return builder.build()
   }
 
   private fun ensureChannel(context: Context) {

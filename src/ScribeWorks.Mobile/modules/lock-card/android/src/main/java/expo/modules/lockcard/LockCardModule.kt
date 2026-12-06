@@ -7,6 +7,8 @@ import expo.modules.kotlin.exception.CodedException
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 
+private const val START_TIMEOUT_MS = 5_000L
+
 class LockCardModule : Module() {
   private val context: Context
     get() = appContext.reactContext?.applicationContext ?: throw CodedException("ERR_NO_CONTEXT", "No Android context", null)
@@ -36,15 +38,20 @@ class LockCardModule : Module() {
     OnDestroy { if (RecorderController.listener === listener) RecorderController.listener = null }
 
     AsyncFunction("start") {
-      if (RecorderController.active) throw CodedException("ERR_ALREADY_RECORDING", "A recording is already in progress", null)
-      val status = RecorderController.reserve()
+      val handshake = try {
+        RecorderController.reserve()
+      } catch (e: IllegalStateException) {
+        throw CodedException("ERR_ALREADY_RECORDING", "A recording is already in progress", e)
+      }
       try {
         send(RecorderService.ACTION_START)
+        // Resolves only after the service called startForeground and the MediaRecorder started.
+        handshake.await(START_TIMEOUT_MS)
       } catch (e: Exception) {
-        RecorderController.discard(context)
+        RecorderController.startFailed(context, e)
         throw CodedException("ERR_START_FAILED", "The recorder could not start: ${e.message}", e)
       }
-      status
+      RecorderController.status()
     }
 
     AsyncFunction("pause") { RecorderController.pause(context) }

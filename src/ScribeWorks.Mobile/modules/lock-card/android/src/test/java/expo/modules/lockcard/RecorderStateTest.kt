@@ -24,11 +24,14 @@ class RecorderStateTest {
 
   @Test
   fun `discard leaves no pending stop`() {
+    val file = pendingFile()
     val state = RecorderState()
     state.start("a", 0, 1_000, 420)
     state.discard()
     assertFalse(state.active)
-    assertTrue(PendingStops.list(pendingFile()).isEmpty())
+    // Nothing is left to stop, so nothing can reach the pending-stops file.
+    assertThrows(IllegalStateException::class.java) { state.stop(5, "file:///a") { PendingStops.append(file, it) } }
+    assertTrue(PendingStops.list(file).isEmpty())
   }
 
   @Test

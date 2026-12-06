@@ -1,5 +1,8 @@
 package expo.modules.lockcard
 
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.ExecutionException
+import java.util.concurrent.TimeUnit
 import kotlin.math.log10
 import kotlin.math.max
 
@@ -139,4 +142,27 @@ object Metering {
   /** MediaRecorder.getMaxAmplitude() (0..32767) to dBFS, -160..0. */
   fun dbfs(amplitude: Int): Double =
     if (amplitude <= 0) -160.0 else maxOf(-160.0, minOf(0.0, 20 * log10(amplitude / 32767.0)))
+}
+
+/**
+ * start() settles only after the service is in the foreground and the recorder has started. The service completes or
+ * fails it; the caller waits. Pure, so the ordering is tested on the JVM.
+ */
+class StartHandshake {
+  private val result = CompletableFuture<Unit>()
+
+  fun complete() { result.complete(Unit) }
+
+  fun fail(error: Throwable) { result.completeExceptionally(error) }
+
+  /** Returns once complete() ran; throws the failure from fail(), or IllegalStateException on timeout. */
+  fun await(timeoutMs: Long) {
+    try {
+      result.get(timeoutMs, TimeUnit.MILLISECONDS)
+    } catch (e: ExecutionException) {
+      throw e.cause ?: e
+    } catch (e: java.util.concurrent.TimeoutException) {
+      throw IllegalStateException("The recorder did not start in time", e)
+    }
+  }
 }

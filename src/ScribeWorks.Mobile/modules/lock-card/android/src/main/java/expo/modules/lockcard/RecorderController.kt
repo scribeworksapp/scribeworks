@@ -25,6 +25,7 @@ object RecorderController {
   private val state = RecorderState()
   private var recorder: MediaRecorder? = null
   private var file: File? = null
+  private var handshake: StartHandshake? = null
 
   private fun now() = SystemClock.elapsedRealtime()
 
@@ -41,10 +42,21 @@ object RecorderController {
     )
   }
 
-  /** Claims the recording before the service starts, so start() can resolve with the real status and refuse a second one. */
-  fun reserve(): Map<String, Any?> = synchronized(lock) {
+  /** Claims the recording and returns the handshake the service completes once it is recording. Refuses a second start. */
+  fun reserve(): StartHandshake = synchronized(lock) {
+    check(!state.active) { "A recording is already in progress" }
     reserveLocked()
-    statusLocked()
+    StartHandshake().also { handshake = it }
+  }
+
+  /** The service calls this once it is foreground and recording. */
+  fun started() = synchronized(lock) { handshake?.complete(); handshake = null }
+
+  /** The service calls this when it could not start; cleans up state, file, recorder and card. */
+  fun startFailed(context: Context, error: Throwable) {
+    val pending = synchronized(lock) { handshake.also { handshake = null } }
+    discard(context)
+    pending?.fail(error)
   }
 
   /** True once the MediaRecorder is running (a reservation alone does not count). */
@@ -58,10 +70,11 @@ object RecorderController {
     if (!state.active) reserveLocked()
     if (recorder != null) return@synchronized
     val id = checkNotNull(state.id)
+    val dir = File(context.filesDir, "recordings").also { it.mkdirs() }
+    val target = File(dir, "$id.m4a")
+    var rec: MediaRecorder? = null
     try {
-      val dir = File(context.filesDir, "recordings").also { it.mkdirs() }
-      val target = File(dir, "$id.m4a")
-      val rec = if (Build.VERSION.SDK_INT >= 31) MediaRecorder(context) else @Suppress("DEPRECATION") MediaRecorder()
+      rec = if (Build.VERSION.SDK_INT >= 31) MediaRecorder(context) else @Suppress("DEPRECATION") MediaRecorder()
       rec.setAudioSource(MediaRecorder.AudioSource.MIC)
       rec.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
       rec.setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
@@ -74,10 +87,9 @@ object RecorderController {
       recorder = rec
       file = target
     } catch (e: Exception) {
-      state.discard()
-      recorder = null
-      file = null
-      emitStatus()
+      // The caller (startFailed) discards the state; free the recorder and the empty file here.
+      try { rec?.release() } catch (_: RuntimeException) {}
+      target.delete()
       throw e
     }
     emitStatus()
@@ -90,16 +102,18 @@ object RecorderController {
 
   fun pause(context: Context) = synchronized(lock) {
     val rec = recorder ?: return@synchronized
-    if (state.pause(now())) {
+    if (state.phase == Phase.RECORDING) {
       rec.pause()
+      state.pause(now())
       changed(context)
     }
   }
 
   fun resume(context: Context) = synchronized(lock) {
     val rec = recorder ?: return@synchronized
-    if (state.resume(now())) {
+    if (state.phase == Phase.PAUSED) {
       rec.resume()
+      state.resume(now())
       changed(context)
     }
   }
