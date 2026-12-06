@@ -3,11 +3,15 @@ package app.scribeworks.mobile.wear
 import android.app.Application
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import androidx.wear.phone.interactions.notifications.BridgingConfig
+import androidx.wear.phone.interactions.notifications.BridgingManager
 
 class WearApp : Application() {
   override fun onCreate() {
     super.onCreate()
     createRecordingChannel()
+    // D7: our own ongoing activity replaces the phone recording card, so stop bridging the phone's notifications.
+    BridgingManager.fromContext(this).setConfig(BridgingConfig.Builder(this, false).build())
   }
 
   private fun createRecordingChannel() {
