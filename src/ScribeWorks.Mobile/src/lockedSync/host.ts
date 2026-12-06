@@ -39,6 +39,18 @@ const SYNCED_LINGER_MS = 60_000;
 // Android: a window that closed at its limit (a 9 minute worker) or expired, with work left, schedules the next one soon.
 // Nothing else does: the presenter only schedules for waiting rows. Short, so a long transcription carries on across windows.
 const LIMIT_RESCHEDULE_MS = 60_000;
+// Windows in a row that close at their limit with the rows unchanged. One more reschedule would only re-send the same
+// bytes every ~10 minutes, so the second one leaves the card waiting for an app open or a card button.
+const MAX_STALLED_WINDOWS = 2;
+
+// The presenter owns the card words (C2), but its context has no onlyWhileCharging, so this one card is worded here.
+const CHARGING_CARD: CardPayload = {
+  title: 'Waits for charging',
+  text: 'Carries on when you plug in.',
+  progress: null,
+  ongoing: false,
+  action: null,
+};
 
 const handles = new WeakMap<object, LockedSyncHandle>();
 const openChecks = new WeakMap<object, () => boolean>();
@@ -95,12 +107,47 @@ export function startLockedSync(services: Services, env: HostEnv): LockedSyncHan
   let stoppedSinceResume = false;
   let lastCardKey = '';
   let armedKey: string | null | undefined;
+  // Rows (ids, stages, progress) when the current window began working, and how many limit windows in a row left them as is.
+  let openSnapshot = '';
+  let stalledSnapshot = '';
+  let stalledWindows = 0;
 
   const allowed = () => {
     const s = lockedSyncSettings.get();
     if (!s.transcribeWhileLocked) return false;
     if (s.onlyWhileCharging && !power.charging) return false;
     return env.platform !== 'ios' || lockedSync.continuedSupported();
+  };
+
+  // Android only: the one reason allowed() fails is Only while charging and the phone is unplugged. iOS syncs on open.
+  const waitsForCharging = () => {
+    const s = lockedSyncSettings.get();
+    return (
+      env.platform === 'android' &&
+      s.transcribeWhileLocked &&
+      s.onlyWhileCharging &&
+      !power.charging
+    );
+  };
+
+  // Posts the silent waiting card and asks for the worker that opens once the phone is plugged in; nothing if no work is left.
+  const waitForCharging = async () => {
+    const result = present(await repo.list());
+    lockedSync.writeWidget(result.widget);
+    if (result.phase === 'done') {
+      lockedSync.end(null, 0);
+      return;
+    }
+    lockedSync.end(CHARGING_CARD, 0);
+    lockedSync.schedule('charging', 0);
+  };
+
+  const snapshot = (rows: readonly LocalRecording[]) =>
+    rows.map((r) => `${r.id}:${r.stage}:${r.progress}`).join('|');
+
+  const resetStalled = () => {
+    stalledWindows = 0;
+    stalledSnapshot = '';
   };
 
   const serverHost = () => {
@@ -260,7 +307,10 @@ export function startLockedSync(services: Services, env: HostEnv): LockedSyncHan
     await mic.drain();
     if (myGen !== gen) return;
     if (!allowed()) {
-      await closeWindow(async () => lockedSync.end(null, 0));
+      await closeWindow(async () => {
+        if (waitsForCharging()) await waitForCharging();
+        else lockedSync.end(null, 0);
+      });
       return;
     }
     // Nothing is in flight in this runtime when it was not the app that opened the window.
@@ -269,7 +319,9 @@ export function startLockedSync(services: Services, env: HostEnv): LockedSyncHan
       await pipeline.resume();
       if (myGen !== gen) return;
     }
-    const result = present(await repo.list());
+    const openRows = await repo.list();
+    openSnapshot = snapshot(openRows);
+    const result = present(openRows);
     if (myGen !== gen) return;
     if (result.phase === 'done') {
       await closeWindow(async () => lockedSync.end(null, 0));
@@ -298,14 +350,28 @@ export function startLockedSync(services: Services, env: HostEnv): LockedSyncHan
     await closeWindow(async () => {
       stoppedSinceResume = true;
       await pipeline.stop();
-      const result = present(await repo.list());
+      const rows = await repo.list();
+      const result = present(rows);
       lockedSync.writeWidget(result.widget);
       if (result.phase !== 'done' && result.card) lockedSync.end(result.card, 0);
+      const atLimit = reason === 'limit' || reason === 'expired';
+      if (atLimit) {
+        const after = snapshot(rows);
+        // Stalled: this window left the rows exactly as it found them, and as the previous stalled window left them.
+        if (after === openSnapshot && (stalledWindows === 0 || after === stalledSnapshot)) {
+          stalledWindows++;
+          stalledSnapshot = after;
+        } else if (after === openSnapshot) {
+          stalledWindows = 1;
+          stalledSnapshot = after;
+        } else resetStalled();
+      } else resetStalled();
       if (result.schedule) lockedSync.schedule(result.schedule.reason, result.schedule.delayMs);
       else if (
         env.platform === 'android' &&
-        (reason === 'limit' || reason === 'expired') &&
-        result.phase === 'working'
+        atLimit &&
+        result.phase === 'working' &&
+        stalledWindows < MAX_STALLED_WINDOWS
       ) {
         lockedSync.schedule('later', LIMIT_RESCHEDULE_MS);
       }
@@ -314,6 +380,7 @@ export function startLockedSync(services: Services, env: HostEnv): LockedSyncHan
 
   const goToFront = async () => {
     inFront = true;
+    resetStalled();
     if (open) {
       await closeWindow(async () => {
         lockedSync.end(null, 0);
@@ -337,6 +404,9 @@ export function startLockedSync(services: Services, env: HostEnv): LockedSyncHan
     lockedSync.writeWidget(result.widget);
     if (env.platform === 'android' && !open && result.phase === 'working' && allowed()) {
       if (result.card) await begin(result.card);
+    } else if (!open && result.phase !== 'done' && waitsForCharging()) {
+      lockedSync.end(CHARGING_CARD, 0);
+      lockedSync.schedule('charging', 0);
     }
   };
 
@@ -414,6 +484,7 @@ export function startLockedSync(services: Services, env: HostEnv): LockedSyncHan
   listen(
     lockedSync.addListener('action', (event) => {
       void (async () => {
+        resetStalled();
         const rows = await repo.list();
         if (event.id === 'use_mobile_data') {
           services.mobileDataOnce.allow(
