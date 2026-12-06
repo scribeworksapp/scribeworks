@@ -1,20 +1,32 @@
+import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import type { StoredVocabulary } from '../../core/vocabulary/types';
 import type { ModelInfo } from '../../core/transcribe/ModelStore';
 import { whisperLanguages } from '../../models/modelCatalog';
 import { useServices } from '../../services/ServicesProvider';
 import { fonts, Icon, useTheme } from '../../theme';
 import { settingsSectionTestIds } from '../screenTestIds';
 import { OptionSheet } from './OptionSheet';
+import { syncedLabel } from './syncedLabel';
 
 // P6 › Transcription: the model (D17), its language (Whisper only) and the battery rule (D12).
 export function TranscriptionSection() {
   const { colors } = useTheme();
-  const { models } = useServices();
+  const { models, vocabularyStore } = useServices();
+  const router = useRouter();
+  const [vocabulary, setVocabulary] = useState<StoredVocabulary | null>(null);
   const [, rerender] = useState(0);
   const [picking, setPicking] = useState<'model' | 'language' | null>(null);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => models.subscribe(() => rerender((n) => n + 1)), [models]);
+  useEffect(() => {
+    let live = true;
+    void vocabularyStore.load().then((v) => live && setVocabulary(v));
+    return () => {
+      live = false;
+    };
+  }, [vocabularyStore]);
 
   const catalog = models.catalog();
   const selected = catalog.find((m) => m.id === models.selectedId()) ?? catalog[0];
@@ -126,6 +138,21 @@ export function TranscriptionSection() {
           }}
         />
       ) : null}
+
+      <Pressable accessibilityRole="button" style={row} onPress={() => router.push('/vocabulary')}>
+        <View style={styles.grow}>
+          <Text style={[styles.title, { color: colors.ink }]}>Vocabulary</Text>
+          <Text style={[styles.desc, { color: colors.inkMuted }]}>
+            {vocabulary
+              ? `Applied by server clean-up · synced ${syncedLabel(vocabulary.syncedAt)}`
+              : 'Not synced yet'}
+          </Text>
+        </View>
+        <Text style={[styles.value, { color: colors.inkMuted }]}>
+          {vocabulary ? `${vocabulary.counts.all} words` : ''}
+        </Text>
+        <Icon name="forward" color={colors.inkMuted} size={22} />
+      </Pressable>
 
       <View style={[row, styles.last]}>
         <View style={styles.grow}>
