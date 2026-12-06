@@ -1,43 +1,28 @@
 import ActivityKit
 import ExpoModulesCore
 
-final class NotBuiltException: Exception {
-  override var code: String { "ERR_LOCK_CARD_NOT_BUILT" }
-  override var reason: String { "The iOS recorder is not built yet" }
-}
-
-/// The native recorder as JS sees it (C1). The recorder and the Live Activity are stubs for now: only the status,
-/// the pending-stops file and `cardsEnabled` are real.
+/// The native recorder as JS sees it (C1). The recorder owns all state (`LockCardRecorder`); this only forwards.
 public final class LockCardModule: Module {
-  private static let idleStatus: [String: Any?] = [
-    "phase": "idle",
-    "id": nil,
-    "elapsedMs": 0,
-    "meteringDb": nil,
-    "bookmarkCount": 0
-  ]
-
   public func definition() -> ModuleDefinition {
     Name("LockCard")
 
     Events("onStatus", "onStopped")
 
-    // TODO: start AVAudioRecorder and the Live Activity.
-    AsyncFunction("start") { () -> [String: Any?] in
-      throw NotBuiltException()
+    OnCreate {
+      LockCardRecorder.shared.emit = { [weak self] name, body in self?.sendEvent(name, body) }
     }
-    AsyncFunction("pause") { () in throw NotBuiltException() }
-    AsyncFunction("resume") { () in throw NotBuiltException() }
-    AsyncFunction("bookmark") { () in throw NotBuiltException() }
-    AsyncFunction("stop") { () -> [String: Any] in
-      throw NotBuiltException()
+    OnDestroy {
+      LockCardRecorder.shared.emit = nil
     }
-    AsyncFunction("discard") { () in throw NotBuiltException() }
 
-    // TODO: read the recorder's state.
-    Function("getStatus") { () -> [String: Any?] in
-      Self.idleStatus
-    }
+    AsyncFunction("start") { () -> [String: Any?] in try LockCardRecorder.shared.start() }
+    AsyncFunction("pause") { () in try LockCardRecorder.shared.pause() }
+    AsyncFunction("resume") { () in try LockCardRecorder.shared.resume() }
+    AsyncFunction("bookmark") { () in try LockCardRecorder.shared.bookmark() }
+    AsyncFunction("stop") { () -> [String: Any] in try LockCardRecorder.shared.stop().asDictionary }
+    AsyncFunction("discard") { () in try LockCardRecorder.shared.discard() }
+
+    Function("getStatus") { () -> [String: Any?] in LockCardRecorder.shared.status() }
 
     AsyncFunction("pendingStops") { () -> [[String: Any]] in
       try PendingStops.shared.list().map { $0.asDictionary }
