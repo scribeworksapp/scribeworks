@@ -22,23 +22,6 @@ public static class TestPostgresDatabases
 
     public static IReadOnlyCollection<string> OwnedNames => [.. Owned.Keys];
 
-    public static string? ResolvePoolConnectionString(string dbPath, IReadOnlyDictionary<string, string?>? extraConfig)
-    {
-        if (extraConfig != null
-            && extraConfig.TryGetValue(DatabaseProviders.ConnectionSetting, out var explicitConnection)
-            && !string.IsNullOrWhiteSpace(explicitConnection))
-        {
-            return explicitConnection;
-        }
-
-        if (!IsEnabled)
-        {
-            return null;
-        }
-
-        return ConnectionStringFor(DatabaseNameFor(dbPath));
-    }
-
     public static IReadOnlyDictionary<string, string?> SettingsFor(string dbPath, IReadOnlyDictionary<string, string?>? extraConfig)
     {
         if (!IsEnabled)
@@ -46,9 +29,7 @@ public static class TestPostgresDatabases
             return new Dictionary<string, string?>();
         }
 
-        if (extraConfig != null
-            && extraConfig.TryGetValue(DatabaseProviders.ConnectionSetting, out var explicitConnection)
-            && !string.IsNullOrWhiteSpace(explicitConnection))
+        if (TryReadExplicitConnection(extraConfig, out _))
         {
             return new Dictionary<string, string?>();
         }
@@ -184,5 +165,26 @@ public static class TestPostgresDatabases
         using var command = new NpgsqlCommand(sql, connection);
         command.Parameters.AddWithValue("name", name);
         return (long)command.ExecuteScalar()!;
+    }
+
+    private static bool TryReadExplicitConnection(IReadOnlyDictionary<string, string?>? extraConfig, out string connection)
+    {
+        connection = string.Empty;
+        if (extraConfig == null)
+        {
+            return false;
+        }
+
+        foreach (var (key, value) in extraConfig)
+        {
+            if (string.Equals(key, DatabaseProviders.ConnectionSetting, StringComparison.OrdinalIgnoreCase)
+                && !string.IsNullOrWhiteSpace(value))
+            {
+                connection = value;
+                return true;
+            }
+        }
+
+        return false;
     }
 }

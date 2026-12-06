@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Time.Testing;
 using ScribeWorks.WebApi.Features.Cleanup.Engine;
 using ScribeWorks.WebApi.Infrastructure.Identity;
@@ -74,7 +75,20 @@ public static class TestAppFactory
         Action<IServiceCollection>? configureServices,
         bool withRealCleanupEngine) : WebApplicationFactory<ApiMarker>
     {
-        private readonly string? _postgresPoolConnectionString = TestPostgresDatabases.ResolvePoolConnectionString(dbPath, extraConfig);
+        private string? _postgresPoolConnectionString;
+
+        protected override IHost CreateHost(IHostBuilder builder)
+        {
+            var host = base.CreateHost(builder);
+            var configuration = host.Services.GetRequiredService<IConfiguration>();
+            var connection = configuration[DatabaseProviders.ConnectionSetting];
+            if (!string.IsNullOrWhiteSpace(connection))
+            {
+                _postgresPoolConnectionString = connection;
+            }
+
+            return host;
+        }
 
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {
@@ -120,20 +134,13 @@ public static class TestAppFactory
 
         public override async ValueTask DisposeAsync()
         {
-            await base.DisposeAsync();
-            ClearPostgresPoolForHost();
-        }
-
-        protected override void Dispose(bool disposing)
-        {
-            if (disposing)
+            try
             {
-                base.Dispose(disposing);
-                ClearPostgresPoolForHost();
+                await base.DisposeAsync();
             }
-            else
+            finally
             {
-                base.Dispose(disposing);
+                ClearPostgresPoolForHost();
             }
         }
 

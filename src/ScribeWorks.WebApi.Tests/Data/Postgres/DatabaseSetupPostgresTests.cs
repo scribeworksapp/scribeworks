@@ -1,7 +1,10 @@
 using System.Data.Common;
+using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
+using ScribeWorks.WebApi;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Time.Testing;
@@ -9,8 +12,8 @@ using ScribeWorks.WebApi.Data;
 using ScribeWorks.WebApi.Features.Accounts;
 using UserEntity = ScribeWorks.WebApi.Features.Accounts.User;
 using ScribeWorks.WebApi.Features.Summaries.Templates;
-using ScribeWorks.WebApi.Features.SummaryTemplates;
 using ScribeWorks.WebApi.Tests.Support;
+using Npgsql;
 
 namespace ScribeWorks.WebApi.Tests.Data.Postgres;
 
@@ -112,7 +115,6 @@ public sealed class DatabaseSetupPostgresTests
     [Test]
     public async Task Postgres_WhenTwoHostsStartConcurrentlyOnFreshDatabase_ShouldSeedBuiltInsOnce()
     {
-        ResetBuiltInSeedingTestHooks();
         var connection = TestPostgresDatabases.CreateEmpty();
         var extra = new Dictionary<string, string?> { [DatabaseProviders.ConnectionSetting] = connection };
         var clock = new FakeTimeProvider(new DateTimeOffset(2026, 6, 6, 12, 0, 0, TimeSpan.Zero));
@@ -149,116 +151,250 @@ public sealed class DatabaseSetupPostgresTests
     [Test]
     public async Task Postgres_WhenConcurrentHostsReachBuiltInSeed_ShouldSerializeInsideMigrationAdvisoryLock()
     {
-        ResetBuiltInSeedingTestHooks();
-        BuiltInTemplateSeedingStartup.SeedUnderMigrationAdvisoryLock = true;
-        var synchronization = new BuiltInTemplateSeedingSynchronization();
-        BuiltInTemplateSeedingStartup.TestSynchronization = synchronization;
+        var connection = TestPostgresDatabases.CreateEmpty();
+        var databaseName = new NpgsqlConnectionStringBuilder(connection).Database!;
+        var extra = new Dictionary<string, string?> { [DatabaseProviders.ConnectionSetting] = connection };
+        var clock = new FakeTimeProvider(new DateTimeOffset(2026, 6, 12, 12, 0, 0, TimeSpan.Zero));
+        var sharedHolder = new BuiltInSeedRaceStateHolder();
+        Task? hostATask = null;
+        Task? hostBTask = null;
         try
         {
-            var holdFirstHostInSeed = new SemaphoreSlim(0, 1);
-            var firstHostEnteredSeed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-            var enterCount = 0;
-            synchronization.OnEnterSeedAsync = async cancellationToken =>
+            hostATask = Task.Run(() =>
             {
-                if (Interlocked.Increment(ref enterCount) == 1)
-                {
-                    firstHostEnteredSeed.SetResult();
-                    await holdFirstHostInSeed.WaitAsync(cancellationToken);
-                }
-            };
-
-            var secondHostReachedAdvisoryLock = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-            var hostsAtAdvisoryLock = 0;
-            BuiltInTemplateSeedingStartup.OnBeforeMigrationAdvisoryLockAsync = _ =>
-            {
-                if (Interlocked.Increment(ref hostsAtAdvisoryLock) == 2)
-                {
-                    secondHostReachedAdvisoryLock.SetResult();
-                }
-
-                return Task.CompletedTask;
-            };
-
-            var connection = TestPostgresDatabases.CreateEmpty();
-            var extra = new Dictionary<string, string?> { [DatabaseProviders.ConnectionSetting] = connection };
-            var clock = new FakeTimeProvider(new DateTimeOffset(2026, 6, 12, 12, 0, 0, TimeSpan.Zero));
-            var hostATask = Task.Run(() =>
-            {
-                using var host = TestAppFactory.Create(TestAppFactory.NewDatabasePath(), "admin@example.test", clock, extraConfig: extra);
+                using var host = CreateHostWithSeedInterceptor(extra, clock, sharedHolder, hostId: 1);
                 _ = host.Services;
             });
 
-            await firstHostEnteredSeed.Task;
-            var hostBTask = Task.Run(() =>
+            await AwaitTaskAsync(sharedHolder.State.FirstHostHeldAtSeedInsert);
+
+            hostBTask = Task.Run(() =>
             {
-                using var host = TestAppFactory.Create(TestAppFactory.NewDatabasePath(), "admin@example.test", clock, extraConfig: extra);
+                using var host = CreateHostWithSeedInterceptor(extra, clock, sharedHolder, hostId: 2);
                 _ = host.Services;
             });
 
-            await secondHostReachedAdvisoryLock.Task;
-            synchronization.MaxConcurrentSeedDepth.ShouldBe(1);
+            await TestPostgresAdvisoryLockMonitoring.WaitForAdvisoryLockWaiterAsync(databaseName);
+            sharedHolder.State.OverlapDetected.ShouldBeFalse();
             hostBTask.IsCompleted.ShouldBeFalse();
-            holdFirstHostInSeed.Release();
-            await hostATask;
-            await hostBTask;
+            sharedHolder.State.ReleaseFirstHost();
+            await AwaitTaskAsync(hostATask);
+            await AwaitTaskAsync(hostBTask);
+
+            await using var verify = TestAppFactory.Create(TestAppFactory.NewDatabasePath(), "admin@example.test", clock, extraConfig: extra);
+            await using var scope = verify.Services.CreateAsyncScope();
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            (await db.SummaryTemplates.CountAsync(t => t.BuiltInKey != null))
+                .ShouldBe(BuiltInTemplates.All.Count);
         }
         finally
         {
-            ResetBuiltInSeedingTestHooks();
+            sharedHolder.State.ReleaseFirstHost();
+            if (hostATask != null)
+            {
+                try
+                {
+                    await hostATask;
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    _ = ex;
+                }
+            }
+
+            if (hostBTask != null)
+            {
+                try
+                {
+                    await hostBTask;
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    _ = ex;
+                }
+            }
         }
     }
 
     [Test]
-    public async Task Postgres_WhenConcurrentHostsReachBuiltInSeedWithoutAdvisoryLock_ShouldOverlap()
+    public async Task Postgres_WhenUnlockedSeedingRunsConcurrently_ShouldDetectOverlapAcrossTenRuns()
     {
-        ResetBuiltInSeedingTestHooks();
-        BuiltInTemplateSeedingStartup.SeedUnderMigrationAdvisoryLock = false;
-        var synchronization = new BuiltInTemplateSeedingSynchronization();
-        BuiltInTemplateSeedingStartup.TestSynchronization = synchronization;
-        try
+        var connection = TestPostgresDatabases.CreateEmpty();
+        var extra = new Dictionary<string, string?> { [DatabaseProviders.ConnectionSetting] = connection };
+        var clock = new FakeTimeProvider(new DateTimeOffset(2026, 6, 12, 12, 45, 0, TimeSpan.Zero));
+        var holder = new BuiltInSeedRaceStateHolder();
+        await using var factoryA = CreateHostWithSeedInterceptor(extra, clock, holder, hostId: 1);
+        await using var factoryB = CreateHostWithSeedInterceptor(extra, clock, holder, hostId: 2);
+        await BootHostPastFirstSeedGateAsync(factoryA, holder);
+        _ = factoryB.Services;
+        for (var attempt = 0; attempt < 10; attempt++)
         {
-            var holdFirstHostInSeed = new SemaphoreSlim(0, 1);
-            var firstHostEnteredSeed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-            var enterCount = 0;
-            synchronization.OnEnterSeedAsync = async cancellationToken =>
-            {
-                if (Interlocked.Increment(ref enterCount) == 1)
-                {
-                    firstHostEnteredSeed.SetResult();
-                    await holdFirstHostInSeed.WaitAsync(cancellationToken);
-                }
-            };
-
-            var connection = TestPostgresDatabases.CreateEmpty();
-            var extra = new Dictionary<string, string?> { [DatabaseProviders.ConnectionSetting] = connection };
-            var clock = new FakeTimeProvider(new DateTimeOffset(2026, 6, 12, 12, 30, 0, TimeSpan.Zero));
-            var hostATask = Task.Run(() =>
-            {
-                using var host = TestAppFactory.Create(TestAppFactory.NewDatabasePath(), "admin@example.test", clock, extraConfig: extra);
-                _ = host.Services;
-            });
-
-            await firstHostEnteredSeed.Task;
-            using (var hostB = TestAppFactory.Create(TestAppFactory.NewDatabasePath(), "admin@example.test", clock, extraConfig: extra))
-            {
-                _ = hostB.Services;
-            }
-
-            synchronization.MaxConcurrentSeedDepth.ShouldBeGreaterThan(1);
-            holdFirstHostInSeed.Release();
-            await hostATask;
-        }
-        finally
-        {
-            ResetBuiltInSeedingTestHooks();
+            (await RunUnlockedConcurrentSeedOverlapAttemptAsync(factoryA, factoryB, holder, delaySecondHost: false)).ShouldBeTrue();
         }
     }
 
-    private static void ResetBuiltInSeedingTestHooks()
+    [Test]
+    public async Task Postgres_WhenUnlockedSeedingRunsConcurrentlyAndSecondHostIsDelayed_ShouldDetectOverlapAcrossTenRuns()
     {
-        BuiltInTemplateSeedingStartup.OnBeforeMigrationAdvisoryLockAsync = null;
-        BuiltInTemplateSeedingStartup.TestSynchronization = null;
-        BuiltInTemplateSeedingStartup.SeedUnderMigrationAdvisoryLock = true;
+        var connection = TestPostgresDatabases.CreateEmpty();
+        var extra = new Dictionary<string, string?> { [DatabaseProviders.ConnectionSetting] = connection };
+        var clock = new FakeTimeProvider(new DateTimeOffset(2026, 6, 12, 12, 50, 0, TimeSpan.Zero));
+        var holder = new BuiltInSeedRaceStateHolder();
+        await using var factoryA = CreateHostWithSeedInterceptor(extra, clock, holder, hostId: 1);
+        await using var factoryB = CreateHostWithSeedInterceptor(extra, clock, holder, hostId: 2);
+        await BootHostPastFirstSeedGateAsync(factoryA, holder);
+        _ = factoryB.Services;
+        for (var attempt = 0; attempt < 10; attempt++)
+        {
+            (await RunUnlockedConcurrentSeedOverlapAttemptAsync(factoryA, factoryB, holder, delaySecondHost: true)).ShouldBeTrue();
+        }
+    }
+
+    private static async Task BootHostPastFirstSeedGateAsync(
+        WebApplicationFactory<ApiMarker> factory,
+        BuiltInSeedRaceStateHolder holder)
+    {
+        var boot = Task.Run(() => { _ = factory.Services; });
+        await AwaitTaskAsync(holder.State.FirstHostHeldAtSeedInsert);
+        holder.State.ReleaseFirstHost();
+        await AwaitTaskAsync(boot);
+        holder.ResetForNextAttempt();
+    }
+
+    private static WebApplicationFactory<ApiMarker> CreateHostWithSeedInterceptor(
+        Dictionary<string, string?> extra,
+        FakeTimeProvider clock,
+        BuiltInSeedRaceStateHolder holder,
+        int hostId)
+        => TestAppFactory.Create(
+            TestAppFactory.NewDatabasePath(),
+            "admin@example.test",
+            clock,
+            extraConfig: extra,
+            configureServices: services =>
+            {
+                services.AddSingleton(holder);
+                services.ConfigureDbContext<AppDbContext>(
+                    (_, options) => options.AddInterceptors(new BuiltInSeedInsertInterceptor(holder, hostId)));
+            });
+
+    private static async Task<bool> RunUnlockedConcurrentSeedOverlapAttemptAsync(
+        WebApplicationFactory<ApiMarker> factoryA,
+        WebApplicationFactory<ApiMarker> factoryB,
+        BuiltInSeedRaceStateHolder holder,
+        bool delaySecondHost)
+    {
+        holder.ResetForNextAttempt();
+        var raceState = holder.State;
+        var databaseName = new NpgsqlConnectionStringBuilder(
+            factoryA.Services.GetRequiredService<IConfiguration>()[DatabaseProviders.ConnectionSetting]!).Database!;
+        await TestPostgresStartupSeeding.ClearBuiltInTemplatesAsync(factoryA.Services);
+
+        Task? seedATask = null;
+        Task? seedBTask = null;
+        try
+        {
+            seedATask = Task.Run(() => TestPostgresStartupSeeding.SeedOutsideMigrationAdvisoryLockAsync(factoryA.Services));
+            await AwaitTaskAsync(raceState.FirstHostHeldAtSeedInsert);
+            if (delaySecondHost)
+            {
+                await Task.Yield();
+                await Task.Yield();
+            }
+
+            seedBTask = Task.Run(() => TestPostgresStartupSeeding.SeedOutsideMigrationAdvisoryLockAsync(factoryB.Services));
+            await AwaitTaskAsync(AwaitUnlockedOverlapSignalAsync(raceState, databaseName, seedBTask));
+            var overlapFailure = raceState.OverlapDetected;
+            overlapFailure |= await JoinUnlockedSeedTaskAsync(seedATask);
+            if (seedBTask != null)
+            {
+                overlapFailure |= await JoinUnlockedSeedTaskAsync(seedBTask);
+            }
+
+            return overlapFailure;
+        }
+        finally
+        {
+            raceState.ReleaseFirstHost();
+            if (seedATask != null)
+            {
+                try
+                {
+                    await seedATask;
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    _ = ex;
+                }
+            }
+
+            if (seedBTask != null)
+            {
+                try
+                {
+                    await seedBTask;
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    _ = ex;
+                }
+            }
+        }
+    }
+
+    private static async Task AwaitTaskAsync(Task task)
+    {
+        while (!task.IsCompleted)
+        {
+            await Task.Yield();
+        }
+
+        await task;
+    }
+
+    private static async Task<bool> JoinUnlockedSeedTaskAsync(Task seedTask)
+    {
+        try
+        {
+            await AwaitTaskAsync(seedTask);
+            return false;
+        }
+        catch (Exception ex) when (IsUnlockedSeedOverlapFailure(ex))
+        {
+            return true;
+        }
+    }
+
+    private static bool IsUnlockedSeedOverlapFailure(Exception exception)
+        => exception.GetBaseException() is PostgresException { SqlState: "40P01" or "23505" };
+
+    private static async Task AwaitUnlockedOverlapSignalAsync(
+        BuiltInSeedRaceState raceState,
+        string databaseName,
+        Task seedBTask)
+    {
+        while (!raceState.OverlapDetected)
+        {
+            if (raceState.OverlapDetectedTask.IsCompleted)
+            {
+                await raceState.OverlapDetectedTask;
+                return;
+            }
+
+            if (TestPostgresRowLockMonitoring.HasRowOrTransactionLockWaiter(databaseName))
+            {
+                raceState.MarkOverlapAndReleaseFirstHost();
+                return;
+            }
+
+            if (seedBTask.IsCompleted)
+            {
+                raceState.ReleaseFirstHost();
+                return;
+            }
+
+            await Task.Yield();
+        }
     }
 
     [Test]

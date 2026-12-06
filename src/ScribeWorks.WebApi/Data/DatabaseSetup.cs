@@ -89,36 +89,19 @@ public static class DatabaseSetup
             await db.Database.OpenConnectionAsync();
             try
             {
-                if (BuiltInTemplateSeedingStartup.OnBeforeMigrationAdvisoryLockAsync != null)
-                {
-                    await BuiltInTemplateSeedingStartup.OnBeforeMigrationAdvisoryLockAsync(default);
-                }
-
                 await db.Database.ExecuteSqlRawAsync("SELECT pg_advisory_lock({0})", PostgresMigrationLockKey);
                 try
                 {
                     await db.Database.MigrateAsync();
-                    if (BuiltInTemplateSeedingStartup.SeedUnderMigrationAdvisoryLock)
-                    {
-                        await BuiltInTemplateSeeding.EnsureAsync(
-                            db,
-                            scope.ServiceProvider.GetRequiredService<TimeProvider>(),
-                            scope.ServiceProvider.GetRequiredService<ILogger<BuiltInSeeder>>(),
-                            default);
-                    }
-                }
-                finally
-                {
-                    await db.Database.ExecuteSqlRawAsync("SELECT pg_advisory_unlock({0})", PostgresMigrationLockKey);
-                }
-
-                if (!BuiltInTemplateSeedingStartup.SeedUnderMigrationAdvisoryLock)
-                {
                     await BuiltInTemplateSeeding.EnsureAsync(
                         db,
                         scope.ServiceProvider.GetRequiredService<TimeProvider>(),
                         scope.ServiceProvider.GetRequiredService<ILogger<BuiltInSeeder>>(),
                         default);
+                }
+                finally
+                {
+                    await db.Database.ExecuteSqlRawAsync("SELECT pg_advisory_unlock({0})", PostgresMigrationLockKey);
                 }
             }
             finally

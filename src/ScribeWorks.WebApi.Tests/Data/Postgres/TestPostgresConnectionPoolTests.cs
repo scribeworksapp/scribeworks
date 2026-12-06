@@ -13,10 +13,8 @@ public sealed class TestPostgresConnectionPoolTests
 
     private const int AsyncHostCount = 5;
 
-    private const int MaxIdleConnectionsAfterDispose = 2;
-
     [Test]
-    public void TestAppFactory_WhenManyHostsDisposed_ShouldNotLeaveIdleConnectionsToThoseDatabases()
+    public async Task TestAppFactory_WhenManyHostsDisposed_ShouldNotLeaveIdleConnectionsToThoseDatabases()
     {
         var clock = new FakeTimeProvider(new DateTimeOffset(2026, 6, 9, 12, 0, 0, TimeSpan.Zero));
         var databaseNames = new List<string>(HostCount);
@@ -24,7 +22,7 @@ public sealed class TestPostgresConnectionPoolTests
         {
             var connection = TestPostgresDatabases.CreateEmpty();
             databaseNames.Add(new NpgsqlConnectionStringBuilder(connection).Database!);
-            using var host = TestAppFactory.Create(
+            await using var host = TestAppFactory.Create(
                 TestAppFactory.NewDatabasePath(),
                 "admin@example.test",
                 clock,
@@ -32,8 +30,7 @@ public sealed class TestPostgresConnectionPoolTests
             _ = host.Services;
         }
 
-        TestPostgresConnectionMonitoring.CountConnectionsToDatabases(databaseNames)
-            .ShouldBeLessThanOrEqualTo(MaxIdleConnectionsAfterDispose);
+        TestPostgresConnectionMonitoring.CountConnectionsToDatabases(databaseNames).ShouldBe(0);
     }
 
     [Test]
@@ -53,8 +50,25 @@ public sealed class TestPostgresConnectionPoolTests
             _ = host.Services;
         }
 
-        TestPostgresConnectionMonitoring.CountConnectionsToDatabases(databaseNames)
-            .ShouldBeLessThanOrEqualTo(MaxIdleConnectionsAfterDispose);
+        TestPostgresConnectionMonitoring.CountConnectionsToDatabases(databaseNames).ShouldBe(0);
+    }
+
+    [Test]
+    public async Task TestAppFactory_WhenLowercaseConnectionKeyDisposedAsynchronously_ShouldNotLeaveIdleConnections()
+    {
+        var clock = new FakeTimeProvider(new DateTimeOffset(2026, 6, 11, 12, 0, 0, TimeSpan.Zero));
+        var connection = TestPostgresDatabases.CreateEmpty();
+        var databaseName = new NpgsqlConnectionStringBuilder(connection).Database!;
+        await using (var host = TestAppFactory.Create(
+            TestAppFactory.NewDatabasePath(),
+            "admin@example.test",
+            clock,
+            extraConfig: new Dictionary<string, string?> { ["scribeworks_db_connection"] = connection }))
+        {
+            _ = host.Services;
+        }
+
+        TestPostgresConnectionMonitoring.CountConnectionsToDatabases([databaseName]).ShouldBe(0);
     }
 
     [Test]
@@ -62,7 +76,10 @@ public sealed class TestPostgresConnectionPoolTests
     {
         var dbPath = TestAppFactory.NewDatabasePath();
         var databaseName = TestPostgresDatabases.DatabaseNameFor(dbPath);
-        using var _ = TestAppFactory.Create(dbPath, "admin@example.test", new FakeTimeProvider());
+        using (var neverStartedHost = TestAppFactory.Create(dbPath, "admin@example.test", new FakeTimeProvider()))
+        {
+            neverStartedHost.ShouldNotBeNull();
+        }
 
         TestPostgresDatabases.DatabaseExists(databaseName).ShouldBeFalse();
         TestPostgresConnectionMonitoring.CountConnectionsToDatabases([databaseName]).ShouldBe(0);
