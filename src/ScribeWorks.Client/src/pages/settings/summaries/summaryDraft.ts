@@ -13,6 +13,7 @@ export type SummaryDraft = {
   keyHidden: boolean;
   model: string;
   contextTokens: string;
+  requestTimeoutSeconds: string;
   autoSummarise: boolean;
   newPeopleMode: SummaryMode;
   newPeopleTemplateId: string | null;
@@ -26,6 +27,7 @@ export function draftFrom(endpoint: SummaryEndpoint, defaults: SummaryAdminDefau
     keyHidden: false,
     model: endpoint.model ?? '',
     contextTokens: String(endpoint.contextTokens ?? 8192),
+    requestTimeoutSeconds: String(endpoint.requestTimeoutSeconds ?? 120),
     autoSummarise: defaults.autoSummarise,
     newPeopleMode: defaults.newPeopleMode,
     newPeopleTemplateId: defaults.newPeopleTemplateId,

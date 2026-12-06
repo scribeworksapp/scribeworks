@@ -63,6 +63,7 @@ test('admin: save sends the form', async ({ mount, page }) => {
     apiKey: null,
     model: 'meta-llama/llama-3.1-8b-instruct',
     contextTokens: 8192,
+    requestTimeoutSeconds: 120,
     autoSummarise: true,
     newPeopleMode: 'detect',
     newPeopleTemplateId: null,
@@ -158,4 +159,40 @@ test('member: a 403 never shows endpoint fields', async ({ mount }) => {
   await expect(component.getByRole('alert')).toBeVisible();
   await expect(component.getByLabel('Base URL')).toHaveCount(0);
   await expect(component.getByRole('button', { name: 'Save' })).toHaveCount(0);
+});
+
+test('admin: locked request timeout is read-only and names the variable', async ({ mount }) => {
+  const component = await mount(
+    <SummariesSectionStory
+      routes={{ [base]: '__fixtures__/summary-settings-admin-timeout-locked.json' }}
+    />,
+  );
+
+  const timeout = component.getByLabel('Request timeout (seconds)');
+  await expect(timeout).toHaveValue('300');
+  await expect(timeout).toHaveAttribute('readonly', '');
+  await expect(component.getByText('SCRIBEWORKS_LLM_TIMEOUT_SECONDS')).toBeVisible();
+});
+
+test('admin: request timeout shows its hint and is saved with the form', async ({
+  mount,
+  page,
+}) => {
+  const component = await mount(
+    <SummariesSectionStory routes={{ [base]: admin, 'PUT /api/settings/summaries': admin }} />,
+  );
+
+  const timeout = component.getByLabel('Request timeout (seconds)');
+  await expect(timeout).toHaveValue('120');
+  await expect(
+    component.getByText('How long to wait for one answer. Raise it for a slow local model.'),
+  ).toBeVisible();
+  await timeout.fill('300');
+  await component.getByRole('button', { name: 'Save' }).click();
+
+  await expect(component.getByText('Saved', { exact: true })).toBeVisible();
+  const put = (await calls(page)).find((c) => c.startsWith('PUT /api/settings/summaries '))!;
+  expect(JSON.parse(put.slice('PUT /api/settings/summaries '.length)).requestTimeoutSeconds).toBe(
+    300,
+  );
 });

@@ -41,6 +41,7 @@ describe('summarySettingsApi', () => {
           apiKey: null,
           model: 'm',
           contextTokens: 8192,
+          requestTimeoutSeconds: 120,
           autoSummarise: true,
           newPeopleMode: 'detect',
           newPeopleTemplateId: null,
@@ -57,6 +58,7 @@ describe('summarySettingsApi', () => {
           apiKey: null,
           model: 'm',
           contextTokens: 8192,
+          requestTimeoutSeconds: 120,
         })
       ).ok,
     ).toBe(true);

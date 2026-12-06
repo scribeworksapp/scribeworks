@@ -28,6 +28,53 @@ public class SummarySettingsTests : SummarySettingsFixture
     }
 
     [Test]
+    public async Task PutSettings_WhenTimeoutSet_ShouldShowItAndKeepItOnGet()
+    {
+        var saved = await Client.PutAsJsonAsync(SETTINGS, AdminRequest(timeoutSeconds: 300));
+        var afterPut = (await saved.Content.ReadFromJsonAsync<JsonNode>())!["admin"]!["endpoint"]!;
+        var afterGet = (await Client.GetFromJsonAsync<JsonNode>(SETTINGS))!["admin"]!["endpoint"]!;
+        await Client.PutAsJsonAsync(SETTINGS, AdminRequest());
+        var afterClear = (await Client.GetFromJsonAsync<JsonNode>(SETTINGS))!["admin"]!["endpoint"]!;
+
+        afterPut["requestTimeoutSeconds"]!.GetValue<int>().ShouldBe(300);
+        afterGet["requestTimeoutSeconds"]!.GetValue<int>().ShouldBe(300);
+        afterGet["lockedBy"]!["requestTimeoutSeconds"].ShouldBeNull();
+        afterClear["requestTimeoutSeconds"]!.GetValue<int>().ShouldBe(120);
+    }
+
+    [TestCase(9)]
+    [TestCase(3601)]
+    [TestCase(0)]
+    public async Task PutSettings_WhenTimeoutOutOfRange_Should400NamingTheField(int seconds)
+    {
+        var response = await Client.PutAsJsonAsync(SETTINGS, AdminRequest(timeoutSeconds: seconds));
+
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        (await response.Content.ReadFromJsonAsync<JsonNode>())!["field"]!.GetValue<string>().ShouldBe("requestTimeoutSeconds");
+    }
+
+    [TestCase(10)]
+    [TestCase(3600)]
+    public async Task PutSettings_WhenTimeoutAtTheEdgeOfTheRange_ShouldSaveIt(int seconds)
+    {
+        var response = await Client.PutAsJsonAsync(SETTINGS, AdminRequest(timeoutSeconds: seconds));
+        var endpoint = (await response.Content.ReadFromJsonAsync<JsonNode>())!["admin"]!["endpoint"]!;
+        await Client.PutAsJsonAsync(SETTINGS, AdminRequest());
+
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        endpoint["requestTimeoutSeconds"]!.GetValue<int>().ShouldBe(seconds);
+    }
+
+    [Test]
+    public async Task TestConnection_WhenTimeoutOutOfRange_Should400()
+    {
+        var response = await Client.PostAsJsonAsync($"{SETTINGS}/test", TestRequest(timeoutSeconds: 5));
+
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        (await response.Content.ReadFromJsonAsync<JsonNode>())!["field"]!.GetValue<string>().ShouldBe("requestTimeoutSeconds");
+    }
+
+    [Test]
     public async Task GetSettings_WhenMember_ShouldShowHostModelAndAdminOnly()
     {
         await Client.PutAsJsonAsync(SETTINGS, AdminRequest(SECRET));

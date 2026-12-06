@@ -3,6 +3,7 @@
   "apiKey": null,
   "model": "meta-llama/llama-3.1-8b-instruct",
   "contextTokens": 8192,
+  "requestTimeoutSeconds": 120,
   "autoSummarise": true,
   "newPeopleMode": "detect",
   "newPeopleTemplateId": null

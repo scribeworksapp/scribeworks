@@ -37,13 +37,15 @@
       "baseUrl": "https://openrouter.ai/api/v1",
       "model": "meta-llama/llama-3.1-8b-instruct",
       "contextTokens": 8192,
+      "requestTimeoutSeconds": 120,
       "hasKey": true,
       "keyHint": "3f9a",
       "lockedBy": {
         "baseUrl": null,
         "apiKey": null,
         "model": null,
-        "contextTokens": null
+        "contextTokens": null,
+        "requestTimeoutSeconds": null
       }
     },
     "defaults": {

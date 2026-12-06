@@ -25,10 +25,11 @@ public sealed class LlmSettings(IServiceScopeFactory scopes, IConfiguration conf
         var baseUrl = LlmEnvironment.Text(configuration, LlmSetup.BASE_URL_KEY) ?? row?.BaseUrl;
         var model = LlmEnvironment.Text(configuration, LlmSetup.MODEL_KEY) ?? row?.Model;
         var contextTokens = LlmEnvironment.ContextTokens(configuration) ?? row?.ContextTokens ?? LlmSetup.DEFAULT_CONTEXT_TOKENS;
+        var timeoutSeconds = LlmEnvironment.RequestTimeoutSeconds(configuration) ?? row?.RequestTimeoutSeconds ?? LlmSetup.DEFAULT_REQUEST_TIMEOUT_SECONDS;
         var apiKey = LlmEnvironment.Text(configuration, LlmSetup.API_KEY_KEY) ?? Unprotect(row?.ProtectedApiKey);
 
         var endpoint = IsHttpUrl(baseUrl) && !string.IsNullOrWhiteSpace(model)
-            ? new LlmEndpoint(baseUrl!.Trim().TrimEnd('/'), apiKey, model.Trim(), contextTokens)
+            ? new LlmEndpoint(baseUrl!.Trim().TrimEnd('/'), apiKey, model.Trim(), contextTokens, timeoutSeconds)
             : null;
         return new LlmSetup(
             endpoint,

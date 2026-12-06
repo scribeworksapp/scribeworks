@@ -11,11 +11,18 @@ public sealed class FakeLlmHandler : HttpMessageHandler
 
     public Func<HttpRequestMessage, HttpResponseMessage> Respond { get; set; } = _ => Json(HttpStatusCode.OK, "{}");
 
+    // When set, answers instead of Respond and sees the request's token, so a test can hold a call open until it is cancelled.
+    public Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>>? RespondAsync { get; set; }
+
     private readonly List<string> _requests = [];
 
     public IReadOnlyList<string> Requests => _requests;
 
-    public void ClearRequests() => _requests.Clear();
+    public void ClearRequests()
+    {
+        _requests.Clear();
+        RespondAsync = null;
+    }
 
     public static HttpResponseMessage Json(HttpStatusCode status, string body)
         => new(status) { Content = new StringContent(body, Encoding.UTF8, "application/json") };
@@ -31,6 +38,6 @@ public sealed class FakeLlmHandler : HttpMessageHandler
     protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
         _requests.Add($"{request.Method} {request.RequestUri!.AbsolutePath} {request.Headers.Authorization}");
-        return Task.FromResult(Respond(request));
+        return RespondAsync != null ? RespondAsync(request, cancellationToken) : Task.FromResult(Respond(request));
     }
 }

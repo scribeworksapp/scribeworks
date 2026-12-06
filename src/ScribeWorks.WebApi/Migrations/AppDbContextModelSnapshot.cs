@@ -907,6 +907,9 @@ namespace ScribeWorks.WebApi.Migrations
                     b.Property<string>("ProtectedApiKey")
                         .HasColumnType("TEXT");
 
+                    b.Property<int?>("RequestTimeoutSeconds")
+                        .HasColumnType("INTEGER");
+
                     b.HasKey("Id");
 
                     b.HasIndex("DefaultTemplateId");

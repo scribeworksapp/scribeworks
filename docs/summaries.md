@@ -18,6 +18,7 @@ usually ends in `/v1`.
 | API key | Optional. A local model usually needs none |
 | Model | The model name the endpoint knows. The connection test lists what the endpoint offers |
 | Context window | How many tokens the model takes in one request. Default 8,192. A transcript that doesn't fit is split into parts that do, and the parts are combined at the end, so a small window works but is slower |
+| Request timeout (seconds) | How long to wait for one answer from the model, from 10 to 3,600. Default 120. Raise it for a slow local model |
 
 Summaries run one at a time, in the order they were queued, so a small local model isn't swamped. If a call fails, ScribeWorks retries it twice. After that the summary shows the reason in
 plain words, and Try again carries on from the first part that isn't finished.
@@ -33,6 +34,7 @@ variable set it.
 | `SCRIBEWORKS_LLM_API_KEY` | API key |
 | `SCRIBEWORKS_LLM_MODEL` | Model |
 | `SCRIBEWORKS_LLM_CONTEXT_TOKENS` | Context window. Something that isn't a whole number of at least 1 is ignored, and the field isn't locked |
+| `SCRIBEWORKS_LLM_TIMEOUT_SECONDS` | Request timeout in seconds. Something that isn't a whole number from 10 to 3600 is ignored, and the field isn't locked |
 
 A blank value counts as unset. Without variables, an admin fills in Settings › Summaries and the values live in the
 database. The API key is stored encrypted with ASP.NET Core data protection, and the page shows only its last four
@@ -85,9 +87,10 @@ less room than ScribeWorks thinks it has. `-t 3` was the fastest thread count on
 cache flags keeps memory down. Keep the `llm` service off the public internet: it has no sign-in of its own.
 
 On that box the model reads about 10 tokens a second and writes about 3.5, so an hour-long recording takes tens of
-minutes. Each request to the model must finish within 2 minutes. At these speeds a full-size part of a long transcript
-takes longer than that, so on a CPU-only box like this one expect summaries of long recordings to fail with "didn't
-answer within 2 minutes" until that limit changes. A GPU or a hosted model avoids it.
+minutes. Each request to the model gets 120 seconds by default. At these speeds a full-size part of a long transcript
+takes longer than that, so on a CPU-only box like this one summaries of long recordings fail with "didn't answer within 2
+minutes" until you raise the timeout. Set Request timeout (or `SCRIBEWORKS_LLM_TIMEOUT_SECONDS`) to 600 or more. A GPU
+or a hosted model avoids the problem.
 
 ## With no model
 
@@ -100,7 +103,7 @@ Everyone sees their own default and the address their transcripts go to. Admins 
 
 | Setting | Who | What it does |
 |---|---|---|
-| Base URL, API key, Model, Context window | Admin | The endpoint above. The API key field stays empty unless you are replacing the key. Test connection checks the address, the key and the model, then asks the model for one word and reports how long it took and how many parts a one-hour transcript would need |
+| Base URL, API key, Model, Context window, Request timeout | Admin | The endpoint above. The API key field stays empty unless you are replacing the key. Test connection checks the address, the key and the model, then asks the model for one word and reports how long it took and how many parts a one-hour transcript would need |
 | Summarise automatically | Admin | On by default. Every recording whose transcript has at least 80 words is summarised after upload. Off means a person presses Summarise on a recording |
 | Default for new people | Admin | Detect the type, or Always use a template. Applies to anyone who hasn't chosen their own |
 | Your default template | Everyone | Detect the type, or one fixed template from those you can use |

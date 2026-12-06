@@ -16,4 +16,12 @@ public sealed record LlmSetup(LlmEndpoint? Endpoint, bool AutoSummarise, Summary
     public const string CONTEXT_TOKENS_KEY = "SCRIBEWORKS_LLM_CONTEXT_TOKENS";
 
     public const int DEFAULT_CONTEXT_TOKENS = 8192;
+
+    public const string REQUEST_TIMEOUT_SECONDS_KEY = "SCRIBEWORKS_LLM_TIMEOUT_SECONDS";
+
+    public const int DEFAULT_REQUEST_TIMEOUT_SECONDS = 120;
+
+    public const int MIN_REQUEST_TIMEOUT_SECONDS = 10;
+
+    public const int MAX_REQUEST_TIMEOUT_SECONDS = 3600;
 }
