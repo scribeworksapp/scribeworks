@@ -29,4 +29,19 @@ public sealed class CapturingOutlet : IEventOutlet
         using var cancel = new CancellationTokenSource(Timeout);
         return await _events.Reader.ReadAsync(cancel.Token);
     }
+
+    // The next event about this recording, skipping any about others. Creating a recording raises two events, and a test
+    // that reads only the first can leave the second to arrive after the next test's Clear(), so read by recording.
+    public async Task<RecordingEvent> NextForAsync(Guid recordingId)
+    {
+        using var cancel = new CancellationTokenSource(Timeout);
+        while (true)
+        {
+            var e = await _events.Reader.ReadAsync(cancel.Token);
+            if (e.RecordingId == recordingId)
+            {
+                return e;
+            }
+        }
+    }
 }

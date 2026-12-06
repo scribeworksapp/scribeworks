@@ -28,13 +28,13 @@ public class RecordingEventsTests : RecordingsFixture
     {
         var id = await CreateAsync(Client, NewRequest("events-no-audio"));
 
-        var transcript = await _outlet.NextAsync();
+        var transcript = await _outlet.NextForAsync(id);
         transcript.Type.ShouldBe(EventTypes.TRANSCRIPT_READY);
         transcript.RecordingId.ShouldBe(id);
         transcript.OccurredAt.ShouldBe(Clock.GetUtcNow());
         transcript.ActorId.ShouldBeNull();
         transcript.Data.ShouldBeEmpty();
-        var uploaded = await _outlet.NextAsync();
+        var uploaded = await _outlet.NextForAsync(id);
         uploaded.Type.ShouldBe(EventTypes.RECORDING_UPLOADED);
         uploaded.RecordingId.ShouldBe(id);
         uploaded.OwnerId.ShouldBe(transcript.OwnerId);
@@ -124,7 +124,7 @@ public class RecordingEventsTests : RecordingsFixture
 
     private async Task<RecordingEvent> NextShouldBeAsync(string type, Guid recordingId)
     {
-        var e = await _outlet.NextAsync();
+        var e = await _outlet.NextForAsync(recordingId);
         e.Type.ShouldBe(type);
         e.RecordingId.ShouldBe(recordingId);
         return e;
