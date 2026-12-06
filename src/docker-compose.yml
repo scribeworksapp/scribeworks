@@ -22,6 +22,8 @@ services:
       - SCRIBEWORKS_SEQ_API_KEY=${SCRIBEWORKS_SEQ_API_KEY:-}
       # Redis for the event queue and the live-updates backplane. Unset is in-memory, one instance only.
       - SCRIBEWORKS_REDIS_URL=${SCRIBEWORKS_REDIS_URL:-}
+      # The speaker models baked into the image (see src/tools/fetch-speaker-models.sh). Change it only to use your own copy.
+      - SCRIBEWORKS_MODELS_PATH=/app/models
     volumes:
       # Named volume: stays on the WSL2 ext4 disk. Never switch this to a bind
       # mount on a NAS/Windows path — SQLite corrupts over 9p/SMB under lock

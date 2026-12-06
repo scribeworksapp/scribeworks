@@ -26,7 +26,66 @@ export type RecordingsPage = {
   isEmpty: boolean;
 };
 
-export type TranscriptSegment = { startMs: number; timeLabel: string; text: string };
+// K2: a segment's index is stable (a split adds a row); speakerId is null when it has no speaker.
+export type TranscriptSegment = {
+  index: number;
+  startMs: number;
+  endMs: number;
+  timeLabel: string;
+  text: string;
+  speakerId: string | null;
+};
+
+export type SpeakersState = 'none' | 'needs_audio' | 'queued' | 'running' | 'done' | 'failed';
+
+export type SpeakerSample = { startMs: number; endMs: number; text: string };
+
+// tint is 1-6 for the first six speakers and 0 (grey, numbered) above that.
+export type SpeakerRow = {
+  id: string;
+  number: number;
+  name: string | null;
+  label: string;
+  initials: string;
+  tint: number;
+  isYou: boolean;
+  talkLabel: string;
+  sharePct: number;
+  lines: number;
+  isShort: boolean;
+  samples: SpeakerSample[];
+};
+
+export type TimelineBlock = { speakerId: string; startMs: number; endMs: number };
+
+export type Speakers = {
+  state: SpeakersState;
+  progressPct: number | null;
+  statusLabel: string | null;
+  errorLabel: string | null;
+  foundLabel: string | null;
+  engineLabel: string | null;
+  fixesLabel: string | null;
+  shortLabel: string | null;
+  rows: SpeakerRow[];
+  timeline: TimelineBlock[];
+};
+
+// K3 requests
+// PATCH /api/recordings/{id}/speakers/{speakerId}; null clears the name
+export type NameSpeakerRequest = { name: string | null };
+// POST /api/recordings/{id}/speakers/{speakerId}/merge
+export type MergeSpeakerRequest = { intoSpeakerId: string };
+// POST /api/recordings/{id}/segments/move; a null toSpeakerId makes a new speaker
+export type MoveSegmentsRequest = { indexes: number[]; toSpeakerId: string | null };
+// POST /api/recordings/{id}/segments/{index}/split; a null toSpeakerId makes a new speaker
+export type SplitSegmentRequest = { atChar: number; toSpeakerId: string | null };
+// POST /api/recordings/{id}/speakers/identify
+export type IdentifyRequest = { keepFixes: boolean; expectedSpeakers: number | null };
+
+// GET /api/speaker-names?q=
+export type SpeakerName = { name: string; usedLabel: string };
+export type SpeakerNames = { names: SpeakerName[] };
 
 // GET /api/recordings/{id}, and the 200 of PATCH /api/recordings/{id}
 export type RecordingPage = {
@@ -39,6 +98,7 @@ export type RecordingPage = {
   copiedLabel: string | null;
   transcribedLabel: string | null;
   lengthLabel: string;
+  durationMs: number;
   words: number;
   phoneName: string | null;
   engine: string;
@@ -46,6 +106,7 @@ export type RecordingPage = {
   audioUrl: string | null;
   audioLabel: string | null;
   segments: TranscriptSegment[];
+  speakers: Speakers;
   webhooks: RecordingWebhooks;
 };
 

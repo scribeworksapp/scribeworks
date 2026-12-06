@@ -11,4 +11,8 @@ public class RecordingSegment
     public long EndMs { get; set; }
 
     public required string Text { get; set; }
+
+    public Guid? MachineSpeakerId { get; set; }
+
+    public Guid? HandSpeakerId { get; set; }
 }

@@ -29,6 +29,7 @@ interface Row {
   error_message: string | null;
   server_id: string | null;
   audio_uploaded: number;
+  upload_audio_once: number;
   uploaded_at: string | null;
   words: number | null;
   language: string | null;
@@ -57,6 +58,7 @@ function toRecording(row: Row): LocalRecording {
   };
   if (row.error_stage !== null && row.error_message !== null)
     rec.error = { stage: row.error_stage, message: row.error_message };
+  if (row.upload_audio_once === 1) rec.uploadAudioOnce = true;
   if (row.server_id !== null) rec.serverId = row.server_id;
   if (row.uploaded_at !== null) rec.uploadedAt = row.uploaded_at;
   if (row.words !== null) rec.words = row.words;
@@ -82,6 +84,7 @@ const patchColumns: Record<keyof RecordingPatch, (v: never) => Record<string, Sq
   }),
   serverId: (v: string | undefined) => ({ server_id: v ?? null }),
   audioUploaded: (v: boolean) => ({ audio_uploaded: v ? 1 : 0 }),
+  uploadAudioOnce: (v: boolean | undefined) => ({ upload_audio_once: v ? 1 : 0 }),
   uploadedAt: (v: string | undefined) => ({ uploaded_at: v ?? null }),
   words: (v: number | undefined) => ({ words: v ?? null }),
   language: (v: string | undefined) => ({ language: v ?? null }),

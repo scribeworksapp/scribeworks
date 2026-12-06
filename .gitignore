@@ -452,3 +452,6 @@ src/ScribeWorks.WebApi/wwwroot/
 
 # The phone app's generated native projects and Expo output (also in src/ScribeWorks.Mobile/.gitignore).
 src/ScribeWorks.Mobile/dist/
+
+# Speaker models fetched by src/tools/fetch-speaker-models.sh
+/models/

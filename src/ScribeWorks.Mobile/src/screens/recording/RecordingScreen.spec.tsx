@@ -6,6 +6,8 @@ import { createFakeRecordingsRepo } from '../../core/recordings/fakeRecordingsRe
 import type { NewRecording, RecordingsRepo } from '../../core/recordings/RecordingsRepo';
 import { ServicesProvider } from '../../services/ServicesProvider';
 import type { ModelStore } from '../../core/transcribe/ModelStore';
+import { createFakeSessionStore } from '../../core/session/fakeSessionStore';
+import { createFakeSpeakersApi } from '../../core/speakers/fakeSpeakersApi';
 import { createFakeWebhooksApi } from '../../core/webhooks/fakeWebhooksApi';
 import { createFakeModelStore } from '../../core/transcribe/fakeTranscribe';
 import { RecordingScreen } from './RecordingScreen';
@@ -38,7 +40,15 @@ async function setup(over: Partial<NewRecording> = {}) {
     { startMs: 4000, endMs: 9000, text: 'Second line' },
   ]);
   await render(
-    <ServicesProvider overrides={{ repo, pipeline, webhooks }}>
+    <ServicesProvider
+      overrides={{
+        repo,
+        pipeline,
+        webhooks,
+        speakers: createFakeSpeakersApi(),
+        session: createFakeSessionStore(),
+      }}
+    >
       <RecordingScreen />
     </ServicesProvider>,
   );

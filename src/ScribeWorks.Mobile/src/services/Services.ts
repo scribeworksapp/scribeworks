@@ -5,6 +5,8 @@ import type { Pipeline, Stage } from '../core/pipeline/Pipeline';
 import type { RecordingsRepo } from '../core/recordings/RecordingsRepo';
 import type { SessionStore } from '../core/session/SessionStore';
 import type { DeviceDiscovery, DeviceSourcesRegistry } from '../core/sources/DeviceSource';
+import type { PendingNames } from '../core/speakers/PendingNames';
+import type { SpeakersApi } from '../core/speakers/SpeakersApi';
 import type { SourcesRegistry } from '../core/sources/types';
 import type { ModelStore } from '../core/transcribe/ModelStore';
 import type { PowerPolicy } from '../core/transcribe/PowerPolicy';
@@ -17,6 +19,8 @@ import type { WebhooksApi } from '../core/webhooks/WebhooksApi';
 export interface Services {
   repo: RecordingsRepo;
   api: RecordingsApi;
+  speakers: SpeakersApi;
+  pendingNames: PendingNames;
   webhooks: WebhooksApi;
   session: SessionStore;
   transcriber: Transcriber;

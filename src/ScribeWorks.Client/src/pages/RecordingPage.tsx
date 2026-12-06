@@ -13,8 +13,16 @@ import { findMatches } from './recording/findMatches';
 import { Player } from './recording/Player';
 import { RecordingSourceIcon } from './recordings/RecordingSourceIcon';
 import { RenameTitle } from './recording/RenameTitle';
+import { LineSelectionProvider } from './recording/speakers/LineSelectionProvider';
+import { SelectionBar } from './recording/speakers/SelectionBar';
+import { SpeakerShell } from './recording/speakers/SpeakerShell';
+import { SpeakersCard } from './recording/speakers/SpeakersCard';
+import { SpeakerTimeline } from './recording/speakers/SpeakerTimeline';
 import { TranscriptView } from './recording/TranscriptView';
 import { WebhooksBox } from './recording/WebhooksBox';
+
+// While speakers are being found, the page reads the recording again this often, on top of the live event.
+const speakersReloadMs = 3000;
 
 type Load =
   | { state: 'loading' }
@@ -62,6 +70,16 @@ export function RecordingPage() {
       });
   }, [id, reRead]);
 
+  const findingSpeakers =
+    load.state === 'ready' &&
+    (load.recording.speakers.state === 'queued' || load.recording.speakers.state === 'running');
+  // A read that fails is kept off the screen above, so the next tick simply tries again.
+  useEffect(() => {
+    if (!findingSpeakers) return;
+    const timer = setInterval(() => setReRead((n) => n + 1), speakersReloadMs);
+    return () => clearInterval(timer);
+  }, [findingSpeakers]);
+
   if (load.state === 'loading') return <p className="text-meta text-ink-muted">Loading…</p>;
   if (load.state === 'missing') {
     return (
@@ -83,7 +101,7 @@ export function RecordingPage() {
   return (
     <RecordingBody
       recording={load.recording}
-      onRenamed={(recording) => {
+      onChanged={(recording) => {
         sequence.current += 1;
         setLoad({ state: 'ready', recording });
       }}
@@ -93,10 +111,10 @@ export function RecordingPage() {
 
 function RecordingBody({
   recording,
-  onRenamed,
+  onChanged,
 }: {
   recording: RecordingView;
-  onRenamed: (recording: RecordingView) => void;
+  onChanged: (recording: RecordingView) => void;
 }) {
   const navigate = useNavigate();
   const audio = useRef<HTMLAudioElement>(null);
@@ -138,133 +156,148 @@ function RecordingBody({
   }
 
   return (
-    <div className="grid gap-4">
-      <nav className="flex items-center gap-1 text-sm text-ink-muted">
-        <Link to="/" className="font-bold text-signal-text">
-          Recordings
-        </Link>
-        <ChevronIcon size={14} />
-        <span>{recording.title}</span>
-      </nav>
-      <div className="flex items-start justify-between gap-4">
-        <RenameTitle
-          title={recording.title}
-          onSave={async (title) => onRenamed(await recordingApi.rename(recording.id, title))}
-        />
-        <DownloadMenu id={recording.id} hasAudio={recording.audioUrl !== null} />
-      </div>
-      <p className="flex flex-wrap items-center gap-x-5 gap-y-1 text-sm text-ink-muted">
-        <span className="inline-flex items-center gap-1.5">
-          <RecordingSourceIcon kind={recording.sourceKind} size={16} />
-          {recording.sourceLabel}
-        </span>
-        <span>{recording.recordedLabel}</span>
-        <span className="font-mono">{recording.lengthLabel}</span>
-        <span className="font-mono">{recording.words.toLocaleString('en-US')} words</span>
-        <span>{recording.language}</span>
-      </p>
-      {confirmingDelete && (
-        <DeleteDialog
-          title={recording.title}
-          error={deleteError}
-          onConfirm={() => void remove()}
-          onCancel={() => {
-            setConfirmingDelete(false);
-            setDeleteError(null);
-          }}
-        />
-      )}
-
-      <div className="panel p-3">
-        {recording.audioUrl === null ? (
-          <p className="text-ink-muted">Audio kept on the phone</p>
-        ) : (
-          <Player
-            audioRef={audio}
-            src={recording.audioUrl}
-            onTime={(seconds) => setPlaying(currentSegment(recording.segments, seconds * 1000))}
+    <SpeakerShell recording={recording} audioRef={audio} onSeek={seek} onChanged={onChanged}>
+      <div className="grid gap-4">
+        <nav className="flex items-center gap-1 text-sm text-ink-muted">
+          <Link to="/" className="font-bold text-signal-text">
+            Recordings
+          </Link>
+          <ChevronIcon size={14} />
+          <span>{recording.title}</span>
+        </nav>
+        <div className="flex items-start justify-between gap-4">
+          <RenameTitle
+            title={recording.title}
+            onSave={async (title) => onChanged(await recordingApi.rename(recording.id, title))}
+          />
+          <DownloadMenu
+            id={recording.id}
+            hasAudio={recording.audioUrl !== null}
+            withSpeakerNames={recording.speakers.state === 'done'}
+          />
+        </div>
+        <p className="flex flex-wrap items-center gap-x-5 gap-y-1 text-sm text-ink-muted">
+          <span className="inline-flex items-center gap-1.5">
+            <RecordingSourceIcon kind={recording.sourceKind} size={16} />
+            {recording.sourceLabel}
+          </span>
+          <span>{recording.recordedLabel}</span>
+          <span className="font-mono">{recording.lengthLabel}</span>
+          <span className="font-mono">{recording.words.toLocaleString('en-US')} words</span>
+          <span>{recording.language}</span>
+        </p>
+        {confirmingDelete && (
+          <DeleteDialog
+            title={recording.title}
+            error={deleteError}
+            onConfirm={() => void remove()}
+            onCancel={() => {
+              setConfirmingDelete(false);
+              setDeleteError(null);
+            }}
           />
         )}
-      </div>
 
-      <div className="grid items-start gap-4 lg:grid-cols-[1fr_300px]">
-        <section aria-label="Transcript" className="panel">
-          <div className="flex items-center justify-between gap-3 border-b border-edge p-3">
-            <span className="text-meta text-ink-muted">Click a line to play from there</span>
-            <div className="flex items-center gap-2">
-              <span className="relative">
-                <SearchIcon
-                  size={14}
-                  aria-hidden="true"
-                  className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-ink-muted"
-                />
-                <input
-                  type="search"
-                  aria-label="Find in transcript"
-                  placeholder="Find in transcript"
-                  value={query}
-                  onChange={(e) => {
-                    setQuery(e.target.value);
-                    setActiveMatch(0);
-                  }}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') step(e.shiftKey ? -1 : 1);
-                  }}
-                  className="rounded-lg border border-edge-strong bg-panel py-1.5 pl-8 pr-3 text-sm text-ink"
-                />
-              </span>
-              {query.trim() !== '' && (
-                <>
-                  <span aria-live="polite" className="text-meta text-ink-muted">
-                    {matches.length === 0
-                      ? 'No matches'
-                      : `${activeMatch + 1} of ${matches.length}`}
+        <div className="panel p-3">
+          {recording.audioUrl === null ? (
+            <p className="text-ink-muted">Audio kept on the phone</p>
+          ) : (
+            <Player
+              audioRef={audio}
+              src={recording.audioUrl}
+              onTime={(seconds) => setPlaying(currentSegment(recording.segments, seconds * 1000))}
+            />
+          )}
+          <SpeakerTimeline />
+        </div>
+
+        <div className="grid items-start gap-4 lg:grid-cols-[1fr_300px]">
+          <LineSelectionProvider>
+            <section aria-label="Transcript" className="panel">
+              <div className="flex items-center justify-between gap-3 border-b border-edge p-3">
+                <span className="text-meta text-ink-muted">Click a line to play from there</span>
+                <div className="flex items-center gap-2">
+                  <span className="relative">
+                    <SearchIcon
+                      size={14}
+                      aria-hidden="true"
+                      className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-ink-muted"
+                    />
+                    <input
+                      type="search"
+                      aria-label="Find in transcript"
+                      placeholder="Find in transcript"
+                      value={query}
+                      onChange={(e) => {
+                        setQuery(e.target.value);
+                        setActiveMatch(0);
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') step(e.shiftKey ? -1 : 1);
+                      }}
+                      className="rounded-lg border border-edge-strong bg-panel py-1.5 pl-8 pr-3 text-sm text-ink"
+                    />
                   </span>
-                  <button
-                    type="button"
-                    aria-label="Previous match"
-                    onClick={() => step(-1)}
-                    className="px-1 text-ink"
-                  >
-                    ↑
-                  </button>
-                  <button
-                    type="button"
-                    aria-label="Next match"
-                    onClick={() => step(1)}
-                    className="px-1 text-ink"
-                  >
-                    ↓
-                  </button>
-                </>
-              )}
-            </div>
+                  {query.trim() !== '' && (
+                    <>
+                      <span aria-live="polite" className="text-meta text-ink-muted">
+                        {matches.length === 0
+                          ? 'No matches'
+                          : `${activeMatch + 1} of ${matches.length}`}
+                      </span>
+                      <button
+                        type="button"
+                        aria-label="Previous match"
+                        onClick={() => step(-1)}
+                        className="px-1 text-ink"
+                      >
+                        ↑
+                      </button>
+                      <button
+                        type="button"
+                        aria-label="Next match"
+                        onClick={() => step(1)}
+                        className="px-1 text-ink"
+                      >
+                        ↓
+                      </button>
+                    </>
+                  )}
+                </div>
+              </div>
+              <SelectionBar />
+              <TranscriptView
+                segments={recording.segments}
+                playing={playing}
+                matches={matches}
+                activeMatch={activeMatch}
+                onSeek={seek}
+              />
+            </section>
+          </LineSelectionProvider>
+          <div className="grid gap-4">
+            <SpeakersCard />
+            <DetailsPanel recording={recording} />
+            <WebhooksBox
+              recordingId={recording.id}
+              webhooks={recording.webhooks}
+              onChange={(webhooks) => onChanged({ ...recording, webhooks })}
+            />
+            <DownloadCard
+              id={recording.id}
+              hasAudio={recording.audioUrl !== null}
+              withSpeakerNames={recording.speakers.state === 'done'}
+            />
+            <button
+              type="button"
+              onClick={() => setConfirmingDelete(true)}
+              className="rounded-lg border border-danger bg-panel px-3 py-2 text-sm font-bold text-danger"
+            >
+              Delete recording
+            </button>
           </div>
-          <TranscriptView
-            segments={recording.segments}
-            playing={playing}
-            matches={matches}
-            activeMatch={activeMatch}
-            onSeek={seek}
-          />
-        </section>
-        <div className="grid gap-4">
-          <DetailsPanel recording={recording} />
-          <WebhooksBox
-            recordingId={recording.id}
-            webhooks={recording.webhooks}
-            onChange={(webhooks) => onRenamed({ ...recording, webhooks })}
-          />
-          <DownloadCard id={recording.id} hasAudio={recording.audioUrl !== null} />
-          <button
-            type="button"
-            onClick={() => setConfirmingDelete(true)}
-            className="rounded-lg border border-danger bg-panel px-3 py-2 text-sm font-bold text-danger"
-          >
-            Delete recording
-          </button>
         </div>
       </div>
-    </div>
+    </SpeakerShell>
   );
 }
