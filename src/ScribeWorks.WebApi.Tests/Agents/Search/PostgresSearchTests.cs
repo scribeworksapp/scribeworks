@@ -1,8 +1,13 @@
+using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
+using ScribeWorks.WebApi.Data;
+using ScribeWorks.WebApi.Features.Accounts;
+using ScribeWorks.WebApi.Features.Agents.Search;
 using ScribeWorks.WebApi.Features.Agents.Tools;
 using ScribeWorks.WebApi.Features.Recordings.Contracts;
 using ScribeWorks.WebApi.Tests.Agents.Mcp;
-using ScribeWorks.WebApi.Tests.Contracts;
+using ScribeWorks.WebApi.Tests.Auth;
 using ScribeWorks.WebApi.Tests.Recordings;
 using ScribeWorks.WebApi.Tests.Support;
 
@@ -23,6 +28,28 @@ public class PostgresSearchTests : RecordingsFixture
     }
 
     [Test]
+    public async Task PostgresSearch_WhenTromsoQuery_ShouldFindTheNordicTown()
+    {
+        var owner = await OwnerAsync("tromso");
+        await AgentTestRecordings.UploadAsync(owner.Http, "Nordic", [new SegmentInput(0, 3000, "Shipped from Tromsø.")]);
+        await using var agent = await McpTestClient.ForAgentAsync(this, owner.Email, "read");
+
+        var (_, json) = await agent.CallToolAsync(SearchRecordingsTool.NAME, new { query = "tromso" });
+        json.GetProperty("hits").GetArrayLength().ShouldBe(1);
+    }
+
+    [Test]
+    public async Task PostgresSearch_WhenStrasseQuery_ShouldFindTheGermanStreet()
+    {
+        var owner = await OwnerAsync("strasse-query");
+        await AgentTestRecordings.UploadAsync(owner.Http, "German", [new SegmentInput(0, 3000, "Park on the Straße.")]);
+        await using var agent = await McpTestClient.ForAgentAsync(this, owner.Email, "read");
+
+        var (_, json) = await agent.CallToolAsync(SearchRecordingsTool.NAME, new { query = "strasse" });
+        json.GetProperty("hits").GetArrayLength().ShouldBe(1);
+    }
+
+    [Test]
     public async Task PostgresSearch_WhenSegmentEdited_ShouldFindTheNewTextNotTheOld()
     {
         var owner = await OwnerAsync("segment-edit");
@@ -34,7 +61,7 @@ public class PostgresSearchTests : RecordingsFixture
 
         await AgentConnectionsHelper.InScopeAsync(this, async services =>
         {
-            var db = services.GetRequiredService<ScribeWorks.WebApi.Data.AppDbContext>();
+            var db = services.GetRequiredService<AppDbContext>();
             var segment = db.RecordingSegments.Single(s => s.RecordingId == id);
             segment.Text = "Revised conclusion.";
             await db.SaveChangesAsync();
@@ -47,6 +74,74 @@ public class PostgresSearchTests : RecordingsFixture
         var (_, afterNew) = await agent.CallToolAsync(SearchRecordingsTool.NAME, new { query = "revised" });
         afterNew.GetProperty("hits").GetArrayLength().ShouldBe(1);
         afterNew.GetProperty("hits")[0].GetProperty("line").GetProperty("text").GetString().ShouldBe("Revised conclusion.");
+    }
+
+    [Test]
+    public async Task PostgresSearch_WhenSegmentsWrittenOutsideSearchPath_ShouldStayIndexed()
+    {
+        var schema = "swfts" + Guid.NewGuid().ToString("N")[..8];
+        var connection = TestPostgresDatabases.CreateEmpty();
+        var builder = new NpgsqlConnectionStringBuilder(connection) { SearchPath = schema };
+        var blobPath = Path.Combine(Path.GetTempPath(), $"scribe-fts-schema-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(blobPath);
+        try
+        {
+            await using (var setup = new NpgsqlConnection(connection))
+            {
+                await setup.OpenAsync();
+                await using var create = setup.CreateCommand();
+                create.CommandText = $"CREATE SCHEMA \"{schema}\"";
+                await create.ExecuteNonQueryAsync();
+            }
+
+            await using var factory = TestAppFactory.Create(
+                TestAppFactory.NewDatabasePath(),
+                ADMIN_EMAIL,
+                Clock,
+                extraConfig: new Dictionary<string, string?>
+                {
+                    [DatabaseProviders.ConnectionSetting] = builder.ConnectionString,
+                    ["SCRIBEWORKS_BLOB_PATH"] = blobPath,
+                });
+            var email = $"pg-schema-{Guid.NewGuid():N}@example.test";
+            await new TestUsers(factory.Services, ADMIN_EMAIL).ApprovedAsync(email);
+            var owner = ClientFor(factory, email);
+            var recordingId = await AgentTestRecordings.UploadAsync(owner, "Schema path", [new SegmentInput(0, 3000, "Indexed through the api.")]);
+
+            await using (var outsider = new NpgsqlConnection(connection))
+            {
+                await outsider.OpenAsync();
+                await using var path = outsider.CreateCommand();
+                path.CommandText = "SET search_path TO public";
+                await path.ExecuteNonQueryAsync();
+
+                await using var insert = outsider.CreateCommand();
+                insert.CommandText = $"""
+                    INSERT INTO "{schema}"."RecordingSegments" ("RecordingId", "Index", "StartMs", "EndMs", "Text")
+                    VALUES (@recordingId, 1, 5000, 8000, 'Inserted with public search_path only.')
+                    """;
+                insert.Parameters.AddWithValue("recordingId", recordingId);
+                await insert.ExecuteNonQueryAsync();
+            }
+
+            IReadOnlyList<SearchHit> hits;
+            using (var scope = factory.Services.CreateScope())
+            {
+                var services = scope.ServiceProvider;
+                services.GetRequiredService<IHttpContextAccessor>().HttpContext = new DefaultHttpContext
+                {
+                    Request = { Scheme = "http", Host = new HostString("localhost") },
+                };
+                var user = await services.GetRequiredService<IUserAccounts>().SignInAsync(email, "schema", null);
+                hits = await services.GetRequiredService<ITranscriptSearch>().SearchAsync(user.Id, "public", null, null, null, 10);
+            }
+
+            hits.Select(h => h.Line!.Text).ShouldContain("Inserted with public search_path only.");
+        }
+        finally
+        {
+            Directory.Delete(blobPath, recursive: true);
+        }
     }
 
     private async Task<(HttpClient Http, string Email)> OwnerAsync(string name)

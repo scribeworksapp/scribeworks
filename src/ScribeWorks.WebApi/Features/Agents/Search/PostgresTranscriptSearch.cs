@@ -12,6 +12,9 @@ public sealed class PostgresTranscriptSearch(AppDbContext db, RecordingLinks lin
 {
     private const long TICKS_PER_MINUTE = TimeSpan.TicksPerMinute;
 
+    // ts_rank_cd flag 2 divides by document length, closer to FTS5 bm25 preferring short, focused hits.
+    private const int RankNormalization = 2;
+
     public async Task<IReadOnlyList<SearchHit>> SearchAsync(Guid userId, string query, DateTimeOffset? from, DateTimeOffset? to, SourceKind? source, int limit)
     {
         var terms = Fts5Query.Terms(query);
@@ -42,8 +45,8 @@ public sealed class PostgresTranscriptSearch(AppDbContext db, RecordingLinks lin
         var where = new StringBuilder(Filters(parameters, from, to, source));
         for (var i = 0; i < terms.Count; i++)
         {
-            where.Append($" AND r.\"Title\" ILIKE @term{i}");
-            parameters.Add(new NpgsqlParameter($"term{i}", $"%{terms[i]}%"));
+            where.Append($" AND scribeworks_ascii_downcase(r.\"Title\") LIKE '%' || scribeworks_ascii_downcase(@term{i}) || '%'");
+            parameters.Add(new NpgsqlParameter($"term{i}", terms[i]));
         }
 
         var sql = $"""
@@ -61,18 +64,12 @@ public sealed class PostgresTranscriptSearch(AppDbContext db, RecordingLinks lin
         var parameters = new List<NpgsqlParameter> { new("user", userId), new("tsquery", tsQuery), new("limit", limit) };
         var where = Filters(parameters, from, to, source);
         var sql = $"""
-            SELECT r."Id", r."Title", r."RecordedAt", r."RecordedOffsetMinutes", f."StartMs", f."Text", s."Index" AS "SegmentIndex"
-            FROM (
-                SELECT "RecordingId", "StartMs", "Text",
-                    -ts_rank_cd("SearchVector", to_tsquery('simple', @tsquery)) AS rank
-                FROM "RecordingSegmentsFts"
-                WHERE "SearchVector" @@ to_tsquery('simple', @tsquery)
-            ) f
+            SELECT r."Id", r."Title", r."RecordedAt", r."RecordedOffsetMinutes", f."StartMs", f."Text", f."Index" AS "SegmentIndex"
+            FROM "RecordingSegmentsFts" f
             JOIN "Recordings" r ON r."Id" = f."RecordingId"
-            JOIN "RecordingSegments" s ON s."RecordingId" = f."RecordingId" AND s."StartMs" = f."StartMs" AND s."Text" = f."Text"
-            WHERE r."UserId" = @user AND r."DeletedAt" IS NULL{where}
-            GROUP BY s."RecordingId", s."Index", r."Id", r."Title", r."RecordedAt", r."RecordedOffsetMinutes", f."StartMs", f."Text"
-            ORDER BY MIN(f.rank), r."RecordedAt" DESC, f."StartMs"
+            WHERE r."UserId" = @user AND r."DeletedAt" IS NULL
+              AND f."SearchVector" @@ to_tsquery('simple', @tsquery){where}
+            ORDER BY -ts_rank_cd(f."SearchVector", to_tsquery('simple', @tsquery), {RankNormalization}), r."RecordedAt" DESC, f."StartMs"
             LIMIT @limit
             """;
         return db.Database.SqlQueryRaw<LineRow>(sql, parameters.ToArray<object>()).ToListAsync();

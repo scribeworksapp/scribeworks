@@ -28,7 +28,7 @@ public static class PostgresTsQuery
 
     private static string Lexeme(string term)
     {
-        var folded = SearchDiacritics.Fold(term);
+        var folded = SearchDiacritics.AsciiDowncase(SearchDiacritics.Fold(term));
         var cleaned = new StringBuilder(folded.Length);
         foreach (var character in folded)
         {

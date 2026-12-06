@@ -10,63 +10,88 @@ namespace ScribeWorks.WebApi.Migrations.Postgres
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
+            // Triggers must exist before the backfill so concurrent segment writes stay indexed; SHARE MODE keeps new rows
+            // from appearing between backfill and trigger install without holding an exclusive lock for the whole copy.
             migrationBuilder.Sql("""
                 CREATE OR REPLACE FUNCTION scribeworks_fold_diacritics(input text) RETURNS text
-                LANGUAGE sql IMMUTABLE PARALLEL SAFE AS $$
-                SELECT translate(
-                    translate(
-                        translate(input,
-                            'àáâäãåăąāæçćčĉċďđèéêëēėęěğĝĥħìíîïīįıĵķĺļľłñńņňòóôöõøōőœŕŗřśšşșßťţțùúûüūůűųŵýÿźžż',
-                            'aaaaaaaaeccccddeeeeeeghhhiiiiiijkllllnnnnnooooooorrrsssssstttuuuuuuuwyyzzz'),
-                        'ÀÁÂÄÃÅĂĄĀÆÇĆČĈĊĎĐÈÉÊËĒĖĘĚĞĜĤĦÌÍÎÏĪĮİĴĶĹĻĽŁÑŃŅŇÒÓÔÖÕØŌŐŒŔŖŘŚŠŞȘŤŢȚÙÚÛÜŪŮŰŲŴÝŸŹŽŻ',
-                        'AAAAAAAACCCCDDEEEEEEGHHHIIIIIIJKLLLLNNNNNOOOOOORRRSSSSTTTUUUUUUWYYZZZ'),
-                    'čďěňřšťůž',
-                    'cdenrstuz');
+                LANGUAGE sql IMMUTABLE PARALLEL SAFE
+                SET search_path FROM CURRENT
+                AS $$
+                SELECT replace(
+                    replace(
+                        replace(
+                            regexp_replace(
+                                regexp_replace(normalize(input, NFD), '[̀-ͯ]', '', 'g'),
+                                '[øØ]', 'o', 'g'),
+                            'ß', 'ss'),
+                        'İ', 'i'),
+                    'ı', 'i');
+                $$;
+
+                CREATE OR REPLACE FUNCTION scribeworks_ascii_downcase(input text) RETURNS text
+                LANGUAGE sql IMMUTABLE PARALLEL SAFE
+                SET search_path FROM CURRENT
+                AS $$
+                SELECT translate(input, 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz');
+                $$;
+
+                CREATE OR REPLACE FUNCTION scribeworks_segment_search_vector(input text) RETURNS tsvector
+                LANGUAGE sql IMMUTABLE PARALLEL SAFE
+                SET search_path FROM CURRENT
+                AS $$
+                SELECT COALESCE(
+                    array_to_tsvector(
+                        ARRAY(
+                            SELECT scribeworks_ascii_downcase(t)
+                            FROM unnest(
+                                regexp_split_to_array(
+                                    trim(regexp_replace(scribeworks_fold_diacritics(input), '[^[:alnum:]ั-๏]+', ' ', 'g')),
+                                    E'\\s+')) AS t
+                            WHERE t <> '')),
+                    ''::tsvector);
                 $$;
 
                 CREATE TABLE "RecordingSegmentsFts" (
                     "RecordingId" uuid NOT NULL,
+                    "Index" integer NOT NULL,
                     "StartMs" bigint NOT NULL,
                     "Text" text NOT NULL,
-                    "SearchVector" tsvector NOT NULL);
+                    "SearchVector" tsvector NOT NULL,
+                    CONSTRAINT "PK_RecordingSegmentsFts" PRIMARY KEY ("RecordingId", "Index"));
 
                 CREATE INDEX "IX_RecordingSegmentsFts_SearchVector" ON "RecordingSegmentsFts" USING gin ("SearchVector");
 
-                INSERT INTO "RecordingSegmentsFts" ("RecordingId", "StartMs", "Text", "SearchVector")
-                SELECT "RecordingId", "StartMs", "Text", to_tsvector('simple', scribeworks_fold_diacritics("Text"))
-                FROM "RecordingSegments";
-
                 CREATE OR REPLACE FUNCTION scribeworks_recording_segments_fts_insert() RETURNS trigger
-                LANGUAGE plpgsql AS $$
+                LANGUAGE plpgsql
+                SET search_path FROM CURRENT
+                AS $$
                 BEGIN
-                    INSERT INTO "RecordingSegmentsFts" ("RecordingId", "StartMs", "Text", "SearchVector")
-                    VALUES (new."RecordingId", new."StartMs", new."Text", to_tsvector('simple', scribeworks_fold_diacritics(new."Text")));
+                    INSERT INTO "RecordingSegmentsFts" ("RecordingId", "Index", "StartMs", "Text", "SearchVector")
+                    VALUES (new."RecordingId", new."Index", new."StartMs", new."Text", scribeworks_segment_search_vector(new."Text"));
                     RETURN new;
                 END;
                 $$;
 
                 CREATE OR REPLACE FUNCTION scribeworks_recording_segments_fts_delete() RETURNS trigger
-                LANGUAGE plpgsql AS $$
+                LANGUAGE plpgsql
+                SET search_path FROM CURRENT
+                AS $$
                 BEGIN
-                    DELETE FROM "RecordingSegmentsFts" f
-                    WHERE f.ctid IN (
-                        SELECT f2.ctid FROM "RecordingSegmentsFts" f2
-                        WHERE f2."RecordingId" = old."RecordingId" AND f2."StartMs" = old."StartMs" AND f2."Text" = old."Text"
-                        LIMIT 1);
+                    DELETE FROM "RecordingSegmentsFts"
+                    WHERE "RecordingId" = old."RecordingId" AND "Index" = old."Index";
                     RETURN old;
                 END;
                 $$;
 
                 CREATE OR REPLACE FUNCTION scribeworks_recording_segments_fts_update() RETURNS trigger
-                LANGUAGE plpgsql AS $$
+                LANGUAGE plpgsql
+                SET search_path FROM CURRENT
+                AS $$
                 BEGIN
-                    DELETE FROM "RecordingSegmentsFts" f
-                    WHERE f.ctid IN (
-                        SELECT f2.ctid FROM "RecordingSegmentsFts" f2
-                        WHERE f2."RecordingId" = old."RecordingId" AND f2."StartMs" = old."StartMs" AND f2."Text" = old."Text"
-                        LIMIT 1);
-                    INSERT INTO "RecordingSegmentsFts" ("RecordingId", "StartMs", "Text", "SearchVector")
-                    VALUES (new."RecordingId", new."StartMs", new."Text", to_tsvector('simple', scribeworks_fold_diacritics(new."Text")));
+                    DELETE FROM "RecordingSegmentsFts"
+                    WHERE "RecordingId" = old."RecordingId" AND "Index" = old."Index";
+                    INSERT INTO "RecordingSegmentsFts" ("RecordingId", "Index", "StartMs", "Text", "SearchVector")
+                    VALUES (new."RecordingId", new."Index", new."StartMs", new."Text", scribeworks_segment_search_vector(new."Text"));
                     RETURN new;
                 END;
                 $$;
@@ -80,8 +105,14 @@ namespace ScribeWorks.WebApi.Migrations.Postgres
                     FOR EACH ROW EXECUTE FUNCTION scribeworks_recording_segments_fts_delete();
 
                 CREATE TRIGGER "RecordingSegments_Fts_Update"
-                    AFTER UPDATE OF "RecordingId", "StartMs", "Text" ON "RecordingSegments"
+                    AFTER UPDATE OF "RecordingId", "Index", "StartMs", "Text" ON "RecordingSegments"
                     FOR EACH ROW EXECUTE FUNCTION scribeworks_recording_segments_fts_update();
+
+                LOCK TABLE "RecordingSegments" IN SHARE MODE;
+
+                INSERT INTO "RecordingSegmentsFts" ("RecordingId", "Index", "StartMs", "Text", "SearchVector")
+                SELECT s."RecordingId", s."Index", s."StartMs", s."Text", scribeworks_segment_search_vector(s."Text")
+                FROM "RecordingSegments" s;
                 """);
         }
 
@@ -96,6 +127,8 @@ namespace ScribeWorks.WebApi.Migrations.Postgres
                 DROP FUNCTION IF EXISTS scribeworks_recording_segments_fts_delete();
                 DROP FUNCTION IF EXISTS scribeworks_recording_segments_fts_insert();
                 DROP TABLE IF EXISTS "RecordingSegmentsFts";
+                DROP FUNCTION IF EXISTS scribeworks_segment_search_vector(text);
+                DROP FUNCTION IF EXISTS scribeworks_ascii_downcase(text);
                 DROP FUNCTION IF EXISTS scribeworks_fold_diacritics(text);
                 """);
         }
