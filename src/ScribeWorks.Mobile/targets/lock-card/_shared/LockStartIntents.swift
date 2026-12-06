@@ -59,7 +59,7 @@ private func dialogText(for outcome: String) -> String? {
 
 /// Siri, App Shortcuts and the Action button. Posts "start".
 @available(iOS 18.0, *)
-struct StartRecordingIntent: AudioRecordingIntent, LiveActivityIntent {
+struct StartRecordingIntent: AudioRecordingIntent, LiveActivityIntent, ForegroundContinuableIntent {
   static var title: LocalizedStringResource = "Start recording"
   func perform() async throws -> some IntentResult & ProvidesDialog {
     if let text = dialogText(for: postLockStart("start")) {
@@ -72,7 +72,7 @@ struct StartRecordingIntent: AudioRecordingIntent, LiveActivityIntent {
 
 /// The control. Posts "toggle": stops while recording or paused (D1), starts otherwise.
 @available(iOS 18.0, *)
-struct RecordControlIntent: AudioRecordingIntent, LiveActivityIntent {
+struct RecordControlIntent: AudioRecordingIntent, LiveActivityIntent, ForegroundContinuableIntent {
   static var title: LocalizedStringResource = "Record or stop"
   func perform() async throws -> some IntentResult & ProvidesDialog {
     if let text = dialogText(for: postLockStart("toggle")) {
