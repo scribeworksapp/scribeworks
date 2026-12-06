@@ -21,14 +21,16 @@ class TileClicks(private val link: PhoneLink, private val prefs: SharedPreferenc
 
   suspend fun handle(clickableId: String, nonce: String?, recordingId: String?) {
     if (clickableId !in COMMANDS || nonce.isNullOrEmpty() || recordingId.isNullOrEmpty()) return
-    LOCK.withLock {
-      val seen = prefs.getString(KEY, "").orEmpty().split(SEPARATOR).filter { it.isNotEmpty() }
-      if (nonce in seen) return
-      // Remember it before sending: a crash between the two must not send twice on redelivery.
-      // If it can't be stored, drop the tap, as for a crash: a later redelivery could send it twice.
-      if (!prefs.edit().putString(KEY, (seen + nonce).takeLast(MAX_NONCES).joinToString(SEPARATOR)).commit()) return
-      link.send(clickableId, recordingId)
-    }
+    // The lock covers the read and the durable write only: a slow send must not queue the next tap (Stop included).
+    val fresh =
+      LOCK.withLock {
+        val seen = prefs.getString(KEY, "").orEmpty().split(SEPARATOR).filter { it.isNotEmpty() }
+        if (nonce in seen) return@withLock false
+        // Remember it before sending: a crash between the two must not send twice on redelivery.
+        // If it can't be stored, drop the tap, as for a crash: a later redelivery could send it twice.
+        prefs.edit().putString(KEY, (seen + nonce).takeLast(MAX_NONCES).joinToString(SEPARATOR)).commit()
+      }
+    if (fresh) link.send(clickableId, recordingId)
   }
 
   companion object {

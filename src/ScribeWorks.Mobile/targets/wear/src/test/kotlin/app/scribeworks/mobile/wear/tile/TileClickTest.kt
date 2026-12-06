@@ -13,11 +13,12 @@ import app.scribeworks.mobile.wear.LinkState
 import app.scribeworks.mobile.wear.PhoneLink
 import app.scribeworks.mobile.wear.SendResult
 import app.scribeworks.mobile.wear.WatchState
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -25,6 +26,9 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 
 private fun connected(phase: String = "recording") = LinkState.Connected(WatchState(phase, "rec-1", 34_000, 1_000_000, 2))
 
@@ -46,19 +50,32 @@ private fun tapOn(layout: LayoutElement, id: String): StateBuilders.State {
   return StateBuilders.State::class.java.getMethod("fromProto", withId.javaClass).invoke(null, withId) as StateBuilders.State
 }
 
-/** A link whose `send` suspends, so a second request can arrive while the first is still sending. */
-private class SlowLink(private val inner: FakePhoneLink) : PhoneLink by inner {
+/** A link whose first `bookmark` send suspends until `release` completes; `entered` completes once it is inside `send`. */
+private class GatedLink(private val inner: FakePhoneLink) : PhoneLink by inner {
+  val entered = CompletableDeferred<Unit>()
+  val release = CompletableDeferred<Unit>()
+
   override suspend fun send(command: String, recordingId: String): SendResult {
-    delay(30)
+    if (command == "bookmark") {
+      entered.complete(Unit)
+      release.await()
+    }
     return inner.send(command, recordingId)
   }
 }
 
-/** Prefs whose reads are slow, so two unsynchronised readers both see the old value before either writes. */
-private class SlowPrefs(private val inner: SharedPreferences) : SharedPreferences by inner {
+/**
+ * Prefs whose first read blocks until a second read starts (or 2 s pass), so two unsynchronised readers both see the
+ * old value. With the shared lock the second reader can't start until the first has written, so the wait times out
+ * and the second read then sees the new value. Either way the outcome does not depend on timing.
+ */
+private class GatedPrefs(private val inner: SharedPreferences) : SharedPreferences by inner {
+  private val reads = AtomicInteger()
+  private val secondRead = CountDownLatch(1)
+
   override fun getString(key: String?, defValue: String?): String? {
     val value = inner.getString(key, defValue)
-    Thread.sleep(40)
+    if (reads.incrementAndGet() == 1) secondRead.await(2, TimeUnit.SECONDS) else secondRead.countDown()
     return value
   }
 }
@@ -189,21 +206,32 @@ class TileClickTest {
   // Remove the process-wide lock (a lock per TileClicks) and this sends twice.
   @Test
   fun concurrentRequestsWithOneNonceThroughSeparateInstancesSendOnce() = runBlocking {
-    val slow = SlowLink(link)
-    val results =
-      (1..2).map { async(Dispatchers.Default) { TileClicks(slow, SlowPrefs(prefs())).handle("bookmark", "n1", "rec-1") } }
-    results.awaitAll()
+    val shared = GatedPrefs(prefs())
+    (1..2).map { async(Dispatchers.IO) { TileClicks(link, shared).handle("bookmark", "n1", "rec-1") } }.awaitAll()
     assertEquals("one nonce, two concurrent deliveries", 1, link.sent.size)
   }
 
   @Test
   fun concurrentRequestsWithDistinctNoncesBothSendAndBothAreRemembered() = runBlocking {
-    val slow = SlowLink(link)
-    listOf("n1", "n2").map { n -> async(Dispatchers.Default) { TileClicks(slow, SlowPrefs(prefs())).handle("bookmark", n, "rec-1") } }.awaitAll()
+    val shared = GatedPrefs(prefs())
+    listOf("n1", "n2").map { n -> async(Dispatchers.IO) { TileClicks(link, shared).handle("bookmark", n, "rec-1") } }.awaitAll()
     assertEquals(2, link.sent.size)
     clicks().handle("bookmark", "n1", "rec-1")
     clicks().handle("bookmark", "n2", "rec-1")
     assertEquals("neither nonce was overwritten", 2, link.sent.size)
+  }
+
+  // Hold the lock across link.send and the stop below never completes: the withTimeout fails the test.
+  @Test
+  fun aSuspendedSendDoesNotBlockADistinctTap() = runBlocking {
+    val gated = GatedLink(link)
+    val first = async(Dispatchers.IO) { TileClicks(gated, prefs()).handle("bookmark", "n1", "rec-1") }
+    withTimeout(5_000) { gated.entered.await() }
+    withTimeout(5_000) { TileClicks(gated, prefs()).handle("stop", "n2", "rec-1") }
+    assertEquals("stop sent while the bookmark send is still suspended", listOf("stop" to "rec-1"), link.sent)
+    gated.release.complete(Unit)
+    first.await()
+    assertEquals(listOf("stop" to "rec-1", "bookmark" to "rec-1"), link.sent)
   }
 
   // Ignore commit()'s result in TileClicks and this sends.
