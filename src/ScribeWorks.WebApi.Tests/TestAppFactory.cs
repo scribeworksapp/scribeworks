@@ -79,15 +79,51 @@ public static class TestAppFactory
 
         protected override IHost CreateHost(IHostBuilder builder)
         {
-            var host = base.CreateHost(builder);
-            var configuration = host.Services.GetRequiredService<IConfiguration>();
-            var connection = configuration[DatabaseProviders.ConnectionSetting];
-            if (!string.IsNullOrWhiteSpace(connection))
+            _postgresPoolConnectionString = ResolvePostgresConnectionString(BuildTestConfiguration());
+            try
             {
-                _postgresPoolConnectionString = connection;
+                return base.CreateHost(builder);
+            }
+            catch
+            {
+                ClearPostgresPoolForHost();
+                throw;
+            }
+        }
+
+        private static string? ResolvePostgresConnectionString(IConfiguration configuration)
+        {
+            foreach (var pair in configuration.AsEnumerable())
+            {
+                if (string.Equals(pair.Key, DatabaseProviders.ConnectionSetting, StringComparison.OrdinalIgnoreCase)
+                    && !string.IsNullOrWhiteSpace(pair.Value))
+                {
+                    return pair.Value;
+                }
             }
 
-            return host;
+            return null;
+        }
+
+        private IConfiguration BuildTestConfiguration()
+        {
+            var configBuilder = new ConfigurationBuilder();
+            configBuilder.AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["SCRIBEWORKS_DB_PATH"] = dbPath,
+                ["SCRIBEWORKS_ADMIN_EMAIL"] = adminEmail,
+            });
+            foreach (var (key, value) in TestPostgresDatabases.SettingsFor(dbPath, extraConfig))
+            {
+                configBuilder.AddInMemoryCollection(new Dictionary<string, string?> { [key] = value });
+            }
+
+            if (extraConfig != null)
+            {
+                configBuilder.AddInMemoryCollection(extraConfig);
+            }
+
+            return configBuilder.Build();
         }
 
         protected override void ConfigureWebHost(IWebHostBuilder builder)
@@ -134,6 +170,7 @@ public static class TestAppFactory
 
         public override async ValueTask DisposeAsync()
         {
+            ClearPostgresPoolForHost();
             try
             {
                 await base.DisposeAsync();
@@ -146,10 +183,12 @@ public static class TestAppFactory
 
         private void ClearPostgresPoolForHost()
         {
-            if (!string.IsNullOrWhiteSpace(_postgresPoolConnectionString))
+            if (string.IsNullOrWhiteSpace(_postgresPoolConnectionString))
             {
-                TestPostgresConnectionMonitoring.ClearConnectionPool(_postgresPoolConnectionString);
+                return;
             }
+
+            TestPostgresConnectionMonitoring.ClearConnectionPool(_postgresPoolConnectionString);
         }
     }
 }

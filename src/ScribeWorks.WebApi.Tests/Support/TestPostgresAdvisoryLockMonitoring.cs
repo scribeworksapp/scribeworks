@@ -23,9 +23,10 @@ public static class TestPostgresAdvisoryLockMonitoring
             cancellationToken);
     }
 
-    public static bool HasAdvisoryLockWaiter(string databaseName)
+    public static bool HasAdvisoryLockWaiter(string databaseName, NpgsqlConnection? observer = null)
     {
-        using var admin = OpenAdmin();
+        var ownsConnection = observer == null;
+        var admin = observer ?? OpenAdmin();
         using var command = new NpgsqlCommand(
             """
             SELECT count(*)::bigint
@@ -39,7 +40,13 @@ public static class TestPostgresAdvisoryLockMonitoring
             """,
             admin);
         command.Parameters.AddWithValue("database", databaseName);
-        return (long)command.ExecuteScalar()! > 0;
+        var found = (long)command.ExecuteScalar()! > 0;
+        if (ownsConnection)
+        {
+            admin.Dispose();
+        }
+
+        return found;
     }
 
     private static NpgsqlConnection OpenAdmin()

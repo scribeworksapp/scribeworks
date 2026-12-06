@@ -174,7 +174,12 @@ public sealed class DatabaseSetupPostgresTests
                 _ = host.Services;
             });
 
-            await TestPostgresAdvisoryLockMonitoring.WaitForAdvisoryLockWaiterAsync(databaseName);
+            await using var serializationObserver = new TestPostgresHostBSerializationObserver();
+            await serializationObserver.WaitForAdvisoryLockWaiterOrFailFastAsync(
+                databaseName,
+                sharedHolder.State,
+                hostBTask);
+
             sharedHolder.State.OverlapDetected.ShouldBeFalse();
             hostBTask.IsCompleted.ShouldBeFalse();
             sharedHolder.State.ReleaseFirstHost();
