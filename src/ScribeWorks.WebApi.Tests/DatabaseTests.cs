@@ -32,12 +32,10 @@ public class DatabaseTests : ApiTestFixture
             (await SchemaProbe.TableExistsAsync(db, table)).ShouldBeTrue(table);
         }
 
+        (await SchemaProbe.TableExistsAsync(db, "Notes")).ShouldBeFalse();
+
         if (!db.Database.IsNpgsql())
         {
-            var tables = await db.Database
-                .SqlQueryRaw<string>("SELECT name AS Value FROM sqlite_master WHERE type = 'table'")
-                .ToListAsync();
-            tables.ShouldNotContain("Notes");
             (await db.Database.GetAppliedMigrationsAsync()).ShouldContain(m => m.EndsWith("_V1"));
         }
     }

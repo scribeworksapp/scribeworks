@@ -141,34 +141,7 @@ public class OAuthStoresTests : AgentsDataFixture
     {
         if (TestPostgresDatabases.IsEnabled)
         {
-            return await UseAsync<AppDbContext, string>(async db =>
-            {
-                var tables = await db.Database.SqlQueryRaw<string>(
-                    """
-                    SELECT table_name AS "Value"
-                    FROM information_schema.tables
-                    WHERE table_schema = 'public' AND table_type = 'BASE TABLE'
-                    ORDER BY table_name
-                    """).ToListAsync();
-                var text = new StringBuilder();
-                foreach (var table in tables)
-                {
-                    if (!IsPublicBaseTableName(table))
-                    {
-                        throw new InvalidOperationException($"Unexpected table name from information_schema: {table}");
-                    }
-
-                    var quoted = "\"" + table.Replace("\"", "\"\"", StringComparison.Ordinal) + "\"";
-                    var sql = "SELECT t::text AS \"Value\" FROM " + quoted + " AS t";
-                    var rows = await db.Database.SqlQueryRaw<string>(sql).ToListAsync();
-                    foreach (var row in rows)
-                    {
-                        text.Append(row);
-                    }
-                }
-
-                return text.ToString();
-            });
+            return await UseAsync<AppDbContext, string>(PostgresAppSchemaText.AllBaseTableRowsAsync);
         }
 
         var dbPath = Factory.Services.GetRequiredService<IConfiguration>()["SCRIBEWORKS_DB_PATH"].ShouldNotBeNull();
@@ -181,27 +154,5 @@ public class OAuthStoresTests : AgentsDataFixture
             text.Append(Encoding.Latin1.GetString(bytes.ToArray()));
         }
         return text.ToString();
-    }
-
-    private static bool IsPublicBaseTableName(string name)
-    {
-        if (name.Length is 0 or > 63)
-        {
-            return false;
-        }
-
-        for (var i = 0; i < name.Length; i++)
-        {
-            var c = name[i];
-            var ok = i == 0
-                ? c is >= 'a' and <= 'z' or >= 'A' and <= 'Z' or '_'
-                : c is >= 'a' and <= 'z' or >= 'A' and <= 'Z' or >= '0' and <= '9' or '_';
-            if (!ok)
-            {
-                return false;
-            }
-        }
-
-        return true;
     }
 }

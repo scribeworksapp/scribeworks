@@ -21,7 +21,6 @@ public class SqlTranslationTests : RecordingsFixture
     {
         var capture = new CaptureSql();
         services.ConfigureDbContext<AppDbContext>(options => options.AddInterceptors(capture));
-        services.ConfigureDbContext<PostgresAppDbContext>(options => options.AddInterceptors(capture));
     };
 
     [SetUp]

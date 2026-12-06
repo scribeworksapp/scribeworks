@@ -12,14 +12,14 @@ public static class SqlQueryAssertions
         AssertRecordingsFrom(body);
         AssertFirstOrderByKey(body, "recordedat", "desc");
         AssertSourceKindFiltered(body);
-        AssertTitleSearch(body);
+        AssertTitleLikeOnTitleColumn(body);
     }
 
     public static void DeviceSessionsLiveAndSorted(string sql)
     {
         var body = Normalize(sql);
         body.ShouldContain("devicesessions");
-        AssertEndedAtNull(body);
+        AssertEndedAtIsNull(body);
         AssertExpiresAtLive(body);
         AssertFirstOrderByKey(body, "createdat", "desc");
     }
@@ -39,33 +39,48 @@ public static class SqlQueryAssertions
 
     private static void AssertSourceKindFiltered(string body)
     {
-        Regex.IsMatch(body, @"sourcekind=@").ShouldBeTrue();
+        WhereClauses(body).Any(c => Regex.IsMatch(c, @"sourcekind=@")).ShouldBeTrue();
     }
 
-    private static void AssertTitleSearch(string body)
+    private static void AssertTitleLikeOnTitleColumn(string body)
     {
-        Regex.IsMatch(body, @"(ilike|like).*title|title.*(ilike|like)").ShouldBeTrue();
+        WhereClauses(body).Any(c => c.Contains("title", StringComparison.Ordinal)
+            && (c.Contains("like", StringComparison.Ordinal) || c.Contains("ilike", StringComparison.Ordinal)))
+            .ShouldBeTrue();
     }
 
-    private static void AssertEndedAtNull(string body)
+    private static void AssertEndedAtIsNull(string body)
     {
-        body.ShouldContain("endedat");
-        body.ShouldContain("isnull");
+        WhereClauses(body).Any(c => c.Contains("endedat", StringComparison.Ordinal) && c.Contains("isnull", StringComparison.Ordinal))
+            .ShouldBeTrue();
     }
 
     private static void AssertExpiresAtLive(string body)
     {
-        var forward = Regex.IsMatch(body, @"expiresat>@");
-        var flipped = Regex.IsMatch(body, @"@.*<.*expiresat");
-        (forward || flipped).ShouldBeTrue();
+        var expiresClauses = WhereClauses(body).Where(c => c.Contains("expiresat", StringComparison.Ordinal)).ToList();
+        expiresClauses.Count.ShouldBeGreaterThan(0);
+        expiresClauses.Any(IsLiveExpiryClause).ShouldBeTrue();
+    }
+
+    private static bool IsLiveExpiryClause(string clause)
+    {
+        if (Regex.IsMatch(clause, @"expiresat>@"))
+        {
+            return true;
+        }
+
+        return Regex.IsMatch(clause, @"@.*<.*expiresat");
     }
 
     private static void AssertFirstOrderByKey(string body, string column, string direction)
     {
-        var tail = OrderByTail(body);
-        var firstClause = tail.Split(',')[0];
+        var firstClause = OrderByTail(body).Split(',')[0];
         firstClause.ShouldContain(column);
         firstClause.ShouldContain(direction);
+        if (direction == "desc")
+        {
+            firstClause.ShouldNotContain("asc");
+        }
     }
 
     private static void AssertOrderByIncludesKey(string body, string column, string direction)
@@ -73,6 +88,19 @@ public static class SqlQueryAssertions
         var tail = OrderByTail(body);
         tail.ShouldContain(column);
         tail.ShouldContain(direction);
+    }
+
+    private static IEnumerable<string> WhereClauses(string body)
+    {
+        var w = body.IndexOf("where", StringComparison.Ordinal);
+        w.ShouldBeGreaterThanOrEqualTo(0);
+        var start = w + "where".Length;
+        var order = body.IndexOf("orderby", start, StringComparison.Ordinal);
+        var slice = order < 0 ? body[start..] : body[start..order];
+        foreach (var chunk in slice.Split(")and(", StringSplitOptions.RemoveEmptyEntries))
+        {
+            yield return chunk.Trim('(', ')');
+        }
     }
 
     private static string OrderByTail(string body)

@@ -12,15 +12,14 @@ public class AccessRuleTests : RecordingsFixture
 {
     protected override Action<IServiceCollection>? ConfigureTestServices => services =>
     {
+        services.AddSingleton<RecordingShareInsertCollisionHarness>();
         services.AddSingleton<RecordingShareInsertCollisionInterceptor>();
         services.ConfigureDbContext<AppDbContext>((provider, options) =>
-            options.AddInterceptors(provider.GetRequiredService<RecordingShareInsertCollisionInterceptor>()));
-        services.ConfigureDbContext<PostgresAppDbContext>((provider, options) =>
             options.AddInterceptors(provider.GetRequiredService<RecordingShareInsertCollisionInterceptor>()));
     };
 
     [TearDown]
-    public void ResetCollisionInterceptor() => RecordingShareInsertCollisionInterceptor.Enabled = false;
+    public void ResetCollisionHarness() => Factory.Services.GetRequiredService<RecordingShareInsertCollisionHarness>().Reset();
     private async Task<(HttpClient Owner, Guid Id, HttpClient Viewer, Guid ViewerId)> SetUpAsync(string name)
     {
         var owner = ClientFor(await TestUsers.ApprovedAsync($"{name}-owner@example.test"));
@@ -175,13 +174,22 @@ public class AccessRuleTests : RecordingsFixture
     {
         var (owner, id, viewer, viewerId) = await SetUpAsync("access-collision");
         await SetLinkScopeAsync(owner, id, "server");
-        RecordingShareInsertCollisionInterceptor.Enabled = true;
 
-        var responses = await Task.WhenAll(OpenAsViewerAsync(viewer, id), OpenAsViewerAsync(viewer, id));
+        var seededId = Guid.NewGuid();
+        var seededAt = Clock.GetUtcNow();
+        var harness = Factory.Services.GetRequiredService<RecordingShareInsertCollisionHarness>();
+        harness.RecordingId = id;
+        harness.UserId = viewerId;
+        harness.SeededShareId = seededId;
+        harness.SeededCreatedAt = seededAt;
 
-        responses.ShouldAllBe(r => r.StatusCode == HttpStatusCode.OK);
+        (await OpenAsViewerAsync(viewer, id)).StatusCode.ShouldBe(HttpStatusCode.OK);
+
+        harness.Fired.ShouldBeTrue();
         using var scope = Factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-        (await db.RecordingShares.CountAsync(s => s.RecordingId == id && s.UserId == viewerId)).ShouldBe(1);
+        var share = await db.RecordingShares.SingleAsync(s => s.RecordingId == id && s.UserId == viewerId);
+        share.Id.ShouldBe(seededId);
+        share.CreatedAt.ShouldBe(seededAt);
     }
 }
