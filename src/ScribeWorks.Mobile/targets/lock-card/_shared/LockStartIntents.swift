@@ -45,18 +45,11 @@ private func postLockStart(_ action: String) -> String {
 //   "stopped" / "started" (toggle), whichever the recorder's phase then says.
 
 /// The reply for a post: the dialog text, or nil when the person must unlock and the intent posts again.
-/// The error a continuation throws when the post after the unlock isn't a start or a stop: its description is the
-/// reply text (S11 for "startFailed").
-private struct LockStartContinuationError: LocalizedError {
-  let text: String
-  var errorDescription: String? { text }
-}
-
-private func continueAfterUnlock(_ action: String) throws {
+/// The reply for the post after the unlock: the checks run fresh. Anything but a start or a stop is a failure, and
+/// "startFailed" or "needsUnlock" here is S11 (the person unlocked, and the start still can't go ahead).
+private func dialogTextAfterUnlock(_ action: String) -> String {
   let reply = LockStartReply(rawValue: postLockStart(action)) ?? .startFailed
-  if reply == .started || reply == .stopped { return }
-  throw LockStartContinuationError(
-    text: reply.asksForUnlock ? lockStartFailedAfterUnlock : (lockStartReplyText[reply] ?? lockStartFailedAfterUnlock))
+  return reply.asksForUnlock ? lockStartFailedAfterUnlock : (lockStartReplyText[reply] ?? lockStartFailedAfterUnlock)
 }
 
 private func dialogText(for outcome: String) -> String? {
@@ -72,7 +65,8 @@ struct StartRecordingIntent: AudioRecordingIntent, LiveActivityIntent {
     if let text = dialogText(for: postLockStart("start")) {
       return .result(dialog: IntentDialog(stringLiteral: text))
     }
-    throw needsToContinueInForegroundError(IntentDialog(stringLiteral: lockStartUnlockPrompt)) { try continueAfterUnlock("start") }
+    try await requestToContinueInForeground(IntentDialog(stringLiteral: lockStartUnlockPrompt))
+    return .result(dialog: IntentDialog(stringLiteral: dialogTextAfterUnlock("start")))
   }
 }
 
@@ -84,6 +78,7 @@ struct RecordControlIntent: AudioRecordingIntent, LiveActivityIntent {
     if let text = dialogText(for: postLockStart("toggle")) {
       return .result(dialog: IntentDialog(stringLiteral: text))
     }
-    throw needsToContinueInForegroundError(IntentDialog(stringLiteral: lockStartUnlockPrompt)) { try continueAfterUnlock("toggle") }
+    try await requestToContinueInForeground(IntentDialog(stringLiteral: lockStartUnlockPrompt))
+    return .result(dialog: IntentDialog(stringLiteral: dialogTextAfterUnlock("toggle")))
   }
 }
