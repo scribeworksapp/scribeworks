@@ -2,6 +2,7 @@ import type { FC } from 'react';
 import { useEffect, useMemo, useRef } from 'react';
 import { FlatList } from 'react-native';
 import type { RecordingSpeakers } from '../../../core/speakers/SpeakersApi';
+import type { TranscriptLine } from '../cleanup/LineActions';
 import { SpeakerChips } from './SpeakerChips';
 import { SpeakerTurn } from './SpeakerTurns';
 import { buildTurns, nextTurnOf, type Turn } from './turns';
@@ -13,6 +14,8 @@ export interface SpeakersTranscriptProps {
   playingIndex: number;
   onSeek(ms: number): void;
   onName(speakerId: string): void;
+  // A long press on a line opens its actions (P12).
+  onLineLongPress?(line: TranscriptLine): void;
 }
 
 export const SpeakersTranscript: FC<SpeakersTranscriptProps> = ({
@@ -21,6 +24,7 @@ export const SpeakersTranscript: FC<SpeakersTranscriptProps> = ({
   playingIndex,
   onSeek,
   onName,
+  onLineLongPress,
 }) => {
   const list = useRef<FlatList<Turn>>(null);
   const retry = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -56,6 +60,7 @@ export const SpeakersTranscript: FC<SpeakersTranscriptProps> = ({
           playingIndex={playingSegmentIndex}
           onSeek={onSeek}
           onName={onName}
+          onLineLongPress={onLineLongPress}
         />
       )}
     />

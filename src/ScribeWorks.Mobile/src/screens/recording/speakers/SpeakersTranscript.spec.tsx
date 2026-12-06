@@ -82,6 +82,15 @@ describe('SpeakersTranscript', () => {
     expect(onSeek).toHaveBeenCalledWith(14_000);
   });
 
+  it('Turns_LongPressALine_ShouldCallOnLineLongPressWithTheLine', async () => {
+    const onLineLongPress = jest.fn();
+    await mount(await fakeView(), { onLineLongPress });
+
+    await fireEvent(screen.getByTestId('speaker-line-1'), 'longPress');
+
+    expect(onLineLongPress).toHaveBeenCalledWith({ index: 1, startMs: 14_000, text: 'Line 2.' });
+  });
+
   it('Turns_TapAName_ShouldCallOnName', async () => {
     const { onName } = await mount(await fakeView());
 
