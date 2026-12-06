@@ -6,12 +6,13 @@ using ScribeWorks.WebApi.Features.Accounts.Invites.Data;
 using ScribeWorks.WebApi.Features.Live;
 using ScribeWorks.WebApi.Infrastructure;
 using ScribeWorks.WebApi.Infrastructure.Identity;
+using ScribeWorks.WebApi.Infrastructure.Identity.Proxy;
 
 namespace ScribeWorks.WebApi.Features.Accounts.Invites;
 
 // Invites (C2, D4, D13): one-time links per email. Only the token's hash is stored, and a token is never logged.
 [RegisterPerRequest(For = typeof(IInviteService))]
-public sealed class InviteService(AppDbContext db, TimeProvider clock, ICurrentUser currentUser, InviteLinks links, ILiveEvents live, ILogger<InviteService> logger) : IInviteService
+public sealed class InviteService(AppDbContext db, TimeProvider clock, ProxySignInSettings proxy, ICurrentUser currentUser, InviteLinks links, ILiveEvents live, ILogger<InviteService> logger) : IInviteService
 {
     private const int MAX_EMAILS = 50;
     public const string EXPIRES_FORMAT = "d MMM";
@@ -19,6 +20,11 @@ public sealed class InviteService(AppDbContext db, TimeProvider clock, ICurrentU
 
     public async Task<InvitesCreatedView> CreateAsync(IReadOnlyList<string>? emails, string? role, string origin)
     {
+        // Behind a proxy people arrive by signing in (D9), so there is nothing to invite them to.
+        if (proxy.IsConfigured)
+        {
+            throw new ConflictException("proxy_sign_in");
+        }
         if (emails is not { Count: > 0 })
         {
             throw new BadRequestException("no_emails");

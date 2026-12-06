@@ -20,7 +20,10 @@ public class AuthOptionsProxyTests : ProxyApiFixture
     [Test]
     public async Task AuthOptions_WhenProxyMode_ShouldMatchProxyGolden()
     {
-        var body = JsonNode.Parse(await AnonymousClient.GetStringAsync("/api/auth/options"));
+        // A request that carries an identity is signed in, so nothing is refused (an anonymous one is refused no_identity).
+        using var client = ProxyClient("someone@example.test");
+
+        var body = JsonNode.Parse(await client.GetStringAsync("/api/auth/options"));
 
         ContractShape.AssertMatches(body, "identity/auth-options-proxy.json");
         body!["google"]!.GetValue<bool>().ShouldBeFalse();
