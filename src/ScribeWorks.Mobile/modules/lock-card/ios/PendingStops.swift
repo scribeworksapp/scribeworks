@@ -9,6 +9,37 @@ struct PendingStop: Codable, Equatable {
   var startedAtMs: Int
   var utcOffsetMinutes: Int
   var bookmarksMs: [Int]
+  var startedFrom: StartedFrom
+
+  init(
+    id: String, fileUri: String, durationMs: Int, startedAtMs: Int, utcOffsetMinutes: Int, bookmarksMs: [Int],
+    startedFrom: StartedFrom
+  ) {
+    self.id = id
+    self.fileUri = fileUri
+    self.durationMs = durationMs
+    self.startedAtMs = startedAtMs
+    self.utcOffsetMinutes = utcOffsetMinutes
+    self.bookmarksMs = bookmarksMs
+    self.startedFrom = startedFrom
+  }
+
+  /// Files written before the lock-screen start have no `startedFrom` key: they read as `.app` (C2). A property
+  /// default would not change the synthesized decoding.
+  init(from decoder: Decoder) throws {
+    let container = try decoder.container(keyedBy: CodingKeys.self)
+    id = try container.decode(String.self, forKey: .id)
+    fileUri = try container.decode(String.self, forKey: .fileUri)
+    durationMs = try container.decode(Int.self, forKey: .durationMs)
+    startedAtMs = try container.decode(Int.self, forKey: .startedAtMs)
+    utcOffsetMinutes = try container.decode(Int.self, forKey: .utcOffsetMinutes)
+    bookmarksMs = try container.decode([Int].self, forKey: .bookmarksMs)
+    startedFrom = try container.decodeIfPresent(StartedFrom.self, forKey: .startedFrom) ?? .app
+  }
+
+  private enum CodingKeys: String, CodingKey {
+    case id, fileUri, durationMs, startedAtMs, utcOffsetMinutes, bookmarksMs, startedFrom
+  }
 
   var asDictionary: [String: Any] {
     [
@@ -17,7 +48,8 @@ struct PendingStop: Codable, Equatable {
       "durationMs": durationMs,
       "startedAtMs": startedAtMs,
       "utcOffsetMinutes": utcOffsetMinutes,
-      "bookmarksMs": bookmarksMs
+      "bookmarksMs": bookmarksMs,
+      "startedFrom": startedFrom.rawValue
     ]
   }
 }

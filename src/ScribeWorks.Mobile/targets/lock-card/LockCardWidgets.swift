@@ -6,5 +6,8 @@ struct LockCardWidgets: WidgetBundle {
   var body: some Widget {
     LockCardLiveActivity()
     StatusWidget()
+    if #available(iOS 18.0, *) {
+      RecordControl()
+    }
   }
 }

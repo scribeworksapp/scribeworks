@@ -11,6 +11,8 @@ extension Notification.Name {
   static let scribeWorksLockCardIntent = Notification.Name("ScribeWorksLockCardIntent")
   /// Posted after a recording is saved, in the app or from the card (read by the locked-sync work).
   static let scribeWorksRecordingStopped = Notification.Name("ScribeWorksRecordingStopped")
+  /// Posted by the lock-start intents (`targets/lock-card/_shared/LockStartIntents.swift`), which hold the protocol.
+  static let scribeWorksLockStart = Notification.Name("ScribeWorksLockStart")
 }
 
 /// The one recorder of the app. A singleton, because the card's buttons run in the app process whether or not JS is
@@ -24,6 +26,8 @@ final class LockCardRecorder: NSObject {
   /// an observer or the JS side may call back into the recorder (the lock is not recursive).
   private var pendingEvents: [(String, [String: Any?])] = []
   private var pendingNotifications: [Notification.Name] = []
+  /// Set by a phase change under the lock; `withLock` reloads the control once the lock is released.
+  private var controlReloadPending = false
 
   private static let lingerSeconds: TimeInterval = 15 * 60
 
@@ -36,6 +40,7 @@ final class LockCardRecorder: NSObject {
   private var startedAtMs = 0
   private var utcOffsetMinutes = 0
   private var activity: RecordingActivity?
+  private var startedFrom = StartedFrom.app
 
   override private init() {
     super.init()
@@ -43,8 +48,11 @@ final class LockCardRecorder: NSObject {
     center.addObserver(
       self, selector: #selector(handleCardIntent(_:)), name: .scribeWorksLockCardIntent, object: nil)
     center.addObserver(
+      self, selector: #selector(handleLockStart(_:)), name: .scribeWorksLockStart, object: nil)
+    center.addObserver(
       self, selector: #selector(handleInterruption(_:)), name: AVAudioSession.interruptionNotification,
       object: nil)
+    LockStartStore.markReady()
   }
 
   func setEmit(_ newEmit: ((String, [String: Any?]) -> Void)?) {
@@ -60,15 +68,19 @@ final class LockCardRecorder: NSObject {
     let events: [(String, [String: Any?])]
     let notes: [Notification.Name]
     let sink: ((String, [String: Any?]) -> Void)?
+    let reloadControl: Bool
     do {
       defer { lock.unlock() }
       result = try body()
       events = pendingEvents
       notes = pendingNotifications
       sink = emit
+      reloadControl = controlReloadPending
+      controlReloadPending = false
       pendingEvents = []
       pendingNotifications = []
     }
+    if reloadControl { LockStartStore.reloadControl() }
     for (name, payload) in events { sink?(name, payload) }
     for note in notes { NotificationCenter.default.post(name: note, object: nil) }
     return result
@@ -82,7 +94,7 @@ final class LockCardRecorder: NSObject {
 
   // MARK: - Commands (C1)
 
-  func start() throws -> [String: Any?] {
+  func start(from: StartedFrom = .app) throws -> [String: Any?] {
     try withLock {
       guard phase == "idle" else { throw RecorderException("Already recording") }
 
@@ -116,6 +128,8 @@ final class LockCardRecorder: NSObject {
       utcOffsetMinutes = TimeZone.current.secondsFromGMT() / 60
       clock.start(at: now)
       phase = "recording"
+      startedFrom = from
+      phaseChangedLocked()
 
       if #available(iOS 17.0, *) {
         let controller = LiveActivityController()
@@ -142,6 +156,7 @@ final class LockCardRecorder: NSObject {
       guard recorder.record() else { throw RecorderException("The microphone could not resume") }
       clock.resume(at: now)
       phase = "recording"
+      phaseChangedLocked()
       publishChange()
     }
   }
@@ -165,7 +180,8 @@ final class LockCardRecorder: NSObject {
       let durationMs = max(1, clock.elapsedMs(at: at))
       let stop = PendingStop(
         id: id, fileUri: fileURL.absoluteString, durationMs: durationMs, startedAtMs: startedAtMs,
-        utcOffsetMinutes: utcOffsetMinutes, bookmarksMs: clock.bookmarksMs)
+        utcOffsetMinutes: utcOffsetMinutes, bookmarksMs: clock.bookmarksMs,
+        startedFrom: startedFrom)
       // Written before anyone is told, so a kill right after loses nothing (C2).
       try PendingStops.shared.append(stop)
 
@@ -213,6 +229,18 @@ final class LockCardRecorder: NSObject {
     }
   }
 
+  /// The lock-start handshake (C3). The protocol, also written at the top of `_shared/LockStartIntents.swift`:
+  /// - The intent posts `ScribeWorksLockStart` synchronously, so this observer runs on the posting thread.
+  /// - `userInfo["action"]` is `"start"` or `"toggle"`; `userInfo["reply"]` is an `NSMutableDictionary`.
+  /// - The observer sets `reply["outcome"]` to one of the nine `LockStartOutcome` raw strings. An empty reply
+  ///   (no observer: the pod isn't loaded) means `startFailed`.
+  /// - A second post while one is being handled is serialised by the recorder's lock.
+  @objc private func handleLockStart(_ notification: Notification) {
+    guard let reply = notification.userInfo?["reply"] as? NSMutableDictionary else { return }
+    // TODO: start or toggle the recorder and answer with the real outcome; until then every post fails.
+    reply.setObject(LockStartOutcome.startFailed.rawValue, forKey: "outcome" as NSString)
+  }
+
   /// A call or Siri takes the microphone: pause and show Paused. The person resumes (D14), so `.ended` does nothing.
   @objc private func handleInterruption(_ notification: Notification) {
     guard let raw = notification.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt,
@@ -230,7 +258,14 @@ final class LockCardRecorder: NSObject {
     recorder?.pause()
     clock.pause(at: now)
     phase = "paused"
+    phaseChangedLocked()
     publishChange()
+  }
+
+  /// Mirrors the phase into the App Group for the control and asks `withLock` to reload it after unlocking.
+  private func phaseChangedLocked() {
+    LockStartStore.writePhase(phase, startedAtMs: phase == "idle" ? 0 : startedAtMs)
+    controlReloadPending = true
   }
 
   private func publishChange() {
@@ -247,6 +282,8 @@ final class LockCardRecorder: NSObject {
     activity = nil
     clock = ElapsedClock()
     phase = "idle"
+    startedFrom = .app
+    phaseChangedLocked()
     try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
   }
 

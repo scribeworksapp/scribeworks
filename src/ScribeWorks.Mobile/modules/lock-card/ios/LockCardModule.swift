@@ -9,6 +9,7 @@ public final class LockCardModule: Module {
     Events("onStatus", "onStopped")
 
     OnCreate {
+      LockStartStore.markReady()
       LockCardRecorder.shared.setEmit { [weak self] name, body in self?.sendEvent(name, body) }
     }
     OnDestroy {
@@ -30,6 +31,17 @@ public final class LockCardModule: Module {
     AsyncFunction("ackStop") { (id: String) in
       try PendingStops.shared.ack(id: id)
     }
+
+    AsyncFunction("setLockStartEnabled") { (enabled: Bool) in
+      LockStartStore.setEnabled(enabled)
+      LockStartStore.reloadControl()
+    }
+    AsyncFunction("lockStartStatus") { () -> [String: Any?] in
+      var supported = false
+      if #available(iOS 18.0, *) { supported = true }
+      return ["enabled": LockStartStore.enabled, "supported": supported, "tileAdded": nil]
+    }
+    AsyncFunction("requestAddTile") { () -> String in "unsupported" }
 
     AsyncFunction("cardsEnabled") { () -> Bool in
       if #available(iOS 17.0, *) {

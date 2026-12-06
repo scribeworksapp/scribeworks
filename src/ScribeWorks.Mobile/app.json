@@ -49,6 +49,7 @@
     "plugins": [
       "expo-router",
       "@bacons/apple-targets",
+      "./withAppShortcuts",
       [
         "expo-splash-screen",
         {
