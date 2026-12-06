@@ -1,0 +1,80 @@
+using Agoda.IoC.Core;
+using Microsoft.EntityFrameworkCore;
+using ScribeWorks.WebApi.Data;
+using ScribeWorks.WebApi.Features.Agents.OAuth.Stores;
+using ScribeWorks.WebApi.Infrastructure;
+
+namespace ScribeWorks.WebApi.Features.Agents.Connections;
+
+// The agents a person has allowed. Revoking a connection also revokes its tokens, which is what ends the agent.
+public interface IAgentConnections
+{
+    // Adds a connection for the client, and first revokes the same person's active connection with the same client name
+    // and site (D19), so one agent is never listed twice. Its refresh token starts now. NotFoundException for an unknown client.
+    Task<AgentConnectionView> CreateAsync(Guid userId, string clientId, string scope);
+
+    // The person's connections that are not revoked, newest first.
+    Task<IReadOnlyList<AgentConnectionView>> ListAsync(Guid userId);
+
+    // False for an unknown id, another person's or one already revoked.
+    Task<bool> RevokeAsync(Guid userId, Guid id);
+
+    // Revokes every connection of the person (a rejection, S14). Nobody to revoke is not an error.
+    Task RevokeAllForUserAsync(Guid userId);
+
+    // Revokes one connection whoever owns it, for a refresh token that was replayed.
+    Task RevokeConnectionAsync(Guid connectionId);
+}
+
+[RegisterPerRequest(For = typeof(IAgentConnections))]
+public sealed class AgentConnections(AppDbContext db, IOAuthClients clients, TimeProvider clock) : IAgentConnections
+{
+    public async Task<AgentConnectionView> CreateAsync(Guid userId, string clientId, string scope)
+    {
+        var client = await clients.FindAsync(clientId) ?? throw new NotFoundException("client_not_found");
+        var now = clock.GetUtcNow();
+        var site = client.Site;
+        await RevokeWhereAsync(c => c.UserId == userId && c.ClientName == client.ClientName && c.ClientSite == site && c.RevokedAt == null, now);
+        var connection = new AgentConnection
+        {
+            Id = Guid.NewGuid(),
+            UserId = userId,
+            ClientId = clientId,
+            ClientName = client.ClientName,
+            ClientSite = site,
+            Scope = scope,
+            ConnectedAt = now,
+            RefreshExpiresAt = now + OAuthLifetimes.RefreshToken,
+        };
+        db.AgentConnections.Add(connection);
+        await db.SaveChangesAsync();
+        return ToView(connection, now);
+    }
+
+    public async Task<IReadOnlyList<AgentConnectionView>> ListAsync(Guid userId)
+    {
+        var now = clock.GetUtcNow();
+        var rows = await db.AgentConnections.AsNoTracking().Where(c => c.UserId == userId && c.RevokedAt == null).OrderByDescending(c => c.ConnectedAt).ToListAsync();
+        return [.. rows.Select(c => ToView(c, now))];
+    }
+
+    public async Task<bool> RevokeAsync(Guid userId, Guid id)
+        => await RevokeWhereAsync(c => c.UserId == userId && c.Id == id && c.RevokedAt == null, clock.GetUtcNow()) > 0;
+
+    public async Task RevokeAllForUserAsync(Guid userId)
+        => await RevokeWhereAsync(c => c.UserId == userId && c.RevokedAt == null, clock.GetUtcNow());
+
+    public async Task RevokeConnectionAsync(Guid connectionId)
+        => await RevokeWhereAsync(c => c.Id == connectionId && c.RevokedAt == null, clock.GetUtcNow());
+
+    private async Task<int> RevokeWhereAsync(System.Linq.Expressions.Expression<Func<AgentConnection, bool>> which, DateTimeOffset now)
+    {
+        var ids = db.AgentConnections.Where(which).Select(c => c.Id);
+        await db.AgentTokens.Where(t => t.RevokedAt == null && ids.Contains(t.ConnectionId)).ExecuteUpdateAsync(set => set.SetProperty(t => t.RevokedAt, now));
+        return await db.AgentConnections.Where(which).ExecuteUpdateAsync(set => set.SetProperty(c => c.RevokedAt, now));
+    }
+
+    private static AgentConnectionView ToView(AgentConnection c, DateTimeOffset now)
+        => new(c.Id, c.ClientId, c.ClientName, c.ClientSite, c.Scope, c.ConnectedAt, c.LastUsedAt,
+            c.RefreshExpiresAt > now ? AgentConnectionState.Active : AgentConnectionState.Expired);
+}

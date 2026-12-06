@@ -18,12 +18,12 @@ public abstract class ApiTestFixture
     // The bootstrap admin (ADMIN_EMAIL).
     protected HttpClient Client { get; private set; } = null!;
     protected HttpClient AnonymousClient { get; private set; } = null!;
-    protected WebApplicationFactory<ApiMarker> Factory => _factory;
-    protected TestUsers TestUsers { get; private set; } = null!;
+    protected internal WebApplicationFactory<ApiMarker> Factory => _factory;
+    protected internal TestUsers TestUsers { get; private set; } = null!;
     protected string DbPath => _dbPath;
 
     // A fixed clock, so anything the API stamps or formats is assertable.
-    protected FakeTimeProvider Clock { get; } = new(new DateTimeOffset(2026, 1, 2, 3, 4, 5, TimeSpan.Zero));
+    protected internal FakeTimeProvider Clock { get; } = new(new DateTimeOffset(2026, 1, 2, 3, 4, 5, TimeSpan.Zero));
 
     protected virtual Dictionary<string, string?> ExtraConfig => [];
 
