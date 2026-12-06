@@ -2,6 +2,7 @@ package expo.modules.lockcard.watch
 
 import android.content.Context
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -86,18 +87,21 @@ class WatchLinkTest {
       }
     }
     val sender = WatchStateSender({ 1_000L }, { publisher })
-    val a = Thread { sender.onStatus(context, status) }
-    val b = Thread { sender.onStatus(context, status) }
+    val a = Thread { sender.onStatus(context, status) }.apply { isDaemon = true }
+    val b = Thread { sender.onStatus(context, status) }.apply { isDaemon = true }
     a.start()
     assertTrue(entered.await(2, java.util.concurrent.TimeUnit.SECONDS))
     b.start()
-    val deadline = System.currentTimeMillis() + 2_000
-    while (System.currentTimeMillis() < deadline &&
-      b.state != Thread.State.BLOCKED && b.state != Thread.State.WAITING && b.state != Thread.State.TERMINATED
-    ) Thread.sleep(5)
+    val deadline = System.nanoTime() + 2_000_000_000L
+    while (System.nanoTime() < deadline && b.state != Thread.State.BLOCKED && b.state != Thread.State.WAITING) {
+      Thread.sleep(5)
+    }
+    assertTrue("B should wait on the sender lock", b.state == Thread.State.BLOCKED || b.state == Thread.State.WAITING)
     release.countDown()
     a.join(5_000)
     b.join(5_000)
+    assertFalse(a.isAlive)
+    assertFalse(b.isAlive)
     val sent = synchronized(published) { published.map { it.sentAtMs } }
     assertEquals(2, sent.size)
     assertTrue(sent.zipWithNext().all { (x, y) -> y > x })

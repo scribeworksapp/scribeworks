@@ -87,7 +87,7 @@ class CommandGateTest {
     val gate = CommandGate()
     assertNull(gate.actionFor(command("min", sentAtMs = Long.MIN_VALUE), now))
     assertNull(gate.actionFor(command("max", sentAtMs = Long.MAX_VALUE), now))
-    // now - (now + MIN_VALUE) wraps to a small positive value under the old subtraction, so it would have acted.
+    // now - (now + MIN_VALUE) is Long.MIN_VALUE under the old subtraction; abs() leaves it negative, so it would have acted.
     assertNull(gate.actionFor(command("wrap", sentAtMs = now + Long.MIN_VALUE), now))
   }
 }
