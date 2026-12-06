@@ -155,6 +155,19 @@ class TileLayoutTest {
     assertTrue("the expression is a conditional concat, not just minutes:seconds", bytes.size > dynamicMinutesOnly().size)
   }
 
+  private fun contains(haystack: ByteArray, needle: ByteArray): Boolean =
+    (0..haystack.size - needle.size).any { i -> needle.indices.all { haystack[i + it] == needle[it] } }
+
+  // Use getHoursPart() for the hour field and the first assertion fails: it wraps at 24 h, so a 24-hour recording reads 0:00.
+  @Test
+  fun hourFieldCountsTotalHoursAndDoesNotWrapAt24() {
+    val elapsed = DynamicBuilders.DynamicInstant.withSecondsPrecision(java.time.Instant.ofEpochMilli(0))
+      .durationUntil(DynamicBuilders.DynamicInstant.platformTimeWithSecondsPrecision())
+    val bytes = dynamicTime(0).toDynamicStringByteArray()
+    assertTrue("hours come from toIntHours", contains(bytes, elapsed.toIntHours().toDynamicInt32ByteArray()))
+    assertTrue("hours are not the wrapping hours part", !contains(bytes, elapsed.getHoursPart().toDynamicInt32ByteArray()))
+  }
+
   private fun dynamicMinutesOnly(): ByteArray {
     val elapsed = DynamicBuilders.DynamicInstant.withSecondsPrecision(java.time.Instant.ofEpochMilli(0))
       .durationUntil(DynamicBuilders.DynamicInstant.platformTimeWithSecondsPrecision())
