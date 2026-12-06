@@ -6,3 +6,5 @@ SCR-8's contracts C1–C5 live here too: sign-up settings and auth options (`ide
 
 `speakers/` holds the shapes SCR-5 adds (speaker identification). The `recording-page-*.json` files are the recording view in each speakers state (done, running, failed, needs audio, one speaker, many speakers); the request files and `speaker-names.json` are the speaker commands. A null in a golden file matches null or any kind, so a field that can be null is filled in the file where it shows the shape. `recordings/recording-page.json` carries the same new keys with state `none`.
  The shape check compares every array element with the first, so the first element of a list is the one where a nullable field (such as a speaker's `name`) is null; it is not a rule about order.
+
+`agents/` holds the shapes SCR-7 adds (agent access over MCP): Settings › Agents pages and activity (`agents-page*.json`, `activity-page.json`, `admin-agents-request.json`), the consent screen in each state (`consent-*.json`) and its decision, and the error bodies.
