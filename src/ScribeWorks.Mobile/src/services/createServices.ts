@@ -1,6 +1,5 @@
 import { createLiveConnection } from '@scribeworks/core';
 import { createApi } from './api';
-import { createFakeVocabularyStore } from '../core/vocabulary/fakeVocabularyStore';
 import { createDecoder } from './decoder';
 import { createDeviceDiscovery } from './deviceDiscovery';
 import { createDeviceSources } from './deviceSources';
@@ -18,6 +17,7 @@ import { createTranscribeStage } from './transcribeStage';
 import { createTranscriber } from './transcriber';
 import { createUploadSettings } from './uploadSettings';
 import { createUploadStage } from './uploadStage';
+import { createVocabularyStore, createVocabularySync } from './vocabulary';
 import { createWebhooks } from './webhooks';
 
 // The app's services, one factory file each.
@@ -25,7 +25,8 @@ export function createServices(): Services {
   const session = createSession();
   const api = createApi(session);
   const uploadSettings = createUploadSettings();
-  const transcriber = createTranscriber();
+  const vocabularyStore = createVocabularyStore();
+  const transcriber = createTranscriber(vocabularyStore);
   const decoder = createDecoder();
   const power = createPower();
   const models = createModels();
@@ -51,10 +52,8 @@ export function createServices(): Services {
     pipeline,
     transcribeStage,
     uploadStage,
-    // TODO: the sqlite-backed vocabulary store replaces this in-memory fake.
-    vocabularyStore: createFakeVocabularyStore(),
-    // TODO: the real sync (fetch the phone view, save it when its stamp changed) replaces this no-op.
-    syncVocabulary: async () => undefined,
+    vocabularyStore,
+    syncVocabulary: createVocabularySync(session, api, vocabularyStore),
     live: createLiveConnection,
   };
 }
