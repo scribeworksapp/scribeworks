@@ -171,14 +171,15 @@ public sealed partial class SpeakerJobRunner(
         using var scope = scopes.CreateScope();
         var services = scope.ServiceProvider;
         var diarizer = services.GetRequiredService<ISpeakerDiarizer>();
-        var path = services.GetRequiredService<IBlobStore>().PathOf(recording.AudioBlobKey!);
+        var blobs = services.GetRequiredService<IBlobStore>();
 
         var reports = Channel.CreateUnbounded<int>();
         var writer = WriteProgressAsync(recording, reports.Reader, ct);
         IReadOnlyList<SpeakerTurn> turns;
         try
         {
-            turns = await diarizer.DiarizeAsync(path, recording.SpeakersExpected, new ChannelProgress(reports.Writer), ct);
+            await using var local = await blobs.GetLocalFileAsync(recording.AudioBlobKey!, ct);
+            turns = await diarizer.DiarizeAsync(local.Path, recording.SpeakersExpected, new ChannelProgress(reports.Writer), ct);
         }
         finally
         {

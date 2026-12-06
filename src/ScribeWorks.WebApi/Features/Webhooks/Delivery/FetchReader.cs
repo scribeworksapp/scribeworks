@@ -34,7 +34,17 @@ public sealed class FetchReader(AppDbContext db, IFetchLinks links, IBlobStore b
                 throw new NotFoundException(NOT_FOUND);
             }
 
-            return new PhysicalFileResult(blobs.PathOf(recording.AudioBlobKey), recording.AudioContentType!) { EnableRangeProcessing = true };
+            var content = await blobs.OpenReadAsync(recording.AudioBlobKey, CancellationToken.None);
+            if (content is null)
+            {
+                throw new NotFoundException(NOT_FOUND);
+            }
+
+            return new FileStreamResult(content.Content, recording.AudioContentType!)
+            {
+                LastModified = content.LastModified,
+                EnableRangeProcessing = true,
+            };
         }
 
         var segments = await db.RecordingSegments.AsNoTracking().Where(s => s.RecordingId == recording.Id).OrderBy(s => s.Index).ToListAsync();

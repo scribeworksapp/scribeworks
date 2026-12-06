@@ -112,4 +112,46 @@ public class AudioTests : RecordingsFixture
 
         response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
     }
+
+    [Test]
+    public async Task GetAudio_WhenRangeUnsatisfiable_ShouldReturn416()
+    {
+        var id = await CreateAsync(Client, NewRequest("audio-range-416"));
+        await PutAudioAsync(Client, id, [0, 1, 2, 3]);
+        var request = new HttpRequestMessage(HttpMethod.Get, $"/api/recordings/{id}/audio");
+        request.Headers.Range = new RangeHeaderValue(10, 20);
+
+        var response = await Client.SendAsync(request);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.RequestedRangeNotSatisfiable);
+    }
+
+    [Test]
+    public async Task GetAudio_WhenIfModifiedSinceIsCurrent_ShouldReturn304()
+    {
+        var id = await CreateAsync(Client, NewRequest("audio-304"));
+        await PutAudioAsync(Client, id, [1, 2, 3, 4]);
+        var first = await Client.GetAsync($"/api/recordings/{id}/audio");
+        first.EnsureSuccessStatusCode();
+        var modified = first.Content.Headers.LastModified.ShouldNotBeNull();
+
+        var request = new HttpRequestMessage(HttpMethod.Get, $"/api/recordings/{id}/audio");
+        request.Headers.IfModifiedSince = modified;
+        var response = await Client.SendAsync(request);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.NotModified);
+    }
+
+    [Test]
+    public async Task GetAudio_WhenBlobFileIsMissing_ShouldReturn404()
+    {
+        var id = await CreateAsync(Client, NewRequest("audio-missing-file"));
+        await PutAudioAsync(Client, id, [1, 2, 3]);
+        var blobKey = id.ToString("N");
+        File.Delete(Path.Combine(BlobPath, blobKey));
+
+        var response = await Client.GetAsync($"/api/recordings/{id}/audio");
+
+        response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
+    }
 }

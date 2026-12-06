@@ -100,10 +100,9 @@ public class RecordingService(AppDbContext db, ICurrentUser currentUser, IRecord
 
         var firstAudio = recording.AudioBlobKey == null;
         var key = recording.Id.ToString("N");
-        await blobs.SaveAsync(key, body, cancellationToken);
+        recording.AudioBytes = await blobs.SaveAsync(key, body, cancellationToken);
         recording.AudioBlobKey = key;
         recording.AudioContentType = mediaType;
-        recording.AudioBytes = new FileInfo(blobs.PathOf(key)).Length;
         await db.SaveChangesAsync(cancellationToken);
         if (firstAudio)
         {
@@ -141,7 +140,13 @@ public class RecordingService(AppDbContext db, ICurrentUser currentUser, IRecord
 
         var contentType = recording.AudioContentType!;
         var downloadName = download ? $"{recording.Title}.{RecordingLabels.Extension(contentType)}" : null;
-        return new AudioFile(blobs.PathOf(recording.AudioBlobKey), contentType, downloadName);
+        var content = await blobs.OpenReadAsync(recording.AudioBlobKey, CancellationToken.None);
+        if (content is null)
+        {
+            throw new NotFoundException("This recording has no audio.");
+        }
+
+        return new AudioFile(content, contentType, downloadName);
     }
 
     public Task HideAsync(Guid id) => access.HideAsync(id);
