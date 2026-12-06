@@ -13,7 +13,9 @@ const calls = (page: Page) => page.evaluate(() => (window as unknown as { calls:
 test('turning off clean-up saves autoCleanUp false', async ({ mount, page }) => {
   const component = await mount(<CleanupSectionStory routes={{ [get]: admin, [put]: admin }} />);
 
-  await component.getByRole('switch', { name: 'Clean up new recordings' }).uncheck({ force: true });
+  // click, not uncheck: the PUT answers with the unchanged golden, which the section shows once saved, so the switch
+  // can be back on before uncheck looks at it. The request body is what this test is about.
+  await component.getByRole('switch', { name: 'Clean up new recordings' }).click({ force: true });
 
   await expect(component.getByText('Saved', { exact: true })).toBeVisible();
   const sent = (await calls(page)).find((c) => c.startsWith('PUT /api/settings/cleanup '));
@@ -25,7 +27,8 @@ test('turning off clean-up saves autoCleanUp false', async ({ mount, page }) => 
 test('picking Polished saves the default mode', async ({ mount, page }) => {
   const component = await mount(<CleanupSectionStory routes={{ [get]: admin, [put]: admin }} />);
 
-  await component.getByRole('radio', { name: 'Polished' }).check();
+  // click, not check: as above, the saved golden puts Light back.
+  await component.getByRole('radio', { name: 'Polished' }).click();
 
   await expect(component.getByText('Saved', { exact: true })).toBeVisible();
   const sent = (await calls(page)).find((c) => c.startsWith('PUT /api/settings/cleanup '));

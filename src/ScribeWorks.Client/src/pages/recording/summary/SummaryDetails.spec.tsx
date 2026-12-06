@@ -98,6 +98,6 @@ test('download menu: summary rows only when ready', async ({ mount, page }) => {
     />,
   );
   await running.getByRole('button', { name: /Download/ }).click();
-  await expect(page.getByRole('menuitem', { name: 'Transcript .md' })).toBeVisible();
+  await expect(page.getByRole('menuitem', { name: 'Raw .txt' })).toBeVisible();
   await expect(page.getByRole('menuitem', { name: /Summary|Both/ })).toHaveCount(0);
 });
