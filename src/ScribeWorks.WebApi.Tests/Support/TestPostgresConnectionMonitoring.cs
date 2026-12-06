@@ -55,7 +55,6 @@ public static class TestPostgresConnectionMonitoring
         string databaseName,
         IReadOnlyList<int> backendPidsBeforeDispose,
         TimeSpan timeout,
-        string? poolConnectionString = null,
         CancellationToken cancellationToken = default)
     {
         var remainingCaptured = new HashSet<int>(backendPidsBeforeDispose);
@@ -66,21 +65,12 @@ public static class TestPostgresConnectionMonitoring
         while (true)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (!string.IsNullOrWhiteSpace(poolConnectionString))
-            {
-                ClearConnectionPool(poolConnectionString);
-            }
 
             PruneCapturedBackendPids(remainingCaptured, databaseName, observer);
             var aliveOnDatabase = ListBackendPidsForDatabase(databaseName, observer);
             if (remainingCaptured.Count == 0 && aliveOnDatabase.Count == 0)
             {
                 await Task.Yield();
-                if (!string.IsNullOrWhiteSpace(poolConnectionString))
-                {
-                    ClearConnectionPool(poolConnectionString);
-                }
-
                 PruneCapturedBackendPids(remainingCaptured, databaseName, observer);
                 var confirm = ListBackendPidsForDatabase(databaseName, observer);
                 if (remainingCaptured.Count == 0 && confirm.Count == 0)

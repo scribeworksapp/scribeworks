@@ -3,6 +3,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Time.Testing;
 using Npgsql;
 using ScribeWorks.WebApi.Data;
+using ScribeWorks.WebApi.Infrastructure.Identity.Proxy;
 using ScribeWorks.WebApi.Tests.Support;
 
 namespace ScribeWorks.WebApi.Tests.Data.Postgres;
@@ -19,14 +20,12 @@ public sealed class TestPostgresConnectionPoolTests
 
     private static async Task AssertBackendsClosedAfterDisposeAsync(
         string databaseName,
-        IReadOnlyList<int> backendPids,
-        string? poolConnectionString = null)
+        IReadOnlyList<int> backendPids)
     {
         await TestPostgresConnectionMonitoring.AssertDatabaseBackendsClosedAsync(
             databaseName,
             backendPids,
-            BackendExitTimeout,
-            poolConnectionString);
+            BackendExitTimeout);
     }
 
     private static void WithoutHostedServices(IServiceCollection services)
@@ -78,7 +77,7 @@ public sealed class TestPostgresConnectionPoolTests
                 backendPids = TestPostgresConnectionMonitoring.ListBackendPidsForDatabase(databaseName);
             }
 
-            await AssertBackendsClosedAfterDisposeAsync(databaseName, backendPids, connection);
+            await AssertBackendsClosedAfterDisposeAsync(databaseName, backendPids);
         }
 
         HostCount.ShouldBe(20);
@@ -104,7 +103,7 @@ public sealed class TestPostgresConnectionPoolTests
                 backendPids = TestPostgresConnectionMonitoring.ListBackendPidsForDatabase(databaseName);
             }
 
-            await AssertBackendsClosedAfterDisposeAsync(databaseName, backendPids, connection);
+            await AssertBackendsClosedAfterDisposeAsync(databaseName, backendPids);
         }
 
         AsyncHostCount.ShouldBe(5);
@@ -128,7 +127,7 @@ public sealed class TestPostgresConnectionPoolTests
             backendPids = TestPostgresConnectionMonitoring.ListBackendPidsForDatabase(databaseName);
         }
 
-        await AssertBackendsClosedAfterDisposeAsync(databaseName, backendPids, connection);
+        await AssertBackendsClosedAfterDisposeAsync(databaseName, backendPids);
         databaseName.ShouldStartWith("sw_test_");
     }
 
@@ -179,6 +178,69 @@ public sealed class TestPostgresConnectionPoolTests
             await factory.DisposeAsync();
         }
 
-        await AssertBackendsClosedAfterDisposeAsync(databaseName, backendPids, connection);
+        await AssertBackendsClosedAfterDisposeAsync(databaseName, backendPids);
+    }
+
+    [Test]
+    public async Task TestAppFactory_WhenConnectionComesFromEnvironmentVariable_ShouldNotLeaveBackendsAfterDispose()
+    {
+        var connection = TestPostgresDatabases.CreateEmpty();
+        var databaseName = new NpgsqlConnectionStringBuilder(connection).Database!;
+        var clock = new FakeTimeProvider(new DateTimeOffset(2026, 6, 14, 12, 0, 0, TimeSpan.Zero));
+        var previousConnection = Environment.GetEnvironmentVariable(DatabaseProviders.ConnectionSetting);
+        Environment.SetEnvironmentVariable(DatabaseProviders.ConnectionSetting, connection);
+        try
+        {
+            IReadOnlyList<int> backendPids;
+            await using (var host = TestAppFactory.Create(
+                             TestAppFactory.NewDatabasePath(),
+                             "admin@example.test",
+                             clock,
+                             configureServices: PoolTestServices()))
+            {
+                _ = host.CreateClient();
+                backendPids = TestPostgresConnectionMonitoring.ListBackendPidsForDatabase(databaseName);
+            }
+
+            backendPids.Count.ShouldBeGreaterThan(0);
+            await AssertBackendsClosedAfterDisposeAsync(databaseName, backendPids);
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable(DatabaseProviders.ConnectionSetting, previousConnection);
+        }
+    }
+
+    [Test]
+    public async Task TestAppFactory_WhenStartupFailsForTrustedProxyMisconfiguration_ShouldPreserveOriginalErrorAndDispose()
+    {
+        var clock = new FakeTimeProvider(new DateTimeOffset(2026, 6, 15, 12, 0, 0, TimeSpan.Zero));
+        var dbPath = TestAppFactory.NewDatabasePath();
+        var connection = TestPostgresDatabases.CreateEmpty();
+        var factory = TestAppFactory.Create(
+            dbPath,
+            "admin@example.test",
+            clock,
+            extraConfig: new Dictionary<string, string?>
+            {
+                [TrustedProxiesSetup.CONFIG_KEY] = "proxy.internal",
+                [DatabaseProviders.ConnectionSetting] = connection,
+            });
+        try
+        {
+            var failure = await Should.ThrowAsync<Exception>(async () =>
+            {
+                await Task.Run(() => _ = factory.CreateClient());
+            });
+            failure.GetBaseException().Message.ShouldContain($"{TrustedProxiesSetup.CONFIG_KEY} has '");
+            failure.GetBaseException().ShouldNotBeOfType<NpgsqlException>();
+        }
+        finally
+        {
+            await factory.DisposeAsync();
+            TestAppFactory.DeleteDatabase(dbPath);
+        }
+
+        File.Exists(dbPath).ShouldBeFalse("trusted-proxy startup failure should happen before the SQLite file is created");
     }
 }

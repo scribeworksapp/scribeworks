@@ -6,6 +6,7 @@ using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Time.Testing;
 using ScribeWorks.WebApi.Data;
@@ -166,7 +167,10 @@ public sealed class DatabaseSetupPostgresTests
                 _ = host.Services;
             });
 
-            await AwaitTaskAsync(sharedHolder.State.FirstHostHeldAtSeedInsert);
+            await TestPostgresHostWait.AwaitSignalOrHostFaultAsync(
+                sharedHolder.State.FirstHostHeldAtSeedInsert,
+                hostATask,
+                "Host A");
 
             hostBTask = Task.Run(() =>
             {
@@ -178,6 +182,7 @@ public sealed class DatabaseSetupPostgresTests
             await serializationObserver.WaitForAdvisoryLockWaiterOrFailFastAsync(
                 databaseName,
                 sharedHolder.State,
+                hostATask,
                 hostBTask);
 
             sharedHolder.State.OverlapDetected.ShouldBeFalse();

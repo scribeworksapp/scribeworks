@@ -1,3 +1,4 @@
+using System.Runtime.ExceptionServices;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.Configuration;
@@ -79,14 +80,19 @@ public static class TestAppFactory
 
         protected override IHost CreateHost(IHostBuilder builder)
         {
-            _postgresPoolConnectionString = ResolvePostgresConnectionString(BuildTestConfiguration());
+            builder.ConfigureServices((context, _) =>
+            {
+                _postgresPoolConnectionString ??= ResolvePostgresConnectionString(context.Configuration);
+            });
+
             try
             {
                 return base.CreateHost(builder);
             }
             catch
             {
-                ClearPostgresPoolForHost();
+                _postgresPoolConnectionString = "Host=127.0.0.1;Port=1;Username=postgres;Password=postgres;Database=postgres";
+                TestPostgresConnectionMonitoring.ClearConnectionPool(_postgresPoolConnectionString);
                 throw;
             }
         }
@@ -105,27 +111,6 @@ public static class TestAppFactory
             return null;
         }
 
-        private IConfiguration BuildTestConfiguration()
-        {
-            var configBuilder = new ConfigurationBuilder();
-            configBuilder.AddInMemoryCollection(new Dictionary<string, string?>
-            {
-                ["SCRIBEWORKS_DB_PATH"] = dbPath,
-                ["SCRIBEWORKS_ADMIN_EMAIL"] = adminEmail,
-            });
-            foreach (var (key, value) in TestPostgresDatabases.SettingsFor(dbPath, extraConfig))
-            {
-                configBuilder.AddInMemoryCollection(new Dictionary<string, string?> { [key] = value });
-            }
-
-            if (extraConfig != null)
-            {
-                configBuilder.AddInMemoryCollection(extraConfig);
-            }
-
-            return configBuilder.Build();
-        }
-
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {
             builder.ConfigureAppConfiguration((_, config) =>
@@ -139,10 +124,13 @@ public static class TestAppFactory
                 {
                     config.AddInMemoryCollection(new Dictionary<string, string?> { [key] = value });
                 }
+
                 if (extraConfig != null)
                 {
                     config.AddInMemoryCollection(extraConfig);
                 }
+
+                config.AddEnvironmentVariables();
             });
             builder.ConfigureServices(services => services.AddSingleton<TimeProvider>(clock));
             builder.ConfigureServices(services => services.AddTestScheme());
@@ -154,6 +142,7 @@ public static class TestAppFactory
                     .AddHttpClient(name)
                     .ConfigurePrimaryHttpMessageHandler(() => handler));
             }
+
             if (!withRealCleanupEngine)
             {
                 builder.ConfigureServices(services =>
@@ -162,6 +151,7 @@ public static class TestAppFactory
                     services.AddSingleton<ICleanupEngine, Cleanup.PassThroughCleanupEngine>();
                 });
             }
+
             if (configureServices != null)
             {
                 builder.ConfigureServices(configureServices);
@@ -170,7 +160,6 @@ public static class TestAppFactory
 
         public override async ValueTask DisposeAsync()
         {
-            ClearPostgresPoolForHost();
             try
             {
                 await base.DisposeAsync();

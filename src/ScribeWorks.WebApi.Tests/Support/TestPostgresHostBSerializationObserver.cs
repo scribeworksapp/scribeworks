@@ -18,6 +18,7 @@ public sealed class TestPostgresHostBSerializationObserver : IAsyncDisposable
     public async Task WaitForAdvisoryLockWaiterOrFailFastAsync(
         string databaseName,
         BuiltInSeedRaceState raceState,
+        Task hostATask,
         Task hostBTask,
         CancellationToken cancellationToken = default)
     {
@@ -25,12 +26,18 @@ public sealed class TestPostgresHostBSerializationObserver : IAsyncDisposable
         {
             cancellationToken.ThrowIfCancellationRequested();
 
-            if (raceState.OverlapDetected)
+            TestPostgresHostWait.ThrowIfHostStartupCompleted(hostATask, "Host A");
+            if (hostBTask.IsFaulted || hostBTask.IsCanceled)
+            {
+                TestPostgresHostWait.ThrowIfHostStartupCompleted(hostBTask, "Host B");
+            }
+
+            if (hostBTask.IsCompleted)
             {
                 throw new InvalidOperationException(SeedingNotSerializedMessage);
             }
 
-            if (hostBTask.IsCompleted)
+            if (raceState.OverlapDetected)
             {
                 throw new InvalidOperationException(SeedingNotSerializedMessage);
             }
