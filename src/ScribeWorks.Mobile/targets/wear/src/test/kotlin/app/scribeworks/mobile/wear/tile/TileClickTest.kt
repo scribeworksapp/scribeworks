@@ -1,15 +1,78 @@
 package app.scribeworks.mobile.wear.tile
 
 import android.content.Context
+import android.content.SharedPreferences
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.wear.protolayout.ActionBuilders
+import androidx.wear.protolayout.LayoutElementBuilders.LayoutElement
+import androidx.wear.protolayout.StateBuilders
+import androidx.wear.protolayout.expression.DynamicBuilders.DynamicString
+import androidx.wear.protolayout.expression.DynamicDataBuilders.DynamicDataValue
 import app.scribeworks.mobile.wear.FakePhoneLink
+import app.scribeworks.mobile.wear.LinkState
+import app.scribeworks.mobile.wear.PhoneLink
+import app.scribeworks.mobile.wear.SendResult
+import app.scribeworks.mobile.wear.WatchState
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+
+private fun connected(phase: String = "recording") = LinkState.Connected(WatchState(phase, "rec-1", 34_000, 1_000_000, 2))
+
+/** What the Tiles renderer hands the service after a tap: the clicked id, plus the request state of that clickable's LoadAction. */
+@Suppress("UNCHECKED_CAST")
+private fun tapOn(layout: LayoutElement, id: String): StateBuilders.State {
+  val clickable = clickables(layout).first { it.id == id }
+  val load = (clickable.onClick as ActionBuilders.LoadAction).requestState!!
+  val builder = StateBuilders.State.Builder()
+  val values = load.keyToValueMapping
+  builder.addKeyToValueMapping(TileKeys.TAP, values[TileKeys.TAP] as DynamicDataValue<DynamicString>)
+  builder.addKeyToValueMapping(TileKeys.REC, values[TileKeys.REC] as DynamicDataValue<DynamicString>)
+  // The builder can't set lastClickableId (the renderer does), so set it on the proto by reflection.
+  val state = builder.build()
+  val proto = state.javaClass.getMethod("toProto").invoke(state)
+  val protoBuilder = proto.javaClass.getMethod("toBuilder").invoke(proto)
+  protoBuilder.javaClass.getMethod("setLastClickableId", String::class.java).invoke(protoBuilder, id)
+  val withId = protoBuilder.javaClass.getMethod("build").invoke(protoBuilder)
+  return StateBuilders.State::class.java.getMethod("fromProto", withId.javaClass).invoke(null, withId) as StateBuilders.State
+}
+
+/** A link whose `send` suspends, so a second request can arrive while the first is still sending. */
+private class SlowLink(private val inner: FakePhoneLink) : PhoneLink by inner {
+  override suspend fun send(command: String, recordingId: String): SendResult {
+    delay(30)
+    return inner.send(command, recordingId)
+  }
+}
+
+/** Prefs whose reads are slow, so two unsynchronised readers both see the old value before either writes. */
+private class SlowPrefs(private val inner: SharedPreferences) : SharedPreferences by inner {
+  override fun getString(key: String?, defValue: String?): String? {
+    val value = inner.getString(key, defValue)
+    Thread.sleep(40)
+    return value
+  }
+}
+
+/** Prefs whose `commit` fails. */
+private class FailingPrefs(private val inner: SharedPreferences) : SharedPreferences by inner {
+  override fun edit(): SharedPreferences.Editor {
+    val editor = inner.edit()
+    return object : SharedPreferences.Editor by editor {
+      override fun putString(key: String?, value: String?): SharedPreferences.Editor = this
+      override fun commit(): Boolean = false
+    }
+  }
+}
 
 /** Nobody collects the link's state in these tests: a cold Tile sends through `send` alone. */
 @RunWith(AndroidJUnit4::class)
@@ -90,4 +153,68 @@ class TileClickTest {
     clicks().handle("bookmark", "n4", null)
     assertEquals(emptyList<Pair<String, String>>(), link.sent)
   }
+
+  // Remove the "lastClickableId", TAP or REC read in handle(State) and the matching assertion below fails.
+  @Test
+  fun tapFromTheRenderedLayoutSendsItsIdAndRecordingId() = runBlocking {
+    val layout = tileLayout(connected(), 1_000_000, counter())
+    clicks().handle(tapOn(layout, "bookmark"))
+    assertEquals("the clicked id and the layout's recording id", listOf("bookmark" to "rec-1"), link.sent)
+  }
+
+  @Test
+  fun tapOnAnotherButtonSendsThatCommand() = runBlocking {
+    val layout = tileLayout(connected(), 1_000_000, counter())
+    clicks().handle(tapOn(layout, "stop"))
+    assertEquals(listOf("stop" to "rec-1"), link.sent)
+  }
+
+  @Test
+  fun secondTapOnTheSameLayoutIsIgnoredButOneOnTheNextLayoutSends() = runBlocking {
+    val first = tileLayout(connected(), 1_000_000, counter())
+    clicks().handle(tapOn(first, "bookmark"))
+    clicks().handle(tapOn(first, "bookmark")) // before the re-render
+    assertEquals("the same layout's button acts once", 1, link.sent.size)
+    val second = tileLayout(connected(), 1_000_001) // fresh nonces from the default generator
+    clicks().handle(tapOn(second, "bookmark"))
+    assertEquals("the re-rendered layout's button acts again", 2, link.sent.size)
+  }
+
+  @Test
+  fun aRequestWithNoClickedButtonSendsNothing() = runBlocking {
+    clicks().handle(StateBuilders.State.Builder().build())
+    assertEquals(emptyList<Pair<String, String>>(), link.sent)
+  }
+
+  // Remove the process-wide lock (a lock per TileClicks) and this sends twice.
+  @Test
+  fun concurrentRequestsWithOneNonceThroughSeparateInstancesSendOnce() = runBlocking {
+    val slow = SlowLink(link)
+    val results =
+      (1..2).map { async(Dispatchers.Default) { TileClicks(slow, SlowPrefs(prefs())).handle("bookmark", "n1", "rec-1") } }
+    results.awaitAll()
+    assertEquals("one nonce, two concurrent deliveries", 1, link.sent.size)
+  }
+
+  @Test
+  fun concurrentRequestsWithDistinctNoncesBothSendAndBothAreRemembered() = runBlocking {
+    val slow = SlowLink(link)
+    listOf("n1", "n2").map { n -> async(Dispatchers.Default) { TileClicks(slow, SlowPrefs(prefs())).handle("bookmark", n, "rec-1") } }.awaitAll()
+    assertEquals(2, link.sent.size)
+    clicks().handle("bookmark", "n1", "rec-1")
+    clicks().handle("bookmark", "n2", "rec-1")
+    assertEquals("neither nonce was overwritten", 2, link.sent.size)
+  }
+
+  // Ignore commit()'s result in TileClicks and this sends.
+  @Test
+  fun tapIsDroppedWhenTheNonceCannotBeStored() = runBlocking {
+    TileClicks(link, FailingPrefs(prefs())).handle("bookmark", "n1", "rec-1")
+    assertTrue("nothing sent when commit fails", link.sent.isEmpty())
+  }
+}
+
+private fun counter(): () -> String {
+  var n = 0
+  return { "nonce-${n++}" }
 }

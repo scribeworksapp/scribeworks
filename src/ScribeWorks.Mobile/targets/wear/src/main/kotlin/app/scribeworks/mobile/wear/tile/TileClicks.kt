@@ -12,8 +12,6 @@ import kotlinx.coroutines.sync.withLock
  * request that arrives after a newer one. One send, no retry (D11).
  */
 class TileClicks(private val link: PhoneLink, private val prefs: SharedPreferences) {
-  private val lock = Mutex()
-
   suspend fun handle(requestState: StateBuilders.State) {
     val values = requestState.keyToValueMapping
     val nonce = values[TileKeys.TAP]?.takeIf { it.hasStringValue() }?.stringValue
@@ -23,16 +21,19 @@ class TileClicks(private val link: PhoneLink, private val prefs: SharedPreferenc
 
   suspend fun handle(clickableId: String, nonce: String?, recordingId: String?) {
     if (clickableId !in COMMANDS || nonce.isNullOrEmpty() || recordingId.isNullOrEmpty()) return
-    lock.withLock {
+    LOCK.withLock {
       val seen = prefs.getString(KEY, "").orEmpty().split(SEPARATOR).filter { it.isNotEmpty() }
       if (nonce in seen) return
       // Remember it before sending: a crash between the two must not send twice on redelivery.
-      prefs.edit().putString(KEY, (seen + nonce).takeLast(MAX_NONCES).joinToString(SEPARATOR)).commit()
+      // If it can't be stored, drop the tap, as for a crash: a later redelivery could send it twice.
+      if (!prefs.edit().putString(KEY, (seen + nonce).takeLast(MAX_NONCES).joinToString(SEPARATOR)).commit()) return
       link.send(clickableId, recordingId)
     }
   }
 
   companion object {
+    /** One lock for the process: each Tile request makes its own `TileClicks`, and requests run concurrently. */
+    private val LOCK = Mutex()
     const val PREFS_NAME = "tile_taps"
     private const val KEY = "nonces"
     private const val SEPARATOR = ","
