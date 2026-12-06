@@ -5,6 +5,8 @@ namespace ScribeWorks.WebApi.Tests.Cleanup;
 [TestFixture]
 public class CleanupSeedRoundTripTests : CleanupFixture
 {
+    protected override bool RunsCleanupWorker => false;
+
     [Test]
     public async Task CleanupSeed_FailedPartsAndFixes_ShouldRoundTrip()
     {

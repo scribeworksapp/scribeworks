@@ -11,6 +11,8 @@ namespace ScribeWorks.WebApi.Tests.Vocabulary.Api;
 [TestFixture]
 public class VocabularyApiTests : CleanupFixture
 {
+    protected override bool RunsCleanupWorker => false;
+
     private const string VOCABULARY = "/api/vocabulary";
 
     [SetUp]

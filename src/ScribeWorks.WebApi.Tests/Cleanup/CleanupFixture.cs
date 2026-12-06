@@ -1,6 +1,8 @@
 using System.Net.Http.Json;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Hosting;
+using ScribeWorks.WebApi.Features.Cleanup.Pipeline;
 using ScribeWorks.WebApi.Features.Recordings.Contracts;
 using ScribeWorks.WebApi.Features.Summaries.Llm;
 using ScribeWorks.WebApi.Tests.Summaries.Pipeline;
@@ -16,10 +18,20 @@ public abstract class CleanupFixture : ApiTestFixture
 
     protected CleanupSeed Seed => new(Factory.Services, Clock);
 
+    // False for a fixture that checks what gets queued: without the worker, a queued row stays Queued until the test reads it.
+    protected virtual bool RunsCleanupWorker => true;
+
     protected override Action<IServiceCollection>? ConfigureTestServices => services =>
     {
         services.RemoveAll<ILlmSettings>();
         services.AddSingleton<ILlmSettings>(Settings);
+        if (!RunsCleanupWorker)
+        {
+            foreach (var worker in services.Where(d => d.ServiceType == typeof(IHostedService) && d.ImplementationType == typeof(CleanupWorker)).ToList())
+            {
+                services.Remove(worker);
+            }
+        }
     };
 
     [SetUp]
