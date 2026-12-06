@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createFakeSessionStore } from '../core/session/fakeSessionStore';
 import type { SummaryCard } from '../core/summary/types';
 import { ApiFailure, type RecordingsApi } from '../core/upload/RecordingsApi';
-import { golden } from './goldenShape';
+import { golden, shapeDiff } from './goldenShape';
 import { createHttpRecordingsApi, type HttpPorts } from './httpRecordingsApi';
 
 const session = createFakeSessionStore({
@@ -160,3 +160,136 @@ describe('getSummary', () => {
 function answerFor(a: { status: number; body?: unknown } | Error) {
   return a;
 }
+
+describe('SCR-4 calls', () => {
+  const settingsRequest = golden('cleanup-settings/request.json');
+
+  it('each new call matches its golden', async () => {
+    const checks: {
+      name: string;
+      golden: string;
+      status?: number;
+      call: (api: RecordingsApi) => Promise<unknown>;
+      method: string;
+      url: string;
+      body?: unknown;
+    }[] = [
+      ...[
+        'cleanup-page',
+        'cleanup-none',
+        'cleanup-off',
+        'cleanup-not-set-up',
+        'cleanup-queued',
+        'cleanup-running',
+        'cleanup-ready',
+        'cleanup-kept-raw',
+        'cleanup-vocabulary-changed',
+        'cleanup-partial',
+        'cleanup-failed',
+      ].map((name) => ({
+        name: `getCleanup ${name}`,
+        golden: `cleanup/${name}.json`,
+        call: (api: RecordingsApi) => api.getCleanup('rec 1'),
+        method: 'GET',
+        url: 'https://scribe.example.com/api/recordings/rec%201/cleanup',
+      })),
+      {
+        name: 'startCleanup',
+        golden: 'cleanup/cleanup-queued.json',
+        status: 202,
+        call: (api) => api.startCleanup('rec 1', { mode: 'polished', partIndex: null }),
+        method: 'POST',
+        url: 'https://scribe.example.com/api/recordings/rec%201/cleanup',
+        body: golden('cleanup/request.json'),
+      },
+      {
+        name: 'getPhoneVocabulary',
+        golden: 'vocabulary/phone.json',
+        call: (api) => api.getPhoneVocabulary(),
+        method: 'GET',
+        url: 'https://scribe.example.com/api/vocabulary/phone',
+      },
+      {
+        name: 'addTerm',
+        golden: 'vocabulary/add-result.json',
+        status: 201,
+        call: (api) => api.addTerm(golden('vocabulary/add-request.json') as never),
+        method: 'POST',
+        url: 'https://scribe.example.com/api/vocabulary',
+        body: golden('vocabulary/add-request.json'),
+      },
+      {
+        name: 'updateTerm',
+        golden: 'vocabulary/term-row.json',
+        call: (api) => api.updateTerm('t 1', golden('vocabulary/update-request.json') as never),
+        method: 'PUT',
+        url: 'https://scribe.example.com/api/vocabulary/t%201',
+        body: golden('vocabulary/update-request.json'),
+      },
+      {
+        name: 'getAffected',
+        golden: 'vocabulary/affected.json',
+        call: (api) => api.getAffected(['cube control', 'cube cuttle'], 'r1'),
+        method: 'GET',
+        url: 'https://scribe.example.com/api/vocabulary/affected?heard=cube+control&heard=cube+cuttle&exclude=r1',
+      },
+      ...['member', 'admin', 'not-set-up'].map((name) => ({
+        name: `getCleanupSettings ${name}`,
+        golden: `cleanup-settings/${name}.json`,
+        call: (api: RecordingsApi) => api.getCleanupSettings(),
+        method: 'GET',
+        url: 'https://scribe.example.com/api/settings/cleanup',
+      })),
+      {
+        name: 'putCleanupSettings',
+        golden: 'cleanup-settings/member.json',
+        call: (api) => api.putCleanupSettings(settingsRequest as never),
+        method: 'PUT',
+        url: 'https://scribe.example.com/api/settings/cleanup',
+        body: settingsRequest,
+      },
+    ];
+    for (const c of checks) {
+      const body = golden(c.golden);
+      const { api, calls } = apiWith(() => ({ status: c.status ?? 200, body }));
+      const result = await c.call(api);
+      expect(shapeDiff(result, body), c.name).toEqual([]);
+      expect(result, c.name).toEqual(body);
+      expect(calls[0].url, c.name).toBe(c.url);
+      expect(calls[0].init?.method ?? 'GET', c.name).toBe(c.method);
+      if (c.body !== undefined)
+        expect(JSON.parse(String(calls[0].init?.body)), c.name).toEqual(c.body);
+    }
+  });
+
+  it('a 403 throws the API error', async () => {
+    const forbidden = golden('vocabulary/error-forbidden.json');
+    const attemptsNew: ((api: RecordingsApi) => Promise<unknown>)[] = [
+      (api) => api.getCleanup('r'),
+      (api) => api.startCleanup('r'),
+      (api) => api.getPhoneVocabulary(),
+      (api) => api.addTerm(golden('vocabulary/add-request.json') as never),
+      (api) => api.updateTerm('t', golden('vocabulary/update-request.json') as never),
+      (api) => api.getAffected(['x']),
+      (api) => api.getCleanupSettings(),
+      (api) => api.putCleanupSettings({}),
+    ];
+    for (const attempt of attemptsNew) {
+      const { api } = apiWith(() => ({ status: 403, body: forbidden }));
+      const error = await attempt(api).catch((e: unknown) => e);
+      expect(error).toBeInstanceOf(ApiFailure);
+      expect(error).toMatchObject({ kind: 'client', status: 403 });
+    }
+  });
+
+  it('a 409 on startCleanup is a client failure by status', async () => {
+    const { api } = apiWith(() => ({
+      status: 409,
+      body: golden('cleanup/error-not-set-up.json'),
+    }));
+    expect(await api.startCleanup('r').catch((e: unknown) => e)).toMatchObject({
+      kind: 'client',
+      status: 409,
+    });
+  });
+});

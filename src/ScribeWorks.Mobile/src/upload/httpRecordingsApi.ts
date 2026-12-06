@@ -8,6 +8,13 @@ import {
   type SharedRecordingsPage,
 } from '../core/upload/RecordingsApi';
 import type { SummaryCard } from '../core/summary/types';
+import type { CleanupSettingsView, CleanupView } from '../core/cleanup/types';
+import type {
+  AddTermResult,
+  AffectedView,
+  PhoneVocabularyView,
+  TermRowView,
+} from '../core/vocabulary/types';
 
 export interface FileUploadResult {
   status: number;
@@ -82,6 +89,8 @@ export function createRequester(session: SessionStore, ports: Pick<HttpPorts, 'f
   return { current, send };
 }
 
+const jsonHeaders = { 'Content-Type': 'application/json' };
+
 export function createHttpRecordingsApi(session: SessionStore, ports: HttpPorts): RecordingsApi {
   const { current, send } = createRequester(session, ports);
 
@@ -134,6 +143,57 @@ export function createHttpRecordingsApi(session: SessionStore, ports: HttpPorts)
     async getRecording(id) {
       const { body } = await send(`/api/recordings/${encodeURIComponent(id)}`);
       return JSON.parse(body) as ServerRecordingPage;
+    },
+    async getCleanup(serverId) {
+      const { body } = await send(`/api/recordings/${encodeURIComponent(serverId)}/cleanup`);
+      return JSON.parse(body) as CleanupView;
+    },
+    async startCleanup(serverId, request = {}) {
+      const { body } = await send(`/api/recordings/${encodeURIComponent(serverId)}/cleanup`, {
+        method: 'POST',
+        headers: jsonHeaders,
+        body: JSON.stringify(request),
+      });
+      return JSON.parse(body) as CleanupView;
+    },
+    async getPhoneVocabulary() {
+      const { body } = await send('/api/vocabulary/phone');
+      return JSON.parse(body) as PhoneVocabularyView;
+    },
+    async addTerm(request) {
+      const { body } = await send('/api/vocabulary', {
+        method: 'POST',
+        headers: jsonHeaders,
+        body: JSON.stringify(request),
+      });
+      return JSON.parse(body) as AddTermResult;
+    },
+    async updateTerm(id, request) {
+      const { body } = await send(`/api/vocabulary/${encodeURIComponent(id)}`, {
+        method: 'PUT',
+        headers: jsonHeaders,
+        body: JSON.stringify(request),
+      });
+      return JSON.parse(body) as TermRowView;
+    },
+    async getAffected(heard, excludeRecordingId) {
+      const query = new URLSearchParams();
+      for (const form of heard) query.append('heard', form);
+      if (excludeRecordingId) query.append('exclude', excludeRecordingId);
+      const { body } = await send(`/api/vocabulary/affected?${query.toString()}`);
+      return JSON.parse(body) as AffectedView;
+    },
+    async getCleanupSettings() {
+      const { body } = await send('/api/settings/cleanup');
+      return JSON.parse(body) as CleanupSettingsView;
+    },
+    async putCleanupSettings(patch) {
+      const { body } = await send('/api/settings/cleanup', {
+        method: 'PUT',
+        headers: jsonHeaders,
+        body: JSON.stringify(patch),
+      });
+      return JSON.parse(body) as CleanupSettingsView;
     },
     // The stream, never the download (D7): the player sends the bearer itself.
     audioSource(id) {

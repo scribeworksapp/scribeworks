@@ -7,6 +7,18 @@ import {
   type SharedRecordingsPage,
 } from './RecordingsApi';
 import type { SummaryCard } from '../summary/types';
+import type {
+  CleanupSettingsRequest,
+  CleanupSettingsView,
+  CleanupView,
+  StartCleanupRequest,
+} from '../cleanup/types';
+import type {
+  AddTermRequest,
+  AddTermResult,
+  PhoneVocabularyView,
+  UpdateTermRequest,
+} from '../vocabulary/types';
 import {
   defaultUploadSettings,
   type UploadSettings,
@@ -18,7 +30,59 @@ export interface FakeRecordingsApi extends RecordingsApi {
   audio: { id: string; uri: string; mimeType: string }[];
   // The card getSummary answers with, per server id; unset ids fail like a 404.
   summaries: Map<string, SummaryCard>;
+  // The view getCleanup and startCleanup answer with, per server id; unset ids fail like a 404.
+  cleanups: Map<string, CleanupView>;
+  startedCleanups: { serverId: string; request: StartCleanupRequest }[];
+  // What getPhoneVocabulary answers with.
+  phoneVocabulary: PhoneVocabularyView;
+  addedTerms: AddTermRequest[];
+  updatedTerms: { id: string; request: UpdateTermRequest }[];
+  // How many other recordings getAffected finds.
+  affectedIds: string[];
+  cleanupSettings: CleanupSettingsView;
 }
+
+const emptyVocabulary: PhoneVocabularyView = {
+  stamp: '2026-12-06T07:15:00Z',
+  hotwords: [],
+  counts: { all: 0, mine: 0, server: 0 },
+  rows: [],
+};
+
+const fakeCleanupSettings: CleanupSettingsView = {
+  autoCleanUp: true,
+  openIn: 'clean',
+  defaultMode: 'light',
+  modes: [
+    {
+      id: 'verbatim',
+      label: 'Verbatim',
+      description: 'Every word kept. Fixes punctuation, casing and vocabulary words.',
+      example: 'Um, so, so the main thing this week is, uh, the blob store for Halyard.',
+    },
+    {
+      id: 'light',
+      label: 'Light',
+      description: 'Also removes fillers, repeats and false starts. Adds paragraphs.',
+      example: 'The main thing this week is the blob store for Halyard.',
+    },
+    {
+      id: 'polished',
+      label: 'Polished',
+      description: 'Also smooths broken sentences and grammar. Never adds facts.',
+      example: "This week's main topic is the blob store for Halyard.",
+    },
+  ],
+  rawExample: 'um so so the main thing this week is uh the blob store for hal yard',
+  model: {
+    state: 'working',
+    label: 'qwen2.5:14b',
+    address: 'ollama.internal:11434',
+    canEdit: false,
+  },
+  privacyNote:
+    "Clean-up sends the transcript's text and your vocabulary to this address. Audio is never sent.",
+};
 
 // What the golden shows for someone else's recording: no phone name, no sharing label, a shared label.
 const sharedRow: SharedRecordingRow = {
@@ -116,6 +180,23 @@ const sharedRecordingPage: ServerRecordingPage = {
     details: null,
   },
   webhooks: null,
+  cleanup: {
+    state: 'none',
+    mode: null,
+    defaultMode: 'light',
+    openIn: 'clean',
+    pillLabel: 'Not cleaned up',
+    progress: null,
+    banner: null,
+    card: null,
+    failedParts: [],
+    modes: [
+      { id: 'verbatim', label: 'Verbatim', description: 'Every word kept.', isDefault: false },
+      { id: 'light', label: 'Light', description: 'Also removes fillers.', isDefault: true },
+      { id: 'polished', label: 'Polished', description: 'Also smooths grammar.', isDefault: false },
+    ],
+    segments: null,
+  },
 };
 
 export function createFakeRecordingsApi(): FakeRecordingsApi {
@@ -124,6 +205,13 @@ export function createFakeRecordingsApi(): FakeRecordingsApi {
     created: [],
     audio: [],
     summaries: new Map(),
+    cleanups: new Map(),
+    startedCleanups: [],
+    phoneVocabulary: emptyVocabulary,
+    addedTerms: [],
+    updatedTerms: [],
+    affectedIds: [],
+    cleanupSettings: fakeCleanupSettings,
     createRecording: async (request) => {
       const key = `${request.sourceKind}:${request.externalId}`;
       const existing = known.get(key);
@@ -153,6 +241,63 @@ export function createFakeRecordingsApi(): FakeRecordingsApi {
     getRecording: async (id) => {
       if (id !== sharedRow.id) throw new ApiFailure('client', 404);
       return sharedRecordingPage;
+    },
+    getCleanup: async (serverId) => {
+      const view = fake.cleanups.get(serverId);
+      if (!view) throw new ApiFailure('client', 404, 'not_found (404)');
+      return view;
+    },
+    startCleanup: async (serverId, request = {}) => {
+      const view = fake.cleanups.get(serverId);
+      if (!view) throw new ApiFailure('client', 404, 'not_found (404)');
+      fake.startedCleanups.push({ serverId, request });
+      return view;
+    },
+    getPhoneVocabulary: async () => fake.phoneVocabulary,
+    addTerm: async (request) => {
+      fake.addedTerms.push(request);
+      const result: AddTermResult = {
+        term: {
+          id: `term-${fake.addedTerms.length}`,
+          writeAs: request.writeAs,
+          heardAs: request.heardAs,
+          note: request.note,
+          appliedLabel: '0',
+          lastAppliedLabel: '—',
+          addedLabel: 'Just now · from a transcript',
+          addedByLabel: 'You',
+          flags: [],
+          cleaningCount: request.cleanUpRecordingIds.length,
+        },
+        cleaningCount: request.cleanUpRecordingIds.length,
+        toastLabel: `${request.writeAs} added.`,
+      };
+      return result;
+    },
+    updateTerm: async (id, request) => {
+      fake.updatedTerms.push({ id, request });
+      return {
+        id,
+        writeAs: request.writeAs,
+        heardAs: request.heardAs,
+        note: request.note,
+        appliedLabel: '0',
+        lastAppliedLabel: '—',
+        addedLabel: 'Just now · typed',
+        addedByLabel: 'You',
+        flags: [],
+        cleaningCount: 0,
+      };
+    },
+    getAffected: async (heard) => ({
+      count: fake.affectedIds.length,
+      recordingIds: fake.affectedIds,
+      label: `${fake.affectedIds.length} other recordings say “${heard[0] ?? ''}”`,
+    }),
+    getCleanupSettings: async () => fake.cleanupSettings,
+    putCleanupSettings: async (patch: CleanupSettingsRequest) => {
+      fake.cleanupSettings = { ...fake.cleanupSettings, ...patch };
+      return fake.cleanupSettings;
     },
     audioSource: (id) => ({
       uri: `https://scribe.example.com/api/recordings/${encodeURIComponent(id)}/audio`,
