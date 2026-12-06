@@ -1,0 +1,1066 @@
+<!doctype html>
+<html lang="en" data-lavish-annotate="on">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ScribeWorks · SCR-556/560/561 lock-screen card mockups</title>
+<style>
+*, *::before, *::after { box-sizing: border-box; }
+:where(.grid, .row, .phones, .webs, .qs, .flex) > * { min-width: 0; }
+:where(p, h1, h2, h3, li, td, th, label) { overflow-wrap: anywhere; }
+
+/* ---------- review chrome (neutral, not the product) ---------- */
+html { background: #f3f3f1; }
+body { margin: 0; font: 14px/1.5 Inter, system-ui, sans-serif; color: #1c1c1a; }
+main { max-width: 1440px; margin: 0 auto; padding: 28px 24px 120px; display: grid; gap: 44px; }
+h1 { margin: 0; font-size: 26px; font-weight: 700; letter-spacing: -0.01em; }
+h2 { margin: 0 0 4px; font-size: 19px; font-weight: 650; }
+h3 { margin: 0; font-size: 15px; font-weight: 650; }
+p { margin: 0; }
+.muted { color: #5f5f5a; } .sm { font-size: 12.5px; }
+code { font: 12px ui-monospace, SFMono-Regular, monospace; background: #e7e7e3; padding: 1px 5px; border-radius: 4px; }
+.card { background: #fff; border: 1px solid #e0e0db; border-radius: 12px; padding: 18px; }
+.lead { display: grid; gap: 10px; max-width: 900px; }
+.lead ul { margin: 0; padding-left: 18px; display: grid; gap: 3px; }
+.controls { position: sticky; top: 0; z-index: 20; background: rgba(243,243,241,.94); backdrop-filter: blur(6px); border-bottom: 1px solid #e0e0db; margin: 0 -24px; padding: 10px 24px; display: flex; gap: 18px; flex-wrap: wrap; align-items: center; }
+.seg { display: inline-flex; border: 1px solid #d4d4ce; border-radius: 9px; overflow: hidden; background: #fff; }
+.seg label { display: inline-flex; align-items: center; gap: 6px; padding: 6px 11px; font-size: 13px; cursor: pointer; border-right: 1px solid #e6e6e1; }
+.seg label:last-child { border-right: 0; }
+.seg input { position: absolute; opacity: 0; pointer-events: none; }
+.seg label:has(input:checked) { background: #1c1c1a; color: #fff; }
+.ctl { display: flex; gap: 8px; align-items: center; }
+.ctl > span { font-size: 12px; color: #5f5f5a; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
+.jump { display: flex; gap: 12px; font-size: 13px; flex-wrap: wrap; }
+.jump a { color: #3a3a36; text-decoration: none; border-bottom: 1px dotted #9a9a94; }
+.sec-hd { display: grid; gap: 4px; margin-bottom: 16px; max-width: 900px; }
+.qref { display: inline-block; font: 600 11px Inter, sans-serif; background: #1c1c1a; color: #fff; border-radius: 999px; padding: 1px 7px; margin-left: 4px; vertical-align: 1px; text-decoration: none; }
+.cap { display: grid; gap: 3px; max-width: 360px; }
+.cap h3 { font-size: 14px; }
+.cap p { font-size: 12.5px; color: #5f5f5a; }
+
+/* ---------- product tokens (design/brand/tokens.css, SCR-13) ---------- */
+.app {
+  --ground: #faf7f2; --panel: #ffffff; --edge: #e8e1d6; --edge-strong: #d6ccbe;
+  --ink: #1d1a17; --ink-dim: #2f2a26; --ink-muted: #6b635a; --ink-faint: #756d64;
+  --signal: #c8401e; --signal-ink: #ffffff; --signal-text: #b23517; --signal-soft: #fbe7df;
+  --danger: #a3123a; --danger-soft: #fbe4ea; --ok: #18794e; --ok-soft: #e3f4ea;
+  --info: #2f5d8a; --info-soft: #e4edf6; --wait: #8a6100; --wait-soft: #f8efd6;
+  font: 14px/1.45 ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  background: var(--ground); color: var(--ink-dim);
+}
+body.dark .app {
+  --ground: #151210; --panel: #1e1a17; --edge: #2f2925; --edge-strong: #3d3530;
+  --ink: #f3eee7; --ink-dim: #e2dbd2; --ink-muted: #a89f95; --ink-faint: #968d83;
+  --signal: #f0643f; --signal-ink: #1a0d08; --signal-text: #f47a58; --signal-soft: #3a211a;
+  --danger: #ff7a98; --danger-soft: #3d1a24; --ok: #4cc38a; --ok-soft: #15302a;
+  --info: #8bb8e8; --info-soft: #1b2733; --wait: #e0b24f; --wait-soft: #2f2715;
+  color-scheme: dark;
+}
+.app .lt { display: inline; } .app .dk { display: none; }
+body.dark .app .lt { display: none; } body.dark .app .dk { display: inline; }
+.app .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-variant-numeric: tabular-nums; }
+.app .num { font-variant-numeric: tabular-nums; }
+.app svg.i { width: 18px; height: 18px; flex: none; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.app svg.i.s { width: 14px; height: 14px; }
+.app svg.i.l { width: 22px; height: 22px; }
+
+/* pills */
+.pill { display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; font-weight: 600; padding: 2px 8px; border-radius: 999px; white-space: nowrap; line-height: 1.5; }
+.p-ok { background: var(--ok-soft); color: var(--ok); }
+.p-run { background: var(--info-soft); color: var(--info); }
+.p-wait { background: var(--wait-soft); color: var(--wait); }
+.p-bad { background: var(--danger-soft); color: var(--danger); }
+.p-dev { background: transparent; color: var(--ink-muted); border: 1px solid var(--edge-strong); }
+.p-rec { background: var(--signal-soft); color: var(--signal-text); }
+.src { display: inline-flex; align-items: center; gap: 5px; color: var(--ink-muted); white-space: nowrap; }
+.bar { height: 4px; border-radius: 4px; background: var(--edge); overflow: hidden; }
+.bar > i { display: block; height: 100%; background: var(--info); border-radius: 4px; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; border-radius: 10px; padding: 9px 14px; font: 600 14px/1.2 inherit; font-family: inherit; border: 1px solid transparent; white-space: nowrap; }
+.btn-p { background: var(--signal); color: var(--signal-ink); }
+.btn-g { background: transparent; color: var(--ink-muted); border-color: var(--edge-strong); }
+.btn-d { background: transparent; color: var(--danger); border-color: var(--danger); }
+.btn-sm { padding: 5px 10px; font-size: 12.5px; border-radius: 8px; }
+.lnk { color: var(--signal-text); font-weight: 600; }
+.tog { width: 38px; height: 22px; border-radius: 999px; background: var(--edge-strong); position: relative; flex: none; }
+.tog::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: var(--panel); box-shadow: 0 1px 2px rgba(0,0,0,.25); }
+.tog.on { background: var(--ok); } .tog.on::after { left: 19px; }
+
+/* ---------- phone frame ---------- */
+.phones { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 30px 22px; }
+.ph-wrap { display: grid; gap: 10px; justify-items: center; align-content: start; }
+.ph-wrap .cap { justify-self: stretch; }
+.phone { width: 340px; height: 712px; border-radius: 38px; border: 9px solid #121212; background: #121212; box-shadow: 0 10px 30px rgba(0,0,0,.14); overflow: hidden; position: relative; }
+.phone .app { height: 100%; border-radius: 29px; overflow: hidden; display: flex; flex-direction: column; }
+.sb { height: 30px; flex: none; display: flex; justify-content: space-between; align-items: center; padding: 0 22px; font-size: 12px; font-weight: 600; color: var(--ink); }
+.sb b { width: 70px; height: 18px; border-radius: 10px; background: #121212; }
+.ab { flex: none; display: flex; align-items: center; gap: 10px; padding: 6px 16px 10px; }
+.ab h1 { font-size: 22px; font-weight: 700; color: var(--ink); margin: 0; flex: 1; letter-spacing: -0.01em; }
+.ab .ico { color: var(--ink-muted); display: inline-flex; padding: 4px; }
+.ab.back h1 { font-size: 17px; font-weight: 650; }
+.body { flex: 1; overflow: hidden; padding: 0 16px 12px; display: flex; flex-direction: column; gap: 10px; }
+.tb { flex: none; display: grid; grid-template-columns: repeat(3, 1fr); border-top: 1px solid var(--edge); background: var(--panel); padding: 7px 0 16px; }
+.tb span { display: grid; justify-items: center; gap: 2px; font-size: 10.5px; color: var(--ink-faint); font-weight: 600; }
+.tb span.on { color: var(--ink); }
+.chips { display: flex; gap: 6px; overflow: hidden; flex: none; }
+.chip { font-size: 12.5px; font-weight: 600; padding: 5px 11px; border-radius: 999px; border: 1px solid var(--edge-strong); color: var(--ink-muted); white-space: nowrap; display: inline-flex; gap: 5px; align-items: center; }
+.chip.on { background: var(--ink); color: var(--ground); border-color: var(--ink); }
+.chip i { font-style: normal; opacity: .7; font-weight: 500; }
+.dev { flex: none; background: var(--panel); border: 1px solid var(--edge); border-radius: 12px; padding: 10px 12px; display: grid; grid-template-columns: auto minmax(0,1fr) auto; gap: 4px 10px; align-items: center; }
+.dev .di { width: 34px; height: 34px; border-radius: 9px; background: var(--ground); border: 1px solid var(--edge); display: grid; place-items: center; color: var(--ink-muted); grid-row: span 2; }
+.dev b { color: var(--ink); font-size: 13.5px; }
+.dev .sm2 { font-size: 12px; color: var(--ink-muted); }
+.dev .bar { grid-column: 2 / 4; }
+.list { background: var(--panel); border: 1px solid var(--edge); border-radius: 12px; overflow: hidden; flex: none; }
+.row { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 3px 10px; padding: 9px 12px; border-top: 1px solid var(--edge); align-items: center; }
+.row:first-child { border-top: 0; }
+.row .t { color: var(--ink); font-weight: 600; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.row .m { font-size: 12px; color: var(--ink-muted); display: flex; gap: 6px; align-items: center; white-space: nowrap; overflow: hidden; }
+.row .m .dotsep::before { content: "·"; margin-right: 6px; }
+.row .bar { grid-column: 1 / 3; margin-top: 2px; }
+.row.sel { background: var(--signal-soft); }
+.fab { position: absolute; right: 18px; bottom: 78px; display: flex; gap: 10px; align-items: center; }
+.fab .rec { width: 62px; height: 62px; border-radius: 50%; background: var(--signal); color: var(--signal-ink); display: grid; place-items: center; box-shadow: 0 6px 16px rgba(200,64,30,.35); }
+.fab .rec span { width: 20px; height: 20px; border-radius: 50%; background: var(--signal-ink); }
+.fab .imp { height: 42px; border-radius: 21px; padding: 0 14px; background: var(--panel); border: 1px solid var(--edge-strong); color: var(--ink-dim); display: inline-flex; align-items: center; gap: 6px; font-weight: 600; font-size: 13px; box-shadow: 0 3px 10px rgba(0,0,0,.08); }
+.grp { font-size: 11.5px; font-weight: 700; color: var(--ink-faint); text-transform: uppercase; letter-spacing: .05em; margin: 4px 2px -4px; flex: none; }
+.set { background: var(--panel); border: 1px solid var(--edge); border-radius: 12px; overflow: hidden; flex: none; }
+.set > div { display: grid; grid-template-columns: auto minmax(0,1fr) auto; gap: 1px 12px; align-items: center; padding: 10px 12px; border-top: 1px solid var(--edge); }
+.set > div:first-child { border-top: 0; }
+.set .k { color: var(--ink); font-weight: 600; font-size: 14px; }
+.set .v { font-size: 12px; color: var(--ink-muted); grid-column: 2; }
+.set .ic { color: var(--ink-muted); grid-row: span 2; display: inline-flex; }
+.set .r { grid-row: span 2; grid-column: 3; color: var(--ink-faint); display: inline-flex; align-items: center; gap: 4px; font-size: 13px; }
+.set > div.noic { grid-template-columns: minmax(0,1fr) auto; }
+.set > div.noic .v { grid-column: 1; }
+.set > div.noic .r { grid-column: 2; }
+.set > div.off { opacity: .55; }
+.note { font-size: 12px; color: var(--ink-muted); padding: 0 2px; flex: none; }
+.warn { flex: none; border-radius: 12px; padding: 10px 12px; background: var(--danger-soft); color: var(--danger); font-size: 12.5px; display: grid; grid-template-columns: auto minmax(0,1fr); gap: 2px 8px; }
+.warn b { font-size: 13px; }
+.okbox { flex: none; border-radius: 12px; padding: 10px 12px; background: var(--ok-soft); color: var(--ok); font-size: 12.5px; display: grid; grid-template-columns: auto minmax(0,1fr); gap: 2px 8px; }
+.okbox b { font-size: 13px; }
+.steps { display: grid; gap: 0; flex: none; }
+.step { display: grid; grid-template-columns: 26px minmax(0,1fr); gap: 2px 10px; padding-bottom: 12px; position: relative; }
+.step .n { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 700; border: 1.5px solid var(--edge-strong); color: var(--ink-muted); background: var(--ground); position: relative; z-index: 1; }
+.step.done .n { background: var(--ok); border-color: var(--ok); color: var(--panel); }
+.step.cur .n { border-color: var(--ink); color: var(--ink); }
+.step::before { content: ""; position: absolute; left: 12px; top: 24px; bottom: 0; border-left: 1.5px solid var(--edge-strong); }
+.step:last-child::before { display: none; }
+.step .h { color: var(--ink); font-weight: 650; font-size: 14px; padding-top: 2px; }
+.step .d { grid-column: 2; font-size: 12.5px; color: var(--ink-muted); display: grid; gap: 8px; }
+.field { background: var(--panel); border: 1px solid var(--edge-strong); border-radius: 10px; padding: 10px 12px; color: var(--ink); font-size: 14px; display: flex; gap: 8px; align-items: center; }
+.field.ph { color: var(--ink-faint); }
+.label { font-size: 12px; font-weight: 600; color: var(--ink-muted); margin-bottom: -4px; }
+
+/* recording screen */
+.recbody { flex: 1; display: grid; grid-template-rows: auto auto 1fr auto auto; gap: 14px; padding: 6px 20px 22px; text-align: center; }
+.recstate { display: inline-flex; gap: 7px; align-items: center; justify-content: center; color: var(--signal-text); font-weight: 700; font-size: 13px; text-transform: uppercase; letter-spacing: .06em; }
+.recstate i { width: 10px; height: 10px; border-radius: 50%; background: var(--signal); animation: blink 1.2s infinite; }
+@keyframes blink { 50% { opacity: .25; } }
+.timer { font-size: 54px; font-weight: 300; color: var(--ink); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.wave { align-self: center; }
+.recctl { display: flex; justify-content: center; align-items: center; gap: 34px; }
+.recctl .stop { width: 76px; height: 76px; border-radius: 50%; background: var(--signal); display: grid; place-items: center; }
+.recctl .stop span { width: 26px; height: 26px; border-radius: 6px; background: var(--signal-ink); }
+.recctl .side { width: 52px; height: 52px; border-radius: 50%; border: 1px solid var(--edge-strong); display: grid; place-items: center; color: var(--ink-muted); }
+.recctl small { display: block; font-size: 11px; color: var(--ink-muted); margin-top: 4px; }
+
+/* phone detail */
+.player { flex: none; background: var(--panel); border: 1px solid var(--edge); border-radius: 12px; padding: 10px 12px; display: grid; grid-template-columns: auto minmax(0,1fr); gap: 4px 12px; align-items: center; }
+.player .pb { width: 38px; height: 38px; border-radius: 50%; background: var(--ink); color: var(--ground); display: grid; place-items: center; grid-row: span 2; }
+.scrub { height: 4px; border-radius: 4px; background: var(--edge); position: relative; }
+.scrub i { position: absolute; left: 0; top: 0; bottom: 0; width: 28%; background: var(--ink); border-radius: 4px; }
+.scrub b { position: absolute; left: 28%; top: 50%; width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 50%; background: var(--ink); }
+.ptime { display: flex; justify-content: space-between; font-size: 11.5px; color: var(--ink-muted); font-variant-numeric: tabular-nums; }
+.tx { flex: 1; overflow: hidden; display: grid; align-content: start; gap: 1px; }
+.seg-l { display: grid; grid-template-columns: 52px minmax(0,1fr); gap: 8px; padding: 6px 8px; border-radius: 8px; font-size: 14px; color: var(--ink-dim); }
+.seg-l .ts { font-size: 11.5px; color: var(--ink-faint); padding-top: 2px; font-family: ui-monospace, SFMono-Regular, monospace; }
+.seg-l.cur { background: var(--signal-soft); color: var(--ink); }
+.seg-l.cur .ts { color: var(--signal-text); font-weight: 600; }
+
+/* ---------- web frame ---------- */
+.webs { display: grid; gap: 34px; }
+.web-wrap { display: grid; gap: 10px; }
+.browser { border-radius: 12px; overflow: hidden; border: 1px solid #cfcfc9; box-shadow: 0 10px 30px rgba(0,0,0,.10); background: #e9e9e5; }
+.bchrome { display: flex; align-items: center; gap: 12px; padding: 8px 12px; background: #e9e9e5; border-bottom: 1px solid #d6d6d0; }
+.bchrome .dots { display: flex; gap: 6px; } .bchrome .dots i { width: 11px; height: 11px; border-radius: 50%; background: #c9c9c3; display: block; }
+.bchrome .url { flex: 1; max-width: 560px; background: #fff; border-radius: 7px; padding: 4px 12px; font-size: 12px; color: #5f5f5a; font-family: ui-monospace, monospace; }
+body.dark .browser, body.dark .bchrome { background: #2a2a28; border-color: #3a3a37; }
+body.dark .bchrome .url { background: #1b1b1a; color: #a8a8a2; }
+.browser .app { height: 760px; overflow: hidden; display: flex; flex-direction: column; }
+.browser .app.short { height: 600px; }
+.wh { flex: none; border-bottom: 1px solid var(--edge); background: var(--panel); }
+.wh .in { max-width: 1240px; margin: 0 auto; display: flex; align-items: center; gap: 26px; padding: 10px 24px; }
+.wh img { height: 24px; width: auto; }
+.wh nav { display: flex; gap: 4px; flex: 1; }
+.wh nav span { font-size: 13.5px; font-weight: 600; color: var(--ink-muted); padding: 6px 10px; border-radius: 8px; }
+.wh nav span.on { color: var(--ink); background: var(--ground); }
+.wh .who { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--ink-muted); }
+.av { width: 28px; height: 28px; border-radius: 50%; background: var(--signal-soft); color: var(--signal-text); display: grid; place-items: center; font-size: 12px; font-weight: 700; }
+.wm { flex: 1; overflow: hidden; }
+.wm .in { max-width: 1240px; margin: 0 auto; padding: 22px 24px; display: grid; gap: 14px; }
+.ptitle { display: flex; align-items: baseline; gap: 12px; }
+.ptitle h2 { font-size: 24px; font-weight: 700; color: var(--ink); margin: 0; letter-spacing: -0.01em; }
+.ptitle span { color: var(--ink-faint); font-size: 13px; }
+.toolbar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.search { display: flex; align-items: center; gap: 8px; background: var(--panel); border: 1px solid var(--edge-strong); border-radius: 9px; padding: 6px 10px; width: 300px; color: var(--ink-faint); font-size: 13.5px; }
+.wseg { display: inline-flex; border: 1px solid var(--edge-strong); border-radius: 9px; overflow: hidden; background: var(--panel); }
+.wseg span { font-size: 12.5px; font-weight: 600; padding: 6px 11px; color: var(--ink-muted); border-right: 1px solid var(--edge); display: inline-flex; gap: 6px; align-items: center; white-space: nowrap; }
+.wseg span:last-child { border-right: 0; }
+.wseg span.on { background: var(--ink); color: var(--ground); }
+.wseg span i { font-style: normal; opacity: .65; font-weight: 500; }
+.tbl { background: var(--panel); border: 1px solid var(--edge); border-radius: 10px; overflow: hidden; }
+.tbl table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.tbl th { text-align: left; font-size: 11.5px; font-weight: 600; color: var(--ink-faint); text-transform: uppercase; letter-spacing: .04em; padding: 8px 12px; border-bottom: 1px solid var(--edge); background: var(--ground); white-space: nowrap; }
+.tbl td { padding: 0 12px; height: 34px; border-top: 1px solid var(--edge); color: var(--ink-dim); white-space: nowrap; }
+.tbl tr:first-child td { border-top: 0; }
+.tbl td.tt { color: var(--ink); font-weight: 600; max-width: 420px; overflow: hidden; text-overflow: ellipsis; }
+.tbl td.tt.def { color: var(--ink-muted); font-weight: 500; font-style: italic; }
+.tbl td.r, .tbl th.r { text-align: right; }
+.tbl tr.hover td { background: var(--ground); }
+.tbl td .mono { font-size: 12.5px; }
+.tfoot { display: flex; justify-content: space-between; font-size: 12.5px; color: var(--ink-faint); }
+
+/* web recording page */
+.crumb { font-size: 13px; color: var(--ink-muted); display: flex; gap: 6px; align-items: center; }
+.crumb .lnk { font-weight: 600; }
+.rhead { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 6px 20px; align-items: start; }
+.rhead h2 { font-size: 24px; font-weight: 700; color: var(--ink); margin: 0; letter-spacing: -0.01em; display: flex; gap: 8px; align-items: center; }
+.rhead h2 svg { color: var(--ink-faint); }
+.rmeta { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; font-size: 13px; color: var(--ink-muted); }
+.ractions { display: flex; gap: 8px; grid-row: span 2; }
+.wplayer { position: relative; background: var(--panel); border: 1px solid var(--edge); border-radius: 12px; padding: 10px 14px; display: grid; grid-template-columns: auto auto minmax(0,1fr) auto auto; gap: 14px; align-items: center; }
+.wplayer .pb { width: 38px; height: 38px; border-radius: 50%; background: var(--ink); color: var(--ground); display: grid; place-items: center; }
+.wplayer .skip { color: var(--ink-muted); display: inline-flex; }
+.wplayer .tm { font-size: 12.5px; color: var(--ink-muted); font-variant-numeric: tabular-nums; font-family: ui-monospace, monospace; }
+.wplayer .spd { font-size: 12px; font-weight: 700; color: var(--ink-muted); border: 1px solid var(--edge-strong); border-radius: 6px; padding: 2px 7px; }
+.wform { display: block; width: 100%; height: 40px; }
+.rgrid { display: grid; grid-template-columns: minmax(0,1fr) 290px; gap: 18px; align-items: start; }
+.wtx { background: var(--panel); border: 1px solid var(--edge); border-radius: 12px; padding: 8px; display: grid; gap: 1px; }
+.wtx .tsrch { display: flex; justify-content: space-between; align-items: center; padding: 4px 8px 8px; border-bottom: 1px solid var(--edge); margin-bottom: 4px; font-size: 12.5px; color: var(--ink-faint); }
+.wtx .tsrch .search { width: 240px; padding: 4px 9px; font-size: 12.5px; }
+.wseg-l { display: grid; grid-template-columns: 76px minmax(0,1fr); gap: 10px; padding: 6px 10px; border-radius: 8px; font-size: 14.5px; line-height: 1.55; color: var(--ink-dim); cursor: pointer; }
+.wseg-l:hover { background: var(--ground); }
+.wseg-l .ts { font-size: 12px; color: var(--ink-faint); padding-top: 3px; font-family: ui-monospace, SFMono-Regular, monospace; }
+.wseg-l:hover .ts { color: var(--signal-text); text-decoration: underline; }
+.wseg-l.cur { background: var(--signal-soft); color: var(--ink); }
+.wseg-l.cur .ts { color: var(--signal-text); font-weight: 600; }
+.side { display: grid; gap: 12px; }
+.dl { background: var(--panel); border: 1px solid var(--edge); border-radius: 12px; padding: 12px 14px; display: grid; gap: 7px; }
+.dl h4 { margin: 0 0 2px; font-size: 11.5px; text-transform: uppercase; letter-spacing: .05em; color: var(--ink-faint); font-weight: 700; }
+.dl div { display: grid; grid-template-columns: 96px minmax(0,1fr); gap: 8px; font-size: 12.5px; }
+.dl div span:first-child { color: var(--ink-faint); }
+.dl div span:last-child { color: var(--ink-dim); }
+.dl .mono { font-size: 12px; }
+
+/* web sign-in / empty */
+.center { flex: 1; display: grid; place-items: center; padding: 24px; }
+.signin { width: 380px; background: var(--panel); border: 1px solid var(--edge); border-radius: 16px; padding: 30px 28px; display: grid; gap: 16px; justify-items: center; text-align: center; }
+.signin img.lock { height: 30px; width: auto; }
+.signin p { color: var(--ink-muted); font-size: 13.5px; }
+.signin .btn { width: 100%; padding: 11px 14px; }
+.gdot { width: 18px; height: 18px; border-radius: 50%; background: conic-gradient(#ea4335 0 25%, #fbbc05 0 50%, #34a853 0 75%, #4285f4 0); display: inline-block; }
+.empty { width: 640px; display: grid; grid-template-columns: minmax(0,1fr) 170px; gap: 26px; background: var(--panel); border: 1px solid var(--edge); border-radius: 16px; padding: 28px; }
+.empty h3 { color: var(--ink); font-size: 19px; margin: 0 0 6px; }
+.empty ol { margin: 10px 0 0; padding-left: 20px; display: grid; gap: 7px; color: var(--ink-dim); font-size: 13.5px; }
+.qr { width: 170px; height: 170px; border-radius: 10px; border: 1px solid var(--edge); background: #fff; padding: 10px; }
+.storebtns { display: flex; gap: 8px; margin-top: 14px; }
+
+/* web settings */
+.sgrid { display: grid; grid-template-columns: 200px minmax(0,1fr); gap: 24px; }
+.snav { display: grid; gap: 2px; align-content: start; }
+.snav span { font-size: 13.5px; font-weight: 600; color: var(--ink-muted); padding: 7px 10px; border-radius: 8px; }
+.snav span.on { color: var(--ink); background: var(--panel); border: 1px solid var(--edge); }
+.spanel { background: var(--panel); border: 1px solid var(--edge); border-radius: 12px; padding: 16px 18px; display: grid; gap: 10px; }
+.spanel h3 { color: var(--ink); font-size: 15px; margin: 0; }
+.spanel p { font-size: 13px; color: var(--ink-muted); }
+
+/* ---------- pipeline diagram + states ---------- */
+.diag { background: #fff; border: 1px solid #e0e0db; border-radius: 12px; padding: 18px; }
+.diag svg { width: 100%; height: auto; display: block; }
+body.dark .diag { background: #151210; border-color: #2f2925; }
+.states { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 10px; }
+.st { background: var(--panel); border: 1px solid var(--edge); border-radius: 10px; padding: 10px 12px; display: grid; gap: 4px; font-size: 12.5px; color: var(--ink-muted); }
+.stage { border-radius: 12px; padding: 16px; background: var(--ground); }
+
+/* ---------- questions ---------- */
+.qs { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 430px), 1fr)); gap: 14px; }
+.q { display: grid; gap: 10px; align-content: start; }
+.q .opt { display: grid; grid-template-columns: auto minmax(0,1fr); gap: 2px 9px; padding: 8px 10px; border: 1px solid #e3e3de; border-radius: 9px; cursor: pointer; font-size: 13.5px; }
+.q .opt:has(input:checked) { border-color: #1c1c1a; background: #f7f7f4; }
+.q .opt small { grid-column: 2; color: #5f5f5a; font-size: 12px; }
+.q .rec { font: 600 10.5px Inter, sans-serif; background: #e3f4ea; color: #18794e; padding: 1px 7px; border-radius: 999px; margin-left: 6px; }
+.q textarea { font: 13px Inter, sans-serif; border: 1px solid #d4d4ce; border-radius: 8px; padding: 7px 9px; min-height: 40px; resize: vertical; width: 100%; }
+.q button, .sendall button { justify-self: start; font: 600 13px Inter, sans-serif; border: 1px solid #1c1c1a; background: #1c1c1a; color: #fff; border-radius: 8px; padding: 7px 14px; cursor: pointer; }
+.q .queued { font-size: 12px; color: #18794e; font-weight: 600; }
+.q .ctxl { font-size: 12.5px; color: #5f5f5a; }
+.sendall { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+.sendall button.alt { background: #fff; color: #1c1c1a; }
+.dtab th { text-align: left; font-size: 11.5px; text-transform: uppercase; letter-spacing: .04em; color: #5f5f5a; padding: 9px 14px; background: #f7f7f4; border-bottom: 1px solid #e0e0db; }
+.dtab td { padding: 9px 14px; border-top: 1px solid #eeeeea; vertical-align: top; }
+
+/* ---------- SCR-6 additions ---------- */
+.web-wrap { align-content: start; }
+.st { align-content: start; }
+body.dark .app .qref { background: #e2dbd2; color: #151210; }
+.p-local { background: var(--ok-soft); color: var(--ok); }
+.p-cloud { background: var(--wait-soft); color: var(--wait); }
+.browser .app.tall { height: 1060px; }
+.browser .app.mid { height: 880px; }
+.browser .app.dlgh { height: 770px; }
+.app.rel { position: relative; }
+.scrim { position: absolute; inset: 0; background: rgba(20,16,12,.42); display: grid; place-items: start center; padding-top: 34px; z-index: 5; }
+body.dark .scrim { background: rgba(0,0,0,.6); }
+.dlg { width: min(92%, 820px); background: var(--panel); border: 1px solid var(--edge); border-radius: 14px; padding: 18px 20px; display: grid; gap: 12px; box-shadow: 0 18px 50px rgba(0,0,0,.25); }
+.dlg.wide { width: min(94%, 1040px); }
+.dlg .dh { display: flex; align-items: baseline; gap: 10px; }
+.dlg .dh h3 { margin: 0; color: var(--ink); font-size: 17px; }
+.dlg .dh span { color: var(--ink-muted); font-size: 12.5px; }
+.dlg .dh .x { margin-left: auto; color: var(--ink-faint); font-size: 18px; line-height: 1; }
+.dfoot { display: flex; gap: 8px; justify-content: flex-end; align-items: center; border-top: 1px solid var(--edge); padding-top: 12px; }
+.dfoot .grow { flex: 1; font-size: 12px; color: var(--ink-muted); }
+.types { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 8px; }
+.tcard { border: 1px solid var(--edge-strong); border-radius: 10px; padding: 9px 11px; display: grid; grid-template-columns: auto minmax(0,1fr); gap: 1px 9px; align-items: center; }
+.tcard b { color: var(--ink); font-size: 13.5px; }
+.tcard small { grid-column: 2; font-size: 11.5px; color: var(--ink-muted); }
+.tcard .ic { grid-row: span 2; color: var(--ink-muted); display: inline-flex; }
+.tcard.on { border-color: var(--ink); background: var(--ground); box-shadow: inset 0 0 0 1px var(--ink); }
+.fgrid { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 10px 14px; }
+.fgrid.three { grid-template-columns: 2fr 1fr 1fr; }
+.fl { display: grid; gap: 4px; min-width: 0; align-content: start; }
+.fl > span:first-child { font-size: 12px; font-weight: 600; color: var(--ink-muted); }
+.fl .hint { font-size: 11.5px; color: var(--ink-faint); }
+.inp { background: var(--panel); border: 1px solid var(--edge-strong); border-radius: 8px; padding: 6px 10px; color: var(--ink); font-size: 13px; display: flex; gap: 8px; align-items: center; min-height: 32px; white-space: nowrap; overflow: hidden; }
+.inp.ph { color: var(--ink-faint); }
+.inp .mono { font-size: 12.5px; }
+.inp.dis { background: var(--ground); color: var(--ink-faint); }
+.swrow { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 1px 14px; align-items: center; padding: 8px 0; border-top: 1px solid var(--edge); }
+.swrow:first-of-type { border-top: 0; }
+.swrow b { color: var(--ink); font-size: 13.5px; font-weight: 600; }
+.swrow small { grid-column: 1; font-size: 12px; color: var(--ink-muted); }
+.swrow .tog { grid-row: span 2; grid-column: 2; }
+.swrow.off { opacity: .55; }
+.shead { display: flex; align-items: center; gap: 10px; }
+.shead h3 { flex: 1; }
+.privacy { border: 1px solid var(--edge); border-left: 3px solid var(--ink); border-radius: 10px; padding: 10px 14px; display: grid; gap: 6px; font-size: 12.5px; color: var(--ink-muted); background: var(--panel); }
+.privacy b { color: var(--ink); font-size: 13.5px; }
+.privacy .flow { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; color: var(--ink-dim); }
+.privacy .flow > span { display: inline-flex; gap: 6px; align-items: center; }
+.tbl td.sub { color: var(--ink-muted); font-size: 12px; }
+.tbl td .def { color: var(--ink-faint); font-style: italic; }
+.tbl tr.grp td { height: 26px; background: var(--ground); font-size: 11px; font-weight: 700; color: var(--ink-faint); text-transform: uppercase; letter-spacing: .05em; }
+.tbl tr.sel td { background: var(--signal-soft); }
+.tbl tr.dim td { color: var(--ink-faint); }
+.tbl td .mname { color: var(--ink); font-weight: 600; }
+.tbl td .mid { font: 11.5px ui-monospace, SFMono-Regular, monospace; color: var(--ink-faint); margin-left: 6px; }
+.radio { width: 14px; height: 14px; border-radius: 50%; border: 1.5px solid var(--edge-strong); display: inline-block; vertical-align: -2px; }
+.radio.on { border: 4.5px solid var(--ink); }
+.cbx { width: 14px; height: 14px; border-radius: 4px; border: 1.5px solid var(--edge-strong); display: inline-grid; place-items: center; vertical-align: -2px; }
+.cbx.on { background: var(--ink); border-color: var(--ink); color: var(--ground); }
+.cbx.on::after { content: ""; width: 7px; height: 4px; border-left: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(-45deg) translate(1px,-1px); }
+.fchips { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.testbox { border: 1px solid var(--edge); border-radius: 10px; padding: 10px 12px; display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1.3fr); gap: 12px; font-size: 12.5px; }
+.testbox .out { background: var(--ground); border-radius: 8px; padding: 8px 10px; color: var(--ink-dim); display: grid; gap: 3px; }
+.choice { border: 1px solid var(--edge-strong); border-radius: 10px; padding: 10px 12px; display: grid; grid-template-columns: auto minmax(0,1fr) auto; gap: 2px 10px; align-items: center; }
+.choice b { color: var(--ink); font-size: 13.5px; }
+.choice small { grid-column: 2; font-size: 12px; color: var(--ink-muted); }
+.choice .radio { grid-row: span 2; }
+.choice.on { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+.choice.locked { background: var(--ground); border-style: dashed; }
+.choice.locked b { color: var(--ink-muted); }
+.lockp { display: inline-flex; gap: 5px; align-items: center; font-size: 11.5px; font-weight: 600; color: var(--ink-muted); border: 1px solid var(--edge-strong); border-radius: 999px; padding: 2px 8px; grid-row: span 2; white-space: nowrap; }
+.kpis { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 10px; }
+.kpi { background: var(--panel); border: 1px solid var(--edge); border-radius: 12px; padding: 12px 14px; display: grid; gap: 2px; }
+.kpi span { font-size: 12px; color: var(--ink-muted); }
+.kpi b { font: 600 22px/1.2 ui-monospace, SFMono-Regular, monospace; color: var(--ink); font-variant-numeric: tabular-nums; }
+.kpi small { font-size: 11.5px; color: var(--ink-faint); }
+.chart { background: var(--panel); border: 1px solid var(--edge); border-radius: 12px; padding: 12px 14px; display: grid; gap: 6px; }
+.chart h4, .sumcard h4 { margin: 0; font-size: 13px; color: var(--ink); }
+.chart svg { width: 100%; height: 150px; display: block; }
+.chart svg rect.b { fill: var(--info); }
+.chart svg rect.b.part { fill: var(--info); opacity: .55; }
+.chart svg rect.b:hover { fill: var(--ink); }
+.chart svg text { font: 11px ui-sans-serif, system-ui, sans-serif; fill: var(--ink-muted); }
+.chart svg text.v { font-family: ui-monospace, SFMono-Regular, monospace; fill: var(--ink-dim); }
+.chart svg line { stroke: var(--edge); }
+.two { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 12px; }
+.sumcard { background: var(--panel); border: 1px solid var(--edge); border-radius: 12px; padding: 10px 14px; display: grid; gap: 6px; position: relative; }
+.sumcard .sh { display: flex; gap: 8px; align-items: center; }
+.sumcard .sh h4 { flex: 1; }
+.sumcard p { font-size: 13.5px; color: var(--ink-dim); }
+.sumcard .by { font-size: 11.5px; color: var(--ink-faint); display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.menu { position: absolute; right: 12px; top: 40px; z-index: 3; width: 300px; background: var(--panel); border: 1px solid var(--edge-strong); border-radius: 10px; box-shadow: 0 10px 30px rgba(0,0,0,.16); padding: 5px; display: grid; }
+.menu > div { padding: 7px 9px; border-radius: 7px; font-size: 13px; color: var(--ink-dim); display: grid; gap: 1px; }
+.menu > div small { font-size: 11.5px; color: var(--ink-faint); }
+.menu > div.hl { background: var(--ground); }
+.menu hr { border: 0; border-top: 1px solid var(--edge); margin: 4px 0; }
+.dl .ai { display: grid; grid-template-columns: minmax(0,1fr); gap: 2px; padding-top: 6px; border-top: 1px solid var(--edge); }
+.dl .ai:first-of-type { border-top: 0; padding-top: 0; }
+.dl .ai .an { display: flex; justify-content: space-between; gap: 6px; align-items: center; font-size: 12.5px; color: var(--ink); font-weight: 600; }
+.dl .ai .am { font-size: 12px; color: var(--ink-muted); display: block; }
+.dl .tot { display: flex; justify-content: space-between; font-size: 12.5px; border-top: 1px solid var(--edge); padding-top: 7px; color: var(--ink); font-weight: 600; }
+.banner { border-radius: 10px; padding: 8px 12px; font-size: 12.5px; display: grid; grid-template-columns: auto minmax(0,1fr) auto; gap: 2px 10px; align-items: center; }
+.banner.bad { background: var(--danger-soft); color: var(--danger); }
+.banner.wt { background: var(--wait-soft); color: var(--wait); }
+.banner.inf { background: var(--info-soft); color: var(--info); }
+.banner b { font-size: 13px; }
+.banner .act { grid-row: span 2; grid-column: 3; }
+.banner > span:not(.act) { grid-column: 2; }
+.st .mini { background: var(--ground); border: 1px solid var(--edge); border-radius: 8px; padding: 8px 10px; display: grid; gap: 6px; margin-top: 4px; }
+.st .mini .ln { display: flex; gap: 8px; align-items: center; justify-content: space-between; flex-wrap: wrap; color: var(--ink-dim); }
+.states.big { grid-template-columns: repeat(auto-fill, minmax(min(100%, 400px), 1fr)); }
+.sheet { position: absolute; left: 0; right: 0; bottom: 0; background: var(--panel); border-top: 1px solid var(--edge); border-radius: 18px 18px 0 0; padding: 10px 16px 24px; display: grid; gap: 10px; box-shadow: 0 -8px 30px rgba(0,0,0,.16); }
+.sheet .grab { justify-self: center; width: 40px; height: 5px; border-radius: 3px; background: var(--edge-strong); }
+.phdim { position: absolute; inset: 0; background: rgba(0,0,0,.35); }
+
+/* ---------- SCR-556/560/561 additions: lock screens ---------- */
+.lock { position: relative; color: #fff; background: linear-gradient(165deg, #48586b 0%, #2c3340 48%, #5a4337 100%) !important; }
+body.dark .lock { background: linear-gradient(165deg, #1d2532 0%, #121419 50%, #2b1e18 100%) !important; }
+.lock .sbw { height: 30px; flex: none; display: flex; justify-content: space-between; align-items: center; padding: 0 20px; font-size: 12px; font-weight: 600; color: #fff; gap: 8px; }
+.lock .sbw .l { display: flex; gap: 6px; align-items: center; }
+.lchip { display: inline-flex; align-items: center; gap: 4px; background: var(--signal); color: var(--signal-ink); border-radius: 999px; padding: 1px 8px 1px 6px; font: 600 11.5px ui-monospace, SFMono-Regular, monospace; font-variant-numeric: tabular-nums; }
+.lchip.inf { background: var(--info); color: var(--panel); }
+.lchip svg.i { width: 12px; height: 12px; }
+.aclock { padding: 26px 24px 4px; display: grid; gap: 2px; }
+.aclock b { font-size: 70px; font-weight: 250; line-height: .95; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.aclock span { font-size: 14px; font-weight: 500; opacity: .9; }
+.lspace { flex: 1; }
+.ncards { display: grid; gap: 8px; padding: 12px 10px 0; }
+.ncard { background: color-mix(in srgb, var(--panel) 93%, transparent); color: var(--ink-dim); border-radius: 22px; padding: 11px 14px 10px; display: grid; gap: 4px; box-shadow: 0 4px 14px rgba(0,0,0,.18); }
+.ncard .nh { display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: var(--ink-muted); }
+.ncard .nh img { width: 16px; height: 16px; border-radius: 4px; }
+.ncard .nh .grow { flex: 1; }
+.ncard .nt { color: var(--ink); font-weight: 650; font-size: 14.5px; display: flex; gap: 8px; align-items: baseline; }
+.ncard .nt .mono { font-weight: 600; }
+.ncard .nx { font-size: 12.5px; color: var(--ink-muted); }
+.ncard .bar { margin: 3px 0 1px; height: 5px; }
+.ncard .nacts { display: flex; gap: 6px; padding-top: 4px; flex-wrap: wrap; }
+.na { display: inline-flex; align-items: center; gap: 5px; font-size: 12.5px; font-weight: 650; color: var(--ink); background: var(--ground); border-radius: 999px; padding: 5px 11px; }
+.na.stop { background: var(--signal); color: var(--signal-ink); }
+.na svg.i { width: 13px; height: 13px; }
+.ncard.dim { opacity: .55; }
+.nowbar { align-self: center; margin-bottom: 8px; display: inline-flex; align-items: center; gap: 9px; background: rgba(12,12,14,.72); color: #fff; border-radius: 999px; padding: 6px 6px 6px 12px; font-size: 12.5px; font-weight: 600; box-shadow: 0 6px 18px rgba(0,0,0,.3); }
+.nowbar .dot { width: 8px; height: 8px; border-radius: 50%; background: #f0643f; }
+.nowbar .mono { font-variant-numeric: tabular-nums; }
+.nowbar .sq { width: 28px; height: 28px; border-radius: 50%; background: #f0643f; display: grid; place-items: center; }
+.nowbar .sq i { width: 10px; height: 10px; background: #1a0d08; border-radius: 2px; display: block; }
+.nowbar .pg { width: 70px; height: 4px; border-radius: 3px; background: rgba(255,255,255,.25); overflow: hidden; } .nowbar .pg i { display: block; height: 100%; background: #8bb8e8; }
+.lfoot { flex: none; display: flex; justify-content: space-between; align-items: center; padding: 6px 26px 18px; opacity: .85; }
+.lfoot span { width: 40px; height: 40px; border-radius: 50%; background: rgba(255,255,255,.14); display: grid; place-items: center; }
+.lfoot .mid { width: auto; height: auto; background: none; font-size: 11px; display: grid; justify-items: center; gap: 3px; }
+.lfoot svg.i { width: 18px; height: 18px; }
+/* iOS */
+.island { position: absolute; top: 9px; left: 50%; transform: translateX(-50%); height: 30px; min-width: 104px; border-radius: 16px; background: #000; display: flex; align-items: center; justify-content: space-between; gap: 34px; padding: 0 11px; color: #fff; font: 600 12px ui-monospace, SFMono-Regular, monospace; font-variant-numeric: tabular-nums; z-index: 2; }
+.island .dot { width: 9px; height: 9px; border-radius: 50%; background: #f0643f; }
+.island .ring { width: 14px; height: 14px; border-radius: 50%; border: 2.5px solid #333; border-top-color: #8bb8e8; border-right-color: #8bb8e8; }
+.island.plain { justify-content: center; gap: 0; min-width: 104px; }
+.isb { height: 48px; flex: none; display: flex; justify-content: space-between; align-items: center; padding: 0 26px; font-size: 13px; font-weight: 600; }
+.iclock { text-align: center; display: grid; gap: 0; padding-top: 6px; }
+.iclock span { font-size: 15px; font-weight: 600; opacity: .9; }
+.iclock b { font-size: 82px; font-weight: 600; line-height: 1; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.iwid { display: flex; justify-content: center; gap: 10px; padding: 6px 0 0; }
+.iw { background: rgba(255,255,255,.16); backdrop-filter: blur(6px); border-radius: 16px; color: #fff; }
+.iw.rect { width: 158px; height: 68px; padding: 8px 11px; display: grid; align-content: center; gap: 1px; font-size: 12.5px; }
+.iw.rect b { font-size: 13.5px; display: flex; gap: 5px; align-items: center; }
+.iw.rect small { opacity: .8; font-size: 11.5px; }
+.iw.circ { width: 68px; height: 68px; border-radius: 50%; display: grid; place-items: center; text-align: center; font-size: 10px; line-height: 1.1; }
+.iw.circ b { font-size: 20px; display: block; font-variant-numeric: tabular-nums; }
+.la { margin: 0 10px 10px; background: color-mix(in srgb, var(--panel) 94%, transparent); color: var(--ink-dim); border-radius: 22px; padding: 13px 14px; display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 8px 10px; align-items: center; box-shadow: 0 4px 14px rgba(0,0,0,.18); }
+.la .lh { grid-column: 1 / 3; display: flex; align-items: center; gap: 7px; font-size: 12px; color: var(--ink-muted); }
+.la .lh img { width: 18px; height: 18px; border-radius: 5px; }
+.la .lt2 { display: grid; gap: 1px; }
+.la .lt2 b { color: var(--ink); font-size: 15px; display: flex; gap: 7px; align-items: center; }
+.la .lt2 .big { font: 600 28px/1.1 ui-monospace, SFMono-Regular, monospace; color: var(--ink); font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+.la .lt2 small { font-size: 12px; color: var(--ink-muted); }
+.la .btns { display: flex; gap: 8px; }
+.la .rb { width: 42px; height: 42px; border-radius: 50%; background: var(--ground); color: var(--ink); display: grid; place-items: center; }
+.la .rb.stop { background: var(--signal); color: var(--signal-ink); }
+.la .bar { grid-column: 1 / 3; height: 5px; }
+.sysp { margin: 0 10px 10px; background: rgba(28,28,30,.86); color: #fff; border-radius: 22px; padding: 12px 14px; display: grid; grid-template-columns: auto minmax(0,1fr) auto; gap: 3px 10px; align-items: center; font-family: -apple-system, system-ui, sans-serif; }
+.sysp img { width: 30px; height: 30px; border-radius: 7px; grid-row: span 2; }
+.sysp b { font-size: 14px; }
+.sysp small { font-size: 12px; opacity: .75; grid-column: 2; }
+.sysp .x { grid-row: span 2; width: 26px; height: 26px; border-radius: 50%; background: rgba(255,255,255,.16); display: grid; place-items: center; }
+.sysp .x svg.i { width: 12px; height: 12px; }
+.sysp .bar { grid-column: 1 / 4; height: 5px; background: rgba(255,255,255,.2); margin-top: 6px; } .sysp .bar > i { background: #fff; }
+.sysby { margin: -4px 18px 10px; font-size: 10.5px; opacity: .75; text-align: right; }
+.ifoot { flex: none; display: flex; justify-content: space-between; align-items: center; padding: 6px 30px 12px; }
+.ifoot span { width: 44px; height: 44px; border-radius: 50%; background: rgba(0,0,0,.28); display: grid; place-items: center; }
+.ifoot svg.i { width: 18px; height: 18px; }
+.ihome { flex: none; align-self: center; width: 120px; height: 5px; border-radius: 3px; background: rgba(255,255,255,.85); margin-bottom: 8px; }
+.awid { margin: 10px 10px 0; background: color-mix(in srgb, var(--panel) 93%, transparent); color: var(--ink-dim); border-radius: 22px; padding: 12px 14px; display: grid; grid-template-columns: auto minmax(0,1fr) auto; gap: 2px 10px; align-items: center; }
+.awid img { width: 30px; height: 30px; border-radius: 8px; grid-row: span 2; }
+.awid b { color: var(--ink); font-size: 14px; }
+.awid small { grid-column: 2; font-size: 12px; color: var(--ink-muted); }
+.awid .na { grid-row: span 2; }
+.lnote { margin: 6px 14px 0; font-size: 11px; opacity: .8; text-align: center; }
+/* lifecycle strip */
+.flow { display: grid; grid-template-columns: repeat(6, minmax(0,1fr)); gap: 10px; align-items: stretch; }
+.fstep { display: grid; gap: 8px; align-content: start; position: relative; }
+.fstep .fh { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; color: var(--ink-muted); text-transform: uppercase; letter-spacing: .04em; }
+.fstep .ncard, .fstep .la, .fstep .sysp, .fstep .awid { margin: 0; }
+.fstep .lbg { background: linear-gradient(165deg, #48586b 0%, #2c3340 60%, #5a4337 100%); border-radius: 16px; padding: 8px; display: grid; gap: 6px; color: #fff; min-height: 120px; align-content: start; }
+body.dark .fstep .lbg { background: linear-gradient(165deg, #1d2532 0%, #121419 60%, #2b1e18 100%); }
+.fstep .lbg .ncard { padding: 9px 11px; border-radius: 16px; }
+.fstep .lbg .la { padding: 9px 11px; border-radius: 16px; grid-template-columns: minmax(0,1fr) auto; }
+.fstep .lbg .la .rb { width: 32px; height: 32px; }
+.fstep .lbg .la .lt2 .big { font-size: 21px; }
+.fstep .lbg .sysp { padding: 9px 11px; border-radius: 16px; }
+.fstep .lbg .sysp img { width: 24px; height: 24px; }
+.fstep .lbg .awid { padding: 9px 11px; border-radius: 16px; }
+.fstep .lbg .ghost { border: 1.5px dashed rgba(255,255,255,.4); border-radius: 16px; padding: 12px; font-size: 12px; text-align: center; opacity: .85; }
+.own { display: inline-flex; font: 700 10.5px ui-sans-serif, system-ui, sans-serif; border-radius: 6px; padding: 1px 6px; letter-spacing: .02em; white-space: nowrap; }
+.own.a { background: var(--signal-soft); color: var(--signal-text); }
+.own.b { background: var(--info-soft); color: var(--info); }
+.own.c { background: var(--ok-soft); color: var(--ok); }
+.own.d { background: var(--ground); color: var(--ink-muted); border: 1px solid var(--edge-strong); }
+.rowlbl { font-size: 13px; font-weight: 700; color: var(--ink); margin: 14px 0 8px; display: flex; gap: 8px; align-items: center; }
+.rowlbl:first-child { margin-top: 0; }
+.branches { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 10px; margin-top: 14px; }
+.legend { display: flex; flex-wrap: wrap; gap: 8px 16px; font-size: 12.5px; color: var(--ink-muted); margin-top: 14px; align-items: center; }
+.arrowr { position: absolute; right: -9px; top: 50px; color: var(--ink-faint); font-size: 14px; }
+.fstep > .own { justify-self: start; }
+.recbody.tight { gap: 8px; padding-bottom: 14px; }
+.recbody.tight .timer { font-size: 46px; }
+.recbody.tight .wave { max-height: 48px; }
+.flowcard { padding: 16px; border-radius: 12px; background: var(--panel); border: 1px solid var(--edge); }
+@media (max-width: 1100px) { .flow { grid-template-columns: repeat(3, minmax(0,1fr)); } .branches { grid-template-columns: repeat(2, minmax(0,1fr)); } }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></symbol>
+    <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M10 13v4M14 12v5M12 11v7"/></symbol>
+    <symbol id="i-share" viewBox="0 0 24 24"><path d="M12 15V3M8 7l4-4 4 4"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></symbol>
+    <symbol id="i-bt" viewBox="0 0 24 24"><path d="m7 7 10 10-5 4V3l5 4L7 17"/></symbol>
+    <symbol id="i-rec" viewBox="0 0 24 24"><rect x="6" y="2.5" width="12" height="19" rx="3"/><circle cx="12" cy="8" r="1.6"/><path d="M9.5 14h5M9.5 17h5"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+    <symbol id="i-chev" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+    <symbol id="i-back" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke-width="3"/></symbol>
+    <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.4" fill="currentColor"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/><circle cx="19" cy="12" r="1.4" fill="currentColor"/></symbol>
+    <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.6 1.6 0 0 0-1-1.5 1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.6 1.6 0 0 0 1.5-1 1.6 1.6 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3H9a1.6 1.6 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8V9a1.6 1.6 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1z"/></symbol>
+    <symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01" stroke-width="2.2"/></symbol>
+    <symbol id="i-plug" viewBox="0 0 24 24"><path d="M9 2v6M15 2v6M6 8h12v3a6 6 0 0 1-12 0zM12 17v5"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3 2 20h20z"/><path d="M12 10v4M12 17h.01"/></symbol>
+    <symbol id="i-cloud" viewBox="0 0 24 24"><path d="M7 18a4.5 4.5 0 0 1-.6-9A6 6 0 0 1 18 9.5a4 4 0 0 1-.5 8.5z"/></symbol>
+    <symbol id="i-dl" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></symbol>
+    <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/></symbol>
+    <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 6.5A1.5 1.5 0 0 1 4.5 5H9l2 2h8.5A1.5 1.5 0 0 1 21 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z"/></symbol>
+    <symbol id="i-bat" viewBox="0 0 24 24"><rect x="2.5" y="7" width="17" height="10" rx="2"/><path d="M22 10.5v3"/><rect x="5" y="9.5" width="7" height="5" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-r15" viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 3-6.2"/><path d="M4 4v4h4"/></symbol>
+    <symbol id="i-f15" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-3-6.2"/><path d="M20 4v4h-4"/></symbol>
+    <symbol id="i-phone" viewBox="0 0 24 24"><rect x="6.5" y="2.5" width="11" height="19" rx="2.5"/><path d="M11 18.5h2"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></symbol>
+    <symbol id="i-server" viewBox="0 0 24 24"><rect x="3.5" y="4" width="17" height="7" rx="1.5"/><rect x="3.5" y="13" width="17" height="7" rx="1.5"/><path d="M7 7.5h.01M7 16.5h.01" stroke-width="2.4"/></symbol>
+    <symbol id="i-key" viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="m11 12 8-8M16 7l2.5 2.5M14 9l2 2"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.5-4.5L4 8M4 4v4h4M4 13a8 8 0 0 0 14.5 4.5L20 16M20 20v-4h-4"/></symbol>
+    <symbol id="i-flask" viewBox="0 0 24 24"><path d="M9 3h6M10 3v6l-5.5 9.5A1.7 1.7 0 0 0 6 21h12a1.7 1.7 0 0 0 1.5-2.5L14 9V3"/><path d="M7.5 15h9"/></symbol>
+    <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6"/></symbol>
+    <symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 20h16M7 16v-5M12 16V6M17 16v-8"/></symbol>
+    <symbol id="i-bookmark" viewBox="0 0 24 24"><path d="M6.5 3.5h11v17l-5.5-4-5.5 4z"/></symbol>
+    <symbol id="i-wifi" viewBox="0 0 24 24"><path d="M2.5 9a14 14 0 0 1 19 0M5.5 12.3a9.5 9.5 0 0 1 13 0M8.7 15.6a5 5 0 0 1 6.6 0"/><path d="M12 19.2h.01" stroke-width="2.8"/></symbol>
+    <symbol id="i-thermo" viewBox="0 0 24 24"><path d="M14 14.6V4.5a2 2 0 0 0-4 0v10.1a4 4 0 1 0 4 0z"/><path d="M12 9v7.5"/></symbol>
+    <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2.2" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 16v-5a6 6 0 0 1 12 0v5l1.8 2H4.2z"/><path d="M10 21h4"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+    <symbol id="i-flash" viewBox="0 0 24 24"><path d="M8 3h8v4l-2 3v11h-4V10L8 7z"/></symbol>
+    <symbol id="i-cam" viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></symbol>
+    <symbol id="i-upl" viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5M5 20h14"/></symbol>
+  </defs>
+</svg>
+
+<main>
+  <header class="lead">
+    <p class="sm muted">SCR-556 + SCR-560 + SCR-561 (epic SCR-557, Locked phone) · design for review · builds on SCR-2 v1 (P2, P3, P6, D12) and the SCR-557 research of 6 Dec 2026 · brand kit in <code>design/brand</code> (SCR-13)</p>
+    <h1>One lock-screen card, from Record to Synced</h1>
+    <p>In a meeting the phone is face-down and locked. Today you have to unlock it to see that ScribeWorks is still recording, to stop it, and to get anything transcribed or uploaded. Three Features fix parts of this, and to you they look like the same thing: <b>one card on the lock screen that follows the recording</b>. It shows the timer while recording (SCR-556). After Stop the same card shows transcribing and uploading (SCR-560). Once nothing is left to do, a small status says when it last synced (SCR-561). This page draws that card on Android and iPhone, with the few app screens that change. The card never shows a title, people or transcript text (SCR-557 D3). Nothing here calls a vendor's cloud: the background work uses Android and iOS system features, and uploads go only to your server.</p>
+    <ul class="sm">
+      <li><b>Drawn:</b> the card's life on both platforms, and which Feature builds each part; Android lock screens (recording with the Now Bar, transcribing after Stop, waiting for Wi-Fi); iPhone lock screens (Live Activity, the iOS 26 system progress card, older iPhones, lock-screen widgets); the Record screen with notifications turned off; a new Settings group; states.</li>
+      <li><b>Not drawn:</b> starting a recording from the lock screen (SCR-558), hardware buttons and phone-maker shortcuts (SCR-559), the watch (SCR-562), the web app (nothing changes there).</li>
+      <li>The lock screens are drawn to look like the system. Android follows One UI 9 and Pixel, and iPhone follows iOS 26 and 27. Spacing and fonts are close to the real thing, not exact.</li>
+      <li>Owner tags: <span class="app" style="background:none"><span class="own a">SCR-556</span> <span class="own b">SCR-560</span> <span class="own c">SCR-561</span></span> show which Feature builds what today. <span class="qref" style="margin:0">Q1</span> asks whether to combine them.</li>
+    </ul>
+  </header>
+
+  <div class="controls">
+    <div class="ctl"><span>Theme</span>
+      <div class="seg" role="radiogroup" aria-label="Theme">
+        <label><input type="radio" name="theme" value="light" checked> Light</label>
+        <label><input type="radio" name="theme" value="dark"> Dark</label>
+      </div>
+    </div>
+    <nav class="jump" aria-label="Sections">
+      <a href="#life">The card's life</a><a href="#android">Android lock screen</a><a href="#iphone">iPhone lock screen</a><a href="#inapp">In the app</a><a href="#states">States</a><a href="#questions">Open questions</a>
+    </nav>
+  </div>
+
+  <!-- ============ LIFE ============ -->
+  <section id="life">
+    <div class="sec-hd">
+      <h2>The card's life <a class="qref" href="#questions">Q1</a></h2>
+      <p class="muted">Read left to right. Each column is one moment, and the tag under it says which Feature builds it today. On Android it is literally one notification: the recorder service hands it to the sync service at Stop. On iPhone, iOS 26 draws its own progress card for background work, so our Live Activity steps aside at Stop (Q9).</p>
+    </div>
+    <div class="app flowcard">
+      <div class="rowlbl">Android <span class="sm" style="font-weight:500; color:var(--ink-muted)">notification, a Live Update on Android 16+, also in Samsung's Now Bar</span></div>
+      <div class="flow">
+        <div class="fstep"><div class="fh">1 · Recording</div>
+          <div class="lbg"><div class="ncard"><div class="nh"><img src="../brand/logo/mark.svg" alt=""><span class="grow">ScribeWorks</span></div><div class="nt">Recording <span class="mono">34:12</span></div><div class="nacts"><span class="na"><svg class="i"><use href="#i-pause"/></svg>Pause</span><span class="na stop"><svg class="i"><use href="#i-stop"/></svg>Stop</span></div></div></div>
+          <span class="own a">SCR-556</span></div>
+        <div class="fstep"><div class="fh">2 · Paused</div>
+          <div class="lbg"><div class="ncard"><div class="nh"><img src="../brand/logo/mark.svg" alt=""><span class="grow">ScribeWorks</span></div><div class="nt">Paused <span class="mono">34:12</span></div><div class="nacts"><span class="na"><svg class="i"><use href="#i-mic"/></svg>Resume</span><span class="na stop"><svg class="i"><use href="#i-stop"/></svg>Stop</span></div></div></div>
+          <span class="own a">SCR-556</span></div>
+        <div class="fstep"><div class="fh">3 · Transcribing</div>
+          <div class="lbg"><div class="ncard"><div class="nh"><img src="../brand/logo/mark.svg" alt=""><span class="grow">ScribeWorks</span></div><div class="nt">Transcribing <span class="mono">42%</span></div><div class="nx">1 of 2 · then uploads</div><div class="bar"><i style="width:42%"></i></div></div></div>
+          <span class="own b">SCR-560</span></div>
+        <div class="fstep"><div class="fh">4 · Uploading</div>
+          <div class="lbg"><div class="ncard"><div class="nh"><img src="../brand/logo/mark.svg" alt=""><span class="grow">ScribeWorks</span></div><div class="nt">Uploading</div><div class="nx">2 recordings to scribe.example.com</div><div class="bar"><i style="width:70%"></i></div></div></div>
+          <span class="own b">SCR-560</span></div>
+        <div class="fstep"><div class="fh">5 · Synced</div>
+          <div class="lbg"><div class="ncard"><div class="nh"><img src="../brand/logo/mark.svg" alt=""><span class="grow">ScribeWorks · 10:46</span></div><div class="nt" style="color:var(--ok)"><svg class="i s"><use href="#i-check"/></svg>Synced</div><div class="nx">2 recordings. Goes away in a minute.</div></div></div>
+          <span class="own b">SCR-560</span></div>
+        <div class="fstep"><div class="fh">6 · At rest</div>
+          <div class="lbg"><div class="ghost">No card. Nothing is left to do, so nothing shows. If something is waiting, step W below stays instead.</div></div>
+          <span class="own c">SCR-561</span> <span class="sm" style="color:var(--ink-muted)">no widget on Android (Q8)</span></div>
+      </div>
+
+      <div class="rowlbl">iPhone <span class="sm" style="font-weight:500; color:var(--ink-muted)">Live Activity while recording; the system's progress card after Stop (iOS 26+)</span></div>
+      <div class="flow">
+        <div class="fstep"><div class="fh">1 · Recording</div>
+          <div class="lbg"><div class="la"><div class="lt2"><b><span class="pill p-rec">● Recording</span></b><span class="big">34:12</span></div><div class="btns"><span class="rb"><svg class="i"><use href="#i-pause"/></svg></span><span class="rb stop"><svg class="i"><use href="#i-stop"/></svg></span></div></div></div>
+          <span class="own a">SCR-556</span></div>
+        <div class="fstep"><div class="fh">2 · Paused</div>
+          <div class="lbg"><div class="la"><div class="lt2"><b><span class="pill p-wait">Paused</span></b><span class="big">34:12</span></div><div class="btns"><span class="rb"><svg class="i"><use href="#i-mic"/></svg></span><span class="rb stop"><svg class="i"><use href="#i-stop"/></svg></span></div></div></div>
+          <span class="own a">SCR-556</span></div>
+        <div class="fstep"><div class="fh">3 · Transcribing</div>
+          <div class="lbg"><div class="sysp"><img src="../brand/logo/mark.svg" alt=""><b>Transcribing</b><span class="x"><svg class="i"><use href="#i-x"/></svg></span><small>1 of 2</small><div class="bar"><i style="width:42%"></i></div></div></div>
+          <span class="own b">SCR-560</span> <span class="sm" style="color:var(--ink-muted)">drawn by iOS</span></div>
+        <div class="fstep"><div class="fh">4 · Uploading</div>
+          <div class="lbg"><div class="ghost">No card. iOS uploads in the background and shows nothing while it does.</div></div>
+          <span class="own b">SCR-560</span></div>
+        <div class="fstep"><div class="fh">5 · Synced</div>
+          <div class="lbg"><div class="ghost">No card. The widget's time changes to 10:46.</div></div>
+          <span class="own b">SCR-560</span></div>
+        <div class="fstep"><div class="fh">6 · At rest</div>
+          <div class="lbg" style="justify-items:center"><div class="iw rect" style="width:100%"><b><svg class="i s"><use href="#i-check"/></svg>All synced</b><small>ScribeWorks · 10:46</small></div></div>
+          <span class="own c">SCR-561</span> <span class="sm" style="color:var(--ink-muted)">lock-screen widget</span></div>
+      </div>
+
+      <div class="rowlbl">Side branches <span class="sm" style="font-weight:500; color:var(--ink-muted)">the card says why it stopped and when it carries on</span></div>
+      <div class="branches">
+        <div class="fstep"><div class="fh">W · Waiting for Wi-Fi <a class="qref" href="#questions">Q5</a></div>
+          <div class="lbg"><div class="ncard"><div class="nh"><img src="../brand/logo/mark.svg" alt=""><span class="grow">ScribeWorks</span></div><div class="nt">2 waiting for Wi-Fi</div><div class="nx">Transcribed. Uploads on Wi-Fi.</div><div class="nacts"><span class="na"><svg class="i"><use href="#i-upl"/></svg>Use mobile data</span></div></div></div>
+          <span class="sm" style="color:var(--ink-muted)">Android: silent and can be swiped away. iPhone: only the widget shows it.</span></div>
+        <div class="fstep"><div class="fh">H · Phone hot <a class="qref" href="#questions">Q6</a></div>
+          <div class="lbg"><div class="ncard"><div class="nh"><img src="../brand/logo/mark.svg" alt=""><span class="grow">ScribeWorks</span></div><div class="nt">Paused · phone hot</div><div class="nx">1 of 2 at 61%. Carries on when it cools down.</div></div></div>
+          <span class="sm" style="color:var(--ink-muted)">Both platforms. Picks up from the last finished chunk.</span></div>
+        <div class="fstep"><div class="fh">B · Battery low</div>
+          <div class="lbg"><div class="ncard"><div class="nh"><img src="../brand/logo/mark.svg" alt=""><span class="grow">ScribeWorks</span></div><div class="nt">Paused · battery 18%</div><div class="nx">Carries on above 20% or when charging.</div></div></div>
+          <span class="sm" style="color:var(--ink-muted)">The existing rule from SCR-2 D12.</span></div>
+        <div class="fstep"><div class="fh">O · iPhone before iOS 26 <a class="qref" href="#questions">Q2</a></div>
+          <div class="lbg"><div class="la"><div class="lt2"><b><svg class="i s"><use href="#i-check"/></svg>Saved · 34:12</b><small>Transcribes when you open ScribeWorks. Audio is uploading now.</small></div></div></div>
+          <span class="sm" style="color:var(--ink-muted)">iOS 17–25 can't run transcription after the lock. The Live Activity says so, then ends.</span></div>
+      </div>
+      <div class="legend"><span class="own a">SCR-556</span> see, pause and stop <span class="own b">SCR-560</span> transcribe and upload while locked <span class="own c">SCR-561</span> at-rest status</div>
+    </div>
+  </section>
+
+  <!-- ============ ANDROID ============ -->
+  <section id="android">
+    <div class="sec-hd">
+      <h2>Android lock screen</h2>
+      <p class="muted">A Galaxy S25 Ultra on One UI 9, with a secure lock. The notification is <code>VISIBILITY_PRIVATE</code> with a generic public version, so the lock screen gets the words drawn here and never a title. On Android 16 and later it is promoted to a Live Update, which adds the timer chip in the status bar and the Now Bar on Samsung. All buttons work without unlocking.</p>
+    </div>
+    <div class="phones">
+      <!-- A1 -->
+      <div class="ph-wrap">
+        <div class="phone"><div class="app lock" style="display:flex; flex-direction:column">
+          <div class="sbw"><span class="l"><span class="lchip"><svg class="i"><use href="#i-mic"/></svg>34:12</span></span><span>5G ▮ 71%</span></div>
+          <div class="aclock"><b>10:42</b><span>Sat 6 December</span></div>
+          <div class="ncards">
+            <div class="ncard"><div class="nh"><img src="../brand/logo/mark.svg" alt=""><span class="grow">ScribeWorks · now</span><svg class="i s"><use href="#i-mic"/></svg></div>
+              <div class="nt">Recording <span class="mono">34:12</span></div>
+              <div class="nx">Phone microphone</div>
+              <div class="nacts"><span class="na"><svg class="i"><use href="#i-pause"/></svg>Pause</span><span class="na"><svg class="i"><use href="#i-bookmark"/></svg>Bookmark</span><span class="na stop"><svg class="i"><use href="#i-stop"/></svg>Stop</span></div></div>
+          </div>
+          <div class="lspace"></div>
+          <div class="nowbar"><span class="dot"></span><span>Recording</span><span class="mono">34:12</span><span class="sq" aria-label="Stop"><i></i></span></div>
+          <div class="lfoot"><span><svg class="i"><use href="#i-flash"/></svg></span><span class="mid"><svg class="i"><use href="#i-lock"/></svg></span><span><svg class="i"><use href="#i-cam"/></svg></span></div>
+        </div></div>
+        <div class="cap"><h3>A1 · Recording, locked <span class="own a">SCR-556</span> <a class="qref" href="#questions">Q1</a></h3><p>The status-bar chip and the Now Bar tick by themselves (a chronometer), so nothing has to wake every second. Stop saves and queues the recording exactly like the in-app Stop. Bookmark adds a mark at the current time.</p></div>
+      </div>
+
+      <!-- A2 -->
+      <div class="ph-wrap">
+        <div class="phone"><div class="app lock" style="display:flex; flex-direction:column">
+          <div class="sbw"><span class="l"><span class="lchip inf"><svg class="i"><use href="#i-refresh"/></svg>42%</span></span><span>5G ▮ 70%</span></div>
+          <div class="aclock"><b>10:43</b><span>Sat 6 December</span></div>
+          <div class="ncards">
+            <div class="ncard"><div class="nh"><img src="../brand/logo/mark.svg" alt=""><span class="grow">ScribeWorks · now</span></div>
+              <div class="nt">Transcribing <span class="mono">42%</span></div>
+              <div class="nx">1 of 2 · then uploads to scribe.example.com</div>
+              <div class="bar"><i style="width:42%"></i></div></div>
+          </div>
+          <div class="lspace"></div>
+          <div class="nowbar" style="padding-right:12px"><svg class="i s" style="color:#8bb8e8"><use href="#i-refresh"/></svg><span>Transcribing</span><span class="pg"><i style="width:42%"></i></span></div>
+          <div class="lfoot"><span><svg class="i"><use href="#i-flash"/></svg></span><span class="mid"><svg class="i"><use href="#i-lock"/></svg></span><span><svg class="i"><use href="#i-cam"/></svg></span></div>
+        </div></div>
+        <div class="cap"><h3>A2 · After Stop: transcribing <span class="own b">SCR-560</span> <a class="qref" href="#questions">Q3</a><a class="qref" href="#questions">Q4</a></h3><p>The same card carries on. A foreground service (type <code>dataSync</code>) transcribes, then uploads. It has no buttons: stopping it would only delay the work. When it's done the card says "Synced" for a minute, then goes away without a sound.</p></div>
+      </div>
+
+      <!-- A3 -->
+      <div class="ph-wrap">
+        <div class="phone"><div class="app lock" style="display:flex; flex-direction:column">
+          <div class="sbw"><span class="l"></span><span>5G ▮ 66%</span></div>
+          <div class="aclock"><b>11:05</b><span>Sat 6 December</span></div>
+          <div class="ncards">
+            <div class="ncard"><div class="nh"><img src="../brand/logo/mark.svg" alt=""><span class="grow">ScribeWorks · 10:51</span><svg class="i s"><use href="#i-wifi"/></svg></div>
+              <div class="nt">2 waiting for Wi-Fi</div>
+              <div class="nx">Transcribed. Uploads when you're on Wi-Fi.</div>
+              <div class="nacts"><span class="na"><svg class="i"><use href="#i-upl"/></svg>Use mobile data</span></div></div>
+          </div>
+          <div class="lspace"></div>
+          <div class="lfoot"><span><svg class="i"><use href="#i-flash"/></svg></span><span class="mid"><svg class="i"><use href="#i-lock"/></svg></span><span><svg class="i"><use href="#i-cam"/></svg></span></div>
+        </div></div>
+        <div class="cap"><h3>A3 · Waiting, with a locked "Sync now" <span class="own b">SCR-560</span> <a class="qref" href="#questions">Q5</a><a class="qref" href="#questions">Q8</a></h3><p>Transcription is done. Upload waits because "Use mobile data" is off in Settings. This is a normal, silent notification that can be swiped away, not an ongoing one. The button sends these two now over mobile data, once, without changing the setting. For other kinds of wait the button reads "Try again".</p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ IPHONE ============ -->
+  <section id="iphone">
+    <div class="sec-hd">
+      <h2>iPhone lock screen</h2>
+      <p class="muted">An iPhone 17 Pro on iOS 27. While recording it shows a Live Activity on the Lock Screen and in the Dynamic Island, with buttons that run in the app's own process (<code>LiveActivityIntent</code>, iOS 17+). After Stop, iOS 26+ runs the transcription as a continued-processing task. iOS requires that task to show its own system progress card. Uploads then go through a background <code>URLSession</code>, which shows nothing.</p>
+    </div>
+    <div class="phones">
+      <!-- I1 -->
+      <div class="ph-wrap">
+        <div class="phone"><div class="app lock" style="display:flex; flex-direction:column">
+          <div class="island"><span class="dot"></span><span>34:12</span></div>
+          <div class="isb"><span>10:42</span><span>5G ▮</span></div>
+          <div class="iclock"><span>Saturday 6 December</span><b>10:42</b></div>
+          <div class="iwid"><div class="iw rect"><b><svg class="i s"><use href="#i-mic"/></svg>Recording</b><small>ScribeWorks · 1 to sync</small></div><div class="iw circ"><div><b>1</b>to sync</div></div></div>
+          <div class="lspace"></div>
+          <div class="la">
+            <div class="lh"><img src="../brand/logo/mark.svg" alt="">ScribeWorks</div>
+            <div class="lt2"><b><span class="pill p-rec">● Recording</span></b><span class="big">34:12</span></div>
+            <div class="btns"><span class="rb" aria-label="Pause"><svg class="i"><use href="#i-pause"/></svg></span><span class="rb" aria-label="Bookmark"><svg class="i"><use href="#i-bookmark"/></svg></span><span class="rb stop" aria-label="Stop"><svg class="i"><use href="#i-stop"/></svg></span></div>
+          </div>
+          <div class="ifoot"><span><svg class="i"><use href="#i-flash"/></svg></span><span><svg class="i"><use href="#i-cam"/></svg></span></div>
+          <div class="ihome"></div>
+        </div></div>
+        <div class="cap"><h3>I1 · Recording, locked <span class="own a">SCR-556</span></h3><p>The timer uses <code>Text(timerInterval:)</code>, so it ticks without updates. The Dynamic Island shows only the dot and the time. Stop saves and queues the recording, as in the app. The widgets above the clock are SCR-561's (I4).</p></div>
+      </div>
+
+      <!-- I2 -->
+      <div class="ph-wrap">
+        <div class="phone"><div class="app lock" style="display:flex; flex-direction:column">
+          <div class="island"><span class="ring"></span><span>42%</span></div>
+          <div class="isb"><span>10:43</span><span>5G ▮</span></div>
+          <div class="iclock"><span>Saturday 6 December</span><b>10:43</b></div>
+          <div class="iwid"><div class="iw rect"><b><svg class="i s"><use href="#i-refresh"/></svg>Transcribing</b><small>ScribeWorks · 2 to sync</small></div><div class="iw circ"><div><b>2</b>to sync</div></div></div>
+          <div class="lspace"></div>
+          <div class="sysp"><img src="../brand/logo/mark.svg" alt=""><b>Transcribing</b><span class="x" aria-label="Stop task"><svg class="i"><use href="#i-x"/></svg></span><small>ScribeWorks · 1 of 2 · then uploads</small><div class="bar"><i style="width:42%"></i></div></div>
+          <div class="sysby">Drawn by iOS. We set the words and the progress.</div>
+          <div class="ifoot"><span><svg class="i"><use href="#i-flash"/></svg></span><span><svg class="i"><use href="#i-cam"/></svg></span></div>
+          <div class="ihome"></div>
+        </div></div>
+        <div class="cap"><h3>I2 · After Stop on iOS 26+ <span class="own b">SCR-560</span> <a class="qref" href="#questions">Q9</a><a class="qref" href="#questions">Q3</a></h3><p>Stop pressed in the app or on the Live Activity starts a <code>BGContinuedProcessingTask</code>. Our Live Activity ends and the system card takes over, so there is only ever one card. The iPhone transcribes on the CPU, about 4–5× slower than in front. The × is the system's: it stops the task, and the work carries on next time the app opens.</p></div>
+      </div>
+
+      <!-- I3 -->
+      <div class="ph-wrap">
+        <div class="phone"><div class="app lock" style="display:flex; flex-direction:column">
+          <div class="island plain"></div>
+          <div class="isb"><span>10:43</span><span>5G ▮</span></div>
+          <div class="iclock"><span>Saturday 6 December</span><b>10:43</b></div>
+          <div class="iwid"><div class="iw rect"><b><svg class="i s"><use href="#i-lock"/></svg>1 to transcribe</b><small>ScribeWorks · open to finish</small></div><div class="iw circ"><div><b>1</b>to sync</div></div></div>
+          <div class="lspace"></div>
+          <div class="la">
+            <div class="lh"><img src="../brand/logo/mark.svg" alt="">ScribeWorks</div>
+            <div class="lt2"><b><svg class="i s" style="color:var(--ok)"><use href="#i-check"/></svg>Saved · <span class="mono">34:12</span></b><small>Transcribes when you open ScribeWorks. The audio is uploading now.</small></div>
+            <div></div>
+          </div>
+          <div class="ifoot"><span><svg class="i"><use href="#i-flash"/></svg></span><span><svg class="i"><use href="#i-cam"/></svg></span></div>
+          <div class="ihome"></div>
+        </div></div>
+        <div class="cap"><h3>I3 · After Stop on iOS 17–25 <span class="own b">SCR-560</span> <a class="qref" href="#questions">Q2</a></h3><p>Older iOS has no way to keep transcribing after the lock. The Live Activity says so in words, stays for 15 minutes, then ends. If "Upload audio" is on, the audio goes to the server in the background now, so it is safe there. The transcript follows when the app is next opened.</p></div>
+      </div>
+
+      <!-- I4 -->
+      <div class="ph-wrap">
+        <div class="phone"><div class="app lock" style="display:flex; flex-direction:column">
+          <div class="island plain"></div>
+          <div class="isb"><span>13:20</span><span>5G ▮</span></div>
+          <div class="iclock"><span>Saturday 6 December</span><b>13:20</b></div>
+          <div class="iwid"><div class="iw rect"><b><svg class="i s"><use href="#i-wifi"/></svg>Wi-Fi wait</b><small>2 to sync · synced 10:46</small></div><div class="iw circ"><div><b>2</b>to sync</div></div></div>
+          <div class="lspace"></div>
+          <div class="lnote" style="margin-bottom:12px">Other states of the same widgets:</div>
+          <div class="iwid" style="padding-bottom:6px"><div class="iw rect"><b><svg class="i s"><use href="#i-check"/></svg>All synced</b><small>ScribeWorks · 10:46</small></div><div class="iw circ"><div><b><svg class="i" style="width:20px;height:20px"><use href="#i-check"/></svg></b>synced</div></div></div>
+          <div class="iwid" style="padding-bottom:14px"><div class="iw rect"><b><svg class="i s"><use href="#i-lock"/></svg>ScribeWorks</b><small>Unlock once to see status</small></div><div class="iw circ"><div><b>–</b>locked</div></div></div>
+          <div class="ifoot"><span><svg class="i"><use href="#i-flash"/></svg></span><span><svg class="i"><use href="#i-cam"/></svg></span></div>
+          <div class="ihome"></div>
+        </div></div>
+        <div class="cap"><h3>I4 · Lock-screen widgets, at rest <span class="own c">SCR-561</span> <a class="qref" href="#questions">Q8</a></h3><p>A rectangular and a round widget, with counts and a time only. Tapping either opens the app after Face ID. There's no Sync now button here: iOS only lets the app start background work while it is in front. Before the first unlock after a restart they show placeholders (the extension's Data Protection).</p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ IN APP ============ -->
+  <section id="inapp">
+    <div class="sec-hd">
+      <h2>In the app</h2>
+      <p class="muted">Two screens change. The Recordings list (P2) and the recording page (P4) only get the new pills listed under States.</p>
+    </div>
+    <div class="phones">
+      <!-- P10 record -->
+      <div class="ph-wrap">
+        <div class="phone"><div class="app">
+          <div class="sb"><span>10:08</span><b></b><span>5G ▮</span></div>
+          <div class="ab back"><span class="ico"><svg class="i"><use href="#i-back"/></svg></span><h1>New recording</h1></div>
+          <div style="padding:0 16px; flex:none"><div class="banner wt"><svg class="i s"><use href="#i-bell"/></svg><b>Notifications are off</b><span class="act"><span class="btn btn-g btn-sm" style="color:var(--wait); border-color:var(--wait)">Turn on</span></span><span>The lock screen can't show this recording or its Stop button.</span></div></div>
+          <div class="recbody tight">
+            <div class="recstate"><i></i>Recording</div>
+            <div class="timer">00:41</div>
+            <svg class="wave" viewBox="0 0 280 90" width="100%" aria-hidden="true">
+              <g fill="var(--signal)"><rect x="2" y="38" width="4" height="14" rx="2"/><rect x="10" y="30" width="4" height="30" rx="2"/><rect x="18" y="22" width="4" height="46" rx="2"/><rect x="26" y="34" width="4" height="22" rx="2"/><rect x="34" y="16" width="4" height="58" rx="2"/><rect x="42" y="28" width="4" height="34" rx="2"/><rect x="50" y="36" width="4" height="18" rx="2"/><rect x="58" y="24" width="4" height="42" rx="2"/><rect x="66" y="12" width="4" height="66" rx="2"/><rect x="74" y="26" width="4" height="38" rx="2"/><rect x="82" y="38" width="4" height="14" rx="2"/><rect x="90" y="32" width="4" height="26" rx="2"/></g>
+              <g fill="var(--edge-strong)"><rect x="98" y="42" width="4" height="6" rx="2"/><rect x="106" y="42" width="4" height="6" rx="2"/><rect x="114" y="42" width="4" height="6" rx="2"/><rect x="122" y="42" width="4" height="6" rx="2"/><rect x="130" y="42" width="4" height="6" rx="2"/><rect x="138" y="42" width="4" height="6" rx="2"/><rect x="146" y="42" width="4" height="6" rx="2"/><rect x="154" y="42" width="4" height="6" rx="2"/><rect x="162" y="42" width="4" height="6" rx="2"/><rect x="170" y="42" width="4" height="6" rx="2"/><rect x="178" y="42" width="4" height="6" rx="2"/><rect x="186" y="42" width="4" height="6" rx="2"/><rect x="194" y="42" width="4" height="6" rx="2"/><rect x="202" y="42" width="4" height="6" rx="2"/><rect x="210" y="42" width="4" height="6" rx="2"/><rect x="218" y="42" width="4" height="6" rx="2"/><rect x="226" y="42" width="4" height="6" rx="2"/><rect x="234" y="42" width="4" height="6" rx="2"/><rect x="242" y="42" width="4" height="6" rx="2"/><rect x="250" y="42" width="4" height="6" rx="2"/><rect x="258" y="42" width="4" height="6" rx="2"/><rect x="266" y="42" width="4" height="6" rx="2"/><rect x="274" y="42" width="4" height="6" rx="2"/></g>
+            </svg>
+            <div style="align-self:end; display:grid; gap:8px; justify-items:center">
+              <span class="chip" style="font-weight:500"><svg class="i s"><use href="#i-mic"/></svg>Phone microphone</span>
+              <p class="note">Lock the phone if you like. After Stop it<br>transcribes and uploads by itself.</p>
+            </div>
+            <div class="recctl">
+              <div><span class="side"><svg class="i"><use href="#i-pause"/></svg></span><small>Pause</small></div>
+              <div><span class="stop" aria-label="Stop"><span></span></span><small>Stop</small></div>
+              <div><span class="side"><svg class="i"><use href="#i-bookmark"/></svg></span><small>Bookmark</small></div>
+            </div>
+          </div>
+        </div></div>
+        <div class="cap"><h3>P10 · Record, with notifications off <span class="own a">SCR-556</span> <a class="qref" href="#questions">Q7</a></h3><p>P3 from SCR-2 with three changes. The note under the source chip now says what happens after the lock. Title gives way to Bookmark, to match the lock-screen card (the title is still in the ⋯ menu). The banner shows only on Android when notifications are off. Recording still works then, but the lock screen shows nothing. On iPhone the same banner appears when Live Activities are off for ScribeWorks.</p></div>
+      </div>
+
+      <!-- P11 settings -->
+      <div class="ph-wrap">
+        <div class="phone"><div class="app">
+          <div class="sb"><span>11:12</span><b></b><span>5G ▮</span></div>
+          <div class="ab"><h1>Settings</h1></div>
+          <div class="body">
+            <div class="grp">Upload</div>
+            <div class="set">
+              <div class="noic"><span class="k">Upload audio</span><span class="r"><span class="tog on"></span></span><span class="v">Off keeps audio on this phone</span></div>
+              <div class="noic"><span class="k">Use mobile data</span><span class="r"><span class="tog"></span></span><span class="v">Otherwise waits for Wi-Fi</span></div>
+            </div>
+            <div class="grp">While the phone is locked</div>
+            <div class="set">
+              <div class="noic"><span class="k">Transcribe and upload</span><span class="r"><span class="tog on"></span></span><span class="v">Starts at Stop, even with the screen off. Pauses below 20% battery or when the phone is hot.</span></div>
+              <div class="noic"><span class="k">Only while charging</span><span class="r"><span class="tog"></span></span><span class="v">Otherwise it runs on battery too</span></div>
+              <div class="noic"><span class="k">Lock-screen card</span><span class="r"><span class="pill p-ok"><svg class="i s"><use href="#i-check"/></svg>On</span></span><span class="v">Notifications are on. Shows "Recording" and the time, never titles.</span></div>
+            </div>
+            <p class="note">On iPhone the last row reads "Live Activities". Transcribing while locked needs iOS 26 or later. Older iPhones upload the audio and transcribe when you open the app.</p>
+            <div class="grp">Transcription</div>
+            <div class="set">
+              <div class="noic"><span class="k">Model</span><span class="r">Whisper small<svg class="i s"><use href="#i-chev"/></svg></span><span class="v">On this phone · 466 MB</span></div>
+            </div>
+          </div>
+          <div class="tb"><span><svg class="i"><use href="#i-list"/></svg>Recordings</span><span><svg class="i"><use href="#i-plug"/></svg>Sources</span><span class="on"><svg class="i"><use href="#i-gear"/></svg>Settings</span></div>
+        </div></div>
+        <div class="cap"><h3>P11 · Settings: while the phone is locked <span class="own b">SCR-560</span> <a class="qref" href="#questions">Q7</a><a class="qref" href="#questions">Q6</a></h3><p>P6 from SCR-2 with a new group under Upload. Transcribing while locked is on by default, and "Only while charging" is off. The card row is read-only: it says whether the system lets us show anything, and opens the system setting when it's off.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ STATES ============ -->
+  <section id="states">
+    <div class="sec-hd">
+      <h2>States</h2>
+      <p class="muted">New pills for the Recordings list and the recording page, and what the lock screen does when things go wrong. Every state is written in words, never colour alone. Nothing here ever loses a recording: the worst case is that the work waits until the app is open.</p>
+    </div>
+    <div class="app stage">
+      <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:14px; font-size:13px">
+        <span>New pills:</span>
+        <span class="pill p-wait"><svg class="i s"><use href="#i-thermo"/></svg>Paused · phone hot</span>
+        <span class="pill p-wait">Paused · battery</span>
+        <span class="pill p-wait"><svg class="i s"><use href="#i-lock"/></svg>Transcribes when opened</span>
+        <span class="pill p-wait">Waiting for Wi-Fi</span>
+        <span class="pill p-ok"><svg class="i s"><use href="#i-check"/></svg>Synced</span>
+        <span style="color:var(--ink-muted)">(the last three exist today)</span>
+      </div>
+      <div class="states big">
+        <div class="st"><b style="color:var(--ink)">S9 · First unlock after a restart</b>
+          <span>Nothing runs, and recording can't start (SCR-557 D7). Files and the session key stay locked until the first unlock. Widgets show placeholders (I4). Work queued before the restart carries on after that unlock, without opening the app.</span></div>
+        <div class="st"><b style="color:var(--ink)">S10 · Android background time used up</b>
+          <div class="mini"><div class="ln"><span>ScribeWorks · Paused</span><span class="pill p-wait">Carries on later</span></div></div>
+          <span>Android gives a <code>dataSync</code> service 6 hours in 24. When that runs out, the card says "Paused · carries on later". WorkManager tries again when it can, and opening the app always runs it.</span></div>
+        <div class="st"><b style="color:var(--ink)">S11 · iOS stopped the task</b>
+          <div class="mini"><div class="ln"><span>Recording row</span><span class="pill p-wait">Transcribes when opened</span></div></div>
+          <span>The system or the × ended the continued-processing task. Finished chunks are kept, so the next run starts from there, not from zero. Uploads already handed to iOS keep going.</span></div>
+        <div class="st"><b style="color:var(--ink)">S12 · Phone hot</b>
+          <div class="mini"><div class="ln"><span>ScribeWorks</span><span class="pill p-wait"><svg class="i s"><use href="#i-thermo"/></svg>Paused · phone hot</span></div></div>
+          <span>Android's thermal status reaches Severe, or iOS reports Serious. Transcription pauses after the current chunk and resumes when the phone cools. Uploads carry on.</span></div>
+        <div class="st"><b style="color:var(--ink)">S13 · Battery below 20%</b>
+          <span>The SCR-2 D12 rule, now also while locked. The card says "Paused · battery 18%", and work carries on when charging or above 20%.</span></div>
+        <div class="st" style="border-color:var(--danger)"><b style="color:var(--danger)">S14 · Signed out on the server</b>
+          <div class="mini"><div class="ln"><span>ScribeWorks</span><span class="pill p-bad"><svg class="i s"><use href="#i-alert"/></svg>Sign in to upload</span></div></div>
+          <span>The server refuses the session, for example after an admin removes the person. Transcripts are kept on the phone. The card asks you to open the app, and opening it asks for an unlock.</span></div>
+        <div class="st"><b style="color:var(--ink)">S15 · Server unreachable</b>
+          <span>The upload is retried with back-off, by WorkManager on Android and by the background session on iOS. The card says "Waiting for scribe.example.com" with "Try again" (Android only).</span></div>
+        <div class="st"><b style="color:var(--ink)">S16 · Notifications or Live Activities off</b>
+          <span>Recording, transcribing and uploading all still work. The lock screen shows nothing, and on Android the system's own mic indicator is all you see. P10's banner and P11's row say so.</span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ QUESTIONS ============ -->
+  <section id="questions">
+    <div class="sec-hd">
+      <h2>Open questions</h2>
+      <p class="muted"><b>Decided 6 Dec 2026:</b> Joel picked the recommended answer for Q1–Q9. They are recorded as SCR-560 D1–D9, and Q1, Q7 and Q9 also as SCR-556 D1–D3. SCR-561 is folded into SCR-560.</p>
+    </div>
+    <div class="qs">
+
+      <form class="q card" id="q-split" data-lavish-question="Q1 combine">
+        <h3>Q1 · Combine SCR-556, SCR-560 and SCR-561?</h3>
+        <p class="ctxl">They draw one card, but the build splits at Stop. SCR-556 needs a recorder service and Live Activity, and can ship alone. SCR-560 needs the keychain change, background uploads and native hosts for transcription.</p>
+        <label class="opt"><input type="radio" name="a" value="One design; 556 then 560 (absorbs 561); widget Record button → SCR-558" checked><span>One design (this page). Keep two Features in order: SCR-556, then SCR-560. Fold SCR-561 into SCR-560 and close it. Its Record button moves to SCR-558.<span class="rec">Recommended</span></span><small>The card can ship first and be useful on its own. SCR-561 on its own is just the iPhone widget, which belongs with the sync work it reports on.</small></label>
+        <label class="opt"><input type="radio" name="a" value="Merge all three into one Feature with stories"><span>Merge all three into one Feature, with a story each</span><small>One item to track. It's a big Feature, and nothing ships until all of it is planned.</small></label>
+        <label class="opt"><input type="radio" name="a" value="Keep all three as they are"><span>Keep all three as they are</span><small>SCR-561 then builds a widget that mostly repeats SCR-560's card.</small></label>
+        <textarea name="notes" placeholder="Notes (optional)"></textarea>
+        <button type="submit">Queue answer</button><span class="queued" hidden>Queued ✓</span>
+      </form>
+
+      <form class="q card" id="q-first" data-lavish-question="Q2 first cut">
+        <h3>Q2 · What does the first cut of locked sync do?</h3>
+        <p class="ctxl">SCR-560's open "Next": native transcription hosts, or upload only while locked?</p>
+        <label class="opt"><input type="radio" name="a" value="Android + iOS 26+: transcribe and upload; iOS 17–25: upload audio, transcribe on open" checked><span>Transcribe and upload on Android and on iOS 26+. On iOS 17–25, upload the audio and transcribe on open (I3).<span class="rec">Recommended</span></span><small>Meets "the transcript is on the server by the time you're at your desk" for most phones. The older-iPhone path costs almost nothing extra.</small></label>
+        <label class="opt"><input type="radio" name="a" value="Upload only while locked on both; transcribe on open"><span>Upload only while locked, on both platforms; transcribe on open</span><small>No native transcription hosts. The audio is safe sooner, but the transcript still waits for you to open the app.</small></label>
+        <label class="opt"><input type="radio" name="a" value="Android first, iPhone later"><span>Android first (S25 Ultra), iPhone in a later Feature</span><small>Smaller, and Android is the phone to hand. The iPhone stays foreground-only for now.</small></label>
+        <textarea name="notes" placeholder="Notes (optional)"></textarea>
+        <button type="submit">Queue answer</button><span class="queued" hidden>Queued ✓</span>
+      </form>
+
+      <form class="q card" id="q-text" data-lavish-question="Q3 card text">
+        <h3>Q3 · What does the card say after Stop?</h3>
+        <label class="opt"><input type="radio" name="a" value="Stage + counts + percent only" checked><span>The stage, counts and a percentage: "Transcribing 42% · 1 of 2"<span class="rec">Recommended</span></span><small>The same rule as SCR-557 D3 while recording: nothing about what was said or who was there.</small></label>
+        <label class="opt"><input type="radio" name="a" value="Also the recording's length"><span>Also the recording's length: "Transcribing a 34:12 recording"</span><small>Helps tell two recordings apart. It is still no title.</small></label>
+        <label class="opt"><input type="radio" name="a" value="Title once unlocked (setPublicVersion)"><span>The title once the phone is unlocked (Android's public and private versions)</span><small>Android only. iOS draws the same text locked and unlocked.</small></label>
+        <textarea name="notes" placeholder="Notes (optional)"></textarea>
+        <button type="submit">Queue answer</button><span class="queued" hidden>Queued ✓</span>
+      </form>
+
+      <form class="q card" id="q-done" data-lavish-question="Q4 when synced">
+        <h3>Q4 · When everything is synced?</h3>
+        <label class="opt"><input type="radio" name="a" value="'Synced' for 1 minute, then gone; no sound" checked><span>"Synced" for a minute, then the card goes away, with no sound or buzz<span class="rec">Recommended</span></span><small>You see it worked if you look, and nothing goes off in a meeting. On iPhone the widget's time is the only sign (I4).</small></label>
+        <label class="opt"><input type="radio" name="a" value="Gone at once"><span>The card goes away as soon as the upload finishes</span><small>Quietest. You can't tell "done" from "never ran".</small></label>
+        <label class="opt"><input type="radio" name="a" value="A silent 'Synced' notification that stays until swiped"><span>A silent "2 synced" notification that stays until you swipe it away</span><small>Proof waits for you after the meeting. Another notification to clear.</small></label>
+        <textarea name="notes" placeholder="Notes (optional)"></textarea>
+        <button type="submit">Queue answer</button><span class="queued" hidden>Queued ✓</span>
+      </form>
+
+      <form class="q card" id="q-sync" data-lavish-question="Q5 locked sync now">
+        <h3>Q5 · A locked "Sync now"?</h3>
+        <label class="opt"><input type="radio" name="a" value="Android: button on the waiting card ('Use mobile data' once / 'Try again'); iPhone: none, open the app" checked><span>Android: a button on the waiting card ("Use mobile data" once, or "Try again"). iPhone: none; the widget opens the app.<span class="rec">Recommended</span></span><small>As in A3 and I4. iOS only lets the app start background work from the front, so an iPhone button would just open the app anyway.</small></label>
+        <label class="opt"><input type="radio" name="a" value="Android 'Try again' only; mobile data stays a setting"><span>Android "Try again" only; mobile data stays a setting you change in the app</span><small>No one-off overrides on a locked phone. Waiting for Wi-Fi then means waiting.</small></label>
+        <label class="opt"><input type="radio" name="a" value="Also an iPhone Control 'Sync now' (spike first)"><span>Also an iPhone "Sync now" Control, after a spike to see if it can start the task</span><small>It may not work locked, the same doubt as the locked-start spike in SCR-558.</small></label>
+        <textarea name="notes" placeholder="Notes (optional)"></textarea>
+        <button type="submit">Queue answer</button><span class="queued" hidden>Queued ✓</span>
+      </form>
+
+      <form class="q card" id="q-heat" data-lavish-question="Q6 heat and battery">
+        <h3>Q6 · Heat, battery and the model while locked?</h3>
+        <label class="opt"><input type="radio" name="a" value="Same model; pause when hot; 20% battery rule; resume by chunk" checked><span>The same model as in front. Pause when the phone is hot, keep the 20% battery rule, and resume from the last chunk.<span class="rec">Recommended</span></span><small>One transcript quality whatever the phone was doing. Slower while locked, but nobody is watching.</small></label>
+        <label class="opt"><input type="radio" name="a" value="Smaller model while locked"><span>A smaller, faster model while locked</span><small>Finishes sooner and runs cooler. The transcript is worse, and redoing it on open wastes the work.</small></label>
+        <label class="opt"><input type="radio" name="a" value="Only while charging"><span>Only transcribe while locked when charging; upload any time</span><small>No battery worry at all. Most meetings aren't near a charger, so most would wait.</small></label>
+        <textarea name="notes" placeholder="Notes (optional)"></textarea>
+        <button type="submit">Queue answer</button><span class="queued" hidden>Queued ✓</span>
+      </form>
+
+      <form class="q card" id="q-setting" data-lavish-question="Q7 settings">
+        <h3>Q7 · Settings and the notification permission?</h3>
+        <label class="opt"><input type="radio" name="a" value="On by default + 'Only while charging' off; ask for notifications at first Record; banner if off" checked><span>"Transcribe and upload while locked" on by default, with "Only while charging" off. Ask for notifications the first time someone records, and show the banner if they're off.<span class="rec">Recommended</span></span><small>As in P10 and P11. The permission is asked when its use is obvious.</small></label>
+        <label class="opt"><input type="radio" name="a" value="No setting; always on"><span>No setting: always on</span><small>One less switch. You can't keep the phone cool on a long day.</small></label>
+        <label class="opt"><input type="radio" name="a" value="Ask for notifications at first launch"><span>Ask for notifications at first launch</span><small>Fewer surprises later, but more people say no to a prompt with no context.</small></label>
+        <textarea name="notes" placeholder="Notes (optional)"></textarea>
+        <button type="submit">Queue answer</button><span class="queued" hidden>Queued ✓</span>
+      </form>
+
+      <form class="q card" id="q-widget" data-lavish-question="Q8 at-rest status">
+        <h3>Q8 · At-rest status (SCR-561's widget)?</h3>
+        <label class="opt"><input type="radio" name="a" value="iPhone lock-screen widgets only; Android uses the waiting card" checked><span>iPhone lock-screen widgets only (I4). On Android the silent waiting card does the job.<span class="rec">Recommended</span></span><small>The iPhone shows nothing while uploading or waiting, so it needs the widget. Android already has the card. Android lock-screen widgets only came with 16 QPR2, and Samsung's lock screen takes Samsung widgets only.</small></label>
+        <label class="opt"><input type="radio" name="a" value="Widgets on both"><span>Widgets on both platforms (plus a home-screen widget on Android)</span><small>The same on every phone. More to build for little new information.</small></label>
+        <label class="opt"><input type="radio" name="a" value="No widget for now"><span>No widget for now</span><small>The card covers the moments that matter. iPhone users can't see a Wi-Fi wait without opening the app.</small></label>
+        <textarea name="notes" placeholder="Notes (optional)"></textarea>
+        <button type="submit">Queue answer</button><span class="queued" hidden>Queued ✓</span>
+      </form>
+
+      <form class="q card" id="q-handover" data-lavish-question="Q9 iOS handover">
+        <h3>Q9 · iPhone: what happens to our Live Activity at Stop?</h3>
+        <label class="opt"><input type="radio" name="a" value="Ends at Stop; system card takes over" checked><span>It ends at Stop, and the system's progress card takes over<span class="rec">Recommended</span></span><small>As in I2. There's only ever one card, and iOS requires its own card for this kind of background work anyway.</small></label>
+        <label class="opt"><input type="radio" name="a" value="Stays, updated by the task, alongside the system card"><span>It stays, updated by the task, next to the system's card</span><small>Our own styling and wording, but two cards for one job.</small></label>
+        <label class="opt"><input type="radio" name="a" value="Stays as 'Saved' for a few minutes, then ends"><span>It shows "Saved" for a few minutes, then ends, next to the system card</span><small>A clear "your recording is safe" moment. Briefly two cards.</small></label>
+        <textarea name="notes" placeholder="Notes (optional)"></textarea>
+        <button type="submit">Queue answer</button><span class="queued" hidden>Queued ✓</span>
+      </form>
+
+      <form class="q card" id="q-else" data-lavish-question="Q10 other">
+        <h3>Q10 · Anything else?</h3>
+        <p class="ctxl">For example: a state that's missing, wording on the card, or something that belongs in another Feature.</p>
+        <textarea name="notes" placeholder="Anything else" style="min-height:90px"></textarea>
+        <button type="submit">Queue answer</button><span class="queued" hidden>Queued ✓</span>
+      </form>
+    </div>
+
+    <div class="sendall" style="margin-top:16px">
+      <button type="button" id="queueAll">Queue all answers</button>
+      <button type="button" class="alt" id="copyAll">Copy all answers as text</button>
+      <span data-lavish-copy-all-status role="status" aria-live="polite" class="sm muted"></span>
+    </div>
+  </section>
+</main>
+
+<script>
+for (const r of document.querySelectorAll('input[name=theme]')) {
+  r.addEventListener('change', () => document.body.classList.toggle('dark', r.value === 'dark' && r.checked));
+}
+if (location.hash === '#dark') { document.body.classList.add('dark'); document.querySelector('input[name=theme][value=dark]').checked = true; }
+
+function answerOf(form) {
+  const fd = new FormData(form);
+  return { choice: fd.get('a'), notes: (fd.get('notes') || '').trim() };
+}
+function queueForm(form) {
+  const key = form.getAttribute('data-lavish-question');
+  const title = form.querySelector('h3').textContent;
+  const { choice, notes } = answerOf(form);
+  if (!choice && !notes) return false;
+  const text = `${title} → ${choice || '(no pick)'}${notes ? ' | notes: ' + notes : ''}`;
+  if (window.lavish?.queuePrompt) {
+    window.lavish.queuePrompt(`SCR-560 lock-screen mockups. ${text}`, { tag: 'choice', text, element: form, queueKey: key, data: { question: key, answer: choice || null, notes } });
+  }
+  const q = form.querySelector('.queued'); if (q) q.hidden = false;
+  return true;
+}
+for (const f of document.querySelectorAll('form.q')) {
+  f.addEventListener('submit', e => { e.preventDefault(); queueForm(f); });
+  f.addEventListener('change', () => { const q = f.querySelector('.queued'); if (q) q.hidden = true; });
+}
+document.getElementById('queueAll').addEventListener('click', () => {
+  document.querySelectorAll('form.q').forEach(queueForm);
+});
+document.getElementById('copyAll').addEventListener('click', async (e) => {
+  const out = [...document.querySelectorAll('form.q')].map(f => {
+    const { choice, notes } = answerOf(f);
+    return `${f.querySelector('h3').textContent}\n  ${choice || '(no pick)'}${notes ? '\n  notes: ' + notes : ''}`;
+  }).join('\n');
+  const status = e.target.parentElement.querySelector('[data-lavish-copy-all-status]');
+  try { await navigator.clipboard.writeText(out); status.textContent = 'Copied. Paste it into the chat.'; }
+  catch { status.textContent = 'Copy failed; select the text manually.'; }
+});
+</script>
+</body>
+</html>
