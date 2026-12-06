@@ -9,7 +9,13 @@ describe('authOptionsTypes', () => {
   afterEach(() => restore());
 
   it('matches golden', async () => {
-    const sample: AuthOptions = { google: true, signupMode: 'approval', allowedDomains: [] };
+    const sample: AuthOptions = {
+      google: true,
+      signupMode: 'approval',
+      allowedDomains: [],
+      mode: 'google',
+      proxy: null,
+    };
     expectMatchesGolden('identity/auth-options.json', sample);
 
     restore = stubContract({ 'GET /api/auth/options': 'identity/auth-options.json' });
@@ -17,6 +23,26 @@ describe('authOptionsTypes', () => {
       google: true,
       signupMode: 'approval',
       allowedDomains: ['acme.example'],
+      mode: 'google',
+      proxy: null,
     });
+  });
+
+  it('matches golden (proxy)', async () => {
+    const sample: AuthOptions = {
+      google: false,
+      signupMode: 'approval',
+      allowedDomains: [],
+      mode: 'proxy',
+      proxy: {
+        name: 'Acme sign-in',
+        signOutUrl: 'https://login.acme.example/logout',
+        refused: null,
+      },
+    };
+    expectMatchesGolden('identity/auth-options-proxy.json', sample);
+
+    restore = stubContract({ 'GET /api/auth/options': 'identity/auth-options-proxy.json' });
+    expect(await getAuthOptions()).toEqual(sample);
   });
 });

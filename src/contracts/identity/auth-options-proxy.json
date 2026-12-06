@@ -1,0 +1,11 @@
+{
+  "google": false,
+  "signupMode": "approval",
+  "allowedDomains": [],
+  "mode": "proxy",
+  "proxy": {
+    "name": "Acme sign-in",
+    "signOutUrl": "https://login.acme.example/logout",
+    "refused": null
+  }
+}

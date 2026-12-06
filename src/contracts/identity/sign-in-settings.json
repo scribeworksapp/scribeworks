@@ -1,0 +1,27 @@
+{
+  "mode": "proxy_token",
+  "modes": [
+    { "id": "google", "label": "Google", "detail": "Off. No client id set.", "inUse": false },
+    { "id": "proxy_token", "label": "Proxy · token", "detail": "A signed token, checked on every request.", "inUse": true },
+    { "id": "proxy_header", "label": "Proxy · header", "detail": "A plain email header from a trusted address.", "inUse": false }
+  ],
+  "google": null,
+  "proxy": {
+    "name": "Acme sign-in",
+    "rows": [
+      { "label": "Name shown to people", "value": "Acme sign-in", "setting": "SCRIBEWORKS_AUTH_PROXY_NAME" },
+      { "label": "Token header", "value": "X-Forwarded-Access-Token", "setting": "SCRIBEWORKS_AUTH_PROXY_TOKEN_HEADER" },
+      { "label": "Issuer", "value": "https://login.acme.example", "setting": "SCRIBEWORKS_AUTH_PROXY_TOKEN_ISSUER" },
+      { "label": "Audience", "value": "scribeworks-prod", "setting": "SCRIBEWORKS_AUTH_PROXY_TOKEN_AUDIENCE" },
+      { "label": "Email / name claims", "value": "email · name", "setting": "SCRIBEWORKS_AUTH_PROXY_EMAIL_CLAIM" },
+      { "label": "Trusted proxies", "value": "10.0.4.0/24, 127.0.0.1", "setting": "SCRIBEWORKS_TRUSTED_PROXIES" },
+      { "label": "Sign-out page", "value": "https://login.acme.example/logout", "setting": "SCRIBEWORKS_AUTH_PROXY_SIGN_OUT_URL" }
+    ],
+    "newPeople": "Approved on first visit"
+  },
+  "firstAdmin": { "email": "joel@acme.example", "label": "joel@acme.example (done)" },
+  "passThrough": [
+    { "path": "/api/app/", "why": "The phone: uploads, reads, live updates and the sign-in code exchange, each with the phone's own key" },
+    { "path": "/mcp", "why": "AI agents, with their own OAuth tokens" }
+  ]
+}

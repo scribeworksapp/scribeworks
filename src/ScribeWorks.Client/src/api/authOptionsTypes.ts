@@ -1,4 +1,22 @@
-// C1: GET /api/auth/options (anonymous).
+// C7: GET /api/auth/options (anonymous). Also served at /api/app/auth/options.
 export type SignupMode = 'approval' | 'invite_only';
 
-export type AuthOptions = { google: boolean; signupMode: SignupMode; allowedDomains: string[] };
+export type AuthMode = 'google' | 'proxy' | 'off';
+
+// Why proxy sign-in refused this request: no identity reached ScribeWorks, or the person's account is disabled.
+export type ProxyRefusal = 'no_identity' | 'account_disabled';
+
+export type ProxyOptions = {
+  name: string;
+  signOutUrl: string | null;
+  refused: ProxyRefusal | null;
+};
+
+export type AuthOptions = {
+  google: boolean;
+  signupMode: SignupMode;
+  allowedDomains: string[];
+  mode: AuthMode;
+  // Null unless mode is 'proxy'.
+  proxy: ProxyOptions | null;
+};
