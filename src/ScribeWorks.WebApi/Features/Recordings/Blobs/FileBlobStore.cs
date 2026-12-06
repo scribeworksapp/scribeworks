@@ -1,9 +1,7 @@
-using Agoda.IoC.Core;
 using ScribeWorks.WebApi.Features.Recordings.Blobs;
 
 namespace ScribeWorks.WebApi.Features.Recordings;
 
-[RegisterSingleton(For = typeof(IBlobStore))]
 public sealed class FileBlobStore(IConfiguration configuration) : IBlobStore
 {
     public const string BLOB_PATH_SETTING = "SCRIBEWORKS_BLOB_PATH";
