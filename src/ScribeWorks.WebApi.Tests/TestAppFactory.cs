@@ -7,7 +7,9 @@ using Microsoft.Extensions.Time.Testing;
 using ScribeWorks.WebApi.Features.Cleanup.Engine;
 using ScribeWorks.WebApi.Infrastructure.Identity;
 using ScribeWorks.WebApi.Tests.Auth;
+using ScribeWorks.WebApi.Data;
 using ScribeWorks.WebApi.Tests.Probes;
+using ScribeWorks.WebApi.Tests.Support;
 
 namespace ScribeWorks.WebApi.Tests;
 
@@ -40,6 +42,10 @@ public static class TestAppFactory
                     ["SCRIBEWORKS_DB_PATH"] = dbPath,
                     ["SCRIBEWORKS_ADMIN_EMAIL"] = adminEmail,
                 });
+                foreach (var (key, value) in TestPostgresDatabases.SettingsFor(dbPath, extraConfig))
+                {
+                    config.AddInMemoryCollection(new Dictionary<string, string?> { [key] = value });
+                }
                 if (extraConfig != null)
                 {
                     config.AddInMemoryCollection(extraConfig);

@@ -1,13 +1,14 @@
 using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
 using Microsoft.AspNetCore.DataProtection.KeyManagement;
 using Microsoft.AspNetCore.DataProtection.Repositories;
 using Microsoft.Extensions.Options;
+using ScribeWorks.WebApi.Data;
 
 namespace ScribeWorks.WebApi.Infrastructure.Identity;
 
-// The keys that seal the session cookie are kept in a folder next to the SQLite file (on the same volume), so a restart or
-// a second host on that volume still opens every cookie. Without this the container's keys die with it and everyone is
-// signed out on each deploy.
+// Session-cookie keys live beside the SQLite file on disk, or in the Postgres database when SCRIBEWORKS_DB_CONNECTION is set,
+// so a container restart or a second host on the shared database still opens every cookie.
 public static class DataProtectionSetup
 {
     public const string DB_PATH_SETTING = "SCRIBEWORKS_DB_PATH";
@@ -20,12 +21,20 @@ public static class DataProtectionSetup
 
     public static IServiceCollection AddScribeWorksDataProtection(this IServiceCollection services)
     {
-        services.AddDataProtection().SetApplicationName(APPLICATION_NAME);
-        // Resolved when the key ring is first used, not at build time, so a test host's config override is honoured.
-        services.AddOptions<KeyManagementOptions>().Configure<IConfiguration, ILoggerFactory>((options, configuration, loggers) =>
+        services.AddDataProtection()
+            .SetApplicationName(APPLICATION_NAME);
+        services.AddOptions<KeyManagementOptions>().Configure<IConfiguration, IServiceProvider, ILoggerFactory>((options, configuration, provider, loggers) =>
         {
-            var folder = Directory.CreateDirectory(KeysFolderOf(configuration[DB_PATH_SETTING] ?? DEFAULT_DB_PATH));
-            options.XmlRepository = new FileSystemXmlRepository(folder, loggers);
+            if (DatabaseProviders.UsesPostgres(configuration))
+            {
+                options.XmlRepository = new EntityFrameworkCoreXmlRepository<PostgresAppDbContext>(provider, loggers);
+            }
+            else
+            {
+                var dbPath = configuration[DB_PATH_SETTING] ?? DEFAULT_DB_PATH;
+                var folder = Directory.CreateDirectory(KeysFolderOf(dbPath));
+                options.XmlRepository = new FileSystemXmlRepository(folder, loggers);
+            }
         });
         return services;
     }

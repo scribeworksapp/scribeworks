@@ -1,0 +1,139 @@
+using System.Collections.Concurrent;
+using System.Security.Cryptography;
+using System.Text;
+using Npgsql;
+using ScribeWorks.WebApi.Data;
+
+namespace ScribeWorks.WebApi.Tests.Support;
+
+public static class TestPostgresDatabases
+{
+    public const string TestDbSetting = "SCRIBEWORKS_TEST_DB";
+
+    private const string NamePrefix = "sw_test_";
+
+    private static readonly ConcurrentDictionary<string, string> ConnectionsByPath = new();
+
+    private static readonly ConcurrentDictionary<string, byte> Owned = new();
+
+    public static bool IsEnabled => Environment.GetEnvironmentVariable(TestDbSetting) == "postgres";
+
+    public static IReadOnlyCollection<string> OwnedNames => [.. Owned.Keys];
+
+    public static IReadOnlyDictionary<string, string?> SettingsFor(string dbPath, IReadOnlyDictionary<string, string?>? extraConfig)
+    {
+        if (!IsEnabled)
+        {
+            return new Dictionary<string, string?>();
+        }
+
+        if (extraConfig != null
+            && extraConfig.TryGetValue(DatabaseProviders.ConnectionSetting, out var explicitConnection)
+            && !string.IsNullOrWhiteSpace(explicitConnection))
+        {
+            return new Dictionary<string, string?>();
+        }
+
+        var connectionString = ConnectionsByPath.GetOrAdd(dbPath, CreateSharedForPath);
+        return new Dictionary<string, string?> { [DatabaseProviders.ConnectionSetting] = connectionString };
+    }
+
+    public static string DatabaseNameFor(string dbPath)
+    {
+        var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(dbPath))).ToLowerInvariant();
+        var maxHashLength = 63 - NamePrefix.Length;
+        return NamePrefix + hash[..Math.Min(hash.Length, maxHashLength)];
+    }
+
+    public static string CreateEmpty(ISet<string>? ownership = null)
+    {
+        var name = $"{NamePrefix}{Guid.NewGuid():N}";
+        CreateDatabase(name);
+        if (ownership == null)
+        {
+            RecordOwned(name);
+        }
+        else
+        {
+            ownership.Add(name);
+        }
+
+        return ConnectionStringFor(name);
+    }
+
+    public static void RecordOwned(string databaseName) => Owned.TryAdd(databaseName, 0);
+
+    public static void DropOwnedDatabases(IEnumerable<string> databaseNames)
+    {
+        foreach (var name in databaseNames)
+        {
+            if (!name.StartsWith(NamePrefix, StringComparison.Ordinal))
+            {
+                throw new InvalidOperationException($"Refusing to drop database {name}: name must start with {NamePrefix}.");
+            }
+
+            DropDatabase(name);
+        }
+    }
+
+    public static void DropAllOwnedThisRun() => DropOwnedDatabases(Owned.Keys.ToArray());
+
+    public static bool DatabaseExists(string databaseName)
+    {
+        using var admin = OpenAdmin();
+        return Scalar(admin, "SELECT count(*)::bigint FROM pg_database WHERE datname = @name", databaseName) != 0;
+    }
+
+    private static string CreateSharedForPath(string dbPath)
+    {
+        var name = DatabaseNameFor(dbPath);
+        if (!DatabaseExists(name))
+        {
+            CreateDatabase(name);
+            RecordOwned(name);
+        }
+
+        return ConnectionStringFor(name);
+    }
+
+    private static void CreateDatabase(string name)
+    {
+        using var admin = OpenAdmin();
+        Execute(admin, $"CREATE DATABASE \"{name}\"");
+    }
+
+    private static void DropDatabase(string name)
+    {
+        var connectionString = ConnectionStringFor(name);
+        using (var own = new NpgsqlConnection(connectionString))
+        {
+            NpgsqlConnection.ClearPool(own);
+        }
+
+        using var admin = OpenAdmin();
+        Execute(admin, $"DROP DATABASE IF EXISTS \"{name}\" WITH (FORCE)");
+    }
+
+    private static string ConnectionStringFor(string database)
+        => new NpgsqlConnectionStringBuilder(TestPostgresServer.AdminConnectionString) { Database = database, Pooling = true, MaxPoolSize = 10 }.ConnectionString;
+
+    private static NpgsqlConnection OpenAdmin()
+    {
+        var connection = new NpgsqlConnection(TestPostgresServer.AdminConnectionString);
+        connection.Open();
+        return connection;
+    }
+
+    private static void Execute(NpgsqlConnection connection, string sql)
+    {
+        using var command = new NpgsqlCommand(sql, connection) { CommandTimeout = 300 };
+        command.ExecuteNonQuery();
+    }
+
+    private static long Scalar(NpgsqlConnection connection, string sql, string name)
+    {
+        using var command = new NpgsqlCommand(sql, connection);
+        command.Parameters.AddWithValue("name", name);
+        return (long)command.ExecuteScalar()!;
+    }
+}
