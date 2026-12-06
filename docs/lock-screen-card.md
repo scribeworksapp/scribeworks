@@ -85,7 +85,7 @@ Run the Android part on the S25 Ultra and the iOS part on a TestFlight build on 
 3. Tap Pause on the card. Expected: "Paused" with the time frozen. Wait 10 seconds and check it stayed put.
 4. Tap Resume. Expected: the time ticks on from the frozen value.
 5. Tap Bookmark twice. Expected: the count on the card goes up each time, and the phone stays locked. If a button asks you to unlock first, say so.
-6. Tap Stop on the locked card. Expected on iOS 26 and later: the Live Activity ends at once and the system's progress card takes over (checked in `docs/locked-sync.md`). Expected on iOS 17 to 25: the Live Activity stays and shows "Saved · syncs when you open ScribeWorks" for 15 minutes (SCR-556 D8).
+6. Tap Stop on the locked card. Expected on iOS 26 and later: the Live Activity ends at once and the system's progress card takes over (checked in `docs/locked-sync.md`). If the system refuses the card, the Live Activity stays with `Saved · syncs when you open ScribeWorks` for 15 minutes, as on iOS 17 to 25. Expected on iOS 17 to 25: the Live Activity stays and shows "Saved · syncs when you open ScribeWorks" for 15 minutes (SCR-556 D8).
 7. Unlock and open ScribeWorks. Expected: the recording is in the list once, with the real length (not 0:00).
 8. Record again and tap Stop in the app. Expected: the same result as step 7.
 9. Turn Live Activities off for ScribeWorks in Settings, then open the Record screen. Expected: a banner with Turn on. Start recording anyway. Expected: recording works. Turn Live Activities back on.

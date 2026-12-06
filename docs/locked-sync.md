@@ -10,20 +10,29 @@ One card on the lock screen follows a recording from Record to Synced. The words
 
 ### Android
 
-- The same notification carries on after Stop. It reads `Transcribing 42% · 1 of 2`, then `Uploading`, then `Synced`. `Synced` stays for about a minute and goes away with no sound or vibration.
-- The work runs in a foreground service of type `dataSync`. Android gives that type a budget of about 6 hours in 24. When it runs out, the card reads `Paused · carries on later` with no button, and a later window or opening the app resumes the work. You can't force this in a test, since the budget is 6 hours of service time. If you see that card, it is this, and not a fault. One gap: if the budget is already used up when a Stop hands over (or the card's button starts the service), Android refuses `startForeground`. The old card is cancelled or left as it was and JS gets no event, so the "Paused · carries on later" card appears only at the next window or when the app opens. A bare `closed` event with no `open` is ignored by the host, so there is no event to carry it.
-- When the work has to wait, the service stops and the card becomes a silent one you can swipe away. Waiting for Wi-Fi reads `1 waiting for Wi-Fi` with a **Use mobile data** button. Tapping it sends the recordings waiting at that moment, once. The setting stays as it was, and the choice isn't stored. Other waits show **Try again**.
+- The same notification carries on after Stop. At the hand-over it reads `Saving…` until the app's JavaScript sends its first words. Then the title reads `Transcribing 42%` with `1 of 2 · then uploads to <your server>` under it and a progress bar, then `Uploading` with `1 of 2 · to <your server>`, then `Synced` with `Goes away in a minute.`. `Synced` stays for about a minute and goes away with no sound or vibration. The words come from the app (`src/lockedSync/presenter.ts`). The native side shows them as given and draws the bar.
+- The card is public (SCR-572 D1). Its words and buttons show even when the phone hides lock-screen content. It never holds a title, a name or transcript text.
+- The work runs in a foreground service of type `dataSync`. Android gives that type a budget of about 6 hours in 24. When it runs out, the card reads `Paused` with `Carries on later` under it and no button. A window about an hour later, or opening the app, resumes the work. You can't force this in a test, since the budget is 6 hours of service time. If you see that card, it is this, and not a fault. One case does not show it (D21, see Known gaps).
+- When the work has to wait, the service stops and the card becomes a silent one you can swipe away. The waits and their words:
+    - `1 waiting for Wi-Fi` with `Transcribed. Uploads when you're on Wi-Fi.` and a **Use mobile data** button. Tapping it sends the recordings waiting at that moment, once. The setting stays as it was, and the choice isn't stored.
+    - `Couldn't reach <your server>` with `Will try again.` and a **Try again** button.
+    - `Waiting for approval` with `Carries on once the server approves it.`, no button, and a window about an hour later.
+    - `Sign in to upload` with `Opens ScribeWorks to sign in.`, no button and no window.
 - A WorkManager worker watches for what the wait needs (Wi-Fi, any network, charging, or a delay). When it holds, the worker starts the app's JavaScript with no screen, even if you swiped the app away, and runs the pipeline for up to about 9 minutes. Opening the app also resumes the work.
-- A phone below 20% battery that isn't charging shows `Paused · battery NN%` and carries on when plugged in. A hot phone (Android thermal status Severe) pauses and resumes from the last finished chunk.
+- While a worker window runs there is no foreground service behind the card. The card still updates, but it can be swiped away, and the next update puts it back, silently. Tapping a button during a worker window doesn't remove the card. It stays, or reads `Saving…` until the next update.
+- **A window that ends with work left (SCR-784).** When a window closes at its limit (the 9 minute worker) or expires, and the presenter still says there is work, the app schedules the next window 60 seconds later (`LIMIT_RESCHEDULE_MS` in `src/lockedSync/host.ts`). This is Android only. It doesn't happen after `done`, `budget` or `stopped` closes. It doesn't happen either when the presenter already asked for a window of its own (Wi-Fi, charging, a delay). So a 30 minute transcription carries on across windows with about a minute's gap each time, without you opening the app. The card says `Transcribing` again when the next window starts.
+- A phone below 20% battery that isn't charging shows `Paused · battery NN%` with `Carries on above 20% or when charging.`, and a charging window starts when you plug in. A hot phone (Android thermal status Severe) pauses and resumes from the last finished chunk. The card then reads `Paused · phone hot` with `1 of 2 at 42%. Carries on when it cools down.` and keeps its bar.
 
 ### iPhone, iOS 26 and later
 
-- Stop ends our Live Activity, and the system's progress card takes over. It shows `Transcribing` with a percentage, then `Uploading`. Only one card is ever on screen.
-- The work runs as a `BGContinuedProcessingTask`. The app asks for it at Stop, and when the app leaves the front with transcription or upload left. The system can refuse, and then nothing shows and the recording syncs when you open the app.
+- Stop ends our Live Activity, and the system's progress card takes over. It shows `Saving…` at the hand-over, then `Transcribing` with `ScribeWorks · 1 of 2 · then uploads` and a progress bar, then `Uploading` with `ScribeWorks · 1 of 2`. Only one card is ever on screen. The title has no percent on iPhone. The system draws the bar.
+- The work runs as a `BGContinuedProcessingTask`. The app asks for it at Stop, and when the app leaves the front with transcription or upload left. The system can refuse, and then the Live Activity keeps `Saved · syncs when you open ScribeWorks` for 15 minutes and the recording syncs when you open the app. If the app asks for it when you leave the front, a refusal shows nothing.
+- The app also asks when the app only goes inactive: Control Center, Notification Center, a call or the app switcher. The system card can then appear with the app still on screen. This is accepted (D16).
+- The system card's bar never goes back down, so after the first recording's transcription it can sit full through the upload.
 - Uploads are ordinary requests inside that task. The task's progress covers both transcribing and uploading.
-- The × on the system card stops the work. The rest syncs when you open the app.
+- The × on the system card stops the work. The rest syncs when you open the app. iOS gives no way to tell × from the system ending the task, so the app treats both the same (`expired`).
 - A hot phone (thermal state Serious) pauses and resumes from the last finished chunk. The 20% battery rule applies here too.
-- Two lock-screen widgets (rectangular and round) show `N to sync` and the time of the last sync. Before the first unlock after a restart they show placeholders. Tapping a widget opens the app.
+- Two lock-screen widgets show counts and a time, never a title. The rectangular one reads `ScribeWorks`, `N to sync` and `synced HH:MM`, or `All synced · HH:MM`. The round one shows the number, or a check mark. When the app has no file to read, which is before the first unlock after a restart, they say `Unlock once to see status` (round: a dash and `locked`). They never show an old number. Tapping a widget opens the app.
 
 ### iPhone, iOS 17 to 25
 
@@ -31,10 +40,18 @@ Nothing runs while the phone is locked. The recording transcribes and uploads th
 
 ## Limits
 
-- **Android:** about 6 hours of foreground-service time in 24, and worker windows under 10 minutes each. A window ends the pipeline, and the next one resumes from the last finished transcription segment. An upload that was cut off starts again from its beginning.
+- **Android:** about 6 hours of foreground-service time in 24, and worker windows under 10 minutes each. A window ends the pipeline, and the next one resumes from the last finished transcription segment (60 seconds later when work is left, see above). An upload that was cut off starts again from its beginning.
 - **iPhone:** iOS 26 and later only. The system decides whether to run the task and may end it.
 - **Speed:** the model runs on the CPU, the same one as in front, so a long recording takes a while. Locked, the phone may run it slower.
 - **After a restart:** nothing runs before the first unlock. The phone's data is not readable until then, on both platforms.
+
+## Known gaps
+
+These are built this way for now. Don't report them as faults.
+
+- **D21 / SCR-777, Android:** if the 6 hour budget is already used up when a Stop hands over (or the card's button starts the service), Android refuses `startForeground`. The card is cleared and the recording is saved as pending. It syncs at the next worker window or when you open the app. The `Paused` / `Carries on later` card does not show in this one case, because the native side has no way to tell the app.
+- **SCR-785, iPhone:** the Stop hand-over asks for the system task even when Settings › Transcribe and upload is off or nothing is left to do. With the setting off, an iOS 26 Stop ends the Live Activity at once and shows a `Saving…` system card, which ends when you open the app. You never see `Saved`.
+- **SCR-705:** an upload in flight is not cancelled when its window closes. The request is abandoned and may still finish. This is safe to repeat. The server ignores a second create with the same recording id, and the audio file is written once per recording. Two creates at the very same moment can return an error to the phone, and the retry then succeeds.
 
 ## Settings
 
@@ -48,9 +65,9 @@ ScribeWorks asks for notification permission the first time you record. When it'
 
 ## What the lock screen never shows
 
-No card, notification, widget or system card shows a recording's title, a person's name or any transcript text. Only the stage, counts, a percentage and times appear. Android's notification is public, so its buttons stay when you hide lock-screen content.
+No card, notification, widget or system card shows a recording's title, a person's name or any transcript text. Only the stage, counts, a percentage and times appear. Android's notification is public, so its words and buttons stay when you hide lock-screen content.
 
-## Setup for Joel: the App Group
+## Setup for Joel: the App Group (SCR-730)
 
 The iPhone widgets and the app share data through an App Group, `group.app.scribeworks.mobile`. Do this once before the first iOS build with this Feature:
 
@@ -63,30 +80,38 @@ The iPhone widgets and the app share data through an App Group, `group.app.scrib
 
 ## Device-check script
 
-Run the Android part on the S25 Ultra and the iPhone parts on a TestFlight build. Turn on a secure lock (PIN or biometrics) first. Each step says what you should see. Write down any step that differs, with the phone model and OS version.
+Run the Android part on the S25 Ultra and the iPhone parts on a TestFlight build. Turn on a secure lock (PIN or biometrics) first. Each step says what you should see. Write down any step that differs, with the phone model and OS version. Each step names a ShipLean key in brackets. Report on that item, or on SCR-560 if you can't tell which.
 
 ### Android (S25 Ultra)
 
-1. Record for 2 minutes, lock the phone, then tap Stop on the lock-screen card. Expected: the same card shows `Transcribing NN%`, then `Uploading`, then `Synced` for about a minute, then goes away with no sound.
-2. Turn Wi-Fi off, and leave "Use mobile data" off in the app. Record, stop and lock. Expected: the card may show `Transcribing` first, then reads `1 waiting for Wi-Fi` with a **Use mobile data** button. Tap it while locked. Expected: the recording uploads, and the setting stays off.
-3. Make a recording wait for a reason other than Wi-Fi, such as the server being off. Expected: the card shows **Try again**. Turn the server on and tap it while locked. Expected: the recording uploads.
-4. Record, stop, and swipe the app away from Recents while a recording waits for Wi-Fi. Turn Wi-Fi on while the phone is locked. Expected: it uploads within a few minutes. This is a worker window starting from cold.
-5. Turn off Settings › While the phone is locked › Transcribe and upload, then record and stop. Expected: nothing runs until you open the app, and no card stays behind.
-6. With the battery below 20% and not charging, record and stop. Expected: the card says `Paused · battery NN%`. Plug in. Expected: it carries on while locked.
+1. [SCR-762] Record for 2 minutes, lock the phone, then tap Stop on the lock-screen card. Expected: the same card shows `Saving…`, then `Transcribing NN%` with `1 of 2 · then uploads to <your server>`, then `Uploading`, then `Synced` for about a minute, then goes away with no sound. Hide lock-screen content in the system settings and repeat. Expected: the card still shows its words and buttons.
+2. [SCR-762] Turn Wi-Fi off, and leave "Use mobile data" off in the app. Record, stop and lock. Expected: the card may show `Transcribing` first, then reads `1 waiting for Wi-Fi` with a **Use mobile data** button. Tap it while locked. Expected: the recording uploads, and the setting stays off.
+3. [SCR-762] Make a recording wait for a reason other than Wi-Fi, such as the server being off. Expected: the card reads `Couldn't reach <your server>` with **Try again**. Turn the server on and tap it while locked. Expected: the recording uploads.
+4. [SCR-766] Record, stop, and swipe the app away from Recents while a recording waits for Wi-Fi. Turn Wi-Fi on while the phone is locked. Expected: it uploads within a few minutes. This is a worker window starting from cold. Look at the lock screen while it runs. Expected: the card updates (`Uploading`), and you can swipe it away. [SCR-779] If you tap a button during the window, the card must not vanish. It stays, or reads `Saving…` until the next update.
+5. [SCR-703] Turn the server off, record, stop and lock. Wait for `Couldn't reach <your server>`, then swipe the app away. Turn the server on, and don't touch the phone. Expected: within a few minutes the failed upload is tried again and the recording uploads, with no tap and the app never opened. This shows the app counts as "in the background" when it starts with no screen. If it only uploads after you tap **Try again** or open the app, say so.
+6. [SCR-560] Turn off Settings › While the phone is locked › Transcribe and upload, then record and stop. Expected: nothing runs until you open the app, and no card stays behind.
+7. [SCR-560] With the battery below 20% and not charging, record and stop. Expected: the card says `Paused · battery NN%`. Plug in. Expected: it carries on while locked.
+8. [SCR-784] Same as step 7, but record for 30 minutes first, and keep the phone locked after you plug it in. Expected: transcription starts in a worker window. After about 9 minutes that window ends, and a new one starts about a minute later with no tap and the app closed. The card says `Transcribing` again with a higher percentage, and the recording uploads in the end. If it stops after the first window and waits until you open the app, the 60 second reschedule failed. Say so.
+9. [SCR-762] The 6 hour budget card (`Paused`, `Carries on later`, no button) can't be forced. If you ever see it, note the time and say what you were doing. Don't try to reach it. A Stop that is refused because the budget is used up shows no such card (D21), only a cleared card.
 
 ### iPhone, iOS 26 and later (TestFlight)
 
-1. Record for 2 minutes, tap Stop in the app, and lock the phone at once. Expected: the system card shows `Transcribing` with a percentage, then `Uploading`, then ends. The recording is on the server.
-2. Record and tap Stop on the Live Activity while locked. Expected: the same as step 1. If it doesn't, say what you saw. This is unconfirmed.
-3. Record, stop and lock the phone as in step 1, and while the system card shows, tap its ×. Expected: the work stops, and it finishes when you open the app.
-4. Add both lock-screen widgets. Expected: they show `N to sync`, then the time of the last sync. Restart the phone. Expected: they show placeholders until the first unlock.
-5. Record for about 30 minutes, stop, and lock the phone straight away. Expected: transcription, then upload, finish while the phone is locked. The upload starts after 10 or more minutes locked, so this shows the signed-in session can be read while locked.
+1. [SCR-772, SCR-731] **Registration check, do this first.** Record for 2 minutes, tap Stop in the app, and lock the phone at once. Expected: the system progress card appears. If it doesn't, and the Live Activity says `Saved · syncs when you open ScribeWorks`, the system refused the task. That is safe: the recording is saved and syncs when you open the app. Say what you saw and stop here. The cause is probably how the task is registered under a wildcard name, and the other iPhone steps depend on it. Open the app and check the recording syncs.
+2. [SCR-786] `Continued_StopInAppThenLock`. Record for 2 minutes, tap Stop in the app, and lock the phone at once. Expected: the system card shows `Transcribing` with a bar, then `Uploading`, then ends. The recording is on the server.
+3. [SCR-786] `Continued_StopFromLiveActivityLocked`. Record and tap Stop on the Live Activity while locked. Expected: the same as step 2. If it doesn't, say what you saw. This is unconfirmed: Apple may not let a locked button start the task. If it is refused, `Saved` stays and the recording syncs when you open the app.
+4. [SCR-786] `Continued_RefusedResolvesFalse`. Stop a recording, and while its system card is showing, record and stop a second one. Expected: still one card, no crash, and both recordings sync, the second one in this task or when you open the app.
+5. [SCR-786] `Continued_XStopsAndResumesOnOpen`. Record, stop and lock the phone as in step 2, and while the system card shows, tap its ×. Expected: the work stops, and it finishes when you open the app.
+6. [SCR-786] `Continued_ExpiredEmits`. You can't force this. If the system ends the card by itself, say when and what was left. Expected: the card goes, and the rest syncs when you open the app.
+7. [SCR-786] With a recording waiting and the app in front, pull down Control Center, or take a call. Expected: the system card may appear with the app still on screen. This is known (D16). Say what you see.
+8. [SCR-576] Add both lock-screen widgets (`Widgets_CountAndTime`). Expected: they show `N to sync`, then the time of the last sync, and `All synced` when nothing is left. Tap one (`Widgets_TapOpensApp`). Expected: the app opens. Restart the phone and look before you unlock (`Widgets_PlaceholderBeforeFirstUnlock`). Expected: `Unlock once to see status`, never an old number.
+9. [SCR-786] Record for about 30 minutes, stop, and lock the phone straight away. Expected: transcription, then upload, finish while the phone is locked. Look at the card from time to time and confirm it showed `Transcribing` for 10 minutes or more while the phone stayed locked. A fast iPhone can finish 30 minutes of audio in under 10 minutes. Then the upload would start before the 10 minute mark, and the check wouldn't show that the signed-in session can be read after the phone has been locked for a long time. If that happens, use a longer recording. The bar may sit full during the upload. That is known.
+10. [SCR-785] Turn off Settings › While the phone is locked › Transcribe and upload, then record and tap Stop in the app. Expected today: a `Saving…` system card appears and ends when you open the app. This is the known gap SCR-785. Report it only if something else happens.
 
 ### iPhone, iOS 17 to 25
 
-1. Record, tap Stop, then lock the phone. Expected: nothing syncs while it's locked, and the Live Activity says `Saved · syncs when you open ScribeWorks`.
-2. Open ScribeWorks. Expected: the recording transcribes and uploads.
+1. [SCR-560] Record, tap Stop, then lock the phone. Expected: nothing syncs while it's locked, and the Live Activity says `Saved · syncs when you open ScribeWorks`.
+2. [SCR-560] Open ScribeWorks. Expected: the recording transcribes and uploads.
 
 ## When something fails
 
-Send the step number, the platform and OS version, and a screenshot of the lock screen to the Feature, SCR-560 in ShipLean.
+Send the step number, the ShipLean key in its brackets, the platform and OS version, and a screenshot of the lock screen to that item, or to the Feature, SCR-560 in ShipLean.
