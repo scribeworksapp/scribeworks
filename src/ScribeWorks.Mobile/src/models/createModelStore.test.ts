@@ -114,6 +114,31 @@ describe('modelStore', () => {
     expect(s.state('m1').status).toBe('ready');
   });
 
+  it('cancel stops a running download, returns to missing and keeps the partial file', async () => {
+    const { calls, disk, store } = setup();
+    const s = store();
+    const running = s.ensure('m1', () => undefined, new AbortController().signal);
+    // Cancel as soon as the download starts, before its first file is fetched.
+    const off = s.subscribe(() => {
+      if (s.state('m1').status === 'downloading') s.cancel('m1');
+    });
+    await expect(running).rejects.toThrow();
+    off();
+    expect(s.state('m1').status).toBe('missing');
+    expect(disk.get('/models/m1/a.onnx.part')).toBe('AAAA');
+
+    await s.ensure('m1', () => undefined, new AbortController().signal);
+    expect(calls.map((c) => c.resume)).toContain(true);
+    expect(s.state('m1').status).toBe('ready');
+  });
+
+  it('cancel with nothing downloading does nothing', async () => {
+    const { store } = setup();
+    const s = store();
+    s.cancel('m1');
+    expect(s.state('m1').status).toBe('missing');
+  });
+
   it('selection and language persist', async () => {
     const { store } = setup();
     const s = store();

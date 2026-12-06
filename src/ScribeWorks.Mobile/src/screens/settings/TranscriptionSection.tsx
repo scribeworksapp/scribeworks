@@ -89,6 +89,17 @@ export function TranscriptionSection() {
         </View>
       ) : null}
 
+      {selectedState.status === 'downloading' ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Cancel download"
+          style={[styles.cancel, { borderColor: colors.edgeStrong }]}
+          onPress={() => models.cancel(selected.id)}
+        >
+          <Text style={{ color: colors.inkMuted, fontFamily: fonts.semibold }}>Cancel</Text>
+        </Pressable>
+      ) : null}
+
       {selectedState.status === 'missing' || selectedState.status === 'failed' ? (
         <Pressable
           accessibilityRole="button"
@@ -184,5 +195,13 @@ const styles = StyleSheet.create({
   value: { fontFamily: fonts.regular, fontSize: 16 },
   track: { height: 6, marginHorizontal: 16, borderRadius: 3, overflow: 'hidden' },
   fill: { height: 6 },
+  cancel: {
+    alignSelf: 'flex-start',
+    margin: 16,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderWidth: 1,
+    borderRadius: 10,
+  },
   button: { margin: 16, padding: 12, borderRadius: 10, alignItems: 'center' },
 });

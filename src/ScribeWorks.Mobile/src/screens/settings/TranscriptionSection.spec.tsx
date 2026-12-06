@@ -23,6 +23,21 @@ describe('transcription settings', () => {
     expect(screen.getByRole('progressbar')).toBeOnTheScreen();
   });
 
+  it('cancels a download in progress', async () => {
+    const cancel = jest.fn();
+    await renderSection({
+      ...storeWith({ status: 'downloading', progress: 0.42 }),
+      cancel,
+    });
+    await fireEvent.press(screen.getByRole('button', { name: 'Cancel download' }));
+    expect(cancel).toHaveBeenCalledWith('whisper-small');
+  });
+
+  it('shows no Cancel unless a download is running', async () => {
+    await renderSection(storeWith({ status: 'missing', progress: 0 }));
+    expect(screen.queryByRole('button', { name: 'Cancel download' })).not.toBeOnTheScreen();
+  });
+
   it('shows the ready state and the battery rule', async () => {
     await renderSection(storeWith({ status: 'ready', progress: 1 }));
     expect(screen.getByText(/On this phone · 375 MB · multilingual/)).toBeOnTheScreen();

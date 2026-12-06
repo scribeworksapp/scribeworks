@@ -32,5 +32,7 @@ export interface ModelStore {
     onProgress: (fraction: number) => void,
     signal: AbortSignal,
   ): Promise<ModelFiles>;
+  // Stops the download of `id`, whoever started it. The partial files stay so the next ensure() resumes them.
+  cancel(id: string): void;
   subscribe(listener: () => void): () => void;
 }
