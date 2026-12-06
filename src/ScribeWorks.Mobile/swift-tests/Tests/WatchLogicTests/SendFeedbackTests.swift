@@ -115,6 +115,18 @@ final class SendFeedbackTests: XCTestCase {
     XCTAssertNil(s.stopRecordingId)
   }
 
+  // Round 3: a stop confirmed for A after B is current is sent, but not tracked, so B going idle shows no Saved.
+  func testStopConfirmedForOldRecordingIsNotTrackedAndShowsNoSaved() {
+    var s = run([.phoneState(watch("recording", id: "a"), nowMs: 6000), .stopConfirmOpened(recordingId: "a"),
+                 .phoneState(watch("recording", id: "b"), nowMs: 6100)])
+    let (next, effect) = SendFeedback.reduce(s, .stopConfirmed)
+    s = next
+    XCTAssertEqual(effect, .sendStop(recordingId: "a"))
+    s = run([tap(1, "stop", "a"), .phoneState(idle, nowMs: 7000)], from: s)
+    XCTAssertTrue(s.pending.isEmpty)
+    XCTAssertNil(s.notice)
+  }
+
   func testConfirmWithoutOpenSendsNothing() {
     XCTAssertNil(SendFeedback.reduce(FeedbackState(), .stopConfirmed).1)
   }

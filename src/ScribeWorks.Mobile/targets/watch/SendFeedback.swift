@@ -29,6 +29,8 @@ struct FeedbackState: Equatable {
   var noticeSeq = 0
   /// The C1 timer base of the latest state, fixed when that state arrived (a redraw never recomputes it).
   var timerStartMs: Int64?
+  /// The recording id of the latest phone state (empty when idle); nil before any state arrives.
+  var currentRecordingId: String?
 }
 
 enum FeedbackEvent: Equatable {
@@ -51,6 +53,8 @@ enum SendFeedback {
     var next = state
     switch event {
     case .tap(let id, let command, let recordingId, let bookmarkCount):
+      // The command is still sent with its own id, but only tracked while it targets the current recording.
+      if let current = state.currentRecordingId, current != recordingId { return (next, nil) }
       switch command {
       case "bookmark":
         next.pending[id] = PendingSend(kind: .bookmark, recordingId: recordingId, bookmarkCount: bookmarkCount)
@@ -72,6 +76,7 @@ enum SendFeedback {
       return (next, nil)
 
     case .phoneState(let watch, let nowMs):
+      next.currentRecordingId = watch.recordingId
       next.timerStartMs = timerStartMs(elapsedMs: watch.elapsedMs, sentAtMs: watch.sentAtMs, nowMs: nowMs)
       var found: Notice?
       for (id, entry) in state.pending.sorted(by: { $0.key < $1.key }) {
