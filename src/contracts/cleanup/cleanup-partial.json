@@ -1,0 +1,112 @@
+{
+  "state": "partial",
+  "mode": "light",
+  "defaultMode": "light",
+  "openIn": "clean",
+  "pillLabel": "Cleaned 4 of 5 parts",
+  "progress": null,
+  "banner": {
+    "kind": "partFailed",
+    "title": "Cleaned 4 of 5 parts",
+    "text": "31:10–38:45 failed and shows raw.",
+    "action": {
+      "kind": "retryPart",
+      "label": "Retry part",
+      "partIndex": 4
+    }
+  },
+  "card": {
+    "modeLabel": "Light",
+    "cleanedLabel": "25 Nov 11:52",
+    "modelLabel": "qwen2.5:14b",
+    "changesLabel": "1,204 words removed · 63 rewrites",
+    "vocabularyLabel": "58 fixes, 5 words: Halyard, MinIO, Postgres, Priya, S3",
+    "keptRawLabel": "none"
+  },
+  "failedParts": [
+    {
+      "partIndex": 4,
+      "fromLabel": "31:10",
+      "toLabel": "38:45"
+    }
+  ],
+  "modes": [
+    {
+      "id": "verbatim",
+      "label": "Verbatim",
+      "description": "Every word kept. Fixes punctuation, casing and vocabulary words.",
+      "isDefault": false
+    },
+    {
+      "id": "light",
+      "label": "Light",
+      "description": "Also removes fillers (um, uh, you know), repeats and false starts. Adds paragraphs.",
+      "isDefault": true
+    },
+    {
+      "id": "polished",
+      "label": "Polished",
+      "description": "Also smooths broken sentences and grammar. Never adds facts or changes what was said.",
+      "isDefault": false
+    }
+  ],
+  "segments": [
+    {
+      "index": 0,
+      "startMs": 12000,
+      "timeLabel": "00:12",
+      "text": "We deploy it with kubectl on the Halyard cluster.",
+      "paragraphStart": true,
+      "keptRaw": false,
+      "fixes": [
+        {
+          "start": 18,
+          "end": 25,
+          "heardAs": "cube control",
+          "writeAs": "kubectl",
+          "listLabel": "Your vocabulary"
+        },
+        {
+          "start": 33,
+          "end": 40,
+          "heardAs": "halyard",
+          "writeAs": "Halyard",
+          "listLabel": "Server vocabulary"
+        }
+      ]
+    },
+    {
+      "index": 1,
+      "startMs": 19500,
+      "timeLabel": "00:19",
+      "text": "Priya moved the backups to MinIO.",
+      "paragraphStart": false,
+      "keptRaw": false,
+      "fixes": [
+        {
+          "start": 0,
+          "end": 5,
+          "heardAs": "pre ya",
+          "writeAs": "Priya",
+          "listLabel": "Your vocabulary"
+        },
+        {
+          "start": 27,
+          "end": 32,
+          "heardAs": "mini o",
+          "writeAs": "MinIO",
+          "listLabel": "Your vocabulary"
+        }
+      ]
+    },
+    {
+      "index": 2,
+      "startMs": 27000,
+      "timeLabel": "00:27",
+      "text": "Then we looked at the numbers again.",
+      "paragraphStart": true,
+      "keptRaw": true,
+      "fixes": []
+    }
+  ]
+}

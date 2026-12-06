@@ -1,0 +1,160 @@
+{
+  "segments": [
+    {
+      "index": 0,
+      "timeLabel": "00:12",
+      "tokens": [
+        {
+          "text": "We",
+          "kind": "same",
+          "heardAs": null
+        },
+        {
+          "text": "um",
+          "kind": "removed",
+          "heardAs": null
+        },
+        {
+          "text": "deploy",
+          "kind": "same",
+          "heardAs": null
+        },
+        {
+          "text": "it",
+          "kind": "same",
+          "heardAs": null
+        },
+        {
+          "text": "with",
+          "kind": "same",
+          "heardAs": null
+        },
+        {
+          "text": "cube control",
+          "kind": "removed",
+          "heardAs": null
+        },
+        {
+          "text": "kubectl",
+          "kind": "vocab",
+          "heardAs": "cube control"
+        },
+        {
+          "text": "on",
+          "kind": "same",
+          "heardAs": null
+        },
+        {
+          "text": "the",
+          "kind": "same",
+          "heardAs": null
+        },
+        {
+          "text": "Halyard",
+          "kind": "vocab",
+          "heardAs": "halyard"
+        },
+        {
+          "text": "cluster.",
+          "kind": "same",
+          "heardAs": null
+        }
+      ]
+    },
+    {
+      "index": 1,
+      "timeLabel": "00:19",
+      "tokens": [
+        {
+          "text": "Priya",
+          "kind": "vocab",
+          "heardAs": "pre ya"
+        },
+        {
+          "text": "moved",
+          "kind": "same",
+          "heardAs": null
+        },
+        {
+          "text": "the",
+          "kind": "same",
+          "heardAs": null
+        },
+        {
+          "text": "backups",
+          "kind": "same",
+          "heardAs": null
+        },
+        {
+          "text": "to",
+          "kind": "same",
+          "heardAs": null
+        },
+        {
+          "text": "MinIO.",
+          "kind": "vocab",
+          "heardAs": "mini o"
+        }
+      ]
+    },
+    {
+      "index": 2,
+      "timeLabel": "00:27",
+      "tokens": [
+        {
+          "text": "Then",
+          "kind": "same",
+          "heardAs": null
+        },
+        {
+          "text": "we",
+          "kind": "same",
+          "heardAs": null
+        },
+        {
+          "text": "looked",
+          "kind": "added",
+          "heardAs": null
+        },
+        {
+          "text": "at",
+          "kind": "same",
+          "heardAs": null
+        },
+        {
+          "text": "the",
+          "kind": "same",
+          "heardAs": null
+        },
+        {
+          "text": "numbers",
+          "kind": "same",
+          "heardAs": null
+        },
+        {
+          "text": "again.",
+          "kind": "same",
+          "heardAs": null
+        }
+      ]
+    }
+  ],
+  "legend": [
+    {
+      "kind": "same",
+      "label": "Unchanged"
+    },
+    {
+      "kind": "removed",
+      "label": "Removed"
+    },
+    {
+      "kind": "added",
+      "label": "Added or reworded"
+    },
+    {
+      "kind": "vocab",
+      "label": "Fixed by your vocabulary"
+    }
+  ]
+}
