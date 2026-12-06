@@ -31,7 +31,7 @@ The design is on screens A1, I1 and P10 of `design/scr-560-lock-screen/`, shared
 - The card is a Live Activity on the Lock Screen and in the Dynamic Island. It needs iOS 17 or later. On iOS 16.x there is no card, and recording works in the app as usual.
 - The clock ticks by itself with no updates from the app. Pause freezes it.
 - A phone call or Siri pauses the recording and the card shows "Paused". Nobody resumes it for you. Resume from the card or in the app (D14).
-- What the card does after Stop depends on the iOS version, and `docs/locked-sync.md` covers it: iOS 26 and later hand over to the system's progress card, and iOS 17 to 25 show "Saved · syncs when you open ScribeWorks".
+- What the card does after Stop depends on the iOS version (see `docs/locked-sync.md`): iOS 26 and later hand over to the system's progress card, and iOS 17 to 25 show "Saved · syncs when you open ScribeWorks".
 - iOS removes any Live Activity after 8 hours. The recording carries on, and the app and the system mic indicator still show it. ScribeWorks does not restart the card (D9).
 
 ### Privacy
@@ -85,7 +85,7 @@ Run the Android part on the S25 Ultra and the iOS part on a TestFlight build on 
 3. Tap Pause on the card. Expected: "Paused" with the time frozen. Wait 10 seconds and check it stayed put.
 4. Tap Resume. Expected: the time ticks on from the frozen value.
 5. Tap Bookmark twice. Expected: the count on the card goes up each time, and the phone stays locked. If a button asks you to unlock first, say so.
-6. Tap Stop on the locked card. Expected on iOS 26 and later: the Live Activity ends at once and the system's progress card takes over (checked in `docs/locked-sync.md`). If the system refuses the card, the Live Activity stays with `Saved · syncs when you open ScribeWorks` for 15 minutes, as on iOS 17 to 25. Expected on iOS 17 to 25: the Live Activity stays and shows "Saved · syncs when you open ScribeWorks" for 15 minutes (SCR-556 D8).
+6. Tap Stop on the locked card. Expected on iOS 26 and later: the Live Activity ends at once and the system's progress card takes over (`docs/locked-sync.md` checks it). If the system refuses the card, the Live Activity stays with `Saved · syncs when you open ScribeWorks` for 15 minutes, as on iOS 17 to 25. Expected on iOS 17 to 25: the Live Activity stays and shows "Saved · syncs when you open ScribeWorks" for 15 minutes (SCR-556 D8).
 7. Unlock and open ScribeWorks. Expected: the recording is in the list once, with the real length (not 0:00).
 8. Record again and tap Stop in the app. Expected: the same result as step 7.
 9. Turn Live Activities off for ScribeWorks in Settings, then open the Record screen. Expected: a banner with Turn on. Start recording anyway. Expected: recording works. Turn Live Activities back on.
