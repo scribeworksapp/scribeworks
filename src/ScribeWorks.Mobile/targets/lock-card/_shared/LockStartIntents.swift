@@ -44,7 +44,7 @@ private func postLockStart(_ action: String) -> String {
 // - Two posts in a row: the recorder holds one serial lock for the whole check-and-act, so they run in turn. The second gets "alreadyRecording" (start), or
 //   "stopped" / "started" (toggle), whichever the recorder's phase then says.
 
-/// The reply for a post: the dialog text, or nil when the person must unlock and the intent posts again.
+#if SCRIBEWORKS_APP
 /// The reply for the post after the unlock: the checks run fresh. Anything but a start or a stop is a failure, and
 /// "startFailed" or "needsUnlock" here is S11 (the person unlocked, and the start still can't go ahead).
 private func dialogTextAfterUnlock(_ action: String) -> String {
@@ -52,6 +52,9 @@ private func dialogTextAfterUnlock(_ action: String) -> String {
   return reply.asksForUnlock ? lockStartFailedAfterUnlock : (lockStartReplyText[reply] ?? lockStartFailedAfterUnlock)
 }
 
+#endif
+
+/// The reply for a post: the dialog text, or nil when the person must unlock and the intent posts again.
 private func dialogText(for outcome: String) -> String? {
   let reply = LockStartReply(rawValue: outcome) ?? .startFailed
   return reply.asksForUnlock ? nil : lockStartReplyText[reply]
@@ -59,26 +62,48 @@ private func dialogText(for outcome: String) -> String? {
 
 /// Siri, App Shortcuts and the Action button. Posts "start".
 @available(iOS 18.0, *)
-struct StartRecordingIntent: AudioRecordingIntent, LiveActivityIntent, ForegroundContinuableIntent {
+struct StartRecordingIntent: AudioRecordingIntent, LiveActivityIntent {
   static var title: LocalizedStringResource = "Start recording"
   func perform() async throws -> some IntentResult & ProvidesDialog {
     if let text = dialogText(for: postLockStart("start")) {
       return .result(dialog: IntentDialog(stringLiteral: text))
     }
+    #if SCRIBEWORKS_APP
     try await requestToContinueInForeground(IntentDialog(stringLiteral: lockStartUnlockPrompt))
     return .result(dialog: IntentDialog(stringLiteral: dialogTextAfterUnlock("start")))
+    #else
+    // The widget extension's copy never runs: these intents run in the app process. ForegroundContinuableIntent is
+    // unavailable in app extensions, so the continuation is compiled into the app target only.
+    return .result(dialog: IntentDialog(stringLiteral: lockStartUnlockPrompt))
+    #endif
   }
 }
 
+#if SCRIBEWORKS_APP
+@available(iOS 18.0, *)
+extension StartRecordingIntent: ForegroundContinuableIntent {}
+#endif
+
 /// The control. Posts "toggle": stops while recording or paused (D1), starts otherwise.
 @available(iOS 18.0, *)
-struct RecordControlIntent: AudioRecordingIntent, LiveActivityIntent, ForegroundContinuableIntent {
+struct RecordControlIntent: AudioRecordingIntent, LiveActivityIntent {
   static var title: LocalizedStringResource = "Record or stop"
   func perform() async throws -> some IntentResult & ProvidesDialog {
     if let text = dialogText(for: postLockStart("toggle")) {
       return .result(dialog: IntentDialog(stringLiteral: text))
     }
+    #if SCRIBEWORKS_APP
     try await requestToContinueInForeground(IntentDialog(stringLiteral: lockStartUnlockPrompt))
     return .result(dialog: IntentDialog(stringLiteral: dialogTextAfterUnlock("toggle")))
+    #else
+    // The widget extension's copy never runs: these intents run in the app process. ForegroundContinuableIntent is
+    // unavailable in app extensions, so the continuation is compiled into the app target only.
+    return .result(dialog: IntentDialog(stringLiteral: lockStartUnlockPrompt))
+    #endif
   }
 }
+
+#if SCRIBEWORKS_APP
+@available(iOS 18.0, *)
+extension RecordControlIntent: ForegroundContinuableIntent {}
+#endif
