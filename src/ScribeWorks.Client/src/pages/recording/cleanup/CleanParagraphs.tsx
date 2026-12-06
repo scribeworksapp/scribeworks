@@ -190,7 +190,7 @@ export function CleanParagraphs({ segments, playing, matches, activeMatch, onSee
               <Sentence
                 key={segment.index}
                 segment={segment}
-                playing={position === playing}
+                playing={segment.index === playing}
                 matches={indexed.filter(([m]) => m.segment === position)}
                 activeMatch={activeMatch}
                 onSeek={onSeek}
