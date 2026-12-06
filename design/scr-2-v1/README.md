@@ -30,6 +30,9 @@ Later sources, such as other recorders, a watched folder or cloud accounts, are 
 | P4 A recording on the phone | `phone-p4-a-recording-on-the-phone-*` | |
 | P5 Sources | `phone-p5-sources-*` | D6 |
 | P6 Settings | `phone-p6-settings-*` | D1, D12 |
+| P6 Settings, model not downloaded | `phone-p6-settings-model-not-downloaded-*` | SCR-83 Q12 |
+| P6 Settings, model downloading (with Cancel) | `phone-p6-settings-model-downloading-*` | SCR-83 Q12, SCR-75 |
+| P6 Settings, model download failed | `phone-p6-settings-model-download-failed-*` | SCR-83 Q12 |
 | P7 Connect a Plaud | `phone-p7-connect-a-plaud-*` | D5 |
 | P8 The Plaud device | `phone-p8-the-device-*` | D9, D10 |
 | P9 Shared in from another app | `phone-p9-shared-in-from-another-app-*` | D16 |
@@ -37,7 +40,9 @@ Later sources, such as other recorders, a watched folder or cloud accounts, are 
 | W2 A recording | `web-w2-a-recording-*` | D15 |
 | W3 Sign in | `web-w3-sign-in-*` | D14 |
 | W4 Empty state | `web-w4-empty-state-*` | |
-| W5 Settings (phones, people) | `web-w5-settings-*` | D14 |
+| W5 Settings, Phones tab | `web-w5-settings-*` | D14, SCR-83 Q20 |
+| W5 Settings, People tab | `web-w5-settings-people-tab-*` | D14, SCR-83 Q21 |
+| W5 Settings, Storage tab | `web-w5-settings-storage-tab-*` | SCR-83 Q21 |
 | Pipeline states and failures | `states-*` | D10, D12, D14 |
 
 ## Decisions
@@ -57,6 +62,20 @@ Later sources, such as other recorders, a watched folder or cloud accounts, are 
 | D16 | Default title "Plaud · 5 Dec 07:15", which can be renamed any time on the phone or the web |
 
 D1 to D5 are also on SCR-2: audio is uploaded by default (D1), the phone mic is in v1 (D2), sign-in is with Google (D3), the app lives in this repo (D4), and the Plaud is read with a direct BLE pull (D5).
+
+## Changes after v1 (SCR-364)
+
+Joel's answers on SCR-83 and the SCR-511 decisions, drawn into the mock-ups:
+
+- Q4: P4 has no playback speed button (deferred).
+- Q10: the P6 server card shows the name and email, Sign out inline and a Connected pill.
+- Q11: "When to transcribe" on P6 is a plain row with no chevron.
+- Q12: the Model row says 375 MB, and there are new frames for not downloaded, downloading and failed.
+- Q16: the Google button on P1 and W3 uses the official multicolour G (inline SVG, on a white tile as Google's rules require).
+- Q20, Q21: W5 shows one tab at a time (Phones, People, Storage). New People frame (email, Approved and Rejected pills, count badge) and new Storage frame (title, retention sentence, Audio, Recordings and Disk rows).
+- SCR-367 (D1): the Phones column is "Last used", the last time the phone talked to the server.
+- SCR-330 (D2): W4 and W5 headers show the name beside the avatar, as W1 and W2 do.
+- SCR-75 (D5): the Downloading frame has a secondary Cancel control next to the progress bar.
 
 ## Rules the screens follow
 
