@@ -3,7 +3,8 @@ import { NotoSans_500Medium } from '@expo-google-fonts/noto-sans/500Medium';
 import { NotoSans_600SemiBold } from '@expo-google-fonts/noto-sans/600SemiBold';
 import { NotoSans_700Bold } from '@expo-google-fonts/noto-sans/700Bold';
 import { useFonts } from '@expo-google-fonts/noto-sans/useFonts';
-import { Stack, useRouter } from 'expo-router';
+import { Stack, usePathname, useRouter } from 'expo-router';
+import { ShareIntentProvider, useShareIntentContext } from 'expo-share-intent';
 import { useEffect } from 'react';
 import { Pressable, type ColorValue } from 'react-native';
 import * as SplashScreen from 'expo-splash-screen';
@@ -12,6 +13,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { PipelineHost } from '../src/services/PipelineHost';
 import { ServicesProvider } from '../src/services/ServicesProvider';
 import { SessionGate } from '../src/services/SessionGate';
+import { firstSharedFile } from '../src/sources/file/shareIntake';
 import { fonts, Icon, useTheme } from '../src/theme';
 
 // Keep the splash screen up until the fonts are in (or failed), so no screen paints in the wrong font.
@@ -31,6 +33,19 @@ function BackButton({ color }: { color: ColorValue }) {
       <Icon name="back" color={color} size={28} />
     </Pressable>
   );
+}
+
+// A file shared in from another app opens P9, whichever screen the app was on. The provider at the root holds the intent
+// (the hook alone only runs once P9 is mounted, and nothing else opens P9), and P9 reads it from the same context.
+function ShareIntentRedirect() {
+  const router = useRouter();
+  const pathname = usePathname();
+  const { shareIntent } = useShareIntentContext();
+  const sharedUri = firstSharedFile(shareIntent)?.uri;
+  useEffect(() => {
+    if (sharedUri && pathname !== '/shared') router.push('/shared');
+  }, [sharedUri, pathname, router]);
+  return null;
 }
 
 // The root of every route. The tabs draw their own headings; the stack routes set their own titles.
@@ -54,33 +69,36 @@ export default function RootLayout() {
   };
 
   return (
-    <ServicesProvider>
-      <PipelineHost />
-      <SessionGate>
-        <StatusBar style="auto" />
-        <Stack
-          screenOptions={{
-            headerStyle: { backgroundColor: colors.ground },
-            headerShadowVisible: false,
-            headerTintColor: colors.ink,
-            headerTitleAlign: 'left',
-            headerTitleStyle: { fontFamily: fonts.bold, color: colors.ink },
-            headerLeft: ({ canGoBack, tintColor }) =>
-              canGoBack ? <BackButton color={tintColor ?? colors.ink} /> : null,
-            contentStyle: { backgroundColor: colors.ground },
-          }}
-        >
-          <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-          <Stack.Screen name="sign-in" />
-          <Stack.Screen name="signed-in" options={{ headerShown: false }} />
-          <Stack.Screen name="record" options={bottomInset} />
-          <Stack.Screen name="shared" options={bottomInset} />
-          <Stack.Screen name="vocabulary" options={bottomInset} />
-          <Stack.Screen name="recording/[id]" options={bottomInset} />
-          <Stack.Screen name="plaud/connect" options={bottomInset} />
-          <Stack.Screen name="plaud/[id]" options={bottomInset} />
-        </Stack>
-      </SessionGate>
-    </ServicesProvider>
+    <ShareIntentProvider>
+      <ServicesProvider>
+        <PipelineHost />
+        <SessionGate>
+          <ShareIntentRedirect />
+          <StatusBar style="auto" />
+          <Stack
+            screenOptions={{
+              headerStyle: { backgroundColor: colors.ground },
+              headerShadowVisible: false,
+              headerTintColor: colors.ink,
+              headerTitleAlign: 'left',
+              headerTitleStyle: { fontFamily: fonts.bold, color: colors.ink },
+              headerLeft: ({ canGoBack, tintColor }) =>
+                canGoBack ? <BackButton color={tintColor ?? colors.ink} /> : null,
+              contentStyle: { backgroundColor: colors.ground },
+            }}
+          >
+            <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+            <Stack.Screen name="sign-in" />
+            <Stack.Screen name="signed-in" options={{ headerShown: false }} />
+            <Stack.Screen name="record" options={bottomInset} />
+            <Stack.Screen name="shared" options={bottomInset} />
+            <Stack.Screen name="vocabulary" options={bottomInset} />
+            <Stack.Screen name="recording/[id]" options={bottomInset} />
+            <Stack.Screen name="plaud/connect" options={bottomInset} />
+            <Stack.Screen name="plaud/[id]" options={bottomInset} />
+          </Stack>
+        </SessionGate>
+      </ServicesProvider>
+    </ShareIntentProvider>
   );
 }

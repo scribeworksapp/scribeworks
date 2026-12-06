@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router';
-import { useShareIntent } from 'expo-share-intent';
+import { useShareIntentContext } from 'expo-share-intent';
 import { useEffect, useState } from 'react';
 import {
   Image,
@@ -11,6 +11,7 @@ import {
   View,
 } from 'react-native';
 import appIcon from '../../../assets/app-icon-1024.png';
+import { getShareReferrer } from '../../../modules/share-referrer';
 import { defaultTitle } from '../../core/recordings/defaultTitle';
 import type { CapturedAudio } from '../../core/sources/types';
 import { useServices } from '../../services/ServicesProvider';
@@ -44,9 +45,10 @@ export function SharedScreen() {
   const router = useRouter();
   const { repo, pipeline } = useServices();
   const files = useFileSource();
-  const { shareIntent, resetShareIntent } = useShareIntent();
+  const { shareIntent, resetShareIntent } = useShareIntentContext();
   const [state, setState] = useState<State>({ kind: 'empty' });
   const [title, setTitle] = useState('');
+  const [sharedFrom, setSharedFrom] = useState<string | null>(null);
   const shared = firstSharedFile(shareIntent);
   const sharedUri = shared?.uri;
 
@@ -76,6 +78,20 @@ export function SharedScreen() {
     };
     // The copy is made once per shared file.
   }, [sharedUri, files]);
+
+  // The sharing app, read when each share arrives: the activity is re-used, so a later share can come from another app.
+  useEffect(() => {
+    let live = true;
+    setSharedFrom(null);
+    if (sharedUri) {
+      void getShareReferrer().then((referrer) => {
+        if (live) setSharedFrom(referrer?.appLabel ?? null);
+      });
+    }
+    return () => {
+      live = false;
+    };
+  }, [sharedUri]);
 
   async function add(audio: CapturedAudio) {
     const { recording, created } = await addCapturedFile(
@@ -143,6 +159,7 @@ export function SharedScreen() {
               </Text>
             </View>
             <Text style={[styles.meta, { color: colors.inkMuted }]}>
+              {sharedFrom ? `from ${sharedFrom} · ` : ''}
               {recordedLabel(state.audio.recordedAt)}
             </Text>
           </View>
