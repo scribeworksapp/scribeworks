@@ -65,6 +65,14 @@ public class McpResultShapeTests
         actual.ToJsonString().ShouldBe(Golden.Load("mcp/rename-recording.json").ToJsonString(), "a round trip changes no value");
     }
 
+    [Test]
+    public void RenameSpeakerResult_ShouldSerialiseToGoldenShape()
+    {
+        var actual = Serialised<RenameSpeakerResult>("mcp/rename-speaker.json");
+
+        actual.ToJsonString().ShouldBe(Golden.Load("mcp/rename-speaker.json").ToJsonString(), "a round trip changes no value");
+    }
+
     private static JsonNode Serialised<TResult>(string goldenPath)
         where TResult : class
     {
