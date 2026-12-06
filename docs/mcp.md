@@ -85,7 +85,9 @@ The gateway creates or signs in people with the same `SignInThroughProxyAsync` p
 an email. That path uses `SCRIBEWORKS_AUTH_PROXY_REQUIRE_APPROVAL` only when browser proxy sign-in is configured (when
 `SCRIBEWORKS_AUTH_PROXY_TOKEN_HEADER` or `SCRIBEWORKS_AUTH_PROXY_EMAIL_HEADER` is set). With those headers configured, a person
 who is new on their first gateway call is **Approved** immediately unless `SCRIBEWORKS_AUTH_PROXY_REQUIRE_APPROVAL` is `true`,
-in which case they stay **Pending** until an admin approves them.
+in which case they stay **Pending** until an admin approves them, except the configured bootstrap admin (`SCRIBEWORKS_ADMIN_EMAIL`):
+when no **Approved** admin exists yet, that email is **Approved** and made admin on first sign-in (including the first gateway
+call), even when proxy sign-in would otherwise require approval.
 
 When only `SCRIBEWORKS_MCP_GATEWAY_EMAIL_HEADER` is set and browser proxy sign-in is not configured,
 `SCRIBEWORKS_AUTH_PROXY_REQUIRE_APPROVAL` is ignored. The first gateway call for an unknown email creates an **Approved**

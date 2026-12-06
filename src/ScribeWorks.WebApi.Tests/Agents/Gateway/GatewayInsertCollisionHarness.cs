@@ -4,6 +4,17 @@ namespace ScribeWorks.WebApi.Tests.Agents.Gateway;
 public sealed class GatewayInsertCollisionHarness
 {
     public GatewayInsertCollisionMode Mode { get; set; } = GatewayInsertCollisionMode.Off;
+
+    public DateTimeOffset? CompetitorConnectedAt { get; set; }
+
+    public int GatewayConnectionSaveAttempts { get; set; }
+
+    public void Reset()
+    {
+        Mode = GatewayInsertCollisionMode.Off;
+        CompetitorConnectedAt = null;
+        GatewayConnectionSaveAttempts = 0;
+    }
 }
 
 public enum GatewayInsertCollisionMode
@@ -12,4 +23,7 @@ public enum GatewayInsertCollisionMode
     CompeteWithLiveRow,
     CompeteThenRevoke,
     AlwaysCompeteAndRevoke,
+    CompeteOAuthClientInsert,
+    FailGatewayConnectionSave,
+    CompeteRevokeUntilLastSaveThenLive,
 }

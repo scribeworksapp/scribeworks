@@ -33,7 +33,7 @@ public interface IAgentConnections
 }
 
 [RegisterPerRequest(For = typeof(IAgentConnections))]
-public sealed class AgentConnections(AppDbContext db, IOAuthClients clients, TimeProvider clock) : IAgentConnections
+public sealed class AgentConnections(AppDbContext db, IOAuthClients clients, TimeProvider clock, ILogger<AgentConnections> logger) : IAgentConnections
 {
     public async Task<AgentConnectionView> CreateAsync(Guid userId, string clientId, string scope)
     {
@@ -110,7 +110,7 @@ public sealed class AgentConnections(AppDbContext db, IOAuthClients clients, Tim
                 await db.SaveChangesAsync();
                 return ToView(connection, now);
             }
-            catch (DbUpdateException exception) when (exception.IsUniqueViolation())
+            catch (DbUpdateException exception) when (IsUniqueViolationOn(exception, connection))
             {
                 db.Entry(connection).State = EntityState.Detached;
                 live = await db.AgentConnections.AsNoTracking()
@@ -120,6 +120,12 @@ public sealed class AgentConnections(AppDbContext db, IOAuthClients clients, Tim
                 {
                     return ToView(live, clock.GetUtcNow());
                 }
+            }
+            catch (DbUpdateException exception)
+            {
+                db.Entry(connection).State = EntityState.Detached;
+                logger.LogError(exception, "Could not save the MCP gateway connection.");
+                throw new GatewayConnectionUnavailableException();
             }
         }
         throw new GatewayConnectionUnavailableException();
@@ -131,21 +137,33 @@ public sealed class AgentConnections(AppDbContext db, IOAuthClients clients, Tim
         {
             return;
         }
+        var client = new OAuthClientRow
+        {
+            ClientId = McpGatewayClient.ClientId,
+            ClientName = McpGatewayClient.ClientName,
+            ClientUri = null,
+            RedirectUrisJson = "[]",
+            CreatedAt = clock.GetUtcNow(),
+        };
         try
         {
-            db.OAuthClients.Add(new OAuthClientRow
-            {
-                ClientId = McpGatewayClient.ClientId,
-                ClientName = McpGatewayClient.ClientName,
-                ClientUri = null,
-                RedirectUrisJson = "[]",
-                CreatedAt = clock.GetUtcNow(),
-            });
+            db.OAuthClients.Add(client);
             await db.SaveChangesAsync();
         }
-        catch (DbUpdateException exception) when (exception.IsUniqueViolation())
+        catch (DbUpdateException exception) when (IsUniqueViolationOn(exception, client))
         {
-            db.ChangeTracker.Clear();
+            db.Entry(client).State = EntityState.Detached;
+            if (!await db.OAuthClients.AsNoTracking().AnyAsync(c => c.ClientId == McpGatewayClient.ClientId))
+            {
+                logger.LogError(exception, "MCP gateway OAuth client unique violation but no winning row was found.");
+                throw new GatewayConnectionUnavailableException();
+            }
+        }
+        catch (DbUpdateException exception)
+        {
+            db.Entry(client).State = EntityState.Detached;
+            logger.LogError(exception, "Could not save the MCP gateway OAuth client.");
+            throw new GatewayConnectionUnavailableException();
         }
     }
 
@@ -159,4 +177,15 @@ public sealed class AgentConnections(AppDbContext db, IOAuthClients clients, Tim
     private static AgentConnectionView ToView(AgentConnection c, DateTimeOffset now)
         => new(c.Id, c.ClientId, c.ClientName, c.ClientSite, c.Scope, c.ConnectedAt, c.LastUsedAt,
             c.RefreshExpiresAt > now ? AgentConnectionState.Active : AgentConnectionState.Expired);
+
+    private static bool IsUniqueViolationOn(DbUpdateException exception, AgentConnection connection)
+        => exception.IsUniqueViolation()
+           && exception.Entries.Any(entry => entry.Entity is AgentConnection row
+               && row.Id == connection.Id
+               && row.ClientId == McpGatewayClient.ClientId);
+
+    private static bool IsUniqueViolationOn(DbUpdateException exception, OAuthClientRow client)
+        => exception.IsUniqueViolation()
+           && exception.Entries.Any(entry => entry.Entity is OAuthClientRow row
+               && row.ClientId == client.ClientId);
 }

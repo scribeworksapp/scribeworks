@@ -87,7 +87,7 @@ public sealed class AgentBearerHandler(
             return AuthenticateResult.Fail("Agent access is off on this server.");
         }
         var outcome = await services.GetRequiredService<IUserAccounts>().SignInThroughProxyAsync(email, null);
-        if (outcome.Result == SignInResult.Rejected || outcome.User is not { State: UserState.Approved } user)
+        if (outcome.Result != SignInResult.SignedIn || outcome.User is not { State: UserState.Approved } user)
         {
             Logger.LogInformation("MCP gateway refused user {UserId}: the account is not approved.", outcome.User?.Id);
             return AuthenticateResult.Fail("The account cannot use MCP through the gateway.");

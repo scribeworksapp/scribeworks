@@ -20,5 +20,5 @@ public abstract class GatewayCollisionFixture : McpGatewayFixture
     };
 
     [SetUp]
-    public void ResetCollisionHarness() => Harness.Mode = GatewayInsertCollisionMode.Off;
+    public void ResetCollisionHarness() => Harness.Reset();
 }

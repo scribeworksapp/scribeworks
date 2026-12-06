@@ -2,7 +2,9 @@ using Microsoft.EntityFrameworkCore;
 using ScribeWorks.WebApi.Data;
 using ScribeWorks.WebApi.Features.Agents.Connections;
 using ScribeWorks.WebApi.Features.Agents.OAuth.Data;
+using Microsoft.Extensions.DependencyInjection;
 using ScribeWorks.WebApi.Infrastructure.Mcp;
+using ScribeWorks.WebApi.Tests.Agents;
 
 namespace ScribeWorks.WebApi.Tests.Agents.Gateway;
 
@@ -12,7 +14,7 @@ public class GetOrCreateGatewayConnectionTests : GatewayCollisionFixture
     [Test]
     public async Task GetOrCreateGateway_WhenLiveRowAlreadyExists_ShouldReturnIt()
     {
-        const string email = "gw-inserted-live@example.test";
+        var email = $"gw-inserted-live-{Guid.NewGuid():N}@example.test";
         await TestUsers.ApprovedAsync(email);
         var userId = await UserIdAsync(email);
         var expectedId = McpGatewayConnectionIds.ForUser(userId, 0);
@@ -43,7 +45,7 @@ public class GetOrCreateGatewayConnectionTests : GatewayCollisionFixture
     [Test]
     public async Task GetOrCreateGateway_WhenRevokedRowExists_ShouldCreateNewLiveConnection()
     {
-        const string email = "gw-revoked-row@example.test";
+        var email = $"gw-revoked-row-{Guid.NewGuid():N}@example.test";
         await TestUsers.ApprovedAsync(email);
         var userId = await UserIdAsync(email);
         var now = Clock.GetUtcNow();
@@ -73,24 +75,27 @@ public class GetOrCreateGatewayConnectionTests : GatewayCollisionFixture
         (await LiveGatewayCountAsync(userId)).ShouldBe(1);
     }
 
-    [Test, Repeat(5)]
-    public async Task GetOrCreateGateway_WhenInsertRacesALiveRow_ShouldReturnTheLiveWinner()
+    [Test]
+    public async Task GetOrCreateGateway_WhenInsertRacesALiveRow_ShouldReturnTheCompetingConnectedAt()
     {
-        const string email = "gw-collision-live@example.test";
+        var email = $"gw-collision-live-{Guid.NewGuid():N}@example.test";
         await TestUsers.ApprovedAsync(email);
         var userId = await UserIdAsync(email);
+        var competitorTime = Clock.GetUtcNow().AddHours(1);
         Harness.Mode = GatewayInsertCollisionMode.CompeteWithLiveRow;
+        Harness.CompetitorConnectedAt = competitorTime;
 
         var connection = await UseAsync<IAgentConnections, AgentConnectionView>(connections => connections.GetOrCreateGatewayAsync(userId));
 
         connection.Id.ShouldBe(McpGatewayConnectionIds.ForUser(userId, 0));
+        connection.ConnectedAt.ShouldBe(competitorTime);
         (await LiveGatewayCountAsync(userId)).ShouldBe(1);
     }
 
-    [Test, Repeat(5)]
+    [Test]
     public async Task GetOrCreateGateway_WhenInsertRacesARevokedRow_ShouldCreateTheNextLiveConnection()
     {
-        const string email = "gw-collision-revoked@example.test";
+        var email = $"gw-collision-revoked-{Guid.NewGuid():N}@example.test";
         await TestUsers.ApprovedAsync(email);
         var userId = await UserIdAsync(email);
         Harness.Mode = GatewayInsertCollisionMode.CompeteThenRevoke;
@@ -101,10 +106,26 @@ public class GetOrCreateGatewayConnectionTests : GatewayCollisionFixture
         (await LiveGatewayCountAsync(userId)).ShouldBe(1);
     }
 
-    [Test, Repeat(5)]
+    [Test]
+    public async Task GetOrCreateGateway_WhenLiveWinnerAppearsOnTheLastAttempt_ShouldReturnIt()
+    {
+        var email = $"gw-collision-last-live-{Guid.NewGuid():N}@example.test";
+        await TestUsers.ApprovedAsync(email);
+        var userId = await UserIdAsync(email);
+        var competitorTime = Clock.GetUtcNow().AddDays(1);
+        Harness.Mode = GatewayInsertCollisionMode.CompeteRevokeUntilLastSaveThenLive;
+        Harness.CompetitorConnectedAt = competitorTime;
+
+        var connection = await UseAsync<IAgentConnections, AgentConnectionView>(connections => connections.GetOrCreateGatewayAsync(userId));
+
+        connection.ConnectedAt.ShouldBe(competitorTime);
+        (await LiveGatewayCountAsync(userId)).ShouldBe(1);
+    }
+
+    [Test]
     public async Task GetOrCreateGateway_WhenCollisionsNeverLeaveALiveRow_ShouldThrowGatewayConnectionUnavailable()
     {
-        const string email = "gw-collision-exhaust@example.test";
+        var email = $"gw-collision-exhaust-{Guid.NewGuid():N}@example.test";
         await TestUsers.ApprovedAsync(email);
         var userId = await UserIdAsync(email);
         Harness.Mode = GatewayInsertCollisionMode.AlwaysCompeteAndRevoke;
@@ -116,9 +137,51 @@ public class GetOrCreateGatewayConnectionTests : GatewayCollisionFixture
     }
 
     [Test]
+    public async Task GetOrCreateGateway_WhenGatewayConnectionSaveFails_ShouldThrowGatewayConnectionUnavailable()
+    {
+        var email = $"gw-save-fail-{Guid.NewGuid():N}@example.test";
+        await TestUsers.ApprovedAsync(email);
+        var userId = await UserIdAsync(email);
+        Harness.Mode = GatewayInsertCollisionMode.FailGatewayConnectionSave;
+
+        await Should.ThrowAsync<GatewayConnectionUnavailableException>(() =>
+            UseAsync<IAgentConnections, AgentConnectionView>(connections => connections.GetOrCreateGatewayAsync(userId)));
+    }
+
+    [Test]
+    public async Task GetOrCreateGateway_WhenOAuthClientInsertCollides_ShouldKeepUnrelatedTrackedState()
+    {
+        var email = $"gw-client-collision-{Guid.NewGuid():N}@example.test";
+        await TestUsers.ApprovedAsync(email);
+        var userId = await UserIdAsync(email);
+        const string trackedName = "still-tracked";
+        await UseAsync<AppDbContext>(async db =>
+        {
+            await db.AgentConnections.Where(c => c.ClientId == McpGatewayClient.ClientId).ExecuteDeleteAsync();
+            await db.OAuthClients.Where(c => c.ClientId == McpGatewayClient.ClientId).ExecuteDeleteAsync();
+        });
+        Harness.Mode = GatewayInsertCollisionMode.CompeteOAuthClientInsert;
+
+        await AgentConnectionsHelper.InScopeAsync(this, async services =>
+        {
+            var db = services.GetRequiredService<AppDbContext>();
+            var user = await db.Users.SingleAsync(u => u.Id == userId);
+            user.Name = trackedName;
+            var connection = await services.GetRequiredService<IAgentConnections>().GetOrCreateGatewayAsync(userId);
+            db.ChangeTracker.Entries().Select(entry => entry.Entity).ShouldContain(user);
+            user.Name.ShouldBe(trackedName);
+            connection.ClientId.ShouldBe(McpGatewayClient.ClientId);
+            return true;
+        });
+
+        (await UseAsync<AppDbContext, bool>(async db =>
+            await db.OAuthClients.AnyAsync(c => c.ClientId == McpGatewayClient.ClientId))).ShouldBeTrue();
+    }
+
+    [Test]
     public async Task GetOrCreateGateway_WhenTwoCallsRace_ShouldLeaveAtMostOneLiveConnection()
     {
-        const string email = "gw-method-race@example.test";
+        var email = $"gw-method-race-{Guid.NewGuid():N}@example.test";
         await TestUsers.ApprovedAsync(email);
         var userId = await UserIdAsync(email);
         var tasks = Enumerable.Range(0, 2)

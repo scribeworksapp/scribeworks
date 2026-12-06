@@ -20,6 +20,38 @@ namespace ScribeWorks.WebApi.Tests.Agents.Gateway;
 public class McpGatewayTests : McpGatewayFixture
 {
     [Test]
+    public async Task Gateway_WhenHeaderIsPaddedValidEmail_ShouldTrimAndAccept()
+    {
+        const string email = "gw-padded-valid@example.test";
+        var padded = $"  {email}  ";
+        await TestUsers.ApprovedAsync(email);
+        var usersAfterSetup = await UserCountAsync();
+        var person = ClientFor(email);
+        await AgentTestRecordings.UploadAsync(person, "Padded header ok", []);
+        using var response = await CallToolAsync(ListRecordingsTool.NAME, "{}", padded);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        var json = await ToolResultAsync(response);
+        json.GetProperty("recordings").EnumerateArray().Single().GetProperty("title").GetString().ShouldBe("Padded header ok");
+        (await UserCountAsync()).ShouldBe(usersAfterSetup);
+    }
+
+    [TestCase("a@.")]
+    [TestCase("a@x")]
+    [TestCase("@x.com")]
+    [TestCase("a@x..com")]
+    [TestCase("a@-x.com")]
+    [TestCase("<a@x.com>")]
+    public async Task Gateway_WhenHeaderIsNotAValidMailbox_Should401WithoutCreatingAUser(string headerValue)
+    {
+        var usersBefore = await UserCountAsync();
+        using var response = await PostInitializeAsync("/mcp", request => request.Headers.TryAddWithoutValidation(Header, headerValue).ShouldBeTrue());
+
+        response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+        (await UserCountAsync()).ShouldBe(usersBefore);
+    }
+
+    [Test]
     public async Task Gateway_WhenHeaderSet_ShouldCallAToolAsThatPerson()
     {
         const string email = "gateway-tool@example.test";
@@ -87,16 +119,22 @@ public class McpGatewayTests : McpGatewayFixture
             request =>
             {
                 request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
-                request.Headers.TryAddWithoutValidation(Header, ["other@example.test", email]).ShouldBeTrue();
+                request.Headers.TryAddWithoutValidation(Header, ["imposter-a@example.test", "imposter-b@example.test"]).ShouldBeTrue();
             });
 
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
-        using var tool = await CallToolWithRepeatedGatewayHeaderAsync(ListRecordingsTool.NAME, "{}", accessToken, email);
+        using var tool = await CallToolWithRepeatedGatewayHeaderAsync(ListRecordingsTool.NAME, "{}", accessToken);
         tool.StatusCode.ShouldBe(HttpStatusCode.OK);
         var json = await ToolResultAsync(tool);
         json.GetProperty("recordings").EnumerateArray().Single().GetProperty("title").GetString().ShouldBe("Bearer won");
     }
 
+    [TestCase("a@.")]
+    [TestCase("a@x")]
+    [TestCase("@x.com")]
+    [TestCase("a@x..com")]
+    [TestCase("a@-x.com")]
+    [TestCase("<a@x.com>")]
     [TestCase("a@x.com,b")]
     [TestCase("a;b@x.com")]
     [TestCase("a@b.com,c@d.com")]
@@ -122,6 +160,12 @@ public class McpGatewayTests : McpGatewayFixture
         json.GetProperty("recordings").EnumerateArray().Single().GetProperty("title").GetString().ShouldBe("Bearer kept me");
     }
 
+    [TestCase("a@.")]
+    [TestCase("a@x")]
+    [TestCase("@x.com")]
+    [TestCase("a@x..com")]
+    [TestCase("a@-x.com")]
+    [TestCase("<a@x.com>")]
     [TestCase("a@x.com,b")]
     [TestCase("a;b@x.com")]
     [TestCase("a@b.com,c@d.com")]
@@ -336,7 +380,7 @@ public class McpGatewayTests : McpGatewayFixture
         response.Headers.WwwAuthenticate.ToString().ShouldBe(ResourceMetadata);
     }
 
-    private Task<HttpResponseMessage> CallToolWithRepeatedGatewayHeaderAsync(string tool, string argumentsJson, string bearer, string bearerEmail)
+    private Task<HttpResponseMessage> CallToolWithRepeatedGatewayHeaderAsync(string tool, string argumentsJson, string bearer)
     {
         var body = $$$"""{"jsonrpc":"2.0","id":7,"method":"tools/call","params":{"name":"{{{tool}}}","arguments":{{{argumentsJson}}}}}""";
         return PostMcpAsync(
@@ -345,7 +389,7 @@ public class McpGatewayTests : McpGatewayFixture
             request =>
             {
                 request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", bearer);
-                request.Headers.TryAddWithoutValidation(Header, ["other@example.test", bearerEmail]).ShouldBeTrue();
+                request.Headers.TryAddWithoutValidation(Header, ["imposter-a@example.test", "imposter-b@example.test"]).ShouldBeTrue();
             },
             "/mcp");
     }

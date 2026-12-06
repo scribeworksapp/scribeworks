@@ -7,7 +7,18 @@ namespace ScribeWorks.WebApi.Tests.Agents.Gateway;
 [TestFixture]
 public class McpGatewayCollisionHttpTests : GatewayCollisionFixture
 {
-    [Test, Repeat(5)]
+    [Test]
+    public async Task Gateway_WhenConnectionSaveFails_Should503WithoutEscaping()
+    {
+        Harness.Mode = GatewayInsertCollisionMode.FailGatewayConnectionSave;
+        using var response = await PostInitializeAsync("/mcp", WithHeader($"gw-http-save-fail-{Guid.NewGuid():N}@example.test"));
+
+        response.StatusCode.ShouldBe(HttpStatusCode.ServiceUnavailable);
+        using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        document.RootElement.GetProperty("error").GetString().ShouldBe(GatewayConnectionUnavailableException.Error);
+    }
+
+    [Test]
     public async Task Gateway_WhenConnectionCollisionsExhaustRetries_Should503WithoutEscaping()
     {
         const string email = "gw-http-exhaust@example.test";
