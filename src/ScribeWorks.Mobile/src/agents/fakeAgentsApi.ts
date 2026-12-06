@@ -28,10 +28,10 @@ export const fakeAgentsPage: AgentsPage = {
   ],
 };
 
-// Agents are connected but none has been used: the server sends the label "Not used yet" (D31).
+// Agents are connected but none has been used: the server sends its own label (D31). The text is one the phone could not invent..
 export const fakeUnusedAgentsPage: AgentsPage = {
   ...fakeAgentsPage,
-  summaryLabel: 'Not used yet',
+  summaryLabel: 'Nothing used yet 99',
   agents: fakeAgentsPage.agents.map((agent) => ({ ...agent, lastUsedLabel: 'Not used yet' })),
 };
 

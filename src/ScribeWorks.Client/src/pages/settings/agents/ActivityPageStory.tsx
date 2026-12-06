@@ -10,6 +10,8 @@ declare global {
     release?: () => void;
     // Requests for a further page (before=) fail.
     failMore?: boolean;
+    // Set once a held request has been answered to the page.
+    heldAnswered?: boolean;
   }
 }
 
@@ -34,6 +36,9 @@ export function ActivityPageStory({ empty = false }: { empty?: boolean }) {
       const url = String(input);
       if (window.holdRequests && url.includes(window.holdRequests)) {
         await new Promise<void>((resolve) => (window.release = resolve));
+        const answer = await logged(input, init);
+        window.heldAnswered = true;
+        return answer;
       }
       if (window.failMore && url.includes('before=')) throw new Error('offline');
       return logged(input, init);

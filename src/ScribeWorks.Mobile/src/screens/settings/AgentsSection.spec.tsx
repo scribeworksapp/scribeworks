@@ -53,7 +53,13 @@ describe('agents section', () => {
 
   it('shows the summary label as the server sent it when no agent has been used', async () => {
     await show(createFakeAgentsApi(fakeUnusedAgentsPage));
-    expect(await screen.findByText('Not used yet · manage on the web')).toBeOnTheScreen();
+    expect(await screen.findByText('Nothing used yet 99 · manage on the web')).toBeOnTheScreen();
+  });
+
+  it('shows no summary text when agents exist but the label is null', async () => {
+    await show(createFakeAgentsApi({ ...page('agents-page.json'), summaryLabel: null }));
+    expect(await screen.findByText('manage on the web')).toBeOnTheScreen();
+    expect(screen.queryByText(/null/)).not.toBeOnTheScreen();
   });
 
   it('shows none connected', async () => {

@@ -97,8 +97,12 @@ test('activity page: a late Load more answer after the filter changed is dropped
   await expect(component.getByTestId('activity-row')).toHaveCount(golden.rows.length);
   await page.evaluate(() => window.release!());
 
-  // The stale second page must not be appended to the other agent's list.
-  await page.waitForTimeout(200);
+  // The stale second page must not be appended to the other agent's list. Wait until the held answer has been
+  // handed to the page and the page has had a frame to act on it.
+  await page.waitForFunction(() => window.heldAnswered === true);
+  await page.evaluate(
+    () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
+  );
   await expect(component.getByTestId('activity-row')).toHaveCount(golden.rows.length);
   await expect(component.getByRole('button', { name: 'Load more' })).toBeEnabled();
 });
