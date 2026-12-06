@@ -30,8 +30,6 @@ export function runPipeline(stages: Stage[], deps: PipelineDeps): RunningPipelin
   let again = false;
   let current: AbortController | null = null;
   let stopping = false;
-  // A kick that arrived during stop(): remembered, not run inside the stop. The next kick() or resume() starts the drain.
-  let kickedWhileStopping = false;
 
   async function drain(signal: AbortSignal): Promise<void> {
     // A row a stage ran on without moving it on is not run again until the next kick.
@@ -63,11 +61,8 @@ export function runPipeline(stages: Stage[], deps: PipelineDeps): RunningPipelin
   }
 
   function kick(): void {
-    if (stopping) {
-      kickedWhileStopping = true;
-      return;
-    }
-    kickedWhileStopping = false;
+    // A kick during stop() starts nothing: the rows are still waiting, and the next kick() or resume() drains them.
+    if (stopping) return;
     if (running) {
       again = true;
       return;
