@@ -6,3 +6,19 @@ export type {
   RecorderStatus,
 } from './src/LockCard.types';
 export { lockCardNative } from './src/LockCardModule';
+
+// The LockedSync module: background windows for syncing while the phone is locked.
+export type {
+  ActionEvent,
+  CardActionId,
+  CardPayload,
+  LockedSyncEvents,
+  LockedSyncNative,
+  ScheduleReason,
+  ThermalEvent,
+  WidgetSnapshot,
+  WindowCloseReason,
+  WindowEvent,
+  WindowKind,
+} from './src/LockedSync.types';
+export { lockedSyncNative } from './src/LockedSyncModule';

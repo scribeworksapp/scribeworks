@@ -74,7 +74,7 @@ object LockCard {
     return builder.build()
   }
 
-  private fun ensureChannel(context: Context) {
+  internal fun ensureChannel(context: Context) {
     val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
     if (manager.getNotificationChannel(CHANNEL_ID) != null) return
     val channel = NotificationChannel(CHANNEL_ID, "Recording", NotificationManager.IMPORTANCE_DEFAULT)

@@ -56,20 +56,31 @@ jest.mock('expo-audio', () => {
     createAudioPlayer: jest.fn(() => player),
   };
 });
-// The lock-card recorder: the in-memory fake, which a spec configures through jest.mocked(lockCardNative).
+// The lock-card recorder and the locked-sync windows: in-memory fakes, which a spec configures through
+// jest.mocked(lockCardNative) and jest.mocked(lockedSyncNative).
 jest.mock('./modules/lock-card', () => {
   const { createFakeLockCard } = require('./src/core/recorder/fakeLockCard');
+  const { createFakeLockedSync } = require('./src/core/lockedSync/fakeLockedSync');
   const fake = createFakeLockCard();
-  return { lockCardNative: jest.fn(() => fake) };
+  const lockedSync = createFakeLockedSync();
+  return { lockCardNative: jest.fn(() => fake), lockedSyncNative: jest.fn(() => lockedSync) };
 });
 jest.mock('expo-secure-store', () => {
   const values = new Map<string, string>();
   return {
-    getItemAsync: jest.fn(async (key: string) => values.get(key) ?? null),
-    setItemAsync: jest.fn(async (key: string, value: string) => {
+    AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY: 1,
+    WHEN_UNLOCKED: 5,
+    getItemAsync: jest.fn<Promise<string | null>, [string, unknown?]>(
+      async (key) => values.get(key) ?? null,
+    ),
+    getItem: jest.fn<string | null, [string, unknown?]>((key) => values.get(key) ?? null),
+    setItemAsync: jest.fn<Promise<void>, [string, string, unknown?]>(async (key, value) => {
       values.set(key, value);
     }),
-    deleteItemAsync: jest.fn(async (key: string) => {
+    setItem: jest.fn<void, [string, string, unknown?]>((key, value) => {
+      values.set(key, value);
+    }),
+    deleteItemAsync: jest.fn<Promise<void>, [string, unknown?]>(async (key) => {
       values.delete(key);
     }),
   };

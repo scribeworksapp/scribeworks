@@ -5,5 +5,6 @@ import WidgetKit
 struct LockCardWidgets: WidgetBundle {
   var body: some Widget {
     LockCardLiveActivity()
+    StatusWidget()
   }
 }
