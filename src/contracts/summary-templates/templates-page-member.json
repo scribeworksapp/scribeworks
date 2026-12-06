@@ -1,0 +1,87 @@
+{
+  "server": [
+    {
+      "id": "5b1e0c3a-0000-4a6e-9d10-000000000001",
+      "name": "Meeting",
+      "kind": "builtIn",
+      "changed": false,
+      "updateAvailable": false,
+      "whenToUse": "Several people discussing work: syncs, planning, project calls",
+      "sectionsLabel": "Overview · Key points · Decisions · Action items",
+      "inDetect": true,
+      "isFallback": false,
+      "duplicatedFromName": null,
+      "canEdit": false,
+      "canDuplicate": true,
+      "canDelete": false,
+      "canReset": false
+    },
+    {
+      "id": "5b1e0c3a-0000-4a6e-9d10-000000000002",
+      "name": "Interview",
+      "kind": "builtIn",
+      "changed": true,
+      "updateAvailable": false,
+      "whenToUse": "One side asks questions, the other answers: hiring, research, podcasts",
+      "sectionsLabel": "Overview · Topics · Notable answers · Follow-ups",
+      "inDetect": true,
+      "isFallback": false,
+      "duplicatedFromName": null,
+      "canEdit": false,
+      "canDuplicate": true,
+      "canDelete": false,
+      "canReset": false
+    },
+    {
+      "id": "5b1e0c3a-0000-4a6e-9d10-000000000006",
+      "name": "General",
+      "kind": "builtIn",
+      "changed": false,
+      "updateAvailable": false,
+      "whenToUse": "When nothing else fits",
+      "sectionsLabel": "Overview · Key points · Action items",
+      "inDetect": false,
+      "isFallback": true,
+      "duplicatedFromName": null,
+      "canEdit": false,
+      "canDuplicate": true,
+      "canDelete": false,
+      "canReset": false
+    },
+    {
+      "id": "5b1e0c3a-0000-4a6e-9d10-000000000007",
+      "name": "Customer call",
+      "kind": "server",
+      "changed": false,
+      "updateAvailable": false,
+      "whenToUse": "Calls with a customer about their account, feedback or a problem",
+      "sectionsLabel": "Overview · Their problems · What we promised · Follow-ups",
+      "inDetect": true,
+      "isFallback": false,
+      "duplicatedFromName": null,
+      "canEdit": false,
+      "canDuplicate": true,
+      "canDelete": false,
+      "canReset": false
+    }
+  ],
+  "yours": [
+    {
+      "id": "5b1e0c3a-0000-4a6e-9d10-000000000008",
+      "name": "Candidate debrief",
+      "kind": "personal",
+      "changed": false,
+      "updateAvailable": false,
+      "whenToUse": "My own notes straight after a candidate interview",
+      "sectionsLabel": "Verdict · Strengths · Concerns · Next steps",
+      "inDetect": true,
+      "isFallback": false,
+      "duplicatedFromName": "Interview",
+      "canEdit": true,
+      "canDuplicate": true,
+      "canDelete": true,
+      "canReset": false
+    }
+  ],
+  "canCreateServer": false
+}

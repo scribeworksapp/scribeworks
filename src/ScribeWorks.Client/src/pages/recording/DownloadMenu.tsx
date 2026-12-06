@@ -2,10 +2,18 @@ import { useState } from 'react';
 import { recordingApi } from '../../api/recording';
 import { DownloadIcon } from '../../components/icons';
 import type { TranscriptFormat } from '../../api/recordingsTypes';
+import { summaryApi } from '../../api/summary';
+import type { SummaryCard, SummaryDownloadFormat } from '../../api/summaryTypes';
 
 const formats: TranscriptFormat[] = ['txt', 'md', 'srt', 'vtt'];
 
 const speakerNote = 'with speaker names';
+
+const summaryRows: [SummaryDownloadFormat, string][] = [
+  ['md', 'Summary .md'],
+  ['txt', 'Summary .txt'],
+  ['both', 'Both .md'],
+];
 
 type Props = {
   id: string;
@@ -18,13 +26,17 @@ type Props = {
   onDownload?: () => void;
 };
 
+// summary is the live card, null for a viewer; its download rows show only when it is ready.
+type MenuProps = Props & { summary: SummaryCard | null };
+
 export function DownloadMenu({
   id,
   hasAudio,
   canDownloadAudio,
   withSpeakerNames,
   onDownload,
-}: Props) {
+  summary,
+}: MenuProps) {
   const [open, setOpen] = useState(false);
   const item = 'block rounded-md px-3 py-1.5 text-sm text-ink hover:bg-signal-soft';
   return (
@@ -65,6 +77,19 @@ export function DownloadMenu({
             </a>
           ))}
           {withSpeakerNames && <p className="px-3 py-1 text-meta text-ink-muted">{speakerNote}</p>}
+          {summary?.state === 'ready' &&
+            summaryRows.map(([format, label]) => (
+              <a
+                key={format}
+                role="menuitem"
+                className={item}
+                href={summaryApi.downloadUrl(id, format)}
+                download
+                onClick={onDownload}
+              >
+                {label}
+              </a>
+            ))}
         </div>
       )}
     </div>

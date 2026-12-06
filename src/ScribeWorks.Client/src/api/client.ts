@@ -6,6 +6,8 @@ export class ApiError extends Error {
   constructor(
     message: string,
     public readonly status: number,
+    // The field a 400 is about, when the body names one (ErrorResponse.field).
+    public readonly field?: string,
   ) {
     super(message);
   }
@@ -33,17 +35,21 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
     throw new ApiError('Not authorized', 401);
   }
   if (!response.ok) {
-    throw new ApiError(await errorMessage(response), response.status);
+    const { message, field } = await errorBody(response);
+    throw new ApiError(message, response.status, field);
   }
   return response.status === 204 ? (undefined as T) : response.json();
 }
 
-async function errorMessage(response: Response): Promise<string> {
+async function errorBody(response: Response): Promise<{ message: string; field?: string }> {
   try {
-    const parsed = (await response.json()) as { error?: string };
-    return parsed.error ?? `Request failed (${response.status})`;
+    const parsed = (await response.json()) as { error?: string; field?: string | null };
+    return {
+      message: parsed.error ?? `Request failed (${response.status})`,
+      field: parsed.field ?? undefined,
+    };
   } catch {
-    return `Request failed (${response.status})`;
+    return { message: `Request failed (${response.status})` };
   }
 }
 

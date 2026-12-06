@@ -1,0 +1,21 @@
+{
+  "state": "queued",
+  "stateLabel": "Queued",
+  "stateDetail": "Waiting for 2 other summaries to finish.",
+  "partsDone": null,
+  "partsTotal": null,
+  "pollAfterMs": 3000,
+  "template": null,
+  "notSure": null,
+  "regenerating": null,
+  "editedLabel": null,
+  "madeLabel": null,
+  "olderTemplateVersion": false,
+  "error": null,
+  "canSetUp": false,
+  "overview": null,
+  "sections": [],
+  "markdown": null,
+  "copyText": null,
+  "details": null
+}

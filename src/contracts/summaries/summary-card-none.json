@@ -1,0 +1,21 @@
+{
+  "state": "none",
+  "stateLabel": "No summary yet",
+  "stateDetail": null,
+  "partsDone": null,
+  "partsTotal": null,
+  "pollAfterMs": null,
+  "template": null,
+  "notSure": null,
+  "regenerating": null,
+  "editedLabel": null,
+  "madeLabel": null,
+  "olderTemplateVersion": false,
+  "error": null,
+  "canSetUp": false,
+  "overview": null,
+  "sections": [],
+  "markdown": null,
+  "copyText": null,
+  "details": null
+}

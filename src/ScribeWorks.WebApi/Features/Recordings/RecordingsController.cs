@@ -26,7 +26,7 @@ public class RecordingsController(IRecordingService recordings, IRecordingList l
     [HttpGet]
     [ProducesResponseType<RecordingsPageView>(StatusCodes.Status200OK)]
     [ProducesResponseType<ErrorResponse>(StatusCodes.Status400BadRequest)]
-    public Task<RecordingsPageView> List(string? q, string? source, string? owner) => list.ListAsync(q, source, owner);
+    public Task<RecordingsPageView> List(string? q, string? source, string? owner, string? summary) => list.ListAsync(q, source, owner, summary);
 
     [HttpGet("{id:guid}")]
     [ProducesResponseType<RecordingPageView>(StatusCodes.Status200OK)]

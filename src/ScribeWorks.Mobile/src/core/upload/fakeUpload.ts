@@ -6,6 +6,7 @@ import {
   type SharedRecordingRow,
   type SharedRecordingsPage,
 } from './RecordingsApi';
+import type { SummaryCard } from '../summary/types';
 import {
   defaultUploadSettings,
   type UploadSettings,
@@ -15,6 +16,8 @@ import {
 export interface FakeRecordingsApi extends RecordingsApi {
   created: CreateRecordingRequest[];
   audio: { id: string; uri: string; mimeType: string }[];
+  // The card getSummary answers with, per server id; unset ids fail like a 404.
+  summaries: Map<string, SummaryCard>;
 }
 
 // What the golden shows for someone else's recording: no phone name, no sharing label, a shared label.
@@ -33,6 +36,7 @@ const sharedRow: SharedRecordingRow = {
   access: 'view',
   sharingLabel: null,
   sharedLabel: '4 Dec · with you',
+  summary: { kind: 'none', label: 'None' },
 };
 
 const sharedPage: SharedRecordingsPage = {
@@ -90,6 +94,27 @@ const sharedRecordingPage: ServerRecordingPage = {
   sharingLabel: null,
   sharedLabel: 'Shared 4 Dec',
   canDownloadAudio: false,
+  summary: {
+    state: 'none',
+    stateLabel: 'No summary yet',
+    stateDetail: null,
+    partsDone: null,
+    partsTotal: null,
+    pollAfterMs: null,
+    template: null,
+    notSure: null,
+    regenerating: null,
+    editedLabel: null,
+    madeLabel: null,
+    olderTemplateVersion: false,
+    error: null,
+    canSetUp: false,
+    overview: null,
+    sections: [],
+    markdown: null,
+    copyText: null,
+    details: null,
+  },
   webhooks: null,
 };
 
@@ -98,6 +123,7 @@ export function createFakeRecordingsApi(): FakeRecordingsApi {
   const fake: FakeRecordingsApi = {
     created: [],
     audio: [],
+    summaries: new Map(),
     createRecording: async (request) => {
       const key = `${request.sourceKind}:${request.externalId}`;
       const existing = known.get(key);
@@ -118,6 +144,11 @@ export function createFakeRecordingsApi(): FakeRecordingsApi {
       state: 'approved',
       isAdmin: false,
     }),
+    getSummary: async (serverId) => {
+      const card = fake.summaries.get(serverId);
+      if (!card) throw new ApiFailure('client', 404, 'not_found (404)');
+      return card;
+    },
     listShared: async () => sharedPage,
     getRecording: async (id) => {
       if (id !== sharedRow.id) throw new ApiFailure('client', 404);

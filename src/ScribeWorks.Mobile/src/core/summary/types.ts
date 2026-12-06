@@ -1,0 +1,75 @@
+// Mirrors C1, the summary card view (src/contracts/summaries/summary-card*.json).
+export type SummaryState =
+  | 'none'
+  | 'notSetUp'
+  | 'tooShort'
+  | 'queued'
+  | 'detecting'
+  | 'summarising'
+  | 'combining'
+  | 'failed'
+  | 'ready';
+
+export interface SummaryTemplateRef {
+  id: string;
+  name: string;
+  label: string;
+}
+
+export interface SummaryChoice {
+  templateId: string;
+  label: string;
+}
+
+export interface SummaryNotSure {
+  message: string;
+  choices: SummaryChoice[];
+}
+
+export interface SummaryItem {
+  text: string;
+  owner: string | null;
+  noOwnerSaid: boolean;
+  atMs: number | null;
+  atLabel: string | null;
+}
+
+export interface SummarySection {
+  heading: string;
+  items: SummaryItem[];
+}
+
+export interface SummaryDetails {
+  template: string;
+  detected: string | null;
+  runnerUp: string | null;
+  sampleRead: string | null;
+  made: string;
+  model: string;
+  sentTo: string;
+  parts: string;
+  versions: string;
+}
+
+export interface SummaryCard {
+  state: SummaryState;
+  stateLabel: string;
+  stateDetail: string | null;
+  partsDone: number | null;
+  partsTotal: number | null;
+  // Null when nothing is running: the screen polls only while it is set.
+  pollAfterMs: number | null;
+  template: SummaryTemplateRef | null;
+  notSure: SummaryNotSure | null;
+  regenerating: string | null;
+  editedLabel: string | null;
+  madeLabel: string | null;
+  olderTemplateVersion: boolean;
+  error: string | null;
+  canSetUp: boolean;
+  overview: string | null;
+  sections: SummarySection[];
+  markdown: string | null;
+  copyText: string | null;
+  details: SummaryDetails | null;
+}

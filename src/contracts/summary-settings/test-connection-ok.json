@@ -1,0 +1,10 @@
+{
+  "ok": true,
+  "message": "The model answered in 1.4 s",
+  "detail": "With 8,192 tokens, a 1-hour transcript (about 9,000 words) is summarised in about 4 parts.",
+  "models": [
+    "meta-llama/llama-3.1-8b-instruct"
+  ],
+  "seconds": 1.4,
+  "partsEstimate": "about 4 parts"
+}

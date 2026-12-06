@@ -22,6 +22,8 @@ test('settings: section tabs', async ({ mount }) => {
 
   await expect(component.getByRole('tab')).toHaveText([
     'Phones',
+    'Summaries',
+    'Summary templates',
     'Agents',
     'Webhooks',
     'People',
@@ -37,6 +39,32 @@ test('settings: section tabs', async ({ mount }) => {
     'aria-selected',
     'true',
   );
+});
+
+test('settings: /settings/summaries opens the Summaries section', async ({ mount }) => {
+  const component = await mount(<SettingsPageStory />, {
+    hooksConfig: { route: '/settings/summaries' },
+  });
+
+  await expect(component.getByRole('tab', { name: 'Summaries' })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
+  await expect(component.getByTestId('settings-summaries')).toBeAttached();
+});
+
+test('settings: /settings/summary-templates opens the Summary templates section', async ({
+  mount,
+}) => {
+  const component = await mount(<SettingsPageStory />, {
+    hooksConfig: { route: '/settings/summary-templates' },
+  });
+
+  await expect(component.getByRole('tab', { name: 'Summary templates' })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
+  await expect(component.getByTestId('settings-summary-templates')).toBeAttached();
 });
 
 test('settings: /settings/webhooks opens the Webhooks section', async ({ mount, page }) => {
@@ -59,7 +87,13 @@ test('settings: a member sees no This server group', async ({ mount, page }) => 
   });
 
   await expect(component.getByRole('heading', { name: 'You', exact: true })).toBeVisible();
-  await expect(component.getByRole('tab')).toHaveText(['Phones', 'Agents', 'Webhooks']);
+  await expect(component.getByRole('tab')).toHaveText([
+    'Phones',
+    'Summaries',
+    'Summary templates',
+    'Agents',
+    'Webhooks',
+  ]);
   await expect(component.getByRole('heading', { name: 'This server', exact: true })).toHaveCount(0);
   await expect(component.getByRole('tab', { name: 'Server webhooks' })).toHaveCount(0);
 });

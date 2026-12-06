@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createFakeSessionStore } from '../core/session/fakeSessionStore';
+import type { SummaryCard } from '../core/summary/types';
 import { ApiFailure, type RecordingsApi } from '../core/upload/RecordingsApi';
 import { golden } from './goldenShape';
 import { createHttpRecordingsApi, type HttpPorts } from './httpRecordingsApi';
@@ -130,6 +131,29 @@ describe('api', () => {
     });
     expect(await failure(out.me())).toBe('unauthorized');
     expect(calls).toEqual([]);
+  });
+});
+
+describe('getSummary', () => {
+  it('getSummary parses the ready card', async () => {
+    const card = golden('summaries/summary-card-ready.json');
+    const { api, calls } = apiWith(() => ({ status: 200, body: card }));
+    const result: SummaryCard = await api.getSummary('rec 1');
+    expect(result).toEqual(card);
+    expect(result.state).toBe('ready');
+    expect(result.sections[0].items[0].atLabel).toBe('04:12');
+    expect(calls[0].url).toBe('https://scribe.example.com/api/recordings/rec%201/summary');
+    expect(calls[0].init?.headers).toMatchObject({ Authorization: 'Bearer swd_secret' });
+  });
+
+  it('getSummary maps 404 to client and no network to offline', async () => {
+    const notFound = apiWith(() => ({
+      status: 404,
+      body: golden('summaries/error-not-found.json'),
+    }));
+    expect(await failure(notFound.api.getSummary('x'))).toBe('client');
+    const down = apiWith(() => new TypeError('Network request failed'));
+    expect(await failure(down.api.getSummary('x'))).toBe('offline');
   });
 });
 

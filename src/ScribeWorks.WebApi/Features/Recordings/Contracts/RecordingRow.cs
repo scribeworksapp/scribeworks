@@ -1,3 +1,5 @@
+using ScribeWorks.WebApi.Features.Summaries.Contracts;
+
 namespace ScribeWorks.WebApi.Features.Recordings.Contracts;
 
 /// <summary>
@@ -18,4 +20,5 @@ public record RecordingRow(
     string? OwnerPhotoUrl,
     string Access,
     string? SharingLabel,
-    string? SharedLabel);
+    string? SharedLabel,
+    SummaryRowView Summary);

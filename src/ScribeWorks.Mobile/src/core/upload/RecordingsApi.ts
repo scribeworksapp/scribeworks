@@ -1,5 +1,6 @@
 import type { SourceKind } from '../sources/types';
 import type { Segment } from '../recordings/types';
+import type { SummaryCard } from '../summary/types';
 import type { SpeakerSegment, SpeakersView } from '../speakers/SpeakersApi';
 
 // C1 request body. Dates are ISO 8601 with an offset.
@@ -47,6 +48,8 @@ export interface SharedRecordingRow {
   access: ServerRowAccess;
   sharingLabel: string | null;
   sharedLabel: string | null;
+  // The web's summary pill (SCR-3). The phone doesn't show it.
+  summary: { kind: string; label: string };
 }
 
 // GET /api/recordings?owner=others
@@ -89,6 +92,8 @@ export interface ServerRecordingPage {
   canDownloadAudio: boolean;
   // The web's webhooks box (H5), the owner's only: null for a viewer. The phone doesn't show it.
   webhooks: unknown;
+  // The summary card (SCR-3). The phone reads its own recordings' summaries with getSummary; summaries are the owner's.
+  summary: SummaryCard;
 }
 
 export type ApiFailureKind =
@@ -111,6 +116,8 @@ export interface RecordingsApi {
   createRecording(request: CreateRecordingRequest): Promise<{ id: string; created: boolean }>;
   putAudio(id: string, uri: string, mimeType: string): Promise<void>;
   me(): Promise<Me>;
+  // C1: GET /api/recordings/{id}/summary. A 404 is an ApiFailure of kind client.
+  getSummary(serverId: string): Promise<SummaryCard>;
   // Recordings other people shared with this person (C7).
   listShared(): Promise<SharedRecordingsPage>;
   // 404 is ApiFailure('client', 404).

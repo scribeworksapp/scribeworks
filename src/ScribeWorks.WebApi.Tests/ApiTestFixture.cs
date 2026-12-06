@@ -7,7 +7,8 @@ namespace ScribeWorks.WebApi.Tests;
 
 // Shared plumbing for black-box API fixtures: each fixture gets its own app (and temp SQLite file) and a client signed in as
 // the bootstrap admin. Prerequisite data is created through the public API only, never by reaching into the database;
-// the one exception is TestUsers, which sets people up through IUserAccounts.
+// the exceptions are TestUsers, which sets people up through IUserAccounts, and the summary helpers SummarySeed and
+// SummaryProbe, which write and read the template and summary rows only the seeder or the worker produce.
 public abstract class ApiTestFixture
 {
     protected const string ADMIN_EMAIL = "admin@example.test";

@@ -13,6 +13,12 @@ public class ExceptionProbeController : ApiControllerBase
     [HttpGet("too-many-requests")]
     public OkResult TooManyRequests() => throw new TooManyRequestsException("slow down");
 
+    [HttpGet("bad-request-field")]
+    public OkResult BadRequestWithField() => throw new BadRequestException("A template needs a name.", "name");
+
+    [HttpGet("bad-request-no-field")]
+    public OkResult BadRequestWithoutField() => throw new BadRequestException("Not a thing.");
+
     [HttpGet("forbidden")]
     public OkResult Forbidden() => throw new ForbiddenException("owner_only");
 

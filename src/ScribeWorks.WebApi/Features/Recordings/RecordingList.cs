@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using Agoda.IoC.Core;
 using Microsoft.EntityFrameworkCore;
 using ScribeWorks.WebApi.Data;
@@ -5,6 +6,10 @@ using ScribeWorks.WebApi.Features.Recordings.Contracts;
 using ScribeWorks.WebApi.Features.Accounts;
 using ScribeWorks.WebApi.Features.Recordings.Data;
 using ScribeWorks.WebApi.Features.Recordings.Sharing.Data;
+using ScribeWorks.WebApi.Features.Summaries;
+using ScribeWorks.WebApi.Features.Summaries.Contracts;
+using ScribeWorks.WebApi.Features.Summaries.Data;
+using ScribeWorks.WebApi.Infrastructure;
 using ScribeWorks.WebApi.Infrastructure.Identity;
 
 namespace ScribeWorks.WebApi.Features.Recordings;
@@ -13,19 +18,22 @@ namespace ScribeWorks.WebApi.Features.Recordings;
 public interface IRecordingList
 {
     // owner is mine (the default), others or all; anything else is 400 bad_owner.
-    Task<RecordingsPageView> ListAsync(string? query, string? source, string? owner);
+    // summary is any (or empty), has, none or failed: has is a current summary text with no failure, failed is a failed job,
+    // none is everything else (no row, or a first job still waiting). q also matches the current summary text.
+    Task<RecordingsPageView> ListAsync(string? query, string? source, string? owner, string? summary);
 }
 
 [RegisterPerRequest(For = typeof(IRecordingList))]
-public class RecordingList(AppDbContext db, ICurrentUser currentUser, TimeProvider clock) : IRecordingList
+public class RecordingList(AppDbContext db, ICurrentUser currentUser, TimeProvider clock, ISummaryViews summaryViews) : IRecordingList
 {
-    public async Task<RecordingsPageView> ListAsync(string? query, string? source, string? owner)
+    public async Task<RecordingsPageView> ListAsync(string? query, string? source, string? owner, string? summary)
     {
         var filter = OwnerFilter.Parse(owner);
         var userId = currentUser.Id ?? throw new InvalidOperationException("A recording is always reached by a signed-in person.");
         var me = await db.Users.AsNoTracking().SingleAsync(u => u.Id == userId);
         SourceKind? kind = string.IsNullOrWhiteSpace(source) ? null : SourceKinds.Parse(source);
         var needle = string.IsNullOrWhiteSpace(query) ? null : $"%{EscapeLike(query.Trim())}%";
+        var bySummary = SummaryFilter(summary);
         var now = clock.GetUtcNow();
 
         var mine = db.Recordings.AsNoTracking().Where(r => r.UserId == userId && r.DeletedAt == null);
@@ -48,22 +56,27 @@ public class RecordingList(AppDbContext db, ICurrentUser currentUser, TimeProvid
         {
             var own = mine;
             own = kind == null ? own : own.Where(r => r.SourceKind == kind);
-            own = needle == null ? own : own.Where(r => EF.Functions.Like(r.Title, needle, "\\"));
+            own = needle == null ? own : own.Where(Matches(needle));
+            own = bySummary == null ? own : own.Where(bySummary);
             var ownRows = await own.OrderByDescending(r => r.RecordedAt).ToListAsync();
             var ids = ownRows.Select(r => r.Id).ToList();
             var personShares = (await db.RecordingShares.AsNoTracking()
                     .Where(s => ids.Contains(s.RecordingId) && s.Via == ShareVia.Person && s.RevokedAt == null)
                     .GroupBy(s => s.RecordingId).Select(g => new { Id = g.Key, Count = g.Count() }).ToListAsync())
                 .ToDictionary(g => g.Id, g => g.Count);
-            entries.AddRange(ownRows.Select(r => (r.RecordedAt, r, OwnRow(r, me, personShares.GetValueOrDefault(r.Id)))));
+            var summaries = await summaryViews.RowSummariesAsync(ids);
+            entries.AddRange(ownRows.Select(r => (r.RecordedAt, r, OwnRow(r, me, personShares.GetValueOrDefault(r.Id), summaries[r.Id]))));
         }
 
         if (filter != OwnerFilter.MINE)
         {
             var others = shared;
             others = kind == null ? others : others.Where(x => x.Recording.SourceKind == kind);
-            others = needle == null ? others : others.Where(x => EF.Functions.Like(x.Recording.Title, needle, "\\"));
-            entries.AddRange((await others.OrderByDescending(x => x.Recording.RecordedAt).ToListAsync()).Select(x => (x.Recording.RecordedAt, x.Recording, OtherRow(new SharedEntry(x.Recording, x.Share, x.OwnerName, x.OwnerPhotoUrl), now))));
+            others = needle == null ? others : others.Where(x => db.Recordings.Where(Matches(needle)).Select(r => r.Id).Contains(x.Recording.Id));
+            others = bySummary == null ? others : others.Where(x => db.Recordings.Where(bySummary).Select(r => r.Id).Contains(x.Recording.Id));
+            var otherRows = await others.OrderByDescending(x => x.Recording.RecordedAt).ToListAsync();
+            var summaries = await summaryViews.RowSummariesAsync(otherRows.Select(x => x.Recording.Id).ToList());
+            entries.AddRange(otherRows.Select(x => (x.Recording.RecordedAt, x.Recording, OtherRow(new SharedEntry(x.Recording, x.Share, x.OwnerName, x.OwnerPhotoUrl), now, summaries[x.Recording.Id]))));
         }
 
         // Each side is sorted in SQL; the merge of the two is sorted again here.
@@ -88,14 +101,14 @@ public class RecordingList(AppDbContext db, ICurrentUser currentUser, TimeProvid
             new OwnerCounts(ownTotal, sharedTotal, ownTotal + sharedTotal));
     }
 
-    private static RecordingRow OwnRow(Recording r, User me, int personShares) => RowOf(
-        r, r.PhoneName, me.Name, me.PhotoUrl, "owner", SharingLabels.For(r.LinkScope, personShares), null);
+    private static RecordingRow OwnRow(Recording r, User me, int personShares, SummaryRowView summary) => RowOf(
+        r, r.PhoneName, me.Name, me.PhotoUrl, "owner", SharingLabels.For(r.LinkScope, personShares), null, summary);
 
-    private static RecordingRow OtherRow(SharedEntry x, DateTimeOffset now) => x.Share.Via == ShareVia.Link
-        ? RowOf(x.Recording, null, x.OwnerName, x.OwnerPhotoUrl, "link", null, SharingLabels.LinkOpened(x.Share.CreatedAt, now))
-        : RowOf(x.Recording, null, x.OwnerName, x.OwnerPhotoUrl, "view", null, SharingLabels.WithYou(x.Share.CreatedAt, now));
+    private static RecordingRow OtherRow(SharedEntry x, DateTimeOffset now, SummaryRowView summary) => x.Share.Via == ShareVia.Link
+        ? RowOf(x.Recording, null, x.OwnerName, x.OwnerPhotoUrl, "link", null, SharingLabels.LinkOpened(x.Share.CreatedAt, now), summary)
+        : RowOf(x.Recording, null, x.OwnerName, x.OwnerPhotoUrl, "view", null, SharingLabels.WithYou(x.Share.CreatedAt, now), summary);
 
-    private static RecordingRow RowOf(Recording r, string? phoneName, string ownerName, string? ownerPhotoUrl, string access, string? sharingLabel, string? sharedLabel) => new(
+    private static RecordingRow RowOf(Recording r, string? phoneName, string ownerName, string? ownerPhotoUrl, string access, string? sharingLabel, string? sharedLabel, SummaryRowView summary) => new(
         r.Id,
         r.Title,
         RecordingLabels.Kind(r.SourceKind),
@@ -109,7 +122,28 @@ public class RecordingList(AppDbContext db, ICurrentUser currentUser, TimeProvid
         ownerPhotoUrl,
         access,
         sharingLabel,
-        sharedLabel);
+        sharedLabel,
+        summary);
+
+    // The title, or the current summary text (SCR-3).
+    private Expression<Func<Recording, bool>> Matches(string needle)
+        => r => EF.Functions.Like(r.Title, needle, "\\")
+            || db.Summaries.Any(s => s.RecordingId == r.Id
+                && db.SummaryVersions.Any(v => v.RecordingId == r.Id && v.Number == s.CurrentVersionNumber && EF.Functions.Like(v.Markdown, needle, "\\")));
+
+    private Expression<Func<Recording, bool>>? SummaryFilter(string? filter)
+    {
+        var failed = db.Summaries.Where(s => s.State == SummaryState.Failed).Select(s => s.RecordingId);
+        var has = db.Summaries.Where(s => s.State != SummaryState.Failed && s.CurrentVersionNumber != null).Select(s => s.RecordingId);
+        return filter?.Trim().ToLowerInvariant() switch
+        {
+            null or "" or "any" => null,
+            "has" => r => has.Contains(r.Id),
+            "failed" => r => failed.Contains(r.Id),
+            "none" => r => !has.Contains(r.Id) && !failed.Contains(r.Id),
+            _ => throw new BadRequestException($"Unknown summary filter '{filter}'."),
+        };
+    }
 
     private static string EscapeLike(string text) => text.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_");
 

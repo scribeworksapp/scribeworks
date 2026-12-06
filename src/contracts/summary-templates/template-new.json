@@ -1,0 +1,25 @@
+{
+  "id": null,
+  "name": "",
+  "kind": "personal",
+  "scope": "personal",
+  "canChooseScope": true,
+  "whenToUse": "",
+  "inDetect": true,
+  "isFallback": false,
+  "changed": false,
+  "updateAvailable": false,
+  "version": 1,
+  "sections": [],
+  "instructions": "",
+  "canEdit": true,
+  "canDelete": false,
+  "canReset": false,
+  "recordings": [
+    {
+      "id": "0193a7c2-0000-7000-8000-000000000001",
+      "title": "Customer call, onboarding feedback",
+      "recordedLabel": "Mon 24 Nov 15:15"
+    }
+  ]
+}

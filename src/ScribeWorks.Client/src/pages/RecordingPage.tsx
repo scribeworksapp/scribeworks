@@ -4,6 +4,7 @@ import { ChevronIcon, SearchIcon } from '../components/icons';
 import { ApiError } from '../api/client';
 import { recordingApi } from '../api/recording';
 import type { RecordingPage as RecordingView } from '../api/recordingsTypes';
+import type { SummaryCard as SummaryCardView } from '../api/summaryTypes';
 import { useLiveEvent, useReReadOnLive } from '../realtime/hooks';
 import { currentSegment } from './recording/currentSegment';
 import { NoAccess, AccessLost } from './recording/NoAccess';
@@ -18,6 +19,8 @@ import { linkedMoment } from './recording/linkedMoment';
 import { Player } from './recording/Player';
 import { RecordingSourceIcon } from './recordings/RecordingSourceIcon';
 import { RenameTitle } from './recording/RenameTitle';
+import { SummaryCard } from './recording/summary/SummaryCard';
+import { useSummaryPoll } from './recording/summary/useSummaryPoll';
 import { LineSelectionProvider } from './recording/speakers/LineSelectionProvider';
 import { SelectionBar } from './recording/speakers/SelectionBar';
 import { SpeakerShell } from './recording/speakers/SpeakerShell';
@@ -158,9 +161,24 @@ function RecordingBody({
   const [activeMatch, setActiveMatch] = useState(0);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  // The live card: the card, the side panel and the download menu all read this one.
+  // Summaries are the owner's: a viewer sees no card and never polls the owner-only summary API.
+  const [summary, setSummary] = useState<SummaryCardView>(recording.summary);
+  useSummaryPoll(
+    recording.id,
+    recording.access === 'viewer' ? { ...summary, pollAfterMs: null } : summary,
+    setSummary,
+  );
+  // A live re-read of the recording brings a fresher card than the one this body started from.
+  const [readCard, setReadCard] = useState(recording.summary);
+  if (readCard !== recording.summary) {
+    setReadCard(recording.summary);
+    setSummary(recording.summary);
+  }
   const [removeError, setRemoveError] = useState<string | null>(null);
 
   const viewer = recording.access === 'viewer';
+  const ownSummary = viewer ? null : summary;
 
   // An <audio> element doesn't say why it failed, so each error reads the page again: a 404 shows S20, anything else
   // leaves the page as it is.
@@ -269,6 +287,7 @@ function RecordingBody({
               canDownloadAudio={recording.canDownloadAudio}
               withSpeakerNames={recording.speakers.state === 'done'}
               onDownload={onProbe}
+              summary={ownSummary}
             />
           </div>
         </div>
@@ -316,81 +335,91 @@ function RecordingBody({
             </div>
 
             <div className="grid items-start gap-4 lg:grid-cols-[1fr_300px]">
-              <LineSelectionProvider>
-                <section aria-label="Transcript" className="panel">
-                  <div className="flex items-center justify-between gap-3 border-b border-edge p-3">
-                    <span className="text-meta text-ink-muted">
-                      {linkNote && linkedSecond !== null && recording.audioUrl !== null
-                        ? `Opened at ${formatClock(linkedSecond)} from a link. Press play to listen from here.`
-                        : 'Click a line to play from there'}
-                    </span>
-                    <div className="flex items-center gap-2">
-                      <span className="relative">
-                        <SearchIcon
-                          size={14}
-                          aria-hidden="true"
-                          className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-ink-muted"
-                        />
-                        <input
-                          type="search"
-                          aria-label="Find in transcript"
-                          placeholder="Find in transcript"
-                          value={query}
-                          onChange={(e) => {
-                            setQuery(e.target.value);
-                            setActiveMatch(0);
-                          }}
-                          onKeyDown={(e) => {
-                            if (e.key === 'Enter') step(e.shiftKey ? -1 : 1);
-                          }}
-                          className="rounded-lg border border-edge-strong bg-panel py-1.5 pl-8 pr-3 text-sm text-ink"
-                        />
-                      </span>
-                      {query.trim() !== '' && (
-                        <>
-                          <span aria-live="polite" className="text-meta text-ink-muted">
-                            {matches.length === 0
-                              ? 'No matches'
-                              : `${activeMatch + 1} of ${matches.length}`}
-                          </span>
-                          <button
-                            type="button"
-                            aria-label="Previous match"
-                            onClick={() => step(-1)}
-                            className="px-1 text-ink"
-                          >
-                            ↑
-                          </button>
-                          <button
-                            type="button"
-                            aria-label="Next match"
-                            onClick={() => step(1)}
-                            className="px-1 text-ink"
-                          >
-                            ↓
-                          </button>
-                        </>
-                      )}
-                    </div>
-                  </div>
-                  <SelectionBar />
-                  <TranscriptView
-                    segments={recording.segments}
-                    playing={playing}
-                    matches={matches}
-                    activeMatch={activeMatch}
-                    linkedLine={
-                      linkedSecond === null
-                        ? undefined
-                        : currentSegment(recording.segments, linkedSecond * 1000)
-                    }
+              <div className="grid gap-4">
+                {ownSummary && (
+                  <SummaryCard
+                    recordingId={recording.id}
+                    card={ownSummary}
+                    onCard={setSummary}
                     onSeek={seek}
                   />
-                </section>
-              </LineSelectionProvider>
+                )}
+                <LineSelectionProvider>
+                  <section aria-label="Transcript" className="panel">
+                    <div className="flex items-center justify-between gap-3 border-b border-edge p-3">
+                      <span className="text-meta text-ink-muted">
+                        {linkNote && linkedSecond !== null && recording.audioUrl !== null
+                          ? `Opened at ${formatClock(linkedSecond)} from a link. Press play to listen from here.`
+                          : 'Click a line to play from there'}
+                      </span>
+                      <div className="flex items-center gap-2">
+                        <span className="relative">
+                          <SearchIcon
+                            size={14}
+                            aria-hidden="true"
+                            className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-ink-muted"
+                          />
+                          <input
+                            type="search"
+                            aria-label="Find in transcript"
+                            placeholder="Find in transcript"
+                            value={query}
+                            onChange={(e) => {
+                              setQuery(e.target.value);
+                              setActiveMatch(0);
+                            }}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter') step(e.shiftKey ? -1 : 1);
+                            }}
+                            className="rounded-lg border border-edge-strong bg-panel py-1.5 pl-8 pr-3 text-sm text-ink"
+                          />
+                        </span>
+                        {query.trim() !== '' && (
+                          <>
+                            <span aria-live="polite" className="text-meta text-ink-muted">
+                              {matches.length === 0
+                                ? 'No matches'
+                                : `${activeMatch + 1} of ${matches.length}`}
+                            </span>
+                            <button
+                              type="button"
+                              aria-label="Previous match"
+                              onClick={() => step(-1)}
+                              className="px-1 text-ink"
+                            >
+                              ↑
+                            </button>
+                            <button
+                              type="button"
+                              aria-label="Next match"
+                              onClick={() => step(1)}
+                              className="px-1 text-ink"
+                            >
+                              ↓
+                            </button>
+                          </>
+                        )}
+                      </div>
+                    </div>
+                    <SelectionBar />
+                    <TranscriptView
+                      segments={recording.segments}
+                      playing={playing}
+                      matches={matches}
+                      activeMatch={activeMatch}
+                      linkedLine={
+                        linkedSecond === null
+                          ? undefined
+                          : currentSegment(recording.segments, linkedSecond * 1000)
+                      }
+                      onSeek={seek}
+                    />
+                  </section>
+                </LineSelectionProvider>
+              </div>
               <div className="grid gap-4">
                 <SpeakersCard />
-                <DetailsPanel recording={recording} />
+                <DetailsPanel recording={recording} summary={ownSummary} />
                 {recording.webhooks && (
                   <WebhooksBox
                     recordingId={recording.id}

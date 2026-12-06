@@ -1,0 +1,62 @@
+{
+  "isAdmin": true,
+  "yourDefault": {
+    "mode": "detect",
+    "templateId": null,
+    "templateName": null,
+    "templates": [
+      {
+        "id": "5b1e0c3a-0000-4a6e-9d10-000000000001",
+        "name": "Meeting",
+        "kind": "builtIn",
+        "inDetect": true
+      },
+      {
+        "id": "5b1e0c3a-0000-4a6e-9d10-000000000002",
+        "name": "Interview",
+        "kind": "builtIn",
+        "inDetect": true
+      },
+      {
+        "id": "5b1e0c3a-0000-4a6e-9d10-000000000006",
+        "name": "General",
+        "kind": "builtIn",
+        "inDetect": false
+      }
+    ]
+  },
+  "privacy": {
+    "isSetUp": true,
+    "host": "openrouter.ai",
+    "url": "https://openrouter.ai/api/v1",
+    "model": "meta-llama/llama-3.1-8b-instruct",
+    "adminName": "Joel"
+  },
+  "admin": {
+    "endpoint": {
+      "baseUrl": "http://ollama.lan:11434/v1",
+      "model": "meta-llama/llama-3.1-8b-instruct",
+      "contextTokens": 8192,
+      "hasKey": true,
+      "keyHint": "3f9a",
+      "lockedBy": {
+        "baseUrl": "SCRIBEWORKS_LLM_BASE_URL",
+        "apiKey": null,
+        "model": null,
+        "contextTokens": null
+      }
+    },
+    "defaults": {
+      "autoSummarise": true,
+      "newPeopleMode": "detect",
+      "newPeopleTemplateId": null,
+      "newPeopleTemplateName": null,
+      "backfill": {
+        "running": false,
+        "withoutSummary": 38,
+        "done": 0,
+        "label": "38 recordings have no summary."
+      }
+    }
+  }
+}

@@ -5,6 +5,7 @@ import { pushLive } from '../test-support/live';
 import { RecordingPageStory } from './RecordingPageStory';
 import { readFileSync } from 'node:fs';
 import type { RecordingPage } from '../api/recordingsTypes';
+import { summaryTestIds } from './recording/summary/testIds';
 
 const golden = JSON.parse(
   readFileSync(
@@ -71,6 +72,30 @@ for (const scheme of ['light', 'dark'] as const) {
     await expect(component).toHaveScreenshot(`recording-${scheme}.png`);
   });
 }
+
+test('RecordingPage: summary card sits above the transcript', async ({ mount, page }) => {
+  const ready = JSON.parse(
+    readFileSync(
+      new URL('../../../contracts/summaries/summary-card-ready.json', import.meta.url),
+      'utf8',
+    ),
+  ) as RecordingPage['summary'];
+  await page.route(`**/api/recordings/${id}`, (r) =>
+    r.fulfill({ json: { ...golden, summary: ready } }),
+  );
+  const component = await mount(<RecordingPageStory />, route);
+
+  const card = component.getByTestId(summaryTestIds.card);
+  const transcript = component.getByRole('region', { name: 'Transcript' });
+  await expect(card).toBeVisible();
+  for (const piece of ['header', 'body', 'stateView'] as const) {
+    await expect(card.getByTestId(summaryTestIds[piece])).toBeAttached();
+  }
+  await expect(component.getByTestId(summaryTestIds.details)).toBeAttached();
+  const cardBox = await card.boundingBox();
+  const transcriptBox = await transcript.boundingBox();
+  expect(cardBox!.y + cardBox!.height).toBeLessThanOrEqual(transcriptBox!.y);
+});
 
 test('recording: details show Copied and Transcribed only when present', async ({
   mount,

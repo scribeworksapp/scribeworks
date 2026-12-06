@@ -11,6 +11,7 @@ import { RecordingScreen } from './RecordingScreen';
 jest.mock('expo-router', () => ({
   useRouter: () => ({ back: jest.fn() }),
   useLocalSearchParams: () => ({ id: 'rec-1' }),
+  useIsFocused: () => true,
 }));
 
 // The real screen, transcript and naming sheet, on the golden done view (Speaker 4 has no name).

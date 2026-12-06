@@ -14,7 +14,11 @@
       "ownerPhotoUrl": null,
       "access": "view",
       "sharingLabel": null,
-      "sharedLabel": null
+      "sharedLabel": null,
+      "summary": {
+        "kind": "none",
+        "label": "None"
+      }
     },
     {
       "id": "00000000-0000-4000-8000-000000000002",
@@ -30,7 +34,11 @@
       "ownerPhotoUrl": null,
       "access": "owner",
       "sharingLabel": "Private",
-      "sharedLabel": null
+      "sharedLabel": null,
+      "summary": {
+        "kind": "none",
+        "label": "None"
+      }
     },
     {
       "id": "00000000-0000-4000-8000-000000000102",
@@ -46,7 +54,11 @@
       "ownerPhotoUrl": null,
       "access": "owner",
       "sharingLabel": "Private",
-      "sharedLabel": null
+      "sharedLabel": null,
+      "summary": {
+        "kind": "none",
+        "label": "None"
+      }
     },
     {
       "id": "00000000-0000-4000-8000-000000000103",
@@ -62,7 +74,11 @@
       "ownerPhotoUrl": null,
       "access": "owner",
       "sharingLabel": "Private",
-      "sharedLabel": null
+      "sharedLabel": null,
+      "summary": {
+        "kind": "none",
+        "label": "None"
+      }
     },
     {
       "id": "00000000-0000-4000-8000-000000000104",
@@ -78,7 +94,11 @@
       "ownerPhotoUrl": null,
       "access": "owner",
       "sharingLabel": "Private",
-      "sharedLabel": null
+      "sharedLabel": null,
+      "summary": {
+        "kind": "none",
+        "label": "None"
+      }
     },
     {
       "id": "00000000-0000-4000-8000-000000000105",
@@ -94,7 +114,11 @@
       "ownerPhotoUrl": null,
       "access": "owner",
       "sharingLabel": "Private",
-      "sharedLabel": null
+      "sharedLabel": null,
+      "summary": {
+        "kind": "none",
+        "label": "None"
+      }
     },
     {
       "id": "00000000-0000-4000-8000-000000000106",
@@ -110,7 +134,11 @@
       "ownerPhotoUrl": null,
       "access": "owner",
       "sharingLabel": "Private",
-      "sharedLabel": null
+      "sharedLabel": null,
+      "summary": {
+        "kind": "none",
+        "label": "None"
+      }
     },
     {
       "id": "00000000-0000-4000-8000-000000000107",
@@ -126,7 +154,11 @@
       "ownerPhotoUrl": null,
       "access": "owner",
       "sharingLabel": "Private",
-      "sharedLabel": null
+      "sharedLabel": null,
+      "summary": {
+        "kind": "none",
+        "label": "None"
+      }
     },
     {
       "id": "00000000-0000-4000-8000-000000000108",
@@ -142,7 +174,11 @@
       "ownerPhotoUrl": null,
       "access": "owner",
       "sharingLabel": "Private",
-      "sharedLabel": null
+      "sharedLabel": null,
+      "summary": {
+        "kind": "none",
+        "label": "None"
+      }
     },
     {
       "id": "00000000-0000-4000-8000-000000000109",
@@ -158,7 +194,11 @@
       "ownerPhotoUrl": null,
       "access": "owner",
       "sharingLabel": "Private",
-      "sharedLabel": null
+      "sharedLabel": null,
+      "summary": {
+        "kind": "none",
+        "label": "None"
+      }
     },
     {
       "id": "00000000-0000-4000-8000-000000000110",
@@ -174,7 +214,11 @@
       "ownerPhotoUrl": null,
       "access": "owner",
       "sharingLabel": "Private",
-      "sharedLabel": null
+      "sharedLabel": null,
+      "summary": {
+        "kind": "none",
+        "label": "None"
+      }
     },
     {
       "id": "00000000-0000-4000-8000-000000000111",
@@ -190,7 +234,11 @@
       "ownerPhotoUrl": null,
       "access": "owner",
       "sharingLabel": "Private",
-      "sharedLabel": null
+      "sharedLabel": null,
+      "summary": {
+        "kind": "none",
+        "label": "None"
+      }
     },
     {
       "id": "00000000-0000-4000-8000-000000000112",
@@ -206,7 +254,11 @@
       "ownerPhotoUrl": null,
       "access": "owner",
       "sharingLabel": "Private",
-      "sharedLabel": null
+      "sharedLabel": null,
+      "summary": {
+        "kind": "none",
+        "label": "None"
+      }
     },
     {
       "id": "00000000-0000-4000-8000-000000000113",
@@ -222,7 +274,11 @@
       "ownerPhotoUrl": null,
       "access": "owner",
       "sharingLabel": "Private",
-      "sharedLabel": null
+      "sharedLabel": null,
+      "summary": {
+        "kind": "none",
+        "label": "None"
+      }
     }
   ],
   "sources": [

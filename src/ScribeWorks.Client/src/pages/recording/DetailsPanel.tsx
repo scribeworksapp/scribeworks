@@ -1,7 +1,16 @@
 import type { RecordingPage } from '../../api/recordingsTypes';
+import type { SummaryCard } from '../../api/summaryTypes';
+import { SummaryDetails } from './summary/SummaryDetails';
 
 // The owner sees where it came from (phone, upload); a viewer sees who owns it and not the owner's phone (W12).
-export function DetailsPanel({ recording }: { recording: RecordingPage }) {
+// summary is the live card, null for a viewer (summaries are the owner's).
+export function DetailsPanel({
+  recording,
+  summary,
+}: {
+  recording: RecordingPage;
+  summary: SummaryCard | null;
+}) {
   const owner = recording.access === 'owner';
   const rows: [string, string][] = [
     ...(owner ? [] : [['Owner', recording.ownerName] as [string, string]]),
@@ -37,6 +46,7 @@ export function DetailsPanel({ recording }: { recording: RecordingPage }) {
           </div>
         ))}
       </dl>
+      {summary && <SummaryDetails card={summary} />}
     </section>
   );
 }

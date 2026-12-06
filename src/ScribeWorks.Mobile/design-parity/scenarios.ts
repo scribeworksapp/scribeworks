@@ -20,6 +20,9 @@ import type { RecordingSpeakers } from '../src/core/speakers/SpeakersApi';
 import doneGolden from '../../contracts/speakers/recording-page-speakers.json';
 import needsAudioGolden from '../../contracts/speakers/recording-page-needs-audio.json';
 import { createFakeWebhooksApi } from '../src/core/webhooks/fakeWebhooksApi';
+import type { SummaryCard } from '../src/core/summary/types';
+import { createFakeRecordingsApi } from '../src/core/upload/fakeUpload';
+import noSummaryGolden from '../../contracts/summaries/summary-card-none.json';
 import { createFakeSessionStore } from '../src/core/session/fakeSessionStore';
 import { PlaudConnectScreen } from '../src/screens/plaud/PlaudConnectScreen';
 import { PlaudDeviceScreen } from '../src/screens/plaud/PlaudDeviceScreen';
@@ -178,6 +181,13 @@ async function seedRecording(): Promise<Partial<Services>> {
   return { repo };
 }
 
+// A server copy with no summary yet: the server answers the card in state none, so the screen opens on the transcript.
+function apiWithNoSummary(serverId: string) {
+  const api = createFakeRecordingsApi();
+  api.summaries.set(serverId, noSummaryGolden as SummaryCard);
+  return api;
+}
+
 // A recording with a server copy, whose speakers the fake serves as the golden K2 view.
 async function seedSpeakersRecording(
   golden: RecordingSpeakers,
@@ -206,7 +216,7 @@ async function seedSpeakersRecording(
   });
   harness.params = { id: recording.id };
   harness.player = { playing: true, currentTime: playedSeconds };
-  return { repo, speakers };
+  return { repo, speakers, api: apiWithNoSummary('server-1') };
 }
 
 // P10: the done golden, playing the line at 14:52.
@@ -397,7 +407,7 @@ async function seedKeepOut(): Promise<Partial<Services>> {
   harness.player = { playing: false, currentTime: 72 };
   const webhooks = createFakeWebhooksApi();
   webhooks.summaryValue = { ...webhooks.summaryValue, mineOn: 2, serverCount: 2 };
-  return { repo, webhooks };
+  return { repo, webhooks, api: apiWithNoSummary('srv-1') };
 }
 
 // Scrolls Settings to the bottom, where the Integrations section is.

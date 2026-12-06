@@ -11,6 +11,9 @@ public static class Golden
     public static JsonNode Load(string path) =>
         JsonNode.Parse(File.ReadAllText(Path.Combine(ContractsDir, path)))!;
 
+    /// <summary>Loads a golden text file (such as summaries/summary.md) as it is on disk.</summary>
+    public static string LoadText(string path) => File.ReadAllText(Path.Combine(ContractsDir, path));
+
     private static string FindContractsDir()
     {
         for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir is not null; dir = dir.Parent)

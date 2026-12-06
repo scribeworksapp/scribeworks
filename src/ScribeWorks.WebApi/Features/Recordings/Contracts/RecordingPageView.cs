@@ -1,4 +1,5 @@
 using ScribeWorks.WebApi.Features.Speakers.Contracts;
+using ScribeWorks.WebApi.Features.Summaries.Contracts;
 using ScribeWorks.WebApi.Features.Webhooks.Contracts;
 
 namespace ScribeWorks.WebApi.Features.Recordings.Contracts;
@@ -32,4 +33,5 @@ public record RecordingPageView(
     string? SharingLabel,
     string? SharedLabel,
     bool CanDownloadAudio,
-    RecordingWebhooksView? Webhooks);
+    RecordingWebhooksView? Webhooks,
+    SummaryCardView Summary);

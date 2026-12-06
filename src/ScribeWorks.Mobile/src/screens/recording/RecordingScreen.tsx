@@ -1,5 +1,6 @@
 import { useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import * as Clipboard from 'expo-clipboard';
+import { useIsFocused, useLocalSearchParams, useRouter } from 'expo-router';
 import { File } from 'expo-file-system';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -23,6 +24,8 @@ import { StatePill } from '../../theme/StatePill';
 import { clockLabel } from '../../core/format/clockLabel';
 import { durationLabel } from '../home/recordingRows';
 import { screenTestIds } from '../screenTestIds';
+import { hasSummaryToRead, SummaryTab } from './summary/SummaryTab';
+import { useSummary } from './summary/useSummary';
 import { SendToWebhooksRow } from './SendToWebhooksRow';
 import {
   activeSegmentIndex,
@@ -66,6 +69,25 @@ export function RecordingScreen({ now = () => new Date() }: { now?: () => Date }
   const webhookBusy = useRef(false);
   const player = useAudioPlayer(rec?.audioUri ?? null);
   const status = useAudioPlayerStatus(player);
+  const focused = useIsFocused();
+  const summary = useSummary(rec?.serverId, focused);
+  // Null until the person picks a tab: then the screen opens on the summary when there is one.
+  const [pickedTab, setPickedTab] = useState<'summary' | 'transcript' | null>(null);
+  const [copied, setCopied] = useState(false);
+  const [scrollTo, setScrollTo] = useState<number | null>(null);
+  const list = useRef<FlatList<Segment>>(null);
+  const tab = pickedTab ?? (hasSummaryToRead(summary.card) ? 'summary' : 'transcript');
+
+  useEffect(() => {
+    setPickedTab(null);
+  }, [id]);
+
+  // A time tapped on the summary switches to the transcript; the list exists only then, so scroll after it mounts.
+  useEffect(() => {
+    if (tab !== 'transcript' || scrollTo === null) return;
+    list.current?.scrollToIndex({ index: scrollTo, animated: false });
+    setScrollTo(null);
+  }, [tab, scrollTo]);
   const speakerView = useSpeakers(rec?.serverId, rec?.audioUploaded);
   const [namingId, setNamingId] = useState<string | null>(null);
 
@@ -221,6 +243,28 @@ export function RecordingScreen({ now = () => new Date() }: { now?: () => Date }
     void Share.share({ message: transcriptText(rec.title, segments) });
   };
 
+  const summaryText = summary.card?.copyText ?? null;
+
+  const copySummary = async () => {
+    closeMenu();
+    if (summaryText === null) return;
+    await Clipboard.setStringAsync(summaryText);
+    setCopied(true);
+  };
+
+  const shareSummary = () => {
+    closeMenu();
+    if (summaryText !== null) void Share.share({ message: summaryText });
+  };
+
+  const playFrom = (atMs: number) => {
+    void player.seekTo(atMs / 1000);
+    player.play();
+    const at = segments.findLastIndex((s) => s.startMs <= atMs);
+    if (at >= 0) setScrollTo(at);
+    setPickedTab('transcript');
+  };
+
   // Before the upload the choice is only stored (the upload carries it). After it, the server hears first.
   const changeSendToWebhooks = async (send: boolean) => {
     if (webhookBusy.current) return;
@@ -246,6 +290,8 @@ export function RecordingScreen({ now = () => new Date() }: { now?: () => Date }
   };
 
   const menu: { label: string; onPress: () => void; hidden?: boolean }[] = [
+    { label: 'Copy summary', onPress: () => void copySummary(), hidden: summaryText === null },
+    { label: 'Share summary', onPress: shareSummary, hidden: summaryText === null },
     {
       label: 'Rename',
       onPress: () => {
@@ -293,7 +339,11 @@ export function RecordingScreen({ now = () => new Date() }: { now?: () => Date }
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="More"
-          onPress={() => (menuOpen ? closeMenu() : setMenuOpen(true))}
+          onPress={() => {
+            setCopied(false);
+            if (menuOpen) closeMenu();
+            else setMenuOpen(true);
+          }}
           hitSlop={8}
         >
           <Icon name="more" color={colors.ink} size={28} />
@@ -418,73 +468,136 @@ export function RecordingScreen({ now = () => new Date() }: { now?: () => Date }
         </Text>
       )}
 
-      {speakersState === 'needs_audio' && (
-        <NoSpeakersNotice
-          hasLocalAudio={hasAudio}
-          uploading={rec.uploadAudioOnce === true && !rec.audioUploaded && !rec.error}
-          onUploadOnce={() => void uploadAudioOnce()}
-        />
+      <View style={styles.tabs} accessibilityRole="tablist">
+        {(['summary', 'transcript'] as const).map((name) => (
+          <Pressable
+            key={name}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: tab === name }}
+            onPress={() => setPickedTab(name)}
+            style={[styles.tab, { borderBottomColor: tab === name ? colors.ink : 'transparent' }]}
+          >
+            <Text
+              style={{
+                color: tab === name ? colors.ink : colors.inkMuted,
+                fontFamily: fonts.semibold,
+                fontSize: 17,
+              }}
+            >
+              {name === 'summary' ? 'Summary' : 'Transcript'}
+            </Text>
+          </Pressable>
+        ))}
+      </View>
+      {copied && (
+        <Text style={{ color: colors.inkMuted, fontFamily: fonts.regular }}>Summary copied</Text>
       )}
-      {speakersState === 'needs_audio' && rec.error?.stage === 'upload' && !rec.audioUploaded && (
-        <Text
-          style={{ color: colors.danger, fontFamily: fonts.regular }}
-          testID="audio-upload-failed"
-        >
-          The audio didn't upload. You can try again.
-        </Text>
+      {summary.failure && (
+        <View style={styles.stateRow} testID="summary-retry">
+          <Text style={{ color: colors.inkMuted, flex: 1, fontFamily: fonts.regular }}>
+            {summary.failure === 'offline'
+              ? "Can't reach your server, so the summary can't load."
+              : "The summary couldn't be loaded."}
+          </Text>
+          <Pressable accessibilityRole="button" onPress={summary.retry}>
+            <Text style={{ color: colors.signalText, fontFamily: fonts.bold }}>Try again</Text>
+          </Pressable>
+        </View>
       )}
-      {speakerView.failure && (
-        <Text style={{ color: colors.danger, fontFamily: fonts.regular }} testID="speakers-failure">
-          {speakerView.failure.kind === 'pending'
-            ? 'Speakers will show once an admin approves this phone.'
-            : "Speakers couldn't be loaded from your server."}
-        </Text>
-      )}
-      {(speakersState === 'queued' ||
-        speakersState === 'running' ||
-        speakersState === 'failed') && <IdentifyingLine state={speakersState} />}
 
-      {speakersState === 'done' && speakersRecording ? (
-        <SpeakersTranscript
-          view={speakersRecording}
-          playheadMs={playedMs}
-          playingIndex={playingSpeakerLine}
-          onSeek={(ms) => void player.seekTo(ms / 1000)}
-          onName={setNamingId}
+      {tab === 'summary' ? (
+        <SummaryTab
+          serverId={rec.serverId}
+          card={summary.card}
+          loading={summary.loading}
+          onSeek={playFrom}
         />
       ) : (
-        <FlatList
-          data={segments}
-          keyExtractor={(s) => String(s.startMs)}
-          extraData={playing}
-          ItemSeparatorComponent={() => <View style={styles.gap} />}
-          ListEmptyComponent={
-            <Text style={{ color: colors.inkMuted, fontFamily: fonts.regular }}>
-              No transcript on the phone yet.
-            </Text>
-          }
-          renderItem={({ item, index }) => (
-            <Pressable
-              testID={`segment-${index}`}
-              accessibilityRole="button"
-              accessibilityState={{ selected: index === playing }}
-              onPress={() => void player.seekTo(item.startMs / 1000)}
-              style={[styles.segment, index === playing && { backgroundColor: colors.signalSoft }]}
-            >
-              <Text
-                style={[
-                  styles.time,
-                  index === playing
-                    ? { color: colors.signalText, fontWeight: '700' }
-                    : { color: colors.inkMuted },
-                ]}
-              >
-                {clockLabel(item.startMs)}
-              </Text>
-              <Text style={[styles.text, { color: colors.ink }]}>{item.text}</Text>
-            </Pressable>
+        <>
+          {speakersState === 'needs_audio' && (
+            <NoSpeakersNotice
+              hasLocalAudio={hasAudio}
+              uploading={rec.uploadAudioOnce === true && !rec.audioUploaded && !rec.error}
+              onUploadOnce={() => void uploadAudioOnce()}
+            />
           )}
-        />
+          {speakersState === 'needs_audio' &&
+            rec.error?.stage === 'upload' &&
+            !rec.audioUploaded && (
+              <Text
+                style={{ color: colors.danger, fontFamily: fonts.regular }}
+                testID="audio-upload-failed"
+              >
+                The audio didn't upload. You can try again.
+              </Text>
+            )}
+          {speakerView.failure && (
+            <Text
+              style={{ color: colors.danger, fontFamily: fonts.regular }}
+              testID="speakers-failure"
+            >
+              {speakerView.failure.kind === 'pending'
+                ? 'Speakers will show once an admin approves this phone.'
+                : "Speakers couldn't be loaded from your server."}
+            </Text>
+          )}
+          {(speakersState === 'queued' ||
+            speakersState === 'running' ||
+            speakersState === 'failed') && <IdentifyingLine state={speakersState} />}
+
+          {speakersState === 'done' && speakersRecording ? (
+            <SpeakersTranscript
+              view={speakersRecording}
+              playheadMs={playedMs}
+              playingIndex={playingSpeakerLine}
+              onSeek={(ms) => void player.seekTo(ms / 1000)}
+              onName={setNamingId}
+            />
+          ) : (
+            <FlatList
+              ref={list}
+              onScrollToIndexFailed={(info) =>
+                list.current?.scrollToOffset({
+                  offset: info.averageItemLength * info.index,
+                  animated: false,
+                })
+              }
+              data={segments}
+              keyExtractor={(s) => String(s.startMs)}
+              extraData={playing}
+              ItemSeparatorComponent={() => <View style={styles.gap} />}
+              ListEmptyComponent={
+                <Text style={{ color: colors.inkMuted, fontFamily: fonts.regular }}>
+                  No transcript on the phone yet.
+                </Text>
+              }
+              renderItem={({ item, index }) => (
+                <Pressable
+                  testID={`segment-${index}`}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: index === playing }}
+                  onPress={() => void player.seekTo(item.startMs / 1000)}
+                  style={[
+                    styles.segment,
+                    index === playing && { backgroundColor: colors.signalSoft },
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.time,
+                      index === playing
+                        ? { color: colors.signalText, fontWeight: '700' }
+                        : { color: colors.inkMuted },
+                    ]}
+                  >
+                    {clockLabel(item.startMs)}
+                  </Text>
+                  <Text style={[styles.text, { color: colors.ink }]}>{item.text}</Text>
+                </Pressable>
+              )}
+            />
+          )}
+        </>
       )}
       {speakersRecording && (
         <NameSpeakerSheet
@@ -525,6 +638,8 @@ const styles = StyleSheet.create({
   meta: { fontSize: 15, lineHeight: 18, fontFamily: fonts.regular, flexShrink: 0 },
   metaSource: { flexShrink: 1 },
   pillSlot: { flexShrink: 0, marginLeft: 'auto' },
+  tabs: { flexDirection: 'row', gap: 24 },
+  tab: { paddingVertical: 8, borderBottomWidth: 3 },
   menu: { borderWidth: 1, borderRadius: 12, overflow: 'hidden' },
   menuItem: { padding: 14 },
   stateRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
