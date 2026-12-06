@@ -1,0 +1,41 @@
+{
+  "state": "failed",
+  "mode": null,
+  "defaultMode": "light",
+  "openIn": "clean",
+  "pillLabel": "Clean-up failed",
+  "progress": null,
+  "banner": {
+    "kind": "failed",
+    "title": "Clean-up failed",
+    "text": "The AI model didn't answer within 2 minutes. Tried 3 times.",
+    "action": {
+      "kind": "retry",
+      "label": "Retry",
+      "partIndex": null
+    }
+  },
+  "card": null,
+  "failedParts": [],
+  "modes": [
+    {
+      "id": "verbatim",
+      "label": "Verbatim",
+      "description": "Every word kept. Fixes punctuation, casing and vocabulary words.",
+      "isDefault": false
+    },
+    {
+      "id": "light",
+      "label": "Light",
+      "description": "Also removes fillers (um, uh, you know), repeats and false starts. Adds paragraphs.",
+      "isDefault": true
+    },
+    {
+      "id": "polished",
+      "label": "Polished",
+      "description": "Also smooths broken sentences and grammar. Never adds facts or changes what was said.",
+      "isDefault": false
+    }
+  ],
+  "segments": null
+}

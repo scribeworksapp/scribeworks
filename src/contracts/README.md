@@ -8,3 +8,7 @@ SCR-8's contracts C1–C5 live here too: sign-up settings and auth options (`ide
  The shape check compares every array element with the first, so the first element of a list is the one where a nullable field (such as a speaker's `name`) is null; it is not a rule about order.
 
 The goldens in `summaries/` are SCR-3's (summary card, summarise and edit requests, history, the C3 `summary.md` and the 404/400 replies). The card goldens are one per distinct state shape: a null in a golden matches any value, so `summary-card-none.json` (mostly nulls) matches every card, and `recording-page.json` uses it for its `summary` field; the fuller cards pin down the fields a state fills in.
+
+`cleanup/` holds SCR-4's clean-up shapes (C-CL1 to C-CL5): the `CleanupView` in each state, the Changes view, the C-CL4 request and the error replies, with `cleanup/README.md` mapping every field to its source. `cleanup/cleanup-page.json` is the shape every `recording-page*.json` embeds as `cleanup`.
+
+`vocabulary/` holds SCR-4's vocabulary shapes (C-V1 to C-V7), and `cleanup-settings/` its per-person clean-up settings (C-S1). Both are owned by the vocabulary and settings contracts task.

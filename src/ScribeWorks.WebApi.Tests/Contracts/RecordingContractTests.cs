@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using ScribeWorks.WebApi.Features.Cleanup.Contracts;
 using ScribeWorks.WebApi.Features.Recordings.Contracts;
 using ScribeWorks.WebApi.Features.Recordings.Sharing.Contracts;
 using ScribeWorks.WebApi.Features.Speakers.Contracts;
@@ -90,7 +91,8 @@ public class RecordingContractTests : RecordingsFixture
             "/api/recordings/x/audio", "m4a · 27.1 MB", [new SegmentView(0, 0, 4200, "00:00:00", "Okay.", null)],
             new SpeakersView("none", null, null, null, null, null, null, null, [], []),
             "viewer", "Mia Chen", null, "Shared 4 Dec", false, null,
-            new SummaryCardView("none", "No summary yet", null, null, null, null, null, null, null, null, null, false, null, false, null, [], null, null, null));
+            new SummaryCardView("none", "No summary yet", null, null, null, null, null, null, null, null, null, false, null, false, null, [], null, null, null),
+            Golden.Load("cleanup/cleanup-page.json").Deserialize<CleanupView>(JsonSerializerOptions.Web)!);
 
         RoundTrip<RecordingPageView>("recordings/recording-page-viewer.json").ShouldNotBeNull();
         var actual = JsonSerializer.SerializeToNode(viewer, JsonSerializerOptions.Web);

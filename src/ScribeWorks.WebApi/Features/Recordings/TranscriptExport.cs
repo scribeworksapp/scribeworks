@@ -4,6 +4,7 @@ using System.Text.RegularExpressions;
 using Agoda.IoC.Core;
 using Microsoft.EntityFrameworkCore;
 using ScribeWorks.WebApi.Data;
+using ScribeWorks.WebApi.Features.Cleanup;
 using ScribeWorks.WebApi.Features.Recordings.Data;
 using ScribeWorks.WebApi.Features.Speakers.Data;
 using ScribeWorks.WebApi.Infrastructure;
@@ -11,16 +12,17 @@ using ScribeWorks.WebApi.Infrastructure;
 namespace ScribeWorks.WebApi.Features.Recordings;
 
 // Renders a transcript the caller may read (owner or viewer) as txt, md, srt or vtt. A recording the caller may not read, or a deleted one, is a 404, an
-// unknown format a 400.
+// unknown format or version a 400. Version is "raw" (also when absent: exactly the text as transcribed) or "clean" (the clean text, a 404 when
+// the recording has none).
 public interface ITranscriptExport
 {
-    Task<TranscriptFile> ExportAsync(Guid id, string? format);
+    Task<TranscriptFile> ExportAsync(Guid id, string? format, string? version = null);
 }
 
 [RegisterPerRequest(For = typeof(ITranscriptExport))]
-public partial class TranscriptExport(AppDbContext db, IRecordingAccess access) : ITranscriptExport
+public partial class TranscriptExport(AppDbContext db, IRecordingAccess access, ICleanupViews cleanup) : ITranscriptExport
 {
-    public async Task<TranscriptFile> ExportAsync(Guid id, string? format)
+    public async Task<TranscriptFile> ExportAsync(Guid id, string? format, string? version = null)
     {
         var chosen = format?.Trim().ToLowerInvariant();
         if (chosen is not ("txt" or "md" or "srt" or "vtt"))
@@ -28,8 +30,22 @@ public partial class TranscriptExport(AppDbContext db, IRecordingAccess access) 
             throw new BadRequestException("Format must be one of txt, md, srt, vtt.");
         }
 
+        var chosenVersion = version?.Trim().ToLowerInvariant();
+        if (chosenVersion is not (null or "" or "raw" or "clean"))
+        {
+            throw new BadRequestException("Version must be raw or clean.", "version");
+        }
+
         var recording = (await access.ForReadAsync(id)).Recording;
         var segments = await db.RecordingSegments.AsNoTracking().Where(s => s.RecordingId == id).OrderBy(s => s.StartMs).ThenBy(s => s.Index).ToListAsync();
+        if (chosenVersion == "clean")
+        {
+            var clean = await cleanup.CleanTextAsync(id) ?? throw new NotFoundException("This recording has no clean text yet.");
+            foreach (var segment in segments.Where(s => clean.ContainsKey(s.Index)))
+            {
+                segment.Text = clean[segment.Index];
+            }
+        }
         var speakers = await db.Speakers.AsNoTracking().Where(s => s.RecordingId == id).ToDictionaryAsync(s => s.Id);
         var lines = segments.Select(s => ToLine(s, speakers)).ToList();
 

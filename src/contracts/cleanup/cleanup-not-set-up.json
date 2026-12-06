@@ -1,0 +1,41 @@
+{
+  "state": "notSetUp",
+  "mode": null,
+  "defaultMode": "light",
+  "openIn": "clean",
+  "pillLabel": "Not set up",
+  "progress": null,
+  "banner": {
+    "kind": "notSetUp",
+    "title": "Clean-up isn't set up",
+    "text": "An admin needs to add an AI model. Your vocabulary still helps the phone transcribe.",
+    "action": {
+      "kind": "setUp",
+      "label": "Set up an AI model",
+      "partIndex": null
+    }
+  },
+  "card": null,
+  "failedParts": [],
+  "modes": [
+    {
+      "id": "verbatim",
+      "label": "Verbatim",
+      "description": "Every word kept. Fixes punctuation, casing and vocabulary words.",
+      "isDefault": false
+    },
+    {
+      "id": "light",
+      "label": "Light",
+      "description": "Also removes fillers (um, uh, you know), repeats and false starts. Adds paragraphs.",
+      "isDefault": true
+    },
+    {
+      "id": "polished",
+      "label": "Polished",
+      "description": "Also smooths broken sentences and grammar. Never adds facts or changes what was said.",
+      "isDefault": false
+    }
+  ],
+  "segments": null
+}
