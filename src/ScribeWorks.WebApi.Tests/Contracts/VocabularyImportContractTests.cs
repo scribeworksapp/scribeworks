@@ -118,8 +118,7 @@ public class VocabularyImportContractTests : CleanupFixture
         body.ShouldEndWith("\n");
         var golden = Golden.LoadText("vocabulary/export.csv").TrimEnd('\n').Split('\n');
         var lines = body.TrimEnd('\n').Split('\n');
-        lines[0].ShouldBe(golden[0]);
-        lines.Skip(1).Order().ShouldBe(golden.Skip(1).Order());
+        lines.Select(l => l.TrimEnd('\r')).ShouldBe(golden.Select(l => l.TrimEnd('\r')));
     }
 
     [Test]
