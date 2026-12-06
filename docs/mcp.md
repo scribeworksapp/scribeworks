@@ -81,9 +81,16 @@ If any of these fail, anyone who can reach `/mcp` can act as anyone else.
 The gateway connection shows on Settings › Agents like any other agent, with read and rename scope, while it is used.
 Revoking that connection signs the gateway out; the person's next call through the gateway starts a new one.
 
-New people who arrive only through the gateway follow the same approval rule as proxy sign-in: they are approved on first
-visit unless `SCRIBEWORKS_AUTH_PROXY_REQUIRE_APPROVAL` is `true`, in which case an admin must approve them before the gateway
-can act as them. A deployment that uses the gateway without browser proxy sign-in should set that variable explicitly.
+The gateway creates or signs in people with the same `SignInThroughProxyAsync` path the browser proxy uses after it has read
+an email. That path uses `SCRIBEWORKS_AUTH_PROXY_REQUIRE_APPROVAL` only when browser proxy sign-in is configured (when
+`SCRIBEWORKS_AUTH_PROXY_TOKEN_HEADER` or `SCRIBEWORKS_AUTH_PROXY_EMAIL_HEADER` is set). With those headers configured, a person
+who is new on their first gateway call is **Approved** immediately unless `SCRIBEWORKS_AUTH_PROXY_REQUIRE_APPROVAL` is `true`,
+in which case they stay **Pending** until an admin approves them.
+
+When only `SCRIBEWORKS_MCP_GATEWAY_EMAIL_HEADER` is set and browser proxy sign-in is not configured,
+`SCRIBEWORKS_AUTH_PROXY_REQUIRE_APPROVAL` is ignored. The first gateway call for an unknown email creates an **Approved**
+account (the same as proxy sign-in with approval off). Restrict who can reach the gateway, or have an admin **Reject** people
+who should not be on the server.
 
 ## Behind a proxy
 

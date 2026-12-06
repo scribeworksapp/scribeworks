@@ -7,7 +7,7 @@ using ScribeWorks.WebApi.Infrastructure.Mcp;
 namespace ScribeWorks.WebApi.Tests.Agents.Gateway;
 
 [TestFixture]
-public class GetOrCreateGatewayConnectionTests : McpGatewayFixture
+public class GetOrCreateGatewayConnectionTests : GatewayCollisionFixture
 {
     [Test]
     public async Task GetOrCreateGateway_WhenLiveRowAlreadyExists_ShouldReturnIt()
@@ -73,41 +73,50 @@ public class GetOrCreateGatewayConnectionTests : McpGatewayFixture
         (await LiveGatewayCountAsync(userId)).ShouldBe(1);
     }
 
-    [Test]
-    public async Task GetOrCreateGateway_WhenCalledTwiceAfterPreInsert_ShouldReturnTheWinner()
+    [Test, Repeat(5)]
+    public async Task GetOrCreateGateway_WhenInsertRacesALiveRow_ShouldReturnTheLiveWinner()
     {
-        const string email = "gw-preinsert@example.test";
+        const string email = "gw-collision-live@example.test";
         await TestUsers.ApprovedAsync(email);
         var userId = await UserIdAsync(email);
-        var winnerId = McpGatewayConnectionIds.ForUser(userId, 0);
-        var now = Clock.GetUtcNow();
-        await UseAsync<AppDbContext>(async db =>
-        {
-            await SeedGatewayClientAsync(db, now);
-            db.AgentConnections.Add(new AgentConnection
-            {
-                Id = winnerId,
-                UserId = userId,
-                ClientId = McpGatewayClient.ClientId,
-                ClientName = McpGatewayClient.ClientName,
-                ClientSite = McpGatewayClient.ClientSite,
-                Scope = McpGatewayClient.Scope,
-                ConnectedAt = now,
-                RefreshExpiresAt = now + Features.Agents.OAuth.Stores.OAuthLifetimes.RefreshToken,
-            });
-            await db.SaveChangesAsync();
-        });
+        Harness.Mode = GatewayInsertCollisionMode.CompeteWithLiveRow;
 
-        var first = await UseAsync<IAgentConnections, AgentConnectionView>(connections => connections.GetOrCreateGatewayAsync(userId));
-        var second = await UseAsync<IAgentConnections, AgentConnectionView>(connections => connections.GetOrCreateGatewayAsync(userId));
+        var connection = await UseAsync<IAgentConnections, AgentConnectionView>(connections => connections.GetOrCreateGatewayAsync(userId));
 
-        first.Id.ShouldBe(winnerId);
-        second.Id.ShouldBe(winnerId);
+        connection.Id.ShouldBe(McpGatewayConnectionIds.ForUser(userId, 0));
         (await LiveGatewayCountAsync(userId)).ShouldBe(1);
     }
 
+    [Test, Repeat(5)]
+    public async Task GetOrCreateGateway_WhenInsertRacesARevokedRow_ShouldCreateTheNextLiveConnection()
+    {
+        const string email = "gw-collision-revoked@example.test";
+        await TestUsers.ApprovedAsync(email);
+        var userId = await UserIdAsync(email);
+        Harness.Mode = GatewayInsertCollisionMode.CompeteThenRevoke;
+
+        var connection = await UseAsync<IAgentConnections, AgentConnectionView>(connections => connections.GetOrCreateGatewayAsync(userId));
+
+        connection.Id.ShouldBe(McpGatewayConnectionIds.ForUser(userId, 1));
+        (await LiveGatewayCountAsync(userId)).ShouldBe(1);
+    }
+
+    [Test, Repeat(5)]
+    public async Task GetOrCreateGateway_WhenCollisionsNeverLeaveALiveRow_ShouldThrowGatewayConnectionUnavailable()
+    {
+        const string email = "gw-collision-exhaust@example.test";
+        await TestUsers.ApprovedAsync(email);
+        var userId = await UserIdAsync(email);
+        Harness.Mode = GatewayInsertCollisionMode.AlwaysCompeteAndRevoke;
+
+        await Should.ThrowAsync<GatewayConnectionUnavailableException>(() =>
+            UseAsync<IAgentConnections, AgentConnectionView>(connections => connections.GetOrCreateGatewayAsync(userId)));
+
+        (await LiveGatewayCountAsync(userId)).ShouldBe(0);
+    }
+
     [Test]
-    public async Task GetOrCreateGateway_WhenTwoCallsRace_ShouldReturnOneLiveConnection()
+    public async Task GetOrCreateGateway_WhenTwoCallsRace_ShouldLeaveAtMostOneLiveConnection()
     {
         const string email = "gw-method-race@example.test";
         await TestUsers.ApprovedAsync(email);
@@ -117,8 +126,8 @@ public class GetOrCreateGatewayConnectionTests : McpGatewayFixture
             .ToArray();
         var results = await Task.WhenAll(tasks);
 
-        results.Select(c => c.Id).Distinct().Count().ShouldBe(1);
         (await LiveGatewayCountAsync(userId)).ShouldBe(1);
+        results.Select(c => c.Id).Distinct().Count().ShouldBe(1);
     }
 
     private Task<Guid> UserIdAsync(string email)

@@ -40,6 +40,8 @@ public sealed class AgentBearerHandler(
 
     private bool _agentsOffRefused;
 
+    private bool _gatewayConnectionUnavailable;
+
     protected override async Task<AuthenticateResult> HandleAuthenticateAsync()
     {
         if (gateway.EmailHeader is { } headerName && IsExactMcpRequestPath() && EmailFrom(headerName) is { } email)
@@ -90,7 +92,16 @@ public sealed class AgentBearerHandler(
             Logger.LogInformation("MCP gateway refused user {UserId}: the account is not approved.", outcome.User?.Id);
             return AuthenticateResult.Fail("The account cannot use MCP through the gateway.");
         }
-        var connection = await services.GetRequiredService<IAgentConnections>().GetOrCreateGatewayAsync(user.Id);
+        AgentConnectionView connection;
+        try
+        {
+            connection = await services.GetRequiredService<IAgentConnections>().GetOrCreateGatewayAsync(user.Id);
+        }
+        catch (GatewayConnectionUnavailableException)
+        {
+            _gatewayConnectionUnavailable = true;
+            return AuthenticateResult.Fail(GatewayConnectionUnavailableException.UserMessage);
+        }
         await services.GetRequiredService<IAgentTokens>().TouchAsync(connection.Id);
         var principal = SessionPrincipal.For(user, Scheme.Name);
         ((ClaimsIdentity)principal.Identity!).AddClaims(
@@ -148,6 +159,12 @@ public sealed class AgentBearerHandler(
             await Response.WriteAsJsonAsync(new AgentsOffBody(AgentsOffFilter.ERROR, AgentsOffFilter.MESSAGE));
             return;
         }
+        if (_gatewayConnectionUnavailable)
+        {
+            Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
+            await Response.WriteAsJsonAsync(new GatewayUnavailableBody(GatewayConnectionUnavailableException.Error, GatewayConnectionUnavailableException.UserMessage));
+            return;
+        }
         await using var scope = scopes.CreateAsyncScope();
         var challenge = $"Bearer resource_metadata=\"{scope.ServiceProvider.GetRequiredService<IPublicUrls>().Base}{METADATA_PATH}\"";
         if (_tokenRefused)
@@ -165,4 +182,6 @@ public sealed class AgentBearerHandler(
     }
 
     private sealed record AgentsOffBody(string Error, string Message);
+
+    private sealed record GatewayUnavailableBody(string Error, string Message);
 }

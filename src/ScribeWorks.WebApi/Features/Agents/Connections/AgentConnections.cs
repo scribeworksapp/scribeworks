@@ -112,10 +112,17 @@ public sealed class AgentConnections(AppDbContext db, IOAuthClients clients, Tim
             }
             catch (DbUpdateException exception) when (exception.IsUniqueViolation())
             {
-                db.ChangeTracker.Clear();
+                db.Entry(connection).State = EntityState.Detached;
+                live = await db.AgentConnections.AsNoTracking()
+                    .Where(c => c.UserId == userId && c.ClientId == McpGatewayClient.ClientId && c.RevokedAt == null)
+                    .SingleOrDefaultAsync();
+                if (live != null)
+                {
+                    return ToView(live, clock.GetUtcNow());
+                }
             }
         }
-        throw new InvalidOperationException("Could not get or create the MCP gateway connection.");
+        throw new GatewayConnectionUnavailableException();
     }
 
     private async Task EnsureGatewayClientAsync()

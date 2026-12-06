@@ -52,7 +52,7 @@ public class McpGatewayTests : McpGatewayFixture
     }
 
     [Test]
-    public async Task Gateway_WhenTwoFirstCallsRace_ShouldCreateOneConnection()
+    public async Task Gateway_WhenTwoFirstCallsRace_ShouldSmokeTestOneLiveConnection()
     {
         const string email = "gateway-race@example.test";
         await TestUsers.ApprovedAsync(email);
@@ -78,6 +78,9 @@ public class McpGatewayTests : McpGatewayFixture
     public async Task Gateway_WhenHeaderRepeatedOrBlank_ShouldFallBackToTheBearer()
     {
         const string email = "gateway-bearer@example.test";
+        await TestUsers.ApprovedAsync(email);
+        var person = ClientFor(email);
+        await AgentTestRecordings.UploadAsync(person, "Bearer won", []);
         var (_, accessToken, _) = await ConnectAsync(email);
         using var response = await PostInitializeAsync(
             "/mcp",
@@ -88,8 +91,14 @@ public class McpGatewayTests : McpGatewayFixture
             });
 
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        using var tool = await CallToolWithRepeatedGatewayHeaderAsync(ListRecordingsTool.NAME, "{}", accessToken, email);
+        tool.StatusCode.ShouldBe(HttpStatusCode.OK);
+        var json = await ToolResultAsync(tool);
+        json.GetProperty("recordings").EnumerateArray().Single().GetProperty("title").GetString().ShouldBe("Bearer won");
     }
 
+    [TestCase("a@x.com,b")]
+    [TestCase("a;b@x.com")]
     [TestCase("a@b.com,c@d.com")]
     [TestCase("a@b.com;d@e.com")]
     [TestCase("a @b.com")]
@@ -113,6 +122,8 @@ public class McpGatewayTests : McpGatewayFixture
         json.GetProperty("recordings").EnumerateArray().Single().GetProperty("title").GetString().ShouldBe("Bearer kept me");
     }
 
+    [TestCase("a@x.com,b")]
+    [TestCase("a;b@x.com")]
     [TestCase("a@b.com,c@d.com")]
     [TestCase("a@b.com;d@e.com")]
     [TestCase("a @b.com")]
@@ -323,6 +334,20 @@ public class McpGatewayTests : McpGatewayFixture
 
         response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
         response.Headers.WwwAuthenticate.ToString().ShouldBe(ResourceMetadata);
+    }
+
+    private Task<HttpResponseMessage> CallToolWithRepeatedGatewayHeaderAsync(string tool, string argumentsJson, string bearer, string bearerEmail)
+    {
+        var body = $$$"""{"jsonrpc":"2.0","id":7,"method":"tools/call","params":{"name":"{{{tool}}}","arguments":{{{argumentsJson}}}}}""";
+        return PostMcpAsync(
+            "/mcp",
+            body,
+            request =>
+            {
+                request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", bearer);
+                request.Headers.TryAddWithoutValidation(Header, ["other@example.test", bearerEmail]).ShouldBeTrue();
+            },
+            "/mcp");
     }
 
     private static string BearerValidationEmail(string headerValue)
