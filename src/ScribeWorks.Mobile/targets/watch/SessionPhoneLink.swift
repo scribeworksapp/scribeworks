@@ -1,5 +1,6 @@
 import Foundation
 import WatchConnectivity
+import Combine
 
 /// Adapts `WCSession` to the core's port.
 private final class WCSessionPort: WatchSessionPort {

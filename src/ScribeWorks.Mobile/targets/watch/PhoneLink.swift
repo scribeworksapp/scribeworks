@@ -8,7 +8,7 @@ protocol PhoneLink: ObservableObject {
 }
 
 final class OfflinePhoneLink: PhoneLink {
-  // TODO: replaced by the WatchConnectivity link, which reports reachability and the phone's state and sends commands.
+  // Preview and fallback link: always not connected. The real link is SessionPhoneLink, made by PhoneLinks.make().
   let state: LinkState = .notConnected
 
   func send(_ command: String, recordingId: String) async -> SendResult {
