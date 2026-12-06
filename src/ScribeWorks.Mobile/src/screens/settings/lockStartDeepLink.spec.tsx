@@ -9,5 +9,7 @@ describe('lock-screen start deep link', () => {
       { initialUrl: '/lock-screen-start' },
     );
     expect(await screen.findByTestId(screenTestIds.lockStart)).toBeOnTheScreen();
+    expect(await screen.findByText('The phone stays locked')).toBeOnTheScreen();
+    expect(screen.getByText(/Anyone holding your phone can start a recording/)).toBeOnTheScreen();
   });
 });

@@ -65,8 +65,13 @@ describe('LockStartScreen', () => {
 
   it('LockStartScreen_AddTileNotAdded_ShowsNotInQuickSettingsYet', async () => {
     const lockStart = await show({ tileAdded: false });
-    lockStart.requestAddTile = async () => 'notAdded';
+    let requested = 0;
+    lockStart.requestAddTile = async () => {
+      requested++;
+      return 'notAdded';
+    };
     await fireEvent.press(screen.getByText('Add tile'));
+    expect(requested).toBe(1);
     expect(await screen.findByText('Not in Quick Settings yet')).toBeOnTheScreen();
     expect(screen.getByText('Add tile')).toBeOnTheScreen();
   });

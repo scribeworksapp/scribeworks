@@ -30,11 +30,12 @@ function Item(props: {
   done: boolean;
   value?: string;
   action?: { label: string; onPress: () => void };
+  last?: boolean;
   colors: Colors;
 }) {
   const { colors } = props;
   return (
-    <View style={[styles.item, { borderColor: colors.edge }]}>
+    <View style={[styles.item, { borderColor: colors.edge }, props.last && styles.last]}>
       <Check done={props.done} colors={colors} />
       <View style={styles.grow}>
         <Text style={[styles.title, { color: colors.ink }]}>{props.title}</Text>
@@ -138,6 +139,7 @@ export function LockStartScreen() {
         <>
           <Card colors={colors}>
             <Item
+              last
               colors={colors}
               done={micOk && readiness.cards}
               title="Microphone, Live Activities"
@@ -212,6 +214,7 @@ export function LockStartScreen() {
               }
             />
             <Item
+              last
               colors={colors}
               done={tile.done}
               title="Record tile"
