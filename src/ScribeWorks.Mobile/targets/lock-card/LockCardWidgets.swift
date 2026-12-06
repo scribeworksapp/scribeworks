@@ -4,6 +4,10 @@ import WidgetKit
 @main
 struct LockCardWidgets: WidgetBundle {
   var body: some Widget {
-    LockCardLiveActivity()
+    if #available(iOS 18.0, *) {
+      LockCardLiveActivitySmall()
+    } else {
+      LockCardLiveActivity()
+    }
   }
 }
