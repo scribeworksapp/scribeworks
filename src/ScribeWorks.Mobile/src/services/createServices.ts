@@ -4,7 +4,11 @@ import { createDecoder } from './decoder';
 import { createDeviceDiscovery } from './deviceDiscovery';
 import { createDeviceSources } from './deviceSources';
 import { createCardPermission } from './cardPermission';
+import { createLockCardPresenter } from './lockCardPresenter';
+import { createLockedSync } from './lockedSync';
+import { createLockedSyncSettings } from './lockedSyncSettings';
 import { createMic } from './mic';
+import { createMobileDataOnce } from './mobileDataOnce';
 import { createModels } from './models';
 import { createNearbyDevices } from './nearbyDevices';
 import { createPendingNames } from './pendingNames';
@@ -15,6 +19,7 @@ import type { Services } from './Services';
 import { createSession } from './session';
 import { createSources } from './sources';
 import { createSpeakers } from './speakers';
+import { createThermal } from './thermal';
 import { createTranscribeStage } from './transcribeStage';
 import { createTranscriber } from './transcriber';
 import { createUploadSettings } from './uploadSettings';
@@ -33,8 +38,10 @@ export function createServices(): Services {
   const decoder = createDecoder();
   const power = createPower();
   const models = createModels();
-  const transcribeStage = createTranscribeStage({ transcriber, decoder, models, power });
-  const uploadStage = createUploadStage(api, uploadSettings);
+  const thermal = createThermal();
+  const mobileDataOnce = createMobileDataOnce();
+  const transcribeStage = createTranscribeStage({ transcriber, decoder, models, power, thermal });
+  const uploadStage = createUploadStage(api, uploadSettings, mobileDataOnce);
   const pipeline = createPipeline({ stages: [transcribeStage, uploadStage] });
   const repo = createRepo();
   return {
@@ -61,6 +68,11 @@ export function createServices(): Services {
     uploadStage,
     vocabularyStore,
     syncVocabulary: createVocabularySync(session, api, vocabularyStore),
+    lockedSync: createLockedSync(),
+    lockedSyncSettings: createLockedSyncSettings(),
+    thermal,
+    mobileDataOnce,
+    lockCardPresenter: createLockCardPresenter(),
     live: createLiveConnection,
   };
 }

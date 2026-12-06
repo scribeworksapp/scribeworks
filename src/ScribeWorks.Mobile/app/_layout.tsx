@@ -10,6 +10,7 @@ import { Pressable, type ColorValue } from 'react-native';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { LockedSyncHost } from '../src/services/LockedSyncHost';
 import { PipelineHost } from '../src/services/PipelineHost';
 import { ServicesProvider } from '../src/services/ServicesProvider';
 import { SessionGate } from '../src/services/SessionGate';
@@ -77,6 +78,7 @@ export default function RootLayout() {
     <ShareIntentProvider>
       <ServicesProvider>
         <PipelineHost />
+        <LockedSyncHost />
         <SessionGate>
           <ShareIntentRedirect />
           <StatusBar style="auto" />
