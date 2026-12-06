@@ -109,9 +109,19 @@ public abstract class BlobStoreContract
 
         await using var content = (await store.OpenReadAsync(Key("buffer-read-async"), CancellationToken.None)).ShouldNotBeNull();
         var scratch = new byte[bytes.Length];
-        var read = await content.Content.ReadAsync(scratch, 0, scratch.Length, CancellationToken.None);
+        var offset = 0;
+        while (offset < scratch.Length)
+        {
+            var read = await content.Content.ReadAsync(scratch, offset, scratch.Length - offset, CancellationToken.None);
+            if (read == 0)
+            {
+                break;
+            }
 
-        read.ShouldBe(bytes.Length);
+            offset += read;
+        }
+
+        offset.ShouldBe(bytes.Length);
         scratch.ShouldBe(bytes);
     }
 
