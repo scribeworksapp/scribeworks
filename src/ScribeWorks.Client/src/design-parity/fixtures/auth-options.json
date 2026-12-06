@@ -1,3 +1,5 @@
 {
-  "google": true
+  "google": true,
+  "signupMode": "approval",
+  "allowedDomains": []
 }

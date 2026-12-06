@@ -3,14 +3,18 @@ using ScribeWorks.WebApi.Features.Webhooks.Contracts;
 
 namespace ScribeWorks.WebApi.Features.Recordings.Contracts;
 
-/// <summary>GET /api/recordings/{id} (C2); also the PATCH response. Webhooks is the webhooks box (H5).</summary>
+/// <summary>
+/// GET /api/recordings/{id} (C2, C4); also the PATCH response. Access is "owner" or "viewer". SharingLabel is the owner's,
+/// SharedLabel the viewer's; CanDownloadAudio is the owner's only (D7); PhoneName and UploadedLabel are null for a viewer.
+/// Webhooks is the webhooks box (H5), the owner's only: null for a viewer, who must not see the owner's webhooks.
+/// </summary>
 public record RecordingPageView(
     Guid Id,
     string Title,
     string SourceKind,
     string SourceLabel,
     string RecordedLabel,
-    string UploadedLabel,
+    string? UploadedLabel,
     string? CopiedLabel,
     string? TranscribedLabel,
     string LengthLabel,
@@ -23,4 +27,9 @@ public record RecordingPageView(
     string? AudioLabel,
     IReadOnlyList<SegmentView> Segments,
     SpeakersView Speakers,
-    RecordingWebhooksView Webhooks);
+    string Access,
+    string OwnerName,
+    string? SharingLabel,
+    string? SharedLabel,
+    bool CanDownloadAudio,
+    RecordingWebhooksView? Webhooks);

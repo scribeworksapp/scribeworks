@@ -2,5 +2,7 @@
 
 Golden JSON for the shapes that cross a task boundary in ScribeWorks v1 (recording upload and web views, identity, device sign-in, people admin). The backend shape test (`ContractShape.AssertMatches` in `ScribeWorks.WebApi.Tests/Contracts`) and each reader's own tests (the SPA and the phone) compare real or mocked payloads against these files by key set and JSON value kind, never by value. A golden file changes only with the contract's owner; readers build mocks from these shapes.
 
+SCR-8's contracts C1–C5 live here too: sign-up settings and auth options (`identity/auth-options.json`), invites (`admin/invites-created.json`, `admin/invite-link.json`, `invites/invite.json`), people admin v2 (`identity/people.json`, which replaces SCR-2's rows/state/isAdmin shape with `signup`/`counts`/`people`/`invites`), recordings visibility and sharing (`recordings/`, `sharing/`).
+
 `speakers/` holds the shapes SCR-5 adds (speaker identification). The `recording-page-*.json` files are the recording view in each speakers state (done, running, failed, needs audio, one speaker, many speakers); the request files and `speaker-names.json` are the speaker commands. A null in a golden file matches null or any kind, so a field that can be null is filled in the file where it shows the shape. `recordings/recording-page.json` carries the same new keys with state `none`.
  The shape check compares every array element with the first, so the first element of a list is the one where a nullable field (such as a speaker's `name`) is null; it is not a rule about order.

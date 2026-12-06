@@ -38,7 +38,7 @@ export function SettingsPage() {
   useEffect(() => {
     if (isAdmin) {
       listPeople()
-        .then((people) => setPending(people.rows.filter((r) => r.state === 'pending').length))
+        .then((people) => setPending(people.people.filter((r) => r.status === 'waiting').length))
         .catch(() => setPending(0));
     }
   }, [isAdmin]);

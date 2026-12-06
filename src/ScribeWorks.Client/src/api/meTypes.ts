@@ -9,6 +9,3 @@ export type Me = {
   state: MeState | null;
   isAdmin: boolean;
 };
-
-// C3: GET /api/auth/options.
-export type AuthOptions = { google: boolean };

@@ -55,6 +55,8 @@ public class Recording
 
     public DateTimeOffset? DeletedAt { get; set; }
 
+    public LinkScope LinkScope { get; set; } = LinkScope.People;
+
     public SpeakersState SpeakersState { get; set; }
 
     // 0-100 while a run is queued or running.

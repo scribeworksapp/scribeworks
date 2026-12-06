@@ -1,4 +1,5 @@
 import type { LocalRecording } from '../../core/recordings/types';
+import type { SharedRecordingRow } from '../../core/upload/RecordingsApi';
 import type { SourceKind } from '../../core/sources/types';
 
 export interface SourceChip {
@@ -71,4 +72,9 @@ export function rowMeta(row: LocalRecording, withDay = false): string {
   const time = /T(\d{2}:\d{2})/.exec(row.recordedAt)?.[1] ?? '';
   const weekday = withDay ? weekdays[(dayOf(row.recordedAt) + 4) % 7] : '';
   return [row.sourceName, weekday, time, durationLabel(row.durationMs)].filter(Boolean).join(' · ');
+}
+
+// "Priya Shah · 2 Dec 2026, 09:05 · 47:31": the owner where the source would be, then the server's own labels.
+export function sharedMeta(row: SharedRecordingRow): string {
+  return [row.ownerName, row.recordedLabel, row.lengthLabel].join(' · ');
 }

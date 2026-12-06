@@ -11,14 +11,63 @@ using ScribeWorks.WebApi.Data;
 namespace ScribeWorks.WebApi.Migrations
 {
     [DbContext(typeof(AppDbContext))]
-    [Migration("20261206035002_V5")]
-    partial class V5
+    [Migration("20261205135359_Sharing")]
+    partial class Sharing
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
         {
 #pragma warning disable 612, 618
             modelBuilder.HasAnnotation("ProductVersion", "10.0.15");
+
+            modelBuilder.Entity("ScribeWorks.WebApi.Features.Accounts.Invites.Data.Invite", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<long?>("CancelledAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long>("CreatedAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Email")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("ExpiresAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<Guid>("InvitedByUserId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("IsAdmin")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("TokenHash")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<long?>("UsedAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<Guid?>("UsedByUserId")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Email");
+
+                    b.HasIndex("InvitedByUserId");
+
+                    b.HasIndex("TokenHash")
+                        .IsUnique();
+
+                    b.HasIndex("UsedByUserId");
+
+                    b.ToTable("Invites");
+                });
 
             modelBuilder.Entity("ScribeWorks.WebApi.Features.Accounts.User", b =>
                 {
@@ -172,6 +221,12 @@ namespace ScribeWorks.WebApi.Migrations
                     b.Property<string>("Language")
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("LinkScope")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT")
+                        .HasDefaultValue("People");
+
                     b.Property<string>("PhoneName")
                         .HasColumnType("TEXT");
 
@@ -179,9 +234,6 @@ namespace ScribeWorks.WebApi.Migrations
                         .HasColumnType("INTEGER");
 
                     b.Property<int>("RecordedOffsetMinutes")
-                        .HasColumnType("INTEGER");
-
-                    b.Property<bool>("SendToWebhooks")
                         .HasColumnType("INTEGER");
 
                     b.Property<string>("SourceKind")
@@ -279,6 +331,44 @@ namespace ScribeWorks.WebApi.Migrations
                     b.ToTable("RecordingSegments");
                 });
 
+            modelBuilder.Entity("ScribeWorks.WebApi.Features.Recordings.Sharing.Data.RecordingShare", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("CreatedAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long?>("HiddenAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long?>("LastOpenedAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<Guid>("RecordingId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<long?>("RevokedAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Via")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId");
+
+                    b.HasIndex("RecordingId", "UserId")
+                        .IsUnique();
+
+                    b.ToTable("RecordingShares");
+                });
+
             modelBuilder.Entity("ScribeWorks.WebApi.Features.Speakers.Data.Speaker", b =>
                 {
                     b.Property<Guid>("Id")
@@ -317,241 +407,18 @@ namespace ScribeWorks.WebApi.Migrations
                         });
                 });
 
-            modelBuilder.Entity("ScribeWorks.WebApi.Features.Webhooks.Data.Webhook", b =>
+            modelBuilder.Entity("ScribeWorks.WebApi.Features.Accounts.Invites.Data.Invite", b =>
                 {
-                    b.Property<string>("Id")
-                        .HasColumnType("TEXT");
-
-                    b.Property<bool>("Active")
-                        .HasColumnType("INTEGER");
-
-                    b.Property<int>("ConsecutiveFailures")
-                        .HasColumnType("INTEGER");
-
-                    b.Property<long>("CreatedAt")
-                        .HasColumnType("INTEGER");
-
-                    b.Property<long?>("DeletedAt")
-                        .HasColumnType("INTEGER");
-
-                    b.Property<string>("Events")
-                        .IsRequired()
-                        .HasColumnType("TEXT");
-
-                    b.Property<long?>("FailingSince")
-                        .HasColumnType("INTEGER");
-
-                    b.Property<bool>("IncludeText")
-                        .HasColumnType("INTEGER");
-
-                    b.Property<string>("Name")
-                        .IsRequired()
-                        .HasMaxLength(80)
-                        .HasColumnType("TEXT");
-
-                    b.Property<string>("OldSecretProtected")
-                        .HasColumnType("TEXT");
-
-                    b.Property<long?>("OldSecretUntil")
-                        .HasColumnType("INTEGER");
-
-                    b.Property<Guid>("OwnerId")
-                        .HasColumnType("TEXT");
-
-                    b.Property<string>("Scope")
-                        .IsRequired()
-                        .HasColumnType("TEXT");
-
-                    b.Property<string>("SecretHint")
-                        .IsRequired()
-                        .HasColumnType("TEXT");
-
-                    b.Property<string>("SecretProtected")
-                        .IsRequired()
-                        .HasColumnType("TEXT");
-
-                    b.Property<long?>("TurnedOffAt")
-                        .HasColumnType("INTEGER");
-
-                    b.Property<string>("TurnedOffReason")
-                        .HasColumnType("TEXT");
-
-                    b.Property<string>("Url")
-                        .IsRequired()
-                        .HasMaxLength(2000)
-                        .HasColumnType("TEXT");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("OwnerId");
-
-                    b.ToTable("Webhooks", t =>
-                        {
-                            t.HasCheckConstraint("CK_Webhooks_Name_Length", "length(\"Name\") BETWEEN 1 AND 80");
-
-                            t.HasCheckConstraint("CK_Webhooks_Scope", "\"Scope\" IN ('User', 'Server')");
-
-                            t.HasCheckConstraint("CK_Webhooks_Url_Length", "length(\"Url\") <= 2000");
-                        });
-                });
-
-            modelBuilder.Entity("ScribeWorks.WebApi.Features.Webhooks.Data.WebhookAttempt", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("TEXT");
-
-                    b.Property<long>("At")
-                        .HasColumnType("INTEGER");
-
-                    b.Property<string>("DeliveryId")
-                        .IsRequired()
-                        .HasColumnType("TEXT");
-
-                    b.Property<long>("DurationMs")
-                        .HasColumnType("INTEGER");
-
-                    b.Property<string>("Error")
-                        .HasColumnType("TEXT");
-
-                    b.Property<bool>("IsRedelivery")
-                        .HasColumnType("INTEGER");
-
-                    b.Property<int>("Number")
-                        .HasColumnType("INTEGER");
-
-                    b.Property<string>("RequestHeaders")
-                        .IsRequired()
-                        .HasColumnType("TEXT");
-
-                    b.Property<string>("ResponseBody")
-                        .HasColumnType("TEXT");
-
-                    b.Property<string>("ResponseHeaders")
-                        .HasColumnType("TEXT");
-
-                    b.Property<int?>("StatusCode")
-                        .HasColumnType("INTEGER");
-
-                    b.Property<string>("Url")
-                        .IsRequired()
-                        .HasColumnType("TEXT");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("DeliveryId");
-
-                    b.ToTable("WebhookAttempts");
-                });
-
-            modelBuilder.Entity("ScribeWorks.WebApi.Features.Webhooks.Data.WebhookDelivery", b =>
-                {
-                    b.Property<string>("Id")
-                        .HasColumnType("TEXT");
-
-                    b.Property<string>("Body")
-                        .HasColumnType("TEXT");
-
-                    b.Property<long>("CreatedAt")
-                        .HasColumnType("INTEGER");
-
-                    b.Property<string>("EventId")
-                        .IsRequired()
-                        .HasColumnType("TEXT");
-
-                    b.Property<string>("EventType")
-                        .IsRequired()
-                        .HasColumnType("TEXT");
-
-                    b.Property<bool>("IsTest")
-                        .HasColumnType("INTEGER");
-
-                    b.Property<long?>("LastDurationMs")
-                        .HasColumnType("INTEGER");
-
-                    b.Property<string>("LastError")
-                        .HasColumnType("TEXT");
-
-                    b.Property<int?>("LastStatusCode")
-                        .HasColumnType("INTEGER");
-
-                    b.Property<long?>("LastTryAt")
-                        .HasColumnType("INTEGER");
-
-                    b.Property<long?>("NextTryAt")
-                        .HasColumnType("INTEGER");
-
-                    b.Property<string>("OwnerName")
-                        .IsRequired()
-                        .HasColumnType("TEXT");
-
-                    b.Property<Guid?>("RecordingId")
-                        .HasColumnType("TEXT");
-
-                    b.Property<string>("RecordingTitle")
-                        .IsRequired()
-                        .HasColumnType("TEXT");
-
-                    b.Property<string>("SkipReason")
-                        .HasColumnType("TEXT");
-
-                    b.Property<string>("Status")
-                        .IsRequired()
-                        .HasColumnType("TEXT");
-
-                    b.Property<int>("Tries")
-                        .HasColumnType("INTEGER");
-
-                    b.Property<string>("WebhookId")
-                        .IsRequired()
-                        .HasColumnType("TEXT");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("RecordingId");
-
-                    b.HasIndex("WebhookId", "CreatedAt");
-
-                    b.ToTable("WebhookDeliveries", t =>
-                        {
-                            t.HasCheckConstraint("CK_WebhookDeliveries_Status", "\"Status\" IN ('Sending', 'Delivered', 'Retrying', 'Failed', 'Skipped')");
-                        });
-                });
-
-            modelBuilder.Entity("ScribeWorks.WebApi.Features.Webhooks.Data.WebhookNotice", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("TEXT");
-
-                    b.Property<long>("CreatedAt")
-                        .HasColumnType("INTEGER");
-
-                    b.Property<long?>("SeenAt")
-                        .HasColumnType("INTEGER");
-
-                    b.Property<string>("Text")
-                        .IsRequired()
-                        .HasColumnType("TEXT");
-
-                    b.Property<string>("Title")
-                        .IsRequired()
-                        .HasColumnType("TEXT");
-
-                    b.Property<Guid>("UserId")
-                        .HasColumnType("TEXT");
-
-                    b.Property<string>("WebhookId")
-                        .IsRequired()
-                        .HasColumnType("TEXT");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("WebhookId");
-
-                    b.HasIndex("UserId", "SeenAt");
-
-                    b.ToTable("WebhookNotices");
+                    b.HasOne("ScribeWorks.WebApi.Features.Accounts.User", null)
+                        .WithMany()
+                        .HasForeignKey("InvitedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ScribeWorks.WebApi.Features.Accounts.User", null)
+                        .WithMany()
+                        .HasForeignKey("UsedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("ScribeWorks.WebApi.Features.DeviceSessions.Data.DeviceSession", b =>
@@ -600,6 +467,21 @@ namespace ScribeWorks.WebApi.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("ScribeWorks.WebApi.Features.Recordings.Sharing.Data.RecordingShare", b =>
+                {
+                    b.HasOne("ScribeWorks.WebApi.Features.Recordings.Data.Recording", null)
+                        .WithMany()
+                        .HasForeignKey("RecordingId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ScribeWorks.WebApi.Features.Accounts.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("ScribeWorks.WebApi.Features.Speakers.Data.Speaker", b =>
                 {
                     b.HasOne("ScribeWorks.WebApi.Features.Speakers.Data.Speaker", null)
@@ -610,53 +492,6 @@ namespace ScribeWorks.WebApi.Migrations
                     b.HasOne("ScribeWorks.WebApi.Features.Recordings.Data.Recording", null)
                         .WithMany()
                         .HasForeignKey("RecordingId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-                });
-
-            modelBuilder.Entity("ScribeWorks.WebApi.Features.Webhooks.Data.Webhook", b =>
-                {
-                    b.HasOne("ScribeWorks.WebApi.Features.Accounts.User", null)
-                        .WithMany()
-                        .HasForeignKey("OwnerId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-                });
-
-            modelBuilder.Entity("ScribeWorks.WebApi.Features.Webhooks.Data.WebhookAttempt", b =>
-                {
-                    b.HasOne("ScribeWorks.WebApi.Features.Webhooks.Data.WebhookDelivery", null)
-                        .WithMany()
-                        .HasForeignKey("DeliveryId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-                });
-
-            modelBuilder.Entity("ScribeWorks.WebApi.Features.Webhooks.Data.WebhookDelivery", b =>
-                {
-                    b.HasOne("ScribeWorks.WebApi.Features.Recordings.Data.Recording", null)
-                        .WithMany()
-                        .HasForeignKey("RecordingId")
-                        .OnDelete(DeleteBehavior.Restrict);
-
-                    b.HasOne("ScribeWorks.WebApi.Features.Webhooks.Data.Webhook", null)
-                        .WithMany()
-                        .HasForeignKey("WebhookId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-                });
-
-            modelBuilder.Entity("ScribeWorks.WebApi.Features.Webhooks.Data.WebhookNotice", b =>
-                {
-                    b.HasOne("ScribeWorks.WebApi.Features.Accounts.User", null)
-                        .WithMany()
-                        .HasForeignKey("UserId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
-                    b.HasOne("ScribeWorks.WebApi.Features.Webhooks.Data.Webhook", null)
-                        .WithMany()
-                        .HasForeignKey("WebhookId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });

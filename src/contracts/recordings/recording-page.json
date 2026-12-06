@@ -77,6 +77,11 @@
     "rows": [],
     "timeline": []
   },
+  "access": "owner",
+  "ownerName": "Joel",
+  "sharingLabel": "Shared · 2",
+  "sharedLabel": null,
+  "canDownloadAudio": true,
   "webhooks": {
     "sendToWebhooks": true,
     "rows": [

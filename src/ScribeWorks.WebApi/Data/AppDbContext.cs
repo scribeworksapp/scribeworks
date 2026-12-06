@@ -1,7 +1,9 @@
 using Microsoft.EntityFrameworkCore;
 using ScribeWorks.WebApi.Features.Accounts;
+using ScribeWorks.WebApi.Features.Accounts.Invites.Data;
 using ScribeWorks.WebApi.Features.DeviceSessions.Data;
 using ScribeWorks.WebApi.Features.Recordings.Data;
+using ScribeWorks.WebApi.Features.Recordings.Sharing.Data;
 using ScribeWorks.WebApi.Features.Speakers.Data;
 using ScribeWorks.WebApi.Features.Webhooks.Data;
 
@@ -18,6 +20,10 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<Recording> Recordings => Set<Recording>();
 
     public DbSet<RecordingSegment> RecordingSegments => Set<RecordingSegment>();
+
+    public DbSet<Invite> Invites => Set<Invite>();
+
+    public DbSet<RecordingShare> RecordingShares => Set<RecordingShare>();
 
     public DbSet<Speaker> Speakers => Set<Speaker>();
 

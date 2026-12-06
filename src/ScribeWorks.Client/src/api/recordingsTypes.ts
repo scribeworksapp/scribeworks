@@ -3,6 +3,10 @@ import type { RecordingWebhooks } from './webhooksTypes';
 // C2: recordings on the web. Labels are pre-formatted by the server; no Date objects in the SPA.
 export type SourceKind = 'mic' | 'file' | 'plaud';
 
+// C4. owner is the list's filter (default mine); access is the caller's on each row.
+export type OwnerFilter = 'mine' | 'others' | 'all';
+export type RowAccess = 'owner' | 'view' | 'link';
+
 export type RecordingRow = {
   id: string;
   title: string;
@@ -13,17 +17,25 @@ export type RecordingRow = {
   words: number;
   phoneName: string | null;
   hasAudio: boolean;
+  ownerName: string;
+  ownerPhotoUrl: string | null;
+  access: RowAccess;
+  // Own rows carry sharingLabel, others' rows carry sharedLabel; the other is null.
+  sharingLabel: string | null;
+  sharedLabel: string | null;
 };
 
 export type SourceCount = { kind: SourceKind; label: string; count: number };
 
-// GET /api/recordings?q=&source=
+// GET /api/recordings?q=&source=&owner=
 export type RecordingsPage = {
   rows: RecordingRow[];
   sources: SourceCount[];
   total: number;
   totalDurationMs: number;
   isEmpty: boolean;
+  owner: OwnerFilter;
+  counts: { mine: number; sharedWithMe: number; all: number };
 };
 
 // K2: a segment's index is stable (a split adds a row); speakerId is null when it has no speaker.
@@ -88,26 +100,33 @@ export type SpeakerName = { name: string; usedLabel: string };
 export type SpeakerNames = { names: SpeakerName[] };
 
 // GET /api/recordings/{id}, and the 200 of PATCH /api/recordings/{id}
+export type PageAccess = 'owner' | 'viewer';
+
 export type RecordingPage = {
   id: string;
   title: string;
   sourceKind: SourceKind;
   sourceLabel: string;
   recordedLabel: string;
-  uploadedLabel: string;
+  uploadedLabel: string | null; // null for a viewer
   copiedLabel: string | null;
   transcribedLabel: string | null;
   lengthLabel: string;
   durationMs: number;
   words: number;
-  phoneName: string | null;
+  phoneName: string | null; // null for a viewer
   engine: string;
   language: string;
   audioUrl: string | null;
   audioLabel: string | null;
   segments: TranscriptSegment[];
   speakers: Speakers;
-  webhooks: RecordingWebhooks;
+  access: PageAccess;
+  ownerName: string;
+  sharingLabel: string | null; // owner only
+  sharedLabel: string | null; // viewer only
+  canDownloadAudio: boolean; // owner only (D7)
+  webhooks: RecordingWebhooks | null; // owner only
 };
 
 // PATCH /api/recordings/{id}

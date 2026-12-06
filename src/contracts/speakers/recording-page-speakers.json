@@ -257,6 +257,11 @@
       }
     ]
   },
+  "access": "owner",
+  "ownerName": "Joel",
+  "sharingLabel": "Private",
+  "sharedLabel": null,
+  "canDownloadAudio": true,
   "webhooks": {
     "sendToWebhooks": true,
     "rows": []

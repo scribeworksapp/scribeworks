@@ -150,6 +150,14 @@ jobs:
           name: playwright-report
           path: src/ScribeWorks.Client/playwright-report/
           retention-days: 14
+      # The phone shots' -actual.png images: new or changed phone baselines are taken from here (no docker locally).
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: phone-design-parity-results
+          path: src/ScribeWorks.Mobile/test-results/
+          if-no-files-found: ignore
+          retention-days: 14
 
   # The production image builds, and starts as it ships (non-root app user) with /health answering.
   docker:

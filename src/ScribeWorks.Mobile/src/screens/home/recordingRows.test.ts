@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { durationLabel, groupRows, rowMeta } from './recordingRows';
+import { durationLabel, groupRows, rowMeta, sharedMeta } from './recordingRows';
 
 describe('durationLabel', () => {
   it.each([
@@ -35,5 +35,17 @@ describe('groupRows', () => {
 
   it('adds the weekday to the meta of an older row', () => {
     expect(rowMeta(at('2026-12-02T12:44:00+07:00'), true)).toBe('Plaud · Wed · 12:44 · 1:00');
+  });
+});
+
+describe('sharedMeta', () => {
+  it('puts the owner first, then the server labels', () => {
+    expect(
+      sharedMeta({
+        ownerName: 'Priya Shah',
+        recordedLabel: '2 Dec 2026, 09:05',
+        lengthLabel: '47:31',
+      } as never),
+    ).toBe('Priya Shah · 2 Dec 2026, 09:05 · 47:31');
   });
 });
