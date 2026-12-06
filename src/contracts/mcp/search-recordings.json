@@ -1,0 +1,30 @@
+{
+  "hits": [
+    {
+      "recording": {
+        "id": "3f2b8c1e-5a47-4d0e-9b36-7c1d2e4f5a60",
+        "title": "Weekly team sync",
+        "recordedAt": "2026-12-05T13:30:00+07:00",
+        "url": "https://scribe.example.com/recordings/3f2b8c1e-5a47-4d0e-9b36-7c1d2e4f5a60"
+      },
+      "match": "title",
+      "line": null
+    },
+    {
+      "recording": {
+        "id": "3f2b8c1e-5a47-4d0e-9b36-7c1d2e4f5a60",
+        "title": "Weekly team sync",
+        "recordedAt": "2026-12-05T13:30:00+07:00",
+        "url": "https://scribe.example.com/recordings/3f2b8c1e-5a47-4d0e-9b36-7c1d2e4f5a60"
+      },
+      "match": "transcript",
+      "line": {
+        "startMs": 754000,
+        "at": "12:34",
+        "text": "We agreed to ship the beta on Thursday.",
+        "url": "https://scribe.example.com/recordings/3f2b8c1e-5a47-4d0e-9b36-7c1d2e4f5a60?t=754"
+      }
+    }
+  ],
+  "hint": null
+}

@@ -1,0 +1,197 @@
+[
+  {
+    "name": "get_recording",
+    "description": "Get one of the person\u0027s own recordings: when it was made, how long it is, where it came from, its language and how many 15-minute pages of transcript get_transcript returns.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "recording": {
+          "description": "The recording\u0027s id.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "recording"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "get_transcript",
+    "description": "Get the transcript of one of the person\u0027s own recordings, at most 15 minutes of audio from from (the start by default), stopping early at to. Each line has its start time and a url that opens the recording at that moment. When there is more, nextCursor starts the next page.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "recording": {
+          "description": "The recording\u0027s id.",
+          "type": "string"
+        },
+        "from": {
+          "description": "Where to start, in seconds or as m:ss or h:mm:ss. The start of the recording by default.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "to": {
+          "description": "Where to stop, in seconds or as m:ss or h:mm:ss. At most 15 minutes after from.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "version": {
+          "description": "raw (the default) or clean. There is no cleaned-up version yet, so clean returns the raw transcript and says so in note.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "cursor": {
+          "description": "The nextCursor of the previous page.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "recording"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "list_recordings",
+    "description": "List the person\u0027s own recordings, newest first. Give from and to (ISO dates) to limit the recording date, and source to limit where it came from. Each recording has a url that opens it. When there is a next page, nextCursor starts it.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "from": {
+          "description": "Only recordings made on or after this date (ISO 8601, such as 2026-12-01).",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "to": {
+          "description": "Only recordings made on or before this date (ISO 8601).",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "source": {
+          "description": "Only recordings from this source kind, such as file.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "limit": {
+          "description": "How many recordings to return, 20 by default, at most 50.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "default": null,
+          "minimum": 1,
+          "maximum": 50
+        },
+        "cursor": {
+          "description": "The nextCursor of the previous page.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "rename_recording",
+    "description": "Rename one of the person\u0027s own recordings. This changes the title they see.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "recording": {
+          "description": "The recording\u0027s id.",
+          "type": "string"
+        },
+        "title": {
+          "description": "The new title, 1 to 200 characters.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        }
+      },
+      "required": [
+        "recording",
+        "title"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "search_recordings",
+    "description": "Search the person\u0027s own recordings by title and by what was said. Each hit names the recording and, for a match in the transcript, the line with its time and a url that opens the recording at that moment.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "query": {
+          "description": "The words to look for.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "from": {
+          "description": "Only recordings made on or after this date (ISO 8601, such as 2026-12-01).",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "to": {
+          "description": "Only recordings made on or before this date (ISO 8601).",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "source": {
+          "description": "Only recordings from this source kind, such as file.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "limit": {
+          "description": "How many hits to return, 10 by default, at most 25.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "default": null,
+          "minimum": 1,
+          "maximum": 25
+        }
+      },
+      "required": [
+        "query"
+      ],
+      "additionalProperties": false
+    }
+  }
+]
