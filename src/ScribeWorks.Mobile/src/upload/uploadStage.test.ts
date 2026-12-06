@@ -5,10 +5,16 @@ import type { RecordingsRepo } from '../core/recordings/RecordingsRepo';
 import type { LocalRecording } from '../core/recordings/types';
 import { ApiFailure, type ApiFailureKind, type RecordingsApi } from '../core/upload/RecordingsApi';
 import { createFakeRecordingsApi, createFakeUploadSettings } from '../core/upload/fakeUpload';
+import { createMobileDataOnce } from '../core/upload/MobileDataOnce';
 import { backoffMs, createUploadStage, maxTries } from './uploadStage';
 
 async function setup(
-  options: { wifi?: boolean; api?: RecordingsApi; stage?: LocalRecording['stage'] } = {},
+  options: {
+    wifi?: boolean;
+    once?: boolean;
+    api?: RecordingsApi;
+    stage?: LocalRecording['stage'];
+  } = {},
 ) {
   const repo: RecordingsRepo = createMemoryRepo();
   const { recording } = await repo.add({
@@ -29,10 +35,13 @@ async function setup(
   const settings = createFakeUploadSettings();
   const sleeps: number[] = [];
   const networkChecks: boolean[] = [];
+  const mobileDataOnce = createMobileDataOnce();
+  if (options.once) mobileDataOnce.allow([recording.id]);
   const stage = createUploadStage({
     api,
     settings,
     phoneName: 'Pixel 9',
+    mobileDataOnce,
     networkAllowed: async (useMobileData) => {
       networkChecks.push(useMobileData);
       return useMobileData || options.wifi !== false;
@@ -45,7 +54,18 @@ async function setup(
   const ctx: StageContext = { repo, signal: new AbortController().signal, onProgress: () => {} };
   const run = async () => stage.run((await repo.get(recording.id)) as LocalRecording, ctx);
   const row = async () => (await repo.get(recording.id)) as LocalRecording;
-  return { repo, fake, settings, sleeps, networkChecks, stage, run, row };
+  return {
+    mobileDataOnce,
+    id: recording.id,
+    repo,
+    fake,
+    settings,
+    sleeps,
+    networkChecks,
+    stage,
+    run,
+    row,
+  };
 }
 
 const failing = (kind: ApiFailureKind, message?: string): RecordingsApi => ({
@@ -56,6 +76,30 @@ const failing = (kind: ApiFailureKind, message?: string): RecordingsApi => ({
 });
 
 describe('uploadStage', () => {
+  it('uploadStage_MobileDataOnceUploadsOnCellular', async () => {
+    const t = await setup({ wifi: false, once: true });
+    await t.run();
+
+    expect(t.networkChecks).toEqual([true]);
+    expect((await t.row()).stage).toBe('uploaded');
+  });
+
+  it('uploadStage_MobileDataOnceConsumedAfterUpload', async () => {
+    const t = await setup({ wifi: false, once: true });
+    expect(t.mobileDataOnce.has(t.id)).toBe(true);
+    await t.run();
+
+    expect(t.mobileDataOnce.has(t.id)).toBe(false);
+  });
+
+  it('uploadStage_WithoutOnceStillWaits', async () => {
+    const t = await setup({ wifi: false });
+    await t.run();
+
+    expect(t.networkChecks).toEqual([false]);
+    expect((await t.row()).stage).toBe('waiting_network');
+  });
+
   it('creates then sends audio', async () => {
     const t = await setup();
     await t.run();

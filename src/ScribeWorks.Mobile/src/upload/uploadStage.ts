@@ -27,7 +27,7 @@ export interface UploadStageDeps {
   random: () => number;
   removeFile: (uri: string) => Promise<void>;
   now: () => string;
-  // Recordings let go out over mobile data just this once; declared here, used once that button is built.
+  // Recordings let go out over mobile data just this once; consumed when the row is uploaded.
   mobileDataOnce?: MobileDataOnce;
 }
 
@@ -68,7 +68,11 @@ export function createUploadStage(deps: UploadStageDeps): Stage {
         return;
       }
       const { uploadAudio, useMobileData } = settings.get();
-      if (!(await deps.networkAllowed(useMobileData))) {
+      if (
+        !(await deps.networkAllowed(
+          useMobileData || (deps.mobileDataOnce?.has(initial.id) ?? false),
+        ))
+      ) {
         await repo.update(initial.id, { stage: 'waiting_network' });
         return;
       }
@@ -88,6 +92,7 @@ export function createUploadStage(deps: UploadStageDeps): Stage {
           await repo.update(rec.id, { audioUploaded: true, uploadAudioOnce: false });
         }
         await repo.update(rec.id, { stage: 'uploaded', progress: 1, uploadedAt: deps.now() });
+        deps.mobileDataOnce?.consume(rec.id);
       };
 
       for (let tries = 1; ; tries++) {

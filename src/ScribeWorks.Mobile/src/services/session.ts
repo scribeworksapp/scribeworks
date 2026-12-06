@@ -3,5 +3,7 @@ import type { SessionStore } from '../core/session/SessionStore';
 import { createSecureSessionStore } from '../session/secureSessionStore';
 
 export function createSession(): SessionStore {
-  return createSecureSessionStore(SecureStore);
+  return createSecureSessionStore(SecureStore, {
+    keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY,
+  });
 }

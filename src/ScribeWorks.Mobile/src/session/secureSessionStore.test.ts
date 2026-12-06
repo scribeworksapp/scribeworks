@@ -1,15 +1,46 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { Session } from '../core/session/SessionStore';
-import { createSecureSessionStore, type SyncSecureStore } from './secureSessionStore';
+import {
+  createSecureSessionStore,
+  MIGRATED_KEY,
+  SESSION_KEY,
+  type SecureOptions,
+  type SyncSecureStore,
+} from './secureSessionStore';
 
-function memorySecure(): SyncSecureStore & { values: Map<string, string> } {
+const options: SecureOptions = { keychainAccessible: 1 };
+const flush = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
+
+function memorySecure() {
   const values = new Map<string, string>();
-  return {
+  const calls: string[] = [];
+  const store: SyncSecureStore & {
+    values: Map<string, string>;
+    calls: string[];
+    optionsSeen: unknown[];
+    failReads: boolean;
+  } = {
     values,
-    getItem: (key) => values.get(key) ?? null,
-    setItem: (key, value) => void values.set(key, value),
-    deleteItemAsync: async (key) => void values.delete(key),
+    calls,
+    optionsSeen: [],
+    failReads: false,
+    getItem(key, o) {
+      store.optionsSeen.push(o);
+      if (store.failReads) throw new Error('locked');
+      return values.get(key) ?? null;
+    },
+    setItem(key, value, o) {
+      store.optionsSeen.push(o);
+      calls.push(`set ${key}`);
+      values.set(key, value);
+    },
+    async deleteItemAsync(key, o) {
+      store.optionsSeen.push(o);
+      calls.push(`delete ${key}`);
+      values.delete(key);
+    },
   };
+  return store;
 }
 
 const session: Session = {
@@ -29,7 +60,7 @@ const session: Session = {
 describe('session', () => {
   it('secure store round-trip', async () => {
     const secure = memorySecure();
-    const first = createSecureSessionStore(secure);
+    const first = createSecureSessionStore(secure, options);
     expect(first.get()).toBeNull();
     let notified = 0;
     first.subscribe(() => notified++);
@@ -37,19 +68,83 @@ describe('session', () => {
     await first.set(session);
 
     expect(notified).toBe(1);
-    expect(createSecureSessionStore(secure).get()).toEqual(session);
+    expect(createSecureSessionStore(secure, options).get()).toEqual(session);
+    await flush();
 
     await first.clear();
 
     expect(first.get()).toBeNull();
-    expect(createSecureSessionStore(secure).get()).toBeNull();
+    expect(createSecureSessionStore(secure, options).get()).toBeNull();
     expect(notified).toBe(2);
   });
 
   it('a damaged stored value is signed out', () => {
     const secure = memorySecure();
-    secure.setItem('scribeworks.session', '{"serverUrl":1}');
+    secure.setItem(SESSION_KEY, '{"serverUrl":1}');
 
-    expect(createSecureSessionStore(secure).get()).toBeNull();
+    expect(createSecureSessionStore(secure, options).get()).toBeNull();
+  });
+
+  it('secureSession_WritesAfterFirstUnlock', async () => {
+    const secure = memorySecure();
+    const store = createSecureSessionStore(secure, options);
+    await store.set(session);
+    createSecureSessionStore(secure, options).get();
+
+    expect(secure.optionsSeen.length).toBeGreaterThan(1);
+    expect(secure.optionsSeen.every((o) => o === options)).toBe(true);
+  });
+
+  it('secureSession_MigratesOnceByDeleteThenSet', async () => {
+    const secure = memorySecure();
+    secure.values.set(SESSION_KEY, JSON.stringify(session));
+    const store = createSecureSessionStore(secure, options);
+
+    expect(store.get()).toEqual(session);
+    await flush();
+
+    expect(secure.calls).toEqual([
+      `delete ${SESSION_KEY}`,
+      `set ${SESSION_KEY}`,
+      `set ${MIGRATED_KEY}`,
+    ]);
+    expect(JSON.parse(secure.values.get(SESSION_KEY) as string)).toEqual(session);
+
+    secure.calls.length = 0;
+    expect(createSecureSessionStore(secure, options).get()).toEqual(session);
+    await flush();
+    expect(secure.calls).toEqual([]);
+  });
+
+  it('secureSession_MigrationKeepsASignOutThatLandsFirst', async () => {
+    const secure = memorySecure();
+    secure.values.set(SESSION_KEY, JSON.stringify(session));
+    const store = createSecureSessionStore(secure, options);
+    store.get();
+    await store.clear();
+    await flush();
+
+    expect(secure.values.has(SESSION_KEY)).toBe(false);
+  });
+
+  it('secureSession_ClearPassesOptions', async () => {
+    const secure = memorySecure();
+    const spy = vi.spyOn(secure, 'deleteItemAsync');
+    const store = createSecureSessionStore(secure, options);
+    await store.set(session);
+    await store.clear();
+
+    expect(spy).toHaveBeenCalledWith(SESSION_KEY, options);
+  });
+
+  it('secureSession_LockedReadIsNotSignedOut', async () => {
+    const secure = memorySecure();
+    secure.values.set(SESSION_KEY, JSON.stringify(session));
+    secure.failReads = true;
+    const store = createSecureSessionStore(secure, options);
+
+    expect(store.get()).toBeNull();
+    secure.failReads = false;
+    expect(store.get()).toEqual(session);
   });
 });
