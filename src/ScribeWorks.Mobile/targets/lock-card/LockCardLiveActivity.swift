@@ -11,16 +11,16 @@ struct LockCardLiveActivity: Widget {
     } dynamicIsland: { context in
       DynamicIsland {
         DynamicIslandExpandedRegion(.center) {
-          LockCardContent(state: context.state)
+          LockCardContent(state: context.state, padded: false)
         }
       } compactLeading: {
-        Circle().fill(context.state.isPaused ? LockCardColors.inkMuted : LockCardColors.signal)
+        Circle().fill(context.state.isRecording ? LockCardColors.signal : LockCardColors.inkMuted)
           .frame(width: 10, height: 10)
       } compactTrailing: {
         LockCardTimer(state: context.state, size: 14)
           .frame(width: 56, alignment: .trailing)
       } minimal: {
-        Circle().fill(context.state.isPaused ? LockCardColors.inkMuted : LockCardColors.signal)
+        Circle().fill(context.state.isRecording ? LockCardColors.signal : LockCardColors.inkMuted)
           .frame(width: 10, height: 10)
       }
     }

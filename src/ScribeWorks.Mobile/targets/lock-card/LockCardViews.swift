@@ -14,6 +14,8 @@ private func brand(_ light: UInt32, _ dark: UInt32) -> Color {
 }
 
 enum LockCardColors {
+  // Light is 0xf2f0ed, not tokens.json's #ffffff: the round buttons use `button` (0xfaf7f2), which on white would
+  // barely show, so the card sits on a slightly darker panel. Dark matches the token.
   static let panel = brand(0xf2f0ed, 0x1e1a17)
   static let ink = brand(0x1d1a17, 0xf3eee7)
   static let inkMuted = brand(0x6b635a, 0xa89f95)
@@ -27,6 +29,7 @@ enum LockCardColors {
 extension LockCardAttributes.ContentState {
   var isPaused: Bool { phase == "paused" }
   var isSaved: Bool { phase == "saved" }
+  var isRecording: Bool { phase == "recording" }
 
   var phaseLabel: String {
     switch phase {
@@ -64,16 +67,15 @@ struct LockCardPill: View {
 
   var body: some View {
     HStack(spacing: 5) {
-      if !state.isSaved {
-        Circle().fill(state.isPaused ? LockCardColors.inkMuted : LockCardColors.signalText)
-          .frame(width: 6, height: 6)
+      if state.isRecording {
+        Circle().fill(LockCardColors.signalText).frame(width: 6, height: 6)
       }
       Text(state.phaseLabel).font(.system(size: 14, weight: .semibold))
     }
-    .foregroundStyle(state.isPaused ? LockCardColors.inkMuted : LockCardColors.signalText)
+    .foregroundStyle(state.isRecording ? LockCardColors.signalText : LockCardColors.inkMuted)
     .padding(.horizontal, 10)
     .padding(.vertical, 3)
-    .background(Capsule().fill(LockCardColors.signalSoft))
+    .background(Capsule().fill(state.isRecording ? LockCardColors.signalSoft : LockCardColors.button))
   }
 }
 
@@ -132,6 +134,8 @@ private struct LockCardButtons: View {
 /// The Lock Screen card, also the expanded Dynamic Island. Never shows a title, a person or transcript text.
 struct LockCardContent: View {
   let state: LockCardAttributes.ContentState
+  /// The Lock Screen card needs its own padding; the expanded Dynamic Island already has the system's.
+  var padded = true
 
   var body: some View {
     VStack(alignment: .leading, spacing: 8) {
@@ -169,8 +173,8 @@ struct LockCardContent: View {
         }
       }
     }
-    .padding(.horizontal, 16)
-    .padding(.vertical, 12)
+    .padding(.horizontal, padded ? 16 : 0)
+    .padding(.vertical, padded ? 12 : 0)
   }
 }
 
