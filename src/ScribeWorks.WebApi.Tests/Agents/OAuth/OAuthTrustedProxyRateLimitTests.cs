@@ -38,14 +38,14 @@ public class OAuthTrustedProxyRateLimitTests : OAuthWireFixture
     {
         for (var i = 0; i < TokenLimiter.PER_MINUTE; i++)
         {
-            (await RevokeFromAsync(TRUSTED_PEER, CLIENT_A)).StatusCode.ShouldBe(HttpStatusCode.OK, $"client A request {i + 1}");
+            (await TokenFromAsync(TRUSTED_PEER, CLIENT_A)).StatusCode.ShouldNotBe(HttpStatusCode.TooManyRequests, $"client A request {i + 1}");
         }
 
-        var refusedA = await RevokeFromAsync(TRUSTED_PEER, CLIENT_A);
-        var stillAllowedB = await RevokeFromAsync(TRUSTED_PEER, CLIENT_B);
+        var refusedA = await TokenFromAsync(TRUSTED_PEER, CLIENT_A);
+        var stillAllowedB = await TokenFromAsync(TRUSTED_PEER, CLIENT_B);
 
         refusedA.StatusCode.ShouldBe(HttpStatusCode.TooManyRequests);
-        stillAllowedB.StatusCode.ShouldBe(HttpStatusCode.OK);
+        stillAllowedB.StatusCode.ShouldNotBe(HttpStatusCode.TooManyRequests);
     }
 
     [Test]
@@ -54,10 +54,10 @@ public class OAuthTrustedProxyRateLimitTests : OAuthWireFixture
         for (var i = 0; i < TokenLimiter.PER_MINUTE; i++)
         {
             var client = i % 2 == 0 ? CLIENT_A : CLIENT_B;
-            (await RevokeFromAsync(UNTRUSTED_PEER, client)).StatusCode.ShouldBe(HttpStatusCode.OK, $"request {i + 1}");
+            (await TokenFromAsync(UNTRUSTED_PEER, client)).StatusCode.ShouldNotBe(HttpStatusCode.TooManyRequests, $"request {i + 1}");
         }
 
-        var refused = await RevokeFromAsync(UNTRUSTED_PEER, CLIENT_A);
+        var refused = await TokenFromAsync(UNTRUSTED_PEER, CLIENT_A);
 
         refused.StatusCode.ShouldBe(HttpStatusCode.TooManyRequests);
     }
@@ -91,8 +91,21 @@ public class OAuthTrustedProxyRateLimitTests : OAuthWireFixture
         refused.StatusCode.ShouldBe(HttpStatusCode.TooManyRequests);
     }
 
-    private Task<HttpResponseMessage> RevokeFromAsync(string peer, string forwardedFor)
-        => SendAnonymousAsync(HttpMethod.Post, "/oauth/revoke", peer, forwardedFor, new FormUrlEncodedContent([new KeyValuePair<string, string>("token", "not-a-token")]));
+    private Task<HttpResponseMessage> TokenFromAsync(string peer, string forwardedFor)
+        => SendAnonymousAsync(
+            HttpMethod.Post,
+            "/oauth/token",
+            peer,
+            forwardedFor,
+            new FormUrlEncodedContent(
+            [
+                new KeyValuePair<string, string>("grant_type", "authorization_code"),
+                new KeyValuePair<string, string>("code", "not-a-code"),
+                new KeyValuePair<string, string>("client_id", "not-a-client"),
+                new KeyValuePair<string, string>("redirect_uri", REDIRECT),
+                new KeyValuePair<string, string>("code_verifier", VERIFIER),
+                new KeyValuePair<string, string>("resource", McpUrl),
+            ]));
 
     private Task<HttpResponseMessage> RegisterFromAsync(string peer, string forwardedFor)
         => SendAnonymousAsync(HttpMethod.Post, "/oauth/register", peer, forwardedFor, JsonContent.Create(RegistrationBody));
