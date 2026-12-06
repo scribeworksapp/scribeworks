@@ -34,9 +34,8 @@ public sealed class AffectedRecordings(AppDbContext db)
         foreach (var form in wanted)
         {
             var like = $"%{EscapeLike(form)}%";
-            var textMatch = EfLike.SegmentText(like, useILike);
             var segments = db.RecordingSegments.AsNoTracking()
-                .Where(textMatch)
+                .Where(s => useILike ? EF.Functions.ILike(s.Text, like, "\\") : EF.Functions.Like(s.Text, like, "\\"))
                 .Join(db.Recordings.AsNoTracking().Where(r => r.UserId == userId && r.DeletedAt == null),
                     s => s.RecordingId, r => r.Id, (s, r) => new { s.RecordingId, s.Text });
             if (onlyRecordingId is { } only)

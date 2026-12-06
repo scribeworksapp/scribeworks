@@ -14,22 +14,21 @@ namespace ScribeWorks.WebApi.Tests.Data;
 public class SharingSchemaTests : ApiTestFixture
 {
     [Test]
-    [SqliteOnly("Reads sqlite_master and checks a SQLite migration id suffix.")]
     public async Task Migrate_WhenFresh_ShouldCreateInvitesAndRecordingShares()
     {
         using var scope = Factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
 
-        var tables = await db.Database
-            .SqlQueryRaw<string>("SELECT name AS Value FROM sqlite_master WHERE type = 'table'")
-            .ToListAsync();
-        var indexes = await db.Database
-            .SqlQueryRaw<string>("SELECT name AS Value FROM sqlite_master WHERE type = 'index'")
-            .ToListAsync();
+        (await SchemaProbe.TableExistsAsync(db, "Invites")).ShouldBeTrue();
+        (await SchemaProbe.TableExistsAsync(db, "RecordingShares")).ShouldBeTrue();
+        (await SchemaProbe.IndexExistsAsync(db, "IX_Invites_TokenHash")).ShouldBeTrue();
+        (await SchemaProbe.IndexExistsAsync(db, "IX_Invites_Email")).ShouldBeTrue();
+        (await SchemaProbe.IndexExistsAsync(db, "IX_RecordingShares_RecordingId_UserId")).ShouldBeTrue();
 
-        new[] { "Invites", "RecordingShares" }.ShouldBeSubsetOf(tables);
-        new[] { "IX_Invites_TokenHash", "IX_Invites_Email", "IX_RecordingShares_RecordingId_UserId" }.ShouldBeSubsetOf(indexes);
-        (await db.Database.GetAppliedMigrationsAsync()).ShouldContain(m => m.EndsWith("_Sharing"));
+        if (!db.Database.IsNpgsql())
+        {
+            (await db.Database.GetAppliedMigrationsAsync()).ShouldContain(m => m.EndsWith("_Sharing"));
+        }
     }
 
     [Test]

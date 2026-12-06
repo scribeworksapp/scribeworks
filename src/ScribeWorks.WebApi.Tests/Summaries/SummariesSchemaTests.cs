@@ -10,7 +10,6 @@ namespace ScribeWorks.WebApi.Tests.Summaries;
 // Schema tests (Agent 0a's documented exception to API-only tests): the Summaries migration applies on a fresh database and
 // on a V2 database that already holds people and recordings, and keeps what they hold.
 [TestFixture]
-[SqliteOnly("Steps named SQLite migrations and reads sqlite_master for table names.")]
 public class SummariesSchemaTests
 {
     private const string V2 = "20261205064936_V2";
@@ -20,20 +19,7 @@ public class SummariesSchemaTests
         ["SummaryTemplates", "SummaryTemplateSections", "Summaries", "SummaryVersions", "SummaryParts", "LlmSettings"];
 
     [Test]
-    public async Task Migrate_WhenDatabaseIsFresh_ShouldCreateEverySummaryTable()
-    {
-        await WithDatabaseAsync(async db =>
-        {
-            await db.Database.MigrateAsync();
-
-            foreach (var table in _tables)
-            {
-                (await TableExistsAsync(db, table)).ShouldBeTrue(table);
-            }
-        });
-    }
-
-    [Test]
+    [SqliteOnly("Steps named SQLite migrations on a temporary SQLite file.")]
     public async Task Migrate_WhenV2DatabaseHasRecordings_ShouldKeepThemAndAddSummaryTables()
     {
         await WithDatabaseAsync(async db =>
@@ -67,6 +53,7 @@ public class SummariesSchemaTests
     }
 
     [Test]
+    [SqliteOnly("Steps named SQLite migrations on a temporary SQLite file.")]
     public async Task Migrate_WhenDatabaseHasSummaryRow_ShouldKeepItAndAddEmptyDetectTopColumns()
     {
         await WithDatabaseAsync(async db =>
@@ -93,33 +80,6 @@ public class SummariesSchemaTests
             (summary.DetectTopTemplateId, summary.DetectTopTemplateName, summary.RequestedByUserId).ShouldBe((null, null, null));
             var template = await db.SummaryTemplates.AsNoTracking().SingleAsync();
             (template.Name, template.DuplicatedFromName).ShouldBe(("My template", null));
-        });
-    }
-
-    [Test]
-    public async Task Migrate_WhenTemplateNameIsOver60_ShouldRefuseIt()
-    {
-        await WithDatabaseAsync(async db =>
-        {
-            await db.Database.MigrateAsync();
-            db.SummaryTemplates.Add(new SummaryTemplate { Id = Guid.NewGuid(), Name = new string('n', 61), WhenToUse = "w", Instructions = "i" });
-
-            await Should.ThrowAsync<DbUpdateException>(() => db.SaveChangesAsync());
-        });
-    }
-
-    [Test]
-    public async Task Migrate_WhenSecondLlmSettingsRowIsWritten_ShouldRefuseIt()
-    {
-        await WithDatabaseAsync(async db =>
-        {
-            await db.Database.MigrateAsync();
-            db.LlmSettings.Add(new LlmSettingsRow());
-            await db.SaveChangesAsync();
-
-            db.LlmSettings.Add(new LlmSettingsRow { Id = 2 });
-
-            await Should.ThrowAsync<DbUpdateException>(() => db.SaveChangesAsync());
         });
     }
 

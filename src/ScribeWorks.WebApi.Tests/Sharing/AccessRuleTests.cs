@@ -1,4 +1,7 @@
 using System.Net;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using ScribeWorks.WebApi.Data;
 using ScribeWorks.WebApi.Tests.Recordings;
 
 namespace ScribeWorks.WebApi.Tests.Sharing;
@@ -7,6 +10,17 @@ namespace ScribeWorks.WebApi.Tests.Sharing;
 [TestFixture]
 public class AccessRuleTests : RecordingsFixture
 {
+    protected override Action<IServiceCollection>? ConfigureTestServices => services =>
+    {
+        services.AddSingleton<RecordingShareInsertCollisionInterceptor>();
+        services.ConfigureDbContext<AppDbContext>((provider, options) =>
+            options.AddInterceptors(provider.GetRequiredService<RecordingShareInsertCollisionInterceptor>()));
+        services.ConfigureDbContext<PostgresAppDbContext>((provider, options) =>
+            options.AddInterceptors(provider.GetRequiredService<RecordingShareInsertCollisionInterceptor>()));
+    };
+
+    [TearDown]
+    public void ResetCollisionInterceptor() => RecordingShareInsertCollisionInterceptor.Enabled = false;
     private async Task<(HttpClient Owner, Guid Id, HttpClient Viewer, Guid ViewerId)> SetUpAsync(string name)
     {
         var owner = ClientFor(await TestUsers.ApprovedAsync($"{name}-owner@example.test"));
@@ -154,5 +168,20 @@ public class AccessRuleTests : RecordingsFixture
         var responses = await Task.WhenAll(Enumerable.Range(0, 8).Select(_ => OpenAsViewerAsync(viewer, id)));
 
         responses.ShouldAllBe(r => r.StatusCode == HttpStatusCode.OK);
+    }
+
+    [Test]
+    public async Task Access_WhenShareInsertCollides_ShouldReturn200WithOneRow()
+    {
+        var (owner, id, viewer, viewerId) = await SetUpAsync("access-collision");
+        await SetLinkScopeAsync(owner, id, "server");
+        RecordingShareInsertCollisionInterceptor.Enabled = true;
+
+        var responses = await Task.WhenAll(OpenAsViewerAsync(viewer, id), OpenAsViewerAsync(viewer, id));
+
+        responses.ShouldAllBe(r => r.StatusCode == HttpStatusCode.OK);
+        using var scope = Factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        (await db.RecordingShares.CountAsync(s => s.RecordingId == id && s.UserId == viewerId)).ShouldBe(1);
     }
 }

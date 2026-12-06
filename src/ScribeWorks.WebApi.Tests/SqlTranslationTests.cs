@@ -1,12 +1,12 @@
 using System.Collections.Concurrent;
 using System.Data.Common;
 using System.Net;
-using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using ScribeWorks.WebApi.Data;
 using ScribeWorks.WebApi.Tests.Recordings;
+using ScribeWorks.WebApi.Tests.Support;
 
 namespace ScribeWorks.WebApi.Tests;
 
@@ -34,11 +34,12 @@ public class SqlTranslationTests : RecordingsFixture
 
         (await Client.GetAsync("/api/recordings?q=plaud&source=plaud")).StatusCode.ShouldBe(HttpStatusCode.OK);
 
-        var select = LastSql(static sql => sql.Contains("Recordings", StringComparison.Ordinal) && sql.Contains("ORDER BY", StringComparison.Ordinal));
-        select.ShouldContain("RecordedAt", Case.Insensitive);
-        Regex.IsMatch(select, "ORDER BY.*RecordedAt.*DESC", RegexOptions.IgnoreCase | RegexOptions.Singleline).ShouldBeTrue();
-        Regex.IsMatch(select, "ILIKE|LIKE", RegexOptions.IgnoreCase).ShouldBeTrue();
-        select.ShouldContain("SourceKind", Case.Insensitive);
+        var select = FirstSql(static sql =>
+            sql.Contains("Recordings", StringComparison.Ordinal)
+            && sql.Contains("ORDER BY", StringComparison.Ordinal)
+            && !sql.Contains("GROUP BY", StringComparison.Ordinal)
+            && sql.Contains("SourceKind", StringComparison.Ordinal));
+        SqlQueryAssertions.RecordingsListFilteredAndSorted(select);
     }
 
     [Test]
@@ -46,9 +47,12 @@ public class SqlTranslationTests : RecordingsFixture
     {
         (await Client.GetAsync("/api/auth/device-sessions")).StatusCode.ShouldBe(HttpStatusCode.OK);
 
-        var select = LastSql(static sql => sql.Contains("DeviceSessions", StringComparison.Ordinal) && sql.Contains("ExpiresAt", StringComparison.OrdinalIgnoreCase));
-        Regex.IsMatch(select, @"ExpiresAt.*[<>]|[<>].*ExpiresAt", RegexOptions.IgnoreCase | RegexOptions.Singleline).ShouldBeTrue();
-        Regex.IsMatch(select, "ORDER BY.*CreatedAt.*DESC", RegexOptions.IgnoreCase | RegexOptions.Singleline).ShouldBeTrue();
+        var select = FirstSql(static sql =>
+            sql.Contains("DeviceSessions", StringComparison.Ordinal)
+            && sql.Contains("ORDER BY", StringComparison.Ordinal)
+            && sql.Contains("ExpiresAt", StringComparison.OrdinalIgnoreCase)
+            && sql.Contains("EndedAt", StringComparison.Ordinal));
+        SqlQueryAssertions.DeviceSessionsLiveAndSorted(select);
     }
 
     [Test]
@@ -56,9 +60,11 @@ public class SqlTranslationTests : RecordingsFixture
     {
         (await Client.GetAsync("/api/admin/people")).StatusCode.ShouldBe(HttpStatusCode.OK);
 
-        var select = LastSql(static sql => sql.Contains("Users", StringComparison.Ordinal) && sql.Contains("ORDER BY", StringComparison.Ordinal));
-        select.ShouldContain("CASE", Case.Insensitive);
-        Regex.IsMatch(select, "ORDER BY.*CreatedAt.*DESC", RegexOptions.IgnoreCase | RegexOptions.Singleline).ShouldBeTrue();
+        var select = FirstSql(static sql =>
+            sql.Contains("Users", StringComparison.Ordinal)
+            && sql.Contains("ORDER BY", StringComparison.Ordinal)
+            && sql.Contains("CASE", StringComparison.Ordinal));
+        SqlQueryAssertions.AdminPeopleSorted(select);
     }
 
     [Test]
@@ -72,8 +78,8 @@ public class SqlTranslationTests : RecordingsFixture
         page!["rows"]!.AsArray().Select(r => r!["title"]!.GetValue<string>()).ShouldBe(["100% done"]);
     }
 
-    private static string LastSql(Func<string, bool> predicate)
-        => Sent.LastOrDefault(predicate).ShouldNotBeNull("expected SQL to be captured");
+    private static string FirstSql(Func<string, bool> predicate)
+        => Sent.FirstOrDefault(predicate).ShouldNotBeNull("expected SQL to be captured");
 
     private sealed class CaptureSql : DbCommandInterceptor
     {

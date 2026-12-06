@@ -143,17 +143,31 @@ public class OAuthStoresTests : AgentsDataFixture
         {
             return await UseAsync<AppDbContext, string>(async db =>
             {
-                var parts = await db.Database.SqlQueryRaw<string>(
+                var tables = await db.Database.SqlQueryRaw<string>(
                     """
-                    SELECT string_agg(x."Value", '') AS "Value" FROM (
-                        SELECT coalesce("ClientId", '') || coalesce("ClientName", '') || coalesce("ClientUri", '') || coalesce("RedirectUrisJson", '') AS "Value" FROM "OAuthClients"
-                        UNION ALL SELECT coalesce("CodeHash", '') || coalesce("ClientId", '') || coalesce("RedirectUri", '') || coalesce("CodeChallenge", '') || coalesce("Scope", '') || coalesce("Resource", '') FROM "OAuthCodes"
-                        UNION ALL SELECT coalesce("Id", '') || coalesce("ClientId", '') || coalesce("RedirectUri", '') || coalesce("State", '') || coalesce("CodeChallenge", '') || coalesce("Scope", '') || coalesce("Resource", '') FROM "OAuthRequests"
-                        UNION ALL SELECT coalesce("Hash", '') FROM "AgentTokens"
-                        UNION ALL SELECT coalesce("Email", '') FROM "Users"
-                    ) x
-                    """).SingleAsync();
-                return parts;
+                    SELECT table_name AS "Value"
+                    FROM information_schema.tables
+                    WHERE table_schema = 'public' AND table_type = 'BASE TABLE'
+                    ORDER BY table_name
+                    """).ToListAsync();
+                var text = new StringBuilder();
+                foreach (var table in tables)
+                {
+                    if (!IsPublicBaseTableName(table))
+                    {
+                        throw new InvalidOperationException($"Unexpected table name from information_schema: {table}");
+                    }
+
+                    var quoted = "\"" + table.Replace("\"", "\"\"", StringComparison.Ordinal) + "\"";
+                    var sql = "SELECT t::text AS \"Value\" FROM " + quoted + " AS t";
+                    var rows = await db.Database.SqlQueryRaw<string>(sql).ToListAsync();
+                    foreach (var row in rows)
+                    {
+                        text.Append(row);
+                    }
+                }
+
+                return text.ToString();
             });
         }
 
@@ -167,5 +181,27 @@ public class OAuthStoresTests : AgentsDataFixture
             text.Append(Encoding.Latin1.GetString(bytes.ToArray()));
         }
         return text.ToString();
+    }
+
+    private static bool IsPublicBaseTableName(string name)
+    {
+        if (name.Length is 0 or > 63)
+        {
+            return false;
+        }
+
+        for (var i = 0; i < name.Length; i++)
+        {
+            var c = name[i];
+            var ok = i == 0
+                ? c is >= 'a' and <= 'z' or >= 'A' and <= 'Z' or '_'
+                : c is >= 'a' and <= 'z' or >= 'A' and <= 'Z' or >= '0' and <= '9' or '_';
+            if (!ok)
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 }

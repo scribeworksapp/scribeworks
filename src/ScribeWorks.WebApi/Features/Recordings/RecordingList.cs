@@ -57,7 +57,7 @@ public class RecordingList(AppDbContext db, ICurrentUser currentUser, TimeProvid
         {
             var own = mine;
             own = kind == null ? own : own.Where(r => r.SourceKind == kind);
-            own = needle == null ? own : own.Where(EfLike.RecordingTitleOrSummary(db, needle, useILike));
+            own = needle == null ? own : own.Where(Matches(needle, useILike));
             own = bySummary == null ? own : own.Where(bySummary);
             var ownRows = await own.OrderByDescending(r => r.RecordedAt).ToListAsync();
             var ids = ownRows.Select(r => r.Id).ToList();
@@ -75,7 +75,7 @@ public class RecordingList(AppDbContext db, ICurrentUser currentUser, TimeProvid
             others = kind == null ? others : others.Where(x => x.Recording.SourceKind == kind);
             others = needle == null
                 ? others
-                : others.Where(x => db.Recordings.Where(EfLike.RecordingTitleOrSummary(db, needle, useILike)).Select(r => r.Id).Contains(x.Recording.Id));
+                : others.Where(x => db.Recordings.Where(Matches(needle, useILike)).Select(r => r.Id).Contains(x.Recording.Id));
             others = bySummary == null ? others : others.Where(x => db.Recordings.Where(bySummary).Select(r => r.Id).Contains(x.Recording.Id));
             var otherRows = await others.OrderByDescending(x => x.Recording.RecordedAt).ToListAsync();
             var summaries = await summaryViews.RowSummariesAsync(otherRows.Select(x => x.Recording.Id).ToList());
@@ -127,6 +127,12 @@ public class RecordingList(AppDbContext db, ICurrentUser currentUser, TimeProvid
         sharingLabel,
         sharedLabel,
         summary);
+
+    private Expression<Func<Recording, bool>> Matches(string needle, bool useILike)
+        => r => (useILike ? EF.Functions.ILike(r.Title, needle, "\\") : EF.Functions.Like(r.Title, needle, "\\"))
+            || db.Summaries.Any(s => s.RecordingId == r.Id
+                && db.SummaryVersions.Any(v => v.RecordingId == r.Id && v.Number == s.CurrentVersionNumber
+                    && (useILike ? EF.Functions.ILike(v.Markdown, needle, "\\") : EF.Functions.Like(v.Markdown, needle, "\\"))));
 
     private Expression<Func<Recording, bool>>? SummaryFilter(string? filter)
     {
