@@ -1,0 +1,142 @@
+package expo.modules.lockcard
+
+import kotlin.math.log10
+import kotlin.math.max
+
+const val MAX_BOOKMARKS = 1000
+
+/** The text the card shows for a state. No title, name or transcript ever goes through here. */
+object CardText {
+  fun title(card: CardState): String = if (card.phase == Phase.PAUSED) "Paused" else "Recording"
+
+  /** Null while recording with no bookmarks: the chronometer shows the time. */
+  fun text(card: CardState): String? {
+    val marks = when (card.bookmarkCount) {
+      0 -> null
+      1 -> "1 bookmark"
+      else -> "${card.bookmarkCount} bookmarks"
+    }
+    if (card.phase == Phase.PAUSED) {
+      val time = "Paused · ${formatClock(card.elapsedMs)}"
+      return if (marks == null) time else "$time · $marks"
+    }
+    return marks
+  }
+
+  fun formatClock(elapsedMs: Long): String {
+    val seconds = elapsedMs / 1000
+    return "${seconds / 60}:${(seconds % 60).toString().padStart(2, '0')}"
+  }
+}
+
+/** Recorded time with pauses excluded, plus the bookmarks taken so far. Times are monotonic milliseconds. */
+class ElapsedClock {
+  private var before = 0L
+  private var segmentStart = 0L
+  private var running = false
+  private val marks = ArrayList<Long>()
+
+  val bookmarks: List<Long> get() = marks.toList()
+
+  fun start(now: Long) {
+    before = 0
+    segmentStart = now
+    running = true
+    marks.clear()
+  }
+
+  fun pause(now: Long) {
+    if (!running) return
+    before += now - segmentStart
+    running = false
+  }
+
+  fun resume(now: Long) {
+    if (running) return
+    segmentStart = now
+    running = true
+  }
+
+  fun elapsed(now: Long): Long = if (running) before + (now - segmentStart) else before
+
+  /** Returns false when the 1000-mark limit is reached and the mark is ignored. */
+  fun bookmark(now: Long): Boolean {
+    if (marks.size >= MAX_BOOKMARKS) return false
+    marks.add(elapsed(now))
+    return true
+  }
+}
+
+/** The recording's phase, id and clock. Pure: the service owns the MediaRecorder and calls this. */
+class RecorderState {
+  private val clock = ElapsedClock()
+
+  var phase: Phase? = null
+    private set
+  var id: String? = null
+    private set
+  private var startedAtMs = 0L
+  private var utcOffsetMinutes = 0
+
+  val active: Boolean get() = phase != null
+
+  /** Refused (IllegalStateException) while a recording is in progress. */
+  fun start(id: String, now: Long, wallMs: Long, utcOffsetMinutes: Int) {
+    check(!active) { "Already recording" }
+    this.id = id
+    this.startedAtMs = wallMs
+    this.utcOffsetMinutes = utcOffsetMinutes
+    phase = Phase.RECORDING
+    clock.start(now)
+  }
+
+  fun pause(now: Long): Boolean {
+    if (phase != Phase.RECORDING) return false
+    clock.pause(now)
+    phase = Phase.PAUSED
+    return true
+  }
+
+  fun resume(now: Long): Boolean {
+    if (phase != Phase.PAUSED) return false
+    clock.resume(now)
+    phase = Phase.RECORDING
+    return true
+  }
+
+  fun bookmark(now: Long): Boolean = active && clock.bookmark(now)
+
+  fun elapsed(now: Long): Long = if (active) clock.elapsed(now) else 0
+
+  fun card(now: Long): CardState? =
+    phase?.let { CardState(it, clock.elapsed(now), clock.bookmarks.size) }
+
+  /** Ends the recording and hands the PendingStop to [sink] (which must persist it) before returning it. */
+  fun stop(now: Long, fileUri: String, sink: (PendingStop) -> Unit): PendingStop {
+    val stopId = checkNotNull(id) { "Not recording" }
+    val stop = PendingStop(
+      id = stopId,
+      fileUri = fileUri,
+      durationMs = max(1L, clock.elapsed(now)),
+      startedAtMs = startedAtMs,
+      utcOffsetMinutes = utcOffsetMinutes,
+      bookmarksMs = clock.bookmarks,
+    )
+    sink(stop)
+    reset()
+    return stop
+  }
+
+  fun discard() = reset()
+
+  private fun reset() {
+    phase = null
+    id = null
+  }
+}
+
+object Metering {
+  /** MediaRecorder.getMaxAmplitude() (0..32767) to dBFS, -160..0. */
+  fun dbfs(amplitude: Int): Double =
+    if (amplitude <= 0) -160.0 else maxOf(-160.0, minOf(0.0, 20 * log10(amplitude / 32767.0)))
+}

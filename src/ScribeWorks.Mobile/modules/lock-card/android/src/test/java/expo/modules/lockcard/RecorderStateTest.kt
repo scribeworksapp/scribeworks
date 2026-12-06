@@ -1,0 +1,61 @@
+package expo.modules.lockcard
+
+import java.io.File
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+
+class RecorderStateTest {
+  @get:Rule val folder = TemporaryFolder()
+
+  private fun pendingFile(): File = File(folder.root, "lock-card/pending-stops.json")
+
+  @Test
+  fun `start while recording is refused`() {
+    val state = RecorderState()
+    state.start("a", 0, 1_000, 420)
+    assertThrows(IllegalStateException::class.java) { state.start("b", 5, 1_005, 420) }
+    assertEquals("a", state.id)
+  }
+
+  @Test
+  fun `discard leaves no pending stop`() {
+    val state = RecorderState()
+    state.start("a", 0, 1_000, 420)
+    state.discard()
+    assertFalse(state.active)
+    assertTrue(PendingStops.list(pendingFile()).isEmpty())
+  }
+
+  @Test
+  fun `stop appends exactly one pending stop with the elapsed time and bookmarks`() {
+    val file = pendingFile()
+    val state = RecorderState()
+    state.start("a", 1_000, 1_765_000_000_000, 420)
+    state.bookmark(4_000)
+    state.pause(6_000)
+    state.resume(9_000)
+    state.bookmark(10_000)
+    val stop = state.stop(11_000, "file:///x/a.m4a") { PendingStops.append(file, it) }
+    val saved = PendingStops.list(file)
+    assertEquals(listOf(stop), saved)
+    assertEquals(7_000L, stop.durationMs)
+    assertEquals(listOf(3_000L, 6_000L), stop.bookmarksMs)
+    assertEquals(420, stop.utcOffsetMinutes)
+    assertEquals(1_765_000_000_000, stop.startedAtMs)
+    assertFalse(state.active)
+  }
+
+  @Test
+  fun `a new recording can start after a stop`() {
+    val state = RecorderState()
+    state.start("a", 0, 0, 0)
+    state.stop(1_000, "file:///a") { }
+    state.start("b", 2_000, 0, 0)
+    assertEquals("b", state.id)
+  }
+}
