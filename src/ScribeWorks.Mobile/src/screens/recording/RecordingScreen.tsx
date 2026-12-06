@@ -35,6 +35,12 @@ import {
   transcriptText,
   whenLabel,
 } from './segmentLogic';
+import { CleanRawSwitch } from './cleanup/CleanRawSwitch';
+import { CleanupStatus } from './cleanup/CleanupStatus';
+import { LineActions, type TranscriptLine } from './cleanup/LineActions';
+import { ModeSheet } from './cleanup/ModeSheet';
+import { useCleanup } from './cleanup/useCleanup';
+import { WriteAsSheet } from './cleanup/WriteAsSheet';
 import { IdentifyingLine } from './speakers/IdentifyingLine';
 import { NameSpeakerSheet } from './speakers/NameSpeakerSheet';
 import { NoSpeakersNotice } from './speakers/NoSpeakersNotice';
@@ -74,6 +80,11 @@ export function RecordingScreen({ now = () => new Date() }: { now?: () => Date }
   // Null until the person picks a tab: then the screen opens on the summary when there is one.
   const [pickedTab, setPickedTab] = useState<'summary' | 'transcript' | null>(null);
   const [copied, setCopied] = useState(false);
+  const cleanup = useCleanup(rec?.serverId, focused);
+  const [modeOpen, setModeOpen] = useState(false);
+  // The transcript line a long press chose, and whether its Write as sheet is open.
+  const [actionLine, setActionLine] = useState<TranscriptLine | null>(null);
+  const [writeAsLine, setWriteAsLine] = useState<TranscriptLine | null>(null);
   const [scrollTo, setScrollTo] = useState<number | null>(null);
   const list = useRef<FlatList<Segment>>(null);
   const tab = pickedTab ?? (hasSummaryToRead(summary.card) ? 'summary' : 'transcript');
@@ -514,6 +525,20 @@ export function RecordingScreen({ now = () => new Date() }: { now?: () => Date }
         />
       ) : (
         <>
+          <CleanRawSwitch
+            version={cleanup.version}
+            hasCleanText={(cleanup.view?.segments ?? null) !== null}
+            onChange={cleanup.setVersion}
+          />
+          <CleanupStatus
+            view={cleanup.view}
+            onAction={(action) =>
+              void cleanup.start(
+                action.partIndex === null ? undefined : { partIndex: action.partIndex },
+              )
+            }
+            onPickMode={() => setModeOpen(true)}
+          />
           {speakersState === 'needs_audio' && (
             <NoSpeakersNotice
               hasLocalAudio={hasAudio}
@@ -577,6 +602,9 @@ export function RecordingScreen({ now = () => new Date() }: { now?: () => Date }
                   accessibilityRole="button"
                   accessibilityState={{ selected: index === playing }}
                   onPress={() => void player.seekTo(item.startMs / 1000)}
+                  onLongPress={() =>
+                    setActionLine({ index, startMs: item.startMs, text: item.text })
+                  }
                   style={[
                     styles.segment,
                     index === playing && { backgroundColor: colors.signalSoft },
@@ -599,6 +627,29 @@ export function RecordingScreen({ now = () => new Date() }: { now?: () => Date }
           )}
         </>
       )}
+      <ModeSheet
+        open={modeOpen}
+        view={cleanup.view}
+        onPick={(mode) => {
+          setModeOpen(false);
+          void cleanup.start({ mode });
+        }}
+        onClose={() => setModeOpen(false)}
+      />
+      <LineActions
+        line={actionLine}
+        serverId={rec.serverId}
+        onWriteAs={(line) => {
+          setActionLine(null);
+          setWriteAsLine(line);
+        }}
+        onClose={() => setActionLine(null)}
+      />
+      <WriteAsSheet
+        line={writeAsLine}
+        serverId={rec.serverId}
+        onClose={() => setWriteAsLine(null)}
+      />
       {speakersRecording && (
         <NameSpeakerSheet
           speaker={naming}
