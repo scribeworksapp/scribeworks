@@ -120,7 +120,8 @@ test('list: None · Summarise posts and shows Queued', async ({ mount }) => {
   const row = component.getByRole('row').filter({ hasText: 'Phone mic · 4 Dec 16:40' });
   await row.getByRole('button', { name: 'Summarise Phone mic · 4 Dec 16:40' }).click();
   await expect(row.getByRole('cell').nth(5)).toHaveText('Queued');
-  await expect(component.getByRole('button', { name: /^Summarise/ })).toHaveCount(1);
+  // The only other None row is shared with the caller, so no Summarise button is left.
+  await expect(component.getByRole('button', { name: /^Summarise/ })).toHaveCount(0);
 });
 
 test('recordings: empty state', async ({ mount }) => {
