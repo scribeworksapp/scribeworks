@@ -181,7 +181,16 @@ jest.mock('expo-share-intent', () => ({
     resetShareIntent: jest.fn(),
     error: null,
   })),
+  useShareIntentContext: jest.fn(() => ({
+    hasShareIntent: false,
+    shareIntent: { files: null, text: null, webUrl: null, type: null },
+    resetShareIntent: jest.fn(),
+    error: null,
+  })),
   getShareExtensionKey: jest.fn(() => 'scribeworksShareKey'),
+}));
+jest.mock('./modules/share-referrer', () => ({
+  getShareReferrer: jest.fn(async () => null),
 }));
 jest.mock('@react-native-community/netinfo', () =>
   require('@react-native-community/netinfo/jest/netinfo-mock.js'),

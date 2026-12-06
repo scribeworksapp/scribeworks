@@ -60,7 +60,7 @@ const sourceIcons: Record<SourceKind, IconName> = { mic: 'mic', file: 'file', pl
 export function RecordingScreen({ now = () => new Date() }: { now?: () => Date }) {
   const { colors } = useTheme();
   const router = useRouter();
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, notice } = useLocalSearchParams<{ id: string; notice?: string }>();
   const { repo, pipeline, models, webhooks, speakers, session } = useServices();
   const [rec, setRec] = useState<LocalRecording | undefined>();
   // The first lookup has not returned yet: until it has, the row is not "missing", it is loading.
@@ -399,6 +399,14 @@ export function RecordingScreen({ now = () => new Date() }: { now?: () => Date }
           />
         </View>
       </View>
+      {notice === 'already-added' && (
+        <Text
+          testID="already-added-note"
+          style={[styles.addedNote, { color: colors.inkMuted, backgroundColor: colors.waitSoft }]}
+        >
+          Already added. This is the recording you added before.
+        </Text>
+      )}
 
       {menuOpen && (
         <View
@@ -710,6 +718,7 @@ const styles = StyleSheet.create({
   metaRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   meta: { fontSize: 15, lineHeight: 18, fontFamily: fonts.regular, flexShrink: 0 },
   metaSource: { flexShrink: 1 },
+  addedNote: { fontFamily: fonts.regular, fontSize: 15, borderRadius: 12, padding: 12 },
   pillSlot: { flexShrink: 0, marginLeft: 'auto' },
   tabs: { flexDirection: 'row', gap: 24 },
   tab: { paddingVertical: 8, borderBottomWidth: 3 },

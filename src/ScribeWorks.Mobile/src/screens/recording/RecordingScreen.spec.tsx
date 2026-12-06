@@ -20,9 +20,10 @@ import { ApiFailure } from '../../core/upload/RecordingsApi';
 import { createFakeRecordingsApi } from '../../core/upload/fakeUpload';
 
 const mockBack = jest.fn();
+let mockParams: { notice?: string } = {};
 jest.mock('expo-router', () => ({
   useRouter: () => ({ back: mockBack }),
-  useLocalSearchParams: () => ({ id: 'rec-1' }),
+  useLocalSearchParams: () => ({ id: 'rec-1', ...mockParams }),
   useIsFocused: () => true,
 }));
 
@@ -69,7 +70,24 @@ async function openMenu(item: string) {
 }
 
 describe('recording', () => {
-  beforeEach(() => jest.clearAllMocks());
+  beforeEach(() => {
+    jest.clearAllMocks();
+    mockParams = {};
+  });
+
+  it('recording: shows the Already added note when the file was added before', async () => {
+    mockParams = { notice: 'already-added' };
+    await setup();
+    expect(
+      await screen.findByText('Already added. This is the recording you added before.'),
+    ).toBeOnTheScreen();
+  });
+
+  it('recording: shows no note on a normal open', async () => {
+    await setup();
+    await screen.findByText('Hello there');
+    expect(screen.queryByTestId('already-added-note')).not.toBeOnTheScreen();
+  });
 
   it('recording: tap segment seeks', async () => {
     await setup();

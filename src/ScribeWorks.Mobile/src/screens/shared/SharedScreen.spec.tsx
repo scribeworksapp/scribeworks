@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
-import { useShareIntent } from 'expo-share-intent';
+import { useShareIntentContext } from 'expo-share-intent';
+import { getShareReferrer } from '../../../modules/share-referrer';
 import { createFakePipeline } from '../../core/pipeline/fakePipeline';
 import { createFakeRecordingsRepo } from '../../core/recordings/fakeRecordingsRepo';
 import { ServicesProvider } from '../../services/ServicesProvider';
@@ -20,7 +21,7 @@ jest.mock('../../sources/file/expoFilePorts', () => ({
 const resetShareIntent = jest.fn();
 
 function share(path: string, fileName = 'memo.m4a', mimeType = 'audio/mp4') {
-  jest.mocked(useShareIntent).mockReturnValue({
+  jest.mocked(useShareIntentContext).mockReturnValue({
     isReady: true,
     hasShareIntent: true,
     shareIntent: {
@@ -83,6 +84,27 @@ describe('shared', () => {
       /^\d{1,2} [A-Z][a-z]{2} \d{4}, \d{2}:\d{2}$/,
     );
     expect(screen.getByText('from the file')).toBeOnTheScreen();
+  });
+
+  it('names the app that shared the file', async () => {
+    jest.mocked(getShareReferrer).mockResolvedValueOnce({
+      packageName: 'com.whatsapp',
+      appLabel: 'WhatsApp',
+    });
+    share('content://memo');
+    await renderShared();
+
+    expect(
+      await screen.findByText(/^from WhatsApp · \d{1,2} [A-Z][a-z]{2} \d{4}, \d{2}:\d{2}$/),
+    ).toBeOnTheScreen();
+  });
+
+  it('hides the from line when the OS does not say', async () => {
+    share('content://memo');
+    await renderShared();
+
+    await screen.findByText('1:01');
+    expect(screen.queryByText(/ · /)).toBeNull();
   });
 
   it('same file twice opens existing', async () => {
