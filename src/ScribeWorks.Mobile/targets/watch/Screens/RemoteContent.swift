@@ -173,7 +173,7 @@ private struct RoundButton: View {
 }
 
 #if DEBUG
-  private func preview(_ state: LinkState, _ notice: Notice? = nil) -> some View {
+  private func remoteContentPreview(_ state: LinkState, _ notice: Notice? = nil) -> some View {
     var start: Int64?
     if case .connected(let value) = state, value.phase == "recording" {
       start = SendFeedback.timerStartMs(
@@ -187,31 +187,31 @@ private struct RoundButton: View {
     phase: "recording", recordingId: "r1", elapsedMs: 2_052_000,
     sentAtMs: Int64(Date().timeIntervalSince1970 * 1000), bookmarkCount: 2)
 
-  #Preview("A1 recording") { preview(.connected(running)) }
+  #Preview("A1 recording") { remoteContentPreview(.connected(running)) }
   #Preview("A2 paused") {
-    preview(
+    remoteContentPreview(
       .connected(
         WatchState(
           phase: "paused", recordingId: "r1", elapsedMs: 2_052_000, sentAtMs: 0, bookmarkCount: 2)))
   }
-  #Preview("A4 bookmark added") { preview(.connected(running), .bookmarkAdded(3)) }
+  #Preview("A4 bookmark added") { remoteContentPreview(.connected(running), .bookmarkAdded(3)) }
   #Preview("A5 not recording") {
-    preview(
+    remoteContentPreview(
       .connected(WatchState(phase: "idle", recordingId: "", elapsedMs: 0, sentAtMs: 0, bookmarkCount: 0)))
   }
   #Preview("Couldn't reach, idle") {
-    preview(
+    remoteContentPreview(
       .connected(WatchState(phase: "idle", recordingId: "", elapsedMs: 0, sentAtMs: 0, bookmarkCount: 0)),
       .couldntReach)
   }
   #Preview("Saved") {
-    preview(
+    remoteContentPreview(
       .connected(WatchState(phase: "idle", recordingId: "", elapsedMs: 0, sentAtMs: 0, bookmarkCount: 0)),
       .saved)
   }
-  #Preview("A6a not connected") { preview(.notConnected) }
-  #Preview("A6b couldn't reach") { preview(.connected(running), .couldntReach) }
+  #Preview("A6a not connected") { remoteContentPreview(.notConnected) }
+  #Preview("A6b couldn't reach") { remoteContentPreview(.connected(running), .couldntReach) }
   #Preview("Large type") {
-    preview(.connected(running)).dynamicTypeSize(.xxxLarge)
+    remoteContentPreview(.connected(running)).dynamicTypeSize(.xxxLarge)
   }
 #endif
