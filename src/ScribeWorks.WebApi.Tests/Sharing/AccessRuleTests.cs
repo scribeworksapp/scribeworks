@@ -175,13 +175,16 @@ public class AccessRuleTests : RecordingsFixture
         var (owner, id, viewer, viewerId) = await SetUpAsync("access-collision");
         await SetLinkScopeAsync(owner, id, "server");
 
+        var visitNow = Clock.GetUtcNow();
         var seededId = Guid.NewGuid();
-        var seededAt = Clock.GetUtcNow();
+        var seededAt = visitNow.AddDays(-30);
         var harness = Factory.Services.GetRequiredService<RecordingShareInsertCollisionHarness>();
         harness.RecordingId = id;
         harness.UserId = viewerId;
         harness.SeededShareId = seededId;
         harness.SeededCreatedAt = seededAt;
+        harness.SeededLastOpenedAt = visitNow.AddDays(-10);
+        harness.SeededHiddenAt = visitNow.AddDays(-3);
 
         (await OpenAsViewerAsync(viewer, id)).StatusCode.ShouldBe(HttpStatusCode.OK);
 
@@ -191,5 +194,7 @@ public class AccessRuleTests : RecordingsFixture
         var share = await db.RecordingShares.SingleAsync(s => s.RecordingId == id && s.UserId == viewerId);
         share.Id.ShouldBe(seededId);
         share.CreatedAt.ShouldBe(seededAt);
+        share.LastOpenedAt.ShouldBe(visitNow);
+        share.HiddenAt.ShouldBeNull();
     }
 }

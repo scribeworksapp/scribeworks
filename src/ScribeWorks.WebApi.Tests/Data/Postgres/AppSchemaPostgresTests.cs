@@ -15,6 +15,12 @@ public sealed class AppSchemaPostgresTests
 
     private const string Marker = "tenant-schema-plaintext-marker-636";
 
+    private const string QuotedTableMarker = "quoted-table-plaintext-marker-636";
+
+    private const string PublicMarker = "public-only-should-not-be-required";
+
+    private const string QuotedTable = "tenant-secret\"probe";
+
     [Test]
     public async Task SchemaProbeAndSecretsScan_WhenSearchPathIsNotPublic_ShouldUseCurrentSchema()
     {
@@ -30,7 +36,7 @@ public sealed class AppSchemaPostgresTests
                 DELETE FROM public.sw_public_trap;
                 INSERT INTO public.sw_public_trap (payload) VALUES (@marker);
                 """, setup);
-            publicTrap.Parameters.AddWithValue("marker", "public-only-should-not-be-required");
+            publicTrap.Parameters.AddWithValue("marker", PublicMarker);
             await publicTrap.ExecuteNonQueryAsync();
         }
 
@@ -55,8 +61,26 @@ public sealed class AppSchemaPostgresTests
             INSERT INTO tenant_secret_probe (payload) VALUES ({0});
             """, Marker);
 
+        var quotedTableSql = "\"" + QuotedTable.Replace("\"", "\"\"", StringComparison.Ordinal) + "\"";
+        await db.Database.OpenConnectionAsync();
+        await using (var command = db.Database.GetDbConnection().CreateCommand())
+        {
+            command.CommandText = "CREATE TABLE IF NOT EXISTS " + quotedTableSql + " (payload text NOT NULL)";
+            await command.ExecuteNonQueryAsync();
+            command.CommandText = "DELETE FROM " + quotedTableSql;
+            await command.ExecuteNonQueryAsync();
+            command.CommandText = "INSERT INTO " + quotedTableSql + " (payload) VALUES (@marker)";
+            var parameter = command.CreateParameter();
+            parameter.ParameterName = "marker";
+            parameter.Value = QuotedTableMarker;
+            command.Parameters.Add(parameter);
+            await command.ExecuteNonQueryAsync();
+        }
+
         var bytes = await PostgresAppSchemaText.AllBaseTableRowsAsync(db);
         bytes.ShouldContain(Marker);
+        bytes.ShouldContain(QuotedTableMarker);
+        bytes.ShouldNotContain(PublicMarker);
 
         (await db.Database.SqlQueryRaw<int>("SELECT COUNT(*)::int AS \"Value\" FROM public.sw_public_trap").SingleAsync())
             .ShouldBeGreaterThan(0);

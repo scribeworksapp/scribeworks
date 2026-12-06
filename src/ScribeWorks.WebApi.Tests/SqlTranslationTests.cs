@@ -38,7 +38,7 @@ public class SqlTranslationTests : RecordingsFixture
             && sql.Contains("ORDER BY", StringComparison.Ordinal)
             && !sql.Contains("GROUP BY", StringComparison.Ordinal)
             && sql.Contains("SourceKind", StringComparison.Ordinal));
-        SqlQueryAssertions.RecordingsListFilteredAndSorted(select);
+        SqlTranslationSqlExpectations.AssertRecordingsListSql(select, TestPostgresDatabases.IsEnabled);
     }
 
     [Test]
@@ -51,7 +51,7 @@ public class SqlTranslationTests : RecordingsFixture
             && sql.Contains("ORDER BY", StringComparison.Ordinal)
             && sql.Contains("ExpiresAt", StringComparison.OrdinalIgnoreCase)
             && sql.Contains("EndedAt", StringComparison.Ordinal));
-        SqlQueryAssertions.DeviceSessionsLiveAndSorted(select);
+        SqlTranslationSqlExpectations.AssertDeviceSessionsListSql(select, TestPostgresDatabases.IsEnabled);
     }
 
     [Test]
@@ -63,7 +63,7 @@ public class SqlTranslationTests : RecordingsFixture
             sql.Contains("Users", StringComparison.Ordinal)
             && sql.Contains("ORDER BY", StringComparison.Ordinal)
             && sql.Contains("CASE", StringComparison.Ordinal));
-        SqlQueryAssertions.AdminPeopleSorted(select);
+        SqlTranslationSqlExpectations.AssertAdminPeopleListSql(select, TestPostgresDatabases.IsEnabled);
     }
 
     [Test]

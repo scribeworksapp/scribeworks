@@ -64,6 +64,7 @@ public sealed class RecordingShareInsertCollisionInterceptor(
 
             var createdAt = harness.SeededCreatedAt ?? clock.GetUtcNow();
             var id = harness.SeededShareId == Guid.Empty ? Guid.NewGuid() : harness.SeededShareId;
+            var staleVisit = harness.SeededLastOpenedAt ?? createdAt.AddDays(-14);
             other.RecordingShares.Add(new RecordingShare
             {
                 Id = id,
@@ -71,7 +72,8 @@ public sealed class RecordingShareInsertCollisionInterceptor(
                 UserId = template.UserId,
                 Via = ShareVia.Link,
                 CreatedAt = createdAt,
-                LastOpenedAt = createdAt,
+                LastOpenedAt = staleVisit,
+                HiddenAt = harness.SeededHiddenAt ?? createdAt.AddDays(-7),
             });
             await other.SaveChangesAsync(cancellationToken);
         }

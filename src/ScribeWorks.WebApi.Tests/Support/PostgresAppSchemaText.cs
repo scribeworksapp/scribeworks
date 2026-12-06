@@ -1,3 +1,4 @@
+using System.Data.Common;
 using System.Text;
 using Microsoft.EntityFrameworkCore;
 using ScribeWorks.WebApi.Data;
@@ -13,53 +14,33 @@ public static class PostgresAppSchemaText
             SELECT table_schema AS "Schema", table_name AS "Name"
             FROM information_schema.tables
             WHERE table_schema = current_schema() AND table_type = 'BASE TABLE'
-            ORDER BY table_name
+            ORDER BY table_schema, table_name
             """).ToListAsync();
 
+        await db.Database.OpenConnectionAsync();
+        var connection = db.Database.GetDbConnection();
         var text = new StringBuilder();
         foreach (var table in qualified)
         {
-            if (!IsSafeIdentifier(table.Schema) || !IsSafeIdentifier(table.Name))
+            await using var command = connection.CreateCommand();
+            command.CommandText = "SELECT t::text FROM "
+                + QuoteIdent(table.Schema) + "." + QuoteIdent(table.Name)
+                + " AS t";
+            await using var reader = await command.ExecuteReaderAsync();
+            while (await reader.ReadAsync())
             {
-                throw new InvalidOperationException($"Unexpected table name from information_schema: {table.Schema}.{table.Name}");
-            }
-
-            var sql = "SELECT t::text AS \"Value\" FROM "
-                + Quote(table.Schema) + "." + Quote(table.Name) + " AS t";
-            var rows = await db.Database.SqlQueryRaw<string>(sql).ToListAsync();
-            foreach (var row in rows)
-            {
-                text.Append(row);
+                if (!reader.IsDBNull(0))
+                {
+                    text.Append(reader.GetString(0));
+                }
             }
         }
 
         return text.ToString();
     }
 
-    private static string Quote(string identifier)
+    private static string QuoteIdent(string identifier)
         => "\"" + identifier.Replace("\"", "\"\"", StringComparison.Ordinal) + "\"";
-
-    private static bool IsSafeIdentifier(string name)
-    {
-        if (name.Length is 0 or > 63)
-        {
-            return false;
-        }
-
-        for (var i = 0; i < name.Length; i++)
-        {
-            var c = name[i];
-            var ok = i == 0
-                ? c is >= 'a' and <= 'z' or >= 'A' and <= 'Z' or '_'
-                : c is >= 'a' and <= 'z' or >= 'A' and <= 'Z' or >= '0' and <= '9' or '_';
-            if (!ok)
-            {
-                return false;
-            }
-        }
-
-        return true;
-    }
 
     private sealed record QualifiedTable(string Schema, string Name);
 }

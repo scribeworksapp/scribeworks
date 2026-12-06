@@ -11,6 +11,10 @@ public sealed class RecordingShareInsertCollisionHarness
 
     public DateTimeOffset? SeededCreatedAt { get; set; }
 
+    public DateTimeOffset? SeededLastOpenedAt { get; set; }
+
+    public DateTimeOffset? SeededHiddenAt { get; set; }
+
     public bool Fired { get; set; }
 
     public bool IsArmed(Guid recordingId, Guid userId)
@@ -22,6 +26,8 @@ public sealed class RecordingShareInsertCollisionHarness
         UserId = null;
         SeededShareId = Guid.Empty;
         SeededCreatedAt = null;
+        SeededLastOpenedAt = null;
+        SeededHiddenAt = null;
         Fired = false;
     }
 }
