@@ -41,6 +41,18 @@ final class LiveActivityController: RecordingActivity {
       state: Self.state(phase: "saved", elapsedSeconds: elapsedSeconds, bookmarkCount: bookmarkCount),
       staleDate: nil)
     let endAt = Date().addingTimeInterval(lingerSeconds)
+    if #available(iOS 26.0, *) {
+      // On iOS 26+ the continued-processing card may take over (D9): show Saved now and end once we know whether
+      // the task was submitted. The stop notification observer settles it through `HeldActivityEnd.resolve`.
+      enqueue { activity in await activity.update(content) }
+      HeldActivityEnd.hold { [self] submitted in
+        enqueue { activity in
+          await activity.end(content, dismissalPolicy: submitted ? .immediate : .after(endAt))
+        }
+        release()
+      }
+      return
+    }
     enqueue { activity in await activity.end(content, dismissalPolicy: .after(endAt)) }
     release()
   }
@@ -76,5 +88,28 @@ final class LiveActivityController: RecordingActivity {
     lock.lock()
     defer { lock.unlock() }
     activity = nil
+  }
+}
+
+/// The Live Activity's ending on iOS 26+, held until the stop notification says whether a continued-processing task
+/// took over: immediate dismissal if it did, the usual linger if it was refused.
+enum HeldActivityEnd {
+  private static let lock = NSLock()
+  private static var held: ((Bool) -> Void)?
+
+  static func hold(_ end: @escaping (Bool) -> Void) {
+    lock.lock()
+    let previous = held
+    held = end
+    lock.unlock()
+    previous?(false)
+  }
+
+  static func resolve(taskSubmitted: Bool) {
+    lock.lock()
+    let end = held
+    held = nil
+    lock.unlock()
+    end?(taskSubmitted)
   }
 }
