@@ -64,7 +64,9 @@ test('shows W8 with who is asking and who is signed in', async ({ mount }) => {
   });
   await expect(component.getByRole('heading')).toHaveText('Claude wants to use your ScribeWorks');
   await expect(component).toContainText('after you choose, you go back to claude.ai');
-  await expect(component.getByLabel(/Read your recordings and transcripts/)).toBeDisabled();
+  await expect(
+    component.getByLabel(/Read your recordings, transcripts and summaries/),
+  ).toBeDisabled();
   await expect(component.getByLabel(/Rename recordings and speakers/)).toBeChecked();
   await expect(component).toContainText("It can't delete anything");
   await expect(component).toContainText('Mira Okafor');

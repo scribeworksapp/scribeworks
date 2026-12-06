@@ -38,9 +38,11 @@ export function ReadyConsent({
             className="mt-1 h-4 w-4 accent-signal"
           />
           <label htmlFor="consent-read" className="grid gap-0.5">
-            <span className="font-semibold text-ink">Read your recordings and transcripts</span>
+            <span className="font-semibold text-ink">
+              Read your recordings, transcripts and summaries
+            </span>
             <span className="text-[14px] text-ink-muted">
-              Titles, dates and lengths, and transcript text with timestamps.
+              Titles, dates and lengths, transcript text with timestamps, and summaries.
             </span>
           </label>
         </li>

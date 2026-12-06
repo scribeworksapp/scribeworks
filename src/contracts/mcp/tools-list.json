@@ -17,6 +17,23 @@
     }
   },
   {
+    "name": "get_summary",
+    "description": "Get the summary of one of the person\u0027s own recordings: an overview, then sections such as key points, decisions and action items. Each item has its text, owner (null when nobody was named) and, when it has a time, atMs, atLabel and a url that opens the recording at that moment. markdown is the stored text. When the recording has no summary yet, the fields are empty and note says to use get_transcript.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "recording": {
+          "description": "The recording\u0027s id.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "recording"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
     "name": "get_transcript",
     "description": "Get the transcript of one of the person\u0027s own recordings, at most 15 minutes of audio from from (the start by default), stopping early at to. Each line has its start time, who said it (speaker and speakerId, null when unknown) and a url that opens the recording at that moment. When there is more, nextCursor starts the next page.",
     "inputSchema": {
@@ -62,6 +79,58 @@
       "required": [
         "recording"
       ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "list_action_items",
+    "description": "List action items from the person\u0027s own recordings\u0027 summaries. Give recording for one recording, or from and to (ISO dates) for the recordings made in that range, newest first. Each item has its owner (null when nobody was named), its text, its recording and, when it has a time, atMs, atLabel and a url that opens the recording at that moment. When there is a next page, nextCursor starts it.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "recording": {
+          "description": "The recording\u0027s id. Give this, or from and to.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "from": {
+          "description": "Only recordings made on or after this date (ISO 8601, such as 2026-12-01).",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "to": {
+          "description": "Only recordings made on or before this date (ISO 8601).",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "limit": {
+          "description": "How many items to return, 20 by default, at most 50.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "default": null,
+          "minimum": 1,
+          "maximum": 50
+        },
+        "cursor": {
+          "description": "The nextCursor of the previous page.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        }
+      },
       "additionalProperties": false
     }
   },
@@ -143,7 +212,7 @@
   },
   {
     "name": "rename_speaker",
-    "description": "Name a speaker in one of the person\u0027s own recordings, or give name as null to go back to \u0022Speaker N\u0022. Use the speaker ids from get_recording or from the lines of get_transcript. This changes the name they see.",
+    "description": "Name a speaker in one of the person\u0027s own recordings, or give name as null to go back to \"Speaker N\". Use the speaker ids from get_recording or from the lines of get_transcript. This changes the name they see.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -156,7 +225,7 @@
           "type": "string"
         },
         "name": {
-          "description": "The speaker\u0027s name, 1 to 100 characters. Null or empty goes back to \u0022Speaker N\u0022.",
+          "description": "The speaker\u0027s name, 1 to 100 characters. Null or empty goes back to \"Speaker N\".",
           "type": [
             "string",
             "null"

@@ -1,0 +1,18 @@
+{
+  "items": [
+    {
+      "recording": {
+        "id": "3f2b8c1e-5a47-4d0e-9b36-7c1d2e4f5a60",
+        "title": "Weekly team sync",
+        "url": "https://scribe.example.com/recordings/3f2b8c1e-5a47-4d0e-9b36-7c1d2e4f5a60"
+      },
+      "owner": "Marco",
+      "text": "Fix the login bug.",
+      "atMs": 680000,
+      "atLabel": "11:20",
+      "url": "https://scribe.example.com/recordings/3f2b8c1e-5a47-4d0e-9b36-7c1d2e4f5a60?t=680"
+    }
+  ],
+  "nextCursor": "MQ",
+  "hint": null
+}

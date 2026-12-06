@@ -97,7 +97,7 @@ public sealed class ListRecordingsTool
         return filtered && await recordings.AnyAsync() ? NONE_MATCH : NONE_YET;
     }
 
-    private static DateOnly? Day(string argument, string? value)
+    public static DateOnly? Day(string argument, string? value)
     {
         if (string.IsNullOrWhiteSpace(value))
         {
@@ -150,9 +150,9 @@ public sealed class ListRecordingsTool
     }
 
     // The cursor is how many recordings the pages before it held, as base64url text.
-    private static string Cursor(int skip) => Base64Url.EncodeToString(Encoding.UTF8.GetBytes(skip.ToString(CultureInfo.InvariantCulture)));
+    public static string Cursor(int skip) => Base64Url.EncodeToString(Encoding.UTF8.GetBytes(skip.ToString(CultureInfo.InvariantCulture)));
 
-    private static int Skip(string? cursor)
+    public static int Skip(string? cursor)
     {
         if (string.IsNullOrWhiteSpace(cursor))
         {
