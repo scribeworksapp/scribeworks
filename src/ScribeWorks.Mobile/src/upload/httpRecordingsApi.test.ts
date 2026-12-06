@@ -94,6 +94,32 @@ describe('api', () => {
     expect(calls[1].init?.headers).toMatchObject({ 'Content-Type': 'audio/ogg' });
   });
 
+  it('listShared asks for owner=others with the bearer', async () => {
+    const { api, calls } = apiWith(() => ({ status: 200, body: { rows: [], counts: {} } }));
+    await api.listShared();
+    expect(calls[0].url).toBe('https://scribe.example.com/api/recordings?owner=others');
+    expect(calls[0].init?.headers).toMatchObject({ Authorization: 'Bearer swd_secret' });
+  });
+
+  it('getRecording maps 404 to a client failure and reads the page otherwise', async () => {
+    const missing = apiWith(() => ({ status: 404, body: { error: 'not_found' } }));
+    const error = await missing.api.getRecording('r1').catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(ApiFailure);
+    expect(error).toMatchObject({ kind: 'client', status: 404 });
+
+    const found = apiWith(() => ({ status: 200, body: { id: 'r1' } }));
+    expect(await found.api.getRecording('r1')).toEqual({ id: 'r1' });
+    expect(found.calls[0].url).toBe('https://scribe.example.com/api/recordings/r1');
+  });
+
+  it('audioSource is the stream with the bearer and never download=1', () => {
+    const { api } = apiWith(() => ({ status: 200 }));
+    const source = api.audioSource('r 1');
+    expect(source.uri).toBe('https://scribe.example.com/api/recordings/r%201/audio');
+    expect(source.uri).not.toContain('download');
+    expect(source.headers).toEqual({ Authorization: 'Bearer swd_secret' });
+  });
+
   it('api: signed out never calls the server', async () => {
     const calls: string[] = [];
     const out = createHttpRecordingsApi(createFakeSessionStore(null), {

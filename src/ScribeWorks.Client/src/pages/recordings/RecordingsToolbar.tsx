@@ -1,4 +1,9 @@
-import type { SourceCount, SummaryFilter } from '../../api/recordingsTypes';
+import type {
+  OwnerFilter,
+  RecordingsPage,
+  SourceCount,
+  SummaryFilter,
+} from '../../api/recordingsTypes';
 import { SearchIcon } from '../../components/icons';
 import { RecordingSourceIcon } from './RecordingSourceIcon';
 
@@ -10,6 +15,12 @@ type Props = {
   onSource: (kind: string) => void;
   summary: SummaryFilter;
   onSummary: (value: SummaryFilter) => void;
+  owner: OwnerFilter;
+  counts: RecordingsPage['counts'];
+  onOwner: (owner: OwnerFilter) => void;
+  owners: string[];
+  ownerName: string;
+  onOwnerName: (name: string) => void;
 };
 
 const SUMMARY_OPTIONS: { value: SummaryFilter; label: string }[] = [
@@ -33,6 +44,12 @@ export function RecordingsToolbar({
   onSource,
   summary,
   onSummary,
+  owner,
+  counts,
+  onOwner,
+  owners,
+  ownerName,
+  onOwnerName,
 }: Props) {
   const all = sources.reduce((sum, s) => sum + s.count, 0);
   return (
@@ -51,6 +68,29 @@ export function RecordingsToolbar({
           onChange={(e) => onSearch(e.target.value)}
         />
       </label>
+      <div
+        role="group"
+        aria-label="Owner"
+        className="inline-flex overflow-hidden rounded-[9px] border border-edge-strong bg-panel"
+      >
+        {(
+          [
+            ['mine', 'Mine', counts.mine],
+            ['others', 'Shared with me', counts.sharedWithMe],
+            ['all', 'All', counts.all],
+          ] as const
+        ).map(([value, label, count]) => (
+          <button
+            key={value}
+            type="button"
+            aria-pressed={owner === value}
+            className={chipClass(owner === value)}
+            onClick={() => onOwner(value)}
+          >
+            {label} <span className="font-mono font-medium opacity-65">{count}</span>
+          </button>
+        ))}
+      </div>
       <div
         role="group"
         aria-label="Source"
@@ -91,6 +131,23 @@ export function RecordingsToolbar({
           ))}
         </select>
       </label>
+      {owner !== 'mine' && (
+        <label className="ml-auto flex items-center gap-1.5 text-meta text-ink-faint">
+          Owner:
+          <select
+            className="field rounded-[9px]"
+            value={ownerName}
+            onChange={(e) => onOwnerName(e.target.value)}
+          >
+            <option value="">anyone</option>
+            {owners.map((name) => (
+              <option key={name} value={name}>
+                {name}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
     </div>
   );
 }

@@ -1,0 +1,29 @@
+{
+  "id": "msg_9Hn4Bc6Td1Ve7Ky3",
+  "webhook": {
+    "id": "wh_n8Q4tz",
+    "name": "My n8n flow",
+    "isServer": false,
+    "status": {
+      "kind": "failing",
+      "label": "Failing"
+    },
+    "deliveriesCount": 48
+  },
+  "event": "recording.uploaded",
+  "recordingTitle": "1:1 with Sam",
+  "recordingUrl": "https://scribe.example.com/recordings/0193c7a1-5d3e-7b21-9c44-6a1e0f2b8d10",
+  "ownerName": "Priya Raman",
+  "raisedLabel": "3 Dec 2026, 17:52:30 UTC",
+  "triesLabel": "0",
+  "status": {
+    "kind": "skipped",
+    "label": "Skipped · opted out"
+  },
+  "method": "POST",
+  "url": "https://hooks.zapier.com/hooks/catch/1840221/3kq9z/",
+  "requestHeaders": [],
+  "body": null,
+  "tries": [],
+  "canRedeliver": false
+}

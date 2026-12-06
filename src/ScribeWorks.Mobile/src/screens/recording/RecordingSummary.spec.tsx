@@ -6,6 +6,8 @@ import { Share } from 'react-native';
 import { useAudioPlayer } from 'expo-audio';
 import { createFakePipeline } from '../../core/pipeline/fakePipeline';
 import { createFakeRecordingsRepo } from '../../core/recordings/fakeRecordingsRepo';
+import { createFakeSessionStore } from '../../core/session/fakeSessionStore';
+import { createFakeSpeakersApi } from '../../core/speakers/fakeSpeakersApi';
 import type { NewRecording, RecordingsRepo } from '../../core/recordings/RecordingsRepo';
 import type { SummaryCard } from '../../core/summary/types';
 import { ApiFailure } from '../../core/upload/RecordingsApi';
@@ -48,10 +50,21 @@ async function setup(card: SummaryCard | Error | null, serverId: string | null =
     { startMs: 700_000, endMs: 800_000, text: 'Hash of the audio' },
     { startMs: 800_000, endMs: 900_000, text: 'Last line' },
   ]);
+  // Speakers stay offline, so the transcript tab is the plain list these tests read (SCR-5 owns the speakers view).
+  const speakers = createFakeSpeakersApi();
+  speakers.failWith('get', new ApiFailure('offline'));
   if (card instanceof Error) getSummary.mockRejectedValue(card);
   else if (card) api.summaries.set('srv-1', card);
   await render(
-    <ServicesProvider overrides={{ repo, api, pipeline: createFakePipeline() }}>
+    <ServicesProvider
+      overrides={{
+        repo,
+        api,
+        pipeline: createFakePipeline(),
+        speakers,
+        session: createFakeSessionStore(),
+      }}
+    >
       <RecordingScreen />
     </ServicesProvider>,
   );

@@ -6,6 +6,9 @@ import { createFakeRecordingsRepo } from '../../core/recordings/fakeRecordingsRe
 import type { NewRecording, RecordingsRepo } from '../../core/recordings/RecordingsRepo';
 import { ServicesProvider } from '../../services/ServicesProvider';
 import type { ModelStore } from '../../core/transcribe/ModelStore';
+import { createFakeSessionStore } from '../../core/session/fakeSessionStore';
+import { createFakeSpeakersApi } from '../../core/speakers/fakeSpeakersApi';
+import { createFakeWebhooksApi } from '../../core/webhooks/fakeWebhooksApi';
 import { createFakeModelStore } from '../../core/transcribe/fakeTranscribe';
 import { RecordingScreen } from './RecordingScreen';
 import { remainingLabel, seekFraction, whenLabel } from './segmentLogic';
@@ -30,6 +33,7 @@ const base: NewRecording = {
 
 async function setup(over: Partial<NewRecording> = {}) {
   const repo: RecordingsRepo = createFakeRecordingsRepo();
+  const webhooks = createFakeWebhooksApi();
   const pipeline = createFakePipeline();
   await repo.add({ ...base, ...over });
   await repo.appendSegments('rec-1', [
@@ -37,12 +41,20 @@ async function setup(over: Partial<NewRecording> = {}) {
     { startMs: 4000, endMs: 9000, text: 'Second line' },
   ]);
   await render(
-    <ServicesProvider overrides={{ repo, pipeline }}>
+    <ServicesProvider
+      overrides={{
+        repo,
+        pipeline,
+        webhooks,
+        speakers: createFakeSpeakersApi(),
+        session: createFakeSessionStore(),
+      }}
+    >
       <RecordingScreen />
     </ServicesProvider>,
   );
   await screen.findByText('Hello there');
-  return { repo, pipeline };
+  return { repo, pipeline, webhooks };
 }
 
 async function openMenu(item: string) {
@@ -78,6 +90,97 @@ describe('recording', () => {
     expect(share).toHaveBeenCalledWith({
       message: 'Plaud · 5 Dec 07:15\n\nHello there\nSecond line',
     });
+  });
+
+  it('recording: the menu shows Send to webhooks, on by default', async () => {
+    await setup();
+    await fireEvent.press(screen.getByLabelText('More'));
+    const row = await screen.findByLabelText('Send to webhooks');
+    expect(row.props.value).toBe(true);
+    expect(screen.getByText("Your webhooks and the server's get this recording")).toBeOnTheScreen();
+  });
+
+  it('recording: turning it off before upload stores it and calls no API', async () => {
+    const { repo, webhooks } = await setup();
+    await fireEvent.press(screen.getByLabelText('More'));
+    await fireEvent(await screen.findByLabelText('Send to webhooks'), 'valueChange', false);
+    await waitFor(async () => expect((await repo.get('rec-1'))?.sendToWebhooks).toBe(false));
+    expect(webhooks.sent).toEqual([]);
+    expect(
+      await screen.findByText(/Off: nothing about this recording goes to your 0 webhooks/),
+    ).toBeOnTheScreen();
+  });
+
+  it('recording: turning it off after upload tells the server, then stores it', async () => {
+    const { repo, webhooks } = await setup();
+    await repo.update('rec-1', { serverId: 'srv-1' });
+    webhooks.summaryValue = { ...webhooks.summaryValue, mineOn: 2, serverCount: 1 };
+    await fireEvent.press(screen.getByLabelText('More'));
+    await fireEvent(await screen.findByLabelText('Send to webhooks'), 'valueChange', false);
+    await waitFor(async () => expect((await repo.get('rec-1'))?.sendToWebhooks).toBe(false));
+    expect(webhooks.sent).toEqual([{ serverId: 'srv-1', send: false }]);
+    expect(
+      await screen.findByText(
+        'Off: nothing about this recording goes to your 2 webhooks or the 1 server webhook',
+      ),
+    ).toBeOnTheScreen();
+  });
+
+  it('recording: a failed change puts the switch back and says why', async () => {
+    const { repo, webhooks } = await setup();
+    await repo.update('rec-1', { serverId: 'srv-1' });
+    await fireEvent.press(screen.getByLabelText('More'));
+    const row = await screen.findByLabelText('Send to webhooks');
+    webhooks.failWith = new Error('offline');
+    await fireEvent(row, 'valueChange', false);
+    expect(
+      await screen.findByText("Couldn't reach the server. Try again when you're online."),
+    ).toBeOnTheScreen();
+    expect((await repo.get('rec-1'))?.sendToWebhooks).toBe(true);
+    expect(screen.getByLabelText('Send to webhooks').props.value).toBe(true);
+  });
+
+  it('recording: a failed local save says so, not that the server is unreachable', async () => {
+    const { repo } = await setup();
+    await fireEvent.press(screen.getByLabelText('More'));
+    const row = await screen.findByLabelText('Send to webhooks');
+    jest.spyOn(repo, 'update').mockRejectedValue(new Error('disk full'));
+    await fireEvent(row, 'valueChange', false);
+    expect(
+      await screen.findByText("Couldn't save the change on this phone. Try again."),
+    ).toBeOnTheScreen();
+    expect(screen.queryByText(/Couldn't reach the server/)).toBeNull();
+  });
+
+  it('recording: a second change while one is in flight is ignored', async () => {
+    const { repo, webhooks } = await setup();
+    await repo.update('rec-1', { serverId: 'srv-1' });
+    await fireEvent.press(screen.getByLabelText('More'));
+    const row = await screen.findByLabelText('Send to webhooks');
+    let release: () => void = () => undefined;
+    const calls: boolean[] = [];
+    webhooks.setSendToWebhooks = (_id, send) => {
+      calls.push(send);
+      return new Promise<void>((resolve) => (release = resolve));
+    };
+    await fireEvent(row, 'valueChange', false);
+    await fireEvent(row, 'valueChange', true);
+    expect(calls).toEqual([false]);
+    release();
+    await waitFor(async () => expect((await repo.get('rec-1'))?.sendToWebhooks).toBe(false));
+  });
+
+  it('recording: the webhooks error goes when the menu closes', async () => {
+    const { repo, webhooks } = await setup();
+    await repo.update('rec-1', { serverId: 'srv-1' });
+    await fireEvent.press(screen.getByLabelText('More'));
+    webhooks.failWith = new Error('offline');
+    await fireEvent(await screen.findByLabelText('Send to webhooks'), 'valueChange', false);
+    await screen.findByText("Couldn't reach the server. Try again when you're online.");
+    await fireEvent.press(screen.getByLabelText('More'));
+    await fireEvent.press(screen.getByLabelText('More'));
+    await screen.findByLabelText('Send to webhooks');
+    expect(screen.queryByText(/Couldn't reach the server/)).toBeNull();
   });
 
   it('recording: transcribe again requeues', async () => {

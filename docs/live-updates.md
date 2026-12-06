@@ -83,7 +83,7 @@ If a proxy in front of ScribeWorks requires its own login on every request (oaut
 
 Run more than one instance only with Redis, set through `SCRIBEWORKS_REDIS_URL`.
 
-This isn't usable yet. The event queue doesn't support Redis until the Redis event queue (not built yet) lands, and with `SCRIBEWORKS_REDIS_URL` set the server stops at startup with "The Redis event queue is not built yet". Until then, run one instance and leave `SCRIBEWORKS_REDIS_URL` unset.
+With it set, the event queue and the webhook retry schedule also live in Redis, so the instances share them and each event is delivered once ([docs/webhooks.md](docs/webhooks.md)).
 
 `SCRIBEWORKS_REDIS_URL` is a StackExchange.Redis connection string, such as `redis:6379` or `redis.example.com:6380,password=…,ssl=true`. With it set, live updates use Redis for two things:
 

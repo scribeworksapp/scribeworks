@@ -1,0 +1,24 @@
+{
+  "webhook": {
+    "id": "wh_n8Q4tz",
+    "name": "My n8n flow",
+    "isServer": false,
+    "status": {
+      "kind": "active",
+      "label": "Active"
+    },
+    "deliveriesCount": 0
+  },
+  "banner": null,
+  "counts": {
+    "all": 0,
+    "failed": 0,
+    "retrying": 0,
+    "skipped": 0
+  },
+  "events": [],
+  "retentionLabel": "Deliveries are kept for 30 days",
+  "rows": [],
+  "shownLabel": "Showing 0 of 0",
+  "next": null
+}

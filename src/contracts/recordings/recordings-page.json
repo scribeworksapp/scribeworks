@@ -10,6 +10,11 @@
       "words": 540,
       "phoneName": null,
       "hasAudio": false,
+      "ownerName": "Mia Chen",
+      "ownerPhotoUrl": null,
+      "access": "view",
+      "sharingLabel": null,
+      "sharedLabel": null,
       "summary": {
         "kind": "none",
         "label": "None"
@@ -25,6 +30,11 @@
       "words": 9120,
       "phoneName": "Pixel 9",
       "hasAudio": true,
+      "ownerName": "Joel",
+      "ownerPhotoUrl": "https://lh3.googleusercontent.com/a/joel",
+      "access": "owner",
+      "sharingLabel": "Shared · 2",
+      "sharedLabel": null,
       "summary": {
         "kind": "has",
         "label": "Meeting"
@@ -40,6 +50,11 @@
       "words": 1830,
       "phoneName": "Pixel 9",
       "hasAudio": true,
+      "ownerName": "Joel",
+      "ownerPhotoUrl": "https://lh3.googleusercontent.com/a/joel",
+      "access": "owner",
+      "sharingLabel": "Private",
+      "sharedLabel": null,
       "summary": {
         "kind": "none",
         "label": "None"
@@ -65,5 +80,11 @@
   ],
   "total": 3,
   "totalDurationMs": 310320000,
-  "isEmpty": false
+  "isEmpty": false,
+  "owner": "all",
+  "counts": {
+    "mine": 2,
+    "sharedWithMe": 1,
+    "all": 3
+  }
 }

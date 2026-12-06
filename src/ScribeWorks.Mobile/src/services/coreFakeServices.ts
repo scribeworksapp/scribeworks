@@ -10,12 +10,15 @@ import {
   createFakeDeviceSources,
 } from '../core/sources/fakeDeviceSources';
 import { createFakeSources } from '../core/sources/fakeSources';
+import { createFakePendingNames } from '../core/speakers/fakePendingNames';
+import { createFakeSpeakersApi } from '../core/speakers/fakeSpeakersApi';
 import {
   createFakeModelStore,
   createFakePowerPolicy,
   createFakeTranscriber,
 } from '../core/transcribe/fakeTranscribe';
 import { createFakeRecordingsApi, createFakeUploadSettings } from '../core/upload/fakeUpload';
+import { createFakeWebhooksApi } from '../core/webhooks/fakeWebhooksApi';
 import type { Services } from './Services';
 
 // A set built straight from the core fakes (never from the service factories), for a screen rendered without the root
@@ -24,6 +27,9 @@ export function createCoreFakeServices(): Services {
   return {
     repo: createFakeRecordingsRepo(),
     api: createFakeRecordingsApi(),
+    speakers: createFakeSpeakersApi(),
+    pendingNames: createFakePendingNames(),
+    webhooks: createFakeWebhooksApi(),
     session: createFakeSessionStore(),
     transcriber: createFakeTranscriber(),
     decoder: createFakeAudioDecoder(),

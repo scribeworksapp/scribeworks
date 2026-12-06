@@ -8,6 +8,7 @@
   "copiedLabel": "4 Dec 15:22 · Pixel 8",
   "transcribedLabel": "4 Dec 15:41 · on Pixel 8",
   "lengthLabel": "58:40",
+  "durationMs": 3520000,
   "words": 8951,
   "phoneName": "Pixel 8",
   "engine": "whisper-small",
@@ -16,91 +17,163 @@
   "audioLabel": "opus · 27.1 MB",
   "segments": [
     {
+      "index": 0,
       "startMs": 4000,
+      "endMs": 11000,
       "timeLabel": "00:00:04",
-      "text": "Thanks for making the time. Let's start with what you worked on most recently."
+      "text": "Thanks for making the time. Let's start with what you worked on most recently.",
+      "speakerId": null
     },
     {
+      "index": 1,
       "startMs": 11000,
+      "endMs": 19000,
       "timeLabel": "00:00:11",
-      "text": "Sure. For the last two years I've been on the ingestion side of a logistics platform."
+      "text": "Sure. For the last two years I've been on the ingestion side of a logistics platform.",
+      "speakerId": null
     },
     {
+      "index": 2,
       "startMs": 19000,
+      "endMs": 31000,
       "timeLabel": "00:00:19",
-      "text": "Mostly event pipelines: getting scans from depots into one place within a few seconds."
+      "text": "Mostly event pipelines: getting scans from depots into one place within a few seconds.",
+      "speakerId": null
     },
     {
+      "index": 3,
       "startMs": 31000,
+      "endMs": 35000,
       "timeLabel": "00:00:31",
-      "text": "What was the hardest part of that?"
+      "text": "What was the hardest part of that?",
+      "speakerId": null
     },
     {
+      "index": 4,
       "startMs": 35000,
+      "endMs": 46000,
       "timeLabel": "00:00:35",
-      "text": "Duplicates. Scanners retry when the network drops, so the same event can arrive three times."
+      "text": "Duplicates. Scanners retry when the network drops, so the same event can arrive three times.",
+      "speakerId": null
     },
     {
+      "index": 5,
       "startMs": 46000,
+      "endMs": 62000,
       "timeLabel": "00:00:46",
-      "text": "We keyed everything on the device id plus the scanner's own sequence number and made writes idempotent."
+      "text": "We keyed everything on the device id plus the scanner's own sequence number and made writes idempotent.",
+      "speakerId": null
     },
     {
+      "index": 6,
       "startMs": 62000,
+      "endMs": 67000,
       "timeLabel": "00:01:02",
-      "text": "How did you test that it actually held up?"
+      "text": "How did you test that it actually held up?",
+      "speakerId": null
     },
     {
+      "index": 7,
       "startMs": 67000,
+      "endMs": 83000,
       "timeLabel": "00:01:07",
-      "text": "We replayed a day of production traffic with random drops and reorderings, and compared counts."
+      "text": "We replayed a day of production traffic with random drops and reorderings, and compared counts.",
+      "speakerId": null
     },
     {
+      "index": 8,
       "startMs": 83000,
+      "endMs": 87000,
       "timeLabel": "00:01:23",
-      "text": "Did you find anything surprising?"
+      "text": "Did you find anything surprising?",
+      "speakerId": null
     },
     {
+      "index": 9,
       "startMs": 87000,
+      "endMs": 101000,
       "timeLabel": "00:01:27",
-      "text": "Clock skew. Two depots had devices an hour out, which broke our ordering assumptions."
+      "text": "Clock skew. Two depots had devices an hour out, which broke our ordering assumptions.",
+      "speakerId": null
     },
     {
+      "index": 10,
       "startMs": 101000,
+      "endMs": 107000,
       "timeLabel": "00:01:41",
-      "text": "So we stopped trusting device time for ordering and only used it for display."
+      "text": "So we stopped trusting device time for ordering and only used it for display.",
+      "speakerId": null
     },
     {
+      "index": 11,
       "startMs": 107000,
+      "endMs": 115000,
       "timeLabel": "00:01:47",
-      "text": "That's a good lesson. How would you design the storage if you started again?"
+      "text": "That's a good lesson. How would you design the storage if you started again?",
+      "speakerId": null
     },
     {
+      "index": 12,
       "startMs": 115000,
+      "endMs": 128000,
       "timeLabel": "00:01:55",
-      "text": "Append-only log first, then projections. We built the tables first and paid for it."
+      "text": "Append-only log first, then projections. We built the tables first and paid for it.",
+      "speakerId": null
     },
     {
+      "index": 13,
       "startMs": 128000,
+      "endMs": 134000,
       "timeLabel": "00:02:08",
-      "text": "Let's switch to something more hands-on. I'll share a small exercise."
+      "text": "Let's switch to something more hands-on. I'll share a small exercise.",
+      "speakerId": null
     },
     {
+      "index": 14,
       "startMs": 134000,
+      "endMs": 144000,
       "timeLabel": "00:02:14",
-      "text": "It's a rate limiter. Talk me through how you'd approach it before you write anything."
+      "text": "It's a rate limiter. Talk me through how you'd approach it before you write anything.",
+      "speakerId": null
     },
     {
+      "index": 15,
       "startMs": 144000,
+      "endMs": 156000,
       "timeLabel": "00:02:24",
-      "text": "First question is whether it's per instance or shared across instances, because that changes everything."
+      "text": "First question is whether it's per instance or shared across instances, because that changes everything.",
+      "speakerId": null
     },
     {
+      "index": 16,
       "startMs": 156000,
+      "endMs": 164000,
       "timeLabel": "00:02:36",
-      "text": "Assume shared, three instances behind a load balancer."
+      "text": "Assume shared, three instances behind a load balancer.",
+      "speakerId": null
     }
   ],
+  "speakers": {
+    "state": "none",
+    "progressPct": null,
+    "statusLabel": null,
+    "errorLabel": null,
+    "foundLabel": null,
+    "engineLabel": null,
+    "fixesLabel": null,
+    "shortLabel": null,
+    "rows": [],
+    "timeline": []
+  },
+  "access": "owner",
+  "ownerName": "Joel",
+  "sharingLabel": "Private",
+  "sharedLabel": null,
+  "canDownloadAudio": true,
+  "webhooks": {
+    "sendToWebhooks": true,
+    "rows": []
+  },
   "summary": {
     "state": "none",
     "stateLabel": "No summary yet",

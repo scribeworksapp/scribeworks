@@ -25,8 +25,8 @@ public class EventDispatchTests : RecordingsFixture
     {
         var id = await CreateAsync(Client, NewRequest("dispatch-throws"));
 
-        var transcript = await _outlet.NextAsync();
-        var uploaded = await _outlet.NextAsync();
+        var transcript = await _outlet.NextForAsync(id);
+        var uploaded = await _outlet.NextForAsync(id);
 
         transcript.Type.ShouldBe(EventTypes.TRANSCRIPT_READY);
         uploaded.Type.ShouldBe(EventTypes.RECORDING_UPLOADED);
@@ -38,9 +38,9 @@ public class EventDispatchTests : RecordingsFixture
     {
         await Factory.Services.GetRequiredService<EventQueueProvider>().Current.EnqueueAsync("not json", CancellationToken.None);
 
-        var id = await CreateAsync(Client, NewRequest("dispatch-unreadable") with { AudioFollows = true });
+        var id = await CreateAsync(Client, NewRequest("dispatch-unreadable"));
 
-        var next = await _outlet.NextAsync();
+        var next = await _outlet.NextForAsync(id);
         next.Type.ShouldBe(EventTypes.TRANSCRIPT_READY);
         next.RecordingId.ShouldBe(id);
     }

@@ -1,0 +1,190 @@
+{
+  "id": "0b6f3a52-6c1e-4d0b-9a77-2f5f1c8e4d11",
+  "title": "Product sync · 3 Dec 10:12",
+  "sourceKind": "plaud",
+  "sourceLabel": "Plaud",
+  "recordedLabel": "3 Dec 2026, 10:12",
+  "uploadedLabel": "3 Dec 2026, 10:44",
+  "copiedLabel": "3 Dec 2026, 10:30 · Pixel 8",
+  "transcribedLabel": "3 Dec 2026, 10:41 · on Pixel 8",
+  "lengthLabel": "31:55",
+  "durationMs": 1915000,
+  "words": 4120,
+  "phoneName": "Pixel 8",
+  "engine": "whisper-small",
+  "language": "en",
+  "audioUrl": "/api/recordings/0b6f3a52-6c1e-4d0b-9a77-2f5f1c8e4d11/audio",
+  "audioLabel": "opus · 14.6 MB",
+  "segments": [
+    {
+      "index": 6,
+      "startMs": 828000,
+      "endMs": 835000,
+      "timeLabel": "00:13:48",
+      "text": "Next one is the onboarding drop-off. Mara, you had numbers?",
+      "speakerId": "c450b6e8-00c9-5912-bdcc-7d9be81c8981"
+    },
+    {
+      "index": 7,
+      "startMs": 835000,
+      "endMs": 843000,
+      "timeLabel": "00:13:55",
+      "text": "Yes. About a third never finish the second screen.",
+      "speakerId": "c450b6e8-00c9-5912-bdcc-7d9be81c8981"
+    },
+    {
+      "index": 8,
+      "startMs": 843000,
+      "endMs": 852000,
+      "timeLabel": "00:14:03",
+      "text": "Most of them leave on the microphone prompt, before we've said why we need it.",
+      "speakerId": "c450b6e8-00c9-5912-bdcc-7d9be81c8981"
+    },
+    {
+      "index": 9,
+      "startMs": 852000,
+      "endMs": 861000,
+      "timeLabel": "00:14:12",
+      "text": "I'd move the prompt to the first time they press record.",
+      "speakerId": "c450b6e8-00c9-5912-bdcc-7d9be81c8981"
+    },
+    {
+      "index": 10,
+      "startMs": 861000,
+      "endMs": 870000,
+      "timeLabel": "00:14:21",
+      "text": "That's a small change on our side. I can do it this sprint.",
+      "speakerId": "c450b6e8-00c9-5912-bdcc-7d9be81c8981"
+    },
+    {
+      "index": 11,
+      "startMs": 870000,
+      "endMs": 880000,
+      "timeLabel": "00:14:30",
+      "text": "We'd need new copy for the line above the button, though.",
+      "speakerId": "c450b6e8-00c9-5912-bdcc-7d9be81c8981"
+    },
+    {
+      "index": 12,
+      "startMs": 880000,
+      "endMs": 892000,
+      "timeLabel": "00:14:40",
+      "text": "I can write that. Send me the screen and I'll have two options by Friday.",
+      "speakerId": "c450b6e8-00c9-5912-bdcc-7d9be81c8981"
+    },
+    {
+      "index": 13,
+      "startMs": 892000,
+      "endMs": 901000,
+      "timeLabel": "00:14:52",
+      "text": "Good. Dev makes the change, and we test both lines of copy next week.",
+      "speakerId": "c450b6e8-00c9-5912-bdcc-7d9be81c8981"
+    },
+    {
+      "index": 14,
+      "startMs": 901000,
+      "endMs": 906000,
+      "timeLabel": "00:15:01",
+      "text": "Who's booking the sessions?",
+      "speakerId": "c450b6e8-00c9-5912-bdcc-7d9be81c8981"
+    },
+    {
+      "index": 15,
+      "startMs": 906000,
+      "endMs": 914000,
+      "timeLabel": "00:15:06",
+      "text": "I'll book five usability sessions for Tuesday.",
+      "speakerId": "c450b6e8-00c9-5912-bdcc-7d9be81c8981"
+    },
+    {
+      "index": 16,
+      "startMs": 914000,
+      "endMs": 922000,
+      "timeLabel": "00:15:14",
+      "text": "Second thing: the Markdown download drops the timestamps.",
+      "speakerId": "c450b6e8-00c9-5912-bdcc-7d9be81c8981"
+    },
+    {
+      "index": 17,
+      "startMs": 922000,
+      "endMs": 930000,
+      "timeLabel": "00:15:22",
+      "text": "Someone on the support list noticed it yesterday.",
+      "speakerId": "c450b6e8-00c9-5912-bdcc-7d9be81c8981"
+    }
+  ],
+  "speakers": {
+    "state": "done",
+    "progressPct": null,
+    "statusLabel": null,
+    "errorLabel": null,
+    "foundLabel": "3 Dec 2026, 10:45 · on server",
+    "engineLabel": "pyannote-seg-3.0",
+    "fixesLabel": null,
+    "shortLabel": null,
+    "rows": [
+      {
+        "id": "c450b6e8-00c9-5912-bdcc-7d9be81c8981",
+        "number": 1,
+        "name": "Joel",
+        "label": "Joel",
+        "initials": "J",
+        "tint": 1,
+        "isYou": true,
+        "talkLabel": "6:03",
+        "sharePct": 100,
+        "lines": 12,
+        "isShort": false,
+        "samples": [
+          {
+            "startMs": 828000,
+            "endMs": 835000,
+            "text": "Next one is the onboarding drop-off. Mara, you had numbers?"
+          },
+          {
+            "startMs": 835000,
+            "endMs": 843000,
+            "text": "Yes. About a third never finish the second screen."
+          }
+        ]
+      }
+    ],
+    "timeline": [
+      {
+        "speakerId": "c450b6e8-00c9-5912-bdcc-7d9be81c8981",
+        "startMs": 828000,
+        "endMs": 930000
+      }
+    ]
+  },
+  "access": "owner",
+  "ownerName": "Joel",
+  "sharingLabel": "Private",
+  "sharedLabel": null,
+  "canDownloadAudio": true,
+  "webhooks": {
+    "sendToWebhooks": true,
+    "rows": []
+  },
+  "summary": {
+    "state": "none",
+    "stateLabel": "No summary yet",
+    "stateDetail": null,
+    "partsDone": null,
+    "partsTotal": null,
+    "pollAfterMs": null,
+    "template": null,
+    "notSure": null,
+    "regenerating": null,
+    "editedLabel": null,
+    "madeLabel": null,
+    "olderTemplateVersion": false,
+    "error": null,
+    "canSetUp": false,
+    "overview": null,
+    "sections": [],
+    "markdown": null,
+    "copyText": null,
+    "details": null
+  }
+}

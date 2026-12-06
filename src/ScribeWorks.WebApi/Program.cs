@@ -9,6 +9,7 @@ using ScribeWorks.WebApi.Features.Summaries.Llm;
 using ScribeWorks.WebApi.Features.Live;
 using ScribeWorks.WebApi.Features.Live.Access;
 using ScribeWorks.WebApi.Features.Live.Scale;
+using ScribeWorks.WebApi.Features.Webhooks.Delivery;
 using ScribeWorks.WebApi.Infrastructure.Identity;
 using Serilog;
 
@@ -44,6 +45,7 @@ builder.Services.AddDbContext<AppDbContext>((provider, options) =>
 });
 builder.Services.AddScribeWorksAuth();
 builder.Services.AddScribeWorksLlm();
+builder.Services.AddWebhookHttpClients();
 builder.Services.AutoWireAssembly([ApiMarker.Assembly], isMockMode: false);
 // Framework registration: the AGENTS.md "no services.Add* in Program.cs" rule is
 // about our own types. Tests swap in a FakeTimeProvider.

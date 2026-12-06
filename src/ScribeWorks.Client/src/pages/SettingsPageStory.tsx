@@ -1,12 +1,18 @@
+import { useState } from 'react';
 import { Route, Routes } from 'react-router-dom';
+import { MeProvider } from '../SignInGate';
+import { stubWebhooks } from '../test-support/webhookStubs';
 import { SettingsPage } from './SettingsPage';
 
-// Mounts the page at its two routes, so /settings/:section opens a section.
+// Mounts the page at /settings/:section? as the app routes it, with /api/me read from the network and the webhook
+// routes answered by the golden files.
 export function SettingsPageStory() {
+  useState(() => stubWebhooks());
   return (
-    <Routes>
-      <Route path="/settings" element={<SettingsPage />} />
-      <Route path="/settings/:section" element={<SettingsPage />} />
-    </Routes>
+    <MeProvider>
+      <Routes>
+        <Route path="/settings/:section?" element={<SettingsPage />} />
+      </Routes>
+    </MeProvider>
   );
 }

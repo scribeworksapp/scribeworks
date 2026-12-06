@@ -2,24 +2,38 @@ import type { RecordingPage } from '../../api/recordingsTypes';
 import type { SummaryCard } from '../../api/summaryTypes';
 import { SummaryDetails } from './summary/SummaryDetails';
 
+// The owner sees where it came from (phone, upload); a viewer sees who owns it and not the owner's phone (W12).
+// summary is the live card, null for a viewer (summaries are the owner's).
 export function DetailsPanel({
   recording,
   summary,
 }: {
   recording: RecordingPage;
-  summary: SummaryCard;
+  summary: SummaryCard | null;
 }) {
+  const owner = recording.access === 'owner';
   const rows: [string, string][] = [
+    ...(owner ? [] : [['Owner', recording.ownerName] as [string, string]]),
     ['Source', recording.sourceLabel],
     ['Recorded', recording.recordedLabel],
-    ...(recording.copiedLabel ? [['Copied', recording.copiedLabel] as [string, string]] : []),
+    ...(owner && recording.copiedLabel
+      ? [['Copied', recording.copiedLabel] as [string, string]]
+      : []),
     ...(recording.transcribedLabel
       ? [['Transcribed', recording.transcribedLabel] as [string, string]]
       : []),
-    ['Uploaded', recording.uploadedLabel],
-    ['Phone', recording.phoneName ?? '—'],
+    ...(owner && recording.uploadedLabel
+      ? [['Uploaded', recording.uploadedLabel] as [string, string]]
+      : []),
+    ...(owner && recording.phoneName ? [['Phone', recording.phoneName] as [string, string]] : []),
     ['Model', recording.engine],
-    ['Audio', recording.audioLabel ?? 'Kept on the phone'],
+    ...(recording.speakers.foundLabel
+      ? [['Speakers', recording.speakers.foundLabel] as [string, string]]
+      : []),
+    ...(recording.speakers.engineLabel
+      ? [['Diarization', recording.speakers.engineLabel] as [string, string]]
+      : []),
+    ...(owner ? [['Audio', recording.audioLabel ?? 'Kept on the phone'] as [string, string]] : []),
   ];
   return (
     <section aria-label="Details" className="panel p-4">
@@ -32,7 +46,7 @@ export function DetailsPanel({
           </div>
         ))}
       </dl>
-      <SummaryDetails card={summary} />
+      {summary && <SummaryDetails card={summary} />}
     </section>
   );
 }

@@ -18,4 +18,10 @@ public class ExceptionProbeController : ApiControllerBase
 
     [HttpGet("bad-request-no-field")]
     public OkResult BadRequestWithoutField() => throw new BadRequestException("Not a thing.");
+
+    [HttpGet("forbidden")]
+    public OkResult Forbidden() => throw new ForbiddenException("owner_only");
+
+    [HttpGet("gone")]
+    public OkResult Gone() => throw new GoneException("invite_used");
 }

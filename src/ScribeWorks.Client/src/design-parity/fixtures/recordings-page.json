@@ -10,6 +10,11 @@
       "words": 402,
       "phoneName": "Pixel 8",
       "hasAudio": true,
+      "ownerName": "Mia Chen",
+      "ownerPhotoUrl": null,
+      "access": "view",
+      "sharingLabel": null,
+      "sharedLabel": null,
       "summary": {
         "kind": "none",
         "label": "None"
@@ -25,6 +30,11 @@
       "words": 8951,
       "phoneName": "Pixel 8",
       "hasAudio": true,
+      "ownerName": "Joel",
+      "ownerPhotoUrl": null,
+      "access": "owner",
+      "sharingLabel": "Private",
+      "sharedLabel": null,
       "summary": {
         "kind": "none",
         "label": "None"
@@ -40,6 +50,11 @@
       "words": 11872,
       "phoneName": "Pixel 8",
       "hasAudio": true,
+      "ownerName": "Joel",
+      "ownerPhotoUrl": null,
+      "access": "owner",
+      "sharingLabel": "Private",
+      "sharedLabel": null,
       "summary": {
         "kind": "none",
         "label": "None"
@@ -55,6 +70,11 @@
       "words": 4402,
       "phoneName": "Pixel 8",
       "hasAudio": true,
+      "ownerName": "Joel",
+      "ownerPhotoUrl": null,
+      "access": "owner",
+      "sharingLabel": "Private",
+      "sharedLabel": null,
       "summary": {
         "kind": "none",
         "label": "None"
@@ -70,6 +90,11 @@
       "words": 911,
       "phoneName": "iPhone 15",
       "hasAudio": true,
+      "ownerName": "Joel",
+      "ownerPhotoUrl": null,
+      "access": "owner",
+      "sharingLabel": "Private",
+      "sharedLabel": null,
       "summary": {
         "kind": "none",
         "label": "None"
@@ -85,6 +110,11 @@
       "words": 2840,
       "phoneName": "iPhone 15",
       "hasAudio": true,
+      "ownerName": "Joel",
+      "ownerPhotoUrl": null,
+      "access": "owner",
+      "sharingLabel": "Private",
+      "sharedLabel": null,
       "summary": {
         "kind": "none",
         "label": "None"
@@ -100,6 +130,11 @@
       "words": 3120,
       "phoneName": "Pixel 8",
       "hasAudio": true,
+      "ownerName": "Joel",
+      "ownerPhotoUrl": null,
+      "access": "owner",
+      "sharingLabel": "Private",
+      "sharedLabel": null,
       "summary": {
         "kind": "none",
         "label": "None"
@@ -115,6 +150,11 @@
       "words": 3377,
       "phoneName": "Pixel 8",
       "hasAudio": true,
+      "ownerName": "Joel",
+      "ownerPhotoUrl": null,
+      "access": "owner",
+      "sharingLabel": "Private",
+      "sharedLabel": null,
       "summary": {
         "kind": "none",
         "label": "None"
@@ -130,6 +170,11 @@
       "words": 318,
       "phoneName": "Pixel 8",
       "hasAudio": true,
+      "ownerName": "Joel",
+      "ownerPhotoUrl": null,
+      "access": "owner",
+      "sharingLabel": "Private",
+      "sharedLabel": null,
       "summary": {
         "kind": "none",
         "label": "None"
@@ -145,6 +190,11 @@
       "words": 7006,
       "phoneName": "Pixel 8",
       "hasAudio": true,
+      "ownerName": "Joel",
+      "ownerPhotoUrl": null,
+      "access": "owner",
+      "sharingLabel": "Private",
+      "sharedLabel": null,
       "summary": {
         "kind": "none",
         "label": "None"
@@ -160,6 +210,11 @@
       "words": 5118,
       "phoneName": "Pixel 8",
       "hasAudio": true,
+      "ownerName": "Joel",
+      "ownerPhotoUrl": null,
+      "access": "owner",
+      "sharingLabel": "Private",
+      "sharedLabel": null,
       "summary": {
         "kind": "none",
         "label": "None"
@@ -175,6 +230,11 @@
       "words": 164,
       "phoneName": "iPhone 15",
       "hasAudio": true,
+      "ownerName": "Joel",
+      "ownerPhotoUrl": null,
+      "access": "owner",
+      "sharingLabel": "Private",
+      "sharedLabel": null,
       "summary": {
         "kind": "none",
         "label": "None"
@@ -190,6 +250,11 @@
       "words": 597,
       "phoneName": "Pixel 8",
       "hasAudio": true,
+      "ownerName": "Joel",
+      "ownerPhotoUrl": null,
+      "access": "owner",
+      "sharingLabel": "Private",
+      "sharedLabel": null,
       "summary": {
         "kind": "none",
         "label": "None"
@@ -205,6 +270,11 @@
       "words": 1955,
       "phoneName": "Pixel 8",
       "hasAudio": true,
+      "ownerName": "Joel",
+      "ownerPhotoUrl": null,
+      "access": "owner",
+      "sharingLabel": "Private",
+      "sharedLabel": null,
       "summary": {
         "kind": "none",
         "label": "None"
@@ -230,5 +300,11 @@
   ],
   "total": 214,
   "totalDurationMs": 310320000,
-  "isEmpty": false
+  "isEmpty": false,
+  "owner": "all",
+  "counts": {
+    "mine": 13,
+    "sharedWithMe": 1,
+    "all": 14
+  }
 }

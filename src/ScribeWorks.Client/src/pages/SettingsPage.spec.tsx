@@ -1,16 +1,33 @@
 import { expect, test } from '@playwright/experimental-ct-react';
+import type { Page } from 'playwright';
 import { SettingsPage } from './SettingsPage';
 import { SettingsPageStory } from './SettingsPageStory';
 
-test('settings: five section tabs', async ({ mount }) => {
+const me = (isAdmin: boolean) => ({
+  signedIn: true,
+  name: 'Sam',
+  email: 'sam@example.com',
+  photoUrl: null,
+  state: 'approved',
+  isAdmin,
+});
+
+async function signInAs(page: Page, isAdmin: boolean) {
+  await page.route('**/api/me', (route) => route.fulfill({ json: me(isAdmin) }));
+  await page.route('**/api/admin/people', (route) => route.fulfill({ json: { rows: [] } }));
+}
+
+test('settings: section tabs', async ({ mount }) => {
   const component = await mount(<SettingsPage />);
 
   await expect(component.getByRole('tab')).toHaveText([
     'Phones',
     'Summaries',
     'Summary templates',
+    'Webhooks',
     'People',
     'Storage',
+    'Server webhooks',
   ]);
   await expect(component.getByRole('tab', { name: 'Phones' })).toHaveAttribute(
     'aria-selected',
@@ -47,4 +64,50 @@ test('settings: /settings/summary-templates opens the Summary templates section'
     'true',
   );
   await expect(component.getByTestId('settings-summary-templates')).toBeAttached();
+});
+
+test('settings: /settings/webhooks opens the Webhooks section', async ({ mount, page }) => {
+  await signInAs(page, false);
+  const component = await mount(<SettingsPageStory />, {
+    hooksConfig: { route: '/settings/webhooks' },
+  });
+
+  await expect(component.getByRole('tab', { name: 'Webhooks', exact: true })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
+  await expect(component.getByRole('heading', { name: 'Webhooks', exact: true })).toBeVisible();
+});
+
+test('settings: a member sees no This server group', async ({ mount, page }) => {
+  await signInAs(page, false);
+  const component = await mount(<SettingsPageStory />, {
+    hooksConfig: { route: '/settings/webhooks' },
+  });
+
+  await expect(component.getByRole('heading', { name: 'You', exact: true })).toBeVisible();
+  await expect(component.getByRole('tab')).toHaveText([
+    'Phones',
+    'Summaries',
+    'Summary templates',
+    'Webhooks',
+  ]);
+  await expect(component.getByRole('heading', { name: 'This server', exact: true })).toHaveCount(0);
+  await expect(component.getByRole('tab', { name: 'Server webhooks' })).toHaveCount(0);
+});
+
+test('settings: an admin sees Server webhooks', async ({ mount, page }) => {
+  await signInAs(page, true);
+  const component = await mount(<SettingsPageStory />, {
+    hooksConfig: { route: '/settings/server-webhooks' },
+  });
+
+  await expect(component.getByRole('heading', { name: 'This server', exact: true })).toBeVisible();
+  await expect(component.getByRole('tab', { name: 'Server webhooks' })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
+  await expect(
+    component.getByText('Every recording on this server', { exact: true }),
+  ).toBeVisible();
 });

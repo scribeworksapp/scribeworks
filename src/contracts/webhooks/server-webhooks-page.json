@@ -1,0 +1,60 @@
+{
+  "peopleLabel": "6 people",
+  "rows": [
+    {
+      "id": "wh_Ab3dE7",
+      "name": "Company archive",
+      "urlLabel": "archive.example.com/scribeworks/hook",
+      "eventsLabel": "recording.uploaded +2",
+      "events": [
+        "recording.uploaded",
+        "transcript.ready",
+        "recording.deleted"
+      ],
+      "status": {
+        "kind": "active",
+        "label": "Active"
+      },
+      "lastDeliveryLabel": null,
+      "contentLabel": "With the text"
+    },
+    {
+      "id": "wh_Zp9kLm",
+      "name": "Slack #meeting-notes",
+      "urlLabel": "relay.example.com/slack/scribe",
+      "eventsLabel": "transcript.ready",
+      "events": [
+        "transcript.ready"
+      ],
+      "status": {
+        "kind": "active",
+        "label": "Active"
+      },
+      "lastDeliveryLabel": "200 · 5 Dec 2026, 10:41:07 UTC",
+      "contentLabel": "IDs and a link"
+    },
+    {
+      "id": "wh_Lg5hN2",
+      "name": "Legal hold export",
+      "urlLabel": "10.0.4.12:8080/ingest",
+      "eventsLabel": "recording.uploaded +1",
+      "events": [
+        "recording.uploaded",
+        "recording.deleted"
+      ],
+      "status": {
+        "kind": "turnedOff",
+        "label": "Turned off"
+      },
+      "lastDeliveryLabel": "timeout · 3 Dec 2026, 16:32:00 UTC",
+      "contentLabel": "IDs and a link"
+    }
+  ],
+  "turnedOff": [
+    {
+      "webhookId": "wh_Lg5hN2",
+      "title": "Legal hold export was turned off",
+      "text": "10 deliveries in a row failed (timeout), so it stopped on 3 Dec 2026, 16:32:00 UTC. Events since then were not kept for it."
+    }
+  ]
+}

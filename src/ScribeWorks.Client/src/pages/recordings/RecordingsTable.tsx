@@ -12,6 +12,7 @@ const TD = 'h-[31px] border-t border-edge px-3 text-ink-dim whitespace-nowrap';
 
 // The pill for a row's summary. A row with none shows "None · Summarise"; Summarise posts and the pill
 // becomes the card's state label ("Queued"). "Too short" has nothing to summarise, so it is just the label.
+// Summarise is the owner's: a row shared with the caller shows the label only.
 function SummaryPill({
   row,
   pill,
@@ -42,7 +43,7 @@ function SummaryPill({
       <span className={pill.kind === 'failed' ? 'font-semibold text-danger' : undefined}>
         {pill.label}
       </span>
-      {pill.kind === 'none' && pill.label === 'None' && (
+      {pill.kind === 'none' && pill.label === 'None' && row.access === 'owner' && (
         <>
           {' · '}
           <button
@@ -65,7 +66,31 @@ function SummaryPill({
   );
 }
 
-export function RecordingsTable({ rows }: { rows: RecordingRow[] }) {
+function OwnerCell({ row }: { row: RecordingRow }) {
+  return (
+    <span className="inline-flex items-center gap-2">
+      {row.ownerPhotoUrl ? (
+        <img src={row.ownerPhotoUrl} alt="" className="h-5 w-5 rounded-full" />
+      ) : (
+        <span
+          aria-hidden="true"
+          className="inline-flex h-5 w-5 items-center justify-center rounded-full border border-edge-strong text-[11px] font-semibold text-ink-muted"
+        >
+          {row.ownerName.charAt(0).toUpperCase()}
+        </span>
+      )}
+      {row.ownerName}
+    </span>
+  );
+}
+
+type TableProps = { rows: RecordingRow[]; showOwner?: boolean; emptyMessage?: string };
+
+export function RecordingsTable({
+  rows,
+  showOwner = false,
+  emptyMessage = 'No recordings match.',
+}: TableProps) {
   // Pills the person changed here (Summarise); they apply to the rows they were set on, not to a refetch.
   const [changed, setChanged] = useState<{
     rows: RecordingRow[];
@@ -73,7 +98,7 @@ export function RecordingsTable({ rows }: { rows: RecordingRow[] }) {
   }>({ rows, pills: {} });
   const pills = changed.rows === rows ? changed.pills : {};
   if (rows.length === 0) {
-    return <p className="text-meta text-ink-muted">No recordings match.</p>;
+    return <p className="text-meta text-ink-muted">{emptyMessage}</p>;
   }
   return (
     <div className="overflow-hidden rounded-[10px] border border-edge bg-panel">
@@ -81,12 +106,17 @@ export function RecordingsTable({ rows }: { rows: RecordingRow[] }) {
         <thead>
           <tr className="text-left">
             <th className={`${TH} text-left`}>Title</th>
+            {showOwner && <th className={`${TH} text-left`}>Owner</th>}
             <th className={`${TH} text-left`}>Source</th>
             <th className={`${TH} text-left`}>Recorded</th>
             <th className={`${TH} text-right`}>Length</th>
             <th className={`${TH} text-right`}>Words</th>
             <th className={`${TH} text-left`}>Summary</th>
-            <th className={`${TH} text-left`}>From phone</th>
+            {showOwner ? (
+              <th className={`${TH} text-left`}>Shared</th>
+            ) : (
+              <th className={`${TH} text-left`}>From phone</th>
+            )}
           </tr>
         </thead>
         <tbody>
@@ -104,6 +134,11 @@ export function RecordingsTable({ rows }: { rows: RecordingRow[] }) {
                   {row.title}
                 </Link>
               </td>
+              {showOwner && (
+                <td className={TD}>
+                  <OwnerCell row={row} />
+                </td>
+              )}
               <td className={TD}>
                 <span className="inline-flex items-center gap-[5px] text-ink-muted">
                   <RecordingSourceIcon kind={row.sourceKind} size={14} />
@@ -122,7 +157,9 @@ export function RecordingsTable({ rows }: { rows: RecordingRow[] }) {
                   onPill={(pill) => setChanged({ rows, pills: { ...pills, [row.id]: pill } })}
                 />
               </td>
-              <td className={TD}>{row.phoneName ?? ''}</td>
+              <td className={TD}>
+                {showOwner ? (row.sharingLabel ?? row.sharedLabel) : (row.phoneName ?? '')}
+              </td>
             </tr>
           ))}
         </tbody>

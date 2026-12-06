@@ -21,7 +21,7 @@ public sealed class RecordingJourneyTests(HttpTransportType transport) : Recordi
         using var person = ClientFor(email);
         await using var receiver = await HubReceiver.StartAsync(Factory, email, transport);
 
-        var id = await CreateAsync(person, NewRequest("journey-transcript") with { AudioFollows = true });
+        var id = await CreateAsync(person, NewRequest("journey-transcript"));
 
         EventOf(await receiver.NextAsync()).ShouldBe(("recordingChanged", id));
     }
@@ -32,7 +32,7 @@ public sealed class RecordingJourneyTests(HttpTransportType transport) : Recordi
         var email = await TestUsers.ApprovedAsync("journey-audio@example.test");
         using var person = ClientFor(email);
         await using var receiver = await HubReceiver.StartAsync(Factory, email, transport);
-        var id = await CreateAsync(person, NewRequest("journey-audio") with { AudioFollows = true });
+        var id = await CreateAsync(person, NewRequest("journey-audio"));
         EventOf(await receiver.NextAsync()).ShouldBe(("recordingChanged", id));
 
         (await PutAudioAsync(person, id, [1, 2, 3])).StatusCode.ShouldBe(HttpStatusCode.NoContent);
@@ -46,7 +46,7 @@ public sealed class RecordingJourneyTests(HttpTransportType transport) : Recordi
         var email = await TestUsers.ApprovedAsync("journey-delete@example.test");
         using var person = ClientFor(email);
         await using var receiver = await HubReceiver.StartAsync(Factory, email, transport);
-        var id = await CreateAsync(person, NewRequest("journey-delete") with { AudioFollows = true });
+        var id = await CreateAsync(person, NewRequest("journey-delete"));
         EventOf(await receiver.NextAsync()).ShouldBe(("recordingChanged", id));
 
         (await person.DeleteAsync($"/api/recordings/{id}")).StatusCode.ShouldBe(HttpStatusCode.NoContent);
@@ -60,7 +60,7 @@ public sealed class RecordingJourneyTests(HttpTransportType transport) : Recordi
         var email = await TestUsers.ApprovedAsync("journey-rename@example.test");
         using var person = ClientFor(email);
         await using var receiver = await HubReceiver.StartAsync(Factory, email, transport);
-        var id = await CreateAsync(person, NewRequest("journey-rename") with { AudioFollows = true });
+        var id = await CreateAsync(person, NewRequest("journey-rename"));
         EventOf(await receiver.NextAsync()).ShouldBe(("recordingChanged", id));
 
         (await person.PatchAsJsonAsync($"/api/recordings/{id}", new RenameRecordingRequest("Roadmap kickoff"))).StatusCode.ShouldBe(HttpStatusCode.OK);
@@ -78,8 +78,8 @@ public sealed class RecordingJourneyTests(HttpTransportType transport) : Recordi
         using var other = ClientFor(await TestUsers.ApprovedAsync("journey-other@example.test"));
         await using var receiver = await HubReceiver.StartAsync(Factory, email, transport);
 
-        await CreateAsync(other, NewRequest("journey-others") with { AudioFollows = false });
-        var marker = await CreateAsync(me, NewRequest("journey-marker") with { AudioFollows = true });
+        await CreateAsync(other, NewRequest("journey-others"));
+        var marker = await CreateAsync(me, NewRequest("journey-marker"));
 
         EventOf(await receiver.NextAsync()).ShouldBe(("recordingChanged", marker));
     }
@@ -92,7 +92,7 @@ public sealed class RecordingJourneyTests(HttpTransportType transport) : Recordi
         using var person = ClientFor(email);
         await using var receiver = await HubReceiver.StartAsync(Factory, email, transport);
 
-        var id = await CreateAsync(person, NewRequest("journey-opt-out") with { AudioFollows = true, SendToWebhooks = false });
+        var id = await CreateAsync(person, NewRequest("journey-opt-out") with { SendToWebhooks = false });
 
         EventOf(await receiver.NextAsync()).ShouldBe(("recordingChanged", id));
     }

@@ -15,6 +15,19 @@ public static class SignInErrors
     // An admin rejected (or revoked) this account.
     public const string REJECTED = "rejected";
 
+    // The server is invite only and this email has no invite (/sign-in?error=not_invited&email=...).
+    public const string NOT_INVITED = "not_invited";
+
+    // The invite page's errors (/invite/{token}?error=): signed in with a different Google account than the invite's email,
+    // or an invite that is used, expired, cancelled or unknown.
+    public const string WRONG_ACCOUNT = "wrong_account";
+
+    public const string INVITE_USED = "invite_used";
+
+    public const string INVITE_EXPIRED = "invite_expired";
+
+    public const string INVITE_NOT_FOUND = "invite_not_found";
+
     // /sign-in?error={error}&returnTo={returnTo}, so trying again still comes back to where the person was going.
     public static string SignInPath(string error, string returnTo)
         => $"/sign-in?error={Uri.EscapeDataString(error)}&returnTo={Uri.EscapeDataString(returnTo)}";

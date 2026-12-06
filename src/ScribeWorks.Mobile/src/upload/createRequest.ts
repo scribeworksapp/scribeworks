@@ -21,8 +21,6 @@ export function buildCreateRequest(
     language: rec.language,
     engine: rec.engine,
     segments,
-    // TODO: send audioFollows when audio is queued behind the transcript, and the person's webhook choice.
-    audioFollows: false,
-    sendToWebhooks: true,
+    sendToWebhooks: rec.sendToWebhooks,
   };
 }

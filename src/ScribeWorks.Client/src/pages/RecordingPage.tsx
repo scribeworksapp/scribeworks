@@ -7,6 +7,9 @@ import type { RecordingPage as RecordingView } from '../api/recordingsTypes';
 import type { SummaryCard as SummaryCardView } from '../api/summaryTypes';
 import { useLiveEvent, useReReadOnLive } from '../realtime/hooks';
 import { currentSegment } from './recording/currentSegment';
+import { NoAccess, AccessLost } from './recording/NoAccess';
+import { ViewerBanner } from './recording/ViewerBanner';
+import { ShareButton } from './recording/ShareButton';
 import { DeleteDialog } from './recording/DeleteDialog';
 import { DetailsPanel } from './recording/DetailsPanel';
 import { DownloadCard, DownloadMenu } from './recording/DownloadMenu';
@@ -16,13 +19,22 @@ import { RecordingSourceIcon } from './recordings/RecordingSourceIcon';
 import { RenameTitle } from './recording/RenameTitle';
 import { SummaryCard } from './recording/summary/SummaryCard';
 import { useSummaryPoll } from './recording/summary/useSummaryPoll';
+import { LineSelectionProvider } from './recording/speakers/LineSelectionProvider';
+import { SelectionBar } from './recording/speakers/SelectionBar';
+import { SpeakerShell } from './recording/speakers/SpeakerShell';
+import { SpeakersCard } from './recording/speakers/SpeakersCard';
+import { SpeakerTimeline } from './recording/speakers/SpeakerTimeline';
 import { TranscriptView } from './recording/TranscriptView';
+import { WebhooksBox } from './recording/WebhooksBox';
+
+// While speakers are being found, the page reads the recording again this often, on top of the live event.
+const speakersReloadMs = 3000;
 
 type Load =
   | { state: 'loading' }
   | { state: 'missing' }
   | { state: 'failed'; message: string }
-  | { state: 'ready'; recording: RecordingView };
+  | { state: 'ready'; recording: RecordingView; lost: boolean };
 
 export function RecordingPage() {
   const { id = '' } = useParams();
@@ -46,11 +58,19 @@ export function RecordingPage() {
     const mine = ++sequence.current;
     recordingApi
       .get(id)
-      .then((recording) => mine === sequence.current && setLoad({ state: 'ready', recording }))
+      .then(
+        (recording) =>
+          mine === sequence.current && setLoad({ state: 'ready', recording, lost: false }),
+      )
       .catch((e: unknown) => {
         if (mine !== sequence.current) return;
         if (e instanceof ApiError && e.status === 404) {
-          setLoad({ state: 'missing' });
+          // The first load is W13; a later request that answers 404 means access went while the page was open (S20).
+          setLoad((shown) =>
+            shown.state === 'ready' && shown.recording.id === id
+              ? { ...shown, lost: true }
+              : { state: 'missing' },
+          );
           return;
         }
         const message = e instanceof Error ? e.message : 'Request failed';
@@ -64,17 +84,18 @@ export function RecordingPage() {
       });
   }, [id, reRead]);
 
+  const findingSpeakers =
+    load.state === 'ready' &&
+    (load.recording.speakers.state === 'queued' || load.recording.speakers.state === 'running');
+  // A read that fails is kept off the screen above, so the next tick simply tries again.
+  useEffect(() => {
+    if (!findingSpeakers) return;
+    const timer = setInterval(() => setReRead((n) => n + 1), speakersReloadMs);
+    return () => clearInterval(timer);
+  }, [findingSpeakers]);
+
   if (load.state === 'loading') return <p className="text-meta text-ink-muted">Loading…</p>;
-  if (load.state === 'missing') {
-    return (
-      <div className="grid gap-2">
-        <h1 className="page-title">This recording isn't here</h1>
-        <Link to="/" className="text-signal-text font-semibold">
-          Back to recordings
-        </Link>
-      </div>
-    );
-  }
+  if (load.state === 'missing') return <NoAccess />;
   if (load.state === 'failed') {
     return (
       <p role="alert" className="text-danger">
@@ -85,9 +106,14 @@ export function RecordingPage() {
   return (
     <RecordingBody
       recording={load.recording}
-      onRenamed={(recording) => {
+      lost={load.lost}
+      onProbe={reReadNow}
+      onLost={() =>
+        setLoad((shown) => (shown.state === 'ready' ? { ...shown, lost: true } : shown))
+      }
+      onChanged={(recording) => {
         sequence.current += 1;
-        setLoad({ state: 'ready', recording });
+        setLoad({ state: 'ready', recording, lost: false });
       }}
     />
   );
@@ -95,10 +121,17 @@ export function RecordingPage() {
 
 function RecordingBody({
   recording,
-  onRenamed,
+  lost,
+  onProbe,
+  onLost,
+  onChanged,
 }: {
   recording: RecordingView;
-  onRenamed: (recording: RecordingView) => void;
+  lost: boolean;
+  // Something the page can't read the answer of (audio, a download) failed: read the page again to see if access went.
+  onProbe: () => void;
+  onLost: () => void;
+  onChanged: (recording: RecordingView) => void;
 }) {
   const navigate = useNavigate();
   const audio = useRef<HTMLAudioElement>(null);
@@ -108,14 +141,32 @@ function RecordingBody({
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   // The live card: the card, the side panel and the download menu all read this one.
+  // Summaries are the owner's: a viewer sees no card and never polls the owner-only summary API.
   const [summary, setSummary] = useState<SummaryCardView>(recording.summary);
-  useSummaryPoll(recording.id, summary, setSummary);
+  useSummaryPoll(
+    recording.id,
+    recording.access === 'viewer' ? { ...summary, pollAfterMs: null } : summary,
+    setSummary,
+  );
   // A live re-read of the recording brings a fresher card than the one this body started from.
   const [readCard, setReadCard] = useState(recording.summary);
   if (readCard !== recording.summary) {
     setReadCard(recording.summary);
     setSummary(recording.summary);
   }
+  const [removeError, setRemoveError] = useState<string | null>(null);
+
+  const viewer = recording.access === 'viewer';
+  const ownSummary = viewer ? null : summary;
+
+  // An <audio> element doesn't say why it failed, so each error reads the page again: a 404 shows S20, anything else
+  // leaves the page as it is.
+  useEffect(() => {
+    const element = audio.current;
+    if (!element) return;
+    element.addEventListener('error', onProbe);
+    return () => element.removeEventListener('error', onProbe);
+  }, [onProbe, recording.audioUrl, lost]);
 
   const matches = useMemo(
     () =>
@@ -148,137 +199,215 @@ function RecordingBody({
     }
   }
 
-  return (
-    <div className="grid gap-4">
-      <nav className="flex items-center gap-1 text-sm text-ink-muted">
-        <Link to="/" className="font-bold text-signal-text">
-          Recordings
-        </Link>
-        <ChevronIcon size={14} />
-        <span>{recording.title}</span>
-      </nav>
-      <div className="flex items-start justify-between gap-4">
-        <RenameTitle
-          title={recording.title}
-          onSave={async (title) => onRenamed(await recordingApi.rename(recording.id, title))}
-        />
-        <DownloadMenu id={recording.id} hasAudio={recording.audioUrl !== null} summary={summary} />
-      </div>
-      <p className="flex flex-wrap items-center gap-x-5 gap-y-1 text-sm text-ink-muted">
-        <span className="inline-flex items-center gap-1.5">
-          <RecordingSourceIcon kind={recording.sourceKind} size={16} />
-          {recording.sourceLabel}
-        </span>
-        <span>{recording.recordedLabel}</span>
-        <span className="font-mono">{recording.lengthLabel}</span>
-        <span className="font-mono">{recording.words.toLocaleString('en-US')} words</span>
-        <span>{recording.language}</span>
-      </p>
-      {confirmingDelete && (
-        <DeleteDialog
-          title={recording.title}
-          error={deleteError}
-          onConfirm={() => void remove()}
-          onCancel={() => {
-            setConfirmingDelete(false);
-            setDeleteError(null);
-          }}
-        />
-      )}
+  async function hide() {
+    try {
+      await recordingApi.hide(recording.id);
+      navigate('/?owner=others');
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 404) onLost();
+      else setRemoveError(e instanceof Error ? e.message : 'Remove failed');
+    }
+  }
 
-      <div className="panel p-3">
-        {recording.audioUrl === null ? (
-          <p className="text-ink-muted">Audio kept on the phone</p>
-        ) : (
-          <Player
-            audioRef={audio}
-            src={recording.audioUrl}
-            onTime={(seconds) => setPlaying(currentSegment(recording.segments, seconds * 1000))}
+  return (
+    <SpeakerShell recording={recording} audioRef={audio} onSeek={seek} onChanged={onChanged}>
+      <div className="grid gap-4">
+        <nav className="flex items-center gap-1 text-sm text-ink-muted">
+          <Link to={viewer ? '/?owner=others' : '/'} className="font-bold text-signal-text">
+            {viewer ? 'Shared with me' : 'Recordings'}
+          </Link>
+          <ChevronIcon size={14} />
+          <span>{recording.title}</span>
+        </nav>
+        {viewer && (
+          <ViewerBanner ownerName={recording.ownerName} sharedLabel={recording.sharedLabel} />
+        )}
+        <div className="flex items-start justify-between gap-4">
+          {viewer ? (
+            <h1 className="page-title">{recording.title}</h1>
+          ) : (
+            <RenameTitle
+              title={recording.title}
+              onSave={async (title) => onChanged(await recordingApi.rename(recording.id, title))}
+            />
+          )}
+          <div className="flex items-center gap-2">
+            {!viewer && <ShareButton recordingId={recording.id} title={recording.title} />}
+            <DownloadMenu
+              id={recording.id}
+              hasAudio={recording.audioUrl !== null}
+              canDownloadAudio={recording.canDownloadAudio}
+              withSpeakerNames={recording.speakers.state === 'done'}
+              onDownload={onProbe}
+              summary={ownSummary}
+            />
+          </div>
+        </div>
+        <p className="flex flex-wrap items-center gap-x-5 gap-y-1 text-sm text-ink-muted">
+          {viewer && <span>{recording.ownerName}</span>}
+          <span className="inline-flex items-center gap-1.5">
+            <RecordingSourceIcon kind={recording.sourceKind} size={16} />
+            {recording.sourceLabel}
+          </span>
+          <span>{recording.recordedLabel}</span>
+          <span className="font-mono">{recording.lengthLabel}</span>
+          <span className="font-mono">{recording.words.toLocaleString('en-US')} words</span>
+          <span>{recording.language}</span>
+          {!viewer && recording.sharingLabel && <span>{recording.sharingLabel}</span>}
+        </p>
+        {confirmingDelete && (
+          <DeleteDialog
+            title={recording.title}
+            error={deleteError}
+            onConfirm={() => void remove()}
+            onCancel={() => {
+              setConfirmingDelete(false);
+              setDeleteError(null);
+            }}
           />
         )}
-      </div>
 
-      <div className="grid items-start gap-4 lg:grid-cols-[1fr_300px]">
-        <div className="grid gap-4">
-          <SummaryCard
-            recordingId={recording.id}
-            card={summary}
-            onCard={setSummary}
-            onSeek={seek}
-          />
-          <section aria-label="Transcript" className="panel">
-            <div className="flex items-center justify-between gap-3 border-b border-edge p-3">
-              <span className="text-meta text-ink-muted">Click a line to play from there</span>
-              <div className="flex items-center gap-2">
-                <span className="relative">
-                  <SearchIcon
-                    size={14}
-                    aria-hidden="true"
-                    className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-ink-muted"
+        {lost ? (
+          <AccessLost />
+        ) : (
+          <>
+            <div className="panel p-3">
+              {recording.audioUrl === null ? (
+                <p className="text-ink-muted">Audio kept on the phone</p>
+              ) : (
+                <Player
+                  audioRef={audio}
+                  src={recording.audioUrl}
+                  onTime={(seconds) =>
+                    setPlaying(currentSegment(recording.segments, seconds * 1000))
+                  }
+                />
+              )}
+              <SpeakerTimeline />
+            </div>
+
+            <div className="grid items-start gap-4 lg:grid-cols-[1fr_300px]">
+              <div className="grid gap-4">
+                {ownSummary && (
+                  <SummaryCard
+                    recordingId={recording.id}
+                    card={ownSummary}
+                    onCard={setSummary}
+                    onSeek={seek}
                   />
-                  <input
-                    type="search"
-                    aria-label="Find in transcript"
-                    placeholder="Find in transcript"
-                    value={query}
-                    onChange={(e) => {
-                      setQuery(e.target.value);
-                      setActiveMatch(0);
-                    }}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter') step(e.shiftKey ? -1 : 1);
-                    }}
-                    className="rounded-lg border border-edge-strong bg-panel py-1.5 pl-8 pr-3 text-sm text-ink"
+                )}
+                <LineSelectionProvider>
+                  <section aria-label="Transcript" className="panel">
+                    <div className="flex items-center justify-between gap-3 border-b border-edge p-3">
+                      <span className="text-meta text-ink-muted">
+                        Click a line to play from there
+                      </span>
+                      <div className="flex items-center gap-2">
+                        <span className="relative">
+                          <SearchIcon
+                            size={14}
+                            aria-hidden="true"
+                            className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-ink-muted"
+                          />
+                          <input
+                            type="search"
+                            aria-label="Find in transcript"
+                            placeholder="Find in transcript"
+                            value={query}
+                            onChange={(e) => {
+                              setQuery(e.target.value);
+                              setActiveMatch(0);
+                            }}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter') step(e.shiftKey ? -1 : 1);
+                            }}
+                            className="rounded-lg border border-edge-strong bg-panel py-1.5 pl-8 pr-3 text-sm text-ink"
+                          />
+                        </span>
+                        {query.trim() !== '' && (
+                          <>
+                            <span aria-live="polite" className="text-meta text-ink-muted">
+                              {matches.length === 0
+                                ? 'No matches'
+                                : `${activeMatch + 1} of ${matches.length}`}
+                            </span>
+                            <button
+                              type="button"
+                              aria-label="Previous match"
+                              onClick={() => step(-1)}
+                              className="px-1 text-ink"
+                            >
+                              ↑
+                            </button>
+                            <button
+                              type="button"
+                              aria-label="Next match"
+                              onClick={() => step(1)}
+                              className="px-1 text-ink"
+                            >
+                              ↓
+                            </button>
+                          </>
+                        )}
+                      </div>
+                    </div>
+                    <SelectionBar />
+                    <TranscriptView
+                      segments={recording.segments}
+                      playing={playing}
+                      matches={matches}
+                      activeMatch={activeMatch}
+                      onSeek={seek}
+                    />
+                  </section>
+                </LineSelectionProvider>
+              </div>
+              <div className="grid gap-4">
+                <SpeakersCard />
+                <DetailsPanel recording={recording} summary={ownSummary} />
+                {recording.webhooks && (
+                  <WebhooksBox
+                    recordingId={recording.id}
+                    webhooks={recording.webhooks}
+                    onChange={(webhooks) => onChanged({ ...recording, webhooks })}
                   />
-                </span>
-                {query.trim() !== '' && (
+                )}
+                <DownloadCard
+                  id={recording.id}
+                  hasAudio={recording.audioUrl !== null}
+                  canDownloadAudio={recording.canDownloadAudio}
+                  withSpeakerNames={recording.speakers.state === 'done'}
+                  onDownload={onProbe}
+                />
+                {viewer ? (
                   <>
-                    <span aria-live="polite" className="text-meta text-ink-muted">
-                      {matches.length === 0
-                        ? 'No matches'
-                        : `${activeMatch + 1} of ${matches.length}`}
-                    </span>
                     <button
                       type="button"
-                      aria-label="Previous match"
-                      onClick={() => step(-1)}
-                      className="px-1 text-ink"
+                      onClick={() => void hide()}
+                      className="justify-self-start rounded-lg border border-edge-strong bg-panel px-3 py-2 text-sm font-semibold text-ink-muted"
                     >
-                      ↑
+                      Remove from my list
                     </button>
-                    <button
-                      type="button"
-                      aria-label="Next match"
-                      onClick={() => step(1)}
-                      className="px-1 text-ink"
-                    >
-                      ↓
-                    </button>
+                    {removeError && (
+                      <p role="alert" className="text-meta text-danger">
+                        {removeError}
+                      </p>
+                    )}
                   </>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setConfirmingDelete(true)}
+                    className="rounded-lg border border-danger bg-panel px-3 py-2 text-sm font-bold text-danger"
+                  >
+                    Delete recording
+                  </button>
                 )}
               </div>
             </div>
-            <TranscriptView
-              segments={recording.segments}
-              playing={playing}
-              matches={matches}
-              activeMatch={activeMatch}
-              onSeek={seek}
-            />
-          </section>
-        </div>
-        <div className="grid gap-4">
-          <DetailsPanel recording={recording} summary={summary} />
-          <DownloadCard id={recording.id} hasAudio={recording.audioUrl !== null} />
-          <button
-            type="button"
-            onClick={() => setConfirmingDelete(true)}
-            className="rounded-lg border border-danger bg-panel px-3 py-2 text-sm font-bold text-danger"
-          >
-            Delete recording
-          </button>
-        </div>
+          </>
+        )}
       </div>
-    </div>
+    </SpeakerShell>
   );
 }

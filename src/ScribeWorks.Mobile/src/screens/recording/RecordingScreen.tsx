@@ -15,6 +15,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import type { WebhooksSummary } from '../../core/webhooks/WebhooksApi';
 import type { LocalRecording, Segment } from '../../core/recordings/types';
 import type { SourceKind } from '../../core/sources/types';
 import { useServices } from '../../services/ServicesProvider';
@@ -25,6 +26,7 @@ import { durationLabel } from '../home/recordingRows';
 import { screenTestIds } from '../screenTestIds';
 import { hasSummaryToRead, SummaryTab } from './summary/SummaryTab';
 import { useSummary } from './summary/useSummary';
+import { SendToWebhooksRow } from './SendToWebhooksRow';
 import {
   activeSegmentIndex,
   remainingLabel,
@@ -33,6 +35,11 @@ import {
   transcriptText,
   whenLabel,
 } from './segmentLogic';
+import { IdentifyingLine } from './speakers/IdentifyingLine';
+import { NameSpeakerSheet } from './speakers/NameSpeakerSheet';
+import { NoSpeakersNotice } from './speakers/NoSpeakersNotice';
+import { SpeakersTranscript } from './speakers/SpeakersTranscript';
+import { useSpeakers } from './speakers/useSpeakers';
 
 // The meta row's icon for where the recording came from.
 const sourceIcons: Record<SourceKind, IconName> = { mic: 'mic', file: 'file', plaud: 'device' };
@@ -42,7 +49,7 @@ export function RecordingScreen({ now = () => new Date() }: { now?: () => Date }
   const { colors } = useTheme();
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { repo, pipeline, models } = useServices();
+  const { repo, pipeline, models, webhooks, speakers, session } = useServices();
   const [rec, setRec] = useState<LocalRecording | undefined>();
   // The first lookup has not returned yet: until it has, the row is not "missing", it is loading.
   const [loaded, setLoaded] = useState(false);
@@ -57,6 +64,9 @@ export function RecordingScreen({ now = () => new Date() }: { now?: () => Date }
   const [menuOpen, setMenuOpen] = useState(false);
   const [renaming, setRenaming] = useState<string | null>(null);
   const [renameError, setRenameError] = useState<string | null>(null);
+  const [webhookSummary, setWebhookSummary] = useState<WebhooksSummary | null>(null);
+  const [webhookError, setWebhookError] = useState<string | null>(null);
+  const webhookBusy = useRef(false);
   const player = useAudioPlayer(rec?.audioUri ?? null);
   const status = useAudioPlayerStatus(player);
   const focused = useIsFocused();
@@ -78,6 +88,8 @@ export function RecordingScreen({ now = () => new Date() }: { now?: () => Date }
     list.current?.scrollToIndex({ index: scrollTo, animated: false });
     setScrollTo(null);
   }, [tab, scrollTo]);
+  const speakerView = useSpeakers(rec?.serverId, rec?.audioUploaded);
+  const [namingId, setNamingId] = useState<string | null>(null);
 
   useEffect(() => {
     let live = true;
@@ -97,6 +109,19 @@ export function RecordingScreen({ now = () => new Date() }: { now?: () => Date }
       off();
     };
   }, [repo, id]);
+
+  // The counts under the switch are read when the menu opens; when they can't be read the line is generic.
+  useEffect(() => {
+    if (!menuOpen) return;
+    let live = true;
+    webhooks.summary().then(
+      (summary) => live && setWebhookSummary(summary),
+      () => live && setWebhookSummary(null),
+    );
+    return () => {
+      live = false;
+    };
+  }, [menuOpen, webhooks]);
 
   const durationMs = rec?.durationMs ?? 0;
   seekTo.current = (fraction) => void player.seekTo((fraction * durationMs) / 1000);
@@ -149,7 +174,22 @@ export function RecordingScreen({ now = () => new Date() }: { now?: () => Date }
   const fraction = dragFraction ?? (durationMs > 0 ? Math.min(1, playedMs / durationMs) : 0);
   const shownMs = dragFraction === null ? playedMs : dragFraction * durationMs;
 
-  const closeMenu = () => setMenuOpen(false);
+  const closeMenu = () => {
+    setMenuOpen(false);
+    setWebhookError(null);
+  };
+
+  const speakersState = speakerView.state;
+  const speakersRecording = speakerView.view;
+  const playingSpeakerLine = speakersRecording
+    ? activeSegmentIndex(speakersRecording.segments, playedMs)
+    : -1;
+  const naming = speakersRecording?.speakers.rows.find((r) => r.id === namingId) ?? null;
+
+  const uploadAudioOnce = async () => {
+    await repo.update(rec.id, { uploadAudioOnce: true });
+    pipeline.kick();
+  };
 
   const saveRename = async () => {
     try {
@@ -225,6 +265,30 @@ export function RecordingScreen({ now = () => new Date() }: { now?: () => Date }
     setPickedTab('transcript');
   };
 
+  // Before the upload the choice is only stored (the upload carries it). After it, the server hears first.
+  const changeSendToWebhooks = async (send: boolean) => {
+    if (webhookBusy.current) return;
+    webhookBusy.current = true;
+    setWebhookError(null);
+    try {
+      if (rec.serverId) {
+        try {
+          await webhooks.setSendToWebhooks(rec.serverId, send);
+        } catch {
+          setWebhookError("Couldn't reach the server. Try again when you're online.");
+          return;
+        }
+      }
+      try {
+        await repo.update(rec.id, { sendToWebhooks: send });
+      } catch {
+        setWebhookError("Couldn't save the change on this phone. Try again.");
+      }
+    } finally {
+      webhookBusy.current = false;
+    }
+  };
+
   const menu: { label: string; onPress: () => void; hidden?: boolean }[] = [
     { label: 'Copy summary', onPress: () => void copySummary(), hidden: summaryText === null },
     { label: 'Share summary', onPress: shareSummary, hidden: summaryText === null },
@@ -237,7 +301,6 @@ export function RecordingScreen({ now = () => new Date() }: { now?: () => Date }
     },
     { label: 'Share transcript', onPress: share, hidden: segments.length === 0 },
     { label: 'Transcribe again', onPress: () => void transcribeAgain(), hidden: !hasAudio },
-    { label: 'Delete', onPress: confirmDelete },
   ];
 
   return (
@@ -278,7 +341,8 @@ export function RecordingScreen({ now = () => new Date() }: { now?: () => Date }
           accessibilityLabel="More"
           onPress={() => {
             setCopied(false);
-            setMenuOpen((open) => !open);
+            if (menuOpen) closeMenu();
+            else setMenuOpen(true);
           }}
           hitSlop={8}
         >
@@ -327,16 +391,18 @@ export function RecordingScreen({ now = () => new Date() }: { now?: () => Date }
                 onPress={item.onPress}
                 style={styles.menuItem}
               >
-                <Text
-                  style={{
-                    color: item.label === 'Delete' ? colors.danger : colors.ink,
-                    fontFamily: fonts.semibold,
-                  }}
-                >
-                  {item.label}
-                </Text>
+                <Text style={{ color: colors.ink, fontFamily: fonts.semibold }}>{item.label}</Text>
               </Pressable>
             ))}
+          <SendToWebhooksRow
+            value={rec.sendToWebhooks}
+            summary={webhookSummary}
+            error={webhookError}
+            onChange={(send) => void changeSendToWebhooks(send)}
+          />
+          <Pressable accessibilityRole="button" onPress={confirmDelete} style={styles.menuItem}>
+            <Text style={{ color: colors.danger, fontFamily: fonts.semibold }}>Delete</Text>
+          </Pressable>
         </View>
       )}
 
@@ -447,48 +513,116 @@ export function RecordingScreen({ now = () => new Date() }: { now?: () => Date }
           onSeek={playFrom}
         />
       ) : (
-        <FlatList
-          ref={list}
-          onScrollToIndexFailed={(info) =>
-            list.current?.scrollToOffset({
-              offset: info.averageItemLength * info.index,
-              animated: false,
-            })
-          }
-          data={segments}
-          keyExtractor={(s) => String(s.startMs)}
-          extraData={playing}
-          ItemSeparatorComponent={() => <View style={styles.gap} />}
-          ListEmptyComponent={
-            <Text style={{ color: colors.inkMuted, fontFamily: fonts.regular }}>
-              No transcript on the phone yet.
-            </Text>
-          }
-          renderItem={({ item, index }) => (
-            <Pressable
-              testID={`segment-${index}`}
-              accessibilityRole="button"
-              accessibilityState={{ selected: index === playing }}
-              onPress={() => void player.seekTo(item.startMs / 1000)}
-              style={[styles.segment, index === playing && { backgroundColor: colors.signalSoft }]}
-            >
-              <Text
-                style={[
-                  styles.time,
-                  index === playing
-                    ? { color: colors.signalText, fontWeight: '700' }
-                    : { color: colors.inkMuted },
-                ]}
-              >
-                {clockLabel(item.startMs)}
-              </Text>
-              <Text style={[styles.text, { color: colors.ink }]}>{item.text}</Text>
-            </Pressable>
+        <>
+          {speakersState === 'needs_audio' && (
+            <NoSpeakersNotice
+              hasLocalAudio={hasAudio}
+              uploading={rec.uploadAudioOnce === true && !rec.audioUploaded && !rec.error}
+              onUploadOnce={() => void uploadAudioOnce()}
+            />
           )}
+          {speakersState === 'needs_audio' &&
+            rec.error?.stage === 'upload' &&
+            !rec.audioUploaded && (
+              <Text
+                style={{ color: colors.danger, fontFamily: fonts.regular }}
+                testID="audio-upload-failed"
+              >
+                The audio didn't upload. You can try again.
+              </Text>
+            )}
+          {speakerView.failure && (
+            <Text
+              style={{ color: colors.danger, fontFamily: fonts.regular }}
+              testID="speakers-failure"
+            >
+              {speakerView.failure.kind === 'pending'
+                ? 'Speakers will show once an admin approves this phone.'
+                : "Speakers couldn't be loaded from your server."}
+            </Text>
+          )}
+          {(speakersState === 'queued' ||
+            speakersState === 'running' ||
+            speakersState === 'failed') && <IdentifyingLine state={speakersState} />}
+
+          {speakersState === 'done' && speakersRecording ? (
+            <SpeakersTranscript
+              view={speakersRecording}
+              playheadMs={playedMs}
+              playingIndex={playingSpeakerLine}
+              onSeek={(ms) => void player.seekTo(ms / 1000)}
+              onName={setNamingId}
+            />
+          ) : (
+            <FlatList
+              ref={list}
+              onScrollToIndexFailed={(info) =>
+                list.current?.scrollToOffset({
+                  offset: info.averageItemLength * info.index,
+                  animated: false,
+                })
+              }
+              data={segments}
+              keyExtractor={(s) => String(s.startMs)}
+              extraData={playing}
+              ItemSeparatorComponent={() => <View style={styles.gap} />}
+              ListEmptyComponent={
+                <Text style={{ color: colors.inkMuted, fontFamily: fonts.regular }}>
+                  No transcript on the phone yet.
+                </Text>
+              }
+              renderItem={({ item, index }) => (
+                <Pressable
+                  testID={`segment-${index}`}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: index === playing }}
+                  onPress={() => void player.seekTo(item.startMs / 1000)}
+                  style={[
+                    styles.segment,
+                    index === playing && { backgroundColor: colors.signalSoft },
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.time,
+                      index === playing
+                        ? { color: colors.signalText, fontWeight: '700' }
+                        : { color: colors.inkMuted },
+                    ]}
+                  >
+                    {clockLabel(item.startMs)}
+                  </Text>
+                  <Text style={[styles.text, { color: colors.ink }]}>{item.text}</Text>
+                </Pressable>
+              )}
+            />
+          )}
+        </>
+      )}
+      {speakersRecording && (
+        <NameSpeakerSheet
+          speaker={naming}
+          audio={{
+            localUri: rec.audioUri,
+            remoteUrl: speakersRecording.audioUrl,
+            headers: bearerHeader(session.get()?.secret),
+          }}
+          names={(prefix) => speakers.names(prefix)}
+          onSave={async (name) => {
+            if (!naming) return;
+            await speakerView.rename(naming.id, name);
+            setNamingId(null);
+          }}
+          onClose={() => setNamingId(null)}
         />
       )}
     </View>
   );
+}
+
+// The sign-in header to play the server's audio with.
+function bearerHeader(secret: string | undefined): Record<string, string> {
+  return secret ? { Authorization: `Bearer ${secret}` } : {};
 }
 
 const mono = Platform.select({ ios: 'Menlo', default: 'monospace' });

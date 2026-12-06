@@ -5,16 +5,19 @@ import { createDeviceDiscovery } from './deviceDiscovery';
 import { createDeviceSources } from './deviceSources';
 import { createModels } from './models';
 import { createNearbyDevices } from './nearbyDevices';
+import { createPendingNames } from './pendingNames';
 import { createPipeline } from './pipeline';
 import { createPower } from './power';
 import { createRepo } from './repo';
 import type { Services } from './Services';
 import { createSession } from './session';
 import { createSources } from './sources';
+import { createSpeakers } from './speakers';
 import { createTranscribeStage } from './transcribeStage';
 import { createTranscriber } from './transcriber';
 import { createUploadSettings } from './uploadSettings';
 import { createUploadStage } from './uploadStage';
+import { createWebhooks } from './webhooks';
 
 // The app's services, one factory file each.
 export function createServices(): Services {
@@ -31,6 +34,9 @@ export function createServices(): Services {
   return {
     repo: createRepo(),
     api,
+    speakers: createSpeakers(session),
+    pendingNames: createPendingNames(),
+    webhooks: createWebhooks(session),
     session,
     transcriber,
     decoder,

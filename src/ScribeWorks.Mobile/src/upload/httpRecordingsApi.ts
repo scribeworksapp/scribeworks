@@ -4,6 +4,8 @@ import {
   type CreateRecordingRequest,
   type Me,
   type RecordingsApi,
+  type ServerRecordingPage,
+  type SharedRecordingsPage,
 } from '../core/upload/RecordingsApi';
 import type { SummaryCard } from '../core/summary/types';
 
@@ -53,7 +55,8 @@ function offline(): ApiFailure {
   return new ApiFailure('offline', undefined, 'No connection to the server');
 }
 
-export function createHttpRecordingsApi(session: SessionStore, ports: HttpPorts): RecordingsApi {
+// The session's server and bearer token, and one request with the C6 failure mapping; shared by the HTTP clients.
+export function createRequester(session: SessionStore, ports: Pick<HttpPorts, 'fetch'>) {
   const current = () => {
     const s = session.get();
     if (!s) throw new ApiFailure('unauthorized', undefined, 'Signed out');
@@ -75,6 +78,12 @@ export function createHttpRecordingsApi(session: SessionStore, ports: HttpPorts)
     if (!response.ok) throw failureFor(response.status, body);
     return { status: response.status, body };
   }
+
+  return { current, send };
+}
+
+export function createHttpRecordingsApi(session: SessionStore, ports: HttpPorts): RecordingsApi {
+  const { current, send } = createRequester(session, ports);
 
   return {
     async createRecording(request: CreateRecordingRequest) {
@@ -117,6 +126,19 @@ export function createHttpRecordingsApi(session: SessionStore, ports: HttpPorts)
     async getSummary(serverId) {
       const { body } = await send(`/api/recordings/${encodeURIComponent(serverId)}/summary`);
       return JSON.parse(body) as SummaryCard;
+    },
+    async listShared() {
+      const { body } = await send('/api/recordings?owner=others');
+      return JSON.parse(body) as SharedRecordingsPage;
+    },
+    async getRecording(id) {
+      const { body } = await send(`/api/recordings/${encodeURIComponent(id)}`);
+      return JSON.parse(body) as ServerRecordingPage;
+    },
+    // The stream, never the download (D7): the player sends the bearer itself.
+    audioSource(id) {
+      const { base, auth } = current();
+      return { uri: `${base}/api/recordings/${encodeURIComponent(id)}/audio`, headers: auth };
     },
   };
 }

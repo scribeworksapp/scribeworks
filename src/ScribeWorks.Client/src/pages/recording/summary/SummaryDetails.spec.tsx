@@ -62,7 +62,13 @@ test('details: shows the state words while running and nothing for none', async 
 
 test('download menu: summary rows only when ready', async ({ mount, page }) => {
   const ready = await mount(
-    <DownloadMenu id="rec-1" hasAudio summary={load('summary-card-ready')} />,
+    <DownloadMenu
+      id="rec-1"
+      hasAudio
+      canDownloadAudio
+      withSpeakerNames={false}
+      summary={load('summary-card-ready')}
+    />,
   );
   await ready.getByRole('button', { name: /Download/ }).click();
   await expect(page.getByRole('menuitem', { name: 'Summary .md' })).toHaveAttribute(
@@ -73,7 +79,13 @@ test('download menu: summary rows only when ready', async ({ mount, page }) => {
   await expect(page.getByRole('menuitem', { name: 'Both .md' })).toBeVisible();
   await ready.unmount();
   const running = await mount(
-    <DownloadMenu id="rec-1" hasAudio summary={load('summary-card-running')} />,
+    <DownloadMenu
+      id="rec-1"
+      hasAudio
+      canDownloadAudio
+      withSpeakerNames={false}
+      summary={load('summary-card-running')}
+    />,
   );
   await running.getByRole('button', { name: /Download/ }).click();
   await expect(page.getByRole('menuitem', { name: 'Transcript .md' })).toBeVisible();

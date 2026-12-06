@@ -2,6 +2,7 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { fonts, useTheme } from '../../theme';
 import { screenTestIds } from '../screenTestIds';
 import { AccountSection } from './AccountSection';
+import { IntegrationsSection } from './IntegrationsSection';
 import { TranscriptionSection } from './TranscriptionSection';
 import { UploadSection } from './UploadSection';
 
@@ -10,7 +11,7 @@ function Header({ children }: { children: string }) {
   return <Text style={[styles.header, { color: colors.inkMuted }]}>{children}</Text>;
 }
 
-// P6: the settings page is its three sections, each under a small-caps header.
+// P6: the settings page is its sections, each under a small-caps header.
 export function SettingsScreen() {
   const { colors } = useTheme();
   return (
@@ -33,6 +34,10 @@ export function SettingsScreen() {
       <View style={styles.group}>
         <Header>UPLOAD</Header>
         <UploadSection />
+      </View>
+      <View style={styles.group}>
+        <Header>INTEGRATIONS</Header>
+        <IntegrationsSection />
       </View>
     </ScrollView>
   );

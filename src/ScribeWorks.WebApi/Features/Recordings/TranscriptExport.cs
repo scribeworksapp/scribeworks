@@ -5,12 +5,12 @@ using Agoda.IoC.Core;
 using Microsoft.EntityFrameworkCore;
 using ScribeWorks.WebApi.Data;
 using ScribeWorks.WebApi.Features.Recordings.Data;
+using ScribeWorks.WebApi.Features.Speakers.Data;
 using ScribeWorks.WebApi.Infrastructure;
-using ScribeWorks.WebApi.Infrastructure.Identity;
 
 namespace ScribeWorks.WebApi.Features.Recordings;
 
-// Renders the caller's transcript as txt, md, srt or vtt. A recording that is not the caller's or is deleted is a 404, an
+// Renders a transcript the caller may read (owner or viewer) as txt, md, srt or vtt. A recording the caller may not read, or a deleted one, is a 404, an
 // unknown format a 400.
 public interface ITranscriptExport
 {
@@ -18,7 +18,7 @@ public interface ITranscriptExport
 }
 
 [RegisterPerRequest(For = typeof(ITranscriptExport))]
-public partial class TranscriptExport(AppDbContext db, ICurrentUser currentUser) : ITranscriptExport
+public partial class TranscriptExport(AppDbContext db, IRecordingAccess access) : ITranscriptExport
 {
     public async Task<TranscriptFile> ExportAsync(Guid id, string? format)
     {
@@ -28,24 +28,35 @@ public partial class TranscriptExport(AppDbContext db, ICurrentUser currentUser)
             throw new BadRequestException("Format must be one of txt, md, srt, vtt.");
         }
 
-        var userId = currentUser.Id ?? throw new InvalidOperationException("A recording is always reached by a signed-in person.");
-        var recording = await db.Recordings.AsNoTracking().SingleOrDefaultAsync(r => r.Id == id && r.UserId == userId && r.DeletedAt == null)
-            ?? throw new NotFoundException("Recording not found.");
-        var segments = await db.RecordingSegments.AsNoTracking().Where(s => s.RecordingId == id).OrderBy(s => s.Index).ToListAsync();
+        var recording = (await access.ForReadAsync(id)).Recording;
+        var segments = await db.RecordingSegments.AsNoTracking().Where(s => s.RecordingId == id).OrderBy(s => s.StartMs).ThenBy(s => s.Index).ToListAsync();
+        var speakers = await db.Speakers.AsNoTracking().Where(s => s.RecordingId == id).ToDictionaryAsync(s => s.Id);
+        var lines = segments.Select(s => ToLine(s, speakers)).ToList();
 
         var (text, contentType) = chosen switch
         {
-            "txt" => (string.Join('\n', segments.Select(s => s.Text)), "text/plain"),
-            "md" => (Markdown(recording, segments), "text/markdown"),
-            "srt" => (string.Join("\n", segments.Select((s, i) => $"{i + 1}\n{Stamp(s.StartMs, ',')} --> {Stamp(s.EndMs, ',')}\n{s.Text}\n")), "application/x-subrip"),
-            _ => ("WEBVTT\n\n" + string.Join("\n", segments.Select(s => $"{Stamp(s.StartMs, '.')} --> {Stamp(s.EndMs, '.')}\n{s.Text}\n")), "text/vtt"),
+            "txt" => (Plain(lines), "text/plain"),
+            "md" => (Markdown(recording, lines), "text/markdown"),
+            "srt" => (string.Join("\n", lines.Select((l, i) => $"{i + 1}\n{Stamp(l.Segment.StartMs, ',')} --> {Stamp(l.Segment.EndMs, ',')}\n{(l.Label == null ? "" : l.Label + ": ")}{l.Segment.Text}\n")), "application/x-subrip"),
+            _ => ("WEBVTT\n\n" + string.Join("\n", lines.Select(l => $"{Stamp(l.Segment.StartMs, '.')} --> {Stamp(l.Segment.EndMs, '.')}\n{Voice(l)}\n")), "text/vtt"),
         };
         return new TranscriptFile(new UTF8Encoding(false).GetBytes(text + "\n"), $"{contentType}; charset=utf-8", $"{SafeName(recording.Title)}.{chosen}");
     }
 
-    private static string Markdown(Recording r, List<RecordingSegment> segments)
+    private static string Plain(List<Line> lines)
     {
-        var lines = new List<string>
+        if (lines.All(l => l.Label == null))
+        {
+            return string.Join('\n', lines.Select(l => l.Segment.Text));
+        }
+
+        // Each turn starts with its speaker's label; lines of the same speaker follow without one. Turns are separated by a blank line.
+        return string.Join("\n\n", Turns(lines).Select(turn => string.Join('\n', turn.Select((l, i) => i == 0 && l.Label != null ? $"{l.Label}: {l.Segment.Text}" : l.Segment.Text))));
+    }
+
+    private static string Markdown(Recording r, List<Line> lines)
+    {
+        var output = new List<string>
         {
             $"# {r.Title}",
             "",
@@ -55,9 +66,61 @@ public partial class TranscriptExport(AppDbContext db, ICurrentUser currentUser)
             $"- Words: {r.Words}",
             "",
         };
-        lines.AddRange(segments.Select(s => $"[{RecordingLabels.Time(s.StartMs)}] {s.Text}"));
-        return string.Join('\n', lines);
+        if (lines.All(l => l.Label == null))
+        {
+            output.AddRange(lines.Select(l => $"[{RecordingLabels.Time(l.Segment.StartMs)}] {l.Segment.Text}"));
+            return string.Join('\n', output);
+        }
+
+        var turns = Turns(lines);
+        for (var i = 0; i < turns.Count; i++)
+        {
+            if (i > 0)
+            {
+                output.Add("");
+            }
+
+            if (turns[i][0].Label is { } label)
+            {
+                output.Add($"**{label}**");
+                output.Add("");
+            }
+
+            output.AddRange(turns[i].Select(l => $"[{RecordingLabels.Time(l.Segment.StartMs)}] {l.Segment.Text}"));
+        }
+
+        return string.Join('\n', output);
     }
+
+    private static List<List<Line>> Turns(List<Line> lines)
+    {
+        var turns = new List<List<Line>>();
+        foreach (var line in lines)
+        {
+            if (turns.Count > 0 && turns[^1][0].SpeakerId == line.SpeakerId)
+            {
+                turns[^1].Add(line);
+            }
+            else
+            {
+                turns.Add([line]);
+            }
+        }
+
+        return turns;
+    }
+
+    // A WebVTT voice tag: <v Name>text</v>. The name and text are escaped for the characters VTT reserves.
+    private static string Voice(Line line)
+        => line.Label == null ? VttEscape(line.Segment.Text) : $"<v {VttEscape(line.Label)}>{VttEscape(line.Segment.Text)}</v>";
+
+    private static string VttEscape(string value) => value.Replace("&", "&amp;").Replace("<", "&lt;").Replace(">", "&gt;");
+
+    private static Line ToLine(RecordingSegment segment, Dictionary<Guid, Speaker> speakers)
+        => EffectiveSpeakers.Of(segment, speakers) is { } speakerId ? new Line(segment, speakerId, SpeakerLabel.Of(speakers[speakerId])) : new Line(segment, null, null);
+
+    // Turns follow the speaker, not the label: two people who share a name stay apart.
+    private sealed record Line(RecordingSegment Segment, Guid? SpeakerId, string? Label);
 
     // HH:MM:SS,mmm (srt) or HH:MM:SS.mmm (vtt).
     private static string Stamp(long ms, char separator)

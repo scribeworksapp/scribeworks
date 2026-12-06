@@ -47,4 +47,22 @@ public class ExceptionMappingTests : ApiTestFixture
         body["error"]!.GetValue<string>().ShouldBe("Not a thing.");
         body.ContainsKey("field").ShouldBeFalse();
     }
+
+    [Test]
+    public async Task Forbidden_ShouldMapTo403()
+    {
+        var response = await Client.GetAsync("/api/probes/forbidden");
+
+        response.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        (await response.Content.ReadFromJsonAsync<ErrorDto>())!.Error.ShouldBe("owner_only");
+    }
+
+    [Test]
+    public async Task Gone_ShouldMapTo410()
+    {
+        var response = await Client.GetAsync("/api/probes/gone");
+
+        response.StatusCode.ShouldBe(HttpStatusCode.Gone);
+        (await response.Content.ReadFromJsonAsync<ErrorDto>())!.Error.ShouldBe("invite_used");
+    }
 }
