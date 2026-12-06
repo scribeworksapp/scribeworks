@@ -105,7 +105,12 @@ describe('vocabularyApi', () => {
   });
 
   it('the phone golden has the keys of its type', async () => {
-    const golden = (await import('../../../contracts/vocabulary/phone.json')).default;
+    // Through import.meta.glob, like stubContract: a static import makes tsc resolve contracts/, which the image build
+    // does not copy.
+    const [load] = Object.values(
+      import.meta.glob<object>('../../../contracts/vocabulary/phone.json', { import: 'default' }),
+    );
+    const golden = await load();
     same(golden, phone);
   });
 
