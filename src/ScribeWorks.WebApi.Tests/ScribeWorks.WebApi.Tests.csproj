@@ -23,4 +23,8 @@
     <ProjectReference Include="..\ScribeWorks.WebApi\ScribeWorks.WebApi.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <None Include="Agents\Search\Sql\*.sql" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>

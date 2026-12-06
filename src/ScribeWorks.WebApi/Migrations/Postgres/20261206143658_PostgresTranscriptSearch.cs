@@ -105,7 +105,7 @@ namespace ScribeWorks.WebApi.Migrations.Postgres
                     + (2 * position_count);
                 $$;
 
-                CREATE OR REPLACE FUNCTION scribeworks_segment_search_vector(input text) RETURNS tsvector
+                CREATE OR REPLACE FUNCTION scribeworks_segment_search_vector_fast(input text) RETURNS tsvector
                 LANGUAGE sql IMMUTABLE PARALLEL SAFE
                 SET search_path FROM CURRENT
                 AS $$
@@ -115,50 +115,63 @@ namespace ScribeWorks.WebApi.Migrations.Postgres
                            t.term_ord
                     FROM scribeworks_search_token_rows(input) AS t
                 ),
-                distinct_positions AS (
-                    SELECT tok.term, tok.pos
-                    FROM tokens AS tok
-                    GROUP BY tok.term, tok.pos
-                ),
-                lexeme_first AS (
-                    SELECT tok.term, min(tok.term_ord) AS first_ord
+                lexeme_agg AS (
+                    SELECT tok.term,
+                           min(tok.term_ord) AS first_ord,
+                           (array_agg(DISTINCT tok.pos ORDER BY tok.pos))[1:256] AS positions
                     FROM tokens AS tok
                     GROUP BY tok.term
                 ),
-                positions_ranked AS (
-                    SELECT dp.term,
-                           lf.first_ord,
-                           dp.pos,
-                           row_number() OVER (PARTITION BY dp.term ORDER BY dp.pos) AS pos_rank
-                    FROM distinct_positions AS dp
-                    INNER JOIN lexeme_first AS lf ON lf.term = dp.term
+                lexeme_entries AS (
+                    SELECT agg.first_ord,
+                           quote_literal(agg.term) || ':' || array_to_string(agg.positions, ',') AS lex_text
+                    FROM lexeme_agg AS agg
+                    WHERE cardinality(agg.positions) > 0
+                )
+                SELECT coalesce(
+                    (
+                        SELECT string_agg(entry.lex_text, ' ' ORDER BY entry.first_ord)::tsvector
+                        FROM lexeme_entries AS entry
+                    ),
+                    ''::tsvector);
+                $$;
+
+                CREATE OR REPLACE FUNCTION scribeworks_segment_search_vector_budgeted(input text) RETURNS tsvector
+                LANGUAGE sql IMMUTABLE PARALLEL SAFE
+                SET search_path FROM CURRENT
+                AS $$
+                WITH tokens AS (
+                    SELECT t.term,
+                           LEAST(t.term_ord, 16383)::int AS pos,
+                           t.term_ord
+                    FROM scribeworks_search_token_rows(input) AS t
                 ),
-                lexeme_positions AS (
-                    SELECT ranked.term,
-                           ranked.first_ord,
-                           coalesce(array_agg(ranked.pos ORDER BY ranked.pos), ARRAY[]::int[]) AS positions
-                    FROM positions_ranked AS ranked
-                    WHERE ranked.pos_rank <= 256
-                    GROUP BY ranked.term, ranked.first_ord
+                lexeme_agg AS (
+                    SELECT tok.term,
+                           min(tok.term_ord) AS first_ord,
+                           (array_agg(DISTINCT tok.pos ORDER BY tok.pos))[1:256] AS positions
+                    FROM tokens AS tok
+                    GROUP BY tok.term
                 ),
                 lexeme_entries AS (
-                    SELECT lp.term,
-                           lp.first_ord,
-                           lp.positions,
-                           quote_literal(lp.term) || ':' || array_to_string(lp.positions, ',') AS lex_text,
-                           scribeworks_lexeme_datum_bytes(lp.term, cardinality(lp.positions)) AS lex_datum_bytes
-                    FROM lexeme_positions AS lp
-                    WHERE cardinality(lp.positions) > 0
+                    SELECT agg.first_ord,
+                           quote_literal(agg.term) || ':' || array_to_string(agg.positions, ',') AS lex_text,
+                           4
+                               + octet_length(agg.term)
+                               + ((2 - octet_length(agg.term) % 2) % 2)
+                               + 2
+                               + (2 * cardinality(agg.positions)) AS lex_datum_bytes
+                    FROM lexeme_agg AS agg
+                    WHERE cardinality(agg.positions) > 0
                 ),
                 lexeme_budget AS (
-                    SELECT entry.term,
-                           entry.first_ord,
+                    SELECT entry.first_ord,
                            entry.lex_text,
                            8 + sum(entry.lex_datum_bytes) OVER (ORDER BY entry.first_ord) AS datum_bound
                     FROM lexeme_entries AS entry
                 ),
                 admitted AS (
-                    SELECT budget.term, budget.first_ord, budget.lex_text
+                    SELECT budget.first_ord, budget.lex_text
                     FROM lexeme_budget AS budget
                     WHERE budget.datum_bound <= scribeworks_tsvector_datum_bound_max()
                 )
@@ -168,6 +181,19 @@ namespace ScribeWorks.WebApi.Migrations.Postgres
                         FROM admitted AS ad
                     ),
                     ''::tsvector);
+                $$;
+
+                CREATE OR REPLACE FUNCTION scribeworks_segment_search_vector(input text) RETURNS tsvector
+                LANGUAGE plpgsql IMMUTABLE PARALLEL SAFE
+                SET search_path FROM CURRENT
+                AS $$
+                BEGIN
+                    IF octet_length(input) <= 307200 THEN
+                        RETURN scribeworks_segment_search_vector_fast(input);
+                    END IF;
+
+                    RETURN scribeworks_segment_search_vector_budgeted(input);
+                END;
                 $$;
 
                 CREATE OR REPLACE FUNCTION scribeworks_ascii_downcase(input text) RETURNS text
@@ -254,6 +280,8 @@ namespace ScribeWorks.WebApi.Migrations.Postgres
                 DROP FUNCTION IF EXISTS scribeworks_recording_segments_fts_insert();
                 DROP TABLE IF EXISTS "RecordingSegmentsFts";
                 DROP FUNCTION IF EXISTS scribeworks_segment_search_vector(text);
+                DROP FUNCTION IF EXISTS scribeworks_segment_search_vector_budgeted(text);
+                DROP FUNCTION IF EXISTS scribeworks_segment_search_vector_fast(text);
                 DROP FUNCTION IF EXISTS scribeworks_lexeme_datum_bytes(text, int);
                 DROP FUNCTION IF EXISTS scribeworks_tsvector_datum_bound_max();
                 DROP FUNCTION IF EXISTS scribeworks_search_tsquery(text);
