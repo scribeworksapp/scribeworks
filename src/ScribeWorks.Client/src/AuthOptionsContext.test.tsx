@@ -1,7 +1,7 @@
 import { act, StrictMode, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { useAuthOptions } from './AuthOptionsContext';
+import { useAuthOptions, useAuthOptionsStatus } from './AuthOptionsContext';
 import { MeProvider, useMe } from './SignInGate';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -76,5 +76,27 @@ describe('AuthOptionsContext', () => {
       await act(async () => root?.unmount());
       vi.unstubAllGlobals();
     }
+  });
+
+  it('reports failed, not loading, when the options call fails', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (path: string) =>
+        path === '/api/me'
+          ? new Response(JSON.stringify(SIGNED_OUT))
+          : Promise.reject(new Error('x')),
+      ),
+    );
+    function Status() {
+      return <span data-testid="status">{useAuthOptionsStatus()}</span>;
+    }
+
+    const host = await render(
+      <MeProvider>
+        <Status />
+      </MeProvider>,
+    );
+
+    expect(host.textContent).toBe('failed');
   });
 });

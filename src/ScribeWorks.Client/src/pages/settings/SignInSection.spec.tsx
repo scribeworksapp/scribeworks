@@ -140,3 +140,23 @@ test('google mode shows client id and sign-up setting', async ({ mount, page }) 
   await expect(component.getByRole('heading', { name: 'Check headers' })).toHaveCount(0);
   expect(state.checkCalls).toBe(0);
 });
+
+for (const scheme of ['light', 'dark'] as const) {
+  test(`sign-in section: token mode with a failing check (${scheme})`, async ({ mount, page }) => {
+    await page.setViewportSize({ width: 1100, height: 900 });
+    await page.emulateMedia({ colorScheme: scheme });
+    await serve(page, { checks: [failing] });
+    const component = await mount(<SignInSectionStory />);
+    await expect(component.getByTestId('signin-problem')).toBeVisible();
+    await expect(component).toHaveScreenshot(`sign-in-section-failing-${scheme}.png`);
+  });
+
+  test(`sign-in section: token mode, all checks pass (${scheme})`, async ({ mount, page }) => {
+    await page.setViewportSize({ width: 1100, height: 900 });
+    await page.emulateMedia({ colorScheme: scheme });
+    await serve(page);
+    const component = await mount(<SignInSectionStory />);
+    await expect(component.getByTestId('signin-check-row')).toHaveCount(2);
+    await expect(component).toHaveScreenshot(`sign-in-section-passing-${scheme}.png`);
+  });
+}
