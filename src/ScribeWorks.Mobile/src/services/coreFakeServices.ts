@@ -19,6 +19,7 @@ import {
 } from '../core/transcribe/fakeTranscribe';
 import { createFakeVocabularyStore } from '../core/vocabulary/fakeVocabularyStore';
 import { createFakeRecordingsApi, createFakeUploadSettings } from '../core/upload/fakeUpload';
+import { createFakeAgentsApi } from '../agents/fakeAgentsApi';
 import { createFakeWebhooksApi } from '../core/webhooks/fakeWebhooksApi';
 import type { Services } from './Services';
 
@@ -31,6 +32,7 @@ export function createCoreFakeServices(): Services {
     speakers: createFakeSpeakersApi(),
     pendingNames: createFakePendingNames(),
     webhooks: createFakeWebhooksApi(),
+    agents: createFakeAgentsApi(),
     session: createFakeSessionStore(),
     transcriber: createFakeTranscriber(),
     decoder: createFakeAudioDecoder(),

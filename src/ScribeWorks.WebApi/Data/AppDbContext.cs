@@ -2,6 +2,10 @@ using Microsoft.EntityFrameworkCore;
 using ScribeWorks.WebApi.Features.Accounts;
 using ScribeWorks.WebApi.Features.Accounts.Invites.Data;
 using ScribeWorks.WebApi.Features.Cleanup.Data;
+using ScribeWorks.WebApi.Features.Agents.Activity;
+using ScribeWorks.WebApi.Features.Agents.Connections;
+using ScribeWorks.WebApi.Features.Agents.OAuth.Data;
+using ScribeWorks.WebApi.Features.Agents.Settings;
 using ScribeWorks.WebApi.Features.DeviceSessions.Data;
 using ScribeWorks.WebApi.Features.Recordings.Data;
 using ScribeWorks.WebApi.Features.Recordings.Sharing.Data;
@@ -58,6 +62,20 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<WebhookAttempt> WebhookAttempts => Set<WebhookAttempt>();
 
     public DbSet<WebhookNotice> WebhookNotices => Set<WebhookNotice>();
+
+    public DbSet<OAuthClientRow> OAuthClients => Set<OAuthClientRow>();
+
+    public DbSet<OAuthRequestRow> OAuthRequests => Set<OAuthRequestRow>();
+
+    public DbSet<OAuthCodeRow> OAuthCodes => Set<OAuthCodeRow>();
+
+    public DbSet<AgentConnection> AgentConnections => Set<AgentConnection>();
+
+    public DbSet<AgentTokenRow> AgentTokens => Set<AgentTokenRow>();
+
+    public DbSet<AgentActivity> AgentActivity => Set<AgentActivity>();
+
+    public DbSet<ServerSettings> ServerSettings => Set<ServerSettings>();
 
     // SQLite can't compare or order its default DateTimeOffset text, so every instant is stored as UTC ticks (INTEGER),
     // which it can: expiry filters and sorts then run in SQL.

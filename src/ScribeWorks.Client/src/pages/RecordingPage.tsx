@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { ChevronIcon, SearchIcon } from '../components/icons';
 import { ApiError } from '../api/client';
 import { recordingApi } from '../api/recording';
@@ -23,6 +23,8 @@ import { ModeMenu } from './recording/cleanup/ModeMenu';
 import { SelectionToolbar } from './recording/cleanup/SelectionToolbar';
 import { useCleanupView } from './recording/cleanup/useCleanupView';
 import { ViewSwitch } from './recording/cleanup/ViewSwitch';
+import { formatClock } from './recording/formatClock';
+import { linkedMoment } from './recording/linkedMoment';
 import { Player } from './recording/Player';
 import { RecordingSourceIcon } from './recordings/RecordingSourceIcon';
 import { RenameTitle } from './recording/RenameTitle';
@@ -148,7 +150,26 @@ function RecordingBody({
   const isAdmin = me?.isAdmin === true;
   const transcriptBody = useRef<HTMLDivElement>(null);
   const { view, setView } = useCleanupView(recording.cleanup);
-  const [playing, setPlaying] = useState(-1);
+  // An agent's link (?t=<seconds>) opens the page at that moment, paused, with its line highlighted (W10).
+  const [searchParams] = useSearchParams();
+  const linkedSecond = linkedMoment(searchParams.get('t'), recording.durationMs);
+  const [playing, setPlaying] = useState(() =>
+    linkedSecond === null ? -1 : currentSegment(recording.segments, linkedSecond * 1000),
+  );
+  const [linkNote, setLinkNote] = useState(linkedSecond !== null);
+  // A new ?t= on the mounted page is a new link: its note and line show again, and it is applied to the player again.
+  const [shownLink, setShownLink] = useState(linkedSecond);
+  if (shownLink !== linkedSecond) {
+    setShownLink(linkedSecond);
+    setLinkNote(linkedSecond !== null);
+    if (linkedSecond !== null) {
+      setPlaying(currentSegment(recording.segments, linkedSecond * 1000));
+    }
+  }
+  // The link is applied to the player once its metadata is in; the seek that does it doesn't count as the person's.
+  // It holds the second last applied, so a changed link applies again.
+  const linkApplied = useRef<number | null>(null);
+  const ownSeek = useRef(false);
   const [query, setQuery] = useState('');
   const [activeMatch, setActiveMatch] = useState(0);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
@@ -181,6 +202,32 @@ function RecordingBody({
     return () => element.removeEventListener('error', onProbe);
   }, [onProbe, recording.audioUrl, lost]);
 
+  useEffect(() => {
+    const element = audio.current;
+    if (!element || linkedSecond === null) return;
+    function apply() {
+      if (!element || linkApplied.current === linkedSecond) return;
+      linkApplied.current = linkedSecond;
+      ownSeek.current = element.currentTime !== linkedSecond;
+      element.currentTime = linkedSecond!;
+    }
+    // Playing, or seeking anywhere else, ends the note.
+    const dismiss = () => setLinkNote(false);
+    const onSeeking = () => {
+      if (ownSeek.current) ownSeek.current = false;
+      else dismiss();
+    };
+    if (element.readyState >= 1) apply();
+    element.addEventListener('loadedmetadata', apply);
+    element.addEventListener('play', dismiss);
+    element.addEventListener('seeking', onSeeking);
+    return () => {
+      element.removeEventListener('loadedmetadata', apply);
+      element.removeEventListener('play', dismiss);
+      element.removeEventListener('seeking', onSeeking);
+    };
+  }, [linkedSecond, recording.audioUrl, lost]);
+
   const matches = useMemo(
     () =>
       findInViews(
@@ -197,6 +244,7 @@ function RecordingBody({
     if (!element) return;
     element.currentTime = startMs / 1000;
     setPlaying(currentSegment(recording.segments, startMs));
+    setLinkNote(false);
     // A play() the browser refuses (autoplay policy) leaves the seek in place.
     element.play().catch(() => undefined);
   }
@@ -344,7 +392,9 @@ function RecordingBody({
                         />
                         <CleanupPill cleanup={recording.cleanup} />
                         <span className="text-meta text-ink-muted">
-                          Click a line to play from there
+                          {linkNote && linkedSecond !== null && recording.audioUrl !== null
+                            ? `Opened at ${formatClock(linkedSecond)} from a link. Press play to listen from here.`
+                            : 'Click a line to play from there'}
                         </span>
                       </div>
                       <div className="flex items-center gap-2">
@@ -417,6 +467,11 @@ function RecordingBody({
                           playing={playing}
                           matches={matches}
                           activeMatch={activeMatch}
+                          linkedLine={
+                            linkedSecond === null
+                              ? undefined
+                              : currentSegment(recording.segments, linkedSecond * 1000)
+                          }
                           onSeek={seek}
                         />
                       )}

@@ -1,0 +1,10 @@
+{
+  "state": "agentsOff",
+  "clientName": "Claude",
+  "clientSite": "claude.ai",
+  "returnsTo": "claude.ai",
+  "renameRequested": true,
+  "signInUrl": null,
+  "signedInAs": null,
+  "deniedUrl": "https://claude.ai/callback?error=access_denied&state=xyz"
+}

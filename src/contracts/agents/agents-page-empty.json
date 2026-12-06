@@ -1,0 +1,7 @@
+{
+  "mcpUrl": "https://scribe.example.com/mcp",
+  "enabled": true,
+  "canSwitch": false,
+  "summaryLabel": null,
+  "agents": []
+}

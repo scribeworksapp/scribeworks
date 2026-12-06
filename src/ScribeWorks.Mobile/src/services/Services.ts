@@ -14,6 +14,7 @@ import type { Transcriber } from '../core/transcribe/Transcriber';
 import type { RecordingsApi } from '../core/upload/RecordingsApi';
 import type { UploadSettings } from '../core/upload/UploadSettings';
 import type { VocabularyStore } from '../core/vocabulary/VocabularyStore';
+import type { AgentsApi } from '../agents/agentsApi';
 import type { WebhooksApi } from '../core/webhooks/WebhooksApi';
 
 // Everything a screen or the pipeline reaches through useServices().
@@ -23,6 +24,7 @@ export interface Services {
   speakers: SpeakersApi;
   pendingNames: PendingNames;
   webhooks: WebhooksApi;
+  agents: AgentsApi;
   session: SessionStore;
   transcriber: Transcriber;
   decoder: AudioDecoder;

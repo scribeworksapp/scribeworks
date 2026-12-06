@@ -21,4 +21,5 @@ export const settingsSectionTestIds = {
   upload: 'section-settings-upload',
   cleanup: 'section-settings-cleanup',
   integrations: 'section-settings-integrations',
+  agents: 'section-settings-agents',
 } as const;

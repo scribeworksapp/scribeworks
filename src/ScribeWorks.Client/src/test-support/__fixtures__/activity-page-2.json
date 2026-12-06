@@ -1,0 +1,19 @@
+{
+  "agents": [
+    { "id": "7c1e9a52-3b84-4d6f-a0e1-52f8c4b97d13", "name": "Claude" },
+    { "id": "e4a86b10-9d27-4c35-8f1a-0b6d3e72c948", "name": "Cursor" }
+  ],
+  "rows": [
+    {
+      "id": "f1a2b3c4-5d6e-4f70-8a91-b2c3d4e5f607",
+      "whenLabel": "Yesterday 09:30",
+      "agentName": "Claude",
+      "tool": "list_recordings",
+      "onLabel": "last 7 days · 9 found",
+      "result": "ok",
+      "resultLabel": "OK",
+      "recordingUrl": null
+    }
+  ],
+  "nextCursor": null
+}

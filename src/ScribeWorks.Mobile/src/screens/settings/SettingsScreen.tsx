@@ -3,6 +3,7 @@ import { fonts, useTheme } from '../../theme';
 import { screenTestIds } from '../screenTestIds';
 import { AccountSection } from './AccountSection';
 import { CleanupSection } from './CleanupSection';
+import { AgentsSection } from './AgentsSection';
 import { IntegrationsSection } from './IntegrationsSection';
 import { TranscriptionSection } from './TranscriptionSection';
 import { UploadSection } from './UploadSection';
@@ -28,6 +29,7 @@ export function SettingsScreen() {
         <Header>SERVER</Header>
         <AccountSection />
       </View>
+      <AgentsSection />
       <View style={styles.group}>
         <Header>TRANSCRIPTION</Header>
         <TranscriptionSection />

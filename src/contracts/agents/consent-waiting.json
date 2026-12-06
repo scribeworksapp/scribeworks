@@ -1,0 +1,10 @@
+{
+  "state": "waiting",
+  "clientName": "Claude",
+  "clientSite": "claude.ai",
+  "returnsTo": "claude.ai",
+  "renameRequested": true,
+  "signInUrl": null,
+  "signedInAs": { "name": "Mira Okafor", "email": "mira@example.com", "photoUrl": null },
+  "deniedUrl": "https://claude.ai/callback?error=access_denied&state=xyz"
+}

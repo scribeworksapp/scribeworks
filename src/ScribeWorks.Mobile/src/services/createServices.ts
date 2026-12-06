@@ -18,6 +18,7 @@ import { createTranscriber } from './transcriber';
 import { createUploadSettings } from './uploadSettings';
 import { createUploadStage } from './uploadStage';
 import { createVocabularyStore, createVocabularySync } from './vocabulary';
+import { createAgents } from './agents';
 import { createWebhooks } from './webhooks';
 
 // The app's services, one factory file each.
@@ -39,6 +40,7 @@ export function createServices(): Services {
     speakers: createSpeakers(session),
     pendingNames: createPendingNames(),
     webhooks: createWebhooks(session),
+    agents: createAgents(session),
     session,
     transcriber,
     decoder,

@@ -12,3 +12,6 @@ The goldens in `summaries/` are SCR-3's (summary card, summarise and edit reques
 `cleanup/` holds SCR-4's clean-up shapes (C-CL1 to C-CL5): the `CleanupView` in each state, the Changes view, the C-CL4 request and the error replies, with `cleanup/README.md` mapping every field to its source. `cleanup/cleanup-page.json` is the shape every `recording-page*.json` embeds as `cleanup`.
 
 `vocabulary/` holds SCR-4's vocabulary shapes (C-V1 to C-V7), and `cleanup-settings/` its per-person clean-up settings (C-S1). Both are owned by the vocabulary and settings contracts task.
+`agents/` holds the shapes SCR-7 adds (agent access over MCP): Settings › Agents pages and activity (`agents-page*.json`, `activity-page.json`, `admin-agents-request.json`), the consent screen in each state (`consent-*.json`) and its decision, and the error bodies.
+
+`mcp/` holds the MCP tools' shapes (SCR-7): `tools-list.json` (every tool's name, description and input schema, compared whole), one result golden per tool, the empty list with its hint, the clean transcript with its note, and the refusals (`error-*.json`; the two tool errors are `isError` results, `error-agents-off.json` is the HTTP 403 body).

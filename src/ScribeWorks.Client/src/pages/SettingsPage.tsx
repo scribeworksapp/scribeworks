@@ -2,6 +2,7 @@ import { useEffect, useState, type ComponentType } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { listPeople } from '../api/people';
 import { useMe } from '../SignInGate';
+import { AgentsSection } from './settings/agents/AgentsSection';
 import { PeopleSection } from './settings/PeopleSection';
 import { CleanupSection } from './settings/cleanup/CleanupSection';
 import { PhonesSection } from './settings/PhonesSection';
@@ -21,6 +22,7 @@ const you: SectionEntry[] = [
   { id: 'clean-up', label: 'Clean-up', Section: CleanupSection },
   { id: 'summaries', label: 'Summaries', Section: SummariesSection },
   { id: 'summary-templates', label: 'Summary templates', Section: TemplatesSection },
+  { id: 'agents', label: 'Agents', Section: AgentsSection },
   { id: 'webhooks', label: 'Webhooks', Section: WebhooksSection },
 ];
 const server: SectionEntry[] = [
