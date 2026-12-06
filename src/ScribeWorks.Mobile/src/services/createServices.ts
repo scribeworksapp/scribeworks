@@ -1,5 +1,6 @@
 import { createLiveConnection } from '@scribeworks/core';
 import { createApi } from './api';
+import { createFakeVocabularyStore } from '../core/vocabulary/fakeVocabularyStore';
 import { createDecoder } from './decoder';
 import { createDeviceDiscovery } from './deviceDiscovery';
 import { createDeviceSources } from './deviceSources';
@@ -50,6 +51,10 @@ export function createServices(): Services {
     pipeline,
     transcribeStage,
     uploadStage,
+    // TODO: the sqlite-backed vocabulary store replaces this in-memory fake.
+    vocabularyStore: createFakeVocabularyStore(),
+    // TODO: the real sync (fetch the phone view, save it when its stamp changed) replaces this no-op.
+    syncVocabulary: async () => undefined,
     live: createLiveConnection,
   };
 }

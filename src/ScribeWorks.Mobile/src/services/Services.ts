@@ -13,6 +13,7 @@ import type { PowerPolicy } from '../core/transcribe/PowerPolicy';
 import type { Transcriber } from '../core/transcribe/Transcriber';
 import type { RecordingsApi } from '../core/upload/RecordingsApi';
 import type { UploadSettings } from '../core/upload/UploadSettings';
+import type { VocabularyStore } from '../core/vocabulary/VocabularyStore';
 import type { WebhooksApi } from '../core/webhooks/WebhooksApi';
 
 // Everything a screen or the pipeline reaches through useServices().
@@ -35,6 +36,10 @@ export interface Services {
   pipeline: Pipeline;
   transcribeStage: Stage;
   uploadStage: Stage;
+  // The last synced vocabulary (C-V7), kept on the phone.
+  vocabularyStore: VocabularyStore;
+  // Fetches the merged vocabulary and saves it to vocabularyStore when its stamp changed. Resolves when done.
+  syncVocabulary: () => Promise<void>;
   // Opens a connection to the server's live hub (contract L4); specs pass createFakeLiveConnection.
   live: (options: LiveConnectionOptions) => LiveConnection;
 }

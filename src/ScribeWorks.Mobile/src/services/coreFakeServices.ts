@@ -17,6 +17,7 @@ import {
   createFakePowerPolicy,
   createFakeTranscriber,
 } from '../core/transcribe/fakeTranscribe';
+import { createFakeVocabularyStore } from '../core/vocabulary/fakeVocabularyStore';
 import { createFakeRecordingsApi, createFakeUploadSettings } from '../core/upload/fakeUpload';
 import { createFakeWebhooksApi } from '../core/webhooks/fakeWebhooksApi';
 import type { Services } from './Services';
@@ -43,6 +44,8 @@ export function createCoreFakeServices(): Services {
     pipeline: createFakePipeline(),
     transcribeStage: createFakeTranscribeStage(),
     uploadStage: createFakeUploadStage(),
+    vocabularyStore: createFakeVocabularyStore(),
+    syncVocabulary: async () => undefined,
     live: () => createFakeLiveConnection(),
   };
 }
