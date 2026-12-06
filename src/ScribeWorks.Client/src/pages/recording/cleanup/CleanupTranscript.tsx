@@ -1,5 +1,6 @@
 import type { CleanupView, CleanupViewName } from '../../../api/cleanupTypes';
 import type { Match } from '../findMatches';
+import { CleanParagraphs } from './CleanParagraphs';
 import { cleanupTestIds } from './testIds';
 
 export type CleanupTranscriptProps = {
@@ -11,8 +12,23 @@ export type CleanupTranscriptProps = {
   onSeek: (startMs: number) => void;
 };
 
-// TODO: the clean transcript: paragraphs, vocabulary fixes marked, kept-raw lines, find highlights and click to play.
-export function CleanupTranscript(props: CleanupTranscriptProps) {
-  void props;
-  return <div data-testid={cleanupTestIds.transcript} hidden />;
+// The clean transcript: paragraphs of sentences, vocabulary fixes marked, kept-raw sentences shown as heard.
+export function CleanupTranscript({
+  cleanup,
+  playing,
+  matches,
+  activeMatch,
+  onSeek,
+}: CleanupTranscriptProps) {
+  return (
+    <div data-testid={cleanupTestIds.transcript}>
+      <CleanParagraphs
+        segments={cleanup.segments ?? []}
+        playing={playing}
+        matches={matches}
+        activeMatch={activeMatch}
+        onSeek={onSeek}
+      />
+    </div>
+  );
 }
