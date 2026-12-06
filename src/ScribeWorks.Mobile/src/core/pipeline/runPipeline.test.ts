@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { createMemoryRepo } from '../recordings/memoryRepo';
 import type { NewRecording } from '../recordings/RecordingsRepo';
 import type { PipelineStage } from '../recordings/types';
@@ -155,6 +155,9 @@ describe('pipeline', () => {
   describe('stop', () => {
     // A transcribe that holds until aborted, then throws as the real one does.
     let settledAfterAbort = false;
+    beforeEach(() => {
+      settledAfterAbort = false;
+    });
     function holdingStage(onStart: () => void): Stage {
       return {
         ...createFakeTranscribeStage(),
@@ -190,9 +193,6 @@ describe('pipeline', () => {
       // The thrown "stopped" error must not send the row to failed.
       expect((await repo.get(recording.id))?.stage).toBe('queued');
       expect((await repo.get(recording.id))?.error).toBeUndefined();
-      let idled = false;
-      await pipeline.idle().then(() => (idled = true));
-      expect(idled).toBe(true);
     });
 
     it('runPipeline_KickAfterStopRunsAgain', async () => {
@@ -216,6 +216,37 @@ describe('pipeline', () => {
       await pipeline.idle();
 
       expect((await repo.get(recording.id))?.stage).toBe('transcribed');
+    });
+
+    it('runPipeline_KickDuringStopIsHeldUntilNextKick', async () => {
+      const s = started();
+      let runs = 0;
+      const stage: Stage = {
+        ...holdingStage(s.resolve),
+        run: (rec, ctx) => {
+          runs++;
+          return holdingStage(s.resolve).run(rec, ctx);
+        },
+      };
+      const { repo, pipeline } = setup([stage]);
+      await repo.add(row('a'));
+      pipeline.kick();
+      await s.promise;
+
+      const stopped = pipeline.stop();
+      pipeline.kick();
+      await stopped;
+      await new Promise((resolve) => setImmediate(resolve));
+
+      // The kick did not start a drain inside the stop or after it.
+      expect(runs).toBe(1);
+      await pipeline.idle();
+      expect(runs).toBe(1);
+      // The next kick runs again.
+      pipeline.kick();
+      await new Promise((resolve) => setImmediate(resolve));
+      expect(runs).toBe(2);
+      await pipeline.stop();
     });
 
     it('runPipeline_StopWhenIdleResolves', async () => {

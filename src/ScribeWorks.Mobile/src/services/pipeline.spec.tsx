@@ -89,4 +89,31 @@ describe('HostedPipeline', () => {
     expect(runs).toEqual(['a', 'a']);
     await pipeline.stop();
   });
+
+  it('pipeline_KickDuringStopDoesNotRunAgain', async () => {
+    let started: () => void = () => undefined;
+    const running = new Promise<void>((resolve) => (started = resolve));
+    let runs = 0;
+    const stage: Stage = {
+      name: 'hold',
+      accepts: (rec) => rec.stage === 'queued',
+      run: (_rec, { signal }) =>
+        new Promise<void>((_resolve, reject) => {
+          runs++;
+          started();
+          signal.addEventListener('abort', () => reject(new Error('stopped')));
+        }),
+    };
+    const { repo, pipeline } = setup([stage]);
+    await repo.add(newRow);
+    pipeline.kick();
+    await running;
+
+    const stopped = pipeline.stop();
+    pipeline.kick();
+    await expect(stopped).resolves.toBeUndefined();
+    await new Promise((resolve) => setImmediate(resolve));
+
+    expect(runs).toBe(1);
+  });
 });
