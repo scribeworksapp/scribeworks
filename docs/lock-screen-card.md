@@ -88,11 +88,11 @@ Run the Android part on the S25 Ultra and the iOS part on a TestFlight build on 
 6. Tap Stop on the locked card. Expected: the recording's Live Activity ends. What shows next depends on the iOS version and is checked in `docs/locked-sync.md`.
 7. Unlock and open ScribeWorks. Expected: the recording is in the list once, with the real length (not 0:00).
 8. Record again and tap Stop in the app. Expected: the same result as step 7.
-10. Turn Live Activities off for ScribeWorks in Settings, then open the Record screen. Expected: a banner with Turn on. Start recording anyway. Expected: recording works. Turn Live Activities back on.
-11. Start a recording and force-quit the app from the app switcher. Question for the tester: does the recording carry on, and does the card stay? Then tap Stop on the card and reopen ScribeWorks. Expected: the recording is in the list exactly once, with its real length.
-12. Start a recording and call the phone from another phone, or ask Siri something. Expected: the recording pauses and the card shows "Paused" (D14). When the call ends it does not resume by itself. Resume from the card and check the time continues.
-13. Optional, long: record for 8 hours with the phone plugged in. Expected: the card disappears at 8 hours and the recording carries on. Stop it in the app and check it saved (D9).
-14. On an iPhone with iOS 16.x, if you have one, record in the app. Expected: no card, and recording and saving work.
+9. Turn Live Activities off for ScribeWorks in Settings, then open the Record screen. Expected: a banner with Turn on. Start recording anyway. Expected: recording works. Turn Live Activities back on.
+10. Start a recording and force-quit the app from the app switcher. Question for the tester: does the recording carry on, and does the card stay? Then tap Stop on the card and reopen ScribeWorks. Expected: the recording is in the list exactly once, with its real length.
+11. Start a recording and call the phone from another phone, or ask Siri something. Expected: the recording pauses and the card shows "Paused" (D14). When the call ends it does not resume by itself. Resume from the card and check the time continues.
+12. Optional, long: record for 8 hours with the phone plugged in. Expected: the card disappears at 8 hours and the recording carries on. Stop it in the app and check it saved (D9).
+13. On an iPhone with iOS 16.x, if you have one, record in the app. Expected: no card, and recording and saving work.
 
 ## When something fails
 
