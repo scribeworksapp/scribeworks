@@ -32,6 +32,8 @@ const glyphs = {
   webhook: 'webhook',
   agent: 'robot-outline',
   external: 'open-in-new',
+  bookmark: 'bookmark-outline',
+  bell: 'bell-outline',
 } as const satisfies Record<string, ComponentProps<typeof MaterialCommunityIcons>['name']>;
 
 export type IconName = keyof typeof glyphs;

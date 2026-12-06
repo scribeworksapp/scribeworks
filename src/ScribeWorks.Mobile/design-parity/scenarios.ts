@@ -12,6 +12,8 @@ import {
   createFakeDeviceDiscovery,
   createFakeDeviceSources,
 } from '../src/core/sources/fakeDeviceSources';
+import { createFakeCardPermission } from '../src/core/recorder/fakeCardPermission';
+import { createFakeMicSource, type FakeMicSource } from '../src/core/recorder/fakeMicSource';
 import { createMemoryRepo } from '../src/core/recordings/memoryRepo';
 import type { NewRecording } from '../src/core/recordings/RecordingsRepo';
 import type { PipelineStage } from '../src/core/recordings/types';
@@ -40,7 +42,7 @@ import { SettingsScreen } from '../src/screens/settings/SettingsScreen';
 import { SharedScreen } from '../src/screens/shared/SharedScreen';
 import { SignInScreen } from '../src/screens/signIn/SignInScreen';
 import { SourcesScreen } from '../src/screens/sources/SourcesScreen';
-import { harness, touch } from './harnessState';
+import { harness } from './harnessState';
 import type { screenNames } from './screenNames';
 
 export interface Scenario {
@@ -259,27 +261,41 @@ async function seedSignedIn(): Promise<Partial<Services>> {
   return { session };
 }
 
-// The record screen counts from its own clock; the scenario moves this one to the mock-up's 12:47.
-let recordClock = 0;
-const recordNow = () => recordClock;
+// The record screen follows the recorder's status (C3): the scenario plays a recording on the fake mic. The meter
+// takes a bar for each status the screen sees, so the screen shows the same bars every run.
+let recordMic: FakeMicSource;
 
-async function driveMeter(): Promise<void> {
-  recordClock = 0;
+function seedRecord(cardsEnabled: boolean) {
+  return async (): Promise<Partial<Services>> => {
+    recordMic = createFakeMicSource();
+    return { mic: recordMic, cardPermission: createFakeCardPermission(cardsEnabled) };
+  };
+}
+
+async function driveMeter(endMs: number): Promise<void> {
   const frame = () => new Promise((resolve) => setTimeout(resolve, 30));
-  const press = document.querySelector<HTMLElement>('[aria-label="Record"]');
-  press?.click();
   await frame();
-  harness.recorder.isRecording = true;
-  for (let i = 0; i < 25; i++) {
-    harness.recorder.durationMillis = 767000 - (25 - i) * 100;
-    harness.recorder.metering = -60 + 45 * Math.abs(Math.sin(i / 3)) * (0.6 + 0.4 * Math.cos(i));
-    touch();
+  document.querySelector<HTMLElement>('[aria-label="Record"]')?.click();
+  await frame();
+  const steps = 13;
+  for (let i = 0; i < steps; i++) {
+    recordMic.setStatus({
+      phase: 'recording',
+      id: 'harness',
+      elapsedMs: endMs - (steps - i) * 100,
+      meteringDb: -60 + 45 * Math.abs(Math.sin(i / 3)) * (0.6 + 0.4 * Math.cos(i)),
+      bookmarkCount: 0,
+    });
     await frame();
   }
-  harness.recorder.durationMillis = 767000;
-  recordClock = 767000;
-  touch();
-  // One tick of the screen's clock (250 ms) shows the new time.
+  recordMic.setStatus({
+    phase: 'recording',
+    id: 'harness',
+    elapsedMs: endMs,
+    meteringDb: null,
+    bookmarkCount: 0,
+  });
+  // One tick of the screen (200 ms) and the banner check settle.
   await new Promise((resolve) => setTimeout(resolve, 400));
 }
 
@@ -531,7 +547,13 @@ export const scenarios: Record<(typeof screenNames)[number], Scenario> = {
     seed: seedHome,
     after: searchForCall,
   },
-  'p3-record': { Screen: () => createElement(RecordScreen, { now: recordNow }), after: driveMeter },
+  'p3-record': { Screen: RecordScreen, seed: seedRecord(true), after: () => driveMeter(767000) },
+  // P10 of design/scr-560-lock-screen: the same recording with notifications off, so the banner shows.
+  'p10-record-notifications-off': {
+    Screen: RecordScreen,
+    seed: seedRecord(false),
+    after: () => driveMeter(41000),
+  },
   'p4-recording': {
     Screen: () =>
       createElement(RecordingScreen, { now: () => new Date(`${mockupsDay}T10:48:00+07:00`) }),

@@ -4,7 +4,6 @@ import { useSyncExternalStore } from 'react';
 export const harness = {
   params: {} as Record<string, string>,
   player: { playing: true, currentTime: 0 },
-  recorder: { durationMillis: 0, metering: -160, isRecording: false },
   shared: { files: null as { path: string; fileName: string; mimeType: string }[] | null },
 };
 

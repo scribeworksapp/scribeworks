@@ -4,6 +4,7 @@ export const screenNames = [
   'p2-recordings',
   'p2-recordings-search',
   'p3-record',
+  'p10-record-notifications-off',
   'p4-recording',
   'p5-sources',
   'p10-recording-speakers',
