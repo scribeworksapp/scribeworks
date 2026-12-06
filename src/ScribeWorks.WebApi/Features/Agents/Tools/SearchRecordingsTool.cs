@@ -22,6 +22,10 @@ public sealed class SearchRecordingsTool(ICurrentAgent agent, ITranscriptSearch 
 
     private const int DEFAULT_LIMIT = 10;
 
+    private const int MAX_LIMIT = 25;
+
+    private const int MAX_QUERY = 300;
+
     [McpServerTool(Name = NAME)]
     [Description("Search the person's own recordings by title and by what was said. Each hit names the recording and, for a match in the transcript, the line with its time and a url that opens the recording at that moment.")]
     public Task<CallToolResult> SearchRecordings(
@@ -32,11 +36,33 @@ public sealed class SearchRecordingsTool(ICurrentAgent agent, ITranscriptSearch 
         [Description("How many hits to return, 10 by default, at most 25.")][Range(1, 25)] int? limit = null)
         => McpToolErrors.Run(async () =>
         {
+            Validate(query, limit);
             var hits = await search.SearchAsync(agent.UserId, query, ParseFrom(from), ParseTo(to), ParseSource(source), limit ?? DEFAULT_LIMIT);
             activity.Target(null, $"\"{Cut(query)}\" · {hits.Count} found");
             var hint = hits.Count == 0 && !await db.Recordings.AnyAsync(r => r.UserId == agent.UserId && r.DeletedAt == null) ? NO_RECORDINGS_HINT : null;
             return new SearchRecordingsResult(hits, hint);
         });
+
+    // The schema attributes only describe the arguments to the client; nothing enforces them, so check here.
+    private static void Validate(string query, int? limit)
+    {
+        if (string.IsNullOrWhiteSpace(query))
+        {
+            throw new BadRequestException("query must not be blank.");
+        }
+        if (query.Length > MAX_QUERY)
+        {
+            throw new BadRequestException($"query must be at most {MAX_QUERY} characters.");
+        }
+        if (Fts5Query.Match(query) == null)
+        {
+            throw new BadRequestException("query must contain at least one word to look for.");
+        }
+        if (limit is < 1 or > MAX_LIMIT)
+        {
+            throw new BadRequestException($"limit must be between 1 and {MAX_LIMIT}.");
+        }
+    }
 
     private static string Cut(string query) => query.Length <= 200 ? query : query[..200];
 

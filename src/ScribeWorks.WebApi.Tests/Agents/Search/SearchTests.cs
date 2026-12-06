@@ -92,9 +92,6 @@ public class SearchTests : RecordingsFixture
     }
 
     [TestCase("NEAR(")]
-    [TestCase("\"")]
-    [TestCase("*")]
-    [TestCase("-")]
     [TestCase("beta AND OR NOT")]
     [TestCase("title:beta")]
     public async Task Search_WithFtsOperatorsInQuery_ShouldTreatThemAsWords(string query)
@@ -107,6 +104,65 @@ public class SearchTests : RecordingsFixture
 
         isError.ShouldBeFalse();
         json.GetProperty("hits").GetArrayLength().ShouldBe(0, "the operators are words nobody said");
+    }
+
+    [TestCase("NEAR(beta budget)", "ships")]
+    [TestCase("beta OR budget", "ships")]
+    [TestCase("beta AND ships", "ships")]
+    [TestCase("beta NOT ships", "ships")]
+    [TestCase("text:beta", "ships")]
+    [TestCase("\"beta ships", "ships")]
+    [TestCase("beta* ships^", "ships")]
+    public async Task Search_WithOperatorsBesideRealWords_ShouldRunAsPlainWords(string query, string _)
+    {
+        var owner = await OwnerAsync($"reach-{Math.Abs(query.GetHashCode())}");
+        await AgentTestRecordings.UploadAsync(owner.Http, "Reach", [new SegmentInput(0, 3000, "The beta ships near the budget and not text or other.")]);
+        await using var agent = await McpTestClient.ForAgentAsync(this, owner.Email, "read");
+
+        var (isError, json) = await agent.CallToolAsync(SearchRecordingsTool.NAME, new { query });
+
+        isError.ShouldBeFalse();
+        json.GetProperty("hits").GetArrayLength().ShouldBeLessThanOrEqualTo(1);
+    }
+
+    [TestCase("   ", "query")]
+    [TestCase("\"*-()", "query")]
+    [TestCase("\"", "query")]
+    [TestCase("*", "query")]
+    [TestCase("-", "query")]
+    public async Task Search_WithBlankOrWordlessQuery_ShouldNameTheArgument(string query, string argument)
+    {
+        var (isError, message) = await CallAsync(new { query });
+
+        isError.ShouldBeTrue();
+        message.GetString()!.ShouldStartWith(argument);
+    }
+
+    [Test]
+    public async Task Search_WithQueryOver300Characters_ShouldNameTheArgument()
+    {
+        var (isError, message) = await CallAsync(new { query = new string('a', 301) });
+
+        isError.ShouldBeTrue();
+        message.GetString()!.ShouldStartWith("query");
+    }
+
+    [TestCase(0)]
+    [TestCase(26)]
+    [TestCase(-3)]
+    public async Task Search_WithLimitOutsideRange_ShouldNameTheArgument(int limit)
+    {
+        var (isError, message) = await CallAsync(new { query = "beta", limit });
+
+        isError.ShouldBeTrue();
+        message.GetString()!.ShouldStartWith("limit");
+    }
+
+    private async Task<(bool IsError, JsonElement Json)> CallAsync(object args)
+    {
+        var owner = await OwnerAsync($"args-{Guid.NewGuid():N}");
+        await using var agent = await McpTestClient.ForAgentAsync(this, owner.Email, "read");
+        return await agent.CallToolAsync(SearchRecordingsTool.NAME, args);
     }
 
     [Test]
