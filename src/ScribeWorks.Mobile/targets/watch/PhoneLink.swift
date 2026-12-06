@@ -18,7 +18,7 @@ final class OfflinePhoneLink: PhoneLink {
 
 enum PhoneLinks {
   /// Call once per process: WCSession has one delegate.
-  static func make() -> some PhoneLink {
+  static func make() -> SessionPhoneLink {
     SessionPhoneLink()
   }
 }
