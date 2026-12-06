@@ -1,7 +1,8 @@
 import type { Session } from '../core/session/SessionStore';
+import { appUrl } from '../upload/appUrl';
 import type { Me } from '../core/upload/RecordingsApi';
 
-// C4 exchange: POST /api/auth/device-sessions/exchange { code, verifier } answers 201 { session, secret, me }; a refusal is
+// C4 exchange: POST /api/app/auth/device-sessions/exchange { code, verifier } answers 201 { session, secret, me }; a refusal is
 // { error: "<code>" }.
 export class ExchangeError extends Error {
   readonly code: string | null;
@@ -37,7 +38,7 @@ export async function exchangeCode(
   code: string,
   verifier: string,
 ): Promise<Session> {
-  const response = await fetcher(`${serverUrl}/api/auth/device-sessions/exchange`, {
+  const response = await fetcher(appUrl(serverUrl, '/api/auth/device-sessions/exchange'), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ code, verifier }),

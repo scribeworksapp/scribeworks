@@ -5,6 +5,7 @@ import { useMe } from '../SignInGate';
 import { AgentsSection } from './settings/agents/AgentsSection';
 import { PeopleSection } from './settings/PeopleSection';
 import { PhonesSection } from './settings/PhonesSection';
+import { SignInSection } from './settings/SignInSection';
 import { ServerWebhooksSection } from './settings/ServerWebhooksSection';
 import { StorageSection } from './settings/StorageSection';
 import { SummariesSection } from './settings/summaries/SummariesSection';
@@ -23,6 +24,7 @@ const you: SectionEntry[] = [
 ];
 const server: SectionEntry[] = [
   { id: 'people', label: 'People', Section: PeopleSection },
+  { id: 'sign-in', label: 'Sign-in', Section: SignInSection },
   { id: 'storage', label: 'Storage', Section: StorageSection },
   { id: 'server-webhooks', label: 'Server webhooks', Section: ServerWebhooksSection },
 ];

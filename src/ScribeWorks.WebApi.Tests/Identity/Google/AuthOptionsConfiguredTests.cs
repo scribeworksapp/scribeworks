@@ -14,4 +14,13 @@ public class AuthOptionsConfiguredTests : GoogleSignInFixture
         ContractShape.AssertMatches(body, "identity/auth-options.json");
         body!["google"]!.GetValue<bool>().ShouldBeTrue();
     }
+
+    [Test]
+    public async Task AuthOptions_WhenGoogle_ShouldHaveNullProxy()
+    {
+        var body = JsonNode.Parse(await AnonymousClient.GetStringAsync("/api/auth/options"));
+
+        body!["mode"]!.GetValue<string>().ShouldBe("google");
+        body["proxy"].ShouldBeNull();
+    }
 }

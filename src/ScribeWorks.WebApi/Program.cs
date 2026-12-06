@@ -5,12 +5,14 @@ using Microsoft.AspNetCore.Http.Connections;
 using Microsoft.EntityFrameworkCore;
 using ScribeWorks.WebApi;
 using ScribeWorks.WebApi.Data;
+using ScribeWorks.WebApi.Features.DeviceSessions;
 using ScribeWorks.WebApi.Features.Summaries.Llm;
 using ScribeWorks.WebApi.Features.Live;
 using ScribeWorks.WebApi.Features.Live.Access;
 using ScribeWorks.WebApi.Features.Live.Scale;
 using ScribeWorks.WebApi.Features.Webhooks.Delivery;
 using ScribeWorks.WebApi.Infrastructure.Identity;
+using ScribeWorks.WebApi.Infrastructure.Identity.Proxy;
 using ScribeWorks.WebApi.Infrastructure.Mcp;
 using Serilog;
 
@@ -48,6 +50,7 @@ builder.Services.AddScribeWorksAuth();
 builder.Services.AddScribeWorksMcp();
 builder.Services.AddScribeWorksLlm();
 builder.Services.AddWebhookHttpClients();
+builder.Services.AddProxyHttpClients();
 builder.Services.AutoWireAssembly([ApiMarker.Assembly], isMockMode: false);
 // Framework registration: the AGENTS.md "no services.Add* in Program.cs" rule is
 // about our own types. Tests swap in a FakeTimeProvider.
@@ -63,6 +66,17 @@ builder.Services.AddSignalR()
 
 var app = builder.Build();
 
+// A bad proxy sign-in setting or SCRIBEWORKS_TRUSTED_PROXIES entry stops startup before the migrations touch the database.
+// Read from app.Configuration, which holds every override by now.
+var proxySignIn = app.Services.GetRequiredService<ProxySignInSettings>();
+var trustedProxies = TrustedProxiesSetup.Parse(app.Configuration[TrustedProxiesSetup.CONFIG_KEY]);
+if (proxySignIn.IsConfigured && string.IsNullOrWhiteSpace(app.Configuration[DeviceSignIn.PUBLIC_URL_SETTING]))
+{
+    app.Logger.LogWarning(
+        "Proxy sign-in is on but {Setting} is not set, so the phone's sign-in issuer is this server's internal address. Set it to the public address people use.",
+        DeviceSignIn.PUBLIC_URL_SETTING);
+}
+
 // Single-instance app: apply migrations on startup, no orchestration needed.
 using (var scope = app.Services.CreateScope())
 {
@@ -71,8 +85,13 @@ using (var scope = app.Services.CreateScope())
 
 // SPA assets ship inside wwwroot (built there by src/ScribeWorks.Client). Static files
 // sit before authentication: the shell is public, the data it fetches is not.
+// First, so plain-header mode reads the raw peer before X-Forwarded-For runs, then forwarded headers (opt-in).
+app.UseProxyPeerCapture();
+app.UseScribeWorksTrustedProxies(trustedProxies);
 app.UseStaticFiles();
 app.UseWebSockets();
+// The phone's /api/app/ path is rewritten here, before routing.
+app.UseMiddleware<AppPathMiddleware>();
 app.UseRouting();
 app.UseMiddleware<HubOriginGuard>();
 app.UseScribeWorksAuth();

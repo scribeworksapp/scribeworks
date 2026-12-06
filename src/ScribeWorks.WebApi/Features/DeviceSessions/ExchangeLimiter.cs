@@ -1,12 +1,13 @@
 using System.Collections.Concurrent;
 using System.Net;
 using Agoda.IoC.Core;
+using ScribeWorks.WebApi.Infrastructure.RateLimits;
 
 namespace ScribeWorks.WebApi.Features.DeviceSessions;
 
 // POST /api/auth/device-sessions/exchange is anonymous, and every attempt takes SQLite's write lock (a known code is marked
 // used whatever the outcome), so a flood from one caller would stall every other write. A phone exchanges once per sign-in,
-// so the budget only bites on a flood. Each caller (by remote address) gets PER_MINUTE attempts in a fixed one-minute
+// so the budget only bites on a flood. Each caller (by CallerKey: the real client behind a trusted proxy) gets PER_MINUTE attempts in a fixed one-minute
 // window on the app's clock. Per process. Windows that have ended are dropped as new attempts come in.
 [RegisterSingleton(Concrete = true)]
 public sealed class ExchangeLimiter(TimeProvider clock)
@@ -26,7 +27,7 @@ public sealed class ExchangeLimiter(TimeProvider clock)
             _windows.TryRemove(ended);
         }
         var window = _windows.AddOrUpdate(
-            caller?.ToString() ?? "unknown",
+            CallerKey.For(caller),
             _ => new Window(now, 1),
             (_, current) => current with { Count = current.Count + 1 });
         return window.Count <= PER_MINUTE;

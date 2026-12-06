@@ -6,6 +6,7 @@ using ScribeWorks.WebApi.Features.Accounts.SignUp;
 using ScribeWorks.WebApi.Features.Live;
 using ScribeWorks.WebApi.Infrastructure;
 using ScribeWorks.WebApi.Infrastructure.Identity;
+using ScribeWorks.WebApi.Infrastructure.Identity.Proxy;
 
 namespace ScribeWorks.WebApi.Features.Accounts;
 
@@ -19,6 +20,12 @@ public interface IUserAccounts
     // Google sign-in (C1, C2): the sign-up mode, the allowed domains and, when inviteToken is set, accepting that invite.
     // The email is Google's verified one. Nothing is created unless the outcome is SignedIn or Rejected.
     Task<SignInOutcome> SignInWithGoogleAsync(string email, string name, string? photoUrl, string? inviteToken);
+
+    // Proxy sign-in (C9, D1, D9): the proxy's verified email, and its name when it sent one. A new email gets an account named
+    // from the proxy (else the email's local part), Approved at once unless SCRIBEWORKS_AUTH_PROXY_REQUIRE_APPROVAL is true;
+    // the bootstrap admin rule applies as for Google. Sign-up mode, allowed domains and invites don't apply. A Rejected person
+    // comes back as Rejected and is left alone.
+    Task<SignInOutcome> SignInThroughProxyAsync(string email, string? name);
 
     Task<User?> FindAsync(Guid id);
 
@@ -45,6 +52,7 @@ public class UserAccounts(
     ILiveEvents live,
     SignUpSettings signUp,
     IInviteService invites,
+    ProxySignInSettings proxy,
     ILogger<UserAccounts> logger) : IUserAccounts
 {
     public const string ADMIN_EMAIL_SETTING = "SCRIBEWORKS_ADMIN_EMAIL";
@@ -93,6 +101,46 @@ public class UserAccounts(
             }
         }
         return Existing(await SignInAsync(email, name, photoUrl));
+    }
+
+    public async Task<SignInOutcome> SignInThroughProxyAsync(string email, string? name)
+    {
+        email = email.Trim().ToLowerInvariant();
+        var user = await db.Users.SingleOrDefaultAsync(u => u.Email == email);
+        if (user == null)
+        {
+            try
+            {
+                return new SignInOutcome(SignInResult.SignedIn, await CreateForProxyAsync(email, name));
+            }
+            catch (DbUpdateException)
+            {
+                // Two first requests raced (a page load fires several calls before any has a cookie); the other one won.
+                db.ChangeTracker.Clear();
+                user = await db.Users.SingleAsync(u => u.Email == email);
+            }
+        }
+        if (user.State == UserState.Rejected)
+        {
+            return new SignInOutcome(SignInResult.Rejected, user);
+        }
+        var changed = false;
+        if (!string.IsNullOrWhiteSpace(name) && user.Name != name.Trim())
+        {
+            user.Name = name.Trim();
+            changed = true;
+        }
+        if (user.State == UserState.Pending && await IsBootstrapAdminAsync(email))
+        {
+            user.State = UserState.Approved;
+            user.IsAdmin = true;
+            changed = true;
+        }
+        if (changed)
+        {
+            await db.SaveChangesAsync();
+        }
+        return new SignInOutcome(SignInResult.SignedIn, user);
     }
 
     public Task<User?> FindAsync(Guid id) => db.Users.AsNoTracking().SingleOrDefaultAsync(u => u.Id == id);
@@ -203,6 +251,24 @@ public class UserAccounts(
             PhotoUrl = photoUrl,
             CreatedAt = clock.GetUtcNow(),
             State = UserState.Approved,
+            IsAdmin = isAdmin,
+        };
+        db.Users.Add(user);
+        await db.SaveChangesAsync();
+        await SendLiveAsync(() => live.ToAdminsAsync(new PeopleChanged()), nameof(PeopleChanged));
+        return user;
+    }
+
+    private async Task<User> CreateForProxyAsync(string email, string? name)
+    {
+        var isAdmin = await IsBootstrapAdminAsync(email);
+        var user = new User
+        {
+            Id = Guid.NewGuid(),
+            Email = email,
+            Name = string.IsNullOrWhiteSpace(name) ? email.Split('@')[0] : name.Trim(),
+            CreatedAt = clock.GetUtcNow(),
+            State = isAdmin || !proxy.RequireApproval ? UserState.Approved : UserState.Pending,
             IsAdmin = isAdmin,
         };
         db.Users.Add(user);

@@ -1,5 +1,12 @@
+using ScribeWorks.WebApi.Infrastructure.Identity.Proxy;
+
 namespace ScribeWorks.WebApi.Infrastructure.Identity.Google;
 
-// GET /api/auth/options (C1, auth-options.json): what the sign-in page offers. Google is false when sign-in isn't set up on
-// this server. SignupMode is "approval" or "invite_only".
-public sealed record AuthOptionsView(bool Google, string SignupMode, IReadOnlyList<string> AllowedDomains);
+// GET /api/auth/options (C7, auth-options.json): what the sign-in page offers. Google is false when sign-in isn't set up on
+// this server. SignupMode is "approval" or "invite_only". Mode is "google", "proxy" or "off"; Proxy is null unless Mode is "proxy".
+public sealed record AuthOptionsView(
+    bool Google,
+    string SignupMode,
+    IReadOnlyList<string> AllowedDomains,
+    string Mode,
+    ProxyOptionsView? Proxy);

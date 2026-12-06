@@ -20,7 +20,7 @@ describe('agentsApi', () => {
       },
     });
     const page = await api.get();
-    expect(calls[0].url).toBe('https://scribe.example.com/api/agents');
+    expect(calls[0].url).toBe('https://scribe.example.com/api/app/agents');
     expect(calls[0].init?.headers).toMatchObject({ Authorization: 'Bearer swd_secret' });
     expect(page.agents).toHaveLength(2);
     expect(page.summaryLabel).toBe('Claude used today 10:41');

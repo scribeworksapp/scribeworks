@@ -24,8 +24,8 @@ jest.mock('expo-router', () => ({ useLocalSearchParams: jest.fn(() => ({})) }));
 jest.mock('./FinishingSteps', () => ({ FinishingSteps: jest.fn(() => null) }));
 
 const options = () => new Response('{"google":true}', { status: 200 });
-const optionsUrl = 'https://scribe.example/api/auth/options';
-const exchangeUrl = 'https://scribe.example/api/auth/device-sessions/exchange';
+const optionsUrl = 'https://scribe.example/api/app/auth/options';
+const exchangeUrl = 'https://scribe.example/api/app/auth/device-sessions/exchange';
 const returnWith = (extra: (state: string | null) => string) =>
   jest.mocked(WebBrowser.openAuthSessionAsync).mockImplementationOnce(async (url) => ({
     type: 'success',
@@ -70,7 +70,7 @@ describe('sign-in', () => {
 
     await waitFor(() => expect(session.get()?.secret).toBe('swd_secret'));
     expect(session.get()?.serverUrl).toBe('https://scribe.example');
-    expect(fetchSpy.mock.calls[0][0]).toBe('https://scribe.example/api/auth/options');
+    expect(fetchSpy.mock.calls[0][0]).toBe('https://scribe.example/api/app/auth/options');
     expect(fetchSpy.mock.calls[1][0]).toBe(exchangeUrl);
     expect(jest.mocked(WebBrowser.openAuthSessionAsync).mock.calls[0][0]).toMatch(
       /^https:\/\/scribe\.example\/device-sign-in\?/,

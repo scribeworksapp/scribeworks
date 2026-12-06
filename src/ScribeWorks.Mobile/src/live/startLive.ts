@@ -1,5 +1,7 @@
 import type { LiveConnection, LiveConnectionOptions } from '@scribeworks/core';
+import { LIVE_HUB_PATH } from '@scribeworks/core';
 import type { SessionStore } from '../core/session/SessionStore';
+import { appPath } from '../upload/appUrl';
 import type { ForegroundEvents } from '../session/refreshMe';
 
 // The slice of React Native's AppState this needs, so it runs under Vitest.
@@ -16,6 +18,7 @@ export function liveConnector(
   return () =>
     live({
       baseUrl: session.get()!.serverUrl,
+      hubPath: appPath(LIVE_HUB_PATH),
       accessToken: () => session.get()?.secret ?? null,
     });
 }

@@ -1,0 +1,36 @@
+# E1: ScribeWorks behind Caddy in header mode. Not in CI; see README.md. Run through run.sh, which sets the project name.
+# The image comes from `docker build -t scr10-e1-scribeworks src` (run.sh builds it when it is missing).
+services:
+  scribeworks:
+    image: ${E1_IMAGE:-scr10-e1-scribeworks}
+    environment:
+      SCRIBEWORKS_ADMIN_EMAIL: alice@example.com
+      SCRIBEWORKS_PUBLIC_URL: http://127.0.0.1:${E1_PROXY_PORT:-18431}
+      SCRIBEWORKS_DB_PATH: /data/scribe-works.db
+      SCRIBEWORKS_BLOB_PATH: /data/blobs
+      SCRIBEWORKS_AUTH_PROXY_EMAIL_HEADER: X-Forwarded-Email
+      SCRIBEWORKS_AUTH_PROXY_NAME_HEADER: X-Forwarded-User
+      SCRIBEWORKS_AUTH_PROXY_NAME: Test sign-in
+      SCRIBEWORKS_AUTH_PROXY_REQUIRE_APPROVAL: ${E1_REQUIRE_APPROVAL:-false}
+      # Only Caddy's address may send the identity header. Anything else, the host included, is an untrusted peer.
+      SCRIBEWORKS_TRUSTED_PROXIES: 10.231.77.10/32
+    ports:
+      # Direct access, to prove forged headers do not work from outside the proxy.
+      - "127.0.0.1:${E1_DIRECT_PORT:-18432}:8080"
+    networks: [e1]
+  caddy:
+    image: caddy:2
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+    ports:
+      - "127.0.0.1:${E1_PROXY_PORT:-18431}:8080"
+    depends_on: [scribeworks]
+    networks:
+      e1:
+        ipv4_address: 10.231.77.10
+
+networks:
+  e1:
+    ipam:
+      config:
+        - subnet: 10.231.77.0/24

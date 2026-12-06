@@ -1,7 +1,5 @@
-import { useEffect, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
-import { api } from '../api/client';
-import type { AuthOptions } from '../api/authOptionsTypes';
+import { Navigate, useSearchParams } from 'react-router-dom';
+import { useAuthOptions, useAuthOptionsStatus } from '../AuthOptionsContext';
 import { GoogleGlyph } from '../components/icons';
 import { AlertNotice } from './invite/AlertNotice';
 import { InviteBrand } from './invite/InviteBrand';
@@ -20,17 +18,16 @@ export function SignInPage() {
   const [params] = useSearchParams();
   const returnTo = params.get('returnTo') ?? '/';
   const error = params.get('error');
-  const [options, setOptions] = useState<AuthOptions | null>(null);
-  const [loadFailed, setLoadFailed] = useState(false);
-
-  useEffect(() => {
-    api.get<AuthOptions>('/api/auth/options').then(setOptions, () => setLoadFailed(true));
-  }, []);
+  const options = useAuthOptions();
+  const loadFailed = useAuthOptionsStatus() === 'failed';
 
   const email = params.get('email');
   const startUrl = `/api/auth/google?returnTo=${encodeURIComponent(returnTo)}`;
   const notInvited = error === 'not_invited';
   const domains = options?.allowedDomains ?? [];
+
+  // Behind a proxy there is no Google sign-in: the gate shows the app or W17 (C7).
+  if (options?.mode === 'proxy') return <Navigate to="/" replace />;
 
   return (
     <InviteBrand>

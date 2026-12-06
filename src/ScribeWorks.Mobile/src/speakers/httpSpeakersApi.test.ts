@@ -49,14 +49,23 @@ describe('httpSpeakersApi', () => {
 
     const result = await api.get('r 1');
 
-    expect(calls[0].url).toBe('https://scribe.example.com/api/recordings/r%201');
+    expect(calls[0].url).toBe('https://scribe.example.com/api/app/recordings/r%201');
     expect((calls[0].init?.headers as Record<string, string>).Authorization).toBe(
       'Bearer swd_secret',
     );
     expect(shapeDiff(result.speakers, page.speakers, '$.speakers')).toEqual([]);
     expect(shapeDiff(result.segments, page.segments, '$.segments')).toEqual([]);
-    expect(result.audioUrl).toBe(`https://scribe.example.com${page.audioUrl}`);
+    expect(result.audioUrl).toBe(
+      `https://scribe.example.com${page.audioUrl.replace('/api/', '/api/app/')}`,
+    );
     expect(Object.keys(result).sort()).toEqual(['audioUrl', 'segments', 'speakers']);
+  });
+
+  it('speakers calls and speaker audio are under /api/app/', async () => {
+    const { api, calls } = apiWith(() => ({ status: 200, body: page }));
+    const result = await api.get('r1');
+    expect(calls[0].url).toContain('/api/app/recordings/');
+    expect(result.audioUrl).toContain('https://scribe.example.com/api/app/recordings/');
   });
 
   it('get gives a null audioUrl when the server has no audio', async () => {
@@ -71,7 +80,7 @@ describe('httpSpeakersApi', () => {
 
     const result = await api.name('r1', 's1', request.name);
 
-    expect(calls[0].url).toBe('https://scribe.example.com/api/recordings/r1/speakers/s1');
+    expect(calls[0].url).toBe('https://scribe.example.com/api/app/recordings/r1/speakers/s1');
     expect(calls[0].init?.method).toBe('PATCH');
     expect(JSON.parse(String(calls[0].init?.body))).toEqual(request);
     expect(result.speakers.state).toBe('done');
@@ -90,7 +99,7 @@ describe('httpSpeakersApi', () => {
     const { api, calls } = apiWith(() => ({ status: 200, body: names }));
 
     expect(await api.names('Le n')).toEqual(names.names);
-    expect(calls[0].url).toBe('https://scribe.example.com/api/speaker-names?q=Le%20n');
+    expect(calls[0].url).toBe('https://scribe.example.com/api/app/speaker-names?q=Le%20n');
   });
 
   it('maps failures to ApiFailure kinds', async () => {
