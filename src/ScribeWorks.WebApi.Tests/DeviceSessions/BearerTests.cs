@@ -86,4 +86,33 @@ public class BearerTests : DeviceSignInFixture
         response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
         (await ErrorOf(response)).ShouldBe("session_ended");
     }
+
+    // The anonymous endpoints that answer for whoever is signed in (/api/me, the consent page's read) read the request's
+    // principal. An ended secret fails authentication, so the request stays anonymous and never acts as the person.
+    [Test]
+    public async Task Bearer_WhenEndedOnAnonymousMe_ShouldBeSignedOut()
+    {
+        var exchange = await SignInPhoneAsync(Client);
+        using var phone = PhoneWith(SecretOf(exchange));
+        (await phone.GetFromJsonAsync<JsonNode>("/api/me"))!["signedIn"]!.GetValue<bool>().ShouldBeTrue();
+        (await phone.DeleteAsync("/api/auth/device-sessions/current")).StatusCode.ShouldBe(HttpStatusCode.NoContent);
+
+        var me = await phone.GetFromJsonAsync<JsonNode>("/api/me");
+
+        me!["signedIn"]!.GetValue<bool>().ShouldBeFalse();
+        me["email"].ShouldBeNull();
+    }
+
+    [Test]
+    public async Task Bearer_WhenExpiredOnAnonymousMe_ShouldBeSignedOut()
+    {
+        var exchange = await SignInPhoneAsync(Client);
+        using var phone = PhoneWith(SecretOf(exchange));
+        Clock.Advance(TimeSpan.FromDays(91));
+
+        var me = await phone.GetFromJsonAsync<JsonNode>("/api/me");
+
+        me!["signedIn"]!.GetValue<bool>().ShouldBeFalse();
+        me["email"].ShouldBeNull();
+    }
 }
