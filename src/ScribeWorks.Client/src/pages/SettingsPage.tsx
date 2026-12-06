@@ -2,6 +2,7 @@ import { useEffect, useState, type ComponentType } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { listPeople } from '../api/people';
 import { useMe } from '../SignInGate';
+import { AgentsSection } from './settings/agents/AgentsSection';
 import { PeopleSection } from './settings/PeopleSection';
 import { PhonesSection } from './settings/PhonesSection';
 import { ServerWebhooksSection } from './settings/ServerWebhooksSection';
@@ -13,6 +14,7 @@ type SectionEntry = { id: string; label: string; Section: ComponentType<SectionP
 
 const you: SectionEntry[] = [
   { id: 'phones', label: 'Phones', Section: PhonesSection },
+  { id: 'agents', label: 'Agents', Section: AgentsSection },
   { id: 'webhooks', label: 'Webhooks', Section: WebhooksSection },
 ];
 const server: SectionEntry[] = [
