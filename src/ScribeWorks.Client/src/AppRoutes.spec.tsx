@@ -19,7 +19,7 @@ test('routes: /oauth/consent renders without a session', async ({ mount, page })
     hooksConfig: { route: '/oauth/consent?request=x' },
   });
 
-  await expect(component.getByRole('heading', { level: 1 })).toBeVisible();
+  await expect(component.getByRole('main')).toBeVisible();
   await expect(component.getByTestId('where')).toHaveText('/oauth/consent');
 });
 

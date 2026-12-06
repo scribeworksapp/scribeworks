@@ -98,7 +98,9 @@ for (const scheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme: scheme });
     const component = await mount(<ConnectedAgentsPanelStory />);
     await expect(component.getByTestId('agent')).toHaveCount(2);
-    await expect(component.locator('section')).toHaveScreenshot(`connected-${scheme}.png`);
+    await expect(
+      component.locator('section[aria-labelledby="connected-agents-title"]'),
+    ).toHaveScreenshot(`connected-${scheme}.png`);
   });
 
   test(`connected agents confirmation ${scheme}`, async ({ mount, page }) => {
@@ -106,6 +108,8 @@ for (const scheme of ['light', 'dark'] as const) {
     const component = await mount(<ConnectedAgentsPanelStory />);
     await component.getByRole('button', { name: 'Revoke Claude', exact: true }).click();
     await expect(component.getByTestId('agent-confirm')).toBeVisible();
-    await expect(component.locator('section')).toHaveScreenshot(`connected-confirm-${scheme}.png`);
+    await expect(
+      component.locator('section[aria-labelledby="connected-agents-title"]'),
+    ).toHaveScreenshot(`connected-confirm-${scheme}.png`);
   });
 }
