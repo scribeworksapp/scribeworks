@@ -1,4 +1,3 @@
-using System.Text;
 using ScribeWorks.WebApi.Features.Recordings;
 
 namespace ScribeWorks.WebApi.Tests.Recordings.Blobs;
@@ -88,19 +87,6 @@ public abstract class BlobStoreContract
     }
 
     [Test]
-    public async Task OpenRead_WhenSyncRead_ShouldReturnBytes()
-    {
-        var store = await CreateStoreAsync();
-        var bytes = Payload(11, 64);
-        await store.SaveAsync(Key("sync-read"), new MemoryStream(bytes), CancellationToken.None);
-
-        await using var content = (await store.OpenReadAsync(Key("sync-read"), CancellationToken.None)).ShouldNotBeNull();
-        using var reader = new BinaryReader(content.Content, Encoding.UTF8, leaveOpen: true);
-
-        reader.ReadBytes(bytes.Length).ShouldBe(bytes);
-    }
-
-    [Test]
     public async Task OpenRead_WhenBufferReadAsync_ShouldReturnBytes()
     {
         var store = await CreateStoreAsync();
@@ -112,7 +98,7 @@ public abstract class BlobStoreContract
         var offset = 0;
         while (offset < scratch.Length)
         {
-            var read = await content.Content.ReadAsync(scratch, offset, scratch.Length - offset, CancellationToken.None);
+            var read = await content.Content.ReadAsync(scratch.AsMemory(offset, scratch.Length - offset), CancellationToken.None);
             if (read == 0)
             {
                 break;

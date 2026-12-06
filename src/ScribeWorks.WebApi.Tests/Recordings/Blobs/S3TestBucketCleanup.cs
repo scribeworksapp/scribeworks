@@ -59,7 +59,7 @@ internal sealed class S3TestBucketCleanup
         }
 
         var cleanup = new AggregateException("One or more test buckets could not be deleted.", failures);
-        TestContext.Error.WriteLine(cleanup.ToString());
+        await TestContext.Error.WriteLineAsync(cleanup.ToString());
         if (testFailure is not null)
         {
             throw testFailure;

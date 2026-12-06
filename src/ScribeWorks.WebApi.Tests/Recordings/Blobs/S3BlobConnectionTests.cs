@@ -1,5 +1,6 @@
 using System.Data.Common;
 using System.Net;
+using System.Text;
 using ScribeWorks.WebApi.Features.Recordings.Blobs;
 using ScribeWorks.WebApi.Tests.Support;
 
@@ -143,7 +144,7 @@ public class S3BlobConnectionTests
         var connection = S3BlobConnection.Parse($"{RequiresTestS3Attribute.ConnectionSettings};bucket=denied-probe");
         var handler = new S3TestHttpHandlers.InterceptListObjectsHandler(new HttpClientHandler())
         {
-            ListObjectsResponse = S3TestHttpHandlers.XmlError(HttpStatusCode.Forbidden, S3TestHttpHandlers.AccessDeniedXml),
+            ListObjectsResponse = ListObjectsXmlError(HttpStatusCode.Forbidden, S3TestHttpHandlers.AccessDeniedXml),
         };
         using var client = S3TestBuckets.CreateClient(connection, handler);
         using var store = new S3BlobStore(connection, client);
@@ -161,7 +162,7 @@ public class S3BlobConnectionTests
         var connection = S3BlobConnection.Parse($"{RequiresTestS3Attribute.ConnectionSettings};bucket=redirect-probe");
         var handler = new S3TestHttpHandlers.InterceptListObjectsHandler(new HttpClientHandler())
         {
-            ListObjectsResponse = S3TestHttpHandlers.XmlError(HttpStatusCode.MovedPermanently, S3TestHttpHandlers.PermanentRedirectXml),
+            ListObjectsResponse = ListObjectsXmlError(HttpStatusCode.MovedPermanently, S3TestHttpHandlers.PermanentRedirectXml),
         };
         using var client = S3TestBuckets.CreateClient(connection, handler);
         using var store = new S3BlobStore(connection, client);
@@ -231,4 +232,10 @@ public class S3BlobConnectionTests
 
         (await S3TestBuckets.BucketExistsAsync(connection!)).ShouldBeFalse();
     }
+
+    private static HttpResponseMessage ListObjectsXmlError(HttpStatusCode status, string xml)
+        => new(status)
+        {
+            Content = new StringContent(xml, Encoding.UTF8, "application/xml"),
+        };
 }

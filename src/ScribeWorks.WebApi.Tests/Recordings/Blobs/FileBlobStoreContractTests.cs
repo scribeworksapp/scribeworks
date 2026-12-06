@@ -1,3 +1,4 @@
+using System.Text;
 using Microsoft.Extensions.Configuration;
 using ScribeWorks.WebApi.Features.Recordings;
 
@@ -22,6 +23,19 @@ public sealed class FileBlobStoreContractTests : BlobStoreContract
         {
             Directory.Delete(_root, recursive: true);
         }
+    }
+
+    [Test]
+    public async Task OpenRead_WhenSyncRead_ShouldReturnBytes()
+    {
+        var store = await CreateStoreAsync();
+        var bytes = Payload(11, 64);
+        await store.SaveAsync(Key("sync-read"), new MemoryStream(bytes), CancellationToken.None);
+
+        await using var content = (await store.OpenReadAsync(Key("sync-read"), CancellationToken.None)).ShouldNotBeNull();
+        using var reader = new BinaryReader(content.Content, Encoding.UTF8, leaveOpen: true);
+
+        reader.ReadBytes(bytes.Length).ShouldBe(bytes);
     }
 
     [Test]

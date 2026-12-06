@@ -29,7 +29,19 @@ public class S3RangedBlobStreamTests
     }
 
     [Test]
-    public async Task ReadAsync_WhenByteArrayOverload_ShouldReturnBytes()
+    public async Task Read_WhenCalledSynchronously_ShouldThrowNotSupported()
+    {
+        await S3TestBucketCleanup.WithAsync(async buckets =>
+        {
+            var (store, content) = await OpenForReadAsync(buckets);
+            using var _ = store;
+            await using var _content = content;
+            Should.Throw<NotSupportedException>(() => content.Content.Read(new byte[1], 0, 1));
+        });
+    }
+
+    [Test]
+    public async Task ReadAsync_WhenMemoryBuffer_ShouldReturnBytes()
     {
         await S3TestBucketCleanup.WithAsync(async buckets =>
         {
@@ -38,7 +50,7 @@ public class S3RangedBlobStreamTests
             await using var _content = content;
             var bytes = new byte[] { 1, 2, 3, 4, 5 };
             var scratch = new byte[bytes.Length];
-            var read = await content.Content.ReadAsync(scratch, 0, scratch.Length, CancellationToken.None);
+            var read = await content.Content.ReadAsync(scratch.AsMemory(), CancellationToken.None);
 
             read.ShouldBe(bytes.Length);
             scratch.ShouldBe(bytes);
@@ -61,10 +73,9 @@ public class S3RangedBlobStreamTests
             using var store = new S3BlobStore(connection, client);
             await using var content = (await store.OpenReadAsync("cancel-return", CancellationToken.None)).ShouldNotBeNull();
             using var cancelled = new CancellationTokenSource();
-            var read = Task.Run(
-                async () => await content.Content.ReadAsync(new byte[2].AsMemory(0, 2), cancelled.Token),
-                CancellationToken.None);
-            await handler.BodyReady.Task.WaitAsync(TimeSpan.FromSeconds(30));
+            var read = content.Content.ReadAsync(new byte[2].AsMemory(0, 2), cancelled.Token).AsTask();
+            var gateOpened = await Task.WhenAny(handler.BodyReady.Task, Task.Delay(TimeSpan.FromSeconds(30)));
+            ReferenceEquals(gateOpened, handler.BodyReady.Task).ShouldBeTrue();
             await cancelled.CancelAsync();
             (await Should.ThrowAsync<Exception>(async () => await read)).ShouldBeAssignableTo<OperationCanceledException>();
 

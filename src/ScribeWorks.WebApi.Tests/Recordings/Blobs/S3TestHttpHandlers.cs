@@ -6,13 +6,13 @@ namespace ScribeWorks.WebApi.Tests.Recordings.Blobs;
 // Handlers injected through AmazonS3Config.HttpClientFactory in S3 tests only.
 internal static class S3TestHttpHandlers
 {
-    public const string AccessDeniedXml =
+    internal const string AccessDeniedXml =
         """
         <?xml version="1.0" encoding="UTF-8"?>
         <Error><Code>AccessDenied</Code><Message>Access Denied</Message><RequestId>test</RequestId><HostId>test</HostId></Error>
         """;
 
-    public const string PermanentRedirectXml =
+    internal const string PermanentRedirectXml =
         """
         <?xml version="1.0" encoding="UTF-8"?>
         <Error><Code>PermanentRedirect</Code><Message>The bucket is in this region</Message><Endpoint>other.example</Endpoint><Bucket>bucket</Bucket></Error>
@@ -35,8 +35,8 @@ internal static class S3TestHttpHandlers
 
     internal sealed class CancelWhenGetReturnsHandler(HttpMessageHandler inner) : DelegatingHandler(inner)
     {
-        public TaskCompletionSource BodyReady { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        public TrackingBodyStream? Body { get; private set; }
+        internal TaskCompletionSource BodyReady { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        internal TrackingBodyStream? Body { get; private set; }
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
@@ -84,7 +84,7 @@ internal static class S3TestHttpHandlers
 
     internal sealed class InterceptListObjectsHandler(HttpMessageHandler inner) : DelegatingHandler(inner)
     {
-        public HttpResponseMessage? ListObjectsResponse { get; init; }
+        internal HttpResponseMessage? ListObjectsResponse { get; init; }
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
@@ -102,15 +102,9 @@ internal static class S3TestHttpHandlers
                && request.RequestUri.Query.Contains("list-type=2", StringComparison.Ordinal);
     }
 
-    internal static HttpResponseMessage XmlError(HttpStatusCode status, string xml)
-        => new(status)
-        {
-            Content = new StringContent(xml, Encoding.UTF8, "application/xml"),
-        };
-
     internal sealed class FailingGetObjectHandler(HttpMessageHandler inner) : DelegatingHandler(inner)
     {
-        public TrackingBodyStream? LastBody { get; private set; }
+        internal TrackingBodyStream? LastBody { get; private set; }
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
