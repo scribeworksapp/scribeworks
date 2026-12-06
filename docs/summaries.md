@@ -19,7 +19,7 @@ usually ends in `/v1`.
 | Model | The model name the endpoint knows. The connection test lists what the endpoint offers |
 | Context window | How many tokens the model takes in one request. Default 8,192. A transcript that doesn't fit is split into parts that do, and the parts are combined at the end, so a small window works but is slower |
 
-Summaries run one at a time, in the order they were queued, so a small local model isn't swamped. A call that fails is tried again twice by itself. After that the summary shows the reason in
+Summaries run one at a time, in the order they were queued, so a small local model isn't swamped. If a call fails, ScribeWorks retries it twice. After that the summary shows the reason in
 plain words, and Try again carries on from the first part that isn't finished.
 
 ### Setting it in the environment

@@ -7,8 +7,8 @@ is never changed. Every recording keeps both, and a switch on the recording move
 ## What it needs
 
 Clean-up uses the AI model the summaries use, the one endpoint an admin sets under Settings › Summaries or with the
-`SCRIBEWORKS_LLM_*` variables ([docs/summaries.md](summaries.md)). With no model set up, nothing is cleaned up, and Settings › Clean-up says so. There is no
-second connection to configure.
+`SCRIBEWORKS_LLM_*` variables ([docs/summaries.md](summaries.md)). With no model set up, nothing is cleaned up, and
+Settings › Clean-up says so. There is no second connection to configure.
 
 ## What leaves the server
 
