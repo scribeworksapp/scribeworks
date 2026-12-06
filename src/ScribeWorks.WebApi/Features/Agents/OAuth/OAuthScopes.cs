@@ -1,6 +1,6 @@
 namespace ScribeWorks.WebApi.Features.Agents.OAuth;
 
-// The two scopes an agent can hold (D13): reading the person's recordings and transcripts, and renaming them.
+// The two scopes an agent can hold (D13): reading the person's recordings, transcripts and summaries, and renaming recordings and speakers.
 public static class OAuthScopes
 {
     public const string READ = "read";
