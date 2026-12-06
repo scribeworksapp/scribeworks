@@ -30,8 +30,9 @@ class PendingStopsTest {
     for (i in 0 until expected.length()) {
       val e = expected.getJSONObject(i)
       val a = actual.getJSONObject(i)
-      assertEquals(e.keySet(), a.keySet())
-      for (key in e.keySet()) assertEquals(key, e.get(key).toString(), a.get(key).toString())
+      val keys = e.keys().asSequence().toSet()
+      assertEquals(keys, a.keys().asSequence().toSet())
+      for (key in keys) assertEquals(key, e.get(key).toString(), a.get(key).toString())
     }
   }
 
