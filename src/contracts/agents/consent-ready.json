@@ -1,0 +1,10 @@
+{
+  "state": "ready",
+  "clientName": "Claude",
+  "clientSite": "claude.ai",
+  "returnsTo": "claude.ai",
+  "renameRequested": true,
+  "signInUrl": null,
+  "signedInAs": { "name": "Mira Okafor", "email": "mira@example.com", "photoUrl": null },
+  "deniedUrl": null
+}
