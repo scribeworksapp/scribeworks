@@ -25,7 +25,9 @@ export function createNativeMicSource(
 ): MicSource {
   const { repo, pipeline, micPermission, fileExists } = deps;
   const titles = new Map<string, string>();
+  // Rows saved while an in-app stop() is waiting, so it can return its own; cleared when that stop() ends.
   const saved = new Map<string, LocalRecording>();
+  let stopping = false;
   let running: Promise<void> | null = null;
   let again = false;
 
@@ -49,7 +51,7 @@ export function createNativeMicSource(
       mimeType: MIME_TYPE,
       bookmarksMs: stop.bookmarksMs,
     });
-    saved.set(stop.id, recording);
+    if (stopping) saved.set(stop.id, recording);
     pipeline.kick();
     await lockCard.ackStop(stop.id);
     titles.delete(stop.id);
@@ -105,12 +107,17 @@ export function createNativeMicSource(
       if (id) titles.set(id, title);
     },
     async stop() {
-      const stop = await lockCard.stop();
-      await drain();
-      const recording = saved.get(stop.id);
-      if (!recording) throw new Error(`Recording ${stop.id} was not saved; it stays pending`);
-      saved.delete(stop.id);
-      return recording;
+      stopping = true;
+      try {
+        const stop = await lockCard.stop();
+        await drain();
+        const recording = saved.get(stop.id);
+        if (!recording) throw new Error(`Recording ${stop.id} was not saved; it stays pending`);
+        return recording;
+      } finally {
+        stopping = false;
+        saved.clear();
+      }
     },
     discard: () => lockCard.discard(),
     status: () => lockCard.getStatus(),

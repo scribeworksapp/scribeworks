@@ -8,6 +8,11 @@ import { createNativeMicSource } from './nativeMicSource';
 
 const T0 = Date.UTC(2026, 11, 5, 0, 15, 0);
 
+const grantedMic: MicPermissionPort = {
+  get: async () => ({ granted: true, canAskAgain: true }),
+  request: async () => ({ granted: true, canAskAgain: true }),
+};
+
 function setup(
   over: { permission?: MicPermissionPort; missing?: Set<string>; repo?: RecordingsRepo } = {},
 ) {
@@ -92,11 +97,12 @@ describe('nativeMicSource', () => {
   });
 
   it('saves a card stop while JS is alive through the onStopped drain', async () => {
-    const { mic, lockCard, repo } = setup();
-    await mic.start();
+    const { lockCard, repo } = setup();
+    await lockCard.start();
     lockCard.advance(3000);
+    const saved = new Promise<void>((resolve) => repo.subscribe(resolve));
     lockCard.emitStoppedFromCard();
-    await mic.drain();
+    await saved;
     const rows = await repo.list();
     expect(rows).toHaveLength(1);
     expect(rows[0].durationMs).toBe(3000);
@@ -170,23 +176,57 @@ describe('nativeMicSource', () => {
   });
 
   it('gives one row after a crash between add and ack', async () => {
-    const { mic, lockCard, repo } = setup();
-    await mic.start();
+    const lockCard = createFakeLockCard({ now: () => T0 });
+    await lockCard.start();
     lockCard.advance(1000);
-    lockCard.failNext('ackStop', new Error('killed'));
     lockCard.emitStoppedFromCard();
+    lockCard.failNext('ackStop', new Error('killed'));
+    const repo = createMemoryRepo();
+    const mic = createNativeMicSource(lockCard, {
+      repo,
+      pipeline: createFakePipeline(),
+      micPermission: grantedMic,
+      fileExists: async () => true,
+    });
     await mic.drain();
+    expect(await repo.list()).toHaveLength(1);
+    expect(await lockCard.pendingStops()).toHaveLength(1);
     await mic.drain();
     expect(await repo.list()).toHaveLength(1);
     expect(await lockCard.pendingStops()).toEqual([]);
   });
 
-  it('two overlapping drains make no duplicate and both resolve', async () => {
-    const { mic, lockCard, repo } = setup();
+  it('runs one drain at a time and picks up a stop that arrives during it in a follow-up pass', async () => {
+    const repo = createMemoryRepo();
+    const realAdd = repo.add.bind(repo);
+    const added: string[] = [];
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    let entered!: () => void;
+    const inAdd = new Promise<void>((resolve) => (entered = resolve));
+    repo.add = async (input) => {
+      added.push(input.externalId);
+      if (added.length === 1) {
+        entered();
+        await gate;
+      }
+      return realAdd(input);
+    };
+    const { mic, lockCard, pipeline } = setup({ repo });
     await mic.start();
     lockCard.advance(1000);
-    lockCard.emitStoppedFromCard();
-    await Promise.all([mic.drain(), mic.drain()]);
-    expect(await repo.list()).toHaveLength(1);
+    lockCard.emitStoppedFromCard(); // onStopped starts drain 1, which blocks in add
+    await inAdd;
+    await mic.start();
+    lockCard.advance(2000);
+    lockCard.emitStoppedFromCard(); // arrives mid-drain: queued for one more pass
+    const second = mic.drain();
+    release();
+    await second;
+    expect(added).toHaveLength(2);
+    expect(new Set(added).size).toBe(2);
+    expect(pipeline.kicks).toBe(2);
+    expect(await repo.list()).toHaveLength(2);
+    expect(await lockCard.pendingStops()).toEqual([]);
   });
 });
