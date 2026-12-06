@@ -1,9 +1,10 @@
 import { recordingApi } from '../../../api/recording';
-import type { CleanupView } from '../../../api/cleanupTypes';
+import type { CleanupView, TranscriptVersion } from '../../../api/cleanupTypes';
 import type { TranscriptFormat } from '../../../api/recordingsTypes';
 import { cleanupTestIds } from './testIds';
 
-const formats: TranscriptFormat[] = ['txt', 'md', 'srt', 'vtt'];
+const cleanFormats: TranscriptFormat[] = ['txt', 'md', 'srt', 'vtt'];
+const rawFormats: TranscriptFormat[] = ['txt', 'srt', 'vtt'];
 
 export type CleanupDownloadsProps = {
   recordingId: string;
@@ -13,43 +14,58 @@ export type CleanupDownloadsProps = {
   onDownload?: () => void;
 };
 
-// The transcript rows of the download menu (menuitems) and of the Download card (a row of links).
-// TODO: offer the clean transcript beside the raw one when cleanup has clean text, and name the raw rows "Raw".
-export function CleanupDownloads({ recordingId, variant, onDownload }: CleanupDownloadsProps) {
-  if (variant === 'menu') {
-    return (
-      <div data-testid={cleanupTestIds.downloads} className="contents">
-        {formats.map((format) => (
-          <a
-            key={format}
-            role="menuitem"
-            className="block rounded-md px-3 py-1.5 text-sm text-ink hover:bg-signal-soft"
-            href={recordingApi.transcriptUrl(recordingId, format, 'raw')}
-            download
-            onClick={onDownload}
-          >
-            Transcript .{format}
-          </a>
-        ))}
-      </div>
-    );
-  }
+type Group = { name: 'Clean' | 'Raw'; version: TranscriptVersion; formats: TranscriptFormat[] };
+
+// The transcript rows of the download menu (menuitems) and of the Download card (a row of links): Clean .txt .md
+// .srt .vtt when there is clean text, then Raw .txt .srt .vtt (C-CL5).
+export function CleanupDownloads({
+  recordingId,
+  cleanup,
+  variant,
+  onDownload,
+}: CleanupDownloadsProps) {
+  const hasCleanText = cleanup.state === 'ready' || cleanup.state === 'partial';
+  const groups: Group[] = [
+    ...(hasCleanText
+      ? [{ name: 'Clean', version: 'clean', formats: cleanFormats } satisfies Group]
+      : []),
+    { name: 'Raw', version: 'raw', formats: rawFormats },
+  ];
   return (
     <div data-testid={cleanupTestIds.downloads} className="contents">
-      <dt className="text-ink-muted">Transcript</dt>
-      <dd className="flex flex-wrap gap-x-2">
-        {formats.map((format) => (
-          <a
-            key={format}
-            className="font-semibold text-signal-text"
-            href={recordingApi.transcriptUrl(recordingId, format, 'raw')}
-            download
-            onClick={onDownload}
-          >
-            .{format}
-          </a>
-        ))}
-      </dd>
+      {groups.map((group) =>
+        variant === 'menu' ? (
+          group.formats.map((format) => (
+            <a
+              key={`${group.name}${format}`}
+              role="menuitem"
+              className="block rounded-md px-3 py-1.5 text-sm text-ink hover:bg-signal-soft"
+              href={recordingApi.transcriptUrl(recordingId, format, group.version)}
+              download
+              onClick={onDownload}
+            >
+              {group.name} .{format}
+            </a>
+          ))
+        ) : (
+          <div key={group.name} className="contents">
+            <dt className="text-ink-muted">{group.name}</dt>
+            <dd className="flex flex-wrap gap-x-2">
+              {group.formats.map((format) => (
+                <a
+                  key={format}
+                  className="font-semibold text-signal-text"
+                  href={recordingApi.transcriptUrl(recordingId, format, group.version)}
+                  download
+                  onClick={onDownload}
+                >
+                  .{format}
+                </a>
+              ))}
+            </dd>
+          </div>
+        ),
+      )}
     </div>
   );
 }
