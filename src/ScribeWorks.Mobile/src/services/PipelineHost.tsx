@@ -11,7 +11,7 @@ import { useServices } from './ServicesProvider';
 // Runs the pipeline at launch and whenever something it waits on changes, and keeps the nearby-recorders scan going while
 // the app is open. Renders nothing.
 export function PipelineHost() {
-  const { pipeline, mic, repo, power, session, deviceSources, speakers, pendingNames } =
+  const { pipeline, mic, repo, power, thermal, session, deviceSources, speakers, pendingNames } =
     useServices();
 
   useEffect(() => {
@@ -42,6 +42,7 @@ export function PipelineHost() {
       if (state === 'active') kick();
     });
     const unsubscribePower = power.subscribe(kick);
+    const unsubscribeThermal = thermal.subscribe(kick);
     const unsubscribeNetwork = NetInfo.addEventListener(kick);
     const unsubscribeSession = session.subscribe(kick);
     const detachBackgroundCopy = attachBackgroundCopy(deviceSources);
@@ -74,6 +75,7 @@ export function PipelineHost() {
       unsubscribeRepo();
       appState.remove();
       unsubscribePower();
+      unsubscribeThermal();
       unsubscribeNetwork();
       unsubscribeSession();
       detachBackgroundCopy();
@@ -82,7 +84,7 @@ export function PipelineHost() {
       watching?.abort();
       watching = null;
     };
-  }, [pipeline, mic, repo, power, session, deviceSources, speakers, pendingNames]);
+  }, [pipeline, mic, repo, power, thermal, session, deviceSources, speakers, pendingNames]);
 
   return null;
 }

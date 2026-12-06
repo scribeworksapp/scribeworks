@@ -1,12 +1,12 @@
 import { createContext, useContext, useState, type ReactNode } from 'react';
 import { createCoreFakeServices } from './coreFakeServices';
-import { createServices } from './createServices';
+import { getAppServices } from './appServices';
 import type { Services } from './Services';
 
 const ServicesContext = createContext<Services | null>(null);
 let fallback: Services | null = null;
 
-// Specs pass `overrides`; the rest come from the app's service factories.
+// Specs pass `overrides`; the rest come from the runtime's one services instance.
 export function ServicesProvider({
   overrides,
   children,
@@ -14,7 +14,7 @@ export function ServicesProvider({
   overrides?: Partial<Services>;
   children: ReactNode;
 }) {
-  const [services] = useState<Services>(() => ({ ...createServices(), ...overrides }));
+  const [services] = useState<Services>(() => ({ ...getAppServices(), ...overrides }));
   return <ServicesContext.Provider value={services}>{children}</ServicesContext.Provider>;
 }
 

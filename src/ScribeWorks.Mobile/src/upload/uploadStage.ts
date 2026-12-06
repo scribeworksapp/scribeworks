@@ -3,6 +3,7 @@ import { uploadAccepts } from '../core/pipeline/Pipeline';
 import type { LocalRecording } from '../core/recordings/types';
 import { ApiFailure, type RecordingsApi } from '../core/upload/RecordingsApi';
 import type { UploadSettings } from '../core/upload/UploadSettings';
+import type { MobileDataOnce } from '../core/upload/MobileDataOnce';
 import { cleanUpAudio, hasLocalAudioOnServer } from './audioHousekeeping';
 import { buildCreateRequest } from './createRequest';
 
@@ -26,6 +27,8 @@ export interface UploadStageDeps {
   random: () => number;
   removeFile: (uri: string) => Promise<void>;
   now: () => string;
+  // Recordings let go out over mobile data just this once; declared here, used once that button is built.
+  mobileDataOnce?: MobileDataOnce;
 }
 
 // An uploaded row whose audio the person asked to send just this once ("Upload audio for this one").

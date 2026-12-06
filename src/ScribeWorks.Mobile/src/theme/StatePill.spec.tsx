@@ -14,7 +14,13 @@ describe('StatePill', () => {
   });
 
   it('covers every pipeline stage', () => {
-    expect(stages).toHaveLength(10);
+    expect(stages).toHaveLength(11);
+  });
+
+  it('statePill_PausedHot', async () => {
+    await render(<StatePill stage="paused_hot" progress={0.4} />);
+
+    expect(screen.getByText('Paused · phone hot')).toBeOnTheScreen();
   });
 
   it('StatePill: shows the percentage while transcribing', async () => {

@@ -1,0 +1,58 @@
+import type { Stage } from '../core/pipeline/Pipeline';
+import { createMemoryRepo } from '../core/recordings/memoryRepo';
+import { createPipeline } from './pipeline';
+
+function setup(stages: Stage[]) {
+  const repo = createMemoryRepo({ now: () => '2026-12-06T00:00:00Z' });
+  return { repo, pipeline: createPipeline({ repo, stages }) };
+}
+
+const newRow = {
+  sourceKind: 'mic',
+  sourceName: 'Phone mic',
+  externalId: 'a',
+  title: 'a',
+  recordedAt: '2026-12-06T07:15:00+07:00',
+  durationMs: 1000,
+  audioUri: 'file:///a.m4a',
+  mimeType: 'audio/mp4',
+  stage: 'queued',
+} as const;
+
+describe('HostedPipeline', () => {
+  it('pipeline_IdleResolvesAfterDrain', async () => {
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    const stage: Stage = {
+      name: 'hold',
+      accepts: (rec) => rec.stage === 'queued',
+      run: async (rec, { repo }) => {
+        await held;
+        await repo.update(rec.id, { stage: 'uploaded' });
+      },
+    };
+    const { repo, pipeline } = setup([stage]);
+    const { recording } = await repo.add(newRow);
+    const { id } = recording;
+
+    pipeline.kick();
+    let settled = false;
+    const idle = pipeline.idle().then(() => {
+      settled = true;
+    });
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(settled).toBe(false);
+
+    release();
+    await idle;
+
+    expect(settled).toBe(true);
+    expect((await repo.get(id))?.stage).toBe('uploaded');
+  });
+
+  it('idle resolves at once when nothing is running', async () => {
+    const { pipeline } = setup([]);
+
+    await expect(pipeline.idle()).resolves.toBeUndefined();
+  });
+});

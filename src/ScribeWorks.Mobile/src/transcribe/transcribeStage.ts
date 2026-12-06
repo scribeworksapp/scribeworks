@@ -3,6 +3,7 @@ import { transcribeAccepts } from '../core/pipeline/Pipeline';
 import type { AudioDecoder } from '../core/audio/AudioDecoder';
 import type { ModelStore } from '../core/transcribe/ModelStore';
 import type { PowerPolicy } from '../core/transcribe/PowerPolicy';
+import type { ThermalPolicy } from '../core/transcribe/ThermalPolicy';
 import type { Transcriber } from '../core/transcribe/Transcriber';
 import { countWords } from './countWords';
 
@@ -14,6 +15,8 @@ export interface TranscribeStageDeps {
   decoder: AudioDecoder;
   models: ModelStore;
   power: PowerPolicy;
+  // Pauses transcription while the phone is hot; declared here, used once the thermal pause is built.
+  thermal?: ThermalPolicy;
 }
 
 // Transcribes a queued or battery-paused recording. Segments are appended as they come, so a stop for any reason
