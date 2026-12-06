@@ -17,8 +17,9 @@ public sealed class PostgresTranscriptSearch(AppDbContext db, RecordingLinks lin
 
     public async Task<IReadOnlyList<SearchHit>> SearchAsync(Guid userId, string query, DateTimeOffset? from, DateTimeOffset? to, SourceKind? source, int limit)
     {
+        var boundQuery = PostgresSearchText.ForParameter(query);
         var terms = Fts5Query.Terms(query);
-        var indexedTermCount = await IndexedTermCountAsync(query);
+        var indexedTermCount = await QueryTermCountAsync(boundQuery);
         if (limit < 1 || (terms.Count == 0 && indexedTermCount == 0))
         {
             return [];
@@ -31,7 +32,7 @@ public sealed class PostgresTranscriptSearch(AppDbContext db, RecordingLinks lin
             return hits;
         }
 
-        var lines = await LineRowsAsync(userId, query, from, to, source, limit - hits.Count);
+        var lines = await LineRowsAsync(userId, boundQuery, from, to, source, limit - hits.Count);
         hits.AddRange(lines.Select(row => new SearchHit(RecordingOf(row), "transcript", new SearchLine(row.StartMs, RecordingLabels.Length(row.StartMs), row.Text, links.At(row.Id, row.StartMs), SegmentIndex: row.SegmentIndex))));
         return hits;
     }
@@ -39,9 +40,9 @@ public sealed class PostgresTranscriptSearch(AppDbContext db, RecordingLinks lin
     private SearchRecording RecordingOf(RecordingRow row)
         => new(row.Id, row.Title, new DateTimeOffset(row.RecordedAt, TimeSpan.Zero).ToOffset(TimeSpan.FromMinutes(row.RecordedOffsetMinutes)), links.For(row.Id));
 
-    private Task<int> IndexedTermCountAsync(string query)
+    private Task<int> QueryTermCountAsync(string query)
         => db.Database.SqlQueryRaw<int>(
-            "SELECT coalesce(array_length(scribeworks_search_terms({0}), 1), 0) AS \"Value\"",
+            "SELECT coalesce(array_length(scribeworks_search_query_terms({0}), 1), 0) AS \"Value\"",
             query).SingleAsync();
 
     private Task<List<RecordingRow>> TitleRowsAsync(Guid userId, IReadOnlyList<string> terms, DateTimeOffset? from, DateTimeOffset? to, SourceKind? source, int limit)
@@ -69,13 +70,17 @@ public sealed class PostgresTranscriptSearch(AppDbContext db, RecordingLinks lin
         var parameters = new List<NpgsqlParameter> { new("user", userId), new("q", query), new("limit", limit) };
         var where = Filters(parameters, from, to, source);
         var sql = $"""
+            WITH q AS MATERIALIZED (
+                SELECT scribeworks_search_tsquery(@q) AS tsq
+            )
             SELECT r."Id", r."Title", r."RecordedAt", r."RecordedOffsetMinutes", f."StartMs", f."Text", f."Index" AS "SegmentIndex"
             FROM "RecordingSegmentsFts" f
             JOIN "Recordings" r ON r."Id" = f."RecordingId"
+            CROSS JOIN q
             WHERE r."UserId" = @user AND r."DeletedAt" IS NULL
-              AND scribeworks_search_tsquery(@q) IS NOT NULL
-              AND f."SearchVector" @@ scribeworks_search_tsquery(@q){where}
-            ORDER BY ts_rank_cd(f."SearchVector", scribeworks_search_tsquery(@q), {RankNormalization}) DESC, r."RecordedAt" DESC, f."StartMs"
+              AND q.tsq IS NOT NULL
+              AND f."SearchVector" @@ q.tsq{where}
+            ORDER BY ts_rank_cd(f."SearchVector", q.tsq, {RankNormalization}) DESC, r."RecordedAt" DESC, f."StartMs"
             LIMIT @limit
             """;
         return db.Database.SqlQueryRaw<LineRow>(sql, parameters.ToArray<object>()).ToListAsync();

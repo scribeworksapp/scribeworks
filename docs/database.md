@@ -2,6 +2,8 @@
 
 ## `SCRIBEWORKS_DB_CONNECTION`
 
+PostgreSQL **17 or later** is required when this is set. Transcript search functions rely on the built-in `pg_c_utf8` collation for locale-independent Unicode folding and token boundaries.
+
 An Npgsql connection string. When it is set, ScribeWorks uses PostgreSQL for application data and stores sign-in (data-protection) keys in the database, so several containers can share one database and a restart does not sign people out. When it is unset, the default is SQLite at `SCRIBEWORKS_DB_PATH` with keys in a folder beside that file — suitable for a single container with a persistent volume.
 
 Example:
@@ -23,3 +25,14 @@ Do not set `Multiplexing=true` on `SCRIBEWORKS_DB_CONNECTION`. Startup runs migr
 ## Sign-in keys
 
 On PostgreSQL, session-cookie encryption keys are stored in the `DataProtectionKeys` table. On SQLite, they remain in the keys folder next to the database file (`<db-path>-keys`).
+
+## Search on Postgres
+
+Agent transcript search on PostgreSQL mirrors SQLite FTS5 (`unicode61 remove_diacritics 2`) via SQL functions `scribeworks_search_*`. Indexing and query parsing share the same folding and separator rules, pinned to `pg_c_utf8` so behaviour does not depend on the database `LOCALE`.
+
+Documented differences from SQLite FTS5 (see SCR-634 decisions D3 and D4):
+
+- **Long tokens:** terms longer than 2,046 bytes are skipped on the index so segment writes never fail; SQLite still indexes them.
+- **Ranking:** results use `ts_rank_cd` with length normalisation, not FTS5 bm25; short-vs-long limit-1 regressions must still pass.
+- **Combining marks in some scripts:** SQLite may return hits on substrings split at marks inside Arabic, Hebrew, Devanagari, or Thai words; Postgres keeps the full syllable/word token.
+- **Greek and Cyrillic folding:** Postgres strips combining marks in the U+0300–U+036F range on index and query, so some queries match indexed text that SQLite would not fold the same way.

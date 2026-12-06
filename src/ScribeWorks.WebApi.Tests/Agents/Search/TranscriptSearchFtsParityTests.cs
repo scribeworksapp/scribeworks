@@ -1,7 +1,12 @@
+using Microsoft.Extensions.DependencyInjection;
+using ScribeWorks.WebApi.Features.Accounts;
+using ScribeWorks.WebApi.Features.Agents.Search;
 using ScribeWorks.WebApi.Features.Agents.Tools;
 using ScribeWorks.WebApi.Features.Recordings.Contracts;
+using ScribeWorks.WebApi.Tests.Agents;
 using ScribeWorks.WebApi.Tests.Agents.Mcp;
 using ScribeWorks.WebApi.Tests.Recordings;
+using ScribeWorks.WebApi.Tests.Support;
 
 namespace ScribeWorks.WebApi.Tests.Agents.Search;
 
@@ -35,6 +40,32 @@ public class TranscriptSearchFtsParityTests : RecordingsFixture
         yield return new TestCaseData("قَالَ سَلَامٌ ثُمَّ وَدَّعَ.", "سلام", false).SetName("Arabic_with_harakat");
         yield return new TestCaseData("אמר שלום ואז עזב.", "שלום", true).SetName("Hebrew_without_niqqud");
         yield return new TestCaseData("אָמַר שָׁלוֹם וְאָז עָזַב.", "שלום", false).SetName("Hebrew_with_niqqud");
+    }
+
+    public static IEnumerable<TestCaseData> DocumentedDifferenceCases()
+    {
+        // D4: SQLite may match fragments at combining marks; Postgres keeps the whole token.
+        yield return new TestCaseData("السَّلَامُ عَلَيْكُمْ", "الس", true, false).SetName("DocDiff_Arabic_subtoken");
+        yield return new TestCaseData("אָמַר שָׁלוֹם", "ש", true, false).SetName("DocDiff_Hebrew_subtoken");
+        yield return new TestCaseData("She said नमस्ते.", "नमस", true, false).SetName("DocDiff_Devanagari_subtoken");
+        yield return new TestCaseData("เลข เก้า มาครบ.", "เก", true, false).SetName("DocDiff_Thai_subtoken");
+        // D4: Postgres strips U+0300–U+036F combining accents on Greek/Cyrillic more aggressively than SQLite.
+        yield return new TestCaseData("Текст про май.", "маи", false, true).SetName("DocDiff_Cyrillic_combine_fold");
+    }
+
+    [TestCaseSource(nameof(DocumentedDifferenceCases))]
+    public async Task Search_DocumentedPostgresDifferences_ShouldMatchExpectedPerProvider(
+        string segment,
+        string query,
+        bool sqliteExpectHit,
+        bool postgresExpectHit)
+    {
+        var owner = await OwnerAsync($"doc-{Guid.NewGuid():N}");
+        await AgentTestRecordings.UploadAsync(owner.Http, "Documented diff", [new SegmentInput(0, 3000, segment)]);
+        await using var agent = await McpTestClient.ForAgentAsync(this, owner.Email, "read");
+
+        var expectHit = TestPostgresDatabases.IsEnabled ? postgresExpectHit : sqliteExpectHit;
+        (await HitCountAsync(agent, query)).ShouldBe(expectHit ? 1 : 0);
     }
 
     [TestCaseSource(nameof(TranscriptMatchCases))]
@@ -135,6 +166,44 @@ public class TranscriptSearchFtsParityTests : RecordingsFixture
         var (_, json) = await agent.CallToolAsync(SearchRecordingsTool.NAME, new { query = "blue moon", limit = 1 });
         var hit = json.GetProperty("hits").EnumerateArray().Single();
         hit.GetProperty("recording").GetProperty("id").GetGuid().ShouldBe(shortId);
+    }
+
+    [Test]
+    public async Task Search_WhenThirteenthIndexedWord_ShouldBeFindable()
+    {
+        var owner = await OwnerAsync("word-thirteen");
+        var text = string.Join(' ', Enumerable.Range(1, 12).Select(i => $"lead{i}")) + " onlythirteen";
+        await AgentTestRecordings.UploadAsync(owner.Http, "Late word", [new SegmentInput(0, 3000, text)]);
+        await using var agent = await McpTestClient.ForAgentAsync(this, owner.Email, "read");
+
+        (await HitCountAsync(agent, "onlythirteen")).ShouldBe(1);
+    }
+
+    [Test]
+    public async Task Search_WhenTwoHundredthIndexedWord_ShouldBeFindable()
+    {
+        var owner = await OwnerAsync("word-two-hundred");
+        var text = string.Join(' ', Enumerable.Range(1, 199).Select(i => $"pad{i}")) + " wordtwohundred";
+        await AgentTestRecordings.UploadAsync(owner.Http, "Deep word", [new SegmentInput(0, 3000, text)]);
+        await using var agent = await McpTestClient.ForAgentAsync(this, owner.Email, "read");
+
+        (await HitCountAsync(agent, "wordtwohundred")).ShouldBe(1);
+    }
+
+    [Test]
+    public async Task Search_WhenQueryContainsNul_ShouldTreatItAsAWordSeparator()
+    {
+        var owner = await OwnerAsync("nul-query");
+        await AgentTestRecordings.UploadAsync(owner.Http, "Nul", [new SegmentInput(0, 3000, "alpha beta gamma.")]);
+
+        var count = await AgentConnectionsHelper.InScopeAsync(this, async services =>
+        {
+            var user = await services.GetRequiredService<IUserAccounts>().SignInAsync(owner.Email, "nul", null);
+            var hits = await services.GetRequiredService<ITranscriptSearch>()
+                .SearchAsync(user.Id, "alpha\0beta", null, null, null, 5);
+            return hits.Count;
+        });
+        count.ShouldBe(1);
     }
 
     [Test]

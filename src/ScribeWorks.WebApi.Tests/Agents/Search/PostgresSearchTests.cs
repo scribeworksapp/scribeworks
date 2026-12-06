@@ -80,6 +80,57 @@ public class PostgresSearchTests : RecordingsFixture
         }
     }
 
+    public static IEnumerable<TestCaseData> UnicodeSeparatorCases()
+    {
+        yield return new TestCaseData("alpha\u00A0beta", "beta").SetName("Nbsp");
+        yield return new TestCaseData("alpha\u2003beta", "beta").SetName("Em_space");
+        yield return new TestCaseData("first\u200Csecond", "second").SetName("Zwnj");
+        yield return new TestCaseData("first\u200Dsecond", "second").SetName("Zwj");
+        yield return new TestCaseData("alpha\tbeta", "beta").SetName("Tab");
+        yield return new TestCaseData("alpha\nbeta", "beta").SetName("Newline");
+    }
+
+    [TestCaseSource(nameof(UnicodeSeparatorCases))]
+    public async Task PostgresSearch_WhenUnicodeSeparators_ShouldMatchInDefaultAndLocaleCDatabases(string segment, string query)
+    {
+        foreach (var makeConnection in new Func<string>[] { () => TestPostgresDatabases.CreateEmpty(), () => TestPostgresDatabases.CreateEmptyLocaleC() })
+        {
+            var connection = makeConnection();
+            var blobPath = Path.Combine(Path.GetTempPath(), $"scribe-fts-sep-{Guid.NewGuid():N}");
+            Directory.CreateDirectory(blobPath);
+            try
+            {
+                await using var factory = TestAppFactory.Create(
+                    TestAppFactory.NewDatabasePath(),
+                    ADMIN_EMAIL,
+                    Clock,
+                    extraConfig: new Dictionary<string, string?>
+                    {
+                        [DatabaseProviders.ConnectionSetting] = connection,
+                        ["SCRIBEWORKS_BLOB_PATH"] = blobPath,
+                    });
+                var email = $"pg-sep-{Guid.NewGuid():N}@example.test";
+                await new TestUsers(factory.Services, ADMIN_EMAIL).ApprovedAsync(email);
+                var owner = ClientFor(factory, email);
+                await AgentTestRecordings.UploadAsync(owner, "Separators", [new SegmentInput(0, 3000, segment)]);
+
+                using var scope = factory.Services.CreateScope();
+                var services = scope.ServiceProvider;
+                services.GetRequiredService<IHttpContextAccessor>().HttpContext = new DefaultHttpContext
+                {
+                    Request = { Scheme = "http", Host = new HostString("localhost") },
+                };
+                var user = await services.GetRequiredService<IUserAccounts>().SignInAsync(email, "sep", null);
+                var hits = await services.GetRequiredService<ITranscriptSearch>().SearchAsync(user.Id, query, null, null, null, 5);
+                hits.Count.ShouldBe(1);
+            }
+            finally
+            {
+                Directory.Delete(blobPath, recursive: true);
+            }
+        }
+    }
+
     [Test]
     public async Task PostgresSearch_WhenRankNormalizationIsEnabled_ShouldPreferTheShorterDocument()
     {

@@ -19,31 +19,39 @@ namespace ScribeWorks.WebApi.Migrations.Postgres
                 SET search_path FROM CURRENT
                 AS $$
                 SELECT length(c) <> 1
-                    OR c ~ '^[[:space:]]$'
-                    OR c COLLATE "pg_c_utf8" ~ '^[[:punct:]]$';
+                    OR c COLLATE "pg_c_utf8" ~ '^[[:space:]]$'
+                    OR c COLLATE "pg_c_utf8" ~ '^[[:cntrl:]]$'
+                    OR c COLLATE "pg_c_utf8" ~ '^[[:punct:]]$'
+                    OR c IN (
+                        chr(8203), chr(8204), chr(8205), chr(8206), chr(8207),
+                        chr(8232), chr(8233), chr(65279));
                 $$;
 
-                CREATE OR REPLACE FUNCTION scribeworks_search_terms(input text) RETURNS text[]
+                CREATE OR REPLACE FUNCTION scribeworks_fold_search_text(input text) RETURNS text
+                LANGUAGE sql IMMUTABLE PARALLEL SAFE
+                SET search_path FROM CURRENT
+                AS $$
+                SELECT lower(
+                    normalize(
+                        regexp_replace(normalize(input, NFD), '[̀-ͯ]', '', 'g'),
+                        NFC) COLLATE "pg_c_utf8");
+                $$;
+
+                CREATE OR REPLACE FUNCTION scribeworks_collect_search_terms(folded text, term_limit int) RETURNS text[]
                 LANGUAGE plpgsql IMMUTABLE PARALLEL SAFE
                 SET search_path FROM CURRENT
                 AS $$
                 DECLARE
-                    folded text;
                     i int;
                     c text;
                     current text := '';
                     terms text[] := ARRAY[]::text[];
-                    max_terms constant int := 12;
                     max_octets constant int := 2046;
+                    max_positions constant int := 16383;
                 BEGIN
-                    IF input IS NULL OR btrim(input) = '' THEN
+                    IF folded IS NULL OR folded = '' THEN
                         RETURN terms;
                     END IF;
-
-                    folded := lower(
-                        normalize(
-                            regexp_replace(normalize(input, NFD), '[̀-ͯ]', '', 'g'),
-                            NFC) COLLATE "pg_c_utf8");
 
                     i := 1;
                     WHILE i <= length(folded) LOOP
@@ -55,19 +63,41 @@ namespace ScribeWorks.WebApi.Migrations.Postgres
                                 terms := array_append(terms, current);
                             END IF;
                             current := '';
-                            IF coalesce(array_length(terms, 1), 0) >= max_terms THEN
+                            IF coalesce(array_length(terms, 1), 0) >= max_positions
+                                OR (term_limit > 0 AND coalesce(array_length(terms, 1), 0) >= term_limit) THEN
                                 EXIT;
                             END IF;
                         END IF;
                         i := i + 1;
                     END LOOP;
 
-                    IF current <> '' AND coalesce(array_length(terms, 1), 0) < max_terms AND octet_length(current) <= max_octets THEN
+                    IF current <> ''
+                        AND coalesce(array_length(terms, 1), 0) < max_positions
+                        AND (term_limit = 0 OR coalesce(array_length(terms, 1), 0) < term_limit)
+                        AND octet_length(current) <= max_octets THEN
                         terms := array_append(terms, current);
                     END IF;
 
                     RETURN terms;
                 END;
+                $$;
+
+                CREATE OR REPLACE FUNCTION scribeworks_search_index_terms(input text) RETURNS text[]
+                LANGUAGE sql IMMUTABLE PARALLEL SAFE
+                SET search_path FROM CURRENT
+                AS $$
+                SELECT scribeworks_collect_search_terms(
+                    scribeworks_fold_search_text(input),
+                    0);
+                $$;
+
+                CREATE OR REPLACE FUNCTION scribeworks_search_query_terms(input text) RETURNS text[]
+                LANGUAGE sql IMMUTABLE PARALLEL SAFE
+                SET search_path FROM CURRENT
+                AS $$
+                SELECT scribeworks_collect_search_terms(
+                    scribeworks_fold_search_text(input),
+                    12);
                 $$;
 
                 CREATE OR REPLACE FUNCTION scribeworks_search_tsquery(input text) RETURNS tsquery
@@ -76,7 +106,7 @@ namespace ScribeWorks.WebApi.Migrations.Postgres
                 AS $$
                 SELECT (
                     SELECT string_agg(quote_literal(t), ' & ' ORDER BY u.ord)::tsquery
-                    FROM unnest(scribeworks_search_terms(input)) WITH ORDINALITY AS u(t, ord)
+                    FROM unnest(scribeworks_search_query_terms(input)) WITH ORDINALITY AS u(t, ord)
                 );
                 $$;
 
@@ -86,8 +116,8 @@ namespace ScribeWorks.WebApi.Migrations.Postgres
                 AS $$
                 SELECT COALESCE(
                     (
-                        SELECT string_agg(quote_literal(t) || ':' || LEAST(ord::int, 16383), ' ' ORDER BY ord)::tsvector
-                        FROM unnest(scribeworks_search_terms(input)) WITH ORDINALITY AS u(t, ord)
+                        SELECT string_agg(quote_literal(t) || ':' || ord::int, ' ' ORDER BY ord)::tsvector
+                        FROM unnest(scribeworks_search_index_terms(input)) WITH ORDINALITY AS u(t, ord)
                     ),
                     ''::tsvector);
                 $$;
@@ -177,7 +207,10 @@ namespace ScribeWorks.WebApi.Migrations.Postgres
                 DROP TABLE IF EXISTS "RecordingSegmentsFts";
                 DROP FUNCTION IF EXISTS scribeworks_segment_search_vector(text);
                 DROP FUNCTION IF EXISTS scribeworks_search_tsquery(text);
-                DROP FUNCTION IF EXISTS scribeworks_search_terms(text);
+                DROP FUNCTION IF EXISTS scribeworks_search_query_terms(text);
+                DROP FUNCTION IF EXISTS scribeworks_search_index_terms(text);
+                DROP FUNCTION IF EXISTS scribeworks_collect_search_terms(text, int);
+                DROP FUNCTION IF EXISTS scribeworks_fold_search_text(text);
                 DROP FUNCTION IF EXISTS scribeworks_is_search_separator(text);
                 DROP FUNCTION IF EXISTS scribeworks_ascii_downcase(text);
                 """);
