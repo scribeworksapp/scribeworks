@@ -18,7 +18,13 @@ type Props = {
   onDownload?: () => void;
 };
 
-export function DownloadMenu({ id, hasAudio, canDownloadAudio, withSpeakerNames, onDownload }: Props) {
+export function DownloadMenu({
+  id,
+  hasAudio,
+  canDownloadAudio,
+  withSpeakerNames,
+  onDownload,
+}: Props) {
   const [open, setOpen] = useState(false);
   const item = 'block rounded-md px-3 py-1.5 text-sm text-ink hover:bg-signal-soft';
   return (
@@ -66,7 +72,13 @@ export function DownloadMenu({ id, hasAudio, canDownloadAudio, withSpeakerNames,
 }
 
 // The mock-up's DOWNLOAD card: the same links as the menu, laid out as rows.
-export function DownloadCard({ id, hasAudio, canDownloadAudio, withSpeakerNames, onDownload }: Props) {
+export function DownloadCard({
+  id,
+  hasAudio,
+  canDownloadAudio,
+  withSpeakerNames,
+  onDownload,
+}: Props) {
   const link = 'font-semibold text-signal-text';
   return (
     <section aria-label="Download" className="panel p-4">
