@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
+using ScribeWorks.WebApi.Features.Agents.Search;
 using ScribeWorks.WebApi.Infrastructure.Identity;
 
 namespace ScribeWorks.WebApi.Data;
@@ -28,6 +29,7 @@ public static class DatabaseSetup
         services.AddScoped<AppDbContext>(provider => DatabaseProviders.UsesPostgres(provider.GetRequiredService<IConfiguration>())
             ? provider.GetRequiredService<PostgresAppDbContext>()
             : new AppDbContext(provider.GetRequiredService<DbContextOptions<AppDbContext>>()));
+        services.AddTranscriptSearch();
         return services;
     }
 
