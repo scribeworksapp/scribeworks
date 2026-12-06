@@ -15,16 +15,20 @@ test.describe('design parity', () => {
     for (const scheme of ['light', 'dark'] as const) {
       test(`phone screens in light and dark: ${name} ${scheme}`, async ({ page }) => {
         await page.emulateMedia({ colorScheme: scheme });
-        // The sheet is a Modal, which react-native-web mounts on the page body and sizes to the page: for P11 the page
-        // is the phone's size and the page is shot.
-        const sheet = name === 'p11-name-speaker';
+        // A sheet is a Modal, which react-native-web mounts on the page body and sizes to the page: for P11 and SCR-4's
+        // P13 the page is the phone's size and the page is shot.
+        const sheet = name === 'p11-name-speaker' || name === 'p13-write-as';
         if (sheet) await page.setViewportSize({ width: 322, height: 694 });
         await page.goto(`/?screen=${name}`);
         const phone = page.getByTestId('phone');
         await expect(phone).toHaveAttribute('data-ready', 'yes');
         if (sheet) {
-          await page.getByRole('button', { name: 'Name Speaker 4' }).click();
-          await expect(page.getByText('Who is Speaker 4?')).toBeVisible();
+          if (name === 'p11-name-speaker') {
+            await page.getByRole('button', { name: 'Name Speaker 4' }).click();
+            await expect(page.getByText('Who is Speaker 4?')).toBeVisible();
+          } else {
+            await expect(page.getByText('Always write as')).toBeVisible();
+          }
           await expect(page).toHaveScreenshot(`${name}-${scheme}.png`);
         } else {
           await expect(phone).toHaveScreenshot(`${name}-${scheme}.png`);

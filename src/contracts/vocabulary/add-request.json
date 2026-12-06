@@ -1,0 +1,11 @@
+{
+  "list": "mine",
+  "writeAs": "kubectl",
+  "heardAs": [
+    "cube control"
+  ],
+  "note": null,
+  "source": "transcript",
+  "fromRecordingId": null,
+  "cleanUpRecordingIds": []
+}

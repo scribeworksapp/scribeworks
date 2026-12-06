@@ -1,3 +1,4 @@
+import type { CleanupView } from './cleanupTypes';
 import type { SummaryCard, SummaryRowLabel } from './summaryTypes';
 import type { RecordingWebhooks } from './webhooksTypes';
 
@@ -133,6 +134,7 @@ export type RecordingPage = {
   canDownloadAudio: boolean; // owner only (D7)
   webhooks: RecordingWebhooks | null; // owner only
   summary: SummaryCard;
+  cleanup: CleanupView;
 };
 
 // PATCH /api/recordings/{id}

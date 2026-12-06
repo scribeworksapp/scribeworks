@@ -2,6 +2,7 @@ using Agoda.IoC.Core;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Net.Http.Headers;
 using ScribeWorks.WebApi.Data;
+using ScribeWorks.WebApi.Features.Cleanup;
 using ScribeWorks.WebApi.Features.Events;
 using ScribeWorks.WebApi.Features.Live;
 using ScribeWorks.WebApi.Features.Recordings.Contracts;
@@ -36,7 +37,7 @@ public interface IRecordingService
 }
 
 [RegisterPerRequest(For = typeof(IRecordingService))]
-public class RecordingService(AppDbContext db, ICurrentUser currentUser, IRecordingAccess access, IBlobStore blobs, TimeProvider clock, IRecordingEvents events, IRecordingWebhooks webhooks, ILiveEvents live, ISpeakerJobs speakerJobs, ISpeakersView speakersView, ILogger<RecordingService> logger, ISummaryQueue summaryQueue, ISummaryViews summaryViews)
+public class RecordingService(AppDbContext db, ICurrentUser currentUser, IRecordingAccess access, IBlobStore blobs, TimeProvider clock, IRecordingEvents events, IRecordingWebhooks webhooks, ILiveEvents live, ISpeakerJobs speakerJobs, ISpeakersView speakersView, ILogger<RecordingService> logger, ISummaryQueue summaryQueue, ISummaryViews summaryViews, ICleanupQueue cleanupQueue, ICleanupViews cleanupViews)
     : IRecordingService
 {
     private static readonly string[] AudioTypes = ["audio/mp4", "audio/ogg", "audio/mpeg", "audio/wav"];
@@ -82,6 +83,7 @@ public class RecordingService(AppDbContext db, ICurrentUser currentUser, IRecord
         }));
         await db.SaveChangesAsync();
         await summaryQueue.EnqueueAsync(new SummaryJob(recording.Id, SummaryJobReason.AfterUpload));
+        await cleanupQueue.EnqueueAsync(new CleanupJob(recording.Id, CleanupJobReason.AfterUpload));
         await events.RaiseAsync(EventTypes.TRANSCRIPT_READY, recording.Id, recording.UserId);
         await events.RaiseAsync(EventTypes.RECORDING_UPLOADED, recording.Id, recording.UserId);
         return new CreateRecordingResult(new CreateRecordingResponse(recording.Id, false), true);
@@ -213,7 +215,8 @@ public class RecordingService(AppDbContext db, ICurrentUser currentUser, IRecord
             sharedLabel,
             read.IsOwner,
             read.IsOwner ? await webhooks.ViewAsync(r) : null,
-            await summaryViews.CardAsync(r.Id));
+            await summaryViews.CardAsync(r.Id),
+            await cleanupViews.ViewAsync(r.Id));
     }
 
     private static string TrimmedTitle(string title)

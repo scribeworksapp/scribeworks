@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/experimental-ct-react';
 import { readFileSync } from 'node:fs';
+import type { CleanupView } from '../../../api/cleanupTypes';
 import type { SummaryCard } from '../../../api/summaryTypes';
 import { DownloadMenu } from '../DownloadMenu';
 import { SummaryDetails } from './SummaryDetails';
@@ -12,6 +13,13 @@ const load = (name: string) =>
       'utf8',
     ),
   ) as SummaryCard;
+
+const cleanup = JSON.parse(
+  readFileSync(
+    new URL('../../../../../contracts/cleanup/cleanup-none.json', import.meta.url),
+    'utf8',
+  ),
+) as CleanupView;
 
 test('details: shows template, detected, runner-up, sample, model, sent to, parts, versions', async ({
   mount,
@@ -64,6 +72,7 @@ test('download menu: summary rows only when ready', async ({ mount, page }) => {
   const ready = await mount(
     <DownloadMenu
       id="rec-1"
+      cleanup={cleanup}
       hasAudio
       canDownloadAudio
       withSpeakerNames={false}
@@ -81,6 +90,7 @@ test('download menu: summary rows only when ready', async ({ mount, page }) => {
   const running = await mount(
     <DownloadMenu
       id="rec-1"
+      cleanup={cleanup}
       hasAudio
       canDownloadAudio
       withSpeakerNames={false}
@@ -88,6 +98,6 @@ test('download menu: summary rows only when ready', async ({ mount, page }) => {
     />,
   );
   await running.getByRole('button', { name: /Download/ }).click();
-  await expect(page.getByRole('menuitem', { name: 'Transcript .md' })).toBeVisible();
+  await expect(page.getByRole('menuitem', { name: 'Raw .txt' })).toBeVisible();
   await expect(page.getByRole('menuitem', { name: /Summary|Both/ })).toHaveCount(0);
 });

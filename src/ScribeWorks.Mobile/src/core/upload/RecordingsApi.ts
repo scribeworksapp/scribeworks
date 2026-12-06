@@ -2,6 +2,20 @@ import type { SourceKind } from '../sources/types';
 import type { Segment } from '../recordings/types';
 import type { SummaryCard } from '../summary/types';
 import type { SpeakerSegment, SpeakersView } from '../speakers/SpeakersApi';
+import type {
+  CleanupSettingsRequest,
+  CleanupSettingsView,
+  CleanupView,
+  StartCleanupRequest,
+} from '../cleanup/types';
+import type {
+  AddTermRequest,
+  AddTermResult,
+  AffectedView,
+  PhoneVocabularyView,
+  TermRowView,
+  UpdateTermRequest,
+} from '../vocabulary/types';
 
 // C1 request body. Dates are ISO 8601 with an offset.
 export interface CreateRecordingRequest {
@@ -94,6 +108,8 @@ export interface ServerRecordingPage {
   webhooks: unknown;
   // The summary card (SCR-3). The phone reads its own recordings' summaries with getSummary; summaries are the owner's.
   summary: SummaryCard;
+  // The clean-up view (C-CL1): the viewer's own default mode and open-in setting, and the recording's state.
+  cleanup: CleanupView;
 }
 
 export type ApiFailureKind =
@@ -124,4 +140,20 @@ export interface RecordingsApi {
   getRecording(id: string): Promise<ServerRecordingPage>;
   // The stream URL with the bearer header, for the player. Never download=1 (D7).
   audioSource(id: string): { uri: string; headers: Record<string, string> };
+  // C-CL2: GET /api/recordings/{id}/cleanup. 404 is ApiFailure('client', 404).
+  getCleanup(serverId: string): Promise<CleanupView>;
+  // C-CL4: POST /api/recordings/{id}/cleanup, 202 with the view. A 409 (no AI model set up) has no code in its body, so
+  // it is ApiFailure('client', 409) and callers tell it by status.
+  startCleanup(serverId: string, request?: StartCleanupRequest): Promise<CleanupView>;
+  // C-V7: GET /api/vocabulary/phone, the merged list the phone syncs.
+  getPhoneVocabulary(): Promise<PhoneVocabularyView>;
+  // C-V2: POST /api/vocabulary (201).
+  addTerm(request: AddTermRequest): Promise<AddTermResult>;
+  // C-V2: PUT /api/vocabulary/{id}.
+  updateTerm(id: string, request: UpdateTermRequest): Promise<TermRowView>;
+  // C-V3: GET /api/vocabulary/affected?heard=..&exclude=.. : the person's other recordings that say these forms.
+  getAffected(heard: string[], excludeRecordingId?: string): Promise<AffectedView>;
+  // C-S1: GET and PUT /api/settings/cleanup. The PUT changes only the fields sent.
+  getCleanupSettings(): Promise<CleanupSettingsView>;
+  putCleanupSettings(patch: CleanupSettingsRequest): Promise<CleanupSettingsView>;
 }

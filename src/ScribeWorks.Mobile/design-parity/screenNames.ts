@@ -15,6 +15,11 @@ export const screenNames = [
   'p9-shared',
   'p10-settings-with-webhooks',
   'p11-keep-one-recording-out',
+  // SCR-4's four screens: compare with design/scr-4-cleanup/png/p10-* to p13-*.
+  'p10-settings-cleanup',
+  'p11-vocabulary',
+  'p12-recording-clean-raw',
+  'p13-write-as',
 ] as const;
 
 // SCR-9's two screens: their test titles, compared with design/scr-9-webhooks/png/p10-* and p11-*.

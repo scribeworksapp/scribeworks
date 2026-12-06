@@ -1,11 +1,14 @@
+import { Dialog } from '../../components/Dialog';
+
 type Props = { title: string; error: string | null; onConfirm: () => void; onCancel: () => void };
 
 export function DeleteDialog({ title, error, onConfirm, onCancel }: Props) {
   return (
-    <div
+    <Dialog
+      title="Delete recording"
       role="alertdialog"
-      aria-label="Delete recording"
-      className="panel mt-3 grid gap-3 border-danger p-4"
+      onClose={onCancel}
+      className="border-danger"
     >
       <p className="text-ink">Delete “{title}” from the server?</p>
       {error && (
@@ -23,12 +26,13 @@ export function DeleteDialog({ title, error, onConfirm, onCancel }: Props) {
         </button>
         <button
           type="button"
+          data-autofocus
           onClick={onCancel}
           className="rounded-lg border border-edge px-3 py-1.5 text-sm text-ink"
         >
           Cancel
         </button>
       </div>
-    </div>
+    </Dialog>
   );
 }

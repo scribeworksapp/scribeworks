@@ -1,9 +1,13 @@
 import { createSTT } from 'react-native-sherpa-onnx/stt';
 import type { ModelFiles } from '../core/transcribe/ModelStore';
+import { prepareHotwords, type HotwordFiles, type HotwordOptions } from './hotwords';
 import type { Decoded, Decoder } from './types';
 
 // Inference threads. The binding's default is 1; phones have 4 or more fast cores.
 export const STT_THREADS = 4;
+
+// The spike's starting score (SCR-4); to be tuned on a phone.
+const HOTWORDS_SCORE = 1.5;
 
 const WHISPER_ROLES = ['encoder', 'decoder', 'tokens'];
 const TRANSDUCER_ROLES = ['encoder', 'decoder', 'joiner', 'tokens'];
@@ -28,10 +32,52 @@ function languageCode(lang: string | undefined): string {
   return (lang ?? '').replace(/^<\|/, '').replace(/\|>$/, '').trim();
 }
 
+async function createTransducer(
+  config: Parameters<typeof createSTT>[0],
+  directory: string,
+  hotwords: HotwordSetup | undefined,
+) {
+  let options: HotwordOptions | null = null;
+  if (hotwords) {
+    try {
+      options = await prepareHotwords(directory, hotwords.words, hotwords.files);
+    } catch (error) {
+      console.warn(`Hotwords skipped: ${errorKind(error)}`);
+    }
+  }
+  if (!options) return createSTT(config);
+  try {
+    return await createSTT({
+      ...config,
+      hotwordsFile: options.hotwordsFile,
+      hotwordsScore: HOTWORDS_SCORE,
+      modelingUnit: 'bpe',
+      bpeVocab: options.bpeVocab,
+    });
+  } catch (error) {
+    console.warn(`Hotwords failed, loading without: ${errorKind(error)}`);
+    return createSTT(config);
+  }
+}
+
+const errorKind = (error: unknown) => (error instanceof Error ? error.name : typeof error);
+
 // A sherpa-onnx offline recogniser over one model: whisper when the model has no joiner file, a nemo transducer
 // (Parakeet) when it has. The binding loads a model from a directory, so the model's files must sit in one (the model
 // store downloads them side by side).
-export async function createSherpaDecoder(model: ModelFiles, language: string): Promise<Decoder> {
+export interface HotwordSetup {
+  // The phone's write-as words (D7). Only a transducer uses them, and only when a bpe.vocab sits beside the model (D17).
+  words: readonly string[];
+  files: HotwordFiles;
+}
+
+// Hotwords never make transcription fail: when preparing them or loading the model with them throws, the decoder loads
+// without. Only the kind of error is logged, never the words.
+export async function createSherpaDecoder(
+  model: ModelFiles,
+  language: string,
+  hotwords?: HotwordSetup,
+): Promise<Decoder> {
   const transducer = model.files.joiner !== undefined;
   const roles = transducer ? TRANSDUCER_ROLES : WHISPER_ROLES;
   const files = roles.map((role) => {
@@ -43,20 +89,20 @@ export async function createSherpaDecoder(model: ModelFiles, language: string): 
   if (files.some((file) => plainPath(directoryOf(file)) !== directory))
     throw new Error(`The ${model.id} model files are not in one folder.`);
 
-  const stt = await createSTT(
-    transducer
-      ? {
-          modelPath: { type: 'file', path: directory },
-          modelType: 'nemo_transducer',
-          numThreads: STT_THREADS,
-        }
-      : {
-          modelPath: { type: 'file', path: directory },
-          modelType: 'whisper',
-          numThreads: STT_THREADS,
-          modelOptions: { whisper: { language: whisperLanguage(language), task: 'transcribe' } },
-        },
-  );
+  const transducerConfig = {
+    modelPath: { type: 'file' as const, path: directory },
+    modelType: 'nemo_transducer' as const,
+    numThreads: STT_THREADS,
+  };
+  const whisperConfig = {
+    modelPath: { type: 'file' as const, path: directory },
+    modelType: 'whisper' as const,
+    numThreads: STT_THREADS,
+    modelOptions: { whisper: { language: whisperLanguage(language), task: 'transcribe' as const } },
+  };
+  const stt = transducer
+    ? await createTransducer(transducerConfig, directory, hotwords)
+    : await createSTT(whisperConfig);
   // Release intent is kept apart from the destroy promise: a failed destroy can be retried, but the recogniser may be
   // half torn down, so the decoder never decodes again once release was asked for.
   let released = false;

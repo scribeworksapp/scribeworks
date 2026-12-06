@@ -11,6 +11,7 @@ export const screenTestIds = {
   plaudDevice: 'screen-p8-plaud-device',
   shared: 'screen-p9-shared',
   sharedRecording: 'screen-p13-shared-recording',
+  vocabulary: 'screen-p11-vocabulary',
 } as const;
 
 // The sections P6 (Settings) is made of; each section's root view carries its id.
@@ -18,6 +19,7 @@ export const settingsSectionTestIds = {
   account: 'section-settings-account',
   transcription: 'section-settings-transcription',
   upload: 'section-settings-upload',
+  cleanup: 'section-settings-cleanup',
   integrations: 'section-settings-integrations',
   agents: 'section-settings-agents',
 } as const;

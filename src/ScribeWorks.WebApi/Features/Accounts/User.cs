@@ -1,3 +1,5 @@
+using ScribeWorks.WebApi.Features.Cleanup.Data;
+using ScribeWorks.WebApi.Features.Cleanup.Engine;
 using ScribeWorks.WebApi.Features.Summaries.Data;
 
 namespace ScribeWorks.WebApi.Features.Accounts;
@@ -23,4 +25,11 @@ public class User
     public SummaryMode? SummaryMode { get; set; }
 
     public Guid? SummaryTemplateId { get; set; }
+
+    // Their clean-up settings (D4, D1, D2): run after every upload, the mode to run in, and what a recording opens in.
+    public bool CleanupAuto { get; set; } = true;
+
+    public CleanupMode CleanupDefaultMode { get; set; } = CleanupMode.Light;
+
+    public CleanupOpenIn CleanupOpenIn { get; set; } = CleanupOpenIn.Clean;
 }

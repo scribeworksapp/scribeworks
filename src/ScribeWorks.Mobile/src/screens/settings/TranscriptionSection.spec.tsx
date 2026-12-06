@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import type { ModelState, ModelStore } from '../../core/transcribe/ModelStore';
 import { createFakeModelStore } from '../../core/transcribe/fakeTranscribe';
+import { createFakeVocabularyStore } from '../../core/vocabulary/fakeVocabularyStore';
 import { ServicesProvider } from '../../services/ServicesProvider';
 import { TranscriptionSection } from './TranscriptionSection';
 
@@ -59,5 +60,22 @@ describe('transcription settings', () => {
     await fireEvent.press(screen.getByRole('radio', { name: 'Thai' }));
     expect(screen.queryAllByRole('radio')).toHaveLength(0);
     expect(screen.getByText('Thai')).toBeOnTheScreen();
+  });
+
+  it('shows the vocabulary count and when it synced', async () => {
+    const vocabularyStore = createFakeVocabularyStore({
+      stamp: 's',
+      syncedAt: new Date(Date.now() - 2 * 60000).toISOString(),
+      hotwords: [],
+      counts: { all: 64, mine: 23, server: 41 },
+      rows: [],
+    });
+    await render(
+      <ServicesProvider overrides={{ models: createFakeModelStore(), vocabularyStore }}>
+        <TranscriptionSection />
+      </ServicesProvider>,
+    );
+    expect(await screen.findByText('64 words')).toBeOnTheScreen();
+    expect(screen.getByText(/synced 2 min ago/)).toBeOnTheScreen();
   });
 });

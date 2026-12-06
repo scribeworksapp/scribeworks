@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { Alert, Share } from 'react-native';
 import { useAudioPlayer } from 'expo-audio';
 import { createFakePipeline } from '../../core/pipeline/fakePipeline';
@@ -12,6 +12,12 @@ import { createFakeWebhooksApi } from '../../core/webhooks/fakeWebhooksApi';
 import { createFakeModelStore } from '../../core/transcribe/fakeTranscribe';
 import { RecordingScreen } from './RecordingScreen';
 import { remainingLabel, seekFraction, whenLabel } from './segmentLogic';
+import { createFakeLiveConnection } from '@scribeworks/core/testing';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import type { CleanupView } from '../../core/cleanup/types';
+import { ApiFailure } from '../../core/upload/RecordingsApi';
+import { createFakeRecordingsApi } from '../../core/upload/fakeUpload';
 
 const mockBack = jest.fn();
 jest.mock('expo-router', () => ({
@@ -289,5 +295,113 @@ describe('player and date helpers', () => {
     const now = new Date(2026, 11, 5, 10, 48);
     expect(whenLabel('2026-12-05T10:02:00+07:00', now)).toBe('Today 10:02');
     expect(whenLabel('2026-12-01T12:44:00+07:00', now)).toBe('Tue 12:44');
+  });
+});
+
+const cleanupGolden = (name: string): CleanupView =>
+  JSON.parse(
+    readFileSync(join(__dirname, '../../../../contracts/cleanup', `${name}.json`), 'utf8'),
+  ) as CleanupView;
+
+// A recording that is on the server (serverId srv-1) when `cleaned` is not undefined; the fake server knows `view`.
+async function setupCleanup(
+  view: CleanupView | Error | null,
+  opts: { uploaded?: boolean; live?: ReturnType<typeof createFakeLiveConnection> } = {},
+) {
+  const { uploaded = true, live } = opts;
+  const repo: RecordingsRepo = createFakeRecordingsRepo();
+  const api = createFakeRecordingsApi();
+  await repo.add(base);
+  if (uploaded) await repo.update('rec-1', { serverId: 'srv-1' });
+  await repo.appendSegments('rec-1', [
+    { startMs: 0, endMs: 4000, text: 'Hello there' },
+    { startMs: 4000, endMs: 9000, text: 'Second line' },
+  ]);
+  if (view instanceof Error) jest.spyOn(api, 'getCleanup').mockRejectedValue(view);
+  else if (view) api.cleanups.set('srv-1', view);
+  const speakers = createFakeSpeakersApi();
+  speakers.failWith('get', new ApiFailure('offline'));
+  const session = createFakeSessionStore(
+    live
+      ? { serverUrl: 'https://s.example', secret: 'swd_x', deviceId: 'd', me: {} as never }
+      : null,
+  );
+  await render(
+    <ServicesProvider
+      overrides={{
+        repo,
+        api,
+        pipeline: createFakePipeline(),
+        speakers,
+        session,
+        ...(live ? { live: () => live } : {}),
+      }}
+    >
+      <RecordingScreen />
+    </ServicesProvider>,
+  );
+  return { api };
+}
+
+describe('recording clean-up', () => {
+  beforeEach(() => jest.clearAllMocks());
+
+  it('shows the switch once the server has clean text', async () => {
+    await setupCleanup(cleanupGolden('cleanup-ready'));
+    expect(
+      await screen.findByText('We deploy it with kubectl on the Halyard cluster.'),
+    ).toBeOnTheScreen();
+    expect(screen.getByTestId('cleanup-switch')).toBeOnTheScreen();
+    expect(screen.getByText('Cleaned · Light')).toBeOnTheScreen();
+    expect(screen.queryByText('Hello there')).toBeNull();
+
+    await fireEvent.press(screen.getByText('Raw'));
+    expect(await screen.findByText('Hello there')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByText('Clean'));
+    expect(await screen.findByText(/We deploy it with/)).toBeOnTheScreen();
+  });
+
+  it('opens in raw when openIn is raw', async () => {
+    await setupCleanup({ ...cleanupGolden('cleanup-ready'), openIn: 'raw' });
+    expect(await screen.findByTestId('cleanup-switch')).toBeOnTheScreen();
+    expect(screen.getByText('Hello there')).toBeOnTheScreen();
+    expect(screen.queryByText(/We deploy it with/)).toBeNull();
+  });
+
+  it('shows raw with no switch before upload', async () => {
+    const { api } = await setupCleanup(cleanupGolden('cleanup-ready'), { uploaded: false });
+    expect(await screen.findByText('Hello there')).toBeOnTheScreen();
+    expect(screen.queryByTestId('cleanup-switch')).toBeNull();
+    expect(screen.queryByTestId('cleanup-status')).toBeNull();
+    expect(api.startedCleanups).toEqual([]);
+  });
+
+  it('a failed clean-up fetch keeps the raw text', async () => {
+    await setupCleanup(new ApiFailure('server', 500));
+    expect(await screen.findByText('Hello there')).toBeOnTheScreen();
+    expect(screen.queryByTestId('cleanup-switch')).toBeNull();
+    expect(screen.queryByTestId('cleanup-error')).toBeNull();
+  });
+
+  it('while cleaning shows raw with the progress', async () => {
+    await setupCleanup(cleanupGolden('cleanup-running'));
+    expect(await screen.findByText('Cleaning up 40%')).toBeOnTheScreen();
+    expect(screen.getByText('Hello there')).toBeOnTheScreen();
+    expect(screen.queryByTestId('cleanup-switch')).toBeNull();
+  });
+
+  it('Retry on a failed clean-up posts with no body', async () => {
+    const { api } = await setupCleanup(cleanupGolden('cleanup-failed'));
+    await fireEvent.press(await screen.findByText('Retry'));
+    await waitFor(() => expect(api.startedCleanups).toEqual([{ serverId: 'srv-1', request: {} }]));
+  });
+
+  it('reads again when the server says the recording changed', async () => {
+    const live = createFakeLiveConnection();
+    const { api } = await setupCleanup(cleanupGolden('cleanup-running'), { live });
+    await screen.findByText('Cleaning up 40%');
+    api.cleanups.set('srv-1', cleanupGolden('cleanup-ready'));
+    await act(async () => live.deliver({ type: 'recordingChanged', recordingId: 'srv-1' }));
+    expect(await screen.findByText('Cleaned · Light')).toBeOnTheScreen();
   });
 });

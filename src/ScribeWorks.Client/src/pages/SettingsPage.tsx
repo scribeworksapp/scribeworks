@@ -4,12 +4,14 @@ import { listPeople } from '../api/people';
 import { useMe } from '../SignInGate';
 import { AgentsSection } from './settings/agents/AgentsSection';
 import { PeopleSection } from './settings/PeopleSection';
+import { CleanupSection } from './settings/cleanup/CleanupSection';
 import { PhonesSection } from './settings/PhonesSection';
 import { SignInSection } from './settings/SignInSection';
 import { ServerWebhooksSection } from './settings/ServerWebhooksSection';
 import { StorageSection } from './settings/StorageSection';
 import { SummariesSection } from './settings/summaries/SummariesSection';
 import { TemplatesSection } from './settings/summaries/TemplatesSection';
+import { VocabularySection } from './settings/vocabulary/VocabularySection';
 import { WebhooksSection } from './settings/WebhooksSection';
 
 type SectionProps = { onPendingChange?: (pending: number) => void };
@@ -17,6 +19,8 @@ type SectionEntry = { id: string; label: string; Section: ComponentType<SectionP
 
 const you: SectionEntry[] = [
   { id: 'phones', label: 'Phones', Section: PhonesSection },
+  { id: 'vocabulary', label: 'Vocabulary', Section: VocabularySection },
+  { id: 'clean-up', label: 'Clean-up', Section: CleanupSection },
   { id: 'summaries', label: 'Summaries', Section: SummariesSection },
   { id: 'summary-templates', label: 'Summary templates', Section: TemplatesSection },
   { id: 'agents', label: 'Agents', Section: AgentsSection },

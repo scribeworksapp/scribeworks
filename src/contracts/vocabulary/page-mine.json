@@ -1,0 +1,73 @@
+{
+  "list": "mine",
+  "canEditServer": false,
+  "counts": {
+    "mine": 23,
+    "server": 41
+  },
+  "rows": [
+    {
+      "id": "0b6f2f0e-6f51-4c1b-9d57-5d0c1f6a1a01",
+      "writeAs": "kubectl",
+      "heardAs": [
+        "cube control"
+      ],
+      "note": null,
+      "appliedLabel": "0",
+      "lastAppliedLabel": "—",
+      "addedLabel": "Just now · from a transcript",
+      "addedByLabel": "You",
+      "flags": [
+        "commonWord"
+      ],
+      "cleaningCount": 5
+    },
+    {
+      "id": "0b6f2f0e-6f51-4c1b-9d57-5d0c1f6a1a02",
+      "writeAs": "MinIO",
+      "heardAs": [
+        "min io",
+        "mini o"
+      ],
+      "note": "Our object store",
+      "appliedLabel": "17 in 4 recordings",
+      "lastAppliedLabel": "Tue 25 Nov",
+      "addedLabel": "20 Nov · typed",
+      "addedByLabel": "You",
+      "flags": [],
+      "cleaningCount": 0
+    },
+    {
+      "id": "0b6f2f0e-6f51-4c1b-9d57-5d0c1f6a1a03",
+      "writeAs": "Grafana Loki",
+      "heardAs": [],
+      "note": null,
+      "appliedLabel": "3 in 2 recordings",
+      "lastAppliedLabel": "Thu 20 Nov",
+      "addedLabel": "3 Nov · CSV",
+      "addedByLabel": "You",
+      "flags": [
+        "spellingOnly"
+      ],
+      "cleaningCount": 0
+    },
+    {
+      "id": "0b6f2f0e-6f51-4c1b-9d57-5d0c1f6a1a04",
+      "writeAs": "Postgres",
+      "heardAs": [
+        "postcards"
+      ],
+      "note": null,
+      "appliedLabel": "2 in 2 recordings",
+      "lastAppliedLabel": "Wed 19 Nov",
+      "addedLabel": "1 Nov · typed",
+      "addedByLabel": "You",
+      "flags": [
+        "overridesServer"
+      ],
+      "cleaningCount": 0
+    }
+  ],
+  "total": 23,
+  "moreLabel": "Showing 4 of 23"
+}

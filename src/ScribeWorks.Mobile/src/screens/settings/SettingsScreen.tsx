@@ -2,6 +2,7 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { fonts, useTheme } from '../../theme';
 import { screenTestIds } from '../screenTestIds';
 import { AccountSection } from './AccountSection';
+import { CleanupSection } from './CleanupSection';
 import { AgentsSection } from './AgentsSection';
 import { IntegrationsSection } from './IntegrationsSection';
 import { TranscriptionSection } from './TranscriptionSection';
@@ -33,6 +34,7 @@ export function SettingsScreen() {
         <Header>TRANSCRIPTION</Header>
         <TranscriptionSection />
       </View>
+      <CleanupSection />
       <View style={styles.group}>
         <Header>UPLOAD</Header>
         <UploadSection />

@@ -1,4 +1,5 @@
 import { api } from './client';
+import type { TranscriptVersion } from './cleanupTypes';
 import type { RecordingPage, TranscriptFormat } from './recordingsTypes';
 import type { RecordingWebhooks, SendToWebhooksRequest } from './webhooksTypes';
 
@@ -13,6 +14,6 @@ export const recordingApi = {
   setSendToWebhooks: (id: string, send: boolean) =>
     api.put<RecordingWebhooks>(`${base(id)}/webhooks`, { send } satisfies SendToWebhooksRequest),
   audioDownloadUrl: (id: string) => `${base(id)}/audio?download=1`,
-  transcriptUrl: (id: string, format: TranscriptFormat) =>
-    `${base(id)}/transcript?format=${format}`,
+  transcriptUrl: (id: string, format: TranscriptFormat, version: TranscriptVersion = 'raw') =>
+    `${base(id)}/transcript?format=${format}${version === 'raw' ? '' : `&version=${version}`}`,
 };

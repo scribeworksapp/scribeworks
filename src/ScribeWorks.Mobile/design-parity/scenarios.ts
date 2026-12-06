@@ -21,6 +21,11 @@ import doneGolden from '../../contracts/speakers/recording-page-speakers.json';
 import needsAudioGolden from '../../contracts/speakers/recording-page-needs-audio.json';
 import { createFakeWebhooksApi } from '../src/core/webhooks/fakeWebhooksApi';
 import type { SummaryCard } from '../src/core/summary/types';
+import type { CleanupView } from '../src/core/cleanup/types';
+import type { PhoneVocabularyView } from '../src/core/vocabulary/types';
+import { createFakeVocabularyStore } from '../src/core/vocabulary/fakeVocabularyStore';
+import cleanupReadyGolden from '../../contracts/cleanup/cleanup-ready.json';
+import phoneVocabularyGolden from '../../contracts/vocabulary/phone.json';
 import { createFakeRecordingsApi } from '../src/core/upload/fakeUpload';
 import noSummaryGolden from '../../contracts/summaries/summary-card-none.json';
 import { createFakeSessionStore } from '../src/core/session/fakeSessionStore';
@@ -29,6 +34,8 @@ import { PlaudDeviceScreen } from '../src/screens/plaud/PlaudDeviceScreen';
 import { RecordingScreen } from '../src/screens/recording/RecordingScreen';
 import { RecordScreen } from '../src/screens/record/RecordScreen';
 import { RecordingsScreen } from '../src/screens/home/RecordingsScreen';
+import { WriteAsSheet } from '../src/screens/recording/cleanup/WriteAsSheet';
+import { VocabularyScreen } from '../src/screens/settings/VocabularyScreen';
 import { SettingsScreen } from '../src/screens/settings/SettingsScreen';
 import { SharedScreen } from '../src/screens/shared/SharedScreen';
 import { SignInScreen } from '../src/screens/signIn/SignInScreen';
@@ -410,6 +417,89 @@ async function seedKeepOut(): Promise<Partial<Services>> {
   return { repo, webhooks, api: apiWithNoSummary('srv-1') };
 }
 
+// SCR-4. The phone's synced vocabulary (the C-V7 golden: 64 words), synced two minutes ago by the phone's clock.
+const seedVocabulary = () =>
+  createFakeVocabularyStore({
+    ...(phoneVocabularyGolden as PhoneVocabularyView),
+    syncedAt: new Date(Date.now() - 2 * 60000 - 5000).toISOString(),
+  });
+
+// P10 and P11: signed in, with the vocabulary synced.
+async function seedSignedInWithVocabulary(): Promise<Partial<Services>> {
+  return { ...(await seedSignedIn()), vocabularyStore: seedVocabulary() };
+}
+
+// P12: an uploaded recording whose server copy is cleaned up (the ready golden, Light), opening on Clean. The phone's
+// raw lines are the golden's clean lines with each fix put back to what was heard.
+const cleanup = cleanupReadyGolden as CleanupView;
+async function seedCleanRecording(): Promise<Partial<Services>> {
+  const repo = createMemoryRepo({ newId: () => 'r1' });
+  const { recording } = await repo.add({
+    ...row(
+      'Architecture sync: blob storage',
+      'plaud',
+      'Plaud NOTE',
+      `${mockupsDay}T11:00:00+07:00`,
+      2851000,
+      'arch',
+    ),
+    audioUri: 'file:///harness/arch.m4a',
+  });
+  await repo.update(recording.id, { stage: 'uploaded', serverId: 'server-1', words: 6120 });
+  const segments = cleanup.segments ?? [];
+  await repo.appendSegments(
+    recording.id,
+    segments.map((s, i) => ({
+      startMs: s.startMs,
+      endMs: segments[i + 1]?.startMs ?? s.startMs + 8000,
+      text: [...s.fixes]
+        .sort((a, b) => b.start - a.start)
+        .reduce((text, f) => text.slice(0, f.start) + f.heardAs + text.slice(f.end), s.text),
+    })),
+  );
+  harness.params = { id: recording.id };
+  harness.player = { playing: false, currentTime: 0 };
+  const api = apiWithNoSummary('server-1');
+  api.cleanups.set('server-1', cleanup);
+  // Speakers not found yet, so the screen shows the plain transcript the Clean and Raw switch works on.
+  const golden = needsAudioGolden as RecordingSpeakers;
+  const speakers = createFakeSpeakersApi();
+  speakers.get = async () => ({
+    speakers: { ...golden.speakers, state: 'none', statusLabel: null },
+    segments: [],
+    audioUrl: null,
+  });
+  return { repo, api, speakers, vocabularyStore: seedVocabulary() };
+}
+
+// P13: Write as from a long press on "cube control", which 4 other recordings also say.
+async function seedWriteAs(): Promise<Partial<Services>> {
+  const api = createFakeRecordingsApi();
+  api.affectedIds = ['r2', 'r3', 'r4', 'r5'];
+  return { ...(await seedSignedInWithVocabulary()), api };
+}
+
+// Types the word to write into the Write as sheet.
+async function typeWriteAs(): Promise<void> {
+  const input = document.querySelector<HTMLInputElement>('input[aria-label="Write as"]');
+  if (!input) return;
+  const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!;
+  setValue.call(input, 'kubectl');
+  input.dispatchEvent(new Event('input', { bubbles: true }));
+  await new Promise((resolve) => setTimeout(resolve, 400));
+}
+
+// Scrolls Settings so the Clean-up group sits at the bottom of the phone, as in the P10 mock-up.
+async function scrollToCleanup(): Promise<void> {
+  await new Promise((resolve) => setTimeout(resolve, 150));
+  const page = document.querySelector<HTMLElement>('[data-testid="screen-p6-settings"]');
+  const group = document.querySelector<HTMLElement>('[data-testid="section-settings-cleanup"]');
+  if (page && group)
+    page.scrollTop +=
+      group.getBoundingClientRect().bottom - page.getBoundingClientRect().bottom + 16;
+  await new Promise((resolve) => setTimeout(resolve, 50));
+}
+
 // Scrolls Settings to the bottom, where the Integrations section is.
 async function scrollToIntegrations(): Promise<void> {
   await new Promise((resolve) => setTimeout(resolve, 150));
@@ -492,5 +582,26 @@ export const scenarios: Record<(typeof screenNames)[number], Scenario> = {
       createElement(RecordingScreen, { now: () => new Date(`${mockupsDay}T10:48:00+07:00`) }),
     seed: seedKeepOut,
     after: openMenu,
+  },
+  'p10-settings-cleanup': {
+    Screen: SettingsScreen,
+    seed: seedSignedInWithVocabulary,
+    after: scrollToCleanup,
+  },
+  'p11-vocabulary': { Screen: VocabularyScreen, seed: seedSignedInWithVocabulary },
+  'p12-recording-clean-raw': {
+    Screen: () =>
+      createElement(RecordingScreen, { now: () => new Date(`${mockupsDay}T11:58:00+07:00`) }),
+    seed: seedCleanRecording,
+  },
+  'p13-write-as': {
+    Screen: () =>
+      createElement(WriteAsSheet, {
+        line: { index: 2, startMs: 796000, text: 'cube control' },
+        serverId: 'server-1',
+        onClose: () => undefined,
+      }),
+    seed: seedWriteAs,
+    after: typeWriteAs,
   },
 };

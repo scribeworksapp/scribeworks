@@ -3,6 +3,7 @@ import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import type { SpeakerRow } from '../../../core/speakers/SpeakersApi';
 import { fonts, useTheme } from '../../../theme';
 import { SpeakerAvatar } from './SpeakerAvatar';
+import type { TranscriptLine } from '../cleanup/LineActions';
 import type { Turn } from './turns';
 
 export interface SpeakerTurnProps {
@@ -11,10 +12,19 @@ export interface SpeakerTurnProps {
   playingIndex: number;
   onSeek(ms: number): void;
   onName(speakerId: string): void;
+  // A long press on a line opens its actions (P12). Left out, lines have no long press.
+  onLineLongPress?(line: TranscriptLine): void;
 }
 
 // One turn: the speaker's avatar and name, then their lines.
-export const SpeakerTurn: FC<SpeakerTurnProps> = ({ turn, row, playingIndex, onSeek, onName }) => {
+export const SpeakerTurn: FC<SpeakerTurnProps> = ({
+  turn,
+  row,
+  playingIndex,
+  onSeek,
+  onName,
+  onLineLongPress,
+}) => {
   const { colors } = useTheme();
   return (
     <View style={[styles.turn, { borderColor: colors.edge }]}>
@@ -51,6 +61,11 @@ export const SpeakerTurn: FC<SpeakerTurnProps> = ({ turn, row, playingIndex, onS
           accessibilityRole="button"
           accessibilityState={{ selected: line.index === playingIndex }}
           onPress={() => onSeek(line.startMs)}
+          onLongPress={
+            onLineLongPress
+              ? () => onLineLongPress({ index: line.index, startMs: line.startMs, text: line.text })
+              : undefined
+          }
           style={[
             styles.line,
             line.index === playingIndex && { backgroundColor: colors.signalSoft },

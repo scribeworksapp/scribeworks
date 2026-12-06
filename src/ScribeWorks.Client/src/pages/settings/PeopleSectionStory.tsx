@@ -1,3 +1,4 @@
+import { ToastProvider } from '../../components/Toast';
 import { MeProvider } from '../../SignInGate';
 import { LiveStoryHost } from '../../test-support/liveInStory';
 import { SettingsPage } from '../SettingsPage';
@@ -7,7 +8,10 @@ export function PeopleSectionStory() {
   return (
     <MeProvider>
       <LiveStoryHost>
-        <SettingsPage />
+        {/* The app's root has a ToastProvider (main.tsx); the clean-up and vocabulary controls need it. */}
+        <ToastProvider>
+          <SettingsPage />
+        </ToastProvider>
       </LiveStoryHost>
     </MeProvider>
   );

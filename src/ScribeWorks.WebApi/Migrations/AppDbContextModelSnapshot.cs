@@ -72,6 +72,23 @@ namespace ScribeWorks.WebApi.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("TEXT");
 
+                    b.Property<bool>("CleanupAuto")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasDefaultValue(true);
+
+                    b.Property<string>("CleanupDefaultMode")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT")
+                        .HasDefaultValue("Light");
+
+                    b.Property<string>("CleanupOpenIn")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT")
+                        .HasDefaultValue("Clean");
+
                     b.Property<long>("CreatedAt")
                         .HasColumnType("INTEGER");
 
@@ -374,6 +391,182 @@ namespace ScribeWorks.WebApi.Migrations
                             Id = 1,
                             AgentsEnabled = true
                         });
+                });
+
+            modelBuilder.Entity("ScribeWorks.WebApi.Features.Cleanup.Data.CleanSegment", b =>
+                {
+                    b.Property<Guid>("RecordingId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Index")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Fixes")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("FixesJson");
+
+                    b.Property<bool>("KeptRaw")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("ParagraphStart")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("RecordingId", "Index");
+
+                    b.ToTable("CleanSegments");
+                });
+
+            modelBuilder.Entity("ScribeWorks.WebApi.Features.Cleanup.Data.CleanTranscript", b =>
+                {
+                    b.Property<Guid>("RecordingId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<long?>("CleanedAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("FailedParts")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("FailedPartsJson");
+
+                    b.Property<string>("FailureKind")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("KeptRawCount")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Mode")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ModelName")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("PartsDone")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("PartsTotal")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long>("QueuedAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("RemovedWords")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<Guid?>("RequestedByUserId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("RequestedMode")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("RerunRequested")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Rewrites")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long?>("StartedAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("State")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("TriggerTermId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("VocabularyFixes")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("RecordingId");
+
+                    b.HasIndex("TriggerTermId");
+
+                    b.HasIndex("State", "QueuedAt");
+
+                    b.ToTable("CleanTranscripts");
+                });
+
+            modelBuilder.Entity("ScribeWorks.WebApi.Features.Cleanup.Data.VocabularyApplication", b =>
+                {
+                    b.Property<Guid>("TermId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("RecordingId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Count")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long>("LastAppliedAt")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("TermId", "RecordingId");
+
+                    b.HasIndex("RecordingId");
+
+                    b.ToTable("VocabularyApplications");
+                });
+
+            modelBuilder.Entity("ScribeWorks.WebApi.Features.Cleanup.Data.VocabularyHeardAs", b =>
+                {
+                    b.Property<Guid>("TermId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Text")
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("AddedAt")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("TermId", "Text");
+
+                    b.HasIndex("Text");
+
+                    b.ToTable("VocabularyHeardAs");
+                });
+
+            modelBuilder.Entity("ScribeWorks.WebApi.Features.Cleanup.Data.VocabularyTerm", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("AddedAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<Guid>("AddedByUserId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Note")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("OwnerUserId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("WriteAs")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OwnerUserId");
+
+                    b.ToTable("VocabularyTerms");
                 });
 
             modelBuilder.Entity("ScribeWorks.WebApi.Features.DeviceSessions.Data.DeviceSession", b =>
@@ -1305,6 +1498,56 @@ namespace ScribeWorks.WebApi.Migrations
                         .HasForeignKey("ClientId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("ScribeWorks.WebApi.Features.Cleanup.Data.CleanSegment", b =>
+                {
+                    b.HasOne("ScribeWorks.WebApi.Features.Cleanup.Data.CleanTranscript", null)
+                        .WithMany()
+                        .HasForeignKey("RecordingId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ScribeWorks.WebApi.Features.Cleanup.Data.CleanTranscript", b =>
+                {
+                    b.HasOne("ScribeWorks.WebApi.Features.Recordings.Data.Recording", null)
+                        .WithOne()
+                        .HasForeignKey("ScribeWorks.WebApi.Features.Cleanup.Data.CleanTranscript", "RecordingId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ScribeWorks.WebApi.Features.Cleanup.Data.VocabularyApplication", b =>
+                {
+                    b.HasOne("ScribeWorks.WebApi.Features.Recordings.Data.Recording", null)
+                        .WithMany()
+                        .HasForeignKey("RecordingId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("ScribeWorks.WebApi.Features.Cleanup.Data.VocabularyTerm", null)
+                        .WithMany()
+                        .HasForeignKey("TermId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ScribeWorks.WebApi.Features.Cleanup.Data.VocabularyHeardAs", b =>
+                {
+                    b.HasOne("ScribeWorks.WebApi.Features.Cleanup.Data.VocabularyTerm", null)
+                        .WithMany()
+                        .HasForeignKey("TermId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ScribeWorks.WebApi.Features.Cleanup.Data.VocabularyTerm", b =>
+                {
+                    b.HasOne("ScribeWorks.WebApi.Features.Accounts.User", null)
+                        .WithMany()
+                        .HasForeignKey("OwnerUserId")
+                        .OnDelete(DeleteBehavior.Cascade);
                 });
 
             modelBuilder.Entity("ScribeWorks.WebApi.Features.DeviceSessions.Data.DeviceSession", b =>

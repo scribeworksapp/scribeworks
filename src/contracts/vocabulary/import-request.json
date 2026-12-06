@@ -1,0 +1,4 @@
+{
+  "list": "server",
+  "csv": "write_as,heard_as,note\nNorthwind,north wind,Customer name\nHalyard,hallyard|hal yard,\n"
+}

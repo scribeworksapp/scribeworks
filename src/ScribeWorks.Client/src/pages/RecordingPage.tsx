@@ -6,6 +6,7 @@ import { recordingApi } from '../api/recording';
 import type { RecordingPage as RecordingView } from '../api/recordingsTypes';
 import type { SummaryCard as SummaryCardView } from '../api/summaryTypes';
 import { useLiveEvent, useReReadOnLive } from '../realtime/hooks';
+import { useMe } from '../SignInGate';
 import { currentSegment } from './recording/currentSegment';
 import { NoAccess, AccessLost } from './recording/NoAccess';
 import { ViewerBanner } from './recording/ViewerBanner';
@@ -13,7 +14,15 @@ import { ShareButton } from './recording/ShareButton';
 import { DeleteDialog } from './recording/DeleteDialog';
 import { DetailsPanel } from './recording/DetailsPanel';
 import { DownloadCard, DownloadMenu } from './recording/DownloadMenu';
-import { findMatches } from './recording/findMatches';
+import { ChangesView } from './recording/cleanup/ChangesView';
+import { CleanupBanner } from './recording/cleanup/CleanupBanner';
+import { CleanupPill } from './recording/cleanup/CleanupPill';
+import { CleanupTranscript } from './recording/cleanup/CleanupTranscript';
+import { findInViews } from './recording/cleanup/findInViews';
+import { ModeMenu } from './recording/cleanup/ModeMenu';
+import { SelectionToolbar } from './recording/cleanup/SelectionToolbar';
+import { useCleanupView } from './recording/cleanup/useCleanupView';
+import { ViewSwitch } from './recording/cleanup/ViewSwitch';
 import { formatClock } from './recording/formatClock';
 import { linkedMoment } from './recording/linkedMoment';
 import { Player } from './recording/Player';
@@ -137,6 +146,10 @@ function RecordingBody({
 }) {
   const navigate = useNavigate();
   const audio = useRef<HTMLAudioElement>(null);
+  const me = useMe();
+  const isAdmin = me?.isAdmin === true;
+  const transcriptBody = useRef<HTMLDivElement>(null);
+  const { view, setView } = useCleanupView(recording.cleanup);
   // An agent's link (?t=<seconds>) opens the page at that moment, paused, with its line highlighted (W10).
   const [searchParams] = useSearchParams();
   const linkedSecond = linkedMoment(searchParams.get('t'), recording.durationMs);
@@ -217,11 +230,13 @@ function RecordingBody({
 
   const matches = useMemo(
     () =>
-      findMatches(
+      findInViews(
+        view,
         recording.segments.map((s) => s.text),
+        (recording.cleanup.segments ?? []).map((s) => s.text),
         query,
       ),
-    [recording.segments, query],
+    [view, recording.segments, recording.cleanup.segments, query],
   );
 
   function seek(startMs: number) {
@@ -283,6 +298,7 @@ function RecordingBody({
             {!viewer && <ShareButton recordingId={recording.id} title={recording.title} />}
             <DownloadMenu
               id={recording.id}
+              cleanup={recording.cleanup}
               hasAudio={recording.audioUrl !== null}
               canDownloadAudio={recording.canDownloadAudio}
               withSpeakerNames={recording.speakers.state === 'done'}
@@ -344,14 +360,43 @@ function RecordingBody({
                     onSeek={seek}
                   />
                 )}
+                <CleanupBanner
+                  cleanup={recording.cleanup}
+                  recordingId={recording.id}
+                  isAdmin={isAdmin}
+                  viewer={viewer}
+                  onStarted={(cleanup) => onChanged({ ...recording, cleanup })}
+                  modeMenu={
+                    <ModeMenu
+                      cleanup={recording.cleanup}
+                      recordingId={recording.id}
+                      variant="banner"
+                      canRun={!viewer}
+                    />
+                  }
+                  onShowChanges={() => setView('changes')}
+                />
                 <LineSelectionProvider>
                   <section aria-label="Transcript" className="panel">
                     <div className="flex items-center justify-between gap-3 border-b border-edge p-3">
-                      <span className="text-meta text-ink-muted">
-                        {linkNote && linkedSecond !== null && recording.audioUrl !== null
-                          ? `Opened at ${formatClock(linkedSecond)} from a link. Press play to listen from here.`
-                          : 'Click a line to play from there'}
-                      </span>
+                      <div className="flex items-center">
+                        {/* No Clean or Changes tab while no model is set up (S12). */}
+                        {recording.cleanup.state !== 'notSetUp' && (
+                          <ViewSwitch view={view} onChange={setView} cleanup={recording.cleanup} />
+                        )}
+                        <ModeMenu
+                          cleanup={recording.cleanup}
+                          recordingId={recording.id}
+                          variant="header"
+                          canRun={!viewer}
+                        />
+                        <CleanupPill cleanup={recording.cleanup} />
+                        <span className="text-meta text-ink-muted">
+                          {linkNote && linkedSecond !== null && recording.audioUrl !== null
+                            ? `Opened at ${formatClock(linkedSecond)} from a link. Press play to listen from here.`
+                            : 'Click a line to play from there'}
+                        </span>
+                      </div>
                       <div className="flex items-center gap-2">
                         <span className="relative">
                           <SearchIcon
@@ -402,18 +447,42 @@ function RecordingBody({
                       </div>
                     </div>
                     <SelectionBar />
-                    <TranscriptView
-                      segments={recording.segments}
-                      playing={playing}
-                      matches={matches}
-                      activeMatch={activeMatch}
-                      linkedLine={
-                        linkedSecond === null
-                          ? undefined
-                          : currentSegment(recording.segments, linkedSecond * 1000)
-                      }
-                      onSeek={seek}
-                    />
+                    <div ref={transcriptBody}>
+                      {view === 'clean' && (
+                        <CleanupTranscript
+                          cleanup={recording.cleanup}
+                          view={view}
+                          playing={playing}
+                          matches={matches}
+                          activeMatch={activeMatch}
+                          onSeek={seek}
+                        />
+                      )}
+                      {view === 'changes' && (
+                        <ChangesView recordingId={recording.id} onSeek={seek} />
+                      )}
+                      {view === 'raw' && (
+                        <TranscriptView
+                          segments={recording.segments}
+                          playing={playing}
+                          matches={matches}
+                          activeMatch={activeMatch}
+                          linkedLine={
+                            linkedSecond === null
+                              ? undefined
+                              : currentSegment(recording.segments, linkedSecond * 1000)
+                          }
+                          onSeek={seek}
+                        />
+                      )}
+                    </div>
+                    {!viewer && (
+                      <SelectionToolbar
+                        recordingId={recording.id}
+                        isAdmin={isAdmin}
+                        containerRef={transcriptBody}
+                      />
+                    )}
                   </section>
                 </LineSelectionProvider>
               </div>
@@ -429,6 +498,7 @@ function RecordingBody({
                 )}
                 <DownloadCard
                   id={recording.id}
+                  cleanup={recording.cleanup}
                   hasAudio={recording.audioUrl !== null}
                   canDownloadAudio={recording.canDownloadAudio}
                   withSpeakerNames={recording.speakers.state === 'done'}

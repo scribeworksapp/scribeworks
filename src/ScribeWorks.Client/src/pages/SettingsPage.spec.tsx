@@ -22,6 +22,8 @@ test('settings: section tabs', async ({ mount }) => {
 
   await expect(component.getByRole('tab')).toHaveText([
     'Phones',
+    'Vocabulary',
+    'Clean-up',
     'Summaries',
     'Summary templates',
     'Agents',
@@ -90,6 +92,8 @@ test('settings: a member sees no This server group', async ({ mount, page }) => 
   await expect(component.getByRole('heading', { name: 'You', exact: true })).toBeVisible();
   await expect(component.getByRole('tab')).toHaveText([
     'Phones',
+    'Vocabulary',
+    'Clean-up',
     'Summaries',
     'Summary templates',
     'Agents',

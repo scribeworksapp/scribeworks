@@ -1,0 +1,207 @@
+import { useEffect, useMemo, useRef } from 'react';
+import type { CleanupFix, CleanupSegment } from '../../../api/cleanupTypes';
+import type { Match } from '../findMatches';
+import { VocabFixMark } from './VocabFixMark';
+
+type Props = {
+  segments: CleanupSegment[];
+  playing: number;
+  matches: Match[];
+  activeMatch: number;
+  onSeek: (startMs: number) => void;
+};
+
+type Paragraph = {
+  key: number;
+  timeLabel: string;
+  startMs: number;
+  items: [CleanupSegment, number][];
+};
+
+// A paragraph starts at a segment flagged paragraphStart, and the first segment always starts one.
+function paragraphsOf(segments: CleanupSegment[]): Paragraph[] {
+  const result: Paragraph[] = [];
+  segments.forEach((segment, position) => {
+    const last = result[result.length - 1];
+    if (last === undefined || segment.paragraphStart) {
+      result.push({
+        key: segment.index,
+        timeLabel: segment.timeLabel,
+        startMs: segment.startMs,
+        items: [[segment, position]],
+      });
+    } else last.items.push([segment, position]);
+  });
+  return result;
+}
+
+// The find matches that fall inside [from, to) of the segment text, clipped to it.
+function Marked({
+  text,
+  from,
+  to,
+  matches,
+  activeMatch,
+}: {
+  text: string;
+  from: number;
+  to: number;
+  matches: [Match, number][];
+  activeMatch: number;
+}) {
+  const parts: React.ReactNode[] = [];
+  let at = from;
+  for (const [match, index] of matches) {
+    const start = Math.max(match.start, from);
+    const end = Math.min(match.end, to);
+    if (start >= end) continue;
+    parts.push(text.slice(at, start));
+    parts.push(
+      <mark
+        key={index}
+        data-active={index === activeMatch}
+        className={`rounded-sm px-0.5 text-ink ${index === activeMatch ? 'bg-signal' : 'bg-wait-soft'}`}
+      >
+        {text.slice(start, end)}
+      </mark>,
+    );
+    at = end;
+  }
+  parts.push(text.slice(at, to));
+  return <>{parts}</>;
+}
+
+function Sentence({
+  segment,
+  playing,
+  matches,
+  activeMatch,
+  onSeek,
+  refCallback,
+}: {
+  segment: CleanupSegment;
+  playing: boolean;
+  matches: [Match, number][];
+  activeMatch: number;
+  onSeek: (startMs: number) => void;
+  refCallback: (el: HTMLSpanElement | null) => void;
+}) {
+  const seek = () => onSeek(segment.startMs);
+  const fixes: CleanupFix[] = segment.keptRaw
+    ? []
+    : [...segment.fixes].sort((a, b) => a.start - b.start);
+  const pieces: React.ReactNode[] = [];
+  let at = 0;
+  for (const fix of fixes) {
+    if (fix.start < at || fix.end > segment.text.length) continue;
+    pieces.push(
+      <Marked
+        key={`t${at}`}
+        text={segment.text}
+        from={at}
+        to={fix.start}
+        matches={matches}
+        activeMatch={activeMatch}
+      />,
+      <VocabFixMark key={`f${fix.start}`} fix={fix} onSeek={seek}>
+        <Marked
+          text={segment.text}
+          from={fix.start}
+          to={fix.end}
+          matches={matches}
+          activeMatch={activeMatch}
+        />
+      </VocabFixMark>,
+    );
+    at = fix.end;
+  }
+  pieces.push(
+    <Marked
+      key={`t${at}`}
+      text={segment.text}
+      from={at}
+      to={segment.text.length}
+      matches={matches}
+      activeMatch={activeMatch}
+    />,
+  );
+  // A sentence with fixes is reached from the keyboard through its marks; one without is a button itself.
+  const plain = fixes.length === 0;
+  return (
+    <span
+      ref={refCallback}
+      data-testid="cleanup-sentence"
+      data-kept-raw={segment.keptRaw}
+      aria-current={playing ? 'true' : undefined}
+      role={plain ? 'button' : undefined}
+      tabIndex={plain ? 0 : undefined}
+      onClick={seek}
+      onKeyDown={
+        plain
+          ? (e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                seek();
+              }
+            }
+          : undefined
+      }
+      className={`cursor-pointer rounded-sm ${playing ? 'bg-signal-soft' : ''} ${
+        segment.keptRaw ? 'italic text-ink-muted' : ''
+      }`}
+    >
+      {pieces}
+      {segment.keptRaw && (
+        <span className="ml-1 rounded-sm border border-edge px-1 text-[0.6875rem] not-italic text-ink-muted">
+          kept raw
+        </span>
+      )}{' '}
+    </span>
+  );
+}
+
+export function CleanParagraphs({ segments, playing, matches, activeMatch, onSeek }: Props) {
+  const paragraphs = useMemo(() => paragraphsOf(segments), [segments]);
+  const activeSegment = matches[activeMatch]?.segment;
+  const sentenceRefs = useRef<(HTMLSpanElement | null)[]>([]);
+  useEffect(() => {
+    if (activeSegment !== undefined)
+      sentenceRefs.current[activeSegment]?.scrollIntoView?.({ block: 'center' });
+  }, [activeSegment, activeMatch]);
+  const indexed = useMemo(() => matches.map((m, idx): [Match, number] => [m, idx]), [matches]);
+
+  return (
+    <div className="grid gap-3 p-4">
+      {paragraphs.map((paragraph) => (
+        <div
+          key={paragraph.key}
+          data-testid="cleanup-paragraph"
+          className="grid grid-cols-[5rem_1fr] gap-5 px-3"
+        >
+          <button
+            type="button"
+            onClick={() => onSeek(paragraph.startMs)}
+            className="self-start text-left font-mono text-meta leading-8 text-ink-muted"
+          >
+            {paragraph.timeLabel}
+          </button>
+          <p className="text-[1.0625rem] leading-8 text-ink">
+            {paragraph.items.map(([segment, position]) => (
+              <Sentence
+                key={segment.index}
+                segment={segment}
+                playing={segment.index === playing}
+                matches={indexed.filter(([m]) => m.segment === position)}
+                activeMatch={activeMatch}
+                onSeek={onSeek}
+                refCallback={(el) => {
+                  sentenceRefs.current[position] = el;
+                }}
+              />
+            ))}
+          </p>
+        </div>
+      ))}
+    </div>
+  );
+}
