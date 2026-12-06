@@ -26,6 +26,7 @@ test('settings: section tabs', async ({ mount }) => {
     'Summary templates',
     'Webhooks',
     'People',
+    'Sign-in',
     'Storage',
     'Server webhooks',
   ]);
