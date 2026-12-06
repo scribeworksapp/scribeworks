@@ -11,9 +11,9 @@ public class TranscriptController(ITranscriptExport export) : ApiControllerBase
     [ProducesResponseType<FileContentResult>(StatusCodes.Status200OK)]
     [ProducesResponseType<ErrorResponse>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType<ErrorResponse>(StatusCodes.Status404NotFound)]
-    public async Task<FileContentResult> Get(Guid id, string? format)
+    public async Task<FileContentResult> Get(Guid id, string? format, string? version)
     {
-        var file = await export.ExportAsync(id, format);
+        var file = await export.ExportAsync(id, format, version);
         return File(file.Content, file.ContentType, file.FileName);
     }
 }
