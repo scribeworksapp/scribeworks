@@ -11,8 +11,8 @@ public sealed record GetRecordingResult(
     string Source,
     string SourceLabel,
     int Words,
-    string Language,
-    string TranscribedLabel,
+    string? Language,
+    string? TranscribedLabel,
     string UploadedLabel,
     string Url,
     int Pages);
