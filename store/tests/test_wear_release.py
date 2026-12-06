@@ -20,7 +20,7 @@ class WearReleaseWorkflowTests(unittest.TestCase):
 
     def test_track_defaults_to_a_wear_form_factor_track(self):
         block = TEXT[TEXT.index("      track:"):TEXT.index("      release_status:")]
-        self.assertIn("default: wear:internal", block)
+        self.assertIn("default: wear:qa", block)
         self.assertIn("^wear:", TEXT)
 
     def test_wear_version_code_is_a_billion_plus_the_phone_code(self):
@@ -49,6 +49,12 @@ class WearReleaseWorkflowTests(unittest.TestCase):
         for line in TEXT.splitlines():
             if re.match(r"\s*(echo|printf)\b", line) and "base64 -d" not in line and "> \"$" not in line:
                 self.assertNotRegex(line, r"secrets\.|\$\{?(WEAR_UPLOAD|GOOGLE_PLAY)")
+
+    def test_release_runs_only_from_main(self):
+        guard = TEXT[TEXT.index("  guard:"):TEXT.index("  release:")]
+        self.assertIn("github.ref != 'refs/heads/main'", guard)
+        self.assertIn("exit 1", guard)
+        self.assertIn("    needs: guard", TEXT[TEXT.index("  release:"):])
 
     def test_does_not_use_the_phone_build_action(self):
         self.assertNotIn("mobile-android-build", TEXT)
