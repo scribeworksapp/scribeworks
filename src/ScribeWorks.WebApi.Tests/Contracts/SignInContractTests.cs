@@ -1,12 +1,14 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json.Nodes;
+using ScribeWorks.WebApi.Tests.Identity.Proxy.Kit;
 
 namespace ScribeWorks.WebApi.Tests.Contracts;
 
-// C8 against its goldens, read by an admin. The service behind them is a fake until Settings › Sign-in lands.
+// C8 against its goldens, read by an admin. The goldens show a proxy setup, so this runs with proxy sign-in on (header mode,
+// the fake reader finding no identity, which is what makes the check's problem sentence appear).
 [TestFixture]
-public class SignInContractTests : ApiTestFixture
+public class SignInContractTests : ProxyApiFixture
 {
     [Test]
     public async Task SignInSettings_WhenAdmin_ShouldMatchGolden()
