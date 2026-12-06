@@ -198,8 +198,19 @@ runs:
         ./gradlew projects --console=plain | tee wear-projects.txt
         grep -q "':wear'" wear-projects.txt
         ./gradlew :wear:testDebugUnitTest "${args[@]}"
-        # A task with no test sources succeeds too, so check that the tests really ran.
-        ls ../targets/wear/build/test-results/testDebugUnitTest/*.xml
+        # A result file proves nothing (skipped tests pass), so count tests minus skipped and fail on 0.
+        ran=0
+        for f in ../targets/wear/build/test-results/testDebugUnitTest/*.xml; do
+          [ -e "$f" ] || continue
+          t=$(grep -m1 -o '<testsuite [^>]*' "$f" | grep -o ' tests="[0-9]*"' | grep -o '[0-9]*')
+          s=$(grep -m1 -o '<testsuite [^>]*' "$f" | grep -o ' skipped="[0-9]*"' | grep -o '[0-9]*')
+          ran=$((ran + ${t:-0} - ${s:-0}))
+        done
+        echo ":wear tests run (tests minus skipped): $ran"
+        if [ "$ran" -eq 0 ]; then
+          echo "No :wear unit test ran." >&2
+          exit 1
+        fi
 
     - name: Keep the Wear screenshots
       if: always()

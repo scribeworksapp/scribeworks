@@ -98,6 +98,23 @@ class WatchProtocolTest {
   }
 
   @Test
+  fun a_command_id_of_the_wrong_type_is_rejected() {
+    assertNull(WatchProtocol.decodeCommand(bytes(golden("watch-command.json").getJSONObject(0).put("id", 7))))
+  }
+
+  @Test
+  fun a_bookmarkCount_outside_the_Int_range_is_rejected() {
+    assertNull(WatchProtocol.decodeState(bytes(golden("watch-state.json").getJSONObject(0).put("bookmarkCount", 4_294_967_297L))))
+    assertNull(WatchProtocol.decodeState(bytes(golden("watch-state.json").getJSONObject(0).put("bookmarkCount", -4_294_967_297L))))
+  }
+
+  @Test
+  fun an_unknown_command_key_is_ignored_but_an_unknown_command_is_rejected() {
+    assertNotNull(WatchProtocol.decodeCommand(bytes(golden("watch-command.json").getJSONObject(0).put("x", true))))
+    assertNull(WatchProtocol.decodeCommand(bytes(golden("watch-command.json").getJSONObject(0).put("command", "Pause"))))
+  }
+
+  @Test
   fun an_unknown_phase_or_command_is_rejected() {
     assertNull(WatchProtocol.decodeState(bytes(golden("watch-state.json").getJSONObject(0).put("phase", "starting"))))
     assertNull(WatchProtocol.decodeCommand(bytes(golden("watch-command.json").getJSONObject(0).put("command", "start"))))

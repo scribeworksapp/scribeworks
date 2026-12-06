@@ -80,6 +80,7 @@ android {
   }
 
   compileOptions {
+    // Java 17 matches the React Native template the prebuilt phone app uses.
     sourceCompatibility JavaVersion.VERSION_17
     targetCompatibility JavaVersion.VERSION_17
   }
