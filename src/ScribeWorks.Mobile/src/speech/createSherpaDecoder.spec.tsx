@@ -1,4 +1,5 @@
 import { createSherpaDecoder } from './createSherpaDecoder';
+import type { HotwordFiles } from './hotwords';
 
 type Stt = { createSTT: jest.Mock };
 const stt = jest.requireMock('react-native-sherpa-onnx/stt') as Stt;
@@ -110,5 +111,70 @@ describe('createSherpaDecoder', () => {
     await Promise.all([decoder.release(), decoder.release()]);
     expect(instance.destroy).toHaveBeenCalledTimes(1);
     await expect(decoder.decode(new Float32Array(160))).rejects.toThrow('released');
+  });
+
+  describe('hotwords', () => {
+    const tokens = 'a 1\nb 2\nk 3\n';
+    function setup(present: boolean) {
+      const written: Record<string, string> = {};
+      const files: HotwordFiles = {
+        exists: async (path) => present && path === '/m/p/bpe.vocab',
+        read: async () => tokens,
+        write: async (path, text) => void (written[path] = text),
+      };
+      return { files, written, words: ['kab'] };
+    }
+
+    it('SherpaDecoder_WhenParakeetAndBpeVocabIsBesideTheModel_ShouldPassHotwordsFileModelingUnitBpeAndBpeVocab', async () => {
+      engine({ text: '', lang: '' });
+      const { files, words, written } = setup(true);
+      await createSherpaDecoder(parakeet, 'en', { words, files });
+      expect(stt.createSTT).toHaveBeenCalledWith({
+        modelPath: { type: 'file', path: '/m/p' },
+        modelType: 'nemo_transducer',
+        numThreads: 4,
+        hotwordsFile: '/m/p/hotwords.txt',
+        hotwordsScore: 1.5,
+        modelingUnit: 'bpe',
+        bpeVocab: '/m/p/bpe.vocab',
+      });
+      expect(written['/m/p/hotwords.txt']).toBe('kab\n');
+    });
+
+    it('SherpaDecoder_WhenParakeetAndNoBpeVocab_ShouldPassNoHotwordOptions', async () => {
+      engine({ text: '', lang: '' });
+      const { files, words, written } = setup(false);
+      await createSherpaDecoder(parakeet, 'en', { words, files });
+      expect(stt.createSTT).toHaveBeenCalledWith({
+        modelPath: { type: 'file', path: '/m/p' },
+        modelType: 'nemo_transducer',
+        numThreads: 4,
+      });
+      expect(written).toEqual({});
+    });
+
+    it('SherpaDecoder_WhenWhisper_ShouldPassNoHotwordOptions', async () => {
+      engine({ text: '', lang: '' });
+      const { files, words } = setup(true);
+      await createSherpaDecoder(whisper, 'en', { words, files });
+      const config = stt.createSTT.mock.calls[0]![0];
+      expect(config.hotwordsFile).toBeUndefined();
+      expect(config.modelingUnit).toBeUndefined();
+      expect(config.bpeVocab).toBeUndefined();
+    });
+
+    it('SherpaDecoder_WhenInitWithHotwordsThrows_ShouldFallBackToNoHotwords', async () => {
+      const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+      stt.createSTT.mockRejectedValueOnce(new Error('bad vocab kab'));
+      const instance = engine({ text: 'ok', lang: '' });
+      const { files, words } = setup(true);
+      const decoder = await createSherpaDecoder(parakeet, 'en', { words, files });
+      expect(stt.createSTT).toHaveBeenCalledTimes(2);
+      expect(stt.createSTT.mock.calls[1]![0].hotwordsFile).toBeUndefined();
+      expect((await decoder.decode(new Float32Array(160))).text).toBe('ok');
+      expect(instance.transcribeSamples).toHaveBeenCalled();
+      expect(warn.mock.calls.flat().join(' ')).not.toContain('kab');
+      warn.mockRestore();
+    });
   });
 });
