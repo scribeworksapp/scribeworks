@@ -56,6 +56,12 @@ jest.mock('expo-audio', () => {
     createAudioPlayer: jest.fn(() => player),
   };
 });
+// The lock-card recorder: the in-memory fake, which a spec configures through jest.mocked(lockCardNative).
+jest.mock('./modules/lock-card', () => {
+  const { createFakeLockCard } = require('./src/core/recorder/fakeLockCard');
+  const fake = createFakeLockCard();
+  return { lockCardNative: jest.fn(() => fake) };
+});
 jest.mock('expo-secure-store', () => {
   const values = new Map<string, string>();
   return {

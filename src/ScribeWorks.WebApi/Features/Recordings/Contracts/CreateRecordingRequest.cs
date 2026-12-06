@@ -20,5 +20,7 @@ public record CreateRecordingRequest(
     string? Engine,
     [param: Required, MaxLength(20_000)] IReadOnlyList<SegmentInput> Segments,
     bool SendToWebhooks = true,
+    // Accepted and ignored for now: the bookmarks work validates (at most 1,000, none negative or past DurationMs) and stores them sorted without duplicates.
+    IReadOnlyList<long>? BookmarksMs = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DateTimeOffset? CopiedAt = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DateTimeOffset? TranscribedAt = null);

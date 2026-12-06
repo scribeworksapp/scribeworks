@@ -23,6 +23,7 @@ const recording: LocalRecording = {
   language: 'en',
   engine: 'whisper-small',
   sendToWebhooks: true,
+  bookmarksMs: [4200, 17500],
   createdAt: '2026-12-05T00:00:00Z',
 };
 
@@ -42,6 +43,14 @@ describe('contracts: C1 and C3 types', () => {
     expect('audioFollows' in on).toBe(false);
     expect(shapeDiff(on, golden('recordings/create-request.json'))).toEqual([]);
     expect(on).toEqual(golden('recordings/create-request.json'));
+  });
+
+  it('buildCreateRequest: leaves bookmarksMs out when the row has none', () => {
+    const none = buildCreateRequest({ ...recording, bookmarksMs: undefined }, segments, 'Pixel 9');
+    const empty = buildCreateRequest({ ...recording, bookmarksMs: [] }, segments, 'Pixel 9');
+
+    expect('bookmarksMs' in none).toBe(false);
+    expect('bookmarksMs' in empty).toBe(false);
   });
 
   it('the create response golden parses to an id', () => {
