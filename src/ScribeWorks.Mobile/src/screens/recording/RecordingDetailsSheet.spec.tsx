@@ -1,0 +1,57 @@
+import { render, screen, waitFor } from '@testing-library/react-native';
+import { createFakeAiApi, type FakeAiApi } from '../../core/ai/fakeAiApi';
+import { ServicesProvider } from '../../services/ServicesProvider';
+import { RecordingDetailsSheet } from './RecordingDetailsSheet';
+
+const transcribed = {
+  deviceLabel: 'This phone',
+  modelLabel: 'whisper-small',
+  whenLabel: 'Today 09:58',
+};
+
+async function setup(serverId: string | undefined, prepare?: (ai: FakeAiApi) => void) {
+  const ai = createFakeAiApi();
+  prepare?.(ai);
+  await render(
+    <ServicesProvider overrides={{ ai }}>
+      <RecordingDetailsSheet serverId={serverId} transcribed={transcribed} onClose={jest.fn()} />
+    </ServicesProvider>,
+  );
+  return ai;
+}
+
+describe('recording details', () => {
+  it('ShouldShowTranscribedTokensCostAndTotal', async () => {
+    const ai = await setup('srv-1');
+    expect(screen.getByText('whisper-small · Today 09:58')).toBeOnTheScreen();
+    expect(screen.getByText('This phone')).toBeOnTheScreen();
+    expect(await screen.findByText('14,210 in · 812 out · $0.018')).toBeOnTheScreen();
+    expect(screen.getByText('Claude Haiku 5.5')).toBeOnTheScreen();
+    expect(screen.getByText('Cloud')).toBeOnTheScreen();
+    expect(screen.getByText(/Total \$0\.018/)).toBeOnTheScreen();
+    expect(ai.calls).toEqual([{ method: 'getRecordingAi', args: ['srv-1'] }]);
+  });
+
+  it('Local_ShouldSayFree', async () => {
+    await setup('srv-1');
+    expect(await screen.findByText('13,950 in · 13,402 out · free')).toBeOnTheScreen();
+    expect(screen.getByText('Local')).toBeOnTheScreen();
+  });
+
+  it('NoAi_ShouldShowOnlyTranscribed', async () => {
+    const ai = await setup('srv-1', (fake) => {
+      fake.recordingAi = null;
+    });
+    await waitFor(() => expect(ai.calls).toHaveLength(1));
+    expect(screen.getByText('whisper-small · Today 09:58')).toBeOnTheScreen();
+    expect(screen.queryByText('Summary')).not.toBeOnTheScreen();
+    expect(screen.queryByText(/Total/)).not.toBeOnTheScreen();
+  });
+
+  it('NotUploaded_ShouldNotCallTheServer', async () => {
+    const ai = await setup(undefined);
+    expect(screen.getByText('whisper-small · Today 09:58')).toBeOnTheScreen();
+    expect(screen.queryByText('Summary')).not.toBeOnTheScreen();
+    expect(ai.calls).toEqual([]);
+  });
+});
