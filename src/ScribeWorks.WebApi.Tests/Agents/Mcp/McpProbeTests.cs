@@ -1,6 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using ScribeWorks.WebApi.Features.Accounts;
 using ScribeWorks.WebApi.Features.Agents.Activity;
+using ScribeWorks.WebApi.Features.Recordings.Contracts;
 using ScribeWorks.WebApi.Infrastructure.Mcp;
 using ScribeWorks.WebApi.Tests.Contracts;
 
@@ -84,6 +85,42 @@ public class McpProbeTests : McpProbeFixture
         var row = (await ActivityOfAsync(email)).Single();
         row.Tool.ShouldBe("rename_recording");
         row.Result.ShouldBe(AgentActivityResult.NotAllowed);
+    }
+
+    [Test]
+    public async Task RenameRecording_WhenReadOnlyAgentIsRefused_ShouldShowTheOwnRecording()
+    {
+        const string email = "reader-own@example.test";
+        var recordingId = await AgentTestRecordings.UploadAsync(ClientFor(await TestUsers.ApprovedAsync(email)), "Weekly sync", [new SegmentInput(0, 1000, "Hello.")]);
+        await using var agent = await McpTestClient.ForAgentAsync(this, email, "read");
+
+        var (isError, _) = await agent.CallToolAsync("rename_recording", new { recording = recordingId.ToString(), title = "New title" });
+
+        isError.ShouldBeTrue();
+        var row = (await ActivityOfAsync(email)).Single();
+        row.Result.ShouldBe(AgentActivityResult.NotAllowed);
+        row.RecordingId.ShouldBe(recordingId);
+        row.Target.ShouldBe("Weekly sync");
+    }
+
+    [Test]
+    public async Task RenameRecording_WhenRecordingIsAnotherPersonsOrUnknown_ShouldLeaveTheTargetEmpty()
+    {
+        const string email = "reader-stranger@example.test";
+        var theirs = await AgentTestRecordings.UploadAsync(ClientFor(await TestUsers.ApprovedAsync("reader-owner@example.test")), "Their secret", [new SegmentInput(0, 1000, "Hello.")]);
+        await using var agent = await McpTestClient.ForAgentAsync(this, email, "read");
+
+        foreach (var recording in new[] { theirs.ToString(), Guid.NewGuid().ToString(), "not-an-id" })
+        {
+            var (isError, json) = await agent.CallToolAsync("rename_recording", new { recording, title = "New title" });
+
+            isError.ShouldBeTrue();
+            json.GetString().ShouldBe(McpToolErrors.NOT_ALLOWED_TO_RENAME);
+        }
+
+        var rows = await ActivityOfAsync(email);
+        rows.Count.ShouldBe(3);
+        rows.ShouldAllBe(row => row.Result == AgentActivityResult.NotAllowed && row.RecordingId == null && row.Target == "");
     }
 
     [Test]
