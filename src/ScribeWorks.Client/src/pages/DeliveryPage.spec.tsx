@@ -176,6 +176,8 @@ test('delivery: a personal webhook breadcrumb goes to webhooks', async ({ mount 
   const component = await mount(<DeliveryPageStory />, { hooksConfig: { route: route(golden) } });
 
   await expect(
-    component.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('link').first(),
+    component
+      .getByRole('navigation', { name: 'Breadcrumb' })
+      .getByRole('link', { name: 'Webhooks', exact: true }),
   ).toHaveAttribute('href', '/settings/webhooks');
 });

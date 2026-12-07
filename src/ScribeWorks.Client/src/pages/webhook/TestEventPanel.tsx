@@ -22,12 +22,12 @@ export function TestEventPanel({ view, onSent }: Props) {
     setError(null);
     try {
       setResult(await webhooksApi.test(view.id, event));
+      onSent?.();
     } catch {
       setResult(null);
       setError("Couldn't send the test event. Try again.");
     }
     setBusy(false);
-    onSent?.();
   };
 
   return (

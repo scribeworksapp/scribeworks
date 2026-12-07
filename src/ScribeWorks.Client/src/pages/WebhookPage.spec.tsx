@@ -178,12 +178,46 @@ test('webhook page: a test that fails to send shows its error on the Deliveries 
   await expect(component.getByRole('alert')).toContainText("Couldn't send the test event");
 });
 
-test('webhook page: clicking anywhere on a delivery row opens the delivery', async ({ mount }) => {
+test('webhook page: clicking anywhere on a delivery row opens the delivery', async ({
+  mount,
+  page,
+}) => {
   const component = await mount(<WebhookPageStory />, {
     hooksConfig: { route: `/settings/webhooks/${id}/deliveries` },
   });
 
   await component.getByTestId('delivery').first().getByRole('code').click();
 
-  await expect(component.getByTestId('delivery')).toHaveCount(0);
+  await expect(page.getByTestId('delivery-landing')).toHaveText(`${id}/msg_5Fk8Rt2Yw9Lq3Xz1`);
+});
+
+test('webhook page: Ctrl-clicking the time link does not also navigate this page', async ({
+  mount,
+  page,
+}) => {
+  const component = await mount(<WebhookPageStory />, {
+    hooksConfig: { route: `/settings/webhooks/${id}/deliveries` },
+  });
+
+  await component
+    .getByTestId('delivery')
+    .first()
+    .getByRole('link')
+    .click({ modifiers: ['Control'] });
+
+  await expect(page.getByTestId('delivery-landing')).toHaveCount(0);
+  await expect(component.getByTestId('delivery').first()).toBeVisible();
+});
+
+test('webhook page: Redeliver on a row does not navigate', async ({ mount, page }) => {
+  const component = await mount(<WebhookPageStory />, {
+    hooksConfig: { route: `/settings/webhooks/${id}/deliveries` },
+  });
+
+  await component
+    .getByRole('button', { name: /^Redeliver/ })
+    .first()
+    .click();
+
+  await expect(page.getByTestId('delivery-landing')).toHaveCount(0);
 });

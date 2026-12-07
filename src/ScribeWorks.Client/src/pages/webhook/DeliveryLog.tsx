@@ -257,11 +257,12 @@ export function DeliveryLog({ webhookId, recordingId, reloadKey = 0 }: Props) {
                   key={row.id}
                   data-testid="delivery"
                   className="cursor-pointer border-t border-edge hover:bg-ground"
-                  onClick={() =>
+                  onClick={(e) => {
+                    if ((e.target as Element).closest('a, button')) return;
                     navigate(
                       `/settings/webhooks/${idPath}/deliveries/${encodeURIComponent(row.id)}`,
-                    )
-                  }
+                    );
+                  }}
                 >
                   <td className={CELL}>
                     <Link
