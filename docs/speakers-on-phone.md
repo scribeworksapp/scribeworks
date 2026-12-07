@@ -57,7 +57,7 @@ The server keeps its own speaker job as the fallback (D2). It finds the speakers
 
 When the phone gave up, transcription goes ahead without speakers and uploads as today, and the server finds the speakers if it gets the audio. The recording page shows `Your server will find the speakers`, says why, and with Upload audio off offers **Upload audio for this one**.
 
-On the web, **Identify again** starts People at what the phone found or at the number set on the phone, and keeps names and hand fixes by default (D19). The server's speakers view carries `Source`, `SourceTag` (`Found on phone`), `FooterLabel` (for example `Found on Pixel 8 with People: Auto. Identify again runs on your server.`), `PeopleLabel` and `PeopleCount` (D18, C7).
+On the web, a recording whose speakers the phone found shows a `Found on phone` tag on the Speakers card and, once the speakers are done, the footer (`FooterLabel`). The details panel has a People row (`PeopleLabel`, for example `Auto · found 4`) next to Speakers. **Identify again** on such a recording opens a dialog titled `Identify speakers again on your server`. It says the server listens to the uploaded audio, finds the speakers again, replaces the phone's result and leaves the transcript text alone. Its People choice (Detect, or a number) starts at what the phone found or the number set on the phone, and the option for the phone's count reads `4 (what the phone found)` (D19). Names and hand fixes are kept by default, as in SCR-5. The server's view carries `Source`, `SourceTag`, `FooterLabel`, `PeopleLabel` and `PeopleCount` (D18, C7).
 
 ## The setting
 
@@ -91,7 +91,6 @@ The debug app sits at about 505 MB before a run. Laptop DER with windows and the
 Don't report these as faults.
 
 - **No Try again for speakers.** The notice offers **Upload audio for this one** only. A failed recording goes to the server path, and a person who wants another go uses **Change** on the recording once it has speakers. The mock-ups drew a Try again button (D15 says the phone offers one).
-- **The web page for the phone's labels.** The server sends the view fields above, but the web app's card tag and footer weren't on the SCR-861 branch when this was written.
 - **Debug-build numbers only.** Phone speed, heat, battery and memory kills are open until the checks below are done.
 
 ## Device-check script
