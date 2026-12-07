@@ -1,11 +1,16 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
-import { Share } from 'react-native';
+import * as Clipboard from 'expo-clipboard';
+import { Platform, Share } from 'react-native';
 import { useAudioPlayer } from 'expo-audio';
+import { createFakeSpeakersApi } from '../../core/speakers/fakeSpeakersApi';
+import type { ServerRecordingPage } from '../../core/upload/RecordingsApi';
 import { createFakeRecordingsApi } from '../../core/upload/fakeUpload';
 import { ApiFailure, type RecordingsApi } from '../../core/upload/RecordingsApi';
 import { createFakeSessionStore } from '../../core/session/fakeSessionStore';
 import { ServicesProvider } from '../../services/ServicesProvider';
 import { SharedRecordingScreen } from './SharedRecordingScreen';
+
+jest.mock('expo-clipboard', () => ({ setStringAsync: jest.fn(async () => true) }));
 
 const mockBack = jest.fn();
 let mockId = 'shared-1';
@@ -34,6 +39,8 @@ describe('shared recording', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockId = 'shared-1';
+    // Jest's Modal never calls onDismiss, which iOS waits for before it runs a menu action.
+    Platform.OS = 'android';
   });
 
   it('shows the owner and the transcript', async () => {
@@ -52,24 +59,115 @@ describe('shared recording', () => {
     });
   });
 
-  it('offers only Share transcript', async () => {
+  it('offers only Share transcript in the menu when there is no summary', async () => {
     const share = jest
       .spyOn(Share, 'share')
       .mockResolvedValue({ action: 'sharedAction', activityType: undefined });
     await setup();
     await screen.findByText('Okay, let us start.');
-    // Every button on the screen: Play, the transcript line and Share transcript, nothing else.
-    const names = screen.getAllByRole('button').map(
-      (b) =>
-        b.props.accessibilityLabel ??
-        within(b)
-          .queryAllByText(/./)
-          .map((t) => t.props.children)
-          .join(' '),
-    );
-    expect(names).toEqual(['Play', 'Share transcript', '00:00:00 Okay, let us start.']);
-    await fireEvent.press(screen.getByText('Share transcript'));
+    // No tabs, and the screen's buttons are Play, More and the transcript line.
+    expect(screen.queryByTestId('recording-tabs')).not.toBeOnTheScreen();
+    const names = () =>
+      screen.getAllByRole('button').map(
+        (b) =>
+          b.props.accessibilityLabel ??
+          within(b)
+            .queryAllByText(/./)
+            .map((t) => t.props.children)
+            .join(' '),
+      );
+    expect(names()).toEqual(['More', 'Play', '00:00:00 Okay, let us start.']);
+    await fireEvent.press(screen.getByLabelText('More'));
+    const menu = within(screen.getByTestId('shared-recording-menu'));
+    expect(menu.getAllByRole('button').map((b) => b.props.accessibilityLabel)).toEqual([
+      'Close menu',
+      'Share transcript',
+    ]);
+    await fireEvent.press(menu.getByLabelText('Share transcript'));
     expect(share).toHaveBeenCalledWith({ message: 'Voice note.m4a\n\nOkay, let us start.' });
+  });
+
+  async function withPage(change: (page: ServerRecordingPage) => ServerRecordingPage) {
+    const real = createFakeRecordingsApi();
+    await setup({ ...real, getRecording: async (id) => change(await real.getRecording(id)) });
+  }
+
+  const ready = (page: ServerRecordingPage): ServerRecordingPage => ({
+    ...page,
+    summary: {
+      ...page.summary,
+      state: 'ready',
+      template: { id: 'meeting', label: 'Meeting' } as never,
+      madeLabel: 'Made 4 Dec',
+      overview: 'They agreed the plan.',
+      sections: [
+        {
+          heading: 'Decisions',
+          items: [
+            { text: 'Ship on Friday', owner: null, noOwnerSaid: false, atMs: null, atLabel: null },
+          ],
+        },
+      ],
+      copyText: 'Summary text',
+    },
+  });
+
+  it('a ready summary opens on the Summary tab, read only, with no edit controls', async () => {
+    await withPage(ready);
+    expect(await screen.findByText('They agreed the plan.')).toBeOnTheScreen();
+    expect(screen.getByText('Decisions')).toBeOnTheScreen();
+    expect(screen.getByTestId('summary-read-only')).toHaveTextContent(/Read only/);
+    expect(screen.queryByText(/Regenerate|Edit|Try again|Summarise/)).not.toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('tab', { name: 'Transcript' }));
+    expect(screen.getByText('Okay, let us start.')).toBeOnTheScreen();
+  });
+
+  it('the menu offers Copy summary and Share summary with the card text', async () => {
+    const share = jest
+      .spyOn(Share, 'share')
+      .mockResolvedValue({ action: 'sharedAction', activityType: undefined });
+    await withPage(ready);
+    await screen.findByText('They agreed the plan.');
+    await fireEvent.press(screen.getByLabelText('More'));
+    const menu = within(screen.getByTestId('shared-recording-menu'));
+    expect(menu.getAllByRole('button').map((b) => b.props.accessibilityLabel)).toEqual([
+      'Close menu',
+      'Copy summary',
+      'Share summary',
+      'Share transcript',
+    ]);
+    await fireEvent.press(menu.getByLabelText('Copy summary'));
+    expect(Clipboard.setStringAsync).toHaveBeenCalledWith('Summary text');
+    await fireEvent.press(screen.getByLabelText('More'));
+    await fireEvent.press(
+      within(screen.getByTestId('shared-recording-menu')).getByLabelText('Share summary'),
+    );
+    expect(share).toHaveBeenCalledWith({ message: 'Summary text' });
+  });
+
+  it.each(['none', 'failed', 'notSetUp', 'tooShort'] as const)(
+    'a %s summary has no tabs and opens on the transcript',
+    async (state) => {
+      await withPage((page) => ({ ...page, summary: { ...page.summary, state } }));
+      expect(await screen.findByText('Okay, let us start.')).toBeOnTheScreen();
+      expect(screen.queryByTestId('recording-tabs')).not.toBeOnTheScreen();
+      expect(screen.queryByTestId('summary-read-only')).not.toBeOnTheScreen();
+    },
+  );
+
+  it('speaker names show per turn and are not pressable', async () => {
+    const view = await createFakeSpeakersApi().get('server-1');
+    await withPage((page) => ({
+      ...page,
+      speakers: view.speakers,
+      segments: view.segments,
+    }));
+    const first = view.speakers.rows[0];
+    expect((await screen.findAllByText(first.label)).length).toBeGreaterThan(0);
+    const names = screen.getAllByTestId(`speaker-name-${first.id}`);
+    expect(names[0].props.onPress).toBeUndefined();
+    expect(screen.queryByText('Name')).not.toBeOnTheScreen();
+    expect(screen.queryByLabelText(`Name ${first.label}`)).not.toBeOnTheScreen();
   });
 
   it('tap a later line seeks to its start', async () => {

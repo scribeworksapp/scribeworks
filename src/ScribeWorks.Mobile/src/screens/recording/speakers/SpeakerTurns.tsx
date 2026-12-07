@@ -11,7 +11,8 @@ export interface SpeakerTurnProps {
   row: SpeakerRow | undefined;
   playingIndex: number;
   onSeek(ms: number): void;
-  onName(speakerId: string): void;
+  // Left out, names are plain text (a read-only viewer).
+  onName?(speakerId: string): void;
   // A long press on a line opens its actions (P12). Left out, lines have no long press.
   onLineLongPress?(line: TranscriptLine): void;
 }
@@ -26,14 +27,19 @@ export const SpeakerTurn: FC<SpeakerTurnProps> = ({
   onLineLongPress,
 }) => {
   const { colors } = useTheme();
+  const Wrapper = onName ? Pressable : View;
   return (
     <View style={[styles.turn, { borderColor: colors.edge }]}>
       {turn.showHeader && row && (
-        <Pressable
+        <Wrapper
           testID={`speaker-name-${row.id}`}
-          accessibilityRole="button"
-          accessibilityLabel={`Name ${row.label}`}
-          onPress={() => onName(row.id)}
+          {...(onName
+            ? {
+                accessibilityRole: 'button' as const,
+                accessibilityLabel: `Name ${row.label}`,
+                onPress: () => onName(row.id),
+              }
+            : { accessibilityLabel: row.label })}
           style={styles.header}
         >
           <SpeakerAvatar row={row} size={26} />
@@ -47,12 +53,12 @@ export const SpeakerTurn: FC<SpeakerTurnProps> = ({
           >
             {row.label}
           </Text>
-          {!row.name && (
+          {!row.name && onName && (
             <Text style={{ color: colors.signalText, fontFamily: fonts.bold, fontSize: 15 }}>
               Name
             </Text>
           )}
-        </Pressable>
+        </Wrapper>
       )}
       {turn.lines.map((line) => (
         <Pressable

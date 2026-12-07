@@ -18,7 +18,13 @@ export interface SpeakersTranscriptProps {
   onLineLongPress?(line: TranscriptLine): void;
 }
 
-export const SpeakersTranscript: FC<SpeakersTranscriptProps> = ({
+// A read-only viewer leaves onName out, and names are plain text. The props type keeps it required for the owner's
+// screen, so a caller that forgets it is caught there.
+export type ReadOnlySpeakersTranscriptProps = Omit<SpeakersTranscriptProps, 'onName'> & {
+  onName?: SpeakersTranscriptProps['onName'];
+};
+
+export const SpeakersTranscript: FC<ReadOnlySpeakersTranscriptProps> = ({
   view,
   playheadMs,
   playingIndex,
