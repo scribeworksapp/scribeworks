@@ -161,3 +161,52 @@ test('Select_FromTheKeyboard_ShouldTickAndMove', async ({ mount, page }) => {
   await expect(bar.getByRole('menuitem', { name: mara.label })).toBeVisible();
   await expect(bar.getByRole('button', { name: 'Clear selection' })).toBeVisible();
 });
+
+test('Select_AsAViewer_ShouldOfferNoCheckboxesAndNoSelectionBar', async ({ mount, page }) => {
+  await serve(page, { ...done, access: 'viewer' });
+  const component = await mount(<SpeakersStory />, route);
+
+  await expect(component.getByTestId(testIds.turnHeader).first()).toBeVisible();
+  await expect(component.getByRole('checkbox', { name: /^Select line/ })).toHaveCount(0);
+  await expect(component.getByRole('region', { name: 'Selected lines' })).toHaveCount(0);
+});
+
+test('Move_Menu_ShouldHaveAHeadingAndNameTheNextNewSpeakerNumber', async ({ mount, page }) => {
+  await serve(page);
+  const component = await mount(<SpeakersStory />, route);
+  await box(component, first.index).click({ force: true });
+  await box(component, second.index).click({ force: true });
+  await box(component, third.index).click({ force: true });
+
+  const bar = component.getByTestId(testIds.selectionBar);
+  await bar.getByRole('button', { name: 'Move to ▾' }).click();
+
+  const menu = bar.getByRole('menu', { name: 'Move 3 lines to' });
+  await expect(menu).toContainText('Move 3 lines to');
+  const next = Math.max(...done.speakers.rows.map((r) => r.number)) + 1;
+  await expect(
+    menu.getByRole('menuitem', { name: `+ New speaker (Speaker ${next})` }),
+  ).toBeVisible();
+  // The menu stays inside the viewport.
+  const box_ = (await menu.boundingBox())!;
+  const viewport = page.viewportSize()!;
+  expect(box_.y).toBeGreaterThanOrEqual(0);
+  expect(box_.y + box_.height).toBeLessThanOrEqual(viewport.height);
+});
+
+test('Move_WhenTheServerFails_ShouldShowTheErrorAndKeepTheLinesWhereTheyWere', async ({
+  mount,
+  page,
+}) => {
+  await serve(page);
+  await page.route(movePath, (r) => r.fulfill({ status: 500, json: { error: 'boom' } }));
+  const component = await mount(<SpeakersStory />, route);
+  await box(component, first.index).click({ force: true });
+
+  const bar = component.getByTestId(testIds.selectionBar);
+  await bar.getByRole('button', { name: 'Move to ▾' }).click();
+  await bar.getByRole('menuitem', { name: mara.label }).click();
+
+  await expect(bar.getByRole('alert')).toContainText('Couldn’t move these lines');
+  await expect(box(component, first.index)).toBeChecked();
+});

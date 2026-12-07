@@ -6,12 +6,13 @@ import { useSpeakerActions } from './SpeakerActions';
 // Holds which lines are ticked, for the checkboxes and the selection bar. Escape clears them.
 export function LineSelectionProvider({ children }: { children: ReactNode }) {
   const { recording } = useSpeakerActions();
-  const enabled = recording.speakers.state === 'done';
+  // A viewer cannot change speakers (the server answers 404), so they get no tick boxes.
+  const enabled = recording.speakers.state === 'done' && recording.access === 'owner';
   const [ticked, setTicked] = useState<Set<number>>(new Set());
   const [anchor, setAnchor] = useState<number | null>(null);
   const order = useMemo(() => recording.segments.map((s) => s.index), [recording.segments]);
 
-  // Only lines that are still shown count, and none while speakers aren't done.
+  // Only lines that are still shown count, and none while speakers aren't done or for a viewer.
   const selected = useMemo(
     () => (enabled ? order.filter((index) => ticked.has(index)) : []),
     [enabled, order, ticked],
