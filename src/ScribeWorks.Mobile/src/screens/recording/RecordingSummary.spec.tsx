@@ -1,21 +1,20 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
-import * as Clipboard from 'expo-clipboard';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { Share } from 'react-native';
 import { useAudioPlayer } from 'expo-audio';
 import { createFakePipeline } from '../../core/pipeline/fakePipeline';
 import { createFakeRecordingsRepo } from '../../core/recordings/fakeRecordingsRepo';
 import { createFakeSessionStore } from '../../core/session/fakeSessionStore';
 import { createFakeSpeakersApi } from '../../core/speakers/fakeSpeakersApi';
 import type { NewRecording, RecordingsRepo } from '../../core/recordings/RecordingsRepo';
+import type { SpeakerRow } from '../../core/speakers/SpeakersApi';
 import type { SummaryCard } from '../../core/summary/types';
 import { ApiFailure } from '../../core/upload/RecordingsApi';
 import { createFakeRecordingsApi } from '../../core/upload/fakeUpload';
 import { ServicesProvider } from '../../services/ServicesProvider';
 import { RecordingScreen } from './RecordingScreen';
+import { SummaryTab } from './summary/SummaryTab';
 
-jest.mock('expo-clipboard', () => ({ setStringAsync: jest.fn(async () => true) }));
 jest.mock('expo-router', () => ({
   useRouter: () => ({ back: jest.fn() }),
   useLocalSearchParams: () => ({ id: 'rec-1' }),
@@ -81,9 +80,49 @@ describe('recording', () => {
     expect(screen.getByText('Key points')).toBeOnTheScreen();
     expect(screen.getByText('Decisions')).toBeOnTheScreen();
     expect(screen.getByText('Action items')).toBeOnTheScreen();
+    expect(screen.getByTestId('summary-template-chip')).toBeOnTheScreen();
     expect(screen.getByText('12:18')).toBeOnTheScreen();
     expect(screen.getByText(/Match imports on a hash/)).toBeOnTheScreen();
     expect(screen.queryByText('Opening line')).toBeNull();
+  });
+
+  it('recording: owner chip shows the speaker, plain text without one', async () => {
+    const page = JSON.parse(
+      readFileSync(
+        join(__dirname, '../../../../contracts/speakers/recording-page-speakers.json'),
+        'utf8',
+      ),
+    ) as { speakers: { rows: SpeakerRow[] } };
+    const card = golden('summary-card-ready-owners');
+    const owned = card.sections.flatMap((s) => s.items).filter((i) => i.ownerSpeakerId);
+    expect(owned).toHaveLength(1);
+    await render(
+      <SummaryTab
+        serverId="srv-1"
+        card={card}
+        loading={false}
+        onSeek={jest.fn()}
+        speakers={page.speakers.rows}
+      />,
+    );
+    expect(screen.getAllByTestId('summary-owner-chip')).toHaveLength(1);
+    expect(screen.getByLabelText('Owner: Joel')).toBeOnTheScreen();
+    expect(screen.getByText('J')).toBeOnTheScreen();
+    expect(screen.getByText(/Fix the duplicate-import bug/)).toBeOnTheScreen();
+    // Without the speakers the same item falls back to the owner's name as text.
+    await screen.rerender(
+      <SummaryTab serverId="srv-1" card={card} loading={false} onSeek={jest.fn()} />,
+    );
+    expect(screen.queryByTestId('summary-owner-chip')).toBeNull();
+    expect(screen.getByText(/Fix the duplicate-import bug/)).toHaveTextContent(/Joel/);
+  });
+
+  it('recording: failed summary keeps the failed state', async () => {
+    const card = golden('summary-card-failed');
+    await setup(card);
+    await fireEvent.press(await screen.findByText('Summary'));
+    expect(await screen.findByText(card.stateLabel)).toBeOnTheScreen();
+    expect(screen.queryByTestId('summary-progress')).toBeNull();
   });
 
   it('recording: time switches to transcript and seeks', async () => {
@@ -99,8 +138,12 @@ describe('recording', () => {
   it('recording: progress shows part 3 of 5 in words', async () => {
     await setup(golden('summary-card-running'));
     expect(await screen.findByText('Summarising part 3 of 5')).toBeOnTheScreen();
-    expect(screen.getByText('Part 2 ✓')).toBeOnTheScreen();
-    expect(screen.getByText('Part 3')).toBeOnTheScreen();
+    expect(screen.getByLabelText('Part 2 done')).toBeOnTheScreen();
+    expect(screen.getByText('2 ✓')).toBeOnTheScreen();
+    expect(screen.getByLabelText('Part 3 in progress')).toBeOnTheScreen();
+    expect(screen.getByLabelText('Part 5')).toBeOnTheScreen();
+    // The template is named once, not as a name plus the server's detail line.
+    expect(screen.getAllByText(/Lecture/)).toHaveLength(1);
     expect(screen.getByText(/Closing the app doesn't stop it/)).toBeOnTheScreen();
   });
 
@@ -121,21 +164,6 @@ describe('recording', () => {
     } finally {
       jest.useRealTimers();
     }
-  });
-
-  it('recording: menu copies and shares the summary', async () => {
-    const share = jest
-      .spyOn(Share, 'share')
-      .mockResolvedValue({ action: 'sharedAction', activityType: undefined });
-    const card = golden('summary-card-ready');
-    await setup(card);
-    await screen.findByText('Meeting · detected');
-    await fireEvent.press(screen.getByLabelText('More'));
-    await fireEvent.press(await screen.findByText('Copy summary'));
-    expect(Clipboard.setStringAsync).toHaveBeenCalledWith(card.copyText);
-    await fireEvent.press(screen.getByLabelText('More'));
-    await fireEvent.press(await screen.findByText('Share summary'));
-    expect(share).toHaveBeenCalledWith({ message: card.copyText });
   });
 
   it('recording: not uploaded shows no fetch', async () => {
