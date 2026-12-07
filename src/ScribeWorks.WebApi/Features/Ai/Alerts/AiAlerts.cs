@@ -31,6 +31,11 @@ public class AiAlerts(IAiCaller caller, AppDbContext db, TimeProvider clock) : I
         var broken = await db.LlmProviders.AsNoTracking()
             .Where(p => p.DeletedAt == null && (p.Status == ProviderStatus.Unreachable || p.Status == ProviderStatus.KeyRefused || p.Status == ProviderStatus.NoCredit))
             .ToListAsync();
+        if (broken.Count == 0)
+        {
+            return [];
+        }
+
         var summaryWaits = await db.Summaries.AsNoTracking()
             .Where(s => s.State == SummaryState.Waiting && s.WaitingForProviderId != null)
             .Select(s => new Waiter(s.WaitingForProviderId!.Value, s.RecordingId))
@@ -61,6 +66,11 @@ public class AiAlerts(IAiCaller caller, AppDbContext db, TimeProvider clock) : I
     private async Task<List<AiAlertView>> GoneModelAlertsAsync()
     {
         var rows = await db.LlmTaskSettings.AsNoTracking().Where(s => s.ProviderId != null && s.ModelId != null).OrderBy(s => s.Task).ToListAsync();
+        if (rows.Count == 0)
+        {
+            return [];
+        }
+
         var models = await db.LlmModels.AsNoTracking().ToListAsync();
         var providers = await db.LlmProviders.AsNoTracking().Where(p => p.DeletedAt == null).ToListAsync();
         var alerts = new List<AiAlertView>();
@@ -75,7 +85,8 @@ public class AiAlerts(IAiCaller caller, AppDbContext db, TimeProvider clock) : I
 
             var fallback = models.SingleOrDefault(m => m.ProviderId == row.FallbackProviderId && m.ModelId == row.FallbackModelId);
             var task = AiSettingsText.TaskLabel(row.Task);
-            var detail = fallback is { GoneAt: null }
+            // The router uses a fallback only while it is enabled, not gone, and its provider is not deleted.
+            var detail = fallback is { GoneAt: null, Enabled: true } && providers.Any(p => p.Id == fallback.ProviderId)
                 ? $"{task} now runs on its fallback, {fallback.Label}."
                 : $"{task} has no model to run on until you pick one.";
             alerts.Add(new AiAlertView("model_gone", provider.Id, $"{gone.Label} is no longer on {provider.Name}", detail, "Pick a model", Since(gone.GoneAt.Value)));
