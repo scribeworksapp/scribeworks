@@ -254,6 +254,7 @@ public sealed class TestPostgresConnectionPoolTests
     }
 
     [Test]
+    [PostgresOnly("In SQLite mode the test app uses its SQLite file, so there is no path-based Postgres database to see.")]
     public async Task TestAppFactory_WhenEnvironmentConnectionIsSet_ShouldStillUsePathBasedDatabaseInPostgresMode()
     {
         var strayConnection = TestPostgresDatabases.CreateEmpty();
