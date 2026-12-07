@@ -2,8 +2,10 @@ import { NavLink, Outlet } from 'react-router-dom';
 import lockupDark from './assets/lockup-dark.svg';
 import lockupLight from './assets/lockup-light.svg';
 import { useAuthOptions } from './AuthOptionsContext';
+import { AiAlertsBanner } from './components/AiAlertsBanner';
 import { ShieldIcon } from './components/icons';
 import { PersonMenu } from './PersonMenu';
+import { useMe } from './SignInGate';
 import { WebhookNotices } from './WebhookNotices';
 
 const navClass = ({ isActive }: { isActive: boolean }) =>
@@ -14,6 +16,7 @@ const navClass = ({ isActive }: { isActive: boolean }) =>
 // The layout every signed-in page renders inside: the top bar, then the routed page.
 export function Shell() {
   const options = useAuthOptions();
+  const me = useMe();
   const proxyName = options?.mode === 'proxy' ? options.proxy?.name : null;
   return (
     <>
@@ -44,6 +47,7 @@ export function Shell() {
         </div>
       </header>
       <main className="mx-auto w-full max-w-[1240px] px-6 py-6">
+        {me?.isAdmin === true && <AiAlertsBanner />}
         <WebhookNotices />
         <Outlet />
       </main>
