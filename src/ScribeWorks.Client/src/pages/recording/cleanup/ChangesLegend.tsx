@@ -6,7 +6,7 @@ export function ChangesLegend({ items }: { items: ChangesLegendItem[] }) {
   return (
     <ul
       aria-label="Legend"
-      className="flex flex-wrap gap-x-4 gap-y-1 pl-0 text-meta text-ink-muted"
+      className="flex flex-wrap gap-x-4 gap-y-1 text-meta text-ink-muted"
     >
       {items.map((item) => (
         <li key={item.kind}>

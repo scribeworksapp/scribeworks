@@ -43,7 +43,7 @@ export function ChangesView({ recordingId, changesLabel, onSeek }: ChangesViewPr
   }, [load]);
 
   return (
-    <div data-testid={cleanupTestIds.changesView} className="grid gap-3">
+    <div data-testid={cleanupTestIds.changesView} className="grid gap-3 px-5 py-2">
       {state.kind === 'loading' && <p role="status">Loading changes…</p>}
       {state.kind === 'none' && <p>There are no changes to show yet.</p>}
       {state.kind === 'error' && (
@@ -56,11 +56,11 @@ export function ChangesView({ recordingId, changesLabel, onSeek }: ChangesViewPr
       )}
       {state.kind === 'ready' && (
         <>
+          <ChangesLegend items={state.data.legend} />
           <p className="text-meta text-ink-muted">
             {changesLabel !== null && `${changesLabel} · `}Punctuation and casing changes
             aren&apos;t marked.
           </p>
-          <ChangesLegend items={state.data.legend} />
           <ol className="grid gap-3">
             {state.data.segments.map((segment) => (
               <li key={segment.index} className="grid grid-cols-[4rem_1fr] gap-3">

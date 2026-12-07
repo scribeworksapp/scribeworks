@@ -68,3 +68,19 @@ test('DownloadCard_WhenLinkClicked_ShouldTellThePage', async ({ mount }) => {
   });
   expect(told).toBe(1);
 });
+
+test('DownloadCard_WhenSpeakerNames_ShouldPutTheNoteUnderTranscriptNotBoth', async ({ mount }) => {
+  const component = await mount(
+    <DownloadCard
+      id="rec-1"
+      cleanup={cleanup}
+      hasAudio
+      canDownloadAudio
+      withSpeakerNames
+      summary={load('summary-card-ready')}
+    />,
+  );
+  const text = (await component.innerText()).replace(/\s+/g, ' ');
+  expect(text.indexOf('with speaker names')).toBeLessThan(text.indexOf('Summary'));
+  expect(text.indexOf('with speaker names')).toBeGreaterThan(text.indexOf('Raw'));
+});

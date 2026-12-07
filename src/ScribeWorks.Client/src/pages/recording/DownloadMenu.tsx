@@ -133,6 +133,12 @@ export function DownloadCard({
           variant="card"
           onDownload={onDownload}
         />
+        {withSpeakerNames && (
+          <>
+            <dt />
+            <dd className="text-ink-muted">{speakerNote}</dd>
+          </>
+        )}
         {summary?.state === 'ready' && (
           <>
             <dt className="text-ink-muted">Summary</dt>
@@ -161,12 +167,6 @@ export function DownloadCard({
               </a>{' '}
               summary, then transcript
             </dd>
-          </>
-        )}
-        {withSpeakerNames && (
-          <>
-            <dt />
-            <dd className="text-ink-muted">{speakerNote}</dd>
           </>
         )}
       </dl>

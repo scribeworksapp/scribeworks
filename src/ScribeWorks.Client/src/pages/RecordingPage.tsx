@@ -329,7 +329,8 @@ function RecordingBody({
           {recording.speakers.state === 'done' && recording.speakers.rows.length > 0 && (
             <span className="inline-flex items-center gap-1.5">
               <PersonIcon size={16} />
-              {recording.speakers.rows.length} speakers
+              {recording.speakers.rows.length}{' '}
+              {recording.speakers.rows.length === 1 ? 'speaker' : 'speakers'}
             </span>
           )}
           <CleanupPill cleanup={recording.cleanup} />
@@ -410,7 +411,9 @@ function RecordingBody({
                         <span className="text-meta text-ink-muted">
                           {linkNote && linkedSecond !== null && recording.audioUrl !== null
                             ? `Opened at ${formatClock(linkedSecond)} from a link. Press play to listen from here.`
-                            : !viewer && recording.speakers.state === 'done'
+                            : !viewer &&
+                                recording.speakers.state === 'done' &&
+                                recording.speakers.rows.length > 0
                               ? 'Click a line to play from there · click a name to rename'
                               : 'Click a line to play from there'}
                         </span>
