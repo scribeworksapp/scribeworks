@@ -22,6 +22,22 @@ public class ResultsTests : SpeakersFixture
     }
 
     [Test]
+    public async Task Apply_WhenSegmentClustersAreGiven_ShouldUseThemInsteadOfTheOverlap()
+    {
+        var id = await SixLinesAsync("results-given");
+        using (var scope = Factory.Services.CreateScope())
+        {
+            // The turns say lines 0-2 are cluster 7, but the given clusters win. Numbers follow the turns' first appearance.
+            await scope.ServiceProvider.GetRequiredService<ISpeakerResults>().ApplyAsync(
+                id, [new SpeakerTurn(0, 30_000, 7), new SpeakerTurn(30_000, 60_000, 2)], false, [2, 2, null, 7, 7, 2]);
+        }
+
+        var read = await ReadSpeakersAsync(id);
+        read.Segments.Select(s => s.MachineNumber).ShouldBe([2, 2, null, 1, 1, 2]);
+        read.Speakers.Select(s => s.Number).ShouldBe([1, 2]);
+    }
+
+    [Test]
     public async Task Apply_FirstRun_ShouldNumberSpeakersByFirstAppearance()
     {
         var id = await SixLinesAsync("results-first");

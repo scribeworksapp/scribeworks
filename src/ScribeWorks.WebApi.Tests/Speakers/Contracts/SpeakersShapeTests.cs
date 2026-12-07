@@ -9,6 +9,7 @@ namespace ScribeWorks.WebApi.Tests.Speakers.Contracts;
 public class SpeakersShapeTests
 {
     [TestCase("speakers/recording-page-speakers.json")]
+    [TestCase("speakers/recording-page-speakers-phone.json")]
     [TestCase("speakers/recording-page-identifying.json")]
     [TestCase("speakers/recording-page-failed.json")]
     [TestCase("speakers/recording-page-needs-audio.json")]
@@ -76,6 +77,18 @@ public class SpeakersShapeTests
         view.Rows.Count.ShouldBe(9);
         view.Rows.Count(r => r.IsShort).ShouldBe(2);
         view.ShortLabel.ShouldNotBeNull();
+    }
+
+    [Test]
+    public void PhoneGolden_ShouldCarryEveryLabelAsANonEmptyString()
+    {
+        var view = Speakers("speakers/recording-page-speakers-phone.json");
+
+        view.Source.ShouldBe("phone");
+        view.SourceTag.ShouldNotBeNullOrWhiteSpace();
+        view.FooterLabel.ShouldNotBeNullOrWhiteSpace();
+        view.PeopleLabel.ShouldNotBeNullOrWhiteSpace();
+        view.PeopleCount.ShouldBe(4);
     }
 
     [Test]

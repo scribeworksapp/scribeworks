@@ -123,6 +123,11 @@
     "engineLabel": "pyannote-seg-3.0",
     "fixesLabel": null,
     "shortLabel": null,
+    "source": null,
+    "sourceTag": null,
+    "footerLabel": null,
+    "peopleLabel": null,
+    "peopleCount": null,
     "rows": [
       {
         "id": "c450b6e8-00c9-5912-bdcc-7d9be81c8981",

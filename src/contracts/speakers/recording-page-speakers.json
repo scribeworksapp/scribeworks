@@ -123,6 +123,11 @@
     "engineLabel": "pyannote-seg-3.0",
     "fixesLabel": "You named 3 speakers and moved 6 lines by hand.",
     "shortLabel": null,
+    "source": null,
+    "sourceTag": null,
+    "footerLabel": null,
+    "peopleLabel": null,
+    "peopleCount": null,
     "rows": [
       {
         "id": "4aca6d44-7a3a-5785-9d91-b967b6c08603",

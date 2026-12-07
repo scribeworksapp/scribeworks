@@ -20,11 +20,11 @@ public sealed class FakeSpeakerResults : ISpeakerResults
         }
     }
 
-    public Task ApplyAsync(Guid recordingId, IReadOnlyList<SpeakerTurn> turns, bool keepFixes)
+    public Task ApplyAsync(Guid recordingId, IReadOnlyList<SpeakerTurn> turns, bool keepFixes, IReadOnlyList<int?>? segmentClusters = null)
     {
         lock (_lock)
         {
-            _calls.Add(new ApplyCall(recordingId, turns, keepFixes));
+            _calls.Add(new ApplyCall(recordingId, turns, keepFixes, segmentClusters));
         }
 
         return Task.CompletedTask;

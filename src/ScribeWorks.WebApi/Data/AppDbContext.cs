@@ -55,6 +55,8 @@ public class AppDbContext(DbContextOptions options) : DbContext(options)
 
     public DbSet<Speaker> Speakers => Set<Speaker>();
 
+    public DbSet<RecordingSpeakerTurn> RecordingSpeakerTurns => Set<RecordingSpeakerTurn>();
+
     public DbSet<Webhook> Webhooks => Set<Webhook>();
 
     public DbSet<WebhookDelivery> WebhookDeliveries => Set<WebhookDelivery>();

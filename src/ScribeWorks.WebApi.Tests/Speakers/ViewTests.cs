@@ -1,3 +1,6 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using ScribeWorks.WebApi.Data;
 using System.Text.Json.Nodes;
 using ScribeWorks.WebApi.Features.Recordings.Contracts;
 using ScribeWorks.WebApi.Features.Speakers.Data;
@@ -52,6 +55,33 @@ public class ViewTests : SpeakerJobsFixture
         speakers["state"]!.GetValue<string>().ShouldBe("done");
         speakers["foundLabel"]!.GetValue<string>().ShouldBe("2 Jan 2026, 10:04 · on server");
         speakers["statusLabel"].ShouldBeNull();
+    }
+
+    [Test]
+    public async Task Get_WhenTheSpeakersCameFromThePhone_ShouldSaySourcePhone()
+    {
+        var id = await RecordingAsync("view-source", [5, 12]);
+        await SeedSpeakersAsync(id, (1, null, [0]), (2, null, [1]));
+        using (var scope = Factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            (await db.Recordings.SingleAsync(r => r.Id == id)).SpeakersSource = SpeakersSource.Phone;
+            await db.SaveChangesAsync();
+        }
+
+        var body = await SpeakersOfAsync(id);
+
+        body["speakers"]!["source"]!.GetValue<string>().ShouldBe("phone");
+    }
+
+    [Test]
+    public async Task Get_WhenNothingWroteSpeakers_ShouldHaveNoSource()
+    {
+        var id = await RecordingAsync("view-no-source", [5, 12]);
+
+        var body = await SpeakersOfAsync(id);
+
+        body["speakers"]!["source"].ShouldBeNull();
     }
 
     [Test]
