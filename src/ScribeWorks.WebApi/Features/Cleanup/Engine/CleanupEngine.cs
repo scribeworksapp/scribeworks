@@ -1,4 +1,5 @@
 using Agoda.IoC.Core;
+using ScribeWorks.WebApi.Features.Ai.Routing;
 using ScribeWorks.WebApi.Features.Cleanup.Data;
 using ScribeWorks.WebApi.Features.Cleanup.Text;
 using ScribeWorks.WebApi.Features.Summaries.Llm;
@@ -11,26 +12,36 @@ namespace ScribeWorks.WebApi.Features.Cleanup.Engine;
 // segment, kept-raw ones too (D12), and the meaning guard throws away a rewrite that lost too much (D13). Never reads the
 // database; never logs text.
 [RegisterSingleton(For = typeof(ICleanupEngine))]
-public sealed class CleanupEngine(ILlmClient client) : ICleanupEngine
+public sealed class CleanupEngine(IRoutedCompletion completion) : ICleanupEngine
 {
     public const int ATTEMPTS = 3;
 
     public async Task<CleanupOutput> CleanAsync(CleanupInput input, IProgress<CleanupProgress> progress, CancellationToken cancellationToken)
     {
         var promptTokens = Summaries.Engine.TokenEstimate.TokensOf(CleanupPrompt.System(input.Mode, input.Vocabulary).Length);
-        var parts = CleanupParts.Split(input.Segments, CleanupParts.BudgetTokens(input.Endpoint.ContextTokens, promptTokens));
+        var parts = CleanupParts.Split(input.Segments, CleanupParts.BudgetTokens(input.Route.SmallestContextTokens, promptTokens));
         var results = new List<CleanSegmentResult>();
         var failed = new List<FailedPart>();
         LlmFailureKind? failureKind = null;
+        Guid? failedProviderId = null;
+        var madeBy = input.Route.Primary;
+        var byFallback = false;
         int removed = 0, rewrites = 0, fixes = 0, keptRaw = 0;
         progress.Report(new CleanupProgress(0, parts.Count));
         foreach (var part in parts)
         {
-            var (replies, kind) = await TryPartAsync(input, part, cancellationToken);
+            var tried = await TryPartAsync(input, part, cancellationToken);
+            var replies = tried.Replies;
+            if (tried.MadeBy != null)
+            {
+                madeBy = tried.MadeBy;
+                byFallback |= tried.ByFallback;
+            }
             if (replies == null)
             {
                 failed.Add(new FailedPart(part.PartIndex, part.FromIndex, part.ToIndex));
-                failureKind = kind;
+                failureKind = tried.Kind;
+                failedProviderId = tried.FailedProviderId;
             }
             foreach (var raw in part.Segments)
             {
@@ -44,33 +55,47 @@ public sealed class CleanupEngine(ILlmClient client) : ICleanupEngine
             }
             progress.Report(new CleanupProgress(part.PartIndex + 1, parts.Count));
         }
-        return new CleanupOutput(results, failed, removed, rewrites, fixes, keptRaw, failureKind);
+        return new CleanupOutput(results, failed, removed, rewrites, fixes, keptRaw, madeBy, byFallback, failureKind, failedProviderId);
     }
 
-    private async Task<(IReadOnlyDictionary<int, CleanupReplyParser.Line>? Replies, LlmFailureKind? Kind)> TryPartAsync(
+    private sealed record PartTry(
+        IReadOnlyDictionary<int, CleanupReplyParser.Line>? Replies,
+        LlmFailureKind? Kind,
+        Guid? FailedProviderId,
+        RoutedModel? MadeBy,
+        bool ByFallback);
+
+    private async Task<PartTry> TryPartAsync(
         CleanupInput input, CleanupPart part, CancellationToken cancellationToken)
     {
         var messages = CleanupPrompt.Messages(input.Mode, input.Vocabulary, part.Segments);
         var valid = part.Segments.Select(s => s.Index).ToHashSet();
         LlmFailureKind? kind = null;
+        Guid? providerId = null;
+        RoutedModel? madeBy = null;
+        var byFallback = false;
         for (var attempt = 0; attempt < ATTEMPTS; attempt++)
         {
             try
             {
-                var reply = (await client.CompleteAsync(input.Endpoint, messages, cancellationToken)).Text;
-                var lines = CleanupReplyParser.Parse(reply, valid);
+                var reply = await completion.CompleteAsync(input.Route, input.Run, messages, cancellationToken);
+                madeBy = reply.MadeBy;
+                byFallback = reply.ByFallback;
+                var lines = CleanupReplyParser.Parse(reply.Text, valid);
                 if (lines.Count > 0)
                 {
-                    return (lines, null);
+                    return new PartTry(lines, null, null, madeBy, byFallback);
                 }
-                kind = LlmFailureKind.BadResponse; // an empty reply, or one with no usable line
+                kind = LlmFailureKind.BadResponse;
+                providerId = null; // an empty reply, or one with no usable line
             }
             catch (LlmFailureException e)
             {
                 kind = e.Failure.Kind;
+                providerId = e.Failure.ProviderId;
             }
         }
-        return (null, kind);
+        return new PartTry(null, kind, providerId, madeBy, byFallback);
     }
 
     private sealed record Finished(CleanSegmentResult Segment, int Removed, int Rewrites);

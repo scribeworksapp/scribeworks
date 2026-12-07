@@ -1,3 +1,5 @@
+using ScribeWorks.WebApi.Features.Ai.Routing;
+using ScribeWorks.WebApi.Tests.Ai.Kit;
 using ScribeWorks.WebApi.Features.Summaries.Engine;
 using ScribeWorks.WebApi.Features.Summaries.Llm;
 
@@ -8,6 +10,10 @@ public static class EngineFixtures
     public static readonly TemplateSpec Meeting = new(
         Guid.NewGuid(), "Meeting", 1, "A meeting", "Be brief.", true,
         [new("Overview", "Two sentences."), new("Key points", "The main points."), new("Action items", "Who does what.")]);
+
+    public static TaskRoute Route(int contextTokens) => TestRoutes.To(Endpoint(contextTokens));
+
+    public static LlmRun Run() => TestRoutes.Run();
 
     public static LlmEndpoint Endpoint(int contextTokens) => new("https://example.com/v1", null, "model", contextTokens);
 

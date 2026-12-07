@@ -1,3 +1,4 @@
+using ScribeWorks.WebApi.Features.Ai.Routing;
 using ScribeWorks.WebApi.Features.Summaries.Engine;
 using ScribeWorks.WebApi.Features.Summaries.Llm;
 
@@ -12,6 +13,10 @@ public sealed class FakeDetector : IDetector
 
     public int Calls { get; private set; }
 
+    public TaskRoute? LastRoute { get; private set; }
+
+    public LlmRun? LastRun { get; private set; }
+
     public IReadOnlyList<DetectCandidate> LastCandidates { get; private set; } = [];
 
     public void Reset()
@@ -19,12 +24,16 @@ public sealed class FakeDetector : IDetector
         Result = null;
         FailTimes = 0;
         Calls = 0;
+        LastRoute = null;
+        LastRun = null;
         LastCandidates = [];
     }
 
-    public Task<DetectResult> DetectAsync(TranscriptInput transcript, IReadOnlyList<DetectCandidate> candidates, LlmEndpoint endpoint, CancellationToken cancellationToken)
+    public Task<DetectResult> DetectAsync(TranscriptInput transcript, IReadOnlyList<DetectCandidate> candidates, TaskRoute route, LlmRun run, CancellationToken cancellationToken)
     {
         Calls++;
+        LastRoute = route;
+        LastRun = run;
         LastCandidates = candidates;
         if (Calls <= FailTimes)
         {

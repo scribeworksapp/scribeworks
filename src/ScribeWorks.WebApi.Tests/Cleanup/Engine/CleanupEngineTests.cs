@@ -1,3 +1,5 @@
+using ScribeWorks.WebApi.Features.Ai.Routing;
+using ScribeWorks.WebApi.Tests.Ai.Kit;
 using ScribeWorks.WebApi.Features.Cleanup.Engine;
 using ScribeWorks.WebApi.Features.Summaries.Llm;
 using ScribeWorks.WebApi.Features.Vocabulary;
@@ -26,12 +28,12 @@ public class CleanupEngineTests
     ];
 
     // A window of 1 token makes every segment its own part.
-    private static LlmEndpoint Endpoint(int context = 8192) => new("https://example.com/v1", null, "model", context);
+    private static TaskRoute Route(int context = 8192) => TestRoutes.To(new LlmEndpoint("https://example.com/v1", null, "model", context), LlmTask.Cleanup);
 
     private static CleanupInput Input(IReadOnlyList<RawSegment>? segments = null, MergedVocabulary? vocabulary = null, int context = 8192, CleanupMode mode = CleanupMode.Light)
-        => new(segments ?? Raw, mode, vocabulary ?? MergedVocabulary.Empty, Endpoint(context));
+        => new(segments ?? Raw, mode, vocabulary ?? MergedVocabulary.Empty, Route(context), TestRoutes.Run(LlmTask.Cleanup));
 
-    private static Task<CleanupOutput> Run(ILlmClient client, CleanupInput input, Progress? progress = null)
+    private static Task<CleanupOutput> Run(IRoutedCompletion client, CleanupInput input, Progress? progress = null)
         => new CleanupEngine(client).CleanAsync(input, progress ?? new Progress(), CancellationToken.None);
 
     private static string UserText(IReadOnlyList<LlmMessage> messages) => messages.Single(m => m.Role == LlmRole.User).Content;

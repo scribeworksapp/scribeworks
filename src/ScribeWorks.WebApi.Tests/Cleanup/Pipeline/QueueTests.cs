@@ -79,7 +79,7 @@ public class QueueTests : PipelineFixture
     {
         var id = await RecordingAsync(1);
         await Seed.TranscriptAsync(id, CleanTranscriptState.Running);
-        Engine.Script = input => new CleanupOutput([.. input.Segments.Select(s => new CleanSegmentResult(s.Index, "recovered", false, false, []))], [], 0, 0, 0, 0);
+        Engine.Script = input => new CleanupOutput([.. input.Segments.Select(s => new CleanSegmentResult(s.Index, "recovered", false, false, []))], [], 0, 0, 0, 0, input.Route.Primary, false);
 
         await new CleanupRecovery(Factory.Services.GetRequiredService<IServiceScopeFactory>(), Work, NullLogger<CleanupRecovery>.Instance).StartAsync(CancellationToken.None);
         await Work.WhenIdleAsync();
