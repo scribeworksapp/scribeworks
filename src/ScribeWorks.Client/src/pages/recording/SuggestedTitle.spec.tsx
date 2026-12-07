@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/experimental-ct-react';
 import { readFileSync } from 'node:fs';
 import type { SummaryCard } from '../../api/summaryTypes';
+import { RecordingPageStory } from '../RecordingPageStory';
 import { RecordingTitleStory } from './RecordingTitleStory';
 
 const load = (name: string) =>
@@ -122,8 +123,8 @@ test('the pencil editor hides the strip until it closes', async ({ mount }) => {
 test('the strip renders in the page slot, outside the title column', async ({ mount }) => {
   const c = await mount(<RecordingTitleStory card={suggested} />, { hooksConfig: HOOKS });
   await expect(c.getByLabel('Suggested title')).toBeVisible();
-  // Not inside the title column (the grid RecordingTitle renders), but in the slot beside it.
-  await expect(c.locator('div.grid.min-w-0').getByLabel('Suggested title')).toHaveCount(0);
+  // Not inside the title column, but in the slot beside it.
+  await expect(c.getByTestId('title-column').getByLabel('Suggested title')).toHaveCount(0);
 });
 
 test('a rename that finishes after a fresher card keeps the fresher card', async ({
@@ -151,4 +152,39 @@ test('a rename when the page already cleared the suggestion hands back no card',
   await c.getByRole('button', { name: 'Use this title' }).click();
   await expect(c.getByRole('heading', { name: SUGGESTION })).toBeVisible();
   expect(await page.evaluate(() => window.cards)).toEqual([]);
+});
+
+const page = JSON.parse(
+  readFileSync(
+    new URL('../../../../contracts/recordings/recording-page.json', import.meta.url),
+    'utf8',
+  ),
+);
+const PAGE_HOOKS = { route: `/recordings/${page.id}` };
+
+test('the page slot takes no room when there is no suggestion', async ({ mount, page: pw }) => {
+  await pw.route(`**/api/recordings/${page.id}`, (r) =>
+    r.fulfill({ json: { ...page, summary: load('summary-card-ready') } }),
+  );
+  const c = await mount(<RecordingPageStory />, { hooksConfig: PAGE_HOOKS });
+  await expect(c.getByRole('heading', { name: page.title })).toBeVisible();
+  await expect(c.getByTestId('title-strip-slot')).toHaveCSS('display', 'none');
+});
+
+test('the page slot shows the strip when there is a suggestion', async ({ mount, page: pw }) => {
+  await pw.route(`**/api/recordings/${page.id}`, (r) =>
+    r.fulfill({ json: { ...page, summary: suggested } }),
+  );
+  const c = await mount(<RecordingPageStory />, { hooksConfig: PAGE_HOOKS });
+  await expect(c.getByTestId('title-strip-slot').getByLabel('Suggested title')).toBeVisible();
+});
+
+test('the editor border uses the signal colour', async ({ mount }) => {
+  const c = await mount(<RecordingTitleStory card={suggested} />, { hooksConfig: HOOKS });
+  await c.getByRole('button', { name: 'Use this title' }).waitFor();
+  const signal = await c
+    .getByRole('button', { name: 'Use this title' })
+    .evaluate((el) => getComputedStyle(el).backgroundColor);
+  await c.getByRole('button', { name: 'Edit first' }).click();
+  await expect(c.getByRole('textbox', { name: 'Title' })).toHaveCSS('border-top-color', signal);
 });

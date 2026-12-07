@@ -13,9 +13,8 @@ type Props = {
   viewer: boolean;
   onSave: (title: string) => Promise<void>;
   onCard: (card: SummaryCard) => void;
-  // Where the strip goes (the page's slot under the meta line). Left out, it sits under the title; null until the slot
-  // has mounted.
-  stripSlot?: HTMLElement | null;
+  // Where the strip goes: the page's slot under the meta line (null until it has mounted).
+  stripSlot: HTMLElement | null;
 };
 
 // The recording's title: editable for the owner, plain for a viewer. The owner also gets the summary's
@@ -68,7 +67,7 @@ export function RecordingTitle({ title, summary, viewer, onSave, onCard, stripSl
     ) : null;
 
   return (
-    <div className="grid min-w-0 flex-1 gap-3">
+    <div data-testid="title-column" className="grid min-w-0 flex-1 gap-3">
       {editing !== null ? (
         <RenameTitle
           key="edit"
@@ -86,10 +85,7 @@ export function RecordingTitle({ title, summary, viewer, onSave, onCard, stripSl
           onClose={() => setRenaming(false)}
         />
       )}
-      {strip && stripSlot !== undefined && stripSlot !== null
-        ? createPortal(strip, stripSlot)
-        : null}
-      {strip && stripSlot === undefined ? strip : null}
+      {strip && stripSlot ? createPortal(strip, stripSlot) : null}
     </div>
   );
 }

@@ -339,7 +339,7 @@ function RecordingBody({
           <CleanupPill cleanup={recording.cleanup} />
           {!viewer && recording.sharingLabel && <span>{recording.sharingLabel}</span>}
         </p>
-        <div ref={setStripSlot} />
+        <div ref={setStripSlot} data-testid="title-strip-slot" className="empty:hidden" />
         {confirmingDelete && (
           <DeleteDialog
             title={recording.title}
