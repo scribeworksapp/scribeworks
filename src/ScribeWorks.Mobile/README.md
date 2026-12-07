@@ -54,7 +54,7 @@ The tabs are Recordings, Sources and Settings; everything else opens above them.
 Local Expo modules live in `modules/`. `lock-card` records the microphone, natively on both platforms, and draws the
 lock-screen card; expo-audio only plays recordings back. Don't record through expo-audio. The module's JavaScript
 side is read through `lockCardNative()`. See docs/lock-screen-card.md for what it shows and how to check it on a phone. docs/watch-remote.md covers the watch apps built on it and their device checks.
-See docs/lock-screen-start.md for starting a recording from the lock screen and how to check it on a phone. The opt-in Record app-list entry for side-key shortcuts is described under "Buttons and shortcuts" in the same file.
+See docs/lock-screen-start.md for starting a recording from the lock screen and how to check it on a phone. The opt-in Record app-list entry for side-key shortcuts is described under [Buttons and shortcuts](../../docs/lock-screen-start.md#buttons-and-shortcuts).
 
 ## Expo project
 
