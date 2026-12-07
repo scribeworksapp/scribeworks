@@ -282,3 +282,41 @@ test('Card_RowActions_ShouldBeReachableByKeyboardAndShowTimeUnderTheBar', async 
   const time = await item.getByText(`${mara.talkLabel} · ${mara.sharePct}%`).boundingBox();
   expect(time!.y).toBeGreaterThan(bar!.y);
 });
+
+test('Card_RowActions_ShouldShowOnHoverOrFocusAndStayInTheTabOrder', async ({ mount, page }) => {
+  await serve(page, 'speakers');
+  const golden = readGolden('speakers');
+  const mara = golden.speakers.rows.find((r) => r.name === 'Mara Okafor')!;
+  const component = await mount(<SpeakersStory />, route);
+  const item = card(component).locator(`[data-speaker-id="${mara.id}"]`);
+  const actions = item.getByRole('button', { name: 'Rename Mara Okafor' }).locator('..');
+
+  await page.mouse.move(0, 0);
+  await expect(actions).toHaveCSS('opacity', '0');
+  await item.hover();
+  await expect(actions).toHaveCSS('opacity', '1');
+  await page.mouse.move(0, 0);
+  await expect(actions).toHaveCSS('opacity', '0');
+  await item.getByRole('button', { name: 'Rename Mara Okafor' }).focus();
+  await expect(actions).toHaveCSS('opacity', '1');
+});
+
+test('Card_PlayWithoutASample_ShouldBeDisabledNotRemoved', async ({ mount, page }) => {
+  const golden = readGolden('speakers');
+  const view = {
+    ...golden,
+    speakers: {
+      ...golden.speakers,
+      rows: golden.speakers.rows.map((r) => ({ ...r, samples: [] })),
+    },
+  };
+  await page.route(`**/api/recordings/${goldenRecordingId}`, (r) =>
+    r.request().method() === 'GET' ? r.fulfill({ json: view }) : r.fallback(),
+  );
+  const component = await mount(<SpeakersStory />, route);
+  await expect(
+    card(component)
+      .getByRole('button', { name: /^Play a sample of/ })
+      .first(),
+  ).toBeDisabled();
+});

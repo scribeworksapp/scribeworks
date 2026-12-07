@@ -101,3 +101,22 @@ test('Turns_ShouldPutTheAvatarOverTheTimeColumnAndTheNameBesideTheFirstLine', as
   expect(name!.x).toBeGreaterThan(time!.x + 40);
   expect(avatar!.y).toBeLessThan(time!.y);
 });
+
+test('Turns_AsAViewer_ShouldAlignTheAvatarWithTheTimeColumnWithoutACheckboxGutter', async ({
+  mount,
+  page,
+}) => {
+  const golden = { ...read('speakers'), access: 'viewer' as const };
+  await page.route(`**/api/recordings/${goldenRecordingId}`, (r) =>
+    r.request().method() === 'GET' ? r.fulfill({ json: golden }) : r.fallback(),
+  );
+  const component = await mount(<SpeakersStory />, route);
+  const header = component.getByTestId(testIds.turnHeader).first();
+  const avatar = await header.getByRole('img').boundingBox();
+  const time = await component
+    .getByRole('button', { name: `Play from ${golden.segments[0].timeLabel}` })
+    .first()
+    .boundingBox();
+
+  expect(Math.abs(avatar!.x - time!.x)).toBeLessThan(2);
+});

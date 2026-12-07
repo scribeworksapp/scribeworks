@@ -179,7 +179,7 @@ function SpeakerListRow({ row, onlyOne }: { row: SpeakerRow; onlyOne: boolean })
     <li
       data-speaker-id={row.id}
       aria-label={row.label}
-      className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-2 gap-y-0.5 py-1"
+      className="group grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-2 gap-y-0.5 py-1"
     >
       <span className="row-span-3 self-start">
         <SpeakerAvatar row={row} size="lg" />
@@ -215,7 +215,7 @@ function SpeakerListRow({ row, onlyOne }: { row: SpeakerRow; onlyOne: boolean })
         )}
       </span>
       {owner ? (
-        <span className="relative inline-flex gap-0.5">
+        <span className="relative inline-flex gap-0.5 group-focus-within:opacity-100 group-hover:opacity-100 [@media(hover:hover)]:opacity-0">
           <button
             type="button"
             aria-label={`Rename ${row.label}`}
@@ -225,17 +225,16 @@ function SpeakerListRow({ row, onlyOne }: { row: SpeakerRow; onlyOne: boolean })
           >
             <PencilIcon size={15} />
           </button>
-          {sample && (
-            <button
-              type="button"
-              aria-label={`Play a sample of ${row.label}`}
-              title="Play a sample"
-              className={iconButton}
-              onClick={() => playClip(sample.startMs, sample.endMs)}
-            >
-              <PlayIcon size={15} />
-            </button>
-          )}
+          <button
+            type="button"
+            aria-label={`Play a sample of ${row.label}`}
+            title="Play a sample"
+            disabled={!sample}
+            className={`${iconButton} disabled:opacity-40`}
+            onClick={() => sample && playClip(sample.startMs, sample.endMs)}
+          >
+            <PlayIcon size={15} />
+          </button>
           {!onlyOne && (
             <button
               type="button"
