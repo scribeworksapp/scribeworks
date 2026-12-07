@@ -30,6 +30,31 @@ public static class SpeakerStateLabels
         _ => null,
     };
 
+    private const string THIS_PHONE = "this phone";
+
+    public static bool IsPhoneDone(Recording r) => r.SpeakersSource == SpeakersSource.Phone && r.SpeakersState == SpeakersState.Done;
+
+    public static string? SourceTagOf(Recording r) => IsPhoneDone(r) ? "Found on phone" : null;
+
+    // "Found on Pixel 8 with People: Auto. Identify again runs on your server."
+    public static string? FooterOf(Recording r)
+        => IsPhoneDone(r)
+            ? $"Found on {PhoneOf(r)} with People: {PeopleSetOf(r)}. Identify again runs on your server."
+            : null;
+
+    // "Auto · found 4" or "3 · found 4".
+    public static string? PeopleOf(Recording r, int found)
+        => IsPhoneDone(r) ? $"{PeopleSetOf(r)} · found {found}" : null;
+
+    // What the person set, else what was found (D19).
+    public static int? PeopleCountOf(Recording r, int found) => IsPhoneDone(r) ? r.SpeakersExpected ?? found : null;
+
+    public static string FoundSuffixOf(Recording r) => r.SpeakersSource == SpeakersSource.Phone ? "on phone" : "on server";
+
+    private static string PeopleSetOf(Recording r) => r.SpeakersExpected?.ToString() ?? "Auto";
+
+    private static string PhoneOf(Recording r) => string.IsNullOrWhiteSpace(r.SpeakersPhoneName) ? THIS_PHONE : r.SpeakersPhoneName;
+
     public static string? ErrorOf(Recording r)
         => r.SpeakersState == SpeakersState.Failed && !string.IsNullOrWhiteSpace(r.SpeakersError) ? r.SpeakersError : null;
 
