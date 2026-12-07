@@ -4,8 +4,16 @@ namespace ScribeWorks.WebApi.Tests.Support;
 
 public static class TestPostgresConnectionMonitoring
 {
+    internal static Exception? InjectClearPoolFailure;
+
     public static void ClearConnectionPool(string connectionString)
     {
+        if (InjectClearPoolFailure is { } injected)
+        {
+            InjectClearPoolFailure = null;
+            throw injected;
+        }
+
         try
         {
             NpgsqlConnection.ClearPool(new NpgsqlConnection(connectionString));

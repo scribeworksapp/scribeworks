@@ -8,18 +8,44 @@ internal static class TestPostgresHostWait
         Task signal,
         Task hostStartup,
         string hostLabel,
-        TimeSpan? timeout = null,
+        TestPostgresHostWaitBudget budget,
         CancellationToken cancellationToken = default)
     {
-        var started = Environment.TickCount64;
-        var limit = timeout ?? DefaultJoinTimeout;
         while (true)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (Environment.TickCount64 - started > limit.TotalMilliseconds)
+            budget.ThrowIfExpired(hostLabel);
+
+            if (hostStartup.IsCompleted)
+            {
+                ThrowIfHostStartupCompleted(hostStartup, hostLabel);
+            }
+
+            if (signal.IsCompleted)
+            {
+                await signal.ConfigureAwait(false);
+                return;
+            }
+
+            await Task.Yield();
+        }
+    }
+
+    public static async Task AwaitSignalOrHostFaultAsync(
+        Task signal,
+        Task hostStartup,
+        string hostLabel,
+        TimeSpan timeout,
+        CancellationToken cancellationToken = default)
+    {
+        var started = Environment.TickCount64;
+        while (true)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (Environment.TickCount64 - started > timeout.TotalMilliseconds)
             {
                 throw new InvalidOperationException(
-                    $"Timed out after {limit} waiting for {hostLabel} to reach the expected synchronization point.");
+                    $"Timed out after {timeout} waiting for {hostLabel} to reach the expected synchronization point.");
             }
 
             if (hostStartup.IsCompleted)
@@ -37,16 +63,41 @@ internal static class TestPostgresHostWait
         }
     }
 
-    public static async Task AwaitTaskAsync(Task task, string label, TimeSpan? timeout = null, CancellationToken cancellationToken = default)
+    public static Task AwaitTaskAsync(
+        Task task,
+        string label,
+        CancellationToken cancellationToken = default)
+        => AwaitTaskAsync(task, label, DefaultJoinTimeout, cancellationToken);
+
+    public static async Task AwaitTaskAsync(
+        Task task,
+        string label,
+        TestPostgresHostWaitBudget budget,
+        CancellationToken cancellationToken = default)
     {
-        var started = Environment.TickCount64;
-        var limit = timeout ?? DefaultJoinTimeout;
         while (!task.IsCompleted)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (Environment.TickCount64 - started > limit.TotalMilliseconds)
+            budget.ThrowIfExpired(label);
+            await Task.Yield();
+        }
+
+        await task.ConfigureAwait(false);
+    }
+
+    public static async Task AwaitTaskAsync(
+        Task task,
+        string label,
+        TimeSpan timeout,
+        CancellationToken cancellationToken = default)
+    {
+        var started = Environment.TickCount64;
+        while (!task.IsCompleted)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (Environment.TickCount64 - started > timeout.TotalMilliseconds)
             {
-                throw new InvalidOperationException($"{label} did not finish within {limit}.");
+                throw new InvalidOperationException($"{label} did not finish within {timeout}.");
             }
 
             await Task.Yield();
@@ -54,6 +105,12 @@ internal static class TestPostgresHostWait
 
         await task.ConfigureAwait(false);
     }
+
+    public static Task JoinTeardownAsync(
+        Task task,
+        string teardownLabel,
+        TestPostgresHostWaitBudget budget)
+        => AwaitTaskAsync(task, teardownLabel, budget);
 
     public static void ThrowIfHostStartupCompleted(Task hostStartup, string hostLabel)
     {
@@ -77,17 +134,5 @@ internal static class TestPostgresHostWait
         }
 
         throw new InvalidOperationException($"{hostLabel} finished startup before the expected synchronization point.");
-    }
-
-    public static async Task JoinTeardownIgnoringFaultsAsync(Task task, string teardownLabel)
-    {
-        try
-        {
-            await AwaitTaskAsync(task, teardownLabel);
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException)
-        {
-            _ = ex;
-        }
     }
 }
