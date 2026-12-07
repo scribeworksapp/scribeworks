@@ -487,3 +487,39 @@ test('RecordingsPage_WhenMountedAtOwnerOthers_ShouldKeepOwnerInSearchAndSourceRe
   expect(asked[0]).toBe('?owner=others');
   await expect.poll(() => asked.at(-1)).toBe('?q=sync&source=plaud&owner=others');
 });
+
+test('list: each summary kind renders its own pill style, failed is danger-tinted', async ({
+  mount,
+  page,
+}) => {
+  const kinds: [string, string][] = [
+    ['has', 'Meeting · edited'],
+    ['running', 'Detecting type'],
+    ['failed', 'Failed'],
+    ['none', 'Too short'],
+    ['none', 'None'],
+  ];
+  const rows = kinds.map(([kind, label], i) => ({
+    ...golden.rows[0],
+    id: `3f2b9c4e-8a1d-4f6b-9e2a-7c5d1b0a4e8${i}`,
+    title: `Pill ${i}`,
+    summary: { kind, label },
+  }));
+  await serveList(page, [rows]);
+  const component = await mount(<RecordingsStory />);
+
+  const pill = (i: number) =>
+    component
+      .getByRole('row')
+      .filter({ hasText: `Pill ${i}` })
+      .getByRole('cell')
+      .nth(5)
+      .locator('> span > span');
+  await expect(pill(0)).toHaveClass(/bg-ok-soft/);
+  await expect(pill(0).locator('svg')).toHaveCount(1);
+  await expect(pill(1)).toHaveClass(/bg-info-soft/);
+  await expect(pill(2)).toHaveClass(/bg-danger-soft/);
+  await expect(pill(2)).toHaveClass(/text-danger/);
+  await expect(pill(3)).toHaveClass(/border-edge-strong/);
+  await expect(pill(4)).not.toHaveClass(/rounded-full/);
+});
