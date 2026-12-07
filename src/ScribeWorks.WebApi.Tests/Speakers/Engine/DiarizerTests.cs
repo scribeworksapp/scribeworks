@@ -23,11 +23,20 @@ public class DiarizerTests
     }
 
     [Test]
-    public async Task Diarize_WhenExpectedSpeakersGiven_ShouldReturnThatMany()
+    public async Task Diarize_WhenFewerSpeakersExpectedThanFound_ShouldJoinDownToThatMany()
+    {
+        var turns = await Diarize(Clip("two-voices.mp3"), expectedSpeakers: 1);
+
+        turns.Select(turn => turn.Cluster).Distinct().Count().ShouldBe(1);
+    }
+
+    // A count is a cut of the joined speakers (C2): it never splits one voice, so more than were found gives what was found.
+    [Test]
+    public async Task Diarize_WhenMoreSpeakersExpectedThanFound_ShouldKeepWhatWasFound()
     {
         var turns = await Diarize(Clip("two-voices.mp3"), expectedSpeakers: 3);
 
-        turns.Select(turn => turn.Cluster).Distinct().Count().ShouldBe(3);
+        turns.Select(turn => turn.Cluster).Distinct().Count().ShouldBe(2);
     }
 
     [Test]
