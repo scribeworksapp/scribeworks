@@ -61,8 +61,7 @@ test('Name_ShouldPlayEachSampleAndShowItsWords', async ({ mount, page }) => {
     .getByTestId(testIds.speakersCard)
     .locator(`[data-speaker-id="${mara.id}"]`);
   await item.hover();
-  await item.getByRole('button', { name: 'Actions for Mara Okafor' }).click();
-  await item.getByRole('menuitem', { name: 'Rename' }).click();
+  await item.getByRole('button', { name: 'Rename Mara Okafor' }).click();
   const dialog = component.getByRole('dialog');
   const count = mara.samples.length;
   expect(count).toBeGreaterThanOrEqual(2);
@@ -192,8 +191,7 @@ test('Name_WhenRenaming_ShouldStartWithTheCurrentName', async ({ mount, page }) 
     .getByTestId(testIds.speakersCard)
     .locator(`[data-speaker-id="${mara.id}"]`);
   await item.hover();
-  await item.getByRole('button', { name: 'Actions for Mara Okafor' }).click();
-  await item.getByRole('menuitem', { name: 'Rename' }).click();
+  await item.getByRole('button', { name: 'Rename Mara Okafor' }).click();
 
   const dialog = component.getByRole('dialog');
   await expect(dialog.getByPlaceholder('Or type a name')).toHaveValue('Mara Okafor');
