@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom';
 import type { TermFlag, TermRow } from '../../../api/vocabularyTypes';
 
 const PILL = 'inline-block rounded-full border px-2.5 py-0.5 text-xs font-bold';
@@ -31,6 +32,21 @@ function Forms({ row }: { row: TermRow }) {
         <span className={`${PILL} border-edge-strong text-ink`}>{flagLabel.overridesServer}</span>
       )}
     </div>
+  );
+}
+
+// "17 in 4 recordings" links to the recordings that mention the word; a word not applied yet is plain text.
+function Applied({ row }: { row: TermRow }) {
+  if (row.appliedLabel === '0') return <>{row.appliedLabel}</>;
+  return (
+    <Link
+      to={`/recordings?q=${encodeURIComponent(row.writeAs)}`}
+      data-testid="applied-link"
+      className={`${PILL} border-edge text-ink hover:border-edge-strong`}
+    >
+      {row.appliedLabel}
+      <span className="sr-only"> for {row.writeAs}</span>
+    </Link>
   );
 }
 
@@ -88,7 +104,7 @@ export function VocabularyTable({
                 <Forms row={row} />
               </td>
               <td className="px-3 py-2.5 text-right whitespace-nowrap">
-                {row.appliedLabel}
+                <Applied row={row} />
                 {row.cleaningCount > 0 && (
                   <span className={`${PILL} ml-2 border-transparent bg-signal-soft text-signal`}>
                     Cleaning {row.cleaningCount}

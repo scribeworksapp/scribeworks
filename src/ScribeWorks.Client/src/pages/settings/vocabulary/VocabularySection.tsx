@@ -71,23 +71,65 @@ export function VocabularySection() {
     }
   }
 
-  async function add(request: Parameters<typeof vocabularyApi.update>[1]) {
+  // Undo of an add removes the word. Clean-ups already queued still run (D11), so the toast doesn't promise otherwise.
+  async function undoAdd(term: TermRow) {
+    try {
+      await vocabularyApi.remove(term.id);
+      toast.show({ message: `${term.writeAs} removed.` });
+      refresh();
+    } catch (e) {
+      failed(e, `Could not remove ${term.writeAs}.`);
+    }
+  }
+
+  async function undoEdit(before: TermRow) {
+    try {
+      const row = await vocabularyApi.update(before.id, {
+        writeAs: before.writeAs,
+        heardAs: before.heardAs,
+        note: before.note,
+      });
+      setRows((current) => current.map((r) => (r.id === row.id ? row : r)));
+      toast.show({ message: `${before.writeAs} put back.` });
+    } catch (e) {
+      failed(e, `Could not put ${before.writeAs} back.`);
+    }
+  }
+
+  async function add(request: Parameters<typeof vocabularyApi.update>[1], cleanUpIds: string[]) {
     const result = await vocabularyApi.add({
       list,
       ...request,
       source: 'typed',
       fromRecordingId: null,
-      cleanUpRecordingIds: [],
+      cleanUpRecordingIds: cleanUpIds,
     });
     setAdding(false);
-    toast.show({ message: result.toastLabel });
+    toast.show({
+      message: result.toastLabel,
+      action: { label: 'Undo', onClick: () => void undoAdd(result.term) },
+    });
     refresh();
   }
 
-  async function update(term: TermRow, request: Parameters<typeof vocabularyApi.update>[1]) {
+  async function update(
+    term: TermRow,
+    request: Parameters<typeof vocabularyApi.update>[1],
+    cleanUpIds: string[],
+  ) {
     const row = await vocabularyApi.update(term.id, request);
     setRows((current) => current.map((r) => (r.id === row.id ? row : r)));
     setEditing(null);
+    let message = `${row.writeAs} saved.`;
+    if (cleanUpIds.length > 0) {
+      try {
+        const { queued } = await vocabularyApi.reclean(cleanUpIds);
+        message = `${row.writeAs} saved. Cleaning ${queued} ${queued === 1 ? 'recording' : 'recordings'} again.`;
+      } catch (e) {
+        message = `${row.writeAs} saved, but ${e instanceof ApiError ? e.message : 'the clean-up could not start'}`;
+      }
+    }
+    toast.show({ message, action: { label: 'Undo', onClick: () => void undoEdit(term) } });
   }
 
   async function remove(term: TermRow) {
@@ -217,7 +259,7 @@ export function VocabularySection() {
         <TermForm
           title={`Edit ${editing.writeAs}`}
           initial={editing}
-          save={(request) => update(editing, request)}
+          save={(request, ids) => update(editing, request, ids)}
           onClose={() => setEditing(null)}
         />
       )}

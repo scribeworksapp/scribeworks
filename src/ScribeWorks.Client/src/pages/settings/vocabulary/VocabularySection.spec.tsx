@@ -142,3 +142,126 @@ test('a failed delete leaves the row', async ({ mount, page }) => {
   await expect(component.getByTestId('vocabulary-row')).toHaveCount(4);
   await expect(component.getByRole('cell', { name: /^MinIO/ })).toBeVisible();
 });
+
+const affectedRoute = 'GET /api/vocabulary/affected?heard=cube+control';
+const affectedId = '2f1c0c7e-5a3b-4a39-8c8e-0d7f4a9b1c01';
+const addedId = '0b6f2f0e-6f51-4c1b-9d57-5d0c1f6a1a01';
+const body = (calls: string[], prefix: string) =>
+  JSON.parse(calls.find((c) => c.startsWith(prefix))!.replace(/^\w+ \S+ /, ''));
+
+test('adding a word offers the re-clean, posts the ids, and Undo removes the word', async ({
+  mount,
+  page,
+}) => {
+  const component = await mount(
+    <VocabularySectionStory
+      routes={{
+        [mine]: 'vocabulary/page-mine.json',
+        [affectedRoute]: 'vocabulary/affected.json',
+        'POST /api/vocabulary': { status: 201, file: 'vocabulary/add-result.json' },
+        [`DELETE /api/vocabulary/${addedId}`]: { status: 204 },
+      }}
+    />,
+  );
+
+  await component.getByRole('button', { name: 'Add word' }).click();
+  await page.getByLabel('Write as').fill('kubectl');
+  await page.getByLabel('Heard as').fill('cube control');
+  await expect(page.getByRole('checkbox', { name: /Clean 4 recordings again/ })).toBeChecked();
+  await page.getByRole('button', { name: 'Add word' }).last().click();
+
+  await expect(page.getByRole('status')).toContainText('kubectl added. 5 recordings');
+  expect(body(await calls(page), 'POST /api/vocabulary ')).toMatchObject({
+    cleanUpRecordingIds: [affectedId],
+  });
+
+  await page.getByRole('button', { name: 'Undo' }).click();
+
+  await expect(page.getByRole('status')).toContainText('kubectl removed.');
+  expect(await calls(page)).toContain(`DELETE /api/vocabulary/${addedId}`);
+});
+
+test('unticking the re-clean sends no ids', async ({ mount, page }) => {
+  const component = await mount(
+    <VocabularySectionStory
+      routes={{
+        [mine]: 'vocabulary/page-mine.json',
+        [affectedRoute]: 'vocabulary/affected.json',
+        'POST /api/vocabulary': { status: 201, file: 'vocabulary/add-result.json' },
+      }}
+    />,
+  );
+
+  await component.getByRole('button', { name: 'Add word' }).click();
+  await page.getByLabel('Write as').fill('kubectl');
+  await page.getByLabel('Heard as').fill('cube control');
+  await page.getByRole('checkbox', { name: /Clean 4 recordings again/ }).uncheck();
+  await page.getByRole('button', { name: 'Add word' }).last().click();
+
+  await expect(page.getByRole('status')).toContainText('kubectl added.');
+  expect(body(await calls(page), 'POST /api/vocabulary ')).toMatchObject({
+    cleanUpRecordingIds: [],
+  });
+});
+
+test('editing a word offers the re-clean and queues it', async ({ mount, page }) => {
+  const id = '0b6f2f0e-6f51-4c1b-9d57-5d0c1f6a1a02';
+  const component = await mount(
+    <VocabularySectionStory
+      routes={{
+        [mine]: 'vocabulary/page-mine.json',
+        'GET /api/vocabulary/affected': 'vocabulary/affected.json',
+        [`PUT /api/vocabulary/${id}`]: 'vocabulary/term-row.json',
+        'POST /api/vocabulary/reclean': { status: 202, file: 'vocabulary/reclean.json' },
+      }}
+    />,
+  );
+
+  await component.getByRole('button', { name: 'Edit MinIO' }).click();
+  await page.getByLabel('Heard as').fill('min io, mini o, minio');
+  await expect(page.getByRole('checkbox', { name: /Clean 4 recordings again/ })).toBeVisible();
+  await page.getByRole('button', { name: 'Save word' }).click();
+
+  await expect(page.getByRole('status')).toContainText('Cleaning');
+  await expect(page.getByRole('status').getByRole('button', { name: 'Undo' })).toBeVisible();
+  expect(body(await calls(page), 'POST /api/vocabulary/reclean')).toEqual({
+    recordingIds: [affectedId],
+  });
+});
+
+test('a failed affected call still saves, with no re-clean offered', async ({ mount, page }) => {
+  const component = await mount(
+    <VocabularySectionStory
+      routes={{
+        [mine]: 'vocabulary/page-mine.json',
+        'GET /api/vocabulary/affected': { status: 500 },
+        'POST /api/vocabulary': { status: 201, file: 'vocabulary/add-result.json' },
+      }}
+    />,
+  );
+
+  await component.getByRole('button', { name: 'Add word' }).click();
+  await page.getByLabel('Write as').fill('kubectl');
+  await page.getByLabel('Heard as').fill('cube control');
+  await expect
+    .poll(async () => (await calls(page)).some((c) => c.includes('/affected')))
+    .toBe(true);
+  await expect(page.getByRole('checkbox')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Add word' }).last().click();
+
+  await expect(page.getByRole('status')).toContainText('kubectl added.');
+  expect(body(await calls(page), 'POST /api/vocabulary ')).toMatchObject({
+    cleanUpRecordingIds: [],
+  });
+});
+
+test('Applied is a link to the recordings, and a word not applied is plain', async ({ mount }) => {
+  const component = await mount(
+    <VocabularySectionStory routes={{ [mine]: 'vocabulary/page-mine.json' }} />,
+  );
+
+  const link = component.getByTestId('applied-link').first();
+  await expect(link).toHaveText(/17 in 4 recordings/);
+  await expect(link).toHaveAttribute('href', '/recordings?q=MinIO');
+  await expect(component.getByTestId('applied-link')).toHaveCount(3);
+});
