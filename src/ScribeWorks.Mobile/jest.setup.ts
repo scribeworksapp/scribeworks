@@ -247,6 +247,7 @@ jest.mock('react-native-sherpa-onnx/diarization', () => ({
   diarizeBuffer: jest.fn(async () => ({ turns: [], numSpeakers: 0, sampleRate: 16000 })),
   diarizeSamples: jest.fn(async () => ({ turns: [], numSpeakers: 0, sampleRate: 16000 })),
   diarizeFile: jest.fn(async () => ({ turns: [], numSpeakers: 0, sampleRate: 16000 })),
+  cancelDiarization: jest.fn(async () => undefined),
   createExtractor: jest.fn(async () => ({ handle: 'extractor-1', dim: 192 })),
   computeEmbedding: jest.fn(async () => []),
   computeEmbeddingFromBuffer: jest.fn(async () => []),

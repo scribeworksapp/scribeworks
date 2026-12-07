@@ -1,21 +1,7 @@
 import type { SpeakerEngine } from '../core/speakers/SpeakerEngine';
+import { createNativeDiarizer } from '../speakers/nativeDiarizer';
+import { createNativeEmbedder } from '../speakers/nativeEmbedder';
 
-const unavailable = () => new Error('Finding speakers is not available on this phone yet.');
-
-// TODO: the native adapters replace this.
 export function createSpeakerEngine(): SpeakerEngine {
-  return {
-    diarizer: {
-      available: async () => false,
-      diarizeWindow: async () => {
-        throw unavailable();
-      },
-    },
-    embedder: () => ({
-      available: async () => false,
-      embed: async () => {
-        throw unavailable();
-      },
-    }),
-  };
+  return { diarizer: createNativeDiarizer(), embedder: createNativeEmbedder };
 }
