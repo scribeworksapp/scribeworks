@@ -17,6 +17,18 @@ public class SuggestedTitleParserTests
         markdown.Trim().ShouldBe(Body.Trim());
     }
 
+    [TestCase("**Title**: Weekly planning")]
+    [TestCase("**Title:** Weekly planning")]
+    [TestCase("# Title: Weekly planning")]
+    public void Extract_WhenTitleLineIsBoldOrAHeading_ShouldStillTakeItOut(string line)
+    {
+        var (markdown, title) = SuggestedTitleParser.Extract(line + "\n\n" + Body);
+
+        title.ShouldBe("Weekly planning");
+        markdown.ShouldNotContain("Title");
+        markdown.Trim().ShouldBe(Body.Trim());
+    }
+
     [Test]
     public void Extract_WhenNoTitleLine_ShouldReturnNullAndTheMarkdownUnchanged()
     {

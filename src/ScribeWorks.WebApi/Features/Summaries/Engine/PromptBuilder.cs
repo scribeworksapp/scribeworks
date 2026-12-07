@@ -91,7 +91,7 @@ public static class PromptBuilder
         if (askTitle)
         {
             system.Append("- The first line is \"Title: <a short title for the recording, at most ").Append(SuggestedTitleParser.MAX_LENGTH)
-                .Append(" characters, in the language of the summary>\", before the first heading. It is not a section.\n");
+                .Append(" characters, in the transcript's language>\", before the first heading. It is not a section.\n");
         }
         system.Append("- Use only the headings above. Under the first heading write a short paragraph; under the others write bullets.\n");
         system.Append("- Write every bullet in your own words, shorter than the transcript lines it covers. Never copy a transcript line.\n");

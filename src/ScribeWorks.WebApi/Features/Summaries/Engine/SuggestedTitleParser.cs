@@ -44,6 +44,6 @@ public static partial class SuggestedTitleParser
         return title.Length == 0 ? null : title;
     }
 
-    [GeneratedRegex(@"^(?:\*\*)?Title:(?:\*\*)?\s*(.*)$", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"^(?:#{1,6}\s*)?(?:\*\*)?Title(?::\*\*|\*\*:|:)\s*(.*)$", RegexOptions.IgnoreCase)]
     private static partial Regex TitlePattern();
 }

@@ -137,7 +137,7 @@ default it was goes back to the server's default.
 
 ## Suggested titles
 
-The model proposes a title in the same call that writes the summary. The format ScribeWorks adds asks for one first line, `Title: ...`, before the first heading: at most 80 characters, in the language of the summary. ScribeWorks takes that line out of the summary text, trims it, drops quotes and a closing full stop, and cuts it at a word boundary if it runs long. With several parts, only the final merge step asks for it. A reply without the line still makes a summary, just with no suggestion. The title is stored with the summary version, and a hand edit or a restore keeps the title of the version it started from.
+The model proposes a title in the same call that writes the summary. The format ScribeWorks adds asks for one first line, `Title: ...`, before the first heading: at most 80 characters, in the transcript's language. ScribeWorks takes that line out of the summary text, trims it, drops quotes and a closing full stop, and cuts it at a word boundary if it runs long. With several parts, only the final merge step asks for it. A reply without the line still makes a summary, just with no suggestion. The title is stored with the summary version, and a hand edit or a restore keeps the title of the version it started from.
 
 The owner's recording page offers the title only while all of these hold:
 
