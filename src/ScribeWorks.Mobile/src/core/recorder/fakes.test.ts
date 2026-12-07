@@ -129,6 +129,15 @@ describe('fakeLockCard', () => {
     });
   });
 
+  it('fakeLockCard_SetRecordEntryEnabled_ShowsInLockStartStatus', async () => {
+    const card = createFakeLockCard();
+
+    await card.setRecordEntryEnabled(true);
+    expect((await card.lockStartStatus()).recordEntry).toBe(true);
+    await card.setRecordEntryEnabled(false);
+    expect((await card.lockStartStatus()).recordEntry).toBe(false);
+  });
+
   it('failNext makes the next call reject, once', async () => {
     const card = createFakeLockCard();
     card.failNext('start', new Error('mic busy'));
