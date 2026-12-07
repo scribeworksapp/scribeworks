@@ -38,7 +38,7 @@ public sealed class SessionEndLongPollingCleanAbortTests() : LiveSessionsFixture
     };
 
     [Test]
-    public async Task Connect_WhenDeviceSessionEndedJustBeforeOnLongPollingCleanAbort_ShouldCloseCleanly()
+    public async Task Connect_WhenDeviceSessionEndedJustBeforeOnLongPollingCleanAbort_ShouldCloseCleanlyOrSessionEndedOnHeldPoll()
     {
         var email = await TestUsers.ApprovedAsync("ended-lp-clean@example.test");
         using var person = ClientFor(email);
@@ -48,6 +48,7 @@ public sealed class SessionEndLongPollingCleanAbortTests() : LiveSessionsFixture
         _harness.Sync.Disarm();
         _endsBeforeCheck.Arm(sessionId);
         _harness.Sync.ArmHoldPollsAfterClientStarted();
+        // Long polling completes the initialization GET and the handshake-reply GET before issuing the next poll; holding earlier prevents StartAsync from finishing.
         _harness.Sync.RequirePassthroughHubLongPollGetsBeforeHold(2);
         _harness.Sync.EnableHoldingAfterStart();
         await using var phone = UnprobedConnection.Create(Factory, SecretOf(exchange), Transport, _harness.Sync);
