@@ -7,13 +7,15 @@ import type {
   SpeakersApi,
 } from './SpeakersApi';
 
-export type FakeSpeakersMethod = 'get' | 'name' | 'names';
+export type FakeSpeakersMethod = 'get' | 'name' | 'names' | 'identify';
 
 export interface FakeSpeakersApi extends SpeakersApi {
   // Every call that reached the fake, in order.
   calls: { method: FakeSpeakersMethod; args: unknown[] }[];
   // Makes the next calls of a method reject with the failure; null stops it.
   failWith(method: FakeSpeakersMethod, failure: ApiFailure | null): void;
+  // Makes the next call of a method reject with the failure once, then it works again.
+  failOnce(method: FakeSpeakersMethod, failure: ApiFailure): void;
 }
 
 const lineMs = 14_000;
@@ -77,6 +79,12 @@ export function createFakeSpeakersApi(): FakeSpeakersApi {
   const segments = initialSegments();
   const rows = initialRows(segments);
   const failures = new Map<FakeSpeakersMethod, ApiFailure>();
+  const failuresOnce = new Map<FakeSpeakersMethod, ApiFailure>();
+  const takeOnce = (method: FakeSpeakersMethod) => {
+    const once = failuresOnce.get(method);
+    failuresOnce.delete(method);
+    return once;
+  };
   const known = ['Lena Fischer', 'Mara Okafor', 'Sam Ortiz'];
 
   const view = (): RecordingSpeakers => ({
@@ -89,6 +97,11 @@ export function createFakeSpeakersApi(): FakeSpeakersApi {
       engineLabel: 'fake-engine',
       fixesLabel: null,
       shortLabel: null,
+      source: null,
+      sourceTag: null,
+      footerLabel: null,
+      peopleLabel: null,
+      peopleCount: null,
       rows: rows.map((r) => ({ ...r })),
       timeline: segments.map((s) => ({
         speakerId: s.speakerId ?? '',
@@ -105,6 +118,15 @@ export function createFakeSpeakersApi(): FakeSpeakersApi {
     failWith(method, failure) {
       if (failure) failures.set(method, failure);
       else failures.delete(method);
+    },
+    failOnce(method, failure) {
+      failuresOnce.set(method, failure);
+    },
+    identify: async (serverId, options) => {
+      fake.calls.push({ method: 'identify', args: [serverId, options] });
+      const failure = takeOnce('identify') ?? failures.get('identify');
+      if (failure) throw failure;
+      return view();
     },
     get: async (serverId) => {
       fake.calls.push({ method: 'get', args: [serverId] });

@@ -1,6 +1,7 @@
 import {
   ApiFailure,
   type CreateRecordingRequest,
+  type PhoneSpeakersRequest,
   type RecordingsApi,
   type ServerRecordingPage,
   type SharedRecordingRow,
@@ -28,6 +29,10 @@ import {
 export interface FakeRecordingsApi extends RecordingsApi {
   created: CreateRecordingRequest[];
   audio: { id: string; uri: string; mimeType: string }[];
+  // Every putPhoneSpeakers call that reached the fake, in order.
+  phoneSpeakers: { serverId: string; body: PhoneSpeakersRequest }[];
+  // The next putPhoneSpeakers rejects with this once, then it is cleared.
+  failPhoneSpeakersOnce: ApiFailure | null;
   // The card getSummary answers with, per server id; unset ids fail like a 404.
   summaries: Map<string, SummaryCard>;
   // The view getCleanup and startCleanup answer with, per server id; unset ids fail like a 404.
@@ -151,6 +156,11 @@ const sharedRecordingPage: ServerRecordingPage = {
     engineLabel: null,
     fixesLabel: null,
     shortLabel: null,
+    source: null,
+    sourceTag: null,
+    footerLabel: null,
+    peopleLabel: null,
+    peopleCount: null,
     rows: [],
     timeline: [],
   },
@@ -206,6 +216,8 @@ export function createFakeRecordingsApi(): FakeRecordingsApi {
   const fake: FakeRecordingsApi = {
     created: [],
     audio: [],
+    phoneSpeakers: [],
+    failPhoneSpeakersOnce: null,
     summaries: new Map(),
     cleanups: new Map(),
     startedCleanups: [],
@@ -222,6 +234,14 @@ export function createFakeRecordingsApi(): FakeRecordingsApi {
       const id = `server-${fake.created.length}`;
       known.set(key, id);
       return { id, created: true };
+    },
+    putPhoneSpeakers: async (serverId, body) => {
+      fake.phoneSpeakers.push({ serverId, body });
+      const failure = fake.failPhoneSpeakersOnce;
+      if (failure) {
+        fake.failPhoneSpeakersOnce = null;
+        throw failure;
+      }
     },
     putAudio: async (id, uri, mimeType) => {
       fake.audio.push({ id, uri, mimeType });

@@ -64,6 +64,18 @@ export function createHttpSpeakersApi(session: SessionStore, ports: HttpPorts): 
         ),
       );
     },
+    async identify(serverId, options) {
+      return readPage(
+        await send(`/api/recordings/${encodeURIComponent(serverId)}/speakers/identify`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            keepFixes: options.keepFixes,
+            expectedSpeakers: options.expectedSpeakers,
+          }),
+        }),
+      );
+    },
     async names(prefix) {
       const { body } = await send(`/api/speaker-names?q=${encodeURIComponent(prefix)}`);
       return (JSON.parse(body) as { names: SpeakerNameSuggestion[] }).names;
