@@ -1,8 +1,8 @@
 name: CI caches
 
-# Saves the Android build's Gradle and ccache caches. A cache saved on a pull request is visible to that pull request
-# alone, so they are saved only from main (and from a manual run, to warm a branch); every pull request build then
-# restores main's.
+# Saves the Android build's Gradle and ccache caches, and the iOS build's ccache and pod download caches. A cache saved
+# on a pull request is visible to that pull request alone, so they are saved only from main (and from a manual run, to
+# warm a branch); every pull request build then restores main's.
 on:
   push:
     branches: [main]
@@ -22,5 +22,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/mobile-android-build
+        with:
+          save-caches: 'true'
+
+  ios-caches:
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/mobile-ios-build
         with:
           save-caches: 'true'

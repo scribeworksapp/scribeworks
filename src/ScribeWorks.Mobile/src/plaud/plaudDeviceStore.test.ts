@@ -13,7 +13,7 @@ const SERIAL = '8810000000000001';
 const discovered = {
   sourceKind: 'plaud' as const,
   id: SERIAL,
-  name: 'Plaud Note Pro',
+  name: 'Voice recorder',
   protocolVersion: 20,
 };
 

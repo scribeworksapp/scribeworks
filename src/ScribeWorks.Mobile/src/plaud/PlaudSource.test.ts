@@ -52,7 +52,7 @@ function rig(options: RigOptions = {}) {
   };
   let next = makeDevice();
   const source = createPlaudSource({
-    discovered: { sourceKind: 'plaud', id: SERIAL, name: 'Plaud Note Pro', protocolVersion: 20 },
+    discovered: { sourceKind: 'plaud', id: SERIAL, name: 'Voice recorder', protocolVersion: 20 },
     keyStore,
     repo,
     files,
@@ -83,8 +83,8 @@ describe('plaudSource', () => {
     const rows = await repo.list({ sourceKind: 'plaud' });
     expect(rows.map((r) => r.externalId).sort()).toEqual(IDS.map((id) => `${SERIAL}:${id}`));
     for (const row of rows) {
-      expect(row).toMatchObject({ stage: 'queued', sourceName: 'Plaud', durationMs: 2400 });
-      expect(row.title).toMatch(/^Plaud · \d+ \w{3} \d{2}:\d{2}$/);
+      expect(row).toMatchObject({ stage: 'queued', sourceName: 'Recorder', durationMs: 2400 });
+      expect(row.title).toMatch(/^Recorder · \d+ \w{3} \d{2}:\d{2}$/);
       expect(files.files.get(row.audioUri!)).toEqual(ogg);
     }
     expect([...files.files.keys()].filter((k) => k.endsWith('.part'))).toEqual([]);
@@ -219,7 +219,7 @@ describe('plaudSource', () => {
     let release: () => void = () => undefined;
     const held = new Promise<void>((resolve) => (release = resolve));
     const source = createPlaudSource({
-      discovered: { sourceKind: 'plaud', id: SERIAL, name: 'Plaud Note Pro', protocolVersion: 20 },
+      discovered: { sourceKind: 'plaud', id: SERIAL, name: 'Voice recorder', protocolVersion: 20 },
       keyStore: createFakePlaudKeyStore(),
       repo: createMemoryRepo(),
       files: createMemoryCopyFiles(),
@@ -258,7 +258,7 @@ describe('plaudSource', () => {
     const settings = createMemoryDeviceSettings();
     const onSettings = vi.fn();
     const source = createPlaudSource({
-      discovered: { sourceKind: 'plaud', id: SERIAL, name: 'Plaud Note Pro', protocolVersion: 20 },
+      discovered: { sourceKind: 'plaud', id: SERIAL, name: 'Voice recorder', protocolVersion: 20 },
       keyStore: createFakePlaudKeyStore(),
       repo: createMemoryRepo(),
       files: createMemoryCopyFiles(),

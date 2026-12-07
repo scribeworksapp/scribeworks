@@ -42,9 +42,13 @@ private fun launchClickables(layout: LayoutElement): List<ModifiersBuilders.Clic
 
 private fun images(layout: LayoutElement): List<LayoutElementBuilders.Image> = walk(layout).filterIsInstance<LayoutElementBuilders.Image>()
 
+/** The 8 dp red dot before "Recording": signal-coloured, not a button, and not the larger app icon tile that shares the colour. */
 private fun hasDot(layout: LayoutElement): Boolean =
   walk(layout).filterIsInstance<LayoutElementBuilders.Box>().any {
-    it.modifiers?.background?.color?.argb == 0xFFF0643F.toInt() && it.modifiers?.clickable == null && it.modifiers?.semantics == null
+    it.modifiers?.background?.color?.argb == 0xFFF0643F.toInt() &&
+      it.modifiers?.clickable == null &&
+      it.modifiers?.semantics == null &&
+      (it.width as? androidx.wear.protolayout.DimensionBuilders.DpProp)?.value == 8f
   }
 
 private fun texts(layout: LayoutElement): List<String> =
@@ -97,7 +101,7 @@ class TileLayoutTest {
       val layout = tileLayout(state, 1_000_000, counter())
       val extra = texts(layout).filter { it !in allowed && it != WatchText.time(34_000) && it != WatchText.bookmarks(2) }
       assertTrue("unexpected visible text $extra for $state", extra.isEmpty())
-      assertTrue("button names are content descriptions only", texts(layout).none { it in TileText.BUTTON_NAMES })
+      assertTrue("button names are content descriptions only, except the Stop label", texts(layout).none { it in TileText.BUTTON_NAMES - TileText.STOP })
       val unknownDescriptions = descriptions(layout).filter { it !in TileText.BUTTON_NAMES }
       assertTrue("unexpected description $unknownDescriptions for $state", unknownDescriptions.isEmpty())
     }
@@ -116,7 +120,7 @@ class TileLayoutTest {
 
   @Test
   fun everyIconIdHasADrawable() {
-    assertEquals(setOf(TileIcons.PAUSE, TileIcons.RESUME, TileIcons.BOOKMARK, TileIcons.STOP), TileIcons.DRAWABLES.keys)
+    assertEquals(setOf(TileIcons.PAUSE, TileIcons.RESUME, TileIcons.BOOKMARK, TileIcons.STOP, TileIcons.PHONE, TileIcons.APP), TileIcons.DRAWABLES.keys)
     assertEquals(TileIcons.DRAWABLES.keys, tileResources("1").idToImageMapping.keys)
   }
 

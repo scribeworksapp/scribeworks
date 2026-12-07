@@ -93,7 +93,7 @@ export function createPlaudDiscovery({ scanner, addresses }: PlaudDiscoveryDeps)
             const device: DiscoveredDevice = {
               sourceKind: 'plaud',
               id: serial,
-              name: scanned.localName ?? scanned.name ?? 'Plaud',
+              name: scanned.localName ?? scanned.name ?? 'Voice recorder',
               protocolVersion: protocolFromManufacturerData(data),
               serial,
               ...(firmware === undefined ? {} : { firmware }),

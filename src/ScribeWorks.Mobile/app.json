@@ -120,6 +120,12 @@
     "experiments": {
       "typedRoutes": true
     },
-    "icon": "./assets/app-icon-1024.png"
+    "icon": "./assets/app-icon-1024.png",
+    "owner": "dickos-team",
+    "extra": {
+      "eas": {
+        "projectId": "ae72aba3-ed1e-497e-8d2b-3d60279e2f07"
+      }
+    }
   }
 }

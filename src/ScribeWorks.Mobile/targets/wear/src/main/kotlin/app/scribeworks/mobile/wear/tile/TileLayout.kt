@@ -47,8 +47,8 @@ object TileText {
   const val BOOKMARK = "Bookmark"
   const val STOP = "Stop"
 
-  /** Every visible string a layout may hold apart from `WatchText` output. */
-  val FIXED = setOf(APP_NAME, NOT_RECORDING_HINT, NOT_CONNECTED)
+  /** Every visible string a layout may hold apart from `WatchText` output: the app name header and the Stop label are fixed words, never a recording's title. */
+  val FIXED = setOf(NOT_RECORDING_HINT, NOT_CONNECTED, APP_NAME, STOP)
 
   /** What a screen reader says for each button; never drawn. */
   val BUTTON_NAMES = setOf(PAUSE, RESUME, BOOKMARK, STOP)
@@ -60,6 +60,8 @@ object TileIcons {
   const val RESUME = "tile_ic_resume"
   const val BOOKMARK = "tile_ic_bookmark"
   const val STOP = "tile_ic_stop"
+  const val PHONE = "tile_ic_phone"
+  const val APP = "tile_ic_app"
 
   val DRAWABLES =
     mapOf(
@@ -67,6 +69,8 @@ object TileIcons {
       RESUME to R.drawable.tile_ic_resume,
       BOOKMARK to R.drawable.tile_ic_bookmark,
       STOP to R.drawable.tile_ic_stop,
+      PHONE to R.drawable.tile_ic_phone,
+      APP to R.drawable.ic_launcher_foreground,
     )
 }
 
@@ -95,6 +99,51 @@ private fun style(sizeSp: Float, color: Int, weight: Int = LayoutElementBuilders
 
 private fun label(text: String, sizeSp: Float, color: Int, weight: Int = LayoutElementBuilders.FONT_WEIGHT_NORMAL) =
   Text.Builder().setText(text).setFontStyle(style(sizeSp, color, weight)).setMaxLines(1).build()
+
+private fun glyph(id: String, sizeDp: Float, color: Int) =
+  LayoutElementBuilders.Image.Builder()
+    .setResourceId(id)
+    .setWidth(dp(sizeDp))
+    .setHeight(dp(sizeDp))
+    .setColorFilter(LayoutElementBuilders.ColorFilter.Builder().setTint(argb(color)).build())
+    .build()
+
+private fun gap(widthDp: Float, heightDp: Float) = LayoutElementBuilders.Spacer.Builder().setWidth(dp(widthDp)).setHeight(dp(heightDp)).build()
+
+private fun centeredRow(vararg items: LayoutElement): Row {
+  val row = Row.Builder().setVerticalAlignment(LayoutElementBuilders.VERTICAL_ALIGN_CENTER)
+  items.forEach { row.addContent(it) }
+  return row.build()
+}
+
+private fun dot(color: Int): LayoutElement =
+  Box.Builder()
+    .setWidth(dp(8f))
+    .setHeight(dp(8f))
+    .setModifiers(
+      ModifiersBuilders.Modifiers.Builder()
+        .setBackground(
+          ModifiersBuilders.Background.Builder().setColor(argb(color)).setCorner(ModifiersBuilders.Corner.Builder().setRadius(dp(4f)).build()).build()
+        )
+        .build()
+    )
+    .build()
+
+private fun appIcon(): LayoutElement =
+  Box.Builder()
+    .setWidth(dp(34f))
+    .setHeight(dp(34f))
+    .setHorizontalAlignment(LayoutElementBuilders.HORIZONTAL_ALIGN_CENTER)
+    .setVerticalAlignment(LayoutElementBuilders.VERTICAL_ALIGN_CENTER)
+    .setModifiers(
+      ModifiersBuilders.Modifiers.Builder()
+        .setBackground(
+          ModifiersBuilders.Background.Builder().setColor(argb(SIGNAL)).setCorner(ModifiersBuilders.Corner.Builder().setRadius(dp(9f)).build()).build()
+        )
+        .build()
+    )
+    .addContent(glyph(TileIcons.APP, 34f, SIGNAL_INK))
+    .build()
 
 /** The instant the timer started on the watch's clock: never later than `nowMs - elapsedMs`, so a slow watch clock can't show less than `elapsedMs`. */
 internal fun timerBaseMs(state: WatchState, nowMs: Long): Long = minOf(nowMs, state.sentAtMs) - state.elapsedMs
@@ -148,42 +197,7 @@ private fun opensApp(time: LayoutElement): LayoutElement {
     .build()
 }
 
-/** The red dot before "Recording" (W7). Decorative, so it has no description. */
-private fun recordingDot(): LayoutElement =
-  Box.Builder()
-    .setWidth(dp(8f))
-    .setHeight(dp(8f))
-    .setModifiers(
-      ModifiersBuilders.Modifiers.Builder()
-        .setBackground(
-          ModifiersBuilders.Background.Builder()
-            .setColor(argb(SIGNAL))
-            .setCorner(ModifiersBuilders.Corner.Builder().setRadius(dp(4f)).build())
-            .build()
-        )
-        .build()
-    )
-    .build()
-
-private fun gap(width: Float): LayoutElement = LayoutElementBuilders.Spacer.Builder().setWidth(dp(width)).build()
-
-/** The bookmark icon beside the count (W7). */
-private fun bookmarkCount(text: String): LayoutElement =
-  Row.Builder()
-    .setVerticalAlignment(LayoutElementBuilders.VERTICAL_ALIGN_CENTER)
-    .addContent(
-      LayoutElementBuilders.Image.Builder()
-        .setResourceId(TileIcons.BOOKMARK)
-        .setWidth(dp(12f))
-        .setHeight(dp(12f))
-        .setColorFilter(LayoutElementBuilders.ColorFilter.Builder().setTint(argb(INK_MUTED)).build())
-        .build()
-    )
-    .addContent(gap(4f))
-    .addContent(label(text, 12f, INK_MUTED))
-    .build()
-
-private fun button(id: String, name: String, icon: String, recordingId: String, nonce: String, filled: Boolean): LayoutElement {
+private fun button(id: String, name: String, icon: String, recordingId: String, nonce: String, filled: Boolean, caption: String? = null): LayoutElement {
   val requestState =
     StateBuilders.State.Builder()
       .addKeyToValueMapping(TileKeys.TAP, DynamicDataValue.fromString(nonce))
@@ -201,27 +215,23 @@ private fun button(id: String, name: String, icon: String, recordingId: String, 
       .setBackground(
         ModifiersBuilders.Background.Builder()
           .setColor(argb(if (filled) SIGNAL else BUTTON))
-          .setCorner(ModifiersBuilders.Corner.Builder().setRadius(dp(20f)).build())
+          .setCorner(ModifiersBuilders.Corner.Builder().setRadius(dp(17f)).build())
           .build()
       )
-      .setPadding(ModifiersBuilders.Padding.Builder().setAll(dp(6f)).build())
+      .setPadding(ModifiersBuilders.Padding.Builder().setAll(dp(5f)).build())
       .build()
+  val content = mutableListOf<LayoutElement>(glyph(icon, 18f, if (filled) SIGNAL_INK else INK))
+  if (caption != null) {
+    content.add(gap(6f, 1f))
+    content.add(label(caption, 14f, SIGNAL_INK, LayoutElementBuilders.FONT_WEIGHT_BOLD))
+  }
   return Box.Builder()
     .setWidth(expand())
-    .setHeight(dp(40f))
+    .setHeight(dp(34f))
     .setHorizontalAlignment(LayoutElementBuilders.HORIZONTAL_ALIGN_CENTER)
     .setVerticalAlignment(LayoutElementBuilders.VERTICAL_ALIGN_CENTER)
     .setModifiers(modifiers)
-    .addContent(
-      LayoutElementBuilders.Image.Builder()
-        .setResourceId(icon)
-        .setWidth(dp(20f))
-        .setHeight(dp(20f))
-        .setColorFilter(
-          LayoutElementBuilders.ColorFilter.Builder().setTint(argb(if (filled) SIGNAL_INK else INK)).build()
-        )
-        .build()
-    )
+    .addContent(centeredRow(*content.toTypedArray()))
     .build()
 }
 
@@ -232,40 +242,51 @@ private fun button(id: String, name: String, icon: String, recordingId: String, 
 fun tileLayout(state: LinkState, nowMs: Long, nonce: () -> String = { UUID.randomUUID().toString() }): LayoutElement {
   val column = Column.Builder().setWidth(expand()).setHeight(wrap())
   column.setHorizontalAlignment(LayoutElementBuilders.HORIZONTAL_ALIGN_CENTER)
+  column.addContent(label(TileText.APP_NAME, 12f, INK_MUTED, LayoutElementBuilders.FONT_WEIGHT_MEDIUM))
   val root = { content: Column ->
     Box.Builder()
       .setWidth(expand())
       .setHeight(expand())
       .setHorizontalAlignment(LayoutElementBuilders.HORIZONTAL_ALIGN_CENTER)
       .setVerticalAlignment(LayoutElementBuilders.VERTICAL_ALIGN_CENTER)
-      .setModifiers(ModifiersBuilders.Modifiers.Builder().setPadding(ModifiersBuilders.Padding.Builder().setAll(dp(14f)).build()).build())
+      .setModifiers(ModifiersBuilders.Modifiers.Builder().setPadding(ModifiersBuilders.Padding.Builder().setAll(dp(10f)).build()).build())
       .addContent(content)
       .build()
   }
   if (state !is LinkState.Connected) {
-    column.addContent(label(TileText.APP_NAME, 12f, INK_MUTED))
+    column.addContent(gap(1f, 10f))
+    column.addContent(appIcon())
+    column.addContent(gap(1f, 6f))
     column.addContent(label(TileText.NOT_CONNECTED, 16f, INK_MUTED))
     return root(column.build())
   }
   val watch = state.state
   if (watch.phase != "recording" && watch.phase != "paused") {
-    column.addContent(label(TileText.APP_NAME, 12f, INK_MUTED))
+    column.addContent(gap(1f, 8f))
+    column.addContent(appIcon())
+    column.addContent(gap(1f, 8f))
     column.addContent(label(WatchText.title(watch), 18f, INK, LayoutElementBuilders.FONT_WEIGHT_BOLD))
-    column.addContent(label(TileText.NOT_RECORDING_HINT, 14f, INK_MUTED))
+    column.addContent(gap(1f, 2f))
+    column.addContent(centeredRow(glyph(TileIcons.PHONE, 14f, INK_MUTED), gap(4f, 1f), label(TileText.NOT_RECORDING_HINT, 14f, INK_MUTED)))
     return root(column.build())
   }
   val recording = watch.phase == "recording"
-  column.addContent(label(TileText.APP_NAME, 12f, INK_MUTED))
-  val title = label(WatchText.title(watch), 14f, if (recording) SIGNAL else INK_MUTED)
-  column.addContent(
-    if (recording) Row.Builder().setVerticalAlignment(LayoutElementBuilders.VERTICAL_ALIGN_CENTER).addContent(recordingDot()).addContent(gap(6f)).addContent(title).build()
-    else title
-  )
+  val titleColor = if (recording) SIGNAL else INK_MUTED
+  val titleParts = mutableListOf<LayoutElement>()
+  if (recording) {
+    titleParts.add(dot(SIGNAL))
+    titleParts.add(gap(5f, 1f))
+  }
+  titleParts.add(label(WatchText.title(watch), 14f, titleColor, LayoutElementBuilders.FONT_WEIGHT_BOLD))
+  column.addContent(centeredRow(*titleParts.toTypedArray()))
   column.addContent(
     opensApp(if (recording) runningTime(watch, nowMs) else label(WatchText.time(watch.elapsedMs), 34f, INK, LayoutElementBuilders.FONT_WEIGHT_BOLD))
   )
   val bookmarks = WatchText.bookmarks(watch.bookmarkCount)
-  if (bookmarks.isNotEmpty()) column.addContent(bookmarkCount(bookmarks))
+  if (bookmarks.isNotEmpty()) {
+    column.addContent(centeredRow(glyph(TileIcons.BOOKMARK, 12f, INK_MUTED), gap(4f, 1f), label(bookmarks, 12f, INK_MUTED)))
+  }
+  column.addContent(gap(1f, 4f))
   val first = if (recording) "pause" else "resume"
   val firstName = if (recording) TileText.PAUSE else TileText.RESUME
   val firstIcon = if (recording) TileIcons.PAUSE else TileIcons.RESUME
@@ -273,9 +294,11 @@ fun tileLayout(state: LinkState, nowMs: Long, nonce: () -> String = { UUID.rando
     Row.Builder()
       .setWidth(expand())
       .addContent(button(first, firstName, firstIcon, watch.recordingId, nonce(), filled = false))
+      .addContent(gap(6f, 1f))
       .addContent(button("bookmark", TileText.BOOKMARK, TileIcons.BOOKMARK, watch.recordingId, nonce(), filled = false))
       .build()
   )
-  column.addContent(button("stop", TileText.STOP, TileIcons.STOP, watch.recordingId, nonce(), filled = true))
+  column.addContent(gap(1f, 4f))
+  column.addContent(button("stop", TileText.STOP, TileIcons.STOP, watch.recordingId, nonce(), filled = true, caption = TileText.STOP))
   return root(column.build())
 }

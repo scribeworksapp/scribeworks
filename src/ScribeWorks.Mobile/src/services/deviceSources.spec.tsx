@@ -43,7 +43,7 @@ describe('device sources', () => {
     const source = services.deviceSources.add({
       sourceKind: 'plaud',
       id: SERIAL,
-      name: 'Plaud Note Pro',
+      name: 'Voice recorder',
       protocolVersion: 20,
     });
 

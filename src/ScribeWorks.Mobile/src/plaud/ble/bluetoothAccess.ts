@@ -4,7 +4,7 @@ import { getBleManager } from './bleManager';
 export type BluetoothAccess = { granted: true } | { granted: false; message: string };
 
 export const BLUETOOTH_DENIED_MESSAGE =
-  'ScribeWorks needs Bluetooth to find your Plaud. Allow Bluetooth for ScribeWorks in your phone settings, then try again.';
+  'ScribeWorks needs Bluetooth to find your voice recorder. Allow Bluetooth for ScribeWorks in your phone settings, then try again.';
 
 const ANDROID_RUNTIME_BLUETOOTH_API = 31;
 const ANDROID_PERMISSIONS = [

@@ -53,7 +53,7 @@ const fakes = {
   deviceSource: createFakeDeviceSource({
     sourceKind: 'plaud',
     id: 'd1',
-    name: 'Plaud',
+    name: 'Recorder',
   }) satisfies DeviceSource,
   sources: createFakeSources() satisfies SourcesRegistry,
   pipeline: createFakePipeline() satisfies Pipeline,
@@ -102,7 +102,7 @@ describe('fakes', () => {
 });
 
 describe('fake device sources registry', () => {
-  const plaud = { sourceKind: 'plaud', id: 'p1', name: 'Plaud' } as const;
+  const plaud = { sourceKind: 'plaud', id: 'p1', name: 'Recorder' } as const;
 
   it('forget removes the source and notifies', async () => {
     const registry = createFakeDeviceSources();

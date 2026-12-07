@@ -24,7 +24,8 @@ jobs:
       pull-requests: read
     outputs:
       mobile: ${{ github.event_name != 'pull_request' || steps.filter.outputs.mobile == 'true' }}
-      native: ${{ github.event_name != 'pull_request' || steps.filter.outputs.native == 'true' }}
+      android: ${{ github.event_name != 'pull_request' || steps.filter.outputs.android == 'true' }}
+      ios: ${{ github.event_name != 'pull_request' || steps.filter.outputs.ios == 'true' }}
       store: ${{ github.event_name != 'pull_request' || steps.filter.outputs.store == 'true' }}
     steps:
       # On a pull request the filter reads the changed files from the API, so no checkout is needed.
@@ -42,15 +43,28 @@ jobs:
               - *workspace
               - src/ScribeWorks.Mobile/**
               - src/ScribeWorks.Core.Client/**
-            native:
+            # Native inputs both platforms compile. A new folder under modules/*/ or targets/ needs adding below.
+            native: &native
               - src/ScribeWorks.Mobile/app.json
               - src/ScribeWorks.Mobile/package.json
               - src/pnpm-lock.yaml
               - src/ScribeWorks.Mobile/assets/**
-              - src/ScribeWorks.Mobile/modules/**
-              - src/ScribeWorks.Mobile/targets/**
               - src/ScribeWorks.Mobile/plugins/**
+              - src/ScribeWorks.Mobile/modules/*/expo-module.config.json
+              - src/ScribeWorks.Mobile/modules/*/fixtures/**
+            android:
+              - *native
+              - src/ScribeWorks.Mobile/modules/*/android/**
+              - src/ScribeWorks.Mobile/targets/wear/**
               - .github/actions/mobile-android-build/**
+            ios:
+              - *native
+              - src/ScribeWorks.Mobile/modules/*/ios/**
+              - src/ScribeWorks.Mobile/targets/lock-card/**
+              - src/ScribeWorks.Mobile/targets/watch/**
+              - src/ScribeWorks.Mobile/withAppShortcuts.js
+              - src/ScribeWorks.Mobile/swift-tests/**
+              - .github/actions/mobile-ios-build/**
             store:
               - store/**
               - .github/workflows/ci.yml
@@ -286,58 +300,27 @@ jobs:
       # SDK. The output folder (dist) is gitignored.
       - run: pnpm --dir ScribeWorks.Mobile run export:android
 
-  # Proves the native side compiles and links (native filter). Not a required check. Restores the caches saved from
+  # Proves the native side compiles and links (android filter). Not a required check. Restores the caches saved from
   # main by ci-caches.yml and never saves.
   mobile-android-build:
     needs: changes
-    if: needs.changes.outputs.native == 'true'
+    if: needs.changes.outputs.android == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/mobile-android-build
 
-  # Proves the iOS project (app, local Swift modules, widget extension) compiles for the simulator. Not a required check.
+  # Proves the iOS project (app, local Swift modules, widget extension) compiles for the simulator (ios filter). Not a
+  # required check. Restores the caches saved from main by ci-caches.yml and never saves.
   mobile-ios-build:
     needs: changes
-    if: needs.changes.outputs.native == 'true'
+    if: needs.changes.outputs.ios == 'true'
     runs-on: macos-latest
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-        with:
-          package_json_file: src/package.json
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: pnpm
-          cache-dependency-path: src/pnpm-lock.yaml
-      - name: Install dependencies
-        working-directory: src
-        run: pnpm install --frozen-lockfile --filter scribe-works-mobile...
-      - name: Generate the iOS project
-        working-directory: src/ScribeWorks.Mobile
-        run: pnpm exec expo prebuild --platform ios --clean --no-install
-      - name: Install pods
-        working-directory: src/ScribeWorks.Mobile/ios
-        env:
-          # sherpa-onnx's podspec downloads its prebuilt frameworks from GitHub releases; unauthenticated calls hit the
-          # rate limit on shared runners.
-          GITHUB_TOKEN: ${{ github.token }}
-        run: pod install
-      - name: Build for the simulator
-        working-directory: src/ScribeWorks.Mobile/ios
-        run: |
-          set -o pipefail
-          if ! xcodebuild -workspace ScribeWorks.xcworkspace -scheme ScribeWorks -destination "generic/platform=iOS Simulator" \
-            -configuration Debug -derivedDataPath build CODE_SIGNING_ALLOWED=NO build > xcodebuild.log 2>&1; then
-            grep -E "error:|\*\* BUILD FAILED" xcodebuild.log | head -50 || true
-            echo "---- last 150 lines ----"
-            tail -150 xcodebuild.log
-            exit 1
-          fi
-          tail -5 xcodebuild.log
+      - uses: ./.github/actions/mobile-ios-build
       # The Live Activity buttons run in the app's process, so the app executable must hold the intents
       # (targets/lock-card/_shared is linked to both targets), and the widget extension must be embedded.
       - name: The app holds the intents and the widget extension

@@ -4,9 +4,9 @@ import type { NewRecording, RecordingsRepo } from './RecordingsRepo';
 function input(over: Partial<NewRecording> = {}): NewRecording {
   return {
     sourceKind: 'plaud',
-    sourceName: 'Plaud',
+    sourceName: 'Recorder',
     externalId: 'ext-1',
-    title: 'Plaud · 5 Dec 07:15',
+    title: 'Recorder · 5 Dec 07:15',
     recordedAt: '2026-12-05T07:15:00+07:00',
     durationMs: 60_000,
     audioUri: 'file:///a.ogg',
@@ -32,7 +32,7 @@ export function describeRecordingsRepoContract(
       expect(first.created).toBe(true);
       expect(second.created).toBe(false);
       expect(second.recording.id).toBe(first.recording.id);
-      expect(second.recording.title).toBe('Plaud · 5 Dec 07:15');
+      expect(second.recording.title).toBe('Recorder · 5 Dec 07:15');
       expect((await repo.add(input({ sourceKind: 'file' }))).created).toBe(true);
     });
 

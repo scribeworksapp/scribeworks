@@ -69,9 +69,11 @@ export function PlaudDeviceScreen() {
   if (!source) {
     return (
       <View style={root} testID={screenTestIds.plaudDevice}>
-        <Text style={[styles.name, { color: colors.ink }]}>This Plaud isn&apos;t connected</Text>
+        <Text style={[styles.name, { color: colors.ink }]}>This recorder isn&apos;t connected</Text>
         <Pressable accessibilityRole="button" onPress={() => router.push('/plaud/connect')}>
-          <Text style={{ color: colors.signalText, fontFamily: fonts.bold }}>Connect a Plaud</Text>
+          <Text style={{ color: colors.signalText, fontFamily: fonts.bold }}>
+            Connect a recorder
+          </Text>
         </Pressable>
       </View>
     );
@@ -86,7 +88,7 @@ export function PlaudDeviceScreen() {
 
   const forget = () => {
     setMenuOpen(false);
-    Alert.alert('Forget this Plaud?', 'Recordings already copied stay on this phone.', [
+    Alert.alert('Forget this recorder?', 'Recordings already copied stay on this phone.', [
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'Forget',
@@ -188,7 +190,9 @@ export function PlaudDeviceScreen() {
         <View style={[styles.row, styles.last]}>
           <View style={styles.grow}>
             <Text style={[styles.title, { color: colors.ink }]}>Delete from device after copy</Text>
-            <Text style={{ color: colors.inkMuted }}>Leave off if you also use the Plaud app</Text>
+            <Text style={{ color: colors.inkMuted }}>
+              Leave off if you also use the recorder&apos;s own app
+            </Text>
           </View>
           <Switch
             accessibilityLabel="Delete from device after copy"

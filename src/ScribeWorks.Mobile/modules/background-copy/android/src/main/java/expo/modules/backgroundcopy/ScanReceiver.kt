@@ -17,7 +17,7 @@ class ScanReceiver : BroadcastReceiver() {
       KnownSerials.matches(it.scanRecord?.getManufacturerSpecificData(COMPANY_ID), serials)
     } ?: return
     val service = Intent(context, BackgroundCopyService::class.java)
-      .putExtra(BackgroundCopyService.EXTRA_DEVICE, hit.scanRecord?.deviceName ?: "your Plaud")
+      .putExtra(BackgroundCopyService.EXTRA_DEVICE, hit.scanRecord?.deviceName ?: "your recorder")
     ContextCompat.startForegroundService(context, service)
   }
 

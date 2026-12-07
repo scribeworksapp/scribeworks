@@ -20,7 +20,7 @@ async function setup(
   const repo: RecordingsRepo = createMemoryRepo();
   const { recording } = await repo.add({
     sourceKind: 'plaud',
-    sourceName: 'Plaud',
+    sourceName: 'Recorder',
     externalId: 'p1',
     title: 'T',
     recordedAt: '2026-12-05T07:15:00+07:00',

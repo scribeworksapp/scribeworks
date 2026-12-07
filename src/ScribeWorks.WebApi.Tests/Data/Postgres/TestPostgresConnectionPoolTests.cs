@@ -282,6 +282,72 @@ public sealed class TestPostgresConnectionPoolTests
     }
 
     [Test]
+    public async Task TestAppFactory_WhenStartupFailsThenSucceedsOnSameFactory_ShouldCloseAllBackendsOnDispose()
+    {
+        var clock = new FakeTimeProvider(new DateTimeOffset(2026, 6, 19, 12, 0, 0, TimeSpan.Zero));
+        var connection = TestPostgresDatabases.CreateEmpty();
+        var databaseName = new NpgsqlConnectionStringBuilder(connection).Database!;
+        var dbPath = TestAppFactory.NewDatabasePath();
+        await using var factory = TestAppFactory.Create(
+            dbPath,
+            "admin@example.test",
+            clock,
+            extraConfig: new Dictionary<string, string?> { [DatabaseProviders.ConnectionSetting] = connection },
+            configureServices: PoolTestServices(),
+            failTrustedProxyMisconfigurationOnCreateHostAttempts: 1);
+        await Should.ThrowAsync<Exception>(async () =>
+        {
+            await Task.Run(() => _ = factory.CreateClient());
+        });
+
+        _ = factory.CreateClient();
+        var backendPids = TestPostgresConnectionMonitoring.ListBackendPidsForDatabase(databaseName);
+        backendPids.Count.ShouldBeGreaterThan(0);
+        await factory.DisposeAsync();
+        await AssertBackendsClosedAfterDisposeAsync(databaseName, backendPids);
+    }
+
+    [Test]
+    public async Task TestAppFactory_WhenFailedStartupPoolClearThrows_ShouldRetryClearOnDispose()
+    {
+        var clock = new FakeTimeProvider(new DateTimeOffset(2026, 6, 19, 12, 30, 0, TimeSpan.Zero));
+        var connection = TestPostgresDatabases.CreateEmpty();
+        var databaseName = new NpgsqlConnectionStringBuilder(connection).Database!;
+        var factory = TestAppFactory.Create(
+            TestAppFactory.NewDatabasePath(),
+            "admin@example.test",
+            clock,
+            extraConfig: new Dictionary<string, string?> { [DatabaseProviders.ConnectionSetting] = connection },
+            configureServices: RegisterStartupFailureAfterMigrationAndSeed);
+        TestPostgresConnectionMonitoring.InjectClearPoolFailure = new InvalidOperationException("injected test clear-pool failure");
+        IReadOnlyList<int> backendPids;
+        try
+        {
+            var failure = await Should.ThrowAsync<AggregateException>(async () =>
+            {
+                await Task.Run(() => _ = factory.CreateClient());
+            });
+            failure.InnerExceptions.Count.ShouldBe(2);
+            failure.GetBaseException().Message.ShouldContain(StartupFailureAfterBootHostedService.FailureMessage);
+            backendPids = StartupFailureAfterBootHostedService.BackendPidsWhenStartupFailed;
+            backendPids.Count.ShouldBeGreaterThan(0);
+        }
+        finally
+        {
+            TestPostgresConnectionMonitoring.InjectClearPoolFailure = null;
+        }
+
+        try
+        {
+            await factory.DisposeAsync();
+        }
+        finally
+        {
+            await AssertBackendsClosedAfterDisposeAsync(databaseName, backendPids);
+        }
+    }
+
+    [Test]
     public async Task TestAppFactory_WhenStartupFailsWithMalformedConnectionAndBadProxy_ShouldNotMaskProxyErrorOnAwaitUsingDispose()
     {
         var clock = new FakeTimeProvider(new DateTimeOffset(2026, 6, 18, 12, 0, 0, TimeSpan.Zero));
@@ -300,6 +366,66 @@ public sealed class TestPostgresConnectionPoolTests
         });
         failure.GetBaseException().Message.ShouldContain($"{TrustedProxiesSetup.CONFIG_KEY} has '");
         failure.GetBaseException().ShouldNotBeOfType<ArgumentException>();
+        failure.ShouldNotBeOfType<AggregateException>();
+    }
+
+    [Test]
+    public async Task TestAppFactory_WhenStartupFailsWithParseableConnectionMissingHost_ShouldPreserveProxyError()
+    {
+        var clock = new FakeTimeProvider(new DateTimeOffset(2026, 6, 18, 12, 30, 0, TimeSpan.Zero));
+        var failure = await Should.ThrowAsync<Exception>(async () =>
+        {
+            await using var host = TestAppFactory.Create(
+                TestAppFactory.NewDatabasePath(),
+                "admin@example.test",
+                clock,
+                extraConfig: new Dictionary<string, string?>
+                {
+                    [TrustedProxiesSetup.CONFIG_KEY] = "proxy.internal",
+                    [DatabaseProviders.ConnectionSetting] = "Username=test",
+                });
+            _ = host.CreateClient();
+        });
+        failure.GetBaseException().Message.ShouldContain($"{TrustedProxiesSetup.CONFIG_KEY} has '");
+        failure.GetBaseException().ShouldNotBeOfType<ArgumentException>();
+        failure.ShouldNotBeOfType<AggregateException>();
+    }
+
+    [Test]
+    public async Task TestAppFactory_WhenFailedAttemptUsedAnotherDatabase_ShouldClearTheSuccessfulDatabaseOnDispose()
+    {
+        var clock = new FakeTimeProvider(new DateTimeOffset(2026, 6, 19, 13, 0, 0, TimeSpan.Zero));
+        var connectionA = TestPostgresDatabases.CreateEmpty();
+        var connectionB = TestPostgresDatabases.CreateEmpty();
+        var databaseB = new NpgsqlConnectionStringBuilder(connectionB).Database!;
+        var previousConnection = Environment.GetEnvironmentVariable(DatabaseProviders.ConnectionSetting);
+        Environment.SetEnvironmentVariable(DatabaseProviders.ConnectionSetting, connectionA);
+        var factory = TestAppFactory.Create(
+            TestAppFactory.NewDatabasePath(),
+            "admin@example.test",
+            clock,
+            pathBasedPostgresDatabase: false,
+            configureServices: PoolTestServices(),
+            failTrustedProxyMisconfigurationOnCreateHostAttempts: 1);
+        IReadOnlyList<int> backendPids;
+        try
+        {
+            await Should.ThrowAsync<Exception>(async () =>
+            {
+                await Task.Run(() => _ = factory.CreateClient());
+            });
+            Environment.SetEnvironmentVariable(DatabaseProviders.ConnectionSetting, connectionB);
+            _ = factory.CreateClient();
+            backendPids = TestPostgresConnectionMonitoring.ListBackendPidsForDatabase(databaseB);
+            backendPids.Count.ShouldBeGreaterThan(0);
+        }
+        finally
+        {
+            await factory.DisposeAsync();
+            Environment.SetEnvironmentVariable(DatabaseProviders.ConnectionSetting, previousConnection);
+        }
+
+        await AssertBackendsClosedAfterDisposeAsync(databaseB, backendPids);
     }
 
     [Test]

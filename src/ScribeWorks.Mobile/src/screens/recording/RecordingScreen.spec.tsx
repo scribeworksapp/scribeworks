@@ -29,9 +29,9 @@ jest.mock('expo-router', () => ({
 
 const base: NewRecording = {
   sourceKind: 'plaud',
-  sourceName: 'Plaud',
+  sourceName: 'Recorder',
   externalId: 'x',
-  title: 'Plaud · 5 Dec 07:15',
+  title: 'Recorder · 5 Dec 07:15',
   recordedAt: '2026-12-05T07:15:00+07:00',
   durationMs: 60_000,
   audioUri: 'file:///a.m4a',
@@ -127,7 +127,7 @@ describe('recording', () => {
     await setup();
     await openMenu('Share transcript');
     expect(share).toHaveBeenCalledWith({
-      message: 'Plaud · 5 Dec 07:15\n\nHello there\nSecond line',
+      message: 'Recorder · 5 Dec 07:15\n\nHello there\nSecond line',
     });
   });
 

@@ -29,7 +29,7 @@ const golden = (name: string): SummaryCard =>
 
 const base: NewRecording = {
   sourceKind: 'plaud',
-  sourceName: 'Plaud',
+  sourceName: 'Recorder',
   externalId: 'x',
   title: 'Weekly planning',
   recordedAt: '2026-12-03T10:00:00+07:00',

@@ -15,9 +15,9 @@ function options() {
 
 const newRecording = {
   sourceKind: 'plaud',
-  sourceName: 'Plaud',
+  sourceName: 'Recorder',
   externalId: 'ext-1',
-  title: 'Plaud · 5 Dec 07:15',
+  title: 'Recorder · 5 Dec 07:15',
   recordedAt: '2026-12-05T07:15:00+07:00',
   durationMs: 60_000,
   audioUri: 'file:///a.ogg',
@@ -54,7 +54,7 @@ describe('sqlite repo', () => {
       stage: 'failed',
       error: { stage: 'upload', message: 'boom' },
       words: 1,
-      title: 'Plaud · 5 Dec 07:15',
+      title: 'Recorder · 5 Dec 07:15',
     });
     expect((await reopened.segments(recording.id)).map((s) => s.text)).toEqual(['hello']);
     expect((await reopened.add(newRecording)).created).toBe(false);

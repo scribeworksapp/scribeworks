@@ -41,7 +41,9 @@ import { SharedRecordingScreen } from '../src/screens/sharedRecording/SharedReco
 import { RecordScreen } from '../src/screens/record/RecordScreen';
 import { RecordingsScreen } from '../src/screens/home/RecordingsScreen';
 import { WriteAsSheet } from '../src/screens/recording/cleanup/WriteAsSheet';
+import { ButtonsScreen } from '../src/screens/settings/ButtonsScreen';
 import { LockStartScreen } from '../src/screens/settings/LockStartScreen';
+import type { PhoneMaker } from '../src/core/recorder/phoneShortcuts';
 import { VocabularyScreen } from '../src/screens/settings/VocabularyScreen';
 import { SettingsScreen } from '../src/screens/settings/SettingsScreen';
 import { SharedScreen } from '../src/screens/shared/SharedScreen';
@@ -95,7 +97,7 @@ async function seedHome(): Promise<Partial<Services>> {
     row(
       'Design review: onboarding',
       'plaud',
-      'Plaud',
+      'Recorder',
       `${mockupsDay}T10:02:00+07:00`,
       2538000,
       'a',
@@ -115,7 +117,14 @@ async function seedHome(): Promise<Partial<Services>> {
     'uploading',
   );
   await put(
-    row('Plaud · 5 Dec 07:15', 'plaud', 'Plaud', `${mockupsDay}T07:15:00+07:00`, 1084000, 'c'),
+    row(
+      'Recorder · 5 Dec 07:15',
+      'plaud',
+      'Recorder',
+      `${mockupsDay}T07:15:00+07:00`,
+      1084000,
+      'c',
+    ),
     'queued',
   );
   await put(
@@ -127,7 +136,7 @@ async function seedHome(): Promise<Partial<Services>> {
     row(
       'Candidate interview, backend',
       'plaud',
-      'Plaud',
+      'Recorder',
       '2026-12-03T09:00:00+07:00',
       3520000,
       'e',
@@ -148,7 +157,7 @@ async function seedHome(): Promise<Partial<Services>> {
   const device: NearbyDevice = {
     sourceKind: 'plaud',
     id: 'p1',
-    name: 'Plaud NOTE',
+    name: 'Voice recorder',
     batteryPct: 64,
     newCount: 3,
     state: 'copying',
@@ -158,15 +167,28 @@ async function seedHome(): Promise<Partial<Services>> {
 }
 
 // SCR-558 P11 and P13: the lock-screen start setup page, ready on both platforms (mic allowed, cards on).
-function seedLockStart(platform: 'android' | 'ios') {
+// SCR-559 P15 to P18 reuse it with the Record entry (Android), the maker and the Action button.
+function seedLockStart(
+  platform: 'android' | 'ios',
+  extra: {
+    tileAdded?: boolean;
+    recordEntry?: boolean;
+    maker?: PhoneMaker;
+    actionButton?: boolean;
+  } = {},
+) {
+  const android = platform === 'android';
   return async (): Promise<Partial<Services>> => ({
     lockStart: createFakeLockStartSetup({
       enabled: true,
       supported: true,
-      tileAdded: platform === 'android' ? false : null,
+      tileAdded: android ? (extra.tileAdded ?? false) : null,
+      recordEntry: android ? (extra.recordEntry ?? false) : null,
       mic: 'allowed',
       cards: true,
       platform,
+      maker: extra.maker ?? 'other',
+      actionButton: android ? null : (extra.actionButton ?? null),
     }),
   });
 }
@@ -210,7 +232,7 @@ async function seedRecording(): Promise<Partial<Services>> {
     ...row(
       'Design review: onboarding',
       'plaud',
-      'Plaud NOTE',
+      'Voice recorder',
       `${mockupsDay}T10:02:00+07:00`,
       2538000,
       'a',
@@ -273,7 +295,7 @@ async function seedSpeakersRecording(
 const seedSpeakersDone = () =>
   seedSpeakersRecording(
     doneGolden as RecordingSpeakers,
-    { audio: true, uploaded: true, title: 'Weekly planning', sourceName: 'Plaud NOTE' },
+    { audio: true, uploaded: true, title: 'Weekly planning', sourceName: 'Voice recorder' },
     892,
   );
 
@@ -343,7 +365,7 @@ async function driveMeter(endMs: number): Promise<void> {
 const plaudNote: DiscoveredDevice = {
   sourceKind: 'plaud',
   id: 'p1',
-  name: 'Plaud NOTE',
+  name: 'Voice recorder',
   protocolVersion: 20,
   serial: '8810B30280253374',
   firmware: '1.7',
@@ -495,7 +517,7 @@ async function seedCleanRecording(): Promise<Partial<Services>> {
     ...row(
       'Architecture sync: blob storage',
       'plaud',
-      'Plaud NOTE',
+      'Voice recorder',
       `${mockupsDay}T11:00:00+07:00`,
       2851000,
       'arch',
@@ -725,6 +747,23 @@ export const scenarios: Record<(typeof screenNames)[number], Scenario> = {
   'p11-lock-start-android': { Screen: LockStartScreen, seed: seedLockStart('android') },
   'p13-lock-start-iphone': { Screen: LockStartScreen, seed: seedLockStart('ios') },
   // P14: the Lock screen tag on a list row, wrapping to its own line at the parity width.
+  // SCR-559 P15 to P18 of design/scr-559-hardware-buttons: the button rows, and the guide on each platform.
+  'p15-lock-start-android-buttons': {
+    Screen: LockStartScreen,
+    seed: seedLockStart('android', { tileAdded: true, recordEntry: false, maker: 'samsung' }),
+  },
+  'p16-buttons-galaxy': {
+    Screen: ButtonsScreen,
+    seed: seedLockStart('android', { tileAdded: true, recordEntry: true, maker: 'samsung' }),
+  },
+  'p17-lock-start-iphone-buttons': {
+    Screen: LockStartScreen,
+    seed: seedLockStart('ios', { actionButton: true }),
+  },
+  'p18-buttons-iphone': {
+    Screen: ButtonsScreen,
+    seed: seedLockStart('ios', { actionButton: true }),
+  },
   'p14-recordings-lock-screen-tag': {
     Screen: () =>
       createElement(RecordingsScreen, { now: () => new Date(`${mockupsDay}T10:48:00+07:00`) }),
