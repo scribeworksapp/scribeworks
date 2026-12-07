@@ -15,9 +15,13 @@ namespace ScribeWorks.WebApi.Tests.Live.Access.Sessions;
 // committed before the registration.
 public sealed class EndsSessionBeforeCheck
 {
+    private static readonly TimeSpan HoldWait = TimeSpan.FromSeconds(10);
+
     private IHubSessionCheck _inner = null!;
 
     private IServiceScopeFactory _scopes = null!;
+
+    private LongPollingSessionEndSynchronizer? _pollHoldSync;
 
     private Guid? _armed;
 
@@ -30,12 +34,19 @@ public sealed class EndsSessionBeforeCheck
         return new Check(this);
     }
 
+    public void BindPollHoldSynchronizer(LongPollingSessionEndSynchronizer sync) => _pollHoldSync = sync;
+
     public void Arm(Guid sessionId) => _armed = sessionId;
 
     private sealed class Check(EndsSessionBeforeCheck host) : IHubSessionCheck
     {
         public async Task<bool> AllowsAsync(ClaimsPrincipal caller)
         {
+            if (host._pollHoldSync is { } sync && sync.ShouldGateSessionRecheck())
+            {
+                sync.ActivateHoldTakingIfNeeded();
+                await sync.WaitForPollHeldAsync(HoldWait);
+            }
             if (host._armed is { } sessionId && DeviceSessionClaim.Of(caller) == sessionId)
             {
                 host._armed = null;

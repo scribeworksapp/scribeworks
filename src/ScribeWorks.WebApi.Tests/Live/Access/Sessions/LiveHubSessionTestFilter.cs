@@ -5,7 +5,7 @@ using ScribeWorks.WebApi.Features.Live;
 namespace ScribeWorks.WebApi.Tests.Live.Access.Sessions;
 
 // Observes LiveHub connect, server abort, and disconnect for session-end tests.
-public sealed class LiveHubSessionTestFilter(LongPollingSessionEndSynchronizer? longPollingSync = null) : IHubFilter
+public sealed class LiveHubSessionTestFilter(LongPollingSessionEndSynchronizer? sessionEndSync = null) : IHubFilter
 {
     private static readonly TimeSpan DefaultWait = TimeSpan.FromSeconds(10);
 
@@ -32,7 +32,7 @@ public sealed class LiveHubSessionTestFilter(LongPollingSessionEndSynchronizer? 
         => TaskTimeout.AwaitAsync(Observation(connectionId).WhenOnConnectedReturned(), timeout ?? DefaultWait);
 
     private ConnectionObservation Observation(string connectionId)
-        => _observations.GetOrAdd(connectionId, _ => new ConnectionObservation(longPollingSync));
+        => _observations.GetOrAdd(connectionId, static _ => new ConnectionObservation());
 
     public async Task OnConnectedAsync(HubLifetimeContext context, Func<HubLifetimeContext, Task> next)
     {
@@ -40,6 +40,10 @@ public sealed class LiveHubSessionTestFilter(LongPollingSessionEndSynchronizer? 
         {
             await next(context);
             return;
+        }
+        if (sessionEndSync is { } sync && sync.IsAwaitingFlushPollComplete())
+        {
+            await sync.WaitForFlushPollCompleteAsync(DefaultWait);
         }
         var connectionId = context.Context.ConnectionId;
         _firstConnectionId.TrySetResult(connectionId);
@@ -80,7 +84,7 @@ public sealed class LiveHubSessionTestFilter(LongPollingSessionEndSynchronizer? 
         public Exception? OnConnectedException { get; init; }
     }
 
-    private sealed class ConnectionObservation(LongPollingSessionEndSynchronizer? longPollingSync)
+    private sealed class ConnectionObservation
     {
         private readonly TaskCompletionSource<ConnectionObservationResult> _completed = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
@@ -115,17 +119,9 @@ public sealed class LiveHubSessionTestFilter(LongPollingSessionEndSynchronizer? 
 
         public void MarkAborted()
         {
-            void Finish()
-            {
-                Interlocked.Exchange(ref _aborted, 1);
-                _serverAbortFinished.TrySetResult();
-                PublishIfReady();
-            }
-            if (longPollingSync?.TryDeferServerAbort(Finish) == true)
-            {
-                return;
-            }
-            Finish();
+            Interlocked.Exchange(ref _aborted, 1);
+            _serverAbortFinished.TrySetResult();
+            PublishIfReady();
         }
 
         public void MarkDisconnected(Exception? exception)
