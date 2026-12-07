@@ -17,6 +17,34 @@ import type {
   UpdateTermRequest,
 } from '../vocabulary/types';
 
+// C5: what the phone found. Turns carry the joined (global) speaker number; nothing else about the voices leaves the phone.
+export interface PhoneSpeakerTurn {
+  startMs: number;
+  endMs: number;
+  speaker: number;
+}
+
+export interface PhoneSpeakerName {
+  number: number;
+  name: string;
+}
+
+export interface PhoneSpeakersBlock {
+  engine: string;
+  // The People count the person set, or null for Auto.
+  expected: number | null;
+  count: number;
+  names: PhoneSpeakerName[];
+  turns: PhoneSpeakerTurn[];
+}
+
+// C6 request body: PUT /api/recordings/{id}/speakers/phone. segments[i] is the joined speaker of line i (null: none found).
+export interface PhoneSpeakersRequest {
+  phoneName: string;
+  speakers: PhoneSpeakersBlock;
+  segments: (number | null)[];
+}
+
 // C1 request body. Dates are ISO 8601 with an offset.
 export interface CreateRecordingRequest {
   sourceKind: SourceKind;
@@ -35,6 +63,8 @@ export interface CreateRecordingRequest {
   bookmarksMs?: number[];
   // Sent only for a recording started from the lock screen.
   startedFrom?: 'lockScreen';
+  // C5: sent only when the phone found speakers; each segment then carries its speaker.
+  speakers?: PhoneSpeakersBlock;
 }
 
 // C3 /api/me.
@@ -136,6 +166,8 @@ export class ApiFailure extends Error {
 export interface RecordingsApi {
   // 201 gives created: true, 200 (same user, source kind and external id) gives created: false.
   createRecording(request: CreateRecordingRequest): Promise<{ id: string; created: boolean }>;
+  // C6: PUT /api/recordings/{id}/speakers/phone, 204. A 409 or a network failure is an ApiFailure.
+  putPhoneSpeakers(serverId: string, body: PhoneSpeakersRequest): Promise<void>;
   putAudio(id: string, uri: string, mimeType: string): Promise<void>;
   me(): Promise<Me>;
   // C1: GET /api/recordings/{id}/summary. A 404 is an ApiFailure of kind client.

@@ -46,6 +46,9 @@ import { SettingsScreen } from '../src/screens/settings/SettingsScreen';
 import { SharedScreen } from '../src/screens/shared/SharedScreen';
 import { SignInScreen } from '../src/screens/signIn/SignInScreen';
 import { SourcesScreen } from '../src/screens/sources/SourcesScreen';
+import { scenarios as progressScenarios } from './scr861/progress';
+import { scenarios as settingsScenarios } from './scr861/settings';
+import { scenarios as speakersScenarios } from './scr861/speakers';
 import { harness } from './harnessState';
 import type { screenNames } from './screenNames';
 
@@ -728,4 +731,7 @@ export const scenarios: Record<(typeof screenNames)[number], Scenario> = {
     seed: seedWriteAs,
     after: typeWriteAs,
   },
+  ...progressScenarios,
+  ...speakersScenarios,
+  ...settingsScenarios,
 };
