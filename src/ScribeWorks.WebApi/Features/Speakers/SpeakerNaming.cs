@@ -2,9 +2,9 @@ using Agoda.IoC.Core;
 using Microsoft.EntityFrameworkCore;
 using ScribeWorks.WebApi.Data;
 using ScribeWorks.WebApi.Features.Events;
-using ScribeWorks.WebApi.Features.Webhooks.Delivery;
 using ScribeWorks.WebApi.Features.Speakers.Contracts;
 using ScribeWorks.WebApi.Features.Speakers.Data;
+using ScribeWorks.WebApi.Features.Webhooks.Delivery;
 using ScribeWorks.WebApi.Infrastructure;
 
 namespace ScribeWorks.WebApi.Features.Speakers;

@@ -58,10 +58,10 @@ The page says what is wrong when it refuses a webhook:
 raises no event. So `recording.uploaded` can arrive before the audio does: its `audio` block is always there, but the
 audio fetch link answers 404 until the audio arrives. A recording sent with Upload audio off never gets audio.
 
-All six events can be picked. The three that come after the transcript carry the envelope and the `recording` block, plus
-one block of their own, and never the text itself:
+All six events can be picked. `summary.ready`, `cleanup.ready` and `speakers.named` each add one block to the envelope and
+the `recording` block. None of them carries the summary, the clean text or the transcript:
 
-- `summary.ready` adds `summary.template`, the name of the template the summary was written from.
+- `summary.ready` adds `summary.template`, the name of the template the summary was written from, or `null` if it has none.
 - `cleanup.ready` adds `cleanup.mode` (`verbatim`, `light` or `polished`) and `cleanup.state` (`ready`, or `partial` when
   some parts failed).
 - `speakers.named` adds `named_by` (who changed the name) and `speaker`: its `id`, its `number` and its new `name`. A

@@ -195,12 +195,22 @@ public sealed class CleanupJobRunner(
     }
 
     // cleanup.ready, once per finished run: Ready or Partial. A run that queued a re-run is not finished, so the re-run raises it.
-    private Task RaiseReadyAsync(CleanTranscript transcript, Guid ownerId) =>
-        events.RaiseAsync(EventTypes.CLEANUP_READY, transcript.RecordingId, ownerId, data: new Dictionary<string, string>
+    // Best effort: the result is already saved, so a failed raise is logged and must not turn a finished clean-up into a failed one.
+    private async Task RaiseReadyAsync(CleanTranscript transcript, Guid ownerId)
+    {
+        try
         {
-            [CleanupReadyBody.MODE] = (transcript.Mode ?? transcript.RequestedMode).ToString().ToLowerInvariant(),
-            [CleanupReadyBody.STATE] = transcript.State.ToString().ToLowerInvariant(),
-        });
+            await events.RaiseAsync(EventTypes.CLEANUP_READY, transcript.RecordingId, ownerId, data: new Dictionary<string, string>
+            {
+                [CleanupReadyBody.MODE] = (transcript.Mode ?? transcript.RequestedMode).ToString().ToLowerInvariant(),
+                [CleanupReadyBody.STATE] = transcript.State.ToString().ToLowerInvariant(),
+            });
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            logger.LogWarning(ex, "Could not raise cleanup.ready for recording {RecordingId}", transcript.RecordingId);
+        }
+    }
 
     // The recording's rows follow the stored clean text: one row per term, counting its fixes in every clean segment.
     private async Task ReplaceApplicationsAsync(Guid recordingId, CancellationToken cancellationToken)

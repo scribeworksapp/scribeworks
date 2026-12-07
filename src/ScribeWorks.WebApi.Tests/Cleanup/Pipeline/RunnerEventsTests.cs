@@ -13,12 +13,24 @@ public class RunnerEventsTests : PipelineFixture
 {
     private readonly CapturingRecordingEvents _events = new();
 
+    private bool _throwOnRaise;
+
     protected override Action<IServiceCollection>? ConfigureTestServices => services =>
     {
         base.ConfigureTestServices!(services);
         services.RemoveAll<IRecordingEvents>();
-        services.AddSingleton<IRecordingEvents>(_events);
+        services.AddSingleton<IRecordingEvents>(new SwitchableEvents(_events, () => _throwOnRaise));
     };
+
+    [TearDown]
+    public void StopThrowing() => _throwOnRaise = false;
+
+    // The host's events service is one instance for the whole fixture, so the test switches it to throwing through a flag.
+    private sealed class SwitchableEvents(IRecordingEvents inner, Func<bool> throws) : IRecordingEvents
+    {
+        public Task RaiseAsync(string type, Guid recordingId, Guid ownerId, Guid? actorId = null, IReadOnlyDictionary<string, string>? data = null)
+            => throws() ? throw new InvalidOperationException("The bus is down.") : inner.RaiseAsync(type, recordingId, ownerId, actorId, data);
+    }
 
     private List<CapturingRecordingEvents.Raised> CleanupEventsOf(Guid recordingId)
         => [.. _events.All.Where(e => e.Type == EventTypes.CLEANUP_READY && e.RecordingId == recordingId)];
@@ -76,5 +88,17 @@ public class RunnerEventsTests : PipelineFixture
         CleanupEventsOf(id).ShouldBeEmpty();
         await Work.WhenIdleAsync();
         CleanupEventsOf(id).ShouldHaveSingleItem();
+    }
+
+    [Test]
+    public async Task Runner_WhenRaisingTheEventThrows_ShouldKeepTheSavedStateAndNotThrow()
+    {
+        var id = await RecordingAsync(2);
+        await Seed.TranscriptAsync(id, CleanTranscriptState.Queued);
+        _throwOnRaise = true;
+
+        await RunAsync(id);
+
+        (await Seed.ReadAsync(id))!.State.ShouldBe(CleanTranscriptState.Ready);
     }
 }
