@@ -88,6 +88,8 @@ public class AiApiGuardTests : DeviceSignInFixture
     [Test]
     public async Task Alerts_WhenMember_ShouldReturnEmpty()
     {
+        // The stub used to hand an admin the golden list; the real alerts need something broken to report.
+        await new Kit.AiKit(Factory.Services, Clock).ProviderAsync(p => p.Status = Features.Ai.Data.ProviderStatus.Unreachable);
         using var member = ClientFor(MEMBER);
         using var phone = PhoneWith(SecretOf(await SignInPhoneAsync(Client)));
 
