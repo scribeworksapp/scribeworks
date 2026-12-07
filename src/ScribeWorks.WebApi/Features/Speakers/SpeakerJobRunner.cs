@@ -188,7 +188,23 @@ public sealed partial class SpeakerJobRunner(
         }
 
         await services.GetRequiredService<ISpeakerResults>().ApplyAsync(recording.Id, turns, recording.SpeakersKeepFixes);
+        await ReplaceStoredTurnsAsync(services.GetRequiredService<AppDbContext>(), recording.Id, turns, ct);
         recording.SpeakersEngine = diarizer.EngineLabel;
+    }
+
+    // The stored turns are the latest run's, whoever found them.
+    private static async Task ReplaceStoredTurnsAsync(AppDbContext db, Guid recordingId, IReadOnlyList<SpeakerTurn> turns, CancellationToken ct)
+    {
+        await db.RecordingSpeakerTurns.Where(t => t.RecordingId == recordingId).ExecuteDeleteAsync(ct);
+        db.RecordingSpeakerTurns.AddRange(turns.OrderBy(t => t.StartMs).Select((t, index) => new RecordingSpeakerTurn
+        {
+            RecordingId = recordingId,
+            Index = index,
+            StartMs = t.StartMs,
+            EndMs = t.EndMs,
+            Number = t.Cluster,
+        }));
+        await db.SaveChangesAsync(ct);
     }
 
     private async Task WriteProgressAsync(Recording recording, ChannelReader<int> reports, CancellationToken ct)
@@ -237,6 +253,7 @@ public sealed partial class SpeakerJobRunner(
                     .SetProperty(r => r.SpeakersProgress, 100)
                     .SetProperty(r => r.SpeakersError, (string?)null)
                     .SetProperty(r => r.SpeakersFoundAt, foundAt)
+                    .SetProperty(r => r.SpeakersSource, SpeakersSource.Server)
                     .SetProperty(r => r.SpeakersEngine, engine), ct);
             }
             else
