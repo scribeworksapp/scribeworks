@@ -8,9 +8,7 @@ public static class TestPostgresConnectionMonitoring
     {
         try
         {
-            using var connection = new NpgsqlConnection(connectionString);
-            connection.Open();
-            NpgsqlConnection.ClearPool(connection);
+            NpgsqlConnection.ClearPool(new NpgsqlConnection(connectionString));
         }
         catch (PostgresException ex) when (ex.SqlState == PostgresErrorCodes.InvalidCatalogName)
         {
