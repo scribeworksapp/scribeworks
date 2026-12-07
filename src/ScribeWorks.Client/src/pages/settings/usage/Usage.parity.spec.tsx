@@ -18,10 +18,13 @@ test('Tables_ShouldHaveColumnHeaders', async ({ mount, page }) => {
   ]);
   await expect(page.getByTestId('usage-by-person').getByRole('columnheader')).toHaveText([
     'Person',
-    'Recordings',
     'Tokens',
     'Cost',
   ]);
+  // One cell under each header: the recordings count sits under the name, not in a column of its own.
+  await expect(
+    page.getByTestId('usage-by-person').locator('tbody tr').first().locator('th, td'),
+  ).toHaveCount(3);
 });
 
 test('Error_TryAgain_ShouldRefetchTheSameMonth', async ({ mount, page }) => {

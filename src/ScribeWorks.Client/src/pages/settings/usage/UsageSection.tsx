@@ -163,12 +163,6 @@ function UsageBody({ view, onMonth }: { view: UsageView; onMonth: (month: string
                   scope="col"
                   className="px-4 py-2 text-right text-xs font-bold uppercase text-ink-muted"
                 >
-                  Recordings
-                </th>
-                <th
-                  scope="col"
-                  className="px-4 py-2 text-right text-xs font-bold uppercase text-ink-muted"
-                >
                   Tokens
                 </th>
                 <th
