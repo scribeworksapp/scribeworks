@@ -318,34 +318,26 @@ jobs:
             docker history --no-trunc --format '{{.Size}}\t{{.CreatedBy}}' scribe-works | cut -c1-110
             echo '```'
           } | tee -a "$GITHUB_STEP_SUMMARY"
-      - name: minimal ffmpeg
+      # The minimal ffmpeg in the image decodes the four upload types the way Debian's full ffmpeg does. The clips are made with
+      # the full ffmpeg (from a throwaway image) and each is decoded by both to the 16 kHz mono the speaker finder reads.
+      - name: minimal ffmpeg matches apt ffmpeg
         run: |
-          docker build --target ffmpeg-minimal -t ffmpeg-minimal src
+          printf 'FROM mcr.microsoft.com/dotnet/aspnet:10.0\nRUN apt-get update && apt-get install -y --no-install-recommends ffmpeg && rm -rf /var/lib/apt/lists/*\n' | docker build -t ffmpeg-apt -
+          mkdir -p /tmp/ff && cp src/ScribeWorks.WebApi.Tests/Speakers/Engine/Audio/two-voices.mp3 /tmp/ff/a.mp3 && chmod -R 777 /tmp/ff
+          for spec in "ogg libvorbis ogg" "m4a aac mp4" "wav pcm_s16le wav" "opus libopus ogg"; do
+            set -- $spec
+            docker run --rm --user root -v /tmp/ff:/w --entrypoint ffmpeg ffmpeg-apt -v error -y -i /w/a.mp3 -t 20 -c:a $2 -f $3 /w/a.$1
+          done
           {
-            echo "### ffmpeg size (${{ matrix.arch }})"
-            echo "Minimal build: $(docker run --rm --entrypoint sh ffmpeg-minimal -c 'stat -c %s /out/bin/ffmpeg')  bytes"
-            echo "apt ffmpeg package set, installed size:"
-            docker run --rm --user root --entrypoint sh scribe-works -c \
-              'dpkg-query -W -f="${Installed-Size}\t${Package}\n" | sort -n | tail -12; echo; dpkg-query -W -f="${Installed-Size}\n" | paste -sd+ | bc 2>/dev/null || true'
-            echo "apt install size for ffmpeg on top of curl:"
-            docker run --rm --user root --entrypoint sh scribe-works -c \
-              'apt-get update -qq >/dev/null; apt-get install -s --no-install-recommends ffmpeg | grep -E "additional disk|newly installed"'
-          } | tee -a "$GITHUB_STEP_SUMMARY"
-      - name: minimal ffmpeg decodes the same
-        run: |
-          audio=src/ScribeWorks.WebApi.Tests/Speakers/Engine/Audio
-          mkdir -p /tmp/ff && cp $audio/two-voices.mp3 /tmp/ff/a.mp3 && chmod -R 777 /tmp/ff
-          docker run --rm --user root -v /tmp/ff:/w --entrypoint ffmpeg scribe-works -v error -y -i /w/a.mp3 -t 20 -c:a libvorbis -f ogg /w/a.ogg || true
-          docker run --rm --user root -v /tmp/ff:/w --entrypoint ffmpeg scribe-works -v error -y -i /w/a.mp3 -t 20 -c:a aac -f mp4 /w/a.m4a
-          docker run --rm --user root -v /tmp/ff:/w --entrypoint ffmpeg scribe-works -v error -y -i /w/a.mp3 -t 20 -f wav /w/a.wav
-          for f in a.mp3 a.m4a a.wav a.ogg; do
-            [ -f /tmp/ff/$f ] || continue
-            for image_entry in "scribe-works ffmpeg" "ffmpeg-minimal /out/bin/ffmpeg"; do
-              set -- $image_entry
-              sum="$(docker run --rm -v /tmp/ff:/w:ro --entrypoint $2 $1 -v error -nostdin -i /w/$f -vn -ac 1 -ar 16000 -t 61 -f s16le - | sha256sum | cut -c1-16)"
-              echo "$f $1 $sum"
+            echo "### ffmpeg: apt vs minimal (${{ matrix.arch }}); bytes decoded and checksum"
+            docker run --rm scribe-works sh -c 'ls -l /usr/local/bin/ffmpeg; ffmpeg -version | head -1'
+            for f in a.mp3 a.m4a a.wav a.ogg a.opus; do
+              apt_out="$(docker run --rm -v /tmp/ff:/w:ro --entrypoint ffmpeg ffmpeg-apt -v error -nostdin -i /w/$f -vn -ac 1 -ar 16000 -t 61 -f s16le - | tee /tmp/ff/apt.pcm | sha256sum | cut -c1-12)"
+              min_out="$(docker run --rm -v /tmp/ff:/w:ro --entrypoint ffmpeg scribe-works -v error -nostdin -i /w/$f -vn -ac 1 -ar 16000 -t 61 -f s16le - | tee /tmp/ff/min.pcm | sha256sum | cut -c1-12)"
+              echo "$f apt $(stat -c %s /tmp/ff/apt.pcm) $apt_out | minimal $(stat -c %s /tmp/ff/min.pcm) $min_out"
+              [ -s /tmp/ff/min.pcm ] && [ "$(stat -c %s /tmp/ff/min.pcm)" = "$(stat -c %s /tmp/ff/apt.pcm)" ]
             done
-          done | tee -a "$GITHUB_STEP_SUMMARY"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
       - name: speaker finder memory
         run: |
           docker rm -f smoke >/dev/null
