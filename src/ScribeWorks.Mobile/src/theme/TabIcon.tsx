@@ -21,7 +21,7 @@ const glyphs = {
   title: 'format-title',
   import: 'tray-arrow-down',
   file: 'file-music-outline',
-  share: 'share-variant-outline',
+  share: 'export-variant',
   device: 'bluetooth',
   check: 'check',
   warning: 'alert-outline',
@@ -35,6 +35,9 @@ const glyphs = {
   bookmark: 'bookmark-outline',
   bell: 'bell-outline',
   lock: 'lock-outline',
+  copy: 'content-copy',
+  edit: 'pencil-outline',
+  refresh: 'refresh',
 } as const satisfies Record<string, ComponentProps<typeof MaterialCommunityIcons>['name']>;
 
 export type IconName = keyof typeof glyphs;
