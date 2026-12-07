@@ -25,4 +25,6 @@ public record CreateRecordingRequest(
     // How the recording was started: "app" (the default) or "lockScreen" (the Android tile, the iPhone control, Siri or the Action button).
     [param: AllowedValues("app", "lockScreen", null)] string? StartedFrom = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DateTimeOffset? CopiedAt = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DateTimeOffset? TranscribedAt = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DateTimeOffset? TranscribedAt = null,
+    // The speakers the phone found (C5). Absent for a phone that did not look for them.
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] PhoneSpeakersInput? Speakers = null);
