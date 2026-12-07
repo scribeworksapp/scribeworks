@@ -206,14 +206,17 @@ public class InviteAdminTests : GoogleSignInFixture
     }
 
     [Test]
-    public async Task SetRole_WhenUnknownOrCancelled_ShouldReturn404()
+    public async Task SetRole_WhenUnknownCancelledOrUsed_ShouldReturn404()
     {
         var cancelled = (await InviteHelpers.CreateInviteAsync(Client, ["role-cancelled@example.test"], "member"))["links"]![0]!;
         var cancelledId = cancelled["inviteId"]!.GetValue<string>();
         (await Client.DeleteAsync($"/api/admin/invites/{cancelledId}")).EnsureSuccessStatusCode();
+        var used = (await InviteHelpers.CreateInviteAsync(Client, ["role-used@example.test"], "member"))["links"]![0]!;
+        await AcceptInviteAsync(used);
 
         (await Client.PutAsJsonAsync($"/api/admin/invites/{Guid.NewGuid()}/role", new { role = "admin" })).StatusCode.ShouldBe(HttpStatusCode.NotFound);
         (await Client.PutAsJsonAsync($"/api/admin/invites/{cancelledId}/role", new { role = "admin" })).StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        (await Client.PutAsJsonAsync($"/api/admin/invites/{used["inviteId"]!.GetValue<string>()}/role", new { role = "admin" })).StatusCode.ShouldBe(HttpStatusCode.NotFound);
     }
 
     [Test]

@@ -293,12 +293,12 @@ test('people: rows show the photo, or the first letter without one', async ({ mo
 
   const withPhoto = golden.people.find((p) => p.photoUrl)!;
   const photoRow = component.getByRole('row', { name: new RegExp(String(withPhoto.name)) });
-  await expect(photoRow.locator('img')).toHaveAttribute('src', String(withPhoto.photoUrl));
+  await expect(photoRow.getByTestId('avatar')).toHaveAttribute('src', String(withPhoto.photoUrl));
   const tomRow = component.getByRole('row', { name: /Tom Reyes/ });
   await expect(tomRow.locator('img')).toHaveCount(0);
-  await expect(tomRow.locator('span.size-7')).toHaveText('T');
+  await expect(tomRow.getByTestId('avatar')).toHaveText('T');
   await expect(
-    component.getByRole('row', { name: /mia.chen@acme.example/ }).locator('span.size-7'),
+    component.getByRole('row', { name: /mia.chen@acme.example/ }).getByTestId('avatar'),
   ).toHaveText('?');
 });
 

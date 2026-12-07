@@ -6,6 +6,7 @@ export function Avatar({ name, photoUrl }: { name: string; photoUrl?: string | n
         src={photoUrl}
         alt=""
         aria-hidden="true"
+        data-testid="avatar"
         referrerPolicy="no-referrer"
         className="size-7 shrink-0 rounded-full border border-edge object-cover"
       />
@@ -14,6 +15,7 @@ export function Avatar({ name, photoUrl }: { name: string; photoUrl?: string | n
   return (
     <span
       aria-hidden="true"
+      data-testid="avatar"
       className="grid size-7 shrink-0 place-items-center rounded-full border border-edge bg-ground text-xs font-semibold text-ink-muted"
     >
       {name.trim().charAt(0).toUpperCase()}
