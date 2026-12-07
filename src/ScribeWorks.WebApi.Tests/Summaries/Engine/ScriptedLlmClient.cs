@@ -9,10 +9,10 @@ public sealed class ScriptedLlmClient(Func<IReadOnlyList<LlmMessage>, int, strin
 
     public IReadOnlyList<IReadOnlyList<LlmMessage>> Calls => calls;
 
-    public Task<string> CompleteAsync(LlmEndpoint endpoint, IReadOnlyList<LlmMessage> messages, CancellationToken cancellationToken)
+    public Task<LlmReply> CompleteAsync(LlmEndpoint endpoint, IReadOnlyList<LlmMessage> messages, CancellationToken cancellationToken)
     {
         calls.Add(messages);
-        return Task.FromResult(reply(messages, Calls.Count));
+        return Task.FromResult(new LlmReply(reply(messages, Calls.Count), new LlmUsage(0, 0, null)));
     }
 
     public Task<IReadOnlyList<string>> ListModelsAsync(LlmEndpoint endpoint, CancellationToken cancellationToken)

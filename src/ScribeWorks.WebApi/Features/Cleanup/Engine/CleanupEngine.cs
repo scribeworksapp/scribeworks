@@ -57,7 +57,7 @@ public sealed class CleanupEngine(ILlmClient client) : ICleanupEngine
         {
             try
             {
-                var reply = await client.CompleteAsync(input.Endpoint, messages, cancellationToken);
+                var reply = (await client.CompleteAsync(input.Endpoint, messages, cancellationToken)).Text;
                 var lines = CleanupReplyParser.Parse(reply, valid);
                 if (lines.Count > 0)
                 {
