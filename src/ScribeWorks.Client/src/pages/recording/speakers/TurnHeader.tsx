@@ -20,7 +20,7 @@ export function TurnHeader({ speaker }: { speaker: SpeakerRow | null }) {
         <button
           type="button"
           onClick={() => openName(speaker.id)}
-          className="min-w-0 truncate text-[13.5px] font-semibold italic text-ink-muted underline underline-offset-[3px]"
+          className="min-w-0 justify-self-start truncate text-left text-[13.5px] font-semibold italic text-ink-muted underline underline-offset-[3px]"
         >
           {speaker.label}
         </button>

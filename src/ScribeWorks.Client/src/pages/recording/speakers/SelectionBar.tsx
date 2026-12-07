@@ -117,7 +117,7 @@ export function SelectionBar() {
               aria-label={`Move ${count} to`}
               ref={menu}
               onKeyDown={menuKeys}
-              className="absolute bottom-full left-0 z-20 mb-1 grid min-w-56 gap-0.5 rounded-xl border border-edge bg-panel p-1 text-ink shadow-lg"
+              className="absolute bottom-full left-0 z-20 mb-1 grid w-max min-w-56 gap-0.5 rounded-xl border border-edge bg-panel p-1 text-ink shadow-lg"
             >
               <p className="px-2 pt-1 pb-0.5 text-xs font-bold tracking-widest text-ink-muted uppercase">
                 Move {count} to
@@ -132,9 +132,9 @@ export function SelectionBar() {
                   className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-left text-sm hover:bg-signal-soft focus:bg-signal-soft"
                 >
                   <SpeakerAvatar row={row} size="sm" />
-                  {row.label}
+                  <span className="whitespace-nowrap">{row.label}</span>
                   {row.name !== null && !row.isYou && (
-                    <span className="ml-auto text-meta font-normal text-ink-muted">
+                    <span className="ml-auto pl-2 font-mono text-meta font-normal whitespace-nowrap text-ink-muted">
                       was Speaker {row.number}
                     </span>
                   )}
