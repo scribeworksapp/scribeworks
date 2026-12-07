@@ -8,6 +8,8 @@ import { cleanupTestIds } from './testIds';
 
 export type ChangesViewProps = {
   recordingId: string;
+  // The whole recording's counts line, from the clean-up card.
+  changesLabel: string | null;
   onSeek: (startMs: number) => void;
 };
 
@@ -18,7 +20,7 @@ type State =
   | { kind: 'error'; message: string };
 
 // The clean text over the raw text: removed, added and vocabulary words, each with its own mark.
-export function ChangesView({ recordingId, onSeek }: ChangesViewProps) {
+export function ChangesView({ recordingId, changesLabel, onSeek }: ChangesViewProps) {
   const [state, setState] = useState<State>({ kind: 'loading' });
 
   const load = useCallback(async () => {
@@ -54,6 +56,10 @@ export function ChangesView({ recordingId, onSeek }: ChangesViewProps) {
       )}
       {state.kind === 'ready' && (
         <>
+          <p className="text-meta text-ink-muted">
+            {changesLabel !== null && `${changesLabel} · `}Punctuation and casing changes
+            aren&apos;t marked.
+          </p>
           <ChangesLegend items={state.data.legend} />
           <ol className="grid gap-3">
             {state.data.segments.map((segment) => (

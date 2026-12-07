@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { ChevronIcon, SearchIcon } from '../components/icons';
+import { ChevronIcon, PersonIcon, SearchIcon } from '../components/icons';
 import { ApiError } from '../api/client';
 import { recordingApi } from '../api/recording';
 import type { RecordingPage as RecordingView } from '../api/recordingsTypes';
@@ -326,6 +326,13 @@ function RecordingBody({
           <span className="font-mono">{recording.lengthLabel}</span>
           <span className="font-mono">{recording.words.toLocaleString('en-US')} words</span>
           <span>{recording.language}</span>
+          {recording.speakers.state === 'done' && recording.speakers.rows.length > 0 && (
+            <span className="inline-flex items-center gap-1.5">
+              <PersonIcon size={16} />
+              {recording.speakers.rows.length} speakers
+            </span>
+          )}
+          <CleanupPill cleanup={recording.cleanup} />
           {!viewer && recording.sharingLabel && <span>{recording.sharingLabel}</span>}
         </p>
         {confirmingDelete && (
@@ -400,11 +407,12 @@ function RecordingBody({
                           variant="header"
                           canRun={!viewer}
                         />
-                        <CleanupPill cleanup={recording.cleanup} />
                         <span className="text-meta text-ink-muted">
                           {linkNote && linkedSecond !== null && recording.audioUrl !== null
                             ? `Opened at ${formatClock(linkedSecond)} from a link. Press play to listen from here.`
-                            : 'Click a line to play from there'}
+                            : !viewer && recording.speakers.state === 'done'
+                              ? 'Click a line to play from there · click a name to rename'
+                              : 'Click a line to play from there'}
                         </span>
                       </div>
                       <div className="flex items-center gap-2">
@@ -469,7 +477,11 @@ function RecordingBody({
                         />
                       )}
                       {view === 'changes' && (
-                        <ChangesView recordingId={recording.id} onSeek={seek} />
+                        <ChangesView
+                          recordingId={recording.id}
+                          changesLabel={recording.cleanup.card?.changesLabel ?? null}
+                          onSeek={seek}
+                        />
                       )}
                       {view === 'raw' && (
                         <TranscriptView
@@ -513,6 +525,7 @@ function RecordingBody({
                   canDownloadAudio={recording.canDownloadAudio}
                   withSpeakerNames={recording.speakers.state === 'done'}
                   onDownload={onProbe}
+                  summary={ownSummary}
                 />
                 {viewer ? (
                   <>
