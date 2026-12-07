@@ -210,9 +210,6 @@ export function SharedRecordingScreen() {
         </Text>
       </View>
       <View style={styles.metaRow}>
-        <Text testID="shared-owner" style={[styles.meta, { color: colors.ink }]}>
-          {rec.ownerName}
-        </Text>
         <Text style={[styles.meta, { color: colors.inkMuted }]}>{rec.recordedLabel}</Text>
         <Text style={[styles.meta, { color: colors.inkMuted }]}>{rec.lengthLabel}</Text>
       </View>

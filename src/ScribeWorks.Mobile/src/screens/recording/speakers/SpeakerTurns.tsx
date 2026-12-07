@@ -39,7 +39,7 @@ export const SpeakerTurn: FC<SpeakerTurnProps> = ({
                 accessibilityLabel: `Name ${row.label}`,
                 onPress: () => onName(row.id),
               }
-            : { accessibilityLabel: row.label })}
+            : { accessible: true, accessibilityLabel: row.label })}
           style={styles.header}
         >
           <SpeakerAvatar row={row} size={26} />

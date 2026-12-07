@@ -18,8 +18,8 @@ export interface SpeakersTranscriptProps {
   onLineLongPress?(line: TranscriptLine): void;
 }
 
-// A read-only viewer leaves onName out, and names are plain text. The props type keeps it required for the owner's
-// screen, so a caller that forgets it is caught there.
+// A read-only viewer leaves onName out, and names are plain text. SpeakersTranscriptProps keeps onName required, so
+// the owner's screen and its test fakes are typed as before; this wider type is what the component accepts.
 export type ReadOnlySpeakersTranscriptProps = Omit<SpeakersTranscriptProps, 'onName'> & {
   onName?: SpeakersTranscriptProps['onName'];
 };
