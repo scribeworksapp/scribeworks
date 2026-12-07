@@ -84,7 +84,7 @@ export function TasksTable({
                       data-testid={`ai-task-${t.task}-fallback`}
                       onClick={() => onPick(t.task, 'fallback')}
                     >
-                      {t.fallback === null ? 'Set fallback' : 'Change fallback'}
+                      {t.usesDefault || t.fallback === null ? 'Set fallback' : 'Change fallback'}
                     </button>
                   </>
                 )}
