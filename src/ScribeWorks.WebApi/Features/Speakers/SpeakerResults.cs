@@ -12,8 +12,8 @@ public interface ISpeakerResults
 {
     // Writes the speakers and machine labels for a finished run. It doesn't touch the run's state.
     // segmentClusters, when given, is each line's cluster by line Index (null for no speaker) and is used instead of the
-    // overlap assignment.
-    Task ApplyAsync(Guid recordingId, IReadOnlyList<SpeakerTurn> turns, bool keepFixes, IReadOnlyList<int?>? segmentClusters = null);
+    // overlap assignment. Returns each used cluster's speaker Number (the one people see), so a caller can store turns by it.
+    Task<IReadOnlyDictionary<int, int>> ApplyAsync(Guid recordingId, IReadOnlyList<SpeakerTurn> turns, bool keepFixes, IReadOnlyList<int?>? segmentClusters = null);
 }
 
 // Turns a run's turns into Speaker rows and each line's MachineSpeakerId, in one save. Keeping fixes carries names, merges and
@@ -21,7 +21,7 @@ public interface ISpeakerResults
 [RegisterPerRequest(For = typeof(ISpeakerResults))]
 public class SpeakerResults(AppDbContext db, TimeProvider clock) : ISpeakerResults
 {
-    public async Task ApplyAsync(Guid recordingId, IReadOnlyList<SpeakerTurn> turns, bool keepFixes, IReadOnlyList<int?>? segmentClusters = null)
+    public async Task<IReadOnlyDictionary<int, int>> ApplyAsync(Guid recordingId, IReadOnlyList<SpeakerTurn> turns, bool keepFixes, IReadOnlyList<int?>? segmentClusters = null)
     {
         var segments = await db.RecordingSegments.Where(s => s.RecordingId == recordingId).OrderBy(s => s.StartMs).ThenBy(s => s.Index).ToListAsync();
         var speakers = await db.Speakers.Where(s => s.RecordingId == recordingId).ToListAsync();
@@ -73,6 +73,7 @@ public class SpeakerResults(AppDbContext db, TimeProvider clock) : ISpeakerResul
         }
 
         await db.SaveChangesAsync();
+        return byCluster.ToDictionary(p => p.Key, p => p.Value.Number);
     }
 
     // Called before the lines are relabelled: an old speaker's talk is where the previous run put it.

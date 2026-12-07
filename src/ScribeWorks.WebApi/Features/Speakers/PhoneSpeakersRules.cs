@@ -1,4 +1,5 @@
 using ScribeWorks.WebApi.Features.Recordings.Contracts;
+using ScribeWorks.WebApi.Features.Speakers.Data;
 using ScribeWorks.WebApi.Infrastructure;
 
 namespace ScribeWorks.WebApi.Features.Speakers;
@@ -12,7 +13,7 @@ public static class PhoneSpeakersRules
 
     // 400 invalid_request for: a missing block or engine; a count outside 1..50 or an expected outside 1..50; a speaker outside
     // 1..Count in the turns or the segments; turns out of order, overlapping or empty; a Count the turns don't use; a name for an
-    // unknown or repeated number; and a segmentSpeakers length other than lineCount.
+    // unknown or repeated number, or one longer than Speaker.NAME_MAX once trimmed; and a segmentSpeakers length other than lineCount.
     public static void Validate(PhoneSpeakersInput? block, IReadOnlyList<int?>? segmentSpeakers, int lineCount)
     {
         if (block is null || string.IsNullOrWhiteSpace(block.Engine) || block.Names is null || block.Turns is null || segmentSpeakers is null)
@@ -59,7 +60,7 @@ public static class PhoneSpeakersRules
         var named = new HashSet<int>();
         foreach (var name in block.Names)
         {
-            if (name is null || name.Number < 1 || name.Number > block.Count || string.IsNullOrWhiteSpace(name.Name) || !named.Add(name.Number))
+            if (name is null || name.Number < 1 || name.Number > block.Count || string.IsNullOrWhiteSpace(name.Name) || name.Name.Trim().Length > Speaker.NAME_MAX || !named.Add(name.Number))
             {
                 throw Invalid();
             }

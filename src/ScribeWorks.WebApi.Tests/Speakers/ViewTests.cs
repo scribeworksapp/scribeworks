@@ -77,7 +77,7 @@ public class ViewTests : SpeakerJobsFixture
     [Test]
     public async Task Get_WhenNothingWroteSpeakers_ShouldHaveNoSource()
     {
-        var id = await RecordingAsync("view-no-source", [5, 12]);
+        var id = await RecordingAsync("view-no-source", [5, 12], withAudio: false);
 
         var body = await SpeakersOfAsync(id);
 

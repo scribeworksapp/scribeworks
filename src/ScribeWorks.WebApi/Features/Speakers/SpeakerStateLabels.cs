@@ -10,7 +10,8 @@ public static class SpeakerStateLabels
     // A rough guide: one minute of work for every 16 minutes of audio.
     private const int AUDIO_MINUTES_PER_WORK_MINUTE = 16;
 
-    public static string StateOf(Recording r) => r.AudioBlobKey == null
+    // The phone's speakers stand without audio: it found them there and the audio may never come (D15).
+    public static string StateOf(Recording r) => r.AudioBlobKey == null && r.SpeakersSource != SpeakersSource.Phone
         ? "needs_audio"
         : r.SpeakersState switch
         {
