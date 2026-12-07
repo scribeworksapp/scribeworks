@@ -41,6 +41,8 @@ export function LocalForm(props: FormProps) {
       setFound({ summary: view.summary, hint: view.hint });
     } catch (e) {
       setFound(null);
+      setRows([]);
+      setTicked([]);
       const code = messageOf(e);
       setFindError({
         title: errorText(code, address.trim()),
