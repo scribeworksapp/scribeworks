@@ -60,6 +60,8 @@ public sealed class BuiltInSeedRaceState
 {
     private int _firstHostBlockedOnInsert;
 
+    private int _firstHostHoldGateConsumed;
+
     private readonly TaskCompletionSource _firstHostHeldAtSeedInsert = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
     private readonly SemaphoreSlim _releaseFirstHost = new(0, 1);
@@ -84,8 +86,14 @@ public sealed class BuiltInSeedRaceState
             return;
         }
 
+        if (Volatile.Read(ref _firstHostHoldGateConsumed) != 0)
+        {
+            return;
+        }
+
         if (Interlocked.CompareExchange(ref _firstHostBlockedOnInsert, 1, 0) == 0)
         {
+            Interlocked.Exchange(ref _firstHostHoldGateConsumed, 1);
             _firstHostHeldAtSeedInsert.TrySetResult();
             try
             {

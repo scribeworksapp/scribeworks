@@ -89,10 +89,10 @@ public static class TestAppFactory
             {
                 return base.CreateHost(builder);
             }
-            catch
+            catch (Exception ex)
             {
-                _postgresPoolConnectionString = "Host=127.0.0.1;Port=1;Username=postgres;Password=postgres;Database=postgres";
-                TestPostgresConnectionMonitoring.ClearConnectionPool(_postgresPoolConnectionString);
+                ClearPostgresPoolForHost(suppressErrors: true);
+                ExceptionDispatchInfo.Capture(ex).Throw();
                 throw;
             }
         }
@@ -130,7 +130,6 @@ public static class TestAppFactory
                     config.AddInMemoryCollection(extraConfig);
                 }
 
-                config.AddEnvironmentVariables();
             });
             builder.ConfigureServices(services => services.AddSingleton<TimeProvider>(clock));
             builder.ConfigureServices(services => services.AddTestScheme());
@@ -170,14 +169,21 @@ public static class TestAppFactory
             }
         }
 
-        private void ClearPostgresPoolForHost()
+        private void ClearPostgresPoolForHost(bool suppressErrors = false)
         {
             if (string.IsNullOrWhiteSpace(_postgresPoolConnectionString))
             {
                 return;
             }
 
-            TestPostgresConnectionMonitoring.ClearConnectionPool(_postgresPoolConnectionString);
+            try
+            {
+                TestPostgresConnectionMonitoring.ClearConnectionPool(_postgresPoolConnectionString);
+            }
+            catch when (suppressErrors)
+            {
+                // Pool cleanup must not replace the original startup failure.
+            }
         }
     }
 }

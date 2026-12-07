@@ -20,11 +20,20 @@ public sealed class TestPostgresHostBSerializationObserver : IAsyncDisposable
         BuiltInSeedRaceState raceState,
         Task hostATask,
         Task hostBTask,
+        bool treatRowLockWaiterAsSerializationFailure = false,
+        TimeSpan? timeout = null,
         CancellationToken cancellationToken = default)
     {
+        var started = Environment.TickCount64;
+        var limit = timeout ?? TestPostgresHostWait.DefaultJoinTimeout;
         while (true)
         {
             cancellationToken.ThrowIfCancellationRequested();
+            if (Environment.TickCount64 - started > limit.TotalMilliseconds)
+            {
+                throw new InvalidOperationException(
+                    $"Timed out after {limit} waiting for host B to wait on the migration advisory lock for database {databaseName}.");
+            }
 
             TestPostgresHostWait.ThrowIfHostStartupCompleted(hostATask, "Host A");
             if (hostBTask.IsFaulted || hostBTask.IsCanceled)
@@ -38,6 +47,12 @@ public sealed class TestPostgresHostBSerializationObserver : IAsyncDisposable
             }
 
             if (raceState.OverlapDetected)
+            {
+                throw new InvalidOperationException(SeedingNotSerializedMessage);
+            }
+
+            if (treatRowLockWaiterAsSerializationFailure
+                && TestPostgresRowLockMonitoring.HasRowOrTransactionLockWaiter(databaseName))
             {
                 throw new InvalidOperationException(SeedingNotSerializedMessage);
             }

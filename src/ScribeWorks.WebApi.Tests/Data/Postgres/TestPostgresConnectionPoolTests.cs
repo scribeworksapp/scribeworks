@@ -169,9 +169,10 @@ public sealed class TestPostgresConnectionPoolTests
             failure.GetBaseException().Message.ShouldContain(StartupFailureAfterBootHostedService.FailureMessage);
             backendPids = StartupFailureAfterBootHostedService.BackendPidsWhenStartupFailed;
             backendPids.Count.ShouldBeGreaterThan(0);
-            TestPostgresConnectionMonitoring.ListBackendPidsForDatabase(databaseName).Count.ShouldBe(
-                0,
-                "a failed CreateHost must clear pooled PostgreSQL sessions before dispose when the pool connection string was captured pre-start");
+            await TestPostgresConnectionMonitoring.AssertDatabaseBackendsClosedAsync(
+                databaseName,
+                backendPids,
+                BackendExitTimeout);
         }
         finally
         {
@@ -211,12 +212,19 @@ public sealed class TestPostgresConnectionPoolTests
         }
     }
 
-    [Test]
-    public async Task TestAppFactory_WhenStartupFailsForTrustedProxyMisconfiguration_ShouldPreserveOriginalErrorAndDispose()
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task TestAppFactory_WhenStartupFailsForTrustedProxyMisconfiguration_ShouldPreserveOriginalError(bool useBadDatabasePassword)
     {
         var clock = new FakeTimeProvider(new DateTimeOffset(2026, 6, 15, 12, 0, 0, TimeSpan.Zero));
         var dbPath = TestAppFactory.NewDatabasePath();
         var connection = TestPostgresDatabases.CreateEmpty();
+        if (useBadDatabasePassword)
+        {
+            var builder = new NpgsqlConnectionStringBuilder(connection) { Password = "not-the-real-password" };
+            connection = builder.ConnectionString;
+        }
+
         var factory = TestAppFactory.Create(
             dbPath,
             "admin@example.test",
@@ -242,5 +250,33 @@ public sealed class TestPostgresConnectionPoolTests
         }
 
         File.Exists(dbPath).ShouldBeFalse("trusted-proxy startup failure should happen before the SQLite file is created");
+    }
+
+    [Test]
+    public async Task TestAppFactory_WhenExtraConfigConnectionIsSet_ShouldWinOverEnvironmentVariable()
+    {
+        var envConnection = TestPostgresDatabases.CreateEmpty();
+        var extraConnection = TestPostgresDatabases.CreateEmpty();
+        var extraDatabaseName = new NpgsqlConnectionStringBuilder(extraConnection).Database!;
+        var envDatabaseName = new NpgsqlConnectionStringBuilder(envConnection).Database!;
+        var clock = new FakeTimeProvider(new DateTimeOffset(2026, 6, 16, 12, 0, 0, TimeSpan.Zero));
+        var previousConnection = Environment.GetEnvironmentVariable(DatabaseProviders.ConnectionSetting);
+        Environment.SetEnvironmentVariable(DatabaseProviders.ConnectionSetting, envConnection);
+        try
+        {
+            await using var host = TestAppFactory.Create(
+                TestAppFactory.NewDatabasePath(),
+                "admin@example.test",
+                clock,
+                extraConfig: new Dictionary<string, string?> { [DatabaseProviders.ConnectionSetting] = extraConnection },
+                configureServices: PoolTestServices());
+            _ = host.CreateClient();
+            TestPostgresConnectionMonitoring.ListBackendPidsForDatabase(extraDatabaseName).Count.ShouldBeGreaterThan(0);
+            TestPostgresConnectionMonitoring.ListBackendPidsForDatabase(envDatabaseName).Count.ShouldBe(0);
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable(DatabaseProviders.ConnectionSetting, previousConnection);
+        }
     }
 }

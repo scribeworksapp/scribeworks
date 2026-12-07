@@ -4,10 +4,22 @@ namespace ScribeWorks.WebApi.Tests.Support;
 
 public static class TestPostgresRowLockMonitoring
 {
-    public static async Task WaitForRowOrTransactionLockWaiterAsync(string databaseName)
+    public static async Task WaitForRowOrTransactionLockWaiterAsync(
+        string databaseName,
+        TimeSpan? timeout = null,
+        CancellationToken cancellationToken = default)
     {
+        var started = Environment.TickCount64;
+        var limit = timeout ?? TestPostgresHostWait.DefaultJoinTimeout;
         while (true)
         {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (Environment.TickCount64 - started > limit.TotalMilliseconds)
+            {
+                throw new InvalidOperationException(
+                    $"Timed out after {limit} waiting for a row or transaction lock waiter on database {databaseName}.");
+            }
+
             if (HasRowOrTransactionLockWaiter(databaseName))
             {
                 return;

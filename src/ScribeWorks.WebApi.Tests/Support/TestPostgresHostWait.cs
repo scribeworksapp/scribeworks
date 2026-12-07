@@ -2,15 +2,26 @@ namespace ScribeWorks.WebApi.Tests.Support;
 
 internal static class TestPostgresHostWait
 {
+    public static readonly TimeSpan DefaultJoinTimeout = TimeSpan.FromMinutes(3);
+
     public static async Task AwaitSignalOrHostFaultAsync(
         Task signal,
         Task hostStartup,
         string hostLabel,
+        TimeSpan? timeout = null,
         CancellationToken cancellationToken = default)
     {
+        var started = Environment.TickCount64;
+        var limit = timeout ?? DefaultJoinTimeout;
         while (true)
         {
             cancellationToken.ThrowIfCancellationRequested();
+            if (Environment.TickCount64 - started > limit.TotalMilliseconds)
+            {
+                throw new InvalidOperationException(
+                    $"Timed out after {limit} waiting for {hostLabel} to reach the expected synchronization point.");
+            }
+
             if (hostStartup.IsCompleted)
             {
                 ThrowIfHostStartupCompleted(hostStartup, hostLabel);
@@ -24,6 +35,24 @@ internal static class TestPostgresHostWait
 
             await Task.Yield();
         }
+    }
+
+    public static async Task AwaitTaskAsync(Task task, string label, TimeSpan? timeout = null, CancellationToken cancellationToken = default)
+    {
+        var started = Environment.TickCount64;
+        var limit = timeout ?? DefaultJoinTimeout;
+        while (!task.IsCompleted)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (Environment.TickCount64 - started > limit.TotalMilliseconds)
+            {
+                throw new InvalidOperationException($"Timed out after {limit} waiting for {label} to finish.");
+            }
+
+            await Task.Yield();
+        }
+
+        await task.ConfigureAwait(false);
     }
 
     public static void ThrowIfHostStartupCompleted(Task hostStartup, string hostLabel)

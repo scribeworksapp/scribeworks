@@ -34,6 +34,11 @@ public static class TestPostgresDatabases
             return new Dictionary<string, string?>();
         }
 
+        if (Environment.GetEnvironmentVariable(DatabaseProviders.ConnectionSetting) is { Length: > 0 })
+        {
+            return new Dictionary<string, string?>();
+        }
+
         var fullPath = Path.GetFullPath(dbPath);
         var connectionString = ConnectionsByPath
             .GetOrAdd(fullPath, path => new Lazy<string>(() => CreateSharedForPath(path), LazyThreadSafetyMode.ExecutionAndPublication))
