@@ -125,13 +125,16 @@ runs:
           tail -150 xcodebuild.log
           exit 1
         fi
-        sed -n '/Build Timing Summary/,$p' xcodebuild.log | head -40
+        # Written to a file first: under pipefail, head closing the pipe early would fail the step.
+        sed -n '/Build Timing Summary/,$p' xcodebuild.log > timing-summary.txt
+        head -40 timing-summary.txt
         echo "Compiler calls through React Native's ccache wrapper: $(grep -c 'ccache-clang' xcodebuild.log || true)"
         ccache --show-stats
         echo "---- DEBUG first CompileC ----"
-        grep -m1 -A6 '^CompileC ' xcodebuild.log | cut -c1-600 || true
+        grep -m1 -A6 '^CompileC ' xcodebuild.log > first-compile.txt || true
+        cut -c1-600 first-compile.txt
         echo "---- DEBUG ccache log ----"
-        if [ -f "$RUNNER_TEMP/ccache.log" ]; then wc -l "$RUNNER_TEMP/ccache.log"; grep -m20 -E "Result:|Failed|unsupported|Command line" "$RUNNER_TEMP/ccache.log" | cut -c1-400; else echo "no ccache log: ccache never ran"; fi
+        if [ -f "$RUNNER_TEMP/ccache.log" ]; then wc -l "$RUNNER_TEMP/ccache.log"; grep -m20 -E "Result:|Failed|unsupported|Command line" "$RUNNER_TEMP/ccache.log" > ccache-debug.txt || true; cut -c1-400 ccache-debug.txt; else echo "no ccache log: ccache never ran"; fi
 
     - name: Save ccache
       if: inputs.save-caches == 'true'
