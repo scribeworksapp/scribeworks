@@ -56,6 +56,8 @@ public class RoutingJourneyTests : AiApiFixture
         await using var scope = Factory.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         await db.LlmTaskSettings.ExecuteDeleteAsync();
+        // Each journey reads usage from an empty log, whatever ran before it in this fixture.
+        await db.LlmCalls.ExecuteDeleteAsync();
         await db.LlmProviders.Where(p => p.Id != Guid.Empty).ExecuteUpdateAsync(s => s.SetProperty(p => p.DeletedAt, Clock.GetUtcNow()));
     }
 
