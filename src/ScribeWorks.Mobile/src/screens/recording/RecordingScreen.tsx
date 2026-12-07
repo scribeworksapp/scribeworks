@@ -25,9 +25,10 @@ import { LockScreenTag } from '../shared/LockScreenTag';
 import { clockLabel } from '../../core/format/clockLabel';
 import { durationLabel } from '../home/recordingRows';
 import { screenTestIds } from '../screenTestIds';
+import { RecordingMenuSheet } from './RecordingMenuSheet';
+import { RecordingTabs } from './RecordingTabs';
 import { hasSummaryToRead, SummaryTab } from './summary/SummaryTab';
 import { useSummary } from './summary/useSummary';
-import { SendToWebhooksRow } from './SendToWebhooksRow';
 import {
   activeSegmentIndex,
   remainingLabel,
@@ -75,6 +76,7 @@ export function RecordingScreen({ now = () => new Date() }: { now?: () => Date }
   const seekTo = useRef<(fraction: number) => void>(() => undefined);
   const [segments, setSegments] = useState<Segment[]>([]);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
   const [renaming, setRenaming] = useState<string | null>(null);
   const [renameError, setRenameError] = useState<string | null>(null);
   const [webhookSummary, setWebhookSummary] = useState<WebhooksSummary | null>(null);
@@ -242,7 +244,12 @@ export function RecordingScreen({ now = () => new Date() }: { now?: () => Date }
   };
 
   const remove = async () => {
-    await repo.softDelete(rec.id);
+    try {
+      await repo.softDelete(rec.id);
+    } catch (error) {
+      setDeleteError(error instanceof Error ? error.message : String(error));
+      return;
+    }
     if (rec.audioUri) {
       const file = new File(rec.audioUri);
       if (file.exists) file.delete();
@@ -252,6 +259,7 @@ export function RecordingScreen({ now = () => new Date() }: { now?: () => Date }
 
   const confirmDelete = () => {
     closeMenu();
+    setDeleteError(null);
     Alert.alert(
       'Delete this recording?',
       'It is removed from this phone. Any copy on your server stays until you delete it on the web.',
@@ -313,20 +321,6 @@ export function RecordingScreen({ now = () => new Date() }: { now?: () => Date }
     }
   };
 
-  const menu: { label: string; onPress: () => void; hidden?: boolean }[] = [
-    { label: 'Copy summary', onPress: () => void copySummary(), hidden: summaryText === null },
-    { label: 'Share summary', onPress: shareSummary, hidden: summaryText === null },
-    {
-      label: 'Rename',
-      onPress: () => {
-        closeMenu();
-        setRenaming(rec.title);
-      },
-    },
-    { label: 'Share transcript', onPress: share, hidden: segments.length === 0 },
-    { label: 'Transcribe again', onPress: () => void transcribeAgain(), hidden: !hasAudio },
-  ];
-
   return (
     <View
       style={[styles.root, { backgroundColor: colors.ground }]}
@@ -373,6 +367,11 @@ export function RecordingScreen({ now = () => new Date() }: { now?: () => Date }
           <Icon name="more" color={colors.ink} size={28} />
         </Pressable>
       </View>
+      {deleteError && (
+        <Text testID="delete-error" style={{ color: colors.danger, fontFamily: fonts.regular }}>
+          {`Couldn't delete this recording. ${deleteError}`}
+        </Text>
+      )}
       {renameError && (
         <Text style={{ color: colors.danger, fontFamily: fonts.regular }}>{renameError}</Text>
       )}
@@ -410,34 +409,26 @@ export function RecordingScreen({ now = () => new Date() }: { now?: () => Date }
         </Text>
       )}
 
-      {menuOpen && (
-        <View
-          style={[styles.menu, { backgroundColor: colors.panel, borderColor: colors.edge }]}
-          testID="recording-menu"
-        >
-          {menu
-            .filter((item) => !item.hidden)
-            .map((item) => (
-              <Pressable
-                key={item.label}
-                accessibilityRole="button"
-                onPress={item.onPress}
-                style={styles.menuItem}
-              >
-                <Text style={{ color: colors.ink, fontFamily: fonts.semibold }}>{item.label}</Text>
-              </Pressable>
-            ))}
-          <SendToWebhooksRow
-            value={rec.sendToWebhooks}
-            summary={webhookSummary}
-            error={webhookError}
-            onChange={(send) => void changeSendToWebhooks(send)}
-          />
-          <Pressable accessibilityRole="button" onPress={confirmDelete} style={styles.menuItem}>
-            <Text style={{ color: colors.danger, fontFamily: fonts.semibold }}>Delete</Text>
-          </Pressable>
-        </View>
-      )}
+      <RecordingMenuSheet
+        open={menuOpen}
+        onClose={closeMenu}
+        hasSummary={summaryText !== null}
+        hasTranscript={segments.length > 0}
+        hasAudio={hasAudio}
+        sendToWebhooks={rec.sendToWebhooks}
+        webhookSummary={webhookSummary}
+        webhookError={webhookError}
+        onCopySummary={() => void copySummary()}
+        onShareSummary={shareSummary}
+        onShareTranscript={share}
+        onRename={() => {
+          closeMenu();
+          setRenaming(rec.title);
+        }}
+        onTranscribeAgain={() => void transcribeAgain()}
+        onSendToWebhooksChange={(send) => void changeSendToWebhooks(send)}
+        onDelete={confirmDelete}
+      />
 
       {rec.stage === 'failed' && (
         <View style={styles.stateRow}>
@@ -501,27 +492,7 @@ export function RecordingScreen({ now = () => new Date() }: { now?: () => Date }
         </Text>
       )}
 
-      <View style={styles.tabs} accessibilityRole="tablist">
-        {(['summary', 'transcript'] as const).map((name) => (
-          <Pressable
-            key={name}
-            accessibilityRole="tab"
-            accessibilityState={{ selected: tab === name }}
-            onPress={() => setPickedTab(name)}
-            style={[styles.tab, { borderBottomColor: tab === name ? colors.ink : 'transparent' }]}
-          >
-            <Text
-              style={{
-                color: tab === name ? colors.ink : colors.inkMuted,
-                fontFamily: fonts.semibold,
-                fontSize: 17,
-              }}
-            >
-              {name === 'summary' ? 'Summary' : 'Transcript'}
-            </Text>
-          </Pressable>
-        ))}
-      </View>
+      <RecordingTabs tab={tab} onPick={setPickedTab} />
       {copied && (
         <Text style={{ color: colors.inkMuted, fontFamily: fonts.regular }}>Summary copied</Text>
       )}
@@ -724,10 +695,6 @@ const styles = StyleSheet.create({
   metaSource: { flexShrink: 1 },
   addedNote: { fontFamily: fonts.regular, fontSize: 15, borderRadius: 12, padding: 12 },
   pillSlot: { flexShrink: 0, marginLeft: 'auto' },
-  tabs: { flexDirection: 'row', gap: 24 },
-  tab: { paddingVertical: 8, borderBottomWidth: 3 },
-  menu: { borderWidth: 1, borderRadius: 12, overflow: 'hidden' },
-  menuItem: { padding: 14 },
   stateRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   player: {
     flexDirection: 'row',

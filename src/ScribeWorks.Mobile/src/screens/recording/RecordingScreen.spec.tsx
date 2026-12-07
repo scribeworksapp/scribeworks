@@ -229,7 +229,7 @@ describe('recording', () => {
   it('recording: delete asks then hides', async () => {
     const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
     const { repo } = await setup();
-    await openMenu('Delete');
+    await openMenu('Delete recording');
     expect(alert).toHaveBeenCalledTimes(1);
     expect((await repo.get('rec-1'))?.deletedAt).toBeUndefined();
 
@@ -239,6 +239,36 @@ describe('recording', () => {
     await waitFor(() => expect(mockBack).toHaveBeenCalled());
     expect((await repo.get('rec-1'))?.deletedAt).toBeDefined();
     expect(await repo.list()).toEqual([]);
+  });
+
+  it('recording: a failed delete shows the error and keeps the recording', async () => {
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+    const { repo } = await setup();
+    jest.spyOn(repo, 'softDelete').mockRejectedValue(new Error('disk full'));
+    mockBack.mockClear();
+    await openMenu('Delete recording');
+    const buttons = alert.mock.calls[0]?.[2];
+    buttons?.find((b) => b.text === 'Delete')?.onPress?.();
+    expect(await screen.findByTestId('delete-error')).toHaveTextContent(/disk full/);
+    expect(mockBack).not.toHaveBeenCalled();
+    expect((await repo.get('rec-1'))?.deletedAt).toBeUndefined();
+  });
+
+  it('recording: the tabs are a segmented control with the chosen one selected', async () => {
+    await setup();
+    const tabs = screen.getByTestId('recording-tabs');
+    expect(tabs).toBeOnTheScreen();
+    const summaryTab = screen.getByRole('tab', { name: 'Summary' });
+    const transcriptTab = screen.getByRole('tab', { name: 'Transcript' });
+    expect(transcriptTab.props.accessibilityState.selected).toBe(true);
+    expect(summaryTab.props.accessibilityState.selected).toBe(false);
+    await fireEvent.press(summaryTab);
+    expect(screen.getByRole('tab', { name: 'Summary' }).props.accessibilityState.selected).toBe(
+      true,
+    );
+    expect(screen.getByRole('tab', { name: 'Transcript' }).props.accessibilityState.selected).toBe(
+      false,
+    );
   });
 
   it('recording: retry failed upload requeues', async () => {

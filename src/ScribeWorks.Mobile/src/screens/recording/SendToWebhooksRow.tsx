@@ -54,8 +54,8 @@ export function SendToWebhooksRow({
 }
 
 const styles = StyleSheet.create({
-  root: { paddingHorizontal: 14, paddingVertical: 12, gap: 6 },
-  line: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  root: { paddingHorizontal: 20, paddingVertical: 12, gap: 6 },
+  line: { flexDirection: 'row', alignItems: 'center', gap: 16 },
   grow: { flex: 1, gap: 2 },
   hint: { fontFamily: fonts.regular, fontSize: 14, lineHeight: 18 },
 });
