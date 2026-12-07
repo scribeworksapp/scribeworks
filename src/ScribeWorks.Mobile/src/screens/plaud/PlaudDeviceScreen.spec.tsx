@@ -19,7 +19,7 @@ jest.mock('expo-router', () => ({
 const notePro: DiscoveredDevice = {
   sourceKind: 'plaud',
   id: 'F9:2D:E8:64:05:BD',
-  name: 'Plaud Note Pro',
+  name: 'Voice recorder',
   protocolVersion: 20,
 };
 
@@ -47,11 +47,19 @@ async function setup() {
       <PlaudDeviceScreen />
     </ServicesProvider>,
   );
-  await screen.findByText('Plaud Note Pro');
+  await screen.findByText('Voice recorder');
   return { deviceSources, source };
 }
 
 describe('device', () => {
+  it('never shows the word Plaud', async () => {
+    await setup();
+    await fireEvent.press(screen.getByLabelText('More'));
+
+    expect(screen.queryByText(/plaud/i)).toBeNull();
+    expect(screen.queryByLabelText(/plaud/i)).toBeNull();
+  });
+
   it('delete after copy defaults off', async () => {
     const { source } = await setup();
 

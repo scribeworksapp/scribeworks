@@ -30,7 +30,7 @@ function scanner() {
   };
   const advert = (id: string, data: Uint8Array | null, rssi = -60): ScannedDevice => ({
     id,
-    name: 'Plaud Note Pro',
+    name: 'Voice recorder',
     localName: null,
     rssi,
     manufacturerData: data && toBase64(data),
@@ -63,7 +63,7 @@ describe('discovery', () => {
       { id: SERIAL, protocolVersion: 20, kind: 'plaud' },
       { id: SERIAL, protocolVersion: 20, kind: 'plaud' },
     ]);
-    expect(found[0].name).toBe('Plaud Note Pro');
+    expect(found[0].name).toBe('Voice recorder');
     expect(found[0].rssi).toBe(-60);
     expect(addresses.get(SERIAL)).toBe('A1B2');
     expect(calls.stopped).toBe(1);

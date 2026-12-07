@@ -8,7 +8,7 @@ const row = (id: string, title: string, sourceKind: 'plaud' | 'mic'): LocalRecor
 const rows = [
   row('1', 'Design review: onsite', 'plaud'),
   row('2', 'Voice note: contractor', 'mic'),
-  row('3', 'Plaud · 5 Dec 07:15', 'plaud'),
+  row('3', 'Recorder · 5 Dec 07:15', 'plaud'),
 ];
 
 const ids = (r: LocalRecording[]) => r.map((x) => x.id);
