@@ -26,12 +26,14 @@ jobs:
       mobile: ${{ github.event_name != 'pull_request' || steps.filter.outputs.mobile == 'true' }}
       android: ${{ github.event_name != 'pull_request' || steps.filter.outputs.android == 'true' }}
       ios: ${{ github.event_name != 'pull_request' || steps.filter.outputs.ios == 'true' }}
-      image: ${{ github.event_name != 'pull_request' || steps.filter.outputs.image == 'true' }}
+      # Unlike the other filters this one also runs on a push to main: the image job costs minutes on two architectures.
+      image: ${{ steps.filter.outputs.image == 'true' }}
       store: ${{ github.event_name != 'pull_request' || steps.filter.outputs.store == 'true' }}
     steps:
-      # On a pull request the filter reads the changed files from the API, so no checkout is needed.
+      # On a pull request the filter reads the changed files from the API; on a push it diffs the commits, so it needs a checkout.
+      - uses: actions/checkout@v4
+        if: github.event_name != 'pull_request'
       - id: filter
-        if: github.event_name == 'pull_request'
         uses: dorny/paths-filter@v3
         with:
           filters: |
@@ -285,7 +287,7 @@ jobs:
 
   # The server image on both architectures, built natively (no QEMU): it starts, /health answers, ffmpeg runs and the models
   # are there. Also reports the image size and what apt's ffmpeg adds, builds the minimal ffmpeg and compares its output with
-  # apt's, and measures the speaker finder's peak memory on recordings of three lengths. Image filter; not a required check.
+  # apt's, and measures the speaker finder's peak memory on a 10-minute recording. Image filter; not a required check.
   image:
     needs: changes
     if: needs.changes.outputs.image == 'true'
@@ -322,32 +324,25 @@ jobs:
             docker history --no-trunc --format '{{.Size}}\t{{.CreatedBy}}' scribe-works | cut -c1-110
             echo '```'
           } | tee -a "$GITHUB_STEP_SUMMARY"
-      # The minimal ffmpeg in the image decodes the four upload types the way Debian's full ffmpeg does. The clips are made with
-      # the full ffmpeg (from a throwaway image) and each is decoded by both to the 16 kHz mono the speaker finder reads.
+      # The minimal ffmpeg in the image decodes what each accepted upload type can carry the way Debian's full ffmpeg does (the
+      # API checks the declared type, not the codec). Fixtures are made with the full ffmpeg (from a throwaway image); see
+      # src/tools/compare-ffmpeg-decodes.sh for what is compared. A mismatch fails the job.
       - name: minimal ffmpeg matches apt ffmpeg
         run: |
           printf 'FROM mcr.microsoft.com/dotnet/aspnet:10.0\nRUN apt-get update && apt-get install -y --no-install-recommends ffmpeg && rm -rf /var/lib/apt/lists/*\n' | docker build -t ffmpeg-apt -
-          mkdir -p /tmp/ff && cp src/ScribeWorks.WebApi.Tests/Speakers/Engine/Audio/two-voices.mp3 /tmp/ff/a.mp3 && chmod -R 777 /tmp/ff
-          for spec in "ogg libvorbis ogg" "m4a aac mp4" "wav pcm_s16le wav" "opus libopus ogg"; do
-            set -- $spec
-            docker run --rm --user root -v /tmp/ff:/w --entrypoint ffmpeg ffmpeg-apt -v error -y -i /w/a.mp3 -t 20 -c:a $2 -f $3 /w/a.$1
-          done
           {
-            echo "### ffmpeg: apt vs minimal (${{ matrix.arch }}); bytes decoded and checksum"
+            echo "### ffmpeg: apt vs minimal (${{ matrix.arch }})"
             docker run --rm --entrypoint sh scribe-works -c 'ls -l /usr/local/bin/ffmpeg; ffmpeg -version | head -1'
-            for f in a.mp3 a.m4a a.wav a.ogg a.opus; do
-              apt_out="$(docker run --rm -v /tmp/ff:/w:ro --entrypoint ffmpeg ffmpeg-apt -v error -nostdin -i /w/$f -vn -ac 1 -ar 16000 -t 61 -f s16le - | tee /tmp/ff/apt.pcm | sha256sum | cut -c1-12)"
-              min_out="$(docker run --rm -v /tmp/ff:/w:ro --entrypoint ffmpeg scribe-works -v error -nostdin -i /w/$f -vn -ac 1 -ar 16000 -t 61 -f s16le - | tee /tmp/ff/min.pcm | sha256sum | cut -c1-12)"
-              echo "$f apt $(stat -c %s /tmp/ff/apt.pcm) $apt_out | minimal $(stat -c %s /tmp/ff/min.pcm) $min_out"
-              [ -s /tmp/ff/min.pcm ] && [ "$(stat -c %s /tmp/ff/min.pcm)" = "$(stat -c %s /tmp/ff/apt.pcm)" ]
-            done
+            src/tools/compare-ffmpeg-decodes.sh scribe-works ffmpeg-apt
           } | tee -a "$GITHUB_STEP_SUMMARY"
-      - name: speaker finder memory
+      # A 10-minute smoke only (the script, the upload and the speakers run work). The 10/30/60 measurement is the manual
+      # "Image memory" workflow (image-memory.yml), about 45 minutes on arm64.
+      - name: speaker finder memory (10 minutes)
         run: |
           docker rm -f smoke >/dev/null
           {
             echo "### Speaker finder peak memory (${{ matrix.arch }})"
-            src/tools/measure-speakers-memory.sh scribe-works 10 30 60
+            src/tools/measure-speakers-memory.sh scribe-works 10
           } | tee -a "$GITHUB_STEP_SUMMARY"
 
   # The app's checks (mobile filter): format, lint, types, Vitest and Jest, then the Android bundle export.
