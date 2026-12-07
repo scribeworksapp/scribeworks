@@ -19,11 +19,17 @@ export function TemplatePicker({
   open,
   onOpen,
   onPick,
+  selected,
+  inConfirm = false,
 }: {
   card: SummaryCard;
   open: boolean;
   onOpen: (open: boolean) => void;
   onPick: (templateId: string, templateName: string) => void;
+  // The template to tick and show instead of the card's own (the Regenerate confirm's pending pick).
+  // Inside the Regenerate confirm nothing is made until Regenerate is pressed.
+  inConfirm?: boolean;
+  selected?: { id: string | null; name: string | null };
 }) {
   const [page, setPage] = useState<TemplatesPage | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
@@ -44,11 +50,13 @@ export function TemplatePicker({
   }, [open, page]);
 
   const current = card.template;
+  const selectedId = selected ? selected.id : (current?.id ?? null);
+  const selectedName = selected?.name ?? null;
   const builtIn = page?.server.filter((row) => row.kind === 'builtIn') ?? [];
   const server = page?.server.filter((row) => row.kind !== 'builtIn') ?? [];
 
   function row(template: TemplateRow) {
-    const checked = current?.id === template.id;
+    const checked = selectedId === template.id;
     const detected = after(card.details?.detected, template.name);
     const runnerUp = after(card.details?.runnerUp, template.name);
     return (
@@ -97,7 +105,7 @@ export function TemplatePicker({
         className="btn-ghost"
         onClick={() => onOpen(!open)}
       >
-        {current?.label ?? 'Choose a template'} ▾
+        {selectedName ?? current?.label ?? 'Choose a template'} ▾
       </button>
       {open && (
         <div
@@ -114,9 +122,11 @@ export function TemplatePicker({
           {group('Built-in', builtIn)}
           {group('Server', server)}
           {group('Yours', page?.yours ?? [])}
-          <p className="px-3 pt-2 text-meta text-ink-muted">
-            Picking another template makes a new version. This one stays in History.
-          </p>
+          {!inConfirm && (
+            <p className="px-3 pt-2 text-meta text-ink-muted">
+              Picking another template makes a new version. This one stays in History.
+            </p>
+          )}
           <Link
             to="/settings/summary-templates"
             className="px-3 py-2 text-meta text-signal-text underline"

@@ -66,6 +66,7 @@ export function SummaryHeader({
         <RegenerateConfirm
           card={card}
           pending={regenerate.pending}
+          onChoose={regenerate.choose}
           onConfirm={() => void regenerate.confirm()}
           onCancel={regenerate.cancel}
         />
