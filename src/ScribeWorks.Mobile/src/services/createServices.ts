@@ -1,6 +1,7 @@
 import { createLiveConnection } from '@scribeworks/core';
 import { createApi } from './api';
 import { createDecoder } from './decoder';
+import { createDiarizeStage } from './diarizeStage';
 import { createDeviceDiscovery } from './deviceDiscovery';
 import { createDeviceSources } from './deviceSources';
 import { createCardPermission } from './cardPermission';
@@ -19,6 +20,10 @@ import { createRepo } from './repo';
 import type { Services } from './Services';
 import { createSession } from './session';
 import { createSources } from './sources';
+import { createSpeakerEngine } from './speakerEngine';
+import { createSpeakerModels } from './speakerModels';
+import { createSpeakerRerun } from './speakerRerun';
+import { createSpeakerSettings } from './speakerSettings';
 import { createSpeakers } from './speakers';
 import { createThermal } from './thermal';
 import { createTranscribeStage } from './transcribeStage';
@@ -28,6 +33,8 @@ import { createUploadStage } from './uploadStage';
 import { createVocabularyStore, createVocabularySync } from './vocabulary';
 import { createAgents } from './agents';
 import { createWebhooks } from './webhooks';
+import { createFileWindowStore } from '../speakers/fileWindowStore';
+import { createExpoWindowFiles } from '../speakers/expoWindowFiles';
 
 // The app's services, one factory file each.
 export function createServices(): Services {
@@ -42,9 +49,22 @@ export function createServices(): Services {
   const thermal = createThermal();
   const mobileDataOnce = createMobileDataOnce();
   const transcribeStage = createTranscribeStage({ transcriber, decoder, models, power, thermal });
-  const uploadStage = createUploadStage(api, uploadSettings, mobileDataOnce);
-  const pipeline = createPipeline({ stages: [transcribeStage, uploadStage] });
+  const speakerWindows = createFileWindowStore(createExpoWindowFiles());
+  const speakerModels = createSpeakerModels();
+  const speakerSettings = createSpeakerSettings();
   const repo = createRepo();
+  const diarizeStage = createDiarizeStage({
+    repo,
+    decoder,
+    engine: createSpeakerEngine(),
+    windows: speakerWindows,
+    speakerModels,
+    speakerSettings,
+    power,
+    thermal,
+  });
+  const uploadStage = createUploadStage(api, uploadSettings, speakerWindows, mobileDataOnce);
+  const pipeline = createPipeline({ stages: [diarizeStage, transcribeStage, uploadStage] });
   const cardPermission = createCardPermission();
   return {
     repo,
@@ -69,6 +89,11 @@ export function createServices(): Services {
     lockStart: createLockStart(cardPermission),
     transcribeStage,
     uploadStage,
+    diarizeStage,
+    speakerModels,
+    speakerSettings,
+    speakerWindows,
+    speakerRerun: createSpeakerRerun(),
     vocabularyStore,
     syncVocabulary: createVocabularySync(session, api, vocabularyStore),
     lockedSync: createLockedSync(),

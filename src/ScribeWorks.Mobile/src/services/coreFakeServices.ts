@@ -7,7 +7,11 @@ import { createFakeThermal } from '../core/transcribe/fakeThermal';
 import { createMobileDataOnce } from '../core/upload/MobileDataOnce';
 import { createFakeNearbyDevicesStore } from '../core/devices/fakeNearbyDevicesStore';
 import { createFakePipeline } from '../core/pipeline/fakePipeline';
-import { createFakeTranscribeStage, createFakeUploadStage } from '../core/pipeline/fakeStages';
+import {
+  createFakeDiarizeStage,
+  createFakeTranscribeStage,
+  createFakeUploadStage,
+} from '../core/pipeline/fakeStages';
 import { createFakeCardPermission } from '../core/recorder/fakeCardPermission';
 import { createFakeLockStartSetup } from '../core/recorder/fakeLockStartSetup';
 import { createFakeMicSource } from '../core/recorder/fakeMicSource';
@@ -18,6 +22,9 @@ import {
   createFakeDeviceSources,
 } from '../core/sources/fakeDeviceSources';
 import { createFakeSources } from '../core/sources/fakeSources';
+import { createMemoryWindowStore } from '../core/speakers/memoryWindowStore';
+import { createFakeSpeakerRerun } from '../core/speakers/fakeSpeakerRerun';
+import { createFakeSpeakerSettings } from '../core/speakers/fakeSpeakerSettings';
 import { createFakePendingNames } from '../core/speakers/fakePendingNames';
 import { createFakeSpeakersApi } from '../core/speakers/fakeSpeakersApi';
 import {
@@ -57,6 +64,11 @@ export function createCoreFakeServices(): Services {
     lockStart: createFakeLockStartSetup(),
     transcribeStage: createFakeTranscribeStage(),
     uploadStage: createFakeUploadStage(),
+    diarizeStage: createFakeDiarizeStage(),
+    speakerModels: createFakeModelStore(),
+    speakerSettings: createFakeSpeakerSettings(),
+    speakerWindows: createMemoryWindowStore(),
+    speakerRerun: createFakeSpeakerRerun(),
     vocabularyStore: createFakeVocabularyStore(),
     syncVocabulary: async () => undefined,
     lockedSync: createFakeLockedSync(),

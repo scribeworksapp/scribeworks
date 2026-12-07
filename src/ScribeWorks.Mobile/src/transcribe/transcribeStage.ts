@@ -1,5 +1,6 @@
 import type { Stage } from '../core/pipeline/Pipeline';
 import { transcribeAccepts } from '../core/pipeline/Pipeline';
+import { transcriptionMayStart } from '../core/speakers/speakerState';
 import type { AudioDecoder } from '../core/audio/AudioDecoder';
 import type { ModelStore } from '../core/transcribe/ModelStore';
 import type { PowerPolicy } from '../core/transcribe/PowerPolicy';
@@ -32,7 +33,7 @@ export function createTranscribeStage({
   const tooHot = () => thermal?.hot === true;
   return {
     name: 'transcribe',
-    accepts: (rec) => transcribeAccepts.includes(rec.stage),
+    accepts: (rec) => transcribeAccepts.includes(rec.stage) && transcriptionMayStart(rec),
     async run(rec, { repo, signal, onProgress }) {
       if (rec.audioUri === null) throw new Error('The recording has no audio file.');
       if (lowOnPower()) {
