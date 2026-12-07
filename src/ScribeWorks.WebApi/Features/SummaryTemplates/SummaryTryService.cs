@@ -6,6 +6,7 @@ using ScribeWorks.WebApi.Features.Accounts;
 using ScribeWorks.WebApi.Features.Summaries;
 using ScribeWorks.WebApi.Features.Summaries.Engine;
 using ScribeWorks.WebApi.Features.Summaries.Llm;
+using ScribeWorks.WebApi.Features.Summaries.Pipeline;
 using ScribeWorks.WebApi.Features.SummaryTemplates.Contracts;
 using ScribeWorks.WebApi.Infrastructure;
 using ScribeWorks.WebApi.Infrastructure.Identity;
@@ -34,11 +35,7 @@ public sealed class SummaryTryService(
         {
             throw new ConflictException(await NotSetUpMessageAsync(userId));
         }
-        var segments = await db.RecordingSegments.AsNoTracking()
-            .Where(s => s.RecordingId == recording.Id)
-            .OrderBy(s => s.Index)
-            .Select(s => new TranscriptSegment(s.Index, s.StartMs, s.EndMs, s.Text))
-            .ToListAsync();
+        var segments = await SegmentsWithSpeakers.LoadAsync(db, recording, CancellationToken.None);
         if (segments.Count == 0)
         {
             throw new BadRequestException("That recording has no transcript to try the template on.", "recordingId");

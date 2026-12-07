@@ -117,7 +117,7 @@ public static partial class SummaryMarkdownParser
             text = who.Groups[2].Value.Trim();
         }
 
-        // Temporary: matched to the recording's speakers where the card is built, so OwnerSpeakerId stays null
+        // OwnerSpeakerId is filled where the card is built, from the recording's speakers.
         return new Entry(new SummaryItemView(text, owner, noOwnerSaid, atMs, atLabel, null), IsBullet: true);
     }
 

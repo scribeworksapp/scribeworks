@@ -54,4 +54,33 @@ public class PromptBuilderTests
 
         all.ShouldAllBe(c => !c.Contains("audio", StringComparison.OrdinalIgnoreCase));
     }
+
+    [Test]
+    public void Prompt_WhenLinesCarrySpeakers_ShouldRenderThemAndAskForTheSpeakerAsOwner()
+    {
+        var transcript = EngineFixtures.Transcript(2) with
+        {
+            Segments = [new(0, 60_000, 90_000, "I'll send the notes.", "Joel"), new(1, 90_000, 100_000, "Thanks.", "Speaker 2")],
+        };
+        var part = TranscriptSplitter.Split(transcript.Segments, 5000)[0];
+
+        var messages = PromptBuilder.Summary(EngineFixtures.Meeting, transcript, part);
+
+        messages[1].Content.ShouldContain("[01:00] Joel: I'll send the notes.");
+        messages[1].Content.ShouldContain("[01:30] Speaker 2: Thanks.");
+        messages[0].Content.ShouldContain("written exactly as that speaker's name appears");
+        messages[0].Content.ShouldContain("No owner said");
+    }
+
+    [Test]
+    public void Prompt_WhenLinesHaveNoSpeakers_ShouldBeUnchanged()
+    {
+        var transcript = EngineFixtures.Transcript(2);
+        var part = TranscriptSplitter.Split(transcript.Segments, 5000)[0];
+
+        var messages = PromptBuilder.Summary(EngineFixtures.Meeting, transcript, part);
+
+        messages[0].Content.ShouldNotContain("speaker's name");
+        messages[1].Content.ShouldContain("one \"[time] text\" line per segment");
+    }
 }
