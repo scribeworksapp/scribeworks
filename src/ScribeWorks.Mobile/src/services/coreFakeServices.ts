@@ -1,5 +1,10 @@
 import { createFakeLiveConnection } from '@scribeworks/core/testing';
 import { createFakeAudioDecoder } from '../core/audio/fakeAudioDecoder';
+import { createFakeLockCardPresenter } from '../core/lockedSync/fakeLockCardPresenter';
+import { createFakeLockedSync } from '../core/lockedSync/fakeLockedSync';
+import { createFakeLockedSyncSettings } from '../core/lockedSync/fakeLockedSyncSettings';
+import { createFakeThermal } from '../core/transcribe/fakeThermal';
+import { createMobileDataOnce } from '../core/upload/MobileDataOnce';
 import { createFakeNearbyDevicesStore } from '../core/devices/fakeNearbyDevicesStore';
 import { createFakePipeline } from '../core/pipeline/fakePipeline';
 import { createFakeTranscribeStage, createFakeUploadStage } from '../core/pipeline/fakeStages';
@@ -52,6 +57,11 @@ export function createCoreFakeServices(): Services {
     uploadStage: createFakeUploadStage(),
     vocabularyStore: createFakeVocabularyStore(),
     syncVocabulary: async () => undefined,
+    lockedSync: createFakeLockedSync(),
+    lockedSyncSettings: createFakeLockedSyncSettings(),
+    thermal: createFakeThermal(),
+    mobileDataOnce: createMobileDataOnce(),
+    lockCardPresenter: createFakeLockCardPresenter(),
     live: () => createFakeLiveConnection(),
   };
 }

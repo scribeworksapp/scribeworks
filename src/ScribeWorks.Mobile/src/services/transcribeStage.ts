@@ -4,7 +4,7 @@ import {
   type TranscribeStageDeps,
 } from '../transcribe/transcribeStage';
 
-// The stage shares the app's decoder, model store and power policy, so it takes them from createServices.
+// The stage shares the app's decoder, model store, power policy and thermal policy, so it takes them from createServices.
 export function createTranscribeStage(deps: TranscribeStageDeps): Stage {
   return createStage(deps);
 }

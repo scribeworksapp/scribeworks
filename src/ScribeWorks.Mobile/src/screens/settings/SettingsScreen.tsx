@@ -5,6 +5,7 @@ import { AccountSection } from './AccountSection';
 import { CleanupSection } from './CleanupSection';
 import { AgentsSection } from './AgentsSection';
 import { IntegrationsSection } from './IntegrationsSection';
+import { LockedSyncSection } from './LockedSyncSection';
 import { TranscriptionSection } from './TranscriptionSection';
 import { UploadSection } from './UploadSection';
 
@@ -39,6 +40,7 @@ export function SettingsScreen() {
         <Header>UPLOAD</Header>
         <UploadSection />
       </View>
+      <LockedSyncSection />
       <View style={styles.group}>
         <Header>INTEGRATIONS</Header>
         <IntegrationsSection />

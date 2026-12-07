@@ -1,10 +1,10 @@
 {
   "platforms": ["apple", "android"],
   "apple": {
-    "modules": ["LockCardModule"],
-    "appDelegateSubscribers": ["LockCardAppDelegate"]
+    "modules": ["LockCardModule", "LockedSyncModule"],
+    "appDelegateSubscribers": ["LockCardAppDelegate", "ContinuedTaskAppDelegate"]
   },
   "android": {
-    "modules": ["expo.modules.lockcard.LockCardModule"]
+    "modules": ["expo.modules.lockcard.LockCardModule", "expo.modules.lockcard.LockedSyncModule"]
   }
 }

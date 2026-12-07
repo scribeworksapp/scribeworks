@@ -8,7 +8,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class StartHandshakeTest {
-  @Test
+  @Test(timeout = 10_000)
   fun `start settles only after the service reports it is recording`() {
     val handshake = StartHandshake()
     val settled = AtomicBoolean(false)
@@ -24,7 +24,7 @@ class StartHandshakeTest {
     assertTrue(settled.get())
   }
 
-  @Test
+  @Test(timeout = 10_000)
   fun `a failure in the service rejects the start with that failure`() {
     val handshake = StartHandshake()
     handshake.fail(java.io.IOException("mic busy"))
@@ -32,14 +32,14 @@ class StartHandshakeTest {
     assertEquals("mic busy", error.message)
   }
 
-  @Test
+  @Test(timeout = 10_000)
   fun `a service that never answers rejects the start`() {
     assertThrows(IllegalStateException::class.java) { StartHandshake().await(20) }
   }
 }
 
 class HandshakeSlotTest {
-  @Test
+  @Test(timeout = 10_000)
   fun `a late start after a timeout finds no reservation and starts nothing`() {
     val slot = HandshakeSlot()
     val handshake = slot.open()
@@ -48,7 +48,7 @@ class HandshakeSlotTest {
     assertFalse(slot.complete())
   }
 
-  @Test
+  @Test(timeout = 10_000)
   fun `a double startFailed settles once`() {
     val slot = HandshakeSlot()
     val handshake = slot.open()
@@ -58,7 +58,7 @@ class HandshakeSlotTest {
     assertEquals("first", error.message)
   }
 
-  @Test
+  @Test(timeout = 10_000)
   fun `a stale startFailed does not touch a newer reservation`() {
     val slot = HandshakeSlot()
     val old = slot.open()
@@ -70,7 +70,7 @@ class HandshakeSlotTest {
     newer.await(100)
   }
 
-  @Test
+  @Test(timeout = 10_000)
   fun `a discard fails the pending handshake`() {
     val slot = HandshakeSlot()
     val handshake = slot.open()

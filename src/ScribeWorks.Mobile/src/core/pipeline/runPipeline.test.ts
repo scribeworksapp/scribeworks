@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { createMemoryRepo } from '../recordings/memoryRepo';
 import type { NewRecording } from '../recordings/RecordingsRepo';
 import type { PipelineStage } from '../recordings/types';
@@ -151,5 +151,133 @@ describe('pipeline', () => {
     await pipeline.idle();
 
     expect((await repo.list()).map((r) => r.stage)).toEqual(['transcribed', 'transcribed']);
+  });
+  describe('stop', () => {
+    // A transcribe that holds until aborted, then throws as the real one does.
+    let settledAfterAbort = false;
+    beforeEach(() => {
+      settledAfterAbort = false;
+    });
+    function holdingStage(onStart: () => void): Stage {
+      return {
+        ...createFakeTranscribeStage(),
+        run: (_rec, { signal }) =>
+          new Promise<void>((_resolve, reject) => {
+            onStart();
+            // Settles a tick after the abort, so stop() has to wait for it.
+            signal.addEventListener('abort', () =>
+              setImmediate(() => {
+                settledAfterAbort = true;
+                reject(new Error('Transcription was stopped.'));
+              }),
+            );
+          }),
+      };
+    }
+    const started = () => {
+      let resolve: () => void = () => undefined;
+      const promise = new Promise<void>((r) => (resolve = r));
+      return { promise, resolve };
+    };
+
+    it('runPipeline_StopAbortsInFlightAndIdles', async () => {
+      const s = started();
+      const { repo, pipeline } = setup([holdingStage(s.resolve)]);
+      const { recording } = await repo.add(row('a'));
+      pipeline.kick();
+      await s.promise;
+
+      await pipeline.stop();
+
+      expect(settledAfterAbort).toBe(true);
+      // The thrown "stopped" error must not send the row to failed.
+      expect((await repo.get(recording.id))?.stage).toBe('queued');
+      expect((await repo.get(recording.id))?.error).toBeUndefined();
+    });
+
+    it('runPipeline_KickAfterStopRunsAgain', async () => {
+      const s = started();
+      let hold = true;
+      const stage: Stage = {
+        ...createFakeTranscribeStage(),
+        run: async (rec, ctx) => {
+          if (hold) return holdingStage(s.resolve).run(rec, ctx);
+          await createFakeTranscribeStage().run(rec, ctx);
+        },
+      };
+      const { repo, pipeline } = setup([stage]);
+      const { recording } = await repo.add(row('a'));
+      pipeline.kick();
+      await s.promise;
+      await pipeline.stop();
+      hold = false;
+
+      pipeline.kick();
+      await pipeline.idle();
+
+      expect((await repo.get(recording.id))?.stage).toBe('transcribed');
+    });
+
+    it('runPipeline_KickDuringStopIsHeldUntilNextKick', async () => {
+      const s = started();
+      let runs = 0;
+      const stage: Stage = {
+        ...holdingStage(s.resolve),
+        run: (rec, ctx) => {
+          runs++;
+          return holdingStage(s.resolve).run(rec, ctx);
+        },
+      };
+      const { repo, pipeline } = setup([stage]);
+      await repo.add(row('a'));
+      pipeline.kick();
+      await s.promise;
+
+      const stopped = pipeline.stop();
+      pipeline.kick();
+      await stopped;
+      await new Promise((resolve) => setImmediate(resolve));
+
+      // The kick did not start a drain inside the stop or after it.
+      expect(runs).toBe(1);
+      await pipeline.idle();
+      expect(runs).toBe(1);
+      // The next kick runs again.
+      pipeline.kick();
+      await new Promise((resolve) => setImmediate(resolve));
+      expect(runs).toBe(2);
+      await pipeline.stop();
+    });
+
+    it('runPipeline_StopWhenIdleResolves', async () => {
+      const { pipeline } = setup([createFakeTranscribeStage()]);
+      await expect(pipeline.stop()).resolves.toBeUndefined();
+    });
+
+    it('runPipeline_ResumeAfterStopResetsRows', async () => {
+      const s = started();
+      const seen: Array<{ stage: string; progress: number }> = [];
+      const stage: Stage = {
+        ...createFakeTranscribeStage(),
+        run: async (rec, ctx) => {
+          seen.push({ stage: rec.stage, progress: rec.progress });
+          if (seen.length === 1) {
+            await ctx.repo.update(rec.id, { stage: 'transcribing', progress: 0.4 });
+            return holdingStage(s.resolve).run(rec, ctx);
+          }
+        },
+      };
+      const { repo, pipeline } = setup([stage]);
+      const { recording } = await repo.add(row('a'));
+      pipeline.kick();
+      await s.promise;
+      await pipeline.stop();
+      expect((await repo.get(recording.id))?.stage).toBe('transcribing');
+
+      await pipeline.resume();
+      await pipeline.idle();
+
+      expect(seen[1]).toEqual({ stage: 'queued', progress: 0 });
+    });
   });
 });

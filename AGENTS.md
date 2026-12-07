@@ -39,6 +39,7 @@ In the ShipLean project **SCR** (ScribeWorks). Each Feature has an SCR key, and 
 | `docs/lock-screen-card.md` | The lock-screen card while recording: what shows on Android and iPhone, the privacy rule, the widget's one-time Apple and EAS setup, and the device-check script for Joel and TestFlight testers |
 | `src/ScribeWorks.Mobile/modules/lock-card` | Local Expo module: our own native recorder (Kotlin service on Android, `AVAudioRecorder` on iOS), the pending-stops file and the lock-screen card |
 | `src/ScribeWorks.Mobile/targets/lock-card` | iOS widget extension (`@bacons/apple-targets`) that draws the Live Activity and its Dynamic Island |
+| `docs/locked-sync.md` | Transcribe and upload while the phone is locked: what happens after Stop on Android and iPhone, the limits, the settings, the privacy rule, the App Group setup for Joel, and the device-check script |
 | `docs/live-updates.md` | Live updates: what updates, transports, reverse proxy, `SCRIBEWORKS_PUBLIC_URL` and the origin check, Redis and sticky sessions |
 | `docs/webhooks.md` | Webhooks: personal and server webhooks, events, what a delivery looks like, checking the signature, retries, the delivery log, Zapier and n8n recipes, admin settings |
 | `docs/identity-proxy.md` | Running behind an identity proxy (oauth2-proxy, Cloudflare Access, Pomerium): token and header modes, settings, pass-through paths, the phone |

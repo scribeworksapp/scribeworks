@@ -516,6 +516,17 @@ async function scrollToCleanup(): Promise<void> {
   await new Promise((resolve) => setTimeout(resolve, 50));
 }
 
+// Scrolls Settings so the While-the-phone-is-locked group sits at the bottom of the phone, under Upload.
+async function scrollToLockedSync(): Promise<void> {
+  await new Promise((resolve) => setTimeout(resolve, 150));
+  const page = document.querySelector<HTMLElement>('[data-testid="screen-p6-settings"]');
+  const group = document.querySelector<HTMLElement>('[data-testid="section-settings-locked-sync"]');
+  if (page && group)
+    page.scrollTop +=
+      group.getBoundingClientRect().bottom - page.getBoundingClientRect().bottom + 16;
+  await new Promise((resolve) => setTimeout(resolve, 50));
+}
+
 // Scrolls Settings to the bottom, where the Integrations section is.
 async function scrollToIntegrations(): Promise<void> {
   await new Promise((resolve) => setTimeout(resolve, 150));
@@ -577,6 +588,11 @@ export const scenarios: Record<(typeof screenNames)[number], Scenario> = {
   },
   'p5-sources': { Screen: SourcesScreen, seed: seedPairedDevice },
   'p6-settings': { Screen: SettingsScreen, seed: seedSignedIn },
+  'p6-settings-locked-sync': {
+    Screen: SettingsScreen,
+    seed: seedSignedIn,
+    after: scrollToLockedSync,
+  },
   'p7-connect-plaud': { Screen: PlaudConnectScreen, seed: seedConnect, after: pickFoundDevice },
   'p8-plaud-device': { Screen: PlaudDeviceScreen, seed: seedDevice },
   'p9-shared': {
