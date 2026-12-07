@@ -4,6 +4,15 @@
   "hint": "Context lengths come from the server. Tick the ones ScribeWorks may use.",
   "models": [
     {
+      "modelId": "gemma3:12b",
+      "sizeLabel": "8.1 GB",
+      "contextTokens": 131072,
+      "contextLabel": "131k",
+      "canChat": true,
+      "splits": false,
+      "note": null
+    },
+    {
       "modelId": "qwen3:14b",
       "sizeLabel": "9.3 GB",
       "contextTokens": 40960,
@@ -11,6 +20,15 @@
       "canChat": true,
       "splits": false,
       "note": "Fits a 2-hour recording in one pass"
+    },
+    {
+      "modelId": "llama3.1:8b",
+      "sizeLabel": "4.9 GB",
+      "contextTokens": 131072,
+      "contextLabel": "131k",
+      "canChat": true,
+      "splits": false,
+      "note": null
     },
     {
       "modelId": "qwen3:8b",
