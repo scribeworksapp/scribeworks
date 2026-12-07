@@ -22,7 +22,7 @@ public class SummaryController(ISummaryService summaries) : ApiControllerBase
     [ProducesResponseType<ErrorResponse>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType<ErrorResponse>(StatusCodes.Status404NotFound)]
     public async Task<ObjectResult> Summarise(Guid id, SummariseRequest? request)
-        => StatusCode(StatusCodes.Status202Accepted, await summaries.SummariseAsync(id, request?.TemplateId));
+        => StatusCode(StatusCodes.Status202Accepted, await summaries.SummariseAsync(id, request?.TemplateId, request?.Model));
 
     [HttpPut]
     [ProducesResponseType<SummaryCardView>(StatusCodes.Status200OK)]
