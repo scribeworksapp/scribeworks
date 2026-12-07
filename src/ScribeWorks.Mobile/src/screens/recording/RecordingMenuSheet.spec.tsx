@@ -1,8 +1,8 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import * as Clipboard from 'expo-clipboard';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { Share } from 'react-native';
+import { Platform, Share } from 'react-native';
 import { createFakePipeline } from '../../core/pipeline/fakePipeline';
 import { createFakeRecordingsRepo } from '../../core/recordings/fakeRecordingsRepo';
 import type { NewRecording } from '../../core/recordings/RecordingsRepo';
@@ -25,6 +25,11 @@ const golden = (name: string): SummaryCard =>
   JSON.parse(
     readFileSync(join(__dirname, '../../../../contracts/summaries', `${name}.json`), 'utf8'),
   ) as SummaryCard;
+
+// Jest's Modal never calls onDismiss. Jest draws no Modal once it is closed, so a screen test takes it while open.
+const modalDismiss = (): (() => void) | undefined =>
+  screen.container.queryAll((i) => i.type === 'Modal')[0]?.props.onDismiss;
+const dismiss = (onDismiss = modalDismiss()) => act(async () => onDismiss?.());
 
 const noop = () => undefined;
 const props = (over: Partial<RecordingMenuSheetProps> = {}): RecordingMenuSheetProps => ({
@@ -106,19 +111,75 @@ describe('RecordingMenuSheet', () => {
       'Delete recording',
     ]) {
       await fireEvent.press(screen.getByText(text));
+      await dismiss();
     }
     await fireEvent(screen.getByLabelText('Send to webhooks'), 'valueChange', false);
     await fireEvent.press(screen.getByLabelText('Close menu'));
+    // Each row closes the sheet first, then runs its action once the Modal has dismissed.
     expect(calls).toEqual([
+      'close',
       'copy',
+      'close',
       'shareSummary',
+      'close',
       'shareTranscript',
+      'close',
       'rename',
+      'close',
       'again',
+      'close',
       'delete',
       'webhooks:false',
       'close',
     ]);
+  });
+
+  it('sheet: on iOS a row closes the sheet first and runs after the Modal has dismissed', async () => {
+    const calls: string[] = [];
+    await render(
+      <RecordingMenuSheet
+        {...props({ onClose: () => calls.push('close'), onDelete: () => calls.push('delete') })}
+      />,
+    );
+    await fireEvent.press(screen.getByText('Delete recording'));
+    expect(calls).toEqual(['close']);
+    await dismiss();
+    expect(calls).toEqual(['close', 'delete']);
+    await dismiss();
+    expect(calls).toEqual(['close', 'delete']);
+  });
+
+  it('sheet: on Android a row closes and runs at once, as Modal has no onDismiss there', async () => {
+    const os = Platform.OS;
+    Platform.OS = 'android';
+    try {
+      const calls: string[] = [];
+      await render(
+        <RecordingMenuSheet
+          {...props({ onClose: () => calls.push('close'), onRename: () => calls.push('rename') })}
+        />,
+      );
+      await fireEvent.press(screen.getByText('Rename'));
+      expect(calls).toEqual(['close', 'rename']);
+    } finally {
+      Platform.OS = os;
+    }
+  });
+
+  it('sheet: every row has the label and its sub-line as the hint', async () => {
+    await render(<RecordingMenuSheet {...props()} />);
+    expect(
+      screen.getByRole('button', { name: 'Copy summary' }).props.accessibilityHint,
+    ).toBeUndefined();
+    expect(screen.getByRole('button', { name: 'Share summary' }).props.accessibilityHint).toBe(
+      'As text, to any app',
+    );
+    expect(screen.getByRole('button', { name: 'Transcribe again' }).props.accessibilityHint).toBe(
+      'The summary is made again afterwards',
+    );
+    for (const name of ['Share transcript', 'Rename', 'Delete recording']) {
+      expect(screen.getByRole('button', { name })).toBeOnTheScreen();
+    }
   });
 
   it('sheet: renders nothing when closed', async () => {
@@ -162,11 +223,17 @@ describe('RecordingMenuSheet', () => {
     );
     await screen.findByText('Meeting · detected');
     await fireEvent.press(screen.getByLabelText('More'));
-    await fireEvent.press(await screen.findByText('Copy summary'));
+    const row = await screen.findByText('Copy summary');
+    const onDismiss = modalDismiss();
+    await fireEvent.press(row);
+    await dismiss(onDismiss);
     expect(Clipboard.setStringAsync).toHaveBeenCalledWith(card.copyText);
     expect(screen.queryByTestId('recording-menu')).toBeNull();
     await fireEvent.press(screen.getByLabelText('More'));
-    await fireEvent.press(await screen.findByText('Share summary'));
+    const shareRow = await screen.findByText('Share summary');
+    const onDismissShare = modalDismiss();
+    await fireEvent.press(shareRow);
+    await dismiss(onDismissShare);
     expect(share).toHaveBeenCalledWith({ message: card.copyText });
   });
 });

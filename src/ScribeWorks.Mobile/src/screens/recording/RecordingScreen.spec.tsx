@@ -64,9 +64,14 @@ async function setup(over: Partial<NewRecording> = {}) {
   return { repo, pipeline, webhooks };
 }
 
+// iOS runs a row's action once the sheet's Modal has finished closing (its onDismiss, which Jest's Modal never calls).
+// Jest draws no Modal once it is closed, so take onDismiss while the sheet is open.
 async function openMenu(item: string) {
   await fireEvent.press(screen.getByLabelText('More'));
-  await fireEvent.press(await screen.findByText(item));
+  const row = await screen.findByText(item);
+  const onDismiss = screen.container.queryAll((i) => i.type === 'Modal')[0]?.props.onDismiss;
+  await fireEvent.press(row);
+  await act(async () => onDismiss?.());
 }
 
 describe('recording', () => {

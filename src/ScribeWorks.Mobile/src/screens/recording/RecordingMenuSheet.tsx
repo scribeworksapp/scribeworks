@@ -1,4 +1,5 @@
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useRef } from 'react';
+import { Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { WebhooksSummary } from '../../core/webhooks/WebhooksApi';
 import { fonts, Icon, type IconName, useTheme } from '../../theme';
@@ -26,12 +27,35 @@ export interface RecordingMenuSheetProps {
 export function RecordingMenuSheet(props: RecordingMenuSheetProps) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
-  if (!props.open) return null;
+  const pending = useRef<(() => void) | null>(null);
+
+  // iOS can't present an Alert or the share sheet while a Modal is still closing, so those actions wait for the
+  // Modal's onDismiss. Android has no onDismiss and doesn't need the wait.
+  const run = (action: () => void) => {
+    if (Platform.OS !== 'ios') {
+      props.onClose();
+      action();
+      return;
+    }
+    pending.current = action;
+    props.onClose();
+  };
+  const dismissed = () => {
+    const action = pending.current;
+    pending.current = null;
+    action?.();
+  };
 
   const showTop = props.hasSummary || props.hasTranscript;
 
   return (
-    <Modal visible transparent animationType="fade" onRequestClose={props.onClose}>
+    <Modal
+      visible={props.open}
+      transparent
+      animationType="fade"
+      onRequestClose={props.onClose}
+      onDismiss={dismissed}
+    >
       <View style={styles.backdrop} testID="recording-menu">
         <Pressable
           accessibilityLabel="Close menu"
@@ -52,27 +76,31 @@ export function RecordingMenuSheet(props: RecordingMenuSheetProps) {
           <View style={[styles.handle, { backgroundColor: colors.edgeStrong }]} />
           <ScrollView bounces={false}>
             {props.hasSummary && (
-              <Row icon="copy" label="Copy summary" onPress={props.onCopySummary} />
+              <Row icon="copy" label="Copy summary" onPress={() => run(props.onCopySummary)} />
             )}
             {props.hasSummary && (
               <Row
                 icon="share"
                 label="Share summary"
                 detail="As text, to any app"
-                onPress={props.onShareSummary}
+                onPress={() => run(props.onShareSummary)}
               />
             )}
             {props.hasTranscript && (
-              <Row icon="share" label="Share transcript" onPress={props.onShareTranscript} />
+              <Row
+                icon="share"
+                label="Share transcript"
+                onPress={() => run(props.onShareTranscript)}
+              />
             )}
             {showTop && <Divider />}
-            <Row icon="edit" label="Rename" onPress={props.onRename} />
+            <Row icon="edit" label="Rename" onPress={() => run(props.onRename)} />
             {props.hasAudio && (
               <Row
                 icon="refresh"
                 label="Transcribe again"
                 detail={props.hasSummary ? 'The summary is made again afterwards' : undefined}
-                onPress={props.onTranscribeAgain}
+                onPress={() => run(props.onTranscribeAgain)}
               />
             )}
             <Divider />
@@ -83,7 +111,12 @@ export function RecordingMenuSheet(props: RecordingMenuSheetProps) {
               onChange={props.onSendToWebhooksChange}
             />
             <Divider />
-            <Row icon="warning" label="Delete recording" tone="danger" onPress={props.onDelete} />
+            <Row
+              icon="warning"
+              label="Delete recording"
+              tone="danger"
+              onPress={() => run(props.onDelete)}
+            />
             {props.hasSummary && (
               <Text style={[styles.footer, { color: colors.inkMuted }]}>
                 To edit the summary or change its template, open the recording on the web.
@@ -117,7 +150,13 @@ function Row({
   const { colors } = useTheme();
   const color = tone === 'danger' ? colors.danger : colors.ink;
   return (
-    <Pressable accessibilityRole="button" onPress={onPress} style={styles.row}>
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityHint={detail}
+      onPress={onPress}
+      style={styles.row}
+    >
       <Icon name={icon} color={tone === 'danger' ? colors.danger : colors.inkMuted} size={22} />
       <View style={styles.grow}>
         <Text style={[styles.label, { color }]}>{label}</Text>

@@ -21,7 +21,7 @@ const glyphs = {
   title: 'format-title',
   import: 'tray-arrow-down',
   file: 'file-music-outline',
-  share: 'share-variant-outline',
+  share: 'export-variant',
   device: 'bluetooth',
   check: 'check',
   warning: 'alert-outline',
