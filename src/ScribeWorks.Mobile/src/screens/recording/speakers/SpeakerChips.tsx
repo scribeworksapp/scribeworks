@@ -9,6 +9,11 @@ export interface SpeakerChipsProps {
   onPick(speakerId: string): void;
 }
 
+// Named speakers first, in their order, then the unnamed ones (the mock-up's P10 puts "Speaker 4" last).
+export function chipOrder(rows: SpeakerRow[]): SpeakerRow[] {
+  return [...rows.filter((r) => r.name), ...rows.filter((r) => !r.name)];
+}
+
 // First name, or "Speaker N" when unnamed.
 export function chipName(row: SpeakerRow): string {
   return row.name ? row.name.split(/\s+/)[0] : `Speaker ${row.number}`;
@@ -22,7 +27,7 @@ export const SpeakerChips: FC<SpeakerChipsProps> = ({ rows, onPick }) => {
       showsHorizontalScrollIndicator={false}
       contentContainerStyle={styles.row}
     >
-      {rows.map((row) => (
+      {chipOrder(rows).map((row) => (
         <Pressable
           key={row.id}
           testID={`speaker-chip-${row.id}`}
@@ -32,12 +37,28 @@ export const SpeakerChips: FC<SpeakerChipsProps> = ({ rows, onPick }) => {
           style={[styles.chip, { borderColor: colors.edge, backgroundColor: colors.panel }]}
         >
           <SpeakerAvatar row={row} size={24} />
-          <Text style={{ color: colors.ink, fontFamily: fonts.bold, fontSize: 16 }}>
-            {chipName(row)}
-          </Text>
-          <Text style={{ color: colors.inkMuted, fontFamily: fonts.bold, fontSize: 14 }}>
-            {row.sharePct}%
-          </Text>
+          {row.name ? (
+            <>
+              <Text style={{ color: colors.ink, fontFamily: fonts.bold, fontSize: 16 }}>
+                {chipName(row)}
+              </Text>
+              <Text style={{ color: colors.inkMuted, fontFamily: fonts.bold, fontSize: 14 }}>
+                {row.sharePct}%
+              </Text>
+            </>
+          ) : (
+            // Not named yet: the label alone, in italics, with no share.
+            <Text
+              style={{
+                color: colors.ink,
+                fontFamily: fonts.bold,
+                fontSize: 16,
+                fontStyle: 'italic',
+              }}
+            >
+              {chipName(row)}
+            </Text>
+          )}
         </Pressable>
       ))}
     </ScrollView>

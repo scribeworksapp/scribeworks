@@ -121,6 +121,10 @@ function Sheet({
           onPress={close}
         />
         <View style={[styles.sheet, { backgroundColor: colors.panel, borderColor: colors.edge }]}>
+          <View
+            testID="sheet-grabber"
+            style={[styles.grabber, { backgroundColor: colors.edgeStrong }]}
+          />
           <ScrollView
             keyboardShouldPersistTaps="handled"
             contentContainerStyle={[styles.content, { paddingBottom: Math.max(insets.bottom, 16) }]}
@@ -231,6 +235,7 @@ const styles = StyleSheet.create({
     borderTopRightRadius: 20,
     borderWidth: 1,
   },
+  grabber: { alignSelf: 'center', width: 40, height: 5, borderRadius: 3, marginTop: 10 },
   content: { padding: 20, gap: 12 },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   title: { flex: 1, fontFamily: fonts.bold, fontSize: 22 },
