@@ -21,7 +21,9 @@ const rows = [row('b', 2), row('a', 1)];
 
 describe('layoutTimeline', () => {
   test('Layout_WhenBlocksPlaced_ShouldUseTheirShareOfTheDuration', () => {
-    const timeline: TimelineBlock[] = [{ speakerId: 'a', startMs: 25_000, endMs: 50_000 }];
+    const timeline: TimelineBlock[] = [
+      { speakerId: 'a', startMs: 25_000, endMs: 50_000, startLabel: '' },
+    ];
     const [, lane] = layoutTimeline(rows, timeline, 100_000, 400);
 
     expect(lane.blocks[0].leftPx).toBe(100);
@@ -29,7 +31,9 @@ describe('layoutTimeline', () => {
   });
 
   test('Layout_WhenBlockUnderTwoPixels_ShouldGiveItTwoPixels', () => {
-    const timeline: TimelineBlock[] = [{ speakerId: 'a', startMs: 1_000, endMs: 1_100 }];
+    const timeline: TimelineBlock[] = [
+      { speakerId: 'a', startMs: 1_000, endMs: 1_100, startLabel: '' },
+    ];
     const [, lane] = layoutTimeline(rows, timeline, 1_000_000, 400);
 
     expect(lane.blocks[0].widthPx).toBe(2);
@@ -42,7 +46,7 @@ describe('layoutTimeline', () => {
   });
 
   test('Layout_WhenNoDuration_ShouldNotDivideByZero', () => {
-    const timeline: TimelineBlock[] = [{ speakerId: 'a', startMs: 0, endMs: 10 }];
+    const timeline: TimelineBlock[] = [{ speakerId: 'a', startMs: 0, endMs: 10, startLabel: '' }];
     const [, lane] = layoutTimeline(rows, timeline, 0, 100);
 
     expect(lane.blocks[0].leftPx).toBe(0);

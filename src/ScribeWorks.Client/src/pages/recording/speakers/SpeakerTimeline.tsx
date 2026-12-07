@@ -41,10 +41,7 @@ export function SpeakerTimeline() {
   if (!shown) return null;
 
   return (
-    <div
-      data-testid={testIds.speakerTimeline}
-      className="mt-3 max-h-48 overflow-y-auto rounded-lg border border-edge p-2"
-    >
+    <div data-testid={testIds.speakerTimeline} className="mt-3 rounded-lg border border-edge p-2">
       <div className="relative">
         <ul className="m-0 grid list-none gap-1 p-0">
           {lanes.map(({ row, blocks }) => (
@@ -64,7 +61,8 @@ export function SpeakerTimeline() {
                   <button
                     key={`${block.startMs}-${block.endMs}`}
                     type="button"
-                    aria-label={`Play ${row.label} from here`}
+                    aria-label={`Play ${row.label} from ${block.startLabel}`}
+                    title={`Play ${row.label} from ${block.startLabel}`}
                     data-start-ms={block.startMs}
                     onClick={() => seek(block.startMs)}
                     style={{ left: block.leftPx, width: block.widthPx }}
