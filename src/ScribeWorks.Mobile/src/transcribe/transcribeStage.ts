@@ -48,6 +48,8 @@ export function createTranscribeStage({
 
       const done = await repo.segments(rec.id);
       const fromMs = done.at(-1)?.endMs ?? 0;
+      // Only a row whose speakers are found has turns to cut at (D5); skipped, failed and old rows transcribe as before.
+      const turns = rec.speakers?.state === 'done' ? await repo.turns(rec.id) : undefined;
       const model = await models.ensure(models.selectedId(), () => {}, signal);
 
       // The transcriber ends its run when this aborts, which is how a low battery stops it between phrases.
@@ -72,6 +74,7 @@ export function createTranscribeStage({
           model,
           language: models.language(),
           fromMs,
+          turns,
           signal: stop.signal,
           onSegment: (segment) => {
             appending = appending.then(() => repo.appendSegments(rec.id, [segment]));

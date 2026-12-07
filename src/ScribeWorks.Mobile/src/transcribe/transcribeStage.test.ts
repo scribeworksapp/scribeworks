@@ -4,6 +4,7 @@ import { createFakeAudioDecoder } from '../core/audio/fakeAudioDecoder';
 import { runPipeline } from '../core/pipeline/runPipeline';
 import { createMemoryRepo } from '../core/recordings/memoryRepo';
 import type { PipelineStage, SpeakersState } from '../core/recordings/types';
+import { turnsFourSpeakers } from '../core/recordings/speakerRows.fixture';
 import { createFakeThermal } from '../core/transcribe/fakeThermal';
 import { createFakeModelStore, createFakePowerPolicy } from '../core/transcribe/fakeTranscribe';
 import type { Decoder } from '../speech/types';
@@ -23,13 +24,13 @@ const audio = concat(
 );
 
 // Serves the audio from fromMs on, half a second at a time, and records where each read started.
-function scriptedDecoder(starts: number[] = []): AudioDecoder {
+function scriptedDecoder(starts: number[] = [], pcm: Float32Array = audio): AudioDecoder {
   return {
     decode: async function* (_uri, { fromMs }): AsyncGenerator<PcmChunk> {
       starts.push(fromMs);
       const step = 8000;
-      for (let at = Math.round((fromMs * 16000) / 1000); at < audio.length; at += step)
-        yield { startMs: (at * 1000) / 16000, samples: audio.subarray(at, at + step) };
+      for (let at = Math.round((fromMs * 16000) / 1000); at < pcm.length; at += step)
+        yield { startMs: (at * 1000) / 16000, samples: pcm.subarray(at, at + step) };
     },
   };
 }
@@ -283,6 +284,61 @@ describe('transcribeStage', () => {
       const { stage, repo, recording, run } = await setup({ speakers });
       expect(stage.accepts((await repo.get(recording.id))!)).toBe(true);
       expect((await run()).stage).toBe('transcribed');
+    },
+  );
+});
+
+describe('transcribeStage speaker per segment', () => {
+  it('gives every segment a speaker from the saved turns', async () => {
+    const { repo, recording, run } = await setup({ speakers: 'done' });
+    await repo.saveTurns(recording.id, turnsFourSpeakers);
+    await run();
+    const segments = await repo.segments(recording.id);
+    expect(segments.length).toBe(3);
+    expect(segments.every((s) => s.speaker === 1)).toBe(true);
+  });
+
+  it('cuts a phrase at a speaker change and decodes each piece', async () => {
+    const decoded: number[] = [];
+    const engine: Decoder = {
+      modelId: 'whisper-small',
+      decode: async (samples) => {
+        decoded.push(samples.length);
+        return { text: `piece ${decoded.length}`, language: 'en', ms: 1 };
+      },
+      release: async () => undefined,
+    };
+    // One 3 s phrase, split by a change at 2 s into pieces of about 1.3 s and 1.7 s.
+    const long = concat(hiss(500, 0.002), speech(3000), hiss(1200, 0.002, 2));
+    const { repo, recording, run } = await setup({
+      speakers: 'done',
+      engine,
+      decoder: scriptedDecoder([], long),
+    });
+    await repo.saveTurns(recording.id, [
+      { startMs: 0, endMs: 2000, speaker: 1 },
+      { startMs: 2000, endMs: 6000, speaker: 2 },
+    ]);
+    await run();
+    const segments = await repo.segments(recording.id);
+    expect(segments.map((s) => s.speaker)).toEqual([1, 2]);
+    expect(segments[0]!.endMs).toBe(segments[1]!.startMs);
+    expect(decoded[0]! + decoded[1]!).toBeGreaterThan(2.9 * 16000);
+  });
+});
+
+describe('transcribeStage without turns', () => {
+  it.each(['skipped', 'failed', 'pending', 'old'] as const)(
+    'leaves speaker absent on a %s row',
+    async (state) => {
+      const { repo, recording, run } = await setup({
+        speakers: state === 'pending' ? 'skipped' : state,
+      });
+      await repo.saveTurns(recording.id, turnsFourSpeakers);
+      await run();
+      const segments = await repo.segments(recording.id);
+      expect(segments.length).toBe(3);
+      segments.forEach((s) => expect(s).not.toHaveProperty('speaker'));
     },
   );
 });
