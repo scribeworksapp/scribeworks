@@ -1,0 +1,14 @@
+{
+  "name": "Northwind Azure EU",
+  "baseUrl": "https://nw-eu.openai.azure.example/v1",
+  "apiKey": "example-key-c21e",
+  "where": "cloud",
+  "models": [
+    {
+      "modelId": "gpt-5-mini",
+      "contextTokens": 128000,
+      "priceInPerMillion": 0.25,
+      "priceOutPerMillion": 2.0
+    }
+  ]
+}

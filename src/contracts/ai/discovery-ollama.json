@@ -1,0 +1,34 @@
+{
+  "serverLabel": "Ollama 0.9",
+  "summary": "Found Ollama 0.9 with 5 models",
+  "hint": "Context lengths come from the server. Tick the ones ScribeWorks may use.",
+  "models": [
+    {
+      "modelId": "qwen3:14b",
+      "sizeLabel": "9.3 GB",
+      "contextTokens": 40960,
+      "contextLabel": "41k",
+      "canChat": true,
+      "splits": false,
+      "note": "Fits a 2-hour recording in one pass"
+    },
+    {
+      "modelId": "qwen3:8b",
+      "sizeLabel": "5.2 GB",
+      "contextTokens": 8192,
+      "contextLabel": "8k",
+      "canChat": true,
+      "splits": true,
+      "note": "Small context: recordings over ~35 min are split into parts"
+    },
+    {
+      "modelId": "nomic-embed-text",
+      "sizeLabel": "0.3 GB",
+      "contextTokens": 8192,
+      "contextLabel": "8k",
+      "canChat": false,
+      "splits": false,
+      "note": "Not a chat model, can't be used"
+    }
+  ]
+}

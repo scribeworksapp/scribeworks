@@ -1,0 +1,88 @@
+{
+  "scope": "server",
+  "month": "2026-12",
+  "monthLabel": "Dec 2026",
+  "months": [
+    {
+      "month": "2026-10",
+      "label": "Oct",
+      "costLabel": "$2.10",
+      "barPct": 55,
+      "selected": false
+    },
+    {
+      "month": "2026-11",
+      "label": "Nov",
+      "costLabel": "$3.84",
+      "barPct": 100,
+      "selected": false
+    },
+    {
+      "month": "2026-12",
+      "label": "Dec 2026",
+      "costLabel": "$1.10",
+      "barPct": 29,
+      "selected": true
+    }
+  ],
+  "cards": [
+    {
+      "title": "Cost on the server's keys",
+      "value": "$3.84",
+      "note": "1 to 5 Dec · OpenRouter reported"
+    },
+    {
+      "title": "Tokens",
+      "value": "4.62M",
+      "note": "in and out, all providers"
+    },
+    {
+      "title": "Ran locally",
+      "value": "57%",
+      "note": "of tokens · free"
+    },
+    {
+      "title": "Recordings processed",
+      "value": "212",
+      "note": "3 used a fallback"
+    }
+  ],
+  "byTask": [
+    {
+      "label": "Summary",
+      "detail": "Haiku 5.5",
+      "where": "cloud",
+      "tokensLabel": "1.31M",
+      "costLabel": "$2.41"
+    },
+    {
+      "label": "Clean-up",
+      "detail": "qwen3:14b",
+      "where": "local",
+      "tokensLabel": "2.64M",
+      "costLabel": "free"
+    },
+    {
+      "label": "Tests and regenerates",
+      "detail": "Any model",
+      "where": "cloud",
+      "tokensLabel": "40,000",
+      "costLabel": "$0.12"
+    }
+  ],
+  "byPerson": [
+    {
+      "name": "Joel",
+      "recordings": 96,
+      "tokensLabel": "2.08M",
+      "costLabel": "$1.74"
+    },
+    {
+      "name": "Sam Lee",
+      "recordings": 61,
+      "tokensLabel": "1.33M",
+      "costLabel": "$1.19"
+    }
+  ],
+  "footnote": "Cost is what each provider reported per call. Local models report tokens only. Custom endpoints show cost only if you entered prices."
+}

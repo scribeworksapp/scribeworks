@@ -1,0 +1,15 @@
+{
+  "answeredLabel": "Answered in 3.4 s",
+  "usageLabel": "2,914 in · 286 out · $0.0043",
+  "sections": [
+    {
+      "heading": "Overview",
+      "text": "The team agreed to ship the import screen on Thursday and move the permissions prompt to the first press of Record."
+    },
+    {
+      "heading": "Actions",
+      "text": "Priya: update the empty state copy. Tom: check iOS background audio."
+    }
+  ],
+  "note": "≈ per hour: one recorded hour is about 12,000 tokens in and 800 out for a summary."
+}
