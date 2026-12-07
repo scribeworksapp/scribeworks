@@ -96,8 +96,9 @@ export function createUploadStage(deps: UploadStageDeps): Stage {
         let rec = (await repo.get(initial.id)) ?? initial;
         if (!rec.serverId) {
           const segments = await repo.segments(rec.id);
+          const turns = rec.speakers?.state === 'done' ? await repo.turns(rec.id) : undefined;
           const created = await abortable(
-            api.createRecording(buildCreateRequest(rec, segments, deps.phoneName)),
+            api.createRecording(buildCreateRequest(rec, segments, deps.phoneName, turns)),
             signal,
           );
           rec = await repo.update(rec.id, { serverId: created.id });

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { LocalRecording, Segment } from '../core/recordings/types';
+import type { LocalRecording, Segment, SpeakerTurn } from '../core/recordings/types';
+import { rowWithSpeakers, turnsFourSpeakers } from '../core/recordings/speakerRows.fixture';
 import type { Me, ServerRecordingPage, SharedRecordingsPage } from '../core/upload/RecordingsApi';
 import { createFakeRecordingsApi } from '../core/upload/fakeUpload';
 import { buildCreateRequest } from './createRequest';
@@ -95,6 +96,65 @@ describe('contracts: C1 and C3 types', () => {
     expect(shapeDiff(approved, golden('identity/me.json'))).toEqual([]);
     expect(shapeDiff(signedOut, golden('identity/me-signed-out.json'))).toEqual([]);
   });
+});
+
+describe('contracts: C5 speakers', () => {
+  const speakersGolden = golden('recordings/create-request-speakers.json') as {
+    segments: Segment[];
+    speakers: { turns: SpeakerTurn[] };
+  };
+  const doneRow = (state: Parameters<typeof rowWithSpeakers>[0] = 'done') => ({
+    ...rowWithSpeakers(state, {
+      ...recording,
+      speakers: {
+        engine: 'pyannote-segmentation-3.0',
+        count: 4,
+        names: { 1: 'Lena Fischer', 3: 'Mara Okafor' },
+      },
+    }),
+  });
+
+  it('speakers golden: a done row equals create-request-speakers.json', () => {
+    const request = buildCreateRequest(
+      doneRow(),
+      speakersGolden.segments,
+      'Pixel 9',
+      speakersGolden.speakers.turns,
+    );
+    expect(shapeDiff(request, speakersGolden)).toEqual([]);
+    expect(request).toEqual(speakersGolden);
+  });
+
+  it('speakers golden: sends null for a segment with no speaker and the turns as given', () => {
+    const request = buildCreateRequest(
+      doneRow(),
+      [{ startMs: 0, endMs: 1, text: 'hi' }],
+      'Pixel 9',
+      turnsFourSpeakers,
+    );
+    expect(request.segments[0]).toEqual({ startMs: 0, endMs: 1, text: 'hi', speaker: null });
+    expect(request.speakers?.turns).toEqual(turnsFourSpeakers);
+    expect(request.speakers?.expected).toBeNull();
+  });
+
+  it('speakers golden: refuses a done row without turns', () => {
+    expect(() => buildCreateRequest(doneRow(), segments, 'Pixel 9')).toThrow(/turns/);
+  });
+
+  it.each(['pending', 'running', 'skipped', 'failed'] as const)(
+    'no speakers block for a %s row',
+    (state) => {
+      const request = buildCreateRequest(
+        doneRow(state),
+        speakersGolden.segments,
+        'Pixel 9',
+        turnsFourSpeakers,
+      );
+      expect('speakers' in request).toBe(false);
+      expect(request.segments.every((s) => !('speaker' in s))).toBe(true);
+      expect(request).toEqual(golden('recordings/create-request.json'));
+    },
+  );
 });
 
 describe('contracts: C4 types', () => {

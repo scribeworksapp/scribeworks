@@ -3,6 +3,7 @@ import type { StageContext } from '../core/pipeline/Pipeline';
 import { createMemoryRepo } from '../core/recordings/memoryRepo';
 import type { RecordingsRepo } from '../core/recordings/RecordingsRepo';
 import type { LocalRecording } from '../core/recordings/types';
+import { turnsFourSpeakers } from '../core/recordings/speakerRows.fixture';
 import { ApiFailure, type ApiFailureKind, type RecordingsApi } from '../core/upload/RecordingsApi';
 import { createFakeRecordingsApi, createFakeUploadSettings } from '../core/upload/fakeUpload';
 import { createMobileDataOnce } from '../core/upload/MobileDataOnce';
@@ -160,6 +161,70 @@ describe('uploadStage', () => {
       serverId: 'server-1',
       audioUploaded: true,
       uploadedAt: '2026-12-05T08:00:00.000Z',
+    });
+  });
+
+  it('sends the speakers block and turns for a row whose speakers are done', async () => {
+    const t = await setup();
+    await t.repo.update(t.id, {
+      speakers: {
+        state: 'done',
+        tries: 1,
+        engine: 'phone:pyannote-segmentation-3.0',
+        expected: null,
+        count: 4,
+        names: {},
+        where: 'phone',
+      },
+    });
+    await t.repo.saveTurns(t.id, turnsFourSpeakers);
+    await t.run();
+    expect(t.fake.created[0].speakers).toMatchObject({ count: 4, turns: turnsFourSpeakers });
+    expect(t.fake.created[0].segments).toEqual([
+      { startMs: 0, endMs: 1, text: 'hi', speaker: null },
+    ]);
+  });
+
+  it('turns fail: a failing turns() sends nothing and leaves the row for retry', async () => {
+    const t = await setup();
+    await t.repo.update(t.id, {
+      speakers: {
+        state: 'done',
+        tries: 1,
+        engine: 'e',
+        expected: null,
+        count: 1,
+        names: {},
+        where: 'phone',
+      },
+    });
+    t.repo.turns = async () => {
+      throw new Error('disk gone');
+    };
+    await expect(t.run()).rejects.toThrow('disk gone');
+    expect(t.fake.created).toEqual([]);
+    expect((await t.row()).serverId).toBeUndefined();
+    expect((await t.row()).stage).not.toBe('uploaded');
+  });
+
+  it('turns fail: a 400 from the fake follows the failed-upload path', async () => {
+    const t = await setup({ api: failing('client', 'bad speakers (400)') });
+    await t.repo.update(t.id, {
+      speakers: {
+        state: 'done',
+        tries: 1,
+        engine: 'e',
+        expected: null,
+        count: 1,
+        names: {},
+        where: 'phone',
+      },
+    });
+    await t.repo.saveTurns(t.id, turnsFourSpeakers);
+    await t.run();
+    expect(await t.row()).toMatchObject({
+      stage: 'failed',
+      error: { stage: 'upload', message: 'bad speakers (400)' },
     });
   });
 
