@@ -80,4 +80,10 @@ public class Recording
 
     // What the queued run was asked to do with names and fixes already made.
     public bool SpeakersKeepFixes { get; set; }
+
+    // Where the stored speakers were found. None until a run or an upload with speakers has written them.
+    public SpeakersSource SpeakersSource { get; set; }
+
+    // The phone's name when it found the speakers.
+    public string? SpeakersPhoneName { get; set; }
 }

@@ -734,8 +734,17 @@ namespace ScribeWorks.WebApi.Migrations
                     b.Property<bool>("SpeakersKeepFixes")
                         .HasColumnType("INTEGER");
 
+                    b.Property<string>("SpeakersPhoneName")
+                        .HasColumnType("TEXT");
+
                     b.Property<int>("SpeakersProgress")
                         .HasColumnType("INTEGER");
+
+                    b.Property<string>("SpeakersSource")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT")
+                        .HasDefaultValue("None");
 
                     b.Property<string>("SpeakersState")
                         .IsRequired()
@@ -848,6 +857,28 @@ namespace ScribeWorks.WebApi.Migrations
                         .IsUnique();
 
                     b.ToTable("RecordingShares");
+                });
+
+            modelBuilder.Entity("ScribeWorks.WebApi.Features.Speakers.Data.RecordingSpeakerTurn", b =>
+                {
+                    b.Property<Guid>("RecordingId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Index")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long>("EndMs")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Number")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long>("StartMs")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("RecordingId", "Index");
+
+                    b.ToTable("RecordingSpeakerTurns");
                 });
 
             modelBuilder.Entity("ScribeWorks.WebApi.Features.Speakers.Data.Speaker", b =>
@@ -1624,6 +1655,15 @@ namespace ScribeWorks.WebApi.Migrations
                     b.HasOne("ScribeWorks.WebApi.Features.Accounts.User", null)
                         .WithMany()
                         .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ScribeWorks.WebApi.Features.Speakers.Data.RecordingSpeakerTurn", b =>
+                {
+                    b.HasOne("ScribeWorks.WebApi.Features.Recordings.Data.Recording", null)
+                        .WithMany()
+                        .HasForeignKey("RecordingId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
