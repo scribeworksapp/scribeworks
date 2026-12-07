@@ -30,8 +30,22 @@ private fun modifiersOf(element: LayoutElement): ModifiersBuilders.Modifiers? =
     else -> null
   }
 
-fun clickables(layout: LayoutElement): List<ModifiersBuilders.Clickable> =
+private fun allClickables(layout: LayoutElement): List<ModifiersBuilders.Clickable> =
   walk(layout).mapNotNull { modifiersOf(it)?.clickable }.filter { it.id.isNotEmpty() }
+
+/** The buttons: clickables that send a request to the service. The time's launch clickable is `launchClickables`. */
+fun clickables(layout: LayoutElement): List<ModifiersBuilders.Clickable> =
+  allClickables(layout).filter { it.onClick is ActionBuilders.LoadAction }
+
+private fun launchClickables(layout: LayoutElement): List<ModifiersBuilders.Clickable> =
+  allClickables(layout).filter { it.onClick is ActionBuilders.LaunchAction }
+
+private fun images(layout: LayoutElement): List<LayoutElementBuilders.Image> = walk(layout).filterIsInstance<LayoutElementBuilders.Image>()
+
+private fun hasDot(layout: LayoutElement): Boolean =
+  walk(layout).filterIsInstance<LayoutElementBuilders.Box>().any {
+    it.modifiers?.background?.color?.argb == 0xFFF0643F.toInt() && it.modifiers?.clickable == null && it.modifiers?.semantics == null
+  }
 
 private fun texts(layout: LayoutElement): List<String> =
   walk(layout).filterIsInstance<LayoutElementBuilders.Text>().map { it.text!!.value }
@@ -93,10 +107,11 @@ class TileLayoutTest {
   fun buttonsAreIconsNamedByContentDescription() {
     val layout = tileLayout(connected("recording"), 1_000_000, counter())
     val images = walk(layout).filterIsInstance<LayoutElementBuilders.Image>().map { it.resourceId!!.value }
-    assertEquals(listOf(TileIcons.PAUSE, TileIcons.BOOKMARK, TileIcons.STOP), images)
+    // The first image is the bookmark icon beside the count (W7); the rest are the buttons.
+    assertEquals(listOf(TileIcons.BOOKMARK, TileIcons.PAUSE, TileIcons.BOOKMARK, TileIcons.STOP), images)
     assertEquals(listOf("Pause", "Bookmark", "Stop"), descriptions(layout))
     val paused = walk(tileLayout(connected("paused"), 1_000_000, counter())).filterIsInstance<LayoutElementBuilders.Image>()
-    assertEquals(TileIcons.RESUME, paused.first().resourceId!!.value)
+    assertEquals(TileIcons.RESUME, paused[1].resourceId!!.value)
   }
 
   @Test
@@ -142,5 +157,45 @@ class TileLayoutTest {
   fun idleAndNotConnectedSayWhy() {
     assertTrue(TileText.NOT_RECORDING_HINT in texts(tileLayout(connected("idle", 0), 0, counter())))
     assertTrue(TileText.NOT_CONNECTED in texts(tileLayout(LinkState.NotConnected, 0, counter())))
+  }
+
+  @Test
+  fun showsTheAppNameInEveryState() {
+    for (state in listOf(connected("recording"), connected("paused"), connected("idle", 0), LinkState.NotConnected)) {
+      assertTrue("app name missing for $state", TileText.APP_NAME in texts(tileLayout(state, 1_000_000, counter())))
+    }
+  }
+
+  @Test
+  fun theRedDotShowsOnlyWhileRecording() {
+    assertTrue(hasDot(tileLayout(connected("recording"), 1_000_000, counter())))
+    assertTrue(!hasDot(tileLayout(connected("paused"), 1_000_000, counter())))
+    assertTrue(!hasDot(tileLayout(connected("idle", 0), 0, counter())))
+    assertTrue(!hasDot(tileLayout(LinkState.NotConnected, 0, counter())))
+  }
+
+  @Test
+  fun theBookmarkIconSitsBesideTheCount() {
+    val layout = tileLayout(connected("recording"), 1_000_000, counter())
+    val row = walk(layout).filterIsInstance<LayoutElementBuilders.Row>().first { r -> r.contents.any { it is LayoutElementBuilders.Image } && r.contents.any { it is LayoutElementBuilders.Text } }
+    assertEquals(TileIcons.BOOKMARK, (row.contents.first() as LayoutElementBuilders.Image).resourceId!!.value)
+    assertEquals(WatchText.bookmarks(2), row.contents.filterIsInstance<LayoutElementBuilders.Text>().single().text!!.value)
+    assertEquals(3, images(tileLayout(connected("recording", 0), 1_000_000, counter())).size)
+  }
+
+  @Test
+  fun tappingTheTimeOpensMainActivity() {
+    for (phase in listOf("recording", "paused")) {
+      val layout = tileLayout(connected(phase), 1_000_000, counter())
+      val launch = launchClickables(layout).single()
+      assertEquals(OPEN_APP_ID, launch.id)
+      val activity = (launch.onClick as ActionBuilders.LaunchAction).androidActivity!!
+      assertEquals("app.scribeworks.mobile.wear.MainActivity", activity.className)
+      assertEquals("app.scribeworks.mobile", activity.packageName)
+      val box = walk(layout).filterIsInstance<LayoutElementBuilders.Box>().first { it.modifiers?.clickable?.id == OPEN_APP_ID }
+      val time = box.contents.single() as LayoutElementBuilders.Text
+      assertTrue(time.text!!.value.contains(":"))
+    }
+    assertTrue(launchClickables(tileLayout(connected("idle", 0), 0, counter())).isEmpty())
   }
 }
