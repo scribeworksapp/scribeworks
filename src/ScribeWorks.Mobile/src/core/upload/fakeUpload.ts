@@ -101,6 +101,7 @@ const sharedRow: SharedRecordingRow = {
   sharingLabel: null,
   sharedLabel: '4 Dec · with you',
   summary: { kind: 'none', label: 'None' },
+  startedFromLockScreen: false,
 };
 
 const sharedPage: SharedRecordingsPage = {
@@ -158,6 +159,7 @@ const sharedRecordingPage: ServerRecordingPage = {
   sharingLabel: null,
   sharedLabel: 'Shared 4 Dec',
   canDownloadAudio: false,
+  startedFromLockScreen: false,
   summary: {
     state: 'none',
     stateLabel: 'No summary yet',

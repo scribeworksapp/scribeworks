@@ -2,6 +2,7 @@ import type { LiveConnection, LiveConnectionOptions } from '@scribeworks/core';
 import type { AudioDecoder } from '../core/audio/AudioDecoder';
 import type { NearbyDevicesStore } from '../core/devices/NearbyDevicesStore';
 import type { CardPermission } from '../core/recorder/CardPermission';
+import type { LockStartSetup } from '../core/recorder/LockStartSetup';
 import type { MicSource } from '../core/recorder/MicSource';
 import type { Pipeline, Stage } from '../core/pipeline/Pipeline';
 import type { RecordingsRepo } from '../core/recordings/RecordingsRepo';
@@ -46,6 +47,8 @@ export interface Services {
   // The phone mic's recording session, and whether the lock-screen card can show; one instance per JS runtime.
   mic: MicSource;
   cardPermission: CardPermission;
+  // The lock-screen start setup page's service (SCR-558).
+  lockStart: LockStartSetup;
   transcribeStage: Stage;
   uploadStage: Stage;
   // The last synced vocabulary (C-V7), kept on the phone.

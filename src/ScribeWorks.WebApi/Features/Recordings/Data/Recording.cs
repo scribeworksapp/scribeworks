@@ -56,6 +56,9 @@ public class Recording
     // Bookmark offsets into the recording in ms, ascending, no duplicates; one JSON text column. Nothing reads them back yet.
     public IReadOnlyList<long> BookmarksMs { get; set; } = [];
 
+    // How the recording was started; the phone sends it on create. Existing rows are App.
+    public RecordingStartedFrom StartedFrom { get; set; } = RecordingStartedFrom.App;
+
     public DateTimeOffset? DeletedAt { get; set; }
 
     public LinkScope LinkScope { get; set; } = LinkScope.People;

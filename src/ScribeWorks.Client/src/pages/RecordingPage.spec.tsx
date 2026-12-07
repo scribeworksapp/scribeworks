@@ -99,6 +99,37 @@ test('RecordingPage: summary card sits above the transcript', async ({ mount, pa
   expect(cardBox!.y + cardBox!.height).toBeLessThanOrEqual(transcriptBox!.y);
 });
 
+test('DetailsPanel_LockScreen_ShowsTag', async ({ mount, page }) => {
+  await page.route(`**/api/recordings/${id}`, (r) =>
+    r.fulfill({ json: { ...golden, startedFromLockScreen: true } }),
+  );
+  const component = await mount(<RecordingPageStory />, route);
+
+  await expect(component.getByLabel('Details').getByTestId('lock-screen-tag')).toHaveText(
+    'Lock screen',
+  );
+});
+
+test('DetailsPanel_App_NoTag', async ({ mount, page }) => {
+  await page.route(`**/api/recordings/${id}`, (r) =>
+    r.fulfill({ json: { ...golden, startedFromLockScreen: false } }),
+  );
+  const component = await mount(<RecordingPageStory />, route);
+
+  await expect(component.getByLabel('Details')).toContainText(golden.sourceLabel);
+  await expect(component.getByTestId('lock-screen-tag')).toHaveCount(0);
+});
+
+test('RecordingPage_Header_LockScreen_ShowsTag', async ({ mount, page }) => {
+  await page.route(`**/api/recordings/${id}`, (r) =>
+    r.fulfill({ json: { ...golden, startedFromLockScreen: true } }),
+  );
+  const component = await mount(<RecordingPageStory />, route);
+
+  const header = component.locator('p', { hasText: golden.sourceLabel }).first();
+  await expect(header.getByTestId('lock-screen-tag')).toHaveText('Lock screen');
+});
+
 test('recording: details show Copied and Transcribed only when present', async ({
   mount,
   page,

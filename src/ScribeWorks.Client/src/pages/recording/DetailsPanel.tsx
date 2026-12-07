@@ -1,3 +1,5 @@
+import type { ReactNode } from 'react';
+import { LockScreenTag } from '../../components/LockScreenTag';
 import type { RecordingPage } from '../../api/recordingsTypes';
 import type { SummaryCard } from '../../api/summaryTypes';
 import { CleanupCard } from './cleanup/CleanupCard';
@@ -13,28 +15,38 @@ export function DetailsPanel({
   summary: SummaryCard | null;
 }) {
   const owner = recording.access === 'owner';
-  const rows: [string, string][] = [
-    ...(owner ? [] : [['Owner', recording.ownerName] as [string, string]]),
-    ['Source', recording.sourceLabel],
+  const rows: [string, ReactNode][] = [
+    ...(owner ? [] : [['Owner', recording.ownerName] as [string, ReactNode]]),
+    [
+      'Source',
+      <span key="source" className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
+        {recording.sourceLabel}
+        {recording.startedFromLockScreen && <LockScreenTag />}
+      </span>,
+    ],
     ['Recorded', recording.recordedLabel],
     ...(owner && recording.copiedLabel
-      ? [['Copied', recording.copiedLabel] as [string, string]]
+      ? [['Copied', recording.copiedLabel] as [string, ReactNode]]
       : []),
     ...(recording.transcribedLabel
-      ? [['Transcribed', recording.transcribedLabel] as [string, string]]
+      ? [['Transcribed', recording.transcribedLabel] as [string, ReactNode]]
       : []),
     ...(owner && recording.uploadedLabel
-      ? [['Uploaded', recording.uploadedLabel] as [string, string]]
+      ? [['Uploaded', recording.uploadedLabel] as [string, ReactNode]]
       : []),
-    ...(owner && recording.phoneName ? [['Phone', recording.phoneName] as [string, string]] : []),
+    ...(owner && recording.phoneName
+      ? [['Phone', recording.phoneName] as [string, ReactNode]]
+      : []),
     ['Model', recording.engine],
     ...(recording.speakers.foundLabel
-      ? [['Speakers', recording.speakers.foundLabel] as [string, string]]
+      ? [['Speakers', recording.speakers.foundLabel] as [string, ReactNode]]
       : []),
     ...(recording.speakers.engineLabel
-      ? [['Diarization', recording.speakers.engineLabel] as [string, string]]
+      ? [['Diarization', recording.speakers.engineLabel] as [string, ReactNode]]
       : []),
-    ...(owner ? [['Audio', recording.audioLabel ?? 'Kept on the phone'] as [string, string]] : []),
+    ...(owner
+      ? [['Audio', recording.audioLabel ?? 'Kept on the phone'] as [string, ReactNode]]
+      : []),
   ];
   return (
     <>

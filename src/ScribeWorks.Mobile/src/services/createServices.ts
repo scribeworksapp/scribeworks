@@ -4,6 +4,7 @@ import { createDecoder } from './decoder';
 import { createDeviceDiscovery } from './deviceDiscovery';
 import { createDeviceSources } from './deviceSources';
 import { createCardPermission } from './cardPermission';
+import { createLockStart } from './lockStart';
 import { createLockCardPresenter } from './lockCardPresenter';
 import { createLockedSync } from './lockedSync';
 import { createLockedSyncSettings } from './lockedSyncSettings';
@@ -44,6 +45,7 @@ export function createServices(): Services {
   const uploadStage = createUploadStage(api, uploadSettings, mobileDataOnce);
   const pipeline = createPipeline({ stages: [transcribeStage, uploadStage] });
   const repo = createRepo();
+  const cardPermission = createCardPermission();
   return {
     repo,
     api,
@@ -63,7 +65,8 @@ export function createServices(): Services {
     sources: createSources(),
     pipeline,
     mic: createMic(repo, pipeline),
-    cardPermission: createCardPermission(),
+    cardPermission,
+    lockStart: createLockStart(cardPermission),
     transcribeStage,
     uploadStage,
     vocabularyStore,

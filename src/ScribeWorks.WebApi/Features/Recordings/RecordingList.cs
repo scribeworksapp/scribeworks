@@ -120,6 +120,7 @@ public class RecordingList(AppDbContext db, ICurrentUser currentUser, TimeProvid
         RecordingLabels.Length(r.DurationMs),
         r.Words,
         phoneName,
+        r.StartedFrom == RecordingStartedFrom.LockScreen,
         r.AudioBlobKey != null,
         ownerName,
         ownerPhotoUrl,

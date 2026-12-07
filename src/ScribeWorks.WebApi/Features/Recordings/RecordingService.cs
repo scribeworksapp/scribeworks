@@ -75,6 +75,7 @@ public class RecordingService(AppDbContext db, ICurrentUser currentUser, IRecord
             TranscribedAt = request.TranscribedAt,
             SendToWebhooks = request.SendToWebhooks,
             BookmarksMs = bookmarks,
+            StartedFrom = request.StartedFrom == "lockScreen" ? RecordingStartedFrom.LockScreen : RecordingStartedFrom.App,
         };
         db.Recordings.Add(recording);
         db.RecordingSegments.AddRange(request.Segments.Select((s, index) => new RecordingSegment
@@ -228,6 +229,7 @@ public class RecordingService(AppDbContext db, ICurrentUser currentUser, IRecord
             r.DurationMs,
             r.Words,
             read.IsOwner ? r.PhoneName : null,
+            r.StartedFrom == RecordingStartedFrom.LockScreen,
             r.Engine,
             r.Language,
             hasAudio ? $"/api/recordings/{r.Id}/audio" : null,

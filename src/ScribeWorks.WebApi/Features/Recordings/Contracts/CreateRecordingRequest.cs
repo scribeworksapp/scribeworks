@@ -22,5 +22,7 @@ public record CreateRecordingRequest(
     bool SendToWebhooks = true,
     // Optional bookmark offsets in ms. The service answers 400 for more than 1,000, a negative one or one past DurationMs, and stores them sorted without duplicates.
     IReadOnlyList<long>? BookmarksMs = null,
+    // How the recording was started: "app" (the default) or "lockScreen" (the Android tile, the iPhone control, Siri or the Action button).
+    [param: AllowedValues("app", "lockScreen", null)] string? StartedFrom = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DateTimeOffset? CopiedAt = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DateTimeOffset? TranscribedAt = null);

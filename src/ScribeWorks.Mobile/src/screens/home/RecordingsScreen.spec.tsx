@@ -402,3 +402,22 @@ describe('home shared chip', () => {
     expect(screen.queryByTestId('search-input')).toBeNull();
   });
 });
+
+describe('lock screen tag', () => {
+  it('RecordingsScreen_LockScreenRow_ShowsTag', async () => {
+    const repo = createFakeRecordingsRepo();
+    await repo.add({ ...base, externalId: 'l', startedFrom: 'lockScreen' });
+    await renderHome(repo);
+
+    expect(await screen.findByText('Lock screen')).toBeOnTheScreen();
+  });
+
+  it('RecordingsScreen_AppRow_ShowsNoTag', async () => {
+    const repo = createFakeRecordingsRepo();
+    await repo.add({ ...base, externalId: 'a' });
+    await renderHome(repo);
+
+    await screen.findByTestId('recording-row-rec-1');
+    expect(screen.queryByText('Lock screen')).toBeNull();
+  });
+});

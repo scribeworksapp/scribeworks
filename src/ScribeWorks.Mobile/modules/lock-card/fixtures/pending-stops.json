@@ -5,7 +5,8 @@
     "durationMs": 121000,
     "startedAtMs": 1765008000000,
     "utcOffsetMinutes": 420,
-    "bookmarksMs": [4200, 17500]
+    "bookmarksMs": [4200, 17500],
+    "startedFrom": "lockScreen"
   },
   {
     "id": "9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d",
@@ -13,6 +14,7 @@
     "durationMs": 33000,
     "startedAtMs": 1765011600000,
     "utcOffsetMinutes": -210,
-    "bookmarksMs": []
+    "bookmarksMs": [],
+    "startedFrom": "app"
   }
 ]

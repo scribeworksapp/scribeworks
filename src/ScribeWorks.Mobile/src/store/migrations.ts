@@ -46,6 +46,8 @@ export const migrations: readonly string[] = [
    )`,
   // Bookmark offsets in ms as a JSON array; null = none (SCR-556 C6).
   'ALTER TABLE recordings ADD COLUMN bookmarks_ms TEXT',
+  // How the recording began: 'lockScreen' from the tile, control or Siri; null = in the app (SCR-558 C4).
+  'ALTER TABLE recordings ADD COLUMN started_from TEXT',
 ];
 
 // One run per database object, so the repo and the vocabulary store can share a database without racing each other.

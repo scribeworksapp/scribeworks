@@ -17,6 +17,7 @@ public sealed class RecordingConfiguration : IEntityTypeConfiguration<Recording>
         recording.Property(r => r.SourceKind).HasConversion<string>();
         recording.Property(r => r.LinkScope).HasConversion<string>().HasDefaultValue(LinkScope.People);
         recording.Property(r => r.SpeakersState).HasConversion<string>().HasDefaultValue(SpeakersState.None);
+        recording.Property(r => r.StartedFrom).HasConversion<string>().HasDefaultValue(RecordingStartedFrom.App);
         recording.Property(r => r.Title).HasMaxLength(Recording.TITLE_MAX);
         recording.Property(r => r.ExternalId).HasMaxLength(Recording.EXTERNAL_ID_MAX);
         recording.Property(r => r.BookmarksMs).AsJson("BookmarksMs").HasDefaultValue(new List<long>());
