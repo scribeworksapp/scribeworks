@@ -12,6 +12,7 @@ data class PendingStop(
   val startedAtMs: Long,
   val utcOffsetMinutes: Int,
   val bookmarksMs: List<Long>,
+  val startedFrom: StartedFrom,
 ) {
   fun toMap(): Map<String, Any> = mapOf(
     "id" to id,
@@ -20,6 +21,7 @@ data class PendingStop(
     "startedAtMs" to startedAtMs,
     "utcOffsetMinutes" to utcOffsetMinutes,
     "bookmarksMs" to bookmarksMs,
+    "startedFrom" to startedFrom.wire,
   )
 }
 
@@ -38,6 +40,7 @@ object PendingStops {
           .put("startedAtMs", stop.startedAtMs)
           .put("utcOffsetMinutes", stop.utcOffsetMinutes)
           .put("bookmarksMs", JSONArray(stop.bookmarksMs))
+          .put("startedFrom", stop.startedFrom.wire)
       )
     }
     return array.toString()
@@ -55,6 +58,8 @@ object PendingStops {
         startedAtMs = o.getLong("startedAtMs"),
         utcOffsetMinutes = o.getInt("utcOffsetMinutes"),
         bookmarksMs = (0 until marks.length()).map { marks.getLong(it) },
+        // Files written before the lock-screen start have no key: those recordings began in the app.
+        startedFrom = StartedFrom.fromWire(o.optString("startedFrom", null)),
       )
     }
   }

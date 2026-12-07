@@ -61,4 +61,22 @@ class RecorderStateTest {
     state.start("b", 2_000, 0, 0)
     assertEquals("b", state.id)
   }
+
+  @Test
+  fun `stop carries where the recording started`() {
+    val state = RecorderState()
+    state.start("a", 0, 0, 0, from = StartedFrom.LOCK_SCREEN)
+    assertEquals(StartedFrom.LOCK_SCREEN, state.stop(1_000, "file:///a") { }.startedFrom)
+  }
+
+  @Test
+  fun `a recording started without a source began in the app`() {
+    val state = RecorderState()
+    state.start("a", 0, 0, 0)
+    assertEquals(StartedFrom.APP, state.stop(1_000, "file:///a") { }.startedFrom)
+    state.start("b", 0, 0, 0, from = StartedFrom.LOCK_SCREEN)
+    state.stop(1_000, "file:///b") { }
+    state.start("c", 0, 0, 0)
+    assertEquals(StartedFrom.APP, state.stop(1_000, "file:///c") { }.startedFrom)
+  }
 }

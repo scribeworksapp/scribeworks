@@ -13,10 +13,14 @@ export interface NewRecording {
   // Defaults to 'queued'; a source still copying from a device adds 'copying'.
   stage?: PipelineStage;
   bookmarksMs?: number[];
+  startedFrom?: 'lockScreen';
 }
 
 export type RecordingPatch = Partial<
-  Omit<LocalRecording, 'id' | 'sourceKind' | 'externalId' | 'createdAt' | 'bookmarksMs'>
+  Omit<
+    LocalRecording,
+    'id' | 'sourceKind' | 'externalId' | 'createdAt' | 'bookmarksMs' | 'startedFrom'
+  >
 >;
 
 export interface RecordingsRepo {

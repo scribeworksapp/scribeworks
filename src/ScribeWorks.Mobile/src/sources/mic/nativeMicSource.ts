@@ -50,6 +50,7 @@ export function createNativeMicSource(
       audioUri: stop.fileUri,
       mimeType: MIME_TYPE,
       bookmarksMs: stop.bookmarksMs,
+      ...(stop.startedFrom === 'lockScreen' ? { startedFrom: 'lockScreen' as const } : {}),
     });
     if (stopping) saved.set(stop.id, recording);
     pipeline.kick();

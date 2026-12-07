@@ -20,6 +20,13 @@ describe('Icon', () => {
     expect(StyleSheet.flatten(glyph().props.style).fontSize).toBe(24);
   });
 
+  it('TabIcon_Lock_Renders', async () => {
+    await render(<Icon name="lock" color="#123456" />);
+
+    expect(glyph()).toBeOnTheScreen();
+    expect(StyleSheet.flatten(glyph().props.style).color).toBe('#123456');
+  });
+
   it('Icon: each role has its own glyph', async () => {
     const drawn = new Set<string>();
     for (const name of ['recordings', 'sources', 'settings'] as const) {

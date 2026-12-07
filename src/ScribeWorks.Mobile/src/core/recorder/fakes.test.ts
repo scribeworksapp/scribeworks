@@ -89,6 +89,44 @@ describe('fakeLockCard', () => {
     expect(card.getStatus().phase).toBe('idle');
   });
 
+  it('fakeLockCard_LockScreenStart_StopCarriesLockScreen', async () => {
+    const card = createFakeLockCard();
+    await card.startFromLockScreen();
+
+    expect(card.getStatus().phase).toBe('recording');
+    expect((await card.stop()).startedFrom).toBe('lockScreen');
+  });
+
+  it('fakeLockCard_AppStart_StopCarriesApp', async () => {
+    const card = createFakeLockCard();
+    await card.startFromLockScreen();
+    await card.stop();
+    await card.start();
+
+    expect((await card.stop()).startedFrom).toBe('app');
+  });
+
+  it('fakeLockCard_LockStartStatus_DefaultsAndSet', async () => {
+    const card = createFakeLockCard();
+    expect(await card.lockStartStatus()).toEqual({
+      enabled: false,
+      supported: true,
+      tileAdded: false,
+    });
+
+    await card.setLockStartEnabled(true);
+    expect((await card.lockStartStatus()).enabled).toBe(true);
+    expect(await card.requestAddTile()).toBe('added');
+    expect((await card.lockStartStatus()).tileAdded).toBe(true);
+
+    card.setLockStart({ enabled: false, supported: false, tileAdded: null });
+    expect(await card.lockStartStatus()).toEqual({
+      enabled: false,
+      supported: false,
+      tileAdded: null,
+    });
+  });
+
   it('failNext makes the next call reject, once', async () => {
     const card = createFakeLockCard();
     card.failNext('start', new Error('mic busy'));
