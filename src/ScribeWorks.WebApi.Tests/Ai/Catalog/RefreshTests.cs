@@ -1,0 +1,121 @@
+using Microsoft.Extensions.DependencyInjection;
+using ScribeWorks.WebApi.Features.Ai.Catalog;
+using ScribeWorks.WebApi.Features.Ai.Data;
+using ScribeWorks.WebApi.Features.Ai.Routing;
+using ScribeWorks.WebApi.Tests.Ai.Kit;
+using ScribeWorks.WebApi.Tests.Summaries.Settings;
+
+namespace ScribeWorks.WebApi.Tests.Ai.Catalog;
+
+[TestFixture]
+public class RefreshTests : AiApiFixture
+{
+    private Task RefreshAsync(Guid providerId)
+    {
+        using var scope = Factory.Services.CreateScope();
+        return scope.ServiceProvider.GetRequiredService<IModelCatalog>().RefreshAsync(providerId, CancellationToken.None);
+    }
+
+    [Test]
+    public async Task Refresh_WhenModelDisappears_ShouldMarkGone()
+    {
+        var provider = await Ai.ProviderAsync();
+        CatalogFixtures.RespondHealthy(Llm);
+        await RefreshAsync(provider.Id);
+        (await Ai.ReadModelAsync(provider.Id, "qwen3:8b"))!.GoneAt.ShouldBeNull();
+        Clock.Advance(TimeSpan.FromMinutes(10));
+
+        CatalogFixtures.RespondHealthy(Llm, FakeLlmHandler.Models("qwen3:14b"));
+        await RefreshAsync(provider.Id);
+
+        (await Ai.ReadModelAsync(provider.Id, "qwen3:8b"))!.GoneAt.ShouldBe(Clock.GetUtcNow());
+        (await Ai.ReadModelAsync(provider.Id, "qwen3:14b"))!.GoneAt.ShouldBeNull();
+    }
+
+    [Test]
+    public async Task Refresh_WhenModelComesBack_ShouldClearGone()
+    {
+        var provider = await Ai.ProviderAsync();
+        await Ai.ModelAsync(provider.Id, "qwen3:8b", m => m.GoneAt = Clock.GetUtcNow());
+        CatalogFixtures.RespondHealthy(Llm);
+
+        await RefreshAsync(provider.Id);
+
+        (await Ai.ReadModelAsync(provider.Id, "qwen3:8b"))!.GoneAt.ShouldBeNull();
+    }
+
+    [Test]
+    public async Task Refresh_ForOllama_ShouldReadSizeAndContext()
+    {
+        var provider = await Ai.ProviderAsync();
+        CatalogFixtures.RespondHealthy(Llm);
+
+        await RefreshAsync(provider.Id);
+
+        var model = (await Ai.ReadModelAsync(provider.Id, "qwen3:14b"))!;
+        model.ContextTokens.ShouldBe(40960);
+        model.SizeBytes.ShouldBe(9276198565);
+        model.PriceInPerMillion.ShouldBeNull();
+        (await Ai.ReadProviderAsync(provider.Id))!.Status.ShouldBe(ProviderStatus.Working);
+    }
+
+    [Test]
+    public async Task Refresh_ForOpenRouter_ShouldReadPricesAndZdr()
+    {
+        var provider = await Ai.ProviderAsync(
+            p => { p.Kind = ProviderKind.OpenRouter; p.Where = ModelWhere.Cloud; p.BaseUrl = CatalogFixtures.OPENROUTER_URL; }, "sk-or-test-1234");
+        CatalogFixtures.RespondHealthy(Llm);
+
+        await RefreshAsync(provider.Id);
+
+        var priced = (await Ai.ReadModelAsync(provider.Id, "mistralai/mistral-small-3.2"))!;
+        priced.PriceInPerMillion.ShouldBe(0.075m);
+        priced.PriceOutPerMillion.ShouldBe(0.2m);
+        priced.ContextTokens.ShouldBe(128000);
+        priced.Label.ShouldBe("Mistral Small 3.2");
+        priced.HasZdrHost.ShouldBeTrue();
+        (await Ai.ReadModelAsync(provider.Id, "vendor/keeps-text"))!.HasZdrHost.ShouldBeFalse();
+        (await Ai.ReadModelAsync(provider.Id, "openrouter/auto"))!.PriceInPerMillion.ShouldBeNull();
+        Llm.Requests.ShouldContain("GET /api/v1/models Bearer sk-or-test-1234");
+    }
+
+    [Test]
+    public async Task Refresh_WhenZdrListFails_ShouldKeepWhatIsStored()
+    {
+        var provider = await Ai.ProviderAsync(
+            p => { p.Kind = ProviderKind.OpenRouter; p.Where = ModelWhere.Cloud; p.BaseUrl = CatalogFixtures.OPENROUTER_URL; });
+        await Ai.ModelAsync(provider.Id, "vendor/keeps-text", m => m.HasZdrHost = true);
+        Llm.Respond = request => request.RequestUri!.AbsolutePath == "/api/v1/models"
+            ? FakeLlmHandler.Json(System.Net.HttpStatusCode.OK, CatalogFixtures.OPENROUTER_MODELS)
+            : FakeLlmHandler.Json(System.Net.HttpStatusCode.InternalServerError, "{}");
+
+        await RefreshAsync(provider.Id);
+
+        (await Ai.ReadModelAsync(provider.Id, "vendor/keeps-text"))!.HasZdrHost.ShouldBeTrue();
+        (await Ai.ReadProviderAsync(provider.Id))!.Status.ShouldBe(ProviderStatus.Working);
+    }
+
+    [Test]
+    public async Task Refresh_WhenUnreachable_ShouldReportUnreachable()
+    {
+        var provider = await Ai.ProviderAsync();
+        await Ai.ModelAsync(provider.Id, "qwen3:14b");
+        Llm.Respond = _ => throw new HttpRequestException("connection refused");
+
+        await RefreshAsync(provider.Id);
+
+        (await Ai.ReadProviderAsync(provider.Id))!.Status.ShouldBe(ProviderStatus.Unreachable);
+        (await Ai.ReadModelAsync(provider.Id, "qwen3:14b"))!.GoneAt.ShouldBeNull("an unreachable server says nothing about its models");
+    }
+
+    [Test]
+    public async Task Refresh_WhenKeyRefused_ShouldReportKeyRefused()
+    {
+        var provider = await Ai.ProviderAsync(p => { p.Kind = ProviderKind.Custom; p.Where = ModelWhere.Cloud; }, "sk-bad-0000");
+        Llm.Respond = _ => FakeLlmHandler.Json(System.Net.HttpStatusCode.Unauthorized, "{}");
+
+        await RefreshAsync(provider.Id);
+
+        (await Ai.ReadProviderAsync(provider.Id))!.Status.ShouldBe(ProviderStatus.KeyRefused);
+    }
+}
