@@ -198,6 +198,17 @@ export function SharedRecordingScreen() {
           </Pressable>
         )}
       </View>
+      <View
+        style={[styles.banner, { backgroundColor: colors.infoSoft }]}
+        testID="shared-banner"
+        accessibilityLabel={`Shared by ${rec.ownerName}, view only`}
+        accessible
+      >
+        <Icon name="share" color={colors.info} size={20} />
+        <Text style={[styles.bannerText, { color: colors.info }]}>
+          {`Shared by ${rec.ownerName} · view only`}
+        </Text>
+      </View>
       <View style={styles.metaRow}>
         <Text testID="shared-owner" style={[styles.meta, { color: colors.ink }]}>
           {rec.ownerName}
@@ -369,6 +380,15 @@ const styles = StyleSheet.create({
   center: { alignItems: 'center', justifyContent: 'center' },
   message: { fontSize: 18, lineHeight: 26, fontFamily: fonts.regular, textAlign: 'center' },
   action: { paddingVertical: 10, alignSelf: 'flex-start' },
+  banner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+  },
+  bannerText: { fontFamily: fonts.regular, fontSize: 16 },
   titleRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
   titleText: { flex: 1 },
   backdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.4)' },

@@ -50,6 +50,12 @@ describe('shared recording', () => {
     expect(screen.getByText('Voice note.m4a')).toBeOnTheScreen();
   });
 
+  it('says whose recording it is and that it is view only', async () => {
+    await setup();
+    await screen.findByText('Okay, let us start.');
+    expect(screen.getByTestId('shared-banner')).toHaveTextContent('Shared by Mia Chen · view only');
+  });
+
   it('streams the server audio with its bearer header', async () => {
     await setup();
     await screen.findByText('Okay, let us start.');
