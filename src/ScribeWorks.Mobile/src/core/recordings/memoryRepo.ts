@@ -1,5 +1,5 @@
 import type { NewRecording, RecordingPatch, RecordingsRepo } from './RecordingsRepo';
-import type { LocalRecording, Segment } from './types';
+import type { LocalRecording, Segment, SpeakerTurn } from './types';
 
 export interface MemoryRepoOptions {
   now?: () => string;
@@ -12,6 +12,7 @@ export function createMemoryRepo(options: MemoryRepoOptions = {}): RecordingsRep
   const newId = options.newId ?? (() => `rec-${++counter}`);
   const rows = new Map<string, LocalRecording>();
   const segmentsById = new Map<string, Segment[]>();
+  const turnsById = new Map<string, SpeakerTurn[]>();
   const listeners = new Set<() => void>();
   const notify = () => listeners.forEach((l) => l());
 
@@ -48,6 +49,15 @@ export function createMemoryRepo(options: MemoryRepoOptions = {}): RecordingsRep
         audioUploaded: false,
         sendToWebhooks: true,
         createdAt: now(),
+        speakers: {
+          state: 'pending',
+          tries: 0,
+          engine: null,
+          expected: null,
+          count: 0,
+          names: {},
+          where: null,
+        },
       };
       rows.set(recording.id, recording);
       segmentsById.set(recording.id, []);
@@ -63,7 +73,7 @@ export function createMemoryRepo(options: MemoryRepoOptions = {}): RecordingsRep
       return rows.get(id);
     },
     async segments(id) {
-      return [...(segmentsById.get(id) ?? [])];
+      return (segmentsById.get(id) ?? []).map((s) => ({ ...s }));
     },
     async appendSegments(id, segments) {
       must(id);
@@ -73,6 +83,28 @@ export function createMemoryRepo(options: MemoryRepoOptions = {}): RecordingsRep
     async clearSegments(id) {
       must(id);
       segmentsById.set(id, []);
+      notify();
+    },
+    async turns(id) {
+      return (turnsById.get(id) ?? []).map((t) => ({ ...t }));
+    },
+    async saveTurns(id, turns) {
+      must(id);
+      turnsById.set(
+        id,
+        turns.map((t) => ({ ...t })),
+      );
+      notify();
+    },
+    async updateSegmentSpeakers(id, speakers) {
+      must(id);
+      const lines = segmentsById.get(id) ?? [];
+      if (speakers.length !== lines.length)
+        throw new Error(`Expected ${lines.length} speakers, got ${speakers.length}`);
+      segmentsById.set(
+        id,
+        lines.map((line, i) => ({ ...line, speaker: speakers[i] })),
+      );
       notify();
     },
     async update(id, patch) {

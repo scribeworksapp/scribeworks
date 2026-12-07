@@ -3,7 +3,13 @@ import type {
   RecordingPatch,
   RecordingsRepo,
 } from '../core/recordings/RecordingsRepo';
-import type { LocalRecording, PipelineStage, Segment } from '../core/recordings/types';
+import type {
+  LocalRecording,
+  PhoneSpeakers,
+  PipelineStage,
+  Segment,
+  SpeakerTurn,
+} from '../core/recordings/types';
 import type { SourceKind } from '../core/sources/types';
 import { migrate } from './migrations';
 import type { SqlDb, SqlValue } from './SqlDb';
@@ -39,6 +45,7 @@ interface Row {
   deleted_at: string | null;
   bookmarks_ms: string | null;
   started_from: string | null;
+  speakers: string | null;
 }
 
 function toRecording(row: Row): LocalRecording {
@@ -69,6 +76,7 @@ function toRecording(row: Row): LocalRecording {
   if (row.deleted_at !== null) rec.deletedAt = row.deleted_at;
   if (row.bookmarks_ms !== null) rec.bookmarksMs = JSON.parse(row.bookmarks_ms) as number[];
   if (row.started_from === 'lockScreen') rec.startedFrom = 'lockScreen';
+  if (row.speakers !== null) rec.speakers = JSON.parse(row.speakers) as PhoneSpeakers;
   return rec;
 }
 
@@ -95,6 +103,17 @@ const patchColumns: Record<keyof RecordingPatch, (v: never) => Record<string, Sq
   engine: (v: string | undefined) => ({ engine: v ?? null }),
   sendToWebhooks: (v: boolean) => ({ send_to_webhooks: v ? 1 : 0 }),
   deletedAt: (v: string | undefined) => ({ deleted_at: v ?? null }),
+  speakers: (v: PhoneSpeakers | undefined) => ({ speakers: v ? JSON.stringify(v) : null }),
+};
+
+const initialSpeakers: PhoneSpeakers = {
+  state: 'pending',
+  tries: 0,
+  engine: null,
+  expected: null,
+  count: 0,
+  names: {},
+  where: null,
 };
 
 export function createSqliteRepo(db: SqlDb, options: SqliteRepoOptions): RecordingsRepo {
@@ -162,8 +181,8 @@ export function createSqliteRepo(db: SqlDb, options: SqliteRepoOptions): Recordi
         const id = options.newId();
         await db.run(
           `INSERT INTO recordings (id, source_kind, source_name, external_id, title, recorded_at, duration_ms,
-             audio_uri, mime_type, stage, progress, audio_uploaded, created_at, bookmarks_ms, started_from)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, ?, ?, ?)`,
+             audio_uri, mime_type, stage, progress, audio_uploaded, created_at, bookmarks_ms, started_from, speakers)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, ?, ?, ?, ?)`,
           [
             id,
             input.sourceKind,
@@ -178,6 +197,7 @@ export function createSqliteRepo(db: SqlDb, options: SqliteRepoOptions): Recordi
             options.now(),
             input.bookmarksMs?.length ? JSON.stringify(input.bookmarksMs) : null,
             input.startedFrom ?? null,
+            JSON.stringify(initialSpeakers),
           ],
         );
         const recording = toRecording(await must(id));
@@ -201,11 +221,21 @@ export function createSqliteRepo(db: SqlDb, options: SqliteRepoOptions): Recordi
     segments: (id) =>
       serial(async () =>
         (
-          await db.all<{ start_ms: number; end_ms: number; text: string }>(
-            'SELECT start_ms, end_ms, text FROM segments WHERE recording_id = ? ORDER BY seq',
+          await db.all<{
+            start_ms: number;
+            end_ms: number;
+            text: string;
+            speaker: number | null;
+          }>(
+            'SELECT start_ms, end_ms, text, speaker FROM segments WHERE recording_id = ? ORDER BY seq',
             [id],
           )
-        ).map((s): Segment => ({ startMs: s.start_ms, endMs: s.end_ms, text: s.text })),
+        ).map((s): Segment => ({
+          startMs: s.start_ms,
+          endMs: s.end_ms,
+          text: s.text,
+          ...(s.speaker !== null && { speaker: s.speaker }),
+        })),
       ),
     appendSegments: (id, segments) =>
       serial(async () => {
@@ -218,8 +248,8 @@ export function createSqliteRepo(db: SqlDb, options: SqliteRepoOptions): Recordi
           let seq = (last[0]?.last ?? -1) + 1;
           for (const s of segments)
             await db.run(
-              'INSERT INTO segments (recording_id, seq, start_ms, end_ms, text) VALUES (?, ?, ?, ?, ?)',
-              [id, seq++, s.startMs, s.endMs, s.text],
+              'INSERT INTO segments (recording_id, seq, start_ms, end_ms, text, speaker) VALUES (?, ?, ?, ?, ?, ?)',
+              [id, seq++, s.startMs, s.endMs, s.text, s.speaker ?? null],
             );
         });
         notify();
@@ -228,6 +258,50 @@ export function createSqliteRepo(db: SqlDb, options: SqliteRepoOptions): Recordi
       serial(async () => {
         await must(id);
         await db.run('DELETE FROM segments WHERE recording_id = ?', [id]);
+        notify();
+      }),
+    turns: (id) =>
+      serial(async () =>
+        (
+          await db.all<{ start_ms: number; end_ms: number; speaker: number }>(
+            'SELECT start_ms, end_ms, speaker FROM speaker_turns WHERE recording_id = ? ORDER BY seq',
+            [id],
+          )
+        ).map((t): SpeakerTurn => ({ startMs: t.start_ms, endMs: t.end_ms, speaker: t.speaker })),
+      ),
+    saveTurns: (id, turns) =>
+      serial(async () => {
+        await must(id);
+        await db.transaction(async () => {
+          await db.run('DELETE FROM speaker_turns WHERE recording_id = ?', [id]);
+          let seq = 0;
+          for (const t of turns)
+            await db.run(
+              'INSERT INTO speaker_turns (recording_id, seq, start_ms, end_ms, speaker) VALUES (?, ?, ?, ?, ?)',
+              [id, seq++, t.startMs, t.endMs, t.speaker],
+            );
+        });
+        notify();
+      }),
+    updateSegmentSpeakers: (id, speakers) =>
+      serial(async () => {
+        await must(id);
+        const count = (
+          await db.all<{ n: number }>('SELECT COUNT(*) AS n FROM segments WHERE recording_id = ?', [
+            id,
+          ])
+        )[0].n;
+        if (speakers.length !== count)
+          throw new Error(`Expected ${count} speakers, got ${speakers.length}`);
+        await db.transaction(async () => {
+          let seq = 0;
+          for (const speaker of speakers)
+            await db.run('UPDATE segments SET speaker = ? WHERE recording_id = ? AND seq = ?', [
+              speaker,
+              id,
+              seq++,
+            ]);
+        });
         notify();
       }),
     update: (id, patch) => serial(() => save(id, patch)),

@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { NewRecording, RecordingsRepo } from './RecordingsRepo';
+import { turnsFourSpeakers } from './speakerRows.fixture';
 
 function input(over: Partial<NewRecording> = {}): NewRecording {
   return {
@@ -76,6 +77,77 @@ export function describeRecordingsRepoContract(
       expect((await repo.update(locked.recording.id, { progress: 0.5 })).startedFrom).toBe(
         'lockScreen',
       );
+    });
+
+    it('speakers: a new row starts pending with nothing found', async () => {
+      const { recording } = await repo.add(input());
+
+      expect(recording.speakers).toEqual({
+        state: 'pending',
+        tries: 0,
+        engine: null,
+        expected: null,
+        count: 0,
+        names: {},
+        where: null,
+      });
+      expect((await repo.get(recording.id))?.speakers).toEqual(recording.speakers);
+    });
+
+    it('speakers: an update round-trips the state, names and reason', async () => {
+      const { recording } = await repo.add(input());
+      const speakers = {
+        ...recording.speakers!,
+        state: 'skipped' as const,
+        where: 'server' as const,
+        reason: 'no_models' as const,
+        names: { 1: 'Ana', 2: 'Bo' },
+        error: 'x',
+      };
+
+      await repo.update(recording.id, { speakers });
+
+      expect((await repo.get(recording.id))?.speakers).toEqual(speakers);
+      expect((await repo.list())[0].speakers).toEqual(speakers);
+    });
+
+    it('speakers: turns round-trip in order and saving replaces them', async () => {
+      const { recording } = await repo.add(input());
+      expect(await repo.turns(recording.id)).toEqual([]);
+
+      await repo.saveTurns(recording.id, turnsFourSpeakers);
+      expect(await repo.turns(recording.id)).toEqual(turnsFourSpeakers);
+
+      await repo.saveTurns(recording.id, turnsFourSpeakers.slice(0, 2));
+      expect(await repo.turns(recording.id)).toEqual(turnsFourSpeakers.slice(0, 2));
+    });
+
+    it('speakers: segment speakers are absent until set, then read back by position', async () => {
+      const { recording } = await repo.add(input());
+      await repo.appendSegments(recording.id, [
+        { startMs: 0, endMs: 1000, text: 'a' },
+        { startMs: 1000, endMs: 2000, text: 'b' },
+        { startMs: 2000, endMs: 3000, text: 'c' },
+      ]);
+      expect((await repo.segments(recording.id)).map((s) => s.speaker)).toEqual([
+        undefined,
+        undefined,
+        undefined,
+      ]);
+
+      await repo.updateSegmentSpeakers(recording.id, [1, null, 2]);
+
+      const lines = await repo.segments(recording.id);
+      expect(lines.map((l) => l.speaker ?? null)).toEqual([1, null, 2]);
+      expect(lines.map((l) => l.text)).toEqual(['a', 'b', 'c']);
+      await expect(repo.updateSegmentSpeakers(recording.id, [1])).rejects.toThrow();
+    });
+
+    it('speakers: appended segments keep a speaker they carry', async () => {
+      const { recording } = await repo.add(input());
+      await repo.appendSegments(recording.id, [{ startMs: 0, endMs: 1000, text: 'a', speaker: 3 }]);
+
+      expect((await repo.segments(recording.id))[0].speaker).toBe(3);
     });
 
     it('list is newest recordedAt first and filters by source', async () => {
