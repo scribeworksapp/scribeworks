@@ -27,6 +27,11 @@ public sealed class SummaryJobRunner(
 {
     private const int RETRIES = 2;
 
+    // D16: how long a job waits for its provider before it is tried again.
+    public static readonly TimeSpan WaitBetweenTries = TimeSpan.FromMinutes(5);
+
+    public const string MODEL_GONE_TEXT = "The model for this summary isn't available any more. An admin can pick another in Settings › AI.";
+
     public async Task RunAsync(Guid recordingId, CancellationToken cancellationToken)
     {
         var summary = await db.Summaries.SingleOrDefaultAsync(s => s.RecordingId == recordingId, cancellationToken);
@@ -72,9 +77,14 @@ public sealed class SummaryJobRunner(
                 await SummariseAsync(summary, chosen, transcript, route, run, cancellationToken);
             }
         }
+        catch (LlmFailureException failure) when (FallbackRule.IsProviderLevel(failure.Failure.Kind) && !(failure.Failure.Kind == LlmFailureKind.ModelNotFound && FallbackRule.AllowedFallback(route) == null))
+        {
+            await WaitAsync(summary, failure.Failure.ProviderId, cancellationToken);
+        }
         catch (LlmFailureException failure)
         {
-            await FailAsync(summary, await WithPartsKeptAsync(summary, failure.Failure.Message, cancellationToken), cancellationToken);
+            var message = failure.Failure.Kind == LlmFailureKind.ModelNotFound ? MODEL_GONE_TEXT : failure.Failure.Message;
+            await FailAsync(summary, await WithPartsKeptAsync(summary, message, cancellationToken), cancellationToken);
         }
     }
 
@@ -204,7 +214,7 @@ public sealed class SummaryJobRunner(
             {
                 return await call();
             }
-            catch (LlmFailureException)
+            catch (LlmFailureException failure) when (!FallbackRule.IsProviderLevel(failure.Failure.Kind))
             {
                 failures = madeProgress() ? 1 : failures + 1;
                 if (failures > RETRIES)
@@ -213,6 +223,17 @@ public sealed class SummaryJobRunner(
                 }
             }
         }
+    }
+
+    // Every model this task may use failed at the provider (D16): the job holds, keeps its saved parts, and is queued again at RetryAt.
+    private async Task WaitAsync(Summary summary, Guid? providerId, CancellationToken cancellationToken)
+    {
+        summary.State = SummaryState.Waiting;
+        summary.WaitingForProviderId = providerId;
+        summary.RetryAt = clock.GetUtcNow() + WaitBetweenTries;
+        summary.Position = null;
+        summary.Error = null;
+        await SaveAsync(summary, cancellationToken);
     }
 
     private async Task FailAsync(Summary summary, string error, CancellationToken cancellationToken)

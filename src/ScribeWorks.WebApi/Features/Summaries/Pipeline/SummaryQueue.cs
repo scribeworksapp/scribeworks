@@ -62,6 +62,8 @@ public sealed class SummaryQueue(IServiceScopeFactory scopes, SummaryWork work, 
             summary.RequestedByUserId = job.RequestedByUserId;
             summary.OverrideProviderId = job.OverrideModel?.ProviderId;
             summary.OverrideModelId = job.OverrideModel?.ModelId;
+            summary.WaitingForProviderId = null;
+            summary.RetryAt = null;
             summary.QueuedAt = now;
             summary.StartedAt = null;
             summary.UpdatedAt = now;

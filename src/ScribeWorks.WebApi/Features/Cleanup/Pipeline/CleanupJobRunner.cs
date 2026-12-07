@@ -36,6 +36,9 @@ public sealed class CleanupJobRunner(
     TimeProvider clock,
     ILogger<CleanupJobRunner> logger) : ICleanupJobRunner
 {
+    // D16: how long a job waits for its provider before it is tried again.
+    public static readonly TimeSpan WaitBetweenTries = TimeSpan.FromMinutes(5);
+
     public async Task RunAsync(Guid recordingId, int? partIndex, CancellationToken cancellationToken)
     {
         var transcript = await db.CleanTranscripts.SingleOrDefaultAsync(t => t.RecordingId == recordingId, cancellationToken);
@@ -98,7 +101,7 @@ public sealed class CleanupJobRunner(
         catch (LlmFailureException failure)
         {
             await progress.FlushAsync();
-            await FailAsync(transcript, recording.UserId, part != null, failure.Failure.Kind, cancellationToken);
+            await StopAsync(transcript, recording.UserId, part != null, failure.Failure.Kind, failure.Failure.ProviderId, route, cancellationToken);
             return;
         }
         await progress.FlushAsync();
@@ -106,7 +109,7 @@ public sealed class CleanupJobRunner(
         bool InFailedPart(int i) => output.FailedParts.Any(f => i >= f.FromIndex && i <= f.ToIndex);
         if (raw.Count > 0 && raw.All(s => InFailedPart(s.Index)))
         {
-            await FailAsync(transcript, recording.UserId, part != null, output.FailureKind ?? LlmFailureKind.BadResponse, cancellationToken);
+            await StopAsync(transcript, recording.UserId, part != null, output.FailureKind ?? LlmFailureKind.BadResponse, output.FailedProviderId, route, cancellationToken);
             return;
         }
 
@@ -233,6 +236,25 @@ public sealed class CleanupJobRunner(
         db.VocabularyApplications.AddRange(existing.Select(id => new VocabularyApplication { TermId = id, RecordingId = recordingId, Count = counts[id], LastAppliedAt = now }));
         await db.SaveChangesAsync(cancellationToken);
     }
+
+    // A total failure. When every model the task may use failed at the provider (D16), a whole run waits and is queued again at
+    // RetryAt; a retry of one part keeps today's outcome, so the clean text it has stays. Anything else fails.
+    private Task StopAsync(CleanTranscript transcript, Guid ownerId, bool isPart, LlmFailureKind kind, Guid? providerId, TaskRoute route, CancellationToken cancellationToken)
+    {
+        var waits = !isPart && FallbackRule.IsProviderLevel(kind) && !(kind == LlmFailureKind.ModelNotFound && FallbackRule.AllowedFallback(route) == null);
+        return waits ? WaitAsync(transcript, ownerId, providerId, cancellationToken) : FailAsync(transcript, ownerId, isPart, kind, cancellationToken);
+    }
+
+    private Task WaitAsync(CleanTranscript transcript, Guid ownerId, Guid? providerId, CancellationToken cancellationToken) =>
+        EndAsync(transcript, ownerId, t =>
+        {
+            t.State = CleanTranscriptState.Waiting;
+            t.WaitingForProviderId = providerId;
+            t.RetryAt = clock.GetUtcNow() + WaitBetweenTries;
+            t.FailureKind = null;
+            t.RerunRequested = false;
+            db.Entry(t).Property(x => x.RerunRequested).IsModified = true;
+        }, cancellationToken);
 
     // A total failure. A failed retry of one part leaves a transcript that has clean text Partial, with the same failed parts; anything else is Failed.
     private Task FailAsync(CleanTranscript transcript, Guid ownerId, bool isPart, LlmFailureKind kind, CancellationToken cancellationToken) =>
