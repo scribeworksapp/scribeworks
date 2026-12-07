@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
+import { PlayIcon, ScissorsIcon, SwapIcon } from '../../../components/icons';
 import { ApiError } from '../../../api/client';
 import type { TranscriptSegment } from '../../../api/recordingsTypes';
 import { moveSegments, splitSegment } from '../../../api/speakers';
@@ -7,7 +8,7 @@ import { SpeakerAvatar } from './SpeakerAvatar';
 import { testIds } from './testIds';
 import { useModal } from './useModal';
 import type { OpenVia } from './useLineGestures';
-import { wordLabel, wordStarts } from './wordAt';
+import { rangeOver, wordLabel, wordStarts } from './wordAt';
 
 // The words for each way a split or a move can fail (K3).
 export function lineErrorText(error: unknown): string {
@@ -28,11 +29,13 @@ type Props = {
   at: { x: number; y: number };
   // Where the second part would start: null when the pointer was on the first word, or there was no pointer.
   splitAt: number | null;
+  // The line's text element, to mark where the second part starts.
+  lineElement?: HTMLElement | null;
   onClose: () => void;
 };
 
 // W10: split the line before a word, move the whole line, or play from it.
-export function SplitLineMenu({ segment, via, at, splitAt, onClose }: Props) {
+export function SplitLineMenu({ segment, via, at, splitAt, lineElement = null, onClose }: Props) {
   const { recording, apply, seek } = useSpeakerActions();
   const rows = recording.speakers.rows;
   const others = rows.filter((row) => row.id !== segment.speakerId);
@@ -43,6 +46,9 @@ export function SplitLineMenu({ segment, via, at, splitAt, onClose }: Props) {
   const [sending, setSending] = useState(false);
   const menu = useRef<HTMLDivElement>(null);
   const labelId = useId();
+  const valueId = useId();
+  const [picking, setPicking] = useState(false);
+  const listbox = useRef<HTMLDivElement>(null);
   const needsPicker = via === 'key' && splitAt === null;
 
   useModal(menu, onClose, '[role="menuitem"], select');
@@ -70,6 +76,51 @@ export function SplitLineMenu({ segment, via, at, splitAt, onClose }: Props) {
     items[(next + items.length) % items.length]?.focus();
   };
 
+  // A dotted underline under the second part, from the word at the caret to the end of the line.
+  useEffect(() => {
+    if (start === null || lineElement === null || typeof Highlight === 'undefined') return;
+    const range = rangeOver(lineElement, start, lineElement.textContent.length);
+    if (range === null) return;
+    CSS.highlights.set('split-part', new Highlight(range));
+    return () => {
+      CSS.highlights.delete('split-part');
+    };
+  }, [start, lineElement]);
+
+  // The second-part picker: a listbox of the speakers, opened from its row. Arrows move, Enter or Space picks.
+  useEffect(() => {
+    if (!picking) return;
+    const options = listbox.current?.querySelectorAll<HTMLElement>('[role="option"]');
+    const selected = Array.from(options ?? []).find(
+      (o) => o.getAttribute('aria-selected') === 'true',
+    );
+    (selected ?? options?.[0])?.focus();
+  }, [picking]);
+
+  const choose = (id: string) => {
+    setSecondPart(id);
+    setPicking(false);
+    menu.current?.querySelector<HTMLElement>('[data-testid="second-part-picker"]')?.focus();
+  };
+
+  const listKeys = (event: KeyboardEvent<HTMLDivElement>) => {
+    const options = Array.from(
+      listbox.current?.querySelectorAll<HTMLElement>('[role="option"]') ?? [],
+    );
+    const at = options.indexOf(document.activeElement as HTMLElement);
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault();
+      event.stopPropagation();
+      const next = at + (event.key === 'ArrowDown' ? 1 : -1);
+      options[(next + options.length) % options.length]?.focus();
+    } else if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      event.stopPropagation();
+      const id = rows[at]?.id ?? newSpeaker;
+      choose(at === -1 ? secondPart : id);
+    }
+  };
+
   const send = async (request: () => Promise<Parameters<typeof apply>[0]>) => {
     setSending(true);
     setError(null);
@@ -82,6 +133,7 @@ export function SplitLineMenu({ segment, via, at, splitAt, onClose }: Props) {
     }
   };
 
+  const chosen = rows.find((row) => row.id === secondPart) ?? null;
   const toSpeaker = (id: string) => (id === newSpeaker ? null : id);
   const word = start === null ? null : wordLabel(segment.text, start);
   const left = Math.max(8, Math.min(at.x, window.innerWidth - 300));
@@ -115,6 +167,7 @@ export function SplitLineMenu({ segment, via, at, splitAt, onClose }: Props) {
               )
             }
           >
+            <ScissorsIcon data-testid="split-icon" />
             Split line before “{word}”
           </button>
         )}
@@ -126,6 +179,7 @@ export function SplitLineMenu({ segment, via, at, splitAt, onClose }: Props) {
           className={item}
           onClick={() => setMoving((open) => !open)}
         >
+          <SwapIcon data-testid="move-line-icon" />
           Move this line to
           <span aria-hidden="true" className="ml-auto text-meta text-ink-muted">
             {moving ? '▾' : '▸'}
@@ -166,6 +220,7 @@ export function SplitLineMenu({ segment, via, at, splitAt, onClose }: Props) {
             onClose();
           }}
         >
+          <PlayIcon data-testid="play-from-icon" />
           Play from here
         </button>
       </div>
@@ -193,19 +248,54 @@ export function SplitLineMenu({ segment, via, at, splitAt, onClose }: Props) {
           <span id={labelId} className="text-meta font-bold uppercase text-ink-muted">
             After the split, the second part is
           </span>
-          <select
-            aria-labelledby={labelId}
-            className="field text-sm text-ink"
-            value={secondPart}
-            onChange={(event) => setSecondPart(event.target.value)}
+          <button
+            type="button"
+            aria-haspopup="listbox"
+            aria-expanded={picking}
+            aria-labelledby={`${labelId} ${valueId}`}
+            data-testid="second-part-picker"
+            className="field flex items-center gap-2 text-left text-sm text-ink"
+            onClick={() => setPicking((open) => !open)}
+            onKeyDown={(event) => {
+              if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+                event.preventDefault();
+                setPicking(true);
+              }
+            }}
           >
-            {rows.map((row) => (
-              <option key={row.id} value={row.id}>
-                {row.label}
-              </option>
-            ))}
-            <option value={newSpeaker}>New speaker</option>
-          </select>
+            <span id={valueId} className="flex min-w-0 flex-1 items-center gap-2">
+              {chosen && <SpeakerAvatar row={chosen} size="sm" />}
+              {chosen ? chosen.label : 'New speaker'}
+            </span>
+            <span aria-hidden="true" className="text-meta text-ink-muted">
+              ▾
+            </span>
+          </button>
+          {picking && (
+            <div
+              ref={listbox}
+              role="listbox"
+              aria-labelledby={labelId}
+              onKeyDown={listKeys}
+              className="grid gap-0.5 rounded-lg border border-edge p-1"
+            >
+              {[...rows.map((row) => ({ id: row.id, row })), { id: newSpeaker, row: null }].map(
+                ({ id, row }) => (
+                  <div
+                    key={id}
+                    role="option"
+                    tabIndex={-1}
+                    aria-selected={id === secondPart}
+                    onClick={() => choose(id)}
+                    className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-sm text-ink hover:bg-signal-soft focus:bg-signal-soft"
+                  >
+                    {row && <SpeakerAvatar row={row} size="sm" />}
+                    {row ? row.label : 'New speaker'}
+                  </div>
+                ),
+              )}
+            </div>
+          )}
         </div>
       )}
       {error && (

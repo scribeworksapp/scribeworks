@@ -74,3 +74,24 @@ export function caretOffsetInSelection(root: HTMLElement): number | null {
   if (!selection || selection.rangeCount === 0 || !selection.anchorNode) return null;
   return textOffsetIn(root, selection.anchorNode, selection.anchorOffset);
 }
+
+// A range over characters start..end of root's text, across its text nodes, or null when root has less text than that.
+export function rangeOver(root: HTMLElement, start: number, end: number): Range | null {
+  const range = document.createRange();
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  let seen = 0;
+  let started = false;
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    const length = node.textContent?.length ?? 0;
+    if (!started && start < seen + length) {
+      range.setStart(node, start - seen);
+      started = true;
+    }
+    if (started && end <= seen + length) {
+      range.setEnd(node, end - seen);
+      return range;
+    }
+    seen += length;
+  }
+  return null;
+}

@@ -220,3 +220,28 @@ test('Dialog_ShouldTrapFocusCloseOnEscapeAndReturnFocus', async ({ mount, page }
   await expect(dialog).toHaveCount(0);
   await expect(opener).toBeFocused();
 });
+
+test('Name_ShouldShowASearchIconInTheTypeBoxAndAMonoSampleLabel', async ({ mount, page }) => {
+  await serve(page);
+  const component = await mount(<SpeakersStory />, route);
+  const dialog = await open(component, unnamed.id);
+
+  await expect(dialog.getByTestId('name-search-icon')).toBeVisible();
+  await expect(dialog.getByTestId('sample-label')).toHaveClass(/font-mono/);
+});
+
+test('Name_AtA900pxViewport_ShouldStayInsideTheWindow', async ({ mount, page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await serve(page);
+  const component = await mount(<SpeakersStory />, route);
+  const dialog = await open(component, unnamed.id);
+
+  await expect(dialog.getByPlaceholder('Or type a name')).toBeVisible();
+  await expect
+    .poll(async () => {
+      const box = (await dialog.boundingBox())!;
+      return box.y >= 0 && box.y + box.height <= 900;
+    })
+    .toBe(true);
+  await expect(dialog.getByRole('button', { name: /^Name/ })).toBeInViewport();
+});
