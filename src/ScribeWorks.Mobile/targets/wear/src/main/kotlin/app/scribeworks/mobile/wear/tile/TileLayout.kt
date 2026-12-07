@@ -24,6 +24,7 @@ import androidx.wear.protolayout.expression.DynamicBuilders.DynamicInt32
 import androidx.wear.protolayout.expression.DynamicBuilders.DynamicString
 import androidx.wear.protolayout.expression.DynamicDataBuilders.DynamicDataValue
 import app.scribeworks.mobile.wear.LinkState
+import app.scribeworks.mobile.wear.MainActivity
 import app.scribeworks.mobile.wear.R
 import app.scribeworks.mobile.wear.WatchState
 import app.scribeworks.mobile.wear.WatchText
@@ -38,6 +39,7 @@ object TileKeys {
 
 /** The words the Tile adds to `WatchText` (SCR-562 D3, D11). Buttons are icons; their names are content descriptions only. */
 object TileText {
+  const val APP_NAME = "ScribeWorks"
   const val NOT_RECORDING_HINT = "Start on your phone"
   const val NOT_CONNECTED = "Phone not connected"
   const val PAUSE = "Pause"
@@ -46,7 +48,7 @@ object TileText {
   const val STOP = "Stop"
 
   /** Every visible string a layout may hold apart from `WatchText` output. */
-  val FIXED = setOf(NOT_RECORDING_HINT, NOT_CONNECTED)
+  val FIXED = setOf(APP_NAME, NOT_RECORDING_HINT, NOT_CONNECTED)
 
   /** What a screen reader says for each button; never drawn. */
   val BUTTON_NAMES = setOf(PAUSE, RESUME, BOOKMARK, STOP)
@@ -120,6 +122,67 @@ private fun runningTime(state: WatchState, nowMs: Long): Text =
     .setMaxLines(1)
     .build()
 
+/** Id of the clickable on the time: it opens the app (W7: "Tapping the time opens W1"). Not a button, so it has no nonce. */
+const val OPEN_APP_ID = "open"
+
+/** The applicationId the phone and watch share; the activity lives in the wear namespace. */
+private const val APP_PACKAGE = "app.scribeworks.mobile"
+
+/** The time, wrapped so a tap on it opens the watch app. */
+private fun opensApp(time: LayoutElement): LayoutElement {
+  val launch =
+    ActionBuilders.LaunchAction.Builder()
+      .setAndroidActivity(
+        ActionBuilders.AndroidActivity.Builder().setPackageName(APP_PACKAGE).setClassName(MainActivity::class.java.name).build()
+      )
+      .build()
+  return Box.Builder()
+    .setWidth(wrap())
+    .setHeight(wrap())
+    .setModifiers(
+      ModifiersBuilders.Modifiers.Builder()
+        .setClickable(ModifiersBuilders.Clickable.Builder().setId(OPEN_APP_ID).setOnClick(launch).build())
+        .build()
+    )
+    .addContent(time)
+    .build()
+}
+
+/** The red dot before "Recording" (W7). Decorative, so it has no description. */
+private fun recordingDot(): LayoutElement =
+  Box.Builder()
+    .setWidth(dp(8f))
+    .setHeight(dp(8f))
+    .setModifiers(
+      ModifiersBuilders.Modifiers.Builder()
+        .setBackground(
+          ModifiersBuilders.Background.Builder()
+            .setColor(argb(SIGNAL))
+            .setCorner(ModifiersBuilders.Corner.Builder().setRadius(dp(4f)).build())
+            .build()
+        )
+        .build()
+    )
+    .build()
+
+private fun gap(width: Float): LayoutElement = LayoutElementBuilders.Spacer.Builder().setWidth(dp(width)).build()
+
+/** The bookmark icon beside the count (W7). */
+private fun bookmarkCount(text: String): LayoutElement =
+  Row.Builder()
+    .setVerticalAlignment(LayoutElementBuilders.VERTICAL_ALIGN_CENTER)
+    .addContent(
+      LayoutElementBuilders.Image.Builder()
+        .setResourceId(TileIcons.BOOKMARK)
+        .setWidth(dp(12f))
+        .setHeight(dp(12f))
+        .setColorFilter(LayoutElementBuilders.ColorFilter.Builder().setTint(argb(INK_MUTED)).build())
+        .build()
+    )
+    .addContent(gap(4f))
+    .addContent(label(text, 12f, INK_MUTED))
+    .build()
+
 private fun button(id: String, name: String, icon: String, recordingId: String, nonce: String, filled: Boolean): LayoutElement {
   val requestState =
     StateBuilders.State.Builder()
@@ -180,20 +243,29 @@ fun tileLayout(state: LinkState, nowMs: Long, nonce: () -> String = { UUID.rando
       .build()
   }
   if (state !is LinkState.Connected) {
+    column.addContent(label(TileText.APP_NAME, 12f, INK_MUTED))
     column.addContent(label(TileText.NOT_CONNECTED, 16f, INK_MUTED))
     return root(column.build())
   }
   val watch = state.state
   if (watch.phase != "recording" && watch.phase != "paused") {
+    column.addContent(label(TileText.APP_NAME, 12f, INK_MUTED))
     column.addContent(label(WatchText.title(watch), 18f, INK, LayoutElementBuilders.FONT_WEIGHT_BOLD))
     column.addContent(label(TileText.NOT_RECORDING_HINT, 14f, INK_MUTED))
     return root(column.build())
   }
   val recording = watch.phase == "recording"
-  column.addContent(label(WatchText.title(watch), 14f, if (recording) SIGNAL else INK_MUTED))
-  column.addContent(if (recording) runningTime(watch, nowMs) else label(WatchText.time(watch.elapsedMs), 34f, INK, LayoutElementBuilders.FONT_WEIGHT_BOLD))
+  column.addContent(label(TileText.APP_NAME, 12f, INK_MUTED))
+  val title = label(WatchText.title(watch), 14f, if (recording) SIGNAL else INK_MUTED)
+  column.addContent(
+    if (recording) Row.Builder().setVerticalAlignment(LayoutElementBuilders.VERTICAL_ALIGN_CENTER).addContent(recordingDot()).addContent(gap(6f)).addContent(title).build()
+    else title
+  )
+  column.addContent(
+    opensApp(if (recording) runningTime(watch, nowMs) else label(WatchText.time(watch.elapsedMs), 34f, INK, LayoutElementBuilders.FONT_WEIGHT_BOLD))
+  )
   val bookmarks = WatchText.bookmarks(watch.bookmarkCount)
-  if (bookmarks.isNotEmpty()) column.addContent(label(bookmarks, 12f, INK_MUTED))
+  if (bookmarks.isNotEmpty()) column.addContent(bookmarkCount(bookmarks))
   val first = if (recording) "pause" else "resume"
   val firstName = if (recording) TileText.PAUSE else TileText.RESUME
   val firstIcon = if (recording) TileIcons.PAUSE else TileIcons.RESUME
