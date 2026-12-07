@@ -62,6 +62,7 @@ function ButtonsRow(props: {
   title: string;
   desc: string;
   value?: string;
+  ringed?: boolean;
   onPress: () => void;
   colors: Colors;
 }) {
@@ -69,7 +70,11 @@ function ButtonsRow(props: {
   return (
     <Pressable
       accessibilityRole="button"
-      style={[styles.item, styles.last, { borderColor: colors.edgeStrong }]}
+      style={[
+        styles.item,
+        styles.last,
+        props.ringed && [styles.ringed, { borderColor: colors.ink }],
+      ]}
       onPress={props.onPress}
     >
       <Icon name="phoneButton" color={colors.ink} size={24} />
@@ -89,9 +94,22 @@ function Header({ children, colors }: { children: string; colors: Colors }) {
   return <Text style={[styles.header, { color: colors.inkMuted }]}>{children}</Text>;
 }
 
-function Card({ children, colors }: { children: ReactNode; colors: Colors }) {
+function Card({
+  children,
+  colors,
+  strong,
+}: {
+  children: ReactNode;
+  colors: Colors;
+  strong?: boolean;
+}) {
   return (
-    <View style={[styles.card, { backgroundColor: colors.panel, borderColor: colors.edge }]}>
+    <View
+      style={[
+        styles.card,
+        { backgroundColor: colors.panel, borderColor: strong ? colors.ink : colors.edge },
+      ]}
+    >
       {children}
     </View>
   );
@@ -209,6 +227,7 @@ export function LockStartScreen() {
             </View>
             <ButtonsRow
               colors={colors}
+              ringed
               title="Action button and Back Tap"
               desc="Start with a button on your iPhone"
               onPress={() => router.push('/buttons-and-shortcuts')}
@@ -259,7 +278,7 @@ export function LockStartScreen() {
             />
           </Card>
           <Header colors={colors}>OTHER WAYS TO START</Header>
-          <Card colors={colors}>
+          <Card colors={colors} strong>
             <ButtonsRow
               colors={colors}
               title="Side key and Quick Tap"
@@ -289,6 +308,12 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
   },
   last: { borderBottomWidth: 0 },
+  ringed: {
+    borderWidth: 1,
+    borderBottomWidth: 1,
+    borderBottomLeftRadius: 20,
+    borderBottomRightRadius: 20,
+  },
   check: {
     width: 28,
     height: 28,
