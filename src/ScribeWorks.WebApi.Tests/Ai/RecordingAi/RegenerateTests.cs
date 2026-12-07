@@ -79,6 +79,7 @@ public class RegenerateTests : QueueFixture
         var (_, local) = await ModelsAsync();
         await Ai.ModelAsync(local.Id, "unused:70b");
         var id = await UploadAsync();
+        await WhenIdleAsync();
 
         var response = await Client.PostAsJsonAsync($"/api/recordings/{id}/summary", Body(local.Id, "unused:70b"));
 
