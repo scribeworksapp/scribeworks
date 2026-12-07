@@ -63,3 +63,26 @@ test('a kept-raw segment shows raw text', async ({ mount }) => {
   await expect(sentence).toContainText('kept raw');
   await expect(sentence.getByTestId('cleanup-vocab-fix')).toHaveCount(0);
 });
+
+test('selecting text in a sentence does not seek, a plain click still does', async ({
+  mount,
+  page,
+}) => {
+  const seeks: number[] = [];
+  const component = await mountIt(mount, ready, -1, (ms) => seeks.push(ms));
+  const sentence = component.getByTestId('cleanup-sentence').nth(1);
+
+  await sentence.evaluate((el) => {
+    const range = document.createRange();
+    range.selectNodeContents(el.firstChild!);
+    const sel = document.getSelection()!;
+    sel.removeAllRanges();
+    sel.addRange(range);
+  });
+  await sentence.dispatchEvent('click');
+  expect(seeks).toEqual([]);
+
+  await page.evaluate(() => document.getSelection()!.removeAllRanges());
+  await sentence.click();
+  expect(seeks).toEqual([19500]);
+});

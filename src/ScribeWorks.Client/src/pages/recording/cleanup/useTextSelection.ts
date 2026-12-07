@@ -12,6 +12,12 @@ export function normalizeSelection(raw: string): string {
   return raw.replace(/\s+/g, ' ').trim();
 }
 
+// True when no text is selected, so a click is a plain click and not the end of a drag.
+export function selectionIsCollapsed(): boolean {
+  const sel = document.getSelection();
+  return !sel || sel.isCollapsed;
+}
+
 // The text the person selected inside `containerRef`, or null when nothing is selected there. Escape, or a press
 // anywhere outside the container and `keepRefs` (the toolbar itself), hides it until the next selection.
 export function useTextSelection(
