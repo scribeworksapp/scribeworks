@@ -17,7 +17,7 @@ export function buildCreateRequest(
   if (speakers && !speakers.engine) throw new Error('The speakers are done but have no engine');
   const lines = speakers
     ? segments.map((s) => ({ ...s, speaker: s.speaker ?? null }))
-    : segments.map(({ speaker: _speaker, ...line }) => line);
+    : segments.map((s) => ({ startMs: s.startMs, endMs: s.endMs, text: s.text }));
   return {
     sourceKind: rec.sourceKind,
     sourceName: rec.sourceName,
