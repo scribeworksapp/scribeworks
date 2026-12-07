@@ -54,3 +54,10 @@ test('a 500 shows Retry, which fetches again', async ({ mount, page }) => {
   const calls = await page.evaluate(() => window.calls);
   expect(calls?.filter((c) => c.endsWith('/cleanup/changes'))).toHaveLength(2);
 });
+
+test('shows the counts line and the punctuation note', async ({ mount }) => {
+  const component = await mount(<ChangesViewStory />);
+
+  await expect(component).toContainText('1,204 words removed · 63 rewrites');
+  await expect(component).toContainText("Punctuation and casing changes aren't marked.");
+});

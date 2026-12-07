@@ -16,7 +16,15 @@ function stubbed(route: StubRoute): typeof fetch {
 // Mounts the Changes view for its component test, with the network answered by golden files.
 // `first` answers the first request (the golden changes.json when left out) and `then` every request after it.
 // Requests are logged on window.calls.
-export function ChangesViewStory({ first, then }: { first?: StubRoute; then?: StubRoute }) {
+export function ChangesViewStory({
+  first,
+  then,
+  changesLabel = '1,204 words removed · 63 rewrites',
+}: {
+  first?: StubRoute;
+  then?: StubRoute;
+  changesLabel?: string | null;
+}) {
   useState(() => {
     const one = stubbed(first ?? 'cleanup/changes.json');
     const next = stubbed(then ?? first ?? 'cleanup/changes.json');
@@ -24,5 +32,5 @@ export function ChangesViewStory({ first, then }: { first?: StubRoute; then?: St
     globalThis.fetch = (input, init) => (requests++ === 0 ? one : next)(input, init);
     logCalls();
   });
-  return <ChangesView recordingId={ID} onSeek={() => {}} />;
+  return <ChangesView recordingId={ID} changesLabel={changesLabel} onSeek={() => {}} />;
 }
