@@ -1,6 +1,8 @@
+import type { Segment } from '../core/recordings/types';
 import type { Transcriber } from '../core/transcribe/Transcriber';
 import type { ModelFiles } from '../core/transcribe/ModelStore';
-import { createPhraseSegmenter } from '../speech/phraseSegmenter';
+import { cutAtTurns, speakerOf } from '../core/speakers/turnCut';
+import { TARGET_RATE, createPhraseSegmenter } from '../speech/phraseSegmenter';
 import type { Decoder, Phrase } from '../speech/types';
 import { countWords } from './countWords';
 
@@ -12,11 +14,16 @@ export interface SherpaTranscriberDeps {
 // The language when the engine never reported one (a recording that was all silence).
 const UNKNOWN_LANGUAGE = 'und';
 
+const sampleAt = (ms: number) => Math.round((ms * TARGET_RATE) / 1000);
+
 // Pulls PCM from the decoder at fromMs, cuts it into phrases, decodes each and reports it as a segment. A signal that
 // aborts ends the run between phrases and resolves with what was done so far; the caller knows why it aborted.
 export function createSherpaTranscriber({ createDecoder }: SherpaTranscriberDeps): Transcriber {
   return {
-    async transcribe(rec, { decoder, model, language, fromMs, signal, onSegment, onProgress }) {
+    async transcribe(
+      rec,
+      { decoder, model, language, fromMs, turns, signal, onSegment, onProgress },
+    ) {
       const engine = await createDecoder(model, language);
       try {
         const queue: Phrase[] = [];
@@ -26,15 +33,28 @@ export function createSherpaTranscriber({ createDecoder }: SherpaTranscriberDeps
 
         const drain = async () => {
           for (let phrase = queue.shift(); phrase; phrase = queue.shift()) {
-            const decoded = await engine.decode(phrase.samples);
-            if (decoded.text) {
+            const pieces = turns
+              ? cutAtTurns({ startMs: phrase.startedAtMs, endMs: phrase.endedAtMs }, turns)
+              : [{ startMs: phrase.startedAtMs, endMs: phrase.endedAtMs }];
+            for (const piece of pieces) {
+              const samples =
+                pieces.length === 1
+                  ? phrase.samples
+                  : phrase.samples.subarray(
+                      sampleAt(piece.startMs - phrase.startedAtMs),
+                      sampleAt(piece.endMs - phrase.startedAtMs),
+                    );
+              const decoded = await engine.decode(samples);
+              if (!decoded.text) continue;
               words += countWords(decoded.text);
               detected ||= decoded.language;
-              onSegment({
-                startMs: Math.round(phrase.startedAtMs),
-                endMs: Math.round(phrase.endedAtMs),
+              const segment: Segment = {
+                startMs: Math.round(piece.startMs),
+                endMs: Math.round(piece.endMs),
                 text: decoded.text,
-              });
+              };
+              if (turns) segment.speaker = speakerOf(piece.startMs, piece.endMs, turns);
+              onSegment(segment);
             }
             if (rec.durationMs > 0)
               onProgress(Math.min(1, Math.max(0, phrase.endedAtMs / rec.durationMs)));
