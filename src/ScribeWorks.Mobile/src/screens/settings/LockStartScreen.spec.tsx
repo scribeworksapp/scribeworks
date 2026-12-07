@@ -7,9 +7,16 @@ import type { LockStartReadiness } from '../../core/recorder/LockStartSetup';
 import { ServicesProvider } from '../../services/ServicesProvider';
 import { LockStartScreen } from './LockStartScreen';
 
+const mockPush = jest.fn();
+
+beforeEach(() => mockPush.mockClear());
+
 jest.mock('expo-router', () => {
   const { useEffect } = jest.requireActual('react');
-  return { useFocusEffect: (effect: () => void | (() => void)) => useEffect(effect, [effect]) };
+  return {
+    useFocusEffect: (effect: () => void | (() => void)) => useEffect(effect, [effect]),
+    useRouter: () => ({ push: mockPush }),
+  };
 });
 
 async function show(start: Partial<LockStartReadiness> = {}): Promise<FakeLockStartSetup> {
@@ -90,6 +97,28 @@ describe('LockStartScreen', () => {
     expect(screen.getByText('Siri')).toBeOnTheScreen();
     expect(screen.queryByText('Record tile')).toBeNull();
     expect(screen.queryByText('Add tile')).toBeNull();
+  });
+
+  it('Android_ButtonsRow_ShowsOffAndOpensTheGuide', async () => {
+    await show({ recordEntry: false });
+    expect(screen.getByText('Side key and Quick Tap')).toBeOnTheScreen();
+    expect(screen.getByText('Start with a button on your phone')).toBeOnTheScreen();
+    expect(screen.getByText('Off')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByText('Side key and Quick Tap'));
+    expect(mockPush).toHaveBeenCalledWith('/buttons-and-shortcuts');
+  });
+
+  it('Android_ButtonsRow_ShowsOnWhenRecordIsInTheAppList', async () => {
+    await show({ recordEntry: true });
+    expect(screen.getByText('On')).toBeOnTheScreen();
+  });
+
+  it('Iphone_ActionButtonRow_OpensTheGuide', async () => {
+    await show({ platform: 'ios', tileAdded: null });
+    expect(screen.getByText('Action button and Back Tap')).toBeOnTheScreen();
+    expect(screen.getByText('Start with a button on your iPhone')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByText('Action button and Back Tap'));
+    expect(mockPush).toHaveBeenCalledWith('/buttons-and-shortcuts');
   });
 
   it('LockStartScreen_ShowsRiskLine', async () => {
