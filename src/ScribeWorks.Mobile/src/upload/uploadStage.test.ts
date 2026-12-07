@@ -6,6 +6,7 @@ import type { LocalRecording } from '../core/recordings/types';
 import { ApiFailure, type ApiFailureKind, type RecordingsApi } from '../core/upload/RecordingsApi';
 import { createFakeRecordingsApi, createFakeUploadSettings } from '../core/upload/fakeUpload';
 import { createMobileDataOnce } from '../core/upload/MobileDataOnce';
+import { createMemoryWindowStore } from '../core/speakers/memoryWindowStore';
 import { backoffMs, createUploadStage, maxTries } from './uploadStage';
 
 async function setup(
@@ -50,6 +51,7 @@ async function setup(
     sleep: async (ms) => void sleeps.push(ms),
     random: () => 1,
     removeFile: async () => undefined,
+    windows: createMemoryWindowStore(),
     now: () => '2026-12-05T08:00:00.000Z',
   });
   const ctx: StageContext = {

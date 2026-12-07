@@ -2,6 +2,7 @@ import type { Stage } from '../core/pipeline/Pipeline';
 import { uploadAccepts } from '../core/pipeline/Pipeline';
 import type { LocalRecording } from '../core/recordings/types';
 import { ApiFailure, type RecordingsApi } from '../core/upload/RecordingsApi';
+import type { SpeakerWindowStore } from '../core/speakers/SpeakerWindowStore';
 import type { UploadSettings } from '../core/upload/UploadSettings';
 import type { MobileDataOnce } from '../core/upload/MobileDataOnce';
 import { cleanUpAudio, hasLocalAudioOnServer } from './audioHousekeeping';
@@ -26,6 +27,7 @@ export interface UploadStageDeps {
   sleep: (ms: number, signal: AbortSignal) => Promise<void>;
   random: () => number;
   removeFile: (uri: string) => Promise<void>;
+  windows: SpeakerWindowStore;
   now: () => string;
   // Recordings let go out over mobile data just this once; consumed when the row is uploaded.
   mobileDataOnce?: MobileDataOnce;
@@ -73,6 +75,7 @@ export function createUploadStage(deps: UploadStageDeps): Stage {
         await cleanUpAudio(initial, {
           repo,
           removeFile: deps.removeFile,
+          windows: deps.windows,
           now: deps.now,
           keepAudioDays: settings.get().keepAudioDays,
         });
