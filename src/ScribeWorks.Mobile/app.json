@@ -25,7 +25,7 @@
       }
     },
     "android": {
-      "package": "app.scribeworks.mobile",
+      "package": "app.scribeworks.mobile.spike",
       "allowBackup": false,
       "blockedPermissions": [
         "android.permission.SYSTEM_ALERT_WINDOW",
