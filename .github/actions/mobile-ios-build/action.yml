@@ -32,10 +32,13 @@ runs:
       env:
         HOMEBREW_NO_AUTO_UPDATE: '1'
         HOMEBREW_NO_INSTALL_CLEANUP: '1'
-      # Xcode does not pass the job's environment to the compiler, and React Native's wrapper points CCACHE_CONFIGPATH
-      # at its own ccache.conf, so the cache settings go in the system config, which ccache always reads.
+      # Xcode does not pass the job's environment to the compiler, so the settings go in ccache's system config and
+      # the wrappers name ccache and Xcode's clang by absolute path. React Native's own wrappers (USE_CCACHE=1 at pod
+      # install) are not used: they find ccache through CCACHE_BINARY, which is not in the compiler's environment, so
+      # they quietly run plain clang. The sloppiness is the set React Native's ccache.conf uses for Xcode builds.
       run: |
         brew install ccache
+        ccache_bin=$(command -v ccache)
         conf="$(brew --prefix)/etc/ccache.conf"
         mkdir -p "$(dirname "$conf")"
         {
@@ -43,12 +46,20 @@ runs:
           echo "max_size = 1G"
           # Paths under the workspace root are made relative, so a different checkout location still hits.
           echo "base_dir = $GITHUB_WORKSPACE"
-          echo "log_file = $RUNNER_TEMP/ccache.log"
+          echo "sloppiness = clang_index_store,file_stat_matches,include_file_ctime,include_file_mtime,ivfsoverlay,pch_defines,modules,system_headers,time_macros"
+          echo "depend_mode = true"
         } > "$conf"
-        ccache --show-config | grep -E "cache_dir|max_size|base_dir"
+        ccache --show-config | grep -E "cache_dir|max_size|base_dir|sloppiness|depend_mode"
+        wrappers="$RUNNER_TEMP/ccache-wrappers"
+        mkdir -p "$wrappers"
+        for tool in clang clang++; do
+          printf '#!/bin/sh\nexec "%s" "%s" "$@"\n' "$ccache_bin" "$(xcrun -f "$tool")" > "$wrappers/$tool"
+          chmod +x "$wrappers/$tool"
+          cat "$wrappers/$tool"
+        done
 
-    # ccache reaches clang through Xcode's /usr/bin/clang shim, which is the same file whichever Xcode is selected, so
-    # ccache cannot tell two Xcode versions apart by itself: the Xcode version is part of the ccache key.
+    # The Xcode version is part of the ccache key, so a new runner image starts a fresh cache rather than restoring
+    # one whose every entry would miss.
     - name: Xcode version
       id: xcode
       shell: bash
@@ -104,13 +115,10 @@ runs:
         # sherpa-onnx's podspec downloads its prebuilt frameworks from GitHub releases; unauthenticated calls hit the
         # rate limit on shared runners.
         GITHUB_TOKEN: ${{ github.token }}
-        # The generated Podfile turns on React Native's ccache wrappers for the pods. Set here rather than as
-        # ios.ccacheEnabled in app.json, so EAS and local builds are unchanged.
-        USE_CCACHE: '1'
       run: pod install
 
     # Only arm64 (the runners are Apple Silicon): "generic/platform=iOS Simulator" alone also builds x86_64, which
-    # compiles every native file twice.
+    # compiles every native file twice. CC and CXX on the command line put every C-family compile through ccache.
     - name: Build for the simulator
       shell: bash
       working-directory: src/ScribeWorks.Mobile/ios
@@ -119,7 +127,8 @@ runs:
         ccache --zero-stats
         if ! xcodebuild -workspace ScribeWorks.xcworkspace -scheme ScribeWorks -destination "generic/platform=iOS Simulator" \
           -configuration Debug -derivedDataPath build -showBuildTimingSummary \
-          ARCHS=arm64 ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO build > xcodebuild.log 2>&1; then
+          ARCHS=arm64 ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO \
+          CC="$RUNNER_TEMP/ccache-wrappers/clang" CXX="$RUNNER_TEMP/ccache-wrappers/clang++" build > xcodebuild.log 2>&1; then
           grep -E "error:|\*\* BUILD FAILED" xcodebuild.log | head -50 || true
           echo "---- last 150 lines ----"
           tail -150 xcodebuild.log
@@ -128,13 +137,7 @@ runs:
         # Written to a file first: under pipefail, head closing the pipe early would fail the step.
         sed -n '/Build Timing Summary/,$p' xcodebuild.log > timing-summary.txt
         head -40 timing-summary.txt
-        echo "Compiler calls through React Native's ccache wrapper: $(grep -c 'ccache-clang' xcodebuild.log || true)"
-        ccache --show-stats
-        echo "---- DEBUG first CompileC ----"
-        grep -m1 -A6 '^CompileC ' xcodebuild.log > first-compile.txt || true
-        cut -c1-600 first-compile.txt
-        echo "---- DEBUG ccache log ----"
-        if [ -f "$RUNNER_TEMP/ccache.log" ]; then wc -l "$RUNNER_TEMP/ccache.log"; grep -m20 -E "Result:|Failed|unsupported|Command line" "$RUNNER_TEMP/ccache.log" > ccache-debug.txt || true; cut -c1-400 ccache-debug.txt; else echo "no ccache log: ccache never ran"; fi
+        ccache --show-stats --verbose
 
     - name: Save ccache
       if: inputs.save-caches == 'true'
