@@ -12,14 +12,18 @@ export function CleanupPiecesStory({
   part,
   cleanup,
   recordingId = 'rec-1',
+  canRun = true,
 }: {
   part: PiecesPart;
   cleanup: CleanupView;
   recordingId?: string;
+  canRun?: boolean;
 }) {
   return (
     <ToastProvider>
-      {part === 'card' && <CleanupCard cleanup={cleanup} recordingId={recordingId} />}
+      {part === 'card' && (
+        <CleanupCard cleanup={cleanup} recordingId={recordingId} canRun={canRun} />
+      )}
       {part === 'menu-header' && (
         <ModeMenu cleanup={cleanup} recordingId={recordingId} variant="header" />
       )}
