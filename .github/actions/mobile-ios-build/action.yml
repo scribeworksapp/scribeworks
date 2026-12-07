@@ -32,7 +32,19 @@ runs:
       env:
         HOMEBREW_NO_AUTO_UPDATE: '1'
         HOMEBREW_NO_INSTALL_CLEANUP: '1'
-      run: brew install ccache
+      # Xcode does not pass the job's environment to the compiler, and React Native's wrapper points CCACHE_CONFIGPATH
+      # at its own ccache.conf, so the cache settings go in the system config, which ccache always reads.
+      run: |
+        brew install ccache
+        conf="$(brew --prefix)/etc/ccache.conf"
+        mkdir -p "$(dirname "$conf")"
+        {
+          echo "cache_dir = $HOME/.ccache"
+          echo "max_size = 1G"
+          # Paths under the workspace root are made relative, so a different checkout location still hits.
+          echo "base_dir = $GITHUB_WORKSPACE"
+        } > "$conf"
+        ccache --show-config | grep -E "cache_dir|max_size|base_dir"
 
     # ccache reaches clang through Xcode's /usr/bin/clang shim, which is the same file whichever Xcode is selected, so
     # ccache cannot tell two Xcode versions apart by itself: the Xcode version is part of the ccache key.
@@ -101,13 +113,8 @@ runs:
     - name: Build for the simulator
       shell: bash
       working-directory: src/ScribeWorks.Mobile/ios
-      env:
-        CCACHE_MAXSIZE: 1G
-        # Paths under the workspace root are made relative, so a different checkout location still hits.
-        CCACHE_BASEDIR: ${{ github.workspace }}
       run: |
         set -o pipefail
-        export CCACHE_DIR="$HOME/.ccache"
         ccache --zero-stats
         if ! xcodebuild -workspace ScribeWorks.xcworkspace -scheme ScribeWorks -destination "generic/platform=iOS Simulator" \
           -configuration Debug -derivedDataPath build -showBuildTimingSummary \
@@ -118,6 +125,7 @@ runs:
           exit 1
         fi
         sed -n '/Build Timing Summary/,$p' xcodebuild.log | head -40
+        echo "Compiler calls through React Native's ccache wrapper: $(grep -c 'ccache-clang' xcodebuild.log || true)"
         ccache --show-stats
 
     - name: Save ccache
