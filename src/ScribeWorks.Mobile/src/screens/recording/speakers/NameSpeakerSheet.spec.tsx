@@ -36,6 +36,12 @@ function requestClose() {
 }
 
 describe('NameSpeakerSheet', () => {
+  it('Sheet_ShouldShowTheDragHandleAtTheTop', async () => {
+    await render(<NameSpeakerSheet {...await props()} />);
+
+    expect(screen.getByTestId('sheet-grabber')).toBeOnTheScreen();
+  });
+
   it('Sheet_ShouldShowEachSampleWithItsWordsAndPlayIt', async () => {
     const p = await props();
     const player = jest.mocked(useAudioPlayer)(null);
