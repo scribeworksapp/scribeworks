@@ -75,15 +75,15 @@ The app screen has Pause (Resume while paused) and Bookmark side by side, with a
 | # | Step | Expected | Result |
 |---|---|---|---|
 | W1 | Install the phone build and the Wear build. Open ScribeWorks on the watch with nothing recording. On a watch with Wear OS 4 or later (Android 13+), the first open also asks to allow notifications: allow it. | "Not recording" and "Start on your phone", with no buttons. The permission prompt appears once, on the first open only. A refusal changes nothing on the screen (it only stops the ongoing activity, see W18). | |
-| W2 | Start a recording on the phone. Look at the watch app. | A green dot and "Recording", a ticking time, and under the time "1 bookmark" or "N bookmarks" (nothing at all while the count is 0). Pause, Bookmark and a wide Stop button. No title or name. | |
+| W2 | Start a recording on the phone. Look at the watch app. | A coral dot and "Recording" in coral, a ticking time, and under the time "1 bookmark" or "N bookmarks" (nothing at all while the count is 0). Pause, Bookmark and a wide Stop button. No title or name. | |
 | W3 | Tap Pause on the watch. | A short haptic. The title turns amber and reads "Paused" and the time freezes, once the phone confirms. The Pause button becomes Resume. The phone's card shows "Paused". Wait 10 seconds and check it stayed put. There is no "Paused" notice line: the bookmark count stays under the time. | |
 | W4 | Tap Resume. | A short haptic. The title returns to "Recording" and the time ticks on from the frozen value with no jump. | |
 | W5 | Tap Bookmark twice, a few seconds apart. | A short haptic on each tap. The line under the time reads "Bookmark 1 added", then "Bookmark 2 added", each for 2 seconds with a green check and a green outline on the Bookmark button, then goes back to the bookmark count (now "2 bookmarks"). If you tap again before the count updates, the same number can show twice; say if it does. | |
 | W6 | Tap Stop on the watch. | No haptic yet. A "Stop and save?" prompt with the time and bookmark count (for example "0:42 · 2 bookmarks") and two round buttons, Cancel (a cross) and Stop and save (a check). Tap the check: a short haptic, and the watch shows "Not recording" with a green "Saved" for 2 seconds, then "Start on your phone". On the phone the recording is in the list once with its real length. | |
 | W7 | Start another recording on the phone. Tap Stop on the watch, then tap Cancel on the prompt. | No haptic. The screen goes back to the controls and the recording carries on. | |
 | W8 | Lock the phone, then repeat W3 to W6 from the watch. | Every command works with the phone locked, with the same haptics and notices. The phone stays locked. | |
-| W9 | Add the ScribeWorks Tile on the watch. With nothing recording, look at it. | "Not recording" and "Start on your phone", no buttons. | |
-| W10 | Start a recording. Look at the Tile. | "Recording", a ticking time, and three icon buttons with no text on them (Pause, Bookmark and Stop). No title. The icons are legible and match Pause, Bookmark and Stop. | |
+| W9 | Add the ScribeWorks Tile on the watch. With nothing recording, look at it. | "ScribeWorks" at the top, the app icon, "Not recording" and a phone icon with "Start on your phone". No buttons. | |
+| W10 | Start a recording. Look at the Tile. | "ScribeWorks" at the top, a dot and "Recording", a ticking time and the bookmark count. Two round icon buttons, Pause and Bookmark, and a wide Stop button labelled "Stop" below them. No recording title. The icons are legible, and the Stop button is fully visible and tappable on a round screen. | |
 | W11 | Let a recording run past one hour, then look at the Tile and the app. | The time reads `h:mm:ss` (for example `1:02:03`), not total minutes such as `62:03`, and doesn't wrap to 0 at 24 hours. | |
 | W12 | On the Tile, tap Pause, then Resume, then Bookmark. | Each acts once and the Tile redraws. The paused time is frozen. Two deliberate taps on Bookmark send two bookmarks. | |
 | W13 | On the Tile, tap Stop. | The recording stops and saves at once, with no prompt (D13). | |
@@ -132,4 +132,4 @@ Send the step number, the platform, the phone and watch models, their OS version
 
 ## Not built or not checked yet
 
-- No Tile images exist (SCR-796): the Tiles library has no JVM renderer here, so the layout is checked by walking its element tree, not by a picture. The Wear screenshots (app screen, from the `wear-screenshots` artifact) cover the app screen only.
+- The `wear-screenshots` CI artifact has the app screen (W1 to W6) and the Tile (W7, W8) as Robolectric renders. The Tile renders are cropped, so the Stop button is cut off, and they draw rounded shapes with square corners (SCR-875). Check the Tile on a watch with W10.
