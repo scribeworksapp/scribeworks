@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
 
 # A newer push to a pull request cancels the run it supersedes; runs on main always finish. A pull request from a
 # feature/* branch is a shared branch that several agents push to at once, so its runs always finish too: otherwise the
@@ -38,6 +39,7 @@ jobs:
               - src/package.json
               - src/pnpm-workspace.yaml
               - src/pnpm-lock.yaml
+              - src/patches/**
               - .github/workflows/ci.yml
             mobile:
               - *workspace
@@ -48,6 +50,7 @@ jobs:
               - src/ScribeWorks.Mobile/app.json
               - src/ScribeWorks.Mobile/package.json
               - src/pnpm-lock.yaml
+              - src/patches/**
               - src/ScribeWorks.Mobile/assets/**
               - src/ScribeWorks.Mobile/plugins/**
               - src/ScribeWorks.Mobile/modules/*/expo-module.config.json
