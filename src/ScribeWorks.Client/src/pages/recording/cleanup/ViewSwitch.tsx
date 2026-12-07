@@ -34,7 +34,7 @@ export function ViewSwitch({ view, onChange, cleanup }: ViewSwitchProps) {
             disabled={disabled}
             onClick={() => onChange(name)}
             className={`rounded-[6px] px-3 py-1 text-meta font-medium transition-colors focus-visible:outline-2 focus-visible:outline-signal disabled:cursor-not-allowed disabled:opacity-40 ${
-              selected ? 'bg-signal text-signal-ink' : 'text-ink-muted hover:text-ink'
+              selected ? 'bg-ink text-panel' : 'text-ink-muted hover:text-ink'
             }`}
           >
             {label}

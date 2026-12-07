@@ -31,10 +31,13 @@ import cleanupReadyGolden from '../../contracts/cleanup/cleanup-ready.json';
 import phoneVocabularyGolden from '../../contracts/vocabulary/phone.json';
 import { createFakeRecordingsApi } from '../src/core/upload/fakeUpload';
 import noSummaryGolden from '../../contracts/summaries/summary-card-none.json';
+import readyOwnersGolden from '../../contracts/summaries/summary-card-ready-owners.json';
+import runningGolden from '../../contracts/summaries/summary-card-running.json';
 import { createFakeSessionStore } from '../src/core/session/fakeSessionStore';
 import { PlaudConnectScreen } from '../src/screens/plaud/PlaudConnectScreen';
 import { PlaudDeviceScreen } from '../src/screens/plaud/PlaudDeviceScreen';
 import { RecordingScreen } from '../src/screens/recording/RecordingScreen';
+import { SharedRecordingScreen } from '../src/screens/sharedRecording/SharedRecordingScreen';
 import { RecordScreen } from '../src/screens/record/RecordScreen';
 import { RecordingsScreen } from '../src/screens/home/RecordingsScreen';
 import { WriteAsSheet } from '../src/screens/recording/cleanup/WriteAsSheet';
@@ -595,6 +598,16 @@ async function scrollToIntegrations(): Promise<void> {
   await new Promise((resolve) => setTimeout(resolve, 50));
 }
 
+// Scrolls the open summary down to its Action items, where the owner chips are.
+async function scrollToActionItems(): Promise<void> {
+  await new Promise((resolve) => setTimeout(resolve, 150));
+  const heading = [...document.querySelectorAll<HTMLElement>('*')].find(
+    (d) => d.childElementCount === 0 && d.textContent?.toUpperCase() === 'ACTION ITEMS',
+  );
+  heading?.scrollIntoView({ block: 'start' });
+  await new Promise((resolve) => setTimeout(resolve, 50));
+}
+
 // Opens the recording's menu and waits for the counts under the switch.
 async function openMenu(): Promise<void> {
   const frame = () => new Promise((resolve) => setTimeout(resolve, 30));
@@ -602,6 +615,111 @@ async function openMenu(): Promise<void> {
   document.querySelector<HTMLElement>('[aria-label="More"]')?.click();
   await new Promise((resolve) => setTimeout(resolve, 150));
 }
+
+// SCR-3 P10, P11 and P12: an uploaded recording whose server copy holds the given summary card.
+function seedSummaryRecording(card: SummaryCard, title: string, source: [string, string]) {
+  return async (): Promise<Partial<Services>> => {
+    const repo = createMemoryRepo({ newId: () => 'r1' });
+    const { recording } = await repo.add({
+      ...row(
+        title,
+        source[0] as NewRecording['sourceKind'],
+        source[1],
+        '2026-12-03T10:00:00+07:00',
+        1915000,
+        's',
+      ),
+      audioUri: 'file:///harness/s.m4a',
+    });
+    await repo.update(recording.id, {
+      stage: 'uploaded',
+      serverId: 'srv-sum',
+      audioUploaded: true,
+    });
+    await repo.appendSegments(
+      recording.id,
+      transcript.map(([start, text], i) => ({
+        startMs: start * 1000,
+        endMs: (transcript[i + 1]?.[0] ?? start + 8) * 1000,
+        text,
+      })),
+    );
+    const api = createFakeRecordingsApi();
+    api.summaries.set('srv-sum', card);
+    // The speakers behind the owner chips: the summary golden's ownerSpeakerId is one of the done golden's speakers.
+    const speakers = createFakeSpeakersApi();
+    const golden = doneGolden as RecordingSpeakers;
+    speakers.get = async () => ({
+      speakers: golden.speakers,
+      segments: golden.segments,
+      audioUrl: 'https://scribe.example.com/api/recordings/srv-sum/audio',
+    });
+    harness.params = { id: recording.id };
+    harness.player = { playing: false, currentTime: 680 };
+    return { repo, api, speakers };
+  };
+}
+
+const seedSummaryReady = seedSummaryRecording(readyOwnersGolden as SummaryCard, 'Weekly planning', [
+  'plaud',
+  'Plaud NOTE',
+]);
+const seedSummaryRunning = seedSummaryRecording(
+  runningGolden as SummaryCard,
+  'Lecture 6: Consensus and Raft',
+  ['file', 'Files'],
+);
+
+// SCR-806 P15: someone else's recording with a ready summary, read only.
+async function seedSharedSummary(): Promise<Partial<Services>> {
+  const api = createFakeRecordingsApi();
+  const real = api.getRecording;
+  api.getRecording = async (id) => ({
+    ...(await real(id)),
+    summary: readyOwnersGolden as SummaryCard,
+  });
+  harness.params = { id: 'shared-1' };
+  harness.player = { playing: false, currentTime: 0 };
+  return { ...(await seedSignedIn()), api };
+}
+
+// SCR-8 P15: Settings behind a sign-in proxy. Settings reads the sign-in method and this phone's row with fetch.
+async function seedSettingsProxy(): Promise<Partial<Services>> {
+  const answers: Record<string, unknown> = {
+    '/auth/options': { mode: 'proxy', proxy: { name: 'Acme sign-in' } },
+    '/auth/device-sessions': {
+      devices: [{ current: true, deviceName: 'Pixel 8', signedInLabel: '5 Dec' }],
+    },
+  };
+  window.fetch = async (input) => {
+    const path = new URL(String(input)).pathname;
+    const body = Object.entries(answers).find(([suffix]) => path.endsWith(suffix))?.[1];
+    return new Response(JSON.stringify(body ?? {}), { status: body ? 200 : 404 });
+  };
+  const session = createFakeSessionStore({
+    serverUrl: 'https://scribe.acme.example',
+    secret: 'swd_harness',
+    deviceId: 'd1',
+    me: {
+      signedIn: true,
+      name: 'Sam',
+      email: 'sam@acme.example',
+      photoUrl: null,
+      state: 'approved',
+      isAdmin: false,
+    },
+  });
+  return { session };
+}
+
+// SCR-8 P13: the Shared chip on, as Settings › Shared with you opens it.
+async function seedSharedList(): Promise<Partial<Services>> {
+  harness.params = { shared: '1' };
+  return seedHome();
+}
+
+const recordingScreen = () =>
+  createElement(RecordingScreen, { now: () => new Date(`${mockupsDay}T10:48:00+07:00`) });
 
 export const scenarios: Record<(typeof screenNames)[number], Scenario> = {
   'p1-sign-in': { Screen: SignInScreen, after: typeServer },
@@ -728,4 +846,21 @@ export const scenarios: Record<(typeof screenNames)[number], Scenario> = {
     seed: seedWriteAs,
     after: typeWriteAs,
   },
+  // SCR-3 P10, P11, P12: the summary tab ready (owner chips), still being made, and the menu over it.
+  'p10-recording-summary': { Screen: recordingScreen, seed: seedSummaryReady },
+  'p10-recording-summary-owners': {
+    Screen: recordingScreen,
+    seed: seedSummaryReady,
+    after: scrollToActionItems,
+  },
+  'p11-summary-progress': { Screen: recordingScreen, seed: seedSummaryRunning },
+  'p12-recording-menu': { Screen: recordingScreen, seed: seedSummaryReady, after: openMenu },
+  // SCR-8 P15 and P13, and SCR-806 P15 (a shared recording's summary, read only).
+  'p15-settings-proxy': { Screen: SettingsScreen, seed: seedSettingsProxy },
+  'p13-shared-recording': {
+    Screen: () =>
+      createElement(RecordingsScreen, { now: () => new Date(`${mockupsDay}T10:48:00+07:00`) }),
+    seed: seedSharedList,
+  },
+  'p15-shared-summary-read-only': { Screen: SharedRecordingScreen, seed: seedSharedSummary },
 };

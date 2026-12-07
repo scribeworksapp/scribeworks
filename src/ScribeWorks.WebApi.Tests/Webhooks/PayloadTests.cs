@@ -112,13 +112,47 @@ public class PayloadTests : WebhooksFixture
     }
 
     [Test]
-    public async Task Build_WhenTypeHasNoBuilder_ShouldCarryTheEnvelopeAndRecordingOnly()
+    public async Task Build_WhenSummaryReady_ShouldMatchGoldenAndCarryTheTemplateNameOnly()
     {
-        var (webhook, recordingId) = await SeededAsync("payload-other");
+        var (webhook, recordingId) = await SeededAsync("payload-summary");
 
-        var body = await BuildAsync(EventTypes.SUMMARY_READY, recordingId, webhook);
+        var body = await BuildAsync(EventTypes.SUMMARY_READY, recordingId, webhook, data: new() { ["template"] = "Meeting notes" });
 
-        body.Select(p => p.Key).ShouldBe(["type", "id", "occurred_at", "webhook", "recording"]);
+        ContractShape.AssertMatches(body, "webhooks/events/summary.ready.json");
+        body.Select(p => p.Key).ShouldBe(["type", "id", "occurred_at", "webhook", "recording", "summary"]);
+        body["summary"]!.AsObject().Select(p => p.Key).ShouldBe(["template"]);
+        body["summary"]!["template"]!.GetValue<string>().ShouldBe("Meeting notes");
+    }
+
+    [Test]
+    public async Task Build_WhenCleanupReady_ShouldMatchGoldenAndCarryModeAndState()
+    {
+        var (webhook, recordingId) = await SeededAsync("payload-cleanup");
+
+        var body = await BuildAsync(EventTypes.CLEANUP_READY, recordingId, webhook, data: new() { ["mode"] = "polished", ["state"] = "partial" });
+
+        ContractShape.AssertMatches(body, "webhooks/events/cleanup.ready.json");
+        body.Select(p => p.Key).ShouldBe(["type", "id", "occurred_at", "webhook", "recording", "cleanup"]);
+        body["cleanup"]!["mode"]!.GetValue<string>().ShouldBe("polished");
+        body["cleanup"]!["state"]!.GetValue<string>().ShouldBe("partial");
+    }
+
+    [Test]
+    public async Task Build_WhenSpeakersNamed_ShouldMatchGoldenAndNameTheActor()
+    {
+        var (webhook, recordingId) = await SeededAsync("payload-speakers");
+        var speakerId = Guid.NewGuid();
+
+        var body = await BuildAsync(
+            EventTypes.SPEAKERS_NAMED, recordingId, webhook, actorId: webhook.OwnerId,
+            data: new() { ["speaker_id"] = speakerId.ToString(), ["number"] = "2", ["name"] = "Sam" });
+
+        ContractShape.AssertMatches(body, "webhooks/events/speakers.named.json");
+        body["named_by"]!["id"]!.GetValue<string>().ShouldBe(webhook.OwnerId.ToString());
+        body["speaker"]!["id"]!.GetValue<string>().ShouldBe(speakerId.ToString());
+        body["speaker"]!["number"]!.GetValue<int>().ShouldBe(2);
+        body["speaker"]!["name"]!.GetValue<string>().ShouldBe("Sam");
+        body.ToJsonString().ShouldNotContain("fetch");
     }
 
     [Test]
@@ -159,6 +193,10 @@ public class PayloadTests : WebhooksFixture
         var withText = JsonNode.Parse(Builder().Sample(EventTypes.TRANSCRIPT_READY, includeText: true))!;
         ContractShape.AssertMatches(withText, "webhooks/events/transcript.ready.text.json");
         ContractShape.AssertMatches(JsonNode.Parse(Builder().Sample(EventTypes.RECORDING_DELETED, includeText: false)), "webhooks/events/recording.deleted.json");
+        foreach (var type in new[] { EventTypes.SUMMARY_READY, EventTypes.CLEANUP_READY, EventTypes.SPEAKERS_NAMED })
+        {
+            ContractShape.AssertMatches(JsonNode.Parse(Builder().Sample(type, includeText: false)), $"webhooks/events/{type}.json");
+        }
     }
 
     private IPayloadBuilder Builder() => Factory.Services.CreateScope().ServiceProvider.GetRequiredService<IPayloadBuilder>();
@@ -169,9 +207,9 @@ public class PayloadTests : WebhooksFixture
         return (webhook, await CreateAsync(Client, NewRequest(externalId)));
     }
 
-    private async Task<JsonObject> BuildAsync(string type, Guid recordingId, Webhook webhook, Guid? actorId = null)
+    private async Task<JsonObject> BuildAsync(string type, Guid recordingId, Webhook webhook, Guid? actorId = null, Dictionary<string, string>? data = null)
     {
-        var e = new RecordingEvent(EventIds.New(Clock.GetUtcNow()), type, Clock.GetUtcNow(), recordingId, webhook.OwnerId, actorId, new Dictionary<string, string>());
+        var e = new RecordingEvent(EventIds.New(Clock.GetUtcNow()), type, Clock.GetUtcNow(), recordingId, webhook.OwnerId, actorId, data ?? new Dictionary<string, string>());
         using var scope = Factory.Services.CreateScope();
         var json = await scope.ServiceProvider.GetRequiredService<IPayloadBuilder>().BuildAsync(e, webhook);
         return JsonNode.Parse(json)!.AsObject();

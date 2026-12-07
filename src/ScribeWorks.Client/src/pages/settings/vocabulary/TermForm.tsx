@@ -1,6 +1,7 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { ApiError } from '../../../api/client';
-import type { TermRow, UpdateTermRequest } from '../../../api/vocabularyTypes';
+import { vocabularyApi } from '../../../api/vocabulary';
+import type { Affected, TermRow, UpdateTermRequest } from '../../../api/vocabularyTypes';
 import { Dialog } from '../../../components/Dialog';
 import { useToast } from '../../../components/Toast';
 
@@ -15,7 +16,11 @@ function splitForms(text: string): string[] {
     .filter((form) => form !== '');
 }
 
-// Add or edit one word. `save` throws the API's ApiError: a 400 that names a field shows under that field,
+const SETTLE_MS = 300;
+
+// Add or edit one word. While the heard-as forms are typed, the recordings whose raw text has one of them are
+// counted, and the person can tick "Clean N recordings again": `save` then gets their ids. If the count can't be
+// had, no re-clean is offered and the word still saves. `save` throws the API's ApiError: a 400 that names a field shows under that field,
 // anything else becomes a toast and the dialog stays open.
 export function TermForm({
   title,
@@ -25,26 +30,55 @@ export function TermForm({
 }: {
   title: string;
   initial?: TermRow;
-  save: (request: UpdateTermRequest) => Promise<void>;
+  save: (request: UpdateTermRequest, cleanUpRecordingIds: string[]) => Promise<void>;
   onClose: () => void;
 }) {
   const toast = useToast();
   const [writeAs, setWriteAs] = useState(initial?.writeAs ?? '');
   const [heard, setHeard] = useState(initial?.heardAs.join(', ') ?? '');
   const [note, setNote] = useState(initial?.note ?? '');
+  const [counted, setCounted] = useState<{ key: string; result: Affected } | null>(null);
+  const [cleanAgain, setCleanAgain] = useState(true);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<{ field: Field; message: string } | null>(null);
+
+  const forms = splitForms(heard);
+  const formsKey = forms.join('\n');
+  // On an edit the re-clean is offered only once the heard-as forms differ from what the word had.
+  const initialKey = initial ? initial.heardAs.join('\n') : null;
+  // The count follows the heard-as field once it stops changing; one counted for other forms is ignored.
+  const affected = counted?.key === formsKey && formsKey !== initialKey ? counted.result : null;
+  useEffect(() => {
+    if (formsKey === '' || formsKey === initialKey) return;
+    let current = true;
+    const timer = setTimeout(() => {
+      vocabularyApi
+        .affected(formsKey.split('\n'))
+        .then((result) => {
+          if (!current) return;
+          setCounted({ key: formsKey, result });
+        })
+        .catch(() => current && setCounted(null));
+    }, SETTLE_MS);
+    return () => {
+      current = false;
+      clearTimeout(timer);
+    };
+  }, [formsKey, initialKey]);
 
   async function submit(e: FormEvent) {
     e.preventDefault();
     setBusy(true);
     setProblem(null);
     try {
-      await save({
-        writeAs: writeAs.trim(),
-        heardAs: splitForms(heard),
-        note: note.trim() === '' ? null : note.trim(),
-      });
+      await save(
+        {
+          writeAs: writeAs.trim(),
+          heardAs: forms,
+          note: note.trim() === '' ? null : note.trim(),
+        },
+        affected && affected.count > 0 && cleanAgain ? affected.recordingIds : [],
+      );
     } catch (error) {
       if (error instanceof ApiError && error.field && FIELDS.includes(error.field)) {
         setProblem({ field: error.field as Field, message: error.message });
@@ -106,6 +140,20 @@ export function TermForm({
           />
           {error('note')}
         </label>
+        {affected && affected.count > 0 && (
+          <label className="flex items-start gap-2 text-meta text-ink">
+            <input
+              type="checkbox"
+              className="mt-0.5"
+              checked={cleanAgain}
+              onChange={(e) => setCleanAgain(e.target.checked)}
+            />
+            <span>
+              Clean {affected.count} {affected.count === 1 ? 'recording' : 'recordings'} again
+              <span className="block text-ink-muted">{affected.label}</span>
+            </span>
+          </label>
+        )}
         <div className="flex justify-end gap-2">
           <button type="button" className="btn-ghost" onClick={onClose}>
             Cancel

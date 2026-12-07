@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { AgentsView } from '../../../api/agentsTypes';
+import { AuthOptionsProvider } from '../../../AuthOptionsContext';
 import { stubContract } from '../../../test-support/stubContract';
 import { ConnectPanel } from './ConnectPanel';
 
@@ -15,16 +16,33 @@ export type ConnectStoryWindow = {
 export function ConnectPanelStory({
   golden = 'agents/agents-page.json',
   patch,
+  proxy = false,
+  authOptions,
 }: {
   golden?: string;
   patch?: Partial<AgentsView>;
+  // Serve the identity-proxy sign-in options instead of Google's.
+  proxy?: boolean;
+  // Make the options request fail (500) or come back empty (204), for the text that must not guess a sign-in.
+  authOptions?: 'failed' | 'absent';
 }) {
   const [view, setView] = useState<AgentsView | null>(null);
   useState(() => {
     const story = window as unknown as ConnectStoryWindow;
     story.calls = [];
     story.changed = 0;
-    stubContract({ 'GET /api/agents': golden, 'PUT /api/admin/agents': 'agents/agents-page.json' });
+    stubContract({
+      'GET /api/auth/options':
+        authOptions === 'failed'
+          ? { status: 500 }
+          : authOptions === 'absent'
+            ? { status: 204 }
+            : proxy
+              ? 'identity/auth-options-proxy.json'
+              : 'identity/auth-options.json',
+      'GET /api/agents': golden,
+      'PUT /api/admin/agents': 'agents/agents-page.json',
+    });
     const stubbed = globalThis.fetch;
     globalThis.fetch = async (input, init) => {
       story.calls.push(`${init?.method ?? 'GET'} ${String(input)} ${String(init?.body ?? '')}`);
@@ -38,11 +56,13 @@ export function ConnectPanelStory({
   }, [patch]);
   if (!view) return null;
   return (
-    <ConnectPanel
-      view={view}
-      onChanged={() => {
-        (window as unknown as ConnectStoryWindow).changed++;
-      }}
-    />
+    <AuthOptionsProvider>
+      <ConnectPanel
+        view={view}
+        onChanged={() => {
+          (window as unknown as ConnectStoryWindow).changed++;
+        }}
+      />
+    </AuthOptionsProvider>
   );
 }

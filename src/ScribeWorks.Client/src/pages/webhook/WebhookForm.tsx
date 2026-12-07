@@ -171,7 +171,8 @@ export function WebhookForm({ view, onSaved, onCreated, onDeleted, children, pre
           </p>
         ) : (
           <span className="text-meta text-ink-muted">
-            Must start with https. ScribeWorks sends a POST with a JSON body to this address.
+            {scope === 'user' && 'Must start with https. '}ScribeWorks sends a POST with a JSON body
+            to this address.
           </span>
         )}
       </div>

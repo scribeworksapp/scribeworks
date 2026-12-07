@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 import type { TemplateRow } from '../../../api/summaryTemplatesTypes';
 
-const PILL = 'inline-block rounded-full border px-2.5 py-0.5 text-xs font-bold';
+const PILL = 'inline-block whitespace-nowrap rounded-full border px-2.5 py-0.5 text-xs font-bold';
 const kindLabel = { builtIn: 'Built-in', server: 'Server', personal: 'Yours' } as const;
 
 export type RowActions = {
@@ -36,7 +36,7 @@ function RowButtons({ row, actions }: { row: TemplateRow; actions: RowActions })
     );
   }
   return (
-    <span className="inline-flex flex-wrap items-center justify-end gap-3">
+    <span className="inline-flex flex-nowrap items-center justify-end gap-3 whitespace-nowrap">
       <Link className="btn-ghost" to={`/settings/summary-templates/${row.id}`}>
         {row.canEdit ? 'Edit' : 'View'}
         <span className="sr-only"> {row.name}</span>
@@ -100,8 +100,8 @@ export function TemplateRows({
           {rows.map((row) => (
             <tr key={row.id} className="border-t border-edge align-top" data-testid="template-row">
               <td className="px-3 py-2.5">
-                <div className="font-semibold text-ink">{row.name}</div>
-                <div className="mt-1 flex flex-wrap gap-1.5">
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                  <span className="font-semibold text-ink">{row.name}</span>
                   <span className={`${PILL} border-edge text-ink-muted`}>
                     {kindLabel[row.kind]}
                   </span>

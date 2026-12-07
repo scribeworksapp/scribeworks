@@ -22,10 +22,12 @@ jest.mock('../../plaud/ble/bluetoothAccess', () => ({
 const mockPush = jest.fn();
 // Bumping it re-runs every focus effect: the screen coming into focus again.
 let mockFocusTick = 0;
+let mockParams: Record<string, string> = {};
 jest.mock('expo-router', () => {
   const { useEffect } = jest.requireActual('react');
   return {
     useRouter: () => ({ push: mockPush }),
+    useLocalSearchParams: () => mockParams,
     useFocusEffect: (effect: () => void | (() => void)) =>
       useEffect(effect, [effect, mockFocusTick]),
   };
@@ -325,6 +327,17 @@ describe('home shared chip', () => {
     await waitFor(() => expect(listed).toHaveBeenCalled());
     await listed.mock.results[0].value;
     expect(screen.queryByText(/^Shared/)).toBeNull();
+  });
+
+  it('opens with the Shared chip on when the route says shared=1', async () => {
+    mockParams = { shared: '1' };
+    try {
+      await renderWith(createFakeRecordingsApi());
+      expect(await screen.findByText('Mia Chen · 2 Dec 2026, 09:05 · 3:41')).toBeTruthy();
+      expect(screen.queryByText('Mine')).toBeNull();
+    } finally {
+      mockParams = {};
+    }
   });
 
   it('lists others rows with owner and pill, and a row opens the shared recording', async () => {

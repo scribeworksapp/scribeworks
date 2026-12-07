@@ -1,4 +1,4 @@
-import type { CardPayload } from '../../modules/lock-card';
+import type { CardPayload, WidgetWaiting } from '../../modules/lock-card';
 import type {
   LockCardPresenter,
   PresenterContext,
@@ -47,13 +47,14 @@ function waiting(
   schedule: PresenterResult['schedule'],
   ctx: PresenterContext,
   widget: PresenterResult['widget'],
+  reason: WidgetWaiting,
 ): PresenterResult {
   // Only Android has windows to schedule.
   return {
     phase: 'waiting',
     card: cardPayload,
     schedule: ctx.platform === 'android' ? schedule : null,
-    widget,
+    widget: { ...widget, waiting: reason },
   };
 }
 
@@ -67,6 +68,7 @@ export function createLockCardPresenter(): LockCardPresenter {
       const widget = {
         toSync: pending.length,
         lastSyncAt: uploaded.length ? uploaded.reduce((a, b) => (a >= b ? a : b)) : null,
+        waiting: null,
       };
 
       if (pending.length === 0) {
@@ -88,6 +90,7 @@ export function createLockCardPresenter(): LockCardPresenter {
           { reason: 'later', delayMs: LATER_MS },
           ctx,
           widget,
+          'later',
         );
       }
 
@@ -120,6 +123,7 @@ export function createLockCardPresenter(): LockCardPresenter {
             { reason: 'charging', delayMs: 0 },
             ctx,
             widget,
+            'charging',
           );
         }
         const then = ctx.platform === 'ios' ? 'ScribeWorks · ' : '';
@@ -152,6 +156,7 @@ export function createLockCardPresenter(): LockCardPresenter {
           null,
           ctx,
           widget,
+          'signIn',
         );
       }
       const wifiOnly = (r: LocalRecording) => !ctx.useMobileData && !ctx.mobileDataOnce.has(r.id);
@@ -185,6 +190,7 @@ export function createLockCardPresenter(): LockCardPresenter {
           { reason: 'wifi', delayMs: 0 },
           ctx,
           widget,
+          'wifi',
         );
       }
       if (pending.some((r) => r.stage === 'failed' || r.stage === 'waiting_network')) {
@@ -195,6 +201,7 @@ export function createLockCardPresenter(): LockCardPresenter {
           { reason: 'network', delayMs: 0 },
           ctx,
           widget,
+          'network',
         );
       }
       return waiting(
@@ -202,6 +209,7 @@ export function createLockCardPresenter(): LockCardPresenter {
         { reason: 'later', delayMs: LATER_MS },
         ctx,
         widget,
+        'approval',
       );
     },
   };

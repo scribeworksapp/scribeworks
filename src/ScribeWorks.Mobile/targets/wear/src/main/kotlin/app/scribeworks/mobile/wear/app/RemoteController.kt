@@ -31,14 +31,37 @@ class RemoteController(private val link: PhoneLink, private val scope: Coroutine
   var notice by mutableStateOf<Notice?>(null)
     private set
 
+  /** The C1 timer start of the latest phone state, on the watch's clock; null before any state arrives. */
+  var timerStartMs by mutableStateOf<Long?>(null)
+    private set
+
   private var noticeJob: Job? = null
 
-  fun requestStop() {
+  /** The recording the Stop prompt was opened for. Confirming never stops a different one. */
+  private var stopRecordingId: String? = null
+
+  /** Opens the Stop prompt for the recording on screen. */
+  fun requestStop(state: WatchState) {
+    stopRecordingId = state.recordingId
     confirming = true
   }
 
   fun cancelStop() {
+    stopRecordingId = null
     confirming = false
+  }
+
+  /** True while the prompt is open for [state]'s own recording, so a new recording never opens into it. */
+  fun isConfirming(state: WatchState?): Boolean =
+    confirming && state != null && state.phase != "idle" && state.recordingId == stopRecordingId
+
+  /**
+   * A state arrived from the phone at [nowMs] on the watch's clock. Closes the Stop prompt if the recording it was
+   * opened for has ended or been replaced, and fixes the timer start for this state.
+   */
+  fun onPhoneState(state: WatchState, nowMs: Long) {
+    if (confirming && !isConfirming(state)) cancelStop()
+    timerStartMs = timerStartMs(state.elapsedMs, state.sentAtMs, nowMs)
   }
 
   fun pauseOrResume(state: WatchState) {
@@ -50,7 +73,10 @@ class RemoteController(private val link: PhoneLink, private val scope: Coroutine
   }
 
   fun confirmStop(state: WatchState) {
-    confirming = false
+    val target = stopRecordingId
+    cancelStop()
+    // The prompt was opened for another recording: it ended or was replaced, so there is nothing to confirm.
+    if (target != null && target != state.recordingId) return
     send("stop", state) { show(Notice.Saved, FEEDBACK_MS) }
   }
 
@@ -75,6 +101,20 @@ class RemoteController(private val link: PhoneLink, private val scope: Coroutine
   }
 
   companion object {
+    /**
+     * C1: the instant the timer started, on the watch's clock: `min(now, sentAtMs) - elapsedMs`. A watch clock behind the
+     * phone's adds nothing, so the shown time is never below `elapsedMs`.
+     */
+    fun timerStartMs(elapsedMs: Long, sentAtMs: Long, nowMs: Long): Long = minOf(nowMs, sentAtMs) - elapsedMs
+
+    /** The time on screen. [startMs] is the controller's [timerStartMs]; null (no arrival seen yet) falls back to the state. */
+    fun shownMs(state: WatchState, startMs: Long?, nowMs: Long): Long =
+      when {
+        state.phase != "recording" -> state.elapsedMs
+        startMs != null -> maxOf(nowMs, startMs) - startMs
+        else -> state.elapsedMs + maxOf(0L, nowMs - state.sentAtMs)
+      }
+
     const val FEEDBACK_MS = 2_000L
     const val REACH_MS = 3_000L
   }

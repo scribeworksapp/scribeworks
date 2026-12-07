@@ -184,18 +184,18 @@ public class EditTests : WebhooksFixture
 
         var view = (await (await ClientFor(email).GetAsync($"/api/webhooks/{id}")).Content.ReadFromJsonAsync<WebhookEditView>())!;
 
-        view.Samples.Select(s => s.Type).ShouldBe(["recording.uploaded", "transcript.ready", "recording.deleted"]);
+        view.Samples.Select(s => s.Type).ShouldBe(EventTypes.All);
         var transcript = view.Samples.Single(s => s.Type == "transcript.ready");
         transcript.WithLinks.ShouldBe("{ \"event\": \"transcript\" }");
         transcript.WithText.ShouldBe("{ \"event\": \"transcript\" }");
         view.Samples.Single(s => s.Type == "recording.deleted").WithLinks.ShouldBe("{ \"sample\": true }");
         _payloads.Samples.ShouldContain(("transcript.ready", false));
         _payloads.Samples.ShouldContain(("transcript.ready", true));
-        _payloads.Samples.ShouldNotContain(s => s.Type == "summary.ready");
+        _payloads.Samples.ShouldContain(("summary.ready", false));
     }
 
     [Test]
-    public async Task Get_WhenExisting_ShouldMatchGoldenAndGreyOutLaterEvents()
+    public async Task Get_WhenExisting_ShouldMatchGoldenAndOfferAllSixEvents()
     {
         var email = await TestUsers.ApprovedAsync("edit-golden@example.test");
         var id = await Kit.SeedWebhookAsync(email, w =>
@@ -213,9 +213,10 @@ public class EditTests : WebhooksFixture
         var events = body["events"]!.AsArray();
         events.Select(e => e!["type"]!.GetValue<string>()).ShouldBe(EventTypes.All);
         var summary = events.Single(e => e!["type"]!.GetValue<string>() == "summary.ready")!;
-        summary["available"]!.GetValue<bool>().ShouldBeFalse();
+        summary["available"]!.GetValue<bool>().ShouldBeTrue();
         summary["selected"]!.GetValue<bool>().ShouldBeTrue();
-        summary["offLabel"]!.GetValue<string>().ShouldBe("Not on this server yet");
+        summary["offLabel"].ShouldBeNull();
+        events.ShouldAllBe(e => e!["available"]!.GetValue<bool>());
         events.Single(e => e!["type"]!.GetValue<string>() == "transcript.ready")!["selected"]!.GetValue<bool>().ShouldBeTrue();
         events.Single(e => e!["type"]!.GetValue<string>() == "recording.deleted")!["selected"]!.GetValue<bool>().ShouldBeFalse();
         body["deliveriesCount"]!.GetValue<int>().ShouldBe(2);

@@ -19,6 +19,8 @@ struct CardPayload: Record {
 struct WidgetSnapshot: Record {
   @Field var toSync: Int = 0
   @Field var lastSyncAt: String? = nil
+  /// Why the sync waits: wifi, network, charging, signIn, approval or later. nil when it is not waiting.
+  @Field var waiting: String? = nil
 }
 
 /// Counts the event names JS is listening to. Expo may call OnStartObserving and OnStopObserving once per event name,

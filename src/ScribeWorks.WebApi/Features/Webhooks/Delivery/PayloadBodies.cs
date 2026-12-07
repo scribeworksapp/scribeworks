@@ -10,6 +10,9 @@ public static class PayloadBodies
     {
         EventTypes.RECORDING_UPLOADED => UploadedBody.Build(input),
         EventTypes.TRANSCRIPT_READY => TranscriptReadyBody.Build(input),
+        EventTypes.CLEANUP_READY => CleanupReadyBody.Build(input),
+        EventTypes.SUMMARY_READY => SummaryReadyBody.Build(input),
+        EventTypes.SPEAKERS_NAMED => SpeakersNamedBody.Build(input),
         EventTypes.RECORDING_DELETED => DeletedBody.Build(input),
         _ => WithRecordingOnly(input),
     };

@@ -91,7 +91,7 @@ export function DownloadMenu({
   );
 }
 
-// The mock-up's DOWNLOAD card: the same links as the menu, laid out as rows.
+// The mock-up's DOWNLOAD card: the same links as the menu, laid out as rows. summary is null for a viewer.
 export function DownloadCard({
   id,
   cleanup,
@@ -99,7 +99,8 @@ export function DownloadCard({
   canDownloadAudio,
   withSpeakerNames,
   onDownload,
-}: Props) {
+  summary,
+}: MenuProps) {
   const link = 'font-semibold text-signal-text';
   return (
     <section aria-label="Download" className="panel p-4">
@@ -136,6 +137,36 @@ export function DownloadCard({
           <>
             <dt />
             <dd className="text-ink-muted">{speakerNote}</dd>
+          </>
+        )}
+        {summary?.state === 'ready' && (
+          <>
+            <dt className="text-ink-muted">Summary</dt>
+            <dd className="flex flex-wrap gap-x-2">
+              {(['md', 'txt'] as const).map((format) => (
+                <a
+                  key={format}
+                  className={link}
+                  href={summaryApi.downloadUrl(id, format)}
+                  download
+                  onClick={onDownload}
+                >
+                  .{format}
+                </a>
+              ))}
+            </dd>
+            <dt className="text-ink-muted">Both</dt>
+            <dd className="text-ink-muted">
+              <a
+                className={link}
+                href={summaryApi.downloadUrl(id, 'both')}
+                download
+                onClick={onDownload}
+              >
+                .md
+              </a>{' '}
+              summary, then transcript
+            </dd>
           </>
         )}
       </dl>

@@ -40,6 +40,11 @@ public class SummaryController(ISummaryService summaries) : ApiControllerBase
     [ProducesResponseType<ErrorResponse>(StatusCodes.Status404NotFound)]
     public Task<SummaryCardView> Restore(Guid id, int number) => summaries.RestoreAsync(id, number);
 
+    [HttpPost("title-suggestion/dismiss")]
+    [ProducesResponseType<SummaryCardView>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ErrorResponse>(StatusCodes.Status404NotFound)]
+    public Task<SummaryCardView> DismissTitleSuggestion(Guid id) => summaries.DismissTitleSuggestionAsync(id);
+
     [HttpGet("download")]
     [Produces("text/markdown", "text/plain")]
     [ProducesResponseType<FileContentResult>(StatusCodes.Status200OK)]

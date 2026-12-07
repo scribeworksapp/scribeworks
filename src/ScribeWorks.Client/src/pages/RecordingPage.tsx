@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { ChevronIcon, SearchIcon } from '../components/icons';
+import { ChevronIcon, PersonIcon, SearchIcon } from '../components/icons';
 import { ApiError } from '../api/client';
 import { recordingApi } from '../api/recording';
 import type { RecordingPage as RecordingView } from '../api/recordingsTypes';
@@ -28,7 +28,7 @@ import { linkedMoment } from './recording/linkedMoment';
 import { Player } from './recording/Player';
 import { LockScreenTag } from '../components/LockScreenTag';
 import { RecordingSourceIcon } from './recordings/RecordingSourceIcon';
-import { RenameTitle } from './recording/RenameTitle';
+import { RecordingTitle } from './recording/RecordingTitle';
 import { SummaryCard } from './recording/summary/SummaryCard';
 import { useSummaryPoll } from './recording/summary/useSummaryPoll';
 import { LineSelectionProvider } from './recording/speakers/LineSelectionProvider';
@@ -176,8 +176,11 @@ function RecordingBody({
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   // The live card: the card, the side panel and the download menu all read this one.
-  // Summaries are the owner's: a viewer sees no card and never polls the owner-only summary API.
+  // A viewer sees the summary read-only (only once it is ready or running) and never polls the owner-only summary API,
+  // so a running summary shows its progress as of the page load.
   const [summary, setSummary] = useState<SummaryCardView>(recording.summary);
+  // Where the suggested-title strip renders: under the meta line, the full width of the page.
+  const [stripSlot, setStripSlot] = useState<HTMLElement | null>(null);
   useSummaryPoll(
     recording.id,
     recording.access === 'viewer' ? { ...summary, pollAfterMs: null } : summary,
@@ -193,6 +196,13 @@ function RecordingBody({
 
   const viewer = recording.access === 'viewer';
   const ownSummary = viewer ? null : summary;
+  // A viewer's card: only a ready summary or one in progress (never none, failed, notSetUp or tooShort).
+  const viewerCardStates: string[] = ['ready', 'queued', 'detecting', 'summarising', 'combining'];
+  const shownSummary = viewer
+    ? viewerCardStates.includes(summary.state)
+      ? summary
+      : null
+    : summary;
 
   // An <audio> element doesn't say why it failed, so each error reads the page again: a 404 shows S20, anything else
   // leaves the page as it is.
@@ -287,14 +297,14 @@ function RecordingBody({
           <ViewerBanner ownerName={recording.ownerName} sharedLabel={recording.sharedLabel} />
         )}
         <div className="flex items-start justify-between gap-4">
-          {viewer ? (
-            <h1 className="page-title">{recording.title}</h1>
-          ) : (
-            <RenameTitle
-              title={recording.title}
-              onSave={async (title) => onChanged(await recordingApi.rename(recording.id, title))}
-            />
-          )}
+          <RecordingTitle
+            title={recording.title}
+            summary={summary}
+            viewer={viewer}
+            onSave={async (title) => onChanged(await recordingApi.rename(recording.id, title))}
+            onCard={setSummary}
+            stripSlot={stripSlot}
+          />
           <div className="flex items-center gap-2">
             {!viewer && <ShareButton recordingId={recording.id} title={recording.title} />}
             <DownloadMenu
@@ -319,8 +329,17 @@ function RecordingBody({
           <span className="font-mono">{recording.lengthLabel}</span>
           <span className="font-mono">{recording.words.toLocaleString('en-US')} words</span>
           <span>{recording.language}</span>
+          {recording.speakers.state === 'done' && recording.speakers.rows.length > 0 && (
+            <span className="inline-flex items-center gap-1.5">
+              <PersonIcon size={16} />
+              {recording.speakers.rows.length}{' '}
+              {recording.speakers.rows.length === 1 ? 'speaker' : 'speakers'}
+            </span>
+          )}
+          <CleanupPill cleanup={recording.cleanup} />
           {!viewer && recording.sharingLabel && <span>{recording.sharingLabel}</span>}
         </p>
+        <div ref={setStripSlot} data-testid="title-strip-slot" className="empty:hidden" />
         {confirmingDelete && (
           <DeleteDialog
             title={recording.title}
@@ -354,12 +373,13 @@ function RecordingBody({
 
             <div className="grid items-start gap-4 lg:grid-cols-[1fr_300px]">
               <div className="grid gap-4">
-                {ownSummary && (
+                {shownSummary && (
                   <SummaryCard
                     recordingId={recording.id}
-                    card={ownSummary}
+                    card={shownSummary}
                     onCard={setSummary}
                     onSeek={seek}
+                    readOnly={viewer}
                   />
                 )}
                 <CleanupBanner
@@ -392,11 +412,14 @@ function RecordingBody({
                           variant="header"
                           canRun={!viewer}
                         />
-                        <CleanupPill cleanup={recording.cleanup} />
                         <span className="text-meta text-ink-muted">
                           {linkNote && linkedSecond !== null && recording.audioUrl !== null
                             ? `Opened at ${formatClock(linkedSecond)} from a link. Press play to listen from here.`
-                            : 'Click a line to play from there'}
+                            : !viewer &&
+                                recording.speakers.state === 'done' &&
+                                recording.speakers.rows.length > 0
+                              ? 'Click a line to play from there · click a name to rename'
+                              : 'Click a line to play from there'}
                         </span>
                       </div>
                       <div className="flex items-center gap-2">
@@ -461,7 +484,11 @@ function RecordingBody({
                         />
                       )}
                       {view === 'changes' && (
-                        <ChangesView recordingId={recording.id} onSeek={seek} />
+                        <ChangesView
+                          recordingId={recording.id}
+                          changesLabel={recording.cleanup.card?.changesLabel ?? null}
+                          onSeek={seek}
+                        />
                       )}
                       {view === 'raw' && (
                         <TranscriptView
@@ -505,6 +532,7 @@ function RecordingBody({
                   canDownloadAudio={recording.canDownloadAudio}
                   withSpeakerNames={recording.speakers.state === 'done'}
                   onDownload={onProbe}
+                  summary={ownSummary}
                 />
                 {viewer ? (
                   <>

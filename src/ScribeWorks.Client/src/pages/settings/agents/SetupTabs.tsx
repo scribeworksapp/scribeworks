@@ -1,9 +1,19 @@
 import { useRef, useState, type KeyboardEvent } from 'react';
+import { useAuthOptions } from '../../../AuthOptionsContext';
 import { CopyField } from './CopyField';
 import { cursorInstallLink } from './cursorInstallLink';
 
 const TABS = ['Claude', 'Cursor', 'ChatGPT', 'Other clients'] as const;
 type Tab = (typeof TABS)[number];
+
+// How the setup text names the sign-in: Google only in Google mode, the proxy's name only behind a proxy, and a plain
+// "sign in" while the options are missing or sign-in is off, because a wrong name is worse than none.
+function useSignInVia(): string {
+  const options = useAuthOptions();
+  if (options?.mode === 'google') return ' with Google';
+  if (options?.mode === 'proxy' && options.proxy) return ` with ${options.proxy.name}`;
+  return '';
+}
 
 const claudeCommand = (url: string) => `claude mcp add --transport http scribeworks ${url}`;
 const cursorConfig = (url: string) =>
@@ -79,36 +89,47 @@ export function SetupTabs({ url }: { url: string }) {
 }
 
 function ClaudeSteps({ url }: { url: string }) {
+  const via = useSignInVia();
   return (
     <>
-      <h3 className="font-bold">claude.ai and the Claude apps</h3>
-      <ol className="grid list-decimal gap-1 pl-5">
-        <li>
-          In Claude, open <b>Settings › Connectors</b>.
-        </li>
-        <li>
-          Choose <b>Add custom connector</b>. Name it ScribeWorks and paste the address above.
-        </li>
-        <li>
-          Press <b>Connect</b>. A ScribeWorks window opens: sign in with Google and press Allow.
-        </li>
-      </ol>
-      <p className="text-ink-muted">
-        Once it's added on claude.ai, the desktop and phone apps have it too.
-      </p>
-      <h3 className="font-bold">Claude Code</h3>
-      <p>In a terminal, run:</p>
-      <CopyField label="Claude Code command" value={claudeCommand(url)} />
-      <ol className="grid list-decimal gap-1 pl-5">
-        <li>
-          In Claude Code, run <code className="font-mono">/mcp</code>, pick scribeworks and choose{' '}
-          <b>Authenticate</b>.
-        </li>
-        <li>Your browser opens. Sign in and press Allow.</li>
-      </ol>
-      <p className="text-ink-muted">
-        Add <code className="font-mono">--scope user</code> to use it in every project.
-      </p>
+      <div className="grid gap-6 md:grid-cols-2">
+        <section className="grid content-start gap-3">
+          <h3 className="font-bold">claude.ai and the Claude apps</h3>
+          <ol className="grid list-decimal gap-1 pl-5">
+            <li>
+              In Claude, open <b>Settings › Connectors</b>.
+            </li>
+            <li>
+              Choose <b>Add custom connector</b>. Name it ScribeWorks and paste the address above.
+            </li>
+            <li>
+              Press <b>Connect</b>. A ScribeWorks window opens: sign in{via} and press Allow.
+            </li>
+          </ol>
+          <p className="text-ink-muted">
+            Once it's added on claude.ai, the desktop and phone apps have it too.
+          </p>
+        </section>
+        <section className="grid content-start gap-3">
+          <h3 className="font-bold">Claude Code</h3>
+          <ol className="grid list-decimal gap-2 pl-5">
+            <li>
+              In a terminal, run:
+              <div className="mt-2">
+                <CopyField label="Claude Code command" value={claudeCommand(url)} />
+              </div>
+            </li>
+            <li>
+              In Claude Code, run <code className="font-mono">/mcp</code>, pick scribeworks and
+              choose <b>Authenticate</b>.
+            </li>
+            <li>Your browser opens. Sign in and press Allow.</li>
+          </ol>
+          <p className="text-ink-muted">
+            Add <code className="font-mono">--scope user</code> to use it in every project.
+          </p>
+        </section>
+      </div>
     </>
   );
 }
@@ -117,7 +138,7 @@ function CursorSteps({ url }: { url: string }) {
   return (
     <>
       <p>
-        <a className="btn-signal" href={cursorInstallLink(url)}>
+        <a className="btn-ghost" href={cursorInstallLink(url)}>
           Add to Cursor
         </a>{' '}
         or add this to <code className="font-mono">~/.cursor/mcp.json</code>:
@@ -134,6 +155,7 @@ function CursorSteps({ url }: { url: string }) {
 }
 
 function ChatGptSteps() {
+  const via = useSignInVia();
   return (
     <>
       <ol className="grid list-decimal gap-1 pl-5">
@@ -146,7 +168,7 @@ function ChatGptSteps() {
           authentication.
         </li>
         <li>
-          Press <b>Connect</b>. Sign in with Google and press Allow.
+          Press <b>Connect</b>. Sign in{via} and press Allow.
         </li>
       </ol>
       <p className="text-ink-muted">

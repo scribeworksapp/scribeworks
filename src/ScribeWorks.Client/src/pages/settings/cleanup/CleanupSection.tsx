@@ -199,7 +199,7 @@ export function CleanupSection() {
                       <span className="font-mono">{model.address}</span>
                     </>
                   )}
-                  . An admin sets it in Settings › AI model.
+                  . An admin sets it in Settings › Summaries.
                 </>
               )}
             </p>

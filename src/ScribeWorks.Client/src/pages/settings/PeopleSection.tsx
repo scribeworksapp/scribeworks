@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { setInviteRole } from '../../api/adminInvites';
+import { ApiError } from '../../api/client';
 import { approvePerson, listPeople, rejectPerson, setPersonRole } from '../../api/people';
 import type { People, PersonRole } from '../../api/peopleTypes';
 import { SearchIcon } from '../../components/icons';
+import { Avatar } from '../recording/share/Avatar';
 import { useLiveEvent, useReReadOnLive } from '../../realtime/hooks';
 import { useAuthOptions } from '../../AuthOptionsContext';
 import { useMe } from '../../SignInGate';
@@ -87,6 +90,26 @@ export function PeopleSection({ onPendingChange }: Props) {
     load();
   }
 
+  // C5. A refusal leaves the select on the role the list holds (it is controlled by it) and says why.
+  async function changeInviteRole(id: string, role: PersonRole) {
+    setError(null);
+    try {
+      await setInviteRole(id, role);
+    } catch (e) {
+      if (!mounted.current) return;
+      if (e instanceof ApiError && e.status === 404) {
+        setError('That invite is no longer open.');
+        load();
+      } else if (e instanceof ApiError && e.status === 403) {
+        setError('Only admins can change an invite\u2019s role.');
+      } else {
+        failed(e);
+      }
+      return;
+    }
+    load();
+  }
+
   const rows = view ? visibleRows(tableRows(view), filter, query) : [];
   const count = (id: PeopleFilter) => (view ? view.counts[id] : 0);
 
@@ -163,8 +186,13 @@ export function PeopleSection({ onPendingChange }: Props) {
               row.kind === 'person' ? (
                 <tr key={row.key} className="border-t border-edge">
                   <td className={TD}>
-                    <span className="font-semibold text-ink">{row.person.name}</span>
-                    {row.person.isYou && <span className="text-ink-muted"> (you)</span>}
+                    <span className="flex items-center gap-2.5">
+                      <Avatar name={row.person.name} photoUrl={row.person.photoUrl} />
+                      <span>
+                        <span className="font-semibold text-ink">{row.person.name}</span>
+                        {row.person.isYou && <span className="text-ink-muted"> (you)</span>}
+                      </span>
+                    </span>
                   </td>
                   <td className={TD}>{row.person.email}</td>
                   <td className={TD}>
@@ -200,9 +228,26 @@ export function PeopleSection({ onPendingChange }: Props) {
                 </tr>
               ) : (
                 <tr key={row.key} className="border-t border-edge">
-                  <td className={`${TD} text-ink-muted`}>Not signed in yet</td>
+                  <td className={`${TD} text-ink-muted`}>
+                    <span className="flex items-center gap-2.5">
+                      <Avatar name="?" />
+                      Not signed in yet
+                    </span>
+                  </td>
                   <td className={TD}>{row.invite.email}</td>
-                  <td className={TD}>{row.invite.role === 'admin' ? 'Admin' : 'Member'}</td>
+                  <td className={TD}>
+                    <select
+                      aria-label={`Role for ${row.invite.email}`}
+                      className={roleSelect}
+                      value={row.invite.role}
+                      onChange={(e) =>
+                        void changeInviteRole(row.invite.id, e.target.value as PersonRole)
+                      }
+                    >
+                      <option value="admin">Admin</option>
+                      <option value="member">Member</option>
+                    </select>
+                  </td>
                   <td className={TD}>
                     <StatusPill status="invited" expiresLabel={row.invite.expiresLabel} />
                   </td>
