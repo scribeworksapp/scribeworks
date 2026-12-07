@@ -22,6 +22,7 @@ import type { ThermalPolicy } from '../core/transcribe/ThermalPolicy';
 import type { MobileDataOnce } from '../core/upload/MobileDataOnce';
 import type { LockedSyncNative } from '../../modules/lock-card';
 import type { VocabularyStore } from '../core/vocabulary/VocabularyStore';
+import type { AiApi } from '../core/ai/AiApi';
 import type { AgentsApi } from '../agents/agentsApi';
 import type { WebhooksApi } from '../core/webhooks/WebhooksApi';
 
@@ -33,6 +34,8 @@ export interface Services {
   pendingNames: PendingNames;
   webhooks: WebhooksApi;
   agents: AgentsApi;
+  // The server's AI settings and a recording's AI card, read-only (SCR-6).
+  ai: AiApi;
   session: SessionStore;
   transcriber: Transcriber;
   decoder: AudioDecoder;
