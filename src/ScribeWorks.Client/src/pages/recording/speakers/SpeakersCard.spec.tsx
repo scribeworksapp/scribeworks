@@ -216,3 +216,42 @@ for (const state of ['queued', 'running', 'failed'] as const) {
     await expect(card(component).getByRole('listitem')).toHaveCount(stored.speakers.rows.length);
   });
 }
+
+test('Card_AsAViewer_ShouldShowNamesButNoControls', async ({ mount, page }) => {
+  const view = { ...readGolden('speakers'), access: 'viewer' as const };
+  await page.route(`**/api/recordings/${goldenRecordingId}`, (r) =>
+    r.request().method() === 'GET' ? r.fulfill({ json: view }) : r.fallback(),
+  );
+  const component = await mount(<SpeakersStory />, route);
+  const speakers = card(component);
+
+  await expect(speakers.getByRole('listitem')).toHaveCount(view.speakers.rows.length);
+  await expect(speakers.getByRole('button')).toHaveCount(0);
+  await expect(speakers).not.toContainText('Identify again');
+  await expect(speakers).not.toContainText('Wrong person on a line?');
+  await expect(component.getByTestId(testIds.turnHeader).first().getByRole('button')).toHaveCount(
+    0,
+  );
+  await expect(component.getByRole('button', { name: 'Name…' })).toHaveCount(0);
+});
+
+test('Card_AsAnOwner_ShouldShowTheHelpLine', async ({ mount, page }) => {
+  await serve(page, 'speakers');
+  const component = await mount(<SpeakersStory />, route);
+
+  await expect(card(component)).toContainText('Wrong person on a line? Select the lines');
+});
+
+test('Card_WhenDoneWithNoRows_ShouldSayNoSpeakersFound', async ({ mount, page }) => {
+  const view = {
+    ...readGolden('speakers'),
+    speakers: { ...readGolden('speakers').speakers, rows: [], timeline: [] },
+  };
+  await page.route(`**/api/recordings/${goldenRecordingId}`, (r) =>
+    r.request().method() === 'GET' ? r.fulfill({ json: view }) : r.fallback(),
+  );
+  const component = await mount(<SpeakersStory />, route);
+
+  await expect(card(component)).toContainText('No speakers found');
+  await expect(card(component).getByRole('button')).toHaveCount(0);
+});

@@ -34,7 +34,7 @@ export function SendToWebhooksRow({
       <View style={styles.line}>
         <Icon name="webhook" color={colors.inkMuted} size={22} />
         <View style={styles.grow}>
-          <Text style={{ color: colors.ink, fontFamily: fonts.semibold }}>Send to webhooks</Text>
+          <Text style={[styles.label, { color: colors.ink }]}>Send to webhooks</Text>
           <Text style={[styles.hint, { color: colors.inkMuted }]}>
             {sendToWebhooksHint(value, summary)}
           </Text>
@@ -54,8 +54,9 @@ export function SendToWebhooksRow({
 }
 
 const styles = StyleSheet.create({
-  root: { paddingHorizontal: 14, paddingVertical: 12, gap: 6 },
-  line: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  root: { paddingHorizontal: 20, paddingVertical: 12, gap: 6 },
+  line: { flexDirection: 'row', alignItems: 'center', gap: 16 },
   grow: { flex: 1, gap: 2 },
+  label: { fontFamily: fonts.regular, fontSize: 18 },
   hint: { fontFamily: fonts.regular, fontSize: 14, lineHeight: 18 },
 });

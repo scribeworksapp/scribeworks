@@ -34,6 +34,7 @@ export function useRegenerate(recordingId: string, { card, onCard }: CardProps) 
       else void run(templateId);
     },
     confirm: () => (pending === null ? Promise.resolve() : run(pending.templateId)),
+    choose: (templateId: string, templateName: string) => setPending({ templateId, templateName }),
     cancel: () => setPending(null),
   };
 }

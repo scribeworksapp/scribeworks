@@ -787,6 +787,9 @@ namespace ScribeWorks.WebApi.Migrations.Postgres
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
 
+                    b.Property<long?>("TitleChangedAt")
+                        .HasColumnType("bigint");
+
                     b.Property<long?>("TranscribedAt")
                         .HasColumnType("bigint");
 
@@ -1071,6 +1074,9 @@ namespace ScribeWorks.WebApi.Migrations.Postgres
                     b.Property<int?>("TemplateVersion")
                         .HasColumnType("integer");
 
+                    b.Property<bool>("TitleSuggestionDismissed")
+                        .HasColumnType("boolean");
+
                     b.Property<long>("UpdatedAt")
                         .HasColumnType("bigint");
 
@@ -1229,6 +1235,10 @@ namespace ScribeWorks.WebApi.Migrations.Postgres
 
                     b.Property<int>("Parts")
                         .HasColumnType("integer");
+
+                    b.Property<string>("SuggestedTitle")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
 
                     b.Property<Guid?>("TemplateId")
                         .HasColumnType("uuid");

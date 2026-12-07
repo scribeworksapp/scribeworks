@@ -62,6 +62,56 @@ test('connect: switches between the four tabs, each with the address in it', asy
   );
 });
 
+test('connect: setup text names Google, or the identity proxy behind one', async ({ mount }) => {
+  const google = await mount(<ConnectPanelStory patch={member} />);
+  const panel = google.getByRole('tabpanel');
+  await expect(panel).toContainText('sign in with Google and press Allow');
+  await google.getByRole('tab', { name: 'ChatGPT' }).click();
+  await expect(panel).toContainText('Sign in with Google and press Allow');
+  await google.unmount();
+
+  const proxy = await mount(<ConnectPanelStory patch={member} proxy />);
+  const proxied = proxy.getByRole('tabpanel');
+  await expect(proxied).toContainText('sign in with Acme sign-in and press Allow');
+  await expect(proxied).not.toContainText('Google');
+  await proxy.getByRole('tab', { name: 'ChatGPT' }).click();
+  await expect(proxied).toContainText('Sign in with Acme sign-in and press Allow');
+  await expect(proxied).not.toContainText('Google');
+});
+
+for (const authOptions of ['failed', 'absent'] as const) {
+  test(`connect: setup text doesn't guess a sign-in when the options are ${authOptions}`, async ({
+    mount,
+  }) => {
+    const component = await mount(<ConnectPanelStory patch={member} authOptions={authOptions} />);
+    const panel = component.getByRole('tabpanel');
+    await expect(panel).toContainText('sign in and press Allow');
+    await expect(panel).not.toContainText('Google');
+    await component.getByRole('tab', { name: 'ChatGPT' }).click();
+    await expect(panel).toContainText('Sign in and press Allow');
+    await expect(panel).not.toContainText('Google');
+  });
+}
+
+test('connect: Copy and Add to Cursor use the secondary button style', async ({ mount }) => {
+  const component = await mount(<ConnectPanelStory patch={member} />);
+  const copy = component.getByRole('button', { name: 'Copy MCP server address' });
+  await expect(copy).toHaveClass(/btn-ghost/);
+  await expect(copy).not.toHaveClass(/btn-signal/);
+  await component.getByRole('tab', { name: 'Cursor' }).click();
+  await expect(component.getByRole('link', { name: 'Add to Cursor' })).toHaveClass(/btn-ghost/);
+});
+
+test('connect: Connected agents is its own card', async ({ mount }) => {
+  const component = await mount(<ConnectPanelStory patch={member} />);
+  const card = component.getByRole('region', { name: /Connected agents/ });
+  await expect(card).toHaveAttribute('data-testid', 'agents-summary');
+  await expect(card).toContainText('Claude Today 10:41');
+  await expect(component.getByRole('region', { name: 'Connect an agent' })).not.toContainText(
+    'Claude Today 10:41',
+  );
+});
+
 test('connect: summarises connected agents and links to Manage', async ({ mount }) => {
   const component = await mount(<ConnectPanelStory patch={member} />);
   const summary = component.getByTestId('agents-summary');

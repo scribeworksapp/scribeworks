@@ -132,6 +132,7 @@ public sealed class SummarySeed(IServiceProvider services, TimeProvider clock)
             Host = version.Host,
             Parts = version.Parts,
             ByUserId = version.ByUserId,
+            SuggestedTitle = version.SuggestedTitle,
             MadeAt = now.AddMinutes(i),
         }));
         db.SummaryParts.AddRange(spec.PartNotes.Select((notes, i) => new SummaryPart

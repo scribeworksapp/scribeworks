@@ -96,6 +96,7 @@ const detail: RecordingPage = {
     markdown: null,
     copyText: null,
     details: null,
+    suggestedTitle: null,
   } satisfies SummaryCard,
   cleanup: {
     state: 'none',

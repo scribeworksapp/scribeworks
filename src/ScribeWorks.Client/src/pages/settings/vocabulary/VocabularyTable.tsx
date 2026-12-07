@@ -34,6 +34,18 @@ function Forms({ row }: { row: TermRow }) {
   );
 }
 
+// "17 in 4 recordings": the fix count, with the recordings part muted as W9 draws it.
+function Applied({ row }: { row: TermRow }) {
+  const at = row.appliedLabel.indexOf(' in ');
+  if (at < 0) return <>{row.appliedLabel}</>;
+  return (
+    <>
+      <span data-testid="applied-count">{row.appliedLabel.slice(0, at)}</span>
+      <span className="text-ink-muted">{row.appliedLabel.slice(at)}</span>
+    </>
+  );
+}
+
 // The words of one list (W9, W10). `actions` is null for a list the person can only read.
 export function VocabularyTable({
   rows,
@@ -88,7 +100,7 @@ export function VocabularyTable({
                 <Forms row={row} />
               </td>
               <td className="px-3 py-2.5 text-right whitespace-nowrap">
-                {row.appliedLabel}
+                <Applied row={row} />
                 {row.cleaningCount > 0 && (
                   <span className={`${PILL} ml-2 border-transparent bg-signal-soft text-signal`}>
                     Cleaning {row.cleaningCount}

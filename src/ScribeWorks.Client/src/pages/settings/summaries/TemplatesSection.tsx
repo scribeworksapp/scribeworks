@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { ApiError } from '../../../api/client';
 import { summaryTemplatesApi } from '../../../api/summaryTemplates';
 import type { TemplateRow, TemplatesPage } from '../../../api/summaryTemplatesTypes';
+import { LockIcon } from '../../../components/icons';
 import { TemplateRows } from './TemplateRows';
 
 const NEW_TEMPLATE = '/settings/summary-templates/new';
@@ -67,7 +68,8 @@ export function TemplatesSection() {
             <div className="flex items-baseline justify-between gap-3">
               <div>
                 <h2 className="text-lg font-bold text-ink">Server templates</h2>
-                <p className="text-meta text-ink-muted">
+                <p className="flex items-center gap-1.5 text-meta text-ink-muted">
+                  <LockIcon size={14} />
                   Admins edit these. Everyone can use them.
                 </p>
               </div>
@@ -83,13 +85,23 @@ export function TemplatesSection() {
             <div className="flex items-baseline justify-between gap-3">
               <div>
                 <h2 className="text-lg font-bold text-ink">Your templates</h2>
-                <p className="text-meta text-ink-muted">Only you see these.</p>
+                <p className="flex items-center gap-1.5 text-meta text-ink-muted">
+                  <LockIcon size={14} />
+                  Only you see these.
+                </p>
               </div>
               <Link className="btn-ghost" to={NEW_TEMPLATE}>
                 New template
               </Link>
             </div>
-            <TemplateRows rows={page.yours} label="Your templates" actions={actions} />
+            {page.yours.length === 0 ? (
+              <p data-testid="no-own-templates" className="text-meta text-ink-muted">
+                You have no templates of your own yet. Duplicate a server template or press New
+                template to make one.
+              </p>
+            ) : (
+              <TemplateRows rows={page.yours} label="Your templates" actions={actions} />
+            )}
             <p className="text-meta text-ink-muted">
               Deleting a template doesn't change summaries already made with it. They keep their
               text and their template's name.

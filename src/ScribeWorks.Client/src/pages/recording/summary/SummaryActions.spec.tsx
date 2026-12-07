@@ -123,6 +123,49 @@ test('regenerate over hand edits asks first', async ({ mount, page }) => {
   expect(posted).toEqual([{}]);
 });
 
+test('regenerate over hand edits: the confirm posts the template picked in it', async ({
+  mount,
+  page,
+}) => {
+  const posted: unknown[] = [];
+  await page.route('**/api/summary-templates', (r) => r.fulfill({ json: templates }));
+  await page.route(summaryUrl, (r) => {
+    posted.push(r.request().postDataJSON());
+    return r.fulfill({ status: 202, json: card('summary-card-regenerating') });
+  });
+  const component = await mount(
+    <SummaryCardStory initial={card('summary-card-edited')} recordingId={id} onSeek={noSeek} />,
+  );
+  await component.getByRole('button', { name: 'Regenerate' }).click();
+  const dialog = component.getByRole('dialog', { name: 'Regenerate this summary?' });
+  await dialog.getByRole('button', { name: /▾/ }).click();
+  await dialog.getByRole('menuitemradio', { name: /Interview/ }).click();
+  expect(posted).toEqual([]);
+  await expect(dialog.getByRole('button', { name: /Interview/ })).toBeVisible();
+  await dialog.getByRole('button', { name: 'Regenerate' }).click();
+  await expect(component.getByText('Making a new summary with')).toBeVisible();
+  expect(posted).toEqual([{ templateId: templates.server[1].id }]);
+});
+
+test('regenerate over hand edits: a failed POST shows the error and keeps the summary', async ({
+  mount,
+  page,
+}) => {
+  await page.route(summaryUrl, (r) => r.fulfill({ status: 400, json: bad }));
+  const edited = card('summary-card-edited');
+  const component = await mount(
+    <SummaryCardStory initial={edited} recordingId={id} onSeek={noSeek} />,
+  );
+  await component.getByRole('button', { name: 'Regenerate' }).click();
+  await component
+    .getByRole('dialog', { name: 'Regenerate this summary?' })
+    .getByRole('button', { name: 'Regenerate' })
+    .click();
+  await expect(component.getByRole('alert')).toHaveText(bad.error);
+  await expect(component.getByText(edited.editedLabel!)).toBeVisible();
+  await expect(component.getByText('Making a new summary with')).toHaveCount(0);
+});
+
 test('regenerate without hand edits just runs', async ({ mount, page }) => {
   const posted: unknown[] = [];
   await page.route(summaryUrl, (r) => {
@@ -152,11 +195,44 @@ test('history: restore makes that version current', async ({ mount, page }) => {
   );
   await component.getByRole('button', { name: 'History' }).click();
   await expect(component.getByText('Meeting · regenerated')).toBeVisible();
+  const preview = component.getByRole('region', { name: 'Version preview' });
+  await expect(preview).toContainText('Hover a version to preview it');
+  await component.getByRole('listitem').filter({ hasText: 'v2' }).hover();
+  await expect(preview).toContainText(
+    versions.versions.find((v) => v.number === 2)!.previewMarkdown,
+  );
   await expect(component.getByRole('button', { name: 'Restore version 3' })).toHaveCount(0);
   await component.getByRole('button', { name: 'Restore version 2' }).click();
   await expect(component.getByTestId(summaryTestIds.historyPanel)).toHaveCount(0);
   await expect(component.getByText(restored.editedLabel!)).toBeVisible();
   expect(posts).toHaveLength(1);
+});
+
+test('history: focusing the current version previews it', async ({ mount, page }) => {
+  const versions = contract<SummaryVersions>('summaries/summary-versions');
+  await page.route(`${summaryUrl}/versions`, (r) => r.fulfill({ json: versions }));
+  const component = await mount(
+    <SummaryCardStory initial={card('summary-card-ready')} recordingId={id} onSeek={noSeek} />,
+  );
+  await component.getByRole('button', { name: 'History' }).click();
+  const current = component.getByRole('listitem').filter({ hasText: 'v3' });
+  await current.focus();
+  await expect(component.getByRole('region', { name: 'Version preview' })).toContainText(
+    versions.versions.find((v) => v.number === 3)!.previewMarkdown,
+  );
+});
+
+test('regenerate confirm: the picker does not promise a new version', async ({ mount, page }) => {
+  await page.route('**/api/summary-templates', (r) => r.fulfill({ json: templates }));
+  const component = await mount(
+    <SummaryCardStory initial={card('summary-card-edited')} recordingId={id} onSeek={noSeek} />,
+  );
+  await component.getByRole('button', { name: 'Regenerate' }).click();
+  const dialog = component.getByRole('dialog', { name: 'Regenerate this summary?' });
+  await dialog.getByRole('button', { name: /▾/ }).click();
+  await expect(dialog.getByRole('menu', { name: 'Templates' })).toBeVisible();
+  await expect(dialog.getByText('Picking another template makes a new version')).toHaveCount(0);
+  await expect(dialog.getByText('Your edits are kept')).toBeVisible();
 });
 
 test('history: a failed restore leaves the current version', async ({ mount, page }) => {

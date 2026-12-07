@@ -1,5 +1,6 @@
-import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useEffect, useRef, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { PhoneIcon } from './components/icons';
 import { useAuthOptions } from './AuthOptionsContext';
 import { useMe, useSignOut } from './SignInGate';
 
@@ -10,7 +11,28 @@ export function PersonMenu() {
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const options = useAuthOptions();
+  const root = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
   const proxy = options?.mode === 'proxy' ? options.proxy : null;
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setOpen(false);
+        trigger.current?.focus();
+      }
+    };
+    const onDown = (e: MouseEvent) => {
+      if (!root.current?.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener('keydown', onKey);
+    document.addEventListener('mousedown', onDown);
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      document.removeEventListener('mousedown', onDown);
+    };
+  }, [open]);
 
   const onSignOut = async () => {
     await signOut();
@@ -20,8 +42,9 @@ export function PersonMenu() {
   };
 
   return (
-    <div className="relative">
+    <div className="relative" ref={root}>
       <button
+        ref={trigger}
         type="button"
         aria-haspopup="menu"
         aria-expanded={open}
@@ -47,8 +70,12 @@ export function PersonMenu() {
         <span data-testid="who">{me?.name}</span>
       </button>
       {open && (
-        <div role="menu" className="panel absolute right-0 z-20 mt-1 min-w-40 p-1 shadow-md">
-          {me?.email && <p className="px-2.5 py-1.5 text-xs text-ink-muted">{me.email}</p>}
+        <div role="menu" className="panel absolute right-0 z-20 mt-1 min-w-56 p-1 shadow-md">
+          {me?.email && (
+            <p data-testid="menu-identity" className="px-2.5 py-1.5 text-xs text-ink-muted">
+              {me.email} · {me.isAdmin ? 'Admin' : 'Member'}
+            </p>
+          )}
           {proxy && (
             <p
               data-testid="proxy-explanation"
@@ -59,6 +86,15 @@ export function PersonMenu() {
               {!proxy.signOutUrl && ` To sign out, sign out of ${proxy.name}.`}
             </p>
           )}
+          <Link
+            to="/settings/phones"
+            role="menuitem"
+            onClick={() => setOpen(false)}
+            className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-[13.5px] text-ink no-underline hover:bg-ground"
+          >
+            <PhoneIcon size={15} />
+            Your phones
+          </Link>
           {(!proxy || proxy.signOutUrl) && (
             <button
               type="button"

@@ -16,7 +16,9 @@ namespace ScribeWorks.WebApi.Migrations
         protected override void BuildModel(ModelBuilder modelBuilder)
         {
 #pragma warning disable 612, 618
-            modelBuilder.HasAnnotation("ProductVersion", "10.0.15");
+            modelBuilder
+                .HasAnnotation("ProductVersion", "10.0.15")
+                .HasAnnotation("ScribeWorks:DatabaseProvider", "sqlite");
 
             modelBuilder.Entity("ScribeWorks.WebApi.Features.Accounts.Invites.Data.Invite", b =>
                 {
@@ -763,6 +765,9 @@ namespace ScribeWorks.WebApi.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("TEXT");
 
+                    b.Property<long?>("TitleChangedAt")
+                        .HasColumnType("INTEGER");
+
                     b.Property<long?>("TranscribedAt")
                         .HasColumnType("INTEGER");
 
@@ -1047,6 +1052,9 @@ namespace ScribeWorks.WebApi.Migrations
                     b.Property<int?>("TemplateVersion")
                         .HasColumnType("INTEGER");
 
+                    b.Property<bool>("TitleSuggestionDismissed")
+                        .HasColumnType("INTEGER");
+
                     b.Property<long>("UpdatedAt")
                         .HasColumnType("INTEGER");
 
@@ -1205,6 +1213,10 @@ namespace ScribeWorks.WebApi.Migrations
 
                     b.Property<int>("Parts")
                         .HasColumnType("INTEGER");
+
+                    b.Property<string>("SuggestedTitle")
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
 
                     b.Property<Guid?>("TemplateId")
                         .HasColumnType("TEXT");

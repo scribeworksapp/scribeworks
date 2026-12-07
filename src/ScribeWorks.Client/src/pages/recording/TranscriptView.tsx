@@ -2,7 +2,9 @@ import { useEffect, useMemo, useRef } from 'react';
 import type { TranscriptSegment } from '../../api/recordingsTypes';
 import type { Match } from './findMatches';
 import { groupTurns } from './speakers/groupTurns';
+import { selectionIsCollapsed } from './cleanup/useTextSelection';
 import { LineCheckbox } from './speakers/LineCheckbox';
+import { useLineSelection } from './speakers/LineSelection';
 import { useSpeakerActions } from './speakers/SpeakerActions';
 import { TurnHeader } from './speakers/TurnHeader';
 import { useSplitMenu } from './speakers/useSplitMenu';
@@ -55,6 +57,7 @@ export function TranscriptView({
 }: Props) {
   const { recording } = useSpeakerActions();
   const { lineProps, menu } = useSplitMenu();
+  const { isSelected } = useLineSelection();
   const turns = useMemo(
     () => groupTurns(segments, recording.speakers.rows),
     [segments, recording.speakers.rows],
@@ -106,23 +109,34 @@ export function TranscriptView({
                   lineRefs.current[i] = el;
                 }}
                 aria-current={i === playing ? 'true' : undefined}
-                className={`flex items-stretch rounded-lg ${i === playing ? 'bg-signal-soft' : ''}`}
+                className={`flex items-stretch rounded-lg ${
+                  isSelected(segment.index)
+                    ? 'bg-signal-soft ring-1 ring-signal'
+                    : i === playing
+                      ? 'bg-signal-soft'
+                      : ''
+                }`}
               >
                 <LineCheckbox index={segment.index} />
-                <button
-                  type="button"
-                  onClick={() => onSeek(segment.startMs)}
-                  className="grid min-w-0 flex-1 grid-cols-[5rem_1fr] gap-5 px-3 py-0 text-left"
+                {/* A click anywhere on the line seeks, unless the person is selecting text. The time is a real button
+                    for the keyboard: its Enter click bubbles up to this handler. */}
+                <div
+                  onClick={() => {
+                    if (selectionIsCollapsed()) onSeek(segment.startMs);
+                  }}
+                  className="grid min-w-0 flex-1 cursor-pointer grid-cols-[5rem_1fr] gap-5 px-3 py-0 text-left"
                 >
-                  <span
-                    className={`font-mono text-meta leading-8 ${i === playing ? 'font-bold text-signal-text' : 'text-ink-muted'}`}
+                  <button
+                    type="button"
+                    aria-label={`Play from ${segment.timeLabel}`}
+                    className={`cursor-pointer text-left font-mono text-meta leading-8 ${i === playing ? 'font-bold text-signal-text' : 'text-ink-muted'}`}
                   >
                     {segment.timeLabel}
-                  </span>
+                  </button>
                   <span
                     tabIndex={0}
                     {...lineProps(segment)}
-                    className="text-[1.0625rem] leading-8 text-ink"
+                    className="cursor-text select-text text-[1.0625rem] leading-8 text-ink"
                   >
                     <Line
                       text={segment.text}
@@ -132,7 +146,7 @@ export function TranscriptView({
                       activeMatch={activeMatch}
                     />
                   </span>
-                </button>
+                </div>
               </li>
             ))}
           </ol>

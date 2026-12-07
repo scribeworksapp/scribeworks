@@ -35,6 +35,14 @@ export const screenNames = [
   'p11-vocabulary',
   'p12-recording-clean-raw',
   'p13-write-as',
+  // SCR-806: the summary tab, its menu, Settings behind a proxy, the shared list and a shared summary.
+  'p10-recording-summary',
+  'p10-recording-summary-owners',
+  'p11-summary-progress',
+  'p12-recording-menu',
+  'p15-settings-proxy',
+  'p13-shared-recording',
+  'p15-shared-summary-read-only',
   // SCR-861: each parity task owns one file under scr861/.
   ...progressNames,
   ...speakersNames,

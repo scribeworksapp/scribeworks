@@ -4,7 +4,7 @@ import type {
   SourceCount,
   SummaryFilter,
 } from '../../api/recordingsTypes';
-import { SearchIcon } from '../../components/icons';
+import { FileIcon, SearchIcon } from '../../components/icons';
 import { RecordingSourceIcon } from './RecordingSourceIcon';
 
 type Props = {
@@ -117,10 +117,11 @@ export function RecordingsToolbar({
           </button>
         ))}
       </div>
-      <label className="inline-flex items-center gap-2 text-[12.5px] font-semibold text-ink-muted">
+      <label className="inline-flex items-center gap-1.5 rounded-[9px] border border-edge-strong bg-panel px-[11px] py-1.5 text-[12.5px] font-semibold text-ink-muted focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-signal">
+        <FileIcon size={14} />
         Summary:
         <select
-          className="field rounded-[9px]"
+          className="cursor-pointer bg-transparent font-semibold text-ink focus:outline-none"
           value={summary}
           onChange={(e) => onSummary(e.target.value as SummaryFilter)}
         >

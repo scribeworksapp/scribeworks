@@ -2,8 +2,10 @@ using Agoda.IoC.Core;
 using Microsoft.EntityFrameworkCore;
 using ScribeWorks.WebApi.Data;
 using ScribeWorks.WebApi.Features.Summaries.Data;
+using ScribeWorks.WebApi.Features.Events;
 using ScribeWorks.WebApi.Features.Live;
 using ScribeWorks.WebApi.Features.Summaries.Engine;
+using ScribeWorks.WebApi.Features.Webhooks.Delivery;
 
 namespace ScribeWorks.WebApi.Features.Summaries.Pipeline;
 
@@ -66,16 +68,40 @@ public sealed class SummaryWorker(IServiceScopeFactory scopes, SummaryWork work,
             using var scope = scopes.CreateScope();
             var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
             var ended = await db.Summaries.AsNoTracking()
-                .AnyAsync(s => s.RecordingId == recordingId && (s.State == SummaryState.Ready || s.State == SummaryState.Failed), cancellationToken);
+                .Where(s => s.RecordingId == recordingId && (s.State == SummaryState.Ready || s.State == SummaryState.Failed))
+                .Select(s => new { s.State, s.TemplateName })
+                .SingleOrDefaultAsync(cancellationToken);
             var ownerId = await db.Recordings.AsNoTracking().Where(r => r.Id == recordingId).Select(r => (Guid?)r.UserId).SingleOrDefaultAsync(cancellationToken);
-            if (ended && ownerId != null)
+            if (ended != null && ownerId != null)
             {
+                if (ended.State == SummaryState.Ready)
+                {
+                    await RaiseReadyAsync(scope.ServiceProvider, recordingId, ownerId.Value, ended.TemplateName);
+                }
                 await scope.ServiceProvider.GetRequiredService<ILiveEvents>().ToPersonAsync(ownerId.Value, new RecordingChanged(recordingId), cancellationToken);
             }
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             logger.LogWarning(ex, "Could not send the live event for the summary of recording {RecordingId}", recordingId);
+        }
+    }
+
+    // summary.ready, best effort and before the live send, so neither failure drops the other. A missing template name is left out.
+    private async Task RaiseReadyAsync(IServiceProvider services, Guid recordingId, Guid ownerId, string? templateName)
+    {
+        try
+        {
+            var data = new Dictionary<string, string>();
+            if (templateName != null)
+            {
+                data[SummaryReadyBody.TEMPLATE] = templateName;
+            }
+            await services.GetRequiredService<IRecordingEvents>().RaiseAsync(EventTypes.SUMMARY_READY, recordingId, ownerId, data: data);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            logger.LogWarning(ex, "Could not raise summary.ready for recording {RecordingId}", recordingId);
         }
     }
 

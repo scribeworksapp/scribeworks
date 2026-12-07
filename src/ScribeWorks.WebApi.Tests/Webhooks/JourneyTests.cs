@@ -3,11 +3,22 @@ using System.Net.Http.Json;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json.Nodes;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using ScribeWorks.WebApi.Features.Cleanup.Pipeline;
+using ScribeWorks.WebApi.Data;
+using ScribeWorks.WebApi.Features.Recordings.Contracts;
+using ScribeWorks.WebApi.Features.Recordings.Data;
+using ScribeWorks.WebApi.Features.Speakers.Data;
+using ScribeWorks.WebApi.Features.Summaries.Engine;
+using ScribeWorks.WebApi.Features.Summaries.Llm;
+using ScribeWorks.WebApi.Features.Summaries.Pipeline;
 using ScribeWorks.WebApi.Features.Webhooks;
 using ScribeWorks.WebApi.Features.Webhooks.Data;
 using ScribeWorks.WebApi.Features.Webhooks.Delivery;
 using ScribeWorks.WebApi.Tests.Contracts;
+using ScribeWorks.WebApi.Tests.Summaries.Pipeline;
 
 namespace ScribeWorks.WebApi.Tests.Webhooks;
 
@@ -23,8 +34,44 @@ public class JourneyTests : WebhooksFixture
     protected override Dictionary<string, string?> ExtraConfig
         => new(base.ExtraConfig) { ["SCRIBEWORKS_PUBLIC_URL"] = PUBLIC_URL };
 
+    // Summaries and clean-up stay off until a test sets an endpoint, so the other journeys queue no jobs.
+    private readonly FakeLlmSettings _llm = new() { Setup = FakeLlmSettings.Default() with { Endpoint = null } };
+
+    private readonly FakeJobRunner _summaries = new();
+
     // The fixture takes the real outlet out so seeded rows don't race; a journey needs it.
-    protected override void Swap(IServiceCollection services) => services.WithWebhookOutlet();
+    protected override void Swap(IServiceCollection services)
+    {
+        services.WithWebhookOutlet();
+        services.RemoveAll<ILlmSettings>();
+        services.AddSingleton<ILlmSettings>(_llm);
+        services.RemoveAll<ISummaryJobRunner>();
+        services.AddSingleton<ISummaryJobRunner>(provider =>
+        {
+            _summaries.Services = provider;
+            return _summaries;
+        });
+    }
+
+    [SetUp]
+    public async Task ResetJobs()
+    {
+        _llm.Setup = FakeLlmSettings.Default() with { Endpoint = null };
+        _summaries.Release();
+        await Factory.Services.GetRequiredService<SummaryWork>().WhenIdleAsync();
+        await Factory.Services.GetRequiredService<CleanupWork>().WhenIdleAsync();
+        _summaries.Reset();
+    }
+
+    // A recording long enough for a summary, uploaded with summaries and clean-up on.
+    private async Task<Guid> UploadWithJobsAsync(HttpClient client)
+    {
+        _llm.Setup = FakeLlmSettings.Default();
+        var text = string.Join(' ', Enumerable.Repeat("word", 120));
+        return await CreateAsync(client, NewRequest($"jobs-{Guid.NewGuid():N}") with { Segments = [new SegmentInput(0, 4200, text)] });
+    }
+
+    private List<string> TypesSent(string url) => [.. Sent(url).Select(r => BodyOf(r)["type"]!.GetValue<string>())];
 
     private static string NewUrl(string scope = "user") => $"{(scope == "server" ? "http" : "https")}://hook-{Guid.NewGuid():N}.example.test/hook";
 
@@ -493,5 +540,82 @@ public class JourneyTests : WebhooksFixture
             return found != null;
         }, $"a {statusWord} delivery in the log");
         return found!;
+    }
+
+    [Test]
+    public async Task SummaryAndCleanup_WhenTheyFinish_ShouldDeliverOneSignedEventEach()
+    {
+        var client = ClientFor(await MemberAsync("later-jobs"));
+        var (id, secret, url) = await CreateWebhookAsync(client, ["summary.ready", "cleanup.ready"]);
+
+        var recordingId = await UploadWithJobsAsync(client);
+
+        await WaitForAsync(url, 2);
+        await Factory.Services.GetRequiredService<SummaryWork>().WhenIdleAsync();
+        await Factory.Services.GetRequiredService<CleanupWork>().WhenIdleAsync();
+        TypesSent(url).Order().ToList().ShouldBe(["cleanup.ready", "summary.ready"]);
+        foreach (var request in Sent(url))
+        {
+            request.Headers["webhook-signature"].ShouldBe(SignatureFor(secret, request));
+            request.Headers["scribeworks-event"].ShouldBe(BodyOf(request)["type"]!.GetValue<string>());
+            BodyOf(request)["webhook"]!["id"]!.GetValue<string>().ShouldBe(id);
+            BodyOf(request)["recording"]!["id"]!.GetValue<string>().ShouldBe(recordingId.ToString());
+        }
+        BodyOf(Sent(url).Single(r => r.Headers["scribeworks-event"] == "cleanup.ready"))["cleanup"]!["state"]!.GetValue<string>().ShouldBe("ready");
+        BodyOf(Sent(url).Single(r => r.Headers["scribeworks-event"] == "summary.ready")).AsObject().ContainsKey("summary").ShouldBeTrue();
+    }
+
+    [Test]
+    public async Task Summary_WhenOneFailsAndTheNextSucceeds_ShouldDeliverSummaryReadyOnlyForTheSuccess()
+    {
+        var client = ClientFor(await MemberAsync("failed-summary"));
+        var (_, _, url) = await CreateWebhookAsync(client, ["summary.ready"]);
+        _summaries.Hold();
+        var failing = await UploadWithJobsAsync(client);
+        (await _summaries.NextStartedAsync()).ShouldBe(failing);
+        _summaries.FailOn(failing);
+        _summaries.Release();
+        await Factory.Services.GetRequiredService<SummaryWork>().WhenIdleAsync();
+
+        var succeeding = await UploadWithJobsAsync(client);
+
+        await WaitForAsync(url, 1);
+        await Factory.Services.GetRequiredService<SummaryWork>().WhenIdleAsync();
+        Sent(url).Count.ShouldBe(1);
+        BodyOf(Sent(url).Single())["recording"]!["id"]!.GetValue<string>().ShouldBe(succeeding.ToString());
+    }
+
+    [Test]
+    public async Task Speakers_WhenRenamedOnTheWeb_ShouldDeliverSpeakersNamedWithTheNewLabel()
+    {
+        var client = ClientFor(await MemberAsync("named"));
+        var (id, secret, url) = await CreateWebhookAsync(client, ["speakers.named"]);
+        var recordingId = await UploadAsync(client);
+        var speakerId = await SeedSpeakerAsync(recordingId);
+
+        var response = await client.PatchAsJsonAsync($"/api/recordings/{recordingId}/speakers/{speakerId}", new { name = "Lena Fischer" });
+
+        response.EnsureSuccessStatusCode();
+        await WaitForAsync(url, 1);
+        var request = Sent(url).Single();
+        request.Headers["webhook-signature"].ShouldBe(SignatureFor(secret, request));
+        request.Headers["scribeworks-event"].ShouldBe("speakers.named");
+        var body = BodyOf(request);
+        body["webhook"]!["id"]!.GetValue<string>().ShouldBe(id);
+        body["recording"]!["id"]!.GetValue<string>().ShouldBe(recordingId.ToString());
+        body["speaker"]!["id"]!.GetValue<string>().ShouldBe(speakerId.ToString());
+        body["speaker"]!["name"]!.GetValue<string>().ShouldBe("Lena Fischer");
+        body["named_by"]!["name"].ShouldNotBeNull();
+    }
+
+    private async Task<Guid> SeedSpeakerAsync(Guid recordingId)
+    {
+        using var scope = Factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var speaker = new Speaker { Id = Guid.NewGuid(), RecordingId = recordingId, Number = 1, CreatedAt = Clock.GetUtcNow() };
+        db.Speakers.Add(speaker);
+        (await db.Recordings.SingleAsync(r => r.Id == recordingId)).SpeakersState = SpeakersState.Done;
+        await db.SaveChangesAsync();
+        return speaker.Id;
     }
 }

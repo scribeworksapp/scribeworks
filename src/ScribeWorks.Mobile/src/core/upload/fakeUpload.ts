@@ -190,6 +190,7 @@ const sharedRecordingPage: ServerRecordingPage = {
     markdown: null,
     copyText: null,
     details: null,
+    suggestedTitle: null,
   },
   webhooks: null,
   cleanup: {

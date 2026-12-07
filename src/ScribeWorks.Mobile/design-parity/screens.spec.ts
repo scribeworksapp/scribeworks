@@ -17,7 +17,8 @@ test.describe('design parity', () => {
         await page.emulateMedia({ colorScheme: scheme });
         // A sheet is a Modal, which react-native-web mounts on the page body and sizes to the page: for P11 and SCR-4's
         // P13 the page is the phone's size and the page is shot.
-        const sheet = name === 'p11-name-speaker' || name === 'p13-write-as';
+        const sheet =
+          name === 'p11-name-speaker' || name === 'p13-write-as' || name === 'p12-recording-menu';
         if (sheet) await page.setViewportSize({ width: 322, height: 694 });
         await page.goto(`/?screen=${name}`);
         const phone = page.getByTestId('phone');
@@ -26,8 +27,10 @@ test.describe('design parity', () => {
           if (name === 'p11-name-speaker') {
             await page.getByRole('button', { name: 'Name Speaker 4' }).click();
             await expect(page.getByText('Who is Speaker 4?')).toBeVisible();
-          } else {
+          } else if (name === 'p13-write-as') {
             await expect(page.getByText('Always write as')).toBeVisible();
+          } else {
+            await expect(page.getByText('Delete recording')).toBeVisible();
           }
           await expect(page).toHaveScreenshot(`${name}-${scheme}.png`);
         } else {
@@ -42,11 +45,16 @@ for (const [name, title] of Object.entries(webhookTitles)) {
   for (const scheme of ['light', 'dark'] as const) {
     test(`${title} ${scheme}`, async ({ page }) => {
       await page.emulateMedia({ colorScheme: scheme });
+      // The ⋯ sheet of P11 is a Modal on the page body, so its Delete row is only inside the shot when the page is the
+      // phone's size and the page is shot.
+      await page.setViewportSize({ width: 322, height: 694 });
       await page.goto(`/?screen=${name}`);
       const phone = page.getByTestId('phone');
       await expect(phone).toHaveAttribute('data-ready', 'yes');
 
-      await expect(phone).toHaveScreenshot(`${name}-${scheme}.png`);
+      await expect(name === 'p11-keep-one-recording-out' ? page : phone).toHaveScreenshot(
+        `${name}-${scheme}.png`,
+      );
     });
   }
 }

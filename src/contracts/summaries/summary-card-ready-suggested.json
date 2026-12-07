@@ -1,0 +1,100 @@
+{
+  "state": "ready",
+  "stateLabel": "Ready",
+  "stateDetail": null,
+  "partsDone": null,
+  "partsTotal": null,
+  "pollAfterMs": null,
+  "template": {
+    "id": "3f6c1b24-7a9e-4d55-8e0a-61b2c4d9a7f1",
+    "name": "Meeting",
+    "label": "Meeting · detected"
+  },
+  "notSure": null,
+  "regenerating": null,
+  "editedLabel": null,
+  "madeLabel": "Made 3 Dec 10:41",
+  "olderTemplateVersion": false,
+  "error": null,
+  "canSetUp": false,
+  "overview": "The team agreed to ship the Android beta to 20 testers on Monday and to move the iOS build a week later. Most of the time went on the bug that imports WhatsApp audio twice, and on who covers support while Dana is away.",
+  "sections": [
+    {
+      "heading": "Key points",
+      "items": [
+        {
+          "text": "The Android build is ready apart from the import bug.",
+          "owner": null,
+          "noOwnerSaid": false,
+          "atMs": 252000,
+          "atLabel": "04:12",
+          "ownerSpeakerId": null
+        },
+        {
+          "text": "WhatsApp renames a file each time it's shared, so the import sees a new file and copies it again.",
+          "owner": null,
+          "noOwnerSaid": false,
+          "atMs": 570000,
+          "atLabel": "09:30",
+          "ownerSpeakerId": null
+        }
+      ]
+    },
+    {
+      "heading": "Decisions",
+      "items": [
+        {
+          "text": "Ship the Android beta to 20 testers on Monday 8 Dec.",
+          "owner": null,
+          "noOwnerSaid": false,
+          "atMs": 738000,
+          "atLabel": "12:18",
+          "ownerSpeakerId": null
+        },
+        {
+          "text": "Match imports on a hash of the audio, not the file name.",
+          "owner": null,
+          "noOwnerSaid": false,
+          "atMs": 655000,
+          "atLabel": "10:55",
+          "ownerSpeakerId": null
+        }
+      ]
+    },
+    {
+      "heading": "Action items",
+      "items": [
+        {
+          "text": "Fix the duplicate-import bug and add a test with a renamed file, by Thursday.",
+          "owner": "Marco",
+          "noOwnerSaid": false,
+          "atMs": 680000,
+          "atLabel": "11:20",
+          "ownerSpeakerId": null
+        },
+        {
+          "text": "Write the welcome email for testers.",
+          "owner": null,
+          "noOwnerSaid": true,
+          "atMs": 1445000,
+          "atLabel": "24:05",
+          "ownerSpeakerId": null
+        }
+      ]
+    }
+  ],
+  "markdown": "## Overview\nThe team agreed to ship the Android beta to 20 testers on Monday and to move the iOS build a week later. Most of the time went on the bug that imports WhatsApp audio twice, and on who covers support while Dana is away.\n## Key points\n- The Android build is ready apart from the import bug. [04:12]\n- WhatsApp renames a file each time it's shared, so the import sees a new file and copies it again. [09:30]\n## Decisions\n- Ship the Android beta to 20 testers on Monday 8 Dec. [12:18]\n- Match imports on a hash of the audio, not the file name. [10:55]\n## Action items\n- **Marco:** Fix the duplicate-import bug and add a test with a renamed file, by Thursday. [11:20]\n- **No owner said:** Write the welcome email for testers. [24:05]\n",
+  "copyText": "# Weekly planning\nWed 3 Dec 2026, 10:00 · 31:55 · Meeting summary\n\n## Overview\nThe team agreed to ship the Android beta to 20 testers on Monday and to move the iOS build a week later. Most of the time went on the bug that imports WhatsApp audio twice, and on who covers support while Dana is away.\n\n## Key points\n- The Android build is ready apart from the import bug. (04:12)\n- WhatsApp renames a file each time it's shared, so the import sees a new file and copies it again. (09:30)\n\n## Decisions\n- Ship the Android beta to 20 testers on Monday 8 Dec. (12:18)\n- Match imports on a hash of the audio, not the file name. (10:55)\n\n## Action items\n- **Marco:** Fix the duplicate-import bug and add a test with a renamed file, by Thursday. (11:20)\n- **No owner said:** Write the welcome email for testers. (24:05)\n\nLink: https://scribe.example.com/recordings/0b6f3a52-6c1e-4d0b-9a77-2f5f1c8e4d11\n",
+  "details": {
+    "template": "Meeting · detected",
+    "detected": "Meeting · 92% sure",
+    "runnerUp": "1:1 · 5%",
+    "sampleRead": "00:00–03:12 (first 10%)",
+    "made": "3 Dec 10:41 · after upload",
+    "model": "llama-3.1-8b-instruct",
+    "sentTo": "openrouter.ai · text only",
+    "parts": "1 (fits in one)",
+    "versions": "1"
+  },
+  "suggestedTitle": "Weekly planning: Android beta and the import bug"
+}

@@ -31,7 +31,8 @@ export function SummaryStateView({
   onCard,
   recordingId,
   onPickTemplate,
-}: CardProps & { recordingId: string; onPickTemplate?: () => void }) {
+  readOnly = false,
+}: CardProps & { recordingId: string; onPickTemplate?: () => void; readOnly?: boolean }) {
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
 
@@ -47,17 +48,19 @@ export function SummaryStateView({
     }
   }
 
-  const action = (label: string, templateId?: string) => (
-    <button
-      key={templateId ?? label}
-      type="button"
-      className="btn-ghost"
-      disabled={busy}
-      onClick={() => void summarise(templateId)}
-    >
-      {label}
-    </button>
-  );
+  // A viewer sees the state but cannot act on it.
+  const action = (label: string, templateId?: string) =>
+    readOnly ? null : (
+      <button
+        key={templateId ?? label}
+        type="button"
+        className="btn-ghost"
+        disabled={busy}
+        onClick={() => void summarise(templateId)}
+      >
+        {label}
+      </button>
+    );
 
   const state = card.state;
   return (
@@ -103,7 +106,7 @@ export function SummaryStateView({
           </p>
           <div className="flex items-center gap-3">
             {action('Try again')}
-            {card.canSetUp && (
+            {card.canSetUp && !readOnly && (
               <Link to="/settings/summaries" className="text-meta text-signal-text underline">
                 Check Settings › Summaries
               </Link>
@@ -115,7 +118,7 @@ export function SummaryStateView({
       {state === 'notSetUp' && (
         <>
           <p>{card.stateDetail}</p>
-          {card.canSetUp && (
+          {card.canSetUp && !readOnly && (
             <div>
               <Link to="/settings/summaries" className="btn-signal">
                 Set up summaries
@@ -125,7 +128,7 @@ export function SummaryStateView({
         </>
       )}
 
-      {card.notSure !== null && (
+      {card.notSure !== null && !readOnly && (
         <div className="grid gap-2">
           <p>
             <strong>Not sure · used General</strong> {card.notSure.message}

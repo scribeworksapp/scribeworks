@@ -38,13 +38,15 @@ variable set it.
 
 A blank value counts as unset. Without variables, an admin fills in Settings › Summaries and the values live in the
 database. The API key is stored encrypted with ASP.NET Core data protection, and the page shows only its last four
-characters. Keep the data volume together with its key ring (the `-keys` folder beside the database file), or the stored
+characters. An admin can replace the key or remove it (Remove key on the page); removing it is for a local model that
+needs none. A key set by `SCRIBEWORKS_LLM_API_KEY` can't be removed there. Keep the data volume together with its key ring (the `-keys` folder beside the database file), or the stored
 key can't be read again.
 
 ### Where the text goes
 
-The model gets the recording's title, its language, the length and the transcript's lines with their times. It never gets
-audio, and ScribeWorks's logs name the host, the model and the kind of failure, never the key or any transcript text. If
+The model gets the recording's title, its language, the length and the transcript's lines with their times. When speaker
+identification has found more than one person, each line also carries the speaker's name, so action items can name who
+took them on. It never gets audio, and ScribeWorks's logs name the host, the model and the kind of failure, never the key or any transcript text. If
 the endpoint is a cloud service, the transcript goes to that service. Settings › Summaries shows everyone the address
 their transcripts go to.
 
@@ -132,6 +134,21 @@ the template and model that made it, and an earlier one can be restored.
 
 Deleting a template doesn't change the summaries it wrote. They keep their text and the template's name, and anyone whose
 default it was goes back to the server's default.
+
+## Suggested titles
+
+The model proposes a title in the same call that writes the summary. The format ScribeWorks adds asks for one first line, `Title: ...`, before the first heading: at most 80 characters, in the transcript's language. ScribeWorks takes that line out of the summary text, trims it, drops quotes and a closing full stop, and cuts it at a word boundary if it runs long. With several parts, only the final merge step asks for it. A reply without the line still makes a summary, just with no suggestion. The title is stored with the summary version, and a hand edit or a restore keeps the title of the version it started from.
+
+The owner's recording page offers the title only while all of these hold:
+
+- the summary is ready;
+- nobody has renamed the recording since it was uploaded (a rename on the web, on the phone or by the `rename_recording` tool all count, and so does Undo after "Use this title");
+- nobody chose Not now for this recording;
+- the title is not the same as the current one, ignoring case.
+
+Nothing is renamed automatically. "Use this title" is an ordinary rename. Not now is permanent: it is stored on the summary, so the suggestion stays hidden on every device and after a regenerate. People a recording is shared with never see it.
+
+Recordings renamed before this feature shipped have no rename date, so each can be offered one suggestion. Renaming it, or choosing Not now, ends that.
 
 ## Webhooks and live updates
 

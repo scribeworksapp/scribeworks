@@ -12,4 +12,5 @@ public sealed record SpecVersion(
     string? Model = "test-model",
     string? Host = "example.com",
     int Parts = 1,
-    Guid? ByUserId = null);
+    Guid? ByUserId = null,
+    string? SuggestedTitle = null);

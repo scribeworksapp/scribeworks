@@ -1,6 +1,7 @@
 {
   "baseUrl": "https://openrouter.ai/api/v1",
   "apiKey": null,
+  "clearApiKey": false,
   "model": "meta-llama/llama-3.1-8b-instruct",
   "contextTokens": 8192,
   "requestTimeoutSeconds": 120,

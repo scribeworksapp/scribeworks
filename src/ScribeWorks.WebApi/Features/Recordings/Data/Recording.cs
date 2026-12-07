@@ -21,6 +21,9 @@ public class Recording
 
     public required string Title { get; set; }
 
+    // When someone last renamed the recording (web, phone or MCP). Null while it still has its upload title (D18).
+    public DateTimeOffset? TitleChangedAt { get; set; }
+
     // An instant is stored as UTC ticks, so the offset the phone recorded in is kept beside it for the labels.
     public DateTimeOffset RecordedAt { get; set; }
 

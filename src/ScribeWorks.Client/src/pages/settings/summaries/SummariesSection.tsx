@@ -35,7 +35,7 @@ export function SummariesSection() {
     };
   }, []);
 
-  async function save() {
+  async function save(clearApiKey = false) {
     if (!draft) return;
     setErrors({});
     setSaveError(null);
@@ -43,13 +43,14 @@ export function SummariesSection() {
     try {
       const view = await summarySettingsApi.save({
         baseUrl: draft.baseUrl,
-        apiKey: draft.apiKey === '' ? null : draft.apiKey,
+        apiKey: draft.apiKey === '' || clearApiKey ? null : draft.apiKey,
         model: draft.model,
         contextTokens: Number(draft.contextTokens),
         requestTimeoutSeconds: Number(draft.requestTimeoutSeconds),
         autoSummarise: draft.autoSummarise,
         newPeopleMode: draft.newPeopleMode,
         newPeopleTemplateId: draft.newPeopleMode === 'fixed' ? draft.newPeopleTemplateId : null,
+        ...(clearApiKey ? { clearApiKey: true } : {}),
       });
       setSettings(view);
       if (view.admin) setDraft(draftFrom(view.admin.endpoint, view.admin.defaults));
@@ -87,7 +88,13 @@ export function SummariesSection() {
     <section aria-label="Summaries" data-testid="settings-summaries" className="grid gap-4">
       <YourDefault value={settings.yourDefault} onSaved={(view) => setSettings(view)} />
       {admin && draft && (
-        <EndpointForm endpoint={admin.endpoint} draft={draft} errors={errors} onDraft={patch} />
+        <EndpointForm
+          endpoint={admin.endpoint}
+          draft={draft}
+          errors={errors}
+          onDraft={patch}
+          onRemoveKey={() => save(true)}
+        />
       )}
       <PrivacyNote privacy={settings.privacy} isAdmin={admin !== null} />
       {admin && draft && (

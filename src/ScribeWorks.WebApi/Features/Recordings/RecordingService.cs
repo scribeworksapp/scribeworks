@@ -141,6 +141,7 @@ public class RecordingService(AppDbContext db, ICurrentUser currentUser, IRecord
     {
         var recording = await FindAsync(id);
         recording.Title = TrimmedTitle(title);
+        recording.TitleChangedAt = clock.GetUtcNow();
         await db.SaveChangesAsync();
         await SendLiveAsync(recording.UserId, new RecordingChanged(recording.Id));
         return await PageOfAsync(new RecordingRead(recording, IsOwner: true));
@@ -244,7 +245,7 @@ public class RecordingService(AppDbContext db, ICurrentUser currentUser, IRecord
             sharedLabel,
             read.IsOwner,
             read.IsOwner ? await webhooks.ViewAsync(r) : null,
-            await summaryViews.CardAsync(r.Id),
+            read.IsOwner ? await summaryViews.CardAsync(r.Id) : (await summaryViews.CardAsync(r.Id)) with { Details = null, CanSetUp = false, PollAfterMs = null, SuggestedTitle = null },
             await cleanupViews.ViewAsync(r.Id));
     }
 

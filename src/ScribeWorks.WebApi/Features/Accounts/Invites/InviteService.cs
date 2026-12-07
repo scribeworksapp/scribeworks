@@ -33,12 +33,7 @@ public sealed class InviteService(AppDbContext db, TimeProvider clock, ProxySign
         {
             throw new BadRequestException("too_many_emails");
         }
-        var isAdmin = role switch
-        {
-            "admin" => true,
-            "member" => false,
-            _ => throw new BadRequestException("bad_role"),
-        };
+        var isAdmin = RoleIsAdmin(role);
         var invitedBy = currentUser.Id ?? throw new NotFoundException("not_found");
         var now = clock.GetUtcNow();
         var created = new List<(Invite Invite, string Token)>();
@@ -95,6 +90,16 @@ public sealed class InviteService(AppDbContext db, TimeProvider clock, ProxySign
         var invite = await db.Invites.SingleOrDefaultAsync(i => i.Id == inviteId && i.UsedAt == null && i.CancelledAt == null)
             ?? throw new NotFoundException("not_found");
         invite.CancelledAt = clock.GetUtcNow();
+        await db.SaveChangesAsync();
+        await SendPeopleChangedAsync();
+    }
+
+    public async Task SetRoleAsync(Guid inviteId, string? role)
+    {
+        var isAdmin = RoleIsAdmin(role);
+        var invite = await db.Invites.SingleOrDefaultAsync(i => i.Id == inviteId && i.UsedAt == null && i.CancelledAt == null)
+            ?? throw new NotFoundException("not_found");
+        invite.IsAdmin = isAdmin;
         await db.SaveChangesAsync();
         await SendPeopleChangedAsync();
     }
@@ -176,6 +181,13 @@ public sealed class InviteService(AppDbContext db, TimeProvider clock, ProxySign
 
     private InviteLink LinkFor(Invite invite, string token, string origin)
         => new(invite.Id, invite.Email, links.UrlFor(origin, token), Label(invite));
+
+    private static bool RoleIsAdmin(string? role) => role switch
+    {
+        "admin" => true,
+        "member" => false,
+        _ => throw new BadRequestException("bad_role"),
+    };
 
     private static string Label(Invite invite) => invite.ExpiresAt.UtcDateTime.ToString(EXPIRES_FORMAT, CultureInfo.InvariantCulture);
 

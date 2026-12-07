@@ -1,14 +1,17 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ApiError } from '../../../api/client';
 import { vocabularyApi } from '../../../api/vocabulary';
 import type { Affected, AddTermResult, VocabularyList } from '../../../api/vocabularyTypes';
-import { Dialog } from '../../../components/Dialog';
 
 export type WriteAsDialogProps = {
   recordingId: string;
   isAdmin: boolean;
   // The selected text; it becomes the heard-as form.
   heardAs: string;
+  // Viewport position under the selection, where the popover opens.
+  anchor: { top: number; left: number };
+  // Where focus goes when it closes: the transcript element the selection was made in.
+  returnFocusTo?: HTMLElement | null;
   onClose: () => void;
   onSaved: (result: AddTermResult) => void;
 };
@@ -47,9 +50,33 @@ export function WriteAsDialog({
   recordingId,
   isAdmin,
   heardAs,
+  anchor,
+  returnFocusTo,
   onClose,
   onSaved,
 }: WriteAsDialogProps) {
+  const panel = useRef<HTMLFormElement>(null);
+  const onCloseRef = useRef(onClose);
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  });
+  useEffect(() => {
+    panel.current?.querySelector<HTMLElement>('[data-autofocus]')?.focus();
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onCloseRef.current();
+    };
+    const onMouseDown = (e: MouseEvent) => {
+      if (e.target instanceof Node && !panel.current?.contains(e.target)) onCloseRef.current();
+    };
+    document.addEventListener('keydown', onKeyDown);
+    document.addEventListener('mousedown', onMouseDown);
+    return () => {
+      document.removeEventListener('keydown', onKeyDown);
+      document.removeEventListener('mousedown', onMouseDown);
+      returnFocusTo?.focus({ preventScroll: true });
+    };
+  }, [returnFocusTo]);
+
   const [heard, setHeard] = useState(heardAs);
   const [writeAs, setWriteAs] = useState('');
   const [list, setList] = useState<VocabularyList>('mine');
@@ -59,6 +86,24 @@ export function WriteAsDialog({
   const [saving, setSaving] = useState(false);
   const [fieldError, setFieldError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  // Where there is no room under the selection the popover moves up until it fits in the viewport.
+  const [top, setTop] = useState(anchor.top + 8);
+  useLayoutEffect(() => {
+    const el = panel.current;
+    if (!el) return;
+    // Re-measured whenever the content changes (the affected tick, a field or save error appearing).
+    const place = () => {
+      const height = el.offsetHeight;
+      const fits = anchor.top + 8 + height <= window.innerHeight - 8;
+      setTop(fits ? anchor.top + 8 : Math.max(8, window.innerHeight - height - 8));
+    };
+    place();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(place);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [anchor.top]);
 
   const form = heard.trim();
   // The count follows the heard-as field once it stops changing.
@@ -106,9 +151,17 @@ export function WriteAsDialog({
 
   const others = affected?.count ?? 0;
   return (
-    <Dialog title="Always write as…" onClose={onClose}>
+    <>
       <form
-        className="grid gap-3"
+        ref={panel}
+        role="dialog"
+        aria-label="Always write as…"
+        style={{
+          position: 'fixed',
+          top,
+          left: Math.max(8, Math.min(anchor.left, window.innerWidth - 456)),
+        }}
+        className="panel z-40 grid w-[28rem] max-w-[calc(100vw-1rem)] gap-3 p-4 shadow-lg"
         onSubmit={(e) => {
           e.preventDefault();
           void save();
@@ -148,17 +201,32 @@ export function WriteAsDialog({
           <fieldset className="flex items-center gap-3 text-meta text-ink-muted">
             <legend className="sr-only">Save to</legend>
             <span aria-hidden>Save to</span>
-            {(['mine', 'server'] as const).map((value) => (
-              <label key={value} className="flex items-center gap-1 text-ink">
-                <input
-                  type="radio"
-                  name="write-as-list"
-                  checked={list === value}
-                  onChange={() => setList(value)}
-                />
-                {value === 'mine' ? 'My vocabulary' : 'Server'}
-              </label>
-            ))}
+            <div className="inline-flex rounded-panel border border-edge-strong p-0.5">
+              {(['mine', 'server'] as const).map((value) => (
+                <label
+                  key={value}
+                  className={`cursor-pointer rounded-[6px] px-3 py-1 font-medium has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-signal ${
+                    list === value ? 'bg-signal text-signal-ink' : 'text-ink hover:bg-signal-soft'
+                  }`}
+                >
+                  <input
+                    type="radio"
+                    name="write-as-list"
+                    className="sr-only"
+                    checked={list === value}
+                    onChange={() => setList(value)}
+                  />
+                  {value === 'mine' ? (
+                    'My vocabulary'
+                  ) : (
+                    <>
+                      Server{' '}
+                      <span className={list === value ? '' : 'text-ink-muted'}>(admins)</span>
+                    </>
+                  )}
+                </label>
+              ))}
+            </div>
           </fieldset>
         )}
 
@@ -189,6 +257,6 @@ export function WriteAsDialog({
           </button>
         </div>
       </form>
-    </Dialog>
+    </>
   );
 }

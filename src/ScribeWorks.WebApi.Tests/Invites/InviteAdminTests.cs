@@ -179,4 +179,54 @@ public class InviteAdminTests : GoogleSignInFixture
         (await Client.DeleteAsync($"/api/admin/invites/{Guid.NewGuid()}")).StatusCode.ShouldBe(HttpStatusCode.NotFound);
         (await Client.DeleteAsync($"/api/admin/invites/{used["inviteId"]!.GetValue<string>()}")).StatusCode.ShouldBe(HttpStatusCode.NotFound);
     }
+
+    [Test]
+    public async Task SetRole_WhenAdminChangesAPendingInvite_ShouldReturn204AndChangeWhatTheInviteGives()
+    {
+        var link = (await InviteHelpers.CreateInviteAsync(Client, ["role-change@example.test"], "member"))["links"]![0]!;
+
+        using var response = await Client.PutAsJsonAsync($"/api/admin/invites/{link["inviteId"]!.GetValue<string>()}/role", new { role = "admin" });
+
+        response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        var lookup = await AnonymousClient.GetFromJsonAsync<JsonNode>($"/api/invites/{InviteHelpers.TokenOf(link)}");
+        lookup!["role"]!.GetValue<string>().ShouldBe("admin");
+        var listed = (await Client.GetFromJsonAsync<JsonNode>("/api/admin/people"))!["invites"]!.AsArray();
+        listed.Single(i => i!["email"]!.GetValue<string>() == "role-change@example.test")!["role"]!.GetValue<string>().ShouldBe("admin");
+    }
+
+    [Test]
+    public async Task SetRole_WhenNotAdmin_ShouldReturn403()
+    {
+        var link = (await InviteHelpers.CreateInviteAsync(Client, ["role-403@example.test"], "member"))["links"]![0]!;
+        using var member = ClientFor(await TestUsers.ApprovedAsync("member-role@example.test"));
+
+        using var response = await member.PutAsJsonAsync($"/api/admin/invites/{link["inviteId"]!.GetValue<string>()}/role", new { role = "admin" });
+
+        response.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+    }
+
+    [Test]
+    public async Task SetRole_WhenUnknownCancelledOrUsed_ShouldReturn404()
+    {
+        var cancelled = (await InviteHelpers.CreateInviteAsync(Client, ["role-cancelled@example.test"], "member"))["links"]![0]!;
+        var cancelledId = cancelled["inviteId"]!.GetValue<string>();
+        (await Client.DeleteAsync($"/api/admin/invites/{cancelledId}")).EnsureSuccessStatusCode();
+        var used = (await InviteHelpers.CreateInviteAsync(Client, ["role-used@example.test"], "member"))["links"]![0]!;
+        await AcceptInviteAsync(used);
+
+        (await Client.PutAsJsonAsync($"/api/admin/invites/{Guid.NewGuid()}/role", new { role = "admin" })).StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        (await Client.PutAsJsonAsync($"/api/admin/invites/{cancelledId}/role", new { role = "admin" })).StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        (await Client.PutAsJsonAsync($"/api/admin/invites/{used["inviteId"]!.GetValue<string>()}/role", new { role = "admin" })).StatusCode.ShouldBe(HttpStatusCode.NotFound);
+    }
+
+    [Test]
+    public async Task SetRole_WhenRoleIsNotMemberOrAdmin_ShouldReturn400()
+    {
+        var link = (await InviteHelpers.CreateInviteAsync(Client, ["role-bad@example.test"], "member"))["links"]![0]!;
+
+        using var response = await Client.PutAsJsonAsync($"/api/admin/invites/{link["inviteId"]!.GetValue<string>()}/role", new { role = "owner" });
+
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        (await response.Content.ReadFromJsonAsync<JsonNode>())!["error"]!.GetValue<string>().ShouldBe("bad_role");
+    }
 }

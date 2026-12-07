@@ -64,7 +64,7 @@ export type SummarySettings = {
   admin: { endpoint: SummaryEndpoint; defaults: SummaryAdminDefaults } | null;
 };
 
-// PUT /api/settings/summaries (admin). apiKey null keeps the saved key.
+// PUT /api/settings/summaries (admin). apiKey null keeps the saved key; clearApiKey true removes it (left out otherwise).
 export type SaveSummarySettingsRequest = {
   baseUrl: string;
   apiKey: string | null;
@@ -74,6 +74,7 @@ export type SaveSummarySettingsRequest = {
   autoSummarise: boolean;
   newPeopleMode: SummaryMode;
   newPeopleTemplateId: string | null;
+  clearApiKey?: boolean;
 };
 
 // PUT /api/settings/summaries/mine

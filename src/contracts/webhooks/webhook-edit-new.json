@@ -7,7 +7,7 @@
   "events": [
     {
       "type": "recording.uploaded",
-      "description": "A recording reached the server with its transcript.",
+      "description": "A recording reached the server. Its audio follows if the phone uploads it.",
       "selected": false,
       "available": true,
       "offLabel": null,
@@ -25,25 +25,25 @@
       "type": "cleanup.ready",
       "description": "The cleaned-up transcript is ready.",
       "selected": false,
-      "available": false,
-      "offLabel": "Not on this server yet",
-      "offHint": "Nothing on this server sends it yet. It turns on when the feature that raises it arrives."
+      "available": true,
+      "offLabel": null,
+      "offHint": null
     },
     {
       "type": "summary.ready",
       "description": "A summary was written, or written again.",
       "selected": false,
-      "available": false,
-      "offLabel": "Not on this server yet",
-      "offHint": "Nothing on this server sends it yet. It turns on when the feature that raises it arrives."
+      "available": true,
+      "offLabel": null,
+      "offHint": null
     },
     {
       "type": "speakers.named",
       "description": "Someone named or renamed a speaker.",
       "selected": false,
-      "available": false,
-      "offLabel": "Not on this server yet",
-      "offHint": "Nothing on this server sends it yet. It turns on when the feature that raises it arrives."
+      "available": true,
+      "offLabel": null,
+      "offHint": null
     },
     {
       "type": "recording.deleted",

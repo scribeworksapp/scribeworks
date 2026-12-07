@@ -1,19 +1,34 @@
 import { useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { FlatList, PanResponder, Pressable, Share, StyleSheet, Text, View } from 'react-native';
+import * as Clipboard from 'expo-clipboard';
+import {
+  FlatList,
+  Modal,
+  PanResponder,
+  Platform,
+  Pressable,
+  Share,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import { clockLabel } from '../../core/format/clockLabel';
 import type { Segment } from '../../core/recordings/types';
+import type { RecordingSpeakers } from '../../core/speakers/SpeakersApi';
 import { ApiFailure, type ServerRecordingPage } from '../../core/upload/RecordingsApi';
 import { refreshMe } from '../../session/refreshMe';
 import { useServices } from '../../services/ServicesProvider';
-import { fonts, Icon, useTheme } from '../../theme';
+import { fonts, Icon, type IconName, useTheme } from '../../theme';
 import {
   activeSegmentIndex,
   remainingLabel,
   seekFraction,
   transcriptText,
 } from '../recording/segmentLogic';
+import { RecordingTabs, type RecordingTab } from '../recording/RecordingTabs';
+import { SpeakersTranscript } from '../recording/speakers/SpeakersTranscript';
+import { hasSummaryToRead, SummaryTab } from '../recording/summary/SummaryTab';
 import { screenTestIds } from '../screenTestIds';
 
 type Load =
@@ -51,6 +66,9 @@ export function SharedRecordingScreen() {
   const player = useAudioPlayer(source);
   const status = useAudioPlayerStatus(player);
   const [dragFraction, setDragFraction] = useState<number | null>(null);
+  const [pickedTab, setPickedTab] = useState<RecordingTab | null>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const pendingAction = useRef<(() => void) | null>(null);
   const trackWidth = useRef(0);
   const dragStart = useRef(0);
   const durationMs = (status.duration ?? 0) * 1000;
@@ -135,15 +153,63 @@ export function SharedRecordingScreen() {
   const fraction = dragFraction ?? (durationMs > 0 ? Math.min(1, playedMs / durationMs) : 0);
   const shownMs = dragFraction === null ? playedMs : dragFraction * durationMs;
 
+  // D16: the card for a viewer is shown only when there is a summary to read (ready or running).
+  const hasSummary = hasSummaryToRead(rec.summary);
+  const tab: RecordingTab = hasSummary ? (pickedTab ?? 'summary') : 'transcript';
+  const summaryText = rec.summary.state === 'ready' ? rec.summary.copyText : null;
+  const speakerView: RecordingSpeakers | null =
+    rec.speakers.state === 'done' && rec.speakers.rows.length > 0
+      ? { speakers: rec.speakers, segments: rec.segments, audioUrl: rec.audioUrl }
+      : null;
+  const seekMs = (atMs: number) => void player.seekTo(atMs / 1000);
+
+  // iOS can't present the share sheet while a Modal is still closing, so actions wait for onDismiss there.
+  const runMenu = (action: () => void) => {
+    if (Platform.OS === 'ios') {
+      pendingAction.current = action;
+      setMenuOpen(false);
+      return;
+    }
+    setMenuOpen(false);
+    action();
+  };
+  const shareTranscript = () => void Share.share({ message: transcriptText(rec.title, segments) });
+  const copySummary = () => {
+    if (summaryText !== null) void Clipboard.setStringAsync(summaryText);
+  };
+  const shareSummary = () => {
+    if (summaryText !== null) void Share.share({ message: summaryText });
+  };
+
   return (
     <View style={root} testID={screenTestIds.sharedRecording}>
-      <Text style={[styles.title, { color: colors.ink }]} numberOfLines={2}>
-        {rec.title}
-      </Text>
-      <View style={styles.metaRow}>
-        <Text testID="shared-owner" style={[styles.meta, { color: colors.ink }]}>
-          {rec.ownerName}
+      <View style={styles.titleRow}>
+        <Text style={[styles.title, styles.titleText, { color: colors.ink }]} numberOfLines={2}>
+          {rec.title}
         </Text>
+        {(segments.length > 0 || summaryText !== null) && (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="More"
+            onPress={() => setMenuOpen(true)}
+            hitSlop={8}
+          >
+            <Icon name="more" color={colors.ink} size={28} />
+          </Pressable>
+        )}
+      </View>
+      <View
+        style={[styles.banner, { backgroundColor: colors.infoSoft }]}
+        testID="shared-banner"
+        accessibilityLabel={`Shared by ${rec.ownerName}, view only`}
+        accessible
+      >
+        <Icon name="share" color={colors.info} size={20} />
+        <Text style={[styles.bannerText, { color: colors.info }]}>
+          {`Shared by ${rec.ownerName} · view only`}
+        </Text>
+      </View>
+      <View style={styles.metaRow}>
         <Text style={[styles.meta, { color: colors.inkMuted }]}>{rec.recordedLabel}</Text>
         <Text style={[styles.meta, { color: colors.inkMuted }]}>{rec.lengthLabel}</Text>
       </View>
@@ -199,49 +265,110 @@ export function SharedRecordingScreen() {
         </Text>
       )}
 
-      {segments.length > 0 && (
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => void Share.share({ message: transcriptText(rec.title, segments) })}
-          style={styles.action}
-        >
-          <Text style={{ color: colors.signalText, fontFamily: fonts.bold }}>Share transcript</Text>
-        </Pressable>
+      {hasSummary && <RecordingTabs tab={tab} onPick={setPickedTab} />}
+
+      {tab === 'summary' ? (
+        <SummaryTab
+          serverId={rec.id}
+          card={rec.summary}
+          loading={false}
+          onSeek={seekMs}
+          speakers={rec.speakers.rows}
+          readOnly
+        />
+      ) : speakerView ? (
+        <SpeakersTranscript
+          view={speakerView}
+          playheadMs={playedMs}
+          playingIndex={playing}
+          onSeek={seekMs}
+        />
+      ) : (
+        <FlatList
+          data={segments}
+          keyExtractor={(s) => String(s.startMs)}
+          extraData={playing}
+          ItemSeparatorComponent={() => <View style={styles.gap} />}
+          ListEmptyComponent={
+            <Text style={{ color: colors.inkMuted, fontFamily: fonts.regular }}>
+              No transcript yet.
+            </Text>
+          }
+          renderItem={({ item, index }) => (
+            <Pressable
+              testID={`segment-${index}`}
+              accessibilityRole="button"
+              accessibilityState={{ selected: index === playing }}
+              onPress={() => void player.seekTo(item.startMs / 1000)}
+              style={[styles.segment, index === playing && { backgroundColor: colors.signalSoft }]}
+            >
+              <Text
+                style={[
+                  styles.time,
+                  index === playing
+                    ? { color: colors.signalText, fontWeight: '700' }
+                    : { color: colors.inkMuted },
+                ]}
+              >
+                {clockLabel(item.startMs)}
+              </Text>
+              <Text style={[styles.text, { color: colors.ink }]}>{item.text}</Text>
+            </Pressable>
+          )}
+        />
       )}
 
-      <FlatList
-        data={segments}
-        keyExtractor={(s) => String(s.startMs)}
-        extraData={playing}
-        ItemSeparatorComponent={() => <View style={styles.gap} />}
-        ListEmptyComponent={
-          <Text style={{ color: colors.inkMuted, fontFamily: fonts.regular }}>
-            No transcript yet.
-          </Text>
-        }
-        renderItem={({ item, index }) => (
+      <Modal
+        visible={menuOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setMenuOpen(false)}
+        onDismiss={() => {
+          const action = pendingAction.current;
+          pendingAction.current = null;
+          action?.();
+        }}
+      >
+        <View style={styles.backdrop} testID="shared-recording-menu">
           <Pressable
-            testID={`segment-${index}`}
+            accessibilityLabel="Close menu"
             accessibilityRole="button"
-            accessibilityState={{ selected: index === playing }}
-            onPress={() => void player.seekTo(item.startMs / 1000)}
-            style={[styles.segment, index === playing && { backgroundColor: colors.signalSoft }]}
-          >
-            <Text
-              style={[
-                styles.time,
-                index === playing
-                  ? { color: colors.signalText, fontWeight: '700' }
-                  : { color: colors.inkMuted },
-              ]}
-            >
-              {clockLabel(item.startMs)}
-            </Text>
-            <Text style={[styles.text, { color: colors.ink }]}>{item.text}</Text>
-          </Pressable>
-        )}
-      />
+            style={StyleSheet.absoluteFill}
+            onPress={() => setMenuOpen(false)}
+          />
+          <View style={[styles.sheet, { backgroundColor: colors.panel, borderColor: colors.edge }]}>
+            {summaryText !== null && (
+              <MenuRow icon="copy" label="Copy summary" onPress={() => runMenu(copySummary)} />
+            )}
+            {summaryText !== null && (
+              <MenuRow icon="share" label="Share summary" onPress={() => runMenu(shareSummary)} />
+            )}
+            {segments.length > 0 && (
+              <MenuRow
+                icon="share"
+                label="Share transcript"
+                onPress={() => runMenu(shareTranscript)}
+              />
+            )}
+          </View>
+        </View>
+      </Modal>
     </View>
+  );
+}
+
+function MenuRow({ icon, label, onPress }: { icon: IconName; label: string; onPress: () => void }) {
+  const { colors } = useTheme();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      onPress={onPress}
+      style={styles.menuRow}
+    >
+      <Icon name={icon} color={colors.inkMuted} size={22} />
+      <Text style={[styles.menuLabel, { color: colors.ink }]}>{label}</Text>
+    </Pressable>
   );
 }
 
@@ -250,6 +377,33 @@ const styles = StyleSheet.create({
   center: { alignItems: 'center', justifyContent: 'center' },
   message: { fontSize: 18, lineHeight: 26, fontFamily: fonts.regular, textAlign: 'center' },
   action: { paddingVertical: 10, alignSelf: 'flex-start' },
+  banner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+  },
+  bannerText: { fontFamily: fonts.regular, fontSize: 16 },
+  titleRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
+  titleText: { flex: 1 },
+  backdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.4)' },
+  sheet: {
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+    borderWidth: 1,
+    paddingVertical: 12,
+    paddingBottom: 24,
+  },
+  menuRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 16,
+    paddingHorizontal: 20,
+    paddingVertical: 14,
+  },
+  menuLabel: { fontFamily: fonts.regular, fontSize: 18 },
   title: { fontSize: 24, lineHeight: 30, fontFamily: fonts.bold },
   metaRow: { flexDirection: 'row', alignItems: 'center', gap: 10, flexWrap: 'wrap' },
   meta: { fontSize: 15, lineHeight: 18, fontFamily: fonts.regular },

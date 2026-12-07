@@ -150,3 +150,34 @@ for (const scheme of ['light', 'dark'] as const) {
     await expect(component).toHaveScreenshot(`w11-one-delivery-${scheme}.png`);
   });
 }
+
+test('delivery: a server webhook breadcrumb goes to server webhooks, with the tries label', async ({
+  mount,
+}) => {
+  const component = await mount(
+    <DeliveryPageStory
+      routes={{
+        [`GET /api/webhooks/${golden.webhook.id}/deliveries/${golden.id}`]:
+          '__fixtures__/delivery-detail-server.json',
+      }}
+    />,
+    { hooksConfig: { route: route(golden) } },
+  );
+
+  const crumb = component.getByRole('navigation', { name: 'Breadcrumb' });
+  await expect(crumb.getByRole('link', { name: 'Server webhooks' })).toHaveAttribute(
+    'href',
+    '/settings/server-webhooks',
+  );
+  await expect(component.getByText(golden.triesLabel, { exact: true })).toBeVisible();
+});
+
+test('delivery: a personal webhook breadcrumb goes to webhooks', async ({ mount }) => {
+  const component = await mount(<DeliveryPageStory />, { hooksConfig: { route: route(golden) } });
+
+  await expect(
+    component
+      .getByRole('navigation', { name: 'Breadcrumb' })
+      .getByRole('link', { name: 'Webhooks', exact: true }),
+  ).toHaveAttribute('href', '/settings/webhooks');
+});

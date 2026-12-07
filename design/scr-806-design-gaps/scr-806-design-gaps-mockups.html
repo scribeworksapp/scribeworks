@@ -1,0 +1,923 @@
+<!doctype html>
+<html lang="en" data-lavish-annotate="on">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ScribeWorks · SCR-806 suggested titles and shared summaries</title>
+<style>
+*, *::before, *::after { box-sizing: border-box; }
+:where(.grid, .row, .phones, .webs, .qs, .flex) > * { min-width: 0; }
+:where(p, h1, h2, h3, li, td, th, label) { overflow-wrap: anywhere; }
+
+/* ---------- review chrome (neutral, not the product) ---------- */
+html { background: #f3f3f1; }
+body { margin: 0; font: 14px/1.5 Inter, system-ui, sans-serif; color: #1c1c1a; }
+main { max-width: 1440px; margin: 0 auto; padding: 28px 24px 120px; display: grid; gap: 44px; }
+h1 { margin: 0; font-size: 26px; font-weight: 700; letter-spacing: -0.01em; }
+h2 { margin: 0 0 4px; font-size: 19px; font-weight: 650; }
+h3 { margin: 0; font-size: 15px; font-weight: 650; }
+p { margin: 0; }
+.muted { color: #5f5f5a; } .sm { font-size: 12.5px; }
+code { font: 12px ui-monospace, SFMono-Regular, monospace; background: #e7e7e3; padding: 1px 5px; border-radius: 4px; }
+.card { background: #fff; border: 1px solid #e0e0db; border-radius: 12px; padding: 18px; }
+.lead { display: grid; gap: 10px; max-width: 900px; }
+.lead ul { margin: 0; padding-left: 18px; display: grid; gap: 3px; }
+.controls { position: sticky; top: 0; z-index: 20; background: rgba(243,243,241,.94); backdrop-filter: blur(6px); border-bottom: 1px solid #e0e0db; margin: 0 -24px; padding: 10px 24px; display: flex; gap: 18px; flex-wrap: wrap; align-items: center; }
+.seg { display: inline-flex; border: 1px solid #d4d4ce; border-radius: 9px; overflow: hidden; background: #fff; }
+.seg label { display: inline-flex; align-items: center; gap: 6px; padding: 6px 11px; font-size: 13px; cursor: pointer; border-right: 1px solid #e6e6e1; }
+.seg label:last-child { border-right: 0; }
+.seg input { position: absolute; opacity: 0; pointer-events: none; }
+.seg label:has(input:checked) { background: #1c1c1a; color: #fff; }
+.ctl { display: flex; gap: 8px; align-items: center; }
+.ctl > span { font-size: 12px; color: #5f5f5a; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
+.jump { display: flex; gap: 12px; font-size: 13px; flex-wrap: wrap; }
+.jump a { color: #3a3a36; text-decoration: none; border-bottom: 1px dotted #9a9a94; }
+.sec-hd { display: grid; gap: 4px; margin-bottom: 16px; max-width: 900px; }
+.qref { display: inline-block; font: 600 11px Inter, sans-serif; background: #1c1c1a; color: #fff; border-radius: 999px; padding: 1px 7px; margin-left: 4px; vertical-align: 1px; text-decoration: none; }
+.cap { display: grid; gap: 3px; max-width: 360px; }
+.cap h3 { font-size: 14px; }
+.cap p { font-size: 12.5px; color: #5f5f5a; }
+
+/* ---------- product tokens (design/brand/tokens.css, SCR-13) ---------- */
+.app {
+  --ground: #faf7f2; --panel: #ffffff; --edge: #e8e1d6; --edge-strong: #d6ccbe;
+  --ink: #1d1a17; --ink-dim: #2f2a26; --ink-muted: #6b635a; --ink-faint: #756d64;
+  --signal: #c8401e; --signal-ink: #ffffff; --signal-text: #b23517; --signal-soft: #fbe7df;
+  --danger: #a3123a; --danger-soft: #fbe4ea; --ok: #18794e; --ok-soft: #e3f4ea;
+  --info: #2f5d8a; --info-soft: #e4edf6; --wait: #8a6100; --wait-soft: #f8efd6;
+  font: 14px/1.45 ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  background: var(--ground); color: var(--ink-dim);
+}
+body.dark .app {
+  --ground: #151210; --panel: #1e1a17; --edge: #2f2925; --edge-strong: #3d3530;
+  --ink: #f3eee7; --ink-dim: #e2dbd2; --ink-muted: #a89f95; --ink-faint: #968d83;
+  --signal: #f0643f; --signal-ink: #1a0d08; --signal-text: #f47a58; --signal-soft: #3a211a;
+  --danger: #ff7a98; --danger-soft: #3d1a24; --ok: #4cc38a; --ok-soft: #15302a;
+  --info: #8bb8e8; --info-soft: #1b2733; --wait: #e0b24f; --wait-soft: #2f2715;
+  color-scheme: dark;
+}
+.app .lt { display: inline; } .app .dk { display: none; }
+body.dark .app .lt { display: none; } body.dark .app .dk { display: inline; }
+.app .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-variant-numeric: tabular-nums; }
+.app .num { font-variant-numeric: tabular-nums; }
+.app svg.i { width: 18px; height: 18px; flex: none; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.app svg.i.s { width: 14px; height: 14px; }
+.app svg.i.l { width: 22px; height: 22px; }
+
+/* pills */
+.pill { display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; font-weight: 600; padding: 2px 8px; border-radius: 999px; white-space: nowrap; line-height: 1.5; }
+.p-ok { background: var(--ok-soft); color: var(--ok); }
+.p-run { background: var(--info-soft); color: var(--info); }
+.p-wait { background: var(--wait-soft); color: var(--wait); }
+.p-bad { background: var(--danger-soft); color: var(--danger); }
+.p-dev { background: transparent; color: var(--ink-muted); border: 1px solid var(--edge-strong); }
+.p-rec { background: var(--signal-soft); color: var(--signal-text); }
+.src { display: inline-flex; align-items: center; gap: 5px; color: var(--ink-muted); white-space: nowrap; }
+.bar { height: 4px; border-radius: 4px; background: var(--edge); overflow: hidden; }
+.bar > i { display: block; height: 100%; background: var(--info); border-radius: 4px; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; border-radius: 10px; padding: 9px 14px; font: 600 14px/1.2 inherit; font-family: inherit; border: 1px solid transparent; white-space: nowrap; }
+.btn-p { background: var(--signal); color: var(--signal-ink); }
+.btn-g { background: transparent; color: var(--ink-muted); border-color: var(--edge-strong); }
+.btn-d { background: transparent; color: var(--danger); border-color: var(--danger); }
+.btn-sm { padding: 5px 10px; font-size: 12.5px; border-radius: 8px; }
+.lnk { color: var(--signal-text); font-weight: 600; }
+.tog { width: 38px; height: 22px; border-radius: 999px; background: var(--edge-strong); position: relative; flex: none; }
+.tog::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: var(--panel); box-shadow: 0 1px 2px rgba(0,0,0,.25); }
+.tog.on { background: var(--ok); } .tog.on::after { left: 19px; }
+
+/* ---------- phone frame ---------- */
+.phones { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 30px 22px; }
+.ph-wrap { display: grid; gap: 10px; justify-items: center; align-content: start; }
+.ph-wrap .cap { justify-self: stretch; }
+.phone { width: 340px; height: 712px; border-radius: 38px; border: 9px solid #121212; background: #121212; box-shadow: 0 10px 30px rgba(0,0,0,.14); overflow: hidden; position: relative; }
+.phone .app { height: 100%; border-radius: 29px; overflow: hidden; display: flex; flex-direction: column; }
+.sb { height: 30px; flex: none; display: flex; justify-content: space-between; align-items: center; padding: 0 22px; font-size: 12px; font-weight: 600; color: var(--ink); }
+.sb b { width: 70px; height: 18px; border-radius: 10px; background: #121212; }
+.ab { flex: none; display: flex; align-items: center; gap: 10px; padding: 6px 16px 10px; }
+.ab h1 { font-size: 22px; font-weight: 700; color: var(--ink); margin: 0; flex: 1; letter-spacing: -0.01em; }
+.ab .ico { color: var(--ink-muted); display: inline-flex; padding: 4px; }
+.ab.back h1 { font-size: 17px; font-weight: 650; }
+.body { flex: 1; overflow: hidden; padding: 0 16px 12px; display: flex; flex-direction: column; gap: 10px; }
+.tb { flex: none; display: grid; grid-template-columns: repeat(3, 1fr); border-top: 1px solid var(--edge); background: var(--panel); padding: 7px 0 16px; }
+.tb span { display: grid; justify-items: center; gap: 2px; font-size: 10.5px; color: var(--ink-faint); font-weight: 600; }
+.tb span.on { color: var(--ink); }
+.chips { display: flex; gap: 6px; overflow: hidden; flex: none; }
+.chip { font-size: 12.5px; font-weight: 600; padding: 5px 11px; border-radius: 999px; border: 1px solid var(--edge-strong); color: var(--ink-muted); white-space: nowrap; display: inline-flex; gap: 5px; align-items: center; }
+.chip.on { background: var(--ink); color: var(--ground); border-color: var(--ink); }
+.chip i { font-style: normal; opacity: .7; font-weight: 500; }
+.dev { flex: none; background: var(--panel); border: 1px solid var(--edge); border-radius: 12px; padding: 10px 12px; display: grid; grid-template-columns: auto minmax(0,1fr) auto; gap: 4px 10px; align-items: center; }
+.dev .di { width: 34px; height: 34px; border-radius: 9px; background: var(--ground); border: 1px solid var(--edge); display: grid; place-items: center; color: var(--ink-muted); grid-row: span 2; }
+.dev b { color: var(--ink); font-size: 13.5px; }
+.dev .sm2 { font-size: 12px; color: var(--ink-muted); }
+.dev .bar { grid-column: 2 / 4; }
+.list { background: var(--panel); border: 1px solid var(--edge); border-radius: 12px; overflow: hidden; flex: none; }
+.row { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 3px 10px; padding: 9px 12px; border-top: 1px solid var(--edge); align-items: center; }
+.row:first-child { border-top: 0; }
+.row .t { color: var(--ink); font-weight: 600; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.row .m { font-size: 12px; color: var(--ink-muted); display: flex; gap: 6px; align-items: center; white-space: nowrap; overflow: hidden; }
+.row .m .dotsep::before { content: "·"; margin-right: 6px; }
+.row .bar { grid-column: 1 / 3; margin-top: 2px; }
+.row.sel { background: var(--signal-soft); }
+.fab { position: absolute; right: 18px; bottom: 78px; display: flex; gap: 10px; align-items: center; }
+.fab .rec { width: 62px; height: 62px; border-radius: 50%; background: var(--signal); color: var(--signal-ink); display: grid; place-items: center; box-shadow: 0 6px 16px rgba(200,64,30,.35); }
+.fab .rec span { width: 20px; height: 20px; border-radius: 50%; background: var(--signal-ink); }
+.fab .imp { height: 42px; border-radius: 21px; padding: 0 14px; background: var(--panel); border: 1px solid var(--edge-strong); color: var(--ink-dim); display: inline-flex; align-items: center; gap: 6px; font-weight: 600; font-size: 13px; box-shadow: 0 3px 10px rgba(0,0,0,.08); }
+.grp { font-size: 11.5px; font-weight: 700; color: var(--ink-faint); text-transform: uppercase; letter-spacing: .05em; margin: 4px 2px -4px; flex: none; }
+.set { background: var(--panel); border: 1px solid var(--edge); border-radius: 12px; overflow: hidden; flex: none; }
+.set > div { display: grid; grid-template-columns: auto minmax(0,1fr) auto; gap: 1px 12px; align-items: center; padding: 10px 12px; border-top: 1px solid var(--edge); }
+.set > div:first-child { border-top: 0; }
+.set .k { color: var(--ink); font-weight: 600; font-size: 14px; }
+.set .v { font-size: 12px; color: var(--ink-muted); grid-column: 2; }
+.set .ic { color: var(--ink-muted); grid-row: span 2; display: inline-flex; }
+.set .r { grid-row: span 2; grid-column: 3; color: var(--ink-faint); display: inline-flex; align-items: center; gap: 4px; font-size: 13px; }
+.set > div.noic { grid-template-columns: minmax(0,1fr) auto; }
+.set > div.noic .v { grid-column: 1; }
+.set > div.noic .r { grid-column: 2; }
+.set > div.off { opacity: .55; }
+.note { font-size: 12px; color: var(--ink-muted); padding: 0 2px; flex: none; }
+.warn { flex: none; border-radius: 12px; padding: 10px 12px; background: var(--danger-soft); color: var(--danger); font-size: 12.5px; display: grid; grid-template-columns: auto minmax(0,1fr); gap: 2px 8px; }
+.warn b { font-size: 13px; }
+.okbox { flex: none; border-radius: 12px; padding: 10px 12px; background: var(--ok-soft); color: var(--ok); font-size: 12.5px; display: grid; grid-template-columns: auto minmax(0,1fr); gap: 2px 8px; }
+.okbox b { font-size: 13px; }
+.steps { display: grid; gap: 0; flex: none; }
+.step { display: grid; grid-template-columns: 26px minmax(0,1fr); gap: 2px 10px; padding-bottom: 12px; position: relative; }
+.step .n { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 700; border: 1.5px solid var(--edge-strong); color: var(--ink-muted); background: var(--ground); position: relative; z-index: 1; }
+.step.done .n { background: var(--ok); border-color: var(--ok); color: var(--panel); }
+.step.cur .n { border-color: var(--ink); color: var(--ink); }
+.step::before { content: ""; position: absolute; left: 12px; top: 24px; bottom: 0; border-left: 1.5px solid var(--edge-strong); }
+.step:last-child::before { display: none; }
+.step .h { color: var(--ink); font-weight: 650; font-size: 14px; padding-top: 2px; }
+.step .d { grid-column: 2; font-size: 12.5px; color: var(--ink-muted); display: grid; gap: 8px; }
+.field { background: var(--panel); border: 1px solid var(--edge-strong); border-radius: 10px; padding: 10px 12px; color: var(--ink); font-size: 14px; display: flex; gap: 8px; align-items: center; }
+.field.ph { color: var(--ink-faint); }
+.label { font-size: 12px; font-weight: 600; color: var(--ink-muted); margin-bottom: -4px; }
+
+/* recording screen */
+.recbody { flex: 1; display: grid; grid-template-rows: auto auto 1fr auto auto; gap: 14px; padding: 6px 20px 22px; text-align: center; }
+.recstate { display: inline-flex; gap: 7px; align-items: center; justify-content: center; color: var(--signal-text); font-weight: 700; font-size: 13px; text-transform: uppercase; letter-spacing: .06em; }
+.recstate i { width: 10px; height: 10px; border-radius: 50%; background: var(--signal); animation: blink 1.2s infinite; }
+@keyframes blink { 50% { opacity: .25; } }
+.timer { font-size: 54px; font-weight: 300; color: var(--ink); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.wave { align-self: center; }
+.recctl { display: flex; justify-content: center; align-items: center; gap: 34px; }
+.recctl .stop { width: 76px; height: 76px; border-radius: 50%; background: var(--signal); display: grid; place-items: center; }
+.recctl .stop span { width: 26px; height: 26px; border-radius: 6px; background: var(--signal-ink); }
+.recctl .side { width: 52px; height: 52px; border-radius: 50%; border: 1px solid var(--edge-strong); display: grid; place-items: center; color: var(--ink-muted); }
+.recctl small { display: block; font-size: 11px; color: var(--ink-muted); margin-top: 4px; }
+
+/* phone detail */
+.player { flex: none; background: var(--panel); border: 1px solid var(--edge); border-radius: 12px; padding: 10px 12px; display: grid; grid-template-columns: auto minmax(0,1fr); gap: 4px 12px; align-items: center; }
+.player .pb { width: 38px; height: 38px; border-radius: 50%; background: var(--ink); color: var(--ground); display: grid; place-items: center; grid-row: span 2; }
+.scrub { height: 4px; border-radius: 4px; background: var(--edge); position: relative; }
+.scrub i { position: absolute; left: 0; top: 0; bottom: 0; width: 28%; background: var(--ink); border-radius: 4px; }
+.scrub b { position: absolute; left: 28%; top: 50%; width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 50%; background: var(--ink); }
+.ptime { display: flex; justify-content: space-between; font-size: 11.5px; color: var(--ink-muted); font-variant-numeric: tabular-nums; }
+.tx { flex: 1; overflow: hidden; display: grid; align-content: start; gap: 1px; }
+.seg-l { display: grid; grid-template-columns: 52px minmax(0,1fr); gap: 8px; padding: 6px 8px; border-radius: 8px; font-size: 14px; color: var(--ink-dim); }
+.seg-l .ts { font-size: 11.5px; color: var(--ink-faint); padding-top: 2px; font-family: ui-monospace, SFMono-Regular, monospace; }
+.seg-l.cur { background: var(--signal-soft); color: var(--ink); }
+.seg-l.cur .ts { color: var(--signal-text); font-weight: 600; }
+
+/* ---------- web frame ---------- */
+.webs { display: grid; gap: 34px; }
+.web-wrap { display: grid; gap: 10px; }
+.browser { border-radius: 12px; overflow: hidden; border: 1px solid #cfcfc9; box-shadow: 0 10px 30px rgba(0,0,0,.10); background: #e9e9e5; }
+.bchrome { display: flex; align-items: center; gap: 12px; padding: 8px 12px; background: #e9e9e5; border-bottom: 1px solid #d6d6d0; }
+.bchrome .dots { display: flex; gap: 6px; } .bchrome .dots i { width: 11px; height: 11px; border-radius: 50%; background: #c9c9c3; display: block; }
+.bchrome .url { flex: 1; max-width: 560px; background: #fff; border-radius: 7px; padding: 4px 12px; font-size: 12px; color: #5f5f5a; font-family: ui-monospace, monospace; }
+body.dark .browser, body.dark .bchrome { background: #2a2a28; border-color: #3a3a37; }
+body.dark .bchrome .url { background: #1b1b1a; color: #a8a8a2; }
+.browser .app { height: 760px; overflow: hidden; display: flex; flex-direction: column; }
+.browser .app.short { height: 600px; }
+.wh { flex: none; border-bottom: 1px solid var(--edge); background: var(--panel); }
+.wh .in { max-width: 1240px; margin: 0 auto; display: flex; align-items: center; gap: 26px; padding: 10px 24px; }
+.wh img { height: 24px; width: auto; }
+.wh nav { display: flex; gap: 4px; flex: 1; }
+.wh nav span { font-size: 13.5px; font-weight: 600; color: var(--ink-muted); padding: 6px 10px; border-radius: 8px; }
+.wh nav span.on { color: var(--ink); background: var(--ground); }
+.wh .who { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--ink-muted); }
+.av { width: 28px; height: 28px; border-radius: 50%; background: var(--signal-soft); color: var(--signal-text); display: grid; place-items: center; font-size: 12px; font-weight: 700; }
+.wm { flex: 1; overflow: hidden; }
+.wm .in { max-width: 1240px; margin: 0 auto; padding: 22px 24px; display: grid; gap: 14px; }
+.ptitle { display: flex; align-items: baseline; gap: 12px; }
+.ptitle h2 { font-size: 24px; font-weight: 700; color: var(--ink); margin: 0; letter-spacing: -0.01em; }
+.ptitle span { color: var(--ink-faint); font-size: 13px; }
+.toolbar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.search { display: flex; align-items: center; gap: 8px; background: var(--panel); border: 1px solid var(--edge-strong); border-radius: 9px; padding: 6px 10px; width: 300px; color: var(--ink-faint); font-size: 13.5px; }
+.wseg { display: inline-flex; border: 1px solid var(--edge-strong); border-radius: 9px; overflow: hidden; background: var(--panel); }
+.wseg span { font-size: 12.5px; font-weight: 600; padding: 6px 11px; color: var(--ink-muted); border-right: 1px solid var(--edge); display: inline-flex; gap: 6px; align-items: center; white-space: nowrap; }
+.wseg span:last-child { border-right: 0; }
+.wseg span.on { background: var(--ink); color: var(--ground); }
+.wseg span i { font-style: normal; opacity: .65; font-weight: 500; }
+.tbl { background: var(--panel); border: 1px solid var(--edge); border-radius: 10px; overflow: hidden; }
+.tbl table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.tbl th { text-align: left; font-size: 11.5px; font-weight: 600; color: var(--ink-faint); text-transform: uppercase; letter-spacing: .04em; padding: 8px 12px; border-bottom: 1px solid var(--edge); background: var(--ground); white-space: nowrap; }
+.tbl td { padding: 0 12px; height: 34px; border-top: 1px solid var(--edge); color: var(--ink-dim); white-space: nowrap; }
+.tbl tr:first-child td { border-top: 0; }
+.tbl td.tt { color: var(--ink); font-weight: 600; max-width: 420px; overflow: hidden; text-overflow: ellipsis; }
+.tbl td.tt.def { color: var(--ink-muted); font-weight: 500; font-style: italic; }
+.tbl td.r, .tbl th.r { text-align: right; }
+.tbl tr.hover td { background: var(--ground); }
+.tbl td .mono { font-size: 12.5px; }
+.tfoot { display: flex; justify-content: space-between; font-size: 12.5px; color: var(--ink-faint); }
+
+/* web recording page */
+.crumb { font-size: 13px; color: var(--ink-muted); display: flex; gap: 6px; align-items: center; }
+.crumb .lnk { font-weight: 600; }
+.rhead { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 6px 20px; align-items: start; }
+.rhead h2 { font-size: 24px; font-weight: 700; color: var(--ink); margin: 0; letter-spacing: -0.01em; display: flex; gap: 8px; align-items: center; }
+.rhead h2 svg { color: var(--ink-faint); }
+.rmeta { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; font-size: 13px; color: var(--ink-muted); }
+.ractions { display: flex; gap: 8px; grid-row: span 2; }
+.wplayer { position: relative; background: var(--panel); border: 1px solid var(--edge); border-radius: 12px; padding: 10px 14px; display: grid; grid-template-columns: auto auto minmax(0,1fr) auto auto; gap: 14px; align-items: center; }
+.wplayer .pb { width: 38px; height: 38px; border-radius: 50%; background: var(--ink); color: var(--ground); display: grid; place-items: center; }
+.wplayer .skip { color: var(--ink-muted); display: inline-flex; }
+.wplayer .tm { font-size: 12.5px; color: var(--ink-muted); font-variant-numeric: tabular-nums; font-family: ui-monospace, monospace; }
+.wplayer .spd { font-size: 12px; font-weight: 700; color: var(--ink-muted); border: 1px solid var(--edge-strong); border-radius: 6px; padding: 2px 7px; }
+.wform { display: block; width: 100%; height: 40px; }
+.rgrid { display: grid; grid-template-columns: minmax(0,1fr) 290px; gap: 18px; align-items: start; }
+.wtx { background: var(--panel); border: 1px solid var(--edge); border-radius: 12px; padding: 8px; display: grid; gap: 1px; }
+.wtx .tsrch { display: flex; justify-content: space-between; align-items: center; padding: 4px 8px 8px; border-bottom: 1px solid var(--edge); margin-bottom: 4px; font-size: 12.5px; color: var(--ink-faint); }
+.wtx .tsrch .search { width: 240px; padding: 4px 9px; font-size: 12.5px; }
+.wseg-l { display: grid; grid-template-columns: 76px minmax(0,1fr); gap: 10px; padding: 6px 10px; border-radius: 8px; font-size: 14.5px; line-height: 1.55; color: var(--ink-dim); cursor: pointer; }
+.wseg-l:hover { background: var(--ground); }
+.wseg-l .ts { font-size: 12px; color: var(--ink-faint); padding-top: 3px; font-family: ui-monospace, SFMono-Regular, monospace; }
+.wseg-l:hover .ts { color: var(--signal-text); text-decoration: underline; }
+.wseg-l.cur { background: var(--signal-soft); color: var(--ink); }
+.wseg-l.cur .ts { color: var(--signal-text); font-weight: 600; }
+.side { display: grid; gap: 12px; }
+.dl { background: var(--panel); border: 1px solid var(--edge); border-radius: 12px; padding: 12px 14px; display: grid; gap: 7px; }
+.dl h4 { margin: 0 0 2px; font-size: 11.5px; text-transform: uppercase; letter-spacing: .05em; color: var(--ink-faint); font-weight: 700; }
+.dl div { display: grid; grid-template-columns: 96px minmax(0,1fr); gap: 8px; font-size: 12.5px; }
+.dl div span:first-child { color: var(--ink-faint); }
+.dl div span:last-child { color: var(--ink-dim); }
+.dl .mono { font-size: 12px; }
+
+/* web sign-in / empty */
+.center { flex: 1; display: grid; place-items: center; padding: 24px; }
+.signin { width: 380px; background: var(--panel); border: 1px solid var(--edge); border-radius: 16px; padding: 30px 28px; display: grid; gap: 16px; justify-items: center; text-align: center; }
+.signin img.lock { height: 30px; width: auto; }
+.signin p { color: var(--ink-muted); font-size: 13.5px; }
+.signin .btn { width: 100%; padding: 11px 14px; }
+.gdot { width: 18px; height: 18px; border-radius: 50%; background: conic-gradient(#ea4335 0 25%, #fbbc05 0 50%, #34a853 0 75%, #4285f4 0); display: inline-block; }
+.empty { width: 640px; display: grid; grid-template-columns: minmax(0,1fr) 170px; gap: 26px; background: var(--panel); border: 1px solid var(--edge); border-radius: 16px; padding: 28px; }
+.empty h3 { color: var(--ink); font-size: 19px; margin: 0 0 6px; }
+.empty ol { margin: 10px 0 0; padding-left: 20px; display: grid; gap: 7px; color: var(--ink-dim); font-size: 13.5px; }
+.qr { width: 170px; height: 170px; border-radius: 10px; border: 1px solid var(--edge); background: #fff; padding: 10px; }
+.storebtns { display: flex; gap: 8px; margin-top: 14px; }
+
+/* web settings */
+.sgrid { display: grid; grid-template-columns: 200px minmax(0,1fr); gap: 24px; }
+.snav { display: grid; gap: 2px; align-content: start; }
+.snav span { font-size: 13.5px; font-weight: 600; color: var(--ink-muted); padding: 7px 10px; border-radius: 8px; }
+.snav span.on { color: var(--ink); background: var(--panel); border: 1px solid var(--edge); }
+.spanel { background: var(--panel); border: 1px solid var(--edge); border-radius: 12px; padding: 16px 18px; display: grid; gap: 10px; }
+.spanel h3 { color: var(--ink); font-size: 15px; margin: 0; }
+.spanel p { font-size: 13px; color: var(--ink-muted); }
+
+/* ---------- pipeline diagram + states ---------- */
+.diag { background: #fff; border: 1px solid #e0e0db; border-radius: 12px; padding: 18px; }
+.diag svg { width: 100%; height: auto; display: block; }
+body.dark .diag { background: #151210; border-color: #2f2925; }
+.states { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 10px; }
+.st { background: var(--panel); border: 1px solid var(--edge); border-radius: 10px; padding: 10px 12px; display: grid; gap: 4px; font-size: 12.5px; color: var(--ink-muted); }
+.stage { border-radius: 12px; padding: 16px; background: var(--ground); }
+
+/* ---------- questions ---------- */
+.qs { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 430px), 1fr)); gap: 14px; }
+.q { display: grid; gap: 10px; align-content: start; }
+.q .opt { display: grid; grid-template-columns: auto minmax(0,1fr); gap: 2px 9px; padding: 8px 10px; border: 1px solid #e3e3de; border-radius: 9px; cursor: pointer; font-size: 13.5px; }
+.q .opt:has(input:checked) { border-color: #1c1c1a; background: #f7f7f4; }
+.q .opt small { grid-column: 2; color: #5f5f5a; font-size: 12px; }
+.q .rec { font: 600 10.5px Inter, sans-serif; background: #e3f4ea; color: #18794e; padding: 1px 7px; border-radius: 999px; margin-left: 6px; }
+.q textarea { font: 13px Inter, sans-serif; border: 1px solid #d4d4ce; border-radius: 8px; padding: 7px 9px; min-height: 40px; resize: vertical; width: 100%; }
+.q button, .sendall button { justify-self: start; font: 600 13px Inter, sans-serif; border: 1px solid #1c1c1a; background: #1c1c1a; color: #fff; border-radius: 8px; padding: 7px 14px; cursor: pointer; }
+.q .queued { font-size: 12px; color: #18794e; font-weight: 600; }
+.q .ctxl { font-size: 12.5px; color: #5f5f5a; }
+.sendall { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+.sendall button.alt { background: #fff; color: #1c1c1a; }
+.dtab th { text-align: left; font-size: 11.5px; text-transform: uppercase; letter-spacing: .04em; color: #5f5f5a; padding: 9px 14px; background: #f7f7f4; border-bottom: 1px solid #e0e0db; }
+.dtab td { padding: 9px 14px; border-top: 1px solid #eeeeea; vertical-align: top; }
+
+/* ---------- SCR-3 additions: summaries ---------- */
+.sum { background: var(--panel); border: 1px solid var(--edge); border-radius: 12px; padding: 12px 16px 14px; display: grid; gap: 12px; }
+.sum-hd { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; min-width: 0; }
+.sum-hd h3 { margin: 0; font-size: 15px; font-weight: 700; color: var(--ink); display: inline-flex; gap: 7px; align-items: center; }
+.sum-hd h3 svg { color: var(--ink-faint); }
+.sum-hd .smeta { font-size: 12px; color: var(--ink-faint); }
+.sum-hd .grow { flex: 1; }
+.tsel { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--edge-strong); border-radius: 8px; padding: 3px 8px 3px 10px; font-size: 12.5px; font-weight: 600; color: var(--ink-dim); background: var(--panel); white-space: nowrap; }
+.tsel small { font-weight: 500; color: var(--ink-faint); font-size: 11.5px; }
+.tsel.open { border-color: var(--ink); }
+.tsel.dis { opacity: .5; }
+.icob { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 28px; border-radius: 8px; color: var(--ink-muted); border: 1px solid transparent; }
+.ov { font-size: 14.5px; line-height: 1.6; color: var(--ink); }
+.sum-2 { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 4px 24px; }
+.ssec { display: grid; gap: 4px; align-content: start; }
+.ssec h4 { margin: 0 0 2px; font-size: 11.5px; text-transform: uppercase; letter-spacing: .05em; color: var(--ink-faint); font-weight: 700; display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+.ssec h4 .hint { text-transform: none; letter-spacing: 0; font-weight: 500; font-size: 12px; color: var(--ink-muted); }
+.pts { margin: 0; padding: 0; list-style: none; display: grid; gap: 2px; }
+.pts li { display: grid; grid-template-columns: 12px minmax(0,1fr) auto; gap: 6px; font-size: 13.5px; line-height: 1.5; color: var(--ink-dim); padding: 2px 0; }
+.pts li::before { content: ""; width: 5px; height: 5px; border-radius: 50%; background: var(--ink-faint); margin: 8px 0 0 3px; }
+.at { font: 11.5px ui-monospace, SFMono-Regular, monospace; color: var(--ink-faint); text-decoration: none; padding-top: 2px; cursor: pointer; white-space: nowrap; }
+.at:hover { color: var(--signal-text); text-decoration: underline; }
+.at.on { color: var(--signal-text); font-weight: 600; }
+.ais { display: grid; border: 1px solid var(--edge); border-radius: 10px; overflow: hidden; }
+.ai { display: grid; grid-template-columns: minmax(0,1fr) auto 46px; gap: 12px; align-items: center; padding: 0 12px; min-height: 34px; border-top: 1px solid var(--edge); font-size: 13.5px; color: var(--ink-dim); }
+.ai:first-child { border-top: 0; }
+.ai .at { text-align: right; padding-top: 0; }
+.own { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 600; color: var(--ink-dim); border: 1px solid var(--edge-strong); border-radius: 999px; padding: 1px 8px 1px 6px; white-space: nowrap; }
+.own small { font-weight: 500; color: var(--ink-faint); font-size: 11.5px; }
+.own.none { border-style: dashed; color: var(--ink-faint); font-weight: 500; }
+.edited { display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; font-weight: 600; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--edge-strong); color: var(--ink-muted); white-space: nowrap; }
+.mdedit { background: var(--panel); border: 1px solid var(--edge-strong); border-radius: 10px; padding: 12px 14px; font-size: 13.5px; line-height: 1.65; color: var(--ink); white-space: pre-wrap; box-shadow: 0 0 0 3px var(--signal-soft); }
+.mdedit .h { color: var(--ink-faint); }
+.mdedit .caret { display: inline-block; width: 1.5px; height: 1.1em; background: var(--ink); vertical-align: -2px; }
+.edfoot { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; font-size: 12.5px; color: var(--ink-muted); }
+
+/* menus and dialogs */
+.rel { position: relative; }
+.menu { position: absolute; z-index: 5; background: var(--panel); border: 1px solid var(--edge-strong); border-radius: 10px; box-shadow: 0 12px 30px rgba(0,0,0,.18); padding: 5px; display: grid; gap: 1px; width: 330px; }
+.menu .mi { display: grid; grid-template-columns: 18px minmax(0,1fr) auto; gap: 1px 8px; padding: 7px 8px; border-radius: 7px; font-size: 13px; color: var(--ink-dim); align-items: center; }
+.menu .mi b { color: var(--ink); font-weight: 600; }
+.menu .mi small { grid-column: 2 / 4; font-size: 11.5px; color: var(--ink-muted); }
+.menu .mi.on { background: var(--ground); }
+.menu .mi svg { color: var(--ink); }
+.menu .mfoot { border-top: 1px solid var(--edge); margin-top: 4px; padding: 7px 8px 3px; font-size: 11.5px; color: var(--ink-muted); }
+.scrim { position: absolute; inset: 0; background: rgba(20,16,12,.38); display: grid; place-items: center; z-index: 6; }
+body.dark .scrim { background: rgba(0,0,0,.55); }
+.dialog { width: 460px; max-width: calc(100% - 40px); background: var(--panel); border: 1px solid var(--edge); border-radius: 14px; padding: 18px 20px; display: grid; gap: 12px; box-shadow: 0 20px 50px rgba(0,0,0,.25); }
+.dialog h3 { margin: 0; color: var(--ink); font-size: 17px; }
+.dialog p { font-size: 13.5px; color: var(--ink-muted); }
+.dialog .acts { display: flex; justify-content: flex-end; gap: 8px; }
+.hist { display: grid; border: 1px solid var(--edge); border-radius: 10px; overflow: hidden; }
+.hist > div { display: grid; grid-template-columns: 30px minmax(0,1fr) auto; gap: 1px 10px; padding: 7px 12px; border-top: 1px solid var(--edge); font-size: 13px; align-items: center; }
+.hist > div:first-child { border-top: 0; }
+.hist .vn { font: 600 12px ui-monospace, monospace; color: var(--ink-faint); grid-row: span 2; }
+.hist b { color: var(--ink); font-weight: 600; }
+.hist small { grid-column: 2; font-size: 11.5px; color: var(--ink-muted); }
+.hist .r { grid-row: span 2; grid-column: 3; }
+.hist > div.cur { background: var(--ground); }
+
+/* state cards */
+.sstates { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr)); gap: 14px; }
+.sst { display: grid; gap: 6px; align-content: start; }
+.sst > b { color: var(--ink); font-size: 13px; }
+.sst > span { font-size: 12.5px; color: var(--ink-muted); }
+.sbox { background: var(--panel); border: 1px solid var(--edge); border-radius: 12px; padding: 12px 14px; display: grid; gap: 10px; }
+.sbox .msg { font-size: 13.5px; color: var(--ink-dim); }
+.sbox .msg b { color: var(--ink); }
+.sbox .acts { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.chunks { display: grid; grid-template-columns: repeat(5, minmax(0,1fr)); gap: 6px; }
+.chunks span { font-size: 11.5px; font-weight: 600; border-radius: 7px; padding: 4px 6px; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border: 1px solid var(--edge); color: var(--ink-faint); }
+.chunks span.d { background: var(--ok-soft); color: var(--ok); border-color: transparent; }
+.chunks span.r { background: var(--info-soft); color: var(--info); border-color: var(--info); }
+.chunks span.x { background: var(--danger-soft); color: var(--danger); border-color: transparent; }
+.ghosty { display: grid; gap: 7px; opacity: .5; }
+.ghosty i { display: block; height: 9px; border-radius: 5px; background: var(--edge); }
+.banner { display: grid; grid-template-columns: auto minmax(0,1fr); gap: 8px; align-items: start; border-radius: 10px; padding: 8px 12px; font-size: 12.5px; background: var(--info-soft); color: var(--info); flex-wrap: wrap; }
+.banner b { font-weight: 650; }
+
+/* flow diagram (chunking) */
+.flow { display: grid; grid-template-columns: minmax(0,1.1fr) 26px minmax(0,1.4fr) 26px minmax(0,1.4fr) 26px minmax(0,1fr) 26px minmax(0,1.1fr); align-items: center; gap: 0; }
+.flow .fb { background: var(--panel); border: 1px solid var(--edge-strong); border-radius: 10px; padding: 10px 12px; display: grid; gap: 4px; font-size: 12px; color: var(--ink-muted); align-self: stretch; align-content: start; }
+.flow .fb b { color: var(--ink); font-size: 13.5px; }
+.flow .fb.hl { background: var(--signal-soft); border-color: var(--signal); }
+.flow .ar { text-align: center; color: var(--ink-muted); font-size: 18px; }
+.flow .parts { display: grid; grid-template-columns: repeat(5, minmax(0,1fr)); gap: 4px; margin-top: 2px; }
+.flow .parts i { height: 22px; border-radius: 5px; border: 1px solid var(--edge-strong); background: var(--ground); font: 600 10.5px ui-monospace, monospace; font-style: normal; display: grid; place-items: center; color: var(--ink-muted); }
+
+/* settings additions */
+.frow { display: grid; grid-template-columns: 170px minmax(0,1fr); gap: 4px 16px; align-items: center; padding: 8px 0; border-top: 1px solid var(--edge); }
+.frow:first-of-type { border-top: 0; }
+.frow > .fl { font-size: 13px; font-weight: 600; color: var(--ink); }
+.frow > .fh { grid-column: 2; font-size: 12px; color: var(--ink-muted); }
+.frow .field { padding: 6px 10px; font-size: 13.5px; border-radius: 8px; }
+.frow .field .mono { font-size: 12.5px; }
+.frow .field .tail { margin-left: auto; font-size: 12px; color: var(--ink-faint); white-space: nowrap; }
+.fills { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; font-size: 12px; color: var(--ink-muted); }
+.fills .chip { font-size: 12px; padding: 3px 10px; }
+.privacy { border-radius: 12px; padding: 12px 14px; background: var(--info-soft); color: var(--ink-dim); display: grid; grid-template-columns: auto minmax(0,1fr); gap: 4px 10px; font-size: 13px; }
+.privacy > svg { color: var(--info); margin-top: 1px; }
+.privacy b { color: var(--info); font-size: 13.5px; }
+.privacy ul { margin: 2px 0 0; padding-left: 18px; display: grid; gap: 2px; }
+.later { border: 1px dashed var(--edge-strong); border-radius: 10px; padding: 9px 12px; display: flex; gap: 10px; align-items: center; font-size: 13px; color: var(--ink-muted); }
+.lockf { display: inline-flex; gap: 5px; align-items: center; font-size: 12px; color: var(--ink-faint); }
+
+/* phone additions */
+.ptabs { flex: none; display: grid; grid-template-columns: 1fr 1fr; border: 1px solid var(--edge-strong); border-radius: 10px; overflow: hidden; }
+.ptabs span { text-align: center; font-size: 13px; font-weight: 600; padding: 6px 0; color: var(--ink-muted); }
+.ptabs span.on { background: var(--ink); color: var(--ground); }
+.psum { flex: 1; overflow: hidden; display: grid; align-content: start; gap: 10px; }
+.psum .ov { font-size: 14px; line-height: 1.5; }
+.psum .pts li { font-size: 13.5px; }
+.pai { display: grid; gap: 3px; padding: 7px 0; border-top: 1px solid var(--edge); font-size: 13.5px; color: var(--ink-dim); }
+.pai .m { display: flex; gap: 8px; align-items: center; }
+.sheet { position: absolute; left: 0; right: 0; bottom: 0; background: var(--panel); border-top: 1px solid var(--edge); border-radius: 18px 18px 0 0; padding: 10px 8px 26px; display: grid; gap: 2px; box-shadow: 0 -8px 30px rgba(0,0,0,.16); z-index: 3; }
+.sheet .grab { justify-self: center; width: 40px; height: 5px; border-radius: 3px; background: var(--edge-strong); margin-bottom: 6px; }
+.sheet .si { display: grid; grid-template-columns: 26px minmax(0,1fr); gap: 1px 10px; padding: 9px 12px; border-radius: 10px; font-size: 14.5px; color: var(--ink); align-items: center; }
+.sheet .si svg { color: var(--ink-muted); }
+.sheet .si small { grid-column: 2; font-size: 12px; color: var(--ink-muted); }
+.sheet .sep { height: 1px; background: var(--edge); margin: 4px 12px; }
+.phdim { position: absolute; inset: 0; background: rgba(0,0,0,.3); z-index: 2; }
+
+/* copy output */
+.mdout { margin: 0; font: 12.5px/1.6 ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--ink-dim); background: var(--panel); border: 1px solid var(--edge); border-radius: 10px; padding: 12px 14px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.toast { display: inline-flex; gap: 8px; align-items: center; background: var(--ink); color: var(--ground); border-radius: 10px; padding: 8px 12px; font-size: 13px; font-weight: 600; }
+
+/* review markers inside product frames stay readable in dark */
+body.dark .app .qref { background: #e9e9e5; color: #1c1c1a; }
+.webs .web-wrap { align-content: start; }
+
+/* ---------- r2: templates and Detect ---------- */
+.mgrp { font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--ink-faint); padding: 6px 8px 2px; }
+.menu .mi.cmp { padding: 5px 8px; }
+.det { font-size: 11.5px; font-weight: 500; color: var(--ink-faint); }
+.flow .fb .stg { font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--signal-text); }
+.rcard { border: 1px solid var(--edge-strong); border-radius: 10px; padding: 10px 12px; display: grid; grid-template-columns: 18px minmax(0,1fr); gap: 6px 10px; align-items: center; }
+.rcard.on { border-color: var(--ink); background: var(--ground); }
+.rcard .rd { width: 16px; height: 16px; border-radius: 50%; border: 1.5px solid var(--edge-strong); position: relative; }
+.rcard.on .rd { border-color: var(--ink); }
+.rcard.on .rd::after { content: ""; position: absolute; inset: 3px; border-radius: 50%; background: var(--ink); }
+.rcard > b { color: var(--ink); font-size: 14px; }
+.rcard .sub { grid-column: 2; font-size: 12.5px; color: var(--ink-muted); display: grid; gap: 8px; }
+.cks { display: flex; flex-wrap: wrap; gap: 6px; }
+.ck { display: inline-flex; gap: 6px; align-items: center; font-size: 12.5px; font-weight: 600; color: var(--ink-dim); border: 1px solid var(--edge-strong); border-radius: 8px; padding: 3px 9px 3px 6px; background: var(--panel); }
+.ck i { width: 14px; height: 14px; border-radius: 4px; border: 1.5px solid var(--edge-strong); display: grid; place-items: center; font-style: normal; font-size: 9px; line-height: 1; }
+.ck.on i { background: var(--ink); border-color: var(--ink); color: var(--ground); }
+.ck.off { color: var(--ink-faint); font-weight: 500; }
+.acts-l { display: flex; gap: 12px; justify-content: flex-end; font-size: 12.5px; white-space: nowrap; }
+.acts-l .lnk { font-weight: 600; color: var(--ink-muted); text-decoration: underline; text-decoration-color: var(--edge-strong); text-underline-offset: 3px; }
+.acts-l .dz { color: var(--danger); font-weight: 600; }
+.tbl td.wrap { white-space: normal; padding-top: 6px; padding-bottom: 6px; height: auto; line-height: 1.4; }
+.tbl td.tt .pill { margin-left: 4px; }
+.ted { display: grid; grid-template-columns: minmax(0,1fr) 330px; gap: 18px; align-items: start; }
+.secl { display: grid; border: 1px solid var(--edge); border-radius: 10px; overflow: hidden; }
+.secr { display: grid; grid-template-columns: 14px 170px minmax(0,1fr) 16px; gap: 10px; align-items: center; padding: 6px 10px; border-top: 1px solid var(--edge); }
+.secr:first-child { border-top: 0; }
+.secr .hd { color: var(--ink-faint); font-size: 13px; letter-spacing: -3px; }
+.secr .field { padding: 5px 9px; font-size: 13px; border-radius: 7px; min-width: 0; }
+.secr svg { color: var(--ink-faint); }
+.tarea { background: var(--panel); border: 1px solid var(--edge-strong); border-radius: 10px; padding: 9px 12px; font-size: 13.5px; line-height: 1.55; color: var(--ink); }
+.fsec { display: grid; gap: 6px; }
+.fsec > .fl { font-size: 13px; font-weight: 600; color: var(--ink); }
+.fsec .fh { font-size: 12px; color: var(--ink-muted); }
+.fsec .field { padding: 7px 10px; font-size: 13.5px; border-radius: 8px; }
+.wseg.sm span { padding: 4px 10px; }
+/* ---------- SCR-806 additions ---------- */
+.controls { position: static; }
+.sugg { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; background: var(--signal-soft); border: 1px solid var(--edge); border-radius: 10px; padding: 8px 12px; font-size: 13px; color: var(--ink-dim); grid-column: 1 / -1; }
+.sugg .lab { color: var(--ink-muted); display: inline-flex; gap: 6px; align-items: center; }
+.sugg b { color: var(--ink); font-weight: 650; }
+.sugg .grow { flex: 1; }
+.sugg .txtbtn { color: var(--ink-muted); font-weight: 600; font-size: 12.5px; padding: 5px 6px; }
+.tinput { display: flex; gap: 8px; align-items: center; grid-column: 1 / -1; }
+.tinput .field { flex: 1; font-size: 20px; font-weight: 700; padding: 6px 10px; border-color: var(--signal); }
+.tinput .field .cnt { margin-left: auto; font-size: 12px; font-weight: 500; color: var(--ink-faint); }
+.vban { display: flex; gap: 8px; align-items: center; background: var(--info-soft); color: var(--info); border-radius: 10px; padding: 8px 12px; font-size: 13px; }
+.ro { font-size: 12px; color: var(--ink-faint); display: inline-flex; gap: 5px; align-items: center; }
+.stl { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; }
+.stl .card h3 { font-size: 14px; margin-bottom: 4px; }
+.stl .card p { font-size: 13px; color: #5f5f5a; }
+
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></symbol>
+    <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M10 13v4M14 12v5M12 11v7"/></symbol>
+    <symbol id="i-share" viewBox="0 0 24 24"><path d="M12 15V3M8 7l4-4 4 4"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></symbol>
+    <symbol id="i-bt" viewBox="0 0 24 24"><path d="m7 7 10 10-5 4V3l5 4L7 17"/></symbol>
+    <symbol id="i-rec" viewBox="0 0 24 24"><rect x="6" y="2.5" width="12" height="19" rx="3"/><circle cx="12" cy="8" r="1.6"/><path d="M9.5 14h5M9.5 17h5"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+    <symbol id="i-chev" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+    <symbol id="i-back" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke-width="3"/></symbol>
+    <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.4" fill="currentColor"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/><circle cx="19" cy="12" r="1.4" fill="currentColor"/></symbol>
+    <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.6 1.6 0 0 0-1-1.5 1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.6 1.6 0 0 0 1.5-1 1.6 1.6 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3H9a1.6 1.6 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8V9a1.6 1.6 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1z"/></symbol>
+    <symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01" stroke-width="2.2"/></symbol>
+    <symbol id="i-plug" viewBox="0 0 24 24"><path d="M9 2v6M15 2v6M6 8h12v3a6 6 0 0 1-12 0zM12 17v5"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3 2 20h20z"/><path d="M12 10v4M12 17h.01"/></symbol>
+    <symbol id="i-cloud" viewBox="0 0 24 24"><path d="M7 18a4.5 4.5 0 0 1-.6-9A6 6 0 0 1 18 9.5a4 4 0 0 1-.5 8.5z"/></symbol>
+    <symbol id="i-dl" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></symbol>
+    <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/></symbol>
+    <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 6.5A1.5 1.5 0 0 1 4.5 5H9l2 2h8.5A1.5 1.5 0 0 1 21 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z"/></symbol>
+    <symbol id="i-bat" viewBox="0 0 24 24"><rect x="2.5" y="7" width="17" height="10" rx="2"/><path d="M22 10.5v3"/><rect x="5" y="9.5" width="7" height="5" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-r15" viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 3-6.2"/><path d="M4 4v4h4"/></symbol>
+    <symbol id="i-f15" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-3-6.2"/><path d="M20 4v4h-4"/></symbol>
+    <symbol id="i-phone" viewBox="0 0 24 24"><rect x="6.5" y="2.5" width="11" height="19" rx="2.5"/><path d="M11 18.5h2"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8.5" y="8.5" width="11.5" height="11.5" rx="2"/><path d="M15.5 8.5V5.5a1.5 1.5 0 0 0-1.5-1.5H5.5A1.5 1.5 0 0 0 4 5.5V14a1.5 1.5 0 0 0 1.5 1.5h3"/></symbol>
+    <symbol id="i-redo" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.4-5.7"/><path d="M20 4v5h-5"/></symbol>
+    <symbol id="i-hist" viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4v5h5"/><path d="M12 8v4l3 2"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></symbol>
+    <symbol id="i-say" viewBox="0 0 24 24"><path d="M4 5h16v11H10l-5 4v-4H4z"/></symbol>
+    <symbol id="i-doc" viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z"/><path d="M14.5 3v4.5H19M9 12h7M9 16h7M9 8h3"/></symbol>
+    <symbol id="i-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="i-up" viewBox="0 0 24 24"><path d="m6 15 6-6 6 6"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+    <symbol id="i-server" viewBox="0 0 24 24"><rect x="3.5" y="4" width="17" height="7" rx="1.5"/><rect x="3.5" y="13" width="17" height="7" rx="1.5"/><path d="M7 7.5h.01M7 16.5h.01" stroke-width="2.4"/></symbol>
+  </defs>
+</svg>
+<main>
+  <header class="lead">
+    <p class="sm muted">SCR-806 · design mockups · 7 Dec 2026 · extends SCR-3 (summaries, W6 and P10) and SCR-8 (sharing, P13) · brand kit SCR-13</p>
+    <h1>SCR-806 · Suggested titles and shared summaries</h1>
+    <p>Two answers Joel gave on SCR-806 on 7 Dec 2026 need screens before they can be built. <b>Suggested titles</b> (Q2, and SCR-3 Q3 before it): a recording keeps the name the phone gave it, such as "Plaud NOTE · 3 Dec 10:00", until someone renames it. The summary already knows what the meeting was about, so the model also proposes a title, and the recording page offers it. <b>Shared summaries</b> (Q1): someone a recording is shared with now sees its summary too, read-only, on the web and the phone.</p>
+    <ul class="sm">
+      <li><b>Drawn:</b> the suggestion on the recording page (W17), editing it before using it (W18), after using it (W19), a shared recording's summary on the web (W20) and on the phone (P15), and when the suggestion shows (states).</li>
+      <li><b>Kept:</b> the W6 layout and the existing rename (the pencil next to the title). Using a suggestion is a rename, so it shows wherever the title shows.</li>
+      <li><b>Not drawn:</b> suggestions on the phone (D20), in the Recordings list, or for recordings that were already renamed.</li>
+      <li>Decision markers such as <span class="qref" style="margin:0">D17</span> point at the proposed decisions at the bottom. They are recorded on SCR-806 in ShipLean for Joel to confirm.</li>
+    </ul>
+  </header>
+
+  <div class="controls">
+    <div class="ctl"><span>Theme</span>
+      <div class="seg" role="radiogroup" aria-label="Theme">
+        <label><input type="radio" name="theme" value="light" checked> Light</label>
+        <label><input type="radio" name="theme" value="dark"> Dark</label>
+      </div>
+    </div>
+    <nav class="jump" aria-label="Sections"><a href="#titles">Suggested titles</a><a href="#shared">Shared summaries</a><a href="#states">States</a><a href="#decided">Decisions</a></nav>
+  </div>
+
+  <section id="titles">
+    <div class="sec-hd">
+      <h2>Suggested titles</h2>
+      <p class="muted">A weekly planning meeting recorded on a Plaud NOTE. Nobody renamed it, so it still has the phone's name. The summary came back with a title.</p>
+    </div>
+    <div class="webs">
+      <div class="web-wrap">
+        <div class="browser">
+          <div class="bchrome"><span class="dots"><i></i><i></i><i></i></span><span class="url">scribe.example.com/recordings/0193a7c2</span></div>
+          <div class="app" style="height:930px">
+            <div class="wh"><div class="in"><img class="lt" src="../brand/logo/lockup-light.svg" alt="ScribeWorks"><img class="dk" src="../brand/logo/lockup-dark.svg" alt="ScribeWorks">
+              <nav><span class="on">Recordings</span><span>Settings</span></nav>
+              <span class="who"><span class="av">J</span>Joel</span></div></div>
+            <div class="wm"><div class="in">
+              <div class="crumb"><span class="lnk">Recordings</span><svg class="i s"><use href="#i-chev"/></svg><span>Plaud NOTE · 3 Dec 10:00</span></div>
+              <div class="rhead">
+                <h2>Plaud NOTE · 3 Dec 10:00 <svg class="i"><use href="#i-edit"/></svg></h2>
+                <div class="ractions"><span class="btn btn-g btn-sm"><svg class="i s"><use href="#i-share"/></svg>Share</span><span class="btn btn-g btn-sm"><svg class="i s"><use href="#i-dl"/></svg>Download ▾</span><span class="btn btn-g btn-sm"><svg class="i s"><use href="#i-more"/></svg></span></div>
+                <div class="rmeta"><span class="src"><svg class="i s"><use href="#i-rec"/></svg>Plaud NOTE</span><span>Wed 3 Dec 2026, 10:00</span><span class="mono">31:55</span><span class="mono">4,402 words</span><span>English (detected)</span></div>
+                <div class="sugg"><span class="lab"><svg class="i s"><use href="#i-doc"/></svg>Suggested title from the summary</span><b>Weekly planning: Android beta and the import bug</b><span class="grow"></span>
+                  <span class="btn btn-p btn-sm">Use this title</span><span class="btn btn-g btn-sm"><svg class="i s"><use href="#i-edit"/></svg>Edit first</span><span class="txtbtn">Not now</span></div>
+              </div>
+              <div class="wplayer">
+                <span class="skip"><svg class="i"><use href="#i-r15"/></svg></span>
+                <span class="pb"><svg class="i"><use href="#i-play"/></svg></span>
+                <svg class="wform" viewBox="0 0 600 40" preserveAspectRatio="none" aria-hidden="true"></svg>
+                <span class="tm">00:00:00 / 00:31:55</span>
+                <span class="spd">1×</span>
+              </div>
+              <div class="rgrid">
+                <div style="display:grid; gap:14px; min-width:0"><section class="sum" aria-label="Summary">
+                    <div class="sum-hd">
+                      <h3><svg class="i s"><use href="#i-doc"/></svg>Summary</h3>
+                      <span class="tsel">Meeting <small>· detected</small> <svg class="i s"><use href="#i-down"/></svg></span>
+                      <span class="smeta">Made 3 Dec 10:41</span>
+                      <span class="grow"></span>
+                      <span class="btn btn-g btn-sm"><svg class="i s"><use href="#i-copy"/></svg>Copy</span>
+                      <span class="btn btn-g btn-sm"><svg class="i s"><use href="#i-edit"/></svg>Edit</span>
+                      <span class="btn btn-g btn-sm"><svg class="i s"><use href="#i-redo"/></svg>Regenerate</span>
+                      <span class="icob" title="Hide summary"><svg class="i s"><use href="#i-up"/></svg></span>
+                    </div>
+                    <p class="ov">The team agreed to ship the Android beta to 20 testers on Monday and to move the iOS build a week later. Most of the time went on the bug that imports WhatsApp audio twice, and on who covers support while Dana is away.</p>
+                    <div class="sum-2">
+                      <div class="ssec"><h4>Key points</h4>
+                        <ul class="pts">
+                          <li><span>The Android build is ready apart from the import bug.</span><a class="at">04:12</a></li>
+                          <li><span>WhatsApp renames a file each time it's shared, so the import copies it again.</span><a class="at">09:30</a></li>
+                        </ul>
+                      </div>
+                      <div class="ssec"><h4>Decisions</h4>
+                        <ul class="pts">
+                          <li><span>Ship the Android beta to 20 testers on Monday 8 Dec.</span><a class="at">12:18</a></li>
+                          <li><span>Move the iOS build to the week after Android.</span><a class="at">16:45</a></li>
+                        </ul>
+                      </div>
+                    </div>
+                    <div class="ssec"><h4>Action items <span class="hint">Owners are worked out from what was said.</span></h4>
+                      <div class="ais">
+                        <div class="ai"><span>Fix the duplicate-import bug and add a test with a renamed file, by Thursday.</span><span class="own"><svg class="i s"><use href="#i-say"/></svg>Marco</span><a class="at">11:20</a></div>
+                        <div class="ai"><span>Rewrite the microphone text and resubmit to Apple.</span><span class="own"><svg class="i s"><use href="#i-say"/></svg>Priya</span><a class="at">16:58</a></div>
+                      </div>
+                    </div>
+                  </section><div class="wtx"><div class="tsrch"><span>Transcript · click a line to play from there</span><span class="search"><svg class="i s"><use href="#i-search"/></svg>Find in transcript</span></div>
+                    <div class="wseg-l"><span class="ts">00:00:06</span><span>Morning. Short one today, I've got a hard stop at half ten.</span></div>
+                    <div class="wseg-l"><span class="ts">00:00:14</span><span>Three things: the Android beta, the import bug, and support cover next week.</span></div>
+                    <div class="wseg-l"><span class="ts">00:04:05</span><span>So where are we with the Android build?</span></div></div></div>
+                <div class="side"><div class="dl"><h4>Recording</h4>
+                    <div><span>Source</span><span>Plaud NOTE <span class="mono">••••4821</span></span></div>
+                    <div><span>Recorded</span><span>3 Dec 10:00</span></div>
+                    <div><span>Transcribed</span><span>3 Dec 10:36 · on Pixel 8</span></div>
+                    <div><span>Uploaded</span><span>3 Dec 10:38</span></div></div><div class="dl"><h4>Summary</h4>
+                    <div><span>Template</span><span>Meeting · detected</span></div>
+                    <div><span>Made</span><span>3 Dec 10:41 · after upload</span></div>
+                    <div><span>Versions</span><span>1 · <span class="lnk">History</span></span></div></div></div>
+              </div>
+            </div></div>
+          </div>
+        </div>
+        <div class="cap" style="max-width:900px"><h3>SCR-806 · W17 · A recording with a suggested title <a class="qref" href="#decided">D17</a><a class="qref" href="#decided">D18</a><a class="qref" href="#decided">D21</a></h3><p><b>New:</b> a strip under the title when the summary has a title and the recording still has the name it was uploaded with. "Use this title" renames it straight away. "Edit first" opens the title for editing with the suggestion filled in (W18). "Not now" hides the strip for this recording for good (D19). Only the owner sees it.</p></div>
+      </div>
+      <div class="web-wrap">
+        <div class="browser">
+          <div class="bchrome"><span class="dots"><i></i><i></i><i></i></span><span class="url">scribe.example.com/recordings/0193a7c2</span></div>
+          <div class="app" style="height:800px">
+            <div class="wh"><div class="in"><img class="lt" src="../brand/logo/lockup-light.svg" alt="ScribeWorks"><img class="dk" src="../brand/logo/lockup-dark.svg" alt="ScribeWorks">
+              <nav><span class="on">Recordings</span><span>Settings</span></nav>
+              <span class="who"><span class="av">J</span>Joel</span></div></div>
+            <div class="wm"><div class="in">
+              <div class="crumb"><span class="lnk">Recordings</span><svg class="i s"><use href="#i-chev"/></svg><span>Plaud NOTE · 3 Dec 10:00</span></div>
+              <div class="rhead">
+                <div class="tinput"><span class="field">Weekly planning: Android beta, import bug</span><span class="btn btn-p btn-sm">Save</span><span class="btn btn-g btn-sm">Cancel</span></div>
+                <div class="rmeta"><span class="src"><svg class="i s"><use href="#i-rec"/></svg>Plaud NOTE</span><span>Wed 3 Dec 2026, 10:00</span><span class="mono">31:55</span><span class="mono">4,402 words</span><span>English (detected)</span></div>
+              </div>
+              <div class="wplayer">
+                <span class="skip"><svg class="i"><use href="#i-r15"/></svg></span>
+                <span class="pb"><svg class="i"><use href="#i-play"/></svg></span>
+                <svg class="wform" viewBox="0 0 600 40" preserveAspectRatio="none" aria-hidden="true"></svg>
+                <span class="tm">00:00:00 / 00:31:55</span>
+                <span class="spd">1×</span>
+              </div>
+              <div class="rgrid">
+                <div style="display:grid; gap:14px; min-width:0"><section class="sum" aria-label="Summary">
+                    <div class="sum-hd">
+                      <h3><svg class="i s"><use href="#i-doc"/></svg>Summary</h3>
+                      <span class="tsel">Meeting <small>· detected</small> <svg class="i s"><use href="#i-down"/></svg></span>
+                      <span class="smeta">Made 3 Dec 10:41</span>
+                      <span class="grow"></span>
+                      <span class="btn btn-g btn-sm"><svg class="i s"><use href="#i-copy"/></svg>Copy</span>
+                      <span class="btn btn-g btn-sm"><svg class="i s"><use href="#i-edit"/></svg>Edit</span>
+                      <span class="btn btn-g btn-sm"><svg class="i s"><use href="#i-redo"/></svg>Regenerate</span>
+                      <span class="icob" title="Hide summary"><svg class="i s"><use href="#i-up"/></svg></span>
+                    </div>
+                    <p class="ov">The team agreed to ship the Android beta to 20 testers on Monday and to move the iOS build a week later. Most of the time went on the bug that imports WhatsApp audio twice, and on who covers support while Dana is away.</p>
+                    <div class="sum-2">
+                      <div class="ssec"><h4>Key points</h4>
+                        <ul class="pts">
+                          <li><span>The Android build is ready apart from the import bug.</span><a class="at">04:12</a></li>
+                          <li><span>WhatsApp renames a file each time it's shared, so the import copies it again.</span><a class="at">09:30</a></li>
+                        </ul>
+                      </div>
+                      <div class="ssec"><h4>Decisions</h4>
+                        <ul class="pts">
+                          <li><span>Ship the Android beta to 20 testers on Monday 8 Dec.</span><a class="at">12:18</a></li>
+                          <li><span>Move the iOS build to the week after Android.</span><a class="at">16:45</a></li>
+                        </ul>
+                      </div>
+                    </div>
+                    <div class="ssec"><h4>Action items <span class="hint">Owners are worked out from what was said.</span></h4>
+                      <div class="ais">
+                        <div class="ai"><span>Fix the duplicate-import bug and add a test with a renamed file, by Thursday.</span><span class="own"><svg class="i s"><use href="#i-say"/></svg>Marco</span><a class="at">11:20</a></div>
+                        <div class="ai"><span>Rewrite the microphone text and resubmit to Apple.</span><span class="own"><svg class="i s"><use href="#i-say"/></svg>Priya</span><a class="at">16:58</a></div>
+                      </div>
+                    </div>
+                  </section></div>
+                <div class="side"><div class="dl"><h4>Recording</h4>
+                    <div><span>Source</span><span>Plaud NOTE <span class="mono">••••4821</span></span></div>
+                    <div><span>Recorded</span><span>3 Dec 10:00</span></div>
+                    <div><span>Transcribed</span><span>3 Dec 10:36 · on Pixel 8</span></div>
+                    <div><span>Uploaded</span><span>3 Dec 10:38</span></div></div><div class="dl"><h4>Summary</h4>
+                    <div><span>Template</span><span>Meeting · detected</span></div>
+                    <div><span>Made</span><span>3 Dec 10:41 · after upload</span></div>
+                    <div><span>Versions</span><span>1 · <span class="lnk">History</span></span></div></div></div>
+              </div>
+            </div></div>
+          </div>
+        </div>
+        <div class="cap" style="max-width:900px"><h3>SCR-806 · W18 · Editing the suggestion before using it <a class="qref" href="#decided">D17</a></h3><p>The same title editor as the pencil, filled in with the suggestion. Save is the rename, and the strip goes away. Cancel puts the strip back. The usual title rules apply (not blank, at most 200 characters).</p></div>
+      </div>
+      <div class="web-wrap">
+        <div class="browser">
+          <div class="bchrome"><span class="dots"><i></i><i></i><i></i></span><span class="url">scribe.example.com/recordings/0193a7c2</span></div>
+          <div class="app" style="height:800px">
+            <div class="wh"><div class="in"><img class="lt" src="../brand/logo/lockup-light.svg" alt="ScribeWorks"><img class="dk" src="../brand/logo/lockup-dark.svg" alt="ScribeWorks">
+              <nav><span class="on">Recordings</span><span>Settings</span></nav>
+              <span class="who"><span class="av">J</span>Joel</span></div></div>
+            <div class="wm"><div class="in">
+              <div class="crumb"><span class="lnk">Recordings</span><svg class="i s"><use href="#i-chev"/></svg><span>Weekly planning: Android beta and the import bug</span></div>
+              <div class="rhead">
+                <h2>Weekly planning: Android beta and the import bug <svg class="i"><use href="#i-edit"/></svg></h2>
+                <div class="ractions"><span class="btn btn-g btn-sm"><svg class="i s"><use href="#i-share"/></svg>Share</span><span class="btn btn-g btn-sm"><svg class="i s"><use href="#i-dl"/></svg>Download ▾</span><span class="btn btn-g btn-sm"><svg class="i s"><use href="#i-more"/></svg></span></div>
+                <div class="rmeta"><span class="src"><svg class="i s"><use href="#i-rec"/></svg>Plaud NOTE</span><span>Wed 3 Dec 2026, 10:00</span><span class="mono">31:55</span><span class="mono">4,402 words</span><span>English (detected)</span></div>
+              </div>
+              <div class="wplayer">
+                <span class="skip"><svg class="i"><use href="#i-r15"/></svg></span>
+                <span class="pb"><svg class="i"><use href="#i-play"/></svg></span>
+                <svg class="wform" viewBox="0 0 600 40" preserveAspectRatio="none" aria-hidden="true"></svg>
+                <span class="tm">00:00:00 / 00:31:55</span>
+                <span class="spd">1×</span>
+              </div>
+              <div class="rgrid">
+                <div style="display:grid; gap:14px; min-width:0"><section class="sum" aria-label="Summary">
+                    <div class="sum-hd">
+                      <h3><svg class="i s"><use href="#i-doc"/></svg>Summary</h3>
+                      <span class="tsel">Meeting <small>· detected</small> <svg class="i s"><use href="#i-down"/></svg></span>
+                      <span class="smeta">Made 3 Dec 10:41</span>
+                      <span class="grow"></span>
+                      <span class="btn btn-g btn-sm"><svg class="i s"><use href="#i-copy"/></svg>Copy</span>
+                      <span class="btn btn-g btn-sm"><svg class="i s"><use href="#i-edit"/></svg>Edit</span>
+                      <span class="btn btn-g btn-sm"><svg class="i s"><use href="#i-redo"/></svg>Regenerate</span>
+                      <span class="icob" title="Hide summary"><svg class="i s"><use href="#i-up"/></svg></span>
+                    </div>
+                    <p class="ov">The team agreed to ship the Android beta to 20 testers on Monday and to move the iOS build a week later. Most of the time went on the bug that imports WhatsApp audio twice, and on who covers support while Dana is away.</p>
+                    <div class="sum-2">
+                      <div class="ssec"><h4>Key points</h4>
+                        <ul class="pts">
+                          <li><span>The Android build is ready apart from the import bug.</span><a class="at">04:12</a></li>
+                          <li><span>WhatsApp renames a file each time it's shared, so the import copies it again.</span><a class="at">09:30</a></li>
+                        </ul>
+                      </div>
+                      <div class="ssec"><h4>Decisions</h4>
+                        <ul class="pts">
+                          <li><span>Ship the Android beta to 20 testers on Monday 8 Dec.</span><a class="at">12:18</a></li>
+                          <li><span>Move the iOS build to the week after Android.</span><a class="at">16:45</a></li>
+                        </ul>
+                      </div>
+                    </div>
+                    <div class="ssec"><h4>Action items <span class="hint">Owners are worked out from what was said.</span></h4>
+                      <div class="ais">
+                        <div class="ai"><span>Fix the duplicate-import bug and add a test with a renamed file, by Thursday.</span><span class="own"><svg class="i s"><use href="#i-say"/></svg>Marco</span><a class="at">11:20</a></div>
+                        <div class="ai"><span>Rewrite the microphone text and resubmit to Apple.</span><span class="own"><svg class="i s"><use href="#i-say"/></svg>Priya</span><a class="at">16:58</a></div>
+                      </div>
+                    </div>
+                  </section><div style="justify-self:center"><span class="toast"><svg class="i s"><use href="#i-check"/></svg>Renamed from “Plaud NOTE · 3 Dec 10:00” <span style="color:var(--signal); margin-left:6px">Undo</span></span></div></div>
+                <div class="side"><div class="dl"><h4>Recording</h4>
+                    <div><span>Source</span><span>Plaud NOTE <span class="mono">••••4821</span></span></div>
+                    <div><span>Recorded</span><span>3 Dec 10:00</span></div>
+                    <div><span>Transcribed</span><span>3 Dec 10:36 · on Pixel 8</span></div>
+                    <div><span>Uploaded</span><span>3 Dec 10:38</span></div></div><div class="dl"><h4>Summary</h4>
+                    <div><span>Template</span><span>Meeting · detected</span></div>
+                    <div><span>Made</span><span>3 Dec 10:41 · after upload</span></div>
+                    <div><span>Versions</span><span>1 · <span class="lnk">History</span></span></div></div></div>
+              </div>
+            </div></div>
+          </div>
+        </div>
+        <div class="cap" style="max-width:900px"><h3>SCR-806 · W19 · After using it <a class="qref" href="#decided">D17</a></h3><p>The title, the breadcrumb and the list all show the new name. A toast offers Undo for a few seconds, which renames it back. A renamed recording never shows a suggestion again, even after a regenerate (D18).</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="shared">
+    <div class="sec-hd">
+      <h2>Shared summaries</h2>
+      <p class="muted">Ana shared her weekly planning recording with Joel as a viewer. Before this, a viewer saw no summary on the web (SCR-3 D32) and the phone had no Summary tab.</p>
+    </div>
+    <div class="webs">
+      <div class="web-wrap">
+        <div class="browser">
+          <div class="bchrome"><span class="dots"><i></i><i></i><i></i></span><span class="url">scribe.example.com/recordings/0193a7c2</span></div>
+          <div class="app" style="height:930px">
+            <div class="wh"><div class="in"><img class="lt" src="../brand/logo/lockup-light.svg" alt="ScribeWorks"><img class="dk" src="../brand/logo/lockup-dark.svg" alt="ScribeWorks">
+              <nav><span class="on">Recordings</span><span>Settings</span></nav>
+              <span class="who"><span class="av">J</span>Joel</span></div></div>
+            <div class="wm"><div class="in">
+              <div class="crumb"><span class="lnk">Shared with me</span><svg class="i s"><use href="#i-chev"/></svg><span>Weekly planning</span></div>
+              <div class="vban"><svg class="i s"><use href="#i-share"/></svg>Shared with you by <b>Ana Ruiz</b> · view only · since 4 Dec</div>
+              <div class="rhead">
+                <h2>Weekly planning</h2>
+                <div class="ractions"><span class="btn btn-g btn-sm"><svg class="i s"><use href="#i-dl"/></svg>Download ▾</span></div>
+                <div class="rmeta"><span>Ana Ruiz</span><span>Wed 3 Dec 2026, 10:00</span><span class="mono">31:55</span><span class="mono">4,402 words</span><span>English (detected)</span></div>
+              </div>
+              <div class="wplayer">
+                <span class="skip"><svg class="i"><use href="#i-r15"/></svg></span>
+                <span class="pb"><svg class="i"><use href="#i-play"/></svg></span>
+                <svg class="wform" viewBox="0 0 600 40" preserveAspectRatio="none" aria-hidden="true"></svg>
+                <span class="tm">00:00:00 / 00:31:55</span>
+                <span class="spd">1×</span>
+              </div>
+              <div class="rgrid">
+                <div style="display:grid; gap:14px; min-width:0"><section class="sum" aria-label="Summary">
+                    <div class="sum-hd">
+                      <h3><svg class="i s"><use href="#i-doc"/></svg>Summary</h3>
+                      <span class="tsel" style="cursor:default">Meeting</span><span class="ro"><svg class="i s"><use href="#i-lock"/></svg>Read only</span>
+                      <span class="smeta">Made 3 Dec 10:41</span>
+                      <span class="grow"></span>
+                      <span class="btn btn-g btn-sm"><svg class="i s"><use href="#i-copy"/></svg>Copy</span>
+                      <span class="icob" title="Hide summary"><svg class="i s"><use href="#i-up"/></svg></span>
+                    </div>
+                    <p class="ov">The team agreed to ship the Android beta to 20 testers on Monday and to move the iOS build a week later. Most of the time went on the bug that imports WhatsApp audio twice, and on who covers support while Dana is away.</p>
+                    <div class="sum-2">
+                      <div class="ssec"><h4>Key points</h4>
+                        <ul class="pts">
+                          <li><span>The Android build is ready apart from the import bug.</span><a class="at">04:12</a></li>
+                          <li><span>WhatsApp renames a file each time it's shared, so the import copies it again.</span><a class="at">09:30</a></li>
+                        </ul>
+                      </div>
+                      <div class="ssec"><h4>Decisions</h4>
+                        <ul class="pts">
+                          <li><span>Ship the Android beta to 20 testers on Monday 8 Dec.</span><a class="at">12:18</a></li>
+                          <li><span>Move the iOS build to the week after Android.</span><a class="at">16:45</a></li>
+                        </ul>
+                      </div>
+                    </div>
+                    <div class="ssec"><h4>Action items <span class="hint">Owners are worked out from what was said.</span></h4>
+                      <div class="ais">
+                        <div class="ai"><span>Fix the duplicate-import bug and add a test with a renamed file, by Thursday.</span><span class="own"><svg class="i s"><use href="#i-say"/></svg>Marco</span><a class="at">11:20</a></div>
+                        <div class="ai"><span>Rewrite the microphone text and resubmit to Apple.</span><span class="own"><svg class="i s"><use href="#i-say"/></svg>Priya</span><a class="at">16:58</a></div>
+                      </div>
+                    </div>
+                  </section><div class="wtx"><div class="tsrch"><span>Transcript · click a line to play from there</span><span class="search"><svg class="i s"><use href="#i-search"/></svg>Find in transcript</span></div>
+                    <div class="wseg-l"><span class="ts">00:00:06</span><span>Morning. Short one today, I've got a hard stop at half ten.</span></div>
+                    <div class="wseg-l"><span class="ts">00:00:14</span><span>Three things: the Android beta, the import bug, and support cover next week.</span></div>
+                    <div class="wseg-l"><span class="ts">00:04:05</span><span>So where are we with the Android build?</span></div></div></div>
+                <div class="side"><div class="dl"><h4>Recording</h4>
+                    <div><span>Owner</span><span>Ana Ruiz</span></div>
+                    <div><span>Recorded</span><span>3 Dec 10:00</span></div>
+                    <div><span>Shared</span><span>4 Dec · view only</span></div></div></div>
+              </div>
+            </div></div>
+          </div>
+        </div>
+        <div class="cap" style="max-width:900px"><h3>SCR-806 · W20 · A shared recording's summary, read-only <a class="qref" href="#decided">D16</a></h3><p><b>New:</b> the Summary card for viewers. Copy is the only action. The template shows as a label, not a picker, with "Read only". No Edit, Regenerate, History or Summarise, and no suggested title. The side panel has no Summary block, so the viewer doesn't see which model made it or where the text was sent. When the recording has no summary, or it failed, a viewer sees no card at all. A summary still being made shows its progress as it was when the page opened.</p></div>
+      </div>
+    </div>
+    <div class="phones" style="margin-top:30px">
+      <div class="ph-wrap">
+        <div class="phone"><div class="app">
+          <div class="sb"><span>11:02</span><b></b><span>5G ▮</span></div>
+          <div class="ab back"><span class="ico"><svg class="i"><use href="#i-back"/></svg></span><h1 style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis">Weekly planning</h1><span class="ico"><svg class="i"><use href="#i-more"/></svg></span></div>
+          <div class="body">
+            <div class="vban" style="font-size:12px; flex:none"><svg class="i s"><use href="#i-share"/></svg>Shared by Ana Ruiz · view only</div>
+            <div class="player">
+              <span class="pb"><svg class="i"><use href="#i-play"/></svg></span>
+              <div class="scrub"><i style="width:0%"></i><b style="left:0%"></b></div>
+              <div class="ptime"><span>0:00</span><span>1×</span><span>-31:55</span></div>
+            </div>
+            <div class="ptabs"><span class="on">Summary</span><span>Transcript</span></div>
+            <div class="psum">
+              <div style="display:flex; gap:8px; align-items:center; font-size:12px; color:var(--ink-faint)"><span class="tsel" style="font-size:12px">Meeting</span>3 Dec 10:41 <span class="ro" style="margin-left:auto"><svg class="i s"><use href="#i-lock"/></svg>Read only</span></div>
+              <p class="ov">The team agreed to ship the Android beta to 20 testers on Monday and to move the iOS build a week later.</p>
+              <div class="ssec"><h4>Decisions</h4>
+                <ul class="pts">
+                  <li><span>Ship the Android beta to 20 testers on Monday 8 Dec.</span><a class="at">12:18</a></li>
+                  <li><span>Move iOS to the week after Android.</span><a class="at">16:45</a></li>
+                </ul>
+              </div>
+              <div class="ssec"><h4>Action items</h4>
+                <div class="pai"><span>Fix the duplicate-import bug and add a test, by Thursday.</span><span class="m"><span class="own"><svg class="i s"><use href="#i-say"/></svg>Marco</span><a class="at">11:20</a></span></div>
+              </div>
+            </div>
+          </div>
+          <div class="tb"><span class="on"><svg class="i"><use href="#i-list"/></svg>Recordings</span><span><svg class="i"><use href="#i-plug"/></svg>Sources</span><span><svg class="i"><use href="#i-gear"/></svg>Settings</span></div>
+        </div></div>
+        <div class="cap"><h3>SCR-806 · P15 · A shared recording's summary on the phone <a class="qref" href="#decided">D16</a></h3><p>SCR-8 P13 opened a shared recording as P4 without Rename, Transcribe again or Delete. It now has the Summary and Transcript tabs of SCR-3 P10, and the transcript shows speaker names as plain text (no rename). The ⋯ menu offers Copy summary and Share summary only. A summary still being made shows P11 as it was when the screen opened; pull to refresh to see it finish.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="states">
+    <div class="sec-hd"><h2>When the suggestion shows</h2><p class="muted">All of these must be true. Otherwise there is no strip.</p></div>
+    <div class="stl">
+      <div class="card"><h3>The summary is Ready</h3><p>The title comes with the summary, from the same model call (D22). While a summary is queued, being made or has failed, there is nothing to suggest.</p></div>
+      <div class="card"><h3>The title was never changed</h3><p>The recording still has the name it was uploaded with. Any rename, by the pencil, the phone, MCP or "Use this title", ends suggestions for that recording (D18).</p></div>
+      <div class="card"><h3>Nobody said "Not now"</h3><p>"Not now" is stored on the recording, so the strip doesn't come back on another device or after a regenerate (D19).</p></div>
+      <div class="card"><h3>It differs from the title</h3><p>A suggestion the same as the current title (ignoring case) isn't shown.</p></div>
+      <div class="card"><h3>You own the recording</h3><p>Viewers never see a suggestion. They can't rename.</p></div>
+      <div class="card"><h3>Regenerate</h3><p>A new version brings its own suggestion, which replaces the old one if the strip is still showing. Hand edits keep the suggestion they started from.</p></div>
+    </div>
+  </section>
+
+  <section id="decided">
+    <div class="sec-hd"><h2>Proposed decisions</h2><p class="muted">Recorded on SCR-806 on 7 Dec 2026 as recommended; Joel confirms or changes them there.</p></div>
+    <div class="card" style="padding:0; overflow:hidden">
+      <table class="dtab" style="width:100%; border-collapse:collapse; font-size:13.5px">
+        <thead><tr><th>#</th><th>Question</th><th>Answer</th></tr></thead>
+        <tbody>
+        <tr><td><b>D16</b></td><td>What does a viewer see of the summary (Q1)?</td><td>The summary, read-only, on the web (W20) and the phone (P15). Copy (and Share on the phone) only. No edit, regenerate, history, summarise, suggested title or details block. No card when there is no summary.</td></tr>
+        <tr><td><b>D17</b></td><td>Suggested titles (Q2)</td><td>In this plan, on the web recording page (W17–W19).</td></tr>
+        <tr><td><b>D18</b></td><td>Which recordings get a suggestion?</td><td>Only ones whose title was never changed since upload.</td></tr>
+        <tr><td><b>D19</b></td><td>What does "Not now" do?</td><td>Hides it for that recording for good, on every device.</td></tr>
+        <tr><td><b>D20</b></td><td>Suggestions on the phone?</td><td>Not in this plan. The web first, the phone as a follow-up.</td></tr>
+        <tr><td><b>D21</b></td><td>Suggest, or rename by itself?</td><td>Suggest. Nothing is renamed without a click.</td></tr>
+        <tr><td><b>D22</b></td><td>Where does the title come from?</td><td>The same model call as the summary, in the transcript's language, at most 80 characters, stored with the summary version.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+</main>
+<script>
+function setTheme(dark) {
+  document.body.classList.toggle('dark', dark);
+  for (const r of document.querySelectorAll('input[name=theme]')) r.checked = (r.value === 'dark') === dark;
+}
+for (const r of document.querySelectorAll('input[name=theme]')) r.addEventListener('change', () => setTheme(r.value === 'dark' && r.checked));
+if (location.hash === '#dark') setTheme(true);
+for (const svg of document.querySelectorAll('.wform')) {
+  let out = '';
+  for (let x = 0; x < 600; x += 4) {
+    const h = 6 + Math.abs(Math.sin(x*0.07) * Math.cos(x*0.013) * 26) + (x % 12 === 0 ? 4 : 0);
+    out += `<rect x="${x}" y="${20 - h/2}" width="2.4" height="${h}" rx="1.2" fill="var(--edge-strong)"/>`;
+  }
+  svg.innerHTML = out;
+}
+</script>
+</body>
+</html>

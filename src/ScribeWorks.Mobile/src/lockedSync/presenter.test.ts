@@ -203,6 +203,28 @@ describe('presenter', () => {
     expect(r.card?.text).toBe('1 of 2 · to scribe.example.com');
   });
 
+  it('Presenter_WidgetWaiting_EachBranchWritesItsReason', () => {
+    const waitingOf = (rows: LocalRecording[], over: Partial<PresenterContext> = {}) =>
+      present(rows, { ...ctx, ...over }).widget.waiting;
+    expect(waitingOf([row('transcribed')])).toBe('wifi');
+    expect(
+      waitingOf([row('failed', { error: { stage: 'upload', message: 'x' } })], {
+        useMobileData: true,
+      }),
+    ).toBe('network');
+    expect(waitingOf([row('queued')], { battery: 0.1 })).toBe('charging');
+    expect(waitingOf([row('transcribed')], { signedIn: false })).toBe('signIn');
+    expect(waitingOf([row('waiting_approval')])).toBe('approval');
+    expect(waitingOf([row('transcribed')], { budgetUsed: true })).toBe('later');
+  });
+
+  it('Presenter_WidgetWaiting_SyncingAndIdleWriteNull', () => {
+    expect(present([row('transcribing')], ctx).widget.waiting).toBeNull();
+    expect(present([row('queued')], { ...ctx, hot: true }).widget.waiting).toBeNull();
+    expect(present([row('uploading')], ctx).widget.waiting).toBeNull();
+    expect(present([row('uploaded')], ctx).widget.waiting).toBeNull();
+  });
+
   it('Presenter_NeverShowsTitles', () => {
     const cases: [LocalRecording[], Partial<PresenterContext>][] = [
       [[row('transcribing')], {}],
@@ -234,8 +256,8 @@ describe('presenter', () => {
       ],
       ctx,
     );
-    expect(r.widget).toEqual({ toSync: 2, lastSyncAt: '2026-12-06T11:00:00Z' });
-    expect(present([], ctx).widget).toEqual({ toSync: 0, lastSyncAt: null });
+    expect(r.widget).toEqual({ toSync: 2, lastSyncAt: '2026-12-06T11:00:00Z', waiting: null });
+    expect(present([], ctx).widget).toEqual({ toSync: 0, lastSyncAt: null, waiting: null });
   });
 
   it('orders rows by createdAt, then recordedAt, then id', () => {

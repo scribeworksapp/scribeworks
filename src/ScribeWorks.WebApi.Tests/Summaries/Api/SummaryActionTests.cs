@@ -180,4 +180,70 @@ public class SummaryActionTests : SummaryApiFixture
         response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
         Queue.Jobs.ShouldNotContain(j => j.RecordingId == id && j.Reason == SummaryJobReason.Requested);
     }
+
+    [Test]
+    public async Task DismissTitleSuggestion_WhenOwner_Should200WithTheCard()
+    {
+        var id = await ReadyAsync("dismiss-ok");
+
+        var response = await Client.PostAsync(Url(id, "/title-suggestion/dismiss"), content: null);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        ContractShape.AssertMatches(await BodyOf(response), "summaries/summary-card-ready.json");
+    }
+
+    [Test]
+    public async Task DismissTitleSuggestion_WhenNoSummaryYet_Should409()
+    {
+        var id = await CreateAsync(Client, "dismiss-none");
+
+        var response = await Client.PostAsync(Url(id, "/title-suggestion/dismiss"), content: null);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.Conflict);
+        (await BodyOf(response))["error"]!.GetValue<string>().ShouldBe("There is no summary yet.");
+    }
+
+    [Test]
+    public async Task DismissTitleSuggestion_WhenSuggestionShown_ShouldHideItAndKeepItHidden()
+    {
+        var id = await ReadyAsync("dismiss-hides", new SpecVersion(MARKDOWN, SuggestedTitle: "Ship on Monday"));
+        (await BodyOf(await Client.GetAsync(Url(id))))["suggestedTitle"]!.GetValue<string>().ShouldBe("Ship on Monday");
+
+        var response = await Client.PostAsync(Url(id, "/title-suggestion/dismiss"), content: null);
+
+        (await BodyOf(response))["suggestedTitle"].ShouldBeNull();
+        (await BodyOf(await Client.GetAsync(Url(id))))["suggestedTitle"].ShouldBeNull();
+    }
+
+    [Test]
+    public async Task Edit_WhenVersionHadASuggestion_ShouldCarryItForward()
+    {
+        var id = await ReadyAsync("edit-keeps-title", new SpecVersion(MARKDOWN, SuggestedTitle: "Ship on Monday"));
+
+        var card = await BodyOf(await Client.PutAsJsonAsync(Url(id), new { markdown = "## Overview\nEdited.\n" }));
+
+        card["suggestedTitle"]!.GetValue<string>().ShouldBe("Ship on Monday");
+        (await Probe.ReadAsync(id))!.Current!.SuggestedTitle.ShouldBe("Ship on Monday");
+    }
+
+    [Test]
+    public async Task Restore_WhenVersionHadASuggestion_ShouldCarryItForward()
+    {
+        var id = await ReadyAsync("restore-keeps-title", new SpecVersion(MARKDOWN, SuggestedTitle: "Ship on Monday"), new SpecVersion("## Overview\nSecond.\n", SummaryVersionKind.Edited));
+
+        await Client.PostAsync(Url(id, "/versions/1/restore"), content: null);
+
+        (await Probe.ReadAsync(id))!.Current!.SuggestedTitle.ShouldBe("Ship on Monday");
+    }
+
+    [Test]
+    public async Task DismissTitleSuggestion_WhenOtherPersonsRecording_Should404()
+    {
+        var id = await ReadyAsync("dismiss-others");
+        using var other = ClientFor(await TestUsers.ApprovedAsync("dismiss-other@example.test"));
+
+        var response = await other.PostAsync(Url(id, "/title-suggestion/dismiss"), content: null);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
+    }
 }

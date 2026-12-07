@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef } from 'react';
 import type { CleanupFix, CleanupSegment } from '../../../api/cleanupTypes';
 import type { Match } from '../findMatches';
+import { selectionIsCollapsed } from './useTextSelection';
 import { VocabFixMark } from './VocabFixMark';
 
 type Props = {
@@ -86,7 +87,10 @@ function Sentence({
   onSeek: (startMs: number) => void;
   refCallback: (el: HTMLSpanElement | null) => void;
 }) {
-  const seek = () => onSeek(segment.startMs);
+  // A drag that selects text ends in a click; only a plain click seeks.
+  const seek = () => {
+    if (selectionIsCollapsed()) onSeek(segment.startMs);
+  };
   const fixes: CleanupFix[] = segment.keptRaw
     ? []
     : [...segment.fixes].sort((a, b) => a.start - b.start);

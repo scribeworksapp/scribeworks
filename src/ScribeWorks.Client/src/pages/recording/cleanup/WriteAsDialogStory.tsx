@@ -22,6 +22,7 @@ export function WriteAsDialogStory({
           recordingId={STORY_RECORDING}
           isAdmin={isAdmin}
           heardAs="cube control"
+          anchor={{ top: 120, left: 40 }}
           onClose={() => setState('closed')}
           onSaved={(result) => setState(`saved: ${result.toastLabel}`)}
         />

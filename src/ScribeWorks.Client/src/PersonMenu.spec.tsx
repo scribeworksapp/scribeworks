@@ -114,3 +114,56 @@ test('google mode menu is unchanged', async ({ mount, page }) => {
   await expect(component.getByTestId('proxy-explanation')).toHaveCount(0);
   await expect(component.getByRole('menuitem', { name: 'Sign out' })).toBeVisible();
 });
+
+for (const [isAdmin, role] of [
+  [false, 'Member'],
+  [true, 'Admin'],
+] as const) {
+  test(`menu shows the ${role} role and a Your phones link`, async ({ mount, page }) => {
+    await page.route('**/api/me', (route) => route.fulfill({ json: { ...signedInMe, isAdmin } }));
+
+    const component = await mount(<PersonMenuStory />);
+    await component.getByRole('button', { name: 'Sam Rivera' }).click();
+
+    await expect(component.getByTestId('menu-identity')).toHaveText(`sam@example.com · ${role}`);
+    await expect(component.getByRole('menuitem', { name: 'Your phones' })).toHaveAttribute(
+      'href',
+      '/settings/phones',
+    );
+  });
+}
+
+test('menu closes on Escape and returns focus to the person button', async ({ mount, page }) => {
+  await page.route('**/api/me', (route) => route.fulfill({ json: signedInMe }));
+
+  const component = await mount(<PersonMenuStory />);
+  const button = component.getByRole('button', { name: 'Sam Rivera' });
+  await button.click();
+  await expect(component.getByRole('menu')).toBeVisible();
+  await page.keyboard.press('Escape');
+
+  await expect(component.getByRole('menu')).toHaveCount(0);
+  await expect(button).toBeFocused();
+});
+
+test('menu closes on an outside click', async ({ mount, page }) => {
+  await page.route('**/api/me', (route) => route.fulfill({ json: signedInMe }));
+
+  const component = await mount(<PersonMenuStory />);
+  await component.getByRole('button', { name: 'Sam Rivera' }).click();
+  await component.getByText('Page body').click();
+
+  await expect(component.getByRole('menu')).toHaveCount(0);
+});
+
+test('proxy label is a pill with a shield', async ({ mount, page }) => {
+  await page.route('**/api/me', (route) => route.fulfill({ json: signedInMe }));
+  await page.route('**/api/auth/options', (route) =>
+    route.fulfill({ json: proxyOptions('https://login.acme.example/logout') }),
+  );
+
+  const component = await mount(<PersonMenuStory />);
+  const label = component.getByTestId('proxy-label');
+  await expect(label.getByTestId('proxy-shield')).toBeVisible();
+  await expect(label).toHaveClass(/rounded-full/);
+});

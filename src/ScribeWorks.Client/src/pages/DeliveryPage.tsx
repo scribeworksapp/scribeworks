@@ -155,8 +155,11 @@ export function DeliveryPage() {
         aria-label="Breadcrumb"
         className="flex flex-wrap items-center gap-1 text-sm text-ink-muted"
       >
-        <Link to="/settings/webhooks" className="font-bold text-signal-text">
-          Webhooks
+        <Link
+          to={view.webhook.isServer ? '/settings/server-webhooks' : '/settings/webhooks'}
+          className="font-bold text-signal-text"
+        >
+          {view.webhook.isServer ? 'Server webhooks' : 'Webhooks'}
         </Link>
         <ChevronIcon size={14} />
         <Link

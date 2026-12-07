@@ -36,7 +36,8 @@ public sealed class PayloadBuilder(AppDbContext db, IFetchLinks links, IConfigur
             text,
             e.ActorId,
             actor,
-            IsTest: false);
+            IsTest: false,
+            e.Data);
         return PayloadParts.Write(PayloadBodies.Of(input), pretty: false);
     }
 

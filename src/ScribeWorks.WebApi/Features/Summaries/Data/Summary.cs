@@ -64,6 +64,9 @@ public class Summary
 
     public int PartsTotal { get; set; }
 
+    // True once the owner chose Not now: the title suggestion stays hidden for good, also after a regenerate (D19).
+    public bool TitleSuggestionDismissed { get; set; }
+
     // Plain words for a Failed summary; null otherwise.
     public string? Error { get; set; }
 }

@@ -183,6 +183,24 @@ public class WebhookContractTests
         }
     }
 
+    [TestCase("summary.ready", "summary", new[] { "template" })]
+    [TestCase("cleanup.ready", "cleanup", new[] { "mode", "state" })]
+    [TestCase("speakers.named", "speaker", new[] { "id", "number", "name" })]
+    public void LaterEventPayload_WhenParsed_ShouldHaveTheEnvelopeAndItsOwnBlock(string type, string block, string[] blockKeys)
+    {
+        var body = Golden.Load($"webhooks/events/{type}.json").AsObject();
+
+        body["type"]!.GetValue<string>().ShouldBe(type);
+        body["id"]!.GetValue<string>().ShouldStartWith("evt_");
+        body["occurred_at"]!.GetValue<string>().ShouldEndWith("Z");
+        KeysOf(body["webhook"]).ShouldBe(["id", "scope"], ignoreOrder: true);
+        KeysOf(body["recording"]).ShouldBe(RecordingKeys, ignoreOrder: true);
+        var expected = EnvelopeKeys.Append(block).Concat(type == "speakers.named" ? ["named_by"] : []);
+        KeysOf(body).ShouldBe(expected, ignoreOrder: true);
+        KeysOf(body[block]).ShouldBe(blockKeys, ignoreOrder: true);
+        body.ToJsonString().ShouldNotContain("fetch");
+    }
+
     [Test]
     public void FetchTranscript_WhenParsed_ShouldHaveItsKeysAndSegments()
     {
