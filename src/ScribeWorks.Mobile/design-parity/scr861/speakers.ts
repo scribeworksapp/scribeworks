@@ -33,7 +33,8 @@ async function seedPhoneSpeakers(synced: boolean): Promise<Partial<Services>> {
     mimeType: 'audio/mp4',
   });
   await repo.update(recording.id, {
-    stage: synced ? 'uploaded' : 'queued',
+    // P3 is a recording whose transcript is done and waits for Wi-Fi to upload.
+    stage: synced ? 'uploaded' : 'waiting_network',
     ...(synced ? { serverId: 'server-1', audioUploaded: false } : {}),
     speakers: {
       state: 'done',
