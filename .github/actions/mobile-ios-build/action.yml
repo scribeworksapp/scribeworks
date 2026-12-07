@@ -1,0 +1,136 @@
+name: Mobile iOS build
+description: >-
+  Generates the native iOS project with `expo prebuild`, installs the pods and compiles the app for the arm64
+  simulator, to prove the native side compiles and links. The C, C++ and Objective-C of the pods goes through ccache.
+  The ccache and pod download caches are always restored; they are saved only when `save-caches` is true (the
+  ci-caches workflow, on main).
+
+inputs:
+  save-caches:
+    description: Save the ccache and pod download caches after the build. Only the ci-caches workflow sets this.
+    required: false
+    default: 'false'
+
+runs:
+  using: composite
+  steps:
+    - uses: pnpm/action-setup@v4
+      with:
+        package_json_file: src/package.json
+    - uses: actions/setup-node@v4
+      with:
+        node-version: 22
+        cache: pnpm
+        cache-dependency-path: src/pnpm-lock.yaml
+    - name: Install dependencies
+      shell: bash
+      working-directory: src
+      run: pnpm install --frozen-lockfile --filter scribe-works-mobile...
+
+    - name: Install ccache
+      shell: bash
+      env:
+        HOMEBREW_NO_AUTO_UPDATE: '1'
+        HOMEBREW_NO_INSTALL_CLEANUP: '1'
+      run: brew install ccache
+
+    # ccache reaches clang through Xcode's /usr/bin/clang shim, which is the same file whichever Xcode is selected, so
+    # ccache cannot tell two Xcode versions apart by itself: the Xcode version is part of the ccache key.
+    - name: Xcode version
+      id: xcode
+      shell: bash
+      run: |
+        version=$(xcodebuild -version | awk 'NR==1 {print $2} NR==2 {print $3}' | paste -sd- -)
+        echo "Xcode: $version"
+        echo "version=$version" >> "$GITHUB_OUTPUT"
+
+    # Exact ccache keys never repeat (the run id is in them), so each save adds an entry; a restore takes the newest
+    # one that matches the prefix. The pod download caches change only with the dependencies, so their key is exact.
+    - id: ccache-cache
+      uses: actions/cache/restore@v4
+      with:
+        path: ~/.ccache
+        key: mobile-ios-ccache-xcode${{ steps.xcode.outputs.version }}-${{ hashFiles('src/pnpm-lock.yaml', 'src/ScribeWorks.Mobile/app.json') }}-${{ github.run_id }}
+        restore-keys: |
+          mobile-ios-ccache-xcode${{ steps.xcode.outputs.version }}-${{ hashFiles('src/pnpm-lock.yaml', 'src/ScribeWorks.Mobile/app.json') }}-
+          mobile-ios-ccache-xcode${{ steps.xcode.outputs.version }}-
+    # CocoaPods' download cache (remote pods) and React Native's (the prebuilt React Native core and its
+    # dependencies). ios/Pods itself is not cached: it is over a gigabyte, and the repository's cache space is shared.
+    - id: pods-cache
+      uses: actions/cache/restore@v4
+      with:
+        path: |
+          ~/Library/Caches/CocoaPods
+          ~/Library/Caches/ReactNative
+        key: mobile-ios-pod-downloads-${{ hashFiles('src/pnpm-lock.yaml', 'src/ScribeWorks.Mobile/app.json') }}
+        restore-keys: |
+          mobile-ios-pod-downloads-
+    - name: Cache restore result
+      shell: bash
+      env:
+        CCACHE_HIT: ${{ steps.ccache-cache.outputs.cache-matched-key }}
+        PODS_HIT: ${{ steps.pods-cache.outputs.cache-matched-key }}
+      run: |
+        echo "ccache restored from: ${CCACHE_HIT:-nothing (cold)}"
+        echo "Pod downloads restored from: ${PODS_HIT:-nothing (cold)}"
+        {
+          echo "### iOS build caches"
+          echo "- ccache: ${CCACHE_HIT:-miss}"
+          echo "- Pod downloads: ${PODS_HIT:-miss}"
+        } >> "$GITHUB_STEP_SUMMARY"
+
+    - name: Generate the iOS project
+      shell: bash
+      working-directory: src/ScribeWorks.Mobile
+      run: pnpm exec expo prebuild --platform ios --clean --no-install
+
+    - name: Install pods
+      shell: bash
+      working-directory: src/ScribeWorks.Mobile/ios
+      env:
+        # sherpa-onnx's podspec downloads its prebuilt frameworks from GitHub releases; unauthenticated calls hit the
+        # rate limit on shared runners.
+        GITHUB_TOKEN: ${{ github.token }}
+        # The generated Podfile turns on React Native's ccache wrappers for the pods. Set here rather than as
+        # ios.ccacheEnabled in app.json, so EAS and local builds are unchanged.
+        USE_CCACHE: '1'
+      run: pod install
+
+    # Only arm64 (the runners are Apple Silicon): "generic/platform=iOS Simulator" alone also builds x86_64, which
+    # compiles every native file twice.
+    - name: Build for the simulator
+      shell: bash
+      working-directory: src/ScribeWorks.Mobile/ios
+      env:
+        CCACHE_MAXSIZE: 1G
+        # Paths under the workspace root are made relative, so a different checkout location still hits.
+        CCACHE_BASEDIR: ${{ github.workspace }}
+      run: |
+        set -o pipefail
+        export CCACHE_DIR="$HOME/.ccache"
+        ccache --zero-stats
+        if ! xcodebuild -workspace ScribeWorks.xcworkspace -scheme ScribeWorks -destination "generic/platform=iOS Simulator" \
+          -configuration Debug -derivedDataPath build -showBuildTimingSummary \
+          ARCHS=arm64 ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO build > xcodebuild.log 2>&1; then
+          grep -E "error:|\*\* BUILD FAILED" xcodebuild.log | head -50 || true
+          echo "---- last 150 lines ----"
+          tail -150 xcodebuild.log
+          exit 1
+        fi
+        sed -n '/Build Timing Summary/,$p' xcodebuild.log | head -40
+        ccache --show-stats
+
+    - name: Save ccache
+      if: inputs.save-caches == 'true'
+      uses: actions/cache/save@v4
+      with:
+        path: ~/.ccache
+        key: ${{ steps.ccache-cache.outputs.cache-primary-key }}
+    - name: Save the pod download caches
+      if: inputs.save-caches == 'true' && steps.pods-cache.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v4
+      with:
+        path: |
+          ~/Library/Caches/CocoaPods
+          ~/Library/Caches/ReactNative
+        key: ${{ steps.pods-cache.outputs.cache-primary-key }}
