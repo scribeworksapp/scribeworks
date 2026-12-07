@@ -257,6 +257,7 @@ public sealed class TestPostgresConnectionPoolTests
     [PostgresOnly("In SQLite mode the test app uses its SQLite file, so there is no path-based Postgres database to see.")]
     public async Task TestAppFactory_WhenEnvironmentConnectionIsSet_ShouldStillUsePathBasedDatabaseInPostgresMode()
     {
+        using var postgresMode = new TestPostgresModeScope();
         var strayConnection = TestPostgresDatabases.CreateEmpty();
         var strayDatabaseName = new NpgsqlConnectionStringBuilder(strayConnection).Database!;
         var clock = new FakeTimeProvider(new DateTimeOffset(2026, 6, 17, 12, 0, 0, TimeSpan.Zero));
@@ -278,6 +279,72 @@ public sealed class TestPostgresConnectionPoolTests
         finally
         {
             Environment.SetEnvironmentVariable(DatabaseProviders.ConnectionSetting, previousConnection);
+        }
+    }
+
+    [Test]
+    public async Task TestAppFactory_WhenStartupFailsThenSucceedsOnSameFactory_ShouldCloseAllBackendsOnDispose()
+    {
+        var clock = new FakeTimeProvider(new DateTimeOffset(2026, 6, 19, 12, 0, 0, TimeSpan.Zero));
+        var connection = TestPostgresDatabases.CreateEmpty();
+        var databaseName = new NpgsqlConnectionStringBuilder(connection).Database!;
+        var dbPath = TestAppFactory.NewDatabasePath();
+        await using var factory = TestAppFactory.Create(
+            dbPath,
+            "admin@example.test",
+            clock,
+            extraConfig: new Dictionary<string, string?> { [DatabaseProviders.ConnectionSetting] = connection },
+            configureServices: PoolTestServices(),
+            failTrustedProxyMisconfigurationOnCreateHostAttempts: 1);
+        await Should.ThrowAsync<Exception>(async () =>
+        {
+            await Task.Run(() => _ = factory.CreateClient());
+        });
+
+        _ = factory.CreateClient();
+        var backendPids = TestPostgresConnectionMonitoring.ListBackendPidsForDatabase(databaseName);
+        backendPids.Count.ShouldBeGreaterThan(0);
+        await factory.DisposeAsync();
+        await AssertBackendsClosedAfterDisposeAsync(databaseName, backendPids);
+    }
+
+    [Test]
+    public async Task TestAppFactory_WhenFailedStartupPoolClearThrows_ShouldRetryClearOnDispose()
+    {
+        var clock = new FakeTimeProvider(new DateTimeOffset(2026, 6, 19, 12, 30, 0, TimeSpan.Zero));
+        var connection = TestPostgresDatabases.CreateEmpty();
+        var databaseName = new NpgsqlConnectionStringBuilder(connection).Database!;
+        var factory = TestAppFactory.Create(
+            TestAppFactory.NewDatabasePath(),
+            "admin@example.test",
+            clock,
+            extraConfig: new Dictionary<string, string?> { [DatabaseProviders.ConnectionSetting] = connection },
+            configureServices: RegisterStartupFailureAfterMigrationAndSeed);
+        TestPostgresConnectionMonitoring.InjectClearPoolFailure = new InvalidOperationException("injected test clear-pool failure");
+        IReadOnlyList<int> backendPids;
+        try
+        {
+            var failure = await Should.ThrowAsync<AggregateException>(async () =>
+            {
+                await Task.Run(() => _ = factory.CreateClient());
+            });
+            failure.InnerExceptions.Count.ShouldBe(2);
+            failure.GetBaseException().Message.ShouldContain(StartupFailureAfterBootHostedService.FailureMessage);
+            backendPids = StartupFailureAfterBootHostedService.BackendPidsWhenStartupFailed;
+            backendPids.Count.ShouldBeGreaterThan(0);
+        }
+        finally
+        {
+            TestPostgresConnectionMonitoring.InjectClearPoolFailure = null;
+        }
+
+        try
+        {
+            await factory.DisposeAsync();
+        }
+        finally
+        {
+            await AssertBackendsClosedAfterDisposeAsync(databaseName, backendPids);
         }
     }
 
