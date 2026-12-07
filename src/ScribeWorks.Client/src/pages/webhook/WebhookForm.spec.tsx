@@ -166,3 +166,15 @@ test('form: an error that is about no field shows above the buttons', async ({ m
   await component.getByRole('button', { name: 'Save changes' }).click();
   await expect(component.getByRole('alert')).toHaveText('Something broke.');
 });
+
+test('form: the https hint shows for a personal webhook and not for a server one', async ({
+  mount,
+}) => {
+  const personal = await mount(<WebhookFormStory start="edit" />);
+  await expect(personal).toContainText('Must start with https.');
+  await personal.unmount();
+
+  const server = await mount(<WebhookFormStory start="edit" patch={{ scope: 'server' }} />);
+  await expect(server).toContainText('ScribeWorks sends a POST with a JSON body to this address.');
+  await expect(server).not.toContainText('Must start with https.');
+});

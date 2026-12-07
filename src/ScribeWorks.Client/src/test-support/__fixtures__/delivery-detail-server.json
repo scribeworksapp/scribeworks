@@ -1,0 +1,84 @@
+{
+  "id": "msg_2Q9xV7kRZ4mN8pT1",
+  "webhook": {
+    "id": "wh_7Hc2Lq",
+    "name": "Notion meeting notes",
+    "isServer": true,
+    "status": {
+      "kind": "active",
+      "label": "Active"
+    },
+    "deliveriesCount": 112
+  },
+  "event": "transcript.ready",
+  "recordingTitle": "Weekly team sync",
+  "recordingUrl": "https://scribe.example.com/recordings/0193c7a1-5d3e-7b21-9c44-6a1e0f2b8d10",
+  "ownerName": "Priya Raman",
+  "raisedLabel": "4 Dec 2026, 10:53:09 UTC",
+  "triesLabel": "2 of 4",
+  "status": {
+    "kind": "delivered",
+    "label": "Delivered"
+  },
+  "method": "POST",
+  "url": "https://hooks.zapier.com/hooks/catch/1840221/3kq9z/",
+  "requestHeaders": [
+    {
+      "name": "content-type",
+      "value": "application/json",
+      "highlight": false
+    },
+    {
+      "name": "user-agent",
+      "value": "ScribeWorks-Webhooks/1.0",
+      "highlight": false
+    },
+    {
+      "name": "webhook-id",
+      "value": "msg_2Q9xV7kRZ4mN8pT1",
+      "highlight": false
+    },
+    {
+      "name": "webhook-timestamp",
+      "value": "1796381650",
+      "highlight": false
+    },
+    {
+      "name": "webhook-signature",
+      "value": "v1,K5oZfzN95Z9UVu1EsfQmfVNQhnkZ2pj9o9NDN/H/pI4=",
+      "highlight": true
+    },
+    {
+      "name": "scribeworks-event",
+      "value": "transcript.ready",
+      "highlight": false
+    },
+    {
+      "name": "scribeworks-attempt",
+      "value": "2",
+      "highlight": false
+    }
+  ],
+  "body": "{\n  \"type\": \"transcript.ready\",\n  \"id\": \"evt_01JEXK4T9W8K3N2QF\",\n  \"occurred_at\": \"2026-12-04T10:53:09Z\",\n  \"webhook\": {\n    \"id\": \"wh_7Hc2Lq\",\n    \"scope\": \"user\"\n  },\n  \"recording\": {\n    \"id\": \"0193c7a1-5d3e-7b21-9c44-6a1e0f2b8d10\",\n    \"title\": \"Weekly team sync\",\n    \"recorded_at\": \"2026-12-04T10:00:00Z\",\n    \"duration_s\": 2832,\n    \"source\": \"Phone mic\",\n    \"owner\": {\n      \"id\": \"0193c79e-2a11-7c05-8f31-4b7d9e6a1c22\",\n      \"name\": \"Priya Raman\"\n    },\n    \"url\": \"https://scribe.example.com/recordings/0193c7a1-5d3e-7b21-9c44-6a1e0f2b8d10\"\n  },\n  \"transcript\": {\n    \"id\": \"0193c7a1-8e02-7a4f-b6d3-1f5c7e9a2b44\",\n    \"language\": \"en\",\n    \"words\": 6804,\n    \"fetch_url\": \"https://scribe.example.com/api/hooks/fetch/CfDJ8Nq3x0wQ7vTzK1mA9yR2pLd\",\n    \"fetch_expires_at\": \"2026-12-05T10:53:09Z\"\n  }\n}",
+  "tries": [
+    {
+      "number": 1,
+      "timeLabel": "4 Dec 2026, 10:53:10 UTC",
+      "httpLabel": "timeout",
+      "durationLabel": "10.0 s",
+      "note": "No answer within 10 seconds. Next try in 1 minute.",
+      "responseHeaders": null,
+      "responseBody": null
+    },
+    {
+      "number": 2,
+      "timeLabel": "4 Dec 2026, 10:54:10 UTC",
+      "httpLabel": "200",
+      "durationLabel": "312 ms",
+      "note": "OK. Done.",
+      "responseHeaders": "content-type: application/json; charset=utf-8\ndate: Thu, 04 Dec 2026 10:54:10 GMT\nx-request-id: 7f3c1e0a-52b8-4f1d-9a77-0c51d3e2b6aa",
+      "responseBody": "{ \"status\": \"success\", \"attempt\": \"a81c2e5d\", \"request_id\": \"01JEXK5W2\" }"
+    }
+  ],
+  "canRedeliver": true
+}

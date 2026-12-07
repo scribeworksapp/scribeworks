@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { webhooksApi } from '../../api/webhooks';
 import type { DeliveriesPage, DeliveryFilter, DeliveryRow } from '../../api/webhooksTypes';
 import { httpTone } from './httpTone';
 import { StatusPill } from './StatusPill';
 
-type Props = { webhookId: string; recordingId: string | null };
+type Props = { webhookId: string; recordingId: string | null; reloadKey?: number };
 
 const TABS: { filter: DeliveryFilter; label: string }[] = [
   { filter: 'all', label: 'All' },
@@ -17,7 +17,8 @@ const HEAD = 'px-3 py-2.5 text-left font-bold whitespace-nowrap';
 const CELL = 'px-3 py-2.5 whitespace-nowrap';
 
 // The Deliveries tab of a webhook (W10, S9, S14): banner, filters, the table, Redeliver, Retry now and Load more.
-export function DeliveryLog({ webhookId, recordingId }: Props) {
+export function DeliveryLog({ webhookId, recordingId, reloadKey = 0 }: Props) {
+  const navigate = useNavigate();
   const [filter, setFilter] = useState<DeliveryFilter>('all');
   const [event, setEvent] = useState('');
   const [recording, setRecording] = useState(recordingId);
@@ -60,7 +61,7 @@ export function DeliveryLog({ webhookId, recordingId }: Props) {
     return () => {
       mounted.current = false;
     };
-  }, [load]);
+  }, [load, reloadKey]);
 
   const redeliver = (id: string) => {
     if (sending.current.has(id)) return;
@@ -252,7 +253,16 @@ export function DeliveryLog({ webhookId, recordingId }: Props) {
             </thead>
             <tbody>
               {rows.map((row) => (
-                <tr key={row.id} data-testid="delivery" className="border-t border-edge">
+                <tr
+                  key={row.id}
+                  data-testid="delivery"
+                  className="cursor-pointer border-t border-edge hover:bg-ground"
+                  onClick={() =>
+                    navigate(
+                      `/settings/webhooks/${idPath}/deliveries/${encodeURIComponent(row.id)}`,
+                    )
+                  }
+                >
                   <td className={CELL}>
                     <Link
                       to={`/settings/webhooks/${idPath}/deliveries/${encodeURIComponent(row.id)}`}
@@ -285,7 +295,10 @@ export function DeliveryLog({ webhookId, recordingId }: Props) {
                             ? 'btn-ghost'
                             : 'font-bold text-ink underline underline-offset-2'
                         }
-                        onClick={() => redeliver(row.id)}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          redeliver(row.id);
+                        }}
                       >
                         Redeliver
                       </button>
