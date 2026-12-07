@@ -9,8 +9,8 @@ using ScribeWorks.WebApi.Infrastructure.Identity;
 
 namespace ScribeWorks.WebApi.Tests.Live.Access.Sessions;
 
-// Isolated long-polling session-end abort shape: the hub session recheck waits until the test client’s next transport poll is
-// held before authentication, then that poll is released after the server abort.
+// Isolated long-polling session-end abort shape: the first transport poll after the handshake is held before authentication
+// while the hub session recheck runs, then that poll is released after the server abort.
 public sealed class SessionEndLongPollingCleanAbortTests() : LiveSessionsFixture(HttpTransportType.LongPolling)
 {
     private static readonly TimeSpan HubWait = TimeSpan.FromSeconds(10);
@@ -48,34 +48,40 @@ public sealed class SessionEndLongPollingCleanAbortTests() : LiveSessionsFixture
         _harness.Sync.Disarm();
         _endsBeforeCheck.Arm(sessionId);
         _harness.Sync.ArmHoldPollsAfterClientStarted();
+        _harness.Sync.RequirePassthroughHubLongPollGetsBeforeHold(2);
         _harness.Sync.EnableHoldingAfterStart();
-        _harness.Sync.BeginAwaitingFlushPollComplete();
-        _harness.Sync.MarkFlushMessageSent();
         await using var phone = UnprobedConnection.Create(Factory, SecretOf(exchange), Transport, _harness.Sync);
 
-        var startTask = phone.StartAsync();
+        await AssertClientConnectedAsync(phone);
 
         var connectionId = await _harness.Hub.WaitForConnectionIdAsync(HubWait);
-        await _harness.Sync.WaitForPollHeldAsync(HubWait);
+        await _harness.Sync.WaitForPollHeldAsync(
+            HubWait,
+            "the post-handshake transport poll was not held before the hub session recheck");
         await _harness.Hub.WaitForOnConnectedReturnedAsync(connectionId, HubWait);
         _endsBeforeCheck.Ended.ShouldBeTrue();
 
         await _harness.Hub.WaitForServerAbortAsync(connectionId, HubWait);
         _harness.Sync.ReleaseHeldPoll();
 
-        Exception? closeError = null;
-        try
-        {
-            await startTask;
-        }
-        catch (Exception ex)
-        {
-            closeError = ex;
-        }
-
-        closeError ??= await phone.ClosedAsync();
+        var closeError = await phone.ClosedAsync();
         AssertAcceptedClose(closeError);
         await AssertServerAbortedWithoutThrowAsync(connectionId);
+    }
+
+    private static async Task AssertClientConnectedAsync(UnprobedConnection phone)
+    {
+        try
+        {
+            await TaskTimeout.AwaitAsync(
+                phone.StartAsync(),
+                HubWait,
+                "the client never connected: StartAsync did not complete within 10 s");
+        }
+        catch (Exception ex) when (ex is not TimeoutException)
+        {
+            throw new AssertionException($"the client never connected: StartAsync failed with {ex.Message}", ex);
+        }
     }
 
     private void AssertAcceptedClose(Exception? closeError)

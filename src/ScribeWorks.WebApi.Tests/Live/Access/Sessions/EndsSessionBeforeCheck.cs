@@ -42,10 +42,13 @@ public sealed class EndsSessionBeforeCheck
     {
         public async Task<bool> AllowsAsync(ClaimsPrincipal caller)
         {
-            if (host._pollHoldSync is { } sync && sync.ShouldGateSessionRecheck())
+            if (host._pollHoldSync is { } sync
+                && sync.ShouldGateSessionRecheck()
+                && sync.IsHoldTakingActive())
             {
-                sync.ActivateHoldTakingIfNeeded();
-                await sync.WaitForPollHeldAsync(HoldWait);
+                await sync.WaitForPollHeldAsync(
+                    HoldWait,
+                    "the post-handshake transport poll was not held before the hub session recheck");
             }
             if (host._armed is { } sessionId && DeviceSessionClaim.Of(caller) == sessionId)
             {

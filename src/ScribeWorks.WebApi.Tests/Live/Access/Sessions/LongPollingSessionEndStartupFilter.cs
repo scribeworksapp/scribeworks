@@ -18,9 +18,11 @@ public sealed class LongPollingSessionEndStartupFilter(LongPollingSessionEndSync
                     await nextMiddleware(context);
                     return;
                 }
+                sync.EnsureHoldTakingActiveForZeroPassthroughRequirement();
                 if (!sync.TryTakeHoldSlot())
                 {
                     await nextMiddleware(context);
+                    sync.MaybeCompletePassthroughHubLongPollGet();
                     sync.MaybeCompleteFlushAfterPassthroughPoll();
                     return;
                 }

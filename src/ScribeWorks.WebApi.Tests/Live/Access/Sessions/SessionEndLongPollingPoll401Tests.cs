@@ -9,7 +9,6 @@ using ScribeWorks.WebApi.Infrastructure.Identity;
 namespace ScribeWorks.WebApi.Tests.Live.Access.Sessions;
 
 // Isolated app instance for the long-polling 401-forced session-end shape (separate from clean-abort tests in SessionEndTests).
-[NonParallelizable]
 public sealed class SessionEndLongPollingPoll401Tests() : LiveSessionsFixture(HttpTransportType.LongPolling)
 {
     private static readonly TimeSpan HubWait = TimeSpan.FromSeconds(10);

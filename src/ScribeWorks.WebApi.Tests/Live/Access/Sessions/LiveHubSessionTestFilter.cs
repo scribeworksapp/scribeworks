@@ -19,17 +19,29 @@ public sealed class LiveHubSessionTestFilter(LongPollingSessionEndSynchronizer? 
         _firstConnectionId = new(TaskCreationOptions.RunContinuationsAsynchronously);
     }
 
-    public Task<string> WaitForConnectionIdAsync(TimeSpan? timeout = null)
-        => TaskTimeout.AwaitAsync(_firstConnectionId.Task, timeout ?? DefaultWait);
+    public Task<string> WaitForConnectionIdAsync(TimeSpan? timeout = null, string? timeoutMessage = null)
+        => TaskTimeout.AwaitAsync(
+            _firstConnectionId.Task,
+            timeout ?? DefaultWait,
+            timeoutMessage ?? "LiveHub.OnConnectedAsync never started for the test connection");
 
-    public Task<ConnectionObservationResult> WaitForObservationAsync(string connectionId, TimeSpan? timeout = null)
-        => TaskTimeout.AwaitAsync(Observation(connectionId).WhenCompleted(), timeout ?? DefaultWait);
+    public Task<ConnectionObservationResult> WaitForObservationAsync(string connectionId, TimeSpan? timeout = null, string? timeoutMessage = null)
+        => TaskTimeout.AwaitAsync(
+            Observation(connectionId).WhenCompleted(),
+            timeout ?? DefaultWait,
+            timeoutMessage ?? "the server never finished aborting or disconnecting the test connection");
 
-    public Task WaitForServerAbortAsync(string connectionId, TimeSpan? timeout = null)
-        => TaskTimeout.AwaitAsync(Observation(connectionId).WhenServerAbortFinished(), timeout ?? DefaultWait);
+    public Task WaitForServerAbortAsync(string connectionId, TimeSpan? timeout = null, string? timeoutMessage = null)
+        => TaskTimeout.AwaitAsync(
+            Observation(connectionId).WhenServerAbortFinished(),
+            timeout ?? DefaultWait,
+            timeoutMessage ?? "the server never aborted the connection after session end");
 
-    public Task WaitForOnConnectedReturnedAsync(string connectionId, TimeSpan? timeout = null)
-        => TaskTimeout.AwaitAsync(Observation(connectionId).WhenOnConnectedReturned(), timeout ?? DefaultWait);
+    public Task WaitForOnConnectedReturnedAsync(string connectionId, TimeSpan? timeout = null, string? timeoutMessage = null)
+        => TaskTimeout.AwaitAsync(
+            Observation(connectionId).WhenOnConnectedReturned(),
+            timeout ?? DefaultWait,
+            timeoutMessage ?? "LiveHub.OnConnectedAsync never returned for the test connection");
 
     private ConnectionObservation Observation(string connectionId)
         => _observations.GetOrAdd(connectionId, static _ => new ConnectionObservation());
@@ -41,9 +53,20 @@ public sealed class LiveHubSessionTestFilter(LongPollingSessionEndSynchronizer? 
             await next(context);
             return;
         }
-        if (sessionEndSync is { } sync && sync.IsAwaitingFlushPollComplete())
+        if (sessionEndSync is { } sync)
         {
-            await sync.WaitForFlushPollCompleteAsync(DefaultWait);
+            if (sync.IsAwaitingFlushPollComplete())
+            {
+                await sync.WaitForFlushPollCompleteAsync(
+                    DefaultWait,
+                    "the in-flight long-polling poll required before session recheck never completed");
+            }
+            else if (sync.RequiresPassthroughHubLongPollGetsBeforeHold())
+            {
+                await sync.WaitForHoldTakingActivatedAsync(
+                    DefaultWait,
+                    "the first post-handshake transport poll was never armed for hold before session recheck");
+            }
         }
         var connectionId = context.Context.ConnectionId;
         _firstConnectionId.TrySetResult(connectionId);

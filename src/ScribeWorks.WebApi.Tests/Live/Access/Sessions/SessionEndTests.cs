@@ -9,7 +9,6 @@ namespace ScribeWorks.WebApi.Tests.Live.Access.Sessions;
 
 // Contract L3, device session end: ending a phone's session aborts hub connections it opened at once, and connections whose
 // session ended as they opened are aborted too. Long-polling session-end shapes live in dedicated fixtures (401 and clean abort).
-[NonParallelizable]
 [TestFixture(HttpTransportType.WebSockets)]
 [TestFixture(HttpTransportType.LongPolling)]
 public sealed class SessionEndTests(HttpTransportType transport) : LiveSessionsFixture(transport)
