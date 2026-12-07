@@ -118,7 +118,7 @@ test.describe('design parity: W2 with an active transcript row', () => {
       await serve(page, 'me', { [`/api/recordings/${recordingId}`]: 'recording-page' });
       await mount(<DesignParityStory />, { hooksConfig: { route: `/recordings/${recordingId}` } });
 
-      const row = page.getByRole('button', { name: /Assume shared, three instances/ });
+      const row = page.getByText('Assume shared, three instances behind a load balancer.');
       await row.click();
       await expect(row.locator('xpath=ancestor::li')).toHaveAttribute('aria-current', 'true');
       // The click centres the row (TranscriptView scrollIntoView), and where the window ends up depends on layout at that
