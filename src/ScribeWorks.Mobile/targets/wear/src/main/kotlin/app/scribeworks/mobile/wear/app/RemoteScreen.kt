@@ -47,6 +47,9 @@ fun RemoteScreen(
   val nowMs = tick.let { now() }
 
   val state = (linkState as? LinkState.Connected)?.state
+  // One reading of the clock for each state that arrives: the timer starts from it (C1), and a Stop prompt left open for
+  // an ended recording closes.
+  LaunchedEffect(state) { state?.let { controller.onPhoneState(it, now()) } }
   fun withHaptic(action: () -> Unit) = {
     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
     action()
@@ -56,12 +59,13 @@ fun RemoteScreen(
     link = linkState,
     nowMs = nowMs,
     notice = controller.notice,
-    confirming = controller.confirming,
+    confirming = controller.isConfirming(state),
     timeSource = timeSource,
     onPauseResume = withHaptic { state?.let(controller::pauseOrResume) },
     onBookmark = withHaptic { state?.let(controller::bookmark) },
-    onStop = { controller.requestStop() },
+    onStop = { state?.let(controller::requestStop) },
     onCancelStop = { controller.cancelStop() },
     onConfirmStop = withHaptic { state?.let(controller::confirmStop) },
+    timerStartMs = controller.timerStartMs,
   )
 }
