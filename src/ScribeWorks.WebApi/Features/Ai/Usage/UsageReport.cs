@@ -27,7 +27,7 @@ public class UsageReport(AppDbContext db, ICurrentUser currentUser, IAiCaller ca
     {
         var selected = SelectedMonth(month);
         var window = Window(selected);
-        var scope = await ScopeAsync(window[0], selected.AddMonths(1));
+        var scope = await ScopeAsync(window[0], window[^1].AddMonths(1));
         var inMonth = scope.Calls.Where(c => MonthOf(c.At) == selected).ToList();
         var isAdmin = caller.IsAdmin;
 
@@ -62,20 +62,27 @@ public class UsageReport(AppDbContext db, ICurrentUser currentUser, IAiCaller ca
             : throw new BadRequestException("invalid_month", "month");
     }
 
-    // The last twelve months, ending at the current month (or the chosen one when it is later), oldest first.
+    // The last twelve months, ending at the current month (or the chosen one when it is later), oldest first. A month more than eleven
+    // back starts the strip instead, so the chosen month is always in it.
     private List<DateTime> Window(DateTime selected)
     {
         var now = clock.GetUtcNow();
         var current = new DateTime(now.Year, now.Month, 1, 0, 0, 0, DateTimeKind.Utc);
         var last = selected > current ? selected : current;
-        return Enumerable.Range(0, MONTHS_SHOWN).Select(i => last.AddMonths(i - (MONTHS_SHOWN - 1))).ToList();
+        var first = last.AddMonths(-(MONTHS_SHOWN - 1));
+        if (selected < first)
+        {
+            first = selected;
+        }
+
+        return Enumerable.Range(0, MONTHS_SHOWN).Select(i => first.AddMonths(i)).ToList();
     }
 
     private async Task<(List<UsageCall> Calls, Dictionary<Guid, string> People)> ScopeAsync(DateTime from, DateTime to)
     {
         var start = new DateTimeOffset(from, TimeSpan.Zero);
         var end = new DateTimeOffset(to, TimeSpan.Zero);
-        var rows = (await db.LlmCalls.AsNoTracking().ToListAsync()).Where(c => c.At >= start && c.At < end).ToList();
+        var rows = await db.LlmCalls.AsNoTracking().Where(c => c.At >= start && c.At < end).ToListAsync();
 
         var recordingIds = rows.Where(c => c.RecordingId != null).Select(c => c.RecordingId!.Value).Distinct().ToList();
         var owners = await db.Recordings.AsNoTracking().Where(r => recordingIds.Contains(r.Id)).ToDictionaryAsync(r => r.Id, r => r.UserId);
@@ -95,7 +102,8 @@ public class UsageReport(AppDbContext db, ICurrentUser currentUser, IAiCaller ca
 
     private static UsageCall ToCall(LlmCall c, Dictionary<Guid, Guid> owners)
     {
-        var person = c.RecordingId is { } recording && owners.TryGetValue(recording, out var owner) ? owner : c.UserId;
+        // A test is whoever ran it, even on someone else's recording.
+        var person = c.Kind != LlmCallKind.Test && c.RecordingId is { } recording && owners.TryGetValue(recording, out var owner) ? owner : c.UserId;
         return new UsageCall(c.At, c.RecordingId, person, c.Task, c.Kind, c.ProviderId, c.ProviderName, c.ModelId, c.ModelLabel, c.Where,
             c.InputTokens, c.OutputTokens, c.CostUsd, c.CostSource, c.ByFallback);
     }
@@ -123,7 +131,7 @@ public class UsageReport(AppDbContext db, ICurrentUser currentUser, IAiCaller ca
         var tokens = calls.Sum(c => c.Tokens);
         var local = calls.Where(c => c.Where == ModelWhere.Local).Sum(c => c.Tokens);
         var cloud = calls.Where(c => c.Where == ModelWhere.Cloud).ToList();
-        var recordings = calls.Where(c => c.RecordingId != null).Select(c => c.RecordingId).Distinct().Count();
+        var recordings = calls.Where(c => c.RecordingId != null && c.Kind != LlmCallKind.Test).Select(c => c.RecordingId).Distinct().Count();
         var byFallback = calls.Where(c => c.RecordingId != null && c.ByFallback).Select(c => c.RecordingId).Distinct().Count();
         return
         [
@@ -212,7 +220,7 @@ public class UsageReport(AppDbContext db, ICurrentUser currentUser, IAiCaller ca
             .ThenBy(p => p.Name, StringComparer.OrdinalIgnoreCase)
             .Select(p => new UsagePersonRowView(
                 p.Name,
-                p.Calls.Where(c => c.RecordingId != null).Select(c => c.RecordingId).Distinct().Count(),
+                p.Calls.Where(c => c.RecordingId != null && c.Kind != LlmCallKind.Test).Select(c => c.RecordingId).Distinct().Count(),
                 TokenLabels.Count(p.Calls.Sum(c => c.Tokens)),
                 CostLabel(p.Calls)))
             .ToList();

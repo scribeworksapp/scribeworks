@@ -19,10 +19,12 @@ public static class UsageTestData
         decimal? cost = 0.5m,
         ModelWhere where = ModelWhere.Cloud,
         bool byFallback = false,
-        string providerName = "Test provider")
+        string providerName = "Test provider",
+        Guid? userId = null)
         => ai.CallAsync(providerId, c =>
         {
             c.RecordingId = recordingId;
+            c.UserId = userId;
             c.At = at;
             c.Task = task;
             c.Kind = kind;

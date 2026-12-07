@@ -1,5 +1,8 @@
 using System.Net;
 using System.Text.Json.Nodes;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using ScribeWorks.WebApi.Data;
 using ScribeWorks.WebApi.Features.Ai.Routing;
 using ScribeWorks.WebApi.Tests.Ai.Api;
 using ScribeWorks.WebApi.Tests.Ai.Kit;
@@ -135,6 +138,54 @@ public class ReportTests : AiApiFixture
         view["byTask"]!.AsArray().ShouldAllBe(row => row!["tokensLabel"]!.GetValue<string>() == "0" && row["costLabel"]!.GetValue<string>() == "$0.00");
         view["byPerson"]!.AsArray().ShouldBeEmpty();
         view["months"]!.AsArray().ShouldAllBe(m => m!["barPct"]!.GetValue<int>() >= 0);
+    }
+
+    [Test]
+    public async Task Get_WhenPastMonthSelected_ShouldShowLaterMonthsTotals()
+    {
+        var recording = await RecordingAsync(Client);
+        await UsageTestData.CallAsync(Ai, _provider, recording, UsageTestData.On(2024, 10, 3), cost: 5000m);
+        await UsageTestData.CallAsync(Ai, _provider, recording, UsageTestData.On(2024, 12, 3), cost: 10_000m);
+
+        var view = await GetAsync(Client, "2024-10");
+
+        var months = view["months"]!.AsArray();
+        Month(months, "2024-12")["costLabel"]!.GetValue<string>().ShouldBe("$10000.00");
+        Month(months, "2024-12")["barPct"]!.GetValue<int>().ShouldBe(100);
+        Month(months, "2024-10")["barPct"]!.GetValue<int>().ShouldBe(50);
+    }
+
+    [Test]
+    public async Task Get_WhenSelectedOverAYearAgo_ShouldIncludeIt()
+    {
+        var recording = await RecordingAsync(Client);
+        await UsageTestData.CallAsync(Ai, _provider, recording, UsageTestData.On(2022, 6, 10), input: 1000, output: 0, cost: 2m);
+
+        var view = await GetAsync(Client, "2022-06");
+
+        view["months"]!.AsArray().Count.ShouldBe(12);
+        Selected(view)["month"]!.GetValue<string>().ShouldBe("2022-06");
+        Selected(view)["costLabel"]!.GetValue<string>().ShouldBe("$2.00");
+        Card(view, "Tokens")["value"]!.GetValue<string>().ShouldBe("1,000");
+    }
+
+    [Test]
+    public async Task Admin_WhenOnlyATestCallOnAMembersRecording_ShouldCountItForTheAdminNotTheRecording()
+    {
+        var theirs = await RecordingAsync(_member);
+        var mine = await RecordingAsync(Client);
+        using var scope = Factory.Services.CreateScope();
+        var admin = (await scope.ServiceProvider.GetRequiredService<AppDbContext>().Recordings.AsNoTracking().SingleAsync(r => r.Id == mine)).UserId;
+        await UsageTestData.CallAsync(Ai, _provider, theirs, UsageTestData.On(2024, 9, 10), kind: LlmCallKind.Test, input: 500, output: 0, cost: 1m, userId: admin);
+
+        var view = await GetAsync(Client, "2024-09");
+
+        Card(view, "Recordings processed")["value"]!.GetValue<string>().ShouldBe("0");
+        var people = view["byPerson"]!.AsArray();
+        people.Count.ShouldBe(1);
+        people[0]!["name"]!.GetValue<string>().ShouldBe(ADMIN_NAME);
+        people[0]!["recordings"]!.GetValue<int>().ShouldBe(0);
+        people[0]!["costLabel"]!.GetValue<string>().ShouldBe("$1.00");
     }
 
     [Test]
