@@ -60,7 +60,7 @@ RUN ./configure --prefix=/out --disable-everything --disable-autodetect --disabl
         --enable-demuxer=mov,ogg,mp3,wav,flac,aac,matroska \
         --enable-parser=aac,mpegaudio,vorbis,opus,flac \
         --enable-decoder=aac,mp3float,mp3,vorbis,opus,flac,alac,pcm_s16le,pcm_s16be,pcm_s24le,pcm_s32le,pcm_f32le,pcm_u8 \
-        --enable-encoder=pcm_s16le --enable-muxer=pcm_s16le \
+        --enable-encoder=pcm_s16le --enable-muxer=pcm_s16le,wav \
         --enable-filter=abuffer,abuffersink,aresample,aformat,anull \
     && make -j"$(nproc)" \
     && install -D ffmpeg /out/bin/ffmpeg \

@@ -299,6 +299,10 @@ jobs:
             runner: ubuntu-24.04-arm
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
+    # bash -e -o pipefail, so a failing step in front of `| tee` fails the job.
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@v4
       - run: docker build -t scribe-works src
