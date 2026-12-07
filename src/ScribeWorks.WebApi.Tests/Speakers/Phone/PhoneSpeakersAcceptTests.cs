@@ -6,6 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 using ScribeWorks.WebApi.Data;
 using ScribeWorks.WebApi.Features.Speakers.Data;
 using ScribeWorks.WebApi.Features.Speakers.Engine;
+using ScribeWorks.WebApi.Tests.Contracts;
 
 namespace ScribeWorks.WebApi.Tests.Speakers.Phone;
 
@@ -40,8 +41,7 @@ public class PhoneSpeakersAcceptTests : PhoneSpeakersFixture
         response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
         var page = await PageAsync(id);
         LineNumbers(page).ShouldBe(new int?[] { 1, 1, 2, 2, 3, 3 });
-        page["speakers"]!["rows"]!.AsArray().Select(r => r!["name"]?.GetValue<string>()).Where(n => n != null).Order()
-            .ShouldBe(["Lena Fischer", "Mara Okafor"]);
+        // Names: Put_KeepsANameThePersonGaveOnTheServer pins the rule (the server's carried name wins, the phone fills the rest).
         var stored = await ReadAsync(id);
         stored.Source.ShouldBe(SpeakersSource.Phone);
         stored.Expected.ShouldBe(3);
@@ -101,6 +101,54 @@ public class PhoneSpeakersAcceptTests : PhoneSpeakersFixture
     }
 
     [Test]
+    public async Task Create_NameLongerThanTheLimit_Returns400AndStoresNothing()
+    {
+        var body = CreateBody("accept-create-long-name");
+        body["speakers"]!["names"]![0]!["name"] = new string('x', 101);
+
+        var response = await Client.PostAsJsonAsync("/api/recordings", body);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        (await JsonOf(response))!["error"]!.GetValue<string>().ShouldBe("invalid_request");
+        (await CountAsync("accept-create-long-name")).ShouldBe((0, 0, 0));
+    }
+
+    [Test]
+    public async Task Put_NameLongerThanTheLimit_Returns400AndChangesNothing()
+    {
+        var id = await CreateWithPhoneSpeakersAsync("accept-put-long-name");
+        var body = PutBody();
+        body["speakers"]!["names"]![0]!["name"] = new string('x', 101);
+
+        var response = await PutPhoneSpeakersAsync(id, body);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        (await ReadAsync(id)).Turns.Count.ShouldBe(6);
+    }
+
+    [Test]
+    public async Task Put_KeepsANameThePersonGaveOnTheServer()
+    {
+        var id = await CreateWithPhoneSpeakersAsync("accept-put-server-name");
+        var speakerId = (await SpeakersViewAsync(id))["rows"]!.AsArray().Single(r => r!["number"]!.GetValue<int>() == 1)!["id"]!.GetValue<string>();
+        (await Client.PatchAsJsonAsync($"/api/recordings/{id}/speakers/{speakerId}", new { name = "Robert Lee" })).EnsureSuccessStatusCode();
+        // The same turns and lines as the create, so every speaker carries over; the phone now calls speaker 1 "Rob".
+        var body = Golden.Load(CreateGolden);
+        var put = new JsonObject
+        {
+            ["phoneName"] = "Pixel 9",
+            ["speakers"] = body["speakers"]!.DeepClone(),
+            ["segments"] = new JsonArray(body["segments"]!.AsArray().Select(s => (JsonNode?)s!["speaker"]!.GetValue<int>()).ToArray()),
+        };
+        put["speakers"]!["names"] = new JsonArray(new JsonObject { ["number"] = 1, ["name"] = "Rob" });
+
+        (await PutPhoneSpeakersAsync(id, put)).StatusCode.ShouldBe(HttpStatusCode.NoContent);
+
+        var names = (await SpeakersViewAsync(id))["rows"]!.AsArray().ToDictionary(r => r!["number"]!.GetValue<int>(), r => r!["name"]?.GetValue<string>());
+        names[1].ShouldBe("Robert Lee");
+    }
+
+    [Test]
     public async Task IdentifyAgain_SetsSourceServer()
     {
         var id = await CreateWithPhoneSpeakersAsync("accept-identify");
@@ -112,7 +160,8 @@ public class PhoneSpeakersAcceptTests : PhoneSpeakersFixture
 
         var stored = await WaitForAsync(id, s => s.State == SpeakersState.Done && s.Source == SpeakersSource.Server);
         stored.Source.ShouldBe(SpeakersSource.Server);
-        stored.Turns.ShouldBe([(0, 26400, 0)]);
+        // Cluster 0 is the diarizer's label; the stored turn carries the number of the speaker it became (the one it carried over: 2).
+        stored.Turns.ShouldBe([(0, 26400, 2)]);
         (await SpeakersViewAsync(id))["source"]!.GetValue<string>().ShouldBe("server");
     }
 

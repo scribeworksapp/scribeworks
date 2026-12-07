@@ -187,22 +187,27 @@ public sealed partial class SpeakerJobRunner(
             await writer;
         }
 
-        await services.GetRequiredService<ISpeakerResults>().ApplyAsync(recording.Id, turns, recording.SpeakersKeepFixes);
-        await ReplaceStoredTurnsAsync(services.GetRequiredService<AppDbContext>(), recording.Id, turns, ct);
+        // One transaction: the speakers and the stored turns change together. Both use this scope's context.
+        var db = services.GetRequiredService<AppDbContext>();
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        var numbers = await services.GetRequiredService<ISpeakerResults>().ApplyAsync(recording.Id, turns, recording.SpeakersKeepFixes);
+        await ReplaceStoredTurnsAsync(db, recording.Id, turns, numbers, ct);
+        await transaction.CommitAsync(ct);
         recording.SpeakersEngine = diarizer.EngineLabel;
     }
 
     // The stored turns are the latest run's, whoever found them.
-    private static async Task ReplaceStoredTurnsAsync(AppDbContext db, Guid recordingId, IReadOnlyList<SpeakerTurn> turns, CancellationToken ct)
+    private static async Task ReplaceStoredTurnsAsync(AppDbContext db, Guid recordingId, IReadOnlyList<SpeakerTurn> turns, IReadOnlyDictionary<int, int> numbers, CancellationToken ct)
     {
         await db.RecordingSpeakerTurns.Where(t => t.RecordingId == recordingId).ExecuteDeleteAsync(ct);
-        db.RecordingSpeakerTurns.AddRange(turns.OrderBy(t => t.StartMs).Select((t, index) => new RecordingSpeakerTurn
+        // A turn whose cluster no line uses has no speaker, so it is not kept.
+        db.RecordingSpeakerTurns.AddRange(turns.Where(t => numbers.ContainsKey(t.Cluster)).OrderBy(t => t.StartMs).Select((t, index) => new RecordingSpeakerTurn
         {
             RecordingId = recordingId,
             Index = index,
             StartMs = t.StartMs,
             EndMs = t.EndMs,
-            Number = t.Cluster,
+            Number = numbers[t.Cluster],
         }));
         await db.SaveChangesAsync(ct);
     }

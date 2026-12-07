@@ -14,7 +14,7 @@ namespace ScribeWorks.WebApi.Features.Speakers;
 public interface IPhoneSpeakers
 {
     // 404 for someone else's recording, 409 speakers_busy while a run is queued or running, 400 invalid_request through
-    // PhoneSpeakersRules. The phone's lines, numbers and names are authoritative; names and hand fixes of the earlier speakers carry over (D14). Saves.
+    // PhoneSpeakersRules. The phone's lines and numbers are authoritative; names and hand fixes of the earlier speakers carry over (D14) and the phone's names fill speakers with none. Saves, in one transaction.
     Task ReplaceAsync(Guid recordingId, PhoneSpeakersRequest request);
 
     // Create path (C5), before the recording is added to the context: 400 invalid_request through PhoneSpeakersRules, or for a
@@ -35,6 +35,8 @@ public class PhoneSpeakers(ISpeakerGuard guard, ISpeakerResults results, AppDbCo
         PhoneSpeakersRules.Validate(request.Speakers, request.Segments, lines);
         var block = request.Speakers!;
 
+        // One transaction: ApplyAsync and the renumbering use this context, so a failure leaves the recording as it was.
+        await using var transaction = await db.Database.BeginTransactionAsync();
         Stamp(recording, block, request.PhoneName);
         db.RecordingSpeakerTurns.RemoveRange(await db.RecordingSpeakerTurns.Where(t => t.RecordingId == recordingId).ToListAsync());
         db.RecordingSpeakerTurns.AddRange(TurnRows(recordingId, block));
@@ -43,7 +45,8 @@ public class PhoneSpeakers(ISpeakerGuard guard, ISpeakerResults results, AppDbCo
         var turns = block.Turns.Select(t => new SpeakerTurn(t.StartMs, t.EndMs, t.Speaker)).ToList();
         await results.ApplyAsync(recordingId, turns, keepFixes: true, segmentClusters: request.Segments);
 
-        await NumberLikeThePhoneAsync(recordingId, request.Segments!, block.Names);
+        await NumberLikeThePhoneAsync(recordingId, request.Segments!, block);
+        await transaction.CommitAsync();
 
         await live.ToPersonAsync(recording.UserId, new RecordingChanged(recording.Id));
     }
@@ -82,27 +85,27 @@ public class PhoneSpeakers(ISpeakerGuard guard, ISpeakerResults results, AppDbCo
         return Task.CompletedTask;
     }
 
-    // ApplyAsync numbers new speakers after the old ones; the phone's number is the speaker's number in both places (D25). A row
-    // that is in the way (a removed or merged one, or a carried-over speaker that now sits at another number) moves out first, to
-    // numbers above every one in use, so Number stays unique and a removed speaker's number is still never given out again.
-    private async Task NumberLikeThePhoneAsync(Guid recordingId, IReadOnlyList<int?> lineClusters, IReadOnlyList<PhoneSpeakerName> names)
+    // ApplyAsync numbers new speakers after the old ones; the phone's number is the speaker's number in both places (D25). Every
+    // number 1..Count is cleared first: a row that holds one without being that voice (a removed or merged speaker, or a
+    // carried-over speaker that is now another number) moves to a number above every one in use, so Number stays unique. A
+    // removed or merged speaker's row can therefore end up with a new number, but it never shows and nothing points at it by
+    // number. The phone's names only fill a speaker who has none: a name the person gave on the server wins (D14, D41).
+    private async Task NumberLikeThePhoneAsync(Guid recordingId, IReadOnlyList<int?> lineClusters, PhoneSpeakersInput block)
     {
         var speakers = await db.Speakers.Where(s => s.RecordingId == recordingId).ToListAsync();
         var lines = await db.RecordingSegments.Where(s => s.RecordingId == recordingId).ToListAsync();
         var wanted = lines.Where(l => l.MachineSpeakerId != null && lineClusters[l.Index] != null)
             .GroupBy(l => l.MachineSpeakerId!.Value)
             .ToDictionary(g => g.Key, g => lineClusters[g.First().Index]!.Value);
-        var targets = wanted.Values.ToHashSet();
 
-        // The phone's names are its own record of who is who, so they win over a name carried across by overlap.
-        var nameOf = names.ToDictionary(n => n.Number, n => n.Name.Trim());
-        foreach (var speaker in speakers.Where(s => wanted.TryGetValue(s.Id, out var number) && nameOf.ContainsKey(number)))
+        var nameOf = block.Names.ToDictionary(n => n.Number, n => n.Name.Trim());
+        foreach (var speaker in speakers.Where(s => s.Name == null && wanted.TryGetValue(s.Id, out var number) && nameOf.ContainsKey(number)))
         {
             speaker.Name = nameOf[wanted[speaker.Id]];
         }
 
-        var inTheWay = speakers.Where(s => !wanted.ContainsKey(s.Id) && targets.Contains(s.Number)).ToList();
         var next = SpeakerNumbers.Next(speakers);
+        var inTheWay = speakers.Where(s => !wanted.ContainsKey(s.Id) && s.Number >= 1 && s.Number <= block.Count).ToList();
         foreach (var speaker in inTheWay)
         {
             speaker.Number = next++;
@@ -110,12 +113,6 @@ public class PhoneSpeakers(ISpeakerGuard guard, ISpeakerResults results, AppDbCo
 
         // Targets swap among themselves too (1 to 2 and 2 to 1), so those that move go through free numbers first.
         var moving = speakers.Where(s => wanted.TryGetValue(s.Id, out var number) && number != s.Number).ToList();
-        if (inTheWay.Count + moving.Count == 0)
-        {
-            await db.SaveChangesAsync();
-            return;
-        }
-
         foreach (var speaker in moving)
         {
             speaker.Number = next++;
