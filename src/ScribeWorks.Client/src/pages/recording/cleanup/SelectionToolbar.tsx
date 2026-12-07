@@ -19,7 +19,11 @@ export function SelectionToolbar({ recordingId, isAdmin, containerRef }: Selecti
   const { selection, clear } = useTextSelection(containerRef, [toolbar]);
   const toast = useToast();
   // The selection the dialog was opened for; the dialog outlives the on-page selection.
-  const [writeAs, setWriteAs] = useState<string | null>(null);
+  const [writeAs, setWriteAs] = useState<{
+    text: string;
+    anchor: { top: number; left: number };
+    from: HTMLElement | null;
+  } | null>(null);
 
   async function copy(text: string) {
     clear();
@@ -80,7 +84,15 @@ export function SelectionToolbar({ recordingId, isAdmin, containerRef }: Selecti
             type="button"
             className="btn-ghost gap-1.5 border-0"
             onClick={() => {
-              setWriteAs(selection.text);
+              const node = document.getSelection()?.anchorNode;
+              const from = (
+                node instanceof Element ? node : node?.parentElement
+              )?.closest<HTMLElement>('[tabindex]');
+              setWriteAs({
+                text: selection.text,
+                anchor: { top: selection.top, left: selection.left },
+                from: from ?? null,
+              });
               clear();
             }}
           >
@@ -92,7 +104,9 @@ export function SelectionToolbar({ recordingId, isAdmin, containerRef }: Selecti
         <WriteAsDialog
           recordingId={recordingId}
           isAdmin={isAdmin}
-          heardAs={writeAs}
+          heardAs={writeAs.text}
+          anchor={writeAs.anchor}
+          returnFocusTo={writeAs.from}
           onClose={() => setWriteAs(null)}
           onSaved={(result) => {
             setWriteAs(null);
