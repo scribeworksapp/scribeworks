@@ -32,9 +32,17 @@ let mockDetailsProps: RecordingDetailsSheetProps | null = null;
 jest.mock('./RecordingDetailsSheet', () => ({
   RecordingDetailsSheet: (props: RecordingDetailsSheetProps) => {
     mockDetailsProps = props;
-    return null;
+    const { Pressable: Press, View: Box } = jest.requireActual('react-native');
+    return (
+      <Box testID="recording-details">
+        <Press accessibilityLabel="Close details" onPress={props.onClose} />
+      </Box>
+    );
   },
 }));
+
+// A fixed clock, so the labels can't race midnight.
+const fixedNow = new Date(2026, 11, 5, 12, 0);
 
 const base: NewRecording = {
   sourceKind: 'plaud',
@@ -66,7 +74,7 @@ async function setup(over: Partial<NewRecording> = {}) {
         session: createFakeSessionStore(),
       }}
     >
-      <RecordingScreen />
+      <RecordingScreen now={() => fixedNow} />
     </ServicesProvider>,
   );
   await screen.findByText('Hello there');
@@ -252,8 +260,11 @@ describe('recording', () => {
     expect(mockDetailsProps?.transcribed).toEqual({
       deviceLabel: 'This phone',
       modelLabel: 'whisper-small',
-      whenLabel: whenLabel(uploadedAt, new Date()),
+      whenLabel: whenLabel(uploadedAt, fixedNow),
     });
+    expect(screen.getByTestId('recording-details')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByLabelText('Close details'));
+    expect(screen.queryByTestId('recording-details')).not.toBeOnTheScreen();
   });
 
   it('Details_WhenNotUploaded_ShouldPassNoServerId', async () => {
