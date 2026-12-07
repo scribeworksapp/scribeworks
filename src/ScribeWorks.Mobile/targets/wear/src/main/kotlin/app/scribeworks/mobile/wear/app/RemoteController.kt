@@ -73,7 +73,10 @@ class RemoteController(private val link: PhoneLink, private val scope: Coroutine
   }
 
   fun confirmStop(state: WatchState) {
+    val target = stopRecordingId
     cancelStop()
+    // The prompt was opened for another recording: it ended or was replaced, so there is nothing to confirm.
+    if (target != null && target != state.recordingId) return
     send("stop", state) { show(Notice.Saved, FEEDBACK_MS) }
   }
 

@@ -123,6 +123,8 @@ class RemoteControllerTest {
 
     controller.onPhoneState(WatchState("idle", "", 0, 2_000, 0), nowMs = 2_000)
     assertEquals(false, controller.confirming)
+    // The old target is gone: a later state of the same recording id must not reopen the prompt.
+    assertEquals(false, controller.isConfirming(recording))
 
     val next = WatchState("recording", "rec-10", 0, 3_000, 0)
     controller.onPhoneState(next, nowMs = 3_000)
@@ -172,12 +174,28 @@ class RemoteControllerTest {
   fun a_state_that_arrives_between_ticks_restarts_the_timer_from_its_own_elapsed_time() = runTest {
     val controller = RemoteController(FakePhoneLink(), backgroundScope)
     controller.onPhoneState(WatchState("recording", "rec-9", 10_000, 1_000, 0), nowMs = 1_000)
-    // The next tick would read 2 s; the new state arrives at 1.5 s with elapsed 20 s.
-    val fresh = WatchState("recording", "rec-9", 20_000, 1_500, 0)
+    // Arrives at 1.5 s on a watch clock that is behind the phone's 2 s: the old base would show 19.5 s here.
+    val fresh = WatchState("recording", "rec-9", 20_000, 2_000, 0)
     controller.onPhoneState(fresh, nowMs = 1_500)
 
     assertEquals(20_000L, RemoteController.shownMs(fresh, controller.timerStartMs, nowMs = 1_500))
     assertEquals(20_500L, RemoteController.shownMs(fresh, controller.timerStartMs, nowMs = 2_000))
+    // Not the first state's start (which would read 10.5 s at 1.5 s).
+    assertEquals(21_000L, RemoteController.shownMs(fresh, controller.timerStartMs, nowMs = 2_500))
+  }
+
+  // SCR-838: confirming never stops a recording other than the one the prompt was opened for.
+  @Test
+  fun confirming_a_prompt_opened_for_another_recording_sends_nothing() = runTest {
+    val link = FakePhoneLink()
+    val controller = RemoteController(link, backgroundScope)
+    controller.requestStop(recording)
+
+    controller.confirmStop(recording.copy(recordingId = "rec-10"))
+    runCurrent()
+
+    assertEquals(emptyList<Pair<String, String>>(), link.sent)
+    assertEquals(false, controller.confirming)
   }
 
   @Test
