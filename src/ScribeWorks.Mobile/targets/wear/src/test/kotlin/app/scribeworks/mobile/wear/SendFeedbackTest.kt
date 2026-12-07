@@ -98,9 +98,34 @@ class SendFeedbackTest {
   }
 
   @Test
-  fun the_displayed_time_is_never_less_than_elapsed() {
-    assertEquals(5_000L, SendFeedback.displayElapsedMs(5_000L, sentAtMs = 2_000L, nowMs = 1_000L))
-    assertEquals(8_000L, SendFeedback.displayElapsedMs(5_000L, sentAtMs = 2_000L, nowMs = 5_000L))
+  fun an_idle_state_closes_the_stop_dialog_and_nothing_stops_later() {
+    val state = run(started(), FeedbackEvent.StopConfirmOpened("r1"), FeedbackEvent.PhoneState(watch(phase = "idle", id = ""), nowMs = 1_001_000L))
+    assertNull(state.stopRecordingId)
+    assertNull(SendFeedback.reduce(state, FeedbackEvent.StopConfirmed).second)
+  }
+
+  @Test
+  fun a_state_of_another_recording_closes_the_stop_dialog() {
+    val state = run(started(), FeedbackEvent.StopConfirmOpened("r1"), FeedbackEvent.PhoneState(watch(id = "r2"), nowMs = 1_001_000L))
+    assertNull(state.stopRecordingId)
+    assertNull(SendFeedback.reduce(state, FeedbackEvent.StopConfirmed).second)
+  }
+
+  @Test
+  fun a_state_of_the_same_recording_keeps_the_stop_dialog_open() {
+    val state = run(started(), FeedbackEvent.StopConfirmOpened("r1"), FeedbackEvent.PhoneState(watch(bookmarks = 3), nowMs = 1_001_000L))
+    assertEquals("r1", state.stopRecordingId)
+  }
+
+  @Test
+  fun cancelling_closes_the_stop_dialog() {
+    val state = run(started(), FeedbackEvent.StopConfirmOpened("r1"), FeedbackEvent.StopCancelled)
+    assertNull(state.stopRecordingId)
+  }
+
+  @Test
+  fun the_timer_start_never_shows_less_than_elapsed() {
     assertEquals(-4_000L, SendFeedback.timerStartMs(5_000L, sentAtMs = 2_000L, nowMs = 1_000L))
+    assertEquals(-3_000L, SendFeedback.timerStartMs(5_000L, sentAtMs = 2_000L, nowMs = 5_000L))
   }
 }

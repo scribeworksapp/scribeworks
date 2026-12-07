@@ -42,6 +42,8 @@ sealed interface FeedbackEvent {
   data class StopConfirmOpened(val recordingId: String) : FeedbackEvent
 
   data object StopConfirmed : FeedbackEvent
+
+  data object StopCancelled : FeedbackEvent
 }
 
 sealed interface FeedbackEffect {
@@ -100,6 +102,8 @@ object SendFeedback {
 
       is FeedbackEvent.StopConfirmOpened -> state.copy(stopRecordingId = event.recordingId) to null
 
+      FeedbackEvent.StopCancelled -> state.copy(stopRecordingId = null) to null
+
       FeedbackEvent.StopConfirmed -> {
         val id = state.stopRecordingId
         if (id == null) state to null else state.copy(stopRecordingId = null) to FeedbackEffect.SendStop(id)
@@ -121,9 +125,13 @@ object SendFeedback {
         if (found != Notice.Saved) found = Notice.BookmarkAdded(watch.bookmarkCount)
       }
     }
+    // The Stop dialog was opened for a recording that has ended or been replaced: close it, so a later recording never
+    // opens into it and confirming can't stop a stale one.
+    val staleStop = watch.phase == "idle" || (state.stopRecordingId != null && state.stopRecordingId != watch.recordingId)
     val next =
       state.copy(
         pending = pending,
+        stopRecordingId = if (staleStop) null else state.stopRecordingId,
         currentRecordingId = watch.recordingId,
         timerStartMs = timerStartMs(watch.elapsedMs, watch.sentAtMs, nowMs),
       )
@@ -133,9 +141,6 @@ object SendFeedback {
   private fun show(state: FeedbackState, notice: Notice): FeedbackState =
     state.copy(notice = notice, noticeSeq = state.noticeSeq + 1)
 
-  /** C1: the displayed time is never less than `elapsedMs`. A watch clock behind `sentAtMs` adds nothing. */
-  fun displayElapsedMs(elapsedMs: Long, sentAtMs: Long, nowMs: Long): Long = elapsedMs + maxOf(0L, nowMs - sentAtMs)
-
-  /** The instant the timer started on the watch's clock: now minus the displayed time. */
+  /** C1: the instant the timer started on the watch's clock, so the displayed time is never less than `elapsedMs`. A watch clock behind `sentAtMs` adds nothing. */
   fun timerStartMs(elapsedMs: Long, sentAtMs: Long, nowMs: Long): Long = minOf(nowMs, sentAtMs) - elapsedMs
 }

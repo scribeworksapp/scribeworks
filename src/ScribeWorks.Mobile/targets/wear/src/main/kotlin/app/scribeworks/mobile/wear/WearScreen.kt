@@ -65,11 +65,12 @@ object WearScreenText {
 fun WearScreen(link: PhoneLink, now: () -> Long = System::currentTimeMillis) {
   val linkState by link.state.collectAsState()
   var feedback by remember { mutableStateOf(FeedbackState()) }
-  var confirmingStop by remember { mutableStateOf(false) }
   var nextId by remember { mutableLongStateOf(0L) }
   var tickMs by remember { mutableLongStateOf(now()) }
   val scope = rememberCoroutineScope()
   val view = LocalView.current
+  // The dialog is open exactly while the reducer holds the recording it was opened for.
+  val confirmingStop = feedback.stopRecordingId != null
 
   fun apply(event: FeedbackEvent): FeedbackEffect? {
     val (next, effect) = SendFeedback.reduce(feedback, event)
@@ -90,7 +91,14 @@ fun WearScreen(link: PhoneLink, now: () -> Long = System::currentTimeMillis) {
   }
 
   val watch = (linkState as? LinkState.Connected)?.state
-  LaunchedEffect(linkState) { if (watch != null) apply(FeedbackEvent.PhoneState(watch, now())) }
+  LaunchedEffect(linkState) {
+    if (watch != null) {
+      // One reading for both, so the shown time is never below the state's elapsedMs (C1).
+      val arrivedAt = now()
+      tickMs = arrivedAt
+      apply(FeedbackEvent.PhoneState(watch, arrivedAt))
+    }
+  }
   // The clock ticks only while recording; a paused time is fixed.
   LaunchedEffect(watch?.phase) {
     while (watch?.phase == "recording") {
@@ -117,9 +125,8 @@ fun WearScreen(link: PhoneLink, now: () -> Long = System::currentTimeMillis) {
       confirmingStop && watch != null && watch.phase != "idle" ->
         StopConfirm(
           summary = stopSummary(elapsedMs, watch.bookmarkCount),
-          onCancel = { confirmingStop = false },
+          onCancel = { apply(FeedbackEvent.StopCancelled) },
           onConfirm = {
-            confirmingStop = false
             val effect = apply(FeedbackEvent.StopConfirmed)
             if (effect is FeedbackEffect.SendStop) send("stop", effect.recordingId, watch.bookmarkCount)
           },
@@ -136,7 +143,6 @@ fun WearScreen(link: PhoneLink, now: () -> Long = System::currentTimeMillis) {
           onBookmark = { send("bookmark", watch.recordingId, watch.bookmarkCount) },
           onStop = {
             apply(FeedbackEvent.StopConfirmOpened(watch.recordingId))
-            confirmingStop = true
           },
         )
     }
@@ -199,7 +205,19 @@ private fun Controls(
       notice != null -> NoticeLine(notice)
       else -> {
         val bookmarks = WatchText.bookmarks(watch!!.bookmarkCount)
-        Text(bookmarks.ifEmpty { " " }, color = WearColors.InkMuted, style = MaterialTheme.typography.bodySmall)
+        if (bookmarks.isEmpty()) {
+          Text(" ", style = MaterialTheme.typography.bodySmall)
+        } else {
+          Row(verticalAlignment = Alignment.CenterVertically) {
+            Image(
+              painter = painterResource(R.drawable.tile_ic_bookmark),
+              contentDescription = null,
+              colorFilter = ColorFilter.tint(WearColors.InkMuted),
+              modifier = Modifier.size(12.dp),
+            )
+            Text(bookmarks, color = WearColors.InkMuted, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(start = 4.dp))
+          }
+        }
       }
     }
     Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
