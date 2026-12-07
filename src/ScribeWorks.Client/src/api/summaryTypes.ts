@@ -23,6 +23,8 @@ export type SummaryItem = {
   noOwnerSaid: boolean;
   atMs: number | null;
   atLabel: string | null;
+  // The recording's speaker this item's owner is, when the server matched one.
+  ownerSpeakerId: string | null;
 };
 
 export type SummarySection = { heading: string; items: SummaryItem[] };
@@ -60,6 +62,8 @@ export type SummaryCard = {
   markdown: string | null;
   copyText: string | null;
   details: SummaryDetails | null;
+  // The model's title for the recording, while the title is untouched and not dismissed.
+  suggestedTitle: string | null;
 };
 
 // POST /api/recordings/{id}/summary (202 + SummaryCard)

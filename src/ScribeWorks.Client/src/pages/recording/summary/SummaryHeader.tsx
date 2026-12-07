@@ -1,3 +1,4 @@
+import { LockIcon } from '../../../components/icons';
 import { CopyButton } from './CopyButton';
 import { EditButton } from './EditButton';
 import { HistoryButton } from './HistoryButton';
@@ -15,11 +16,13 @@ export function SummaryHeader({
   onMode,
   pickerOpen,
   onPickerOpen,
+  readOnly = false,
 }: CardProps & {
   recordingId: string;
   onMode: (mode: SummaryMode) => void;
   pickerOpen: boolean;
   onPickerOpen: (open: boolean) => void;
+  readOnly?: boolean;
 }) {
   const regenerate = useRegenerate(recordingId, { card, onCard });
   const stamp = card.editedLabel ?? card.madeLabel;
@@ -27,22 +30,36 @@ export function SummaryHeader({
     <div data-testid={summaryTestIds.header}>
       <div className="flex flex-wrap items-center gap-2">
         <h2 className="font-bold">Summary</h2>
-        <TemplatePicker
-          card={card}
-          open={pickerOpen}
-          onOpen={onPickerOpen}
-          onPick={(id, name) => regenerate.request(id, name)}
-        />
+        {readOnly ? (
+          card.template !== null && <span className="text-meta">{card.template.label}</span>
+        ) : (
+          <TemplatePicker
+            card={card}
+            open={pickerOpen}
+            onOpen={onPickerOpen}
+            onPick={(id, name) => regenerate.request(id, name)}
+          />
+        )}
         {stamp !== null && <span className="text-meta text-ink-muted">{stamp}</span>}
+        {readOnly && (
+          <span className="inline-flex items-center gap-1 text-meta text-ink-muted">
+            <LockIcon aria-hidden="true" size={14} />
+            Read only
+          </span>
+        )}
         <span className="ml-auto flex flex-wrap items-center gap-2">
           <CopyButton card={card} onCard={onCard} />
-          <EditButton card={card} onMode={onMode} />
-          <RegenerateButton
-            card={card}
-            busy={regenerate.busy}
-            onRegenerate={() => regenerate.request(null, null)}
-          />
-          <HistoryButton card={card} onMode={onMode} />
+          {!readOnly && (
+            <>
+              <EditButton card={card} onMode={onMode} />
+              <RegenerateButton
+                card={card}
+                busy={regenerate.busy}
+                onRegenerate={() => regenerate.request(null, null)}
+              />
+              <HistoryButton card={card} onMode={onMode} />
+            </>
+          )}
         </span>
       </div>
       {regenerate.pending !== null && (

@@ -32,6 +32,7 @@ export interface SummaryItem {
   noOwnerSaid: boolean;
   atMs: number | null;
   atLabel: string | null;
+  ownerSpeakerId?: string | null;
 }
 
 export interface SummarySection {
@@ -72,4 +73,5 @@ export interface SummaryCard {
   markdown: string | null;
   copyText: string | null;
   details: SummaryDetails | null;
+  suggestedTitle?: string | null;
 }

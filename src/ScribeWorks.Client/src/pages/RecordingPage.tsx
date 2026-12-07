@@ -28,7 +28,7 @@ import { linkedMoment } from './recording/linkedMoment';
 import { Player } from './recording/Player';
 import { LockScreenTag } from '../components/LockScreenTag';
 import { RecordingSourceIcon } from './recordings/RecordingSourceIcon';
-import { RenameTitle } from './recording/RenameTitle';
+import { RecordingTitle } from './recording/RecordingTitle';
 import { SummaryCard } from './recording/summary/SummaryCard';
 import { useSummaryPoll } from './recording/summary/useSummaryPoll';
 import { LineSelectionProvider } from './recording/speakers/LineSelectionProvider';
@@ -176,7 +176,8 @@ function RecordingBody({
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   // The live card: the card, the side panel and the download menu all read this one.
-  // Summaries are the owner's: a viewer sees no card and never polls the owner-only summary API.
+  // A viewer sees the summary read-only (only once it is ready or running) and never polls the owner-only summary API,
+  // so a running summary shows its progress as of the page load.
   const [summary, setSummary] = useState<SummaryCardView>(recording.summary);
   useSummaryPoll(
     recording.id,
@@ -193,6 +194,13 @@ function RecordingBody({
 
   const viewer = recording.access === 'viewer';
   const ownSummary = viewer ? null : summary;
+  // A viewer's card: only a ready summary or one in progress (never none, failed, notSetUp or tooShort).
+  const viewerCardStates: string[] = ['ready', 'queued', 'detecting', 'summarising', 'combining'];
+  const shownSummary = viewer
+    ? viewerCardStates.includes(summary.state)
+      ? summary
+      : null
+    : summary;
 
   // An <audio> element doesn't say why it failed, so each error reads the page again: a 404 shows S20, anything else
   // leaves the page as it is.
@@ -287,14 +295,13 @@ function RecordingBody({
           <ViewerBanner ownerName={recording.ownerName} sharedLabel={recording.sharedLabel} />
         )}
         <div className="flex items-start justify-between gap-4">
-          {viewer ? (
-            <h1 className="page-title">{recording.title}</h1>
-          ) : (
-            <RenameTitle
-              title={recording.title}
-              onSave={async (title) => onChanged(await recordingApi.rename(recording.id, title))}
-            />
-          )}
+          <RecordingTitle
+            title={recording.title}
+            summary={summary}
+            viewer={viewer}
+            onSave={async (title) => onChanged(await recordingApi.rename(recording.id, title))}
+            onCard={setSummary}
+          />
           <div className="flex items-center gap-2">
             {!viewer && <ShareButton recordingId={recording.id} title={recording.title} />}
             <DownloadMenu
@@ -354,12 +361,13 @@ function RecordingBody({
 
             <div className="grid items-start gap-4 lg:grid-cols-[1fr_300px]">
               <div className="grid gap-4">
-                {ownSummary && (
+                {shownSummary && (
                   <SummaryCard
                     recordingId={recording.id}
-                    card={ownSummary}
+                    card={shownSummary}
                     onCard={setSummary}
                     onSeek={seek}
+                    readOnly={viewer}
                   />
                 )}
                 <CleanupBanner

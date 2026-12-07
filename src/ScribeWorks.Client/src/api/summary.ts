@@ -19,6 +19,9 @@ export const summaryApi = {
   versions: (recordingId: string) => api.get<SummaryVersions>(`${base(recordingId)}/versions`),
   restore: (recordingId: string, number: number) =>
     api.post<SummaryCard>(`${base(recordingId)}/versions/${number}/restore`),
+  // Hides the suggested title for good; the card comes back.
+  dismissTitleSuggestion: (recordingId: string) =>
+    api.post<SummaryCard>(`${base(recordingId)}/title-suggestion/dismiss`),
   downloadUrl: (recordingId: string, format: SummaryDownloadFormat) =>
     `${base(recordingId)}/download?format=${format}`,
 };

@@ -14,7 +14,8 @@ export function SummaryCard({
   onCard,
   onSeek,
   recordingId,
-}: CardProps & { onSeek: (ms: number) => void; recordingId: string }) {
+  readOnly = false,
+}: CardProps & { onSeek: (ms: number) => void; recordingId: string; readOnly?: boolean }) {
   const [mode, setMode] = useState<SummaryMode>('view');
   const [folded, setFolded] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -23,7 +24,12 @@ export function SummaryCard({
   return (
     <section aria-label="Summary" data-testid={summaryTestIds.card} className="panel">
       {standIn ? (
-        <SummaryStateView card={card} onCard={onCard} recordingId={recordingId} />
+        <SummaryStateView
+          card={card}
+          onCard={onCard}
+          recordingId={recordingId}
+          readOnly={readOnly}
+        />
       ) : (
         <>
           <div className="flex items-center gap-2 border-b border-edge p-3">
@@ -44,6 +50,7 @@ export function SummaryCard({
                 onMode={setMode}
                 pickerOpen={pickerOpen}
                 onPickerOpen={setPickerOpen}
+                readOnly={readOnly}
               />
             </div>
           </div>
@@ -54,6 +61,7 @@ export function SummaryCard({
                 onCard={onCard}
                 recordingId={recordingId}
                 onPickTemplate={() => setPickerOpen(true)}
+                readOnly={readOnly}
               />
               <SummaryBody card={card} onSeek={onSeek} />
             </>

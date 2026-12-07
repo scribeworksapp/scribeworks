@@ -49,6 +49,32 @@ describe('summaryApi', () => {
     expect((await summaryApi.restore('r1', 2)).state).toBe('ready');
   });
 
+  it('reads the owner speaker and the suggested title from their goldens', async () => {
+    restore = stubContract({
+      'GET /api/recordings/r1/summary': 'summaries/summary-card-ready-owners.json',
+      'GET /api/recordings/r2/summary': 'summaries/summary-card-ready-suggested.json',
+    });
+
+    const owners = await summaryApi.get('r1');
+    const suggested = await summaryApi.get('r2');
+
+    const items = owners.sections.flatMap((s) => s.items);
+    expect(items.find((i) => i.ownerSpeakerId)?.owner).toBe('Joel');
+    expect(suggested.suggestedTitle).toBe('Weekly planning: Android beta and the import bug');
+  });
+
+  it('dismisses a title suggestion and gets the card back', async () => {
+    restore = stubContract({
+      'POST /api/recordings/r1/summary/title-suggestion/dismiss':
+        'summaries/summary-card-ready.json',
+    });
+
+    const card = await summaryApi.dismissTitleSuggestion('r1');
+
+    expect(card.state).toBe('ready');
+    expect(card.suggestedTitle).toBeNull();
+  });
+
   it('builds the download url', () => {
     expect(summaryApi.downloadUrl('r1', 'both')).toBe(
       '/api/recordings/r1/summary/download?format=both',
