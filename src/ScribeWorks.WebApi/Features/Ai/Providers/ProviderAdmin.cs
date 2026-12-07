@@ -21,10 +21,14 @@ public sealed class ProviderAdmin(
     IProviderDiscovery discovery,
     IOpenRouterKeyCheck keyCheck,
     IModelCatalog catalog,
+    IProviderHealth health,
     IDataProtectionProvider protection,
     TimeProvider clock) : IProviderAdmin
 {
     private readonly IDataProtector _protector = protection.CreateProtector(LlmSettings.KEY_PURPOSE);
+
+    // What a checked OpenRouter key says about the provider, reported through IProviderHealth once the row is saved.
+    private ProviderStatus? _keyStatus;
 
     public async Task<ProviderView> AddAsync(AddProviderRequest request)
     {
@@ -60,8 +64,12 @@ public sealed class ProviderAdmin(
         provider.BaseUrl = baseUrl;
         provider.Where = WhereOf(provider.Kind, request.Where, provider.Where);
         await SealKeyAsync(provider, request.ApiKey);
-        var existing = await db.LlmModels.Where(m => m.ProviderId == id).ToListAsync();
-        SyncModels(id, request.Models, existing);
+        if (provider.Kind != ProviderKind.OpenRouter)
+        {
+            // OpenRouter's models come from the catalogue refresh, so an edit sends none and must not switch them off.
+            var existing = await db.LlmModels.Where(m => m.ProviderId == id).ToListAsync();
+            SyncModels(id, request.Models, existing);
+        }
         await db.SaveChangesAsync();
         await AfterSaveAsync(provider);
         return await ViewAsync(id);
@@ -143,8 +151,7 @@ public sealed class ProviderAdmin(
             var checkedKey = await keyCheck.TryAsync(key, CancellationToken.None) ?? throw new BadRequestException("key_refused", "apiKey");
             provider.CreditLabel = checkedKey.CreditLabel;
             provider.LimitLabel = checkedKey.LimitLabel;
-            provider.Status = ProviderStatus.Working;
-            provider.StatusSince = clock.GetUtcNow();
+            _keyStatus = checkedKey.Works ? ProviderStatus.Working : ProviderStatus.NoCredit;
         }
         provider.ProtectedApiKey = _protector.Protect(key);
         provider.KeyLast4 = key.Length >= 4 ? key[^4..] : key;
@@ -185,6 +192,10 @@ public sealed class ProviderAdmin(
 
     private async Task AfterSaveAsync(LlmProvider provider)
     {
+        if (_keyStatus is { } status)
+        {
+            await health.ReportAsync(provider.Id, status, CancellationToken.None);
+        }
         if (provider.Kind == ProviderKind.OpenRouter)
         {
             await catalog.RefreshAsync(provider.Id, CancellationToken.None);
