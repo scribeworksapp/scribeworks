@@ -17,16 +17,22 @@ public sealed class WaitingRecovery(IServiceScopeFactory scopes, TimeProvider cl
 {
     public static readonly TimeSpan Every = TimeSpan.FromMinutes(1);
 
+    // A one-shot wait per pass, not a PeriodicTimer: a FakeTimeProvider calls a periodic timer back once for every minute a test
+    // skips, so a test that moves the clock 90 days would run 130,000 passes (and the whole suite ran out of memory).
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        using var timer = new PeriodicTimer(Every, clock);
-        while (await timer.WaitForNextTickAsync(stoppingToken))
+        while (!stoppingToken.IsCancellationRequested)
         {
             try
             {
+                await Task.Delay(Every, clock, stoppingToken);
                 await RunOnceAsync(stoppingToken);
             }
-            catch (Exception ex) when (ex is not OperationCanceledException)
+            catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+            {
+                return;
+            }
+            catch (Exception ex)
             {
                 logger.LogWarning(ex, "Could not queue the jobs that were waiting for an AI provider");
             }

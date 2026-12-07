@@ -15,10 +15,11 @@ public sealed partial class CatalogPoller(IServiceScopeFactory scopes, IProvider
 
     private readonly Dictionary<Guid, DateTimeOffset> _refreshedAt = [];
 
+    // A one-shot wait per round, not a PeriodicTimer: a FakeTimeProvider calls a periodic timer back once for every period a test
+    // skips, so a test that moves the clock 90 days would run 13,000 rounds.
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        using var timer = new PeriodicTimer(LOCAL_PERIOD, clock);
-        do
+        while (!stoppingToken.IsCancellationRequested)
         {
             try
             {
@@ -28,8 +29,16 @@ public sealed partial class CatalogPoller(IServiceScopeFactory scopes, IProvider
             {
                 LogRoundFailed(e);
             }
+
+            try
+            {
+                await Task.Delay(LOCAL_PERIOD, clock, stoppingToken);
+            }
+            catch (OperationCanceledException)
+            {
+                return;
+            }
         }
-        while (await timer.WaitForNextTickAsync(stoppingToken));
     }
 
     private async Task RefreshDueAsync(CancellationToken cancellationToken)
