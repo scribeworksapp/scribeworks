@@ -144,7 +144,11 @@ test('a failed delete leaves the row', async ({ mount, page }) => {
 });
 
 const affectedRoute = 'GET /api/vocabulary/affected?heard=cube+control';
-const affectedId = '2f1c0c7e-5a3b-4a39-8c8e-0d7f4a9b1c01';
+const affectedIds = [
+  '2f1c0c7e-5a3b-4a39-8c8e-0d7f4a9b1c01',
+  '2f1c0c7e-5a3b-4a39-8c8e-0d7f4a9b1c02',
+  '2f1c0c7e-5a3b-4a39-8c8e-0d7f4a9b1c03',
+];
 const addedId = '0b6f2f0e-6f51-4c1b-9d57-5d0c1f6a1a01';
 const body = (calls: string[], prefix: string) =>
   JSON.parse(calls.find((c) => c.startsWith(prefix))!.replace(/^\w+ \S+ /, ''));
@@ -157,7 +161,7 @@ test('adding a word offers the re-clean, posts the ids, and Undo removes the wor
     <VocabularySectionStory
       routes={{
         [mine]: 'vocabulary/page-mine.json',
-        [affectedRoute]: 'vocabulary/affected.json',
+        [affectedRoute]: 'vocabulary/affected-three.json',
         'POST /api/vocabulary': { status: 201, file: 'vocabulary/add-result.json' },
         [`DELETE /api/vocabulary/${addedId}`]: { status: 204 },
       }}
@@ -167,12 +171,12 @@ test('adding a word offers the re-clean, posts the ids, and Undo removes the wor
   await component.getByRole('button', { name: 'Add word' }).click();
   await page.getByLabel('Write as').fill('kubectl');
   await page.getByLabel('Heard as').fill('cube control');
-  await expect(page.getByRole('checkbox', { name: /Clean 4 recordings again/ })).toBeChecked();
+  await expect(page.getByRole('checkbox', { name: /Clean 3 recordings again/ })).toBeChecked();
   await page.getByRole('button', { name: 'Add word' }).last().click();
 
   await expect(page.getByRole('status')).toContainText('kubectl added. 5 recordings');
   expect(body(await calls(page), 'POST /api/vocabulary ')).toMatchObject({
-    cleanUpRecordingIds: [affectedId],
+    cleanUpRecordingIds: affectedIds,
   });
 
   await page.getByRole('button', { name: 'Undo' }).click();
@@ -186,7 +190,7 @@ test('unticking the re-clean sends no ids', async ({ mount, page }) => {
     <VocabularySectionStory
       routes={{
         [mine]: 'vocabulary/page-mine.json',
-        [affectedRoute]: 'vocabulary/affected.json',
+        [affectedRoute]: 'vocabulary/affected-three.json',
         'POST /api/vocabulary': { status: 201, file: 'vocabulary/add-result.json' },
       }}
     />,
@@ -195,7 +199,7 @@ test('unticking the re-clean sends no ids', async ({ mount, page }) => {
   await component.getByRole('button', { name: 'Add word' }).click();
   await page.getByLabel('Write as').fill('kubectl');
   await page.getByLabel('Heard as').fill('cube control');
-  await page.getByRole('checkbox', { name: /Clean 4 recordings again/ }).uncheck();
+  await page.getByRole('checkbox', { name: /Clean 3 recordings again/ }).uncheck();
   await page.getByRole('button', { name: 'Add word' }).last().click();
 
   await expect(page.getByRole('status')).toContainText('kubectl added.');
@@ -210,8 +214,8 @@ test('editing a word offers the re-clean and queues it', async ({ mount, page })
     <VocabularySectionStory
       routes={{
         [mine]: 'vocabulary/page-mine.json',
-        'GET /api/vocabulary/affected': 'vocabulary/affected.json',
-        [`PUT /api/vocabulary/${id}`]: 'vocabulary/term-row.json',
+        'GET /api/vocabulary/affected': 'vocabulary/affected-three.json',
+        [`PUT /api/vocabulary/${id}`]: 'vocabulary/term-row-minio.json',
         'POST /api/vocabulary/reclean': { status: 202, file: 'vocabulary/reclean.json' },
       }}
     />,
@@ -219,13 +223,13 @@ test('editing a word offers the re-clean and queues it', async ({ mount, page })
 
   await component.getByRole('button', { name: 'Edit MinIO' }).click();
   await page.getByLabel('Heard as').fill('min io, mini o, minio');
-  await expect(page.getByRole('checkbox', { name: /Clean 4 recordings again/ })).toBeVisible();
+  await expect(page.getByRole('checkbox', { name: /Clean 3 recordings again/ })).toBeVisible();
   await page.getByRole('button', { name: 'Save word' }).click();
 
   await expect(page.getByRole('status')).toContainText('Cleaning');
   await expect(page.getByRole('status').getByRole('button', { name: 'Undo' })).toBeVisible();
   expect(body(await calls(page), 'POST /api/vocabulary/reclean')).toEqual({
-    recordingIds: [affectedId],
+    recordingIds: affectedIds,
   });
 });
 
@@ -255,13 +259,108 @@ test('a failed affected call still saves, with no re-clean offered', async ({ mo
   });
 });
 
-test('Applied is a link to the recordings, and a word not applied is plain', async ({ mount }) => {
+test('Applied shows the count with a muted "in N recordings", not a link', async ({ mount }) => {
   const component = await mount(
     <VocabularySectionStory routes={{ [mine]: 'vocabulary/page-mine.json' }} />,
   );
 
-  const link = component.getByTestId('applied-link').first();
-  await expect(link).toHaveText(/17 in 4 recordings/);
-  await expect(link).toHaveAttribute('href', '/recordings?q=MinIO');
-  await expect(component.getByTestId('applied-link')).toHaveCount(3);
+  const row = component.getByTestId('vocabulary-row').nth(1);
+  await expect(row.getByTestId('applied-count')).toHaveText('17');
+  await expect(row).toContainText('17 in 4 recordings');
+  await expect(component.getByTestId('vocabulary-row').getByRole('link')).toHaveCount(0);
+});
+
+test('Undo of an edit puts the old forms back with a PUT', async ({ mount, page }) => {
+  const id = '0b6f2f0e-6f51-4c1b-9d57-5d0c1f6a1a02';
+  const component = await mount(
+    <VocabularySectionStory
+      routes={{
+        [mine]: 'vocabulary/page-mine.json',
+        [`PUT /api/vocabulary/${id}`]: 'vocabulary/term-row-minio.json',
+      }}
+    />,
+  );
+
+  await component.getByRole('button', { name: 'Edit MinIO' }).click();
+  await page.getByLabel('Note').fill('Changed');
+  await page.getByRole('button', { name: 'Save word' }).click();
+  await expect(page.getByRole('status')).toContainText('MinIO saved.');
+  await page.getByRole('status').getByRole('button', { name: 'Undo' }).click();
+
+  await expect(page.getByRole('status')).toContainText('MinIO put back.');
+  const puts = (await calls(page)).filter((c) => c.startsWith('PUT'));
+  expect(puts).toHaveLength(2);
+  expect(JSON.parse(puts[1]!.replace(/^\w+ \S+ /, ''))).toEqual({
+    writeAs: 'MinIO',
+    heardAs: ['min io', 'mini o'],
+    note: 'Our object store',
+  });
+});
+
+test('a failed re-clean still saves and says so', async ({ mount, page }) => {
+  const id = '0b6f2f0e-6f51-4c1b-9d57-5d0c1f6a1a02';
+  const component = await mount(
+    <VocabularySectionStory
+      routes={{
+        [mine]: 'vocabulary/page-mine.json',
+        'GET /api/vocabulary/affected': 'vocabulary/affected-three.json',
+        [`PUT /api/vocabulary/${id}`]: 'vocabulary/term-row-minio.json',
+        'POST /api/vocabulary/reclean': { status: 403, file: 'vocabulary/error-forbidden.json' },
+      }}
+    />,
+  );
+
+  await component.getByRole('button', { name: 'Edit MinIO' }).click();
+  await page.getByLabel('Heard as').fill('min io, mini o, minio');
+  await expect(page.getByRole('checkbox')).toBeVisible();
+  await page.getByRole('button', { name: 'Save word' }).click();
+
+  await expect(page.getByRole('status')).toContainText('MinIO saved, but');
+});
+
+test('a failed Undo says so and leaves the word', async ({ mount, page }) => {
+  const component = await mount(
+    <VocabularySectionStory
+      routes={{
+        [mine]: 'vocabulary/page-mine.json',
+        'POST /api/vocabulary': { status: 201, file: 'vocabulary/add-result.json' },
+        [`DELETE /api/vocabulary/${addedId}`]: {
+          status: 403,
+          file: 'vocabulary/error-forbidden.json',
+        },
+      }}
+    />,
+  );
+
+  await component.getByRole('button', { name: 'Add word' }).click();
+  await page.getByLabel('Write as').fill('kubectl');
+  await page.getByRole('button', { name: 'Add word' }).last().click();
+  await page.getByRole('status').getByRole('button', { name: 'Undo' }).click();
+
+  await expect(page.getByRole('status')).toContainText(
+    "Only admins can change the server's vocabulary.",
+  );
+});
+
+test('an unticked re-clean stays unticked after a recount, and an unchanged edit offers none', async ({
+  mount,
+  page,
+}) => {
+  const component = await mount(
+    <VocabularySectionStory
+      routes={{
+        [mine]: 'vocabulary/page-mine.json',
+        'GET /api/vocabulary/affected': 'vocabulary/affected-three.json',
+      }}
+    />,
+  );
+
+  await component.getByRole('button', { name: 'Edit MinIO' }).click();
+  await page.getByLabel('Note').fill('Changed');
+  await page.waitForTimeout(500);
+  await expect(page.getByRole('checkbox')).toHaveCount(0);
+  await page.getByLabel('Heard as').fill('min io, mini o, minio');
+  await page.getByRole('checkbox').uncheck();
+  await page.getByLabel('Heard as').fill('min io, mini o, minio, minnow');
+  await expect(page.getByRole('checkbox')).not.toBeChecked({ timeout: 2000 });
 });

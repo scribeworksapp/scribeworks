@@ -1,4 +1,3 @@
-import { Link } from 'react-router-dom';
 import type { TermFlag, TermRow } from '../../../api/vocabularyTypes';
 
 const PILL = 'inline-block rounded-full border px-2.5 py-0.5 text-xs font-bold';
@@ -35,18 +34,15 @@ function Forms({ row }: { row: TermRow }) {
   );
 }
 
-// "17 in 4 recordings" links to the recordings that mention the word; a word not applied yet is plain text.
+// "17 in 4 recordings": the fix count, with the recordings part muted as W9 draws it.
 function Applied({ row }: { row: TermRow }) {
-  if (row.appliedLabel === '0') return <>{row.appliedLabel}</>;
+  const at = row.appliedLabel.indexOf(' in ');
+  if (at < 0) return <>{row.appliedLabel}</>;
   return (
-    <Link
-      to={`/recordings?q=${encodeURIComponent(row.writeAs)}`}
-      data-testid="applied-link"
-      className={`${PILL} border-edge text-ink hover:border-edge-strong`}
-    >
-      {row.appliedLabel}
-      <span className="sr-only"> for {row.writeAs}</span>
-    </Link>
+    <>
+      <span data-testid="applied-count">{row.appliedLabel.slice(0, at)}</span>
+      <span className="text-ink-muted">{row.appliedLabel.slice(at)}</span>
+    </>
   );
 }
 

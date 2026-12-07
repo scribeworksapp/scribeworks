@@ -44,10 +44,12 @@ export function TermForm({
 
   const forms = splitForms(heard);
   const formsKey = forms.join('\n');
+  // On an edit the re-clean is offered only once the heard-as forms differ from what the word had.
+  const initialKey = initial ? initial.heardAs.join('\n') : null;
   // The count follows the heard-as field once it stops changing; one counted for other forms is ignored.
-  const affected = counted?.key === formsKey ? counted.result : null;
+  const affected = counted?.key === formsKey && formsKey !== initialKey ? counted.result : null;
   useEffect(() => {
-    if (formsKey === '') return;
+    if (formsKey === '' || formsKey === initialKey) return;
     let current = true;
     const timer = setTimeout(() => {
       vocabularyApi
@@ -55,7 +57,6 @@ export function TermForm({
         .then((result) => {
           if (!current) return;
           setCounted({ key: formsKey, result });
-          setCleanAgain(true);
         })
         .catch(() => current && setCounted(null));
     }, SETTLE_MS);
@@ -63,7 +64,7 @@ export function TermForm({
       current = false;
       clearTimeout(timer);
     };
-  }, [formsKey]);
+  }, [formsKey, initialKey]);
 
   async function submit(e: FormEvent) {
     e.preventDefault();
