@@ -87,7 +87,7 @@ public class RecordingContractTests : RecordingsFixture
     {
         // No viewer can read yet, so the viewer's page is built by hand here and checked for real once viewers exist.
         var viewer = new RecordingPageView(
-            Guid.NewGuid(), "Plaud · 5 Dec 07:15", "plaud", "Plaud", "5 Dec 2026, 07:15", null, "5 Dec 2026, 08:12", "5 Dec 2026, 08:29", "1:02:03", 3723000, 9120, null, "whisper-small", "en",
+            Guid.NewGuid(), "Plaud · 5 Dec 07:15", "plaud", "Plaud", "5 Dec 2026, 07:15", null, "5 Dec 2026, 08:12", "5 Dec 2026, 08:29", "1:02:03", 3723000, 9120, null, false, "whisper-small", "en",
             "/api/recordings/x/audio", "m4a · 27.1 MB", [new SegmentView(0, 0, 4200, "00:00:00", "Okay.", null)],
             new SpeakersView("none", null, null, null, null, null, null, null, [], []),
             "viewer", "Mia Chen", null, "Shared 4 Dec", false, null,

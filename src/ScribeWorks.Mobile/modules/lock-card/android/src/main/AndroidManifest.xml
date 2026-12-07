@@ -5,6 +5,7 @@
   <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
   <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />
   <uses-permission android:name="android.permission.RECORD_AUDIO" />
+  <uses-permission android:name="android.permission.VIBRATE" />
   <uses-permission android:name="android.permission.WAKE_LOCK" />
   <application>
     <service
@@ -26,6 +27,29 @@
       android:name="expo.modules.lockcard.LockedSyncService"
       android:exported="false"
       android:foregroundServiceType="dataSync" />
+    <activity
+      android:name="expo.modules.lockcard.StartActivity"
+      android:exported="false"
+      android:showWhenLocked="true"
+      android:excludeFromRecents="true"
+      android:noHistory="true"
+      android:taskAffinity="app.scribeworks.mobile.lockstart"
+      android:launchMode="singleInstance"
+      android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+    <service
+      android:name="expo.modules.lockcard.RecordTileService"
+      android:exported="true"
+      android:label="Record"
+      android:icon="@drawable/ic_record_tile"
+      android:directBootAware="true"
+      android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+      <intent-filter>
+        <action android:name="android.service.quicksettings.action.QS_TILE" />
+      </intent-filter>
+      <meta-data
+        android:name="android.service.quicksettings.TOGGLEABLE_TILE"
+        android:value="true" />
+    </service>
     <receiver
       android:name="expo.modules.lockcard.CardActionReceiver"
       android:exported="false" />

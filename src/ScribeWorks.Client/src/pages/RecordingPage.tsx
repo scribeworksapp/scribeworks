@@ -26,6 +26,7 @@ import { ViewSwitch } from './recording/cleanup/ViewSwitch';
 import { formatClock } from './recording/formatClock';
 import { linkedMoment } from './recording/linkedMoment';
 import { Player } from './recording/Player';
+import { LockScreenTag } from '../components/LockScreenTag';
 import { RecordingSourceIcon } from './recordings/RecordingSourceIcon';
 import { RenameTitle } from './recording/RenameTitle';
 import { SummaryCard } from './recording/summary/SummaryCard';
@@ -312,6 +313,7 @@ function RecordingBody({
           <span className="inline-flex items-center gap-1.5">
             <RecordingSourceIcon kind={recording.sourceKind} size={16} />
             {recording.sourceLabel}
+            {recording.startedFromLockScreen && <LockScreenTag />}
           </span>
           <span>{recording.recordedLabel}</span>
           <span className="font-mono">{recording.lengthLabel}</span>

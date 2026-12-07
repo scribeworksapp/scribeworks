@@ -11,6 +11,10 @@ export interface RecorderStatus {
   bookmarkCount: number;
 }
 
+// How a recording began. 'lockScreen' = from the Android tile, the iPhone control, Siri or the Action button, locked or
+// not; 'app' = the in-app Record button.
+export type StartedFrom = 'app' | 'lockScreen';
+
 // One stopped recording that JS has not saved yet. Native writes it before stop() resolves or onStopped fires.
 export interface PendingStop {
   id: string;
@@ -24,7 +28,20 @@ export interface PendingStop {
   utcOffsetMinutes: number;
   // Offsets into the recording (pauses excluded), ascending, at most 1000.
   bookmarksMs: number[];
+  // A stop written before this field existed reads as 'app'.
+  startedFrom: StartedFrom;
 }
+
+export interface LockStartStatus {
+  // The setting as native stores it (Android SharedPreferences, iOS App Group defaults).
+  enabled: boolean;
+  // Android: true. iOS: 18.0 and later.
+  supported: boolean;
+  // Android: true after the tile was added, false after it was removed or by default. iOS: null.
+  tileAdded: boolean | null;
+}
+
+export type AddTileResult = 'added' | 'alreadyAdded' | 'notAdded' | 'unsupported';
 
 export interface LockCardNative {
   // Rejects if already recording, or if the recorder or the card can't start.
@@ -44,6 +61,11 @@ export interface LockCardNative {
   ackStop(id: string): Promise<void>;
   // Android: notifications allowed for the app; iOS 17+: Live Activities allowed; iOS < 17: false.
   cardsEnabled(): Promise<boolean>;
+  // Also refreshes the tile (Android) and reloads the controls (iOS).
+  setLockStartEnabled(enabled: boolean): Promise<void>;
+  lockStartStatus(): Promise<LockStartStatus>;
+  // Android 13+: the system's add-tile prompt; otherwise 'unsupported'.
+  requestAddTile(): Promise<AddTileResult>;
   addListener(event: 'onStatus', listener: (status: RecorderStatus) => void): { remove(): void };
   addListener(event: 'onStopped', listener: (stop: PendingStop) => void): { remove(): void };
 }

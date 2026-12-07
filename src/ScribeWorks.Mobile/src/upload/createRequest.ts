@@ -23,5 +23,6 @@ export function buildCreateRequest(
     segments,
     sendToWebhooks: rec.sendToWebhooks,
     ...(rec.bookmarksMs?.length ? { bookmarksMs: rec.bookmarksMs } : {}),
+    ...(rec.startedFrom === 'lockScreen' ? { startedFrom: 'lockScreen' as const } : {}),
   };
 }

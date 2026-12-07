@@ -9,6 +9,7 @@ import { createFakeNearbyDevicesStore } from '../core/devices/fakeNearbyDevicesS
 import { createFakePipeline } from '../core/pipeline/fakePipeline';
 import { createFakeTranscribeStage, createFakeUploadStage } from '../core/pipeline/fakeStages';
 import { createFakeCardPermission } from '../core/recorder/fakeCardPermission';
+import { createFakeLockStartSetup } from '../core/recorder/fakeLockStartSetup';
 import { createFakeMicSource } from '../core/recorder/fakeMicSource';
 import { createFakeRecordingsRepo } from '../core/recordings/fakeRecordingsRepo';
 import { createFakeSessionStore } from '../core/session/fakeSessionStore';
@@ -53,6 +54,7 @@ export function createCoreFakeServices(): Services {
     pipeline: createFakePipeline(),
     mic: createFakeMicSource(),
     cardPermission: createFakeCardPermission(),
+    lockStart: createFakeLockStartSetup(),
     transcribeStage: createFakeTranscribeStage(),
     uploadStage: createFakeUploadStage(),
     vocabularyStore: createFakeVocabularyStore(),

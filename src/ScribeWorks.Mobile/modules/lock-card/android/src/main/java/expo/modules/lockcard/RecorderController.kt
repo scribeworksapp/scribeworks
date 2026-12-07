@@ -44,9 +44,9 @@ object RecorderController {
   }
 
   /** Claims the recording and returns the handshake [begin] completes once it is recording. Refuses a second start. */
-  fun reserve(): StartHandshake = synchronized(lock) {
+  fun reserve(from: StartedFrom = StartedFrom.APP): StartHandshake = synchronized(lock) {
     check(!state.active) { "A recording is already in progress" }
-    reserveLocked()
+    reserveLocked(from)
     slot.open()
   }
 
@@ -72,8 +72,12 @@ object RecorderController {
    * Called by the service once it is in the foreground. Needs the live reservation: with none (timed out, discarded,
    * or already running) it starts nothing. Completes the handshake inside the lock.
    */
-  fun begin(context: Context) = synchronized(lock) {
-    if (!slot.isPending || !state.active || recorder != null) return@synchronized
+  fun begin(context: Context) {
+    if (beginLocked(context)) LockStart.refreshTile(context)
+  }
+
+  private fun beginLocked(context: Context): Boolean = synchronized(lock) {
+    if (!slot.isPending || !state.active || recorder != null) return@synchronized false
     val id = checkNotNull(state.id)
     val dir = File(context.filesDir, "recordings").also { it.mkdirs() }
     val target = File(dir, "$id.m4a")
@@ -99,34 +103,41 @@ object RecorderController {
       throw e
     }
     emitStatus()
+    true
   }
 
-  private fun reserveLocked() {
+  private fun reserveLocked(from: StartedFrom) {
     val wall = System.currentTimeMillis()
-    state.start(UUID.randomUUID().toString(), now(), wall, TimeZone.getDefault().getOffset(wall) / 60_000)
+    state.start(UUID.randomUUID().toString(), now(), wall, TimeZone.getDefault().getOffset(wall) / 60_000, from)
   }
 
   // The four actions take an optional expectedId (a watch command's recording id). When set, it must equal the running
   // id, checked under the lock in the same step that applies the action. The card's buttons pass nothing.
 
-  fun pause(context: Context, expectedId: String? = null) = synchronized(lock) {
-    val rec = recorder ?: return@synchronized
-    if (!state.matches(expectedId)) return@synchronized
-    if (state.phase == Phase.RECORDING) {
+  fun pause(context: Context, expectedId: String? = null) {
+    val moved = synchronized(lock) {
+      val rec = recorder ?: return@synchronized false
+      if (!state.matches(expectedId)) return@synchronized false
+      if (state.phase != Phase.RECORDING) return@synchronized false
       rec.pause()
       state.pause(now())
       changed(context)
+      true
     }
+    if (moved) LockStart.refreshTile(context)
   }
 
-  fun resume(context: Context, expectedId: String? = null) = synchronized(lock) {
-    val rec = recorder ?: return@synchronized
-    if (!state.matches(expectedId)) return@synchronized
-    if (state.phase == Phase.PAUSED) {
+  fun resume(context: Context, expectedId: String? = null) {
+    val moved = synchronized(lock) {
+      val rec = recorder ?: return@synchronized false
+      if (!state.matches(expectedId)) return@synchronized false
+      if (state.phase != Phase.PAUSED) return@synchronized false
       rec.resume()
       state.resume(now())
       changed(context)
+      true
     }
+    if (moved) LockStart.refreshTile(context)
   }
 
   fun bookmark(context: Context, expectedId: String? = null) = synchronized(lock) {
@@ -148,6 +159,7 @@ object RecorderController {
     listener?.onStopped(stop)
     emitStatus()
     RecorderService.instance?.afterStop() ?: RecorderService.cancelCard(context)
+    LockStart.refreshTile(context)
     return stop
   }
 
@@ -164,6 +176,7 @@ object RecorderController {
     }
     emitStatus()
     RecorderService.instance?.dismiss() ?: RecorderService.cancelCard(context)
+    LockStart.refreshTile(context)
   }
 
   private fun finishRecorder(rec: MediaRecorder) {

@@ -223,6 +223,7 @@ jobs:
       # The phone screens through react-native-web (design/scr-2-v1 parity, SCR-2 D26): baselines live in
       # src/ScribeWorks.Mobile/design-parity/. Runs after test-ct so the Client's install is already used.
       - name: phone design parity
+        if: ${{ !cancelled() }}
         working-directory: src
         run: |
           pnpm install --frozen-lockfile --filter scribe-works-mobile...
@@ -351,14 +352,49 @@ jobs:
           # Debug builds may keep the code in ScribeWorks.debug.dylib next to the executable.
           binaries=("$app/ScribeWorks")
           for f in "$app"/*.debug.dylib; do [ -e "$f" ] && binaries+=("$f"); done
-          for b in "${binaries[@]}"; do
-            if strings -a "$b" | grep -q LockCardStopIntent; then
-              echo "LockCardStopIntent found in $b"
-              exit 0
+          status=0
+          for symbol in LockCardStopIntent StartRecordingIntent RecordControlIntent; do
+            found=""
+            for b in "${binaries[@]}"; do
+              if strings -a "$b" | grep -q "$symbol"; then found="$b"; break; fi
+            done
+            if [ -n "$found" ]; then
+              echo "$symbol found in $found"
+            else
+              echo "$symbol is not in the app binary: ${binaries[*]}" >&2
+              status=1
             fi
           done
-          echo "LockCardStopIntent is not in the app binary: ${binaries[*]}" >&2
-          exit 1
+          # The App Intents metadata the system reads for Siri and Shortcuts, and the app-only provider.
+          actions="$app/Metadata.appintents/extract.actionsdata"
+          if [ ! -f "$actions" ]; then
+            echo "$actions does not exist" >&2
+            ls -R "$app/Metadata.appintents" 2>&1 | head -20 >&2 || true
+            status=1
+          else
+            for text in StartRecordingIntent RecordControlIntent; do
+              if grep -q "$text" "$actions"; then echo "$text is in extract.actionsdata"; else
+                echo "$text is not in extract.actionsdata" >&2; status=1; fi
+            done
+            if grep -q -e ScribeWorksShortcuts -e "Start a recording in" "$actions"; then
+              echo "The ScribeWorksShortcuts provider is in extract.actionsdata"
+            else
+              echo "ScribeWorksShortcuts is not in extract.actionsdata" >&2
+              status=1
+            fi
+          fi
+          # The Record control is in the widget extension, not only in the app.
+          control=""
+          while IFS= read -r f; do
+            if strings -a "$f" | grep -q RecordControl; then control="$f"; break; fi
+          done < <(find "$app"/PlugIns/*.appex -type f)
+          if [ -n "$control" ]; then
+            echo "RecordControl found in $control"
+          else
+            echo "RecordControl is not in the widget extension" >&2
+            status=1
+          fi
+          exit "$status"
       # The watch app is a target of its own, embedded in the iPhone app under Watch/.
       - name: The watch app is embedded
         working-directory: src/ScribeWorks.Mobile/ios/build/Build/Products/Debug-iphonesimulator

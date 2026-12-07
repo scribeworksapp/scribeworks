@@ -5,6 +5,10 @@ export const screenNames = [
   'p2-recordings-search',
   'p3-record',
   'p10-record-notifications-off',
+  // SCR-558: the lock-screen start setup page on each platform, and the Lock screen tag on the list row.
+  'p11-lock-start-android',
+  'p13-lock-start-iphone',
+  'p14-recordings-lock-screen-tag',
   'p4-recording',
   'p5-sources',
   'p10-recording-speakers',
