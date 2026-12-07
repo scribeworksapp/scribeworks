@@ -45,7 +45,7 @@ public class RefreshTests : AiApiFixture
     }
 
     [Test]
-    public async Task Refresh_ForOllama_ShouldReadSizeAndContext()
+    public async Task Refresh_ForOllama_ShouldReadContextAndServerLabel()
     {
         var provider = await Ai.ProviderAsync();
         CatalogFixtures.RespondHealthy(Llm);
@@ -54,7 +54,7 @@ public class RefreshTests : AiApiFixture
 
         var model = (await Ai.ReadModelAsync(provider.Id, "qwen3:14b"))!;
         model.ContextTokens.ShouldBe(40960);
-        model.SizeBytes.ShouldBe(9276198565);
+        (await Ai.ReadProviderAsync(provider.Id))!.ServerLabel.ShouldBe("Ollama 0.9");
         model.PriceInPerMillion.ShouldBeNull();
         (await Ai.ReadProviderAsync(provider.Id))!.Status.ShouldBe(ProviderStatus.Working);
     }
@@ -63,7 +63,7 @@ public class RefreshTests : AiApiFixture
     public async Task Refresh_ForOpenRouter_ShouldReadPricesAndZdr()
     {
         var provider = await Ai.ProviderAsync(
-            p => { p.Kind = ProviderKind.OpenRouter; p.Where = ModelWhere.Cloud; p.BaseUrl = CatalogFixtures.OPENROUTER_URL; }, "sk-or-test-1234");
+            CatalogFixtures.AsOpenRouter, "sk-or-test-1234");
         CatalogFixtures.RespondHealthy(Llm);
 
         await RefreshAsync(provider.Id);
@@ -83,7 +83,7 @@ public class RefreshTests : AiApiFixture
     public async Task Refresh_WhenZdrListFails_ShouldKeepWhatIsStored()
     {
         var provider = await Ai.ProviderAsync(
-            p => { p.Kind = ProviderKind.OpenRouter; p.Where = ModelWhere.Cloud; p.BaseUrl = CatalogFixtures.OPENROUTER_URL; });
+            CatalogFixtures.AsOpenRouter);
         await Ai.ModelAsync(provider.Id, "vendor/keeps-text", m => m.HasZdrHost = true);
         Llm.Respond = request => request.RequestUri!.AbsolutePath == "/api/v1/models"
             ? FakeLlmHandler.Json(System.Net.HttpStatusCode.OK, CatalogFixtures.OPENROUTER_MODELS)
@@ -111,7 +111,7 @@ public class RefreshTests : AiApiFixture
     [Test]
     public async Task Refresh_WhenKeyRefused_ShouldReportKeyRefused()
     {
-        var provider = await Ai.ProviderAsync(p => { p.Kind = ProviderKind.Custom; p.Where = ModelWhere.Cloud; }, "sk-bad-0000");
+        var provider = await Ai.ProviderAsync(CatalogFixtures.AsCloudCustom, "sk-bad-0000");
         Llm.Respond = _ => FakeLlmHandler.Json(System.Net.HttpStatusCode.Unauthorized, "{}");
 
         await RefreshAsync(provider.Id);

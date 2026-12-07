@@ -29,7 +29,7 @@ public class CatalogTests : AiApiFixture
     [Test]
     public async Task List_ShouldPutLocalFirst()
     {
-        var cloud = await Ai.ProviderAsync(p => { p.Name = "A Cloud"; p.Kind = ProviderKind.Custom; p.Where = ModelWhere.Cloud; });
+        var cloud = await Ai.ProviderAsync(NamedACloud);
         await Ai.ModelAsync(cloud.Id, "cloud-model");
         var local = await Ai.ProviderAsync(p => p.Name = "Z Office GPU");
         await Ai.ModelAsync(local.Id, "local-model");
@@ -139,10 +139,16 @@ public class CatalogTests : AiApiFixture
         SlugsOf(await GetPickerAsync(MODELS_URL)).ShouldBe(["live"]);
     }
 
+    private static void NamedACloud(LlmProvider provider)
+    {
+        CatalogFixtures.AsCloudCustom(provider);
+        provider.Name = "A Cloud";
+    }
+
     private async Task SeedOpenRouterAsync()
     {
         var provider = await Ai.ProviderAsync(
-            p => { p.Name = "OpenRouter"; p.Kind = ProviderKind.OpenRouter; p.Where = ModelWhere.Cloud; p.BaseUrl = CatalogFixtures.OPENROUTER_URL; }, "sk-or-test-1234");
+            CatalogFixtures.AsOpenRouter, "sk-or-test-1234");
         CatalogFixtures.RespondHealthy(Llm);
         using var scope = Factory.Services.CreateScope();
         await scope.ServiceProvider.GetRequiredService<IModelCatalog>().RefreshAsync(provider.Id, CancellationToken.None);

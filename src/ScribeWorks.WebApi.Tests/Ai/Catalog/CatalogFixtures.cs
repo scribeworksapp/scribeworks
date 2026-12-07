@@ -1,4 +1,6 @@
 using System.Net;
+using ScribeWorks.WebApi.Features.Ai.Data;
+using ScribeWorks.WebApi.Features.Ai.Routing;
 using ScribeWorks.WebApi.Tests.Summaries.Settings;
 
 namespace ScribeWorks.WebApi.Tests.Ai.Catalog;
@@ -36,15 +38,30 @@ public static class CatalogFixtures
 ]}
 """;
 
+    public static void AsOpenRouter(LlmProvider provider)
+    {
+        provider.Name = "OpenRouter";
+        provider.Kind = ProviderKind.OpenRouter;
+        provider.Where = ModelWhere.Cloud;
+        provider.BaseUrl = OPENROUTER_URL;
+    }
+
+    public static void AsCloudCustom(LlmProvider provider)
+    {
+        provider.Kind = ProviderKind.Custom;
+        provider.Where = ModelWhere.Cloud;
+    }
+
     // Answers the way a healthy local Ollama and OpenRouter do, by path. localModels is what the local server lists.
-    public static void RespondHealthy(FakeLlmHandler llm, string localModels = LOCAL_MODELS) => llm.Respond = request =>
+    public static void RespondHealthy(FakeLlmHandler llm, string localModels = LOCAL_MODELS) => llm.RespondAsync = async (request, ct) =>
     {
         var path = request.RequestUri!.AbsolutePath;
         var body = path switch
         {
             "/v1/models" => localModels,
             "/api/tags" => OLLAMA_TAGS,
-            "/api/show" => request.Content!.ReadAsStringAsync().Result.Contains("qwen3:14b") ? OLLAMA_SHOW_14B : OLLAMA_SHOW_8B,
+            "/api/version" => """{"version":"0.9.2"}""",
+            "/api/show" => (await request.Content!.ReadAsStringAsync(ct)).Contains("qwen3:14b") ? OLLAMA_SHOW_14B : OLLAMA_SHOW_8B,
             "/api/v1/models" => OPENROUTER_MODELS,
             "/api/v1/endpoints/zdr" => OPENROUTER_ZDR,
             _ => null,
