@@ -33,13 +33,7 @@ class TileScreenshotTest {
     val side = (192 * density).toInt()
     val parent = FrameLayout(activity).apply { setBackgroundColor(Color.BLACK) }
     activity.setContentView(parent, FrameLayout.LayoutParams(side, side))
-    val renderer =
-      try {
-        TileRenderer(activity, { it.run() }, { })
-      } catch (t: Throwable) {
-        writeDiagnostics("tile-renderer-error-$name", generateSequence(t) { it.cause }.joinToString("\n") { "$it" } + "\n" + t.stackTraceToString())
-        throw t
-      }
+    val renderer = TileRenderer(activity, { it.run() }, { })
     val now = System.currentTimeMillis()
     val future =
       renderer.inflateAsync(
@@ -53,46 +47,6 @@ class TileScreenshotTest {
     parent.layout(0, 0, side, side)
     check(view.parent === parent) { "the renderer did not attach the Tile" }
     parent.captureRoboImage("build/outputs/roborazzi/$name.png")
-  }
-
-  private fun writeDiagnostics(name: String, text: String) {
-    val dir = java.io.File("build/outputs/roborazzi").apply { mkdirs() }
-    java.io.File(dir, "$name.txt").writeText(text)
-  }
-
-  // Temporary (SCR-796): which classes of the renderer's runtime classpath are missing, written next to the PNGs.
-  @Test
-  fun probe_renderer_classpath() {
-    val names =
-      listOf(
-        "androidx.wear.tiles.renderer.TileRenderer",
-        "androidx.wear.protolayout.renderer.impl.ProtoLayoutViewInstance",
-        "androidx.wear.protolayout.renderer.inflater.ProtoLayoutThemeImpl",
-        "androidx.wear.protolayout.renderer.R",
-        "androidx.wear.protolayout.renderer.R\$style",
-        "androidx.wear.protolayout.renderer.R\$attr",
-        "androidx.wear.protolayout.expression.pipeline.StateStore",
-        "androidx.wear.protolayout.proto.LayoutElementProto",
-        "androidx.wear.protolayout.protobuf.MessageLite",
-        "androidx.wear.tiles.proto.TileProto",
-        "androidx.concurrent.futures.ResolvableFuture",
-        "androidx.collection.ArrayMap",
-        "androidx.vectordrawable.graphics.drawable.SeekableAnimatedVectorDrawable",
-        "androidx.wear.widget.ArcLayout",
-        "com.google.common.util.concurrent.MoreExecutors",
-        "com.google.common.util.concurrent.FluentFuture",
-        "com.google.errorprone.annotations.FormatMethod",
-      )
-    val report =
-      names.joinToString("\n") { n ->
-        try {
-          Class.forName(n)
-          "OK      $n"
-        } catch (t: Throwable) {
-          "MISSING $n: $t"
-        }
-      }
-    writeDiagnostics("tile-renderer-classpath", report)
   }
 
   private fun connected(phase: String) = LinkState.Connected(WatchState(phase, "rec-1", 34_000, System.currentTimeMillis(), 2))
