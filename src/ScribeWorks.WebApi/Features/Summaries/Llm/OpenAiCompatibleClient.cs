@@ -14,7 +14,7 @@ namespace ScribeWorks.WebApi.Features.Summaries.Llm;
 [RegisterSingleton(For = typeof(ILlmClient))]
 public sealed class OpenAiCompatibleClient(IHttpClientFactory clients, TimeProvider clock, ILogger<OpenAiCompatibleClient> logger) : ILlmClient
 {
-    public async Task<string> CompleteAsync(LlmEndpoint endpoint, IReadOnlyList<LlmMessage> messages, CancellationToken cancellationToken)
+    public async Task<LlmReply> CompleteAsync(LlmEndpoint endpoint, IReadOnlyList<LlmMessage> messages, CancellationToken cancellationToken)
     {
         var body = new JsonObject
         {
@@ -26,6 +26,15 @@ public sealed class OpenAiCompatibleClient(IHttpClientFactory clients, TimeProvi
                 ["content"] = m.Content,
             })]),
         };
+        if (endpoint.IsOpenRouter)
+        {
+            // OpenRouter reports tokens and cost in the reply when asked, and can be told to use only hosts that keep no data.
+            body["usage"] = new JsonObject { ["include"] = true };
+            if (endpoint.DenyDataCollection)
+            {
+                body["provider"] = new JsonObject { ["data_collection"] = "deny", ["zdr"] = true };
+            }
+        }
         using var request = NewRequest(endpoint, HttpMethod.Post, "chat/completions");
         request.Content = JsonContent.Create(body);
 
@@ -35,8 +44,18 @@ public sealed class OpenAiCompatibleClient(IHttpClientFactory clients, TimeProvi
         {
             throw Fail(endpoint, LlmFailureKind.BadResponse, $"{endpoint.Host} answered, but not in the form a chat model should. Check that the base URL ends in /v1 or the like.");
         }
-        return text;
+        return new LlmReply(text, ReadUsage(json));
     }
+
+    private static LlmUsage ReadUsage(JsonNode? json)
+    {
+        var usage = json?["usage"];
+        return new LlmUsage(Count(usage?["prompt_tokens"]), Count(usage?["completion_tokens"]), Cost(usage?["cost"]));
+    }
+
+    private static int Count(JsonNode? node) => node is JsonValue value && value.TryGetValue<int>(out var count) ? count : 0;
+
+    private static decimal? Cost(JsonNode? node) => node is JsonValue value && value.TryGetValue<decimal>(out var cost) ? cost : null;
 
     public async Task<IReadOnlyList<string>> ListModelsAsync(LlmEndpoint endpoint, CancellationToken cancellationToken)
     {
@@ -108,6 +127,10 @@ public sealed class OpenAiCompatibleClient(IHttpClientFactory clients, TimeProvi
         {
             return Fail(endpoint, LlmFailureKind.Unauthorized, $"{host} turned down the API key. Check it, or replace it with a new one.");
         }
+        if (status == HttpStatusCode.PaymentRequired)
+        {
+            return Fail(endpoint, LlmFailureKind.NoCredit, $"{host} says the account has no credit left.");
+        }
         if (status == HttpStatusCode.NotFound && isModelCall)
         {
             return Fail(endpoint, LlmFailureKind.ModelNotFound, $"{host} has no model called {endpoint.Model}.");
@@ -137,6 +160,6 @@ public sealed class OpenAiCompatibleClient(IHttpClientFactory clients, TimeProvi
     private LlmFailureException Fail(LlmEndpoint endpoint, LlmFailureKind kind, string message)
     {
         logger.LogWarning("The language model call failed: {Kind} at {Host} with model {Model}", kind, endpoint.Host, endpoint.Model);
-        return new LlmFailureException(new LlmFailure(kind, message));
+        return new LlmFailureException(new LlmFailure(kind, message, endpoint.ProviderId));
     }
 }

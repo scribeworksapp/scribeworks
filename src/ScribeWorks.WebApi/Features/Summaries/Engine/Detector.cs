@@ -20,7 +20,7 @@ public sealed class Detector(ILlmClient client) : IDetector
         var messages = DetectPrompt.Build(transcript, sample, candidates);
         for (var attempt = 0; attempt < Attempts; attempt++)
         {
-            var reply = await client.CompleteAsync(endpoint, messages, cancellationToken);
+            var reply = (await client.CompleteAsync(endpoint, messages, cancellationToken)).Text;
             var scores = DetectReplyParser.Parse(reply, candidates);
             if (scores.Count == 0)
             {

@@ -113,7 +113,7 @@ public sealed class SummaryEngine(ILlmClient client) : ISummaryEngine
     {
         try
         {
-            return await client.CompleteAsync(endpoint, messages, cancellationToken);
+            return (await client.CompleteAsync(endpoint, messages, cancellationToken)).Text;
         }
         catch (LlmFailureException failure) when (what != null)
         {
