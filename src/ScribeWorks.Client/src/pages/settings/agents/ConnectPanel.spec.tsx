@@ -79,6 +79,20 @@ test('connect: setup text names Google, or the identity proxy behind one', async
   await expect(proxied).not.toContainText('Google');
 });
 
+for (const authOptions of ['failed', 'absent'] as const) {
+  test(`connect: setup text doesn't guess a sign-in when the options are ${authOptions}`, async ({
+    mount,
+  }) => {
+    const component = await mount(<ConnectPanelStory patch={member} authOptions={authOptions} />);
+    const panel = component.getByRole('tabpanel');
+    await expect(panel).toContainText('sign in and press Allow');
+    await expect(panel).not.toContainText('Google');
+    await component.getByRole('tab', { name: 'ChatGPT' }).click();
+    await expect(panel).toContainText('Sign in and press Allow');
+    await expect(panel).not.toContainText('Google');
+  });
+}
+
 test('connect: Copy and Add to Cursor use the secondary button style', async ({ mount }) => {
   const component = await mount(<ConnectPanelStory patch={member} />);
   const copy = component.getByRole('button', { name: 'Copy MCP server address' });

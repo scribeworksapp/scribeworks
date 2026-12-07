@@ -36,7 +36,10 @@ export function CopyField({
           {value}
         </pre>
       ) : (
-        <code aria-label={label} className="break-all font-mono text-meta text-ink">
+        <code
+          aria-label={label}
+          className="break-words [overflow-wrap:anywhere] font-mono text-meta text-ink"
+        >
           {value}
         </code>
       )}

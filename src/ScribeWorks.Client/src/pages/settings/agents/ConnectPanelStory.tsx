@@ -17,11 +17,14 @@ export function ConnectPanelStory({
   golden = 'agents/agents-page.json',
   patch,
   proxy = false,
+  authOptions,
 }: {
   golden?: string;
   patch?: Partial<AgentsView>;
   // Serve the identity-proxy sign-in options instead of Google's.
   proxy?: boolean;
+  // Make the options request fail (500) or come back empty (204), for the text that must not guess a sign-in.
+  authOptions?: 'failed' | 'absent';
 }) {
   const [view, setView] = useState<AgentsView | null>(null);
   useState(() => {
@@ -29,9 +32,14 @@ export function ConnectPanelStory({
     story.calls = [];
     story.changed = 0;
     stubContract({
-      'GET /api/auth/options': proxy
-        ? 'identity/auth-options-proxy.json'
-        : 'identity/auth-options.json',
+      'GET /api/auth/options':
+        authOptions === 'failed'
+          ? { status: 500 }
+          : authOptions === 'absent'
+            ? { status: 204 }
+            : proxy
+              ? 'identity/auth-options-proxy.json'
+              : 'identity/auth-options.json',
       'GET /api/agents': golden,
       'PUT /api/admin/agents': 'agents/agents-page.json',
     });

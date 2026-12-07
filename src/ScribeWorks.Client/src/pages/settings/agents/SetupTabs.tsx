@@ -6,10 +6,13 @@ import { cursorInstallLink } from './cursorInstallLink';
 const TABS = ['Claude', 'Cursor', 'ChatGPT', 'Other clients'] as const;
 type Tab = (typeof TABS)[number];
 
-// The sign-in a person will meet in the browser window: the identity proxy's own name behind one, otherwise Google.
-function useSignInName(): string {
+// How the setup text names the sign-in: Google only in Google mode, the proxy's name only behind a proxy, and a plain
+// "sign in" while the options are missing or sign-in is off, because a wrong name is worse than none.
+function useSignInVia(): string {
   const options = useAuthOptions();
-  return options?.mode === 'proxy' && options.proxy ? options.proxy.name : 'Google';
+  if (options?.mode === 'google') return ' with Google';
+  if (options?.mode === 'proxy' && options.proxy) return ` with ${options.proxy.name}`;
+  return '';
 }
 
 const claudeCommand = (url: string) => `claude mcp add --transport http scribeworks ${url}`;
@@ -86,7 +89,7 @@ export function SetupTabs({ url }: { url: string }) {
 }
 
 function ClaudeSteps({ url }: { url: string }) {
-  const signIn = useSignInName();
+  const via = useSignInVia();
   return (
     <>
       <div className="grid gap-6 md:grid-cols-2">
@@ -100,8 +103,7 @@ function ClaudeSteps({ url }: { url: string }) {
               Choose <b>Add custom connector</b>. Name it ScribeWorks and paste the address above.
             </li>
             <li>
-              Press <b>Connect</b>. A ScribeWorks window opens: sign in with {signIn} and press
-              Allow.
+              Press <b>Connect</b>. A ScribeWorks window opens: sign in{via} and press Allow.
             </li>
           </ol>
           <p className="text-ink-muted">
@@ -153,7 +155,7 @@ function CursorSteps({ url }: { url: string }) {
 }
 
 function ChatGptSteps() {
-  const signIn = useSignInName();
+  const via = useSignInVia();
   return (
     <>
       <ol className="grid list-decimal gap-1 pl-5">
@@ -166,7 +168,7 @@ function ChatGptSteps() {
           authentication.
         </li>
         <li>
-          Press <b>Connect</b>. Sign in with {signIn} and press Allow.
+          Press <b>Connect</b>. Sign in{via} and press Allow.
         </li>
       </ol>
       <p className="text-ink-muted">
