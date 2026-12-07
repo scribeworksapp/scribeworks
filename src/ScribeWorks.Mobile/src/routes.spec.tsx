@@ -10,6 +10,7 @@ import Shared from '../app/shared';
 import Buttons from '../app/buttons-and-shortcuts';
 import LockScreenStart from '../app/lock-screen-start';
 import Vocabulary from '../app/vocabulary';
+import DevDiarization from '../app/dev/diarization';
 import SharedRecording from '../app/shared-recording/[id]';
 import SignIn from '../app/sign-in';
 import { screenTestIds } from './screens/screenTestIds';
@@ -64,6 +65,12 @@ const routes = [
     file: 'shared-recording/[id]',
     component: SharedRecording,
     testId: screenTestIds.sharedRecording,
+  },
+  {
+    url: '/dev/diarization',
+    file: 'dev/diarization',
+    component: DevDiarization,
+    testId: screenTestIds.devDiarization,
   },
 ];
 

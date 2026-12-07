@@ -12,3 +12,6 @@ allowBuilds:
   '@parcel/watcher': false
   # Dev-only SQLite for Vitest (src/nativeDeps.test.ts). Builds its native binding on install.
   better-sqlite3: true
+
+patchedDependencies:
+  react-native-sherpa-onnx@0.4.4: patches/react-native-sherpa-onnx@0.4.4.patch

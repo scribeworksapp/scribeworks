@@ -37,6 +37,7 @@ jobs:
               - src/package.json
               - src/pnpm-workspace.yaml
               - src/pnpm-lock.yaml
+              - src/patches/**
               - .github/workflows/ci.yml
             mobile:
               - *workspace
@@ -46,6 +47,7 @@ jobs:
               - src/ScribeWorks.Mobile/app.json
               - src/ScribeWorks.Mobile/package.json
               - src/pnpm-lock.yaml
+              - src/patches/**
               - src/ScribeWorks.Mobile/assets/**
               - src/ScribeWorks.Mobile/modules/**
               - src/ScribeWorks.Mobile/targets/**
