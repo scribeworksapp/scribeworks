@@ -108,7 +108,13 @@ export function SplitLineMenu({ segment, via, at, splitAt, lineElement = null, o
       listbox.current?.querySelectorAll<HTMLElement>('[role="option"]') ?? [],
     );
     const at = options.indexOf(document.activeElement as HTMLElement);
-    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+    if (event.key === 'Escape' || event.key === 'Tab') {
+      // Escape closes only the list; Tab leaves the focus on the picker row, inside the dialog's trap.
+      event.preventDefault();
+      event.stopPropagation();
+      setPicking(false);
+      menu.current?.querySelector<HTMLElement>('[data-testid="second-part-picker"]')?.focus();
+    } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault();
       event.stopPropagation();
       const next = at + (event.key === 'ArrowDown' ? 1 : -1);
@@ -150,8 +156,8 @@ export function SplitLineMenu({ segment, via, at, splitAt, lineElement = null, o
       data-testid={testIds.splitMenu}
       data-index={segment.index}
       data-via={via}
-      style={{ left, top }}
-      className="panel fixed z-50 grid w-72 gap-1 p-2 shadow-lg"
+      style={{ left, top, maxHeight: `calc(100vh - ${top}px - 8px)` }}
+      className="panel fixed z-50 grid w-72 gap-1 overflow-y-auto p-2 shadow-lg"
       onKeyDown={arrows}
     >
       <div role="menu" aria-label="What to do with this line" className="grid gap-0.5">
@@ -275,9 +281,10 @@ export function SplitLineMenu({ segment, via, at, splitAt, lineElement = null, o
             <div
               ref={listbox}
               role="listbox"
+              data-escape-closes-inner=""
               aria-labelledby={labelId}
               onKeyDown={listKeys}
-              className="grid gap-0.5 rounded-lg border border-edge p-1"
+              className="grid max-h-48 gap-0.5 overflow-y-auto rounded-lg border border-edge p-1"
             >
               {[...rows.map((row) => ({ id: row.id, row })), { id: newSpeaker, row: null }].map(
                 ({ id, row }) => (
