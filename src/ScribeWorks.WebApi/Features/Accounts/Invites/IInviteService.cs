@@ -14,6 +14,10 @@ public interface IInviteService
     // Soft cancel. NotFound for an unknown, used or cancelled invite.
     Task CancelAsync(Guid inviteId);
 
+    // Changes the role an open invite gives (C5): "member" or "admin", else BadRequestException("bad_role"). NotFound for an
+    // unknown, used or cancelled invite.
+    Task SetRoleAsync(Guid inviteId, string? role);
+
     // For the invite page.
     Task<InviteView> LookupAsync(string token);
 
