@@ -141,3 +141,28 @@ test('a failed load shows the server words and no tables', async ({ mount }) => 
   await expect(component.getByRole('alert')).toHaveText('A template needs a name.');
   await expect(component.getByRole('table')).toHaveCount(0);
 });
+
+test('an empty Your templates says so instead of an empty table', async ({ mount }) => {
+  const component = await mount(
+    <TemplatesSectionStory
+      routes={{ [list]: '__fixtures__/summary-templates-yours-empty.json' }}
+    />,
+  );
+
+  await expect(component.getByTestId('no-own-templates')).toContainText('no templates of your own');
+  await expect(component.getByRole('table', { name: 'Your templates' })).toHaveCount(0);
+  await expect(component.getByRole('table', { name: 'Server templates' })).toBeVisible();
+});
+
+test('Built-in does not wrap and Edit and Duplicate sit side by side', async ({ mount }) => {
+  const component = await mount(<TemplatesSectionStory routes={{ [list]: admin }} />);
+
+  const meeting = row(component, 'Meeting');
+  const pill = meeting.getByText('Built-in', { exact: true });
+  const pillBox = (await pill.boundingBox())!;
+  expect(pillBox.height).toBeLessThan(30);
+  const edit = (await meeting.getByRole('link', { name: /Edit/ }).boundingBox())!;
+  const duplicate = (await meeting.getByRole('button', { name: /Duplicate/ }).boundingBox())!;
+  expect(Math.abs(edit.y - duplicate.y)).toBeLessThan(4);
+  expect(duplicate.x).toBeGreaterThan(edit.x + edit.width);
+});

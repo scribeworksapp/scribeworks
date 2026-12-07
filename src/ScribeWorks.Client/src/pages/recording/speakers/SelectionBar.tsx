@@ -13,7 +13,7 @@ function moveErrorText(error: unknown): string {
   return 'Couldn’t move these lines. Try again.';
 }
 
-// W9: the count and time span of the ticked lines, with Move to (a speaker, or a new one) and Play.
+// W9: pinned to the bottom of the window, as drawn, so its menu opens upward and stays on screen. The count and time span of the ticked lines, with Move to (a speaker, or a new one) and Play.
 export function SelectionBar() {
   const { recording, apply, playClip } = useSpeakerActions();
   const { enabled, selected, clear } = useLineSelection();
@@ -90,7 +90,7 @@ export function SelectionBar() {
       data-testid={testIds.selectionBar}
       role="region"
       aria-label="Selected lines"
-      className="sticky top-2 z-10 mx-auto my-2 grid w-fit max-w-full gap-2 rounded-xl bg-ink p-2 text-panel shadow-lg"
+      className="fixed bottom-20 left-1/2 z-30 grid w-fit max-w-[calc(100vw-2rem)] -translate-x-1/2 gap-2 rounded-xl bg-ink p-2 text-panel shadow-lg"
     >
       <div className="flex items-center gap-3">
         <span className="px-1 font-bold">{count}</span>
@@ -115,8 +115,11 @@ export function SelectionBar() {
               aria-label={`Move ${count} to`}
               ref={menu}
               onKeyDown={menuKeys}
-              className="absolute left-0 top-full z-20 mt-1 grid min-w-56 gap-0.5 rounded-xl border border-edge bg-panel p-1 text-ink shadow-lg"
+              className="absolute bottom-full left-0 z-20 mb-1 grid min-w-56 gap-0.5 rounded-xl border border-edge bg-panel p-1 text-ink shadow-lg"
             >
+              <p className="px-2 pt-1 pb-0.5 text-xs font-bold tracking-widest text-ink-muted uppercase">
+                Move {count} to
+              </p>
               {recording.speakers.rows.map((row) => (
                 <button
                   key={row.id}

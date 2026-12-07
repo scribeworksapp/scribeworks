@@ -34,6 +34,17 @@ public class RunnerVersionTests : RunnerFixture
     }
 
     [Test]
+    public async Task Run_WhenEngineProposesATitle_ShouldStoreItOnTheVersion()
+    {
+        Engine.SuggestedTitle = "Roadmap and Android beta";
+        var (id, _) = await QueuedAsync(mode: "fixed", fixedKey: BuiltInTemplates.MEETING);
+
+        await RunAsync(id);
+
+        (await Probe.ReadAsync(id))!.Current!.SuggestedTitle.ShouldBe("Roadmap and Android beta");
+    }
+
+    [Test]
     public async Task Run_WhenAPersonAsked_ShouldMarkTheVersionTheirs()
     {
         var asker = Guid.NewGuid();

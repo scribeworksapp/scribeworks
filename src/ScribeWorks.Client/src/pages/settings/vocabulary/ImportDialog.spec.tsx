@@ -87,3 +87,19 @@ test('a failed import keeps the preview', async ({ mount, page }) => {
   await expect(page.getByTestId('import-row')).toHaveCount(5);
   await expect(page.getByRole('button', { name: 'Import 3 words' })).toBeEnabled();
 });
+
+test('each outcome shows as a pill and the chosen file is named', async ({ mount, page }) => {
+  await mount(<ImportDialogStory />);
+  await page.getByLabel('CSV file').setInputFiles(csv);
+
+  await expect(page.getByTestId('import-file')).toContainText('words.csv');
+  const pills = page.getByTestId('import-pill');
+  await expect(pills).toHaveCount(5);
+  const outcomes = ['New', 'Adds 1 heard-as', 'New · common word', 'Skipped · already there'];
+  for (const [i, text] of outcomes.entries()) {
+    await expect(pills.nth(i)).toHaveText(text);
+    await expect(page.getByTestId('import-row').nth(i).getByTestId('import-pill')).toBeVisible();
+  }
+  await expect(pills.nth(4)).toHaveText('Row 31 · no write-as');
+  await expect(page.getByTestId('import-row').nth(4)).toHaveAttribute('data-outcome', 'problem');
+});

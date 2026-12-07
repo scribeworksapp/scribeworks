@@ -3,9 +3,9 @@ import { SpeakerAvatar } from './SpeakerAvatar';
 import { useSpeakerActions } from './SpeakerActions';
 import { testIds } from './testIds';
 
-// The avatar and name that start a turn. A speaker with no name yet is a button that opens the naming dialog.
+// The avatar and name that start a turn. For an owner, a speaker with no name yet is a button that opens the naming dialog; a viewer gets plain text.
 export function TurnHeader({ speaker }: { speaker: SpeakerRow | null }) {
-  const { openName } = useSpeakerActions();
+  const { recording, openName } = useSpeakerActions();
   if (speaker === null) return null;
   return (
     <div
@@ -14,7 +14,7 @@ export function TurnHeader({ speaker }: { speaker: SpeakerRow | null }) {
       className="flex min-w-0 items-center gap-2 px-3 pt-1"
     >
       <SpeakerAvatar row={speaker} size="md" />
-      {speaker.name === null ? (
+      {speaker.name === null && recording.access === 'owner' ? (
         <button
           type="button"
           onClick={() => openName(speaker.id)}

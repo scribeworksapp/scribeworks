@@ -32,6 +32,19 @@ public class SummarySettingsEnvironmentTests : SummarySettingsFixture
     }
 
     [Test]
+    public async Task PutSettings_WhenEnvSetsKeyAndClearApiKey_ShouldIgnoreTheFlag()
+    {
+        var body = System.Text.Json.JsonSerializer.SerializeToNode(AdminRequest(null))!.AsObject();
+        body["clearApiKey"] = true;
+
+        var response = await Client.PutAsJsonAsync(SETTINGS, body);
+        var endpoint = (await response.Content.ReadFromJsonAsync<JsonNode>())!["admin"]!["endpoint"]!;
+
+        endpoint["hasKey"]!.GetValue<bool>().ShouldBeTrue();
+        endpoint["keyHint"]!.GetValue<string>().ShouldBe("9z8y");
+    }
+
+    [Test]
     public async Task GetSettings_WhenEnvSetsEndpoint_ShouldNameEnvHostToMembers()
     {
         using var member = ClientFor(await TestUsers.ApprovedAsync("env-member@example.test"));

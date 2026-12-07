@@ -773,3 +773,67 @@ for (const scheme of ['light', 'dark'] as const) {
     await expect(component).toHaveScreenshot(`recording-linked-${scheme}.png`);
   });
 }
+
+const speakersGolden = (name: string) =>
+  JSON.parse(
+    readFileSync(
+      new URL(`../../../contracts/speakers/recording-page-${name}.json`, import.meta.url),
+      'utf8',
+    ),
+  ) as RecordingPage;
+
+test('RecordingPage_WhenOwnerWithSpeakers_ShouldShowCountAndRenameHint', async ({
+  mount,
+  page,
+}) => {
+  const view = speakersGolden('many-speakers');
+  await page.route(`**/api/recordings/${view.id}`, (r) => r.fulfill({ json: view }));
+  const component = await mount(<RecordingPageStory />, {
+    hooksConfig: { route: `/recordings/${view.id}` },
+  });
+
+  await expect(component.getByText(`${view.speakers.rows.length} speakers`)).toBeVisible();
+  await expect(component.getByText('click a name to rename')).toBeVisible();
+});
+
+test('RecordingPage_WhenViewerWithSpeakers_ShouldShowCountWithoutRenameHint', async ({
+  mount,
+  page,
+}) => {
+  const view = {
+    ...speakersGolden('many-speakers'),
+    ...viewerGolden,
+    speakers: speakersGolden('many-speakers').speakers,
+  } as RecordingPage;
+  await page.route(`**/api/recordings/${view.id}`, (r) => r.fulfill({ json: view }));
+  const component = await mount(<RecordingPageStory />, {
+    hooksConfig: { route: `/recordings/${view.id}` },
+  });
+
+  await expect(component.getByText(`${view.speakers.rows.length} speakers`)).toBeVisible();
+  await expect(component.getByText('click a name to rename')).toHaveCount(0);
+});
+
+test('RecordingPage_WhenViewer_ShouldTintTheBannerInfoAndOfferNoSummaryDownloads', async ({
+  mount,
+  page,
+}) => {
+  await page.route(`**/api/recordings/${id}`, (r) => r.fulfill({ json: { ...viewerGolden, id } }));
+  const component = await mount(<RecordingPageStory />, route);
+
+  const banner = component.getByText('shared this with you').locator('xpath=ancestor::div[1]');
+  await expect(banner).toHaveCSS('background-color', 'rgb(228, 237, 246)');
+  await expect(component.locator('a[href*="/summary/download"]')).toHaveCount(0);
+});
+
+test('RecordingPage_WhenCleaned_ShouldShowThePillInTheMetaLine', async ({ mount, page }) => {
+  const cleanup = JSON.parse(
+    readFileSync(new URL('../../../contracts/cleanup/cleanup-ready.json', import.meta.url), 'utf8'),
+  ) as CleanupView;
+  await page.route(`**/api/recordings/${id}`, (r) => r.fulfill({ json: { ...golden, cleanup } }));
+  const component = await mount(<RecordingPageStory />, route);
+
+  const pill = component.getByTestId(cleanupTestIds.pill);
+  await expect(pill).toBeVisible();
+  await expect(pill.locator('xpath=ancestor::p[1]')).toContainText(golden.lengthLabel);
+});

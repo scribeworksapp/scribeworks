@@ -38,6 +38,7 @@ export function WebhookPage() {
   const [load, setLoad] = useState<Load>({ state: 'loading' });
   const [shown, setShown] = useState<Shown | null>(null);
   const [reRead, setReRead] = useState(0);
+  const [logVersion, setLogVersion] = useState(0);
   const [previewHost, setPreviewHost] = useState<HTMLElement | null>(null);
 
   useEffect(() => {
@@ -92,6 +93,13 @@ export function WebhookPage() {
       <div className="flex flex-wrap items-center gap-3">
         <h1 className="page-title">{view.id === null ? 'New webhook' : view.name}</h1>
         {view.status !== null && <StatusPill status={view.status} />}
+        <TestEventPanel
+          view={view}
+          onSent={() => {
+            setLogVersion((n) => n + 1);
+            setReRead((n) => n + 1);
+          }}
+        />
       </div>
       {here !== null && (
         <nav aria-label="Webhook" className="flex gap-1 border-b border-edge">
@@ -99,7 +107,7 @@ export function WebhookPage() {
             Settings
           </NavLink>
           <NavLink to={`${here}/deliveries`} className={tabClass}>
-            Deliveries
+            Deliveries <span className="font-normal text-ink-muted">{view.deliveriesCount}</span>
           </NavLink>
         </nav>
       )}
@@ -115,7 +123,7 @@ export function WebhookPage() {
           }}
         />
       ) : onDeliveries && view.id !== null ? (
-        <DeliveryLog webhookId={view.id} recordingId={recordingId} />
+        <DeliveryLog webhookId={view.id} recordingId={recordingId} reloadKey={logVersion} />
       ) : (
         <div className="grid items-start gap-4 lg:grid-cols-[1fr_360px]">
           <WebhookForm
@@ -133,7 +141,6 @@ export function WebhookPage() {
             )}
           </WebhookForm>
           <div className="grid gap-4">
-            <TestEventPanel view={view} />
             <div ref={setPreviewHost} className="panel p-4 empty:hidden" />
             <section className="panel grid gap-2 p-4">
               <h3 className="text-xs font-bold tracking-wider text-ink-muted uppercase">

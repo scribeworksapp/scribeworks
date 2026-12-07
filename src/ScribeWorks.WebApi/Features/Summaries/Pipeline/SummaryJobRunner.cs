@@ -35,11 +35,7 @@ public sealed class SummaryJobRunner(
 
         var recording = await db.Recordings.SingleAsync(r => r.Id == recordingId, cancellationToken);
         var setup = await settings.GetAsync(cancellationToken);
-        var segments = await db.RecordingSegments
-            .Where(s => s.RecordingId == recordingId)
-            .OrderBy(s => s.Index)
-            .Select(s => new TranscriptSegment(s.Index, s.StartMs, s.EndMs, s.Text))
-            .ToListAsync(cancellationToken);
+        var segments = await SegmentsWithSpeakers.LoadAsync(db, recording, cancellationToken);
         if (setup.Endpoint == null)
         {
             await FailAsync(summary, "Summaries aren't set up on this server. An admin can add a language model in Settings.", cancellationToken);
@@ -152,6 +148,7 @@ public sealed class SummaryJobRunner(
             Model = endpoint.Model,
             Host = endpoint.Host,
             Parts = result.Parts,
+            SuggestedTitle = result.SuggestedTitle,
             ByUserId = summary.RequestedByUserId,
             MadeAt = now,
         });

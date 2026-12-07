@@ -9,7 +9,7 @@ export function ViewerBanner({
   sharedLabel: string | null;
 }) {
   return (
-    <div className="flex items-center justify-between gap-3 rounded-lg bg-signal-soft px-4 py-3 text-ink-muted">
+    <div className="flex items-center justify-between gap-3 rounded-lg bg-info-soft px-4 py-3 text-ink-muted">
       <span className="inline-flex items-center gap-2">
         <Icon size={16}>
           <path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z" />

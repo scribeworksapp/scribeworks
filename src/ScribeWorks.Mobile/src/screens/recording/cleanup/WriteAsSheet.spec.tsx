@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { createFakeRecordingsApi } from '../../../core/upload/fakeUpload';
 import { ApiFailure } from '../../../core/upload/RecordingsApi';
 import { ServicesProvider } from '../../../services/ServicesProvider';
@@ -81,6 +81,18 @@ describe('WriteAsSheet', () => {
     const server = screen.getByRole('radio', { name: 'Server, admins only' });
     expect(server).toBeDisabled();
     expect(screen.getByRole('radio', { name: 'My vocabulary' })).toBeSelected();
+  });
+
+  it('The Server segment shows the lock for a non-admin', async () => {
+    await mount({ isAdmin: false });
+    const server = screen.getByRole('radio', { name: 'Server, admins only' });
+    expect(within(server).getByTestId('write-as-server-lock')).toBeOnTheScreen();
+  });
+
+  it('The Server segment has no lock for an admin', async () => {
+    await mount({ isAdmin: true });
+    const admin = await screen.findByRole('radio', { name: 'Server' });
+    expect(within(admin).queryByTestId('write-as-server-lock')).not.toBeOnTheScreen();
   });
 
   it('lets an admin save to the server list', async () => {

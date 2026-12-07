@@ -7,7 +7,10 @@ namespace ScribeWorks.WebApi.Features.Summaries.Engine;
 // part at the start of the next. A single segment bigger than the budget is a part of its own.
 public static class TranscriptSplitter
 {
-    public static string Line(TranscriptSegment segment) => $"[{RecordingLabels.Time(segment.StartMs)}] {segment.Text.Trim()}";
+    public static string Line(TranscriptSegment segment)
+        => segment.Speaker == null
+            ? $"[{RecordingLabels.Time(segment.StartMs)}] {segment.Text.Trim()}"
+            : $"[{RecordingLabels.Time(segment.StartMs)}] {segment.Speaker}: {segment.Text.Trim()}";
 
     public static IReadOnlyList<TranscriptPart> Split(IReadOnlyList<TranscriptSegment> segments, int budgetTokens)
     {

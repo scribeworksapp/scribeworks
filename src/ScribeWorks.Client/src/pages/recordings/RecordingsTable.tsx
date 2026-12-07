@@ -5,10 +5,23 @@ import type { RecordingRow } from '../../api/recordingsTypes';
 import { summaryApi } from '../../api/summary';
 import type { SummaryRowLabel } from '../../api/summaryTypes';
 import { isDefaultTitle } from './isDefaultTitle';
+import { CheckIcon, WarnIcon } from '../../components/icons';
 import { LockScreenTag } from '../../components/LockScreenTag';
 import { RecordingSourceIcon } from './RecordingSourceIcon';
 
 const TH = 'bg-ground px-3 py-2 text-xs font-semibold uppercase tracking-[0.04em] text-ink-faint';
+const PILL = 'inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-bold';
+
+// One style per kind the server sends: has (green, check), running (blue), failed (danger, warning),
+// none with a reason such as "Too short" (outlined). A plain "None" stays unstyled text.
+function pillClass(pill: SummaryRowLabel): string | undefined {
+  if (pill.kind === 'has') return `${PILL} bg-ok-soft text-ok`;
+  if (pill.kind === 'running') return `${PILL} bg-info-soft text-info`;
+  if (pill.kind === 'failed') return `${PILL} bg-danger-soft text-danger`;
+  if (pill.label !== 'None') return `${PILL} border border-edge-strong text-ink-muted`;
+  return undefined;
+}
+
 const TD = 'h-[31px] border-t border-edge px-3 text-ink-dim whitespace-nowrap';
 
 // The pill for a row's summary. A row with none shows "None · Summarise"; Summarise posts and the pill
@@ -41,7 +54,9 @@ function SummaryPill({
 
   return (
     <span>
-      <span className={pill.kind === 'failed' ? 'font-semibold text-danger' : undefined}>
+      <span className={pillClass(pill) ?? 'text-ink-muted'}>
+        {pill.kind === 'has' && <CheckIcon size={13} />}
+        {pill.kind === 'failed' && <WarnIcon size={13} />}
         {pill.label}
       </span>
       {pill.kind === 'none' && pill.label === 'None' && row.access === 'owner' && (
@@ -49,7 +64,7 @@ function SummaryPill({
           {' · '}
           <button
             type="button"
-            className="font-semibold text-ink underline"
+            className="font-semibold text-signal-text underline"
             disabled={busy}
             aria-label={`Summarise ${row.title}`}
             onClick={() => void summarise()}

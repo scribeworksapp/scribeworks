@@ -100,6 +100,18 @@ describe('SpeakersTranscript', () => {
     expect(screen.getAllByText('Name').length).toBeGreaterThan(0);
   });
 
+  it('Turns_WithoutOnName_ShouldShowNamesAsPlainText', async () => {
+    const view = await fakeView();
+    await render(
+      <SpeakersTranscript view={view} playheadMs={0} playingIndex={-1} onSeek={jest.fn()} />,
+    );
+
+    const name = screen.getAllByTestId(`speaker-name-${view.speakers.rows[0].id}`)[0];
+
+    expect(name.props.onPress).toBeUndefined();
+    expect(screen.queryByText('Name')).not.toBeOnTheScreen();
+  });
+
   it('Turns_AboveSixSpeakers_ShouldUseGreyNumberedAvatars', async () => {
     const view = await fakeView();
     const rows: SpeakerRow[] = Array.from({ length: 7 }, (_, i) => ({

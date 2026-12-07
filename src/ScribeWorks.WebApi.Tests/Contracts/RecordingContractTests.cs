@@ -91,7 +91,7 @@ public class RecordingContractTests : RecordingsFixture
             "/api/recordings/x/audio", "m4a · 27.1 MB", [new SegmentView(0, 0, 4200, "00:00:00", "Okay.", null)],
             new SpeakersView("none", null, null, null, null, null, null, null, [], []),
             "viewer", "Mia Chen", null, "Shared 4 Dec", false, null,
-            new SummaryCardView("none", "No summary yet", null, null, null, null, null, null, null, null, null, false, null, false, null, [], null, null, null),
+            Golden.Load("summaries/summary-card-ready.json").Deserialize<SummaryCardView>(JsonSerializerOptions.Web)! with { Details = null, CanSetUp = false, PollAfterMs = null, SuggestedTitle = null },
             Golden.Load("cleanup/cleanup-page.json").Deserialize<CleanupView>(JsonSerializerOptions.Web)!);
 
         RoundTrip<RecordingPageView>("recordings/recording-page-viewer.json").ShouldNotBeNull();

@@ -36,7 +36,7 @@ test('form: an existing webhook shows its values and saves with update', async (
   await expect(component.getByLabel('Endpoint URL', { exact: true })).toHaveValue(
     'https://hooks.zapier.com/hooks/catch/1840221/3kq9z/',
   );
-  await expect(component.getByTestId('events-count')).toHaveText('2 of 6');
+  await expect(component.getByTestId('events-count')).toHaveText('3 of 6');
   await expect(component.getByRole('switch', { name: /Active/ })).toBeChecked();
 
   await component.getByLabel('Name', { exact: true }).fill('Renamed');
@@ -47,31 +47,20 @@ test('form: an existing webhook shows its values and saves with update', async (
   expect(await writes(page)).toEqual([`PATCH ${HOOK}`]);
 });
 
-test('form: an event whose feature is off is greyed out and says why', async ({ mount }) => {
+test('form: every event is on offer now that the server raises all six', async ({ mount }) => {
   const component = await mount(<WebhookFormStory start="edit" />);
 
-  const cleanup = component.getByRole('checkbox', { name: /cleanup\.ready/ });
-  await expect(cleanup).toBeDisabled();
-  await expect(cleanup).not.toBeChecked();
-  const option = component.getByTestId('event-option').filter({ hasText: 'cleanup.ready' });
-  await expect(option).toContainText('Not on this server yet');
-  await expect(option).toContainText('Nothing on this server sends it yet.');
+  for (const type of ['cleanup', 'summary', 'speakers'])
+    await expect(component.getByRole('checkbox', { name: new RegExp(`^${type}`) })).toBeEnabled();
+  await expect(component.getByText('Not on this server yet')).toHaveCount(0);
 });
 
-test('form: Select all ticks only the available events', async ({ mount }) => {
+test('form: Select all ticks every event', async ({ mount }) => {
   const component = await mount(<WebhookFormStory start="new" />);
 
   await component.getByRole('button', { name: 'Select all' }).click();
 
-  await expect(component.getByTestId('events-count')).toHaveText('3 of 6');
-  for (const type of ['recording.uploaded', 'transcript.ready', 'recording.deleted'])
-    await expect(
-      component.getByRole('checkbox', { name: new RegExp(type.replace('.', '\\.')) }),
-    ).toBeChecked();
-  for (const type of ['cleanup', 'summary', 'speakers'])
-    await expect(
-      component.getByRole('checkbox', { name: new RegExp(`^${type}`) }),
-    ).not.toBeChecked();
+  await expect(component.getByTestId('events-count')).toHaveText('6 of 6');
 });
 
 test('form: the preview follows the payload choice', async ({ mount }) => {
@@ -165,4 +154,16 @@ test('form: an error that is about no field shows above the buttons', async ({ m
 
   await component.getByRole('button', { name: 'Save changes' }).click();
   await expect(component.getByRole('alert')).toHaveText('Something broke.');
+});
+
+test('form: the https hint shows for a personal webhook and not for a server one', async ({
+  mount,
+}) => {
+  const personal = await mount(<WebhookFormStory start="edit" />);
+  await expect(personal).toContainText('Must start with https.');
+  await personal.unmount();
+
+  const server = await mount(<WebhookFormStory start="edit" patch={{ scope: 'server' }} />);
+  await expect(server).toContainText('ScribeWorks sends a POST with a JSON body to this address.');
+  await expect(server).not.toContainText('Must start with https.');
 });

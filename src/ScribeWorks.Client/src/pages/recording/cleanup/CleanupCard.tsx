@@ -16,7 +16,8 @@ export function CleanupCard({ cleanup, recordingId, canRun = true }: CleanupCard
   if (cleanup.state === 'notSetUp') return null;
   const card = cleanup.card;
   const idle = cleanup.state === 'none' || cleanup.state === 'off';
-  if (!card && !idle) return null;
+  // A viewer of an idle recording has nothing to read and nothing to run: no card, not a bare header (SCR-877).
+  if (!card && (!idle || !canRun)) return null;
 
   const rows: [string, string][] = card
     ? [

@@ -1,3 +1,4 @@
+import { LockIcon } from '../../../components/icons';
 import type { SummaryPrivacy } from '../../../api/summarySettingsTypes';
 
 // W12/W13: where transcripts go, in plain words. Everyone on the server sees it.
@@ -18,37 +19,46 @@ export function PrivacyNote({ privacy, isAdmin }: { privacy: SummaryPrivacy; isA
       </section>
     );
   }
+  const sentTo = (
+    <>
+      the transcript text, its timestamps and the recording's title to{' '}
+      <span className="font-mono font-bold">{privacy.url}</span>
+    </>
+  );
   return (
     <section
       aria-label="Where transcripts go"
       data-testid="summary-privacy"
-      className="panel grid gap-1.5 p-4"
+      className="grid gap-2 rounded-panel bg-info-soft p-4 text-ink"
     >
-      <h3 className="font-bold text-ink">
-        {isAdmin ? 'What leaves this server: transcripts go to ' : 'Your transcripts go to '}
-        {privacy.host}
+      <h3 className="flex items-center gap-2 font-bold text-info">
+        <LockIcon size={18} />
+        <span>
+          {isAdmin ? 'What leaves this server: transcripts go to ' : 'Your transcripts go to '}
+          {privacy.host}
+        </span>
       </h3>
-      <p className="text-meta text-ink-muted">
+      <ul className="ml-6 grid list-disc gap-1 text-meta">
         {isAdmin ? (
           <>
-            For each summary, ScribeWorks sends the transcript text, its timestamps and the
-            recording's title to <span className="font-mono">{privacy.url}</span>. Audio is never
-            sent.
+            <li>For each summary, ScribeWorks sends {sentTo}. Audio is never sent.</li>
+            <li>
+              To keep everything on your own network, point this at Ollama or llama.cpp on a machine
+              you run.
+            </li>
+            <li>Everyone on this server sees this note in their Settings › Summaries.</li>
           </>
         ) : (
           <>
-            Summaries on this server are made by <span className="font-mono">{privacy.model}</span>{' '}
-            through {privacy.host}. Your transcript text and titles are sent there. Audio is never
-            sent. {privacy.adminName}, your admin, chose this. Ask them if you need it changed.
+            <li>
+              Summaries on this server are made by{' '}
+              <span className="font-mono">{privacy.model}</span> through {privacy.host}.
+            </li>
+            <li>Your transcript text and titles are sent there. Audio is never sent.</li>
+            <li>{privacy.adminName}, your admin, chose this. Ask them if you need it changed.</li>
           </>
         )}
-      </p>
-      {isAdmin && (
-        <p className="text-meta text-ink-muted">
-          To keep everything on your own network, point this at Ollama or llama.cpp on a machine you
-          run. Everyone on this server sees this note in their Settings › Summaries.
-        </p>
-      )}
+      </ul>
     </section>
   );
 }

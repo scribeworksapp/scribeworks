@@ -65,14 +65,15 @@ fun RemoteContent(
   onStop: () -> Unit,
   onCancelStop: () -> Unit,
   onConfirmStop: () -> Unit,
+  timerStartMs: Long? = null,
 ) {
   Box(Modifier.fillMaxSize().background(WearColors.Ground)) {
     val state = (link as? LinkState.Connected)?.state
     val active = state != null && (state.phase == "recording" || state.phase == "paused")
     when {
-      state != null && active && confirming -> ConfirmStop(state, nowMs, onCancelStop, onConfirmStop)
+      state != null && active && confirming -> ConfirmStop(state, nowMs, timerStartMs, onCancelStop, onConfirmStop)
       state != null && active -> {
-        Controls(state, nowMs, notice, enabled = true, onPauseResume, onBookmark, onStop)
+        Controls(state, nowMs, timerStartMs, notice, enabled = true, onPauseResume, onBookmark, onStop)
         TimeText(timeSource = timeSource)
       }
       state != null -> {
@@ -80,20 +81,18 @@ fun RemoteContent(
         TimeText(timeSource = timeSource)
       }
       else -> {
-        Controls(null, nowMs, null, enabled = false, onPauseResume, onBookmark, onStop)
+        Controls(null, nowMs, null, null, enabled = false, onPauseResume, onBookmark, onStop)
         TimeText(timeSource = timeSource)
       }
     }
   }
 }
 
-private fun shownMs(state: WatchState, nowMs: Long): Long =
-  if (state.phase == "recording") state.elapsedMs + (nowMs - state.sentAtMs) else state.elapsedMs
-
 @Composable
 private fun Controls(
   state: WatchState?,
   nowMs: Long,
+  timerStartMs: Long?,
   notice: Notice?,
   enabled: Boolean,
   onPauseResume: () -> Unit,
@@ -122,7 +121,7 @@ private fun Controls(
       )
     }
     Text(
-      text = if (state == null) RemoteStrings.NO_TIME else WatchText.time(shownMs(state, nowMs)),
+      text = if (state == null) RemoteStrings.NO_TIME else WatchText.time(RemoteController.shownMs(state, timerStartMs, nowMs)),
       modifier = Modifier.testTag("time"),
       color = if (state == null) WearColors.InkMuted else WearColors.Ink,
       style = MaterialTheme.typography.numeralMedium,
@@ -241,7 +240,7 @@ private fun NotRecording(notice: Notice?) {
 }
 
 @Composable
-private fun ConfirmStop(state: WatchState, nowMs: Long, onCancel: () -> Unit, onConfirm: () -> Unit) {
+private fun ConfirmStop(state: WatchState, nowMs: Long, timerStartMs: Long?, onCancel: () -> Unit, onConfirm: () -> Unit) {
   Column(
     Modifier.fillMaxSize(),
     horizontalAlignment = Alignment.CenterHorizontally,
@@ -260,7 +259,7 @@ private fun ConfirmStop(state: WatchState, nowMs: Long, onCancel: () -> Unit, on
     )
     Spacer(Modifier.height(3.dp))
     val marks = WatchText.bookmarks(state.bookmarkCount)
-    val summary = WatchText.time(shownMs(state, nowMs)) + if (marks.isEmpty()) "" else " · $marks"
+    val summary = WatchText.time(RemoteController.shownMs(state, timerStartMs, nowMs)) + if (marks.isEmpty()) "" else " · $marks"
     Text(summary, Modifier.testTag("confirm-summary"), color = WearColors.InkMuted, style = MaterialTheme.typography.bodySmall)
     Spacer(Modifier.height(18.dp))
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

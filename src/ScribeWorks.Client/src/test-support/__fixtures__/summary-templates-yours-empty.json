@@ -1,0 +1,70 @@
+{
+  "server": [
+    {
+      "id": "5b1e0c3a-0000-4a6e-9d10-000000000001",
+      "name": "Meeting",
+      "kind": "builtIn",
+      "changed": false,
+      "updateAvailable": false,
+      "whenToUse": "Several people discussing work: syncs, planning, project calls",
+      "sectionsLabel": "Overview \u00b7 Key points \u00b7 Decisions \u00b7 Action items",
+      "inDetect": true,
+      "isFallback": false,
+      "duplicatedFromName": null,
+      "canEdit": true,
+      "canDuplicate": true,
+      "canDelete": false,
+      "canReset": false
+    },
+    {
+      "id": "5b1e0c3a-0000-4a6e-9d10-000000000002",
+      "name": "Interview",
+      "kind": "builtIn",
+      "changed": true,
+      "updateAvailable": false,
+      "whenToUse": "One side asks questions, the other answers: hiring, research, podcasts",
+      "sectionsLabel": "Overview \u00b7 Topics \u00b7 Notable answers \u00b7 Follow-ups",
+      "inDetect": true,
+      "isFallback": false,
+      "duplicatedFromName": null,
+      "canEdit": true,
+      "canDuplicate": true,
+      "canDelete": false,
+      "canReset": true
+    },
+    {
+      "id": "5b1e0c3a-0000-4a6e-9d10-000000000006",
+      "name": "General",
+      "kind": "builtIn",
+      "changed": false,
+      "updateAvailable": false,
+      "whenToUse": "When nothing else fits",
+      "sectionsLabel": "Overview \u00b7 Key points \u00b7 Action items",
+      "inDetect": false,
+      "isFallback": true,
+      "duplicatedFromName": null,
+      "canEdit": true,
+      "canDuplicate": true,
+      "canDelete": false,
+      "canReset": false
+    },
+    {
+      "id": "5b1e0c3a-0000-4a6e-9d10-000000000007",
+      "name": "Customer call",
+      "kind": "server",
+      "changed": false,
+      "updateAvailable": false,
+      "whenToUse": "Calls with a customer about their account, feedback or a problem",
+      "sectionsLabel": "Overview \u00b7 Their problems \u00b7 What we promised \u00b7 Follow-ups",
+      "inDetect": true,
+      "isFallback": false,
+      "duplicatedFromName": null,
+      "canEdit": true,
+      "canDuplicate": true,
+      "canDelete": true,
+      "canReset": false
+    }
+  ],
+  "yours": [],
+  "canCreateServer": true
+}

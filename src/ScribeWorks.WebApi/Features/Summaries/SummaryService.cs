@@ -56,6 +56,7 @@ public partial class SummaryService(
             TemplateName = current.TemplateName,
             TemplateVersion = current.TemplateVersion,
             Detected = current.Detected,
+            SuggestedTitle = current.SuggestedTitle,
             ByUserId = userId,
         });
         await db.SaveChangesAsync();
@@ -105,6 +106,7 @@ public partial class SummaryService(
             Model = old.Model,
             Host = old.Host,
             Parts = old.Parts,
+            SuggestedTitle = old.SuggestedTitle,
             ByUserId = userId,
         });
         // The card names the template the current text was made with, so it follows the restored version.
@@ -113,6 +115,15 @@ public partial class SummaryService(
         summary.TemplateVersion = old.TemplateVersion;
         summary.Detected = old.Detected;
         summary.NotSure = false;
+        await db.SaveChangesAsync();
+        return await views.CardAsync(recordingId);
+    }
+
+    public async Task<SummaryCardView> DismissTitleSuggestionAsync(Guid recordingId)
+    {
+        await FindRecordingAsync(recordingId);
+        var summary = await db.Summaries.SingleOrDefaultAsync(s => s.RecordingId == recordingId) ?? throw new ConflictException("There is no summary yet.");
+        summary.TitleSuggestionDismissed = true;
         await db.SaveChangesAsync();
         return await views.CardAsync(recordingId);
     }

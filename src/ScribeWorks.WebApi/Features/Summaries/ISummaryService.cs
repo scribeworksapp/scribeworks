@@ -21,4 +21,7 @@ public interface ISummaryService
 
     // format is "md", "txt" or "both" (the summary, then the transcript); anything else is a BadRequestException.
     Task<SummaryFile> DownloadAsync(Guid recordingId, string format);
+
+    // Hides the suggested title for good (404 for someone else's recording) and returns the card.
+    Task<SummaryCardView> DismissTitleSuggestionAsync(Guid recordingId);
 }

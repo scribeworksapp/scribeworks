@@ -5,6 +5,7 @@ using ScribeWorks.WebApi.Data;
 using ScribeWorks.WebApi.Features.Accounts;
 using ScribeWorks.WebApi.Features.Recordings;
 using ScribeWorks.WebApi.Features.Recordings.Data;
+using ScribeWorks.WebApi.Features.Speakers.Data;
 using ScribeWorks.WebApi.Features.Summaries.Contracts;
 using ScribeWorks.WebApi.Features.Summaries.Data;
 using ScribeWorks.WebApi.Features.Summaries.Llm;
@@ -90,7 +91,7 @@ public class SummaryViews(AppDbContext db, ICurrentUser currentUser, ILlmSetting
         var template = summary.TemplateId != null && summary.TemplateName != null
             ? new SummaryTemplateRef(summary.TemplateId.Value, summary.TemplateName, SummaryLabels.TemplateLabel(summary.TemplateName, summary.Detected, summary.NotSure))
             : null;
-        var parsed = current == null ? null : SummaryMarkdownParser.Parse(current.Markdown);
+        var parsed = current == null ? null : await WithOwnerSpeakersAsync(recording, SummaryMarkdownParser.Parse(current.Markdown));
         var title = recording.Title;
         var copyText = current == null || parsed == null
             ? null
@@ -120,7 +121,43 @@ public class SummaryViews(AppDbContext db, ICurrentUser currentUser, ILlmSetting
             parsed?.Sections ?? [],
             current?.Markdown,
             copyText,
-            current == null ? null : DetailsOf(recording, summary, versions, current, template));
+            current == null ? null : DetailsOf(recording, summary, versions, current, template),
+            SuggestionOf(recording, summary, current));
+    }
+
+    // D18-D19: the model's title, only for a Ready summary on a recording nobody has renamed, until Not now. A title that
+    // matches the current one says nothing new.
+    private static string? SuggestionOf(Recording recording, Summary summary, SummaryVersion? current)
+    {
+        var suggestion = current?.SuggestedTitle?.Trim();
+        return summary.State == SummaryState.Ready
+            && recording.TitleChangedAt == null
+            && !summary.TitleSuggestionDismissed
+            && !string.IsNullOrEmpty(suggestion)
+            && !string.Equals(suggestion, recording.Title.Trim(), StringComparison.OrdinalIgnoreCase)
+            ? suggestion
+            : null;
+    }
+
+    // D6: an owner is a speaker when it equals the current label of one of the recording's speakers, so merges follow
+    // (the merged label resolves to the target) and a rename after the summary matches only after a regenerate.
+    private async Task<ParsedSummary> WithOwnerSpeakersAsync(Recording recording, ParsedSummary parsed)
+    {
+        if (!parsed.Sections.Any(s => s.Items.Any(i => i.Owner != null)))
+        {
+            return parsed;
+        }
+        var speakers = await db.Speakers.AsNoTracking().Where(s => s.RecordingId == recording.Id).ToDictionaryAsync(s => s.Id);
+        var labelled = speakers.Values.Where(s => s.RemovedAt == null).OrderBy(s => s.CreatedAt).ThenBy(s => s.Number).ToList();
+        Guid? Match(string? owner) => owner == null
+            ? null
+            : EffectiveSpeakers.Resolve(
+                labelled.FirstOrDefault(s => string.Equals(SpeakerLabel.Of(s).Trim(), owner.Trim(), StringComparison.OrdinalIgnoreCase))?.Id,
+                speakers);
+        return parsed with
+        {
+            Sections = [.. parsed.Sections.Select(section => section with { Items = [.. section.Items.Select(item => item with { OwnerSpeakerId = Match(item.Owner) })] })],
+        };
     }
 
     private string? DetailOf(Summary summary)
@@ -219,7 +256,7 @@ public class SummaryViews(AppDbContext db, ICurrentUser currentUser, ILlmSetting
     }
 
     private static SummaryCardView Bare(string state, string label, string? detail, bool canSetUp)
-        => new(state, label, detail, null, null, null, null, null, null, null, null, false, null, canSetUp, null, [], null, null, null);
+        => new(state, label, detail, null, null, null, null, null, null, null, null, false, null, canSetUp, null, [], null, null, null, null);
 
     private string? LinkTo(Guid recordingId)
         => http.HttpContext?.Request is { } request ? $"{request.Scheme}://{request.Host}/recordings/{recordingId}" : null;

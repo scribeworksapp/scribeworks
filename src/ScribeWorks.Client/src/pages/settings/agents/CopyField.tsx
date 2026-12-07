@@ -36,13 +36,16 @@ export function CopyField({
           {value}
         </pre>
       ) : (
-        <code aria-label={label} className="break-all font-mono text-meta text-ink">
+        <code
+          aria-label={label}
+          className="break-words [overflow-wrap:anywhere] font-mono text-meta text-ink"
+        >
           {value}
         </code>
       )}
       <button
         type="button"
-        className="btn-signal shrink-0"
+        className="btn-ghost shrink-0"
         aria-label={`Copy ${label}`}
         onClick={() => void copy()}
       >

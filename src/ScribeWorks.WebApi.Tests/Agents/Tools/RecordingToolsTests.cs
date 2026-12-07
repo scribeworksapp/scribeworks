@@ -1,6 +1,9 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using ScribeWorks.WebApi.Data;
 using ScribeWorks.WebApi.Features.Agents.Tools;
 using ScribeWorks.WebApi.Tests.Contracts;
 
@@ -205,6 +208,26 @@ public class RecordingToolsTests : ToolsFixture
         json.GetProperty("recording").GetProperty("url").GetString().ShouldBe($"{PUBLIC}/recordings/{id}");
         var page = await person.GetFromJsonAsync<JsonElement>($"/api/recordings/{id}");
         page.GetProperty("title").GetString().ShouldBe("New title");
+    }
+
+    [Test]
+    public async Task RenameRecording_ShouldMarkTheTitleAsChanged()
+    {
+        var (person, agent) = await PersonWithAgentAsync("rename-changed-at@example.test");
+        await using var _ = agent;
+        var id = await UploadAsync(person, "Old title", Lines.All, At);
+        (await ChangedAtAsync(id)).ShouldBeNull();
+
+        (await agent.CallToolAsync(RenameRecordingTool.NAME, new { recording = id, title = "New title" })).IsError.ShouldBeFalse();
+
+        (await ChangedAtAsync(id)).ShouldNotBeNull();
+    }
+
+    private async Task<DateTimeOffset?> ChangedAtAsync(Guid id)
+    {
+        using var scope = Factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        return (await db.Recordings.AsNoTracking().SingleAsync(r => r.Id == id)).TitleChangedAt;
     }
 
     [Test]

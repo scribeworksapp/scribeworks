@@ -11,6 +11,8 @@ public sealed class FakeEngine : ISummaryEngine
 
     public int? FailAtPart { get; set; }
 
+    public string? SuggestedTitle { get; set; }
+
     public int Calls { get; private set; }
 
     private readonly List<int> _savedNoteCounts = [];
@@ -23,14 +25,18 @@ public sealed class FakeEngine : ISummaryEngine
 
     public TemplateSpec? LastTemplate { get; private set; }
 
+    public TranscriptInput? LastTranscript { get; private set; }
+
     public void Reset()
     {
         Parts = 1;
         FailAtPart = null;
+        SuggestedTitle = null;
         Calls = 0;
         _savedNoteCounts.Clear();
         _writtenParts.Clear();
         LastTemplate = null;
+        LastTranscript = null;
     }
 
     public Task<EngineResult> SummariseAsync(
@@ -43,6 +49,7 @@ public sealed class FakeEngine : ISummaryEngine
     {
         Calls++;
         LastTemplate = template;
+        LastTranscript = transcript;
         _savedNoteCounts.Add(savedNotes.Count);
         progress.Report(new PartProgress(PartPhase.Summarising, 0, Parts, null));
         for (var i = 0; i < Parts; i++)
@@ -68,6 +75,6 @@ public sealed class FakeEngine : ISummaryEngine
             progress.Report(new PartProgress(PartPhase.Combining, 1, 1, null));
         }
 
-        return Task.FromResult(new EngineResult($"## Overview\nMade with {template.Name}.", Parts));
+        return Task.FromResult(new EngineResult($"## Overview\nMade with {template.Name}.", Parts, SuggestedTitle));
     }
 }

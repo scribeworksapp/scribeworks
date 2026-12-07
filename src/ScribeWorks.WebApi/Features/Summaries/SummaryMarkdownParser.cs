@@ -86,7 +86,7 @@ public static partial class SummaryMarkdownParser
             return;
         }
 
-        section.Entries.Add(new Entry(new SummaryItemView(string.Join(" ", paragraph), null, false, null, null), IsBullet: false));
+        section.Entries.Add(new Entry(new SummaryItemView(string.Join(" ", paragraph), null, false, null, null, null), IsBullet: false));
         paragraph.Clear();
     }
 
@@ -117,7 +117,8 @@ public static partial class SummaryMarkdownParser
             text = who.Groups[2].Value.Trim();
         }
 
-        return new Entry(new SummaryItemView(text, owner, noOwnerSaid, atMs, atLabel), IsBullet: true);
+        // OwnerSpeakerId is filled where the card is built, from the recording's speakers.
+        return new Entry(new SummaryItemView(text, owner, noOwnerSaid, atMs, atLabel, null), IsBullet: true);
     }
 
     [GeneratedRegex(@"^#{1,6}\s+(.*?)\s*#*\s*$")]

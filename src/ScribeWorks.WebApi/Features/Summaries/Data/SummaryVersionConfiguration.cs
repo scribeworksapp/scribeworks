@@ -10,6 +10,7 @@ public sealed class SummaryVersionConfiguration : IEntityTypeConfiguration<Summa
     {
         version.HasKey(v => new { v.RecordingId, v.Number });
         version.HasOne<Summary>().WithMany().HasForeignKey(v => v.RecordingId).OnDelete(DeleteBehavior.Cascade);
+        version.Property(v => v.SuggestedTitle).HasMaxLength(200);
         version.Property(v => v.Kind).HasConversion<string>();
     }
 }
