@@ -51,7 +51,7 @@ In the ShipLean project **SCR** (ScribeWorks). Each Feature has an SCR key, and 
 | `src/Directory.Build.props`, `.editorconfig` | net10, warnings as errors, Sonar + Agoda analyzers, `TimeProvider`-only clock (`src/BannedSymbols.txt`) |
 | `src/tools/` | `fetch-speaker-models.sh` downloads the two speaker models (segmentation and embedding) and checks them against `speaker-models.sha256`; the Dockerfile, CI and developers all use it. Models live in `SCRIBEWORKS_MODELS_PATH` (default `/app/models`); the image also carries `ffmpeg`. Engine tests are Ignored without ffmpeg or the models unless `SCRIBEWORKS_REQUIRE_ENGINE=1` (CI) |
 | `src/Dockerfile`, `src/docker-compose.yml` | Single image: node stage builds the SPA into wwwroot, then dotnet publish; runs as the non-root app user |
-| `.github/workflows/` | `ci.yml` (backend, frontend, playwright-in-container, docker smoke; path-filtered mobile-checks, mobile-android-build, mobile-ios-build, store-scripts), `docker-publish.yml` (GHCR `:latest` + `:sha` on main), `mobile-release.yml` (EAS build + submit + listing + TestFlight), `store-listing.yml` (store/ PR check), `store-submit.yml` (submit for review), `ci-caches.yml` (Android build caches from main) |
+| `.github/workflows/` | `ci.yml` (backend, frontend, playwright-in-container, docker smoke; path-filtered mobile-checks, mobile-android-build, mobile-ios-build, store-scripts), `docker-publish.yml` (GHCR `:latest` + `:sha` on main), `mobile-release.yml` (EAS build + submit + listing + TestFlight), `store-listing.yml` (store/ PR check), `store-submit.yml` (submit for review), `ci-caches.yml` (Android and iOS build caches from main) |
 
 ## Build / contribute
 
