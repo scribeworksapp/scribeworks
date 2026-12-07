@@ -19,7 +19,7 @@ export function AiAlertsBanner() {
   return (
     <div data-testid="ai-alerts" className="mb-4 grid gap-3 empty:hidden">
       {alerts.map((alert) => (
-        <AiAlertItem key={`${alert.code}:${alert.providerId}`} alert={alert} />
+        <AiAlertItem key={`${alert.code}:${alert.providerId}:${alert.title}`} alert={alert} />
       ))}
     </div>
   );
