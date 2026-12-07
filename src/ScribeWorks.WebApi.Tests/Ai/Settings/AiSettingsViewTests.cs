@@ -34,6 +34,7 @@ public class AiSettingsViewTests : DeviceSignInFixture
         view["providers"]!.AsArray().ShouldBeEmpty();
         view["tasks"]!.AsArray().Count.ShouldBe(3);
         view["tasks"]![0]!["modelLabel"]!.GetValue<string>().ShouldBe("big-cloud-model");
+        view["tasks"]!.AsArray().ShouldAllBe(t => t!["note"] == null);
         view.ToJsonString().ShouldNotContain("sk-");
     }
 

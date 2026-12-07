@@ -71,6 +71,25 @@ public class ProvidersContractTests : AiApiFixture
     }
 
     [Test]
+    public async Task SettingsView_AndProviderPut_ShouldReturnTheSameProviderView()
+    {
+        var provider = await Ai.ProviderAsync(p => p.Kind = ProviderKind.Custom);
+        await Ai.ModelAsync(provider.Id, "unknown-window", m => m.ContextTokens = 0);
+        var body = Golden.Load("ai/update-provider-request.json");
+        body["models"] = new JsonArray(new JsonObject { ["modelId"] = "unknown-window", ["contextTokens"] = 0 });
+
+        var put = await AiApiTestData.JsonOf(await Client.PutAsJsonAsync($"/api/settings/ai/providers/{provider.Id}", body));
+        var settings = await AiApiTestData.JsonOf(await Client.GetAsync("/api/settings/ai"));
+
+        var fromSettings = settings!["providers"]!.AsArray().Single(p => p!["id"]!.GetValue<Guid>() == provider.Id);
+        fromSettings!.ToJsonString().ShouldBe(put!.ToJsonString());
+        var model = put["models"]!.AsArray().Single()!;
+        model["contextTokens"].ShouldBeNull();
+        model["contextLabel"]!.GetValue<string>().ShouldBe("Unknown");
+        model["splits"]!.GetValue<bool>().ShouldBeFalse();
+    }
+
+    [Test]
     public async Task Put_WhenUnknown_Should404()
     {
         var response = await Client.PutAsJsonAsync($"/api/settings/ai/providers/{Guid.NewGuid()}", Golden.Load("ai/update-provider-request.json"));

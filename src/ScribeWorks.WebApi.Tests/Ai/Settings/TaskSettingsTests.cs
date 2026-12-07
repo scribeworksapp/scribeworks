@@ -58,6 +58,28 @@ public class TaskSettingsTests : AiApiFixture
     }
 
     [Test]
+    public async Task PutTask_WhenModelNullAndFallbackUnknown_Should400UnknownModel()
+    {
+        var response = await PutAsync("summary", null, new { providerId = Guid.NewGuid(), modelId = "nope" });
+
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        AiApiTestData.ErrorOf(await AiApiTestData.JsonOf(response)).ShouldBe("unknown_model");
+    }
+
+    [Test]
+    public async Task PutTask_WhenModelNullAndDefaultIsLocalAndFallbackIsCloud_Should400FallbackLeavesNetwork()
+    {
+        var local = await ModelAsync("local-default", ModelWhere.Local);
+        var cloud = await ModelAsync("cloud-fallback", ModelWhere.Cloud);
+        (await PutAsync("default", local, null)).StatusCode.ShouldBe(HttpStatusCode.OK);
+
+        var response = await PutAsync("cleanup", null, cloud);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        AiApiTestData.ErrorOf(await AiApiTestData.JsonOf(response)).ShouldBe("fallback_leaves_network");
+    }
+
+    [Test]
     public async Task Put_WhenClearingDefault_Should400DefaultRequired()
     {
         var response = await PutAsync("default", null, null);

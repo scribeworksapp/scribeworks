@@ -34,8 +34,10 @@ public class AiSettingsService(IAiCaller caller, AppDbContext db, IProviderStore
         }
 
         var primary = await FindAsync(request.Model, "model");
-        var fallback = request.Model == null ? null : await FindAsync(request.Fallback, "fallback");
-        if (primary?.Where == ModelWhere.Local && fallback?.Where == ModelWhere.Cloud)
+        var fallback = await FindAsync(request.Fallback, "fallback");
+        // A task with no model of its own runs the Default's, so the fallback is checked against that.
+        var used = primary ?? (await router.RouteAsync(LlmTask.Default, null, CancellationToken.None))?.Primary;
+        if (used?.Where == ModelWhere.Local && fallback?.Where == ModelWhere.Cloud)
         {
             throw new BadRequestException("fallback_leaves_network", "fallback");
         }
@@ -49,8 +51,8 @@ public class AiSettingsService(IAiCaller caller, AppDbContext db, IProviderStore
 
         row.ProviderId = request.Model?.ProviderId;
         row.ModelId = request.Model?.ModelId;
-        row.FallbackProviderId = fallback == null ? null : request.Fallback!.ProviderId;
-        row.FallbackModelId = fallback == null ? null : request.Fallback!.ModelId;
+        row.FallbackProviderId = primary == null || fallback == null ? null : request.Fallback!.ProviderId;
+        row.FallbackModelId = primary == null || fallback == null ? null : request.Fallback!.ModelId;
         await db.SaveChangesAsync();
         return await BuildAsync(true);
     }
@@ -80,7 +82,7 @@ public class AiSettingsService(IAiCaller caller, AppDbContext db, IProviderStore
         }
 
         var deny = await db.LlmSettings.AsNoTracking().Where(r => r.Id == LlmSettingsRow.SINGLE_ID).Select(r => (bool?)r.DenyDataCollection).SingleOrDefaultAsync() ?? true;
-        var tasks = TASKS.Select((task, i) => TaskView(task, routes[i], rows.Any(r => r.Task == task && r.ProviderId != null), environment)).ToList();
+        var tasks = TASKS.Select((task, i) => TaskView(task, routes[i], rows.Any(r => r.Task == task && r.ProviderId != null), environment, isAdmin)).ToList();
         var notSetUp = routes.All(r => r == null);
         return new AiSettingsView(
             isAdmin,
@@ -94,7 +96,7 @@ public class AiSettingsService(IAiCaller caller, AppDbContext db, IProviderStore
             tasks);
     }
 
-    private static TaskModelView TaskView(LlmTask task, TaskRoute? route, bool hasOwnModel, bool environment)
+    private static TaskModelView TaskView(LlmTask task, TaskRoute? route, bool hasOwnModel, bool environment, bool isAdmin)
     {
         var key = AiSettingsText.TaskKey(task);
         var usesDefault = task != LlmTask.Default && !hasOwnModel;
@@ -113,24 +115,26 @@ public class AiSettingsService(IAiCaller caller, AppDbContext db, IProviderStore
             fallback?.ProviderName,
             fallback == null ? null : fallback.Where.ToString().ToLowerInvariant(),
             primary == null ? "No model" : PerHourEstimate.Label(key, primary.Prices?.InputPerMillion, primary.Prices?.OutputPerMillion, primary.Where == ModelWhere.Local),
-            usesDefault ? "Uses the default." : null,
+            usesDefault && isAdmin ? "Uses the default." : null,
             task == LlmTask.Default && environment);
     }
 
     private async Task<IReadOnlyList<ProviderView>> ProviderViewsAsync()
     {
-        var models = await db.LlmModels.AsNoTracking().Where(m => m.GoneAt == null && m.Enabled).OrderBy(m => m.Label).ToListAsync();
+        var models = await db.LlmModels.AsNoTracking().ToListAsync();
         var views = new List<ProviderView>();
         foreach (var provider in await providers.ListAsync(CancellationToken.None))
         {
             if (provider.LockedByEnvironment)
             {
+                // The environment's one model is not in the table, so it is made here.
                 var endpoint = (await settings.GetAsync(CancellationToken.None)).Endpoint;
-                views.Add(AiProviderViews.Of(provider, endpoint == null ? [] : [AiProviderViews.ModelOf(endpoint.Model, endpoint.ContextTokens)]));
+                LlmModel[] own = endpoint == null ? [] : [new LlmModel { ProviderId = provider.Id, ModelId = endpoint.Model, Label = endpoint.Model, ContextTokens = endpoint.ContextTokens }];
+                views.Add(ProviderViews.From(provider, own));
                 continue;
             }
 
-            views.Add(AiProviderViews.Of(provider, models.Where(m => m.ProviderId == provider.Id).ToList()));
+            views.Add(ProviderViews.From(provider, models.Where(m => m.ProviderId == provider.Id).ToList()));
         }
 
         return views;
