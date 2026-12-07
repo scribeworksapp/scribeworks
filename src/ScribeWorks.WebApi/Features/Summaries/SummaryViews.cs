@@ -135,10 +135,12 @@ public class SummaryViews(AppDbContext db, ICurrentUser currentUser, ILlmSetting
             return parsed;
         }
         var speakers = await db.Speakers.AsNoTracking().Where(s => s.RecordingId == recording.Id).ToDictionaryAsync(s => s.Id);
-        var active = speakers.Values.Where(s => s.RemovedAt == null && s.MergedIntoId == null).ToList();
+        var labelled = speakers.Values.Where(s => s.RemovedAt == null).OrderBy(s => s.CreatedAt).ThenBy(s => s.Number).ToList();
         Guid? Match(string? owner) => owner == null
             ? null
-            : active.FirstOrDefault(s => string.Equals(SpeakerLabel.Of(s).Trim(), owner.Trim(), StringComparison.OrdinalIgnoreCase))?.Id;
+            : EffectiveSpeakers.Resolve(
+                labelled.FirstOrDefault(s => string.Equals(SpeakerLabel.Of(s).Trim(), owner.Trim(), StringComparison.OrdinalIgnoreCase))?.Id,
+                speakers);
         return parsed with
         {
             Sections = [.. parsed.Sections.Select(section => section with { Items = [.. section.Items.Select(item => item with { OwnerSpeakerId = Match(item.Owner) })] })],

@@ -43,4 +43,12 @@ public static class SummarySpeakerSeed
         (await db.Speakers.SingleAsync(s => s.Id == fromId)).MergedIntoId = intoId;
         await db.SaveChangesAsync();
     }
+
+    public static async Task RemoveAsync(IServiceProvider services, DateTimeOffset clockNow, Guid id)
+    {
+        using var scope = services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        (await db.Speakers.SingleAsync(s => s.Id == id)).RemovedAt = clockNow;
+        await db.SaveChangesAsync();
+    }
 }

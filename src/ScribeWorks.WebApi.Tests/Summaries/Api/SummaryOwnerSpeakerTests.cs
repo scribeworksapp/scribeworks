@@ -31,7 +31,7 @@ public class SummaryOwnerSpeakerTests : SummaryApiFixture
     }
 
     [Test]
-    public async Task Card_WhenSpeakersAreMerged_ShouldResolveTheOwnerToTheTarget()
+    public async Task Card_WhenTheOwnersSpeakerWasMergedAway_ShouldResolveToTheMergeTarget()
     {
         var id = await ReadyAsync("owner-merge", new SpecVersion("## Overview\nA.\n## Action items\n- **Speaker 3:** Do it. [00:10]\n"));
         var speakers = await SummarySpeakerSeed.AddAsync(Factory.Services, Clock, id, (1, "Joel", [0]), (3, null, [1]));
@@ -39,20 +39,19 @@ public class SummaryOwnerSpeakerTests : SummaryApiFixture
 
         var items = (await BodyOf(await Client.GetAsync(Url(id))))["sections"]![0]!["items"]!;
 
-        // "Speaker 3" was merged away: no current speaker has that label, so it matches no one until a regenerate.
-        items[0]!["ownerSpeakerId"].ShouldBeNull();
+        items[0]!["ownerSpeakerId"]!.GetValue<Guid>().ShouldBe(speakers[1]);
     }
 
     [Test]
-    public async Task Card_WhenTheOwnersSpeakerWasMergedIntoAnother_ShouldFollowTheMerge()
+    public async Task Card_WhenTheOwnersSpeakerWasRemoved_ShouldHaveNoSpeakerId()
     {
-        var id = await ReadyAsync("owner-merge-follow", new SpecVersion("## Overview\nA.\n## Action items\n- **Joel:** Do it. [00:10]\n"));
-        var speakers = await SummarySpeakerSeed.AddAsync(Factory.Services, Clock, id, (1, "Joel", [0]), (2, "Joel", [1]));
-        await SummarySpeakerSeed.MergeAsync(Factory.Services, speakers[1], speakers[2]);
+        var id = await ReadyAsync("owner-removed", new SpecVersion("## Overview\nA.\n## Action items\n- **Speaker 3:** Do it. [00:10]\n"));
+        var speakers = await SummarySpeakerSeed.AddAsync(Factory.Services, Clock, id, (1, "Joel", [0]), (3, null, [1]));
+        await SummarySpeakerSeed.RemoveAsync(Factory.Services, clockNow: Clock.GetUtcNow(), speakers[3]);
 
         var items = (await BodyOf(await Client.GetAsync(Url(id))))["sections"]![0]!["items"]!;
 
-        items[0]!["ownerSpeakerId"]!.GetValue<Guid>().ShouldBe(speakers[2]);
+        items[0]!["ownerSpeakerId"].ShouldBeNull();
     }
 
     [Test]
