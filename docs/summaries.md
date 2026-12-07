@@ -38,7 +38,8 @@ variable set it.
 
 A blank value counts as unset. Without variables, an admin fills in Settings › Summaries and the values live in the
 database. The API key is stored encrypted with ASP.NET Core data protection, and the page shows only its last four
-characters. Keep the data volume together with its key ring (the `-keys` folder beside the database file), or the stored
+characters. An admin can replace the key or remove it (Remove key on the page); removing it is for a local model that
+needs none. A key set by `SCRIBEWORKS_LLM_API_KEY` can't be removed there. Keep the data volume together with its key ring (the `-keys` folder beside the database file), or the stored
 key can't be read again.
 
 ### Where the text goes

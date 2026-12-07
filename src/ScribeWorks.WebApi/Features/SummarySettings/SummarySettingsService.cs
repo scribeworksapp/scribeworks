@@ -88,6 +88,11 @@ public sealed class SummarySettingsService(
             row.ProtectedApiKey = _protector.Protect(key);
             row.KeyLast4 = LastFour(key);
         }
+        else if (LlmEnvironment.Text(configuration, LlmSetup.API_KEY_KEY) == null && request.ClearApiKey == true)
+        {
+            row.ProtectedApiKey = null;
+            row.KeyLast4 = null;
+        }
         row.AutoSummarise = request.AutoSummarise;
         row.DefaultMode = mode;
         row.DefaultTemplateId = templateId;
