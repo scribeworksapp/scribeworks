@@ -159,6 +159,6 @@ describe('recording-page golden files against the RecordingPage type', () => {
     expect(sorted(page.speakers)).toEqual([...speakersKeys].sort());
     for (const row of page.speakers.rows) expect(sorted(row)).toEqual([...rowKeys].sort());
     for (const block of page.speakers.timeline)
-      expect(sorted(block)).toEqual(['endMs', 'speakerId', 'startMs']);
+      expect(sorted(block)).toEqual(['endMs', 'speakerId', 'startLabel', 'startMs']);
   });
 });

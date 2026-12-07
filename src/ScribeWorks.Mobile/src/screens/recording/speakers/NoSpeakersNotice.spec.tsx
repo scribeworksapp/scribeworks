@@ -33,4 +33,13 @@ describe('NoSpeakersNotice', () => {
     expect(screen.getByText('Uploading audio…')).toBeOnTheScreen();
     expect(screen.queryByText('Upload audio for this one')).toBeNull();
   });
+
+  it('Notice_ShouldDrawThePeopleIconBesideTheTitle', async () => {
+    await render(<NoSpeakersNotice hasLocalAudio uploading={false} onUploadOnce={jest.fn()} />);
+    const title = screen.getByText('No speakers for this recording');
+    // The icon is a glyph (hidden from accessibility) in the title's row, before the title.
+    const row = title.parent;
+    expect(row?.children.length).toBe(2);
+    expect(row?.children[0]).not.toBe(title);
+  });
 });

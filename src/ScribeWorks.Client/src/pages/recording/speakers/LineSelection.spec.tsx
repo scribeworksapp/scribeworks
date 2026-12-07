@@ -183,7 +183,10 @@ test('Move_Menu_ShouldHaveAHeadingAndANewSpeakerItem', async ({ mount, page }) =
 
   const menu = bar.getByRole('menu', { name: 'Move 3 lines to' });
   await expect(menu).toContainText('Move 3 lines to');
-  await expect(menu.getByRole('menuitem', { name: '+ New speaker' })).toBeVisible();
+  await expect(menu.getByRole('menuitem', { name: 'New speaker' })).toBeVisible();
+  await expect(menu.getByTestId('new-speaker-icon')).toBeVisible();
+  await expect(bar.getByTestId('move-to-icon')).toBeVisible();
+  await expect(bar.getByTestId('selection-play-icon')).toBeVisible();
   // The menu stays inside the viewport.
   const box_ = (await menu.boundingBox())!;
   const viewport = page.viewportSize()!;
