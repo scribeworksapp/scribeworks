@@ -16,8 +16,8 @@ export function createFakeSources(): SourcesRegistry {
     },
     {
       kind: 'plaud',
-      name: 'Plaud recorder',
-      description: 'Note, Note Pro · copies over Bluetooth, no Plaud cloud',
+      name: 'Bluetooth voice recorder',
+      description: 'Copies recordings over Bluetooth, straight to this phone',
       route: '/plaud/connect',
     },
   ];

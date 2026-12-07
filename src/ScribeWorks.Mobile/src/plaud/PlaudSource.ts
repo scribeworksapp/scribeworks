@@ -19,7 +19,7 @@ import { PlaudSession, type PlaudSessionOptions } from './PlaudSession';
 import type { PlaudKeyStore } from './unlock/plaudKeyStore';
 import { unlockDevice } from './unlock/unlockDevice';
 
-export const PLAUD_SOURCE_NAME = 'Plaud';
+export const PLAUD_SOURCE_NAME = 'Recorder';
 export const PLAUD_MIME_TYPE = 'audio/ogg';
 
 // Files the copy writes: the encrypted download (`.part`, resumed after a cut) and the decrypted Ogg Opus file.
@@ -73,7 +73,7 @@ export interface PlaudSourceDeps {
 
 export class PlaudNotUnlockedError extends Error {
   constructor() {
-    super('This recorder is not unlocked yet. Sign in with the Plaud account it is paired with.');
+    super('This recorder is not unlocked yet. Sign in with the account it is paired with.');
     this.name = 'PlaudNotUnlockedError';
   }
 }
@@ -84,7 +84,7 @@ export class PlaudSilentDeviceError extends PlaudProtocolError {
     super(
       'The recorder did not answer. It stays silent when the account used to unlock it is not the one it is ' +
         'paired with, and it drops the connection a few seconds after connecting. Unlock it again with the right ' +
-        'Plaud account and keep it close.',
+        'account and keep it close.',
     );
   }
 }

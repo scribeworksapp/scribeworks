@@ -78,15 +78,17 @@ function deviceDetail(device: DiscoveredDevice): string | null {
 }
 
 function unlockError(error: unknown): string {
-  if (error instanceof PlaudBadLoginError) return 'Plaud rejected that email or password.';
+  if (error instanceof PlaudBadLoginError)
+    return 'The recorder account rejected that email or password.';
   if (error instanceof PlaudSerialNotOnAccountError) {
-    return "This device isn't on that Plaud account.";
+    return "This recorder isn't on that account.";
   }
-  if (error instanceof PlaudNetworkError) return "Couldn't reach Plaud. Check your connection.";
+  if (error instanceof PlaudNetworkError)
+    return "Couldn't reach the recorder's account service. Check your connection.";
   return "Couldn't unlock the device.";
 }
 
-// P7: scan, pick the device, check its protocol, unlock once with the Plaud login, and see it listed.
+// P7: scan, pick the device, check its protocol, unlock once with the recorder account login, and see it listed.
 export function PlaudConnectScreen() {
   const { colors } = useTheme();
   const router = useRouter();
@@ -184,8 +186,8 @@ export function PlaudConnectScreen() {
         {found.length === 0 && !bluetoothMessage ? (
           <Text style={text}>
             {scanning
-              ? 'Looking for a Plaud nearby\u2026'
-              : 'No Plaud found. Wake it and try again.'}
+              ? 'Looking for a recorder nearby\u2026'
+              : 'No recorder found. Wake it and try again.'}
           </Text>
         ) : null}
         {found.map((device) => {
@@ -257,7 +259,7 @@ export function PlaudConnectScreen() {
                   fontFamily: fonts.regular,
                 }}
               >
-                After unlocking, ScribeWorks talks to the device directly. No Plaud servers.
+                After unlocking, ScribeWorks talks to the device directly. No cloud service.
               </Text>
             </View>
           )}
@@ -267,29 +269,29 @@ export function PlaudConnectScreen() {
       {picked && !unsupported && !connected ? (
         <Step n={3} title="Unlock, once" state="current" testID="step-unlock">
           <Text style={text}>
-            The device only shares recordings with a key tied to your Plaud account. Sign in to
-            Plaud once to get it. ScribeWorks stores the key on this phone and never contacts Plaud
-            again.
+            The device only shares recordings with a key tied to the account the recorder&apos;s own
+            app uses. Sign in to that account once to get the key. ScribeWorks stores the key on
+            this phone and never contacts the account again.
           </Text>
           {asking ? (
             <View style={styles.form}>
               <TextInput
-                accessibilityLabel="Plaud email"
+                accessibilityLabel="Recorder account email"
                 autoCapitalize="none"
                 autoCorrect={false}
                 keyboardType="email-address"
-                placeholder="Plaud email"
+                placeholder="Recorder account email"
                 placeholderTextColor={colors.inkFaint}
                 value={email}
                 onChangeText={setEmail}
                 style={[styles.input, { color: colors.ink, borderColor: colors.edgeStrong }]}
               />
               <TextInput
-                accessibilityLabel="Plaud password"
+                accessibilityLabel="Recorder account password"
                 autoCapitalize="none"
                 autoCorrect={false}
                 secureTextEntry
-                placeholder="Plaud password"
+                placeholder="Recorder account password"
                 placeholderTextColor={colors.inkFaint}
                 value={password}
                 onChangeText={setPassword}
@@ -321,12 +323,13 @@ export function PlaudConnectScreen() {
               style={[styles.button, { backgroundColor: colors.signal }]}
             >
               <Text style={[styles.buttonText, { color: colors.signalInk }]}>
-                Sign in to Plaud to unlock
+                Sign in to the recorder account to unlock
               </Text>
             </Pressable>
           )}
           <Text style={{ color: colors.inkMuted, fontFamily: fonts.regular }}>
-            Your Plaud password goes to Plaud only and isn&apos;t stored.
+            Your recorder account password goes to that account&apos;s service only and isn&apos;t
+            stored.
           </Text>
         </Step>
       ) : null}

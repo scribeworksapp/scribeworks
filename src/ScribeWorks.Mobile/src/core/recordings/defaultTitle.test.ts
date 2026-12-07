@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { defaultTitle } from './defaultTitle';
 
 describe('defaultTitle', () => {
-  it('Plaud · 5 Dec 07:15', () => {
-    expect(defaultTitle('Plaud', '2026-12-05T07:15:00+07:00')).toBe('Plaud · 5 Dec 07:15');
+  it('Recorder · 5 Dec 07:15', () => {
+    expect(defaultTitle('Recorder', '2026-12-05T07:15:00+07:00')).toBe('Recorder · 5 Dec 07:15');
   });
 
   it('uses the recording own offset, not the phone zone', () => {
@@ -11,6 +11,6 @@ describe('defaultTitle', () => {
   });
 
   it('rejects text that is not an ISO date-time', () => {
-    expect(() => defaultTitle('Plaud', 'yesterday')).toThrow();
+    expect(() => defaultTitle('Recorder', 'yesterday')).toThrow();
   });
 });

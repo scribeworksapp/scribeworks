@@ -20,7 +20,7 @@ jest.mock('expo-router', () => ({ useRouter: () => ({ push: mockPush }) }));
 const notePro: DiscoveredDevice = {
   sourceKind: 'plaud',
   id: 'F9:2D:E8:64:05:BD',
-  name: 'Plaud Note Pro',
+  name: 'Voice recorder',
   protocolVersion: 20,
 };
 
@@ -36,17 +36,18 @@ async function setup(found: DiscoveredDevice[], deviceSources = createFakeDevice
 }
 
 async function signIn(password: string) {
-  await fireEvent.press(await screen.findByText('Sign in to Plaud to unlock'));
-  await fireEvent.changeText(screen.getByLabelText('Plaud email'), 'joel@example.com');
-  await fireEvent.changeText(screen.getByLabelText('Plaud password'), password);
+  await fireEvent.press(await screen.findByText('Sign in to the recorder account to unlock'));
+  await fireEvent.changeText(screen.getByLabelText('Recorder account email'), 'joel@example.com');
+  await fireEvent.changeText(screen.getByLabelText('Recorder account password'), password);
   await fireEvent.press(screen.getByText('Unlock'));
 }
 
 describe('ble permission', () => {
   it('ble permission: denied shows the message and does not scan', async () => {
-    jest
-      .mocked(requestBluetoothAccess)
-      .mockResolvedValueOnce({ granted: false, message: 'Allow Bluetooth to find your Plaud.' });
+    jest.mocked(requestBluetoothAccess).mockResolvedValueOnce({
+      granted: false,
+      message: 'Allow Bluetooth to find your voice recorder.',
+    });
     const discovery = createFakeDeviceDiscovery([notePro]);
     const scan = jest.spyOn(discovery, 'scan');
 
@@ -56,32 +57,44 @@ describe('ble permission', () => {
       </ServicesProvider>,
     );
 
-    expect(await screen.findByText('Allow Bluetooth to find your Plaud.')).toBeOnTheScreen();
+    expect(
+      await screen.findByText('Allow Bluetooth to find your voice recorder.'),
+    ).toBeOnTheScreen();
     expect(scan).not.toHaveBeenCalled();
-    expect(screen.queryByText('Plaud Note Pro')).toBeNull();
+    expect(screen.queryByText('Voice recorder')).toBeNull();
   });
 });
 
 describe('connect', () => {
+  it('never shows the word Plaud', async () => {
+    await setup([notePro]);
+    await fireEvent.press(await screen.findByText('Voice recorder'));
+    await fireEvent.press(await screen.findByText('Sign in to the recorder account to unlock'));
+
+    expect(screen.queryByText(/plaud/i)).toBeNull();
+    expect(screen.queryByLabelText(/plaud/i)).toBeNull();
+    expect(screen.queryByPlaceholderText(/plaud/i)).toBeNull();
+  });
+
   it('scan, unlock, then listed', async () => {
     const deviceSources = await setup([notePro]);
-    await fireEvent.press(await screen.findByText('Plaud Note Pro'));
+    await fireEvent.press(await screen.findByText('Voice recorder'));
     expect(screen.getByText('Protocol 20: supported')).toBeOnTheScreen();
 
     await signIn('hunter2');
 
     await waitFor(() => expect(screen.getByText('Connected')).toBeOnTheScreen());
     expect(deviceSources.list().map((s) => [s.id, s.unlocked])).toEqual([[notePro.id, true]]);
-    await fireEvent.press(screen.getByText('Open Plaud Note Pro'));
+    await fireEvent.press(screen.getByText('Open Voice recorder'));
     expect(mockPush).toHaveBeenCalledWith(`/plaud/${notePro.id}`);
   });
 
   it('protocol 30 explains unsupported', async () => {
     const deviceSources = await setup([{ ...notePro, protocolVersion: 30 }]);
-    await fireEvent.press(await screen.findByText('Plaud Note Pro'));
+    await fireEvent.press(await screen.findByText('Voice recorder'));
 
     expect(screen.getByText("This firmware isn't supported yet")).toBeOnTheScreen();
-    expect(screen.queryByText('Sign in to Plaud to unlock')).toBeNull();
+    expect(screen.queryByText('Sign in to the recorder account to unlock')).toBeNull();
     expect(deviceSources.list()).toEqual([]);
   });
 
@@ -95,11 +108,13 @@ describe('connect', () => {
       }),
     };
     await setup([notePro], deviceSources);
-    await fireEvent.press(await screen.findByText('Plaud Note Pro'));
+    await fireEvent.press(await screen.findByText('Voice recorder'));
 
     await signIn('wrong');
 
-    expect(await screen.findByText('Plaud rejected that email or password.')).toBeOnTheScreen();
+    expect(
+      await screen.findByText('The recorder account rejected that email or password.'),
+    ).toBeOnTheScreen();
     expect(screen.queryByText('Connected')).toBeNull();
   });
 
@@ -115,7 +130,7 @@ describe('connect', () => {
 describe('stepper', () => {
   it('shows find and check as done, unlock as current and copy dim before unlock', async () => {
     await setup([notePro]);
-    await fireEvent.press(await screen.findByText('Plaud Note Pro'));
+    await fireEvent.press(await screen.findByText('Voice recorder'));
 
     expect(screen.getByTestId('step-find-circle-done')).toBeOnTheScreen();
     expect(screen.getByTestId('step-check-circle-done')).toBeOnTheScreen();
@@ -125,12 +140,12 @@ describe('stepper', () => {
     expect(
       screen.getByText('Pick what to copy. New recordings are copied after that.'),
     ).toBeOnTheScreen();
-    expect(screen.queryByText('Open Plaud Note Pro')).toBeNull();
+    expect(screen.queryByText('Open Voice recorder')).toBeNull();
   });
 
   it('drops the unlock step and activates copy once unlocked', async () => {
     await setup([notePro]);
-    await fireEvent.press(await screen.findByText('Plaud Note Pro'));
+    await fireEvent.press(await screen.findByText('Voice recorder'));
     await signIn('hunter2');
 
     expect(await screen.findByTestId('step-copy-circle-current')).toBeOnTheScreen();
@@ -139,7 +154,7 @@ describe('stepper', () => {
 
   it('shows no copy step for an unsupported protocol', async () => {
     await setup([{ ...notePro, protocolVersion: 30 }]);
-    await fireEvent.press(await screen.findByText('Plaud Note Pro'));
+    await fireEvent.press(await screen.findByText('Voice recorder'));
 
     expect(screen.queryByTestId('step-copy')).toBeNull();
   });

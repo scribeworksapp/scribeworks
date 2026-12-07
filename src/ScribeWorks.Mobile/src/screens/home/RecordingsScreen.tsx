@@ -219,7 +219,7 @@ export function RecordingsScreen({ now = () => new Date() }: { now?: () => Date 
           style={[styles.card, { backgroundColor: colors.panel, borderColor: colors.edge }]}
         >
           <Text style={[styles.title, { color: colors.ink }]}>
-            Allow Bluetooth to find your Plaud
+            Allow Bluetooth to find your voice recorder
           </Text>
           <Text style={{ color: bluetoothMessage ? colors.danger : colors.inkMuted }}>
             {bluetoothMessage ?? 'Tap to allow it. New recordings copy when it is nearby.'}

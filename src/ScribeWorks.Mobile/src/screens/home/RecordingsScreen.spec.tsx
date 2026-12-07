@@ -33,7 +33,7 @@ jest.mock('expo-router', () => {
 
 const base: NewRecording = {
   sourceKind: 'plaud',
-  sourceName: 'Plaud',
+  sourceName: 'Recorder',
   externalId: 'x',
   title: 't',
   recordedAt: '2026-12-05T07:15:00+07:00',
@@ -45,7 +45,7 @@ const base: NewRecording = {
 const device: NearbyDevice = {
   sourceKind: 'plaud',
   id: 'p1',
-  name: 'Plaud NOTE',
+  name: 'Voice recorder',
   batteryPct: 64,
   newCount: 3,
   state: 'idle',
@@ -69,7 +69,7 @@ async function renderHome(
 }
 
 describe('home bluetooth card', () => {
-  const plaud = { sourceKind: 'plaud', id: 'p1', name: 'Plaud NOTE' } as const;
+  const plaud = { sourceKind: 'plaud', id: 'p1', name: 'Voice recorder' } as const;
 
   async function renderPaired() {
     const deviceSources = createFakeDeviceSources();
@@ -125,7 +125,7 @@ describe('home', () => {
 
   it('source chip filters', async () => {
     const repo = createFakeRecordingsRepo();
-    await repo.add({ ...base, externalId: 'a', title: 'From plaud' });
+    await repo.add({ ...base, externalId: 'a', title: 'From recorder' });
     await repo.add({
       ...base,
       sourceKind: 'mic',
@@ -134,18 +134,18 @@ describe('home', () => {
       title: 'From mic',
     });
     await renderHome(repo);
-    await screen.findByText('From plaud');
+    await screen.findByText('From recorder');
 
     await fireEvent.press(screen.getByText('Phone mic 1'));
 
-    await waitFor(() => expect(screen.queryByText('From plaud')).toBeNull());
+    await waitFor(() => expect(screen.queryByText('From recorder')).toBeNull());
     expect(screen.getByText('From mic')).toBeOnTheScreen();
   });
 
   it('device card shows when nearby', async () => {
     await renderHome(createFakeRecordingsRepo(), [device]);
 
-    await fireEvent.press(await screen.findByText('Plaud NOTE nearby'));
+    await fireEvent.press(await screen.findByText('Voice recorder nearby'));
 
     expect(screen.getByText(/3 new recordings · battery 64%/)).toBeOnTheScreen();
     expect(mockPush).toHaveBeenCalledWith('/plaud/p1');
@@ -214,8 +214,8 @@ describe('home', () => {
 
     expect(await screen.findByText('TODAY')).toBeOnTheScreen();
     expect(screen.getByText('THIS WEEK')).toBeOnTheScreen();
-    expect(screen.getByText('Plaud · Wed · 12:44 · 18:04')).toBeOnTheScreen();
-    expect(screen.getByText('Plaud · 07:15 · 18:04')).toBeOnTheScreen();
+    expect(screen.getByText('Recorder · Wed · 12:44 · 18:04')).toBeOnTheScreen();
+    expect(screen.getByText('Recorder · 07:15 · 18:04')).toBeOnTheScreen();
   });
 });
 
@@ -230,7 +230,7 @@ describe('home search', () => {
       sourceKind: 'mic',
       sourceName: 'Phone mic',
     });
-    await repo.add({ ...base, externalId: 'c', title: 'Plaud design sync' });
+    await repo.add({ ...base, externalId: 'c', title: 'Design sync' });
     await renderHome(repo);
     await screen.findByText('Design review');
   }
@@ -241,7 +241,7 @@ describe('home search', () => {
     await fireEvent.changeText(screen.getByTestId('search-input'), 'DESIGN');
 
     expect(screen.getByText('Design review')).toBeOnTheScreen();
-    expect(screen.getByText('Plaud design sync')).toBeOnTheScreen();
+    expect(screen.getByText('Design sync')).toBeOnTheScreen();
     expect(screen.queryByText('Voice note')).toBeNull();
   });
 

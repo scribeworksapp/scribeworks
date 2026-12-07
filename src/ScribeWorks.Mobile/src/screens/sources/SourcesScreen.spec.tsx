@@ -43,8 +43,9 @@ describe('sources', () => {
     expect(screen.getByText('ADD A SOURCE')).toBeOnTheScreen();
     expect(screen.getByText('Phone microphone')).toBeOnTheScreen();
     expect(screen.getByText('Files and Share')).toBeOnTheScreen();
-    expect(screen.getByText('Plaud recorder')).toBeOnTheScreen();
+    expect(screen.getByText('Bluetooth voice recorder')).toBeOnTheScreen();
     expect(screen.getByText('Other recorders')).toBeOnTheScreen();
+    expect(screen.queryByText(/plaud/i)).toBeNull();
     expect(screen.getByText('Watched folder')).toBeOnTheScreen();
     expect(screen.getByText('Cloud accounts')).toBeOnTheScreen();
     expect(screen.getAllByText('Later')).toHaveLength(3);
@@ -57,26 +58,31 @@ describe('sources', () => {
   it('shows a newly paired recorder under Connected without reopening', async () => {
     const deviceSources = createFakeDeviceSources();
     await renderSources(deviceSources);
-    expect(screen.queryByText('Plaud NOTE')).not.toBeOnTheScreen();
+    expect(screen.queryByText('Voice recorder')).not.toBeOnTheScreen();
 
     await act(async () => {
-      deviceSources.add({ sourceKind: 'plaud', id: 'p1', name: 'Plaud NOTE', protocolVersion: 20 });
+      deviceSources.add({
+        sourceKind: 'plaud',
+        id: 'p1',
+        name: 'Voice recorder',
+        protocolVersion: 20,
+      });
     });
 
-    expect(screen.getByText('Plaud NOTE')).toBeOnTheScreen();
+    expect(screen.getByText('Voice recorder')).toBeOnTheScreen();
     await fireEvent.press(screen.getByTestId('device-p1'));
     expect(mockPush).toHaveBeenCalledWith('/plaud/p1');
   });
 
   it('drops a forgotten recorder', async () => {
     const deviceSources = createFakeDeviceSources();
-    const device = deviceSources.add({ sourceKind: 'plaud', id: 'p1', name: 'Plaud NOTE' });
+    const device = deviceSources.add({ sourceKind: 'plaud', id: 'p1', name: 'Voice recorder' });
     await renderSources(deviceSources);
-    expect(screen.getByText('Plaud NOTE')).toBeOnTheScreen();
+    expect(screen.getByText('Voice recorder')).toBeOnTheScreen();
 
     await act(async () => device.forget());
 
-    expect(screen.queryByText('Plaud NOTE')).not.toBeOnTheScreen();
+    expect(screen.queryByText('Voice recorder')).not.toBeOnTheScreen();
   });
 
   it('picker import adds a file recording', async () => {

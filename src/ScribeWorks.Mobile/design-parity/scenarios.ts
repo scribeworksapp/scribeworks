@@ -94,7 +94,7 @@ async function seedHome(): Promise<Partial<Services>> {
     row(
       'Design review: onboarding',
       'plaud',
-      'Plaud',
+      'Recorder',
       `${mockupsDay}T10:02:00+07:00`,
       2538000,
       'a',
@@ -114,7 +114,14 @@ async function seedHome(): Promise<Partial<Services>> {
     'uploading',
   );
   await put(
-    row('Plaud · 5 Dec 07:15', 'plaud', 'Plaud', `${mockupsDay}T07:15:00+07:00`, 1084000, 'c'),
+    row(
+      'Recorder · 5 Dec 07:15',
+      'plaud',
+      'Recorder',
+      `${mockupsDay}T07:15:00+07:00`,
+      1084000,
+      'c',
+    ),
     'queued',
   );
   await put(
@@ -126,7 +133,7 @@ async function seedHome(): Promise<Partial<Services>> {
     row(
       'Candidate interview, backend',
       'plaud',
-      'Plaud',
+      'Recorder',
       '2026-12-03T09:00:00+07:00',
       3520000,
       'e',
@@ -147,7 +154,7 @@ async function seedHome(): Promise<Partial<Services>> {
   const device: NearbyDevice = {
     sourceKind: 'plaud',
     id: 'p1',
-    name: 'Plaud NOTE',
+    name: 'Voice recorder',
     batteryPct: 64,
     newCount: 3,
     state: 'copying',
@@ -222,7 +229,7 @@ async function seedRecording(): Promise<Partial<Services>> {
     ...row(
       'Design review: onboarding',
       'plaud',
-      'Plaud NOTE',
+      'Voice recorder',
       `${mockupsDay}T10:02:00+07:00`,
       2538000,
       'a',
@@ -285,7 +292,7 @@ async function seedSpeakersRecording(
 const seedSpeakersDone = () =>
   seedSpeakersRecording(
     doneGolden as RecordingSpeakers,
-    { audio: true, uploaded: true, title: 'Weekly planning', sourceName: 'Plaud NOTE' },
+    { audio: true, uploaded: true, title: 'Weekly planning', sourceName: 'Voice recorder' },
     892,
   );
 
@@ -355,7 +362,7 @@ async function driveMeter(endMs: number): Promise<void> {
 const plaudNote: DiscoveredDevice = {
   sourceKind: 'plaud',
   id: 'p1',
-  name: 'Plaud NOTE',
+  name: 'Voice recorder',
   protocolVersion: 20,
   serial: '8810B30280253374',
   firmware: '1.7',
@@ -507,7 +514,7 @@ async function seedCleanRecording(): Promise<Partial<Services>> {
     ...row(
       'Architecture sync: blob storage',
       'plaud',
-      'Plaud NOTE',
+      'Voice recorder',
       `${mockupsDay}T11:00:00+07:00`,
       2851000,
       'arch',

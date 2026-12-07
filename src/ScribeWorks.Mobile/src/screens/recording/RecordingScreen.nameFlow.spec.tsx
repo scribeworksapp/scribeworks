@@ -27,7 +27,7 @@ describe('recording screen naming flow', () => {
     const repo = createFakeRecordingsRepo();
     await repo.add({
       sourceKind: 'plaud',
-      sourceName: 'Plaud',
+      sourceName: 'Recorder',
       externalId: 'x',
       title: 'Weekly planning',
       recordedAt: '2026-12-05T07:15:00+07:00',

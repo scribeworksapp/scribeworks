@@ -6,7 +6,7 @@ async function row(patch: { audioUploaded: boolean; uploadedAt: string }) {
   const repo = createMemoryRepo();
   const { recording } = await repo.add({
     sourceKind: 'plaud',
-    sourceName: 'Plaud',
+    sourceName: 'Recorder',
     externalId: 'p1',
     title: 'T',
     recordedAt: '2026-11-01T00:00:00Z',
