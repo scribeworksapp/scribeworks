@@ -53,4 +53,18 @@ public class ModelTestContractTests : AiApiFixture
 
         response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
     }
+
+    [Test]
+    public async Task Test_WhenNoAnswer_Should400NoAnswer()
+    {
+        Llm.Respond = _ => ScribeWorks.WebApi.Tests.Summaries.Settings.FakeLlmHandler.Json(HttpStatusCode.OK, """{"choices":[{"message":{"role":"assistant","content":""}}]}""");
+        var provider = await Ai.ProviderAsync();
+        var model = await Ai.ModelAsync(provider.Id);
+        var recordingId = await AiApiTestData.CreateRecordingAsync(Client, "model-test-3");
+
+        var response = await Client.PostAsJsonAsync("/api/settings/ai/models/test", new { model = new { providerId = provider.Id, modelId = model.ModelId }, task = "summary", recordingId });
+
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        AiApiTestData.ErrorOf(await AiApiTestData.JsonOf(response)).ShouldBe("no_answer");
+    }
 }
