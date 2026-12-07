@@ -1,0 +1,102 @@
+{
+  "sourceKind": "plaud",
+  "sourceName": "Plaud NotePin",
+  "externalId": "plaud-1764893700",
+  "title": "Plaud · 5 Dec 07:15",
+  "recordedAt": "2026-12-05T07:15:00+07:00",
+  "durationMs": 3723000,
+  "phoneName": "Pixel 9",
+  "startedFrom": "lockScreen",
+  "language": "en",
+  "engine": "whisper-small",
+  "bookmarksMs": [
+    4200,
+    17500
+  ],
+  "segments": [
+    {
+      "startMs": 0,
+      "endMs": 4200,
+      "text": "Okay, let's start with the roadmap for the new year.",
+      "speaker": 1
+    },
+    {
+      "startMs": 4200,
+      "endMs": 9800,
+      "text": "First item is the mobile release, which is on track for next week.",
+      "speaker": 2
+    },
+    {
+      "startMs": 9800,
+      "endMs": 13100,
+      "text": "Can we confirm who owns the store listing copy?",
+      "speaker": 3
+    },
+    {
+      "startMs": 13100,
+      "endMs": 17500,
+      "text": "I will take that, and I will share a draft on Monday.",
+      "speaker": 1
+    },
+    {
+      "startMs": 17500,
+      "endMs": 21900,
+      "text": "Great. Second item is the server storage budget.",
+      "speaker": 2
+    },
+    {
+      "startMs": 21900,
+      "endMs": 26400,
+      "text": "Fine, let's pick that up in the follow-up. Thanks everyone.",
+      "speaker": 4
+    }
+  ],
+  "sendToWebhooks": true,
+  "speakers": {
+    "engine": "pyannote-segmentation-3.0",
+    "expected": null,
+    "count": 4,
+    "names": [
+      {
+        "number": 1,
+        "name": "Lena Fischer"
+      },
+      {
+        "number": 3,
+        "name": "Mara Okafor"
+      }
+    ],
+    "turns": [
+      {
+        "startMs": 0,
+        "endMs": 4200,
+        "speaker": 1
+      },
+      {
+        "startMs": 4200,
+        "endMs": 9800,
+        "speaker": 2
+      },
+      {
+        "startMs": 9800,
+        "endMs": 13100,
+        "speaker": 3
+      },
+      {
+        "startMs": 13100,
+        "endMs": 17500,
+        "speaker": 4
+      },
+      {
+        "startMs": 17500,
+        "endMs": 21900,
+        "speaker": 2
+      },
+      {
+        "startMs": 21900,
+        "endMs": 26400,
+        "speaker": 4
+      }
+    ]
+  }
+}

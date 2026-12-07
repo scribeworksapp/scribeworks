@@ -1,0 +1,43 @@
+{
+  "phoneName": "Pixel 9",
+  "speakers": {
+    "engine": "pyannote-segmentation-3.0",
+    "expected": 3,
+    "count": 3,
+    "names": [
+      {
+        "number": 1,
+        "name": "Lena Fischer"
+      },
+      {
+        "number": 2,
+        "name": "Mara Okafor"
+      }
+    ],
+    "turns": [
+      {
+        "startMs": 0,
+        "endMs": 9800,
+        "speaker": 1
+      },
+      {
+        "startMs": 9800,
+        "endMs": 17500,
+        "speaker": 2
+      },
+      {
+        "startMs": 17500,
+        "endMs": 26400,
+        "speaker": 3
+      }
+    ]
+  },
+  "segments": [
+    1,
+    1,
+    2,
+    2,
+    3,
+    3
+  ]
+}
