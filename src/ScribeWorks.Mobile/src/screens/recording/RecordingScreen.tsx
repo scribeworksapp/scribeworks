@@ -66,9 +66,20 @@ export function RecordingScreen({ now = () => new Date() }: { now?: () => Date }
   const { colors } = useTheme();
   const router = useRouter();
   const { id, notice } = useLocalSearchParams<{ id: string; notice?: string }>();
-  const { repo, pipeline, models, webhooks, speakers, session, speakerWindows, uploadSettings } =
-    useServices();
+  const {
+    repo,
+    pipeline,
+    models,
+    webhooks,
+    speakers,
+    session,
+    speakerWindows,
+    uploadSettings,
+    speakerRetry,
+  } = useServices();
   const [rec, setRec] = useState<LocalRecording | undefined>();
+  const [retryProgress, setRetryProgress] = useState<number | null>(null);
+  const [retryError, setRetryError] = useState<string | null>(null);
   // The first lookup has not returned yet: until it has, the row is not "missing", it is loading.
   const [loaded, setLoaded] = useState(false);
   const [, rerender] = useState(0);
@@ -225,6 +236,19 @@ export function RecordingScreen({ now = () => new Date() }: { now?: () => Date }
     rec.uploadAudioOnce === true && !rec.audioUploaded && !rec.error
       ? true
       : phoneFallback && uploadSettings.get().uploadAudio && !rec.audioUploaded;
+
+  const startRetry = async () => {
+    setRetryError(null);
+    setRetryProgress(0);
+    try {
+      await speakerRetry.retry(rec.id, setRetryProgress);
+    } catch (error) {
+      setRetryError(error instanceof Error ? error.message : String(error));
+    } finally {
+      setRetryProgress(null);
+    }
+  };
+  const canTryAgain = retryProgress !== null || speakerRetry.canRetry(rec);
 
   const uploadAudioOnce = async () => {
     await repo.update(rec.id, { uploadAudioOnce: true });
@@ -558,11 +582,20 @@ export function RecordingScreen({ now = () => new Date() }: { now?: () => Date }
             onSeek={(ms) => void player.seekTo(ms / 1000)}
             onShowing={setPhonePanelShowing}
           />
-          {(speakersState === 'needs_audio' || phoneFallback) && (
+          {(speakersState === 'needs_audio' || phoneFallback || retryProgress !== null) && (
             <NoSpeakersNotice
               hasLocalAudio={hasAudio}
               uploading={noticeUploading}
               onUploadOnce={() => void uploadAudioOnce()}
+              tryAgain={
+                canTryAgain
+                  ? {
+                      progress: retryProgress,
+                      error: retryError,
+                      onPress: () => void startRetry(),
+                    }
+                  : undefined
+              }
               speakers={rec.speakers}
             />
           )}

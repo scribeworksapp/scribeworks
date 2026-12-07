@@ -9,6 +9,7 @@ import type { RecordingsRepo } from '../core/recordings/RecordingsRepo';
 import type { SessionStore } from '../core/session/SessionStore';
 import type { DeviceDiscovery, DeviceSourcesRegistry } from '../core/sources/DeviceSource';
 import type { SpeakerRerun } from '../core/speakers/SpeakerRerun';
+import type { SpeakerRetry } from '../core/speakers/SpeakerRetry';
 import type { SpeakerSettings } from '../core/speakers/SpeakerSettings';
 import type { SpeakerWindowStore } from '../core/speakers/SpeakerWindowStore';
 import type { PendingNames } from '../core/speakers/PendingNames';
@@ -61,6 +62,8 @@ export interface Services {
   speakerSettings: SpeakerSettings;
   speakerWindows: SpeakerWindowStore;
   speakerRerun: SpeakerRerun;
+  // Try again after the phone gave up on speakers (D15).
+  speakerRetry: SpeakerRetry;
   // The last synced vocabulary (C-V7), kept on the phone.
   vocabularyStore: VocabularyStore;
   // Fetches the merged vocabulary and saves it to vocabularyStore when its stamp changed. Resolves when done.

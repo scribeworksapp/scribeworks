@@ -23,6 +23,7 @@ import {
 } from '../core/sources/fakeDeviceSources';
 import { createFakeSources } from '../core/sources/fakeSources';
 import { createMemoryWindowStore } from '../core/speakers/memoryWindowStore';
+import { createFakeSpeakerRetry } from '../core/speakers/fakeSpeakerRetry';
 import { createFakeSpeakerRerun } from '../core/speakers/fakeSpeakerRerun';
 import { createFakeSpeakerSettings } from '../core/speakers/fakeSpeakerSettings';
 import { createFakePendingNames } from '../core/speakers/fakePendingNames';
@@ -69,6 +70,7 @@ export function createCoreFakeServices(): Services {
     speakerSettings: createFakeSpeakerSettings(),
     speakerWindows: createMemoryWindowStore(),
     speakerRerun: createFakeSpeakerRerun(),
+    speakerRetry: createFakeSpeakerRetry(),
     vocabularyStore: createFakeVocabularyStore(),
     syncVocabulary: async () => undefined,
     lockedSync: createFakeLockedSync(),

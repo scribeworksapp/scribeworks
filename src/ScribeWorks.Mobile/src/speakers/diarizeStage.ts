@@ -1,6 +1,6 @@
 import type { AudioDecoder, PcmChunk } from '../core/audio/AudioDecoder';
-import type { Stage } from '../core/pipeline/Pipeline';
-import type { RecordingsRepo } from '../core/recordings/RecordingsRepo';
+import type { Stage, StageContext } from '../core/pipeline/Pipeline';
+import type { RecordingPatch, RecordingsRepo } from '../core/recordings/RecordingsRepo';
 import type { SpeakerEngine } from '../core/speakers/SpeakerEngine';
 import type { SpeakerSettings } from '../core/speakers/SpeakerSettings';
 import type { SpeakerWindowStore } from '../core/speakers/SpeakerWindowStore';
@@ -21,7 +21,7 @@ import {
   MIN_PHONE_RAM_BYTES,
   WINDOW_MS,
 } from '../core/speakers/speakerTuning';
-import type { PhoneSpeakers } from '../core/recordings/types';
+import type { LocalRecording, PhoneSpeakers } from '../core/recordings/types';
 import type { ModelStore } from '../core/transcribe/ModelStore';
 import type { PowerPolicy } from '../core/transcribe/PowerPolicy';
 import type { ThermalPolicy } from '../core/transcribe/ThermalPolicy';
@@ -73,121 +73,142 @@ async function* windowChunks(
   }
 }
 
-// Finds the speakers of a queued or paused recording in 10 minute windows. Each window's result is saved as it comes, so
-// a stop for any reason resumes at the first window not saved. A failure gets one more try in the same run (D15).
-export function createDiarizeStage(deps: DiarizeStageDeps): Stage {
+export interface DiarizeRunOptions {
+  // A retry runs on a row whose transcript is done: its pipeline stage is left exactly as it is.
+  keepStage: boolean;
+}
+
+// Finds the speakers of one row in 10 minute windows. Each window's result is saved as it comes, so a stop for any
+// reason resumes at the first window not saved. A failure gets one more try in the same run (D15).
+export async function diarizeRow(
+  deps: DiarizeStageDeps,
+  rec: LocalRecording,
+  ctx: StageContext,
+  options: DiarizeRunOptions,
+): Promise<void> {
   const { decoder, engine, windows, speakerModels, speakerSettings, power, thermal } = deps;
+  const { repo, signal, onProgress } = ctx;
   const lowOnPower = () => power.level < PAUSE_BELOW_LEVEL && !power.charging;
   const tooHot = () => thermal.hot;
-  return {
-    name: 'diarize',
-    accepts: diarizeAccepts,
-    async run(rec, { repo, signal, onProgress }) {
-      if (!rec.speakers) return;
-      let s: PhoneSpeakers = rec.speakers;
-      const skipWith = async (reason: Parameters<typeof skip>[1]) => {
-        await repo.update(rec.id, { stage: 'queued', speakers: skip(s, reason) });
-      };
-      if (!speakerSettings.get().onPhone) return skipWith('off');
-      if (deps.deviceRamBytes !== null && deps.deviceRamBytes < MIN_PHONE_RAM_BYTES)
-        return skipWith('too_slow');
-      const modelId = speakerModels.selectedId();
-      if (speakerModels.state(modelId).status !== 'ready') return skipWith('no_models');
-      if (rec.audioUri === null || !(await engine.diarizer.available()))
-        return skipWith('unavailable');
-      const uri = rec.audioUri;
+  const save = (patch: RecordingPatch) => {
+    if (options.keepStage) {
+      const rest = { ...patch };
+      delete rest.stage;
+      return repo.update(rec.id, rest);
+    }
+    return repo.update(rec.id, patch);
+  };
+  if (!rec.speakers) return;
+  let s: PhoneSpeakers = rec.speakers;
+  const skipWith = async (reason: Parameters<typeof skip>[1]) => {
+    await save({ stage: 'queued', speakers: skip(s, reason) });
+  };
+  if (!speakerSettings.get().onPhone) return skipWith('off');
+  if (deps.deviceRamBytes !== null && deps.deviceRamBytes < MIN_PHONE_RAM_BYTES)
+    return skipWith('too_slow');
+  const modelId = speakerModels.selectedId();
+  if (speakerModels.state(modelId).status !== 'ready') return skipWith('no_models');
+  if (rec.audioUri === null || !(await engine.diarizer.available())) return skipWith('unavailable');
+  const uri = rec.audioUri;
 
-      const triesBefore = s.tries;
-      const total = Math.max(1, Math.ceil(rec.durationMs / WINDOW_MS));
-      for (;;) {
-        s = startTry(s);
-        await repo.update(rec.id, { stage: 'diarizing', speakers: s });
-        // Why the run stopped; a low battery outranks heat.
-        const pause: { reason: 'battery' | 'hot' | null } = { reason: null };
-        const stop = new AbortController();
-        const abortOnSignal = () => stop.abort();
-        signal.addEventListener('abort', abortOnSignal);
-        const checkPower = () => {
-          if (lowOnPower() && pause.reason !== 'battery') {
-            pause.reason = 'battery';
-            stop.abort();
-          } else if (pause.reason === null && tooHot()) {
-            pause.reason = 'hot';
-            stop.abort();
-          }
+  const triesBefore = s.tries;
+  const total = Math.max(1, Math.ceil(rec.durationMs / WINDOW_MS));
+  for (;;) {
+    s = startTry(s);
+    await save({ stage: 'diarizing', speakers: s });
+    // Why the run stopped; a low battery outranks heat.
+    const pause: { reason: 'battery' | 'hot' | null } = { reason: null };
+    const stop = new AbortController();
+    const abortOnSignal = () => stop.abort();
+    signal.addEventListener('abort', abortOnSignal);
+    const checkPower = () => {
+      if (lowOnPower() && pause.reason !== 'battery') {
+        pause.reason = 'battery';
+        stop.abort();
+      } else if (pause.reason === null && tooHot()) {
+        pause.reason = 'hot';
+        stop.abort();
+      }
+    };
+    try {
+      const models = await speakerModels.ensure(modelId, () => {}, stop.signal);
+      const saved = new Set((await windows.load(rec.id)).map((w) => w.index));
+      for (let index = 0; index < total; index++) {
+        if (saved.has(index)) continue;
+        checkPower();
+        if (pause.reason || signal.aborted) break;
+        const startMs = index * WINDOW_MS;
+        const endMs = Math.min(startMs + WINDOW_MS, rec.durationMs);
+        const audio: WindowAudio = {
+          index,
+          startMs,
+          endMs,
+          chunks: windowChunks(decoder, uri, startMs, endMs, stop.signal),
         };
-        try {
-          const models = await speakerModels.ensure(modelId, () => {}, stop.signal);
-          const saved = new Set((await windows.load(rec.id)).map((w) => w.index));
-          for (let index = 0; index < total; index++) {
-            if (saved.has(index)) continue;
+        const result: WindowResult = await engine.diarizer.diarizeWindow(
+          audio,
+          { models, threshold: JOIN_THRESHOLD, threads: THREADS },
+          (fraction) => {
+            onProgress((index + fraction) / total);
             checkPower();
-            if (pause.reason || signal.aborted) break;
-            const startMs = index * WINDOW_MS;
-            const endMs = Math.min(startMs + WINDOW_MS, rec.durationMs);
-            const audio: WindowAudio = {
-              index,
-              startMs,
-              endMs,
-              chunks: windowChunks(decoder, uri, startMs, endMs, stop.signal),
-            };
-            const result: WindowResult = await engine.diarizer.diarizeWindow(
-              audio,
-              { models, threshold: JOIN_THRESHOLD, threads: THREADS },
-              (fraction) => {
-                onProgress((index + fraction) / total);
-                checkPower();
-              },
-              stop.signal,
-            );
-            await windows.append(rec.id, result);
-            onProgress((index + 1) / total);
-          }
-          if (!pause.reason && !signal.aborted) {
-            const joined = joinWindows(await windows.load(rec.id), {
-              threshold: JOIN_THRESHOLD,
-              numClusters: s.expected,
-              minShare: FOLD_MIN_SHARE,
-              minSeconds: FOLD_MIN_SECONDS,
-            });
-            await repo.saveTurns(rec.id, joined.turns);
-            await repo.update(rec.id, {
-              stage: 'queued',
-              progress: 1,
-              speakers: done(s, { engine: SPEAKER_ENGINE, count: joined.count }),
-            });
-            return;
-          }
-        } catch (error) {
-          if (!pause.reason && !signal.aborted) {
-            const failure = afterFailure(s, error instanceof Error ? error.message : String(error));
-            s = failure.speakers;
-            if (failure.next === 'retry') continue;
-            await repo.update(rec.id, { stage: 'queued', speakers: s });
-            return;
-          }
-          if (signal.aborted && !pause.reason) {
-            await repo.update(rec.id, {
-              stage: 'queued',
-              speakers: afterStop(s, triesBefore),
-            });
-            throw isAbort(error) ? error : abortError();
-          }
-        } finally {
-          signal.removeEventListener('abort', abortOnSignal);
-        }
-        // Stopped by the caller, the battery or heat: the try does not count and the saved windows stay.
-        const restored = afterStop(s, triesBefore);
-        if (signal.aborted && !pause.reason) {
-          await repo.update(rec.id, { stage: 'queued', speakers: restored });
-          throw abortError();
-        }
-        await repo.update(rec.id, {
-          stage: pause.reason === 'battery' ? 'paused_battery' : 'paused_hot',
-          speakers: restored,
+          },
+          stop.signal,
+        );
+        await windows.append(rec.id, result);
+        onProgress((index + 1) / total);
+      }
+      if (!pause.reason && !signal.aborted) {
+        const joined = joinWindows(await windows.load(rec.id), {
+          threshold: JOIN_THRESHOLD,
+          numClusters: s.expected,
+          minShare: FOLD_MIN_SHARE,
+          minSeconds: FOLD_MIN_SECONDS,
+        });
+        await repo.saveTurns(rec.id, joined.turns);
+        await save({
+          stage: 'queued',
+          progress: 1,
+          speakers: done(s, { engine: SPEAKER_ENGINE, count: joined.count }),
         });
         return;
       }
-    },
+    } catch (error) {
+      if (!pause.reason && !signal.aborted) {
+        const failure = afterFailure(s, error instanceof Error ? error.message : String(error));
+        s = failure.speakers;
+        if (failure.next === 'retry') continue;
+        await save({ stage: 'queued', speakers: s });
+        return;
+      }
+      if (signal.aborted && !pause.reason) {
+        await save({
+          stage: 'queued',
+          speakers: afterStop(s, triesBefore),
+        });
+        throw isAbort(error) ? error : abortError();
+      }
+    } finally {
+      signal.removeEventListener('abort', abortOnSignal);
+    }
+    // Stopped by the caller, the battery or heat: the try does not count and the saved windows stay.
+    const restored = afterStop(s, triesBefore);
+    if (signal.aborted && !pause.reason) {
+      await save({ stage: 'queued', speakers: restored });
+      throw abortError();
+    }
+    await save({
+      stage: pause.reason === 'battery' ? 'paused_battery' : 'paused_hot',
+      speakers: restored,
+    });
+    return;
+  }
+}
+
+// Finds the speakers of a queued or paused recording, before transcription.
+export function createDiarizeStage(deps: DiarizeStageDeps): Stage {
+  return {
+    name: 'diarize',
+    accepts: diarizeAccepts,
+    run: (rec, ctx) => diarizeRow(deps, rec, ctx, { keepStage: false }),
   };
 }
