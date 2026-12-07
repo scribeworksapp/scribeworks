@@ -294,3 +294,57 @@ test('privacy note is an info panel with a lock icon and bullets', async ({ moun
   await expect(note.locator('svg')).toHaveCount(1);
   await expect(note.getByRole('listitem')).toHaveCount(3);
 });
+
+test('admin: Connected goes away when the base URL, model or key changes, or the key is removed', async ({
+  mount,
+}) => {
+  const component = await mount(
+    <SummariesSectionStory
+      routes={{
+        [base]: admin,
+        [put]: clearedKey,
+        'POST /api/settings/summaries/test': 'summary-settings/test-connection-ok.json',
+      }}
+    />,
+  );
+  const pill = component.getByTestId('connected-pill');
+  const test = async () => {
+    await component.getByRole('button', { name: 'Test connection' }).click();
+    await expect(pill).toBeVisible();
+  };
+
+  await test();
+  await component.getByLabel('Base URL').fill('https://example.com/v1');
+  await expect(pill).toHaveCount(0);
+
+  await component.getByLabel('Base URL').fill('https://openrouter.ai/api/v1');
+  await test();
+  await component.getByLabel('Model', { exact: true }).fill('other-model');
+  await expect(pill).toHaveCount(0);
+
+  await component.getByLabel('Model', { exact: true }).fill('meta-llama/llama-3.1-8b-instruct');
+  await test();
+  await component.getByRole('button', { name: 'Replace' }).click();
+  await component.getByLabel('API key').fill('sk-new');
+  await expect(pill).toHaveCount(0);
+});
+
+test('admin: Connected goes away after Remove key', async ({ mount }) => {
+  const component = await mount(
+    <SummariesSectionStory
+      routes={{
+        [base]: admin,
+        [put]: clearedKey,
+        'POST /api/settings/summaries/test': 'summary-settings/test-connection-ok.json',
+      }}
+    />,
+  );
+  await component.getByRole('button', { name: 'Test connection' }).click();
+  await expect(component.getByTestId('connected-pill')).toBeVisible();
+
+  await component.getByRole('button', { name: 'Remove key' }).click();
+  await component.getByRole('button', { name: 'Yes, remove' }).click();
+
+  await expect(component.getByRole('button', { name: 'Remove key' })).toHaveCount(0);
+  await expect(component.getByTestId('connected-pill')).toHaveCount(0);
+});

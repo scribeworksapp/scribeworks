@@ -39,24 +39,28 @@ export function EndpointForm({
 }) {
   const [result, setResult] = useState<TestConnectionResult | null>(null);
   const [testError, setTestError] = useState<string | null>(null);
+  const [testedWith, setTestedWith] = useState<string | null>(null);
   const [testing, setTesting] = useState(false);
   const [confirmingRemove, setConfirmingRemove] = useState(false);
   const locked = endpoint.lockedBy;
+  // The Connected pill holds only for the address, key and model that were tested.
+  const settingsKey = JSON.stringify([draft.baseUrl, draft.model, draft.apiKey, endpoint.hasKey]);
 
   async function test() {
     setTesting(true);
     setResult(null);
+    setTestedWith(null);
     setTestError(null);
     try {
-      setResult(
-        await summarySettingsApi.test({
-          baseUrl: draft.baseUrl,
-          apiKey: draft.apiKey === '' ? null : draft.apiKey,
-          model: draft.model,
-          contextTokens: Number(draft.contextTokens),
-          requestTimeoutSeconds: Number(draft.requestTimeoutSeconds),
-        }),
-      );
+      const tested = await summarySettingsApi.test({
+        baseUrl: draft.baseUrl,
+        apiKey: draft.apiKey === '' ? null : draft.apiKey,
+        model: draft.model,
+        contextTokens: Number(draft.contextTokens),
+        requestTimeoutSeconds: Number(draft.requestTimeoutSeconds),
+      });
+      setResult(tested);
+      setTestedWith(settingsKey);
     } catch (e) {
       setTestError(e instanceof ApiError ? e.message : 'Could not run the test.');
     } finally {
@@ -81,7 +85,7 @@ export function EndpointForm({
         <h2 id="llm-title" className="text-lg font-bold text-ink">
           Language model
         </h2>
-        {result?.ok && (
+        {result?.ok && testedWith === settingsKey && (
           <span
             data-testid="connected-pill"
             className="inline-flex items-center gap-1 rounded-full bg-ok-soft px-2 text-xs font-bold text-ok"

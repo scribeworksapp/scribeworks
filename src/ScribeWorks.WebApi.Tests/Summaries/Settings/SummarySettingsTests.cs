@@ -131,6 +131,20 @@ public class SummarySettingsTests : SummarySettingsFixture
     }
 
     [Test]
+    public async Task PutSettings_WhenNewKeyAndClearApiKey_ShouldStoreTheNewKey()
+    {
+        await Client.PutAsJsonAsync(SETTINGS, AdminRequest(SECRET));
+        var body = System.Text.Json.JsonSerializer.SerializeToNode(AdminRequest("sk-or-v1-replacement-7k2m"))!.AsObject();
+        body["clearApiKey"] = true;
+
+        var response = await Client.PutAsJsonAsync(SETTINGS, body);
+        var endpoint = (await response.Content.ReadFromJsonAsync<JsonNode>())!["admin"]!["endpoint"]!;
+
+        endpoint["hasKey"]!.GetValue<bool>().ShouldBeTrue();
+        endpoint["keyHint"]!.GetValue<string>().ShouldBe("7k2m");
+    }
+
+    [Test]
     public async Task PutSettings_WhenKeySaved_ShouldNotStoreItAsPlainText()
     {
         await Client.PutAsJsonAsync(SETTINGS, AdminRequest(SECRET));
