@@ -12,6 +12,9 @@ public sealed class FakeEngine : ISummaryEngine
 
     public int? FailAtPart { get; set; }
 
+    // When set, every call fails at once with this failure (a provider that is down, a bad answer).
+    public LlmFailure? FailWith { get; set; }
+
     public string? SuggestedTitle { get; set; }
 
     public int Calls { get; private set; }
@@ -36,6 +39,7 @@ public sealed class FakeEngine : ISummaryEngine
     {
         Parts = 1;
         FailAtPart = null;
+        FailWith = null;
         SuggestedTitle = null;
         Calls = 0;
         _savedNoteCounts.Clear();
@@ -61,6 +65,10 @@ public sealed class FakeEngine : ISummaryEngine
         LastTemplate = template;
         LastTranscript = transcript;
         _savedNoteCounts.Add(savedNotes.Count);
+        if (FailWith != null)
+        {
+            throw new LlmFailureException(FailWith);
+        }
         progress.Report(new PartProgress(PartPhase.Summarising, 0, Parts, null));
         for (var i = 0; i < Parts; i++)
         {

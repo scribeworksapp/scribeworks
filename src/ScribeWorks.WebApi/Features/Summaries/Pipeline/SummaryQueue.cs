@@ -47,7 +47,7 @@ public sealed class SummaryQueue(IServiceScopeFactory scopes, SummaryWork work, 
                 summary = new Summary { RecordingId = job.RecordingId };
                 db.Summaries.Add(summary);
             }
-            else if (summary.State is not (SummaryState.Ready or SummaryState.Failed))
+            else if (summary.State is not (SummaryState.Ready or SummaryState.Failed or SummaryState.Waiting))
             {
                 return;
             }

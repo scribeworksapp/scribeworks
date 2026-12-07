@@ -11,6 +11,9 @@ public sealed class FakeDetector : IDetector
 
     public int FailTimes { get; set; }
 
+    // When set, every call fails at once with this failure.
+    public LlmFailure? FailWith { get; set; }
+
     public int Calls { get; private set; }
 
     public TaskRoute? LastRoute { get; private set; }
@@ -23,6 +26,7 @@ public sealed class FakeDetector : IDetector
     {
         Result = null;
         FailTimes = 0;
+        FailWith = null;
         Calls = 0;
         LastRoute = null;
         LastRun = null;
@@ -35,6 +39,11 @@ public sealed class FakeDetector : IDetector
         LastRoute = route;
         LastRun = run;
         LastCandidates = candidates;
+        if (FailWith != null)
+        {
+            throw new LlmFailureException(FailWith);
+        }
+
         if (Calls <= FailTimes)
         {
             throw new LlmFailureException(new LlmFailure(LlmFailureKind.TimedOut, "example.com did not answer."));
