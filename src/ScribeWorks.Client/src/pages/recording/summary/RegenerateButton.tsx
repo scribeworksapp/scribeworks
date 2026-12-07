@@ -1,3 +1,5 @@
+import { useState } from 'react';
+import { TemplatePicker } from './TemplatePicker';
 import { summaryTestIds } from './testIds';
 import type { CardProps } from './types';
 import type { PendingRegenerate } from './useRegenerate';
@@ -30,23 +32,35 @@ export function RegenerateButton({
 export function RegenerateConfirm({
   card,
   pending,
+  onChoose,
   onConfirm,
   onCancel,
 }: Pick<CardProps, 'card'> & {
   pending: PendingRegenerate;
+  onChoose: (templateId: string, templateName: string) => void;
   onConfirm: () => void;
   onCancel: () => void;
 }) {
-  const template = pending.templateName ?? card.template?.name ?? 'the same template';
+  const [pickerOpen, setPickerOpen] = useState(false);
   return (
     <div role="dialog" aria-label="Regenerate this summary?" className="panel mt-2 grid gap-2 p-3">
       <h3 className="font-bold">Regenerate this summary?</h3>
       <p className="text-meta text-ink-muted">
         {card.editedLabel}. Regenerating writes a new one from the transcript.
       </p>
-      <p className="text-meta">
-        Template: <strong>{template}</strong>
-      </p>
+      <div className="flex items-center gap-2 text-meta text-ink-muted">
+        Template
+        <TemplatePicker
+          card={card}
+          open={pickerOpen}
+          onOpen={setPickerOpen}
+          onPick={onChoose}
+          selected={{
+            id: pending.templateId ?? card.template?.id ?? null,
+            name: pending.templateName,
+          }}
+        />
+      </div>
       <p className="text-meta text-ink-muted">
         Your edits are kept. Your version stays in History. You can go back to it at any time.
       </p>
