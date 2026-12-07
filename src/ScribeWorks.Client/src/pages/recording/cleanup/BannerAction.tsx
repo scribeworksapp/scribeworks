@@ -52,9 +52,21 @@ export function BannerAction({
     }
   };
 
-  return (
+  const button = (
     <button type="button" className="btn-ghost" disabled={busy} onClick={run}>
       {action.label}
     </button>
   );
+  // A failed clean-up often means the AI model needs attention, so admins get the way to it.
+  if (action.kind === 'retry' && isAdmin) {
+    return (
+      <span className="flex flex-wrap items-center gap-3">
+        {button}
+        <Link to="/settings/summaries" className="text-signal-text underline">
+          Settings › Summaries
+        </Link>
+      </span>
+    );
+  }
+  return button;
 }

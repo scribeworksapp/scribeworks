@@ -57,6 +57,8 @@ test('member sees the model block read-only', async ({ mount }) => {
   await expect(block).toContainText('qwen2.5:14b');
   await expect(block).toContainText('ollama.internal:11434');
   await expect(block).toContainText('Audio is never sent.');
+  await expect(block).toContainText('An admin sets it in Settings › Summaries.');
+  await expect(block).not.toContainText('AI model.');
   await expect(block.getByRole('link')).toHaveCount(0);
   await expect(block.getByRole('textbox')).toHaveCount(0);
 });
