@@ -15,6 +15,7 @@ import { PrivacySwitch } from './section/PrivacySwitch';
 import { ProviderNotices } from './section/ProviderNotices';
 import { ProvidersTable } from './section/ProvidersTable';
 import { TasksTable } from './section/TasksTable';
+import { WherePill } from './section/WherePill';
 
 type Picking = { task: AiTask; mode: 'task' | 'fallback' };
 type Adding = { providerId?: string };
@@ -83,6 +84,16 @@ export function AiSettingsSection(props: SectionProps) {
       ) : null}
 
       <div className={CARD} data-testid="ai-privacy-note">
+        <ul className="flex flex-wrap gap-x-6 gap-y-1" data-testid="ai-privacy-tasks">
+          {view.tasks
+            .filter((t) => t.task !== 'default' && t.model !== null && t.where !== null)
+            .map((t) => (
+              <li key={t.task} className="flex items-center gap-2">
+                {t.taskLabel} &rsaquo; {t.modelLabel} on {t.providerName}
+                <WherePill where={t.where!} />
+              </li>
+            ))}
+        </ul>
         <p>{view.privacyNote}</p>
         {isAdmin ? null : (
           <p className="text-meta text-ink-muted">Only an admin can change these.</p>
