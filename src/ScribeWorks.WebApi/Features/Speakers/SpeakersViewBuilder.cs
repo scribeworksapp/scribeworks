@@ -27,17 +27,13 @@ public class SpeakersViewBuilder(AppDbContext db, ICurrentUser currentUser) : IS
         var rows = SpeakerRows.Build(segments, speakerOfSegment, speakers, myName);
         var state = SpeakerStateLabels.StateOf(recording);
         var isDone = recording.SpeakersState == SpeakersState.Done;
-        // Temporary behaviour; the analyzer would fail the build on the marker below.
-#pragma warning disable S1135
-        // TODO: the view-labels work fills SourceTag, FooterLabel, PeopleLabel and PeopleCount; they are null until then.
-#pragma warning restore S1135
         var view = new SpeakersView(
             state,
             recording.SpeakersState is SpeakersState.Queued or SpeakersState.Running ? recording.SpeakersProgress : null,
             SpeakerStateLabels.StatusOf(recording, state),
             SpeakerStateLabels.ErrorOf(recording),
             isDone && recording.SpeakersFoundAt is { } found
-                ? $"{RecordingLabels.Moment(found, recording.RecordedOffset)} · on server"
+                ? $"{RecordingLabels.Moment(found, recording.RecordedOffset)} · {SpeakerStateLabels.FoundSuffixOf(recording)}"
                 : null,
             isDone ? recording.SpeakersEngine : null,
             SpeakerStateLabels.FixesOf(rows, segments),
@@ -45,10 +41,10 @@ public class SpeakersViewBuilder(AppDbContext db, ICurrentUser currentUser) : IS
             rows,
             SpeakerTimeline.Build(segments, speakerOfSegment),
             recording.SpeakersSource switch { SpeakersSource.Phone => "phone", SpeakersSource.Server => "server", _ => null },
-            null, // SourceTag
-            null, // FooterLabel
-            null, // PeopleLabel
-            null); // PeopleCount
+            SpeakerStateLabels.SourceTagOf(recording),
+            SpeakerStateLabels.FooterOf(recording),
+            SpeakerStateLabels.PeopleOf(recording, rows.Count),
+            SpeakerStateLabels.PeopleCountOf(recording, rows.Count));
         return new SpeakersResult(view, speakerOfSegment);
     }
 
