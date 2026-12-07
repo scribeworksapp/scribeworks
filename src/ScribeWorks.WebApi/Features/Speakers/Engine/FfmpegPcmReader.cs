@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Text.RegularExpressions;
 
 namespace ScribeWorks.WebApi.Features.Speakers.Engine;
 
@@ -16,14 +17,15 @@ public static class FfmpegPcmReader
     public static int MaxMinutes =>
         int.TryParse(Environment.GetEnvironmentVariable(MAX_MINUTES_SETTING), out var minutes) && minutes > 0 ? minutes : DEFAULT_MAX_MINUTES;
 
-    public static async Task<float[]> ReadAsync(string audioPath, CancellationToken cancellationToken)
+    // Reads one stretch of the audio, found with an ffmpeg seek so the rest is never decoded. It is shorter than lengthMs at the end
+    // of the audio and empty past it. The caller applies the longest-length limit, by not asking for a stretch past it.
+    public static async Task<float[]> ReadAsync(string audioPath, int offsetMs, int lengthMs, CancellationToken cancellationToken)
     {
-        var maxMinutes = MaxMinutes;
         var pcmPath = Path.Combine(Path.GetTempPath(), $"scribeworks-{Guid.NewGuid():N}.pcm");
         try
         {
-            await DecodeAsync(audioPath, pcmPath, maxMinutes, cancellationToken);
-            return ToSamples(pcmPath, maxMinutes);
+            await DecodeAsync(audioPath, pcmPath, Seconds(offsetMs), Seconds(lengthMs), cancellationToken);
+            return ToSamples(pcmPath);
         }
         finally
         {
@@ -31,7 +33,40 @@ public static class FfmpegPcmReader
         }
     }
 
-    private static async Task DecodeAsync(string audioPath, string pcmPath, int maxMinutes, CancellationToken cancellationToken)
+    // The length ffmpeg reports for the file, or null when it doesn't know (a stream, or a file that isn't audio).
+    public static async Task<int?> DurationMsAsync(string audioPath, CancellationToken cancellationToken)
+    {
+        var start = new ProcessStartInfo(FindFfmpeg()) { RedirectStandardError = true, RedirectStandardInput = true, UseShellExecute = false };
+        foreach (var argument in new[] { "-nostdin", "-i", audioPath })
+        {
+            start.ArgumentList.Add(argument);
+        }
+
+        using var process = Process.Start(start)!;
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeout.CancelAfter(TimeSpan.FromMinutes(1));
+        try
+        {
+            var report = await process.StandardError.ReadToEndAsync(timeout.Token);
+            await process.WaitForExitAsync(timeout.Token);
+            var match = Regex.Match(report, @"Duration: (\d+):(\d\d):(\d\d(?:\.\d+)?)", RegexOptions.None, TimeSpan.FromSeconds(1));
+            return match.Success
+                ? (int)Math.Round(((int.Parse(match.Groups[1].Value) * 60 + int.Parse(match.Groups[2].Value)) * 60
+                                   + double.Parse(match.Groups[3].Value, System.Globalization.CultureInfo.InvariantCulture)) * 1000)
+                : null;
+        }
+        catch (OperationCanceledException)
+        {
+            process.Kill(entireProcessTree: true);
+            await process.WaitForExitAsync(CancellationToken.None);
+            cancellationToken.ThrowIfCancellationRequested();
+            return null;
+        }
+    }
+
+    private static string Seconds(int milliseconds) => (milliseconds / 1000.0).ToString("0.###", System.Globalization.CultureInfo.InvariantCulture);
+
+    private static async Task DecodeAsync(string audioPath, string pcmPath, string? offset, string length, CancellationToken cancellationToken)
     {
         var start = new ProcessStartInfo(FindFfmpeg())
         {
@@ -40,11 +75,14 @@ public static class FfmpegPcmReader
             UseShellExecute = false,
         };
         // Decode one second past the limit, enough to tell that the file is too long without decoding all of it.
-        foreach (var argument in new[]
-                 {
-                     "-v", "error", "-nostdin", "-y", "-i", audioPath, "-vn", "-ac", "1", "-ar", SAMPLE_RATE.ToString(),
-                     "-t", (maxMinutes * 60 + 1).ToString(), "-f", "s16le", pcmPath,
-                 })
+        var arguments = new List<string> { "-v", "error", "-nostdin", "-y" };
+        if (offset != null)
+        {
+            arguments.AddRange(["-ss", offset]);
+        }
+
+        arguments.AddRange(["-i", audioPath, "-vn", "-ac", "1", "-ar", SAMPLE_RATE.ToString(), "-t", length, "-f", "s16le", pcmPath]);
+        foreach (var argument in arguments)
         {
             start.ArgumentList.Add(argument);
         }
@@ -84,20 +122,9 @@ public static class FfmpegPcmReader
         return found ?? throw new DiarizationException("Speakers can't be found because ffmpeg isn't installed on the server.");
     }
 
-    private static float[] ToSamples(string pcmPath, int maxMinutes)
+    private static float[] ToSamples(string pcmPath)
     {
-        var length = new FileInfo(pcmPath).Length;
-        var sampleCount = (int)(length / 2);
-        if (sampleCount == 0)
-        {
-            throw new DiarizationException("The audio has no sound in it, so speakers weren't found.");
-        }
-
-        if (sampleCount > (long)maxMinutes * 60 * SAMPLE_RATE)
-        {
-            throw new DiarizationException($"The audio is longer than {maxMinutes} {(maxMinutes == 1 ? "minute" : "minutes")}, the longest the server looks for speakers in.");
-        }
-
+        var sampleCount = (int)(new FileInfo(pcmPath).Length / 2);
         var samples = new float[sampleCount];
         using var stream = File.OpenRead(pcmPath);
         var chunk = new byte[64 * 1024];
