@@ -2,7 +2,6 @@ package expo.modules.lockcard
 
 import android.app.Activity
 import android.app.KeyguardManager
-import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -21,17 +20,17 @@ class StartActivity : Activity() {
 
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
-    if (RecordEntry.isAliasLaunch(intent.component?.className)) {
-      routeAliasLaunch()
-    } else {
-      beginAndFinish { }
-    }
+    // A tile launch has already routed; it goes through the same pending gate so an alias launch can't cut in.
+    if (RecordEntry.isAliasLaunch(intent.component?.className)) routeAliasLaunch() else entryFlow.launch(TileAction.START, ports())
   }
 
   // singleInstance: a second launch while this screen is alive arrives here, not in onCreate.
   override fun onNewIntent(intent: Intent) {
     super.onNewIntent(intent)
-    if (!RecordEntry.isAliasLaunch(intent.component?.className)) return
+    if (!RecordEntry.isAliasLaunch(intent.component?.className)) {
+      Log.i(TAG, "Launched again from the tile; ignored")
+      return
+    }
     setIntent(intent)
     if (!routeAliasLaunch()) Log.i(TAG, "Record opened again while a start or an unlock is pending; ignored")
   }
@@ -45,17 +44,17 @@ class StartActivity : Activity() {
       cardsEnabled = userUnlocked && CardSettings.cardsEnabled(this),
       phase = RecordEntryFlow.phaseOf(RecorderController.status()),
     )
-    return entryFlow.launch(
-      action,
-      RecordEntryPorts(
-        stop = { LockStart.stopFromLockScreen(this) },
-        dismissKeyguard = ::dismissKeyguard,
-        begin = { onDone -> beginAndFinish(onDone) },
-        openSetup = ::openSetup,
-        finish = { if (!isFinishing) finish() },
-      ),
-    )
+    return entryFlow.launch(action, ports())
   }
+
+  private fun ports() = RecordEntryPorts(
+    stop = { LockStart.stopFromLockScreen(this) },
+    dismissKeyguard = ::dismissKeyguard,
+    begin = { onDone -> beginAndFinish(onDone) },
+    openSetup = ::openSetup,
+    isAlive = { !isFinishing && !isDestroyed },
+    finish = { if (!isFinishing) finish() },
+  )
 
   private fun beginAndFinish(onDone: () -> Unit) {
     LockStart.begin(this) { outcome ->
@@ -81,17 +80,11 @@ class StartActivity : Activity() {
     )
   }
 
-  private fun openSetup(): Boolean = try {
-    startActivity(
-      Intent(Intent.ACTION_VIEW, Uri.parse("scribeworks://lock-screen-start"))
-        .setPackage(packageName)
-        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-    )
-    true
-  } catch (e: ActivityNotFoundException) {
-    Log.w(TAG, "No activity for the lock-screen setup page", e)
-    false
-  }
+  private fun openSetup() = startActivity(
+    Intent(Intent.ACTION_VIEW, Uri.parse("scribeworks://lock-screen-start"))
+      .setPackage(packageName)
+      .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+  )
 
   private companion object {
     const val TAG = "StartActivity"

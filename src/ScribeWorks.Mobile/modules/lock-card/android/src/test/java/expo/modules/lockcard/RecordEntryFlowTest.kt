@@ -1,5 +1,6 @@
 package expo.modules.lockcard
 
+import android.content.ActivityNotFoundException
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -11,6 +12,7 @@ class RecordEntryFlowTest {
   private class Fixture(
     val dismissal: Boolean? = true,
     val openSucceeds: Boolean = true,
+    val alive: Boolean = true,
     val beginCompletes: Boolean = true,
   ) {
     val calls = mutableListOf<String>()
@@ -33,8 +35,9 @@ class RecordEntryFlowTest {
       },
       openSetup = {
         calls += "openSetup"
-        openSucceeds
+        if (!openSucceeds) throw ActivityNotFoundException()
       },
+      isAlive = { alive },
       finish = { calls += "finish" },
     )
   }
@@ -67,6 +70,28 @@ class RecordEntryFlowTest {
     val f = Fixture(dismissal = false)
     RecordEntryFlow.run(TileAction.UNLOCK_THEN_START, f.ports)
     assertEquals(listOf("dismissKeyguard", "finish"), f.calls)
+  }
+
+  @Test
+  fun `run_UnlockThenStart_DismissedAfterDestroy_DoesNotStart`() {
+    val f = Fixture(alive = false)
+    RecordEntryFlow.run(TileAction.UNLOCK_THEN_START, f.ports)
+    assertEquals(listOf("dismissKeyguard", "finish"), f.calls)
+  }
+
+  @Test
+  fun `launch_AliasWhileTileStartPending_IsIgnored`() {
+    val f = Fixture(beginCompletes = false)
+    val flow = RecordEntryFlow()
+    assertTrue(flow.launch(TileAction.START, f.ports))
+    assertFalse(flow.launch(TileAction.UNLOCK_ONLY, f.ports))
+    assertEquals(listOf("begin"), f.calls)
+  }
+
+  @Test
+  fun `tryOpen_ThrowsActivityNotFound_ReturnsFalse`() {
+    assertFalse(RecordEntryFlow.tryOpen { throw ActivityNotFoundException() })
+    assertTrue(RecordEntryFlow.tryOpen { })
   }
 
   @Test

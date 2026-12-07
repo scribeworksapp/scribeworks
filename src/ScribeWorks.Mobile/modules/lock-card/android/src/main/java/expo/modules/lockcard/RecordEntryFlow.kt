@@ -1,5 +1,7 @@
 package expo.modules.lockcard
 
+import android.content.ActivityNotFoundException
+
 /** What the Record app-list entry can do, as plain lambdas so the JVM tests pass fakes. */
 class RecordEntryPorts(
   /** Stops and saves the running recording (two vibrations). */
@@ -8,8 +10,10 @@ class RecordEntryPorts(
   val dismissKeyguard: (onDismissed: () -> Unit, onFailed: () -> Unit) -> Unit,
   /** Starts a recording; [onDone] fires once the start has reported. */
   val begin: (onDone: () -> Unit) -> Unit,
-  /** Opens the setup page. False when no activity could be found for it. */
-  val openSetup: () -> Boolean,
+  /** Opens the setup page; throws ActivityNotFoundException when nothing can show it. */
+  val openSetup: () -> Unit,
+  /** False once the activity is finishing or destroyed: a late keyguard callback must not start anything. */
+  val isAlive: () -> Boolean,
   val finish: () -> Unit,
 )
 
@@ -31,6 +35,7 @@ class RecordEntryFlow {
         dismissKeyguard = ports.dismissKeyguard,
         begin = ports.begin,
         openSetup = ports.openSetup,
+        isAlive = ports.isAlive,
         finish = {
           pending = false
           ports.finish()
@@ -49,18 +54,28 @@ class RecordEntryFlow {
         }
         TileAction.UNLOCK_ONLY -> ports.finish()
         TileAction.UNLOCK_THEN_START -> ports.dismissKeyguard(
-          { ports.begin { ports.finish() } },
+          {
+            if (ports.isAlive()) ports.begin { ports.finish() } else ports.finish()
+          },
           { ports.finish() },
         )
         TileAction.UNLOCK_THEN_OPEN_SETUP -> ports.dismissKeyguard(
           {
-            ports.openSetup()
+            tryOpen(ports.openSetup)
             ports.finish()
           },
           { ports.finish() },
         )
         TileAction.START -> ports.begin { ports.finish() }
       }
+    }
+
+    /** Runs [open]; false when no activity could be found for it. */
+    fun tryOpen(open: () -> Unit): Boolean = try {
+      open()
+      true
+    } catch (e: ActivityNotFoundException) {
+      false
     }
 
     /** The recorder's status map to the phase the tile routes on; null when nothing is recording. */
