@@ -6,8 +6,10 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Time.Testing;
+using Npgsql;
 using ScribeWorks.WebApi.Features.Cleanup.Engine;
 using ScribeWorks.WebApi.Infrastructure.Identity;
+using ScribeWorks.WebApi.Infrastructure.Identity.Proxy;
 using ScribeWorks.WebApi.Tests.Auth;
 using ScribeWorks.WebApi.Data;
 using ScribeWorks.WebApi.Tests.Probes;
@@ -25,7 +27,8 @@ public static class TestAppFactory
         Dictionary<string, HttpMessageHandler>? namedHandlers = null,
         Action<IServiceCollection>? configureServices = null,
         bool withRealCleanupEngine = false,
-        bool pathBasedPostgresDatabase = true)
+        bool pathBasedPostgresDatabase = true,
+        int failTrustedProxyMisconfigurationOnCreateHostAttempts = 0)
         => new ScribeWorksWebApplicationFactory(
             dbPath,
             adminEmail,
@@ -34,7 +37,8 @@ public static class TestAppFactory
             namedHandlers,
             configureServices,
             withRealCleanupEngine,
-            pathBasedPostgresDatabase);
+            pathBasedPostgresDatabase,
+            failTrustedProxyMisconfigurationOnCreateHostAttempts);
 
     public static string NewDatabasePath() =>
         Path.Combine(Directory.CreateTempSubdirectory("scribe-works-tests-").FullName, "scribe-works.db");
@@ -77,18 +81,36 @@ public static class TestAppFactory
         Dictionary<string, HttpMessageHandler>? namedHandlers,
         Action<IServiceCollection>? configureServices,
         bool withRealCleanupEngine,
-        bool pathBasedPostgresDatabase) : WebApplicationFactory<ApiMarker>
+        bool pathBasedPostgresDatabase,
+        int failTrustedProxyMisconfigurationOnCreateHostAttempts) : WebApplicationFactory<ApiMarker>
     {
         private string? _postgresPoolConnectionString;
 
-        private bool _postgresPoolCleanupAttemptedAfterFailedStartup;
+        private bool _skipDisposePoolClear;
+
+        private int _remainingFailTrustedProxyMisconfigurationAttempts =
+            failTrustedProxyMisconfigurationOnCreateHostAttempts;
 
         protected override IHost CreateHost(IHostBuilder builder)
         {
+            _skipDisposePoolClear = false;
+
             builder.ConfigureServices((context, _) =>
             {
                 _postgresPoolConnectionString ??= ResolvePostgresConnectionString(context.Configuration);
             });
+
+            if (_remainingFailTrustedProxyMisconfigurationAttempts > 0)
+            {
+                _remainingFailTrustedProxyMisconfigurationAttempts--;
+                builder.ConfigureAppConfiguration((_, config) =>
+                {
+                    config.AddInMemoryCollection(new Dictionary<string, string?>
+                    {
+                        [TrustedProxiesSetup.CONFIG_KEY] = "proxy.internal",
+                    });
+                });
+            }
 
             try
             {
@@ -98,11 +120,14 @@ public static class TestAppFactory
             {
                 try
                 {
-                    ClearPostgresPoolForHost(suppressErrors: true);
+                    if (TryClearPostgresPoolForHost())
+                    {
+                        _skipDisposePoolClear = true;
+                    }
                 }
-                finally
+                catch (Exception clearEx)
                 {
-                    _postgresPoolCleanupAttemptedAfterFailedStartup = true;
+                    throw new AggregateException(ex, clearEx);
                 }
 
                 ExceptionDispatchInfo.Capture(ex).Throw();
@@ -178,27 +203,35 @@ public static class TestAppFactory
             }
             finally
             {
-                if (!_postgresPoolCleanupAttemptedAfterFailedStartup)
+                if (!_skipDisposePoolClear)
                 {
-                    ClearPostgresPoolForHost(suppressErrors: false);
+                    TryClearPostgresPoolForHost();
                 }
             }
         }
 
-        private void ClearPostgresPoolForHost(bool suppressErrors = false)
+        private bool TryClearPostgresPoolForHost()
         {
-            if (string.IsNullOrWhiteSpace(_postgresPoolConnectionString))
+            if (string.IsNullOrWhiteSpace(_postgresPoolConnectionString)
+                || !CanClearPoolForConnectionString(_postgresPoolConnectionString))
             {
-                return;
+                return false;
             }
 
+            TestPostgresConnectionMonitoring.ClearConnectionPool(_postgresPoolConnectionString);
+            return true;
+        }
+
+        private static bool CanClearPoolForConnectionString(string connectionString)
+        {
             try
             {
-                TestPostgresConnectionMonitoring.ClearConnectionPool(_postgresPoolConnectionString);
+                _ = new NpgsqlConnectionStringBuilder(connectionString);
+                return true;
             }
-            catch when (suppressErrors)
+            catch (Exception ex) when (ex is ArgumentException or FormatException)
             {
-                // Pool cleanup must not replace the original startup failure.
+                return false;
             }
         }
     }
