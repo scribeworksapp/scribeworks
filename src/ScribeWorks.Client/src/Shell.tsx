@@ -2,6 +2,7 @@ import { NavLink, Outlet } from 'react-router-dom';
 import lockupDark from './assets/lockup-dark.svg';
 import lockupLight from './assets/lockup-light.svg';
 import { useAuthOptions } from './AuthOptionsContext';
+import { ShieldIcon } from './components/icons';
 import { PersonMenu } from './PersonMenu';
 import { WebhookNotices } from './WebhookNotices';
 
@@ -31,7 +32,11 @@ export function Shell() {
             </NavLink>
           </nav>
           {proxyName && (
-            <span data-testid="proxy-label" className="text-xs font-semibold text-ink-muted">
+            <span
+              data-testid="proxy-label"
+              className="inline-flex items-center gap-1.5 rounded-full border border-edge px-2.5 py-1 text-xs font-semibold text-ink-muted"
+            >
+              <ShieldIcon size={14} data-testid="proxy-shield" />
               {proxyName}
             </span>
           )}
