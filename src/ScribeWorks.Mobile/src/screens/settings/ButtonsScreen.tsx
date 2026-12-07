@@ -48,16 +48,22 @@ function Rich({ text, colors, style }: { text: GuideText; colors: Colors; style?
   );
 }
 
+function StepRow({ number, text, colors }: { number: number; text: GuideText; colors: Colors }) {
+  return (
+    <View style={styles.stepRow}>
+      <View style={[styles.badge, { backgroundColor: colors.edge }]}>
+        <Text style={[styles.badgeText, { color: colors.ink }]}>{number}</Text>
+      </View>
+      <Rich text={text} colors={colors} style={styles.grow} />
+    </View>
+  );
+}
+
 function Steps({ steps, colors }: { steps: GuideText[]; colors: Colors }) {
   return (
     <View style={styles.steps}>
       {steps.map((step, index) => (
-        <View key={index} style={styles.stepRow}>
-          <View style={[styles.badge, { backgroundColor: colors.signalSoft }]}>
-            <Text style={[styles.badgeText, { color: colors.signal }]}>{index + 1}</Text>
-          </View>
-          <Rich text={step} colors={colors} style={styles.grow} />
-        </View>
+        <StepRow key={index} number={index + 1} text={step} colors={colors} />
       ))}
     </View>
   );
@@ -78,7 +84,9 @@ function Notice(props: { icon: 'warning' | 'info'; children: ReactNode; colors: 
   return (
     <View style={[styles.notice, { backgroundColor: warning ? colors.waitSoft : colors.infoSoft }]}>
       <Icon name={props.icon} color={warning ? colors.wait : colors.info} size={22} />
-      <Text style={[styles.noticeText, { color: colors.ink }]}>{props.children}</Text>
+      <Text style={[styles.noticeText, { color: warning ? colors.ink : colors.info }]}>
+        {props.children}
+      </Text>
     </View>
   );
 }
@@ -150,9 +158,15 @@ function AndroidGuide(props: {
       </Card>
       {props.turnedOff ? (
         <Notice icon="warning" colors={colors}>
-          {readiness.maker === 'samsung'
-            ? 'Record is no longer in the app list. Your side key goes back to Samsung’s setting, usually Quick launch camera. Pick another app in Settings › Side button if you want.'
-            : 'Record is no longer in the app list. A shortcut that opened it has nothing to open now.'}
+          {readiness.maker === 'samsung' ? (
+            <>
+              Record is no longer in the app list. Your side key goes back to Samsung’s setting,
+              usually <Text style={styles.bold}>Quick launch camera</Text>. Pick another app in
+              Settings › Side button if you want.
+            </>
+          ) : (
+            'Record is no longer in the app list. A shortcut that opened it has nothing to open now.'
+          )}
         </Notice>
       ) : null}
       {checksDone ? null : (

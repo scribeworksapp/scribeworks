@@ -102,15 +102,20 @@ describe('ButtonsScreen', () => {
     await fireEvent.press(screen.getByText('Open Settings'));
     await waitFor(() => expect(lockStart.calls.openButtonSettings).toBe(1));
     expect(screen.getByText('Side key, double press')).toBeOnTheScreen();
+    expect(screen.getByText(/Advanced features/)).toBeOnTheScreen();
+    expect(screen.getAllByText(/Pick Record\./)).toHaveLength(1);
     expect(screen.getByText('Open Settings')).toBeOnTheScreen();
   });
 
   it('Galaxy_SwitchFails_ShowsTheRealState', async () => {
     const lockStart = await show({ maker: 'samsung', recordEntry: false });
     lockStart.failNext('setRecordEntry', new Error('native failed'));
-    await fireEvent(screen.getByLabelText(switchLabel), 'valueChange', true);
-    await waitFor(() => expect(lockStart.calls.setRecordEntry).toEqual([true]));
-    await waitFor(() => expect(screen.getByLabelText(switchLabel)).not.toBeChecked());
+    // The phone really has Record on, whatever the person just tried; only a reload can show that.
+    lockStart.setReadiness({ ...(await lockStart.readiness()), recordEntry: true });
+    await fireEvent(screen.getByLabelText(switchLabel), 'valueChange', false);
+    await waitFor(() => expect(lockStart.calls.setRecordEntry).toEqual([false]));
+    await waitFor(() => expect(screen.getByLabelText(switchLabel)).toBeChecked());
+    expect(screen.queryByText(/Record is no longer in the app list/)).toBeNull();
   });
 
   it('Android_NotificationsOff_ShowsFinishTheChecksFirst', async () => {
