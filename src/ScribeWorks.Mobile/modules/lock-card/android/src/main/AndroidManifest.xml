@@ -37,14 +37,14 @@
       android:launchMode="singleInstance"
       android:theme="@android:style/Theme.Translucent.NoTitleBar" />
     <!-- The opt-in Record app-list entry: off until "Show Record in the app list" is turned on. -->
-    <!-- TODO: the H1 icon replaces ic_record_tile here. -->
     <activity-alias
       android:name="expo.modules.lockcard.RecordEntry"
       android:targetActivity="expo.modules.lockcard.StartActivity"
       android:enabled="false"
       android:exported="true"
       android:label="Record"
-      android:icon="@drawable/ic_record_tile">
+      android:icon="@mipmap/ic_record_entry"
+      android:roundIcon="@mipmap/ic_record_entry">
       <intent-filter>
         <action android:name="android.intent.action.MAIN" />
         <category android:name="android.intent.category.LAUNCHER" />
