@@ -84,3 +84,20 @@ test('Turns_OnOneSpeaker_ShouldShowNoHeader', async ({ mount }) => {
   await expect(component.getByText(golden.segments[0].text)).toBeVisible();
   await expect(component.getByTestId(testIds.turnHeader)).toHaveCount(0);
 });
+
+test('Turns_ShouldPutTheAvatarOverTheTimeColumnAndTheNameBesideTheFirstLine', async ({ mount }) => {
+  const golden = read('speakers');
+  const first = golden.segments[0];
+  const component = await mount(<SpeakersStory golden="speakers" />, route);
+  const header = component.getByTestId(testIds.turnHeader).first();
+  const avatar = await header.getByRole('img').boundingBox();
+  const time = await component
+    .getByRole('button', { name: `Play from ${first.timeLabel}` })
+    .first()
+    .boundingBox();
+  const name = await header.getByText(/\S/).last().boundingBox();
+
+  expect(Math.abs(avatar!.x - time!.x)).toBeLessThan(2);
+  expect(name!.x).toBeGreaterThan(time!.x + 40);
+  expect(avatar!.y).toBeLessThan(time!.y);
+});

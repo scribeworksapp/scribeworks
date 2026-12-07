@@ -23,3 +23,4 @@ export { ServerIcon } from './ServerIcon';
 export { CopyIcon } from './CopyIcon';
 export { LockIcon } from './LockIcon';
 export { ShieldIcon } from './ShieldIcon';
+export { MoreIcon } from './MoreIcon';
