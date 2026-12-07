@@ -132,6 +132,9 @@ class RecorderState {
 
   fun discard() = reset()
 
+  /** True when no [expectedId] is given (the card's buttons) or it is the running recording's id. */
+  fun matches(expectedId: String?): Boolean = expectedId == null || expectedId == id
+
   private fun reset() {
     phase = null
     id = null

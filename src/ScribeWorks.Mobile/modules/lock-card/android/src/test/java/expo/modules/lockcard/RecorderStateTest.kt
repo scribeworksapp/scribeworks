@@ -61,4 +61,43 @@ class RecorderStateTest {
     state.start("b", 2_000, 0, 0)
     assertEquals("b", state.id)
   }
+
+  @Test
+  fun `an action for the running recording id applies`() {
+    val state = RecorderState()
+    state.start("a", 0, 0, 0)
+    assertTrue(state.matches("a"))
+  }
+
+  // Fails with the id check removed from matches(): "other" would match.
+  @Test
+  fun `an action for a different recording id does nothing`() {
+    val state = RecorderState()
+    state.start("a", 0, 0, 0)
+    assertFalse(state.matches("other"))
+  }
+
+  // Fails with the id check removed: the old id would match the new recording.
+  @Test
+  fun `after a stop and a new start an action carrying the old id does nothing`() {
+    val state = RecorderState()
+    state.start("a", 0, 0, 0)
+    state.stop(1_000, "file:///a") { }
+    state.start("b", 2_000, 0, 0)
+    assertFalse(state.matches("a"))
+    assertTrue(state.matches("b"))
+  }
+
+  @Test
+  fun `an action with no expected id behaves as before`() {
+    val state = RecorderState()
+    assertTrue(state.matches(null))
+    state.start("a", 0, 0, 0)
+    assertTrue(state.matches(null))
+  }
+
+  @Test
+  fun `nothing matches a recording id when idle`() {
+    assertFalse(RecorderState().matches("a"))
+  }
 }

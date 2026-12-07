@@ -1,0 +1,143 @@
+name: Wear release
+
+# Builds the Wear OS app's release bundle (:wear:bundleRelease), signed with the Play upload key, and uploads it to the
+# Wear OS track of the same Play listing. EAS builds only the phone app; this is the only path for the watch app.
+# Runs from main only (the guard job fails on any other ref):
+#   gh workflow run wear-release.yml -R scribeworksapp/scribeworks --ref main -f phone_version_code=$(eas build:version:get -p android ...)
+# Wear versionCode = 1000000000 + the phone's versionCode, so it is unique across form factors.
+# Secrets read: WEAR_UPLOAD_KEYSTORE_BASE64, WEAR_UPLOAD_KEYSTORE_PASSWORD, WEAR_UPLOAD_KEY_ALIAS,
+# WEAR_UPLOAD_KEY_PASSWORD (the keystore and its passwords) and GOOGLE_PLAY_SERVICE_ACCOUNT_JSON (as store-submit.yml).
+
+on:
+  workflow_dispatch:
+    inputs:
+      phone_version_code:
+        description: The phone app's current Android versionCode (eas build:version:get -p android). No default.
+        type: string
+        required: true
+      track:
+        description: Play Wear OS track. Form factor tracks are "wear:" plus the track name; wear:qa is Wear internal testing.
+        type: string
+        default: wear:qa
+      release_status:
+        description: Play release status (use draft until the Wear OS form factor is set up and reviewed in Play Console)
+        type: choice
+        options: [completed, draft]
+        default: draft
+
+concurrency:
+  group: wear-release
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  guard:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Run from main
+        if: ${{ github.ref != 'refs/heads/main' }}
+        run: |
+          echo "::error::Run Wear release from main (gh workflow run wear-release.yml --ref main)."
+          exit 1
+
+  release:
+    needs: guard
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      PHONE_VERSION_CODE: ${{ inputs.phone_version_code }}
+      PLAY_TRACK: ${{ inputs.track }}
+      PLAY_RELEASE_STATUS: ${{ inputs.release_status }}
+    steps:
+      - name: Check the inputs
+        run: |
+          if ! [[ "$PHONE_VERSION_CODE" =~ ^[1-9][0-9]{0,8}$ ]]; then
+            echo "::error::phone_version_code must be a positive integer (the phone's Android versionCode)."
+            exit 1
+          fi
+          if ! [[ "$PLAY_TRACK" =~ ^wear:[a-z0-9_-]+$ ]]; then
+            echo "::error::track must be a Wear OS form factor track, such as wear:qa."
+            exit 1
+          fi
+          echo "WEAR_VERSION_CODE=$((1000000000 + PHONE_VERSION_CODE))" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: src/package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: src/pnpm-lock.yaml
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      # fastlane comes from store/Gemfile; the runner image has no bundler.
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "3.3"
+          bundler-cache: true
+          working-directory: store
+      - name: Install dependencies
+        working-directory: src
+        run: pnpm install --frozen-lockfile --filter scribe-works-mobile...
+      - name: Generate the Android project
+        working-directory: src/ScribeWorks.Mobile
+        run: pnpm exec expo prebuild --platform android --clean --no-install
+      - name: Build the signed Wear bundle
+        working-directory: src/ScribeWorks.Mobile/android
+        env:
+          WEAR_UPLOAD_KEYSTORE_BASE64: ${{ secrets.WEAR_UPLOAD_KEYSTORE_BASE64 }}
+          WEAR_UPLOAD_KEYSTORE_PASSWORD: ${{ secrets.WEAR_UPLOAD_KEYSTORE_PASSWORD }}
+          WEAR_UPLOAD_KEY_ALIAS: ${{ secrets.WEAR_UPLOAD_KEY_ALIAS }}
+          WEAR_UPLOAD_KEY_PASSWORD: ${{ secrets.WEAR_UPLOAD_KEY_PASSWORD }}
+        run: |
+          for name in WEAR_UPLOAD_KEYSTORE_BASE64 WEAR_UPLOAD_KEYSTORE_PASSWORD WEAR_UPLOAD_KEY_ALIAS WEAR_UPLOAD_KEY_PASSWORD; do
+            if [ -z "${!name}" ]; then
+              echo "::error::Secret $name is not set."
+              exit 1
+            fi
+          done
+          keystore="$RUNNER_TEMP/wear-upload.jks"
+          printf '%s' "$WEAR_UPLOAD_KEYSTORE_BASE64" | base64 -d > "$keystore"
+          ./gradlew :wear:bundleRelease --console=plain \
+            -PwearVersionCode="$WEAR_VERSION_CODE" \
+            -PwearUploadStoreFile="$keystore" \
+            -PwearUploadStorePassword="$WEAR_UPLOAD_KEYSTORE_PASSWORD" \
+            -PwearUploadKeyAlias="$WEAR_UPLOAD_KEY_ALIAS" \
+            -PwearUploadKeyPassword="$WEAR_UPLOAD_KEY_PASSWORD"
+          rm -f "$keystore"
+      - name: Find the bundle
+        run: |
+          aab=$(find src/ScribeWorks.Mobile/targets/wear/build/outputs/bundle/release -name '*.aab' | head -1)
+          if [ -z "$aab" ]; then
+            echo "::error::No release bundle was built."
+            exit 1
+          fi
+          echo "WEAR_AAB=$aab" >> "$GITHUB_ENV"
+      - name: Keep the bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: wear-release-aab
+          path: src/ScribeWorks.Mobile/targets/wear/build/outputs/bundle/release/*.aab
+          retention-days: 30
+          if-no-files-found: error
+      - name: Upload to Play
+        env:
+          GOOGLE_PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
+        working-directory: store
+        run: |
+          if [ -z "$GOOGLE_PLAY_SERVICE_ACCOUNT_JSON" ]; then
+            echo "::error::Secret GOOGLE_PLAY_SERVICE_ACCOUNT_JSON is not set."
+            exit 1
+          fi
+          key="$RUNNER_TEMP/play_key.json"
+          printf '%s' "$GOOGLE_PLAY_SERVICE_ACCOUNT_JSON" > "$key"
+          bundle exec fastlane supply --json_key "$key" --package_name app.scribeworks.mobile \
+            --aab "$GITHUB_WORKSPACE/$WEAR_AAB" --track "$PLAY_TRACK" --release_status "$PLAY_RELEASE_STATUS" \
+            --skip_upload_apk true --skip_upload_metadata true --skip_upload_images true \
+            --skip_upload_screenshots true --skip_upload_changelogs true
+          rm -f "$key"

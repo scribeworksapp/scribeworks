@@ -1,0 +1,161 @@
+// The Wear OS app (SCR-562, C4): a remote for the phone's recording. It lives outside android/, so `expo prebuild --clean`
+// never deletes it, and plugins/withWearModule.js includes it in the prebuilt settings.gradle. Versions come from the
+// prebuilt root project (Expo's root plugin sets them), so this module follows each Expo SDK upgrade.
+//
+// Frozen after wave 0 (SCR-562 common brief): every dependency a later task needs is already here.
+
+buildscript {
+  repositories {
+    google()
+    mavenCentral()
+  }
+  dependencies {
+    // Same pattern as expo-modules-core and expo-dev-menu: the Compose compiler plugin at the Kotlin version of the root.
+    classpath("org.jetbrains.kotlin.plugin.compose:org.jetbrains.kotlin.plugin.compose.gradle.plugin:${kotlinVersion}")
+  }
+}
+
+apply plugin: 'com.android.application'
+// AGP 9 has built-in Kotlin support, and applying kotlin-android on top of it fails (as in expo-module-gradle-plugin).
+// The prebuilt project sets android.builtInKotlin=false, so then the Kotlin plugin is ours to apply. (Groovy's
+// `false ?: true` is true, so compare the string instead of using the Elvis operator.)
+def builtInKotlin = findProperty('android.builtInKotlin')
+if (builtInKotlin != null && builtInKotlin.toString() == 'false') {
+  apply plugin: 'org.jetbrains.kotlin.android'
+}
+apply plugin: 'org.jetbrains.kotlin.plugin.compose'
+
+repositories {
+  google()
+  mavenCentral()
+}
+
+// Release signing. The Data Layer needs the same applicationId and the same signing key on the phone and the watch,
+// so release uses the phone's Play upload key, passed in as the wearUpload* properties (the release job reads them from
+// the WEAR_UPLOAD_* secrets). Debug uses the phone's debug keystore, so CI and local debug builds of both match.
+def wearUploadProperties = ['wearUploadStoreFile', 'wearUploadStorePassword', 'wearUploadKeyAlias', 'wearUploadKeyPassword']
+def hasWearUploadKey = wearUploadProperties.every { findProperty(it) }
+
+android {
+  namespace 'app.scribeworks.mobile.wear'
+  compileSdk rootProject.ext.compileSdkVersion
+
+  defaultConfig {
+    applicationId 'app.scribeworks.mobile'
+    minSdk 30
+    targetSdk rootProject.ext.targetSdkVersion
+    // The plugin writes wearVersionCode = 1000000000 + the phone's versionCode to gradle.properties, and
+    // -PwearVersionCode on the command line wins over it. Unique across form factors, as Play requires.
+    versionCode((findProperty('wearVersionCode') ?: '1000000001').toString().toInteger())
+    versionName '0.1.0'
+  }
+
+  signingConfigs {
+    debug {
+      storeFile new File(rootProject.projectDir, 'app/debug.keystore')
+      storePassword 'android'
+      keyAlias 'androiddebugkey'
+      keyPassword 'android'
+    }
+    if (hasWearUploadKey) {
+      release {
+        storeFile file(findProperty('wearUploadStoreFile'))
+        storePassword findProperty('wearUploadStorePassword')
+        keyAlias findProperty('wearUploadKeyAlias')
+        keyPassword findProperty('wearUploadKeyPassword')
+      }
+    }
+  }
+
+  buildTypes {
+    debug {
+      signingConfig signingConfigs.debug
+    }
+    release {
+      // Null without the upload key: configuring the project must work without it (EAS builds :app:bundleRelease with
+      // :wear included). The check below fails only when a :wear release task is in the build.
+      signingConfig hasWearUploadKey ? signingConfigs.release : null
+      minifyEnabled false
+    }
+  }
+
+  compileOptions {
+    // Java 17 matches the React Native template the prebuilt phone app uses.
+    sourceCompatibility JavaVersion.VERSION_17
+    targetCompatibility JavaVersion.VERSION_17
+  }
+
+  testOptions {
+    unitTests {
+      includeAndroidResources = true
+      returnDefaultValues = true
+      all {
+        // Roborazzi without its Gradle plugin: tests name their output file, and this turns capturing on.
+        systemProperty 'roborazzi.test.record', 'true'
+      }
+    }
+  }
+
+  sourceSets {
+    // The goldens the phone's codec tests read too (watch-state.json, watch-command.json).
+    test.resources.srcDirs += ['../../modules/lock-card/fixtures']
+  }
+}
+
+// A release build of :wear without the upload key would be signed with nothing, or with the wrong key, and Play would
+// refuse it (or the Data Layer would never connect). Fail when such a task is in the graph, never while configuring.
+gradle.taskGraph.whenReady { graph ->
+  def releasePackaging = graph.allTasks.findAll { task ->
+    task.project == project && task.name =~ /^(bundle|assemble|package|sign|validateSigning)\w*Release/
+  }
+  if (!releasePackaging.isEmpty() && !hasWearUploadKey) {
+    throw new GradleException(
+      "Cannot build ${releasePackaging*.path.join(', ')} without the Wear upload key. Pass " +
+        wearUploadProperties.collect { "-P${it}=..." }.join(' ') +
+        ' (the Wear release workflow takes them from the WEAR_UPLOAD_* secrets).')
+  }
+}
+
+dependencies {
+  implementation platform('androidx.compose:compose-bom:2025.09.00')
+
+  // Compose for Wear OS, Material 3.
+  implementation 'androidx.wear.compose:compose-material3:1.5.0'
+  implementation 'androidx.wear.compose:compose-foundation:1.5.0'
+  implementation 'androidx.wear.compose:compose-navigation:1.5.0'
+  implementation 'androidx.compose.ui:ui-tooling-preview'
+  implementation 'androidx.activity:activity-compose:1.10.1'
+  implementation 'androidx.lifecycle:lifecycle-runtime-compose:2.9.3'
+  implementation 'androidx.core:core-ktx:1.16.0'
+
+  // Tile.
+  implementation 'androidx.wear.tiles:tiles:1.5.0'
+  implementation 'androidx.wear.protolayout:protolayout:1.3.0'
+  implementation 'androidx.wear.protolayout:protolayout-expression:1.3.0'
+  implementation 'androidx.wear.protolayout:protolayout-material3:1.3.0'
+
+  // The watch's ongoing activity, and the notification-bridging setting (D7).
+  implementation 'androidx.wear:wear-ongoing:1.0.0'
+  implementation 'androidx.wear:wear-phone-interactions:1.1.0'
+
+  // The Data Layer.
+  implementation 'com.google.android.gms:play-services-wearable:19.0.0'
+  implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2'
+  implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.10.2'
+  implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-guava:1.10.2'
+  // ListenableFuture helpers for the Tile service.
+  implementation 'com.google.guava:guava:33.4.8-android'
+
+  debugImplementation 'androidx.compose.ui:ui-tooling'
+  debugImplementation 'androidx.compose.ui:ui-test-manifest'
+
+  testImplementation 'junit:junit:4.13.2'
+  // The Android stub jar's org.json returns defaults in JVM tests, so the codec tests need the real one.
+  testImplementation 'org.json:json:20240303'
+  testImplementation 'org.jetbrains.kotlinx:kotlinx-coroutines-test:1.10.2'
+  testImplementation 'org.robolectric:robolectric:4.15.1'
+  testImplementation 'androidx.test.ext:junit:1.2.1'
+  testImplementation 'androidx.compose.ui:ui-test-junit4'
+  testImplementation 'io.github.takahirom.roborazzi:roborazzi:1.50.0'
+  testImplementation 'io.github.takahirom.roborazzi:roborazzi-compose:1.50.0'
+}
