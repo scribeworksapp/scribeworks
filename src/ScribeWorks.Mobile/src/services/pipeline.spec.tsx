@@ -13,7 +13,7 @@ import { createFakeRecordingsApi, createFakeUploadSettings } from '../core/uploa
 import { createDiarizeStage } from '../speakers/diarizeStage';
 import { createTranscribeStage } from '../transcribe/transcribeStage';
 import { createUploadStage } from '../upload/uploadStage';
-import { createSpeakerEngine } from './speakerEngine';
+import type { SpeakerEngine } from '../core/speakers/SpeakerEngine';
 import { createPipeline } from './pipeline';
 
 function setup(stages: Stage[]) {
@@ -32,6 +32,22 @@ const newRow = {
   mimeType: 'audio/mp4',
   stage: 'queued',
 } as const;
+
+// A phone whose binding does not load: the diarizer and embedder both say they are unavailable.
+const noEngine: SpeakerEngine = {
+  diarizer: {
+    available: async () => false,
+    diarizeWindow: async () => {
+      throw new Error('unavailable');
+    },
+  },
+  embedder: () => ({
+    available: async () => false,
+    embed: async () => {
+      throw new Error('unavailable');
+    },
+  }),
+};
 
 describe('HostedPipeline', () => {
   it('pipeline_IdleResolvesAfterDrain', async () => {
@@ -143,7 +159,7 @@ describe('HostedPipeline', () => {
       createDiarizeStage({
         repo,
         decoder,
-        engine: createSpeakerEngine(),
+        engine: noEngine,
         windows,
         speakerModels: createFakeModelStore(),
         speakerSettings: createFakeSpeakerSettings(),
