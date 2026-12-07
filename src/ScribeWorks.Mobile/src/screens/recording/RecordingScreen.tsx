@@ -51,6 +51,8 @@ import { WriteAsSheet } from './cleanup/WriteAsSheet';
 import { IdentifyingLine } from './speakers/IdentifyingLine';
 import { NameSpeakerSheet } from './speakers/NameSpeakerSheet';
 import { NoSpeakersNotice } from './speakers/NoSpeakersNotice';
+import { PhoneSpeakersPanel } from './speakers/PhoneSpeakersPanel';
+import { ProcessingSteps } from './speakers/ProcessingSteps';
 import { SpeakersTranscript } from './speakers/SpeakersTranscript';
 import { useSpeakers } from './speakers/useSpeakers';
 
@@ -62,7 +64,7 @@ export function RecordingScreen({ now = () => new Date() }: { now?: () => Date }
   const { colors } = useTheme();
   const router = useRouter();
   const { id, notice } = useLocalSearchParams<{ id: string; notice?: string }>();
-  const { repo, pipeline, models, webhooks, speakers, session } = useServices();
+  const { repo, pipeline, models, webhooks, speakers, session, speakerWindows } = useServices();
   const [rec, setRec] = useState<LocalRecording | undefined>();
   // The first lookup has not returned yet: until it has, the row is not "missing", it is loading.
   const [loaded, setLoaded] = useState(false);
@@ -247,6 +249,7 @@ export function RecordingScreen({ now = () => new Date() }: { now?: () => Date }
       const file = new File(rec.audioUri);
       if (file.exists) file.delete();
     }
+    await speakerWindows.clear(rec.id);
     router.back();
   };
 
@@ -562,6 +565,8 @@ export function RecordingScreen({ now = () => new Date() }: { now?: () => Date }
             onPickMode={() => setModeOpen(true)}
             error={cleanup.startError}
           />
+          <ProcessingSteps rec={rec} />
+          <PhoneSpeakersPanel rec={rec} />
           {speakersState === 'needs_audio' && (
             <NoSpeakersNotice
               hasLocalAudio={hasAudio}

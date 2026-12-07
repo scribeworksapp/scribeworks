@@ -3,7 +3,7 @@ import type { AudioDecoder, PcmChunk } from '../core/audio/AudioDecoder';
 import { createFakeAudioDecoder } from '../core/audio/fakeAudioDecoder';
 import { runPipeline } from '../core/pipeline/runPipeline';
 import { createMemoryRepo } from '../core/recordings/memoryRepo';
-import type { PipelineStage } from '../core/recordings/types';
+import type { PipelineStage, SpeakersState } from '../core/recordings/types';
 import { createFakeThermal } from '../core/transcribe/fakeThermal';
 import { createFakeModelStore, createFakePowerPolicy } from '../core/transcribe/fakeTranscribe';
 import type { Decoder } from '../speech/types';
@@ -52,6 +52,8 @@ function fakeEngine(onDecode: (n: number) => void = () => {}, failAt = 0) {
 
 async function setup(options: {
   stage?: PipelineStage;
+  // The row's speakers state; 'old' is a row from before speakers. Defaults to skipped.
+  speakers?: SpeakersState | 'old';
   decoder?: AudioDecoder;
   engine?: Decoder;
   power?: ReturnType<typeof createFakePowerPolicy>;
@@ -78,6 +80,11 @@ async function setup(options: {
     audioUri: 'file:///a.m4a',
     mimeType: 'audio/mp4',
     stage: options.stage ?? 'queued',
+  });
+  // Speakers are settled unless a test says otherwise, so the gate lets transcription start.
+  const settled = options.speakers ?? 'skipped';
+  await repo.update(recording.id, {
+    speakers: settled === 'old' ? undefined : { ...recording.speakers!, state: settled },
   });
   const controller = new AbortController();
   const pipeline = runPipeline([stage], {
@@ -260,4 +267,22 @@ describe('transcribeStage', () => {
     });
     expect((await mid.run()).stage).toBe('paused_battery');
   });
+
+  it.each(['pending', 'running'] as const)(
+    'speakers: a %s row waits for them',
+    async (speakers) => {
+      const { stage, repo, recording, run } = await setup({ speakers });
+      expect(stage.accepts((await repo.get(recording.id))!)).toBe(false);
+      expect((await run()).stage).toBe('queued');
+    },
+  );
+
+  it.each(['done', 'skipped', 'failed', 'old'] as const)(
+    'speakers: a %s row goes on to transcription',
+    async (speakers) => {
+      const { stage, repo, recording, run } = await setup({ speakers });
+      expect(stage.accepts((await repo.get(recording.id))!)).toBe(true);
+      expect((await run()).stage).toBe('transcribed');
+    },
+  );
 });

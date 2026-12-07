@@ -7,6 +7,7 @@ import type { NewRecording, RecordingsRepo } from '../../core/recordings/Recordi
 import { ServicesProvider } from '../../services/ServicesProvider';
 import type { ModelStore } from '../../core/transcribe/ModelStore';
 import { createFakeSessionStore } from '../../core/session/fakeSessionStore';
+import { createMemoryWindowStore } from '../../core/speakers/memoryWindowStore';
 import { createFakeSpeakersApi } from '../../core/speakers/fakeSpeakersApi';
 import { createFakeWebhooksApi } from '../../core/webhooks/fakeWebhooksApi';
 import { createFakeModelStore } from '../../core/transcribe/fakeTranscribe';
@@ -42,6 +43,14 @@ async function setup(over: Partial<NewRecording> = {}) {
   const repo: RecordingsRepo = createFakeRecordingsRepo();
   const webhooks = createFakeWebhooksApi();
   const pipeline = createFakePipeline();
+  const speakerWindows = createMemoryWindowStore();
+  await speakerWindows.append('rec-1', {
+    index: 0,
+    startMs: 0,
+    endMs: 1000,
+    turns: [],
+    speakers: [],
+  });
   await repo.add({ ...base, ...over });
   await repo.appendSegments('rec-1', [
     { startMs: 0, endMs: 4000, text: 'Hello there' },
@@ -55,13 +64,14 @@ async function setup(over: Partial<NewRecording> = {}) {
         webhooks,
         speakers: createFakeSpeakersApi(),
         session: createFakeSessionStore(),
+        speakerWindows,
       }}
     >
       <RecordingScreen />
     </ServicesProvider>,
   );
   await screen.findByText('Hello there');
-  return { repo, pipeline, webhooks };
+  return { repo, pipeline, webhooks, speakerWindows };
 }
 
 async function openMenu(item: string) {
@@ -239,6 +249,18 @@ describe('recording', () => {
     await waitFor(() => expect(mockBack).toHaveBeenCalled());
     expect((await repo.get('rec-1'))?.deletedAt).toBeDefined();
     expect(await repo.list()).toEqual([]);
+  });
+
+  it('recording: delete clears the saved speaker windows', async () => {
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+    const { speakerWindows } = await setup();
+    expect(await speakerWindows.load('rec-1')).toHaveLength(1);
+    await openMenu('Delete');
+
+    alert.mock.calls[0]?.[2]?.find((b) => b.text === 'Delete')?.onPress?.();
+
+    await waitFor(() => expect(mockBack).toHaveBeenCalled());
+    expect(await speakerWindows.load('rec-1')).toEqual([]);
   });
 
   it('recording: retry failed upload requeues', async () => {
