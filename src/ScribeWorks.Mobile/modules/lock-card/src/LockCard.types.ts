@@ -39,6 +39,8 @@ export interface LockStartStatus {
   supported: boolean;
   // Android: true after the tile was added, false after it was removed or by default. iOS: null.
   tileAdded: boolean | null;
+  // Android: true while the Record app-list entry (an activity-alias) is enabled. iOS: null.
+  recordEntry: boolean | null;
 }
 
 export type AddTileResult = 'added' | 'alreadyAdded' | 'notAdded' | 'unsupported';
@@ -64,6 +66,8 @@ export interface LockCardNative {
   // Also refreshes the tile (Android) and reloads the controls (iOS).
   setLockStartEnabled(enabled: boolean): Promise<void>;
   lockStartStatus(): Promise<LockStartStatus>;
+  // Android: shows or hides the Record app-list entry without killing the app. iOS: resolves and does nothing.
+  setRecordEntryEnabled(enabled: boolean): Promise<void>;
   // Android 13+: the system's add-tile prompt; otherwise 'unsupported'.
   requestAddTile(): Promise<AddTileResult>;
   addListener(event: 'onStatus', listener: (status: RecorderStatus) => void): { remove(): void };

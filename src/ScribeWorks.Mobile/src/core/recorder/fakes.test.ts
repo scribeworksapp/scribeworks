@@ -112,6 +112,7 @@ describe('fakeLockCard', () => {
       enabled: false,
       supported: true,
       tileAdded: false,
+      recordEntry: false,
     });
 
     await card.setLockStartEnabled(true);
@@ -119,12 +120,22 @@ describe('fakeLockCard', () => {
     expect(await card.requestAddTile()).toBe('added');
     expect((await card.lockStartStatus()).tileAdded).toBe(true);
 
-    card.setLockStart({ enabled: false, supported: false, tileAdded: null });
+    card.setLockStart({ enabled: false, supported: false, tileAdded: null, recordEntry: null });
     expect(await card.lockStartStatus()).toEqual({
       enabled: false,
       supported: false,
       tileAdded: null,
+      recordEntry: null,
     });
+  });
+
+  it('fakeLockCard_SetRecordEntryEnabled_ShowsInLockStartStatus', async () => {
+    const card = createFakeLockCard();
+
+    await card.setRecordEntryEnabled(true);
+    expect((await card.lockStartStatus()).recordEntry).toBe(true);
+    await card.setRecordEntryEnabled(false);
+    expect((await card.lockStartStatus()).recordEntry).toBe(false);
   });
 
   it('failNext makes the next call reject, once', async () => {

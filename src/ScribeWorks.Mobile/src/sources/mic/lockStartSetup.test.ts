@@ -17,27 +17,44 @@ function micWith(granted: boolean, canAskAgain: boolean) {
 }
 
 function setup(
-  over: { mic?: [boolean, boolean]; cards?: boolean; platform?: 'android' | 'ios' } = {},
+  over: {
+    mic?: [boolean, boolean];
+    cards?: boolean;
+    platform?: 'android' | 'ios';
+    manufacturer?: string | null;
+    modelId?: string | null;
+    openSettingsApp?: () => Promise<void>;
+  } = {},
 ) {
   const lockCard = createFakeLockCard();
   const mic = micWith(...(over.mic ?? [true, true]));
   const cards = createFakeCardPermission(over.cards ?? true);
-  const setup = createLockStartSetup(lockCard, mic.port, cards, over.platform ?? 'android');
+  const setup = createLockStartSetup(
+    lockCard,
+    mic.port,
+    cards,
+    over.platform ?? 'android',
+    { manufacturer: over.manufacturer ?? null, modelId: over.modelId ?? null },
+    over.openSettingsApp ?? (async () => {}),
+  );
   return { lockCard, mic, cards, setup };
 }
 
 describe('lockStartSetup', () => {
   it('lockStartSetup_Readiness_CombinesNativeMicAndCards', async () => {
     const { setup: s, lockCard } = setup({ mic: [false, true], cards: false, platform: 'ios' });
-    lockCard.setLockStart({ enabled: true, supported: true, tileAdded: null });
+    lockCard.setLockStart({ enabled: true, supported: true, tileAdded: null, recordEntry: null });
 
     expect(await s.readiness()).toEqual({
       enabled: true,
       supported: true,
       tileAdded: null,
+      recordEntry: null,
       mic: 'ask',
       cards: false,
       platform: 'ios',
+      maker: 'other',
+      actionButton: false,
     });
   });
 
@@ -87,5 +104,60 @@ describe('lockStartSetup', () => {
 
     expect(await s.requestAddTile()).toBe('added');
     expect((await lockCard.lockStartStatus()).tileAdded).toBe(true);
+  });
+
+  it('readiness_PassesRecordEntryMakerAndActionButton', async () => {
+    const android = setup({ manufacturer: 'Samsung', modelId: 'iPhone16,1' });
+    await android.lockCard.setRecordEntryEnabled(true);
+    expect(await android.setup.readiness()).toMatchObject({
+      recordEntry: true,
+      maker: 'samsung',
+      actionButton: null,
+    });
+
+    const ios = setup({ platform: 'ios', manufacturer: 'Apple', modelId: 'iPhone16,1' });
+    expect(await ios.setup.readiness()).toMatchObject({ maker: 'other', actionButton: true });
+    const plain = setup({ platform: 'ios', modelId: 'iPhone15,4' });
+    expect((await plain.setup.readiness()).actionButton).toBe(false);
+  });
+
+  it('setRecordEntry_CallsTheNativeModule', async () => {
+    const { setup: s, lockCard } = setup();
+
+    await s.setRecordEntry(true);
+    expect((await lockCard.lockStartStatus()).recordEntry).toBe(true);
+  });
+
+  it('setRecordEntry_NativeRejects_Rejects', async () => {
+    const { setup: s, lockCard } = setup();
+    lockCard.failNext('setRecordEntryEnabled', new Error('no package'));
+
+    await expect(s.setRecordEntry(true)).rejects.toThrow('no package');
+  });
+
+  it('openButtonSettings_Android_OpensTheSettingsApp', async () => {
+    let opened = 0;
+    const { setup: s } = setup({ openSettingsApp: async () => void opened++ });
+
+    await s.openButtonSettings();
+    expect(opened).toBe(1);
+  });
+
+  it('openButtonSettings_Android_IntentFails_Rejects', async () => {
+    const { setup: s } = setup({
+      openSettingsApp: async () => {
+        throw new Error('no activity');
+      },
+    });
+
+    await expect(s.openButtonSettings()).rejects.toThrow('no activity');
+  });
+
+  it('openButtonSettings_Ios_DoesNothing', async () => {
+    let opened = 0;
+    const { setup: s } = setup({ platform: 'ios', openSettingsApp: async () => void opened++ });
+
+    await s.openButtonSettings();
+    expect(opened).toBe(0);
   });
 });

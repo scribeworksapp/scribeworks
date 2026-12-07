@@ -39,8 +39,9 @@ public final class LockCardModule: Module {
     AsyncFunction("lockStartStatus") { () -> [String: Any?] in
       var supported = false
       if #available(iOS 18.0, *) { supported = true }
-      return ["enabled": LockStartStore.enabled, "supported": supported, "tileAdded": nil]
+      return ["enabled": LockStartStore.enabled, "supported": supported, "tileAdded": nil, "recordEntry": nil]
     }
+    AsyncFunction("setRecordEntryEnabled") { (_: Bool) in }
     AsyncFunction("requestAddTile") { () -> String in "unsupported" }
 
     AsyncFunction("cardsEnabled") { () -> Bool in

@@ -2,6 +2,13 @@ import type { LockCardNative } from '../../../modules/lock-card';
 import type { CardPermission } from '../../core/recorder/CardPermission';
 import type { LockStartSetup } from '../../core/recorder/LockStartSetup';
 import type { MicPermissionPort } from '../../core/recorder/MicSource';
+import { hasActionButton, phoneMaker } from '../../core/recorder/phoneShortcuts';
+
+// What expo-device reports; passed in so Vitest uses fakes.
+export interface DeviceInfo {
+  manufacturer: string | null;
+  modelId: string | null;
+}
 
 // The setup page's service: readiness from the native status, the mic and the card permission, and the asks.
 // Everything it touches is passed in, so Vitest runs it with the fakes.
@@ -10,6 +17,8 @@ export function createLockStartSetup(
   micPermission: MicPermissionPort,
   cardPermission: CardPermission,
   platform: 'android' | 'ios',
+  device: DeviceInfo,
+  openSettingsApp: () => Promise<void>,
 ): LockStartSetup {
   return {
     async readiness() {
@@ -23,6 +32,8 @@ export function createLockStartSetup(
         mic: mic.granted ? 'allowed' : mic.canAskAgain ? 'ask' : 'denied',
         cards,
         platform,
+        maker: phoneMaker(device.manufacturer),
+        actionButton: platform === 'ios' ? hasActionButton(device.modelId) : null,
       };
     },
     setEnabled: (enabled) => lockCard.setLockStartEnabled(enabled),
@@ -36,5 +47,10 @@ export function createLockStartSetup(
       if (!(await cardPermission.askOnce())) await cardPermission.openSettings();
     },
     requestAddTile: () => lockCard.requestAddTile(),
+    // Neither catches: a failed native call or intent rejects to the screen.
+    setRecordEntry: (enabled) => lockCard.setRecordEntryEnabled(enabled),
+    async openButtonSettings() {
+      if (platform === 'android') await openSettingsApp();
+    },
   };
 }

@@ -1,4 +1,5 @@
-import { Platform } from 'react-native';
+import * as Device from 'expo-device';
+import { Linking, Platform } from 'react-native';
 import { lockCardNative } from '../../modules/lock-card';
 import type { CardPermission } from '../core/recorder/CardPermission';
 import type { LockStartSetup } from '../core/recorder/LockStartSetup';
@@ -11,5 +12,7 @@ export function createLockStart(cardPermission: CardPermission): LockStartSetup 
     micPermission,
     cardPermission,
     Platform.OS === 'ios' ? 'ios' : 'android',
+    { manufacturer: Device.manufacturer, modelId: Device.modelId },
+    () => Linking.sendIntent('android.settings.SETTINGS'),
   );
 }

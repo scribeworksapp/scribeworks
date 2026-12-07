@@ -1,4 +1,4 @@
-import { useFocusEffect } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState, type ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import type { AddTileResult } from '../../../modules/lock-card';
@@ -58,13 +58,58 @@ function Item(props: {
   );
 }
 
+function ButtonsRow(props: {
+  title: string;
+  desc: string;
+  value?: string;
+  ringed?: boolean;
+  onPress: () => void;
+  colors: Colors;
+}) {
+  const { colors } = props;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      style={[
+        styles.item,
+        styles.last,
+        props.ringed && [styles.ringed, { borderColor: colors.ink }],
+      ]}
+      onPress={props.onPress}
+    >
+      <Icon name="phoneButton" color={colors.ink} size={24} />
+      <View style={styles.grow}>
+        <Text style={[styles.title, { color: colors.ink }]}>{props.title}</Text>
+        <Text style={[styles.desc, { color: colors.inkMuted }]}>{props.desc}</Text>
+      </View>
+      {props.value ? (
+        <Text style={[styles.desc, { color: colors.inkMuted }]}>{props.value}</Text>
+      ) : null}
+      <Icon name="forward" color={colors.inkMuted} size={20} />
+    </Pressable>
+  );
+}
+
 function Header({ children, colors }: { children: string; colors: Colors }) {
   return <Text style={[styles.header, { color: colors.inkMuted }]}>{children}</Text>;
 }
 
-function Card({ children, colors }: { children: ReactNode; colors: Colors }) {
+function Card({
+  children,
+  colors,
+  strong,
+}: {
+  children: ReactNode;
+  colors: Colors;
+  strong?: boolean;
+}) {
   return (
-    <View style={[styles.card, { backgroundColor: colors.panel, borderColor: colors.edge }]}>
+    <View
+      style={[
+        styles.card,
+        { backgroundColor: colors.panel, borderColor: strong ? colors.ink : colors.edge },
+      ]}
+    >
       {children}
     </View>
   );
@@ -74,6 +119,7 @@ function Card({ children, colors }: { children: ReactNode; colors: Colors }) {
 export function LockStartScreen() {
   const { colors, scheme } = useTheme();
   const { lockStart } = useServices();
+  const router = useRouter();
   const [readiness, setReadiness] = useState<LockStartReadiness | null>(null);
   const [tileResult, setTileResult] = useState<AddTileResult | null>(null);
 
@@ -179,12 +225,13 @@ export function LockStartScreen() {
                 </Text>
               </View>
             </View>
-            <View style={[styles.item, styles.last, styles.faded]}>
-              <Text style={[styles.title, styles.grow, { color: colors.inkMuted }]}>
-                Action button
-              </Text>
-              <Text style={[styles.desc, { color: colors.inkMuted }]}>SCR-559</Text>
-            </View>
+            <ButtonsRow
+              colors={colors}
+              ringed
+              title="Action button and Back Tap"
+              desc="Start with a button on your iPhone"
+              onPress={() => router.push('/buttons-and-shortcuts')}
+            />
           </Card>
         </>
       ) : (
@@ -231,18 +278,14 @@ export function LockStartScreen() {
             />
           </Card>
           <Header colors={colors}>OTHER WAYS TO START</Header>
-          <Card colors={colors}>
-            <View style={[styles.item, styles.last, styles.faded]}>
-              <View style={styles.grow}>
-                <Text style={[styles.title, { color: colors.inkMuted }]}>
-                  Side key and Quick Tap
-                </Text>
-                <Text style={[styles.desc, { color: colors.inkMuted }]}>
-                  Samsung, Pixel and other phone shortcuts
-                </Text>
-              </View>
-              <Text style={[styles.desc, { color: colors.inkMuted }]}>SCR-559</Text>
-            </View>
+          <Card colors={colors} strong>
+            <ButtonsRow
+              colors={colors}
+              title="Side key and Quick Tap"
+              desc="Start with a button on your phone"
+              value={readiness.recordEntry ? 'On' : 'Off'}
+              onPress={() => router.push('/buttons-and-shortcuts')}
+            />
           </Card>
         </>
       )}
@@ -265,7 +308,12 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
   },
   last: { borderBottomWidth: 0 },
-  faded: { opacity: 0.55 },
+  ringed: {
+    borderWidth: 1,
+    borderBottomWidth: 1,
+    borderBottomLeftRadius: 20,
+    borderBottomRightRadius: 20,
+  },
   check: {
     width: 28,
     height: 28,

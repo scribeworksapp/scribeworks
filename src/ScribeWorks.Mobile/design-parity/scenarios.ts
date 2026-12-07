@@ -38,7 +38,9 @@ import { RecordingScreen } from '../src/screens/recording/RecordingScreen';
 import { RecordScreen } from '../src/screens/record/RecordScreen';
 import { RecordingsScreen } from '../src/screens/home/RecordingsScreen';
 import { WriteAsSheet } from '../src/screens/recording/cleanup/WriteAsSheet';
+import { ButtonsScreen } from '../src/screens/settings/ButtonsScreen';
 import { LockStartScreen } from '../src/screens/settings/LockStartScreen';
+import type { PhoneMaker } from '../src/core/recorder/phoneShortcuts';
 import { VocabularyScreen } from '../src/screens/settings/VocabularyScreen';
 import { SettingsScreen } from '../src/screens/settings/SettingsScreen';
 import { SharedScreen } from '../src/screens/shared/SharedScreen';
@@ -155,15 +157,28 @@ async function seedHome(): Promise<Partial<Services>> {
 }
 
 // SCR-558 P11 and P13: the lock-screen start setup page, ready on both platforms (mic allowed, cards on).
-function seedLockStart(platform: 'android' | 'ios') {
+// SCR-559 P15 to P18 reuse it with the Record entry (Android), the maker and the Action button.
+function seedLockStart(
+  platform: 'android' | 'ios',
+  extra: {
+    tileAdded?: boolean;
+    recordEntry?: boolean;
+    maker?: PhoneMaker;
+    actionButton?: boolean;
+  } = {},
+) {
+  const android = platform === 'android';
   return async (): Promise<Partial<Services>> => ({
     lockStart: createFakeLockStartSetup({
       enabled: true,
       supported: true,
-      tileAdded: platform === 'android' ? false : null,
+      tileAdded: android ? (extra.tileAdded ?? false) : null,
+      recordEntry: android ? (extra.recordEntry ?? false) : null,
       mic: 'allowed',
       cards: true,
       platform,
+      maker: extra.maker ?? 'other',
+      actionButton: android ? null : (extra.actionButton ?? null),
     }),
   });
 }
@@ -607,6 +622,23 @@ export const scenarios: Record<(typeof screenNames)[number], Scenario> = {
   'p11-lock-start-android': { Screen: LockStartScreen, seed: seedLockStart('android') },
   'p13-lock-start-iphone': { Screen: LockStartScreen, seed: seedLockStart('ios') },
   // P14: the Lock screen tag on a list row, wrapping to its own line at the parity width.
+  // SCR-559 P15 to P18 of design/scr-559-hardware-buttons: the button rows, and the guide on each platform.
+  'p15-lock-start-android-buttons': {
+    Screen: LockStartScreen,
+    seed: seedLockStart('android', { tileAdded: true, recordEntry: false, maker: 'samsung' }),
+  },
+  'p16-buttons-galaxy': {
+    Screen: ButtonsScreen,
+    seed: seedLockStart('android', { tileAdded: true, recordEntry: true, maker: 'samsung' }),
+  },
+  'p17-lock-start-iphone-buttons': {
+    Screen: LockStartScreen,
+    seed: seedLockStart('ios', { actionButton: true }),
+  },
+  'p18-buttons-iphone': {
+    Screen: ButtonsScreen,
+    seed: seedLockStart('ios', { actionButton: true }),
+  },
   'p14-recordings-lock-screen-tag': {
     Screen: () =>
       createElement(RecordingsScreen, { now: () => new Date(`${mockupsDay}T10:48:00+07:00`) }),
