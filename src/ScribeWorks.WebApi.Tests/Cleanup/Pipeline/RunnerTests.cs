@@ -96,13 +96,13 @@ public class RunnerTests : PipelineFixture
         await Seed.TranscriptAsync(id, CleanTranscriptState.Ready, t => t.Mode = CleanupMode.Verbatim);
         await Seed.SegmentsAsync(id, Old(0), Old(1));
         await RequeueAsync(id, t => t.RequestedMode = CleanupMode.Polished);
-        Engine.Script = input => new CleanupOutput([], [new FailedPart(0, 0, 1)], 0, 0, 0, 0, input.Route.Primary, false, LlmFailureKind.Unauthorized);
+        Engine.Script = input => new CleanupOutput([], [new FailedPart(0, 0, 1)], 0, 0, 0, 0, input.Route.Primary, false, LlmFailureKind.BadResponse);
 
         await RunAsync(id);
 
         var row = (await Seed.ReadAsync(id))!;
         row.State.ShouldBe(CleanTranscriptState.Failed);
-        row.FailureKind.ShouldBe(LlmFailureKind.Unauthorized);
+        row.FailureKind.ShouldBe(LlmFailureKind.BadResponse);
         row.Mode.ShouldBe(CleanupMode.Verbatim);
         (await Seed.ReadSegmentsAsync(id)).Select(s => s.Text).ShouldBe(["old", "old"]);
     }

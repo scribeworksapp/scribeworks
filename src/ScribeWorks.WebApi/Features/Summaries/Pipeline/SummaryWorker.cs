@@ -60,7 +60,7 @@ public sealed class SummaryWorker(IServiceScopeFactory scopes, SummaryWork work,
 
     // The one place that sees every end of a job: the runner finishing (Ready, or Failed by its own plain words) and the
     // worker's own failure path. Open screens re-read on it, so the list's Summary column and the card change without a poll.
-    // A job that left the row neither Ready nor Failed (the row is gone) sends nothing. Best effort, like every live send.
+    // A job that left the row Waiting tells the screens too. A job that left the row none of Ready, Failed or Waiting (the row is gone) sends nothing. Best effort, like every live send.
     private async Task SendLiveAsync(Guid recordingId, CancellationToken cancellationToken)
     {
         try
@@ -68,7 +68,7 @@ public sealed class SummaryWorker(IServiceScopeFactory scopes, SummaryWork work,
             using var scope = scopes.CreateScope();
             var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
             var ended = await db.Summaries.AsNoTracking()
-                .Where(s => s.RecordingId == recordingId && (s.State == SummaryState.Ready || s.State == SummaryState.Failed))
+                .Where(s => s.RecordingId == recordingId && (s.State == SummaryState.Ready || s.State == SummaryState.Failed || s.State == SummaryState.Waiting))
                 .Select(s => new { s.State, s.TemplateName })
                 .SingleOrDefaultAsync(cancellationToken);
             var ownerId = await db.Recordings.AsNoTracking().Where(r => r.Id == recordingId).Select(r => (Guid?)r.UserId).SingleOrDefaultAsync(cancellationToken);

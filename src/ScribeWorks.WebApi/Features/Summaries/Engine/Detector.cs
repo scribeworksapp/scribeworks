@@ -20,10 +20,12 @@ public sealed class Detector(IRoutedCompletion completion) : IDetector
     {
         var sample = DetectSample.Take(transcript);
         var messages = DetectPrompt.Build(transcript, sample, candidates);
+        var answeredBy = route.Primary;
         for (var attempt = 0; attempt < Attempts; attempt++)
         {
-            var reply = (await completion.CompleteAsync(route, run, messages, cancellationToken)).Text;
-            var scores = DetectReplyParser.Parse(reply, candidates);
+            var routed = await completion.CompleteAsync(route, run, messages, cancellationToken);
+            answeredBy = routed.MadeBy;
+            var scores = DetectReplyParser.Parse(routed.Text, candidates);
             if (scores.Count == 0)
             {
                 continue;
@@ -42,7 +44,7 @@ public sealed class Detector(IRoutedCompletion completion) : IDetector
 
         throw new LlmFailureException(new LlmFailure(
             LlmFailureKind.BadResponse,
-            $"{route.Primary.Endpoint.Host} did not answer the template question in a form ScribeWorks could read.",
-            route.Primary.Ref.ProviderId));
+            $"{answeredBy.Endpoint.Host} did not answer the template question in a form ScribeWorks could read.",
+            answeredBy.Ref.ProviderId));
     }
 }
