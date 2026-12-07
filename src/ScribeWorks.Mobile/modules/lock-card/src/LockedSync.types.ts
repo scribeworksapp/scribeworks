@@ -17,7 +17,11 @@ export interface WidgetSnapshot {
   toSync: number;
   // ISO 8601, or null before the first sync.
   lastSyncAt: string | null;
+  // Why the sync is waiting, or null (or absent) when it is not.
+  waiting?: WidgetWaiting | null;
 }
+
+export type WidgetWaiting = 'wifi' | 'network' | 'charging' | 'signIn' | 'approval' | 'later';
 
 export type WindowKind = 'service' | 'worker' | 'continued';
 export type WindowCloseReason = 'done' | 'budget' | 'expired' | 'stopped' | 'limit';

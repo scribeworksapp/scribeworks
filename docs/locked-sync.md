@@ -33,7 +33,7 @@ One card on the lock screen follows a recording from Record to Synced. The words
 - Uploads are ordinary requests inside that task. The task's progress covers both transcribing and uploading.
 - The × on the system card stops the work. The rest syncs when you open the app. iOS gives no way to tell × from the system ending the task, so the app treats both the same (`expired`).
 - A hot phone (thermal state Serious) pauses and resumes from the last finished chunk. The 20% battery rule applies here too.
-- Two lock-screen widgets show counts and a time, never a title. The rectangular one reads `ScribeWorks`, `N to sync` and `synced HH:MM`, or `All synced · HH:MM`. The round one shows the number, or a check mark. When the app has no file to read, which is before the first unlock after a restart, they say `Unlock once to see status` (round: a dash and `locked`). They never show an old number. Tapping a widget opens the app.
+- Two lock-screen widgets show counts and a time, never a title. The rectangular one reads `ScribeWorks`, `N to sync` and `synced HH:MM`, or `All synced · HH:MM`. When the sync is waiting, the headline says why instead of `ScribeWorks`: `Wi-Fi wait`, `Can't reach server`, `Needs charging`, `Sign in to upload`, `Waiting for approval` or `Paused`, with `N to sync · synced HH:MM` under it. The round one shows the number, or a check mark. When the app has no file to read, which is before the first unlock after a restart, they say `Unlock once to see status` (round: a dash and `locked`). They never show an old number. Tapping a widget opens the app.
 
 ### iPhone, iOS 17 to 25
 

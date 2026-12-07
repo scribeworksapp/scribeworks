@@ -1,6 +1,8 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { Linking, Platform } from 'react-native';
 import { createFakeCardPermission } from '../../core/recorder/fakeCardPermission';
+import { createFakeLockedSync } from '../../core/lockedSync/fakeLockedSync';
+import { createFakeLockedSyncSettings } from '../../core/lockedSync/fakeLockedSyncSettings';
 import { createFakeMicSource } from '../../core/recorder/fakeMicSource';
 import { MicPermissionError } from '../../core/recorder/MicSource';
 import type { RecorderStatus } from '../../../modules/lock-card';
@@ -22,15 +24,20 @@ const status = (over: Partial<RecorderStatus> = {}): RecorderStatus => ({
   ...over,
 });
 
-async function setup(cardsEnabled = true) {
+async function setup(cardsEnabled = true, locked: { on?: boolean; supported?: boolean } = {}) {
   const mic = createFakeMicSource();
   const cardPermission = createFakeCardPermission(cardsEnabled);
+  const lockedSync = createFakeLockedSync();
+  lockedSync.setContinuedSupported(locked.supported ?? true);
+  const lockedSyncSettings = createFakeLockedSyncSettings({
+    transcribeWhileLocked: locked.on ?? true,
+  });
   await render(
-    <ServicesProvider overrides={{ mic, cardPermission }}>
+    <ServicesProvider overrides={{ mic, cardPermission, lockedSync, lockedSyncSettings }}>
       <RecordScreen />
     </ServicesProvider>,
   );
-  return { mic, cardPermission };
+  return { mic, cardPermission, lockedSyncSettings };
 }
 
 // Taps Record and lets the native recorder say it is recording.
@@ -239,11 +246,59 @@ describe('record', () => {
     expect(screen.queryByTestId('record-cards-off')).toBeNull();
   });
 
-  it('says what the lock screen can do and keeps the transcribing line', async () => {
-    await setup();
+  it('with locked sync on and supported, one note says it carries on by itself', async () => {
+    await setup(true, { on: true, supported: true });
+    expect(
+      screen.getByText(
+        'Lock the phone if you like. After Stop it transcribes and uploads by itself.',
+      ),
+    ).toBeOnTheScreen();
+    expect(screen.queryByText('Transcribing starts when you stop.')).toBeNull();
+  });
+
+  it('with locked sync off, says what the lock screen can do and keeps the transcribing line', async () => {
+    await setup(true, { on: false });
     expect(
       screen.getByText('Lock the phone if you like. Stop works from the lock screen.'),
     ).toBeOnTheScreen();
     expect(screen.getByText('Transcribing starts when you stop.')).toBeOnTheScreen();
+  });
+
+  it('on an iPhone where locked sync is on and supported, shows the one note', async () => {
+    platform('ios');
+    try {
+      await setup(true, { on: true, supported: true });
+      expect(
+        screen.getByText(
+          'Lock the phone if you like. After Stop it transcribes and uploads by itself.',
+        ),
+      ).toBeOnTheScreen();
+    } finally {
+      platform('android');
+    }
+  });
+
+  it('follows the setting when it changes or loads after the screen opened', async () => {
+    const { lockedSyncSettings } = await setup(true, { on: false });
+    expect(screen.getByText('Transcribing starts when you stop.')).toBeOnTheScreen();
+    await act(async () => lockedSyncSettings.set({ transcribeWhileLocked: true }));
+    expect(
+      screen.getByText(
+        'Lock the phone if you like. After Stop it transcribes and uploads by itself.',
+      ),
+    ).toBeOnTheScreen();
+    expect(screen.queryByText('Transcribing starts when you stop.')).toBeNull();
+    await act(async () => lockedSyncSettings.set({ transcribeWhileLocked: false }));
+    expect(screen.getByText('Transcribing starts when you stop.')).toBeOnTheScreen();
+  });
+
+  it('on an iPhone that cannot continue the work, keeps the two lines', async () => {
+    platform('ios');
+    try {
+      await setup(true, { on: true, supported: false });
+      expect(screen.getByText('Transcribing starts when you stop.')).toBeOnTheScreen();
+    } finally {
+      platform('android');
+    }
   });
 });
