@@ -1,12 +1,13 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json.Nodes;
+using ScribeWorks.WebApi.Features.Ai.Providers;
 using ScribeWorks.WebApi.Features.Ai.Routing;
 using ScribeWorks.WebApi.Tests.Ai.Kit;
+using ScribeWorks.WebApi.Tests.Ai.Providers;
 using ScribeWorks.WebApi.Tests.Contracts;
 
 namespace ScribeWorks.WebApi.Tests.Ai.Api;
-using ScribeWorks.WebApi.Features.Ai.Providers;
 
 [TestFixture]
 public class ProvidersContractTests : AiApiFixture
@@ -16,7 +17,15 @@ public class ProvidersContractTests : AiApiFixture
     [Test]
     public async Task Post_ShouldReturnTheGoldenShape()
     {
-        var response = await Client.PostAsJsonAsync("/api/settings/ai/providers", Golden.Load("ai/add-provider-request.json"));
+        ProviderStubs.RespondKey(Llm, HttpStatusCode.OK);
+        var body = Golden.Load("ai/add-provider-request.json");
+        body["kind"] = "openrouter";
+        body["name"] = "OpenRouter";
+        body["apiKey"] = "example-key-3f9a";
+        body["where"] = "cloud";
+        body["models"] = new JsonArray();
+
+        var response = await Client.PostAsJsonAsync("/api/settings/ai/providers", body);
 
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
         ContractShape.AssertMatches(await AiApiTestData.JsonOf(response), "ai/provider.json");
@@ -49,7 +58,11 @@ public class ProvidersContractTests : AiApiFixture
     [Test]
     public async Task Put_ShouldReturnTheGoldenShape()
     {
-        var provider = await Ai.ProviderAsync();
+        var provider = await Ai.ProviderAsync(p =>
+        {
+            p.Kind = ProviderKind.Custom;
+            p.LimitLabel = "$25 monthly limit";
+        });
 
         var response = await Client.PutAsJsonAsync($"/api/settings/ai/providers/{provider.Id}", Golden.Load("ai/update-provider-request.json"));
 
@@ -117,6 +130,8 @@ public class ProvidersContractTests : AiApiFixture
     [Test]
     public async Task Discover_ShouldReturnTheGoldenShape()
     {
+        ProviderStubs.RespondOllama(Llm, ("gemma3:12b", 8_100_000_000, 131072, ["completion"]), ("nomic-embed-text", 300_000_000, 8192, ["embedding"]));
+
         var response = await Client.PostAsJsonAsync("/api/settings/ai/discover", Golden.Load("ai/discover-request.json"));
 
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
@@ -126,9 +141,59 @@ public class ProvidersContractTests : AiApiFixture
     [Test]
     public async Task CheckKey_ShouldReturnTheGoldenShape()
     {
+        ProviderStubs.RespondKey(Llm, HttpStatusCode.OK);
+
         var response = await Client.PostAsJsonAsync("/api/settings/ai/openrouter/check", Golden.Load("ai/key-check-request.json"));
 
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
         ContractShape.AssertMatches(await AiApiTestData.JsonOf(response), "ai/key-check.json");
+    }
+
+    [Test]
+    public async Task Post_WhenOpenRouterKeyIsRefused_Should400KeyRefused()
+    {
+        ProviderStubs.RespondKey(Llm, HttpStatusCode.Unauthorized, "{}");
+        var body = Golden.Load("ai/add-provider-request.json");
+        body["kind"] = "openrouter";
+        body["apiKey"] = "example-key-3f9a";
+        body["models"] = new JsonArray();
+
+        var response = await Client.PostAsJsonAsync("/api/settings/ai/providers", body);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        AiApiTestData.ErrorOf(await AiApiTestData.JsonOf(response)).ShouldBe("key_refused");
+    }
+
+    [Test]
+    public async Task CheckKey_WhenRefused_Should400KeyRefused()
+    {
+        ProviderStubs.RespondKey(Llm, HttpStatusCode.Unauthorized, "{}");
+
+        var response = await Client.PostAsJsonAsync("/api/settings/ai/openrouter/check", Golden.Load("ai/key-check-request.json"));
+
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        AiApiTestData.ErrorOf(await AiApiTestData.JsonOf(response)).ShouldBe("key_refused");
+    }
+
+    [Test]
+    public async Task Discover_WhenUnreachable_Should400Unreachable()
+    {
+        Llm.Respond = _ => throw new HttpRequestException("refused");
+
+        var response = await Client.PostAsJsonAsync("/api/settings/ai/discover", Golden.Load("ai/discover-request.json"));
+
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        AiApiTestData.ErrorOf(await AiApiTestData.JsonOf(response)).ShouldBe("unreachable");
+    }
+
+    [Test]
+    public async Task Discover_WhenNoModelList_Should400NoModelList()
+    {
+        Llm.Respond = _ => ScribeWorks.WebApi.Tests.Summaries.Settings.FakeLlmHandler.Json(HttpStatusCode.NotFound, "{}");
+
+        var response = await Client.PostAsJsonAsync("/api/settings/ai/discover", Golden.Load("ai/discover-request.json"));
+
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        AiApiTestData.ErrorOf(await AiApiTestData.JsonOf(response)).ShouldBe("no_model_list");
     }
 }
