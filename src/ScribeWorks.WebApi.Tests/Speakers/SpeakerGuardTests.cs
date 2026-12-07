@@ -85,6 +85,7 @@ public class SpeakerGuardTests : SpeakersFixture
         var (id, one, _, viewer) = await SharedAsync("guard-viewer-rename");
         using var _ = viewer;
 
+        (await viewer.GetAsync($"/api/recordings/{id}")).StatusCode.ShouldBe(HttpStatusCode.OK);
         (await viewer.PatchAsJsonAsync($"/api/recordings/{id}/speakers/{one}", new { name = "Nope" })).StatusCode.ShouldBe(HttpStatusCode.NotFound);
 
         (await ReadSpeakersAsync(id)).Speakers.Single(s => s.Number == 1).Name.ShouldBeNull();
@@ -96,6 +97,7 @@ public class SpeakerGuardTests : SpeakersFixture
         var (id, one, two, viewer) = await SharedAsync("guard-viewer-merge");
         using var _ = viewer;
 
+        (await viewer.GetAsync($"/api/recordings/{id}")).StatusCode.ShouldBe(HttpStatusCode.OK);
         (await viewer.PostAsJsonAsync($"/api/recordings/{id}/speakers/{one}/merge", new { intoSpeakerId = two })).StatusCode.ShouldBe(HttpStatusCode.NotFound);
 
         (await ReadSpeakersAsync(id)).Speakers.Count.ShouldBe(2);

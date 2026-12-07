@@ -171,7 +171,7 @@ test('Select_AsAViewer_ShouldOfferNoCheckboxesAndNoSelectionBar', async ({ mount
   await expect(component.getByRole('region', { name: 'Selected lines' })).toHaveCount(0);
 });
 
-test('Move_Menu_ShouldHaveAHeadingAndNameTheNextNewSpeakerNumber', async ({ mount, page }) => {
+test('Move_Menu_ShouldHaveAHeadingAndANewSpeakerItem', async ({ mount, page }) => {
   await serve(page);
   const component = await mount(<SpeakersStory />, route);
   await box(component, first.index).click({ force: true });
@@ -183,10 +183,7 @@ test('Move_Menu_ShouldHaveAHeadingAndNameTheNextNewSpeakerNumber', async ({ moun
 
   const menu = bar.getByRole('menu', { name: 'Move 3 lines to' });
   await expect(menu).toContainText('Move 3 lines to');
-  const next = Math.max(...done.speakers.rows.map((r) => r.number)) + 1;
-  await expect(
-    menu.getByRole('menuitem', { name: `+ New speaker (Speaker ${next})` }),
-  ).toBeVisible();
+  await expect(menu.getByRole('menuitem', { name: '+ New speaker' })).toBeVisible();
   // The menu stays inside the viewport.
   const box_ = (await menu.boundingBox())!;
   const viewport = page.viewportSize()!;

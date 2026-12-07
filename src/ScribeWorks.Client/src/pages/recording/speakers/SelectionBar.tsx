@@ -69,7 +69,6 @@ export function SelectionBar() {
 
   const startMs = Math.min(...lines.map((l) => l.startMs));
   const endMs = Math.max(...lines.map((l) => l.endMs));
-  const newNumber = Math.max(0, ...recording.speakers.rows.map((r) => r.number)) + 1;
   const count = `${lines.length} ${lines.length === 1 ? 'line' : 'lines'}`;
 
   async function move(toSpeakerId: string | null) {
@@ -91,7 +90,7 @@ export function SelectionBar() {
       data-testid={testIds.selectionBar}
       role="region"
       aria-label="Selected lines"
-      className="fixed bottom-4 left-1/2 z-30 grid w-fit max-w-[calc(100vw-2rem)] -translate-x-1/2 gap-2 rounded-xl bg-ink p-2 text-panel shadow-lg"
+      className="fixed bottom-20 left-1/2 z-30 grid w-fit max-w-[calc(100vw-2rem)] -translate-x-1/2 gap-2 rounded-xl bg-ink p-2 text-panel shadow-lg"
     >
       <div className="flex items-center gap-3">
         <span className="px-1 font-bold">{count}</span>
@@ -141,7 +140,7 @@ export function SelectionBar() {
                 onClick={() => void move(null)}
                 className="rounded-lg border-t border-edge px-2 py-1.5 text-left text-sm hover:bg-signal-soft focus:bg-signal-soft"
               >
-                + New speaker (Speaker {newNumber})
+                + New speaker
               </button>
             </div>
           )}

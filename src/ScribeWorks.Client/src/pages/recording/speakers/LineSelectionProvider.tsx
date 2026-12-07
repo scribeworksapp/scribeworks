@@ -59,5 +59,10 @@ export function LineSelectionProvider({ children }: { children: ReactNode }) {
     [enabled, selected, toggle, clear],
   );
 
-  return <LineSelectionContext.Provider value={value}>{children}</LineSelectionContext.Provider>;
+  // While lines are ticked the fixed bar sits over the bottom of the window, so leave room for the last lines to scroll clear of it.
+  return (
+    <LineSelectionContext.Provider value={value}>
+      <div className={hasSelection ? 'pb-28' : 'contents'}>{children}</div>
+    </LineSelectionContext.Provider>
+  );
 }
