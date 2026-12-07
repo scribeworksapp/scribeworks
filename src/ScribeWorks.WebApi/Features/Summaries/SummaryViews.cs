@@ -122,8 +122,21 @@ public class SummaryViews(AppDbContext db, ICurrentUser currentUser, ILlmSetting
             current?.Markdown,
             copyText,
             current == null ? null : DetailsOf(recording, summary, versions, current, template),
-            // Temporary: the model's title, shown while the title is untouched and not dismissed
-            null);
+            SuggestionOf(recording, summary, current));
+    }
+
+    // D18-D19: the model's title, only for a Ready summary on a recording nobody has renamed, until Not now. A title that
+    // matches the current one says nothing new.
+    private static string? SuggestionOf(Recording recording, Summary summary, SummaryVersion? current)
+    {
+        var suggestion = current?.SuggestedTitle?.Trim();
+        return summary.State == SummaryState.Ready
+            && recording.TitleChangedAt == null
+            && !summary.TitleSuggestionDismissed
+            && !string.IsNullOrEmpty(suggestion)
+            && !string.Equals(suggestion, recording.Title.Trim(), StringComparison.OrdinalIgnoreCase)
+            ? suggestion
+            : null;
     }
 
     // D6: an owner is a speaker when it equals the current label of one of the recording's speakers, so merges follow

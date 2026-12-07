@@ -26,6 +26,19 @@ public class SummaryEngineTests
     }
 
     [Test]
+    public async Task Summarise_WhenReplyOpensWithATitleLine_ShouldTakeItOutOfTheMarkdown()
+    {
+        var client = new ScriptedLlmClient((_, _) => "Title: \"Weekly planning.\"\n" + Done);
+
+        var result = await new SummaryEngine(client).SummariseAsync(
+            EngineFixtures.Meeting, EngineFixtures.Transcript(5), EngineFixtures.Endpoint(8192), [], new EngineFixtures.Recorder(), CancellationToken.None);
+
+        result.SuggestedTitle.ShouldBe("Weekly planning");
+        result.Markdown.ShouldNotContain("Title:");
+        result.Markdown.ShouldStartWith("## Overview");
+    }
+
+    [Test]
     public async Task Summarise_WhenPartsSaved_ShouldResumeAtFirstMissingPart()
     {
         var transcript = EngineFixtures.Transcript(120);

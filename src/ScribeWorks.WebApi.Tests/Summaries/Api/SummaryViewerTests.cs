@@ -26,6 +26,15 @@ public class SummaryViewerTests : SummaryApiFixture
     }
 
     [Test]
+    public async Task RecordingPage_WhenViewerAndSummaryHasASuggestion_ShouldClearIt()
+    {
+        var (id, viewer) = await SharedReadyAsync("viewer-suggestion", new SpecVersion(MARKDOWN, SuggestedTitle: "Ship on Monday"));
+
+        (await BodyOf(await Client.GetAsync($"/api/recordings/{id}")))["summary"]!["suggestedTitle"]!.GetValue<string>().ShouldBe("Ship on Monday");
+        (await BodyOf(await viewer.GetAsync($"/api/recordings/{id}")))["summary"]!["suggestedTitle"].ShouldBeNull();
+    }
+
+    [Test]
     public async Task RecordingPage_WhenOwnerOfReadySummary_ShouldGetTheFullCard()
     {
         var id = await ReadyAsync("viewer-owner");
@@ -36,9 +45,9 @@ public class SummaryViewerTests : SummaryApiFixture
         ContractShape.AssertMatches(summary, "summaries/summary-card-ready.json");
     }
 
-    private async Task<(Guid Id, HttpClient Viewer)> SharedReadyAsync(string key)
+    private async Task<(Guid Id, HttpClient Viewer)> SharedReadyAsync(string key, params SpecVersion[] versions)
     {
-        var id = await ReadyAsync(key);
+        var id = await ReadyAsync(key, versions);
         var email = $"{key}@example.test";
         await TestUsers.ApprovedAsync(email);
         var viewer = ClientFor(email);

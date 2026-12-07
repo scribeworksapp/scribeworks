@@ -11,6 +11,8 @@ public sealed class FakeEngine : ISummaryEngine
 
     public int? FailAtPart { get; set; }
 
+    public string? SuggestedTitle { get; set; }
+
     public int Calls { get; private set; }
 
     private readonly List<int> _savedNoteCounts = [];
@@ -29,6 +31,7 @@ public sealed class FakeEngine : ISummaryEngine
     {
         Parts = 1;
         FailAtPart = null;
+        SuggestedTitle = null;
         Calls = 0;
         _savedNoteCounts.Clear();
         _writtenParts.Clear();
@@ -72,6 +75,6 @@ public sealed class FakeEngine : ISummaryEngine
             progress.Report(new PartProgress(PartPhase.Combining, 1, 1, null));
         }
 
-        return Task.FromResult(new EngineResult($"## Overview\nMade with {template.Name}.", Parts));
+        return Task.FromResult(new EngineResult($"## Overview\nMade with {template.Name}.", Parts, SuggestedTitle));
     }
 }
