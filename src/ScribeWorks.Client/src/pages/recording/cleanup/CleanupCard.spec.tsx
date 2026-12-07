@@ -39,3 +39,14 @@ test('hides when not set up and offers Clean up when off', async ({ mount }) => 
   const off = await mount(<CleanupPiecesStory part="card" cleanup={golden('off')} />);
   await expect(off.getByRole('button', { name: 'Clean up', exact: true })).toBeVisible();
 });
+
+test('CleanupCard_WhenViewerAndNothingCleanedUp_ShouldRenderNoCard', async ({ mount }) => {
+  const c = await mount(<CleanupPiecesStory part="card" cleanup={golden('off')} canRun={false} />);
+  await expect(c.getByTestId(cleanupTestIds.card)).toHaveCount(0);
+  await c.unmount();
+  const ready = await mount(
+    <CleanupPiecesStory part="card" cleanup={golden('ready')} canRun={false} />,
+  );
+  await expect(ready.getByTestId(cleanupTestIds.card)).toBeVisible();
+  await expect(ready.getByRole('button', { name: 'Clean up again' })).toHaveCount(0);
+});
