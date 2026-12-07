@@ -12,7 +12,7 @@ public class SqlQueryAssertionsTests
     public void RecordingsList_WhenOuterWhereOnlyInStringLiteral_ShouldFail()
     {
         var sql = $"""
-            SELECT 'WHERE {RecordingsWherePostgres}' AS note, r."RecordedAt"
+            SELECT 'WHERE {RecordingsWherePostgres.Replace("'", "''", StringComparison.Ordinal)}' AS note, r."RecordedAt"
             FROM "Recordings" AS r
             ORDER BY {RecordingsOrderPostgres}
             """;

@@ -257,7 +257,6 @@ public sealed class TestPostgresConnectionPoolTests
     [PostgresOnly("In SQLite mode the test app uses its SQLite file, so there is no path-based Postgres database to see.")]
     public async Task TestAppFactory_WhenEnvironmentConnectionIsSet_ShouldStillUsePathBasedDatabaseInPostgresMode()
     {
-        using var postgresMode = new TestPostgresModeScope();
         var strayConnection = TestPostgresDatabases.CreateEmpty();
         var strayDatabaseName = new NpgsqlConnectionStringBuilder(strayConnection).Database!;
         var clock = new FakeTimeProvider(new DateTimeOffset(2026, 6, 17, 12, 0, 0, TimeSpan.Zero));
