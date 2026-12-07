@@ -70,7 +70,7 @@ Each step says what you should see. Write down any step that differs, with the p
 
 Run the whole table once per watch: a Galaxy Watch on Wear OS 7, an older Galaxy or Wear OS watch, and a Pixel Watch, each paired to the S25 Ultra. Note the watch and Wear OS version in each Result.
 
-The Wear app screen (SCR-717) was held back from the first merge. Rows W1 to W8 can be run only after it lands. Rows for the Tile, the ongoing activity and the phone side don't wait for it.
+The Wear app screen (W1 to W6 in the mock-ups) is built. Rows W1 to W8 below check it on a watch. It shows "Couldn't reach your phone" for 3 seconds after a send fails, and "--:--" with the buttons off when the phone isn't connected.
 
 | # | Step | Expected | Result |
 |---|---|---|---|
@@ -132,6 +132,6 @@ Send the step number, the platform, the phone and watch models, their OS version
 
 ## Not built or not checked yet
 
-- The Wear app screen (SCR-717) was held back from the first merge. Until it lands, the Wear app has no screen to check in W1 to W8.
+- The Wear app screen is built, but no one has run rows W1 to W8 on a watch yet. The app screen's Roborazzi pictures (W1 to W6) are in the `wear-screenshots` artifact.
 - No Tile images exist (SCR-796): the Tiles library has no JVM renderer here, so the layout is checked by walking its element tree, not by a picture. The only Wear screenshots are for the app screen, from `wear-screenshots`.
 - CI results for the Wear and watch code were still pending when these pages were written (SCR-789 for the Wear link, SCR-793 for the iPhone bridge). Check the newest run on the Feature's pull request before you trust a row above.
