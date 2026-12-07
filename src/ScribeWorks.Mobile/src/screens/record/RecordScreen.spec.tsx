@@ -37,7 +37,7 @@ async function setup(cardsEnabled = true, locked: { on?: boolean; supported?: bo
       <RecordScreen />
     </ServicesProvider>,
   );
-  return { mic, cardPermission };
+  return { mic, cardPermission, lockedSyncSettings };
 }
 
 // Taps Record and lets the native recorder say it is recording.
@@ -261,6 +261,34 @@ describe('record', () => {
     expect(
       screen.getByText('Lock the phone if you like. Stop works from the lock screen.'),
     ).toBeOnTheScreen();
+    expect(screen.getByText('Transcribing starts when you stop.')).toBeOnTheScreen();
+  });
+
+  it('on an iPhone where locked sync is on and supported, shows the one note', async () => {
+    platform('ios');
+    try {
+      await setup(true, { on: true, supported: true });
+      expect(
+        screen.getByText(
+          'Lock the phone if you like. After Stop it transcribes and uploads by itself.',
+        ),
+      ).toBeOnTheScreen();
+    } finally {
+      platform('android');
+    }
+  });
+
+  it('follows the setting when it changes or loads after the screen opened', async () => {
+    const { lockedSyncSettings } = await setup(true, { on: false });
+    expect(screen.getByText('Transcribing starts when you stop.')).toBeOnTheScreen();
+    await act(async () => lockedSyncSettings.set({ transcribeWhileLocked: true }));
+    expect(
+      screen.getByText(
+        'Lock the phone if you like. After Stop it transcribes and uploads by itself.',
+      ),
+    ).toBeOnTheScreen();
+    expect(screen.queryByText('Transcribing starts when you stop.')).toBeNull();
+    await act(async () => lockedSyncSettings.set({ transcribeWhileLocked: false }));
     expect(screen.getByText('Transcribing starts when you stop.')).toBeOnTheScreen();
   });
 

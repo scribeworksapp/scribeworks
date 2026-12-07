@@ -48,6 +48,12 @@ export function RecordScreen() {
   const active = status.phase !== 'idle';
 
   // D8: the longer note only when locked sync is on and this phone can do it (iPhone needs iOS 26 for it).
+  // Copy of the rule in lockedSync/host.ts (not an owned file); the setting is read reactively so a late load shows.
+  const [, setSettingsVersion] = useState(0);
+  useEffect(
+    () => lockedSyncSettings.subscribe(() => setSettingsVersion((n) => n + 1)),
+    [lockedSyncSettings],
+  );
   const lockedSyncOn =
     lockedSyncSettings.get().transcribeWhileLocked &&
     (Platform.OS !== 'ios' || lockedSync.continuedSupported());
