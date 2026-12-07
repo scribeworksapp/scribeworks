@@ -9,7 +9,8 @@ namespace ScribeWorks.WebApi.Tests.Summaries.Settings;
 [TestFixture]
 public class SummarySettingsTests : SummarySettingsFixture
 {
-    private const string SECRET = "sk-or-v1-supersecret-3f9a";
+    // Ends in letters no GUID holds: a random template id once contained "3f9a".
+    private const string SECRET = "sk-or-v1-supersecret-zq9w";
 
     [Test]
     public async Task Get_ShouldNotExposeTheEndpoint()
@@ -26,7 +27,7 @@ public class SummarySettingsTests : SummarySettingsFixture
         body["admin"]!.AsObject().Select(p => p.Key).ShouldBe(["defaults"]);
         body["privacy"]!.AsObject().Select(p => p.Key).ShouldBe(["isSetUp", "note", "adminName"]);
         text.ShouldNotContain("supersecret");
-        text.ShouldNotContain("3f9a");
+        text.ShouldNotContain("zq9w");
         text.ShouldNotContain("localhost:11434");
     }
 

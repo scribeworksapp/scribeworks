@@ -21,11 +21,14 @@ public sealed class WaitingRecovery(IServiceScopeFactory scopes, TimeProvider cl
     // skips, so a test that moves the clock 90 days would run 130,000 passes (and the whole suite ran out of memory).
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
+        var next = Task.Delay(Every, clock, stoppingToken);
         while (!stoppingToken.IsCancellationRequested)
         {
             try
             {
-                await Task.Delay(Every, clock, stoppingToken);
+                await next;
+                // The next wait starts before the pass, so a clock that moves while a pass runs is never missed.
+                next = Task.Delay(Every, clock, stoppingToken);
                 await RunOnceAsync(stoppingToken);
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
