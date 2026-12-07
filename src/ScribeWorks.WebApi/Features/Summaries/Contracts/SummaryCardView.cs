@@ -24,4 +24,5 @@ public record SummaryCardView(
     IReadOnlyList<SummarySectionView> Sections,
     string? Markdown,
     string? CopyText,
-    SummaryDetailsView? Details);
+    SummaryDetailsView? Details,
+    string? SuggestedTitle);

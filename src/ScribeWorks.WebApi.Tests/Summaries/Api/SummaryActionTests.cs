@@ -180,4 +180,26 @@ public class SummaryActionTests : SummaryApiFixture
         response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
         Queue.Jobs.ShouldNotContain(j => j.RecordingId == id && j.Reason == SummaryJobReason.Requested);
     }
+
+    [Test]
+    public async Task DismissTitleSuggestion_WhenOwner_Should200WithTheCard()
+    {
+        var id = await ReadyAsync("dismiss-ok");
+
+        var response = await Client.PostAsync(Url(id, "/title-suggestion/dismiss"), content: null);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        ContractShape.AssertMatches(await BodyOf(response), "summaries/summary-card-ready.json");
+    }
+
+    [Test]
+    public async Task DismissTitleSuggestion_WhenOtherPersonsRecording_Should404()
+    {
+        var id = await ReadyAsync("dismiss-others");
+        using var other = ClientFor(await TestUsers.ApprovedAsync("dismiss-other@example.test"));
+
+        var response = await other.PostAsync(Url(id, "/title-suggestion/dismiss"), content: null);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
+    }
 }

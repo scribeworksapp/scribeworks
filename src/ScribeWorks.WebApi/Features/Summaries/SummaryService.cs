@@ -117,6 +117,12 @@ public partial class SummaryService(
         return await views.CardAsync(recordingId);
     }
 
+    public async Task<SummaryCardView> DismissTitleSuggestionAsync(Guid recordingId)
+    {
+        // Temporary: the dismissal is not stored on the summary yet, so this returns the card unchanged.
+        return await GetAsync(recordingId);
+    }
+
     public async Task<SummaryFile> DownloadAsync(Guid recordingId, string format)
     {
         var recording = await FindRecordingAsync(recordingId);

@@ -1,7 +1,9 @@
 using System.Net;
 using System.Net.Http.Json;
 using ScribeWorks.WebApi.Features.Recordings.Contracts;
+using ScribeWorks.WebApi.Features.Summaries.Data;
 using ScribeWorks.WebApi.Tests.Contracts;
+using ScribeWorks.WebApi.Tests.Summaries;
 
 namespace ScribeWorks.WebApi.Tests.Recordings;
 
@@ -242,6 +244,13 @@ public class SharedAccessTests : RecordingsFixture
     public async Task Get_WhenViewer_ShouldMatchViewerGolden()
     {
         var (id, viewer) = await SharedWithViewerAsync("sa-golden");
+        await new SummarySeed(Factory.Services, Clock).SummaryAsync(id, new SummarySpec
+        {
+            TemplateId = Guid.NewGuid(),
+            TemplateName = "Meeting",
+            TemplateVersion = 1,
+            Versions = [new SpecVersion("## Overview\nThe team agreed to ship on Monday.\n## Decisions\n- Ship on Monday. [12:18]\n")],
+        });
 
         var response = await viewer.GetAsync($"/api/recordings/{id}");
 

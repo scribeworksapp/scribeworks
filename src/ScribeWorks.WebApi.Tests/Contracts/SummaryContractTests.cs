@@ -15,6 +15,20 @@ public class SummaryContractTests
     }
 
     [Test]
+    public void SummaryCardReadyOwners_WhenRoundTripped_ShouldMatchGolden()
+    {
+        var actual = RoundTrip<SummaryCardView>("summaries/summary-card-ready-owners.json");
+        actual!["sections"]!.AsArray().SelectMany(s => s!["items"]!.AsArray()).Count(i => i!["ownerSpeakerId"] != null).ShouldBe(1);
+    }
+
+    [Test]
+    public void SummaryCardReadySuggested_WhenRoundTripped_ShouldMatchGolden()
+    {
+        var actual = RoundTrip<SummaryCardView>("summaries/summary-card-ready-suggested.json");
+        actual!["suggestedTitle"]!.GetValue<string>().ShouldBe("Weekly planning: Android beta and the import bug");
+    }
+
+    [Test]
     public void SummaryCardReadyFixed_WhenRoundTripped_ShouldMatchGolden()
     {
         RoundTrip<SummaryCardView>("summaries/summary-card-ready-fixed.json").ShouldNotBeNull();
@@ -114,8 +128,8 @@ public class SummaryContractTests
     public void SummaryCardNone_WhenComparedWithFullerCards_ShouldMatchEach()
     {
         // Nulls in a golden match anything, so the none card is the lenient shape the recording page embeds.
-        var fullers = new[] { "ready", "ready-fixed", "edited", "not-sure", "regenerating", "running", "failed", "not-set-up" };
-        fullers.Length.ShouldBe(8);
+        var fullers = new[] { "ready", "ready-owners", "ready-suggested", "ready-fixed", "edited", "not-sure", "regenerating", "running", "failed", "not-set-up" };
+        fullers.Length.ShouldBe(10);
         foreach (var fuller in fullers)
         {
             var card = Golden.Load($"summaries/summary-card-{fuller}.json");
