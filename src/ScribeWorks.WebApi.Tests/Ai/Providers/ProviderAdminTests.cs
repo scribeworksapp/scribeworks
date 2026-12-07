@@ -165,6 +165,38 @@ public class ProviderAdminTests : AiApiFixture
     }
 
     [Test]
+    public async Task Edit_WhenOpenRouter_ShouldKeepItsModelsEnabled()
+    {
+        var provider = await Ai.ProviderAsync(p => p.Kind = ProviderKind.OpenRouter, apiKey: SECRET);
+        await Ai.ModelAsync(provider.Id, "anthropic/claude-haiku-5.5");
+
+        var response = await Client.PutAsJsonAsync($"{URL}/{provider.Id}", new
+        {
+            name = "OpenRouter",
+            baseUrl = "https://ignored.example.test",
+            apiKey = (string?)null,
+            where = "cloud",
+            models = Array.Empty<object>(),
+        });
+
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await Ai.ReadModelAsync(provider.Id, "anthropic/claude-haiku-5.5"))!.Enabled.ShouldBeTrue();
+    }
+
+    [Test]
+    public async Task Add_WhenOpenRouterKeyWorks_ShouldReportWorkingThroughHealth()
+    {
+        ProviderStubs.RespondKey(Llm, HttpStatusCode.OK);
+
+        var response = await Client.PostAsJsonAsync(URL, OpenRouter());
+
+        var view = (await response.Content.ReadFromJsonAsync<ProviderView>())!;
+        var row = (await Ai.ReadProviderAsync(view.Id))!;
+        row.Status.ShouldBe(ProviderStatus.Working);
+        row.CheckedAt.ShouldNotBeNull();
+    }
+
+    [Test]
     public async Task Remove_WhenTaskUsesIt_Should409()
     {
         var provider = await Ai.ProviderAsync();
