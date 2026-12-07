@@ -81,3 +81,18 @@ test('a 409 shows the error and re-enables the button', async ({ mount, page }) 
   ).toBeVisible();
   await expect(retry).toBeEnabled();
 });
+
+test('failed: an admin sees the Settings › Summaries link, a member does not', async ({
+  mount,
+}) => {
+  const member = await mount(<CleanupBannerStory file="cleanup-failed.json" />);
+  await expect(member.getByRole('link')).toHaveCount(0);
+  await member.unmount();
+
+  const admin = await mount(<CleanupBannerStory file="cleanup-failed.json" isAdmin />);
+  await expect(admin.getByRole('link', { name: 'Settings › Summaries' })).toHaveAttribute(
+    'href',
+    '/settings/summaries',
+  );
+  await expect(admin.getByRole('button', { name: 'Retry', exact: true })).toBeVisible();
+});

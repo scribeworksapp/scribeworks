@@ -3,6 +3,7 @@ import { ApiError } from '../../../api/client';
 import { vocabularyApi } from '../../../api/vocabulary';
 import type { ImportPreview, ImportResult, VocabularyList } from '../../../api/vocabularyTypes';
 import { Dialog } from '../../../components/Dialog';
+import { FileIcon } from '../../../components/icons';
 import { ImportPreviewTable } from './ImportPreviewTable';
 import { ReCleanBanner } from './ReCleanBanner';
 
@@ -24,6 +25,7 @@ export function ImportDialog({ list, open, onClose, onImported }: ImportDialogPr
 
 function ImportDialogBody({ list, onClose, onImported }: Omit<ImportDialogProps, 'open'>) {
   const [staged, setStaged] = useState<Staged | null>(null);
+  const [fileName, setFileName] = useState<string | null>(null);
   const [result, setResult] = useState<ImportResult | null>(null);
   const [bannerOpen, setBannerOpen] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -36,6 +38,7 @@ function ImportDialogBody({ list, onClose, onImported }: Omit<ImportDialogProps,
     if (!file) return;
     setBusy(true);
     setError(null);
+    setFileName(file.name);
     try {
       const csv = await file.text();
       setStaged({ csv, preview: await vocabularyApi.importPreview({ list, csv }) });
@@ -92,16 +95,29 @@ function ImportDialogBody({ list, onClose, onImported }: Omit<ImportDialogProps,
         A CSV with the columns write_as, heard_as and note. Separate several heard-as forms with |.
         You see every row’s result before anything changes.
       </p>
-      <label className="grid gap-1 text-sm text-ink">
-        CSV file
-        <input
-          type="file"
-          accept=".csv,text/csv"
-          data-autofocus
-          disabled={busy}
-          onChange={(e) => void choose(e.target.files?.[0])}
-        />
-      </label>
+      <div className="flex flex-wrap items-center gap-3">
+        <label
+          className={`btn-ghost inline-flex cursor-pointer items-center gap-2 text-sm focus-within:outline focus-within:outline-2 ${busy ? 'opacity-50' : ''}`}
+        >
+          <FileIcon />
+          <span>{fileName ? 'Choose another file' : 'Choose a CSV file'}</span>
+          <input
+            type="file"
+            aria-label="CSV file"
+            accept=".csv,text/csv"
+            className="sr-only"
+            data-autofocus
+            disabled={busy}
+            onChange={(e) => void choose(e.target.files?.[0])}
+          />
+        </label>
+        {fileName && (
+          <span data-testid="import-file" className="text-sm text-ink">
+            {fileName}
+            {staged && <span className="text-ink-muted"> · {staged.preview.rows.length} rows</span>}
+          </span>
+        )}
+      </div>
       {error && (
         <p role="alert" data-testid="import-error" className="text-meta text-danger">
           {error}
