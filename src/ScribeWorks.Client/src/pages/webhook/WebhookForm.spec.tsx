@@ -63,6 +63,20 @@ test('form: Select all ticks every event', async ({ mount }) => {
   await expect(component.getByTestId('events-count')).toHaveText('6 of 6');
 });
 
+test('form: the preview follows the payload choice', async ({ mount }) => {
+  const component = await mount(<WebhookFormStory start="edit" />);
+  const preview = component.getByTestId('payload-preview');
+
+  await expect(preview).toContainText('"fetch_url"');
+  await expect(preview).not.toContainText('"format": "text"');
+
+  await component.getByRole('radio', { name: /Include the text/ }).check();
+  await expect(preview).toContainText('"format": "text"');
+
+  await component.getByRole('radio', { name: /IDs and a link/ }).check();
+  await expect(preview).not.toContainText('"format": "text"');
+});
+
 test('form: with no event ticked the preview asks for one', async ({ mount }) => {
   const component = await mount(<WebhookFormStory start="new" />);
 
