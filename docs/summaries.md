@@ -7,48 +7,29 @@ see and the summary templates.
 
 ## What you need to run
 
-One endpoint that speaks the OpenAI chat API. ScribeWorks calls `POST <base URL>/chat/completions` for every request and
-`GET <base URL>/models` when an admin tests the connection. It sends the API key, when there is one, as a bearer token.
-Anything that serves those two paths works: OpenRouter, OpenAI, Ollama, or llama.cpp's `llama-server`. The base URL
-usually ends in `/v1`.
-
-| Setting | What it is |
-|---|---|
-| Base URL | Such as `https://openrouter.ai/api/v1`, `http://localhost:11434/v1` for Ollama, or `http://localhost:8080/v1` for llama.cpp. Must start with `http://` or `https://` |
-| API key | Optional. A local model usually needs none |
-| Model | The model name the endpoint knows. The connection test lists what the endpoint offers |
-| Context window | How many tokens the model takes in one request. Default 8,192. A transcript that doesn't fit is split into parts that do, and the parts are combined at the end, so a small window works but is slower |
-| Request timeout (seconds) | How long to wait for one answer from the model, from 10 to 3,600. Default 120. Raise it for a slow local model |
+An admin adds at least one provider under Settings › AI and picks a model for the Summary task, or for the Default that
+every task falls back to. A provider is OpenRouter, a local server such as Ollama or llama.cpp's `llama-server`, or any
+other endpoint that speaks the OpenAI chat API. [docs/ai-models.md](ai-models.md) covers adding providers, fallbacks, the
+OpenRouter privacy switch, cost and the upgrade from a single endpoint.
 
 Summaries run one at a time, in the order they were queued, so a small local model isn't swamped. If a call fails, ScribeWorks retries it twice. After that the summary shows the reason in
-plain words, and Try again carries on from the first part that isn't finished.
+plain words, and Try again carries on from the first part that isn't finished. When the provider itself is down, the
+summary waits and tries again every 5 minutes, or runs on the task's fallback ([docs/ai-models.md](ai-models.md)). A transcript that doesn't fit the model's context window is split into parts that do, and the parts are combined at the end, so a small window works but is slower.
 
 ### Setting it in the environment
 
-Each setting has a variable. Set any of them and it wins over Settings and locks that field there, which then says which
-variable set it.
-
-| Variable | Setting |
-|---|---|
-| `SCRIBEWORKS_LLM_BASE_URL` | Base URL |
-| `SCRIBEWORKS_LLM_API_KEY` | API key |
-| `SCRIBEWORKS_LLM_MODEL` | Model |
-| `SCRIBEWORKS_LLM_CONTEXT_TOKENS` | Context window. Something that isn't a whole number of at least 1 is ignored, and the field isn't locked |
-| `SCRIBEWORKS_LLM_TIMEOUT_SECONDS` | Request timeout in seconds. Something that isn't a whole number from 10 to 3600 is ignored, and the field isn't locked |
-
-A blank value counts as unset. Without variables, an admin fills in Settings › Summaries and the values live in the
-database. The API key is stored encrypted with ASP.NET Core data protection, and the page shows only its last four
-characters. An admin can replace the key or remove it (Remove key on the page); removing it is for a local model that
-needs none. A key set by `SCRIBEWORKS_LLM_API_KEY` can't be removed there. Keep the data volume together with its key ring (the `-keys` folder beside the database file), or the stored
-key can't be read again.
+`SCRIBEWORKS_LLM_BASE_URL`, `SCRIBEWORKS_LLM_API_KEY`, `SCRIBEWORKS_LLM_MODEL`, `SCRIBEWORKS_LLM_CONTEXT_TOKENS` and
+`SCRIBEWORKS_LLM_TIMEOUT_SECONDS` still work. When the base URL is set, Settings › AI shows a locked Custom provider
+named "From environment", and its model is the locked Default. A blank value counts as unset. Keys are stored
+encrypted with ASP.NET Core data protection and the page shows only the last four characters, so keep the data volume
+together with its key ring (the `-keys` folder beside the database file).
 
 ### Where the text goes
 
 The model gets the recording's title, its language, the length and the transcript's lines with their times. When speaker
 identification has found more than one person, each line also carries the speaker's name, so action items can name who
 took them on. It never gets audio, and ScribeWorks's logs name the host, the model and the kind of failure, never the key or any transcript text. If
-the endpoint is a cloud service, the transcript goes to that service. Settings › Summaries shows everyone the address
-their transcripts go to.
+the model is a Cloud one, the transcript goes to that provider. Settings › AI shows everyone which model each task uses and whether it is Local or Cloud.
 
 ## Running a model yourself with llama.cpp
 
@@ -91,13 +72,13 @@ cache flags keeps memory down. Keep the `llm` service off the public internet: i
 On that box the model reads about 10 tokens a second and writes about 3.5, so an hour-long recording takes tens of
 minutes. Each request to the model gets 120 seconds by default. At these speeds a full-size part of a long transcript
 takes longer than that, so on a CPU-only box like this one summaries of long recordings fail with "didn't answer within 2
-minutes" until you raise the timeout. Set Request timeout (or `SCRIBEWORKS_LLM_TIMEOUT_SECONDS`) to 600 or more. A GPU
+minutes" until you raise the timeout. Set `SCRIBEWORKS_LLM_TIMEOUT_SECONDS` to 600 or more. A GPU
 or a hosted model avoids the problem.
 
 ## With no model
 
-Nothing breaks. A recording's summary card says "Summaries aren't set up", and the Clean-up card stays hidden. Every request to write a summary or run clean-up answers that no model is set up. Once an admin adds the
-endpoint, new recordings are summarised, and Summarise all (below) catches up the old ones.
+Nothing breaks. A recording's summary card says "Summaries aren't set up", and the Clean-up card stays hidden. Every request to write a summary or run clean-up answers that no model is set up. Once an admin adds a
+provider and a model, new recordings are summarised, and Summarise all (below) catches up the old ones.
 
 ## Settings › Summaries
 
@@ -105,7 +86,7 @@ Everyone sees their own default and the address their transcripts go to. Admins 
 
 | Setting | Who | What it does |
 |---|---|---|
-| Base URL, API key, Model, Context window, Request timeout | Admin | The endpoint above. The API key field stays empty unless you are replacing the key. Test connection checks the address, the key and the model, then asks the model for one word and reports how long it took and how many parts a one-hour transcript would need |
+| Model | Admin | Moved to Settings › AI. This page links there instead of holding an endpoint form |
 | Summarise automatically | Admin | On by default. Every recording whose transcript has at least 80 words is summarised after upload. Off means a person presses Summarise on a recording |
 | Default for new people | Admin | Detect the type, or Always use a template. Applies to anyone who hasn't chosen their own |
 | Your default template | Everyone | Detect the type, or one fixed template from those you can use |
