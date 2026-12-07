@@ -80,6 +80,13 @@ class RecordEntryFlowTest {
   }
 
   @Test
+  fun `run_UnlockThenOpenSetup_DismissedAfterDestroy_DoesNotOpen`() {
+    val f = Fixture(alive = false)
+    RecordEntryFlow.run(TileAction.UNLOCK_THEN_OPEN_SETUP, f.ports)
+    assertEquals(listOf("dismissKeyguard", "finish"), f.calls)
+  }
+
+  @Test
   fun `launch_AliasWhileTileStartPending_IsIgnored`() {
     val f = Fixture(beginCompletes = false)
     val flow = RecordEntryFlow()

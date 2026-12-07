@@ -61,7 +61,7 @@ class RecordEntryFlow {
         )
         TileAction.UNLOCK_THEN_OPEN_SETUP -> ports.dismissKeyguard(
           {
-            tryOpen(ports.openSetup)
+            if (ports.isAlive()) tryOpen(ports.openSetup)
             ports.finish()
           },
           { ports.finish() },
