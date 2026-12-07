@@ -202,6 +202,13 @@ export function TranscriptionSection() {
           </View>
         ) : null}
         {speakerState.status === 'downloading' ? (
+          <View style={[styles.pill, { backgroundColor: colors.infoSoft }]}>
+            <Text style={[styles.pillText, { color: colors.info }]}>
+              {Math.round(speakerState.progress * 100)}%
+            </Text>
+          </View>
+        ) : null}
+        {speakerState.status === 'downloading' ? (
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Cancel speaker models download"
@@ -233,7 +240,7 @@ export function TranscriptionSection() {
           <View
             style={[
               styles.fill,
-              { backgroundColor: colors.signal, width: `${speakerState.progress * 100}%` },
+              { backgroundColor: colors.info, width: `${speakerState.progress * 100}%` },
             ]}
           />
         </View>
