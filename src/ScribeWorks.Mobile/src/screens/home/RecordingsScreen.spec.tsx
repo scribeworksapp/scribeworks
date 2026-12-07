@@ -125,6 +125,16 @@ describe('home', () => {
     expect(screen.getByText('Queued')).toBeOnTheScreen();
   });
 
+  it('a recording finding speakers shows Finding speakers with its own percent', async () => {
+    const repo = createFakeRecordingsRepo();
+    const { recording } = await repo.add({ ...base, externalId: 'd', title: 'Weekly planning' });
+    await repo.update(recording.id, { stage: 'diarizing', progress: 0.4 });
+
+    await renderHome(repo);
+
+    expect(await screen.findByText('Finding speakers 40%')).toBeOnTheScreen();
+  });
+
   it('source chip filters', async () => {
     const repo = createFakeRecordingsRepo();
     await repo.add({ ...base, externalId: 'a', title: 'From recorder' });

@@ -37,7 +37,7 @@ const stageTones: Record<PipelineStage, Tone> = {
   failed: 'danger',
 };
 
-const showsProgress: PipelineStage[] = ['copying', 'transcribing', 'uploading'];
+const showsProgress: PipelineStage[] = ['copying', 'diarizing', 'transcribing', 'uploading'];
 
 export function stageText(stage: PipelineStage, progress: number): string {
   const label = stageLabels[stage];

@@ -4,6 +4,7 @@ import type {
   PresenterContext,
   PresenterResult,
 } from '../core/lockedSync/LockCardPresenter';
+import { runProgress } from '../core/pipeline/runProgress';
 import type { LocalRecording } from '../core/recordings/types';
 
 const LOW_BATTERY = 0.2;
@@ -12,6 +13,7 @@ const LATER_MS = 60 * 60 * 1000;
 const transcribeStages: readonly string[] = [
   'copying',
   'queued',
+  'diarizing',
   'transcribing',
   'paused_battery',
   'paused_hot',
@@ -96,7 +98,9 @@ export function createLockCardPresenter(): LockCardPresenter {
 
       const toTranscribe = pending.filter((r) => transcribeStages.includes(r.stage));
       if (toTranscribe.length > 0) {
-        const current = toTranscribe.find((r) => r.stage === 'transcribing') ?? toTranscribe[0];
+        const current =
+          toTranscribe.find((r) => r.stage === 'diarizing' || r.stage === 'transcribing') ??
+          toTranscribe[0];
         const hot = ctx.hot || toTranscribe.some((r) => r.stage === 'paused_hot');
         if (hot) {
           const row = toTranscribe.find((r) => r.stage === 'paused_hot') ?? current;
@@ -133,6 +137,22 @@ export function createLockCardPresenter(): LockCardPresenter {
             : host
               ? ` · then uploads to ${host}`
               : ' · then uploads';
+        if (current.stage === 'diarizing') {
+          const speakers = runProgress(current);
+          return {
+            phase: 'working',
+            // The design's title: "Finding speakers 40%" on Android; the bar is the whole run's.
+            card: card(
+              ctx.platform === 'ios'
+                ? 'Finding speakers'
+                : `Finding speakers ${speakers.stagePct}%`,
+              `${then}${place(current)}${after}`,
+              { progress: speakers.overall, ongoing: true },
+            ),
+            schedule: null,
+            widget,
+          };
+        }
         return {
           phase: 'working',
           // The design's title: "Transcribing 42%" on Android. Native shows it as given and draws progress as the bar.
@@ -140,7 +160,7 @@ export function createLockCardPresenter(): LockCardPresenter {
             ctx.platform === 'ios' ? 'Transcribing' : `Transcribing ${percent(current)}%`,
             `${then}${place(current)}${after}`,
             {
-              progress: current.progress,
+              progress: runProgress(current).overall,
               ongoing: true,
             },
           ),

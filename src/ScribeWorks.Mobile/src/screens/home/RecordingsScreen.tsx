@@ -13,6 +13,7 @@ import type { SourceKind } from '../../core/sources/types';
 import { refreshMe } from '../../session/refreshMe';
 import { useServices } from '../../services/ServicesProvider';
 import { fonts, Icon, useTheme } from '../../theme';
+import { runProgress } from '../../core/pipeline/runProgress';
 import { StatePill } from '../../theme/StatePill';
 import { LockScreenTag } from '../shared/LockScreenTag';
 import { screenTestIds } from '../screenTestIds';
@@ -382,9 +383,15 @@ export function RecordingsScreen({ now = () => new Date() }: { now?: () => Date 
                         {rowMeta(item, group.key !== 'today')}
                       </Text>
                     )}
-                    {(item.stage === 'copying' || item.stage === 'transcribing') &&
+                    {(item.stage === 'copying' ||
+                      item.stage === 'diarizing' ||
+                      item.stage === 'transcribing') &&
                       !(waitingForModel && item.stage === 'transcribing') && (
-                        <Bar fraction={item.progress} />
+                        <Bar
+                          fraction={
+                            item.stage === 'copying' ? item.progress : runProgress(item).overall
+                          }
+                        />
                       )}
                     {item.stage === 'failed' && item.error && (
                       <Text style={{ color: colors.danger, fontFamily: fonts.regular }}>
