@@ -75,6 +75,7 @@ describe('native diarizer', () => {
     expect(result.turns).toEqual([]);
     expect(binding.SampleBuffer).toHaveBeenCalledTimes(1);
     expect(lastBuffer()?.append).toHaveBeenCalledTimes(3);
+    expect(binding.SampleBuffer).toHaveBeenCalledWith(undefined, 9_600_000);
     expect(binding.diarizeBuffer).toHaveBeenCalledWith(
       lastBuffer(),
       expect.objectContaining({
@@ -118,15 +119,43 @@ describe('native diarizer', () => {
     ]);
   });
 
-  it('abort: cancels the native run, releases both and rejects with an AbortError', async () => {
+  it('abort: rejects with an AbortError before the pending native run resolves, cancels it and releases', async () => {
     const controller = new AbortController();
+    let resolveNative: (value: unknown) => void = () => undefined;
+    let requestId = '';
     binding.diarizeBuffer.mockImplementationOnce(
       (_buffer: unknown, o: { requestId: string }) =>
-        new Promise((_resolve, reject) => {
-          binding.cancelDiarization.mockImplementationOnce(async (id: string) => {
-            expect(id).toBe(o.requestId);
-            reject(new Error('Diarization cancelled'));
-          });
+        new Promise((resolve) => {
+          requestId = o.requestId;
+          resolveNative = resolve;
+        }),
+    );
+    const outcome = createNativeDiarizer().diarizeWindow(
+      windowOf(0, [30]),
+      options,
+      () => undefined,
+      controller.signal,
+    );
+    const settled = jest.fn();
+    outcome.then(settled, settled);
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(settled).not.toHaveBeenCalled();
+    controller.abort();
+    await expect(outcome).rejects.toMatchObject({ name: 'AbortError' });
+    expect(binding.cancelDiarization).toHaveBeenCalledWith(requestId);
+    expect(requestId).toMatch(/^window-0-\d+-\d+$/);
+    expect(lastBuffer()?.release).toHaveBeenCalledTimes(1);
+    expect(binding.createExtractor).not.toHaveBeenCalled();
+    // The late native result is ignored.
+    resolveNative({ turns: [], numSpeakers: 0, sampleRate: 16_000 });
+    await new Promise((resolve) => setImmediate(resolve));
+  });
+
+  it('abort: during the centroids, releases the buffer and the extractor without a native cancel', async () => {
+    const controller = new AbortController();
+    binding.speakerCentroids.mockImplementationOnce(
+      () =>
+        new Promise(() => {
           controller.abort();
         }),
     );
@@ -138,7 +167,7 @@ describe('native diarizer', () => {
         controller.signal,
       ),
     ).rejects.toMatchObject({ name: 'AbortError' });
-    expect(binding.cancelDiarization).toHaveBeenCalledTimes(1);
+    expect(binding.cancelDiarization).not.toHaveBeenCalled();
     expect(binding.release).toHaveBeenCalledWith('extractor-1');
     expect(lastBuffer()?.release).toHaveBeenCalledTimes(1);
   });
@@ -167,7 +196,7 @@ describe('native diarizer', () => {
         new AbortController().signal,
       ),
     ).rejects.toThrow('Failed to create speaker diarization');
-    expect(binding.release).toHaveBeenCalledWith('extractor-1');
+    expect(binding.createExtractor).not.toHaveBeenCalled();
     expect(lastBuffer()?.release).toHaveBeenCalledTimes(1);
     expect(binding.cancelDiarization).not.toHaveBeenCalled();
   });
