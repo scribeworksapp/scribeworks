@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { RotateIcon } from '../../../components/icons';
 import { TemplatePicker } from './TemplatePicker';
 import { summaryTestIds } from './testIds';
 import type { CardProps } from './types';
@@ -43,8 +44,8 @@ export function RegenerateConfirm({
 }) {
   const [pickerOpen, setPickerOpen] = useState(false);
   return (
-    <div role="dialog" aria-label="Regenerate this summary?" className="panel mt-2 grid gap-2 p-3">
-      <h3 className="font-bold">Regenerate this summary?</h3>
+    <div role="dialog" aria-label="Regenerate this summary?" className="panel mt-3 grid gap-3 p-4">
+      <h3 className="text-lg font-bold">Regenerate this summary?</h3>
       <p className="text-meta text-ink-muted">
         {card.editedLabel}. Regenerating writes a new one from the transcript.
       </p>
@@ -55,20 +56,29 @@ export function RegenerateConfirm({
           open={pickerOpen}
           onOpen={setPickerOpen}
           onPick={onChoose}
+          inConfirm
           selected={{
             id: pending.templateId ?? card.template?.id ?? null,
             name: pending.templateName,
           }}
         />
       </div>
-      <p className="text-meta text-ink-muted">
-        Your edits are kept. Your version stays in History. You can go back to it at any time.
-      </p>
-      <div className="flex gap-2">
+      <div className="rounded-lg border border-edge bg-panel p-3">
+        <p className="font-bold">Your edits are kept</p>
+        <p className="text-meta text-ink-muted">
+          Your version stays in History. You can go back to it at any time.
+        </p>
+      </div>
+      <div className="flex justify-end gap-2">
         <button type="button" className="btn-ghost" onClick={onCancel}>
           Cancel
         </button>
-        <button type="button" className="btn-signal" onClick={onConfirm}>
+        <button
+          type="button"
+          className="btn-signal inline-flex items-center gap-2"
+          onClick={onConfirm}
+        >
+          <RotateIcon aria-hidden="true" size={16} />
           Regenerate
         </button>
       </div>

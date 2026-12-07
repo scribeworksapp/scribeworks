@@ -59,6 +59,7 @@ export function HistoryPanel({
             key={version.number}
             className="grid grid-cols-[2.5rem_1fr_auto] items-center gap-2 px-3 py-2 hover:bg-signal-soft focus-within:bg-signal-soft"
             onMouseEnter={() => setHovered(version.number)}
+            tabIndex={0}
             onFocus={() => setHovered(version.number)}
           >
             <span className="text-meta font-bold text-ink-muted">v{version.number}</span>
@@ -70,7 +71,9 @@ export function HistoryPanel({
               </span>
             </span>
             {version.isCurrent ? (
-              <span className="text-meta font-bold">Current</span>
+              <span className="rounded-full bg-ok-soft px-2 py-0.5 text-meta font-bold text-ok">
+                Current
+              </span>
             ) : (
               <button
                 type="button"

@@ -20,12 +20,15 @@ export function TemplatePicker({
   onOpen,
   onPick,
   selected,
+  inConfirm = false,
 }: {
   card: SummaryCard;
   open: boolean;
   onOpen: (open: boolean) => void;
   onPick: (templateId: string, templateName: string) => void;
   // The template to tick and show instead of the card's own (the Regenerate confirm's pending pick).
+  // Inside the Regenerate confirm nothing is made until Regenerate is pressed.
+  inConfirm?: boolean;
   selected?: { id: string | null; name: string | null };
 }) {
   const [page, setPage] = useState<TemplatesPage | null>(null);
@@ -119,9 +122,11 @@ export function TemplatePicker({
           {group('Built-in', builtIn)}
           {group('Server', server)}
           {group('Yours', page?.yours ?? [])}
-          <p className="px-3 pt-2 text-meta text-ink-muted">
-            Picking another template makes a new version. This one stays in History.
-          </p>
+          {!inConfirm && (
+            <p className="px-3 pt-2 text-meta text-ink-muted">
+              Picking another template makes a new version. This one stays in History.
+            </p>
+          )}
           <Link
             to="/settings/summary-templates"
             className="px-3 py-2 text-meta text-signal-text underline"

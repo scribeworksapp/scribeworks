@@ -208,6 +208,33 @@ test('history: restore makes that version current', async ({ mount, page }) => {
   expect(posts).toHaveLength(1);
 });
 
+test('history: focusing the current version previews it', async ({ mount, page }) => {
+  const versions = contract<SummaryVersions>('summaries/summary-versions');
+  await page.route(`${summaryUrl}/versions`, (r) => r.fulfill({ json: versions }));
+  const component = await mount(
+    <SummaryCardStory initial={card('summary-card-ready')} recordingId={id} onSeek={noSeek} />,
+  );
+  await component.getByRole('button', { name: 'History' }).click();
+  const current = component.getByRole('listitem').filter({ hasText: 'v3' });
+  await current.focus();
+  await expect(component.getByRole('region', { name: 'Version preview' })).toContainText(
+    versions.versions.find((v) => v.number === 3)!.previewMarkdown,
+  );
+});
+
+test('regenerate confirm: the picker does not promise a new version', async ({ mount, page }) => {
+  await page.route('**/api/summary-templates', (r) => r.fulfill({ json: templates }));
+  const component = await mount(
+    <SummaryCardStory initial={card('summary-card-edited')} recordingId={id} onSeek={noSeek} />,
+  );
+  await component.getByRole('button', { name: 'Regenerate' }).click();
+  const dialog = component.getByRole('dialog', { name: 'Regenerate this summary?' });
+  await dialog.getByRole('button', { name: /▾/ }).click();
+  await expect(dialog.getByRole('menu', { name: 'Templates' })).toBeVisible();
+  await expect(dialog.getByText('Picking another template makes a new version')).toHaveCount(0);
+  await expect(dialog.getByText('Your edits are kept')).toBeVisible();
+});
+
 test('history: a failed restore leaves the current version', async ({ mount, page }) => {
   const versions = contract<SummaryVersions>('summaries/summary-versions');
   await page.route(`${summaryUrl}/versions`, (r) => r.fulfill({ json: versions }));
