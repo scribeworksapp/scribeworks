@@ -120,7 +120,9 @@ public class SummaryViews(AppDbContext db, ICurrentUser currentUser, ILlmSetting
             parsed?.Sections ?? [],
             current?.Markdown,
             copyText,
-            current == null ? null : DetailsOf(recording, summary, versions, current, template));
+            current == null ? null : DetailsOf(recording, summary, versions, current, template),
+            // Temporary: the model's title, shown while the title is untouched and not dismissed
+            null);
     }
 
     private string? DetailOf(Summary summary)
@@ -219,7 +221,7 @@ public class SummaryViews(AppDbContext db, ICurrentUser currentUser, ILlmSetting
     }
 
     private static SummaryCardView Bare(string state, string label, string? detail, bool canSetUp)
-        => new(state, label, detail, null, null, null, null, null, null, null, null, false, null, canSetUp, null, [], null, null, null);
+        => new(state, label, detail, null, null, null, null, null, null, null, null, false, null, canSetUp, null, [], null, null, null, null);
 
     private string? LinkTo(Guid recordingId)
         => http.HttpContext?.Request is { } request ? $"{request.Scheme}://{request.Host}/recordings/{recordingId}" : null;

@@ -1,6 +1,7 @@
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import type { SpeakerRow } from '../../../core/speakers/SpeakersApi';
 import type { SummaryCard, SummaryItem } from '../../../core/summary/types';
-import { fonts, useTheme } from '../../../theme';
+import { fonts, Icon, useTheme } from '../../../theme';
 import { SummaryProgress } from './SummaryProgress';
 
 const running = new Set(['queued', 'detecting', 'summarising', 'combining']);
@@ -16,11 +17,16 @@ export function SummaryTab({
   card,
   loading,
   onSeek,
+  readOnly = false,
 }: {
   serverId: string | undefined;
   card: SummaryCard | null;
   loading: boolean;
   onSeek: (atMs: number) => void;
+  // The screen's speaker rows, for the owner chips; nothing renders them yet.
+  speakers?: SpeakerRow[];
+  // A viewer of a shared recording: a lock and "Read only" after the template line (P15).
+  readOnly?: boolean;
 }) {
   const { colors } = useTheme();
   const muted = [styles.body, { color: colors.inkMuted }];
@@ -42,6 +48,12 @@ export function SummaryTab({
           <Text style={[styles.made, { color: colors.inkMuted }]}>
             {[card.editedLabel, card.madeLabel].filter(Boolean).join(' · ')}
           </Text>
+          {readOnly && (
+            <View style={styles.readOnly} testID="summary-read-only">
+              <Icon name="lock" color={colors.inkMuted} size={16} />
+              <Text style={[styles.made, { color: colors.inkMuted }]}>Read only</Text>
+            </View>
+          )}
         </View>
         {card.regenerating && <Text style={muted}>{card.regenerating}</Text>}
         {card.notSure && <Text style={muted}>{card.notSure.message}</Text>}
@@ -110,6 +122,7 @@ const styles = StyleSheet.create({
   sections: { gap: 14 },
   head: { gap: 2 },
   template: { fontSize: 18, lineHeight: 24, fontFamily: fonts.bold },
+  readOnly: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   made: { fontSize: 14, lineHeight: 18, fontFamily: fonts.regular },
   overview: { fontSize: 18, lineHeight: 26, fontFamily: fonts.regular },
   section: { gap: 8 },

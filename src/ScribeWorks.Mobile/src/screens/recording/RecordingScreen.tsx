@@ -544,6 +544,7 @@ export function RecordingScreen({ now = () => new Date() }: { now?: () => Date }
           card={summary.card}
           loading={summary.loading}
           onSeek={playFrom}
+          speakers={speakersRecording?.speakers.rows}
         />
       ) : (
         <>

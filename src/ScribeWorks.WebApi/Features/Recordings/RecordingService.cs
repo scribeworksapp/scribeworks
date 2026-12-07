@@ -242,7 +242,7 @@ public class RecordingService(AppDbContext db, ICurrentUser currentUser, IRecord
             sharedLabel,
             read.IsOwner,
             read.IsOwner ? await webhooks.ViewAsync(r) : null,
-            await summaryViews.CardAsync(r.Id),
+            read.IsOwner ? await summaryViews.CardAsync(r.Id) : (await summaryViews.CardAsync(r.Id)) with { Details = null, CanSetUp = false, PollAfterMs = null, SuggestedTitle = null },
             await cleanupViews.ViewAsync(r.Id));
     }
 

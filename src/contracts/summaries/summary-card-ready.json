@@ -27,14 +27,16 @@
           "owner": null,
           "noOwnerSaid": false,
           "atMs": 252000,
-          "atLabel": "04:12"
+          "atLabel": "04:12",
+          "ownerSpeakerId": null
         },
         {
           "text": "WhatsApp renames a file each time it's shared, so the import sees a new file and copies it again.",
           "owner": null,
           "noOwnerSaid": false,
           "atMs": 570000,
-          "atLabel": "09:30"
+          "atLabel": "09:30",
+          "ownerSpeakerId": null
         }
       ]
     },
@@ -46,14 +48,16 @@
           "owner": null,
           "noOwnerSaid": false,
           "atMs": 738000,
-          "atLabel": "12:18"
+          "atLabel": "12:18",
+          "ownerSpeakerId": null
         },
         {
           "text": "Match imports on a hash of the audio, not the file name.",
           "owner": null,
           "noOwnerSaid": false,
           "atMs": 655000,
-          "atLabel": "10:55"
+          "atLabel": "10:55",
+          "ownerSpeakerId": null
         }
       ]
     },
@@ -65,14 +69,16 @@
           "owner": "Marco",
           "noOwnerSaid": false,
           "atMs": 680000,
-          "atLabel": "11:20"
+          "atLabel": "11:20",
+          "ownerSpeakerId": null
         },
         {
           "text": "Write the welcome email for testers.",
           "owner": null,
           "noOwnerSaid": true,
           "atMs": 1445000,
-          "atLabel": "24:05"
+          "atLabel": "24:05",
+          "ownerSpeakerId": null
         }
       ]
     }
@@ -89,5 +95,6 @@
     "sentTo": "openrouter.ai · text only",
     "parts": "1 (fits in one)",
     "versions": "1"
-  }
+  },
+  "suggestedTitle": null
 }
