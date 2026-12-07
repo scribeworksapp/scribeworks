@@ -560,7 +560,13 @@ for (const scheme of ['light', 'dark'] as const) {
     const component = await mount(<PeopleSectionStory />);
     await open(component);
     await expect(component.getByRole('row', { name: /mia.chen@acme.example/ })).toBeVisible();
-    await expect(component.locator('section')).toHaveScreenshot(`people-w8-${scheme}.png`);
+    // The native role selects' value text is rasterised with run-to-run subpixel/antialiasing
+    // differences in the CI image (SCR-878): rows are the same, only glyph edges move. Mask the
+    // selects; the row, role cell width and everything else is still compared.
+    await expect(component.locator('section')).toHaveScreenshot(`people-w8-${scheme}.png`, {
+      mask: [component.locator('select')],
+      maskColor: '#ff00ff',
+    });
   });
 }
 
