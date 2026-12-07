@@ -48,7 +48,6 @@ runs:
           echo "base_dir = $GITHUB_WORKSPACE"
           echo "sloppiness = clang_index_store,file_stat_matches,include_file_ctime,include_file_mtime,ivfsoverlay,pch_defines,modules,system_headers,time_macros"
           echo "depend_mode = true"
-          echo "log_file = $RUNNER_TEMP/ccache.log"
         } > "$conf"
         ccache --show-config | grep -E "cache_dir|max_size|base_dir|sloppiness|depend_mode"
         wrappers="$RUNNER_TEMP/ccache-wrappers"
@@ -139,12 +138,6 @@ runs:
         sed -n '/Build Timing Summary/,$p' xcodebuild.log > timing-summary.txt
         head -40 timing-summary.txt
         ccache --show-stats --verbose
-        echo "---- DEBUG ccache log (to be removed) ----"
-        grep -E "Result:|Failed|Unsupported|unsupported|Command line" "$RUNNER_TEMP/ccache.log" > ccache-debug.txt || true
-        awk '!seen[$0]++' ccache-debug.txt > ccache-debug-unique.txt
-        sed -n 1,30p ccache-debug-unique.txt | cut -c1-500
-        echo "---- DEBUG ccache log tail ----"
-        tail -30 "$RUNNER_TEMP/ccache.log" | cut -c1-500
 
     - name: Save ccache
       if: inputs.save-caches == 'true'
