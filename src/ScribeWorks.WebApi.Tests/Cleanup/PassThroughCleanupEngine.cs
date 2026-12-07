@@ -10,6 +10,6 @@ public sealed class PassThroughCleanupEngine : ICleanupEngine
     {
         progress.Report(new CleanupProgress(1, 1));
         var segments = input.Segments.Select(s => new CleanSegmentResult(s.Index, s.Text, false, false, [])).ToList();
-        return Task.FromResult(new CleanupOutput(segments, [], 0, 0, 0, 0));
+        return Task.FromResult(new CleanupOutput(segments, [], 0, 0, 0, 0, input.Route.Primary, false));
     }
 }

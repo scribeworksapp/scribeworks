@@ -1,6 +1,7 @@
 using Agoda.IoC.Core;
 using Microsoft.EntityFrameworkCore;
 using ScribeWorks.WebApi.Data;
+using ScribeWorks.WebApi.Features.Ai.Routing;
 using ScribeWorks.WebApi.Features.Summaries.Data;
 using ScribeWorks.WebApi.Features.Summaries.Engine;
 using ScribeWorks.WebApi.Features.Summaries.Llm;
@@ -29,7 +30,7 @@ public sealed class SummaryQueue(IServiceScopeFactory scopes, SummaryWork work, 
         if (job.Reason == SummaryJobReason.AfterUpload)
         {
             var setup = await scope.ServiceProvider.GetRequiredService<ILlmSettings>().GetAsync(CancellationToken.None);
-            if (!setup.AutoSummarise || setup.Endpoint == null
+            if (!setup.AutoSummarise || await scope.ServiceProvider.GetRequiredService<ILlmRouter>().RouteAsync(LlmTask.Summary, null, CancellationToken.None) == null
                 || (await SpeechLengths.ForAsync(db, [job.RecordingId])).GetValueOrDefault(job.RecordingId) < SpeechLength.MIN_WORDS)
             {
                 return;
@@ -59,6 +60,8 @@ public sealed class SummaryQueue(IServiceScopeFactory scopes, SummaryWork work, 
             };
             summary.RequestedTemplateId = job.TemplateId;
             summary.RequestedByUserId = job.RequestedByUserId;
+            summary.OverrideProviderId = job.OverrideModel?.ProviderId;
+            summary.OverrideModelId = job.OverrideModel?.ModelId;
             summary.QueuedAt = now;
             summary.StartedAt = null;
             summary.UpdatedAt = now;

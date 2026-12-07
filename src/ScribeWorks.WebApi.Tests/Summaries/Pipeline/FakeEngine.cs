@@ -1,3 +1,4 @@
+using ScribeWorks.WebApi.Features.Ai.Routing;
 using ScribeWorks.WebApi.Features.Summaries.Engine;
 using ScribeWorks.WebApi.Features.Summaries.Llm;
 
@@ -23,6 +24,10 @@ public sealed class FakeEngine : ISummaryEngine
 
     public IReadOnlyList<int> WrittenParts => _writtenParts;
 
+    public TaskRoute? LastRoute { get; private set; }
+
+    public LlmRun? LastRun { get; private set; }
+
     public TemplateSpec? LastTemplate { get; private set; }
 
     public TranscriptInput? LastTranscript { get; private set; }
@@ -35,6 +40,8 @@ public sealed class FakeEngine : ISummaryEngine
         Calls = 0;
         _savedNoteCounts.Clear();
         _writtenParts.Clear();
+        LastRoute = null;
+        LastRun = null;
         LastTemplate = null;
         LastTranscript = null;
     }
@@ -42,12 +49,15 @@ public sealed class FakeEngine : ISummaryEngine
     public Task<EngineResult> SummariseAsync(
         TemplateSpec template,
         TranscriptInput transcript,
-        LlmEndpoint endpoint,
+        TaskRoute route,
+        LlmRun run,
         IReadOnlyList<PartNote> savedNotes,
         IProgress<PartProgress> progress,
         CancellationToken cancellationToken)
     {
         Calls++;
+        LastRoute = route;
+        LastRun = run;
         LastTemplate = template;
         LastTranscript = transcript;
         _savedNoteCounts.Add(savedNotes.Count);
@@ -75,6 +85,6 @@ public sealed class FakeEngine : ISummaryEngine
             progress.Report(new PartProgress(PartPhase.Combining, 1, 1, null));
         }
 
-        return Task.FromResult(new EngineResult($"## Overview\nMade with {template.Name}.", Parts, SuggestedTitle));
+        return Task.FromResult(new EngineResult($"## Overview\nMade with {template.Name}.", Parts, route.Primary, false, SuggestedTitle));
     }
 }

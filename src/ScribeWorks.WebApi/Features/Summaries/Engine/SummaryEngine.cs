@@ -1,4 +1,5 @@
 using Agoda.IoC.Core;
+using ScribeWorks.WebApi.Features.Ai.Routing;
 using ScribeWorks.WebApi.Features.Summaries.Llm;
 
 namespace ScribeWorks.WebApi.Features.Summaries.Engine;
@@ -6,17 +7,19 @@ namespace ScribeWorks.WebApi.Features.Summaries.Engine;
 // Splits the transcript into parts, asks the model once per part, then merges the notes, in rounds when they don't fit one
 // request. One part is the summary itself and skips the merge. Never reads the database and never sees audio.
 [RegisterSingleton(For = typeof(ISummaryEngine))]
-public sealed class SummaryEngine(ILlmClient client) : ISummaryEngine
+public sealed class SummaryEngine(IRoutedCompletion completion) : ISummaryEngine
 {
     public async Task<EngineResult> SummariseAsync(
         TemplateSpec template,
         TranscriptInput transcript,
-        LlmEndpoint endpoint,
+        TaskRoute route,
+        LlmRun run,
         IReadOnlyList<PartNote> savedNotes,
         IProgress<PartProgress> progress,
         CancellationToken cancellationToken)
     {
-        var budget = TokenEstimate.PartBudgetTokens(endpoint.ContextTokens);
+        var budget = TokenEstimate.PartBudgetTokens(route.SmallestContextTokens);
+        var made = new Made(route.Primary);
         var parts = TranscriptSplitter.Split(transcript.Segments, budget);
         var total = parts.Count;
         var notes = new List<string>();
@@ -35,7 +38,7 @@ public sealed class SummaryEngine(ILlmClient client) : ISummaryEngine
             var messages = total == 1
                 ? PromptBuilder.Summary(template, transcript, part)
                 : PromptBuilder.PartNotes(template, transcript, part, total);
-            var text = await CompleteAsync(endpoint, messages, total > 1 ? $"Part {part.Index + 1} of {total}" : null, cancellationToken);
+            var text = await CompleteAsync(route, run, made, messages, total > 1 ? $"Part {part.Index + 1} of {total}" : null, cancellationToken);
             notes.Add(text);
             progress.Report(new PartProgress(
                 PartPhase.Summarising,
@@ -44,18 +47,20 @@ public sealed class SummaryEngine(ILlmClient client) : ISummaryEngine
                 new PartNote(part.Index, part.FirstSegmentIndex, part.LastSegmentIndex, text)));
         }
 
-        var markdown = total == 1 ? notes[0] : await CombineAsync(template, transcript, endpoint, notes, budget, progress, cancellationToken);
+        var markdown = total == 1 ? notes[0] : await CombineAsync(template, transcript, route, run, made, notes, budget, progress, cancellationToken);
         // Garbled times and time-only lines out, then times, so a time the model made up past the end is still dropped by the
         // normaliser and a bullet whose garbled time was removed is timed by the fallback.
         var (body, suggestedTitle) = SuggestedTitleParser.Extract(markdown);
         var timed = TimeMatcher.FillMissing(SummaryMarkdownNormaliser.Tidy(body), transcript.Segments);
-        return new EngineResult(SummaryMarkdownNormaliser.Normalise(timed, template.Sections, transcript.DurationMs), total, suggestedTitle);
+        return new EngineResult(SummaryMarkdownNormaliser.Normalise(timed, template.Sections, transcript.DurationMs), total, made.Model, made.ByFallback, suggestedTitle);
     }
 
     private async Task<string> CombineAsync(
         TemplateSpec template,
         TranscriptInput transcript,
-        LlmEndpoint endpoint,
+        TaskRoute route,
+        LlmRun run,
+        Made made,
         List<string> notes,
         int budget,
         IProgress<PartProgress> progress,
@@ -76,14 +81,14 @@ public sealed class SummaryEngine(ILlmClient client) : ISummaryEngine
                 progress.Report(new PartProgress(PartPhase.Combining, i, groups.Count, null));
                 next.Add(groups[i].Count == 1
                     ? groups[i][0]
-                    : await CompleteAsync(endpoint, PromptBuilder.Combine(template, transcript, groups[i], false), "Combining the notes", cancellationToken));
+                    : await CompleteAsync(route, run, made, PromptBuilder.Combine(template, transcript, groups[i], false), "Combining the notes", cancellationToken));
             }
 
             current = next;
         }
 
         progress.Report(new PartProgress(PartPhase.Combining, 0, 1, null));
-        var result = await CompleteAsync(endpoint, PromptBuilder.Combine(template, transcript, current, true), "Combining the notes", cancellationToken);
+        var result = await CompleteAsync(route, run, made, PromptBuilder.Combine(template, transcript, current, true), "Combining the notes", cancellationToken);
         progress.Report(new PartProgress(PartPhase.Combining, 1, 1, null));
         return result;
     }
@@ -109,15 +114,26 @@ public sealed class SummaryEngine(ILlmClient client) : ISummaryEngine
         return groups;
     }
 
-    private async Task<string> CompleteAsync(LlmEndpoint endpoint, IReadOnlyList<LlmMessage> messages, string? what, CancellationToken cancellationToken)
+    private async Task<string> CompleteAsync(TaskRoute route, LlmRun run, Made made, IReadOnlyList<LlmMessage> messages, string? what, CancellationToken cancellationToken)
     {
         try
         {
-            return (await client.CompleteAsync(endpoint, messages, cancellationToken)).Text;
+            var reply = await completion.CompleteAsync(route, run, messages, cancellationToken);
+            made.Model = reply.MadeBy;
+            made.ByFallback |= reply.ByFallback;
+            return reply.Text;
         }
         catch (LlmFailureException failure) when (what != null)
         {
-            throw new LlmFailureException(new LlmFailure(failure.Failure.Kind, $"{what} failed: {failure.Failure.Message}"), failure);
+            throw new LlmFailureException(failure.Failure with { Message = $"{what} failed: {failure.Failure.Message}" }, failure);
         }
+    }
+
+    // The model that answered last, and whether any answer came from the fallback.
+    private sealed class Made(RoutedModel model)
+    {
+        public RoutedModel Model { get; set; } = model;
+
+        public bool ByFallback { get; set; }
     }
 }

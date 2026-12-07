@@ -2,6 +2,7 @@ using System.Threading.Channels;
 using Agoda.IoC.Core;
 using Microsoft.EntityFrameworkCore;
 using ScribeWorks.WebApi.Data;
+using ScribeWorks.WebApi.Features.Ai.Routing;
 using ScribeWorks.WebApi.Features.Cleanup.Data;
 using ScribeWorks.WebApi.Features.Cleanup.Engine;
 using ScribeWorks.WebApi.Features.Events;
@@ -26,7 +27,7 @@ public interface ICleanupJobRunner
 public sealed class CleanupJobRunner(
     AppDbContext db,
     IServiceScopeFactory scopes,
-    ILlmSettings settings,
+    ILlmRouter router,
     IVocabularyResolver vocabulary,
     ICleanupEngine engine,
     ILiveEvents live,
@@ -61,8 +62,8 @@ public sealed class CleanupJobRunner(
             return;
         }
 
-        var setup = await settings.GetAsync(cancellationToken);
-        if (setup.Endpoint == null)
+        var route = await router.RouteAsync(LlmTask.Cleanup, null, cancellationToken);
+        if (route == null)
         {
             await FailAsync(transcript, recording.UserId, part != null, LlmFailureKind.Unreachable, cancellationToken);
             return;
@@ -85,13 +86,14 @@ public sealed class CleanupJobRunner(
             .OrderBy(s => s.Index)
             .Select(s => new RawSegment(s.Index, s.StartMs, s.EndMs, s.Text))
             .ToListAsync(cancellationToken);
+        var run = new LlmRun(Guid.NewGuid(), recordingId, LlmTask.Cleanup, LlmCallKind.Run, recording.UserId);
         var progress = new ProgressWriter(scopes, live, logger, recordingId, recording.UserId, part == null, cancellationToken);
         CleanupOutput output;
         try
         {
             output = raw.Count == 0
-                ? new CleanupOutput([], [], 0, 0, 0, 0)
-                : await engine.CleanAsync(new CleanupInput(raw, transcript.RequestedMode, await vocabulary.ForUserAsync(recording.UserId, cancellationToken), setup.Endpoint), progress, cancellationToken);
+                ? new CleanupOutput([], [], 0, 0, 0, 0, route.Primary, false)
+                : await engine.CleanAsync(new CleanupInput(raw, transcript.RequestedMode, await vocabulary.ForUserAsync(recording.UserId, cancellationToken), route, run), progress, cancellationToken);
         }
         catch (LlmFailureException failure)
         {
@@ -108,7 +110,7 @@ public sealed class CleanupJobRunner(
             return;
         }
 
-        await SaveResultAsync(transcript, recording.UserId, part, raw, output.Segments.Where(s => !InFailedPart(s.Index)).ToList(), output, progress.Last, setup.Endpoint, cancellationToken);
+        await SaveResultAsync(transcript, recording.UserId, part, raw, output.Segments.Where(s => !InFailedPart(s.Index)).ToList(), output, progress.Last, run, cancellationToken);
     }
 
     private async Task SaveResultAsync(
@@ -119,7 +121,7 @@ public sealed class CleanupJobRunner(
         IReadOnlyList<CleanSegmentResult> results,
         CleanupOutput output,
         CleanupProgress? last,
-        LlmEndpoint endpoint,
+        LlmRun run,
         CancellationToken cancellationToken)
     {
         var recordingId = transcript.RecordingId;
@@ -165,7 +167,8 @@ public sealed class CleanupJobRunner(
             transcript.VocabularyFixes = (part == null ? 0 : transcript.VocabularyFixes) + output.VocabularyFixes;
             transcript.KeptRawCount = (part == null ? 0 : transcript.KeptRawCount) + output.KeptRawCount;
             transcript.Mode = transcript.RequestedMode;
-            transcript.ModelName = endpoint.Model;
+            transcript.ModelName = output.MadeBy.Ref.ModelId;
+            transcript.RunId = run.RunId;
             transcript.CleanedAt = now;
             transcript.RerunRequested = false;
             db.Entry(transcript).Property(t => t.RerunRequested).IsModified = true;
