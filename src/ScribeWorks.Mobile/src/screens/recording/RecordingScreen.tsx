@@ -406,14 +406,14 @@ export function RecordingScreen({ now = () => new Date() }: { now?: () => Date }
         <Text style={[styles.meta, { color: colors.inkMuted }]} numberOfLines={1}>
           {durationLabel(rec.durationMs)}
         </Text>
-        <View style={styles.pillSlot}>
-          <StatePill
-            stage={rec.stage}
-            progress={rec.progress}
-            waitingForModel={waitingForModel}
-            failedIn={rec.error?.stage}
-          />
-        </View>
+      </View>
+      <View style={styles.pillRow}>
+        <StatePill
+          stage={rec.stage}
+          progress={rec.progress}
+          waitingForModel={waitingForModel}
+          failedIn={rec.error?.stage}
+        />
       </View>
       {notice === 'already-added' && (
         <Text
@@ -549,9 +549,12 @@ export function RecordingScreen({ now = () => new Date() }: { now?: () => Date }
             onPickMode={() => setModeOpen(true)}
             error={cleanup.startError}
           />
-          <ProcessingSteps rec={rec} waitingForModel={waitingForModel} />
+          {phonePanelShowing ? null : (
+            <ProcessingSteps rec={rec} waitingForModel={waitingForModel} />
+          )}
           <PhoneSpeakersPanel
             rec={rec}
+            playheadMs={playedMs}
             onSeek={(ms) => void player.seekTo(ms / 1000)}
             onShowing={setPhonePanelShowing}
           />
@@ -716,7 +719,7 @@ const styles = StyleSheet.create({
   metaRowWrap: { flexWrap: 'wrap', rowGap: 2 },
   metaSource: { flexShrink: 1 },
   addedNote: { fontFamily: fonts.regular, fontSize: 15, borderRadius: 12, padding: 12 },
-  pillSlot: { flexShrink: 0, marginLeft: 'auto' },
+  pillRow: { flexDirection: 'row', marginTop: -6 },
   stateRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   player: {
     flexDirection: 'row',

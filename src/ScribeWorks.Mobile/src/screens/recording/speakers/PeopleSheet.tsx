@@ -34,6 +34,9 @@ export const PeopleSheet: FC<PeopleSheetProps> = ({ rec, onClose }) => {
   const [running, setRunning] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  // The number a speaker the phone has not seen before gets: one after the ones found so far.
+  const found = rec.speakers?.count;
+  const newSpeaker = found === undefined ? null : found + 1;
   const where = speakerRerun.where(rec);
   const onServer = where === 'server';
 
@@ -67,6 +70,7 @@ export const PeopleSheet: FC<PeopleSheetProps> = ({ rec, onClose }) => {
           onPress={onClose}
         />
         <View style={[styles.sheet, { backgroundColor: colors.panel, borderColor: colors.edge }]}>
+          <View style={[styles.handle, { backgroundColor: colors.edgeStrong }]} />
           <ScrollView
             keyboardShouldPersistTaps="handled"
             contentContainerStyle={[styles.content, { paddingBottom: Math.max(insets.bottom, 16) }]}
@@ -113,12 +117,24 @@ export const PeopleSheet: FC<PeopleSheetProps> = ({ rec, onClose }) => {
               style={[styles.note, { backgroundColor: colors.ground, borderColor: colors.edge }]}
             >
               <Text style={[styles.body, { color: colors.ink }]}>
-                {onServer
-                  ? "Runs on your server. The audio isn't on this phone any more, and the transcript text stays as it is."
-                  : 'Runs on this phone. The transcript text stays as it is.'}
+                {onServer ? (
+                  <>
+                    <Text style={styles.lead}>Runs on your server</Text>
+                    {
+                      " · the audio isn't on this phone any more · the transcript text stays as it is"
+                    }
+                  </>
+                ) : (
+                  <>
+                    <Text style={styles.lead}>Runs on this phone</Text>
+                    {' · the transcript text stays as it is'}
+                  </>
+                )}
               </Text>
               <Text style={[styles.body, { color: colors.ink }]}>
-                Names you gave stay with the voice they belong to. Lines you moved by hand stay put.
+                {`Names you gave stay with the voice they belong to.${
+                  newSpeaker === null ? '' : ` A new speaker shows as Speaker ${newSpeaker}.`
+                }`}
               </Text>
             </View>
 
@@ -176,19 +192,22 @@ const styles = StyleSheet.create({
     borderTopRightRadius: 20,
     borderWidth: 1,
   },
+  handle: { alignSelf: 'center', width: 40, height: 5, borderRadius: 3, marginTop: 10 },
   content: { padding: 20, gap: 14 },
   title: { fontFamily: fonts.bold, fontSize: 22 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   cell: {
-    width: '23%',
+    flexBasis: '16%',
+    flexGrow: 1,
     minHeight: 48,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
     borderRadius: 14,
   },
-  auto: { width: '48%' },
+  auto: { flexBasis: '34%' },
   note: { borderWidth: 1, borderRadius: 14, padding: 14, gap: 8 },
+  lead: { fontFamily: fonts.bold },
   body: { fontFamily: fonts.regular, fontSize: 17, lineHeight: 24 },
   errorRow: { gap: 6 },
   error: { fontFamily: fonts.regular, fontSize: 16 },
