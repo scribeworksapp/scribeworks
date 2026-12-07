@@ -84,10 +84,10 @@ index 4d2118967665a755efb2e77d617c8d7e681fad1a..b8fe8ab46b00d6ff43e54067c4f71a0c
  
 diff --git a/android/src/main/java/com/sherpaonnx/SherpaOnnxSpeakerHelper.kt b/android/src/main/java/com/sherpaonnx/SherpaOnnxSpeakerHelper.kt
 new file mode 100644
-index 0000000000000000000000000000000000000000..167788ef1876d6f453175821f60e7d9745fe3d22
+index 0000000000000000000000000000000000000000..2d28703c83850d802f79e7049d8ca572099f651c
 --- /dev/null
 +++ b/android/src/main/java/com/sherpaonnx/SherpaOnnxSpeakerHelper.kt
-@@ -0,0 +1,215 @@
+@@ -0,0 +1,220 @@
 +package com.sherpaonnx
 +
 +import android.os.Debug
@@ -211,15 +211,20 @@ index 0000000000000000000000000000000000000000..167788ef1876d6f453175821f60e7d97
 +      // process() takes the exact array, so trim the builder's spare capacity (one copy).
 +      val samples = if (buffer.size == buffer.data.size) buffer.data else buffer.slice(0, buffer.size)
 +      var lastEmitted = -1
-+      val segments = sd.processWithCallback(samples, { processed: Int, total: Int, _: Long ->
-+        // Throttle to about 100 events per run.
-+        val step = (total / 100).coerceAtLeast(1)
-+        if (processed == total || processed - lastEmitted >= step) {
-+          lastEmitted = processed
-+          emitProgress(requestId, processed, total)
++      // An object, not a lambda: sherpa's JNI looks up invoke(IIJ)Ljava/lang/Integer; on the callback's class. Kotlin 2
++      // compiles a lambda through invokedynamic to a static (IIJ)I method, so that lookup fails and JNI aborts the app.
++      val progress = object : (Int, Int, Long) -> Int {
++        override fun invoke(processed: Int, total: Int, arg: Long): Int {
++          // Throttle to about 100 events per run.
++          val step = (total / 100).coerceAtLeast(1)
++          if (processed == total || processed - lastEmitted >= step) {
++            lastEmitted = processed
++            emitProgress(requestId, processed, total)
++          }
++          return 0
 +        }
-+        0
-+      }, 0L)
++      }
++      val segments = sd.processWithCallback(samples, progress, 0L)
 +      val list = Arguments.createArray()
 +      val speakers = HashSet<Int>()
 +      for (s in segments.sortedBy { it.start }) {
@@ -849,7 +854,7 @@ diff --git a/lib/module/diarization/index.js.map b/lib/module/diarization/index.
 deleted file mode 100644
 index fdc5269a9fa9de248212307310737a491b00569f..0000000000000000000000000000000000000000
 diff --git a/lib/typescript/src/NativeSherpaOnnx.d.ts b/lib/typescript/src/NativeSherpaOnnx.d.ts
-index 173ecdc6101ea2e3d3cbd34c830069d944265617..b37aa8648b5b75debd80e99e6dc00aa505ec0083 100644
+index 173ecdc6101ea2e3d3cbd34c830069d944265617..d80d81f692e20f62763f1e39200bacbbc55d8645 100644
 --- a/lib/typescript/src/NativeSherpaOnnx.d.ts
 +++ b/lib/typescript/src/NativeSherpaOnnx.d.ts
 @@ -577,7 +577,53 @@ export interface Spec extends TurboModule {
@@ -907,6 +912,7 @@ index 173ecdc6101ea2e3d3cbd34c830069d944265617..b37aa8648b5b75debd80e99e6dc00aa5
 +declare const _default: any;
  export default _default;
  //# sourceMappingURL=NativeSherpaOnnx.d.ts.map
+\ No newline at end of file
 diff --git a/lib/typescript/src/diarization/index.d.ts b/lib/typescript/src/diarization/index.d.ts
 index 4d22dba7c3031bde44bfe42744c5340dc56f6123..2968847caf563e90342247020b2b57cb0a2ff7ab 100644
 --- a/lib/typescript/src/diarization/index.d.ts

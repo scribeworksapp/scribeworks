@@ -1,3 +1,4 @@
+import { useURL } from 'expo-linking';
 import { usePathname, useRouter } from 'expo-router';
 import { useEffect, useSyncExternalStore, type ReactNode } from 'react';
 import { AppState, StyleSheet, Text, View } from 'react-native';
@@ -24,6 +25,8 @@ export function SessionGate({ children }: { children: ReactNode }) {
   const { colors } = useTheme();
   const current = useSyncExternalStore(session.subscribe, session.get);
   const signedIn = current !== null;
+  // SCR-861 spike only: a scribeworks://dev/... link opens the dev screens without a session.
+  const devLink = useURL();
   const router = useRouter();
   const pathname = usePathname();
 
@@ -44,7 +47,11 @@ export function SessionGate({ children }: { children: ReactNode }) {
 
   // Signed out: sign-in. At /sign-in itself the navigator stays mounted, so a server sign-out that navigated there (S13) keeps
   // its route and its notice param.
-  if (!current) return pathname === '/sign-in' ? <>{children}</> : <SignInScreen />;
+  // SCR-861 spike only: the dev diarization screen opens without a session, for emulator and adb-driven runs.
+  if (!current) {
+    const devRoute = pathname.startsWith('/dev/') || (devLink?.includes('/dev/') ?? false);
+    return pathname === '/sign-in' || devRoute ? <>{children}</> : <SignInScreen />;
+  }
   if (current.me.state !== 'pending') return <>{children}</>;
   return (
     <View style={styles.fill}>
