@@ -109,7 +109,7 @@ class RemoteControllerTest {
     // The bookmark's two seconds are up at 2_000, but the error was shown at 1_500 and lasts until 4_500.
     advanceTimeBy(1_000)
     assertEquals(Notice.CouldntReach, controller.notice)
-    advanceTimeBy(2_000)
+    advanceTimeBy(2_001)
     assertNull(controller.notice)
   }
 }

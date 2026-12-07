@@ -292,7 +292,7 @@ private fun PillButton(
     modifier
       .defaultMinSize(minHeight = height)
       .height(height)
-      .alpha(if (enabled) 1f else 0.4f)
+      .alpha(if (enabled) 1f else 0.3f)
       .clip(shape)
       .background(container, shape)
       .let { if (outline != null) it.border(2.dp, outline, shape) else it }
