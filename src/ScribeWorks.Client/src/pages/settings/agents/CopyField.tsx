@@ -42,7 +42,7 @@ export function CopyField({
       )}
       <button
         type="button"
-        className="btn-signal shrink-0"
+        className="btn-ghost shrink-0"
         aria-label={`Copy ${label}`}
         onClick={() => void copy()}
       >
