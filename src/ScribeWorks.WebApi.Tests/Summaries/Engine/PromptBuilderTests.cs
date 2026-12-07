@@ -56,6 +56,26 @@ public class PromptBuilderTests
     }
 
     [Test]
+    public void Prompt_ShouldAskForTheTitleLineOnlyInTheSingleAndFinalCombinePrompts()
+    {
+        var transcript = EngineFixtures.Transcript(2);
+        var part = TranscriptSplitter.Split(transcript.Segments, 5000)[0];
+        const string rule = "\"Title: <a short title";
+
+        var single = PromptBuilder.Summary(EngineFixtures.Meeting, transcript, part)[0].Content;
+        var notes = PromptBuilder.PartNotes(EngineFixtures.Meeting, transcript, part, 2)[0].Content;
+        var round = PromptBuilder.Combine(EngineFixtures.Meeting, transcript, ["a", "b"], false)[0].Content;
+        var final = PromptBuilder.Combine(EngineFixtures.Meeting, transcript, ["a", "b"], true)[0].Content;
+
+        single.ShouldContain(rule);
+        single.Split(rule).Length.ShouldBe(2);
+        single.ShouldContain("at most 80 characters");
+        final.ShouldContain(rule);
+        notes.ShouldNotContain(rule);
+        round.ShouldNotContain(rule);
+    }
+
+    [Test]
     public void Prompt_WhenLinesCarrySpeakers_ShouldRenderThemAndAskForTheSpeakerAsOwner()
     {
         var transcript = EngineFixtures.Transcript(2) with

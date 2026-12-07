@@ -148,6 +148,7 @@ public sealed class SummaryJobRunner(
             Model = endpoint.Model,
             Host = endpoint.Host,
             Parts = result.Parts,
+            SuggestedTitle = result.SuggestedTitle,
             ByUserId = summary.RequestedByUserId,
             MadeAt = now,
         });

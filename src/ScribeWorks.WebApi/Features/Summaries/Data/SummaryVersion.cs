@@ -26,6 +26,9 @@ public class SummaryVersion
 
     public int Parts { get; set; }
 
+    // The title the model proposed with this text (D22), carried forward by a hand edit or a restore. Null when it gave none.
+    public string? SuggestedTitle { get; set; }
+
     public Guid? ByUserId { get; set; }
 
     public DateTimeOffset MadeAt { get; set; }

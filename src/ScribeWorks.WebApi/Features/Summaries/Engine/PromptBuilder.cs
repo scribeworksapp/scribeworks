@@ -43,7 +43,7 @@ public static class PromptBuilder
             .Append(final ? "one finished summary" : "shorter combined notes").Append(".\n");
         system.Append("Drop repeats (neighbouring parts overlap by one line), keep the order of events, and keep every time that is in the notes: each bullet you write keeps the [mm:ss] time of the bullet it comes from, copied exactly. When you merge two bullets, keep the earlier time. Never drop a time.\n\n");
         AppendSections(system, template);
-        AppendRules(system, transcript);
+        AppendRules(system, transcript, askTitle: final);
         var user = new StringBuilder();
         user.Append("Title: ").Append(transcript.Title).Append("\n\n");
         for (var i = 0; i < notes.Count; i++)
@@ -66,7 +66,7 @@ public static class PromptBuilder
             system.Append("Further instructions:\n").Append(template.Instructions.Trim()).Append("\n\n");
         }
 
-        AppendRules(system, transcript);
+        AppendRules(system, transcript, askTitle: !notesOnly);
         return system.ToString();
     }
 
@@ -85,9 +85,14 @@ public static class PromptBuilder
         system.Append('\n');
     }
 
-    private static void AppendRules(StringBuilder system, TranscriptInput transcript)
+    private static void AppendRules(StringBuilder system, TranscriptInput transcript, bool askTitle)
     {
         system.Append("Format rules:\n");
+        if (askTitle)
+        {
+            system.Append("- The first line is \"Title: <a short title for the recording, at most ").Append(SuggestedTitleParser.MAX_LENGTH)
+                .Append(" characters, in the transcript's language>\", before the first heading. It is not a section.\n");
+        }
         system.Append("- Use only the headings above. Under the first heading write a short paragraph; under the others write bullets.\n");
         system.Append("- Write every bullet in your own words, shorter than the transcript lines it covers. Never copy a transcript line.\n");
         system.Append("- Every bullet in every section (Key points and Decisions too, not only the last section) ends with a time in square brackets, like \"- <the point, in your own words> [04:35]\" (or [1:04:35] past an hour). The time is the start time of the line it came from, copied from the times given. Never invent a time, and never leave one out.\n");
