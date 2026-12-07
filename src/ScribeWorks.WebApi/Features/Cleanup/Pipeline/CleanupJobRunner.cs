@@ -4,9 +4,11 @@ using Microsoft.EntityFrameworkCore;
 using ScribeWorks.WebApi.Data;
 using ScribeWorks.WebApi.Features.Cleanup.Data;
 using ScribeWorks.WebApi.Features.Cleanup.Engine;
+using ScribeWorks.WebApi.Features.Events;
 using ScribeWorks.WebApi.Features.Live;
 using ScribeWorks.WebApi.Features.Summaries.Llm;
 using ScribeWorks.WebApi.Features.Vocabulary;
+using ScribeWorks.WebApi.Features.Webhooks.Delivery;
 
 namespace ScribeWorks.WebApi.Features.Cleanup.Pipeline;
 
@@ -28,6 +30,7 @@ public sealed class CleanupJobRunner(
     IVocabularyResolver vocabulary,
     ICleanupEngine engine,
     ILiveEvents live,
+    IRecordingEvents events,
     CleanupWork work,
     TimeProvider clock,
     ILogger<CleanupJobRunner> logger) : ICleanupJobRunner
@@ -54,6 +57,7 @@ public sealed class CleanupJobRunner(
         if (partIndex is { } index && (part = transcript.FailedParts.FirstOrDefault(p => p.PartIndex == index)) == null)
         {
             await EndAsync(transcript, recording.UserId, t => t.State = t.FailedParts.Count > 0 ? CleanTranscriptState.Partial : CleanTranscriptState.Ready, cancellationToken);
+            await RaiseReadyAsync(transcript, recording.UserId);
             return;
         }
 
@@ -184,6 +188,28 @@ public sealed class CleanupJobRunner(
             work.RowsLock.Release();
         }
         await CleanupLive.SendAsync(live, ownerId, recordingId, logger, cancellationToken);
+        if (!rerun)
+        {
+            await RaiseReadyAsync(transcript, ownerId);
+        }
+    }
+
+    // cleanup.ready, once per finished run: Ready or Partial. A run that queued a re-run is not finished, so the re-run raises it.
+    // Best effort: the result is already saved, so a failed raise is logged and must not turn a finished clean-up into a failed one.
+    private async Task RaiseReadyAsync(CleanTranscript transcript, Guid ownerId)
+    {
+        try
+        {
+            await events.RaiseAsync(EventTypes.CLEANUP_READY, transcript.RecordingId, ownerId, data: new Dictionary<string, string>
+            {
+                [CleanupReadyBody.MODE] = (transcript.Mode ?? transcript.RequestedMode).ToString().ToLowerInvariant(),
+                [CleanupReadyBody.STATE] = transcript.State.ToString().ToLowerInvariant(),
+            });
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            logger.LogWarning(ex, "Could not raise cleanup.ready for recording {RecordingId}", transcript.RecordingId);
+        }
     }
 
     // The recording's rows follow the stored clean text: one row per term, counting its fixes in every clean segment.

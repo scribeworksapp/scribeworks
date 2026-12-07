@@ -49,18 +49,25 @@ The page says what is wrong when it refuses a webhook:
 |---|---|
 | `recording.uploaded` | The phone creates a recording on the server. |
 | `transcript.ready` | A transcript is on the server. It fires once per recording, straight after `recording.uploaded`, when the phone creates the recording. "Transcribe again" on the phone does not raise it. |
-| `cleanup.ready` | The clean-up of a transcript finishes. Not raised yet: clean-up exists, but nothing sends this event. |
-| `summary.ready` | A summary is written, or written again. Not raised yet: summaries exist, but nothing sends this event. |
-| `speakers.named` | Someone names or renames a speaker. Not raised yet: speakers exist, but nothing sends this event. |
+| `cleanup.ready` | A clean-up run finishes, fully or with some parts failed. A failed run raises nothing, and a run that queues a re-run raises when the re-run finishes. |
+| `summary.ready` | A summary is written, or written again. A failed summary raises nothing. |
+| `speakers.named` | Someone names or renames a speaker, on the web or through an agent's `rename_speaker`. |
 | `recording.deleted` | A recording is deleted. It carries who deleted it, and never any content or links. |
 
 `POST /api/recordings` (201) raises `transcript.ready` and `recording.uploaded` every time, and the first audio upload
 raises no event. So `recording.uploaded` can arrive before the audio does: its `audio` block is always there, but the
 audio fetch link answers 404 until the audio arrives. A recording sent with Upload audio off never gets audio.
 
-`cleanup.ready`, `summary.ready` and `speakers.named` show in the event picker greyed out with "Not on this server
-yet". You can't pick them, because no part of the server raises them. A receiver sees only `recording.uploaded`,
-`transcript.ready` and `recording.deleted`.
+All six events can be picked. `summary.ready`, `cleanup.ready` and `speakers.named` each add one block to the envelope and
+the `recording` block. None of them carries the summary, the clean text or the transcript:
+
+- `summary.ready` adds `summary.template`, the name of the template the summary was written from, or `null` if it has none.
+- `cleanup.ready` adds `cleanup.mode` (`verbatim`, `light` or `polished`) and `cleanup.state` (`ready`, or `partial` when
+  some parts failed).
+- `speakers.named` adds `named_by` (who changed the name) and `speaker`: its `id`, its `number` and its new `name`. A
+  cleared name comes back as `Speaker N`.
+
+A receiver reads the summary or the clean-up from the recording's `url`.
 
 `webhook.test` is the event of the test delivery (see [Test event](#redeliver-and-the-test-event)). You can't pick it.
 
