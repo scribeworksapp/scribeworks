@@ -28,4 +28,7 @@ public class LlmSettingsRow
     public Guid? DefaultTemplateId { get; set; }
 
     public bool BackfillRunning { get; set; }
+
+    // OpenRouter calls ask for hosts that don't keep the text (D9). On unless an admin turns it off.
+    public bool DenyDataCollection { get; set; } = true;
 }
