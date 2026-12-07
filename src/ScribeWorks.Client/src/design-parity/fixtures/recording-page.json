@@ -164,7 +164,12 @@
     "fixesLabel": null,
     "shortLabel": null,
     "rows": [],
-    "timeline": []
+    "timeline": [],
+    "source": null,
+    "sourceTag": null,
+    "footerLabel": null,
+    "peopleLabel": null,
+    "peopleCount": null
   },
   "access": "owner",
   "ownerName": "Joel",

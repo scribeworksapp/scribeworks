@@ -56,6 +56,11 @@ const speakersKeys = [
   'shortLabel',
   'rows',
   'timeline',
+  'source',
+  'sourceTag',
+  'footerLabel',
+  'peopleLabel',
+  'peopleCount',
 ];
 const rowKeys = [
   'id',
@@ -149,7 +154,7 @@ describe('recording-page golden files against the RecordingPage type', () => {
   ];
 
   it('has every golden file this test is meant to cover', () => {
-    expect(files.length).toBe(8);
+    expect(files.length).toBe(9);
   });
 
   it.each(files)('%s has exactly the keys of the type', (file) => {
