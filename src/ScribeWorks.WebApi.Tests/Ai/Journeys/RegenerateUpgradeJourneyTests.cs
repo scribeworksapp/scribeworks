@@ -97,6 +97,7 @@ public class RegenerateUpgradeJourneyTests : AiApiFixture
     }
 
     [Test]
+    [SqliteOnly("Seeds SCR-3's row into a SQLite file at the migration before the AI tables; CI's Postgres migration run covers the Postgres twin.")]
     public async Task Upgrade_ShouldKeepSummariesWorking()
     {
         var dbPath = TestAppFactory.NewDatabasePath();
