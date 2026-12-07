@@ -197,7 +197,9 @@ export function TranscriptionSection() {
           <Text style={[styles.desc, { color: colors.inkMuted }]}>{speakerDetail()}</Text>
         </View>
         {speakerState.status === 'ready' ? (
-          <Text style={[styles.ready, { color: colors.ok }]}>Ready</Text>
+          <View style={[styles.pill, { backgroundColor: colors.okSoft }]}>
+            <Text style={[styles.pillText, { color: colors.ok }]}>Ready</Text>
+          </View>
         ) : null}
         {speakerState.status === 'downloading' ? (
           <Pressable
@@ -280,7 +282,8 @@ const styles = StyleSheet.create({
   },
   last: { borderBottomWidth: 0 },
   grow: { flex: 1 },
-  ready: { fontFamily: fonts.bold, fontSize: 16 },
+  pill: { borderRadius: 16, paddingHorizontal: 14, paddingVertical: 6 },
+  pillText: { fontFamily: fonts.bold, fontSize: 16 },
   errorText: { marginHorizontal: 16, marginBottom: 12 },
   title: { fontFamily: fonts.bold, fontSize: 18 },
   desc: { fontFamily: fonts.regular, fontSize: 16 },
