@@ -5,6 +5,7 @@
 import * as Clipboard from 'expo-clipboard';
 import { getDocumentAsync } from 'expo-document-picker';
 import { Directory, File, Paths } from 'expo-file-system';
+import { useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Platform,
@@ -50,6 +51,13 @@ const SAMPLE_RATE = 16000;
 const WINDOW_SECONDS = 600;
 
 type Mode = 'whole' | 'windowed';
+
+interface RunSettings {
+  audio: { uri: string; name: string } | null;
+  threads: number;
+  mode: Mode;
+  people: string;
+}
 
 interface RunContext {
   uri: string;
@@ -303,8 +311,37 @@ export function DiarizationSpikeScreen() {
     if (asset) setAudio({ uri: asset.uri, name: asset.name });
   };
 
-  const run = async () => {
-    if (!audio) return;
+  // Scripted runs (emulator / adb): scribeworks://dev/diarization?audio=set10.wav&mode=windowed&threads=4&people=&run=1
+  // reads documents/audio/<audio>, which adb puts there with `run-as` (debug builds). The report also goes to logcat.
+  const params = useLocalSearchParams<{
+    audio?: string;
+    mode?: string;
+    threads?: string;
+    people?: string;
+    run?: string;
+    nonce?: string;
+  }>();
+  useEffect(() => {
+    if (params.run !== '1' || !params.audio || running) return;
+    const file = new File(Paths.document, 'audio', params.audio);
+    const settings: RunSettings = {
+      audio: { uri: file.uri, name: params.audio },
+      threads: Number.parseInt(params.threads ?? '', 10) || 4,
+      mode: params.mode === 'whole' ? 'whole' : 'windowed',
+      people: params.people ?? '',
+    };
+    setAudio(settings.audio);
+    setThreads(settings.threads);
+    setMode(settings.mode);
+    setPeople(settings.people);
+    void run(settings);
+    // Run once per deep link; nonce makes a repeated link with the same settings fire again.
+  }, [params.run, params.audio, params.mode, params.threads, params.people, params.nonce]);
+
+  const run = async (override?: RunSettings) => {
+    const settings = override ?? { audio, threads, mode, people };
+    const { audio: runAudio, threads: runThreads, mode: runMode, people: runPeople } = settings;
+    if (!runAudio) return;
     setRunning(true);
     setReport('');
     const sample = async () => {
@@ -320,23 +357,23 @@ export function DiarizationSpikeScreen() {
     peak.current = null;
     const before = await sample();
     const timer = setInterval(() => void sample(), 250);
-    const parsedPeople = Number.parseInt(people, 10);
+    const parsedPeople = Number.parseInt(runPeople, 10);
     const context: RunContext = {
-      uri: audio.uri,
-      threads,
+      uri: runAudio.uri,
+      threads: runThreads,
       people: parsedPeople > 0 ? parsedPeople : undefined,
       setStatus,
       sample,
     };
     const lines: string[] = [
       `SCR-861 spike: on-device diarization`,
-      `platform: ${Platform.OS} ${String(Platform.Version)}, threads: ${threads}`,
-      `file: ${audio.name}`,
-      `mode: ${mode === 'windowed' ? 'windows 10 min + join' : 'whole file'}, people: ${context.people ?? 'auto'}`,
+      `platform: ${Platform.OS} ${String(Platform.Version)}, threads: ${runThreads}`,
+      `file: ${runAudio.name}`,
+      `mode: ${runMode === 'windowed' ? 'windows 10 min + join' : 'whole file'}, people: ${context.people ?? 'auto'}`,
     ];
     try {
       lines.push(
-        ...(mode === 'windowed' ? await runWindowed(context) : await runWholeFile(context)),
+        ...(runMode === 'windowed' ? await runWindowed(context) : await runWholeFile(context)),
       );
       const end = await sample();
       // Read through a cast: TS narrows the ref to null after `peak.current = null`, but sample() has set it since.
@@ -352,6 +389,7 @@ export function DiarizationSpikeScreen() {
     } finally {
       clearInterval(timer);
       setReport(lines.join('\n'));
+      console.log(`SCR861_REPORT_BEGIN\n${lines.join('\n')}\nSCR861_REPORT_END`);
       setRunning(false);
     }
   };
