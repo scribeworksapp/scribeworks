@@ -10,10 +10,11 @@ namespace ScribeWorks.WebApi.Tests.Ai.Catalog;
 [TestFixture]
 public class RefreshTests : AiApiFixture
 {
-    private Task RefreshAsync(Guid providerId)
+    // Awaited inside the scope: returning the task would dispose the scope's DbContext while the refresh still runs.
+    private async Task RefreshAsync(Guid providerId)
     {
-        using var scope = Factory.Services.CreateScope();
-        return scope.ServiceProvider.GetRequiredService<IModelCatalog>().RefreshAsync(providerId, CancellationToken.None);
+        await using var scope = Factory.Services.CreateAsyncScope();
+        await scope.ServiceProvider.GetRequiredService<IModelCatalog>().RefreshAsync(providerId, CancellationToken.None);
     }
 
     [Test]

@@ -39,7 +39,8 @@ public class PollerTests : AiApiFixture
         CountOf(OPENROUTER_LIST).ShouldBe(1);
 
         Clock.Advance(TimeSpan.FromDays(1));
-        await WaitForAsync(() => CountOf(OPENROUTER_LIST) == 2);
+        // One tick refreshes both, OpenRouter first, so wait for the local list too: a day is one more refresh, not 144.
+        await WaitForAsync(() => CountOf(OPENROUTER_LIST) == 2 && CountOf(LOCAL_LIST) >= 4);
         CountOf(LOCAL_LIST).ShouldBe(4);
     }
 
