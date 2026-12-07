@@ -64,7 +64,7 @@ function SummaryPill({
           {' · '}
           <button
             type="button"
-            className="font-semibold text-ink underline"
+            className="font-semibold text-signal-text underline"
             disabled={busy}
             aria-label={`Summarise ${row.title}`}
             onClick={() => void summarise()}

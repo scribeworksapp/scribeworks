@@ -508,13 +508,7 @@ test('list: each summary kind renders its own pill style, failed is danger-tinte
   await serveList(page, [rows]);
   const component = await mount(<RecordingsStory />);
 
-  const pill = (i: number) =>
-    component
-      .getByRole('row')
-      .filter({ hasText: `Pill ${i}` })
-      .getByRole('cell')
-      .nth(5)
-      .locator('> span > span');
+  const pill = (i: number) => component.getByText(kinds[i][1], { exact: true });
   await expect(pill(0)).toHaveClass(/bg-ok-soft/);
   await expect(pill(0).locator('svg')).toHaveCount(1);
   await expect(pill(1)).toHaveClass(/bg-info-soft/);
