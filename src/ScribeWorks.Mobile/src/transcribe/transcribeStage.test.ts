@@ -4,6 +4,7 @@ import { createFakeAudioDecoder } from '../core/audio/fakeAudioDecoder';
 import { runPipeline } from '../core/pipeline/runPipeline';
 import { createMemoryRepo } from '../core/recordings/memoryRepo';
 import type { PipelineStage } from '../core/recordings/types';
+import { createFakeThermal } from '../core/transcribe/fakeThermal';
 import { createFakeModelStore, createFakePowerPolicy } from '../core/transcribe/fakeTranscribe';
 import type { Decoder } from '../speech/types';
 import { concat, hiss, speech } from '../speech/test-support/synthetic';
@@ -54,6 +55,7 @@ async function setup(options: {
   decoder?: AudioDecoder;
   engine?: Decoder;
   power?: ReturnType<typeof createFakePowerPolicy>;
+  thermal?: ReturnType<typeof createFakeThermal>;
 }) {
   const repo = createMemoryRepo({ now: () => '2026-12-05T00:00:00Z' });
   const power = options.power ?? createFakePowerPolicy();
@@ -64,6 +66,7 @@ async function setup(options: {
     decoder: options.decoder ?? scriptedDecoder(),
     models: createFakeModelStore(),
     power,
+    thermal: options.thermal,
   });
   const { recording } = await repo.add({
     sourceKind: 'mic',
@@ -190,5 +193,71 @@ describe('transcribeStage', () => {
     const { run } = await setup({ decoder: createFakeAudioDecoder() });
     const done = await run();
     expect(done).toMatchObject({ stage: 'transcribed', words: 0, language: 'und' });
+  });
+
+  it('transcribeStage_HotAtStartPausesHot', async () => {
+    const thermal = createFakeThermal(true);
+    const { repo, recording, run } = await setup({ thermal });
+    expect((await run()).stage).toBe('paused_hot');
+    expect(await repo.segments(recording.id)).toEqual([]);
+  });
+
+  it('transcribeStage_HotMidRunPausesAndKeepsSegments', async () => {
+    const thermal = createFakeThermal();
+    const { repo, recording, run } = await setup({
+      thermal,
+      engine: fakeEngine((n) => {
+        if (n === 1) thermal.set(true);
+      }),
+    });
+    expect((await run()).stage).toBe('paused_hot');
+    expect((await repo.segments(recording.id)).map((s) => s.text)).toEqual(['phrase 1']);
+  });
+
+  it('transcribeStage_CoolResumesFromLastSegment', async () => {
+    const thermal = createFakeThermal();
+    const starts: number[] = [];
+    const { repo, recording, run } = await setup({
+      thermal,
+      decoder: scriptedDecoder(starts),
+      engine: fakeEngine((n) => {
+        if (n === 1) thermal.set(true);
+      }),
+    });
+    expect((await run()).stage).toBe('paused_hot');
+    const kept = await repo.segments(recording.id);
+    expect(kept.map((s) => s.text)).toEqual(['phrase 1']);
+
+    thermal.set(false);
+    const done = await run();
+    expect(done.stage).toBe('transcribed');
+    // The second read starts where the kept segment ended, and the kept segment is not decoded again.
+    expect(starts).toEqual([0, kept[0]!.endMs]);
+    expect((await repo.segments(recording.id)).length).toBe(3);
+    expect((await repo.segments(recording.id))[0]).toEqual(kept[0]);
+  });
+
+  it('transcribeStage_BatteryWinsOverHot', async () => {
+    // Both at the start.
+    const both = await setup({
+      power: createFakePowerPolicy({ level: 0.1, charging: false }),
+      thermal: createFakeThermal(true),
+    });
+    expect((await both.run()).stage).toBe('paused_battery');
+
+    // Both turn up during the same phrase.
+    const power = createFakePowerPolicy();
+    const thermal = createFakeThermal();
+    const mid = await setup({
+      power,
+      thermal,
+      engine: fakeEngine((n) => {
+        if (n === 1) {
+          thermal.set(true);
+          power.set({ level: 0.1, charging: false });
+        }
+      }),
+    });
+    expect((await mid.run()).stage).toBe('paused_battery');
   });
 });

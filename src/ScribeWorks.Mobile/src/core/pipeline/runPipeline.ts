@@ -11,6 +11,8 @@ export interface PipelineDeps {
 export interface RunningPipeline extends Pipeline {
   // Resolves when no run is in progress or pending.
   idle(): Promise<void>;
+  // Aborts the stage in progress and resolves once idle. The row stays where it was; resume() resets it.
+  stop(): Promise<void>;
 }
 
 function oldestFirst(a: LocalRecording, b: LocalRecording): number {
@@ -23,11 +25,13 @@ function oldestFirst(a: LocalRecording, b: LocalRecording): number {
 
 // Sequential: one row at a time, the oldest row the first stage that has one accepts. No timers inside.
 export function runPipeline(stages: Stage[], deps: PipelineDeps): RunningPipeline {
-  const { repo, signal } = deps;
+  const { repo } = deps;
   let running: Promise<void> | null = null;
   let again = false;
+  let current: AbortController | null = null;
+  let stopping = false;
 
-  async function drain(): Promise<void> {
+  async function drain(signal: AbortSignal): Promise<void> {
     // A row a stage ran on without moving it on is not run again until the next kick.
     const tried = new Set<string>();
     for (;;) {
@@ -57,6 +61,8 @@ export function runPipeline(stages: Stage[], deps: PipelineDeps): RunningPipelin
   }
 
   function kick(): void {
+    // A kick during stop() starts nothing: the rows are still waiting, and the next kick() or resume() drains them.
+    if (stopping) return;
     if (running) {
       again = true;
       return;
@@ -64,8 +70,19 @@ export function runPipeline(stages: Stage[], deps: PipelineDeps): RunningPipelin
     running = (async () => {
       do {
         again = false;
-        await drain();
-      } while (again && !signal.aborted);
+        // Each drain has its own controller so stop() can end it; the caller's signal ends it too.
+        const controller = new AbortController();
+        const onAbort = () => controller.abort();
+        if (deps.signal.aborted) controller.abort();
+        else deps.signal.addEventListener('abort', onAbort, { once: true });
+        current = controller;
+        try {
+          await drain(controller.signal);
+        } finally {
+          deps.signal.removeEventListener('abort', onAbort);
+          current = null;
+        }
+      } while (again && !deps.signal.aborted);
     })().finally(() => {
       running = null;
     });
@@ -84,6 +101,16 @@ export function runPipeline(stages: Stage[], deps: PipelineDeps): RunningPipelin
     },
     async idle() {
       while (running) await running;
+    },
+    async stop() {
+      stopping = true;
+      again = false;
+      current?.abort();
+      try {
+        while (running) await running;
+      } finally {
+        stopping = false;
+      }
     },
   };
 }

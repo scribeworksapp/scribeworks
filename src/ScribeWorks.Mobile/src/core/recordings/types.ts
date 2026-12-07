@@ -5,6 +5,7 @@ export type PipelineStage =
   | 'queued'
   | 'transcribing'
   | 'paused_battery'
+  | 'paused_hot'
   | 'transcribed'
   | 'uploading'
   | 'waiting_network'

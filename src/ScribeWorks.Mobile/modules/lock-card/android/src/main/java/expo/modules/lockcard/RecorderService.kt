@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.IBinder
+import android.util.Log
 import androidx.core.app.ServiceCompat
 
 /**
@@ -84,13 +85,10 @@ class RecorderService : Service() {
   /** Stop: keep the notification, hand it to LockedSyncService when that class exists, else remove it. */
   fun afterStop() {
     stopForeground(STOP_FOREGROUND_DETACH)
-    val handedOver = try {
-      val intent = Intent(this, Class.forName(LOCKED_SYNC_SERVICE)).setAction(CONTINUE_AFTER_STOP)
-      startForegroundService(intent)
-      true
-    } catch (e: ClassNotFoundException) {
-      false
-    }
+    val handedOver = HandOver.run(
+      start = { startForegroundService(Intent(this, Class.forName(LOCKED_SYNC_SERVICE)).setAction(CONTINUE_AFTER_STOP)) },
+      onRefused = { Log.w("LockCard", "The sync service did not start; removing the card", it) },
+    )
     if (!handedOver) cancelCard(this)
     stopSelf()
   }

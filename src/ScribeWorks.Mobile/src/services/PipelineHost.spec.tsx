@@ -12,6 +12,9 @@ import { createFakeDeviceSources } from '../core/sources/fakeDeviceSources';
 import { attachBackgroundCopy } from '../plaud/background/startBackgroundCopy';
 import { checkBluetoothAccess } from '../plaud/ble/bluetoothAccess';
 import { getPlaudDeviceStore } from './deviceSources';
+import { createFakeLockedSync } from '../core/lockedSync/fakeLockedSync';
+import { startLockedSync } from '../lockedSync/host';
+import { createCoreFakeServices } from './coreFakeServices';
 import { PipelineHost } from './PipelineHost';
 import { ServicesProvider } from './ServicesProvider';
 import { createPipeline, type HostedPipeline } from './pipeline';
@@ -146,6 +149,43 @@ describe('pipeline host', () => {
     await new Promise((resolve) => setImmediate(resolve));
 
     expect(watch).not.toHaveBeenCalled();
+  });
+
+  it('PipelineHost_ActiveWhileWindowOpenInBackground: a window keeps the pipeline on when the app leaves the front', async () => {
+    const t = setup();
+    const lockedSync = createFakeLockedSync();
+    const pipeline = Object.assign(t.pipeline, {
+      stop: jest.fn(async () => undefined),
+      idle: jest.fn(async () => undefined),
+    });
+    const services = {
+      ...createCoreFakeServices(),
+      pipeline,
+      repo: t.repo,
+      power: t.power,
+      session: t.session,
+      lockedSync,
+    };
+    startLockedSync(services, {
+      platform: 'android',
+      appState: () => 'background',
+      onAppState: () => () => undefined,
+      onNetwork: () => () => undefined,
+      now: () => 0,
+    });
+    await t.repo.add(recording);
+    await render(
+      <ServicesProvider overrides={services}>
+        <PipelineHost />
+      </ServicesProvider>,
+    );
+
+    t.appState('background');
+    expect(pipeline.setActive).toHaveBeenLastCalledWith(false);
+
+    await lockedSync.begin({ title: 't', text: 'x', progress: null, ongoing: true, action: null });
+    t.appState('background');
+    expect(pipeline.setActive).toHaveBeenLastCalledWith(true);
   });
 
   it('resumes on launch', async () => {
