@@ -23,6 +23,8 @@ public sealed class FakeEngine : ISummaryEngine
 
     public TemplateSpec? LastTemplate { get; private set; }
 
+    public TranscriptInput? LastTranscript { get; private set; }
+
     public void Reset()
     {
         Parts = 1;
@@ -31,6 +33,7 @@ public sealed class FakeEngine : ISummaryEngine
         _savedNoteCounts.Clear();
         _writtenParts.Clear();
         LastTemplate = null;
+        LastTranscript = null;
     }
 
     public Task<EngineResult> SummariseAsync(
@@ -43,6 +46,7 @@ public sealed class FakeEngine : ISummaryEngine
     {
         Calls++;
         LastTemplate = template;
+        LastTranscript = transcript;
         _savedNoteCounts.Add(savedNotes.Count);
         progress.Report(new PartProgress(PartPhase.Summarising, 0, Parts, null));
         for (var i = 0; i < Parts; i++)

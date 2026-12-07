@@ -43,8 +43,9 @@ key can't be read again.
 
 ### Where the text goes
 
-The model gets the recording's title, its language, the length and the transcript's lines with their times. It never gets
-audio, and ScribeWorks's logs name the host, the model and the kind of failure, never the key or any transcript text. If
+The model gets the recording's title, its language, the length and the transcript's lines with their times. When speaker
+identification has found more than one person, each line also carries the speaker's name, so action items can name who
+took them on. It never gets audio, and ScribeWorks's logs name the host, the model and the kind of failure, never the key or any transcript text. If
 the endpoint is a cloud service, the transcript goes to that service. Settings › Summaries shows everyone the address
 their transcripts go to.
 
