@@ -11,6 +11,7 @@ type Opened = {
   via: OpenVia;
   at: { x: number; y: number };
   splitAt: number | null;
+  lineElement: HTMLElement | null;
 };
 
 // A press that must not also click the line's seek button.
@@ -58,6 +59,7 @@ export function useSplitMenu(): {
       via,
       at,
       splitAt: caret === null ? null : wordStartAt(segment.text, caret),
+      lineElement: element,
     });
   });
 

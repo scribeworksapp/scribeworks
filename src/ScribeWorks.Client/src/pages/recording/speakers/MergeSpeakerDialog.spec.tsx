@@ -160,3 +160,16 @@ test('Dialog_ShouldTrapFocusCloseOnEscapeAndReturnFocusToTheOpener', async ({ mo
   await expect(dialog).toHaveCount(0);
   await expect(opener).toBeFocused();
 });
+
+test('Merge_ShouldShowAForkIconAndTheSourceAvatarAndAMonoSampleLabel', async ({ mount, page }) => {
+  await serve(page);
+  const component = await mount(<SpeakersStory />, route);
+  const dialog = await openMerge(component);
+
+  await expect(dialog.getByRole('heading').getByTestId('merge-fork-icon')).toBeVisible();
+  const label = dialog.getByTestId('sample-label');
+  await expect(label).toHaveClass(/font-mono/);
+  await expect(
+    label.locator('xpath=../..').getByRole('img', { name: unnamed.label }),
+  ).toBeVisible();
+});

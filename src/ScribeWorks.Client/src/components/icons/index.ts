@@ -23,3 +23,6 @@ export { ServerIcon } from './ServerIcon';
 export { CopyIcon } from './CopyIcon';
 export { LockIcon } from './LockIcon';
 export { ShieldIcon } from './ShieldIcon';
+export { ForkIcon } from './ForkIcon';
+export { ScissorsIcon } from './ScissorsIcon';
+export { SwapIcon } from './SwapIcon';
