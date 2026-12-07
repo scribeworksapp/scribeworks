@@ -15,6 +15,9 @@ namespace ScribeWorks.WebApi.Features.Ai.Providers;
 public interface IProviderDiscovery
 {
     Task<DiscoveryView> DiscoverAsync(DiscoverRequest request, CancellationToken cancellationToken);
+
+    // The same read for a refresh of a known server: a server that lists no models is a server with no models, not a failure.
+    Task<DiscoveryView> DiscoverForRefreshAsync(DiscoverRequest request, CancellationToken cancellationToken);
 }
 
 [RegisterSingleton(For = typeof(IProviderDiscovery))]
@@ -30,10 +33,16 @@ public sealed class ProviderDiscovery(ILlmClient client, IHttpClientFactory clie
 
     private const string HINT = "Context lengths come from the server. Tick the ones ScribeWorks may use.";
 
-    public async Task<DiscoveryView> DiscoverAsync(DiscoverRequest request, CancellationToken cancellationToken)
+    public Task<DiscoveryView> DiscoverAsync(DiscoverRequest request, CancellationToken cancellationToken)
+        => ReadAsync(request, allowEmpty: false, cancellationToken);
+
+    public Task<DiscoveryView> DiscoverForRefreshAsync(DiscoverRequest request, CancellationToken cancellationToken)
+        => ReadAsync(request, allowEmpty: true, cancellationToken);
+
+    private async Task<DiscoveryView> ReadAsync(DiscoverRequest request, bool allowEmpty, CancellationToken cancellationToken)
     {
         var baseUrl = ProviderUrls.Clean(request.BaseUrl) ?? throw new BadRequestException("invalid_url", "baseUrl");
-        var ids = await ListAsync(baseUrl, cancellationToken);
+        var ids = await ListAsync(baseUrl, allowEmpty, cancellationToken);
 
         var ollama = await ReadOllamaAsync(ProviderUrls.Root(baseUrl), cancellationToken);
         var models = new List<DiscoveredModelView>();
@@ -46,7 +55,7 @@ public sealed class ProviderDiscovery(ILlmClient client, IHttpClientFactory clie
         return new DiscoveryView(server, $"Found {server} with {count}", HINT, models);
     }
 
-    private async Task<IReadOnlyList<string>> ListAsync(string baseUrl, CancellationToken cancellationToken)
+    private async Task<IReadOnlyList<string>> ListAsync(string baseUrl, bool allowEmpty, CancellationToken cancellationToken)
     {
         IReadOnlyList<string> ids;
         try
@@ -61,7 +70,7 @@ public sealed class ProviderDiscovery(ILlmClient client, IHttpClientFactory clie
         {
             throw new BadRequestException("no_model_list", "baseUrl");
         }
-        return ids.Count == 0 ? throw new BadRequestException("no_model_list", "baseUrl") : ids;
+        return ids.Count == 0 && !allowEmpty ? throw new BadRequestException("no_model_list", "baseUrl") : ids;
     }
 
     // Null when the server isn't Ollama: /api/tags is the one call only Ollama answers.

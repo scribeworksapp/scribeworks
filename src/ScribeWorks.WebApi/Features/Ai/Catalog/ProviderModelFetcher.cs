@@ -6,10 +6,10 @@ using System.Text.Json.Nodes;
 using Agoda.IoC.Core;
 using ScribeWorks.WebApi.Features.Ai.Contracts;
 using ScribeWorks.WebApi.Features.Ai.Data;
-using ScribeWorks.WebApi.Infrastructure;
 using ScribeWorks.WebApi.Features.Ai.Providers;
 using ScribeWorks.WebApi.Features.Ai.Routing;
 using ScribeWorks.WebApi.Features.Summaries.Llm;
+using ScribeWorks.WebApi.Infrastructure;
 
 namespace ScribeWorks.WebApi.Features.Ai.Catalog;
 
@@ -44,7 +44,7 @@ public sealed class ProviderModelFetcher(IHttpClientFactory clients, IProviderDi
     {
         try
         {
-            var found = await discovery.DiscoverAsync(new DiscoverRequest("local", provider.BaseUrl), cancellationToken);
+            var found = await discovery.DiscoverForRefreshAsync(new DiscoverRequest("local", provider.BaseUrl), cancellationToken);
             var models = found.Models.Select(m => new FetchedModel(m.ModelId, m.ModelId, m.ContextTokens > 0 ? m.ContextTokens : null, null, null, m.CanChat));
             return new FetchedCatalog([.. models], null, found.ServerLabel);
         }

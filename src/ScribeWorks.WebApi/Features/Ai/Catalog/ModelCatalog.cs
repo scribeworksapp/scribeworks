@@ -1,7 +1,6 @@
 using Agoda.IoC.Core;
 using Microsoft.EntityFrameworkCore;
 using ScribeWorks.WebApi.Data;
-using ScribeWorks.WebApi.Infrastructure;
 using ScribeWorks.WebApi.Features.Ai.Contracts;
 using ScribeWorks.WebApi.Features.Ai.Data;
 using ScribeWorks.WebApi.Features.Ai.Labels;
@@ -9,6 +8,7 @@ using ScribeWorks.WebApi.Features.Ai.Providers;
 using ScribeWorks.WebApi.Features.Ai.Routing;
 using ScribeWorks.WebApi.Features.Summaries.Data;
 using ScribeWorks.WebApi.Features.Summaries.Llm;
+using ScribeWorks.WebApi.Infrastructure;
 
 namespace ScribeWorks.WebApi.Features.Ai.Catalog;
 
@@ -39,9 +39,11 @@ public sealed class ModelCatalog(AppDbContext db, IProviderStore providers, IPro
         var shown = Sorted(visible.Where(r => Matches(r, query)), query.Sort, task).ToList();
 
         var groups = shown
-            .GroupBy(r => GroupTitle(r.Provider, denyDataCollection))
-            .OrderBy(g => g.Key == LOCAL_TITLE ? 0 : 1)
-            .Select(g => new PickerGroupView(g.Key, [.. g.Select(r => Row(r, task))]))
+            .GroupBy(r => r.Provider.Id)
+            .OrderBy(g => g.First().Provider.Where == ModelWhere.Local ? 0 : 1)
+            .ThenBy(g => g.First().Provider.Name, StringComparer.Ordinal)
+            .ThenBy(g => g.Key)
+            .Select(g => new PickerGroupView(GroupTitle(g.First().Provider, denyDataCollection), [.. g.Select(r => Row(r, task))]))
             .ToList();
 
         return new PickerView(

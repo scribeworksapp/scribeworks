@@ -23,13 +23,29 @@ public class RefreshTests : AiApiFixture
         CatalogFixtures.RespondHealthy(Llm);
         await RefreshAsync(provider.Id);
         (await Ai.ReadModelAsync(provider.Id, "qwen3:8b"))!.GoneAt.ShouldBeNull();
-        Clock.Advance(TimeSpan.FromMinutes(10));
 
         CatalogFixtures.RespondHealthy(Llm, FakeLlmHandler.Models("qwen3:14b"));
+        Clock.Advance(TimeSpan.FromMinutes(10));
         await RefreshAsync(provider.Id);
 
         (await Ai.ReadModelAsync(provider.Id, "qwen3:8b"))!.GoneAt.ShouldBe(Clock.GetUtcNow());
         (await Ai.ReadModelAsync(provider.Id, "qwen3:14b"))!.GoneAt.ShouldBeNull();
+    }
+
+    [Test]
+    public async Task Refresh_WhenLocalServerListsNoModels_ShouldMarkThemGoneAndStayWorking()
+    {
+        var provider = await Ai.ProviderAsync();
+        CatalogFixtures.RespondHealthy(Llm);
+        await RefreshAsync(provider.Id);
+        (await Ai.ReadModelAsync(provider.Id, "qwen3:8b"))!.GoneAt.ShouldBeNull();
+
+        CatalogFixtures.RespondHealthy(Llm, FakeLlmHandler.Models());
+        Clock.Advance(TimeSpan.FromMinutes(1));
+        await RefreshAsync(provider.Id);
+
+        (await Ai.ReadModelAsync(provider.Id, "qwen3:8b"))!.GoneAt.ShouldBe(Clock.GetUtcNow());
+        (await Ai.ReadProviderAsync(provider.Id))!.Status.ShouldBe(ProviderStatus.Working);
     }
 
     [Test]
