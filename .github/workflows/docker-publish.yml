@@ -4,6 +4,12 @@ on:
   push:
     branches: [main]
 
+# Pushes to main publish one at a time, in order, and none is cancelled: otherwise a slower earlier run could finish last and
+# move :latest back to an older commit.
+concurrency:
+  group: docker-publish
+  cancel-in-progress: false
+
 # One image per architecture, each built on a runner of its own architecture (no QEMU: the .NET publish, the pnpm build and
 # the ffmpeg compile would crawl under emulation), pushed by digest; then one job joins them into a multi-arch manifest under
 # the two tags.
