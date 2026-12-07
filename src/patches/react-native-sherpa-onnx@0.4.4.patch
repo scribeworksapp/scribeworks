@@ -1,12 +1,12 @@
 diff --git a/android/src/main/java/com/sherpaonnx/SherpaOnnxModule.kt b/android/src/main/java/com/sherpaonnx/SherpaOnnxModule.kt
-index 4d2118967665a755efb2e77d617c8d7e681fad1a..b8fe8ab46b00d6ff43e54067c4f71a0c23416d22 100644
+index 4d2118967665a755efb2e77d617c8d7e681fad1a..af17a4ed8457685a3a11b7c928cf5e527b0ae0fe 100644
 --- a/android/src/main/java/com/sherpaonnx/SherpaOnnxModule.kt
 +++ b/android/src/main/java/com/sherpaonnx/SherpaOnnxModule.kt
 @@ -57,6 +57,16 @@ class SherpaOnnxModule(reactContext: ReactApplicationContext) :
      { instanceId, requestId, cancelled -> emitTtsStreamEnd(instanceId, requestId, cancelled) }
    )
    private val alignmentHelper = SherpaOnnxAlignmentHelper(reactApplicationContext)
-+  // ScribeWorks patch (SCR-861 spike): diarization + speaker embeddings, on the "sherpa-speaker" thread.
++  // ScribeWorks patch: diarization + speaker embeddings, on the "sherpa-speaker" thread.
 +  private val speakerHelper = SherpaOnnxSpeakerHelper { requestId, processed, total ->
 +    val payload = Arguments.createMap()
 +    payload.putString("requestId", requestId)
@@ -19,7 +19,7 @@ index 4d2118967665a755efb2e77d617c8d7e681fad1a..b8fe8ab46b00d6ff43e54067c4f71a0c
    private val enhancementHelper = SherpaOnnxEnhancementHelper(
      reactApplicationContext,
      { modelDir, modelType -> Companion.nativeDetectEnhancementModel(modelDir, modelType) }
-@@ -1341,6 +1351,62 @@ class SherpaOnnxModule(reactContext: ReactApplicationContext) :
+@@ -1341,6 +1351,66 @@ class SherpaOnnxModule(reactContext: ReactApplicationContext) :
      }
    }
  
@@ -56,6 +56,10 @@ index 4d2118967665a755efb2e77d617c8d7e681fad1a..b8fe8ab46b00d6ff43e54067c4f71a0c
 +    )
 +  }
 +
++  override fun speakerDiarizeCancel(requestId: String, promise: Promise) {
++    speakerHelper.diarizeCancel(requestId, promise)
++  }
++
 +  override fun speakerExtractorCreate(modelPath: String, numThreads: Double, promise: Promise) {
 +    speakerHelper.extractorCreate(modelPath, numThreads.toInt(), promise)
 +  }
@@ -84,10 +88,10 @@ index 4d2118967665a755efb2e77d617c8d7e681fad1a..b8fe8ab46b00d6ff43e54067c4f71a0c
  
 diff --git a/android/src/main/java/com/sherpaonnx/SherpaOnnxSpeakerHelper.kt b/android/src/main/java/com/sherpaonnx/SherpaOnnxSpeakerHelper.kt
 new file mode 100644
-index 0000000000000000000000000000000000000000..2d28703c83850d802f79e7049d8ca572099f651c
+index 0000000000000000000000000000000000000000..8bf47ee4e12286da56aad446def4afb4e3b5ec9d
 --- /dev/null
 +++ b/android/src/main/java/com/sherpaonnx/SherpaOnnxSpeakerHelper.kt
-@@ -0,0 +1,220 @@
+@@ -0,0 +1,253 @@
 +package com.sherpaonnx
 +
 +import android.os.Debug
@@ -106,11 +110,12 @@ index 0000000000000000000000000000000000000000..2d28703c83850d802f79e7049d8ca572
 +import java.nio.ByteBuffer
 +import java.nio.ByteOrder
 +import java.util.UUID
++import java.util.concurrent.CancellationException
 +import java.util.concurrent.ConcurrentHashMap
 +import java.util.concurrent.Executors
 +
 +/**
-+ * ScribeWorks patch (SCR-861 spike): offline speaker diarization and speaker embeddings over the
++ * ScribeWorks patch: offline speaker diarization and speaker embeddings over the
 + * com.k2fsa.sherpa.onnx Kotlin API the sherpa-onnx AAR already ships (same libsherpa-onnx-jni.so,
 + * same libonnxruntime.so). All heavy work runs on one background thread, "sherpa-speaker".
 + */
@@ -118,23 +123,46 @@ index 0000000000000000000000000000000000000000..2d28703c83850d802f79e7049d8ca572
 +  private val emitProgress: (requestId: String, processed: Int, total: Int) -> Unit
 +) {
 +  private val executor = Executors.newSingleThreadExecutor { r -> Thread(r, "sherpa-speaker") }
-+  private val buffers = ConcurrentHashMap<String, FloatArrayBuilder>()
++  private val buffers = ConcurrentHashMap<String, SampleStore>()
++  private val cancelled = ConcurrentHashMap.newKeySet<String>()
 +  private val extractors = ConcurrentHashMap<String, SpeakerEmbeddingExtractor>()
 +
-+  /** Growable float array, so appending 30 s chunks doesn't copy the whole recording each time. */
-+  class FloatArrayBuilder(initial: Int = 16000 * 60) {
-+    var data = FloatArray(initial)
++  /**
++   * Little-endian float32 samples in a direct (off-heap) ByteBuffer, so a window's samples never sit on the Java heap
++   * (a growing FloatArray hit the 192 MB heap limit on a 60 min file). Grows by doubling; appending 30 s chunks copies
++   * the buffer only at each doubling, and only native memory.
++   */
++  class SampleStore(initialSamples: Int = 16000 * 60) {
++    private var bytes: ByteBuffer = ByteBuffer.allocateDirect(initialSamples.coerceAtLeast(1) * 4).order(ByteOrder.LITTLE_ENDIAN)
 +    var size = 0
-+    fun append(src: FloatArray) {
-+      if (size + src.size > data.size) {
-+        var cap = data.size.coerceAtLeast(1)
-+        while (cap < size + src.size) cap *= 2
-+        data = data.copyOf(cap)
++      private set
++
++    /** Append little-endian float32 bytes. */
++    fun appendBytes(src: ByteArray) {
++      val need = size * 4 + src.size
++      if (need > bytes.capacity()) {
++        var cap = bytes.capacity().coerceAtLeast(4)
++        while (cap < need) cap *= 2
++        val grown = ByteBuffer.allocateDirect(cap).order(ByteOrder.LITTLE_ENDIAN)
++        val old = bytes.duplicate()
++        old.position(0).limit(size * 4)
++        grown.put(old)
++        bytes = grown
 +      }
-+      System.arraycopy(src, 0, data, size, src.size)
-+      size += src.size
++      val dst = bytes.duplicate()
++      dst.position(size * 4)
++      dst.put(src)
++      size += src.size / 4
 +    }
-+    fun slice(start: Int, count: Int): FloatArray = data.copyOfRange(start, start + count)
++
++    /** Copy [start, start + count) into a FloatArray (the only Java-heap copy, one window or one turn at a time). */
++    fun slice(start: Int, count: Int): FloatArray {
++      val view = bytes.duplicate().order(ByteOrder.LITTLE_ENDIAN)
++      view.position(start * 4).limit((start + count) * 4)
++      val out = FloatArray(count)
++      view.asFloatBuffer().get(out)
++      return out
++    }
 +  }
 +
 +  private fun background(promise: Promise, code: String, block: () -> Unit) {
@@ -142,18 +170,15 @@ index 0000000000000000000000000000000000000000..2d28703c83850d802f79e7049d8ca572
 +      try {
 +        block()
 +      } catch (t: Throwable) {
-+        promise.reject(code, t.message ?: t.toString(), t)
++        promise.reject(if (t is CancellationException) "DIARIZATION_CANCELLED" else code, t.message ?: t.toString(), t)
 +      }
 +    }
 +  }
 +
 +  fun bufferAppend(bufferId: String, base64Float32: String, promise: Promise) = background(promise, "SPEAKER_BUFFER_ERROR") {
 +    val bytes = Base64.decode(base64Float32, Base64.DEFAULT)
-+    val fb = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN).asFloatBuffer()
-+    val floats = FloatArray(fb.remaining())
-+    fb.get(floats)
-+    val buffer = buffers.getOrPut(bufferId) { FloatArrayBuilder() }
-+    buffer.append(floats)
++    val buffer = buffers.getOrPut(bufferId) { SampleStore() }
++    buffer.appendBytes(bytes)
 +    promise.resolve(buffer.size.toDouble())
 +  }
 +
@@ -161,8 +186,10 @@ index 0000000000000000000000000000000000000000..2d28703c83850d802f79e7049d8ca572
 +    val path = wavPath.removePrefix("file://")
 +    require(File(path).exists()) { "WAV file not found: $path" }
 +    val wave = WaveReader.readWave(path)
-+    val buffer = FloatArrayBuilder(wave.samples.size.coerceAtLeast(1))
-+    buffer.append(wave.samples)
++    val buffer = SampleStore(wave.samples.size)
++    val raw = ByteBuffer.allocate(wave.samples.size * 4).order(ByteOrder.LITTLE_ENDIAN)
++    raw.asFloatBuffer().put(wave.samples)
++    buffer.appendBytes(raw.array())
 +    buffers[bufferId] = buffer
 +    val map = Arguments.createMap()
 +    map.putDouble("numSamples", buffer.size.toDouble())
@@ -172,6 +199,12 @@ index 0000000000000000000000000000000000000000..2d28703c83850d802f79e7049d8ca572
 +
 +  fun bufferRelease(bufferId: String, promise: Promise) {
 +    buffers.remove(bufferId)
++    promise.resolve(null)
++  }
++
++  /** Ask a running (or queued) diarize call to stop. It rejects with DIARIZATION_CANCELLED. */
++  fun diarizeCancel(requestId: String, promise: Promise) {
++    cancelled.add(requestId)
 +    promise.resolve(null)
 +  }
 +
@@ -187,6 +220,7 @@ index 0000000000000000000000000000000000000000..2d28703c83850d802f79e7049d8ca572
 +    numThreads: Int,
 +    promise: Promise
 +  ) = background(promise, "DIARIZATION_ERROR") {
++    if (cancelled.remove(requestId)) throw CancellationException("Diarization cancelled")
 +    val buffer = buffers[bufferId] ?: throw IllegalArgumentException("No sample buffer $bufferId")
 +    val threads = numThreads.coerceAtLeast(1)
 +    val config = OfflineSpeakerDiarizationConfig(
@@ -208,8 +242,8 @@ index 0000000000000000000000000000000000000000..2d28703c83850d802f79e7049d8ca572
 +    )
 +    val sd = OfflineSpeakerDiarization(config = config)
 +    try {
-+      // process() takes the exact array, so trim the builder's spare capacity (one copy).
-+      val samples = if (buffer.size == buffer.data.size) buffer.data else buffer.slice(0, buffer.size)
++      // process() takes a FloatArray: one copy of this window (about 38 MB for 10 min), freed when the call ends.
++      val samples = buffer.slice(0, buffer.size)
 +      var lastEmitted = -1
 +      // An object, not a lambda: sherpa's JNI looks up invoke(IIJ)Ljava/lang/Integer; on the callback's class. Kotlin 2
 +      // compiles a lambda through invokedynamic to a static (IIJ)I method, so that lookup fails and JNI aborts the app.
@@ -221,10 +255,12 @@ index 0000000000000000000000000000000000000000..2d28703c83850d802f79e7049d8ca572
 +            lastEmitted = processed
 +            emitProgress(requestId, processed, total)
 +          }
-+          return 0
++          // Non-zero stops the run.
++          return if (cancelled.contains(requestId)) 1 else 0
 +        }
 +      }
 +      val segments = sd.processWithCallback(samples, progress, 0L)
++      if (cancelled.contains(requestId)) throw CancellationException("Diarization cancelled")
 +      val list = Arguments.createArray()
 +      val speakers = HashSet<Int>()
 +      for (s in segments.sortedBy { it.start }) {
@@ -241,6 +277,7 @@ index 0000000000000000000000000000000000000000..2d28703c83850d802f79e7049d8ca572
 +      result.putInt("sampleRate", sd.sampleRate())
 +      promise.resolve(result)
 +    } finally {
++      cancelled.remove(requestId)
 +      sd.release()
 +    }
 +  }
@@ -310,14 +347,14 @@ index 0000000000000000000000000000000000000000..2d28703c83850d802f79e7049d8ca572
 +}
 diff --git a/ios/SherpaOnnx+Speaker.mm b/ios/SherpaOnnx+Speaker.mm
 new file mode 100644
-index 0000000000000000000000000000000000000000..fc93ee373cf5bae3b8646760317d16d1c303bfc3
+index 0000000000000000000000000000000000000000..956d35e7ec608af1c22116ad8c3ed658c98ca5f2
 --- /dev/null
 +++ b/ios/SherpaOnnx+Speaker.mm
-@@ -0,0 +1,311 @@
+@@ -0,0 +1,347 @@
 +/**
 + * SherpaOnnx+Speaker.mm
 + *
-+ * ScribeWorks patch (SCR-861 spike): offline speaker diarization and speaker embeddings over the sherpa-onnx C API
++ * ScribeWorks patch: offline speaker diarization and speaker embeddings over the sherpa-onnx C API
 + * in the vendored sherpa_onnx.xcframework (libsherpa-onnx.a, which carries its own prelinked onnxruntime, so there is
 + * still one onnxruntime in the app). All heavy work runs on one serial background queue, "sherpa.speaker"
 + * (QOS_CLASS_USER_INITIATED), never the JS thread or the module's method queue.
@@ -342,6 +379,17 @@ index 0000000000000000000000000000000000000000..fc93ee373cf5bae3b8646760317d16d1
 +std::mutex g_speaker_mutex;
 +std::unordered_map<std::string, std::shared_ptr<std::vector<float>>> g_speaker_buffers;
 +std::unordered_map<std::string, const SherpaOnnxSpeakerEmbeddingExtractor *> g_speaker_extractors;
++std::set<std::string> g_cancelled_requests;
++
++bool isCancelled(NSString *requestId) {
++    std::lock_guard<std::mutex> lock(g_speaker_mutex);
++    return g_cancelled_requests.count(std::string([requestId UTF8String] ?: "")) > 0;
++}
++
++void clearCancelled(NSString *requestId) {
++    std::lock_guard<std::mutex> lock(g_speaker_mutex);
++    g_cancelled_requests.erase(std::string([requestId UTF8String] ?: ""));
++}
 +
 +dispatch_queue_t speakerQueue() {
 +    static dispatch_queue_t queue;
@@ -384,7 +432,8 @@ index 0000000000000000000000000000000000000000..fc93ee373cf5bae3b8646760317d16d1
 +                                          @"processed": @(processed),
 +                                          @"total": @(total) }];
 +    }
-+    return 0;
++    // Non-zero stops the run.
++    return isCancelled(ctx->requestId) ? 1 : 0;
 +}
 +
 +} // namespace
@@ -464,6 +513,11 @@ index 0000000000000000000000000000000000000000..fc93ee373cf5bae3b8646760317d16d1
 +                reject:(RCTPromiseRejectBlock)reject
 +{
 +    dispatch_async(speakerQueue(), ^{
++        if (isCancelled(requestId)) {
++            clearCancelled(requestId);
++            reject(@"DIARIZATION_CANCELLED", @"Diarization cancelled", nil);
++            return;
++        }
 +        auto buffer = findBuffer(bufferId);
 +        if (!buffer) {
 +            reject(@"DIARIZATION_ERROR", [NSString stringWithFormat:@"No sample buffer %@", bufferId], nil);
@@ -496,6 +550,14 @@ index 0000000000000000000000000000000000000000..fc93ee373cf5bae3b8646760317d16d1
 +        const SherpaOnnxOfflineSpeakerDiarizationResult *result =
 +            SherpaOnnxOfflineSpeakerDiarizationProcessWithCallback(
 +                sd, buffer->data(), static_cast<int32_t>(buffer->size()), diarizationProgress, &ctx);
++        bool wasCancelled = isCancelled(requestId);
++        clearCancelled(requestId);
++        if (wasCancelled) {
++            if (result != nullptr) SherpaOnnxOfflineSpeakerDiarizationDestroyResult(result);
++            SherpaOnnxDestroyOfflineSpeakerDiarization(sd);
++            reject(@"DIARIZATION_CANCELLED", @"Diarization cancelled", nil);
++            return;
++        }
 +        if (result == nullptr) {
 +            SherpaOnnxDestroyOfflineSpeakerDiarization(sd);
 +            reject(@"DIARIZATION_ERROR", @"Diarization failed", nil);
@@ -516,6 +578,17 @@ index 0000000000000000000000000000000000000000..fc93ee373cf5bae3b8646760317d16d1
 +        SherpaOnnxDestroyOfflineSpeakerDiarization(sd);
 +        resolve(@{ @"segments": list, @"numSpeakers": @(numSpeakers), @"sampleRate": @(sampleRate) });
 +    });
++}
++
++- (void)speakerDiarizeCancel:(NSString *)requestId
++                     resolve:(RCTPromiseResolveBlock)resolve
++                      reject:(RCTPromiseRejectBlock)reject
++{
++    {
++        std::lock_guard<std::mutex> lock(g_speaker_mutex);
++        g_cancelled_requests.insert(std::string([requestId UTF8String] ?: ""));
++    }
++    resolve(nil);
 +}
 +
 +- (void)speakerExtractorCreate:(NSString *)modelPath
@@ -639,10 +712,10 @@ index 8068a93deaefb757ca49361a079c5eb91a2c0ca4..2a8e1ade8de7e94acacdf83741d4f189
  
  - (void)resolveModelPath:(JS::NativeSherpaOnnx::SpecResolveModelPathConfig &)config
 diff --git a/lib/module/diarization/index.js b/lib/module/diarization/index.js
-index 4ed20ebee831502bb98c0dd955ca075b2f5e4bb1..3ebe500b2afb9aa753b43bd00aaf0abe48d1a378 100644
+index 4ed20ebee831502bb98c0dd955ca075b2f5e4bb1..03572f31f683cbe3ab3ab8ce5f34784829e57e95 100644
 --- a/lib/module/diarization/index.js
 +++ b/lib/module/diarization/index.js
-@@ -1,54 +1,163 @@
+@@ -1,54 +1,167 @@
  "use strict";
  
  /**
@@ -652,7 +725,7 @@ index 4ed20ebee831502bb98c0dd955ca075b2f5e4bb1..3ebe500b2afb9aa753b43bd00aaf0abe
 - * @remarks
 - * This feature is not yet implemented. This module serves as a placeholder
 - * for future speaker diarization functionality.
-+ * ScribeWorks patch (SCR-861 spike) over react-native-sherpa-onnx 0.4.4, whose diarization module was a stub.
++ * ScribeWorks patch over react-native-sherpa-onnx 0.4.4, whose diarization module was a stub.
 + * Android: com.k2fsa.sherpa.onnx.OfflineSpeakerDiarization / SpeakerEmbeddingExtractor (Kotlin, thread "sherpa-speaker").
 + * iOS: the sherpa-onnx C API in sherpa_onnx.xcframework (serial queue "sherpa.speaker", QOS user-initiated).
   *
@@ -736,7 +809,7 @@ index 4ed20ebee831502bb98c0dd955ca075b2f5e4bb1..3ebe500b2afb9aa753b43bd00aaf0abe
 +}
 +/** Diarize the samples already in a native buffer. The buffer is kept (for embeddings); release it yourself. */
 +export async function diarizeBuffer(buffer, options) {
-+    const requestId = newId('diarize');
++    const requestId = options.requestId ?? newId('diarize');
 +    const subscription = options.onProgress
 +        ? DeviceEventEmitter.addListener('speakerDiarizationProgress', (event) => {
 +            if (event.requestId === requestId) {
@@ -755,6 +828,10 @@ index 4ed20ebee831502bb98c0dd955ca075b2f5e4bb1..3ebe500b2afb9aa753b43bd00aaf0abe
 +    finally {
 +        subscription?.remove();
 +    }
++}
++/** Stop the diarizeBuffer run with this requestId; it rejects with code DIARIZATION_CANCELLED. Only while it is running. */
++export function cancelDiarization(requestId) {
++    return SherpaOnnx.speakerDiarizeCancel(requestId);
 +}
 +/** Diarize 16 kHz mono float32 samples. */
 +export async function diarizeSamples(samples, options) {
@@ -854,10 +931,10 @@ diff --git a/lib/module/diarization/index.js.map b/lib/module/diarization/index.
 deleted file mode 100644
 index fdc5269a9fa9de248212307310737a491b00569f..0000000000000000000000000000000000000000
 diff --git a/lib/typescript/src/NativeSherpaOnnx.d.ts b/lib/typescript/src/NativeSherpaOnnx.d.ts
-index 173ecdc6101ea2e3d3cbd34c830069d944265617..d80d81f692e20f62763f1e39200bacbbc55d8645 100644
+index 173ecdc6101ea2e3d3cbd34c830069d944265617..91d85e93930f1a958347655ebd24b5ac1a10d5b7 100644
 --- a/lib/typescript/src/NativeSherpaOnnx.d.ts
 +++ b/lib/typescript/src/NativeSherpaOnnx.d.ts
-@@ -577,7 +577,53 @@ export interface Spec extends TurboModule {
+@@ -577,7 +577,58 @@ export interface Spec extends TurboModule {
      getNnapiSupport(modelBase64?: string): Promise<AccelerationSupport>;
      getXnnpackSupport(modelBase64?: string): Promise<AccelerationSupport>;
      getCoreMlSupport(modelBase64?: string): Promise<AccelerationSupport>;
@@ -887,6 +964,11 @@ index 173ecdc6101ea2e3d3cbd34c830069d944265617..d80d81f692e20f62763f1e39200bacbb
 +        numSpeakers: number;
 +        sampleRate: number;
 +    }>;
++    /**
++     * Stop a running or queued speakerDiarize call. It rejects with code DIARIZATION_CANCELLED. Call it only while the
++     * request is in flight.
++     */
++    speakerDiarizeCancel(requestId: string): Promise<void>;
 +    /** Create a speaker embedding extractor. Resolves { handle, dim }. */
 +    speakerExtractorCreate(modelPath: string, numThreads: number): Promise<{
 +        handle: string;
@@ -914,10 +996,10 @@ index 173ecdc6101ea2e3d3cbd34c830069d944265617..d80d81f692e20f62763f1e39200bacbb
  //# sourceMappingURL=NativeSherpaOnnx.d.ts.map
 \ No newline at end of file
 diff --git a/lib/typescript/src/diarization/index.d.ts b/lib/typescript/src/diarization/index.d.ts
-index 4d22dba7c3031bde44bfe42744c5340dc56f6123..2968847caf563e90342247020b2b57cb0a2ff7ab 100644
+index 4d22dba7c3031bde44bfe42744c5340dc56f6123..c9fcb56381c5e92c51acc54ce16e3f8368196261 100644
 --- a/lib/typescript/src/diarization/index.d.ts
 +++ b/lib/typescript/src/diarization/index.d.ts
-@@ -1,50 +1,94 @@
+@@ -1,50 +1,98 @@
  /**
 - * Speaker Diarization feature module
 + * Speaker diarization and speaker embeddings.
@@ -925,7 +1007,7 @@ index 4d22dba7c3031bde44bfe42744c5340dc56f6123..2968847caf563e90342247020b2b57cb
 - * @remarks
 - * This feature is not yet implemented. This module serves as a placeholder
 - * for future speaker diarization functionality.
-+ * ScribeWorks patch (SCR-861 spike) over react-native-sherpa-onnx 0.4.4, whose diarization module was a stub.
++ * ScribeWorks patch over react-native-sherpa-onnx 0.4.4, whose diarization module was a stub.
 + * Android: com.k2fsa.sherpa.onnx.OfflineSpeakerDiarization / SpeakerEmbeddingExtractor (Kotlin, thread "sherpa-speaker").
 + * iOS: the sherpa-onnx C API in sherpa_onnx.xcframework (serial queue "sherpa.speaker", QOS user-initiated).
   *
@@ -981,6 +1063,8 @@ index 4d22dba7c3031bde44bfe42744c5340dc56f6123..2968847caf563e90342247020b2b57cb
 +    numThreads?: number;
 +    /** Processed chunks / total chunks, throttled to about 100 calls. */
 +    onProgress?: (processed: number, total: number) => void;
++    /** Names the run, so cancelDiarization(requestId) can stop it. Generated when omitted. */
++    requestId?: string;
 +}
 +export interface SpeakerExtractor {
 +    handle: string;
@@ -1013,6 +1097,8 @@ index 4d22dba7c3031bde44bfe42744c5340dc56f6123..2968847caf563e90342247020b2b57cb
 +}
 +/** Diarize the samples already in a native buffer. The buffer is kept (for embeddings); release it yourself. */
 +export declare function diarizeBuffer(buffer: SampleBuffer, options: DiarizationOptions): Promise<DiarizationResult>;
++/** Stop the diarizeBuffer run with this requestId; it rejects with code DIARIZATION_CANCELLED. Only while it is running. */
++export declare function cancelDiarization(requestId: string): Promise<void>;
 +/** Diarize 16 kHz mono float32 samples. */
 +export declare function diarizeSamples(samples: Float32Array, options: DiarizationOptions): Promise<DiarizationResult>;
 +/** Diarize a 16 kHz mono WAV file. */
@@ -1058,15 +1144,15 @@ diff --git a/lib/typescript/src/diarization/index.d.ts.map b/lib/typescript/src/
 deleted file mode 100644
 index b338a7c2b2e462520143ab8191f8aabccfce815c..0000000000000000000000000000000000000000
 diff --git a/src/NativeSherpaOnnx.ts b/src/NativeSherpaOnnx.ts
-index 6b880f27bd05c2420a9aaf172d294962e438aed8..41b2157099c4ae1fe12e04209d928c1ac0f10d17 100644
+index 6b880f27bd05c2420a9aaf172d294962e438aed8..398e0325f010707d25f52bd8f22e784ac28ac695 100644
 --- a/src/NativeSherpaOnnx.ts
 +++ b/src/NativeSherpaOnnx.ts
-@@ -773,6 +773,70 @@ export interface Spec extends TurboModule {
+@@ -773,6 +773,76 @@ export interface Spec extends TurboModule {
    getNnapiSupport(modelBase64?: string): Promise<AccelerationSupport>;
    getXnnpackSupport(modelBase64?: string): Promise<AccelerationSupport>;
    getCoreMlSupport(modelBase64?: string): Promise<AccelerationSupport>;
 +
-+  // ==================== Speaker diarization + embeddings (ScribeWorks patch, SCR-861 spike) ====================
++  // ==================== Speaker diarization + embeddings (ScribeWorks patch) ====================
 +
 +  /**
 +   * Append base64 little-endian float32 samples (16 kHz mono) to a native sample buffer, creating it on first use.
@@ -1102,6 +1188,12 @@ index 6b880f27bd05c2420a9aaf172d294962e438aed8..41b2157099c4ae1fe12e04209d928c1a
 +    sampleRate: number;
 +  }>;
 +
++  /**
++   * Stop a running or queued speakerDiarize call. It rejects with code DIARIZATION_CANCELLED. Call it only while the
++   * request is in flight.
++   */
++  speakerDiarizeCancel(requestId: string): Promise<void>;
++
 +  /** Create a speaker embedding extractor. Resolves { handle, dim }. */
 +  speakerExtractorCreate(
 +    modelPath: string,
@@ -1133,10 +1225,10 @@ index 6b880f27bd05c2420a9aaf172d294962e438aed8..41b2157099c4ae1fe12e04209d928c1a
  
  export default TurboModuleRegistry.getEnforcing<Spec>('SherpaOnnx');
 diff --git a/src/diarization/index.ts b/src/diarization/index.ts
-index da0751a96ca48acf52aae46cb8c8e8fe76fe5b9d..71f7ee03cf121206ee793de70d6ded9fd8bfc312 100644
+index da0751a96ca48acf52aae46cb8c8e8fe76fe5b9d..cefedcc84e6113639d89f65c230b89d331d827cc 100644
 --- a/src/diarization/index.ts
 +++ b/src/diarization/index.ts
-@@ -1,71 +1,289 @@
+@@ -1,71 +1,296 @@
  /**
 - * Speaker Diarization feature module
 + * Speaker diarization and speaker embeddings.
@@ -1144,7 +1236,7 @@ index da0751a96ca48acf52aae46cb8c8e8fe76fe5b9d..71f7ee03cf121206ee793de70d6ded9f
 - * @remarks
 - * This feature is not yet implemented. This module serves as a placeholder
 - * for future speaker diarization functionality.
-+ * ScribeWorks patch (SCR-861 spike) over react-native-sherpa-onnx 0.4.4, whose diarization module was a stub.
++ * ScribeWorks patch over react-native-sherpa-onnx 0.4.4, whose diarization module was a stub.
 + * Android: com.k2fsa.sherpa.onnx.OfflineSpeakerDiarization / SpeakerEmbeddingExtractor (Kotlin, thread "sherpa-speaker").
 + * iOS: the sherpa-onnx C API in sherpa_onnx.xcframework (serial queue "sherpa.speaker", QOS user-initiated).
   *
@@ -1219,6 +1311,8 @@ index da0751a96ca48acf52aae46cb8c8e8fe76fe5b9d..71f7ee03cf121206ee793de70d6ded9f
 +  numThreads?: number;
 +  /** Processed chunks / total chunks, throttled to about 100 calls. */
 +  onProgress?: (processed: number, total: number) => void;
++  /** Names the run, so cancelDiarization(requestId) can stop it. Generated when omitted. */
++  requestId?: string;
 +}
 +
 +export interface SpeakerExtractor {
@@ -1306,7 +1400,7 @@ index da0751a96ca48acf52aae46cb8c8e8fe76fe5b9d..71f7ee03cf121206ee793de70d6ded9f
 +  buffer: SampleBuffer,
 +  options: DiarizationOptions
 +): Promise<DiarizationResult> {
-+  const requestId = newId('diarize');
++  const requestId = options.requestId ?? newId('diarize');
 +  const subscription = options.onProgress
 +    ? DeviceEventEmitter.addListener(
 +        'speakerDiarizationProgress',
@@ -1337,6 +1431,11 @@ index da0751a96ca48acf52aae46cb8c8e8fe76fe5b9d..71f7ee03cf121206ee793de70d6ded9f
 +  } finally {
 +    subscription?.remove();
 +  }
++}
++
++/** Stop the diarizeBuffer run with this requestId; it rejects with code DIARIZATION_CANCELLED. Only while it is running. */
++export function cancelDiarization(requestId: string): Promise<void> {
++  return SherpaOnnx.speakerDiarizeCancel(requestId);
 +}
 +
 +/** Diarize 16 kHz mono float32 samples. */
