@@ -1,7 +1,10 @@
 import { expect, test } from '@playwright/experimental-ct-react';
 import { readFileSync } from 'node:fs';
 import type { SummaryCard } from '../../../api/summaryTypes';
+import type { RecordingPage } from '../../../api/recordingsTypes';
 import { SummaryCardStory } from './SummaryCardStory';
+import { SummaryDetails } from './SummaryDetails';
+import { SummaryOwnersStory } from './SummaryOwnersStory';
 import { summaryTestIds } from './testIds';
 
 const load = (name: string) =>
@@ -148,4 +151,133 @@ test('summary card: tooShort offers Summarise anyway', async ({ mount }) => {
   );
   await expect(component.getByText('38 words. The transcript says it all.')).toBeVisible();
   await expect(component.getByRole('button', { name: 'Summarise anyway' })).toBeVisible();
+});
+
+const loadJson = (name: string) =>
+  JSON.parse(
+    readFileSync(new URL(`../../../../../contracts/${name}.json`, import.meta.url), 'utf8'),
+  );
+const loadRecording = (name: string) =>
+  JSON.parse(
+    readFileSync(new URL(`../../../../../contracts/${name}.json`, import.meta.url), 'utf8'),
+  ) as RecordingPage;
+
+test('owners golden: two columns, right-aligned times, owner chip with initials and tint', async ({
+  mount,
+}) => {
+  const owners = load('summary-card-ready-owners');
+  const component = await mount(
+    <SummaryOwnersStory
+      card={owners}
+      recording={loadRecording('speakers/recording-page-speakers')}
+    />,
+  );
+  const key = component.getByRole('region', { name: 'Key points' });
+  const decisions = component.getByRole('region', { name: 'Decisions' });
+  const keyBox = (await key.boundingBox())!;
+  const decisionsBox = (await decisions.boundingBox())!;
+  expect(decisionsBox.x).toBeGreaterThan(keyBox.x + keyBox.width - 1);
+  expect(Math.abs(decisionsBox.y - keyBox.y)).toBeLessThan(2);
+  const time = key.getByRole('button', { name: '04:12' });
+  const timeBox = (await time.boundingBox())!;
+  expect(timeBox.x + timeBox.width).toBeGreaterThan(keyBox.x + keyBox.width - 2);
+  const chip = component.getByTestId('summary-owner-chip');
+  await expect(chip).toContainText('Joel');
+  const avatar = chip.getByRole('img', { name: 'Joel' });
+  await expect(avatar).toHaveText('J');
+  await expect(avatar).toHaveAttribute('data-tint', '1');
+  await expect(component.getByText('No owner said')).toBeVisible();
+  await expect(component.getByText(/not identified yet/)).toHaveCount(0);
+});
+
+test('an owner with no speaker id shows plain text, and no owner shows nothing', async ({
+  mount,
+}) => {
+  const owners = load('summary-card-ready-owners');
+  const actions = owners.sections[2];
+  const plain: SummaryCard = {
+    ...owners,
+    sections: [
+      owners.sections[0],
+      {
+        ...actions,
+        items: [
+          { ...actions.items[0], ownerSpeakerId: null },
+          { ...actions.items[1], noOwnerSaid: false },
+        ],
+      },
+    ],
+  };
+  const component = await mount(
+    <SummaryOwnersStory
+      card={plain}
+      recording={loadRecording('speakers/recording-page-speakers')}
+    />,
+  );
+  await expect(component.getByText('Joel', { exact: true })).toBeVisible();
+  await expect(component.getByTestId('summary-owner-chip')).toHaveCount(0);
+  await expect(component.getByText('No owner said')).toHaveCount(0);
+});
+
+test('without identified speakers the note says so, and without context the owner is plain text', async ({
+  mount,
+}) => {
+  const owners = load('summary-card-ready-owners');
+  const recording = loadRecording('speakers/recording-page-speakers');
+  const unidentified = await mount(
+    <SummaryOwnersStory
+      card={owners}
+      recording={{ ...recording, speakers: { ...recording.speakers, state: 'none', rows: [] } }}
+    />,
+  );
+  await expect(unidentified.getByText(/Speakers are not identified yet/)).toBeVisible();
+  await expect(unidentified.getByTestId('summary-owner-chip')).toHaveCount(0);
+  await unidentified.unmount();
+  const bare = await mount(
+    <SummaryCardStory initial={owners} recordingId={id} onSeek={() => undefined} />,
+  );
+  await expect(bare.getByText('Joel', { exact: true })).toBeVisible();
+});
+
+test('the History hash opens History mode on a ready card', async ({ mount, page }) => {
+  await page.route(`**/api/recordings/${id}/summary/versions`, (r) =>
+    r.fulfill({ json: loadJson('summaries/summary-versions') }),
+  );
+  const component = await mount(
+    <SummaryCardStory
+      initial={load('summary-card-ready')}
+      recordingId={id}
+      onSeek={() => undefined}
+    />,
+  );
+  await expect(component.getByTestId(summaryTestIds.historyPanel)).toHaveCount(0);
+  await page.evaluate(() => {
+    window.location.hash = '#summary-history';
+  });
+  await expect(component.getByTestId(summaryTestIds.historyPanel)).toBeVisible();
+});
+
+test('the side panel History link opens History mode on the card, twice', async ({
+  mount,
+  page,
+}) => {
+  await page.route(`**/api/recordings/${id}/summary/versions`, (r) =>
+    r.fulfill({ json: loadJson('summaries/summary-versions') }),
+  );
+  const ready = load('summary-card-ready');
+  await mount(
+    <>
+      <SummaryCardStory initial={ready} recordingId={id} onSeek={() => undefined} />
+      <SummaryDetails card={ready} />
+    </>,
+  );
+  for (let round = 0; round < 2; round += 1) {
+    await expect(page.getByTestId(summaryTestIds.historyPanel)).toHaveCount(0);
+    await page.getByRole('link', { name: 'History' }).click();
+    await expect(page.getByTestId(summaryTestIds.historyPanel)).toBeVisible();
+    await page
+      .getByTestId(summaryTestIds.historyPanel)
+      .getByRole('button', { name: /Back|Close/ })
+      .click();
+  }
 });
