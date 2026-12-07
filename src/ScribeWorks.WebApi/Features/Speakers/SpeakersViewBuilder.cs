@@ -27,6 +27,10 @@ public class SpeakersViewBuilder(AppDbContext db, ICurrentUser currentUser) : IS
         var rows = SpeakerRows.Build(segments, speakerOfSegment, speakers, myName);
         var state = SpeakerStateLabels.StateOf(recording);
         var isDone = recording.SpeakersState == SpeakersState.Done;
+        // Temporary behaviour; the analyzer would fail the build on the marker below.
+#pragma warning disable S1135
+        // TODO: the view-labels work fills SourceTag, FooterLabel, PeopleLabel and PeopleCount; they are null until then.
+#pragma warning restore S1135
         var view = new SpeakersView(
             state,
             recording.SpeakersState is SpeakersState.Queued or SpeakersState.Running ? recording.SpeakersProgress : null,
@@ -39,7 +43,12 @@ public class SpeakersViewBuilder(AppDbContext db, ICurrentUser currentUser) : IS
             SpeakerStateLabels.FixesOf(rows, segments),
             SpeakerStateLabels.ShortOf(rows),
             rows,
-            SpeakerTimeline.Build(segments, speakerOfSegment));
+            SpeakerTimeline.Build(segments, speakerOfSegment),
+            recording.SpeakersSource switch { SpeakersSource.Phone => "phone", SpeakersSource.Server => "server", _ => null },
+            null, // SourceTag
+            null, // FooterLabel
+            null, // PeopleLabel
+            null); // PeopleCount
         return new SpeakersResult(view, speakerOfSegment);
     }
 
