@@ -70,4 +70,75 @@ describe('PhoneSpeakersNotice', () => {
     await render(ui(rec.speakers!));
     expect(screen.getByText('No speakers for this recording')).toBeOnTheScreen();
   });
+
+  it('D15 offers Try again next to Upload audio when Upload audio is off', async () => {
+    const onPress = jest.fn();
+    const onUploadOnce = jest.fn();
+    const rec = rowWithSpeakers('failed', { speakers: { tries: 2 } });
+    await render(
+      <PhoneSpeakersNotice
+        speakers={rec.speakers!}
+        hasLocalAudio
+        uploading={false}
+        onUploadOnce={onUploadOnce}
+        tryAgain={{ progress: null, error: null, onPress }}
+      />,
+    );
+    expect(screen.getByText('Upload audio for this one')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByText('Try again'));
+    expect(onPress).toHaveBeenCalledTimes(1);
+    expect(onUploadOnce).not.toHaveBeenCalled();
+  });
+
+  it('D15 with Upload audio on, only Try again shows', async () => {
+    const rec = rowWithSpeakers('failed', { speakers: { tries: 2 } });
+    await render(
+      <PhoneSpeakersNotice
+        speakers={rec.speakers!}
+        hasLocalAudio
+        uploading
+        onUploadOnce={jest.fn()}
+        tryAgain={{ progress: null, error: null, onPress: jest.fn() }}
+      />,
+    );
+    expect(screen.getByText('Try again')).toBeOnTheScreen();
+    expect(screen.queryByText('Upload audio for this one')).toBeNull();
+  });
+
+  it('D15 a running retry shows Finding speakers N% and no buttons', async () => {
+    const rec = rowWithSpeakers('running', { speakers: { tries: 1 } });
+    await render(
+      <NoSpeakersNotice
+        hasLocalAudio
+        uploading={false}
+        onUploadOnce={jest.fn()}
+        speakers={rec.speakers!}
+        tryAgain={{ progress: 0.4, error: null, onPress: jest.fn() }}
+      />,
+    );
+    expect(screen.getByText('Finding speakers 40%')).toBeOnTheScreen();
+    expect(screen.queryByText('Try again')).toBeNull();
+    expect(screen.queryByText('Upload audio for this one')).toBeNull();
+  });
+
+  it('D15 a failed retry shows the error with Try again again', async () => {
+    const rec = rowWithSpeakers('failed', { speakers: { tries: 2 } });
+    await render(
+      <PhoneSpeakersNotice
+        speakers={rec.speakers!}
+        hasLocalAudio
+        uploading={false}
+        onUploadOnce={jest.fn()}
+        tryAgain={{ progress: null, error: 'out of memory', onPress: jest.fn() }}
+      />,
+    );
+    expect(screen.getByText('out of memory')).toBeOnTheScreen();
+    expect(screen.getByText('Try again')).toBeOnTheScreen();
+  });
+
+  it('D15 no tryAgain, no button', async () => {
+    const rec = rowWithSpeakers('failed', { speakers: { tries: 2 } });
+    await render(ui(rec.speakers!));
+    expect(screen.queryByText('Try again')).toBeNull();
+  });
 });

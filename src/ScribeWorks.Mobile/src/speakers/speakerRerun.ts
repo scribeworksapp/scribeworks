@@ -1,12 +1,12 @@
 import type { RecordingsRepo } from '../core/recordings/RecordingsRepo';
-import type { LocalRecording, SpeakerTurn } from '../core/recordings/types';
+import type { LocalRecording, PhoneSpeakers, SpeakerTurn } from '../core/recordings/types';
 import type { SpeakerRerun } from '../core/speakers/SpeakerRerun';
 import type { SpeakersApi } from '../core/speakers/SpeakersApi';
 import type { SpeakerWindowStore } from '../core/speakers/SpeakerWindowStore';
 import { joinWindows } from '../core/speakers/speakerJoin';
 import { FOLD_MIN_SECONDS, FOLD_MIN_SHARE, JOIN_THRESHOLD } from '../core/speakers/speakerTuning';
 import { speakerOf } from '../core/speakers/turnCut';
-import type { RecordingsApi } from '../core/upload/RecordingsApi';
+import type { PhoneSpeakersRequest, RecordingsApi } from '../core/upload/RecordingsApi';
 
 export interface SpeakerRerunDeps {
   repo: RecordingsRepo;
@@ -44,6 +44,28 @@ export function carryNames(
   for (const pick of picks)
     if (carried[pick.next] === undefined) carried[pick.next] = names[pick.old] as string;
   return carried;
+}
+
+// C6's body for what the phone found.
+export function phoneSpeakersRequest(
+  phoneName: string,
+  speakers: PhoneSpeakers,
+  turns: SpeakerTurn[],
+  lines: (number | null)[],
+): PhoneSpeakersRequest {
+  return {
+    phoneName,
+    speakers: {
+      engine: speakers.engine as string,
+      expected: speakers.expected,
+      count: speakers.count,
+      names: Object.entries(speakers.names)
+        .map(([number, name]) => ({ number: Number(number), name }))
+        .sort((a, b) => a.number - b.number),
+      turns: turns.map((t) => ({ startMs: t.startMs, endMs: t.endMs, speaker: t.speaker })),
+    },
+    segments: lines,
+  };
 }
 
 export function createSpeakerRerun(deps: SpeakerRerunDeps): SpeakerRerun {
@@ -87,23 +109,10 @@ export function createSpeakerRerun(deps: SpeakerRerunDeps): SpeakerRerun {
       const next = { ...current, expected, count: joined.count, names };
       await repo.update(recordingId, { speakers: next });
       if (!rec.serverId) return;
-      await api.putPhoneSpeakers(rec.serverId, {
-        phoneName,
-        speakers: {
-          engine: next.engine as string,
-          expected,
-          count: joined.count,
-          names: Object.entries(names)
-            .map(([number, name]) => ({ number: Number(number), name }))
-            .sort((a, b) => a.number - b.number),
-          turns: joined.turns.map((t) => ({
-            startMs: t.startMs,
-            endMs: t.endMs,
-            speaker: t.speaker,
-          })),
-        },
-        segments: lines,
-      });
+      await api.putPhoneSpeakers(
+        rec.serverId,
+        phoneSpeakersRequest(phoneName, next, joined.turns, lines),
+      );
     },
   };
 }

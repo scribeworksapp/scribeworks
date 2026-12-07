@@ -63,3 +63,18 @@ export function onResume(s: PhoneSpeakers): PhoneSpeakers {
     };
   return s;
 }
+
+// A person asked the phone to try again after it gave up: a fresh start, keeping what they chose (people, names).
+export function retry(s: PhoneSpeakers): PhoneSpeakers {
+  const next: PhoneSpeakers = {
+    ...s,
+    state: 'pending',
+    tries: 0,
+    where: null,
+    engine: null,
+    count: 0,
+  };
+  delete next.error;
+  delete next.reason;
+  return next;
+}

@@ -9,6 +9,8 @@ export interface PhoneSpeakersNoticeProps {
   // The audio is on its way to the server.
   uploading: boolean;
   onUploadOnce(): void;
+  // The phone's retry (D15); left out when it can't try again. progress is 0..1 while it runs, error what the last try said.
+  tryAgain?: { progress: number | null; error: string | null; onPress(): void };
 }
 
 // True when the phone gave up or could not start, so the server has to find the speakers.
@@ -34,9 +36,11 @@ export const PhoneSpeakersNotice: FC<PhoneSpeakersNoticeProps> = ({
   hasLocalAudio,
   uploading,
   onUploadOnce,
+  tryAgain,
 }) => {
   const { colors } = useTheme();
-  const offerUpload = hasLocalAudio && !uploading;
+  const retrying = tryAgain?.progress != null;
+  const offerUpload = hasLocalAudio && !uploading && !retrying;
   const next = offerUpload
     ? 'The transcript is done. Upload audio is off, so the audio stays here unless you send it.'
     : 'The transcript is done, and the speakers arrive after the audio uploads.';
@@ -49,8 +53,25 @@ export const PhoneSpeakersNotice: FC<PhoneSpeakersNoticeProps> = ({
         Your server will find the speakers
       </Text>
       <Text style={[styles.body, { color: colors.inkMuted }]}>
-        {reason(speakers)} {next}
+        {retrying ? 'The transcript is done.' : `${reason(speakers)} ${next}`}
       </Text>
+      {tryAgain?.progress != null ? (
+        <Text testID="phone-speakers-retrying" style={[styles.body, { color: colors.inkMuted }]}>
+          {`Finding speakers ${Math.round(tryAgain.progress * 100)}%`}
+        </Text>
+      ) : null}
+      {tryAgain?.error ? (
+        <Text style={[styles.body, { color: colors.danger }]}>{tryAgain.error}</Text>
+      ) : null}
+      {tryAgain && !retrying ? (
+        <Pressable
+          accessibilityRole="button"
+          onPress={tryAgain.onPress}
+          style={[styles.button, { borderColor: colors.edgeStrong }]}
+        >
+          <Text style={[styles.buttonText, { color: colors.inkMuted }]}>Try again</Text>
+        </Pressable>
+      ) : null}
       {offerUpload ? (
         <Pressable
           accessibilityRole="button"

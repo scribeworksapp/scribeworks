@@ -7,6 +7,7 @@ import {
   diarizeAccepts,
   done,
   onResume,
+  retry,
   skip,
   startTry,
   transcriptionMayStart,
@@ -107,5 +108,27 @@ describe('speaker state', () => {
     expect(onResume(one)).toEqual(one);
     const pending = speakersOf('pending');
     expect(onResume(pending)).toEqual(pending);
+  });
+
+  it('retry starts over: pending, no tries, nowhere, error and reason cleared, people kept', () => {
+    const failed = speakersOf('failed', {
+      tries: 2,
+      where: 'server',
+      error: 'out of memory',
+      expected: 3,
+      names: { 1: 'Ann' },
+    });
+    expect(retry(failed)).toEqual({
+      state: 'pending',
+      tries: 0,
+      engine: null,
+      expected: 3,
+      count: 0,
+      names: { 1: 'Ann' },
+      where: null,
+    });
+    const skipped = speakersOf('skipped', { where: 'server', reason: 'no_models' });
+    expect(retry(skipped)).not.toHaveProperty('reason');
+    expect(retry(skipped).state).toBe('pending');
   });
 });

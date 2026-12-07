@@ -22,6 +22,7 @@ import { createSession } from './session';
 import { createSources } from './sources';
 import { createSpeakerEngine } from './speakerEngine';
 import { createSpeakerModels } from './speakerModels';
+import { createSpeakerRetry } from './speakerRetry';
 import { createSpeakerRerun } from './speakerRerun';
 import { createSpeakerSettings } from './speakerSettings';
 import { createSpeakers } from './speakers';
@@ -53,16 +54,18 @@ export function createServices(): Services {
   const speakerModels = createSpeakerModels();
   const speakerSettings = createSpeakerSettings();
   const repo = createRepo();
-  const diarizeStage = createDiarizeStage({
+  const speakerEngine = createSpeakerEngine();
+  const diarizeDeps = {
     repo,
     decoder,
-    engine: createSpeakerEngine(),
+    engine: speakerEngine,
     windows: speakerWindows,
     speakerModels,
     speakerSettings,
     power,
     thermal,
-  });
+  };
+  const diarizeStage = createDiarizeStage(diarizeDeps);
   const uploadStage = createUploadStage(api, uploadSettings, speakerWindows, mobileDataOnce);
   const pipeline = createPipeline({ stages: [diarizeStage, transcribeStage, uploadStage] });
   const cardPermission = createCardPermission();
@@ -95,6 +98,7 @@ export function createServices(): Services {
     speakerSettings,
     speakerWindows,
     speakerRerun: createSpeakerRerun(repo, speakerWindows, api, speakers),
+    speakerRetry: createSpeakerRetry({ ...diarizeDeps, api }),
     vocabularyStore,
     syncVocabulary: createVocabularySync(session, api, vocabularyStore),
     lockedSync: createLockedSync(),
