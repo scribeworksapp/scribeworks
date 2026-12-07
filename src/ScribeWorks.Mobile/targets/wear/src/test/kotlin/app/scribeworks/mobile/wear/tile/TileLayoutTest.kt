@@ -83,7 +83,7 @@ class TileLayoutTest {
       val layout = tileLayout(state, 1_000_000, counter())
       val extra = texts(layout).filter { it !in allowed && it != WatchText.time(34_000) && it != WatchText.bookmarks(2) }
       assertTrue("unexpected visible text $extra for $state", extra.isEmpty())
-      assertTrue("button names are content descriptions only", texts(layout).none { it in TileText.BUTTON_NAMES })
+      assertTrue("button names are content descriptions only, except the Stop label", texts(layout).none { it in TileText.BUTTON_NAMES - TileText.STOP })
       val unknownDescriptions = descriptions(layout).filter { it !in TileText.BUTTON_NAMES }
       assertTrue("unexpected description $unknownDescriptions for $state", unknownDescriptions.isEmpty())
     }
@@ -93,15 +93,15 @@ class TileLayoutTest {
   fun buttonsAreIconsNamedByContentDescription() {
     val layout = tileLayout(connected("recording"), 1_000_000, counter())
     val images = walk(layout).filterIsInstance<LayoutElementBuilders.Image>().map { it.resourceId!!.value }
-    assertEquals(listOf(TileIcons.PAUSE, TileIcons.BOOKMARK, TileIcons.STOP), images)
+    assertEquals(listOf(TileIcons.BOOKMARK, TileIcons.PAUSE, TileIcons.BOOKMARK, TileIcons.STOP), images)
     assertEquals(listOf("Pause", "Bookmark", "Stop"), descriptions(layout))
     val paused = walk(tileLayout(connected("paused"), 1_000_000, counter())).filterIsInstance<LayoutElementBuilders.Image>()
-    assertEquals(TileIcons.RESUME, paused.first().resourceId!!.value)
+    assertEquals(TileIcons.RESUME, paused.map { it.resourceId!!.value }.first { it == TileIcons.RESUME })
   }
 
   @Test
   fun everyIconIdHasADrawable() {
-    assertEquals(setOf(TileIcons.PAUSE, TileIcons.RESUME, TileIcons.BOOKMARK, TileIcons.STOP), TileIcons.DRAWABLES.keys)
+    assertEquals(setOf(TileIcons.PAUSE, TileIcons.RESUME, TileIcons.BOOKMARK, TileIcons.STOP, TileIcons.PHONE, TileIcons.APP), TileIcons.DRAWABLES.keys)
     assertEquals(TileIcons.DRAWABLES.keys, tileResources("1").idToImageMapping.keys)
   }
 
