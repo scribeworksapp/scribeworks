@@ -29,7 +29,7 @@ const BOOKMARKED_MS = 1500;
 export function RecordScreen() {
   const { colors } = useTheme();
   const router = useRouter();
-  const { mic, cardPermission } = useServices();
+  const { mic, cardPermission, lockedSync, lockedSyncSettings } = useServices();
   const [status, setStatus] = useState<RecorderStatus>(() => mic.status());
   const [saving, setSaving] = useState(false);
   const [starting, setStarting] = useState(false);
@@ -46,6 +46,11 @@ export function RecordScreen() {
   const lastElapsed = useRef(-1);
 
   const active = status.phase !== 'idle';
+
+  // D8: the longer note only when locked sync is on and this phone can do it (iPhone needs iOS 26 for it).
+  const lockedSyncOn =
+    lockedSyncSettings.get().transcribeWhileLocked &&
+    (Platform.OS !== 'ios' || lockedSync.continuedSupported());
 
   // The router object is new on every render in some hosts, so only its latest `back` is kept.
   const back = useRef(router.back);
@@ -291,12 +296,20 @@ export function RecordScreen() {
         <Icon name="mic" color={colors.inkMuted} size={20} />
         <Text style={[styles.chipText, { color: colors.inkMuted }]}>Phone microphone</Text>
       </View>
-      <Text style={[styles.note, { color: colors.inkMuted }]}>
-        Lock the phone if you like. Stop works from the lock screen.
-      </Text>
-      <Text style={[styles.note, styles.noteLast, { color: colors.inkMuted }]}>
-        Transcribing starts when you stop.
-      </Text>
+      {lockedSyncOn ? (
+        <Text style={[styles.note, styles.noteLast, { color: colors.inkMuted }]}>
+          Lock the phone if you like. After Stop it transcribes and uploads by itself.
+        </Text>
+      ) : (
+        <>
+          <Text style={[styles.note, { color: colors.inkMuted }]}>
+            Lock the phone if you like. Stop works from the lock screen.
+          </Text>
+          <Text style={[styles.note, styles.noteLast, { color: colors.inkMuted }]}>
+            Transcribing starts when you stop.
+          </Text>
+        </>
+      )}
 
       {titleOpen && active && (
         <TextInput

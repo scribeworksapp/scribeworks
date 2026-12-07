@@ -5,12 +5,15 @@ import WidgetKit
 struct StatusSnapshot: Decodable {
   let toSync: Int
   let lastSyncAt: Date?
+  /// Why the sync waits (wifi, network, charging, signIn, approval, later), or nil. An older file has no key.
+  let waiting: String?
 
-  enum CodingKeys: String, CodingKey { case toSync, lastSyncAt }
+  enum CodingKeys: String, CodingKey { case toSync, lastSyncAt, waiting }
 
   init(from decoder: Decoder) throws {
     let c = try decoder.container(keyedBy: CodingKeys.self)
     toSync = try c.decode(Int.self, forKey: .toSync)
+    waiting = try c.decodeIfPresent(String.self, forKey: .waiting)
     guard let text = try c.decodeIfPresent(String.self, forKey: .lastSyncAt) else {
       lastSyncAt = nil
       return
@@ -19,6 +22,33 @@ struct StatusSnapshot: Decodable {
     let fractional = ISO8601DateFormatter()
     fractional.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
     lastSyncAt = plain.date(from: text) ?? fractional.date(from: text)
+  }
+}
+
+/// The headline for a waiting sync (SCR-560 I4). Symbols are all available before iOS 16.4.
+enum WaitingReason: String {
+  case wifi, network, charging, signIn, approval, later
+
+  var headline: String {
+    switch self {
+    case .wifi: return "Wi-Fi wait"
+    case .network: return "Can't reach server"
+    case .charging: return "Needs charging"
+    case .signIn: return "Sign in to upload"
+    case .approval: return "Waiting for approval"
+    case .later: return "Paused"
+    }
+  }
+
+  var symbol: String {
+    switch self {
+    case .wifi: return "wifi"
+    case .network: return "wifi.exclamationmark"
+    case .charging: return "battery.25"
+    case .signIn: return "person.crop.circle.badge.exclamationmark"
+    case .approval: return "hourglass"
+    case .later: return "pause.circle"
+    }
   }
 }
 
@@ -70,7 +100,11 @@ struct StatusWidgetView: View {
     VStack(alignment: .leading, spacing: 2) {
       if let s = entry.snapshot {
         if s.toSync > 0 {
-          Label("ScribeWorks", systemImage: "arrow.triangle.2.circlepath").font(.headline)
+          if let reason = s.waiting.flatMap(WaitingReason.init(rawValue:)) {
+            Label(reason.headline, systemImage: reason.symbol).font(.headline)
+          } else {
+            Label("ScribeWorks", systemImage: "arrow.triangle.2.circlepath").font(.headline)
+          }
           detail(Text("\(s.toSync) to sync"), s.lastSyncAt)
         } else {
           Label("All synced", systemImage: "checkmark").font(.headline)

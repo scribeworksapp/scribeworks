@@ -20,6 +20,7 @@ export type {
   ScheduleReason,
   ThermalEvent,
   WidgetSnapshot,
+  WidgetWaiting,
   WindowCloseReason,
   WindowEvent,
   WindowKind,

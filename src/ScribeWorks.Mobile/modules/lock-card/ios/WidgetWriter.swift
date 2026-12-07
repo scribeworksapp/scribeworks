@@ -46,6 +46,7 @@ enum WidgetWriter {
   static func encode(_ snapshot: WidgetSnapshot) -> Data? {
     var object: [String: Any] = ["toSync": snapshot.toSync]
     object["lastSyncAt"] = snapshot.lastSyncAt ?? NSNull()
+    object["waiting"] = snapshot.waiting ?? NSNull()
     return try? JSONSerialization.data(withJSONObject: object, options: [.sortedKeys])
   }
 }
