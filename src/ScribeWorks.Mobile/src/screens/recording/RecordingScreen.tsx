@@ -25,6 +25,7 @@ import { LockScreenTag } from '../shared/LockScreenTag';
 import { clockLabel } from '../../core/format/clockLabel';
 import { durationLabel } from '../home/recordingRows';
 import { screenTestIds } from '../screenTestIds';
+import { RecordingDetailsSheet } from './RecordingDetailsSheet';
 import { RecordingMenuSheet } from './RecordingMenuSheet';
 import { RecordingTabs } from './RecordingTabs';
 import { hasSummaryToRead, SummaryTab } from './summary/SummaryTab';
@@ -76,6 +77,7 @@ export function RecordingScreen({ now = () => new Date() }: { now?: () => Date }
   const seekTo = useRef<(fraction: number) => void>(() => undefined);
   const [segments, setSegments] = useState<Segment[]>([]);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [detailsOpen, setDetailsOpen] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [renaming, setRenaming] = useState<string | null>(null);
   const [renameError, setRenameError] = useState<string | null>(null);
@@ -426,9 +428,22 @@ export function RecordingScreen({ now = () => new Date() }: { now?: () => Date }
           setRenaming(rec.title);
         }}
         onTranscribeAgain={() => void transcribeAgain()}
+        onDetails={() => setDetailsOpen(true)}
         onSendToWebhooksChange={(send) => void changeSendToWebhooks(send)}
         onDelete={confirmDelete}
       />
+
+      {detailsOpen && (
+        <RecordingDetailsSheet
+          serverId={rec.serverId}
+          transcribed={{
+            deviceLabel: 'This phone',
+            modelLabel: rec.engine ?? '',
+            whenLabel: whenLabel(rec.uploadedAt ?? rec.createdAt, now()),
+          }}
+          onClose={() => setDetailsOpen(false)}
+        />
+      )}
 
       {rec.stage === 'failed' && (
         <View style={styles.stateRow}>
