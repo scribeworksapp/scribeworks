@@ -13,6 +13,8 @@ declare global {
     saved?: string[];
     // The suggestedTitle of each card handed back to the page, in order.
     cards?: (string | null)[];
+    // The overview of each card handed back to the page, in order.
+    overviews?: (string | null)[];
   }
 }
 
@@ -23,17 +25,22 @@ export function RecordingTitleStory({
   viewer = false,
   rename = true,
   dismiss = 'summaries/summary-card-ready.json',
+  freshenOnRename,
 }: {
   card: SummaryCard;
   viewer?: boolean;
   rename?: boolean;
   dismiss?: StubRoute;
+  // A fresher card the page reads while the rename is in flight.
+  freshenOnRename?: SummaryCard;
 }) {
   const [title, setTitle] = useState('Plaud NOTE · 3 Dec 10:00');
   const [summary, setSummary] = useState(card);
+  const [slot, setSlot] = useState<HTMLElement | null>(null);
   useState(() => {
     window.saved = [];
     window.cards = [];
+    window.overviews = [];
     return stubContract({
       [`POST /api/recordings/${RECORDING}/summary/title-suggestion/dismiss`]: dismiss,
     });
@@ -52,15 +59,19 @@ export function RecordingTitleStory({
                 window.saved?.push(next);
                 if (!rename) throw new Error('Could not rename');
                 setTitle(next);
+                if (freshenOnRename) setSummary(freshenOnRename);
               }}
+              stripSlot={slot}
               onCard={(c) => {
                 window.cards?.push(c.suggestedTitle);
+                window.overviews?.push(c.overview);
                 setSummary(c);
               }}
             />
           }
         />
       </Routes>
+      <div ref={setSlot} />
     </ToastProvider>
   );
 }

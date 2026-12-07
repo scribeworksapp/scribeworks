@@ -110,3 +110,45 @@ test('the pencil still renames', async ({ mount, page }) => {
   await expect(c.getByRole('heading', { name: 'Mine' })).toBeVisible();
   expect(await page.evaluate(() => window.saved)).toEqual(['Mine']);
 });
+
+test('the pencil editor hides the strip until it closes', async ({ mount }) => {
+  const c = await mount(<RecordingTitleStory card={suggested} />, { hooksConfig: HOOKS });
+  await c.getByRole('button', { name: 'Rename' }).click();
+  await expect(c.getByText('Suggested title from the summary')).toHaveCount(0);
+  await c.getByRole('button', { name: 'Cancel' }).click();
+  await expect(c.getByText('Suggested title from the summary')).toBeVisible();
+});
+
+test('the strip renders in the page slot, outside the title column', async ({ mount }) => {
+  const c = await mount(<RecordingTitleStory card={suggested} />, { hooksConfig: HOOKS });
+  await expect(c.getByLabel('Suggested title')).toBeVisible();
+  // Not inside the title column (the grid RecordingTitle renders), but in the slot beside it.
+  await expect(c.locator('div.grid.min-w-0').getByLabel('Suggested title')).toHaveCount(0);
+});
+
+test('a rename that finishes after a fresher card keeps the fresher card', async ({
+  mount,
+  page,
+}) => {
+  const fresher = { ...suggested, overview: 'A fresher overview from the server.' };
+  const c = await mount(<RecordingTitleStory card={suggested} freshenOnRename={fresher} />, {
+    hooksConfig: HOOKS,
+  });
+  await c.getByRole('button', { name: 'Use this title' }).click();
+  await expect(c.getByRole('heading', { name: SUGGESTION })).toBeVisible();
+  await expect.poll(() => page.evaluate(() => window.overviews)).toEqual([fresher.overview]);
+  expect(await page.evaluate(() => window.cards)).toEqual([null]);
+});
+
+test('a rename when the page already cleared the suggestion hands back no card', async ({
+  mount,
+  page,
+}) => {
+  const cleared = { ...suggested, suggestedTitle: null };
+  const c = await mount(<RecordingTitleStory card={suggested} freshenOnRename={cleared} />, {
+    hooksConfig: HOOKS,
+  });
+  await c.getByRole('button', { name: 'Use this title' }).click();
+  await expect(c.getByRole('heading', { name: SUGGESTION })).toBeVisible();
+  expect(await page.evaluate(() => window.cards)).toEqual([]);
+});

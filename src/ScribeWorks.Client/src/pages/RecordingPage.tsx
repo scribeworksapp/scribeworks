@@ -179,6 +179,8 @@ function RecordingBody({
   // A viewer sees the summary read-only (only once it is ready or running) and never polls the owner-only summary API,
   // so a running summary shows its progress as of the page load.
   const [summary, setSummary] = useState<SummaryCardView>(recording.summary);
+  // Where the suggested-title strip renders: under the meta line, the full width of the page.
+  const [stripSlot, setStripSlot] = useState<HTMLElement | null>(null);
   useSummaryPoll(
     recording.id,
     recording.access === 'viewer' ? { ...summary, pollAfterMs: null } : summary,
@@ -301,6 +303,7 @@ function RecordingBody({
             viewer={viewer}
             onSave={async (title) => onChanged(await recordingApi.rename(recording.id, title))}
             onCard={setSummary}
+            stripSlot={stripSlot}
           />
           <div className="flex items-center gap-2">
             {!viewer && <ShareButton recordingId={recording.id} title={recording.title} />}
@@ -336,6 +339,7 @@ function RecordingBody({
           <CleanupPill cleanup={recording.cleanup} />
           {!viewer && recording.sharingLabel && <span>{recording.sharingLabel}</span>}
         </p>
+        <div ref={setStripSlot} />
         {confirmingDelete && (
           <DeleteDialog
             title={recording.title}
