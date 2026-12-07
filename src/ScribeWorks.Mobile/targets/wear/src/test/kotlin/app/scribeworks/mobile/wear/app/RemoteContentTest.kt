@@ -2,7 +2,6 @@ package app.scribeworks.mobile.wear.app
 
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.ui.test.assertContentDescriptionEquals
-import androidx.compose.ui.test.assertDoesNotExist
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
