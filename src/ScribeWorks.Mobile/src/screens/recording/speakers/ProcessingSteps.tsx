@@ -42,15 +42,15 @@ function speakersStep(rec: LocalRecording): Step | null {
     case 'skipped':
       return {
         key: 'speakers',
-        title: 'No speakers on this phone',
-        detail: 'Your server finds them from the audio.',
+        title: 'Not finding speakers on this phone',
+        detail: 'Your server can find them if it gets the audio.',
         state: 'problem',
       };
     case 'failed':
       return {
         key: 'speakers',
-        title: "Speakers couldn't be found on this phone",
-        detail: 'Your server finds them from the audio.',
+        title: "This phone couldn't find the speakers",
+        detail: 'Your server can find them if it gets the audio.',
         state: 'problem',
       };
     default: {
@@ -113,25 +113,37 @@ export const ProcessingSteps: FC<ProcessingStepsProps> = ({ rec, waitingForModel
   return (
     <View testID="processing-steps" style={styles.root}>
       {steps.map((step, i) => (
-        <View key={step.key} testID={`step-${step.key}`} style={styles.step}>
-          <View
-            style={[
-              styles.dot,
-              {
-                borderColor: tone(step.state),
-                backgroundColor: step.state === 'done' ? colors.ok : 'transparent',
-                borderStyle: step.state === 'waiting' ? 'dashed' : 'solid',
-              },
-            ]}
-          >
-            <Text
-              style={{
-                color: step.state === 'done' ? colors.panel : tone(step.state),
-                fontFamily: fonts.bold,
-              }}
+        <View
+          key={step.key}
+          testID={`step-${step.key}`}
+          style={[styles.step, i < steps.length - 1 && styles.stepGap]}
+        >
+          <View style={styles.rail}>
+            <View
+              style={[
+                styles.dot,
+                {
+                  borderColor: tone(step.state),
+                  backgroundColor: step.state === 'done' ? colors.ok : 'transparent',
+                  borderStyle: step.state === 'waiting' ? 'dashed' : 'solid',
+                },
+              ]}
             >
-              {step.state === 'done' ? '✓' : step.state === 'problem' ? '!' : i + 1}
-            </Text>
+              <Text
+                style={{
+                  color: step.state === 'done' ? colors.panel : tone(step.state),
+                  fontFamily: fonts.bold,
+                }}
+              >
+                {step.state === 'done' ? '✓' : step.state === 'problem' ? '!' : i + 1}
+              </Text>
+            </View>
+            {i < steps.length - 1 ? (
+              <View
+                testID={`rail-${step.key}`}
+                style={[styles.line, { backgroundColor: colors.edge }]}
+              />
+            ) : null}
           </View>
           <View style={styles.body}>
             <Text
@@ -166,6 +178,9 @@ export const ProcessingSteps: FC<ProcessingStepsProps> = ({ rec, waitingForModel
 const styles = StyleSheet.create({
   root: { gap: 16, paddingVertical: 8 },
   step: { flexDirection: 'row', gap: 16 },
+  stepGap: { paddingBottom: 8 },
+  rail: { alignItems: 'center', width: 36 },
+  line: { flex: 1, width: 2, marginTop: 4 },
   dot: {
     width: 36,
     height: 36,
