@@ -89,8 +89,8 @@ class SendFeedbackTest {
   }
 
   @Test
-  fun confirming_stop_stops_the_recording_the_dialog_was_opened_for() {
-    val opened = run(started(), FeedbackEvent.StopConfirmOpened("r1"), FeedbackEvent.PhoneState(watch(id = "r2"), nowMs = 1_001_000L))
+  fun confirming_stop_stops_the_recording_the_dialog_was_opened_for_while_it_is_still_current() {
+    val opened = run(started(), FeedbackEvent.StopConfirmOpened("r1"), FeedbackEvent.PhoneState(watch(bookmarks = 3), nowMs = 1_001_000L))
     val (next, effect) = SendFeedback.reduce(opened, FeedbackEvent.StopConfirmed)
     assertEquals(FeedbackEffect.SendStop("r1"), effect)
     assertNull(next.stopRecordingId)
