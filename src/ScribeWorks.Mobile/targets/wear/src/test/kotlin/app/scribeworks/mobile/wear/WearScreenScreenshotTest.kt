@@ -23,10 +23,17 @@ class WearScreenScreenshotTest {
   private fun state(phase: String, bookmarks: Int = 2) =
     LinkState.Connected(WatchState(phase, "r1", 2_052_000L, now, bookmarks))
 
+  /** With the clock paused a frame is needed to recompose; 100 ms is short of every timer on the screen (1 s tick, 2 s notice). */
+  private fun settle() {
+    composeRule.waitForIdle()
+    composeRule.mainClock.advanceTimeBy(100)
+    composeRule.waitForIdle()
+  }
+
   private fun show(link: FakePhoneLink) {
     composeRule.mainClock.autoAdvance = false
     composeRule.setContent { WearTheme { WearScreen(link, now = { now }) } }
-    composeRule.waitForIdle()
+    settle()
   }
 
   private fun shoot(name: String) {
@@ -49,7 +56,7 @@ class WearScreenScreenshotTest {
   fun w3_stop_confirm() {
     show(FakePhoneLink(state("recording")))
     composeRule.onNodeWithContentDescription("Stop").performClick()
-    composeRule.waitForIdle()
+    settle()
     shoot("w3-stop-confirm")
   }
 
@@ -58,9 +65,9 @@ class WearScreenScreenshotTest {
     val link = FakePhoneLink(state("recording"))
     show(link)
     composeRule.onNodeWithContentDescription("Bookmark").performClick()
-    composeRule.waitForIdle()
+    settle()
     link.emit(state("recording", bookmarks = 3))
-    composeRule.waitForIdle()
+    settle()
     shoot("w4-bookmark-added")
   }
 
@@ -81,7 +88,7 @@ class WearScreenScreenshotTest {
     val link = FakePhoneLink(state("recording")).apply { nextResult = SendResult.FAILED }
     show(link)
     composeRule.onNodeWithContentDescription("Pause").performClick()
-    composeRule.waitForIdle()
+    settle()
     shoot("w6-couldnt-reach-b")
   }
 }

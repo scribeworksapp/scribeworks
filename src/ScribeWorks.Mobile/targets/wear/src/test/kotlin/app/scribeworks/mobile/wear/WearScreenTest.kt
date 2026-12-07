@@ -23,10 +23,17 @@ class WearScreenTest {
   private fun recording(phase: String = "recording", bookmarks: Int = 2) =
     LinkState.Connected(WatchState(phase, "r1", 2_052_000L, now, bookmarks))
 
+  /** With the clock paused a frame is needed to recompose; 100 ms is short of every timer on the screen (1 s tick, 2 s notice). */
+  private fun settle() {
+    composeRule.waitForIdle()
+    composeRule.mainClock.advanceTimeBy(100)
+    composeRule.waitForIdle()
+  }
+
   private fun show(link: FakePhoneLink) {
     composeRule.mainClock.autoAdvance = false
     composeRule.setContent { WearTheme { WearScreen(link, now = { now }) } }
-    composeRule.waitForIdle()
+    settle()
   }
 
   @Test
@@ -34,7 +41,7 @@ class WearScreenTest {
     val link = FakePhoneLink(recording())
     show(link)
     composeRule.onNodeWithContentDescription("Pause").performClick()
-    composeRule.waitForIdle()
+    settle()
     assertEquals(listOf("pause" to "r1"), link.sent)
   }
 
@@ -44,7 +51,7 @@ class WearScreenTest {
     show(link)
     composeRule.onNodeWithText("Paused", substring = true).assertExists()
     composeRule.onNodeWithContentDescription("Resume").performClick()
-    composeRule.waitForIdle()
+    settle()
     assertEquals(listOf("resume" to "r1"), link.sent)
   }
 
@@ -53,11 +60,11 @@ class WearScreenTest {
     val link = FakePhoneLink(recording())
     show(link)
     composeRule.onNodeWithContentDescription("Stop").performClick()
-    composeRule.waitForIdle()
+    settle()
     composeRule.onNodeWithText("Stop and save?").assertExists()
     assertEquals(emptyList<Pair<String, String>>(), link.sent)
     composeRule.onNodeWithContentDescription("Cancel").performClick()
-    composeRule.waitForIdle()
+    settle()
     assertEquals(emptyList<Pair<String, String>>(), link.sent)
   }
 
@@ -66,9 +73,9 @@ class WearScreenTest {
     val link = FakePhoneLink(recording())
     show(link)
     composeRule.onNodeWithContentDescription("Stop").performClick()
-    composeRule.waitForIdle()
+    settle()
     composeRule.onNodeWithContentDescription("Stop and save").performClick()
-    composeRule.waitForIdle()
+    settle()
     assertEquals(listOf("stop" to "r1"), link.sent)
   }
 
@@ -88,7 +95,7 @@ class WearScreenTest {
     val link = FakePhoneLink(recording()).apply { nextResult = SendResult.FAILED }
     show(link)
     composeRule.onNodeWithContentDescription("Bookmark").performClick()
-    composeRule.waitForIdle()
+    settle()
     composeRule.onNodeWithText("Couldn't reach your phone", substring = true).assertExists()
   }
 
