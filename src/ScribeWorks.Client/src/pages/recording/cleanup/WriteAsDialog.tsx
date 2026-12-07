@@ -90,13 +90,20 @@ export function WriteAsDialog({
   // Where there is no room under the selection the popover moves up until it fits in the viewport.
   const [top, setTop] = useState(anchor.top + 8);
   useLayoutEffect(() => {
-    const height = panel.current?.offsetHeight ?? 0;
-    const fits = anchor.top + 8 + height <= window.innerHeight - 8;
-    const next = fits ? anchor.top + 8 : Math.max(8, window.innerHeight - height - 8);
-    if (next !== top) setTop(next);
-    // The height changes when the affected-recordings tick appears.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [anchor.top, affected]);
+    const el = panel.current;
+    if (!el) return;
+    // Re-measured whenever the content changes (the affected tick, a field or save error appearing).
+    const place = () => {
+      const height = el.offsetHeight;
+      const fits = anchor.top + 8 + height <= window.innerHeight - 8;
+      setTop(fits ? anchor.top + 8 : Math.max(8, window.innerHeight - height - 8));
+    };
+    place();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(place);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [anchor.top]);
 
   const form = heard.trim();
   // The count follows the heard-as field once it stops changing.

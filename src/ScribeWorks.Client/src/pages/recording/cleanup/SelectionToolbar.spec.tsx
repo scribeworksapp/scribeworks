@@ -172,6 +172,7 @@ test.describe('Raw transcript', () => {
     page,
   }) => {
     await serve(page);
+    await page.setViewportSize({ width: 1280, height: 1200 });
     await mount(<SpeakersStory />, route);
     await expect(page.getByText(line.text)).toBeVisible();
 
@@ -185,7 +186,8 @@ test.describe('Raw transcript', () => {
     const box = (await popover.boundingBox())!;
     expect(box.y + box.height).toBeLessThanOrEqual(page.viewportSize()!.height);
     expect(box.y).toBeGreaterThanOrEqual(0);
-    expect(toolbar.y).toBeGreaterThan(0);
+    // The toolbar sits 8px under the selection, and so does the popover: its top is at or below that.
+    expect(box.y).toBeGreaterThanOrEqual(toolbar.y - 1);
 
     await page.keyboard.press('Escape');
     await expect(popover).toHaveCount(0);
