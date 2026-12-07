@@ -111,6 +111,8 @@ public sealed class CleanupQueue(IServiceScopeFactory scopes, CleanupWork work, 
         transcript.QueuedAt = clock.GetUtcNow();
         transcript.StartedAt = null;
         transcript.FailureKind = null;
+        transcript.WaitingForProviderId = null;
+        transcript.RetryAt = null;
         transcript.RerunRequested = false;
         if (job.PartIndex == null)
         {
