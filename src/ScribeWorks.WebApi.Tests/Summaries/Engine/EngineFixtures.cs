@@ -1,7 +1,7 @@
 using ScribeWorks.WebApi.Features.Ai.Routing;
-using ScribeWorks.WebApi.Tests.Ai.Kit;
 using ScribeWorks.WebApi.Features.Summaries.Engine;
 using ScribeWorks.WebApi.Features.Summaries.Llm;
+using ScribeWorks.WebApi.Tests.Ai.Kit;
 
 namespace ScribeWorks.WebApi.Tests.Summaries.Engine;
 
