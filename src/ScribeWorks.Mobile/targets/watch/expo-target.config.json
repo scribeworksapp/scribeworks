@@ -1,0 +1,6 @@
+{
+  "type": "watch",
+  "bundleIdentifier": ".watchkitapp",
+  "deploymentTarget": "10.0",
+  "icon": "../../assets/app-icon-1024.png"
+}

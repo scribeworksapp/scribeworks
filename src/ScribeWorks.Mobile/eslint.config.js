@@ -12,7 +12,7 @@ module.exports = tseslint.config(
   tseslint.configs.recommended,
   {
     // The CommonJS config files Metro, Babel, Jest and ESLint load.
-    files: ['*.js'],
+    files: ['*.js', 'plugins/*.js'],
     languageOptions: {
       sourceType: 'commonjs',
       globals: { module: 'writable', require: 'readonly', __dirname: 'readonly' },
