@@ -112,6 +112,25 @@ public class SummarySettingsTests : SummarySettingsFixture
     }
 
     [Test]
+    public async Task PutSettings_WhenClearApiKey_ShouldRemoveStoredKey()
+    {
+        await Client.PutAsJsonAsync(SETTINGS, AdminRequest(SECRET));
+        var body = System.Text.Json.JsonSerializer.SerializeToNode(AdminRequest(null))!.AsObject();
+        body["clearApiKey"] = true;
+
+        var response = await Client.PutAsJsonAsync(SETTINGS, body);
+        var endpoint = (await response.Content.ReadFromJsonAsync<JsonNode>())!["admin"]!["endpoint"]!;
+        Llm.ClearRequests();
+        await Client.PostAsJsonAsync($"{SETTINGS}/test", TestRequest(null, baseUrl: "https://openrouter.ai/api/v1"));
+
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        endpoint["hasKey"]!.GetValue<bool>().ShouldBeFalse();
+        endpoint["keyHint"].ShouldBeNull();
+        Llm.Requests.ShouldNotBeEmpty();
+        Llm.Requests.ShouldAllBe(r => !r.Contains(SECRET));
+    }
+
+    [Test]
     public async Task PutSettings_WhenKeySaved_ShouldNotStoreItAsPlainText()
     {
         await Client.PutAsJsonAsync(SETTINGS, AdminRequest(SECRET));

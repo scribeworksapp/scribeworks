@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { ApiError } from '../../../api/client';
+import { CheckIcon, LockIcon } from '../../../components/icons';
 import { summarySettingsApi } from '../../../api/summarySettings';
 import type { SummaryEndpoint, TestConnectionResult } from '../../../api/summarySettingsTypes';
 import type { SummaryDraft } from './summaryDraft';
@@ -13,8 +14,11 @@ const presets: { name: string; baseUrl: string; keyHidden: boolean }[] = [
 
 function Locked({ name }: { name: string }) {
   return (
-    <p className="text-meta text-ink-muted">
-      Set by <span className="font-mono">{name}</span>. Change it there and restart.
+    <p className="flex items-center gap-1.5 text-meta text-ink-muted">
+      <LockIcon size={14} />
+      <span>
+        Set by <span className="font-mono">{name}</span>. Change it there and restart.
+      </span>
     </p>
   );
 }
@@ -25,15 +29,18 @@ export function EndpointForm({
   draft,
   errors,
   onDraft,
+  onRemoveKey,
 }: {
   endpoint: SummaryEndpoint;
   draft: SummaryDraft;
   errors: Record<string, string>;
   onDraft: (patch: Partial<SummaryDraft>) => void;
+  onRemoveKey: () => Promise<void>;
 }) {
   const [result, setResult] = useState<TestConnectionResult | null>(null);
   const [testError, setTestError] = useState<string | null>(null);
   const [testing, setTesting] = useState(false);
+  const [confirmingRemove, setConfirmingRemove] = useState(false);
   const locked = endpoint.lockedBy;
 
   async function test() {
@@ -74,7 +81,17 @@ export function EndpointForm({
         <h2 id="llm-title" className="text-lg font-bold text-ink">
           Language model
         </h2>
-        <span className="rounded-full bg-info-soft px-2 text-xs font-bold text-info">
+        {result?.ok && (
+          <span
+            data-testid="connected-pill"
+            className="inline-flex items-center gap-1 rounded-full bg-ok-soft px-2 text-xs font-bold text-ok"
+          >
+            <CheckIcon size={12} />
+            Connected
+          </span>
+        )}
+        <span className="ml-auto inline-flex items-center gap-1 rounded-full bg-info-soft px-2 text-xs font-bold text-info">
+          <LockIcon size={12} />
           Admins only
         </span>
       </div>
@@ -152,17 +169,49 @@ export function EndpointForm({
             <div className="flex items-center gap-2">
               <input
                 id="llm-api-key"
-                className="field"
+                className="field min-w-0 flex-1"
                 readOnly
                 value={`••••••••••••${endpoint.keyHint ?? ''}`}
               />
-              <button
-                type="button"
-                className="btn-ghost"
-                onClick={() => onDraft({ replacingKey: true })}
-              >
-                Replace
-              </button>
+              {confirmingRemove ? (
+                <span className="inline-flex items-center gap-2 text-meta">
+                  <span>Remove the saved key?</span>
+                  <button
+                    type="button"
+                    className="font-bold text-danger"
+                    onClick={() => {
+                      setConfirmingRemove(false);
+                      void onRemoveKey();
+                    }}
+                  >
+                    Yes, remove
+                  </button>
+                  <button
+                    type="button"
+                    className="btn-ghost"
+                    onClick={() => setConfirmingRemove(false)}
+                  >
+                    Cancel
+                  </button>
+                </span>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    className="btn-ghost"
+                    onClick={() => onDraft({ replacingKey: true })}
+                  >
+                    Replace
+                  </button>
+                  <button
+                    type="button"
+                    className="btn-ghost text-danger"
+                    onClick={() => setConfirmingRemove(true)}
+                  >
+                    Remove key
+                  </button>
+                </>
+              )}
             </div>
           )}
           {fieldError('apiKey')}
@@ -261,7 +310,10 @@ export function EndpointForm({
             data-testid="test-result"
             className={`rounded-panel p-3 text-meta ${result.ok ? 'bg-ok-soft text-ok' : 'bg-danger-soft text-danger'}`}
           >
-            <p className="font-bold">{result.message}</p>
+            <p className="flex items-center gap-1.5 font-bold">
+              {result.ok && <CheckIcon size={14} />}
+              {result.message}
+            </p>
             <p>{result.detail}</p>
           </div>
         )}
