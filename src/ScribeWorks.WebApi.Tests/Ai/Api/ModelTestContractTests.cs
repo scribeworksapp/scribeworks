@@ -13,6 +13,8 @@ public class ModelTestContractTests : AiApiFixture
     [Test]
     public async Task Samples_ShouldReturnTheGoldenShape()
     {
+        await AiApiTestData.CreateRecordingAsync(Client, "model-test-samples");
+
         var response = await Client.GetAsync("/api/settings/ai/samples");
 
         response.StatusCode.ShouldBe(HttpStatusCode.OK);

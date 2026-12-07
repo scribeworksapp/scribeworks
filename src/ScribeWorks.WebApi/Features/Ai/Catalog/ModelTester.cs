@@ -31,6 +31,7 @@ public sealed class ModelTester(
 {
     private const int SAMPLE_CHARACTERS = 8_000;
     private const string CLEANUP = "cleanup";
+    private const string NO_PRICE = "No price";
 
     public Task<IReadOnlyList<SampleRecordingView>> SamplesAsync() => SampleRecordings.ListAsync(db, UserId);
 
@@ -100,7 +101,7 @@ public sealed class ModelTester(
         {
             result = await engine.SummariseAsync(template, input, route, run, [], new Progress<PartProgress>(), CancellationToken.None);
         }
-        catch (LlmFailureException failure) when (failure.Failure.Kind is LlmFailureKind.TimedOut or LlmFailureKind.BadResponse)
+        catch (LlmFailureException)
         {
             throw new BadRequestException("no_answer", "model");
         }
@@ -122,12 +123,8 @@ public sealed class ModelTester(
     {
         var raw = segments.Select(s => new RawSegment(s.Index, s.StartMs, s.EndMs, s.Text)).ToList();
         ICleanupEngine engine = new CleanupEngine(capture);
-        CleanupOutput output;
-        try
-        {
-            output = await engine.CleanAsync(new CleanupInput(raw, CleanupMode.Light, await vocabulary.ForUserAsync(ownerId, CancellationToken.None), route, run), new Progress<CleanupProgress>(), CancellationToken.None);
-        }
-        catch (LlmFailureException failure) when (failure.Failure.Kind is LlmFailureKind.TimedOut or LlmFailureKind.BadResponse)
+        var output = await engine.CleanAsync(new CleanupInput(raw, CleanupMode.Light, await vocabulary.ForUserAsync(ownerId, CancellationToken.None), route, run), new Progress<CleanupProgress>(), CancellationToken.None);
+        if (output.FailedParts.Count > 0)
         {
             throw new BadRequestException("no_answer", "model");
         }
@@ -157,6 +154,7 @@ public sealed class ModelTester(
         var (input, output) = PerHourEstimate.Tokens(task);
         var name = task == CLEANUP ? "clean-up" : "a summary";
         var label = PerHourEstimate.Label(task, model.Prices?.InputPerMillion, model.Prices?.OutputPerMillion, model.Where == ModelWhere.Local);
-        return string.Create(CultureInfo.InvariantCulture, $"≈ per hour: one recorded hour is about {input:N0} tokens in and {output:N0} out for {name}. At this model's price that is {label}.");
+        var estimate = string.Create(CultureInfo.InvariantCulture, $"≈ per hour: one recorded hour is about {input:N0} tokens in and {output:N0} out for {name}.");
+        return label == NO_PRICE ? estimate : $"{estimate} At this model's price that is {label}.";
     }
 }

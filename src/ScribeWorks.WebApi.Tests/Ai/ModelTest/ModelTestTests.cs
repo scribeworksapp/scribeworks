@@ -73,6 +73,50 @@ public class ModelTestTests : AiApiFixture
     }
 
     [Test]
+    public async Task Test_WhenProviderUnreachable_Should400NoAnswer()
+    {
+        Llm.Respond = _ => throw new HttpRequestException("refused");
+        var provider = await Ai.ProviderAsync();
+        var model = await Ai.ModelAsync(provider.Id);
+        var recordingId = await AiApiTestData.CreateRecordingAsync(Client, "model-test-unreachable");
+
+        var response = await Client.PostAsJsonAsync(TEST_URL, Body(provider.Id, model.ModelId, "summary", recordingId));
+
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        AiApiTestData.ErrorOf(await AiApiTestData.JsonOf(response)).ShouldBe("no_answer");
+    }
+
+    [Test]
+    public async Task Test_WhenCleanupPartFails_Should400NoAnswer()
+    {
+        Llm.Respond = _ => throw new HttpRequestException("refused");
+        var provider = await Ai.ProviderAsync();
+        var model = await Ai.ModelAsync(provider.Id);
+        var recordingId = await AiApiTestData.CreateRecordingAsync(Client, "model-test-clean-fails");
+
+        var response = await Client.PostAsJsonAsync(TEST_URL, Body(provider.Id, model.ModelId, "cleanup", recordingId));
+
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        AiApiTestData.ErrorOf(await AiApiTestData.JsonOf(response)).ShouldBe("no_answer");
+    }
+
+    [Test]
+    public async Task Test_WhenModelHasNoPrice_ShouldLeaveThePriceSentenceOut()
+    {
+        Llm.Respond = _ => FakeLlmHandler.Json(HttpStatusCode.OK, SUMMARY_REPLY);
+        var provider = await Ai.ProviderAsync(p => p.Where = ModelWhere.Cloud);
+        var model = await Ai.ModelAsync(provider.Id);
+        var recordingId = await AiApiTestData.CreateRecordingAsync(Client, "model-test-no-price");
+
+        var response = await Client.PostAsJsonAsync(TEST_URL, Body(provider.Id, model.ModelId, "summary", recordingId));
+
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        var note = (await AiApiTestData.JsonOf(response))!["note"]!.GetValue<string>();
+        note.ShouldNotContain("No price");
+        note.ShouldEndWith("out for a summary.");
+    }
+
+    [Test]
     public async Task Test_WhenUnknownModel_Should400()
     {
         var recordingId = await AiApiTestData.CreateRecordingAsync(Client, "model-test-unknown-model");
