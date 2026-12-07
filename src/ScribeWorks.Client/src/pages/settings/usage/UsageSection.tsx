@@ -9,6 +9,7 @@ export function UsageSection(props: SectionProps) {
   const [month, setMonth] = useState<string | undefined>(undefined);
   const [view, setView] = useState<UsageView | null>(null);
   const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
   // Latest wins: the cleanup marks an older request stale, so its late answer never overwrites a newer one.
   useEffect(() => {
@@ -26,14 +27,22 @@ export function UsageSection(props: SectionProps) {
     return () => {
       live = false;
     };
-  }, [month]);
+  }, [month, attempt]);
 
   return (
     <section data-testid="usage-page" aria-label="Usage" className="grid gap-4">
       <h2 className="text-lg font-bold text-ink">Usage</h2>
       {failed && (
         <p role="alert" data-testid="usage-error" className="text-meta text-danger">
-          Couldn't load usage. Try again in a moment.
+          Couldn't load usage. Try again in a moment.{' '}
+          <button
+            type="button"
+            data-testid="usage-retry"
+            className="font-semibold underline"
+            onClick={() => setAttempt((n) => n + 1)}
+          >
+            Try again
+          </button>
         </p>
       )}
       {!failed && view === null && <p className="text-meta text-ink-muted">Loading usage…</p>}
@@ -97,6 +106,28 @@ function UsageBody({ view, onMonth }: { view: UsageView; onMonth: (month: string
       <div className="panel overflow-hidden" data-testid="usage-by-task">
         <h3 className="px-4 pt-3 font-bold text-ink">By task</h3>
         <table className="w-full border-collapse text-meta">
+          <thead>
+            <tr>
+              <th
+                scope="col"
+                className="px-4 py-2 text-left text-xs font-bold uppercase text-ink-muted"
+              >
+                Task
+              </th>
+              <th
+                scope="col"
+                className="px-4 py-2 text-right text-xs font-bold uppercase text-ink-muted"
+              >
+                Tokens
+              </th>
+              <th
+                scope="col"
+                className="px-4 py-2 text-right text-xs font-bold uppercase text-ink-muted"
+              >
+                Cost
+              </th>
+            </tr>
+          </thead>
           <tbody>
             {view.byTask.map((row) => (
               <tr key={row.label} className="border-t border-edge">
@@ -120,6 +151,34 @@ function UsageBody({ view, onMonth }: { view: UsageView; onMonth: (month: string
         <div className="panel overflow-hidden" data-testid="usage-by-person">
           <h3 className="px-4 pt-3 font-bold text-ink">By person</h3>
           <table className="w-full border-collapse text-meta">
+            <thead>
+              <tr>
+                <th
+                  scope="col"
+                  className="px-4 py-2 text-left text-xs font-bold uppercase text-ink-muted"
+                >
+                  Person
+                </th>
+                <th
+                  scope="col"
+                  className="px-4 py-2 text-right text-xs font-bold uppercase text-ink-muted"
+                >
+                  Recordings
+                </th>
+                <th
+                  scope="col"
+                  className="px-4 py-2 text-right text-xs font-bold uppercase text-ink-muted"
+                >
+                  Tokens
+                </th>
+                <th
+                  scope="col"
+                  className="px-4 py-2 text-right text-xs font-bold uppercase text-ink-muted"
+                >
+                  Cost
+                </th>
+              </tr>
+            </thead>
             <tbody>
               {view.byPerson.map((row) => (
                 <tr key={row.name} className="border-t border-edge">
