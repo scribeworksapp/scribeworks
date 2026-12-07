@@ -1,6 +1,6 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { PhoneVocabularyRow } from '../../core/vocabulary/types';
-import { fonts, useTheme } from '../../theme';
+import { fonts, Icon, useTheme } from '../../theme';
 
 function detailOf(row: PhoneVocabularyRow): string {
   const parts = [row.heardAs.length > 0 ? `heard as ${row.heardAs.join(', ')}` : 'spelling only'];
@@ -30,9 +30,11 @@ export function VocabularyRow({
       {row.locked ? (
         <View
           testID="vocabulary-lock"
+          accessible
           accessibilityLabel="Locked, set by an admin"
           style={[styles.pill, { borderColor: colors.edgeStrong }]}
         >
+          <Icon name="lock" color={colors.inkMuted} size={16} />
           <Text style={[styles.pillText, { color: colors.inkMuted }]}>Server</Text>
         </View>
       ) : row.isNew ? (
@@ -70,7 +72,15 @@ const styles = StyleSheet.create({
   grow: { flex: 1 },
   word: { fontFamily: fonts.bold, fontSize: 18 },
   detail: { fontFamily: fonts.regular, fontSize: 15 },
-  pill: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 4 },
+  pill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    borderWidth: 1,
+    borderRadius: 999,
+    paddingHorizontal: 12,
+    paddingVertical: 4,
+  },
   pillText: { fontFamily: fonts.semibold, fontSize: 14 },
   count: { fontFamily: fonts.regular, fontSize: 15 },
 });

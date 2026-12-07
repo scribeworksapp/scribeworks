@@ -185,6 +185,11 @@ function Sheet({ line, serverId, onClose }: WriteAsSheetProps & { line: Transcri
                 onPress={() => setList('server')}
                 style={[styles.segment, list === 'server' && { backgroundColor: colors.ink }]}
               >
+                {!isAdmin ? (
+                  <View testID="write-as-server-lock">
+                    <Icon name="lock" color={colors.inkMuted} size={18} />
+                  </View>
+                ) : null}
                 <Text
                   style={[
                     styles.segmentText,
@@ -297,7 +302,14 @@ const styles = StyleSheet.create({
     fontFamily: fonts.regular,
   },
   segmented: { flexDirection: 'row', borderWidth: 1, borderRadius: 12, overflow: 'hidden' },
-  segment: { flex: 1, minHeight: 52, alignItems: 'center', justifyContent: 'center' },
+  segment: {
+    flex: 1,
+    minHeight: 52,
+    flexDirection: 'row',
+    gap: 6,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   segmentText: { fontFamily: fonts.semibold, fontSize: 17 },
   check: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 44 },
   box: {

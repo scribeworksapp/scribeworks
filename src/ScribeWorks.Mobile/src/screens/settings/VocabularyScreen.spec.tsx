@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { createFakeRecordingsApi } from '../../core/upload/fakeUpload';
 import { createFakeVocabularyStore } from '../../core/vocabulary/fakeVocabularyStore';
 import type { StoredVocabulary } from '../../core/vocabulary/types';
@@ -60,6 +60,14 @@ async function setup(sync: () => Promise<void> = async () => undefined) {
 }
 
 describe('vocabulary screen', () => {
+  it('A locked row renders the lock icon with its label', async () => {
+    await setup();
+    expect(await screen.findByText('Halyard')).toBeOnTheScreen();
+    const lock = screen.getByLabelText('Locked, set by an admin');
+    expect(lock).toBe(screen.getByTestId('vocabulary-lock'));
+    expect(within(lock).getByText('Server')).toBeOnTheScreen();
+  });
+
   it("Server words show a lock and can't be edited", async () => {
     await setup();
     expect(await screen.findByText('Halyard')).toBeOnTheScreen();
