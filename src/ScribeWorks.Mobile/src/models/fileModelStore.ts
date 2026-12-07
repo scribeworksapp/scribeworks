@@ -20,7 +20,7 @@ const abortError = () => {
 
 const resumeFile = (dest: string) => new File(`${dest}.resume`);
 
-const files: ModelFilesPort = {
+export const files: ModelFilesPort = {
   exists: async (path) => new File(path).exists,
   remove: async (path) => {
     const file = new File(path);
@@ -51,7 +51,7 @@ const files: ModelFilesPort = {
   },
 };
 
-const downloads: DownloadPort = {
+export const downloads: DownloadPort = {
   async download(url, dest, { resume, onProgress, signal }) {
     if (signal.aborted) throw abortError();
     const saved = resume && resumeFile(dest).exists ? await resumeFile(dest).text() : null;
@@ -88,7 +88,7 @@ const downloads: DownloadPort = {
   },
 };
 
-function fileSettings(path: string): SettingsPort {
+export function fileSettings(path: string): SettingsPort {
   return {
     async load() {
       const file = new File(path);

@@ -1,5 +1,5 @@
 import type { SourceKind } from '../sources/types';
-import type { LocalRecording, PipelineStage, Segment } from './types';
+import type { LocalRecording, PipelineStage, Segment, SpeakerTurn } from './types';
 
 export interface NewRecording {
   sourceKind: SourceKind;
@@ -35,6 +35,12 @@ export interface RecordingsRepo {
   segments(id: string): Promise<Segment[]>;
   appendSegments(id: string, segments: Segment[]): Promise<void>;
   clearSegments(id: string): Promise<void>;
+  // The speaker turns of the recording, in order; empty when none were saved.
+  turns(id: string): Promise<SpeakerTurn[]>;
+  // Replaces every saved turn.
+  saveTurns(id: string, turns: SpeakerTurn[]): Promise<void>;
+  // Sets the speaker of each line by its position; the length must equal the line count.
+  updateSegmentSpeakers(id: string, speakers: (number | null)[]): Promise<void>;
   update(id: string, patch: RecordingPatch): Promise<LocalRecording>;
   // Title of 1-200 characters after trimming; otherwise throws.
   rename(id: string, title: string): Promise<LocalRecording>;

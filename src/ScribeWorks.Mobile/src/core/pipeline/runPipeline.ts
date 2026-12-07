@@ -1,5 +1,6 @@
 import type { RecordingsRepo } from '../recordings/RecordingsRepo';
 import type { LocalRecording } from '../recordings/types';
+import { onResume } from '../speakers/speakerState';
 import type { Pipeline, Stage } from './Pipeline';
 
 export interface PipelineDeps {
@@ -94,6 +95,12 @@ export function runPipeline(stages: Stage[], deps: PipelineDeps): RunningPipelin
       for (const rec of await repo.list()) {
         if (rec.stage === 'transcribing')
           await repo.update(rec.id, { stage: 'queued', progress: 0 });
+        else if (rec.stage === 'diarizing')
+          await repo.update(rec.id, {
+            stage: 'queued',
+            progress: 0,
+            ...(rec.speakers && { speakers: onResume(rec.speakers) }),
+          });
         else if (rec.stage === 'uploading')
           await repo.update(rec.id, { stage: 'transcribed', progress: 0 });
       }

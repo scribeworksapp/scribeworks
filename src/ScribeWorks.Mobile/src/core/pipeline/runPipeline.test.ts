@@ -92,6 +92,28 @@ describe('pipeline', () => {
     expect((await repo.get(q.recording.id))?.stage).toBe('queued');
   });
 
+  it('resume returns a diarizing row to queued and applies onResume to its speakers', async () => {
+    const { repo, pipeline } = setup([]);
+    const first = await repo.add(row('d1', 'diarizing'));
+    const second = await repo.add(row('d2', 'diarizing'));
+    await repo.update(first.recording.id, {
+      speakers: { ...first.recording.speakers!, state: 'running', tries: 1 },
+    });
+    await repo.update(second.recording.id, {
+      speakers: { ...second.recording.speakers!, state: 'running', tries: 2 },
+    });
+
+    await pipeline.resume();
+    await pipeline.idle();
+
+    const one = await repo.get(first.recording.id);
+    const two = await repo.get(second.recording.id);
+    expect(one?.stage).toBe('queued');
+    expect(one?.speakers).toMatchObject({ state: 'running', tries: 1 });
+    expect(two?.stage).toBe('queued');
+    expect(two?.speakers).toMatchObject({ state: 'failed', where: 'server' });
+  });
+
   it('transcribe stage picks up paused_battery', async () => {
     const { repo, pipeline } = setup([createFakeTranscribeStage()]);
     const { recording } = await repo.add(row('p', 'paused_battery'));

@@ -48,6 +48,18 @@ export const migrations: readonly string[] = [
   'ALTER TABLE recordings ADD COLUMN bookmarks_ms TEXT',
   // How the recording began: 'lockScreen' from the tile, control or Siri; null = in the app (SCR-558 C4).
   'ALTER TABLE recordings ADD COLUMN started_from TEXT',
+  // The joined speaker number of each line; null = none found or not run (SCR-861 C4).
+  'ALTER TABLE segments ADD COLUMN speaker INTEGER',
+  // PhoneSpeakers as JSON; null = a row from before on-phone speakers.
+  'ALTER TABLE recordings ADD COLUMN speakers TEXT',
+  `CREATE TABLE speaker_turns (
+     recording_id TEXT NOT NULL REFERENCES recordings (id),
+     seq INTEGER NOT NULL,
+     start_ms INTEGER NOT NULL,
+     end_ms INTEGER NOT NULL,
+     speaker INTEGER NOT NULL,
+     PRIMARY KEY (recording_id, seq)
+   )`,
 ];
 
 // One run per database object, so the repo and the vocabulary store can share a database without racing each other.
