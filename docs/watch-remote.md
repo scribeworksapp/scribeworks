@@ -70,20 +70,20 @@ Each step says what you should see. Write down any step that differs, with the p
 
 Run the whole table once per watch: a Galaxy Watch on Wear OS 7, an older Galaxy or Wear OS watch, and a Pixel Watch, each paired to the S25 Ultra. Note the watch and Wear OS version in each Result.
 
-The Wear app screen (SCR-717) was held back from the first merge. Rows W1 to W8 can be run only after it lands. Rows for the Tile, the ongoing activity and the phone side don't wait for it.
+The app screen has Pause (Resume while paused) and Bookmark side by side, with a wide Stop button under them. Pause, Resume, Bookmark and Stop and save buzz the watch. The first Stop tap and Cancel don't. The clock at the top of the screen is the watch's own.
 
 | # | Step | Expected | Result |
 |---|---|---|---|
-| W1 | Install the phone build and the Wear build. Open ScribeWorks on the watch with nothing recording. | "Not recording" and "Start on your phone". No buttons that start a recording. | |
-| W2 | Start a recording on the phone. Look at the watch app. | "Recording", a ticking time, the bookmark count, and Pause, Bookmark and Stop. No title or name. | |
-| W3 | Tap Pause on the watch. | The watch shows "Paused" with the time frozen. The phone's card shows "Paused". Wait 10 seconds and check it stayed put. | |
-| W4 | Tap Resume. | The time ticks on from the frozen value with no jump. | |
-| W5 | Tap Bookmark twice. | The line under the time reads "Bookmark 1 added", then "Bookmark 2 added", each for about 2 seconds, and the count goes up. A short haptic on each tap. | |
-| W6 | Tap Stop on the watch. | A "Stop and save?" prompt. Confirm. The watch shows "Saved" for 2 seconds, then "Not recording". On the phone the recording is in the list once with its real length. | |
-| W7 | Start another recording on the phone. Tap Stop on the watch, then cancel the prompt. | The recording carries on. | |
-| W8 | Lock the phone, then repeat W3 to W6 from the watch. | Every command works with the phone locked. The phone stays locked. | |
-| W9 | Add the ScribeWorks Tile on the watch. With nothing recording, look at it. | "Not recording" and "Start on your phone", no buttons. | |
-| W10 | Start a recording. Look at the Tile. | "Recording", a ticking time, and three icon buttons with no text on them (Pause, Bookmark and Stop). No title. The icons are legible and match Pause, Bookmark and Stop. | |
+| W1 | Install the phone build and the Wear build. Open ScribeWorks on the watch with nothing recording. On a watch with Wear OS 4 or later (Android 13+), the first open also asks to allow notifications: allow it. | "Not recording" and "Start on your phone", with no buttons. The permission prompt appears once, on the first open only. A refusal changes nothing on the screen (it only stops the ongoing activity, see W18). | |
+| W2 | Start a recording on the phone. Look at the watch app. | A coral dot and "Recording" in coral, a ticking time, and under the time "1 bookmark" or "N bookmarks" (nothing at all while the count is 0). Pause, Bookmark and a wide Stop button. No title or name. | |
+| W3 | Tap Pause on the watch. | A short haptic. The title turns amber and reads "Paused" and the time freezes, once the phone confirms. The Pause button becomes Resume. The phone's card shows "Paused". Wait 10 seconds and check it stayed put. There is no "Paused" notice line: the bookmark count stays under the time. | |
+| W4 | Tap Resume. | A short haptic. The title returns to "Recording" and the time ticks on from the frozen value with no jump. | |
+| W5 | Tap Bookmark twice, a few seconds apart. | A short haptic on each tap. The line under the time reads "Bookmark 1 added", then "Bookmark 2 added", each for 2 seconds with a green check and a green outline on the Bookmark button, then goes back to the bookmark count (now "2 bookmarks"). If you tap again before the count updates, the same number can show twice; say if it does. | |
+| W6 | Tap Stop on the watch. | No haptic yet. A "Stop and save?" prompt with the time and bookmark count (for example "0:42 · 2 bookmarks") and two round buttons, Cancel (a cross) and Stop and save (a check). Tap the check: a short haptic, and the watch shows "Not recording" with a green "Saved" for 2 seconds, then "Start on your phone". On the phone the recording is in the list once with its real length. | |
+| W7 | Start another recording on the phone. Tap Stop on the watch, then tap Cancel on the prompt. | No haptic. The screen goes back to the controls and the recording carries on. | |
+| W8 | Lock the phone, then repeat W3 to W6 from the watch. | Every command works with the phone locked, with the same haptics and notices. The phone stays locked. | |
+| W9 | Add the ScribeWorks Tile on the watch. With nothing recording, look at it. | "ScribeWorks" at the top, the app icon, "Not recording" and a phone icon with "Start on your phone". No buttons. | |
+| W10 | Start a recording. Look at the Tile. | "ScribeWorks" at the top, a dot and "Recording", a ticking time and the bookmark count. Two round icon buttons, Pause and Bookmark, and a wide Stop button labelled "Stop" below them. No recording title. The icons are legible, and the Stop button is fully visible and tappable on a round screen. | |
 | W11 | Let a recording run past one hour, then look at the Tile and the app. | The time reads `h:mm:ss` (for example `1:02:03`), not total minutes such as `62:03`, and doesn't wrap to 0 at 24 hours. | |
 | W12 | On the Tile, tap Pause, then Resume, then Bookmark. | Each acts once and the Tile redraws. The paused time is frozen. Two deliberate taps on Bookmark send two bookmarks. | |
 | W13 | On the Tile, tap Stop. | The recording stops and saves at once, with no prompt (D13). | |
@@ -94,8 +94,8 @@ The Wear app screen (SCR-717) was held back from the first merge. Rows W1 to W8 
 | W18 | Turn off notification permission for ScribeWorks on the watch (Settings, Apps, ScribeWorks, Notifications), then start a recording. | No ongoing activity appears and nothing crashes. The Tile and the app screen still update. Turn the permission back on afterwards. | |
 | W19 | D7: with the Wear app installed, start a recording and look at the watch's notifications and Recents. | The phone's own recording card is not shown on the watch as a second entry or as a Live Update. Only our ongoing activity shows. On the Wear OS 7 watch, look for a second entry especially. | |
 | W20 | D7 control: uninstall the Wear app from the watch and start a recording. | Nothing changes for the phone. The watch may now show the phone's own card. This confirms the bridging switch belongs to our Wear app. Reinstall it afterwards. | |
-| W21 | Out of range: start a recording, take the phone out of Bluetooth range, then look at the watch. | "Phone not connected", the time as dashes, and the buttons off. Bring the phone back. The time and buttons return. | |
-| W22 | Out of range, then tap a button the instant the link drops (turn off the phone's Bluetooth, tap Pause within a second). | "Couldn't reach your phone" for about 3 seconds. The phone is not paused later when the link returns. | |
+| W21 | Out of range: start a recording, take the phone out of Bluetooth range, then look at the watch. | "Phone not connected" with a crossed-out phone icon, the time as "--:--", "Controls are off" under it, and the three buttons dimmed and not tappable. Bring the phone back. The time and buttons return. | |
+| W22 | Out of range, then tap a button the instant the link drops (turn off the phone's Bluetooth, tap Pause within a second). | A haptic on the tap, then "Couldn't reach your phone" in red with a warning icon for 3 seconds, in place of the bookmark count. The phone is not paused later when the link returns. | |
 | W23 | No retry (staleness itself is covered by unit tests). Start a recording, turn on airplane mode on the watch, tap Pause, wait 6 seconds, then turn airplane mode off. | The watch showed an error for the tap. When the link returns the phone is not paused: the failed command is not sent again. Say what happens. | |
 | W24 | Watch clock: on a watch that took its time from the phone, check the time on the watch against the phone. | They agree within a few seconds. If the watch is far ahead or behind, say by how much and what the time shows. | |
 
@@ -132,6 +132,4 @@ Send the step number, the platform, the phone and watch models, their OS version
 
 ## Not built or not checked yet
 
-- The Wear app screen (SCR-717) was held back from the first merge. Until it lands, the Wear app has no screen to check in W1 to W8.
-- No Tile images exist (SCR-796): the Tiles library has no JVM renderer here, so the layout is checked by walking its element tree, not by a picture. The only Wear screenshots are for the app screen, from `wear-screenshots`.
-- CI results for the Wear and watch code were still pending when these pages were written (SCR-789 for the Wear link, SCR-793 for the iPhone bridge). Check the newest run on the Feature's pull request before you trust a row above.
+- The `wear-screenshots` CI artifact has the app screen (W1 to W6) and the Tile (W7, W8) as Robolectric renders. The Tile renders are cropped, so the Stop button is cut off, and they draw rounded shapes with square corners (SCR-875). Check the Tile on a watch with W10.
