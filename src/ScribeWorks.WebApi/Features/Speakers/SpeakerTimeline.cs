@@ -1,3 +1,4 @@
+using ScribeWorks.WebApi.Features.Recordings;
 using ScribeWorks.WebApi.Features.Recordings.Data;
 using ScribeWorks.WebApi.Features.Speakers.Contracts;
 
@@ -25,7 +26,7 @@ public static class SpeakerTimeline
             }
             else
             {
-                blocks.Add(new TimelineBlock(speakerId, (int)segment.StartMs, end));
+                blocks.Add(new TimelineBlock(speakerId, (int)segment.StartMs, end, RecordingLabels.Clock(segment.StartMs)));
                 open = true;
             }
         }
