@@ -1,0 +1,672 @@
+<!doctype html>
+<html lang="en" data-lavish-annotate="on">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ScribeWorks · SCR-562 watch remote for a running recording mockups</title>
+<style>
+*, *::before, *::after { box-sizing: border-box; }
+:where(.grid, .row, .phones, .watches, .qs, .flex) > * { min-width: 0; }
+:where(p, h1, h2, h3, li, td, th, label) { overflow-wrap: anywhere; }
+
+/* ---------- review chrome (neutral, not the product) ---------- */
+html { background: #f3f3f1; }
+body { margin: 0; font: 14px/1.5 Inter, system-ui, sans-serif; color: #1c1c1a; }
+main { max-width: 1440px; margin: 0 auto; padding: 28px 24px 120px; display: grid; gap: 44px; }
+h1 { margin: 0; font-size: 26px; font-weight: 700; letter-spacing: -0.01em; }
+h2 { margin: 0 0 4px; font-size: 19px; font-weight: 650; }
+h3 { margin: 0; font-size: 15px; font-weight: 650; }
+p { margin: 0; }
+.muted { color: #5f5f5a; } .sm { font-size: 12.5px; }
+code { font: 12px ui-monospace, SFMono-Regular, monospace; background: #e7e7e3; padding: 1px 5px; border-radius: 4px; }
+.card { background: #fff; border: 1px solid #e0e0db; border-radius: 12px; padding: 18px; }
+.lead { display: grid; gap: 10px; max-width: 900px; }
+.lead ul { margin: 0; padding-left: 18px; display: grid; gap: 3px; }
+.controls { position: sticky; top: 0; z-index: 20; background: rgba(243,243,241,.94); backdrop-filter: blur(6px); border-bottom: 1px solid #e0e0db; margin: 0 -24px; padding: 10px 24px; display: flex; gap: 18px; flex-wrap: wrap; align-items: center; }
+.seg { display: inline-flex; border: 1px solid #d4d4ce; border-radius: 9px; overflow: hidden; background: #fff; }
+.seg label { display: inline-flex; align-items: center; gap: 6px; padding: 6px 11px; font-size: 13px; cursor: pointer; border-right: 1px solid #e6e6e1; }
+.seg label:last-child { border-right: 0; }
+.seg input { position: absolute; opacity: 0; pointer-events: none; }
+.seg label:has(input:checked) { background: #1c1c1a; color: #fff; }
+.ctl { display: flex; gap: 8px; align-items: center; }
+.ctl > span { font-size: 12px; color: #5f5f5a; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
+.jump { display: flex; gap: 12px; font-size: 13px; flex-wrap: wrap; }
+.jump a { color: #3a3a36; text-decoration: none; border-bottom: 1px dotted #9a9a94; }
+.sec-hd { display: grid; gap: 4px; margin-bottom: 16px; max-width: 900px; }
+.qref { display: inline-block; font: 600 11px Inter, sans-serif; background: #1c1c1a; color: #fff; border-radius: 999px; padding: 1px 7px; margin-left: 4px; vertical-align: 1px; text-decoration: none; }
+.cap { display: grid; gap: 3px; max-width: 360px; }
+.cap h3 { font-size: 14px; }
+.cap p { font-size: 12.5px; color: #5f5f5a; }
+.platform { display: inline-flex; align-items: center; gap: 6px; font: 600 11px/1 Inter, sans-serif; text-transform: uppercase; letter-spacing: .05em; color: #5f5f5a; border: 1px solid #d4d4ce; background: #fff; border-radius: 999px; padding: 4px 9px; }
+.subhd { display: flex; gap: 10px; align-items: baseline; margin: 6px 0 14px; flex-wrap: wrap; }
+.subhd h3 { font-size: 16px; }
+.subhd + .watches { margin-bottom: 28px; }
+
+/* ---------- product tokens (design/brand/tokens.css, SCR-13) ---------- */
+.app {
+  --ground: #faf7f2; --panel: #ffffff; --edge: #e8e1d6; --edge-strong: #d6ccbe;
+  --ink: #1d1a17; --ink-dim: #2f2a26; --ink-muted: #6b635a; --ink-faint: #756d64;
+  --signal: #c8401e; --signal-ink: #ffffff; --signal-text: #b23517; --signal-soft: #fbe7df;
+  --danger: #a3123a; --danger-soft: #fbe4ea; --ok: #18794e; --ok-soft: #e3f4ea;
+  --info: #2f5d8a; --info-soft: #e4edf6; --wait: #8a6100; --wait-soft: #f8efd6;
+  font: 14px/1.45 ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  background: var(--ground); color: var(--ink-dim);
+}
+body.dark .app {
+  --ground: #151210; --panel: #1e1a17; --edge: #2f2925; --edge-strong: #3d3530;
+  --ink: #f3eee7; --ink-dim: #e2dbd2; --ink-muted: #a89f95; --ink-faint: #968d83;
+  --signal: #f0643f; --signal-ink: #1a0d08; --signal-text: #f47a58; --signal-soft: #3a211a;
+  --danger: #ff7a98; --danger-soft: #3d1a24; --ok: #4cc38a; --ok-soft: #15302a;
+  --info: #8bb8e8; --info-soft: #1b2733; --wait: #e0b24f; --wait-soft: #2f2715;
+  color-scheme: dark;
+}
+svg.i { width: 18px; height: 18px; flex: none; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+svg.i.s { width: 14px; height: 14px; }
+svg.i.l { width: 22px; height: 22px; }
+body.dark .app .qref { background: #f3eee7; color: #151210; }
+
+/* ---------- frames ---------- */
+.watches { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 30px 22px; }
+.ph-wrap { display: grid; gap: 10px; justify-items: center; align-content: start; }
+.ph-wrap .cap { justify-self: stretch; }
+.ph-wrap .pair { display: flex; gap: 14px; flex-wrap: wrap; justify-content: center; }
+/* .phone is what shoot-mockups.mjs shoots. Here it is the patch of page around the watch:
+   it follows the light/dark toggle, the watch screen inside never does. */
+.phone.wf { width: 318px; height: 318px; border-radius: 18px; border: 1px solid var(--edge); display: grid; place-items: center; position: relative; overflow: hidden; box-shadow: none; }
+.phone.wf.tall { height: 336px; }
+
+/* watch screens are dark on both platforms, in both page themes */
+.wui {
+  --w-bg: #000; --w-ink: #f3eee7; --w-mut: #a89f95; --w-btn: #2b2623; --w-btn-ink: #f3eee7; --w-panel: #1e1a17;
+  --w-sig: #f0643f; --w-sig-ink: #1a0d08; --w-sig-text: #f47a58; --w-sig-soft: #3a211a;
+  --w-wait: #e0b24f; --w-wait-soft: #2f2715; --w-ok: #4cc38a; --w-bad: #ff7a98; --w-bad-soft: #3d1a24;
+  background: var(--w-bg); color: var(--w-ink); font: 13px/1.25 system-ui, sans-serif; font-variant-numeric: tabular-nums;
+}
+.wui svg.i { width: 20px; height: 20px; stroke-width: 2.2; }
+.wui svg.i.s { width: 13px; height: 13px; }
+.wui .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--w-sig); display: inline-block; flex: none; }
+.wui .ab { position: absolute; left: 0; right: 0; text-align: center; display: flex; justify-content: center; align-items: center; gap: 5px; white-space: nowrap; }
+.wui .clk { font-size: 12px; font-weight: 600; color: var(--w-ink); }
+.wui .stt { font-size: 12.5px; font-weight: 700; color: var(--w-sig-text); }
+.wui .stt.wait { color: var(--w-wait); }
+.wui .stt.mut { color: var(--w-mut); }
+.wui .tm { font-size: 46px; font-weight: 500; line-height: 1; letter-spacing: -0.02em; }
+.wui .tm.off { color: #5a524c; }
+.wui .fb { font-size: 12px; color: var(--w-mut); }
+.wui .fb.ok { color: var(--w-ok); font-weight: 600; }
+.wui .fb.bad { color: var(--w-bad); font-weight: 600; }
+.wui .btn { display: grid; place-items: center; background: var(--w-btn); color: var(--w-btn-ink); position: relative; }
+.wui .btn.sig { background: var(--w-sig); color: var(--w-sig-ink); }
+.wui .btn.flash { background: #4a3f39; box-shadow: 0 0 0 2px var(--w-ok) inset; color: var(--w-ok); }
+.wui .off { opacity: .38; }
+.wui .mk { width: 34px; height: 34px; border-radius: 9px; display: block; }
+
+/* Wear OS: round 225 dp display (450 px at 2×), M3 Expressive-ish */
+.wear { position: relative; width: 253px; height: 253px; border-radius: 50%; background: #1b1b1d; box-shadow: 0 0 0 3px #3a3a3c, 0 10px 24px rgba(0,0,0,.22); display: grid; place-items: center; }
+.wear::after { content: ""; position: absolute; right: -10px; top: 50%; width: 10px; height: 30px; margin-top: -15px; background: #3a3a3c; border-radius: 0 5px 5px 0; }
+.wd { width: 225px; height: 225px; border-radius: 50%; overflow: hidden; position: relative; }
+.wd .row2 { position: absolute; top: 118px; left: 0; right: 0; display: flex; justify-content: center; gap: 8px; }
+.wd .row2 .btn { width: 62px; height: 48px; border-radius: 24px; }
+.wd .edge { position: absolute; left: 37.5px; width: 150px; top: 172px; height: 53px; border-radius: 26px 26px 0 0; clip-path: circle(108.5px at 75px -59.5px); background: var(--w-sig); color: var(--w-sig-ink); display: flex; justify-content: center; align-items: flex-start; padding-top: 10px; gap: 5px; font-weight: 700; font-size: 14px; }
+.wd .edge svg.i { width: 18px; height: 18px; }
+.wd .edge.na { background: var(--w-btn); color: var(--w-mut); }
+.wd .scrim { position: absolute; inset: 0; background: #000; }
+.wd .ttl { font-size: 16px; font-weight: 650; line-height: 1.2; white-space: normal; padding: 0 30px; }
+.wd .sub { font-size: 12px; color: var(--w-mut); white-space: normal; padding: 0 34px; line-height: 1.3; }
+.wd .dlg2 { position: absolute; left: 0; right: 0; bottom: 22px; display: flex; justify-content: center; gap: 12px; }
+.wd .dlg2 .btn { width: 64px; height: 52px; border-radius: 26px; }
+/* watch face + recents (system UI, approximate) */
+.wf-face .big { font-size: 58px; font-weight: 300; letter-spacing: -0.03em; line-height: 1; }
+.wf-face .date { font-size: 12.5px; font-weight: 600; color: #c9c3bc; }
+.wf-face .cpl { position: absolute; top: 132px; width: 44px; height: 44px; border-radius: 50%; border: 3px solid #3a3a3c; display: grid; place-items: center; font-size: 11px; font-weight: 700; color: #ddd; }
+.wf-face .cpl.l { left: 50px; border-color: #3d6f52 #3d6f52 #3a3a3c #3a3a3c; } .wf-face .cpl.r { right: 50px; border-color: #7a3a4a #3a3a3c #3a3a3c #7a3a4a; }
+.ongo { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); width: 32px; height: 32px; border-radius: 50%; background: var(--w-sig-soft); color: var(--w-sig); display: grid; place-items: center; box-shadow: 0 0 0 2px var(--w-sig) inset; }
+.ongo svg.i { width: 17px; height: 17px; }
+.tap { position: absolute; width: 44px; height: 44px; border-radius: 50%; border: 3px solid #ffd44d; box-shadow: 0 0 0 6px rgba(255,212,77,.28); z-index: 6; pointer-events: none; }
+.rch { position: absolute; left: 22px; right: 22px; height: 52px; border-radius: 26px; background: #232020; display: grid; grid-template-columns: auto minmax(0,1fr); gap: 0 9px; align-items: center; padding: 0 14px; }
+.rch .ic { grid-row: span 2; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: #3a3a3c; color: #ddd; }
+.rch .ic img { width: 26px; height: 26px; border-radius: 50%; }
+.rch b { font-size: 13px; line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rch small { font-size: 11.5px; color: var(--w-mut); line-height: 1.2; white-space: nowrap; display: flex; align-items: center; gap: 4px; }
+.rch small.rec { color: var(--w-sig-text); font-weight: 600; }
+
+/* Apple Watch: 208×248 pt display (416×496 px at 2×, 45/46 mm), watchOS 11+ look */
+.aw { position: relative; width: 232px; height: 272px; border-radius: 56px; background: #1b1b1d; box-shadow: 0 0 0 3px #3a3a3c, 0 10px 24px rgba(0,0,0,.22); display: grid; place-items: center; }
+.aw::before { content: ""; position: absolute; right: -11px; top: 66px; width: 11px; height: 34px; background: #4a4a4c; border-radius: 0 5px 5px 0; }
+.aw::after { content: ""; position: absolute; right: -6px; top: 122px; width: 6px; height: 44px; background: #3a3a3c; border-radius: 0 3px 3px 0; }
+.ad { width: 208px; height: 248px; border-radius: 44px; overflow: hidden; position: relative; }
+.ad .nav { position: absolute; top: 10px; left: 24px; right: 22px; display: flex; justify-content: space-between; align-items: center; font-size: 14px; font-weight: 600; }
+.ad .nav .t { color: var(--w-sig-text); }
+.ad .tm { font-size: 50px; font-weight: 600; }
+.ad .tbar { position: absolute; bottom: 12px; left: 12px; right: 12px; display: flex; justify-content: space-between; align-items: flex-end; }
+.ad .tbar .btn { width: 50px; height: 50px; border-radius: 50%; }
+.ad .tbar .btn.mid { margin-bottom: 0; }
+.ad .ttl { font-size: 17px; font-weight: 650; line-height: 1.2; white-space: normal; padding: 0 22px; }
+.ad .sub { font-size: 13px; color: var(--w-mut); white-space: normal; padding: 0 24px; line-height: 1.3; }
+.ad .cap2 { position: absolute; left: 10px; right: 10px; height: 44px; border-radius: 22px; display: grid; place-items: center; font-size: 15px; font-weight: 600; background: var(--w-btn); }
+.ad .cap2.sig { background: var(--w-sig); color: var(--w-sig-ink); }
+/* Smart Stack */
+.ss-time { position: absolute; top: 8px; right: 22px; font-size: 24px; font-weight: 600; }
+.ss-date { position: absolute; top: 15px; left: 24px; font-size: 12px; font-weight: 600; color: #c9c3bc; }
+.ss { position: absolute; left: 8px; right: 8px; top: 44px; border-radius: 22px; background: var(--w-panel); padding: 9px 10px 10px; display: grid; gap: 4px; box-shadow: 0 0 0 1px #2f2925 inset; }
+.ss .r1 { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; }
+.ss .r1 img { width: 15px; height: 15px; border-radius: 4px; }
+.ss .r1 .sl { color: var(--w-sig-text); flex: 1; }
+.ss .r1 .sl.wait { color: var(--w-wait); }
+.ss .r1 .bm { color: var(--w-mut); display: inline-flex; align-items: center; gap: 2px; font-weight: 600; }
+.ss .tm2 { font-size: 30px; font-weight: 600; line-height: 1.05; letter-spacing: -0.02em; }
+.ss .btns { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 2px; }
+.ss .btns .btn { height: 36px; border-radius: 18px; }
+.ss .btns .btn svg.i { width: 18px; height: 18px; }
+.ss-next { position: absolute; left: 8px; right: 8px; top: 164px; height: 90px; border-radius: 22px; background: #141414; padding: 10px 12px; font-size: 12px; color: #8d8d8d; }
+.ss-next b { display: block; color: #cfcfcf; font-size: 13px; }
+.lbl { position: absolute; z-index: 5; font: 600 10.5px/1 Inter, system-ui, sans-serif; background: #1c1c1a; color: #fff; border-radius: 999px; padding: 4px 8px; white-space: nowrap; }
+body.dark .lbl { background: #f3eee7; color: #151210; }
+
+/* ---------- diagram + states ---------- */
+.flow { background: #fff; border: 1px solid #e0e0db; border-radius: 12px; padding: 14px; overflow: hidden; }
+.flow svg { width: 100%; height: auto; display: block; }
+.flow text { font-family: Inter, system-ui, sans-serif; }
+.legend2 { display: flex; gap: 16px; flex-wrap: wrap; font-size: 12.5px; color: #5f5f5a; margin-top: 8px; }
+.legend2 span { display: inline-flex; gap: 6px; align-items: center; }
+.legend2 i { width: 22px; height: 0; border-top: 2px solid #1c1c1a; }
+.legend2 i.c { border-color: #c8401e; }
+.legend2 i.d { border-top-style: dashed; border-color: #5f5f5a; }
+.stage { border-radius: 12px; padding: 16px; background: var(--ground); }
+.states { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 10px; }
+.st { background: var(--panel); border: 1px solid var(--edge); border-radius: 10px; padding: 10px 12px; display: grid; gap: 6px; font-size: 12.5px; color: var(--ink-muted); align-content: start; }
+.st > b { color: var(--ink); }
+.wline { justify-self: start; border-radius: 14px; padding: 7px 12px; display: grid; gap: 2px; justify-items: center; min-width: 150px; }
+.wline .stt, .wline .fb { display: flex; gap: 5px; align-items: center; }
+.wline .tm { font-size: 24px; }
+.inh { width: 100%; border-collapse: collapse; font-size: 13px; }
+.inh td, .inh th { padding: 8px 12px; border-top: 1px solid #eeeeea; text-align: left; vertical-align: top; }
+.inh th { font-size: 11.5px; text-transform: uppercase; letter-spacing: .04em; color: #5f5f5a; background: #f7f7f4; border-top: 0; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke-width="3"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3 2 20h20z"/><path d="M12 10v4M12 17h.01"/></symbol>
+    <symbol id="i-phone" viewBox="0 0 24 24"><rect x="6.5" y="2.5" width="11" height="19" rx="2.5"/><path d="M11 18.5h2"/></symbol>
+    <symbol id="i-phoneoff" viewBox="0 0 24 24"><rect x="6.5" y="2.5" width="11" height="19" rx="2.5"/><path d="M3 3l18 18"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+    <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6.5" y="6.5" width="11" height="11" rx="2" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-bookmark" viewBox="0 0 24 24"><path d="M6.5 3.5h11v17l-5.5-4-5.5 4z"/></symbol>
+    <symbol id="i-bookmarkf" viewBox="0 0 24 24"><path d="M6.5 3.5h11v17l-5.5-4-5.5 4z" fill="currentColor"/></symbol>
+    <symbol id="i-vib" viewBox="0 0 24 24"><rect x="8" y="4" width="8" height="16" rx="1.5"/><path d="M4 8v8M20 8v8"/></symbol>
+  </defs>
+</svg>
+
+<main>
+  <header class="lead">
+    <p class="sm muted">SCR-562 · design mockups for review · part of the SCR-557 epic "Locked phone: what you can do without unlocking" · builds on SCR-556's lock-screen card and the brand kit in <code>design/brand</code> (SCR-13)</p>
+    <h1>SCR-562: Watch remote for a running recording</h1>
+    <p>The phone is recording, face-down on the table or in a bag. With a watch you can see that it's still going and pause, bookmark or stop it with one tap on your wrist. On Android this is a Wear OS app with a Tile and an ongoing activity. On iPhone it's an Apple Watch app, and the iPhone's Live Activity gets its own small layout for the watch's Smart Stack. The watch is only a remote. It never starts a recording, and it shows only what SCR-556's lock-screen card shows: "Recording" or "Paused", the time, and here also the number of bookmarks.</p>
+    <ul class="sm">
+      <li><b>Drawn:</b> how the phone and the watch talk on each platform. Wear OS: the app recording, paused, Stop confirm, bookmark added, not recording, phone not connected (W1–W6), the Tile (W7, W8) and the ongoing activity on the watch face and in Recents (W9). Apple Watch: the same app screens (A1–A6) and the Smart Stack layout of the iPhone Live Activity (A7, A8). States S1–S6.</li>
+      <li><b>Not drawn:</b> the phone's own lock-screen card (SCR-556, unchanged) and any phone settings. Installing the watch app is the platform's normal flow (Play on the watch, or the Watch app on iPhone), so there's no setup screen.</li>
+      <li><b>Watch screens are always dark.</b> Wear OS and watchOS apps use a black background, so the Light/Dark toggle only changes the page around each watch. The watch screen in a light PNG and a dark PNG is the same.</li>
+      <li><b>Sizes are real.</b> Wear OS is drawn on a 225 dp round display (450 px at 2×). Apple Watch is 208×248 pt, the 45/46 mm size (416×496 px at 2×). Text is set at the size it would have on the wrist. The watch faces, Recents and the Smart Stack around our card are drawn roughly, only to show where our parts go.</li>
+      <li><b>Made-up scene:</b> it's Sat 6 Dec, 10:42. Priya's weekly team sync has been recording on her phone for 34:12 and she has added 2 bookmarks.</li>
+      <li>Markers such as <span class="qref" style="margin:0">D4</span> link a screen to the SCR-562 decision it follows. The decisions are at the bottom.</li>
+    </ul>
+  </header>
+
+  <div class="controls">
+    <div class="ctl"><span>Theme</span>
+      <div class="seg" role="radiogroup" aria-label="Theme">
+        <label><input type="radio" name="theme" value="light" checked> Light</label>
+        <label><input type="radio" name="theme" value="dark"> Dark</label>
+      </div>
+    </div>
+    <nav class="jump" aria-label="Sections">
+      <a href="#how">How it works</a><a href="#wear">Wear OS</a><a href="#watch">Apple Watch</a><a href="#states">States</a><a href="#decisions">Decisions</a>
+    </nav>
+  </div>
+
+  <!-- ============ HOW ============ -->
+  <section id="how">
+    <div class="sec-hd">
+      <h2>How the watch talks to the phone</h2>
+      <p class="muted">The recording always runs on the phone. The watch shows the phone's state and sends commands back. Nothing on the watch records, stores or uploads audio.</p>
+    </div>
+    <div class="flow">
+      <svg viewBox="0 0 1200 560" role="img" aria-label="How the phone recorder and the watch apps exchange state and commands on Android and iPhone">
+        <defs>
+          <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#1c1c1a"/></marker>
+          <marker id="arc" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#c8401e"/></marker>
+          <marker id="ard" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#5f5f5a"/></marker>
+        </defs>
+        <!-- lanes -->
+        <rect x="0" y="0" width="1200" height="210" rx="10" fill="#f7f7f4"/>
+        <rect x="0" y="226" width="1200" height="334" rx="10" fill="#f4f2f7"/>
+        <text x="16" y="26" font-size="12" font-weight="700" fill="#5f5f5a" letter-spacing=".06em">ANDROID + WEAR OS</text>
+        <text x="16" y="252" font-size="12" font-weight="700" fill="#5f5f5a" letter-spacing=".06em">IPHONE + APPLE WATCH</text>
+
+        <!-- android -->
+        <g font-size="12.5" fill="#1c1c1a">
+          <rect x="16" y="44" width="250" height="94" rx="10" fill="#fbe7df" stroke="#c8401e"/>
+          <text x="30" y="68" font-weight="700">Recorder service (phone)</text>
+          <text x="30" y="86" fill="#5f5f5a">foreground service, type microphone</text>
+          <text x="30" y="103" fill="#5f5f5a">the one source of truth</text>
+          <text x="30" y="120" fill="#5f5f5a">card: SCR-556, not sent to the watch</text>
+
+          <rect x="436" y="44" width="330" height="94" rx="10" fill="#fff" stroke="#1c1c1a" stroke-width="1.5"/>
+          <text x="450" y="68" font-weight="700">Wearable Data Layer (Google Play services)</text>
+          <text x="450" y="88" fill="#5f5f5a"><tspan font-weight="700" fill="#1c1c1a">DataClient</tspan> /scribeworks/recorder/state</text>
+          <text x="450" y="104" fill="#5f5f5a">recording | paused | idle, start time, bookmarks</text>
+          <text x="450" y="124" fill="#5f5f5a"><tspan font-weight="700" fill="#c8401e">MessageClient</tspan> /scribeworks/recorder/command</text>
+
+          <rect x="936" y="44" width="248" height="94" rx="10" fill="#fff" stroke="#d6ccbe"/>
+          <text x="950" y="68" font-weight="700">Wear OS app (Kotlin, Compose)</text>
+          <text x="950" y="86" fill="#5f5f5a">app screen W1–W6</text>
+          <text x="950" y="103" fill="#5f5f5a">Tile W7, W8 (Stop at once, D13)</text>
+          <text x="950" y="120" fill="#5f5f5a">ongoing activity W9</text>
+        </g>
+        <path d="M266 78H432" stroke="#1c1c1a" stroke-width="1.6" marker-end="url(#ar)"/>
+        <text x="282" y="72" font-size="11" fill="#1c1c1a">state, on every change</text>
+        <path d="M766 78H932" stroke="#1c1c1a" stroke-width="1.6" marker-end="url(#ar)"/>
+        <text x="782" y="72" font-size="11" fill="#1c1c1a">synced, kept while away</text>
+        <path d="M932 118H770" stroke="#c8401e" stroke-width="1.6" marker-end="url(#arc)"/>
+        <text x="782" y="134" font-size="11" fill="#c8401e">pause/resume, bookmark, stop</text>
+        <path d="M432 118H270" stroke="#c8401e" stroke-width="1.6" marker-end="url(#arc)"/>
+        <text x="282" y="134" font-size="11" fill="#c8401e">acts at once, state goes back</text>
+        <g font-size="11.5" fill="#5f5f5a">
+          <text x="16" y="164"><tspan font-weight="700">Not forwarded (D7):</tspan> with our Wear app installed, the phone's recording notification isn't bridged to</text>
+          <text x="16" y="180">the watch. The watch shows our own ongoing activity instead, so there's one entry, not two.</text>
+          <text x="660" y="164"><tspan font-weight="700">No connection (D11):</tspan> no connected node means "Phone not connected" and the buttons are</text>
+          <text x="660" y="180">off. A send that fails shows "Couldn't reach your phone" for about 3 s. No retry, no queue.</text>
+        </g>
+
+        <!-- iphone app lane -->
+        <g font-size="12.5" fill="#1c1c1a">
+          <rect x="16" y="270" width="250" height="94" rx="10" fill="#fbe7df" stroke="#c8401e"/>
+          <text x="30" y="294" font-weight="700">Recorder (iPhone app)</text>
+          <text x="30" y="312" fill="#5f5f5a">audio background mode</text>
+          <text x="30" y="329" fill="#5f5f5a">the one source of truth</text>
+          <text x="30" y="346" fill="#5f5f5a">WCSession delegate in the app</text>
+
+          <rect x="436" y="270" width="330" height="94" rx="10" fill="#fff" stroke="#1c1c1a" stroke-width="1.5"/>
+          <text x="450" y="294" font-weight="700">WatchConnectivity (WCSession)</text>
+          <text x="450" y="314" fill="#5f5f5a"><tspan font-weight="700" fill="#1c1c1a">updateApplicationContext</tspan> state, latest only</text>
+          <text x="450" y="334" fill="#5f5f5a"><tspan font-weight="700" fill="#c8401e">sendMessage</tspan> command, with a reply</text>
+          <text x="450" y="351" fill="#5f5f5a">wakes the iPhone app in the background</text>
+
+          <rect x="936" y="270" width="248" height="94" rx="10" fill="#fff" stroke="#d6ccbe"/>
+          <text x="950" y="294" font-weight="700">watchOS app (SwiftUI)</text>
+          <text x="950" y="312" fill="#5f5f5a">app screen A1–A6</text>
+          <text x="950" y="329" fill="#5f5f5a">no complication (D8)</text>
+          <text x="950" y="346" fill="#5f5f5a">timer ticks on the watch</text>
+        </g>
+        <path d="M266 304H432" stroke="#1c1c1a" stroke-width="1.6" marker-end="url(#ar)"/>
+        <text x="282" y="298" font-size="11" fill="#1c1c1a">state, on every change</text>
+        <path d="M766 304H932" stroke="#1c1c1a" stroke-width="1.6" marker-end="url(#ar)"/>
+        <text x="782" y="298" font-size="11" fill="#1c1c1a">delivered when it runs</text>
+        <path d="M932 344H770" stroke="#c8401e" stroke-width="1.6" marker-end="url(#arc)"/>
+        <text x="782" y="360" font-size="11" fill="#c8401e">pause/resume, bookmark, stop</text>
+        <path d="M432 344H270" stroke="#c8401e" stroke-width="1.6" marker-end="url(#arc)"/>
+        <text x="282" y="360" font-size="11" fill="#c8401e">reply ok, or error → A6</text>
+
+        <!-- live activity lane -->
+        <g font-size="12.5" fill="#1c1c1a">
+          <rect x="16" y="410" width="250" height="94" rx="10" fill="#fff" stroke="#d6ccbe"/>
+          <text x="30" y="434" font-weight="700">Live Activity (SCR-556)</text>
+          <text x="30" y="452" fill="#5f5f5a">ActivityKit, on the iPhone</text>
+          <text x="30" y="469" fill="#5f5f5a">adds the bookmark count</text>
+          <text x="30" y="486" fill="#5f5f5a">to its state</text>
+
+          <rect x="436" y="410" width="330" height="94" rx="10" fill="#fff" stroke="#5f5f5a" stroke-dasharray="5 4"/>
+          <text x="450" y="434" font-weight="700">Mirrored by the system</text>
+          <text x="450" y="452" fill="#5f5f5a">watchOS shows a paired iPhone's Live Activity</text>
+          <text x="450" y="469" fill="#5f5f5a">in the Smart Stack. We only add a</text>
+          <text x="450" y="486" fill="#5f5f5a"><tspan font-weight="700" fill="#1c1c1a">.supplementalActivityFamilies([.small])</tspan> layout</text>
+
+          <rect x="936" y="410" width="248" height="94" rx="10" fill="#fff" stroke="#d6ccbe"/>
+          <text x="950" y="434" font-weight="700">Smart Stack card A7, A8</text>
+          <text x="950" y="452" fill="#5f5f5a">timer + three icon buttons</text>
+          <text x="950" y="469" fill="#5f5f5a">works without our watch app</text>
+          <text x="950" y="486" fill="#5f5f5a">Stop has no confirm here</text>
+        </g>
+        <path d="M266 444H432" stroke="#5f5f5a" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#ard)"/>
+        <path d="M766 444H932" stroke="#5f5f5a" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#ard)"/>
+        <path d="M1060 504V530H141V508" stroke="#c8401e" stroke-width="1.6" fill="none" marker-end="url(#arc)"/>
+        <text x="300" y="548" font-size="11" fill="#c8401e">a button tap runs the same LiveActivityIntent as on the iPhone Lock Screen, in the iPhone app's process</text>
+      </svg>
+      <div class="legend2"><span><i></i>State, phone to watch</span><span><i class="c"></i>Command, watch to phone</span><span><i class="d"></i>Done by the system, not our code</span></div>
+    </div>
+  </section>
+
+  <!-- ============ WEAR OS ============ -->
+  <section id="wear">
+    <div class="sec-hd">
+      <h2>Wear OS</h2>
+      <p class="muted">A Wear OS app in Kotlin and Compose, in the same Play listing as the phone app <a class="qref" href="#d9" style="margin:0">D9</a>. Black background, Material 3 Expressive shapes: two pill buttons and an edge-hugging button that follows the bottom of the round screen. Every button is at least 48 dp. Pause, Resume and Bookmark act at once with one short vibration. Stop asks first in the app <a class="qref" href="#d4" style="margin:0">D4</a> and not on the Tile <a class="qref" href="#d13" style="margin:0">D13</a>.</p>
+    </div>
+
+    <div class="subhd"><span class="platform">App</span><h3>The app screen</h3></div>
+    <div class="watches">
+
+      <!-- W1 -->
+      <div class="ph-wrap">
+        <div class="phone wf app"><div class="wear"><div class="wd wui">
+          <div class="ab clk" style="top:11px">10:42</div>
+          <div class="ab stt" style="top:29px"><span class="dot"></span>Recording</div>
+          <div class="ab tm" style="top:46px">34:12</div>
+          <div class="ab fb" style="top:97px"><svg class="i s"><use href="#i-bookmark"/></svg>2 bookmarks</div>
+          <div class="row2"><span class="btn" aria-label="Pause"><svg class="i"><use href="#i-pause"/></svg></span><span class="btn" aria-label="Bookmark"><svg class="i"><use href="#i-bookmark"/></svg></span></div>
+          <div class="edge"><svg class="i"><use href="#i-stop"/></svg>Stop</div>
+        </div></div></div>
+        <div class="cap"><h3>SCR-562 · W1 · App, recording <a class="qref" href="#d2">D2</a><a class="qref" href="#d4">D4</a></h3><p>Opens from the launcher, the Tile or the ongoing activity. The timer counts on the watch from the start time in the phone's state, so the phone doesn't send every second. Pause and Bookmark on the pills, Stop on the edge button. No title, people or transcript.</p></div>
+      </div>
+
+      <!-- W2 -->
+      <div class="ph-wrap">
+        <div class="phone wf app"><div class="wear"><div class="wd wui">
+          <div class="ab clk" style="top:11px">10:44</div>
+          <div class="ab stt wait" style="top:29px"><svg class="i s"><use href="#i-pause"/></svg>Paused</div>
+          <div class="ab tm" style="top:46px">34:12</div>
+          <div class="ab fb" style="top:97px"><svg class="i s"><use href="#i-bookmark"/></svg>2 bookmarks</div>
+          <div class="row2"><span class="btn" aria-label="Resume" style="color:var(--w-sig-text)"><svg class="i"><use href="#i-mic"/></svg></span><span class="btn" aria-label="Bookmark"><svg class="i"><use href="#i-bookmark"/></svg></span></div>
+          <div class="edge"><svg class="i"><use href="#i-stop"/></svg>Stop</div>
+        </div></div></div>
+        <div class="cap"><h3>SCR-562 · W2 · App, paused</h3><p>"Paused" in amber and the time stops. The first pill becomes Resume, with the mic icon the SCR-556 card uses. Bookmark still works while paused and marks the pause point.</p></div>
+      </div>
+
+      <!-- W3 -->
+      <div class="ph-wrap">
+        <div class="phone wf app"><div class="wear"><div class="wd wui">
+          <div class="ab" style="top:26px"><span class="btn sig" style="width:38px;height:38px;border-radius:50%"><svg class="i"><use href="#i-stop"/></svg></span></div>
+          <div class="ab ttl" style="top:74px">Stop and save?</div>
+          <div class="ab sub" style="top:100px">34:12 · 2 bookmarks</div>
+          <div class="dlg2"><span class="btn" aria-label="Cancel"><svg class="i"><use href="#i-x"/></svg></span><span class="btn sig" aria-label="Stop and save"><svg class="i"><use href="#i-check"/></svg></span></div>
+        </div></div></div>
+        <div class="cap"><h3>SCR-562 · W3 · Stop confirm <a class="qref" href="#d4">D4</a></h3><p>A Material 3 alert dialog. The tick stops and saves, the cross goes back to W1. Stop always saves, so there's no "discard" here. After the tick the phone vibrates twice (SCR-558 D3) and the watch shows "Saved" for 2 s, then W5.</p></div>
+      </div>
+
+      <!-- W4 -->
+      <div class="ph-wrap">
+        <div class="phone wf app"><div class="wear"><div class="wd wui">
+          <div class="ab clk" style="top:11px">10:42</div>
+          <div class="ab stt" style="top:29px"><span class="dot"></span>Recording</div>
+          <div class="ab tm" style="top:46px">34:15</div>
+          <div class="ab fb ok" style="top:97px"><svg class="i s"><use href="#i-check"/></svg>Bookmark 3 added</div>
+          <div class="row2"><span class="btn" aria-label="Pause"><svg class="i"><use href="#i-pause"/></svg></span><span class="btn flash" aria-label="Bookmark"><svg class="i"><use href="#i-bookmarkf"/></svg></span></div>
+          <div class="edge"><svg class="i"><use href="#i-stop"/></svg>Stop</div>
+        </div></div></div>
+        <div class="cap"><h3>SCR-562 · W4 · Bookmark added <a class="qref" href="#d4">D4</a></h3><p>One short vibration as soon as the phone says it's done. The line under the timer says "Bookmark 3 added" for 2 s, then goes back to "3 bookmarks". It stays on this screen, not a full-screen confirmation, so two quick taps make two bookmarks.</p></div>
+      </div>
+
+      <!-- W5 -->
+      <div class="ph-wrap">
+        <div class="phone wf app"><div class="wear"><div class="wd wui">
+          <div class="ab clk" style="top:11px">10:50</div>
+          <div class="ab" style="top:46px"><img class="mk" src="../brand/logo/mark-dark.svg" alt=""></div>
+          <div class="ab ttl" style="top:96px">Not recording</div>
+          <div class="ab sub" style="top:122px"><svg class="i s"><use href="#i-phone"/></svg>Start on your phone</div>
+        </div></div></div>
+        <div class="cap"><h3>SCR-562 · W5 · App, not recording <a class="qref" href="#d3">D3</a></h3><p>There's no Start button on the watch. The screen says where to start and nothing else. When a recording starts on the phone, this screen turns into W1 by itself.</p></div>
+      </div>
+
+      <!-- W6 -->
+      <div class="ph-wrap">
+        <div class="pair">
+          <div class="phone wf app"><div class="wear"><div class="wd wui">
+            <div class="ab clk" style="top:11px">10:42</div>
+            <div class="ab stt mut" style="top:29px"><svg class="i s"><use href="#i-phoneoff"/></svg>Phone not connected</div>
+            <div class="ab tm off" style="top:46px">--:--</div>
+            <div class="ab fb" style="top:97px">Controls are off</div>
+            <div class="row2 off"><span class="btn"><svg class="i"><use href="#i-pause"/></svg></span><span class="btn"><svg class="i"><use href="#i-bookmark"/></svg></span></div>
+            <div class="edge na off"><svg class="i"><use href="#i-stop"/></svg>Stop</div>
+          </div></div></div>
+          <div class="phone wf app"><div class="wear"><div class="wd wui">
+            <div class="ab clk" style="top:11px">10:42</div>
+            <div class="ab stt" style="top:29px"><span class="dot"></span>Recording</div>
+            <div class="ab tm" style="top:46px">34:12</div>
+            <div class="ab fb bad" style="top:97px"><svg class="i s"><use href="#i-alert"/></svg>Couldn't reach your phone</div>
+            <div class="row2"><span class="btn" aria-label="Pause"><svg class="i"><use href="#i-pause"/></svg></span><span class="btn" aria-label="Bookmark"><svg class="i"><use href="#i-bookmark"/></svg></span></div>
+            <div class="edge"><svg class="i"><use href="#i-stop"/></svg>Stop</div>
+          </div></div></div>
+        </div>
+        <div class="cap"><h3>SCR-562 · W6 · Phone not connected, couldn't reach <a class="qref" href="#d11">D11</a></h3><p>Left: no Bluetooth or Wi-Fi link to the phone. The time shows dashes, because the watch can't know about a pause it didn't see, and all three buttons are off. Right: the phone was connected but a tap didn't get through. The message shows for about 3 s with a double vibration, then the line goes back to the bookmark count. Nothing is retried; tap again.</p></div>
+      </div>
+    </div>
+
+    <div class="subhd"><span class="platform">Tile</span><h3>The Tile</h3></div>
+    <div class="watches">
+      <!-- W7 -->
+      <div class="ph-wrap">
+        <div class="phone wf app"><div class="wear"><div class="wd wui">
+          <div class="ab fb" style="top:12px; font-weight:600">ScribeWorks</div>
+          <div class="ab stt" style="top:29px"><span class="dot"></span>Recording</div>
+          <div class="ab tm" style="top:46px">34:12</div>
+          <div class="ab fb" style="top:97px"><svg class="i s"><use href="#i-bookmark"/></svg>2 bookmarks</div>
+          <div class="row2"><span class="btn" aria-label="Pause"><svg class="i"><use href="#i-pause"/></svg></span><span class="btn" aria-label="Bookmark"><svg class="i"><use href="#i-bookmark"/></svg></span></div>
+          <div class="edge"><svg class="i"><use href="#i-stop"/></svg>Stop</div>
+        </div></div></div>
+        <div class="cap"><h3>SCR-562 · W7 · Tile, recording <a class="qref" href="#d2">D2</a><a class="qref" href="#d13">D13</a></h3><p>A swipe from the watch face. The same three buttons as the app, and all three act at once, with the same haptics. A Tile has nowhere to ask, so Stop stops and saves straight away, like the Smart Stack button. The time ticks with the tile's dynamic time, without updates from the phone. Tapping the time opens W1.</p></div>
+      </div>
+      <!-- W8 -->
+      <div class="ph-wrap">
+        <div class="phone wf app"><div class="wear"><div class="wd wui">
+          <div class="ab fb" style="top:12px; font-weight:600">ScribeWorks</div>
+          <div class="ab" style="top:46px"><img class="mk" src="../brand/logo/mark-dark.svg" alt=""></div>
+          <div class="ab ttl" style="top:96px">Not recording</div>
+          <div class="ab sub" style="top:122px"><svg class="i s"><use href="#i-phone"/></svg>Start on your phone</div>
+        </div></div></div>
+        <div class="cap"><h3>SCR-562 · W8 · Tile, not recording <a class="qref" href="#d3">D3</a></h3><p>The same words as W5, with no buttons. The phone asks the tile to update when a recording starts, so W7 is there the next time the tile is opened.</p></div>
+      </div>
+    </div>
+
+    <div class="subhd"><span class="platform">System</span><h3>The ongoing activity <a class="qref" href="#d7">D7</a></h3></div>
+    <div class="watches">
+      <!-- W9 -->
+      <div class="ph-wrap">
+        <div class="pair">
+          <div class="phone wf app"><div class="wear"><div class="wd wui wf-face">
+            <div class="ab date" style="top:34px">Sat 6</div>
+            <div class="ab big" style="top:54px">10:42</div>
+            <div class="cpl l">7.2k</div><div class="cpl r">68</div>
+            <div class="ongo"><svg class="i"><use href="#i-mic"/></svg></div>
+            <div class="tap" style="left:90.5px; bottom:8px"></div>
+          </div></div></div>
+          <div class="phone wf app"><div class="wear"><div class="wd wui">
+            <div class="ab clk" style="top:11px">10:42</div>
+            <div class="ab fb" style="top:28px; font-weight:600">Recents</div>
+            <div class="rch" style="top:50px; box-shadow:0 0 0 1.5px var(--w-sig) inset"><span class="ic"><img src="../brand/logo/mark-dark.svg" alt=""></span><b>ScribeWorks</b><small class="rec"><span class="dot" style="width:6px;height:6px"></span>Recording · 34:12</small></div>
+            <div class="rch" style="top:108px"><span class="ic"><svg class="i s"><use href="#i-vib"/></svg></span><b>Timer</b><small>4:50 left</small></div>
+            <div class="rch" style="top:166px"><span class="ic"></span><b>Weather</b><small>12°</small></div>
+          </div></div></div>
+        </div>
+        <div class="cap"><h3>SCR-562 · W9 · Ongoing activity, watch face and Recents</h3><p>While a recording runs, the Wear app posts its own ongoing activity. Left: a small mic icon at the bottom of the watch face, in signal red. Right: the first entry in Recents, with "Recording" or "Paused" and the time. A tap on either opens W1. The phone's notification isn't bridged, so this is the only entry. Watch face and Recents are drawn roughly.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ APPLE WATCH ============ -->
+  <section id="watch">
+    <div class="sec-hd">
+      <h2>Apple Watch</h2>
+      <p class="muted">A SwiftUI watchOS app, installed with the iPhone app from the Watch app <a class="qref" href="#d8" style="margin:0">D8</a>. The buttons sit in the bottom toolbar, Pause in the leading corner, Bookmark in the middle and Stop in the trailing corner. Same words and the same rules as on Wear OS, except that the phone is called "iPhone".</p>
+    </div>
+
+    <div class="subhd"><span class="platform">App</span><h3>The app screen</h3></div>
+    <div class="watches">
+      <!-- A1 -->
+      <div class="ph-wrap">
+        <div class="phone wf tall app"><div class="aw"><div class="ad wui">
+          <div class="nav"><span class="t">ScribeWorks</span><span>10:42</span></div>
+          <div class="ab stt" style="top:46px"><span class="dot"></span>Recording</div>
+          <div class="ab tm" style="top:64px">34:12</div>
+          <div class="ab fb" style="top:124px; font-size:13px"><svg class="i s"><use href="#i-bookmark"/></svg>2 bookmarks</div>
+          <div class="tbar"><span class="btn" aria-label="Pause"><svg class="i"><use href="#i-pause"/></svg></span><span class="btn" aria-label="Bookmark"><svg class="i"><use href="#i-bookmark"/></svg></span><span class="btn sig" aria-label="Stop"><svg class="i"><use href="#i-stop"/></svg></span></div>
+        </div></div></div>
+        <div class="cap"><h3>SCR-562 · A1 · App, recording <a class="qref" href="#d2">D2</a><a class="qref" href="#d4">D4</a></h3><p>The timer is a SwiftUI timer text from the start time, so it ticks on the watch. The three buttons use the bottom toolbar, which leaves the middle of the screen for the time. No title, people or transcript.</p></div>
+      </div>
+
+      <!-- A2 -->
+      <div class="ph-wrap">
+        <div class="phone wf tall app"><div class="aw"><div class="ad wui">
+          <div class="nav"><span class="t">ScribeWorks</span><span>10:44</span></div>
+          <div class="ab stt wait" style="top:46px"><svg class="i s"><use href="#i-pause"/></svg>Paused</div>
+          <div class="ab tm" style="top:64px">34:12</div>
+          <div class="ab fb" style="top:124px; font-size:13px"><svg class="i s"><use href="#i-bookmark"/></svg>2 bookmarks</div>
+          <div class="tbar"><span class="btn" aria-label="Resume" style="color:var(--w-sig-text)"><svg class="i"><use href="#i-mic"/></svg></span><span class="btn" aria-label="Bookmark"><svg class="i"><use href="#i-bookmark"/></svg></span><span class="btn sig" aria-label="Stop"><svg class="i"><use href="#i-stop"/></svg></span></div>
+        </div></div></div>
+        <div class="cap"><h3>SCR-562 · A2 · App, paused</h3><p>As W2: "Paused" in amber, the time stops, and the leading button becomes Resume.</p></div>
+      </div>
+
+      <!-- A3 -->
+      <div class="ph-wrap">
+        <div class="phone wf tall app"><div class="aw"><div class="ad wui">
+          <div class="ab ttl" style="top:40px">Stop and save?</div>
+          <div class="ab sub" style="top:68px">34:12 · 2 bookmarks</div>
+          <div class="cap2 sig" style="top:132px"><span style="display:flex;gap:6px;align-items:center"><svg class="i"><use href="#i-stop"/></svg>Stop and save</span></div>
+          <div class="cap2" style="top:184px">Cancel</div>
+        </div></div></div>
+        <div class="cap"><h3>SCR-562 · A3 · Stop confirm <a class="qref" href="#d4">D4</a></h3><p>A SwiftUI confirmation dialog, full screen as watchOS draws it. "Stop and save" stops; Cancel or swiping back goes to A1. After the stop the watch shows "Saved" for 2 s, then A5.</p></div>
+      </div>
+
+      <!-- A4 -->
+      <div class="ph-wrap">
+        <div class="phone wf tall app"><div class="aw"><div class="ad wui">
+          <div class="nav"><span class="t">ScribeWorks</span><span>10:42</span></div>
+          <div class="ab stt" style="top:46px"><span class="dot"></span>Recording</div>
+          <div class="ab tm" style="top:64px">34:15</div>
+          <div class="ab fb ok" style="top:124px; font-size:13px"><svg class="i s"><use href="#i-check"/></svg>Bookmark 3 added</div>
+          <div class="tbar"><span class="btn" aria-label="Pause"><svg class="i"><use href="#i-pause"/></svg></span><span class="btn flash" aria-label="Bookmark"><svg class="i"><use href="#i-bookmarkf"/></svg></span><span class="btn sig" aria-label="Stop"><svg class="i"><use href="#i-stop"/></svg></span></div>
+        </div></div></div>
+        <div class="cap"><h3>SCR-562 · A4 · Bookmark added <a class="qref" href="#d4">D4</a></h3><p>A short tap haptic when the iPhone replies. "Bookmark 3 added" for 2 s, then "3 bookmarks". It stays on the same screen, as on Wear OS.</p></div>
+      </div>
+
+      <!-- A5 -->
+      <div class="ph-wrap">
+        <div class="phone wf tall app"><div class="aw"><div class="ad wui">
+          <div class="nav"><span class="t">ScribeWorks</span><span>10:50</span></div>
+          <div class="ab" style="top:62px"><img class="mk" src="../brand/logo/mark-dark.svg" alt="" style="width:40px;height:40px;border-radius:10px"></div>
+          <div class="ab ttl" style="top:116px">Not recording</div>
+          <div class="ab sub" style="top:142px"><svg class="i s"><use href="#i-phone"/></svg>Start on your iPhone</div>
+        </div></div></div>
+        <div class="cap"><h3>SCR-562 · A5 · App, not recording <a class="qref" href="#d3">D3</a></h3><p>No Start button. It turns into A1 when a recording starts on the iPhone and the new state arrives.</p></div>
+      </div>
+
+      <!-- A6 -->
+      <div class="ph-wrap">
+        <div class="pair">
+          <div class="phone wf tall app"><div class="aw"><div class="ad wui">
+            <div class="nav"><span class="t">ScribeWorks</span><span>10:42</span></div>
+            <div class="ab stt mut" style="top:46px"><svg class="i s"><use href="#i-phoneoff"/></svg>iPhone not connected</div>
+            <div class="ab tm off" style="top:64px">--:--</div>
+            <div class="ab fb" style="top:124px; font-size:13px">Controls are off</div>
+            <div class="tbar off"><span class="btn"><svg class="i"><use href="#i-pause"/></svg></span><span class="btn"><svg class="i"><use href="#i-bookmark"/></svg></span><span class="btn"><svg class="i"><use href="#i-stop"/></svg></span></div>
+          </div></div></div>
+          <div class="phone wf tall app"><div class="aw"><div class="ad wui">
+            <div class="nav"><span class="t">ScribeWorks</span><span>10:42</span></div>
+            <div class="ab stt" style="top:46px"><span class="dot"></span>Recording</div>
+            <div class="ab tm" style="top:64px">34:12</div>
+            <div class="ab fb bad" style="top:124px; font-size:12.5px"><svg class="i s"><use href="#i-alert"/></svg>Couldn't reach your iPhone</div>
+            <div class="tbar"><span class="btn" aria-label="Pause"><svg class="i"><use href="#i-pause"/></svg></span><span class="btn" aria-label="Bookmark"><svg class="i"><use href="#i-bookmark"/></svg></span><span class="btn sig" aria-label="Stop"><svg class="i"><use href="#i-stop"/></svg></span></div>
+          </div></div></div>
+        </div>
+        <div class="cap"><h3>SCR-562 · A6 · iPhone not connected, couldn't reach <a class="qref" href="#d11">D11</a></h3><p>Left: the session isn't reachable, so the time shows dashes and the buttons are off. Right: <code>sendMessage</code> failed. The message shows for about 3 s with a failure haptic, then goes back to the count. No retry.</p></div>
+      </div>
+    </div>
+
+    <div class="subhd"><span class="platform">Smart Stack</span><h3>The iPhone's Live Activity on the watch <a class="qref" href="#d1">D1</a></h3></div>
+    <div class="watches">
+      <!-- A7 -->
+      <div class="ph-wrap">
+        <div class="phone wf tall app"><div class="aw"><div class="ad wui">
+          <div class="ss-date">Sat 6</div><div class="ss-time">10:42</div>
+          <div class="ss">
+            <div class="r1"><img src="../brand/logo/mark-dark.svg" alt=""><span class="sl">Recording</span><span class="bm"><svg class="i s"><use href="#i-bookmark"/></svg>2</span></div>
+            <div class="tm2">34:12</div>
+            <div class="btns"><span class="btn" aria-label="Pause"><svg class="i"><use href="#i-pause"/></svg></span><span class="btn" aria-label="Bookmark"><svg class="i"><use href="#i-bookmark"/></svg></span><span class="btn sig" aria-label="Stop"><svg class="i"><use href="#i-stop"/></svg></span></div>
+          </div>
+          <div class="ss-next"><b>Weather</b>12° · Cloudy</div>
+        </div></div></div>
+        <div class="cap"><h3>SCR-562 · A7 · Smart Stack, recording <a class="qref" href="#d2">D2</a></h3><p>Our <code>.small</code> layout of the SCR-556 Live Activity, which the system mirrors from the iPhone. It shows with or without our watch app. <b>Apple advises one control in this layout, and it's tight.</b> D2 asks for three, so they are icon-only capsules, about 54×36 pt each, in one row under the time. Stop here stops and saves at once: a Live Activity button can't ask first. Tapping the card outside the buttons shows the system's own full-screen view (D14).</p></div>
+      </div>
+      <!-- A8 -->
+      <div class="ph-wrap">
+        <div class="phone wf tall app"><div class="aw"><div class="ad wui">
+          <div class="ss-date">Sat 6</div><div class="ss-time">10:44</div>
+          <div class="ss">
+            <div class="r1"><img src="../brand/logo/mark-dark.svg" alt=""><span class="sl wait">Paused</span><span class="bm"><svg class="i s"><use href="#i-bookmark"/></svg>2</span></div>
+            <div class="tm2">34:12</div>
+            <div class="btns"><span class="btn" aria-label="Resume" style="color:var(--w-sig-text)"><svg class="i"><use href="#i-mic"/></svg></span><span class="btn" aria-label="Bookmark"><svg class="i"><use href="#i-bookmark"/></svg></span><span class="btn sig" aria-label="Stop"><svg class="i"><use href="#i-stop"/></svg></span></div>
+          </div>
+          <div class="ss-next"><b>Weather</b>12° · Cloudy</div>
+        </div></div></div>
+        <div class="cap"><h3>SCR-562 · A8 · Smart Stack, paused</h3><p>"Paused" in amber, the time stopped, and Resume in place of Pause. The buttons run the same intents as on the iPhone Lock Screen, in the iPhone app. If the iPhone is out of reach the system shows the card as it last was.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ STATES ============ -->
+  <section id="states">
+    <div class="sec-hd">
+      <h2>States</h2>
+      <p class="muted">The same states on the Wear OS app and the Apple Watch app. The Tile has all but S4. The Smart Stack card has only S1, S2 and S5, because the system draws it. Nothing on the watch ever names a recording or a person.</p>
+    </div>
+    <div class="app stage">
+      <div class="states">
+        <div class="st"><b>S1 · Recording</b><span>The time counts up on the watch from the phone's start time. Pause, Bookmark and Stop are on. W1, W7, A1, A7.</span>
+          <div class="wline wui"><span class="stt"><span class="dot"></span>Recording</span><span class="tm">34:12</span><span class="fb">2 bookmarks</span></div></div>
+        <div class="st"><b>S2 · Paused</b><span>The time stops. Resume replaces Pause. Bookmark and Stop stay on. W2, A2, A8.</span>
+          <div class="wline wui"><span class="stt wait">Paused</span><span class="tm">34:12</span><span class="fb">2 bookmarks</span></div></div>
+        <div class="st"><b>S3 · Bookmark added <a class="qref" href="#d4">D4</a></b><span>One short haptic when the phone confirms. The line under the time says which bookmark it was for 2 s. Pause and Resume give the same haptic, and the state line changes. W4, A4.</span>
+          <div class="wline wui"><span class="tm">34:15</span><span class="fb ok"><svg class="i s"><use href="#i-check"/></svg>Bookmark 3 added</span></div></div>
+        <div class="st"><b>S4 · Stop confirm <a class="qref" href="#d4">D4</a><a class="qref" href="#d13">D13</a></b><span>Stop in the watch apps asks "Stop and save?" first. Stop always saves. The Tile and the Smart Stack button can't ask, so they stop and save at once (D13). W3, A3.</span>
+          <div class="wline wui"><span class="stt" style="color:var(--w-ink)">Stop and save?</span><span class="fb">34:12 · 2 bookmarks</span></div></div>
+        <div class="st"><b>S5 · Saved, then nothing recording <a class="qref" href="#d3">D3</a></b><span>After a stop from the watch or the phone, "Saved" shows for 2 s, then "Not recording". The ongoing activity and the Smart Stack card go away. There's no Start on the watch. W5, W8, A5.</span>
+          <div class="wline wui"><span class="stt" style="color:var(--w-ok)"><svg class="i s"><use href="#i-check"/></svg>Saved</span><span class="fb">Then: Not recording · Start on your phone</span></div></div>
+        <div class="st"><b>S6 · Not connected, or a send failed <a class="qref" href="#d11">D11</a></b><span>No link: "Phone not connected" (or "iPhone"), dashes for the time, buttons off. A tap that doesn't get through: "Couldn't reach your phone" for about 3 s. No retry and no queue, so a late Stop can't land minutes after. W6, A6.</span>
+          <div class="wline wui"><span class="stt mut"><svg class="i s"><use href="#i-phoneoff"/></svg>Phone not connected</span><span class="fb bad">Couldn't reach your phone</span></div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ DECISIONS ============ -->
+  <section id="decisions">
+    <div class="sec-hd">
+      <h2>Decisions</h2>
+      <p class="muted"><b>Decided 6 Dec 2026.</b> These are recorded on SCR-562 in ShipLean as D1–D14. The mockups also follow the SCR-557 epic: the locked phone shows only "Recording" or "Paused" and the time, and Stop always saves.</p>
+    </div>
+    <div class="card" style="padding:0; overflow:hidden">
+      <table class="inh">
+        <tr><th style="width:56px"></th><th style="width:26%">Question</th><th>Answer</th><th style="width:130px">Screens</th></tr>
+        <tr id="d1"><td><b>D1</b></td><td>What do we build for watches?</td><td>Full watch apps on both platforms: a Wear OS app (app screen, a Tile and an ongoing activity) and an Apple Watch app. On Apple Watch the iPhone's Live Activity also gets a custom <code>.small</code> Smart Stack layout with buttons.</td><td>All</td></tr>
+        <tr id="d2"><td><b>D2</b></td><td>Which buttons?</td><td>Pause/Resume, Bookmark and Stop, everywhere: the watch apps, the Tile and the Smart Stack layout.</td><td>W1, W7, A1, A7</td></tr>
+        <tr id="d3"><td><b>D3</b></td><td>Start from the watch?</td><td>No. With nothing recording the watch shows "Not recording" and "Start on your phone".</td><td>W5, W8, A5</td></tr>
+        <tr id="d4"><td><b>D4</b></td><td>What the watch shows, and how the buttons answer</td><td>Only "Recording" or "Paused", the time and the bookmark count; never a title, people or transcript. Pause/Resume and Bookmark act at once with a short haptic and show what happened ("Bookmark 3 added"). Stop in the watch apps asks "Stop and save?" first, and Stop always saves. The Smart Stack button stops at once.</td><td>W1–W4, A1–A4, A7</td></tr>
+        <tr id="d5"><td><b>D5</b></td><td>How is the Wear OS side built?</td><td>A Wear OS app in Kotlin and Compose: Tile, app screen and ongoing activity.</td><td>W1–W9</td></tr>
+        <tr id="d6"><td><b>D6</b></td><td>Android phone to watch transport</td><td>The Wearable Data Layer: DataClient for state, MessageClient for commands.</td><td>How it works</td></tr>
+        <tr id="d7"><td><b>D7</b></td><td>The phone's card on a Wear OS watch</td><td>With our Wear app installed the phone's card isn't forwarded. The watch shows our own ongoing activity: an icon on the watch face and an entry in Recents, and a tap opens the app.</td><td>W9</td></tr>
+        <tr id="d8"><td><b>D8</b></td><td>How is the Apple Watch side built?</td><td>A SwiftUI watchOS app over WatchConnectivity. No complication.</td><td>A1–A6</td></tr>
+        <tr id="d9"><td><b>D9</b></td><td>Shipping the Wear app</td><td>The Wear bundle is built in CI and goes out in the same Play listing as the phone app.</td><td></td></tr>
+        <tr id="d10"><td><b>D10</b></td><td>Device checks</td><td>After merge. Joel on a Galaxy Watch with Wear OS 7, an older Galaxy Watch on an older Wear OS, and a Pixel Watch. TestFlight testers for Apple Watch.</td><td></td></tr>
+        <tr id="d11"><td><b>D11</b></td><td>The phone can't be reached</td><td>"Phone not connected" with the buttons off. A send that fails shows "Couldn't reach your phone" for a few seconds. No retry.</td><td>W6, A6, S6</td></tr>
+        <tr id="d12"><td><b>D12</b></td><td>CI for the native builds</td><td>Native jobs don't cancel each other.</td><td></td></tr>
+        <tr id="d13"><td><b>D13</b></td><td>Stop on the Wear OS Tile</td><td>Stops and saves at once, with no "Stop and save?". A Tile has no way to ask, so it works like the Smart Stack button. Only the app screens confirm.</td><td>W7, S4</td></tr>
+      </table>
+    </div>
+  </section>
+</main>
+
+<script>
+// theme (#dark in the URL opens dark, for screenshots)
+const setTheme = dark => {
+  document.body.classList.toggle('dark', dark);
+  for (const r of document.querySelectorAll('input[name=theme]')) r.checked = (r.value === 'dark') === dark;
+};
+for (const r of document.querySelectorAll('input[name=theme]')) {
+  r.addEventListener('change', () => setTheme(r.value === 'dark' && r.checked));
+}
+if (location.hash === '#dark') setTheme(true);
+</script>
+</body>
+</html>

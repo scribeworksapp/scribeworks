@@ -1,11 +1,16 @@
 name: Mobile release
 
-# Builds the app on EAS and, optionally, submits it to TestFlight and Play internal testing.
+# Builds the app on EAS (and submits it to TestFlight and Play internal testing), sets up TestFlight (test
+# information, review details, external groups and testers, from store/ios/testflight and secrets), and pushes the
+# store listing.
 # Run from main: gh workflow run mobile-release.yml -R scribeworksapp/scribeworks --ref main
 # A push to main that changes the app also runs it: build and submit for testers, the platform in the
-# MOBILE_AUTO_PLATFORM repository variable (default android). "[skip release]" in the head commit's message skips it.
-# Until the EXPO_TOKEN secret exists, a push run is skipped with a notice and a manual run fails, naming what to add
-# (docs/mobile-release.md, one-time setup).
+# MOBILE_AUTO_PLATFORM repository variable (default android), never the listing. Its TestFlight step sends the build
+# to external testers only when the TESTFLIGHT_EXTERNAL variable is true. "[skip release]" in the head commit's
+# message skips it.
+# Needs the secrets listed in docs/mobile-release.md; each job checks its own first. Until the EXPO_TOKEN secret exists, a
+# push run is skipped with a notice (the TestFlight job too), and a manual run that builds fails, naming what to add. A
+# manual run with build unticked does not need EXPO_TOKEN.
 
 on:
   push:
@@ -15,14 +20,30 @@ on:
   workflow_dispatch:
     inputs:
       platform:
-        description: Which platform to build
+        description: Which platform to build and list
         type: choice
         options: [all, ios, android]
         default: all
+      build:
+        description: Build the app on EAS (uses EAS build credits and takes the next version number)
+        type: boolean
+        default: true
       submit:
         description: Submit the build to TestFlight and Play internal testing (EAS --auto-submit)
         type: boolean
         default: true
+      listing:
+        description: Push the store listing
+        type: boolean
+        default: true
+      testflight:
+        description: Set up TestFlight (test information, review details, groups, testers) for the build, or for the newest build when not building
+        type: boolean
+        default: true
+      external:
+        description: Also send the build to the external TestFlight groups (Beta App Review)
+        type: boolean
+        default: false
 
 # A second run waits for the first; a build in progress is never cancelled.
 concurrency:
@@ -41,19 +62,27 @@ jobs:
     if: ${{ github.event_name != 'push' || !contains(github.event.head_commit.message, '[skip release]') }}
     runs-on: ubuntu-latest
     outputs:
-      ready: ${{ steps.token.outputs.ready }}
+      run: ${{ steps.token.outputs.run }}
     steps:
+      - name: Something must be ticked
+        if: ${{ github.event_name != 'push' && !inputs.build && !inputs.listing && !inputs.testflight }}
+        run: |
+          echo "::error::Tick build, listing or TestFlight: with none of them there is nothing to do."
+          exit 1
+      # run=false only for a push with no token: the build and TestFlight jobs are then skipped. A manual run that
+      # does not build never needs the token.
       - name: Check the Expo token
         id: token
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
           EVENT: ${{ github.event_name }}
+          BUILD: ${{ inputs.build }}
         run: |
-          if [ -n "$EXPO_TOKEN" ]; then
-            echo "ready=true" >> "$GITHUB_OUTPUT"
+          if [ -n "$EXPO_TOKEN" ] || { [ "$EVENT" != "push" ] && [ "$BUILD" != "true" ]; }; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          echo "ready=false" >> "$GITHUB_OUTPUT"
+          echo "run=false" >> "$GITHUB_OUTPUT"
           if [ "$EVENT" = "push" ]; then
             echo "::notice::No \`EXPO_TOKEN\` secret yet, so this merge is not built (docs/mobile-release.md)."
             exit 0
@@ -63,7 +92,7 @@ jobs:
 
   build:
     needs: guard
-    if: ${{ needs.guard.outputs.ready == 'true' }}
+    if: ${{ needs.guard.outputs.run == 'true' && (github.event_name == 'push' || inputs.build) }}
     runs-on: ubuntu-latest
     timeout-minutes: 120
     steps:
@@ -125,3 +154,98 @@ jobs:
         run: |
           echo "::error::EAS build failed with exit status $EAS_STATUS; any file that did build is in the app-builds artifact."
           exit 1
+
+  listing-ios:
+    needs: [guard, build]
+    if: ${{ !cancelled() && needs.guard.result == 'success' && github.event_name != 'push' && inputs.listing && (inputs.platform == 'all' || inputs.platform == 'ios') && (needs.build.result == 'success' || needs.build.result == 'skipped') }}
+    runs-on: ${{ vars.STORE_IOS_RUNNER || 'ubuntu-latest' }}
+    env:
+      ASC_API_KEY_ID: ${{ secrets.ASC_API_KEY_ID }}
+      ASC_API_KEY_ISSUER_ID: ${{ secrets.ASC_API_KEY_ISSUER_ID }}
+      ASC_API_KEY_P8: ${{ secrets.ASC_API_KEY_P8 }}
+      # Optional: the App Review contact and sign-in (each group all or none). Unset, App Store Connect keeps its own.
+      APP_REVIEW_FIRST_NAME: ${{ secrets.APP_REVIEW_FIRST_NAME }}
+      APP_REVIEW_LAST_NAME: ${{ secrets.APP_REVIEW_LAST_NAME }}
+      APP_REVIEW_EMAIL: ${{ secrets.APP_REVIEW_EMAIL }}
+      APP_REVIEW_PHONE: ${{ secrets.APP_REVIEW_PHONE }}
+      APP_REVIEW_DEMO_USER: ${{ secrets.APP_REVIEW_DEMO_USER }}
+      APP_REVIEW_DEMO_PASSWORD: ${{ secrets.APP_REVIEW_DEMO_PASSWORD }}
+    steps:
+      - name: Check the App Store Connect secrets
+        run: |
+          for name in ASC_API_KEY_ID ASC_API_KEY_ISSUER_ID ASC_API_KEY_P8; do
+            if [ -z "${!name}" ]; then
+              echo "::error::Add the \`$name\` repository secret first."
+              exit 1
+            fi
+          done
+      - uses: actions/checkout@v4
+      # The same version the build job wrote, so deliver names the Prepare for Submission version after it.
+      - name: Work out the version
+        env:
+          APP_VERSION_PATCH: ${{ github.run_number }}
+        run: echo "APP_VERSION=$(python3 store/app_version.py --print)" >> "$GITHUB_ENV"
+      # fastlane comes from store/Gemfile; the runner image has no bundler.
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "3.3"
+      - run: store/push_listing.sh ios push
+
+  # After the build reaches TestFlight (EAS --auto-submit), or on its own for the newest build when not building.
+  testflight:
+    needs: [guard, build]
+    if: >-
+      ${{ !cancelled() && needs.guard.result == 'success' && needs.guard.outputs.run == 'true'
+      && (github.event_name == 'push' || inputs.testflight)
+      && contains(fromJSON('["all", "ios"]'), github.event_name == 'push' && (vars.MOBILE_AUTO_PLATFORM || 'android') || inputs.platform)
+      && ((needs.build.result == 'success' && (github.event_name == 'push' || inputs.submit)) || needs.build.result == 'skipped') }}
+    runs-on: ubuntu-latest
+    # Apple takes 5 to 30 minutes to process an upload; store/testflight.py waits up to 60.
+    timeout-minutes: 75
+    env:
+      ASC_API_KEY_ID: ${{ secrets.ASC_API_KEY_ID }}
+      ASC_API_KEY_ISSUER_ID: ${{ secrets.ASC_API_KEY_ISSUER_ID }}
+      ASC_API_KEY_P8: ${{ secrets.ASC_API_KEY_P8 }}
+      APP_REVIEW_FIRST_NAME: ${{ secrets.APP_REVIEW_FIRST_NAME }}
+      APP_REVIEW_LAST_NAME: ${{ secrets.APP_REVIEW_LAST_NAME }}
+      APP_REVIEW_EMAIL: ${{ secrets.APP_REVIEW_EMAIL }}
+      APP_REVIEW_PHONE: ${{ secrets.APP_REVIEW_PHONE }}
+      APP_REVIEW_DEMO_USER: ${{ secrets.APP_REVIEW_DEMO_USER }}
+      APP_REVIEW_DEMO_PASSWORD: ${{ secrets.APP_REVIEW_DEMO_PASSWORD }}
+      TESTFLIGHT_FEEDBACK_EMAIL: ${{ secrets.TESTFLIGHT_FEEDBACK_EMAIL }}
+      TESTFLIGHT_TESTERS: ${{ secrets.TESTFLIGHT_TESTERS }}
+      BUILT: ${{ needs.build.result == 'success' }}
+      EXTERNAL: ${{ github.event_name == 'push' && vars.TESTFLIGHT_EXTERNAL == 'true' || github.event_name != 'push' && inputs.external }}
+    steps:
+      - uses: actions/checkout@v4
+      # The same version the build job wrote, so the step waits for that build and no other.
+      - name: Set up TestFlight
+        env:
+          APP_VERSION_PATCH: ${{ github.run_number }}
+        run: |
+          args=()
+          if [ "$BUILT" = "true" ]; then
+            args+=(--version "$(python3 store/app_version.py --print)" --headline "$(git log -1 --format=%s)")
+          fi
+          if [ "$EXTERNAL" = "true" ]; then args+=(--external); fi
+          python3 -I store/testflight.py "${args[@]}"
+
+  listing-android:
+    needs: [guard, build]
+    if: ${{ !cancelled() && needs.guard.result == 'success' && github.event_name != 'push' && inputs.listing && (inputs.platform == 'all' || inputs.platform == 'android') && (needs.build.result == 'success' || needs.build.result == 'skipped') }}
+    runs-on: ubuntu-latest
+    env:
+      GOOGLE_PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
+    steps:
+      - name: Check the Play service account
+        run: |
+          if [ -z "$GOOGLE_PLAY_SERVICE_ACCOUNT_JSON" ]; then
+            echo "::error::Add the \`GOOGLE_PLAY_SERVICE_ACCOUNT_JSON\` repository secret first."
+            exit 1
+          fi
+      - uses: actions/checkout@v4
+      # fastlane comes from store/Gemfile; the runner image has no bundler.
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "3.3"
+      - run: store/push_listing.sh android push

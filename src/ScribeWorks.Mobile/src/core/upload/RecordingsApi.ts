@@ -31,6 +31,8 @@ export interface CreateRecordingRequest {
   segments: Segment[];
   // The recording's webhook opt-out: false keeps its events away from webhooks.
   sendToWebhooks: boolean;
+  // Sent only when the recording has marks.
+  bookmarksMs?: number[];
 }
 
 // C3 /api/me.

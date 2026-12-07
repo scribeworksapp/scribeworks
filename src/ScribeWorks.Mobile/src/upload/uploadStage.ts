@@ -3,6 +3,7 @@ import { uploadAccepts } from '../core/pipeline/Pipeline';
 import type { LocalRecording } from '../core/recordings/types';
 import { ApiFailure, type RecordingsApi } from '../core/upload/RecordingsApi';
 import type { UploadSettings } from '../core/upload/UploadSettings';
+import type { MobileDataOnce } from '../core/upload/MobileDataOnce';
 import { cleanUpAudio, hasLocalAudioOnServer } from './audioHousekeeping';
 import { buildCreateRequest } from './createRequest';
 
@@ -26,6 +27,8 @@ export interface UploadStageDeps {
   random: () => number;
   removeFile: (uri: string) => Promise<void>;
   now: () => string;
+  // Recordings let go out over mobile data just this once; consumed when the row is uploaded.
+  mobileDataOnce?: MobileDataOnce;
 }
 
 // An uploaded row whose audio the person asked to send just this once ("Upload audio for this one").
@@ -48,6 +51,17 @@ function isAudioOnceSend(rec: LocalRecording): boolean {
   );
 }
 
+// RecordingsApi takes no signal, so the stage stops waiting for the request when the signal aborts: the drain
+// returns at once and the row goes back to where it was, instead of holding a closing window open.
+function abortable<T>(work: Promise<T>, signal: AbortSignal): Promise<T> {
+  if (signal.aborted) return Promise.reject(new Error('Upload aborted'));
+  return new Promise<T>((resolve, reject) => {
+    const onAbort = () => reject(new Error('Upload aborted'));
+    signal.addEventListener('abort', onAbort, { once: true });
+    work.then(resolve, reject).finally(() => signal.removeEventListener('abort', onAbort));
+  });
+}
+
 export function createUploadStage(deps: UploadStageDeps): Stage {
   const { api, settings } = deps;
   return {
@@ -65,7 +79,11 @@ export function createUploadStage(deps: UploadStageDeps): Stage {
         return;
       }
       const { uploadAudio, useMobileData } = settings.get();
-      if (!(await deps.networkAllowed(useMobileData))) {
+      if (
+        !(await deps.networkAllowed(
+          useMobileData || (deps.mobileDataOnce?.has(initial.id) ?? false),
+        ))
+      ) {
         await repo.update(initial.id, { stage: 'waiting_network' });
         return;
       }
@@ -75,16 +93,18 @@ export function createUploadStage(deps: UploadStageDeps): Stage {
         let rec = (await repo.get(initial.id)) ?? initial;
         if (!rec.serverId) {
           const segments = await repo.segments(rec.id);
-          const created = await api.createRecording(
-            buildCreateRequest(rec, segments, deps.phoneName),
+          const created = await abortable(
+            api.createRecording(buildCreateRequest(rec, segments, deps.phoneName)),
+            signal,
           );
           rec = await repo.update(rec.id, { serverId: created.id });
         }
         if ((uploadAudio || rec.uploadAudioOnce) && rec.audioUri && !rec.audioUploaded) {
-          await api.putAudio(rec.serverId as string, rec.audioUri, rec.mimeType);
+          await abortable(api.putAudio(rec.serverId as string, rec.audioUri, rec.mimeType), signal);
           await repo.update(rec.id, { audioUploaded: true, uploadAudioOnce: false });
         }
         await repo.update(rec.id, { stage: 'uploaded', progress: 1, uploadedAt: deps.now() });
+        deps.mobileDataOnce?.consume(rec.id);
       };
 
       for (let tries = 1; ; tries++) {
@@ -92,7 +112,11 @@ export function createUploadStage(deps: UploadStageDeps): Stage {
           await attempt();
           return;
         } catch (error) {
-          if (signal.aborted) throw error;
+          if (signal.aborted) {
+            // Not a failure: the row goes back to the stage it was in, to be picked up by the next drain.
+            await repo.update(initial.id, { stage: initial.stage });
+            throw error;
+          }
           if (!(error instanceof ApiFailure)) throw error;
           if (error.kind === 'pending') {
             await repo.update(initial.id, { stage: 'waiting_approval' });

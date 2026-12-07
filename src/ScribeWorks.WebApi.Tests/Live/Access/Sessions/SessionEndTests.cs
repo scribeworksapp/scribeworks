@@ -1,20 +1,32 @@
 using System.Net;
 using Microsoft.AspNetCore.Http.Connections;
+using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.DependencyInjection;
+using ScribeWorks.WebApi.Features.Live;
 using ScribeWorks.WebApi.Features.Live.Access;
 
 namespace ScribeWorks.WebApi.Tests.Live.Access.Sessions;
 
-// Contract L3, device session end: ending a phone's session aborts the hub connections it opened, at once, and a connection
-// whose session ended as it opened is aborted too.
+// Contract L3, device session end: ending a phone's session aborts hub connections it opened at once, and connections whose
+// session ended as they opened are aborted too. Long-polling session-end shapes live in dedicated fixtures (401 and clean abort).
 [TestFixture(HttpTransportType.WebSockets)]
 [TestFixture(HttpTransportType.LongPolling)]
 public sealed class SessionEndTests(HttpTransportType transport) : LiveSessionsFixture(transport)
 {
+    private static readonly TimeSpan HubWait = TimeSpan.FromSeconds(10);
+
     private readonly EndsSessionBeforeCheck _endsBeforeCheck = new();
 
-    protected override Action<IServiceCollection>? ConfigureTestServices => services => services.AddSingleton<IHubSessionCheck>(provider =>
-        _endsBeforeCheck.Around(new HubSessionCheck(provider.GetRequiredService<IServiceScopeFactory>()), provider));
+    private readonly LiveHubSessionTestFilter _hubFilter = new();
+
+    protected override Action<IServiceCollection>? ConfigureTestServices => services =>
+    {
+        services.AddSingleton(_endsBeforeCheck);
+        services.AddSingleton(_hubFilter);
+        services.AddSignalR().AddHubOptions<LiveHub>(options => options.AddFilter<LiveHubSessionTestFilter>());
+        services.AddSingleton<IHubSessionCheck>(provider =>
+            _endsBeforeCheck.Around(new HubSessionCheck(provider.GetRequiredService<IServiceScopeFactory>()), provider));
+    };
 
     [Test]
     public async Task EndDevice_WhenConnected_ShouldCloseItsSocketAtOnce()
@@ -54,22 +66,40 @@ public sealed class SessionEndTests(HttpTransportType transport) : LiveSessionsF
         (await person.DeleteAsync($"/api/auth/device-sessions/{SessionIdOf(ended)}")).StatusCode.ShouldBe(HttpStatusCode.NoContent);
 
         await endedPhone.ClosedAsync();
-        // The person's devices changed, so the kept phone hears that first (contract L1).
         (await keptPhone.NextAsync()).GetProperty("type").GetString().ShouldBe("devicesChanged");
         await ShouldStillReceiveAsync(keptPhone, email);
     }
 
     [Test]
-    public async Task Connect_WhenDeviceSessionEndedJustBefore_ShouldBeAborted()
+    public async Task Connect_WhenDeviceSessionEndedJustBeforeOnWebSockets_ShouldCloseCleanly()
     {
-        using var person = ClientFor(await TestUsers.ApprovedAsync("ended-as-it-opened@example.test"));
+        if (Transport != HttpTransportType.WebSockets)
+        {
+            Assert.Ignore("WebSockets-only session-end abort shape.");
+        }
+        await RunCleanAbortAsync("ended-ws@example.test");
+    }
+
+    private async Task RunCleanAbortAsync(string email)
+    {
+        using var person = ClientFor(await TestUsers.ApprovedAsync(email));
         var exchange = await SignInPhoneAsync(person);
+        _hubFilter.Reset();
         _endsBeforeCheck.Arm(Guid.Parse(SessionIdOf(exchange)));
         await using var phone = UnprobedConnection.Create(Factory, SecretOf(exchange), Transport);
 
         await phone.StartAsync();
 
-        (await phone.ClosedAsync()).ShouldBeNull("an abort closes without an error; a crash in OnConnectedAsync closes with one");
+        (await phone.ClosedAsync()).ShouldBeNull("a server abort closes without a client error");
         _endsBeforeCheck.Ended.ShouldBeTrue();
+        var connectionId = await _hubFilter.WaitForConnectionIdAsync(HubWait);
+        await AssertServerAbortedWithoutThrowAsync(connectionId);
+    }
+
+    private async Task AssertServerAbortedWithoutThrowAsync(string connectionId)
+    {
+        var outcome = await _hubFilter.WaitForObservationAsync(connectionId, HubWait);
+        outcome.OnConnectedThrew.ShouldBeFalse("LiveHub.OnConnectedAsync must abort, not throw");
+        (outcome.ServerAborted || outcome.Disconnected).ShouldBeTrue("the server must abort or disconnect the connection");
     }
 }

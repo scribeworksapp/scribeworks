@@ -7,6 +7,10 @@ import { createRepo } from './repo';
 export interface HostedPipeline extends Pipeline {
   // false: the stage in progress finishes, then no stage picks up another row until true.
   setActive(active: boolean): void;
+  // Aborts the stage in progress and resolves once the pipeline is idle. resume() then returns rows to their waiting stage.
+  stop(): Promise<void>;
+  // Resolves when no drain is running or pending.
+  idle(): Promise<void>;
 }
 
 export function isHostedPipeline(pipeline: Pipeline): pipeline is HostedPipeline {
@@ -31,11 +35,17 @@ export function createPipeline(options: PipelineOptions): HostedPipeline {
     signal: new AbortController().signal,
     now: () => new Date().toISOString(),
   });
+  const setActive = (next: boolean) => {
+    active = next;
+  };
   return {
     kick: runner.kick,
     resume: runner.resume,
-    setActive(next) {
-      active = next;
+    setActive,
+    async stop() {
+      setActive(false);
+      await runner.stop();
     },
+    idle: runner.idle,
   };
 }

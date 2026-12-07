@@ -1,6 +1,8 @@
 import type { LiveConnection, LiveConnectionOptions } from '@scribeworks/core';
 import type { AudioDecoder } from '../core/audio/AudioDecoder';
 import type { NearbyDevicesStore } from '../core/devices/NearbyDevicesStore';
+import type { CardPermission } from '../core/recorder/CardPermission';
+import type { MicSource } from '../core/recorder/MicSource';
 import type { Pipeline, Stage } from '../core/pipeline/Pipeline';
 import type { RecordingsRepo } from '../core/recordings/RecordingsRepo';
 import type { SessionStore } from '../core/session/SessionStore';
@@ -13,6 +15,11 @@ import type { PowerPolicy } from '../core/transcribe/PowerPolicy';
 import type { Transcriber } from '../core/transcribe/Transcriber';
 import type { RecordingsApi } from '../core/upload/RecordingsApi';
 import type { UploadSettings } from '../core/upload/UploadSettings';
+import type { LockCardPresenter } from '../core/lockedSync/LockCardPresenter';
+import type { LockedSyncSettings } from '../core/lockedSync/LockedSyncSettings';
+import type { ThermalPolicy } from '../core/transcribe/ThermalPolicy';
+import type { MobileDataOnce } from '../core/upload/MobileDataOnce';
+import type { LockedSyncNative } from '../../modules/lock-card';
 import type { VocabularyStore } from '../core/vocabulary/VocabularyStore';
 import type { AgentsApi } from '../agents/agentsApi';
 import type { WebhooksApi } from '../core/webhooks/WebhooksApi';
@@ -36,12 +43,22 @@ export interface Services {
   deviceDiscovery: DeviceDiscovery;
   sources: SourcesRegistry;
   pipeline: Pipeline;
+  // The phone mic's recording session, and whether the lock-screen card can show; one instance per JS runtime.
+  mic: MicSource;
+  cardPermission: CardPermission;
   transcribeStage: Stage;
   uploadStage: Stage;
   // The last synced vocabulary (C-V7), kept on the phone.
   vocabularyStore: VocabularyStore;
   // Fetches the merged vocabulary and saves it to vocabularyStore when its stamp changed. Resolves when done.
   syncVocabulary: () => Promise<void>;
+  // Locked sync (SCR-560): the native background windows, their settings, the phone's heat, the recordings let out over
+  // mobile data once, and the words of the lock-screen card.
+  lockedSync: LockedSyncNative;
+  lockedSyncSettings: LockedSyncSettings;
+  thermal: ThermalPolicy;
+  mobileDataOnce: MobileDataOnce;
+  lockCardPresenter: LockCardPresenter;
   // Opens a connection to the server's live hub (contract L4); specs pass createFakeLiveConnection.
   live: (options: LiveConnectionOptions) => LiveConnection;
 }

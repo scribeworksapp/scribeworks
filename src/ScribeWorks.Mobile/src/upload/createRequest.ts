@@ -22,5 +22,6 @@ export function buildCreateRequest(
     engine: rec.engine,
     segments,
     sendToWebhooks: rec.sendToWebhooks,
+    ...(rec.bookmarksMs?.length ? { bookmarksMs: rec.bookmarksMs } : {}),
   };
 }

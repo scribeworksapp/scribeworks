@@ -21,7 +21,11 @@ export interface Stage {
 }
 
 // What the transcribe and upload stages pick up, shared by the real stages and the fakes.
-export const transcribeAccepts: readonly PipelineStage[] = ['queued', 'paused_battery'];
+export const transcribeAccepts: readonly PipelineStage[] = [
+  'queued',
+  'paused_battery',
+  'paused_hot',
+];
 export const uploadAccepts: readonly PipelineStage[] = [
   'transcribed',
   'waiting_network',

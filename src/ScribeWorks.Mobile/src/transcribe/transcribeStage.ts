@@ -3,6 +3,7 @@ import { transcribeAccepts } from '../core/pipeline/Pipeline';
 import type { AudioDecoder } from '../core/audio/AudioDecoder';
 import type { ModelStore } from '../core/transcribe/ModelStore';
 import type { PowerPolicy } from '../core/transcribe/PowerPolicy';
+import type { ThermalPolicy } from '../core/transcribe/ThermalPolicy';
 import type { Transcriber } from '../core/transcribe/Transcriber';
 import { countWords } from './countWords';
 
@@ -14,6 +15,8 @@ export interface TranscribeStageDeps {
   decoder: AudioDecoder;
   models: ModelStore;
   power: PowerPolicy;
+  // Pauses transcription while the phone is hot.
+  thermal?: ThermalPolicy;
 }
 
 // Transcribes a queued or battery-paused recording. Segments are appended as they come, so a stop for any reason
@@ -23,8 +26,10 @@ export function createTranscribeStage({
   decoder,
   models,
   power,
+  thermal,
 }: TranscribeStageDeps): Stage {
   const lowOnPower = () => power.level < PAUSE_BELOW_LEVEL && !power.charging;
+  const tooHot = () => thermal?.hot === true;
   return {
     name: 'transcribe',
     accepts: (rec) => transcribeAccepts.includes(rec.stage),
@@ -32,6 +37,10 @@ export function createTranscribeStage({
       if (rec.audioUri === null) throw new Error('The recording has no audio file.');
       if (lowOnPower()) {
         await repo.update(rec.id, { stage: 'paused_battery' });
+        return;
+      }
+      if (tooHot()) {
+        await repo.update(rec.id, { stage: 'paused_hot' });
         return;
       }
       await repo.update(rec.id, { stage: 'transcribing' });
@@ -44,10 +53,14 @@ export function createTranscribeStage({
       const stop = new AbortController();
       const abortOnSignal = () => stop.abort();
       signal.addEventListener('abort', abortOnSignal);
-      let paused = false;
+      // Why the run stopped. A low battery outranks heat: it can start while a hot stop is already in progress.
+      let paused: 'battery' | 'hot' | null = null;
       const checkPower = () => {
-        if (!paused && lowOnPower()) {
-          paused = true;
+        if (lowOnPower() && paused !== 'battery') {
+          paused = 'battery';
+          stop.abort();
+        } else if (paused === null && tooHot()) {
+          paused = 'hot';
           stop.abort();
         }
       };
@@ -71,7 +84,9 @@ export function createTranscribeStage({
         await appending;
         if (signal.aborted) throw new Error('Transcription was stopped.');
         if (paused) {
-          await repo.update(rec.id, { stage: 'paused_battery' });
+          await repo.update(rec.id, {
+            stage: paused === 'battery' ? 'paused_battery' : 'paused_hot',
+          });
           return;
         }
         const words = (await repo.segments(rec.id)).reduce((n, s) => n + countWords(s.text), 0);

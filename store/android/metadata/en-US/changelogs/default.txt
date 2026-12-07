@@ -1,0 +1,1 @@
+First release: record or import audio, get the transcript on your phone, see who said what, and sign in to your own ScribeWorks server to read and search it on the web.

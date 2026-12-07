@@ -53,6 +53,9 @@ public class Recording
     // False keeps the recording out of every webhook, personal and server.
     public bool SendToWebhooks { get; set; } = true;
 
+    // Bookmark offsets into the recording in ms, ascending, no duplicates; one JSON text column. Nothing reads them back yet.
+    public IReadOnlyList<long> BookmarksMs { get; set; } = [];
+
     public DateTimeOffset? DeletedAt { get; set; }
 
     public LinkScope LinkScope { get; set; } = LinkScope.People;

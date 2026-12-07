@@ -1,8 +1,15 @@
 import { createFakeLiveConnection } from '@scribeworks/core/testing';
 import { createFakeAudioDecoder } from '../core/audio/fakeAudioDecoder';
+import { createFakeLockCardPresenter } from '../core/lockedSync/fakeLockCardPresenter';
+import { createFakeLockedSync } from '../core/lockedSync/fakeLockedSync';
+import { createFakeLockedSyncSettings } from '../core/lockedSync/fakeLockedSyncSettings';
+import { createFakeThermal } from '../core/transcribe/fakeThermal';
+import { createMobileDataOnce } from '../core/upload/MobileDataOnce';
 import { createFakeNearbyDevicesStore } from '../core/devices/fakeNearbyDevicesStore';
 import { createFakePipeline } from '../core/pipeline/fakePipeline';
 import { createFakeTranscribeStage, createFakeUploadStage } from '../core/pipeline/fakeStages';
+import { createFakeCardPermission } from '../core/recorder/fakeCardPermission';
+import { createFakeMicSource } from '../core/recorder/fakeMicSource';
 import { createFakeRecordingsRepo } from '../core/recordings/fakeRecordingsRepo';
 import { createFakeSessionStore } from '../core/session/fakeSessionStore';
 import {
@@ -44,10 +51,17 @@ export function createCoreFakeServices(): Services {
     deviceDiscovery: createFakeDeviceDiscovery(),
     sources: createFakeSources(),
     pipeline: createFakePipeline(),
+    mic: createFakeMicSource(),
+    cardPermission: createFakeCardPermission(),
     transcribeStage: createFakeTranscribeStage(),
     uploadStage: createFakeUploadStage(),
     vocabularyStore: createFakeVocabularyStore(),
     syncVocabulary: async () => undefined,
+    lockedSync: createFakeLockedSync(),
+    lockedSyncSettings: createFakeLockedSyncSettings(),
+    thermal: createFakeThermal(),
+    mobileDataOnce: createMobileDataOnce(),
+    lockCardPresenter: createFakeLockCardPresenter(),
     live: () => createFakeLiveConnection(),
   };
 }

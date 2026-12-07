@@ -9,14 +9,19 @@
     "ios": {
       "bundleIdentifier": "app.scribeworks.mobile",
       "supportsTablet": false,
+      "entitlements": {
+        "com.apple.security.application-groups": ["group.app.scribeworks.mobile"]
+      },
       "infoPlist": {
         "NSAppTransportSecurity": {
           "NSAllowsLocalNetworking": true
         },
         "ITSAppUsesNonExemptEncryption": false,
         "NSMicrophoneUsageDescription": "ScribeWorks uses the microphone to record audio on this phone when you tap Record. The recording is transcribed on the phone and then uploaded to your own server.",
-        "NSBluetoothAlwaysUsageDescription": "ScribeWorks uses Bluetooth to find your Plaud recorder when it is nearby and copy its recordings to this phone.",
-        "UIBackgroundModes": ["bluetooth-central", "audio"]
+        "NSBluetoothAlwaysUsageDescription": "ScribeWorks uses Bluetooth to find your voice recorder when it is nearby and copy its recordings to this phone.",
+        "UIBackgroundModes": ["bluetooth-central", "audio", "processing"],
+        "BGTaskSchedulerPermittedIdentifiers": ["app.scribeworks.mobile.sync.*"],
+        "NSSupportsLiveActivities": true
       }
     },
     "android": {
@@ -44,6 +49,7 @@
     },
     "plugins": [
       "expo-router",
+      "@bacons/apple-targets",
       [
         "expo-splash-screen",
         {
@@ -78,7 +84,7 @@
         {
           "microphonePermission": "ScribeWorks uses the microphone to record audio on this phone when you tap Record. The recording is transcribed on the phone and then uploaded to your own server.",
           "recordAudioAndroid": true,
-          "enableBackgroundRecording": true,
+          "enableBackgroundRecording": false,
           "enableBackgroundPlayback": true
         }
       ],
@@ -98,7 +104,7 @@
           "isBackgroundEnabled": true,
           "modes": ["central"],
           "neverForLocation": true,
-          "bluetoothAlwaysPermission": "ScribeWorks uses Bluetooth to find your Plaud recorder when it is nearby and copy its recordings to this phone."
+          "bluetoothAlwaysPermission": "ScribeWorks uses Bluetooth to find your voice recorder when it is nearby and copy its recordings to this phone."
         }
       ],
       [

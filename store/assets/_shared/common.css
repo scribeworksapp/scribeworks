@@ -1,0 +1,65 @@
+/* Brand tokens, copied from design/brand/tokens.css (the SCR-13 Rubric palette, light and dark). Re-copy if they change.
+   The fonts are the web app's own (@fontsource/noto-sans, installed by `cd src && pnpm install`), so no network. */
+@font-face { font-family: 'Noto Sans'; font-weight: 400; src: url('../../../src/ScribeWorks.Client/node_modules/@fontsource/noto-sans/files/noto-sans-latin-400-normal.woff2'); }
+@font-face { font-family: 'Noto Sans'; font-weight: 500; src: url('../../../src/ScribeWorks.Client/node_modules/@fontsource/noto-sans/files/noto-sans-latin-500-normal.woff2'); }
+@font-face { font-family: 'Noto Sans'; font-weight: 600; src: url('../../../src/ScribeWorks.Client/node_modules/@fontsource/noto-sans/files/noto-sans-latin-600-normal.woff2'); }
+@font-face { font-family: 'Noto Sans'; font-weight: 700; src: url('../../../src/ScribeWorks.Client/node_modules/@fontsource/noto-sans/files/noto-sans-latin-700-normal.woff2'); }
+@font-face { font-family: 'Noto Sans'; font-weight: 800; src: url('../../../src/ScribeWorks.Client/node_modules/@fontsource/noto-sans/files/noto-sans-latin-800-normal.woff2'); }
+
+:root {
+  --font: 'Noto Sans', system-ui, sans-serif;
+  --color-ground: #faf7f2;
+  --color-panel: #ffffff;
+  --color-edge: #e8e1d6;
+  --color-edge-strong: #d6ccbe;
+  --color-ink: #1d1a17;
+  --color-ink-dim: #2f2a26;
+  --color-ink-muted: #6b635a;
+  --color-ink-faint: #756d64;
+  --color-signal: #c8401e;
+  --color-signal-ink: #ffffff;
+  --color-signal-text: #b23517;
+  --color-signal-soft: #fbe7df;
+  --color-danger: #a3123a;
+  --color-danger-soft: #fbe4ea;
+  --color-ok: #18794e;
+  --color-ok-soft: #e3f4ea;
+  --color-info: #2f5d8a;
+  --color-info-soft: #e4edf6;
+  --color-wait: #8a6100;
+  --color-wait-soft: #f8efd6;
+}
+/* The dark values of the same tokens (tokens.css's prefers-color-scheme: dark block), for anything marked .dark. */
+.dark {
+  --color-ground: #151210;
+  --color-panel: #1e1a17;
+  --color-edge: #2f2925;
+  --color-edge-strong: #3d3530;
+  --color-ink: #f3eee7;
+  --color-ink-dim: #e2dbd2;
+  --color-ink-muted: #a89f95;
+  --color-ink-faint: #968d83;
+  --color-signal: #f0643f;
+  --color-signal-ink: #1a0d08;
+  --color-signal-text: #f47a58;
+  --color-signal-soft: #3a211a;
+  --color-danger: #ff7a98;
+  --color-danger-soft: #3d1a24;
+  --color-ok: #4cc38a;
+  --color-ok-soft: #15302a;
+  --color-info: #8bb8e8;
+  --color-info-soft: #1b2733;
+  --color-wait: #e0b24f;
+  --color-wait-soft: #2f2715;
+}
+/* The marketing ground: the dark ground with a soft glow of the light signal colour from the bottom right. */
+:root {
+  --night-surface:
+    radial-gradient(1100px 760px at 88% 108%, color-mix(in srgb, #c8401e 42%, transparent), transparent 64%),
+    radial-gradient(900px 600px at -5% -10%, color-mix(in srgb, #c8401e 10%, transparent), transparent 60%),
+    #151210;
+  --night-ink: #f3eee7;
+  --night-dim: #e2dbd2;
+}
+* { box-sizing: border-box; margin: 0; }
+html, body { background: #888; font-family: var(--font); -webkit-font-smoothing: antialiased; }

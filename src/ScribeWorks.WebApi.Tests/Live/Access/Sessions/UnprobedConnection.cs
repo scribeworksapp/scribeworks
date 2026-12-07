@@ -17,9 +17,12 @@ public sealed class UnprobedConnection : IAsyncDisposable
 
     private readonly TaskCompletionSource<Exception?> _closed = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
-    private UnprobedConnection(HubConnection connection)
+    private readonly LongPollingSessionEndSynchronizer? _longPollingSync;
+
+    private UnprobedConnection(HubConnection connection, LongPollingSessionEndSynchronizer? longPollingSync)
     {
         _connection = connection;
+        _longPollingSync = longPollingSync;
         _connection.Closed += error =>
         {
             _closed.TrySetResult(error);
@@ -27,16 +30,30 @@ public sealed class UnprobedConnection : IAsyncDisposable
         };
     }
 
-    public static UnprobedConnection Create(WebApplicationFactory<ApiMarker> factory, string secret, HttpTransportType transport)
+    public static UnprobedConnection Create(
+        WebApplicationFactory<ApiMarker> factory,
+        string secret,
+        HttpTransportType transport,
+        LongPollingSessionEndSynchronizer? longPollingSync = null)
     {
         var server = factory.Server;
         var authorization = $"Bearer {secret}";
+        HubHttpCapture? httpCapture = longPollingSync != null ? new(longPollingSync) : null;
         var connection = new HubConnectionBuilder()
             .WithUrl(new Uri(server.BaseAddress, LiveHub.PATH), options =>
             {
                 options.Transports = transport;
                 options.Headers["Authorization"] = authorization;
-                options.HttpMessageHandlerFactory = _ => server.CreateHandler();
+                options.HttpMessageHandlerFactory = _ =>
+                {
+                    var inner = server.CreateHandler();
+                    if (httpCapture != null)
+                    {
+                        httpCapture.InnerHandler = inner;
+                        return httpCapture;
+                    }
+                    return inner;
+                };
                 options.WebSocketFactory = async (context, cancellationToken) =>
                 {
                     var client = server.CreateWebSocketClient();
@@ -45,7 +62,7 @@ public sealed class UnprobedConnection : IAsyncDisposable
                 };
             })
             .Build();
-        return new UnprobedConnection(connection);
+        return new UnprobedConnection(connection, longPollingSync);
     }
 
     public Task StartAsync() => _connection.StartAsync();
@@ -62,5 +79,9 @@ public sealed class UnprobedConnection : IAsyncDisposable
         return await _closed.Task;
     }
 
-    public ValueTask DisposeAsync() => _connection.DisposeAsync();
+    public async ValueTask DisposeAsync()
+    {
+        _longPollingSync?.ReleaseHeldPollIfAny();
+        await _connection.DisposeAsync();
+    }
 }
