@@ -50,6 +50,12 @@ export function SpeakersCard() {
         )}
       </div>
 
+      {speakers.sourceTag && (
+        <p className="mt-2 w-fit rounded-full border border-edge px-2.5 py-0.5 text-meta font-semibold text-ink-muted">
+          {speakers.sourceTag}
+        </p>
+      )}
+
       {speakers.state === 'none' && (
         <p className="mt-3 text-sm text-ink-muted">Speakers have not been identified yet.</p>
       )}
@@ -146,6 +152,11 @@ export function SpeakersCard() {
             <p className="mt-3 border-t border-edge pt-3 text-meta text-ink-muted">
               Wrong person on a line? Select the lines and move them. Two speakers who are one
               person: ⋯ › Merge.
+            </p>
+          )}
+          {speakers.footerLabel && (
+            <p className="mt-3 border-t border-edge pt-3 text-meta text-ink-muted">
+              {speakers.footerLabel}
             </p>
           )}
           {speakers.shortLabel && (

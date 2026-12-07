@@ -26,14 +26,23 @@ export function IdentifyAgainDialog({
   onClose: () => void;
 }) {
   const { recording, apply } = useSpeakerActions();
+  const onPhone = recording.speakers.source === 'phone';
   const [keepFixes, setKeepFixes] = useState(true);
-  const [expected, setExpected] = useState<number | null>(initialExpected);
+  const [expected, setExpected] = useState<number | null>(
+    initialExpected ?? (onPhone ? recording.speakers.peopleCount : null),
+  );
   const [error, setError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
   const titleId = useId();
   const dialog = useRef<HTMLDivElement>(null);
   useModal(dialog, onClose, 'input[type="radio"]:checked', { trap: false });
   const fixes = recording.speakers.fixesLabel;
+
+  const found = recording.speakers.peopleCount;
+  const options =
+    onPhone && found !== null && !counts.includes(found)
+      ? [...counts, found].sort((a, b) => a - b)
+      : counts;
 
   const submit = async () => {
     setSending(true);
@@ -50,8 +59,14 @@ export function IdentifyAgainDialog({
   return (
     <div ref={dialog} role="dialog" aria-labelledby={titleId} className="panel mt-3 grid gap-3 p-4">
       <h3 id={titleId} className="text-base font-bold text-ink">
-        Identify speakers again?
+        {onPhone ? 'Identify speakers again on your server' : 'Identify speakers again?'}
       </h3>
+      {onPhone && (
+        <p className="text-meta text-ink-muted">
+          Your server listens to the uploaded audio and finds the speakers again. The phone’s result
+          is replaced. The transcript text doesn’t change.
+        </p>
+      )}
       {fixes && <p className="text-meta text-ink-muted">{fixes}</p>}
       <fieldset className="grid gap-2 text-sm text-ink">
         <legend className="sr-only">What happens to your fixes</legend>
@@ -75,7 +90,7 @@ export function IdentifyAgainDialog({
         </label>
       </fieldset>
       <label className="flex items-center justify-between gap-2 text-sm text-ink">
-        Expected speakers
+        {onPhone ? 'People' : 'Expected speakers'}
         <select
           className="rounded-lg border border-edge bg-panel px-2 py-1"
           value={expected === null ? '' : String(expected)}
@@ -84,9 +99,11 @@ export function IdentifyAgainDialog({
           }
         >
           <option value="">Detect</option>
-          {counts.map((count) => (
+          {options.map((count) => (
             <option key={count} value={count}>
-              {count}
+              {onPhone && count === recording.speakers.peopleCount
+                ? `${count} (what the phone found)`
+                : count}
             </option>
           ))}
         </select>

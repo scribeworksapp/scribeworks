@@ -52,6 +52,7 @@ import { WriteAsSheet } from './cleanup/WriteAsSheet';
 import { IdentifyingLine } from './speakers/IdentifyingLine';
 import { NameSpeakerSheet } from './speakers/NameSpeakerSheet';
 import { NoSpeakersNotice } from './speakers/NoSpeakersNotice';
+import { isPhoneFallback } from './speakers/PhoneSpeakersNotice';
 import { PhoneSpeakersPanel } from './speakers/PhoneSpeakersPanel';
 import { ProcessingSteps } from './speakers/ProcessingSteps';
 import { SpeakersTranscript } from './speakers/SpeakersTranscript';
@@ -65,12 +66,14 @@ export function RecordingScreen({ now = () => new Date() }: { now?: () => Date }
   const { colors } = useTheme();
   const router = useRouter();
   const { id, notice } = useLocalSearchParams<{ id: string; notice?: string }>();
-  const { repo, pipeline, models, webhooks, speakers, session, speakerWindows } = useServices();
+  const { repo, pipeline, models, webhooks, speakers, session, speakerWindows, uploadSettings } =
+    useServices();
   const [rec, setRec] = useState<LocalRecording | undefined>();
   // The first lookup has not returned yet: until it has, the row is not "missing", it is loading.
   const [loaded, setLoaded] = useState(false);
   const [, rerender] = useState(0);
   useEffect(() => models.subscribe(() => rerender((n) => n + 1)), [models]);
+  useEffect(() => uploadSettings.subscribe(() => rerender((n) => n + 1)), [uploadSettings]);
   const waitingForModel = models.state(models.selectedId()).status !== 'ready';
   const [dragFraction, setDragFraction] = useState<number | null>(null);
   const trackWidth = useRef(0);
@@ -118,6 +121,8 @@ export function RecordingScreen({ now = () => new Date() }: { now?: () => Date }
   }, [tab, scrollTo, rows]);
   const speakerView = useSpeakers(rec?.serverId, rec?.audioUploaded);
   const [namingId, setNamingId] = useState<string | null>(null);
+  // The phone's own speakers panel is showing the lines, so the plain list stays out (they would show twice).
+  const [phonePanelShowing, setPhonePanelShowing] = useState(false);
 
   useEffect(() => {
     let live = true;
@@ -213,6 +218,13 @@ export function RecordingScreen({ now = () => new Date() }: { now?: () => Date }
     ? activeSegmentIndex(speakersRecording.segments, playedMs)
     : -1;
   const naming = speakersRecording?.speakers.rows.find((r) => r.id === namingId) ?? null;
+
+  // P5 also shows for a phone fallback before the server has a view: with Upload audio on the audio is on its way.
+  const phoneFallback = isPhoneFallback(rec.speakers) && speakersState !== 'done';
+  const noticeUploading =
+    rec.uploadAudioOnce === true && !rec.audioUploaded && !rec.error
+      ? true
+      : phoneFallback && uploadSettings.get().uploadAudio && !rec.audioUploaded;
 
   const uploadAudioOnce = async () => {
     await repo.update(rec.id, { uploadAudioOnce: true });
@@ -538,11 +550,15 @@ export function RecordingScreen({ now = () => new Date() }: { now?: () => Date }
             error={cleanup.startError}
           />
           <ProcessingSteps rec={rec} waitingForModel={waitingForModel} />
-          <PhoneSpeakersPanel rec={rec} />
-          {speakersState === 'needs_audio' && (
+          <PhoneSpeakersPanel
+            rec={rec}
+            onSeek={(ms) => void player.seekTo(ms / 1000)}
+            onShowing={setPhonePanelShowing}
+          />
+          {(speakersState === 'needs_audio' || phoneFallback) && (
             <NoSpeakersNotice
               hasLocalAudio={hasAudio}
-              uploading={rec.uploadAudioOnce === true && !rec.audioUploaded && !rec.error}
+              uploading={noticeUploading}
               onUploadOnce={() => void uploadAudioOnce()}
               speakers={rec.speakers}
             />
@@ -580,7 +596,7 @@ export function RecordingScreen({ now = () => new Date() }: { now?: () => Date }
               onName={setNamingId}
               onLineLongPress={setActionLine}
             />
-          ) : (
+          ) : phonePanelShowing ? null : (
             <FlatList
               ref={list}
               onScrollToIndexFailed={(info) =>
