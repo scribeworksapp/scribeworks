@@ -89,7 +89,12 @@ class LockCardModule : Module() {
         "enabled" to LockStartPrefs.enabled(context),
         "supported" to true,
         "tileAdded" to LockStartPrefs.tileAdded(context),
+        "recordEntry" to RecordEntry.isEnabled(context),
       )
+    }
+
+    AsyncFunction("setRecordEntryEnabled") { enabled: Boolean ->
+      RecordEntry.setEnabled(context, enabled)
     }
 
     AsyncFunction("requestAddTile") { promise: Promise ->

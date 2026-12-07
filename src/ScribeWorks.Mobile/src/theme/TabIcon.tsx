@@ -35,6 +35,9 @@ const glyphs = {
   bookmark: 'bookmark-outline',
   bell: 'bell-outline',
   lock: 'lock-outline',
+  phoneButton: 'cellphone-key',
+  expand: 'chevron-down',
+  info: 'information-outline',
 } as const satisfies Record<string, ComponentProps<typeof MaterialCommunityIcons>['name']>;
 
 export type IconName = keyof typeof glyphs;

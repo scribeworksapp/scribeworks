@@ -17,27 +17,44 @@ function micWith(granted: boolean, canAskAgain: boolean) {
 }
 
 function setup(
-  over: { mic?: [boolean, boolean]; cards?: boolean; platform?: 'android' | 'ios' } = {},
+  over: {
+    mic?: [boolean, boolean];
+    cards?: boolean;
+    platform?: 'android' | 'ios';
+    manufacturer?: string | null;
+    modelId?: string | null;
+    openSettingsApp?: () => Promise<void>;
+  } = {},
 ) {
   const lockCard = createFakeLockCard();
   const mic = micWith(...(over.mic ?? [true, true]));
   const cards = createFakeCardPermission(over.cards ?? true);
-  const setup = createLockStartSetup(lockCard, mic.port, cards, over.platform ?? 'android');
+  const setup = createLockStartSetup(
+    lockCard,
+    mic.port,
+    cards,
+    over.platform ?? 'android',
+    { manufacturer: over.manufacturer ?? null, modelId: over.modelId ?? null },
+    over.openSettingsApp ?? (async () => {}),
+  );
   return { lockCard, mic, cards, setup };
 }
 
 describe('lockStartSetup', () => {
   it('lockStartSetup_Readiness_CombinesNativeMicAndCards', async () => {
     const { setup: s, lockCard } = setup({ mic: [false, true], cards: false, platform: 'ios' });
-    lockCard.setLockStart({ enabled: true, supported: true, tileAdded: null });
+    lockCard.setLockStart({ enabled: true, supported: true, tileAdded: null, recordEntry: null });
 
     expect(await s.readiness()).toEqual({
       enabled: true,
       supported: true,
       tileAdded: null,
+      recordEntry: null,
       mic: 'ask',
       cards: false,
       platform: 'ios',
+      maker: 'other',
+      actionButton: false,
     });
   });
 

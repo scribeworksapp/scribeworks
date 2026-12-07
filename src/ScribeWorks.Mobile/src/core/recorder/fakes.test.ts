@@ -112,6 +112,7 @@ describe('fakeLockCard', () => {
       enabled: false,
       supported: true,
       tileAdded: false,
+      recordEntry: false,
     });
 
     await card.setLockStartEnabled(true);
@@ -119,11 +120,12 @@ describe('fakeLockCard', () => {
     expect(await card.requestAddTile()).toBe('added');
     expect((await card.lockStartStatus()).tileAdded).toBe(true);
 
-    card.setLockStart({ enabled: false, supported: false, tileAdded: null });
+    card.setLockStart({ enabled: false, supported: false, tileAdded: null, recordEntry: null });
     expect(await card.lockStartStatus()).toEqual({
       enabled: false,
       supported: false,
       tileAdded: null,
+      recordEntry: null,
     });
   });
 

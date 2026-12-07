@@ -8,24 +8,49 @@ export interface FakeLockStartSetup extends LockStartSetup {
     requestMic: number;
     requestCards: number;
     requestAddTile: number;
+    setRecordEntry: boolean[];
+    openButtonSettings: number;
   };
+  // The next call to this method rejects with the error, once.
+  failNext(method: 'setRecordEntry' | 'openButtonSettings', error: Error): void;
 }
 
 const initial: LockStartReadiness = {
   enabled: false,
   supported: true,
   tileAdded: false,
+  recordEntry: false,
   mic: 'allowed',
   cards: true,
   platform: 'android',
+  maker: 'other',
+  actionButton: null,
 };
 
 export function createFakeLockStartSetup(
   start: Partial<LockStartReadiness> = {},
 ): FakeLockStartSetup {
   let state: LockStartReadiness = { ...initial, ...start };
+  const failures = new Map<'setRecordEntry' | 'openButtonSettings', Error>();
+  const guard = (method: 'setRecordEntry' | 'openButtonSettings') => {
+    const error = failures.get(method);
+    if (error) {
+      failures.delete(method);
+      throw error;
+    }
+  };
   const fake: FakeLockStartSetup = {
-    calls: { setEnabled: [], requestMic: 0, requestCards: 0, requestAddTile: 0 },
+    calls: {
+      setEnabled: [],
+      requestMic: 0,
+      requestCards: 0,
+      requestAddTile: 0,
+      setRecordEntry: [],
+      openButtonSettings: 0,
+    },
+    failNext(method, error) {
+      failures.set(method, error);
+    },
     setReadiness(next) {
       state = { ...next };
     },
@@ -46,6 +71,15 @@ export function createFakeLockStartSetup(
       fake.calls.requestAddTile++;
       state = { ...state, tileAdded: true };
       return 'added';
+    },
+    async setRecordEntry(enabled) {
+      fake.calls.setRecordEntry.push(enabled);
+      guard('setRecordEntry');
+      state = { ...state, recordEntry: enabled };
+    },
+    async openButtonSettings() {
+      fake.calls.openButtonSettings++;
+      guard('openButtonSettings');
     },
   };
   return fake;
