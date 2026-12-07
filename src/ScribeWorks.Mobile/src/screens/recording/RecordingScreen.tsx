@@ -537,7 +537,7 @@ export function RecordingScreen({ now = () => new Date() }: { now?: () => Date }
             onPickMode={() => setModeOpen(true)}
             error={cleanup.startError}
           />
-          <ProcessingSteps rec={rec} />
+          <ProcessingSteps rec={rec} waitingForModel={waitingForModel} />
           <PhoneSpeakersPanel rec={rec} />
           {speakersState === 'needs_audio' && (
             <NoSpeakersNotice
