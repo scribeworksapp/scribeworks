@@ -26,6 +26,7 @@ export function RecordingDetailsSheet({
   const [view, setView] = useState<RecordingAiView | null>(null);
 
   useEffect(() => {
+    setView(null);
     if (!serverId) return;
     let live = true;
     ai.getRecordingAi(serverId)
@@ -81,7 +82,7 @@ export function RecordingDetailsSheet({
                     <Text style={[styles.desc, { color: colors.inkMuted }]}>{task.modelLabel}</Text>
                     {task.waitingFor ? (
                       <Text style={[styles.desc, { color: colors.inkMuted }]}>
-                        {task.waitingFor}
+                        {`Waiting for ${task.waitingFor}`}
                       </Text>
                     ) : null}
                     {task.tokensLabel ? (

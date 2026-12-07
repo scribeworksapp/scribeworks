@@ -48,6 +48,17 @@ describe('recording details', () => {
     expect(screen.queryByText(/Total/)).not.toBeOnTheScreen();
   });
 
+  it('Waiting_ShouldNameTheProvider', async () => {
+    await setup('srv-1', (fake) => {
+      const view = fake.recordingAi!;
+      fake.recordingAi = {
+        ...view,
+        tasks: view.tasks.map((t, i) => (i === 0 ? { ...t, waitingFor: 'Office GPU' } : t)),
+      };
+    });
+    expect(await screen.findByText('Waiting for Office GPU')).toBeOnTheScreen();
+  });
+
   it('NotUploaded_ShouldNotCallTheServer', async () => {
     const ai = await setup(undefined);
     expect(screen.getByText('whisper-small · Today 09:58')).toBeOnTheScreen();
