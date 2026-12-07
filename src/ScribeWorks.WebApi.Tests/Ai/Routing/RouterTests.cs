@@ -132,6 +132,18 @@ public class RouterTests : AiApiFixture
     }
 
     [Test]
+    public async Task Route_WhenLocalAddressHasNoV1_ShouldRouteToItsV1()
+    {
+        var provider = await Ai.ProviderAsync(p => p.BaseUrl = "http://host:11434");
+        await Ai.ModelAsync(provider.Id, "local-v1");
+        await Ai.TaskAsync(LlmTask.Default, new ModelRef(provider.Id, "local-v1"));
+
+        var route = await Router.RouteAsync(LlmTask.Summary, null, CancellationToken.None);
+
+        route.ShouldNotBeNull().Primary.Endpoint.BaseUrl.ShouldBe("http://host:11434/v1");
+    }
+
+    [Test]
     public async Task Route_WhenOpenRouter_ShouldCarryTheSwitchAndPrices()
     {
         var provider = await Ai.ProviderAsync(p =>

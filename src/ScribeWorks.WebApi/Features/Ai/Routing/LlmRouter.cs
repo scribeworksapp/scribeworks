@@ -98,7 +98,7 @@ public sealed class LlmRouter(ILlmSettings settings, IProviderStore providers, I
         var denyDataCollection = isOpenRouter
             && (await db.LlmSettings.AsNoTracking().Where(r => r.Id == LlmSettingsRow.SINGLE_ID).Select(r => (bool?)r.DenyDataCollection).SingleOrDefaultAsync(cancellationToken) ?? true);
         var endpointOf = new LlmEndpoint(
-            provider.BaseUrl,
+            ProviderUrls.OpenAiBase(provider.BaseUrl),
             provider.ApiKey,
             row.ModelId,
             row.ContextTokens > 0 ? row.ContextTokens : LlmSetup.DEFAULT_CONTEXT_TOKENS,
