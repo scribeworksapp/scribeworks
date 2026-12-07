@@ -120,7 +120,8 @@ public class RoutedCompletionTests : AiApiFixture
         var failure = await Should.ThrowAsync<LlmFailureException>(() => Completion.CompleteAsync(route, TestRoutes.Run(), Messages, CancellationToken.None));
 
         failure.Failure.Kind.ShouldBe(LlmFailureKind.TimedOut);
-        Llm.Requests.Count.ShouldBe(1);
+        // Only chat calls count: the hour the clock moves on also wakes the catalogue poller, whose model-list GETs reach this fake.
+        Llm.Requests.Count(r => r.StartsWith("POST", StringComparison.Ordinal)).ShouldBe(1);
         UsageSpy.Calls.ShouldBeEmpty();
     }
 
