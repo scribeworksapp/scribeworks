@@ -14,7 +14,7 @@ describe('summarySettingsApi', () => {
 
     const settings = await summarySettingsApi.get();
 
-    expect(settings.admin?.endpoint.hasKey).toBe(true);
+    expect(settings.admin?.defaults.autoSummarise).toBe(true);
     expect(settings.yourDefault.mode).toBe('detect');
   });
 
@@ -26,22 +26,16 @@ describe('summarySettingsApi', () => {
     expect((await summarySettingsApi.get()).admin).toBeNull();
   });
 
-  it('saves, saves mine, tests and runs the backfill', async () => {
+  it('saves, saves mine and runs the backfill', async () => {
     restore = stubContract({
       'PUT /api/settings/summaries': 'summary-settings/settings-admin.json',
       'PUT /api/settings/summaries/mine': 'summary-settings/settings-member.json',
-      'POST /api/settings/summaries/test': 'summary-settings/test-connection-ok.json',
       'POST /api/settings/summaries/backfill': 'summary-settings/backfill-status.json',
     });
 
     expect(
       (
         await summarySettingsApi.save({
-          baseUrl: 'https://openrouter.ai/api/v1',
-          apiKey: null,
-          model: 'm',
-          contextTokens: 8192,
-          requestTimeoutSeconds: 120,
           autoSummarise: true,
           newPeopleMode: 'detect',
           newPeopleTemplateId: null,
@@ -51,17 +45,6 @@ describe('summarySettingsApi', () => {
     expect((await summarySettingsApi.saveMine({ mode: 'detect', templateId: null })).isAdmin).toBe(
       false,
     );
-    expect(
-      (
-        await summarySettingsApi.test({
-          baseUrl: 'https://openrouter.ai/api/v1',
-          apiKey: null,
-          model: 'm',
-          contextTokens: 8192,
-          requestTimeoutSeconds: 120,
-        })
-      ).ok,
-    ).toBe(true);
     expect((await summarySettingsApi.backfill('start')).running).toBe(true);
   });
 

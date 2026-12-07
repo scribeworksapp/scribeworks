@@ -3,6 +3,7 @@ using System.Text.Json.Nodes;
 using Microsoft.Extensions.DependencyInjection;
 using ScribeWorks.WebApi.Features.Cleanup.Data;
 using ScribeWorks.WebApi.Features.Summaries.Data;
+using ScribeWorks.WebApi.Tests.Ai.Kit;
 using ScribeWorks.WebApi.Tests.Cleanup;
 
 namespace ScribeWorks.WebApi.Tests.Ai.Data;
@@ -42,10 +43,9 @@ public class WaitingStateTests : CleanupFixture
     // An upload only queues work when a model is set, so upload without one and seed the row the test needs.
     private async Task<Guid> UploadWithoutModelAsync()
     {
-        var endpoint = Settings.Setup.Endpoint;
-        Settings.Setup = Settings.Setup with { Endpoint = null };
+        await Ai.ClearTasksAsync();
         var id = await UploadAsync();
-        Settings.Setup = Settings.Setup with { Endpoint = endpoint };
+        await Ai.SetUpDefaultAsync();
         return id;
     }
 

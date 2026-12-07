@@ -14,8 +14,6 @@ public class RegenerateTests : QueueFixture
     private const string MEMBER = "regenerate-member@example.test";
     private int _next;
 
-    private AiKit Ai => new(Factory.Services, Clock);
-
     [OneTimeSetUp]
     public async Task ApproveMember() => await TestUsers.ApprovedAsync(MEMBER);
 

@@ -50,10 +50,7 @@ public sealed class LlmRouter(ILlmSettings settings, IProviderStore providers, I
             return primary == null ? null : (primary, await FallbackAsync(row, cancellationToken));
         }
 
-#pragma warning disable S1135
-        // TODO: drop this when the old endpoint form in Settings > Summaries is retired and the Default is always a task setting.
-#pragma warning restore S1135
-        return setup == null ? null : (Setup(setup, LlmProviders.FROM_SETUP_ID, LlmProviders.FROM_SETUP_NAME), null);
+        return null;
     }
 
     // A fallback that no longer resolves is dropped: the task runs without one.

@@ -5,6 +5,7 @@ using System.Text.Json.Nodes;
 using ScribeWorks.WebApi.Features.Cleanup.Contracts;
 using ScribeWorks.WebApi.Features.Cleanup.Data;
 using ScribeWorks.WebApi.Infrastructure;
+using ScribeWorks.WebApi.Tests.Ai.Kit;
 using ScribeWorks.WebApi.Tests.Cleanup;
 
 namespace ScribeWorks.WebApi.Tests.Contracts;
@@ -83,7 +84,7 @@ public class CleanupContractTests : CleanupFixture
     public async Task PostCleanup_WhenNoModelIsSet_ShouldReturn409CleanupNotSetUp()
     {
         var (client, id) = await ArrangeAsync("none");
-        Settings.Setup = Settings.Setup with { Endpoint = null };
+        await Ai.ClearTasksAsync();
 
         var response = await client.PostAsJsonAsync($"/api/recordings/{id}/cleanup", new CleanupRequest("light", null));
 
@@ -240,10 +241,12 @@ public class CleanupContractTests : CleanupFixture
         var hasRow = state is "queued" or "running" or "ready" or "partial" or "failed" or "kept-raw" or "vocabulary-changed";
 
         // An upload only gets a clean-up row when clean-up is on and a model is set; take the row away unless the state has one.
-        var endpoint = Settings.Setup.Endpoint;
-        Settings.Setup = Settings.Setup with { Endpoint = null };
+        await Ai.ClearTasksAsync();
         var id = await UploadAsync(client, state == "vocabulary-changed" ? "we use cube control and then cube control again" : "hello there world");
-        Settings.Setup = Settings.Setup with { Endpoint = state == "not-set-up" ? null : endpoint };
+        if (state != "not-set-up")
+        {
+            await Ai.SetUpDefaultAsync();
+        }
         if (state == "off")
         {
             await Seed.SetAutoAsync(email, false);

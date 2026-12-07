@@ -1,6 +1,7 @@
 using System.Net;
 using ScribeWorks.WebApi.Features.Summaries.Data;
 using ScribeWorks.WebApi.Features.Summaries.Templates;
+using ScribeWorks.WebApi.Tests.Ai.Kit;
 using ScribeWorks.WebApi.Tests.Contracts;
 using ScribeWorks.WebApi.Tests.SummaryTemplates;
 
@@ -194,7 +195,7 @@ public class SummaryCardTests : SummaryApiFixture
     [Test]
     public async Task Card_WhenNotSetUp_ShouldDifferForAdminAndMember()
     {
-        Llm.Setup = FakeLlmSettings.NotSetUp;
+        await Ai.ClearTasksAsync();
         var id = await CreateAsync(Client, "card-notsetup");
         using var member = ClientFor(await TestUsers.ApprovedAsync("notsetup-member@example.test"));
         var memberRecording = await CreateAsync(member, "card-notsetup-member");

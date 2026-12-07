@@ -1,5 +1,6 @@
 using ScribeWorks.WebApi.Features.Cleanup.Data;
 using ScribeWorks.WebApi.Features.Cleanup.Engine;
+using ScribeWorks.WebApi.Tests.Ai.Kit;
 
 namespace ScribeWorks.WebApi.Tests.Cleanup;
 
@@ -32,7 +33,7 @@ public class AfterUploadQueuesCleanupTests : CleanupFixture
     [Test]
     public async Task Upload_WhenNoModelIsSet_ShouldNotCreateACleanupRow()
     {
-        Settings.Setup = Settings.Setup with { Endpoint = null };
+        await Ai.ClearTasksAsync();
 
         var id = await UploadAsync();
 

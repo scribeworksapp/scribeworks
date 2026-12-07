@@ -1,9 +1,9 @@
-using System.Globalization;
 using Agoda.IoC.Core;
-using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
 using ScribeWorks.WebApi.Data;
 using ScribeWorks.WebApi.Features.Accounts;
+using ScribeWorks.WebApi.Features.Ai.Routing;
+using ScribeWorks.WebApi.Features.Ai.Settings;
 using ScribeWorks.WebApi.Features.Summaries.Data;
 using ScribeWorks.WebApi.Features.Summaries.Engine;
 using ScribeWorks.WebApi.Features.Summaries.Llm;
@@ -13,25 +13,17 @@ using ScribeWorks.WebApi.Infrastructure.Identity;
 
 namespace ScribeWorks.WebApi.Features.SummarySettings;
 
-// Settings › Summaries: the endpoint (environment variables first, D12), the server default for new people, each person's own
-// default, and the connection test through the named "llm" client. The key is sealed with data protection and only its last
-// four characters ever leave the server.
+// Settings › Summaries: the server default for new people and each person's own default. The model is set in Settings › AI (D17).
 [RegisterPerRequest(For = typeof(ISummarySettingsService))]
 public sealed class SummarySettingsService(
     AppDbContext db,
     ICurrentUser currentUser,
-    IConfiguration configuration,
     ILlmSettings llmSettings,
-    ILlmClient llm,
+    ILlmRouter router,
+    IAiSettingsService aiSettings,
     ITemplateCatalog templates,
-    IBackfillService backfill,
-    IDataProtectionProvider protection,
-    TimeProvider clock) : ISummarySettingsService
+    IBackfillService backfill) : ISummarySettingsService
 {
-    private const int TEST_TRANSCRIPT_WORDS = 9_000;
-
-    private readonly IDataProtector _protector = protection.CreateProtector(LlmSettings.KEY_PURPOSE);
-
     public async Task<SummarySettingsView> GetAsync()
     {
         var user = await CurrentUserAsync();
@@ -39,22 +31,12 @@ public sealed class SummarySettingsService(
         var choices = await ChoicesAsync(user.Id);
 
         var admin = user.IsAdmin ? await AdminPartAsync(setup, choices) : null;
-        return new SummarySettingsView(user.IsAdmin, YourDefaultOf(user, setup, choices), await PrivacyAsync(setup), admin);
+        return new SummarySettingsView(user.IsAdmin, YourDefaultOf(user, setup, choices), await PrivacyAsync(), admin);
     }
 
     public async Task<SummarySettingsView> UpdateAsync(UpdateSummarySettingsRequest request)
     {
         var user = await CurrentUserAsync();
-        var baseUrl = request.BaseUrl.Trim();
-        if (!LlmSettings.IsHttpUrl(baseUrl))
-        {
-            throw new BadRequestException("The base URL must start with http:// or https://.", "baseUrl");
-        }
-        if (string.IsNullOrWhiteSpace(request.Model))
-        {
-            throw new BadRequestException("Choose a model.", "model");
-        }
-        CheckTimeout(request.RequestTimeoutSeconds);
         var mode = ParseMode(request.NewPeopleMode, "newPeopleMode");
         var templateId = await FixedTemplateAsync(mode, request.NewPeopleTemplateId, user.Id, "newPeopleTemplateId", serverOnly: true);
 
@@ -63,35 +45,6 @@ public sealed class SummarySettingsService(
         {
             row = new LlmSettingsRow();
             db.LlmSettings.Add(row);
-        }
-        // A field the environment sets is not the database's to change.
-        if (LlmEnvironment.Text(configuration, LlmSetup.BASE_URL_KEY) == null)
-        {
-            row.BaseUrl = baseUrl;
-        }
-        if (LlmEnvironment.Text(configuration, LlmSetup.MODEL_KEY) == null)
-        {
-            row.Model = request.Model.Trim();
-        }
-        if (LlmEnvironment.ContextTokens(configuration) == null)
-        {
-            row.ContextTokens = request.ContextTokens;
-        }
-        if (LlmEnvironment.RequestTimeoutSeconds(configuration) == null)
-        {
-            row.RequestTimeoutSeconds = request.RequestTimeoutSeconds;
-        }
-        // No key in the request (or an empty one) keeps the stored key: the form only sends one to replace it.
-        if (LlmEnvironment.Text(configuration, LlmSetup.API_KEY_KEY) == null && !string.IsNullOrWhiteSpace(request.ApiKey))
-        {
-            var key = request.ApiKey.Trim();
-            row.ProtectedApiKey = _protector.Protect(key);
-            row.KeyLast4 = LastFour(key);
-        }
-        else if (LlmEnvironment.Text(configuration, LlmSetup.API_KEY_KEY) == null && request.ClearApiKey == true)
-        {
-            row.ProtectedApiKey = null;
-            row.KeyLast4 = null;
         }
         row.AutoSummarise = request.AutoSummarise;
         row.DefaultMode = mode;
@@ -112,93 +65,6 @@ public sealed class SummarySettingsService(
         await db.SaveChangesAsync();
         return await GetAsync();
     }
-
-    public async Task<TestConnectionResult> TestAsync(TestConnectionRequest request)
-    {
-        var baseUrl = request.BaseUrl.Trim();
-        if (!LlmSettings.IsHttpUrl(baseUrl))
-        {
-            throw new BadRequestException("The base URL must start with http:// or https://.", "baseUrl");
-        }
-        CheckTimeout(request.RequestTimeoutSeconds);
-        var saved = (await llmSettings.GetAsync(CancellationToken.None)).Endpoint;
-        var timeoutSeconds = request.RequestTimeoutSeconds ?? saved?.RequestTimeoutSeconds ?? LlmSetup.DEFAULT_REQUEST_TIMEOUT_SECONDS;
-        var model = request.Model?.Trim() ?? string.Empty;
-        // No key in the form means the key that is saved (or set by the environment).
-        var key = string.IsNullOrWhiteSpace(request.ApiKey) ? saved?.ApiKey : request.ApiKey.Trim();
-        var endpoint = new LlmEndpoint(baseUrl.TrimEnd('/'), key, model, request.ContextTokens, timeoutSeconds);
-
-        try
-        {
-            var models = await ModelsOrEmptyAsync(endpoint);
-            if (model.Length > 0 && models.Count > 0 && !models.Contains(model))
-            {
-                return Failed(
-                    $"The server has no model called {model}",
-                    $"{endpoint.Host} has {string.Join(", ", models.Take(10))}. Pick one.",
-                    models);
-            }
-            if (model.Length == 0)
-            {
-                return Failed("Choose a model to test", models.Count > 0 ? $"{endpoint.Host} has {string.Join(", ", models.Take(10))}." : null, models);
-            }
-
-            var started = clock.GetTimestamp();
-            await llm.CompleteAsync(endpoint, [new LlmMessage(LlmRole.User, "Reply with the single word: ok")], CancellationToken.None);
-            var seconds = Math.Round(clock.GetElapsedTime(started).TotalSeconds, 1);
-            var parts = TokenEstimate.PartsForWords(TEST_TRANSCRIPT_WORDS, request.ContextTokens);
-            var estimate = parts == 1 ? "one part" : $"about {parts} parts";
-            return new TestConnectionResult(
-                true,
-                $"The model answered in {seconds.ToString("0.0", CultureInfo.InvariantCulture)} s",
-                $"With {request.ContextTokens.ToString("N0", CultureInfo.InvariantCulture)} tokens, a 1-hour transcript (about 9,000 words) is summarised in {estimate}.",
-                models,
-                seconds,
-                estimate);
-        }
-        catch (LlmFailureException failure)
-        {
-            return Failed(TitleOf(failure.Failure.Kind), failure.Failure.Message, []);
-        }
-    }
-
-    private static void CheckTimeout(int? seconds)
-    {
-        if (seconds is < LlmSetup.MIN_REQUEST_TIMEOUT_SECONDS or > LlmSetup.MAX_REQUEST_TIMEOUT_SECONDS)
-        {
-            throw new BadRequestException(
-                $"Choose a request timeout from {LlmSetup.MIN_REQUEST_TIMEOUT_SECONDS} to {LlmSetup.MAX_REQUEST_TIMEOUT_SECONDS} seconds.",
-                "requestTimeoutSeconds");
-        }
-    }
-
-    // A server that has no model list still works; every other failure of the list is the answer.
-    private async Task<IReadOnlyList<string>> ModelsOrEmptyAsync(LlmEndpoint endpoint)
-    {
-        try
-        {
-            return await llm.ListModelsAsync(endpoint, CancellationToken.None);
-        }
-        catch (LlmFailureException failure) when (failure.Failure.Kind == LlmFailureKind.BadResponse)
-        {
-            return [];
-        }
-    }
-
-    private static TestConnectionResult Failed(string message, string? detail, IReadOnlyList<string> models)
-        => new(false, message, detail, models, null, null);
-
-    private static string TitleOf(LlmFailureKind kind) => kind switch
-    {
-        LlmFailureKind.Unauthorized => "Couldn't connect: the API key was turned down",
-        LlmFailureKind.Unreachable => "Couldn't connect: the server didn't answer",
-        LlmFailureKind.TimedOut => "Couldn't connect: the server took too long",
-        LlmFailureKind.ModelNotFound => "Couldn't connect: no such model",
-        LlmFailureKind.RateLimited => "Couldn't connect: too many requests",
-        LlmFailureKind.ContextTooLong => "Couldn't connect: the request was too long for the model",
-        LlmFailureKind.ServerError => "Couldn't connect: the server had an error",
-        _ => "Couldn't connect: the answer wasn't what a chat model gives",
-    };
 
     private async Task<(Guid Id, bool IsAdmin, SummaryMode? Mode, Guid? TemplateId)> CurrentUserAsync()
     {
@@ -235,41 +101,21 @@ public sealed class SummarySettingsService(
             : new YourDefaultView(SummaryModes.FIXED, chosen.Id, chosen.Name, choices);
     }
 
-    private async Task<PrivacyView> PrivacyAsync(LlmSetup setup)
+    // The note is the one Settings › AI shows; summaries are set up when the Summary task has a model.
+    private async Task<PrivacyView> PrivacyAsync()
     {
-        if (setup.Endpoint == null)
-        {
-            return new PrivacyView(false, null, null, null, null);
-        }
+        var ai = await aiSettings.GetAsync();
+        var isSetUp = await router.RouteAsync(LlmTask.Summary, null, CancellationToken.None) != null;
         var adminName = await db.Users.AsNoTracking()
             .Where(u => u.IsAdmin && u.State == UserState.Approved)
             .OrderBy(u => u.CreatedAt)
             .Select(u => u.Name)
             .FirstOrDefaultAsync();
-        return new PrivacyView(true, setup.Endpoint.Host, setup.Endpoint.BaseUrl, setup.Endpoint.Model, adminName);
+        return new PrivacyView(isSetUp, ai.PrivacyNote, adminName);
     }
 
     private async Task<AdminSettingsView> AdminPartAsync(LlmSetup setup, IReadOnlyList<DefaultChoiceView> choices)
     {
-        var row = await db.LlmSettings.AsNoTracking().SingleOrDefaultAsync(r => r.Id == LlmSettingsRow.SINGLE_ID);
-        var envKey = LlmEnvironment.Text(configuration, LlmSetup.API_KEY_KEY);
-        var keyHint = envKey != null ? LastFour(envKey) : row?.KeyLast4;
-        var hasKey = envKey != null || !string.IsNullOrEmpty(row?.ProtectedApiKey);
-        var locked = new LockedByView(
-            LockName(LlmSetup.BASE_URL_KEY, LlmEnvironment.Text(configuration, LlmSetup.BASE_URL_KEY) != null),
-            LockName(LlmSetup.API_KEY_KEY, envKey != null),
-            LockName(LlmSetup.MODEL_KEY, LlmEnvironment.Text(configuration, LlmSetup.MODEL_KEY) != null),
-            LockName(LlmSetup.CONTEXT_TOKENS_KEY, LlmEnvironment.ContextTokens(configuration) != null),
-            LockName(LlmSetup.REQUEST_TIMEOUT_SECONDS_KEY, LlmEnvironment.RequestTimeoutSeconds(configuration) != null));
-        var endpoint = new EndpointView(
-            setup.Endpoint?.BaseUrl ?? LlmEnvironment.Text(configuration, LlmSetup.BASE_URL_KEY) ?? row?.BaseUrl ?? string.Empty,
-            setup.Endpoint?.Model ?? LlmEnvironment.Text(configuration, LlmSetup.MODEL_KEY) ?? row?.Model ?? string.Empty,
-            setup.Endpoint?.ContextTokens ?? LlmEnvironment.ContextTokens(configuration) ?? row?.ContextTokens ?? LlmSetup.DEFAULT_CONTEXT_TOKENS,
-            LlmEnvironment.RequestTimeoutSeconds(configuration) ?? row?.RequestTimeoutSeconds ?? LlmSetup.DEFAULT_REQUEST_TIMEOUT_SECONDS,
-            hasKey,
-            hasKey ? keyHint : null,
-            locked);
-
         var fixedChoice = setup.DefaultMode == SummaryMode.Fixed ? choices.FirstOrDefault(c => c.Id == setup.DefaultTemplateId) : null;
         var defaults = new AdminDefaultsView(
             setup.AutoSummarise,
@@ -277,12 +123,8 @@ public sealed class SummarySettingsService(
             fixedChoice?.Id,
             fixedChoice?.Name,
             await backfill.StatusAsync());
-        return new AdminSettingsView(endpoint, defaults);
+        return new AdminSettingsView(defaults);
     }
-
-    private static string? LockName(string key, bool isSet) => isSet ? key : null;
-
-    private static string LastFour(string key) => key.Length <= 4 ? key : key[^4..];
 
     private static SummaryMode ParseMode(string mode, string field) => mode switch
     {

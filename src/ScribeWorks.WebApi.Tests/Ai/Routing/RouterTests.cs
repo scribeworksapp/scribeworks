@@ -105,15 +105,15 @@ public class RouterTests : AiApiFixture
     }
 
     [Test]
-    public async Task Route_WhenOnlyTheOldEndpointIsSet_ShouldUseFromSetup()
+    public async Task Route_WhenOnlyTheOldEndpointIsSet_ShouldReturnNull()
     {
+        // Was Route_WhenOnlyTheOldEndpointIsSet_ShouldUseFromSetup: the endpoint form is retired (D17), so a task with no task setting has no model.
         var router = new LlmRouter(new FakeLlmSettings(), Factory.Services.GetRequiredService<IProviderStore>(), Factory.Services.GetRequiredService<IServiceScopeFactory>());
+        await Ai.ClearTasksAsync();
 
         var route = await router.RouteAsync(LlmTask.Cleanup, null, CancellationToken.None);
 
-        route.ShouldNotBeNull();
-        route.Fallback.ShouldBeNull();
-        route.Primary.Ref.ShouldBe(new ModelRef(LlmProviders.FROM_SETUP_ID, "test-model"));
+        route.ShouldBeNull();
     }
 
     [Test]
