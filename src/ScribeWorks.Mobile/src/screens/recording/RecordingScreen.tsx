@@ -544,6 +544,7 @@ export function RecordingScreen({ now = () => new Date() }: { now?: () => Date }
               hasLocalAudio={hasAudio}
               uploading={rec.uploadAudioOnce === true && !rec.audioUploaded && !rec.error}
               onUploadOnce={() => void uploadAudioOnce()}
+              speakers={rec.speakers}
             />
           )}
           {speakersState === 'needs_audio' &&
