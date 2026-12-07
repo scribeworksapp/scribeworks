@@ -5,7 +5,6 @@ using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
-using Microsoft.Extensions.Time.Testing;
 using ScribeWorks.WebApi.Data;
 using ScribeWorks.WebApi.Features.Ai.Providers;
 using ScribeWorks.WebApi.Features.Ai.Routing;
@@ -49,7 +48,9 @@ public class RegenerateUpgradeJourneyTests : AiApiFixture
         _local = await Ai.ProviderAsync(p => p.Name = "Office GPU");
         await Ai.ModelAsync(_local.Id, "qwen3:14b");
         await Ai.ModelAsync(_local.Id, "unused:70b");
-        await Ai.TaskAsync(LlmTask.Summary, new ModelRef(_local.Id, "qwen3:14b"), new ModelRef(_cloud.Id, "gemini-flash"));
+        // Both models in use, as the API allows them (D6: a local task never falls back to the cloud).
+        await Ai.TaskAsync(LlmTask.Default, new ModelRef(_cloud.Id, "gemini-flash"));
+        await Ai.TaskAsync(LlmTask.Summary, new ModelRef(_local.Id, "qwen3:14b"));
     }
 
     [Test]
@@ -180,11 +181,17 @@ public class RegenerateUpgradeJourneyTests : AiApiFixture
             var recording = await AiApiTestData.CreateRecordingAsync(admin, "journey-env-1");
             await factory.Services.GetRequiredService<SummaryWork>().WhenIdleAsync();
             usage.Clear();
-            await admin.PostAsJsonAsync($"/api/recordings/{recording}/summary", new { templateId });
+            var summarise = await admin.PostAsJsonAsync($"/api/recordings/{recording}/summary", new { templateId });
             await factory.Services.GetRequiredService<SummaryWork>().WhenIdleAsync();
+
+            summarise.StatusCode.ShouldBe(System.Net.HttpStatusCode.Accepted);
 
             usage.Calls.ShouldNotBeEmpty();
             usage.Calls.ShouldAllBe(c => c.Model.Ref == new ModelRef(LlmProviders.ENVIRONMENT_ID, "env-model"));
+
+            var change = await admin.PutAsJsonAsync("/api/settings/ai/tasks/default", new { model = new { providerId = LlmProviders.ENVIRONMENT_ID, modelId = "other-model" }, fallback = (object?)null });
+            change.StatusCode.ShouldBe(System.Net.HttpStatusCode.Conflict);
+            AiApiTestData.ErrorOf(await AiApiTestData.JsonOf(change)).ShouldBe("locked_by_environment");
         }
         finally
         {
