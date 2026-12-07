@@ -1,0 +1,97 @@
+{
+  "isAdmin": true,
+  "notSetUp": false,
+  "notSetUpNote": null,
+  "lockedByEnvironment": true,
+  "privacyNote": "Transcript text for 2 of 3 tasks leaves your network, to OpenRouter and the model's host. OpenRouter is set to use only hosts that don't keep the text. Audio never goes to an LLM.",
+  "denyDataCollection": true,
+  "denyDataCollectionNote": "Sends provider.data_collection = deny on every OpenRouter call. Some cheap and free models disappear from the picker.",
+  "providers": [
+    {
+      "id": "a05b6c4e-8a9d-4ebc-b165-4d7e2a9f1c55",
+      "name": "From environment",
+      "kind": "custom",
+      "kindLabel": "Custom endpoint",
+      "where": "cloud",
+      "address": "https://openrouter.ai/api/v1",
+      "modelCount": 1,
+      "status": "working",
+      "statusLabel": "Working",
+      "statusSince": "Since 4 Dec, 09:12",
+      "creditLabel": "Not reported",
+      "limitLabel": null,
+      "serverLabel": null,
+      "keyLast4": "3f9a",
+      "locked": true,
+      "models": [
+        {
+          "modelId": "meta-llama/llama-3.1-8b-instruct",
+          "label": "meta-llama/llama-3.1-8b-instruct",
+          "contextTokens": 131072,
+          "contextLabel": "131k",
+          "enabled": true,
+          "splits": false
+        }
+      ]
+    }
+  ],
+  "tasks": [
+    {
+      "task": "default",
+      "taskLabel": "Default",
+      "usesDefault": false,
+      "model": {
+        "providerId": "a05b6c4e-8a9d-4ebc-b165-4d7e2a9f1c55",
+        "modelId": "meta-llama/llama-3.1-8b-instruct"
+      },
+      "modelLabel": "meta-llama/llama-3.1-8b-instruct",
+      "providerName": "From environment",
+      "where": "cloud",
+      "fallback": null,
+      "fallbackLabel": null,
+      "fallbackProviderName": null,
+      "fallbackWhere": null,
+      "perHourLabel": "No price",
+      "note": null,
+      "locked": true
+    },
+    {
+      "task": "summary",
+      "taskLabel": "Summary",
+      "usesDefault": true,
+      "model": {
+        "providerId": "a05b6c4e-8a9d-4ebc-b165-4d7e2a9f1c55",
+        "modelId": "meta-llama/llama-3.1-8b-instruct"
+      },
+      "modelLabel": "meta-llama/llama-3.1-8b-instruct",
+      "providerName": "From environment",
+      "where": "cloud",
+      "fallback": null,
+      "fallbackLabel": null,
+      "fallbackProviderName": null,
+      "fallbackWhere": null,
+      "perHourLabel": "No price",
+      "note": "Uses the default.",
+      "locked": false
+    },
+    {
+      "task": "cleanup",
+      "taskLabel": "Clean-up",
+      "usesDefault": true,
+      "model": {
+        "providerId": "a05b6c4e-8a9d-4ebc-b165-4d7e2a9f1c55",
+        "modelId": "meta-llama/llama-3.1-8b-instruct"
+      },
+      "modelLabel": "meta-llama/llama-3.1-8b-instruct",
+      "providerName": "From environment",
+      "where": "cloud",
+      "fallback": null,
+      "fallbackLabel": null,
+      "fallbackProviderName": null,
+      "fallbackWhere": null,
+      "perHourLabel": "No price",
+      "note": "Uses the default.",
+      "locked": false
+    }
+  ]
+}

@@ -1,0 +1,35 @@
+{
+  "id": "6b1d2e0a-4c5f-4a7e-9d21-0f3a8c5b7e11",
+  "name": "OpenRouter",
+  "kind": "openrouter",
+  "kindLabel": "OpenRouter",
+  "where": "cloud",
+  "address": "openrouter.ai",
+  "modelCount": 318,
+  "status": "working",
+  "statusLabel": "Working",
+  "statusSince": "Since 4 Dec, 09:12",
+  "creditLabel": "$18.42 left",
+  "limitLabel": "$25 monthly limit",
+  "serverLabel": null,
+  "keyLast4": "3f9a",
+  "locked": false,
+  "models": [
+    {
+      "modelId": "anthropic/claude-haiku-5.5",
+      "label": "Claude Haiku 5.5",
+      "contextTokens": 200000,
+      "contextLabel": "200k",
+      "enabled": true,
+      "splits": false
+    },
+    {
+      "modelId": "google/gemini-3.1-flash-lite",
+      "label": "Gemini 3.1 Flash Lite",
+      "contextTokens": 1000000,
+      "contextLabel": "1M",
+      "enabled": true,
+      "splits": false
+    }
+  ]
+}
