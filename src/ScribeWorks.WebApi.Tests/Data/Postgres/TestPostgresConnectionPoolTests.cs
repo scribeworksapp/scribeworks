@@ -407,6 +407,7 @@ public sealed class TestPostgresConnectionPoolTests
             pathBasedPostgresDatabase: false,
             configureServices: PoolTestServices(),
             failTrustedProxyMisconfigurationOnCreateHostAttempts: 1);
+        IReadOnlyList<int> backendPids;
         try
         {
             await Should.ThrowAsync<Exception>(async () =>
@@ -415,15 +416,16 @@ public sealed class TestPostgresConnectionPoolTests
             });
             Environment.SetEnvironmentVariable(DatabaseProviders.ConnectionSetting, connectionB);
             _ = factory.CreateClient();
-            var backendPids = TestPostgresConnectionMonitoring.ListBackendPidsForDatabase(databaseB);
+            backendPids = TestPostgresConnectionMonitoring.ListBackendPidsForDatabase(databaseB);
             backendPids.Count.ShouldBeGreaterThan(0);
-            await factory.DisposeAsync();
-            await AssertBackendsClosedAfterDisposeAsync(databaseB, backendPids);
         }
         finally
         {
+            await factory.DisposeAsync();
             Environment.SetEnvironmentVariable(DatabaseProviders.ConnectionSetting, previousConnection);
         }
+
+        await AssertBackendsClosedAfterDisposeAsync(databaseB, backendPids);
     }
 
     [Test]
