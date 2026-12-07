@@ -101,8 +101,11 @@ function Panel({ rec, onSeek, playheadMs, onShowing }: PhoneSpeakersPanelProps) 
       <View style={styles.found}>
         <Icon name="phone" color={colors.inkMuted} size={18} />
         <Text style={{ color: colors.inkMuted, fontFamily: fonts.regular, fontSize: 16 }}>
-          {`Found on this phone · ${count === 1 ? '1 person' : `${count} people`}${canChange ? ' ·' : ''}`}
+          {`Found on this phone · ${count === 1 ? '1 person' : `${count} people`}`}
         </Text>
+        {canChange ? (
+          <Text style={{ color: colors.inkMuted, fontFamily: fonts.regular, fontSize: 16 }}>·</Text>
+        ) : null}
         {canChange ? (
           <Pressable
             testID="change-people"
