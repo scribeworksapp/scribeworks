@@ -32,7 +32,8 @@ class TileScreenshotTest {
     val density = activity.resources.displayMetrics.density
     val side = (192 * density).toInt()
     val parent = FrameLayout(activity).apply { setBackgroundColor(Color.BLACK) }
-    activity.setContentView(parent, FrameLayout.LayoutParams(side, side))
+    // Not attached to the activity window: the window clips to ~270 px of the 384 px screen under Robolectric.
+    parent.layoutParams = FrameLayout.LayoutParams(side, side)
     val renderer = TileRenderer(activity, { it.run() }, { })
     val now = System.currentTimeMillis()
     val future =
