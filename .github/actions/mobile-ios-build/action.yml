@@ -43,6 +43,7 @@ runs:
           echo "max_size = 1G"
           # Paths under the workspace root are made relative, so a different checkout location still hits.
           echo "base_dir = $GITHUB_WORKSPACE"
+          echo "log_file = $RUNNER_TEMP/ccache.log"
         } > "$conf"
         ccache --show-config | grep -E "cache_dir|max_size|base_dir"
 
@@ -127,6 +128,10 @@ runs:
         sed -n '/Build Timing Summary/,$p' xcodebuild.log | head -40
         echo "Compiler calls through React Native's ccache wrapper: $(grep -c 'ccache-clang' xcodebuild.log || true)"
         ccache --show-stats
+        echo "---- DEBUG first CompileC ----"
+        grep -m1 -A6 '^CompileC ' xcodebuild.log | cut -c1-600 || true
+        echo "---- DEBUG ccache log ----"
+        if [ -f "$RUNNER_TEMP/ccache.log" ]; then wc -l "$RUNNER_TEMP/ccache.log"; grep -m20 -E "Result:|Failed|unsupported|Command line" "$RUNNER_TEMP/ccache.log" | cut -c1-400; else echo "no ccache log: ccache never ran"; fi
 
     - name: Save ccache
       if: inputs.save-caches == 'true'
