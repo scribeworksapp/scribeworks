@@ -66,7 +66,7 @@ public sealed class ModelCatalog(AppDbContext db, IProviderStore providers, IPro
         FetchedCatalog fetched;
         try
         {
-            fetched = await fetcher.FetchAsync(provider, stored.Select(m => m.ModelId).ToHashSet(StringComparer.Ordinal), cancellationToken);
+            fetched = await fetcher.FetchAsync(provider, cancellationToken);
         }
         catch (CatalogFetchException e)
         {
@@ -75,6 +75,11 @@ public sealed class ModelCatalog(AppDbContext db, IProviderStore providers, IPro
         }
 
         Apply(stored, fetched, providerId, clock.GetUtcNow());
+        if (fetched.ServerLabel != null)
+        {
+            var row = await db.LlmProviders.SingleOrDefaultAsync(p => p.Id == providerId, cancellationToken);
+            row?.ServerLabel = fetched.ServerLabel;
+        }
         await db.SaveChangesAsync(cancellationToken);
         await health.ReportAsync(providerId, ProviderStatus.Working, cancellationToken);
     }
@@ -94,7 +99,7 @@ public sealed class ModelCatalog(AppDbContext db, IProviderStore providers, IPro
             model.ContextTokens = listed.ContextTokens ?? (model.ContextTokens > 0 ? model.ContextTokens : LlmSetup.DEFAULT_CONTEXT_TOKENS);
             model.PriceInPerMillion = listed.PriceInPerMillion;
             model.PriceOutPerMillion = listed.PriceOutPerMillion;
-            model.SizeBytes = listed.SizeBytes ?? model.SizeBytes;
+            model.CanChat = listed.CanChat;
             model.HasZdrHost = hasZdrHost ?? model.HasZdrHost;
             model.LastSeenAt = now;
             model.GoneAt = null;

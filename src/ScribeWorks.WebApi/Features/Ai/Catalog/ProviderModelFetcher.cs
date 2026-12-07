@@ -4,7 +4,9 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json.Nodes;
 using Agoda.IoC.Core;
+using ScribeWorks.WebApi.Features.Ai.Contracts;
 using ScribeWorks.WebApi.Features.Ai.Data;
+using ScribeWorks.WebApi.Infrastructure;
 using ScribeWorks.WebApi.Features.Ai.Providers;
 using ScribeWorks.WebApi.Features.Ai.Routing;
 using ScribeWorks.WebApi.Features.Summaries.Llm;
@@ -12,36 +14,50 @@ using ScribeWorks.WebApi.Features.Summaries.Llm;
 namespace ScribeWorks.WebApi.Features.Ai.Catalog;
 
 // Reads a provider's model list over the named client "llm": GET {base}/models for every kind; for OpenRouter also its public
-// Zero Data Retention list (D19), and for a local server Ollama's sizes and context lengths when it has them.
+// Zero Data Retention list (D19). A local server goes through Find models' discovery, which also reads Ollama's context lengths.
 [RegisterSingleton]
-public sealed class ProviderModelFetcher(IHttpClientFactory clients, TimeProvider clock)
+public sealed class ProviderModelFetcher(IHttpClientFactory clients, IProviderDiscovery discovery, TimeProvider clock)
 {
     private static readonly TimeSpan LIMIT = TimeSpan.FromSeconds(30);
 
     private const decimal PER_MILLION = 1_000_000m;
 
-    public async Task<FetchedCatalog> FetchAsync(ProviderRecord provider, IReadOnlySet<string> knownModelIds, CancellationToken cancellationToken)
+    public async Task<FetchedCatalog> FetchAsync(ProviderRecord provider, CancellationToken cancellationToken)
     {
+        if (provider.Kind == ProviderKind.Local)
+        {
+            return await DiscoverAsync(provider, cancellationToken);
+        }
+
         var data = (await GetAsync(provider, Url(provider, "models"), cancellationToken, required: true))?["data"] as JsonArray
             ?? throw new CatalogFetchException(ProviderStatus.Unreachable, "The provider did not give a list of models.");
         if (provider.Kind == ProviderKind.OpenRouter)
         {
             var models = data.Select(OpenRouterModel).OfType<FetchedModel>().ToList();
-            return new FetchedCatalog(models, await ZdrModelIdsAsync(provider, cancellationToken));
+            return new FetchedCatalog(models, await ZdrModelIdsAsync(provider, cancellationToken), null);
         }
 
-        var listed = data.Select(OpenAiModel).OfType<FetchedModel>().ToList();
-        if (provider.Kind == ProviderKind.Local)
+        return new FetchedCatalog([.. data.Select(OpenAiModel).OfType<FetchedModel>()], null, null);
+    }
+
+    private async Task<FetchedCatalog> DiscoverAsync(ProviderRecord provider, CancellationToken cancellationToken)
+    {
+        try
         {
-            listed = await WithOllamaDetailsAsync(provider, listed, knownModelIds, cancellationToken);
+            var found = await discovery.DiscoverAsync(new DiscoverRequest("local", provider.BaseUrl), cancellationToken);
+            var models = found.Models.Select(m => new FetchedModel(m.ModelId, m.ModelId, m.ContextTokens > 0 ? m.ContextTokens : null, null, null, m.CanChat));
+            return new FetchedCatalog([.. models], null, found.ServerLabel);
         }
-        return new FetchedCatalog(listed, null);
+        catch (BadRequestException)
+        {
+            throw new CatalogFetchException(ProviderStatus.Unreachable, "The provider did not give a list of models.");
+        }
     }
 
     private static FetchedModel? OpenAiModel(JsonNode? item)
     {
         var id = Text(item?["id"]);
-        return id == null ? null : new FetchedModel(id, id, WholeNumber(item?["context_length"]), null, null, null);
+        return id == null ? null : new FetchedModel(id, id, WholeNumber(item?["context_length"]), null, null);
     }
 
     private static FetchedModel? OpenRouterModel(JsonNode? item)
@@ -53,7 +69,7 @@ public sealed class ProviderModelFetcher(IHttpClientFactory clients, TimeProvide
         }
         return new FetchedModel(
             id, Text(item?["name"]) ?? id, WholeNumber(item?["context_length"]),
-            PerMillion(item?["pricing"]?["prompt"]), PerMillion(item?["pricing"]?["completion"]), null);
+            PerMillion(item?["pricing"]?["prompt"]), PerMillion(item?["pricing"]?["completion"]));
     }
 
     // OpenRouter prices are strings of USD per token. A negative one ("-1", the routers) means no fixed price.
@@ -78,75 +94,19 @@ public sealed class ProviderModelFetcher(IHttpClientFactory clients, TimeProvide
         }
     }
 
-    // Ollama keeps sizes at /api/tags and a model's context length at /api/show. Other servers have neither: that is fine.
-    private async Task<List<FetchedModel>> WithOllamaDetailsAsync(
-        ProviderRecord provider, List<FetchedModel> listed, IReadOnlySet<string> knownModelIds, CancellationToken cancellationToken)
-    {
-        var sizes = new Dictionary<string, long>(StringComparer.Ordinal);
-        try
-        {
-            var tags = (await GetAsync(provider, OriginUrl(provider, "api/tags"), cancellationToken, required: false))?["models"] as JsonArray;
-            foreach (var tag in tags ?? [])
-            {
-                if (Text(tag?["name"]) is { } name && tag?["size"] is JsonValue size && size.TryGetValue<long>(out var bytes))
-                {
-                    sizes[name] = bytes;
-                }
-            }
-        }
-        catch (CatalogFetchException)
-        {
-            return listed;
-        }
-        if (sizes.Count == 0)
-        {
-            return listed;
-        }
-
-        var result = new List<FetchedModel>();
-        foreach (var model in listed)
-        {
-            var context = model.ContextTokens;
-            if (context == null && !knownModelIds.Contains(model.Id))
-            {
-                context = await OllamaContextAsync(provider, model.Id, cancellationToken);
-            }
-            result.Add(model with { ContextTokens = context, SizeBytes = sizes.TryGetValue(model.Id, out var bytes) ? bytes : null });
-        }
-        return result;
-    }
-
-    private async Task<int?> OllamaContextAsync(ProviderRecord provider, string modelId, CancellationToken cancellationToken)
-    {
-        try
-        {
-            var body = new JsonObject { ["model"] = modelId };
-            var info = (await SendAsync(provider, HttpMethod.Post, OriginUrl(provider, "api/show"), body, cancellationToken, required: false))?["model_info"] as JsonObject;
-            return info?.FirstOrDefault(p => p.Key.EndsWith(".context_length", StringComparison.Ordinal)).Value is { } length ? WholeNumber(length) : null;
-        }
-        catch (CatalogFetchException)
-        {
-            return null;
-        }
-    }
-
     private Task<JsonNode?> GetAsync(ProviderRecord provider, string url, CancellationToken cancellationToken, bool required)
-        => SendAsync(provider, HttpMethod.Get, url, null, cancellationToken, required);
+        => SendAsync(provider, url, cancellationToken, required);
 
-    private async Task<JsonNode?> SendAsync(ProviderRecord provider, HttpMethod method, string url, JsonNode? body, CancellationToken cancellationToken, bool required)
+    private async Task<JsonNode?> SendAsync(ProviderRecord provider, string url, CancellationToken cancellationToken, bool required)
     {
         using var limit = new CancellationTokenSource(LIMIT, clock);
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, limit.Token);
         try
         {
-            using var request = new HttpRequestMessage(method, url);
+            using var request = new HttpRequestMessage(HttpMethod.Get, url);
             if (!string.IsNullOrEmpty(provider.ApiKey))
             {
                 request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", provider.ApiKey);
-            }
-            if (body != null)
-            {
-                request.Content = JsonContent.Create(body);
             }
             using var client = clients.CreateClient(LlmClientSetup.HTTP_CLIENT_NAME);
             using var response = await client.SendAsync(request, linked.Token);
@@ -181,8 +141,6 @@ public sealed class ProviderModelFetcher(IHttpClientFactory clients, TimeProvide
         };
 
     private static string Url(ProviderRecord provider, string path) => $"{provider.BaseUrl.TrimEnd('/')}/{path}";
-
-    private static string OriginUrl(ProviderRecord provider, string path) => $"{new Uri(provider.BaseUrl).GetLeftPart(UriPartial.Authority)}/{path}";
 
     private static string? Text(JsonNode? node) => node is JsonValue value && value.TryGetValue<string>(out var text) && text.Length > 0 ? text : null;
 
