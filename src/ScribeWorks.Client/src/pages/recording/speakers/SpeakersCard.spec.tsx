@@ -255,3 +255,42 @@ test('Card_WhenDoneWithNoRows_ShouldSayNoSpeakersFound', async ({ mount, page })
   await expect(card(component)).toContainText('No speakers found');
   await expect(card(component).getByRole('button')).toHaveCount(0);
 });
+
+test('Card_ShouldShowTagFooterAndRows for a recording found on phone', async ({ mount, page }) => {
+  await serve(page, 'speakers-phone');
+  const golden = readGolden('speakers-phone').speakers;
+  const component = await mount(<SpeakersStory />, route);
+
+  await expect(card(component)).toContainText(golden.sourceTag!);
+  await expect(card(component)).toContainText(golden.footerLabel!);
+  const details = component.getByLabel('Details');
+  await expect(details).toContainText(golden.foundLabel!);
+  await expect(details).toContainText(golden.peopleLabel!);
+});
+
+test('Card_ShouldShowNothingNew for a server recording, not found on phone', async ({
+  mount,
+  page,
+}) => {
+  await serve(page, 'speakers');
+  const component = await mount(<SpeakersStory />, route);
+
+  await expect(card(component)).toContainText('Speakers · 4');
+  await expect(card(component)).not.toContainText('Found on phone');
+  await expect(card(component)).not.toContainText('Identify again runs on your server');
+  await expect(component.getByLabel('Details')).not.toContainText('People');
+});
+
+test('Dialog_ShouldStartAtPeopleCount (identify again people)', async ({ mount, page }) => {
+  const posted = await serve(page, 'speakers-phone');
+  const golden = readGolden('speakers-phone');
+  const component = await mount(<SpeakersStory />, route);
+  await card(component).getByRole('button', { name: 'Identify again' }).click();
+
+  const dialog = component.getByRole('dialog', { name: 'Identify speakers again on your server' });
+  await expect(dialog.getByLabel('People')).toHaveValue(String(golden.speakers.peopleCount));
+  await dialog.getByRole('button', { name: 'Identify speakers' }).click();
+  await expect
+    .poll(() => posted)
+    .toEqual([{ keepFixes: true, expectedSpeakers: golden.speakers.peopleCount }]);
+});
