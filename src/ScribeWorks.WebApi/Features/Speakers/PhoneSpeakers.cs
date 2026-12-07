@@ -89,7 +89,7 @@ public class PhoneSpeakers(ISpeakerGuard guard, ISpeakerResults results, AppDbCo
     // number 1..Count is cleared first: a row that holds one without being that voice (a removed or merged speaker, or a
     // carried-over speaker that is now another number) moves to a number above every one in use, so Number stays unique. A
     // removed or merged speaker's row can therefore end up with a new number, but it never shows and nothing points at it by
-    // number. The phone's names only fill a speaker who has none: a name the person gave on the server wins (D14, D41).
+    // number. A carried-over name wins unless the phone gives it to another number; the phone's names fill the rest (D14, D41).
     private async Task NumberLikeThePhoneAsync(Guid recordingId, IReadOnlyList<int?> lineClusters, PhoneSpeakersInput block)
     {
         var speakers = await db.Speakers.Where(s => s.RecordingId == recordingId).ToListAsync();
@@ -98,7 +98,18 @@ public class PhoneSpeakers(ISpeakerGuard guard, ISpeakerResults results, AppDbCo
             .GroupBy(l => l.MachineSpeakerId!.Value)
             .ToDictionary(g => g.Key, g => lineClusters[g.First().Index]!.Value);
 
+        // A carried-over name stays, unless the phone gives that same name to another number: then the phone says the person is
+        // someone else now, and the name goes. The phone's names then fill every speaker still without one (D41).
         var nameOf = block.Names.ToDictionary(n => n.Number, n => n.Name.Trim());
+        foreach (var speaker in speakers.Where(s => s.Name != null && wanted.ContainsKey(s.Id)))
+        {
+            var number = wanted[speaker.Id];
+            if (nameOf.Any(n => n.Key != number && string.Equals(n.Value, speaker.Name!.Trim(), StringComparison.OrdinalIgnoreCase)))
+            {
+                speaker.Name = null;
+            }
+        }
+
         foreach (var speaker in speakers.Where(s => s.Name == null && wanted.TryGetValue(s.Id, out var number) && nameOf.ContainsKey(number)))
         {
             speaker.Name = nameOf[wanted[speaker.Id]];
