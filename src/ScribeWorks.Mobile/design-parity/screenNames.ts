@@ -9,6 +9,11 @@ export const screenNames = [
   'p11-lock-start-android',
   'p13-lock-start-iphone',
   'p14-recordings-lock-screen-tag',
+  // SCR-559: the setup page with the button rows live, and the Buttons and shortcuts guide on each platform.
+  'p15-lock-start-android-buttons',
+  'p16-buttons-galaxy',
+  'p17-lock-start-iphone-buttons',
+  'p18-buttons-iphone',
   'p4-recording',
   'p5-sources',
   'p10-recording-speakers',

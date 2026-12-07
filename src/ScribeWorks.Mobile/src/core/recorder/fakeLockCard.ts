@@ -40,7 +40,12 @@ export function createFakeLockCard(options: { now?: () => number } = {}): FakeLo
   let marks: number[] = [];
   let counter = 0;
   let startedFrom: StartedFrom = 'app';
-  let lockStart: LockStartStatus = { enabled: false, supported: true, tileAdded: false };
+  let lockStart: LockStartStatus = {
+    enabled: false,
+    supported: true,
+    tileAdded: false,
+    recordEntry: false,
+  };
   const stops: PendingStop[] = [];
   const failures = new Map<Method, Error>();
   const statusListeners = new Set<(status: RecorderStatus) => void>();
@@ -110,6 +115,10 @@ export function createFakeLockCard(options: { now?: () => number } = {}): FakeLo
     async lockStartStatus() {
       guard('lockStartStatus');
       return { ...lockStart };
+    },
+    async setRecordEntryEnabled(enabled) {
+      guard('setRecordEntryEnabled');
+      lockStart = { ...lockStart, recordEntry: enabled };
     },
     async requestAddTile() {
       guard('requestAddTile');
