@@ -44,6 +44,10 @@ RUN /tools/fetch-speaker-models.sh /models
 # enabled, so the binary is LGPL 2.1 or later (source: the pinned tarball below). Built on the runtime image so it links the
 # glibc it runs on. The final stage copies the one binary: apt's ffmpeg pulled in about 400 MB of libraries for it. To add an
 # upload type, add its demuxer, parser and decoder here. FFMPEG_VERSION and FFMPEG_SHA256 move together.
+# The API accepts uploads by declared type only (audio/mp4, ogg, mpeg, wav), not by codec, so this build keeps every audio
+# decoder those containers realistically carry: any PCM or ADPCM in WAV, MP1/MP2/MP3, any AAC flavour, ALAC, Vorbis, Opus,
+# FLAC and Speex in Ogg, plus AC-3/E-AC-3, AMR and GSM. Left out: lossy codecs that only live in WMA/RealAudio/DTS files
+# (not an accepted type) and every video decoder (the server decodes with -vn). LGPL only: no --enable-gpl or --enable-nonfree.
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS ffmpeg-minimal
 ARG FFMPEG_VERSION=8.0.4
 ARG FFMPEG_SHA256=4ac09a40b68b0d5328c195b264ed92021d821bfc26dfba80c3be25c47aec2e3a
@@ -57,9 +61,9 @@ RUN curl -fsSL --retry 3 -o ffmpeg.tar.xz "https://ffmpeg.org/releases/ffmpeg-${
 RUN ./configure --prefix=/out --disable-everything --disable-autodetect --disable-network --disable-doc --disable-debug \
         --disable-ffplay --disable-ffprobe --enable-ffmpeg \
         --enable-protocol=file,pipe \
-        --enable-demuxer=mov,ogg,mp3,wav,flac,aac,matroska \
-        --enable-parser=aac,mpegaudio,vorbis,opus,flac \
-        --enable-decoder=aac,mp3float,mp3,vorbis,opus,flac,alac,pcm_s16le,pcm_s16be,pcm_s24le,pcm_s32le,pcm_f32le,pcm_u8 \
+        --enable-demuxer=mov,ogg,mp3,wav,flac,aac,matroska,ac3,eac3,amr,gsm \
+        --enable-parser=aac,aac_latm,mpegaudio,vorbis,opus,flac,ac3,speex,amr,gsm \
+        --enable-decoder='aac*,mp1*,mp2*,mp3*,vorbis,opus,flac,alac,speex,ac3*,eac3,amr*,gsm*,pcm_*,adpcm_*' \
         --enable-encoder=pcm_s16le --enable-muxer=pcm_s16le,wav \
         --enable-filter=abuffer,abuffersink,aresample,aformat,anull \
     && make -j"$(nproc)" \
