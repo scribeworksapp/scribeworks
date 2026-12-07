@@ -1,3 +1,4 @@
+import type { ModelRefView } from './aiTypes';
 // C1/C2: summary card and actions. Labels are pre-formatted by the server; no Date objects in the SPA.
 // Mirrors src/contracts/summaries/*.json.
 export type SummaryState =
@@ -67,7 +68,7 @@ export type SummaryCard = {
 };
 
 // POST /api/recordings/{id}/summary (202 + SummaryCard)
-export type SummariseRequest = { templateId?: string | null };
+export type SummariseRequest = { templateId?: string | null; model?: ModelRefView };
 
 // PUT /api/recordings/{id}/summary (200 + SummaryCard)
 export type EditSummaryRequest = { markdown: string };

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { ChevronIcon } from '../../../components/icons';
+import { MadeByLine } from '../ai/MadeByLine';
 import { HistoryPanel } from './HistoryPanel';
 import { SummaryBody } from './SummaryBody';
 import { SummaryEditor } from './SummaryEditor';
@@ -85,6 +86,7 @@ export function SummaryCard({
                 onPickTemplate={() => setPickerOpen(true)}
                 readOnly={readOnly}
               />
+              {card.state === 'ready' && !readOnly && <MadeByLine recordingId={recordingId} />}
               <SummaryBody card={card} onSeek={onSeek} />
             </>
           )}

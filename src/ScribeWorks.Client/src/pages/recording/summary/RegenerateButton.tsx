@@ -1,5 +1,7 @@
 import { useState } from 'react';
+import type { ModelRefView } from '../../../api/aiTypes';
 import { RotateIcon } from '../../../components/icons';
+import { RegenerateModelMenu } from '../ai/RegenerateModelMenu';
 import { TemplatePicker } from './TemplatePicker';
 import { summaryTestIds } from './testIds';
 import type { CardProps } from './types';
@@ -8,9 +10,14 @@ import type { PendingRegenerate } from './useRegenerate';
 // Regenerate with the current template. The confirm step comes from useRegenerate, only over hand edits.
 export function RegenerateButton({
   card,
+  recordingId,
   busy,
   onRegenerate,
-}: Pick<CardProps, 'card'> & { busy: boolean; onRegenerate: () => void }) {
+}: Pick<CardProps, 'card'> & {
+  recordingId: string;
+  busy: boolean;
+  onRegenerate: (model?: ModelRefView) => void;
+}) {
   if (card.state !== 'ready') return <span data-testid={summaryTestIds.regenerateButton} />;
   return (
     <span className="inline-flex items-center gap-2" data-testid={summaryTestIds.regenerateButton}>
@@ -18,10 +25,11 @@ export function RegenerateButton({
         type="button"
         className="btn-ghost"
         disabled={busy || card.regenerating !== null}
-        onClick={onRegenerate}
+        onClick={() => onRegenerate()}
       >
         Regenerate
       </button>
+      <RegenerateModelMenu recordingId={recordingId} onRegenerate={onRegenerate} />
       {card.olderTemplateVersion && (
         <span className="text-meta text-ink-dim">made with an older version</span>
       )}

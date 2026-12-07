@@ -253,3 +253,58 @@ test('history: a failed restore leaves the current version', async ({ mount, pag
   await expect(component.getByText(ready.overview!)).toBeVisible();
   await expect(component.getByText('Edited by hand')).toHaveCount(0);
 });
+
+const aiGoldenPath = '../../../../../contracts/ai/recording-ai.json';
+const recordingAi = JSON.parse(
+  readFileSync(new URL(aiGoldenPath, import.meta.url), 'utf8'),
+) as import('../../../api/aiTypes').RecordingAiView;
+const firstOption = recordingAi.regenerate.options[0];
+const optionId = `regenerate-option-${firstOption.model.providerId}:${firstOption.model.modelId}`;
+
+test('Regenerate_WithModel_ShouldSendIt', async ({ mount, page }) => {
+  const posted: unknown[] = [];
+  await page.route('**/api/recordings/*/ai', (r) => r.fulfill({ json: recordingAi }));
+  await page.route(summaryUrl, (r) => {
+    posted.push(r.request().postDataJSON());
+    return r.fulfill({ status: 202, json: card('summary-card-regenerating') });
+  });
+  const component = await mount(
+    <SummaryCardStory initial={card('summary-card-ready')} recordingId={id} onSeek={noSeek} />,
+  );
+  await component.getByTestId(optionId).click();
+  await expect(component.getByText('Making a new summary with')).toBeVisible();
+  expect(posted).toEqual([{ model: firstOption.model }]);
+});
+
+test('Regenerate_WithoutModel_ShouldSendNone', async ({ mount, page }) => {
+  const posted: unknown[] = [];
+  await page.route('**/api/recordings/*/ai', (r) => r.fulfill({ json: recordingAi }));
+  await page.route(summaryUrl, (r) => {
+    posted.push(r.request().postDataJSON());
+    return r.fulfill({ status: 202, json: card('summary-card-regenerating') });
+  });
+  const component = await mount(
+    <SummaryCardStory initial={card('summary-card-ready')} recordingId={id} onSeek={noSeek} />,
+  );
+  await component.getByRole('button', { name: 'Regenerate', exact: true }).click();
+  await expect(component.getByText('Making a new summary with')).toBeVisible();
+  expect(posted).toEqual([{}]);
+});
+
+test('Regenerate_WhenHandEdited_ShouldStillConfirm', async ({ mount, page }) => {
+  const posted: unknown[] = [];
+  await page.route('**/api/recordings/*/ai', (r) => r.fulfill({ json: recordingAi }));
+  await page.route(summaryUrl, (r) => {
+    posted.push(r.request().postDataJSON());
+    return r.fulfill({ status: 202, json: card('summary-card-regenerating') });
+  });
+  const component = await mount(
+    <SummaryCardStory initial={card('summary-card-edited')} recordingId={id} onSeek={noSeek} />,
+  );
+  await component.getByTestId(optionId).click();
+  const dialog = component.getByRole('dialog', { name: 'Regenerate this summary?' });
+  await expect(dialog).toBeVisible();
+  expect(posted).toEqual([]);
+  await dialog.getByRole('button', { name: 'Regenerate' }).click();
+  await expect.poll(() => posted).toEqual([{ model: firstOption.model }]);
+});

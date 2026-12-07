@@ -2,6 +2,7 @@ import { useEffect, useState, type ComponentType } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { listPeople } from '../api/people';
 import { useMe } from '../SignInGate';
+import { AiSettingsSection } from './settings/ai/AiSettingsSection';
 import { AgentsSection } from './settings/agents/AgentsSection';
 import { PeopleSection } from './settings/PeopleSection';
 import { CleanupSection } from './settings/cleanup/CleanupSection';
@@ -11,10 +12,11 @@ import { ServerWebhooksSection } from './settings/ServerWebhooksSection';
 import { StorageSection } from './settings/StorageSection';
 import { SummariesSection } from './settings/summaries/SummariesSection';
 import { TemplatesSection } from './settings/summaries/TemplatesSection';
+import { UsageSection } from './settings/usage/UsageSection';
 import { VocabularySection } from './settings/vocabulary/VocabularySection';
 import { WebhooksSection } from './settings/WebhooksSection';
 
-type SectionProps = { onPendingChange?: (pending: number) => void };
+export type SectionProps = { onPendingChange?: (pending: number) => void };
 type SectionEntry = { id: string; label: string; Section: ComponentType<SectionProps> };
 
 const you: SectionEntry[] = [
@@ -25,6 +27,8 @@ const you: SectionEntry[] = [
   { id: 'summary-templates', label: 'Summary templates', Section: TemplatesSection },
   { id: 'agents', label: 'Agents', Section: AgentsSection },
   { id: 'webhooks', label: 'Webhooks', Section: WebhooksSection },
+  { id: 'ai', label: 'AI', Section: AiSettingsSection },
+  { id: 'usage', label: 'Usage', Section: UsageSection },
 ];
 const server: SectionEntry[] = [
   { id: 'people', label: 'People', Section: PeopleSection },
