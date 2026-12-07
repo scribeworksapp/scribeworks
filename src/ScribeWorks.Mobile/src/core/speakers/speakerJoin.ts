@@ -1,6 +1,8 @@
-// Joins window-local speakers into recording-wide speakers (decisions D21, D24). Each window's diarization gives its
-// speakers a centroid; average-linkage agglomerative clustering on cosine joins the centroids across windows, then any
-// joined cluster with too little speech folds into its nearest neighbour. Pure; the C# port reads the same golden file.
+// Joins window-local speakers into recording-wide speakers (decisions D21, D24, D39, D40). Each window's diarization gives
+// its speakers a centroid; average-linkage agglomerative clustering on cosine joins the centroids across windows, any
+// joined cluster with too little speech folds into its nearest neighbour, then a People count cuts what is left. A speaker
+// with no centroid is not clustered: each of its turns takes the speaker of the nearest turn in time. Pure; the C# port
+// reads the same golden file.
 import type { WindowResult } from './Diarizer';
 import { FOLD_MIN_SECONDS, FOLD_MIN_SHARE, JOIN_THRESHOLD } from './speakerTuning';
 
@@ -9,10 +11,8 @@ export interface LocalSpeaker {
   window: number;
   /** The window-local cluster index from diarization. */
   speaker: number;
-  /** L2-normalised centroid embedding; null when the speaker had no turn long enough to embed. */
+  /** L2-normalised centroid embedding; null when the speaker had no turn long enough to embed (joinWindows leaves it out). */
   centroid: number[] | null;
-  /** Ms this speaker's turns overlap each other speaker of the same window (keyed by local speaker). Folds a null centroid. */
-  shared?: Record<number, number>;
   /** Seconds of speech in the window. */
   speechSeconds: number;
 }
@@ -55,7 +55,7 @@ function cosine(a: number[], b: number[]): number {
 export function joinSpeakers(speakers: LocalSpeaker[], options: JoinOptions = {}): Cluster[] {
   const threshold = options.threshold ?? JOIN_THRESHOLD;
   const target = options.numClusters && options.numClusters > 0 ? options.numClusters : 0;
-  // A speaker with no centroid has nothing to cluster on: foldTinyClusters places it.
+  // A speaker with no centroid has nothing to cluster on: joinWindows gives its turns the nearest turn's speaker.
   const embedded = speakers.flatMap((s, i) => (s.centroid ? [i] : []));
   let clusters: Cluster[] = embedded.map((i) => [i]);
   // sim[i][j] for live clusters i, j (indices into clusters, which shrinks as clusters merge).
@@ -114,37 +114,30 @@ export function clusterCentroid(cluster: Cluster, speakers: LocalSpeaker[]): num
   return sum.map((x) => x / norm);
 }
 
-/** Puts each speaker without a centroid in the cluster it shares the most time with in its window, else the largest. */
-function placeUnembedded(clusters: Cluster[], speakers: LocalSpeaker[]): Cluster[] {
-  const placed = clusters.map((c) => [...c]);
-  const unembedded = speakers.flatMap((s, i) => (s.centroid ? [] : [i]));
-  if (unembedded.length === 0) return placed;
-  if (placed.length === 0) return [unembedded];
-  const speech = placed.map((c) => clusterSpeech(c, speakers));
-  const largest = speech.indexOf(Math.max(...speech));
-  for (const i of unembedded) {
-    const me = speakers[i];
-    let target = largest;
-    let most = 0;
-    placed.forEach((cluster, k) => {
-      for (const j of cluster) {
-        const other = speakers[j];
-        if (!me || !other || other.window !== me.window) continue;
-        const ms = me.shared?.[other.speaker] ?? 0;
-        if (ms > most) {
-          most = ms;
-          target = k;
-        }
-      }
-    });
-    placed[target]?.push(i);
-  }
-  return placed;
+/**
+ * Cuts clusters to `count` by average linkage on the clusters' centroids (each cluster is one item). Fewer than `count`
+ * clusters are kept as they are: a cut never splits.
+ */
+export function cutClusters(
+  clusters: Cluster[],
+  speakers: LocalSpeaker[],
+  count: number,
+): Cluster[] {
+  if (count <= 0 || clusters.length <= count) return clusters;
+  const items: LocalSpeaker[] = clusters.map((c, k) => ({
+    window: 0,
+    speaker: k,
+    centroid: clusterCentroid(c, speakers),
+    speechSeconds: 0,
+  }));
+  return joinSpeakers(items, { numClusters: count }).map((group) =>
+    group.flatMap((k) => clusters[k] ?? []),
+  );
 }
 
 /**
  * Folds every cluster with less than minShare of all speech or less than minSeconds into the kept cluster whose centroid
- * is nearest. If every cluster is tiny, the one with the most speech is kept.
+ * is nearest. If every cluster is tiny, the one with the most speech is kept. Speakers with no centroid are in no cluster.
  */
 export function foldTinyClusters(
   clusters: Cluster[],
@@ -153,7 +146,6 @@ export function foldTinyClusters(
 ): Cluster[] {
   const minShare = options.minShare ?? FOLD_MIN_SHARE;
   const minSeconds = options.minSeconds ?? FOLD_MIN_SECONDS;
-  clusters = placeUnembedded(clusters, speakers);
   if (clusters.length <= 1) return clusters;
   const speech = clusters.map((c) => clusterSpeech(c, speakers));
   const total = speech.reduce((a, b) => a + b, 0);
@@ -220,41 +212,48 @@ export interface JoinedTurn {
   speaker: number;
 }
 
-function overlapMs(a: { startMs: number; endMs: number }, b: { startMs: number; endMs: number }) {
-  return Math.max(0, Math.min(a.endMs, b.endMs) - Math.max(a.startMs, b.startMs));
+/** Ms between two turns; 0 when they touch or overlap. */
+function gapMs(a: { startMs: number; endMs: number }, b: { startMs: number; endMs: number }) {
+  return Math.max(0, a.startMs - b.endMs, b.startMs - a.endMs);
 }
 
-/** Window results to recording-wide turns numbered 1..count by first turn: join, fold, number. */
+/**
+ * Window results to recording-wide turns numbered 1..count by first turn.
+ *  1. Every window speaker with a centroid is a local speaker; one without is left out of everything below.
+ *  2. Join the local speakers by threshold (average linkage on cosine).
+ *  3. Fold tiny clusters (D24), counting only the speech of speakers with a centroid.
+ *  4. With numClusters set, cut the remaining clusters to that many by average linkage on the clusters' centroids (D39).
+ *     Fewer clusters than that stay as they are.
+ *  5. A turn of a speaker without a centroid takes the cluster of the nearest turn that has one: smallest gap in time,
+ *     overlap is gap 0, a tie goes to the earlier turn (smaller startMs, then endMs, then window order) (D40).
+ *     If no turn has a centroid, every turn is one speaker.
+ *  6. Number the clusters 1.. by first turn.
+ */
 export function joinWindows(
   windows: WindowResult[],
   options: JoinWindowsOptions,
 ): { turns: JoinedTurn[]; count: number } {
   const ordered = [...windows].sort((a, b) => a.index - b.index);
-  const locals: LocalSpeaker[] = [];
-  for (const w of ordered)
-    for (const s of w.speakers) {
-      const shared: Record<number, number> = {};
-      for (const other of w.speakers) {
-        if (other.local === s.local) continue;
-        let ms = 0;
-        for (const a of w.turns.filter((t) => t.local === s.local))
-          for (const b of w.turns.filter((t) => t.local === other.local)) ms += overlapMs(a, b);
-        shared[other.local] = ms;
-      }
-      locals.push({
-        window: w.index,
-        speaker: s.local,
-        centroid: s.centroid,
-        speechSeconds: s.speechMs / 1000,
-        shared,
-      });
-    }
-
-  const clusters = foldTinyClusters(
-    joinSpeakers(locals, { threshold: options.threshold, numClusters: options.numClusters ?? 0 }),
-    locals,
-    { minShare: options.minShare, minSeconds: options.minSeconds },
+  const locals: LocalSpeaker[] = ordered.flatMap((w) =>
+    w.speakers.flatMap((s) =>
+      s.centroid
+        ? [
+            {
+              window: w.index,
+              speaker: s.local,
+              centroid: s.centroid,
+              speechSeconds: s.speechMs / 1000,
+            },
+          ]
+        : [],
+    ),
   );
+
+  const folded = foldTinyClusters(joinSpeakers(locals, { threshold: options.threshold }), locals, {
+    minShare: options.minShare,
+    minSeconds: options.minSeconds,
+  });
+  const clusters = cutClusters(folded, locals, options.numClusters ?? 0);
   const clusterOf = new Map<string, number>();
   clusters.forEach((cluster, k) => {
     for (const i of cluster) {
@@ -263,20 +262,37 @@ export function joinWindows(
     }
   });
 
-  const turns = ordered
-    .flatMap((w) => w.turns.map((t) => ({ w, t })))
-    .map(({ w, t }) => ({
-      startMs: t.startMs,
-      endMs: t.endMs,
-      speaker: clusterOf.get(`${w.index}:${t.local}`) ?? 0,
-    }))
+  const all = ordered
+    .flatMap((w) =>
+      w.turns.map((t) => ({ startMs: t.startMs, endMs: t.endMs, key: `${w.index}:${t.local}` })),
+    )
     .sort((a, b) => a.startMs - b.startMs || a.endMs - b.endMs);
-  const numbers = numberSpeakers(clusters, turns);
+  const anchors = all.flatMap((t) => {
+    const speaker = clusterOf.get(t.key);
+    return speaker === undefined ? [] : [{ startMs: t.startMs, endMs: t.endMs, speaker }];
+  });
+  const turns: JoinedTurn[] = all.map((t) => {
+    const own = clusterOf.get(t.key);
+    if (own !== undefined) return { startMs: t.startMs, endMs: t.endMs, speaker: own };
+    let speaker = 0;
+    let nearest = Infinity;
+    // anchors are sorted by start, so on equal gaps the first (earlier) one stays.
+    for (const a of anchors) {
+      const gap = gapMs(t, a);
+      if (gap < nearest) {
+        nearest = gap;
+        speaker = a.speaker;
+      }
+    }
+    return { startMs: t.startMs, endMs: t.endMs, speaker };
+  });
+  const numbers = numberSpeakers(clusters.length > 0 ? clusters : [[]], turns);
   return {
     turns: turns.map((t) => ({ ...t, speaker: numbers[t.speaker] ?? 0 })),
     count: new Set(turns.map((t) => t.speaker)).size,
   };
 }
+
 /** Final speaker label (0-based, ordered by speech, most first) for each input speaker. */
 export function labelSpeakers(clusters: Cluster[], speakers: LocalSpeaker[]): number[] {
   const ordered = [...clusters].sort(
