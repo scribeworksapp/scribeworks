@@ -15,19 +15,25 @@ export interface PhoneSpeakersPanelProps {
   rec: LocalRecording;
   // Plays the recording from a line; left out, taps on lines do nothing.
   onSeek?(ms: number): void;
+  // Tells the screen whether the panel is showing lines, so it can leave its own list out.
+  onShowing?(showing: boolean): void;
 }
 
 // The speakers the phone found, shown before the server has any (P3). Nothing shows until the run is done (D11: there
 // is no People picker before or during it) or once the server's own speakers are on the screen.
-export function PhoneSpeakersPanel({ rec, onSeek }: PhoneSpeakersPanelProps) {
+export function PhoneSpeakersPanel({ rec, onSeek, onShowing }: PhoneSpeakersPanelProps) {
   const found = rec.speakers?.state === 'done' && rec.speakers.where === 'phone';
   // The server's view only matters once the audio is up; until then there is nothing to read.
   const server = useSpeakers(rec.audioUploaded ? rec.serverId : undefined, rec.audioUploaded);
-  if (!found || server.state === 'done') return null;
-  return <Panel rec={rec} onSeek={onSeek} />;
+  const open = found && server.state !== 'done';
+  useEffect(() => {
+    if (!open) onShowing?.(false);
+  }, [open, onShowing]);
+  if (!open) return null;
+  return <Panel rec={rec} onSeek={onSeek} onShowing={onShowing} />;
 }
 
-function Panel({ rec, onSeek }: PhoneSpeakersPanelProps) {
+function Panel({ rec, onSeek, onShowing }: PhoneSpeakersPanelProps) {
   const { colors } = useTheme();
   const { repo, speakers, speakerRerun } = useServices();
   const [data, setData] = useState<{ segments: Segment[]; turns: SpeakerTurn[] } | null>(null);
@@ -67,6 +73,12 @@ function Panel({ rec, onSeek }: PhoneSpeakersPanelProps) {
     },
     [repo, rec.id, rec.speakers, namingNumber],
   );
+
+  const showing = !!view && view.rows.length > 0;
+  useEffect(() => {
+    onShowing?.(showing);
+    return () => onShowing?.(false);
+  }, [showing, onShowing]);
 
   if (!view || view.rows.length === 0) return null;
   const count = view.rows.length;
