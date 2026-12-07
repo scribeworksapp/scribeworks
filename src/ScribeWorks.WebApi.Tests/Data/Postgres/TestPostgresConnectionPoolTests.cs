@@ -366,6 +366,64 @@ public sealed class TestPostgresConnectionPoolTests
         });
         failure.GetBaseException().Message.ShouldContain($"{TrustedProxiesSetup.CONFIG_KEY} has '");
         failure.GetBaseException().ShouldNotBeOfType<ArgumentException>();
+        failure.ShouldNotBeOfType<AggregateException>();
+    }
+
+    [Test]
+    public async Task TestAppFactory_WhenStartupFailsWithParseableConnectionMissingHost_ShouldPreserveProxyError()
+    {
+        var clock = new FakeTimeProvider(new DateTimeOffset(2026, 6, 18, 12, 30, 0, TimeSpan.Zero));
+        var failure = await Should.ThrowAsync<Exception>(async () =>
+        {
+            await using var host = TestAppFactory.Create(
+                TestAppFactory.NewDatabasePath(),
+                "admin@example.test",
+                clock,
+                extraConfig: new Dictionary<string, string?>
+                {
+                    [TrustedProxiesSetup.CONFIG_KEY] = "proxy.internal",
+                    [DatabaseProviders.ConnectionSetting] = "Username=test",
+                });
+            _ = host.CreateClient();
+        });
+        failure.GetBaseException().Message.ShouldContain($"{TrustedProxiesSetup.CONFIG_KEY} has '");
+        failure.GetBaseException().ShouldNotBeOfType<ArgumentException>();
+        failure.ShouldNotBeOfType<AggregateException>();
+    }
+
+    [Test]
+    public async Task TestAppFactory_WhenFailedAttemptUsedAnotherDatabase_ShouldClearTheSuccessfulDatabaseOnDispose()
+    {
+        var clock = new FakeTimeProvider(new DateTimeOffset(2026, 6, 19, 13, 0, 0, TimeSpan.Zero));
+        var connectionA = TestPostgresDatabases.CreateEmpty();
+        var connectionB = TestPostgresDatabases.CreateEmpty();
+        var databaseB = new NpgsqlConnectionStringBuilder(connectionB).Database!;
+        var previousConnection = Environment.GetEnvironmentVariable(DatabaseProviders.ConnectionSetting);
+        Environment.SetEnvironmentVariable(DatabaseProviders.ConnectionSetting, connectionA);
+        var factory = TestAppFactory.Create(
+            TestAppFactory.NewDatabasePath(),
+            "admin@example.test",
+            clock,
+            pathBasedPostgresDatabase: false,
+            configureServices: PoolTestServices(),
+            failTrustedProxyMisconfigurationOnCreateHostAttempts: 1);
+        try
+        {
+            await Should.ThrowAsync<Exception>(async () =>
+            {
+                await Task.Run(() => _ = factory.CreateClient());
+            });
+            Environment.SetEnvironmentVariable(DatabaseProviders.ConnectionSetting, connectionB);
+            _ = factory.CreateClient();
+            var backendPids = TestPostgresConnectionMonitoring.ListBackendPidsForDatabase(databaseB);
+            backendPids.Count.ShouldBeGreaterThan(0);
+            await factory.DisposeAsync();
+            await AssertBackendsClosedAfterDisposeAsync(databaseB, backendPids);
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable(DatabaseProviders.ConnectionSetting, previousConnection);
+        }
     }
 
     [Test]

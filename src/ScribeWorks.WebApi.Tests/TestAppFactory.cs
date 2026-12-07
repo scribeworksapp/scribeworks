@@ -94,10 +94,11 @@ public static class TestAppFactory
         protected override IHost CreateHost(IHostBuilder builder)
         {
             _skipDisposePoolClear = false;
+            _postgresPoolConnectionString = null;
 
             builder.ConfigureServices((context, _) =>
             {
-                _postgresPoolConnectionString ??= ResolvePostgresConnectionString(context.Configuration);
+                _postgresPoolConnectionString = ResolvePostgresConnectionString(context.Configuration);
             });
 
             if (_remainingFailTrustedProxyMisconfigurationAttempts > 0)
@@ -227,6 +228,7 @@ public static class TestAppFactory
             try
             {
                 _ = new NpgsqlConnectionStringBuilder(connectionString);
+                using var connection = new NpgsqlConnection(connectionString);
                 return true;
             }
             catch (Exception ex) when (ex is ArgumentException or FormatException)

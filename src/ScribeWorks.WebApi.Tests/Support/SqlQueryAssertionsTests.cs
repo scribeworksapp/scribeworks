@@ -17,6 +17,7 @@ public class SqlQueryAssertionsTests
             ORDER BY {RecordingsOrderPostgres}
             """;
 
+        OuterSqlClauses.OuterWhere(sql).ShouldBeNull();
         Should.Throw<ShouldAssertException>(() => SqlTranslationSqlExpectations.AssertRecordingsListSql(sql, postgres: true));
     }
 

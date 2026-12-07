@@ -1,4 +1,5 @@
 using System.Data.Common;
+using System.Runtime.ExceptionServices;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using ScribeWorks.WebApi;
@@ -204,8 +205,9 @@ public sealed class DatabaseSetupPostgresTests
         finally
         {
             sharedHolder.State.ReleaseFirstHost();
-            await JoinHostTeardownInFinallyAsync(hostATask, "host A did not stop within teardown", budget);
-            await JoinHostTeardownInFinallyAsync(hostBTask, "host B did not stop within teardown", budget);
+            await JoinBothTeardownsAsync(
+                () => JoinHostTeardownInFinallyAsync(hostATask, "host A did not stop within teardown", budget),
+                () => JoinHostTeardownInFinallyAsync(hostBTask, "host B did not stop within teardown", budget));
         }
     }
 
@@ -220,6 +222,23 @@ public sealed class DatabaseSetupPostgresTests
         });
         failure.Message.ShouldContain("never-completing teardown");
         failure.Message.ShouldContain("time budget");
+    }
+
+    [Test]
+    public async Task Postgres_WhenFirstHostTeardownFaults_ShouldStillJoinTheSecondHost()
+    {
+        var budget = TestPostgresHostWaitBudget.Start(TimeSpan.FromSeconds(2));
+        var hostA = Task.FromException(new InvalidOperationException("host A boom"));
+        var hostB = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously).Task;
+        var started = Environment.TickCount64;
+        var failure = await Should.ThrowAsync<InvalidOperationException>(async () =>
+        {
+            await JoinBothTeardownsAsync(
+                () => JoinHostTeardownInFinallyAsync(hostA, "host A teardown", budget),
+                () => JoinHostTeardownInFinallyAsync(hostB, "host B teardown", budget));
+        });
+        failure.Message.ShouldContain("host A teardown");
+        (Environment.TickCount64 - started).ShouldBeGreaterThan(1000);
     }
 
     [Test]
@@ -300,8 +319,9 @@ public sealed class DatabaseSetupPostgresTests
         finally
         {
             sharedHolder.State.ReleaseFirstHost();
-            await JoinHostTeardownInFinallyAsync(hostATask, "host A did not stop within teardown", budget);
-            await JoinHostTeardownInFinallyAsync(hostBTask, "host B did not stop within teardown", budget);
+            await JoinBothTeardownsAsync(
+                () => JoinHostTeardownInFinallyAsync(hostATask, "host A did not stop within teardown", budget),
+                () => JoinHostTeardownInFinallyAsync(hostBTask, "host B did not stop within teardown", budget));
         }
     }
 
@@ -333,10 +353,11 @@ public sealed class DatabaseSetupPostgresTests
 
         Task? seedATask = null;
         Task? seedBTask = null;
+        var budget = TestPostgresHostWaitBudget.Start();
         try
         {
             seedATask = Task.Run(() => TestPostgresStartupSeeding.SeedOutsideMigrationAdvisoryLockAsync(factoryA.Services));
-            await TestPostgresHostWait.AwaitTaskAsync(raceState.FirstHostHeldAtSeedInsert, "host A first seed insert");
+            await TestPostgresHostWait.AwaitTaskAsync(raceState.FirstHostHeldAtSeedInsert, "host A first seed insert", budget);
             seedBTask = Task.Run(() => TestPostgresStartupSeeding.SeedOutsideMigrationAdvisoryLockAsync(factoryB.Services));
 
             await using var serializationObserver = new TestPostgresHostBSerializationObserver();
@@ -347,17 +368,17 @@ public sealed class DatabaseSetupPostgresTests
                     raceState,
                     seedATask,
                     seedBTask,
-                    treatRowLockWaiterAsSerializationFailure: true,
-                    timeout: TimeSpan.FromSeconds(30));
+                    budget,
+                    treatRowLockWaiterAsSerializationFailure: true);
             });
             failure.Message.ShouldBe(TestPostgresHostBSerializationObserver.SeedingNotSerializedMessage);
         }
         finally
         {
             raceState.ReleaseFirstHost();
-            var teardownBudget = TestPostgresHostWaitBudget.Start();
-            await JoinUnlockedSeedTeardownAsync(seedATask, "host A seed did not stop within teardown", teardownBudget);
-            await JoinUnlockedSeedTeardownAsync(seedBTask, "host B seed did not stop within teardown", teardownBudget);
+            await JoinBothTeardownsAsync(
+                () => JoinUnlockedSeedTeardownAsync(seedATask, "host A seed did not stop within teardown", budget),
+                () => JoinUnlockedSeedTeardownAsync(seedBTask, "host B seed did not stop within teardown", budget));
         }
     }
 
@@ -399,10 +420,11 @@ public sealed class DatabaseSetupPostgresTests
         WebApplicationFactory<ApiMarker> factory,
         BuiltInSeedRaceStateHolder holder)
     {
+        var budget = TestPostgresHostWaitBudget.Start();
         var boot = Task.Run(() => { _ = factory.Services; });
-        await TestPostgresHostWait.AwaitTaskAsync(holder.State.FirstHostHeldAtSeedInsert, "host A first seed insert");
+        await TestPostgresHostWait.AwaitTaskAsync(holder.State.FirstHostHeldAtSeedInsert, "host A first seed insert", budget);
         holder.State.ReleaseFirstHost();
-        await TestPostgresHostWait.AwaitTaskAsync(boot, "host A startup");
+        await TestPostgresHostWait.AwaitTaskAsync(boot, "host A startup", budget);
         holder.ResetForNextAttempt();
     }
 
@@ -460,10 +482,10 @@ public sealed class DatabaseSetupPostgresTests
                 "unlocked seed overlap signal",
                 budget);
             var overlapFailure = raceState.OverlapDetected;
-            overlapFailure |= await JoinUnlockedSeedTaskAsync(seedATask);
+            overlapFailure |= await JoinUnlockedSeedTaskAsync(seedATask, budget);
             if (seedBTask != null)
             {
-                overlapFailure |= await JoinUnlockedSeedTaskAsync(seedBTask);
+                overlapFailure |= await JoinUnlockedSeedTaskAsync(seedBTask, budget);
             }
 
             return overlapFailure;
@@ -471,16 +493,17 @@ public sealed class DatabaseSetupPostgresTests
         finally
         {
             raceState.ReleaseFirstHost();
-            await JoinUnlockedSeedTeardownAsync(seedATask, "host A seed did not stop within teardown", budget);
-            await JoinUnlockedSeedTeardownAsync(seedBTask, "host B seed did not stop within teardown", budget);
+            await JoinBothTeardownsAsync(
+                () => JoinUnlockedSeedTeardownAsync(seedATask, "host A seed did not stop within teardown", budget),
+                () => JoinUnlockedSeedTeardownAsync(seedBTask, "host B seed did not stop within teardown", budget));
         }
     }
 
-    private static async Task<bool> JoinUnlockedSeedTaskAsync(Task seedTask)
+    private static async Task<bool> JoinUnlockedSeedTaskAsync(Task seedTask, TestPostgresHostWaitBudget budget)
     {
         try
         {
-            await TestPostgresHostWait.AwaitTaskAsync(seedTask, "unlocked seed task");
+            await TestPostgresHostWait.AwaitTaskAsync(seedTask, "unlocked seed task", budget);
             return false;
         }
         catch (Exception ex) when (IsUnlockedSeedOverlapFailure(ex))
@@ -491,6 +514,33 @@ public sealed class DatabaseSetupPostgresTests
 
     private static bool IsUnlockedSeedOverlapFailure(Exception exception)
         => exception.GetBaseException() is PostgresException { SqlState: "40P01" or "23505" };
+
+    private static async Task JoinBothTeardownsAsync(Func<Task> joinFirst, Func<Task> joinSecond)
+    {
+        Exception? firstFailure = null;
+        try
+        {
+            await joinFirst();
+        }
+        catch (Exception ex)
+        {
+            firstFailure = ex;
+        }
+
+        try
+        {
+            await joinSecond();
+        }
+        catch (Exception ex)
+        {
+            firstFailure ??= ex;
+        }
+
+        if (firstFailure != null)
+        {
+            ExceptionDispatchInfo.Capture(firstFailure).Throw();
+        }
+    }
 
     private static async Task JoinHostTeardownInFinallyAsync(
         Task? hostTask,
