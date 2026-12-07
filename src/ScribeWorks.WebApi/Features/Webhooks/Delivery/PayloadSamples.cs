@@ -45,8 +45,22 @@ public static class PayloadSamples
             includeText ? SAMPLE_TEXT : null,
             OwnerId,
             "Priya Raman",
-            isTest);
+            isTest,
+            SampleData(type));
     }
+
+    private static Dictionary<string, string> SampleData(string type) => type switch
+    {
+        EventTypes.CLEANUP_READY => new() { [CleanupReadyBody.MODE] = "light", [CleanupReadyBody.STATE] = "ready" },
+        EventTypes.SUMMARY_READY => new() { [SummaryReadyBody.TEMPLATE] = "Meeting notes" },
+        EventTypes.SPEAKERS_NAMED => new()
+        {
+            [SpeakersNamedBody.SPEAKER_ID] = "0193c7a1-b5c8-7d12-8a60-3e9f4c1d7b25",
+            [SpeakersNamedBody.NUMBER] = "1",
+            [SpeakersNamedBody.NAME] = "Priya Raman",
+        },
+        _ => [],
+    };
 
     private static Recording SampleRecording() => new()
     {

@@ -2,8 +2,10 @@ using Agoda.IoC.Core;
 using Microsoft.EntityFrameworkCore;
 using ScribeWorks.WebApi.Data;
 using ScribeWorks.WebApi.Features.Summaries.Data;
+using ScribeWorks.WebApi.Features.Events;
 using ScribeWorks.WebApi.Features.Live;
 using ScribeWorks.WebApi.Features.Summaries.Engine;
+using ScribeWorks.WebApi.Features.Webhooks.Delivery;
 
 namespace ScribeWorks.WebApi.Features.Summaries.Pipeline;
 
@@ -66,11 +68,18 @@ public sealed class SummaryWorker(IServiceScopeFactory scopes, SummaryWork work,
             using var scope = scopes.CreateScope();
             var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
             var ended = await db.Summaries.AsNoTracking()
-                .AnyAsync(s => s.RecordingId == recordingId && (s.State == SummaryState.Ready || s.State == SummaryState.Failed), cancellationToken);
+                .Where(s => s.RecordingId == recordingId && (s.State == SummaryState.Ready || s.State == SummaryState.Failed))
+                .Select(s => new { s.State, s.TemplateName })
+                .SingleOrDefaultAsync(cancellationToken);
             var ownerId = await db.Recordings.AsNoTracking().Where(r => r.Id == recordingId).Select(r => (Guid?)r.UserId).SingleOrDefaultAsync(cancellationToken);
-            if (ended && ownerId != null)
+            if (ended != null && ownerId != null)
             {
                 await scope.ServiceProvider.GetRequiredService<ILiveEvents>().ToPersonAsync(ownerId.Value, new RecordingChanged(recordingId), cancellationToken);
+                if (ended.State == SummaryState.Ready)
+                {
+                    await scope.ServiceProvider.GetRequiredService<IRecordingEvents>().RaiseAsync(
+                        EventTypes.SUMMARY_READY, recordingId, ownerId.Value, data: new Dictionary<string, string> { [SummaryReadyBody.TEMPLATE] = ended.TemplateName ?? "" });
+                }
             }
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
