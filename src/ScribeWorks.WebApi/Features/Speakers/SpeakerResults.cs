@@ -11,7 +11,9 @@ namespace ScribeWorks.WebApi.Features.Speakers;
 public interface ISpeakerResults
 {
     // Writes the speakers and machine labels for a finished run. It doesn't touch the run's state.
-    Task ApplyAsync(Guid recordingId, IReadOnlyList<SpeakerTurn> turns, bool keepFixes);
+    // segmentClusters, when given, is each line's cluster by line Index (null for no speaker) and is used instead of the
+    // overlap assignment.
+    Task ApplyAsync(Guid recordingId, IReadOnlyList<SpeakerTurn> turns, bool keepFixes, IReadOnlyList<int?>? segmentClusters = null);
 }
 
 // Turns a run's turns into Speaker rows and each line's MachineSpeakerId, in one save. Keeping fixes carries names, merges and
@@ -19,13 +21,15 @@ public interface ISpeakerResults
 [RegisterPerRequest(For = typeof(ISpeakerResults))]
 public class SpeakerResults(AppDbContext db, TimeProvider clock) : ISpeakerResults
 {
-    public async Task ApplyAsync(Guid recordingId, IReadOnlyList<SpeakerTurn> turns, bool keepFixes)
+    public async Task ApplyAsync(Guid recordingId, IReadOnlyList<SpeakerTurn> turns, bool keepFixes, IReadOnlyList<int?>? segmentClusters = null)
     {
         var segments = await db.RecordingSegments.Where(s => s.RecordingId == recordingId).OrderBy(s => s.StartMs).ThenBy(s => s.Index).ToListAsync();
         var speakers = await db.Speakers.Where(s => s.RecordingId == recordingId).ToListAsync();
         var now = clock.GetUtcNow();
 
-        var clusters = SpeakerAssignment.Assign(segments.Select(s => (s.StartMs, s.EndMs)).ToList(), turns);
+        var clusters = segmentClusters is null
+            ? SpeakerAssignment.Assign(segments.Select(s => (s.StartMs, s.EndMs)).ToList(), turns)
+            : segments.Select(s => segmentClusters[s.Index]).ToList();
         var used = clusters.Where(c => c != null).Select(c => c!.Value).ToHashSet();
         var usedTurns = turns.Where(t => used.Contains(t.Cluster)).ToList();
 
