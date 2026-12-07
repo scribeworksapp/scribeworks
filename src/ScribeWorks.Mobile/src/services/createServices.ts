@@ -66,10 +66,11 @@ export function createServices(): Services {
   const uploadStage = createUploadStage(api, uploadSettings, speakerWindows, mobileDataOnce);
   const pipeline = createPipeline({ stages: [diarizeStage, transcribeStage, uploadStage] });
   const cardPermission = createCardPermission();
+  const speakers = createSpeakers(session);
   return {
     repo,
     api,
-    speakers: createSpeakers(session),
+    speakers,
     pendingNames: createPendingNames(),
     webhooks: createWebhooks(session),
     agents: createAgents(session),
@@ -93,7 +94,7 @@ export function createServices(): Services {
     speakerModels,
     speakerSettings,
     speakerWindows,
-    speakerRerun: createSpeakerRerun(),
+    speakerRerun: createSpeakerRerun(repo, speakerWindows, api, speakers),
     vocabularyStore,
     syncVocabulary: createVocabularySync(session, api, vocabularyStore),
     lockedSync: createLockedSync(),
