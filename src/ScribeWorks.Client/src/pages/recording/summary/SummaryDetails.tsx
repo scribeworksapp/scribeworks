@@ -1,10 +1,18 @@
+import type { ReactNode } from 'react';
 import type { SummaryCard } from '../../../api/summaryTypes';
+import { summaryHistoryHash } from './SummaryCard';
 import { summaryTestIds } from './testIds';
 
 // The side panel's Summary block (W6). Detect's lines are plain labels from the server.
-export function SummaryDetails({ card }: { card: SummaryCard }) {
+export function SummaryDetails({
+  card,
+  readOnly = false,
+}: {
+  card: SummaryCard;
+  readOnly?: boolean;
+}) {
   const details = card.details;
-  let rows: [string, string][] = [];
+  let rows: [string, ReactNode][] = [];
   if (details !== null) {
     rows = [['Template', details.template]];
     if (details.detected !== null) rows.push(['Detected', details.detected]);
@@ -15,7 +23,20 @@ export function SummaryDetails({ card }: { card: SummaryCard }) {
       ['Model', details.model],
       ['Sent to', details.sentTo],
       ['Parts', details.parts],
-      ['Versions', details.versions],
+      [
+        'Versions',
+        <>
+          {details.versions}
+          {card.state === 'ready' && !readOnly && (
+            <>
+              {' · '}
+              <a href={summaryHistoryHash} className="font-bold text-ink hover:underline">
+                History
+              </a>
+            </>
+          )}
+        </>,
+      ],
     );
   } else if (card.state !== 'none' && card.state !== 'notSetUp') {
     rows = [
