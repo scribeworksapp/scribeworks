@@ -186,8 +186,8 @@ function Sheet({ line, serverId, onClose }: WriteAsSheetProps & { line: Transcri
                 style={[styles.segment, list === 'server' && { backgroundColor: colors.ink }]}
               >
                 {!isAdmin ? (
-                  <View testID="write-as-server-lock">
-                    <Icon name="lock" color={colors.inkMuted} size={18} />
+                  <View testID="write-as-server-lock" style={{ opacity: 0.5 }}>
+                    <Icon name="lock" color={colors.ink} size={18} />
                   </View>
                 ) : null}
                 <Text

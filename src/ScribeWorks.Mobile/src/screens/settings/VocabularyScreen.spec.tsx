@@ -66,6 +66,7 @@ describe('vocabulary screen', () => {
     const lock = screen.getByLabelText('Locked, set by an admin');
     expect(lock).toBe(screen.getByTestId('vocabulary-lock'));
     expect(within(lock).getByText('Server')).toBeOnTheScreen();
+    expect(within(lock).getByTestId('vocabulary-lock-icon')).toBeOnTheScreen();
   });
 
   it("Server words show a lock and can't be edited", async () => {

@@ -34,7 +34,9 @@ export function VocabularyRow({
           accessibilityLabel="Locked, set by an admin"
           style={[styles.pill, { borderColor: colors.edgeStrong }]}
         >
-          <Icon name="lock" color={colors.inkMuted} size={16} />
+          <View testID="vocabulary-lock-icon">
+            <Icon name="lock" color={colors.inkMuted} size={16} />
+          </View>
           <Text style={[styles.pillText, { color: colors.inkMuted }]}>Server</Text>
         </View>
       ) : row.isNew ? (
