@@ -24,6 +24,7 @@ public record RecordingPageView(
     long DurationMs,
     int Words,
     string? PhoneName,
+    bool StartedFromLockScreen,
     string? Engine,
     string? Language,
     string? AudioUrl,

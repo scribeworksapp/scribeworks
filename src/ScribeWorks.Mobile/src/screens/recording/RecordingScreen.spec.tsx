@@ -83,6 +83,16 @@ describe('recording', () => {
     ).toBeOnTheScreen();
   });
 
+  it('RecordingScreen_LockScreenRecording_ShowsTagInDetails', async () => {
+    await setup({ startedFrom: 'lockScreen' });
+    expect(screen.getByText('Lock screen')).toBeOnTheScreen();
+  });
+
+  it('RecordingScreen_AppRecording_ShowsNoTag', async () => {
+    await setup();
+    expect(screen.queryByText('Lock screen')).toBeNull();
+  });
+
   it('recording: shows no note on a normal open', async () => {
     await setup();
     await screen.findByText('Hello there');

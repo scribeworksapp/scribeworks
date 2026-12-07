@@ -38,6 +38,7 @@ interface Row {
   send_to_webhooks: number;
   deleted_at: string | null;
   bookmarks_ms: string | null;
+  started_from: string | null;
 }
 
 function toRecording(row: Row): LocalRecording {
@@ -67,6 +68,7 @@ function toRecording(row: Row): LocalRecording {
   if (row.engine !== null) rec.engine = row.engine;
   if (row.deleted_at !== null) rec.deletedAt = row.deleted_at;
   if (row.bookmarks_ms !== null) rec.bookmarksMs = JSON.parse(row.bookmarks_ms) as number[];
+  if (row.started_from === 'lockScreen') rec.startedFrom = 'lockScreen';
   return rec;
 }
 
@@ -160,8 +162,8 @@ export function createSqliteRepo(db: SqlDb, options: SqliteRepoOptions): Recordi
         const id = options.newId();
         await db.run(
           `INSERT INTO recordings (id, source_kind, source_name, external_id, title, recorded_at, duration_ms,
-             audio_uri, mime_type, stage, progress, audio_uploaded, created_at, bookmarks_ms)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, ?, ?)`,
+             audio_uri, mime_type, stage, progress, audio_uploaded, created_at, bookmarks_ms, started_from)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, ?, ?, ?)`,
           [
             id,
             input.sourceKind,
@@ -175,6 +177,7 @@ export function createSqliteRepo(db: SqlDb, options: SqliteRepoOptions): Recordi
             input.stage ?? 'queued',
             options.now(),
             input.bookmarksMs?.length ? JSON.stringify(input.bookmarksMs) : null,
+            input.startedFrom ?? null,
           ],
         );
         const recording = toRecording(await must(id));

@@ -13,6 +13,7 @@ import {
   createFakeDeviceSources,
 } from '../src/core/sources/fakeDeviceSources';
 import { createFakeCardPermission } from '../src/core/recorder/fakeCardPermission';
+import { createFakeLockStartSetup } from '../src/core/recorder/fakeLockStartSetup';
 import { createFakeMicSource, type FakeMicSource } from '../src/core/recorder/fakeMicSource';
 import { createMemoryRepo } from '../src/core/recordings/memoryRepo';
 import type { NewRecording } from '../src/core/recordings/RecordingsRepo';
@@ -37,6 +38,7 @@ import { RecordingScreen } from '../src/screens/recording/RecordingScreen';
 import { RecordScreen } from '../src/screens/record/RecordScreen';
 import { RecordingsScreen } from '../src/screens/home/RecordingsScreen';
 import { WriteAsSheet } from '../src/screens/recording/cleanup/WriteAsSheet';
+import { LockStartScreen } from '../src/screens/settings/LockStartScreen';
 import { VocabularyScreen } from '../src/screens/settings/VocabularyScreen';
 import { SettingsScreen } from '../src/screens/settings/SettingsScreen';
 import { SharedScreen } from '../src/screens/shared/SharedScreen';
@@ -150,6 +152,42 @@ async function seedHome(): Promise<Partial<Services>> {
     progress: 0.33,
   };
   return { repo, nearbyDevices: createFakeNearbyDevicesStore([device]) };
+}
+
+// SCR-558 P11 and P13: the lock-screen start setup page, ready on both platforms (mic allowed, cards on).
+function seedLockStart(platform: 'android' | 'ios') {
+  return async (): Promise<Partial<Services>> => ({
+    lockStart: createFakeLockStartSetup({
+      enabled: true,
+      supported: true,
+      tileAdded: platform === 'android' ? false : null,
+      mic: 'allowed',
+      cards: true,
+      platform,
+    }),
+  });
+}
+
+// SCR-558 P14: one phone-mic row that was started from the lock screen, so its row carries the tag.
+async function seedLockScreenTag(): Promise<Partial<Services>> {
+  let n = 0;
+  const repo = createMemoryRepo({
+    now: () => `${mockupsDay}T10:48:00+07:00`,
+    newId: () => `rec-${++n}`,
+  });
+  const { recording } = await repo.add({
+    ...row(
+      'Voice note: contractor list',
+      'mic',
+      'Phone mic',
+      `${mockupsDay}T08:41:00+07:00`,
+      192000,
+      'b',
+    ),
+    startedFrom: 'lockScreen',
+  });
+  await repo.update(recording.id, { stage: 'uploaded' });
+  return { repo };
 }
 
 const transcript: [number, string][] = [
@@ -564,6 +602,15 @@ export const scenarios: Record<(typeof screenNames)[number], Scenario> = {
     Screen: RecordScreen,
     seed: seedRecord(false),
     after: () => driveMeter(41000),
+  },
+  // P11 and P13 of design/scr-558-lock-screen-start: the lock-screen start setup page on Android and on iPhone.
+  'p11-lock-start-android': { Screen: LockStartScreen, seed: seedLockStart('android') },
+  'p13-lock-start-iphone': { Screen: LockStartScreen, seed: seedLockStart('ios') },
+  // P14: the Lock screen tag on a list row, wrapping to its own line at the parity width.
+  'p14-recordings-lock-screen-tag': {
+    Screen: () =>
+      createElement(RecordingsScreen, { now: () => new Date(`${mockupsDay}T10:48:00+07:00`) }),
+    seed: seedLockScreenTag,
   },
   'p4-recording': {
     Screen: () =>

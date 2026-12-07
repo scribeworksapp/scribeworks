@@ -26,6 +26,22 @@ for (const scheme of ['light', 'dark'] as const) {
   });
 }
 
+test('RecordingsTable_LockScreenRow_ShowsTag', async ({ mount }) => {
+  const component = await mount(<RecordingsStory routes={{ 'GET /api/recordings': list }} />);
+
+  await expect(component.getByRole('row').nth(1)).toContainText('Lock screen');
+  await expect(component.getByTestId('lock-screen-tag')).toHaveCount(1);
+});
+
+test('RecordingsTable_AppRow_NoTag', async ({ mount }) => {
+  const component = await mount(<RecordingsStory routes={{ 'GET /api/recordings': list }} />);
+
+  await expect(component.getByRole('row')).toHaveCount(4);
+  for (const index of [2, 3]) {
+    await expect(component.getByRole('row').nth(index)).not.toContainText('Lock screen');
+  }
+});
+
 test('recordings: header shows the total duration as HH:MM:SS', async ({ mount }) => {
   const component = await mount(<RecordingsStory routes={{ 'GET /api/recordings': list }} />);
 

@@ -18,6 +18,7 @@ export type RecordingRow = {
   lengthLabel: string;
   words: number;
   phoneName: string | null;
+  startedFromLockScreen: boolean;
   hasAudio: boolean;
   ownerName: string;
   ownerPhotoUrl: string | null;
@@ -121,6 +122,7 @@ export type RecordingPage = {
   durationMs: number;
   words: number;
   phoneName: string | null; // null for a viewer
+  startedFromLockScreen: boolean;
   engine: string;
   language: string;
   audioUrl: string | null;
