@@ -6,6 +6,7 @@ using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using ScribeWorks.WebApi.Data;
 using ScribeWorks.WebApi.Tests.Recordings;
+using ScribeWorks.WebApi.Tests.Support;
 
 namespace ScribeWorks.WebApi.Tests;
 
@@ -17,7 +18,10 @@ public class SqlTranslationTests : RecordingsFixture
     private static readonly ConcurrentQueue<string> Sent = new();
 
     protected override Action<IServiceCollection>? ConfigureTestServices => services =>
-        services.ConfigureDbContext<AppDbContext>(options => options.AddInterceptors(new CaptureSql()));
+    {
+        var capture = new CaptureSql();
+        services.ConfigureDbContext<AppDbContext>(options => options.AddInterceptors(capture));
+    };
 
     [SetUp]
     public void ClearCaptured() => Sent.Clear();
@@ -29,10 +33,12 @@ public class SqlTranslationTests : RecordingsFixture
 
         (await Client.GetAsync("/api/recordings?q=plaud&source=plaud")).StatusCode.ShouldBe(HttpStatusCode.OK);
 
-        var select = Sent.Last(sql => sql.Contains("FROM \"Recordings\"") && sql.Contains("ORDER BY"));
-        select.ShouldContain("ORDER BY \"r\".\"RecordedAt\" DESC");
-        select.ShouldContain("LIKE");
-        select.ShouldContain("\"r\".\"SourceKind\" =");
+        var select = FirstSql(static sql =>
+            sql.Contains("Recordings", StringComparison.Ordinal)
+            && sql.Contains("ORDER BY", StringComparison.Ordinal)
+            && !sql.Contains("GROUP BY", StringComparison.Ordinal)
+            && sql.Contains("SourceKind", StringComparison.Ordinal));
+        SqlTranslationSqlExpectations.AssertRecordingsListSql(select, TestPostgresDatabases.IsEnabled);
     }
 
     [Test]
@@ -40,9 +46,12 @@ public class SqlTranslationTests : RecordingsFixture
     {
         (await Client.GetAsync("/api/auth/device-sessions")).StatusCode.ShouldBe(HttpStatusCode.OK);
 
-        var select = Sent.Last(sql => sql.Contains("FROM \"DeviceSessions\""));
-        select.ShouldContain("\"d\".\"ExpiresAt\" >");
-        select.ShouldContain("ORDER BY \"d\".\"CreatedAt\" DESC");
+        var select = FirstSql(static sql =>
+            sql.Contains("DeviceSessions", StringComparison.Ordinal)
+            && sql.Contains("ORDER BY", StringComparison.Ordinal)
+            && sql.Contains("ExpiresAt", StringComparison.OrdinalIgnoreCase)
+            && sql.Contains("EndedAt", StringComparison.Ordinal));
+        SqlTranslationSqlExpectations.AssertDeviceSessionsListSql(select, TestPostgresDatabases.IsEnabled);
     }
 
     [Test]
@@ -50,9 +59,11 @@ public class SqlTranslationTests : RecordingsFixture
     {
         (await Client.GetAsync("/api/admin/people")).StatusCode.ShouldBe(HttpStatusCode.OK);
 
-        var select = Sent.Last(sql => sql.Contains("FROM \"Users\"") && sql.Contains("ORDER BY"));
-        select.ShouldContain("CASE");
-        select.ShouldContain("\"u\".\"CreatedAt\" DESC");
+        var select = FirstSql(static sql =>
+            sql.Contains("Users", StringComparison.Ordinal)
+            && sql.Contains("ORDER BY", StringComparison.Ordinal)
+            && sql.Contains("CASE", StringComparison.Ordinal));
+        SqlTranslationSqlExpectations.AssertAdminPeopleListSql(select, TestPostgresDatabases.IsEnabled);
     }
 
     [Test]
@@ -65,6 +76,9 @@ public class SqlTranslationTests : RecordingsFixture
 
         page!["rows"]!.AsArray().Select(r => r!["title"]!.GetValue<string>()).ShouldBe(["100% done"]);
     }
+
+    private static string FirstSql(Func<string, bool> predicate)
+        => Sent.FirstOrDefault(predicate).ShouldNotBeNull("expected SQL to be captured");
 
     private sealed class CaptureSql : DbCommandInterceptor
     {

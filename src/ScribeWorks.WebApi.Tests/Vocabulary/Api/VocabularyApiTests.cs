@@ -62,6 +62,16 @@ public class VocabularyApiTests : CleanupFixture
     }
 
     [Test]
+    public async Task Vocabulary_WhenTermDiffersInCase_ShouldFindAffectedRecordings()
+    {
+        var id = await UploadAsync(text: "we discussed Kubernetes today");
+
+        var response = await Client.GetFromJsonAsync<AffectedView>($"{VOCABULARY}/affected?heard=KUBERNETES");
+
+        response!.RecordingIds.ShouldBe([id]);
+    }
+
+    [Test]
     public async Task Affected_WhenFormIsInsideAnotherWord_ShouldNotCount()
     {
         await UploadAsync(text: "the scubanetsq were fine");

@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using System.Text.Json.Nodes;
 using ScribeWorks.WebApi.Infrastructure.Identity;
 using ScribeWorks.WebApi.Tests.Auth;
+using ScribeWorks.WebApi.Tests.Support;
 
 namespace ScribeWorks.WebApi.Tests.Identity;
 
@@ -23,6 +24,7 @@ public class SessionKeysTests : ApiTestFixture
     }
 
     [Test]
+    [SqliteOnly("Postgres keeps data-protection keys in the database, not beside SCRIBEWORKS_DB_PATH.")]
     public async Task Keys_WhenCookieIssued_ShouldBeKeptNextToTheDatabase()
     {
         await SessionCookieAsync();

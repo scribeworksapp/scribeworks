@@ -1,5 +1,4 @@
 using System.Text;
-using Agoda.IoC.Core;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using ScribeWorks.WebApi.Data;
@@ -12,7 +11,6 @@ namespace ScribeWorks.WebApi.Features.Agents.Search;
 // rank. The recording's owner and DeletedAt are checked in the same statement as the match, so another person's recording, a
 // shared one or a deleted one never comes back (D28). Raw SQL, parameters only. From and to compare the recording's own
 // wall-clock time (its offset applied) with the given value's clock time; to is exclusive.
-[RegisterPerRequest(For = typeof(ITranscriptSearch))]
 public sealed class Fts5TranscriptSearch(AppDbContext db, RecordingLinks links) : ITranscriptSearch
 {
     private const long TICKS_PER_MINUTE = TimeSpan.TicksPerMinute;

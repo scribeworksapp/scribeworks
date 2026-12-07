@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using ScribeWorks.WebApi.Data;
 using ScribeWorks.WebApi.Features.Cleanup.Data;
 using ScribeWorks.WebApi.Features.Cleanup.Engine;
 using ScribeWorks.WebApi.Features.Summaries.Data;
@@ -11,7 +12,10 @@ public sealed class UserConfiguration : IEntityTypeConfiguration<User>
 {
     public void Configure(EntityTypeBuilder<User> user)
     {
-        user.Property(u => u.Email).UseCollation("NOCASE");
+        if (user.Metadata.Model.FindAnnotation(DatabaseProviders.ProviderAnnotation)?.Value as string != DatabaseProviders.Postgres)
+        {
+            user.Property(u => u.Email).UseCollation("NOCASE");
+        }
         user.HasIndex(u => u.Email).IsUnique();
         user.Property(u => u.State).HasConversion<string>();
         user.Property(u => u.SummaryMode).HasConversion<string>();

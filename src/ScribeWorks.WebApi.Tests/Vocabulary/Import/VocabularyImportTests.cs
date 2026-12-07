@@ -12,6 +12,8 @@ namespace ScribeWorks.WebApi.Tests.Vocabulary.Import;
 [TestFixture]
 public class VocabularyImportTests : CleanupFixture
 {
+    protected override bool RunsCleanupWorker => false;
+
     private const string IMPORT = "/api/vocabulary/import";
     private const string HEADER = "write_as,heard_as,note\n";
 
