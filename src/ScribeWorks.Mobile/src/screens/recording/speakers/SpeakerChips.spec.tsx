@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { createFakeSpeakersApi } from '../../../core/speakers/fakeSpeakersApi';
 import type { SpeakerRow } from '../../../core/speakers/SpeakersApi';
-import { chipOrder, SpeakerChips } from './SpeakerChips';
+import { SpeakerChips } from './SpeakerChips';
 
 async function rows(): Promise<SpeakerRow[]> {
   return (await createFakeSpeakersApi().get('server-1')).speakers.rows;
@@ -32,10 +32,11 @@ describe('SpeakerChips', () => {
     expect(onPick).toHaveBeenCalledWith(unnamed.id);
   });
 
-  it('ChipOrder_ShouldPutUnnamedSpeakersLast', async () => {
-    const ordered = chipOrder([...(await rows())].reverse());
-    const firstUnnamed = ordered.findIndex((r) => !r.name);
-    expect(firstUnnamed).toBeGreaterThan(0);
-    expect(ordered.slice(firstUnnamed).every((r) => !r.name)).toBe(true);
+  it('Chips_ShouldKeepTheOrderTheyAreGiven', async () => {
+    const all = [...(await rows())].reverse();
+    await render(<SpeakerChips rows={all} onPick={jest.fn()} />);
+
+    const ids = screen.getAllByTestId(/^speaker-chip-/).map((c) => c.props.testID);
+    expect(ids).toEqual(all.map((r) => `speaker-chip-${r.id}`));
   });
 });

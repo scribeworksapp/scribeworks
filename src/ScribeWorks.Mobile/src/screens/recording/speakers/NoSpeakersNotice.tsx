@@ -31,7 +31,7 @@ export const NoSpeakersNotice: FC<NoSpeakersNoticeProps> = ({
       style={[styles.root, { backgroundColor: colors.waitSoft, borderColor: colors.edge }]}
     >
       <View style={styles.titleRow}>
-        <Icon name="users" color={colors.inkMuted} size={18} />
+        <Icon name="users" color={colors.wait} size={18} />
         <Text accessibilityRole="header" style={[styles.title, { color: colors.ink }]}>
           No speakers for this recording
         </Text>

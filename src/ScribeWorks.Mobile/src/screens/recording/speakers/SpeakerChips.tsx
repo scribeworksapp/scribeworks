@@ -9,11 +9,6 @@ export interface SpeakerChipsProps {
   onPick(speakerId: string): void;
 }
 
-// Named speakers first, in their order, then the unnamed ones (the mock-up's P10 puts "Speaker 4" last).
-export function chipOrder(rows: SpeakerRow[]): SpeakerRow[] {
-  return [...rows.filter((r) => r.name), ...rows.filter((r) => !r.name)];
-}
-
 // First name, or "Speaker N" when unnamed.
 export function chipName(row: SpeakerRow): string {
   return row.name ? row.name.split(/\s+/)[0] : `Speaker ${row.number}`;
@@ -27,7 +22,7 @@ export const SpeakerChips: FC<SpeakerChipsProps> = ({ rows, onPick }) => {
       showsHorizontalScrollIndicator={false}
       contentContainerStyle={styles.row}
     >
-      {chipOrder(rows).map((row) => (
+      {rows.map((row) => (
         <Pressable
           key={row.id}
           testID={`speaker-chip-${row.id}`}
