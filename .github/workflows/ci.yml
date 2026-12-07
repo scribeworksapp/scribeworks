@@ -26,6 +26,7 @@ jobs:
       mobile: ${{ github.event_name != 'pull_request' || steps.filter.outputs.mobile == 'true' }}
       android: ${{ github.event_name != 'pull_request' || steps.filter.outputs.android == 'true' }}
       ios: ${{ github.event_name != 'pull_request' || steps.filter.outputs.ios == 'true' }}
+      image: ${{ github.event_name != 'pull_request' || steps.filter.outputs.image == 'true' }}
       store: ${{ github.event_name != 'pull_request' || steps.filter.outputs.store == 'true' }}
     steps:
       # On a pull request the filter reads the changed files from the API, so no checkout is needed.
@@ -65,6 +66,13 @@ jobs:
               - src/ScribeWorks.Mobile/withAppShortcuts.js
               - src/ScribeWorks.Mobile/swift-tests/**
               - .github/actions/mobile-ios-build/**
+            image:
+              - src/Dockerfile
+              - src/tools/**
+              - src/ScribeWorks.WebApi/ScribeWorks.WebApi.csproj
+              - src/ScribeWorks.WebApi/Features/Speakers/Engine/**
+              - .github/workflows/ci.yml
+              - .github/workflows/docker-publish.yml
             store:
               - store/**
               - .github/workflows/ci.yml
@@ -274,6 +282,77 @@ jobs:
         run: |
           docker run --rm --entrypoint ffmpeg scribe-works -version | head -1
           docker run --rm --entrypoint sh scribe-works -c 'ls -l "$SCRIBEWORKS_MODELS_PATH"/segmentation.onnx "$SCRIBEWORKS_MODELS_PATH"/embedding.onnx'
+
+  # The server image on both architectures, built natively (no QEMU): it starts, /health answers, ffmpeg runs and the models
+  # are there. Also reports the image size and what apt's ffmpeg adds, builds the minimal ffmpeg and compares its output with
+  # apt's, and measures the speaker finder's peak memory on recordings of three lengths. Image filter; not a required check.
+  image:
+    needs: changes
+    if: needs.changes.outputs.image == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-latest
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t scribe-works src
+      - name: smoke
+        run: |
+          docker run -d --name smoke -p 8080:8080 scribe-works
+          for i in $(seq 1 60); do curl -sf -m 2 http://127.0.0.1:8080/health && break; sleep 1; done
+          curl -sf http://127.0.0.1:8080/health || { docker logs smoke | tail -20; exit 1; }
+          docker run --rm --entrypoint ffmpeg scribe-works -version | head -1
+          docker run --rm --entrypoint sh scribe-works -c 'uname -m; ls -l "$SCRIBEWORKS_MODELS_PATH"/segmentation.onnx "$SCRIBEWORKS_MODELS_PATH"/embedding.onnx'
+      - name: image size
+        run: |
+          {
+            echo "### Image size (${{ matrix.arch }})"
+            echo "Image: $(( $(docker image inspect -f '{{.Size}}' scribe-works) / 1048576 )) MiB"
+            echo '```'
+            docker history --no-trunc --format '{{.Size}}\t{{.CreatedBy}}' scribe-works | cut -c1-110
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: minimal ffmpeg
+        run: |
+          docker build --target ffmpeg-minimal -t ffmpeg-minimal src
+          {
+            echo "### ffmpeg size (${{ matrix.arch }})"
+            echo "Minimal build: $(docker run --rm --entrypoint sh ffmpeg-minimal -c 'stat -c %s /out/bin/ffmpeg')  bytes"
+            echo "apt ffmpeg package set, installed size:"
+            docker run --rm --user root --entrypoint sh scribe-works -c \
+              'dpkg-query -W -f="${Installed-Size}\t${Package}\n" | sort -n | tail -12; echo; dpkg-query -W -f="${Installed-Size}\n" | paste -sd+ | bc 2>/dev/null || true'
+            echo "apt install size for ffmpeg on top of curl:"
+            docker run --rm --user root --entrypoint sh scribe-works -c \
+              'apt-get update -qq >/dev/null; apt-get install -s --no-install-recommends ffmpeg | grep -E "additional disk|newly installed"'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: minimal ffmpeg decodes the same
+        run: |
+          audio=src/ScribeWorks.WebApi.Tests/Speakers/Engine/Audio
+          mkdir -p /tmp/ff && cp $audio/two-voices.mp3 /tmp/ff/a.mp3 && chmod -R 777 /tmp/ff
+          docker run --rm --user root -v /tmp/ff:/w --entrypoint ffmpeg scribe-works -v error -y -i /w/a.mp3 -t 20 -c:a libvorbis -f ogg /w/a.ogg || true
+          docker run --rm --user root -v /tmp/ff:/w --entrypoint ffmpeg scribe-works -v error -y -i /w/a.mp3 -t 20 -c:a aac -f mp4 /w/a.m4a
+          docker run --rm --user root -v /tmp/ff:/w --entrypoint ffmpeg scribe-works -v error -y -i /w/a.mp3 -t 20 -f wav /w/a.wav
+          for f in a.mp3 a.m4a a.wav a.ogg; do
+            [ -f /tmp/ff/$f ] || continue
+            for image_entry in "scribe-works ffmpeg" "ffmpeg-minimal /out/bin/ffmpeg"; do
+              set -- $image_entry
+              sum="$(docker run --rm -v /tmp/ff:/w:ro --entrypoint $2 $1 -v error -nostdin -i /w/$f -vn -ac 1 -ar 16000 -t 61 -f s16le - | sha256sum | cut -c1-16)"
+              echo "$f $1 $sum"
+            done
+          done | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: speaker finder memory
+        run: |
+          docker rm -f smoke >/dev/null
+          {
+            echo "### Speaker finder peak memory (${{ matrix.arch }})"
+            src/tools/measure-speakers-memory.sh scribe-works 10 30 60
+          } | tee -a "$GITHUB_STEP_SUMMARY"
 
   # The app's checks (mobile filter): format, lint, types, Vitest and Jest, then the Android bundle export.
   mobile-checks:

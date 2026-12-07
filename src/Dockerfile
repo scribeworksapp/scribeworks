@@ -39,6 +39,32 @@ RUN apt-get update \
 COPY tools/ /tools/
 RUN /tools/fetch-speaker-models.sh /models
 
+# Stage 3b: a minimal ffmpeg, built from the pinned source release. Only what the speaker finder runs: the demuxers and
+# decoders for the upload types (mp4/m4a, ogg, mp3, wav), a resample to 16 kHz mono and raw 16-bit output. No GPL parts are
+# enabled, so the binary is LGPL 2.1 or later. Built on the runtime image so it links the glibc it runs on. The final stage
+# does not use it yet: `docker build --target ffmpeg-minimal` builds it alone.
+FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS ffmpeg-minimal
+ARG FFMPEG_VERSION=8.0.4
+ARG FFMPEG_SHA256=4ac09a40b68b0d5328c195b264ed92021d821bfc26dfba80c3be25c47aec2e3a
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends build-essential nasm curl ca-certificates xz-utils \
+    && rm -rf /var/lib/apt/lists/*
+WORKDIR /src
+RUN curl -fsSL --retry 3 -o ffmpeg.tar.xz "https://ffmpeg.org/releases/ffmpeg-${FFMPEG_VERSION}.tar.xz" \
+    && echo "${FFMPEG_SHA256}  ffmpeg.tar.xz" | sha256sum -c --quiet - \
+    && tar -xJf ffmpeg.tar.xz --strip-components=1
+RUN ./configure --prefix=/out --disable-everything --disable-autodetect --disable-network --disable-doc --disable-debug \
+        --disable-ffplay --disable-ffprobe --enable-ffmpeg \
+        --enable-protocol=file,pipe \
+        --enable-demuxer=mov,ogg,mp3,wav,flac,aac,matroska \
+        --enable-parser=aac,mpegaudio,vorbis,opus,flac \
+        --enable-decoder=aac,mp3float,mp3,vorbis,opus,flac,alac,pcm_s16le,pcm_s16be,pcm_s24le,pcm_s32le,pcm_f32le,pcm_u8 \
+        --enable-encoder=pcm_s16le --enable-muxer=s16le \
+        --enable-filter=abuffer,abuffersink,aresample,aformat,anull \
+    && make -j"$(nproc)" \
+    && install -D ffmpeg /out/bin/ffmpeg \
+    && strip /out/bin/ffmpeg
+
 FROM mcr.microsoft.com/dotnet/aspnet:10.0
 # curl: the HEALTHCHECK below calls GET /health with it. ffmpeg: decodes uploaded audio to 16 kHz mono for the speaker finder.
 RUN apt-get update \
