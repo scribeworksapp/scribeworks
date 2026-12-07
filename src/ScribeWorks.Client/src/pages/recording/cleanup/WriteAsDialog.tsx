@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ApiError } from '../../../api/client';
 import { vocabularyApi } from '../../../api/vocabulary';
 import type { Affected, AddTermResult, VocabularyList } from '../../../api/vocabularyTypes';
@@ -87,6 +87,17 @@ export function WriteAsDialog({
   const [fieldError, setFieldError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  // Where there is no room under the selection the popover moves up until it fits in the viewport.
+  const [top, setTop] = useState(anchor.top + 8);
+  useLayoutEffect(() => {
+    const height = panel.current?.offsetHeight ?? 0;
+    const fits = anchor.top + 8 + height <= window.innerHeight - 8;
+    const next = fits ? anchor.top + 8 : Math.max(8, window.innerHeight - height - 8);
+    if (next !== top) setTop(next);
+    // The height changes when the affected-recordings tick appears.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [anchor.top, affected]);
+
   const form = heard.trim();
   // The count follows the heard-as field once it stops changing.
   useEffect(() => {
@@ -140,7 +151,7 @@ export function WriteAsDialog({
         aria-label="Always write as…"
         style={{
           position: 'fixed',
-          top: anchor.top + 8,
+          top,
           left: Math.max(8, Math.min(anchor.left, window.innerWidth - 456)),
         }}
         className="panel z-40 grid w-[28rem] max-w-[calc(100vw-1rem)] gap-3 p-4 shadow-lg"
@@ -198,7 +209,14 @@ export function WriteAsDialog({
                     checked={list === value}
                     onChange={() => setList(value)}
                   />
-                  {value === 'mine' ? 'My vocabulary' : 'Server'}
+                  {value === 'mine' ? (
+                    'My vocabulary'
+                  ) : (
+                    <>
+                      Server{' '}
+                      <span className={list === value ? '' : 'text-ink-muted'}>(admins)</span>
+                    </>
+                  )}
                 </label>
               ))}
             </div>

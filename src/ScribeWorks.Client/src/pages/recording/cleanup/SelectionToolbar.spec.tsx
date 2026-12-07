@@ -182,7 +182,10 @@ test.describe('Raw transcript', () => {
     const popover = page.getByRole('dialog', { name: 'Always write as…' });
     await expect(popover).toBeVisible();
     await expect(popover).not.toHaveAttribute('aria-modal', 'true');
-    expect((await popover.boundingBox())!.y).toBeGreaterThanOrEqual(toolbar.y);
+    const box = (await popover.boundingBox())!;
+    expect(box.y + box.height).toBeLessThanOrEqual(page.viewportSize()!.height);
+    expect(box.y).toBeGreaterThanOrEqual(0);
+    expect(toolbar.y).toBeGreaterThan(0);
 
     await page.keyboard.press('Escape');
     await expect(popover).toHaveCount(0);
@@ -214,4 +217,37 @@ test.describe('Raw transcript', () => {
       .click({ force: true });
     await expect(row).toHaveClass(/ring-signal/);
   });
+});
+
+test('Write-as stays inside the viewport when the selection is at the bottom', async ({
+  mount,
+  page,
+}) => {
+  await page.setViewportSize({ width: 900, height: 360 });
+  await mount(
+    <div style={{ paddingTop: 300 }}>
+      <SelectionToolbarStory isAdmin />
+    </div>,
+  );
+
+  await selectUntilShown(page, 'transcript', 'cube control');
+  await page.getByRole('button', { name: 'Always write as…' }).click();
+
+  const box = (await page.getByRole('dialog', { name: 'Always write as…' }).boundingBox())!;
+  expect(box.y).toBeGreaterThanOrEqual(0);
+  expect(box.y + box.height).toBeLessThanOrEqual(360);
+  await expect(page.getByRole('button', { name: 'Save' })).toBeInViewport();
+});
+
+test('focus returns to the transcript after Escape when the selection has no focusable parent', async ({
+  mount,
+  page,
+}) => {
+  await mount(<SelectionToolbarStory isAdmin />);
+
+  await selectUntilShown(page, 'transcript', 'cube control');
+  await page.getByRole('button', { name: 'Always write as…' }).click();
+  await page.keyboard.press('Escape');
+
+  await expect(page.locator('#transcript')).toBeFocused();
 });

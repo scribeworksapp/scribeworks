@@ -25,6 +25,14 @@ export function SelectionToolbar({ recordingId, isAdmin, containerRef }: Selecti
     from: HTMLElement | null;
   } | null>(null);
 
+  // Where focus returns when the selection was not inside a focusable element (a Clean sentence with fixes): the
+  // transcript itself, made focusable without joining the tab order.
+  function transcriptFocusTarget(): HTMLElement | null {
+    const container = containerRef.current;
+    if (container && !container.hasAttribute('tabindex')) container.setAttribute('tabindex', '-1');
+    return container;
+  }
+
   async function copy(text: string) {
     clear();
     try {
@@ -91,7 +99,7 @@ export function SelectionToolbar({ recordingId, isAdmin, containerRef }: Selecti
               setWriteAs({
                 text: selection.text,
                 anchor: { top: selection.top, left: selection.left },
-                from: from ?? null,
+                from: from ?? transcriptFocusTarget(),
               });
               clear();
             }}
