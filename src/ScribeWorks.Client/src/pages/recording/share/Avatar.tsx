@@ -1,4 +1,16 @@
-export function Avatar({ name }: { name: string }) {
+// A round avatar: the photo when there is one, else the first letter of the name. Decorative; the name sits beside it.
+export function Avatar({ name, photoUrl }: { name: string; photoUrl?: string | null }) {
+  if (photoUrl) {
+    return (
+      <img
+        src={photoUrl}
+        alt=""
+        aria-hidden="true"
+        referrerPolicy="no-referrer"
+        className="size-7 shrink-0 rounded-full border border-edge object-cover"
+      />
+    );
+  }
   return (
     <span
       aria-hidden="true"

@@ -52,7 +52,11 @@ const kim = {
 // Serves the golden list (plus an active and a disabled person) with counts worked out from the rows. Every call is
 // recorded; approve and reject turn that person's status, a role call turns the role (or answers 409 last_admin),
 // and the invite calls re-issue and remove.
-async function serve(page: Page, isAdmin: boolean, opts: { lastAdmin?: boolean } = {}) {
+async function serve(
+  page: Page,
+  isAdmin: boolean,
+  opts: { lastAdmin?: boolean; inviteRole?: 403 | 404 } = {},
+) {
   const rows = structuredClone([...golden.people, tom, kim]);
   const invites = structuredClone(golden.invites);
   // Server numbers that deliberately differ from what the rows add up to: a client that works the counts out
@@ -60,6 +64,16 @@ async function serve(page: Page, isAdmin: boolean, opts: { lastAdmin?: boolean }
   const counts = { all: 9, waiting: 1, invited: 3, admins: 4 };
   const calls: string[] = [];
   const bodies: unknown[] = [];
+  // The golden's Google photo: a grey square, so no run depends on the network.
+  await page.route('https://lh3.googleusercontent.com/**', (route) =>
+    route.fulfill({
+      contentType: 'image/png',
+      body: Buffer.from(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mO8c+fOfwAHwwNUQ3C5xQAAAABJRU5ErkJggg==',
+        'base64',
+      ),
+    }),
+  );
   await page.route('**/api/me', (route) => route.fulfill({ json: me(isAdmin) }));
   await page.route('**/api/admin/people', (route) =>
     route.fulfill({
@@ -89,6 +103,17 @@ async function serve(page: Page, isAdmin: boolean, opts: { lastAdmin?: boolean }
     const person = rows.find((r) => r.id === id)!;
     if (person.status === 'waiting') counts.waiting -= 1;
     person.status = action === 'approve' ? 'active' : 'disabled';
+    return route.fulfill({ status: 204 });
+  });
+  await page.route('**/api/admin/invites/*/role', (route) => {
+    const id = new URL(route.request().url()).pathname.split('/')[4];
+    calls.push(`PUT invite-role ${id}`);
+    if (opts.inviteRole) {
+      return route.fulfill({ status: opts.inviteRole, json: { error: 'refused' } });
+    }
+    const body = route.request().postDataJSON() as { role: string };
+    bodies.push(body);
+    invites.find((i) => i.id === id)!.role = body.role;
     return route.fulfill({ status: 204 });
   });
   await page.route('**/api/admin/invites/*/link', (route) => {
@@ -225,6 +250,56 @@ test('people: changing a role sends the new role', async ({ mount, page }) => {
   await expect(select).toHaveValue('admin');
   expect(posts).toEqual([`PUT role ${tom.id}`]);
   expect(bodies).toEqual([{ role: 'admin' }]);
+});
+
+test('people: an admin changes a pending invite role from its row', async ({ mount, page }) => {
+  const { posts, bodies } = await serve(page, true);
+  const component = await mount(<PeopleSectionStory />);
+  await open(component);
+
+  const select = component.getByRole('combobox', { name: 'Role for mia.chen@acme.example' });
+  await expect(select).toHaveValue('member');
+  await select.selectOption('admin');
+
+  await expect(select).toHaveValue('admin');
+  expect(posts).toEqual([`PUT invite-role ${golden.invites[0].id}`]);
+  expect(bodies).toEqual([{ role: 'admin' }]);
+});
+
+for (const [status, message] of [
+  [404, 'That invite is no longer open.'],
+  [403, 'Only admins can change an invite\u2019s role.'],
+] as const) {
+  test(`people: a ${status} on an invite role change keeps the old role and says why`, async ({
+    mount,
+    page,
+  }) => {
+    await serve(page, true, { inviteRole: status });
+    const component = await mount(<PeopleSectionStory />);
+    await open(component);
+
+    const select = component.getByRole('combobox', { name: 'Role for mia.chen@acme.example' });
+    await select.selectOption('admin');
+
+    await expect(component.getByRole('alert')).toHaveText(message);
+    await expect(select).toHaveValue('member');
+  });
+}
+
+test('people: rows show the photo, or the first letter without one', async ({ mount, page }) => {
+  await serve(page, true);
+  const component = await mount(<PeopleSectionStory />);
+  await open(component);
+
+  const withPhoto = golden.people.find((p) => p.photoUrl)!;
+  const photoRow = component.getByRole('row', { name: new RegExp(String(withPhoto.name)) });
+  await expect(photoRow.locator('img')).toHaveAttribute('src', String(withPhoto.photoUrl));
+  const tomRow = component.getByRole('row', { name: /Tom Reyes/ });
+  await expect(tomRow.locator('img')).toHaveCount(0);
+  await expect(tomRow.locator('span.size-7')).toHaveText('T');
+  await expect(
+    component.getByRole('row', { name: /mia.chen@acme.example/ }).locator('span.size-7'),
+  ).toHaveText('?');
 });
 
 test('people: last_admin on a role change shows the message and keeps the old role', async ({

@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json.Nodes;
+using ScribeWorks.WebApi.Features.Accounts.Invites;
 using ScribeWorks.WebApi.Tests.Auth;
 
 namespace ScribeWorks.WebApi.Tests.Contracts;
@@ -99,6 +100,12 @@ public class AccountContractTests : ApiTestFixture
         var body = (await response.Content.ReadFromJsonAsync<JsonNode>())!;
         body["links"]!.AsArray().ShouldBeEmpty();
         body["skipped"]!.AsArray().Select(s => s!["reason"]!.GetValue<string>()).ShouldBe(["invalid_email", "invalid_email"]);
+    }
+
+    [Test]
+    public void AccountContracts_InviteRoleRequest_ShouldRoundTrip()
+    {
+        ContractErrors.RoundTrip<InviteRoleRequest>("admin/invite-role-request.json").Role.ShouldBe("member");
     }
 
     [Test]
