@@ -1,4 +1,4 @@
-import { useFocusEffect, useRouter } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { FlatList, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import type { NearbyDevice } from '../../core/devices/NearbyDevicesStore';
@@ -32,7 +32,12 @@ export function RecordingsScreen({ now = () => new Date() }: { now?: () => Date 
   const [filter, setFilter] = useState<SourceKind | null>(null);
   // Recordings other people shared (D9) are read from the server on each focus and never enter the repo or pipeline.
   const [shared, setShared] = useState<SharedRecordingsPage | null>(null);
-  const [showShared, setShowShared] = useState(false);
+  // Settings › Shared with you opens this tab with ?shared=1, which turns the Shared chip on.
+  const { shared: sharedParam } = useLocalSearchParams<{ shared?: string }>();
+  const [showShared, setShowShared] = useState(sharedParam === '1');
+  useEffect(() => {
+    if (sharedParam === '1') setShowShared(true);
+  }, [sharedParam]);
   useFocusEffect(
     useCallback(() => {
       let live = true;

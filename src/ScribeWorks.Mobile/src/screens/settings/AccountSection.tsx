@@ -1,6 +1,8 @@
 import { useRouter } from 'expo-router';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { ApiFailure } from '../../core/upload/RecordingsApi';
+import { refreshMe } from '../../session/refreshMe';
 import { useServices } from '../../services/ServicesProvider';
 import { fonts, Icon, useTheme } from '../../theme';
 import { appUrl } from '../../upload/appUrl';
@@ -100,11 +102,16 @@ export function AccountSection() {
     api
       .listShared()
       .then((page) => live && setSharedCount(page.counts.sharedWithMe))
-      .catch(() => undefined);
+      .catch((error: unknown) => {
+        // A refused session goes through the same re-check the gate uses; anything else leaves the count off.
+        if (error instanceof ApiFailure && error.kind === 'unauthorized') {
+          void refreshMe(session, () => api.me());
+        }
+      });
     return () => {
       live = false;
     };
-  }, [serverUrl, api]);
+  }, [serverUrl, api, session]);
 
   if (!current) return null;
 
@@ -190,7 +197,12 @@ export function AccountSection() {
       <View style={styles.group}>
         <Text style={[styles.header, { color: colors.inkMuted }]}>YOUR ACCOUNT</Text>
         <View style={[styles.card, { backgroundColor: colors.panel, borderColor: colors.edge }]}>
-          <View style={styles.top} testID={accountTestIds.role}>
+          <View
+            style={styles.top}
+            testID={accountTestIds.role}
+            accessible
+            accessibilityLabel={`Role, ${me.isAdmin ? 'Admin' : 'Member'}`}
+          >
             <Text style={[styles.title, styles.grow, { color: colors.ink }]}>Role</Text>
             <Text style={[styles.line, { color: colors.inkMuted }]}>
               {me.isAdmin ? 'Admin' : 'Member'}
@@ -202,7 +214,7 @@ export function AccountSection() {
             accessibilityLabel={
               sharedCount === null ? 'Shared with you' : `Shared with you, ${sharedCount}`
             }
-            onPress={() => router.push('/shared')}
+            onPress={() => router.push('/?shared=1')}
             style={[styles.top, hairline]}
           >
             <Text style={[styles.title, styles.grow, { color: colors.ink }]}>Shared with you</Text>

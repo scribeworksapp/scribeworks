@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react-nativ
 import { createFakeSessionStore } from '../../core/session/fakeSessionStore';
 import { ServicesProvider } from '../../services/ServicesProvider';
 import { golden } from '../../upload/goldenShape';
+import { ApiFailure } from '../../core/upload/RecordingsApi';
 import { createFakeRecordingsApi } from '../../core/upload/fakeUpload';
 import { AccountSection, accountTestIds } from './AccountSection';
 
@@ -195,14 +196,14 @@ describe('account', () => {
       </ServicesProvider>,
     );
     expect(screen.getByText('YOUR ACCOUNT')).toBeOnTheScreen();
-    expect(screen.getByText('Member')).toBeOnTheScreen();
+    expect(screen.getByLabelText('Role, Member')).toBeOnTheScreen();
     await unmount();
     await render(
       <ServicesProvider overrides={{ session: admin() }}>
         <AccountSection />
       </ServicesProvider>,
     );
-    expect(screen.getByText('Admin')).toBeOnTheScreen();
+    expect(screen.getByLabelText('Role, Admin')).toBeOnTheScreen();
   });
 
   it('Shared with you shows the count and opens the shared list', async () => {
@@ -217,7 +218,7 @@ describe('account', () => {
     );
     expect(await screen.findByText('12')).toBeOnTheScreen();
     await fireEvent.press(screen.getByRole('button', { name: 'Shared with you, 12' }));
-    expect(mockPush).toHaveBeenCalledWith('/shared');
+    expect(mockPush).toHaveBeenCalledWith('/?shared=1');
   });
 
   it('a failed shared read leaves the row without a count', async () => {
@@ -226,12 +227,34 @@ describe('account', () => {
     api.listShared = async () => {
       throw new Error('offline');
     };
+    const failing = jest.spyOn(api, 'listShared');
     await render(
       <ServicesProvider overrides={{ session: signedIn(), api }}>
         <AccountSection />
       </ServicesProvider>,
     );
+    await waitFor(() => expect(failing).toHaveBeenCalled());
+    await failing.mock.results[0].value.catch(() => undefined);
     expect(screen.getByRole('button', { name: 'Shared with you' })).toBeOnTheScreen();
+  });
+
+  it('a refused shared read re-checks the session, which signs out when the server ended it', async () => {
+    serve({});
+    const session = signedIn();
+    const api = createFakeRecordingsApi();
+    api.listShared = async () => {
+      throw new ApiFailure('unauthorized', 401);
+    };
+    const me = jest
+      .spyOn(api, 'me')
+      .mockResolvedValue({ signedIn: false } as Awaited<ReturnType<typeof api.me>>);
+    await render(
+      <ServicesProvider overrides={{ session, api }}>
+        <AccountSection />
+      </ServicesProvider>,
+    );
+    await waitFor(() => expect(me).toHaveBeenCalled());
+    await waitFor(() => expect(session.get()).toBeNull());
   });
 
   it.each([
