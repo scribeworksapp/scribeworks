@@ -20,6 +20,15 @@ describe('ProcessingSteps', () => {
     expect(screen.getByText('Upload')).toBeOnTheScreen();
   });
 
+  it('a rail joins each step to the next, and none hangs below the last', async () => {
+    await render(
+      <ProcessingSteps rec={rowWithSpeakers('running', { stage: 'diarizing', progress: 0.4 })} />,
+    );
+    expect(screen.getByTestId('rail-speakers')).toBeOnTheScreen();
+    expect(screen.getByTestId('rail-transcribe')).toBeOnTheScreen();
+    expect(screen.queryByTestId('rail-upload')).not.toBeOnTheScreen();
+  });
+
   it('a running speakers step shows its own percent and holds the later steps', async () => {
     await render(
       <ProcessingSteps rec={rowWithSpeakers('running', { stage: 'diarizing', progress: 0.4 })} />,
@@ -33,7 +42,7 @@ describe('ProcessingSteps', () => {
     await render(
       <ProcessingSteps rec={rowWithSpeakers('failed', { stage: 'transcribing', progress: 0.1 })} />,
     );
-    expect(screen.getByText("Speakers couldn't be found on this phone")).toBeOnTheScreen();
+    expect(screen.getByText("This phone couldn't find the speakers")).toBeOnTheScreen();
     expect(screen.getByText(/10%/)).toBeOnTheScreen();
   });
 
@@ -43,8 +52,8 @@ describe('ProcessingSteps', () => {
         rec={rowWithSpeakers('skipped', { stage: 'transcribing', progress: 0.1 })}
       />,
     );
-    expect(screen.getByText('No speakers on this phone')).toBeOnTheScreen();
-    expect(screen.getByText('Your server finds them from the audio.')).toBeOnTheScreen();
+    expect(screen.getByText('Not finding speakers on this phone')).toBeOnTheScreen();
+    expect(screen.getByText('Your server can find them if it gets the audio.')).toBeOnTheScreen();
   });
 
   it('renders nothing once the recording is synced', async () => {
