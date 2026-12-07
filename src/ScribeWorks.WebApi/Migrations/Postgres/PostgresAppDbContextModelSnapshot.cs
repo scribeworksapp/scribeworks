@@ -767,6 +767,12 @@ namespace ScribeWorks.WebApi.Migrations.Postgres
                         .HasColumnType("text")
                         .HasDefaultValue("None");
 
+                    b.Property<string>("StartedFrom")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text")
+                        .HasDefaultValue("App");
+
                     b.Property<string>("Title")
                         .IsRequired()
                         .HasMaxLength(200)
