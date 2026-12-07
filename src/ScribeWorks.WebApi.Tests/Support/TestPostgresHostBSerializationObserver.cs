@@ -20,6 +20,53 @@ public sealed class TestPostgresHostBSerializationObserver : IAsyncDisposable
         BuiltInSeedRaceState raceState,
         Task hostATask,
         Task hostBTask,
+        TestPostgresHostWaitBudget budget,
+        bool treatRowLockWaiterAsSerializationFailure = false,
+        CancellationToken cancellationToken = default)
+    {
+        var operation =
+            $"host B reaching the advisory lock or seed insert on {databaseName}";
+        while (true)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            budget.ThrowIfExpired(operation);
+
+            TestPostgresHostWait.ThrowIfHostStartupCompleted(hostATask, "Host A");
+            if (hostBTask.IsFaulted || hostBTask.IsCanceled)
+            {
+                TestPostgresHostWait.ThrowIfHostStartupCompleted(hostBTask, "Host B");
+            }
+
+            if (hostBTask.IsCompleted)
+            {
+                throw new InvalidOperationException(SeedingNotSerializedMessage);
+            }
+
+            if (raceState.OverlapDetected)
+            {
+                throw new InvalidOperationException(SeedingNotSerializedMessage);
+            }
+
+            if (treatRowLockWaiterAsSerializationFailure
+                && TestPostgresRowLockMonitoring.HasRowOrTransactionLockWaiter(databaseName))
+            {
+                throw new InvalidOperationException(SeedingNotSerializedMessage);
+            }
+
+            if (TestPostgresAdvisoryLockMonitoring.HasAdvisoryLockWaiter(databaseName, _admin))
+            {
+                return;
+            }
+
+            await Task.Yield();
+        }
+    }
+
+    public async Task WaitForAdvisoryLockWaiterOrFailFastAsync(
+        string databaseName,
+        BuiltInSeedRaceState raceState,
+        Task hostATask,
+        Task hostBTask,
         bool treatRowLockWaiterAsSerializationFailure = false,
         TimeSpan? timeout = null,
         CancellationToken cancellationToken = default)
