@@ -11,6 +11,7 @@ public class OverrideTests : QueueFixture
     public async Task Enqueue_WithOverride_ShouldStoreIt()
     {
         var id = await UploadAsync();
+        await WhenIdleAsync();
         var picked = new ModelRef(Guid.NewGuid(), "qwen3:8b");
 
         await Queue.EnqueueAsync(new SummaryJob(id, SummaryJobReason.Requested, OverrideModel: picked));
@@ -25,6 +26,7 @@ public class OverrideTests : QueueFixture
     public async Task Enqueue_WithoutOverride_ShouldClearAnOldOne()
     {
         var id = await UploadAsync();
+        await WhenIdleAsync();
         await Queue.EnqueueAsync(new SummaryJob(id, SummaryJobReason.Requested, OverrideModel: new ModelRef(Guid.NewGuid(), "qwen3:8b")));
         await WhenIdleAsync();
 

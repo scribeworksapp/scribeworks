@@ -2,24 +2,15 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using ScribeWorks.WebApi.Features.Summaries.Llm;
 using ScribeWorks.WebApi.Features.SummarySettings.Contracts;
-using ScribeWorks.WebApi.Tests.Summaries.Settings;
 using ScribeWorks.WebApi.Infrastructure;
+using ScribeWorks.WebApi.Tests.Summaries.Settings;
 
 namespace ScribeWorks.WebApi.Tests.Contracts;
 
 [TestFixture]
 public class SummarySettingsContractTests : SummarySettingsFixture
 {
-    // The endpoint is set up through the environment (as the golden's example is), so every field of the views is filled.
-    protected override Dictionary<string, string?> ExtraConfig => new()
-    {
-        [LlmSetup.BASE_URL_KEY] = "https://openrouter.ai/api/v1",
-        [LlmSetup.API_KEY_KEY] = "example-key-3f9a",
-        [LlmSetup.MODEL_KEY] = "meta-llama/llama-3.1-8b-instruct",
-    };
-
     [Test]
     public void SettingsAdmin_WhenRoundTripped_ShouldMatchGolden()
     {
@@ -42,24 +33,6 @@ public class SummarySettingsContractTests : SummarySettingsFixture
     public void MineRequest_WhenRoundTripped_ShouldMatchGolden()
     {
         RoundTrip<MySummaryDefaultRequest>("summary-settings/mine-request.json").ShouldNotBeNull();
-    }
-
-    [Test]
-    public void TestConnectionRequest_WhenRoundTripped_ShouldMatchGolden()
-    {
-        RoundTrip<TestConnectionRequest>("summary-settings/test-connection-request.json").ShouldNotBeNull();
-    }
-
-    [Test]
-    public void TestConnectionOk_WhenRoundTripped_ShouldMatchGolden()
-    {
-        RoundTrip<TestConnectionResult>("summary-settings/test-connection-ok.json").ShouldNotBeNull();
-    }
-
-    [Test]
-    public void TestConnectionFailed_WhenRoundTripped_ShouldMatchGolden()
-    {
-        RoundTrip<TestConnectionResult>("summary-settings/test-connection-failed.json").ShouldNotBeNull();
     }
 
     [Test]
@@ -137,25 +110,13 @@ public class SummarySettingsContractTests : SummarySettingsFixture
     }
 
     [Test]
-    public async Task TestAndBackfill_WhenMember_Should403()
+    public async Task Backfill_WhenMember_Should403()
     {
         using var member = ClientFor(await TestUsers.ApprovedAsync("test-backfill-member@example.test"));
 
-        var test = await member.PostAsJsonAsync($"{SETTINGS}/test", Golden.Load("summary-settings/test-connection-request.json"));
         var backfill = await member.PostAsJsonAsync($"{SETTINGS}/backfill", Golden.Load("summary-settings/backfill-request.json"));
 
-        test.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
         backfill.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
-    }
-
-    [Test]
-    public async Task TestConnection_WhenAdmin_ShouldReturnResultShape()
-    {
-        Llm.RespondOk("meta-llama/llama-3.1-8b-instruct");
-        var response = await Client.PostAsJsonAsync($"{SETTINGS}/test", Golden.Load("summary-settings/test-connection-request.json"));
-
-        response.StatusCode.ShouldBe(HttpStatusCode.OK);
-        ContractShape.AssertMatches(await response.Content.ReadFromJsonAsync<JsonNode>(), "summary-settings/test-connection-ok.json");
     }
 
     [Test]

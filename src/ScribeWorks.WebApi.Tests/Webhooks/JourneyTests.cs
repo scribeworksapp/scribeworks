@@ -6,8 +6,8 @@ using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
-using ScribeWorks.WebApi.Features.Cleanup.Pipeline;
 using ScribeWorks.WebApi.Data;
+using ScribeWorks.WebApi.Features.Cleanup.Pipeline;
 using ScribeWorks.WebApi.Features.Recordings.Contracts;
 using ScribeWorks.WebApi.Features.Recordings.Data;
 using ScribeWorks.WebApi.Features.Speakers.Data;
@@ -17,6 +17,7 @@ using ScribeWorks.WebApi.Features.Summaries.Pipeline;
 using ScribeWorks.WebApi.Features.Webhooks;
 using ScribeWorks.WebApi.Features.Webhooks.Data;
 using ScribeWorks.WebApi.Features.Webhooks.Delivery;
+using ScribeWorks.WebApi.Tests.Ai.Kit;
 using ScribeWorks.WebApi.Tests.Contracts;
 using ScribeWorks.WebApi.Tests.Summaries.Pipeline;
 
@@ -35,7 +36,7 @@ public class JourneyTests : WebhooksFixture
         => new(base.ExtraConfig) { ["SCRIBEWORKS_PUBLIC_URL"] = PUBLIC_URL };
 
     // Summaries and clean-up stay off until a test sets an endpoint, so the other journeys queue no jobs.
-    private readonly FakeLlmSettings _llm = new() { Setup = FakeLlmSettings.Default() with { Endpoint = null } };
+    private readonly FakeLlmSettings _llm = new();
 
     private readonly FakeJobRunner _summaries = new();
 
@@ -56,7 +57,8 @@ public class JourneyTests : WebhooksFixture
     [SetUp]
     public async Task ResetJobs()
     {
-        _llm.Setup = FakeLlmSettings.Default() with { Endpoint = null };
+        _llm.Setup = FakeLlmSettings.Default();
+        await new AiKit(Factory.Services, Clock).ClearTasksAsync();
         _summaries.Release();
         await Factory.Services.GetRequiredService<SummaryWork>().WhenIdleAsync();
         await Factory.Services.GetRequiredService<CleanupWork>().WhenIdleAsync();
@@ -67,6 +69,7 @@ public class JourneyTests : WebhooksFixture
     private async Task<Guid> UploadWithJobsAsync(HttpClient client)
     {
         _llm.Setup = FakeLlmSettings.Default();
+        await new AiKit(Factory.Services, Clock).SetUpDefaultAsync();
         var text = string.Join(' ', Enumerable.Repeat("word", 120));
         return await CreateAsync(client, NewRequest($"jobs-{Guid.NewGuid():N}") with { Segments = [new SegmentInput(0, 4200, text)] });
     }

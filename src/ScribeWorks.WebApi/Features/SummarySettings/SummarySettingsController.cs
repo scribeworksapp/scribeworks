@@ -25,13 +25,6 @@ public class SummarySettingsController(ISummarySettingsService settings, IBackfi
     [ProducesResponseType<ErrorResponse>(StatusCodes.Status400BadRequest)]
     public Task<SummarySettingsView> PutMine(MySummaryDefaultRequest request) => settings.UpdateMineAsync(request);
 
-    [HttpPost("test")]
-    [Authorize(Policy = AdminPolicy.NAME)]
-    [ProducesResponseType<TestConnectionResult>(StatusCodes.Status200OK)]
-    [ProducesResponseType<ErrorResponse>(StatusCodes.Status400BadRequest)]
-    [ProducesResponseType<ErrorResponse>(StatusCodes.Status403Forbidden)]
-    public Task<TestConnectionResult> Test(TestConnectionRequest request) => settings.TestAsync(request);
-
     [HttpPost("backfill")]
     [Authorize(Policy = AdminPolicy.NAME)]
     [ProducesResponseType<BackfillStatusView>(StatusCodes.Status200OK)]

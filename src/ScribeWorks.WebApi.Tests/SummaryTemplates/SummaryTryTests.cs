@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json.Nodes;
 using ScribeWorks.WebApi.Features.Summaries.Llm;
+using ScribeWorks.WebApi.Tests.Ai.Kit;
 using ScribeWorks.WebApi.Tests.Contracts;
 using ScribeWorks.WebApi.Tests.Summaries;
 
@@ -31,7 +32,7 @@ public class SummaryTryTests : TemplatesFixture
         var id = await CreateAsync(Client, NewRequest("try-not-set-up"));
         using var member = ClientFor(await TestUsers.ApprovedAsync("try-member@example.test"));
         var memberRecording = await CreateAsync(member, NewRequest("try-member-not-set-up"));
-        Settings.Setup = FakeLlmSettings.NotSetUp;
+        await Ai.ClearTasksAsync();
         var calls = Engine.Calls;
 
         var admin = await Client.PostAsJsonAsync(TRY, new { template = SaveBody(), recordingId = id });

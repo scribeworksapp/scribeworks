@@ -1,8 +1,9 @@
 using System.Net;
 using System.Net.Http.Json;
 using ScribeWorks.WebApi.Features.Summaries;
-using QueueReason = ScribeWorks.WebApi.Features.Summaries.SummaryJobReason;
 using ScribeWorks.WebApi.Features.Summaries.Data;
+using ScribeWorks.WebApi.Tests.Ai.Kit;
+using QueueReason = ScribeWorks.WebApi.Features.Summaries.SummaryJobReason;
 
 namespace ScribeWorks.WebApi.Tests.Summaries.Backfill;
 
@@ -44,7 +45,7 @@ public class BackfillTests : BackfillFixture
     [Test]
     public async Task Start_WhenEndpointNotSet_Should409()
     {
-        Settings.Setup = Settings.Setup with { Endpoint = null };
+        await Ai.ClearTasksAsync();
 
         var response = await Client.PostAsJsonAsync(BACKFILL, new { action = "start" });
 

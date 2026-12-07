@@ -2,14 +2,14 @@ import { useEffect, useState } from 'react';
 import { ApiError } from '../../../api/client';
 import { summarySettingsApi } from '../../../api/summarySettings';
 import type { SummarySettings } from '../../../api/summarySettingsTypes';
-import { EndpointForm } from './EndpointForm';
+import { ModelsNote } from './ModelsNote';
 import { PrivacyNote } from './PrivacyNote';
 import { SummaryDefaults } from './SummaryDefaults';
 import { draftFrom, type SummaryDraft } from './summaryDraft';
 import { YourDefault } from './YourDefault';
 
-// Settings > Summaries (W12, W13, W16). The server decides who is an admin: the endpoint fields and the server defaults
-// show only when the response carries them.
+// Settings > Summaries (W12, W13, W16). The server decides who is an admin: the server defaults show only when the response
+// carries them. The model is set in Settings › AI (D17).
 export function SummariesSection() {
   const [settings, setSettings] = useState<SummarySettings | null>(null);
   const [draft, setDraft] = useState<SummaryDraft | null>(null);
@@ -25,7 +25,7 @@ export function SummariesSection() {
       .then((view) => {
         if (!live) return;
         setSettings(view);
-        if (view.admin) setDraft(draftFrom(view.admin.endpoint, view.admin.defaults));
+        if (view.admin) setDraft(draftFrom(view.admin.defaults));
       })
       .catch((e: unknown) => {
         if (live) setLoadError(e instanceof ApiError ? e.message : 'Could not load the settings.');
@@ -35,25 +35,19 @@ export function SummariesSection() {
     };
   }, []);
 
-  async function save(clearApiKey = false) {
+  async function save() {
     if (!draft) return;
     setErrors({});
     setSaveError(null);
     setSaved(false);
     try {
       const view = await summarySettingsApi.save({
-        baseUrl: draft.baseUrl,
-        apiKey: draft.apiKey === '' || clearApiKey ? null : draft.apiKey,
-        model: draft.model,
-        contextTokens: Number(draft.contextTokens),
-        requestTimeoutSeconds: Number(draft.requestTimeoutSeconds),
         autoSummarise: draft.autoSummarise,
         newPeopleMode: draft.newPeopleMode,
         newPeopleTemplateId: draft.newPeopleMode === 'fixed' ? draft.newPeopleTemplateId : null,
-        ...(clearApiKey ? { clearApiKey: true } : {}),
       });
       setSettings(view);
-      if (view.admin) setDraft(draftFrom(view.admin.endpoint, view.admin.defaults));
+      if (view.admin) setDraft(draftFrom(view.admin.defaults));
       setSaved(true);
     } catch (e) {
       if (e instanceof ApiError && e.field) setErrors({ [e.field]: e.message });
@@ -87,15 +81,7 @@ export function SummariesSection() {
   return (
     <section aria-label="Summaries" data-testid="settings-summaries" className="grid gap-4">
       <YourDefault value={settings.yourDefault} onSaved={(view) => setSettings(view)} />
-      {admin && draft && (
-        <EndpointForm
-          endpoint={admin.endpoint}
-          draft={draft}
-          errors={errors}
-          onDraft={patch}
-          onRemoveKey={() => save(true)}
-        />
-      )}
+      <ModelsNote isAdmin={admin !== null} />
       <PrivacyNote privacy={settings.privacy} isAdmin={admin !== null} />
       {admin && draft && (
         <>

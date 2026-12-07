@@ -6,6 +6,7 @@ using ScribeWorks.WebApi.Features.Recordings.Contracts;
 using ScribeWorks.WebApi.Features.Summaries;
 using ScribeWorks.WebApi.Features.Summaries.Data;
 using ScribeWorks.WebApi.Features.Summaries.Llm;
+using ScribeWorks.WebApi.Tests.Ai.Kit;
 using ScribeWorks.WebApi.Tests.SummaryTemplates;
 
 namespace ScribeWorks.WebApi.Tests.Summaries.Api;
@@ -18,6 +19,8 @@ public abstract class SummaryApiFixture : ApiTestFixture
     protected RecordingSummaryQueue Queue { get; } = new();
 
     protected FakeLlmSettings Llm { get; } = new();
+
+    protected AiKit Ai => new(Factory.Services, Clock);
 
     protected SummarySeed Seed => new(Factory.Services, Clock);
 
@@ -32,7 +35,11 @@ public abstract class SummaryApiFixture : ApiTestFixture
     };
 
     [SetUp]
-    public void SetUpEndpoint() => Llm.Setup = FakeLlmSettings.SetUp;
+    public async Task SetUpEndpoint()
+    {
+        Llm.Setup = FakeLlmSettings.SetUp;
+        await Ai.SetUpDefaultAsync();
+    }
 
     protected static string Url(Guid id, string tail = "") => $"/api/recordings/{id}/summary{tail}";
 

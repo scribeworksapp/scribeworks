@@ -5,6 +5,7 @@ using Microsoft.Extensions.Hosting;
 using ScribeWorks.WebApi.Features.Cleanup.Pipeline;
 using ScribeWorks.WebApi.Features.Recordings.Contracts;
 using ScribeWorks.WebApi.Features.Summaries.Llm;
+using ScribeWorks.WebApi.Tests.Ai.Kit;
 using ScribeWorks.WebApi.Tests.Summaries.Pipeline;
 
 namespace ScribeWorks.WebApi.Tests.Cleanup;
@@ -15,6 +16,8 @@ public abstract class CleanupFixture : ApiTestFixture
     private int _next;
 
     protected FakeLlmSettings Settings { get; } = new();
+
+    protected AiKit Ai => new(Factory.Services, Clock);
 
     protected CleanupSeed Seed => new(Factory.Services, Clock);
 
@@ -35,7 +38,11 @@ public abstract class CleanupFixture : ApiTestFixture
     };
 
     [SetUp]
-    public void ResetSettings() => Settings.Setup = FakeLlmSettings.Ready();
+    public async Task ResetSettings()
+    {
+        Settings.Setup = FakeLlmSettings.Ready();
+        await Ai.SetUpDefaultAsync();
+    }
 
     protected async Task<Guid> UploadAsync(HttpClient? client = null, string text = "hello there world")
     {

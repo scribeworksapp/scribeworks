@@ -41,7 +41,7 @@ them back in.
 | Role | Can |
 |---|---|
 | Member | Record, read and share their own recordings, and use the settings that are personal: phones, vocabulary, clean-up, summaries, templates, agents and webhooks |
-| Admin | Everything a member can, plus Settings › People, Sign-in, Storage and Server webhooks, the server's summary model and templates, the server vocabulary, and the switch for agent access |
+| Admin | Everything a member can, plus Settings › People, Sign-in, Storage and Server webhooks, the AI models in Settings › AI, the summary templates, the server vocabulary, and the switch for agent access |
 
 An admin can change anyone's role in Settings › People. Two guards stop the server being left with nobody in charge: you
 can't reject yourself, and you can't demote or reject the only approved admin. Both answer with a 409.

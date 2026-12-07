@@ -6,6 +6,7 @@ using ScribeWorks.WebApi.Features.Summaries;
 using ScribeWorks.WebApi.Features.Summaries.Engine;
 using ScribeWorks.WebApi.Features.Summaries.Llm;
 using ScribeWorks.WebApi.Features.Summaries.Pipeline;
+using ScribeWorks.WebApi.Tests.Ai.Kit;
 
 namespace ScribeWorks.WebApi.Tests.Summaries.Pipeline;
 
@@ -18,6 +19,8 @@ public abstract class QueueFixture : ApiTestFixture
     protected FakeJobRunner Runner { get; } = new();
 
     protected FakeLlmSettings Settings { get; } = new();
+
+    protected AiKit Ai => new(Factory.Services, Clock);
 
     protected SummaryProbe Probe => new(Factory.Services);
 
@@ -42,6 +45,7 @@ public abstract class QueueFixture : ApiTestFixture
     public async Task ResetDoubles()
     {
         Settings.Setup = FakeLlmSettings.Ready();
+        await Ai.SetUpDefaultAsync();
         Runner.Release();
         await Factory.Services.GetRequiredService<SummaryWork>().WhenIdleAsync();
         Runner.Reset();

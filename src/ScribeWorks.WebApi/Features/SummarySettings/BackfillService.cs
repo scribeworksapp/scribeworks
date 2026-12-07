@@ -1,15 +1,15 @@
-using QueueReason = ScribeWorks.WebApi.Features.Summaries.SummaryJobReason;
-using StoredReason = ScribeWorks.WebApi.Features.Summaries.Data.SummaryJobReason;
 using Agoda.IoC.Core;
 using Microsoft.EntityFrameworkCore;
 using ScribeWorks.WebApi.Data;
+using ScribeWorks.WebApi.Features.Ai.Routing;
 using ScribeWorks.WebApi.Features.Summaries;
 using ScribeWorks.WebApi.Features.Summaries.Data;
 using ScribeWorks.WebApi.Features.Summaries.Engine;
-using ScribeWorks.WebApi.Features.Summaries.Llm;
 using ScribeWorks.WebApi.Features.Summaries.Pipeline;
 using ScribeWorks.WebApi.Features.SummarySettings.Contracts;
 using ScribeWorks.WebApi.Infrastructure;
+using QueueReason = ScribeWorks.WebApi.Features.Summaries.SummaryJobReason;
+using StoredReason = ScribeWorks.WebApi.Features.Summaries.Data.SummaryJobReason;
 
 namespace ScribeWorks.WebApi.Features.SummarySettings;
 
@@ -17,7 +17,7 @@ namespace ScribeWorks.WebApi.Features.SummarySettings;
 // runs them one at a time. Whether it is running is read from the queue's own rows (a Backfill job not yet finished), so it
 // is never out of step with the worker. A recording shorter than the minimum is left out, as an upload of it would be.
 [RegisterPerRequest(For = typeof(IBackfillService))]
-public sealed class BackfillService(AppDbContext db, ISummaryQueue queue, ILlmSettings settings) : IBackfillService
+public sealed class BackfillService(AppDbContext db, ISummaryQueue queue, ILlmRouter router) : IBackfillService
 {
     public async Task<BackfillStatusView> StatusAsync()
     {
@@ -53,7 +53,7 @@ public sealed class BackfillService(AppDbContext db, ISummaryQueue queue, ILlmSe
 
     private async Task StartAsync()
     {
-        if ((await settings.GetAsync(CancellationToken.None)).Endpoint == null)
+        if (await router.RouteAsync(LlmTask.Summary, null, CancellationToken.None) == null)
         {
             throw new ConflictException("Set up the model endpoint before summarising existing recordings.");
         }

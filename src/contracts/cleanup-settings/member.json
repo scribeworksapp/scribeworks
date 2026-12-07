@@ -26,7 +26,7 @@
   "model": {
     "state": "working",
     "label": "qwen2.5:14b",
-    "address": "ollama.internal:11434",
+    "address": "Home server",
     "canEdit": false
   },
   "privacyNote": "Clean-up sends the transcript's text and your vocabulary to this address. Audio is never sent."

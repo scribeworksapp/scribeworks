@@ -4,6 +4,7 @@ using ScribeWorks.WebApi.Features.Cleanup;
 using ScribeWorks.WebApi.Features.Cleanup.Data;
 using ScribeWorks.WebApi.Features.Cleanup.Engine;
 using ScribeWorks.WebApi.Features.Cleanup.Pipeline;
+using ScribeWorks.WebApi.Tests.Ai.Kit;
 
 namespace ScribeWorks.WebApi.Tests.Cleanup.Pipeline;
 
@@ -30,7 +31,7 @@ public class QueueTests : PipelineFixture
     public async Task Queue_WhenRequestedWithNoModel_ShouldNotQueue()
     {
         var id = await RecordingAsync(2);
-        Settings.Setup = Settings.Setup with { Endpoint = null };
+        await Ai.ClearTasksAsync();
 
         await Queue.EnqueueAsync(new CleanupJob(id, CleanupJobReason.Requested));
         await Queue.EnqueueAsync(new CleanupJob(id, CleanupJobReason.VocabularyChange));

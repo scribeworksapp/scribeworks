@@ -4,6 +4,7 @@ using System.Text.Json.Nodes;
 using ScribeWorks.WebApi.Features.Cleanup.Contracts;
 using ScribeWorks.WebApi.Features.Cleanup.Data;
 using ScribeWorks.WebApi.Features.Cleanup.Engine;
+using ScribeWorks.WebApi.Tests.Ai.Kit;
 
 namespace ScribeWorks.WebApi.Tests.Cleanup.Api;
 
@@ -191,10 +192,9 @@ public class CleanupApiTests : CleanupFixture
         var email = $"cleanup-api-{Guid.NewGuid():N}@example.test";
         var client = ClientFor(await TestUsers.ApprovedAsync(email));
         // An upload only gets a row when a model is set; upload without one, so each test starts with no row.
-        var endpoint = Settings.Setup.Endpoint;
-        Settings.Setup = Settings.Setup with { Endpoint = null };
+        await Ai.ClearTasksAsync();
         var id = await UploadAsync(client, text);
-        Settings.Setup = Settings.Setup with { Endpoint = endpoint };
+        await Ai.SetUpDefaultAsync();
         return (client, id, await Seed.UserIdAsync(email));
     }
 

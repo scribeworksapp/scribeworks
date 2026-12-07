@@ -1,6 +1,7 @@
 using ScribeWorks.WebApi.Features.Summaries.Data;
 using ScribeWorks.WebApi.Features.Summaries.Engine;
 using ScribeWorks.WebApi.Features.Summaries.Templates;
+using ScribeWorks.WebApi.Tests.Ai.Kit;
 
 namespace ScribeWorks.WebApi.Tests.Summaries.Pipeline;
 
@@ -130,7 +131,7 @@ public class RunnerChoiceTests : RunnerFixture
     [Test]
     public async Task Run_WhenNoEndpoint_ShouldFailAsNotSetUp()
     {
-        Settings.Setup = FakeLlmSettings.Default() with { Endpoint = null };
+        await Ai.ClearTasksAsync();
         var (id, _) = await QueuedAsync();
 
         await RunAsync(id);
