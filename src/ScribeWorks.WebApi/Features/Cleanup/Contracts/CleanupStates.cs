@@ -8,6 +8,7 @@ public static class CleanupStates
     public const string NotSetUp = "notSetUp";
     public const string Queued = "queued";
     public const string Running = "running";
+    public const string Waiting = "waiting";
     public const string Ready = "ready";
     public const string Partial = "partial";
     public const string Failed = "failed";

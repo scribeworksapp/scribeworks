@@ -24,6 +24,7 @@ public static class CleanupBanners
         {
             CleanTranscriptState.Queued => new("running", "Waiting to clean up", SHOWING_RAW, null),
             CleanTranscriptState.Running => new("running", CleanupLabels.PartLabel(row) is { } part ? $"Cleaning up · {part}" : "Cleaning up", SHOWING_RAW, null),
+            CleanTranscriptState.Waiting => new("running", CleanupLabels.WAITING_FOR_MODEL, "Showing the raw text. It tries again every 5 minutes.", null),
             CleanTranscriptState.Failed => new("failed", "Clean-up failed", $"{CleanupLabels.Failure(row.FailureKind)} Showing the raw text.", canAct ? new("retry", "Retry", null) : null),
             CleanTranscriptState.Partial => PartFailed(row, failedParts, canAct),
             _ => newWord is { } word ? VocabularyChanged(word, canAct) : KeptRaw(row),
