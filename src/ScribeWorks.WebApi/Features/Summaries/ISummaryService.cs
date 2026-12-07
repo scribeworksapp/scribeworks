@@ -1,3 +1,4 @@
+using ScribeWorks.WebApi.Features.Ai.Contracts;
 using ScribeWorks.WebApi.Features.Summaries.Contracts;
 
 namespace ScribeWorks.WebApi.Features.Summaries;
@@ -10,7 +11,8 @@ public interface ISummaryService
     Task<SummaryCardView> GetAsync(Guid recordingId);
 
     // Summarise now, regenerate, or take a Detect choice: queues a job and returns the card with the new state (202).
-    Task<SummaryCardView> SummariseAsync(Guid recordingId, Guid? templateId);
+    // model is a Regenerate pick: 400 unknown_model when it doesn't resolve, 400 model_not_allowed when a member picks one no task uses.
+    Task<SummaryCardView> SummariseAsync(Guid recordingId, Guid? templateId, ModelRefView? model);
 
     // Saves a hand edit as a new version. A blank text is a BadRequestException.
     Task<SummaryCardView> EditAsync(Guid recordingId, string markdown);
