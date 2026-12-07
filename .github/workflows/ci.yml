@@ -330,7 +330,7 @@ jobs:
           done
           {
             echo "### ffmpeg: apt vs minimal (${{ matrix.arch }}); bytes decoded and checksum"
-            docker run --rm scribe-works sh -c 'ls -l /usr/local/bin/ffmpeg; ffmpeg -version | head -1'
+            docker run --rm --entrypoint sh scribe-works -c 'ls -l /usr/local/bin/ffmpeg; ffmpeg -version | head -1'
             for f in a.mp3 a.m4a a.wav a.ogg a.opus; do
               apt_out="$(docker run --rm -v /tmp/ff:/w:ro --entrypoint ffmpeg ffmpeg-apt -v error -nostdin -i /w/$f -vn -ac 1 -ar 16000 -t 61 -f s16le - | tee /tmp/ff/apt.pcm | sha256sum | cut -c1-12)"
               min_out="$(docker run --rm -v /tmp/ff:/w:ro --entrypoint ffmpeg scribe-works -v error -nostdin -i /w/$f -vn -ac 1 -ar 16000 -t 61 -f s16le - | tee /tmp/ff/min.pcm | sha256sum | cut -c1-12)"
