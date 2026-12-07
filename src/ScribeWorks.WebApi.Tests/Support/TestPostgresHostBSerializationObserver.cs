@@ -32,7 +32,7 @@ public sealed class TestPostgresHostBSerializationObserver : IAsyncDisposable
             if (Environment.TickCount64 - started > limit.TotalMilliseconds)
             {
                 throw new InvalidOperationException(
-                    $"Timed out after {limit} waiting for host B to wait on the migration advisory lock for database {databaseName}.");
+                    $"host B never reached the advisory lock or seed insert on {databaseName} within {limit}.");
             }
 
             TestPostgresHostWait.ThrowIfHostStartupCompleted(hostATask, "Host A");

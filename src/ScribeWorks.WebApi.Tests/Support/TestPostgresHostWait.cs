@@ -2,7 +2,7 @@ namespace ScribeWorks.WebApi.Tests.Support;
 
 internal static class TestPostgresHostWait
 {
-    public static readonly TimeSpan DefaultJoinTimeout = TimeSpan.FromMinutes(3);
+    public static readonly TimeSpan DefaultJoinTimeout = TimeSpan.FromSeconds(60);
 
     public static async Task AwaitSignalOrHostFaultAsync(
         Task signal,
@@ -46,7 +46,7 @@ internal static class TestPostgresHostWait
             cancellationToken.ThrowIfCancellationRequested();
             if (Environment.TickCount64 - started > limit.TotalMilliseconds)
             {
-                throw new InvalidOperationException($"Timed out after {limit} waiting for {label} to finish.");
+                throw new InvalidOperationException($"{label} did not finish within {limit}.");
             }
 
             await Task.Yield();
@@ -77,5 +77,17 @@ internal static class TestPostgresHostWait
         }
 
         throw new InvalidOperationException($"{hostLabel} finished startup before the expected synchronization point.");
+    }
+
+    public static async Task JoinTeardownIgnoringFaultsAsync(Task task, string teardownLabel)
+    {
+        try
+        {
+            await AwaitTaskAsync(task, teardownLabel);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _ = ex;
+        }
     }
 }

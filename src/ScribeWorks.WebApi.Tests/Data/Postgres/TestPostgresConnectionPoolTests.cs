@@ -197,6 +197,7 @@ public sealed class TestPostgresConnectionPoolTests
                              TestAppFactory.NewDatabasePath(),
                              "admin@example.test",
                              clock,
+                             pathBasedPostgresDatabase: false,
                              configureServices: PoolTestServices()))
             {
                 _ = host.CreateClient();
@@ -250,6 +251,54 @@ public sealed class TestPostgresConnectionPoolTests
         }
 
         File.Exists(dbPath).ShouldBeFalse("trusted-proxy startup failure should happen before the SQLite file is created");
+    }
+
+    [Test]
+    public async Task TestAppFactory_WhenEnvironmentConnectionIsSet_ShouldStillUsePathBasedDatabaseInPostgresMode()
+    {
+        var strayConnection = TestPostgresDatabases.CreateEmpty();
+        var strayDatabaseName = new NpgsqlConnectionStringBuilder(strayConnection).Database!;
+        var clock = new FakeTimeProvider(new DateTimeOffset(2026, 6, 17, 12, 0, 0, TimeSpan.Zero));
+        var dbPath = TestAppFactory.NewDatabasePath();
+        var pathDatabaseName = TestPostgresDatabases.DatabaseNameFor(dbPath);
+        var previousConnection = Environment.GetEnvironmentVariable(DatabaseProviders.ConnectionSetting);
+        Environment.SetEnvironmentVariable(DatabaseProviders.ConnectionSetting, strayConnection);
+        try
+        {
+            await using var host = TestAppFactory.Create(
+                dbPath,
+                "admin@example.test",
+                clock,
+                configureServices: PoolTestServices());
+            _ = host.CreateClient();
+            TestPostgresConnectionMonitoring.ListBackendPidsForDatabase(pathDatabaseName).Count.ShouldBeGreaterThan(0);
+            TestPostgresConnectionMonitoring.ListBackendPidsForDatabase(strayDatabaseName).Count.ShouldBe(0);
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable(DatabaseProviders.ConnectionSetting, previousConnection);
+        }
+    }
+
+    [Test]
+    public async Task TestAppFactory_WhenStartupFailsWithMalformedConnectionAndBadProxy_ShouldNotMaskProxyErrorOnAwaitUsingDispose()
+    {
+        var clock = new FakeTimeProvider(new DateTimeOffset(2026, 6, 18, 12, 0, 0, TimeSpan.Zero));
+        var failure = await Should.ThrowAsync<Exception>(async () =>
+        {
+            await using var host = TestAppFactory.Create(
+                TestAppFactory.NewDatabasePath(),
+                "admin@example.test",
+                clock,
+                extraConfig: new Dictionary<string, string?>
+                {
+                    [TrustedProxiesSetup.CONFIG_KEY] = "proxy.internal",
+                    [DatabaseProviders.ConnectionSetting] = "not-a-valid-connection-string",
+                });
+            _ = host.CreateClient();
+        });
+        failure.GetBaseException().Message.ShouldContain($"{TrustedProxiesSetup.CONFIG_KEY} has '");
+        failure.GetBaseException().ShouldNotBeOfType<ArgumentException>();
     }
 
     [Test]

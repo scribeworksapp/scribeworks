@@ -24,7 +24,8 @@ public static class TestAppFactory
         Dictionary<string, string?>? extraConfig = null,
         Dictionary<string, HttpMessageHandler>? namedHandlers = null,
         Action<IServiceCollection>? configureServices = null,
-        bool withRealCleanupEngine = false)
+        bool withRealCleanupEngine = false,
+        bool pathBasedPostgresDatabase = true)
         => new ScribeWorksWebApplicationFactory(
             dbPath,
             adminEmail,
@@ -32,7 +33,8 @@ public static class TestAppFactory
             extraConfig,
             namedHandlers,
             configureServices,
-            withRealCleanupEngine);
+            withRealCleanupEngine,
+            pathBasedPostgresDatabase);
 
     public static string NewDatabasePath() =>
         Path.Combine(Directory.CreateTempSubdirectory("scribe-works-tests-").FullName, "scribe-works.db");
@@ -74,9 +76,12 @@ public static class TestAppFactory
         Dictionary<string, string?>? extraConfig,
         Dictionary<string, HttpMessageHandler>? namedHandlers,
         Action<IServiceCollection>? configureServices,
-        bool withRealCleanupEngine) : WebApplicationFactory<ApiMarker>
+        bool withRealCleanupEngine,
+        bool pathBasedPostgresDatabase) : WebApplicationFactory<ApiMarker>
     {
         private string? _postgresPoolConnectionString;
+
+        private bool _postgresPoolCleanupAttemptedAfterFailedStartup;
 
         protected override IHost CreateHost(IHostBuilder builder)
         {
@@ -91,7 +96,15 @@ public static class TestAppFactory
             }
             catch (Exception ex)
             {
-                ClearPostgresPoolForHost(suppressErrors: true);
+                try
+                {
+                    ClearPostgresPoolForHost(suppressErrors: true);
+                }
+                finally
+                {
+                    _postgresPoolCleanupAttemptedAfterFailedStartup = true;
+                }
+
                 ExceptionDispatchInfo.Capture(ex).Throw();
                 throw;
             }
@@ -120,7 +133,7 @@ public static class TestAppFactory
                     ["SCRIBEWORKS_DB_PATH"] = dbPath,
                     ["SCRIBEWORKS_ADMIN_EMAIL"] = adminEmail,
                 });
-                foreach (var (key, value) in TestPostgresDatabases.SettingsFor(dbPath, extraConfig))
+                foreach (var (key, value) in TestPostgresDatabases.SettingsFor(dbPath, extraConfig, pathBasedPostgresDatabase))
                 {
                     config.AddInMemoryCollection(new Dictionary<string, string?> { [key] = value });
                 }
@@ -165,7 +178,10 @@ public static class TestAppFactory
             }
             finally
             {
-                ClearPostgresPoolForHost();
+                if (!_postgresPoolCleanupAttemptedAfterFailedStartup)
+                {
+                    ClearPostgresPoolForHost(suppressErrors: false);
+                }
             }
         }
 

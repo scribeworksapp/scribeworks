@@ -203,26 +203,12 @@ public sealed class DatabaseSetupPostgresTests
             sharedHolder.State.ReleaseFirstHost();
             if (hostATask != null)
             {
-                try
-                {
-                    await hostATask;
-                }
-                catch (Exception ex) when (ex is not OperationCanceledException)
-                {
-                    _ = ex;
-                }
+                await TestPostgresHostWait.JoinTeardownIgnoringFaultsAsync(hostATask, "host A did not stop within teardown");
             }
 
             if (hostBTask != null)
             {
-                try
-                {
-                    await hostBTask;
-                }
-                catch (Exception ex) when (ex is not OperationCanceledException)
-                {
-                    _ = ex;
-                }
+                await TestPostgresHostWait.JoinTeardownIgnoringFaultsAsync(hostBTask, "host B did not stop within teardown");
             }
         }
     }
@@ -304,26 +290,12 @@ public sealed class DatabaseSetupPostgresTests
             sharedHolder.State.ReleaseFirstHost();
             if (hostATask != null)
             {
-                try
-                {
-                    await hostATask;
-                }
-                catch (Exception ex) when (ex is not OperationCanceledException)
-                {
-                    _ = ex;
-                }
+                await TestPostgresHostWait.JoinTeardownIgnoringFaultsAsync(hostATask, "host A did not stop within teardown");
             }
 
             if (hostBTask != null)
             {
-                try
-                {
-                    await hostBTask;
-                }
-                catch (Exception ex) when (ex is not OperationCanceledException)
-                {
-                    _ = ex;
-                }
+                await TestPostgresHostWait.JoinTeardownIgnoringFaultsAsync(hostBTask, "host B did not stop within teardown");
             }
         }
     }
@@ -380,26 +352,12 @@ public sealed class DatabaseSetupPostgresTests
             raceState.ReleaseFirstHost();
             if (seedATask != null)
             {
-                try
-                {
-                    await seedATask;
-                }
-                catch (Exception ex) when (ex is not OperationCanceledException)
-                {
-                    _ = ex;
-                }
+                await TestPostgresHostWait.JoinTeardownIgnoringFaultsAsync(seedATask, "host A seed did not stop within teardown");
             }
 
             if (seedBTask != null)
             {
-                try
-                {
-                    await seedBTask;
-                }
-                catch (Exception ex) when (ex is not OperationCanceledException)
-                {
-                    _ = ex;
-                }
+                await TestPostgresHostWait.JoinTeardownIgnoringFaultsAsync(seedBTask, "host B seed did not stop within teardown");
             }
         }
     }
@@ -514,26 +472,12 @@ public sealed class DatabaseSetupPostgresTests
             raceState.ReleaseFirstHost();
             if (seedATask != null)
             {
-                try
-                {
-                    await seedATask;
-                }
-                catch (Exception ex) when (ex is not OperationCanceledException)
-                {
-                    _ = ex;
-                }
+                await TestPostgresHostWait.JoinTeardownIgnoringFaultsAsync(seedATask, "host A seed did not stop within teardown");
             }
 
             if (seedBTask != null)
             {
-                try
-                {
-                    await seedBTask;
-                }
-                catch (Exception ex) when (ex is not OperationCanceledException)
-                {
-                    _ = ex;
-                }
+                await TestPostgresHostWait.JoinTeardownIgnoringFaultsAsync(seedBTask, "host B seed did not stop within teardown");
             }
         }
     }

@@ -22,19 +22,17 @@ public static class TestPostgresDatabases
 
     public static IReadOnlyCollection<string> OwnedNames => [.. Owned.Keys];
 
-    public static IReadOnlyDictionary<string, string?> SettingsFor(string dbPath, IReadOnlyDictionary<string, string?>? extraConfig)
+    public static IReadOnlyDictionary<string, string?> SettingsFor(
+        string dbPath,
+        IReadOnlyDictionary<string, string?>? extraConfig,
+        bool supplyPathBasedConnection = true)
     {
-        if (!IsEnabled)
+        if (!IsEnabled || !supplyPathBasedConnection)
         {
             return new Dictionary<string, string?>();
         }
 
         if (TryReadExplicitConnection(extraConfig, out _))
-        {
-            return new Dictionary<string, string?>();
-        }
-
-        if (Environment.GetEnvironmentVariable(DatabaseProviders.ConnectionSetting) is { Length: > 0 })
         {
             return new Dictionary<string, string?>();
         }
