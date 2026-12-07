@@ -10,6 +10,19 @@ namespace ScribeWorks.WebApi.Tests.Ai.Api;
 [TestFixture]
 public class SettingsContractTests : AiApiFixture
 {
+    // The golden's tasks have a model and a fallback, so every task gets both.
+    [SetUp]
+    public async Task SeedTaskSettings()
+    {
+        var provider = await Ai.ProviderAsync(p => p.Name = "Contract GPU");
+        await Ai.ModelAsync(provider.Id, "main-model");
+        await Ai.ModelAsync(provider.Id, "backup-model");
+        foreach (var task in Enum.GetValues<LlmTask>())
+        {
+            await Ai.TaskAsync(task, new ModelRef(provider.Id, "main-model"), new ModelRef(provider.Id, "backup-model"));
+        }
+    }
+
     [Test]
     public async Task Get_ShouldReturnTheGoldenShape()
     {
@@ -33,9 +46,15 @@ public class SettingsContractTests : AiApiFixture
     [Test]
     public async Task PutTask_ShouldReturnTheGoldenShape()
     {
-        var model = await SeedLocalModelAsync();
+        var provider = await Ai.ProviderAsync();
+        await Ai.ModelAsync(provider.Id, "put-main");
+        await Ai.ModelAsync(provider.Id, "put-backup");
 
-        var response = await Client.PutAsJsonAsync("/api/settings/ai/tasks/summary", new { model, fallback = (object?)null });
+        var response = await Client.PutAsJsonAsync("/api/settings/ai/tasks/summary", new
+        {
+            model = new { providerId = provider.Id, modelId = "put-main" },
+            fallback = new { providerId = provider.Id, modelId = "put-backup" },
+        });
 
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
         ContractShape.AssertMatches(await AiApiTestData.JsonOf(response), "ai/settings-admin.json");
