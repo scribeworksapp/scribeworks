@@ -77,9 +77,9 @@ describe('recording', () => {
     await setup(golden('summary-card-ready'));
     expect(await screen.findByText('Meeting · detected')).toBeOnTheScreen();
     expect(screen.getByText(/The team agreed to ship/)).toBeOnTheScreen();
-    expect(screen.getByText('KEY POINTS')).toBeOnTheScreen();
-    expect(screen.getByText('DECISIONS')).toBeOnTheScreen();
-    expect(screen.getByText('ACTION ITEMS')).toBeOnTheScreen();
+    expect(screen.getByText('Key points')).toBeOnTheScreen();
+    expect(screen.getByText('Decisions')).toBeOnTheScreen();
+    expect(screen.getByText('Action items')).toBeOnTheScreen();
     expect(screen.getByTestId('summary-template-chip')).toBeOnTheScreen();
     expect(screen.getByText('12:18')).toBeOnTheScreen();
     expect(screen.getByText(/Match imports on a hash/)).toBeOnTheScreen();
@@ -132,7 +132,7 @@ describe('recording', () => {
     expect(player.seekTo).toHaveBeenCalledWith(738);
     expect(player.play).toHaveBeenCalled();
     expect(await screen.findByText('Hash of the audio')).toBeOnTheScreen();
-    expect(screen.queryByText('KEY POINTS')).toBeNull();
+    expect(screen.queryByText('Key points')).toBeNull();
   });
 
   it('recording: progress shows part 3 of 5 in words', async () => {
@@ -142,6 +142,8 @@ describe('recording', () => {
     expect(screen.getByText('2 ✓')).toBeOnTheScreen();
     expect(screen.getByLabelText('Part 3 in progress')).toBeOnTheScreen();
     expect(screen.getByLabelText('Part 5')).toBeOnTheScreen();
+    // The template is named once, not as a name plus the server's detail line.
+    expect(screen.getAllByText(/Lecture/)).toHaveLength(1);
     expect(screen.getByText(/Closing the app doesn't stop it/)).toBeOnTheScreen();
   });
 

@@ -16,13 +16,12 @@ export function SummaryProgress({ card }: { card: SummaryCard }) {
         <View style={[styles.state, { backgroundColor: colors.infoSoft }]}>
           <Text style={[styles.stateText, { color: colors.info }]}>{card.stateLabel}</Text>
         </View>
-        {card.template && (
-          <Text style={[styles.template, { color: colors.inkMuted }]}>{card.template.name}</Text>
+        {(card.stateDetail ?? card.template?.name) && (
+          <Text style={[styles.template, { color: colors.inkMuted }]}>
+            {card.stateDetail ?? card.template?.name}
+          </Text>
         )}
       </View>
-      {card.stateDetail && (
-        <Text style={[styles.body, { color: colors.inkMuted }]}>{card.stateDetail}</Text>
-      )}
       {total > 1 && (
         <View style={styles.parts}>
           {Array.from({ length: total }, (_, i) => {
@@ -62,19 +61,24 @@ export function SummaryProgress({ card }: { card: SummaryCard }) {
 
 const styles = StyleSheet.create({
   root: { gap: 14, borderWidth: 1, borderRadius: 18, padding: 16 },
-  headline: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 10 },
+  headline: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    columnGap: 10,
+    rowGap: 4,
+  },
   state: { borderRadius: 14, paddingHorizontal: 12, paddingVertical: 4 },
   stateText: { fontSize: 16, lineHeight: 22, fontFamily: fonts.bold },
   template: { fontSize: 16, lineHeight: 22, fontFamily: fonts.regular },
   body: { fontSize: 16, lineHeight: 22, fontFamily: fonts.regular },
   long: { fontSize: 18, lineHeight: 26, fontFamily: fonts.regular },
-  parts: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  parts: { flexDirection: 'row', gap: 8 },
   part: {
-    minWidth: 52,
+    flex: 1,
     alignItems: 'center',
     borderWidth: 1.5,
     borderRadius: 10,
-    paddingHorizontal: 12,
     paddingVertical: 8,
   },
   partText: { fontSize: 16, lineHeight: 20, fontFamily: fonts.bold },

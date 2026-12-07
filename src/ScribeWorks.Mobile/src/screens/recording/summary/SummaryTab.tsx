@@ -72,16 +72,18 @@ export function SummaryTab({
           .map((section) => (
             <View key={section.heading} style={styles.section}>
               <Text accessibilityRole="header" style={[styles.heading, { color: colors.inkMuted }]}>
-                {section.heading.toUpperCase()}
+                {section.heading}
               </Text>
               {section.items.map((item, i) => (
                 <ItemRow key={i} item={item} speakers={speakers} onSeek={onSeek} />
               ))}
             </View>
           ))}
-        <Text style={muted}>
-          To edit the summary or change its template, open the recording on the web.
-        </Text>
+        {!readOnly && (
+          <Text style={muted}>
+            To edit the summary or change its template, open the recording on the web.
+          </Text>
+        )}
       </View>
     );
   } else {
@@ -116,6 +118,16 @@ function ItemRow({
   const ownerRow = item.ownerSpeakerId
     ? speakers?.find((s) => s.id === item.ownerSpeakerId)
     : undefined;
+  const timeLink = atMs !== null && item.atLabel && (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`Play from ${item.atLabel}`}
+      onPress={() => onSeek(atMs)}
+      hitSlop={8}
+    >
+      <Text style={[styles.time, { color: colors.signalText }]}>{item.atLabel}</Text>
+    </Pressable>
+  );
   return (
     <View style={styles.item}>
       <View style={styles.itemBody}>
@@ -127,27 +139,21 @@ function ItemRow({
           {item.noOwnerSaid ? <Text style={{ color: colors.inkMuted }}> No owner said</Text> : null}
         </Text>
         {ownerRow && (
-          <View
-            style={[styles.ownerChip, { borderColor: colors.edgeStrong }]}
-            testID="summary-owner-chip"
-            accessible
-            accessibilityLabel={`Owner: ${ownerRow.label}`}
-          >
-            <SpeakerAvatar row={ownerRow} size={22} />
-            <Text style={[styles.ownerName, { color: colors.ink }]}>{ownerRow.label}</Text>
+          <View style={styles.ownerRow}>
+            <View
+              style={[styles.ownerChip, { borderColor: colors.edgeStrong }]}
+              testID="summary-owner-chip"
+              accessible
+              accessibilityLabel={`Owner: ${ownerRow.label}`}
+            >
+              <SpeakerAvatar row={ownerRow} size={22} />
+              <Text style={[styles.ownerName, { color: colors.ink }]}>{ownerRow.label}</Text>
+            </View>
+            {timeLink}
           </View>
         )}
       </View>
-      {atMs !== null && item.atLabel && (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={`Play from ${item.atLabel}`}
-          onPress={() => onSeek(atMs)}
-          hitSlop={8}
-        >
-          <Text style={[styles.time, { color: colors.signalText }]}>{item.atLabel}</Text>
-        </Pressable>
-      )}
+      {!ownerRow && timeLink}
     </View>
   );
 }
@@ -163,7 +169,13 @@ const styles = StyleSheet.create({
   made: { fontSize: 14, lineHeight: 18, fontFamily: fonts.regular },
   overview: { fontSize: 18, lineHeight: 26, fontFamily: fonts.regular },
   section: { gap: 8 },
-  heading: { fontSize: 14, lineHeight: 20, fontFamily: fonts.bold, letterSpacing: 1.2 },
+  heading: {
+    fontSize: 14,
+    lineHeight: 20,
+    fontFamily: fonts.bold,
+    letterSpacing: 1.2,
+    textTransform: 'uppercase',
+  },
   item: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
   itemBody: { flex: 1, gap: 6, alignItems: 'flex-start' },
   ownerChip: {
@@ -176,6 +188,7 @@ const styles = StyleSheet.create({
     paddingLeft: 2,
     paddingRight: 10,
   },
+  ownerRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   ownerName: { fontSize: 15, lineHeight: 20, fontFamily: fonts.bold },
   itemText: { alignSelf: 'stretch', fontSize: 17, lineHeight: 24, fontFamily: fonts.regular },
   time: { fontSize: 15, lineHeight: 24, fontFamily: fonts.semibold },
