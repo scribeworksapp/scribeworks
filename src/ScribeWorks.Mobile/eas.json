@@ -17,10 +17,10 @@
   "submit": {
     "production": {
       "android": {
-        // Play takes only "draft" from the API until one release has been rolled out to internal testing by hand.
-        // After that first manual roll-out, change this to "completed" so testers get each build without a click.
+        // "completed" rolls each build out to internal testers with no Play Console step. Play refuses it until one
+        // release has been rolled out to internal testing by hand (docs/mobile-release.md, Google Play).
         "track": "internal",
-        "releaseStatus": "draft"
+        "releaseStatus": "completed"
       },
       "ios": {
         // The App Store Connect record's numeric Apple ID (App Information in App Store Connect).
