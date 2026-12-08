@@ -1,12 +1,12 @@
 name: CI
 
+# CI runs on pull requests only. A merge to main has already passed it on its pull request, so main runs only the
+# deploys and store work: docker-publish.yml, mobile-release.yml and the cache warm in ci-caches.yml.
 on:
-  push:
-    branches: [main]
   pull_request:
   workflow_dispatch:
 
-# A newer push to a pull request cancels the run it supersedes; runs on main always finish. A pull request from a
+# A newer push to a pull request cancels the run it supersedes. A pull request from a
 # feature/* branch is a shared branch that several agents push to at once, so its runs always finish too: otherwise the
 # slow native jobs are cancelled by the next agent's push and never report.
 concurrency:
@@ -15,7 +15,7 @@ concurrency:
 
 jobs:
   # Path filters, computed once so a skipped job never takes a runner. Each output is 'true' or 'false', and always
-  # 'true' on a push to main. A gated job has `needs: changes` and `if: needs.changes.outputs.<name> == 'true'`; none of
+  # 'true' on a manual run. A gated job has `needs: changes` and `if: needs.changes.outputs.<name> == 'true'`; none of
   # them is a required check (a required path-filtered check sits pending forever on a pull request that does not touch
   # its paths).
   changes:
@@ -27,7 +27,7 @@ jobs:
       mobile: ${{ github.event_name != 'pull_request' || steps.filter.outputs.mobile == 'true' }}
       android: ${{ github.event_name != 'pull_request' || steps.filter.outputs.android == 'true' }}
       ios: ${{ github.event_name != 'pull_request' || steps.filter.outputs.ios == 'true' }}
-      # Unlike the other filters this one also runs on a push to main: the image job costs minutes on two architectures.
+      # Unlike the other filters this one also applies to a manual run: the image job costs minutes on two architectures.
       image: ${{ steps.filter.outputs.image == 'true' }}
       store: ${{ github.event_name != 'pull_request' || steps.filter.outputs.store == 'true' }}
     steps:
