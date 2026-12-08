@@ -3,5 +3,6 @@
   "signupMode": "approval",
   "allowedDomains": [],
   "mode": "google",
-  "proxy": null
+  "proxy": null,
+  "password": false
 }

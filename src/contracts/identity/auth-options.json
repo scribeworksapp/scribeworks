@@ -3,5 +3,6 @@
   "signupMode": "approval",
   "allowedDomains": ["acme.example"],
   "mode": "google",
-  "proxy": null
+  "proxy": null,
+  "password": false
 }

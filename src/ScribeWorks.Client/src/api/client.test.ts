@@ -68,6 +68,17 @@ describe('client', () => {
     expect(onUnauthorized).toHaveBeenCalledWith('/sign-in?returnTo=%2Frecordings%2F7%3Fx%3D1');
   });
 
+  it("a refused password sign-in's 401 is an answer, not a trip to sign-in", async () => {
+    stubFetch(401, { error: 'sign_in_refused' });
+    const onUnauthorized = vi.fn();
+    setOnUnauthorized(onUnauthorized);
+
+    const error = await api.post('/api/auth/password', {}).catch((e: unknown) => e);
+
+    expect(error).toMatchObject({ status: 401, message: 'sign_in_refused' });
+    expect(onUnauthorized).not.toHaveBeenCalled();
+  });
+
   it('carries the status and the field of a 400', async () => {
     stubFetch(400, { error: 'A template needs a name.', field: 'name' });
 

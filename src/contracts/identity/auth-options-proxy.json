@@ -7,5 +7,6 @@
     "name": "Acme sign-in",
     "signOutUrl": "https://login.acme.example/logout",
     "refused": null
-  }
+  },
+  "password": false
 }

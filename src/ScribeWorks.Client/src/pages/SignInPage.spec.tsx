@@ -137,3 +137,93 @@ for (const scheme of ['light', 'dark'] as const) {
     await expect(component).toHaveScreenshot(`sign-in-approval-${scheme}.png`);
   });
 }
+
+const reviewOptions = {
+  google: true,
+  signupMode: 'approval',
+  allowedDomains: [],
+  mode: 'google',
+  proxy: null,
+  password: true,
+};
+
+test('sign-in: no email form unless the server offers password sign-in', async ({
+  mount,
+  page,
+}) => {
+  await page.route('**/api/auth/options', (route) =>
+    route.fulfill({ json: options('approval', []) }),
+  );
+
+  const component = await mount(<SignInPageStory />, { hooksConfig: { route: '/sign-in' } });
+
+  await expect(component.getByRole('link', { name: 'Continue with Google' })).toBeVisible();
+  await expect(component.getByRole('button', { name: 'Sign in with email' })).toHaveCount(0);
+});
+
+test('sign-in: the review account signs in with email and lands on returnTo', async ({
+  mount,
+  page,
+}) => {
+  await page.route('**/api/auth/options', (route) => route.fulfill({ json: reviewOptions }));
+  let sent: unknown = null;
+  await page.route('**/api/auth/password', (route) => {
+    sent = route.request().postDataJSON();
+    return route.fulfill({ json: { returnTo: '/device-sign-in?state=abc' } });
+  });
+  await page.route('**/device-sign-in**', (route) =>
+    route.fulfill({ contentType: 'text/html', body: '<p>Confirm page</p>' }),
+  );
+
+  const component = await mount(<SignInPageStory />, {
+    hooksConfig: { route: '/sign-in?returnTo=%2Fdevice-sign-in%3Fstate%3Dabc' },
+  });
+  await component.getByRole('button', { name: 'Sign in with email' }).click();
+  await expect(component.getByLabel('Email', { exact: true })).toBeFocused();
+  await component.getByLabel('Email', { exact: true }).fill('review@example.test');
+  await component.getByLabel('Password').fill('secret');
+  await component.getByRole('button', { name: 'Sign in', exact: true }).click();
+
+  await expect(page).toHaveURL(/\/device-sign-in\?state=abc$/);
+  expect(sent).toEqual({
+    email: 'review@example.test',
+    password: 'secret',
+    returnTo: '/device-sign-in?state=abc',
+  });
+});
+
+test('sign-in: a refused email and password stays on the form with a message', async ({
+  mount,
+  page,
+}) => {
+  await page.route('**/api/auth/options', (route) => route.fulfill({ json: reviewOptions }));
+  await page.route('**/api/auth/password', (route) =>
+    route.fulfill({ status: 401, json: { error: 'sign_in_refused' } }),
+  );
+
+  const component = await mount(<SignInPageStory />, { hooksConfig: { route: '/sign-in' } });
+  await component.getByRole('button', { name: 'Sign in with email' }).click();
+  await component.getByLabel('Email', { exact: true }).fill('review@example.test');
+  await component.getByLabel('Password').fill('wrong');
+  await component.getByRole('button', { name: 'Sign in', exact: true }).click();
+
+  await expect(component.getByRole('alert')).toContainText(
+    "That email and password don't match an account on this server.",
+  );
+  await expect(component.getByLabel('Password')).toHaveValue('wrong');
+});
+
+test('sign-in: too many attempts says to wait', async ({ mount, page }) => {
+  await page.route('**/api/auth/options', (route) => route.fulfill({ json: reviewOptions }));
+  await page.route('**/api/auth/password', (route) =>
+    route.fulfill({ status: 429, json: { error: 'too_many_attempts' } }),
+  );
+
+  const component = await mount(<SignInPageStory />, { hooksConfig: { route: '/sign-in' } });
+  await component.getByRole('button', { name: 'Sign in with email' }).click();
+  await component.getByLabel('Email', { exact: true }).fill('review@example.test');
+  await component.getByLabel('Password').fill('secret');
+  await component.getByRole('button', { name: 'Sign in', exact: true }).click();
+
+  await expect(component.getByRole('alert')).toContainText('Too many attempts.');
+});

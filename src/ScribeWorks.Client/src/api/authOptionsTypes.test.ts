@@ -15,6 +15,7 @@ describe('authOptionsTypes', () => {
       allowedDomains: [],
       mode: 'google',
       proxy: null,
+      password: false,
     };
     expectMatchesGolden('identity/auth-options.json', sample);
 
@@ -25,6 +26,7 @@ describe('authOptionsTypes', () => {
       allowedDomains: ['acme.example'],
       mode: 'google',
       proxy: null,
+      password: false,
     });
   });
 
@@ -39,6 +41,7 @@ describe('authOptionsTypes', () => {
         signOutUrl: 'https://login.acme.example/logout',
         refused: null,
       },
+      password: false,
     };
     expectMatchesGolden('identity/auth-options-proxy.json', sample);
 
