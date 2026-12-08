@@ -2,10 +2,20 @@ name: CI caches
 
 # Saves the Android build's Gradle and ccache caches, and the iOS build's ccache and pod download caches. A cache saved
 # on a pull request is visible to that pull request alone, so they are saved only from main (and from a manual run, to
-# warm a branch); every pull request build then restores main's.
+# warm a branch); every pull request build then restores main's. Only a push that changes the app's native inputs runs it:
+# any other push to main leaves the saved caches as they were.
 on:
   push:
     branches: [main]
+    paths:
+      - src/ScribeWorks.Mobile/**
+      - src/package.json
+      - src/pnpm-lock.yaml
+      - src/pnpm-workspace.yaml
+      - src/patches/**
+      - .github/actions/mobile-android-build/**
+      - .github/actions/mobile-ios-build/**
+      - .github/workflows/ci-caches.yml
   workflow_dispatch:
 
 permissions:
