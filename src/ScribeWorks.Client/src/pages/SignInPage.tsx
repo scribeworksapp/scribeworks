@@ -3,6 +3,7 @@ import { useAuthOptions, useAuthOptionsStatus } from '../AuthOptionsContext';
 import { GoogleGlyph } from '../components/icons';
 import { AlertNotice } from './invite/AlertNotice';
 import { InviteBrand } from './invite/InviteBrand';
+import { PasswordSignInForm } from './signIn/PasswordSignInForm';
 
 // The server's SignInErrors codes, as messages.
 const ERRORS: Record<string, string> = {
@@ -12,8 +13,8 @@ const ERRORS: Record<string, string> = {
   rejected: 'Your account is turned off. Ask an admin.',
 };
 
-// W3 and W6: Google only. The line under the button follows the server's sign-up mode.
-//  The button is a plain link, so the browser leaves for Google.
+// W3 and W6: Google, plus an email form while the server's app-store review account is on (SCR-1020). The line under the
+// button follows the server's sign-up mode. The button is a plain link, so the browser leaves for Google.
 export function SignInPage() {
   const [params] = useSearchParams();
   const returnTo = params.get('returnTo') ?? '/';
@@ -66,7 +67,8 @@ export function SignInPage() {
               Continue with Google
             </a>
           )}
-          {options && !options.google && (
+          {options?.password && <PasswordSignInForm returnTo={returnTo} />}
+          {options && !options.google && !options.password && (
             <p role="status" className="text-[14px] text-ink-muted">
               Google sign-in isn&apos;t set up on this server. Set SCRIBEWORKS_GOOGLE_CLIENT_ID and
               SCRIBEWORKS_GOOGLE_CLIENT_SECRET, then restart it.

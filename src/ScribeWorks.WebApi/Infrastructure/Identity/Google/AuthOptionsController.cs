@@ -1,13 +1,15 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using ScribeWorks.WebApi.Features.Accounts.SignUp;
+using ScribeWorks.WebApi.Infrastructure.Identity.Password;
 using ScribeWorks.WebApi.Infrastructure.Identity.Proxy;
 
 namespace ScribeWorks.WebApi.Infrastructure.Identity.Google;
 
 // The sign-in page's one request. Anonymous: whoever is on /sign-in is signed out.
 [Route("api/auth/options")]
-public class AuthOptionsController(GoogleSignInSettings google, SignUpSettings signUp, ProxySignInSettings proxy) : ApiControllerBase
+public class AuthOptionsController(GoogleSignInSettings google, SignUpSettings signUp, ProxySignInSettings proxy, TestAccountSettings testAccount)
+    : ApiControllerBase
 {
     [AllowAnonymous]
     [HttpGet]
@@ -17,7 +19,8 @@ public class AuthOptionsController(GoogleSignInSettings google, SignUpSettings s
         signUp.Mode,
         signUp.AllowedDomains,
         ModeName(),
-        proxy.IsConfigured ? new ProxyOptionsView(proxy.Name, proxy.SignOutUrl, RefusedName(ProxyRefusal.Get(HttpContext))) : null);
+        proxy.IsConfigured ? new ProxyOptionsView(proxy.Name, proxy.SignOutUrl, RefusedName(ProxyRefusal.Get(HttpContext))) : null,
+        testAccount.IsConfigured && !proxy.IsConfigured);
 
     private string ModeName()
     {

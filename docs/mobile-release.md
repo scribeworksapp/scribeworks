@@ -323,8 +323,8 @@ other secrets to the repository (see [GitHub secrets](#github-secrets)).
 - An App Store Connect API key (key id, issuer id, `.p8` file).
 - The record's numeric app id goes in `src/ScribeWorks.Mobile/eas.json` as `submit.production.ios.ascAppId`.
 - App Review Information comes from the `APP_REVIEW_*` secrets (see [GitHub secrets](#github-secrets)): the
-  contact (first and last name, email, phone) and the sign-in (a demo user that is approved on the
-  hosted server). They are secrets, not files, because the repo is public. The
+  contact (first and last name, email, phone) and the sign-in (the hosted server's review account,
+  `SCRIBEWORKS_TEST_USER_EMAIL` and `SCRIBEWORKS_TEST_USER_PASSWORD`). They are secrets, not files, because the repo is public. The
   listing push and the `testflight` job send them with the committed `review_information/notes.txt`; while they are
   unset, both leave whatever App Store Connect holds.
 
@@ -356,7 +356,7 @@ In `scribeworksapp/scribeworks`, as repository secrets:
 | `EXPO_TOKEN` | The build job (an Expo robot token). |
 | `ASC_API_KEY_ID`, `ASC_API_KEY_ISSUER_ID`, `ASC_API_KEY_P8` | The App Store listing, submit and `testflight` jobs (`P8` is the key file's text). |
 | `APP_REVIEW_FIRST_NAME`, `APP_REVIEW_LAST_NAME`, `APP_REVIEW_EMAIL`, `APP_REVIEW_PHONE` | The App Review contact, for the App Store and for Beta App Review. All four or none. |
-| `APP_REVIEW_DEMO_USER`, `APP_REVIEW_DEMO_PASSWORD` | The reviewers' sign-in: A demo user approved on the hosted server. Both or neither. |
+| `APP_REVIEW_DEMO_USER`, `APP_REVIEW_DEMO_PASSWORD` | The reviewers' sign-in: the same values as the hosted server's `SCRIBEWORKS_TEST_USER_EMAIL` and `SCRIBEWORKS_TEST_USER_PASSWORD`. Both or neither. |
 | `TESTFLIGHT_FEEDBACK_EMAIL` | Optional. Where TestFlight feedback goes; unset, `APP_REVIEW_EMAIL`. |
 | `TESTFLIGHT_TESTERS` | Optional. External testers' emails, one per line or separated by commas. |
 | `TESTFLIGHT_EXTERNAL` (a variable, not a secret) | `true` sends each merge's iOS build to the external groups. |
@@ -391,8 +391,11 @@ No API sets these.
 ### Before submission
 
 - `https://scribeworks.app/privacy` must exist (it is the listing's privacy URL).
-- Pre-approve the review demo user on the hosted server (`https://prod.scribeworks.app`), and set the same pair as the
-  `APP_REVIEW_DEMO_USER` and `APP_REVIEW_DEMO_PASSWORD` secrets and in Play's App access.
+- Turn on the review account on the hosted server (`https://prod.scribeworks.app`): set `SCRIBEWORKS_TEST_USER_EMAIL`
+  and `SCRIBEWORKS_TEST_USER_PASSWORD` and restart. The server creates the person as an approved member; check that
+  **Sign in with email** shows on its sign-in page. Set the same pair as the `APP_REVIEW_DEMO_USER` and
+  `APP_REVIEW_DEMO_PASSWORD` secrets and in Play's App access. See
+  [docs/people.md](people.md#the-app-store-review-account).
 - Approve the listing copy in `store/`.
 - Check App Store guideline 4.8 (Sign in with Apple) against the sign-in methods the server offers. Internal TestFlight
   is not reviewed, external TestFlight and the App Store are.

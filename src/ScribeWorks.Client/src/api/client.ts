@@ -17,6 +17,10 @@ export function signInUrl(returnTo: string): string {
   return `/sign-in?returnTo=${encodeURIComponent(returnTo)}`;
 }
 
+// POST /api/auth/password's 401 says the email and password don't match: an answer the sign-in form shows, not a session
+// that ended, so it never goes to the sign-in page.
+const ANSWER_401_PATHS: ReadonlySet<string> = new Set(['/api/auth/password']);
+
 let onUnauthorized: (signInUrl: string) => void = (url) => window.location.assign(url);
 
 export function setOnUnauthorized(handler: (signInUrl: string) => void): void {
@@ -30,7 +34,7 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
     headers: body !== undefined ? { 'Content-Type': 'application/json' } : {},
     body: body !== undefined ? JSON.stringify(body) : undefined,
   });
-  if (response.status === 401) {
+  if (response.status === 401 && !ANSWER_401_PATHS.has(path)) {
     onUnauthorized(signInUrl(window.location.pathname + window.location.search));
     throw new ApiError('Not authorized', 401);
   }

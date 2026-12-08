@@ -52,6 +52,22 @@ can't reject yourself, and you can't demote or reject the only approved admin. B
 no approved admin exists, so it is how you start a new server, and it does nothing afterwards. It works on an invite-only
 server. Unset means nobody becomes an admin by signing in.
 
+### The app-store review account
+
+Apple and Google review the phone app by signing in to a real server, and they have no Google account to use. Set
+`SCRIBEWORKS_TEST_USER_EMAIL` and `SCRIBEWORKS_TEST_USER_PASSWORD` and that one email can sign in with that password. The
+sign-in page shows **Sign in with email** under the Google button, and the phone app signs in through that page as it does
+for Google.
+
+- At startup the server creates the person as an approved member named "App Review", or approves them if they are waiting.
+  They show in Settings › People like anyone else.
+- Reject them in Settings › People to turn the password off without a restart. Approve them again to turn it back on.
+- A password never opens an admin session: if you make the account an admin, its password stops working.
+- Each address gets 10 tries a minute, right or wrong. Every refusal answers the same way, whatever was wrong.
+- Neither value is stored or logged. Change the password in the environment and restart.
+- Set both or neither: with one set, the server logs a warning and password sign-in stays off. It is also off behind an
+  identity proxy.
+
 ## Invites
 
 Choose Invite in Settings › People, paste up to 50 email addresses, pick a role (member or admin) and create the links.

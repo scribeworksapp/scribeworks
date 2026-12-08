@@ -29,6 +29,14 @@ public interface IUserAccounts
 
     Task<User?> FindAsync(Guid id);
 
+    // Case-insensitive, like every other email match here.
+    Task<User?> FindByEmailAsync(string email);
+
+    // For a person who doesn't sign in with Google (the review account, TestAccountStartup): creates them Approved and not
+    // admin when the email is new, approves them when Pending, and leaves anyone else as they are, so a person an admin
+    // rejected stays rejected.
+    Task<User> EnsureApprovedAsync(string email, string name);
+
     // The person making this request, or null when signed out.
     Task<User?> FindCurrentAsync();
 
@@ -144,6 +152,26 @@ public class UserAccounts(
     }
 
     public Task<User?> FindAsync(Guid id) => db.Users.AsNoTracking().SingleOrDefaultAsync(u => u.Id == id);
+
+    public Task<User?> FindByEmailAsync(string email)
+        => UsersMatchingEmail(email.Trim().ToLowerInvariant()).AsNoTracking().SingleOrDefaultAsync();
+
+    public async Task<User> EnsureApprovedAsync(string email, string name)
+    {
+        email = email.Trim().ToLowerInvariant();
+        var user = await UsersMatchingEmail(email).SingleOrDefaultAsync();
+        if (user == null)
+        {
+            return await CreateApprovedAsync(email, name, photoUrl: null, isAdmin: false);
+        }
+        if (user.State == UserState.Pending)
+        {
+            user.State = UserState.Approved;
+            await db.SaveChangesAsync();
+            await SendStateChangedAsync(user.Id);
+        }
+        return user;
+    }
 
     public async Task<User?> FindCurrentAsync() => currentUser.Id is { } id ? await FindAsync(id) : null;
 

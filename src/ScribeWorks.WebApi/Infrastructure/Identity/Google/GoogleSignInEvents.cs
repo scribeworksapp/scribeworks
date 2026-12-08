@@ -74,7 +74,7 @@ public sealed class GoogleSignInEvents(IUserAccounts accounts, ILogger<GoogleSig
             return;
         }
         var user = outcome.User!;
-        await context.HttpContext.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, SessionPrincipal.For(user, CookieAuthenticationDefaults.AuthenticationScheme));
+        await context.HttpContext.SignInAsync(SessionCookie.SCHEME, SessionCookie.PrincipalFor(user));
         context.Response.Redirect(returnTo);
     }
 
