@@ -162,10 +162,13 @@ test.describe('design parity: W1 and W2 of SCR-861, speakers found on the phone'
       });
 
       await page.getByRole('button', { name: 'Identify again' }).click();
-      await expect(page.getByRole('dialog')).toBeVisible();
-      await expect(page).toHaveScreenshot(`scr861-w2-identify-on-server-${scheme}.png`, {
-        fullPage: true,
-      });
+      const dialog = page.getByRole('dialog');
+      await expect(dialog).toBeVisible();
+      // A full-page shot changed height between runs (2188 px, then 2211 px) once the dialog opened, so shoot the
+      // dialog W2 is about, from the top of the page.
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+      await expect(dialog).toHaveScreenshot(`scr861-w2-identify-on-server-${scheme}.png`);
     });
   }
 });
