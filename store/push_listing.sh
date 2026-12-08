@@ -124,6 +124,28 @@ play_key() {
 
 play_skips=(--skip_upload_apk true --skip_upload_aab true --skip_upload_changelogs true)
 
+# The newest version code on the internal track, or nothing when the track has no release. supply ties a listing upload
+# to one release of --track even with changelogs skipped, and without --version_code it stops with "More than one release
+# found in this track" once internal holds more than one (every push to main adds one). The listing itself is the app's,
+# so any internal release will do.
+internal_version_code() {
+  local out
+  out="$(bundle exec fastlane run google_play_track_version_codes json_key:"$work/play_key.json" \
+    package_name:"$app_identifier" track:internal 2>&1)" || { printf '%s\n' "$out" >&2; fail "Could not read the internal track's version codes"; }
+  # fastlane prints "Result: [12, 13]", possibly coloured.
+  printf '%s\n' "$out" | sed 's/\x1b\[[0-9;]*m//g' | sed -n 's/.*Result: \[\(.*\)\].*/\1/p' | tail -1 \
+    | tr ',' '\n' | tr -dc '0-9\n' | sed '/^$/d' | sort -n | tail -1
+}
+
+# Sets release to (--version_code <newest internal>), or to nothing when internal is empty. Runs in this shell, so a
+# failed lookup stops the script.
+release=()
+play_release() {
+  local code
+  code="$(internal_version_code)"
+  [[ -z "$code" ]] || release=(--version_code "$code")
+}
+
 if [[ "$platform" == ios ]]; then
   ios_key
   case "$mode" in
@@ -160,13 +182,15 @@ else
   case "$mode" in
     push)
       stage_and_check
+      play_release
       bundle exec fastlane supply --json_key "$work/play_key.json" --package_name "$app_identifier" \
-        --track internal --metadata_path "$work/staged/android/metadata" "${play_skips[@]}"
+        --track internal "${release[@]}" --metadata_path "$work/staged/android/metadata" "${play_skips[@]}"
       ;;
     verify)
       stage_and_check
+      play_release
       bundle exec fastlane supply --json_key "$work/play_key.json" --package_name "$app_identifier" \
-        --track internal --metadata_path "$work/staged/android/metadata" "${play_skips[@]}" --validate_only true
+        --track internal "${release[@]}" --metadata_path "$work/staged/android/metadata" "${play_skips[@]}" --validate_only true
       ;;
     submit)
       bundle exec fastlane supply --json_key "$work/play_key.json" --package_name "$app_identifier" \

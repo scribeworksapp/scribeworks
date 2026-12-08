@@ -33,6 +33,8 @@ if "--api_key_path" in args:
     record["api_key"] = json.load(open(args[args.index("--api_key_path") + 1]))
 with open(os.environ["FAKE_BUNDLE_LOG"], "a") as log:
     log.write(json.dumps(record) + "\\n")
+if args[2:4] == ["run", "google_play_track_version_codes"]:
+    print("[04:12:12]: \\x1b[32mResult: [" + os.environ.get("FAKE_VERSION_CODES", "") + "]\\x1b[0m")
 """
 
 SECRETS = {
@@ -70,7 +72,29 @@ class PushListingTests(unittest.TestCase):
         return [json.loads(line) for line in self.log.read_text().splitlines()]
 
     def fastlane_calls(self):
-        return [c for c in self.calls() if c["args"][:2] == ["exec", "fastlane"]]
+        return [c for c in self.calls() if c["args"][:2] == ["exec", "fastlane"] and c["args"][2] != "run"]
+
+    def version_code_lookups(self):
+        return [c for c in self.calls() if c["args"][2:4] == ["run", "google_play_track_version_codes"]]
+
+    def test_play_listing_names_newest_internal_release(self):
+        for mode in ("push", "verify"):
+            with self.subTest(mode=mode):
+                self.log.unlink(missing_ok=True)
+                result = self.run_script("android", mode, FAKE_VERSION_CODES="41, 43, 42", **SECRETS)
+                self.assertEqual(0, result.returncode, result.stderr)
+                (lookup,) = self.version_code_lookups()
+                self.assertIn("track:internal", lookup["args"])
+                (call,) = self.fastlane_calls()
+                args = call["args"]
+                self.assertEqual("internal", args[args.index("--track") + 1])
+                self.assertEqual("43", args[args.index("--version_code") + 1])
+
+    def test_play_listing_without_internal_release_sends_no_version_code(self):
+        result = self.run_script("android", "verify", **SECRETS)
+        self.assertEqual(0, result.returncode, result.stderr)
+        (call,) = self.fastlane_calls()
+        self.assertNotIn("--version_code", call["args"])
 
     def test_push_never_submits(self):
         for platform in ("ios", "android"):
