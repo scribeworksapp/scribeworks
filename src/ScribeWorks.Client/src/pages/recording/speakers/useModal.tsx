@@ -23,6 +23,8 @@ export function useModal(
     element?.querySelector<HTMLElement>(first)?.focus();
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
+        // An inner popup (a listbox) with focus closes itself first; its own handler takes this key.
+        if (document.activeElement?.closest('[data-escape-closes-inner]')) return;
         event.stopPropagation();
         close.current();
         return;

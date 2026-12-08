@@ -39,7 +39,9 @@ describe('SpeakersTranscript', () => {
       const chip = screen.getByTestId(`speaker-chip-${row.id}`);
       const name = row.name ? row.name.split(' ')[0] : `Speaker ${row.number}`;
       expect(chip).toHaveTextContent(new RegExp(name));
-      expect(chip).toHaveTextContent(new RegExp(`${row.sharePct}%`));
+      // An unnamed speaker's chip is the label alone, as in the mock-up (P10).
+      if (row.name) expect(chip).toHaveTextContent(new RegExp(`${row.sharePct}%`));
+      else expect(chip).not.toHaveTextContent(/%/);
       expect(chip.props.accessibilityLabel).toContain(row.label);
     }
   });

@@ -1,7 +1,7 @@
 import type { FC } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { PhoneSpeakers } from '../../../core/recordings/types';
-import { fonts, useTheme } from '../../../theme';
+import { fonts, Icon, useTheme } from '../../../theme';
 import {
   isPhoneFallback,
   PhoneSpeakersNotice,
@@ -51,9 +51,12 @@ export const NoSpeakersNotice: FC<NoSpeakersNoticeProps> = ({
       testID="no-speakers-notice"
       style={[styles.root, { backgroundColor: colors.waitSoft, borderColor: colors.edge }]}
     >
-      <Text accessibilityRole="header" style={[styles.title, { color: colors.ink }]}>
-        No speakers for this recording
-      </Text>
+      <View style={styles.titleRow}>
+        <Icon name="users" color={colors.wait} size={18} />
+        <Text accessibilityRole="header" style={[styles.title, { color: colors.ink }]}>
+          No speakers for this recording
+        </Text>
+      </View>
       <Text style={[styles.body, { color: colors.inkMuted }]}>{body}</Text>
       {hasLocalAudio && !uploading ? (
         <Pressable
@@ -72,7 +75,8 @@ export const NoSpeakersNotice: FC<NoSpeakersNoticeProps> = ({
 
 const styles = StyleSheet.create({
   root: { borderWidth: 1, borderRadius: 20, padding: 16, gap: 8 },
-  title: { fontFamily: fonts.bold, fontSize: 18 },
+  titleRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  title: { flex: 1, fontFamily: fonts.bold, fontSize: 18 },
   body: { fontFamily: fonts.regular, fontSize: 16 },
   button: {
     alignSelf: 'flex-start',

@@ -1,0 +1,40 @@
+name: Image memory
+
+# The full speaker-finder memory measurement (10, 30 and 60 minutes) on both architectures, started by hand. It takes about
+# 45 minutes on arm64, so CI's image job runs only the 10-minute smoke. Run it when the engine, its models or the base image change.
+on:
+  workflow_dispatch:
+    inputs:
+      minutes:
+        description: Recording lengths in minutes, space separated
+        default: "10 30 60"
+
+permissions:
+  contents: read
+
+jobs:
+  measure:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-latest
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t scribe-works src
+      - name: speaker finder memory
+        env:
+          MINUTES: ${{ inputs.minutes }}
+        run: |
+          {
+            echo "### Speaker finder peak memory (${{ matrix.arch }})"
+            src/tools/measure-speakers-memory.sh scribe-works $MINUTES
+          } | tee -a "$GITHUB_STEP_SUMMARY"

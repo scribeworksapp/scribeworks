@@ -305,6 +305,17 @@ public class ViewTests : SpeakerJobsFixture
     }
 
     [Test]
+    public async Task Get_WhenBlocksStartLate_ShouldLabelEachBlockWithItsStartTime()
+    {
+        var id = await RecordingAsync("view-timeline-label", [10, 10, 10, 10, 10]);
+        await SeedSpeakersAsync(id, (1, "Joel", [0, 1, 4]), (2, "Lena", [2, 3]));
+
+        var timeline = (await SpeakersOfAsync(id))["speakers"]!["timeline"]!.AsArray();
+
+        timeline.Select(b => b!["startLabel"]!.GetValue<string>()).ShouldBe(["00:00:00", "00:00:20", "00:00:40"]);
+    }
+
+    [Test]
     public async Task Get_WhenOneSpeaker_ShouldMatchTheOneSpeakerShape()
     {
         var id = await RecordingAsync("view-one", [30, 30]);

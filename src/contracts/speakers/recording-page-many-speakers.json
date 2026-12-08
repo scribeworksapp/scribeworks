@@ -314,61 +314,73 @@
       {
         "speakerId": "cc0236bc-2971-5c1d-be74-c3dafe81b4cc",
         "startMs": 828000,
+        "startLabel": "00:13:48",
         "endMs": 835000
       },
       {
         "speakerId": "f8a22477-164d-5990-9d3c-34d21529ce3d",
         "startMs": 835000,
+        "startLabel": "00:13:55",
         "endMs": 843000
       },
       {
         "speakerId": "012985a4-a142-5f70-95d0-13bc9965daac",
         "startMs": 843000,
+        "startLabel": "00:14:03",
         "endMs": 852000
       },
       {
         "speakerId": "b6be57e8-1c3a-5fe3-8015-63a801ab6150",
         "startMs": 852000,
+        "startLabel": "00:14:12",
         "endMs": 861000
       },
       {
         "speakerId": "ffa0c4c2-76b7-5a17-9c8d-386969550b8a",
         "startMs": 861000,
+        "startLabel": "00:14:21",
         "endMs": 870000
       },
       {
         "speakerId": "7ddee328-f0a1-57de-bff2-5b2b08740d68",
         "startMs": 870000,
+        "startLabel": "00:14:30",
         "endMs": 880000
       },
       {
         "speakerId": "f57ea303-5eca-5b74-855b-5dd2cd5d5b40",
         "startMs": 880000,
+        "startLabel": "00:14:40",
         "endMs": 892000
       },
       {
         "speakerId": "cc0236bc-2971-5c1d-be74-c3dafe81b4cc",
         "startMs": 892000,
+        "startLabel": "00:14:52",
         "endMs": 901000
       },
       {
         "speakerId": "f8a22477-164d-5990-9d3c-34d21529ce3d",
         "startMs": 901000,
+        "startLabel": "00:15:01",
         "endMs": 906000
       },
       {
         "speakerId": "012985a4-a142-5f70-95d0-13bc9965daac",
         "startMs": 906000,
+        "startLabel": "00:15:06",
         "endMs": 914000
       },
       {
         "speakerId": "b6be57e8-1c3a-5fe3-8015-63a801ab6150",
         "startMs": 914000,
+        "startLabel": "00:15:14",
         "endMs": 922000
       },
       {
         "speakerId": "ffa0c4c2-76b7-5a17-9c8d-386969550b8a",
         "startMs": 922000,
+        "startLabel": "00:15:22",
         "endMs": 930000
       }
     ]

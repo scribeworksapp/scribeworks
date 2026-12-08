@@ -27,11 +27,14 @@ jobs:
       mobile: ${{ github.event_name != 'pull_request' || steps.filter.outputs.mobile == 'true' }}
       android: ${{ github.event_name != 'pull_request' || steps.filter.outputs.android == 'true' }}
       ios: ${{ github.event_name != 'pull_request' || steps.filter.outputs.ios == 'true' }}
+      # Unlike the other filters this one also runs on a push to main: the image job costs minutes on two architectures.
+      image: ${{ steps.filter.outputs.image == 'true' }}
       store: ${{ github.event_name != 'pull_request' || steps.filter.outputs.store == 'true' }}
     steps:
-      # On a pull request the filter reads the changed files from the API, so no checkout is needed.
+      # On a pull request the filter reads the changed files from the API; on a push it diffs the commits, so it needs a checkout.
+      - uses: actions/checkout@v4
+        if: github.event_name != 'pull_request'
       - id: filter
-        if: github.event_name == 'pull_request'
         uses: dorny/paths-filter@v3
         with:
           filters: |
@@ -68,6 +71,13 @@ jobs:
               - src/ScribeWorks.Mobile/withAppShortcuts.js
               - src/ScribeWorks.Mobile/swift-tests/**
               - .github/actions/mobile-ios-build/**
+            image:
+              - src/Dockerfile
+              - src/tools/**
+              - src/ScribeWorks.WebApi/ScribeWorks.WebApi.csproj
+              - src/ScribeWorks.WebApi/Features/Speakers/Engine/**
+              - .github/workflows/ci.yml
+              - .github/workflows/docker-publish.yml
             store:
               - store/**
               - .github/workflows/ci.yml
@@ -277,6 +287,66 @@ jobs:
         run: |
           docker run --rm --entrypoint ffmpeg scribe-works -version | head -1
           docker run --rm --entrypoint sh scribe-works -c 'ls -l "$SCRIBEWORKS_MODELS_PATH"/segmentation.onnx "$SCRIBEWORKS_MODELS_PATH"/embedding.onnx'
+
+  # The server image on both architectures, built natively (no QEMU): it starts, /health answers, ffmpeg runs and the models
+  # are there. Also reports the image size and what apt's ffmpeg adds, builds the minimal ffmpeg and compares its output with
+  # apt's, and measures the speaker finder's peak memory on a 10-minute recording. Image filter; not a required check.
+  image:
+    needs: changes
+    if: needs.changes.outputs.image == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-latest
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    # bash -e -o pipefail, so a failing step in front of `| tee` fails the job.
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t scribe-works src
+      - name: smoke
+        run: |
+          docker run -d --name smoke -p 8080:8080 scribe-works
+          for i in $(seq 1 60); do curl -sf -m 2 http://127.0.0.1:8080/health && break; sleep 1; done
+          curl -sf http://127.0.0.1:8080/health || { docker logs smoke | tail -20; exit 1; }
+          docker run --rm --entrypoint ffmpeg scribe-works -version | head -1
+          docker run --rm --entrypoint sh scribe-works -c 'uname -m; ls -l "$SCRIBEWORKS_MODELS_PATH"/segmentation.onnx "$SCRIBEWORKS_MODELS_PATH"/embedding.onnx'
+      - name: image size
+        run: |
+          {
+            echo "### Image size (${{ matrix.arch }})"
+            echo "Image: $(( $(docker image inspect -f '{{.Size}}' scribe-works) / 1048576 )) MiB"
+            echo '```'
+            docker history --no-trunc --format '{{.Size}}\t{{.CreatedBy}}' scribe-works | cut -c1-110
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+      # The minimal ffmpeg in the image decodes what each accepted upload type can carry the way Debian's full ffmpeg does (the
+      # API checks the declared type, not the codec). Fixtures are made with the full ffmpeg (from a throwaway image); see
+      # src/tools/compare-ffmpeg-decodes.sh for what is compared. A mismatch fails the job.
+      - name: minimal ffmpeg matches apt ffmpeg
+        run: |
+          printf 'FROM mcr.microsoft.com/dotnet/aspnet:10.0\nRUN apt-get update && apt-get install -y --no-install-recommends ffmpeg && rm -rf /var/lib/apt/lists/*\n' | docker build -t ffmpeg-apt -
+          {
+            echo "### ffmpeg: apt vs minimal (${{ matrix.arch }})"
+            docker run --rm --entrypoint sh scribe-works -c 'ls -l /usr/local/bin/ffmpeg; ffmpeg -version | head -1'
+            src/tools/compare-ffmpeg-decodes.sh scribe-works ffmpeg-apt
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+      # A 10-minute smoke only (the script, the upload and the speakers run work). The 10/30/60 measurement is the manual
+      # "Image memory" workflow (image-memory.yml), about 45 minutes on arm64.
+      - name: speaker finder memory (10 minutes)
+        run: |
+          docker rm -f smoke >/dev/null
+          {
+            echo "### Speaker finder peak memory (${{ matrix.arch }})"
+            src/tools/measure-speakers-memory.sh scribe-works 10
+          } | tee -a "$GITHUB_STEP_SUMMARY"
 
   # The app's checks (mobile filter): format, lint, types, Vitest and Jest, then the Android bundle export.
   mobile-checks:

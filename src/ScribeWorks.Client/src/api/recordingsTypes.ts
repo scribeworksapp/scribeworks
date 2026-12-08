@@ -75,7 +75,12 @@ export type SpeakerRow = {
   samples: SpeakerSample[];
 };
 
-export type TimelineBlock = { speakerId: string; startMs: number; endMs: number };
+export type TimelineBlock = {
+  speakerId: string;
+  startMs: number;
+  endMs: number;
+  startLabel: string;
+};
 
 export type Speakers = {
   state: SpeakersState;

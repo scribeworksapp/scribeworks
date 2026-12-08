@@ -84,3 +84,39 @@ test('Turns_OnOneSpeaker_ShouldShowNoHeader', async ({ mount }) => {
   await expect(component.getByText(golden.segments[0].text)).toBeVisible();
   await expect(component.getByTestId(testIds.turnHeader)).toHaveCount(0);
 });
+
+test('Turns_ShouldPutTheAvatarOverTheTimeColumnAndTheNameBesideTheFirstLine', async ({ mount }) => {
+  const golden = read('speakers');
+  const first = golden.segments[0];
+  const component = await mount(<SpeakersStory golden="speakers" />, route);
+  const header = component.getByTestId(testIds.turnHeader).first();
+  const avatar = await header.getByRole('img').boundingBox();
+  const time = await component
+    .getByRole('button', { name: `Play from ${first.timeLabel}` })
+    .first()
+    .boundingBox();
+  const name = await header.getByText(/\S/).last().boundingBox();
+
+  expect(Math.abs(avatar!.x - time!.x)).toBeLessThan(2);
+  expect(name!.x).toBeGreaterThan(time!.x + 40);
+  expect(avatar!.y).toBeLessThan(time!.y);
+});
+
+test('Turns_AsAViewer_ShouldAlignTheAvatarWithTheTimeColumnWithoutACheckboxGutter', async ({
+  mount,
+  page,
+}) => {
+  const golden = { ...read('speakers'), access: 'viewer' as const };
+  await page.route(`**/api/recordings/${goldenRecordingId}`, (r) =>
+    r.request().method() === 'GET' ? r.fulfill({ json: golden }) : r.fallback(),
+  );
+  const component = await mount(<SpeakersStory />, route);
+  const header = component.getByTestId(testIds.turnHeader).first();
+  const avatar = await header.getByRole('img').boundingBox();
+  const time = await component
+    .getByRole('button', { name: `Play from ${golden.segments[0].timeLabel}` })
+    .first()
+    .boundingBox();
+
+  expect(Math.abs(avatar!.x - time!.x)).toBeLessThan(2);
+});

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { SpeakerRow } from '../../../api/recordingsTypes';
 import { identify } from '../../../api/speakers';
+import { MoreIcon, PencilIcon, PlayIcon, RotateIcon, WarnIcon } from '../../../components/icons';
 import { IdentifyAgainDialog, identifyErrorText } from './IdentifyAgainDialog';
 import { useSpeakerActions } from './SpeakerActions';
 import { SpeakerAvatar } from './SpeakerAvatar';
@@ -91,9 +92,12 @@ export function SpeakersCard() {
 
       {speakers.state === 'failed' && (
         <div className="mt-3 grid gap-2">
-          <div className="rounded-xl bg-danger-soft px-3 py-2">
-            <p className="text-sm font-semibold text-danger">Couldn’t identify speakers</p>
-            {speakers.errorLabel && <p className="text-meta text-ink">{speakers.errorLabel}</p>}
+          <div className="flex items-start gap-2 rounded-xl bg-danger-soft px-3 py-2">
+            <WarnIcon size={16} className="mt-0.5 flex-none text-danger" />
+            <div className="min-w-0">
+              <p className="text-sm font-semibold text-danger">Couldn’t identify speakers</p>
+              {speakers.errorLabel && <p className="text-meta text-ink">{speakers.errorLabel}</p>}
+            </div>
           </div>
           {retryError && (
             <p role="alert" className="text-meta text-danger">
@@ -104,10 +108,11 @@ export function SpeakersCard() {
             <div>
               <button
                 type="button"
-                className="btn-ghost"
+                className="btn-ghost inline-flex items-center gap-1.5"
                 disabled={retrying}
                 onClick={() => void retry()}
               >
+                <RotateIcon size={14} />
                 Retry
               </button>
             </div>
@@ -179,17 +184,17 @@ function SpeakerListRow({ row, onlyOne }: { row: SpeakerRow; onlyOne: boolean })
   const owner = recording.access === 'owner';
   const [open, setOpen] = useState(false);
   const sample = recording.audioUrl !== null ? row.samples[0] : undefined;
-  const choose = (action: () => void) => () => {
-    setOpen(false);
-    action();
-  };
+  const iconButton =
+    'inline-flex rounded p-1 text-ink-muted hover:bg-ground hover:text-ink focus-visible:bg-ground';
   return (
     <li
       data-speaker-id={row.id}
       aria-label={row.label}
-      className="group relative grid grid-cols-[auto_minmax(0,1fr)_auto_auto] items-center gap-2 py-1"
+      className="group grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-2 gap-y-0.5 py-1"
     >
-      <SpeakerAvatar row={row} size="lg" />
+      <span className="row-span-3 self-start">
+        <SpeakerAvatar row={row} size="lg" />
+      </span>
       <span className="flex min-w-0 flex-wrap items-center gap-x-2 text-sm">
         {row.name === null ? (
           <>
@@ -214,58 +219,65 @@ function SpeakerListRow({ row, onlyOne }: { row: SpeakerRow; onlyOne: boolean })
             You
           </span>
         )}
-      </span>
-      <span className="text-meta text-ink-muted tabular-nums">
-        {row.talkLabel} · {row.sharePct}%
+        {onlyOne && (
+          <span className="rounded-full bg-info-soft px-1.5 text-[10.5px] font-semibold text-info">
+            One speaker
+          </span>
+        )}
       </span>
       {owner ? (
-        <span className="relative">
+        <span className="relative inline-flex gap-0.5 group-focus-within:opacity-100 group-hover:opacity-100 [@media(hover:hover)]:opacity-0">
           <button
             type="button"
-            aria-label={`Actions for ${row.label}`}
-            aria-haspopup="menu"
-            aria-expanded={open}
-            className="rounded px-1.5 text-ink-muted opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 aria-expanded:opacity-100"
-            onClick={() => setOpen(!open)}
-            onKeyDown={(event) => event.key === 'Escape' && setOpen(false)}
+            aria-label={`Rename ${row.label}`}
+            title="Rename"
+            className={iconButton}
+            onClick={() => openName(row.id)}
           >
-            ⋯
+            <PencilIcon size={15} />
           </button>
+          <button
+            type="button"
+            aria-label={`Play a sample of ${row.label}`}
+            title="Play a sample"
+            disabled={!sample}
+            className={`${iconButton} disabled:opacity-40`}
+            onClick={() => sample && playClip(sample.startMs, sample.endMs)}
+          >
+            <PlayIcon size={15} />
+          </button>
+          {!onlyOne && (
+            <button
+              type="button"
+              aria-label={`Actions for ${row.label}`}
+              title="More"
+              aria-haspopup="menu"
+              aria-expanded={open}
+              className={iconButton}
+              onClick={() => setOpen(!open)}
+              onKeyDown={(event) => event.key === 'Escape' && setOpen(false)}
+            >
+              <MoreIcon size={15} />
+            </button>
+          )}
           {open && (
             <div
               role="menu"
               aria-label={`Actions for ${row.label}`}
-              className="panel absolute right-0 z-10 grid min-w-40 p-1 text-sm"
+              className="panel absolute top-full right-0 z-10 grid min-w-40 p-1 text-sm"
               onKeyDown={(event) => event.key === 'Escape' && setOpen(false)}
             >
               <button
                 type="button"
                 role="menuitem"
                 className="rounded px-2 py-1 text-left"
-                onClick={choose(() => openName(row.id))}
+                onClick={() => {
+                  setOpen(false);
+                  openMerge(row.id);
+                }}
               >
-                Rename
+                Merge into…
               </button>
-              {sample && (
-                <button
-                  type="button"
-                  role="menuitem"
-                  className="rounded px-2 py-1 text-left"
-                  onClick={choose(() => playClip(sample.startMs, sample.endMs))}
-                >
-                  Play a sample
-                </button>
-              )}
-              {!onlyOne && (
-                <button
-                  type="button"
-                  role="menuitem"
-                  className="rounded px-2 py-1 text-left"
-                  onClick={choose(() => openMerge(row.id))}
-                >
-                  Merge into…
-                </button>
-              )}
             </div>
           )}
         </span>
@@ -274,12 +286,15 @@ function SpeakerListRow({ row, onlyOne }: { row: SpeakerRow; onlyOne: boolean })
       )}
       <span
         aria-hidden="true"
-        className="col-span-3 col-start-2 h-1 overflow-hidden rounded-full bg-edge"
+        className="col-span-2 col-start-2 h-1 overflow-hidden rounded-full bg-edge"
       >
         <span
           className="block h-full"
           style={{ width: `${row.sharePct}%`, background: `var(--color-speaker-${row.tint}-ink)` }}
         />
+      </span>
+      <span className="col-span-2 col-start-2 text-meta text-ink-muted tabular-nums">
+        {row.talkLabel} · {row.sharePct}%
       </span>
     </li>
   );

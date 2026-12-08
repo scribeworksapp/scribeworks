@@ -27,6 +27,7 @@ export interface SpeakerTimelineEntry {
   speakerId: string;
   startMs: number;
   endMs: number;
+  startLabel: string;
 }
 
 export interface SpeakersView {

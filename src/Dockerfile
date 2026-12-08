@@ -40,11 +40,44 @@ RUN apt-get update \
 COPY tools/ /tools/
 RUN /tools/fetch-speaker-models.sh /models
 
-FROM mcr.microsoft.com/dotnet/aspnet:10.0
-# curl: the HEALTHCHECK below calls GET /health with it. ffmpeg: decodes uploaded audio to 16 kHz mono for the speaker finder.
+# Stage 3b: a minimal ffmpeg, built from the pinned source release. Only what the speaker finder runs: the demuxers and
+# decoders for the upload types (mp4/m4a, ogg, mp3, wav), a resample to 16 kHz mono and raw 16-bit output. No GPL parts are
+# enabled, so the binary is LGPL 2.1 or later (source: the pinned tarball below). Built on the runtime image so it links the
+# glibc it runs on. The final stage copies the one binary: apt's ffmpeg pulled in about 400 MB of libraries for it. To add an
+# upload type, add its demuxer, parser and decoder here. FFMPEG_VERSION and FFMPEG_SHA256 move together.
+# The API accepts uploads by declared type only (audio/mp4, ogg, mpeg, wav), not by codec, so this build keeps every audio
+# decoder those containers realistically carry: any PCM or ADPCM in WAV, MP1/MP2/MP3, any AAC flavour, ALAC, Vorbis, Opus,
+# FLAC and Speex in Ogg, plus AC-3/E-AC-3, AMR and GSM. Left out: lossy codecs that only live in WMA/RealAudio/DTS files
+# (not an accepted type) and every video decoder (the server decodes with -vn). LGPL only: no --enable-gpl or --enable-nonfree.
+FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS ffmpeg-minimal
+ARG FFMPEG_VERSION=8.0.4
+ARG FFMPEG_SHA256=4ac09a40b68b0d5328c195b264ed92021d821bfc26dfba80c3be25c47aec2e3a
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends curl ffmpeg \
+    && apt-get install -y --no-install-recommends build-essential nasm curl ca-certificates xz-utils \
     && rm -rf /var/lib/apt/lists/*
+WORKDIR /src
+RUN curl -fsSL --retry 3 -o ffmpeg.tar.xz "https://ffmpeg.org/releases/ffmpeg-${FFMPEG_VERSION}.tar.xz" \
+    && echo "${FFMPEG_SHA256}  ffmpeg.tar.xz" | sha256sum -c --quiet - \
+    && tar -xJf ffmpeg.tar.xz --strip-components=1
+RUN ./configure --prefix=/out --disable-everything --disable-autodetect --disable-network --disable-doc --disable-debug \
+        --disable-ffplay --disable-ffprobe --enable-ffmpeg \
+        --enable-protocol=file,pipe \
+        --enable-demuxer=mov,ogg,mp3,wav,flac,aac,matroska,ac3,eac3,amr,gsm \
+        --enable-parser=aac,aac_latm,mpegaudio,vorbis,opus,flac,ac3,speex,amr,gsm \
+        --enable-decoder='aac*,mp1*,mp2*,mp3*,vorbis,opus,flac,alac,speex,ac3*,eac3,amr*,gsm*,pcm_*,adpcm_*' \
+        --enable-encoder=pcm_s16le --enable-muxer=pcm_s16le,wav \
+        --enable-filter=abuffer,abuffersink,aresample,aformat,anull \
+    && make -j"$(nproc)" \
+    && install -D ffmpeg /out/bin/ffmpeg \
+    && strip /out/bin/ffmpeg
+
+FROM mcr.microsoft.com/dotnet/aspnet:10.0
+# curl: the HEALTHCHECK below calls GET /health with it.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends curl \
+    && rm -rf /var/lib/apt/lists/*
+# ffmpeg: decodes uploaded audio to 16 kHz mono for the speaker finder (the minimal build above).
+COPY --from=ffmpeg-minimal /out/bin/ffmpeg /usr/local/bin/ffmpeg
 
 WORKDIR /app
 COPY --from=build /app .

@@ -30,14 +30,30 @@ export const SpeakerChips: FC<SpeakerChipsProps> = ({ rows, onPick, wrap }) => {
           style={[styles.chip, { borderColor: colors.edge, backgroundColor: colors.panel }]}
         >
           <SpeakerAvatar row={row} size={wrap ? 20 : 24} />
-          <Text style={{ color: colors.ink, fontFamily: fonts.bold, fontSize: wrap ? 14 : 16 }}>
-            {chipName(row)}
-          </Text>
-          <Text
-            style={{ color: colors.inkMuted, fontFamily: fonts.bold, fontSize: wrap ? 12 : 14 }}
-          >
-            {row.sharePct}%
-          </Text>
+          {row.name ? (
+            <>
+              <Text style={{ color: colors.ink, fontFamily: fonts.bold, fontSize: wrap ? 14 : 16 }}>
+                {chipName(row)}
+              </Text>
+              <Text
+                style={{ color: colors.inkMuted, fontFamily: fonts.bold, fontSize: wrap ? 12 : 14 }}
+              >
+                {row.sharePct}%
+              </Text>
+            </>
+          ) : (
+            // Not named yet: the label alone, in italics, with no share.
+            <Text
+              style={{
+                color: colors.ink,
+                fontFamily: fonts.bold,
+                fontSize: wrap ? 14 : 16,
+                fontStyle: 'italic',
+              }}
+            >
+              {chipName(row)}
+            </Text>
+          )}
         </Pressable>
       ))}
     </>
