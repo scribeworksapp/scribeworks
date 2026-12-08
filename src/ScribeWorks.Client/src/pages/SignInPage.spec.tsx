@@ -179,8 +179,8 @@ test('sign-in: the review account signs in with email and lands on returnTo', as
     hooksConfig: { route: '/sign-in?returnTo=%2Fdevice-sign-in%3Fstate%3Dabc' },
   });
   await component.getByRole('button', { name: 'Sign in with email' }).click();
-  await expect(component.getByLabel('Email')).toBeFocused();
-  await component.getByLabel('Email').fill('review@example.test');
+  await expect(component.getByLabel('Email', { exact: true })).toBeFocused();
+  await component.getByLabel('Email', { exact: true }).fill('review@example.test');
   await component.getByLabel('Password').fill('secret');
   await component.getByRole('button', { name: 'Sign in', exact: true }).click();
 
@@ -203,7 +203,7 @@ test('sign-in: a refused email and password stays on the form with a message', a
 
   const component = await mount(<SignInPageStory />, { hooksConfig: { route: '/sign-in' } });
   await component.getByRole('button', { name: 'Sign in with email' }).click();
-  await component.getByLabel('Email').fill('review@example.test');
+  await component.getByLabel('Email', { exact: true }).fill('review@example.test');
   await component.getByLabel('Password').fill('wrong');
   await component.getByRole('button', { name: 'Sign in', exact: true }).click();
 
@@ -221,7 +221,7 @@ test('sign-in: too many attempts says to wait', async ({ mount, page }) => {
 
   const component = await mount(<SignInPageStory />, { hooksConfig: { route: '/sign-in' } });
   await component.getByRole('button', { name: 'Sign in with email' }).click();
-  await component.getByLabel('Email').fill('review@example.test');
+  await component.getByLabel('Email', { exact: true }).fill('review@example.test');
   await component.getByLabel('Password').fill('secret');
   await component.getByRole('button', { name: 'Sign in', exact: true }).click();
 
