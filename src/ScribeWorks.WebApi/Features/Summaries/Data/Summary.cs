@@ -67,6 +67,16 @@ public class Summary
     // True once the owner chose Not now: the title suggestion stays hidden for good, also after a regenerate (D19).
     public bool TitleSuggestionDismissed { get; set; }
 
+    // A Regenerate pick (D8): the model the job in hand uses instead of the task's. Both null when there is none.
+    public Guid? OverrideProviderId { get; set; }
+
+    public string? OverrideModelId { get; set; }
+
+    // Set while State is Waiting (D16): the provider the job waits for and when it tries again.
+    public Guid? WaitingForProviderId { get; set; }
+
+    public DateTimeOffset? RetryAt { get; set; }
+
     // Plain words for a Failed summary; null otherwise.
     public string? Error { get; set; }
 }

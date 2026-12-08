@@ -1,10 +1,10 @@
 using Agoda.IoC.Core;
 using Microsoft.EntityFrameworkCore;
 using ScribeWorks.WebApi.Data;
+using ScribeWorks.WebApi.Features.Ai.Routing;
 using ScribeWorks.WebApi.Features.Cleanup.Contracts;
 using ScribeWorks.WebApi.Features.Cleanup.Data;
 using ScribeWorks.WebApi.Features.Recordings.Data;
-using ScribeWorks.WebApi.Features.Summaries.Llm;
 using ScribeWorks.WebApi.Features.Vocabulary;
 using ScribeWorks.WebApi.Infrastructure.Identity;
 
@@ -14,7 +14,7 @@ namespace ScribeWorks.WebApi.Features.Cleanup;
 // or failed row shows the raw text, even when an earlier run left clean text behind.
 [RegisterPerRequest(For = typeof(ICleanupViews))]
 public sealed class CleanupViews(
-    AppDbContext db, ICurrentUser currentUser, ILlmSettings settings, IVocabularyResolver vocabulary, AffectedRecordings affected) : ICleanupViews
+    AppDbContext db, ICurrentUser currentUser, ILlmRouter router, IVocabularyResolver vocabulary, AffectedRecordings affected) : ICleanupViews
 {
     public async Task<CleanupView> ViewAsync(Guid recordingId)
     {
@@ -72,7 +72,7 @@ public sealed class CleanupViews(
 
     private async Task<string> NoRowStateAsync(bool auto)
     {
-        if ((await settings.GetAsync(CancellationToken.None)).Endpoint == null)
+        if (await router.RouteAsync(LlmTask.Cleanup, null, CancellationToken.None) == null)
         {
             return CleanupStates.NotSetUp;
         }

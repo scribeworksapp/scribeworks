@@ -1,6 +1,8 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json.Nodes;
+using ScribeWorks.WebApi.Features.Ai.Routing;
+using ScribeWorks.WebApi.Tests.Ai.Kit;
 using ScribeWorks.WebApi.Tests.Cleanup;
 
 namespace ScribeWorks.WebApi.Tests.CleanupSettings;
@@ -65,7 +67,7 @@ public class CleanupSettingsTests : CleanupFixture
     [Test]
     public async Task GetCleanupSettings_WhenNoModelIsSet_ShouldSayNotSetUp()
     {
-        Settings.Setup = Settings.Setup with { Endpoint = null };
+        await Ai.ClearTasksAsync();
 
         var model = (await Client.GetFromJsonAsync<JsonNode>(SETTINGS))!["model"]!;
 
@@ -75,15 +77,30 @@ public class CleanupSettingsTests : CleanupFixture
     }
 
     [Test]
+    public async Task Model_WhenCleanupHasItsOwn_ShouldBeTheCleanupTaskModel()
+    {
+        await Ai.SetUpDefaultAsync("default-model", "Default host");
+        var provider = await Ai.ProviderAsync(p => p.Name = "Clean-up host");
+        await Ai.ModelAsync(provider.Id, "cleanup-model");
+        await Ai.TaskAsync(LlmTask.Cleanup, new ModelRef(provider.Id, "cleanup-model"));
+
+        var model = (await Client.GetFromJsonAsync<JsonNode>(SETTINGS))!["model"]!;
+
+        model["state"]!.GetValue<string>().ShouldBe("working");
+        model["label"]!.GetValue<string>().ShouldBe("cleanup-model");
+        model["address"]!.GetValue<string>().ShouldBe("Clean-up host");
+    }
+
+    [Test]
     public async Task GetCleanupSettings_WhenAModelIsSet_ShouldNameItAndItsAddress()
     {
-        Settings.Setup = Settings.Setup with { Endpoint = new("http://ollama.internal:11434/v1", null, "qwen2.5:14b", 8192) };
+        await Ai.SetUpDefaultAsync("qwen2.5:14b", "Ollama");
 
         var view = (await Client.GetFromJsonAsync<JsonNode>(SETTINGS))!;
 
         view["model"]!["state"]!.GetValue<string>().ShouldBe("working");
         view["model"]!["label"]!.GetValue<string>().ShouldBe("qwen2.5:14b");
-        view["model"]!["address"]!.GetValue<string>().ShouldBe("ollama.internal:11434");
+        view["model"]!["address"]!.GetValue<string>().ShouldBe("Ollama");
         view["privacyNote"]!.GetValue<string>().ShouldBe("Clean-up sends the transcript's text and your vocabulary to this address. Audio is never sent.");
     }
 }

@@ -54,8 +54,9 @@ export function SummaryHeader({
               <EditButton card={card} onMode={onMode} />
               <RegenerateButton
                 card={card}
+                recordingId={recordingId}
                 busy={regenerate.busy}
-                onRegenerate={() => regenerate.request(null, null)}
+                onRegenerate={(model) => regenerate.request(null, null, model)}
               />
               <HistoryButton card={card} onMode={onMode} />
             </>

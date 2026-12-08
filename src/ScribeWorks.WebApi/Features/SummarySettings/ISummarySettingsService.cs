@@ -12,7 +12,4 @@ public interface ISummarySettingsService
     Task<SummarySettingsView> UpdateAsync(UpdateSummarySettingsRequest request);
 
     Task<SummarySettingsView> UpdateMineAsync(MySummaryDefaultRequest request);
-
-    // Admin only. Never throws for a bad endpoint: that is a result with ok false.
-    Task<TestConnectionResult> TestAsync(TestConnectionRequest request);
 }

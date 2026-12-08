@@ -3,12 +3,12 @@ using Agoda.IoC.Core;
 using Microsoft.EntityFrameworkCore;
 using ScribeWorks.WebApi.Data;
 using ScribeWorks.WebApi.Features.Accounts;
+using ScribeWorks.WebApi.Features.Ai.Routing;
 using ScribeWorks.WebApi.Features.Recordings;
 using ScribeWorks.WebApi.Features.Recordings.Data;
 using ScribeWorks.WebApi.Features.Speakers.Data;
 using ScribeWorks.WebApi.Features.Summaries.Contracts;
 using ScribeWorks.WebApi.Features.Summaries.Data;
-using ScribeWorks.WebApi.Features.Summaries.Llm;
 using ScribeWorks.WebApi.Features.Summaries.Pipeline;
 using ScribeWorks.WebApi.Infrastructure;
 using ScribeWorks.WebApi.Infrastructure.Identity;
@@ -20,17 +20,16 @@ namespace ScribeWorks.WebApi.Features.Summaries;
 // AG0009 asks for fields rather than the whole accessor; the accessor is how the copy link learns the address the person used.
 #pragma warning disable AG0009
 [RegisterPerRequest(For = typeof(ISummaryViews))]
-public class SummaryViews(AppDbContext db, ICurrentUser currentUser, ILlmSettings settings, TimeProvider clock, IHttpContextAccessor http) : ISummaryViews
+public class SummaryViews(AppDbContext db, ICurrentUser currentUser, ILlmRouter router, TimeProvider clock, IHttpContextAccessor http) : ISummaryViews
 {
     public async Task<SummaryCardView> CardAsync(Guid recordingId)
     {
         var recording = await db.Recordings.AsNoTracking().SingleOrDefaultAsync(r => r.Id == recordingId)
             ?? throw new NotFoundException("Recording not found.");
         var summary = await db.Summaries.AsNoTracking().SingleOrDefaultAsync(s => s.RecordingId == recordingId);
-        var setup = await settings.GetAsync(CancellationToken.None);
         var isAdmin = await IsAdminAsync();
         return summary == null
-            ? await EmptyCardAsync(recording, setup, isAdmin)
+            ? await EmptyCardAsync(recording, isAdmin)
             : await CardOfAsync(recording, summary, isAdmin);
     }
 
@@ -65,9 +64,9 @@ public class SummaryViews(AppDbContext db, ICurrentUser currentUser, ILlmSetting
         });
     }
 
-    private async Task<SummaryCardView> EmptyCardAsync(Recording recording, LlmSetup setup, bool isAdmin)
+    private async Task<SummaryCardView> EmptyCardAsync(Recording recording, bool isAdmin)
     {
-        if (setup.Endpoint == null)
+        if (await router.RouteAsync(LlmTask.Summary, null, CancellationToken.None) == null)
         {
             var detail = isAdmin
                 ? "Summaries need a language model. Add an OpenAI-compatible endpoint (OpenRouter, OpenAI, Ollama or llama.cpp) and every recording gets an overview, key points, decisions and action items."

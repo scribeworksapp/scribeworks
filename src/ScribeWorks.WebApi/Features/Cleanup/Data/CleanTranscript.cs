@@ -43,6 +43,14 @@ public class CleanTranscript
 
     public DateTimeOffset? CleanedAt { get; set; }
 
+    // The run of LLM calls that made the stored text (LlmCall.RunId). Null before SCR-6.
+    public Guid? RunId { get; set; }
+
+    // Set while State is Waiting (D16): the provider the job waits for and when it tries again.
+    public Guid? WaitingForProviderId { get; set; }
+
+    public DateTimeOffset? RetryAt { get; set; }
+
     public string? ModelName { get; set; }
 
     public int RemovedWords { get; set; }

@@ -2,19 +2,19 @@ using Agoda.IoC.Core;
 using Microsoft.EntityFrameworkCore;
 using ScribeWorks.WebApi.Data;
 using ScribeWorks.WebApi.Features.Accounts;
+using ScribeWorks.WebApi.Features.Ai.Routing;
 using ScribeWorks.WebApi.Features.Cleanup.Data;
 using ScribeWorks.WebApi.Features.Cleanup.Engine;
 using ScribeWorks.WebApi.Features.CleanupSettings.Contracts;
-using ScribeWorks.WebApi.Features.Summaries.Llm;
 using ScribeWorks.WebApi.Infrastructure;
 using ScribeWorks.WebApi.Infrastructure.Identity;
 
 namespace ScribeWorks.WebApi.Features.CleanupSettings;
 
-// Settings › Clean-up: the person's three columns on User, and a read-only look at the AI model SCR-3's settings resolve. The
-// model block is "working" when an endpoint is set, since SCR-3 stores no test result that could show "failing".
+// Settings › Clean-up: the person's three columns on User, and a read-only look at the Clean-up task's model from Settings › AI. The
+// model block is "working" when the task has a model; the address is the provider's name.
 [RegisterPerRequest(For = typeof(ICleanupSettingsService))]
-public sealed class CleanupSettingsService(AppDbContext db, ICurrentUser currentUser, ILlmSettings llmSettings) : ICleanupSettingsService
+public sealed class CleanupSettingsService(AppDbContext db, ICurrentUser currentUser, ILlmRouter router) : ICleanupSettingsService
 {
     private const string PRIVACY_NOTE = "Clean-up sends the transcript's text and your vocabulary to this address. Audio is never sent.";
 
@@ -38,10 +38,10 @@ public sealed class CleanupSettingsService(AppDbContext db, ICurrentUser current
 
     private async Task<CleanupSettingsView> ViewAsync(User user)
     {
-        var endpoint = (await llmSettings.GetAsync(CancellationToken.None)).Endpoint;
-        var model = endpoint == null
+        var route = await router.RouteAsync(LlmTask.Cleanup, null, CancellationToken.None);
+        var model = route == null
             ? new CleanupModelView("notSetUp", "No AI model yet", null, user.IsAdmin)
-            : new CleanupModelView("working", endpoint.Model, AddressOf(endpoint), user.IsAdmin);
+            : new CleanupModelView("working", route.Primary.ModelLabel, route.Primary.ProviderName, user.IsAdmin);
         return new CleanupSettingsView(
             user.CleanupAuto,
             user.CleanupOpenIn.ToString().ToLowerInvariant(),
@@ -50,11 +50,5 @@ public sealed class CleanupSettingsService(AppDbContext db, ICurrentUser current
             CleanupModeExamples.RAW,
             model,
             PRIVACY_NOTE);
-    }
-
-    private static string AddressOf(LlmEndpoint endpoint)
-    {
-        var uri = new Uri(endpoint.BaseUrl);
-        return uri.IsDefaultPort ? uri.Host : $"{uri.Host}:{uri.Port}";
     }
 }

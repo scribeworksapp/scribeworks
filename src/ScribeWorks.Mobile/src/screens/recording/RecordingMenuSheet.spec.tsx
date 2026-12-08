@@ -46,6 +46,7 @@ const props = (over: Partial<RecordingMenuSheetProps> = {}): RecordingMenuSheetP
   onShareTranscript: noop,
   onRename: noop,
   onTranscribeAgain: noop,
+  onDetails: noop,
   onSendToWebhooksChange: noop,
   onDelete: noop,
   ...over,
@@ -84,6 +85,20 @@ describe('RecordingMenuSheet', () => {
     expect(screen.getByText('Rename')).toBeOnTheScreen();
     expect(screen.getByText('Send to webhooks')).toBeOnTheScreen();
     expect(screen.getByText('Delete recording')).toBeOnTheScreen();
+  });
+
+  it('Details_ShouldCallOnDetails', async () => {
+    const calls: string[] = [];
+    await render(
+      <RecordingMenuSheet
+        {...props({ onClose: () => calls.push('close'), onDetails: () => calls.push('details') })}
+      />,
+    );
+
+    await fireEvent.press(screen.getByText('Details'));
+    await dismiss();
+
+    expect(calls).toContain('details');
   });
 
   it('sheet: each row calls its own handler', async () => {

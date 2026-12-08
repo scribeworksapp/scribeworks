@@ -1,9 +1,10 @@
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
 using ScribeWorks.WebApi.Features.Cleanup;
 using ScribeWorks.WebApi.Features.Cleanup.Data;
 using ScribeWorks.WebApi.Features.Cleanup.Engine;
 using ScribeWorks.WebApi.Features.Cleanup.Pipeline;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Logging.Abstractions;
+using ScribeWorks.WebApi.Tests.Ai.Kit;
 
 namespace ScribeWorks.WebApi.Tests.Cleanup.Pipeline;
 
@@ -30,7 +31,7 @@ public class QueueTests : PipelineFixture
     public async Task Queue_WhenRequestedWithNoModel_ShouldNotQueue()
     {
         var id = await RecordingAsync(2);
-        Settings.Setup = Settings.Setup with { Endpoint = null };
+        await Ai.ClearTasksAsync();
 
         await Queue.EnqueueAsync(new CleanupJob(id, CleanupJobReason.Requested));
         await Queue.EnqueueAsync(new CleanupJob(id, CleanupJobReason.VocabularyChange));
@@ -79,7 +80,7 @@ public class QueueTests : PipelineFixture
     {
         var id = await RecordingAsync(1);
         await Seed.TranscriptAsync(id, CleanTranscriptState.Running);
-        Engine.Script = input => new CleanupOutput([.. input.Segments.Select(s => new CleanSegmentResult(s.Index, "recovered", false, false, []))], [], 0, 0, 0, 0);
+        Engine.Script = input => new CleanupOutput([.. input.Segments.Select(s => new CleanSegmentResult(s.Index, "recovered", false, false, []))], [], 0, 0, 0, 0, input.Route.Primary, false);
 
         await new CleanupRecovery(Factory.Services.GetRequiredService<IServiceScopeFactory>(), Work, NullLogger<CleanupRecovery>.Instance).StartAsync(CancellationToken.None);
         await Work.WhenIdleAsync();

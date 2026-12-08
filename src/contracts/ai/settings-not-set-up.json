@@ -1,0 +1,60 @@
+{
+  "isAdmin": true,
+  "notSetUp": true,
+  "notSetUpNote": "Add a provider in Settings › AI to turn on summaries and clean-up.",
+  "lockedByEnvironment": false,
+  "privacyNote": "No task has a model yet, so no transcript text is sent anywhere. Audio never goes to an LLM.",
+  "denyDataCollection": true,
+  "denyDataCollectionNote": "Sends provider.data_collection = deny on every OpenRouter call. Some cheap and free models disappear from the picker.",
+  "providers": [],
+  "tasks": [
+    {
+      "task": "default",
+      "taskLabel": "Default",
+      "usesDefault": false,
+      "model": null,
+      "modelLabel": null,
+      "providerName": null,
+      "where": null,
+      "fallback": null,
+      "fallbackLabel": null,
+      "fallbackProviderName": null,
+      "fallbackWhere": null,
+      "perHourLabel": "No model",
+      "note": null,
+      "locked": false
+    },
+    {
+      "task": "summary",
+      "taskLabel": "Summary",
+      "usesDefault": true,
+      "model": null,
+      "modelLabel": null,
+      "providerName": null,
+      "where": null,
+      "fallback": null,
+      "fallbackLabel": null,
+      "fallbackProviderName": null,
+      "fallbackWhere": null,
+      "perHourLabel": "No model",
+      "note": "Uses the default.",
+      "locked": false
+    },
+    {
+      "task": "cleanup",
+      "taskLabel": "Clean-up",
+      "usesDefault": true,
+      "model": null,
+      "modelLabel": null,
+      "providerName": null,
+      "where": null,
+      "fallback": null,
+      "fallbackLabel": null,
+      "fallbackProviderName": null,
+      "fallbackWhere": null,
+      "perHourLabel": "No model",
+      "note": "Uses the default.",
+      "locked": false
+    }
+  ]
+}

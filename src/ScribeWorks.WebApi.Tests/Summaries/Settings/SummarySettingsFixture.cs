@@ -1,7 +1,9 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using ScribeWorks.WebApi.Features.Ai.Routing;
 using ScribeWorks.WebApi.Features.Summaries.Engine;
 using ScribeWorks.WebApi.Features.Summaries.Templates;
+using ScribeWorks.WebApi.Tests.Ai.Kit;
 
 namespace ScribeWorks.WebApi.Tests.Summaries.Settings;
 
@@ -35,30 +37,20 @@ public abstract class SummarySettingsFixture : ApiTestFixture
     }
 
     [SetUp]
-    public void ResetFakeEndpoint()
+    public async Task ResetFakeEndpoint()
     {
         Llm.ClearRequests();
         Llm.RespondOk("llama3.1:8b", "qwen2.5:7b");
+        await Ai.SetUpDefaultAsync();
     }
 
-    protected static object AdminRequest(string? apiKey = null, string baseUrl = "https://openrouter.ai/api/v1", string model = "llama3.1:8b", int? timeoutSeconds = null) => new
+    protected AiKit Ai => new(Factory.Services, Clock);
+
+    // The admin's PUT: only the auto switch and the default for new people. The model is set in Settings › AI.
+    protected static object AdminRequest(bool autoSummarise = true) => new
     {
-        baseUrl,
-        apiKey,
-        model,
-        contextTokens = 8192,
-        requestTimeoutSeconds = timeoutSeconds,
-        autoSummarise = true,
+        autoSummarise,
         newPeopleMode = "detect",
         newPeopleTemplateId = (Guid?)null,
-    };
-
-    protected static object TestRequest(string? apiKey = null, string model = "llama3.1:8b", string baseUrl = "http://localhost:11434/v1", int? timeoutSeconds = null) => new
-    {
-        baseUrl,
-        apiKey,
-        model,
-        contextTokens = 8192,
-        requestTimeoutSeconds = timeoutSeconds,
     };
 }

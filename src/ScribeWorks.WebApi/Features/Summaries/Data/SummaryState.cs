@@ -11,4 +11,7 @@ public enum SummaryState
     Combining,
     Failed,
     Ready,
+
+    // The provider is unreachable, refused the key or has no credit, and no fallback is allowed (D16). Retried every 5 minutes.
+    Waiting,
 }

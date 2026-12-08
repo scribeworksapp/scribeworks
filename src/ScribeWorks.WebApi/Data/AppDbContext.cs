@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using ScribeWorks.WebApi.Features.Accounts;
 using ScribeWorks.WebApi.Features.Accounts.Invites.Data;
+using ScribeWorks.WebApi.Features.Ai.Data;
 using ScribeWorks.WebApi.Features.Cleanup.Data;
 using ScribeWorks.WebApi.Features.Agents.Activity;
 using ScribeWorks.WebApi.Features.Agents.Connections;
@@ -48,6 +49,14 @@ public class AppDbContext(DbContextOptions options) : DbContext(options)
     public DbSet<VocabularyApplication> VocabularyApplications => Set<VocabularyApplication>();
 
     public DbSet<LlmSettingsRow> LlmSettings => Set<LlmSettingsRow>();
+
+    public DbSet<LlmProvider> LlmProviders => Set<LlmProvider>();
+
+    public DbSet<LlmModel> LlmModels => Set<LlmModel>();
+
+    public DbSet<LlmTaskSetting> LlmTaskSettings => Set<LlmTaskSetting>();
+
+    public DbSet<LlmCall> LlmCalls => Set<LlmCall>();
 
     public DbSet<Invite> Invites => Set<Invite>();
 

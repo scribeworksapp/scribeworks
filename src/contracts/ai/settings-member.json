@@ -1,0 +1,78 @@
+{
+  "isAdmin": false,
+  "notSetUp": false,
+  "notSetUpNote": null,
+  "lockedByEnvironment": false,
+  "privacyNote": "Transcript text for 2 of 3 tasks leaves your network, to OpenRouter and the model's host. OpenRouter is set to use only hosts that don't keep the text. Audio never goes to an LLM.",
+  "denyDataCollection": true,
+  "denyDataCollectionNote": "Sends provider.data_collection = deny on every OpenRouter call. Some cheap and free models disappear from the picker.",
+  "providers": [],
+  "tasks": [
+    {
+      "task": "default",
+      "taskLabel": "Default",
+      "usesDefault": false,
+      "model": {
+        "providerId": "6b1d2e0a-4c5f-4a7e-9d21-0f3a8c5b7e11",
+        "modelId": "anthropic/claude-haiku-5.5"
+      },
+      "modelLabel": "Claude Haiku 5.5",
+      "providerName": "OpenRouter",
+      "where": "cloud",
+      "fallback": {
+        "providerId": "6b1d2e0a-4c5f-4a7e-9d21-0f3a8c5b7e11",
+        "modelId": "google/gemini-3.1-flash-lite"
+      },
+      "fallbackLabel": "Gemini 3.1 Flash Lite",
+      "fallbackProviderName": "OpenRouter",
+      "fallbackWhere": "cloud",
+      "perHourLabel": "$0.016",
+      "note": null,
+      "locked": false
+    },
+    {
+      "task": "summary",
+      "taskLabel": "Summary",
+      "usesDefault": true,
+      "model": {
+        "providerId": "6b1d2e0a-4c5f-4a7e-9d21-0f3a8c5b7e11",
+        "modelId": "anthropic/claude-haiku-5.5"
+      },
+      "modelLabel": "Claude Haiku 5.5",
+      "providerName": "OpenRouter",
+      "where": "cloud",
+      "fallback": {
+        "providerId": "6b1d2e0a-4c5f-4a7e-9d21-0f3a8c5b7e11",
+        "modelId": "google/gemini-3.1-flash-lite"
+      },
+      "fallbackLabel": "Gemini 3.1 Flash Lite",
+      "fallbackProviderName": "OpenRouter",
+      "fallbackWhere": "cloud",
+      "perHourLabel": "$0.016",
+      "note": null,
+      "locked": false
+    },
+    {
+      "task": "cleanup",
+      "taskLabel": "Clean-up",
+      "usesDefault": false,
+      "model": {
+        "providerId": "7c2e3f1b-5d6a-4b8f-8e32-1a4b9d6c8f22",
+        "modelId": "qwen3:14b"
+      },
+      "modelLabel": "qwen3:14b",
+      "providerName": "Office GPU",
+      "where": "local",
+      "fallback": {
+        "providerId": "7c2e3f1b-5d6a-4b8f-8e32-1a4b9d6c8f22",
+        "modelId": "gemma3:12b"
+      },
+      "fallbackLabel": "gemma3:12b",
+      "fallbackProviderName": "Office GPU",
+      "fallbackWhere": "local",
+      "perHourLabel": "free",
+      "note": null,
+      "locked": false
+    }
+  ]
+}

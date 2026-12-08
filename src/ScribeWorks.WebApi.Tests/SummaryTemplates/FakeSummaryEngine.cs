@@ -1,3 +1,4 @@
+using ScribeWorks.WebApi.Features.Ai.Routing;
 using ScribeWorks.WebApi.Features.Summaries.Engine;
 using ScribeWorks.WebApi.Features.Summaries.Llm;
 
@@ -16,15 +17,21 @@ public sealed class FakeSummaryEngine : ISummaryEngine
 
     public int Calls { get; private set; }
 
+    public TaskRoute? Route { get; private set; }
+
+    public LlmRun? Run { get; private set; }
+
     public TemplateSpec? Template { get; private set; }
 
     public TranscriptInput? Transcript { get; private set; }
 
-    public Task<EngineResult> SummariseAsync(TemplateSpec template, TranscriptInput transcript, LlmEndpoint endpoint, IReadOnlyList<PartNote> savedNotes, IProgress<PartProgress> progress, CancellationToken cancellationToken)
+    public Task<EngineResult> SummariseAsync(TemplateSpec template, TranscriptInput transcript, TaskRoute route, LlmRun run, IReadOnlyList<PartNote> savedNotes, IProgress<PartProgress> progress, CancellationToken cancellationToken)
     {
         Calls++;
+        Route = route;
+        Run = run;
         Template = template;
         Transcript = transcript;
-        return Failure != null ? throw new LlmFailureException(Failure) : Task.FromResult(new EngineResult(Markdown, Parts));
+        return Failure != null ? throw new LlmFailureException(Failure) : Task.FromResult(new EngineResult(Markdown, Parts, route.Primary, false));
     }
 }

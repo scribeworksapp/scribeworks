@@ -1,6 +1,8 @@
 using Microsoft.Extensions.DependencyInjection;
+using ScribeWorks.WebApi.Features.Ai.Routing;
 using ScribeWorks.WebApi.Features.Cleanup.Engine;
 using ScribeWorks.WebApi.Features.Summaries.Llm;
+using ScribeWorks.WebApi.Tests.Ai.Kit;
 using ScribeWorks.WebApi.Tests.Summaries.RealModel;
 
 namespace ScribeWorks.WebApi.Tests.Cleanup.RealModel;
@@ -28,7 +30,7 @@ public abstract class CleanupRealModelFixture : RealModelFixture
         var engine = Factory.Services.GetRequiredService<ICleanupEngine>();
 
         var watch = System.Diagnostics.Stopwatch.StartNew();
-        var output = await engine.CleanAsync(new CleanupInput(raw, mode, transcript.Vocabulary, endpoint), new Progress(), CancellationToken.None);
+        var output = await engine.CleanAsync(new CleanupInput(raw, mode, transcript.Vocabulary, TestRoutes.To(endpoint, LlmTask.Cleanup), TestRoutes.Run(LlmTask.Cleanup)), new Progress(), CancellationToken.None);
         watch.Stop();
 
         var cleanText = string.Join('\n', output.Segments.OrderBy(s => s.Index).Select(s => s.Text));

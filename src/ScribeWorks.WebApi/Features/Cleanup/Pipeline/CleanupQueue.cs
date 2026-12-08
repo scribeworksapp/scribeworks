@@ -1,6 +1,7 @@
 using Agoda.IoC.Core;
 using Microsoft.EntityFrameworkCore;
 using ScribeWorks.WebApi.Data;
+using ScribeWorks.WebApi.Features.Ai.Routing;
 using ScribeWorks.WebApi.Features.Cleanup.Data;
 using ScribeWorks.WebApi.Features.Live;
 using ScribeWorks.WebApi.Features.Summaries.Llm;
@@ -26,8 +27,8 @@ public sealed class CleanupQueue(IServiceScopeFactory scopes, CleanupWork work, 
         {
             return;
         }
-        var setup = await scope.ServiceProvider.GetRequiredService<ILlmSettings>().GetAsync(CancellationToken.None);
-        if (setup.Endpoint == null || (job.Reason == CleanupJobReason.AfterUpload && !owner.CleanupAuto))
+        var route = await scope.ServiceProvider.GetRequiredService<ILlmRouter>().RouteAsync(LlmTask.Cleanup, null, CancellationToken.None);
+        if (route == null || (job.Reason == CleanupJobReason.AfterUpload && !owner.CleanupAuto))
         {
             return;
         }
@@ -110,6 +111,8 @@ public sealed class CleanupQueue(IServiceScopeFactory scopes, CleanupWork work, 
         transcript.QueuedAt = clock.GetUtcNow();
         transcript.StartedAt = null;
         transcript.FailureKind = null;
+        transcript.WaitingForProviderId = null;
+        transcript.RetryAt = null;
         transcript.RerunRequested = false;
         if (job.PartIndex == null)
         {

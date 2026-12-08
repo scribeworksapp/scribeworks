@@ -29,6 +29,9 @@ public class SummaryVersion
     // The title the model proposed with this text (D22), carried forward by a hand edit or a restore. Null when it gave none.
     public string? SuggestedTitle { get; set; }
 
+    // The run of LLM calls that made this version (LlmCall.RunId). Null for a hand edit and for versions from before SCR-6.
+    public Guid? RunId { get; set; }
+
     public Guid? ByUserId { get; set; }
 
     public DateTimeOffset MadeAt { get; set; }

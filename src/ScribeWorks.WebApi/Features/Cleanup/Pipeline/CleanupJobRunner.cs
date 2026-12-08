@@ -2,6 +2,7 @@ using System.Threading.Channels;
 using Agoda.IoC.Core;
 using Microsoft.EntityFrameworkCore;
 using ScribeWorks.WebApi.Data;
+using ScribeWorks.WebApi.Features.Ai.Routing;
 using ScribeWorks.WebApi.Features.Cleanup.Data;
 using ScribeWorks.WebApi.Features.Cleanup.Engine;
 using ScribeWorks.WebApi.Features.Events;
@@ -26,7 +27,7 @@ public interface ICleanupJobRunner
 public sealed class CleanupJobRunner(
     AppDbContext db,
     IServiceScopeFactory scopes,
-    ILlmSettings settings,
+    ILlmRouter router,
     IVocabularyResolver vocabulary,
     ICleanupEngine engine,
     ILiveEvents live,
@@ -35,6 +36,9 @@ public sealed class CleanupJobRunner(
     TimeProvider clock,
     ILogger<CleanupJobRunner> logger) : ICleanupJobRunner
 {
+    // D16: how long a job waits for its provider before it is tried again.
+    public static readonly TimeSpan WaitBetweenTries = TimeSpan.FromMinutes(5);
+
     public async Task RunAsync(Guid recordingId, int? partIndex, CancellationToken cancellationToken)
     {
         var transcript = await db.CleanTranscripts.SingleOrDefaultAsync(t => t.RecordingId == recordingId, cancellationToken);
@@ -61,8 +65,8 @@ public sealed class CleanupJobRunner(
             return;
         }
 
-        var setup = await settings.GetAsync(cancellationToken);
-        if (setup.Endpoint == null)
+        var route = await router.RouteAsync(LlmTask.Cleanup, null, cancellationToken);
+        if (route == null)
         {
             await FailAsync(transcript, recording.UserId, part != null, LlmFailureKind.Unreachable, cancellationToken);
             return;
@@ -85,18 +89,19 @@ public sealed class CleanupJobRunner(
             .OrderBy(s => s.Index)
             .Select(s => new RawSegment(s.Index, s.StartMs, s.EndMs, s.Text))
             .ToListAsync(cancellationToken);
+        var run = new LlmRun(Guid.NewGuid(), recordingId, LlmTask.Cleanup, LlmCallKind.Run, recording.UserId);
         var progress = new ProgressWriter(scopes, live, logger, recordingId, recording.UserId, part == null, cancellationToken);
         CleanupOutput output;
         try
         {
             output = raw.Count == 0
-                ? new CleanupOutput([], [], 0, 0, 0, 0)
-                : await engine.CleanAsync(new CleanupInput(raw, transcript.RequestedMode, await vocabulary.ForUserAsync(recording.UserId, cancellationToken), setup.Endpoint), progress, cancellationToken);
+                ? new CleanupOutput([], [], 0, 0, 0, 0, route.Primary, false)
+                : await engine.CleanAsync(new CleanupInput(raw, transcript.RequestedMode, await vocabulary.ForUserAsync(recording.UserId, cancellationToken), route, run), progress, cancellationToken);
         }
         catch (LlmFailureException failure)
         {
             await progress.FlushAsync();
-            await FailAsync(transcript, recording.UserId, part != null, failure.Failure.Kind, cancellationToken);
+            await StopAsync(transcript, recording.UserId, part != null, failure.Failure.Kind, failure.Failure.ProviderId, route, cancellationToken);
             return;
         }
         await progress.FlushAsync();
@@ -104,11 +109,11 @@ public sealed class CleanupJobRunner(
         bool InFailedPart(int i) => output.FailedParts.Any(f => i >= f.FromIndex && i <= f.ToIndex);
         if (raw.Count > 0 && raw.All(s => InFailedPart(s.Index)))
         {
-            await FailAsync(transcript, recording.UserId, part != null, output.FailureKind ?? LlmFailureKind.BadResponse, cancellationToken);
+            await StopAsync(transcript, recording.UserId, part != null, output.FailureKind ?? LlmFailureKind.BadResponse, output.FailedProviderId, route, cancellationToken);
             return;
         }
 
-        await SaveResultAsync(transcript, recording.UserId, part, raw, output.Segments.Where(s => !InFailedPart(s.Index)).ToList(), output, progress.Last, setup.Endpoint, cancellationToken);
+        await SaveResultAsync(transcript, recording.UserId, part, raw, output.Segments.Where(s => !InFailedPart(s.Index)).ToList(), output, progress.Last, run, cancellationToken);
     }
 
     private async Task SaveResultAsync(
@@ -119,7 +124,7 @@ public sealed class CleanupJobRunner(
         IReadOnlyList<CleanSegmentResult> results,
         CleanupOutput output,
         CleanupProgress? last,
-        LlmEndpoint endpoint,
+        LlmRun run,
         CancellationToken cancellationToken)
     {
         var recordingId = transcript.RecordingId;
@@ -165,7 +170,8 @@ public sealed class CleanupJobRunner(
             transcript.VocabularyFixes = (part == null ? 0 : transcript.VocabularyFixes) + output.VocabularyFixes;
             transcript.KeptRawCount = (part == null ? 0 : transcript.KeptRawCount) + output.KeptRawCount;
             transcript.Mode = transcript.RequestedMode;
-            transcript.ModelName = endpoint.Model;
+            transcript.ModelName = output.MadeBy.Ref.ModelId;
+            transcript.RunId = run.RunId;
             transcript.CleanedAt = now;
             transcript.RerunRequested = false;
             db.Entry(transcript).Property(t => t.RerunRequested).IsModified = true;
@@ -230,6 +236,25 @@ public sealed class CleanupJobRunner(
         db.VocabularyApplications.AddRange(existing.Select(id => new VocabularyApplication { TermId = id, RecordingId = recordingId, Count = counts[id], LastAppliedAt = now }));
         await db.SaveChangesAsync(cancellationToken);
     }
+
+    // A total failure. When every model the task may use failed at the provider (D16), a whole run waits and is queued again at
+    // RetryAt; a retry of one part keeps today's outcome, so the clean text it has stays. Anything else fails.
+    private Task StopAsync(CleanTranscript transcript, Guid ownerId, bool isPart, LlmFailureKind kind, Guid? providerId, TaskRoute route, CancellationToken cancellationToken)
+    {
+        var waits = !isPart && FallbackRule.IsProviderLevel(kind) && !(kind == LlmFailureKind.ModelNotFound && FallbackRule.AllowedFallback(route) == null);
+        return waits ? WaitAsync(transcript, ownerId, providerId, cancellationToken) : FailAsync(transcript, ownerId, isPart, kind, cancellationToken);
+    }
+
+    private Task WaitAsync(CleanTranscript transcript, Guid ownerId, Guid? providerId, CancellationToken cancellationToken) =>
+        EndAsync(transcript, ownerId, t =>
+        {
+            t.State = CleanTranscriptState.Waiting;
+            t.WaitingForProviderId = providerId;
+            t.RetryAt = clock.GetUtcNow() + WaitBetweenTries;
+            t.FailureKind = null;
+            t.RerunRequested = false;
+            db.Entry(t).Property(x => x.RerunRequested).IsModified = true;
+        }, cancellationToken);
 
     // A total failure. A failed retry of one part leaves a transcript that has clean text Partial, with the same failed parts; anything else is Failed.
     private Task FailAsync(CleanTranscript transcript, Guid ownerId, bool isPart, LlmFailureKind kind, CancellationToken cancellationToken) =>

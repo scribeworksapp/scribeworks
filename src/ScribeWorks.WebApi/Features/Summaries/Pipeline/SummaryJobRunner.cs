@@ -1,6 +1,7 @@
 using Agoda.IoC.Core;
 using Microsoft.EntityFrameworkCore;
 using ScribeWorks.WebApi.Data;
+using ScribeWorks.WebApi.Features.Ai.Routing;
 using ScribeWorks.WebApi.Features.Summaries.Data;
 using ScribeWorks.WebApi.Features.Summaries.Engine;
 using ScribeWorks.WebApi.Features.Summaries.Llm;
@@ -18,12 +19,18 @@ namespace ScribeWorks.WebApi.Features.Summaries.Pipeline;
 public sealed class SummaryJobRunner(
     AppDbContext db,
     ILlmSettings settings,
+    ILlmRouter router,
     ITemplateCatalog templates,
     IDetector detector,
     ISummaryEngine engine,
     TimeProvider clock) : ISummaryJobRunner
 {
     private const int RETRIES = 2;
+
+    // D16: how long a job waits for its provider before it is tried again.
+    public static readonly TimeSpan WaitBetweenTries = TimeSpan.FromMinutes(5);
+
+    public const string MODEL_GONE_TEXT = "The model for this summary isn't available any more. An admin can pick another in Settings › AI.";
 
     public async Task RunAsync(Guid recordingId, CancellationToken cancellationToken)
     {
@@ -36,9 +43,18 @@ public sealed class SummaryJobRunner(
         var recording = await db.Recordings.SingleAsync(r => r.Id == recordingId, cancellationToken);
         var setup = await settings.GetAsync(cancellationToken);
         var segments = await SegmentsWithSpeakers.LoadAsync(db, recording, cancellationToken);
-        if (setup.Endpoint == null)
+        var picked = summary.OverrideProviderId is { } pickedProvider && summary.OverrideModelId is { } pickedModel
+            ? new ModelRef(pickedProvider, pickedModel)
+            : null;
+        var route = await router.RouteAsync(LlmTask.Summary, picked, cancellationToken);
+        if (route == null)
         {
-            await FailAsync(summary, "Summaries aren't set up on this server. An admin can add a language model in Settings.", cancellationToken);
+            await FailAsync(
+                summary,
+                picked == null
+                    ? "Summaries aren't set up on this server. An admin can add a language model in Settings."
+                    : "The model picked for this summary isn't available any more. Pick another.",
+                cancellationToken);
             return;
         }
 
@@ -49,25 +65,31 @@ public sealed class SummaryJobRunner(
         }
 
         var transcript = new TranscriptInput(recording.Title, recording.Language, recording.DurationMs, segments);
+        var run = new LlmRun(Guid.NewGuid(), recordingId, LlmTask.Summary, picked == null ? LlmCallKind.Run : LlmCallKind.Regenerate, summary.RequestedByUserId);
         summary.StartedAt = clock.GetUtcNow();
         summary.Position = null;
         summary.Error = null;
         try
         {
-            var chosen = await ChooseAsync(summary, recording.UserId, setup, transcript, cancellationToken);
+            var chosen = await ChooseAsync(summary, recording.UserId, setup, route, run, transcript, cancellationToken);
             if (chosen != null)
             {
-                await SummariseAsync(summary, chosen, transcript, setup.Endpoint, cancellationToken);
+                await SummariseAsync(summary, chosen, transcript, route, run, cancellationToken);
             }
+        }
+        catch (LlmFailureException failure) when (FallbackRule.IsProviderLevel(failure.Failure.Kind) && !(failure.Failure.Kind == LlmFailureKind.ModelNotFound && FallbackRule.AllowedFallback(route) == null))
+        {
+            await WaitAsync(summary, failure.Failure.ProviderId, cancellationToken);
         }
         catch (LlmFailureException failure)
         {
-            await FailAsync(summary, await WithPartsKeptAsync(summary, failure.Failure.Message, cancellationToken), cancellationToken);
+            var message = failure.Failure.Kind == LlmFailureKind.ModelNotFound ? MODEL_GONE_TEXT : failure.Failure.Message;
+            await FailAsync(summary, await WithPartsKeptAsync(summary, message, cancellationToken), cancellationToken);
         }
     }
 
     // Null when the job was failed here because the template asked for is gone.
-    private async Task<Chosen?> ChooseAsync(Summary summary, Guid userId, LlmSetup setup, TranscriptInput transcript, CancellationToken cancellationToken)
+    private async Task<Chosen?> ChooseAsync(Summary summary, Guid userId, LlmSetup setup, TaskRoute route, LlmRun run, TranscriptInput transcript, CancellationToken cancellationToken)
     {
         if (summary.RequestedTemplateId is { } requestedId)
         {
@@ -88,10 +110,10 @@ public sealed class SummaryJobRunner(
             return new Chosen(fixedTemplate, null, null);
         }
 
-        return await DetectAsync(summary, userId, setup.Endpoint!, transcript, cancellationToken);
+        return await DetectAsync(summary, userId, route, run, transcript, cancellationToken);
     }
 
-    private async Task<Chosen> DetectAsync(Summary summary, Guid userId, LlmEndpoint endpoint, TranscriptInput transcript, CancellationToken cancellationToken)
+    private async Task<Chosen> DetectAsync(Summary summary, Guid userId, TaskRoute route, LlmRun run, TranscriptInput transcript, CancellationToken cancellationToken)
     {
         var usable = await templates.UsableByAsync(userId, cancellationToken);
         var candidates = usable.Where(t => t.InDetect).ToList();
@@ -107,13 +129,13 @@ public sealed class SummaryJobRunner(
         await SaveAsync(summary, cancellationToken);
 
         var result = await WithRetriesAsync(
-            () => detector.DetectAsync(transcript, [.. candidates.Select(c => new DetectCandidate(c.Id, c.Name, c.WhenToUse))], endpoint, cancellationToken),
+            () => detector.DetectAsync(transcript, [.. candidates.Select(c => new DetectCandidate(c.Id, c.Name, c.WhenToUse))], route, run, cancellationToken),
             () => false);
         var choice = DetectChoice.Decide(result, candidates, await templates.GetGeneralAsync(cancellationToken));
         return new Chosen(choice.Template, choice, result);
     }
 
-    private async Task SummariseAsync(Summary summary, Chosen chosen, TranscriptInput transcript, LlmEndpoint endpoint, CancellationToken cancellationToken)
+    private async Task SummariseAsync(Summary summary, Chosen chosen, TranscriptInput transcript, TaskRoute route, LlmRun run, CancellationToken cancellationToken)
     {
         var template = chosen.Template;
         var resume = summary.TemplateId == template.Id && summary.TemplateVersion == template.Version;
@@ -130,7 +152,7 @@ public sealed class SummaryJobRunner(
         await SaveAsync(summary, cancellationToken);
 
         var result = await WithRetriesAsync(
-            async () => await engine.SummariseAsync(template, transcript, endpoint, await saver.SavedAsync(cancellationToken), saver, cancellationToken),
+            async () => await engine.SummariseAsync(template, transcript, route, run, await saver.SavedAsync(cancellationToken), saver, cancellationToken),
             saver.TakeProgress);
 
         var now = clock.GetUtcNow();
@@ -145,8 +167,9 @@ public sealed class SummaryJobRunner(
             TemplateName = template.Name,
             TemplateVersion = template.Version,
             Detected = summary.Detected,
-            Model = endpoint.Model,
-            Host = endpoint.Host,
+            Model = result.MadeBy.Ref.ModelId,
+            Host = result.MadeBy.Endpoint.Host,
+            RunId = run.RunId,
             Parts = result.Parts,
             SuggestedTitle = result.SuggestedTitle,
             ByUserId = summary.RequestedByUserId,
@@ -191,7 +214,7 @@ public sealed class SummaryJobRunner(
             {
                 return await call();
             }
-            catch (LlmFailureException)
+            catch (LlmFailureException failure) when (!FallbackRule.IsProviderLevel(failure.Failure.Kind))
             {
                 failures = madeProgress() ? 1 : failures + 1;
                 if (failures > RETRIES)
@@ -200,6 +223,17 @@ public sealed class SummaryJobRunner(
                 }
             }
         }
+    }
+
+    // Every model this task may use failed at the provider (D16): the job holds, keeps its saved parts, and is queued again at RetryAt.
+    private async Task WaitAsync(Summary summary, Guid? providerId, CancellationToken cancellationToken)
+    {
+        summary.State = SummaryState.Waiting;
+        summary.WaitingForProviderId = providerId;
+        summary.RetryAt = clock.GetUtcNow() + WaitBetweenTries;
+        summary.Position = null;
+        summary.Error = null;
+        await SaveAsync(summary, cancellationToken);
     }
 
     private async Task FailAsync(Summary summary, string error, CancellationToken cancellationToken)

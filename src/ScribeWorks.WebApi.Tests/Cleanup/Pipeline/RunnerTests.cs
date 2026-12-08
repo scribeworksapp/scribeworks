@@ -15,7 +15,7 @@ public class RunnerTests : PipelineFixture
         var id = await RecordingAsync(3);
         await Seed.TranscriptAsync(id, CleanTranscriptState.Queued, t => t.RequestedMode = CleanupMode.Polished);
         Engine.Script = input => new CleanupOutput(
-            [.. input.Segments.Select(s => new CleanSegmentResult(s.Index, $"clean {s.Index}", s.Index == 1, false, []))], [], 7, 3, 2, 1);
+            [.. input.Segments.Select(s => new CleanSegmentResult(s.Index, $"clean {s.Index}", s.Index == 1, false, []))], [], 7, 3, 2, 1, input.Route.Primary, false);
 
         await RunAsync(id);
 
@@ -39,7 +39,7 @@ public class RunnerTests : PipelineFixture
         await Seed.TranscriptAsync(id, CleanTranscriptState.Queued);
         Engine.Script = input => new CleanupOutput(
             [.. input.Segments.Select(s => new CleanSegmentResult(s.Index, $"clean {s.Index}", false, false, []))],
-            [new FailedPart(1, 2, 3)], 0, 0, 0, 0, LlmFailureKind.TimedOut);
+            [new FailedPart(1, 2, 3)], 0, 0, 0, 0, input.Route.Primary, false, LlmFailureKind.TimedOut);
 
         await RunAsync(id);
 
@@ -57,7 +57,7 @@ public class RunnerTests : PipelineFixture
         await Seed.TranscriptAsync(id, CleanTranscriptState.Partial, t => t.FailedParts = [new FailedPart(1, 2, 3)]);
         await Seed.SegmentsAsync(id, Old(0), Old(1), Old(2), Old(3));
         await RequeueAsync(id);
-        Engine.Script = input => new CleanupOutput([.. input.Segments.Select(s => new CleanSegmentResult(s.Index, $"new {s.Index}", false, false, []))], [], 0, 0, 0, 0);
+        Engine.Script = input => new CleanupOutput([.. input.Segments.Select(s => new CleanSegmentResult(s.Index, $"new {s.Index}", false, false, []))], [], 0, 0, 0, 0, input.Route.Primary, false);
 
         await RunAsync(id, partIndex: 1);
 
@@ -80,7 +80,7 @@ public class RunnerTests : PipelineFixture
             [
                 new CleanSegmentResult(0, "Kubernetes and Kubernetes", false, false, [new CleanSegmentFix(0, 10, kept, "kubernetes", "Kubernetes", "server"), new CleanSegmentFix(15, 25, kept, "kubernetes", "Kubernetes", "server")]),
                 new CleanSegmentResult(1, "Kubernetes", false, false, [new CleanSegmentFix(0, 10, kept, "kubernetes", "Kubernetes", "server")]),
-            ], [], 0, 0, 3, 0);
+            ], [], 0, 0, 3, 0, input.Route.Primary, false);
 
         await RunAsync(id);
 
@@ -96,13 +96,13 @@ public class RunnerTests : PipelineFixture
         await Seed.TranscriptAsync(id, CleanTranscriptState.Ready, t => t.Mode = CleanupMode.Verbatim);
         await Seed.SegmentsAsync(id, Old(0), Old(1));
         await RequeueAsync(id, t => t.RequestedMode = CleanupMode.Polished);
-        Engine.Script = input => new CleanupOutput([], [new FailedPart(0, 0, 1)], 0, 0, 0, 0, LlmFailureKind.Unauthorized);
+        Engine.Script = input => new CleanupOutput([], [new FailedPart(0, 0, 1)], 0, 0, 0, 0, input.Route.Primary, false, LlmFailureKind.BadResponse);
 
         await RunAsync(id);
 
         var row = (await Seed.ReadAsync(id))!;
         row.State.ShouldBe(CleanTranscriptState.Failed);
-        row.FailureKind.ShouldBe(LlmFailureKind.Unauthorized);
+        row.FailureKind.ShouldBe(LlmFailureKind.BadResponse);
         row.Mode.ShouldBe(CleanupMode.Verbatim);
         (await Seed.ReadSegmentsAsync(id)).Select(s => s.Text).ShouldBe(["old", "old"]);
     }

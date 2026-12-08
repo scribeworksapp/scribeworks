@@ -1,0 +1,21 @@
+{
+  "kind": "local",
+  "name": "Office GPU",
+  "baseUrl": "http://10.0.4.12:11434",
+  "apiKey": null,
+  "where": "local",
+  "models": [
+    {
+      "modelId": "qwen3:14b",
+      "contextTokens": 40960,
+      "priceInPerMillion": null,
+      "priceOutPerMillion": null
+    },
+    {
+      "modelId": "gemma3:12b",
+      "contextTokens": 131072,
+      "priceInPerMillion": null,
+      "priceOutPerMillion": null
+    }
+  ]
+}

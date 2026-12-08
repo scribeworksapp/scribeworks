@@ -396,6 +396,203 @@ namespace ScribeWorks.WebApi.Migrations
                         });
                 });
 
+            modelBuilder.Entity("ScribeWorks.WebApi.Features.Ai.Data.LlmCall", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("At")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("ByFallback")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("CostSource")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<decimal?>("CostUsd")
+                        .HasPrecision(18, 8)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("InputTokens")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ModelId")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ModelLabel")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("OutputTokens")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<Guid>("ProviderId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ProviderName")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("RecordingId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("RunId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Task")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("UserId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Where")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("At");
+
+                    b.HasIndex("RecordingId", "RunId");
+
+                    b.ToTable("LlmCalls", (string)null);
+                });
+
+            modelBuilder.Entity("ScribeWorks.WebApi.Features.Ai.Data.LlmModel", b =>
+                {
+                    b.Property<Guid>("ProviderId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ModelId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("CanChat")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("ContextTokens")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("Enabled")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long?>("GoneAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("HasZdrHost")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Label")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("LastSeenAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<decimal?>("PriceInPerMillion")
+                        .HasPrecision(18, 6)
+                        .HasColumnType("TEXT");
+
+                    b.Property<decimal?>("PriceOutPerMillion")
+                        .HasPrecision(18, 6)
+                        .HasColumnType("TEXT");
+
+                    b.Property<long?>("SizeBytes")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("ProviderId", "ModelId");
+
+                    b.ToTable("LlmModels", (string)null);
+                });
+
+            modelBuilder.Entity("ScribeWorks.WebApi.Features.Ai.Data.LlmProvider", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("BaseUrl")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<long?>("CheckedAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("CreditLabel")
+                        .HasColumnType("TEXT");
+
+                    b.Property<long?>("DeletedAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("KeyLast4")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("LimitLabel")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ProtectedApiKey")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ServerLabel")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("StatusSince")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Where")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("LlmProviders", (string)null);
+                });
+
+            modelBuilder.Entity("ScribeWorks.WebApi.Features.Ai.Data.LlmTaskSetting", b =>
+                {
+                    b.Property<string>("Task")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("FallbackModelId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("FallbackProviderId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ModelId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("ProviderId")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Task");
+
+                    b.HasIndex("FallbackProviderId");
+
+                    b.HasIndex("ProviderId");
+
+                    b.ToTable("LlmTaskSettings", (string)null);
+                });
+
             modelBuilder.Entity("ScribeWorks.WebApi.Features.Cleanup.Data.CleanSegment", b =>
                 {
                     b.Property<Guid>("RecordingId")
@@ -475,8 +672,14 @@ namespace ScribeWorks.WebApi.Migrations
                     b.Property<bool>("RerunRequested")
                         .HasColumnType("INTEGER");
 
+                    b.Property<long?>("RetryAt")
+                        .HasColumnType("INTEGER");
+
                     b.Property<int>("Rewrites")
                         .HasColumnType("INTEGER");
+
+                    b.Property<Guid?>("RunId")
+                        .HasColumnType("TEXT");
 
                     b.Property<long?>("StartedAt")
                         .HasColumnType("INTEGER");
@@ -490,6 +693,9 @@ namespace ScribeWorks.WebApi.Migrations
 
                     b.Property<int>("VocabularyFixes")
                         .HasColumnType("INTEGER");
+
+                    b.Property<Guid?>("WaitingForProviderId")
+                        .HasColumnType("TEXT");
 
                     b.HasKey("RecordingId");
 
@@ -917,6 +1123,9 @@ namespace ScribeWorks.WebApi.Migrations
                     b.Property<Guid?>("DefaultTemplateId")
                         .HasColumnType("TEXT");
 
+                    b.Property<bool>("DenyDataCollection")
+                        .HasColumnType("INTEGER");
+
                     b.Property<string>("KeyLast4")
                         .HasColumnType("TEXT");
 
@@ -968,6 +1177,12 @@ namespace ScribeWorks.WebApi.Migrations
                     b.Property<bool>("NotSure")
                         .HasColumnType("INTEGER");
 
+                    b.Property<string>("OverrideModelId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("OverrideProviderId")
+                        .HasColumnType("TEXT");
+
                     b.Property<int>("PartsDone")
                         .HasColumnType("INTEGER");
 
@@ -989,6 +1204,9 @@ namespace ScribeWorks.WebApi.Migrations
 
                     b.Property<Guid?>("RequestedTemplateId")
                         .HasColumnType("TEXT");
+
+                    b.Property<long?>("RetryAt")
+                        .HasColumnType("INTEGER");
 
                     b.Property<int?>("RunnerUpConfidence")
                         .HasColumnType("INTEGER");
@@ -1026,6 +1244,9 @@ namespace ScribeWorks.WebApi.Migrations
 
                     b.Property<long>("UpdatedAt")
                         .HasColumnType("INTEGER");
+
+                    b.Property<Guid?>("WaitingForProviderId")
+                        .HasColumnType("TEXT");
 
                     b.HasKey("RecordingId");
 
@@ -1182,6 +1403,9 @@ namespace ScribeWorks.WebApi.Migrations
 
                     b.Property<int>("Parts")
                         .HasColumnType("INTEGER");
+
+                    b.Property<Guid?>("RunId")
+                        .HasColumnType("TEXT");
 
                     b.Property<string>("SuggestedTitle")
                         .HasMaxLength(200)
@@ -1527,6 +1751,28 @@ namespace ScribeWorks.WebApi.Migrations
                         .HasForeignKey("ClientId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("ScribeWorks.WebApi.Features.Ai.Data.LlmModel", b =>
+                {
+                    b.HasOne("ScribeWorks.WebApi.Features.Ai.Data.LlmProvider", null)
+                        .WithMany()
+                        .HasForeignKey("ProviderId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ScribeWorks.WebApi.Features.Ai.Data.LlmTaskSetting", b =>
+                {
+                    b.HasOne("ScribeWorks.WebApi.Features.Ai.Data.LlmProvider", null)
+                        .WithMany()
+                        .HasForeignKey("FallbackProviderId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("ScribeWorks.WebApi.Features.Ai.Data.LlmProvider", null)
+                        .WithMany()
+                        .HasForeignKey("ProviderId")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("ScribeWorks.WebApi.Features.Cleanup.Data.CleanSegment", b =>
