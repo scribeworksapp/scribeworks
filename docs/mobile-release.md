@@ -42,9 +42,8 @@ sleep 10; gh run watch -R scribeworksapp/scribeworks --exit-status $(gh run list
 
 Internal TestFlight testers see the build 5 to 30 minutes after upload; external testers need Apple's beta review
 (add `-f external=true` to send it).
-Play internal testers see it after the submit. While `releaseStatus` in `eas.json` is `draft`, roll the release out by
-hand in Play Console; once it is `completed`, the internal release rolls out with no Play Console step (see
-[Google Play](#google-play)).
+Play internal testers see it after the submit: `releaseStatus` in `eas.json` is `completed`, so the internal release
+rolls out with no Play Console step (see [Google Play](#google-play)).
 
 ## Every merge goes to testers
 
@@ -331,9 +330,8 @@ other secrets to the repository (see [GitHub secrets](#github-secrets)).
 - A service account invited to it with release permissions.
 - One build uploaded by hand (take the `.aab` from [`app-builds`](#get-the-built-files)) before any API call works.
 - Roll out the first internal release by hand in Play Console (Testing, Internal testing, the release, Roll out).
-  Until one release has been rolled out, Play accepts only drafts from the API, so `eas.json` says
-  `releaseStatus: draft`. After that first release, change it to `completed` so every build rolls out to internal
-  testers on its own.
+  Until one release has been rolled out, Play accepts only drafts from the API, and a submit with `eas.json`'s
+  `releaseStatus: completed` fails. After that first release, every build rolls out to internal testers on its own.
 - The Play service account key on EAS as the **Submissions** key (`eas credentials -p android`, production, Google
   Service Account, the submissions option, not the FCM V1 push notifications one). Without it `--auto-submit` fails
   with `Google Service Account Keys cannot be set up in --non-interactive mode`.
