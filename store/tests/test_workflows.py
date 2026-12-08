@@ -63,6 +63,17 @@ class WorkflowAndGemfileTests(unittest.TestCase):
                      "APP_REVIEW_DEMO_USER", "APP_REVIEW_DEMO_PASSWORD"):
             self.assertIn(f"{name}: ${{{{ secrets.{name} }}}}", job)
 
+    def test_a_push_to_main_builds_submits_and_lists_both_platforms(self):
+        text = (ROOT / ".github" / "workflows" / "mobile-release.yml").read_text()
+        self.assertIn("      - store/**\n", text[:text.index("  workflow_dispatch:")])
+        self.assertIn("(vars.MOBILE_AUTO_PLATFORM || 'all')", text)
+        self.assertNotIn("github.event_name != 'push' && inputs.listing", text)
+        for name, platform in (("listing-ios", "ios"), ("listing-android", "android")):
+            start = text.index(f"  {name}:")
+            job = text[start:text.index("    steps:", start)]
+            self.assertIn("(github.event_name == 'push' || inputs.listing)", job)
+            self.assertIn(f"""contains(fromJSON('["all", "{platform}"]'), needs.guard.outputs.platform)""", job)
+
 
 if __name__ == "__main__":
     unittest.main()
