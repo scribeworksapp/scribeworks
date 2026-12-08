@@ -64,10 +64,12 @@ test('Card_RowMenu_ShouldCallOpenNameOpenMergeAndPlayClip', async ({ mount, page
   });
   const menuButton = item.getByRole('button', { name: 'Actions for Mara Okafor' });
 
-  await item.hover();
-  await menuButton.click();
-  await expect(item.getByRole('menuitem')).toHaveText(['Rename', 'Play a sample', 'Merge into…']);
-  await item.getByRole('menuitem', { name: 'Rename' }).click();
+  // Rename, play and more are always shown, with no hover needed.
+  await expect(item.getByRole('button', { name: 'Rename Mara Okafor' })).toBeVisible();
+  await expect(item.getByRole('button', { name: 'Play a sample of Mara Okafor' })).toBeVisible();
+  await expect(menuButton).toBeVisible();
+
+  await item.getByRole('button', { name: 'Rename Mara Okafor' }).click();
   await expect(component.getByTestId(testIds.nameDialog)).toHaveAttribute(
     'data-speaker-id',
     mara.id,
@@ -75,6 +77,7 @@ test('Card_RowMenu_ShouldCallOpenNameOpenMergeAndPlayClip', async ({ mount, page
   await component.getByTestId(testIds.nameDialog).getByRole('button', { name: 'Cancel' }).click();
 
   await menuButton.click();
+  await expect(item.getByRole('menuitem')).toHaveText(['Merge into…']);
   await item.getByRole('menuitem', { name: 'Merge into…' }).click();
   await expect(component.getByTestId(testIds.mergeDialog)).toHaveAttribute(
     'data-speaker-id',
@@ -82,8 +85,7 @@ test('Card_RowMenu_ShouldCallOpenNameOpenMergeAndPlayClip', async ({ mount, page
   );
   await component.getByTestId(testIds.mergeDialog).getByRole('button', { name: 'Cancel' }).click();
 
-  await menuButton.click();
-  await item.getByRole('menuitem', { name: 'Play a sample' }).click();
+  await item.getByRole('button', { name: 'Play a sample of Mara Okafor' }).click();
   expect(
     await component.locator('audio').evaluate((a: HTMLAudioElement) => a.currentTime),
   ).toBeCloseTo(mara.samples[0].startMs / 1000, 1);
@@ -110,6 +112,8 @@ test('Card_WhenFailed_ShouldShowTheReasonAndRetry', async ({ mount, page }) => {
 
   await expect(speakers).toContainText('Couldn’t identify speakers');
   await expect(speakers).toContainText(golden.speakers.errorLabel!);
+  await expect(speakers.locator('div.bg-danger-soft svg')).toHaveCount(1);
+  await expect(speakers.getByRole('button', { name: 'Retry' }).locator('svg')).toHaveCount(1);
   await speakers.getByRole('button', { name: 'Retry' }).click();
 
   await expect.poll(() => posted).toEqual([{ keepFixes: true, expectedSpeakers: null }]);
@@ -123,6 +127,7 @@ test('Card_WhenOneSpeaker_ShouldOfferIdentifyAgainWithMore', async ({ mount, pag
 
   await expect(speakers).toContainText('One speaker');
   await expect(speakers.getByRole('listitem')).toHaveCount(1);
+  await expect(speakers.getByRole('listitem')).toContainText('One speaker');
   await expect(speakers.getByRole('button', { name: /Merge/ })).toHaveCount(0);
   await speakers.getByRole('button', { name: 'Identify again with 2 or more speakers' }).click();
 
@@ -254,4 +259,64 @@ test('Card_WhenDoneWithNoRows_ShouldSayNoSpeakersFound', async ({ mount, page })
 
   await expect(card(component)).toContainText('No speakers found');
   await expect(card(component).getByRole('button')).toHaveCount(0);
+});
+
+test('Card_RowActions_ShouldBeReachableByKeyboardAndShowTimeUnderTheBar', async ({
+  mount,
+  page,
+}) => {
+  await serve(page, 'speakers');
+  const golden = readGolden('speakers');
+  const mara = golden.speakers.rows.find((r) => r.name === 'Mara Okafor')!;
+  const component = await mount(<SpeakersStory />, route);
+  const item = card(component).locator(`[data-speaker-id="${mara.id}"]`);
+
+  await item.getByRole('button', { name: 'Rename Mara Okafor' }).focus();
+  await expect(item.getByRole('button', { name: 'Rename Mara Okafor' })).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(item.getByRole('button', { name: 'Play a sample of Mara Okafor' })).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(item.getByRole('button', { name: 'Actions for Mara Okafor' })).toBeFocused();
+
+  const bar = await item.locator('[aria-hidden="true"].h-1').boundingBox();
+  const time = await item.getByText(`${mara.talkLabel} · ${mara.sharePct}%`).boundingBox();
+  expect(time!.y).toBeGreaterThan(bar!.y);
+});
+
+test('Card_RowActions_ShouldShowOnHoverOrFocusAndStayInTheTabOrder', async ({ mount, page }) => {
+  await serve(page, 'speakers');
+  const golden = readGolden('speakers');
+  const mara = golden.speakers.rows.find((r) => r.name === 'Mara Okafor')!;
+  const component = await mount(<SpeakersStory />, route);
+  const item = card(component).locator(`[data-speaker-id="${mara.id}"]`);
+  const actions = item.getByRole('button', { name: 'Rename Mara Okafor' }).locator('..');
+
+  await page.mouse.move(0, 0);
+  await expect(actions).toHaveCSS('opacity', '0');
+  await item.hover();
+  await expect(actions).toHaveCSS('opacity', '1');
+  await page.mouse.move(0, 0);
+  await expect(actions).toHaveCSS('opacity', '0');
+  await item.getByRole('button', { name: 'Rename Mara Okafor' }).focus();
+  await expect(actions).toHaveCSS('opacity', '1');
+});
+
+test('Card_PlayWithoutASample_ShouldBeDisabledNotRemoved', async ({ mount, page }) => {
+  const golden = readGolden('speakers');
+  const view = {
+    ...golden,
+    speakers: {
+      ...golden.speakers,
+      rows: golden.speakers.rows.map((r) => ({ ...r, samples: [] })),
+    },
+  };
+  await page.route(`**/api/recordings/${goldenRecordingId}`, (r) =>
+    r.request().method() === 'GET' ? r.fulfill({ json: view }) : r.fallback(),
+  );
+  const component = await mount(<SpeakersStory />, route);
+  await expect(
+    card(component)
+      .getByRole('button', { name: /^Play a sample of/ })
+      .first(),
+  ).toBeDisabled();
 });

@@ -1,4 +1,5 @@
 import { useId, useRef, useState } from 'react';
+import { ForkIcon, PlayIcon } from '../../../components/icons';
 import { ApiError } from '../../../api/client';
 import { merge } from '../../../api/speakers';
 import { useSpeakerActions } from './SpeakerActions';
@@ -84,7 +85,8 @@ export function MergeSpeakerDialog({
         data-speaker-id={speakerId}
         className="panel fixed top-1/2 left-1/2 z-50 grid max-h-[90vh] w-[min(36rem,92vw)] -translate-x-1/2 -translate-y-1/2 gap-3 overflow-y-auto p-4 shadow-xl"
       >
-        <h3 id={titleId} className="text-base font-bold text-ink">
+        <h3 id={titleId} className="flex items-center gap-2 text-base font-bold text-ink">
+          <ForkIcon data-testid="merge-fork-icon" />
           Merge {source.label} into…
         </h3>
         <p className="text-meta text-ink-muted">
@@ -99,14 +101,15 @@ export function MergeSpeakerDialog({
               aria-label={`Play a sample of ${source.label}`}
               onClick={() => playClip(sample.startMs, sample.endMs)}
             >
-              ▶
+              <PlayIcon size={14} />
             </button>
-            <span>
+            <span className="min-w-0 flex-1">
               “{sample.text}”
-              <span className="block text-meta text-ink-muted">
+              <span data-testid="sample-label" className="block font-mono text-meta text-ink-muted">
                 {source.label} · sample 1 of {source.samples.length}
               </span>
             </span>
+            <SpeakerAvatar row={source} size="md" />
           </div>
         )}
         <fieldset className="grid gap-1 text-sm text-ink">

@@ -1,4 +1,5 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { PlayIcon, SearchIcon } from '../../../components/icons';
 import { ApiError } from '../../../api/client';
 import type { SpeakerName } from '../../../api/recordingsTypes';
 import { names as fetchNames, rename } from '../../../api/speakers';
@@ -54,6 +55,10 @@ export function NameSpeakerDialog({
 
   useModal(dialog, onClose, 'input', { outside: true });
 
+  // The popover never runs off the bottom of the window: if it doesn't fit where it opened, it moves up, and
+  // when the window is shorter than the popover it scrolls inside.
+  const [top, setTop] = useState<number | null>(null);
+
   // W7 is a popover under the speaker's turn header (or whatever opened it); with neither on screen it is centred.
   const [anchor] = useState(() => anchorFor(speakerId));
 
@@ -75,6 +80,14 @@ export function NameSpeakerDialog({
       clearTimeout(timer);
     };
   }, [query]);
+
+  useLayoutEffect(() => {
+    const element = dialog.current;
+    if (!element || !anchor) return;
+    const height = element.getBoundingClientRect().height;
+    const fits = anchor.top + height <= window.innerHeight - 8;
+    setTop(fits ? anchor.top : Math.max(8, window.innerHeight - 8 - height));
+  }, [anchor, suggestions.length, sample, error, row]);
 
   if (!row) return null;
   const samples = row.samples.slice(0, 3);
@@ -103,8 +116,12 @@ export function NameSpeakerDialog({
       aria-labelledby={titleId}
       data-testid={testIds.nameDialog}
       data-speaker-id={speakerId}
-      style={anchor ?? undefined}
-      className={`panel fixed z-50 grid w-[min(28rem,92vw)] gap-3 p-4 shadow-xl ${anchor ? '' : 'top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2'}`}
+      style={
+        anchor
+          ? { left: anchor.left, top: top ?? anchor.top, maxHeight: 'calc(100vh - 16px)' }
+          : undefined
+      }
+      className={`panel fixed z-50 grid w-[min(28rem,92vw)] gap-3 overflow-y-auto p-4 shadow-xl ${anchor ? '' : 'top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2'}`}
     >
       <div className="flex items-center gap-2">
         <SpeakerAvatar row={row} size="lg" />
@@ -121,11 +138,11 @@ export function NameSpeakerDialog({
             className="rounded-full bg-ink px-3 py-2 text-white"
             onClick={() => playClip(shown.startMs, shown.endMs)}
           >
-            ▶
+            <PlayIcon size={14} />
           </button>
           <div className="min-w-0 flex-1">
             <p className="text-sm text-ink">“{shown.text}”</p>
-            <p className="text-meta text-ink-muted">
+            <p data-testid="sample-label" className="font-mono text-meta text-ink-muted">
               Sample {sample + 1} of {samples.length} ·{' '}
               {Math.round((shown.endMs - shown.startMs) / 1000)} s
             </p>
@@ -161,15 +178,19 @@ export function NameSpeakerDialog({
         onMerge={() => openMerge(speakerId)}
       />
 
-      <label className="grid gap-1 text-sm text-ink">
+      <label className="relative grid gap-1 text-sm text-ink">
         <span className="sr-only">Name</span>
+        <SearchIcon
+          data-testid="name-search-icon"
+          className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-ink-muted"
+        />
         <input
           ref={input}
           value={name}
           placeholder="Or type a name"
           onChange={(event) => setName(event.target.value)}
           onKeyDown={(event) => event.key === 'Enter' && void save()}
-          className="rounded-lg border border-edge px-3 py-2"
+          className="rounded-lg border border-edge py-2 pr-3 pl-9"
         />
       </label>
       {tooLong && (

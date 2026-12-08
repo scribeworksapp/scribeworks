@@ -94,6 +94,7 @@ export function createFakeSpeakersApi(): FakeSpeakersApi {
         speakerId: s.speakerId ?? '',
         startMs: s.startMs,
         endMs: s.endMs,
+        startLabel: clock(s.startMs),
       })),
     },
     segments: segments.map((s) => ({ ...s })),

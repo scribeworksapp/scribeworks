@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { PlayIcon, PlusIcon, SwapIcon } from '../../../components/icons';
 import { ApiError } from '../../../api/client';
 import { moveSegments } from '../../../api/speakers';
 import { formatClock } from '../formatClock';
@@ -105,8 +106,9 @@ export function SelectionBar() {
             aria-expanded={open}
             disabled={sending}
             onClick={() => setOpen((o) => !o)}
-            className="rounded-lg bg-panel px-3 py-1.5 text-sm font-bold text-ink"
+            className="flex items-center gap-1.5 rounded-lg bg-panel px-3 py-1.5 text-sm font-bold text-ink"
           >
+            <SwapIcon data-testid="move-to-icon" />
             Move to ▾
           </button>
           {open && (
@@ -115,7 +117,7 @@ export function SelectionBar() {
               aria-label={`Move ${count} to`}
               ref={menu}
               onKeyDown={menuKeys}
-              className="absolute bottom-full left-0 z-20 mb-1 grid min-w-56 gap-0.5 rounded-xl border border-edge bg-panel p-1 text-ink shadow-lg"
+              className="absolute bottom-full left-0 z-20 mb-1 grid w-max min-w-56 gap-0.5 rounded-xl border border-edge bg-panel p-1 text-ink shadow-lg"
             >
               <p className="px-2 pt-1 pb-0.5 text-xs font-bold tracking-widest text-ink-muted uppercase">
                 Move {count} to
@@ -130,7 +132,12 @@ export function SelectionBar() {
                   className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-left text-sm hover:bg-signal-soft focus:bg-signal-soft"
                 >
                   <SpeakerAvatar row={row} size="sm" />
-                  {row.label}
+                  <span className="whitespace-nowrap">{row.label}</span>
+                  {row.name !== null && !row.isYou && (
+                    <span className="ml-auto pl-2 font-mono text-meta font-normal whitespace-nowrap text-ink-muted">
+                      was Speaker {row.number}
+                    </span>
+                  )}
                 </button>
               ))}
               <button
@@ -138,9 +145,10 @@ export function SelectionBar() {
                 role="menuitem"
                 disabled={sending}
                 onClick={() => void move(null)}
-                className="rounded-lg border-t border-edge px-2 py-1.5 text-left text-sm hover:bg-signal-soft focus:bg-signal-soft"
+                className="flex items-center gap-2 rounded-lg border-t border-edge px-2 py-1.5 text-left text-sm hover:bg-signal-soft focus:bg-signal-soft"
               >
-                + New speaker
+                <PlusIcon data-testid="new-speaker-icon" />
+                New speaker
               </button>
             </div>
           )}
@@ -149,8 +157,9 @@ export function SelectionBar() {
           type="button"
           disabled={recording.audioUrl === null}
           onClick={() => playClip(startMs, endMs)}
-          className="rounded-lg border border-panel px-3 py-1.5 text-sm font-bold disabled:opacity-50"
+          className="flex items-center gap-1.5 rounded-lg border border-panel px-3 py-1.5 text-sm font-bold disabled:opacity-50"
         >
+          <PlayIcon data-testid="selection-play-icon" />
           Play
         </button>
         <button

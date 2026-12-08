@@ -66,6 +66,7 @@ public class SpeakersShapeTests
         page.Speakers.Rows.Count(r => r.IsYou).ShouldBe(1);
         page.Speakers.Rows.ShouldAllBe(r => r.Samples.Count > 0);
         page.Speakers.Timeline.ShouldNotBeEmpty();
+        page.Speakers.Timeline[0].StartLabel.ShouldBe("00:13:48");
     }
 
     [Test]

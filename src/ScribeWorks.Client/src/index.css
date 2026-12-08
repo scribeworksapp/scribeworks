@@ -77,3 +77,9 @@
            focus-visible:outline-signal;
   }
 }
+
+/* W10: where a split line's second part starts (set from SplitLineMenu with the CSS Custom Highlight API). */
+::highlight(split-part) {
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+}

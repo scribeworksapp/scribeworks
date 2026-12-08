@@ -59,7 +59,7 @@ test('Split_ContextMenuOnAWord_ShouldOfferSplitBeforeThatWord', async ({ mount, 
   await expect(menu.getByRole('menuitem', { name: 'Move this line to' })).toBeVisible();
   await expect(menu.getByRole('menuitem', { name: 'Play from here' })).toBeVisible();
   await expect(
-    menu.getByRole('combobox', { name: 'After the split, the second part is' }),
+    menu.getByRole('button', { name: /After the split, the second part is/ }),
   ).toBeVisible();
 });
 
@@ -88,9 +88,8 @@ test('Split_PickASpeaker_ShouldPostAtCharAndApply', async ({ mount, page }) => {
   await rightClickWord(page, component, 'leave');
   const menu = menuOf(component);
 
-  await menu
-    .getByRole('combobox', { name: 'After the split, the second part is' })
-    .selectOption({ label: dev.label });
+  await menu.getByRole('button', { name: /After the split, the second part is/ }).click();
+  await menu.getByRole('option', { name: dev.label }).click();
   await menu.getByRole('menuitem', { name: 'Split line before “leave”' }).click();
 
   await expect
@@ -111,9 +110,8 @@ test('Split_NewSpeaker_ShouldSendNullAsToSpeakerId', async ({ mount, page }) => 
   await rightClickWord(page, component, 'leave');
   const menu = menuOf(component);
 
-  await menu
-    .getByRole('combobox', { name: 'After the split, the second part is' })
-    .selectOption({ label: 'New speaker' });
+  await menu.getByRole('button', { name: /After the split, the second part is/ }).click();
+  await menu.getByRole('option', { name: 'New speaker' }).click();
   await menu.getByRole('menuitem', { name: 'Split line before “leave”' }).click();
 
   await expect
@@ -291,4 +289,138 @@ test('Split_WhenAnotherMenuOpensBeforeTheReplyArrives_ShouldKeepTheNewMenuOpen',
   await page.waitForTimeout(300);
 
   await expect(menuOf(component)).toBeVisible();
+});
+
+test('Split_ShouldShowAnIconOnEachMenuItem', async ({ mount, page }) => {
+  await serve(page);
+  const component = await mount(<SpeakersStory />, route);
+  await rightClickWord(page, component, 'leave');
+  const menu = menuOf(component);
+
+  await expect(menu.getByTestId('split-icon')).toBeVisible();
+  await expect(menu.getByTestId('move-line-icon')).toBeVisible();
+  await expect(menu.getByTestId('play-from-icon')).toBeVisible();
+});
+
+test('Split_SecondPartPicker_ShouldBeAKeyboardListboxWithAvatars', async ({ mount, page }) => {
+  await serve(page);
+  const posted: unknown[] = [];
+  await page.route(splitPath, (r) => {
+    posted.push(r.request().postDataJSON());
+    return r.fulfill({ json: done });
+  });
+  const component = await mount(<SpeakersStory />, route);
+  await rightClickWord(page, component, 'leave');
+  const menu = menuOf(component);
+  const picker = menu.getByTestId('second-part-picker');
+  await expect(picker.getByRole('img')).toBeVisible();
+  await expect(menu.locator('select')).toHaveCount(0);
+
+  await picker.focus();
+  await page.keyboard.press('ArrowDown');
+  const listbox = menu.getByRole('listbox', { name: 'After the split, the second part is' });
+  await expect(listbox).toBeVisible();
+  await expect(listbox.getByRole('option').first().getByRole('img')).toBeVisible();
+  const focused = listbox.locator('[role="option"]:focus');
+  await expect(focused).toHaveCount(1);
+  const before = await focused.textContent();
+  await page.keyboard.press('ArrowDown');
+  await expect(focused).not.toHaveText(before ?? '');
+  const picked = (await focused.textContent()) ?? '';
+  await page.keyboard.press('Enter');
+
+  await expect(listbox).toHaveCount(0);
+  await expect(picker).toBeFocused();
+  await expect(picker).toContainText(picked);
+  await menu.getByRole('menuitem', { name: 'Split line before “leave”' }).click();
+  await expect
+    .poll(() => posted)
+    .toEqual([{ atChar: line.text.indexOf('leave'), toSpeakerId: expect.any(String) }]);
+  const body = posted[0] as { toSpeakerId: string };
+  const chosen = done.speakers.rows.find((r) => picked.includes(r.label));
+  expect(chosen).toBeDefined();
+  expect(body.toSpeakerId).toBe(chosen!.id);
+});
+
+test('Split_ListboxEscape_ShouldCloseOnlyTheListAndFocusThePicker', async ({ mount, page }) => {
+  await serve(page);
+  const component = await mount(<SpeakersStory />, route);
+  await rightClickWord(page, component, 'leave');
+  const menu = menuOf(component);
+  const picker = menu.getByTestId('second-part-picker');
+  await picker.focus();
+  await page.keyboard.press('ArrowDown');
+  const listbox = menu.getByRole('listbox');
+  await expect(listbox).toBeVisible();
+
+  await page.keyboard.press('Escape');
+
+  await expect(listbox).toHaveCount(0);
+  await expect(menu).toBeVisible();
+  await expect(picker).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(menu).toHaveCount(0);
+});
+
+for (const key of ['Tab', 'Shift+Tab']) {
+  test(`Split_ListboxTab_ShouldStayInsideTheDialog (${key})`, async ({ mount, page }) => {
+    await serve(page);
+    const component = await mount(<SpeakersStory />, route);
+    await rightClickWord(page, component, 'leave');
+    const menu = menuOf(component);
+    const picker = menu.getByTestId('second-part-picker');
+    await picker.focus();
+    await page.keyboard.press('ArrowDown');
+    await expect(menu.getByRole('listbox')).toBeVisible();
+
+    await page.keyboard.press(key);
+
+    await expect(menu.getByRole('listbox')).toHaveCount(0);
+    await expect(menu).toBeVisible();
+    await expect(picker).toBeFocused();
+  });
+}
+
+test('Split_With12Speakers_ShouldKeepEveryOptionReachableInsideTheViewport', async ({
+  mount,
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const rows = Array.from({ length: 12 }, (_, i) => {
+    const base = done.speakers.rows[i % done.speakers.rows.length];
+    return i < done.speakers.rows.length
+      ? base
+      : { ...base, id: `extra-${i}`, number: i + 1, label: `Speaker ${i + 1}`, name: null };
+  });
+  await serve(page, { ...done, speakers: { ...done.speakers, rows } });
+  const component = await mount(<SpeakersStory />, route);
+  await rightClickWord(page, component, 'leave');
+  const menu = menuOf(component);
+  await menu.getByTestId('second-part-picker').click();
+  const options = menu.getByRole('option');
+  await expect(options).toHaveCount(13);
+
+  await options.last().scrollIntoViewIfNeeded();
+  await expect(options.last()).toBeInViewport();
+  const box = (await menu.boundingBox())!;
+  expect(box.y).toBeGreaterThanOrEqual(0);
+  expect(box.y + box.height).toBeLessThanOrEqual(900);
+});
+
+test('Split_ShouldUnderlineTheSecondPartWithADottedLine', async ({ mount, page }) => {
+  await serve(page);
+  const component = await mount(<SpeakersStory />, route);
+  await rightClickWord(page, component, 'leave');
+  await expect(menuOf(component)).toBeVisible();
+
+  const marked = await page.evaluate(() => CSS.highlights.get('split-part')?.size ?? 0);
+  expect(marked).toBe(1);
+  const text = await page.evaluate(() => {
+    const range = [...(CSS.highlights.get('split-part') ?? [])][0] as Range;
+    return range.toString();
+  });
+  expect(text).toBe(line.text.slice(line.text.indexOf('leave')));
+
+  await page.keyboard.press('Escape');
+  expect(await page.evaluate(() => CSS.highlights.has('split-part'))).toBe(false);
 });
