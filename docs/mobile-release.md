@@ -5,12 +5,12 @@ stores. Every journey below is a command you can paste. The listing text and ima
 on EAS, never on a runner.
 
 The workflows. Store submit is started by hand (`workflow_dispatch`) from `main`. Mobile release also starts by hand,
-and it starts itself for testers on a push to `main` that changes the app. Store listing and CI caches start
+and it starts itself on a push to `main` that changes the app or `store/`. Store listing and CI caches start
 themselves, as the Trigger column says:
 
 | Workflow | File | Trigger | Does |
 |---|---|---|---|
-| Mobile release | [mobile-release.yml](../.github/workflows/mobile-release.yml) | By hand, or a push to `main` that changes `src/ScribeWorks.Mobile/**` | Builds on EAS, optionally submits to TestFlight and Play internal testing, [sets up TestFlight](#testflight-testers), pushes the store listing. A push run [builds and submits for testers only](#every-merge-goes-to-testers). |
+| Mobile release | [mobile-release.yml](../.github/workflows/mobile-release.yml) | By hand, or a push to `main` that changes `src/ScribeWorks.Mobile/**` or `store/**` | Builds on EAS, optionally submits to TestFlight and Play internal testing, [sets up TestFlight](#testflight-testers), pushes the store listing. A push run [does all of it, on both platforms](#every-merge-goes-to-testers-and-the-stores). |
 | Store submit | [store-submit.yml](../.github/workflows/store-submit.yml) | By hand | Sends the build testers already have to review. Never pushes the listing. |
 | Store listing | [store-listing.yml](../.github/workflows/store-listing.yml) | Pull requests that touch `store/**` | Pull-request check for `store/`. Not a required check (it is path-filtered). |
 | CI caches | [ci-caches.yml](../.github/workflows/ci-caches.yml) | Push to `main`, or by hand | Saves the Android CI build's caches from `main`. Not part of a release. |
@@ -45,21 +45,24 @@ Internal TestFlight testers see the build 5 to 30 minutes after upload; external
 Play internal testers see it after the submit: `releaseStatus` in `eas.json` is `completed`, so the internal release
 rolls out with no Play Console step (see [Google Play](#google-play)).
 
-## Every merge goes to testers
+## Every merge goes to testers and the stores
 
-A push to `main` that changes the app (`src/ScribeWorks.Mobile/**`) runs Mobile
-release on its own:
-- It builds on EAS and submits the build to testers. Play internal testing rolls it out with no click.
-- It never pushes the store listing.
-- It builds the platform in the `MOBILE_AUTO_PLATFORM` repository variable (`android`, `ios` or `all`; unset means
-  `android`), and uses EAS build credits and a version number like any build.
+A push to `main` that changes the app (`src/ScribeWorks.Mobile/**`) or the listing (`store/**`) runs Mobile release
+on its own, with everything on:
+- It builds on EAS and submits the build to TestFlight and Play internal testing. Play internal testing rolls it out
+  with no click.
+- It sets up TestFlight for the build and pushes the store listing (text, screenshots, and the Play icon and feature
+  graphic). The iOS listing goes in the same run as the build, so the Prepare for Submission version matches it.
+- It never submits for review. That is still [Store submit](../.github/workflows/store-submit.yml), by hand.
+- It covers the platforms in the `MOBILE_AUTO_PLATFORM` repository variable (`android`, `ios` or `all`; unset means
+  `all`), and uses EAS build credits and a version number like any build.
 - `[skip release]` anywhere in the merge commit's message skips it.
 - A second merge while a build runs waits for it (the workflow's concurrency group), and is never cancelled.
 
-To send iOS builds to TestFlight on every merge too:
+To limit merges to Android builds:
 
 ```bash
-gh variable set MOBILE_AUTO_PLATFORM -R scribeworksapp/scribeworks --body all
+gh variable set MOBILE_AUTO_PLATFORM -R scribeworksapp/scribeworks --body android
 ```
 
 ## TestFlight testers
@@ -150,7 +153,8 @@ The text and images in `store/` are the whole listing; nobody edits them in the 
    unit tests, stages the listing, checks the stores' limits and images, and dry-runs both stores. Play validates the
    whole edit and discards it. The App Store dry run only downloads the current listing: it proves the key, the app
    record and the runner, not the text or screenshots, so App Store problems show up at the push.
-2. After the merge, push it. Android alone can go on its own:
+2. The merge pushes it ([every merge goes to the stores](#every-merge-goes-to-testers-and-the-stores)). To push it
+   again by hand, Android alone can go on its own:
 
    ```bash
    gh workflow run mobile-release.yml -R scribeworksapp/scribeworks --ref main -f platform=android -f build=false -f submit=false

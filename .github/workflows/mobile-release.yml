@@ -4,10 +4,10 @@ name: Mobile release
 # information, review details, external groups and testers, from store/ios/testflight and secrets), and pushes the
 # store listing.
 # Run from main: gh workflow run mobile-release.yml -R scribeworksapp/scribeworks --ref main
-# A push to main that changes the app also runs it: build and submit for testers, the platform in the
-# MOBILE_AUTO_PLATFORM repository variable (default android), never the listing. Its TestFlight step sends the build
-# to external testers only when the TESTFLIGHT_EXTERNAL variable is true. "[skip release]" in the head commit's
-# message skips it.
+# A push to main that changes the app or store/ also runs it, with everything on: build and submit for testers, set up
+# TestFlight and push the store listing, for the platform in the MOBILE_AUTO_PLATFORM repository variable (default
+# all). Its TestFlight step sends the build to external testers only when the TESTFLIGHT_EXTERNAL variable is true.
+# "[skip release]" in the head commit's message skips it.
 # Needs the secrets listed in docs/mobile-release.md; each job checks its own first. Until the EXPO_TOKEN secret exists, a
 # push run is skipped with a notice (the TestFlight job too), and a manual run that builds fails, naming what to add. A
 # manual run with build unticked does not need EXPO_TOKEN.
@@ -17,6 +17,7 @@ on:
     branches: [main]
     paths:
       - src/ScribeWorks.Mobile/**
+      - store/**
   workflow_dispatch:
     inputs:
       platform:
@@ -55,7 +56,7 @@ permissions:
 
 # A push has no inputs: these are the push defaults, and a manual run uses its inputs.
 env:
-  RELEASE_PLATFORM: ${{ github.event_name == 'push' && (vars.MOBILE_AUTO_PLATFORM || 'android') || inputs.platform }}
+  RELEASE_PLATFORM: ${{ github.event_name == 'push' && (vars.MOBILE_AUTO_PLATFORM || 'all') || inputs.platform }}
 
 jobs:
   guard:
@@ -63,6 +64,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       run: ${{ steps.token.outputs.run }}
+      platform: ${{ env.RELEASE_PLATFORM }}
     steps:
       - name: Something must be ticked
         if: ${{ github.event_name != 'push' && !inputs.build && !inputs.listing && !inputs.testflight }}
@@ -157,7 +159,10 @@ jobs:
 
   listing-ios:
     needs: [guard, build]
-    if: ${{ !cancelled() && needs.guard.result == 'success' && github.event_name != 'push' && inputs.listing && (inputs.platform == 'all' || inputs.platform == 'ios') && (needs.build.result == 'success' || needs.build.result == 'skipped') }}
+    if: >-
+      ${{ !cancelled() && needs.guard.result == 'success' && (github.event_name == 'push' || inputs.listing)
+      && contains(fromJSON('["all", "ios"]'), needs.guard.outputs.platform)
+      && (needs.build.result == 'success' || (needs.build.result == 'skipped' && github.event_name != 'push')) }}
     runs-on: ${{ vars.STORE_IOS_RUNNER || 'ubuntu-latest' }}
     env:
       ASC_API_KEY_ID: ${{ secrets.ASC_API_KEY_ID }}
@@ -197,7 +202,7 @@ jobs:
     if: >-
       ${{ !cancelled() && needs.guard.result == 'success' && needs.guard.outputs.run == 'true'
       && (github.event_name == 'push' || inputs.testflight)
-      && contains(fromJSON('["all", "ios"]'), github.event_name == 'push' && (vars.MOBILE_AUTO_PLATFORM || 'android') || inputs.platform)
+      && contains(fromJSON('["all", "ios"]'), needs.guard.outputs.platform)
       && ((needs.build.result == 'success' && (github.event_name == 'push' || inputs.submit)) || needs.build.result == 'skipped') }}
     runs-on: ubuntu-latest
     # Apple takes 5 to 30 minutes to process an upload; store/testflight.py waits up to 60.
@@ -232,7 +237,10 @@ jobs:
 
   listing-android:
     needs: [guard, build]
-    if: ${{ !cancelled() && needs.guard.result == 'success' && github.event_name != 'push' && inputs.listing && (inputs.platform == 'all' || inputs.platform == 'android') && (needs.build.result == 'success' || needs.build.result == 'skipped') }}
+    if: >-
+      ${{ !cancelled() && needs.guard.result == 'success' && (github.event_name == 'push' || inputs.listing)
+      && contains(fromJSON('["all", "android"]'), needs.guard.outputs.platform)
+      && (needs.build.result == 'success' || needs.build.result == 'skipped') }}
     runs-on: ubuntu-latest
     env:
       GOOGLE_PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
