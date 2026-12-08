@@ -3,6 +3,7 @@ using Agoda.IoC.Core;
 using Microsoft.EntityFrameworkCore;
 using ScribeWorks.WebApi.Data;
 using ScribeWorks.WebApi.Features.Accounts;
+using ScribeWorks.WebApi.Features.Ai.Routing;
 using ScribeWorks.WebApi.Features.Summaries;
 using ScribeWorks.WebApi.Features.Summaries.Engine;
 using ScribeWorks.WebApi.Features.Summaries.Llm;
@@ -18,7 +19,7 @@ namespace ScribeWorks.WebApi.Features.SummaryTemplates;
 public sealed class SummaryTryService(
     AppDbContext db,
     ICurrentUser currentUser,
-    ILlmSettings llmSettings,
+    ILlmRouter router,
     ISummaryEngine engine,
     TimeProvider clock) : ISummaryTryService
 {
@@ -30,8 +31,8 @@ public sealed class SummaryTryService(
         var recording = await db.Recordings.AsNoTracking()
             .SingleOrDefaultAsync(r => r.Id == request.RecordingId && r.UserId == userId && r.DeletedAt == null)
             ?? throw new NotFoundException("Recording not found.");
-        var setup = await llmSettings.GetAsync(CancellationToken.None);
-        if (setup.Endpoint == null)
+        var route = await router.RouteAsync(LlmTask.Summary, null, CancellationToken.None);
+        if (route == null)
         {
             throw new ConflictException(await NotSetUpMessageAsync(userId));
         }
@@ -49,7 +50,8 @@ public sealed class SummaryTryService(
             result = await engine.SummariseAsync(
                 template,
                 new TranscriptInput(recording.Title, recording.Language, recording.DurationMs, segments),
-                setup.Endpoint,
+                route,
+                new LlmRun(Guid.NewGuid(), recording.Id, LlmTask.Summary, LlmCallKind.Test, userId),
                 [],
                 new Progress<PartProgress>(),
                 CancellationToken.None);

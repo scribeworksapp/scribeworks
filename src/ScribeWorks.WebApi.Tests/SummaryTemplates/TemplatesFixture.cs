@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using ScribeWorks.WebApi.Features.Summaries.Engine;
 using ScribeWorks.WebApi.Features.Summaries.Llm;
+using ScribeWorks.WebApi.Tests.Ai.Kit;
 using ScribeWorks.WebApi.Tests.Recordings;
 
 namespace ScribeWorks.WebApi.Tests.SummaryTemplates;
@@ -18,6 +19,8 @@ public abstract class TemplatesFixture : RecordingsFixture
 
     protected FakeLlmSettings Settings { get; } = new();
 
+    protected AiKit Ai => new(Factory.Services, Clock);
+
     protected override Action<IServiceCollection>? ConfigureTestServices => services =>
     {
         services.RemoveAll<ISummaryEngine>();
@@ -27,12 +30,13 @@ public abstract class TemplatesFixture : RecordingsFixture
     };
 
     [SetUp]
-    public void ResetDoubles()
+    public async Task ResetDoubles()
     {
         Engine.Markdown = FakeSummaryEngine.MARKDOWN;
         Engine.Failure = null;
         Engine.Parts = 2;
         Settings.Setup = FakeLlmSettings.SetUp;
+        await Ai.SetUpDefaultAsync();
     }
 
     protected static object SaveBody(string name = "Customer call", string scope = "personal", string whenToUse = "Calls with a customer.", bool inDetect = true, string[]? headings = null, string instructions = "Keep their words.")

@@ -10,6 +10,7 @@ public static class SummaryStates
     public const string Detecting = "detecting";
     public const string Summarising = "summarising";
     public const string Combining = "combining";
+    public const string Waiting = "waiting";
     public const string Failed = "failed";
     public const string Ready = "ready";
 }

@@ -7,6 +7,7 @@ using ScribeWorks.WebApi.Features.Summaries.Data;
 using ScribeWorks.WebApi.Features.Summaries.Engine;
 using ScribeWorks.WebApi.Features.Summaries.Llm;
 using ScribeWorks.WebApi.Features.Summaries.Templates;
+using ScribeWorks.WebApi.Tests.Ai.Kit;
 using ScribeWorks.WebApi.Tests.Summaries.Settings;
 
 namespace ScribeWorks.WebApi.Tests.Summaries.Pipeline;
@@ -29,6 +30,8 @@ public abstract class RunnerFixture : ApiTestFixture
     protected SummarySeed Seed { get; private set; } = null!;
 
     protected SummaryProbe Probe { get; private set; } = null!;
+
+    protected AiKit Ai => new(Factory.Services, Clock);
 
     protected override Action<IServiceCollection>? ConfigureTestServices => services =>
     {
@@ -54,9 +57,10 @@ public abstract class RunnerFixture : ApiTestFixture
     }
 
     [SetUp]
-    public void ResetDoubles()
+    public async Task ResetDoubles()
     {
         Settings.Setup = FakeLlmSettings.Default();
+        await Ai.SetUpDefaultAsync(baseUrl: "https://example.com/v1");
         Detector.Reset();
         Engine.Reset();
     }

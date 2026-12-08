@@ -182,8 +182,8 @@ export function CleanupSection() {
                 model.canEdit ? (
                   <>
                     Add one in{' '}
-                    <a href="/settings/summaries" className="underline">
-                      Settings › Summaries
+                    <a href="/settings/ai" className="underline">
+                      Settings › AI
                     </a>{' '}
                     and new recordings get cleaned up.
                   </>
@@ -199,7 +199,7 @@ export function CleanupSection() {
                       <span className="font-mono">{model.address}</span>
                     </>
                   )}
-                  . An admin sets it in Settings › Summaries.
+                  . An admin sets it in Settings › AI.
                 </>
               )}
             </p>

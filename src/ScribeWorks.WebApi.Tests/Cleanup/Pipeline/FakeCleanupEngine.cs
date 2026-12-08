@@ -40,7 +40,7 @@ public sealed class FakeCleanupEngine : ICleanupEngine
         await _gate.Task;
         progress.Report(new CleanupProgress(1, 1));
         return Script?.Invoke(input)
-            ?? new CleanupOutput([.. input.Segments.Select(s => new CleanSegmentResult(s.Index, s.Text, false, false, []))], [], 0, 0, 0, 0);
+            ?? new CleanupOutput([.. input.Segments.Select(s => new CleanSegmentResult(s.Index, s.Text, false, false, []))], [], 0, 0, 0, 0, input.Route.Primary, false);
     }
 
     private static TaskCompletionSource Open()

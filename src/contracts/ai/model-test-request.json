@@ -1,0 +1,8 @@
+{
+  "model": {
+    "providerId": "6b1d2e0a-4c5f-4a7e-9d21-0f3a8c5b7e11",
+    "modelId": "anthropic/claude-haiku-5.5"
+  },
+  "task": "summary",
+  "recordingId": "0193b2f4-1111-7000-8000-000000000001"
+}

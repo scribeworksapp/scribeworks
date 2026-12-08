@@ -1,5 +1,6 @@
 using ScribeWorks.WebApi.Features.Summaries.Data;
 using ScribeWorks.WebApi.Features.Summaries.Llm;
+using ScribeWorks.WebApi.Tests.Ai.Kit;
 
 namespace ScribeWorks.WebApi.Tests.Summaries.Pipeline;
 
@@ -34,7 +35,7 @@ public class QueueAfterUploadTests : QueueFixture
     [Test]
     public async Task AfterUpload_WhenNotSetUp_ShouldMarkNotSetUp()
     {
-        Settings.Setup = FakeLlmSettings.Ready() with { Endpoint = null };
+        await Ai.ClearTasksAsync();
 
         var id = await UploadAsync();
         await WhenIdleAsync();
@@ -70,7 +71,8 @@ public class QueueAfterUploadTests : QueueFixture
     [Test]
     public async Task Requested_WhenAutoOff_ShouldStillQueue()
     {
-        Settings.Setup = FakeLlmSettings.Ready() with { Endpoint = null, AutoSummarise = false };
+        await Ai.ClearTasksAsync();
+        Settings.Setup = FakeLlmSettings.Ready() with { AutoSummarise = false };
         var id = await UploadAsync(words: 10);
         var template = Guid.NewGuid();
 

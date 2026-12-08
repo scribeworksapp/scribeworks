@@ -16,7 +16,7 @@ public class SummaryEngineTests
         var progress = new EngineFixtures.Recorder();
 
         var result = await new SummaryEngine(client).SummariseAsync(
-            EngineFixtures.Meeting, EngineFixtures.Transcript(5), EngineFixtures.Endpoint(8192), [], progress, CancellationToken.None);
+            EngineFixtures.Meeting, EngineFixtures.Transcript(5), EngineFixtures.Route(8192), EngineFixtures.Run(), [], progress, CancellationToken.None);
 
         client.Calls.Count.ShouldBe(1);
         result.Parts.ShouldBe(1);
@@ -31,7 +31,7 @@ public class SummaryEngineTests
         var client = new ScriptedLlmClient((_, _) => "Title: \"Weekly planning.\"\n" + Done);
 
         var result = await new SummaryEngine(client).SummariseAsync(
-            EngineFixtures.Meeting, EngineFixtures.Transcript(5), EngineFixtures.Endpoint(8192), [], new EngineFixtures.Recorder(), CancellationToken.None);
+            EngineFixtures.Meeting, EngineFixtures.Transcript(5), EngineFixtures.Route(8192), EngineFixtures.Run(), [], new EngineFixtures.Recorder(), CancellationToken.None);
 
         result.SuggestedTitle.ShouldBe("Weekly planning");
         result.Markdown.ShouldNotContain("Title:");
@@ -42,13 +42,13 @@ public class SummaryEngineTests
     public async Task Summarise_WhenPartsSaved_ShouldResumeAtFirstMissingPart()
     {
         var transcript = EngineFixtures.Transcript(120);
-        var endpoint = EngineFixtures.Endpoint(8192);
+        var route = EngineFixtures.Route(8192);
         var parts = TranscriptSplitter.Split(transcript.Segments, TokenEstimate.PartBudgetTokens(8192));
         var saved = parts.Take(2).Select(p => new PartNote(p.Index, p.FirstSegmentIndex, p.LastSegmentIndex, "saved notes")).ToList();
         var client = new ScriptedLlmClient((_, _) => Done);
         var progress = new EngineFixtures.Recorder();
 
-        await new SummaryEngine(client).SummariseAsync(EngineFixtures.Meeting, transcript, endpoint, saved, progress, CancellationToken.None);
+        await new SummaryEngine(client).SummariseAsync(EngineFixtures.Meeting, transcript, route, EngineFixtures.Run(), saved, progress, CancellationToken.None);
 
         // Parts left (each one request) plus one combine.
         client.Calls.Count.ShouldBe(parts.Count - 2 + 1);
@@ -67,7 +67,7 @@ public class SummaryEngineTests
         var client = new ScriptedLlmClient((messages, n) => n <= partCount || messages[0].Content.Contains("shorter combined notes") ? big[..(big.Length / 2)] : Done);
 
         var result = await new SummaryEngine(client).SummariseAsync(
-            EngineFixtures.Meeting, transcript, EngineFixtures.Endpoint(8192), [], new EngineFixtures.Recorder(), CancellationToken.None);
+            EngineFixtures.Meeting, transcript, EngineFixtures.Route(8192), EngineFixtures.Run(), [], new EngineFixtures.Recorder(), CancellationToken.None);
 
         client.Calls.Count(c => c[0].Content.Contains("shorter combined notes")).ShouldBeGreaterThan(0);
         client.Calls.Count(c => c[0].Content.Contains("one finished summary")).ShouldBe(1);
@@ -83,7 +83,7 @@ public class SummaryEngineTests
             : Done);
 
         var thrown = await Should.ThrowAsync<LlmFailureException>(() => new SummaryEngine(client).SummariseAsync(
-            EngineFixtures.Meeting, transcript, EngineFixtures.Endpoint(8192), [], new EngineFixtures.Recorder(), CancellationToken.None));
+            EngineFixtures.Meeting, transcript, EngineFixtures.Route(8192), EngineFixtures.Run(), [], new EngineFixtures.Recorder(), CancellationToken.None));
 
         thrown.Failure.Kind.ShouldBe(LlmFailureKind.TimedOut);
         thrown.Message.ShouldStartWith("Part 2 of ");
@@ -99,7 +99,7 @@ public class SummaryEngineTests
             : "## Overview\nA long talk.\n## Key points\n" + string.Join("", Enumerable.Range(1, parts.Count).Select(i => $"- Part {i} point [{i:00}:05]\n")));
 
         var result = await new SummaryEngine(client).SummariseAsync(
-            EngineFixtures.Meeting, transcript, EngineFixtures.Endpoint(8192), [], new EngineFixtures.Recorder(), CancellationToken.None);
+            EngineFixtures.Meeting, transcript, EngineFixtures.Route(8192), EngineFixtures.Run(), [], new EngineFixtures.Recorder(), CancellationToken.None);
 
         var combine = client.Calls[^1];
         combine[0].Content.ShouldContain("Never drop a time");
@@ -121,7 +121,7 @@ public class SummaryEngineTests
         var client = new ScriptedLlmClient((messages, _) => "## Key points\n- The plumber is coming on Thursday\n- Measure the back room\n- Something unrelated about budgets\n");
 
         var result = await new SummaryEngine(client).SummariseAsync(
-            EngineFixtures.Meeting, transcript, EngineFixtures.Endpoint(4096), [], new EngineFixtures.Recorder(), CancellationToken.None);
+            EngineFixtures.Meeting, transcript, EngineFixtures.Route(4096), EngineFixtures.Run(), [], new EngineFixtures.Recorder(), CancellationToken.None);
 
         result.Parts.ShouldBeGreaterThan(1);
         result.Markdown.ShouldContain("- The plumber is coming on Thursday [01:00]");
@@ -141,7 +141,7 @@ public class SummaryEngineTests
         var client = new ScriptedLlmClient((_, _) => "## Key points\n[00:30]\n- The plumber is coming on Thursday to fix the tap [051:20]\n");
 
         var result = await new SummaryEngine(client).SummariseAsync(
-            EngineFixtures.Meeting, transcript, EngineFixtures.Endpoint(8192), [], new EngineFixtures.Recorder(), CancellationToken.None);
+            EngineFixtures.Meeting, transcript, EngineFixtures.Route(8192), EngineFixtures.Run(), [], new EngineFixtures.Recorder(), CancellationToken.None);
 
         result.Markdown.ShouldBe("## Key points\n- The plumber is coming on Thursday to fix the tap [01:00]\n");
     }

@@ -9,6 +9,7 @@ using ScribeWorks.WebApi.Features.Cleanup.Engine;
 using ScribeWorks.WebApi.Features.Cleanup.Pipeline;
 using ScribeWorks.WebApi.Features.Live;
 using ScribeWorks.WebApi.Features.Recordings.Contracts;
+using ScribeWorks.WebApi.Tests.Ai.Kit;
 using ScribeWorks.WebApi.Tests.Speakers;
 
 namespace ScribeWorks.WebApi.Tests.Cleanup.Pipeline;
@@ -47,8 +48,7 @@ public abstract class PipelineFixture : CleanupFixture
 
     protected async Task<Guid> RecordingAsync(int segments = 4)
     {
-        var setup = Settings.Setup;
-        Settings.Setup = setup with { Endpoint = null };
+        await Ai.ClearTasksAsync();
         try
         {
             var request = new CreateRecordingRequest(
@@ -61,7 +61,7 @@ public abstract class PipelineFixture : CleanupFixture
         }
         finally
         {
-            Settings.Setup = setup;
+            await Ai.SetUpDefaultAsync();
         }
     }
 

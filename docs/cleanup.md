@@ -6,9 +6,9 @@ is never changed. Every recording keeps both, and a switch on the recording move
 
 ## What it needs
 
-Clean-up uses the AI model the summaries use, the one endpoint an admin sets under Settings › Summaries or with the
-`SCRIBEWORKS_LLM_*` variables ([docs/summaries.md](summaries.md)). With no model set up, nothing is cleaned up, and
-Settings › Clean-up says so. There is no second connection to configure.
+Clean-up runs on the model an admin picks for the Clean-up task under Settings › AI, or on the Default model when none is
+picked. It can have a fallback of its own ([docs/ai-models.md](ai-models.md)). With no model set up, nothing is cleaned up,
+and Settings › Clean-up says so. Settings › Clean-up shows which model the task uses.
 
 ## What leaves the server
 
@@ -18,9 +18,9 @@ For each recording, clean-up sends the AI model:
 - your vocabulary: your words and the server's, as write-as and heard-as pairs;
 - the mode you chose (Verbatim, Light or Polished).
 
-Audio is never sent. If the endpoint is a cloud service, the
-transcript text goes to that service, so point it at a model you trust with that text. Settings › Clean-up shows the
-address the text goes to. The server's logs name ids, counts and failure kinds, never transcript or vocabulary words.
+Audio is never sent. If the model is a Cloud one, the
+transcript text goes to that provider, so pick a model you trust with that text. Settings › AI marks each model Local or
+Cloud, and a Local model never falls back to a Cloud one. The server's logs name ids, counts and failure kinds, never transcript or vocabulary words.
 
 ## Modes
 

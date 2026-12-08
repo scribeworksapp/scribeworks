@@ -57,7 +57,7 @@ The speaker engine's tests need `ffmpeg` on the PATH and the speaker models. Fet
 | `SCRIBEWORKS_DB_PATH` | SQLite file, default `/data/scribe-works.db` |
 | `SCRIBEWORKS_BLOB_PATH` | Folder for uploaded audio, default `/data/blobs`. Keep it on the same named volume as the database, not on a NAS path |
 | `SCRIBEWORKS_SEQ_URL`, `SCRIBEWORKS_SEQ_API_KEY` | When set, logs go to Seq as well as the console |
-| `SCRIBEWORKS_LLM_BASE_URL`, `SCRIBEWORKS_LLM_API_KEY`, `SCRIBEWORKS_LLM_MODEL`, `SCRIBEWORKS_LLM_CONTEXT_TOKENS`, `SCRIBEWORKS_LLM_TIMEOUT_SECONDS` | The AI model that writes summaries and cleans up transcripts: one OpenAI-compatible endpoint (base URL ending in `/v1` or the like), an optional API key, the model name, and its context window in tokens (default `8192`), and how many seconds to wait for one answer (10 to 3600, default `120`; raise it for a slow local model). Unset means an admin sets the endpoint in Settings › Summaries. Any of them that is set wins over Settings and locks that field there. A context window that isn't a whole number of at least 1, or a timeout outside 10 to 3600, is ignored. See [docs/summaries.md](docs/summaries.md) |
+| `SCRIBEWORKS_LLM_BASE_URL`, `SCRIBEWORKS_LLM_API_KEY`, `SCRIBEWORKS_LLM_MODEL`, `SCRIBEWORKS_LLM_CONTEXT_TOKENS`, `SCRIBEWORKS_LLM_TIMEOUT_SECONDS` | An OpenAI-compatible endpoint (base URL ending in `/v1` or the like), an optional API key, the model name, its context window in tokens (default `8192`), and how many seconds to wait for one answer (10 to 3600, default `120`; raise it for a slow local model). When the base URL is set, Settings › AI shows a locked Custom provider "From environment" and uses its model as the locked Default. Unset means an admin adds providers in Settings › AI. A context window that isn't a whole number of at least 1, or a timeout outside 10 to 3600, is ignored. See [docs/ai-models.md](docs/ai-models.md) |
 | `SCRIBEWORKS_PUBLIC_URL` | The address people and phones reach the server at, such as `https://scribe.example.com`. It is also the address in invite links, recording share links and the MCP address agents are given. Open the web app at exactly this origin: live updates refuse (403) a browser on any other, so set it behind a TLS proxy or when people use another host name ([docs/live-updates.md](docs/live-updates.md)) |
 | `SCRIBEWORKS_REDIS_URL` | Redis for the event queue and the live-updates backplane, when more than one instance runs. Unset is in-memory, one instance only. With it set, the event queue and webhook retries live in Redis too; see [docs/webhooks.md](docs/webhooks.md) |
 | `SCRIBEWORKS_DB_CONNECTION` | An Npgsql connection string. Set, the app uses Postgres for the database and keeps its sign-in keys in it. Unset, SQLite at `SCRIBEWORKS_DB_PATH` as today. See [docs/database.md](docs/database.md) |
@@ -68,7 +68,7 @@ The speaker engine's tests need `ffmpeg` on the PATH and the speaker models. Fet
 
 ## Clean-up and vocabulary
 
-After an upload, ScribeWorks can tidy the transcript with the same AI model the summaries use: punctuation, paragraphs,
+After an upload, ScribeWorks can tidy the transcript with the model an admin picks for clean-up in Settings › AI: punctuation, paragraphs,
 fewer fillers, and your own words spelt the way you want them. The raw transcript stays as it was, and each recording
 switches between Clean, Changes and Raw. Clean-up sends the AI model the transcript's text and your vocabulary, never audio.
 It does nothing until an AI model is set up. Vocabulary is a personal list plus a server list that admins edit, and both
@@ -79,10 +79,11 @@ phone does with the list.
 
 Each recording can get a summary: an overview, then sections such as key points, decisions and action items, written from
 the transcript by an AI model. ScribeWorks sends the model the title, the language, the timestamps and the transcript text,
-never audio. It needs one OpenAI-compatible endpoint, which can be a cloud service or a model you run yourself, set under
-Settings › Summaries or with the `SCRIBEWORKS_LLM_*` variables. With none set, no summaries are written and nothing else
-breaks. [docs/summaries.md](docs/summaries.md) covers the endpoint, running a local model with llama.cpp, the admin
-settings and the templates.
+never audio. An admin adds providers under Settings › AI (OpenRouter, a local server or any OpenAI-compatible endpoint),
+picks a model and an optional fallback for each task, and sees tokens and cost. A task on a local model never falls back
+to a cloud one. Everyone else gets a read-only view. With no model set, no summaries are written and nothing else
+breaks. [docs/ai-models.md](docs/ai-models.md) covers providers, fallbacks and cost, and
+[docs/summaries.md](docs/summaries.md) covers running a local model with llama.cpp, the admin settings and the templates.
 
 ## Agents (MCP)
 

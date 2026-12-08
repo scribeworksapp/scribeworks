@@ -56,7 +56,7 @@ public class RunnerEventsTests : PipelineFixture
         await Seed.TranscriptAsync(id, CleanTranscriptState.Queued);
         Engine.Script = input => new CleanupOutput(
             [.. input.Segments.Select(s => new CleanSegmentResult(s.Index, $"clean {s.Index}", false, false, []))],
-            [new FailedPart(1, 2, 3)], 0, 0, 0, 0, Features.Summaries.Llm.LlmFailureKind.TimedOut);
+            [new FailedPart(1, 2, 3)], 0, 0, 0, 0, input.Route.Primary, false, Features.Summaries.Llm.LlmFailureKind.TimedOut);
 
         await RunAsync(id);
 
@@ -68,7 +68,7 @@ public class RunnerEventsTests : PipelineFixture
     {
         var id = await RecordingAsync(2);
         await Seed.TranscriptAsync(id, CleanTranscriptState.Queued);
-        Engine.Script = input => new CleanupOutput([], [new FailedPart(0, 0, 1)], 0, 0, 0, 0, Features.Summaries.Llm.LlmFailureKind.Unauthorized);
+        Engine.Script = input => new CleanupOutput([], [new FailedPart(0, 0, 1)], 0, 0, 0, 0, input.Route.Primary, false, Features.Summaries.Llm.LlmFailureKind.BadResponse);
 
         await RunAsync(id);
 

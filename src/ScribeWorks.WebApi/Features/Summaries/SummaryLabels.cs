@@ -8,6 +8,9 @@ public static class SummaryLabels
 {
     public const int POLL_MS = 3000;
 
+    // D16: the provider is down and the job tries again every 5 minutes.
+    public const string WAITING_FOR_MODEL = "Waiting for the AI model";
+
     // Under this many words a transcript is not summarised automatically (S15).
     public const int TOO_SHORT_WORDS = Engine.SpeechLength.MIN_WORDS;
 
@@ -21,11 +24,12 @@ public static class SummaryLabels
         SummaryState.Detecting => SummaryStates.Detecting,
         SummaryState.Summarising => SummaryStates.Summarising,
         SummaryState.Combining => SummaryStates.Combining,
+        SummaryState.Waiting => SummaryStates.Waiting,
         SummaryState.Failed => SummaryStates.Failed,
         _ => SummaryStates.Ready,
     };
 
-    public static bool IsRunning(SummaryState state) => state is SummaryState.Queued or SummaryState.Detecting or SummaryState.Summarising or SummaryState.Combining;
+    public static bool IsRunning(SummaryState state) => state is SummaryState.Queued or SummaryState.Detecting or SummaryState.Summarising or SummaryState.Combining or SummaryState.Waiting;
 
     // "Summarising part 3 of 5" only when there is more than one part; a single part is just "Summarising".
     public static string StateLabel(SummaryState state, int partsDone, int partsTotal) => state switch
@@ -34,6 +38,7 @@ public static class SummaryLabels
         SummaryState.Detecting => "Detecting the type",
         SummaryState.Summarising => partsTotal > 1 ? $"Summarising part {Math.Min(partsDone + 1, partsTotal)} of {partsTotal}" : "Summarising",
         SummaryState.Combining => partsTotal > 1 ? $"Combining {partsTotal} parts" : "Combining",
+        SummaryState.Waiting => WAITING_FOR_MODEL,
         SummaryState.Failed => "Summary failed",
         _ => "Ready",
     };
@@ -109,6 +114,7 @@ public static class SummaryLabels
         SummaryState.Detecting => "Detecting type",
         SummaryState.Summarising => partsTotal > 1 ? $"Part {Math.Min(partsDone + 1, partsTotal)} of {partsTotal}" : "Summarising",
         SummaryState.Combining => "Combining",
+        SummaryState.Waiting => WAITING_FOR_MODEL,
         _ => "Queued",
     };
 

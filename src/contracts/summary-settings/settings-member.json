@@ -27,9 +27,7 @@
   },
   "privacy": {
     "isSetUp": true,
-    "host": "openrouter.ai",
-    "url": "https://openrouter.ai/api/v1",
-    "model": "meta-llama/llama-3.1-8b-instruct",
+    "note": "Transcript text for 1 of 3 tasks leaves your network, to OpenRouter and the model's host. OpenRouter is set to use only hosts that don't keep the text. Audio never goes to an LLM.",
     "adminName": "Joel"
   },
   "admin": null

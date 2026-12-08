@@ -12,6 +12,9 @@ namespace ScribeWorks.WebApi.Features.Cleanup;
 // The words the pill, the card and the banners use (S9 to S16, W6, W7). Pure: every label is made from stored values.
 public static class CleanupLabels
 {
+    // D16: the provider is down and the job tries again every 5 minutes.
+    public const string WAITING_FOR_MODEL = "Waiting for the AI model";
+
     private static readonly CultureInfo Culture = CultureInfo.InvariantCulture;
 
     public static string Mode(CleanupMode mode) => mode switch
@@ -46,6 +49,7 @@ public static class CleanupLabels
             CleanTranscriptState.Queued => "Waiting to clean up",
             CleanTranscriptState.Running => $"Cleaning up {Percent(row)}%",
             CleanTranscriptState.Partial => $"Cleaned {row.PartsDone} of {row.PartsTotal} parts",
+            CleanTranscriptState.Waiting => WAITING_FOR_MODEL,
             CleanTranscriptState.Failed => "Clean-up failed",
             _ => $"Cleaned · {Mode(row.Mode ?? row.RequestedMode)}",
         };
@@ -55,6 +59,7 @@ public static class CleanupLabels
         CleanTranscriptState.Queued => CleanupStates.Queued,
         CleanTranscriptState.Running => CleanupStates.Running,
         CleanTranscriptState.Partial => CleanupStates.Partial,
+        CleanTranscriptState.Waiting => CleanupStates.Waiting,
         CleanTranscriptState.Failed => CleanupStates.Failed,
         _ => CleanupStates.Ready,
     };

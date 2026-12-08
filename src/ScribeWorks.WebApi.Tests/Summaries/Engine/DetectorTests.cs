@@ -12,7 +12,7 @@ public class DetectorTests
     private static readonly DetectCandidate[] Candidates = [Meeting, Interview, General];
 
     private static Task<DetectResult> Run(ScriptedLlmClient client, int minutes = 20)
-        => new Detector(client).DetectAsync(EngineFixtures.Transcript(minutes), Candidates, EngineFixtures.Endpoint(8192), CancellationToken.None);
+        => new Detector(client).DetectAsync(EngineFixtures.Transcript(minutes), Candidates, EngineFixtures.Route(8192), EngineFixtures.Run(), CancellationToken.None);
 
     [Test]
     public async Task Detect_WhenModelWrapsJsonInFence_ShouldParse()

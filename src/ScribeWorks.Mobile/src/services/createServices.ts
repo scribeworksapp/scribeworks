@@ -1,4 +1,5 @@
 import { createLiveConnection } from '@scribeworks/core';
+import { createAi } from './ai';
 import { createApi } from './api';
 import { createDecoder } from './decoder';
 import { createDiarizeStage } from './diarizeStage';
@@ -77,6 +78,7 @@ export function createServices(): Services {
     pendingNames: createPendingNames(),
     webhooks: createWebhooks(session),
     agents: createAgents(session),
+    ai: createAi(session),
     session,
     transcriber,
     decoder,

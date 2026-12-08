@@ -55,9 +55,9 @@ test('member sees the model block read-only', async ({ mount }) => {
 
   const block = component.getByTestId('cleanup-model');
   await expect(block).toContainText('qwen2.5:14b');
-  await expect(block).toContainText('ollama.internal:11434');
+  await expect(block).toContainText('Home server');
   await expect(block).toContainText('Audio is never sent.');
-  await expect(block).toContainText('An admin sets it in Settings › Summaries.');
+  await expect(block).toContainText('An admin sets it in Settings › AI.');
   await expect(block).not.toContainText('AI model.');
   await expect(block.getByRole('link')).toHaveCount(0);
   await expect(block.getByRole('textbox')).toHaveCount(0);
@@ -65,9 +65,9 @@ test('member sees the model block read-only', async ({ mount }) => {
 
 test('not set up shows the admin link only to admins', async ({ mount }) => {
   const asAdmin = await mount(<CleanupSectionStory routes={{ [get]: notSetUp }} />);
-  await expect(asAdmin.getByRole('link', { name: 'Settings › Summaries' })).toHaveAttribute(
+  await expect(asAdmin.getByRole('link', { name: 'Settings › AI' })).toHaveAttribute(
     'href',
-    '/settings/summaries',
+    '/settings/ai',
   );
   await asAdmin.unmount();
 

@@ -28,6 +28,8 @@ test('settings: section tabs', async ({ mount }) => {
     'Summary templates',
     'Agents',
     'Webhooks',
+    'AI',
+    'Usage',
     'People',
     'Sign-in',
     'Storage',
@@ -98,6 +100,8 @@ test('settings: a member sees no This server group', async ({ mount, page }) => 
     'Summary templates',
     'Agents',
     'Webhooks',
+    'AI',
+    'Usage',
   ]);
   await expect(component.getByRole('heading', { name: 'This server', exact: true })).toHaveCount(0);
   await expect(component.getByRole('tab', { name: 'Server webhooks' })).toHaveCount(0);
@@ -153,4 +157,21 @@ test('settings: shows an Agents tab to a member', async ({ mount, page }) => {
   });
 
   await expect(component.getByRole('tab', { name: 'Agents', exact: true })).toBeVisible();
+});
+
+test('settings: AiAndUsage_ShouldShowForMembersAndAdmins', async ({ mount, page }) => {
+  for (const isAdmin of [false, true]) {
+    await signInAs(page, isAdmin);
+    const component = await mount(<SettingsPageStory />, {
+      hooksConfig: { route: '/settings/ai' },
+    });
+    await expect(component.getByRole('tab', { name: 'AI', exact: true })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    await expect(component.getByTestId('ai-settings')).toBeAttached();
+    await component.getByRole('tab', { name: 'Usage', exact: true }).click();
+    await expect(component.getByTestId('usage-page')).toBeAttached();
+    await component.unmount();
+  }
 });

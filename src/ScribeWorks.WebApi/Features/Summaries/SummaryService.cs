@@ -3,6 +3,10 @@ using System.Text.RegularExpressions;
 using Agoda.IoC.Core;
 using Microsoft.EntityFrameworkCore;
 using ScribeWorks.WebApi.Data;
+using ScribeWorks.WebApi.Features.Ai.Contracts;
+using ScribeWorks.WebApi.Features.Ai.RecordingAi;
+using ScribeWorks.WebApi.Features.Ai.Routing;
+using ScribeWorks.WebApi.Features.Ai.Settings;
 using ScribeWorks.WebApi.Features.Recordings;
 using ScribeWorks.WebApi.Features.Recordings.Data;
 using ScribeWorks.WebApi.Features.Summaries.Contracts;
@@ -21,6 +25,9 @@ public partial class SummaryService(
     ISummaryViews views,
     ISummaryQueue queue,
     ITranscriptExport transcripts,
+    ILlmRouter router,
+    IModelsInUse modelsInUse,
+    IAiCaller caller,
     TimeProvider clock) : ISummaryService
 {
     public async Task<SummaryCardView> GetAsync(Guid recordingId)
@@ -29,12 +36,35 @@ public partial class SummaryService(
         return await views.CardAsync(recordingId);
     }
 
-    public async Task<SummaryCardView> SummariseAsync(Guid recordingId, Guid? templateId)
+    public async Task<SummaryCardView> SummariseAsync(Guid recordingId, Guid? templateId, ModelRefView? model)
     {
         var userId = UserId;
         await FindRecordingAsync(recordingId);
-        await queue.EnqueueAsync(new SummaryJob(recordingId, SummaryJobReason.Requested, templateId, userId));
+        var picked = await PickedModelAsync(model);
+        await queue.EnqueueAsync(new SummaryJob(recordingId, SummaryJobReason.Requested, templateId, userId, picked));
         return await views.CardAsync(recordingId);
+    }
+
+    // A Regenerate pick (D8, D13): it has to resolve, and a member may only pick a model a task already uses. An admin may pick any.
+    private async Task<ModelRef?> PickedModelAsync(ModelRefView? model)
+    {
+        if (model == null)
+        {
+            return null;
+        }
+
+        var picked = new ModelRef(model.ProviderId, model.ModelId);
+        if (await router.ResolveAsync(picked, CancellationToken.None) == null)
+        {
+            throw new BadRequestException("unknown_model", "model");
+        }
+
+        if (!caller.IsAdmin && !(await modelsInUse.ListAsync(CancellationToken.None)).Any(m => m.Model.Ref == picked))
+        {
+            throw new BadRequestException("model_not_allowed", "model");
+        }
+
+        return picked;
     }
 
     public async Task<SummaryCardView> EditAsync(Guid recordingId, string markdown)

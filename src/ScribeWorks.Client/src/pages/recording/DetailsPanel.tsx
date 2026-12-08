@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { LockScreenTag } from '../../components/LockScreenTag';
 import type { RecordingPage } from '../../api/recordingsTypes';
 import type { SummaryCard } from '../../api/summaryTypes';
+import { AiCard } from './ai/AiCard';
 import { CleanupCard } from './cleanup/CleanupCard';
 import { SummaryDetails } from './summary/SummaryDetails';
 
@@ -66,6 +67,7 @@ export function DetailsPanel({
         </dl>
         {summary && <SummaryDetails card={summary} />}
       </section>
+      {owner && <AiCard recordingId={recording.id} />}
     </>
   );
 }

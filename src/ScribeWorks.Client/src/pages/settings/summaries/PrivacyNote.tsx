@@ -13,18 +13,12 @@ export function PrivacyNote({ privacy, isAdmin }: { privacy: SummaryPrivacy; isA
         <h3 className="font-bold text-ink">Summaries aren't set up on this server</h3>
         <p className="text-meta text-ink-muted">
           {isAdmin
-            ? 'Add an endpoint above and every recording gets a summary.'
+            ? 'Add a provider in Settings › AI and every recording gets a summary.'
             : `${privacy.adminName ?? 'Your admin'}, your admin, can turn them on in Settings.`}
         </p>
       </section>
     );
   }
-  const sentTo = (
-    <>
-      the transcript text, its timestamps and the recording's title to{' '}
-      <span className="font-mono font-bold">{privacy.url}</span>
-    </>
-  );
   return (
     <section
       aria-label="Where transcripts go"
@@ -33,32 +27,15 @@ export function PrivacyNote({ privacy, isAdmin }: { privacy: SummaryPrivacy; isA
     >
       <h3 className="flex items-center gap-2 font-bold text-info">
         <LockIcon size={18} />
-        <span>
-          {isAdmin ? 'What leaves this server: transcripts go to ' : 'Your transcripts go to '}
-          {privacy.host}
-        </span>
+        <span>Where your transcripts go</span>
       </h3>
-      <ul className="ml-6 grid list-disc gap-1 text-meta">
-        {isAdmin ? (
-          <>
-            <li>For each summary, ScribeWorks sends {sentTo}. Audio is never sent.</li>
-            <li>
-              To keep everything on your own network, point this at Ollama or llama.cpp on a machine
-              you run.
-            </li>
-            <li>Everyone on this server sees this note in their Settings › Summaries.</li>
-          </>
-        ) : (
-          <>
-            <li>
-              Summaries on this server are made by{' '}
-              <span className="font-mono">{privacy.model}</span> through {privacy.host}.
-            </li>
-            <li>Your transcript text and titles are sent there. Audio is never sent.</li>
-            <li>{privacy.adminName}, your admin, chose this. Ask them if you need it changed.</li>
-          </>
-        )}
-      </ul>
+      <p className="text-meta">{privacy.note}</p>
+      {!isAdmin && (
+        <p className="text-meta">
+          {privacy.adminName ?? 'Your admin'}, your admin, chose this. Ask them if you need it
+          changed.
+        </p>
+      )}
     </section>
   );
 }

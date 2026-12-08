@@ -12,6 +12,7 @@ import { createFakeSpeakersApi } from '../../core/speakers/fakeSpeakersApi';
 import { createFakeWebhooksApi } from '../../core/webhooks/fakeWebhooksApi';
 import { createFakeModelStore } from '../../core/transcribe/fakeTranscribe';
 import { RecordingScreen } from './RecordingScreen';
+import type { RecordingDetailsSheetProps } from './RecordingDetailsSheet';
 import { remainingLabel, seekFraction, whenLabel } from './segmentLogic';
 import { createFakeLiveConnection } from '@scribeworks/core/testing';
 import { readFileSync } from 'node:fs';
@@ -27,6 +28,22 @@ jest.mock('expo-router', () => ({
   useLocalSearchParams: () => ({ id: 'rec-1', ...mockParams }),
   useIsFocused: () => true,
 }));
+
+let mockDetailsProps: RecordingDetailsSheetProps | null = null;
+jest.mock('./RecordingDetailsSheet', () => ({
+  RecordingDetailsSheet: (props: RecordingDetailsSheetProps) => {
+    mockDetailsProps = props;
+    const { Pressable: Press, View: Box } = jest.requireActual('react-native');
+    return (
+      <Box testID="recording-details">
+        <Press accessibilityLabel="Close details" onPress={props.onClose} />
+      </Box>
+    );
+  },
+}));
+
+// A fixed clock, so the labels can't race midnight.
+const fixedNow = new Date(2026, 11, 5, 12, 0);
 
 const base: NewRecording = {
   sourceKind: 'plaud',
@@ -73,7 +90,7 @@ async function setup(
         speakerWindows,
       }}
     >
-      <RecordingScreen />
+      <RecordingScreen now={() => fixedNow} />
     </ServicesProvider>,
   );
   await screen.findByText('Hello there');
@@ -93,6 +110,7 @@ async function openMenu(item: string) {
 describe('recording', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    mockDetailsProps = null;
     mockParams = {};
   });
 
@@ -245,6 +263,32 @@ describe('recording', () => {
     await waitFor(() => expect(pipeline.kicks).toBe(1));
     expect((await repo.get('rec-1'))?.stage).toBe('queued');
     expect(await repo.segments('rec-1')).toEqual([]);
+  });
+
+  it('Details_ShouldOpenTheSheetWithTranscribedLabels', async () => {
+    const { repo } = await setup();
+    const uploadedAt = '2026-12-05T10:02:00+07:00';
+    await repo.update('rec-1', { engine: 'whisper-small', serverId: 'srv-1', uploadedAt });
+    await openMenu('Details');
+
+    await waitFor(() => expect(mockDetailsProps).not.toBeNull());
+    expect(mockDetailsProps?.serverId).toBe('srv-1');
+    expect(mockDetailsProps?.transcribed).toEqual({
+      deviceLabel: 'This phone',
+      modelLabel: 'whisper-small',
+      whenLabel: whenLabel(uploadedAt, fixedNow),
+    });
+    expect(screen.getByTestId('recording-details')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByLabelText('Close details'));
+    expect(screen.queryByTestId('recording-details')).not.toBeOnTheScreen();
+  });
+
+  it('Details_WhenNotUploaded_ShouldPassNoServerId', async () => {
+    await setup();
+    await openMenu('Details');
+
+    await waitFor(() => expect(mockDetailsProps).not.toBeNull());
+    expect(mockDetailsProps?.serverId).toBeUndefined();
   });
 
   it('recording: delete asks then hides', async () => {

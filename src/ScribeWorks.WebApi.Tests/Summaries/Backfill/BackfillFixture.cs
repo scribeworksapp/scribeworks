@@ -5,6 +5,7 @@ using ScribeWorks.WebApi.Features.Recordings.Contracts;
 using ScribeWorks.WebApi.Features.Summaries;
 using ScribeWorks.WebApi.Features.Summaries.Llm;
 using ScribeWorks.WebApi.Features.SummarySettings.Contracts;
+using ScribeWorks.WebApi.Tests.Ai.Kit;
 using ScribeWorks.WebApi.Tests.Summaries.Pipeline;
 
 namespace ScribeWorks.WebApi.Tests.Summaries.Backfill;
@@ -21,6 +22,8 @@ public abstract class BackfillFixture : ApiTestFixture
 
     protected FakeLlmSettings Settings { get; } = new();
 
+    protected AiKit Ai => new(Factory.Services, Clock);
+
     protected SummarySeed Seed => new(Factory.Services, Clock);
 
     protected override Action<IServiceCollection>? ConfigureTestServices => services =>
@@ -32,10 +35,11 @@ public abstract class BackfillFixture : ApiTestFixture
     };
 
     [SetUp]
-    public void ResetDoubles()
+    public async Task ResetDoubles()
     {
         Queue.Clear();
         Settings.Setup = FakeLlmSettings.Ready();
+        await Ai.SetUpDefaultAsync();
     }
 
     protected Task<Guid> UploadAsync(DateTimeOffset recordedAt, int words = 120)

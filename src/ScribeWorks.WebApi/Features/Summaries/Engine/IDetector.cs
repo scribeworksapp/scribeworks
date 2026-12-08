@@ -1,4 +1,4 @@
-using ScribeWorks.WebApi.Features.Summaries.Llm;
+using ScribeWorks.WebApi.Features.Ai.Routing;
 
 namespace ScribeWorks.WebApi.Features.Summaries.Engine;
 
@@ -9,6 +9,7 @@ public interface IDetector
     Task<DetectResult> DetectAsync(
         TranscriptInput transcript,
         IReadOnlyList<DetectCandidate> candidates,
-        LlmEndpoint endpoint,
+        TaskRoute route,
+        LlmRun run,
         CancellationToken cancellationToken);
 }

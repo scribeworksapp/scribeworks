@@ -36,6 +36,7 @@ import {
 import { createFakeVocabularyStore } from '../core/vocabulary/fakeVocabularyStore';
 import { createFakeRecordingsApi, createFakeUploadSettings } from '../core/upload/fakeUpload';
 import { createFakeAgentsApi } from '../agents/fakeAgentsApi';
+import { createFakeAiApi } from '../core/ai/fakeAiApi';
 import { createFakeWebhooksApi } from '../core/webhooks/fakeWebhooksApi';
 import type { Services } from './Services';
 
@@ -49,6 +50,7 @@ export function createCoreFakeServices(): Services {
     pendingNames: createFakePendingNames(),
     webhooks: createFakeWebhooksApi(),
     agents: createFakeAgentsApi(),
+    ai: createFakeAiApi(),
     session: createFakeSessionStore(),
     transcriber: createFakeTranscriber(),
     decoder: createFakeAudioDecoder(),

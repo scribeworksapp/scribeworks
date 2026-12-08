@@ -19,6 +19,7 @@ export interface RecordingMenuSheetProps {
   onShareTranscript: () => void;
   onRename: () => void;
   onTranscribeAgain: () => void;
+  onDetails: () => void;
   onSendToWebhooksChange: (send: boolean) => void;
   onDelete: () => void;
 }
@@ -103,6 +104,7 @@ export function RecordingMenuSheet(props: RecordingMenuSheetProps) {
                 onPress={() => run(props.onTranscribeAgain)}
               />
             )}
+            <Row icon="info" label="Details" onPress={() => run(props.onDetails)} />
             <Divider />
             <SendToWebhooksRow
               value={props.sendToWebhooks}

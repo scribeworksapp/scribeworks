@@ -10,6 +10,8 @@ public enum LlmFailureKind
     Unauthorized,
     // 404 for the model, or a model list without it.
     ModelNotFound,
+    // 402: the account has no credit.
+    NoCredit,
     RateLimited,
     // The request was too long for the model's window.
     ContextTooLong,
