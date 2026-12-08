@@ -229,36 +229,43 @@
       {
         "speakerId": "c450b6e8-00c9-5912-bdcc-7d9be81c8981",
         "startMs": 828000,
+        "startLabel": "00:13:48",
         "endMs": 835000
       },
       {
         "speakerId": "f81b910d-3bcb-575e-bb2d-256e80e2e266",
         "startMs": 835000,
+        "startLabel": "00:13:55",
         "endMs": 861000
       },
       {
         "speakerId": "9e5f66df-f984-5aae-ad95-da177408ecea",
         "startMs": 861000,
+        "startLabel": "00:14:21",
         "endMs": 880000
       },
       {
         "speakerId": "4aca6d44-7a3a-5785-9d91-b967b6c08603",
         "startMs": 880000,
+        "startLabel": "00:14:40",
         "endMs": 892000
       },
       {
         "speakerId": "c450b6e8-00c9-5912-bdcc-7d9be81c8981",
         "startMs": 892000,
+        "startLabel": "00:14:52",
         "endMs": 906000
       },
       {
         "speakerId": "f81b910d-3bcb-575e-bb2d-256e80e2e266",
         "startMs": 906000,
+        "startLabel": "00:15:06",
         "endMs": 914000
       },
       {
         "speakerId": "9e5f66df-f984-5aae-ad95-da177408ecea",
         "startMs": 914000,
+        "startLabel": "00:15:14",
         "endMs": 930000
       }
     ]
