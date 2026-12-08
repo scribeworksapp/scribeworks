@@ -111,7 +111,7 @@
         "expo-build-properties",
         {
           "android": {
-            "extraProguardRules": "-keep class com.k2fsa.sherpa.onnx.** { *; }"
+            "extraProguardRules": "-keep class com.k2fsa.sherpa.onnx.** { *; }\n-keep class * extends androidx.room.RoomDatabase { <init>(); }\n-keep class androidx.work.** { *; }\n-keep class * extends androidx.work.ListenableWorker { <init>(...); }\n-keep class * extends androidx.work.InputMerger { <init>(); }"
           }
         }
       ],
