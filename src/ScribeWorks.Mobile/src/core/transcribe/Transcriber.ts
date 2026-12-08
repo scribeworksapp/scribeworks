@@ -1,5 +1,5 @@
 import type { AudioDecoder } from '../audio/AudioDecoder';
-import type { LocalRecording, Segment } from '../recordings/types';
+import type { LocalRecording, Segment, SpeakerTurn } from '../recordings/types';
 import type { ModelFiles } from './ModelStore';
 
 export interface TranscribeOptions {
@@ -8,6 +8,8 @@ export interface TranscribeOptions {
   // 'detect' or a language code.
   language: string;
   fromMs: number;
+  // The row's speaker turns; with them every segment is cut at a speaker change and carries a speaker.
+  turns?: SpeakerTurn[];
   signal: AbortSignal;
   onSegment: (segment: Segment) => void;
   onProgress: (fraction: number) => void;

@@ -42,6 +42,9 @@ export function DetailsPanel({
     ...(recording.speakers.foundLabel
       ? [['Speakers', recording.speakers.foundLabel] as [string, ReactNode]]
       : []),
+    ...(recording.speakers.peopleLabel
+      ? [['People', recording.speakers.peopleLabel] as [string, ReactNode]]
+      : []),
     ...(recording.speakers.engineLabel
       ? [['Diarization', recording.speakers.engineLabel] as [string, ReactNode]]
       : []),

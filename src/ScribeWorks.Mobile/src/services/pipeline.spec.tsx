@@ -1,5 +1,19 @@
+import { createFakeAudioDecoder } from '../core/audio/fakeAudioDecoder';
 import type { Stage } from '../core/pipeline/Pipeline';
 import { createMemoryRepo } from '../core/recordings/memoryRepo';
+import { createFakeSpeakerSettings } from '../core/speakers/fakeSpeakerSettings';
+import { createMemoryWindowStore } from '../core/speakers/memoryWindowStore';
+import { createFakeThermal } from '../core/transcribe/fakeThermal';
+import {
+  createFakeModelStore,
+  createFakePowerPolicy,
+  createFakeTranscriber,
+} from '../core/transcribe/fakeTranscribe';
+import { createFakeRecordingsApi, createFakeUploadSettings } from '../core/upload/fakeUpload';
+import { createDiarizeStage } from '../speakers/diarizeStage';
+import { createTranscribeStage } from '../transcribe/transcribeStage';
+import { createUploadStage } from '../upload/uploadStage';
+import type { SpeakerEngine } from '../core/speakers/SpeakerEngine';
 import { createPipeline } from './pipeline';
 
 function setup(stages: Stage[]) {
@@ -18,6 +32,22 @@ const newRow = {
   mimeType: 'audio/mp4',
   stage: 'queued',
 } as const;
+
+// A phone whose binding does not load: the diarizer and embedder both say they are unavailable.
+const noEngine: SpeakerEngine = {
+  diarizer: {
+    available: async () => false,
+    diarizeWindow: async () => {
+      throw new Error('unavailable');
+    },
+  },
+  embedder: () => ({
+    available: async () => false,
+    embed: async () => {
+      throw new Error('unavailable');
+    },
+  }),
+};
 
 describe('HostedPipeline', () => {
   it('pipeline_IdleResolvesAfterDrain', async () => {
@@ -115,5 +145,60 @@ describe('HostedPipeline', () => {
     await new Promise((resolve) => setImmediate(resolve));
 
     expect(runs).toBe(1);
+  });
+
+  it('speakers: a new row is skipped when there is no engine, then transcribed and uploaded without a speakers block', async () => {
+    const repo = createMemoryRepo({ now: () => '2026-12-06T00:00:00Z' });
+    const power = createFakePowerPolicy();
+    const thermal = createFakeThermal();
+    const decoder = createFakeAudioDecoder();
+    const windows = createMemoryWindowStore();
+    const api = createFakeRecordingsApi();
+    const settings = createFakeUploadSettings();
+    const stages = [
+      createDiarizeStage({
+        repo,
+        decoder,
+        engine: noEngine,
+        windows,
+        speakerModels: createFakeModelStore(),
+        speakerSettings: createFakeSpeakerSettings(),
+        power,
+        thermal,
+        deviceRamBytes: null,
+      }),
+      createTranscribeStage({
+        transcriber: createFakeTranscriber(),
+        decoder,
+        models: createFakeModelStore(),
+        power,
+        thermal,
+      }),
+      createUploadStage({
+        api,
+        settings,
+        phoneName: 'Pixel 9',
+        networkAllowed: async () => true,
+        sleep: async () => undefined,
+        random: () => 1,
+        removeFile: async () => undefined,
+        windows,
+        now: () => '2026-12-06T00:00:00Z',
+      }),
+    ];
+    const pipeline = createPipeline({ repo, stages });
+    const { recording } = await repo.add(newRow);
+    expect(recording.speakers?.state).toBe('pending');
+
+    pipeline.kick();
+    await pipeline.idle();
+
+    const row = await repo.get(recording.id);
+    expect(row).toMatchObject({
+      stage: 'uploaded',
+      speakers: { state: 'skipped', where: 'server', reason: 'unavailable', tries: 0 },
+    });
+    expect(api.created).toHaveLength(1);
+    expect(api.created[0]).not.toHaveProperty('speakers');
   });
 });

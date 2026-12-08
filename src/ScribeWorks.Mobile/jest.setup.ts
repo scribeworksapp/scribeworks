@@ -236,3 +236,22 @@ jest.mock('react-native-sherpa-onnx/stt', () => ({
   })),
 }));
 jest.mock('react-native-sherpa-onnx', () => ({}));
+jest.mock('react-native-sherpa-onnx/diarization', () => ({
+  SampleBuffer: jest.fn(() => ({
+    id: 'buffer-1',
+    appendBase64: jest.fn(async () => 0),
+    append: jest.fn(async () => 0),
+    loadWav: jest.fn(async () => ({ numSamples: 0, sampleRate: 16000 })),
+    release: jest.fn(async () => undefined),
+  })),
+  diarizeBuffer: jest.fn(async () => ({ turns: [], numSpeakers: 0, sampleRate: 16000 })),
+  diarizeSamples: jest.fn(async () => ({ turns: [], numSpeakers: 0, sampleRate: 16000 })),
+  diarizeFile: jest.fn(async () => ({ turns: [], numSpeakers: 0, sampleRate: 16000 })),
+  cancelDiarization: jest.fn(async () => undefined),
+  createExtractor: jest.fn(async () => ({ handle: 'extractor-1', dim: 192 })),
+  computeEmbedding: jest.fn(async () => []),
+  computeEmbeddingFromBuffer: jest.fn(async () => []),
+  release: jest.fn(async () => undefined),
+  speakerCentroids: jest.fn(async () => new Map()),
+  getProcessMemory: jest.fn(async () => ({ currentBytes: 0, peakBytes: 0, nativeHeapBytes: -1 })),
+}));

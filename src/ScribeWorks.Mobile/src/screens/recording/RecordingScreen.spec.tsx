@@ -7,6 +7,7 @@ import type { NewRecording, RecordingsRepo } from '../../core/recordings/Recordi
 import { ServicesProvider } from '../../services/ServicesProvider';
 import type { ModelStore } from '../../core/transcribe/ModelStore';
 import { createFakeSessionStore } from '../../core/session/fakeSessionStore';
+import { createMemoryWindowStore } from '../../core/speakers/memoryWindowStore';
 import { createFakeSpeakersApi } from '../../core/speakers/fakeSpeakersApi';
 import { createFakeWebhooksApi } from '../../core/webhooks/fakeWebhooksApi';
 import { createFakeModelStore } from '../../core/transcribe/fakeTranscribe';
@@ -18,7 +19,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { CleanupView } from '../../core/cleanup/types';
 import { ApiFailure } from '../../core/upload/RecordingsApi';
-import { createFakeRecordingsApi } from '../../core/upload/fakeUpload';
+import { createFakeRecordingsApi, createFakeUploadSettings } from '../../core/upload/fakeUpload';
 
 const mockBack = jest.fn();
 let mockParams: { notice?: string } = {};
@@ -55,30 +56,45 @@ const base: NewRecording = {
   mimeType: 'audio/mp4',
 };
 
-async function setup(over: Partial<NewRecording> = {}) {
+async function setup(
+  over: Partial<NewRecording> = {},
+  uploadSettings = createFakeUploadSettings(),
+  prepare?: (repo: RecordingsRepo) => Promise<void>,
+) {
   const repo: RecordingsRepo = createFakeRecordingsRepo();
   const webhooks = createFakeWebhooksApi();
   const pipeline = createFakePipeline();
+  const speakerWindows = createMemoryWindowStore();
+  await speakerWindows.append('rec-1', {
+    index: 0,
+    startMs: 0,
+    endMs: 1000,
+    turns: [],
+    speakers: [],
+  });
   await repo.add({ ...base, ...over });
   await repo.appendSegments('rec-1', [
     { startMs: 0, endMs: 4000, text: 'Hello there' },
     { startMs: 4000, endMs: 9000, text: 'Second line' },
   ]);
+  await prepare?.(repo);
   await render(
     <ServicesProvider
       overrides={{
         repo,
         pipeline,
         webhooks,
+        uploadSettings,
         speakers: createFakeSpeakersApi(),
         session: createFakeSessionStore(),
+        speakerWindows,
       }}
     >
       <RecordingScreen now={() => fixedNow} />
     </ServicesProvider>,
   );
   await screen.findByText('Hello there');
-  return { repo, pipeline, webhooks };
+  return { repo, pipeline, webhooks, speakerWindows };
 }
 
 // iOS runs a row's action once the sheet's Modal has finished closing (its onDismiss, which Jest's Modal never calls).
@@ -288,6 +304,18 @@ describe('recording', () => {
     await waitFor(() => expect(mockBack).toHaveBeenCalled());
     expect((await repo.get('rec-1'))?.deletedAt).toBeDefined();
     expect(await repo.list()).toEqual([]);
+  });
+
+  it('recording: delete clears the saved speaker windows', async () => {
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+    const { speakerWindows } = await setup();
+    expect(await speakerWindows.load('rec-1')).toHaveLength(1);
+    await openMenu('Delete recording');
+
+    alert.mock.calls[0]?.[2]?.find((b) => b.text === 'Delete')?.onPress?.();
+
+    await waitFor(() => expect(mockBack).toHaveBeenCalled());
+    expect(await speakerWindows.load('rec-1')).toEqual([]);
   });
 
   it('recording: a failed delete shows the error and keeps the recording', async () => {
@@ -510,5 +538,75 @@ describe('recording clean-up', () => {
     api.cleanups.set('srv-1', cleanupGolden('cleanup-ready'));
     await act(async () => live.deliver({ type: 'recordingChanged', recordingId: 'srv-1' }));
     expect(await screen.findByText('Cleaned · Light')).toBeOnTheScreen();
+  });
+});
+
+describe('recording with phone speakers', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    mockParams = {};
+  });
+
+  const withPhoneSpeakers = async (repo: RecordingsRepo) => {
+    await repo.update('rec-1', {
+      speakers: {
+        state: 'done',
+        tries: 1,
+        engine: null,
+        expected: null,
+        count: 2,
+        names: {},
+        where: 'phone',
+      },
+    });
+    await repo.saveTurns('rec-1', [
+      { startMs: 0, endMs: 4000, speaker: 1 },
+      { startMs: 4000, endMs: 9000, speaker: 2 },
+    ]);
+  };
+
+  const withFallback = (state: 'skipped' | 'failed') => async (repo: RecordingsRepo) => {
+    await repo.update('rec-1', {
+      speakers: {
+        state,
+        tries: 2,
+        engine: null,
+        expected: null,
+        count: 0,
+        names: {},
+        where: 'server',
+        reason: state === 'skipped' ? 'too_slow' : undefined,
+      },
+    });
+  };
+
+  it('phone speakers: each line shows once and tapping one seeks', async () => {
+    await setup({}, createFakeUploadSettings(), withPhoneSpeakers);
+    await screen.findByTestId('phone-speakers-panel');
+    expect(screen.getAllByText('Hello there')).toHaveLength(1);
+    expect(screen.getAllByText('Second line')).toHaveLength(1);
+    await fireEvent.press(screen.getByTestId('speaker-line-1'));
+    expect(jest.mocked(useAudioPlayer).mock.results[0]?.value.seekTo).toHaveBeenCalledWith(4);
+  });
+
+  it('P5: a fallback with Upload audio on shows the notice without the button', async () => {
+    await setup({}, createFakeUploadSettings(), withFallback('skipped'));
+    expect(await screen.findByTestId('phone-speakers-notice')).toBeOnTheScreen();
+    expect(screen.getByText(/the speakers arrive after the audio uploads/)).toBeOnTheScreen();
+    expect(screen.queryByText('Upload audio for this one')).toBeNull();
+  });
+
+  it('P5: a failed row with Upload audio on shows the notice without the button', async () => {
+    await setup({}, createFakeUploadSettings(), withFallback('failed'));
+    expect(await screen.findByTestId('phone-speakers-notice')).toBeOnTheScreen();
+    expect(screen.queryByText('Upload audio for this one')).toBeNull();
+  });
+
+  it('P5: with Upload audio off the button shows', async () => {
+    const off = createFakeUploadSettings();
+    await off.set({ uploadAudio: false });
+    await setup({}, off, withFallback('skipped'));
+    expect(await screen.findByTestId('phone-speakers-notice')).toBeOnTheScreen();
+    expect(screen.getByText('Upload audio for this one')).toBeOnTheScreen();
   });
 });

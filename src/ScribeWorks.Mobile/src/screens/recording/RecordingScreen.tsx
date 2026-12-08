@@ -53,6 +53,9 @@ import { WriteAsSheet } from './cleanup/WriteAsSheet';
 import { IdentifyingLine } from './speakers/IdentifyingLine';
 import { NameSpeakerSheet } from './speakers/NameSpeakerSheet';
 import { NoSpeakersNotice } from './speakers/NoSpeakersNotice';
+import { isPhoneFallback } from './speakers/PhoneSpeakersNotice';
+import { PhoneSpeakersPanel } from './speakers/PhoneSpeakersPanel';
+import { ProcessingSteps } from './speakers/ProcessingSteps';
 import { SpeakersTranscript } from './speakers/SpeakersTranscript';
 import { useSpeakers } from './speakers/useSpeakers';
 
@@ -64,12 +67,25 @@ export function RecordingScreen({ now = () => new Date() }: { now?: () => Date }
   const { colors } = useTheme();
   const router = useRouter();
   const { id, notice } = useLocalSearchParams<{ id: string; notice?: string }>();
-  const { repo, pipeline, models, webhooks, speakers, session } = useServices();
+  const {
+    repo,
+    pipeline,
+    models,
+    webhooks,
+    speakers,
+    session,
+    speakerWindows,
+    uploadSettings,
+    speakerRetry,
+  } = useServices();
   const [rec, setRec] = useState<LocalRecording | undefined>();
+  const [retryProgress, setRetryProgress] = useState<number | null>(null);
+  const [retryError, setRetryError] = useState<string | null>(null);
   // The first lookup has not returned yet: until it has, the row is not "missing", it is loading.
   const [loaded, setLoaded] = useState(false);
   const [, rerender] = useState(0);
   useEffect(() => models.subscribe(() => rerender((n) => n + 1)), [models]);
+  useEffect(() => uploadSettings.subscribe(() => rerender((n) => n + 1)), [uploadSettings]);
   const waitingForModel = models.state(models.selectedId()).status !== 'ready';
   const [dragFraction, setDragFraction] = useState<number | null>(null);
   const trackWidth = useRef(0);
@@ -118,6 +134,8 @@ export function RecordingScreen({ now = () => new Date() }: { now?: () => Date }
   }, [tab, scrollTo, rows]);
   const speakerView = useSpeakers(rec?.serverId, rec?.audioUploaded);
   const [namingId, setNamingId] = useState<string | null>(null);
+  // The phone's own speakers panel is showing the lines, so the plain list stays out (they would show twice).
+  const [phonePanelShowing, setPhonePanelShowing] = useState(false);
 
   useEffect(() => {
     let live = true;
@@ -214,6 +232,26 @@ export function RecordingScreen({ now = () => new Date() }: { now?: () => Date }
     : -1;
   const naming = speakersRecording?.speakers.rows.find((r) => r.id === namingId) ?? null;
 
+  // P5 also shows for a phone fallback before the server has a view: with Upload audio on the audio is on its way.
+  const phoneFallback = isPhoneFallback(rec.speakers) && speakersState !== 'done';
+  const noticeUploading =
+    rec.uploadAudioOnce === true && !rec.audioUploaded && !rec.error
+      ? true
+      : phoneFallback && uploadSettings.get().uploadAudio && !rec.audioUploaded;
+
+  const startRetry = async () => {
+    setRetryError(null);
+    setRetryProgress(0);
+    try {
+      await speakerRetry.retry(rec.id, setRetryProgress);
+    } catch (error) {
+      setRetryError(error instanceof Error ? error.message : String(error));
+    } finally {
+      setRetryProgress(null);
+    }
+  };
+  const canTryAgain = retryProgress !== null || speakerRetry.canRetry(rec);
+
   const uploadAudioOnce = async () => {
     await repo.update(rec.id, { uploadAudioOnce: true });
     pipeline.kick();
@@ -256,6 +294,7 @@ export function RecordingScreen({ now = () => new Date() }: { now?: () => Date }
       const file = new File(rec.audioUri);
       if (file.exists) file.delete();
     }
+    await speakerWindows.clear(rec.id);
     router.back();
   };
 
@@ -393,14 +432,14 @@ export function RecordingScreen({ now = () => new Date() }: { now?: () => Date }
         <Text style={[styles.meta, { color: colors.inkMuted }]} numberOfLines={1}>
           {durationLabel(rec.durationMs)}
         </Text>
-        <View style={styles.pillSlot}>
-          <StatePill
-            stage={rec.stage}
-            progress={rec.progress}
-            waitingForModel={waitingForModel}
-            failedIn={rec.error?.stage}
-          />
-        </View>
+      </View>
+      <View style={styles.pillRow}>
+        <StatePill
+          stage={rec.stage}
+          progress={rec.progress}
+          waitingForModel={waitingForModel}
+          failedIn={rec.error?.stage}
+        />
       </View>
       {notice === 'already-added' && (
         <Text
@@ -549,11 +588,30 @@ export function RecordingScreen({ now = () => new Date() }: { now?: () => Date }
             onPickMode={() => setModeOpen(true)}
             error={cleanup.startError}
           />
-          {speakersState === 'needs_audio' && (
+          {phonePanelShowing ? null : (
+            <ProcessingSteps rec={rec} waitingForModel={waitingForModel} />
+          )}
+          <PhoneSpeakersPanel
+            rec={rec}
+            playheadMs={playedMs}
+            onSeek={(ms) => void player.seekTo(ms / 1000)}
+            onShowing={setPhonePanelShowing}
+          />
+          {(speakersState === 'needs_audio' || phoneFallback || retryProgress !== null) && (
             <NoSpeakersNotice
               hasLocalAudio={hasAudio}
-              uploading={rec.uploadAudioOnce === true && !rec.audioUploaded && !rec.error}
+              uploading={noticeUploading}
               onUploadOnce={() => void uploadAudioOnce()}
+              tryAgain={
+                canTryAgain
+                  ? {
+                      progress: retryProgress,
+                      error: retryError,
+                      onPress: () => void startRetry(),
+                    }
+                  : undefined
+              }
+              speakers={rec.speakers}
             />
           )}
           {speakersState === 'needs_audio' &&
@@ -589,7 +647,7 @@ export function RecordingScreen({ now = () => new Date() }: { now?: () => Date }
               onName={setNamingId}
               onLineLongPress={setActionLine}
             />
-          ) : (
+          ) : phonePanelShowing ? null : (
             <FlatList
               ref={list}
               onScrollToIndexFailed={(info) =>
@@ -709,7 +767,7 @@ const styles = StyleSheet.create({
   metaRowWrap: { flexWrap: 'wrap', rowGap: 2 },
   metaSource: { flexShrink: 1 },
   addedNote: { fontFamily: fonts.regular, fontSize: 15, borderRadius: 12, padding: 12 },
-  pillSlot: { flexShrink: 0, marginLeft: 'auto' },
+  pillRow: { flexDirection: 'row', marginTop: -6 },
   stateRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   player: {
     flexDirection: 'row',

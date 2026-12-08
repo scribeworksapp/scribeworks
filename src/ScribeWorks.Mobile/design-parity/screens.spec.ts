@@ -18,7 +18,10 @@ test.describe('design parity', () => {
         // A sheet is a Modal, which react-native-web mounts on the page body and sizes to the page: for P11 and SCR-4's
         // P13 the page is the phone's size and the page is shot.
         const sheet =
-          name === 'p11-name-speaker' || name === 'p13-write-as' || name === 'p12-recording-menu';
+          name === 'p11-name-speaker' ||
+          name === 'p13-write-as' ||
+          name === 'p12-recording-menu' ||
+          name === 'p4-change-people';
         if (sheet) await page.setViewportSize({ width: 322, height: 694 });
         await page.goto(`/?screen=${name}`);
         const phone = page.getByTestId('phone');
@@ -29,6 +32,8 @@ test.describe('design parity', () => {
             await expect(page.getByText('Who is Speaker 4?')).toBeVisible();
           } else if (name === 'p13-write-as') {
             await expect(page.getByText('Always write as')).toBeVisible();
+          } else if (name === 'p4-change-people') {
+            await expect(page.getByText('Runs on this phone')).toBeVisible();
           } else {
             await expect(page.getByText('Delete recording')).toBeVisible();
           }

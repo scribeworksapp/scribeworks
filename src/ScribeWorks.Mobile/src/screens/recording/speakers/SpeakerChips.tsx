@@ -1,5 +1,5 @@
 import type { FC } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { SpeakerRow } from '../../../core/speakers/SpeakersApi';
 import { fonts, useTheme } from '../../../theme';
 import { SpeakerAvatar } from './SpeakerAvatar';
@@ -7,6 +7,8 @@ import { SpeakerAvatar } from './SpeakerAvatar';
 export interface SpeakerChipsProps {
   rows: SpeakerRow[];
   onPick(speakerId: string): void;
+  // Chips wrap onto more lines instead of scrolling sideways.
+  wrap?: boolean;
 }
 
 // First name, or "Speaker N" when unnamed.
@@ -14,14 +16,10 @@ export function chipName(row: SpeakerRow): string {
   return row.name ? row.name.split(/\s+/)[0] : `Speaker ${row.number}`;
 }
 
-export const SpeakerChips: FC<SpeakerChipsProps> = ({ rows, onPick }) => {
+export const SpeakerChips: FC<SpeakerChipsProps> = ({ rows, onPick, wrap }) => {
   const { colors } = useTheme();
-  return (
-    <ScrollView
-      horizontal
-      showsHorizontalScrollIndicator={false}
-      contentContainerStyle={styles.row}
-    >
+  const chips = (
+    <>
       {rows.map((row) => (
         <Pressable
           key={row.id}
@@ -31,13 +29,15 @@ export const SpeakerChips: FC<SpeakerChipsProps> = ({ rows, onPick }) => {
           onPress={() => onPick(row.id)}
           style={[styles.chip, { borderColor: colors.edge, backgroundColor: colors.panel }]}
         >
-          <SpeakerAvatar row={row} size={24} />
+          <SpeakerAvatar row={row} size={wrap ? 20 : 24} />
           {row.name ? (
             <>
-              <Text style={{ color: colors.ink, fontFamily: fonts.bold, fontSize: 16 }}>
+              <Text style={{ color: colors.ink, fontFamily: fonts.bold, fontSize: wrap ? 14 : 16 }}>
                 {chipName(row)}
               </Text>
-              <Text style={{ color: colors.inkMuted, fontFamily: fonts.bold, fontSize: 14 }}>
+              <Text
+                style={{ color: colors.inkMuted, fontFamily: fonts.bold, fontSize: wrap ? 12 : 14 }}
+              >
                 {row.sharePct}%
               </Text>
             </>
@@ -47,7 +47,7 @@ export const SpeakerChips: FC<SpeakerChipsProps> = ({ rows, onPick }) => {
               style={{
                 color: colors.ink,
                 fontFamily: fonts.bold,
-                fontSize: 16,
+                fontSize: wrap ? 14 : 16,
                 fontStyle: 'italic',
               }}
             >
@@ -56,12 +56,23 @@ export const SpeakerChips: FC<SpeakerChipsProps> = ({ rows, onPick }) => {
           )}
         </Pressable>
       ))}
+    </>
+  );
+  if (wrap) return <View style={styles.wrapRow}>{chips}</View>;
+  return (
+    <ScrollView
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      contentContainerStyle={styles.row}
+    >
+      {chips}
     </ScrollView>
   );
 };
 
 const styles = StyleSheet.create({
   row: { gap: 8, paddingBottom: 10 },
+  wrapRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: {
     flexDirection: 'row',
     alignItems: 'center',

@@ -123,6 +123,11 @@
     "engineLabel": "pyannote-seg-3.0",
     "fixesLabel": null,
     "shortLabel": "Speakers 8 and 9 talk for under 20 s each. Is one of them someone else?",
+    "source": null,
+    "sourceTag": null,
+    "footerLabel": null,
+    "peopleLabel": null,
+    "peopleCount": null,
     "rows": [
       {
         "id": "cc0236bc-2971-5c1d-be74-c3dafe81b4cc",

@@ -110,6 +110,13 @@ export function createHttpRecordingsApi(session: SessionStore, ports: HttpPorts)
       if (typeof id !== 'string') throw new ApiFailure('server', status, 'The server sent no id');
       return { id, created: status === 201 };
     },
+    async putPhoneSpeakers(serverId, body) {
+      await send(`/api/recordings/${encodeURIComponent(serverId)}/speakers/phone`, {
+        method: 'PUT',
+        headers: jsonHeaders,
+        body: JSON.stringify(body),
+      });
+    },
     async putAudio(id, uri, mimeType) {
       const { base, auth } = current();
       let result: FileUploadResult;

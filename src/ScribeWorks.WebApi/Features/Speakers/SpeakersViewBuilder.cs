@@ -33,13 +33,18 @@ public class SpeakersViewBuilder(AppDbContext db, ICurrentUser currentUser) : IS
             SpeakerStateLabels.StatusOf(recording, state),
             SpeakerStateLabels.ErrorOf(recording),
             isDone && recording.SpeakersFoundAt is { } found
-                ? $"{RecordingLabels.Moment(found, recording.RecordedOffset)} · on server"
+                ? $"{RecordingLabels.Moment(found, recording.RecordedOffset)} · {SpeakerStateLabels.FoundSuffixOf(recording)}"
                 : null,
             isDone ? recording.SpeakersEngine : null,
             SpeakerStateLabels.FixesOf(rows, segments),
             SpeakerStateLabels.ShortOf(rows),
             rows,
-            SpeakerTimeline.Build(segments, speakerOfSegment));
+            SpeakerTimeline.Build(segments, speakerOfSegment),
+            recording.SpeakersSource switch { SpeakersSource.Phone => "phone", SpeakersSource.Server => "server", _ => null },
+            SpeakerStateLabels.SourceTagOf(recording),
+            SpeakerStateLabels.FooterOf(recording),
+            SpeakerStateLabels.PeopleOf(recording, rows.Count),
+            SpeakerStateLabels.PeopleCountOf(recording, rows.Count));
         return new SpeakersResult(view, speakerOfSegment);
     }
 

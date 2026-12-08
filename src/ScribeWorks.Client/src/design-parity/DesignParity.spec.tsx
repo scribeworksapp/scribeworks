@@ -132,3 +132,43 @@ test.describe('design parity: W2 with an active transcript row', () => {
     });
   }
 });
+
+const phoneRecordingId = (fixture('recording-page-phone-speakers') as { id: string }).id;
+
+test.describe('design parity: W1 and W2 of SCR-861, speakers found on the phone', () => {
+  for (const scheme of ['light', 'dark'] as const) {
+    test(`scr861-w1-phone-speakers (${scheme})`, async ({ mount, page }) => {
+      await page.emulateMedia({ colorScheme: scheme });
+      await serve(page, 'me', {
+        [`/api/recordings/${phoneRecordingId}`]: 'recording-page-phone-speakers',
+      });
+      await mount(<DesignParityStory />, {
+        hooksConfig: { route: `/recordings/${phoneRecordingId}` },
+      });
+
+      await expect(page.getByText('Found on phone').first()).toBeVisible();
+      await expect(page).toHaveScreenshot(`scr861-w1-phone-speakers-${scheme}.png`, {
+        fullPage: true,
+      });
+    });
+
+    test(`scr861-w2-identify-on-server (${scheme})`, async ({ mount, page }) => {
+      await page.emulateMedia({ colorScheme: scheme });
+      await serve(page, 'me', {
+        [`/api/recordings/${phoneRecordingId}`]: 'recording-page-phone-speakers',
+      });
+      await mount(<DesignParityStory />, {
+        hooksConfig: { route: `/recordings/${phoneRecordingId}` },
+      });
+
+      await page.getByRole('button', { name: 'Identify again' }).click();
+      const dialog = page.getByRole('dialog');
+      await expect(dialog).toBeVisible();
+      // A full-page shot changed height between runs (2188 px, then 2211 px) once the dialog opened, so shoot the
+      // dialog W2 is about, from the top of the page.
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+      await expect(dialog).toHaveScreenshot(`scr861-w2-identify-on-server-${scheme}.png`);
+    });
+  }
+});

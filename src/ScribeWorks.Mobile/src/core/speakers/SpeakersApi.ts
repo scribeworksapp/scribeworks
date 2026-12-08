@@ -39,6 +39,13 @@ export interface SpeakersView {
   engineLabel: string | null;
   fixesLabel: string | null;
   shortLabel: string | null;
+  // C7: where the speakers were found. source is 'phone' or 'server' once found, null before; the labels are
+  // null when source is null or 'server'.
+  source: 'phone' | 'server' | null;
+  sourceTag: string | null;
+  footerLabel: string | null;
+  peopleLabel: string | null;
+  peopleCount: number | null;
   rows: SpeakerRow[];
   timeline: SpeakerTimelineEntry[];
 }
@@ -65,11 +72,19 @@ export interface SpeakerNameSuggestion {
   usedLabel: string;
 }
 
+export interface IdentifyOptions {
+  keepFixes: boolean;
+  expectedSpeakers: number | null;
+}
+
 // The phone's reads and writes of speakers on the server. Failures are ApiFailure.
 export interface SpeakersApi {
   get(serverId: string): Promise<RecordingSpeakers>;
   // Names (or clears, with null) one speaker, and gives the view after.
   name(serverId: string, speakerId: string, name: string | null): Promise<RecordingSpeakers>;
+  // Runs speakers again on the server (POST /api/recordings/{id}/speakers/identify) and gives the view after.
+  // expectedSpeakers null is Auto; keepFixes keeps names and hand-moved lines.
+  identify(serverId: string, options: IdentifyOptions): Promise<RecordingSpeakers>;
   // The person's own names that start with the prefix, most used first.
   names(prefix: string): Promise<SpeakerNameSuggestion[]>;
 }

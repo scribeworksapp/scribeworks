@@ -10,6 +10,7 @@ type Tone = 'info' | 'wait' | 'ok' | 'danger';
 export const stageLabels: Record<PipelineStage, string> = {
   copying: 'Copying',
   queued: 'Queued',
+  diarizing: 'Finding speakers',
   transcribing: 'Transcribing',
   paused_battery: 'Paused · battery',
   paused_hot: 'Paused · phone hot',
@@ -24,6 +25,7 @@ export const stageLabels: Record<PipelineStage, string> = {
 const stageTones: Record<PipelineStage, Tone> = {
   copying: 'info',
   queued: 'wait',
+  diarizing: 'info',
   transcribing: 'info',
   paused_battery: 'wait',
   paused_hot: 'wait',
@@ -35,7 +37,7 @@ const stageTones: Record<PipelineStage, Tone> = {
   failed: 'danger',
 };
 
-const showsProgress: PipelineStage[] = ['copying', 'transcribing', 'uploading'];
+const showsProgress: PipelineStage[] = ['copying', 'diarizing', 'transcribing', 'uploading'];
 
 export function stageText(stage: PipelineStage, progress: number): string {
   const label = stageLabels[stage];

@@ -110,6 +110,28 @@ describe('sqlite repo', () => {
     expect(await db.all('SELECT started_from FROM recordings')).toEqual([{ started_from: null }]);
   });
 
+  it('speakers: a row from before the migration reads back with no speakers', async () => {
+    const db = createBetterSqliteDb(join(dir, 'old-speakers.db'));
+    // A database as started_from left it, with a row and a line already in it.
+    const startedFrom = migrations.findIndex((sql) => sql.includes('started_from')) + 1;
+    for (const sql of migrations.slice(0, startedFrom)) await db.exec(sql);
+    await db.exec(`PRAGMA user_version = ${startedFrom}`);
+    await db.run(
+      `INSERT INTO recordings (id, source_kind, source_name, external_id, title, recorded_at, duration_ms,
+         mime_type, stage, created_at)
+       VALUES ('old-4', 'mic', 'Phone mic', 'old', 'Old', '2026-12-01T08:00:00+07:00', 1000, 'audio/mp4', 'uploaded', '2026-12-01T00:00:00Z')`,
+    );
+    await db.run(
+      "INSERT INTO segments (recording_id, seq, start_ms, end_ms, text) VALUES ('old-4', 0, 0, 500, 'hi')",
+    );
+
+    const repo = createSqliteRepo(db, options());
+
+    expect((await repo.get('old-4'))?.speakers).toBeUndefined();
+    expect(await repo.segments('old-4')).toEqual([{ startMs: 0, endMs: 500, text: 'hi' }]);
+    expect(await repo.turns('old-4')).toEqual([]);
+  });
+
   it('bookmarks: a saved row goes through buildCreateRequest with them', async () => {
     const repo = createSqliteRepo(createBetterSqliteDb(), options());
     const { recording } = await repo.add({ ...newRecording, bookmarksMs: [4200, 17500] });

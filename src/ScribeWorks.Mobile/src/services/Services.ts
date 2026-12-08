@@ -8,6 +8,10 @@ import type { Pipeline, Stage } from '../core/pipeline/Pipeline';
 import type { RecordingsRepo } from '../core/recordings/RecordingsRepo';
 import type { SessionStore } from '../core/session/SessionStore';
 import type { DeviceDiscovery, DeviceSourcesRegistry } from '../core/sources/DeviceSource';
+import type { SpeakerRerun } from '../core/speakers/SpeakerRerun';
+import type { SpeakerRetry } from '../core/speakers/SpeakerRetry';
+import type { SpeakerSettings } from '../core/speakers/SpeakerSettings';
+import type { SpeakerWindowStore } from '../core/speakers/SpeakerWindowStore';
 import type { PendingNames } from '../core/speakers/PendingNames';
 import type { SpeakersApi } from '../core/speakers/SpeakersApi';
 import type { SourcesRegistry } from '../core/sources/types';
@@ -54,6 +58,15 @@ export interface Services {
   lockStart: LockStartSetup;
   transcribeStage: Stage;
   uploadStage: Stage;
+  // Finding speakers on the phone: the diarize stage (before transcription), its models, the on/off setting, the saved
+  // window results and the People re-run.
+  diarizeStage: Stage;
+  speakerModels: ModelStore;
+  speakerSettings: SpeakerSettings;
+  speakerWindows: SpeakerWindowStore;
+  speakerRerun: SpeakerRerun;
+  // Try again after the phone gave up on speakers (D15).
+  speakerRetry: SpeakerRetry;
   // The last synced vocabulary (C-V7), kept on the phone.
   vocabularyStore: VocabularyStore;
   // Fetches the merged vocabulary and saves it to vocabularyStore when its stamp changed. Resolves when done.

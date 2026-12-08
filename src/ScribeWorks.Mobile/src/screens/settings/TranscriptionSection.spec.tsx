@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import type { ModelState, ModelStore } from '../../core/transcribe/ModelStore';
 import { createFakeModelStore } from '../../core/transcribe/fakeTranscribe';
+import { createFakeSpeakerSettings } from '../../core/speakers/fakeSpeakerSettings';
 import { createFakeVocabularyStore } from '../../core/vocabulary/fakeVocabularyStore';
 import { ServicesProvider } from '../../services/ServicesProvider';
 import { TranscriptionSection } from './TranscriptionSection';
@@ -92,5 +93,63 @@ describe('transcription settings', () => {
     );
     expect(await screen.findByText('64 words')).toBeOnTheScreen();
     expect(screen.getByText(/synced 2 min ago/)).toBeOnTheScreen();
+  });
+});
+
+describe('speakers on this phone', () => {
+  const renderWith = async (
+    speakerModels: ModelStore,
+    speakerSettings = createFakeSpeakerSettings(),
+  ) => {
+    await render(
+      <ServicesProvider
+        overrides={{ models: createFakeModelStore(), speakerModels, speakerSettings }}
+      >
+        <TranscriptionSection />
+      </ServicesProvider>,
+    );
+    return speakerSettings;
+  };
+
+  it('find speakers is on by default and persists a change', async () => {
+    const settings = await renderWith(storeWith({ status: 'ready', progress: 1 }));
+    const toggle = screen.getByRole('switch', { name: 'Find speakers on this phone' });
+    expect(toggle.props.value).toBe(true);
+    await fireEvent(toggle, 'valueChange', false);
+    expect(settings.get().onPhone).toBe(false);
+    expect(screen.getByRole('switch', { name: 'Find speakers on this phone' }).props.value).toBe(
+      false,
+    );
+  });
+
+  it('speaker models row is missing, then downloads on press', async () => {
+    const ensure = jest.fn().mockResolvedValue({ id: 'x', files: {} });
+    await renderWith({ ...storeWith({ status: 'missing', progress: 0 }), ensure });
+    expect(screen.getByText(/Not downloaded · 375 MB/)).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: 'Download speaker models' }));
+    expect(ensure).toHaveBeenCalledTimes(1);
+  });
+
+  it('speaker models row shows progress and cancels', async () => {
+    const cancel = jest.fn();
+    await renderWith({ ...storeWith({ status: 'downloading', progress: 0.4 }), cancel });
+    expect(screen.getByText('Downloading 40% of 375 MB')).toBeOnTheScreen();
+    expect(screen.getByRole('progressbar', { name: 'Speaker models download' })).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: 'Cancel speaker models download' }));
+    expect(cancel).toHaveBeenCalledTimes(1);
+  });
+
+  it('speaker models row says ready', async () => {
+    await renderWith(storeWith({ status: 'ready', progress: 1 }));
+    expect(screen.getByText('On this phone · 375 MB')).toBeOnTheScreen();
+    expect(screen.getByText('Ready')).toBeOnTheScreen();
+  });
+
+  it('speaker models row shows a failed download with its error', async () => {
+    const ensure = jest.fn().mockRejectedValue(new Error('Checksum did not match'));
+    await renderWith({ ...storeWith({ status: 'failed', progress: 0 }), ensure });
+    expect(screen.getByText('Download failed · 375 MB')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: 'Download speaker models' }));
+    expect(await screen.findByText('Checksum did not match')).toBeOnTheScreen();
   });
 });

@@ -3,6 +3,7 @@ import type { SourceKind } from '../sources/types';
 export type PipelineStage =
   | 'copying'
   | 'queued'
+  | 'diarizing'
   | 'transcribing'
   | 'paused_battery'
   | 'paused_hot'
@@ -17,6 +18,30 @@ export interface Segment {
   startMs: number;
   endMs: number;
   text: string;
+  // The joined speaker number (1-based), or null when none was found; absent on rows from before speakers.
+  speaker?: number | null;
+}
+
+export interface SpeakerTurn {
+  startMs: number;
+  endMs: number;
+  speaker: number;
+}
+
+export type SpeakersState = 'pending' | 'running' | 'done' | 'skipped' | 'failed';
+export type SpeakersSkipReason = 'off' | 'no_models' | 'unavailable' | 'too_slow';
+
+// Where speakers stand for one recording on the phone (C4).
+export interface PhoneSpeakers {
+  state: SpeakersState;
+  tries: number;
+  engine: string | null;
+  expected: number | null;
+  count: number;
+  names: Record<number, string>;
+  where: 'phone' | 'server' | null;
+  reason?: SpeakersSkipReason;
+  error?: string;
 }
 
 export interface LocalRecording {
@@ -48,4 +73,6 @@ export interface LocalRecording {
   bookmarksMs?: number[];
   // Absent = the recording was started in the app.
   startedFrom?: 'lockScreen';
+  // Absent on rows from before on-phone speakers.
+  speakers?: PhoneSpeakers;
 }

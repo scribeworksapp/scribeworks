@@ -93,6 +93,12 @@ export type Speakers = {
   shortLabel: string | null;
   rows: SpeakerRow[];
   timeline: TimelineBlock[];
+  // SCR-861 C7: where the speakers were found ('phone' | 'server'; null = none yet) and its labels.
+  source: 'phone' | 'server' | null;
+  sourceTag: string | null;
+  footerLabel: string | null;
+  peopleLabel: string | null;
+  peopleCount: number | null;
 };
 
 // K3 requests

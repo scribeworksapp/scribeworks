@@ -1,0 +1,1611 @@
+diff --git a/android/src/main/java/com/sherpaonnx/SherpaOnnxModule.kt b/android/src/main/java/com/sherpaonnx/SherpaOnnxModule.kt
+index 4d2118967665a755efb2e77d617c8d7e681fad1a..0eeeb10435c278742503d7777bd01644bbf1847d 100644
+--- a/android/src/main/java/com/sherpaonnx/SherpaOnnxModule.kt
++++ b/android/src/main/java/com/sherpaonnx/SherpaOnnxModule.kt
+@@ -57,6 +57,16 @@ class SherpaOnnxModule(reactContext: ReactApplicationContext) :
+     { instanceId, requestId, cancelled -> emitTtsStreamEnd(instanceId, requestId, cancelled) }
+   )
+   private val alignmentHelper = SherpaOnnxAlignmentHelper(reactApplicationContext)
++  // ScribeWorks patch: diarization + speaker embeddings, on the "sherpa-speaker" thread.
++  private val speakerHelper = SherpaOnnxSpeakerHelper { requestId, processed, total ->
++    val payload = Arguments.createMap()
++    payload.putString("requestId", requestId)
++    payload.putInt("processed", processed)
++    payload.putInt("total", total)
++    reactApplicationContext
++      .getJSModule(DeviceEventManagerModule.RCTDeviceEventEmitter::class.java)
++      .emit("speakerDiarizationProgress", payload)
++  }
+   private val enhancementHelper = SherpaOnnxEnhancementHelper(
+     reactApplicationContext,
+     { modelDir, modelType -> Companion.nativeDetectEnhancementModel(modelDir, modelType) }
+@@ -1341,6 +1351,66 @@ class SherpaOnnxModule(reactContext: ReactApplicationContext) :
+     }
+   }
+ 
++  // ==================== Speaker diarization + embeddings (ScribeWorks patch) ====================
++
++  override fun speakerBufferAppend(bufferId: String, base64Float32: String, capacityHint: Double, promise: Promise) {
++    speakerHelper.bufferAppend(bufferId, base64Float32, capacityHint.toInt(), promise)
++  }
++
++  override fun speakerBufferLoadWav(bufferId: String, wavPath: String, promise: Promise) {
++    speakerHelper.bufferLoadWav(bufferId, wavPath, promise)
++  }
++
++  override fun speakerBufferRelease(bufferId: String, promise: Promise) {
++    speakerHelper.bufferRelease(bufferId, promise)
++  }
++
++  override fun speakerDiarize(
++    requestId: String,
++    bufferId: String,
++    segmentationModel: String,
++    embeddingModel: String,
++    numClusters: Double,
++    threshold: Double,
++    minDurationOn: Double,
++    minDurationOff: Double,
++    numThreads: Double,
++    promise: Promise
++  ) {
++    speakerHelper.diarize(
++      requestId, bufferId, segmentationModel, embeddingModel,
++      numClusters.toInt(), threshold.toFloat(), minDurationOn.toFloat(), minDurationOff.toFloat(),
++      numThreads.toInt(), promise
++    )
++  }
++
++  override fun speakerDiarizeCancel(requestId: String, promise: Promise) {
++    speakerHelper.diarizeCancel(requestId, promise)
++  }
++
++  override fun speakerExtractorCreate(modelPath: String, numThreads: Double, promise: Promise) {
++    speakerHelper.extractorCreate(modelPath, numThreads.toInt(), promise)
++  }
++
++  override fun speakerExtractorCompute(
++    handle: String,
++    bufferId: String,
++    startSample: Double,
++    numSamples: Double,
++    sampleRate: Double,
++    promise: Promise
++  ) {
++    speakerHelper.extractorCompute(handle, bufferId, startSample.toInt(), numSamples.toInt(), sampleRate.toInt(), promise)
++  }
++
++  override fun speakerExtractorRelease(handle: String, promise: Promise) {
++    speakerHelper.extractorRelease(handle, promise)
++  }
++
++  override fun getProcessMemory(promise: Promise) {
++    speakerHelper.processMemory(promise)
++  }
++
+   companion object {
+     const val NAME = "SherpaOnnx"
+ 
+diff --git a/android/src/main/java/com/sherpaonnx/SherpaOnnxSpeakerHelper.kt b/android/src/main/java/com/sherpaonnx/SherpaOnnxSpeakerHelper.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..da617567db64d7fdfbdfb2296e40c5d94cb4d254
+--- /dev/null
++++ b/android/src/main/java/com/sherpaonnx/SherpaOnnxSpeakerHelper.kt
+@@ -0,0 +1,256 @@
++package com.sherpaonnx
++
++import android.os.Debug
++import android.util.Base64
++import com.facebook.react.bridge.Arguments
++import com.facebook.react.bridge.Promise
++import com.k2fsa.sherpa.onnx.FastClusteringConfig
++import com.k2fsa.sherpa.onnx.OfflineSpeakerDiarization
++import com.k2fsa.sherpa.onnx.OfflineSpeakerDiarizationConfig
++import com.k2fsa.sherpa.onnx.OfflineSpeakerSegmentationModelConfig
++import com.k2fsa.sherpa.onnx.OfflineSpeakerSegmentationPyannoteModelConfig
++import com.k2fsa.sherpa.onnx.SpeakerEmbeddingExtractor
++import com.k2fsa.sherpa.onnx.SpeakerEmbeddingExtractorConfig
++import com.k2fsa.sherpa.onnx.WaveReader
++import java.io.File
++import java.nio.ByteBuffer
++import java.nio.ByteOrder
++import java.util.UUID
++import java.util.concurrent.CancellationException
++import java.util.concurrent.ConcurrentHashMap
++import java.util.concurrent.Executors
++
++/**
++ * ScribeWorks patch: offline speaker diarization and speaker embeddings over the
++ * com.k2fsa.sherpa.onnx Kotlin API the sherpa-onnx AAR already ships (same libsherpa-onnx-jni.so,
++ * same libonnxruntime.so). All heavy work runs on one background thread, "sherpa-speaker".
++ */
++class SherpaOnnxSpeakerHelper(
++  private val emitProgress: (requestId: String, processed: Int, total: Int) -> Unit
++) {
++  private val executor = Executors.newSingleThreadExecutor { r -> Thread(r, "sherpa-speaker") }
++  private val buffers = ConcurrentHashMap<String, SampleStore>()
++  private val cancelled = ConcurrentHashMap.newKeySet<String>()
++  private val extractors = ConcurrentHashMap<String, SpeakerEmbeddingExtractor>()
++
++  /**
++   * Float32 samples in one FloatArray sized from the caller's capacity hint (a window's length in samples), filled in
++   * place and handed to sherpa without a copy, so a window costs its own size on the Java heap once (about 38 MB for
++   * 10 min). An allocateDirect buffer would not help: on Android it is backed by a non-movable managed array, so it
++   * counts against the same heap. If more samples arrive than the hint, the array grows once to fit them.
++   * When fewer arrive, [exact] trims it with one copy.
++   */
++  class SampleStore(capacityHint: Int) {
++    private var data = FloatArray(capacityHint.coerceAtLeast(16000))
++    var size = 0
++      private set
++
++    /** Append little-endian float32 bytes. */
++    fun appendBytes(src: ByteArray) {
++      val count = src.size / 4
++      if (size + count > data.size) data = data.copyOf(size + count)
++      ByteBuffer.wrap(src, 0, count * 4).order(ByteOrder.LITTLE_ENDIAN).asFloatBuffer().get(data, size, count)
++      size += count
++    }
++
++    fun append(src: FloatArray) {
++      if (size + src.size > data.size) data = data.copyOf(size + src.size)
++      System.arraycopy(src, 0, data, size, src.size)
++      size += src.size
++    }
++
++    /** The samples as an array of exactly [size] floats: the backing array itself when it is full, else one trimmed copy. */
++    fun exact(): FloatArray = if (size == data.size) data else data.copyOf(size)
++
++    /** Copy [start, start + count) (one turn at a time). */
++    fun slice(start: Int, count: Int): FloatArray = data.copyOfRange(start, start + count)
++  }
++
++  private fun background(promise: Promise, code: String, block: () -> Unit) {
++    executor.execute {
++      try {
++        block()
++      } catch (t: Throwable) {
++        promise.reject(if (t is CancellationException) "DIARIZATION_CANCELLED" else code, t.message ?: t.toString(), t)
++      }
++    }
++  }
++
++  fun bufferAppend(bufferId: String, base64Float32: String, capacityHint: Int, promise: Promise) = background(promise, "SPEAKER_BUFFER_ERROR") {
++    val bytes = Base64.decode(base64Float32, Base64.DEFAULT)
++    val buffer = buffers.getOrPut(bufferId) { SampleStore(capacityHint) }
++    buffer.appendBytes(bytes)
++    promise.resolve(buffer.size.toDouble())
++  }
++
++  fun bufferLoadWav(bufferId: String, wavPath: String, promise: Promise) = background(promise, "SPEAKER_BUFFER_ERROR") {
++    val path = wavPath.removePrefix("file://")
++    require(File(path).exists()) { "WAV file not found: $path" }
++    val wave = WaveReader.readWave(path)
++    val buffer = SampleStore(wave.samples.size)
++    buffer.append(wave.samples)
++    buffers[bufferId] = buffer
++    val map = Arguments.createMap()
++    map.putDouble("numSamples", buffer.size.toDouble())
++    map.putInt("sampleRate", wave.sampleRate)
++    promise.resolve(map)
++  }
++
++  fun bufferRelease(bufferId: String, promise: Promise) {
++    buffers.remove(bufferId)
++    promise.resolve(null)
++  }
++
++  /**
++   * Mark a diarize call cancelled. sherpa-onnx 1.12.35 ignores the progress callback's return value, so a run that has
++   * started finishes in the background and its result is discarded: the call then rejects with DIARIZATION_CANCELLED.
++   * A call still queued rejects at once when it starts.
++   */
++  fun diarizeCancel(requestId: String, promise: Promise) {
++    cancelled.add(requestId)
++    promise.resolve(null)
++  }
++
++  fun diarize(
++    requestId: String,
++    bufferId: String,
++    segmentationModel: String,
++    embeddingModel: String,
++    numClusters: Int,
++    threshold: Float,
++    minDurationOn: Float,
++    minDurationOff: Float,
++    numThreads: Int,
++    promise: Promise
++  ) = background(promise, "DIARIZATION_ERROR") {
++    if (cancelled.remove(requestId)) throw CancellationException("Diarization cancelled")
++    val buffer = buffers[bufferId] ?: throw IllegalArgumentException("No sample buffer $bufferId")
++    val threads = numThreads.coerceAtLeast(1)
++    // sherpa's JNI returns a null native object when the config fails validation, and the next call would crash the app.
++    val segPath = segmentationModel.removePrefix("file://")
++    val embPath = embeddingModel.removePrefix("file://")
++    require(File(segPath).exists()) { "Segmentation model not found: $segPath" }
++    require(File(embPath).exists()) { "Embedding model not found: $embPath" }
++    val config = OfflineSpeakerDiarizationConfig(
++      segmentation = OfflineSpeakerSegmentationModelConfig(
++        pyannote = OfflineSpeakerSegmentationPyannoteModelConfig(model = segPath),
++        numThreads = threads,
++        debug = false,
++        provider = "cpu"
++      ),
++      embedding = SpeakerEmbeddingExtractorConfig(
++        model = embPath,
++        numThreads = threads,
++        debug = false,
++        provider = "cpu"
++      ),
++      clustering = FastClusteringConfig(numClusters = if (numClusters > 0) numClusters else -1, threshold = threshold),
++      minDurationOn = minDurationOn,
++      minDurationOff = minDurationOff
++    )
++    val sd = OfflineSpeakerDiarization(config = config)
++    try {
++      // The window's own array, no copy when the capacity hint was exact.
++      val samples = buffer.exact()
++      var lastEmitted = -1
++      // An object, not a lambda: sherpa's JNI looks up invoke(IIJ)Ljava/lang/Integer; on the callback's class. Kotlin 2
++      // compiles a lambda through invokedynamic to a static (IIJ)I method, so that lookup fails and JNI aborts the app.
++      val progress = object : (Int, Int, Long) -> Int {
++        override fun invoke(processed: Int, total: Int, arg: Long): Int {
++          // Throttle to about 100 events per run.
++          val step = (total / 100).coerceAtLeast(1)
++          if (processed == total || processed - lastEmitted >= step) {
++            lastEmitted = processed
++            emitProgress(requestId, processed, total)
++          }
++          // sherpa-onnx 1.12.35 ignores this value, so a cancelled run is only discarded when it ends. A later version
++          // may honour a non-zero return and stop early.
++          return if (cancelled.contains(requestId)) 1 else 0
++        }
++      }
++      val segments = sd.processWithCallback(samples, progress, 0L)
++      if (cancelled.contains(requestId)) throw CancellationException("Diarization cancelled")
++      val list = Arguments.createArray()
++      val speakers = HashSet<Int>()
++      for (s in segments.sortedBy { it.start }) {
++        val m = Arguments.createMap()
++        m.putDouble("start", s.start.toDouble())
++        m.putDouble("end", s.end.toDouble())
++        m.putInt("speaker", s.speaker)
++        list.pushMap(m)
++        speakers.add(s.speaker)
++      }
++      val result = Arguments.createMap()
++      result.putArray("segments", list)
++      result.putInt("numSpeakers", speakers.size)
++      result.putInt("sampleRate", sd.sampleRate())
++      promise.resolve(result)
++    } finally {
++      cancelled.remove(requestId)
++      sd.release()
++    }
++  }
++
++  fun extractorCreate(modelPath: String, numThreads: Int, promise: Promise) = background(promise, "SPEAKER_EXTRACTOR_ERROR") {
++    val path = modelPath.removePrefix("file://")
++    require(File(path).exists()) { "Embedding model not found: $path" }
++    val extractor = SpeakerEmbeddingExtractor(
++      config = SpeakerEmbeddingExtractorConfig(model = path, numThreads = numThreads.coerceAtLeast(1), debug = false, provider = "cpu")
++    )
++    val handle = UUID.randomUUID().toString()
++    extractors[handle] = extractor
++    val map = Arguments.createMap()
++    map.putString("handle", handle)
++    map.putInt("dim", extractor.dim())
++    promise.resolve(map)
++  }
++
++  fun extractorCompute(
++    handle: String,
++    bufferId: String,
++    startSample: Int,
++    numSamples: Int,
++    sampleRate: Int,
++    promise: Promise
++  ) = background(promise, "SPEAKER_EXTRACTOR_ERROR") {
++    val extractor = extractors[handle] ?: throw IllegalArgumentException("No extractor $handle")
++    val buffer = buffers[bufferId] ?: throw IllegalArgumentException("No sample buffer $bufferId")
++    val start = startSample.coerceIn(0, buffer.size)
++    val count = if (numSamples <= 0) buffer.size - start else numSamples.coerceAtMost(buffer.size - start)
++    val stream = extractor.createStream()
++    try {
++      stream.acceptWaveform(buffer.slice(start, count), sampleRate)
++      stream.inputFinished()
++      require(extractor.isReady(stream)) { "Not enough audio for an embedding ($count samples)" }
++      val embedding = extractor.compute(stream)
++      val out = Arguments.createArray()
++      for (v in embedding) out.pushDouble(v.toDouble())
++      promise.resolve(out)
++    } finally {
++      stream.release()
++    }
++  }
++
++  fun extractorRelease(handle: String, promise: Promise) = background(promise, "SPEAKER_EXTRACTOR_ERROR") {
++    extractors.remove(handle)?.release()
++    promise.resolve(null)
++  }
++
++  fun processMemory(promise: Promise) {
++    try {
++      var rssKb = -1L
++      var hwmKb = -1L
++      File("/proc/self/status").forEachLine { line ->
++        if (line.startsWith("VmRSS:")) rssKb = line.split(Regex("\\s+"))[1].toLong()
++        if (line.startsWith("VmHWM:")) hwmKb = line.split(Regex("\\s+"))[1].toLong()
++      }
++      val map = Arguments.createMap()
++      map.putDouble("currentBytes", (rssKb * 1024).toDouble())
++      map.putDouble("peakBytes", (hwmKb * 1024).toDouble())
++      map.putDouble("nativeHeapBytes", Debug.getNativeHeapAllocatedSize().toDouble())
++      promise.resolve(map)
++    } catch (t: Throwable) {
++      promise.reject("MEMORY_ERROR", t.message ?: t.toString(), t)
++    }
++  }
++}
+diff --git a/ios/SherpaOnnx+Speaker.mm b/ios/SherpaOnnx+Speaker.mm
+new file mode 100644
+index 0000000000000000000000000000000000000000..8aff243d4f5789bc61a18883a1a971b8ace1e630
+--- /dev/null
++++ b/ios/SherpaOnnx+Speaker.mm
+@@ -0,0 +1,352 @@
++/**
++ * SherpaOnnx+Speaker.mm
++ *
++ * ScribeWorks patch: offline speaker diarization and speaker embeddings over the sherpa-onnx C API
++ * in the vendored sherpa_onnx.xcframework (libsherpa-onnx.a, which carries its own prelinked onnxruntime, so there is
++ * still one onnxruntime in the app). All heavy work runs on one serial background queue, "sherpa.speaker"
++ * (QOS_CLASS_USER_INITIATED), never the JS thread or the module's method queue.
++ */
++
++#import "SherpaOnnx.h"
++#import <React/RCTLog.h>
++#import <mach/mach.h>
++
++#include "sherpa-onnx/c-api/c-api.h"
++
++#include <algorithm>
++#include <memory>
++#include <mutex>
++#include <set>
++#include <string>
++#include <unordered_map>
++#include <vector>
++
++namespace {
++
++std::mutex g_speaker_mutex;
++std::unordered_map<std::string, std::shared_ptr<std::vector<float>>> g_speaker_buffers;
++std::unordered_map<std::string, const SherpaOnnxSpeakerEmbeddingExtractor *> g_speaker_extractors;
++std::set<std::string> g_cancelled_requests;
++
++bool isCancelled(NSString *requestId) {
++    std::lock_guard<std::mutex> lock(g_speaker_mutex);
++    return g_cancelled_requests.count(std::string([requestId UTF8String] ?: "")) > 0;
++}
++
++void clearCancelled(NSString *requestId) {
++    std::lock_guard<std::mutex> lock(g_speaker_mutex);
++    g_cancelled_requests.erase(std::string([requestId UTF8String] ?: ""));
++}
++
++dispatch_queue_t speakerQueue() {
++    static dispatch_queue_t queue;
++    static dispatch_once_t once;
++    dispatch_once(&once, ^{
++        dispatch_queue_attr_t attr = dispatch_queue_attr_make_with_qos_class(
++            DISPATCH_QUEUE_SERIAL, QOS_CLASS_USER_INITIATED, 0);
++        queue = dispatch_queue_create("sherpa.speaker", attr);
++    });
++    return queue;
++}
++
++std::shared_ptr<std::vector<float>> findBuffer(NSString *bufferId) {
++    std::lock_guard<std::mutex> lock(g_speaker_mutex);
++    auto it = g_speaker_buffers.find(std::string([bufferId UTF8String] ?: ""));
++    return it == g_speaker_buffers.end() ? nullptr : it->second;
++}
++
++std::string stripFileScheme(NSString *path) {
++    NSString *p = path ?: @"";
++    if ([p hasPrefix:@"file://"]) {
++        p = [[NSURL URLWithString:p] path] ?: [p substringFromIndex:7];
++    }
++    return std::string([p UTF8String] ?: "");
++}
++
++struct ProgressContext {
++    __unsafe_unretained SherpaOnnx *module;
++    NSString *requestId;
++    int32_t lastEmitted;
++};
++
++int32_t diarizationProgress(int32_t processed, int32_t total, void *arg) {
++    auto *ctx = static_cast<ProgressContext *>(arg);
++    int32_t step = std::max<int32_t>(1, total / 100);
++    if (processed == total || processed - ctx->lastEmitted >= step) {
++        ctx->lastEmitted = processed;
++        [ctx->module sendEventWithName:@"speakerDiarizationProgress"
++                                  body:@{ @"requestId": ctx->requestId ?: @"",
++                                          @"processed": @(processed),
++                                          @"total": @(total) }];
++    }
++    // sherpa-onnx 1.12.35 ignores this value, so a cancelled run is only discarded when it ends. A later version may
++    // honour a non-zero return and stop early.
++    return isCancelled(ctx->requestId) ? 1 : 0;
++}
++
++} // namespace
++
++@implementation SherpaOnnx (Speaker)
++
++- (void)speakerBufferAppend:(NSString *)bufferId
++              base64Float32:(NSString *)base64Float32
++               capacityHint:(double)capacityHint
++                    resolve:(RCTPromiseResolveBlock)resolve
++                     reject:(RCTPromiseRejectBlock)reject
++{
++    dispatch_async(speakerQueue(), ^{
++        NSData *data = [[NSData alloc] initWithBase64EncodedString:base64Float32 ?: @""
++                                                           options:NSDataBase64DecodingIgnoreUnknownCharacters];
++        if (data == nil) {
++            reject(@"SPEAKER_BUFFER_ERROR", @"Invalid base64", nil);
++            return;
++        }
++        std::shared_ptr<std::vector<float>> buffer;
++        {
++            std::lock_guard<std::mutex> lock(g_speaker_mutex);
++            auto &slot = g_speaker_buffers[std::string([bufferId UTF8String] ?: "")];
++            if (!slot) {
++                slot = std::make_shared<std::vector<float>>();
++                if (capacityHint > 0) slot->reserve(static_cast<size_t>(capacityHint));
++            }
++            buffer = slot;
++        }
++        size_t n = [data length] / sizeof(float);
++        const float *src = static_cast<const float *>([data bytes]); // little-endian on every iOS device
++        buffer->insert(buffer->end(), src, src + n);
++        resolve(@(buffer->size()));
++    });
++}
++
++- (void)speakerBufferLoadWav:(NSString *)bufferId
++                     wavPath:(NSString *)wavPath
++                     resolve:(RCTPromiseResolveBlock)resolve
++                      reject:(RCTPromiseRejectBlock)reject
++{
++    dispatch_async(speakerQueue(), ^{
++        std::string path = stripFileScheme(wavPath);
++        const SherpaOnnxWave *wave = SherpaOnnxReadWave(path.c_str());
++        if (wave == nullptr) {
++            reject(@"SPEAKER_BUFFER_ERROR", [NSString stringWithFormat:@"Cannot read WAV %s", path.c_str()], nil);
++            return;
++        }
++        auto buffer = std::make_shared<std::vector<float>>(wave->samples, wave->samples + wave->num_samples);
++        int32_t sampleRate = wave->sample_rate;
++        SherpaOnnxFreeWave(wave);
++        {
++            std::lock_guard<std::mutex> lock(g_speaker_mutex);
++            g_speaker_buffers[std::string([bufferId UTF8String] ?: "")] = buffer;
++        }
++        resolve(@{ @"numSamples": @(buffer->size()), @"sampleRate": @(sampleRate) });
++    });
++}
++
++- (void)speakerBufferRelease:(NSString *)bufferId
++                     resolve:(RCTPromiseResolveBlock)resolve
++                      reject:(RCTPromiseRejectBlock)reject
++{
++    {
++        std::lock_guard<std::mutex> lock(g_speaker_mutex);
++        g_speaker_buffers.erase(std::string([bufferId UTF8String] ?: ""));
++    }
++    resolve(nil);
++}
++
++- (void)speakerDiarize:(NSString *)requestId
++              bufferId:(NSString *)bufferId
++     segmentationModel:(NSString *)segmentationModel
++        embeddingModel:(NSString *)embeddingModel
++           numClusters:(double)numClusters
++             threshold:(double)threshold
++         minDurationOn:(double)minDurationOn
++        minDurationOff:(double)minDurationOff
++            numThreads:(double)numThreads
++               resolve:(RCTPromiseResolveBlock)resolve
++                reject:(RCTPromiseRejectBlock)reject
++{
++    dispatch_async(speakerQueue(), ^{
++        if (isCancelled(requestId)) {
++            clearCancelled(requestId);
++            reject(@"DIARIZATION_CANCELLED", @"Diarization cancelled", nil);
++            return;
++        }
++        auto buffer = findBuffer(bufferId);
++        if (!buffer) {
++            reject(@"DIARIZATION_ERROR", [NSString stringWithFormat:@"No sample buffer %@", bufferId], nil);
++            return;
++        }
++        std::string seg = stripFileScheme(segmentationModel);
++        std::string emb = stripFileScheme(embeddingModel);
++        int32_t threads = std::max<int32_t>(1, static_cast<int32_t>(numThreads));
++
++        SherpaOnnxOfflineSpeakerDiarizationConfig config;
++        memset(&config, 0, sizeof(config));
++        config.segmentation.pyannote.model = seg.c_str();
++        config.segmentation.num_threads = threads;
++        config.segmentation.provider = "cpu";
++        config.embedding.model = emb.c_str();
++        config.embedding.num_threads = threads;
++        config.embedding.provider = "cpu";
++        config.clustering.num_clusters = numClusters > 0 ? static_cast<int32_t>(numClusters) : -1;
++        config.clustering.threshold = static_cast<float>(threshold);
++        config.min_duration_on = static_cast<float>(minDurationOn);
++        config.min_duration_off = static_cast<float>(minDurationOff);
++
++        const SherpaOnnxOfflineSpeakerDiarization *sd = SherpaOnnxCreateOfflineSpeakerDiarization(&config);
++        if (sd == nullptr) {
++            reject(@"DIARIZATION_ERROR", @"Failed to create speaker diarization (check the model paths)", nil);
++            return;
++        }
++        int32_t sampleRate = SherpaOnnxOfflineSpeakerDiarizationGetSampleRate(sd);
++        ProgressContext ctx{self, requestId, -1};
++        const SherpaOnnxOfflineSpeakerDiarizationResult *result =
++            SherpaOnnxOfflineSpeakerDiarizationProcessWithCallback(
++                sd, buffer->data(), static_cast<int32_t>(buffer->size()), diarizationProgress, &ctx);
++        bool wasCancelled = isCancelled(requestId);
++        clearCancelled(requestId);
++        if (wasCancelled) {
++            if (result != nullptr) SherpaOnnxOfflineSpeakerDiarizationDestroyResult(result);
++            SherpaOnnxDestroyOfflineSpeakerDiarization(sd);
++            reject(@"DIARIZATION_CANCELLED", @"Diarization cancelled", nil);
++            return;
++        }
++        if (result == nullptr) {
++            SherpaOnnxDestroyOfflineSpeakerDiarization(sd);
++            reject(@"DIARIZATION_ERROR", @"Diarization failed", nil);
++            return;
++        }
++        int32_t n = SherpaOnnxOfflineSpeakerDiarizationResultGetNumSegments(result);
++        int32_t numSpeakers = SherpaOnnxOfflineSpeakerDiarizationResultGetNumSpeakers(result);
++        const SherpaOnnxOfflineSpeakerDiarizationSegment *segments =
++            SherpaOnnxOfflineSpeakerDiarizationResultSortByStartTime(result);
++        NSMutableArray *list = [NSMutableArray arrayWithCapacity:n];
++        for (int32_t i = 0; i < n && segments != nullptr; ++i) {
++            [list addObject:@{ @"start": @(segments[i].start),
++                               @"end": @(segments[i].end),
++                               @"speaker": @(segments[i].speaker) }];
++        }
++        if (segments != nullptr) SherpaOnnxOfflineSpeakerDiarizationDestroySegment(segments);
++        SherpaOnnxOfflineSpeakerDiarizationDestroyResult(result);
++        SherpaOnnxDestroyOfflineSpeakerDiarization(sd);
++        resolve(@{ @"segments": list, @"numSpeakers": @(numSpeakers), @"sampleRate": @(sampleRate) });
++    });
++}
++
++- (void)speakerDiarizeCancel:(NSString *)requestId
++                     resolve:(RCTPromiseResolveBlock)resolve
++                      reject:(RCTPromiseRejectBlock)reject
++{
++    {
++        std::lock_guard<std::mutex> lock(g_speaker_mutex);
++        g_cancelled_requests.insert(std::string([requestId UTF8String] ?: ""));
++    }
++    resolve(nil);
++}
++
++- (void)speakerExtractorCreate:(NSString *)modelPath
++                    numThreads:(double)numThreads
++                       resolve:(RCTPromiseResolveBlock)resolve
++                        reject:(RCTPromiseRejectBlock)reject
++{
++    dispatch_async(speakerQueue(), ^{
++        std::string model = stripFileScheme(modelPath);
++        SherpaOnnxSpeakerEmbeddingExtractorConfig config;
++        memset(&config, 0, sizeof(config));
++        config.model = model.c_str();
++        config.num_threads = std::max<int32_t>(1, static_cast<int32_t>(numThreads));
++        config.provider = "cpu";
++        const SherpaOnnxSpeakerEmbeddingExtractor *extractor = SherpaOnnxCreateSpeakerEmbeddingExtractor(&config);
++        if (extractor == nullptr) {
++            reject(@"SPEAKER_EXTRACTOR_ERROR", @"Failed to create speaker embedding extractor", nil);
++            return;
++        }
++        NSString *handle = [[NSUUID UUID] UUIDString];
++        {
++            std::lock_guard<std::mutex> lock(g_speaker_mutex);
++            g_speaker_extractors[std::string([handle UTF8String])] = extractor;
++        }
++        resolve(@{ @"handle": handle, @"dim": @(SherpaOnnxSpeakerEmbeddingExtractorDim(extractor)) });
++    });
++}
++
++- (void)speakerExtractorCompute:(NSString *)handle
++                       bufferId:(NSString *)bufferId
++                    startSample:(double)startSample
++                     numSamples:(double)numSamples
++                     sampleRate:(double)sampleRate
++                        resolve:(RCTPromiseResolveBlock)resolve
++                         reject:(RCTPromiseRejectBlock)reject
++{
++    dispatch_async(speakerQueue(), ^{
++        const SherpaOnnxSpeakerEmbeddingExtractor *extractor = nullptr;
++        {
++            std::lock_guard<std::mutex> lock(g_speaker_mutex);
++            auto it = g_speaker_extractors.find(std::string([handle UTF8String] ?: ""));
++            if (it != g_speaker_extractors.end()) extractor = it->second;
++        }
++        auto buffer = findBuffer(bufferId);
++        if (extractor == nullptr || !buffer) {
++            reject(@"SPEAKER_EXTRACTOR_ERROR", @"Unknown extractor handle or sample buffer", nil);
++            return;
++        }
++        size_t size = buffer->size();
++        size_t start = std::min<size_t>(size, static_cast<size_t>(std::max(0.0, startSample)));
++        size_t count = numSamples <= 0 ? size - start : std::min<size_t>(size - start, static_cast<size_t>(numSamples));
++        const SherpaOnnxOnlineStream *stream = SherpaOnnxSpeakerEmbeddingExtractorCreateStream(extractor);
++        SherpaOnnxOnlineStreamAcceptWaveform(stream, static_cast<int32_t>(sampleRate), buffer->data() + start,
++                                             static_cast<int32_t>(count));
++        SherpaOnnxOnlineStreamInputFinished(stream);
++        if (!SherpaOnnxSpeakerEmbeddingExtractorIsReady(extractor, stream)) {
++            SherpaOnnxDestroyOnlineStream(stream);
++            reject(@"SPEAKER_EXTRACTOR_ERROR",
++                   [NSString stringWithFormat:@"Not enough audio for an embedding (%zu samples)", count], nil);
++            return;
++        }
++        const float *v = SherpaOnnxSpeakerEmbeddingExtractorComputeEmbedding(extractor, stream);
++        int32_t dim = SherpaOnnxSpeakerEmbeddingExtractorDim(extractor);
++        NSMutableArray *out = [NSMutableArray arrayWithCapacity:dim];
++        for (int32_t i = 0; i < dim; ++i) [out addObject:@(v[i])];
++        SherpaOnnxSpeakerEmbeddingExtractorDestroyEmbedding(v);
++        SherpaOnnxDestroyOnlineStream(stream);
++        resolve(out);
++    });
++}
++
++- (void)speakerExtractorRelease:(NSString *)handle
++                        resolve:(RCTPromiseResolveBlock)resolve
++                         reject:(RCTPromiseRejectBlock)reject
++{
++    dispatch_async(speakerQueue(), ^{
++        const SherpaOnnxSpeakerEmbeddingExtractor *extractor = nullptr;
++        {
++            std::lock_guard<std::mutex> lock(g_speaker_mutex);
++            auto it = g_speaker_extractors.find(std::string([handle UTF8String] ?: ""));
++            if (it != g_speaker_extractors.end()) {
++                extractor = it->second;
++                g_speaker_extractors.erase(it);
++            }
++        }
++        if (extractor != nullptr) SherpaOnnxDestroySpeakerEmbeddingExtractor(extractor);
++        resolve(nil);
++    });
++}
++
++- (void)getProcessMemory:(RCTPromiseResolveBlock)resolve
++                  reject:(RCTPromiseRejectBlock)reject
++{
++    task_vm_info_data_t vmInfo;
++    mach_msg_type_number_t vmCount = TASK_VM_INFO_COUNT;
++    double footprint = -1;
++    if (task_info(mach_task_self(), TASK_VM_INFO, (task_info_t)&vmInfo, &vmCount) == KERN_SUCCESS) {
++        footprint = static_cast<double>(vmInfo.phys_footprint);
++    }
++    mach_task_basic_info_data_t basic;
++    mach_msg_type_number_t basicCount = MACH_TASK_BASIC_INFO_COUNT;
++    double residentPeak = -1;
++    if (task_info(mach_task_self(), MACH_TASK_BASIC_INFO, (task_info_t)&basic, &basicCount) == KERN_SUCCESS) {
++        residentPeak = static_cast<double>(basic.resident_size_max);
++    }
++    resolve(@{ @"currentBytes": @(footprint), @"peakBytes": @(residentPeak), @"nativeHeapBytes": @(-1) });
++}
++
++@end
+diff --git a/ios/SherpaOnnx.mm b/ios/SherpaOnnx.mm
+index 8068a93deaefb757ca49361a079c5eb91a2c0ca4..2a8e1ade8de7e94acacdf83741d4f189385998e4 100644
+--- a/ios/SherpaOnnx.mm
++++ b/ios/SherpaOnnx.mm
+@@ -38,7 +38,7 @@
+ 
+ - (NSArray<NSString *> *)supportedEvents
+ {
+-    return @[ @"ttsStreamChunk", @"ttsStreamEnd", @"ttsStreamError", @"extractArchiveProgress", @"pcmLiveStreamData", @"pcmLiveStreamError" ];
++    return @[ @"ttsStreamChunk", @"ttsStreamEnd", @"ttsStreamError", @"extractArchiveProgress", @"pcmLiveStreamData", @"pcmLiveStreamError", @"speakerDiarizationProgress" ];
+ }
+ 
+ - (void)resolveModelPath:(JS::NativeSherpaOnnx::SpecResolveModelPathConfig &)config
+diff --git a/lib/module/diarization/index.js b/lib/module/diarization/index.js
+index 4ed20ebee831502bb98c0dd955ca075b2f5e4bb1..cd8dd510c5792bde80b8adea05757e31c976d1dc 100644
+--- a/lib/module/diarization/index.js
++++ b/lib/module/diarization/index.js
+@@ -1,54 +1,174 @@
+ "use strict";
+ 
+ /**
+- * Speaker Diarization feature module
++ * Speaker diarization and speaker embeddings.
+  *
+- * @remarks
+- * This feature is not yet implemented. This module serves as a placeholder
+- * for future speaker diarization functionality.
++ * ScribeWorks patch over react-native-sherpa-onnx 0.4.4, whose diarization module was a stub.
++ * Android: com.k2fsa.sherpa.onnx.OfflineSpeakerDiarization / SpeakerEmbeddingExtractor (Kotlin, thread "sherpa-speaker").
++ * iOS: the sherpa-onnx C API in sherpa_onnx.xcframework (serial queue "sherpa.speaker", QOS user-initiated).
+  *
+- * @example
+- * ```typescript
+- * // Future usage:
+- * import { initializeDiarization, diarizeAudio } from 'react-native-sherpa-onnx/diarization';
+- *
+- * await initializeDiarization({ modelPath: { type: 'auto', path: 'models/diarization-model' } });
+- * const segments = await diarizeAudio('path/to/audio.wav');
+- * ```
+- */
+-
+-/**
+- * Diarization initialization options (placeholder)
+- */
+-
+-/**
+- * Speaker segment with speaker ID
++ * Samples live in native buffers (16 kHz mono float32), so a long recording never crosses the bridge as number[].
+  */
+-
+-/**
+- * Initialize Speaker Diarization with model directory.
+- *
+- * @throws {Error} Not yet implemented
+- */
+-export async function initializeDiarization(_options) {
+-  throw new Error('Speaker Diarization feature is not yet implemented. This is a placeholder module.');
++import { DeviceEventEmitter } from "react-native";
++import SherpaOnnx from "../NativeSherpaOnnx.js";
++let nextId = 0;
++function newId(prefix) {
++    nextId += 1;
++    return `${prefix}-${Date.now()}-${nextId}`;
++}
++/** Base64 of the little-endian float32 bytes (every supported device is little-endian). */
++export function float32ToBase64(samples) {
++    const bytes = new Uint8Array(samples.buffer, samples.byteOffset, samples.byteLength);
++    let binary = '';
++    const step = 0x8000;
++    for (let i = 0; i < bytes.length; i += step) {
++        binary += String.fromCharCode(...bytes.subarray(i, i + step));
++    }
++    return btoa(binary);
++}
++/** A native float32 sample buffer. Release it when done. */
++export class SampleBuffer {
++    id;
++    capacityHint;
++    /** capacityHint: the samples you expect to append (a window's length); it sizes the Android buffer once. */
++    constructor(id = newId('speaker-buffer'), capacityHint = 0) {
++        this.id = id;
++        this.capacityHint = Math.max(0, Math.floor(capacityHint));
++    }
++    /** Append base64 little-endian float32 samples (what modules like audio-decode already produce). */
++    appendBase64(base64Float32) {
++        return SherpaOnnx.speakerBufferAppend(this.id, base64Float32, this.capacityHint);
++    }
++    /** Append samples, in about 30 s pieces. Resolves the total samples in the buffer. */
++    async append(samples) {
++        const piece = 16000 * 30;
++        let total = 0;
++        for (let i = 0; i < samples.length; i += piece) {
++            total = await this.appendBase64(float32ToBase64(samples.subarray(i, i + piece)));
++        }
++        return total;
++    }
++    /** Replace the buffer with a 16 kHz mono WAV file. */
++    loadWav(wavPath) {
++        return SherpaOnnx.speakerBufferLoadWav(this.id, wavPath);
++    }
++    release() {
++        return SherpaOnnx.speakerBufferRelease(this.id);
++    }
++}
++/** Diarize the samples already in a native buffer. The buffer is kept (for embeddings); release it yourself. */
++export async function diarizeBuffer(buffer, options) {
++    const requestId = options.requestId ?? newId('diarize');
++    const subscription = options.onProgress
++        ? DeviceEventEmitter.addListener('speakerDiarizationProgress', (event) => {
++            if (event.requestId === requestId) {
++                options.onProgress?.(event.processed, event.total);
++            }
++        })
++        : null;
++    try {
++        const result = await SherpaOnnx.speakerDiarize(requestId, buffer.id, options.segmentationModel, options.embeddingModel, options.numClusters ?? -1, options.threshold ?? 0.5, options.minDurationOn ?? 0.3, options.minDurationOff ?? 0.5, options.numThreads ?? 2);
++        return {
++            turns: result.segments,
++            numSpeakers: result.numSpeakers,
++            sampleRate: result.sampleRate,
++        };
++    }
++    finally {
++        subscription?.remove();
++    }
+ }
+-
+ /**
+- * Perform speaker diarization on an audio file.
+- *
+- * @throws {Error} Not yet implemented
++ * Cancel the diarizeBuffer run with this requestId; it rejects with code DIARIZATION_CANCELLED. sherpa-onnx 1.12.35
++ * cannot stop a run that has started, so the native run finishes in the background and its result is discarded. Call it
++ * only while the run is in flight.
+  */
+-export function diarizeAudio(_filePath) {
+-  throw new Error('Speaker Diarization feature is not yet implemented. This is a placeholder module.');
++export function cancelDiarization(requestId) {
++    return SherpaOnnx.speakerDiarizeCancel(requestId);
++}
++/** Diarize 16 kHz mono float32 samples. */
++export async function diarizeSamples(samples, options) {
++    const buffer = new SampleBuffer();
++    try {
++        await buffer.append(samples);
++        return await diarizeBuffer(buffer, options);
++    }
++    finally {
++        await buffer.release();
++    }
++}
++/** Diarize a 16 kHz mono WAV file. */
++export async function diarizeFile(wavPath, options) {
++    const buffer = new SampleBuffer();
++    try {
++        await buffer.loadWav(wavPath);
++        return await diarizeBuffer(buffer, options);
++    }
++    finally {
++        await buffer.release();
++    }
++}
++/** Create a speaker embedding extractor. Release it when done. */
++export function createExtractor(modelPath, numThreads = 2) {
++    return SherpaOnnx.speakerExtractorCreate(modelPath, numThreads);
++}
++/** Embedding of samples [startSample, startSample + numSamples) of a native buffer (numSamples <= 0: to the end). */
++export function computeEmbeddingFromBuffer(handle, buffer, startSample, numSamples, sampleRate = 16000) {
++    return SherpaOnnx.speakerExtractorCompute(handle, buffer.id, Math.floor(startSample), Math.floor(numSamples), sampleRate);
++}
++/** Embedding of some samples. */
++export async function computeEmbedding(handle, samples, sampleRate = 16000) {
++    const buffer = new SampleBuffer();
++    try {
++        await buffer.append(samples);
++        return await computeEmbeddingFromBuffer(handle, buffer, 0, 0, sampleRate);
++    }
++    finally {
++        await buffer.release();
++    }
++}
++export function release(handle) {
++    return SherpaOnnx.speakerExtractorRelease(handle);
+ }
+-
+ /**
+- * Release diarization resources.
+- *
+- * @throws {Error} Not yet implemented
++ * Per-speaker centroid embeddings (mean of L2-normalised turn embeddings, normalised again), for joining windowed
++ * diarization runs by centroid similarity. Uses up to maxTurnsPerSpeaker of each speaker's longest turns of at least
++ * minTurnSeconds.
+  */
+-export function unloadDiarization() {
+-  throw new Error('Speaker Diarization feature is not yet implemented. This is a placeholder module.');
++export async function speakerCentroids(handle, buffer, turns, options = {}) {
++    const sampleRate = options.sampleRate ?? 16000;
++    const maxTurns = options.maxTurnsPerSpeaker ?? 5;
++    const minSeconds = options.minTurnSeconds ?? 1.5;
++    const bySpeaker = new Map();
++    for (const turn of turns) {
++        if (turn.end - turn.start < minSeconds)
++            continue;
++        const list = bySpeaker.get(turn.speaker) ?? [];
++        list.push(turn);
++        bySpeaker.set(turn.speaker, list);
++    }
++    const centroids = new Map();
++    for (const [speaker, list] of bySpeaker) {
++        const longest = [...list]
++            .sort((a, b) => b.end - b.start - (a.end - a.start))
++            .slice(0, maxTurns);
++        let sum = null;
++        for (const turn of longest) {
++            const v = await computeEmbeddingFromBuffer(handle, buffer, turn.start * sampleRate, (turn.end - turn.start) * sampleRate, sampleRate);
++            const norm = Math.hypot(...v) || 1;
++            sum = sum ?? new Array(v.length).fill(0);
++            for (let i = 0; i < v.length; i += 1) {
++                sum[i] = (sum[i] ?? 0) + (v[i] ?? 0) / norm;
++            }
++        }
++        if (sum) {
++            const norm = Math.hypot(...sum) || 1;
++            centroids.set(speaker, sum.map((x) => x / norm));
++        }
++    }
++    return centroids;
++}
++/** Process memory, for measuring (see ProcessMemory). */
++export function getProcessMemory() {
++    return SherpaOnnx.getProcessMemory();
+ }
+-//# sourceMappingURL=index.js.map
+\ No newline at end of file
+diff --git a/lib/module/diarization/index.js.map b/lib/module/diarization/index.js.map
+deleted file mode 100644
+index fdc5269a9fa9de248212307310737a491b00569f..0000000000000000000000000000000000000000
+diff --git a/lib/typescript/src/NativeSherpaOnnx.d.ts b/lib/typescript/src/NativeSherpaOnnx.d.ts
+index 173ecdc6101ea2e3d3cbd34c830069d944265617..f513354d99a9c6a0846156ebd7b3788f2c5e91d4 100644
+--- a/lib/typescript/src/NativeSherpaOnnx.d.ts
++++ b/lib/typescript/src/NativeSherpaOnnx.d.ts
+@@ -577,7 +577,59 @@ export interface Spec extends TurboModule {
+     getNnapiSupport(modelBase64?: string): Promise<AccelerationSupport>;
+     getXnnpackSupport(modelBase64?: string): Promise<AccelerationSupport>;
+     getCoreMlSupport(modelBase64?: string): Promise<AccelerationSupport>;
++    /**
++     * Append base64 little-endian float32 samples (16 kHz mono) to a native sample buffer, creating it on first use.
++     * Samples stay native so a long recording never crosses the bridge as a number[]. Resolves the buffer's total samples.
++     */
++    speakerBufferAppend(bufferId: string, base64Float32: string, capacityHint: number): Promise<number>;
++    /** Load a 16 kHz mono WAV into a native sample buffer (replacing it). Resolves { numSamples, sampleRate }. */
++    speakerBufferLoadWav(bufferId: string, wavPath: string): Promise<{
++        numSamples: number;
++        sampleRate: number;
++    }>;
++    /** Free a native sample buffer. */
++    speakerBufferRelease(bufferId: string): Promise<void>;
++    /**
++     * Offline speaker diarization (pyannote segmentation + speaker embedding + fast clustering) over a native buffer,
++     * on a background thread. Emits `speakerDiarizationProgress` { requestId, processed, total }.
++     * numClusters <= 0 means use threshold. Resolves segments sorted by start time.
++     */
++    speakerDiarize(requestId: string, bufferId: string, segmentationModel: string, embeddingModel: string, numClusters: number, threshold: number, minDurationOn: number, minDurationOff: number, numThreads: number): Promise<{
++        segments: {
++            start: number;
++            end: number;
++            speaker: number;
++        }[];
++        numSpeakers: number;
++        sampleRate: number;
++    }>;
++    /**
++     * Cancel a speakerDiarize call. sherpa-onnx 1.12.35 cannot stop a run that has started: it finishes in the background
++     * and its result is discarded, and the call rejects with code DIARIZATION_CANCELLED. Call it only while the request is
++     * in flight.
++     */
++    speakerDiarizeCancel(requestId: string): Promise<void>;
++    /** Create a speaker embedding extractor. Resolves { handle, dim }. */
++    speakerExtractorCreate(modelPath: string, numThreads: number): Promise<{
++        handle: string;
++        dim: number;
++    }>;
++    /**
++     * Embedding of samples [startSample, startSample + numSamples) of a native buffer, on a background thread.
++     * numSamples <= 0 means to the end of the buffer.
++     */
++    speakerExtractorCompute(handle: string, bufferId: string, startSample: number, numSamples: number, sampleRate: number): Promise<number[]>;
++    speakerExtractorRelease(handle: string): Promise<void>;
++    /**
++     * Process memory in bytes, for measuring. Android: VmRSS/VmHWM from /proc/self/status + native heap.
++     * iOS: phys_footprint (current) and resident_size_max (peak RSS); nativeHeapBytes = -1.
++     */
++    getProcessMemory(): Promise<{
++        currentBytes: number;
++        peakBytes: number;
++        nativeHeapBytes: number;
++    }>;
+ }
+-declare const _default: Spec;
++declare const _default: any;
+ export default _default;
+ //# sourceMappingURL=NativeSherpaOnnx.d.ts.map
+\ No newline at end of file
+diff --git a/lib/typescript/src/diarization/index.d.ts b/lib/typescript/src/diarization/index.d.ts
+index 4d22dba7c3031bde44bfe42744c5340dc56f6123..3c0a0bcce8bdc4473f933b0afece9400fce5ede2 100644
+--- a/lib/typescript/src/diarization/index.d.ts
++++ b/lib/typescript/src/diarization/index.d.ts
+@@ -1,50 +1,103 @@
+ /**
+- * Speaker Diarization feature module
++ * Speaker diarization and speaker embeddings.
+  *
+- * @remarks
+- * This feature is not yet implemented. This module serves as a placeholder
+- * for future speaker diarization functionality.
++ * ScribeWorks patch over react-native-sherpa-onnx 0.4.4, whose diarization module was a stub.
++ * Android: com.k2fsa.sherpa.onnx.OfflineSpeakerDiarization / SpeakerEmbeddingExtractor (Kotlin, thread "sherpa-speaker").
++ * iOS: the sherpa-onnx C API in sherpa_onnx.xcframework (serial queue "sherpa.speaker", QOS user-initiated).
+  *
+- * @example
+- * ```typescript
+- * // Future usage:
+- * import { initializeDiarization, diarizeAudio } from 'react-native-sherpa-onnx/diarization';
+- *
+- * await initializeDiarization({ modelPath: { type: 'auto', path: 'models/diarization-model' } });
+- * const segments = await diarizeAudio('path/to/audio.wav');
+- * ```
+- */
+-import type { ModelPathConfig } from '../types';
+-/**
+- * Diarization initialization options (placeholder)
+- */
+-export interface DiarizationInitializeOptions {
+-    modelPath: ModelPathConfig;
+-}
+-/**
+- * Speaker segment with speaker ID
++ * Samples live in native buffers (16 kHz mono float32), so a long recording never crosses the bridge as number[].
+  */
+-export interface SpeakerSegment {
+-    speakerId: string;
++export interface SpeakerTurn {
++    /** Seconds. */
+     start: number;
++    /** Seconds. */
+     end: number;
++    /** 0-based cluster index. */
++    speaker: number;
+ }
++export interface DiarizationResult {
++    turns: SpeakerTurn[];
++    numSpeakers: number;
++    sampleRate: number;
++}
++export interface DiarizationOptions {
++    /** Absolute path (or file:// URI) of pyannote segmentation-3.0 model.onnx. */
++    segmentationModel: string;
++    /** Absolute path (or file:// URI) of the speaker embedding model (e.g. 3D-Speaker CAM++). */
++    embeddingModel: string;
++    /** Known number of speakers; omit or <= 0 to cluster by threshold. */
++    numClusters?: number;
++    /** Clustering threshold (default 0.5). Larger means fewer speakers. */
++    threshold?: number;
++    /** Seconds (default 0.3). */
++    minDurationOn?: number;
++    /** Seconds (default 0.5). */
++    minDurationOff?: number;
++    /** Inference threads for each model (default 2). */
++    numThreads?: number;
++    /** Processed chunks / total chunks, throttled to about 100 calls. */
++    onProgress?: (processed: number, total: number) => void;
++    /** Names the run, so cancelDiarization(requestId) can cancel it. Generated when omitted. */
++    requestId?: string;
++}
++export interface SpeakerExtractor {
++    handle: string;
++    dim: number;
++}
++export interface ProcessMemory {
++    /** Android: VmRSS. iOS: phys_footprint. */
++    currentBytes: number;
++    /** Android: VmHWM (peak RSS). iOS: resident_size_max (peak RSS). */
++    peakBytes: number;
++    /** Android: Debug.getNativeHeapAllocatedSize(). iOS: -1. */
++    nativeHeapBytes: number;
++}
++/** Base64 of the little-endian float32 bytes (every supported device is little-endian). */
++export declare function float32ToBase64(samples: Float32Array): string;
++/** A native float32 sample buffer. Release it when done. */
++export declare class SampleBuffer {
++    readonly id: string;
++    /** capacityHint: the samples you expect to append (a window's length); it sizes the Android buffer once. */
++    constructor(id?: string, capacityHint?: number);
++    /** Append base64 little-endian float32 samples (what modules like audio-decode already produce). */
++    appendBase64(base64Float32: string): Promise<number>;
++    /** Append samples, in about 30 s pieces. Resolves the total samples in the buffer. */
++    append(samples: Float32Array): Promise<number>;
++    /** Replace the buffer with a 16 kHz mono WAV file. */
++    loadWav(wavPath: string): Promise<{
++        numSamples: number;
++        sampleRate: number;
++    }>;
++    release(): Promise<void>;
++}
++/** Diarize the samples already in a native buffer. The buffer is kept (for embeddings); release it yourself. */
++export declare function diarizeBuffer(buffer: SampleBuffer, options: DiarizationOptions): Promise<DiarizationResult>;
+ /**
+- * Initialize Speaker Diarization with model directory.
+- *
+- * @throws {Error} Not yet implemented
+- */
+-export declare function initializeDiarization(_options: DiarizationInitializeOptions): Promise<void>;
+-/**
+- * Perform speaker diarization on an audio file.
+- *
+- * @throws {Error} Not yet implemented
++ * Cancel the diarizeBuffer run with this requestId; it rejects with code DIARIZATION_CANCELLED. sherpa-onnx 1.12.35
++ * cannot stop a run that has started, so the native run finishes in the background and its result is discarded. Call it
++ * only while the run is in flight.
+  */
+-export declare function diarizeAudio(_filePath: string): Promise<SpeakerSegment[]>;
++export declare function cancelDiarization(requestId: string): Promise<void>;
++/** Diarize 16 kHz mono float32 samples. */
++export declare function diarizeSamples(samples: Float32Array, options: DiarizationOptions): Promise<DiarizationResult>;
++/** Diarize a 16 kHz mono WAV file. */
++export declare function diarizeFile(wavPath: string, options: DiarizationOptions): Promise<DiarizationResult>;
++/** Create a speaker embedding extractor. Release it when done. */
++export declare function createExtractor(modelPath: string, numThreads?: number): Promise<SpeakerExtractor>;
++/** Embedding of samples [startSample, startSample + numSamples) of a native buffer (numSamples <= 0: to the end). */
++export declare function computeEmbeddingFromBuffer(handle: string, buffer: SampleBuffer, startSample: number, numSamples: number, sampleRate?: number): Promise<number[]>;
++/** Embedding of some samples. */
++export declare function computeEmbedding(handle: string, samples: Float32Array, sampleRate?: number): Promise<number[]>;
++export declare function release(handle: string): Promise<void>;
+ /**
+- * Release diarization resources.
+- *
+- * @throws {Error} Not yet implemented
++ * Per-speaker centroid embeddings (mean of L2-normalised turn embeddings, normalised again), for joining windowed
++ * diarization runs by centroid similarity. Uses up to maxTurnsPerSpeaker of each speaker's longest turns of at least
++ * minTurnSeconds.
+  */
+-export declare function unloadDiarization(): Promise<void>;
+-//# sourceMappingURL=index.d.ts.map
+\ No newline at end of file
++export declare function speakerCentroids(handle: string, buffer: SampleBuffer, turns: SpeakerTurn[], options?: {
++    sampleRate?: number;
++    maxTurnsPerSpeaker?: number;
++    minTurnSeconds?: number;
++}): Promise<Map<number, number[]>>;
++/** Process memory, for measuring (see ProcessMemory). */
++export declare function getProcessMemory(): Promise<ProcessMemory>;
+diff --git a/lib/typescript/src/diarization/index.d.ts.map b/lib/typescript/src/diarization/index.d.ts.map
+deleted file mode 100644
+index b338a7c2b2e462520143ab8191f8aabccfce815c..0000000000000000000000000000000000000000
+diff --git a/src/NativeSherpaOnnx.ts b/src/NativeSherpaOnnx.ts
+index 6b880f27bd05c2420a9aaf172d294962e438aed8..8b05d6acebb2aff88cfd4b9336076b1fbc670194 100644
+--- a/src/NativeSherpaOnnx.ts
++++ b/src/NativeSherpaOnnx.ts
+@@ -773,6 +773,82 @@ export interface Spec extends TurboModule {
+   getNnapiSupport(modelBase64?: string): Promise<AccelerationSupport>;
+   getXnnpackSupport(modelBase64?: string): Promise<AccelerationSupport>;
+   getCoreMlSupport(modelBase64?: string): Promise<AccelerationSupport>;
++
++  // ==================== Speaker diarization + embeddings (ScribeWorks patch) ====================
++
++  /**
++   * Append base64 little-endian float32 samples (16 kHz mono) to a native sample buffer, creating it on first use.
++   * Samples stay native so a long recording never crosses the bridge as a number[]. capacityHint (samples, 0 for none)
++   * sizes the buffer on its first append. Resolves the buffer's total samples.
++   */
++  speakerBufferAppend(
++    bufferId: string,
++    base64Float32: string,
++    capacityHint: number
++  ): Promise<number>;
++  /** Load a 16 kHz mono WAV into a native sample buffer (replacing it). Resolves { numSamples, sampleRate }. */
++  speakerBufferLoadWav(
++    bufferId: string,
++    wavPath: string
++  ): Promise<{ numSamples: number; sampleRate: number }>;
++  /** Free a native sample buffer. */
++  speakerBufferRelease(bufferId: string): Promise<void>;
++
++  /**
++   * Offline speaker diarization (pyannote segmentation + speaker embedding + fast clustering) over a native buffer,
++   * on a background thread. Emits `speakerDiarizationProgress` { requestId, processed, total }.
++   * numClusters <= 0 means use threshold. Resolves segments sorted by start time.
++   */
++  speakerDiarize(
++    requestId: string,
++    bufferId: string,
++    segmentationModel: string,
++    embeddingModel: string,
++    numClusters: number,
++    threshold: number,
++    minDurationOn: number,
++    minDurationOff: number,
++    numThreads: number
++  ): Promise<{
++    segments: { start: number; end: number; speaker: number }[];
++    numSpeakers: number;
++    sampleRate: number;
++  }>;
++
++  /**
++   * Cancel a speakerDiarize call. sherpa-onnx 1.12.35 cannot stop a run that has started: it finishes in the background
++   * and its result is discarded, and the call rejects with code DIARIZATION_CANCELLED. Call it only while the request is
++   * in flight.
++   */
++  speakerDiarizeCancel(requestId: string): Promise<void>;
++
++  /** Create a speaker embedding extractor. Resolves { handle, dim }. */
++  speakerExtractorCreate(
++    modelPath: string,
++    numThreads: number
++  ): Promise<{ handle: string; dim: number }>;
++  /**
++   * Embedding of samples [startSample, startSample + numSamples) of a native buffer, on a background thread.
++   * numSamples <= 0 means to the end of the buffer.
++   */
++  speakerExtractorCompute(
++    handle: string,
++    bufferId: string,
++    startSample: number,
++    numSamples: number,
++    sampleRate: number
++  ): Promise<number[]>;
++  speakerExtractorRelease(handle: string): Promise<void>;
++
++  /**
++   * Process memory in bytes, for measuring. Android: VmRSS/VmHWM from /proc/self/status + native heap.
++   * iOS: phys_footprint (current) and resident_size_max (peak RSS); nativeHeapBytes = -1.
++   */
++  getProcessMemory(): Promise<{
++    currentBytes: number;
++    peakBytes: number;
++    nativeHeapBytes: number;
++  }>;
+ }
+ 
+ export default TurboModuleRegistry.getEnforcing<Spec>('SherpaOnnx');
+diff --git a/src/diarization/index.ts b/src/diarization/index.ts
+index da0751a96ca48acf52aae46cb8c8e8fe76fe5b9d..d82b22701509f04f3ec3333c8fbe32519429c7e7 100644
+--- a/src/diarization/index.ts
++++ b/src/diarization/index.ts
+@@ -1,71 +1,307 @@
+ /**
+- * Speaker Diarization feature module
++ * Speaker diarization and speaker embeddings.
+  *
+- * @remarks
+- * This feature is not yet implemented. This module serves as a placeholder
+- * for future speaker diarization functionality.
++ * ScribeWorks patch over react-native-sherpa-onnx 0.4.4, whose diarization module was a stub.
++ * Android: com.k2fsa.sherpa.onnx.OfflineSpeakerDiarization / SpeakerEmbeddingExtractor (Kotlin, thread "sherpa-speaker").
++ * iOS: the sherpa-onnx C API in sherpa_onnx.xcframework (serial queue "sherpa.speaker", QOS user-initiated).
+  *
+- * @example
+- * ```typescript
+- * // Future usage:
+- * import { initializeDiarization, diarizeAudio } from 'react-native-sherpa-onnx/diarization';
+- *
+- * await initializeDiarization({ modelPath: { type: 'auto', path: 'models/diarization-model' } });
+- * const segments = await diarizeAudio('path/to/audio.wav');
+- * ```
++ * Samples live in native buffers (16 kHz mono float32), so a long recording never crosses the bridge as number[].
+  */
+ 
+-import type { ModelPathConfig } from '../types';
+-
+-/**
+- * Diarization initialization options (placeholder)
+- */
+-export interface DiarizationInitializeOptions {
+-  modelPath: ModelPathConfig;
+-  // Additional diarization-specific options will be added here
+-}
++import { DeviceEventEmitter } from 'react-native';
++import SherpaOnnx from '../NativeSherpaOnnx';
+ 
+-/**
+- * Speaker segment with speaker ID
+- */
+-export interface SpeakerSegment {
+-  speakerId: string;
++export interface SpeakerTurn {
++  /** Seconds. */
+   start: number;
++  /** Seconds. */
+   end: number;
+-  // Additional segment fields will be added here
++  /** 0-based cluster index. */
++  speaker: number;
+ }
+ 
+-/**
+- * Initialize Speaker Diarization with model directory.
+- *
+- * @throws {Error} Not yet implemented
+- */
+-export async function initializeDiarization(
+-  _options: DiarizationInitializeOptions
+-): Promise<void> {
+-  throw new Error(
+-    'Speaker Diarization feature is not yet implemented. This is a placeholder module.'
++export interface DiarizationResult {
++  turns: SpeakerTurn[];
++  numSpeakers: number;
++  sampleRate: number;
++}
++
++export interface DiarizationOptions {
++  /** Absolute path (or file:// URI) of pyannote segmentation-3.0 model.onnx. */
++  segmentationModel: string;
++  /** Absolute path (or file:// URI) of the speaker embedding model (e.g. 3D-Speaker CAM++). */
++  embeddingModel: string;
++  /** Known number of speakers; omit or <= 0 to cluster by threshold. */
++  numClusters?: number;
++  /** Clustering threshold (default 0.5). Larger means fewer speakers. */
++  threshold?: number;
++  /** Seconds (default 0.3). */
++  minDurationOn?: number;
++  /** Seconds (default 0.5). */
++  minDurationOff?: number;
++  /** Inference threads for each model (default 2). */
++  numThreads?: number;
++  /** Processed chunks / total chunks, throttled to about 100 calls. */
++  onProgress?: (processed: number, total: number) => void;
++  /** Names the run, so cancelDiarization(requestId) can cancel it. Generated when omitted. */
++  requestId?: string;
++}
++
++export interface SpeakerExtractor {
++  handle: string;
++  dim: number;
++}
++
++export interface ProcessMemory {
++  /** Android: VmRSS. iOS: phys_footprint. */
++  currentBytes: number;
++  /** Android: VmHWM (peak RSS). iOS: resident_size_max (peak RSS). */
++  peakBytes: number;
++  /** Android: Debug.getNativeHeapAllocatedSize(). iOS: -1. */
++  nativeHeapBytes: number;
++}
++
++let nextId = 0;
++function newId(prefix: string): string {
++  nextId += 1;
++  return `${prefix}-${Date.now()}-${nextId}`;
++}
++
++/** Base64 of the little-endian float32 bytes (every supported device is little-endian). */
++export function float32ToBase64(samples: Float32Array): string {
++  const bytes = new Uint8Array(
++    samples.buffer,
++    samples.byteOffset,
++    samples.byteLength
+   );
++  let binary = '';
++  const step = 0x8000;
++  for (let i = 0; i < bytes.length; i += step) {
++    binary += String.fromCharCode(...bytes.subarray(i, i + step));
++  }
++  return btoa(binary);
++}
++
++/** A native float32 sample buffer. Release it when done. */
++export class SampleBuffer {
++  readonly id: string;
++  private readonly capacityHint: number;
++
++  /** capacityHint: the samples you expect to append (a window's length); it sizes the Android buffer once. */
++  constructor(id: string = newId('speaker-buffer'), capacityHint = 0) {
++    this.id = id;
++    this.capacityHint = Math.max(0, Math.floor(capacityHint));
++  }
++
++  /** Append base64 little-endian float32 samples (what modules like audio-decode already produce). */
++  appendBase64(base64Float32: string): Promise<number> {
++    return SherpaOnnx.speakerBufferAppend(
++      this.id,
++      base64Float32,
++      this.capacityHint
++    );
++  }
++
++  /** Append samples, in about 30 s pieces. Resolves the total samples in the buffer. */
++  async append(samples: Float32Array): Promise<number> {
++    const piece = 16000 * 30;
++    let total = 0;
++    for (let i = 0; i < samples.length; i += piece) {
++      total = await this.appendBase64(
++        float32ToBase64(samples.subarray(i, i + piece))
++      );
++    }
++    return total;
++  }
++
++  /** Replace the buffer with a 16 kHz mono WAV file. */
++  loadWav(
++    wavPath: string
++  ): Promise<{ numSamples: number; sampleRate: number }> {
++    return SherpaOnnx.speakerBufferLoadWav(this.id, wavPath);
++  }
++
++  release(): Promise<void> {
++    return SherpaOnnx.speakerBufferRelease(this.id);
++  }
++}
++
++/** Diarize the samples already in a native buffer. The buffer is kept (for embeddings); release it yourself. */
++export async function diarizeBuffer(
++  buffer: SampleBuffer,
++  options: DiarizationOptions
++): Promise<DiarizationResult> {
++  const requestId = options.requestId ?? newId('diarize');
++  const subscription = options.onProgress
++    ? DeviceEventEmitter.addListener(
++        'speakerDiarizationProgress',
++        (event: { requestId: string; processed: number; total: number }) => {
++          if (event.requestId === requestId) {
++            options.onProgress?.(event.processed, event.total);
++          }
++        }
++      )
++    : null;
++  try {
++    const result = await SherpaOnnx.speakerDiarize(
++      requestId,
++      buffer.id,
++      options.segmentationModel,
++      options.embeddingModel,
++      options.numClusters ?? -1,
++      options.threshold ?? 0.5,
++      options.minDurationOn ?? 0.3,
++      options.minDurationOff ?? 0.5,
++      options.numThreads ?? 2
++    );
++    return {
++      turns: result.segments,
++      numSpeakers: result.numSpeakers,
++      sampleRate: result.sampleRate,
++    };
++  } finally {
++    subscription?.remove();
++  }
+ }
+ 
+ /**
+- * Perform speaker diarization on an audio file.
+- *
+- * @throws {Error} Not yet implemented
++ * Cancel the diarizeBuffer run with this requestId; it rejects with code DIARIZATION_CANCELLED. sherpa-onnx 1.12.35
++ * cannot stop a run that has started, so the native run finishes in the background and its result is discarded. Call it
++ * only while the run is in flight.
+  */
+-export function diarizeAudio(_filePath: string): Promise<SpeakerSegment[]> {
+-  throw new Error(
+-    'Speaker Diarization feature is not yet implemented. This is a placeholder module.'
++export function cancelDiarization(requestId: string): Promise<void> {
++  return SherpaOnnx.speakerDiarizeCancel(requestId);
++}
++
++/** Diarize 16 kHz mono float32 samples. */
++export async function diarizeSamples(
++  samples: Float32Array,
++  options: DiarizationOptions
++): Promise<DiarizationResult> {
++  const buffer = new SampleBuffer();
++  try {
++    await buffer.append(samples);
++    return await diarizeBuffer(buffer, options);
++  } finally {
++    await buffer.release();
++  }
++}
++
++/** Diarize a 16 kHz mono WAV file. */
++export async function diarizeFile(
++  wavPath: string,
++  options: DiarizationOptions
++): Promise<DiarizationResult> {
++  const buffer = new SampleBuffer();
++  try {
++    await buffer.loadWav(wavPath);
++    return await diarizeBuffer(buffer, options);
++  } finally {
++    await buffer.release();
++  }
++}
++
++/** Create a speaker embedding extractor. Release it when done. */
++export function createExtractor(
++  modelPath: string,
++  numThreads = 2
++): Promise<SpeakerExtractor> {
++  return SherpaOnnx.speakerExtractorCreate(modelPath, numThreads);
++}
++
++/** Embedding of samples [startSample, startSample + numSamples) of a native buffer (numSamples <= 0: to the end). */
++export function computeEmbeddingFromBuffer(
++  handle: string,
++  buffer: SampleBuffer,
++  startSample: number,
++  numSamples: number,
++  sampleRate = 16000
++): Promise<number[]> {
++  return SherpaOnnx.speakerExtractorCompute(
++    handle,
++    buffer.id,
++    Math.floor(startSample),
++    Math.floor(numSamples),
++    sampleRate
+   );
+ }
+ 
++/** Embedding of some samples. */
++export async function computeEmbedding(
++  handle: string,
++  samples: Float32Array,
++  sampleRate = 16000
++): Promise<number[]> {
++  const buffer = new SampleBuffer();
++  try {
++    await buffer.append(samples);
++    return await computeEmbeddingFromBuffer(handle, buffer, 0, 0, sampleRate);
++  } finally {
++    await buffer.release();
++  }
++}
++
++export function release(handle: string): Promise<void> {
++  return SherpaOnnx.speakerExtractorRelease(handle);
++}
++
+ /**
+- * Release diarization resources.
+- *
+- * @throws {Error} Not yet implemented
++ * Per-speaker centroid embeddings (mean of L2-normalised turn embeddings, normalised again), for joining windowed
++ * diarization runs by centroid similarity. Uses up to maxTurnsPerSpeaker of each speaker's longest turns of at least
++ * minTurnSeconds.
+  */
+-export function unloadDiarization(): Promise<void> {
+-  throw new Error(
+-    'Speaker Diarization feature is not yet implemented. This is a placeholder module.'
+-  );
++export async function speakerCentroids(
++  handle: string,
++  buffer: SampleBuffer,
++  turns: SpeakerTurn[],
++  options: {
++    sampleRate?: number;
++    maxTurnsPerSpeaker?: number;
++    minTurnSeconds?: number;
++  } = {}
++): Promise<Map<number, number[]>> {
++  const sampleRate = options.sampleRate ?? 16000;
++  const maxTurns = options.maxTurnsPerSpeaker ?? 5;
++  const minSeconds = options.minTurnSeconds ?? 1.5;
++  const bySpeaker = new Map<number, SpeakerTurn[]>();
++  for (const turn of turns) {
++    if (turn.end - turn.start < minSeconds) continue;
++    const list = bySpeaker.get(turn.speaker) ?? [];
++    list.push(turn);
++    bySpeaker.set(turn.speaker, list);
++  }
++  const centroids = new Map<number, number[]>();
++  for (const [speaker, list] of bySpeaker) {
++    const longest = [...list]
++      .sort((a, b) => b.end - b.start - (a.end - a.start))
++      .slice(0, maxTurns);
++    let sum: number[] | null = null;
++    for (const turn of longest) {
++      const v = await computeEmbeddingFromBuffer(
++        handle,
++        buffer,
++        turn.start * sampleRate,
++        (turn.end - turn.start) * sampleRate,
++        sampleRate
++      );
++      const norm = Math.hypot(...v) || 1;
++      sum = sum ?? new Array<number>(v.length).fill(0);
++      for (let i = 0; i < v.length; i += 1) {
++        sum[i] = (sum[i] ?? 0) + (v[i] ?? 0) / norm;
++      }
++    }
++    if (sum) {
++      const norm = Math.hypot(...sum) || 1;
++      centroids.set(
++        speaker,
++        sum.map((x) => x / norm)
++      );
++    }
++  }
++  return centroids;
++}
++
++/** Process memory, for measuring (see ProcessMemory). */
++export function getProcessMemory(): Promise<ProcessMemory> {
++  return SherpaOnnx.getProcessMemory();
+ }

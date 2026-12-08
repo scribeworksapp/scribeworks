@@ -24,6 +24,8 @@ function apiWith(answer: () => { status: number; body?: unknown } | Error) {
       calls.push({ url: String(url), init });
       const a = answer();
       if (a instanceof Error) throw a;
+      // A 204 has no body at all.
+      if (a.status === 204) return new Response(null, { status: 204 });
       return new Response(a.body === undefined ? '' : JSON.stringify(a.body), { status: a.status });
     },
     uploadFile: async (url, uri, options) => {
@@ -109,6 +111,37 @@ describe('api', () => {
     expect(calls[1].url).toBe('https://scribe.example.com/api/app/recordings/x/audio');
     expect(calls[1].init?.method).toBe('PUT');
     expect(calls[1].init?.headers).toMatchObject({ 'Content-Type': 'audio/ogg' });
+  });
+
+  it('putPhoneSpeakers sends the C6 golden', async () => {
+    const { api, calls } = apiWith(() => ({ status: 204 }));
+    const body = golden('speakers/phone-speakers-request.json') as never;
+    await api.putPhoneSpeakers('r 1', body);
+    expect(calls[0].url).toBe('https://scribe.example.com/api/app/recordings/r%201/speakers/phone');
+    expect(calls[0].init?.method).toBe('PUT');
+    expect(calls[0].init?.headers).toMatchObject({
+      Authorization: 'Bearer swd_secret',
+      'Content-Type': 'application/json',
+    });
+    expect(JSON.parse(calls[0].init?.body as string)).toEqual(body);
+  });
+
+  it('putPhoneSpeakers fails with an ApiFailure on a 409 and on a network error', async () => {
+    const body = golden('speakers/phone-speakers-request.json') as never;
+    const conflict = apiWith(() => ({ status: 409, body: { error: 'conflict' } }));
+    expect(await failure(conflict.api.putPhoneSpeakers('r1', body))).toBe('client');
+    const down = apiWith(() => new TypeError('Network request failed'));
+    expect(await failure(down.api.putPhoneSpeakers('r1', body))).toBe('offline');
+  });
+
+  it('create request with speakers matches the C5 golden', async () => {
+    const { api, calls } = apiWith(() => ({
+      status: 201,
+      body: golden('recordings/create-response.json'),
+    }));
+    const withSpeakers = golden('recordings/create-request-speakers.json') as never;
+    await api.createRecording(withSpeakers);
+    expect(JSON.parse(calls[0].init?.body as string)).toEqual(withSpeakers);
   });
 
   it('listShared asks for owner=others with the bearer', async () => {

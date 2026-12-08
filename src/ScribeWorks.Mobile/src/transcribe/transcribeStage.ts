@@ -1,5 +1,6 @@
 import type { Stage } from '../core/pipeline/Pipeline';
 import { transcribeAccepts } from '../core/pipeline/Pipeline';
+import { transcriptionMayStart } from '../core/speakers/speakerState';
 import type { AudioDecoder } from '../core/audio/AudioDecoder';
 import type { ModelStore } from '../core/transcribe/ModelStore';
 import type { PowerPolicy } from '../core/transcribe/PowerPolicy';
@@ -32,7 +33,7 @@ export function createTranscribeStage({
   const tooHot = () => thermal?.hot === true;
   return {
     name: 'transcribe',
-    accepts: (rec) => transcribeAccepts.includes(rec.stage),
+    accepts: (rec) => transcribeAccepts.includes(rec.stage) && transcriptionMayStart(rec),
     async run(rec, { repo, signal, onProgress }) {
       if (rec.audioUri === null) throw new Error('The recording has no audio file.');
       if (lowOnPower()) {
@@ -47,6 +48,8 @@ export function createTranscribeStage({
 
       const done = await repo.segments(rec.id);
       const fromMs = done.at(-1)?.endMs ?? 0;
+      // Only a row whose speakers are found has turns to cut at (D5); skipped, failed and old rows transcribe as before.
+      const turns = rec.speakers?.state === 'done' ? await repo.turns(rec.id) : undefined;
       const model = await models.ensure(models.selectedId(), () => {}, signal);
 
       // The transcriber ends its run when this aborts, which is how a low battery stops it between phrases.
@@ -71,6 +74,7 @@ export function createTranscribeStage({
           model,
           language: models.language(),
           fromMs,
+          turns,
           signal: stop.signal,
           onSegment: (segment) => {
             appending = appending.then(() => repo.appendSegments(rec.id, [segment]));

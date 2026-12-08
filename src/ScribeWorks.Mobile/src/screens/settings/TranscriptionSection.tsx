@@ -1,8 +1,8 @@
 import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 import type { StoredVocabulary } from '../../core/vocabulary/types';
-import type { ModelInfo } from '../../core/transcribe/ModelStore';
+import type { ModelInfo, ModelStore } from '../../core/transcribe/ModelStore';
 import { whisperLanguages } from '../../models/modelCatalog';
 import { useServices } from '../../services/ServicesProvider';
 import { fonts, Icon, useTheme } from '../../theme';
@@ -13,13 +13,16 @@ import { syncedLabel } from './syncedLabel';
 // P6 › Transcription: the model (D17), its language (Whisper only) and the battery rule (D12).
 export function TranscriptionSection() {
   const { colors } = useTheme();
-  const { models, vocabularyStore } = useServices();
+  const { models, vocabularyStore, speakerModels, speakerSettings } = useServices();
   const router = useRouter();
   const [vocabulary, setVocabulary] = useState<StoredVocabulary | null>(null);
   const [, rerender] = useState(0);
   const [picking, setPicking] = useState<'model' | 'language' | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [speakerError, setSpeakerError] = useState<string | null>(null);
   useEffect(() => models.subscribe(() => rerender((n) => n + 1)), [models]);
+  useEffect(() => speakerModels.subscribe(() => rerender((n) => n + 1)), [speakerModels]);
+  useEffect(() => speakerSettings.subscribe(() => rerender((n) => n + 1)), [speakerSettings]);
   useEffect(() => {
     let live = true;
     void vocabularyStore.load().then((v) => live && setVocabulary(v));
@@ -34,15 +37,38 @@ export function TranscriptionSection() {
   const language = models.language();
   const languageName = whisperLanguages.find((l) => l.code === language)?.name ?? language;
 
-  const download = (id: string) => {
-    setError(null);
-    models
+  const speakerModel = speakerModels.catalog()[0];
+  const speakerState = speakerModels.state(speakerModel.id);
+  const findOnPhone = speakerSettings.get().onPhone;
+
+  const run = (store: ModelStore, id: string, fail: (message: string | null) => void): void => {
+    fail(null);
+    store
       .ensure(id, () => undefined, new AbortController().signal)
       .catch((e: unknown) => {
         if (!(e instanceof Error && e.name === 'AbortError')) {
-          setError(e instanceof Error ? e.message : 'The download failed');
+          fail(e instanceof Error ? e.message : 'The download failed');
         }
       });
+  };
+
+  // The speaker models come with the transcription model (D17).
+  const download = (id: string) => {
+    run(models, id, setError);
+    const speakers = speakerModels.state(speakerModel.id).status;
+    if (speakers === 'missing' || speakers === 'failed') {
+      run(speakerModels, speakerModel.id, setSpeakerError);
+    }
+  };
+
+  const speakerDetail = () => {
+    const size = speakerModel.sizeLabel;
+    if (speakerState.status === 'ready') return `On this phone · ${size}`;
+    if (speakerState.status === 'downloading') {
+      return `Downloading ${Math.round(speakerState.progress * 100)}% of ${size}`;
+    }
+    if (speakerState.status === 'failed') return `Download failed · ${size}`;
+    return `Not downloaded · ${size} · Your server finds speakers until it's here`;
   };
 
   const detail = (model: ModelInfo) => {
@@ -150,6 +176,79 @@ export function TranscriptionSection() {
         />
       ) : null}
 
+      <View style={row}>
+        <View style={styles.grow}>
+          <Text style={[styles.title, { color: colors.ink }]}>Find speakers on this phone</Text>
+          <Text style={[styles.desc, { color: colors.inkMuted }]}>
+            Before transcribing. Off: your server finds them from the uploaded audio.
+          </Text>
+        </View>
+        <Switch
+          accessibilityLabel="Find speakers on this phone"
+          value={findOnPhone}
+          onValueChange={(onPhone) => void speakerSettings.set({ onPhone })}
+          trackColor={{ true: colors.ok, false: colors.edgeStrong }}
+        />
+      </View>
+
+      <View style={row} testID="speaker-models-row">
+        <View style={styles.grow}>
+          <Text style={[styles.title, { color: colors.ink }]}>Speaker models</Text>
+          <Text style={[styles.desc, { color: colors.inkMuted }]}>{speakerDetail()}</Text>
+        </View>
+        {speakerState.status === 'ready' ? (
+          <View style={[styles.pill, { backgroundColor: colors.okSoft }]}>
+            <Text style={[styles.pillText, { color: colors.ok }]}>Ready</Text>
+          </View>
+        ) : null}
+        {speakerState.status === 'downloading' ? (
+          <View style={[styles.pill, { backgroundColor: colors.infoSoft }]}>
+            <Text style={[styles.pillText, { color: colors.info }]}>
+              {Math.round(speakerState.progress * 100)}%
+            </Text>
+          </View>
+        ) : null}
+        {speakerState.status === 'downloading' ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Cancel speaker models download"
+            onPress={() => speakerModels.cancel(speakerModel.id)}
+          >
+            <Text style={{ color: colors.inkMuted, fontFamily: fonts.semibold }}>Cancel</Text>
+          </Pressable>
+        ) : null}
+        {speakerState.status === 'missing' || speakerState.status === 'failed' ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Download speaker models"
+            onPress={() => run(speakerModels, speakerModel.id, setSpeakerError)}
+          >
+            <Text style={{ color: colors.signal, fontFamily: fonts.semibold }}>
+              {speakerState.status === 'failed' ? 'Try again' : 'Get'}
+            </Text>
+          </Pressable>
+        ) : null}
+      </View>
+      {speakerState.status === 'downloading' ? (
+        <View
+          accessible
+          accessibilityRole="progressbar"
+          accessibilityLabel="Speaker models download"
+          accessibilityValue={{ min: 0, max: 100, now: Math.round(speakerState.progress * 100) }}
+          style={[styles.track, { backgroundColor: colors.edge }]}
+        >
+          <View
+            style={[
+              styles.fill,
+              { backgroundColor: colors.info, width: `${speakerState.progress * 100}%` },
+            ]}
+          />
+        </View>
+      ) : null}
+      {speakerError ? (
+        <Text style={[styles.errorText, { color: colors.danger }]}>{speakerError}</Text>
+      ) : null}
+
       <Pressable accessibilityRole="button" style={row} onPress={() => router.push('/vocabulary')}>
         <View style={styles.grow}>
           <Text style={[styles.title, { color: colors.ink }]}>Vocabulary</Text>
@@ -190,6 +289,9 @@ const styles = StyleSheet.create({
   },
   last: { borderBottomWidth: 0 },
   grow: { flex: 1 },
+  pill: { borderRadius: 16, paddingHorizontal: 14, paddingVertical: 6 },
+  pillText: { fontFamily: fonts.bold, fontSize: 16 },
+  errorText: { marginHorizontal: 16, marginBottom: 12 },
   title: { fontFamily: fonts.bold, fontSize: 18 },
   desc: { fontFamily: fonts.regular, fontSize: 16 },
   value: { fontFamily: fonts.regular, fontSize: 16 },

@@ -1,12 +1,21 @@
 import type { FC } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import type { PhoneSpeakers } from '../../../core/recordings/types';
 import { fonts, Icon, useTheme } from '../../../theme';
+import {
+  isPhoneFallback,
+  PhoneSpeakersNotice,
+  type PhoneSpeakersNoticeProps,
+} from './PhoneSpeakersNotice';
 
 export interface NoSpeakersNoticeProps {
   hasLocalAudio: boolean;
   // The audio is on its way to the server.
   uploading: boolean;
   onUploadOnce(): void;
+  tryAgain?: PhoneSpeakersNoticeProps['tryAgain'];
+  // Where the phone's own try stands; a fallback shows P5's notice instead.
+  speakers?: PhoneSpeakers;
 }
 
 // S12: speakers are found from the audio on the server, so a recording whose audio stayed on the phone has none.
@@ -14,8 +23,20 @@ export const NoSpeakersNotice: FC<NoSpeakersNoticeProps> = ({
   hasLocalAudio,
   uploading,
   onUploadOnce,
+  tryAgain,
+  speakers,
 }) => {
   const { colors } = useTheme();
+  if (speakers && (isPhoneFallback(speakers) || tryAgain?.progress != null))
+    return (
+      <PhoneSpeakersNotice
+        speakers={speakers}
+        hasLocalAudio={hasLocalAudio}
+        uploading={uploading}
+        onUploadOnce={onUploadOnce}
+        tryAgain={tryAgain}
+      />
+    );
   let body: string;
   if (uploading) body = 'Uploading audio…';
   else if (hasLocalAudio) {

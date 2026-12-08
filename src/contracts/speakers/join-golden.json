@@ -1,0 +1,1050 @@
+{
+  "cases": [
+    {
+      "name": "two voices across three windows",
+      "description": "The same two voices show up in all three windows under different local ids; they join into 2 speakers.",
+      "options": {
+        "threshold": 0.5,
+        "numClusters": null,
+        "minShare": 0.02,
+        "minSeconds": 10
+      },
+      "windows": [
+        {
+          "index": 0,
+          "startMs": 0,
+          "endMs": 60000,
+          "turns": [
+            {
+              "startMs": 0,
+              "endMs": 30000,
+              "local": 0
+            },
+            {
+              "startMs": 30000,
+              "endMs": 60000,
+              "local": 1
+            }
+          ],
+          "speakers": [
+            {
+              "local": 0,
+              "centroid": [1.0, 0.0, 0.0],
+              "speechMs": 30000
+            },
+            {
+              "local": 1,
+              "centroid": [0.0, 1.0, 0.0],
+              "speechMs": 30000
+            }
+          ]
+        },
+        {
+          "index": 1,
+          "startMs": 60000,
+          "endMs": 120000,
+          "turns": [
+            {
+              "startMs": 60000,
+              "endMs": 90000,
+              "local": 0
+            },
+            {
+              "startMs": 90000,
+              "endMs": 120000,
+              "local": 1
+            }
+          ],
+          "speakers": [
+            {
+              "local": 0,
+              "centroid": [0.0, 1.0, 0.0],
+              "speechMs": 30000
+            },
+            {
+              "local": 1,
+              "centroid": [1.0, 0.0, 0.0],
+              "speechMs": 30000
+            }
+          ]
+        },
+        {
+          "index": 2,
+          "startMs": 120000,
+          "endMs": 180000,
+          "turns": [
+            {
+              "startMs": 120000,
+              "endMs": 150000,
+              "local": 0
+            },
+            {
+              "startMs": 150000,
+              "endMs": 180000,
+              "local": 1
+            }
+          ],
+          "speakers": [
+            {
+              "local": 0,
+              "centroid": [1.0, 0.0, 0.0],
+              "speechMs": 30000
+            },
+            {
+              "local": 1,
+              "centroid": [0.0, 1.0, 0.0],
+              "speechMs": 30000
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "count": 2,
+        "turns": [
+          {
+            "startMs": 0,
+            "endMs": 30000,
+            "speaker": 1
+          },
+          {
+            "startMs": 30000,
+            "endMs": 60000,
+            "speaker": 2
+          },
+          {
+            "startMs": 60000,
+            "endMs": 90000,
+            "speaker": 2
+          },
+          {
+            "startMs": 90000,
+            "endMs": 120000,
+            "speaker": 1
+          },
+          {
+            "startMs": 120000,
+            "endMs": 150000,
+            "speaker": 1
+          },
+          {
+            "startMs": 150000,
+            "endMs": 180000,
+            "speaker": 2
+          }
+        ]
+      }
+    },
+    {
+      "name": "threshold stop",
+      "description": "Two voices at cosine similarity 0.6 are kept apart at a threshold of 0.7.",
+      "options": {
+        "threshold": 0.7,
+        "numClusters": null,
+        "minShare": 0.02,
+        "minSeconds": 10
+      },
+      "windows": [
+        {
+          "index": 0,
+          "startMs": 0,
+          "endMs": 30000,
+          "turns": [
+            {
+              "startMs": 0,
+              "endMs": 30000,
+              "local": 0
+            }
+          ],
+          "speakers": [
+            {
+              "local": 0,
+              "centroid": [1, 0],
+              "speechMs": 30000
+            }
+          ]
+        },
+        {
+          "index": 1,
+          "startMs": 30000,
+          "endMs": 60000,
+          "turns": [
+            {
+              "startMs": 30000,
+              "endMs": 60000,
+              "local": 0
+            }
+          ],
+          "speakers": [
+            {
+              "local": 0,
+              "centroid": [0.6, 0.8],
+              "speechMs": 30000
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "count": 2,
+        "turns": [
+          {
+            "startMs": 0,
+            "endMs": 30000,
+            "speaker": 1
+          },
+          {
+            "startMs": 30000,
+            "endMs": 60000,
+            "speaker": 2
+          }
+        ]
+      }
+    },
+    {
+      "name": "threshold join",
+      "description": "The same two voices at cosine similarity 0.6 join at a threshold of 0.5.",
+      "options": {
+        "threshold": 0.5,
+        "numClusters": null,
+        "minShare": 0.02,
+        "minSeconds": 10
+      },
+      "windows": [
+        {
+          "index": 0,
+          "startMs": 0,
+          "endMs": 30000,
+          "turns": [
+            {
+              "startMs": 0,
+              "endMs": 30000,
+              "local": 0
+            }
+          ],
+          "speakers": [
+            {
+              "local": 0,
+              "centroid": [1, 0],
+              "speechMs": 30000
+            }
+          ]
+        },
+        {
+          "index": 1,
+          "startMs": 30000,
+          "endMs": 60000,
+          "turns": [
+            {
+              "startMs": 30000,
+              "endMs": 60000,
+              "local": 0
+            }
+          ],
+          "speakers": [
+            {
+              "local": 0,
+              "centroid": [0.6, 0.8],
+              "speechMs": 30000
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "count": 1,
+        "turns": [
+          {
+            "startMs": 0,
+            "endMs": 30000,
+            "speaker": 1
+          },
+          {
+            "startMs": 30000,
+            "endMs": 60000,
+            "speaker": 1
+          }
+        ]
+      }
+    },
+    {
+      "name": "numClusters",
+      "description": "numClusters 2 merges the closest pair whatever the threshold; the third voice stays apart.",
+      "options": {
+        "threshold": 0.99,
+        "numClusters": 2,
+        "minShare": 0.02,
+        "minSeconds": 10
+      },
+      "windows": [
+        {
+          "index": 0,
+          "startMs": 0,
+          "endMs": 60000,
+          "turns": [
+            {
+              "startMs": 0,
+              "endMs": 30000,
+              "local": 0
+            },
+            {
+              "startMs": 30000,
+              "endMs": 60000,
+              "local": 1
+            }
+          ],
+          "speakers": [
+            {
+              "local": 0,
+              "centroid": [1.0, 0.0, 0.0],
+              "speechMs": 30000
+            },
+            {
+              "local": 1,
+              "centroid": [0.0, 0.0, 1.0],
+              "speechMs": 30000
+            }
+          ]
+        },
+        {
+          "index": 1,
+          "startMs": 60000,
+          "endMs": 90000,
+          "turns": [
+            {
+              "startMs": 60000,
+              "endMs": 90000,
+              "local": 0
+            }
+          ],
+          "speakers": [
+            {
+              "local": 0,
+              "centroid": [0.8944, 0.4472, 0.0],
+              "speechMs": 30000
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "count": 2,
+        "turns": [
+          {
+            "startMs": 0,
+            "endMs": 30000,
+            "speaker": 1
+          },
+          {
+            "startMs": 30000,
+            "endMs": 60000,
+            "speaker": 2
+          },
+          {
+            "startMs": 60000,
+            "endMs": 90000,
+            "speaker": 1
+          }
+        ]
+      }
+    },
+    {
+      "name": "fold by share",
+      "description": "A voice with 30 s of 2030 s (1.5 percent) folds into the nearest speaker though it has more than 10 s.",
+      "options": {
+        "threshold": 0.9,
+        "numClusters": null,
+        "minShare": 0.02,
+        "minSeconds": 10
+      },
+      "windows": [
+        {
+          "index": 0,
+          "startMs": 0,
+          "endMs": 2030000,
+          "turns": [
+            {
+              "startMs": 0,
+              "endMs": 1000000,
+              "local": 0
+            },
+            {
+              "startMs": 1000000,
+              "endMs": 2000000,
+              "local": 1
+            },
+            {
+              "startMs": 2000000,
+              "endMs": 2030000,
+              "local": 2
+            }
+          ],
+          "speakers": [
+            {
+              "local": 0,
+              "centroid": [1.0, 0.0, 0.0],
+              "speechMs": 1000000
+            },
+            {
+              "local": 1,
+              "centroid": [0.0, 1.0, 0.0],
+              "speechMs": 1000000
+            },
+            {
+              "local": 2,
+              "centroid": [0.7071, 0.0, 0.7071],
+              "speechMs": 30000
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "count": 2,
+        "turns": [
+          {
+            "startMs": 0,
+            "endMs": 1000000,
+            "speaker": 1
+          },
+          {
+            "startMs": 1000000,
+            "endMs": 2000000,
+            "speaker": 2
+          },
+          {
+            "startMs": 2000000,
+            "endMs": 2030000,
+            "speaker": 1
+          }
+        ]
+      }
+    },
+    {
+      "name": "fold by seconds",
+      "description": "A voice with 5 s (4 percent of the speech) folds into the nearest speaker because it is under 10 s.",
+      "options": {
+        "threshold": 0.99,
+        "numClusters": null,
+        "minShare": 0.02,
+        "minSeconds": 10
+      },
+      "windows": [
+        {
+          "index": 0,
+          "startMs": 0,
+          "endMs": 125000,
+          "turns": [
+            {
+              "startMs": 0,
+              "endMs": 60000,
+              "local": 0
+            },
+            {
+              "startMs": 60000,
+              "endMs": 120000,
+              "local": 1
+            },
+            {
+              "startMs": 120000,
+              "endMs": 125000,
+              "local": 2
+            }
+          ],
+          "speakers": [
+            {
+              "local": 0,
+              "centroid": [1.0, 0.0, 0.0],
+              "speechMs": 60000
+            },
+            {
+              "local": 1,
+              "centroid": [0.0, 1.0, 0.0],
+              "speechMs": 60000
+            },
+            {
+              "local": 2,
+              "centroid": [0.2, 0.9798, 0.0],
+              "speechMs": 5000
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "count": 2,
+        "turns": [
+          {
+            "startMs": 0,
+            "endMs": 60000,
+            "speaker": 1
+          },
+          {
+            "startMs": 60000,
+            "endMs": 120000,
+            "speaker": 2
+          },
+          {
+            "startMs": 120000,
+            "endMs": 125000,
+            "speaker": 2
+          }
+        ]
+      }
+    },
+    {
+      "name": "all tiny",
+      "description": "When every cluster is under the limits, the one with the most speech is kept and the rest fold into it.",
+      "options": {
+        "threshold": 0.9,
+        "numClusters": null,
+        "minShare": 0.02,
+        "minSeconds": 10
+      },
+      "windows": [
+        {
+          "index": 0,
+          "startMs": 0,
+          "endMs": 8000,
+          "turns": [
+            {
+              "startMs": 0,
+              "endMs": 5000,
+              "local": 0
+            },
+            {
+              "startMs": 5000,
+              "endMs": 8000,
+              "local": 1
+            }
+          ],
+          "speakers": [
+            {
+              "local": 0,
+              "centroid": [1.0, 0.0, 0.0],
+              "speechMs": 5000
+            },
+            {
+              "local": 1,
+              "centroid": [0.0, 1.0, 0.0],
+              "speechMs": 3000
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "count": 1,
+        "turns": [
+          {
+            "startMs": 0,
+            "endMs": 5000,
+            "speaker": 1
+          },
+          {
+            "startMs": 5000,
+            "endMs": 8000,
+            "speaker": 1
+          }
+        ]
+      }
+    },
+    {
+      "name": "centroid-less turn takes the nearest turn",
+      "description": "A speaker with no centroid is not placed by overlap in its window: each turn takes the speaker of the nearest turn in time. A turn that overlaps one takes it (gap 0), and one in window 1 is nearer a window 0 turn.",
+      "options": {
+        "threshold": 0.5,
+        "numClusters": null,
+        "minShare": 0.02,
+        "minSeconds": 10
+      },
+      "windows": [
+        {
+          "index": 0,
+          "startMs": 0,
+          "endMs": 80000,
+          "turns": [
+            {
+              "startMs": 0,
+              "endMs": 30000,
+              "local": 0
+            },
+            {
+              "startMs": 40000,
+              "endMs": 70000,
+              "local": 1
+            },
+            {
+              "startMs": 33000,
+              "endMs": 34000,
+              "local": 2
+            },
+            {
+              "startMs": 28000,
+              "endMs": 32000,
+              "local": 3
+            }
+          ],
+          "speakers": [
+            {
+              "local": 0,
+              "centroid": [1.0, 0.0, 0.0],
+              "speechMs": 30000
+            },
+            {
+              "local": 1,
+              "centroid": [0.0, 1.0, 0.0],
+              "speechMs": 30000
+            },
+            {
+              "local": 2,
+              "centroid": null,
+              "speechMs": 1000
+            },
+            {
+              "local": 3,
+              "centroid": null,
+              "speechMs": 4000
+            }
+          ]
+        },
+        {
+          "index": 1,
+          "startMs": 80000,
+          "endMs": 160000,
+          "turns": [
+            {
+              "startMs": 80000,
+              "endMs": 110000,
+              "local": 0
+            },
+            {
+              "startMs": 72000,
+              "endMs": 74000,
+              "local": 1
+            }
+          ],
+          "speakers": [
+            {
+              "local": 0,
+              "centroid": [1.0, 0.0, 0.0],
+              "speechMs": 30000
+            },
+            {
+              "local": 1,
+              "centroid": null,
+              "speechMs": 2000
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "count": 2,
+        "turns": [
+          {
+            "startMs": 0,
+            "endMs": 30000,
+            "speaker": 1
+          },
+          {
+            "startMs": 28000,
+            "endMs": 32000,
+            "speaker": 1
+          },
+          {
+            "startMs": 33000,
+            "endMs": 34000,
+            "speaker": 1
+          },
+          {
+            "startMs": 40000,
+            "endMs": 70000,
+            "speaker": 2
+          },
+          {
+            "startMs": 72000,
+            "endMs": 74000,
+            "speaker": 2
+          },
+          {
+            "startMs": 80000,
+            "endMs": 110000,
+            "speaker": 1
+          }
+        ]
+      }
+    },
+    {
+      "name": "centroid-less turn equidistant takes the earlier turn",
+      "description": "A centroid-less turn 3 s from the turn before and 3 s from the turn after takes the earlier one, not the larger speaker or the later turn.",
+      "options": {
+        "threshold": 0.5,
+        "numClusters": null,
+        "minShare": 0.02,
+        "minSeconds": 10
+      },
+      "windows": [
+        {
+          "index": 0,
+          "startMs": 0,
+          "endMs": 100000,
+          "turns": [
+            {
+              "startMs": 0,
+              "endMs": 30000,
+              "local": 0
+            },
+            {
+              "startMs": 40000,
+              "endMs": 100000,
+              "local": 1
+            },
+            {
+              "startMs": 33000,
+              "endMs": 37000,
+              "local": 2
+            }
+          ],
+          "speakers": [
+            {
+              "local": 0,
+              "centroid": [1.0, 0.0, 0.0],
+              "speechMs": 30000
+            },
+            {
+              "local": 1,
+              "centroid": [0.0, 1.0, 0.0],
+              "speechMs": 60000
+            },
+            {
+              "local": 2,
+              "centroid": null,
+              "speechMs": 4000
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "count": 2,
+        "turns": [
+          {
+            "startMs": 0,
+            "endMs": 30000,
+            "speaker": 1
+          },
+          {
+            "startMs": 33000,
+            "endMs": 37000,
+            "speaker": 1
+          },
+          {
+            "startMs": 40000,
+            "endMs": 100000,
+            "speaker": 2
+          }
+        ]
+      }
+    },
+    {
+      "name": "only centroid-less speakers",
+      "description": "With no turn that has a speaker to join, the recording has one speaker.",
+      "options": {
+        "threshold": 0.5,
+        "numClusters": null,
+        "minShare": 0.02,
+        "minSeconds": 10
+      },
+      "windows": [
+        {
+          "index": 0,
+          "startMs": 0,
+          "endMs": 10000,
+          "turns": [
+            {
+              "startMs": 0,
+              "endMs": 5000,
+              "local": 0
+            },
+            {
+              "startMs": 6000,
+              "endMs": 9000,
+              "local": 1
+            }
+          ],
+          "speakers": [
+            {
+              "local": 0,
+              "centroid": null,
+              "speechMs": 5000
+            },
+            {
+              "local": 1,
+              "centroid": null,
+              "speechMs": 3000
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "count": 1,
+        "turns": [
+          {
+            "startMs": 0,
+            "endMs": 5000,
+            "speaker": 1
+          },
+          {
+            "startMs": 6000,
+            "endMs": 9000,
+            "speaker": 1
+          }
+        ]
+      }
+    },
+    {
+      "name": "numbering by first turn",
+      "description": "Speakers are numbered by the start of their first turn, not by local id or speech.",
+      "options": {
+        "threshold": 0.5,
+        "numClusters": null,
+        "minShare": 0.02,
+        "minSeconds": 10
+      },
+      "windows": [
+        {
+          "index": 0,
+          "startMs": 0,
+          "endMs": 60000,
+          "turns": [
+            {
+              "startMs": 30000,
+              "endMs": 60000,
+              "local": 0
+            },
+            {
+              "startMs": 0,
+              "endMs": 30000,
+              "local": 1
+            }
+          ],
+          "speakers": [
+            {
+              "local": 0,
+              "centroid": [0.0, 1.0, 0.0],
+              "speechMs": 30000
+            },
+            {
+              "local": 1,
+              "centroid": [1.0, 0.0, 0.0],
+              "speechMs": 30000
+            }
+          ]
+        },
+        {
+          "index": 1,
+          "startMs": 60000,
+          "endMs": 90000,
+          "turns": [
+            {
+              "startMs": 60000,
+              "endMs": 90000,
+              "local": 0
+            }
+          ],
+          "speakers": [
+            {
+              "local": 0,
+              "centroid": [1.0, 0.0, 0.0],
+              "speechMs": 30000
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "count": 2,
+        "turns": [
+          {
+            "startMs": 0,
+            "endMs": 30000,
+            "speaker": 1
+          },
+          {
+            "startMs": 30000,
+            "endMs": 60000,
+            "speaker": 2
+          },
+          {
+            "startMs": 60000,
+            "endMs": 90000,
+            "speaker": 1
+          }
+        ]
+      }
+    },
+    {
+      "name": "numClusters after fold",
+      "description": "Four real speakers and a 5 s fragment cluster with numClusters 4: the fragment folds first, then nothing is left to cut, so the four real speakers stay apart (cutting first merged two of them).",
+      "options": {
+        "threshold": 0.5,
+        "numClusters": 4,
+        "minShare": 0.02,
+        "minSeconds": 10
+      },
+      "windows": [
+        {
+          "index": 0,
+          "startMs": 0,
+          "endMs": 485000,
+          "turns": [
+            {
+              "startMs": 0,
+              "endMs": 120000,
+              "local": 0
+            },
+            {
+              "startMs": 120000,
+              "endMs": 240000,
+              "local": 1
+            },
+            {
+              "startMs": 240000,
+              "endMs": 360000,
+              "local": 2
+            },
+            {
+              "startMs": 360000,
+              "endMs": 480000,
+              "local": 3
+            },
+            {
+              "startMs": 480000,
+              "endMs": 485000,
+              "local": 4
+            }
+          ],
+          "speakers": [
+            {
+              "local": 0,
+              "centroid": [0.9578, 0.2873, 0.0, 0.0, 0.0],
+              "speechMs": 120000
+            },
+            {
+              "local": 1,
+              "centroid": [0.0, 0.9578, 0.2873, 0.0, 0.0],
+              "speechMs": 120000
+            },
+            {
+              "local": 2,
+              "centroid": [0.0, 0.0, 0.9578, 0.2873, 0.0],
+              "speechMs": 120000
+            },
+            {
+              "local": 3,
+              "centroid": [0.2873, 0.0, 0.0, 0.9578, 0.0],
+              "speechMs": 120000
+            },
+            {
+              "local": 4,
+              "centroid": [0.1961, 0.0, 0.0, 0.0, 0.9806],
+              "speechMs": 5000
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "count": 4,
+        "turns": [
+          {
+            "startMs": 0,
+            "endMs": 120000,
+            "speaker": 1
+          },
+          {
+            "startMs": 120000,
+            "endMs": 240000,
+            "speaker": 2
+          },
+          {
+            "startMs": 240000,
+            "endMs": 360000,
+            "speaker": 3
+          },
+          {
+            "startMs": 360000,
+            "endMs": 480000,
+            "speaker": 4
+          },
+          {
+            "startMs": 480000,
+            "endMs": 485000,
+            "speaker": 1
+          }
+        ]
+      }
+    },
+    {
+      "name": "fewer than N after fold",
+      "description": "Two real speakers and a 5 s fragment with numClusters 4: the fold leaves 2 and they are kept, never split.",
+      "options": {
+        "threshold": 0.5,
+        "numClusters": 4,
+        "minShare": 0.02,
+        "minSeconds": 10
+      },
+      "windows": [
+        {
+          "index": 0,
+          "startMs": 0,
+          "endMs": 245000,
+          "turns": [
+            {
+              "startMs": 0,
+              "endMs": 120000,
+              "local": 0
+            },
+            {
+              "startMs": 120000,
+              "endMs": 240000,
+              "local": 1
+            },
+            {
+              "startMs": 240000,
+              "endMs": 245000,
+              "local": 2
+            }
+          ],
+          "speakers": [
+            {
+              "local": 0,
+              "centroid": [1.0, 0.0, 0.0],
+              "speechMs": 120000
+            },
+            {
+              "local": 1,
+              "centroid": [0.0, 1.0, 0.0],
+              "speechMs": 120000
+            },
+            {
+              "local": 2,
+              "centroid": [0.1, 0.0, 0.995],
+              "speechMs": 5000
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "count": 2,
+        "turns": [
+          {
+            "startMs": 0,
+            "endMs": 120000,
+            "speaker": 1
+          },
+          {
+            "startMs": 120000,
+            "endMs": 240000,
+            "speaker": 2
+          },
+          {
+            "startMs": 240000,
+            "endMs": 245000,
+            "speaker": 1
+          }
+        ]
+      }
+    }
+  ]
+}

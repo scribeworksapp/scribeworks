@@ -94,6 +94,34 @@ describe('httpSpeakersApi', () => {
     expect(JSON.parse(String(calls[0].init?.body))).toEqual({ name: null });
   });
 
+  it('identify posts the golden request and reads the view', async () => {
+    const { api, calls } = apiWith(() => ({ status: 200, body: page }));
+    const request = golden('speakers/identify-request.json') as {
+      keepFixes: boolean;
+      expectedSpeakers: number | null;
+    };
+
+    const result = await api.identify('r1', request);
+
+    expect(calls[0].url).toBe('https://scribe.example.com/api/app/recordings/r1/speakers/identify');
+    expect(calls[0].init?.method).toBe('POST');
+    expect(JSON.parse(String(calls[0].init?.body))).toEqual(request);
+    expect(result.speakers.state).toBe('done');
+  });
+
+  it('identify sends null expectedSpeakers for Auto and rejects a 409 with an ApiFailure', async () => {
+    const ok = apiWith(() => ({ status: 200, body: page }));
+    await ok.api.identify('r1', { keepFixes: false, expectedSpeakers: null });
+    expect(JSON.parse(String(ok.calls[0].init?.body))).toEqual({
+      keepFixes: false,
+      expectedSpeakers: null,
+    });
+    const conflict = apiWith(() => ({ status: 409, body: { error: 'busy' } }));
+    expect(
+      await kindOf(conflict.api.identify('r1', { keepFixes: true, expectedSpeakers: 3 })),
+    ).toBe('client:409');
+  });
+
   it('names reads speaker-names.json', async () => {
     const names = golden('speakers/speaker-names.json') as { names: unknown[] };
     const { api, calls } = apiWith(() => ({ status: 200, body: names }));

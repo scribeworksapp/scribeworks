@@ -23,6 +23,7 @@ const glyphs = {
   file: 'file-music-outline',
   share: 'export-variant',
   device: 'bluetooth',
+  phone: 'cellphone',
   check: 'check',
   warning: 'alert-outline',
   delete: 'trash-can-outline',

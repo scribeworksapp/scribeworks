@@ -37,7 +37,7 @@ public interface IRecordingService
 }
 
 [RegisterPerRequest(For = typeof(IRecordingService))]
-public class RecordingService(AppDbContext db, ICurrentUser currentUser, IRecordingAccess access, IBlobStore blobs, TimeProvider clock, IRecordingEvents events, IRecordingWebhooks webhooks, ILiveEvents live, ISpeakerJobs speakerJobs, ISpeakersView speakersView, ILogger<RecordingService> logger, ISummaryQueue summaryQueue, ISummaryViews summaryViews, ICleanupQueue cleanupQueue, ICleanupViews cleanupViews)
+public class RecordingService(AppDbContext db, ICurrentUser currentUser, IRecordingAccess access, IBlobStore blobs, TimeProvider clock, IRecordingEvents events, IRecordingWebhooks webhooks, ILiveEvents live, ISpeakerJobs speakerJobs, IPhoneSpeakers phoneSpeakers, ISpeakersView speakersView, ILogger<RecordingService> logger, ISummaryQueue summaryQueue, ISummaryViews summaryViews, ICleanupQueue cleanupQueue, ICleanupViews cleanupViews)
     : IRecordingService
 {
     private const int MaxBookmarks = 1000;
@@ -77,15 +77,17 @@ public class RecordingService(AppDbContext db, ICurrentUser currentUser, IRecord
             BookmarksMs = bookmarks,
             StartedFrom = request.StartedFrom == "lockScreen" ? RecordingStartedFrom.LockScreen : RecordingStartedFrom.App,
         };
-        db.Recordings.Add(recording);
-        db.RecordingSegments.AddRange(request.Segments.Select((s, index) => new RecordingSegment
+        var segments = request.Segments.Select((s, index) => new RecordingSegment
         {
             RecordingId = recording.Id,
             Index = index,
             StartMs = s.StartMs,
             EndMs = s.EndMs,
             Text = s.Text,
-        }));
+        }).ToList();
+        await phoneSpeakers.ApplyOnCreateAsync(request, recording, segments);
+        db.Recordings.Add(recording);
+        db.RecordingSegments.AddRange(segments);
         await db.SaveChangesAsync();
         await summaryQueue.EnqueueAsync(new SummaryJob(recording.Id, SummaryJobReason.AfterUpload));
         await cleanupQueue.EnqueueAsync(new CleanupJob(recording.Id, CleanupJobReason.AfterUpload));

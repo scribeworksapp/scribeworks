@@ -123,6 +123,11 @@
     "engineLabel": null,
     "fixesLabel": null,
     "shortLabel": null,
+    "source": null,
+    "sourceTag": null,
+    "footerLabel": null,
+    "peopleLabel": null,
+    "peopleCount": null,
     "rows": [],
     "timeline": []
   },

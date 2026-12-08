@@ -13,6 +13,7 @@ const pairs: [string, string][] = [
   ['recordings-page.json', 'recordings/recordings-page.json'],
   ['recordings-page-empty.json', 'recordings/recordings-page-empty.json'],
   ['recording-page.json', 'recordings/recording-page.json'],
+  ['recording-page-phone-speakers.json', 'speakers/recording-page-speakers-phone.json'],
   ['storage.json', 'recordings/storage.json'],
   ['me.json', 'identity/me.json'],
   ['me-signed-out.json', 'identity/me-signed-out.json'],

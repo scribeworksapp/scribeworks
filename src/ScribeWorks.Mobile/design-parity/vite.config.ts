@@ -33,6 +33,7 @@ export default defineConfig({
       { find: /^expo-share-intent$/, replacement: stub('expo-share-intent.ts') },
       { find: /^.*\/modules\/share-referrer$/, replacement: stub('share-referrer.ts') },
       { find: /^react-native-ble-plx$/, replacement: stub('react-native-ble-plx.ts') },
+      { find: /^@react-native-community\/netinfo$/, replacement: stub('netinfo.ts') },
       { find: /^.*\/bluetoothAccess$/, replacement: stub('bluetoothAccess.ts') },
       { find: /^.*\/createServices$/, replacement: stub('createServices.ts') },
       { find: /^.*\/useFileSource$/, replacement: stub('useFileSource.ts') },

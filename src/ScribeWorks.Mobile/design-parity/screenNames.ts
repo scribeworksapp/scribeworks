@@ -1,3 +1,7 @@
+import { names as progressNames } from './scr861/progress';
+import { names as settingsNames } from './scr861/settings';
+import { names as speakersNames } from './scr861/speakers';
+
 // The screens with a baseline: scenarios.ts has the scenario of each. Adding a screen is a name here plus its scenario entry.
 export const screenNames = [
   'p1-sign-in',
@@ -39,6 +43,10 @@ export const screenNames = [
   'p15-settings-proxy',
   'p13-shared-recording',
   'p15-shared-summary-read-only',
+  // SCR-861: each parity task owns one file under scr861/.
+  ...progressNames,
+  ...speakersNames,
+  ...settingsNames,
 ] as const;
 
 // SCR-9's two screens: their test titles, compared with design/scr-9-webhooks/png/p10-* and p11-*.

@@ -279,3 +279,42 @@ describe('presenter', () => {
     expect(position({ id: 'z' })).toBe('1 of 2');
   });
 });
+
+describe('presenter diarizing', () => {
+  it('Presenter_Diarizing_AndroidText', () => {
+    const r = present(
+      [
+        row('diarizing', {
+          progress: 0.4,
+          speakers: {
+            state: 'running',
+            tries: 1,
+            engine: null,
+            expected: null,
+            count: 0,
+            names: {},
+            where: null,
+          },
+        }),
+        row('queued'),
+      ],
+      ctx,
+    );
+    expect(r.phase).toBe('working');
+    expect(r.card?.title).toBe('Finding speakers 40%');
+    expect(r.card?.text).toBe('1 of 2 · then uploads to scribe.example.com');
+    expect(r.card?.progress).toBeCloseTo(0.16);
+    expect(r.card?.ongoing).toBe(true);
+  });
+
+  it('Presenter_Diarizing_IosTitleHasNoPercent', () => {
+    const r = present([row('diarizing', { progress: 0.4 })], { ...ctx, platform: 'ios' });
+    expect(r.card?.title).toBe('Finding speakers');
+  });
+
+  it('Presenter_Diarizing_HotReusesPausedWords', () => {
+    const r = present([row('diarizing', { progress: 0.4 })], { ...ctx, hot: true });
+    expect(r.phase).toBe('working');
+    expect(r.card?.title).toBe('Paused · phone hot');
+  });
+});

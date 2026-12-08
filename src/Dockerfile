@@ -9,6 +9,7 @@ WORKDIR /source
 # client package it depends on (@scribeworks/core). The install takes only the SPA and the workspace packages it depends
 # on, so another package in the workspace (the app) needs nothing copied here.
 COPY package.json pnpm-workspace.yaml pnpm-lock.yaml ./
+COPY patches/ patches/
 COPY ScribeWorks.Client/package.json ScribeWorks.Client/
 COPY ScribeWorks.Core.Client/package.json ScribeWorks.Core.Client/
 RUN pnpm install --frozen-lockfile --filter scribe-works-client...
