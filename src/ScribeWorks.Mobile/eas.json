@@ -21,8 +21,11 @@
         // After that first manual roll-out, change this to "completed" so testers get each build without a click.
         "track": "internal",
         "releaseStatus": "draft"
+      },
+      "ios": {
+        // The App Store Connect record's numeric Apple ID (App Information in App Store Connect).
+        "ascAppId": "6844339124"
       }
-      // ios: add "ascAppId" once the App Store Connect record exists (docs/mobile-release.md, one-time setup).
     }
   }
 }
