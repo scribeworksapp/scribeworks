@@ -3,6 +3,9 @@ name: Build & Publish Docker Image
 on:
   push:
     branches: [main]
+  # A manual run publishes main again, for a push whose message skipped CI. Only main: a run from another branch would move
+  # :latest to that branch's image.
+  workflow_dispatch:
 
 # Pushes to main publish one at a time, in order, and none is cancelled: otherwise a slower earlier run could finish last and
 # move :latest back to an older commit.
@@ -15,6 +18,7 @@ concurrency:
 # the two tags.
 jobs:
   build:
+    if: github.ref == 'refs/heads/main'
     strategy:
       matrix:
         include:
