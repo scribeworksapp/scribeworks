@@ -1,6 +1,6 @@
 # Start a recording without unlocking
 
-With "Start from the lock screen" turned on, one tap on a locked phone starts a recording and the phone stays locked. On Android the tap is on a Record tile in Quick Settings. On iPhone it is a ScribeWorks control on the Lock Screen, in Control Center or on the Action button, or a Siri phrase. A second tap on the same tile or control stops and saves the recording. This page says how to turn it on, how it works and what each message means. It also holds the device-check scripts for Joel (Android) and TestFlight testers (iPhone).
+With "Start from the lock screen" turned on, one tap on a locked phone starts a recording and the phone stays locked. On Android the tap is on a Record tile in Quick Settings. On iPhone it is a ScribeWorks control on the Lock Screen, in Control Center or on the Action button, or a Siri phrase. A second tap on the same tile or control stops and saves the recording. This page says how to turn it on, how it works and what each message means. It also holds the device-check scripts for Android testers and TestFlight testers (iPhone).
 
 Agents prove only that both platforms compile in CI (`mobile-android-build` and `mobile-ios-build`). Nobody checks a real phone before merge.
 
@@ -118,7 +118,7 @@ We haven't checked Back Tap on a locked iPhone yet. It may ask for Face ID first
 ### Not supported
 
 - Volume keys, Bluetooth shutter remotes and headset buttons. They would need an Accessibility service.
-- The S Pen. The S25 Ultra pen has no Bluetooth.
+- The S Pen. Recent Galaxy S Ultra S Pens have no Bluetooth.
 - Camera Control and the XCover key.
 
 ## How it works
@@ -166,7 +166,7 @@ Turn on a secure lock (PIN or biometrics) first, since the lock screen is the po
 
 Some wording comes from the system or from native code, so check it as you go: the Siri reply, the S11 and S12 notification text, and the iPhone dialog text. Say what you actually saw.
 
-### Android (Joel, S25 Ultra, release or dev build)
+### Android (Samsung phone, release or dev build)
 
 1. Add the tile. Open the setup page and tap "Add tile", or add "Record" by hand from the Quick Settings edit screen. Expected: the page's Record tile row turns to a tick, and "Record" with ScribeWorks underneath is in the panel.
 2. Switch the setting on, lock the phone, swipe down twice and tap Record. Expected: one short vibration, the SCR-556 card shows "Recording" with a ticking time, the phone stays locked, and nothing flashes on screen for more than a moment.

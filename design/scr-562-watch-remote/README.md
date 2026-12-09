@@ -54,7 +54,7 @@ These are recorded on SCR-562 in ShipLean.
 | D7 | The phone's card on a Wear OS watch | With our Wear app installed it isn't forwarded. The watch shows our own ongoing activity (an icon on the watch face and an entry in Recents), and a tap opens the app |
 | D8 | How is the Apple Watch side built? | A SwiftUI watchOS app over WatchConnectivity, with no complication |
 | D9 | Shipping the Wear app | The Wear bundle is built in CI and goes out in the same Play listing as the phone app |
-| D10 | Device checks | After merge: Joel on a Galaxy Watch with Wear OS 7, an older Galaxy Watch on an older Wear OS, and a Pixel Watch. TestFlight testers for Apple Watch |
+| D10 | Device checks | After merge: a Galaxy Watch with Wear OS 7, an older Galaxy Watch on an older Wear OS, and a Pixel Watch. TestFlight testers for Apple Watch |
 | D11 | The phone can't be reached | "Phone not connected" with the buttons off. A send that fails shows "Couldn't reach your phone" for a few seconds, with no retry |
 | D12 | CI for the native builds | Native jobs don't cancel each other |
 | D13 | Stop on the Wear OS Tile | It stops and saves at once, with no "Stop and save?". A Tile has no way to ask, so it works like the Smart Stack button. Only the app screens (W3, A3) confirm |

@@ -40,7 +40,7 @@ Replace the URL, bucket name, and keys with your deployment.
 ### Anonymous mode
 
 ```bash
-SCRIBEWORKS_BLOB_S3_CONNECTION="bucket=scribeworks;serviceUrl=http://s3.storefront.svc.cluster.local;forcePathStyle=true;anonymous=true"
+SCRIBEWORKS_BLOB_S3_CONNECTION="bucket=scribeworks;serviceUrl=http://s3.example.internal;forcePathStyle=true;anonymous=true"
 ```
 
 ## Local disk for uploads and speaker detection

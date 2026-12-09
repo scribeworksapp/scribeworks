@@ -1,6 +1,6 @@
 # The watch remote
 
-While the phone records, a watch can show that it is still going and can pause or resume it, add a bookmark and stop it. This page says what each watch shows, how the parts talk to each other, and holds the script Joel (Android with Wear OS watches) and TestFlight testers (Apple Watch) follow after a build with this feature reaches their devices.
+While the phone records, a watch can show that it is still going and can pause or resume it, add a bookmark and stop it. This page says what each watch shows, how the parts talk to each other, and holds the script Android testers (with Wear OS watches) and TestFlight testers (Apple Watch) follow after a build with this feature reaches their devices.
 
 Agents prove only that the code compiles and that the pure logic passes its tests in CI (`mobile-android-build` and `mobile-ios-build`). Nobody has run any of this on a real watch before merge (D10). Every row in the device-check tables below is unverified until someone fills in its Result column.
 
@@ -39,7 +39,7 @@ The design is in `design/scr-562-watch-remote/`: screens W1 to W9 for Wear OS an
 - **Wear OS.** The Wear app is in the same Play listing as the phone app. When the phone app is installed from Play, the Wear app installs on a paired watch by itself. The watch's own Play Store can install it too. Until a Wear build is on a Play track the tester can reach, the watch can't get it (see [Releasing the Wear app](mobile-release.md#releasing-the-wear-app)).
 - **Apple Watch.** It installs with the iPhone app from TestFlight. In the Watch app on the iPhone, make sure the switch for ScribeWorks under Available Apps is on.
 
-## Before the first iOS build with the watch app (for Joel)
+## Before the first iOS build with the watch app
 
 The Apple Watch app is a new signed target in the app, like the lock-screen widget (see [lock-screen-card.md](lock-screen-card.md#before-the-first-ios-build-with-the-widget-for-joel)). It lives in `src/ScribeWorks.Mobile/targets/watch`, set up by `@bacons/apple-targets` (type `watch`). Apple and EAS need to know about it before a signed build works. CI builds for the simulator without signing and cannot catch this.
 
@@ -66,9 +66,9 @@ SCR-770 stays open.
 
 Each step says what you should see. Write down any step that differs, with the phone and watch models and OS versions. The Result column is empty on purpose: the person who runs the check fills it in with pass, fail or a note. Turn on a secure lock (PIN or biometrics) on the phone first where a step says "locked".
 
-### Android: S25 Ultra with each Wear OS watch
+### Android: Samsung phone with each Wear OS watch
 
-Run the whole table once per watch: a Galaxy Watch on Wear OS 7, an older Galaxy or Wear OS watch, and a Pixel Watch, each paired to the S25 Ultra. Note the watch and Wear OS version in each Result.
+Run the whole table once per watch: a Galaxy Watch on Wear OS 7, an older Galaxy or Wear OS watch, and a Pixel Watch, each paired to the Samsung phone. Note the watch and Wear OS version in each Result.
 
 The app screen has Pause (Resume while paused) and Bookmark side by side, with a wide Stop button under them. Pause, Resume, Bookmark and Stop and save buzz the watch. The first Stop tap and Cancel don't. The clock at the top of the screen is the watch's own.
 

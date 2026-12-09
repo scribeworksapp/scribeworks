@@ -1,6 +1,6 @@
 # The lock-screen card
 
-While the phone mic records, ScribeWorks shows a card on the lock screen with the time and three buttons: Pause or Resume, Bookmark and Stop. They work without unlocking. This page says what shows where, and holds the script Joel (Android) and TestFlight testers (iOS) follow after a build with this feature reaches a phone.
+While the phone mic records, ScribeWorks shows a card on the lock screen with the time and three buttons: Pause or Resume, Bookmark and Stop. They work without unlocking. This page says what shows where, and holds the script Android testers and TestFlight testers (iOS) follow after a build with this feature reaches a phone.
 
 Agents prove only that both platforms compile in CI (`mobile-android-build` and `mobile-ios-build`). Nobody checks a real phone before merge (D10).
 
@@ -19,7 +19,7 @@ The design is on screens A1, I1 and P10 of `design/scr-560-lock-screen/`, shared
 ### Android
 
 - The card is a notification from a foreground service. It shows "Recording" or "Paused", the time, and the buttons Stop, Pause or Resume, and Bookmark. The buttons work on a locked phone.
-- On Android 16 and later the system promotes the notification to a Live Update, a card at the top of the lock screen. On the S25 Ultra (Android 17, One UI 9) this needs no developer setting.
+- On Android 16 and later the system promotes the notification to a Live Update, a card at the top of the lock screen. On a Samsung Galaxy phone (Android 17, One UI 9) this needs no developer setting.
 - Below Android 16 it stays a plain notification with the same text and buttons.
 - Samsung's Now Bar does not show it. The Now Bar only lists apps on a Samsung allowlist, and ScribeWorks is not on it. One UI also shows no status-bar chip. Both are expected, not faults.
 - Pausing switches the ticking clock off and the card reads "Paused" with the time frozen. Resume starts it again from that time.
@@ -44,7 +44,7 @@ ScribeWorks asks for notification permission the first time someone records (D3)
 
 The Record screen has a ⋯ button in its header with one item, "Name this recording" (D5). Under the mic chip it reads "Lock the phone if you like. Stop works from the lock screen." (D13). D13, D14 and D15 were still open when this page was written, with the answers above as the recommendation. If one changes, change the matching line here and its check below.
 
-## Before the first iOS build with the widget (for Joel)
+## Before the first iOS build with the widget
 
 The Live Activity is drawn by a widget extension in `src/ScribeWorks.Mobile/targets/lock-card`, set up by `@bacons/apple-targets`. It is a second target in the app, so Apple and EAS need to know about it before a signed build works. CI builds for the simulator without signing and cannot catch this.
 
@@ -58,9 +58,9 @@ Until this is done, treat an iOS build error about a missing profile or bundle i
 
 ## Device-check script
 
-Run the Android part on the S25 Ultra and the iOS part on a TestFlight build on an iPhone with iOS 17 or later. Turn on a secure lock (PIN or biometrics) first, since the lock screen is the point. Each step lists what you should see. Write down any step that differs, with the phone model and OS version.
+Run the Android part on a Samsung phone and the iOS part on a TestFlight build on an iPhone with iOS 17 or later. Turn on a secure lock (PIN or biometrics) first, since the lock screen is the point. Each step lists what you should see. Write down any step that differs, with the phone model and OS version.
 
-### Android (S25 Ultra)
+### Android (Samsung phone)
 
 1. Start a recording in the app. The mic permission and the notification permission are asked the first time. Expected: you see both prompts once, and recording starts.
 2. Lock the phone. Expected: a card at the top of the lock screen reads "Recording" with a ticking time. It shows Stop, Pause and Bookmark buttons. It shows no title.

@@ -22,7 +22,7 @@ Open [`scr-11-12-websites-mockups.html`](scr-11-12-websites-mockups.html) in a b
 
 ## Decisions
 
-Joel settled these on 2026-12-05 in the Lavish review, and they are recorded on the Feature in ShipLean.
+These were settled on 2026-12-05 in the Lavish review, and they are recorded on the Feature in ShipLean.
 
 ### SCR-11 D1 to D5
 

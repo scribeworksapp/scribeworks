@@ -35,7 +35,7 @@ The lock-screen card with Pause, Bookmark and Stop belongs to SCR-556. On these 
 
 ## Decisions
 
-Joel settled these on 2026-12-06 in the Lavish review. They are recorded on the Feature in ShipLean. The mockups also assume the epic's recommended answers D3 to D8 on SCR-557, which are still open.
+These were settled on 2026-12-06 in the Lavish review. They are recorded on the Feature in ShipLean. The mockups also assume the epic's recommended answers D3 to D8 on SCR-557, which are still open.
 
 ### SCR-558 D1 to D7
 

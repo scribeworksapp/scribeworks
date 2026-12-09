@@ -29,7 +29,7 @@ Open [`scr-3-summaries-mockups.html`](scr-3-summaries-mockups.html) in a browser
 
 ## Decisions
 
-Joel settled these on 2026-12-05 in the Lavish review, with D13 to D21 (templates and Detect) in a second round. They are recorded on SCR-3 in ShipLean.
+These were settled on 2026-12-05 in the Lavish review, with D13 to D21 (templates and Detect) in a second round. They are recorded on SCR-3 in ShipLean.
 
 | # | Question | Answer |
 |---|---|---|
@@ -37,8 +37,8 @@ Joel settled these on 2026-12-05 in the Lavish review, with D13 to D21 (template
 | D2 | Where does the summary go on the web recording page? | Above the transcript, and it can be folded away |
 | D3 | When is a summary made? | Automatically after upload, with a server switch to turn it off |
 | D4 | What does Regenerate do to hand edits? | Makes a new version. Earlier ones stay in History and can be restored |
-| D5 | Custom templates: in this feature or later? | Joel: in SCR-3. A place to manage the prompt templates (Settings › Summary templates) |
-| D6 | Whose default template is it? | Joel: per person, either a fixed template or Detect (stage 1 reads about the first 10% to pick the type, stage 2 summarises in a fresh context window) |
+| D5 | Custom templates: in this feature or later? | In SCR-3. A place to manage the prompt templates (Settings › Summary templates) |
+| D6 | Whose default template is it? | Per person, either a fixed template or Detect (stage 1 reads about the first 10% to pick the type, stage 2 summarises in a fresh context window) |
 | D7 | What can you do with a summary on the phone? | Read, copy and share. Edit and regenerate on the web |
 | D8 | How do you edit a summary, and are action items tasks? | One Markdown text box. Action items are plain text with an owner |
 | D9 | What language is the summary in? | The same language as the transcript |

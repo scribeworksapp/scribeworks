@@ -1,8 +1,8 @@
 # Locked sync
 
-After you stop a recording, ScribeWorks can carry on while the phone stays locked: it transcribes on the phone and uploads the result to your server. This page says what happens on each platform, what limits apply, which settings control it, and has the device-check script for Joel (Android) and TestFlight testers (iPhone). The card while recording is in `docs/lock-screen-card.md`.
+After you stop a recording, ScribeWorks can carry on while the phone stays locked: it transcribes on the phone and uploads the result to your server. This page says what happens on each platform, what limits apply, which settings control it, and has the device-check script for Android testers and TestFlight testers (iPhone). The card while recording is in `docs/lock-screen-card.md`.
 
-Agents prove only that both platforms compile in CI. The device checks below happen after merge, by Joel on Android and by TestFlight testers on iPhone (D11).
+Agents prove only that both platforms compile in CI. The device checks below happen after merge, by Android testers and by TestFlight testers on iPhone (D11).
 
 ## What happens after Stop
 
@@ -69,7 +69,7 @@ ScribeWorks asks for notification permission the first time you record. When it'
 
 No card, notification, widget or system card shows a recording's title, a person's name or any transcript text. Only the stage, counts, a percentage and times appear. Android's notification is public, so its words and buttons stay when you hide lock-screen content.
 
-## Setup for Joel: the App Group (SCR-730)
+## Setup: the App Group (SCR-730)
 
 The iPhone widgets and the app share data through an App Group, `group.app.scribeworks.mobile`. Do this once before the first iOS build with this Feature:
 
@@ -82,9 +82,9 @@ The iPhone widgets and the app share data through an App Group, `group.app.scrib
 
 ## Device-check script
 
-Run the Android part on the S25 Ultra and the iPhone parts on a TestFlight build. Turn on a secure lock (PIN or biometrics) first. Each step says what you should see. Write down any step that differs, with the phone model and OS version. Each step names a ShipLean key in brackets. Report on that item, or on SCR-560 if you can't tell which.
+Run the Android part on a Samsung phone and the iPhone parts on a TestFlight build. Turn on a secure lock (PIN or biometrics) first. Each step says what you should see. Write down any step that differs, with the phone model and OS version. Each step names a ShipLean key in brackets. Report on that item, or on SCR-560 if you can't tell which.
 
-### Android (S25 Ultra)
+### Android (Samsung phone)
 
 1. [SCR-762] Record for 2 minutes, lock the phone, then tap Stop on the lock-screen card. Expected: the same card shows `Saving…`, then `Transcribing NN%` with `1 of 1 · then uploads to <your server>`, then `Uploading`, then `Synced` for about a minute, then goes away with no sound. With one recording the count reads `1 of 1`. Hide lock-screen content in the system settings and repeat. Expected: the card still shows its words (the buttons are checked on the waiting cards in steps 2 and 3, also with content hidden).
 2. [SCR-762] Turn Wi-Fi off, and leave "Use mobile data" off in the app. Record, stop and lock. Expected: the card may show `Transcribing` first, then reads `1 waiting for Wi-Fi` with a **Use mobile data** button. Tap it while locked. Expected: the recording uploads, and the setting stays off.
