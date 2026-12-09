@@ -83,9 +83,13 @@ If a proxy in front of ScribeWorks requires its own login on every request (oaut
 
 ## More than one instance
 
-Run more than one instance only with Redis, set through `SCRIBEWORKS_REDIS_URL`.
+Run more than one instance only with all three of these:
 
-With it set, the event queue and the webhook retry schedule also live in Redis, so the instances share them and each event is delivered once ([docs/webhooks.md](docs/webhooks.md)).
+- Redis, set through `SCRIBEWORKS_REDIS_URL`.
+- A shared PostgreSQL database, set through `SCRIBEWORKS_DB_CONNECTION`. It holds the sign-in keys, so every instance reads people's sessions and a restart signs nobody out ([docs/database.md](database.md)).
+- S3-compatible audio storage, set through `SCRIBEWORKS_BLOB_S3_CONNECTION`, so every instance reaches the same audio ([docs/storage.md](storage.md)).
+
+With Redis set, the event queue and the webhook retry schedule also live in Redis, so the instances share them and each event is delivered once ([docs/webhooks.md](webhooks.md)).
 
 `SCRIBEWORKS_REDIS_URL` is a StackExchange.Redis connection string, such as `redis:6379` or `redis.example.com:6380,password=…,ssl=true`. With it set, live updates use Redis for two things:
 
@@ -105,4 +109,4 @@ The load balancer must send all of one client's requests to the same instance. A
 ## Known limits
 
 - Signing out in one browser tab doesn't close the live connections of the person's other tabs. The server can't revoke a cookie, so those connections stay open until the cookie they opened with expires, or until the once-a-minute check finds the person rejected or removed. They still get only that person's events.
-- More than one instance needs the Redis event queue first (above).
+- More than one instance needs Redis, PostgreSQL and S3 audio first (above).

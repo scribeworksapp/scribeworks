@@ -37,17 +37,29 @@ The Mobile release workflow makes the release build on EAS. See [docs/mobile-rel
 The tabs are Recordings, Sources and Settings; everything else opens above them. Colours come from `useTheme()`
 (`src/theme/`), which follows the system light or dark setting.
 
-| Screen              | Route file                | Screen component                                                                       |
-| ------------------- | ------------------------- | -------------------------------------------------------------------------------------- |
-| P1 Sign in          | `app/sign-in.tsx`         | `src/screens/auth/SignInScreen.tsx`                                                    |
-| P2 Recordings (tab) | `app/(tabs)/index.tsx`    | `src/screens/recordings/RecordingsScreen.tsx`                                          |
-| P3 Record           | `app/record.tsx`          | `src/screens/record/RecordScreen.tsx`                                                  |
-| P4 Recording        | `app/recording/[id].tsx`  | `src/screens/recordings/RecordingScreen.tsx`                                           |
-| P5 Sources (tab)    | `app/(tabs)/sources.tsx`  | `src/screens/sources/SourcesScreen.tsx`                                                |
-| P6 Settings (tab)   | `app/(tabs)/settings.tsx` | `src/screens/settings/SettingsScreen.tsx` (Account, Transcription and Upload sections) |
-| P7 Plaud connect    | `app/plaud/connect.tsx`   | `src/screens/plaud/PlaudConnectScreen.tsx`                                             |
-| P8 Plaud device     | `app/plaud/[id].tsx`      | `src/screens/plaud/PlaudDeviceScreen.tsx`                                              |
-| P9 Shared file      | `app/shared.tsx`          | `src/screens/shared/SharedScreen.tsx`                                                  |
+| Screen                    | Route file                       | Screen component                                                                 |
+| ------------------------- | -------------------------------- | -------------------------------------------------------------------------------- |
+| Sign in                   | `app/sign-in.tsx`                | `src/screens/signIn/SignInScreen.tsx`                                            |
+| Recordings (tab)          | `app/(tabs)/index.tsx`           | `src/screens/home/RecordingsScreen.tsx`                                          |
+| Record                    | `app/record.tsx`                 | `src/screens/record/RecordScreen.tsx`                                            |
+| Recording                 | `app/recording/[id].tsx`         | `src/screens/recording/RecordingScreen.tsx`                                      |
+| Shared recording          | `app/shared-recording/[id].tsx`  | `src/screens/sharedRecording/SharedRecordingScreen.tsx`                          |
+| Sources (tab)             | `app/(tabs)/sources.tsx`         | `src/screens/sources/SourcesScreen.tsx`                                          |
+| Settings (tab)            | `app/(tabs)/settings.tsx`        | `src/screens/settings/SettingsScreen.tsx` (nine groups, see below)               |
+| Vocabulary                | `app/vocabulary.tsx`             | `src/screens/settings/VocabularyScreen.tsx`                                      |
+| Lock screen start         | `app/lock-screen-start.tsx`      | `src/screens/settings/LockStartScreen.tsx`                                       |
+| Buttons and shortcuts     | `app/buttons-and-shortcuts.tsx`  | `src/screens/settings/ButtonsScreen.tsx`                                         |
+| Voice recorder connect    | `app/plaud/connect.tsx`          | `src/screens/plaud/PlaudConnectScreen.tsx`                                       |
+| Voice recorder device     | `app/plaud/[id].tsx`             | `src/screens/plaud/PlaudDeviceScreen.tsx`                                        |
+| Shared file               | `app/shared.tsx`                 | `src/screens/shared/SharedScreen.tsx`                                            |
+
+`app/signed-in.tsx` only redirects after sign-in, and `app/_layout.tsx` is the root layout.
+
+Settings has nine groups, in this order: Server (`AccountSection`), Agents, Transcription, Clean-up, AI server, Upload,
+Recording (the lock-screen start entry), Locked sync and Integrations. Each is a component in `src/screens/settings/`.
+
+The watch has no screen in `app/`. Its apps are the native targets `targets/watch` (Apple Watch) and `targets/wear`
+(Wear OS), and the lock-screen widget is `targets/lock-card`.
 
 ## Native modules
 

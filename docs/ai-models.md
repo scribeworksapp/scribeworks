@@ -96,6 +96,9 @@ A recording's AI card says which model made each result, and marks one made by a
 the locked Default. Admins can't edit or remove that provider, but they can still add other providers and set a model and
 fallback for Summary and Clean-up.
 
+`SCRIBEWORKS_LLM_TIMEOUT_SECONDS` applies only to that "From environment" provider. A provider added in Settings › AI
+always gets a fixed 120 second request timeout, and there is no per-provider setting yet.
+
 ## Upgrading from a single endpoint
 
 If you saved an endpoint in Settings › Summaries before this feature, the upgrade turns it into a Custom provider named

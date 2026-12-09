@@ -6,7 +6,7 @@ ScribeWorks is open source under the MIT licence, so you can deploy it on your o
 
 The server is ASP.NET Core (.NET 10) with a React SPA (Vite, TypeScript and Tailwind in `src/ScribeWorks.Client`). Both ship in one container, which every push to `main` publishes to GHCR. The phone app is Expo, in `src/ScribeWorks.Mobile`, and EAS builds it ([docs/mobile-release.md](docs/mobile-release.md)).
 
-Data lives in SQLite through EF Core. Migrations are committed, and the server applies them on startup.
+Data lives in SQLite through EF Core by default, or in PostgreSQL when `SCRIBEWORKS_DB_CONNECTION` is set ([docs/database.md](docs/database.md)). Uploaded audio sits in a folder by default, or in an S3-compatible bucket when `SCRIBEWORKS_BLOB_S3_CONNECTION` is set ([docs/storage.md](docs/storage.md)). Migrations are committed, and the server applies them on startup.
 
 ## Run locally
 
@@ -92,6 +92,16 @@ AI assistants such as Claude, Cursor and ChatGPT can search and read a person's 
 an MCP server at `<server>/mcp`. Each person connects an agent by signing in and pressing Allow, and can revoke it in
 Settings › Agents. An admin can switch agent access off for the whole server. [docs/mcp.md](docs/mcp.md) covers the
 connection, the tools and what an agent can and can't do.
+
+## Phone app
+
+The phone app records, transcribes on the phone and uploads to your server. A few features work while the phone is locked
+or from a watch:
+
+- [docs/lock-screen-card.md](docs/lock-screen-card.md): the card on the lock screen while a recording runs.
+- [docs/lock-screen-start.md](docs/lock-screen-start.md): start a recording without unlocking, from a tile, a control or a hardware button.
+- [docs/locked-sync.md](docs/locked-sync.md): transcribe and upload after Stop while the phone is locked.
+- [docs/watch-remote.md](docs/watch-remote.md): see, pause, bookmark and stop a recording from a watch.
 
 ## Sign-up and sharing
 
