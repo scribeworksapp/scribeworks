@@ -2,6 +2,7 @@
 // with the ApiError the client throws, whose message is the API's error code
 // (speakers_busy, needs_audio, invalid_request).
 import { api } from './client';
+import type { IsMeRequest } from './voiceProfileTypes';
 import type {
   IdentifyRequest,
   MergeSpeakerRequest,
@@ -53,3 +54,7 @@ export const identify = (id: string, keepFixes: boolean, expectedSpeakers: numbe
 
 export const names = (prefix: string) =>
   api.get<SpeakerNames>(`/api/speaker-names?q=${encodeURIComponent(prefix)}`);
+
+// "Yes, it's me" (true) or "Not me" (false). Resolves to the view; 409 speakers_busy rejects.
+export const setIsMe = (id: string, speakerId: string, isMe: boolean) =>
+  api.post<RecordingPage>(`${speaker(id, speakerId)}/me`, { isMe } satisfies IsMeRequest);
