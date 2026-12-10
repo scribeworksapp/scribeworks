@@ -12,13 +12,15 @@ public sealed class FakeVoiceEmbedder : IVoiceEmbedder
 
     public int Dim => DIM;
 
-    public Task<float[]> EmbedAsync(float[] samples16k, CancellationToken ct) => Task.FromResult(PrintOf(samples16k[0]));
+    public Task<float[]> EmbedAsync(float[] samples16k, CancellationToken ct) => Task.FromResult(PrintOf(samples16k.Length == 0 ? 0f : samples16k[0]));
 
     // One-hot at the sample's value (1 to 191), so its length is 1 and two values never overlap.
-    private static float[] PrintOf(float first)
+#pragma warning disable AG0018 // a print is a float[] by contract
+    public static float[] PrintOf(float first)
     {
         var print = new float[DIM];
         print[Math.Abs((int)first) % DIM] = 1f;
         return print;
     }
+#pragma warning restore AG0018
 }

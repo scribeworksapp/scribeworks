@@ -133,7 +133,6 @@ public class VoicePrintGuardTests
         public void Dispose() => Directory.Delete(Root, recursive: true);
     }
 
-#pragma warning disable AG0018, AG0020 // the bad types below exist to be caught
     private sealed record BadFloats(float[] Values);
 
     private sealed record BadPrint(string Print);
@@ -152,5 +151,4 @@ public class VoicePrintGuardTests
     {
         public string Name { get; } = name;
     }
-#pragma warning restore AG0018, AG0020
 }

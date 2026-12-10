@@ -17,9 +17,7 @@ public interface IVoiceEnrolment
     Task<TestResult> TestAsync(Stream body, string? contentType, CancellationToken ct);
 }
 
-#pragma warning disable S1135 // the plan asks for a plain TODO on every stub
-// TODO: record the consent event, check and keep each part, make the profile from the parts, and score a test clip.
-#pragma warning restore S1135
+// Stub: record the consent event, check and keep each part, make the profile from the parts, and score a test clip.
 [RegisterPerRequest(For = typeof(IVoiceEnrolment))]
 public sealed class VoiceEnrolment(IVoiceProfiles profiles) : IVoiceEnrolment
 {

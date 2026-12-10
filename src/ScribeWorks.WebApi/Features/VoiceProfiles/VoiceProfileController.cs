@@ -6,6 +6,7 @@ using ScribeWorks.WebApi.Features.VoiceProfiles.Enrolment;
 using ScribeWorks.WebApi.Features.VoiceProfiles.Page;
 using ScribeWorks.WebApi.Features.VoiceProfiles.Phone;
 using ScribeWorks.WebApi.Infrastructure;
+using ScribeWorks.WebApi.Infrastructure.Identity.Device;
 
 namespace ScribeWorks.WebApi.Features.VoiceProfiles;
 
@@ -83,7 +84,16 @@ public class VoiceProfileController(
     [ProducesResponseType<ErrorResponse>(StatusCodes.Status404NotFound)]
     public Task<PhoneVoiceProfile> GetPhone(string? have)
     {
-        PhoneSession.Require(User);
+        RequireDeviceSession();
         return phone.GetAsync(have);
+    }
+
+    // The phone route is for a phone's own device session only: a cookie caller has none (404 no_device_session).
+    private void RequireDeviceSession()
+    {
+        if (DeviceSessionClaim.Of(User) == null)
+        {
+            throw new NotFoundException(VoiceErrors.NO_DEVICE_SESSION);
+        }
     }
 }

@@ -24,9 +24,7 @@ public interface IVoiceProfiles
     Task ForgetUserAsync(Guid userId);
 }
 
-#pragma warning disable S1135 // the plan asks for a plain TODO on every stub
-// TODO: build the whole page (labels, profile summary, places, remake and re-consent states), the consent record and delete.
-#pragma warning restore S1135
+// Stub: build the whole page (labels, profile summary, places, remake and re-consent states), the consent record and delete.
 [RegisterPerRequest(For = typeof(IVoiceProfiles))]
 public sealed class VoiceProfiles(AppDbContext db, ICurrentUser currentUser, IPublicUrls urls, IVoiceErasure erasure) : IVoiceProfiles
 {

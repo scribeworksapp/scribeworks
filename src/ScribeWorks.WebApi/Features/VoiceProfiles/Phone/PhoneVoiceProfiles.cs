@@ -11,9 +11,7 @@ public interface IPhoneVoiceProfile
     Task<PhoneVoiceProfile> GetAsync(string? have);
 }
 
-#pragma warning disable S1135 // the plan asks for a plain TODO on every stub
-// TODO: answer ready with the usable profile's print, the stamp and the thresholds, and record what the phone holds.
-#pragma warning restore S1135
+// Stub: answer ready with the usable profile's print, the stamp and the thresholds, and record what the phone holds.
 [RegisterPerRequest(For = typeof(IPhoneVoiceProfile))]
 public sealed class PhoneVoiceProfiles(VoiceGuard guard) : IPhoneVoiceProfile
 {

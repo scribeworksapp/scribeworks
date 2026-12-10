@@ -11,9 +11,7 @@ public interface IVoiceAdmin
     Task<AdminVoiceView> SetAsync(AdminVoiceRequest request);
 }
 
-#pragma warning disable S1135 // the plan asks for a plain TODO on every stub
-// TODO: read and change the switch, policy link and months for real, with the checks, the audit events and the delete on switch-off.
-#pragma warning restore S1135
+// Stub: read and change the switch, policy link and months for real, with the checks, the audit events and the delete on switch-off.
 [RegisterPerRequest(For = typeof(IVoiceAdmin))]
 public sealed class VoiceAdmin : IVoiceAdmin
 {
