@@ -103,6 +103,9 @@ namespace ScribeWorks.WebApi.Migrations
                     b.Property<bool>("IsAdmin")
                         .HasColumnType("INTEGER");
 
+                    b.Property<long?>("LastSeenAt")
+                        .HasColumnType("INTEGER");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasColumnType("TEXT");
@@ -384,15 +387,36 @@ namespace ScribeWorks.WebApi.Migrations
                     b.Property<bool>("AgentsEnabled")
                         .HasColumnType("INTEGER");
 
+                    b.Property<string>("VoicePolicyUrl")
+                        .HasMaxLength(500)
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("VoiceProfilesEnabled")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasDefaultValue(false);
+
+                    b.Property<int>("VoiceUnusedMonths")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasDefaultValue(12);
+
                     b.HasKey("Id");
 
-                    b.ToTable("ServerSettings");
+                    b.ToTable("ServerSettings", t =>
+                        {
+                            t.HasCheckConstraint("CK_ServerSettings_VoicePolicyUrl_Length", "length(\"VoicePolicyUrl\") <= 500");
+
+                            t.HasCheckConstraint("CK_ServerSettings_VoiceUnusedMonths", "\"VoiceUnusedMonths\" BETWEEN 1 AND 24");
+                        });
 
                     b.HasData(
                         new
                         {
                             Id = 1,
-                            AgentsEnabled = true
+                            AgentsEnabled = true,
+                            VoiceProfilesEnabled = false,
+                            VoiceUnusedMonths = 12
                         });
                 });
 
@@ -1117,6 +1141,20 @@ namespace ScribeWorks.WebApi.Migrations
                     b.Property<long?>("RemovedAt")
                         .HasColumnType("INTEGER");
 
+                    b.Property<string>("VoiceMatch")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT")
+                        .HasDefaultValue("None");
+
+                    b.Property<string>("VoiceModelSha")
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
+                    b.Property<double?>("VoiceScore")
+                        .HasColumnType("REAL");
+
                     b.HasKey("Id");
 
                     b.HasIndex("MergedIntoId");
@@ -1454,6 +1492,157 @@ namespace ScribeWorks.WebApi.Migrations
                     b.HasKey("RecordingId", "Number");
 
                     b.ToTable("SummaryVersions");
+                });
+
+            modelBuilder.Entity("ScribeWorks.WebApi.Features.VoiceProfiles.Data.PhoneVoiceCopy", b =>
+                {
+                    b.Property<Guid>("DeviceSessionId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("HeldVersion")
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("SyncedAt")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("DeviceSessionId");
+
+                    b.ToTable("PhoneVoiceCopies");
+                });
+
+            modelBuilder.Entity("ScribeWorks.WebApi.Features.VoiceProfiles.Data.VoiceEnrolmentChunk", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("ConsentId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("CreatedAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<byte[]>("Print")
+                        .IsRequired()
+                        .HasColumnType("BLOB");
+
+                    b.Property<int>("SpeechMs")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Step")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId", "ConsentId", "Step")
+                        .IsUnique();
+
+                    b.ToTable("VoiceEnrolmentChunks", t =>
+                        {
+                            t.HasCheckConstraint("CK_VoiceEnrolmentChunks_Step", "\"Step\" BETWEEN 1 AND 3");
+                        });
+                });
+
+            modelBuilder.Entity("ScribeWorks.WebApi.Features.VoiceProfiles.Data.VoiceEvent", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("At")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Client")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ConsentHash")
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ConsentVersion")
+                        .HasMaxLength(40)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Locale")
+                        .HasMaxLength(35)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("PolicyUrl")
+                        .HasMaxLength(500)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("SignedName")
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId", "At");
+
+                    b.ToTable("VoiceEvents", t =>
+                        {
+                            t.HasCheckConstraint("CK_VoiceEvents_Client_Length", "length(\"Client\") <= 80");
+                        });
+                });
+
+            modelBuilder.Entity("ScribeWorks.WebApi.Features.VoiceProfiles.Data.VoiceProfile", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("ConsentId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ConsentVersion")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("CreatedAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Dim")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("ModelSha")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
+                    b.Property<byte[]>("Print")
+                        .IsRequired()
+                        .HasColumnType("BLOB");
+
+                    b.Property<int>("SpeechMs")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId")
+                        .IsUnique();
+
+                    b.ToTable("VoiceProfiles", t =>
+                        {
+                            t.HasCheckConstraint("CK_VoiceProfiles_ModelSha_Length", "length(\"ModelSha\") <= 64");
+                        });
                 });
 
             modelBuilder.Entity("ScribeWorks.WebApi.Features.Webhooks.Data.Webhook", b =>
@@ -1989,6 +2178,33 @@ namespace ScribeWorks.WebApi.Migrations
                         .WithMany()
                         .HasForeignKey("RecordingId")
                         .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ScribeWorks.WebApi.Features.VoiceProfiles.Data.VoiceEnrolmentChunk", b =>
+                {
+                    b.HasOne("ScribeWorks.WebApi.Features.Accounts.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ScribeWorks.WebApi.Features.VoiceProfiles.Data.VoiceEvent", b =>
+                {
+                    b.HasOne("ScribeWorks.WebApi.Features.Accounts.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ScribeWorks.WebApi.Features.VoiceProfiles.Data.VoiceProfile", b =>
+                {
+                    b.HasOne("ScribeWorks.WebApi.Features.Accounts.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
 
