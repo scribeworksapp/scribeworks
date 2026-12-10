@@ -1,0 +1,89 @@
+using System.Text;
+using Microsoft.AspNetCore.Mvc;
+using ScribeWorks.WebApi.Features.VoiceProfiles.Contracts;
+using ScribeWorks.WebApi.Features.VoiceProfiles.Data;
+using ScribeWorks.WebApi.Features.VoiceProfiles.Enrolment;
+using ScribeWorks.WebApi.Features.VoiceProfiles.Page;
+using ScribeWorks.WebApi.Features.VoiceProfiles.Phone;
+using ScribeWorks.WebApi.Infrastructure;
+
+namespace ScribeWorks.WebApi.Features.VoiceProfiles;
+
+// The signed-in person's own voice profile (V2). Enrolment calls reply 409 voice_profiles_off while the switch is off.
+[Route("api/voice-profile")]
+public class VoiceProfileController(
+    IVoiceProfiles profiles,
+    IVoiceEnrolment enrolment,
+    IPhoneVoiceProfile phone,
+    VoiceGuard guard) : ApiControllerBase
+{
+    private const string TEXT_PLAIN = "text/plain; charset=utf-8";
+
+    private const int MAX_PART_BYTES = 5 * 1024 * 1024;
+
+    [HttpGet]
+    [ProducesResponseType<VoiceProfilePage>(StatusCodes.Status200OK)]
+    public Task<VoiceProfilePage> Get() => profiles.GetAsync();
+
+    [HttpGet("consent-record")]
+    [Produces("text/plain")]
+    [ProducesResponseType<string>(StatusCodes.Status200OK)]
+    public async Task<FileContentResult> GetConsentRecord()
+        => File(Encoding.UTF8.GetBytes(await profiles.ConsentRecordAsync()), TEXT_PLAIN, "voice-profile-consent-record.txt");
+
+    [HttpDelete]
+    [ProducesResponseType<VoiceProfilePage>(StatusCodes.Status200OK)]
+    public Task<VoiceProfilePage> Delete() => profiles.DeleteAsync();
+
+    [HttpPost("consent")]
+    [ProducesResponseType<ConsentResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ErrorResponse>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ErrorResponse>(StatusCodes.Status409Conflict)]
+    public async Task<ConsentResponse> PostConsent(ConsentRequest request)
+    {
+        await guard.RequireOnAsync();
+        return await enrolment.ConsentAsync(request);
+    }
+
+    [HttpPost("chunks")]
+    [RequestSizeLimit(MAX_PART_BYTES)]
+    [ProducesResponseType<ChunkResult>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ErrorResponse>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ErrorResponse>(StatusCodes.Status409Conflict)]
+    public async Task<ChunkResult> PostChunk([FromQuery] Guid consentId, [FromQuery] int step, CancellationToken ct)
+    {
+        await guard.RequireOnAsync();
+        return await enrolment.ChunkAsync(consentId, step, Request.Body, Request.ContentType, ct);
+    }
+
+    [HttpPost]
+    [ProducesResponseType<VoiceProfilePage>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ErrorResponse>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ErrorResponse>(StatusCodes.Status409Conflict)]
+    public async Task<VoiceProfilePage> Post(CreateProfileRequest request)
+    {
+        await guard.RequireOnAsync();
+        return await enrolment.CreateAsync(request);
+    }
+
+    [HttpPost("test")]
+    [RequestSizeLimit(MAX_PART_BYTES)]
+    [ProducesResponseType<TestResult>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ErrorResponse>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ErrorResponse>(StatusCodes.Status409Conflict)]
+    public async Task<TestResult> PostTest(CancellationToken ct)
+    {
+        await guard.RequireOnAsync();
+        return await enrolment.TestAsync(Request.Body, Request.ContentType, ct);
+    }
+
+    [HttpGet("phone")]
+    [ProducesResponseType<PhoneVoiceProfile>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ErrorResponse>(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType<ErrorResponse>(StatusCodes.Status404NotFound)]
+    public Task<PhoneVoiceProfile> GetPhone(string? have)
+    {
+        PhoneSession.Require(User);
+        return phone.GetAsync(have);
+    }
+}
