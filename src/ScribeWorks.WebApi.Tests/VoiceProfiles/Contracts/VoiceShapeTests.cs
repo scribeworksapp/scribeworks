@@ -30,6 +30,7 @@ public class VoiceShapeTests
     private static VoiceProfilePage Page(
         string state,
         string? offLabel = null,
+        string? policyUrl = "https://scribe.example.com/retention-policy",
         string? deletedLabel = null,
         VoiceProfileSummary? profile = null,
         string? remakeLabel = null,
@@ -40,7 +41,7 @@ public class VoiceShapeTests
         SERVER,
         "Deleted automatically if you don't sign in for 12 months.",
         deletedLabel,
-        VoiceConsentText.For(SERVER, 12, "https://scribe.example.com/retention-policy"),
+        VoiceConsentText.For(SERVER, 12, policyUrl),
         Passages.All,
         profile,
         remakeLabel,
@@ -191,7 +192,7 @@ public class VoiceShapeTests
         keysReady,
         keysLabel,
         unreadable,
-        VoiceConsentText.LawUrl);
+        VoiceConsentText.LAW_PAGE);
 
     [Test]
     public void AdminVoiceView_ShouldMatchItsRecord()

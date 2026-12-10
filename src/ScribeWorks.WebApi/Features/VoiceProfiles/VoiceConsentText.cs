@@ -12,9 +12,7 @@ namespace ScribeWorks.WebApi.Features.VoiceProfiles;
 public static class VoiceConsentText
 {
     public const string Version = "1";
-#pragma warning disable S1075 // the docs page is a fixed public address, the same in every deployment
-    public const string LawUrl = "https://docs.scribeworks.app/admin/voice-profiles-law/";
-#pragma warning restore S1075
+    public const string LAW_PAGE = "https://docs.scribeworks.app/admin/voice-profiles-law/";
 
     private const string TITLE = "Create your voice profile";
     private const string TICK_LABEL = "I agree to ScribeWorks making and keeping my voice print as described";
@@ -39,7 +37,7 @@ public static class VoiceConsentText
             SIGN_LABEL,
             AGREE_LABEL,
             policyUrl,
-            LawUrl);
+            LAW_PAGE);
     }
 
     /// <summary>The hash of the consent as rendered for this server and months, which is what a signed consent records.</summary>

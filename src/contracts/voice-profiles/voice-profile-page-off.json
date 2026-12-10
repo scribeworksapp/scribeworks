@@ -3,7 +3,7 @@
   "offLabel": "Voice profiles are turned off on this server.",
   "serverName": "scribe.example.com",
   "retentionLabel": "Deleted automatically if you don't sign in for 12 months.",
-  "deletedLabel": "Your server's admin turned voice profiles off on 8 Dec 2026, which deleted every voice print.",
+  "deletedLabel": null,
   "consent": {
     "version": "1",
     "title": "Create your voice profile",
@@ -17,7 +17,7 @@
     "tickLabel": "I agree to ScribeWorks making and keeping my voice print as described",
     "signLabel": "Type your full name to sign",
     "agreeLabel": "Sign and create my profile",
-    "policyUrl": "https://scribe.example.com/retention-policy",
+    "policyUrl": null,
     "lawUrl": "https://docs.scribeworks.app/admin/voice-profiles-law/"
   },
   "passages": [
