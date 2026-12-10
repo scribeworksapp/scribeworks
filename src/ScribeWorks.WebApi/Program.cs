@@ -11,6 +11,7 @@ using ScribeWorks.WebApi.Features.Live;
 using ScribeWorks.WebApi.Features.Live.Access;
 using ScribeWorks.WebApi.Features.Live.Scale;
 using ScribeWorks.WebApi.Features.Webhooks.Delivery;
+using ScribeWorks.WebApi.Infrastructure;
 using ScribeWorks.WebApi.Infrastructure.Identity;
 using ScribeWorks.WebApi.Infrastructure.Identity.Proxy;
 using ScribeWorks.WebApi.Infrastructure.Mcp;
@@ -67,6 +68,8 @@ var app = builder.Build();
 // Read from app.Configuration, which holds every override by now.
 var proxySignIn = app.Services.GetRequiredService<ProxySignInSettings>();
 var trustedProxies = TrustedProxiesSetup.Parse(app.Configuration[TrustedProxiesSetup.CONFIG_KEY]);
+// A bad extra public URL stops startup the same way a bad trusted-proxy entry does.
+PublicOrigins.Parse(app.Configuration[PublicOrigins.EXTRA_URLS_SETTING]);
 if (proxySignIn.IsConfigured && string.IsNullOrWhiteSpace(app.Configuration[DeviceSignIn.PUBLIC_URL_SETTING]))
 {
     app.Logger.LogWarning(
