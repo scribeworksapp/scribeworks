@@ -9,6 +9,7 @@ const MIME_TYPES = ['audio/webm;codecs=opus', 'audio/ogg;codecs=opus', 'audio/mp
 export function useMicChunk() {
   const [state, setState] = useState<MicState>('idle');
   const [levelPct, setLevelPct] = useState(0);
+  const mounted = useRef(true);
   const stream = useRef<MediaStream | null>(null);
   const recorder = useRef<MediaRecorder | null>(null);
   const parts = useRef<Blob[]>([]);
@@ -26,8 +27,10 @@ export function useMicChunk() {
     stream.current = null;
   }, []);
 
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
       const active = recorder.current;
       if (active) {
         active.ondataavailable = null;
@@ -36,9 +39,8 @@ export function useMicChunk() {
       }
       recorder.current = null;
       release();
-    },
-    [release],
-  );
+    };
+  }, [release]);
 
   const start = useCallback(async () => {
     if (typeof MediaRecorder === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
@@ -55,6 +57,11 @@ export function useMicChunk() {
           ? 'denied'
           : 'unsupported',
       );
+      return;
+    }
+    // The prompt was still open when the component went away: nothing will stop these tracks later.
+    if (!mounted.current) {
+      granted.getTracks().forEach((track) => track.stop());
       return;
     }
     stream.current = granted;
