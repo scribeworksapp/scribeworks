@@ -11,6 +11,7 @@ import { createFakeThermal } from '../core/transcribe/fakeThermal';
 import { createFakeModelStore, createFakePowerPolicy } from '../core/transcribe/fakeTranscribe';
 import type { ModelStore } from '../core/transcribe/ModelStore';
 import { createDiarizeStage } from './diarizeStage';
+import { createFakeVoicePrintStore } from '../core/voice/fakeVoicePrintStore';
 
 const tuning = vi.hoisted(() => ({ minRam: 0 }));
 vi.mock('../core/speakers/speakerTuning', async (importOriginal) => {
@@ -69,6 +70,7 @@ async function setup(
     speakerSettings: createFakeSpeakerSettings({ onPhone: options.onPhone ?? true }),
     power,
     thermal,
+    voicePrints: createFakeVoicePrintStore(),
     deviceRamBytes: options.deviceRamBytes ?? null,
   });
   const run = async (signal = new AbortController().signal) => {

@@ -21,6 +21,7 @@ import { createTranscribeStage } from '../transcribe/transcribeStage';
 import { golden, shapeDiff } from '../upload/goldenShape';
 import { createUploadStage } from '../upload/uploadStage';
 import { createPipeline } from './pipeline';
+import { createFakeVoicePrintStore } from '../core/voice/fakeVoicePrintStore';
 
 const MIN = 60_000;
 const NOW = '2026-12-06T00:00:00Z';
@@ -78,6 +79,7 @@ function setup(
       speakerSettings: createFakeSpeakerSettings({ onPhone: options.onPhone ?? true }),
       power,
       thermal,
+      voicePrints: createFakeVoicePrintStore(),
       deviceRamBytes: null,
     }),
     createTranscribeStage({
@@ -105,6 +107,7 @@ function setup(
     windows,
     api,
     speakers: speakersApi,
+    voicePrints: createFakeVoicePrintStore(),
     phoneName: 'Pixel 9',
   });
   return { repo, diarizer, windows, api, pipeline, rerun };

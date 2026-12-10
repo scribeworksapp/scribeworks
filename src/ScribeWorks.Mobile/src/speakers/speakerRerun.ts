@@ -6,6 +6,7 @@ import type { SpeakerWindowStore } from '../core/speakers/SpeakerWindowStore';
 import { joinWindows } from '../core/speakers/speakerJoin';
 import { FOLD_MIN_SECONDS, FOLD_MIN_SHARE, JOIN_THRESHOLD } from '../core/speakers/speakerTuning';
 import { speakerOf } from '../core/speakers/turnCut';
+import type { VoicePrintStore } from '../core/voice/VoicePrintStore';
 import type { PhoneSpeakersRequest, RecordingsApi } from '../core/upload/RecordingsApi';
 
 export interface SpeakerRerunDeps {
@@ -13,6 +14,8 @@ export interface SpeakerRerunDeps {
   windows: SpeakerWindowStore;
   api: RecordingsApi;
   speakers: SpeakersApi;
+  // The owner's voice print on this phone, if any.
+  voicePrints: VoicePrintStore;
   phoneName: string;
 }
 

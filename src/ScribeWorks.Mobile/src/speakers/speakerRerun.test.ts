@@ -11,6 +11,7 @@ import { ApiFailure } from '../core/upload/RecordingsApi';
 import { createFakeRecordingsApi } from '../core/upload/fakeUpload';
 import { golden, shapeDiff } from '../upload/goldenShape';
 import { carryNames, createSpeakerRerun, phoneSpeakersRequest } from './speakerRerun';
+import { createFakeVoicePrintStore } from '../core/voice/fakeVoicePrintStore';
 
 const MIN = 60_000;
 
@@ -69,6 +70,7 @@ async function setup(
     windows,
     api,
     speakers: speakersApi,
+    voicePrints: createFakeVoicePrintStore(),
     phoneName: 'Pixel 9',
   });
   return { repo, id, api, speakersApi, rerun, first, lines };

@@ -5,6 +5,7 @@ import { SignInScreen } from '../screens/signIn/SignInScreen';
 import { liveConnector, startLive } from '../live/startLive';
 import { onServerSignedOut, refreshMe, refreshMeOnForeground } from '../session/refreshMe';
 import { useTheme } from '../theme';
+import { startVoicePrintSync } from '../voice/startVoicePrintSync';
 import { useServices } from './ServicesProvider';
 
 // C7: where a phone the server signed out lands, and the notice SignInScreen turns into words (S13).
@@ -20,7 +21,7 @@ export const gateTestIds = { waiting: 'gate-waiting-for-approval' } as const;
 // In the foreground a live connection brings both at once: accountChanged, each move into live and a refused connection
 // re-read `me`.
 export function SessionGate({ children }: { children: ReactNode }) {
-  const { session, api, live } = useServices();
+  const { session, api, live, syncVoicePrint } = useServices();
   const { colors } = useTheme();
   const current = useSyncExternalStore(session.subscribe, session.get);
   const signedIn = current !== null;
@@ -35,12 +36,25 @@ export function SessionGate({ children }: { children: ReactNode }) {
     const fetchMe = () => api.me();
     const refresh = () => void refreshMe(session, fetchMe);
     const stopRefresh = refreshMeOnForeground(session, fetchMe, AppState);
-    const stopLive = startLive(session, AppState, liveConnector(session, live), refresh, refresh);
+    // The voice print syncs from here, in the React tree, never from a background task: at start, on each foreground
+    // and when the account changes (a profile made or deleted elsewhere).
+    const voice = startVoicePrintSync(session, AppState, syncVoicePrint);
+    const stopLive = startLive(
+      session,
+      AppState,
+      liveConnector(session, live),
+      () => {
+        refresh();
+        voice.accountChanged();
+      },
+      refresh,
+    );
     return () => {
       stopRefresh();
       stopLive();
+      voice.stop();
     };
-  }, [signedIn, session, api, live]);
+  }, [signedIn, session, api, live, syncVoicePrint]);
 
   // Signed out: sign-in. At /sign-in itself the navigator stays mounted, so a server sign-out that navigated there (S13) keeps
   // its route and its notice param.
