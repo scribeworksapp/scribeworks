@@ -5,38 +5,43 @@ import { PhoneIcon, ServerIcon } from '../../../../components/icons';
 export function PlacesList({ page }: { page: VoiceProfilePage }) {
   return (
     <section aria-labelledby="voice-places-title" className="grid gap-2">
-      <h3 id="voice-places-title" className="text-base font-bold text-ink">
+      <h3
+        id="voice-places-title"
+        className="text-xs font-bold tracking-wider text-ink-muted uppercase"
+      >
         Where it is
       </h3>
-      <ul className="overflow-hidden rounded-panel border border-edge">
+      <ul className="overflow-hidden rounded-panel border border-edge bg-panel">
         {page.places.map((place) => (
           <li
             key={`${place.kind}-${place.name}`}
             data-testid="voice-place"
-            className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-edge px-3 py-2.5 text-meta first:border-t-0"
+            className="grid grid-cols-[1.375rem_1fr_auto] items-center gap-x-2.5 gap-y-px border-t border-edge px-3 py-2.5 text-meta first:border-t-0"
           >
-            <span className="inline-flex items-center gap-2 font-bold text-ink">
+            <span className="row-span-2 text-ink-muted">
               {place.kind === 'server' ? (
-                <ServerIcon className="size-4 text-ink-muted" />
+                <ServerIcon className="size-4" />
               ) : (
-                <PhoneIcon className="size-4 text-ink-muted" />
+                <PhoneIcon className="size-4" />
               )}
-              {place.name}
-              {place.kind === 'server' && (
-                <span className="font-normal text-ink-muted">{page.serverName}</span>
-              )}
-              {place.current && <span className="font-normal text-ink-muted">This phone</span>}
             </span>
-            <span className="text-ink">{place.stateLabel}</span>
-            {place.syncedLabel !== null && (
-              <span className="text-ink-muted">{place.syncedLabel}</span>
-            )}
+            <b className="text-ink">{place.name}</b>
+            <span
+              className={`row-span-2 col-start-3 justify-self-end rounded-full px-2 py-0.5 text-xs font-bold whitespace-nowrap ${
+                place.holdsCopy ? 'bg-ok-soft text-ok' : 'bg-wait-soft text-wait'
+              }`}
+            >
+              {place.stateLabel}
+            </span>
+            <span className="col-start-2 text-xs text-ink-muted">
+              {place.kind === 'server' ? page.serverName : place.syncedLabel}
+            </span>
           </li>
         ))}
       </ul>
       <p className="text-meta text-ink-muted">
         A phone drops its copy when it signs out, or after 30 days without a sync. Phones are listed
-        in Phones.
+        in <span className="font-bold text-signal-text">Phones</span>.
       </p>
     </section>
   );
