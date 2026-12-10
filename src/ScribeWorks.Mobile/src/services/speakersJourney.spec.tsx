@@ -1,7 +1,7 @@
 import { createFakeAudioDecoder } from '../core/audio/fakeAudioDecoder';
 import { createMemoryRepo } from '../core/recordings/memoryRepo';
 import type { RecordingsRepo } from '../core/recordings/RecordingsRepo';
-import type { PhoneSpeakers, Segment } from '../core/recordings/types';
+import type { Segment } from '../core/recordings/types';
 import { createFakeDiarizer, type FakeDiarizer } from '../core/speakers/fakeDiarizer';
 import { createFakeSpeakerSettings } from '../core/speakers/fakeSpeakerSettings';
 import { createFakeSpeakersApi } from '../core/speakers/fakeSpeakersApi';
@@ -21,6 +21,8 @@ import { createTranscribeStage } from '../transcribe/transcribeStage';
 import { golden, shapeDiff } from '../upload/goldenShape';
 import { createUploadStage } from '../upload/uploadStage';
 import { createPipeline } from './pipeline';
+import { EMBEDDING_MODEL_SHA } from '../core/voice/embeddingModel';
+import { ownerPrint } from '../speakers/ownerPrint.fixture';
 import { createFakeVoicePrintStore } from '../core/voice/fakeVoicePrintStore';
 
 const MIN = 60_000;
@@ -79,7 +81,7 @@ function setup(
       speakerSettings: createFakeSpeakerSettings({ onPhone: options.onPhone ?? true }),
       power,
       thermal,
-      voicePrints: createFakeVoicePrintStore(),
+      voicePrints: createFakeVoicePrintStore(options.withOwner ? ownerPrint() : null),
       deviceRamBytes: null,
     }),
     createTranscribeStage({
@@ -101,13 +103,13 @@ function setup(
       now: () => NOW,
     }),
   ];
-  const pipeline = createPipeline({ repo: options.withOwner ? withOwnerHint(repo) : repo, stages });
+  const pipeline = createPipeline({ repo, stages });
   const rerun = createSpeakerRerun({
     repo,
     windows,
     api,
     speakers: speakersApi,
-    voicePrints: createFakeVoicePrintStore(),
+    voicePrints: createFakeVoicePrintStore(options.withOwner ? ownerPrint() : null),
     phoneName: 'Pixel 9',
   });
   return { repo, diarizer, windows, api, pipeline, rerun };
@@ -129,24 +131,6 @@ async function addRecording(repo: RecordingsRepo) {
     startedFrom: 'lockScreen',
   });
   return recording.id;
-}
-
-// What the phone's owner match will make, set at the repo boundary: the speaker the C5 and C6 goldens name as the owner.
-const OWNER_HINT = golden('recordings/create-request-speakers.json') as {
-  speakers: { owner: NonNullable<PhoneSpeakers['owner']> };
-};
-
-function withOwnerHint(repo: RecordingsRepo): RecordingsRepo {
-  return {
-    ...repo,
-    update: (id, patch) =>
-      repo.update(
-        id,
-        patch.speakers?.state === 'done'
-          ? { ...patch, speakers: { ...patch.speakers, owner: OWNER_HINT.speakers.owner } }
-          : patch,
-      ),
-  };
 }
 
 describe('speakers journey', () => {
@@ -175,7 +159,7 @@ describe('speakers journey', () => {
     expect(shapeDiff(body, golden('recordings/create-request-speakers.json'))).toEqual([]);
     expect(body?.speakers?.count).toBe(4);
     expect(body?.speakers?.expected).toBeNull();
-    expect(body?.speakers?.owner).toEqual(OWNER_HINT.speakers.owner);
+    expect(body?.speakers?.owner).toMatchObject({ number: 1, modelSha: EMBEDDING_MODEL_SHA });
     expect(body?.segments).toHaveLength(segments.length);
     expect(body?.segments.every((s) => 'speaker' in s && s.speaker !== null)).toBe(true);
     expect(body?.phoneName).toBe('Pixel 9');
@@ -187,7 +171,7 @@ describe('speakers journey', () => {
     expect(shapeDiff(put?.body, golden('speakers/phone-speakers-request.json'))).toEqual([]);
     expect(put?.body.speakers.expected).toBe(3);
     expect(put?.body.speakers.count).toBe(3);
-    expect(put?.body.speakers.owner).toEqual(OWNER_HINT.speakers.owner);
+    expect(put?.body.speakers.owner).toMatchObject({ number: 1, modelSha: EMBEDDING_MODEL_SHA });
     expect(put?.body.segments).toHaveLength(segments.length);
     expect(put?.body.segments.every((n) => n !== null && n >= 1 && n <= 3)).toBe(true);
     expect(diarizer.calls).toBe(3);

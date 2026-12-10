@@ -12,6 +12,8 @@ import { createFakeModelStore, createFakePowerPolicy } from '../core/transcribe/
 import { createFakeRecordingsApi } from '../core/upload/fakeUpload';
 import { createSpeakerRetry } from './speakerRetry';
 import { createFakeVoicePrintStore } from '../core/voice/fakeVoicePrintStore';
+import type { StoredPrint } from '../core/voice/types';
+import { ownerPrint } from './ownerPrint.fixture';
 
 const MIN = 60_000;
 
@@ -23,6 +25,7 @@ async function setup(
     audioUri?: string | null;
     stage?: LocalRecording['stage'];
     failOnTries?: number[];
+    print?: StoredPrint;
   } = {},
 ) {
   const repo = createMemoryRepo({ now: () => '2026-12-05T00:00:00Z' });
@@ -70,7 +73,7 @@ async function setup(
     speakerSettings: createFakeSpeakerSettings({ onPhone: true }),
     power: createFakePowerPolicy(),
     thermal: createFakeThermal(),
-    voicePrints: createFakeVoicePrintStore(),
+    voicePrints: createFakeVoicePrintStore(options.print),
     deviceRamBytes: null,
     api,
     phoneName: 'Pixel 9',
@@ -139,5 +142,13 @@ describe('speaker retry', () => {
     expect(t.retry.canRetry(rec)).toBe(true);
     await t.retry.retry(t.id);
     expect((await t.get()).speakers?.state).toBe('done');
+  });
+
+  it('a retry that finishes sets owner', async () => {
+    const t = await setup({ print: ownerPrint() });
+
+    await t.retry.retry(t.id);
+
+    expect((await t.get()).speakers?.owner).toMatchObject({ number: 1 });
   });
 });

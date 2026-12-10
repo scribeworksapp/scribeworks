@@ -23,6 +23,7 @@ import {
   WINDOW_MS,
 } from '../core/speakers/speakerTuning';
 import type { LocalRecording, PhoneSpeakers } from '../core/recordings/types';
+import { ownerOfRun } from './ownerOfRun';
 import type { ModelStore } from '../core/transcribe/ModelStore';
 import type { PowerPolicy } from '../core/transcribe/PowerPolicy';
 import type { ThermalPolicy } from '../core/transcribe/ThermalPolicy';
@@ -161,17 +162,20 @@ export async function diarizeRow(
         onProgress((index + 1) / total);
       }
       if (!pause.reason && !signal.aborted) {
-        const joined = joinWindows(await windows.load(rec.id), {
+        const found = await windows.load(rec.id);
+        const joined = joinWindows(found, {
           threshold: JOIN_THRESHOLD,
           numClusters: s.expected,
           minShare: FOLD_MIN_SHARE,
           minSeconds: FOLD_MIN_SECONDS,
         });
         await repo.saveTurns(rec.id, joined.turns);
+        // Always written, a value or null: every later speakerState change spreads this object.
+        const owner = await ownerOfRun(found, joined.speakerOf, deps.voicePrints);
         await save({
           stage: 'queued',
           progress: 1,
-          speakers: done(s, { engine: SPEAKER_ENGINE, count: joined.count }),
+          speakers: { ...done(s, { engine: SPEAKER_ENGINE, count: joined.count }), owner },
         });
         return;
       }
