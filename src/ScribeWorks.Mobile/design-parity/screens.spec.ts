@@ -21,7 +21,8 @@ test.describe('design parity', () => {
           name === 'p11-name-speaker' ||
           name === 'p13-write-as' ||
           name === 'p12-recording-menu' ||
-          name === 'p4-change-people';
+          name === 'p4-change-people' ||
+          name === 'scr14-p2-consent-sheet';
         if (sheet) await page.setViewportSize({ width: 322, height: 694 });
         await page.goto(`/?screen=${name}`);
         const phone = page.getByTestId('phone');
@@ -32,6 +33,8 @@ test.describe('design parity', () => {
             await expect(page.getByText('Who is Speaker 4?')).toBeVisible();
           } else if (name === 'p13-write-as') {
             await expect(page.getByText('Always write as')).toBeVisible();
+          } else if (name === 'scr14-p2-consent-sheet') {
+            await expect(page.getByText('Create your voice profile').first()).toBeVisible();
           } else if (name === 'p4-change-people') {
             await expect(page.getByText('Runs on this phone')).toBeVisible();
           } else {
