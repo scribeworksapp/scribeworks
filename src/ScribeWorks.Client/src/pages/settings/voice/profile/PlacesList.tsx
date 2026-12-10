@@ -26,9 +26,10 @@ export function PlacesList({ page }: { page: VoiceProfilePage }) {
               )}
             </span>
             <b className="text-ink">{place.name}</b>
+            {/* The contract carries no place state, so the colour follows the "Has it" label. */}
             <span
               className={`row-span-2 col-start-3 justify-self-end rounded-full px-2 py-0.5 text-xs font-bold whitespace-nowrap ${
-                place.holdsCopy ? 'bg-ok-soft text-ok' : 'bg-wait-soft text-wait'
+                place.stateLabel === 'Has it' ? 'bg-ok-soft text-ok' : 'bg-wait-soft text-wait'
               }`}
             >
               {place.stateLabel}
