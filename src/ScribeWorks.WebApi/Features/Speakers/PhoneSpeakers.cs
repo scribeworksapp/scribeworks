@@ -7,6 +7,7 @@ using ScribeWorks.WebApi.Features.Recordings.Data;
 using ScribeWorks.WebApi.Features.Speakers.Contracts;
 using ScribeWorks.WebApi.Features.Speakers.Data;
 using ScribeWorks.WebApi.Features.Speakers.Engine;
+using ScribeWorks.WebApi.Features.VoiceProfiles.Data;
 using ScribeWorks.WebApi.Features.VoiceProfiles.Matching;
 using ScribeWorks.WebApi.Infrastructure;
 
@@ -114,12 +115,21 @@ public class PhoneSpeakers(ISpeakerGuard guard, ISpeakerResults results, AppDbCo
             if (nameOf.Any(n => n.Key != number && string.Equals(n.Value, speaker.Name!.Trim(), StringComparison.OrdinalIgnoreCase)))
             {
                 speaker.Name = null;
+                ClearMatch(speaker);
             }
         }
 
         foreach (var speaker in speakers.Where(s => s.Name == null && wanted.TryGetValue(s.Id, out var number) && nameOf.ContainsKey(number)))
         {
             speaker.Name = nameOf[wanted[speaker.Id]];
+        }
+
+        // A name the phone gives to a speaker whose name came from a match is a hand rename: the phone's name wins and the match goes (D29).
+        foreach (var speaker in speakers.Where(s => s.VoiceMatch == VoiceMatch.Matched && wanted.TryGetValue(s.Id, out var number) && nameOf.ContainsKey(number)
+            && !string.Equals(s.Name?.Trim(), nameOf[number], StringComparison.OrdinalIgnoreCase)))
+        {
+            speaker.Name = nameOf[wanted[speaker.Id]];
+            ClearMatch(speaker);
         }
 
         var next = SpeakerNumbers.Next(speakers);
@@ -143,6 +153,13 @@ public class PhoneSpeakers(ISpeakerGuard guard, ISpeakerResults results, AppDbCo
         }
 
         await db.SaveChangesAsync();
+    }
+
+    private static void ClearMatch(Speaker speaker)
+    {
+        speaker.VoiceMatch = VoiceMatch.None;
+        speaker.VoiceScore = null;
+        speaker.VoiceModelSha = null;
     }
 
     private void Stamp(Recording recording, PhoneSpeakersInput block, string? phoneName)
