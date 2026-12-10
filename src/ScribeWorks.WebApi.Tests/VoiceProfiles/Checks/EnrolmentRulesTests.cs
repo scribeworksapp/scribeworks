@@ -95,10 +95,21 @@ public class EnrolmentRulesTests
     [Test]
     public void Snr_OfSpeechOverBackground_ShouldBeTheRatioInDb()
     {
-        // Speech at 0.1, background at 0.01: 20 dB.
-        var samples = Enumerable.Range(0, 16000).Select(i => i < 8000 ? 0.1f : 0.01f).ToArray();
+        // A 1 kHz tone: speech at 0.1, background at 0.01, so 20 dB.
+        var samples = Enumerable.Range(0, 16000).Select(i => (float)((i < 8000 ? 0.1 : 0.01) * Math.Sin(2 * Math.PI * 1000 * i / 16000))).ToArray();
 
-        EnrolmentRules.Snr(samples, [(0, 500)]).ShouldBe(20, 0.01);
+        EnrolmentRules.Snr(samples, [(0, 500)]).ShouldBe(20, 0.1);
+    }
+
+    [Test]
+    public void Snr_WhenTheBackgroundIsHumBelowTheSpeechBand_ShouldNotCountIt()
+    {
+        // A 1 kHz tone at 0.1 over 50 Hz hum at 0.1 everywhere: the hum alone would make it 3 dB.
+        var samples = Enumerable.Range(0, 16000)
+            .Select(i => (float)((i < 8000 ? 0.1 * Math.Sin(2 * Math.PI * 1000 * i / 16000) : 0) + 0.1 * Math.Sin(2 * Math.PI * 50 * i / 16000)))
+            .ToArray();
+
+        EnrolmentRules.Snr(samples, [(0, 500)]).ShouldBeGreaterThan(EnrolmentRules.MIN_SNR_DB);
     }
 
     [Test]
