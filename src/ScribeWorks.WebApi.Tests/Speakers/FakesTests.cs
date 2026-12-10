@@ -37,6 +37,49 @@ public class FakesTests : SpeakersApiFixture
     }
 
     [Test]
+    public async Task FakeDiarizer_WithScriptedVoices_ShouldReturnThemOnlyWhenAsked()
+    {
+        var diarizer = new FakeSpeakerDiarizer();
+        var voice = new ClusterVoice([0.6f, 0.8f], 5000);
+        diarizer.Script(new SpeakerTurn(0, 4000, 0));
+        diarizer.ScriptVoices((0, voice));
+
+        var asked = await diarizer.DiarizeAsync("/audio/a.m4a", null, true, NoProgress, CancellationToken.None);
+        var notAsked = await diarizer.DiarizeAsync("/audio/a.m4a", null, false, NoProgress, CancellationToken.None);
+
+        asked.Voices.ShouldBe(new Dictionary<int, ClusterVoice> { [0] = voice });
+        notAsked.Voices.ShouldBeEmpty();
+    }
+
+    [Test]
+    public async Task VoiceReader_ShouldReturnTheVoicesScriptedForTheKeyAndNoteTheKey()
+    {
+        var reader = new FakeSpeakerVoiceReader();
+        var voice = new ClusterVoice([1f, 0f], 6000);
+        reader.Script("blob-a", (2, voice));
+        IReadOnlyDictionary<int, IReadOnlyList<SpeakerTurn>> turns = new Dictionary<int, IReadOnlyList<SpeakerTurn>> { [2] = [new SpeakerTurn(0, 6000, 2)] };
+
+        var known = await reader.VoicesAsync("blob-a", turns, CancellationToken.None);
+        var unknown = await reader.VoicesAsync("blob-b", turns, CancellationToken.None);
+
+        known.ShouldBe(new Dictionary<int, ClusterVoice> { [2] = voice });
+        unknown.ShouldBeEmpty();
+        reader.Asked.ShouldBe(["blob-a", "blob-b"]);
+    }
+
+    [Test]
+    public async Task VoiceReader_WhenAFailureIsScripted_ShouldThrowIt()
+    {
+        var reader = new FakeSpeakerVoiceReader();
+        reader.ScriptFailure(new InvalidOperationException("no engine"));
+
+        var thrown = await Should.ThrowAsync<InvalidOperationException>(() => reader.VoicesAsync("blob-a", new Dictionary<int, IReadOnlyList<SpeakerTurn>>(), CancellationToken.None));
+
+        thrown.Message.ShouldBe("no engine");
+        reader.Asked.ShouldBe(["blob-a"]);
+    }
+
+    [Test]
     public async Task Diarizer_WhenAFailureIsScripted_ShouldThrowItsMessage()
     {
         var diarizer = new FakeSpeakerDiarizer();

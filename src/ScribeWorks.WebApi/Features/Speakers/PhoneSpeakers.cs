@@ -7,6 +7,7 @@ using ScribeWorks.WebApi.Features.Recordings.Data;
 using ScribeWorks.WebApi.Features.Speakers.Contracts;
 using ScribeWorks.WebApi.Features.Speakers.Data;
 using ScribeWorks.WebApi.Features.Speakers.Engine;
+using ScribeWorks.WebApi.Features.VoiceProfiles.Matching;
 using ScribeWorks.WebApi.Infrastructure;
 
 namespace ScribeWorks.WebApi.Features.Speakers;
@@ -24,7 +25,7 @@ public interface IPhoneSpeakers
 }
 
 [RegisterPerRequest(For = typeof(IPhoneSpeakers))]
-public class PhoneSpeakers(ISpeakerGuard guard, ISpeakerResults results, AppDbContext db, ILiveEvents live, TimeProvider clock) : IPhoneSpeakers
+public class PhoneSpeakers(ISpeakerGuard guard, ISpeakerResults results, AppDbContext db, ILiveEvents live, TimeProvider clock, IOwnerVoiceMatching matching) : IPhoneSpeakers
 {
     public const string ENGINE_PREFIX = "phone:";
 
@@ -47,18 +48,24 @@ public class PhoneSpeakers(ISpeakerGuard guard, ISpeakerResults results, AppDbCo
 
         await NumberLikeThePhoneAsync(recordingId, request.Segments!, block);
         await transaction.CommitAsync();
+        await matching.ApplyPhoneHintAsync(recording, block.Owner, hasAudio: recording.AudioBlobKey != null);
 
         await live.ToPersonAsync(recording.UserId, new RecordingChanged(recording.Id));
     }
 
-    public Task ApplyOnCreateAsync(CreateRecordingRequest request, Recording recording, IReadOnlyList<RecordingSegment> segments)
+    public async Task ApplyOnCreateAsync(CreateRecordingRequest request, Recording recording, IReadOnlyList<RecordingSegment> segments)
     {
         var block = request.Speakers;
         var lineSpeakers = request.Segments.Select(s => s.Speaker).ToList();
         if (block is null)
         {
             // A speaker on a line only makes sense with the block that says who the speakers are.
-            return lineSpeakers.Any(s => s != null) ? throw new BadRequestException(PhoneSpeakersRules.INVALID_REQUEST) : Task.CompletedTask;
+            if (lineSpeakers.Any(s => s != null))
+            {
+                throw new BadRequestException(PhoneSpeakersRules.INVALID_REQUEST);
+            }
+
+            return;
         }
 
         PhoneSpeakersRules.Validate(block, lineSpeakers, segments.Count);
@@ -82,7 +89,7 @@ public class PhoneSpeakers(ISpeakerGuard guard, ISpeakerResults results, AppDbCo
         }
 
         db.RecordingSpeakerTurns.AddRange(TurnRows(recording.Id, block));
-        return Task.CompletedTask;
+        await matching.ApplyPhoneHintAsync(recording, block.Owner, hasAudio: false);
     }
 
     // ApplyAsync numbers new speakers after the old ones; the phone's number is the speaker's number in both places (D25). Every

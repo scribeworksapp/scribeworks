@@ -9,6 +9,7 @@ public sealed class FakeSpeakerDiarizer : ISpeakerDiarizer
     private readonly List<DiarizeCall> _calls = [];
     private IReadOnlyList<SpeakerTurn> _turns = [];
     private IReadOnlyList<int> _progress = [];
+    private IReadOnlyDictionary<int, ClusterVoice> _voices = new Dictionary<int, ClusterVoice>();
     private string? _failure;
     private TaskCompletionSource? _gate;
     private TaskCompletionSource _reachedGate = NewSignal();
@@ -46,6 +47,15 @@ public sealed class FakeSpeakerDiarizer : ISpeakerDiarizer
         {
             _turns = turns;
             _failure = null;
+        }
+    }
+
+    // The voices the next runs return for the cluster numbers of their turns, only when the run asked for voices. Clearing them: call it with none.
+    public void ScriptVoices(params (int Cluster, ClusterVoice Voice)[] voices)
+    {
+        lock (_lock)
+        {
+            _voices = voices.ToDictionary(v => v.Cluster, v => v.Voice);
         }
     }
 
@@ -90,6 +100,7 @@ public sealed class FakeSpeakerDiarizer : ISpeakerDiarizer
     {
         IReadOnlyList<SpeakerTurn> turns;
         IReadOnlyList<int> steps;
+        IReadOnlyDictionary<int, ClusterVoice> voices;
         string? failure;
         TaskCompletionSource? gate;
         TaskCompletionSource reached;
@@ -97,6 +108,7 @@ public sealed class FakeSpeakerDiarizer : ISpeakerDiarizer
         {
             _calls.Add(new DiarizeCall(audioPath, expectedSpeakers, wantVoices));
             (turns, steps, failure, gate, reached) = (_turns, _progress, _failure, _gate, _reachedGate);
+            voices = wantVoices ? _voices : new Dictionary<int, ClusterVoice>();
         }
 
         foreach (var step in steps)
@@ -111,7 +123,7 @@ public sealed class FakeSpeakerDiarizer : ISpeakerDiarizer
             await gate.Task;
         }
 
-        return failure != null ? throw new DiarizationException(failure) : new Diarization(turns, new Dictionary<int, ClusterVoice>());
+        return failure != null ? throw new DiarizationException(failure) : new Diarization(turns, voices);
     }
 
     private static TaskCompletionSource NewSignal() => new(TaskCreationOptions.RunContinuationsAsynchronously);

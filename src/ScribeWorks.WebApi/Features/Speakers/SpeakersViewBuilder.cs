@@ -24,7 +24,7 @@ public class SpeakersViewBuilder(AppDbContext db, ICurrentUser currentUser) : IS
         var speakers = await db.Speakers.AsNoTracking().Where(s => s.RecordingId == recording.Id).ToDictionaryAsync(s => s.Id);
         var speakerOfSegment = segments.ToDictionary(s => s.Index, s => EffectiveSpeakers.Of(s, speakers));
         var myName = await MyNameAsync();
-        var rows = SpeakerRows.Build(segments, speakerOfSegment, speakers, myName);
+        var rows = SpeakerRows.Build(segments, speakerOfSegment, speakers, myName, isOwner: currentUser.Id == recording.UserId);
         var state = SpeakerStateLabels.StateOf(recording);
         var isDone = recording.SpeakersState == SpeakersState.Done;
         var view = new SpeakersView(
