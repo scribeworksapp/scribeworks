@@ -16,7 +16,7 @@ export function ChecklistTicks({
         <label key={label} className="flex items-start gap-2 text-ink">
           <input
             type="checkbox"
-            className="mt-1"
+            className="mt-1 accent-ink"
             checked={ticks[index] ?? false}
             disabled={disabled}
             onChange={(event) => onChange?.(index, event.target.checked)}
