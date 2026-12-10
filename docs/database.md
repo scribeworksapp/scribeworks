@@ -24,7 +24,7 @@ Do not set `Multiplexing=true` on `SCRIBEWORKS_DB_CONNECTION`. Startup runs migr
 
 ## Sign-in keys
 
-On PostgreSQL, session-cookie encryption keys are stored in the `DataProtectionKeys` table. On SQLite, they remain in the keys folder next to the database file (`<db-path>-keys`).
+On PostgreSQL, session-cookie encryption keys are stored in the `DataProtectionKeys` table. On SQLite, they remain in the keys folder next to the database file (`<db-path>-keys`). Voice-print keys are never in the database on either provider; see [voice-profiles.md](voice-profiles.md).
 
 ## Search on Postgres
 
