@@ -14,6 +14,23 @@ const segments: Segment[] = turnsFourSpeakers.map((t, i) => ({
 }));
 
 describe('phoneSpeakerRows', () => {
+  it('Rows_WithOwnerNumber_ShouldMarkThatRowSuggested', () => {
+    const { rows } = phoneSpeakerRows(segments, turnsFourSpeakers, {}, 3);
+    expect(rows.map((r) => r.match)).toEqual([null, null, 'suggested', null]);
+  });
+
+  it('Rows_WithoutOwnerNumber_ShouldLeaveMatchNull', () => {
+    for (const owner of [undefined, null]) {
+      const { rows } = phoneSpeakerRows(segments, turnsFourSpeakers, {}, owner);
+      expect(rows.every((r) => r.match === null)).toBe(true);
+    }
+  });
+
+  it('Rows_WithAnOwnerNumberNoRowHas_ShouldChangeNothing', () => {
+    const { rows } = phoneSpeakerRows(segments, turnsFourSpeakers, {}, 9);
+    expect(rows.every((r) => r.match === null)).toBe(true);
+  });
+
   it('Rows_ShouldAllHaveMatchNull', () => {
     const { rows } = phoneSpeakerRows(segments, turnsFourSpeakers, { 1: 'Lena' });
     expect(rows.length).toBeGreaterThan(0);

@@ -100,6 +100,8 @@ export default function RootLayout() {
             <Stack.Screen name="record" options={bottomInset} />
             <Stack.Screen name="shared" options={bottomInset} />
             <Stack.Screen name="vocabulary" options={bottomInset} />
+            <Stack.Screen name="voice-profile" options={bottomInset} />
+            <Stack.Screen name="voice-profile-read" options={bottomInset} />
             <Stack.Screen name="recording/[id]" options={bottomInset} />
             <Stack.Screen name="plaud/connect" options={bottomInset} />
             <Stack.Screen name="plaud/[id]" options={bottomInset} />

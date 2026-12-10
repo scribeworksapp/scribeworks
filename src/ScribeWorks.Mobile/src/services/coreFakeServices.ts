@@ -33,6 +33,8 @@ import {
   createFakePowerPolicy,
   createFakeTranscriber,
 } from '../core/transcribe/fakeTranscribe';
+import { createFakeVoicePrintStore } from '../core/voice/fakeVoicePrintStore';
+import { createFakeVoiceProfileApi } from '../core/voice/fakeVoiceProfileApi';
 import { createFakeVocabularyStore } from '../core/vocabulary/fakeVocabularyStore';
 import { createFakeRecordingsApi, createFakeUploadSettings } from '../core/upload/fakeUpload';
 import { createFakeAgentsApi } from '../agents/fakeAgentsApi';
@@ -75,6 +77,9 @@ export function createCoreFakeServices(): Services {
     speakerRetry: createFakeSpeakerRetry(),
     vocabularyStore: createFakeVocabularyStore(),
     syncVocabulary: async () => undefined,
+    voiceProfile: createFakeVoiceProfileApi(),
+    voicePrints: createFakeVoicePrintStore(),
+    syncVoicePrint: async () => undefined,
     lockedSync: createFakeLockedSync(),
     lockedSyncSettings: createFakeLockedSyncSettings(),
     thermal: createFakeThermal(),

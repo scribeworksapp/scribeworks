@@ -10,6 +10,8 @@ import Shared from '../app/shared';
 import Buttons from '../app/buttons-and-shortcuts';
 import LockScreenStart from '../app/lock-screen-start';
 import Vocabulary from '../app/vocabulary';
+import VoiceProfile from '../app/voice-profile';
+import VoiceProfileRead from '../app/voice-profile-read';
 import SharedRecording from '../app/shared-recording/[id]';
 import SignIn from '../app/sign-in';
 import { screenTestIds } from './screens/screenTestIds';
@@ -72,5 +74,22 @@ describe('routes', () => {
     await renderRouter({ [file]: component }, { initialUrl: url });
 
     expect(await screen.findByTestId(testId)).toBeOnTheScreen();
+  });
+});
+
+describe('voice profile routes', () => {
+  it('voice-profile renders voice-profile-screen', async () => {
+    await renderRouter({ 'voice-profile': VoiceProfile }, { initialUrl: '/voice-profile' });
+
+    expect(await screen.findByTestId('voice-profile-screen')).toBeOnTheScreen();
+  });
+
+  it('voice-profile-read renders read-passage-screen', async () => {
+    await renderRouter(
+      { 'voice-profile-read': VoiceProfileRead },
+      { initialUrl: '/voice-profile-read?consentId=c1' },
+    );
+
+    expect(await screen.findByTestId('read-passage-screen')).toBeOnTheScreen();
   });
 });

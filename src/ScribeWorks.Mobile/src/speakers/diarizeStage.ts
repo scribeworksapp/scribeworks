@@ -1,3 +1,4 @@
+import type { VoicePrintStore } from '../core/voice/VoicePrintStore';
 import type { AudioDecoder, PcmChunk } from '../core/audio/AudioDecoder';
 import type { Stage, StageContext } from '../core/pipeline/Pipeline';
 import type { RecordingPatch, RecordingsRepo } from '../core/recordings/RecordingsRepo';
@@ -35,6 +36,8 @@ export interface DiarizeStageDeps {
   speakerSettings: SpeakerSettings;
   power: PowerPolicy;
   thermal: ThermalPolicy;
+  // The owner's voice print on this phone, if any.
+  voicePrints: VoicePrintStore;
   // Null when the phone does not say.
   deviceRamBytes: number | null;
 }

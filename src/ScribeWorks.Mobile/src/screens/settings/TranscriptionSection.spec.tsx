@@ -152,4 +152,21 @@ describe('speakers on this phone', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Download speaker models' }));
     expect(await screen.findByText('Checksum did not match')).toBeOnTheScreen();
   });
+
+  it('voice-profile-row sits after the Find speakers switch', async () => {
+    await renderSection(createFakeModelStore());
+    const section = screen.getByTestId('section-settings-transcription');
+    const names = (node: unknown): string[] => {
+      const n = node as { props?: Record<string, unknown>; children?: unknown[] };
+      const own = [n.props?.testID, n.props?.accessibilityLabel].filter(
+        (v): v is string => typeof v === 'string',
+      );
+      return [...own, ...(n.children ?? []).flatMap(names)];
+    };
+    const order = names(section);
+    expect(order).toContain('voice-profile-row');
+    expect(order.indexOf('voice-profile-row')).toBeGreaterThan(
+      order.indexOf('Find speakers on this phone'),
+    );
+  });
 });

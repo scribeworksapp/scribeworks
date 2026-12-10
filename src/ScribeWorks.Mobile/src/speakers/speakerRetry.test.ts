@@ -11,6 +11,7 @@ import { createFakeThermal } from '../core/transcribe/fakeThermal';
 import { createFakeModelStore, createFakePowerPolicy } from '../core/transcribe/fakeTranscribe';
 import { createFakeRecordingsApi } from '../core/upload/fakeUpload';
 import { createSpeakerRetry } from './speakerRetry';
+import { createFakeVoicePrintStore } from '../core/voice/fakeVoicePrintStore';
 
 const MIN = 60_000;
 
@@ -69,6 +70,7 @@ async function setup(
     speakerSettings: createFakeSpeakerSettings({ onPhone: true }),
     power: createFakePowerPolicy(),
     thermal: createFakeThermal(),
+    voicePrints: createFakeVoicePrintStore(),
     deviceRamBytes: null,
     api,
     phoneName: 'Pixel 9',
