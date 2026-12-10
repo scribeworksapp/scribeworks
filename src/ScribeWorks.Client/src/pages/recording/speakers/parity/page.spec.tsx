@@ -16,6 +16,7 @@ const screens: { name: string; golden: GoldenName; wait: string }[] = [
   { name: 's11-one-speaker', golden: 'one-speaker', wait: 'One speaker' },
   { name: 's12-needs-audio', golden: 'needs-audio', wait: 'Needs the audio' },
   { name: 's14-many-speakers', golden: 'many-speakers', wait: 'Speakers · 9' },
+  { name: 'scr14-w7-you-matched', golden: 'speakers-matched', wait: 'Is this you?' },
 ];
 
 test.describe('design parity: W6 and states S9–S12, S14 in light and dark', () => {
@@ -29,5 +30,19 @@ test.describe('design parity: W6 and states S9–S12, S14 in light and dark', ()
         await expect(page).toHaveScreenshot(`${screen.name}-${scheme}.png`, { fullPage: true });
       });
     }
+  }
+});
+
+test.describe('design parity: W7 menu with Not me in light and dark', () => {
+  for (const scheme of ['light', 'dark'] as const) {
+    test(`scr14-w7-not-me-menu (${scheme})`, async ({ mount, page }) => {
+      await page.emulateMedia({ colorScheme: scheme });
+      const component = await mount(<SpeakersStory golden="speakers-matched" />, route);
+      const card = component.getByTestId(testIds.speakersCard);
+
+      await card.getByRole('button', { name: 'Actions for Joel', exact: true }).click();
+      await expect(card.getByTestId(testIds.notMeMenuItem)).toBeVisible();
+      await expect(card).toHaveScreenshot(`scr14-w7-not-me-menu-${scheme}.png`);
+    });
   }
 });
