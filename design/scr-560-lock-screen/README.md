@@ -24,7 +24,7 @@ Open [`scr-560-lock-screen-mockups.html`](scr-560-lock-screen-mockups.html) in a
 
 ## Decisions
 
-Joel settled these on 2026-12-06 in the Lavish review. Each one is the recommended answer, and they are recorded on the Features in ShipLean.
+These were settled on 2026-12-06 in the Lavish review. Each one is the recommended answer, and they are recorded on the Features in ShipLean.
 
 ### SCR-560 D1 to D9
 

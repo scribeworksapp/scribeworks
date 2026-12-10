@@ -65,7 +65,7 @@ D1 to D5 are also on SCR-2: audio is uploaded by default (D1), the phone mic is 
 
 ## Changes after v1 (SCR-364)
 
-Joel's answers on SCR-83 and the SCR-511 decisions, drawn into the mock-ups:
+The answers on SCR-83 and the SCR-511 decisions, drawn into the mock-ups:
 
 - Q4: P4 has no playback speed button (deferred).
 - Q10: the P6 server card shows the name and email, Sign out inline and a Connected pill.

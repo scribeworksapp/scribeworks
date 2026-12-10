@@ -1,6 +1,6 @@
 # SCR-806 mockups: suggested titles and shared summaries
 
-Two answers Joel gave on SCR-806 (7 Dec 2026) needed screens before they could be planned:
+Two answers given on SCR-806 (7 Dec 2026) needed screens before they could be planned:
 
 - **Q2, suggested titles.** A recording keeps the name the phone gave it ("Plaud NOTE · 3 Dec 10:00") until someone renames it. The summary's model call also proposes a title, and the web recording page offers it.
 - **Q1, shared summaries.** Someone a recording is shared with sees its summary too, read-only, on the web and the phone (this replaces SCR-3 D32, where viewers saw no card).
@@ -22,7 +22,7 @@ Open [`scr-806-design-gaps-mockups.html`](scr-806-design-gaps-mockups.html) for 
 
 ## Decisions
 
-Recorded on SCR-806 in ShipLean on 7 Dec 2026 as recommended, for Joel to confirm there.
+Recorded on SCR-806 in ShipLean on 7 Dec 2026 as recommended, for the maintainer to confirm there.
 
 | # | Question | Answer |
 |---|---|---|

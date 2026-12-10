@@ -6,7 +6,7 @@ Open [`scr-559-hardware-buttons-mockups.html`](scr-559-hardware-buttons-mockups.
 
 ![The Android guide, on a Galaxy](png/p16-buttons-and-shortcuts-on-a-galaxy-light.png)
 
-The lock-screen card with Pause, Bookmark and Stop belongs to SCR-556. On these screens it's a placeholder marked "SCR-556". The app list, Samsung's settings and the lock screen are drawn roughly, only to show where the ScribeWorks parts go. Menu names change between One UI and Android versions, so the guide's wording needs checking on the S25 Ultra and a Pixel before it ships. S Pen, volume keys, Bluetooth shutters, headset buttons, Camera Control and the XCover key aren't supported.
+The lock-screen card with Pause, Bookmark and Stop belongs to SCR-556. On these screens it's a placeholder marked "SCR-556". The app list, Samsung's settings and the lock screen are drawn roughly, only to show where the ScribeWorks parts go. Menu names change between One UI and Android versions, so the guide's wording needs checking on a Samsung phone and a Pixel before it ships. S Pen, volume keys, Bluetooth shutters, headset buttons, Camera Control and the XCover key aren't supported.
 
 ## Screens
 
@@ -29,7 +29,7 @@ The lock-screen card with Pause, Bookmark and Stop belongs to SCR-556. On these 
 
 ## Decisions
 
-D1 to D3 are settled on SCR-559: SCR-558 re-lands on main first (PR #58), Android gets the opt-in Record entry, and the guides get these mockups. The questions below are proposed for Joel. The screens are drawn with the recommended answer.
+D1 to D3 are settled on SCR-559: SCR-558 re-lands on main first (PR #58), Android gets the opt-in Record entry, and the guides get these mockups. The questions below are proposed for the maintainer. The screens are drawn with the recommended answer.
 
 | # | Question | Recommended | Alternatives |
 |---|---|---|---|

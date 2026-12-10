@@ -75,6 +75,10 @@ takes longer than that, so on a CPU-only box like this one summaries of long rec
 minutes" until you raise the timeout. Set `SCRIBEWORKS_LLM_TIMEOUT_SECONDS` to 600 or more. A GPU
 or a hosted model avoids the problem.
 
+`SCRIBEWORKS_LLM_TIMEOUT_SECONDS` reaches only the "From environment" provider. A provider added in Settings › AI always
+gets the fixed 120 second timeout, and there is no setting for it yet. To give a slow local model more time, set the
+`SCRIBEWORKS_LLM_*` variables so it runs as the "From environment" provider.
+
 ## With no model
 
 Nothing breaks. A recording's summary card says "Summaries aren't set up", and the Clean-up card stays hidden. Every request to write a summary or run clean-up answers that no model is set up. Once an admin adds a
@@ -133,5 +137,5 @@ Recordings renamed before this feature shipped have no rename date, so each can 
 
 ## Webhooks and live updates
 
-A finished summary updates open screens at once ([docs/live-updates.md](live-updates.md)). It doesn't send a webhook yet:
-`summary.ready` is listed in the webhook picker but nothing raises it ([docs/webhooks.md](webhooks.md)).
+A finished summary updates open screens at once ([docs/live-updates.md](live-updates.md)). `summary.ready` fires when a
+summary is written or rewritten ([docs/webhooks.md](webhooks.md)).

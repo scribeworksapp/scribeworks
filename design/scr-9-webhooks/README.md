@@ -27,7 +27,7 @@ Open [`scr-9-webhooks-mockups.html`](scr-9-webhooks-mockups.html) in a browser f
 
 ## Decisions
 
-Joel settled these on 2026-12-05 in the Lavish review, and they are recorded on the Feature in ShipLean.
+These were settled on 2026-12-05 in the Lavish review, and they are recorded on the Feature in ShipLean.
 
 ### SCR-9 D1 to D11
 
@@ -42,7 +42,7 @@ Joel settled these on 2026-12-05 in the Lavish review, and they are recorded on 
 | D7 | Event names, and is transcript.ready its own event? | dot.case, like summary.ready, and keep all six events, transcript.ready included |
 | D8 | How long is the delivery log kept? | 30 days, with request and response bodies, then deleted |
 | D9 | Which URLs can a webhook point at? | Personal: https and public addresses only. Server webhooks (admin): any address, http allowed |
-| D10 | How is the event bus built? | Joel's own answer: no outbox in the database. An in-memory event queue inside the server, with an option to move it to Redis (`SCRIBEWORKS_REDIS_URL`) when the server runs as a cluster |
+| D10 | How is the event bus built? | The maintainer's own answer: no outbox in the database. An in-memory event queue inside the server, with an option to move it to Redis (`SCRIBEWORKS_REDIS_URL`) when the server runs as a cluster |
 | D11 | Slack-formatted messages: in this feature or later? | Later, as its own feature. SCR-9 sends JSON only, and the docs show a Zapier and n8n recipe for Slack |
 
 ## Regenerating the PNGs

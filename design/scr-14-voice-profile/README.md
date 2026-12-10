@@ -36,7 +36,7 @@ v1 is lean (D4), so read a passage is the only way to make a profile. W4 (pick c
 - **W3 and P3:** three short passages, one per screen. The bar fills with accepted seconds of speech (0–30 s), and a mark shows the 20 s minimum. A part that fails a check isn't counted, and the screen gives one plain reason.
 - **W5 and P5:** when and how the profile was made, and "Download your consent record". "Where it is" lists the server and each signed-in phone with its last sync. Then comes the expiry line, "Deleted on 6 Dec 2027 if you don't sign in before then" (D11), and Test it, Make it again and Delete.
 - **W6:** "Deletes it from the server now and from your 2 phones at their next sync. Names already in transcripts stay."
-- **W7:** a Matched chip next to the existing You pill, with the tooltip "Recognised from your voice profile". A second cluster of Joel's voice asks "Is this you? Yes, it's me / No". The row menu adds "Not me".
+- **W7:** a Matched chip next to the existing You pill, with the tooltip "Recognised from your voice profile". A second cluster of the owner's voice asks "Is this you? Yes, it's me / No". The row menu adds "Not me".
 - **W8:** the admin page under This server (D2).
   - (a) Off, with the form to turn it on: a required retention-policy URL, three operator ticks ("We have published the retention policy above", "People here can't be made to create a profile", "We've read Voice profiles and the law") and "Delete a profile after [12] months without signing in (1–24)". Turning on is logged.
   - (b) On: the same fields, and "4 people have a voice profile" without saying who. There is no separate Delete all.
@@ -55,7 +55,7 @@ No match score is shown as a number on any screen a person sees.
 
 ## Decisions drawn
 
-Where they differ, Joel's settled D1–D4 win over the later D21–D39. Switching off deletes every print (D2, not D33). Consent is a tick plus a typed name (D3, not D35). v1 is read-a-passage only (D4, not D28).
+Where they differ, the settled D1–D4 win over the later D21–D39. Switching off deletes every print (D2, not D33). Consent is a tick plus a typed name (D3, not D35). v1 is read-a-passage only (D4, not D28).
 
 | # | Question | Drawn as |
 |---|---|---|

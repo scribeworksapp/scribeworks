@@ -1,8 +1,8 @@
 # Speakers on the phone
 
-The phone finds who spoke when, then transcribes, and gives each line a speaker before anything uploads. A recording has speakers even offline and even with Upload audio off. This page says what runs and in what order, what leaves the phone, how People works, when the server takes over, the setting and the model download, and has the device-check script for Joel. The mock-ups are in `design/scr-861-on-device-speakers/README.md`. The lock-screen side of a long run is in `docs/locked-sync.md`.
+The phone finds who spoke when, then transcribes, and gives each line a speaker before anything uploads. A recording has speakers even offline and even with Upload audio off. This page says what runs and in what order, what leaves the phone, how People works, when the server takes over, the setting and the model download, and has the device-check script. The mock-ups are in `design/scr-861-on-device-speakers/README.md`. The lock-screen side of a long run is in `docs/locked-sync.md`.
 
-Everything below describes the code on the SCR-861 branch. The device checks happen after merge, by Joel on the S25 Ultra and on an iPhone. Nothing here was measured on a phone yet (see Measured so far).
+Everything below describes the code on the SCR-861 branch. The device checks happen after merge, on a Samsung phone and on an iPhone. Nothing here was measured on a phone yet (see Measured so far).
 
 ## What runs, in order
 
@@ -97,7 +97,7 @@ Don't report these as faults.
 
 Spike C's runs 1 to 7 (SCR-868), redone with the release build instead of the spike's debug build, with the recording going through the real pipeline inside the locked-sync window, and in phone-free blocks (the SCR-804 lesson: a check that you watch can't show what the phone does when left alone). A **phone-free block** means: start the step, lock the phone, put it down and don't touch it for the stated time. Don't look at the screen, don't plug it in or out unless the step says so. Check afterwards.
 
-Run the Android part on the S25 Ultra and the iPhone part on a TestFlight build. Both need a secure lock, the speaker models downloaded (Settings › Transcription shows `On this phone`), Find speakers on this phone on, and Only while charging off. Use the AMI recordings from Spike B: `set10.wav`, `set60.wav` and `set120.wav` in `~/_REPOS/scr-861-spike-b/data/sets/` (10, 60 and 120 minutes, 4 speakers each). Import each into the app, so the run starts from the phone's own pipeline. Each step says what you should see. Write down any step that differs, with the phone model and OS version. Each step names a ShipLean key in brackets. Report on that item, or on SCR-861 if you can't tell which.
+Run the Android part on a Samsung phone and the iPhone part on a TestFlight build. Both need a secure lock, the speaker models downloaded (Settings › Transcription shows `On this phone`), Find speakers on this phone on, and Only while charging off. Use the AMI recordings from Spike B (SCR-861): the 10, 60 and 120-minute AMI test sets (`set10.wav`, `set60.wav` and `set120.wav`, 4 speakers each). Import each into the app, so the run starts from the phone's own pipeline. Each step says what you should see. Write down any step that differs, with the phone model and OS version. Each step names a ShipLean key in brackets. Report on that item, or on SCR-861 if you can't tell which.
 
 On Android, for the memory column, run this from the laptop in a second terminal during each step and keep the highest `TOTAL PSS` (package `app.scribeworks.mobile`):
 
@@ -110,7 +110,7 @@ adb logcat -s ActivityManager lowmemorykiller | grep -iE "scribeworks|kill"     
 
 On the iPhone read the same facts from the recording page, and look for a `JetsamEvent-*` entry in Settings › Privacy & Security › Analytics & Improvements › Analytics Data if the app dies.
 
-### Android (S25 Ultra) and iPhone
+### Android (Samsung phone) and iPhone
 
 1. [SCR-868] **Run 1: 10 minutes, Auto, screen on.** Import `set10.wav`, and leave the screen on. Expected: the pill reads `Finding speakers NN%`, then `Transcribing NN%`, then the recording shows `Found 4 speakers` and `On this phone`. Note the time Finding speakers took.
 2. [SCR-868] **Run 2: 60 minutes, Auto, phone-free block of 20 minutes.** Import `set60.wav`, check the pill says `Finding speakers`, lock the phone and leave it for 20 minutes. Expected: on Android the lock-screen card reads `Finding speakers NN%` with a rising bar, with no tap. Write down the time Finding speakers took in total and whether it finished. Compare with the emulator (about 11 minutes for 60 minutes on 4 threads, debug build). Expected result: 4 speakers.

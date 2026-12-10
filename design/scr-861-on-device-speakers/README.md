@@ -52,7 +52,7 @@ The mock-ups were drawn before the spike (SCR-864) reported, so every time shown
 
 ## Decisions drawn
 
-D1–D9 come from the planning session. Joel answered D10–D19 on these mock-ups on 7 Dec 2026. All are recorded on SCR-861.
+D1–D9 come from the planning session. D10–D19 on these mock-ups were answered on 7 Dec 2026. All are recorded on SCR-861.
 
 | # | Question | Drawn as |
 |---|---|---|

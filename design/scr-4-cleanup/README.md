@@ -25,7 +25,7 @@ Open [`scr-4-cleanup-mockups.html`](scr-4-cleanup-mockups.html) in a browser for
 
 ## Decisions
 
-Joel settled these on 2026-12-05 in the Lavish review, and they are recorded on the Feature in ShipLean.
+These were settled on 2026-12-05 in the Lavish review, and they are recorded on the Feature in ShipLean.
 
 ### SCR-4 D1 to D10
 
