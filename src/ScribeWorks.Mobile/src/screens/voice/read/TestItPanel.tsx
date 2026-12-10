@@ -1,24 +1,19 @@
 import type { FC } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import type { VoiceProfileApi } from '../../../core/voice/VoiceProfileApi';
-import type { MicSource } from '../../../core/recorder/MicSource';
 import { fonts, Icon, useTheme } from '../../../theme';
-import type { ChunkRecorder } from './chunkRecorder';
 import { ProblemLine } from './ProblemLine';
 import { testWords } from './testWords';
-import { useTestIt } from './useTestIt';
+import type { UseTestIt } from './useTestIt';
 
 export interface TestItPanelProps {
-  api: Pick<VoiceProfileApi, 'test'>;
-  recorder: ChunkRecorder;
-  mic: MicSource;
+  // The screen owns the clip, so its close and Done buttons can stop it.
+  test: UseTestIt;
   onBack(): void;
 }
 
 // P4's Test it: say something, then see how strongly it matches the profile. In words, never a number.
-export const TestItPanel: FC<TestItPanelProps> = ({ api, recorder, mic, onBack }) => {
+export const TestItPanel: FC<TestItPanelProps> = ({ test, onBack }) => {
   const { colors } = useTheme();
-  const test = useTestIt(api, recorder, mic);
   const words = test.result ? testWords(test.result.strength) : null;
   const label =
     test.phase === 'recording'
@@ -38,9 +33,10 @@ export const TestItPanel: FC<TestItPanelProps> = ({ api, recorder, mic, onBack }
         Say a sentence or two, the way you talk in meetings.
       </Text>
       {words && test.result ? (
-        <View testID="test-it-result" accessibilityLabel={test.result.label} style={styles.result}>
+        <View testID="test-it-result" style={styles.result}>
           <Text
             testID="test-it-pill"
+            accessibilityLabel={test.result.label}
             style={[
               styles.pill,
               { backgroundColor: colors.okSoft, color: colors.ok },

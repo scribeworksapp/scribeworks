@@ -8,6 +8,7 @@ import { useChunkRecorder } from './read/chunkRecorder';
 import { PassageView } from './read/PassageView';
 import { TestItPanel } from './read/TestItPanel';
 import { useEnrolment } from './read/useEnrolment';
+import { useTestIt, type UseTestIt } from './read/useTestIt';
 import { useVoiceProfile } from './useVoiceProfile';
 import type { ChunkRecorder } from './read/chunkRecorder';
 import type { MicSource } from '../../core/recorder/MicSource';
@@ -24,6 +25,7 @@ export const ReadPassageScreen: FC<ReadPassageScreenProps> = ({ consentId }) => 
   const router = useRouter();
   const { voiceProfile, syncVoicePrint, mic } = useServices();
   const recorder = useChunkRecorder();
+  const test = useTestIt(voiceProfile, recorder, mic);
   const goBack = useCallback(() => router.back(), [router]);
   return (
     <View
@@ -37,11 +39,12 @@ export const ReadPassageScreen: FC<ReadPassageScreenProps> = ({ consentId }) => 
           syncVoicePrint={syncVoicePrint}
           recorder={recorder}
           mic={mic}
+          test={test}
           onBack={goBack}
         />
       ) : (
-        <Frame onClose={goBack}>
-          <TestItPanel api={voiceProfile} recorder={recorder} mic={mic} onBack={goBack} />
+        <Frame onClose={() => void test.close().then(goBack)}>
+          <TestItPanel test={test} onBack={goBack} />
         </Frame>
       )}
     </View>
@@ -54,15 +57,17 @@ function Enrolment(props: {
   syncVoicePrint: () => Promise<void>;
   recorder: ChunkRecorder;
   mic: MicSource;
+  test: UseTestIt;
   onBack(): void;
 }) {
   const { colors } = useTheme();
-  const { api, recorder, mic, onBack } = props;
+  const { test, onBack } = props;
   const enrolment = useEnrolment(props);
   const loaded = useVoiceProfile();
   const { page } = enrolment;
   const close = async () => {
     await enrolment.close();
+    await test.close();
     onBack();
   };
   return (
@@ -74,11 +79,11 @@ function Enrolment(props: {
             From now on you&apos;re labelled You in your recordings on {page.serverName} and on this
             phone.
           </Text>
-          <TestItPanel api={api} recorder={recorder} mic={mic} onBack={onBack} />
+          <TestItPanel test={test} onBack={onBack} />
           <Pressable
             testID="read-finish"
             accessibilityRole="button"
-            onPress={onBack}
+            onPress={() => void close()}
             style={[styles.finish, { backgroundColor: colors.signal }]}
           >
             <Text style={[styles.finishText, { color: colors.signalInk }]}>Done</Text>

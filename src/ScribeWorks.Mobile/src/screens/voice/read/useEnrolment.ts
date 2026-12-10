@@ -82,6 +82,7 @@ export function useEnrolment({
     async (uri: string) => {
       const part = step;
       setWorking('sending');
+      setNotice(null);
       let result: ChunkResult | null = null;
       try {
         result = await api.chunk(consentId, part, uri, CLIP_MIME);

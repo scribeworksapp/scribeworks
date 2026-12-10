@@ -57,6 +57,7 @@ function setup(consentId: string | null = 'consent-1') {
     calls.push('sync');
   });
   const chunk = jest.spyOn(voiceProfile, 'chunk');
+  jest.spyOn(voiceProfile, 'test');
   const create = jest.spyOn(voiceProfile, 'create');
   create.mockImplementation(async () => {
     calls.push('create');
@@ -334,34 +335,84 @@ describe('ReadPassageScreen', () => {
     expect(screen.getByTestId('read-passage-screen')).toBeTruthy();
   });
 
-  it.each([
-    ['strong', 'Strong', 'That sounds like you', 'You should be labelled reliably.'],
-    [
-      'ok',
-      'OK',
-      'Probably you',
-      "If you're missed in recordings, make it again somewhere quieter.",
-    ],
-    [
-      'weak',
-      'Weak',
-      "Doesn't sound much like your profile",
-      'Try again closer to the microphone, or make it again.',
-    ],
-  ] as const)('Test it shows the %s words', async (strength, pill, heading, line) => {
+  it('Test it shows the Strong, OK and Weak words', async () => {
     const t = setup(null);
-    t.voiceProfile.testResult = { strength, label: 'Spoken label' };
     await t.mount();
     mockRecorder.elapsedMs.mockReturnValue(1_000);
+    const cases = [
+      ['strong', 'Strong', 'That sounds like you', 'You should be labelled reliably.'],
+      [
+        'ok',
+        'OK',
+        'Probably you',
+        "If you're missed in recordings, make it again somewhere quieter.",
+      ],
+      [
+        'weak',
+        'Weak',
+        "Doesn't sound much like your profile",
+        'Try again closer to the microphone, or make it again.',
+      ],
+    ] as const;
 
+    for (const [strength, pill, heading, line] of cases) {
+      t.voiceProfile.testResult = { strength, label: `Spoken ${strength}` };
+      await fireEvent.press(await screen.findByTestId('test-it-button'));
+      await fireEvent.press(await screen.findByText('Stop'));
+
+      expect(await screen.findByText(heading)).toBeTruthy();
+      expect(screen.getByText(pill)).toBeTruthy();
+      expect(screen.getByText(line)).toBeTruthy();
+      expect(screen.getByTestId('test-it-pill').props.accessibilityLabel).toBe(
+        `Spoken ${strength}`,
+      );
+    }
+    expect(mockRecorder.deleteFile).toHaveBeenCalledTimes(3);
+  });
+
+  it('Close during a Test it recording discards the clip and goes back', async () => {
+    const t = setup(null);
+    await t.mount();
+    mockRecorder.elapsedMs.mockReturnValue(1_000);
     await fireEvent.press(await screen.findByTestId('test-it-button'));
-    await fireEvent.press(await screen.findByText('Stop'));
+    await screen.findByText('Stop');
 
-    expect(await screen.findByText(heading)).toBeTruthy();
-    expect(screen.getByText(pill)).toBeTruthy();
-    expect(screen.getByText(line)).toBeTruthy();
-    expect(screen.getByTestId('test-it-result').props.accessibilityLabel).toBe('Spoken label');
-    expect(mockRecorder.deleteFile).toHaveBeenCalledWith('file:///cache/clip-1.m4a');
+    await fireEvent.press(screen.getByTestId('read-close'));
+
+    await waitFor(() => expect(mockBack).toHaveBeenCalled());
+    expect(mockRecorder.discard).toHaveBeenCalled();
+    expect(t.voiceProfile.test).not.toHaveBeenCalled();
+  });
+
+  it('Done during a Test it recording discards the clip and goes back', async () => {
+    const t = setup();
+    queue(t, accepted(1, 10_000), accepted(2, 20_000), accepted(3, 30_000, true));
+    await t.mount();
+    await readAllThree(t);
+    await screen.findByText('Voice profile ready');
+    mockRecorder.elapsedMs.mockReturnValue(1_000);
+    await fireEvent.press(screen.getByTestId('test-it-button'));
+    await screen.findByText('Stop');
+
+    await fireEvent.press(screen.getByTestId('read-finish'));
+
+    await waitFor(() => expect(mockBack).toHaveBeenCalled());
+    expect(mockRecorder.discard).toHaveBeenCalled();
+    expect(t.voiceProfile.test).not.toHaveBeenCalled();
+  });
+
+  it('a retry clears the rejected part notice even when it fails to send', async () => {
+    const t = setup();
+    queue(t, rejected);
+    await t.mount();
+    await readPart(t.chunk, 0);
+    await screen.findByText("Part 1 wasn't kept");
+    t.chunk.mockRejectedValueOnce(new ApiFailure('offline'));
+
+    await readPart(t.chunk, 1);
+
+    expect(await screen.findByText("Couldn't send part 1. Check your connection.")).toBeTruthy();
+    expect(screen.queryByTestId('read-notice')).toBeNull();
   });
 
   it('Test it with no_profile says so', async () => {
