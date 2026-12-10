@@ -393,11 +393,13 @@ describe('ReadPassageScreen', () => {
     mockRecorder.elapsedMs.mockReturnValue(1_000);
     await fireEvent.press(screen.getByTestId('test-it-button'));
     await screen.findByText('Stop');
+    mockRecorder.discard.mockClear();
 
     await fireEvent.press(screen.getByTestId('read-finish'));
 
     await waitFor(() => expect(mockBack).toHaveBeenCalled());
-    expect(mockRecorder.discard).toHaveBeenCalled();
+    // Once for the reading clip, once for the Test it clip.
+    expect(mockRecorder.discard).toHaveBeenCalledTimes(2);
     expect(t.voiceProfile.test).not.toHaveBeenCalled();
   });
 
