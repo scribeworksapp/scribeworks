@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/experimental-ct-react';
 import type { Page } from 'playwright';
 import { SettingsPage } from './SettingsPage';
@@ -30,10 +31,12 @@ test('settings: section tabs', async ({ mount }) => {
     'Webhooks',
     'AI',
     'Usage',
+    'Voice profile',
     'People',
     'Sign-in',
     'Storage',
     'Server webhooks',
+    'Voice profiles',
   ]);
   await expect(component.getByRole('tab', { name: 'Phones' })).toHaveAttribute(
     'aria-selected',
@@ -102,9 +105,11 @@ test('settings: a member sees no This server group', async ({ mount, page }) => 
     'Webhooks',
     'AI',
     'Usage',
+    'Voice profile',
   ]);
   await expect(component.getByRole('heading', { name: 'This server', exact: true })).toHaveCount(0);
   await expect(component.getByRole('tab', { name: 'Server webhooks' })).toHaveCount(0);
+  await expect(component.getByRole('tab', { name: 'Voice profiles', exact: true })).toHaveCount(0);
 });
 
 test('settings: an admin sees Server webhooks', async ({ mount, page }) => {
@@ -174,4 +179,51 @@ test('settings: AiAndUsage_ShouldShowForMembersAndAdmins', async ({ mount, page 
     await expect(component.getByTestId('usage-page')).toBeAttached();
     await component.unmount();
   }
+});
+
+test('settings: VoiceProfile_Tab_ShouldMountTheSection', async ({ mount, page }) => {
+  await signInAs(page, false);
+  await page.route('**/api/voice-profile', (route) =>
+    route.fulfill({
+      json: JSON.parse(
+        readFileSync(
+          new URL(
+            '../../../contracts/voice-profiles/voice-profile-page-none.json',
+            import.meta.url,
+          ),
+          'utf8',
+        ),
+      ),
+    }),
+  );
+  const component = await mount(<SettingsPageStory />, {
+    hooksConfig: { route: '/settings/phones' },
+  });
+
+  await component.getByRole('tab', { name: 'Voice profile', exact: true }).click();
+
+  await expect(component.getByRole('tab', { name: 'Voice profile', exact: true })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
+  await expect(component.getByTestId('voice-profile-section')).toHaveAttribute(
+    'data-state',
+    'none',
+  );
+});
+
+test('settings: an admin sees the Voice profiles tab after Server webhooks', async ({
+  mount,
+  page,
+}) => {
+  await signInAs(page, true);
+  const component = await mount(<SettingsPageStory />, {
+    hooksConfig: { route: '/settings/voice-profiles' },
+  });
+
+  await expect(component.getByRole('tab', { name: 'Voice profiles', exact: true })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
+  await expect(component.getByTestId('admin-voice-section')).toBeAttached();
 });

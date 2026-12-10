@@ -7,7 +7,8 @@ export type GoldenName =
   | 'needs-audio'
   | 'one-speaker'
   | 'many-speakers'
-  | 'speakers-phone';
+  | 'speakers-phone'
+  | 'speakers-matched';
 
 export const goldenRecordingId = '0b6f3a52-6c1e-4d0b-9a77-2f5f1c8e4d11';
 

@@ -14,6 +14,8 @@ import { SummariesSection } from './settings/summaries/SummariesSection';
 import { TemplatesSection } from './settings/summaries/TemplatesSection';
 import { UsageSection } from './settings/usage/UsageSection';
 import { VocabularySection } from './settings/vocabulary/VocabularySection';
+import { AdminVoiceSection } from './settings/voice/AdminVoiceSection';
+import { VoiceProfileSection } from './settings/voice/VoiceProfileSection';
 import { WebhooksSection } from './settings/WebhooksSection';
 
 export type SectionProps = { onPendingChange?: (pending: number) => void };
@@ -29,12 +31,14 @@ const you: SectionEntry[] = [
   { id: 'webhooks', label: 'Webhooks', Section: WebhooksSection },
   { id: 'ai', label: 'AI', Section: AiSettingsSection },
   { id: 'usage', label: 'Usage', Section: UsageSection },
+  { id: 'voice-profile', label: 'Voice profile', Section: VoiceProfileSection },
 ];
 const server: SectionEntry[] = [
   { id: 'people', label: 'People', Section: PeopleSection },
   { id: 'sign-in', label: 'Sign-in', Section: SignInSection },
   { id: 'storage', label: 'Storage', Section: StorageSection },
   { id: 'server-webhooks', label: 'Server webhooks', Section: ServerWebhooksSection },
+  { id: 'voice-profiles', label: 'Voice profiles', Section: AdminVoiceSection },
 ];
 
 export function SettingsPage() {
