@@ -72,7 +72,7 @@ export function ProfileStatus(props: ProfileStatusProps) {
     <section
       data-testid="profile-status"
       aria-labelledby="voice-profile-title"
-      className="panel grid gap-4 p-6"
+      className="panel grid gap-3.5 px-6 py-[22px]"
     >
       <div className="flex flex-wrap items-center gap-3">
         <h2 id="voice-profile-title" className="text-lg font-bold text-ink">
