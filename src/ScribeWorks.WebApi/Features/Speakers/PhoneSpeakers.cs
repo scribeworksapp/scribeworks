@@ -115,7 +115,10 @@ public class PhoneSpeakers(ISpeakerGuard guard, ISpeakerResults results, AppDbCo
             if (nameOf.Any(n => n.Key != number && string.Equals(n.Value, speaker.Name!.Trim(), StringComparison.OrdinalIgnoreCase)))
             {
                 speaker.Name = null;
-                ClearMatch(speaker);
+                if (speaker.VoiceMatch is VoiceMatch.Matched or VoiceMatch.Suggested)
+                {
+                    ClearMatch(speaker);
+                }
             }
         }
 

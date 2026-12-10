@@ -75,4 +75,16 @@ public class PhoneNamesTests : VoicePhoneSpeakersFixture
 
         (await Voice.ReadSpeakerMatchesAsync(id)).Single(m => m.Number == 1).VoiceMatch.ShouldBe(match);
     }
+
+    [Test]
+    public async Task Replace_WhenPhoneGivesAConfirmedNameToAnotherNumber_ShouldKeepTheConfirmedMatch()
+    {
+        var id = await MatchedAsync("phone-names-confirmed-moved", VoiceMatch.Confirmed);
+
+        (await PutPhoneSpeakersAsync(id, PutWithNames((2, "Lena Fischer")))).EnsureSuccessStatusCode();
+
+        var first = (await Voice.ReadSpeakerMatchesAsync(id)).Single(m => m.Number == 1);
+        first.VoiceMatch.ShouldBe(VoiceMatch.Confirmed);
+        first.VoiceScore.ShouldBe(0.7);
+    }
 }
