@@ -1,4 +1,7 @@
 using Agoda.IoC.Core;
+using Microsoft.EntityFrameworkCore;
+using ScribeWorks.WebApi.Data;
+using ScribeWorks.WebApi.Features.VoiceProfiles.Data;
 
 namespace ScribeWorks.WebApi.Features.VoiceProfiles.Admin;
 
@@ -8,9 +11,30 @@ public interface IVoiceErasure
     Task ForgetUserAsync(Guid userId);
 }
 
-// Stub: hard-delete the person's profile, pending parts and phone copies, and write the RemovedWithAccount event when a row went.
+// Hard-deletes the person's profile and pending parts with conditional deletes, so two callers at once write one event. Takes no
+// IUserAccounts: UserAccounts reaches this through IVoiceProfiles, and a cycle would fail at start-up.
 [RegisterPerRequest(For = typeof(IVoiceErasure))]
-public sealed class VoiceErasure : IVoiceErasure
+public sealed class VoiceErasure(AppDbContext db, VoiceAccountNotice notice, TimeProvider clock) : IVoiceErasure
 {
-    public Task ForgetUserAsync(Guid userId) => Task.CompletedTask;
+    public async Task ForgetUserAsync(Guid userId)
+    {
+        bool profileWent;
+        await using (var transaction = await db.Database.BeginTransactionAsync())
+        {
+            profileWent = await db.VoiceProfiles.Where(p => p.UserId == userId).ExecuteDeleteAsync() > 0;
+            await db.VoiceEnrolmentChunks.Where(c => c.UserId == userId).ExecuteDeleteAsync();
+            if (profileWent)
+            {
+                db.VoiceEvents.Add(new VoiceEvent { UserId = userId, Kind = VoiceEventKind.RemovedWithAccount, At = clock.GetUtcNow(), Client = VoiceAdmin.SERVER_CLIENT });
+                await db.SaveChangesAsync();
+            }
+
+            await transaction.CommitAsync();
+        }
+
+        if (profileWent)
+        {
+            await notice.TellAsync([userId]);
+        }
+    }
 }
