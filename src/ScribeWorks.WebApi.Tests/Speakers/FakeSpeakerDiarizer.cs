@@ -86,7 +86,7 @@ public sealed class FakeSpeakerDiarizer : ISpeakerDiarizer
         }
     }
 
-    public async Task<IReadOnlyList<SpeakerTurn>> DiarizeAsync(string audioPath, int? expectedSpeakers, IProgress<int> progress, CancellationToken cancellationToken)
+    public async Task<Diarization> DiarizeAsync(string audioPath, int? expectedSpeakers, bool wantVoices, IProgress<int> progress, CancellationToken cancellationToken)
     {
         IReadOnlyList<SpeakerTurn> turns;
         IReadOnlyList<int> steps;
@@ -95,7 +95,7 @@ public sealed class FakeSpeakerDiarizer : ISpeakerDiarizer
         TaskCompletionSource reached;
         lock (_lock)
         {
-            _calls.Add(new DiarizeCall(audioPath, expectedSpeakers));
+            _calls.Add(new DiarizeCall(audioPath, expectedSpeakers, wantVoices));
             (turns, steps, failure, gate, reached) = (_turns, _progress, _failure, _gate, _reachedGate);
         }
 
@@ -111,7 +111,7 @@ public sealed class FakeSpeakerDiarizer : ISpeakerDiarizer
             await gate.Task;
         }
 
-        return failure != null ? throw new DiarizationException(failure) : turns;
+        return failure != null ? throw new DiarizationException(failure) : new Diarization(turns, new Dictionary<int, ClusterVoice>());
     }
 
     private static TaskCompletionSource NewSignal() => new(TaskCreationOptions.RunContinuationsAsynchronously);

@@ -179,7 +179,7 @@ public sealed partial class SpeakerJobRunner(
         try
         {
             await using var local = await blobs.GetLocalFileAsync(recording.AudioBlobKey!, ct);
-            turns = await diarizer.DiarizeAsync(local.Path, recording.SpeakersExpected, new ChannelProgress(reports.Writer), ct);
+            turns = (await diarizer.DiarizeAsync(local.Path, recording.SpeakersExpected, wantVoices: false, new ChannelProgress(reports.Writer), ct)).Turns;
         }
         finally
         {

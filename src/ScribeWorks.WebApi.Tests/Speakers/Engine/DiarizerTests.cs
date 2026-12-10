@@ -130,9 +130,43 @@ public class DiarizerTests
     }
 
     [Test]
+    public async Task Diarize_WithVoices_ShouldGiveOneNormalisedVoicePerSpeaker()
+    {
+        var diarization = await DiarizeWith(Clip("two-voices.mp3"), expectedSpeakers: null, wantVoices: true);
+
+        diarization.Voices.Keys.Order().ShouldBe(diarization.Turns.Select(turn => turn.Cluster).Distinct().Order());
+        foreach (var voice in diarization.Voices.Values)
+        {
+            voice.Print.Length.ShouldBeGreaterThan(0);
+            Math.Sqrt(voice.Print.Sum(x => (double)x * x)).ShouldBe(1.0, 0.001);
+            voice.SpeechMs.ShouldBeGreaterThan(0);
+        }
+    }
+
+    [Test]
+    public async Task Diarize_WithoutVoices_ShouldGiveNoVoices()
+    {
+        var diarization = await DiarizeWith(Clip("two-voices.mp3"), expectedSpeakers: null, wantVoices: false);
+
+        diarization.Turns.ShouldNotBeEmpty();
+        diarization.Voices.ShouldBeEmpty();
+    }
+
+    [Test]
+    public async Task Diarize_TwoVoices_ShouldBeLessAlikeThanTheJoinThreshold()
+    {
+        var diarization = await DiarizeWith(Clip("two-voices.mp3"), expectedSpeakers: null, wantVoices: true);
+
+        diarization.Voices.Count.ShouldBe(2);
+        var (a, b) = (diarization.Voices.Values.First().Print, diarization.Voices.Values.Last().Print);
+        var cosine = a.Zip(b, (x, y) => (double)x * y).Sum();
+        cosine.ShouldBeLessThan(SpeakerTuning.JOIN_THRESHOLD);
+    }
+
+    [Test]
     public void EngineLabel_ShouldNameTheSegmentationModel()
     {
-        new SherpaSpeakerDiarizer().EngineLabel.ShouldContain("pyannote-segmentation-3.0");
+        new SherpaSpeakerDiarizer(new SherpaEngine()).EngineLabel.ShouldContain("pyannote-segmentation-3.0");
     }
 
     private static void RequireEngine()
@@ -141,11 +175,15 @@ public class DiarizerTests
         EngineRequirements.RequireModels(SpeakerModels.Folder);
     }
 
-    private static Task<IReadOnlyList<SpeakerTurn>> Diarize(
-        string path, int? expectedSpeakers, CancellationToken cancellationToken = default, IProgress<int>? progress = null)
+    private static async Task<IReadOnlyList<SpeakerTurn>> Diarize(
+        string path, int? expectedSpeakers, CancellationToken cancellationToken = default, IProgress<int>? progress = null) =>
+        (await DiarizeWith(path, expectedSpeakers, wantVoices: false, cancellationToken, progress)).Turns;
+
+    private static Task<Diarization> DiarizeWith(
+        string path, int? expectedSpeakers, bool wantVoices, CancellationToken cancellationToken = default, IProgress<int>? progress = null)
     {
         RequireEngine();
-        return new SherpaSpeakerDiarizer().DiarizeAsync(path, expectedSpeakers, progress ?? new RecordedProgress(), cancellationToken);
+        return new SherpaSpeakerDiarizer(new SherpaEngine()).DiarizeAsync(path, expectedSpeakers, wantVoices, progress ?? new RecordedProgress(), cancellationToken);
     }
 
     private static string Clip(string name)

@@ -28,11 +28,12 @@ public class FakesTests : SpeakersApiFixture
         var reported = new List<int>();
         diarizer.ScriptProgress(25, 100);
 
-        var turns = await diarizer.DiarizeAsync("/audio/a.m4a", 2, new SyncProgress(reported), CancellationToken.None);
+        var diarization = await diarizer.DiarizeAsync("/audio/a.m4a", 2, true, new SyncProgress(reported), CancellationToken.None);
 
-        turns.ShouldBe([new SpeakerTurn(0, 4000, 0), new SpeakerTurn(4000, 9000, 1)]);
+        diarization.Turns.ShouldBe([new SpeakerTurn(0, 4000, 0), new SpeakerTurn(4000, 9000, 1)]);
+        diarization.Voices.ShouldBeEmpty();
         reported.ShouldBe([25, 100]);
-        diarizer.Calls.ShouldBe([new DiarizeCall("/audio/a.m4a", 2)]);
+        diarizer.Calls.ShouldBe([new DiarizeCall("/audio/a.m4a", 2, true)]);
     }
 
     [Test]
@@ -41,7 +42,7 @@ public class FakesTests : SpeakersApiFixture
         var diarizer = new FakeSpeakerDiarizer();
         diarizer.ScriptFailure("The server ran out of memory.");
 
-        var thrown = await Should.ThrowAsync<DiarizationException>(() => diarizer.DiarizeAsync("/audio/a.m4a", null, NoProgress, CancellationToken.None));
+        var thrown = await Should.ThrowAsync<DiarizationException>(() => diarizer.DiarizeAsync("/audio/a.m4a", null, false, NoProgress, CancellationToken.None));
 
         thrown.UserMessage.ShouldBe("The server ran out of memory.");
     }
@@ -53,12 +54,12 @@ public class FakesTests : SpeakersApiFixture
         diarizer.Script(new SpeakerTurn(0, 1000, 0));
         diarizer.Hold();
 
-        var run = diarizer.DiarizeAsync("/audio/a.m4a", null, NoProgress, CancellationToken.None);
+        var run = diarizer.DiarizeAsync("/audio/a.m4a", null, false, NoProgress, CancellationToken.None);
         await diarizer.WhenHeld;
         run.IsCompleted.ShouldBeFalse();
         diarizer.Release();
 
-        (await run).ShouldBe([new SpeakerTurn(0, 1000, 0)]);
+        (await run).Turns.ShouldBe([new SpeakerTurn(0, 1000, 0)]);
     }
 
     [Test, CancelAfter(10000)]
@@ -68,7 +69,7 @@ public class FakesTests : SpeakersApiFixture
         diarizer.Hold();
         using var cancel = new CancellationTokenSource();
 
-        var run = diarizer.DiarizeAsync("/audio/a.m4a", null, NoProgress, cancel.Token);
+        var run = diarizer.DiarizeAsync("/audio/a.m4a", null, false, NoProgress, cancel.Token);
         await diarizer.WhenHeld;
         await cancel.CancelAsync();
 
