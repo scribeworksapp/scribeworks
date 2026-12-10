@@ -1,3 +1,4 @@
+import { CheckIcon } from '../../../components/icons/CheckIcon';
 import type { SpeakerRow } from '../../../api/recordingsTypes';
 import { testIds } from './testIds';
 
@@ -11,8 +12,9 @@ export function MatchChip({ row }: { row: SpeakerRow }) {
       data-testid={testIds.matchChip}
       title={explanation}
       aria-label={`Matched. ${explanation}`}
-      className="rounded-full bg-info-soft px-1.5 text-[10.5px] font-semibold text-info"
+      className="inline-flex items-center gap-0.5 rounded-full bg-ok-soft px-1.5 text-[10.5px] font-semibold text-ok"
     >
+      <CheckIcon size={10} aria-hidden="true" />
       Matched
     </span>
   );
