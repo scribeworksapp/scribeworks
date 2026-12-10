@@ -1,3 +1,4 @@
+import { names as voiceNames } from './scr14/voice';
 import { names as progressNames } from './scr861/progress';
 import { names as settingsNames } from './scr861/settings';
 import { names as speakersNames } from './scr861/speakers';
@@ -47,6 +48,8 @@ export const screenNames = [
   ...progressNames,
   ...speakersNames,
   ...settingsNames,
+  // SCR-14 voice profile (SCR-1027): one file under scr14/.
+  ...voiceNames,
 ] as const;
 
 // SCR-9's two screens: their test titles, compared with design/scr-9-webhooks/png/p10-* and p11-*.
