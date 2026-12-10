@@ -9,6 +9,7 @@ namespace ScribeWorks.WebApi.Tests.Speakers.Contracts;
 public class SpeakersShapeTests
 {
     [TestCase("speakers/recording-page-speakers.json")]
+    [TestCase("speakers/recording-page-speakers-matched.json")]
     [TestCase("speakers/recording-page-speakers-phone.json")]
     [TestCase("speakers/recording-page-identifying.json")]
     [TestCase("speakers/recording-page-failed.json")]

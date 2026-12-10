@@ -33,6 +33,8 @@ public class PhoneSpeakersGoldenTests
         request.PhoneName.ShouldBe("Pixel 9");
         request.Speakers!.Count.ShouldBe(4);
         request.Speakers.Turns.Select(t => t.Speaker).Distinct().Order().ShouldBe([1, 2, 3, 4]);
+        request.Speakers.Owner!.Number.ShouldBe(2);
+        request.Speakers.Names.Select(n => n.Number).ShouldNotContain(request.Speakers.Owner.Number);
         var segment = request.Segments[3];
         var biggest = request.Speakers.Turns
             .OrderByDescending(t => Math.Min(t.EndMs, segment.EndMs) - Math.Max(t.StartMs, segment.StartMs))
@@ -49,6 +51,7 @@ public class PhoneSpeakersGoldenTests
         request.PhoneName.ShouldBe("Pixel 9");
         request.Speakers!.Count.ShouldBe(3);
         request.Speakers.Names.Select(n => n.Number).ShouldBe([1, 2]);
+        request.Speakers.Owner!.Number.ShouldBe(3);
         request.Segments!.Count.ShouldBe(6);
     }
 
