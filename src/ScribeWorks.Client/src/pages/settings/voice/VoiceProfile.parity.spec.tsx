@@ -68,6 +68,15 @@ async function openConsent(page: Page) {
   await expect(page.getByRole('dialog')).toBeVisible();
 }
 
+test('Places_Pill_ShouldBeGreenOnlyForHasIt', async ({ mount, page }) => {
+  await mount(<VoiceStory golden="ready" />);
+
+  await expect(page.getByText('Has it', { exact: true }).first()).toHaveClass(/bg-ok-soft/);
+  const removes = page.getByText('Removes it at next sync', { exact: true });
+  await expect(removes).toHaveClass(/bg-wait-soft/);
+  await expect(removes).not.toHaveClass(/bg-ok-soft/);
+});
+
 for (const scheme of ['light', 'dark'] as const) {
   test.describe(`design parity: W1, W2, W3, W5, W6 (${scheme})`, () => {
     test.beforeEach(async ({ page }) => {
