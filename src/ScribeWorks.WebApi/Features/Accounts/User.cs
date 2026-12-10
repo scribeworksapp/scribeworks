@@ -32,4 +32,8 @@ public class User
     public CleanupMode CleanupDefaultMode { get; set; } = CleanupMode.Light;
 
     public CleanupOpenIn CleanupOpenIn { get; set; } = CleanupOpenIn.Clean;
+
+    // When they last used ScribeWorks. Written only by the last-seen helper (and, in tests, by VoiceKit), so voice profiles can
+    // expire after a stretch of not being used.
+    public DateTimeOffset? LastSeenAt { get; set; }
 }
