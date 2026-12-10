@@ -63,6 +63,7 @@ export function phoneSpeakersRequest(
         .map(([number, name]) => ({ number: Number(number), name }))
         .sort((a, b) => a.number - b.number),
       turns: turns.map((t) => ({ startMs: t.startMs, endMs: t.endMs, speaker: t.speaker })),
+      owner: speakers.owner ?? null,
     },
     segments: lines,
   };

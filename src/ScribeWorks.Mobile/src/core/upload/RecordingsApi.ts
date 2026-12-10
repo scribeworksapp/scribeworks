@@ -29,6 +29,13 @@ export interface PhoneSpeakerName {
   name: string;
 }
 
+// C5/C6: the phone's guess at which speaker is its owner. Never a voice print.
+export interface PhoneOwnerHint {
+  number: number;
+  score: number;
+  modelSha: string;
+}
+
 export interface PhoneSpeakersBlock {
   engine: string;
   // The People count the person set, or null for Auto.
@@ -36,6 +43,8 @@ export interface PhoneSpeakersBlock {
   count: number;
   names: PhoneSpeakerName[];
   turns: PhoneSpeakerTurn[];
+  // The phone's owner guess, or null when it has none. The key is always sent.
+  owner: PhoneOwnerHint | null;
 }
 
 // C6 request body: PUT /api/recordings/{id}/speakers/phone. segments[i] is the joined speaker of line i (null: none found).

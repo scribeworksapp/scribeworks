@@ -1,7 +1,7 @@
 import { createFakeAudioDecoder } from '../core/audio/fakeAudioDecoder';
 import { createMemoryRepo } from '../core/recordings/memoryRepo';
 import type { RecordingsRepo } from '../core/recordings/RecordingsRepo';
-import type { Segment } from '../core/recordings/types';
+import type { PhoneSpeakers, Segment } from '../core/recordings/types';
 import { createFakeDiarizer, type FakeDiarizer } from '../core/speakers/fakeDiarizer';
 import { createFakeSpeakerSettings } from '../core/speakers/fakeSpeakerSettings';
 import { createFakeSpeakersApi } from '../core/speakers/fakeSpeakersApi';
@@ -52,6 +52,7 @@ function setup(
     onPhone?: boolean;
     windows?: SpeakerWindowStore;
     wrapRepo?: (repo: RecordingsRepo) => RecordingsRepo;
+    withOwner?: boolean;
   } = {},
 ) {
   const repo = createMemoryRepo({ now: () => NOW });
@@ -98,7 +99,7 @@ function setup(
       now: () => NOW,
     }),
   ];
-  const pipeline = createPipeline({ repo, stages });
+  const pipeline = createPipeline({ repo: options.withOwner ? withOwnerHint(repo) : repo, stages });
   const rerun = createSpeakerRerun({
     repo,
     windows,
@@ -127,9 +128,27 @@ async function addRecording(repo: RecordingsRepo) {
   return recording.id;
 }
 
+// What the phone's owner match will make, set at the repo boundary: the speaker the C5 and C6 goldens name as the owner.
+const OWNER_HINT = golden('recordings/create-request-speakers.json') as {
+  speakers: { owner: NonNullable<PhoneSpeakers['owner']> };
+};
+
+function withOwnerHint(repo: RecordingsRepo): RecordingsRepo {
+  return {
+    ...repo,
+    update: (id, patch) =>
+      repo.update(
+        id,
+        patch.speakers?.state === 'done'
+          ? { ...patch, speakers: { ...patch.speakers, owner: OWNER_HINT.speakers.owner } }
+          : patch,
+      ),
+  };
+}
+
 describe('speakers journey', () => {
   it('happy path: 3 windows, 4 speakers, uploaded with the block, People 3 pushes C6', async () => {
-    const { repo, diarizer, api, pipeline, rerun } = setup();
+    const { repo, diarizer, api, pipeline, rerun } = setup({ withOwner: true });
     const id = await addRecording(repo);
 
     pipeline.kick();
@@ -153,6 +172,7 @@ describe('speakers journey', () => {
     expect(shapeDiff(body, golden('recordings/create-request-speakers.json'))).toEqual([]);
     expect(body?.speakers?.count).toBe(4);
     expect(body?.speakers?.expected).toBeNull();
+    expect(body?.speakers?.owner).toEqual(OWNER_HINT.speakers.owner);
     expect(body?.segments).toHaveLength(segments.length);
     expect(body?.segments.every((s) => 'speaker' in s && s.speaker !== null)).toBe(true);
     expect(body?.phoneName).toBe('Pixel 9');
@@ -164,6 +184,7 @@ describe('speakers journey', () => {
     expect(shapeDiff(put?.body, golden('speakers/phone-speakers-request.json'))).toEqual([]);
     expect(put?.body.speakers.expected).toBe(3);
     expect(put?.body.speakers.count).toBe(3);
+    expect(put?.body.speakers.owner).toEqual(OWNER_HINT.speakers.owner);
     expect(put?.body.segments).toHaveLength(segments.length);
     expect(put?.body.segments.every((n) => n !== null && n >= 1 && n <= 3)).toBe(true);
     expect(diarizer.calls).toBe(3);
