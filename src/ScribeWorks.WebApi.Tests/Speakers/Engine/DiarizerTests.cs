@@ -10,6 +10,15 @@ namespace ScribeWorks.WebApi.Tests.Speakers.Engine;
 [NonParallelizable]
 public class DiarizerTests
 {
+    // One engine for the fixture: it loads each model on first use, so the models load once.
+    private static SherpaEngine engine = null!;
+
+    [OneTimeSetUp]
+    public void CreateEngine() => engine = new SherpaEngine();
+
+    [OneTimeTearDown]
+    public void DisposeEngine() => engine.Dispose();
+
     // Seen with the example's default thresholds on the two clips: two voices give two clusters, one voice gives one.
     [Test]
     public async Task Diarize_WhenTwoPeopleTakeTurns_ShouldFindTwoClusters()
@@ -166,7 +175,7 @@ public class DiarizerTests
     [Test]
     public void EngineLabel_ShouldNameTheSegmentationModel()
     {
-        new SherpaSpeakerDiarizer(new SherpaEngine()).EngineLabel.ShouldContain("pyannote-segmentation-3.0");
+        new SherpaSpeakerDiarizer(engine).EngineLabel.ShouldContain("pyannote-segmentation-3.0");
     }
 
     private static void RequireEngine()
@@ -183,7 +192,7 @@ public class DiarizerTests
         string path, int? expectedSpeakers, bool wantVoices, CancellationToken cancellationToken = default, IProgress<int>? progress = null)
     {
         RequireEngine();
-        return new SherpaSpeakerDiarizer(new SherpaEngine()).DiarizeAsync(path, expectedSpeakers, wantVoices, progress ?? new RecordedProgress(), cancellationToken);
+        return new SherpaSpeakerDiarizer(engine).DiarizeAsync(path, expectedSpeakers, wantVoices, progress ?? new RecordedProgress(), cancellationToken);
     }
 
     private static string Clip(string name)
