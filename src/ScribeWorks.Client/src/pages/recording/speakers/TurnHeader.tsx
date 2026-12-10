@@ -1,4 +1,6 @@
 import type { SpeakerRow } from '../../../api/recordingsTypes';
+import { IsThisYou } from './IsThisYou';
+import { MatchChip } from './MatchChip';
 import { SpeakerAvatar } from './SpeakerAvatar';
 import { useSpeakerActions } from './SpeakerActions';
 import { useLineSelection } from './LineSelection';
@@ -9,6 +11,18 @@ export function TurnHeader({ speaker }: { speaker: SpeakerRow | null }) {
   const { recording, openName } = useSpeakerActions();
   const { enabled } = useLineSelection();
   if (speaker === null) return null;
+  const name =
+    speaker.name === null && recording.access === 'owner' ? (
+      <button
+        type="button"
+        onClick={() => openName(speaker.id)}
+        className="min-w-0 justify-self-start truncate text-left text-[13.5px] font-semibold italic text-ink-muted underline underline-offset-[3px]"
+      >
+        {speaker.label}
+      </button>
+    ) : (
+      <span className="min-w-0 truncate text-[13.5px] font-semibold text-ink">{speaker.label}</span>
+    );
   return (
     <div
       data-testid={testIds.turnHeader}
@@ -16,18 +30,14 @@ export function TurnHeader({ speaker }: { speaker: SpeakerRow | null }) {
       className={`grid min-w-0 grid-cols-[5rem_minmax(0,1fr)] items-center gap-5 pr-3 pt-1 ${enabled ? 'pl-11' : 'pl-3'}`}
     >
       <SpeakerAvatar row={speaker} size="md" />
-      {speaker.name === null && recording.access === 'owner' ? (
-        <button
-          type="button"
-          onClick={() => openName(speaker.id)}
-          className="min-w-0 justify-self-start truncate text-left text-[13.5px] font-semibold italic text-ink-muted underline underline-offset-[3px]"
-        >
-          {speaker.label}
-        </button>
+      {speaker.match === null ? (
+        name
       ) : (
-        <span className="min-w-0 truncate text-[13.5px] font-semibold text-ink">
-          {speaker.label}
-        </span>
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          {name}
+          <MatchChip row={speaker} />
+          <IsThisYou row={speaker} />
+        </div>
       )}
     </div>
   );
