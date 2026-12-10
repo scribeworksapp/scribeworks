@@ -28,12 +28,24 @@ export function setOnUnauthorized(handler: (signInUrl: string) => void): void {
 }
 
 async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
-  const response = await fetch(path, {
+  return send<T>(path, {
     method,
-    credentials: 'same-origin',
     headers: body !== undefined ? { 'Content-Type': 'application/json' } : {},
     body: body !== undefined ? JSON.stringify(body) : undefined,
   });
+}
+
+// Sends the Blob itself as the body (not multipart, not base64), with its own type as the content type.
+async function requestBlob<T>(method: string, path: string, body: Blob): Promise<T> {
+  return send<T>(path, {
+    method,
+    headers: { 'Content-Type': body.type || 'application/octet-stream' },
+    body,
+  });
+}
+
+async function send<T>(path: string, init: RequestInit): Promise<T> {
+  const response = await fetch(path, { ...init, credentials: 'same-origin' });
   if (response.status === 401 && !ANSWER_401_PATHS.has(path)) {
     onUnauthorized(signInUrl(window.location.pathname + window.location.search));
     throw new ApiError('Not authorized', 401);
@@ -63,4 +75,6 @@ export const api = {
   put: <T>(path: string, body: unknown) => request<T>('PUT', path, body),
   patch: <T>(path: string, body: unknown) => request<T>('PATCH', path, body),
   del: <T>(path: string) => request<T>('DELETE', path),
+  // Raw body, for audio: the Blob is sent as it is.
+  sendBlob: <T>(method: string, path: string, body: Blob) => requestBlob<T>(method, path, body),
 };
