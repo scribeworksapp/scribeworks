@@ -63,6 +63,7 @@ public class UserAccounts(
     IInviteService invites,
     ProxySignInSettings proxy,
     IVoiceProfiles voiceProfiles,
+    ILastSeen lastSeen,
     ILogger<UserAccounts> logger) : IUserAccounts
 {
     public const string ADMIN_EMAIL_SETTING = "SCRIBEWORKS_ADMIN_EMAIL";
@@ -97,20 +98,20 @@ public class UserAccounts(
         email = email.Trim().ToLowerInvariant();
         if (inviteToken != null)
         {
-            return await AcceptInviteAsync(email, name, photoUrl, inviteToken);
+            return await SeenAsync(await AcceptInviteAsync(email, name, photoUrl, inviteToken));
         }
         if (!await UsersMatchingEmail(email).AnyAsync() && !await IsBootstrapAdminAsync(email))
         {
             if (IsAllowedDomain(email))
             {
-                return new SignInOutcome(SignInResult.SignedIn, await CreateApprovedAsync(email, name, photoUrl, isAdmin: false));
+                return await SeenAsync(new SignInOutcome(SignInResult.SignedIn, await CreateApprovedAsync(email, name, photoUrl, isAdmin: false)));
             }
             if (signUp.Mode == SignUpSettings.MODE_INVITE_ONLY)
             {
                 return SignInOutcome.Of(SignInResult.NotInvited);
             }
         }
-        return Existing(await SignInAsync(email, name, photoUrl));
+        return await SeenAsync(Existing(await SignInAsync(email, name, photoUrl)));
     }
 
     public async Task<SignInOutcome> SignInThroughProxyAsync(string email, string? name)
@@ -121,7 +122,7 @@ public class UserAccounts(
         {
             try
             {
-                return new SignInOutcome(SignInResult.SignedIn, await CreateForProxyAsync(email, name));
+                return await SeenAsync(new SignInOutcome(SignInResult.SignedIn, await CreateForProxyAsync(email, name)));
             }
             catch (DbUpdateException)
             {
@@ -150,7 +151,7 @@ public class UserAccounts(
         {
             await db.SaveChangesAsync();
         }
-        return new SignInOutcome(SignInResult.SignedIn, user);
+        return await SeenAsync(new SignInOutcome(SignInResult.SignedIn, user));
     }
 
     public Task<User?> FindAsync(Guid id) => db.Users.AsNoTracking().SingleOrDefaultAsync(u => u.Id == id);
@@ -175,7 +176,15 @@ public class UserAccounts(
         return user;
     }
 
-    public async Task<User?> FindCurrentAsync() => currentUser.Id is { } id ? await FindAsync(id) : null;
+    public async Task<User?> FindCurrentAsync()
+    {
+        var user = currentUser.Id is { } id ? await FindAsync(id) : null;
+        if (user is { State: UserState.Approved })
+        {
+            await lastSeen.TouchAsync(user.Id);
+        }
+        return user;
+    }
 
     public async Task ApproveAsync(Guid id)
     {
@@ -310,6 +319,16 @@ public class UserAccounts(
 
     private bool IsAllowedDomain(string email)
         => email.LastIndexOf('@') is >= 0 and var at && signUp.AllowedDomains.Contains(email[(at + 1)..]);
+
+    // D31: a sign-in that ended as SignedIn for an Approved person counts as use.
+    private async Task<SignInOutcome> SeenAsync(SignInOutcome outcome)
+    {
+        if (outcome is { Result: SignInResult.SignedIn, User: { State: UserState.Approved } user })
+        {
+            await lastSeen.TouchAsync(user.Id);
+        }
+        return outcome;
+    }
 
     private static SignInOutcome Existing(User user)
         => new(user.State == UserState.Rejected ? SignInResult.Rejected : SignInResult.SignedIn, user);
