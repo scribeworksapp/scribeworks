@@ -9,6 +9,9 @@ public class PhoneHintHookTests : VoicePhoneSpeakersFixture
 {
     protected override bool UseRecordingMatching => true;
 
+    [SetUp]
+    public void ResetHook() => Matching.OnPhoneHint = null;
+
 
     [Test]
     public async Task Create_WithAnOwnerHint_ShouldHandItToMatchingWithoutAudio()

@@ -12,7 +12,7 @@ public class IsMeRouteTests : VoiceFixture
     private async Task<(Guid RecordingId, Guid SpeakerId)> SeededAsync(string externalId)
     {
         var id = await CreateAsync(Client, NewRequest(externalId));
-        await SeedSpeakersAsync(id, (1, "Lena", [0]), (2, null, [1]));
+        await SeedSpeakersAsync(id, (1, "Lena", [0]), (2, null, [1]), (3, null, [2]));
         var speakers = (await ReadSpeakersAsync(id)).Speakers;
         return (id, speakers.Single(s => s.Number == 1).Id);
     }
@@ -52,6 +52,12 @@ public class IsMeRouteTests : VoiceFixture
 
         (await PostAsync(Client, id, two, true)).StatusCode.ShouldBe(HttpStatusCode.NotFound);
         (await PostAsync(Client, id, two, false)).StatusCode.ShouldBe(HttpStatusCode.NotFound);
+
+        var removedId = (await ReadSpeakersAsync(id)).Speakers.Single(s => s.Number == 3).Id;
+        await SetRemovedAsync(id, 3);
+
+        (await PostAsync(Client, id, removedId, true)).StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        (await PostAsync(Client, id, removedId, false)).StatusCode.ShouldBe(HttpStatusCode.NotFound);
     }
 
     [TestCase(SpeakersState.Queued)]

@@ -5,14 +5,14 @@ using ScribeWorks.WebApi.Features.VoiceProfiles.Matching;
 
 namespace ScribeWorks.WebApi.Tests.VoiceProfiles;
 
-public record MatchingApplied(Guid RecordingId, IReadOnlyDictionary<int, int> NumberOfCluster, IReadOnlyDictionary<int, ClusterVoice> Voices);
-
-public record MatchingHint(Guid RecordingId, PhoneOwnerHint? Hint, bool HasAudio);
-
 // Owner matching at the boundary (one per fixture, shared by its tests, so a test filters the lists by its own recording id): it records every call, answers WantsVoices as scripted, and can throw from the Apply calls.
 // A test can also set OnPhoneHint to look at the database at the moment the hint is handed over.
 public sealed class RecordingOwnerVoiceMatching : IOwnerVoiceMatching
 {
+    public sealed record MatchingApplied(Guid RecordingId, IReadOnlyDictionary<int, int> NumberOfCluster, IReadOnlyDictionary<int, ClusterVoice> Voices);
+
+    public sealed record MatchingHint(Guid RecordingId, PhoneOwnerHint? Hint, bool HasAudio);
+
     private readonly object _lock = new();
     private readonly List<Guid> _asked = [];
     private readonly List<MatchingApplied> _applied = [];
