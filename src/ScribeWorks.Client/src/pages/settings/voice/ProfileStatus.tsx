@@ -1,4 +1,10 @@
 import type { VoiceProfilePage } from '../../../api/voiceProfileTypes';
+import { LockIcon, RotateIcon, WarnIcon } from '../../../components/icons';
+import { NoneDetails } from './profile/NoneDetails';
+import { ReadyDetails } from './profile/ReadyDetails';
+import { RetentionLinks } from './profile/RetentionLinks';
+import { StatePill } from './profile/StatePill';
+import { VoiceNotice } from './states/VoiceNotice';
 
 export type ProfileStatusProps = {
   page: VoiceProfilePage;
@@ -9,8 +15,73 @@ export type ProfileStatusProps = {
   onDelete: () => void;
 };
 
-// TODO: the status card for each state, with its actions and notices
+function Body({ page, onCreate, onTest, onRemake, onReconsent, onDelete }: ProfileStatusProps) {
+  switch (page.state) {
+    case 'off':
+      return page.deletedLabel !== null ? (
+        <VoiceNotice
+          icon={<LockIcon className="size-4" />}
+          title="Your voice profile was deleted"
+          line={page.deletedLabel}
+        />
+      ) : (
+        <VoiceNotice
+          icon={<LockIcon className="size-4" />}
+          title="Voice profiles are off on this server"
+          line={page.offLabel ?? ''}
+        />
+      );
+    case 'none':
+      return <NoneDetails onCreate={onCreate} />;
+    case 'ready':
+      return page.profile ? (
+        <ReadyDetails
+          page={page}
+          profile={page.profile}
+          onTest={onTest}
+          onRemake={onRemake}
+          onDelete={onDelete}
+        />
+      ) : null;
+    case 'needs_remake':
+      return (
+        <VoiceNotice
+          icon={<RotateIcon className="size-4" />}
+          title="Make your profile again"
+          line={page.remakeLabel ?? ''}
+          action={{ label: 'Make it again', onClick: onRemake }}
+        />
+      );
+    case 'needs_consent':
+      return (
+        <VoiceNotice
+          icon={<WarnIcon className="size-4" />}
+          title="Consent needed again"
+          line={page.reconsentLabel ?? ''}
+          action={{ label: 'Review and sign again', onClick: onReconsent }}
+        />
+      );
+  }
+}
+
+// Settings > Voice profile in every state (W1, W5, S2, S3, S7). Every word that depends on the person is the
+// server's label; this only lays them out.
 export function ProfileStatus(props: ProfileStatusProps) {
-  void props;
-  return <div data-testid="profile-status" />;
+  const { page } = props;
+  return (
+    <section
+      data-testid="profile-status"
+      aria-labelledby="voice-profile-title"
+      className="panel grid gap-4 p-6"
+    >
+      <div className="flex flex-wrap items-center gap-3">
+        <h2 id="voice-profile-title" className="text-lg font-bold text-ink">
+          Your voice profile
+        </h2>
+        <StatePill state={page.state} />
+      </div>
+      <Body {...props} />
+      {page.state !== 'off' && <RetentionLinks page={page} />}
+    </section>
+  );
 }
