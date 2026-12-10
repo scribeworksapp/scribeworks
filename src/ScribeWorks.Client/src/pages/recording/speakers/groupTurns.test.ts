@@ -15,6 +15,7 @@ const row = (id: string, number: number): SpeakerRow => ({
   lines: 0,
   isShort: false,
   samples: [],
+  match: null,
 });
 const seg = (index: number, speakerId: string | null): TranscriptSegment => ({
   index,

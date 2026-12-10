@@ -10,7 +10,7 @@ import { windowsFourSpeakers } from '../core/speakers/windows.fixture';
 import { ApiFailure } from '../core/upload/RecordingsApi';
 import { createFakeRecordingsApi } from '../core/upload/fakeUpload';
 import { golden, shapeDiff } from '../upload/goldenShape';
-import { carryNames, createSpeakerRerun } from './speakerRerun';
+import { carryNames, createSpeakerRerun, phoneSpeakersRequest } from './speakerRerun';
 
 const MIN = 60_000;
 
@@ -127,6 +127,24 @@ describe('speakerRerun', () => {
     expect(call?.body.speakers.expected).toBe(3);
     expect(call?.body.segments).toHaveLength(25);
     expect(call?.body.phoneName).toBe('Pixel 9');
+  });
+
+  it('phoneSpeakersRequest sends owner as given, or null', () => {
+    const owner = { number: 2, score: 0.5, modelSha: 'b'.repeat(64) };
+    const speakers = {
+      state: 'done' as const,
+      tries: 0,
+      engine: 'pyannote-segmentation-3.0',
+      expected: 3,
+      count: 3,
+      names: {},
+      where: 'phone' as const,
+    };
+
+    expect(phoneSpeakersRequest('Pixel 9', { ...speakers, owner }, [], []).speakers.owner).toEqual(
+      owner,
+    );
+    expect(phoneSpeakersRequest('Pixel 9', speakers, [], []).speakers.owner).toBeNull();
   });
 
   it('C6 failure rejects and keeps the local result', async () => {

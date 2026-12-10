@@ -14,6 +14,12 @@ const segments: Segment[] = turnsFourSpeakers.map((t, i) => ({
 }));
 
 describe('phoneSpeakerRows', () => {
+  it('Rows_ShouldAllHaveMatchNull', () => {
+    const { rows } = phoneSpeakerRows(segments, turnsFourSpeakers, { 1: 'Lena' });
+    expect(rows.length).toBeGreaterThan(0);
+    expect(rows.every((r) => r.match === null)).toBe(true);
+  });
+
   it('Rows_ForFourSpeakers_ShouldBeInNumberOrderWithSharesFromTheTurns', () => {
     const { rows } = phoneSpeakerRows(segments, turnsFourSpeakers, {});
     expect(rows.map((r) => r.number)).toEqual([1, 2, 3, 4]);

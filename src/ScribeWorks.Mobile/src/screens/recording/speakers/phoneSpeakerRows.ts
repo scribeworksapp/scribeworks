@@ -73,6 +73,7 @@ export function phoneSpeakerRows(
         lines: mine.length,
         isShort: talkMs < shortUnderMs,
         samples,
+        match: null,
       };
     });
 
