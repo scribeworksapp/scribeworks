@@ -4,6 +4,7 @@ using ScribeWorks.WebApi.Data;
 using ScribeWorks.WebApi.Features.Accounts.Invites;
 using ScribeWorks.WebApi.Features.Accounts.SignUp;
 using ScribeWorks.WebApi.Features.Live;
+using ScribeWorks.WebApi.Features.VoiceProfiles.Page;
 using ScribeWorks.WebApi.Infrastructure;
 using ScribeWorks.WebApi.Infrastructure.Identity;
 using ScribeWorks.WebApi.Infrastructure.Identity.Proxy;
@@ -61,6 +62,7 @@ public class UserAccounts(
     SignUpSettings signUp,
     IInviteService invites,
     ProxySignInSettings proxy,
+    IVoiceProfiles voiceProfiles,
     ILogger<UserAccounts> logger) : IUserAccounts
 {
     public const string ADMIN_EMAIL_SETTING = "SCRIBEWORKS_ADMIN_EMAIL";
@@ -193,6 +195,7 @@ public class UserAccounts(
         user.State = UserState.Rejected;
         user.IsAdmin = false;
         await db.SaveChangesAsync();
+        await voiceProfiles.ForgetUserAsync(id);
         await SendStateChangedAsync(id);
     }
 
