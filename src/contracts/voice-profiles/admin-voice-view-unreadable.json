@@ -1,0 +1,17 @@
+{
+  "enabled": true,
+  "unusedMonths": 12,
+  "policyUrl": "https://scribe.example.com/retention-policy",
+  "checklist": [
+    "We have published the retention policy above",
+    "People here can't be made to create a profile",
+    "We've read Voice profiles and the law"
+  ],
+  "profilesLabel": "4 people have a voice profile",
+  "turnedOnLabel": "Turned on by Mara Okafor, Sat 6 Dec 2026",
+  "checklistLabel": "Ticked by Mara Okafor, 6 Dec 2026",
+  "keyStoreReady": true,
+  "keyStoreLabel": null,
+  "unreadableLabel": "2 voice prints can't be read",
+  "lawUrl": "https://docs.scribeworks.app/admin/voice-profiles-law/"
+}
