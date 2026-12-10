@@ -65,8 +65,8 @@ async function signedIn(): Promise<Partial<Services>> {
       deviceId: 'd1',
       me: {
         signedIn: true,
-        name: 'Joel Dickson',
-        email: 'joel@example.com',
+        name: 'Lena Fischer',
+        email: 'lena@example.com',
         photoUrl: null,
         state: 'approved',
         isAdmin: false,
@@ -246,9 +246,12 @@ export const scenarios: Record<(typeof names)[number], Scenario> = {
     seed: async () => {
       const services = await seedProfileScreen('off');
       // The golden has no deletedLabel; S2 shows the card the person sees after the admin turned profiles off.
-      (
-        services.voiceProfile as import('../../src/core/voice/fakeVoiceProfileApi').FakeVoiceProfileApi
-      ).pageResult.deletedLabel = 'Your voice profile was deleted when profiles were turned off.';
+      const api =
+        services.voiceProfile as import('../../src/core/voice/fakeVoiceProfileApi').FakeVoiceProfileApi;
+      api.pageResult = {
+        ...api.pageResult,
+        deletedLabel: 'Your voice profile was deleted when profiles were turned off.',
+      };
       return services;
     },
   },
