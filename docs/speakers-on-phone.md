@@ -27,7 +27,7 @@ The progress is one bar over the whole run. The list pill, the recording page an
 
 ## What leaves the phone
 
-**Voice embeddings and centroids never leave the phone.** They exist only in the saved windows on the phone, and no request carries them (D7, D27).
+**Voice embeddings and centroids never leave the phone.** They exist only in the saved windows on the phone, and no request carries them (D7, D27). The one thing about a voice that does leave is the phone's pick of which speaker is its owner: a speaker number, a score and the model's sha256, never a vector (see [voice-profiles.md](voice-profiles.md)).
 
 **Audio follows the person's Upload audio setting.** With it on, the audio goes to the server as it does today. With it off, the audio stays on the phone, and only the transcript, the speaker number on each line, the names and the turns go. The phone never uploads audio on its own. The one exception is a person pressing **Upload audio for this one** on a recording (D15).
 
