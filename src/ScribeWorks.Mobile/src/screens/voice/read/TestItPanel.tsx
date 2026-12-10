@@ -33,7 +33,7 @@ export const TestItPanel: FC<TestItPanelProps> = ({ test, onBack }) => {
         Say a sentence or two, the way you talk in meetings.
       </Text>
       {words && test.result ? (
-        <View testID="test-it-result" style={styles.result}>
+        <View testID="test-it-result" style={[styles.result, { borderColor: colors.edge }]}>
           <Text
             testID="test-it-pill"
             accessibilityLabel={test.result.label}
@@ -48,8 +48,10 @@ export const TestItPanel: FC<TestItPanelProps> = ({ test, onBack }) => {
           >
             {words.pill}
           </Text>
-          <Text style={[styles.heading, { color: colors.ink }]}>{words.heading}</Text>
-          <Text style={[styles.hint, { color: colors.inkMuted }]}>{words.line}</Text>
+          <View style={styles.resultText}>
+            <Text style={[styles.heading, { color: colors.ink }]}>{words.heading}</Text>
+            <Text style={[styles.hint, { color: colors.inkMuted }]}>{words.line}</Text>
+          </View>
         </View>
       ) : null}
       {test.problem ? <ProblemLine problem={test.problem} onBack={onBack} /> : null}
@@ -61,8 +63,12 @@ export const TestItPanel: FC<TestItPanelProps> = ({ test, onBack }) => {
           onPress={() => void test.toggle()}
           style={[styles.button, { borderColor: colors.edgeStrong }]}
         >
-          <Icon name={test.phase === 'recording' ? 'stop' : 'mic'} color={colors.ink} size={18} />
-          <Text style={[styles.buttonText, { color: colors.ink }]}>{label}</Text>
+          <Icon
+            name={test.phase === 'recording' ? 'stop' : 'mic'}
+            color={colors.inkMuted}
+            size={18}
+          />
+          <Text style={[styles.buttonText, { color: colors.inkMuted }]}>{label}</Text>
         </Pressable>
       )}
     </View>
@@ -73,9 +79,17 @@ const styles = StyleSheet.create({
   panel: { alignSelf: 'stretch', borderWidth: 1, borderRadius: 16, padding: 14, gap: 12 },
   title: { fontSize: 15, fontFamily: fonts.bold },
   hint: { fontSize: 13, fontFamily: fonts.regular, lineHeight: 18 },
-  result: { gap: 6 },
+  result: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    borderWidth: 1,
+    borderRadius: 12,
+    padding: 12,
+  },
+  resultText: { flex: 1, gap: 4 },
   pill: {
-    alignSelf: 'flex-start',
+    alignSelf: 'center',
     borderRadius: 10,
     paddingHorizontal: 10,
     paddingVertical: 3,
@@ -90,9 +104,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 8,
     borderWidth: 1,
-    borderRadius: 14,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
   },
-  buttonText: { fontSize: 15, fontFamily: fonts.medium },
+  buttonText: { fontSize: 14, fontFamily: fonts.regular },
 });

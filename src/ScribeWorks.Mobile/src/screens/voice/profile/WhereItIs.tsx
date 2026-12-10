@@ -70,11 +70,17 @@ export function WhereItIs({
 
 const styles = StyleSheet.create({
   box: { borderWidth: 1, borderRadius: 20, overflow: 'hidden' },
-  line: { flexDirection: 'row', alignItems: 'center', padding: 16, gap: 12 },
+  line: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    gap: 12,
+  },
   divider: { borderBottomWidth: 1 },
   grow: { flex: 1 },
-  title: { fontFamily: fonts.bold, fontSize: 18 },
-  detail: { fontFamily: fonts.regular, fontSize: 16 },
-  pill: { borderRadius: 16, paddingHorizontal: 12, paddingVertical: 6 },
-  pillText: { fontFamily: fonts.bold, fontSize: 14 },
+  title: { fontFamily: fonts.bold, fontSize: 16 },
+  detail: { fontFamily: fonts.regular, fontSize: 13 },
+  pill: { borderRadius: 14, paddingHorizontal: 10, paddingVertical: 4, flexShrink: 0 },
+  pillText: { fontFamily: fonts.bold, fontSize: 12 },
 });

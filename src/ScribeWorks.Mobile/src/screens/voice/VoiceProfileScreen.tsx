@@ -187,9 +187,9 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderRadius: 16,
     paddingHorizontal: 20,
-    paddingVertical: 18,
+    paddingVertical: 14,
   },
-  actionText: { fontFamily: fonts.bold, fontSize: 18 },
+  actionText: { fontFamily: fonts.bold, fontSize: 16 },
   card: { borderWidth: 1, borderRadius: 16, padding: 16, gap: 4 },
   cardTitle: { fontFamily: fonts.bold, fontSize: 18 },
 });
