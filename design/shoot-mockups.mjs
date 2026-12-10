@@ -38,13 +38,19 @@ for (const theme of ['light', 'dark']) {
     if (!h) continue;
     // "SCR-3 · W6 · A recording with its summary" or "P10 · Summary on the phone"
     const parts = (await h.evaluate((e) => e.childNodes[0].textContent)).split('·').map((x) => x.trim());
-    const at = parts.findIndex((p) => /^[A-Z]{1,2}\d+$/.test(p));
+    // "W8", "W8c" or a range of variants such as "W7b–e"
+    const at = parts.findIndex((p) => /^[A-Z]{1,2}\d+[a-z]?(?:[–-][a-z])?$/.test(p));
     const id = at >= 0 ? parts[at] : parts[0];
     const name = slug(parts.slice(at + 1).join(' ')) || 'screen';
     // Skip frames drawn inside another frame, such as the small app pictures in a landing page.
     const frames = [];
     for (const f of await w.$$('.phone, .browser')) {
       if (await f.evaluate((e) => !e.parentElement.closest('.phone, .browser'))) frames.push(f);
+    }
+    // A screen drawn as bare cards on a stage (no phone or browser frame) is shot as the stage.
+    if (!frames.length) {
+      const stage = await w.$('.stage');
+      if (stage) frames.push(stage);
     }
     frames.forEach((f, i) => {
       const suffix = frames.length > 1 ? `-${String.fromCharCode(97 + i)}` : '';
