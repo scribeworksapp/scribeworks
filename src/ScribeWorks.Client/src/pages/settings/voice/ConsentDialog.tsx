@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { giveConsent } from '../../../api/voiceProfile';
 import type { VoiceConsent } from '../../../api/voiceProfileTypes';
+import { FileIcon } from '../../../components/icons';
 import { Dialog } from '../../../components/Dialog';
 
 export type ConsentDialogProps = {
@@ -61,18 +62,19 @@ export function ConsentDialog({ consent, onAgreed, onClose }: ConsentDialogProps
           {consent.paragraphs.map((p) => (
             <p key={p}>{p}</p>
           ))}
-          <p className="flex flex-wrap gap-x-4 gap-y-1">
+          <p className="flex flex-wrap gap-x-4 gap-y-1 pt-1">
             <a
-              className="text-signal underline"
+              className="inline-flex items-center gap-1 font-bold text-signal-text"
               href={consent.lawUrl}
               target="_blank"
               rel="noopener noreferrer"
             >
+              <FileIcon className="size-4" />
               Voice profiles and the law
             </a>
             {consent.policyUrl && (
               <a
-                className="text-signal underline"
+                className="font-bold text-signal-text"
                 href={consent.policyUrl}
                 target="_blank"
                 rel="noopener noreferrer"
@@ -91,8 +93,8 @@ export function ConsentDialog({ consent, onAgreed, onClose }: ConsentDialogProps
           />
           <span>{consent.tickLabel}</span>
         </label>
-        <label className="grid gap-1.5 text-meta text-ink-muted">
-          <span>{consent.signLabel}</span>
+        <label className="grid gap-1.5 text-ink-muted">
+          <span className="text-xs font-bold tracking-wider uppercase">{consent.signLabel}</span>
           <input
             className="field"
             value={name}

@@ -37,13 +37,13 @@ export function DeleteProfileDialog({ page, onDone, onClose }: DeleteProfileDial
   return (
     <Dialog title="Delete your voice profile?" role="alertdialog" onClose={onClose}>
       <div data-testid="delete-profile-dialog" className="grid gap-3">
-        <p className="text-ink">
+        <p className="text-ink-muted">
           {phones === 0
             ? 'Deletes it from the server now. '
             : `Deletes it from the server now and from ${phonesLabel(phones)} at their next sync. `}
           Names already in transcripts stay.
         </p>
-        <p className="text-meta text-ink-muted">
+        <p className="text-ink-muted">
           ScribeWorks stops labelling you in new recordings. The record that you agreed is kept,
           without the voice print. You can make a new profile any time.
         </p>
@@ -58,7 +58,7 @@ export function DeleteProfileDialog({ page, onDone, onClose }: DeleteProfileDial
           </button>
           <button
             type="button"
-            className="btn-signal"
+            className="btn-signal bg-danger hover:bg-danger/85"
             disabled={busy}
             onClick={() => void confirm()}
           >
