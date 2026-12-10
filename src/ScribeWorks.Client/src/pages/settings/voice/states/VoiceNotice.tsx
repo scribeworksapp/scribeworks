@@ -13,12 +13,14 @@ export function VoiceNotice({ icon, title, line, action }: Props) {
   return (
     <div
       data-testid="voice-notice"
-      className="panel grid grid-cols-[auto_1fr] items-start gap-x-3 gap-y-1 bg-ground p-4"
+      className={`grid grid-cols-[auto_1fr] items-start gap-x-2 gap-y-1 rounded-xl p-3 ${
+        action ? 'bg-wait-soft' : 'border border-edge-strong bg-ground'
+      }`}
     >
-      <span className="mt-0.5 text-ink-muted">{icon}</span>
+      <span className={`mt-0.5 ${action ? 'text-wait' : 'text-ink-muted'}`}>{icon}</span>
       <div className="grid gap-1">
         <b className="text-ink">{title}</b>
-        <p className="text-meta text-ink-muted">{line}</p>
+        <p className="text-meta text-ink-dim">{line}</p>
         {action && (
           <div className="mt-2">
             <button type="button" className="btn-signal" onClick={action.onClick}>

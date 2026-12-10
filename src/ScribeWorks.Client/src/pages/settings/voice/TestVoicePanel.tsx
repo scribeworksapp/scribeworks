@@ -5,6 +5,13 @@ import { MicNotice } from './read/MicNotice';
 import { TEST_MS, errorCode, strengthWords, testProblem } from './read/readSteps';
 import { useMicChunk } from './useMicChunk';
 
+// S5 pills (mock-up .res .pill): Strong p-ok, OK p-run, Weak p-wait.
+const strengthTint = {
+  strong: 'bg-ok-soft text-ok',
+  ok: 'bg-info-soft text-info',
+  weak: 'bg-wait-soft text-wait',
+} as const;
+
 export type TestVoicePanelProps = { onClose: () => void };
 
 // S5: say a few words and see how well they match the profile: Strong, OK or Weak, never a number.
@@ -78,11 +85,15 @@ export function TestVoicePanel({ onClose }: TestVoicePanelProps) {
       <MicNotice state={mic.state} onTryAgain={again} />
       {problem && <p role="alert">{problem}</p>}
       {result && words && (
-        <div data-testid="test-result" data-strength={result.strength} className="grid gap-1">
+        <div
+          data-testid="test-result"
+          data-strength={result.strength}
+          className="grid grid-cols-[auto_1fr] items-center gap-x-3 gap-y-0.5 rounded-xl border border-edge bg-panel p-3"
+        >
           <span
             role="img"
             aria-label={result.label}
-            className="w-fit rounded-full border border-edge-strong px-2.5 py-0.5 text-meta font-bold text-ink"
+            className={`row-span-2 min-w-14 rounded-full px-2.5 py-0.5 text-center text-meta font-bold ${strengthTint[result.strength]}`}
           >
             {result.strength === 'strong' ? 'Strong' : result.strength === 'ok' ? 'OK' : 'Weak'}
           </span>
