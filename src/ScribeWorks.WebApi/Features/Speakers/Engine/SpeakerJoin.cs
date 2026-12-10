@@ -22,7 +22,8 @@ public static class SpeakerJoin
 
     public record JoinedTurn(int StartMs, int EndMs, int Speaker);
 
-    public record JoinResult(IReadOnlyList<JoinedTurn> Turns, int Count);
+    // SpeakerOf maps each window speaker with a centroid to its joined speaker, numbered as in Turns.
+    public record JoinResult(IReadOnlyList<JoinedTurn> Turns, int Count, IReadOnlyDictionary<(int Window, int Local), int> SpeakerOf);
 
     // A window speaker that has a centroid. SpeechSeconds is the seconds of speech in the window.
     private sealed record Local(int Window, int Speaker, double[] Centroid, double SpeechSeconds);
@@ -86,7 +87,8 @@ public static class SpeakerJoin
         var numbers = Number(clusters.Count > 0 ? clusters.Count : 1, turns);
         return new JoinResult(
             turns.Select(turn => turn with { Speaker = numbers[turn.Speaker] }).ToList(),
-            turns.Select(turn => turn.Speaker).Distinct().Count());
+            turns.Select(turn => turn.Speaker).Distinct().Count(),
+            clusterOf.ToDictionary(pair => pair.Key, pair => numbers[pair.Value]));
     }
 
     // 1-based speaker numbers in the order of each speaker's first turn (the SpeakerResults rule). The result is the number of

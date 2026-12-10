@@ -9,6 +9,10 @@ public static class SpeakerModels
     public const string SEGMENTATION_FILE = "segmentation.onnx";
     public const string EMBEDDING_FILE = "embedding.onnx";
 
+    // The sha256 of embedding.onnx, as pinned in src/tools/speaker-models.sha256. A voice profile carries it, so a profile made
+    // with another model is known to be stale.
+    public const string EMBEDDING_SHA = "53cab20ba8f2eb2f6e2d89ecc18e88ef3222169b61b4419cbc13666744a4574b";
+
     public static string Folder =>
         Environment.GetEnvironmentVariable(FOLDER_SETTING) is { Length: > 0 } folder ? folder : DEFAULT_FOLDER;
 

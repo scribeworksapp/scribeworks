@@ -212,6 +212,13 @@ export interface JoinedTurn {
   speaker: number;
 }
 
+export interface JoinResult {
+  turns: JoinedTurn[];
+  count: number;
+  /** Each window speaker with a centroid, keyed "window:local", to its joined speaker, numbered as in turns. */
+  speakerOf: Map<string, number>;
+}
+
 /** Ms between two turns; 0 when they touch or overlap. */
 function gapMs(a: { startMs: number; endMs: number }, b: { startMs: number; endMs: number }) {
   return Math.max(0, a.startMs - b.endMs, b.startMs - a.endMs);
@@ -228,11 +235,9 @@ function gapMs(a: { startMs: number; endMs: number }, b: { startMs: number; endM
  *     overlap is gap 0, a tie goes to the earlier turn (smaller startMs, then endMs, then window order) (D40).
  *     If no turn has a centroid, every turn is one speaker.
  *  6. Number the clusters 1.. by first turn.
+ *  speakerOf maps every window speaker that has a centroid ("window:local") to its joined speaker number.
  */
-export function joinWindows(
-  windows: WindowResult[],
-  options: JoinWindowsOptions,
-): { turns: JoinedTurn[]; count: number } {
+export function joinWindows(windows: WindowResult[], options: JoinWindowsOptions): JoinResult {
   const ordered = [...windows].sort((a, b) => a.index - b.index);
   const locals: LocalSpeaker[] = ordered.flatMap((w) =>
     w.speakers.flatMap((s) =>
@@ -290,6 +295,7 @@ export function joinWindows(
   return {
     turns: turns.map((t) => ({ ...t, speaker: numbers[t.speaker] ?? 0 })),
     count: new Set(turns.map((t) => t.speaker)).size,
+    speakerOf: new Map([...clusterOf].map(([key, k]) => [key, numbers[k] ?? 0])),
   };
 }
 
