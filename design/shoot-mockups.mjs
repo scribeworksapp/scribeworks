@@ -47,8 +47,8 @@ for (const theme of ['light', 'dark']) {
     for (const f of await w.$$('.phone, .browser')) {
       if (await f.evaluate((e) => !e.parentElement.closest('.phone, .browser'))) frames.push(f);
     }
-    // A screen drawn as bare cards on a stage (no phone or browser frame) is shot as the stage.
-    if (!frames.length) {
+    // A screen with an id drawn as bare cards on a stage (no phone or browser frame) is shot as the stage.
+    if (!frames.length && at >= 0) {
       const stage = await w.$('.stage');
       if (stage) frames.push(stage);
     }
