@@ -28,9 +28,9 @@ A browser's connection closes when the cookie it opened with expires. A phone's 
 
 ## SCRIBEWORKS_PUBLIC_URL and the origin check
 
-So that another website can't open the hub with a signed-in person's cookie, the server refuses (403) any `/hubs` request whose `Origin` header differs from ScribeWorks' own origin. Its own origin is the scheme, host and port of `SCRIBEWORKS_PUBLIC_URL`. When that is unset, the server uses the scheme and host of the request itself.
+So that another website can't open the hub with a signed-in person's cookie, the server refuses (403) any `/hubs` request whose `Origin` header differs from ScribeWorks' own origin. Its own origin is the scheme, host and port of `SCRIBEWORKS_PUBLIC_URL`, and of each origin in `SCRIBEWORKS_EXTRA_PUBLIC_URLS`. When the public URL is unset, the server uses the scheme and host of the request itself. A public URL that is set but not an absolute http(s) URL still refuses every browser, extras included.
 
-That means the web app must be opened at exactly the origin in `SCRIBEWORKS_PUBLIC_URL`. When it isn't, the pages still load but every live connection gets a 403, and screens stop updating by themselves. These setups hit it:
+That means the web app must be opened at exactly the origin in `SCRIBEWORKS_PUBLIC_URL`, or at one listed in `SCRIBEWORKS_EXTRA_PUBLIC_URLS`. When it isn't, the pages still load but every live connection gets a 403, and screens stop updating by themselves. These setups hit it:
 
 - `src/docker-compose.yml` defaults `SCRIBEWORKS_PUBLIC_URL` to `http://localhost:8080`. Opening the app by the machine's LAN IP, or by any other host name, sends a different `Origin` and is refused. Set `SCRIBEWORKS_PUBLIC_URL` to the address people really type.
 - Behind a TLS proxy, browsers send `Origin: https://…`, while the container sees plain `http`. With `SCRIBEWORKS_PUBLIC_URL` unset, the two never match. Set it to the public `https` address, such as `SCRIBEWORKS_PUBLIC_URL=https://scribe.example.com`.

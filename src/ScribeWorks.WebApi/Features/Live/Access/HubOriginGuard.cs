@@ -7,7 +7,8 @@ namespace ScribeWorks.WebApi.Features.Live.Access;
 // Contract L3's origin rule: another site's page can't open /hubs with a person's cookie. A request under /hubs (negotiate,
 // the WebSocket upgrade, and every SSE or long-polling request) whose Origin header is not ScribeWorks' own answers 403
 // { "error": "cross_site" }. ScribeWorks' own origin is SCRIBEWORKS_PUBLIC_URL's, read on each request, or the request's own
-// scheme and host when that is unset. A request with no Origin is not a browser on another site, so it passes.
+// scheme and host when that is unset. SCRIBEWORKS_EXTRA_PUBLIC_URLS are further origins of this same server. A request
+// with no Origin is not a browser on another site, so it passes.
 //
 // A device-bearer request (the Authorization header, or the access_token query) that carries no session cookie passes
 // whatever its Origin: React Native sends an Origin of its own, and another site can't make a browser send the phone's
@@ -53,7 +54,7 @@ public sealed class HubOriginGuard(RequestDelegate next, IConfiguration configur
                 DeviceSignIn.PUBLIC_URL_SETTING,
                 publicUrl);
         }
-        return HubOrigin.IsForeign(request, publicUrl);
+        return HubOrigin.IsForeign(request, publicUrl, PublicOrigins.Extra(configuration));
     }
 
     private static bool IsCookielessDeviceBearer(HttpRequest request)

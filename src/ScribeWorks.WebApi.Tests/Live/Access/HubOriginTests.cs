@@ -7,6 +7,7 @@ using Microsoft.Extensions.Logging;
 using ScribeWorks.WebApi.Features.DeviceSessions;
 using ScribeWorks.WebApi.Features.Live;
 using ScribeWorks.WebApi.Features.Live.Access;
+using ScribeWorks.WebApi.Infrastructure;
 using ScribeWorks.WebApi.Infrastructure.Identity;
 using ScribeWorks.WebApi.Tests.Auth;
 using ScribeWorks.WebApi.Tests.DeviceSessions;
@@ -61,6 +62,24 @@ public sealed class HubOriginTests : DeviceSignInFixture
     }
 
     [Test]
+    public async Task Negotiate_WhenOriginIsAnExtraPublicUrl_ShouldConnect()
+    {
+        await using var host = WithUrls("https://scribe.example.test", "https://phone.scribe.example.test/");
+
+        (await NegotiateAsync(host, "https://phone.scribe.example.test")).StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await NegotiateAsync(host, "https://phone.scribe.example.test:443")).StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await NegotiateAsync(host, "https://other.example.test")).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+    }
+
+    [Test]
+    public async Task Negotiate_WhenPublicUrlDoesNotParse_ShouldIgnoreExtraPublicUrls()
+    {
+        await using var host = WithUrls("scribe.example.test", "https://phone.scribe.example.test");
+
+        (await NegotiateAsync(host, "https://phone.scribe.example.test")).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+    }
+
+    [Test]
     public async Task Negotiate_WhenPublicUrlDoesNotParse_ShouldBe403AndWarnOnce()
     {
         await using var publicHost = WithPublicUrl("scribe.example.test");
@@ -86,9 +105,15 @@ public sealed class HubOriginTests : DeviceSignInFixture
         (await ErrorOf(response)).ShouldBe(AuthSetup.NOT_SIGNED_IN);
     }
 
-    private WebApplicationFactory<ApiMarker> WithPublicUrl(string publicUrl)
+    private WebApplicationFactory<ApiMarker> WithPublicUrl(string publicUrl) => WithUrls(publicUrl, extra: null);
+
+    private WebApplicationFactory<ApiMarker> WithUrls(string publicUrl, string? extra)
         => Factory.WithWebHostBuilder(builder => builder.ConfigureAppConfiguration((_, config)
-            => config.AddInMemoryCollection(new Dictionary<string, string?> { [DeviceSignIn.PUBLIC_URL_SETTING] = publicUrl })));
+            => config.AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                [DeviceSignIn.PUBLIC_URL_SETTING] = publicUrl,
+                [PublicOrigins.EXTRA_URLS_SETTING] = extra,
+            })));
 
     // The hub's negotiate request as the bootstrap admin's browser, with this Origin.
     private static async Task<HttpResponseMessage> NegotiateAsync(WebApplicationFactory<ApiMarker> host, string origin)

@@ -41,6 +41,7 @@ use, cached for an hour, and re-read at most once a minute when a token names a 
 | `SCRIBEWORKS_AUTH_PROXY_REQUIRE_APPROVAL` | `false` | `true` makes a new person wait for an admin to approve them. Any value but `true` or `false` stops startup. |
 | `SCRIBEWORKS_TRUSTED_PROXIES` | unset | Comma-separated CIDRs or single addresses, such as `172.18.0.0/16, fd00::/8`. See below. |
 | `SCRIBEWORKS_PUBLIC_URL` | unset | The address people and phones reach the server at, such as `https://scribe.example.com`. Set it behind a proxy. |
+| `SCRIBEWORKS_EXTRA_PUBLIC_URLS` | unset | Comma-separated absolute http(s) origins that are this same server. A request whose host matches one uses that origin as the phone's sign-in issuer. An entry that isn't an absolute http(s) URL stops startup. |
 
 **`SCRIBEWORKS_TRUSTED_PROXIES`** does two jobs. In header mode, it lists who may send the identity header. In every mode,
 a request from one of those addresses takes its client address from the last `X-Forwarded-For` entry (one hop). `X-Forwarded-Proto` and
@@ -48,7 +49,10 @@ a request from one of those addresses takes its client address from the last `X-
 trusted for the header. An entry that isn't a CIDR or an address stops startup.
 
 **`SCRIBEWORKS_PUBLIC_URL`** matters here because the phone's sign-in issuer comes from it. Without it, the issuer is the
-server's internal address, which the phone can't use, and the server logs a warning at startup.
+server's internal address, which the phone can't use, and the server logs a warning at startup. When the server is also
+reached on another hostname, list that origin in `SCRIBEWORKS_EXTRA_PUBLIC_URLS`. A request whose host matches it gets
+that origin as the issuer, so the phone is not sent back to `SCRIBEWORKS_PUBLIC_URL`. The match uses the request's host,
+not `X-Forwarded-Host`.
 
 ## People
 

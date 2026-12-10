@@ -34,7 +34,8 @@ public sealed partial class DeviceSignIn(
 
     private const string NOT_FOUND = "not_found";
 
-    // origin is the request's own, used when the server has no SCRIBEWORKS_PUBLIC_URL (for example behind a proxy).
+    // origin is the request's own. The issuer is SCRIBEWORKS_PUBLIC_URL, or an extra public URL when the request's
+    // host is that one, and the request's own origin only when neither is set.
     public async Task<DeviceSignInCodeView> MintAsync(DeviceSignInCodeRequest request, string origin)
     {
         var challenge = Required(request.Challenge, ChallengePattern());
@@ -46,7 +47,7 @@ public sealed partial class DeviceSignIn(
         }
         var user = await accounts.FindAsync(currentUser.Id!.Value) ?? throw new NotFoundException(NOT_FOUND);
         var code = await sessions.MintCodeAsync(user.Id, deviceName, challenge);
-        var issuer = (configuration[PUBLIC_URL_SETTING] ?? origin).TrimEnd('/');
+        var issuer = PublicOrigins.Issuer(configuration, origin);
         return new DeviceSignInCodeView($"{REDIRECT}?code={code}&state={state}&iss={Uri.EscapeDataString(issuer)}");
     }
 
