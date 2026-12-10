@@ -50,7 +50,7 @@ export function AdminVoiceSection() {
 
   if (failed) {
     return (
-      <div className="grid gap-3">
+      <div data-testid="admin-voice-section" className="grid gap-3">
         <p role="alert">Couldn't load voice profiles.</p>
         <div>
           <button
@@ -67,14 +67,18 @@ export function AdminVoiceSection() {
       </div>
     );
   }
-  if (!view) return null;
+  if (!view) return <div data-testid="admin-voice-section" />;
 
-  const send = async (request: AdminVoiceRequest): Promise<boolean> => {
+  // keepMonths: typed months still waiting for their own PUT, which the answer must not overwrite.
+  const send = async (request: AdminVoiceRequest, keepMonths?: string): Promise<boolean> => {
     setBusy(true);
     setError(null);
     try {
       const next = await setAdminVoice(request);
-      if (mounted.current) show(next);
+      if (mounted.current) {
+        show(next);
+        if (keepMonths !== undefined) setMonths(keepMonths);
+      }
       return true;
     } catch (caught) {
       if (!mounted.current) return false;
@@ -107,7 +111,10 @@ export function AdminVoiceSection() {
 
   const save = async () => {
     // A changed link is sent first, then the months.
-    if (urlChanged && (await send({ policyUrl: url.trim(), checklist: true }))) {
+    if (
+      urlChanged &&
+      (await send({ policyUrl: url.trim(), checklist: true }, monthsChanged ? months : undefined))
+    ) {
       setDialog(null);
       if (monthsChanged) await send({ unusedMonths: monthsNumber });
     } else if (!urlChanged) {

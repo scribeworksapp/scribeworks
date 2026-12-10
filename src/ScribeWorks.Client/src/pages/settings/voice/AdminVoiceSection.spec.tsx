@@ -324,9 +324,36 @@ test('Admin_WhenLoadFails_ShouldOfferTryAgain', async ({ mount, page }) => {
   });
   await mount(<AdminVoiceStory />);
 
+  await expect(page.getByTestId('admin-voice-section')).toBeAttached();
   await expect(page.getByRole('alert')).toHaveText("Couldn't load voice profiles.");
   await page.getByRole('button', { name: 'Try again', exact: true }).click();
 
+  await expect(turnOn(page)).toBeVisible();
   await expect(page.getByTestId('admin-voice-section')).toBeVisible();
   await expect(page.getByRole('alert')).toHaveCount(0);
+});
+
+test('Admin_WhenOn_NewUrlAndMonths_ShouldKeepTheTypedMonthsIfTheMonthsSaveFails', async ({
+  mount,
+  page,
+}) => {
+  await serve(
+    page,
+    () => on,
+    (body, route) =>
+      body.unusedMonths
+        ? route.fulfill({ status: 500, json: { error: 'server_error' } })
+        : route.fulfill({ json: applied(body) }),
+  );
+  await mount(<AdminVoiceStory />);
+
+  await link(page).fill('https://scribe.example.com/new-policy');
+  await page.getByLabel('Delete a profile after', { exact: true }).fill('6');
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  const dialog = page.getByRole('alertdialog');
+  for (const box of await dialog.getByRole('checkbox').all()) await box.check();
+  await dialog.getByRole('button', { name: 'Change the link', exact: true }).click();
+
+  await expect(page.getByRole('alert')).toHaveText("Couldn't save. Try again.");
+  await expect(page.getByLabel('Delete a profile after', { exact: true })).toHaveValue('6');
 });
