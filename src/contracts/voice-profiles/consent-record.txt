@@ -1,0 +1,3 @@
+at	version	hash	signedName	locale	client	policyUrl
+2026-12-06T09:15:42Z	1	3f5a7c9e1b2d4f60718293a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e0f1a2b3c4	Lena Fischer	en-GB	web	https://scribe.example.com/retention-policy
+2026-12-08T18:02:07Z	1	3f5a7c9e1b2d4f60718293a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e0f1a2b3c4	Lena Fischer		Pixel 9	
