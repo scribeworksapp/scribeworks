@@ -108,4 +108,25 @@ describe('useMicChunk', () => {
     await act(async () => root.unmount());
     expect(stopTrack).toHaveBeenCalledTimes(1);
   });
+
+  test('unmount while the prompt is open stops the granted tracks', async () => {
+    let grant: (stream: unknown) => void = () => undefined;
+    setMediaDevices({
+      getUserMedia: () => new Promise((resolve) => (grant = resolve)),
+    });
+    const root = await mount();
+    let starting: Promise<void> = Promise.resolve();
+    await act(async () => {
+      starting = mic.start();
+    });
+    expect(mic.state).toBe('asking');
+    await act(async () => root.unmount());
+    expect(stopTrack).not.toHaveBeenCalled();
+
+    await act(async () => {
+      grant({ getTracks: () => [{ stop: stopTrack }] });
+      await starting;
+    });
+    expect(stopTrack).toHaveBeenCalledTimes(1);
+  });
 });
