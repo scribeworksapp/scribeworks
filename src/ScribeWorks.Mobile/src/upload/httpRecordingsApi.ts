@@ -29,7 +29,7 @@ export interface HttpPorts {
   uploadFile(
     url: string,
     uri: string,
-    options: { method: 'PUT'; headers: Record<string, string> },
+    options: { method: 'PUT' | 'POST'; headers: Record<string, string> },
   ): Promise<FileUploadResult>;
 }
 

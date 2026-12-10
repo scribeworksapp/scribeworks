@@ -1,7 +1,12 @@
+import * as SecureStore from 'expo-secure-store';
 import type { VoicePrintStore } from '../core/voice/VoicePrintStore';
-import { createFakeVoicePrintStore } from '../core/voice/fakeVoicePrintStore';
+import { createSecureVoicePrintStore } from '../voice/secureVoicePrintStore';
+import { createFileVoicePrintMarker } from '../voice/voicePrintMarker';
 
-// TODO: keep the print in secure storage, readable after the first unlock and never backed up.
 export function createVoicePrintStore(): VoicePrintStore {
-  return createFakeVoicePrintStore();
+  return createSecureVoicePrintStore(
+    SecureStore,
+    { keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY },
+    createFileVoicePrintMarker(),
+  );
 }
