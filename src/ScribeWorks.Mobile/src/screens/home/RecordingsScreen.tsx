@@ -321,7 +321,9 @@ export function RecordingsScreen({ now = () => new Date() }: { now?: () => Date 
             Tap Record to capture one, or add audio from Sources.
           </Text>
           <Tappable accessibilityRole="button" onPress={() => router.push('/sources')}>
-            <Text style={[type.body, styles.bold, { color: colors.signalText }]}>Open Sources</Text>
+            <Text {...chromeText} style={[type.body, styles.bold, { color: colors.signalText }]}>
+              Open Sources
+            </Text>
           </Tappable>
         </View>
       ) : rows.length === 0 ? (
@@ -388,7 +390,7 @@ function SourceTile({ kind }: { kind: SourceKind }) {
   const { colors } = useTheme();
   return (
     <View style={[styles.tile, { backgroundColor: colors.ground, borderColor: colors.edge }]}>
-      <Icon name={sourceIcons[kind]} color={colors.ink} size={20} />
+      <Icon name={sourceIcons[kind]} color={colors.ink} size={16} />
     </View>
   );
 }
@@ -512,16 +514,16 @@ const styles = StyleSheet.create({
   },
   deviceCard: { flexDirection: 'row', alignItems: 'center', gap: space.m },
   tile: {
-    width: 40, // the mock-up's source tile (p2-recordings-light.png)
-    height: 40,
-    borderRadius: radius.control,
+    width: 32, // P2's row source tile (.rr .si): 32 × 32, radius 8, 16 dp icon
+    height: 32,
+    borderRadius: 8,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
   deviceBody: { flex: 1, gap: space.xs },
   empty: { flex: 1, justifyContent: 'center', alignItems: 'center', gap: space.s },
-  groups: { paddingHorizontal: space.edge, paddingBottom: 140 },
+  groups: { paddingHorizontal: space.edge, paddingBottom: 140 }, // P2: clear of Import and the record button
   groupCard: { borderWidth: 1, borderRadius: radius.card, overflow: 'hidden' },
   note: { paddingHorizontal: space.xs, paddingTop: space.s },
   row: {
@@ -539,7 +541,7 @@ const styles = StyleSheet.create({
     gap: space.s,
   },
   rowTitle: { flex: 1, flexShrink: 1, minWidth: 0 },
-  rowBar: { position: 'absolute', left: space.m + 40 + space.m, right: space.m, bottom: 4 },
+  rowBar: { position: 'absolute', left: space.m + 32 + space.m, right: space.m, bottom: 4 }, // P2: under the text, clear of the tile
   metaLine: { flexDirection: 'row', alignItems: 'center', columnGap: space.xs },
   metaText: { flexShrink: 1 },
   accessPill: {
