@@ -1,3 +1,4 @@
+/* eslint-disable scribeworks/no-raw-font-size -- SCR-1133: removed when this file is brought into line */
 import { Tabs } from 'expo-router';
 import { Text } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';

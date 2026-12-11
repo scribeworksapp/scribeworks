@@ -1,3 +1,4 @@
+/* eslint-disable scribeworks/no-raw-pressable, scribeworks/no-raw-font-size -- SCR-1133: removed when this file is brought into line */
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { CleanupAction, CleanupBanner, CleanupView } from '../../../core/cleanup/types';
 import { fonts, useTheme } from '../../../theme';

@@ -1,3 +1,4 @@
+/* eslint-disable scribeworks/no-raw-pressable -- SCR-1133: removed when this file is brought into line */
 import type { FC } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { SpeakerRow } from '../../../core/speakers/SpeakersApi';

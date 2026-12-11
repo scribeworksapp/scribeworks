@@ -1,3 +1,4 @@
+/* eslint-disable scribeworks/no-raw-font-size -- SCR-1133: removed when this file is brought into line */
 import { StyleSheet, Switch, Text, View } from 'react-native';
 import type { WebhooksSummary } from '../../core/webhooks/WebhooksApi';
 import { fonts, Icon, useTheme } from '../../theme';

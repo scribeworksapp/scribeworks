@@ -1,3 +1,4 @@
+/* eslint-disable scribeworks/no-raw-font-size -- SCR-1133: removed when this file is brought into line */
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { fonts, useTheme } from '../../theme';
 import { screenTestIds } from '../screenTestIds';
