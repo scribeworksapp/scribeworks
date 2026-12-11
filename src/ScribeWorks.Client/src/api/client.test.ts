@@ -99,4 +99,54 @@ describe('client', () => {
 
     expect((error as ApiError).field).toBeUndefined();
   });
+
+  describe('sendBlob', () => {
+    it('sendBlob sends the blob as the body with its own content type', async () => {
+      const fetchMock = stubFetch(200, { ok: true });
+      const blob = new Blob(['abc'], { type: 'audio/webm;codecs=opus' });
+
+      await expect(api.sendBlob('POST', '/api/voice-profile/test', blob)).resolves.toEqual({
+        ok: true,
+      });
+
+      const [path, init] = fetchMock.mock.calls[0];
+      expect(path).toBe('/api/voice-profile/test');
+      expect(init.method).toBe('POST');
+      expect(init.body).toBe(blob);
+      expect(init.headers['Content-Type']).toBe('audio/webm;codecs=opus');
+      expect(init.credentials).toBe('same-origin');
+    });
+
+    it('sendBlob uses application/octet-stream for a blob with no type', async () => {
+      const fetchMock = stubFetch(200, {});
+
+      await api.sendBlob('POST', '/api/voice-profile/test', new Blob(['abc']));
+
+      expect(fetchMock.mock.calls[0][1].headers['Content-Type']).toBe('application/octet-stream');
+    });
+
+    it('sendBlob rejects with the API error code', async () => {
+      stubFetch(400, { error: 'bad_audio' });
+
+      const error = await api
+        .sendBlob('POST', '/api/voice-profile/test', new Blob(['x'], { type: 'audio/wav' }))
+        .catch((e: unknown) => e);
+
+      expect(error).toBeInstanceOf(ApiError);
+      expect(error).toMatchObject({ status: 400, message: 'bad_audio' });
+    });
+
+    it('sendBlob sends a 401 to sign-in', async () => {
+      window.history.pushState({}, '', '/settings');
+      stubFetch(401);
+      const onUnauthorized = vi.fn();
+      setOnUnauthorized(onUnauthorized);
+
+      await expect(
+        api.sendBlob('POST', '/api/voice-profile/test', new Blob(['x'], { type: 'audio/wav' })),
+      ).rejects.toThrow(ApiError);
+
+      expect(onUnauthorized).toHaveBeenCalledWith('/sign-in?returnTo=%2Fsettings');
+    });
+  });
 });

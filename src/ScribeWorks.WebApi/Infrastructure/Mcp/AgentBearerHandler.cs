@@ -67,6 +67,10 @@ public sealed class AgentBearerHandler(
             return Refused();
         }
         await services.GetRequiredService<IAgentTokens>().TouchAsync(agent.ConnectionId);
+        if (user.State == UserState.Approved)
+        {
+            await services.GetRequiredService<ILastSeen>().TouchAsync(user.Id);
+        }
         var principal = SessionPrincipal.For(user, Scheme.Name);
         ((ClaimsIdentity)principal.Identity!).AddClaims(
         [

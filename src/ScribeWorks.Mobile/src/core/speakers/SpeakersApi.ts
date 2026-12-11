@@ -21,6 +21,8 @@ export interface SpeakerRow {
   lines: number;
   isShort: boolean;
   samples: SpeakerSample[];
+  // Whether the owner's voice profile named this speaker; null on the phone's own rows.
+  match: 'matched' | 'suggested' | null;
 }
 
 export interface SpeakerTimelineEntry {

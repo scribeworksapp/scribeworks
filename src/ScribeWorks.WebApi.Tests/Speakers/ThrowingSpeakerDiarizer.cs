@@ -7,7 +7,7 @@ public sealed class ThrowingSpeakerDiarizer : ISpeakerDiarizer
 {
     public string EngineLabel => "missing-models";
 
-    public Task<IReadOnlyList<SpeakerTurn>> DiarizeAsync(string audioPath, int? expectedSpeakers, IProgress<int> progress, CancellationToken cancellationToken)
+    public Task<Diarization> DiarizeAsync(string audioPath, int? expectedSpeakers, bool wantVoices, IProgress<int> progress, CancellationToken cancellationToken)
     {
         SpeakerModels.RequireFiles(Path.Combine(Path.GetTempPath(), $"no-speaker-models-{Guid.NewGuid():N}"));
         throw new InvalidOperationException("RequireFiles should have thrown.");

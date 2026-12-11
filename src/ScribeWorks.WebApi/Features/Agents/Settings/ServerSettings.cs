@@ -8,4 +8,16 @@ public class ServerSettings
     public int Id { get; set; }
 
     public bool AgentsEnabled { get; set; }
+
+    public const int VOICE_POLICY_URL_MAX = 500;
+
+    public const int VOICE_UNUSED_MONTHS_DEFAULT = 12;
+
+    // The admin switch for voice profiles (off until an admin turns it on), how many months a profile may go unused before it
+    // expires (1 to 24), and the page people read before they consent (an absolute http(s) address, or null).
+    public bool VoiceProfilesEnabled { get; set; }
+
+    public int VoiceUnusedMonths { get; set; } = VOICE_UNUSED_MONTHS_DEFAULT;
+
+    public string? VoicePolicyUrl { get; set; }
 }

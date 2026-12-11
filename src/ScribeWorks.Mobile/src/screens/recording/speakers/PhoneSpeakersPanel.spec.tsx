@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
 import { createMemoryRepo } from '../../../core/recordings/memoryRepo';
 import { rowWithSpeakers, turnsFourSpeakers } from '../../../core/recordings/speakerRows.fixture';
 import type { LocalRecording } from '../../../core/recordings/types';
@@ -140,5 +140,35 @@ describe('PhoneSpeakersPanel', () => {
     );
     await fireEvent.press(await screen.findByTestId('change-people'));
     expect(screen.getByTestId('people-sheet')).toBeOnTheScreen();
+  });
+
+  it("you-mark mounts once, on the owner's first turn", async () => {
+    const { rec, services } = await seeded('done', {
+      speakers: { where: 'phone', count: 4, owner: { number: 2, score: 0.61, modelSha: 'sha' } },
+    });
+    await render(
+      <ServicesProvider overrides={services}>
+        <PhoneSpeakersPanel rec={rec} />
+      </ServicesProvider>,
+    );
+    await screen.findByTestId('phone-speakers-panel');
+
+    const marks = screen.getAllByTestId('you-mark');
+    expect(marks).toHaveLength(1);
+    // Speaker 2 has four turns; the mark is inside the first of their headers.
+    const headers = screen.getAllByTestId('speaker-name-speaker-2');
+    expect(within(headers[0]).getAllByTestId('you-mark')).toHaveLength(1);
+  });
+
+  it('no you-mark without an owner', async () => {
+    const { rec, services } = await seeded('done');
+    await render(
+      <ServicesProvider overrides={services}>
+        <PhoneSpeakersPanel rec={rec} />
+      </ServicesProvider>,
+    );
+    await screen.findByTestId('phone-speakers-panel');
+
+    expect(screen.queryByTestId('you-mark')).toBeNull();
   });
 });

@@ -40,6 +40,7 @@ function mount(
   answer: Me | (() => Me),
   connections: FakeLiveConnection[] = [],
   repo = createFakeRecordingsRepo(),
+  syncVoicePrint: () => Promise<void> = async () => undefined,
 ) {
   const api = {
     ...createFakeRecordingsApi(),
@@ -51,7 +52,7 @@ function mount(
     return connection;
   };
   return render(
-    <ServicesProvider overrides={{ session, api, live, repo }}>
+    <ServicesProvider overrides={{ session, api, live, repo, syncVoicePrint }}>
       <SessionGate>
         <Text testID="app">app</Text>
       </SessionGate>
@@ -114,6 +115,21 @@ describe('gate', () => {
     });
 
     await waitFor(() => expect(screen.queryByTestId(gateTestIds.waiting)).toBeNull());
+  });
+
+  it('live accountChanged syncs the voice print', async () => {
+    const session = createFakeSessionStore(sessionWith(me('approved')));
+    const connections: FakeLiveConnection[] = [];
+    const syncVoicePrint = jest.fn(async () => undefined);
+    await mount(session, me('approved'), connections, createFakeRecordingsRepo(), syncVoicePrint);
+    // Once at start.
+    expect(syncVoicePrint).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      connections[0].deliver({ type: 'accountChanged' });
+    });
+
+    expect(syncVoicePrint).toHaveBeenCalledTimes(2);
   });
 
   it('session ended from the web signs out', async () => {

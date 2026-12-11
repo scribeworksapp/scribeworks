@@ -38,6 +38,8 @@ export function phoneSpeakerRows(
   segments: Segment[],
   turns: SpeakerTurn[],
   names: Record<number, string>,
+  // The speaker the phone's voice print matched, if any: that row is marked as suggested.
+  ownerNumber?: number | null,
 ): PhoneSpeakerView {
   const talk = new Map<number, number>();
   const spans =
@@ -73,6 +75,7 @@ export function phoneSpeakerRows(
         lines: mine.length,
         isShort: talkMs < shortUnderMs,
         samples,
+        match: number === ownerNumber ? 'suggested' : null,
       };
     });
 

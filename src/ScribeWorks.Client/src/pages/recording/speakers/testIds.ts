@@ -11,4 +11,8 @@ export const testIds = {
   splitMenu: 'split-menu',
   mergePreview: 'merge-preview',
   placeholderClose: 'placeholder-close',
+  matchChip: 'match-chip',
+  isThisYou: 'is-this-you',
+  notMeMenuItem: 'not-me-menu-item',
+  matchNote: 'match-note',
 } as const;

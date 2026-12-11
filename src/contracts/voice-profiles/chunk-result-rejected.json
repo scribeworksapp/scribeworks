@@ -1,0 +1,11 @@
+{
+  "step": 2,
+  "accepted": false,
+  "reason": "too_quiet",
+  "reasonLabel": "Too quiet — move closer",
+  "speechMs": 3100,
+  "totalSpeechMs": 9400,
+  "neededMs": 30000,
+  "minimumMs": 20000,
+  "ready": false
+}

@@ -1,0 +1,17 @@
+{
+  "enabled": false,
+  "unusedMonths": 12,
+  "policyUrl": null,
+  "checklist": [
+    "We have published the retention policy above",
+    "People here can't be made to create a profile",
+    "We've read Voice profiles and the law"
+  ],
+  "profilesLabel": "4 people have a voice profile",
+  "turnedOnLabel": null,
+  "checklistLabel": null,
+  "keyStoreReady": true,
+  "keyStoreLabel": null,
+  "unreadableLabel": null,
+  "lawUrl": "https://docs.scribeworks.app/admin/voice-profiles-law/"
+}

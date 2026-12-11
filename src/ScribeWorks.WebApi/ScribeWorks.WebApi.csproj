@@ -3,6 +3,8 @@
   <ItemGroup>
     <PackageReference Include="Agoda.IoC.NetCore" Version="1.1.144" />
     <PackageReference Include="Microsoft.AspNetCore.Authentication.OpenIdConnect" Version="10.0.15" />
+    <!-- Pins the transitive Microsoft.Bcl.Cryptography (via Microsoft.IdentityModel.Tokens) past advisory GHSA-jhxf-6qff-p2jg (NU1903), fixed in 10.0.16. -->
+    <PackageReference Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
     <PackageReference Include="Microsoft.AspNetCore.SignalR.StackExchangeRedis" Version="10.0.15" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.15">
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>

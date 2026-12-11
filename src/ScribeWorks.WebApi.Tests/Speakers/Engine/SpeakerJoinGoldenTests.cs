@@ -35,6 +35,8 @@ public class SpeakerJoinGoldenTests
         result.Count.ShouldBe(goldenCase.Expected.Count);
         result.Turns.Select(turn => (turn.StartMs, turn.EndMs, turn.Speaker))
             .ShouldBe(goldenCase.Expected.Turns.Select(turn => (turn.StartMs, turn.EndMs, turn.Speaker)));
+        result.SpeakerOf.Select(pair => ($"{pair.Key.Window}:{pair.Key.Local}", pair.Value)).OrderBy(pair => pair.Item1, StringComparer.Ordinal)
+            .ShouldBe(goldenCase.Expected.SpeakerOf.Select(pair => (pair.Key, pair.Value)).OrderBy(pair => pair.Key, StringComparer.Ordinal));
     }
 
     [Test]
@@ -72,7 +74,7 @@ public class SpeakerJoinGoldenTests
 
     public record GoldenSpeaker(int Local, double[]? Centroid, int SpeechMs);
 
-    public record GoldenExpected(int Count, List<GoldenExpectedTurn> Turns);
+    public record GoldenExpected(int Count, List<GoldenExpectedTurn> Turns, Dictionary<string, int> SpeakerOf);
 
     public record GoldenExpectedTurn(int StartMs, int EndMs, int Speaker);
 }

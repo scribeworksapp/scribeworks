@@ -3,6 +3,10 @@ import type { SpeakerRow } from '../../../api/recordingsTypes';
 import { identify } from '../../../api/speakers';
 import { MoreIcon, PencilIcon, PlayIcon, RotateIcon, WarnIcon } from '../../../components/icons';
 import { IdentifyAgainDialog, identifyErrorText } from './IdentifyAgainDialog';
+import { IsThisYou } from './IsThisYou';
+import { MatchChip } from './MatchChip';
+import { MatchNote } from './MatchNote';
+import { NotMeMenuItem } from './NotMeMenuItem';
 import { useSpeakerActions } from './SpeakerActions';
 import { SpeakerAvatar } from './SpeakerAvatar';
 import { testIds } from './testIds';
@@ -164,6 +168,7 @@ export function SpeakersCard() {
               {speakers.footerLabel}
             </p>
           )}
+          <MatchNote speakers={speakers} />
           {speakers.shortLabel && (
             <p className="mt-3 rounded-lg border border-edge px-3 py-2 text-meta text-ink">
               {speakers.shortLabel}
@@ -219,6 +224,7 @@ function SpeakerListRow({ row, onlyOne }: { row: SpeakerRow; onlyOne: boolean })
             You
           </span>
         )}
+        <MatchChip row={row} />
         {onlyOne && (
           <span className="rounded-full bg-info-soft px-1.5 text-[10.5px] font-semibold text-info">
             One speaker
@@ -246,7 +252,7 @@ function SpeakerListRow({ row, onlyOne }: { row: SpeakerRow; onlyOne: boolean })
           >
             <PlayIcon size={15} />
           </button>
-          {!onlyOne && (
+          {(!onlyOne || row.match === 'matched') && (
             <button
               type="button"
               aria-label={`Actions for ${row.label}`}
@@ -267,17 +273,20 @@ function SpeakerListRow({ row, onlyOne }: { row: SpeakerRow; onlyOne: boolean })
               className="panel absolute top-full right-0 z-10 grid min-w-40 p-1 text-sm"
               onKeyDown={(event) => event.key === 'Escape' && setOpen(false)}
             >
-              <button
-                type="button"
-                role="menuitem"
-                className="rounded px-2 py-1 text-left"
-                onClick={() => {
-                  setOpen(false);
-                  openMerge(row.id);
-                }}
-              >
-                Merge into…
-              </button>
+              {!onlyOne && (
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="rounded px-2 py-1 text-left"
+                  onClick={() => {
+                    setOpen(false);
+                    openMerge(row.id);
+                  }}
+                >
+                  Merge into…
+                </button>
+              )}
+              <NotMeMenuItem row={row} onClose={() => setOpen(false)} />
             </div>
           )}
         </span>
@@ -296,6 +305,11 @@ function SpeakerListRow({ row, onlyOne }: { row: SpeakerRow; onlyOne: boolean })
       <span className="col-span-2 col-start-2 text-meta text-ink-muted tabular-nums">
         {row.talkLabel} · {row.sharePct}%
       </span>
+      {row.match === 'suggested' && (
+        <span className="col-span-2 col-start-2">
+          <IsThisYou row={row} />
+        </span>
+      )}
     </li>
   );
 }

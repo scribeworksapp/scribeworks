@@ -1,0 +1,11 @@
+{
+  "step": 1,
+  "accepted": true,
+  "reason": null,
+  "reasonLabel": null,
+  "speechMs": 9400,
+  "totalSpeechMs": 9400,
+  "neededMs": 30000,
+  "minimumMs": 20000,
+  "ready": false
+}

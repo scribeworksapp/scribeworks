@@ -10,12 +10,21 @@ import { windowsFourSpeakers } from '../core/speakers/windows.fixture';
 import { ApiFailure } from '../core/upload/RecordingsApi';
 import { createFakeRecordingsApi } from '../core/upload/fakeUpload';
 import { golden, shapeDiff } from '../upload/goldenShape';
-import { carryNames, createSpeakerRerun } from './speakerRerun';
+import { carryNames, createSpeakerRerun, phoneSpeakersRequest } from './speakerRerun';
+import { createFakeVoicePrintStore } from '../core/voice/fakeVoicePrintStore';
+import type { StoredPrint } from '../core/voice/types';
+import { ownerPrint } from './ownerPrint.fixture';
 
 const MIN = 60_000;
 
 async function setup(
-  options: { serverId?: string; audioUploaded?: boolean; audioUri?: string | null } = {},
+  options: {
+    serverId?: string;
+    audioUploaded?: boolean;
+    audioUri?: string | null;
+    print?: StoredPrint;
+    owner?: PhoneSpeakers['owner'];
+  } = {},
 ) {
   const repo = createMemoryRepo({ now: () => '2026-12-05T00:00:00Z' });
   const row = rowWithSpeakers('done', {
@@ -55,6 +64,7 @@ async function setup(
     engine: 'pyannote-segmentation-3.0',
     count: first.count,
     names: { 1: 'Ann', 2: 'Bo', 3: 'Cy', 4: 'Di' },
+    ...(options.owner === undefined ? {} : { owner: options.owner }),
   };
   await repo.update(id, {
     speakers,
@@ -69,6 +79,7 @@ async function setup(
     windows,
     api,
     speakers: speakersApi,
+    voicePrints: createFakeVoicePrintStore(options.print),
     phoneName: 'Pixel 9',
   });
   return { repo, id, api, speakersApi, rerun, first, lines };
@@ -129,6 +140,24 @@ describe('speakerRerun', () => {
     expect(call?.body.phoneName).toBe('Pixel 9');
   });
 
+  it('phoneSpeakersRequest sends owner as given, or null', () => {
+    const owner = { number: 2, score: 0.5, modelSha: 'b'.repeat(64) };
+    const speakers = {
+      state: 'done' as const,
+      tries: 0,
+      engine: 'pyannote-segmentation-3.0',
+      expected: 3,
+      count: 3,
+      names: {},
+      where: 'phone' as const,
+    };
+
+    expect(phoneSpeakersRequest('Pixel 9', { ...speakers, owner }, [], []).speakers.owner).toEqual(
+      owner,
+    );
+    expect(phoneSpeakersRequest('Pixel 9', speakers, [], []).speakers.owner).toBeNull();
+  });
+
   it('C6 failure rejects and keeps the local result', async () => {
     const { repo, id, rerun, api } = await setup({ serverId: 'server-9' });
     api.failPhoneSpeakersOnce = new ApiFailure('offline', 0, 'offline');
@@ -171,5 +200,35 @@ describe('speakerRerun', () => {
     expect(rerun.where(rec)).toBe('phone');
     expect(rerun.where({ ...rec, audioUri: null, audioUploaded: true })).toBe('server');
     expect(rerun.where({ ...rec, audioUri: null })).toBe('none');
+  });
+
+  it('Change people recomputes owner and the PUT body carries it', async () => {
+    const { repo, id, rerun, api } = await setup({
+      serverId: 'server-9',
+      print: ownerPrint(),
+      owner: { number: 4, score: 0.2, modelSha: 'old' },
+    });
+
+    await rerun.rerun(id, 3);
+
+    const owner = ((await repo.get(id)) as LocalRecording).speakers?.owner;
+    expect(owner).toMatchObject({ number: 1 });
+    expect(owner?.number).not.toBe(4);
+    expect(api.phoneSpeakers[0]?.body.speakers.owner).toEqual(owner);
+  });
+
+  it('a server-path rerun leaves owner alone', async () => {
+    const owner = { number: 2, score: 0.7, modelSha: 'sha' };
+    const { repo, id, rerun } = await setup({
+      serverId: 'server-9',
+      audioUploaded: true,
+      audioUri: null,
+      print: ownerPrint(),
+      owner,
+    });
+
+    await rerun.rerun(id, 2);
+
+    expect(((await repo.get(id)) as LocalRecording).speakers?.owner).toEqual(owner);
   });
 });

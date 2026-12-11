@@ -59,6 +59,10 @@ public sealed class DeviceBearerHandler(
             return Ended();
         }
         await sessions.TouchAsync(session);
+        if (user.State == UserState.Approved)
+        {
+            await scope.ServiceProvider.GetRequiredService<ILastSeen>().TouchAsync(user.Id);
+        }
         var principal = SessionPrincipal.For(user, Scheme.Name);
         ((ClaimsIdentity)principal.Identity!).AddClaim(new Claim(DeviceSessionClaim.TYPE, session.Id.ToString()));
         return AuthenticateResult.Success(new AuthenticationTicket(principal, Scheme.Name));

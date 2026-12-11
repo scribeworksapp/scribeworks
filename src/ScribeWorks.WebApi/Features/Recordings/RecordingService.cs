@@ -11,6 +11,7 @@ using ScribeWorks.WebApi.Features.Recordings.Sharing.Data;
 using ScribeWorks.WebApi.Features.Speakers;
 using ScribeWorks.WebApi.Features.Summaries;
 using ScribeWorks.WebApi.Features.Summaries.Contracts;
+using ScribeWorks.WebApi.Features.VoiceProfiles.Matching;
 using ScribeWorks.WebApi.Features.Webhooks;
 using ScribeWorks.WebApi.Infrastructure;
 using ScribeWorks.WebApi.Infrastructure.Identity;
@@ -37,7 +38,7 @@ public interface IRecordingService
 }
 
 [RegisterPerRequest(For = typeof(IRecordingService))]
-public class RecordingService(AppDbContext db, ICurrentUser currentUser, IRecordingAccess access, IBlobStore blobs, TimeProvider clock, IRecordingEvents events, IRecordingWebhooks webhooks, ILiveEvents live, ISpeakerJobs speakerJobs, IPhoneSpeakers phoneSpeakers, ISpeakersView speakersView, ILogger<RecordingService> logger, ISummaryQueue summaryQueue, ISummaryViews summaryViews, ICleanupQueue cleanupQueue, ICleanupViews cleanupViews)
+public class RecordingService(AppDbContext db, ICurrentUser currentUser, IRecordingAccess access, IBlobStore blobs, TimeProvider clock, IRecordingEvents events, IRecordingWebhooks webhooks, ILiveEvents live, ISpeakerJobs speakerJobs, IOwnerVoiceMatching voiceMatching, IPhoneSpeakers phoneSpeakers, ISpeakersView speakersView, ILogger<RecordingService> logger, ISummaryQueue summaryQueue, ISummaryViews summaryViews, ICleanupQueue cleanupQueue, ICleanupViews cleanupViews)
     : IRecordingService
 {
     private const int MaxBookmarks = 1000;
@@ -133,6 +134,7 @@ public class RecordingService(AppDbContext db, ICurrentUser currentUser, IRecord
             await SendLiveAsync(recording.UserId, new RecordingChanged(recording.Id));
         }
         await speakerJobs.EnqueueAsync(recording.Id);
+        await voiceMatching.AudioArrivedAsync(recording.Id);
     }
 
     public async Task<RecordingPageView> GetAsync(Guid id) => await PageOfAsync(await access.ForReadAsync(id));

@@ -7,7 +7,7 @@ interface JoinCase {
   name: string;
   options: JoinWindowsOptions;
   windows: WindowResult[];
-  expected: { count: number; turns: JoinedTurn[] };
+  expected: { count: number; turns: JoinedTurn[]; speakerOf: Record<string, number> };
 }
 
 const { cases } = golden('speakers/join-golden.json') as { cases: JoinCase[] };
@@ -18,6 +18,7 @@ describe('join golden', () => {
   });
 
   it.each(cases.map((c) => [c.name, c] as const))('%s', (_name, c) => {
-    expect(joinWindows(c.windows, c.options)).toEqual(c.expected);
+    const joined = joinWindows(c.windows, c.options);
+    expect({ ...joined, speakerOf: Object.fromEntries(joined.speakerOf) }).toEqual(c.expected);
   });
 });

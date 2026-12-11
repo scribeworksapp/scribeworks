@@ -15,6 +15,7 @@ public sealed class PasswordSignIn(
     TestAccountSettings settings,
     ProxySignInSettings proxy,
     IUserAccounts accounts,
+    ILastSeen lastSeen,
     PasswordSignInLimiter limiter,
     ILogger<PasswordSignIn> logger)
 {
@@ -39,6 +40,7 @@ public sealed class PasswordSignIn(
             logger.LogWarning("Password sign-in refused: the review account is missing, not approved or an admin");
             throw new UnauthorizedException(REFUSED);
         }
+        await lastSeen.TouchAsync(user.Id);
         return new SessionSignInResult(user, new PasswordSignInView(ReturnTo.LocalOrHome(request.ReturnTo)));
     }
 }

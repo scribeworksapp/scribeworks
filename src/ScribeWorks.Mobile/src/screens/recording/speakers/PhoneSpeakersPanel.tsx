@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { LocalRecording, Segment, SpeakerTurn } from '../../../core/recordings/types';
 import { fonts, Icon, useTheme } from '../../../theme';
 import { useServices } from '../../../services/ServicesProvider';
+import { YouMark } from '../../voice/YouMark';
 import { NameSpeakerSheet } from './NameSpeakerSheet';
 import { numberOfSpeakerId, phoneSpeakerRows } from './phoneSpeakerRows';
 import { PeopleSheet } from './PeopleSheet';
@@ -63,9 +64,10 @@ function Panel({ rec, onSeek, playheadMs, onShowing }: PhoneSpeakersPanelProps) 
   }, [repo, rec.id]);
 
   const names = rec.speakers?.names;
+  const ownerNumber = rec.speakers?.owner?.number;
   const view = useMemo(
-    () => (data ? phoneSpeakerRows(data.segments, data.turns, names ?? {}) : null),
-    [data, names],
+    () => (data ? phoneSpeakerRows(data.segments, data.turns, names ?? {}, ownerNumber) : null),
+    [data, names, ownerNumber],
   );
   const turns = useMemo(() => (view ? buildTurns(view.segments) : []), [view]);
   const playingIndex =
@@ -119,16 +121,22 @@ function Panel({ rec, onSeek, playheadMs, onShowing }: PhoneSpeakersPanelProps) 
           </Pressable>
         ) : null}
       </View>
-      {turns.map((turn) => (
-        <SpeakerTurnView
-          key={turn.startMs}
-          turn={turn}
-          row={view.rows.find((r) => r.id === turn.speakerId)}
-          playingIndex={playingIndex}
-          onSeek={onSeek ?? (() => undefined)}
-          onName={canName ? (id) => setNamingNumber(numberOfSpeakerId(id)) : undefined}
-        />
-      ))}
+      {turns.map((turn, index) => {
+        const row = view.rows.find((r) => r.id === turn.speakerId);
+        // The mark sits on the owner's first turn only.
+        const first = turns.findIndex((t) => t.speakerId === turn.speakerId) === index;
+        return (
+          <SpeakerTurnView
+            key={turn.startMs}
+            turn={turn}
+            row={row}
+            badge={row && first ? <YouMark row={row} /> : undefined}
+            playingIndex={playingIndex}
+            onSeek={onSeek ?? (() => undefined)}
+            onName={canName ? (id) => setNamingNumber(numberOfSpeakerId(id)) : undefined}
+          />
+        );
+      })}
       {changing ? <PeopleSheet rec={rec} onClose={() => setChanging(false)} /> : null}
       <NameSpeakerSheet
         speaker={naming}

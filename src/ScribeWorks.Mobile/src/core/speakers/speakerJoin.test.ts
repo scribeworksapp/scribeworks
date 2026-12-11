@@ -282,6 +282,7 @@ describe('joinWindows speakers without a centroid (D40)', () => {
         { startMs: 6000, endMs: 9000, speaker: 1 },
       ],
       count: 1,
+      speakerOf: new Map(),
     });
   });
 });

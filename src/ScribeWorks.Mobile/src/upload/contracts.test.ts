@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import type { LocalRecording, Segment, SpeakerTurn } from '../core/recordings/types';
 import { rowWithSpeakers, turnsFourSpeakers } from '../core/recordings/speakerRows.fixture';
-import type { Me, ServerRecordingPage, SharedRecordingsPage } from '../core/upload/RecordingsApi';
+import type {
+  Me,
+  PhoneOwnerHint,
+  ServerRecordingPage,
+  SharedRecordingsPage,
+} from '../core/upload/RecordingsApi';
 import { createFakeRecordingsApi } from '../core/upload/fakeUpload';
 import { buildCreateRequest } from './createRequest';
 import { golden, shapeDiff } from './goldenShape';
@@ -101,7 +106,7 @@ describe('contracts: C1 and C3 types', () => {
 describe('contracts: C5 speakers', () => {
   const speakersGolden = golden('recordings/create-request-speakers.json') as {
     segments: Segment[];
-    speakers: { turns: SpeakerTurn[] };
+    speakers: { turns: SpeakerTurn[]; owner: PhoneOwnerHint };
   };
   const doneRow = (state: Parameters<typeof rowWithSpeakers>[0] = 'done') => ({
     ...rowWithSpeakers(state, {
@@ -110,11 +115,12 @@ describe('contracts: C5 speakers', () => {
         engine: 'pyannote-segmentation-3.0',
         count: 4,
         names: { 1: 'Lena Fischer', 3: 'Mara Okafor' },
+        owner: speakersGolden.speakers.owner,
       },
     }),
   });
 
-  it('speakers golden: a done row equals create-request-speakers.json', () => {
+  it('speakers golden: a done row with owner equals create-request-speakers.json', () => {
     const request = buildCreateRequest(
       doneRow(),
       speakersGolden.segments,

@@ -37,6 +37,7 @@ fixtures=(
   "mp2.mp2|0|-ac 2 -ar 44100 -c:a mp2 -f mp2"
   "mp2.mp3|0|-ac 2 -ar 44100 -c:a mp2 -f mp2"
   "opus.ogg|0|-ac 1 -ar 48000 -c:a libopus -f ogg"
+  "opus.webm|0|-ac 1 -ar 48000 -c:a libopus -f webm"
   "vorbis.ogg|0|-ac 2 -ar 44100 -c:a libvorbis -f ogg"
   "flac.ogg|1|-ac 1 -ar 16000 -c:a flac -f ogg"
 )

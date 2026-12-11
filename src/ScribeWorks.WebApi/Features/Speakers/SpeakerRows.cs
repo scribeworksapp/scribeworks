@@ -2,6 +2,7 @@ using ScribeWorks.WebApi.Features.Recordings;
 using ScribeWorks.WebApi.Features.Recordings.Data;
 using ScribeWorks.WebApi.Features.Speakers.Contracts;
 using ScribeWorks.WebApi.Features.Speakers.Data;
+using ScribeWorks.WebApi.Features.VoiceProfiles.Data;
 
 namespace ScribeWorks.WebApi.Features.Speakers;
 
@@ -15,7 +16,8 @@ public static class SpeakerRows
         IReadOnlyList<RecordingSegment> segments,
         IReadOnlyDictionary<int, Guid?> speakerOfSegment,
         IReadOnlyDictionary<Guid, Speaker> speakers,
-        string? myName)
+        string? myName,
+        bool isOwner = false)
     {
         var linesOf = segments.Where(s => speakerOfSegment[s.Index] != null).ToLookup(s => speakerOfSegment[s.Index]!.Value);
         var effective = speakers.Values.Where(s => s.MergedIntoId == null && s.RemovedAt == null).ToList();
@@ -25,7 +27,7 @@ public static class SpeakerRows
             .Select((s, i) => (speaker: s, share: shares[i]))
             .OrderByDescending(x => talk[x.speaker.Id])
             .ThenBy(x => x.speaker.Number)
-            .Select(x => RowOf(x.speaker, x.share, talk[x.speaker.Id], linesOf[x.speaker.Id].ToList(), myName))
+            .Select(x => RowOf(x.speaker, x.share, talk[x.speaker.Id], linesOf[x.speaker.Id].ToList(), myName, isOwner))
             .ToList();
     }
 
@@ -55,7 +57,7 @@ public static class SpeakerRows
         return shares;
     }
 
-    private static SpeakerRow RowOf(Speaker speaker, int share, long talkMs, IReadOnlyList<RecordingSegment> lines, string? myName)
+    private static SpeakerRow RowOf(Speaker speaker, int share, long talkMs, IReadOnlyList<RecordingSegment> lines, string? myName, bool isOwner)
         => new(
             speaker.Id,
             speaker.Number,
@@ -68,5 +70,14 @@ public static class SpeakerRows
             share,
             lines.Count,
             talkMs < SHORT_MS,
-            SpeakerSamples.Of(lines));
+            SpeakerSamples.Of(lines),
+            isOwner ? MatchOf(speaker.VoiceMatch) : null);
+
+    // Only the recording's owner is shown a match, so people it is shared with never learn the owner has a voice profile.
+    private static string? MatchOf(VoiceMatch match) => match switch
+    {
+        VoiceMatch.Matched or VoiceMatch.Confirmed => "matched",
+        VoiceMatch.Suggested => "suggested",
+        _ => null,
+    };
 }

@@ -28,6 +28,8 @@ import type { LockedSyncNative } from '../../modules/lock-card';
 import type { VocabularyStore } from '../core/vocabulary/VocabularyStore';
 import type { AiApi } from '../core/ai/AiApi';
 import type { AgentsApi } from '../agents/agentsApi';
+import type { VoicePrintStore } from '../core/voice/VoicePrintStore';
+import type { VoiceProfileApi } from '../core/voice/VoiceProfileApi';
 import type { WebhooksApi } from '../core/webhooks/WebhooksApi';
 
 // Everything a screen or the pipeline reaches through useServices().
@@ -71,6 +73,11 @@ export interface Services {
   vocabularyStore: VocabularyStore;
   // Fetches the merged vocabulary and saves it to vocabularyStore when its stamp changed. Resolves when done.
   syncVocabulary: () => Promise<void>;
+  // The signed-in person's own voice profile, and the copy of their print this phone holds (SCR-1027).
+  voiceProfile: VoiceProfileApi;
+  voicePrints: VoicePrintStore;
+  // Fetches the print when the server's version differs and saves it, or clears it. Resolves when done; never throws.
+  syncVoicePrint: () => Promise<void>;
   // Locked sync (SCR-560): the native background windows, their settings, the phone's heat, the recordings let out over
   // mobile data once, and the words of the lock-screen card.
   lockedSync: LockedSyncNative;

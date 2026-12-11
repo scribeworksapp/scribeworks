@@ -7,6 +7,7 @@ import { whisperLanguages } from '../../models/modelCatalog';
 import { useServices } from '../../services/ServicesProvider';
 import { fonts, Icon, useTheme } from '../../theme';
 import { settingsSectionTestIds } from '../screenTestIds';
+import { VoiceProfileRow } from '../voice/VoiceProfileRow';
 import { OptionSheet } from './OptionSheet';
 import { syncedLabel } from './syncedLabel';
 
@@ -190,6 +191,8 @@ export function TranscriptionSection() {
           trackColor={{ true: colors.ok, false: colors.edgeStrong }}
         />
       </View>
+
+      <VoiceProfileRow />
 
       <View style={row} testID="speaker-models-row">
         <View style={styles.grow}>

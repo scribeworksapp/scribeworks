@@ -1,7 +1,16 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { stubFetch } from '../test-support/stubFetch';
 import { ApiError } from './client';
-import { identify, merge, moveSegments, names, rename, splitSegment, unmerge } from './speakers';
+import {
+  identify,
+  merge,
+  moveSegments,
+  names,
+  rename,
+  setIsMe,
+  splitSegment,
+  unmerge,
+} from './speakers';
 
 const view = { id: 'r' };
 
@@ -98,5 +107,22 @@ describe('speakers api', () => {
     const failure = await identify('r', true, null).catch((e: unknown) => e);
     expect(failure).toBeInstanceOf(ApiError);
     expect(failure).toMatchObject({ status, message: code });
+  });
+
+  it('setIsMe posts isMe and resolves to the view', async () => {
+    const fetchMock = stubFetch(200, view);
+    expect(await setIsMe('r 1', 's/1', true)).toEqual(view);
+    expect(call(fetchMock)).toEqual({
+      path: '/api/recordings/r%201/speakers/s%2F1/me',
+      method: 'POST',
+      body: { isMe: true },
+    });
+  });
+
+  it('setIsMe rejects with speakers_busy', async () => {
+    stubFetch(409, { error: 'speakers_busy' });
+    const failure = await setIsMe('r', 's', false).catch((e: unknown) => e);
+    expect(failure).toBeInstanceOf(ApiError);
+    expect(failure).toMatchObject({ status: 409, message: 'speakers_busy' });
   });
 });

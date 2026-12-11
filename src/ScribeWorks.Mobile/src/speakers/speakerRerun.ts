@@ -6,6 +6,8 @@ import type { SpeakerWindowStore } from '../core/speakers/SpeakerWindowStore';
 import { joinWindows } from '../core/speakers/speakerJoin';
 import { FOLD_MIN_SECONDS, FOLD_MIN_SHARE, JOIN_THRESHOLD } from '../core/speakers/speakerTuning';
 import { speakerOf } from '../core/speakers/turnCut';
+import { ownerOfRun } from './ownerOfRun';
+import type { VoicePrintStore } from '../core/voice/VoicePrintStore';
 import type { PhoneSpeakersRequest, RecordingsApi } from '../core/upload/RecordingsApi';
 
 export interface SpeakerRerunDeps {
@@ -13,6 +15,8 @@ export interface SpeakerRerunDeps {
   windows: SpeakerWindowStore;
   api: RecordingsApi;
   speakers: SpeakersApi;
+  // The owner's voice print on this phone, if any.
+  voicePrints: VoicePrintStore;
   phoneName: string;
 }
 
@@ -63,6 +67,7 @@ export function phoneSpeakersRequest(
         .map(([number, name]) => ({ number: Number(number), name }))
         .sort((a, b) => a.number - b.number),
       turns: turns.map((t) => ({ startMs: t.startMs, endMs: t.endMs, speaker: t.speaker })),
+      owner: speakers.owner ?? null,
     },
     segments: lines,
   };
@@ -106,7 +111,8 @@ export function createSpeakerRerun(deps: SpeakerRerunDeps): SpeakerRerun {
       );
       await repo.saveTurns(recordingId, joined.turns);
       await repo.updateSegmentSpeakers(recordingId, lines);
-      const next = { ...current, expected, count: joined.count, names };
+      const owner = await ownerOfRun(saved, joined.speakerOf, deps.voicePrints);
+      const next = { ...current, expected, count: joined.count, names, owner };
       await repo.update(recordingId, { speakers: next });
       if (!rec.serverId) return;
       await api.putPhoneSpeakers(

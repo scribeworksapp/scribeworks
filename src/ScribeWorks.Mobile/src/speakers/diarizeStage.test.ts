@@ -11,6 +11,9 @@ import { createFakeThermal } from '../core/transcribe/fakeThermal';
 import { createFakeModelStore, createFakePowerPolicy } from '../core/transcribe/fakeTranscribe';
 import type { ModelStore } from '../core/transcribe/ModelStore';
 import { createDiarizeStage } from './diarizeStage';
+import { createFakeVoicePrintStore } from '../core/voice/fakeVoicePrintStore';
+import type { StoredPrint } from '../core/voice/types';
+import { ownerPrint } from './ownerPrint.fixture';
 
 const tuning = vi.hoisted(() => ({ minRam: 0 }));
 vi.mock('../core/speakers/speakerTuning', async (importOriginal) => {
@@ -33,6 +36,7 @@ async function setup(
     deviceRamBytes?: number | null;
     power?: ReturnType<typeof createFakePowerPolicy>;
     thermal?: ReturnType<typeof createFakeThermal>;
+    print?: StoredPrint;
   } = {},
 ) {
   const repo = createMemoryRepo({ now: () => '2026-12-05T00:00:00Z' });
@@ -69,6 +73,7 @@ async function setup(
     speakerSettings: createFakeSpeakerSettings({ onPhone: options.onPhone ?? true }),
     power,
     thermal,
+    voicePrints: createFakeVoicePrintStore(options.print),
     deviceRamBytes: options.deviceRamBytes ?? null,
   });
   const run = async (signal = new AbortController().signal) => {
@@ -203,5 +208,52 @@ describe('diarize stage', () => {
     const fine = await setup({ deviceRamBytes: 1 });
     await fine.run();
     expect((await fine.get()).speakers?.state).toBe('done');
+  });
+
+  it('a done run with a matching print saves owner in the done save', async () => {
+    const t = await setup({ print: ownerPrint() });
+    const saves: (LocalRecording['speakers'] | undefined)[] = [];
+    const update = t.repo.update.bind(t.repo);
+    t.repo.update = async (id, patch) => {
+      saves.push(patch.speakers);
+      return update(id, patch);
+    };
+
+    await t.run();
+
+    const finished = saves.find((s) => s?.state === 'done');
+    expect(finished?.owner).toMatchObject({ number: 1 });
+    expect((await t.get()).speakers?.owner?.score).toBeGreaterThan(0.9);
+  });
+
+  it('a done run without a print saves owner null over an older owner', async () => {
+    const older = { number: 3, score: 0.9, modelSha: 'old' };
+    const t = await setup({ row: rowWithSpeakers('pending', { speakers: { owner: older } }) });
+
+    await t.run();
+
+    const rec = await t.get();
+    expect(rec.speakers?.state).toBe('done');
+    expect(rec.speakers?.owner).toBeNull();
+  });
+
+  it('a failed or paused run leaves owner alone', async () => {
+    const older = { number: 3, score: 0.9, modelSha: 'old' };
+    const hot = await setup({
+      print: ownerPrint(),
+      row: rowWithSpeakers('pending', { speakers: { owner: older } }),
+    });
+    hot.thermal.set(true);
+    await hot.run();
+    expect((await hot.get()).stage).toBe('paused_hot');
+    expect((await hot.get()).speakers?.owner).toEqual(older);
+
+    const failing = await setup({
+      print: ownerPrint(),
+      row: rowWithSpeakers('pending', { speakers: { owner: older } }),
+      diarizer: { failOnTries: [1, 2] },
+    });
+    await failing.run();
+    expect((await failing.get()).speakers).toMatchObject({ state: 'failed', owner: older });
   });
 });
