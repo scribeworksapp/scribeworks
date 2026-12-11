@@ -58,9 +58,9 @@ function StepRow({ number, text }: { number: number; text: GuideText }) {
   return (
     <View style={styles.stepRow}>
       <View style={[styles.badge, { backgroundColor: colors.edge }]}>
-        <Text style={[type.small, styles.badgeText, { color: colors.ink }]}>{number}</Text>
+        <Text style={[type.meta, styles.badgeText, { color: colors.ink }]}>{number}</Text>
       </View>
-      <Rich text={text} style={styles.grow} />
+      <Rich text={text} style={[type.small, styles.grow, { color: colors.inkDim }]} />
     </View>
   );
 }
@@ -91,7 +91,7 @@ function Notice(props: { icon: 'warning' | 'info'; children: ReactNode }) {
   return (
     <View style={[styles.notice, { backgroundColor: warning ? colors.waitSoft : colors.infoSoft }]}>
       <Icon name={props.icon} color={warning ? colors.wait : colors.info} size={18} />
-      <Text style={[type.body, styles.grow, { color: warning ? colors.ink : colors.info }]}>
+      <Text style={[type.small, styles.grow, { color: warning ? colors.ink : colors.info }]}>
         {props.children}
       </Text>
     </View>
@@ -331,9 +331,9 @@ const styles = StyleSheet.create({
   steps: { padding: space.l, gap: space.m },
   stepRow: { flexDirection: 'row', alignItems: 'flex-start', gap: space.m },
   badge: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
+    width: 22,
+    height: 22,
+    borderRadius: 11,
     alignItems: 'center',
     justifyContent: 'center',
   }, // P17: the step number disc

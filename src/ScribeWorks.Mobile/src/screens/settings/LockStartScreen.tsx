@@ -125,7 +125,7 @@ export function LockStartScreen() {
       </Card>
       <View style={[styles.risk, { backgroundColor: colors.waitSoft }]}>
         <Icon name="warning" color={colors.wait} size={18} />
-        <Text style={[type.body, styles.riskText, { color: colors.ink }]}>
+        <Text style={[type.small, styles.riskText, { color: colors.ink }]}>
           {ios
             ? 'Anyone holding your phone can start a recording. The orange mic dot and the Live Activity always show. Stopping always saves.'
             : 'Anyone holding your phone can start a recording. The green mic dot and the recording notification always show. Stopping always saves.'}
