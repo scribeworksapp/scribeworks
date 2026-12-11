@@ -1,4 +1,5 @@
-import { screen } from '@testing-library/react-native';
+import { act, fireEvent, screen } from '@testing-library/react-native';
+import { useAudioPlayer } from 'expo-audio';
 import { setupRecording as setup } from '../../test-support/recordingPage';
 import { remainingLabel, seekFraction, whenLabel } from './segmentLogic';
 
@@ -44,5 +45,52 @@ describe('player and date helpers', () => {
     const now = new Date(2026, 11, 5, 10, 48);
     expect(whenLabel('2026-12-05T10:02:00+07:00', now)).toBe('Today 10:02');
     expect(whenLabel('2026-12-01T12:44:00+07:00', now)).toBe('Tue 12:44');
+  });
+});
+
+describe('RecordingPlayer', () => {
+  it('RecordingPlayer: plays and pauses', async () => {
+    await setup();
+    const player = jest.mocked(useAudioPlayer)(null);
+    await fireEvent.press(screen.getByLabelText('Play'));
+    expect(player.play).toHaveBeenCalled();
+  });
+
+  it('RecordingPlayer: dragging the scrubber seeks', async () => {
+    await setup();
+    const player = jest.mocked(useAudioPlayer)(null);
+    const scrubber = screen.getByTestId('recording-scrubber');
+    await act(async () => scrubber.props.onLayout({ nativeEvent: { layout: { width: 200 } } }));
+    const touch = {
+      touchActive: true,
+      startPageX: 50,
+      startPageY: 0,
+      currentPageX: 50,
+      currentPageY: 0,
+      previousPageX: 50,
+      previousPageY: 0,
+      startTimeStamp: 1,
+      currentTimeStamp: 1,
+      previousTimeStamp: 1,
+    };
+    const event = {
+      nativeEvent: { locationX: 50 },
+      touchHistory: {
+        touchBank: [touch],
+        numberActiveTouches: 1,
+        indexOfSingleActiveTouch: 0,
+        mostRecentTimeStamp: 1,
+      },
+    };
+    await act(async () => {
+      scrubber.props.onResponderGrant(event);
+      scrubber.props.onResponderRelease(event);
+    });
+    expect(player.seekTo).toHaveBeenCalledWith(15);
+  });
+
+  it('RecordingPlayer: says the audio is on the server when there is none', async () => {
+    await setup({ audioUri: null });
+    expect(screen.getByText('Audio is on your server')).toBeOnTheScreen();
   });
 });

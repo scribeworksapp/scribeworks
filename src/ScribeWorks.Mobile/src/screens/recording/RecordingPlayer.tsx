@@ -1,17 +1,20 @@
-/* eslint-disable scribeworks/no-raw-pressable, scribeworks/no-raw-font-size -- SCR-1133: removed when this file is brought into line */
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { clockLabel } from '../../core/format/clockLabel';
-import { fonts, Icon, useTheme } from '../../theme';
+import { chromeText, IconButton, mono, size, space, type, useTheme } from '../../theme';
 import type { RecordingPage } from './recordingPage';
 import { remainingLabel } from './segmentLogic';
 
-// The audio player, or the line saying the audio is only on the server.
+const trackHeight = 3; // p4c: a thin scrubber
+const thumb = 12; // p4c: the dot on the track
+const hitHeight = 24;
+
+// The 56 dp mini-player docked under the page (SCR-1133 D1), or the line saying the audio is only on the server.
 export function RecordingPlayer({ page }: { page: RecordingPage }) {
   const { colors } = useTheme();
   const { rec, fraction, shownMs } = page;
   if (!page.hasAudio) {
     return (
-      <Text style={{ color: colors.inkMuted, fontFamily: fonts.regular }} testID="audio-on-server">
+      <Text style={[type.small, { color: colors.inkMuted }]} testID="audio-on-server">
         Audio is on your server
       </Text>
     );
@@ -21,14 +24,12 @@ export function RecordingPlayer({ page }: { page: RecordingPage }) {
       style={[styles.player, { backgroundColor: colors.panel, borderColor: colors.edge }]}
       testID="recording-player"
     >
-      <Pressable
-        accessibilityRole="button"
+      <IconButton
+        icon={page.isPlaying ? 'pause' : 'play'}
         accessibilityLabel={page.isPlaying ? 'Pause' : 'Play'}
         onPress={page.togglePlay}
-        style={[styles.playButton, { backgroundColor: colors.ink }]}
-      >
-        <Icon name={page.isPlaying ? 'pause' : 'play'} color={colors.ground} size={40} />
-      </Pressable>
+        size={32}
+      />
       <View style={styles.scrub}>
         <View
           {...page.panHandlers}
@@ -49,8 +50,10 @@ export function RecordingPlayer({ page }: { page: RecordingPage }) {
           />
         </View>
         <View style={styles.times}>
-          <Text style={[styles.meta, { color: colors.ink }]}>{clockLabel(shownMs)}</Text>
-          <Text style={[styles.meta, { color: colors.ink }]}>
+          <Text {...chromeText} style={[styles.meta, { color: colors.inkMuted }]}>
+            {clockLabel(shownMs)}
+          </Text>
+          <Text {...chromeText} style={[styles.meta, { color: colors.inkMuted }]}>
             {remainingLabel(shownMs, rec.durationMs)}
           </Text>
         </View>
@@ -60,26 +63,25 @@ export function RecordingPlayer({ page }: { page: RecordingPage }) {
 }
 
 const styles = StyleSheet.create({
-  meta: { fontSize: 15, lineHeight: 18, fontFamily: fonts.regular, flexShrink: 0 },
   player: {
+    height: size.miniPlayer,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 16,
-    borderWidth: 1,
-    borderRadius: 20,
-    padding: 14,
+    gap: space.m,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: space.edge,
   },
-  playButton: {
-    width: 76,
-    height: 76,
-    borderRadius: 38,
-    alignItems: 'center',
-    justifyContent: 'center',
+  scrub: { flex: 1, justifyContent: 'center' },
+  trackHit: { height: hitHeight, justifyContent: 'center' },
+  track: { height: trackHeight, borderRadius: trackHeight / 2 },
+  fill: { position: 'absolute', left: 0, height: trackHeight, borderRadius: trackHeight / 2 },
+  thumb: {
+    position: 'absolute',
+    width: thumb,
+    height: thumb,
+    borderRadius: thumb / 2,
+    marginLeft: -thumb / 2,
   },
-  scrub: { flex: 1, gap: 6 },
-  trackHit: { height: 32, justifyContent: 'center' },
-  track: { height: 6, borderRadius: 3 },
-  fill: { position: 'absolute', left: 0, height: 6, borderRadius: 3 },
-  thumb: { position: 'absolute', width: 22, height: 22, borderRadius: 11, marginLeft: -11 },
+  meta: { ...type.meta, fontFamily: mono, flexShrink: 0 },
   times: { flexDirection: 'row', justifyContent: 'space-between' },
 });
