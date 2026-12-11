@@ -34,6 +34,9 @@ import { createUploadSettings } from './uploadSettings';
 import { createUploadStage } from './uploadStage';
 import { createVocabularyStore, createVocabularySync } from './vocabulary';
 import { createAgents } from './agents';
+import { createVoicePrintStore } from './voicePrintStore';
+import { createVoicePrintSync } from './voicePrintSync';
+import { createVoiceProfileApi } from './voiceProfileApi';
 import { createWebhooks } from './webhooks';
 import { createFileWindowStore } from '../speakers/fileWindowStore';
 import { createExpoWindowFiles } from '../speakers/expoWindowFiles';
@@ -56,6 +59,8 @@ export function createServices(): Services {
   const speakerSettings = createSpeakerSettings();
   const repo = createRepo();
   const speakerEngine = createSpeakerEngine();
+  const voicePrints = createVoicePrintStore();
+  const voiceProfile = createVoiceProfileApi(session);
   const diarizeDeps = {
     repo,
     decoder,
@@ -65,6 +70,7 @@ export function createServices(): Services {
     speakerSettings,
     power,
     thermal,
+    voicePrints,
   };
   const diarizeStage = createDiarizeStage(diarizeDeps);
   const uploadStage = createUploadStage(api, uploadSettings, speakerWindows, mobileDataOnce);
@@ -99,10 +105,13 @@ export function createServices(): Services {
     speakerModels,
     speakerSettings,
     speakerWindows,
-    speakerRerun: createSpeakerRerun(repo, speakerWindows, api, speakers),
+    speakerRerun: createSpeakerRerun(repo, speakerWindows, api, speakers, voicePrints),
     speakerRetry: createSpeakerRetry({ ...diarizeDeps, api }),
     vocabularyStore,
     syncVocabulary: createVocabularySync(session, api, vocabularyStore),
+    voiceProfile,
+    voicePrints,
+    syncVoicePrint: createVoicePrintSync(session, voiceProfile, voicePrints),
     lockedSync: createLockedSync(),
     lockedSyncSettings: createLockedSyncSettings(),
     thermal,

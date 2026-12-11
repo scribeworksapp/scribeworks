@@ -7,6 +7,7 @@ using ScribeWorks.WebApi.Features.Recordings;
 using ScribeWorks.WebApi.Features.Recordings.Data;
 using ScribeWorks.WebApi.Features.Speakers.Data;
 using ScribeWorks.WebApi.Features.Speakers.Engine;
+using ScribeWorks.WebApi.Features.VoiceProfiles.Matching;
 
 namespace ScribeWorks.WebApi.Features.Speakers;
 
@@ -172,14 +173,16 @@ public sealed partial class SpeakerJobRunner(
         var services = scope.ServiceProvider;
         var diarizer = services.GetRequiredService<ISpeakerDiarizer>();
         var blobs = services.GetRequiredService<IBlobStore>();
+        var matching = services.GetRequiredService<IOwnerVoiceMatching>();
+        var wantVoices = await matching.WantsVoicesAsync(recording.Id);
 
         var reports = Channel.CreateUnbounded<int>();
         var writer = WriteProgressAsync(recording, reports.Reader, ct);
-        IReadOnlyList<SpeakerTurn> turns;
+        Diarization diarization;
         try
         {
             await using var local = await blobs.GetLocalFileAsync(recording.AudioBlobKey!, ct);
-            turns = await diarizer.DiarizeAsync(local.Path, recording.SpeakersExpected, new ChannelProgress(reports.Writer), ct);
+            diarization = await diarizer.DiarizeAsync(local.Path, recording.SpeakersExpected, wantVoices, new ChannelProgress(reports.Writer), ct);
         }
         finally
         {
@@ -187,11 +190,14 @@ public sealed partial class SpeakerJobRunner(
             await writer;
         }
 
-        // One transaction: the speakers and the stored turns change together. Both use this scope's context.
+        // One transaction: the speakers, the stored turns and the owner matching change together, all on this scope's context. If
+        // matching throws, the run fails and the earlier speakers stay as they were.
+        var turns = diarization.Turns;
         var db = services.GetRequiredService<AppDbContext>();
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
         var numbers = await services.GetRequiredService<ISpeakerResults>().ApplyAsync(recording.Id, turns, recording.SpeakersKeepFixes);
         await ReplaceStoredTurnsAsync(db, recording.Id, turns, numbers, ct);
+        await matching.ApplyAsync(recording.Id, numbers, diarization.Voices);
         await transaction.CommitAsync(ct);
         recording.SpeakersEngine = diarizer.EngineLabel;
     }

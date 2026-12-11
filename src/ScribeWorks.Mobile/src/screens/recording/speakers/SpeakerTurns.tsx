@@ -1,4 +1,4 @@
-import type { FC } from 'react';
+import type { FC, ReactNode } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import type { SpeakerRow } from '../../../core/speakers/SpeakersApi';
 import { fonts, useTheme } from '../../../theme';
@@ -15,6 +15,8 @@ export interface SpeakerTurnProps {
   onName?(speakerId: string): void;
   // A long press on a line opens its actions (P12). Left out, lines have no long press.
   onLineLongPress?(line: TranscriptLine): void;
+  // Drawn after the name (and after "Name"), e.g. the You mark.
+  badge?: ReactNode;
 }
 
 // One turn: the speaker's avatar and name, then their lines.
@@ -25,6 +27,7 @@ export const SpeakerTurn: FC<SpeakerTurnProps> = ({
   onSeek,
   onName,
   onLineLongPress,
+  badge,
 }) => {
   const { colors } = useTheme();
   const Wrapper = onName ? Pressable : View;
@@ -58,6 +61,7 @@ export const SpeakerTurn: FC<SpeakerTurnProps> = ({
               Name
             </Text>
           )}
+          {badge}
         </Wrapper>
       )}
       {turn.lines.map((line) => (

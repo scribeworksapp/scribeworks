@@ -13,7 +13,7 @@ public static class PhoneSpeakersRules
 
     // 400 invalid_request for: a missing block or engine; a count outside 1..50 or an expected outside 1..50; a speaker outside
     // 1..Count in the turns or the segments; turns out of order, overlapping or empty; a Count the turns don't use; a name for an
-    // unknown or repeated number, or one longer than Speaker.NAME_MAX once trimmed; and a segmentSpeakers length other than lineCount.
+    // unknown or repeated number, or one longer than Speaker.NAME_MAX once trimmed; a segmentSpeakers length other than lineCount; and an owner with a number outside 1..Count, a score outside -1..1 or a modelSha that is not 64 lower-case hex.
     public static void Validate(PhoneSpeakersInput? block, IReadOnlyList<int?>? segmentSpeakers, int lineCount)
     {
         if (block is null || string.IsNullOrWhiteSpace(block.Engine) || block.Names is null || block.Turns is null || segmentSpeakers is null)
@@ -28,6 +28,7 @@ public static class PhoneSpeakersRules
 
         ValidateTurns(block);
         ValidateNames(block);
+        ValidateOwner(block);
         if (segmentSpeakers.Any(s => s is < 1 || s > block.Count))
         {
             throw Invalid();
@@ -66,6 +67,23 @@ public static class PhoneSpeakersRules
             }
         }
     }
+
+    // A missing owner is fine. A present one names a speaker in 1..Count, scores -1..1 and carries a 64-character lower-case hex model sha.
+    private static void ValidateOwner(PhoneSpeakersInput block)
+    {
+        if (block.Owner is not { } owner)
+        {
+            return;
+        }
+
+        if (owner.Number < 1 || owner.Number > block.Count || !(owner.Score is >= -1 and <= 1) || !IsModelSha(owner.ModelSha))
+        {
+            throw Invalid();
+        }
+    }
+
+    private static bool IsModelSha(string? sha)
+        => sha is { Length: 64 } && sha.All(c => c is >= '0' and <= '9' or >= 'a' and <= 'f');
 
     private static BadRequestException Invalid() => new(INVALID_REQUEST);
 }

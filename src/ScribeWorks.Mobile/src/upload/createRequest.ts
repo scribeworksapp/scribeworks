@@ -16,7 +16,12 @@ export function buildCreateRequest(
   if (speakers && !turns) throw new Error('The speakers are done but their turns are missing');
   if (speakers && !speakers.engine) throw new Error('The speakers are done but have no engine');
   const lines = speakers
-    ? segments.map((s) => ({ ...s, speaker: s.speaker ?? null }))
+    ? segments.map((s) => ({
+        startMs: s.startMs,
+        endMs: s.endMs,
+        text: s.text,
+        speaker: s.speaker ?? null,
+      }))
     : segments.map((s) => ({ startMs: s.startMs, endMs: s.endMs, text: s.text }));
   return {
     sourceKind: rec.sourceKind,
@@ -40,6 +45,7 @@ export function buildCreateRequest(
               .map(([number, name]) => ({ number: Number(number), name }))
               .sort((a, b) => a.number - b.number),
             turns: turns.map((t) => ({ startMs: t.startMs, endMs: t.endMs, speaker: t.speaker })),
+            owner: speakers.owner ?? null,
           },
         }
       : {}),

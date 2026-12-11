@@ -1,3 +1,5 @@
+using ScribeWorks.WebApi.Features.VoiceProfiles.Data;
+
 namespace ScribeWorks.WebApi.Features.Speakers.Data;
 
 // One person found in a recording. Soft delete only: a merge sets MergedIntoId, a removal sets RemovedAt, and the row stays so
@@ -20,4 +22,12 @@ public class Speaker
     public DateTimeOffset? RemovedAt { get; set; }
 
     public DateTimeOffset CreatedAt { get; set; }
+
+    // How this speaker relates to the recording owner's voice profile. Only the owner's own profile is ever compared, and
+    // per-speaker voices are never stored. The score is the owner's (or, for a phone hint, the phone's).
+    public VoiceMatch VoiceMatch { get; set; }
+
+    public double? VoiceScore { get; set; }
+
+    public string? VoiceModelSha { get; set; }
 }

@@ -4,6 +4,7 @@ using ScribeWorks.WebApi.Data;
 using ScribeWorks.WebApi.Features.Events;
 using ScribeWorks.WebApi.Features.Speakers.Contracts;
 using ScribeWorks.WebApi.Features.Speakers.Data;
+using ScribeWorks.WebApi.Features.VoiceProfiles.Data;
 using ScribeWorks.WebApi.Features.Webhooks.Delivery;
 using ScribeWorks.WebApi.Infrastructure;
 
@@ -26,6 +27,14 @@ public class SpeakerNaming(ISpeakerGuard guard, AppDbContext db, IRecordingEvent
         var name = Clean(request.Name);
         var speaker = await db.Speakers.SingleOrDefaultAsync(s => s.Id == speakerId && s.RecordingId == recordingId && s.MergedIntoId == null && s.RemovedAt == null)
             ?? throw new NotFoundException("Speaker not found.");
+        if (!string.Equals(speaker.Name?.Trim(), name, StringComparison.OrdinalIgnoreCase))
+        {
+            // A hand rename to another name ends the match: a Matched or Confirmed chip is never shown on someone else's name (D29).
+            speaker.VoiceMatch = VoiceMatch.None;
+            speaker.VoiceScore = null;
+            speaker.VoiceModelSha = null;
+        }
+
         speaker.Name = name;
         await db.SaveChangesAsync();
         await events.RaiseAsync(EventTypes.SPEAKERS_NAMED, recordingId, recording.UserId, actorId: recording.UserId, data: new Dictionary<string, string>

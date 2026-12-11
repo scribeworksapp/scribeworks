@@ -28,11 +28,55 @@ public class FakesTests : SpeakersApiFixture
         var reported = new List<int>();
         diarizer.ScriptProgress(25, 100);
 
-        var turns = await diarizer.DiarizeAsync("/audio/a.m4a", 2, new SyncProgress(reported), CancellationToken.None);
+        var diarization = await diarizer.DiarizeAsync("/audio/a.m4a", 2, true, new SyncProgress(reported), CancellationToken.None);
 
-        turns.ShouldBe([new SpeakerTurn(0, 4000, 0), new SpeakerTurn(4000, 9000, 1)]);
+        diarization.Turns.ShouldBe([new SpeakerTurn(0, 4000, 0), new SpeakerTurn(4000, 9000, 1)]);
+        diarization.Voices.ShouldBeEmpty();
         reported.ShouldBe([25, 100]);
-        diarizer.Calls.ShouldBe([new DiarizeCall("/audio/a.m4a", 2)]);
+        diarizer.Calls.ShouldBe([new DiarizeCall("/audio/a.m4a", 2, true)]);
+    }
+
+    [Test]
+    public async Task FakeDiarizer_WithScriptedVoices_ShouldReturnThemOnlyWhenAsked()
+    {
+        var diarizer = new FakeSpeakerDiarizer();
+        var voice = new ClusterVoice([0.6f, 0.8f], 5000);
+        diarizer.Script(new SpeakerTurn(0, 4000, 0));
+        diarizer.ScriptVoices((0, voice));
+
+        var asked = await diarizer.DiarizeAsync("/audio/a.m4a", null, true, NoProgress, CancellationToken.None);
+        var notAsked = await diarizer.DiarizeAsync("/audio/a.m4a", null, false, NoProgress, CancellationToken.None);
+
+        asked.Voices.ShouldBe(new Dictionary<int, ClusterVoice> { [0] = voice });
+        notAsked.Voices.ShouldBeEmpty();
+    }
+
+    [Test]
+    public async Task VoiceReader_ShouldReturnTheVoicesScriptedForTheKeyAndNoteTheKey()
+    {
+        var reader = new FakeSpeakerVoiceReader();
+        var voice = new ClusterVoice([1f, 0f], 6000);
+        reader.Script("blob-a", (2, voice));
+        IReadOnlyDictionary<int, IReadOnlyList<SpeakerTurn>> turns = new Dictionary<int, IReadOnlyList<SpeakerTurn>> { [2] = [new SpeakerTurn(0, 6000, 2)] };
+
+        var known = await reader.VoicesAsync("blob-a", turns, CancellationToken.None);
+        var unknown = await reader.VoicesAsync("blob-b", turns, CancellationToken.None);
+
+        known.ShouldBe(new Dictionary<int, ClusterVoice> { [2] = voice });
+        unknown.ShouldBeEmpty();
+        reader.Asked.ShouldBe(["blob-a", "blob-b"]);
+    }
+
+    [Test]
+    public async Task VoiceReader_WhenAFailureIsScripted_ShouldThrowIt()
+    {
+        var reader = new FakeSpeakerVoiceReader();
+        reader.ScriptFailure(new InvalidOperationException("no engine"));
+
+        var thrown = await Should.ThrowAsync<InvalidOperationException>(() => reader.VoicesAsync("blob-a", new Dictionary<int, IReadOnlyList<SpeakerTurn>>(), CancellationToken.None));
+
+        thrown.Message.ShouldBe("no engine");
+        reader.Asked.ShouldBe(["blob-a"]);
     }
 
     [Test]
@@ -41,7 +85,7 @@ public class FakesTests : SpeakersApiFixture
         var diarizer = new FakeSpeakerDiarizer();
         diarizer.ScriptFailure("The server ran out of memory.");
 
-        var thrown = await Should.ThrowAsync<DiarizationException>(() => diarizer.DiarizeAsync("/audio/a.m4a", null, NoProgress, CancellationToken.None));
+        var thrown = await Should.ThrowAsync<DiarizationException>(() => diarizer.DiarizeAsync("/audio/a.m4a", null, false, NoProgress, CancellationToken.None));
 
         thrown.UserMessage.ShouldBe("The server ran out of memory.");
     }
@@ -53,12 +97,12 @@ public class FakesTests : SpeakersApiFixture
         diarizer.Script(new SpeakerTurn(0, 1000, 0));
         diarizer.Hold();
 
-        var run = diarizer.DiarizeAsync("/audio/a.m4a", null, NoProgress, CancellationToken.None);
+        var run = diarizer.DiarizeAsync("/audio/a.m4a", null, false, NoProgress, CancellationToken.None);
         await diarizer.WhenHeld;
         run.IsCompleted.ShouldBeFalse();
         diarizer.Release();
 
-        (await run).ShouldBe([new SpeakerTurn(0, 1000, 0)]);
+        (await run).Turns.ShouldBe([new SpeakerTurn(0, 1000, 0)]);
     }
 
     [Test, CancelAfter(10000)]
@@ -68,7 +112,7 @@ public class FakesTests : SpeakersApiFixture
         diarizer.Hold();
         using var cancel = new CancellationTokenSource();
 
-        var run = diarizer.DiarizeAsync("/audio/a.m4a", null, NoProgress, cancel.Token);
+        var run = diarizer.DiarizeAsync("/audio/a.m4a", null, false, NoProgress, cancel.Token);
         await diarizer.WhenHeld;
         await cancel.CancelAsync();
 

@@ -1,0 +1,46 @@
+{
+  "state": "needs_consent",
+  "offLabel": null,
+  "serverName": "scribe.example.com",
+  "retentionLabel": "Deleted automatically if you don't sign in for 12 months.",
+  "deletedLabel": null,
+  "consent": {
+    "version": "1",
+    "title": "Create your voice profile",
+    "paragraphs": [
+      "ScribeWorks will make a voice print from a short sample of your voice. A voice print is a biometric identifier: a set of numbers that describes how you sound, not a recording.",
+      "What it's for: only to label you in your own transcripts. It's never used to sign you in or to recognise you in other people's recordings, and it's never sold or shared.",
+      "Where it's kept: on scribe.example.com and on your phones signed in to it. The sample audio is deleted as soon as the print is made.",
+      "How long: until you delete it, or 12 months after you last sign in.",
+      "How to delete it: Settings › Voice profile › Delete, on the web or a phone. It's removed from the server at once and from your phones at their next sync."
+    ],
+    "tickLabel": "I agree to ScribeWorks making and keeping my voice print as described",
+    "signLabel": "Type your full name to sign",
+    "agreeLabel": "Sign and create my profile",
+    "policyUrl": "https://scribe.example.com/retention-policy",
+    "lawUrl": "https://docs.scribeworks.app/admin/voice-profiles-law/"
+  },
+  "passages": [
+    "The train to the coast leaves at twenty past nine. If it's sunny, we'll walk along the cliffs to the lighthouse and have lunch at the café by the harbour.",
+    "On Saturday morning we picked up fresh bread from the corner bakery and carried it down to the river. A few small boats drifted past while we sat on the wall and shared an apple.",
+    "My neighbour grows tomatoes behind the old garage, and every summer she leaves a basket by our gate. We usually cook them with garlic and a little oil, then eat outside."
+  ],
+  "profile": {
+    "madeLabel": "Made 6 Dec 2026",
+    "howLabel": "Read a passage · 30 s of speech",
+    "expiresLabel": "Deleted on 6 Dec 2027 if you don't sign in before then",
+    "consentLabel": "Signed by Lena Fischer on 6 Dec 2026"
+  },
+  "remakeLabel": null,
+  "reconsentLabel": "What you agreed to has changed. Matching is paused until you sign again.",
+  "places": [
+    {
+      "kind": "server",
+      "name": "This server",
+      "current": false,
+      "stateLabel": "Has it",
+      "holdsCopy": true,
+      "syncedLabel": null
+    }
+  ]
+}

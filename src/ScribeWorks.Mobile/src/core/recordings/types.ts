@@ -1,4 +1,5 @@
 import type { SourceKind } from '../sources/types';
+import type { PhoneOwnerHint } from '../upload/RecordingsApi';
 
 export type PipelineStage =
   | 'copying'
@@ -39,6 +40,8 @@ export interface PhoneSpeakers {
   expected: number | null;
   count: number;
   names: Record<number, string>;
+  // The phone's guess at which speaker is its owner; absent until the phone makes one.
+  owner?: PhoneOwnerHint | null;
   where: 'phone' | 'server' | null;
   reason?: SpeakersSkipReason;
   error?: string;

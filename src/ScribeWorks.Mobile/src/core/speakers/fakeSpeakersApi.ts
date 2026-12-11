@@ -71,6 +71,7 @@ function initialRows(segments: SpeakerSegment[]): SpeakerRow[] {
       lines: mine.length,
       isShort: talkMs < 20_000,
       samples: mine.slice(0, 1).map((s) => ({ startMs: s.startMs, endMs: s.endMs, text: s.text })),
+      match: null,
     };
   });
 }

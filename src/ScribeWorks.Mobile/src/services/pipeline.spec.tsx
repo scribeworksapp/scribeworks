@@ -15,6 +15,7 @@ import { createTranscribeStage } from '../transcribe/transcribeStage';
 import { createUploadStage } from '../upload/uploadStage';
 import type { SpeakerEngine } from '../core/speakers/SpeakerEngine';
 import { createPipeline } from './pipeline';
+import { createFakeVoicePrintStore } from '../core/voice/fakeVoicePrintStore';
 
 function setup(stages: Stage[]) {
   const repo = createMemoryRepo({ now: () => '2026-12-06T00:00:00Z' });
@@ -165,6 +166,7 @@ describe('HostedPipeline', () => {
         speakerSettings: createFakeSpeakerSettings(),
         power,
         thermal,
+        voicePrints: createFakeVoicePrintStore(),
         deviceRamBytes: null,
       }),
       createTranscribeStage({

@@ -9,6 +9,22 @@ public sealed class ServerSettingsConfiguration : IEntityTypeConfiguration<Serve
     public void Configure(EntityTypeBuilder<ServerSettings> settings)
     {
         settings.Property(s => s.Id).ValueGeneratedNever();
-        settings.HasData(new ServerSettings { Id = ServerSettings.ROW_ID, AgentsEnabled = true });
+        // The existing row takes the column defaults: voice profiles off, 12 months, no policy page. SQLite ignores a column's
+        // length, so the policy address limit is a check there.
+        settings.Property(s => s.VoiceProfilesEnabled).HasDefaultValue(false);
+        settings.Property(s => s.VoiceUnusedMonths).HasDefaultValue(ServerSettings.VOICE_UNUSED_MONTHS_DEFAULT).HasSentinel(ServerSettings.VOICE_UNUSED_MONTHS_DEFAULT);
+        settings.Property(s => s.VoicePolicyUrl).HasMaxLength(ServerSettings.VOICE_POLICY_URL_MAX);
+        settings.ToTable(table =>
+        {
+            table.HasCheckConstraint("CK_ServerSettings_VoicePolicyUrl_Length", $"length(\"VoicePolicyUrl\") <= {ServerSettings.VOICE_POLICY_URL_MAX}");
+            table.HasCheckConstraint("CK_ServerSettings_VoiceUnusedMonths", "\"VoiceUnusedMonths\" BETWEEN 1 AND 24");
+        });
+        settings.HasData(new ServerSettings
+        {
+            Id = ServerSettings.ROW_ID,
+            AgentsEnabled = true,
+            VoiceProfilesEnabled = false,
+            VoiceUnusedMonths = ServerSettings.VOICE_UNUSED_MONTHS_DEFAULT,
+        });
     }
 }

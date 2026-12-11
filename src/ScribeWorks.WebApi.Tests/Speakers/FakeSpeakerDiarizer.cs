@@ -9,6 +9,7 @@ public sealed class FakeSpeakerDiarizer : ISpeakerDiarizer
     private readonly List<DiarizeCall> _calls = [];
     private IReadOnlyList<SpeakerTurn> _turns = [];
     private IReadOnlyList<int> _progress = [];
+    private IReadOnlyDictionary<int, ClusterVoice> _voices = new Dictionary<int, ClusterVoice>();
     private string? _failure;
     private TaskCompletionSource? _gate;
     private TaskCompletionSource _reachedGate = NewSignal();
@@ -49,6 +50,15 @@ public sealed class FakeSpeakerDiarizer : ISpeakerDiarizer
         }
     }
 
+    // The voices the next runs return for the cluster numbers of their turns, only when the run asked for voices. Clearing them: call it with none.
+    public void ScriptVoices(params (int Cluster, ClusterVoice Voice)[] voices)
+    {
+        lock (_lock)
+        {
+            _voices = voices.ToDictionary(v => v.Cluster, v => v.Voice);
+        }
+    }
+
     // The next runs throw DiarizationException with this message.
     public void ScriptFailure(string userMessage)
     {
@@ -86,17 +96,19 @@ public sealed class FakeSpeakerDiarizer : ISpeakerDiarizer
         }
     }
 
-    public async Task<IReadOnlyList<SpeakerTurn>> DiarizeAsync(string audioPath, int? expectedSpeakers, IProgress<int> progress, CancellationToken cancellationToken)
+    public async Task<Diarization> DiarizeAsync(string audioPath, int? expectedSpeakers, bool wantVoices, IProgress<int> progress, CancellationToken cancellationToken)
     {
         IReadOnlyList<SpeakerTurn> turns;
         IReadOnlyList<int> steps;
+        IReadOnlyDictionary<int, ClusterVoice> voices;
         string? failure;
         TaskCompletionSource? gate;
         TaskCompletionSource reached;
         lock (_lock)
         {
-            _calls.Add(new DiarizeCall(audioPath, expectedSpeakers));
+            _calls.Add(new DiarizeCall(audioPath, expectedSpeakers, wantVoices));
             (turns, steps, failure, gate, reached) = (_turns, _progress, _failure, _gate, _reachedGate);
+            voices = wantVoices ? _voices : new Dictionary<int, ClusterVoice>();
         }
 
         foreach (var step in steps)
@@ -111,7 +123,7 @@ public sealed class FakeSpeakerDiarizer : ISpeakerDiarizer
             await gate.Task;
         }
 
-        return failure != null ? throw new DiarizationException(failure) : turns;
+        return failure != null ? throw new DiarizationException(failure) : new Diarization(turns, voices);
     }
 
     private static TaskCompletionSource NewSignal() => new(TaskCreationOptions.RunContinuationsAsynchronously);

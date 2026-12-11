@@ -1,0 +1,6 @@
+{
+  "enabled": true,
+  "policyUrl": "https://scribe.example.com/retention-policy",
+  "checklist": true,
+  "unusedMonths": 12
+}

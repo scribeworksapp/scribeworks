@@ -73,6 +73,8 @@ export type SpeakerRow = {
   lines: number;
   isShort: boolean;
   samples: SpeakerSample[];
+  // Whether the owner's voice profile named this speaker. Only the recording's owner sees it.
+  match: 'matched' | 'suggested' | null;
 };
 
 export type TimelineBlock = {

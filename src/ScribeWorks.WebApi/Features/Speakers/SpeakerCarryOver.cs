@@ -2,7 +2,7 @@ using ScribeWorks.WebApi.Features.Speakers.Engine;
 
 namespace ScribeWorks.WebApi.Features.Speakers;
 
-// Keeping fixes across a new run: which old speaker a new cluster is, by time alone. Nothing about a voice is compared (D10).
+// Keeping fixes across a new run: which old speaker a new cluster is, by time alone. No voice is compared here; voices are for matching the owner's own profile only (D15).
 public static class SpeakerCarryOver
 {
     // Pairs each new cluster with the old speaker it overlaps most by talk time. The old speaker's talk is the stretches of its

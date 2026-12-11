@@ -21,6 +21,9 @@ import { createTranscribeStage } from '../transcribe/transcribeStage';
 import { golden, shapeDiff } from '../upload/goldenShape';
 import { createUploadStage } from '../upload/uploadStage';
 import { createPipeline } from './pipeline';
+import { EMBEDDING_MODEL_SHA } from '../core/voice/embeddingModel';
+import { ownerPrint } from '../speakers/ownerPrint.fixture';
+import { createFakeVoicePrintStore } from '../core/voice/fakeVoicePrintStore';
 
 const MIN = 60_000;
 const NOW = '2026-12-06T00:00:00Z';
@@ -52,6 +55,7 @@ function setup(
     onPhone?: boolean;
     windows?: SpeakerWindowStore;
     wrapRepo?: (repo: RecordingsRepo) => RecordingsRepo;
+    withOwner?: boolean;
   } = {},
 ) {
   const repo = createMemoryRepo({ now: () => NOW });
@@ -77,6 +81,7 @@ function setup(
       speakerSettings: createFakeSpeakerSettings({ onPhone: options.onPhone ?? true }),
       power,
       thermal,
+      voicePrints: createFakeVoicePrintStore(options.withOwner ? ownerPrint() : null),
       deviceRamBytes: null,
     }),
     createTranscribeStage({
@@ -104,6 +109,7 @@ function setup(
     windows,
     api,
     speakers: speakersApi,
+    voicePrints: createFakeVoicePrintStore(options.withOwner ? ownerPrint() : null),
     phoneName: 'Pixel 9',
   });
   return { repo, diarizer, windows, api, pipeline, rerun };
@@ -129,7 +135,7 @@ async function addRecording(repo: RecordingsRepo) {
 
 describe('speakers journey', () => {
   it('happy path: 3 windows, 4 speakers, uploaded with the block, People 3 pushes C6', async () => {
-    const { repo, diarizer, api, pipeline, rerun } = setup();
+    const { repo, diarizer, api, pipeline, rerun } = setup({ withOwner: true });
     const id = await addRecording(repo);
 
     pipeline.kick();
@@ -153,6 +159,7 @@ describe('speakers journey', () => {
     expect(shapeDiff(body, golden('recordings/create-request-speakers.json'))).toEqual([]);
     expect(body?.speakers?.count).toBe(4);
     expect(body?.speakers?.expected).toBeNull();
+    expect(body?.speakers?.owner).toMatchObject({ number: 1, modelSha: EMBEDDING_MODEL_SHA });
     expect(body?.segments).toHaveLength(segments.length);
     expect(body?.segments.every((s) => 'speaker' in s && s.speaker !== null)).toBe(true);
     expect(body?.phoneName).toBe('Pixel 9');
@@ -164,6 +171,7 @@ describe('speakers journey', () => {
     expect(shapeDiff(put?.body, golden('speakers/phone-speakers-request.json'))).toEqual([]);
     expect(put?.body.speakers.expected).toBe(3);
     expect(put?.body.speakers.count).toBe(3);
+    expect(put?.body.speakers.owner).toMatchObject({ number: 1, modelSha: EMBEDDING_MODEL_SHA });
     expect(put?.body.segments).toHaveLength(segments.length);
     expect(put?.body.segments.every((n) => n !== null && n >= 1 && n <= 3)).toBe(true);
     expect(diarizer.calls).toBe(3);
