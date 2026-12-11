@@ -60,7 +60,10 @@ function Step(props: {
       <View style={styles.stepBody}>
         <Text
           {...chromeText}
-          style={[type.title, { color: state === 'later' ? colors.inkMuted : colors.ink }]}
+          style={[
+            type.body,
+            { fontFamily: fonts.bold, color: state === 'later' ? colors.inkMuted : colors.ink },
+          ]}
         >
           {title}
         </Text>
@@ -76,11 +79,7 @@ function DevicePill({ connected }: { connected: boolean }) {
   return (
     <Text
       {...chromeText}
-      style={[
-        type.meta,
-        styles.pill,
-        { fontFamily: fonts.bold, color: colors.ok, backgroundColor: colors.okSoft },
-      ]}
+      style={[type.caption, styles.pill, { color: colors.ok, backgroundColor: colors.okSoft }]}
     >
       {connected ? 'Connected' : 'Found'}
     </Text>
@@ -187,7 +186,7 @@ export function PlaudConnectScreen() {
     }
   };
 
-  const text = [type.body, { color: colors.inkMuted }];
+  const text = [type.small, { color: colors.inkMuted }];
   const pickedStep: StepState = picked ? 'done' : 'current';
 
   return (
@@ -313,7 +312,7 @@ export function PlaudConnectScreen() {
             disabled={asking && (email.trim() === '' || password === '')}
             onPress={() => (asking ? void unlock() : setAsking(true))}
           />
-          <Text style={[type.small, { color: colors.inkMuted }]}>
+          <Text style={[type.meta, { color: colors.inkFaint }]}>
             The password goes to that account&apos;s service only and isn&apos;t stored.
           </Text>
         </Step>

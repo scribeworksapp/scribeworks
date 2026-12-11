@@ -8,7 +8,6 @@ import {
   BottomSheet,
   Button,
   chromeText,
-  fonts,
   IconButton,
   ListRow,
   mono,
@@ -46,7 +45,7 @@ function Pill(props: { text: string; tone: 'ok' | 'info' | 'wait'; testID?: stri
     <Text
       {...chromeText}
       testID={props.testID}
-      style={[type.meta, styles.pill, { fontFamily: fonts.bold, color: fg, backgroundColor: bg }]}
+      style={[type.caption, styles.pill, { color: fg, backgroundColor: bg }]}
     >
       {props.text}
     </Text>
@@ -59,7 +58,7 @@ function CopiedPill({ colors }: { colors: ThemeColors }) {
       style={[styles.pill, styles.copied, { borderColor: colors.edgeStrong }]}
       testID="copied-pill"
     >
-      <Text {...chromeText} style={[type.meta, { fontFamily: fonts.bold, color: colors.inkMuted }]}>
+      <Text {...chromeText} style={[type.caption, { color: colors.inkMuted }]}>
         {'✓ Copied'}
       </Text>
     </View>
@@ -224,7 +223,7 @@ export function PlaudDeviceScreen() {
           <View style={{ borderTopColor: colors.edge, borderTopWidth: 1 }}>
             <SettingsRow
               title="Delete from device after copy"
-              description="Leave off if you also use the recorder's own app"
+              description="Leave off if you use the recorder's own app"
               right={
                 <Toggle
                   accessibilityLabel="Delete from device after copy"
