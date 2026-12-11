@@ -4,7 +4,7 @@ What the phone app's design rules promise, and how to check each one by hand on 
 the browser parity shots prove layout, wording and behaviour. They can't prove touch timing, haptics, native
 transitions or gestures, so those are checked here, on a real build.
 
-Use a release-like build: a development build or a TestFlight or Play internal build. Do the whole script once per
+Use a TestFlight or Play internal build, or a development build if you have no store build yet. Do the whole script once per
 platform after any change to `src/ScribeWorks.Mobile/src/theme/`, `routeRules.ts` or a screen's layout.
 
 ## Before you start
@@ -78,8 +78,8 @@ For every sheet (recording actions, share, speakers, webhook, language, and the 
 
 ## 7. Reduce Motion
 
-Turn Reduce Motion on (Android: Remove animations). Repeat sections 4 and 6. Pushes and slides become a fade, sheets
-appear without travelling, and nothing bounces or slides.
+Turn Reduce Motion on (Android: Remove animations). Repeat sections 4 and 6. Pushes and slides become a fade and sheets
+appear without travelling.
 
 ## 8. Font size
 

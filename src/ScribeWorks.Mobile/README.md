@@ -63,36 +63,35 @@ The watch has no screen in `app/`. Its apps are the native targets `targets/watc
 
 ## Design system
 
-Everything a screen needs to look and feel like the rest of the app lives in `src/theme/` and is exported from its
-`index.ts`. Screens import from there and don't draw their own controls. Four ESLint rules enforce it:
+The shared tokens, controls and motion live in `src/theme/` and are exported from its `index.ts`. Screens import from there and don't draw their own controls. Four ESLint rules enforce it:
 `scribeworks/no-raw-pressable`, `no-raw-modal`, `no-raw-font-size` and `no-raw-haptics`. `src/guardRails.test.ts` fails
 if any file carries an `eslint-disable scribeworks/` line.
 
-- **Tokens.** `type` (caption 11 up to screen 22, plus the 44 mono `display` for the record timer), `space`, `radius`
+- Tokens: `type` (caption 11 up to screen 22, plus the 44 mono `display` for the record timer), `space`, `radius`
   and `size` (element heights such as `listRow2` 58, `button` 44 and `miniPlayer` 56) replace numbers in styles.
   A number that isn't a token gets a one-line comment naming the mock-up it comes from. Chrome text (headers, pills,
   buttons, tab labels, chips) spreads `chromeText`, which caps font scaling at 1.2. Body and transcript text scale
   fully.
-- **Controls.** `Tappable` is the one pressable. `Button`, `IconButton`, `Chip`, `ListRow`, `SettingsRow`, `Toggle`,
+- Controls: `Tappable` is the one pressable. `Button`, `IconButton`, `Chip`, `ListRow`, `SettingsRow`, `Toggle`,
   `SheetRow` and `SheetOption` are built on it, so every tap shows a pressed state and can be `busy`, which blocks a
   second tap on a slow action. `Toggle` moves at once and rolls back if the server refuses; the screen reports the
   error with `useToast()`.
-- **Sheets.** `BottomSheet` (`@gorhom/bottom-sheet`) replaces every React Native `Modal`. It closes by drag, backdrop
+- Sheets: `BottomSheet` (`@gorhom/bottom-sheet`) replaces every React Native `Modal`. It closes by drag, backdrop
   tap and the Android back button, and it renders its body only while open. Alerts stay `Alert.alert`.
-- **Feedback.** `useToast().show(text, { tone })` shows the one shared toast for 2.5 s. `StatusLine` says what the app
+- Feedback: `useToast().show(text, { tone })` shows the one shared toast for 2.5 s. `StatusLine` says what the app
   is doing on one line with a thin bar. `Banner` is the single notice on a screen, and `pickBanner` chooses it: failed,
-  then needs you, then suggestion, with the rest behind "+N". `StatePill`, `ProgressBar` and `FadeInRise` do the rest of
-  the motion.
-- **Haptics.** `useHaptics()` fires a tap; never import `expo-haptics` directly. It respects the Haptics switch in
+  then needs you, then suggestion, with the rest behind "+N". `StatePill`, `ProgressBar` and `FadeInRise` are the other
+  animated pieces, and all of them follow Reduce Motion.
+- Haptics: `useHaptics()` fires a tap; never import `expo-haptics` directly. It respects the Haptics switch in
   Settings › Recording, which is on until the person turns it off.
-- **Transitions.** Each route is one of four kinds: drill-in (the platform push, native back and swipe back), task
+- Transitions: Each route is one of four kinds: drill-in (the platform push, native back and swipe back), task
   (slides up, closed with a ✕), tab-root (tabs cross-fade over 150 ms) and handoff (a redirect that draws nothing). A
   sheet isn't a route; it is `BottomSheet`. `src/navigation/routeRules.ts` lists every route file with its kind and
   header title, and the root layout builds each `Stack.Screen` from it. Add a new route there first. A screen's own
   `Stack.Screen` title wins over the table.
-- **Reduce Motion.** `useReduceMotion()` is true when the phone asks for less motion. Pushes and slides become fades
+- Reduce Motion: `useReduceMotion()` is true when the phone asks for less motion. Pushes and slides become fades
   and the shared motion helpers skip movement.
-- **Parity.** `design-parity/` renders each screen in a browser at 412 × 892 dp, 2×, light and dark, and compares it
+- Parity: `design-parity/` renders each screen in a browser at 412 × 892 dp, 2×, light and dark, and compares it
   with a baseline PNG. Scenarios live in `design-parity/areas/<name>.ts`; flag one `fontScale13` to also shoot it at
   font scale 1.3. Run it in the CI image with `pnpm run design-parity:update -- -g "<scenario names>"` (retakes those
   baselines) or add `--check` to compare only. A full run takes about three minutes.
