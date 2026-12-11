@@ -1,9 +1,14 @@
 // What the web stubs of the native modules read, set by a scenario before its screen renders.
-import { useSyncExternalStore } from 'react';
+import { useSyncExternalStore, type ReactNode } from 'react';
 
 export const harness = {
   params: {} as Record<string, string>,
   player: { playing: true, currentTime: 0 },
+  // What a screen's `Stack.Screen options` set; the static nav bar (chrome.tsx) draws them.
+  nav: {
+    title: undefined as string | undefined,
+    headerRight: undefined as (() => ReactNode) | undefined,
+  },
   shared: { files: null as { path: string; fileName: string; mimeType: string }[] | null },
 };
 
