@@ -157,28 +157,30 @@ export function SharedScreen() {
               <Text
                 testID="shared-file-name"
                 numberOfLines={1}
-                style={[type.title, { color: colors.ink }]}
+                style={[type.body, { color: colors.ink, fontFamily: fonts.semibold }]}
               >
                 {shared?.name ?? state.audio.sourceName}
               </Text>
-              <Text style={[type.small, { color: colors.inkMuted }]}>
+              <Text numberOfLines={1} style={[type.meta, { color: colors.inkMuted }]}>
                 {sharedFrom ? `from ${sharedFrom} · ` : ''}
                 {recordedLabel(state.audio.recordedAt)}
               </Text>
             </View>
-            <Text testID="shared-length" style={[type.body, { color: colors.ink }]}>
+            <Text
+              testID="shared-length"
+              style={[type.small, { color: colors.ink, fontVariant: ['tabular-nums'] }]}
+            >
               {durationLabel(state.audio.durationMs)}
             </Text>
           </View>
-          <Text style={[type.body, { color: colors.ink, fontFamily: fonts.bold }]}>Title</Text>
+          <Text style={[type.small, { color: colors.ink, fontFamily: fonts.bold }]}>Title</Text>
           <TextInput
             testID="shared-title"
             value={title}
             onChangeText={setTitle}
             style={[
-              type.title,
+              type.body,
               styles.input,
-              { fontFamily: fonts.regular },
               { color: colors.ink, borderColor: colors.edgeStrong, backgroundColor: colors.panel },
             ]}
           />
@@ -237,8 +239,8 @@ const styles = StyleSheet.create({
   cardText: { flex: 1 },
   input: {
     borderWidth: 1,
-    borderRadius: radius.card,
-    paddingHorizontal: space.l,
+    borderRadius: radius.control,
+    paddingHorizontal: space.m,
     height: size.button,
   },
   recorded: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space.xs },

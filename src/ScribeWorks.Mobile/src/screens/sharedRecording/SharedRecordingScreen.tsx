@@ -13,7 +13,6 @@ import {
   BottomSheet,
   Button,
   chromeText,
-  fonts,
   Icon,
   IconButton,
   mono,
@@ -264,9 +263,8 @@ export function SharedRecordingScreen() {
                     type.meta,
                     styles.time,
                     { width: clockWidth, fontFamily: mono },
-                    index === playing
-                      ? { color: colors.signalText, fontFamily: fonts.bold }
-                      : { color: colors.inkMuted },
+                    // The playing line keeps the mono clock so the column doesn't shift; only its colour changes.
+                    { color: index === playing ? colors.signalText : colors.inkMuted },
                   ]}
                 >
                   {durationLabel(item.startMs)}
