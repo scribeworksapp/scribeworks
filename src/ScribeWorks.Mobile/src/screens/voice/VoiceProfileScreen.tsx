@@ -1,9 +1,8 @@
-/* eslint-disable scribeworks/no-raw-pressable, scribeworks/no-raw-font-size -- SCR-1133: removed when this file is brought into line */
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Alert, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Linking, ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { VoiceProfilePage } from '../../core/voice/types';
-import { fonts, Icon, useTheme } from '../../theme';
+import { Button, chromeText, fonts, space, Tappable, type, useTheme } from '../../theme';
 import { ConsentSheet } from './ConsentSheet';
 import { WhereItIs } from './profile/WhereItIs';
 import { useVoiceProfile } from './useVoiceProfile';
@@ -34,29 +33,39 @@ export function VoiceProfileScreen() {
     ]);
 
   const heading = (text: string) => (
-    <Text style={[styles.heading, { color: colors.ink }]}>{text}</Text>
+    <Text accessibilityRole="header" style={[type.title, { color: colors.ink }]}>
+      {text}
+    </Text>
   );
-  const body = (text: string) => <Text style={[styles.body, { color: colors.ink }]}>{text}</Text>;
-  const note = (text: string) => (
-    <Text style={[styles.note, { color: colors.inkMuted }]}>{text}</Text>
-  );
-  const button = (label: string, onPress: () => void, danger = false) => (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      style={[styles.action, { borderColor: colors.edge, backgroundColor: colors.panel }]}
-      onPress={onPress}
+  const section = (text: string) => (
+    <Text
+      {...chromeText}
+      accessibilityRole="header"
+      style={[type.caption, styles.section, { color: colors.inkMuted }]}
     >
-      <Text style={[styles.actionText, { color: danger ? colors.danger : colors.ink }]}>
+      {text}
+    </Text>
+  );
+  const body = (text: string) => <Text style={[type.body, { color: colors.ink }]}>{text}</Text>;
+  const note = (text: string) => (
+    <Text style={[type.small, styles.note, { color: colors.inkMuted }]}>{text}</Text>
+  );
+  const button = (
+    label: string,
+    onPress: () => void,
+    variant: 'secondary' | 'danger' = 'secondary',
+  ) => <Button label={label} variant={variant} onPress={onPress} />;
+  const link = (label: string, url: string) => (
+    <Tappable
+      shape="row"
+      accessibilityRole="link"
+      style={styles.link}
+      onPress={() => void Linking.openURL(url)}
+    >
+      <Text style={[type.body, { color: colors.signalText, fontFamily: fonts.semibold }]}>
         {label}
       </Text>
-      {danger ? null : <Icon name="forward" color={colors.inkMuted} size={22} />}
-    </Pressable>
-  );
-  const link = (label: string, url: string) => (
-    <Pressable accessibilityRole="link" onPress={() => void Linking.openURL(url)}>
-      <Text style={[styles.link, { color: colors.signal }]}>{label}</Text>
-    </Pressable>
+    </Tappable>
   );
   const startConsent = (label: string) => button(label, () => setConsenting(true));
 
@@ -68,7 +77,9 @@ export function VoiceProfileScreen() {
             <View style={styles.header}>
               {heading('Your voice profile')}
               <View style={[styles.pill, { backgroundColor: colors.okSoft }]}>
-                <Text style={[styles.pillText, { color: colors.ok }]}>On</Text>
+                <Text {...chromeText} style={[type.caption, { color: colors.ok }]}>
+                  On
+                </Text>
               </View>
             </View>
             {current.profile ? (
@@ -78,11 +89,11 @@ export function VoiceProfileScreen() {
                 {body(current.profile.consentLabel)}
               </View>
             ) : null}
-            {heading('Where it is')}
+            {section('Where it is')}
             <WhereItIs places={current.places} serverName={current.serverName} />
             {button('Test it', () => router.push('/voice-profile-read'))}
             {startConsent('Make it again')}
-            {button('Delete my voice profile', () => confirmDelete(current), true)}
+            {button('Delete my voice profile', () => confirmDelete(current), 'danger')}
             {current.profile ? note(current.profile.expiresLabel) : null}
             {note("Kept in this phone's secure storage, not in backups.")}
           </>
@@ -115,7 +126,7 @@ export function VoiceProfileScreen() {
                   { backgroundColor: colors.dangerSoft, borderColor: colors.edge },
                 ]}
               >
-                <Text style={[styles.cardTitle, { color: colors.danger }]}>
+                <Text style={[type.title, { color: colors.danger }]}>
                   Your voice profile was deleted
                 </Text>
                 {body(current.deletedLabel)}
@@ -151,11 +162,13 @@ export function VoiceProfileScreen() {
       {page === null && state === 'loading' ? note('Loading…') : null}
       {page === null && state === 'error' ? (
         <>
-          <Text style={{ color: colors.danger }}>{error}</Text>
+          <Text style={[type.body, { color: colors.danger }]}>{error}</Text>
           {button('Try again', () => void reload())}
         </>
       ) : null}
-      {page && state === 'error' ? <Text style={{ color: colors.danger }}>{error}</Text> : null}
+      {page && state === 'error' ? (
+        <Text style={[type.body, { color: colors.danger }]}>{error}</Text>
+      ) : null}
       {page ? content(page) : null}
       {page && consenting ? (
         <ConsentSheet
@@ -172,25 +185,16 @@ export function VoiceProfileScreen() {
 }
 
 const styles = StyleSheet.create({
-  content: { padding: 16, gap: 12 },
-  header: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  heading: { fontFamily: fonts.bold, fontSize: 20 },
-  facts: { gap: 4 },
-  body: { fontFamily: fonts.regular, fontSize: 16 },
-  note: { fontFamily: fonts.regular, fontSize: 15, paddingHorizontal: 4 },
-  link: { fontFamily: fonts.semibold, fontSize: 16, paddingVertical: 4 },
-  pill: { borderRadius: 16, paddingHorizontal: 14, paddingVertical: 6 },
-  pillText: { fontFamily: fonts.bold, fontSize: 16 },
-  action: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    borderWidth: 1,
-    borderRadius: 16,
-    paddingHorizontal: 20,
-    paddingVertical: 14,
+  content: { padding: space.edge, gap: space.m },
+  header: { flexDirection: 'row', alignItems: 'center', gap: space.m },
+  facts: { gap: space.xs },
+  note: { paddingHorizontal: space.xs },
+  section: {
+    paddingHorizontal: space.xs,
+    paddingTop: space.s,
+    textTransform: 'uppercase',
   },
-  actionText: { fontFamily: fonts.bold, fontSize: 16 },
-  card: { borderWidth: 1, borderRadius: 16, padding: 16, gap: 4 },
-  cardTitle: { fontFamily: fonts.bold, fontSize: 18 },
+  link: { minHeight: 44, justifyContent: 'center' },
+  pill: { borderRadius: 999, paddingHorizontal: space.m, paddingVertical: space.xs },
+  card: { borderWidth: 1, borderRadius: 12, padding: space.l, gap: space.xs },
 });

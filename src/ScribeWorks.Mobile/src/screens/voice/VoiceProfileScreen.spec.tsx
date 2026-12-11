@@ -195,6 +195,21 @@ describe('VoiceProfileScreen', () => {
     expect(remove).not.toHaveBeenCalled();
   });
 
+  it('delete asks with the native alert', async () => {
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+    const { voiceProfile } = await show(ready());
+    const remove = jest.spyOn(voiceProfile, 'remove');
+
+    await fireEvent.press(await screen.findByRole('button', { name: 'Delete my voice profile' }));
+
+    expect(alert).toHaveBeenCalledWith(
+      'Delete your voice profile?',
+      expect.any(String),
+      expect.arrayContaining([expect.objectContaining({ text: 'Delete', style: 'destructive' })]),
+    );
+    expect(remove).not.toHaveBeenCalled();
+  });
+
   it('delete confirm calls remove', async () => {
     const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
     const { voiceProfile, syncs } = await show(ready());
@@ -248,7 +263,10 @@ describe('VoiceProfileScreen', () => {
     await show(ready());
     await screen.findByText('Where it is');
 
-    const text = JSON.stringify(screen.toJSON());
+    // Style numbers and chromeText's maxFontSizeMultiplier (1.2) are not the person's text.
+    const text = JSON.stringify(screen.toJSON(), (key, value: unknown) =>
+      key === 'style' || key === 'maxFontSizeMultiplier' ? undefined : value,
+    );
 
     expect(text).not.toMatch(/%/);
     expect(text).not.toMatch(/\d\.\d/);

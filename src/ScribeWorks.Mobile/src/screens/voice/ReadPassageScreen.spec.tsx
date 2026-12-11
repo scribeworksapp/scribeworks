@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import * as Haptics from 'expo-haptics';
 import { Linking } from 'react-native';
 import { createFakeMicSource } from '../../core/recorder/fakeMicSource';
 import { ApiFailure } from '../../core/upload/RecordingsApi';
@@ -107,6 +108,18 @@ beforeEach(() => {
 });
 
 describe('ReadPassageScreen', () => {
+  it('starting a part plays the medium haptic', async () => {
+    const t = setup();
+    queue(t, accepted(1, 10_000));
+    await t.mount();
+    jest.mocked(Haptics.impactAsync).mockClear();
+
+    await fireEvent.press(await screen.findByTestId('read-record'));
+
+    expect(Haptics.impactAsync).toHaveBeenCalledWith(Haptics.ImpactFeedbackStyle.Medium);
+    await waitFor(() => expect(t.chunk).toHaveBeenCalledTimes(1));
+  });
+
   it('three accepted parts create the profile, sync and show P4', async () => {
     const t = setup();
     queue(t, accepted(1, 10_000), accepted(2, 20_000), accepted(3, 30_000, true));

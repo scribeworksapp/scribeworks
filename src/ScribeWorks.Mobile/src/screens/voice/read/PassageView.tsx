@@ -1,7 +1,6 @@
-/* eslint-disable scribeworks/no-raw-pressable, scribeworks/no-raw-font-size -- SCR-1133: removed when this file is brought into line */
 import type { FC } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { fonts, Icon, useTheme } from '../../../theme';
+import { StyleSheet, Text, View } from 'react-native';
+import { Button, fonts, Icon, radius, space, type, useTheme } from '../../../theme';
 import { ProblemLine } from './ProblemLine';
 import { PART_COUNT, type UseEnrolment } from './useEnrolment';
 
@@ -22,22 +21,15 @@ export const PassageView: FC<PassageViewProps> = ({ enrolment, passages, onBack 
   const fill = progress ? Math.min(1, progress.totalSpeechMs / progress.neededMs) : 0;
   const mark = progress ? progress.minimumMs / progress.neededMs : 0;
   const label =
-    phase === 'recording'
-      ? 'Stop'
-      : phase === 'sending'
-        ? 'Sending…'
-        : phase === 'creating'
-          ? 'Making your profile…'
-          : again
-            ? `Read part ${step} again`
-            : `Start part ${step}`;
+    phase === 'recording' ? 'Stop' : again ? `Read part ${step} again` : `Start part ${step}`;
+  const busyLabel = phase === 'creating' ? 'Making your profile…' : 'Sending…';
   return (
     <View testID="read-part" style={styles.view}>
-      <Text style={[styles.step, { color: colors.inkMuted }]}>
+      <Text style={[type.small, { color: colors.inkMuted }]}>
         Part {step} of {PART_COUNT} · read at your normal pace
       </Text>
       <View style={[styles.passage, { backgroundColor: colors.panel, borderColor: colors.edge }]}>
-        <Text testID="read-passage" style={[styles.passageText, { color: colors.ink }]}>
+        <Text testID="read-passage" style={[type.transcript, { color: colors.ink }]}>
           {passages[step - 1] ?? ''}
         </Text>
       </View>
@@ -53,7 +45,7 @@ export const PassageView: FC<PassageViewProps> = ({ enrolment, passages, onBack 
               style={[styles.mark, { left: `${mark * 100}%`, backgroundColor: colors.ink }]}
             />
           </View>
-          <Text testID="read-bar-label" style={[styles.barLabel, { color: colors.inkMuted }]}>
+          <Text testID="read-bar-label" style={[type.small, { color: colors.inkMuted }]}>
             {seconds(progress.totalSpeechMs)} of {seconds(progress.neededMs)} s
           </Text>
         </View>
@@ -72,63 +64,48 @@ export const PassageView: FC<PassageViewProps> = ({ enrolment, passages, onBack 
         <View testID="read-notice" style={[styles.notice, { backgroundColor: colors.waitSoft }]}>
           <Icon name="warning" color={colors.wait} size={18} />
           <View style={styles.noticeText}>
-            <Text style={[styles.noticeTitle, { color: colors.ink }]}>{notice.title}</Text>
+            <Text style={[type.small, styles.bold, { color: colors.ink }]}>{notice.title}</Text>
             {notice.reason ? (
-              <Text style={[styles.noticeReason, { color: colors.inkDim }]}>{notice.reason}</Text>
+              <Text style={[type.small, { color: colors.inkDim }]}>{notice.reason}</Text>
             ) : null}
           </View>
         </View>
       ) : null}
       {problem ? <ProblemLine problem={problem} onBack={onBack} /> : null}
       {phase === 'recording' ? (
-        <Text style={[styles.caption, { color: colors.inkMuted }]}>
+        <Text style={[type.meta, styles.caption, { color: colors.inkMuted }]}>
           Moves on by itself after about 10 s of speech. Tap to stop and read again.
         </Text>
       ) : null}
       {problem?.fatal ? null : (
-        <Pressable
+        <Button
           testID="read-record"
-          accessibilityRole="button"
-          disabled={busy}
+          variant="primary"
+          icon={phase === 'recording' ? 'stop' : 'mic'}
+          label={phase === 'retryCreate' ? 'Try again' : label}
+          busyLabel={busyLabel}
+          busy={busy}
+          haptic="medium"
           onPress={() =>
             void (phase === 'retryCreate' ? enrolment.retryCreate() : enrolment.toggle())
           }
-          style={[styles.record, { backgroundColor: colors.signal, opacity: busy ? 0.6 : 1 }]}
-        >
-          <Icon name={phase === 'recording' ? 'stop' : 'mic'} color={colors.signalInk} size={20} />
-          <Text style={[styles.recordText, { color: colors.signalInk }]}>
-            {phase === 'retryCreate' ? 'Try again' : label}
-          </Text>
-        </Pressable>
+        />
       )}
     </View>
   );
 };
 
 const styles = StyleSheet.create({
-  view: { alignSelf: 'stretch', gap: 14 },
-  step: { fontSize: 13, fontFamily: fonts.regular },
-  passage: { borderWidth: 1, borderRadius: 16, padding: 16 },
-  passageText: { fontSize: 20, fontFamily: fonts.regular, lineHeight: 30 },
-  barRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  view: { alignSelf: 'stretch', gap: space.m },
+  passage: { borderWidth: 1, borderRadius: radius.card, padding: space.l },
+  barRow: { flexDirection: 'row', alignItems: 'center', gap: space.s },
   bar: { flex: 1, height: 8, borderRadius: 4, overflow: 'hidden' },
   fill: { height: 8 },
   mark: { position: 'absolute', top: 0, width: 2, height: 8 },
-  barLabel: { fontSize: 13, fontFamily: fonts.medium },
   level: { height: 6, borderRadius: 3, overflow: 'hidden' },
   levelFill: { height: 6 },
-  notice: { flexDirection: 'row', gap: 10, borderRadius: 14, padding: 12 },
+  notice: { flexDirection: 'row', gap: space.s, borderRadius: radius.card, padding: space.m },
   noticeText: { flex: 1, gap: 2 },
-  noticeTitle: { fontSize: 14, fontFamily: fonts.bold },
-  noticeReason: { fontSize: 14, fontFamily: fonts.regular },
-  caption: { fontSize: 12, fontFamily: fonts.regular, textAlign: 'center' },
-  record: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    borderRadius: 16,
-    paddingVertical: 14,
-  },
-  recordText: { fontSize: 16, fontFamily: fonts.bold },
+  bold: { fontFamily: fonts.bold },
+  caption: { textAlign: 'center' },
 });
