@@ -1,5 +1,10 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { createAuthHeaderSource } from '../../auth/createAuthHeaderSource';
+import { withSessionAuth } from '../../testing/withSessionAuth';
+import { SCRIBEWORKS_KEY_HEADER } from '../../auth/requestHeaders';
 import { createFakeSessionStore } from '../../core/session/fakeSessionStore';
+import { createFakeEntraSignIn } from '../../signIn/entra/fakeEntraSignIn';
+import { createFakeEntraTokenStore } from '../../signIn/entra/fakeEntraTokenStore';
 import { ServicesProvider } from '../../services/ServicesProvider';
 import { golden } from '../../upload/goldenShape';
 import { ApiFailure } from '../../core/upload/RecordingsApi';
@@ -43,7 +48,7 @@ describe('account', () => {
       .mockResolvedValue(new Response(null, { status: 204 }));
 
     await render(
-      <ServicesProvider overrides={{ session }}>
+      <ServicesProvider overrides={withSessionAuth(session, {})}>
         <AccountSection />
       </ServicesProvider>,
     );
@@ -78,14 +83,16 @@ describe('account', () => {
       .spyOn(globalThis, 'fetch')
       .mockResolvedValue(new Response(JSON.stringify(golden('identity/auth-options-proxy.json'))));
     await render(
-      <ServicesProvider overrides={{ session: signedIn() }}>
+      <ServicesProvider overrides={withSessionAuth(signedIn(), {})}>
         <AccountSection />
       </ServicesProvider>,
     );
     expect(
       await screen.findByText('Signed in through Acme sign-in as sam@acme.example'),
     ).toBeOnTheScreen();
-    expect(fetchSpy).toHaveBeenCalledWith(optionsUrl);
+    expect(fetchSpy).toHaveBeenCalledWith(optionsUrl, {
+      headers: { Authorization: 'Bearer swd_x' },
+    });
     // Design-driven: Settings now also reads device-sessions for This phone, so the options URL is counted on its own.
     expect(fetchSpy.mock.calls.filter(([url]) => String(url) === optionsUrl)).toHaveLength(1);
   });
@@ -95,7 +102,7 @@ describe('account', () => {
       .spyOn(globalThis, 'fetch')
       .mockResolvedValue(new Response(JSON.stringify(golden('identity/auth-options.json'))));
     await render(
-      <ServicesProvider overrides={{ session: signedIn() }}>
+      <ServicesProvider overrides={withSessionAuth(signedIn(), {})}>
         <AccountSection />
       </ServicesProvider>,
     );
@@ -125,7 +132,7 @@ describe('account', () => {
       [devicesUrl]: devices,
     });
     await render(
-      <ServicesProvider overrides={{ session: signedIn() }}>
+      <ServicesProvider overrides={withSessionAuth(signedIn(), {})}>
         <AccountSection />
       </ServicesProvider>,
     );
@@ -148,7 +155,7 @@ describe('account', () => {
       [devicesUrl]: devices,
     });
     await render(
-      <ServicesProvider overrides={{ session: signedIn() }}>
+      <ServicesProvider overrides={withSessionAuth(signedIn(), {})}>
         <AccountSection />
       </ServicesProvider>,
     );
@@ -161,7 +168,7 @@ describe('account', () => {
       [`${devicesUrl}/current`]: () => new Response(null, { status: 204 }),
     });
     await render(
-      <ServicesProvider overrides={{ session }}>
+      <ServicesProvider overrides={withSessionAuth(session, {})}>
         <AccountSection />
       </ServicesProvider>,
     );
@@ -180,7 +187,7 @@ describe('account', () => {
     const session = signedIn();
     jest.spyOn(globalThis, 'fetch').mockRejectedValue(new TypeError('offline'));
     await render(
-      <ServicesProvider overrides={{ session }}>
+      <ServicesProvider overrides={withSessionAuth(session, {})}>
         <AccountSection />
       </ServicesProvider>,
     );
@@ -191,7 +198,7 @@ describe('account', () => {
   it('Your account reads Member, and Admin for an admin', async () => {
     serve({});
     const { unmount } = await render(
-      <ServicesProvider overrides={{ session: signedIn() }}>
+      <ServicesProvider overrides={withSessionAuth(signedIn(), {})}>
         <AccountSection />
       </ServicesProvider>,
     );
@@ -199,7 +206,7 @@ describe('account', () => {
     expect(screen.getByLabelText('Role, Member')).toBeOnTheScreen();
     await unmount();
     await render(
-      <ServicesProvider overrides={{ session: admin() }}>
+      <ServicesProvider overrides={withSessionAuth(admin(), {})}>
         <AccountSection />
       </ServicesProvider>,
     );
@@ -212,7 +219,7 @@ describe('account', () => {
     const page = await api.listShared();
     api.listShared = async () => ({ ...page, counts: { ...page.counts, sharedWithMe: 12 } });
     await render(
-      <ServicesProvider overrides={{ session: signedIn(), api }}>
+      <ServicesProvider overrides={{ ...withSessionAuth(signedIn(), {}), api }}>
         <AccountSection />
       </ServicesProvider>,
     );
@@ -229,7 +236,7 @@ describe('account', () => {
     };
     const failing = jest.spyOn(api, 'listShared');
     await render(
-      <ServicesProvider overrides={{ session: signedIn(), api }}>
+      <ServicesProvider overrides={{ ...withSessionAuth(signedIn(), {}), api }}>
         <AccountSection />
       </ServicesProvider>,
     );
@@ -249,7 +256,7 @@ describe('account', () => {
       .spyOn(api, 'me')
       .mockResolvedValue({ signedIn: false } as Awaited<ReturnType<typeof api.me>>);
     await render(
-      <ServicesProvider overrides={{ session, api }}>
+      <ServicesProvider overrides={{ ...withSessionAuth(session, {}), api }}>
         <AccountSection />
       </ServicesProvider>,
     );
@@ -271,7 +278,7 @@ describe('account', () => {
   ])('%s hides This phone but keeps the section working', async (_name, answer) => {
     serve({ [devicesUrl]: answer });
     await render(
-      <ServicesProvider overrides={{ session: signedIn() }}>
+      <ServicesProvider overrides={withSessionAuth(signedIn(), {})}>
         <AccountSection />
       </ServicesProvider>,
     );
@@ -284,11 +291,78 @@ describe('account', () => {
   it('a network failure on device-sessions hides This phone', async () => {
     jest.spyOn(globalThis, 'fetch').mockRejectedValue(new TypeError('offline'));
     await render(
-      <ServicesProvider overrides={{ session: signedIn() }}>
+      <ServicesProvider overrides={withSessionAuth(signedIn(), {})}>
         <AccountSection />
       </ServicesProvider>,
     );
     await waitFor(() => expect(screen.getByText('Member')).toBeOnTheScreen());
     expect(screen.queryByText('This phone')).not.toBeOnTheScreen();
+  });
+
+  it('AccountSection with an Entra session sends both headers on all three fetches', async () => {
+    const session = createFakeSessionStore({
+      serverUrl: 'https://scribe.example',
+      secret: 'swd_x',
+      deviceId: 'd1',
+      me: {
+        signedIn: true,
+        name: 'Sam',
+        email: 'sam@acme.example',
+        photoUrl: null,
+        state: 'approved',
+        isAdmin: false,
+      },
+      entra: {
+        tenant: '11111111-2222-3333-4444-555555555555',
+        clientId: 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee',
+        scope: 'https://scribe-example.msappproxy.net/user_impersonation',
+      },
+    });
+    const authHeaders = createAuthHeaderSource(
+      session,
+      createFakeEntraTokenStore({
+        refreshToken: 'refresh',
+        access: { accessToken: 'entra-access', expiresAt: 9_999_999_999 },
+      }),
+      createFakeEntraSignIn(),
+      () => 0,
+    );
+    const expectedHeaders = {
+      Authorization: 'Bearer entra-access',
+      [SCRIBEWORKS_KEY_HEADER]: 'swd_x',
+    };
+    const fetchSpy = jest.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input);
+      if (url === optionsUrl) {
+        return new Response(JSON.stringify(golden('identity/auth-options-proxy.json')));
+      }
+      if (url === devicesUrl) {
+        return new Response(
+          JSON.stringify({
+            devices: [{ current: true, deviceName: 'Phone', signedInLabel: 'Today' }],
+          }),
+        );
+      }
+      if (url.endsWith('/device-sessions/current')) {
+        return new Response(null, { status: 204 });
+      }
+      return new Response(null, { status: 404 });
+    });
+    await render(
+      <ServicesProvider overrides={{ session, authHeaders }}>
+        <AccountSection />
+      </ServicesProvider>,
+    );
+    await waitFor(() => expect(screen.getByText('This phone')).toBeOnTheScreen());
+    for (const url of [optionsUrl, devicesUrl]) {
+      const call = fetchSpy.mock.calls.find(([u]) => String(u) === url);
+      expect(call?.[1]?.headers).toMatchObject(expectedHeaders);
+    }
+    await fireEvent.press(screen.getByTestId(accountTestIds.signOut));
+    await waitFor(() => expect(session.get()).toBeNull());
+    const deleteCall = fetchSpy.mock.calls.find(([u]) =>
+      String(u).endsWith('/device-sessions/current'),
+    );
+    expect(deleteCall?.[1]?.headers).toMatchObject(expectedHeaders);
   });
 });

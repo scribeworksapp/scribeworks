@@ -19,7 +19,7 @@ async function props(over: Partial<NameSpeakerSheetProps> = {}): Promise<NameSpe
   const api = createFakeSpeakersApi();
   return {
     speaker: await unnamed(),
-    audio: { localUri: 'file:///a.m4a', remoteUrl: null, headers: {} },
+    audio: { localUri: 'file:///a.m4a', remoteUrl: null },
     names: (prefix) => api.names(prefix),
     onSave: jest.fn(async () => undefined),
     onClose: jest.fn(),
@@ -36,6 +36,8 @@ function requestClose() {
 }
 
 describe('NameSpeakerSheet', () => {
+  beforeEach(() => jest.clearAllMocks());
+
   it('Sheet_ShouldShowTheDragHandleAtTheTop', async () => {
     await render(<NameSpeakerSheet {...await props()} />);
 
@@ -99,11 +101,67 @@ describe('NameSpeakerSheet', () => {
   });
 
   it('Sheet_WithNoAudio_ShouldHidePlay', async () => {
-    const p = await props({ audio: { localUri: null, remoteUrl: null, headers: {} } });
+    const p = await props({ audio: { localUri: null, remoteUrl: null } });
     await render(<NameSpeakerSheet {...p} />);
 
     expect(screen.getByText('“Line 4.”')).toBeOnTheScreen();
     expect(screen.queryByLabelText('Play sample 1')).toBeNull();
+  });
+
+  it('Sheet_RemoteAudio_ShouldRefreshHeadersBeforePlay', async () => {
+    const prepareRemotePlay = jest.fn(async () => ({ Authorization: 'Bearer fresh' }));
+    const p = await props({
+      audio: { localUri: null, remoteUrl: 'https://scribe.example/audio' },
+      prepareRemotePlay,
+    });
+    const player = jest.mocked(useAudioPlayer)(null);
+    await render(<NameSpeakerSheet {...p} />);
+
+    await fireEvent.press(screen.getByLabelText('Play sample 1'));
+
+    await waitFor(() => expect(player.play).toHaveBeenCalled());
+    expect(player.replace).toHaveBeenCalledWith({
+      uri: 'https://scribe.example/audio',
+      headers: { Authorization: 'Bearer fresh' },
+    });
+    // A new source would make expo-audio hand back a new player, and the old one would play nothing.
+    expect(jest.mocked(useAudioPlayer).mock.calls.every(([source]) => source === null)).toBe(true);
+  });
+
+  it('Sheet_RemoteAudio_WhenClosedBeforeHeaders_ShouldNotTouchPlayer', async () => {
+    let resolve: (headers: Record<string, string>) => void = () => undefined;
+    const prepareRemotePlay = jest.fn(
+      () => new Promise<Record<string, string>>((r) => (resolve = r)),
+    );
+    const p = await props({
+      audio: { localUri: null, remoteUrl: 'https://scribe.example/audio' },
+      prepareRemotePlay,
+    });
+    const player = jest.mocked(useAudioPlayer)(null);
+    const view = await render(<NameSpeakerSheet {...p} />);
+
+    await fireEvent.press(screen.getByLabelText('Play sample 1'));
+    await waitFor(() => expect(prepareRemotePlay).toHaveBeenCalled());
+    await view.rerender(<NameSpeakerSheet {...p} speaker={null} />);
+    await act(async () => resolve({ Authorization: 'Bearer fresh' }));
+
+    expect(player.replace).not.toHaveBeenCalled();
+    expect(player.play).not.toHaveBeenCalled();
+  });
+
+  it('Sheet_RemoteAudio_WhenPrepareReturnsNull_ShouldNotPlay', async () => {
+    const prepareRemotePlay = jest.fn(async () => null);
+    const p = await props({
+      audio: { localUri: null, remoteUrl: 'https://scribe.example/audio' },
+      prepareRemotePlay,
+    });
+    const player = jest.mocked(useAudioPlayer)(null);
+    await render(<NameSpeakerSheet {...p} />);
+
+    await fireEvent.press(screen.getByLabelText('Play sample 1'));
+
+    await waitFor(() => expect(prepareRemotePlay).toHaveBeenCalled());
+    expect(player.play).not.toHaveBeenCalled();
   });
 
   it('Sheet_Typing_ShouldListNamesFromNames', async () => {

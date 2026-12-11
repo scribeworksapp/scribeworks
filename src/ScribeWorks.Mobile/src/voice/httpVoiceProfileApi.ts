@@ -35,7 +35,8 @@ export function createHttpVoiceProfileApi(
 
   // Streams the file as the raw body of a POST.
   async function postFile<T>(path: string, uri: string, mime: string): Promise<T> {
-    const { base, auth } = current();
+    const { base } = current();
+    const auth = await authHeaders.headers();
     let result: FileUploadResult;
     try {
       result = await ports.uploadFile(appUrl(base, path), uri, {

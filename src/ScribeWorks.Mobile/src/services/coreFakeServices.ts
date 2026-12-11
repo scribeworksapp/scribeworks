@@ -60,7 +60,7 @@ export function createCoreFakeServices(): Services {
     ai: createFakeAiApi(),
     session,
     entraSignIn: createFakeEntraSignIn(),
-    entraTokens: createFakeEntraTokenStore(),
+    entraTokens: createFakeEntraTokenStore({ refreshToken: null, access: null }),
     authHeaders,
     transcriber: createFakeTranscriber(),
     decoder: createFakeAudioDecoder(),

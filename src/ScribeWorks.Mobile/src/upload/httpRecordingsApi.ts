@@ -70,16 +70,15 @@ export function createRequester(
   ports: Pick<HttpPorts, 'fetch'>,
   authHeaders: AuthHeaderSource,
 ) {
-  // TODO: switch request headers to authHeaders.headers() / cachedHeaders().
-  void authHeaders;
   const current = () => {
     const s = session.get();
     if (!s) throw new ApiFailure('unauthorized', undefined, 'Signed out');
-    return { base: s.serverUrl.replace(/\/+$/, ''), auth: { Authorization: `Bearer ${s.secret}` } };
+    return { base: s.serverUrl.replace(/\/+$/, '') };
   };
 
   async function send(path: string, init: RequestInit = {}) {
-    const { base, auth } = current();
+    const { base } = current();
+    const auth = await authHeaders.headers();
     let response: Response;
     try {
       response = await ports.fetch(appUrl(base, path), {
@@ -129,7 +128,8 @@ export function createHttpRecordingsApi(
       });
     },
     async putAudio(id, uri, mimeType) {
-      const { base, auth } = current();
+      const { base } = current();
+      const auth = await authHeaders.headers();
       let result: FileUploadResult;
       try {
         result = await ports.uploadFile(
@@ -216,10 +216,10 @@ export function createHttpRecordingsApi(
     },
     // The stream, never the download (D7): the player sends the bearer itself.
     audioSource(id) {
-      const { base, auth } = current();
+      const { base } = current();
       return {
         uri: appUrl(base, `/api/recordings/${encodeURIComponent(id)}/audio`),
-        headers: auth,
+        headers: authHeaders.cachedHeaders(),
       };
     },
   };

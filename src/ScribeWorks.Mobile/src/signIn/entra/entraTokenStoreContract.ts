@@ -1,16 +1,16 @@
 import type { EntraTokenStore } from './EntraTokenStore';
-import type { FakeEntraTokenStoreBacking } from './fakeEntraTokenStore';
 
 /** Framework-neutral: returns failure messages; assert `toEqual([])` in Vitest or Jest. */
-export async function entraTokenStoreContract(
-  make: (backing?: FakeEntraTokenStoreBacking) => EntraTokenStore,
+export async function entraTokenStoreContract<T>(
+  make: (backing: T) => EntraTokenStore,
+  createBacking: () => T,
 ): Promise<string[]> {
   const failures: string[] = [];
   const check = (ok: boolean, message: string) => {
     if (!ok) failures.push(message);
   };
 
-  const store = make();
+  const store = make(createBacking());
   check(store.getRefreshToken() === null, 'starts with no refresh token');
   check(store.getAccess() === null, 'starts with no access token');
 
@@ -27,7 +27,7 @@ export async function entraTokenStoreContract(
   check(store.getRefreshToken() === null, 'clear removes refresh token');
   check(store.getAccess() === null, 'clear removes access token');
 
-  const backing: FakeEntraTokenStoreBacking = { refreshToken: null, access: null };
+  const backing = createBacking();
   make(backing).setRefreshToken('persisted');
   check(
     make(backing).getRefreshToken() === 'persisted',

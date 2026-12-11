@@ -5,9 +5,7 @@ export interface FakeEntraTokenStoreBacking {
   access: { accessToken: string; expiresAt: number } | null;
 }
 
-export function createFakeEntraTokenStore(
-  backing: FakeEntraTokenStoreBacking = { refreshToken: null, access: null },
-): EntraTokenStore {
+export function createFakeEntraTokenStore(backing: FakeEntraTokenStoreBacking): EntraTokenStore {
   return {
     getRefreshToken: () => backing.refreshToken,
     setRefreshToken: (token) => {
