@@ -1,20 +1,25 @@
 import type { EntraTokenStore } from './EntraTokenStore';
 
-export function createFakeEntraTokenStore(): EntraTokenStore {
-  let refreshToken: string | null = null;
-  let access: { accessToken: string; expiresAt: number } | null = null;
+export interface FakeEntraTokenStoreBacking {
+  refreshToken: string | null;
+  access: { accessToken: string; expiresAt: number } | null;
+}
+
+export function createFakeEntraTokenStore(
+  backing: FakeEntraTokenStoreBacking = { refreshToken: null, access: null },
+): EntraTokenStore {
   return {
-    getRefreshToken: () => refreshToken,
+    getRefreshToken: () => backing.refreshToken,
     setRefreshToken: (token) => {
-      refreshToken = token;
+      backing.refreshToken = token;
     },
-    getAccess: () => access,
+    getAccess: () => backing.access,
     setAccess: (value) => {
-      access = value;
+      backing.access = value;
     },
     clear: async () => {
-      refreshToken = null;
-      access = null;
+      backing.refreshToken = null;
+      backing.access = null;
     },
   };
 }

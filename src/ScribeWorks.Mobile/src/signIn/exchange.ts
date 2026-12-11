@@ -41,7 +41,7 @@ export async function exchangeCode(
 ): Promise<Session> {
   const response = await fetcher(appUrl(serverUrl, '/api/auth/device-sessions/exchange'), {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...extraHeaders },
+    headers: { ...extraHeaders, 'Content-Type': 'application/json' },
     body: JSON.stringify({ code, verifier }),
   });
   const text = await response.text();

@@ -23,7 +23,7 @@ import { createPipeline } from './pipeline';
 import { createPower } from './power';
 import { createRepo } from './repo';
 import type { Services } from './Services';
-import { createSession } from './session';
+import { createSession, sessionSecureOptions } from './session';
 import { createSources } from './sources';
 import { createSpeakerEngine } from './speakerEngine';
 import { createSpeakerModels } from './speakerModels';
@@ -46,14 +46,10 @@ import { createFileWindowStore } from '../speakers/fileWindowStore';
 import { createExpoWindowFiles } from '../speakers/expoWindowFiles';
 
 // The app's services, one factory file each.
-const secureOptions = {
-  keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY,
-};
-
 export function createServices(): Services {
   const session = createSession();
-  const entraTokens = createSecureEntraTokenStore(SecureStore, secureOptions);
-  const entraSignIn = createEntraSignIn();
+  const entraTokens = createSecureEntraTokenStore(SecureStore, sessionSecureOptions);
+  const entraSignIn = createEntraSignIn(Date.now);
   const authHeaders = createAuthHeaderSource(session, entraTokens, entraSignIn, Date.now);
   const api = createApi(session, authHeaders);
   const uploadSettings = createUploadSettings();

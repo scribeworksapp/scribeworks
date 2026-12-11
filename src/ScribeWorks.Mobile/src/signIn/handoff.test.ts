@@ -13,16 +13,18 @@ import {
   parseRedirect,
   signInUrl,
 } from './handoff';
-import { readFileSync } from 'node:fs';
 import { fakeAppProxy } from '../testing/fakeAppProxy';
 import { golden } from '../upload/goldenShape';
 
-const codeResponseEntra: { openAppUrl: string } = JSON.parse(
-  readFileSync(
-    new URL('../../../contracts/device-sign-in/code-response-entra.json', import.meta.url),
-    'utf8',
-  ),
-);
+function redirectContextFromGolden(path: string) {
+  const { openAppUrl } = golden(path) as { openAppUrl: string };
+  const parsed = new URL(openAppUrl);
+  return {
+    url: openAppUrl,
+    state: parsed.searchParams.get('state') ?? '',
+    origin: decodeURIComponent(parsed.searchParams.get('iss') ?? ''),
+  };
+}
 
 // RFC 7636 Appendix B.
 const rfcVerifierBytes = Uint8Array.from([
@@ -203,12 +205,20 @@ describe('handoff', () => {
     expect(inner).toHaveBeenCalled();
   });
 
+  it('parseRedirect reads code from the plain golden URL without entra', () => {
+    const { url, state, origin } = redirectContextFromGolden('device-sign-in/code-response.json');
+    expect(parseRedirect(url, { state, origin })).toEqual({
+      kind: 'code',
+      code: 'Qm1x9v2LkT0aRz5nYwHc3dEoPuJ7sXgA',
+    });
+    expect(parseRedirect(url, { state, origin })).not.toHaveProperty('entra');
+  });
+
   it('parseRedirect reads Entra settings from the golden URL', () => {
-    const url = codeResponseEntra.openAppUrl;
-    const parsed = new URL(url);
-    const iss = decodeURIComponent(parsed.searchParams.get('iss') ?? '');
-    const state = parsed.searchParams.get('state') ?? '';
-    expect(parseRedirect(url, { state, origin: iss })).toEqual({
+    const { url, state, origin } = redirectContextFromGolden(
+      'device-sign-in/code-response-entra.json',
+    );
+    expect(parseRedirect(url, { state, origin })).toEqual({
       kind: 'code',
       code: 'Qm1x9v2LkT0aRz5nYwHc3dEoPuJ7sXgA',
       entra: {

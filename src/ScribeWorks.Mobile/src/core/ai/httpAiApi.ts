@@ -11,6 +11,7 @@ export function createHttpAiApi(
   ports: HttpPorts,
   authHeaders: AuthHeaderSource,
 ): AiApi {
+  // TODO: switch request headers to authHeaders.headers() / cachedHeaders().
   void authHeaders;
   async function get(path: string): Promise<{ status: number; body: string }> {
     const s = session.get();

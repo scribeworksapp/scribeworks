@@ -36,8 +36,15 @@ function parse(raw: string | null): Session | null {
       return null;
     if (typeof value.deviceId !== 'string' || !value.me || !value.serverUrl || !value.secret)
       return null;
+    const session: Session = {
+      serverUrl: value.serverUrl,
+      secret: value.secret,
+      deviceId: value.deviceId,
+      me: value.me as Session['me'],
+    };
     const entra = parseEntra(value.entra);
-    return entra ? { ...(value as Session), entra } : (value as Session);
+    if (entra) session.entra = entra;
+    return session;
   } catch {
     return null;
   }

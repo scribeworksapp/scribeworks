@@ -1,12 +1,14 @@
-import type { TokenResponse } from 'expo-auth-session';
+import { makeRedirectUri } from 'expo-auth-session';
 import type { EntraSignIn } from './EntraSignIn';
 import { EntraSignInError } from './EntraSignIn';
 
-// TokenResponse is the shape expo-auth-session returns after code exchange; imported so Jest loads the module now.
-export type ExpoAuthSessionTokenResponse = TokenResponse;
+// Referenced so Jest loads expo-auth-session when the stub module is imported.
+export const expoAuthSessionLoaded = makeRedirectUri;
 
 // TODO: run expo-auth-session in the system browser with PKCE, exchange codes and refresh tokens.
-export function createEntraSignIn(): EntraSignIn {
+export function createEntraSignIn(now: () => number): EntraSignIn {
+  void now;
+  void expoAuthSessionLoaded;
   return {
     signIn: async () => {
       throw new EntraSignInError('failed');

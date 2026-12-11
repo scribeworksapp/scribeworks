@@ -58,6 +58,18 @@ const session: Session = {
 };
 
 describe('session', () => {
+  it('drops a malformed entra block when reading storage', async () => {
+    const secure = memorySecure();
+    secure.setItem(
+      SESSION_KEY,
+      JSON.stringify({
+        ...session,
+        entra: { tenant: 't-only', clientId: 'c' },
+      }),
+    );
+    expect(createSecureSessionStore(secure, options).get()).toEqual(session);
+  });
+
   it('secure store round-trips entra settings and still reads a session without them', async () => {
     const secure = memorySecure();
     const store = createSecureSessionStore(secure, options);

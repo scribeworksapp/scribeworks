@@ -1,4 +1,4 @@
-import type { EntraConfig, EntraSignIn, EntraTokens } from './EntraSignIn';
+import type { EntraSignIn, EntraTokens } from './EntraSignIn';
 
 export function createFakeEntraSignIn(
   tokens: EntraTokens = {
@@ -8,14 +8,7 @@ export function createFakeEntraSignIn(
   },
 ): EntraSignIn {
   return {
-    signIn: async (config: EntraConfig) => {
-      void config;
-      return tokens;
-    },
-    refresh: async (config: EntraConfig, refreshToken: string) => {
-      void config;
-      void refreshToken;
-      return tokens;
-    },
+    signIn: async () => tokens,
+    refresh: async () => tokens,
   };
 }

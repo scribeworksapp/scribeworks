@@ -3,30 +3,17 @@ import { ApiFailure } from '../core/upload/RecordingsApi';
 import type { AuthHeaderSource } from './AuthHeaderSource';
 import { requestHeaders } from './requestHeaders';
 
-const session: Session = {
-  serverUrl: 'https://scribe.example',
-  secret: 'swd_secret',
-  deviceId: 'd1',
-  me: {
-    signedIn: true,
-    name: 'Sam',
-    email: 'sam@example.com',
-    photoUrl: null,
-    state: 'approved',
-    isAdmin: false,
-  },
-};
-
 /** Framework-neutral: returns failure messages; assert `toEqual([])` in Vitest or Jest. */
 export async function authHeaderSourceContract(
-  make: (signedIn: boolean) => AuthHeaderSource,
+  make: (session: Session | null) => AuthHeaderSource,
+  plainSession: Session,
 ): Promise<string[]> {
   const failures: string[] = [];
   const check = (ok: boolean, message: string) => {
     if (!ok) failures.push(message);
   };
 
-  const signedOut = make(false);
+  const signedOut = make(null);
   try {
     await signedOut.headers();
     failures.push('headers when signed out should throw unauthorized');
@@ -46,8 +33,8 @@ export async function authHeaderSourceContract(
     );
   }
 
-  const signedIn = make(true);
-  const expected = requestHeaders(session, null);
+  const signedIn = make(plainSession);
+  const expected = requestHeaders(plainSession, null);
   check(
     JSON.stringify(await signedIn.headers()) === JSON.stringify(expected),
     'headers() matches requestHeaders for a plain session',

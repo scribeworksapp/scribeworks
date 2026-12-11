@@ -25,6 +25,7 @@ export function createHttpSpeakersApi(
   ports: HttpPorts,
   authHeaders: AuthHeaderSource,
 ): SpeakersApi {
+  // TODO: switch request headers to authHeaders.headers() / cachedHeaders().
   void authHeaders;
   async function send(path: string, init: RequestInit = {}) {
     const s = session.get();

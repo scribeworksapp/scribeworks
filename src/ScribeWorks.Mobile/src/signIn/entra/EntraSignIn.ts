@@ -1,6 +1,6 @@
-import type { Session } from '../../core/session/SessionStore';
+import type { EntraConfig } from '../../core/session/SessionStore';
 
-export type EntraConfig = NonNullable<Session['entra']>;
+export type { EntraConfig };
 
 export type EntraTokens = {
   accessToken: string;

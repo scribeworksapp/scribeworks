@@ -70,6 +70,7 @@ export function createRequester(
   ports: Pick<HttpPorts, 'fetch'>,
   authHeaders: AuthHeaderSource,
 ) {
+  // TODO: switch request headers to authHeaders.headers() / cachedHeaders().
   void authHeaders;
   const current = () => {
     const s = session.get();
