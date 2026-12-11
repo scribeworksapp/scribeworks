@@ -1,4 +1,4 @@
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet } from 'react-native';
 import { ScreenHeading, SectionHeader, space, useTheme } from '../../theme';
 import { screenTestIds } from '../screenTestIds';
 import { AiServerSection } from './AiServerSection';
@@ -21,27 +21,19 @@ export function SettingsScreen() {
       testID={screenTestIds.settings}
     >
       <ScreenHeading title="Settings" />
-      <View>
-        <SectionHeader label="Server" />
-        <AccountSection />
-      </View>
+      <SectionHeader label="Server" />
+      <AccountSection />
       <AgentsSection />
-      <View>
-        <SectionHeader label="Transcription" />
-        <TranscriptionSection />
-      </View>
+      <SectionHeader label="Transcription" />
+      <TranscriptionSection />
       <CleanupSection />
       <AiServerSection />
-      <View>
-        <SectionHeader label="Upload" />
-        <UploadSection />
-      </View>
+      <SectionHeader label="Upload" />
+      <UploadSection />
       <RecordingSection />
       <LockedSyncSection />
-      <View>
-        <SectionHeader label="Integrations" />
-        <IntegrationsSection />
-      </View>
+      <SectionHeader label="Integrations" />
+      <IntegrationsSection />
     </ScrollView>
   );
 }

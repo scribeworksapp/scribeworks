@@ -9,6 +9,7 @@ import {
   ListRow,
   radius,
   SectionHeader,
+  SettingsRow,
   size,
   space,
   Tappable,
@@ -40,8 +41,9 @@ interface ThisPhone {
 
 function methodLine(method: SignInMethod | null, email: string | null): string | null {
   const who = email ? ` as ${email}` : '';
+  // D15: the proxy's name and the email on one line, as the P6 mock-up draws it.
   if (method?.mode === 'proxy' && method.proxy) {
-    return `Signed in through ${method.proxy.name}${who}`;
+    return email ? `${method.proxy.name} · ${email}` : method.proxy.name;
   }
   if (method?.mode === 'google') return `Signed in with Google${who}`;
   return null;
@@ -157,9 +159,9 @@ export function AccountSection() {
   return (
     <View>
       <View style={[styles.card, card]} testID={settingsSectionTestIds.account}>
-        <ListRow
+        <SettingsRow
           title={serverHost(current.serverUrl)}
-          detail={via ?? `${me.name ?? 'Signed in'} · ${me.email}`}
+          description={via ?? `${me.name ?? 'Signed in'} · ${me.email}`}
           right={
             <View
               style={[styles.pill, { backgroundColor: pending ? colors.waitSoft : colors.okSoft }]}
@@ -175,9 +177,9 @@ export function AccountSection() {
         />
         {thisPhone ? (
           <View style={hairline} testID={accountTestIds.thisPhone}>
-            <ListRow
+            <SettingsRow
               title="This phone"
-              detail={`Its own key since ${thisPhone.signedInLabel}.${
+              description={`Its own key since ${thisPhone.signedInLabel}.${
                 method?.mode === 'proxy' ? " Uploads don't need the proxy's session." : ''
               }`}
               value={thisPhone.deviceName}
@@ -189,7 +191,7 @@ export function AccountSection() {
           testID={accountTestIds.signOut}
           accessibilityRole="button"
           accessibilityLabel="Sign this phone out"
-          accessibilityHint="Recordings still waiting to upload stay on the phone"
+          accessibilityHint="Waiting uploads stay on the phone"
           haptic="selection"
           busy={busy}
           onPress={() => void signOut()}
@@ -201,7 +203,7 @@ export function AccountSection() {
               Sign this phone out
             </Text>
             <Text numberOfLines={1} style={[type.small, { color: colors.inkMuted }]}>
-              Recordings still waiting to upload stay on the phone
+              Waiting uploads stay on the phone
             </Text>
           </View>
           {busy ? <ActivityIndicator size="small" color={colors.inkMuted} /> : null}
@@ -240,7 +242,7 @@ const styles = StyleSheet.create({
   card: { borderWidth: 1, borderRadius: radius.card, overflow: 'hidden' },
   pill: { borderRadius: radius.pill, paddingHorizontal: space.m, paddingVertical: space.xs },
   signOut: {
-    height: size.listRow2,
+    height: size.settingsRow,
     flexDirection: 'row',
     alignItems: 'center',
     gap: space.m,

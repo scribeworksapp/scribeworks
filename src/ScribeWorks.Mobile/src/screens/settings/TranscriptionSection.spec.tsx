@@ -1,4 +1,5 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
+import { StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
 import type { ModelState, ModelStore } from '../../core/transcribe/ModelStore';
 import { createFakeModelStore } from '../../core/transcribe/fakeTranscribe';
 import { createFakeSpeakerSettings } from '../../core/speakers/fakeSpeakerSettings';
@@ -6,6 +7,15 @@ import { createFakeVocabularyStore } from '../../core/vocabulary/fakeVocabularyS
 import { ToastProvider } from '../../theme';
 import { ServicesProvider } from '../../services/ServicesProvider';
 import { TranscriptionSection } from './TranscriptionSection';
+
+// The height of the row a text sits in: the first ancestor whose style sets one.
+function rowHeight(element: ReturnType<typeof screen.getByText>): number | undefined {
+  for (let node: typeof element | null = element; node; node = node.parent) {
+    const height = StyleSheet.flatten(node.props.style as StyleProp<ViewStyle>)?.height;
+    if (typeof height === 'number') return height;
+  }
+  return undefined;
+}
 
 function storeWith(state: ModelState): ModelStore {
   return { ...createFakeModelStore(), state: () => state };
@@ -98,6 +108,35 @@ describe('transcription settings', () => {
     );
     expect(await screen.findByText('64 words')).toBeOnTheScreen();
     expect(screen.getByText(/synced 2 min ago/)).toBeOnTheScreen();
+  });
+});
+
+describe('transcription settings: P6 rows and S2 sheet', () => {
+  it('TranscriptionSection: two-line rows are 56 dp', async () => {
+    await renderSection(storeWith({ status: 'ready', progress: 1 }));
+    for (const title of [
+      'Model',
+      'Find speakers on this phone',
+      'Speaker models',
+      'Vocabulary',
+      'When to transcribe',
+    ]) {
+      expect(rowHeight(screen.getByText(title))).toBe(56);
+    }
+  });
+
+  it('TranscriptionSection: Find speakers uses the one-line D15 wording', async () => {
+    await renderSection(storeWith({ status: 'ready', progress: 1 }));
+    expect(screen.getByText('Off: your server finds them')).toBeOnTheScreen();
+  });
+
+  it('TranscriptionSection: the Model sheet sits outside the clipped card', async () => {
+    await renderSection(storeWith({ status: 'ready', progress: 1 }));
+    await fireEvent.press(screen.getByRole('button', { name: /^Model,/ }));
+    expect(screen.getByTestId('option-sheet')).toBeOnTheScreen();
+    expect(
+      within(screen.getByTestId('section-settings-transcription')).queryByTestId('option-sheet'),
+    ).toBeNull();
   });
 });
 

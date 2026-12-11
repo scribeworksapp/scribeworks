@@ -3,7 +3,7 @@ import { useCallback, useState, useSyncExternalStore } from 'react';
 import { Linking, StyleSheet, View } from 'react-native';
 import type { AgentsPage } from '../../agents/agentsApi';
 import { useServices } from '../../services/ServicesProvider';
-import { Icon, ListRow, radius, SectionHeader, useTheme } from '../../theme';
+import { Icon, ListRow, radius, SectionHeader, SettingsRow, useTheme } from '../../theme';
 import { settingsSectionTestIds } from '../screenTestIds';
 
 // null while loading, 'failed' when the page couldn't be fetched.
@@ -45,10 +45,10 @@ export function AgentsSection() {
         {loaded === 'failed' ? (
           <ListRow title="Couldn't load agents" />
         ) : (
-          <ListRow
+          <SettingsRow
             icon="agent"
             title="Connected agents"
-            detail={
+            description={
               loaded.agents.length === 0
                 ? 'No agents connected · connect on the web'
                 : loaded.summaryLabel === null
