@@ -3,12 +3,10 @@ import { LockIcon, MicIcon, PersonIcon } from '../../../../components/icons';
 
 function Point({ icon, title, children }: { icon: ReactNode; title: string; children: string }) {
   return (
-    <li className="grid grid-cols-[auto_1fr] gap-x-3">
-      <span className="mt-0.5 text-ink-muted">{icon}</span>
-      <div className="grid">
-        <b className="text-ink">{title}</b>
-        <span className="text-meta text-ink-muted">{children}</span>
-      </div>
+    <li className="grid grid-cols-[auto_1fr] items-start gap-x-2.5 gap-y-0.5 rounded-panel border border-edge bg-ground px-3 py-2.5 text-meta text-ink-muted">
+      <span className="row-span-2 mt-px text-ink-muted">{icon}</span>
+      <b className="text-ink">{title}</b>
+      <span>{children}</span>
     </li>
   );
 }
@@ -17,7 +15,7 @@ function Point({ icon, title, children }: { icon: ReactNode; title: string; chil
 export function NoneDetails({ onCreate }: { onCreate: () => void }) {
   return (
     <>
-      <ul className="grid gap-3">
+      <ul className="grid gap-3 sm:grid-cols-3">
         <Point icon={<MicIcon className="size-4" />} title="Read three short passages">
           About 30 seconds of speech. You need a microphone and a quiet room.
         </Point>
@@ -29,7 +27,12 @@ export function NoneDetails({ onCreate }: { onCreate: () => void }) {
         </Point>
       </ul>
       <div>
-        <button type="button" className="btn-signal" onClick={onCreate}>
+        <button
+          type="button"
+          className="btn-signal inline-flex items-center gap-2"
+          onClick={onCreate}
+        >
+          <MicIcon className="size-4" />
           Create my voice profile
         </button>
       </div>

@@ -87,8 +87,8 @@ test('Status_WhenOff_ShouldShowOffLabelAndNoCreate', async ({ mount, page }) => 
 
   await expect(page.getByTestId('state-pill')).toHaveText('Off on this server');
   const notice = page.getByTestId('voice-notice');
-  await expect(notice).toContainText('Voice profiles are off on this server');
   await expect(notice).toContainText(off.offLabel ?? '');
+  await expect(notice).not.toContainText('Your voice profile was deleted');
   await expect(page.getByRole('button')).toHaveCount(0);
   await expect(page.getByTestId('retention-links')).toHaveCount(0);
 });
@@ -125,11 +125,34 @@ test('Status_WhenNeedsConsent_ShouldOfferReviewAndSignAgain', async ({ mount, pa
 
   await expect(page.getByTestId('state-pill')).toHaveText('Sign again');
   const notice = page.getByTestId('voice-notice');
-  await expect(notice).toContainText('Consent needed again');
   await expect(notice).toContainText(consent.reconsentLabel ?? '');
+  await expect(notice).not.toContainText('Consent needed again');
   await expect(
     notice.getByRole('button', { name: 'Review and sign again', exact: true }),
   ).toBeVisible();
+  const places = page.getByTestId('voice-place');
+  await expect(places).toHaveCount(2);
+  await expect(places.nth(0)).toContainText('This server');
+  await expect(places.nth(0)).toContainText('Has it');
+  await expect(places.nth(0)).toContainText('not used until you sign');
+  await expect(places.nth(1)).toContainText('Pixel 9');
+  await expect(places.nth(1)).toContainText('Removes it at next sync');
+  await expect(places.nth(1)).toContainText('Synced 2 days ago');
+});
+
+test('Status_WhenNeedsRemakeS8_ShouldShowPlaces', async ({ mount, page }) => {
+  const remake = {
+    ...golden('needs-remake'),
+    remakeLabel: "The server can't read your voice profile any more, so make it again.",
+    places: golden('needs-remake').places.filter((place) => place.kind === 'phone'),
+  };
+  await mount(<ProfileStatus page={remake} {...handlers} />);
+
+  const places = page.getByTestId('voice-place');
+  await expect(places).toHaveCount(1);
+  await expect(places.nth(0)).toContainText('Pixel 9');
+  await expect(places.nth(0)).toContainText('Removes it at next sync');
+  await expect(places.nth(0)).toContainText('Synced 1 h ago');
 });
 
 test('Status_Buttons_ShouldCallTheirProps', async ({ mount, page }) => {

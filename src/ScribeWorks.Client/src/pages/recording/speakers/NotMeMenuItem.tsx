@@ -1,9 +1,18 @@
 import { useState } from 'react';
 import type { SpeakerRow } from '../../../api/recordingsTypes';
 import { setIsMe } from '../../../api/speakers';
+import { Icon } from '../../../components/icons/Icon';
 import { isMeErrorText } from './IsThisYou';
 import { useSpeakerActions } from './SpeakerActions';
 import { testIds } from './testIds';
+
+function XMarkIcon() {
+  return (
+    <Icon size={13} aria-hidden="true" className="mt-1">
+      <path d="M6 6l12 12M18 6 6 18" />
+    </Icon>
+  );
+}
 
 // The ⋯ menu's "Not me", on a matched speaker only. onClose closes the menu; a failure leaves it open.
 export function NotMeMenuItem({ row, onClose }: { row: SpeakerRow; onClose: () => void }) {
@@ -32,12 +41,16 @@ export function NotMeMenuItem({ row, onClose }: { row: SpeakerRow; onClose: () =
         aria-label="Not me"
         aria-describedby={`not-me-${row.id}`}
         data-testid={testIds.notMeMenuItem}
-        className="rounded px-2 py-1 text-left disabled:opacity-50"
+        className="grid grid-cols-[auto_1fr] items-start gap-x-2 rounded bg-ground px-2 py-1.5 text-left text-ink disabled:opacity-50"
         disabled={busy}
         onClick={() => void unname()}
       >
-        Not me
-        <small id={`not-me-${row.id}`} className="block max-w-56 text-meta text-ink-muted">
+        <XMarkIcon />
+        <span>Not me</span>
+        <small
+          id={`not-me-${row.id}`}
+          className="col-start-2 block max-w-56 text-meta text-ink-muted"
+        >
           Unnames this speaker. It won’t be matched to you again in this recording.
         </small>
       </button>

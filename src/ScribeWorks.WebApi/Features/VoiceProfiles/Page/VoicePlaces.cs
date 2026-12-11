@@ -10,6 +10,7 @@ public static class VoicePlaces
     // version is the profile's Id in "N" format, or null when the person has no profile. usable is VoiceProfileRules.IsUsable.
     public static IReadOnlyList<VoicePlace> Of(
         string? version,
+        string state,
         bool usable,
         IReadOnlyList<DeviceRow> phones,
         IReadOnlyDictionary<Guid, PhoneVoiceCopy> copies,
@@ -18,7 +19,8 @@ public static class VoicePlaces
         var places = new List<VoicePlace>();
         if (version != null)
         {
-            places.Add(new VoicePlace("server", "This server", false, VoiceLabels.HAS_IT, true, null));
+            var serverDetail = state == VoiceProfileRules.NEEDS_CONSENT ? VoiceLabels.NOT_USED_UNTIL_SIGN : "";
+            places.Add(new VoicePlace("server", "This server", false, VoiceLabels.HAS_IT, true, null, serverDetail));
         }
 
         foreach (var phone in phones)
@@ -29,7 +31,13 @@ public static class VoicePlaces
             if (label != null)
             {
                 places.Add(new VoicePlace(
-                    "phone", phone.DeviceName, phone.Current, label, held != null, copy == null ? null : VoiceLabels.Synced(copy.SyncedAt, now)));
+                    "phone",
+                    phone.DeviceName,
+                    phone.Current,
+                    label,
+                    held != null,
+                    copy == null ? null : VoiceLabels.Synced(copy.SyncedAt, now),
+                    ""));
             }
         }
 

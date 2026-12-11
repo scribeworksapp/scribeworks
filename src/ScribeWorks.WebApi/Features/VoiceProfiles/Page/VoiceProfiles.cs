@@ -135,7 +135,12 @@ public sealed class VoiceProfiles(
         var ids = phones.Select(p => p.Id).ToList();
         var copies = await db.PhoneVoiceCopies.AsNoTracking().Where(c => ids.Contains(c.DeviceSessionId)).ToListAsync();
         return VoicePlaces.Of(
-            profile?.Id.ToString("N"), VoiceProfileRules.IsUsable(state), phones, copies.ToDictionary(c => c.DeviceSessionId), clock.GetUtcNow());
+            profile?.Id.ToString("N"),
+            state,
+            VoiceProfileRules.IsUsable(state),
+            phones,
+            copies.ToDictionary(c => c.DeviceSessionId),
+            clock.GetUtcNow());
     }
 
     // The phone's own name when a phone deletes, else "web".

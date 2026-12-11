@@ -1,6 +1,7 @@
 using System.Text.Json;
 using ScribeWorks.WebApi.Features.VoiceProfiles;
 using ScribeWorks.WebApi.Features.VoiceProfiles.Contracts;
+using ScribeWorks.WebApi.Features.VoiceProfiles.Page;
 using ScribeWorks.WebApi.Tests.Contracts;
 
 namespace ScribeWorks.WebApi.Tests.VoiceProfiles.Contracts;
@@ -14,10 +15,10 @@ public class VoiceShapeTests
     private static readonly VoiceProfileSummary Profile = new(
         "Made 6 Dec 2026",
         "Read a passage · 30 s of speech",
-        "Deleted on 6 Dec 2027 if you don't sign in before then",
+        "Deleted on 6 Dec 2027 if you don't sign in before then · Voice profiles and the law",
         "Signed by Lena Fischer on 6 Dec 2026");
 
-    private static readonly VoicePlace ServerRow = new("server", "This server", false, "Has it", true, null);
+    private static readonly VoicePlace ServerRow = new("server", "This server", false, "Has it", true, null, "");
 
     // The filled record has the golden's shape, and so does the golden read into the record and written back. Returns that record.
     private static T RoundTripOf<T>(string golden, T filled)
@@ -76,9 +77,9 @@ public class VoiceShapeTests
                 places:
                 [
                     ServerRow,
-                    new VoicePlace("phone", "Pixel 9", true, "Has it", true, "Synced 2 min ago"),
-                    new VoicePlace("phone", "Galaxy Tab", false, "Gets it at next sync", false, "Synced 3 days ago"),
-                    new VoicePlace("phone", "iPhone 15", false, "Removes it at next sync", true, "Synced 1 h ago"),
+                    new VoicePlace("phone", "Pixel 9", true, "Has it", true, "Synced 2 min ago", ""),
+                    new VoicePlace("phone", "Galaxy Tab", false, "Gets it at next sync", false, "Synced 3 days ago", ""),
+                    new VoicePlace("phone", "iPhone 15", false, "Removes it at next sync", true, "Synced 1 h ago", ""),
                 ])).ShouldNotBeNull();
     }
 
@@ -87,7 +88,15 @@ public class VoiceShapeTests
     {
         RoundTripOf(
             "voice-profiles/voice-profile-page-needs-remake.json",
-            Page("needs_remake", profile: Profile, remakeLabel: "ScribeWorks now uses a new voice model, so make your profile again.", places: [ServerRow])).ShouldNotBeNull();
+            Page(
+                "needs_remake",
+                profile: Profile,
+                remakeLabel: "ScribeWorks now uses a new voice model, so make your profile again.",
+                places:
+                [
+                    ServerRow,
+                    new VoicePlace("phone", "Pixel 9", true, "Removes it at next sync", true, "Synced 1 h ago", ""),
+                ])).ShouldNotBeNull();
     }
 
     [Test]
@@ -99,7 +108,11 @@ public class VoiceShapeTests
                 "needs_consent",
                 profile: Profile,
                 reconsentLabel: "What you agreed to has changed. Matching is paused until you sign again.",
-                places: [ServerRow])).ShouldNotBeNull();
+                places:
+                [
+                    new VoicePlace("server", "This server", false, "Has it", true, null, VoiceLabels.NOT_USED_UNTIL_SIGN),
+                    new VoicePlace("phone", "Pixel 9", true, "Removes it at next sync", true, "Synced 2 days ago", ""),
+                ])).ShouldNotBeNull();
     }
 
     [Test]

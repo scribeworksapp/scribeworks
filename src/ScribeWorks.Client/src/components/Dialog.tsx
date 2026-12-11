@@ -3,6 +3,7 @@ import { useEffect, useId, useRef, type ReactNode } from 'react';
 type Props = {
   title: string;
   onClose: () => void;
+  titleIcon?: ReactNode;
   // 'alertdialog' for a confirmation that needs an answer.
   role?: 'dialog' | 'alertdialog';
   className?: string;
@@ -14,7 +15,14 @@ const FOCUSABLE =
 
 // A modal: focus is trapped inside, Escape and a click on the backdrop close it, the title labels it,
 // and focus goes back to whatever opened it when it unmounts. Mount it to open it, unmount it to close it.
-export function Dialog({ title, onClose, role = 'dialog', className = '', children }: Props) {
+export function Dialog({
+  title,
+  onClose,
+  titleIcon,
+  role = 'dialog',
+  className = '',
+  children,
+}: Props) {
   const titleId = useId();
   const panel = useRef<HTMLDivElement>(null);
   const onCloseRef = useRef(onClose);
@@ -78,7 +86,11 @@ export function Dialog({ title, onClose, role = 'dialog', className = '', childr
         tabIndex={-1}
         className={`panel grid max-h-full w-full max-w-lg gap-3 overflow-y-auto p-5 outline-none ${className}`}
       >
-        <h2 id={titleId} className="text-lg font-semibold text-ink">
+        <h2
+          id={titleId}
+          className={`text-lg font-semibold text-ink ${titleIcon ? 'flex items-center gap-2' : ''}`}
+        >
+          {titleIcon}
           {title}
         </h2>
         {children}

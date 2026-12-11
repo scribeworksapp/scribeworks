@@ -1,5 +1,6 @@
 using ScribeWorks.WebApi.Features.VoiceProfiles;
 using ScribeWorks.WebApi.Features.VoiceProfiles.Data;
+using ScribeWorks.WebApi.Tests.Contracts;
 
 namespace ScribeWorks.WebApi.Tests.VoiceProfiles.Page;
 
@@ -13,6 +14,39 @@ public class ConsentRecordTests : PageFixture
         using var response = await client.GetAsync(RECORD);
         response.EnsureSuccessStatusCode();
         return (response.Content.Headers.ContentType!.MediaType!, await response.Content.ReadAsStringAsync());
+    }
+
+    [Test]
+    public async Task Record_WhenSeededLikeTheGolden_ShouldMatchTheFileByteForByte()
+    {
+        const string EMAIL = "record-golden@example.test";
+        const string HASH = "3f5a7c9e1b2d4f60718293a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e0f1a2b3c4";
+        await Voice.SetSwitchAsync(on: true);
+        await TestUsers.ApprovedAsync(EMAIL);
+        var webAt = new DateTimeOffset(2026, 12, 6, 9, 15, 42, TimeSpan.Zero);
+        var phoneAt = new DateTimeOffset(2026, 12, 8, 18, 2, 7, TimeSpan.Zero);
+        await Voice.SeedEventAsync(
+            EMAIL,
+            VoiceEventKind.Consented,
+            webAt,
+            policyUrl: "https://scribe.example.com/retention-policy",
+            signedName: "Lena Fischer",
+            locale: "en-GB",
+            client: "web",
+            consentHash: HASH);
+        await Voice.SeedEventAsync(
+            EMAIL,
+            VoiceEventKind.Consented,
+            phoneAt,
+            policyUrl: null,
+            signedName: "Lena Fischer",
+            locale: null,
+            client: "Pixel 9",
+            consentHash: HASH);
+
+        var (_, body) = await RecordOfAsync(ClientFor(EMAIL));
+
+        body.ShouldBe(Golden.LoadText("voice-profiles/consent-record.txt"));
     }
 
     [Test]

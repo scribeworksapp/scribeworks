@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { consentRecordUrl } from '../../../../api/voiceProfile';
 import type { VoiceProfilePage } from '../../../../api/voiceProfileTypes';
-import { DownloadIcon } from '../../../../components/icons';
+import { DownloadIcon, MicIcon, RotateIcon } from '../../../../components/icons';
 import { PlacesList } from './PlacesList';
 
 type Props = {
@@ -14,10 +14,10 @@ type Props = {
 
 function Row({ name, children }: { name: string; children: ReactNode }) {
   return (
-    <div className="grid grid-cols-[6rem_1fr] gap-3 border-t border-edge py-2 first:border-t-0">
+    <>
       <dt className="text-ink-muted">{name}</dt>
       <dd className="text-ink">{children}</dd>
-    </div>
+    </>
   );
 }
 
@@ -25,7 +25,7 @@ function Row({ name, children }: { name: string; children: ReactNode }) {
 export function ReadyDetails({ page, profile, onTest, onRemake, onDelete }: Props) {
   return (
     <>
-      <dl className="text-meta">
+      <dl className="grid grid-cols-[7.5rem_minmax(0,1fr)] gap-x-3.5 gap-y-1.5 text-meta">
         <Row name="Made">{profile.madeLabel}</Row>
         <Row name="How">{profile.howLabel}</Row>
         <Row name="Consent">
@@ -43,14 +43,21 @@ export function ReadyDetails({ page, profile, onTest, onRemake, onDelete }: Prop
         </Row>
       </dl>
       <PlacesList page={page} />
-      <div className="flex flex-wrap gap-2">
-        <button type="button" className="btn-ghost" onClick={onTest}>
+      <div className="flex flex-wrap items-center gap-3">
+        <button type="button" className="btn-ghost inline-flex items-center gap-2" onClick={onTest}>
+          <MicIcon className="size-4" />
           Test it
         </button>
-        <button type="button" className="btn-ghost" onClick={onRemake}>
+        <button
+          type="button"
+          className="btn-ghost inline-flex items-center gap-2"
+          onClick={onRemake}
+        >
+          <RotateIcon className="size-4" />
           Make it again
         </button>
-        <button type="button" className="btn-ghost text-danger" onClick={onDelete}>
+        <span className="flex-1" />
+        <button type="button" className="btn-ghost border-danger text-danger" onClick={onDelete}>
           Delete my voice profile
         </button>
       </div>

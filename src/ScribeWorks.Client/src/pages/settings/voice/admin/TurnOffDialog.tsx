@@ -32,10 +32,12 @@ export function TurnOffDialog({
         prints.
       </p>
       <label className="grid gap-1.5">
-        <span className="text-meta font-bold text-ink">Type DELETE to confirm</span>
+        <span className="text-xs font-bold tracking-wider text-ink-muted uppercase">
+          Type DELETE to confirm
+        </span>
         <input
           data-autofocus
-          className="field"
+          className="field border-danger font-mono"
           value={typed}
           autoComplete="off"
           onChange={(event) => setTyped(event.target.value)}
@@ -46,17 +48,17 @@ export function TurnOffDialog({
           {error}
         </p>
       )}
-      <div className="flex gap-2">
+      <div className="flex justify-end gap-2">
+        <button type="button" className="btn-ghost" onClick={onClose}>
+          Cancel
+        </button>
         <button
           type="button"
-          className="btn-signal"
+          className="btn-signal bg-danger text-panel hover:bg-danger/85"
           disabled={typed !== 'DELETE' || busy}
           onClick={onConfirm}
         >
           Turn off and delete
-        </button>
-        <button type="button" className="btn-ghost" onClick={onClose}>
-          Cancel
         </button>
       </div>
     </Dialog>

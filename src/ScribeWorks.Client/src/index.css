@@ -66,6 +66,10 @@
            text-meta font-medium transition-colors hover:bg-signal/85
            focus-visible:outline-2 focus-visible:outline-offset-2
            focus-visible:outline-signal;
+
+    &:disabled {
+      @apply cursor-not-allowed opacity-45 hover:bg-signal;
+    }
   }
 
   .btn-ghost {
@@ -75,6 +79,39 @@
            hover:border-ink-faint hover:text-ink
            focus-visible:outline-2 focus-visible:outline-offset-2
            focus-visible:outline-signal;
+
+    &:disabled {
+      @apply cursor-not-allowed opacity-45 hover:border-edge-strong hover:text-ink-muted;
+    }
+  }
+
+  /* W2 / W8: dark brand checkbox at body text size (mock-up .cbx). */
+  .brand-checkbox {
+    @apply appearance-none shrink-0 bg-panel border border-edge-strong;
+    width: 14px;
+    height: 14px;
+    margin-top: 2px;
+    border-radius: 4px;
+    border-width: 1.5px;
+    vertical-align: top;
+
+    &:checked {
+      @apply border-ink bg-ink;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23faf7f2' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 12.5 4.5 4.5L19 7.5'/%3E%3C/svg%3E");
+      background-position: center;
+      background-repeat: no-repeat;
+      background-size: 10px 10px;
+    }
+
+    &:focus-visible {
+      @apply outline-2 outline-offset-2 outline-signal;
+    }
+  }
+}
+
+@media (prefers-color-scheme: dark) {
+  .brand-checkbox:checked {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23151210' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 12.5 4.5 4.5L19 7.5'/%3E%3C/svg%3E");
   }
 }
 

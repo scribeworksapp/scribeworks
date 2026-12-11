@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { golden, shapeDiff } from '../../upload/goldenShape';
 import { createFakeVoiceProfileApi } from './fakeVoiceProfileApi';
-import type { PhoneVoiceProfile, VoiceProfilePage } from './types';
+import type { ChunkResult, PhoneVoiceProfile, VoiceProfilePage } from './types';
 
 // The fakes start empty (no profile, no places, no print) and the shape check skips null fields and empty lists, so each
 // state is seeded in full: nested keys are only compared when there is something to compare. A nullable field stays null
@@ -35,7 +35,8 @@ const ready: VoiceProfilePage = {
   profile: {
     madeLabel: 'Made 6 Dec 2026',
     howLabel: 'Read a passage · 30 s of speech',
-    expiresLabel: "Deleted on 6 Dec 2027 if you don't sign in before then",
+    expiresLabel:
+      "Deleted on 6 Dec 2027 if you don't sign in before then · Voice profiles and the law",
     consentLabel: 'Signed by Lena Fischer on 6 Dec 2026',
   },
   places: [
@@ -46,6 +47,7 @@ const ready: VoiceProfilePage = {
       stateLabel: 'Has it',
       holdsCopy: true,
       syncedLabel: null,
+      detailLabel: '',
     },
     {
       kind: 'phone',
@@ -54,6 +56,7 @@ const ready: VoiceProfilePage = {
       stateLabel: 'Has it',
       holdsCopy: true,
       syncedLabel: 'Synced 2 min ago',
+      detailLabel: '',
     },
   ],
 };
@@ -64,11 +67,51 @@ const pages: [string, VoiceProfilePage][] = [
   ['voice-profile-page-ready.json', ready],
   [
     'voice-profile-page-needs-remake.json',
-    { ...ready, state: 'needs_remake', remakeLabel: 'Make it again.' },
+    {
+      ...ready,
+      state: 'needs_remake',
+      remakeLabel: 'Make it again.',
+      places: [
+        ready.places[0],
+        {
+          kind: 'phone',
+          name: 'Pixel 9',
+          current: true,
+          stateLabel: 'Removes it at next sync',
+          holdsCopy: true,
+          syncedLabel: 'Synced 1 h ago',
+          detailLabel: '',
+        },
+      ],
+    },
   ],
   [
     'voice-profile-page-needs-consent.json',
-    { ...ready, state: 'needs_consent', reconsentLabel: 'Sign again.' },
+    {
+      ...ready,
+      state: 'needs_consent',
+      reconsentLabel: 'Sign again.',
+      places: [
+        {
+          kind: 'server',
+          name: 'This server',
+          current: false,
+          stateLabel: 'Has it',
+          holdsCopy: true,
+          syncedLabel: null,
+          detailLabel: 'not used until you sign',
+        },
+        {
+          kind: 'phone',
+          name: 'Pixel 9',
+          current: true,
+          stateLabel: 'Removes it at next sync',
+          holdsCopy: true,
+          syncedLabel: 'Synced 2 days ago',
+          detailLabel: '',
+        },
+      ],
+    },
   ],
 ];
 
@@ -119,6 +162,29 @@ describe('the fake voice profile API against the V2 goldens', () => {
     );
     api.chunkResult = { ...api.chunkResult, accepted: true, reason: null, reasonLabel: null };
     check('chunk-result-accepted.json', await api.chunk('c1', 1, 'file:///a.m4a', 'audio/mp4'));
+    const reasons: ChunkResult['reason'][] = [
+      'too_quiet',
+      'too_loud',
+      'too_noisy',
+      'clipped',
+      'another_voice',
+      'too_short',
+      'not_alike',
+    ];
+    for (const reason of reasons) {
+      api.chunkResult = {
+        step: 2,
+        accepted: false,
+        reason,
+        reasonLabel: 'label',
+        speechMs: 3100,
+        totalSpeechMs: 9400,
+        neededMs: 30000,
+        minimumMs: 20000,
+        ready: false,
+      };
+      check('chunk-result-rejected.json', await api.chunk('c1', 2, 'file:///a.m4a', 'audio/mp4'));
+    }
     api.chunkResult = {
       step: 2,
       accepted: false,

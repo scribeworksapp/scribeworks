@@ -178,7 +178,9 @@ export function ReadPassageFlow({ page, consentId, onDone, onClose }: ReadPassag
                 aria-current={status === 'current' ? 'step' : undefined}
                 className={`flex items-center gap-1.5 ${status === 'todo' ? 'text-ink-muted' : 'font-bold text-ink'}`}
               >
-                <span className="inline-flex h-5 w-5 items-center justify-center rounded-full border border-edge-strong text-xs">
+                <span
+                  className={`inline-flex size-5.5 items-center justify-center rounded-full border-[1.5px] text-xs ${status === 'done' ? 'border-ok bg-ok text-panel' : status === 'current' ? 'border-ink text-ink' : 'border-edge-strong text-ink-muted'}`}
+                >
                   {status === 'done' ? <CheckIcon size={12} /> : part}
                 </span>
                 Part {part}
@@ -194,7 +196,7 @@ export function ReadPassageFlow({ page, consentId, onDone, onClose }: ReadPassag
       </p>
       <p
         data-testid="passage"
-        className="rounded-panel border border-edge bg-ground p-5 text-lg text-ink"
+        className="rounded-panel border border-edge bg-ground px-6 py-5 text-xl leading-9 text-ink"
       >
         {passage}
       </p>
@@ -202,13 +204,16 @@ export function ReadPassageFlow({ page, consentId, onDone, onClose }: ReadPassag
       {waiting && mic.state === 'asking' && <p role="status">Waiting for the microphone…</p>}
       {waiting && mic.state === 'recording' && (
         <div className="flex items-center gap-4">
-          <span className="font-bold tracking-wider text-signal-text uppercase">Listening</span>
+          <span className="inline-flex items-center gap-2 font-bold tracking-wider text-signal-text uppercase">
+            <span aria-hidden="true" className="size-2.5 rounded-full bg-signal" />
+            Listening
+          </span>
           <span
             aria-hidden="true"
             className="h-2 w-40 overflow-hidden rounded-full bg-edge"
             data-testid="mic-level"
           >
-            <span className="block h-full bg-signal" style={{ width: `${mic.levelPct}%` }} />
+            <span className="block h-full bg-ok" style={{ width: `${mic.levelPct}%` }} />
           </span>
         </div>
       )}
@@ -248,7 +253,7 @@ export function ReadPassageFlow({ page, consentId, onDone, onClose }: ReadPassag
         >
           <span
             data-testid="speech-bar"
-            className="block h-full rounded-full bg-signal"
+            className="block h-full rounded-full bg-ok"
             style={{ width: `${totals ? barPct(totals.total, totals.needed) : 0}%` }}
           />
           {totals && (
@@ -260,9 +265,14 @@ export function ReadPassageFlow({ page, consentId, onDone, onClose }: ReadPassag
             />
           )}
         </div>
-        <div className="flex justify-between text-xs text-ink-muted">
+        <div className="relative flex h-4 text-xs text-ink-muted">
           <span>{keptLabel}</span>
-          {totals && <span>{`${wholeSeconds(totals.minimum)} s at least`}</span>}
+          {totals && (
+            <span
+              className="absolute -translate-x-1/2 whitespace-nowrap"
+              style={{ left: `${markPct(totals.minimum, totals.needed)}%` }}
+            >{`${wholeSeconds(totals.minimum)} s at least`}</span>
+          )}
         </div>
       </div>
 

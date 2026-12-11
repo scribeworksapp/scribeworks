@@ -12,7 +12,7 @@ if you are unsure which rules apply to you.
 ## What a voice profile is for
 
 A voice profile is a voice print: a set of numbers the speaker model makes from about 30 seconds of someone reading
-three short passages. It is not a recording. ScribeWorks keeps it for these uses only:
+three short passages. It is not a recording. ScribeWorks uses it for two things only:
 
 - **Server matching.** After a recording's speakers are found, the server compares each speaker with the recording
   owner's own print. A close match names the unnamed speaker with the owner's name and marks it Matched. A weaker one
@@ -21,14 +21,14 @@ three short passages. It is not a recording. ScribeWorks keeps it for these uses
   speakers it found is probably them, as a dashed You mark.
 
 Only the recording owner's own profile is ever compared, and only against speakers in that person's own recordings.
-Nobody else's print is compared with anything, and nothing is inferred from a voice other than "does this sound like the
-person who made the profile". A match never renames a speaker someone named by hand. A profile never updates itself from
+Nobody else's print is compared with anything. The only thing ScribeWorks works out from a voice is whether it sounds like the
+person who made the profile. A match never renames a speaker someone named by hand. A profile never updates itself from
 later recordings: to change it, the person makes it again.
 
 ## The switch
 
 Voice profiles are off on a new server and stay off after an upgrade. An admin turns them on under Settings › Voice
-profile.
+profiles.
 
 - **Turning on** needs the address of your published retention policy (see [the first template](#template-1-retention-and-destruction-policy)),
   and every box in the operator checklist ticked. Both are logged. On Postgres it also needs the key folder to be set,
@@ -82,7 +82,7 @@ Rules for the folder:
   your voice profile any more, so make it again." Matching skips the print, phones drop their copy, and the admin page
   shows how many prints can't be read. Turning the switch off deletes the unreadable rows.
 
-The sign-in keys are a different ring, described in [database.md](database.md). Stored AI provider keys have their own
+The sign-in keys are a separate ring, described in [database.md](database.md). Stored AI provider keys have their own
 ring too; see [ai-models.md](ai-models.md).
 
 ## Retention
@@ -130,9 +130,9 @@ Without the audio, the hint shows as "Is this you?" and never as Matched. See [s
 ## Operator checklist
 
 The admin page asks you to tick its checklist before the switch turns on, and again when you change the policy
-address. The templates below are meant to help you with it: a published retention policy (the first), a notice for
-other people in recordings (the second) and an impact assessment where your law asks for one (the third). Read the
-boxes on the page itself for the exact wording.
+address. The templates below help with it: a published retention policy (the first), a notice for
+other people in recordings (the second) and an impact assessment where your law asks for one (the third). The boxes on the
+page itself have the exact wording.
 
 ## Templates
 

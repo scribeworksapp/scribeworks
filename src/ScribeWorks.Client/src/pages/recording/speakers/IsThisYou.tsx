@@ -34,7 +34,7 @@ export function IsThisYou({ row }: { row: SpeakerRow }) {
   return (
     <span
       data-testid={testIds.isThisYou}
-      className="inline-flex flex-wrap items-center gap-x-2 gap-y-1 text-meta text-ink-muted"
+      className="inline-flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg bg-info-soft px-2 py-1.5 text-meta font-semibold text-ink"
     >
       <span>Is this you?</span>
       <button
@@ -47,7 +47,7 @@ export function IsThisYou({ row }: { row: SpeakerRow }) {
       </button>
       <button
         type="button"
-        className="rounded px-1 underline disabled:opacity-50"
+        className="rounded-md border border-edge-strong bg-panel px-2 py-0.5 text-xs font-semibold text-ink-muted disabled:opacity-50"
         disabled={busy}
         onClick={() => void answer(false)}
       >

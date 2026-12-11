@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/experimental-ct-react';
 import type { RecordingPage } from '../../../api/recordingsTypes';
 import { goldenFile, goldenRecordingId, type GoldenName } from './goldens';
+import { matchNoteText } from './MatchNote';
 import { SpeakersStory } from './SpeakersStory';
 import { testIds } from './testIds';
 
@@ -12,8 +13,7 @@ function readGolden(name: GoldenName): RecordingPage {
 }
 
 const route = { hooksConfig: { route: `/recordings/${goldenRecordingId}` } };
-const note =
-  'Matched speakers come from your voice profile. Names you give by hand are never changed.';
+const note = matchNoteText;
 
 test('Note_WhenARowMatches_ShouldSitBetweenFooterLabelAndShortLabel', async ({ mount, page }) => {
   const golden = readGolden('speakers-matched');

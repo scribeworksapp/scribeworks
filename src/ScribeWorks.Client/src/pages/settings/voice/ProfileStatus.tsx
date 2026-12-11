@@ -1,9 +1,10 @@
 import type { VoiceProfilePage } from '../../../api/voiceProfileTypes';
-import { LockIcon, RotateIcon, WarnIcon } from '../../../components/icons';
+import { AlertIcon, LockIcon, RotateIcon } from '../../../components/icons';
 import { NoneDetails } from './profile/NoneDetails';
 import { ReadyDetails } from './profile/ReadyDetails';
 import { RetentionLinks } from './profile/RetentionLinks';
 import { StatePill } from './profile/StatePill';
+import { StatusPlacesList } from './states/StatusPlacesList';
 import { VoiceNotice } from './states/VoiceNotice';
 
 export type ProfileStatusProps = {
@@ -25,11 +26,7 @@ function Body({ page, onCreate, onTest, onRemake, onReconsent, onDelete }: Profi
           line={page.deletedLabel}
         />
       ) : (
-        <VoiceNotice
-          icon={<LockIcon className="size-4" />}
-          title="Voice profiles are off on this server"
-          line={page.offLabel ?? ''}
-        />
+        <VoiceNotice icon={<LockIcon className="size-4" />} title={page.offLabel ?? ''} />
       );
     case 'none':
       return <NoneDetails onCreate={onCreate} />;
@@ -44,24 +41,33 @@ function Body({ page, onCreate, onTest, onRemake, onReconsent, onDelete }: Profi
         />
       ) : null;
     case 'needs_remake':
-      return (
-        <VoiceNotice
-          icon={<RotateIcon className="size-4" />}
-          title="Make your profile again"
-          line={page.remakeLabel ?? ''}
-          action={{ label: 'Make it again', onClick: onRemake }}
-        />
-      );
+      return <RemakeBody page={page} onRemake={onRemake} />;
     case 'needs_consent':
       return (
-        <VoiceNotice
-          icon={<WarnIcon className="size-4" />}
-          title="Consent needed again"
-          line={page.reconsentLabel ?? ''}
-          action={{ label: 'Review and sign again', onClick: onReconsent }}
-        />
+        <>
+          <VoiceNotice
+            icon={<AlertIcon className="size-4" />}
+            title={page.reconsentLabel ?? ''}
+            action={{ label: 'Review and sign again', onClick: onReconsent }}
+          />
+          <StatusPlacesList page={page} />
+        </>
       );
   }
+}
+
+function RemakeBody({ page, onRemake }: Pick<ProfileStatusProps, 'page' | 'onRemake'>) {
+  return (
+    <>
+      <VoiceNotice
+        icon={<RotateIcon className="size-4" />}
+        title="Make your profile again"
+        line={page.remakeLabel ?? ''}
+        action={{ label: 'Make it again', onClick: onRemake }}
+      />
+      <StatusPlacesList page={page} />
+    </>
+  );
 }
 
 // Settings > Voice profile in every state (W1, W5, S2, S3, S7). Every word that depends on the person is the
@@ -72,7 +78,7 @@ export function ProfileStatus(props: ProfileStatusProps) {
     <section
       data-testid="profile-status"
       aria-labelledby="voice-profile-title"
-      className="panel grid gap-4 p-6"
+      className="panel grid gap-3.5 px-6 py-[22px]"
     >
       <div className="flex flex-wrap items-center gap-3">
         <h2 id="voice-profile-title" className="text-lg font-bold text-ink">

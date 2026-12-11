@@ -1,5 +1,6 @@
 using ScribeWorks.WebApi.Features.VoiceProfiles;
 using ScribeWorks.WebApi.Features.VoiceProfiles.Data;
+using ScribeWorks.WebApi.Features.VoiceProfiles.Page;
 using ScribeWorks.WebApi.Tests.Contracts;
 
 namespace ScribeWorks.WebApi.Tests.VoiceProfiles.Page;
@@ -83,6 +84,7 @@ public class PageTests : PageFixture
         page["state"]!.GetValue<string>().ShouldBe("needs_consent");
         page["reconsentLabel"]!.GetValue<string>().ShouldBe("What you agreed to has changed. Matching is paused until you sign again.");
         page["remakeLabel"].ShouldBeNull();
+        PlaceOf(page, "This server")["detailLabel"]!.GetValue<string>().ShouldBe(VoiceLabels.NOT_USED_UNTIL_SIGN);
     }
 
     [Test]
@@ -214,7 +216,8 @@ public class PageTests : PageFixture
 
         var page = await PageOfAsync(person);
 
-        page["profile"]!["expiresLabel"]!.GetValue<string>().ShouldBe("Deleted on 2 Jul 2026 if you don't sign in before then");
+        page["profile"]!["expiresLabel"]!.GetValue<string>().ShouldBe(
+            "Deleted on 2 Jul 2026 if you don't sign in before then · Voice profiles and the law");
     }
 
     [Test]

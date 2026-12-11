@@ -50,6 +50,7 @@ import { SettingsScreen } from '../src/screens/settings/SettingsScreen';
 import { SharedScreen } from '../src/screens/shared/SharedScreen';
 import { SignInScreen } from '../src/screens/signIn/SignInScreen';
 import { SourcesScreen } from '../src/screens/sources/SourcesScreen';
+import { scenarios as voiceScenarios } from './scr14/voice';
 import { scenarios as progressScenarios } from './scr861/progress';
 import { scenarios as settingsScenarios } from './scr861/settings';
 import { scenarios as speakersScenarios } from './scr861/speakers';
@@ -870,4 +871,5 @@ export const scenarios: Record<(typeof screenNames)[number], Scenario> = {
   ...progressScenarios,
   ...speakersScenarios,
   ...settingsScenarios,
+  ...voiceScenarios,
 };

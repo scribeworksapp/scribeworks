@@ -125,11 +125,11 @@ function Frame({ onClose, children }: { onClose(): void; children: ReactNode }) 
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  content: { paddingHorizontal: 20, gap: 14 },
+  content: { flexGrow: 1, paddingHorizontal: 20, gap: 14 },
   close: { alignSelf: 'flex-end', padding: 8 },
-  done: { gap: 14 },
+  done: { flex: 1, gap: 14 },
   title: { fontSize: 21, fontFamily: fonts.bold, textAlign: 'center' },
-  lead: { fontSize: 14, fontFamily: fonts.regular, lineHeight: 20, textAlign: 'center' },
-  finish: { borderRadius: 16, paddingVertical: 14, alignItems: 'center' },
-  finishText: { fontSize: 16, fontFamily: fonts.bold },
+  lead: { fontSize: 15, fontFamily: fonts.regular, lineHeight: 22, textAlign: 'center' },
+  finish: { marginTop: 'auto', borderRadius: 12, paddingVertical: 14, alignItems: 'center' },
+  finishText: { fontSize: 16, fontFamily: fonts.regular },
 });
