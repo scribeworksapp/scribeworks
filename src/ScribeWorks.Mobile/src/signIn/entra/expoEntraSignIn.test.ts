@@ -1,0 +1,205 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { EntraSignInError } from './EntraSignIn';
+
+const entraConfig = {
+  tenant: '11111111-2222-3333-4444-555555555555',
+  clientId: 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee',
+  scope: 'https://scribe-example.msappproxy.net/user_impersonation',
+};
+
+const {
+  promptAsync,
+  getAuthRequestConfigAsync,
+  exchangeCodeAsync,
+  refreshAsync,
+  lastAuthRequestRef,
+  MockAuthRequest,
+  MockTokenError,
+} = vi.hoisted(() => {
+  const promptAsync = vi.fn();
+  const getAuthRequestConfigAsync = vi.fn(async () => ({}));
+  const exchangeCodeAsync = vi.fn();
+  const refreshAsync = vi.fn();
+  const lastAuthRequestRef = { current: null as Record<string, unknown> | null };
+
+  class MockAuthRequest {
+    codeVerifier = 'pkce-verifier';
+    readonly clientId: string;
+    readonly scopes?: string[];
+    readonly redirectUri: string;
+    readonly usePKCE?: boolean;
+    readonly codeChallengeMethod: string;
+
+    constructor(
+      request: Record<string, unknown> & {
+        clientId: string;
+        redirectUri: string;
+        codeChallengeMethod: string;
+      },
+    ) {
+      lastAuthRequestRef.current = request;
+      this.clientId = request.clientId;
+      this.scopes = request.scopes as string[] | undefined;
+      this.redirectUri = request.redirectUri;
+      this.usePKCE = request.usePKCE as boolean | undefined;
+      this.codeChallengeMethod = request.codeChallengeMethod;
+    }
+
+    getAuthRequestConfigAsync = getAuthRequestConfigAsync;
+    promptAsync = promptAsync;
+  }
+
+  class MockTokenError extends Error {
+    readonly code: string;
+    constructor(code: string) {
+      super(code);
+      this.code = code;
+    }
+  }
+
+  return {
+    promptAsync,
+    getAuthRequestConfigAsync,
+    exchangeCodeAsync,
+    refreshAsync,
+    lastAuthRequestRef,
+    MockAuthRequest,
+    MockTokenError,
+  };
+});
+
+vi.mock('expo-auth-session', () => ({
+  AuthRequest: MockAuthRequest,
+  CodeChallengeMethod: { S256: 'S256', Plain: 'plain' },
+  ResponseType: { Code: 'code' },
+  TokenError: MockTokenError,
+  exchangeCodeAsync: (...args: unknown[]) => exchangeCodeAsync(...args),
+  refreshAsync: (...args: unknown[]) => refreshAsync(...args),
+}));
+
+import { ENTRA_SIGN_IN_REDIRECT, createEntraSignIn } from './expoEntraSignIn';
+
+describe('expoEntraSignIn', () => {
+  const now = () => 1_700_000_000_000;
+
+  beforeEach(() => {
+    lastAuthRequestRef.current = null;
+    promptAsync.mockReset();
+    getAuthRequestConfigAsync.mockClear();
+    exchangeCodeAsync.mockReset();
+    refreshAsync.mockReset();
+  });
+
+  it('signIn builds AuthRequest with client, offline_access scope, redirect URI and PKCE S256', async () => {
+    promptAsync.mockResolvedValue({
+      type: 'success',
+      params: { code: 'entra-code' },
+    });
+    exchangeCodeAsync.mockResolvedValue({
+      accessToken: 'access',
+      refreshToken: 'refresh',
+      issuedAt: 1_700_000_000,
+      expiresIn: 3600,
+    });
+
+    await createEntraSignIn(now).signIn(entraConfig);
+
+    expect(getAuthRequestConfigAsync).toHaveBeenCalled();
+    expect(promptAsync).toHaveBeenCalledWith({
+      authorizationEndpoint: `https://login.microsoftonline.com/${entraConfig.tenant}/oauth2/v2.0/authorize`,
+      tokenEndpoint: `https://login.microsoftonline.com/${entraConfig.tenant}/oauth2/v2.0/token`,
+    });
+    expect(exchangeCodeAsync).toHaveBeenCalledWith(
+      {
+        clientId: entraConfig.clientId,
+        code: 'entra-code',
+        redirectUri: ENTRA_SIGN_IN_REDIRECT,
+        extraParams: { code_verifier: 'pkce-verifier' },
+      },
+      expect.any(Object),
+    );
+    expect(lastAuthRequestRef.current).toEqual({
+      clientId: entraConfig.clientId,
+      scopes: [entraConfig.scope, 'offline_access'],
+      redirectUri: ENTRA_SIGN_IN_REDIRECT,
+      responseType: 'code',
+      usePKCE: true,
+      codeChallengeMethod: 'S256',
+    });
+  });
+
+  it('signIn computes expiresAt from issuedAt and expiresIn', async () => {
+    promptAsync.mockResolvedValue({
+      type: 'success',
+      params: { code: 'c' },
+    });
+    exchangeCodeAsync.mockResolvedValue({
+      accessToken: 'access',
+      refreshToken: 'refresh',
+      issuedAt: 1_000,
+      expiresIn: 90,
+    });
+
+    const tokens = await createEntraSignIn(now).signIn(entraConfig);
+
+    expect(tokens.expiresAt).toBe((1_000 + 90) * 1000);
+    expect(tokens.accessToken).toBe('access');
+    expect(tokens.refreshToken).toBe('refresh');
+  });
+
+  it('signIn treats a dismissed browser as cancelled', async () => {
+    promptAsync.mockResolvedValue({ type: 'dismiss' });
+
+    await expect(createEntraSignIn(now).signIn(entraConfig)).rejects.toMatchObject({
+      code: 'cancelled',
+    });
+  });
+
+  it('refresh maps invalid_grant and interaction_required', async () => {
+    refreshAsync
+      .mockRejectedValueOnce(new MockTokenError('invalid_grant'))
+      .mockRejectedValueOnce(new MockTokenError('interaction_required'))
+      .mockRejectedValueOnce(new MockTokenError('server_error'));
+
+    await expect(createEntraSignIn(now).refresh(entraConfig, 'rt')).rejects.toMatchObject({
+      code: 'interaction_required',
+    });
+    await expect(createEntraSignIn(now).refresh(entraConfig, 'rt')).rejects.toMatchObject({
+      code: 'interaction_required',
+    });
+    await expect(createEntraSignIn(now).refresh(entraConfig, 'rt')).rejects.toMatchObject({
+      code: 'failed',
+    });
+  });
+
+  it('refresh returns new tokens with expiry arithmetic', async () => {
+    refreshAsync.mockResolvedValue({
+      accessToken: 'access-2',
+      refreshToken: 'refresh-2',
+      issuedAt: 2_000,
+      expiresIn: 120,
+    });
+
+    const tokens = await createEntraSignIn(now).refresh(entraConfig, 'refresh-1');
+
+    expect(refreshAsync).toHaveBeenCalledWith(
+      {
+        clientId: entraConfig.clientId,
+        refreshToken: 'refresh-1',
+        scopes: [entraConfig.scope, 'offline_access'],
+      },
+      expect.any(Object),
+    );
+    expect(tokens).toEqual({
+      accessToken: 'access-2',
+      refreshToken: 'refresh-2',
+      expiresAt: (2_000 + 120) * 1000,
+    });
+  });
+});
+
+describe('EntraSignInError', () => {
+  it('exposes the code', () => {
+    expect(new EntraSignInError('cancelled').code).toBe('cancelled');
+  });
+});
