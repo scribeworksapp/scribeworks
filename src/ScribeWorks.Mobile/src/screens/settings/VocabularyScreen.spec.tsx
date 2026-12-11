@@ -162,6 +162,17 @@ describe('vocabulary screen', () => {
     expect(screen.queryByLabelText('Write as')).not.toBeOnTheScreen();
   });
 
+  it('VocabularyScreen: the word sheet sits beside the list, not inside it', async () => {
+    await setup();
+    await screen.findByText('MinIO');
+    await fireEvent.press(screen.getByLabelText('Add a word'));
+
+    expect(screen.getByLabelText('Write as')).toBeOnTheScreen();
+    expect(
+      within(screen.getByTestId('vocabulary-list')).queryByLabelText('Write as'),
+    ).not.toBeOnTheScreen();
+  });
+
   it('VocabularyScreen: a duplicate shows a toast', async () => {
     const { api } = await setup();
     await screen.findByText('MinIO');

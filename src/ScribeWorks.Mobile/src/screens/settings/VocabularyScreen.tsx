@@ -111,83 +111,94 @@ export function VocabularyScreen() {
   );
   const synced = vocabulary ? syncedLabel(vocabulary.syncedAt) : null;
 
+  // The word sheet sits beside the scroller, not in it, so it docks to the screen rather than to the list.
   return (
-    <ScrollView
-      style={{ backgroundColor: colors.ground }}
-      contentContainerStyle={styles.content}
-      keyboardShouldPersistTaps="handled"
+    <View
+      style={[styles.page, { backgroundColor: colors.ground }]}
       testID={screenTestIds.vocabulary}
     >
-      <Stack.Screen
-        options={{
-          title: 'Vocabulary',
-          headerRight: () => (
-            <Tappable
-              shape="icon"
-              accessibilityRole="button"
-              accessibilityLabel="Add a word"
-              onPress={() => openSheet('new')}
-            >
-              <Text style={[type.screen, { color: colors.ink }]}>+</Text>
-            </Tappable>
-          ),
-        }}
-      />
-      {offline ? (
-        <Text style={[type.small, { color: colors.danger }]}>
-          {"Couldn't reach the server. Showing the list from the last sync."}
-        </Text>
-      ) : null}
-
-      <View
-        style={[styles.search, { borderColor: colors.edgeStrong, backgroundColor: colors.panel }]}
+      <ScrollView
+        style={{ backgroundColor: colors.ground }}
+        contentContainerStyle={styles.content}
+        keyboardShouldPersistTaps="handled"
+        testID="vocabulary-list"
       >
-        <Icon name="search" color={colors.inkMuted} size={20} />
-        <TextInput
-          accessibilityLabel="Find a word"
-          placeholder="Find a word"
-          placeholderTextColor={colors.inkMuted}
-          style={[type.body, styles.searchInput, { color: colors.ink }]}
-          value={query}
-          onChangeText={setQuery}
+        <Stack.Screen
+          options={{
+            title: 'Vocabulary',
+            headerRight: () => (
+              <Tappable
+                shape="icon"
+                accessibilityRole="button"
+                accessibilityLabel="Add a word"
+                onPress={() => openSheet('new')}
+              >
+                <Text style={[type.screen, { color: colors.ink }]}>+</Text>
+              </Tappable>
+            ),
+          }}
         />
-      </View>
-      <View style={styles.filters}>
-        {filters.map(({ id, label }) => (
-          <Chip
-            key={id}
-            label={`${label} ${vocabulary?.counts[id] ?? 0}`}
-            selected={filter === id}
-            onPress={() => setFilter(id)}
-          />
-        ))}
-        {synced ? (
-          <Text style={[type.small, styles.synced, { color: colors.inkMuted }]}>
-            Synced {synced}
+        {offline ? (
+          <Text style={[type.small, { color: colors.danger }]}>
+            {"Couldn't reach the server. Showing the list from the last sync."}
           </Text>
         ) : null}
-      </View>
 
-      {loaded && vocabulary === null ? (
-        <Text style={[type.body, { color: colors.inkMuted }]}>
-          No words yet. They appear here after the first sync.
-        </Text>
-      ) : (
-        <View style={[styles.list, { backgroundColor: colors.panel, borderColor: colors.edge }]}>
-          {rows.map((row, i) => (
-            <VocabularyRow key={row.id} row={row} last={i === rows.length - 1} onEdit={openSheet} />
+        <View
+          style={[styles.search, { borderColor: colors.edgeStrong, backgroundColor: colors.panel }]}
+        >
+          <Icon name="search" color={colors.inkMuted} size={20} />
+          <TextInput
+            accessibilityLabel="Find a word"
+            placeholder="Find a word"
+            placeholderTextColor={colors.inkMuted}
+            style={[type.body, styles.searchInput, { color: colors.ink }]}
+            value={query}
+            onChangeText={setQuery}
+          />
+        </View>
+        <View style={styles.filters}>
+          {filters.map(({ id, label }) => (
+            <Chip
+              key={id}
+              label={`${label} ${vocabulary?.counts[id] ?? 0}`}
+              selected={filter === id}
+              onPress={() => setFilter(id)}
+            />
           ))}
-          {loaded && rows.length === 0 ? (
-            <Text style={[type.body, styles.empty, { color: colors.inkMuted }]}>
-              No words match.
+          {synced ? (
+            <Text style={[type.small, styles.synced, { color: colors.inkMuted }]}>
+              Synced {synced}
             </Text>
           ) : null}
         </View>
-      )}
-      <Text style={[type.small, styles.note, { color: colors.inkMuted }]}>
-        Server words are set by an admin. Tap one of yours to edit it.{' '}
-        {vocabularyHint(models.selectedId())}
-      </Text>
+
+        {loaded && vocabulary === null ? (
+          <Text style={[type.body, { color: colors.inkMuted }]}>
+            No words yet. They appear here after the first sync.
+          </Text>
+        ) : (
+          <View style={[styles.list, { backgroundColor: colors.panel, borderColor: colors.edge }]}>
+            {rows.map((row, i) => (
+              <VocabularyRow
+                key={row.id}
+                row={row}
+                last={i === rows.length - 1}
+                onEdit={openSheet}
+              />
+            ))}
+            {loaded && rows.length === 0 ? (
+              <Text style={[type.body, styles.empty, { color: colors.inkMuted }]}>
+                No words match.
+              </Text>
+            ) : null}
+          </View>
+        )}
+        <Text style={[type.small, styles.note, { color: colors.inkMuted }]}>
+          Server words are set by an admin. Tap one of yours to edit it.{' '}
+          {vocabularyHint(models.selectedId())}
+        </Text>
+      </ScrollView>
 
       {sheet ? (
         <TermEditSheet
@@ -198,11 +209,12 @@ export function VocabularyScreen() {
           onClose={closeSheet}
         />
       ) : null}
-    </ScrollView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
+  page: { flex: 1 },
   content: { padding: space.edge, gap: space.m },
   search: {
     flexDirection: 'row',
