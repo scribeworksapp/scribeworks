@@ -45,6 +45,17 @@ const entraGolden = JSON.parse(
     'utf8',
   ),
 ) as { openAppUrl: string };
+const entraGoldenParams = new URLSearchParams(entraGolden.openAppUrl.split('?')[1] ?? '');
+const goldenEntraConfig = {
+  tenant: entraGoldenParams.get('entra_tenant') ?? '',
+  clientId: entraGoldenParams.get('entra_client') ?? '',
+  scope: entraGoldenParams.get('entra_scope') ?? '',
+};
+const mockEntraSignInResult = {
+  accessToken: 'entra-access-token',
+  refreshToken: 'entra-refresh',
+  expiresAt: 9_000_000,
+};
 
 async function signInTo(server = 'scribe.example') {
   await fireEvent.changeText(screen.getByTestId(signInTestIds.server), server);
@@ -239,13 +250,8 @@ describe('sign-in', () => {
       access: null as { accessToken: string; expiresAt: number } | null,
     };
     const entraTokens = createFakeEntraTokenStore(entraBacking);
-    const entraAccess = 'entra-access-token';
     const entraSignIn = {
-      signIn: jest.fn().mockResolvedValue({
-        accessToken: entraAccess,
-        refreshToken: 'entra-refresh',
-        expiresAt: 9_000_000,
-      }),
+      signIn: jest.fn().mockResolvedValue(mockEntraSignInResult),
       refresh: jest.fn(),
     };
     const writeOrder: string[] = [];
@@ -274,7 +280,9 @@ describe('sign-in', () => {
       .mockResolvedValue(new Response(JSON.stringify(golden), { status: 201 }));
     jest
       .spyOn(globalThis, 'fetch')
-      .mockImplementation(fakeAppProxy({ token: entraAccess, inner }) as typeof fetch);
+      .mockImplementation(
+        fakeAppProxy({ token: mockEntraSignInResult.accessToken, inner }) as typeof fetch,
+      );
     jest.mocked(WebBrowser.openAuthSessionAsync).mockImplementationOnce(async (url) => {
       const state = new URL(url).searchParams.get('state');
       const params = new URLSearchParams(entraGolden.openAppUrl.split('?')[1] ?? '');
@@ -292,22 +300,19 @@ describe('sign-in', () => {
     await signInTo(appProxyServer);
 
     await waitFor(() => expect(session.get()?.secret).toBe('swd_secret'));
-    expect(entraSignIn.signIn).toHaveBeenCalledWith({
-      tenant: '11111111-2222-3333-4444-555555555555',
-      clientId: 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee',
-      scope: 'https://scribe-example.msappproxy.net/user_impersonation',
-    });
+    expect(entraSignIn.signIn).toHaveBeenCalledWith(goldenEntraConfig);
     expect(inner.mock.calls[0][0]).toBe(exchangeUrlFor(`https://${appProxyServer}`));
     const exchangeInit = inner.mock.calls[0][1] as RequestInit;
-    expect(new Headers(exchangeInit.headers).get('Authorization')).toBe(`Bearer ${entraAccess}`);
+    expect(new Headers(exchangeInit.headers).get('Authorization')).toBe(
+      `Bearer ${mockEntraSignInResult.accessToken}`,
+    );
     expect(new Headers(exchangeInit.headers).get(SCRIBEWORKS_KEY_HEADER)).toBeNull();
-    expect(session.get()?.entra).toEqual({
-      tenant: '11111111-2222-3333-4444-555555555555',
-      clientId: 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee',
-      scope: 'https://scribe-example.msappproxy.net/user_impersonation',
+    expect(session.get()?.entra).toEqual(goldenEntraConfig);
+    expect(entraBacking.refreshToken).toBe(mockEntraSignInResult.refreshToken);
+    expect(entraBacking.access).toEqual({
+      accessToken: mockEntraSignInResult.accessToken,
+      expiresAt: mockEntraSignInResult.expiresAt,
     });
-    expect(entraBacking.refreshToken).toBe('entra-refresh');
-    expect(entraBacking.access).toEqual({ accessToken: entraAccess, expiresAt: 9_000_000 });
     expect(writeOrder).toEqual(['refresh', 'access', 'session']);
   });
 
@@ -335,13 +340,13 @@ describe('sign-in', () => {
 
   it('SignIn_WhenDirectServerSendsEntra_ShouldRunEntraLeg', async () => {
     const session = createFakeSessionStore();
-    const entraAccess = 'entra-access-token';
+    const entraBacking = {
+      refreshToken: null as string | null,
+      access: null as { accessToken: string; expiresAt: number } | null,
+    };
+    const entraTokens = createFakeEntraTokenStore(entraBacking);
     const entraSignIn = {
-      signIn: jest.fn().mockResolvedValue({
-        accessToken: entraAccess,
-        refreshToken: 'entra-refresh',
-        expiresAt: 9_000_000,
-      }),
+      signIn: jest.fn().mockResolvedValue(mockEntraSignInResult),
       refresh: jest.fn(),
     };
     const inner = jest
@@ -359,18 +364,26 @@ describe('sign-in', () => {
     });
 
     await render(
-      <ServicesProvider overrides={{ session, entraSignIn }}>
+      <ServicesProvider overrides={{ session, entraSignIn, entraTokens }}>
         <SignInScreen />
       </ServicesProvider>,
     );
     await signInTo('scribe.example.com');
 
     await waitFor(() => expect(session.get()?.secret).toBe('swd_secret'));
-    expect(entraSignIn.signIn).toHaveBeenCalled();
+    expect(entraSignIn.signIn).toHaveBeenCalledWith(goldenEntraConfig);
     expect(inner.mock.calls[0][0]).toBe(exchangeUrlFor('https://scribe.example.com'));
     const exchangeInit = inner.mock.calls[0][1] as RequestInit;
-    expect(new Headers(exchangeInit.headers).get('Authorization')).toBe(`Bearer ${entraAccess}`);
-    expect(session.get()?.entra).toBeDefined();
+    expect(new Headers(exchangeInit.headers).get('Authorization')).toBe(
+      `Bearer ${mockEntraSignInResult.accessToken}`,
+    );
+    expect(new Headers(exchangeInit.headers).get(SCRIBEWORKS_KEY_HEADER)).toBeNull();
+    expect(session.get()?.entra).toEqual(goldenEntraConfig);
+    expect(entraBacking.refreshToken).toBe(mockEntraSignInResult.refreshToken);
+    expect(entraBacking.access).toEqual({
+      accessToken: mockEntraSignInResult.accessToken,
+      expiresAt: mockEntraSignInResult.expiresAt,
+    });
   });
 
   it('SignIn_WhenEntraCancelled_ShouldShowQuietNote', async () => {
