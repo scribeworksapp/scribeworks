@@ -6,6 +6,7 @@ using ScribeWorks.WebApi.Features.DeviceSessions.Data;
 using ScribeWorks.WebApi.Features.DeviceSessions.Views;
 using ScribeWorks.WebApi.Infrastructure;
 using ScribeWorks.WebApi.Infrastructure.Identity;
+using ScribeWorks.WebApi.Infrastructure.Identity.Entra;
 
 namespace ScribeWorks.WebApi.Features.DeviceSessions;
 
@@ -18,7 +19,8 @@ public sealed partial class DeviceSignIn(
     IUserAccounts accounts,
     ICurrentUser currentUser,
     ExchangeLimiter limiter,
-    IConfiguration configuration)
+    IConfiguration configuration,
+    EntraProxySettings entraProxy)
 {
     public const string PUBLIC_URL_SETTING = "SCRIBEWORKS_PUBLIC_URL";
 
@@ -48,7 +50,15 @@ public sealed partial class DeviceSignIn(
         var user = await accounts.FindAsync(currentUser.Id!.Value) ?? throw new NotFoundException(NOT_FOUND);
         var code = await sessions.MintCodeAsync(user.Id, deviceName, challenge);
         var issuer = PublicOrigins.Issuer(configuration, origin);
-        return new DeviceSignInCodeView($"{REDIRECT}?code={code}&state={state}&iss={Uri.EscapeDataString(issuer)}");
+        var openAppUrl = $"{REDIRECT}?code={code}&state={state}&iss={Uri.EscapeDataString(issuer)}";
+        if (entraProxy.IsConfigured)
+        {
+            openAppUrl +=
+                $"&entra_tenant={Uri.EscapeDataString(entraProxy.TenantId!.Value.ToString())}"
+                + $"&entra_client={Uri.EscapeDataString(entraProxy.ClientId!.Value.ToString())}"
+                + $"&entra_scope={Uri.EscapeDataString(entraProxy.Scope!)}";
+        }
+        return new DeviceSignInCodeView(openAppUrl);
     }
 
     public async Task<DeviceSessionExchangeView> ExchangeAsync(DeviceSessionExchangeRequest request, IPAddress? remoteAddress)

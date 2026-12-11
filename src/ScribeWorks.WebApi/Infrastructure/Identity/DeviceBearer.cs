@@ -3,14 +3,16 @@ namespace ScribeWorks.WebApi.Infrastructure.Identity;
 // The device bearer scheme (the phone). SELECTOR_SCHEME is the app's default scheme: it forwards a request that presents a
 // device bearer to SCHEME, and every other request to the cookie scheme.
 //
-// A request presents a device bearer with an Authorization bearer header, anywhere, or with SignalR's access_token query
-// value on /hubs only (a phone's WebSocket can't always send headers). /api never reads the query value, so a secret that
-// leaked into a URL can't call the API.
+// A request presents a device bearer with X-ScribeWorks-Key when sent, otherwise with an Authorization bearer header,
+// anywhere, or with SignalR's access_token query value on /hubs only (a phone's WebSocket can't always send headers).
+// /api never reads the query value, so a secret that leaked into a URL can't call the API.
 public static class DeviceBearer
 {
     public const string SCHEME = "DeviceBearer";
 
     public const string SELECTOR_SCHEME = "ScribeWorks";
+
+    public const string KEY_HEADER = "X-ScribeWorks-Key";
 
     public const string ACCESS_TOKEN_QUERY = "access_token";
 
@@ -20,9 +22,14 @@ public static class DeviceBearer
 
     public static bool IsPresentedOn(HttpRequest request) => SecretOf(request) != null;
 
-    // The secret the request presents, unchecked: the header's bearer value, or else the access_token query on /hubs.
+    // The secret the request presents, unchecked: X-ScribeWorks-Key when present, else the Authorization bearer value, or
+    // else the access_token query on /hubs.
     public static string? SecretOf(HttpRequest request)
     {
+        if (KeyHeaderSent(request))
+        {
+            return KeyHeaderSecret(request);
+        }
         var authorization = request.Headers.Authorization.ToString();
         if (authorization.StartsWith(BEARER_PREFIX, StringComparison.OrdinalIgnoreCase))
         {
@@ -34,5 +41,13 @@ public static class DeviceBearer
         }
         var query = request.Query[ACCESS_TOKEN_QUERY];
         return query.Count == 1 && !string.IsNullOrEmpty(query[0]) ? query[0] : null;
+    }
+
+    private static bool KeyHeaderSent(HttpRequest request) => request.Headers.ContainsKey(KEY_HEADER);
+
+    private static string KeyHeaderSecret(HttpRequest request)
+    {
+        var values = request.Headers[KEY_HEADER];
+        return values.Count == 1 ? values[0] ?? "" : "";
     }
 }
