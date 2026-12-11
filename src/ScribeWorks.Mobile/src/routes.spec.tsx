@@ -15,8 +15,10 @@ import VoiceProfileRead from '../app/voice-profile-read';
 import SharedRecording from '../app/shared-recording/[id]';
 import SignIn from '../app/sign-in';
 import { screenTestIds } from './screens/screenTestIds';
+import { ToastProvider } from './theme/Toast';
 
-// Every v1 route file, rendered alone (no root layout, so no ServicesProvider) at its URL. Only the screen's root
+// Every v1 route file, rendered alone (no root layout, so no ServicesProvider; ToastProvider stands in for the root
+// layout's FeedbackRoot) at its URL. Only the screen's root
 // testID is asserted, so the wave-1 tasks that replace each placeholder never have to change this test.
 const routes = [
   { url: '/sign-in', file: 'sign-in', component: SignIn, testId: screenTestIds.signIn },
@@ -71,7 +73,7 @@ const routes = [
 
 describe('routes', () => {
   it.each(routes)('every v1 screen resolves: $url', async ({ url, file, component, testId }) => {
-    await renderRouter({ [file]: component }, { initialUrl: url });
+    await renderRouter({ [file]: component }, { initialUrl: url, wrapper: ToastProvider });
 
     expect(await screen.findByTestId(testId)).toBeOnTheScreen();
   });
@@ -79,7 +81,10 @@ describe('routes', () => {
 
 describe('voice profile routes', () => {
   it('voice-profile renders voice-profile-screen', async () => {
-    await renderRouter({ 'voice-profile': VoiceProfile }, { initialUrl: '/voice-profile' });
+    await renderRouter(
+      { 'voice-profile': VoiceProfile },
+      { initialUrl: '/voice-profile', wrapper: ToastProvider },
+    );
 
     expect(await screen.findByTestId('voice-profile-screen')).toBeOnTheScreen();
   });
@@ -87,7 +92,7 @@ describe('voice profile routes', () => {
   it('voice-profile-read renders read-passage-screen', async () => {
     await renderRouter(
       { 'voice-profile-read': VoiceProfileRead },
-      { initialUrl: '/voice-profile-read?consentId=c1' },
+      { initialUrl: '/voice-profile-read?consentId=c1', wrapper: ToastProvider },
     );
 
     expect(await screen.findByTestId('read-passage-screen')).toBeOnTheScreen();

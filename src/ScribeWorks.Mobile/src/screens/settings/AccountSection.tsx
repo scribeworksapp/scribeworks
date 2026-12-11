@@ -21,7 +21,6 @@ import { settingsSectionTestIds } from '../screenTestIds';
 
 export const accountTestIds = {
   signOut: 'account-sign-out',
-  signedInVia: 'account-signed-in-via',
   thisPhone: 'account-this-phone',
   role: 'account-role',
   shared: 'account-shared',
