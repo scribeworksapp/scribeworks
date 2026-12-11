@@ -1,8 +1,5 @@
 using System.Net;
 using System.Web;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
-using ScribeWorks.WebApi.Data;
 using ScribeWorks.WebApi.Features.DeviceSessions;
 using ScribeWorks.WebApi.Infrastructure.Identity.Entra;
 using ScribeWorks.WebApi.Tests.Contracts;
@@ -12,8 +9,6 @@ namespace ScribeWorks.WebApi.Tests.DeviceSessions;
 [TestFixture]
 public class EntraRedirectTests : DeviceSignInFixture
 {
-    private const string GOLDEN_CODE = "Qm1x9v2LkT0aRz5nYwHc3dEoPuJ7sXgA";
-
     private const string PUBLIC = "https://scribe.example.com";
 
     private const string TENANT = "11111111-2222-3333-4444-555555555555";
@@ -29,6 +24,17 @@ public class EntraRedirectTests : DeviceSignInFixture
         [EntraProxySettings.CLIENT_ID_KEY] = CLIENT,
         [EntraProxySettings.SCOPE_KEY] = SCOPE,
     };
+
+    [Test]
+    public async Task Codes_WhenEntraConfigured_ShouldMatchEntraGolden()
+    {
+        var response = await PostMint(Client, NewPkce().Challenge);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        var body = await BodyOf(response);
+        ContractShape.AssertMatches(body, "device-sign-in/code-response-entra.json");
+        OpenAppUrlExceptCodeAndState(body["openAppUrl"]!.GetValue<string>(), "device-sign-in/code-response-entra.json");
+    }
 
     [Test]
     public async Task Codes_WhenEntraConfigured_ShouldAddEntraValues()
@@ -52,67 +58,36 @@ public class EntraRedirectTests : DeviceSignInFixture
     public async Task Codes_WhenEntraNotConfigured_ShouldMatchToday()
     {
         var dbPath = TestAppFactory.NewDatabasePath();
-        using var factory = TestAppFactory.Create(
-            dbPath,
-            ADMIN_EMAIL,
-            Clock,
-            new Dictionary<string, string?> { [DeviceSignIn.PUBLIC_URL_SETTING] = PUBLIC },
-            configureServices: services => RegisterFixedMint(services, GOLDEN_CODE));
-        var person = ClientFor(factory, ADMIN_EMAIL);
-        var response = await PostMint(person, NewPkce().Challenge);
-
-        response.StatusCode.ShouldBe(HttpStatusCode.OK);
-        var body = await BodyOf(response);
-        ContractShape.AssertMatches(body, "device-sign-in/code-response.json");
-        body["openAppUrl"]!.GetValue<string>().ShouldBe(Golden.Load("device-sign-in/code-response.json")["openAppUrl"]!.GetValue<string>());
-        HttpUtility.ParseQueryString(new Uri(body["openAppUrl"]!.GetValue<string>()).Query)["entra_tenant"].ShouldBeNull();
-        TestAppFactory.DeleteDatabase(dbPath);
-    }
-
-    private static void RegisterFixedMint(IServiceCollection services, string code)
-    {
-        services.RemoveAll<IDeviceSessions>();
-        services.AddScoped<IDeviceSessions>(sp =>
+        try
         {
-            var inner = ActivatorUtilities.CreateInstance<ScribeWorks.WebApi.Features.DeviceSessions.DeviceSessions>(sp);
-            return new FixedMintCodeDeviceSessions(inner, sp.GetRequiredService<AppDbContext>(), sp.GetRequiredService<TimeProvider>(), code);
-        });
-    }
-}
+            using var factory = TestAppFactory.Create(
+                dbPath,
+                ADMIN_EMAIL,
+                Clock,
+                new Dictionary<string, string?> { [DeviceSignIn.PUBLIC_URL_SETTING] = PUBLIC });
+            var person = ClientFor(factory, ADMIN_EMAIL);
+            var response = await PostMint(person, NewPkce().Challenge);
 
-[TestFixture]
-public class EntraRedirectGoldenTests : DeviceSignInFixture
-{
-    private const string GOLDEN_CODE = "Qm1x9v2LkT0aRz5nYwHc3dEoPuJ7sXgA";
-
-    protected override Dictionary<string, string?> ExtraConfig => new()
-    {
-        [DeviceSignIn.PUBLIC_URL_SETTING] = "https://scribe.example.com",
-        [EntraProxySettings.TENANT_ID_KEY] = "11111111-2222-3333-4444-555555555555",
-        [EntraProxySettings.CLIENT_ID_KEY] = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
-        [EntraProxySettings.SCOPE_KEY] = "https://scribe-example.msappproxy.net/user_impersonation",
-    };
-
-    protected override Action<IServiceCollection>? ConfigureTestServices => services => RegisterFixedMint(services);
-
-    [Test]
-    public async Task Codes_WhenEntraConfigured_ShouldMatchEntraGolden()
-    {
-        var response = await PostMint(Client, NewPkce().Challenge);
-
-        response.StatusCode.ShouldBe(HttpStatusCode.OK);
-        var body = await BodyOf(response);
-        ContractShape.AssertMatches(body, "device-sign-in/code-response-entra.json");
-        body["openAppUrl"]!.GetValue<string>().ShouldBe(Golden.Load("device-sign-in/code-response-entra.json")["openAppUrl"]!.GetValue<string>());
-    }
-
-    private static void RegisterFixedMint(IServiceCollection services)
-    {
-        services.RemoveAll<IDeviceSessions>();
-        services.AddScoped<IDeviceSessions>(sp =>
+            response.StatusCode.ShouldBe(HttpStatusCode.OK);
+            var body = await BodyOf(response);
+            ContractShape.AssertMatches(body, "device-sign-in/code-response.json");
+            OpenAppUrlExceptCodeAndState(body["openAppUrl"]!.GetValue<string>(), "device-sign-in/code-response.json");
+            HttpUtility.ParseQueryString(new Uri(body["openAppUrl"]!.GetValue<string>()).Query)["entra_tenant"].ShouldBeNull();
+        }
+        finally
         {
-            var inner = ActivatorUtilities.CreateInstance<ScribeWorks.WebApi.Features.DeviceSessions.DeviceSessions>(sp);
-            return new FixedMintCodeDeviceSessions(inner, sp.GetRequiredService<AppDbContext>(), sp.GetRequiredService<TimeProvider>(), GOLDEN_CODE);
-        });
+            TestAppFactory.DeleteDatabase(dbPath);
+        }
+    }
+
+    private static void OpenAppUrlExceptCodeAndState(string actualOpenAppUrl, string goldenPath)
+    {
+        var goldenOpenAppUrl = Golden.Load(goldenPath)["openAppUrl"]!.GetValue<string>();
+        var actualQuery = HttpUtility.ParseQueryString(new Uri(actualOpenAppUrl).Query);
+        var goldenQuery = HttpUtility.ParseQueryString(new Uri(goldenOpenAppUrl).Query);
+        var expected = goldenOpenAppUrl
+            .Replace($"code={goldenQuery["code"]}", $"code={actualQuery["code"]}", StringComparison.Ordinal)
+            .Replace($"state={goldenQuery["state"]}", $"state={actualQuery["state"]}", StringComparison.Ordinal);
+        actualOpenAppUrl.ShouldBe(expected);
     }
 }

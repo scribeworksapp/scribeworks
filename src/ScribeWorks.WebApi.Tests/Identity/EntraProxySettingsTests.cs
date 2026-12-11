@@ -13,6 +13,10 @@ public class EntraProxySettingsTests
 
     private const string SCOPE = "https://scribe-example.msappproxy.net/user_impersonation";
 
+    private const string TENANT_SENTINEL = "tenant-sentinel-value";
+
+    private const string CLIENT_SENTINEL = "client-sentinel-value";
+
     [Test]
     public void Parse_WhenUnset_ShouldBeOff()
     {
@@ -46,7 +50,11 @@ public class EntraProxySettingsTests
 
             var error = Should.Throw<Exception>(() => factory.Services);
 
-            AllMessages(error).ShouldContain(missingKey);
+            var messages = AllMessages(error);
+            messages.ShouldContain(missingKey);
+            messages.ShouldNotContain(TENANT);
+            messages.ShouldNotContain(CLIENT);
+            messages.ShouldNotContain(SCOPE);
             File.Exists(dbPath).ShouldBeFalse("a bad value must stop startup before the migrations create the database");
         }
         finally
@@ -60,14 +68,18 @@ public class EntraProxySettingsTests
     {
         var dbPath = TestAppFactory.NewDatabasePath();
         var config = FullConfig();
-        config[EntraProxySettings.TENANT_ID_KEY] = "not-a-guid";
+        config[EntraProxySettings.TENANT_ID_KEY] = TENANT_SENTINEL;
         try
         {
             using var factory = TestAppFactory.Create(dbPath, "admin@example.test", new FakeTimeProvider(), config);
 
             var error = Should.Throw<Exception>(() => factory.Services);
 
-            AllMessages(error).ShouldContain(EntraProxySettings.TENANT_ID_KEY);
+            var messages = AllMessages(error);
+            messages.ShouldContain(EntraProxySettings.TENANT_ID_KEY);
+            messages.ShouldNotContain(TENANT_SENTINEL);
+            messages.ShouldNotContain(CLIENT);
+            messages.ShouldNotContain(SCOPE);
         }
         finally
         {
@@ -76,11 +88,11 @@ public class EntraProxySettingsTests
     }
 
     [Test]
-    public void Startup_WhenEntraConfigured_ShouldNotEchoValuesInErrors()
+    public void Startup_WhenEntraClientNotAGuid_ShouldFail()
     {
         var dbPath = TestAppFactory.NewDatabasePath();
         var config = FullConfig();
-        config[EntraProxySettings.CLIENT_ID_KEY] = "not-a-guid";
+        config[EntraProxySettings.CLIENT_ID_KEY] = CLIENT_SENTINEL;
         try
         {
             using var factory = TestAppFactory.Create(dbPath, "admin@example.test", new FakeTimeProvider(), config);
@@ -88,9 +100,46 @@ public class EntraProxySettingsTests
             var error = Should.Throw<Exception>(() => factory.Services);
 
             var messages = AllMessages(error);
+            messages.ShouldContain(EntraProxySettings.CLIENT_ID_KEY);
+            messages.ShouldNotContain(CLIENT_SENTINEL);
+            messages.ShouldNotContain(TENANT);
+            messages.ShouldNotContain(SCOPE);
+        }
+        finally
+        {
+            TestAppFactory.DeleteDatabase(dbPath);
+        }
+    }
+
+    [Test]
+    public void Parse_WhenScopeHasWhitespace_ShouldNameScopeKey()
+    {
+        var config = FullConfig();
+        config[EntraProxySettings.SCOPE_KEY] = "a b";
+
+        var error = Should.Throw<InvalidOperationException>(() => EntraProxySettings.Parse(Config(config)));
+
+        error.Message.ShouldContain(EntraProxySettings.SCOPE_KEY);
+        error.Message.ShouldNotContain("a b");
+    }
+
+    [Test]
+    public void Startup_WhenEntraScopeHasWhitespace_ShouldFailNamingScopeKey()
+    {
+        var dbPath = TestAppFactory.NewDatabasePath();
+        var config = FullConfig();
+        config[EntraProxySettings.SCOPE_KEY] = "scope has space";
+        try
+        {
+            using var factory = TestAppFactory.Create(dbPath, "admin@example.test", new FakeTimeProvider(), config);
+
+            var error = Should.Throw<Exception>(() => factory.Services);
+
+            var messages = AllMessages(error);
+            messages.ShouldContain(EntraProxySettings.SCOPE_KEY);
+            messages.ShouldNotContain("scope has space");
             messages.ShouldNotContain(TENANT);
             messages.ShouldNotContain(CLIENT);
-            messages.ShouldNotContain(SCOPE);
         }
         finally
         {

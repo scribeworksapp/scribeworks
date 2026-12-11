@@ -2,7 +2,9 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json.Nodes;
+using Microsoft.AspNetCore.Http;
 using ScribeWorks.WebApi.Infrastructure.Identity;
+using ScribeWorks.WebApi.Tests.Contracts;
 using ScribeWorks.WebApi.Tests.DeviceSessions;
 
 namespace ScribeWorks.WebApi.Tests.Identity.PhonePath;
@@ -64,6 +66,44 @@ public class DeviceKeyHeaderTests : DeviceSignInFixture
         var response = await AnonymousClient.SendAsync(request);
 
         response.StatusCode.ShouldBe(HttpStatusCode.Created);
+    }
+
+    [Test]
+    public async Task Options_WhenJwtBearerPresent_ShouldStillAnswer()
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, "/api/app/auth/options");
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", JWT);
+
+        var response = await AnonymousClient.SendAsync(request);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        ContractShape.AssertMatches(await BodyOf(response), "identity/auth-options.json");
+    }
+
+    [Test]
+    public void SecretOf_WhenKeyHeaderEmpty_ShouldNotFallBackToAuthorization()
+    {
+        var secret = "swd_" + new string('a', 43);
+        var request = new DefaultHttpContext().Request;
+        request.Headers[DeviceBearer.KEY_HEADER] = "";
+        request.Headers.Authorization = $"Bearer {secret}";
+
+        DeviceBearer.SecretOf(request).ShouldBe("");
+        DeviceBearer.IsPresentedOn(request).ShouldBeTrue();
+    }
+
+    [Test]
+    public async Task AppPath_WhenKeyHeaderRepeatedWithValidBearer_ShouldAnswerNotSignedIn()
+    {
+        var secret = SecretOf(await SignInPhoneAsync(Client));
+        using var request = new HttpRequestMessage(HttpMethod.Get, "/api/app/me");
+        request.Headers.Add(DeviceBearer.KEY_HEADER, new[] { secret, secret });
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", secret);
+
+        var response = await AnonymousClient.SendAsync(request);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+        (await ErrorOf(response)).ShouldBe("not_signed_in");
     }
 
     [Test]

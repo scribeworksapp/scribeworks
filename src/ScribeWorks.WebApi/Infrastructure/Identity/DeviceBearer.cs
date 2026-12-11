@@ -26,9 +26,9 @@ public static class DeviceBearer
     // else the access_token query on /hubs.
     public static string? SecretOf(HttpRequest request)
     {
-        if (KeyHeaderValue(request) is { } key)
+        if (KeyHeaderSent(request))
         {
-            return key;
+            return KeyHeaderSecret(request);
         }
         var authorization = request.Headers.Authorization.ToString();
         if (authorization.StartsWith(BEARER_PREFIX, StringComparison.OrdinalIgnoreCase))
@@ -43,17 +43,11 @@ public static class DeviceBearer
         return query.Count == 1 && !string.IsNullOrEmpty(query[0]) ? query[0] : null;
     }
 
-    private static string? KeyHeaderValue(HttpRequest request)
+    private static bool KeyHeaderSent(HttpRequest request) => request.Headers.ContainsKey(KEY_HEADER);
+
+    private static string KeyHeaderSecret(HttpRequest request)
     {
-        if (!request.Headers.TryGetValue(KEY_HEADER, out var values))
-        {
-            return null;
-        }
-        if (values.Count != 1)
-        {
-            return null;
-        }
-        var value = values[0];
-        return string.IsNullOrEmpty(value) ? null : value;
+        var values = request.Headers[KEY_HEADER];
+        return values.Count == 1 ? values[0] ?? "" : "";
     }
 }
