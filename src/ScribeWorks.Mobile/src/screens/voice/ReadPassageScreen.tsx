@@ -1,10 +1,9 @@
-/* eslint-disable scribeworks/no-raw-pressable, scribeworks/no-raw-font-size -- SCR-1133: removed when this file is brought into line */
 import { useRouter } from 'expo-router';
 import { useCallback, type FC, type ReactNode } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useServices } from '../../services/ServicesProvider';
-import { fonts, Icon, useTheme } from '../../theme';
+import { Button, space, type, useTheme } from '../../theme';
 import { useChunkRecorder } from './read/chunkRecorder';
 import { PassageView } from './read/PassageView';
 import { TestItPanel } from './read/TestItPanel';
@@ -44,7 +43,7 @@ export const ReadPassageScreen: FC<ReadPassageScreenProps> = ({ consentId }) => 
           onBack={goBack}
         />
       ) : (
-        <Frame onClose={() => void test.close().then(goBack)}>
+        <Frame>
           <TestItPanel test={test} onBack={goBack} />
         </Frame>
       )}
@@ -72,28 +71,33 @@ function Enrolment(props: {
     onBack();
   };
   return (
-    <Frame onClose={() => void close()}>
+    <Frame>
       {page ? (
         <View testID="read-done" style={styles.done}>
-          <Text style={[styles.title, { color: colors.ink }]}>Voice profile ready</Text>
-          <Text style={[styles.lead, { color: colors.inkMuted }]}>
+          <Text style={[type.title, styles.centered, { color: colors.ink }]}>
+            Voice profile ready
+          </Text>
+          <Text style={[type.body, styles.centered, { color: colors.inkMuted }]}>
             From now on you&apos;re labelled You in your recordings on {page.serverName} and on this
             phone.
           </Text>
           <TestItPanel test={test} onBack={onBack} />
-          <Pressable
-            testID="read-finish"
-            accessibilityRole="button"
-            onPress={() => void close()}
-            style={[styles.finish, { backgroundColor: colors.signal }]}
-          >
-            <Text style={[styles.finishText, { color: colors.signalInk }]}>Done</Text>
-          </Pressable>
+          <View style={styles.finish}>
+            <Button
+              testID="read-finish"
+              variant="primary"
+              label="Done"
+              onPress={() => void close()}
+            />
+          </View>
         </View>
       ) : loaded.page ? (
         <PassageView enrolment={enrolment} passages={loaded.page.passages} onBack={onBack} />
       ) : (
-        <Text testID="read-loading" style={[styles.lead, { color: colors.inkMuted }]}>
+        <Text
+          testID="read-loading"
+          style={[type.body, styles.centered, { color: colors.inkMuted }]}
+        >
           {loaded.error ?? 'Loading…'}
         </Text>
       )}
@@ -101,24 +105,15 @@ function Enrolment(props: {
   );
 }
 
-// The close button above the content.
-function Frame({ onClose, children }: { onClose(): void; children: ReactNode }) {
-  const { colors } = useTheme();
+// The scrolling page under the nav bar, whose back control is the only way out. Leaving unmounts the
+// recorder hook, which discards a clip in progress.
+function Frame({ children }: { children: ReactNode }) {
   const insets = useSafeAreaInsets();
   return (
     <ScrollView
-      contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 24 }]}
+      contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + space.xl }]}
       keyboardShouldPersistTaps="handled"
     >
-      <Pressable
-        testID="read-close"
-        accessibilityRole="button"
-        accessibilityLabel="Close"
-        onPress={onClose}
-        style={styles.close}
-      >
-        <Icon name="close" color={colors.ink} size={24} />
-      </Pressable>
       {children}
     </ScrollView>
   );
@@ -126,11 +121,8 @@ function Frame({ onClose, children }: { onClose(): void; children: ReactNode }) 
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  content: { flexGrow: 1, paddingHorizontal: 20, gap: 14 },
-  close: { alignSelf: 'flex-end', padding: 8 },
-  done: { flex: 1, gap: 14 },
-  title: { fontSize: 21, fontFamily: fonts.bold, textAlign: 'center' },
-  lead: { fontSize: 15, fontFamily: fonts.regular, lineHeight: 22, textAlign: 'center' },
-  finish: { marginTop: 'auto', borderRadius: 12, paddingVertical: 14, alignItems: 'center' },
-  finishText: { fontSize: 16, fontFamily: fonts.regular },
+  content: { flexGrow: 1, paddingHorizontal: space.edge, gap: space.m },
+  done: { flex: 1, gap: space.m },
+  centered: { textAlign: 'center' },
+  finish: { marginTop: 'auto' },
 });

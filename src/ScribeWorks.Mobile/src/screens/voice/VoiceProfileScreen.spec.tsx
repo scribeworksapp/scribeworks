@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { Alert, Linking } from 'react-native';
 import { createFakeVoiceProfileApi } from '../../core/voice/fakeVoiceProfileApi';
 import type { FakeVoiceProfileApi } from '../../core/voice/fakeVoiceProfileApi';
@@ -98,6 +98,17 @@ describe('VoiceProfileScreen', () => {
     ).toBeOnTheScreen();
   });
 
+  it('the consent sheet sits beside the scroller, not inside it', async () => {
+    await show(page('voice-profile-page-none.json'));
+
+    await fireEvent.press(await screen.findByLabelText('Create my voice profile'));
+
+    expect(screen.getByTestId('consent-sheet')).toBeOnTheScreen();
+    expect(
+      within(screen.getByTestId('voice-profile-screen')).queryByTestId('consent-sheet'),
+    ).not.toBeOnTheScreen();
+  });
+
   it('none: Create opens the consent sheet', async () => {
     await show(page('voice-profile-page-none.json'));
 
@@ -195,6 +206,21 @@ describe('VoiceProfileScreen', () => {
     expect(remove).not.toHaveBeenCalled();
   });
 
+  it('delete asks with the native alert', async () => {
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+    const { voiceProfile } = await show(ready());
+    const remove = jest.spyOn(voiceProfile, 'remove');
+
+    await fireEvent.press(await screen.findByRole('button', { name: 'Delete my voice profile' }));
+
+    expect(alert).toHaveBeenCalledWith(
+      'Delete your voice profile?',
+      expect.any(String),
+      expect.arrayContaining([expect.objectContaining({ text: 'Delete', style: 'destructive' })]),
+    );
+    expect(remove).not.toHaveBeenCalled();
+  });
+
   it('delete confirm calls remove', async () => {
     const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
     const { voiceProfile, syncs } = await show(ready());
@@ -207,6 +233,29 @@ describe('VoiceProfileScreen', () => {
     expect(remove).toHaveBeenCalledTimes(1);
     expect(syncs).toEqual(['sync']);
     expect(await screen.findByLabelText('Create my voice profile')).toBeOnTheScreen();
+  });
+
+  it('Delete is busy while remove runs and ignores a second tap', async () => {
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+    const { voiceProfile } = await show(ready());
+    let finish: (value: VoiceProfilePage) => void = () => undefined;
+    const remove = jest.spyOn(voiceProfile, 'remove').mockImplementation(
+      () =>
+        new Promise<VoiceProfilePage>((resolve) => {
+          finish = resolve;
+        }),
+    );
+    await fireEvent.press(await screen.findByLabelText('Delete my voice profile'));
+    await act(async () => chosenButton(alert, 'Delete')?.onPress?.());
+
+    const button = screen.getByRole('button', { name: 'Delete my voice profile' });
+    expect(button).toBeBusy();
+    await fireEvent.press(button);
+    await act(async () => chosenButton(alert, 'Delete')?.onPress?.());
+    expect(alert).toHaveBeenCalledTimes(1);
+    expect(remove).toHaveBeenCalledTimes(1);
+
+    await act(async () => finish(page('voice-profile-page-none.json')));
   });
 
   it('the delete question counts only phones holding a copy', async () => {
@@ -248,7 +297,10 @@ describe('VoiceProfileScreen', () => {
     await show(ready());
     await screen.findByText('Where it is');
 
-    const text = JSON.stringify(screen.toJSON());
+    // Style numbers and chromeText's maxFontSizeMultiplier (1.2) are not the person's text.
+    const text = JSON.stringify(screen.toJSON(), (key, value: unknown) =>
+      key === 'style' || key === 'maxFontSizeMultiplier' ? undefined : value,
+    );
 
     expect(text).not.toMatch(/%/);
     expect(text).not.toMatch(/\d\.\d/);

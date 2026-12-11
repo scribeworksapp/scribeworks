@@ -1,7 +1,6 @@
-/* eslint-disable scribeworks/no-raw-pressable, scribeworks/no-raw-font-size -- SCR-1133: removed when this file is brought into line */
 import type { FC } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { fonts, Icon, useTheme } from '../../../theme';
+import { StyleSheet, Text, View } from 'react-native';
+import { Button, chromeText, fonts, radius, space, type, useTheme } from '../../../theme';
 import { ProblemLine } from './ProblemLine';
 import { testWords } from './testWords';
 import type { UseTestIt } from './useTestIt';
@@ -17,20 +16,14 @@ export const TestItPanel: FC<TestItPanelProps> = ({ test, onBack }) => {
   const { colors } = useTheme();
   const words = test.result ? testWords(test.result.strength) : null;
   const label =
-    test.phase === 'recording'
-      ? 'Stop'
-      : test.phase === 'sending'
-        ? 'Checking…'
-        : test.result || test.problem
-          ? 'Test again'
-          : 'Start';
+    test.phase === 'recording' ? 'Stop' : test.result || test.problem ? 'Test again' : 'Start';
   return (
     <View
       testID="test-it-panel"
       style={[styles.panel, { backgroundColor: colors.panel, borderColor: colors.edge }]}
     >
-      <Text style={[styles.title, { color: colors.ink }]}>Test it: say something</Text>
-      <Text style={[styles.hint, { color: colors.inkMuted }]}>
+      <Text style={[type.body, styles.title, { color: colors.ink }]}>Test it: say something</Text>
+      <Text style={[type.small, { color: colors.inkMuted }]}>
         Say a sentence or two, the way you talk in meetings.
       </Text>
       {words && test.result ? (
@@ -38,7 +31,9 @@ export const TestItPanel: FC<TestItPanelProps> = ({ test, onBack }) => {
           <Text
             testID="test-it-pill"
             accessibilityLabel={test.result.label}
+            {...chromeText}
             style={[
+              type.caption,
               styles.pill,
               { backgroundColor: colors.okSoft, color: colors.ok },
               test.result.strength === 'weak' && {
@@ -50,64 +45,55 @@ export const TestItPanel: FC<TestItPanelProps> = ({ test, onBack }) => {
             {words.pill}
           </Text>
           <View style={styles.resultText}>
-            <Text style={[styles.heading, { color: colors.ink }]}>{words.heading}</Text>
-            <Text style={[styles.hint, { color: colors.inkMuted }]}>{words.line}</Text>
+            <Text style={[type.body, styles.title, { color: colors.ink }]}>{words.heading}</Text>
+            <Text style={[type.small, { color: colors.inkMuted }]}>{words.line}</Text>
           </View>
         </View>
       ) : null}
       {test.problem ? <ProblemLine problem={test.problem} onBack={onBack} /> : null}
       {test.problem?.fatal ? null : (
-        <Pressable
-          testID="test-it-button"
-          accessibilityRole="button"
-          disabled={test.phase === 'sending'}
-          onPress={() => void test.toggle()}
-          style={[styles.button, { borderColor: colors.edgeStrong }]}
-        >
-          <Icon
-            name={test.phase === 'recording' ? 'stop' : 'mic'}
-            color={colors.inkMuted}
-            size={18}
+        <View style={styles.action}>
+          <Button
+            testID="test-it-button"
+            variant="secondary"
+            size="small"
+            icon={test.phase === 'recording' ? 'stop' : 'mic'}
+            label={label}
+            busyLabel="Checking…"
+            busy={test.phase === 'sending'}
+            haptic="medium"
+            onPress={() => void test.toggle()}
           />
-          <Text style={[styles.buttonText, { color: colors.inkMuted }]}>{label}</Text>
-        </Pressable>
+        </View>
       )}
     </View>
   );
 };
 
 const styles = StyleSheet.create({
-  panel: { alignSelf: 'stretch', borderWidth: 1, borderRadius: 16, padding: 14, gap: 12 },
-  title: { fontSize: 15, fontFamily: fonts.bold },
-  hint: { fontSize: 13, fontFamily: fonts.regular, lineHeight: 18 },
+  panel: {
+    alignSelf: 'stretch',
+    borderWidth: 1,
+    borderRadius: radius.card,
+    padding: space.m,
+    gap: space.m,
+  },
+  title: { fontFamily: fonts.bold },
   result: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
+    gap: space.m,
     borderWidth: 1,
-    borderRadius: 12,
-    padding: 12,
+    borderRadius: radius.control,
+    padding: space.m,
   },
-  resultText: { flex: 1, gap: 4 },
+  resultText: { flex: 1, gap: space.xs },
   pill: {
     alignSelf: 'center',
-    borderRadius: 10,
-    paddingHorizontal: 10,
-    paddingVertical: 3,
-    fontSize: 12,
-    fontFamily: fonts.bold,
+    borderRadius: radius.pill,
+    paddingHorizontal: space.s,
+    paddingVertical: space.xs,
     overflow: 'hidden',
   },
-  heading: { fontSize: 16, fontFamily: fonts.bold },
-  button: {
-    alignSelf: 'flex-start',
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    borderWidth: 1,
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-  },
-  buttonText: { fontSize: 14, fontFamily: fonts.regular },
+  action: { alignSelf: 'flex-start' },
 });

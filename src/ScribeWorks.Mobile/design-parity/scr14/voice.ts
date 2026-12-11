@@ -193,11 +193,13 @@ export const scenarios: Record<(typeof names)[number], Scenario> = {
     sheet: { ready: 'Create your voice profile' },
   },
   'scr14-p3-read-part-2': {
+    nav: { title: 'Voice profile' },
     Screen: () => createElement(ReadPassageScreen, { consentId: 'consent-1' }),
     seed: () => seedRead('none'),
     after: recordPartTwo,
   },
   'scr14-p3-part-not-kept': {
+    nav: { title: 'Voice profile' },
     Screen: () => createElement(ReadPassageScreen, { consentId: 'consent-1' }),
     seed: async () => {
       const services = await seedRead('none');
@@ -224,6 +226,7 @@ export const scenarios: Record<(typeof names)[number], Scenario> = {
     after: rejectPartTwo,
   },
   'scr14-p4-ready-test-it': {
+    nav: { title: 'Voice profile' },
     Screen: () => createElement(ReadPassageScreen, { consentId: 'consent-1' }),
     seed: async () => {
       const services = await seedRead('ready');
@@ -239,10 +242,12 @@ export const scenarios: Record<(typeof names)[number], Scenario> = {
     after: finishAndTest,
   },
   'scr14-p5-voice-profile-made': {
+    nav: { title: 'Voice profile', back: true },
     Screen: () => createElement(VoiceProfileScreen),
     seed: () => seedProfileScreen('ready'),
   },
   'scr14-s2-off': {
+    nav: { title: 'Voice profile', back: true },
     Screen: () => createElement(VoiceProfileScreen),
     seed: async () => {
       const services = await seedProfileScreen('off');
@@ -257,10 +262,12 @@ export const scenarios: Record<(typeof names)[number], Scenario> = {
     },
   },
   'scr14-s3-make-again': {
+    nav: { title: 'Voice profile', back: true },
     Screen: () => createElement(VoiceProfileScreen),
     seed: () => seedProfileScreen('needs-remake'),
   },
   'scr14-s7-sign-again': {
+    nav: { title: 'Voice profile', back: true },
     Screen: () => createElement(VoiceProfileScreen),
     seed: () => seedProfileScreen('needs-consent'),
   },
