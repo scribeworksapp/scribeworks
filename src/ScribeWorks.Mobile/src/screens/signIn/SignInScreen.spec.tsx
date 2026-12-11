@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { useLocalSearchParams } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { SCRIBEWORKS_KEY_HEADER } from '../../auth/requestHeaders';
@@ -99,6 +99,25 @@ describe('sign-in', () => {
     expect(jest.mocked(WebBrowser.openAuthSessionAsync).mock.calls[0][0]).toMatch(
       /^https:\/\/scribe\.example\/device-sign-in\?/,
     );
+  });
+
+  it('SignInScreen: Sign in is busy and ignores a second tap', async () => {
+    let finish: (result: WebBrowser.WebBrowserAuthSessionResult) => void = () => {};
+    jest
+      .mocked(WebBrowser.openAuthSessionAsync)
+      .mockImplementationOnce(() => new Promise((resolve) => (finish = resolve)));
+    jest.spyOn(globalThis, 'fetch').mockResolvedValue(options());
+
+    await render(<SignInScreen />);
+    await fireEvent.changeText(screen.getByTestId(signInTestIds.server), 'scribe.example');
+    await fireEvent.press(screen.getByTestId(signInTestIds.signIn));
+
+    await waitFor(() => expect(screen.getByTestId(signInTestIds.signIn)).toBeBusy());
+    await fireEvent.press(screen.getByTestId(signInTestIds.signIn));
+    expect(WebBrowser.openAuthSessionAsync).toHaveBeenCalledTimes(1);
+
+    await act(async () => finish({ type: 'cancel' } as WebBrowser.WebBrowserAuthSessionResult));
+    await waitFor(() => expect(screen.getByTestId(signInTestIds.signIn)).not.toBeBusy());
   });
 
   it('refuses plain http to a public host', async () => {
