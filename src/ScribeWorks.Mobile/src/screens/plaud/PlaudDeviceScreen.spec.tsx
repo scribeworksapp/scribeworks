@@ -7,10 +7,27 @@ import {
   createFakeDeviceSources,
 } from '../../core/sources/fakeDeviceSources';
 import { ServicesProvider } from '../../services/ServicesProvider';
+import { ToastProvider } from '../../theme';
 import { PlaudDeviceScreen } from './PlaudDeviceScreen';
 
 const mockBack = jest.fn();
 jest.mock('expo-router', () => ({
+  // The real Stack.Screen hands its options to the navigator; here the title and the header's right side render in place.
+  Stack: {
+    Screen: ({
+      options,
+    }: {
+      options?: { title?: string; headerRight?: () => React.ReactNode };
+    }) => {
+      const { Text } = jest.requireActual<typeof import('react-native')>('react-native');
+      return (
+        <>
+          <Text>{options?.title}</Text>
+          {options?.headerRight?.()}
+        </>
+      );
+    },
+  },
   useRouter: () => ({ back: mockBack, push: jest.fn() }),
   useLocalSearchParams: () => ({ id: 'F9:2D:E8:64:05:BD' }),
 }));
@@ -28,30 +45,43 @@ async function setup() {
   const source = deviceSources.add(notePro);
   await source.unlock({ email: 'joel@example.com', password: 'x' });
   await render(
-    <ServicesProvider
-      overrides={{
-        deviceSources,
-        nearbyDevices: createFakeNearbyDevicesStore([
-          {
-            sourceKind: 'plaud',
-            id: notePro.id,
-            name: notePro.name,
-            batteryPct: 64,
-            newCount: 0,
-            state: 'idle',
-            progress: 0,
-          },
-        ]),
-      }}
-    >
-      <PlaudDeviceScreen />
-    </ServicesProvider>,
+    <ToastProvider>
+      <ServicesProvider
+        overrides={{
+          deviceSources,
+          nearbyDevices: createFakeNearbyDevicesStore([
+            {
+              sourceKind: 'plaud',
+              id: notePro.id,
+              name: notePro.name,
+              batteryPct: 64,
+              newCount: 0,
+              state: 'idle',
+              progress: 0,
+            },
+          ]),
+        }}
+      >
+        <PlaudDeviceScreen />
+      </ServicesProvider>
+    </ToastProvider>,
   );
   await screen.findByText('Voice recorder');
   return { deviceSources, source };
 }
 
 describe('device', () => {
+  it('PlaudDeviceScreen: a copy switch rolls back with a toast when the save fails', async () => {
+    const { source } = await setup();
+    jest.spyOn(source, 'setSettings').mockRejectedValueOnce(new Error('offline'));
+
+    await fireEvent.press(screen.getByLabelText('Copy in the background'));
+
+    expect(await screen.findByText("Couldn't save that. Try again.")).toBeOnTheScreen();
+    await waitFor(() => expect(screen.getByLabelText('Copy in the background')).toBeChecked());
+    expect(source.settings().backgroundCopy).toBe(true);
+  });
+
   it('never shows the word Plaud', async () => {
     await setup();
     await fireEvent.press(screen.getByLabelText('More'));
@@ -63,22 +93,22 @@ describe('device', () => {
   it('delete after copy defaults off', async () => {
     const { source } = await setup();
 
-    expect(screen.getByLabelText('Delete from device after copy').props.value).toBe(false);
+    expect(screen.getByLabelText('Delete from device after copy')).not.toBeChecked();
     expect(source.settings().deleteAfterCopy).toBe(false);
-    expect(screen.getByText('64%')).toBeOnTheScreen();
+    expect(screen.getByText('Battery 64%')).toBeOnTheScreen();
   });
 
   it('background copy switch saves', async () => {
     const { source } = await setup();
-    expect(screen.getByLabelText('Copy in the background').props.value).toBe(true);
+    expect(screen.getByLabelText('Copy in the background')).toBeChecked();
 
-    await fireEvent(screen.getByLabelText('Copy in the background'), 'valueChange', false);
+    await fireEvent.press(screen.getByLabelText('Copy in the background'));
 
     await waitFor(() => expect(source.settings().backgroundCopy).toBe(false));
-    expect(screen.getByLabelText('Copy in the background').props.value).toBe(false);
+    expect(screen.getByLabelText('Copy in the background')).not.toBeChecked();
   });
 
-  it('forget asks first and removes', async () => {
+  it('PlaudDeviceScreen: Forget is in the shared sheet and asks first', async () => {
     const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
     const { deviceSources } = await setup();
 
@@ -117,9 +147,11 @@ describe('device', () => {
     await source.unlock({ email: 'joel@example.com', password: 'x' });
     const deviceSources = { ...createFakeDeviceSources(), get: () => source };
     await render(
-      <ServicesProvider overrides={{ deviceSources }}>
-        <PlaudDeviceScreen />
-      </ServicesProvider>,
+      <ToastProvider>
+        <ServicesProvider overrides={{ deviceSources }}>
+          <PlaudDeviceScreen />
+        </ServicesProvider>
+      </ToastProvider>,
     );
 
     expect(await screen.findByText('06:51 · 3.1 MB')).toBeOnTheScreen();
