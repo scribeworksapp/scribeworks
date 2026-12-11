@@ -11,7 +11,8 @@ import type { SummaryCard } from '../../core/summary/types';
 import { ApiFailure } from '../../core/upload/RecordingsApi';
 import { createFakeRecordingsApi } from '../../core/upload/fakeUpload';
 import { ServicesProvider } from '../../services/ServicesProvider';
-import { withRecordingAuth } from './withRecordingAuth';
+import { createFakeSessionStore } from '../../core/session/fakeSessionStore';
+import { withSessionAuth } from '../../testing/withSessionAuth';
 import { RecordingScreen } from './RecordingScreen';
 import { SummaryTab } from './summary/SummaryTab';
 
@@ -56,7 +57,7 @@ async function setup(card: SummaryCard | Error | null, serverId: string | null =
   else if (card) api.summaries.set('srv-1', card);
   await render(
     <ServicesProvider
-      overrides={withRecordingAuth({
+      overrides={withSessionAuth(createFakeSessionStore(), {
         repo,
         api,
         pipeline: createFakePipeline(),

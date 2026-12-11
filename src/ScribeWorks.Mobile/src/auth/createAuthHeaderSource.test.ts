@@ -125,8 +125,27 @@ describe('AuthHeaders_WhenTokenNearExpiry_ShouldRefreshOnceForConcurrentCalls', 
   });
 });
 
+describe('AuthHeaders_WhenMissingAccess_ShouldRefresh', () => {
+  it('refreshes when the access token is absent but a refresh token exists', async () => {
+    const refresh = vi.fn(async () => ({
+      accessToken: 'new-access',
+      refreshToken: 'new-refresh',
+      expiresAt: 50_000,
+    }));
+    const { source } = makeSource({
+      session: entraSession,
+      entraSignIn: { signIn: refresh, refresh },
+      tokenBacking: { refreshToken: 'old-refresh', access: null },
+      now: () => 1_000,
+    });
+    const headers = await source.headers();
+    expect(refresh).toHaveBeenCalledOnce();
+    expect(headers.Authorization).toBe('Bearer new-access');
+  });
+});
+
 describe('AuthHeaders_WhenRefreshFails_ShouldSendKeyOnly', () => {
-  it('keeps the session and returns key-only headers', async () => {
+  it('throws unauthorized when the access token is expired and refresh fails', async () => {
     const { source, session } = makeSource({
       session: entraSession,
       entraSignIn: {
@@ -143,9 +162,32 @@ describe('AuthHeaders_WhenRefreshFails_ShouldSendKeyOnly', () => {
       },
       now: () => 2_000,
     });
-    const headers = await source.headers();
-    expect(headers).toEqual({ [SCRIBEWORKS_KEY_HEADER]: 'swd_secret' });
+    await expect(source.headers()).rejects.toMatchObject({ kind: 'unauthorized' });
     expect(session.get()).toEqual(entraSession);
+  });
+
+  it('keeps an unexpired cached access token when refresh fails inside the buffer', async () => {
+    const { source } = makeSource({
+      session: entraSession,
+      entraSignIn: {
+        signIn: async () => {
+          throw new EntraSignInError('failed');
+        },
+        refresh: async () => {
+          throw new EntraSignInError('failed');
+        },
+      },
+      tokenBacking: {
+        refreshToken: 'old-refresh',
+        access: { accessToken: 'still-good', expiresAt: 1_500 },
+      },
+      now: () => 1_000,
+    });
+    const headers = await source.headers();
+    expect(headers).toEqual({
+      Authorization: 'Bearer still-good',
+      [SCRIBEWORKS_KEY_HEADER]: 'swd_secret',
+    });
   });
 });
 
@@ -153,6 +195,14 @@ describe('createAuthHeaderSource', () => {
   it('throws unauthorized when signed out', async () => {
     const { source } = makeSource({ session: null });
     await expect(source.headers()).rejects.toBeInstanceOf(ApiFailure);
+    expect(() => source.cachedHeaders()).toThrow(ApiFailure);
+  });
+
+  it('cachedHeaders throws when Entra access is missing', () => {
+    const { source } = makeSource({
+      session: entraSession,
+      tokenBacking: { refreshToken: 'r', access: null },
+    });
     expect(() => source.cachedHeaders()).toThrow(ApiFailure);
   });
 
@@ -169,5 +219,62 @@ describe('createAuthHeaderSource', () => {
     await session.clear();
     expect(tokens.getRefreshToken()).toBeNull();
     expect(tokens.getAccess()).toBeNull();
+  });
+
+  it('does not persist refresh results after sign-out during an in-flight refresh', async () => {
+    let resolveRefresh!: (value: {
+      accessToken: string;
+      refreshToken: string;
+      expiresAt: number;
+    }) => void;
+    const refresh = vi.fn(
+      () =>
+        new Promise<{
+          accessToken: string;
+          refreshToken: string;
+          expiresAt: number;
+        }>((resolve) => {
+          resolveRefresh = resolve;
+        }),
+    );
+    const { session, tokens, source } = makeSource({
+      session: entraSession,
+      entraSignIn: { signIn: refresh, refresh },
+      tokenBacking: {
+        refreshToken: 'old-refresh',
+        access: { accessToken: 'stale', expiresAt: 500 },
+      },
+      now: () => 1_000,
+    });
+    const pending = source.headers();
+    await session.clear();
+    resolveRefresh({
+      accessToken: 'new-access',
+      refreshToken: 'new-refresh',
+      expiresAt: 9_000,
+    });
+    await expect(pending).rejects.toMatchObject({ kind: 'unauthorized' });
+    expect(tokens.getRefreshToken()).toBeNull();
+    expect(tokens.getAccess()).toBeNull();
+  });
+
+  it('rethrows non-EntraSignInError failures from refresh', async () => {
+    const { source } = makeSource({
+      session: entraSession,
+      entraSignIn: {
+        signIn: async () => {
+          throw new Error('storage blew up');
+        },
+        refresh: async () => {
+          throw new Error('storage blew up');
+        },
+      },
+      tokenBacking: {
+        refreshToken: 'old-refresh',
+        access: { accessToken: 'stale', expiresAt: 500 },
+      },
+      now: () => 1_000,
+    });
+    await expect(source.headers()).rejects.toThrow('storage blew up');
   });
 });

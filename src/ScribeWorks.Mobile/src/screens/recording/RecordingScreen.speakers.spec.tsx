@@ -7,7 +7,8 @@ import { createFakeSpeakersApi } from '../../core/speakers/fakeSpeakersApi';
 import type { RecordingSpeakers, SpeakersApi } from '../../core/speakers/SpeakersApi';
 import { ApiFailure } from '../../core/upload/RecordingsApi';
 import { ServicesProvider } from '../../services/ServicesProvider';
-import { withRecordingAuth } from './withRecordingAuth';
+import { createFakeSessionStore } from '../../core/session/fakeSessionStore';
+import { withSessionAuth } from '../../testing/withSessionAuth';
 import { RecordingScreen } from './RecordingScreen';
 import type { IdentifyingLineProps } from './speakers/IdentifyingLine';
 import type { NameSpeakerSheetProps } from './speakers/NameSpeakerSheet';
@@ -99,7 +100,9 @@ async function setup({
   await repo.appendSegments('rec-1', [{ startMs: 0, endMs: 4000, text: 'Hello there' }]);
   if (serverId) await repo.update('rec-1', { serverId });
   await render(
-    <ServicesProvider overrides={withRecordingAuth({ repo, pipeline, speakers })}>
+    <ServicesProvider
+      overrides={withSessionAuth(createFakeSessionStore(), { repo, pipeline, speakers })}
+    >
       <RecordingScreen />
     </ServicesProvider>,
   );
@@ -176,8 +179,9 @@ describe('recording screen with speakers', () => {
     expect(mockProps.sheet?.audio).toEqual({
       localUri: 'file:///a.m4a',
       remoteUrl: 'https://scribeworks.example/api/app/recordings/server-1/audio',
-      headers: { Authorization: 'Bearer swd_secret' },
+      headers: {},
     });
+    expect(typeof mockProps.sheet?.prepareRemotePlay).toBe('function');
     await expect(mockProps.sheet?.names('le')).resolves.toEqual([
       { name: 'Lena Fischer', usedLabel: '2 recordings' },
     ]);

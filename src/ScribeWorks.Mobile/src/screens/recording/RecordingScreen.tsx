@@ -18,6 +18,7 @@ import {
 import type { WebhooksSummary } from '../../core/webhooks/WebhooksApi';
 import type { LocalRecording, Segment } from '../../core/recordings/types';
 import type { SourceKind } from '../../core/sources/types';
+import { ApiFailure } from '../../core/upload/RecordingsApi';
 import { useServices } from '../../services/ServicesProvider';
 import { fonts, Icon, type IconName, useTheme } from '../../theme';
 import { StatePill } from '../../theme/StatePill';
@@ -86,9 +87,6 @@ export function RecordingScreen({ now = () => new Date() }: { now?: () => Date }
   const [, rerender] = useState(0);
   useEffect(() => models.subscribe(() => rerender((n) => n + 1)), [models]);
   useEffect(() => uploadSettings.subscribe(() => rerender((n) => n + 1)), [uploadSettings]);
-  useEffect(() => {
-    void authHeaders.headers().then(() => rerender((n) => n + 1));
-  }, [authHeaders]);
   const waitingForModel = models.state(models.selectedId()).status !== 'ready';
   const [dragFraction, setDragFraction] = useState<number | null>(null);
   const trackWidth = useRef(0);
@@ -506,13 +504,7 @@ export function RecordingScreen({ now = () => new Date() }: { now?: () => Date }
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={status.playing ? 'Pause' : 'Play'}
-            onPress={() => {
-              if (status.playing) {
-                player.pause();
-                return;
-              }
-              void authHeaders.headers().then(() => player.play());
-            }}
+            onPress={() => (status.playing ? player.pause() : player.play())}
             style={[styles.playButton, { backgroundColor: colors.ink }]}
           >
             <Icon name={status.playing ? 'pause' : 'play'} color={colors.ground} size={40} />
@@ -742,7 +734,15 @@ export function RecordingScreen({ now = () => new Date() }: { now?: () => Date }
           audio={{
             localUri: rec.audioUri,
             remoteUrl: speakersRecording.audioUrl,
-            headers: authHeaders.cachedHeaders(),
+            headers: {},
+          }}
+          prepareRemotePlay={async () => {
+            try {
+              return await authHeaders.headers();
+            } catch (error) {
+              if (error instanceof ApiFailure && error.kind === 'unauthorized') return {};
+              throw error;
+            }
           }}
           names={(prefix) => speakers.names(prefix)}
           onSave={async (name) => {

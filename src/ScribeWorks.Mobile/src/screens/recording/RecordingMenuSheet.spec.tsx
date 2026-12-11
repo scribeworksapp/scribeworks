@@ -10,7 +10,8 @@ import { createFakeSpeakersApi } from '../../core/speakers/fakeSpeakersApi';
 import type { SummaryCard } from '../../core/summary/types';
 import { createFakeRecordingsApi } from '../../core/upload/fakeUpload';
 import { ServicesProvider } from '../../services/ServicesProvider';
-import { withRecordingAuth } from './withRecordingAuth';
+import { createFakeSessionStore } from '../../core/session/fakeSessionStore';
+import { withSessionAuth } from '../../testing/withSessionAuth';
 import { RecordingMenuSheet, type RecordingMenuSheetProps } from './RecordingMenuSheet';
 import { RecordingScreen } from './RecordingScreen';
 
@@ -225,7 +226,7 @@ describe('RecordingMenuSheet', () => {
     const speakers = createFakeSpeakersApi();
     await render(
       <ServicesProvider
-        overrides={withRecordingAuth({
+        overrides={withSessionAuth(createFakeSessionStore(), {
           repo,
           pipeline: createFakePipeline(),
           api,

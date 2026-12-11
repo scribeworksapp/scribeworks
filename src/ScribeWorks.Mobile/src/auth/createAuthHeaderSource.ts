@@ -1,6 +1,6 @@
 import type { SessionStore } from '../core/session/SessionStore';
 import { ApiFailure } from '../core/upload/RecordingsApi';
-import type { EntraSignIn } from '../signIn/entra/EntraSignIn';
+import { EntraSignInError, type EntraSignIn } from '../signIn/entra/EntraSignIn';
 import type { EntraTokenStore } from '../signIn/entra/EntraTokenStore';
 import type { AuthHeaderSource } from './AuthHeaderSource';
 import { requestHeaders } from './requestHeaders';
@@ -11,13 +11,19 @@ function signedOut(): never {
   throw new ApiFailure('unauthorized', undefined, 'Signed out');
 }
 
-function headersForSession(
-  session: NonNullable<ReturnType<SessionStore['get']>>,
+function unexpiredAccess(
   tokens: EntraTokenStore,
-): Record<string, string> {
-  if (!session.entra) return requestHeaders(session, null);
-  const access = tokens.getAccess()?.accessToken ?? null;
-  return requestHeaders(session, access);
+  now: () => number,
+): { accessToken: string; expiresAt: number } | null {
+  const access = tokens.getAccess();
+  if (!access || access.expiresAt <= now()) return null;
+  return access;
+}
+
+function entraBearer(tokens: EntraTokenStore, now: () => number): string {
+  const access = unexpiredAccess(tokens, now);
+  if (!access) signedOut();
+  return access.accessToken;
 }
 
 // C-E6: one header source for every ScribeWorks HTTP call, refreshing Entra access when needed.
@@ -36,24 +42,37 @@ export function createAuthHeaderSource(
   const refreshIfNeeded = async (): Promise<void> => {
     const s = session.get();
     if (!s?.entra) return;
-    const current = tokens.getAccess();
+
+    const current = unexpiredAccess(tokens, now);
     if (current && current.expiresAt > now() + REFRESH_BUFFER_MS) return;
+
     const refreshToken = tokens.getRefreshToken();
-    if (!refreshToken) return;
+    if (!refreshToken) {
+      if (current) return;
+      signedOut();
+    }
 
     if (!refreshInFlight) {
-      refreshInFlight = entraSignIn
-        .refresh(s.entra, refreshToken)
-        .then((next) => {
-          tokens.setRefreshToken(next.refreshToken);
-          tokens.setAccess({ accessToken: next.accessToken, expiresAt: next.expiresAt });
-        })
-        .catch(() => {
-          tokens.setAccess(null);
-        })
-        .finally(() => {
+      const deviceSecret = s.secret;
+      const entra = s.entra;
+      refreshInFlight = (async () => {
+        try {
+          const next = await entraSignIn.refresh(entra, refreshToken);
+          const still = session.get();
+          if (!still || still.secret !== deviceSecret) return;
+          await tokens.setRefreshToken(next.refreshToken);
+          tokens.setAccess({
+            accessToken: next.accessToken,
+            expiresAt: next.expiresAt,
+          });
+        } catch (error) {
+          if (!(error instanceof EntraSignInError)) throw error;
+          if (unexpiredAccess(tokens, now)) return;
+          signedOut();
+        } finally {
           refreshInFlight = null;
-        });
+        }
+      })();
     }
     await refreshInFlight;
   };
@@ -63,12 +82,14 @@ export function createAuthHeaderSource(
       const s = session.get();
       if (!s) signedOut();
       if (s.entra) await refreshIfNeeded();
-      return headersForSession(s, tokens);
+      if (!s.entra) return requestHeaders(s, null);
+      return requestHeaders(s, entraBearer(tokens, now));
     },
     cachedHeaders() {
       const s = session.get();
       if (!s) signedOut();
-      return headersForSession(s, tokens);
+      if (!s.entra) return requestHeaders(s, null);
+      return requestHeaders(s, entraBearer(tokens, now));
     },
   };
 }

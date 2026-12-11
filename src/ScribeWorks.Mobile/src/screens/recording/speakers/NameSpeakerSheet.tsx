@@ -20,6 +20,8 @@ export interface NameSpeakerSheetProps {
   // Rejects with the ApiFailure when the server refuses or can't be reached; the sheet decides what to show.
   onSave(name: string): Promise<void>;
   onClose(): void;
+  // Refreshes sign-in headers immediately before streaming remote samples.
+  prepareRemotePlay?: () => Promise<Record<string, string>>;
 }
 
 const maxNameLength = 100;
@@ -34,6 +36,7 @@ function Sheet({
   names,
   onSave,
   onClose,
+  prepareRemotePlay,
 }: NameSpeakerSheetProps & { speaker: SpeakerRow }) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
@@ -46,14 +49,26 @@ function Sheet({
   const name = text.trim();
   const valid = name.length > 0 && name.length <= maxNameLength;
   const samples = speaker.samples.slice(0, maxSamples);
-  const source = sampleSource(audio);
-
+  const [remoteHeaders, setRemoteHeaders] = useState(audio.headers);
+  const source = sampleSource({ ...audio, headers: remoteHeaders });
   const player = useAudioPlayer(source);
   const status = useAudioPlayerStatus(player);
   const [playing, setPlaying] = useState<number | null>(null);
+  const pendingSample = useRef<number | null>(null);
   // The player's time can still be where the last sample stopped for a moment after a seek. A sample only counts as
   // finished once the time has been seen before its end, so an old position never stops it at once.
   const armed = useRef(false);
+
+  useEffect(() => {
+    if (pendingSample.current === null) return;
+    const index = pendingSample.current;
+    pendingSample.current = null;
+    armed.current = false;
+    void player.seekTo(samples[index].startMs / 1000).then(() => {
+      player.play();
+      setPlaying(index);
+    });
+  }, [remoteHeaders, player, samples]);
 
   // Stop a sample at its end.
   useEffect(() => {
@@ -70,6 +85,11 @@ function Sheet({
     if (playing === index) {
       player.pause();
       setPlaying(null);
+      return;
+    }
+    if (!audio.localUri && prepareRemotePlay) {
+      setRemoteHeaders(await prepareRemotePlay());
+      pendingSample.current = index;
       return;
     }
     armed.current = false;
