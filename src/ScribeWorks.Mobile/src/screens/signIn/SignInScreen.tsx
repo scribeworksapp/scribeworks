@@ -15,7 +15,7 @@ import { ExchangeError, exchangeCode } from '../../signIn/exchange';
 import {
   challengeFor,
   httpRefused,
-  isScribeWorksServer,
+  probeServer,
   newState,
   newVerifier,
   normaliseOrigin,
@@ -84,7 +84,9 @@ export function SignInScreen() {
     setPending(false);
     try {
       // S12: ask the typed address before the browser opens.
-      if (!(await isScribeWorksServer(fetch, server))) return fail(notAServer(server));
+      // TODO: when probeServer returns entra-app-proxy, run Entra sign-in before the device handoff.
+      if ((await probeServer(fetch, server)).kind !== 'scribeworks')
+        return fail(notAServer(server));
 
       const verifier = newVerifier(randomBytes);
       const state = newState(randomBytes);

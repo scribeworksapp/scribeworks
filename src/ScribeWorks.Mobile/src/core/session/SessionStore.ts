@@ -6,6 +6,8 @@ export interface Session {
   secret: string;
   deviceId: string;
   me: Me;
+  /** Present when the server returned Entra app-registration settings in the sign-in redirect (C-E2). */
+  entra?: { tenant: string; clientId: string; scope: string };
 }
 
 export interface SessionStore {

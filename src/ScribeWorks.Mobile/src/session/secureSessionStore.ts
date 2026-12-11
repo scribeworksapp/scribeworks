@@ -15,6 +15,19 @@ export const SESSION_KEY = 'scribeworks.session';
 // Set once the item has been rewritten with the after-first-unlock class.
 export const MIGRATED_KEY = 'scribeworks.session.migrated';
 
+function parseEntra(value: unknown): Session['entra'] | undefined {
+  if (!value || typeof value !== 'object') return undefined;
+  const entra = value as { tenant?: unknown; clientId?: unknown; scope?: unknown };
+  if (
+    typeof entra.tenant === 'string' &&
+    typeof entra.clientId === 'string' &&
+    typeof entra.scope === 'string'
+  ) {
+    return { tenant: entra.tenant, clientId: entra.clientId, scope: entra.scope };
+  }
+  return undefined;
+}
+
 function parse(raw: string | null): Session | null {
   if (!raw) return null;
   try {
@@ -23,7 +36,8 @@ function parse(raw: string | null): Session | null {
       return null;
     if (typeof value.deviceId !== 'string' || !value.me || !value.serverUrl || !value.secret)
       return null;
-    return value as Session;
+    const entra = parseEntra(value.entra);
+    return entra ? { ...(value as Session), entra } : (value as Session);
   } catch {
     return null;
   }

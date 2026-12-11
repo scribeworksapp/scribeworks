@@ -5,7 +5,7 @@ import {
   challengeFor,
   deviceNameFrom,
   httpRefused,
-  isScribeWorksServer,
+  probeServer,
   SERVER_PROBE_TIMEOUT_MS,
   newState,
   newVerifier,
@@ -13,7 +13,16 @@ import {
   parseRedirect,
   signInUrl,
 } from './handoff';
+import { readFileSync } from 'node:fs';
+import { fakeAppProxy } from '../testing/fakeAppProxy';
 import { golden } from '../upload/goldenShape';
+
+const codeResponseEntra: { openAppUrl: string } = JSON.parse(
+  readFileSync(
+    new URL('../../../contracts/device-sign-in/code-response-entra.json', import.meta.url),
+    'utf8',
+  ),
+);
 
 // RFC 7636 Appendix B.
 const rfcVerifierBytes = Uint8Array.from([
@@ -159,25 +168,70 @@ describe('handoff', () => {
     });
   });
 
-  it('server check reads /api/app/auth/options and accepts a proxy server', async () => {
+  it('server probe reads /api/app/auth/options and accepts a proxy server', async () => {
     const proxy = JSON.stringify(golden('identity/auth-options-proxy.json'));
     const fetcher = vi.fn().mockResolvedValue(new Response(proxy, { status: 200 }));
-    expect(
-      await isScribeWorksServer(fetcher as unknown as typeof fetch, 'https://scribe.example'),
-    ).toBe(true);
+    expect(await probeServer(fetcher as unknown as typeof fetch, 'https://scribe.example')).toEqual(
+      { kind: 'scribeworks' },
+    );
     expect(fetcher.mock.calls[0][0]).toBe('https://scribe.example/api/app/auth/options');
   });
 
-  it('knows a ScribeWorks server by its auth options', async () => {
+  it('classifies a server by its auth options', async () => {
     const answer = (body: string, status = 200) =>
       vi.fn().mockResolvedValue(new Response(body, { status })) as unknown as typeof fetch;
-    expect(await isScribeWorksServer(answer('{"google":true}'), origin)).toBe(true);
-    expect(await isScribeWorksServer(answer('{"google":false}'), origin)).toBe(true);
-    expect(await isScribeWorksServer(answer('<html></html>'), origin)).toBe(false);
-    expect(await isScribeWorksServer(answer('{"other":1}'), origin)).toBe(false);
-    expect(await isScribeWorksServer(answer('{"google":true}', 404), origin)).toBe(false);
+    expect(await probeServer(answer('{"google":true}'), origin)).toEqual({ kind: 'scribeworks' });
+    expect(await probeServer(answer('{"google":false}'), origin)).toEqual({ kind: 'scribeworks' });
+    expect(await probeServer(answer('<html></html>'), origin)).toEqual({ kind: 'not-scribeworks' });
+    expect(await probeServer(answer('{"other":1}'), origin)).toEqual({ kind: 'not-scribeworks' });
+    expect(await probeServer(answer('{"google":true}', 404), origin)).toEqual({
+      kind: 'not-scribeworks',
+    });
     const down = vi.fn().mockRejectedValue(new Error('offline')) as unknown as typeof fetch;
-    expect(await isScribeWorksServer(down, origin)).toBe(false);
+    expect(await probeServer(down, origin)).toEqual({ kind: 'not-scribeworks' });
+  });
+
+  it('recognises Entra App Proxy from the post-redirect URL', async () => {
+    const inner = vi.fn().mockResolvedValue(new Response('{"google":true}', { status: 200 }));
+    const fetcher = fakeAppProxy({ token: 'entra-token', inner: inner as unknown as typeof fetch });
+    expect(await probeServer(fetcher, origin)).toEqual({
+      kind: 'entra-app-proxy',
+      tenant: '75f66454-79b5-4efd-8233-0349b412607c',
+    });
+    expect(inner).not.toHaveBeenCalled();
+    await fetcher('https://x', { headers: { Authorization: 'Bearer entra-token' } });
+    expect(inner).toHaveBeenCalled();
+  });
+
+  it('parseRedirect reads Entra settings from the golden URL', () => {
+    const url = codeResponseEntra.openAppUrl;
+    const parsed = new URL(url);
+    const iss = decodeURIComponent(parsed.searchParams.get('iss') ?? '');
+    const state = parsed.searchParams.get('state') ?? '';
+    expect(parseRedirect(url, { state, origin: iss })).toEqual({
+      kind: 'code',
+      code: 'Qm1x9v2LkT0aRz5nYwHc3dEoPuJ7sXgA',
+      entra: {
+        tenant: '75f66454-79b5-4efd-8233-0349b412607c',
+        clientId: 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee',
+        scope: 'https://scribe-example.msappproxy.net/user_impersonation',
+      },
+    });
+  });
+
+  it('parseRedirect omits entra when only two of the three values are present', () => {
+    expect(
+      parseRedirect(
+        redirect({
+          code: 'c0de',
+          state,
+          iss: origin,
+          entra_tenant: 't',
+          entra_client: 'c',
+        }),
+        { state, origin },
+      ),
+    ).toEqual({ kind: 'code', code: 'c0de' });
   });
 
   it('treats a cancel with the wrong state or issuer as foreign, not a quiet cancel (S11)', () => {
@@ -208,10 +262,10 @@ describe('handoff', () => {
     vi.useFakeTimers();
     try {
       const hang = vi.fn(() => new Promise<Response>(() => undefined)) as unknown as typeof fetch;
-      const result = isScribeWorksServer(hang, origin);
+      const result = probeServer(hang, origin);
       await vi.advanceTimersByTimeAsync(SERVER_PROBE_TIMEOUT_MS);
 
-      expect(await result).toBe(false);
+      expect(await result).toEqual({ kind: 'not-scribeworks' });
     } finally {
       vi.useRealTimers();
     }

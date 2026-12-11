@@ -58,6 +58,23 @@ const session: Session = {
 };
 
 describe('session', () => {
+  it('secure store round-trips entra settings and still reads a session without them', async () => {
+    const secure = memorySecure();
+    const store = createSecureSessionStore(secure, options);
+    const withEntra: Session = {
+      ...session,
+      entra: {
+        tenant: '75f66454-79b5-4efd-8233-0349b412607c',
+        clientId: 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee',
+        scope: 'https://scribe-example.msappproxy.net/user_impersonation',
+      },
+    };
+    await store.set(withEntra);
+    expect(createSecureSessionStore(secure, options).get()).toEqual(withEntra);
+    await store.set(session);
+    expect(createSecureSessionStore(secure, options).get()).toEqual(session);
+  });
+
   it('secure store round-trip', async () => {
     const secure = memorySecure();
     const first = createSecureSessionStore(secure, options);

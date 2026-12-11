@@ -115,7 +115,7 @@ export function signInUrl(origin: string, request: SignInRequest): string {
 
 export type Redirect =
   // Trade the code for a session.
-  | { kind: 'code'; code: string }
+  | { kind: 'code'; code: string; entra?: { tenant: string; clientId: string; scope: string } }
   // The person tapped Cancel on the confirm page: back to Sign in, quietly.
   | { kind: 'cancelled' }
   // Wrong state or iss: it didn't come from the server the person typed, so never exchange.
@@ -136,35 +136,77 @@ export function parseRedirect(url: string, expected: { state: string; origin: st
   }
   if (query.get('error') === 'cancelled') return { kind: 'cancelled' };
   const code = query.get('code');
-  return code ? { kind: 'code', code } : { kind: 'incomplete' };
+  const tenant = query.get('entra_tenant');
+  const clientId = query.get('entra_client');
+  const scope = query.get('entra_scope');
+  const entra = tenant && clientId && scope ? { tenant, clientId, scope } : undefined;
+  if (!code) return { kind: 'incomplete' };
+  return entra ? { kind: 'code', code, entra } : { kind: 'code', code };
 }
 
 // How long the S12 probe waits for an answer before the address counts as not a ScribeWorks server.
 export const SERVER_PROBE_TIMEOUT_MS = 10_000;
 
-// S12: before the browser opens, the typed address must answer GET /api/app/auth/options (D7) as JSON with a `google` flag,
-// within SERVER_PROBE_TIMEOUT_MS. Anything else, including no answer, is not a ScribeWorks server.
-export async function isScribeWorksServer(fetcher: typeof fetch, origin: string): Promise<boolean> {
+export type ServerProbe =
+  | { kind: 'scribeworks' }
+  | { kind: 'entra-app-proxy'; tenant: string }
+  | { kind: 'not-scribeworks' };
+
+function entraProbeFromUrl(url: string): { kind: 'entra-app-proxy'; tenant: string } | null {
+  let parsed: URL;
+  try {
+    parsed = new URL(url);
+  } catch {
+    return null;
+  }
+  if (parsed.hostname !== 'login.microsoftonline.com') return null;
+  const match = /^\/([^/]+)\/oauth2(?:\/v2\.0)?\/authorize\/?$/i.exec(parsed.pathname);
+  if (!match) return null;
+  const state = parsed.searchParams.get('state') ?? '';
+  if (!state.startsWith('AppProxyState')) return null;
+  return { kind: 'entra-app-proxy', tenant: match[1] };
+}
+
+async function classifyProbeResponse(response: Response): Promise<ServerProbe> {
+  const entra = entraProbeFromUrl(response.url);
+  if (entra) return entra;
+  if (!response.ok) return { kind: 'not-scribeworks' };
+  return response
+    .text()
+    .then((text) => {
+      try {
+        const body: unknown = JSON.parse(text);
+        if (
+          typeof body === 'object' &&
+          body !== null &&
+          typeof (body as { google?: unknown }).google === 'boolean'
+        ) {
+          return { kind: 'scribeworks' } as const;
+        }
+      } catch {
+        // Not JSON.
+      }
+      return { kind: 'not-scribeworks' } as const;
+    })
+    .catch(() => ({ kind: 'not-scribeworks' }) as const);
+}
+
+// S12 / C-E3: before the browser opens, classify the typed address within SERVER_PROBE_TIMEOUT_MS.
+export async function probeServer(fetcher: typeof fetch, origin: string): Promise<ServerProbe> {
   const abort = new AbortController();
   let timer: ReturnType<typeof setTimeout> | undefined;
-  const timedOut = new Promise<false>((resolve) => {
+  const timedOut = new Promise<ServerProbe>((resolve) => {
     timer = setTimeout(() => {
       abort.abort();
-      resolve(false);
+      resolve({ kind: 'not-scribeworks' });
     }, SERVER_PROBE_TIMEOUT_MS);
   });
-  const probe = async (): Promise<boolean> => {
+  const probe = async (): Promise<ServerProbe> => {
     try {
       const response = await fetcher(appUrl(origin, '/api/auth/options'), { signal: abort.signal });
-      if (!response.ok) return false;
-      const body: unknown = JSON.parse(await response.text());
-      return (
-        typeof body === 'object' &&
-        body !== null &&
-        typeof (body as { google?: unknown }).google === 'boolean'
-      );
+      return await classifyProbeResponse(response);
     } catch {
-      return false;
+      return { kind: 'not-scribeworks' };
     }
   };
   try {
