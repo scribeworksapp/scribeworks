@@ -1,10 +1,21 @@
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
+import { StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
 import type { ModelState, ModelStore } from '../../core/transcribe/ModelStore';
 import { createFakeModelStore } from '../../core/transcribe/fakeTranscribe';
 import { createFakeSpeakerSettings } from '../../core/speakers/fakeSpeakerSettings';
 import { createFakeVocabularyStore } from '../../core/vocabulary/fakeVocabularyStore';
+import { ToastProvider } from '../../theme';
 import { ServicesProvider } from '../../services/ServicesProvider';
 import { TranscriptionSection } from './TranscriptionSection';
+
+// The height of the row a text sits in: the first ancestor whose style sets one.
+function rowHeight(element: ReturnType<typeof screen.getByText>): number | undefined {
+  for (let node: typeof element | null = element; node; node = node.parent) {
+    const height = StyleSheet.flatten(node.props.style as StyleProp<ViewStyle>)?.height;
+    if (typeof height === 'number') return height;
+  }
+  return undefined;
+}
 
 function storeWith(state: ModelState): ModelStore {
   return { ...createFakeModelStore(), state: () => state };
@@ -12,9 +23,11 @@ function storeWith(state: ModelState): ModelStore {
 
 const renderSection = (models: ModelStore) =>
   render(
-    <ServicesProvider overrides={{ models }}>
-      <TranscriptionSection />
-    </ServicesProvider>,
+    <ToastProvider>
+      <ServicesProvider overrides={{ models }}>
+        <TranscriptionSection />
+      </ServicesProvider>
+    </ToastProvider>,
   );
 
 describe('transcription settings', () => {
@@ -87,12 +100,43 @@ describe('transcription settings', () => {
       rows: [],
     });
     await render(
-      <ServicesProvider overrides={{ models: createFakeModelStore(), vocabularyStore }}>
-        <TranscriptionSection />
-      </ServicesProvider>,
+      <ToastProvider>
+        <ServicesProvider overrides={{ models: createFakeModelStore(), vocabularyStore }}>
+          <TranscriptionSection />
+        </ServicesProvider>
+      </ToastProvider>,
     );
     expect(await screen.findByText('64 words')).toBeOnTheScreen();
     expect(screen.getByText(/synced 2 min ago/)).toBeOnTheScreen();
+  });
+});
+
+describe('transcription settings: P6 rows and S2 sheet', () => {
+  it('TranscriptionSection: two-line rows are 56 dp', async () => {
+    await renderSection(storeWith({ status: 'ready', progress: 1 }));
+    for (const title of [
+      'Model',
+      'Find speakers on this phone',
+      'Speaker models',
+      'Vocabulary',
+      'When to transcribe',
+    ]) {
+      expect(rowHeight(screen.getByText(title))).toBe(56);
+    }
+  });
+
+  it('TranscriptionSection: Find speakers uses the one-line D15 wording', async () => {
+    await renderSection(storeWith({ status: 'ready', progress: 1 }));
+    expect(screen.getByText('Off: your server finds them')).toBeOnTheScreen();
+  });
+
+  it('TranscriptionSection: the Model sheet sits outside the clipped card', async () => {
+    await renderSection(storeWith({ status: 'ready', progress: 1 }));
+    await fireEvent.press(screen.getByRole('button', { name: /^Model,/ }));
+    expect(screen.getByTestId('option-sheet')).toBeOnTheScreen();
+    expect(
+      within(screen.getByTestId('section-settings-transcription')).queryByTestId('option-sheet'),
+    ).toBeNull();
   });
 });
 
@@ -102,24 +146,37 @@ describe('speakers on this phone', () => {
     speakerSettings = createFakeSpeakerSettings(),
   ) => {
     await render(
-      <ServicesProvider
-        overrides={{ models: createFakeModelStore(), speakerModels, speakerSettings }}
-      >
-        <TranscriptionSection />
-      </ServicesProvider>,
+      <ToastProvider>
+        <ServicesProvider
+          overrides={{ models: createFakeModelStore(), speakerModels, speakerSettings }}
+        >
+          <TranscriptionSection />
+        </ServicesProvider>
+      </ToastProvider>,
     );
     return speakerSettings;
   };
 
   it('find speakers is on by default and persists a change', async () => {
     const settings = await renderWith(storeWith({ status: 'ready', progress: 1 }));
-    const toggle = screen.getByRole('switch', { name: 'Find speakers on this phone' });
-    expect(toggle.props.value).toBe(true);
-    await fireEvent(toggle, 'valueChange', false);
-    expect(settings.get().onPhone).toBe(false);
-    expect(screen.getByRole('switch', { name: 'Find speakers on this phone' }).props.value).toBe(
-      false,
-    );
+    const toggle = () => screen.getByRole('switch', { name: 'Find speakers on this phone' });
+    expect(toggle()).toBeChecked();
+    // Design-driven (SCR-1133): the native Switch is the shared Toggle, which is pressed, not sent a valueChange.
+    await fireEvent.press(toggle());
+    await waitFor(() => expect(settings.get().onPhone).toBe(false));
+    expect(toggle()).not.toBeChecked();
+  });
+
+  it('TranscriptionSection: a toggle rolls back with a toast when the save fails', async () => {
+    const settings = createFakeSpeakerSettings();
+    settings.set = () => Promise.reject(new Error('disk full'));
+    await renderWith(storeWith({ status: 'ready', progress: 1 }), settings);
+    const toggle = () => screen.getByRole('switch', { name: 'Find speakers on this phone' });
+
+    await fireEvent.press(toggle());
+
+    expect(await screen.findByText("Couldn't save that setting. Try again.")).toBeOnTheScreen();
+    expect(toggle()).toBeChecked();
   });
 
   it('speaker models row is missing, then downloads on press', async () => {

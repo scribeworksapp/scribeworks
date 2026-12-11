@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { Linking } from 'react-native';
+import { Linking, StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
 import { createFakeAgentsApi, fakeUnusedAgentsPage } from '../../agents/fakeAgentsApi';
 import type { AgentsPage } from '../../agents/agentsApi';
 import { createFakeSessionStore } from '../../core/session/fakeSessionStore';
@@ -12,6 +12,15 @@ jest.mock('expo-router', () => {
   const { useEffect } = jest.requireActual('react');
   return { useFocusEffect: (effect: () => void | (() => void)) => useEffect(effect, [effect]) };
 });
+
+// The height of the row a text sits in: the first ancestor whose style sets one.
+function rowHeight(element: ReturnType<typeof screen.getByText>): number | undefined {
+  for (let node: typeof element | null = element; node; node = node.parent) {
+    const height = StyleSheet.flatten(node.props.style as StyleProp<ViewStyle>)?.height;
+    if (typeof height === 'number') return height;
+  }
+  return undefined;
+}
 
 const golden = (name: string) =>
   readFileSync(resolve(__dirname, '../../../../contracts/agents', name), 'utf8');
@@ -89,5 +98,10 @@ describe('agents section', () => {
     await show(createFakeAgentsApi(new Error('500')));
     expect(await screen.findByText("Couldn't load agents")).toBeOnTheScreen();
     expect(screen.queryByText('Connected agents')).not.toBeOnTheScreen();
+  });
+
+  it('AgentsSection: the Connected agents row is 56 dp', async () => {
+    await show();
+    expect(rowHeight(await screen.findByText('Connected agents'))).toBe(56);
   });
 });
