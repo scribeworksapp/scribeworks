@@ -9,6 +9,7 @@ import type { SpeakerNameSuggestion } from '../../core/speakers/SpeakersApi';
 import type { WebhooksSummary } from '../../core/webhooks/WebhooksApi';
 import { ApiFailure } from '../../core/upload/RecordingsApi';
 import { useServices } from '../../services/ServicesProvider';
+import { useToast } from '../../theme';
 import { activeSegmentIndex, retryStage, seekFraction, transcriptText } from './segmentLogic';
 import { type TranscriptRow, transcriptRows } from './cleanup/cleanSegments';
 import type { TranscriptLine } from './cleanup/LineActions';
@@ -17,7 +18,7 @@ import { isPhoneFallback } from './speakers/PhoneSpeakersNotice';
 import { useSpeakers, type UseSpeakers } from './speakers/useSpeakers';
 import { hasSummaryToRead } from './summary/SummaryTab';
 import { useSummary, type SummaryView } from './summary/useSummary';
-import type { RecordingPreview } from './recordingPreview';
+import { readRecordingPreview, type RecordingPreview } from './recordingPreview';
 import type { RecordingTab } from './RecordingTabs';
 
 export type RecordingSheetName = 'menu' | 'details' | 'mode' | 'lineActions' | 'writeAs';
@@ -122,13 +123,18 @@ export interface RecordingPage {
 
 // 'loading' until the first lookup returns; 'missing' when the row is gone or deleted.
 export type RecordingPageState =
-  { kind: 'loading' } | { kind: 'missing' } | { kind: 'ready'; page: RecordingPage };
+  | { kind: 'loading'; preview: RecordingPreview | null }
+  | { kind: 'missing' }
+  | { kind: 'ready'; page: RecordingPage };
 
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 export function useRecordingPage(now: () => Date): RecordingPageState {
   const router = useRouter();
-  const { id, notice } = useLocalSearchParams<{ id: string; notice?: string }>();
+  const params = useLocalSearchParams<{ id: string; notice?: string }>();
+  const { id, notice } = params;
+  const preview = readRecordingPreview(params);
+  const toast = useToast();
   const {
     repo,
     pipeline,
@@ -253,7 +259,7 @@ export function useRecordingPage(now: () => Date): RecordingPageState {
     [],
   );
 
-  if (!loaded) return { kind: 'loading' };
+  if (!loaded) return { kind: 'loading', preview };
   if (!rec || rec.deletedAt) return { kind: 'missing' };
 
   const hasAudio = rec.audioUri !== null;
@@ -368,7 +374,7 @@ export function useRecordingPage(now: () => Date): RecordingPageState {
     closeMenu();
     if (summaryText === null) return;
     await Clipboard.setStringAsync(summaryText);
-    setCopied(true);
+    toast.show('Summary copied');
   };
 
   const shareSummary = () => {
@@ -411,7 +417,7 @@ export function useRecordingPage(now: () => Date): RecordingPageState {
   const page: RecordingPage = {
     id,
     notice,
-    preview: null,
+    preview,
     now,
     focused,
     rec,

@@ -1,8 +1,10 @@
+import { Stack } from 'expo-router';
 import { StyleSheet, Text, View } from 'react-native';
-import { fonts, useTheme } from '../../theme';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { IconButton, space, type, useTheme } from '../../theme';
 import { screenTestIds } from '../screenTestIds';
 import { CleanupTabAccessory } from './CleanupTabAccessory';
-import { RecordingHeader } from './RecordingHeader';
+import { RecordingHeader, RecordingPreviewHeader } from './RecordingHeader';
 import { RecordingNotices, TabNotices, TranscriptNotices } from './RecordingNotices';
 import { RecordingPlayer } from './RecordingPlayer';
 import { RecordingSheets } from './RecordingSheets';
@@ -12,18 +14,49 @@ import { SummaryTabAccessory } from './SummaryTabAccessory';
 import { SummaryTab } from './summary/SummaryTab';
 import { TranscriptPane } from './TranscriptPane';
 
-// P4: the audio player, the transcript (tap a line to jump to it) and the ⋯ menu. It builds the page once and lays the
-// regions out; each region reads what it needs from `page`.
+// The widths (as a share of the line) of the placeholder bars, two per turn, as P4a draws them.
+const placeholderWidths = ['92%', '68%', '86%', '42%', '94%', '78%', '70%', '88%', '62%', '84%'];
+
+// Grey bars at the transcript line height, drawn until the recording loads (P4a).
+function TranscriptPlaceholders() {
+  const { colors } = useTheme();
+  return (
+    <View style={styles.placeholders} testID="transcript-placeholders">
+      {placeholderWidths.map((width, i) => (
+        <View
+          key={i}
+          style={[
+            styles.bar,
+            { width: width as `${number}%`, backgroundColor: colors.edge },
+            i % 2 === 0 && styles.turnGap,
+          ]}
+        />
+      ))}
+    </View>
+  );
+}
+
+// P4: the title and ⋯ in the nav bar, the meta line, tabs, notices and the transcript, with the player docked at the
+// bottom. It builds the page once and lays the regions out; each region reads what it needs from `page`.
 export function RecordingScreen({ now = () => new Date() }: { now?: () => Date }) {
   const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
   const state = useRecordingPage(now);
 
   if (state.kind === 'loading') {
+    const { preview } = state;
     return (
       <View
         style={[styles.root, { backgroundColor: colors.ground }]}
         testID={screenTestIds.recording}
-      />
+      >
+        {preview && <Stack.Screen options={{ title: preview.title }} />}
+        <View style={styles.body}>
+          {preview && <RecordingPreviewHeader preview={preview} />}
+          {preview && <RecordingTabs tab="transcript" onPick={() => undefined} />}
+          {preview && <TranscriptPlaceholders />}
+        </View>
+      </View>
     );
   }
   if (state.kind === 'missing') {
@@ -32,7 +65,7 @@ export function RecordingScreen({ now = () => new Date() }: { now?: () => Date }
         style={[styles.root, styles.center, { backgroundColor: colors.ground }]}
         testID={screenTestIds.recording}
       >
-        <Text style={{ color: colors.inkMuted, fontFamily: fonts.regular }}>
+        <Text style={[type.body, { color: colors.inkMuted }]}>
           This recording is not on the phone.
         </Text>
       </View>
@@ -45,36 +78,59 @@ export function RecordingScreen({ now = () => new Date() }: { now?: () => Date }
       style={[styles.root, { backgroundColor: colors.ground }]}
       testID={screenTestIds.recording}
     >
-      <RecordingHeader page={page} />
-      <RecordingNotices page={page} />
-      <RecordingPlayer page={page} />
-      <RecordingTabs
-        tab={page.tab}
-        onPick={page.pickTab}
-        right={<SummaryTabAccessory page={page} />}
+      <Stack.Screen
+        options={{
+          title: page.rec.title,
+          headerRight: () => (
+            <IconButton icon="more" accessibilityLabel="More" onPress={page.toggleMenu} />
+          ),
+        }}
       />
-      <TabNotices page={page} />
-      {page.tab === 'summary' ? (
-        <SummaryTab
-          serverId={page.rec.serverId}
-          card={page.summary.card}
-          loading={page.summary.loading}
-          onSeek={page.playFrom}
-          speakers={page.speakersRecording?.speakers.rows}
+      <View style={styles.body}>
+        <RecordingHeader page={page} />
+        <RecordingTabs
+          tab={page.tab}
+          onPick={page.pickTab}
+          right={
+            page.tab === 'summary' ? (
+              <SummaryTabAccessory page={page} />
+            ) : (
+              <CleanupTabAccessory page={page} />
+            )
+          }
         />
-      ) : (
-        <>
-          <CleanupTabAccessory page={page} />
-          <TranscriptNotices page={page} />
-          <TranscriptPane page={page} />
-        </>
-      )}
+        <RecordingNotices page={page} />
+        <TabNotices page={page} />
+        {page.tab === 'summary' ? (
+          <SummaryTab
+            serverId={page.rec.serverId}
+            card={page.summary.card}
+            loading={page.summary.loading}
+            onSeek={page.playFrom}
+            speakers={page.speakersRecording?.speakers.rows}
+          />
+        ) : (
+          <>
+            <TranscriptNotices page={page} />
+            <TranscriptPane page={page} />
+          </>
+        )}
+      </View>
+      <View style={{ paddingBottom: insets.bottom }} testID="recording-dock">
+        <RecordingPlayer page={page} />
+      </View>
       <RecordingSheets page={page} />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, paddingHorizontal: 20, paddingTop: 8, gap: 14 },
+  root: { flex: 1 },
+  // The region above the dock; it takes what the mini-player leaves.
+  body: { flex: 1, paddingHorizontal: space.edge, paddingTop: space.s, gap: space.m },
   center: { alignItems: 'center', justifyContent: 'center' },
+  placeholders: { paddingTop: space.s },
+  // p4a-first-frame: 12 dp bars, one line (22 dp) apart.
+  bar: { height: 12, borderRadius: 6, marginBottom: type.transcript.lineHeight - 12 },
+  turnGap: { marginTop: space.m },
 });
