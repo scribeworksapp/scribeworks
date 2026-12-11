@@ -10,7 +10,9 @@ export const scenarios: Record<(typeof names)[number], Scenario> = {
     seed: (s) => s.seedSignedIn,
     tabBar: 'settings',
   }),
-  // S2: the Model options open.
+  // S2: the Model options open. The harness stub has no portal: it draws a sheet inside the section that mounts it, so the
+  // rows after it paint over it. On the device the sheet is portalled to the screen, so the scenario lifts the stub's
+  // backdrop to a fixed layer over the whole page to draw what the device draws.
   's2-option-sheet': scenario({
     screen: (s) => s.SettingsScreen,
     seed: (s) => s.seedSignedIn,
@@ -18,6 +20,14 @@ export const scenarios: Record<(typeof names)[number], Scenario> = {
     sheet: {
       open: async (page) => {
         await page.getByRole('button', { name: /^Model,/ }).click();
+        await page.evaluate(() => {
+          for (const el of document.querySelectorAll<HTMLElement>('*')) {
+            if (getComputedStyle(el).backgroundColor === 'rgba(0, 0, 0, 0.4)') {
+              el.style.position = 'fixed';
+              el.style.zIndex = '100';
+            }
+          }
+        });
       },
       ready: 'Parakeet TDT 0.6B',
     },
