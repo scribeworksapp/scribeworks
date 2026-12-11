@@ -1,6 +1,5 @@
-/* eslint-disable scribeworks/no-raw-font-size -- SCR-1133: removed when this file is brought into line */
 import { StyleSheet, Text, View } from 'react-native';
-import { fonts, Icon, useTheme } from '../../theme';
+import { Icon, type, useTheme } from '../../theme';
 
 // The small muted "Lock screen" chip on a recording that was started from the lock screen (list row and details).
 // leadingDot puts the " · " separator inside the unit, so a wrap never strands it at the end of the line before.
@@ -19,5 +18,5 @@ export function LockScreenTag({ leadingDot = false }: { leadingDot?: boolean }) 
 
 const styles = StyleSheet.create({
   tag: { flexDirection: 'row', alignItems: 'center', gap: 3, flexWrap: 'nowrap', flexShrink: 0 },
-  text: { fontSize: 15, lineHeight: 18, fontFamily: fonts.regular },
+  text: { ...type.small },
 });

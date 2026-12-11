@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { durationLabel, groupRows, rowMeta, sharedMeta } from './recordingRows';
+import { durationLabel, groupRows, rowMeta, rowWhen, sharedMeta } from './recordingRows';
 
 describe('durationLabel', () => {
   it.each([
@@ -47,5 +47,14 @@ describe('sharedMeta', () => {
         lengthLabel: '47:31',
       } as never),
     ).toBe('Priya Shah · 2 Dec 2026, 09:05 · 47:31');
+  });
+});
+
+describe('rowWhen', () => {
+  const row = { recordedAt: '2026-12-02T12:44:00+07:00' } as never;
+
+  it('is the clock time today and the weekday and time on other days', () => {
+    expect(rowWhen(row)).toBe('12:44');
+    expect(rowWhen(row, true)).toBe('Wed 12:44');
   });
 });

@@ -1,7 +1,6 @@
-/* eslint-disable scribeworks/no-raw-pressable, scribeworks/no-raw-font-size -- SCR-1133: removed when this file is brought into line */
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { FlatList, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { FlatList, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import type { NearbyDevice } from '../../core/devices/NearbyDevicesStore';
 import {
   checkBluetoothAccess,
@@ -13,13 +12,38 @@ import type { LocalRecording } from '../../core/recordings/types';
 import type { SourceKind } from '../../core/sources/types';
 import { refreshMe } from '../../session/refreshMe';
 import { useServices } from '../../services/ServicesProvider';
-import { fonts, Icon, useTheme } from '../../theme';
+import {
+  chromeText,
+  Chip,
+  fonts,
+  Icon,
+  IconButton,
+  ListRow,
+  radius,
+  ScreenHeading,
+  SectionHeader,
+  size,
+  space,
+  Tappable,
+  type,
+  useTheme,
+  type IconName,
+} from '../../theme';
+import { ProgressBar } from '../../theme/ProgressBar';
 import { runProgress } from '../../core/pipeline/runProgress';
 import { StatePill } from '../../theme/StatePill';
 import { LockScreenTag } from '../shared/LockScreenTag';
 import { screenTestIds } from '../screenTestIds';
 import { filterRecordings } from './filterRecordings';
-import { groupRows, rowMeta, sharedMeta, sourceChips } from './recordingRows';
+import { recordingHref } from '../recording/recordingPreview';
+import {
+  durationLabel,
+  groupRows,
+  rowMeta,
+  rowWhen,
+  sharedMeta,
+  sourceChips,
+} from './recordingRows';
 
 // P2: every recording from every source in one list, with source chips and a device card while one is nearby (D8).
 export function RecordingsScreen({ now = () => new Date() }: { now?: () => Date }) {
@@ -130,15 +154,12 @@ export function RecordingsScreen({ now = () => new Date() }: { now?: () => Date 
         <View
           style={[styles.searchBar, { backgroundColor: colors.panel, borderColor: colors.edge }]}
         >
-          <Pressable
-            accessibilityRole="button"
+          <IconButton
+            icon="back"
             accessibilityLabel="Close search"
             testID="search-close"
             onPress={closeSearch}
-            style={styles.iconButton}
-          >
-            <Icon name="back" color={colors.ink} size={24} />
-          </Pressable>
+          />
           <TextInput
             testID="search-input"
             autoFocus
@@ -147,35 +168,31 @@ export function RecordingsScreen({ now = () => new Date() }: { now?: () => Date 
             placeholder="Search titles"
             placeholderTextColor={colors.inkMuted}
             accessibilityLabel="Search titles"
-            style={[styles.searchInput, { color: colors.ink, fontFamily: fonts.regular }]}
+            style={[type.body, styles.searchInput, { color: colors.ink }]}
           />
           {query.length > 0 && (
-            <Pressable
-              accessibilityRole="button"
+            <IconButton
+              icon="close"
               accessibilityLabel="Clear search"
               testID="search-clear"
               onPress={() => setQuery('')}
-              style={styles.iconButton}
-            >
-              <Icon name="close" color={colors.inkMuted} size={22} />
-            </Pressable>
+            />
           )}
         </View>
       ) : (
-        <View style={styles.headingRow}>
-          <Text style={[styles.heading, { color: colors.ink }]}>Recordings</Text>
-          {all.length > 0 && !sharedActive && (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Search"
-              testID="search-open"
-              onPress={() => setSearching(true)}
-              style={styles.iconButton}
-            >
-              <Icon name="search" color={colors.ink} size={26} />
-            </Pressable>
-          )}
-        </View>
+        <ScreenHeading
+          title="Recordings"
+          right={
+            all.length > 0 && !sharedActive ? (
+              <IconButton
+                icon="search"
+                accessibilityLabel="Search"
+                testID="search-open"
+                onPress={() => setSearching(true)}
+              />
+            ) : undefined
+          }
+        />
       )}
       {(all.length > 0 || sharedCount > 0) && (
         <ScrollView
@@ -185,9 +202,8 @@ export function RecordingsScreen({ now = () => new Date() }: { now?: () => Date 
           contentContainerStyle={styles.chips}
         >
           <Chip
-            label="All"
-            count={all.length}
-            active={filter === null && !sharedActive}
+            label={`All ${all.length}`}
+            selected={filter === null && !sharedActive}
             onPress={() => {
               setFilter(null);
               setShowShared(false);
@@ -195,9 +211,8 @@ export function RecordingsScreen({ now = () => new Date() }: { now?: () => Date 
           />
           {sharedCount > 0 && (
             <Chip
-              label="Shared"
-              count={sharedCount}
-              active={sharedActive}
+              label={`Shared ${sharedCount}`}
+              selected={sharedActive}
               onPress={() => {
                 closeSearch();
                 setShowShared(true);
@@ -207,9 +222,8 @@ export function RecordingsScreen({ now = () => new Date() }: { now?: () => Date 
           {chips.map((chip) => (
             <Chip
               key={chip.kind}
-              label={chip.name}
-              count={chip.count}
-              active={filter === chip.kind && !sharedActive}
+              label={`${chip.name} ${chip.count}`}
+              selected={filter === chip.kind && !sharedActive}
               onPress={() => {
                 setFilter(chip.kind);
                 setShowShared(false);
@@ -219,119 +233,101 @@ export function RecordingsScreen({ now = () => new Date() }: { now?: () => Date 
         </ScrollView>
       )}
       {paired && !bluetoothAllowed ? (
-        <Pressable
+        <Tappable
           testID="bluetooth-card"
           accessibilityRole="button"
           onPress={allowBluetooth}
           style={[styles.card, { backgroundColor: colors.panel, borderColor: colors.edge }]}
         >
-          <Text style={[styles.title, { color: colors.ink }]}>
+          <Text style={[type.body, styles.bold, { color: colors.ink }]}>
             Allow Bluetooth to find your voice recorder
           </Text>
-          <Text style={{ color: bluetoothMessage ? colors.danger : colors.inkMuted }}>
+          <Text style={[type.small, { color: bluetoothMessage ? colors.danger : colors.inkMuted }]}>
             {bluetoothMessage ?? 'Tap to allow it. New recordings copy when it is nearby.'}
           </Text>
-        </Pressable>
+        </Tappable>
       ) : null}
       {devices.map((device) => (
-        <Pressable
+        <Tappable
           key={device.id}
           testID={`device-card-${device.id}`}
           accessibilityRole="button"
           onPress={() => router.push(`/plaud/${device.id}`)}
-          style={[styles.deviceCard, { backgroundColor: colors.panel, borderColor: colors.edge }]}
+          style={[
+            styles.card,
+            styles.deviceCard,
+            { backgroundColor: colors.panel, borderColor: colors.edge },
+          ]}
         >
-          <View style={[styles.tile, { backgroundColor: colors.ground, borderColor: colors.edge }]}>
-            <Icon name="device" color={colors.ink} size={26} />
-          </View>
+          <SourceTile kind="plaud" />
           <View style={styles.deviceBody}>
             <View style={styles.rowTop}>
-              <Text style={[styles.title, styles.rowTitle, { color: colors.ink }]}>
+              <Text
+                numberOfLines={1}
+                style={[type.body, styles.bold, styles.rowTitle, { color: colors.ink }]}
+              >
                 {device.name} nearby
               </Text>
               {device.state === 'copying' && (
                 <StatePill stage="copying" progress={device.progress} />
               )}
             </View>
-            <Text style={{ color: colors.inkMuted, fontFamily: fonts.regular }}>
+            <Text style={[type.small, { color: colors.inkMuted }]}>
               {`${device.newCount} new recordings`}
               {device.batteryPct === undefined ? '' : ` · battery ${device.batteryPct}%`}
             </Text>
-            {device.state === 'copying' && <Bar fraction={device.progress} />}
+            {device.state === 'copying' && <ProgressBar value={device.progress} />}
           </View>
-        </Pressable>
+        </Tappable>
       ))}
       {sharedActive ? (
         <ScrollView contentContainerStyle={styles.groups} testID="shared-list">
-          <View style={styles.group}>
-            <Text style={[styles.groupLabel, { color: colors.inkMuted }]}>SHARED WITH ME</Text>
-            <View
-              style={[
-                styles.groupCard,
-                { backgroundColor: colors.panel, borderColor: colors.edge },
-              ]}
-            >
-              {sharedRows.map((item, i) => (
-                <Pressable
-                  key={item.id}
+          <SectionHeader label="SHARED WITH ME" />
+          <View
+            style={[styles.groupCard, { backgroundColor: colors.panel, borderColor: colors.edge }]}
+          >
+            {sharedRows.map((item, i) => (
+              <View
+                key={item.id}
+                style={
+                  i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.edge }
+                }
+              >
+                <ListRow
                   testID={`shared-row-${item.id}`}
-                  accessibilityRole="button"
+                  title={item.title}
+                  detail={sharedMeta(item)}
+                  lines={2}
                   onPress={() => router.push(`/shared-recording/${item.id}`)}
-                  style={[styles.row, i > 0 && { borderTopWidth: 1, borderTopColor: colors.edge }]}
-                >
-                  <View style={styles.rowTop}>
-                    <Text
-                      style={[styles.title, styles.rowTitle, { color: colors.ink }]}
-                      numberOfLines={1}
-                    >
-                      {item.title}
-                    </Text>
+                  right={
                     <View style={[styles.accessPill, { borderColor: colors.edgeStrong }]}>
-                      <Text
-                        style={{ color: colors.inkMuted, fontFamily: fonts.bold, fontSize: 13 }}
-                      >
+                      <Text {...chromeText} style={[type.caption, { color: colors.inkMuted }]}>
                         {item.access === 'link' ? 'Link' : 'View'}
                       </Text>
                     </View>
-                  </View>
-                  <View style={styles.owner}>
-                    <View style={[styles.avatar, { borderColor: colors.edgeStrong }]}>
-                      <Text
-                        style={{ color: colors.inkMuted, fontFamily: fonts.bold, fontSize: 12 }}
-                      >
-                        {item.ownerName.slice(0, 1).toUpperCase()}
-                      </Text>
-                    </View>
-                    <Text style={{ color: colors.inkMuted, fontFamily: fonts.regular }}>
-                      {sharedMeta(item)}
-                    </Text>
-                  </View>
-                </Pressable>
-              ))}
-            </View>
-            <Text
-              style={{ color: colors.inkMuted, fontFamily: fonts.regular, paddingHorizontal: 4 }}
-            >
-              Shared recordings play from the server. They aren't copied to this phone.
-            </Text>
+                  }
+                />
+              </View>
+            ))}
           </View>
+          <Text style={[type.small, styles.note, { color: colors.inkMuted }]}>
+            Shared recordings play from the server. They aren't copied to this phone.
+          </Text>
         </ScrollView>
       ) : all.length === 0 ? (
         <View style={styles.empty} testID="home-empty">
-          <Text style={[styles.title, { color: colors.ink }]}>No recordings yet</Text>
-          <Text style={{ color: colors.inkMuted, fontFamily: fonts.regular }}>
+          <Text style={[type.title, { color: colors.ink }]}>No recordings yet</Text>
+          <Text style={[type.body, { color: colors.inkMuted }]}>
             Tap Record to capture one, or add audio from Sources.
           </Text>
-          <Pressable accessibilityRole="button" onPress={() => router.push('/sources')}>
-            <Text style={{ color: colors.signalText, fontFamily: fonts.bold }}>Open Sources</Text>
-          </Pressable>
+          <Tappable accessibilityRole="button" onPress={() => router.push('/sources')}>
+            <Text style={[type.body, styles.bold, { color: colors.signalText }]}>Open Sources</Text>
+          </Tappable>
         </View>
       ) : rows.length === 0 ? (
         <View style={styles.empty} testID="home-no-match">
-          <Text style={[styles.title, { color: colors.ink }]}>No recordings match</Text>
-          <Text style={{ color: colors.inkMuted, fontFamily: fonts.regular }}>
-            Try another title or source.
-          </Text>
+          <Text style={[type.title, { color: colors.ink }]}>No recordings match</Text>
+          <Text style={[type.body, { color: colors.inkMuted }]}>Try another title or source.</Text>
         </View>
       ) : (
         <FlatList
@@ -339,8 +335,8 @@ export function RecordingsScreen({ now = () => new Date() }: { now?: () => Date 
           keyExtractor={(g) => g.key}
           contentContainerStyle={styles.groups}
           renderItem={({ item: group }) => (
-            <View style={styles.group}>
-              <Text style={[styles.groupLabel, { color: colors.inkMuted }]}>{group.label}</Text>
+            <View>
+              <SectionHeader label={group.label} />
               <View
                 style={[
                   styles.groupCard,
@@ -348,58 +344,13 @@ export function RecordingsScreen({ now = () => new Date() }: { now?: () => Date 
                 ]}
               >
                 {group.rows.map((item, i) => (
-                  <Pressable
+                  <RecordingRow
                     key={item.id}
-                    testID={`recording-row-${item.id}`}
-                    accessibilityRole="button"
-                    onPress={() => router.push(`/recording/${item.id}`)}
-                    style={[
-                      styles.row,
-                      i > 0 && { borderTopWidth: 1, borderTopColor: colors.edge },
-                    ]}
-                  >
-                    <View style={styles.rowTop}>
-                      <Text
-                        style={[styles.title, styles.rowTitle, { color: colors.ink }]}
-                        numberOfLines={1}
-                      >
-                        {item.title}
-                      </Text>
-                      <StatePill
-                        stage={item.stage}
-                        progress={item.progress}
-                        waitingForModel={waitingForModel}
-                        failedIn={item.error?.stage}
-                      />
-                    </View>
-                    {item.startedFrom === 'lockScreen' ? (
-                      <View style={styles.metaLine}>
-                        <Text style={{ color: colors.inkMuted, fontFamily: fonts.regular }}>
-                          {rowMeta(item, group.key !== 'today')}
-                        </Text>
-                        <LockScreenTag leadingDot />
-                      </View>
-                    ) : (
-                      <Text style={{ color: colors.inkMuted, fontFamily: fonts.regular }}>
-                        {rowMeta(item, group.key !== 'today')}
-                      </Text>
-                    )}
-                    {(item.stage === 'copying' ||
-                      item.stage === 'diarizing' ||
-                      item.stage === 'transcribing') &&
-                      !(waitingForModel && item.stage === 'transcribing') && (
-                        <Bar
-                          fraction={
-                            item.stage === 'copying' ? item.progress : runProgress(item).overall
-                          }
-                        />
-                      )}
-                    {item.stage === 'failed' && item.error && (
-                      <Text style={{ color: colors.danger, fontFamily: fonts.regular }}>
-                        {item.error.message}
-                      </Text>
-                    )}
-                  </Pressable>
+                    item={item}
+                    withDay={group.key !== 'today'}
+                    first={i === 0}
+                    waitingForModel={waitingForModel}
+                  />
                 ))}
               </View>
             </View>
@@ -407,168 +358,219 @@ export function RecordingsScreen({ now = () => new Date() }: { now?: () => Date 
         />
       )}
       <View style={styles.actions}>
-        <Pressable
+        <Tappable
           accessibilityRole="button"
           onPress={() => router.push('/sources')}
           style={[styles.import, { backgroundColor: colors.panel, borderColor: colors.edgeStrong }]}
         >
           <Icon name="file" color={colors.ink} size={20} />
-          <Text style={{ color: colors.ink, fontFamily: fonts.bold, fontSize: 16 }}>Import</Text>
-        </Pressable>
-        <Pressable
+          <Text {...chromeText} style={[type.body, styles.bold, { color: colors.ink }]}>
+            Import
+          </Text>
+        </Tappable>
+        <Tappable
           accessibilityRole="button"
           accessibilityLabel="Record"
+          haptic="medium"
           onPress={() => router.push('/record')}
           style={[styles.record, { backgroundColor: colors.signal }]}
         >
           <View style={[styles.dot, { backgroundColor: colors.signalInk }]} />
-        </Pressable>
+        </Tappable>
       </View>
     </View>
   );
 }
 
-function Bar({ fraction }: { fraction: number }) {
+const sourceIcons: Record<SourceKind, IconName> = { plaud: 'device', mic: 'mic', file: 'file' };
+
+function SourceTile({ kind }: { kind: SourceKind }) {
   const { colors } = useTheme();
   return (
-    <View style={[styles.bar, { backgroundColor: colors.edge }]}>
-      <View
-        style={[
-          styles.barFill,
-          {
-            backgroundColor: colors.info,
-            width: `${Math.round(Math.min(1, Math.max(0, fraction)) * 100)}%`,
-          },
-        ]}
-      />
+    <View style={[styles.tile, { backgroundColor: colors.ground, borderColor: colors.edge }]}>
+      <Icon name={sourceIcons[kind]} color={colors.ink} size={20} />
     </View>
   );
 }
 
-function Chip({
-  label,
-  count,
-  active,
-  onPress,
+// One two-line row: the title with the state pill on the right, and the meta line under it. It opens the recording
+// page with a preview, so the page draws its header in the first frame.
+function RecordingRow({
+  item,
+  withDay,
+  first,
+  waitingForModel,
 }: {
-  label: string;
-  count?: number;
-  active: boolean;
-  onPress: () => void;
+  item: LocalRecording;
+  withDay: boolean;
+  first: boolean;
+  waitingForModel: boolean;
 }) {
   const { colors } = useTheme();
+  const router = useRouter();
+  const meta = rowMeta(item, withDay);
+  const progressing =
+    (item.stage === 'copying' || item.stage === 'diarizing' || item.stage === 'transcribing') &&
+    !(waitingForModel && item.stage === 'transcribing');
+  const open = () =>
+    router.push(
+      recordingHref({
+        id: item.id,
+        title: item.title,
+        when: rowWhen(item, withDay),
+        duration: durationLabel(item.durationMs),
+        sourceKind: item.sourceKind,
+        sourceName: item.sourceName,
+        stage: item.stage,
+        progress: item.progress === undefined ? undefined : String(item.progress),
+      }),
+    );
   return (
-    <Pressable
+    <Tappable
+      shape="row"
+      testID={`recording-row-${item.id}`}
       accessibilityRole="button"
-      accessibilityState={{ selected: active }}
-      onPress={onPress}
+      onPress={open}
       style={[
-        styles.chip,
-        { borderColor: colors.edgeStrong, backgroundColor: active ? colors.ink : 'transparent' },
+        styles.row,
+        !first && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.edge },
       ]}
+      pressedStyle={{ backgroundColor: colors.edge }}
     >
-      <Text
-        style={{
-          color: active ? colors.ground : colors.inkMuted,
-          fontFamily: fonts.bold,
-          fontSize: 16,
-        }}
-      >
-        {label}
-        {count === undefined ? '' : ' '}
-        {count === undefined ? null : <Text style={{ fontFamily: fonts.regular }}>{count}</Text>}
-      </Text>
-    </Pressable>
+      <SourceTile kind={item.sourceKind} />
+      <View style={styles.rowText}>
+        <Text numberOfLines={1} style={[type.body, styles.bold, { color: colors.ink }]}>
+          {item.title}
+        </Text>
+        {item.startedFrom === 'lockScreen' ? (
+          <View style={styles.metaLine}>
+            <Text
+              numberOfLines={1}
+              style={[type.small, styles.metaText, { color: colors.inkMuted }]}
+            >
+              {meta}
+            </Text>
+            <LockScreenTag leadingDot />
+          </View>
+        ) : item.stage === 'failed' && item.error ? (
+          <Text numberOfLines={1} style={[type.small, { color: colors.inkMuted }]}>
+            <Text style={{ color: colors.danger }}>{item.error.message}</Text>
+            {` · ${meta}`}
+          </Text>
+        ) : (
+          <Text numberOfLines={1} style={[type.small, { color: colors.inkMuted }]}>
+            {meta}
+          </Text>
+        )}
+      </View>
+      <View>
+        <StatePill
+          stage={item.stage}
+          progress={item.progress}
+          waitingForModel={waitingForModel}
+          failedIn={item.error?.stage}
+        />
+      </View>
+      {progressing && (
+        <View style={styles.rowBar}>
+          <ProgressBar
+            value={item.stage === 'copying' ? item.progress : runProgress(item).overall}
+          />
+        </View>
+      )}
+    </Tappable>
   );
 }
 
 const styles = StyleSheet.create({
-  metaLine: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 6 },
-  root: { flex: 1, padding: 16, gap: 12 },
-  headingRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  iconButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  root: { flex: 1, gap: space.s },
+  bold: { fontFamily: fonts.bold },
   searchBar: {
     flexDirection: 'row',
     alignItems: 'center',
     borderWidth: 1,
-    borderRadius: 999,
-    height: 48,
-    paddingHorizontal: 4,
+    borderRadius: radius.pill,
+    height: size.touchTarget + space.s,
+    marginHorizontal: space.edge,
+    marginTop: space.s,
+    paddingHorizontal: space.xs,
   },
-  searchInput: { flex: 1, minWidth: 0, fontSize: 17, height: 44, outlineColor: 'transparent' },
-  heading: { fontSize: 30, fontFamily: fonts.bold },
+  searchInput: { flex: 1, minWidth: 0, height: size.touchTarget, outlineColor: 'transparent' },
   chipScroll: { flexGrow: 0, flexShrink: 0 },
-  chips: { flexDirection: 'row', gap: 8, alignItems: 'center' },
-  chip: {
+  chips: {
+    flexDirection: 'row',
+    gap: space.s,
+    alignItems: 'center',
+    paddingHorizontal: space.edge,
+  },
+  card: {
     borderWidth: 1,
-    borderRadius: 999,
-    paddingHorizontal: 18,
-    height: 44,
+    borderRadius: radius.card,
+    padding: space.m,
+    gap: space.xs,
+    marginHorizontal: space.edge,
+  },
+  deviceCard: { flexDirection: 'row', alignItems: 'center', gap: space.m },
+  tile: {
+    width: 40, // the mock-up's source tile (p2-recordings-light.png)
+    height: 40,
+    borderRadius: radius.control,
+    borderWidth: 1,
+    alignItems: 'center',
     justifyContent: 'center',
   },
-  card: { borderWidth: 1, borderRadius: 16, padding: 14, gap: 4 },
-  deviceCard: {
-    borderWidth: 1,
-    borderRadius: 16,
-    padding: 14,
+  deviceBody: { flex: 1, gap: space.xs },
+  empty: { flex: 1, justifyContent: 'center', alignItems: 'center', gap: space.s },
+  groups: { paddingHorizontal: space.edge, paddingBottom: 140 },
+  groupCard: { borderWidth: 1, borderRadius: radius.card, overflow: 'hidden' },
+  note: { paddingHorizontal: space.xs, paddingTop: space.s },
+  row: {
+    height: size.listRow2,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 14,
+    gap: space.m,
+    paddingHorizontal: space.m,
   },
-  tile: {
-    width: 52,
-    height: 52,
-    borderRadius: 14,
-    borderWidth: 1,
+  rowText: { flex: 1, minWidth: 0 },
+  rowTop: {
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-  },
-  deviceBody: { flex: 1, gap: 6 },
-  title: { fontSize: 17, fontFamily: fonts.bold },
-  empty: { flex: 1, justifyContent: 'center', alignItems: 'center', gap: 8 },
-  groups: { gap: 16, paddingBottom: 140 },
-  group: { gap: 8 },
-  groupLabel: { fontSize: 13, fontFamily: fonts.bold, letterSpacing: 1.2, paddingHorizontal: 4 },
-  groupCard: { borderWidth: 1, borderRadius: 16, overflow: 'hidden' },
-  row: { padding: 14, gap: 6 },
-  rowTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
-  // The title takes the shrink (it truncates); the pill keeps its full width.
-  accessPill: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 2.5 },
-  owner: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  avatar: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
+    justifyContent: 'space-between',
+    gap: space.s,
   },
   rowTitle: { flex: 1, flexShrink: 1, minWidth: 0 },
-  bar: { height: 6, borderRadius: 3, overflow: 'hidden' },
-  barFill: { height: 6, borderRadius: 3 },
+  rowBar: { position: 'absolute', left: space.m + 40 + space.m, right: space.m, bottom: 4 },
+  metaLine: { flexDirection: 'row', alignItems: 'center', columnGap: space.xs },
+  metaText: { flexShrink: 1 },
+  accessPill: {
+    borderWidth: 1,
+    borderRadius: radius.pill,
+    paddingHorizontal: space.s,
+    paddingVertical: 1,
+  },
   actions: {
     position: 'absolute',
-    right: 20,
-    bottom: 20,
+    right: space.edge,
+    bottom: space.edge,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
+    gap: space.m,
   },
   import: {
     borderWidth: 1,
-    borderRadius: 999,
-    paddingHorizontal: 22,
-    height: 56,
+    borderRadius: radius.pill,
+    paddingHorizontal: space.l,
+    height: size.button,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
+    gap: space.s,
   },
   record: {
-    width: 80,
-    height: 80,
-    borderRadius: 40,
+    width: size.fab,
+    height: size.fab,
+    borderRadius: radius.pill,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  dot: { width: 28, height: 28, borderRadius: 14 },
+  dot: { width: 22, height: 22, borderRadius: 11 }, // the mock-up's record dot
 });
