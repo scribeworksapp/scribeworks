@@ -17,12 +17,14 @@ export type ButtonProps = {
   icon?: IconName;
   haptic?: HapticKind;
   testID?: string;
+  testOnly_pressed?: boolean;
 };
 
 const spinnerSize = 16;
 const spinnerGap = 8;
 
-// 44 (36 small) high. Busy swaps the label for `busyLabel` and shows a spinner; both labels are always laid out, one
+// 44 (36 small) high. As the mock-up's .btn and .btn-sm: regular is 16 dp padding, body type, 10 dp radius; small is
+// 12 dp padding, small type and an 8 dp radius. Busy swaps the label for `busyLabel` and shows a spinner; both labels are always laid out, one
 // hidden, so the button keeps one width and nothing around it jumps.
 export function Button({
   label,
@@ -35,6 +37,7 @@ export function Button({
   icon,
   haptic,
   testID,
+  testOnly_pressed,
 }: ButtonProps) {
   const { colors } = useTheme();
   const palette = {
@@ -44,8 +47,9 @@ export function Button({
     danger: { bg: colors.danger, fg: colors.panel, border: colors.danger },
   }[variant];
   const showBusyLabel = busy && busyLabel !== undefined;
+  const small = buttonSize === 'small';
   const text = {
-    ...type.body,
+    ...(small ? type.small : type.body),
     fontFamily: fonts.semibold,
     color: palette.fg,
     textAlign: 'center' as const,
@@ -61,10 +65,13 @@ export function Button({
       busy={busy}
       disabled={disabled}
       haptic={haptic}
+      testOnly_pressed={testOnly_pressed}
       style={[
         styles.base,
         {
-          height: buttonSize === 'small' ? size.buttonSmall : size.button,
+          paddingHorizontal: small ? 12 : 16,
+          borderRadius: small ? 8 : radius.control,
+          height: small ? size.buttonSmall : size.button,
           backgroundColor: palette.bg,
           borderColor: palette.border,
         },
@@ -115,9 +122,7 @@ export function Button({
 
 const styles = StyleSheet.create({
   base: {
-    borderRadius: radius.control,
     borderWidth: StyleSheet.hairlineWidth * 2,
-    paddingHorizontal: 24,
     alignItems: 'center',
     justifyContent: 'center',
   },

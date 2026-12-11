@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { Icon, type IconName } from './TabIcon';
 import { Tappable } from './Tappable';
 import { size, space, type } from './tokens';
@@ -14,7 +14,10 @@ export type ListRowProps = {
   onPress?: () => void;
   right?: ReactNode;
   lines?: 1 | 2;
+  busy?: boolean;
+  disabled?: boolean;
   testID?: string;
+  testOnly_pressed?: boolean;
 };
 
 export type SettingsRowProps = Omit<ListRowProps, 'detail' | 'lines'> & { description?: string };
@@ -29,7 +32,10 @@ function RowFrame({
   chevron,
   onPress,
   right,
+  busy,
+  disabled,
   testID,
+  testOnly_pressed,
   height,
 }: RowFrameProps) {
   const { colors } = useTheme();
@@ -56,11 +62,18 @@ function RowFrame({
         </Text>
       ) : null}
       {right}
+      {busy ? (
+        <ActivityIndicator
+          size="small"
+          color={colors.inkMuted}
+          testID={testID ? `${testID}-spinner` : undefined}
+        />
+      ) : null}
       {chevron ? <Icon name="forward" color={colors.inkMuted} size={20} /> : null}
     </>
   );
   const frame = [styles.row, { height }];
-  if (!onPress) {
+  if (!onPress && !busy && !disabled) {
     return (
       <View testID={testID} style={frame}>
         {content}
@@ -74,6 +87,9 @@ function RowFrame({
       accessibilityRole="button"
       accessibilityLabel={detail ? `${title}, ${detail}` : title}
       onPress={onPress}
+      busy={busy}
+      disabled={disabled}
+      testOnly_pressed={testOnly_pressed}
       style={frame}
       pressedStyle={{ backgroundColor: colors.edge }}
     >

@@ -60,4 +60,14 @@ describe('Tappable', () => {
     expect(onPress).toHaveBeenCalledTimes(1);
     expect(Haptics.impactAsync).toHaveBeenCalledWith(Haptics.ImpactFeedbackStyle.Medium);
   });
+
+  it('Tappable: testOnly_pressed shows the pressed style', async () => {
+    await render(
+      <Tappable testID="t" testOnly_pressed>
+        <Text>x</Text>
+      </Tappable>,
+    );
+
+    expect(screen.getByTestId('t')).toHaveStyle({ opacity: 0.6 });
+  });
 });

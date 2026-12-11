@@ -12,4 +12,13 @@ describe('Chip', () => {
     expect(onPress).toHaveBeenCalledTimes(1);
     expect(Haptics.selectionAsync).toHaveBeenCalledTimes(1);
   });
+
+  it('Chip: disabled dims and ignores a press', async () => {
+    const onPress = jest.fn();
+    await render(<Chip testID="c" label="Recorder 5" disabled onPress={onPress} />);
+
+    expect(screen.getByTestId('c')).toHaveStyle({ opacity: 0.4 });
+    await fireEvent.press(screen.getByTestId('c'));
+    expect(onPress).not.toHaveBeenCalled();
+  });
 });

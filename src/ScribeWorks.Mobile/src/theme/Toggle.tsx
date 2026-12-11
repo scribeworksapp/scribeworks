@@ -13,6 +13,7 @@ export type ToggleProps = {
   onError?(error: unknown): void;
   disabled?: boolean;
   testID?: string;
+  testOnly_pressed?: boolean;
 };
 
 const trackWidth = 48;
@@ -29,6 +30,7 @@ export function Toggle({
   onError,
   disabled,
   testID,
+  testOnly_pressed,
 }: ToggleProps) {
   const { colors } = useTheme();
   const { play } = useHaptics();
@@ -74,6 +76,7 @@ export function Toggle({
       accessibilityLabel={accessibilityLabel}
       accessibilityState={{ checked: shown }}
       disabled={disabled}
+      testOnly_pressed={testOnly_pressed}
       onPress={() => void flip()}
       style={[styles.track, { backgroundColor: shown ? colors.ok : colors.edgeStrong }]}
     >

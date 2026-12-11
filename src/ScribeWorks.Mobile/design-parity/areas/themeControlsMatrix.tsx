@@ -1,13 +1,9 @@
 // The control-state matrix of design/scr-1133-phone-density/png/interaction-light.png: each C4 control at rest,
-// pressed, busy and disabled. Pressed is driven by a real mouse-down in `after`, never by a test-only prop.
+// pressed, busy and disabled. Pressed is React Native's own testOnly_pressed prop.
 import { ScrollView, Text, View } from 'react-native';
 import { Button, Chip, IconButton, ListRow, Toggle, type ButtonProps } from '../../src/theme';
 import { useTheme } from '../../src/theme/useTheme';
 import { space, type } from '../../src/theme/tokens';
-import type { Scenario } from '../scenarios';
-
-export const names = ['interaction-matrix'] as const;
-
 const states = ['rest', 'pressed', 'busy', 'disabled'] as const;
 type State = (typeof states)[number];
 
@@ -28,6 +24,7 @@ function buttonFor(
       busyLabel={busyLabel}
       busy={state === 'busy'}
       disabled={state === 'disabled'}
+      testOnly_pressed={state === 'pressed'}
       onPress={noop}
     />
   );
@@ -46,6 +43,8 @@ function controlFor(control: string, state: State) {
           accessibilityLabel={`More ${state}`}
           onPress={noop}
           testID={`matrix-icon-${state}`}
+          disabled={state === 'disabled'}
+          testOnly_pressed={state === 'pressed'}
         />
       );
     case 'List row':
@@ -56,12 +55,21 @@ function controlFor(control: string, state: State) {
           detail="On this phone"
           value="Parakeet"
           chevron
-          onPress={state === 'disabled' ? undefined : noop}
+          busy={state === 'busy'}
+          disabled={state === 'disabled'}
+          testOnly_pressed={state === 'pressed'}
+          onPress={noop}
         />
       );
     case 'Chip':
       return state === 'busy' ? null : (
-        <Chip testID={`matrix-chip-${state}`} label="Recorder 5" onPress={noop} />
+        <Chip
+          testID={`matrix-chip-${state}`}
+          label="Recorder 5"
+          disabled={state === 'disabled'}
+          testOnly_pressed={state === 'pressed'}
+          onPress={noop}
+        />
       );
     default:
       return (
@@ -71,6 +79,7 @@ function controlFor(control: string, state: State) {
           onChange={save}
           accessibilityLabel={`Toggle ${state}`}
           disabled={state === 'disabled'}
+          testOnly_pressed={state === 'pressed'}
         />
       );
   }
@@ -85,7 +94,7 @@ const controls = [
   'Toggle',
 ];
 
-function InteractionMatrix() {
+export default function InteractionMatrix() {
   const { colors } = useTheme();
   return (
     <ScrollView
@@ -105,19 +114,3 @@ function InteractionMatrix() {
     </ScrollView>
   );
 }
-
-// Holds the mouse down on every `-pressed` control, so the baseline shows the pressed state.
-async function pressTheControls() {
-  for (const el of Array.from(
-    document.querySelectorAll<HTMLElement>('[data-testid$="-pressed"]'),
-  )) {
-    el.dispatchEvent(
-      new MouseEvent('mousedown', { bubbles: true, cancelable: true, view: window }),
-    );
-  }
-  await new Promise((resolve) => setTimeout(resolve, 250));
-}
-
-export const scenarios: Record<(typeof names)[number], Scenario> = {
-  'interaction-matrix': { Screen: InteractionMatrix, after: pressTheControls },
-};

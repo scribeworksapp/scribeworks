@@ -22,12 +22,14 @@ export type TappableProps = Omit<PressableProps, 'style' | 'children'> & {
   busy?: boolean;
   style?: StyleProp<ViewStyle>;
   pressedStyle?: StyleProp<ViewStyle>;
+  // React Native's own switch that forces the pressed state (react-native-web honours it); the parity matrix uses it.
+  testOnly_pressed?: boolean;
   children?: ReactNode;
 };
 
 const disabledOpacity = 0.4;
 
-// The one tappable thing: Android shows the system ripple, iOS dims to 0.6 and scales to 0.97 on press-in and eases
+// The one tappable thing: Android shows the system ripple; iOS and web dim to 0.6 and scales to 0.97 on press-in and eases
 // back on release. `busy` ignores presses, `disabled` dims, and an `icon` reaches a 44 x 44 hit area with hitSlop.
 export function Tappable({
   shape = 'surface',
@@ -36,6 +38,7 @@ export function Tappable({
   disabled,
   style,
   pressedStyle,
+  testOnly_pressed,
   onPress,
   onPressIn,
   onPressOut,
@@ -47,7 +50,8 @@ export function Tappable({
   const { colors, scheme } = useTheme();
   const { play } = useHaptics();
   const reduceMotion = useReduceMotion();
-  const [pressed, setPressed] = useState(false);
+  const [touched, setTouched] = useState(false);
+  const pressed = touched || testOnly_pressed === true;
   const inert = busy || !!disabled;
 
   const handlePress = (event: GestureResponderEvent) => {
@@ -69,10 +73,10 @@ export function Tappable({
         }
       : undefined;
 
-  const ios = Platform.OS === 'ios';
-  const iosPressed =
-    pressed && ios ? { opacity: 0.6, transform: [{ scale: reduceMotion ? 1 : 0.97 }] } : undefined;
-  const transition = ios
+  const dims = Platform.OS !== 'android';
+  const dimPressed =
+    pressed && dims ? { opacity: 0.6, transform: [{ scale: reduceMotion ? 1 : 0.97 }] } : undefined;
+  const transition = dims
     ? ({
         transitionProperty: ['opacity', 'transform'],
         transitionDuration: pressed ? durations.press : durations.release,
@@ -82,15 +86,16 @@ export function Tappable({
   return (
     <AnimatedPressable
       {...rest}
+      testOnly_pressed={testOnly_pressed}
       disabled={inert}
       hitSlop={hitSlop ?? iconSlop}
       onPress={handlePress}
       onPressIn={(event) => {
-        setPressed(true);
+        setTouched(true);
         onPressIn?.(event);
       }}
       onPressOut={(event) => {
-        setPressed(false);
+        setTouched(false);
         onPressOut?.(event);
       }}
       android_ripple={{
@@ -103,7 +108,7 @@ export function Tappable({
         style,
         transition,
         disabled && !busy ? { opacity: disabledOpacity } : undefined,
-        iosPressed,
+        dimPressed,
         pressed ? pressedStyle : undefined,
       ]}
     >

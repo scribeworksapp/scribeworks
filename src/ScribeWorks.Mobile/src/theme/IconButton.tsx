@@ -11,7 +11,9 @@ export type IconButtonProps = {
   onPress: () => void;
   haptic?: HapticKind;
   size?: number;
+  disabled?: boolean;
   testID?: string;
+  testOnly_pressed?: boolean;
 };
 
 // A glyph with padding around it; hitSlop (from Tappable's `icon` shape) brings the hit area up to 44 x 44.
@@ -21,7 +23,9 @@ export function IconButton({
   onPress,
   haptic,
   size = 24,
+  disabled,
   testID,
+  testOnly_pressed,
 }: IconButtonProps) {
   const { colors } = useTheme();
   const box = size + space.s * 2;
@@ -33,6 +37,8 @@ export function IconButton({
       accessibilityLabel={accessibilityLabel}
       onPress={onPress}
       haptic={haptic}
+      disabled={disabled}
+      testOnly_pressed={testOnly_pressed}
       style={[styles.base, { width: box, height: box }]}
     >
       <Icon name={icon} color={colors.ink} size={size} />

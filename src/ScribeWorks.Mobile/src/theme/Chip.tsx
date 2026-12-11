@@ -10,15 +10,27 @@ export type ChipProps = {
   onPress?: () => void;
   tint?: SpeakerTint;
   leading?: ReactNode;
+  disabled?: boolean;
   testID?: string;
+  testOnly_pressed?: boolean;
 };
 
 // A 32 high pill for filters and picks. Tapping it plays the selection haptic.
-export function Chip({ label, selected = false, onPress, tint, leading, testID }: ChipProps) {
+export function Chip({
+  label,
+  selected = false,
+  onPress,
+  tint,
+  leading,
+  disabled,
+  testID,
+  testOnly_pressed,
+}: ChipProps) {
   const { colors } = useTheme();
-  const bg = tint?.bg ?? (selected ? colors.signalSoft : colors.panel);
-  const fg = tint?.fg ?? (selected ? colors.signalText : colors.ink);
-  const border = selected ? colors.signal : colors.edgeStrong;
+  // As the mock-up's .chip and .chip.on: unselected is muted text on the panel, selected is the inverted ink pill.
+  const bg = tint?.bg ?? (selected ? colors.ink : colors.panel);
+  const fg = tint?.fg ?? (selected ? colors.ground : colors.inkMuted);
+  const border = selected ? colors.ink : colors.edgeStrong;
   return (
     <Tappable
       testID={testID}
@@ -27,6 +39,8 @@ export function Chip({ label, selected = false, onPress, tint, leading, testID }
       accessibilityState={{ selected }}
       onPress={onPress}
       haptic="selection"
+      disabled={disabled}
+      testOnly_pressed={testOnly_pressed}
       style={[styles.base, { backgroundColor: bg, borderColor: border }]}
     >
       {leading}

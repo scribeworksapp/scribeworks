@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen } from '@testing-library/react-native';
 import { ListRow, SettingsRow } from './ListRow';
 
 describe('ListRow', () => {
@@ -27,5 +27,23 @@ describe('ListRow', () => {
     expect(screen.getByTestId('with')).toHaveStyle({ height: 56 });
     expect(screen.getByText('Synced 2 min ago')).toBeOnTheScreen();
     expect(screen.getByTestId('without')).toHaveStyle({ height: 48 });
+  });
+
+  it('ListRow: disabled dims and ignores a press', async () => {
+    const onPress = jest.fn();
+    await render(<ListRow testID="row" title="Model" disabled onPress={onPress} />);
+
+    expect(screen.getByTestId('row')).toHaveStyle({ opacity: 0.4 });
+    await fireEvent.press(screen.getByTestId('row'));
+    expect(onPress).not.toHaveBeenCalled();
+  });
+
+  it('ListRow: busy shows a spinner and ignores a press', async () => {
+    const onPress = jest.fn();
+    await render(<ListRow testID="row" title="Model" busy onPress={onPress} />);
+
+    expect(screen.getByTestId('row-spinner')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByTestId('row'));
+    expect(onPress).not.toHaveBeenCalled();
   });
 });
