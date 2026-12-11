@@ -1,9 +1,8 @@
-/* eslint-disable scribeworks/no-raw-font-size -- SCR-1133: removed when this file is brought into line */
 import type { FC } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { runProgress } from '../../../core/pipeline/runProgress';
 import type { LocalRecording, PipelineStage } from '../../../core/recordings/types';
-import { fonts, useTheme } from '../../../theme';
+import { fonts, space, type, useTheme } from '../../../theme';
 
 type StepState = 'done' | 'running' | 'waiting' | 'problem';
 
@@ -131,10 +130,10 @@ export const ProcessingSteps: FC<ProcessingStepsProps> = ({ rec, waitingForModel
               ]}
             >
               <Text
-                style={{
-                  color: step.state === 'done' ? colors.panel : tone(step.state),
-                  fontFamily: fonts.bold,
-                }}
+                style={[
+                  styles.dotText,
+                  { color: step.state === 'done' ? colors.panel : tone(step.state) },
+                ]}
               >
                 {step.state === 'done' ? '✓' : step.state === 'problem' ? '!' : i + 1}
               </Text>
@@ -176,24 +175,26 @@ export const ProcessingSteps: FC<ProcessingStepsProps> = ({ rec, waitingForModel
   );
 };
 
+const dot = 28; // P4e draws the step dots at 28 dp
 const styles = StyleSheet.create({
-  root: { gap: 16, paddingVertical: 8 },
-  step: { flexDirection: 'row', gap: 16 },
-  stepGap: { paddingBottom: 8 },
-  rail: { alignItems: 'center', width: 36 },
-  line: { flex: 1, width: 2, marginTop: 4 },
+  root: { gap: space.m, paddingVertical: space.s, paddingHorizontal: space.edge },
+  step: { flexDirection: 'row', gap: space.m },
+  stepGap: { paddingBottom: space.s },
+  rail: { alignItems: 'center', width: dot },
+  line: { flex: 1, width: 2, marginTop: space.xs },
   dot: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+    width: dot,
+    height: dot,
+    borderRadius: dot / 2,
     borderWidth: 2,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  body: { flex: 1, gap: 4 },
-  title: { fontFamily: fonts.bold, fontSize: 18 },
-  detail: { fontFamily: fonts.regular, fontSize: 16 },
-  track: { height: 6, borderRadius: 3, overflow: 'hidden', marginTop: 4 },
-  fill: { height: 6 },
-  note: { fontFamily: fonts.regular, fontSize: 16 },
+  dotText: { ...type.small, fontFamily: fonts.bold },
+  body: { flex: 1, gap: space.xs },
+  title: { ...type.body, fontFamily: fonts.bold },
+  detail: { ...type.small },
+  track: { height: 4, borderRadius: 2, overflow: 'hidden', marginTop: space.xs },
+  fill: { height: 4 },
+  note: { ...type.small },
 });

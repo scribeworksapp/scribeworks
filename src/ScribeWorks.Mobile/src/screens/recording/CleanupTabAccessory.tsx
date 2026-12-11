@@ -1,13 +1,18 @@
+import { useState } from 'react';
+import { StyleSheet, View } from 'react-native';
 import { CleanRawSwitch } from './cleanup/CleanRawSwitch';
 import { hasCleanText } from './cleanup/cleanSegments';
 import { CleanupStatus } from './cleanup/CleanupStatus';
+import { NoticeToast } from './NoticeToast';
 import type { RecordingPage } from './recordingPage';
 
-// The Clean/Raw switch and the clean-up status, on the Transcript tab.
+// D4: Clean/Raw as a compact switch and clean-up's quiet label, in one row with the tab row's other end. What needs
+// doing about clean-up (retry, clean up again) is the page's banner, in RecordingNotices.
 export function CleanupTabAccessory({ page }: { page: RecordingPage }) {
   const { cleanup } = page;
+  const [reason, setReason] = useState<string | null>(null);
   return (
-    <>
+    <View style={styles.row}>
       <CleanRawSwitch
         version={cleanup.version}
         hasCleanText={hasCleanText(cleanup.view)}
@@ -15,14 +20,15 @@ export function CleanupTabAccessory({ page }: { page: RecordingPage }) {
       />
       <CleanupStatus
         view={cleanup.view}
-        onAction={(action) =>
-          void cleanup.start(
-            action.partIndex === null ? undefined : { partIndex: action.partIndex },
-          )
-        }
         onPickMode={() => page.openSheet('mode')}
+        onExplain={setReason}
         error={cleanup.startError}
       />
-    </>
+      {reason ? <NoticeToast text={reason} onDone={() => setReason(null)} /> : null}
+    </View>
   );
 }
+
+const styles = StyleSheet.create({
+  row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+});

@@ -1,8 +1,7 @@
-/* eslint-disable scribeworks/no-raw-pressable, scribeworks/no-raw-font-size -- SCR-1133: removed when this file is brought into line */
 import type { FC } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import type { PhoneSpeakers } from '../../../core/recordings/types';
-import { fonts, useTheme } from '../../../theme';
+import { Button, radius, space, type, useTheme } from '../../../theme';
 
 export interface PhoneSpeakersNoticeProps {
   speakers: PhoneSpeakers;
@@ -10,6 +9,8 @@ export interface PhoneSpeakersNoticeProps {
   // The audio is on its way to the server.
   uploading: boolean;
   onUploadOnce(): void;
+  // The upload button waits for the call to return.
+  busy?: boolean;
   // The phone's retry (D15); left out when it can't try again. progress is 0..1 while it runs, error what the last try said.
   tryAgain?: { progress: number | null; error: string | null; onPress(): void };
 }
@@ -37,6 +38,7 @@ export const PhoneSpeakersNotice: FC<PhoneSpeakersNoticeProps> = ({
   hasLocalAudio,
   uploading,
   onUploadOnce,
+  busy = false,
   tryAgain,
 }) => {
   const { colors } = useTheme();
@@ -65,39 +67,29 @@ export const PhoneSpeakersNotice: FC<PhoneSpeakersNoticeProps> = ({
         <Text style={[styles.body, { color: colors.danger }]}>{tryAgain.error}</Text>
       ) : null}
       {tryAgain && !retrying ? (
-        <Pressable
-          accessibilityRole="button"
-          onPress={tryAgain.onPress}
-          style={[styles.button, { borderColor: colors.edgeStrong }]}
-        >
-          <Text style={[styles.buttonText, { color: colors.inkMuted }]}>Try again</Text>
-        </Pressable>
+        <Button variant="secondary" size="small" label="Try again" onPress={tryAgain.onPress} />
       ) : null}
       {offerUpload ? (
-        <Pressable
-          accessibilityRole="button"
+        <Button
+          variant="secondary"
+          size="small"
+          label="Upload audio for this one"
+          busyLabel="Uploading audio…"
+          busy={busy}
           onPress={onUploadOnce}
-          style={[styles.button, { borderColor: colors.edgeStrong }]}
-        >
-          <Text style={[styles.buttonText, { color: colors.inkMuted }]}>
-            Upload audio for this one
-          </Text>
-        </Pressable>
+        />
       ) : null}
     </View>
   );
 };
 
 const styles = StyleSheet.create({
-  root: { borderWidth: 1, borderRadius: 20, padding: 16, gap: 8 },
-  title: { fontFamily: fonts.bold, fontSize: 18 },
-  body: { fontFamily: fonts.regular, fontSize: 16 },
-  button: {
-    alignSelf: 'flex-start',
-    borderWidth: 1,
-    borderRadius: 12,
-    paddingHorizontal: 16,
-    paddingVertical: 10,
+  root: {
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: radius.card,
+    padding: space.m,
+    gap: space.s,
   },
-  buttonText: { fontFamily: fonts.regular, fontSize: 16 },
+  title: { ...type.title },
+  body: { ...type.body },
 });

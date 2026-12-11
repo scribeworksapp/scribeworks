@@ -1,123 +1,183 @@
-/* eslint-disable scribeworks/no-raw-pressable, scribeworks/no-raw-font-size -- SCR-1133: removed when this file is brought into line */
-import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { fonts, useTheme } from '../../theme';
-import { IdentifyingLine } from './speakers/IdentifyingLine';
-import { NoSpeakersNotice } from './speakers/NoSpeakersNotice';
+import { useEffect, useRef, useState } from 'react';
+import { StyleSheet, View } from 'react-native';
+import { Banner, BottomSheet, space, StatusLine, useHaptics } from '../../theme';
+import { NoticeSheet } from './NoticeSheet';
+import { NoticeToast } from './NoticeToast';
 import { PhoneSpeakersPanel } from './speakers/PhoneSpeakersPanel';
 import { ProcessingSteps } from './speakers/ProcessingSteps';
 import type { RecordingPage } from './recordingPage';
+import {
+  recordingNotices,
+  type NoticeAction,
+  type NoticeInput,
+  type RecordingNotice,
+} from './recordingNotices';
 
-// The notices of today's page sit in three places, so this file exports one component for each place. Each takes only
-// `page`. TODO: one banner replaces all three.
+// D3: what the app is doing is one status line, what needs the person is one banner. The page's notices sit in the
+// three places the screen renders them: above the player (the toast and the success haptic, nothing to draw), under the
+// tabs (the status line and the banner) and on the Transcript tab (the phone's speakers panel).
 
-// Above the player: the "Already added" note and the failed row.
+function inputFrom(page: RecordingPage): NoticeInput {
+  const { rec, speakerView } = page;
+  return {
+    onServer: Boolean(rec.serverId),
+    stage: rec.stage,
+    progress: rec.progress,
+    error: rec.error,
+    audioUploaded: rec.audioUploaded,
+    hasAudio: page.hasAudio,
+    waitingForModel: page.waitingForModel,
+    phoneSpeakers: rec.speakers,
+    speakersState: page.speakersState,
+    serverSpeakersPct: page.speakersRecording?.speakers.progressPct ?? null,
+    speakersFailure: speakerView.failure
+      ? speakerView.failure.kind === 'pending'
+        ? 'pending'
+        : 'other'
+      : null,
+    phoneFallback: page.phoneFallback,
+    noticeUploading: page.noticeUploading,
+    retryProgress: page.retryProgress,
+    retryError: page.retryError,
+    canTryAgain: page.canTryAgain,
+    summaryFailure: page.summary.failure,
+    cleanup: page.cleanup.view,
+    onTranscript: page.tab === 'transcript',
+  };
+}
+
+// Above the player: "Already added" as a toast, and the success haptic when the transcript is ready or the upload is
+// done while this recording is open.
 export function RecordingNotices({ page }: { page: RecordingPage }) {
-  const { colors } = useTheme();
-  const { rec } = page;
-  return (
-    <>
-      {page.notice === 'already-added' && (
-        <Text
-          testID="already-added-note"
-          style={[styles.addedNote, { color: colors.inkMuted, backgroundColor: colors.waitSoft }]}
-        >
-          Already added. This is the recording you added before.
-        </Text>
-      )}
-      {rec.stage === 'failed' && (
-        <View style={styles.stateRow}>
-          <Text style={{ color: colors.danger, flex: 1, fontFamily: fonts.regular }}>
-            {rec.error?.message}
-          </Text>
-          <Pressable accessibilityRole="button" onPress={() => void page.retry()}>
-            <Text style={{ color: colors.signalText, fontFamily: fonts.bold }}>Retry</Text>
-          </Pressable>
-        </View>
-      )}
-    </>
-  );
+  const haptics = useHaptics();
+  const [added, setAdded] = useState(page.notice === 'already-added');
+  const stage = useRef(page.rec.stage);
+  useEffect(() => {
+    const was = stage.current;
+    stage.current = page.rec.stage;
+    const arrived = page.rec.stage === 'transcribed' || page.rec.stage === 'uploaded';
+    if (was !== page.rec.stage && arrived && page.focused) haptics.play('success');
+  }, [page.rec.stage, page.focused, haptics]);
+  return added ? (
+    <NoticeToast
+      text="Already added. This is the recording you added before."
+      onDone={() => setAdded(false)}
+    />
+  ) : null;
 }
 
-// Under the tabs: "Summary copied" and the summary failure row.
+// Under the tabs: the status line, the banner with +N, and the sheets they open.
 export function TabNotices({ page }: { page: RecordingPage }) {
-  const { colors } = useTheme();
-  const { summary } = page;
+  const model = recordingNotices(inputFrom(page));
+  const [stepsOpen, setStepsOpen] = useState(false);
+  const [noticesOpen, setNoticesOpen] = useState(false);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  // State updates after the render; two presses in one tick would both see busyId null, so the ref is the guard.
+  const busyRef = useRef(false);
+  const [copiedShown, setCopiedShown] = useState(false);
+  const copiedBefore = useRef(false);
+  useEffect(() => {
+    if (page.copied && !copiedBefore.current) setCopiedShown(true);
+    copiedBefore.current = page.copied;
+  }, [page.copied]);
+
+  const handlers: Record<NoticeAction['kind'], (action: NoticeAction) => unknown> = {
+    retry: () => page.retry(),
+    uploadAudio: () => page.uploadAudioOnce(),
+    tryAgainSpeakers: () => page.startRetry(),
+    summaryRetry: () => page.summary.retry(),
+    cleanupRetry: (a) =>
+      page.cleanup.start(a.partIndex == null ? undefined : { partIndex: a.partIndex }),
+    cleanupRetryPart: (a) =>
+      page.cleanup.start(a.partIndex == null ? undefined : { partIndex: a.partIndex }),
+    cleanupAgain: (a) =>
+      page.cleanup.start(a.partIndex == null ? undefined : { partIndex: a.partIndex }),
+  };
+  // A slow action keeps its button busy until the call returns, so a second tap can't start it again.
+  const run = async (notice: RecordingNotice) => {
+    const action = notice.action;
+    if (!action || busyRef.current) return;
+    busyRef.current = true;
+    setBusyId(notice.id);
+    try {
+      await handlers[action.kind](action);
+    } finally {
+      busyRef.current = false;
+      setBusyId(null);
+    }
+  };
+
+  const [banner] = model.notices;
+  const more = model.notices.length - 1;
   return (
     <>
-      {page.copied && (
-        <Text style={{ color: colors.inkMuted, fontFamily: fonts.regular }}>Summary copied</Text>
-      )}
-      {summary.failure && (
-        <View style={styles.stateRow} testID="summary-retry">
-          <Text style={{ color: colors.inkMuted, flex: 1, fontFamily: fonts.regular }}>
-            {summary.failure === 'offline'
-              ? "Can't reach your server, so the summary can't load."
-              : "The summary couldn't be loaded."}
-          </Text>
-          <Pressable accessibilityRole="button" onPress={summary.retry}>
-            <Text style={{ color: colors.signalText, fontFamily: fonts.bold }}>Try again</Text>
-          </Pressable>
-        </View>
-      )}
+      {model.statusLine ? (
+        <StatusLine
+          testID="status-line"
+          text={model.statusLine.text}
+          progress={model.statusLine.progress}
+          tone={model.statusLine.tone}
+          onPress={model.statusLine.steps ? () => setStepsOpen(true) : undefined}
+        />
+      ) : null}
+      {banner ? (
+        <Banner
+          testID={banner.testID ?? 'notice-banner'}
+          tone={banner.tone}
+          text={banner.text}
+          action={
+            banner.action
+              ? {
+                  label: banner.action.label,
+                  busy: busyId === banner.id,
+                  onPress: () => void run(banner),
+                }
+              : undefined
+          }
+          more={more > 0 ? more : undefined}
+          onMore={() => setNoticesOpen(true)}
+        />
+      ) : null}
+      {/* The sheets sit above the lines drawn after them; on the web harness a sheet paints in tree order. */}
+      <View pointerEvents="box-none" style={styles.sheets}>
+        <BottomSheet
+          open={stepsOpen}
+          onClose={() => setStepsOpen(false)}
+          title="Processing"
+          testID="steps-sheet"
+        >
+          <ProcessingSteps rec={page.rec} waitingForModel={page.waitingForModel} />
+        </BottomSheet>
+        <NoticeSheet
+          open={noticesOpen}
+          onClose={() => setNoticesOpen(false)}
+          notices={model.notices}
+          busyId={busyId}
+          onAction={(notice) => void run(notice)}
+        />
+      </View>
+      {copiedShown ? (
+        <NoticeToast text="Summary copied" onDone={() => setCopiedShown(false)} />
+      ) : null}
     </>
   );
 }
 
-// On the Transcript tab, above the lines: processing steps, the phone's speakers panel and the speaker notices.
+// On the Transcript tab, above the lines: the phone's own speakers panel. Its notices are the banner's.
 export function TranscriptNotices({ page }: { page: RecordingPage }) {
-  const { colors } = useTheme();
-  const { rec, speakersState, speakerView } = page;
   return (
-    <>
-      {page.phonePanelShowing ? null : (
-        <ProcessingSteps rec={rec} waitingForModel={page.waitingForModel} />
-      )}
+    <View style={styles.none}>
       <PhoneSpeakersPanel
-        rec={rec}
+        rec={page.rec}
         playheadMs={page.playedMs}
         onSeek={page.seekToMs}
         onShowing={page.setPhonePanelShowing}
       />
-      {(speakersState === 'needs_audio' || page.phoneFallback || page.retryProgress !== null) && (
-        <NoSpeakersNotice
-          hasLocalAudio={page.hasAudio}
-          uploading={page.noticeUploading}
-          onUploadOnce={() => void page.uploadAudioOnce()}
-          tryAgain={
-            page.canTryAgain
-              ? {
-                  progress: page.retryProgress,
-                  error: page.retryError,
-                  onPress: () => void page.startRetry(),
-                }
-              : undefined
-          }
-          speakers={rec.speakers}
-        />
-      )}
-      {speakersState === 'needs_audio' && rec.error?.stage === 'upload' && !rec.audioUploaded && (
-        <Text
-          style={{ color: colors.danger, fontFamily: fonts.regular }}
-          testID="audio-upload-failed"
-        >
-          The audio didn't upload. You can try again.
-        </Text>
-      )}
-      {speakerView.failure && (
-        <Text style={{ color: colors.danger, fontFamily: fonts.regular }} testID="speakers-failure">
-          {speakerView.failure.kind === 'pending'
-            ? 'Speakers will show once an admin approves this phone.'
-            : "Speakers couldn't be loaded from your server."}
-        </Text>
-      )}
-      {(speakersState === 'queued' ||
-        speakersState === 'running' ||
-        speakersState === 'failed') && <IdentifyingLine state={speakersState} />}
-    </>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  addedNote: { fontFamily: fonts.regular, fontSize: 15, borderRadius: 12, padding: 12 },
-  stateRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  none: { gap: space.s },
+  sheets: { ...StyleSheet.absoluteFill, zIndex: 1 },
 });
