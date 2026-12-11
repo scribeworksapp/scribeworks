@@ -1,0 +1,59 @@
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { ProgressBar } from './ProgressBar';
+import { Icon } from './TabIcon';
+import { chromeText, fonts, radius, size, space, type } from './tokens';
+import { useTheme } from './useTheme';
+
+export interface StatusLineProps {
+  // Any stage text; SCR-1131 changes the words. A bold lead may be split off with " · ".
+  text: string;
+  // 0 to 1; no bar without it.
+  progress?: number;
+  tone?: 'info' | 'wait' | 'danger';
+  onPress?(): void;
+  testID?: string;
+}
+
+// What the app is doing, on one line with a thin bar under it (strips-light.png, "Status line").
+export function StatusLine({ text, progress, tone = 'info', onPress, testID }: StatusLineProps) {
+  const { colors } = useTheme();
+  const [lead, ...tail] = text.split(' · ');
+  const detail = tail.join(' · ');
+  return (
+    <Pressable
+      testID={testID}
+      accessibilityRole={onPress ? 'button' : 'text'}
+      accessibilityLabel={text}
+      onPress={onPress}
+      disabled={!onPress}
+      style={[styles.line, { backgroundColor: colors.panel, borderColor: colors.edge }]}
+    >
+      <View style={styles.row}>
+        <Icon name="info" color={colors[tone]} size={18} />
+        <Text numberOfLines={1} style={[styles.text, { color: colors.ink }]} {...chromeText}>
+          <Text style={styles.lead}>{lead}</Text>
+          {detail ? <Text style={{ color: colors.inkMuted }}>{` · ${detail}`}</Text> : null}
+        </Text>
+        {onPress ? <Icon name="forward" color={colors.inkMuted} size={18} /> : null}
+      </View>
+      {progress === undefined ? null : (
+        <ProgressBar value={progress} tone={tone} testID={testID ? `${testID}-bar` : undefined} />
+      )}
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  line: {
+    minHeight: size.recordingTabs,
+    justifyContent: 'center',
+    gap: space.xs,
+    paddingHorizontal: space.inset,
+    paddingVertical: space.s,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: radius.control,
+  },
+  row: { flexDirection: 'row', alignItems: 'center', gap: space.s },
+  text: { ...type.small, flex: 1 },
+  lead: { fontFamily: fonts.bold },
+});

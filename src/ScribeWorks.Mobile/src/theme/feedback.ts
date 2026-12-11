@@ -1,2 +1,7 @@
-// Wave 0.1 (B2b) fills this barrel; src/theme/index.ts already re-exports it.
-export {};
+export { Banner, type BannerProps } from './Banner';
+export { FadeInRise } from './FadeInRise';
+export { pickBanner, type BannerTone } from './pickBanner';
+export { ProgressBar, type ProgressBarProps } from './ProgressBar';
+export { StatePill, stageLabels, stageText, type StatePillProps } from './StatePill';
+export { StatusLine, type StatusLineProps } from './StatusLine';
+export { ToastProvider, useToast, type Toaster, type ToastOptions } from './Toast';
