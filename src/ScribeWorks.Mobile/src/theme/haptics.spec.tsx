@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import { createFakeHapticsSettings } from '../core/haptics/fakeHapticsSettings';
 import { ServicesProvider } from '../services/ServicesProvider';
 import { useHaptics } from './haptics';
+import { ToastProvider, useToast } from './Toast';
 
 function wrapperFor(enabled: boolean) {
   const hapticsSettings = createFakeHapticsSettings(enabled);
@@ -43,5 +44,24 @@ describe('haptics', () => {
       2,
       Haptics.NotificationFeedbackType.Error,
     );
+  });
+
+  it('useHaptics and useToast keep the same object across renders and toasts', async () => {
+    const hapticsSettings = createFakeHapticsSettings(true);
+    const Wrapper = ({ children }: { children: ReactNode }) => (
+      <ServicesProvider overrides={{ hapticsSettings }}>
+        <ToastProvider>{children}</ToastProvider>
+      </ServicesProvider>
+    );
+    const { result, rerender } = await renderHook(
+      () => ({ haptics: useHaptics(), toast: useToast() }),
+      { wrapper: Wrapper },
+    );
+    await act(async () => undefined);
+    const first = result.current;
+    await act(async () => result.current.toast.show('Saved'));
+    await rerender({});
+    expect(result.current.haptics).toBe(first.haptics);
+    expect(result.current.toast).toBe(first.toast);
   });
 });

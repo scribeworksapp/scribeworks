@@ -1,5 +1,5 @@
 import * as Haptics from 'expo-haptics';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useServices } from '../services/ServicesProvider';
 
 export type HapticKind = 'medium' | 'light' | 'selection' | 'success' | 'error';
@@ -57,5 +57,6 @@ export function useHaptics(): { play(kind: HapticKind): void } {
     },
     [enabled],
   );
-  return { play };
+  // The same object until the switch changes, so a toaster or effect that lists it doesn't rerun on every render.
+  return useMemo(() => ({ play }), [play]);
 }
