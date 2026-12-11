@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { createFakeAuthHeaderSource } from '../../auth/fakeAuthHeaderSource';
 import { createFakeSessionStore } from '../session/fakeSessionStore';
 import { ApiFailure } from '../upload/RecordingsApi';
 import { golden, shapeDiff } from '../../upload/goldenShape';
@@ -24,7 +25,10 @@ function apiWith(answer: () => { status: number; body?: unknown } | Error) {
     },
     uploadFile: async () => ({ status: 200, body: '' }),
   };
-  return { api: createHttpAiApi(session, ports), urls };
+  return {
+    api: createHttpAiApi(session, ports, createFakeAuthHeaderSource(session)),
+    urls,
+  };
 }
 
 describe('fake ai api against the golden files', () => {

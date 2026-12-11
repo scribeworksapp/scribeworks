@@ -31,6 +31,9 @@ import type { AgentsApi } from '../agents/agentsApi';
 import type { VoicePrintStore } from '../core/voice/VoicePrintStore';
 import type { VoiceProfileApi } from '../core/voice/VoiceProfileApi';
 import type { WebhooksApi } from '../core/webhooks/WebhooksApi';
+import type { AuthHeaderSource } from '../auth/AuthHeaderSource';
+import type { EntraSignIn } from '../signIn/entra/EntraSignIn';
+import type { EntraTokenStore } from '../signIn/entra/EntraTokenStore';
 
 // Everything a screen or the pipeline reaches through useServices().
 export interface Services {
@@ -43,6 +46,9 @@ export interface Services {
   // The server's AI settings and a recording's AI card, read-only (SCR-6).
   ai: AiApi;
   session: SessionStore;
+  entraSignIn: EntraSignIn;
+  entraTokens: EntraTokenStore;
+  authHeaders: AuthHeaderSource;
   transcriber: Transcriber;
   decoder: AudioDecoder;
   power: PowerPolicy;

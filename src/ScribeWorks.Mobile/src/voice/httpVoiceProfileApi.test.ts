@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { createFakeAuthHeaderSource } from '../auth/fakeAuthHeaderSource';
 import { createFakeSessionStore } from '../core/session/fakeSessionStore';
 import { ApiFailure } from '../core/upload/RecordingsApi';
 import type { ConsentRequest } from '../core/voice/types';
@@ -44,7 +45,10 @@ function apiWith(answer: () => Answer, store = session) {
       return { status: a.status, body: JSON.stringify(a.body ?? '') };
     },
   };
-  return { api: createHttpVoiceProfileApi(store, ports), calls };
+  return {
+    api: createHttpVoiceProfileApi(store, ports, createFakeAuthHeaderSource(store)),
+    calls,
+  };
 }
 
 const base = 'https://scribe.example.com/api/app/voice-profile';

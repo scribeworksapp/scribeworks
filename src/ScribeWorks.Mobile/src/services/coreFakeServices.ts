@@ -40,11 +40,16 @@ import { createFakeRecordingsApi, createFakeUploadSettings } from '../core/uploa
 import { createFakeAgentsApi } from '../agents/fakeAgentsApi';
 import { createFakeAiApi } from '../core/ai/fakeAiApi';
 import { createFakeWebhooksApi } from '../core/webhooks/fakeWebhooksApi';
+import { createFakeAuthHeaderSource } from '../auth/fakeAuthHeaderSource';
+import { createFakeEntraSignIn } from '../signIn/entra/fakeEntraSignIn';
+import { createFakeEntraTokenStore } from '../signIn/entra/fakeEntraTokenStore';
 import type { Services } from './Services';
 
 // A set built straight from the core fakes (never from the service factories), for a screen rendered without the root
 // layout, so a screen spec keeps working when the factories become real.
 export function createCoreFakeServices(): Services {
+  const session = createFakeSessionStore();
+  const authHeaders = createFakeAuthHeaderSource(session);
   return {
     repo: createFakeRecordingsRepo(),
     api: createFakeRecordingsApi(),
@@ -53,7 +58,10 @@ export function createCoreFakeServices(): Services {
     webhooks: createFakeWebhooksApi(),
     agents: createFakeAgentsApi(),
     ai: createFakeAiApi(),
-    session: createFakeSessionStore(),
+    session,
+    entraSignIn: createFakeEntraSignIn(),
+    entraTokens: createFakeEntraTokenStore(),
+    authHeaders,
     transcriber: createFakeTranscriber(),
     decoder: createFakeAudioDecoder(),
     power: createFakePowerPolicy(),

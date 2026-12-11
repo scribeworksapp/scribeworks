@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { createFakeAuthHeaderSource } from '../auth/fakeAuthHeaderSource';
 import { createFakeSessionStore } from '../core/session/fakeSessionStore';
 import { ApiFailure } from '../core/upload/RecordingsApi';
 import { golden, shapeDiff } from '../upload/goldenShape';
@@ -28,7 +29,10 @@ function apiWith(answer: () => { status: number; body?: unknown } | Error) {
     },
     uploadFile: async () => ({ status: 200, body: '' }),
   };
-  return { api: createHttpSpeakersApi(session, ports), calls };
+  return {
+    api: createHttpSpeakersApi(session, ports, createFakeAuthHeaderSource(session)),
+    calls,
+  };
 }
 
 const page = golden('speakers/recording-page-speakers.json') as {
@@ -152,12 +156,16 @@ describe('httpSpeakersApi', () => {
   it('signed out is unauthorized without calling the server', async () => {
     const { api, calls } = apiWith(() => ({ status: 200, body: page }));
     const out = createFakeSessionStore(null);
-    const signedOut = createHttpSpeakersApi(out, {
-      fetch: async () => {
-        throw new Error('called');
+    const signedOut = createHttpSpeakersApi(
+      out,
+      {
+        fetch: async () => {
+          throw new Error('called');
+        },
+        uploadFile: async () => ({ status: 200, body: '' }),
       },
-      uploadFile: async () => ({ status: 200, body: '' }),
-    });
+      createFakeAuthHeaderSource(out),
+    );
 
     expect(await kindOf(signedOut.get('r1'))).toBe('unauthorized:undefined');
     expect(calls).toEqual([]);

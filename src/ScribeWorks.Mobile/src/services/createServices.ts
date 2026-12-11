@@ -1,4 +1,8 @@
+import * as SecureStore from 'expo-secure-store';
 import { createLiveConnection } from '@scribeworks/core';
+import { createAuthHeaderSource } from '../auth/createAuthHeaderSource';
+import { createEntraSignIn } from '../signIn/entra/expoEntraSignIn';
+import { createSecureEntraTokenStore } from '../signIn/entra/secureEntraTokenStore';
 import { createAi } from './ai';
 import { createApi } from './api';
 import { createDecoder } from './decoder';
@@ -42,9 +46,16 @@ import { createFileWindowStore } from '../speakers/fileWindowStore';
 import { createExpoWindowFiles } from '../speakers/expoWindowFiles';
 
 // The app's services, one factory file each.
+const secureOptions = {
+  keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY,
+};
+
 export function createServices(): Services {
   const session = createSession();
-  const api = createApi(session);
+  const entraTokens = createSecureEntraTokenStore(SecureStore, secureOptions);
+  const entraSignIn = createEntraSignIn();
+  const authHeaders = createAuthHeaderSource(session, entraTokens, entraSignIn, Date.now);
+  const api = createApi(session, authHeaders);
   const uploadSettings = createUploadSettings();
   const vocabularyStore = createVocabularyStore();
   const transcriber = createTranscriber(vocabularyStore);
@@ -60,7 +71,7 @@ export function createServices(): Services {
   const repo = createRepo();
   const speakerEngine = createSpeakerEngine();
   const voicePrints = createVoicePrintStore();
-  const voiceProfile = createVoiceProfileApi(session);
+  const voiceProfile = createVoiceProfileApi(session, authHeaders);
   const diarizeDeps = {
     repo,
     decoder,
@@ -76,16 +87,19 @@ export function createServices(): Services {
   const uploadStage = createUploadStage(api, uploadSettings, speakerWindows, mobileDataOnce);
   const pipeline = createPipeline({ stages: [diarizeStage, transcribeStage, uploadStage] });
   const cardPermission = createCardPermission();
-  const speakers = createSpeakers(session);
+  const speakers = createSpeakers(session, authHeaders);
   return {
     repo,
     api,
     speakers,
     pendingNames: createPendingNames(),
-    webhooks: createWebhooks(session),
-    agents: createAgents(session),
-    ai: createAi(session),
+    webhooks: createWebhooks(session, authHeaders),
+    agents: createAgents(session, authHeaders),
+    ai: createAi(session, authHeaders),
     session,
+    entraSignIn,
+    entraTokens,
+    authHeaders,
     transcriber,
     decoder,
     power,

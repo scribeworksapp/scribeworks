@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { createFakeAuthHeaderSource } from '../auth/fakeAuthHeaderSource';
 import { createFakeSessionStore } from '../core/session/fakeSessionStore';
 import { ApiFailure } from '../core/upload/RecordingsApi';
 import { golden, shapeDiff } from '../upload/goldenShape';
@@ -24,7 +25,10 @@ function apiWith(answer: () => { status: number; body?: unknown } | Error) {
     if (a instanceof Error) throw a;
     return new Response(a.body === undefined ? '' : JSON.stringify(a.body), { status: a.status });
   };
-  return { api: createHttpWebhooksApi(session, { fetch: fetchStub }), calls };
+  return {
+    api: createHttpWebhooksApi(session, { fetch: fetchStub }, createFakeAuthHeaderSource(session)),
+    calls,
+  };
 }
 
 const failure = async (promise: Promise<unknown>) =>

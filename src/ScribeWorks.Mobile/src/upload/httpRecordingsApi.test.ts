@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { createFakeAuthHeaderSource } from '../auth/fakeAuthHeaderSource';
 import { createFakeSessionStore } from '../core/session/fakeSessionStore';
 import type { SummaryCard } from '../core/summary/types';
 import { ApiFailure, type RecordingsApi } from '../core/upload/RecordingsApi';
@@ -35,7 +36,10 @@ function apiWith(answer: () => { status: number; body?: unknown } | Error) {
       return { status: a.status, body: JSON.stringify(a.body ?? '') };
     },
   };
-  return { api: createHttpRecordingsApi(session, ports), calls };
+  return {
+    api: createHttpRecordingsApi(session, ports, createFakeAuthHeaderSource(session)),
+    calls,
+  };
 }
 
 const failure = async (promise: Promise<unknown>) =>
@@ -172,13 +176,18 @@ describe('api', () => {
 
   it('api: signed out never calls the server', async () => {
     const calls: string[] = [];
-    const out = createHttpRecordingsApi(createFakeSessionStore(null), {
-      fetch: async (url) => {
-        calls.push(String(url));
-        return new Response('');
+    const signedOut = createFakeSessionStore(null);
+    const out = createHttpRecordingsApi(
+      signedOut,
+      {
+        fetch: async (url) => {
+          calls.push(String(url));
+          return new Response('');
+        },
+        uploadFile: async () => ({ status: 200, body: '' }),
       },
-      uploadFile: async () => ({ status: 200, body: '' }),
-    });
+      createFakeAuthHeaderSource(signedOut),
+    );
     expect(await failure(out.me())).toBe('unauthorized');
     expect(calls).toEqual([]);
   });
