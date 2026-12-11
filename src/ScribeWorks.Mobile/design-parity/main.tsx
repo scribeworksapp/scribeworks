@@ -6,6 +6,7 @@ import notoMedium from '@expo-google-fonts/noto-sans/500Medium/NotoSans_500Mediu
 import notoRegular from '@expo-google-fonts/noto-sans/400Regular/NotoSans_400Regular.ttf?url';
 import notoSemiBold from '@expo-google-fonts/noto-sans/600SemiBold/NotoSans_600SemiBold.ttf?url';
 import { FeedbackRoot } from '../src/theme/FeedbackRoot';
+import { PhoneChrome } from './chrome';
 import { scenarios } from './scenarios';
 
 // The icon font and the four Noto Sans weights the app loads at startup, by the family names in src/theme (`fonts`).
@@ -40,7 +41,9 @@ async function main() {
     <>
       <FeedbackRoot>
         <ServicesProvider overrides={overrides}>
-          <Screen />
+          <PhoneChrome scenario={scenario}>
+            <Screen />
+          </PhoneChrome>
         </ServicesProvider>
       </FeedbackRoot>
     </>,

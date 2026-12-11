@@ -1,22 +1,29 @@
 import { expect, test, type Page } from '@playwright/test';
+import { countVisible } from './density';
 import { scenarios } from './scenarios';
 import { screenNames, webhookTitles } from './screenNames';
 
 // Phone screens rendered through react-native-web, with the C6 core fakes seeded from the mock-ups (decision D26).
 // The frame is 412 x 892 dp at 2x (D14). A sheet is mounted on the page body, so a scenario with `sheet` is shot as the
 // whole page, which is the phone's size.
-async function shoot(page: Page, name: (typeof screenNames)[number], scheme: 'light' | 'dark') {
+async function shoot(
+  page: Page,
+  name: (typeof screenNames)[number],
+  scheme: 'light' | 'dark',
+  fontScale?: number,
+) {
   await page.emulateMedia({ colorScheme: scheme });
-  await page.goto(`/?screen=${name}`);
+  await page.goto(`/?screen=${name}${fontScale ? `&fontScale=${fontScale}` : ''}`);
   const phone = page.getByTestId('phone');
   await expect(phone).toHaveAttribute('data-ready', 'yes');
   const { sheet } = scenarios[name];
+  const file = fontScale ? `${name}-scale13-${scheme}.png` : `${name}-${scheme}.png`;
   if (sheet) {
     await sheet.open?.(page);
     await expect(page.getByText(sheet.ready).first()).toBeVisible();
-    await expect(page).toHaveScreenshot(`${name}-${scheme}.png`);
+    await expect(page).toHaveScreenshot(file);
   } else {
-    await expect(phone).toHaveScreenshot(`${name}-${scheme}.png`);
+    await expect(phone).toHaveScreenshot(file);
   }
 }
 
@@ -32,11 +39,49 @@ test.describe('design parity', () => {
     await expect(page.getByText('Phone microphone', { exact: true })).toBeVisible();
   });
 
+  test("nav bar draws the screen's title", async ({ page }) => {
+    await page.goto('/?screen=chrome-nav');
+
+    const bar = page.getByTestId('nav-bar');
+    await expect(bar.getByText('Voice profile', { exact: true })).toBeVisible();
+    expect((await bar.boundingBox())?.height).toBe(52);
+  });
+
+  test('tab bar is 58 high', async ({ page }) => {
+    await page.goto('/?screen=chrome-tabs');
+
+    expect((await page.getByTestId('tab-bar').boundingBox())?.height).toBe(58);
+    expect((await page.getByTestId('nav-bar').boundingBox())?.height).toBe(56);
+    await expect(page.getByTestId('tab-bar').getByText('Sources', { exact: true })).toBeVisible();
+  });
+
+  test('font scale 1.3 caps chrome at 1.2', async ({ page }) => {
+    const size = async (id: string) =>
+      page.getByTestId(id).evaluate((e) => getComputedStyle(e).fontSize);
+    await page.goto('/?screen=chrome-font-scale&fontScale=1.3');
+
+    expect(await size('probe-chrome-text')).toBe('24px');
+    expect(await size('probe-body-text')).toBe('26px');
+  });
+
+  test('countVisible counts only rows inside the phone', async ({ page }) => {
+    await page.goto('/?screen=chrome-rows');
+
+    await expect(page.getByTestId('probe-row-13')).toHaveCount(1);
+    // 14 rows of 100 dp in the 778 dp between the bars: seven fit, the eighth is cut.
+    expect(await countVisible(page, 'probe-row-')).toBe(7);
+  });
+
   for (const name of screenNames.filter((n) => !(n in webhookTitles))) {
     for (const scheme of ['light', 'dark'] as const) {
       test(`phone screens in light and dark: ${name} ${scheme}`, async ({ page }) => {
         await shoot(page, name, scheme);
       });
+      if (scenarios[name].fontScale13) {
+        test(`phone screens at font scale 1.3: ${name} ${scheme}`, async ({ page }) => {
+          await shoot(page, name, scheme, 1.3);
+        });
+      }
     }
   }
 });
