@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
+import { ToastProvider } from '../../theme/Toast';
 import { SendToWebhooksRow, sendToWebhooksHint } from './SendToWebhooksRow';
 
 describe('send to webhooks row', () => {
@@ -16,9 +17,13 @@ describe('send to webhooks row', () => {
   });
 
   it('send to webhooks row: flipping the switch reports the new value', async () => {
-    const onChange = jest.fn();
-    await render(<SendToWebhooksRow value summary={null} error={null} onChange={onChange} />);
-    await fireEvent(screen.getByLabelText('Send to webhooks'), 'valueChange', false);
+    const onChange = jest.fn(async () => undefined);
+    await render(
+      <ToastProvider>
+        <SendToWebhooksRow value summary={null} error={null} onChange={onChange} />
+      </ToastProvider>,
+    );
+    await fireEvent.press(screen.getByLabelText('Send to webhooks'));
     expect(onChange).toHaveBeenCalledWith(false);
   });
 });

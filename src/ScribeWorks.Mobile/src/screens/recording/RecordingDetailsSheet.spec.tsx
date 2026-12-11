@@ -66,3 +66,14 @@ describe('recording details', () => {
     expect(ai.calls).toEqual([]);
   });
 });
+
+describe('RecordingDetailsSheet', () => {
+  it('RecordingDetailsSheet: shows the per-task rows and total', async () => {
+    await setup('srv-1');
+    expect(screen.getByText('Transcribed')).toBeOnTheScreen();
+    expect(await screen.findByText('Claude Haiku 5.5')).toBeOnTheScreen();
+    expect(screen.getByText('14,210 in · 812 out · $0.018')).toBeOnTheScreen();
+    expect(screen.getByText(/Total \$0\.018/)).toBeOnTheScreen();
+    expect(screen.getByTestId('recording-details')).toBeOnTheScreen();
+  });
+});

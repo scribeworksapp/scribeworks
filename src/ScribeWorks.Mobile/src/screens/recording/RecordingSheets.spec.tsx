@@ -34,14 +34,14 @@ describe('recording', () => {
     await setup();
     await fireEvent.press(screen.getByLabelText('More'));
     const row = await screen.findByLabelText('Send to webhooks');
-    expect(row.props.value).toBe(true);
+    expect(row.props.accessibilityState.checked).toBe(true);
     expect(screen.getByText("Your webhooks and the server's get this recording")).toBeOnTheScreen();
   });
 
   it('recording: turning it off before upload stores it and calls no API', async () => {
     const { repo, webhooks } = await setup();
     await fireEvent.press(screen.getByLabelText('More'));
-    await fireEvent(await screen.findByLabelText('Send to webhooks'), 'valueChange', false);
+    await fireEvent.press(await screen.findByLabelText('Send to webhooks'));
     await waitFor(async () => expect((await repo.get('rec-1'))?.sendToWebhooks).toBe(false));
     expect(webhooks.sent).toEqual([]);
     expect(
@@ -54,7 +54,7 @@ describe('recording', () => {
     await repo.update('rec-1', { serverId: 'srv-1' });
     webhooks.summaryValue = { ...webhooks.summaryValue, mineOn: 2, serverCount: 1 };
     await fireEvent.press(screen.getByLabelText('More'));
-    await fireEvent(await screen.findByLabelText('Send to webhooks'), 'valueChange', false);
+    await fireEvent.press(await screen.findByLabelText('Send to webhooks'));
     await waitFor(async () => expect((await repo.get('rec-1'))?.sendToWebhooks).toBe(false));
     expect(webhooks.sent).toEqual([{ serverId: 'srv-1', send: false }]);
     expect(
@@ -70,12 +70,12 @@ describe('recording', () => {
     await fireEvent.press(screen.getByLabelText('More'));
     const row = await screen.findByLabelText('Send to webhooks');
     webhooks.failWith = new Error('offline');
-    await fireEvent(row, 'valueChange', false);
+    await fireEvent.press(row);
     expect(
       await screen.findByText("Couldn't reach the server. Try again when you're online."),
     ).toBeOnTheScreen();
     expect((await repo.get('rec-1'))?.sendToWebhooks).toBe(true);
-    expect(screen.getByLabelText('Send to webhooks').props.value).toBe(true);
+    expect(screen.getByLabelText('Send to webhooks').props.accessibilityState.checked).toBe(true);
   });
 
   it('recording: a failed local save says so, not that the server is unreachable', async () => {
@@ -83,7 +83,7 @@ describe('recording', () => {
     await fireEvent.press(screen.getByLabelText('More'));
     const row = await screen.findByLabelText('Send to webhooks');
     jest.spyOn(repo, 'update').mockRejectedValue(new Error('disk full'));
-    await fireEvent(row, 'valueChange', false);
+    await fireEvent.press(row);
     expect(
       await screen.findByText("Couldn't save the change on this phone. Try again."),
     ).toBeOnTheScreen();
@@ -101,24 +101,27 @@ describe('recording', () => {
       calls.push(send);
       return new Promise<void>((resolve) => (release = resolve));
     };
-    await fireEvent(row, 'valueChange', false);
-    await fireEvent(row, 'valueChange', true);
+    await fireEvent.press(row);
+    await fireEvent.press(row);
     expect(calls).toEqual([false]);
     release();
     await waitFor(async () => expect((await repo.get('rec-1'))?.sendToWebhooks).toBe(false));
   });
 
-  it('recording: the webhooks error goes when the menu closes', async () => {
+  it('recording: the webhooks error is a toast that goes away, not a line in the menu', async () => {
     const { repo, webhooks } = await setup();
     await repo.update('rec-1', { serverId: 'srv-1' });
     await fireEvent.press(screen.getByLabelText('More'));
     webhooks.failWith = new Error('offline');
-    await fireEvent(await screen.findByLabelText('Send to webhooks'), 'valueChange', false);
+    await fireEvent.press(await screen.findByLabelText('Send to webhooks'));
     await screen.findByText("Couldn't reach the server. Try again when you're online.");
     await fireEvent.press(screen.getByLabelText('More'));
     await fireEvent.press(screen.getByLabelText('More'));
     await screen.findByLabelText('Send to webhooks');
-    expect(screen.queryByText(/Couldn't reach the server/)).toBeNull();
+    // The toast shows for 2.5 s and the reopened menu draws no error line of its own.
+    await waitFor(() => expect(screen.queryByText(/Couldn't reach the server/)).toBeNull(), {
+      timeout: 4000,
+    });
   });
 
   it('recording: transcribe again requeues', async () => {

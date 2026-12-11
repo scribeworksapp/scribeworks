@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import * as Clipboard from 'expo-clipboard';
 import { LineActions } from './LineActions';
 
@@ -32,6 +32,13 @@ describe('LineActions', () => {
     );
 
     expect(screen.queryByTestId('line-actions')).toBeNull();
+  });
+
+  it('LineActions: Copy line copies and closes', async () => {
+    const { onClose } = await mount();
+    await fireEvent.press(screen.getByRole('button', { name: 'Copy line' }));
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+    expect(Clipboard.setStringAsync).toHaveBeenCalledWith(line.text);
   });
 
   it('Copy puts the line on the clipboard', async () => {
