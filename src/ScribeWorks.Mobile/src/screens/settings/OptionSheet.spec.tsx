@@ -1,48 +1,48 @@
-import { render, screen } from '@testing-library/react-native';
-import { StyleSheet } from 'react-native';
-import * as safeArea from 'react-native-safe-area-context';
+import { fireEvent, render, screen } from '@testing-library/react-native';
+import { useState } from 'react';
 import { OptionSheet } from './OptionSheet';
 
+const options = [
+  { key: 'en', label: 'English' },
+  { key: 'vi', label: 'Vietnamese', detail: 'Whisper' },
+];
+
+function Harness({ onPicked }: { onPicked?: (key: string) => void }) {
+  const [open, setOpen] = useState(true);
+  const [selected, setSelected] = useState('en');
+  return (
+    <OptionSheet
+      open={open}
+      title="Language"
+      options={options}
+      selectedKey={selected}
+      onPick={(key) => {
+        setSelected(key);
+        onPicked?.(key);
+      }}
+      onClose={() => setOpen(false)}
+    />
+  );
+}
+
+// SCR-1133: the Modal and its own scroll view are gone (BottomSheet owns the bottom inset, covered in
+// src/theme/BottomSheet.spec.tsx), so the two SCR-318 padding specs that read the old scroll view are replaced by these.
 describe('OptionSheet', () => {
-  afterEach(() => jest.restoreAllMocks());
+  it('OptionSheet: picking an option ticks it and closes', async () => {
+    const onPicked = jest.fn();
+    await render(<Harness onPicked={onPicked} />);
+    expect(screen.getByRole('radio', { name: 'English', selected: true })).toBeOnTheScreen();
 
-  it('pads the scrolling content by the bottom inset (SCR-318)', async () => {
-    jest
-      .spyOn(safeArea, 'useSafeAreaInsets')
-      .mockReturnValue({ top: 0, bottom: 48, left: 0, right: 0 });
+    await fireEvent.press(screen.getByRole('radio', { name: 'Vietnamese' }));
 
-    await render(
-      <OptionSheet
-        title="Language"
-        options={[{ key: 'vi', label: 'Vietnamese' }]}
-        selectedKey="vi"
-        onPick={() => {}}
-        onClose={() => {}}
-      />,
-    );
-
-    const content = screen.getByTestId('option-sheet-scroll').props.contentContainerStyle;
-    expect(StyleSheet.flatten(content).paddingBottom).toBe(48);
+    expect(onPicked).toHaveBeenCalledWith('vi');
+    expect(screen.queryAllByRole('radio')).toHaveLength(0);
   });
-});
 
-describe('OptionSheet without an inset', () => {
-  it('keeps 16 of room under the last row', async () => {
-    jest
-      .spyOn(safeArea, 'useSafeAreaInsets')
-      .mockReturnValue({ top: 0, bottom: 0, left: 0, right: 0 });
-
-    await render(
-      <OptionSheet
-        title="Language"
-        options={[]}
-        selectedKey=""
-        onPick={() => {}}
-        onClose={() => {}}
-      />,
-    );
-
-    const content = screen.getByTestId('option-sheet-scroll').props.contentContainerStyle;
-    expect(StyleSheet.flatten(content).paddingBottom).toBe(16);
+  it('OptionSheet: shows its title and one row for each option', async () => {
+    await render(<Harness />);
+    expect(screen.getByText('Language')).toBeOnTheScreen();
+    expect(screen.getAllByRole('radio')).toHaveLength(2);
+    expect(screen.getByText('Whisper')).toBeOnTheScreen();
   });
 });

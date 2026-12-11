@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { createAuthHeaderSource } from '../../auth/createAuthHeaderSource';
 import { withSessionAuth } from '../../testing/withSessionAuth';
 import { SCRIBEWORKS_KEY_HEADER } from '../../auth/requestHeaders';
@@ -52,7 +52,7 @@ describe('account', () => {
         <AccountSection />
       </ServicesProvider>,
     );
-    expect(screen.getByText('https://scribe.example')).toBeOnTheScreen();
+    expect(screen.getByText('scribe.example')).toBeOnTheScreen();
     expect(screen.getByText(/sam@example.com/)).toBeOnTheScreen();
     await fireEvent.press(screen.getByTestId(accountTestIds.signOut));
 
@@ -285,7 +285,7 @@ describe('account', () => {
     await waitFor(() => expect(screen.getByText('Member')).toBeOnTheScreen());
     expect(screen.queryByText('This phone')).not.toBeOnTheScreen();
     expect(screen.getByRole('button', { name: 'Sign this phone out' })).toBeOnTheScreen();
-    expect(screen.getByText('https://scribe.example')).toBeOnTheScreen();
+    expect(screen.getByText('scribe.example')).toBeOnTheScreen();
   });
 
   it('a network failure on device-sessions hides This phone', async () => {
@@ -364,5 +364,62 @@ describe('account', () => {
       String(u).endsWith('/device-sessions/current'),
     );
     expect(deleteCall?.[1]?.headers).toMatchObject(expectedHeaders);
+  });
+
+  it('AccountSection: shows the server as its host only', async () => {
+    const session = createFakeSessionStore({
+      serverUrl: 'https://scribe.acme.example/app/base',
+      secret: 'swd_x',
+      deviceId: 'd1',
+      me: {
+        signedIn: true,
+        name: 'Sam',
+        email: 'sam@acme.example',
+        photoUrl: null,
+        state: 'approved',
+        isAdmin: false,
+      },
+    });
+    serve({});
+    await render(
+      <ServicesProvider overrides={withSessionAuth(session, {})}>
+        <AccountSection />
+      </ServicesProvider>,
+    );
+    const host = screen.getByText('scribe.acme.example');
+    expect(host).toBeOnTheScreen();
+    expect(host.props.numberOfLines).toBe(1);
+    expect(screen.queryByText(/https:\/\//)).not.toBeOnTheScreen();
+  });
+
+  it('AccountSection: Sign out is busy and ignores a second tap', async () => {
+    const session = signedIn();
+    let finish: () => void = () => undefined;
+    const fetchSpy = jest.spyOn(globalThis, 'fetch').mockImplementation(
+      (input) =>
+        new Promise<Response>((resolve) => {
+          if (String(input).endsWith('/device-sessions/current')) {
+            finish = () => resolve(new Response(null, { status: 204 }));
+          } else {
+            resolve(new Response(null, { status: 404 }));
+          }
+        }),
+    );
+    await render(
+      <ServicesProvider overrides={withSessionAuth(session, {})}>
+        <AccountSection />
+      </ServicesProvider>,
+    );
+    const button = () => screen.getByRole('button', { name: 'Sign this phone out' });
+    await fireEvent.press(button());
+    expect(button()).toBeBusy();
+    await fireEvent.press(button());
+    const deletes = () =>
+      fetchSpy.mock.calls.filter(
+        ([, init]) => (init as RequestInit | undefined)?.method === 'DELETE',
+      );
+    expect(deletes()).toHaveLength(1);
+    await act(async () => finish());
+    await waitFor(() => expect(session.get()).toBeNull());
   });
 });
