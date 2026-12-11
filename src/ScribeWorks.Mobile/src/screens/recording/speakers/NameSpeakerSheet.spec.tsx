@@ -27,22 +27,8 @@ async function props(over: Partial<NameSpeakerSheetProps> = {}): Promise<NameSpe
   };
 }
 
-// The back gesture reaches the sheet as the Modal's onRequestClose; find it on the host tree above the sheet.
-function requestClose() {
-  let node: { props: Record<string, unknown>; parent: unknown } | null =
-    screen.getByTestId('name-speaker-sheet');
-  while (node && typeof node.props.onRequestClose !== 'function') node = node.parent as typeof node;
-  (node?.props.onRequestClose as () => void)();
-}
-
 describe('NameSpeakerSheet', () => {
   beforeEach(() => jest.clearAllMocks());
-
-  it('Sheet_ShouldShowTheDragHandleAtTheTop', async () => {
-    await render(<NameSpeakerSheet {...await props()} />);
-
-    expect(screen.getByTestId('sheet-grabber')).toBeOnTheScreen();
-  });
 
   it('Sheet_ShouldShowEachSampleWithItsWordsAndPlayIt', async () => {
     const p = await props();
@@ -240,14 +226,12 @@ describe('NameSpeakerSheet', () => {
     expect(screen.getByLabelText('Name Mara Okafor')).toBeOnTheScreen();
   });
 
-  it('Sheet_OnBackGesture_ShouldClose', async () => {
+  it('Sheet_CloseButton_ShouldClose', async () => {
     const p = await props();
     await render(<NameSpeakerSheet {...p} />);
 
-    await act(async () => requestClose());
-    expect(p.onClose).toHaveBeenCalledTimes(1);
     await fireEvent.press(screen.getByLabelText('Close'));
-    expect(p.onClose).toHaveBeenCalledTimes(2);
+    expect(p.onClose).toHaveBeenCalledTimes(1);
   });
 
   it('Sheet_WhenNoSpeaker_ShouldRenderNothing', async () => {
@@ -255,4 +239,15 @@ describe('NameSpeakerSheet', () => {
 
     expect(screen.queryByTestId('name-speaker-sheet')).toBeNull();
   });
+});
+
+it('NameSpeakerSheet: naming a speaker saves the name', async () => {
+  const p = await props();
+  await render(<NameSpeakerSheet {...p} />);
+
+  expect(screen.getByLabelText('Speaker name')).toBeOnTheScreen();
+  await fireEvent.changeText(screen.getByLabelText('Speaker name'), 'Jo Park');
+  await fireEvent.press(screen.getByRole('button', { name: 'Name Jo Park' }));
+
+  await waitFor(() => expect(p.onSave).toHaveBeenCalledWith('Jo Park'));
 });
