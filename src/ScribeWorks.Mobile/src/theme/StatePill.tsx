@@ -3,7 +3,7 @@ import Animated, { FadeIn } from 'react-native-reanimated';
 import type { PipelineStage } from '../core/recordings/types';
 import { useTheme } from './useTheme';
 import { durations, useReduceMotion } from './motion';
-import { chromeText, fonts, space, type } from './tokens';
+import { chromeText, radius, space, type } from './tokens';
 import type { ThemeColors } from './tokens';
 
 type Tone = 'info' | 'wait' | 'ok' | 'danger';
@@ -91,13 +91,13 @@ export function StatePill({ stage, progress = 0, waitingForModel, failedIn }: St
 
 const styles = StyleSheet.create({
   // flexShrink 0: the pill is as wide as its label and never gives width to a neighbour. The label is laid out with the real font (embedded at build
-  // time, see app.json expo-font) so its width is right on the first layout; lineHeight 18 (not 15) fits Noto Sans' ~1.36 em line box so Android does not clip the glyphs.
+  // time, see app.json expo-font) so its width is right on the first layout.
   pill: {
     flexShrink: 0,
-    paddingHorizontal: space.s,
+    paddingHorizontal: 7, // the mock-up's .pill padding is 2px 7px (scr-1133-phone-density-mockups.html)
     paddingVertical: space.xs / 2,
-    borderRadius: 999,
+    borderRadius: radius.pill,
     alignSelf: 'flex-start',
   },
-  text: { ...type.small, fontFamily: fonts.bold, flexShrink: 0 },
+  text: { ...type.caption, flexShrink: 0 },
 });

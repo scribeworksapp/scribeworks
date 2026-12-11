@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen, userEvent } from '@testing-library/react-native';
 import * as Haptics from 'expo-haptics';
+import * as reanimated from 'react-native-reanimated';
 import { useReducedMotion } from 'react-native-reanimated';
 import { StyleSheet, Text } from 'react-native';
 import { createFakeHapticsSettings } from '../core/haptics/fakeHapticsSettings';
@@ -9,6 +10,7 @@ import { FadeInRise } from './FadeInRise';
 import { ProgressBar } from './ProgressBar';
 import { StatusLine } from './StatusLine';
 import { ToastProvider, useToast } from './Toast';
+import { lightColors } from './tokens';
 
 function Trigger({ text, tone }: { text: string; tone?: 'info' | 'error' }) {
   const toast = useToast();
@@ -118,6 +120,27 @@ describe('Banner', () => {
   });
 });
 
+describe('Banner layout', () => {
+  it('Banner: the action sits after the text and before +N, with a muted tail', async () => {
+    await render(
+      <Banner
+        tone="needs"
+        text="No speakers · attach audio"
+        action={{ label: 'Attach', onPress: jest.fn() }}
+        more={2}
+        onMore={jest.fn()}
+      />,
+    );
+
+    const labels = screen.getAllByRole('button').map((button) => button.props.accessibilityLabel);
+    expect(labels).toEqual([undefined, '2 more']);
+    expect(screen.getAllByRole('button')[0]).toHaveTextContent('Attach');
+    expect(StyleSheet.flatten(screen.getByText(/attach audio/).props.style).color).toBe(
+      lightColors.inkMuted,
+    );
+  });
+});
+
 describe('motion helpers', () => {
   beforeEach(() => jest.mocked(useReducedMotion).mockReturnValue(false));
   afterEach(() => jest.mocked(useReducedMotion).mockReturnValue(false));
@@ -141,6 +164,15 @@ describe('motion helpers', () => {
     expect(StyleSheet.flatten(screen.getByTestId('rise-reduced').props.style).transform).toEqual([
       { translateY: 0 },
     ]);
+  });
+
+  it('ProgressBar: animates over the slow duration', async () => {
+    const timing = jest.spyOn(reanimated, 'withTiming');
+    const { rerender } = await render(<ProgressBar testID="bar" value={0.2} />);
+    await rerender(<ProgressBar testID="bar" value={0.6} />);
+
+    expect(timing).toHaveBeenCalledWith(0.6, expect.objectContaining({ duration: 250 }));
+    timing.mockRestore();
   });
 
   it('ProgressBar: fills to its value and clamps', async () => {

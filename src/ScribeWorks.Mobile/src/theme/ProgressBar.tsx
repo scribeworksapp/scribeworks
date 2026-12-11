@@ -13,7 +13,7 @@ export interface ProgressBarProps {
 
 const barHeight = 3; // the thin bar under the status line (strips-light.png)
 
-// A thin bar that animates to its new value (150-250 ms, ease-out); under Reduce Motion it jumps.
+// A thin bar that animates to its new value (250 ms, ease-out); under Reduce Motion it jumps.
 export function ProgressBar({ value, tone = 'info', testID }: ProgressBarProps) {
   const { colors } = useTheme();
   const reduceMotion = useReduceMotion();
@@ -22,7 +22,7 @@ export function ProgressBar({ value, tone = 'info', testID }: ProgressBarProps) 
   useEffect(() => {
     shown.value = reduceMotion
       ? clamped
-      : withTiming(clamped, { duration: durations.base, easing: easeOut });
+      : withTiming(clamped, { duration: durations.slow, easing: easeOut });
   }, [clamped, reduceMotion, shown]);
   const fill = useAnimatedStyle(() => ({ width: `${shown.value * 100}%` }));
   return (

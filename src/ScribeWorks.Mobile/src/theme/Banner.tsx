@@ -1,6 +1,7 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import type { BannerTone } from './pickBanner';
 import { Icon, type IconName } from './TabIcon';
+import { Tappable } from './Tappable';
 import { chromeText, fonts, radius, size, space, type } from './tokens';
 import { useTheme } from './useTheme';
 
@@ -36,33 +37,27 @@ export function Banner({ tone, text, action, more, onMore, testID }: BannerProps
       <Icon name={icons[tone]} color={palette.fg} size={18} />
       <Text numberOfLines={1} style={[styles.text, { color: colors.ink }]} {...chromeText}>
         <Text style={styles.lead}>{lead}</Text>
-        {detail ? <Text style={{ color: colors.inkDim }}>{` · ${detail}`}</Text> : null}
+        {detail ? <Text style={{ color: colors.inkMuted }}>{` · ${detail}`}</Text> : null}
       </Text>
-      {more ? (
-        <Pressable accessibilityRole="button" accessibilityLabel={`${more} more`} onPress={onMore}>
-          <Text
-            style={[styles.more, { color: colors.inkMuted }]}
-            {...chromeText}
-          >{`+${more}`}</Text>
-        </Pressable>
-      ) : null}
       {action ? (
-        <Pressable
+        <Tappable
           accessibilityRole="button"
-          accessibilityState={{ busy: action.busy === true }}
-          onPress={() => {
-            if (!action.busy) action.onPress();
-          }}
-          style={[
-            styles.action,
-            { backgroundColor: colors.panel, borderColor: colors.edgeStrong },
-            action.busy ? styles.busy : null,
-          ]}
+          busy={action.busy === true}
+          onPress={action.onPress}
+          style={[styles.action, { backgroundColor: colors.panel, borderColor: colors.edgeStrong }]}
         >
           <Text style={[styles.actionText, { color: colors.ink }]} {...chromeText}>
             {action.label}
           </Text>
-        </Pressable>
+        </Tappable>
+      ) : null}
+      {more ? (
+        <Tappable accessibilityRole="button" accessibilityLabel={`${more} more`} onPress={onMore}>
+          <Text
+            style={[styles.more, { color: colors.inkMuted }]}
+            {...chromeText}
+          >{`+${more}`}</Text>
+        </Tappable>
       ) : null}
     </View>
   );
@@ -87,6 +82,5 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
     borderRadius: radius.control,
   },
-  busy: { opacity: 0.6 },
   actionText: { ...type.small, fontFamily: fonts.bold },
 });

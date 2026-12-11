@@ -1,6 +1,7 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { ProgressBar } from './ProgressBar';
 import { Icon } from './TabIcon';
+import { Tappable } from './Tappable';
 import { chromeText, fonts, radius, size, space, type } from './tokens';
 import { useTheme } from './useTheme';
 
@@ -20,12 +21,13 @@ export function StatusLine({ text, progress, tone = 'info', onPress, testID }: S
   const [lead, ...tail] = text.split(' · ');
   const detail = tail.join(' · ');
   return (
-    <Pressable
+    <Tappable
       testID={testID}
       accessibilityRole={onPress ? 'button' : 'text'}
       accessibilityLabel={text}
       onPress={onPress}
       disabled={!onPress}
+      shape="row"
       style={[styles.line, { backgroundColor: colors.panel, borderColor: colors.edge }]}
     >
       <View style={styles.row}>
@@ -39,7 +41,7 @@ export function StatusLine({ text, progress, tone = 'info', onPress, testID }: S
       {progress === undefined ? null : (
         <ProgressBar value={progress} tone={tone} testID={testID ? `${testID}-bar` : undefined} />
       )}
-    </Pressable>
+    </Tappable>
   );
 }
 
