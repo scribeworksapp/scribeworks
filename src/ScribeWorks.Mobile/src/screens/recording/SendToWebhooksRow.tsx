@@ -1,7 +1,7 @@
-/* eslint-disable scribeworks/no-raw-font-size -- SCR-1133: removed when this file is brought into line */
-import { StyleSheet, Switch, Text, View } from 'react-native';
+import { useEffect, useRef } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
 import type { WebhooksSummary } from '../../core/webhooks/WebhooksApi';
-import { fonts, Icon, useTheme } from '../../theme';
+import { chromeText, Icon, size, space, Toggle, type, useTheme, useToast } from '../../theme';
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
@@ -17,7 +17,8 @@ export function sendToWebhooksHint(
   return `Off: nothing about this recording goes to your ${mine} or the ${server}`;
 }
 
-// P11: the "Send to webhooks" switch in a recording's ⋯ menu.
+// P11: the "Send to webhooks" switch in a recording's ⋯ menu. The switch flips at once. The page reports a failed save
+// through `error` and leaves `value` as it was, so the row says why in a toast and the switch goes back to `value`.
 export function SendToWebhooksRow({
   value,
   summary,
@@ -27,37 +28,48 @@ export function SendToWebhooksRow({
   value: boolean;
   summary: Pick<WebhooksSummary, 'mineOn' | 'serverCount'> | null;
   error: string | null;
-  onChange: (send: boolean) => void;
+  onChange: (send: boolean) => Promise<void>;
 }) {
-  const { colors, scheme } = useTheme();
+  const { colors } = useTheme();
+  // Held in a ref: the toaster changes identity on every toast, and showing one must not run this effect again.
+  const toast = useRef(useToast());
+  toast.current = useToast();
+  useEffect(() => {
+    if (error) toast.current.show(error, { tone: 'error' });
+  }, [error]);
   return (
-    <View style={styles.root} testID="send-to-webhooks-row">
-      <View style={styles.line}>
-        <Icon name="webhook" color={colors.inkMuted} size={22} />
-        <View style={styles.grow}>
-          <Text style={[styles.label, { color: colors.ink }]}>Send to webhooks</Text>
-          <Text style={[styles.hint, { color: colors.inkMuted }]}>
-            {sendToWebhooksHint(value, summary)}
-          </Text>
-        </View>
-        <Switch
-          accessibilityLabel="Send to webhooks"
-          accessibilityState={{ checked: value }}
-          value={value}
-          trackColor={{ false: colors.edge, true: colors.ok }}
-          thumbColor={value || scheme === 'light' ? '#ffffff' : colors.edgeStrong}
-          onValueChange={onChange}
-        />
+    <View style={styles.row} testID="send-to-webhooks-row">
+      <View style={styles.iconColumn}>
+        <Icon name="webhook" color={colors.ink} size={24} />
       </View>
-      {error ? <Text style={[styles.hint, { color: colors.danger }]}>{error}</Text> : null}
+      <View style={styles.text}>
+        <Text numberOfLines={1} {...chromeText} style={[type.body, { color: colors.ink }]}>
+          Send to webhooks
+        </Text>
+        <Text {...chromeText} style={[type.small, { color: colors.inkMuted }]}>
+          {sendToWebhooksHint(value, summary)}
+        </Text>
+      </View>
+      {/* Remounting on a new error puts the switch back on `value`, which the failed save left alone. */}
+      <Toggle
+        key={error ?? 'saved'}
+        value={value}
+        accessibilityLabel="Send to webhooks"
+        onChange={onChange}
+      />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  root: { paddingHorizontal: 20, paddingVertical: 12, gap: 6 },
-  line: { flexDirection: 'row', alignItems: 'center', gap: 16 },
-  grow: { flex: 1, gap: 2 },
-  label: { fontFamily: fonts.regular, fontSize: 18 },
-  hint: { fontFamily: fonts.regular, fontSize: 14, lineHeight: 18 },
+  row: {
+    minHeight: size.listRow2,
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: space.edge,
+    paddingVertical: space.s,
+    gap: space.m,
+  },
+  iconColumn: { width: 24, alignItems: 'center' },
+  text: { flex: 1 },
 });

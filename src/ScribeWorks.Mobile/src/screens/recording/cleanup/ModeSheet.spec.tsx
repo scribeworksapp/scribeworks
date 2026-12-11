@@ -62,6 +62,17 @@ describe('ModeSheet', () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 
+  it('ModeSheet: picking a mode ticks it', async () => {
+    const view = { ...ready, mode: 'verbatim' as const };
+    await render(<ModeSheet open view={view} onPick={jest.fn()} onClose={jest.fn()} />);
+    expect(screen.getByRole('radio', { name: 'Verbatim' }).props.accessibilityState.selected).toBe(
+      true,
+    );
+    expect(screen.getByRole('radio', { name: 'Polished' }).props.accessibilityState.selected).toBe(
+      false,
+    );
+  });
+
   it('renders nothing when closed', async () => {
     await render(<ModeSheet open={false} view={ready} onPick={jest.fn()} onClose={jest.fn()} />);
     expect(screen.queryByTestId('cleanup-mode-sheet')).toBeNull();

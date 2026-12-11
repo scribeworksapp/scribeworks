@@ -26,9 +26,9 @@ export function RecordingSheets({ page }: { page: RecordingPage }) {
         onShareSummary={page.shareSummary}
         onShareTranscript={page.shareTranscript}
         onRename={page.startRename}
-        onTranscribeAgain={() => void page.transcribeAgain()}
+        onTranscribeAgain={page.transcribeAgain}
         onDetails={() => page.openSheet('details')}
-        onSendToWebhooksChange={(send) => void page.changeSendToWebhooks(send)}
+        onSendToWebhooksChange={page.changeSendToWebhooks}
         onDelete={page.confirmDelete}
       />
 
