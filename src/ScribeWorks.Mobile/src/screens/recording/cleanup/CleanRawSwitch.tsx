@@ -1,6 +1,5 @@
-/* eslint-disable scribeworks/no-raw-pressable, scribeworks/no-raw-font-size -- SCR-1133: removed when this file is brought into line */
-import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { fonts, useTheme } from '../../../theme';
+import { StyleSheet, Text, View } from 'react-native';
+import { chromeText, radius, size, space, Tappable, type, fonts, useTheme } from '../../../theme';
 import type { TranscriptVersion } from './useCleanup';
 
 export interface CleanRawSwitchProps {
@@ -15,7 +14,7 @@ const options: { id: TranscriptVersion; label: string }[] = [
   { id: 'raw', label: 'Raw' },
 ];
 
-// P12: the Clean and Raw switch above the transcript.
+// P12: the Clean and Raw switch, compact enough for the tab row.
 export function CleanRawSwitch({ version, hasCleanText, onChange }: CleanRawSwitchProps) {
   const { colors } = useTheme();
   if (!hasCleanText) return null;
@@ -28,23 +27,21 @@ export function CleanRawSwitch({ version, hasCleanText, onChange }: CleanRawSwit
       {options.map((option) => {
         const selected = version === option.id;
         return (
-          <Pressable
+          <Tappable
             key={option.id}
+            haptic="selection"
             accessibilityRole="radio"
             accessibilityState={{ selected }}
             onPress={() => onChange(option.id)}
             style={[styles.option, selected && { backgroundColor: colors.ink }]}
           >
             <Text
-              style={{
-                color: selected ? colors.ground : colors.inkMuted,
-                fontFamily: fonts.bold,
-                fontSize: 17,
-              }}
+              {...chromeText}
+              style={[styles.label, { color: selected ? colors.ground : colors.inkMuted }]}
             >
               {option.label}
             </Text>
-          </Pressable>
+          </Tappable>
         );
       })}
     </View>
@@ -52,6 +49,16 @@ export function CleanRawSwitch({ version, hasCleanText, onChange }: CleanRawSwit
 }
 
 const styles = StyleSheet.create({
-  group: { flexDirection: 'row', borderWidth: 1, borderRadius: 10, overflow: 'hidden' },
-  option: { paddingHorizontal: 18, paddingVertical: 8 },
+  group: {
+    flexDirection: 'row',
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: radius.control,
+    overflow: 'hidden',
+  },
+  option: {
+    minHeight: size.chip,
+    justifyContent: 'center',
+    paddingHorizontal: space.m,
+  },
+  label: { ...type.small, fontFamily: fonts.bold },
 });

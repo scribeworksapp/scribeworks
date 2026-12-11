@@ -1,8 +1,7 @@
-/* eslint-disable scribeworks/no-raw-pressable, scribeworks/no-raw-font-size -- SCR-1133: removed when this file is brought into line */
 import type { FC } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import type { PhoneSpeakers } from '../../../core/recordings/types';
-import { fonts, Icon, useTheme } from '../../../theme';
+import { Button, Icon, radius, space, type, useTheme } from '../../../theme';
 import {
   isPhoneFallback,
   PhoneSpeakersNotice,
@@ -14,6 +13,8 @@ export interface NoSpeakersNoticeProps {
   // The audio is on its way to the server.
   uploading: boolean;
   onUploadOnce(): void;
+  // The upload button waits for the call to return.
+  busy?: boolean;
   tryAgain?: PhoneSpeakersNoticeProps['tryAgain'];
   // Where the phone's own try stands; a fallback shows P5's notice instead.
   speakers?: PhoneSpeakers;
@@ -24,6 +25,7 @@ export const NoSpeakersNotice: FC<NoSpeakersNoticeProps> = ({
   hasLocalAudio,
   uploading,
   onUploadOnce,
+  busy = false,
   tryAgain,
   speakers,
 }) => {
@@ -35,6 +37,7 @@ export const NoSpeakersNotice: FC<NoSpeakersNoticeProps> = ({
         hasLocalAudio={hasLocalAudio}
         uploading={uploading}
         onUploadOnce={onUploadOnce}
+        busy={busy}
         tryAgain={tryAgain}
       />
     );
@@ -60,31 +63,27 @@ export const NoSpeakersNotice: FC<NoSpeakersNoticeProps> = ({
       </View>
       <Text style={[styles.body, { color: colors.inkMuted }]}>{body}</Text>
       {hasLocalAudio && !uploading ? (
-        <Pressable
-          accessibilityRole="button"
+        <Button
+          variant="secondary"
+          size="small"
+          label="Upload audio for this one"
+          busyLabel="Uploading audio…"
+          busy={busy}
           onPress={onUploadOnce}
-          style={[styles.button, { borderColor: colors.edgeStrong }]}
-        >
-          <Text style={[styles.buttonText, { color: colors.inkMuted }]}>
-            Upload audio for this one
-          </Text>
-        </Pressable>
+        />
       ) : null}
     </View>
   );
 };
 
 const styles = StyleSheet.create({
-  root: { borderWidth: 1, borderRadius: 20, padding: 16, gap: 8 },
-  titleRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  title: { flex: 1, fontFamily: fonts.bold, fontSize: 18 },
-  body: { fontFamily: fonts.regular, fontSize: 16 },
-  button: {
-    alignSelf: 'flex-start',
-    borderWidth: 1,
-    borderRadius: 12,
-    paddingHorizontal: 16,
-    paddingVertical: 10,
+  root: {
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: radius.card,
+    padding: space.m,
+    gap: space.s,
   },
-  buttonText: { fontFamily: fonts.regular, fontSize: 16 },
+  titleRow: { flexDirection: 'row', alignItems: 'center', gap: space.s },
+  title: { ...type.title, flex: 1 },
+  body: { ...type.body },
 });
