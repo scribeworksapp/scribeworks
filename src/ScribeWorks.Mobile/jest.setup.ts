@@ -85,6 +85,79 @@ jest.mock('expo-secure-store', () => {
     }),
   };
 });
+jest.mock('react-native-worklets', () => require('react-native-worklets/src/mock'));
+// reanimated's own mock (react-native-reanimated/mock) starts the real library, whose JS module throws under jest
+// unless jest.config.js uses reanimated's resolver, so this is a small fake: animations finish at once and style
+// hooks return the style as it is. Reduce Motion is off; a spec turns it on with jest.mocked(useReducedMotion).
+jest.mock('react-native-reanimated', () => {
+  const RN = require('react-native');
+  const layoutAnimation = (): Record<string, unknown> => {
+    const animation: Record<string, unknown> = {};
+    for (const method of ['duration', 'delay', 'easing', 'springify', 'damping', 'withCallback'])
+      animation[method] = () => animation;
+    return animation;
+  };
+  const Animated = {
+    View: RN.View,
+    Text: RN.Text,
+    Image: RN.Image,
+    ScrollView: RN.ScrollView,
+    FlatList: RN.FlatList,
+    createAnimatedComponent: <T>(component: T) => component,
+  };
+  const finish = (value: unknown, _config?: unknown, callback?: (finished: boolean) => void) => {
+    callback?.(true);
+    return value;
+  };
+  return {
+    __esModule: true,
+    default: Animated,
+    ...Animated,
+    useSharedValue: <T>(initial: T) => ({ value: initial }),
+    useDerivedValue: (compute: () => unknown) => ({ value: compute() }),
+    useAnimatedStyle: (compute: () => unknown) => compute(),
+    useAnimatedProps: (compute: () => unknown) => compute(),
+    useAnimatedReaction: jest.fn(),
+    useReducedMotion: jest.fn(() => false),
+    withTiming: finish,
+    withSpring: finish,
+    withDelay: (_delay: number, value: unknown) => value,
+    withSequence: (...values: unknown[]) => values[values.length - 1],
+    withRepeat: (value: unknown) => value,
+    cancelAnimation: jest.fn(),
+    runOnJS: <T>(fn: T) => fn,
+    runOnUI: <T>(fn: T) => fn,
+    interpolate: (x: number, input: number[], output: number[]) => {
+      const i = Math.max(0, Math.min(input.length - 2, input.findIndex((v) => x <= v) - 1));
+      const t = (x - input[i]) / (input[i + 1] - input[i]);
+      return output[i] + (output[i + 1] - output[i]) * Math.max(0, Math.min(1, t));
+    },
+    Extrapolation: { CLAMP: 'clamp', EXTEND: 'extend', IDENTITY: 'identity' },
+    FadeIn: layoutAnimation(),
+    FadeOut: layoutAnimation(),
+    FadeInDown: layoutAnimation(),
+    FadeInUp: layoutAnimation(),
+    LinearTransition: layoutAnimation(),
+  };
+});
+jest.mock('react-native-gesture-handler', () => {
+  require('react-native-gesture-handler/jestSetup');
+  return jest.requireActual('react-native-gesture-handler');
+});
+jest.mock('@gorhom/bottom-sheet', () => require('@gorhom/bottom-sheet/mock'));
+jest.mock('expo-haptics', () => ({
+  ImpactFeedbackStyle: {
+    Light: 'light',
+    Medium: 'medium',
+    Heavy: 'heavy',
+    Soft: 'soft',
+    Rigid: 'rigid',
+  },
+  NotificationFeedbackType: { Success: 'success', Warning: 'warning', Error: 'error' },
+  impactAsync: jest.fn(async () => undefined),
+  notificationAsync: jest.fn(async () => undefined),
+  selectionAsync: jest.fn(async () => undefined),
+}));
 jest.mock('expo-web-browser', () => ({
   openAuthSessionAsync: jest.fn(async () => ({ type: 'cancel' })),
   openBrowserAsync: jest.fn(async () => ({ type: 'dismiss' })),

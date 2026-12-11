@@ -10,13 +10,15 @@
     "lint": "eslint .",
     "test": "vitest run && jest",
     "export:android": "expo export --platform android --output-dir dist",
-    "design-parity": "playwright test -c design-parity/playwright.config.ts"
+    "design-parity": "playwright test -c design-parity/playwright.config.ts",
+    "design-parity:update": "bash design-parity/update-baselines.sh"
   },
   "dependencies": {
     "@bacons/apple-targets": "5.0.0",
     "@expo-google-fonts/noto-sans": "^0.4.2",
     "@expo/metro-runtime": "~58.0.17",
     "@expo/vector-icons": "^15.1.1",
+    "@gorhom/bottom-sheet": "^5.2.14",
     "@noble/ciphers": "^2.4.0",
     "@noble/hashes": "^2.4.0",
     "@react-native-community/netinfo": "12.0.1",
@@ -34,6 +36,7 @@
     "expo-document-picker": "~58.0.5",
     "expo-file-system": "~58.0.16",
     "expo-font": "~58.0.12",
+    "expo-haptics": "~58.0.8",
     "expo-linking": "~58.0.17",
     "expo-router": "~58.0.33",
     "expo-secure-store": "~58.0.3",
@@ -48,9 +51,12 @@
     "react-dom": "19.3.1",
     "react-native": "0.88.1",
     "react-native-ble-plx": "^3.5.1",
+    "react-native-gesture-handler": "~3.3.0",
+    "react-native-reanimated": "4.7.1",
     "react-native-safe-area-context": "~5.11.1",
     "react-native-screens": "~4.30.1",
-    "react-native-sherpa-onnx": "~0.4.4"
+    "react-native-sherpa-onnx": "~0.4.4",
+    "react-native-worklets": "0.13.0"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

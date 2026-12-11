@@ -1,3 +1,5 @@
+import { Platform } from 'react-native';
+
 // The Rubric palette (design/brand/tokens.json) for light and dark, plus the info and wait colours the status pills
 // use (from the CSS variables of design/scr-2-v1/scr-2-v1-mockups.html). Token names match the web app's `--color-<name>`.
 export type ThemeColors = {
@@ -99,3 +101,47 @@ export const fonts = {
   semibold: 'NotoSans_600SemiBold',
   bold: 'NotoSans_700Bold',
 } as const;
+
+// Menlo on iOS, the system monospace elsewhere.
+export const mono = Platform.select({ ios: 'Menlo', default: 'monospace' });
+
+export type TypeStyle = { fontSize: number; lineHeight: number; fontFamily: string };
+
+// The type scale (design/scr-1133-phone-density/png/scale-light.png). Unnamed weights are regular; another weight is
+// `[type.body, { fontFamily: fonts.bold }]`.
+export const type = {
+  caption: { fontSize: 11, lineHeight: 14, fontFamily: fonts.semibold },
+  meta: { fontSize: 12, lineHeight: 16, fontFamily: fonts.regular },
+  small: { fontSize: 13, lineHeight: 18, fontFamily: fonts.regular },
+  body: { fontSize: 15, lineHeight: 20, fontFamily: fonts.regular },
+  transcript: { fontSize: 16, lineHeight: 22, fontFamily: fonts.regular },
+  title: { fontSize: 18, lineHeight: 24, fontFamily: fonts.bold },
+  screen: { fontSize: 22, lineHeight: 28, fontFamily: fonts.bold },
+  display: { fontSize: 44, lineHeight: 52, fontFamily: mono },
+} as const satisfies Record<string, TypeStyle>;
+
+export const space = { xs: 4, s: 8, m: 12, l: 16, xl: 24, xxl: 32, edge: 16, inset: 12 } as const;
+
+export const radius = { card: 12, sheet: 20, pill: 999, control: 10 } as const;
+
+// Element heights in dp.
+export const size = {
+  listRow2: 58,
+  listRow1: 48,
+  settingsRow: 56,
+  navBar: 52,
+  navBarTabRoot: 56,
+  tabBar: 58,
+  chip: 32,
+  button: 44,
+  buttonSmall: 36,
+  miniPlayer: 56,
+  recordingTabs: 40,
+  banner: 40,
+  fab: 60,
+  recordButton: 72,
+  touchTarget: 44,
+} as const;
+
+// Spread onto chrome Text (headers, pills, buttons, tab labels, chips). Body and transcript text scale fully.
+export const chromeText = { maxFontSizeMultiplier: 1.2 } as const;
