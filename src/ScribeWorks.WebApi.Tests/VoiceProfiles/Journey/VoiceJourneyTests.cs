@@ -199,7 +199,7 @@ public class VoiceJourneyTests : VoiceJourneyFixture
     }
 
     private static string ExpiresLabel(DateTimeOffset on)
-        => $"Deleted on {on.ToString("d MMM yyyy", CultureInfo.InvariantCulture)} if you don't sign in before then";
+        => $"Deleted on {on.ToString("d MMM yyyy", CultureInfo.InvariantCulture)} if you don't sign in before then · Voice profiles and the law";
 
     private static float[] PrintOf(JsonNode download)
     {

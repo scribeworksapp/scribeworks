@@ -16,6 +16,8 @@ public static class VoiceLabels
 
     public const string REMOVES_IT = "Removes it at next sync";
 
+    public const string NOT_USED_UNTIL_SIGN = "not used until you sign";
+
     private const string DATE_FORMAT = "d MMM yyyy";
 
     public static string Retention(int unusedMonths) => $"Deleted automatically if you don't sign in for {Months(unusedMonths)}.";
@@ -27,7 +29,7 @@ public static class VoiceLabels
         => new(
             $"Made {Date(madeAt)}",
             $"Read a passage · {(int)Math.Round(speechMs / 1000.0)} s of speech",
-            $"Deleted on {Date(expiresAt)} if you don't sign in before then",
+            $"Deleted on {Date(expiresAt)} if you don't sign in before then · Voice profiles and the law",
             $"Signed by {signedName} on {Date(signedAt)}");
 
     public static string Synced(DateTimeOffset syncedAt, DateTimeOffset now)

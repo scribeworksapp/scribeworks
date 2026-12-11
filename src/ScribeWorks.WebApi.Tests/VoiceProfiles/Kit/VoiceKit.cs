@@ -49,7 +49,15 @@ public sealed class VoiceKit(IServiceProvider services)
             var user = await UserAsync(db, email);
             var at = createdAt ?? scope.GetRequiredService<TimeProvider>().GetUtcNow();
             var settings = await db.ServerSettings.AsNoTracking().SingleAsync(s => s.Id == ServerSettings.ROW_ID);
-            var consent = ConsentedEvent(user.Id, user.Name, consentVersion, at, policyUrl ?? settings.VoicePolicyUrl);
+            var consent = ConsentedEvent(
+                user.Id,
+                user.Name,
+                consentVersion,
+                at,
+                policyUrl ?? settings.VoicePolicyUrl,
+                "en-GB",
+                "web",
+                null);
             db.VoiceEvents.Add(consent);
             db.VoiceProfiles.Add(new VoiceProfile
             {
@@ -68,16 +76,44 @@ public sealed class VoiceKit(IServiceProvider services)
     }
 
     // Writes any event with Client "web" and returns its Id. A Consented one carries the same fields SeedProfileAsync gives.
-    public async Task<Guid> SeedEventAsync(string email, VoiceEventKind kind, DateTimeOffset at, string? policyUrl = null)
+    public async Task<Guid> SeedEventAsync(
+        string email,
+        VoiceEventKind kind,
+        DateTimeOffset at,
+        string? policyUrl = null,
+        string? signedName = null,
+        string? locale = null,
+        string? client = null,
+        string? consentHash = null)
     {
         var id = Guid.NewGuid();
         await ChangeAsync(async (db, scope) =>
         {
             var user = await UserAsync(db, email);
             var settings = await db.ServerSettings.AsNoTracking().SingleAsync(s => s.Id == ServerSettings.ROW_ID);
-            var url = policyUrl ?? settings.VoicePolicyUrl;
+            var resolvedClient = client ?? "web";
+            var url = policyUrl;
+            if (url == null && resolvedClient == "web")
+            {
+                url = settings.VoicePolicyUrl;
+            }
+
+            string? resolvedLocale = locale;
+            if (resolvedLocale == null && resolvedClient == "web")
+            {
+                resolvedLocale = "en-GB";
+            }
+
             var voiceEvent = kind == VoiceEventKind.Consented
-                ? ConsentedEvent(user.Id, user.Name, "1", at, url)
+                ? ConsentedEvent(
+                    user.Id,
+                    signedName ?? user.Name,
+                    "1",
+                    at,
+                    url,
+                    resolvedLocale,
+                    resolvedClient,
+                    consentHash)
                 : new VoiceEvent { UserId = user.Id, Kind = kind, At = at, Client = "web" };
             voiceEvent.Id = id;
             db.VoiceEvents.Add(voiceEvent);
@@ -201,18 +237,26 @@ public sealed class VoiceKit(IServiceProvider services)
         return speakers.Select(s => new SpeakerMatchRead(s.Number, s.Name, s.VoiceMatch, s.VoiceScore, s.VoiceModelSha)).ToList();
     }
 
-    private static VoiceEvent ConsentedEvent(Guid userId, string name, string version, DateTimeOffset at, string? policyUrl)
+    private static VoiceEvent ConsentedEvent(
+        Guid userId,
+        string name,
+        string version,
+        DateTimeOffset at,
+        string? policyUrl,
+        string? locale,
+        string client,
+        string? consentHash)
         => new()
         {
             Id = Guid.NewGuid(),
             UserId = userId,
             Kind = VoiceEventKind.Consented,
             At = at,
-            Client = "web",
+            Client = client,
             SignedName = name,
-            Locale = "en-GB",
+            Locale = locale,
             ConsentVersion = version,
-            ConsentHash = new string('0', 64),
+            ConsentHash = consentHash ?? new string('0', 64),
             PolicyUrl = policyUrl,
         };
 
