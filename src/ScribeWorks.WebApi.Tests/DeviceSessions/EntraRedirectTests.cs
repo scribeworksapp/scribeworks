@@ -15,7 +15,7 @@ public class EntraRedirectTests : DeviceSignInFixture
 
     private const string CLIENT = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee";
 
-    private const string SCOPE = "https://scribe-example.msappproxy.net/user_impersonation";
+    private const string SCOPE = "https://scribe.example.com/user_impersonation";
 
     protected override Dictionary<string, string?> ExtraConfig => new()
     {

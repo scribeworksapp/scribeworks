@@ -18,7 +18,7 @@ describe('httpAiApi', () => {
       entra: {
         tenant: '11111111-2222-3333-4444-555555555555',
         clientId: 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee',
-        scope: 'https://scribe-example.msappproxy.net/user_impersonation',
+        scope: 'https://scribe.example.com/user_impersonation',
       },
     });
     const authHeaders = createAuthHeaderSource(

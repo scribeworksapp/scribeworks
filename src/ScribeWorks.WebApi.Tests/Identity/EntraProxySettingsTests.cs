@@ -11,7 +11,7 @@ public class EntraProxySettingsTests
 
     private const string CLIENT = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee";
 
-    private const string SCOPE = "https://scribe-example.msappproxy.net/user_impersonation";
+    private const string SCOPE = "https://scribe.example.com/user_impersonation";
 
     private const string TENANT_SENTINEL = "tenant-sentinel-value";
 
