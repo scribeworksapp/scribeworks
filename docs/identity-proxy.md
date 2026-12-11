@@ -158,7 +158,8 @@ oauth2-proxy, Cloudflare Access, and similar products. They are not where the ph
 
 Use this section when ScribeWorks is published as an App Proxy enterprise application with **pre-authentication** set to
 **Microsoft Entra ID**. That applies to the whole published URL unless you add a separate Passthrough application for part of
-the path (see above). If App Proxy is not in the path, ignore this section and follow the rest of this page as written.
+the path (see above). If you do publish the phone's paths that way, the phone works as in [The phone](#the-phone) above and you
+do not need this section. If App Proxy is not in the path, ignore this section and follow the rest of this page as written.
 
 ### Entra app registration for the phone
 
@@ -181,9 +182,6 @@ native client application for App Proxy; the names below match the Entra admin c
      any scope under `msappproxy.net` without checking the App Proxy app, and the phone would receive a token for the wrong
      resource.
 
-The store apps use bundle / package `app.scribeworks.mobile`. The mobile app signs in with authorization code and PKCE in the
-system browser (Expo), not MSAL, so you do not need an Android signature hash from the repo for this registration.
-
 ### Server settings
 
 Set all three Entra proxy variables or leave all three unset. If only one or two are set, the server stops at startup and names
@@ -202,9 +200,11 @@ stays tenant-agnostic. You still set them on the server.
 If phones reach the server on another hostname, add that origin to `SCRIBEWORKS_EXTRA_PUBLIC_URLS`. If the hostname on the sign-in
 reply is not listed, the phone ignores the redirect.
 
-With **Translate URLs in headers** enabled on the App Proxy application, the `Host` header ScribeWorks sees is the internal
-back-end host. Keep `SCRIBEWORKS_PUBLIC_URL` and any `SCRIBEWORKS_EXTRA_PUBLIC_URLS` entries set to the external URL the phone
-uses, not that internal name.
+Only when the App Proxy application's **internal URL** uses a different hostname from its **external URL** and **Translate URLs in
+headers** is enabled does ScribeWorks see the internal host in `Host`. Then an `SCRIBEWORKS_EXTRA_PUBLIC_URLS` entry for the
+external hostname does not match, and the phone's sign-in issuer comes from `SCRIBEWORKS_PUBLIC_URL` alone. Set that variable to the
+external URL the phone uses, and do not list the internal hostname in `SCRIBEWORKS_EXTRA_PUBLIC_URLS`. When internal and external
+URLs share the same hostname, nothing changes here and `SCRIBEWORKS_EXTRA_PUBLIC_URLS` works as described above.
 
 ### What the phone sends
 
@@ -236,10 +236,14 @@ device**. The app does not use the device code flow, so a tenant-wide block on d
 
 ### Checking the App Proxy setup
 
-1. On the phone, add the App Proxy external URL. Instead of "not a ScribeWorks server," the app should open the system browser for
-   Microsoft sign-in (the probe followed App Proxy to `login.microsoftonline.com`).
-2. Complete sign-in: sign in to Microsoft, then open the ScribeWorks confirm page in the browser. A second Microsoft sign-in may
-   appear there if the session from the first leg expired. Enter the code in the app.
+1. On the phone, type the App Proxy external URL. Instead of "not a ScribeWorks server," the app should open the system browser
+   (it recognised App Proxy on the address).
+2. The browser opens the ScribeWorks confirm page; App Proxy's Microsoft sign-in appears in front of it. Sign in to Microsoft in
+   the browser (App Proxy asks first) and press **Continue** on the confirm page. The browser returns to the app through
+   `scribeworks://signed-in` with the Entra settings in the redirect; nobody types a code. The app then always opens Microsoft
+   sign-in once more (`scribeworks://entra-signed-in`) for its own access token. That step comes after the confirm page, because
+   the phone learns the client ID and scope only from that redirect. With an existing browser session this usually passes straight
+   through.
 3. In Entra **Sign-in logs**, find a successful sign-in for the new public client application.
 4. Record and upload on the phone.
 
