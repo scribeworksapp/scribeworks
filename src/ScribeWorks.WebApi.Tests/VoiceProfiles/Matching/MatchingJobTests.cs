@@ -85,6 +85,24 @@ public class MatchingJobTests : VoiceJobsFixture
     }
 
     [Test]
+    public async Task IdentifyAgain_WhenHandNamedSpeakerScoresAsOwner_ShouldLeaveMatchNone()
+    {
+        var (_, client) = await PersonWithProfileAsync();
+        ScriptVoices();
+        var id = await RunAsync(client, "named-never-suggested");
+        await RenameAsync(client, id, 2, "Mara Okafor");
+        ScriptVoices(Other(7), Owner(3), Other(5));
+
+        await IdentifyAgainAsync(client, id, keepFixes: true);
+
+        var mara = (await Voice.ReadSpeakerMatchesAsync(id)).Single(r => r.Number == 2);
+        mara.Name.ShouldBe("Mara Okafor");
+        mara.VoiceMatch.ShouldBe(VoiceMatch.None);
+        mara.VoiceScore.ShouldBeNull();
+        mara.VoiceModelSha.ShouldBeNull();
+    }
+
+    [Test]
     public async Task Job_ShouldNeverRenameAHandNamedSpeaker()
     {
         var (_, client) = await PersonWithProfileAsync();
@@ -97,8 +115,9 @@ public class MatchingJobTests : VoiceJobsFixture
 
         var owner = (await Voice.ReadSpeakerMatchesAsync(id)).Single(r => r.Number == 2);
         owner.Name.ShouldBe("Mara");
-        owner.VoiceMatch.ShouldBe(VoiceMatch.Suggested);
-        owner.VoiceScore.ShouldNotBeNull().ShouldBe(1.0, 1e-6);
+        owner.VoiceMatch.ShouldBe(VoiceMatch.None);
+        owner.VoiceScore.ShouldBeNull();
+        owner.VoiceModelSha.ShouldBeNull();
     }
 
     [Test]

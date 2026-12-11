@@ -35,6 +35,12 @@ public static class MatchApplier
             return;
         }
 
+        // A name the person gave by hand is never matched or suggested (D23, D30).
+        if (!string.IsNullOrWhiteSpace(speaker.Name) && speaker.VoiceMatch != VoiceMatch.Matched)
+        {
+            return;
+        }
+
         var kind = target.Kind;
         var mayBeMatched = !confirmedExists && (string.IsNullOrWhiteSpace(speaker.Name) || speaker.VoiceMatch == VoiceMatch.Matched);
         if (kind == VoiceMatch.Matched && !mayBeMatched)
