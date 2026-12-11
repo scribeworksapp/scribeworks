@@ -9,6 +9,7 @@ import type { RecordingSpeakers, SpeakersApi } from '../../core/speakers/Speaker
 import { ApiFailure } from '../../core/upload/RecordingsApi';
 import { createFakeLiveConnection } from '@scribeworks/core/testing';
 import { ServicesProvider } from '../../services/ServicesProvider';
+import { ToastProvider } from '../../theme/Toast';
 import { setupWithSpeakers } from '../../test-support/recordingPage';
 import { signedInTestStore } from '../../testing/signedInTestSession';
 import { RecordingScreen } from './RecordingScreen';
@@ -21,6 +22,7 @@ jest.mock('expo-router', () => ({
   useRouter: () => ({ back: jest.fn() }),
   useLocalSearchParams: () => ({ id: 'rec-1' }),
   useIsFocused: () => true,
+  Stack: jest.requireActual('../../test-support/expoRouterStack').Stack,
 }));
 
 // What each part was last given, so a spec can call its callbacks. The real part still draws.
@@ -89,15 +91,17 @@ describe('recording screen naming flow', () => {
     const unnamed = golden.speakers.rows.find((r) => r.name === null);
     if (!unnamed) throw new Error('the golden has no unnamed speaker');
     await render(
-      <ServicesProvider
-        overrides={withSessionAuth(createFakeSessionStore(), {
-          repo,
-          pipeline: createFakePipeline(),
-          speakers,
-        })}
-      >
-        <RecordingScreen />
-      </ServicesProvider>,
+      <ToastProvider>
+        <ServicesProvider
+          overrides={withSessionAuth(createFakeSessionStore(), {
+            repo,
+            pipeline: createFakePipeline(),
+            speakers,
+          })}
+        >
+          <RecordingScreen />
+        </ServicesProvider>
+      </ToastProvider>,
     );
 
     await fireEvent.press(await screen.findByTestId(`speaker-name-${unnamed.id}`));

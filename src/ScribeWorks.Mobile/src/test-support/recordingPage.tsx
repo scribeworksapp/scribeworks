@@ -17,6 +17,7 @@ import { ApiFailure } from '../core/upload/RecordingsApi';
 import { createFakeRecordingsApi, createFakeUploadSettings } from '../core/upload/fakeUpload';
 import { createFakeWebhooksApi } from '../core/webhooks/fakeWebhooksApi';
 import { RecordingScreen } from '../screens/recording/RecordingScreen';
+import { ToastProvider } from '../theme/Toast';
 import { ServicesProvider } from '../services/ServicesProvider';
 import { signedInTestStore } from '../testing/signedInTestSession';
 import { withSessionAuth } from '../testing/withSessionAuth';
@@ -75,9 +76,11 @@ export async function setupRecording(
     ...(authHeaders ? { authHeaders } : {}),
   };
   await render(
-    <ServicesProvider overrides={services}>
-      <RecordingScreen now={() => fixedNow} />
-    </ServicesProvider>,
+    <ToastProvider>
+      <ServicesProvider overrides={services}>
+        <RecordingScreen now={() => fixedNow} />
+      </ServicesProvider>
+    </ToastProvider>,
   );
   await screen.findByText('Hello there');
   return { repo, pipeline, webhooks, speakerWindows };
@@ -118,17 +121,19 @@ export async function setupCleanup(
   speakers.failWith('get', new ApiFailure('offline'));
   const session = live ? signedInTestStore() : createFakeSessionStore();
   await render(
-    <ServicesProvider
-      overrides={withSessionAuth(session, {
-        repo,
-        api,
-        pipeline: createFakePipeline(),
-        speakers,
-        ...(live ? { live: () => live } : {}),
-      })}
-    >
-      <RecordingScreen />
-    </ServicesProvider>,
+    <ToastProvider>
+      <ServicesProvider
+        overrides={withSessionAuth(session, {
+          repo,
+          api,
+          pipeline: createFakePipeline(),
+          speakers,
+          ...(live ? { live: () => live } : {}),
+        })}
+      >
+        <RecordingScreen />
+      </ServicesProvider>
+    </ToastProvider>,
   );
   return { api };
 }
@@ -173,16 +178,18 @@ export async function setupWithSpeakers({
   await repo.appendSegments('rec-1', [{ startMs: 0, endMs: 4000, text: 'Hello there' }]);
   if (serverId) await repo.update('rec-1', { serverId });
   await render(
-    <ServicesProvider
-      overrides={withSessionAuth(session, {
-        repo,
-        pipeline,
-        speakers,
-        ...(live ? { live: () => live } : {}),
-      })}
-    >
-      <RecordingScreen />
-    </ServicesProvider>,
+    <ToastProvider>
+      <ServicesProvider
+        overrides={withSessionAuth(session, {
+          repo,
+          pipeline,
+          speakers,
+          ...(live ? { live: () => live } : {}),
+        })}
+      >
+        <RecordingScreen />
+      </ServicesProvider>
+    </ToastProvider>,
   );
   await screen.findByText(recordingBase.title);
   return { repo, pipeline, fake };
@@ -225,16 +232,18 @@ export async function setupSummary(
   if (card instanceof Error) getSummary.mockRejectedValue(card);
   else if (card) api.summaries.set('srv-1', card);
   await render(
-    <ServicesProvider
-      overrides={withSessionAuth(createFakeSessionStore(), {
-        repo,
-        api,
-        pipeline: createFakePipeline(),
-        speakers,
-      })}
-    >
-      <RecordingScreen />
-    </ServicesProvider>,
+    <ToastProvider>
+      <ServicesProvider
+        overrides={withSessionAuth(createFakeSessionStore(), {
+          repo,
+          api,
+          pipeline: createFakePipeline(),
+          speakers,
+        })}
+      >
+        <RecordingScreen />
+      </ServicesProvider>
+    </ToastProvider>,
   );
   return { api, getSummary };
 }

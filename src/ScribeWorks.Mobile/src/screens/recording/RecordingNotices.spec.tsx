@@ -8,6 +8,7 @@ import { createFakeModelStore } from '../../core/transcribe/fakeTranscribe';
 import type { ModelStore } from '../../core/transcribe/ModelStore';
 import { ApiFailure } from '../../core/upload/RecordingsApi';
 import { ServicesProvider } from '../../services/ServicesProvider';
+import { ToastProvider } from '../../theme/Toast';
 import {
   cleanupGolden,
   recordingBase as base,
@@ -30,6 +31,7 @@ jest.mock('expo-router', () => ({
   useRouter: () => ({ back: jest.fn() }),
   useLocalSearchParams: () => ({ id: 'rec-1', ...mockParams }),
   useIsFocused: () => true,
+  Stack: jest.requireActual('../../test-support/expoRouterStack').Stack,
 }));
 // What each placeholder was last given, so a spec can call its callbacks.
 const mockProps: {
@@ -106,15 +108,17 @@ describe('recording', () => {
       state: () => ({ status: 'missing', progress: 0 }),
     };
     await render(
-      <ServicesProvider
-        overrides={withSessionAuth(createFakeSessionStore(), {
-          repo,
-          pipeline: createFakePipeline(),
-          models,
-        })}
-      >
-        <RecordingScreen />
-      </ServicesProvider>,
+      <ToastProvider>
+        <ServicesProvider
+          overrides={withSessionAuth(createFakeSessionStore(), {
+            repo,
+            pipeline: createFakePipeline(),
+            models,
+          })}
+        >
+          <RecordingScreen />
+        </ServicesProvider>
+      </ToastProvider>,
     );
     expect(await screen.findByText('Waiting for model')).toBeOnTheScreen();
     expect(screen.queryByText(/Transcribing/)).toBeNull();
