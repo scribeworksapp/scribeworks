@@ -2,8 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import * as Clipboard from 'expo-clipboard';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { act } from '@testing-library/react-native';
-import { Platform, Share } from 'react-native';
+import { Share } from 'react-native';
 import { useAudioPlayer } from 'expo-audio';
 import type { RecordingSpeakers } from '../../core/speakers/SpeakersApi';
 import type { SummaryCard } from '../../core/summary/types';
@@ -27,6 +26,18 @@ let mockId = 'shared-1';
 jest.mock('expo-router', () => ({
   useRouter: () => ({ back: mockBack }),
   useLocalSearchParams: () => ({ id: mockId }),
+  Stack: {
+    // The nav bar: the screen's title and what it puts at the right.
+    Screen: ({ options }: { options?: { title?: string; headerRight?: () => unknown } }) => {
+      const { Text, View } = jest.requireActual('react-native');
+      return (
+        <View testID="nav-bar">
+          <Text testID="nav-title">{options?.title}</Text>
+          {options?.headerRight?.() as never}
+        </View>
+      );
+    },
+  },
 }));
 
 const session = createFakeSessionStore({
@@ -45,18 +56,10 @@ async function setup(api: RecordingsApi = createFakeRecordingsApi()) {
   return api;
 }
 
-const originalOs = Platform.OS;
-
 describe('shared recording', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockId = 'shared-1';
-    // Jest's Modal never calls onDismiss, which iOS waits for before it runs a menu action.
-    Platform.OS = 'android';
-  });
-
-  afterEach(() => {
-    Platform.OS = originalOs;
   });
 
   it('shows the owner and the transcript', async () => {
@@ -70,7 +73,9 @@ describe('shared recording', () => {
   it('says whose recording it is and that it is view only', async () => {
     await setup();
     await screen.findByText('Okay, let us start.');
-    expect(screen.getByTestId('shared-banner')).toHaveTextContent(/Shared by Mia Chen · view only/);
+    expect(screen.getByTestId('shared-banner')).toHaveTextContent(/Mia Chen/);
+    expect(screen.getByTestId('shared-banner')).toHaveTextContent(/View only/);
+    expect(screen.getByLabelText('Shared by Mia Chen, view only')).toBeOnTheScreen();
   });
 
   it('streams the server audio with its bearer header', async () => {
@@ -99,11 +104,10 @@ describe('shared recording', () => {
             .map((t) => t.props.children)
             .join(' '),
       );
-    expect(names()).toEqual(['More', 'Play', '00:00:00 Okay, let us start.']);
+    expect(names()).toEqual(['More', '0:00 Okay, let us start.', 'Play']);
     await fireEvent.press(screen.getByLabelText('More'));
     const menu = within(screen.getByTestId('shared-recording-menu'));
     expect(menu.getAllByRole('button').map((b) => b.props.accessibilityLabel)).toEqual([
-      'Close menu',
       'Share transcript',
     ]);
     await fireEvent.press(menu.getByLabelText('Share transcript'));
@@ -154,7 +158,6 @@ describe('shared recording', () => {
     await fireEvent.press(screen.getByLabelText('More'));
     const menu = within(screen.getByTestId('shared-recording-menu'));
     expect(menu.getAllByRole('button').map((b) => b.props.accessibilityLabel)).toEqual([
-      'Close menu',
       'Copy summary',
       'Share summary',
       'Share transcript',
@@ -193,21 +196,32 @@ describe('shared recording', () => {
     expect(screen.queryByLabelText(`Name ${first.label}`)).not.toBeOnTheScreen();
   });
 
-  it('on iOS a menu action waits for the Modal to dismiss', async () => {
-    Platform.OS = 'ios';
-    const share = jest
-      .spyOn(Share, 'share')
-      .mockResolvedValue({ action: 'sharedAction', activityType: undefined });
+  it('SharedRecordingScreen: the menu opens in the shared sheet', async () => {
     await setup();
     await screen.findByText('Okay, let us start.');
+    expect(screen.queryByTestId('shared-recording-menu')).not.toBeOnTheScreen();
+
     await fireEvent.press(screen.getByLabelText('More'));
-    const onDismiss = screen.container.queryAll((i) => i.type === 'Modal')[0]?.props.onDismiss;
-    await fireEvent.press(
+
+    // The rows are the theme's SheetRows inside the one BottomSheet, which renders its body only while open.
+    expect(
       within(screen.getByTestId('shared-recording-menu')).getByLabelText('Share transcript'),
+    ).toBeOnTheScreen();
+  });
+
+  it('SharedRecordingScreen: title is in the nav bar', async () => {
+    await setup();
+    await screen.findByText('Okay, let us start.');
+
+    expect(within(screen.getByTestId('nav-bar')).getByTestId('nav-title')).toHaveTextContent(
+      'Voice note.m4a',
     );
-    expect(share).not.toHaveBeenCalled();
-    await act(async () => onDismiss?.());
-    expect(share).toHaveBeenCalledWith({ message: 'Voice note.m4a\n\nOkay, let us start.' });
+    expect(within(screen.getByTestId('nav-bar')).getByLabelText('More')).toBeOnTheScreen();
+  });
+
+  it('a transcript time is m:ss', async () => {
+    await setup();
+    expect(await screen.findByText('0:00')).toBeOnTheScreen();
   });
 
   it('a summary with owners and times shows the owner chip and timestamps, read only', async () => {

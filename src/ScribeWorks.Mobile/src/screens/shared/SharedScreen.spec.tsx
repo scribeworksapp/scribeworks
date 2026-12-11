@@ -11,6 +11,18 @@ const mockReplace = jest.fn();
 const mockPush = jest.fn();
 jest.mock('expo-router', () => ({
   useRouter: () => ({ replace: mockReplace, push: mockPush }),
+  Stack: {
+    // The nav bar: the screen's title and what it puts at the right.
+    Screen: ({ options }: { options?: { title?: string; headerRight?: () => unknown } }) => {
+      const { Text, View } = jest.requireActual('react-native');
+      return (
+        <View testID="nav-bar">
+          <Text testID="nav-title">{options?.title}</Text>
+          {options?.headerRight?.() as never}
+        </View>
+      );
+    },
+  },
 }));
 
 let mockFiles: ReturnType<typeof createFakeFilePorts>;
@@ -105,6 +117,29 @@ describe('shared', () => {
 
     await screen.findByText('1:01');
     expect(screen.queryByText(/ · /)).toBeNull();
+  });
+
+  it('SharedScreen: Add is busy and ignores a second tap', async () => {
+    share('content://memo');
+    const repo = createFakeRecordingsRepo();
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    const add = repo.add.bind(repo);
+    repo.add = async (...args) => {
+      await gate;
+      return add(...args);
+    };
+    const { pipeline } = await renderShared(repo);
+    await screen.findByText('Add and transcribe');
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Add and transcribe' }));
+    expect(await screen.findByRole('button', { name: 'Adding' })).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: 'Adding' }));
+    release();
+
+    await waitFor(() => expect(mockPush).toHaveBeenCalledTimes(1));
+    expect(await repo.list()).toHaveLength(1);
+    expect(pipeline.kicks).toBe(1);
   });
 
   it('same file twice opens existing', async () => {
