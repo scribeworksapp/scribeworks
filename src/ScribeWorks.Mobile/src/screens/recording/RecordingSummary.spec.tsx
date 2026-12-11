@@ -5,6 +5,8 @@ import { useAudioPlayer } from 'expo-audio';
 import type { SpeakerRow } from '../../core/speakers/SpeakersApi';
 import type { SummaryCard } from '../../core/summary/types';
 import { setupSummary as setup, summaryGolden as golden } from '../../test-support/recordingPage';
+import { mono } from '../../theme';
+import { SummaryProgress } from './summary/SummaryProgress';
 import { SummaryTab } from './summary/SummaryTab';
 
 jest.mock('expo-router', () => ({
@@ -76,13 +78,64 @@ describe('recording', () => {
   it('recording: progress shows part 3 of 5 in words', async () => {
     await setup(golden('summary-card-running'));
     expect(await screen.findByText('Summarising part 3 of 5')).toBeOnTheScreen();
-    expect(screen.getByLabelText('Part 2 done')).toBeOnTheScreen();
-    expect(screen.getByText('2 ✓')).toBeOnTheScreen();
-    expect(screen.getByLabelText('Part 3 in progress')).toBeOnTheScreen();
-    expect(screen.getByLabelText('Part 5')).toBeOnTheScreen();
+    // One status line with a bar: the parts are in its words and its progress, not a box each.
+    expect(screen.getByTestId('summary-status-bar')).toBeOnTheScreen();
     // The template is named once, not as a name plus the server's detail line.
     expect(screen.getAllByText(/Lecture/)).toHaveLength(1);
     expect(screen.getByText(/Closing the app doesn't stop it/)).toBeOnTheScreen();
+  });
+
+  it('SummaryTab: shows the overview and sections at the new sizes', async () => {
+    await render(
+      <SummaryTab
+        serverId="srv-1"
+        card={golden('summary-card-ready')}
+        loading={false}
+        onSeek={jest.fn()}
+      />,
+    );
+    expect(screen.getByText(/The team agreed to ship/)).toHaveStyle({
+      fontSize: 16,
+      lineHeight: 22,
+    });
+    expect(screen.getByText('Key points')).toHaveStyle({
+      fontSize: 11,
+      textTransform: 'uppercase',
+    });
+    expect(screen.getByText(/Match imports on a hash/)).toHaveStyle({
+      fontSize: 15,
+      lineHeight: 20,
+    });
+    expect(screen.getByText('12:18')).toHaveStyle({ fontSize: 13, fontFamily: mono });
+    expect(screen.queryByTestId('summary-template-chip')).toBeNull();
+  });
+
+  it('SummaryTabAccessory: shows the template label', async () => {
+    await setup(golden('summary-card-ready'));
+    expect(await screen.findByTestId('summary-template-chip')).toHaveTextContent(
+      'Meeting · detected',
+    );
+  });
+
+  it('SummaryProgress: one status line while the summary runs', async () => {
+    await render(<SummaryProgress card={golden('summary-card-running')} />);
+    expect(screen.getAllByTestId('summary-status-bar')).toHaveLength(1);
+    expect(screen.getByLabelText(/^Summarising part 3 of 5/)).toBeOnTheScreen();
+    expect(screen.queryByLabelText(/^Part \d/)).toBeNull();
+  });
+
+  it('SummaryTab: a time link seeks the player', async () => {
+    const onSeek = jest.fn();
+    await render(
+      <SummaryTab
+        serverId="srv-1"
+        card={golden('summary-card-ready')}
+        loading={false}
+        onSeek={onSeek}
+      />,
+    );
+    await fireEvent.press(screen.getByLabelText('Play from 12:18'));
+    expect(onSeek).toHaveBeenCalledWith(738_000);
   });
 
   it('recording: progress polls while a summary is running and stops when ready', async () => {
