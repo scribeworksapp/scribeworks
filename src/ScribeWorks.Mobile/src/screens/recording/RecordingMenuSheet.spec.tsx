@@ -208,6 +208,28 @@ describe('RecordingMenuSheet', () => {
     ).toBeOnTheScreen();
   });
 
+  it('RecordingMenuSheet: a retry after a failed save keeps its flip while the error clears', async () => {
+    const failed = "Couldn't reach the server. Try again when you're online.";
+    const view = (error: string | null) => (
+      <ToastProvider>
+        <RecordingMenuSheet {...props({ webhookError: error })} />
+      </ToastProvider>
+    );
+    const { rerender } = await render(view(null));
+    await fireEvent.press(screen.getByLabelText('Send to webhooks'));
+    await rerender(view(failed));
+    expect(screen.getByLabelText('Send to webhooks').props.accessibilityState.checked).toBe(true);
+
+    // The retry flips the switch, and the page clears the error before it saves again.
+    await fireEvent.press(screen.getByLabelText('Send to webhooks'));
+    await rerender(view(null));
+    expect(screen.getByLabelText('Send to webhooks').props.accessibilityState.checked).toBe(false);
+
+    // The same failure again still puts it back.
+    await rerender(view(failed));
+    expect(screen.getByLabelText('Send to webhooks').props.accessibilityState.checked).toBe(true);
+  });
+
   it('sheet: every row has the label and its sub-line as the hint', async () => {
     await mount(<RecordingMenuSheet {...props()} />);
     expect(

@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import type { WebhooksSummary } from '../../core/webhooks/WebhooksApi';
 import { chromeText, Icon, size, space, Toggle, type, useTheme, useToast } from '../../theme';
@@ -31,12 +31,18 @@ export function SendToWebhooksRow({
   onChange: (send: boolean) => Promise<void>;
 }) {
   const { colors } = useTheme();
-  // Held in a ref: the toaster changes identity on every toast, and showing one must not run this effect again.
-  const toast = useRef(useToast());
-  toast.current = useToast();
+  const toast = useToast();
   useEffect(() => {
-    if (error) toast.current.show(error, { tone: 'error' });
-  }, [error]);
+    if (error) toast.show(error, { tone: 'error' });
+  }, [error, toast]);
+  // Each failed save is a new error (the page clears it before every try). Counting them, not keying on the text,
+  // remounts the switch once per failure and leaves a retry's optimistic flip alone while the error clears.
+  const [lastError, setLastError] = useState(error);
+  const [failures, setFailures] = useState(0);
+  if (error !== lastError) {
+    setLastError(error);
+    if (error) setFailures(failures + 1);
+  }
   return (
     <View style={styles.row} testID="send-to-webhooks-row">
       <View style={styles.iconColumn}>
@@ -50,9 +56,9 @@ export function SendToWebhooksRow({
           {sendToWebhooksHint(value, summary)}
         </Text>
       </View>
-      {/* Remounting on a new error puts the switch back on `value`, which the failed save left alone. */}
+      {/* Remounting on a failure puts the switch back on `value`, which the failed save left alone. */}
       <Toggle
-        key={error ?? 'saved'}
+        key={failures}
         value={value}
         accessibilityLabel="Send to webhooks"
         onChange={onChange}
