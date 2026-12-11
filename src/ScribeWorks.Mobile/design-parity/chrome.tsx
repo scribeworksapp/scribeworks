@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import { Stack } from 'expo-router';
 import { chromeText, fonts, Icon, size, space, type, useTheme, type IconName } from '../src/theme';
 import { harness, useHarnessVersion } from './harnessState';
 import type { Scenario } from './scenario';
@@ -47,7 +48,7 @@ function NavBar({ nav, tabRoot }: { nav: NonNullable<Scenario['nav']>; tabRoot: 
       <Text
         {...chromeText}
         numberOfLines={1}
-        style={[type.title, styles.title, { color: colors.ink }]}
+        style={[tabRoot ? type.screen : type.title, styles.title, { color: colors.ink }]}
       >
         {title}
       </Text>
@@ -99,13 +100,30 @@ const styles = StyleSheet.create({
   },
   back: { marginLeft: -space.xs },
   title: { flex: 1 },
+  headerRight: { width: 24, height: 24, borderRadius: 12, backgroundColor: '#888' },
   tabBar: { flexDirection: 'row', borderTopWidth: StyleSheet.hairlineWidth },
   tab: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 2 },
 });
 
 // The screens of the chrome's own scenarios (areas/theme-chrome.ts): the harness proves itself on these.
+// Sets its nav bar the way a route file does, with an inline headerRight, and re-renders on every harness touch as a
+// screen using audio or share intent does: the bar must settle instead of looping.
 export function TitleProbe() {
-  return <View testID="screen-chrome-nav" style={styles.fill} />;
+  useHarnessVersion();
+  return (
+    <View testID="screen-chrome-nav" style={styles.fill}>
+      <Stack.Screen
+        options={{
+          title: 'Voice profile',
+          headerRight: () => <View testID="probe-header-right" style={styles.headerRight} />,
+        }}
+      />
+    </View>
+  );
+}
+
+export function PlainProbe() {
+  return <View testID="screen-chrome-tabs" style={styles.fill} />;
 }
 
 export function RowsProbe() {

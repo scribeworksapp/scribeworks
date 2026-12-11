@@ -19,8 +19,8 @@ function probe(pick: (p: Probes) => ComponentType): Pick<Scenario, 'Screen' | 's
 }
 
 export const scenarios: Record<(typeof names)[number], Scenario> = {
-  'chrome-nav': { ...probe((p) => p.TitleProbe), nav: { title: 'Voice profile', back: true } },
-  'chrome-tabs': { ...probe((p) => p.TitleProbe), nav: { title: 'Settings' }, tabBar: 'settings' },
+  'chrome-nav': { ...probe((p) => p.TitleProbe), nav: { title: 'Fallback title', back: true } },
+  'chrome-tabs': { ...probe((p) => p.PlainProbe), nav: { title: 'Settings' }, tabBar: 'settings' },
   'chrome-rows': { ...probe((p) => p.RowsProbe), nav: { title: 'Rows' }, tabBar: 'recordings' },
   'chrome-font-scale': { ...probe((p) => p.FontScaleProbe), fontScale13: true },
 };

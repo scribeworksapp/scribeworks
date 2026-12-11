@@ -17,11 +17,21 @@ export const useFocusEffect = (effect: () => void | (() => void)) => useEffect(e
 // A route file's `<Stack.Screen options={{ title, headerRight }} />` hands its options to the harness's static nav bar.
 type ScreenOptions = { title?: string; headerRight?: () => ReactNode };
 function Screen({ options }: { options?: ScreenOptions }) {
+  // The nav bar reads the latest options on every render. It is told only when the title or the presence of a
+  // headerRight changes: an inline headerRight is a new function each render and must not re-render its own screen.
+  harness.nav.title = options?.title;
+  harness.nav.headerRight = options?.headerRight;
+  const hasHeaderRight = options?.headerRight !== undefined;
   useEffect(() => {
-    harness.nav.title = options?.title;
-    harness.nav.headerRight = options?.headerRight;
     touch();
-  }, [options?.title, options?.headerRight]);
+  }, [options?.title, hasHeaderRight]);
+  useEffect(
+    () => () => {
+      harness.nav.title = undefined;
+      harness.nav.headerRight = undefined;
+    },
+    [],
+  );
   return null;
 }
 export const Stack = { Screen };

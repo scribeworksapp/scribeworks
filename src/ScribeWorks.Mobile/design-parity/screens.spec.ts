@@ -44,7 +44,25 @@ test.describe('design parity', () => {
 
     const bar = page.getByTestId('nav-bar');
     await expect(bar.getByText('Voice profile', { exact: true })).toBeVisible();
+    await expect(bar.getByText('Fallback title', { exact: true })).toHaveCount(0);
     expect((await bar.boundingBox())?.height).toBe(52);
+  });
+
+  test('a screen with an inline headerRight settles instead of looping', async ({ page }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    await page.goto('/?screen=chrome-nav');
+
+    await expect(page.getByTestId('nav-bar').getByTestId('probe-header-right')).toBeVisible();
+    await page.waitForTimeout(500);
+    expect(errors).toEqual([]);
+  });
+
+  test('tab-root nav bar titles at the screen size', async ({ page }) => {
+    await page.goto('/?screen=chrome-tabs');
+
+    const title = page.getByTestId('nav-bar').getByText('Settings', { exact: true });
+    expect(await title.evaluate((e) => getComputedStyle(e).fontSize)).toBe('22px');
   });
 
   test('tab bar is 58 high', async ({ page }) => {
