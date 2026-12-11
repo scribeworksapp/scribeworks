@@ -1,3 +1,4 @@
+import type { AuthHeaderSource } from '../auth/AuthHeaderSource';
 import type { SessionStore } from '../core/session/SessionStore';
 import type {
   RecordingSpeakers,
@@ -19,16 +20,21 @@ interface RecordingPage {
 
 // Failures are ApiFailure as in httpRecordingsApi. 'offline' means the server could not be reached; 'unauthorized',
 // 'pending' and 'rejected' are about the account; 'client' with 404 or 400 means the server refused this request.
-export function createHttpSpeakersApi(session: SessionStore, ports: HttpPorts): SpeakersApi {
+export function createHttpSpeakersApi(
+  session: SessionStore,
+  ports: HttpPorts,
+  authHeaders: AuthHeaderSource,
+): SpeakersApi {
   async function send(path: string, init: RequestInit = {}) {
     const s = session.get();
     if (!s) throw new ApiFailure('unauthorized', undefined, 'Signed out');
     const base = s.serverUrl.replace(/\/+$/, '');
+    const auth = await authHeaders.headers();
     let response: Response;
     try {
       response = await ports.fetch(appUrl(base, path), {
         ...init,
-        headers: { Authorization: `Bearer ${s.secret}`, ...init.headers },
+        headers: { ...auth, ...init.headers },
       });
     } catch {
       throw new ApiFailure('offline', undefined, 'No connection to the server');

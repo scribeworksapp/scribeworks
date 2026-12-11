@@ -1,4 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import { createAuthHeaderSource } from '../auth/createAuthHeaderSource';
+import { createFakeAuthHeaderSource } from '../auth/fakeAuthHeaderSource';
+import { SCRIBEWORKS_KEY_HEADER } from '../auth/requestHeaders';
+import { createFakeEntraSignIn } from '../signIn/entra/fakeEntraSignIn';
+import { createFakeEntraTokenStore } from '../signIn/entra/fakeEntraTokenStore';
 import { createFakeSessionStore } from '../core/session/fakeSessionStore';
 import { ApiFailure } from '../core/upload/RecordingsApi';
 import { golden, shapeDiff } from '../upload/goldenShape';
@@ -28,7 +33,10 @@ function apiWith(answer: () => { status: number; body?: unknown } | Error) {
     },
     uploadFile: async () => ({ status: 200, body: '' }),
   };
-  return { api: createHttpSpeakersApi(session, ports), calls };
+  return {
+    api: createHttpSpeakersApi(session, ports, createFakeAuthHeaderSource(session)),
+    calls,
+  };
 }
 
 const page = golden('speakers/recording-page-speakers.json') as {
@@ -152,15 +160,55 @@ describe('httpSpeakersApi', () => {
   it('signed out is unauthorized without calling the server', async () => {
     const { api, calls } = apiWith(() => ({ status: 200, body: page }));
     const out = createFakeSessionStore(null);
-    const signedOut = createHttpSpeakersApi(out, {
-      fetch: async () => {
-        throw new Error('called');
+    const signedOut = createHttpSpeakersApi(
+      out,
+      {
+        fetch: async () => {
+          throw new Error('called');
+        },
+        uploadFile: async () => ({ status: 200, body: '' }),
       },
-      uploadFile: async () => ({ status: 200, body: '' }),
-    });
+      createFakeAuthHeaderSource(out),
+    );
 
     expect(await kindOf(signedOut.get('r1'))).toBe('unauthorized:undefined');
     expect(calls).toEqual([]);
     void api;
+  });
+
+  it('entra session sends Entra bearer and device key', async () => {
+    const entraSession = createFakeSessionStore({
+      serverUrl: 'https://scribe.example.com/',
+      secret: 'swd_secret',
+      deviceId: 'd1',
+      me: golden('identity/me.json') as never,
+      entra: {
+        tenant: '11111111-2222-3333-4444-555555555555',
+        clientId: 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee',
+        scope: 'https://scribe.example.com/user_impersonation',
+      },
+    });
+    const authHeaders = createAuthHeaderSource(
+      entraSession,
+      createFakeEntraTokenStore({
+        refreshToken: 'refresh',
+        access: { accessToken: 'entra-access', expiresAt: 9_999_999_999 },
+      }),
+      createFakeEntraSignIn(),
+      () => 0,
+    );
+    const calls: Call[] = [];
+    const ports: HttpPorts = {
+      fetch: async (url, init) => {
+        calls.push({ url: String(url), init });
+        return new Response(JSON.stringify(page), { status: 200 });
+      },
+      uploadFile: async () => ({ status: 200, body: '' }),
+    };
+    await createHttpSpeakersApi(entraSession, ports, authHeaders).get('r1');
+    expect(calls[0].init?.headers).toMatchObject({
+      Authorization: 'Bearer entra-access',
+      [SCRIBEWORKS_KEY_HEADER]: 'swd_secret',
+    });
   });
 });

@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import type { AuthHeaderSource } from '../auth/AuthHeaderSource';
+import { createFakeAuthHeaderSource } from '../auth/fakeAuthHeaderSource';
+import { SCRIBEWORKS_KEY_HEADER } from '../auth/requestHeaders';
 import { createFakeSessionStore } from '../core/session/fakeSessionStore';
+import { createEntraAuthHeaders, entraSession } from '../testing/entraTestAuth';
 import { ApiFailure } from '../core/upload/RecordingsApi';
 import type { ConsentRequest } from '../core/voice/types';
 import { voiceErrorCode } from '../core/voice/voiceErrorCode';
@@ -23,7 +27,7 @@ interface Call {
 
 type Answer = { status: number; body?: unknown } | Error;
 
-function apiWith(answer: () => Answer, store = session) {
+function apiWith(answer: () => Answer, store = session, authHeaders?: AuthHeaderSource) {
   const calls: Call[] = [];
   const ports: HttpPorts = {
     fetch: async (url, init) => {
@@ -44,7 +48,10 @@ function apiWith(answer: () => Answer, store = session) {
       return { status: a.status, body: JSON.stringify(a.body ?? '') };
     },
   };
-  return { api: createHttpVoiceProfileApi(store, ports), calls };
+  return {
+    api: createHttpVoiceProfileApi(store, ports, authHeaders ?? createFakeAuthHeaderSource(store)),
+    calls,
+  };
 }
 
 const base = 'https://scribe.example.com/api/app/voice-profile';
@@ -204,5 +211,38 @@ describe('httpVoiceProfileApi', () => {
       const { api } = apiWith(() => ({ status: 200, body: expected }));
       expect(shapeDiff(await call(api), expected), file).toEqual([]);
     }
+  });
+
+  it('entra session sends Entra bearer and device key', async () => {
+    const { sessionStore, authHeaders } = createEntraAuthHeaders(entraSession(), {
+      access: { accessToken: 'entra-access', expiresAt: 9_999_999_999 },
+    });
+    const { api, calls } = apiWith(
+      () => ({ status: 200, body: golden('voice-profiles/voice-profile-page-none.json') }),
+      sessionStore,
+      authHeaders,
+    );
+    await api.page();
+    expect(calls[0].headers).toMatchObject({
+      Authorization: 'Bearer entra-access',
+      [SCRIBEWORKS_KEY_HEADER]: 'swd_secret',
+    });
+  });
+
+  it('entra session sends Entra bearer on file upload', async () => {
+    const { sessionStore, authHeaders } = createEntraAuthHeaders(entraSession(), {
+      access: { accessToken: 'entra-access', expiresAt: 9_999_999_999 },
+    });
+    const { api, calls } = apiWith(
+      () => ({ status: 200, body: golden('voice-profiles/chunk-result-accepted.json') }),
+      sessionStore,
+      authHeaders,
+    );
+    await api.test('file:///test.m4a', 'audio/mp4');
+    expect(calls[0].headers).toMatchObject({
+      Authorization: 'Bearer entra-access',
+      [SCRIBEWORKS_KEY_HEADER]: 'swd_secret',
+      'Content-Type': 'audio/mp4',
+    });
   });
 });

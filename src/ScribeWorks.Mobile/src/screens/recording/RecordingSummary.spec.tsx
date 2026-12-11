@@ -4,7 +4,6 @@ import { join } from 'node:path';
 import { useAudioPlayer } from 'expo-audio';
 import { createFakePipeline } from '../../core/pipeline/fakePipeline';
 import { createFakeRecordingsRepo } from '../../core/recordings/fakeRecordingsRepo';
-import { createFakeSessionStore } from '../../core/session/fakeSessionStore';
 import { createFakeSpeakersApi } from '../../core/speakers/fakeSpeakersApi';
 import type { NewRecording, RecordingsRepo } from '../../core/recordings/RecordingsRepo';
 import type { SpeakerRow } from '../../core/speakers/SpeakersApi';
@@ -12,6 +11,8 @@ import type { SummaryCard } from '../../core/summary/types';
 import { ApiFailure } from '../../core/upload/RecordingsApi';
 import { createFakeRecordingsApi } from '../../core/upload/fakeUpload';
 import { ServicesProvider } from '../../services/ServicesProvider';
+import { createFakeSessionStore } from '../../core/session/fakeSessionStore';
+import { withSessionAuth } from '../../testing/withSessionAuth';
 import { RecordingScreen } from './RecordingScreen';
 import { SummaryTab } from './summary/SummaryTab';
 
@@ -56,13 +57,12 @@ async function setup(card: SummaryCard | Error | null, serverId: string | null =
   else if (card) api.summaries.set('srv-1', card);
   await render(
     <ServicesProvider
-      overrides={{
+      overrides={withSessionAuth(createFakeSessionStore(), {
         repo,
         api,
         pipeline: createFakePipeline(),
         speakers,
-        session: createFakeSessionStore(),
-      }}
+      })}
     >
       <RecordingScreen />
     </ServicesProvider>,

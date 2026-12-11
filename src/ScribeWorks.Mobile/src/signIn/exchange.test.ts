@@ -53,4 +53,39 @@ describe('exchange', () => {
   it('a body off the contract is an error, not a session', () => {
     expect(() => parseExchangeResponse('https://s', { secret: 'x' })).toThrow(ExchangeError);
   });
+
+  it('merges extra headers and keeps Content-Type', async () => {
+    const calls: { headers: HeadersInit }[] = [];
+    const fake = (async (_url: string, init: RequestInit) => {
+      calls.push({ headers: init.headers ?? {} });
+      return new Response(JSON.stringify(golden), { status: 201 });
+    }) as unknown as typeof fetch;
+
+    await exchangeCode(fake, 'https://scribe.example', 'c0de', 'v3rifier', {
+      Authorization: 'Bearer entra',
+    });
+
+    expect(calls[0]?.headers).toMatchObject({
+      'Content-Type': 'application/json',
+      Authorization: 'Bearer entra',
+    });
+  });
+
+  it('Content-Type wins when extraHeaders also sets it', async () => {
+    const calls: { headers: HeadersInit }[] = [];
+    const fake = (async (_url: string, init: RequestInit) => {
+      calls.push({ headers: init.headers ?? {} });
+      return new Response(JSON.stringify(golden), { status: 201 });
+    }) as unknown as typeof fetch;
+
+    await exchangeCode(fake, 'https://scribe.example', 'c0de', 'v3rifier', {
+      'Content-Type': 'text/plain',
+      Authorization: 'Bearer entra',
+    });
+
+    expect(calls[0]?.headers).toMatchObject({
+      'Content-Type': 'application/json',
+      Authorization: 'Bearer entra',
+    });
+  });
 });

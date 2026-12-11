@@ -42,14 +42,13 @@ function methodLine(method: SignInMethod | null, email: string | null): string |
 // signs out; the session can be ended from Settings › Phones on the web.
 export function AccountSection() {
   const { colors } = useTheme();
-  const { session } = useServices();
+  const { session, api, authHeaders } = useServices();
   const current = useSyncExternalStore(session.subscribe, session.get);
   const [busy, setBusy] = useState(false);
   const [method, setMethod] = useState<SignInMethod | null>(null);
   const [thisPhone, setThisPhone] = useState<ThisPhone | null>(null);
   const [sharedCount, setSharedCount] = useState<number | null>(null);
   const router = useRouter();
-  const { api } = useServices();
   const serverUrl = current?.serverUrl;
   const secret = current?.secret;
 
@@ -59,7 +58,8 @@ export function AccountSection() {
     let live = true;
     void (async () => {
       try {
-        const response = await fetch(appUrl(serverUrl, '/api/auth/options'));
+        const headers = await authHeaders.headers();
+        const response = await fetch(appUrl(serverUrl, '/api/auth/options'), { headers });
         if (!response.ok) return;
         const body = (await response.json()) as SignInMethod;
         if (live) setMethod(body);
@@ -70,7 +70,7 @@ export function AccountSection() {
     return () => {
       live = false;
     };
-  }, [serverUrl]);
+  }, [serverUrl, authHeaders]);
 
   // P15: This phone's name and sign-in date. If the call fails the row is left out and the rest of the section stays.
   useEffect(() => {
@@ -78,8 +78,9 @@ export function AccountSection() {
     let live = true;
     void (async () => {
       try {
+        const headers = await authHeaders.headers();
         const response = await fetch(appUrl(serverUrl, '/api/auth/device-sessions'), {
-          headers: { Authorization: `Bearer ${secret}` },
+          headers,
         });
         if (!response.ok) return;
         const body = (await response.json()) as { devices?: (ThisPhone & { current: boolean })[] };
@@ -93,7 +94,7 @@ export function AccountSection() {
     return () => {
       live = false;
     };
-  }, [serverUrl, secret]);
+  }, [serverUrl, secret, authHeaders]);
 
   // P15 › Your account: how many recordings others have shared with this person. A failed read leaves the count off.
   useEffect(() => {
@@ -119,9 +120,10 @@ export function AccountSection() {
     if (!current) return;
     setBusy(true);
     try {
+      const headers = await authHeaders.headers();
       await fetch(appUrl(current.serverUrl, '/api/auth/device-sessions/current'), {
         method: 'DELETE',
-        headers: { Authorization: `Bearer ${current.secret}` },
+        headers,
       });
     } catch {
       // Offline: still sign out here.
