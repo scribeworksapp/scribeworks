@@ -1,0 +1,151 @@
+import { act, fireEvent, render, screen, userEvent } from '@testing-library/react-native';
+import * as Haptics from 'expo-haptics';
+import { useReducedMotion } from 'react-native-reanimated';
+import { StyleSheet, Text } from 'react-native';
+import { createFakeHapticsSettings } from '../core/haptics/fakeHapticsSettings';
+import { ServicesProvider } from '../services/ServicesProvider';
+import { Banner } from './Banner';
+import { FadeInRise } from './FadeInRise';
+import { ProgressBar } from './ProgressBar';
+import { StatusLine } from './StatusLine';
+import { ToastProvider, useToast } from './Toast';
+
+function Trigger({ text, tone }: { text: string; tone?: 'info' | 'error' }) {
+  const toast = useToast();
+  return <Text onPress={() => toast.show(text, { tone })}>go</Text>;
+}
+
+async function renderToast(text: string, tone?: 'info' | 'error') {
+  await render(
+    <ServicesProvider overrides={{ hapticsSettings: createFakeHapticsSettings(true) }}>
+      <ToastProvider>
+        <Trigger text={text} tone={tone} />
+      </ToastProvider>
+    </ServicesProvider>,
+  );
+  await act(async () => undefined);
+}
+
+describe('Toast', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    jest.useFakeTimers();
+  });
+  afterEach(() => jest.useRealTimers());
+
+  it('Toast: shows the text and hides it', async () => {
+    await renderToast('Summary copied');
+    expect(screen.queryByText('Summary copied')).toBeNull();
+
+    await fireEvent.press(screen.getByText('go'));
+    expect(screen.getByText('Summary copied')).toBeOnTheScreen();
+    expect(Haptics.notificationAsync).not.toHaveBeenCalled();
+
+    await act(async () => {
+      jest.advanceTimersByTime(2600);
+    });
+    expect(screen.queryByText('Summary copied')).toBeNull();
+  });
+
+  it('Toast: an error toast plays the error haptic', async () => {
+    await renderToast('Could not save', 'error');
+
+    await fireEvent.press(screen.getByText('go'));
+
+    expect(screen.getByText('Could not save')).toBeOnTheScreen();
+    expect(Haptics.notificationAsync).toHaveBeenCalledWith(Haptics.NotificationFeedbackType.Error);
+  });
+});
+
+describe('StatusLine', () => {
+  it('StatusLine: one line with the stage text and a bar', async () => {
+    await render(
+      <StatusLine
+        testID="status"
+        text="Transcribing 54% · speakers on server"
+        progress={0.54}
+        tone="info"
+      />,
+    );
+
+    expect(screen.getByText('Transcribing 54%')).toBeOnTheScreen();
+    expect(screen.getByText(/speakers on server/)).toBeOnTheScreen();
+    expect(screen.getByTestId('status').props.accessibilityLabel).toBe(
+      'Transcribing 54% · speakers on server',
+    );
+    expect(StyleSheet.flatten(screen.getByTestId('status-bar-fill').props.style).width).toBe('54%');
+  });
+
+  it('StatusLine: calls onPress', async () => {
+    const onPress = jest.fn();
+    await render(<StatusLine testID="status" text="Queued" onPress={onPress} />);
+
+    await userEvent.press(screen.getByTestId('status'));
+
+    expect(onPress).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('Banner', () => {
+  it('Banner: shows +N and calls onMore', async () => {
+    const onMore = jest.fn();
+    await render(
+      <Banner tone="failed" text="Upload failed · server unreachable" more={1} onMore={onMore} />,
+    );
+
+    await fireEvent.press(screen.getByText('+1'));
+
+    expect(onMore).toHaveBeenCalledTimes(1);
+  });
+
+  it('Banner: action busy ignores a second press', async () => {
+    const onPress = jest.fn();
+    const { rerender } = await render(
+      <Banner tone="needs" text="No speakers" action={{ label: 'Upload audio', onPress }} />,
+    );
+    await fireEvent.press(screen.getByText('Upload audio'));
+    expect(onPress).toHaveBeenCalledTimes(1);
+
+    await rerender(
+      <Banner
+        tone="needs"
+        text="No speakers"
+        action={{ label: 'Upload audio', onPress, busy: true }}
+      />,
+    );
+    await fireEvent.press(screen.getByText('Upload audio'));
+    expect(onPress).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('motion helpers', () => {
+  beforeEach(() => jest.mocked(useReducedMotion).mockReturnValue(false));
+  afterEach(() => jest.mocked(useReducedMotion).mockReturnValue(false));
+
+  it('FadeInRise: a plain fade under Reduce Motion', async () => {
+    await render(
+      <FadeInRise testID="rise">
+        <Text>line</Text>
+      </FadeInRise>,
+    );
+    expect(StyleSheet.flatten(screen.getByTestId('rise').props.style).transform).toEqual([
+      { translateY: 8 },
+    ]);
+
+    jest.mocked(useReducedMotion).mockReturnValue(true);
+    await render(
+      <FadeInRise testID="rise-reduced">
+        <Text>line</Text>
+      </FadeInRise>,
+    );
+    expect(StyleSheet.flatten(screen.getByTestId('rise-reduced').props.style).transform).toEqual([
+      { translateY: 0 },
+    ]);
+  });
+
+  it('ProgressBar: fills to its value and clamps', async () => {
+    await render(<ProgressBar testID="bar" value={1.4} />);
+
+    expect(StyleSheet.flatten(screen.getByTestId('bar-fill').props.style).width).toBe('100%');
+  });
+});
