@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen, within } from '@testing-library/react-native';
 import { FlatList } from 'react-native';
 import { createFakeSpeakersApi } from '../../../core/speakers/fakeSpeakersApi';
 import type { RecordingSpeakers, SpeakerRow } from '../../../core/speakers/SpeakersApi';
@@ -65,6 +65,20 @@ describe('SpeakersTranscript', () => {
     expect(screen.getByText('Line 1.')).toBeTruthy();
     expect(screen.getByTestId('speaker-line-1').props.accessibilityState.selected).toBe(true);
     expect(screen.getByTestId('speaker-line-0').props.accessibilityState.selected).toBe(false);
+  });
+
+  it('Turns_TimeColumn_ShouldBeSizedToTheLongestTimeInTheWholeList', async () => {
+    // D5: an hour-long recording gives every turn the 56 dp column, not just the turn that passes the hour.
+    const view = await fakeView();
+    const last = view.segments.length - 1;
+    const segments = view.segments.map((line, i) =>
+      i === last ? { ...line, startMs: 3_600_000 } : line,
+    );
+    await mount({ ...view, segments });
+
+    expect(within(screen.getByTestId('speaker-line-0')).getByText(/^0:00/)).toHaveStyle({
+      width: 56,
+    });
   });
 
   it('Turns_PlayingPosition_ShouldHighlightTheLineAtThatPositionNotTheOneWithThatIndex', async () => {

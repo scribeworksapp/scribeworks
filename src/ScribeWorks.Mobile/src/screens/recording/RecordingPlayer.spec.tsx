@@ -1,4 +1,4 @@
-import { act, fireEvent, screen } from '@testing-library/react-native';
+import { act, fireEvent, screen, within } from '@testing-library/react-native';
 import { useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
 import { setupRecording as setup } from '../../test-support/recordingPage';
 import { remainingLabel, seekFraction, whenLabel } from './segmentLogic';
@@ -24,7 +24,8 @@ describe('recording', () => {
 
   it('recording: shows elapsed and remaining time', async () => {
     await setup();
-    expect(screen.getAllByText('00:00:00').length).toBeGreaterThan(1);
+    // The transcript's times are m:ss since REC-transcript (D5), so 00:00:00 is the player's elapsed time only.
+    expect(within(screen.getByTestId('recording-player')).getByText('00:00:00')).toBeOnTheScreen();
     expect(screen.getByText('-00:01:00')).toBeOnTheScreen();
   });
 });

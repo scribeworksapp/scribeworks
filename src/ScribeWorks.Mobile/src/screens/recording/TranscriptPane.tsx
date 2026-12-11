@@ -11,13 +11,15 @@ export function TranscriptPane({ page }: { page: RecordingPage }) {
   const { colors } = useTheme();
   const { speakersRecording, playingIndex } = page;
   const longestMs = page.rows.reduce((longest, r) => Math.max(longest, r.startMs), 0);
-  // Lines already there when the list first has any are not animated; later ones, while transcribing, fade in.
+  // Lines there when the pane mounts are not animated. A line that arrives while transcribing fades in, and keeps its
+  // FadeInRise wrapper after transcribing ends, so the row is not remounted.
   const present = useRef<Set<number> | null>(null);
-  if (present.current === null && page.rows.length > 0) {
-    present.current = new Set(page.rows.map((r) => r.startMs));
+  if (present.current === null) present.current = new Set(page.rows.map((r) => r.startMs));
+  const arrived = useRef(new Set<number>());
+  if (page.rec.stage === 'transcribing') {
+    for (const r of page.rows) if (!present.current.has(r.startMs)) arrived.current.add(r.startMs);
   }
-  const arriving = (startMs: number) =>
-    page.rec.stage === 'transcribing' && present.current !== null && !present.current.has(startMs);
+  const arriving = (startMs: number) => arrived.current.has(startMs);
   if (page.speakersState === 'done' && speakersRecording) {
     return (
       <SpeakersTranscript
