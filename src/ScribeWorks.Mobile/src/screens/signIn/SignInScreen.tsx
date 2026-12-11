@@ -11,7 +11,9 @@ import {
   View,
 } from 'react-native';
 import appIcon from '../../../assets/app-icon-1024.png';
+import { exchangeHeaders } from '../../auth/requestHeaders';
 import { ExchangeError, exchangeCode } from '../../signIn/exchange';
+import { EntraSignInError } from '../../signIn/entra/EntraSignIn';
 import {
   challengeFor,
   httpRefused,
@@ -57,12 +59,16 @@ const wrongServer = (origin: string): Failure => ({
 const SIGNED_OUT_NOTICE = 'This phone was signed out on the web.';
 const CANCELLED_NOTICE = 'Sign-in cancelled';
 const PENDING_MESSAGE = "An admin hasn't approved this account yet. Nothing uploads until they do.";
+const ENTRA_NOT_SET_UP: Failure = {
+  title: '',
+  text: "This server is behind Microsoft sign-in but isn't set up for the ScribeWorks app yet. Ask your admin.",
+};
 
 // P1: the person types their server, signs in with Google in the system browser (PKCE handoff, C4) and comes back with a
 // device session, which the gate then shows the app for.
 export function SignInScreen() {
   const { colors } = useTheme();
-  const { session } = useServices();
+  const { session, entraSignIn, entraTokens } = useServices();
   const [typed, setTyped] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<Failure | null>(null);
@@ -84,9 +90,8 @@ export function SignInScreen() {
     setPending(false);
     try {
       // S12: ask the typed address before the browser opens.
-      // TODO: when probeServer returns entra-app-proxy, run Entra sign-in before the device handoff.
-      if ((await probeServer(fetch, server)).kind !== 'scribeworks')
-        return fail(notAServer(server));
+      const probe = await probeServer(fetch, server);
+      if (probe.kind === 'not-scribeworks') return fail(notAServer(server));
 
       const verifier = newVerifier(randomBytes);
       const state = newState(randomBytes);
@@ -103,6 +108,29 @@ export function SignInScreen() {
       if (redirect.kind === 'foreign') return fail(wrongServer(server));
       if (redirect.kind === 'incomplete') return fail(GENERIC_ERROR);
 
+      if (probe.kind === 'entra-app-proxy' && !redirect.entra) return fail(ENTRA_NOT_SET_UP);
+
+      const needsEntra = redirect.entra !== undefined;
+      let exchangeAuth: Record<string, string> | undefined;
+      let entraSessionTokens: {
+        refreshToken: string;
+        accessToken: string;
+        expiresAt: number;
+      } | null = null;
+
+      if (needsEntra) {
+        try {
+          const entraTokensResult = await entraSignIn.signIn(redirect.entra!);
+          exchangeAuth = exchangeHeaders(entraTokensResult.accessToken);
+          entraSessionTokens = entraTokensResult;
+        } catch (error) {
+          if (error instanceof EntraSignInError && error.code === 'cancelled') {
+            return setCancelled(true);
+          }
+          return fail(GENERIC_ERROR);
+        }
+      }
+
       setSteps({
         server: 'done',
         signedIn: 'done',
@@ -110,7 +138,16 @@ export function SignInScreen() {
         ready: 'waiting',
         host: hostOf(server),
       });
-      const stored = await exchangeCode(fetch, server, redirect.code, verifier);
+      const stored = await exchangeCode(fetch, server, redirect.code, verifier, exchangeAuth);
+      if (entraSessionTokens) {
+        entraTokens.setRefreshToken(entraSessionTokens.refreshToken);
+        entraTokens.setAccess({
+          accessToken: entraSessionTokens.accessToken,
+          expiresAt: entraSessionTokens.expiresAt,
+        });
+      }
+      const sessionToStore =
+        redirect.entra !== undefined ? { ...stored, entra: redirect.entra } : stored;
       setSteps({
         server: 'done',
         signedIn: 'done',
@@ -121,7 +158,7 @@ export function SignInScreen() {
         email: stored.me.email ?? undefined,
       });
       setPending(stored.me.state === 'pending');
-      await session.set(stored);
+      await session.set(sessionToStore);
     } catch (failure) {
       // S10: an expired or reused code.
       const expired = failure instanceof ExchangeError && failure.code === 'sign_in_expired';
