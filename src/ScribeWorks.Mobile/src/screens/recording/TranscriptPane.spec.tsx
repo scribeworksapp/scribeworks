@@ -115,23 +115,29 @@ describe('recording with phone speakers', () => {
 
   it('P5: a fallback with Upload audio on shows the notice without the button', async () => {
     await setup({}, createFakeUploadSettings(), withFallback('skipped'));
-    expect(await screen.findByTestId('phone-speakers-notice')).toBeOnTheScreen();
-    expect(screen.getByText(/the speakers arrive after the audio uploads/)).toBeOnTheScreen();
-    expect(screen.queryByText('Upload audio for this one')).toBeNull();
+    // The notice is the banner now; the audio is on its way, so it has no button.
+    expect(await screen.findByTestId('notice-banner')).toHaveTextContent(
+      /Speakers.*this phone is too slow/,
+    );
+    expect(screen.queryByText('Upload audio')).toBeNull();
   });
 
   it('P5: a failed row with Upload audio on shows the notice without the button', async () => {
     await setup({}, createFakeUploadSettings(), withFallback('failed'));
-    expect(await screen.findByTestId('phone-speakers-notice')).toBeOnTheScreen();
-    expect(screen.queryByText('Upload audio for this one')).toBeNull();
+    expect(await screen.findByTestId('notice-banner')).toHaveTextContent(
+      /Speakers.*this phone couldn't finish/,
+    );
+    expect(screen.queryByText('Upload audio')).toBeNull();
   });
 
   it('P5: with Upload audio off the button shows', async () => {
     const off = createFakeUploadSettings();
     await off.set({ uploadAudio: false });
     await setup({}, off, withFallback('skipped'));
-    expect(await screen.findByTestId('phone-speakers-notice')).toBeOnTheScreen();
-    expect(screen.getByText('Upload audio for this one')).toBeOnTheScreen();
+    expect(await screen.findByTestId('notice-banner')).toHaveTextContent(
+      /Speakers.*this phone is too slow/,
+    );
+    expect(screen.getByText('Upload audio')).toBeOnTheScreen();
   });
 
   it('signed out: Play plays the local file without calling authHeaders', async () => {
@@ -197,8 +203,17 @@ describe('recording screen with speakers', () => {
     'Screen_WhenQueuedRunningOrFailed_ShouldMountIdentifyingLineAboveTheV1List (%s)',
     async (state) => {
       await setupWithSpeakers({ state });
-      await waitFor(() => expect(mockProps.line).toEqual({ state }));
 
+      // The identifying line is the status line while the server works and the banner when it failed.
+      if (state === 'failed') {
+        expect(await screen.findByTestId('notice-banner')).toHaveTextContent(
+          /couldn't be identified/,
+        );
+      } else {
+        expect(await screen.findByTestId('status-line')).toHaveTextContent(
+          /Finding speakers.*on your server/,
+        );
+      }
       expect(await screen.findByText('Hello there')).toBeOnTheScreen();
       expect(mockProps.transcript).toBeUndefined();
     },

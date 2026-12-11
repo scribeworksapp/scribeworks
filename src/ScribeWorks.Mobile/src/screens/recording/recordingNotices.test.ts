@@ -10,6 +10,7 @@ const golden = (name: string): CleanupView =>
   ) as CleanupView;
 
 const base: NoticeInput = {
+  onServer: false,
   stage: 'uploaded',
   progress: 1,
   audioUploaded: true,
@@ -75,4 +76,38 @@ describe('recordingNotices', () => {
     });
     expect(model.notices.map((n) => n.id)).toEqual(['summary-failure']);
   });
+
+  it('a recording on the server has no local pipeline line, so the clean-up line shows', () => {
+    const model = recordingNotices({
+      ...base,
+      onServer: true,
+      stage: 'uploading',
+      progress: 0.3,
+      cleanup: golden('cleanup-running'),
+    });
+    expect(model.statusLine?.text).toMatch(/^Cleaning up 40%/);
+    expect(model.statusLine?.steps).toBeUndefined();
+  });
+
+  it('retrying the speakers on the phone is a status line with its progress', () => {
+    const model = recordingNotices({ ...base, phoneFallback: true, retryProgress: 0.35 });
+    expect(model.statusLine).toMatchObject({
+      text: 'Finding speakers on this phone · 35%',
+      progress: 0.35,
+    });
+  });
+
+  it('the server finding speakers carries its percent as the bar', () => {
+    const model = recordingNotices({ ...base, speakersState: 'running', serverSpeakersPct: 20 });
+    expect(model.statusLine).toMatchObject({ progress: 0.2 });
+  });
+
+  it.each(['cleanup-none', 'cleanup-off', 'cleanup-failed'])(
+    '%s is a banner, not also a label in the tab row',
+    (name) => {
+      const model = recordingNotices({ ...base, cleanup: golden(name) });
+      expect(model.notices).toHaveLength(1);
+      expect(model.quietLabel).toBeUndefined();
+    },
+  );
 });

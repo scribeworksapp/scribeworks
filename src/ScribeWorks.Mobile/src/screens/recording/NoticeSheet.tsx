@@ -42,7 +42,7 @@ export function NoticeSheet({ open, onClose, notices, busyId, onAction }: Notice
 }
 
 const styles = StyleSheet.create({
-  list: { gap: space.l },
+  list: { gap: space.l, paddingHorizontal: space.edge },
   item: { gap: space.xs, alignItems: 'flex-start' },
   lead: { ...type.body, fontFamily: fonts.bold },
   detail: { ...type.small },

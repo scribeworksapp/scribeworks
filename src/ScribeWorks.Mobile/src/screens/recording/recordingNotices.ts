@@ -46,6 +46,8 @@ export interface QuietLabel {
 }
 
 export interface NoticeInput {
+  // The recording is on the server: its own work is the server's, so the local pipeline has no status line.
+  onServer: boolean;
   stage: PipelineStage;
   // 0 to 1, the stage's own progress.
   progress: number;
@@ -76,6 +78,7 @@ export interface RecordingNoticeModel {
 }
 
 function pipelineStatus(input: NoticeInput): StatusLineModel | undefined {
+  if (input.onServer) return undefined;
   const pct = Math.round(Math.min(1, Math.max(0, input.progress)) * 100);
   const progress = input.progress > 0 && input.progress < 1 ? input.progress : undefined;
   const phoneSkipped =
@@ -123,9 +126,21 @@ function pipelineStatus(input: NoticeInput): StatusLineModel | undefined {
 
 function followUpStatus(input: NoticeInput): StatusLineModel | undefined {
   if (!input.onTranscript) return undefined;
+  if (input.retryProgress !== null) {
+    const pct = Math.round(input.retryProgress * 100);
+    return {
+      text: `Finding speakers on this phone · ${pct}%`,
+      progress: input.retryProgress,
+      tone: 'info',
+    };
+  }
   if (input.speakersState === 'queued' || input.speakersState === 'running') {
     const pct = input.serverSpeakersPct === null ? '' : ` · ${input.serverSpeakersPct}%`;
-    return { text: `Finding speakers · on your server${pct}`, tone: 'info' };
+    return {
+      text: `Finding speakers · on your server${pct}`,
+      progress: input.serverSpeakersPct === null ? undefined : input.serverSpeakersPct / 100,
+      tone: 'info',
+    };
   }
   const view = input.cleanup;
   if (view && (view.state === 'queued' || view.state === 'running')) {
@@ -289,7 +304,8 @@ export function cleanupQuietLabel(view: CleanupView | null): QuietLabel | undefi
   if (view.state === 'notSetUp') {
     return { text: 'Clean-up not set up', reason: view.banner?.text };
   }
-  if (view.state === 'queued' || view.state === 'running') return undefined;
+  // Running is the status line; none, off and failed have a button, so they are the banner.
+  if (['queued', 'running', 'none', 'off', 'failed'].includes(view.state)) return undefined;
   return { text: view.banner?.kind === 'keptRaw' ? view.banner.title : view.pillLabel };
 }
 

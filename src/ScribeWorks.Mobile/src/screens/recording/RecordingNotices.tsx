@@ -20,6 +20,7 @@ import {
 function inputFrom(page: RecordingPage): NoticeInput {
   const { rec, speakerView } = page;
   return {
+    onServer: Boolean(rec.serverId),
     stage: rec.stage,
     progress: rec.progress,
     error: rec.error,
@@ -71,6 +72,8 @@ export function TabNotices({ page }: { page: RecordingPage }) {
   const [stepsOpen, setStepsOpen] = useState(false);
   const [noticesOpen, setNoticesOpen] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
+  // State updates after the render; two presses in one tick would both see busyId null, so the ref is the guard.
+  const busyRef = useRef(false);
   const [copiedShown, setCopiedShown] = useState(false);
   const copiedBefore = useRef(false);
   useEffect(() => {
@@ -93,11 +96,13 @@ export function TabNotices({ page }: { page: RecordingPage }) {
   // A slow action keeps its button busy until the call returns, so a second tap can't start it again.
   const run = async (notice: RecordingNotice) => {
     const action = notice.action;
-    if (!action || busyId !== null) return;
+    if (!action || busyRef.current) return;
+    busyRef.current = true;
     setBusyId(notice.id);
     try {
       await handlers[action.kind](action);
     } finally {
+      busyRef.current = false;
       setBusyId(null);
     }
   };
@@ -136,7 +141,7 @@ export function TabNotices({ page }: { page: RecordingPage }) {
       <BottomSheet
         open={stepsOpen}
         onClose={() => setStepsOpen(false)}
-        title="What's happening"
+        title="Processing"
         testID="steps-sheet"
       >
         <ProcessingSteps rec={page.rec} waitingForModel={page.waitingForModel} />

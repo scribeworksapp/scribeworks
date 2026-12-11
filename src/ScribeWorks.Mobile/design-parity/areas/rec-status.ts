@@ -1,5 +1,6 @@
 import { scenario } from './lazy';
 import type { Services } from '../../src/services/Services';
+import type { CleanupView } from '../../src/core/cleanup/types';
 import type { PipelineStage } from '../../src/core/recordings/types';
 import type { Scenario } from '../scenario';
 
@@ -14,7 +15,17 @@ export const names = [
 async function seedProcessing(stage: PipelineStage, progress: number): Promise<Partial<Services>> {
   const seeds = await import('../seeds');
   const services = await seeds.seedRecording();
-  await services.repo?.update('r1', { stage, progress, audioUploaded: false });
+  // The phone could not find the speakers, so P4's line says they are on the server and P4e's first step is the problem.
+  const speakers = {
+    state: 'failed',
+    tries: 2,
+    engine: null,
+    expected: null,
+    count: 0,
+    names: {},
+    where: 'server',
+  } as const;
+  await services.repo?.update('r1', { stage, progress, audioUploaded: false, speakers });
   return services;
 }
 
@@ -22,6 +33,12 @@ async function seedProcessing(stage: PipelineStage, progress: number): Promise<P
 async function seedServerFindingSpeakers(): Promise<Partial<Services>> {
   const seeds = await import('../seeds');
   const services = await seeds.seedNeedsAudio();
+  // P4b's tab row ends in the quiet "Not set up" label.
+  const notSetUp = (await import('../../../contracts/cleanup/cleanup-not-set-up.json')).default;
+  (services.api as ReturnType<typeof seeds.apiWithNoSummary> | undefined)?.cleanups.set(
+    'server-1',
+    notSetUp as CleanupView,
+  );
   const read = services.speakers?.get;
   if (services.speakers && read) {
     services.speakers.get = async (serverId) => {
@@ -52,7 +69,7 @@ export const scenarios: Record<(typeof names)[number], Scenario> = {
       open: async (page) => {
         await page.getByRole('button', { name: /^(Transcribing|Waiting)/ }).click();
       },
-      ready: "What's happening",
+      ready: 'Processing',
     },
   }),
   // The audio stayed on the phone: one banner with Upload audio.

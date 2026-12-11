@@ -27,11 +27,14 @@ describe('CleanupStatus', () => {
     expect(screen.queryByTestId('cleanup-status')).toBeNull();
   });
 
-  it('none: says not cleaned up and offers the mode menu', async () => {
-    await show(golden('cleanup-none'));
-    expect(screen.getByTestId('cleanup-pill')).toHaveTextContent('Not cleaned up');
-    expect(screen.getByLabelText(/Clean-up mode/)).toBeOnTheScreen();
-  });
+  it.each(['cleanup-none', 'cleanup-off', 'cleanup-failed'])(
+    '%s: no label, the banner says it',
+    async (name) => {
+      await show(golden(name));
+      expect(screen.queryByTestId('cleanup-pill')).toBeNull();
+      expect(screen.queryByLabelText(/Clean-up mode/)).toBeNull();
+    },
+  );
 
   it('notSetUp: a quiet label that explains itself on tap, with no mode menu', async () => {
     const { onExplain } = await show(golden('cleanup-not-set-up'));
@@ -61,11 +64,6 @@ describe('CleanupStatus', () => {
     expect(screen.getByTestId('cleanup-pill')).toHaveTextContent(view.banner!.title);
   });
 
-  it('failed: the label is in the danger colour', async () => {
-    await show(golden('cleanup-failed'));
-    expect(screen.getByTestId('cleanup-pill')).toHaveTextContent('Clean-up failed');
-  });
-
   it('the label opens the mode menu', async () => {
     const { onPickMode } = await show(golden('cleanup-ready'));
     await fireEvent.press(screen.getByLabelText(/Clean-up mode/));
@@ -75,7 +73,7 @@ describe('CleanupStatus', () => {
   it('shows the error of a failed start', async () => {
     await render(
       <CleanupStatus
-        view={golden('cleanup-failed')}
+        view={golden('cleanup-ready')}
         onPickMode={jest.fn()}
         onExplain={jest.fn()}
         error="Nope"

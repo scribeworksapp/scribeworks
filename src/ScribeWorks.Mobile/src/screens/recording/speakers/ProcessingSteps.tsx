@@ -177,7 +177,7 @@ export const ProcessingSteps: FC<ProcessingStepsProps> = ({ rec, waitingForModel
 
 const dot = 28; // P4e draws the step dots at 28 dp
 const styles = StyleSheet.create({
-  root: { gap: space.m, paddingVertical: space.s },
+  root: { gap: space.m, paddingVertical: space.s, paddingHorizontal: space.edge },
   step: { flexDirection: 'row', gap: space.m },
   stepGap: { paddingBottom: space.s },
   rail: { alignItems: 'center', width: dot },

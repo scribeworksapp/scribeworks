@@ -188,7 +188,7 @@ describe('recording clean-up', () => {
 
   it('while cleaning shows raw with the progress', async () => {
     await setupCleanup(cleanupGolden('cleanup-running'));
-    await screen.findByText('Hello there');
+    expect(await screen.findByText('Cleaning up 40%')).toBeOnTheScreen();
     expect(screen.getByText('Hello there')).toBeOnTheScreen();
     expect(screen.queryByTestId('cleanup-switch')).toBeNull();
   });
@@ -202,7 +202,7 @@ describe('recording clean-up', () => {
   it('reads again when the server says the recording changed', async () => {
     const live = createFakeLiveConnection();
     const { api } = await setupCleanup(cleanupGolden('cleanup-running'), { live });
-    await screen.findByText('Hello there');
+    await screen.findByText('Cleaning up 40%');
     api.cleanups.set('srv-1', cleanupGolden('cleanup-ready'));
     await act(async () => live.deliver({ type: 'recordingChanged', recordingId: 'srv-1' }));
     expect(await screen.findByText('Cleaned · Light')).toBeOnTheScreen();
@@ -261,6 +261,31 @@ describe('RecordingNotices', () => {
     await fireEvent.press(retry);
     expect(started).toHaveBeenCalledTimes(1);
     await act(async () => finish());
+  });
+
+  it('RecordingNotices: two presses in one tick start the action once', async () => {
+    const { api } = await setupCleanup(cleanupGolden('cleanup-failed'));
+    const started = jest
+      .spyOn(api, 'startCleanup')
+      .mockImplementation(() => new Promise(() => undefined));
+    const retry = await screen.findByText('Retry');
+    await act(async () => {
+      void fireEvent.press(retry);
+      void fireEvent.press(retry);
+    });
+    expect(started).toHaveBeenCalledTimes(1);
+  });
+
+  it('RecordingNotices: plays the success haptic when the upload finishes straight from transcribed', async () => {
+    const { repo } = await setup({}, undefined, async (r) => {
+      await r.update('rec-1', { stage: 'transcribed', progress: 1 });
+    });
+    await screen.findByTestId('status-line');
+    jest.mocked(Haptics.notificationAsync).mockClear();
+    await act(async () => {
+      await repo.update('rec-1', { stage: 'uploaded', serverId: 'srv-1' });
+    });
+    await waitFor(() => expect(Haptics.notificationAsync).toHaveBeenCalledWith('success'));
   });
 
   it('RecordingNotices: plays the success haptic when the transcript is ready', async () => {
