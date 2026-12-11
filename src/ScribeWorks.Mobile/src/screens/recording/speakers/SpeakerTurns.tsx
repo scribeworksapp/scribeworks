@@ -1,3 +1,4 @@
+/* eslint-disable scribeworks/no-raw-pressable, scribeworks/no-raw-font-size -- SCR-1133: removed when this file is brought into line */
 import type { FC, ReactNode } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import type { SpeakerRow } from '../../../core/speakers/SpeakersApi';
