@@ -47,7 +47,7 @@ function Sheet({
   const name = text.trim();
   const valid = name.length > 0 && name.length <= maxNameLength;
   const samples = speaker.samples.slice(0, maxSamples);
-  const hasAudio = sampleSource(audio, {}) !== null;
+  const hasAudio = Boolean(audio.localUri || audio.remoteUrl);
   // A different source gives a different player, so the source stays the phone's own copy (or none) and the server's
   // audio is loaded into this player with fresh headers each time a sample plays.
   const player = useAudioPlayer(audio.localUri);
