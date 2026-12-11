@@ -131,7 +131,7 @@ export function BottomSheet({
       keyboardBlurBehavior={keyboard ? 'restore' : undefined}
       android_keyboardInputMode={keyboard ? 'adjustResize' : undefined}
     >
-      {scroll ? (
+      {!open ? null : scroll ? (
         <BottomSheetScrollView testID={testID} contentContainerStyle={bodyStyle}>
           {content}
         </BottomSheetScrollView>

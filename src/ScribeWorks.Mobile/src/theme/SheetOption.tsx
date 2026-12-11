@@ -1,6 +1,6 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { useHaptics } from './haptics';
+import { StyleSheet, Text, View } from 'react-native';
 import { Icon } from './TabIcon';
+import { Tappable } from './Tappable';
 import { chromeText, fonts, size, space, type } from './tokens';
 import { useTheme } from './useTheme';
 
@@ -14,18 +14,20 @@ export type SheetOptionProps = {
 // One choice of a picker sheet (S2): a bold label, a one-line detail, and a tick with a tinted row when selected.
 export function SheetOption({ label, detail, selected, onPress }: SheetOptionProps) {
   const { colors } = useTheme();
-  const haptics = useHaptics();
   return (
-    <Pressable
+    <Tappable
+      shape="row"
       accessibilityRole="radio"
       accessibilityLabel={label}
       accessibilityState={{ selected }}
-      onPress={() => {
-        haptics.play('selection');
-        onPress();
-      }}
-      android_ripple={{ color: colors.edge }}
-      style={[styles.row, selected ? { backgroundColor: colors.ground } : null]}
+      haptic="selection"
+      onPress={onPress}
+      style={[
+        styles.row,
+        detail ? styles.rowWithDetail : null,
+        selected ? { backgroundColor: colors.ground } : null,
+      ]}
+      pressedStyle={{ backgroundColor: colors.edge }}
     >
       <View style={styles.tickColumn}>
         {selected ? <Icon name="check" color={colors.signalText} size={24} /> : null}
@@ -44,18 +46,19 @@ export function SheetOption({ label, detail, selected, onPress }: SheetOptionPro
           </Text>
         ) : null}
       </View>
-    </Pressable>
+    </Tappable>
   );
 }
 
 const styles = StyleSheet.create({
   row: {
-    minHeight: size.listRow2,
+    height: size.listRow1,
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: space.edge,
     gap: space.m,
   },
+  rowWithDetail: { height: size.listRow2 },
   tickColumn: { width: 24, alignItems: 'center' },
   text: { flex: 1 },
 });

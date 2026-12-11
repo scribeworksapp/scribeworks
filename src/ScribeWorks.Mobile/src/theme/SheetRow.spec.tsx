@@ -12,6 +12,24 @@ describe('SheetRow', () => {
     expect(darkColors.danger).not.toBe(lightColors.danger);
   });
 
+  it('uses the detail as the accessibility hint', async () => {
+    await render(
+      <SheetRow label="Share summary" detail="As text, to any app" onPress={jest.fn()} />,
+    );
+    expect(screen.getByRole('button', { name: 'Share summary' }).props.accessibilityHint).toBe(
+      'As text, to any app',
+    );
+  });
+
+  it('is 48 high, 58 with a detail', async () => {
+    const view = await render(<SheetRow label="Rename" onPress={jest.fn()} />);
+    const height = () =>
+      StyleSheet.flatten(screen.getByRole('button', { name: 'Rename' }).props.style).height;
+    expect(height()).toBe(48);
+    await view.rerender(<SheetRow label="Rename" detail="Edit" onPress={jest.fn()} />);
+    expect(height()).toBe(58);
+  });
+
   it('presses through when idle', async () => {
     const onPress = jest.fn();
     await render(<SheetRow label="Rename" onPress={onPress} />);

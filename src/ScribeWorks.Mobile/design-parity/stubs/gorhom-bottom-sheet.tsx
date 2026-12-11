@@ -27,7 +27,7 @@ export const BottomSheetModal = forwardRef<
     onDismiss?: () => void;
   }
 >(function BottomSheetModal({ children, backgroundStyle, handleComponent: Handle }, ref) {
-  const [presented, setPresented] = useState(true);
+  const [presented, setPresented] = useState(false);
   useImperativeHandle(ref, () => ({
     present: () => setPresented(true),
     dismiss: () => setPresented(false),

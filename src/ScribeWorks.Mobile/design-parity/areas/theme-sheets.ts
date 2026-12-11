@@ -45,7 +45,12 @@ function field(label: string, value: string): ReactNode {
       { style: { paddingHorizontal: theme.space.edge, paddingBottom: theme.space.m } },
       h(
         native.Text,
-        { style: [theme.type.body, { color: colors.ink, paddingBottom: theme.space.xs }] },
+        {
+          style: [
+            theme.type.small,
+            { color: colors.ink, fontFamily: theme.fonts.bold, paddingBottom: theme.space.xs },
+          ],
+        },
         label,
       ),
       h(library.BottomSheetTextInput, {
@@ -57,7 +62,7 @@ function field(label: string, value: string): ReactNode {
             paddingHorizontal: theme.space.m,
             borderWidth: 1,
             borderColor: colors.edgeStrong,
-            borderRadius: 22, // S3: the mock-up's pill-shaped inputs
+            borderRadius: theme.radius.control, // S3
             color: colors.ink,
           },
         ],

@@ -64,6 +64,15 @@ describe('BottomSheet', () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
+  it('renders neither title nor children while closed, and both once open', async () => {
+    const view = await render(sheet(false));
+    expect(screen.queryByText('Model')).toBeNull();
+    expect(screen.queryByText('row')).toBeNull();
+    await view.rerender(sheet(true));
+    expect(screen.getByText('Model')).toBeTruthy();
+    expect(screen.getByText('row')).toBeTruthy();
+  });
+
   it('dismisses the modal when open turns false without calling onClose', async () => {
     const onClose = jest.fn();
     const view = await render(sheet(true, onClose));
