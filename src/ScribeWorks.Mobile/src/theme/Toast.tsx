@@ -86,11 +86,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.edge,
     paddingBottom: size.miniPlayer + space.l,
   },
+  // The mock-up's toast strip: padding 10 × 14, radius 10, small type.
   toast: {
-    minHeight: size.button,
     justifyContent: 'center',
-    paddingHorizontal: space.l,
-    borderRadius: radius.card,
+    paddingVertical: 10,
+    paddingHorizontal: 14,
+    borderRadius: radius.control,
   },
-  text: { ...type.body },
+  text: { ...type.small },
 });
