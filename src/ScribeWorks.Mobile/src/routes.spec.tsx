@@ -128,6 +128,15 @@ describe('RootLayout', () => {
     }
   });
 
+  it('RootLayout: every stack route gets its title from routeRules', async () => {
+    const screens = await drawnScreens();
+
+    for (const { name, options } of screens) {
+      const rule = routeRules[name as keyof typeof routeRules];
+      if (rule.kind === 'task' || rule.kind === 'drill-in') expect(options.title).toBe(rule.title);
+    }
+  });
+
   it('RootLayout: Reduce Motion makes every animation a fade', async () => {
     jest.mocked(useReducedMotion).mockReturnValue(true);
 

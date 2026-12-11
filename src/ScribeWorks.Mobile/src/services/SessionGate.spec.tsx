@@ -82,7 +82,8 @@ describe('gate', () => {
     await mount(createFakeSessionStore(sessionWith(me('pending'))), me('pending'));
 
     const banner = screen.getByTestId(gateTestIds.waiting);
-    expect(within(banner).getByText('Waiting for approval')).toBeOnTheScreen();
+    expect(within(banner).getByText('Waiting for an admin')).toBeOnTheScreen();
+    expect(within(banner).getByText(/nothing uploads yet/)).toBeOnTheScreen();
     expect(screen.getAllByTestId(gateTestIds.waiting)).toHaveLength(1);
     expect(screen.getByTestId('app')).toBeOnTheScreen();
   });

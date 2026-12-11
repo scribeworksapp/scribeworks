@@ -29,6 +29,8 @@ export function RootStack() {
         headerShadowVisible: false,
         headerTintColor: colors.ink,
         headerTitleAlign: 'left',
+        // Native back: an arrow with no previous-screen label (iOS), as drawn.
+        headerBackButtonDisplayMode: 'minimal',
         headerTitle: ({ children, tintColor }) => (
           <Text
             numberOfLines={1}
@@ -42,7 +44,7 @@ export function RootStack() {
       }}
     >
       {routeNames.map((name) => {
-        const { kind } = routeRules[name];
+        const { kind, title } = routeRules[name];
         const animation = animationFor(kind, reduceMotion);
         if (kind === 'tab-root' || kind === 'handoff') {
           // The tabs draw their own headings; a sign-in hand-off draws nothing.
@@ -50,6 +52,7 @@ export function RootStack() {
             <Stack.Screen key={name} name={name} options={{ headerShown: false, animation }} />
           );
         }
+        // The route's title is the header's default; a screen that sets its own wins.
         // The stack routes sit under the navigation bar unless they are given its height; the tabs have a bar of their own.
         const contentStyle = { backgroundColor: colors.ground, paddingBottom: insets.bottom };
         return (
@@ -59,13 +62,14 @@ export function RootStack() {
             options={
               kind === 'task'
                 ? {
+                    title,
                     contentStyle,
                     animation,
                     presentation: 'modal',
                     gestureEnabled: true,
                     headerLeft: () => <CloseButton />,
                   }
-                : { contentStyle, animation, gestureEnabled: true }
+                : { title, contentStyle, animation, gestureEnabled: true }
             }
           />
         );

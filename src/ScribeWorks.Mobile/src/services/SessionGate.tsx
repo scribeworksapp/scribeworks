@@ -64,7 +64,7 @@ export function SessionGate({ children }: { children: ReactNode }) {
       <Banner
         testID={gateTestIds.waiting}
         tone="needs"
-        text="Waiting for approval · Nothing uploads until an admin approves this account."
+        text="Waiting for an admin · nothing uploads yet"
       />
       <View style={styles.fill}>{children}</View>
     </View>
