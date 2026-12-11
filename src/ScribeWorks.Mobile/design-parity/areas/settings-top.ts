@@ -9,6 +9,7 @@ export const scenarios: Record<(typeof names)[number], Scenario> = {
     screen: (s) => s.SettingsScreen,
     seed: (s) => s.seedSignedIn,
     tabBar: 'settings',
+    fontScale13: true,
   }),
   // S2: the Model options open. The harness stub has no portal: it draws a sheet inside the section that mounts it, so the
   // rows after it paint over it. On the device the sheet is portalled to the screen, so the scenario lifts the stub's
