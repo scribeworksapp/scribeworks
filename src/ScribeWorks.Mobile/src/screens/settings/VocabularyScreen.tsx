@@ -1,9 +1,9 @@
-/* eslint-disable scribeworks/no-raw-pressable, scribeworks/no-raw-font-size -- SCR-1133: removed when this file is brought into line */
-import { useCallback, useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Stack } from 'expo-router';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import type { PhoneVocabularyRow, StoredVocabulary } from '../../core/vocabulary/types';
 import { useServices } from '../../services/ServicesProvider';
-import { fonts, useTheme } from '../../theme';
+import { Chip, Icon, space, Tappable, type, radius, size, useTheme, useToast } from '../../theme';
 import { screenTestIds } from '../screenTestIds';
 import { vocabularyHint } from './hintWording';
 import { syncedLabel } from './syncedLabel';
@@ -21,13 +21,25 @@ const filters: { id: Filter; label: string }[] = [
 // refreshes it when it opens, and keeps the stored copy when the refresh fails.
 export function VocabularyScreen() {
   const { colors } = useTheme();
+  const toast = useToast();
   const { api, models, vocabularyStore, syncVocabulary } = useServices();
   const [vocabulary, setVocabulary] = useState<StoredVocabulary | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [offline, setOffline] = useState(false);
   const [filter, setFilter] = useState<Filter>('all');
   const [query, setQuery] = useState('');
-  const [editing, setEditing] = useState<PhoneVocabularyRow | 'new' | null>(null);
+  // The sheet stays mounted so it can slide away; each opening gets a new key, so it starts from its own word.
+  const [sheet, setSheet] = useState<{
+    key: number;
+    open: boolean;
+    editing: PhoneVocabularyRow | 'new';
+  } | null>(null);
+  const opened = useRef(0);
+  const openSheet = (editing: PhoneVocabularyRow | 'new') => {
+    opened.current += 1;
+    setSheet({ key: opened.current, open: true, editing });
+  };
+  const closeSheet = useCallback(() => setSheet((s) => (s ? { ...s, open: false } : s)), []);
 
   const reload = useCallback(async () => {
     setVocabulary(await vocabularyStore.load());
@@ -52,6 +64,15 @@ export function VocabularyScreen() {
   }, [reload, syncVocabulary]);
 
   const save = async (writeAs: string, heardAs: string[]) => {
+    const editing = sheet?.editing;
+    if (
+      editing === 'new' &&
+      (vocabulary?.rows ?? []).some((row) => row.writeAs.toLowerCase() === writeAs.toLowerCase())
+    ) {
+      closeSheet();
+      toast.show('Already added');
+      return;
+    }
     try {
       if (editing === 'new') {
         await api.addTerm({
@@ -70,7 +91,7 @@ export function VocabularyScreen() {
     } catch {
       throw new Error('The word was not saved. Check your connection and try again.');
     }
-    setEditing(null);
+    closeSheet();
     try {
       await syncVocabulary();
       setOffline(false);
@@ -97,98 +118,84 @@ export function VocabularyScreen() {
       keyboardShouldPersistTaps="handled"
       testID={screenTestIds.vocabulary}
     >
-      <View style={styles.top}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Add a word"
-          onPress={() => setEditing('new')}
-        >
-          <Text style={[styles.plus, { color: colors.signal }]}>+</Text>
-        </Pressable>
-      </View>
-
-      <View style={[styles.hint, { backgroundColor: colors.infoSoft }]}>
-        <Text style={[styles.hintTitle, { color: colors.info }]}>How it is used</Text>
-        <Text style={[styles.hintText, { color: colors.info }]}>
-          {vocabularyHint(models.selectedId())}
-          {synced ? ` Synced ${synced}.` : ''}
-        </Text>
-      </View>
+      <Stack.Screen
+        options={{
+          title: 'Vocabulary',
+          headerRight: () => (
+            <Tappable
+              shape="icon"
+              accessibilityRole="button"
+              accessibilityLabel="Add a word"
+              onPress={() => openSheet('new')}
+            >
+              <Text style={[type.screen, { color: colors.ink }]}>+</Text>
+            </Tappable>
+          ),
+        }}
+      />
       {offline ? (
-        <Text style={{ color: colors.danger }}>
+        <Text style={[type.small, { color: colors.danger }]}>
           {"Couldn't reach the server. Showing the list from the last sync."}
         </Text>
       ) : null}
 
-      <TextInput
-        accessibilityLabel="Find a word"
-        placeholder="Find a word"
-        placeholderTextColor={colors.inkMuted}
-        style={[
-          styles.search,
-          { color: colors.ink, borderColor: colors.edgeStrong, backgroundColor: colors.panel },
-        ]}
-        value={query}
-        onChangeText={setQuery}
-      />
+      <View
+        style={[styles.search, { borderColor: colors.edgeStrong, backgroundColor: colors.panel }]}
+      >
+        <Icon name="search" color={colors.inkMuted} size={20} />
+        <TextInput
+          accessibilityLabel="Find a word"
+          placeholder="Find a word"
+          placeholderTextColor={colors.inkMuted}
+          style={[type.body, styles.searchInput, { color: colors.ink }]}
+          value={query}
+          onChangeText={setQuery}
+        />
+      </View>
       <View style={styles.filters}>
-        {filters.map(({ id, label }) => {
-          const on = filter === id;
-          return (
-            <Pressable
-              key={id}
-              accessibilityRole="button"
-              accessibilityState={{ selected: on }}
-              accessibilityLabel={label}
-              style={[
-                styles.chip,
-                { borderColor: colors.edgeStrong },
-                on && { backgroundColor: colors.ink, borderColor: colors.ink },
-              ]}
-              onPress={() => setFilter(id)}
-            >
-              <Text
-                style={{
-                  color: on ? colors.ground : colors.inkMuted,
-                  fontFamily: fonts.bold,
-                  fontSize: 16,
-                }}
-              >
-                {label} {vocabulary?.counts[id] ?? 0}
-              </Text>
-            </Pressable>
-          );
-        })}
+        {filters.map(({ id, label }) => (
+          <Chip
+            key={id}
+            label={`${label} ${vocabulary?.counts[id] ?? 0}`}
+            selected={filter === id}
+            onPress={() => setFilter(id)}
+          />
+        ))}
+        {synced ? (
+          <Text style={[type.small, styles.synced, { color: colors.inkMuted }]}>
+            Synced {synced}
+          </Text>
+        ) : null}
       </View>
 
       {loaded && vocabulary === null ? (
-        <Text style={{ color: colors.inkMuted }}>
+        <Text style={[type.body, { color: colors.inkMuted }]}>
           No words yet. They appear here after the first sync.
         </Text>
       ) : (
         <View style={[styles.list, { backgroundColor: colors.panel, borderColor: colors.edge }]}>
           {rows.map((row, i) => (
-            <VocabularyRow
-              key={row.id}
-              row={row}
-              last={i === rows.length - 1}
-              onEdit={setEditing}
-            />
+            <VocabularyRow key={row.id} row={row} last={i === rows.length - 1} onEdit={openSheet} />
           ))}
           {loaded && rows.length === 0 ? (
-            <Text style={[styles.empty, { color: colors.inkMuted }]}>No words match.</Text>
+            <Text style={[type.body, styles.empty, { color: colors.inkMuted }]}>
+              No words match.
+            </Text>
           ) : null}
         </View>
       )}
-      <Text style={[styles.note, { color: colors.inkMuted }]}>
-        Server words are set by an admin. Tap one of yours to edit it.
+      <Text style={[type.small, styles.note, { color: colors.inkMuted }]}>
+        Server words are set by an admin. Tap one of yours to edit it.{' '}
+        {vocabularyHint(models.selectedId())}
       </Text>
 
-      {editing ? (
+      {sheet ? (
         <TermEditSheet
-          initial={editing === 'new' ? null : editing}
+          key={sheet.key}
+          open={sheet.open}
+          initial={sheet.editing === 'new' ? null : sheet.editing}
           onSave={save}
-          onClose={() => setEditing(null)}
+          onClose={closeSheet}
         />
       ) : null}
     </ScrollView>
@@ -196,23 +203,20 @@ export function VocabularyScreen() {
 }
 
 const styles = StyleSheet.create({
-  content: { padding: 16, gap: 12 },
-  top: { alignItems: 'flex-end' },
-  plus: { fontFamily: fonts.regular, fontSize: 32, lineHeight: 34, paddingHorizontal: 8 },
-  hint: { borderRadius: 16, padding: 16, gap: 4 },
-  hintTitle: { fontFamily: fonts.bold, fontSize: 18 },
-  hintText: { fontFamily: fonts.regular, fontSize: 16 },
+  content: { padding: space.edge, gap: space.m },
   search: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.s,
+    height: size.button,
+    paddingHorizontal: space.m,
     borderWidth: 1,
-    borderRadius: 14,
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-    fontFamily: fonts.regular,
-    fontSize: 18,
+    borderRadius: radius.control,
   },
-  filters: { flexDirection: 'row', gap: 8 },
-  chip: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 16, paddingVertical: 8 },
-  list: { borderWidth: 1, borderRadius: 20, overflow: 'hidden' },
-  empty: { padding: 20, fontFamily: fonts.regular, fontSize: 16 },
-  note: { fontFamily: fonts.regular, fontSize: 15, paddingHorizontal: 4 },
+  searchInput: { flex: 1, padding: 0 },
+  filters: { flexDirection: 'row', alignItems: 'center', gap: space.s },
+  synced: { flex: 1, textAlign: 'right' },
+  list: { borderWidth: 1, borderRadius: radius.card, overflow: 'hidden' },
+  empty: { padding: space.l },
+  note: { paddingHorizontal: space.xs },
 });
