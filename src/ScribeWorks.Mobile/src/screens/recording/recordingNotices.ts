@@ -129,7 +129,7 @@ function followUpStatus(input: NoticeInput): StatusLineModel | undefined {
   if (input.retryProgress !== null) {
     const pct = Math.round(input.retryProgress * 100);
     return {
-      text: `Finding speakers on this phone · ${pct}%`,
+      text: `Finding speakers ${pct}% · on this phone`,
       progress: input.retryProgress,
       tone: 'info',
     };

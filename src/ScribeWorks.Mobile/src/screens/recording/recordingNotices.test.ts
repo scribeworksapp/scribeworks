@@ -92,7 +92,7 @@ describe('recordingNotices', () => {
   it('retrying the speakers on the phone is a status line with its progress', () => {
     const model = recordingNotices({ ...base, phoneFallback: true, retryProgress: 0.35 });
     expect(model.statusLine).toMatchObject({
-      text: 'Finding speakers on this phone · 35%',
+      text: 'Finding speakers 35% · on this phone',
       progress: 0.35,
     });
   });
