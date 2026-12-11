@@ -78,25 +78,28 @@ export const PassageView: FC<PassageViewProps> = ({ enrolment, passages, onBack 
         </Text>
       ) : null}
       {problem?.fatal ? null : (
-        <Button
-          testID="read-record"
-          variant="primary"
-          icon={phase === 'recording' ? 'stop' : 'mic'}
-          label={phase === 'retryCreate' ? 'Try again' : label}
-          busyLabel={busyLabel}
-          busy={busy}
-          haptic="medium"
-          onPress={() =>
-            void (phase === 'retryCreate' ? enrolment.retryCreate() : enrolment.toggle())
-          }
-        />
+        <View style={styles.action}>
+          <Button
+            testID="read-record"
+            variant="primary"
+            icon={phase === 'recording' ? 'stop' : 'mic'}
+            label={phase === 'retryCreate' ? 'Try again' : label}
+            busyLabel={busyLabel}
+            busy={busy}
+            haptic="medium"
+            onPress={() =>
+              void (phase === 'retryCreate' ? enrolment.retryCreate() : enrolment.toggle())
+            }
+          />
+        </View>
       )}
     </View>
   );
 };
 
 const styles = StyleSheet.create({
-  view: { alignSelf: 'stretch', gap: space.m },
+  view: { alignSelf: 'stretch', flexGrow: 1, gap: space.m },
+  action: { marginTop: 'auto', paddingTop: space.m },
   passage: { borderWidth: 1, borderRadius: radius.card, padding: space.l },
   barRow: { flexDirection: 'row', alignItems: 'center', gap: space.s },
   bar: { flex: 1, height: 8, borderRadius: 4, overflow: 'hidden' },

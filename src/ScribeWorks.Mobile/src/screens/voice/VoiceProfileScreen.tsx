@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Alert, Linking, ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { VoiceProfilePage } from '../../core/voice/types';
 import { Button, chromeText, fonts, space, Tappable, type, useTheme } from '../../theme';
@@ -25,11 +25,25 @@ export function VoiceProfileScreen() {
   const router = useRouter();
   const { page, state, error, reload, remove } = useVoiceProfile();
   const [consenting, setConsenting] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const deletingNow = useRef(false);
+
+  const deleteProfile = async () => {
+    if (deletingNow.current) return;
+    deletingNow.current = true;
+    setDeleting(true);
+    try {
+      await remove();
+    } finally {
+      deletingNow.current = false;
+      setDeleting(false);
+    }
+  };
 
   const confirmDelete = (current: VoiceProfilePage) =>
     Alert.alert('Delete your voice profile?', deleteQuestion(current), [
       { text: 'Cancel', style: 'cancel' },
-      { text: 'Delete', style: 'destructive', onPress: () => void remove() },
+      { text: 'Delete', style: 'destructive', onPress: () => void deleteProfile() },
     ]);
 
   const heading = (text: string) => (
@@ -54,7 +68,8 @@ export function VoiceProfileScreen() {
     label: string,
     onPress: () => void,
     variant: 'secondary' | 'danger' = 'secondary',
-  ) => <Button label={label} variant={variant} onPress={onPress} />;
+    busy = false,
+  ) => <Button label={label} variant={variant} busy={busy} onPress={onPress} />;
   const link = (label: string, url: string) => (
     <Tappable
       shape="row"
@@ -92,7 +107,7 @@ export function VoiceProfileScreen() {
             <WhereItIs places={current.places} serverName={current.serverName} />
             {button('Test it', () => router.push('/voice-profile-read'))}
             {startConsent('Make it again')}
-            {button('Delete my voice profile', () => confirmDelete(current), 'danger')}
+            {button('Delete my voice profile', () => confirmDelete(current), 'danger', deleting)}
             {current.profile ? note(current.profile.expiresLabel) : null}
             {note("Kept in this phone's secure storage, not in backups.")}
           </>
@@ -150,22 +165,24 @@ export function VoiceProfileScreen() {
   };
 
   return (
-    <ScrollView
-      testID="voice-profile-screen"
-      style={{ backgroundColor: colors.ground }}
-      contentContainerStyle={styles.content}
-    >
-      {page === null && state === 'loading' ? note('Loading…') : null}
-      {page === null && state === 'error' ? (
-        <>
+    <View style={styles.root}>
+      <ScrollView
+        testID="voice-profile-screen"
+        style={{ backgroundColor: colors.ground }}
+        contentContainerStyle={styles.content}
+      >
+        {page === null && state === 'loading' ? note('Loading…') : null}
+        {page === null && state === 'error' ? (
+          <>
+            <Text style={[type.body, { color: colors.danger }]}>{error}</Text>
+            {button('Try again', () => void reload())}
+          </>
+        ) : null}
+        {page && state === 'error' ? (
           <Text style={[type.body, { color: colors.danger }]}>{error}</Text>
-          {button('Try again', () => void reload())}
-        </>
-      ) : null}
-      {page && state === 'error' ? (
-        <Text style={[type.body, { color: colors.danger }]}>{error}</Text>
-      ) : null}
-      {page ? content(page) : null}
+        ) : null}
+        {page ? content(page) : null}
+      </ScrollView>
       {page && consenting ? (
         <ConsentSheet
           consent={page.consent}
@@ -176,11 +193,12 @@ export function VoiceProfileScreen() {
           onClose={() => setConsenting(false)}
         />
       ) : null}
-    </ScrollView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
+  root: { flex: 1 },
   content: { padding: space.edge, gap: space.m },
   header: { flexDirection: 'row', alignItems: 'center', gap: space.m },
   facts: { gap: space.xs },

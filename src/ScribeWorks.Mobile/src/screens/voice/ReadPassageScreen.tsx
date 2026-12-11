@@ -3,7 +3,7 @@ import { useCallback, type FC, type ReactNode } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useServices } from '../../services/ServicesProvider';
-import { Button, IconButton, space, type, useTheme } from '../../theme';
+import { Button, space, type, useTheme } from '../../theme';
 import { useChunkRecorder } from './read/chunkRecorder';
 import { PassageView } from './read/PassageView';
 import { TestItPanel } from './read/TestItPanel';
@@ -43,7 +43,7 @@ export const ReadPassageScreen: FC<ReadPassageScreenProps> = ({ consentId }) => 
           onBack={goBack}
         />
       ) : (
-        <Frame onClose={() => void test.close().then(goBack)}>
+        <Frame>
           <TestItPanel test={test} onBack={goBack} />
         </Frame>
       )}
@@ -71,7 +71,7 @@ function Enrolment(props: {
     onBack();
   };
   return (
-    <Frame onClose={() => void close()}>
+    <Frame>
       {page ? (
         <View testID="read-done" style={styles.done}>
           <Text style={[type.title, styles.centered, { color: colors.ink }]}>
@@ -105,17 +105,15 @@ function Enrolment(props: {
   );
 }
 
-// The close button above the content.
-function Frame({ onClose, children }: { onClose(): void; children: ReactNode }) {
+// The scrolling page under the nav bar, whose back control is the only way out. Leaving unmounts the
+// recorder hook, which discards a clip in progress.
+function Frame({ children }: { children: ReactNode }) {
   const insets = useSafeAreaInsets();
   return (
     <ScrollView
       contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + space.xl }]}
       keyboardShouldPersistTaps="handled"
     >
-      <View style={styles.close}>
-        <IconButton testID="read-close" icon="close" accessibilityLabel="Close" onPress={onClose} />
-      </View>
       {children}
     </ScrollView>
   );
@@ -124,7 +122,6 @@ function Frame({ onClose, children }: { onClose(): void; children: ReactNode }) 
 const styles = StyleSheet.create({
   root: { flex: 1 },
   content: { flexGrow: 1, paddingHorizontal: space.edge, gap: space.m },
-  close: { alignSelf: 'flex-start' },
   done: { flex: 1, gap: space.m },
   centered: { textAlign: 'center' },
   finish: { marginTop: 'auto' },

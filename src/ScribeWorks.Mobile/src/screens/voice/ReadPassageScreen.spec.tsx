@@ -201,13 +201,13 @@ describe('ReadPassageScreen', () => {
       expect(mockRecorder.deleteFile).toHaveBeenLastCalledWith('file:///cache/clip-2.m4a'),
     );
 
-    // Mid-part: the recorder is not past its limit, then ✕.
+    // Mid-part: the recorder is not past its limit, then the nav bar's back leaves.
     mockRecorder.elapsedMs.mockReturnValue(1_000);
     await fireEvent.press(await screen.findByTestId('read-record'));
     await waitFor(() => expect(mockRecorder.start).toHaveBeenCalledTimes(3));
-    await fireEvent.press(screen.getByTestId('read-close'));
+    expect(screen.queryByTestId('read-close')).not.toBeOnTheScreen();
+    await screen.unmount();
 
-    await waitFor(() => expect(mockBack).toHaveBeenCalled());
     expect(mockRecorder.discard).toHaveBeenCalled();
   });
 
@@ -383,16 +383,16 @@ describe('ReadPassageScreen', () => {
     expect(mockRecorder.deleteFile).toHaveBeenCalledTimes(3);
   });
 
-  it('Close during a Test it recording discards the clip and goes back', async () => {
+  it('Leaving during a Test it recording discards the clip', async () => {
     const t = setup(null);
     await t.mount();
     mockRecorder.elapsedMs.mockReturnValue(1_000);
     await fireEvent.press(await screen.findByTestId('test-it-button'));
     await screen.findByText('Stop');
 
-    await fireEvent.press(screen.getByTestId('read-close'));
+    expect(screen.queryByTestId('read-close')).not.toBeOnTheScreen();
+    await screen.unmount();
 
-    await waitFor(() => expect(mockBack).toHaveBeenCalled());
     expect(mockRecorder.discard).toHaveBeenCalled();
     expect(t.voiceProfile.test).not.toHaveBeenCalled();
   });

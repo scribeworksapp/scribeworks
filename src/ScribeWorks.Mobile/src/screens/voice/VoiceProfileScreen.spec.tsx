@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { Alert, Linking } from 'react-native';
 import { createFakeVoiceProfileApi } from '../../core/voice/fakeVoiceProfileApi';
 import type { FakeVoiceProfileApi } from '../../core/voice/fakeVoiceProfileApi';
@@ -96,6 +96,17 @@ describe('VoiceProfileScreen', () => {
     expect(
       screen.getByText("Kept in this phone's secure storage, not in backups."),
     ).toBeOnTheScreen();
+  });
+
+  it('the consent sheet sits beside the scroller, not inside it', async () => {
+    await show(page('voice-profile-page-none.json'));
+
+    await fireEvent.press(await screen.findByLabelText('Create my voice profile'));
+
+    expect(screen.getByTestId('consent-sheet')).toBeOnTheScreen();
+    expect(
+      within(screen.getByTestId('voice-profile-screen')).queryByTestId('consent-sheet'),
+    ).not.toBeOnTheScreen();
   });
 
   it('none: Create opens the consent sheet', async () => {
@@ -222,6 +233,29 @@ describe('VoiceProfileScreen', () => {
     expect(remove).toHaveBeenCalledTimes(1);
     expect(syncs).toEqual(['sync']);
     expect(await screen.findByLabelText('Create my voice profile')).toBeOnTheScreen();
+  });
+
+  it('Delete is busy while remove runs and ignores a second tap', async () => {
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+    const { voiceProfile } = await show(ready());
+    let finish: (value: VoiceProfilePage) => void = () => undefined;
+    const remove = jest.spyOn(voiceProfile, 'remove').mockImplementation(
+      () =>
+        new Promise<VoiceProfilePage>((resolve) => {
+          finish = resolve;
+        }),
+    );
+    await fireEvent.press(await screen.findByLabelText('Delete my voice profile'));
+    await act(async () => chosenButton(alert, 'Delete')?.onPress?.());
+
+    const button = screen.getByRole('button', { name: 'Delete my voice profile' });
+    expect(button).toBeBusy();
+    await fireEvent.press(button);
+    await act(async () => chosenButton(alert, 'Delete')?.onPress?.());
+    expect(alert).toHaveBeenCalledTimes(1);
+    expect(remove).toHaveBeenCalledTimes(1);
+
+    await act(async () => finish(page('voice-profile-page-none.json')));
   });
 
   it('the delete question counts only phones holding a copy', async () => {
