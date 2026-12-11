@@ -28,6 +28,9 @@ var builder = WebApplication.CreateBuilder(args);
 // top-level code has run.
 // preserveStaticLogger keeps each host's logger its own, so one test host being
 // disposed can't close the static logger another is still writing through.
+// writeToProviders is on only when OTLP logs are exported, so those events reach that
+// provider. The setup clears the framework providers in that case.
+var exportLogs = OpenTelemetrySetup.AddScribeWorksOpenTelemetry(builder);
 builder.Services.AddSerilog((services, logger) =>
 {
     var configuration = services.GetRequiredService<IConfiguration>();
@@ -40,7 +43,7 @@ builder.Services.AddSerilog((services, logger) =>
     {
         logger.WriteTo.Seq(seqUrl, apiKey: configuration["SCRIBEWORKS_SEQ_API_KEY"]);
     }
-}, preserveStaticLogger: true);
+}, preserveStaticLogger: true, writeToProviders: exportLogs);
 
 // Resolve the path at runtime, not builder time, for the same reason.
 builder.Services.AddScribeWorksDatabase();

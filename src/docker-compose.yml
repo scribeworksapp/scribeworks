@@ -19,6 +19,12 @@ services:
       # Console only until these are set.
       - SCRIBEWORKS_SEQ_URL=${SCRIBEWORKS_SEQ_URL:-}
       - SCRIBEWORKS_SEQ_API_KEY=${SCRIBEWORKS_SEQ_API_KEY:-}
+      # OTLP logs and metrics. An empty endpoint exports nothing.
+      - OTEL_EXPORTER_OTLP_ENDPOINT=${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+      - OTEL_EXPORTER_OTLP_PROTOCOL=${OTEL_EXPORTER_OTLP_PROTOCOL:-}
+      - OTEL_SERVICE_NAME=${OTEL_SERVICE_NAME:-}
+      - OTEL_LOGS_EXPORTER=${OTEL_LOGS_EXPORTER:-}
+      - OTEL_METRICS_EXPORTER=${OTEL_METRICS_EXPORTER:-}
       # Language models are added in Settings › AI. Set these to add a locked "From environment" provider: one
       # OpenAI-compatible endpoint (OpenRouter, OpenAI, Ollama, llama.cpp). Empty means an admin adds providers in Settings.
       - SCRIBEWORKS_LLM_BASE_URL=${SCRIBEWORKS_LLM_BASE_URL:-}
