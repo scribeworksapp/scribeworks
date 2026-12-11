@@ -9,10 +9,18 @@ image=mcr.microsoft.com/playwright:v1.62.0-resolute
 app="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 workspace="$(cd "$app/.." && pwd)"
 
+# `pnpm run design-parity:update -- -g x` passes the `--` through; Playwright would then read -g as a file filter.
+if [[ "${1:-}" == "--" ]]; then
+  shift
+fi
+
 update=(--update-snapshots=all)
 if [[ "${1:-}" == "--check" ]]; then
   update=()
   shift
+  if [[ "${1:-}" == "--" ]]; then
+    shift
+  fi
 fi
 
 # The app is one pnpm workspace package, so the container mounts the workspace (src/) and runs from the app folder.
