@@ -2,7 +2,12 @@
 import { createElement, type ReactNode } from 'react';
 import { Text, View } from 'react-native-web';
 
-const Animated = { View, Text, ScrollView: View };
+const Animated = {
+  View,
+  Text,
+  ScrollView: View,
+  createAnimatedComponent: <T,>(component: T) => component,
+};
 export default Animated;
 export { Animated };
 
@@ -39,7 +44,7 @@ export const SlideInDown = builder;
 export const SlideOutDown = builder;
 export const LinearTransition = builder;
 
-export const createAnimatedComponent = (component: unknown) => component;
+export const createAnimatedComponent = Animated.createAnimatedComponent;
 
 export function ReanimatedProvider({ children }: { children?: ReactNode }) {
   return createElement('div', null, children);
