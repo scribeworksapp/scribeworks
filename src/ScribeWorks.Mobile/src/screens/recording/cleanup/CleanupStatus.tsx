@@ -37,7 +37,7 @@ export function CleanupStatus({ view, onPickMode, onExplain, error = null }: Cle
           shape="row"
           disabled={!actionable}
           accessibilityRole="button"
-          accessibilityLabel={pick ? `Clean-up mode: ${modeLabel}` : label.text}
+          accessibilityLabel={pick ? `Clean-up mode: ${modeLabel}` : `Clean-up: ${label.text}`}
           onPress={pick ? onPickMode : () => reason && onExplain(reason)}
           style={styles.label}
         >

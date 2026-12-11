@@ -33,7 +33,7 @@ describe('CleanupTabAccessory', () => {
 
   it('CleanupTabAccessory: clean-up not set up is a quiet label with no switch', async () => {
     await render(<Harness view={cleanupGolden('cleanup-not-set-up')} />);
-    expect(screen.getByText('Clean-up not set up')).toBeOnTheScreen();
+    expect(screen.getByText('Not set up')).toBeOnTheScreen();
     expect(screen.queryByTestId('cleanup-switch')).toBeNull();
   });
 });

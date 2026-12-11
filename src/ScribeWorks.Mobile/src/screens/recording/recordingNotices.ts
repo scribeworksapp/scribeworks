@@ -302,7 +302,7 @@ function cleanupNotices(input: NoticeInput): RecordingNotice[] {
 export function cleanupQuietLabel(view: CleanupView | null): QuietLabel | undefined {
   if (!view) return undefined;
   if (view.state === 'notSetUp') {
-    return { text: 'Clean-up not set up', reason: view.banner?.text };
+    return { text: 'Not set up', reason: view.banner?.text };
   }
   // Running is the status line; none, off and failed have a button, so they are the banner.
   if (['queued', 'running', 'none', 'off', 'failed'].includes(view.state)) return undefined;

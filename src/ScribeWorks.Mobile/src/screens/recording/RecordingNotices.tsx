@@ -138,21 +138,24 @@ export function TabNotices({ page }: { page: RecordingPage }) {
           onMore={() => setNoticesOpen(true)}
         />
       ) : null}
-      <BottomSheet
-        open={stepsOpen}
-        onClose={() => setStepsOpen(false)}
-        title="Processing"
-        testID="steps-sheet"
-      >
-        <ProcessingSteps rec={page.rec} waitingForModel={page.waitingForModel} />
-      </BottomSheet>
-      <NoticeSheet
-        open={noticesOpen}
-        onClose={() => setNoticesOpen(false)}
-        notices={model.notices}
-        busyId={busyId}
-        onAction={(notice) => void run(notice)}
-      />
+      {/* The sheets sit above the lines drawn after them; on the web harness a sheet paints in tree order. */}
+      <View pointerEvents="box-none" style={styles.sheets}>
+        <BottomSheet
+          open={stepsOpen}
+          onClose={() => setStepsOpen(false)}
+          title="Processing"
+          testID="steps-sheet"
+        >
+          <ProcessingSteps rec={page.rec} waitingForModel={page.waitingForModel} />
+        </BottomSheet>
+        <NoticeSheet
+          open={noticesOpen}
+          onClose={() => setNoticesOpen(false)}
+          notices={model.notices}
+          busyId={busyId}
+          onAction={(notice) => void run(notice)}
+        />
+      </View>
       {copiedShown ? (
         <NoticeToast text="Summary copied" onDone={() => setCopiedShown(false)} />
       ) : null}
@@ -174,4 +177,7 @@ export function TranscriptNotices({ page }: { page: RecordingPage }) {
   );
 }
 
-const styles = StyleSheet.create({ none: { gap: space.s } });
+const styles = StyleSheet.create({
+  none: { gap: space.s },
+  sheets: { ...StyleSheet.absoluteFill, zIndex: 1 },
+});

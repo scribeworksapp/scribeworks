@@ -38,9 +38,9 @@ describe('CleanupStatus', () => {
 
   it('notSetUp: a quiet label that explains itself on tap, with no mode menu', async () => {
     const { onExplain } = await show(golden('cleanup-not-set-up'));
-    expect(screen.getByText('Clean-up not set up')).toBeOnTheScreen();
+    expect(screen.getByText('Not set up')).toBeOnTheScreen();
     expect(screen.queryByLabelText(/Clean-up mode/)).toBeNull();
-    await fireEvent.press(screen.getByText('Clean-up not set up'));
+    await fireEvent.press(screen.getByText('Not set up'));
     expect(onExplain).toHaveBeenCalledWith(expect.stringMatching(/admin needs to add an AI model/));
   });
 

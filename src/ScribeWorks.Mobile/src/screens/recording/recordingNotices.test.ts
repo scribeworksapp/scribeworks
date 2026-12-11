@@ -56,7 +56,7 @@ describe('recordingNotices', () => {
   it('clean-up not set up is a quiet label', () => {
     const model = recordingNotices({ ...base, cleanup: golden('cleanup-not-set-up') });
     expect(model.notices).toEqual([]);
-    expect(model.quietLabel).toMatchObject({ text: 'Clean-up not set up' });
+    expect(model.quietLabel).toMatchObject({ text: 'Not set up' });
     expect(model.quietLabel?.reason).toMatch(/admin needs to add an AI model/);
   });
 
