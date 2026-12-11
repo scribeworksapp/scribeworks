@@ -75,16 +75,15 @@ export function VoiceProfileScreen() {
         return (
           <>
             <View style={styles.header}>
-              {heading('Your voice profile')}
               <View style={[styles.pill, { backgroundColor: colors.okSoft }]}>
                 <Text {...chromeText} style={[type.caption, { color: colors.ok }]}>
                   On
                 </Text>
               </View>
+              {current.profile ? body(current.profile.madeLabel) : null}
             </View>
             {current.profile ? (
               <View style={styles.facts}>
-                {body(current.profile.madeLabel)}
                 {body(current.profile.howLabel)}
                 {body(current.profile.consentLabel)}
               </View>
@@ -101,7 +100,6 @@ export function VoiceProfileScreen() {
       case 'none':
         return (
           <>
-            {heading('Your voice profile')}
             {body('A voice profile lets ScribeWorks label you as You in your own recordings.')}
             {body(
               "It isn't a recording of you. It's never used to sign you in, and it never labels anyone else.",
@@ -137,7 +135,6 @@ export function VoiceProfileScreen() {
       case 'needs_remake':
         return (
           <>
-            {heading('Your voice profile')}
             {current.remakeLabel ? body(current.remakeLabel) : null}
             {startConsent('Make it again')}
           </>
@@ -145,7 +142,6 @@ export function VoiceProfileScreen() {
       case 'needs_consent':
         return (
           <>
-            {heading('Your voice profile')}
             {current.reconsentLabel ? body(current.reconsentLabel) : null}
             {startConsent('Review and sign again')}
           </>
