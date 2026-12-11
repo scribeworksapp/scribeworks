@@ -1,2 +1,3 @@
-// Wave 0.1 (B2a) fills this barrel; src/theme/index.ts already re-exports it.
-export {};
+export { BottomSheet, type BottomSheetProps } from './BottomSheet';
+export { SheetRow, type SheetRowProps } from './SheetRow';
+export { SheetOption, type SheetOptionProps } from './SheetOption';
