@@ -1,0 +1,76 @@
+import { LineActions } from './cleanup/LineActions';
+import { ModeSheet } from './cleanup/ModeSheet';
+import { WriteAsSheet } from './cleanup/WriteAsSheet';
+import { NameSpeakerSheet } from './speakers/NameSpeakerSheet';
+import { RecordingDetailsSheet } from './RecordingDetailsSheet';
+import { RecordingMenuSheet } from './RecordingMenuSheet';
+import type { RecordingPage } from './recordingPage';
+import { whenLabel } from './segmentLogic';
+
+// Mounts every sheet of the page; `page.sheet` says which one is open.
+export function RecordingSheets({ page }: { page: RecordingPage }) {
+  const { rec, sheet, speakersRecording } = page;
+  const closeMenu = page.closeSheet;
+  return (
+    <>
+      <RecordingMenuSheet
+        open={sheet === 'menu'}
+        onClose={closeMenu}
+        hasSummary={page.summaryText !== null}
+        hasTranscript={page.segments.length > 0}
+        hasAudio={page.hasAudio}
+        sendToWebhooks={rec.sendToWebhooks}
+        webhookSummary={page.webhookSummary}
+        webhookError={page.webhookError}
+        onCopySummary={() => void page.copySummary()}
+        onShareSummary={page.shareSummary}
+        onShareTranscript={page.shareTranscript}
+        onRename={page.startRename}
+        onTranscribeAgain={() => void page.transcribeAgain()}
+        onDetails={() => page.openSheet('details')}
+        onSendToWebhooksChange={(send) => void page.changeSendToWebhooks(send)}
+        onDelete={page.confirmDelete}
+      />
+
+      {sheet === 'details' && (
+        <RecordingDetailsSheet
+          serverId={rec.serverId}
+          transcribed={{
+            deviceLabel: 'This phone',
+            modelLabel: rec.engine ?? '',
+            whenLabel: whenLabel(rec.uploadedAt ?? rec.createdAt, page.now()),
+          }}
+          onClose={page.closeSheet}
+        />
+      )}
+
+      <ModeSheet
+        open={sheet === 'mode'}
+        view={page.cleanup.view}
+        onPick={(mode) => page.cleanup.start({ mode })}
+        onClose={page.closeSheet}
+      />
+      <LineActions
+        line={sheet === 'lineActions' ? page.actionLine : null}
+        serverId={rec.serverId}
+        onWriteAs={page.openWriteAs}
+        onClose={page.closeSheet}
+      />
+      <WriteAsSheet
+        line={sheet === 'writeAs' ? page.writeAsLine : null}
+        serverId={rec.serverId}
+        onClose={page.closeSheet}
+      />
+      {speakersRecording && (
+        <NameSpeakerSheet
+          speaker={page.naming}
+          audio={{ localUri: rec.audioUri, remoteUrl: speakersRecording.audioUrl }}
+          prepareRemotePlay={page.prepareRemotePlay}
+          names={page.speakerNames}
+          onSave={page.saveSpeakerName}
+          onClose={() => page.setNamingId(null)}
+        />
+      )}
+    </>
+  );
+}
