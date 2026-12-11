@@ -207,16 +207,19 @@ export function RecordScreen() {
   return (
     <View style={[styles.root, { backgroundColor: colors.ground }]} testID={screenTestIds.record}>
       <Stack.Screen
-        options={{
-          headerRight: () =>
-            active ? (
-              <IconButton
-                icon="more"
-                accessibilityLabel="More"
-                onPress={() => setMenuOpen((open) => !open)}
-              />
-            ) : null,
-        }}
+        options={
+          active
+            ? {
+                headerRight: () => (
+                  <IconButton
+                    icon="more"
+                    accessibilityLabel="More"
+                    onPress={() => setMenuOpen((open) => !open)}
+                  />
+                ),
+              }
+            : {}
+        }
       />
       <BottomSheet
         open={menuOpen && active}
