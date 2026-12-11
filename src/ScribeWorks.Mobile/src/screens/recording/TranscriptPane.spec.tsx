@@ -64,6 +64,21 @@ describe('recording', () => {
     await fireEvent.press(screen.getByTestId('segment-1'));
     expect(jest.mocked(useAudioPlayer).mock.results[0]?.value.seekTo).toHaveBeenCalledWith(4);
   });
+
+  it('TranscriptPane: each line has its transcript-line test id', async () => {
+    await setup();
+    expect(screen.getByTestId('transcript-line-0')).toBeOnTheScreen();
+    expect(screen.getByTestId('transcript-line-1')).toBeOnTheScreen();
+    expect(screen.getAllByTestId(/^transcript-line-/)).toHaveLength(
+      screen.getAllByTestId(/^segment-/).length,
+    );
+  });
+
+  it('TranscriptPane: long press opens line actions', async () => {
+    await setup();
+    await fireEvent(screen.getByTestId('segment-1'), 'longPress');
+    expect(await screen.findByTestId('line-actions')).toBeOnTheScreen();
+  });
 });
 
 describe('recording with phone speakers', () => {

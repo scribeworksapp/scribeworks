@@ -1,15 +1,23 @@
-/* eslint-disable scribeworks/no-raw-pressable, scribeworks/no-raw-font-size -- SCR-1133: removed when this file is brought into line */
-import { FlatList, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
-import { clockLabel } from '../../core/format/clockLabel';
-import { fonts, useTheme } from '../../theme';
+import { useRef } from 'react';
+import { FlatList, StyleSheet, Text, View } from 'react-native';
+import { chromeText, FadeInRise, mono, space, Tappable, type, useTheme } from '../../theme';
 import { textParts } from './cleanup/cleanSegments';
 import type { RecordingPage } from './recordingPage';
 import { SpeakersTranscript } from './speakers/SpeakersTranscript';
+import { transcriptTime } from './transcriptTime';
 
 // The Transcript tab's lines: the server's speakers view when it is done, else the plain list.
 export function TranscriptPane({ page }: { page: RecordingPage }) {
   const { colors } = useTheme();
   const { speakersRecording, playingIndex } = page;
+  const longestMs = page.rows.reduce((longest, r) => Math.max(longest, r.startMs), 0);
+  // Lines already there when the list first has any are not animated; later ones, while transcribing, fade in.
+  const present = useRef<Set<number> | null>(null);
+  if (present.current === null && page.rows.length > 0) {
+    present.current = new Set(page.rows.map((r) => r.startMs));
+  }
+  const arriving = (startMs: number) =>
+    page.rec.stage === 'transcribing' && present.current !== null && !present.current.has(startMs);
   if (page.speakersState === 'done' && speakersRecording) {
     return (
       <SpeakersTranscript
@@ -35,67 +43,72 @@ export function TranscriptPane({ page }: { page: RecordingPage }) {
       data={page.rows}
       keyExtractor={(r) => String(r.startMs)}
       extraData={playingIndex}
-      ItemSeparatorComponent={() => <View style={styles.gap} />}
       ListEmptyComponent={
-        <Text style={{ color: colors.inkMuted, fontFamily: fonts.regular }}>
+        <Text style={[type.transcript, { color: colors.inkMuted }]}>
           No transcript on the phone yet.
         </Text>
       }
-      renderItem={({ item, index }) => (
-        <Pressable
-          testID={`segment-${index}`}
-          accessibilityRole="button"
-          accessibilityState={{ selected: item.index === playingIndex }}
-          onPress={() => page.seekToMs(item.startMs)}
-          onLongPress={() =>
-            page.openLineActions({ index: item.index, startMs: item.startMs, text: item.text })
-          }
-          style={[
-            styles.segment,
-            item.paragraphStart && index > 0 && styles.paragraph,
-            item.index === playingIndex && { backgroundColor: colors.signalSoft },
-          ]}
-        >
-          <Text
+      renderItem={({ item, index }) => {
+        const playing = item.index === playingIndex;
+        const time = transcriptTime(item.startMs, longestMs);
+        const line = (
+          <Tappable
+            testID={`segment-${index}`}
+            accessibilityRole="button"
+            accessibilityState={{ selected: playing }}
+            haptic="selection"
+            onPress={() => page.seekToMs(item.startMs)}
+            onLongPress={() =>
+              page.openLineActions({ index: item.index, startMs: item.startMs, text: item.text })
+            }
             style={[
-              styles.time,
-              item.index === playingIndex
-                ? { color: colors.signalText, fontWeight: '700' }
-                : { color: colors.inkMuted },
+              styles.segment,
+              item.paragraphStart && index > 0 && styles.paragraph,
+              playing && { backgroundColor: colors.signalSoft },
             ]}
           >
-            {clockLabel(item.startMs)}
-          </Text>
-          <Text style={[styles.text, { color: colors.ink }]}>
-            {textParts(item.text, item.fixes).map((part, at) =>
-              part.fix ? (
-                <Text key={at} style={styles.fix}>
-                  {part.text}
-                </Text>
-              ) : (
-                part.text
-              ),
-            )}
-          </Text>
-        </Pressable>
-      )}
+            <Text
+              {...chromeText}
+              style={[
+                styles.time,
+                { width: time.width },
+                playing ? { color: colors.signalText } : { color: colors.inkMuted },
+              ]}
+            >
+              {time.label}
+            </Text>
+            <Text style={[styles.text, { color: colors.ink }]}>
+              {textParts(item.text, item.fixes).map((part, at) =>
+                part.fix ? (
+                  <Text key={at} style={styles.fix}>
+                    {part.text}
+                  </Text>
+                ) : (
+                  part.text
+                ),
+              )}
+            </Text>
+          </Tappable>
+        );
+        return arriving(item.startMs) ? (
+          <FadeInRise testID={`transcript-line-${item.index}`}>{line}</FadeInRise>
+        ) : (
+          <View testID={`transcript-line-${item.index}`}>{line}</View>
+        );
+      }}
     />
   );
 }
 
-const mono = Platform.select({ ios: 'Menlo', default: 'monospace' });
-
 const styles = StyleSheet.create({
-  gap: { height: 4 },
   segment: {
     flexDirection: 'row',
-    gap: 20,
-    paddingVertical: 10,
-    paddingHorizontal: 16,
-    borderRadius: 12,
+    gap: space.m,
+    paddingVertical: space.xs,
+    paddingHorizontal: space.s,
   },
-  paragraph: { marginTop: 12 },
+  paragraph: { marginTop: space.m },
   fix: { textDecorationLine: 'underline', textDecorationStyle: 'dotted' },
-  time: { width: 76, fontSize: 15, lineHeight: 28, fontFamily: mono },
-  text: { flex: 1, fontSize: 20, lineHeight: 28, fontFamily: fonts.regular },
+  time: { ...type.small, lineHeight: type.transcript.lineHeight, fontFamily: mono },
+  text: { ...type.transcript, flex: 1 },
 });
