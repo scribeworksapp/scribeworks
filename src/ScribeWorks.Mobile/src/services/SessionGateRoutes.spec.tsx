@@ -9,6 +9,17 @@ import { createFakeRecordingsApi } from '../core/upload/fakeUpload';
 import { ServicesProvider } from './ServicesProvider';
 import { SessionGate } from './SessionGate';
 
+// expo-router/testing-library registers its own reanimated mock, which throws under jest and leaves `{}`, replacing the
+// hand-written fake in jest.setup.ts that the theme's controls need. Skip it (jest.setup.ts already sets up gesture-handler
+// and worklets) and keep the one thing of its that renderRouter needs: a fixed link scheme.
+jest.mock('expo-router/build/testing-library/mocks', () => ({}));
+jest.mock('expo-linking', () => ({
+  ...jest.requireActual('expo-linking'),
+  createURL: (path: string) => `yourscheme://${path}`,
+  resolveScheme: () => 'yourscheme',
+  addEventListener: () => ({ remove: () => undefined }),
+}));
+
 const signedOut: Me = {
   signedIn: false,
   name: null,
