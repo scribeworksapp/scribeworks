@@ -734,7 +734,6 @@ export function RecordingScreen({ now = () => new Date() }: { now?: () => Date }
           audio={{
             localUri: rec.audioUri,
             remoteUrl: speakersRecording.audioUrl,
-            headers: {},
           }}
           prepareRemotePlay={async () => {
             try {

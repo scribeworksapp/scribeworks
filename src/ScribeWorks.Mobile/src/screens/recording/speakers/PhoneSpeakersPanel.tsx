@@ -140,7 +140,7 @@ function Panel({ rec, onSeek, playheadMs, onShowing }: PhoneSpeakersPanelProps) 
       {changing ? <PeopleSheet rec={rec} onClose={() => setChanging(false)} /> : null}
       <NameSpeakerSheet
         speaker={naming}
-        audio={{ localUri: rec.audioUri, remoteUrl: null, headers: {} }}
+        audio={{ localUri: rec.audioUri, remoteUrl: null }}
         names={(prefix) => speakers.names(prefix)}
         onSave={saveName}
         onClose={() => setNamingNumber(null)}
