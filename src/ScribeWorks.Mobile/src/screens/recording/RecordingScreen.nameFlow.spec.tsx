@@ -2,7 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react-native';
 import { readFileSync } from 'node:fs';
 import { createFakePipeline } from '../../core/pipeline/fakePipeline';
 import { createFakeRecordingsRepo } from '../../core/recordings/fakeRecordingsRepo';
-import { createFakeSessionStore } from '../../core/session/fakeSessionStore';
+import { withRecordingAuth } from './withRecordingAuth';
 import { createFakeSpeakersApi } from '../../core/speakers/fakeSpeakersApi';
 import type { RecordingSpeakers, SpeakersApi } from '../../core/speakers/SpeakersApi';
 import { ServicesProvider } from '../../services/ServicesProvider';
@@ -44,12 +44,11 @@ describe('recording screen naming flow', () => {
     if (!unnamed) throw new Error('the golden has no unnamed speaker');
     await render(
       <ServicesProvider
-        overrides={{
+        overrides={withRecordingAuth({
           repo,
           pipeline: createFakePipeline(),
           speakers,
-          session: createFakeSessionStore(),
-        }}
+        })}
       >
         <RecordingScreen />
       </ServicesProvider>,

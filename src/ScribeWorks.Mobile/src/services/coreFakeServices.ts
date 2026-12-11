@@ -48,7 +48,19 @@ import type { Services } from './Services';
 // A set built straight from the core fakes (never from the service factories), for a screen rendered without the root
 // layout, so a screen spec keeps working when the factories become real.
 export function createCoreFakeServices(): Services {
-  const session = createFakeSessionStore();
+  const session = createFakeSessionStore({
+    serverUrl: 'https://scribe.example',
+    secret: 'swd_secret',
+    deviceId: 'd1',
+    me: {
+      signedIn: true,
+      name: 'Sam',
+      email: 'sam@example.com',
+      photoUrl: null,
+      state: 'approved',
+      isAdmin: false,
+    },
+  });
   const authHeaders = createFakeAuthHeaderSource(session);
   return {
     repo: createFakeRecordingsRepo(),
@@ -60,7 +72,7 @@ export function createCoreFakeServices(): Services {
     ai: createFakeAiApi(),
     session,
     entraSignIn: createFakeEntraSignIn(),
-    entraTokens: createFakeEntraTokenStore(),
+    entraTokens: createFakeEntraTokenStore({ refreshToken: null, access: null }),
     authHeaders,
     transcriber: createFakeTranscriber(),
     decoder: createFakeAudioDecoder(),

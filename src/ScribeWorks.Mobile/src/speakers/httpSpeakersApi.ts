@@ -25,17 +25,16 @@ export function createHttpSpeakersApi(
   ports: HttpPorts,
   authHeaders: AuthHeaderSource,
 ): SpeakersApi {
-  // TODO: switch request headers to authHeaders.headers() / cachedHeaders().
-  void authHeaders;
   async function send(path: string, init: RequestInit = {}) {
     const s = session.get();
     if (!s) throw new ApiFailure('unauthorized', undefined, 'Signed out');
     const base = s.serverUrl.replace(/\/+$/, '');
+    const auth = await authHeaders.headers();
     let response: Response;
     try {
       response = await ports.fetch(appUrl(base, path), {
         ...init,
-        headers: { Authorization: `Bearer ${s.secret}`, ...init.headers },
+        headers: { ...auth, ...init.headers },
       });
     } catch {
       throw new ApiFailure('offline', undefined, 'No connection to the server');

@@ -4,6 +4,6 @@ export interface EntraTokenStore {
   getRefreshToken(): string | null;
   setRefreshToken(token: string): void;
   getAccess(): { accessToken: string; expiresAt: number } | null;
-  setAccess(access: { accessToken: string; expiresAt: number }): void;
+  setAccess(access: { accessToken: string; expiresAt: number } | null): void;
   clear(): Promise<void>;
 }

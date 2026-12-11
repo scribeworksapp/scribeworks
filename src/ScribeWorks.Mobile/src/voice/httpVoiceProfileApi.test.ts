@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import { createAuthHeaderSource } from '../auth/createAuthHeaderSource';
 import { createFakeAuthHeaderSource } from '../auth/fakeAuthHeaderSource';
+import { SCRIBEWORKS_KEY_HEADER } from '../auth/requestHeaders';
+import { createFakeEntraSignIn } from '../signIn/entra/fakeEntraSignIn';
+import { createFakeEntraTokenStore } from '../signIn/entra/fakeEntraTokenStore';
 import { createFakeSessionStore } from '../core/session/fakeSessionStore';
 import { ApiFailure } from '../core/upload/RecordingsApi';
 import type { ConsentRequest } from '../core/voice/types';
@@ -24,7 +28,11 @@ interface Call {
 
 type Answer = { status: number; body?: unknown } | Error;
 
-function apiWith(answer: () => Answer, store = session) {
+function apiWith(
+  answer: () => Answer,
+  store = session,
+  authHeaders?: ReturnType<typeof createAuthHeaderSource>,
+) {
   const calls: Call[] = [];
   const ports: HttpPorts = {
     fetch: async (url, init) => {
@@ -46,7 +54,7 @@ function apiWith(answer: () => Answer, store = session) {
     },
   };
   return {
-    api: createHttpVoiceProfileApi(store, ports, createFakeAuthHeaderSource(store)),
+    api: createHttpVoiceProfileApi(store, ports, authHeaders ?? createFakeAuthHeaderSource(store)),
     calls,
   };
 }
@@ -208,5 +216,38 @@ describe('httpVoiceProfileApi', () => {
       const { api } = apiWith(() => ({ status: 200, body: expected }));
       expect(shapeDiff(await call(api), expected), file).toEqual([]);
     }
+  });
+
+  it('entra session sends Entra bearer and device key', async () => {
+    const entraSession = createFakeSessionStore({
+      serverUrl: 'https://scribe.example.com/',
+      secret: 'swd_secret',
+      deviceId: 'd1',
+      me: golden('identity/me.json') as never,
+      entra: {
+        tenant: '11111111-2222-3333-4444-555555555555',
+        clientId: 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee',
+        scope: 'https://scribe-example.msappproxy.net/user_impersonation',
+      },
+    });
+    const authHeaders = createAuthHeaderSource(
+      entraSession,
+      createFakeEntraTokenStore({
+        refreshToken: 'refresh',
+        access: { accessToken: 'entra-access', expiresAt: 9_999_999_999 },
+      }),
+      createFakeEntraSignIn(),
+      () => 0,
+    );
+    const { api, calls } = apiWith(
+      () => ({ status: 200, body: golden('voice-profiles/voice-profile-page-none.json') }),
+      entraSession,
+      authHeaders,
+    );
+    await api.page();
+    expect(calls[0].headers).toMatchObject({
+      Authorization: 'Bearer entra-access',
+      [SCRIBEWORKS_KEY_HEADER]: 'swd_secret',
+    });
   });
 });

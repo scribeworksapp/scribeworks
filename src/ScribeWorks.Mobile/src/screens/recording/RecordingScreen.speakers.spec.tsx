@@ -3,11 +3,11 @@ import { useAudioPlayer } from 'expo-audio';
 import { createFakePipeline } from '../../core/pipeline/fakePipeline';
 import { createFakeRecordingsRepo } from '../../core/recordings/fakeRecordingsRepo';
 import type { NewRecording, RecordingsRepo } from '../../core/recordings/RecordingsRepo';
-import { createFakeSessionStore } from '../../core/session/fakeSessionStore';
 import { createFakeSpeakersApi } from '../../core/speakers/fakeSpeakersApi';
 import type { RecordingSpeakers, SpeakersApi } from '../../core/speakers/SpeakersApi';
 import { ApiFailure } from '../../core/upload/RecordingsApi';
 import { ServicesProvider } from '../../services/ServicesProvider';
+import { withRecordingAuth } from './withRecordingAuth';
 import { RecordingScreen } from './RecordingScreen';
 import type { IdentifyingLineProps } from './speakers/IdentifyingLine';
 import type { NameSpeakerSheetProps } from './speakers/NameSpeakerSheet';
@@ -98,21 +98,8 @@ async function setup({
   await repo.add({ ...base, audioUri });
   await repo.appendSegments('rec-1', [{ startMs: 0, endMs: 4000, text: 'Hello there' }]);
   if (serverId) await repo.update('rec-1', { serverId });
-  const session = createFakeSessionStore({
-    serverUrl: 'https://scribeworks.example',
-    secret: 'swd_secret',
-    deviceId: 'd1',
-    me: {
-      signedIn: true,
-      name: 'Mara',
-      email: null,
-      photoUrl: null,
-      state: 'approved',
-      isAdmin: false,
-    },
-  });
   await render(
-    <ServicesProvider overrides={{ repo, pipeline, speakers, session }}>
+    <ServicesProvider overrides={withRecordingAuth({ repo, pipeline, speakers })}>
       <RecordingScreen />
     </ServicesProvider>,
   );

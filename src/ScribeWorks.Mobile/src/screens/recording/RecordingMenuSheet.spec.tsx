@@ -6,11 +6,11 @@ import { Platform, Share } from 'react-native';
 import { createFakePipeline } from '../../core/pipeline/fakePipeline';
 import { createFakeRecordingsRepo } from '../../core/recordings/fakeRecordingsRepo';
 import type { NewRecording } from '../../core/recordings/RecordingsRepo';
-import { createFakeSessionStore } from '../../core/session/fakeSessionStore';
 import { createFakeSpeakersApi } from '../../core/speakers/fakeSpeakersApi';
 import type { SummaryCard } from '../../core/summary/types';
 import { createFakeRecordingsApi } from '../../core/upload/fakeUpload';
 import { ServicesProvider } from '../../services/ServicesProvider';
+import { withRecordingAuth } from './withRecordingAuth';
 import { RecordingMenuSheet, type RecordingMenuSheetProps } from './RecordingMenuSheet';
 import { RecordingScreen } from './RecordingScreen';
 
@@ -225,13 +225,12 @@ describe('RecordingMenuSheet', () => {
     const speakers = createFakeSpeakersApi();
     await render(
       <ServicesProvider
-        overrides={{
+        overrides={withRecordingAuth({
           repo,
           pipeline: createFakePipeline(),
           api,
           speakers,
-          session: createFakeSessionStore(),
-        }}
+        })}
       >
         <RecordingScreen />
       </ServicesProvider>,

@@ -11,15 +11,14 @@ export function createHttpAiApi(
   ports: HttpPorts,
   authHeaders: AuthHeaderSource,
 ): AiApi {
-  // TODO: switch request headers to authHeaders.headers() / cachedHeaders().
-  void authHeaders;
   async function get(path: string): Promise<{ status: number; body: string }> {
     const s = session.get();
     if (!s) throw new ApiFailure('unauthorized', undefined, 'Signed out');
+    const auth = await authHeaders.headers();
     let response: Response;
     try {
       response = await ports.fetch(appUrl(s.serverUrl.replace(/\/+$/, ''), path), {
-        headers: { Authorization: `Bearer ${s.secret}` },
+        headers: auth,
       });
     } catch {
       throw new ApiFailure('offline', undefined, 'No connection to the server');

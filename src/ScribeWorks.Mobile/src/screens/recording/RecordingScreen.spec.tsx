@@ -6,7 +6,6 @@ import { createFakeRecordingsRepo } from '../../core/recordings/fakeRecordingsRe
 import type { NewRecording, RecordingsRepo } from '../../core/recordings/RecordingsRepo';
 import { ServicesProvider } from '../../services/ServicesProvider';
 import type { ModelStore } from '../../core/transcribe/ModelStore';
-import { createFakeSessionStore } from '../../core/session/fakeSessionStore';
 import { createMemoryWindowStore } from '../../core/speakers/memoryWindowStore';
 import { createFakeSpeakersApi } from '../../core/speakers/fakeSpeakersApi';
 import { createFakeWebhooksApi } from '../../core/webhooks/fakeWebhooksApi';
@@ -20,6 +19,8 @@ import { join } from 'node:path';
 import type { CleanupView } from '../../core/cleanup/types';
 import { ApiFailure } from '../../core/upload/RecordingsApi';
 import { createFakeRecordingsApi, createFakeUploadSettings } from '../../core/upload/fakeUpload';
+import type { AuthHeaderSource } from '../../auth/AuthHeaderSource';
+import { withRecordingAuth } from './withRecordingAuth';
 
 const mockBack = jest.fn();
 let mockParams: { notice?: string } = {};
@@ -60,6 +61,7 @@ async function setup(
   over: Partial<NewRecording> = {},
   uploadSettings = createFakeUploadSettings(),
   prepare?: (repo: RecordingsRepo) => Promise<void>,
+  authHeaders?: AuthHeaderSource,
 ) {
   const repo: RecordingsRepo = createFakeRecordingsRepo();
   const webhooks = createFakeWebhooksApi();
@@ -78,18 +80,17 @@ async function setup(
     { startMs: 4000, endMs: 9000, text: 'Second line' },
   ]);
   await prepare?.(repo);
+  const services = withRecordingAuth({
+    repo,
+    pipeline,
+    webhooks,
+    uploadSettings,
+    speakers: createFakeSpeakersApi(),
+    speakerWindows,
+    ...(authHeaders ? { authHeaders } : {}),
+  });
   await render(
-    <ServicesProvider
-      overrides={{
-        repo,
-        pipeline,
-        webhooks,
-        uploadSettings,
-        speakers: createFakeSpeakersApi(),
-        session: createFakeSessionStore(),
-        speakerWindows,
-      }}
-    >
+    <ServicesProvider overrides={services}>
       <RecordingScreen now={() => fixedNow} />
     </ServicesProvider>,
   );
@@ -371,7 +372,7 @@ describe('recording', () => {
     const repo: RecordingsRepo = createFakeRecordingsRepo();
     await repo.add({ ...base });
     await render(
-      <ServicesProvider overrides={{ repo, pipeline: createFakePipeline() }}>
+      <ServicesProvider overrides={withRecordingAuth({ repo, pipeline: createFakePipeline() })}>
         <RecordingScreen />
       </ServicesProvider>,
     );
@@ -383,7 +384,7 @@ describe('recording', () => {
   it('recording: a row that is not there says so once the lookup returns', async () => {
     const repo: RecordingsRepo = createFakeRecordingsRepo();
     await render(
-      <ServicesProvider overrides={{ repo, pipeline: createFakePipeline() }}>
+      <ServicesProvider overrides={withRecordingAuth({ repo, pipeline: createFakePipeline() })}>
         <RecordingScreen />
       </ServicesProvider>,
     );
@@ -399,7 +400,9 @@ describe('recording', () => {
       state: () => ({ status: 'missing', progress: 0 }),
     };
     await render(
-      <ServicesProvider overrides={{ repo, pipeline: createFakePipeline(), models }}>
+      <ServicesProvider
+        overrides={withRecordingAuth({ repo, pipeline: createFakePipeline(), models })}
+      >
         <RecordingScreen />
       </ServicesProvider>,
     );
@@ -456,20 +459,16 @@ async function setupCleanup(
   else if (view) api.cleanups.set('srv-1', view);
   const speakers = createFakeSpeakersApi();
   speakers.failWith('get', new ApiFailure('offline'));
-  const session = createFakeSessionStore(
-    live
-      ? { serverUrl: 'https://s.example', secret: 'swd_x', deviceId: 'd', me: {} as never }
-      : null,
-  );
   await render(
     <ServicesProvider
       overrides={{
-        repo,
-        api,
-        pipeline: createFakePipeline(),
-        speakers,
-        session,
-        ...(live ? { live: () => live } : {}),
+        ...withRecordingAuth({
+          repo,
+          api,
+          pipeline: createFakePipeline(),
+          speakers,
+          ...(live ? { live: () => live } : {}),
+        }),
       }}
     >
       <RecordingScreen />
@@ -608,5 +607,21 @@ describe('recording with phone speakers', () => {
     await setup({}, off, withFallback('skipped'));
     expect(await screen.findByTestId('phone-speakers-notice')).toBeOnTheScreen();
     expect(screen.getByText('Upload audio for this one')).toBeOnTheScreen();
+  });
+
+  it('RecordingScreen refreshes auth before playback when the token is near expiry', async () => {
+    const authHeaders: AuthHeaderSource = {
+      headers: jest.fn(async () => ({ Authorization: 'Bearer entra' })),
+      cachedHeaders: jest.fn(() => ({ Authorization: 'Bearer entra' })),
+    };
+    await setup({}, createFakeUploadSettings(), undefined, authHeaders);
+    await waitFor(() => expect(authHeaders.headers).toHaveBeenCalled());
+    const callsBeforePlay = jest.mocked(authHeaders.headers).mock.calls.length;
+    const player = jest.mocked(useAudioPlayer).mock.results.at(-1)?.value;
+    await fireEvent.press(screen.getByLabelText('Play'));
+    await waitFor(() =>
+      expect(jest.mocked(authHeaders.headers).mock.calls.length).toBeGreaterThan(callsBeforePlay),
+    );
+    expect(player.play).toHaveBeenCalled();
   });
 });

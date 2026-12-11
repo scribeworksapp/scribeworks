@@ -73,10 +73,10 @@ export function RecordingScreen({ now = () => new Date() }: { now?: () => Date }
     models,
     webhooks,
     speakers,
-    session,
     speakerWindows,
     uploadSettings,
     speakerRetry,
+    authHeaders,
   } = useServices();
   const [rec, setRec] = useState<LocalRecording | undefined>();
   const [retryProgress, setRetryProgress] = useState<number | null>(null);
@@ -86,6 +86,9 @@ export function RecordingScreen({ now = () => new Date() }: { now?: () => Date }
   const [, rerender] = useState(0);
   useEffect(() => models.subscribe(() => rerender((n) => n + 1)), [models]);
   useEffect(() => uploadSettings.subscribe(() => rerender((n) => n + 1)), [uploadSettings]);
+  useEffect(() => {
+    void authHeaders.headers().then(() => rerender((n) => n + 1));
+  }, [authHeaders]);
   const waitingForModel = models.state(models.selectedId()).status !== 'ready';
   const [dragFraction, setDragFraction] = useState<number | null>(null);
   const trackWidth = useRef(0);
@@ -503,7 +506,13 @@ export function RecordingScreen({ now = () => new Date() }: { now?: () => Date }
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={status.playing ? 'Pause' : 'Play'}
-            onPress={() => (status.playing ? player.pause() : player.play())}
+            onPress={() => {
+              if (status.playing) {
+                player.pause();
+                return;
+              }
+              void authHeaders.headers().then(() => player.play());
+            }}
             style={[styles.playButton, { backgroundColor: colors.ink }]}
           >
             <Icon name={status.playing ? 'pause' : 'play'} color={colors.ground} size={40} />
@@ -733,7 +742,7 @@ export function RecordingScreen({ now = () => new Date() }: { now?: () => Date }
           audio={{
             localUri: rec.audioUri,
             remoteUrl: speakersRecording.audioUrl,
-            headers: bearerHeader(session.get()?.secret),
+            headers: authHeaders.cachedHeaders(),
           }}
           names={(prefix) => speakers.names(prefix)}
           onSave={async (name) => {
@@ -746,11 +755,6 @@ export function RecordingScreen({ now = () => new Date() }: { now?: () => Date }
       )}
     </View>
   );
-}
-
-// The sign-in header to play the server's audio with.
-function bearerHeader(secret: string | undefined): Record<string, string> {
-  return secret ? { Authorization: `Bearer ${secret}` } : {};
 }
 
 const mono = Platform.select({ ios: 'Menlo', default: 'monospace' });
