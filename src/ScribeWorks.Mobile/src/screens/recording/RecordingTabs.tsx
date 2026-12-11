@@ -1,4 +1,4 @@
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import {
@@ -34,14 +34,18 @@ export function RecordingTabs({
 }) {
   const { colors } = useTheme();
   const opacity = useSharedValue(1);
+  const shownTab = useRef(tab);
   useEffect(() => {
+    // Only a change of tab cross-fades; the first render shows the content at once.
+    if (shownTab.current === tab) return;
+    shownTab.current = tab;
     opacity.value = 0;
     opacity.value = withTiming(1, { duration: durations.fast, easing: easeOut });
   }, [tab, opacity]);
   const fade = useAnimatedStyle(() => ({ opacity: opacity.value }));
   return (
     <>
-      <View style={styles.row}>
+      <View style={[styles.row, { borderBottomColor: colors.edge }]}>
         <View style={styles.tabs} accessibilityRole="tablist" testID="recording-tabs">
           {(['summary', 'transcript'] as const).map((name) => {
             const selected = tab === name;
@@ -79,7 +83,12 @@ export function RecordingTabs({
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', height: size.recordingTabs },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    height: size.recordingTabs,
+    borderBottomWidth: StyleSheet.hairlineWidth, // P4c: the hairline under the whole tab row
+  },
   tabs: { flex: 1, flexDirection: 'row', gap: space.xl, height: size.recordingTabs },
   tab: {
     height: size.recordingTabs,

@@ -1,5 +1,5 @@
 import { act, fireEvent, screen } from '@testing-library/react-native';
-import { useAudioPlayer } from 'expo-audio';
+import { useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
 import { setupRecording as setup } from '../../test-support/recordingPage';
 import { remainingLabel, seekFraction, whenLabel } from './segmentLogic';
 
@@ -54,6 +54,22 @@ describe('RecordingPlayer', () => {
     const player = jest.mocked(useAudioPlayer)(null);
     await fireEvent.press(screen.getByLabelText('Play'));
     expect(player.play).toHaveBeenCalled();
+  });
+
+  it('RecordingPlayer: Pause pauses while playing', async () => {
+    const status = jest.mocked(useAudioPlayerStatus);
+    const idle = status.getMockImplementation()!;
+    status.mockImplementation((...args) => ({ ...idle(...args), playing: true }));
+    try {
+      await setup();
+      const player = jest.mocked(useAudioPlayer)(null);
+      jest.mocked(player.play).mockClear();
+      await fireEvent.press(screen.getByLabelText('Pause'));
+      expect(player.pause).toHaveBeenCalled();
+      expect(player.play).not.toHaveBeenCalled();
+    } finally {
+      status.mockImplementation(idle);
+    }
   });
 
   it('RecordingPlayer: dragging the scrubber seeks', async () => {
