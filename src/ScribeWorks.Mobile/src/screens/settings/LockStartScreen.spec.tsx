@@ -5,6 +5,7 @@ import {
 } from '../../core/recorder/fakeLockStartSetup';
 import type { LockStartReadiness } from '../../core/recorder/LockStartSetup';
 import { ServicesProvider } from '../../services/ServicesProvider';
+import { ToastProvider } from '../../theme';
 import { LockStartScreen } from './LockStartScreen';
 
 const mockPush = jest.fn();
@@ -23,7 +24,9 @@ async function show(start: Partial<LockStartReadiness> = {}): Promise<FakeLockSt
   const lockStart = createFakeLockStartSetup(start);
   await render(
     <ServicesProvider overrides={{ lockStart }}>
-      <LockStartScreen />
+      <ToastProvider>
+        <LockStartScreen />
+      </ToastProvider>
     </ServicesProvider>,
   );
   await screen.findByText('The phone stays locked');
@@ -33,15 +36,19 @@ async function show(start: Partial<LockStartReadiness> = {}): Promise<FakeLockSt
 describe('LockStartScreen', () => {
   it('LockStartScreen_Toggle_CallsSetEnabled', async () => {
     const lockStart = await show({ enabled: false });
-    await fireEvent(
-      screen.getByLabelText('Start recording from the lock screen'),
-      'valueChange',
-      true,
-    );
+    await fireEvent.press(screen.getByLabelText('Start recording from the lock screen'));
     expect(lockStart.calls.setEnabled).toEqual([true]);
     await waitFor(() =>
       expect(screen.getByLabelText('Start recording from the lock screen')).toBeChecked(),
     );
+  });
+
+  it('LockStartScreen: turning it on rolls back with a toast when it fails', async () => {
+    const lockStart = await show({ enabled: false });
+    lockStart.setEnabled = () => Promise.reject(new Error('native failed'));
+    await fireEvent.press(screen.getByLabelText('Start recording from the lock screen'));
+    expect(await screen.findByText("Couldn't change this. Try again.")).toBeOnTheScreen();
+    expect(screen.getByLabelText('Start recording from the lock screen')).not.toBeChecked();
   });
 
   it('LockStartScreen_MicNotAllowed_AllowCallsRequestMic', async () => {
