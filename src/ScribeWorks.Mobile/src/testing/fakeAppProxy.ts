@@ -1,4 +1,4 @@
-const DEFAULT_TENANT = '75f66454-79b5-4efd-8233-0349b412607c';
+const DEFAULT_TENANT = '11111111-2222-3333-4444-555555555555';
 const DEFAULT_CLIENT = '00000000-0000-4000-8000-000000000001';
 
 // C-E8: App Proxy pre-auth without a real tenant — blocks unless Authorization is the expected Entra bearer.

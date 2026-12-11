@@ -76,7 +76,7 @@ describe('session', () => {
     const withEntra: Session = {
       ...session,
       entra: {
-        tenant: '75f66454-79b5-4efd-8233-0349b412607c',
+        tenant: '11111111-2222-3333-4444-555555555555',
         clientId: 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee',
         scope: 'https://scribe-example.msappproxy.net/user_impersonation',
       },

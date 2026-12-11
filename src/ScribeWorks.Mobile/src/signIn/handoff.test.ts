@@ -198,7 +198,7 @@ describe('handoff', () => {
     const fetcher = fakeAppProxy({ token: 'entra-token', inner: inner as unknown as typeof fetch });
     expect(await probeServer(fetcher, origin)).toEqual({
       kind: 'entra-app-proxy',
-      tenant: '75f66454-79b5-4efd-8233-0349b412607c',
+      tenant: '11111111-2222-3333-4444-555555555555',
     });
     expect(inner).not.toHaveBeenCalled();
     await fetcher('https://x', { headers: { Authorization: 'Bearer entra-token' } });
@@ -222,7 +222,7 @@ describe('handoff', () => {
       kind: 'code',
       code: 'Qm1x9v2LkT0aRz5nYwHc3dEoPuJ7sXgA',
       entra: {
-        tenant: '75f66454-79b5-4efd-8233-0349b412607c',
+        tenant: '11111111-2222-3333-4444-555555555555',
         clientId: 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee',
         scope: 'https://scribe-example.msappproxy.net/user_impersonation',
       },
