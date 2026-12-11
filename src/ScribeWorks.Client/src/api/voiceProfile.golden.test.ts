@@ -57,6 +57,7 @@ const place = {
   stateLabel: 'Has it',
   holdsCopy: true,
   syncedLabel: 'Synced',
+  detailLabel: '',
 } satisfies VoiceProfilePage['places'][number];
 
 describe('voice profile web types against the V2 goldens', () => {
@@ -75,6 +76,32 @@ describe('voice profile web types against the V2 goldens', () => {
       read('voice-profile-page-needs-consent.json'),
       page('needs_consent', { profile: summary, reconsentLabel: 'Sign again', places: [place] }),
     );
+  });
+
+  it('chunk reason codes match the seven S1 labels', () => {
+    const reasons: ChunkResult['reason'][] = [
+      'too_quiet',
+      'too_loud',
+      'too_noisy',
+      'clipped',
+      'another_voice',
+      'too_short',
+      'not_alike',
+    ];
+    for (const reason of reasons) {
+      const chunk: ChunkResult = {
+        step: 1,
+        accepted: false,
+        reason,
+        reasonLabel: 'label',
+        speechMs: 1,
+        totalSpeechMs: 1,
+        neededMs: 1,
+        minimumMs: 1,
+        ready: false,
+      };
+      expectMatchesGolden(read('chunk-result-rejected.json'), chunk);
+    }
   });
 
   it('consent, chunk, create, test and is-me match', () => {

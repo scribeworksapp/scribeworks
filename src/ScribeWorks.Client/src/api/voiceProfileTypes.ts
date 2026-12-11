@@ -28,6 +28,7 @@ export interface VoicePlace {
   stateLabel: 'Has it' | 'Gets it at next sync' | 'Removes it at next sync';
   holdsCopy: boolean;
   syncedLabel: string | null;
+  detailLabel?: string | null;
 }
 
 export interface VoiceProfilePage {
