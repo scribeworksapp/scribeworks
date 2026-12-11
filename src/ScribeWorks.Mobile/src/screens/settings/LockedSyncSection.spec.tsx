@@ -3,6 +3,7 @@ import { AppState, Platform } from 'react-native';
 import { createFakeLockedSync } from '../../core/lockedSync/fakeLockedSync';
 import { createFakeLockedSyncSettings } from '../../core/lockedSync/fakeLockedSyncSettings';
 import { ServicesProvider } from '../../services/ServicesProvider';
+import { ToastProvider } from '../../theme';
 import { settingsSectionTestIds } from '../screenTestIds';
 import { LockedSyncSection } from './LockedSyncSection';
 
@@ -28,9 +29,11 @@ async function renderWith(
   lockedSync: ReturnType<typeof createFakeLockedSync>,
 ) {
   await render(
-    <ServicesProvider overrides={{ lockedSyncSettings, lockedSync }}>
-      <LockedSyncSection />
-    </ServicesProvider>,
+    <ToastProvider>
+      <ServicesProvider overrides={{ lockedSyncSettings, lockedSync }}>
+        <LockedSyncSection />
+      </ServicesProvider>
+    </ToastProvider>,
   );
 }
 
@@ -40,21 +43,32 @@ describe('LockedSyncSection', () => {
     await t.render();
     expect(screen.getByTestId(settingsSectionTestIds.lockedSync)).toBeOnTheScreen();
     expect(screen.getByText('WHILE THE PHONE IS LOCKED')).toBeOnTheScreen();
-    expect(screen.getByLabelText('Transcribe and upload')).toHaveProp('on', true);
-    expect(screen.getByLabelText('Only while charging')).toHaveProp('on', false);
+    expect(screen.getByRole('switch', { name: 'Transcribe and upload' })).toBeChecked();
+    expect(screen.getByRole('switch', { name: 'Only while charging' })).not.toBeChecked();
   });
 
   it('LockedSyncSection_TogglesPersist', async () => {
     const t = await setup();
     await t.render();
-    await fireEvent(screen.getByLabelText('Transcribe and upload'), 'valueChange', false);
-    await fireEvent(screen.getByLabelText('Only while charging'), 'valueChange', true);
+    await fireEvent.press(screen.getByRole('switch', { name: 'Transcribe and upload' }));
+    await fireEvent.press(screen.getByRole('switch', { name: 'Only while charging' }));
     expect(t.lockedSyncSettings.get()).toEqual({
       transcribeWhileLocked: false,
       onlyWhileCharging: true,
     });
-    expect(screen.getByLabelText('Transcribe and upload')).toHaveProp('on', false);
-    expect(screen.getByLabelText('Only while charging')).toHaveProp('on', true);
+    expect(screen.getByRole('switch', { name: 'Transcribe and upload' })).not.toBeChecked();
+    expect(screen.getByRole('switch', { name: 'Only while charging' })).toBeChecked();
+  });
+
+  it('LockedSyncSection: a toggle rolls back with a toast when the save fails', async () => {
+    const t = await setup();
+    jest.spyOn(t.lockedSyncSettings, 'set').mockRejectedValue(new Error('disk full'));
+    await t.render();
+
+    await fireEvent.press(screen.getByRole('switch', { name: 'Only while charging' }));
+
+    expect(await screen.findByText("Couldn't save that. Try again.")).toBeOnTheScreen();
+    expect(screen.getByRole('switch', { name: 'Only while charging' })).not.toBeChecked();
   });
 
   it('LockedSyncSection_CardRowOnShowsOn', async () => {
@@ -70,7 +84,7 @@ describe('LockedSyncSection', () => {
     t.lockedSync.setCardAllowed(false);
     await t.render();
     expect(await screen.findByText('Off')).toBeOnTheScreen();
-    await fireEvent.press(screen.getByLabelText('Lock-screen card'));
+    await fireEvent.press(screen.getByText('Lock-screen card'));
     expect(t.lockedSync.calls).toContainEqual({ method: 'openCardSettings' });
   });
 

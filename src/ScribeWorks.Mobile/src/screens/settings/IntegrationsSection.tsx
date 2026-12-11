@@ -1,10 +1,9 @@
-/* eslint-disable scribeworks/no-raw-pressable, scribeworks/no-raw-font-size -- SCR-1133: removed when this file is brought into line */
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useState, useSyncExternalStore } from 'react';
-import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Linking, StyleSheet, Text, View } from 'react-native';
 import type { WebhooksSummary } from '../../core/webhooks/WebhooksApi';
 import { useServices } from '../../services/ServicesProvider';
-import { fonts, Icon, useTheme } from '../../theme';
+import { chromeText, Icon, radius, size, space, Tappable, type, useTheme } from '../../theme';
 import { settingsSectionTestIds } from '../screenTestIds';
 
 // null while loading, 'unreachable' when the summary couldn't be fetched.
@@ -61,29 +60,37 @@ export function IntegrationsSection() {
 
   return (
     <View style={styles.root} testID={settingsSectionTestIds.integrations}>
-      <Pressable
-        accessibilityRole="link"
-        style={[styles.row, { backgroundColor: colors.panel, borderColor: colors.edge }]}
-        disabled={url === null}
-        onPress={() => {
-          if (url) void Linking.openURL(url);
-        }}
-      >
-        <Icon name="webhook" color={colors.inkMuted} size={24} />
-        <View style={styles.grow}>
-          <Text style={[styles.title, { color: colors.ink }]}>Webhooks</Text>
-          <Text style={[styles.desc, { color: colors.inkMuted }]}>{line}</Text>
-        </View>
-        {summary && summary.mineFailing > 0 ? (
-          <View style={[styles.pill, { backgroundColor: colors.dangerSoft }]}>
-            <Text style={[styles.pillText, { color: colors.danger }]}>
-              {summary.mineFailing} failing
+      <View style={[styles.card, { backgroundColor: colors.panel, borderColor: colors.edge }]}>
+        <Tappable
+          shape="row"
+          accessibilityRole="link"
+          disabled={url === null}
+          style={styles.row}
+          pressedStyle={{ backgroundColor: colors.edge }}
+          onPress={() => {
+            if (url) void Linking.openURL(url);
+          }}
+        >
+          <Icon name="webhook" color={colors.inkMuted} size={24} />
+          <View style={styles.text}>
+            <Text numberOfLines={1} style={[type.body, { color: colors.ink }]}>
+              Webhooks
+            </Text>
+            <Text numberOfLines={1} style={[type.small, { color: colors.inkMuted }]}>
+              {line}
             </Text>
           </View>
-        ) : null}
-        <Icon name="forward" color={colors.inkMuted} size={22} />
-      </Pressable>
-      <Text style={[styles.note, { color: colors.inkMuted }]}>
+          {summary && summary.mineFailing > 0 ? (
+            <View style={[styles.pill, { backgroundColor: colors.dangerSoft }]}>
+              <Text {...chromeText} style={[type.caption, { color: colors.danger }]}>
+                {summary.mineFailing} failing
+              </Text>
+            </View>
+          ) : null}
+          <Icon name="forward" color={colors.inkMuted} size={20} />
+        </Tappable>
+      </View>
+      <Text style={[type.meta, styles.note, { color: colors.inkMuted }]}>
         Webhooks are added and edited on the web. Tapping opens {host}/settings/webhooks in the
         browser.
       </Text>
@@ -92,20 +99,16 @@ export function IntegrationsSection() {
 }
 
 const styles = StyleSheet.create({
-  root: { gap: 8 },
+  root: { gap: space.s },
+  card: { borderWidth: StyleSheet.hairlineWidth, borderRadius: radius.card, overflow: 'hidden' },
   row: {
+    height: size.settingsRow,
     flexDirection: 'row',
     alignItems: 'center',
-    borderWidth: 1,
-    borderRadius: 20,
-    paddingHorizontal: 16,
-    paddingVertical: 18,
-    gap: 10,
+    gap: space.m,
+    paddingHorizontal: space.l,
   },
-  grow: { flex: 1 },
-  title: { fontFamily: fonts.bold, fontSize: 18 },
-  desc: { fontFamily: fonts.regular, fontSize: 16 },
-  pill: { borderRadius: 999, paddingHorizontal: 8, paddingVertical: 4 },
-  pillText: { fontFamily: fonts.bold, fontSize: 14 },
-  note: { fontFamily: fonts.regular, fontSize: 14, paddingHorizontal: 4 },
+  text: { flex: 1, justifyContent: 'center' },
+  pill: { borderRadius: radius.pill, paddingHorizontal: space.s, paddingVertical: space.xs },
+  note: { paddingHorizontal: space.xs },
 });
