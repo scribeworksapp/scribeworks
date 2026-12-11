@@ -11,10 +11,39 @@ export const names = [
   'p4f-banner-needs-action',
 ] as const;
 
+const moreLines = [
+  'Can we test that on the Android build first?',
+  'Yes, the iPhone build waits for the store review anyway.',
+  'Who owns the copy for the permission line?',
+  'I will draft it today and send it round.',
+  'Keep it to one sentence. People skip anything longer.',
+  'Agreed. What about the settings page?',
+  'That is a separate pass, after this ships.',
+  'Do we need a new screenshot for the store listing?',
+  'Only if the first screen changes.',
+  'It does not, so we can reuse the current ones.',
+  'Good. Let us also check the dark theme.',
+  'I looked at it yesterday and it holds up.',
+  'Then the last question is the rollout.',
+  'Ten percent first, then everyone after a week.',
+  'That works for me.',
+  'I will write it up and share the notes.',
+];
+
 // The harness recording (seeds.seedRecording) in a stage the pipeline is still in.
 async function seedProcessing(stage: PipelineStage, progress: number): Promise<Partial<Services>> {
   const seeds = await import('../seeds');
   const services = await seeds.seedRecording();
+  // The mock-up's P4 is a long meeting: 24 lines of transcript so far, so the density measure has rows to count.
+  const last = seeds.transcript[seeds.transcript.length - 1]![0];
+  await services.repo?.appendSegments(
+    'r1',
+    moreLines.map((text, i) => ({
+      startMs: (last + 8 + i * 8) * 1000,
+      endMs: (last + 16 + i * 8) * 1000,
+      text,
+    })),
+  );
   // The phone could not find the speakers, so P4's line says they are on the server and P4e's first step is the problem.
   const speakers = {
     state: 'failed',
