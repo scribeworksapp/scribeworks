@@ -110,11 +110,15 @@ From then on the phone calls `/api/app/...`, which the proxy lets through. Scrib
 serves `/api/{rest}`, and live updates use `/api/app/hubs/live` (the same as `/hubs/live`). On `/api/app/`, **only the phone's key counts**:
 cookies and proxy identity are ignored, and a missing or wrong key answers 401, even on endpoints that are anonymous under `/api/`.
 
-The app never talks to your identity provider. A phone build and the server ship together: a phone built for this feature
-can't sign in to a server from before it (`/api/app/auth/options` answers 404 there).
+The app never talks to your identity provider, except on a server behind Microsoft Entra application proxy set up as in
+[Behind Microsoft Entra application proxy](#behind-microsoft-entra-application-proxy). There the phone signs in to Entra
+in the system browser before ScribeWorks hands it a device key. A phone build and the server ship together: a phone built
+for this feature can't sign in to a server from before it (`/api/app/auth/options` answers 404 there).
 
 The phone sends its key as the `access_token` query value on `/api/app/hubs/live`, because a WebSocket can't carry a header.
-Strip that value from the proxy's access logs for that path.
+That path does not pass Entra application proxy pre-authentication yet; pull to refresh on the phone works until live
+updates through App Proxy ship. Strip the query value from the proxy's access logs for that path when you use a generic
+identity proxy.
 
 ## Settings › Sign-in
 
@@ -137,6 +141,96 @@ Proxy sign-in is only as strong as the proxy. Make the server unreachable except
 the proxy's network only, or bind it to loopback, and firewall the rest. A session cookie lasts up to 14 days, so someone removed from the
 identity provider keeps access wherever the server can be reached directly. Remove a person's ScribeWorks access in People
 as well when they leave.
+
+## Behind Microsoft Entra application proxy
+
+Microsoft Entra application proxy (App Proxy) sits in front of ScribeWorks and answers every path with Entra
+pre-authentication. You cannot turn that off for only `/api/app/` or the other pass-through paths in
+[Pass-through paths](#pass-through-paths). The phone cannot send its device key as `Authorization: Bearer` on those paths and
+still satisfy App Proxy, so slice 1 uses Microsoft's [native client app](https://learn.microsoft.com/en-us/entra/identity/app-proxy/application-proxy-configure-native-client-application) pattern instead: a separate Entra app registration, an Entra access token in `Authorization`, and the ScribeWorks device key in `X-ScribeWorks-Key`. App Proxy pre-authentication stays on; you do not need passthrough mode on the connector.
+
+This is not the same as proxy token or header mode above. ScribeWorks never checks the Entra token. App Proxy and Entra do.
+The settings `SCRIBEWORKS_AUTH_PROXY_TOKEN_HEADER` and `SCRIBEWORKS_AUTH_PROXY_EMAIL_HEADER` are for oauth2-proxy, Cloudflare
+Access, and similar products. They are not where the phone's key goes.
+
+### When this applies
+
+Use this section when ScribeWorks is published as an App Proxy enterprise application with **pre-authentication** set to
+**Microsoft Entra ID** on all paths. The admin cannot carve out the phone API while keeping that setting. If App Proxy is not
+in the path, ignore this section and follow the rest of this page as written.
+
+### Entra app registration for the phone
+
+Create a **public client** in the same tenant as the App Proxy application. Microsoft documents the flow as publishing a
+native client application for App Proxy; the names below match the Entra admin center when this was written.
+
+1. **App registrations** → **New registration**. Name it (for example `ScribeWorks mobile`). Set **Supported account types** to
+   **Accounts in this organizational directory only** (single tenant). Register it.
+2. **Authentication** → **Add a platform** → **Mobile and desktop applications**. Add redirect URI `scribeworks://entra-signed-in`.
+   That URI is only for Entra sign-in on the phone. It is not `scribeworks://signed-in`, which is ScribeWorks' own handoff after
+   the confirm page. Admins often mix the two when they copy values from older instructions.
+3. **API permissions** → **Add a permission** → **Applications in my organization** → open the **App Proxy** enterprise
+   application for this ScribeWorks site (not the new registration). Under **Delegated permissions**, add `user_impersonation`.
+   **Grant admin consent** for the tenant.
+4. Copy back to whoever runs the ScribeWorks server:
+   - **Application (client) ID** of the new registration (for example `aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee`).
+   - The **scope string**: the App Proxy application's **external URL** with `/user_impersonation` appended, for example
+     `https://scribe.example.com/user_impersonation`. Do **not** use the `*.msappproxy.net` hostname as the scope. Entra accepts
+     any scope under `msappproxy.net` without checking the App Proxy app, and the phone would receive a token for the wrong
+     resource.
+
+iOS and Android use bundle / package `app.scribeworks.mobile`. The mobile app uses Expo with authorization code and PKCE in
+the system browser, not the Microsoft Authentication Library (MSAL). You do not need an Android signature hash from the repo
+for this registration.
+
+### Server settings
+
+Set all three Entra proxy variables or leave all three unset. If only one or two are set, the server stops at startup and names
+the missing variable. Startup errors never print a value.
+
+| Variable | Example | What it does |
+|---|---|---|
+| `SCRIBEWORKS_ENTRA_PROXY_TENANT_ID` | `11111111-2222-3333-4444-555555555555` | Entra directory (tenant) ID. The phone uses it when it signs in to Microsoft. |
+| `SCRIBEWORKS_ENTRA_PROXY_CLIENT_ID` | `aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee` | Application (client) ID of the public client registration above. |
+| `SCRIBEWORKS_ENTRA_PROXY_SCOPE` | `https://scribe.example.com/user_impersonation` | Scope the phone requests. Must be the App Proxy external URL plus `/user_impersonation`, not an `msappproxy.net` host. |
+
+The confirm page puts these three values into the `scribeworks://signed-in` redirect as query parameters so the store build
+stays tenant-agnostic. You still set them on the server.
+
+`SCRIBEWORKS_PUBLIC_URL` must be the App Proxy **external URL** people and phones use (for example `https://scribe.example.com`).
+If phones reach the server on another hostname, add that origin to `SCRIBEWORKS_EXTRA_PUBLIC_URLS`. If the hostname on the sign-in
+reply is not listed, the phone ignores the redirect.
+
+### What the phone sends
+
+After Entra sign-in, every `/api/app/` request from the phone carries:
+
+- `Authorization: Bearer <Entra access token>` so App Proxy pre-authentication succeeds.
+- `X-ScribeWorks-Key: <device key>` so ScribeWorks authenticates the phone the way it always has on `/api/app/`.
+
+ScribeWorks does not validate the Entra token. App Proxy does. Older phones that send only `Authorization: Bearer` with the
+device key still work on servers without the Entra proxy settings.
+
+Sign-in uses the system browser with authorization code and PKCE (`expo-auth-session`). Multifactor authentication in
+Conditional Access works with that flow. A policy that requires the Microsoft Authenticator broker, Company Portal, or a
+compliant / managed device will not pass, because the app does not use those clients. The app does not use the device code
+flow, so a tenant that blocks device code flow does not affect this path.
+
+### Limits in this release
+
+- **Live updates:** WebSocket live updates through App Proxy are not finished yet. Pull to refresh on the phone works.
+- **Hub query token:** On servers without App Proxy, the phone still passes its key as `access_token` on `/api/app/hubs/live`;
+  that does not satisfy App Proxy pre-authentication yet (see [The phone](#the-phone)).
+- **Expired Microsoft sign-in:** When the Entra access token expires and refresh fails, API calls fail until the person signs
+  in again on the phone. There is no in-app "Microsoft sign-in expired" flow yet.
+
+### Checking it works
+
+1. On the phone, add the App Proxy external URL. The probe should report a ScribeWorks server behind App Proxy (it follows a
+   redirect to `login.microsoftonline.com` with App Proxy state), not "not a ScribeWorks server."
+2. Complete sign-in: browser company login, confirm page code, return to the app.
+3. In Entra **Sign-in logs**, find a successful sign-in for the new public client application.
+4. Record and upload on the phone.
 
 ## Examples
 
