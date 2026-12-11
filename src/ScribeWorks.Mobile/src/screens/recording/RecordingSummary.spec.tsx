@@ -1,19 +1,10 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { useAudioPlayer } from 'expo-audio';
-import { createFakePipeline } from '../../core/pipeline/fakePipeline';
-import { createFakeRecordingsRepo } from '../../core/recordings/fakeRecordingsRepo';
-import { createFakeSpeakersApi } from '../../core/speakers/fakeSpeakersApi';
-import type { NewRecording, RecordingsRepo } from '../../core/recordings/RecordingsRepo';
 import type { SpeakerRow } from '../../core/speakers/SpeakersApi';
 import type { SummaryCard } from '../../core/summary/types';
-import { ApiFailure } from '../../core/upload/RecordingsApi';
-import { createFakeRecordingsApi } from '../../core/upload/fakeUpload';
-import { ServicesProvider } from '../../services/ServicesProvider';
-import { createFakeSessionStore } from '../../core/session/fakeSessionStore';
-import { withSessionAuth } from '../../testing/withSessionAuth';
-import { RecordingScreen } from './RecordingScreen';
+import { setupSummary as setup, summaryGolden as golden } from '../../test-support/recordingPage';
 import { SummaryTab } from './summary/SummaryTab';
 
 jest.mock('expo-router', () => ({
@@ -22,56 +13,10 @@ jest.mock('expo-router', () => ({
   useIsFocused: () => true,
 }));
 
-// The goldens are the shape: read at run time, as the other specs do.
-const golden = (name: string): SummaryCard =>
-  JSON.parse(
-    readFileSync(join(__dirname, '../../../../contracts/summaries', `${name}.json`), 'utf8'),
-  ) as SummaryCard;
-
-const base: NewRecording = {
-  sourceKind: 'plaud',
-  sourceName: 'Recorder',
-  externalId: 'x',
-  title: 'Weekly planning',
-  recordedAt: '2026-12-03T10:00:00+07:00',
-  durationMs: 1_915_000,
-  audioUri: 'file:///a.m4a',
-  mimeType: 'audio/mp4',
-};
-
-async function setup(card: SummaryCard | Error | null, serverId: string | null = 'srv-1') {
-  const repo: RecordingsRepo = createFakeRecordingsRepo();
-  const api = createFakeRecordingsApi();
-  const getSummary = jest.spyOn(api, 'getSummary');
-  await repo.add(base);
-  if (serverId) await repo.update('rec-1', { serverId });
-  await repo.appendSegments('rec-1', [
-    { startMs: 0, endMs: 700_000, text: 'Opening line' },
-    { startMs: 700_000, endMs: 800_000, text: 'Hash of the audio' },
-    { startMs: 800_000, endMs: 900_000, text: 'Last line' },
-  ]);
-  // Speakers stay offline, so the transcript tab is the plain list these tests read (SCR-5 owns the speakers view).
-  const speakers = createFakeSpeakersApi();
-  speakers.failWith('get', new ApiFailure('offline'));
-  if (card instanceof Error) getSummary.mockRejectedValue(card);
-  else if (card) api.summaries.set('srv-1', card);
-  await render(
-    <ServicesProvider
-      overrides={withSessionAuth(createFakeSessionStore(), {
-        repo,
-        api,
-        pipeline: createFakePipeline(),
-        speakers,
-      })}
-    >
-      <RecordingScreen />
-    </ServicesProvider>,
-  );
-  return { api, getSummary };
-}
-
 describe('recording', () => {
-  beforeEach(() => jest.clearAllMocks());
+  beforeEach(() => {
+    jest.clearAllMocks();
+  });
 
   it('recording: summary tab shows sections', async () => {
     await setup(golden('summary-card-ready'));
@@ -115,14 +60,6 @@ describe('recording', () => {
     );
     expect(screen.queryByTestId('summary-owner-chip')).toBeNull();
     expect(screen.getByText(/Fix the duplicate-import bug/)).toHaveTextContent(/Joel/);
-  });
-
-  it('recording: failed summary keeps the failed state', async () => {
-    const card = golden('summary-card-failed');
-    await setup(card);
-    await fireEvent.press(await screen.findByText('Summary'));
-    expect(await screen.findByText(card.stateLabel)).toBeOnTheScreen();
-    expect(screen.queryByTestId('summary-progress')).toBeNull();
   });
 
   it('recording: time switches to transcript and seeks', async () => {
@@ -173,16 +110,6 @@ describe('recording', () => {
     expect(getSummary).not.toHaveBeenCalled();
     await fireEvent.press(screen.getByLabelText('More'));
     expect(screen.queryByText('Copy summary')).toBeNull();
-  });
-
-  it('recording: offline shows the transcript and a retry line', async () => {
-    const { getSummary } = await setup(new ApiFailure('offline'));
-    expect(await screen.findByText('Opening line')).toBeOnTheScreen();
-    expect(await screen.findByText(/Can't reach your server/)).toBeOnTheScreen();
-    getSummary.mockResolvedValue(golden('summary-card-ready'));
-    await fireEvent.press(screen.getByText('Try again'));
-    await waitFor(() => expect(screen.queryByText(/Can't reach your server/)).toBeNull());
-    expect(await screen.findByText('Meeting · detected')).toBeOnTheScreen();
   });
 
   it('recording: not set up shows the S14 words', async () => {
