@@ -10,8 +10,8 @@ using ScribeWorks.WebApi.Infrastructure.Identity.Device;
 
 namespace ScribeWorks.WebApi.Infrastructure.Identity;
 
-// The DeviceBearer scheme: the session a phone's swd_ secret names (the Authorization header, or the access_token query on
-// /hubs only; see DeviceBearer.SecretOf), checked on every request, never logged. A live session of a person who is not
+// The DeviceBearer scheme: the session a phone's swd_ secret names (X-ScribeWorks-Key, the Authorization header, or the
+// access_token query on /hubs only; see DeviceBearer.SecretOf), checked on every request, never logged. A live session of a person who is not
 // rejected signs the request in as that person (sub), with the same claims as a cookie session plus the session's id, and
 // is touched (at most once a minute, sliding its 90 days). An expired session is ended as expired the first time it is
 // seen, and a session whose person is now rejected is ended as accessChanged; either answers 401 session_ended, as does an
