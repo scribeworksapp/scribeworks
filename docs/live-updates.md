@@ -79,7 +79,7 @@ A WebSocket can't carry an `Authorization` header, so the phone app sends its de
 
 ### Identity-aware proxies
 
-If a proxy in front of ScribeWorks requires its own login on every request (oauth2-proxy, Cloudflare Access, Pomerium and the like), the phone app's requests never reach the server, because the app carries no proxy login. The phone connects to `/api/app/hubs/live`, and `/api/app/` is already a pass-through path, so exempting it as [docs/identity-proxy.md](identity-proxy.md) describes covers live updates. The browser's `/hubs` stays behind the proxy.
+If a proxy in front of ScribeWorks requires its own login on every request (oauth2-proxy, Cloudflare Access, Pomerium and the like), the phone app's requests never reach the server, because the app carries no proxy login. The phone connects to `/api/app/hubs/live`, and `/api/app/` is already a pass-through path on those proxies, so exempting it as [docs/identity-proxy.md](identity-proxy.md) describes covers live updates there. Behind [Microsoft Entra application proxy](identity-proxy.md#behind-microsoft-entra-application-proxy), live updates do not work yet because the hub still sends the device key as a query parameter and App Proxy pre-authentication blocks that path. The browser's `/hubs` stays behind the proxy.
 
 ## More than one instance
 

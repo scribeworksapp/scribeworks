@@ -15,6 +15,7 @@ import type {
   PhoneVocabularyView,
   TermRowView,
 } from '../core/vocabulary/types';
+import type { AuthHeaderSource } from '../auth/AuthHeaderSource';
 import { appUrl } from './appUrl';
 
 export interface FileUploadResult {
@@ -64,15 +65,20 @@ function offline(): ApiFailure {
 }
 
 // The session's server and bearer token, and one request with the C6 failure mapping; shared by the HTTP clients.
-export function createRequester(session: SessionStore, ports: Pick<HttpPorts, 'fetch'>) {
+export function createRequester(
+  session: SessionStore,
+  ports: Pick<HttpPorts, 'fetch'>,
+  authHeaders: AuthHeaderSource,
+) {
   const current = () => {
     const s = session.get();
     if (!s) throw new ApiFailure('unauthorized', undefined, 'Signed out');
-    return { base: s.serverUrl.replace(/\/+$/, ''), auth: { Authorization: `Bearer ${s.secret}` } };
+    return { base: s.serverUrl.replace(/\/+$/, '') };
   };
 
   async function send(path: string, init: RequestInit = {}) {
-    const { base, auth } = current();
+    const { base } = current();
+    const auth = await authHeaders.headers();
     let response: Response;
     try {
       response = await ports.fetch(appUrl(base, path), {
@@ -92,8 +98,12 @@ export function createRequester(session: SessionStore, ports: Pick<HttpPorts, 'f
 
 const jsonHeaders = { 'Content-Type': 'application/json' };
 
-export function createHttpRecordingsApi(session: SessionStore, ports: HttpPorts): RecordingsApi {
-  const { current, send } = createRequester(session, ports);
+export function createHttpRecordingsApi(
+  session: SessionStore,
+  ports: HttpPorts,
+  authHeaders: AuthHeaderSource,
+): RecordingsApi {
+  const { current, send } = createRequester(session, ports, authHeaders);
 
   return {
     async createRecording(request: CreateRecordingRequest) {
@@ -118,7 +128,8 @@ export function createHttpRecordingsApi(session: SessionStore, ports: HttpPorts)
       });
     },
     async putAudio(id, uri, mimeType) {
-      const { base, auth } = current();
+      const { base } = current();
+      const auth = await authHeaders.headers();
       let result: FileUploadResult;
       try {
         result = await ports.uploadFile(
@@ -205,10 +216,10 @@ export function createHttpRecordingsApi(session: SessionStore, ports: HttpPorts)
     },
     // The stream, never the download (D7): the player sends the bearer itself.
     audioSource(id) {
-      const { base, auth } = current();
+      const { base } = current();
       return {
         uri: appUrl(base, `/api/recordings/${encodeURIComponent(id)}/audio`),
-        headers: auth,
+        headers: authHeaders.cachedHeaders(),
       };
     },
   };

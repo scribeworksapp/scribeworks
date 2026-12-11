@@ -37,10 +37,11 @@ export async function exchangeCode(
   serverUrl: string,
   code: string,
   verifier: string,
+  extraHeaders?: Record<string, string>,
 ): Promise<Session> {
   const response = await fetcher(appUrl(serverUrl, '/api/auth/device-sessions/exchange'), {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { ...extraHeaders, 'Content-Type': 'application/json' },
     body: JSON.stringify({ code, verifier }),
   });
   const text = await response.text();

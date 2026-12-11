@@ -2,7 +2,7 @@
 // Works for any design/<folder>/<name>-mockups.html built on the SCR-2 page's markup:
 // each .ph-wrap / .web-wrap holds a .phone or .browser frame and a .cap h3 title, and
 // the diagrams (#model .diag, SCR-3's #templates > .stage, SCR-560's #life .flowcard) and the named sections in SECTIONS
-// (SCR-558's diagram is section#how)
+// (SCR-558's diagram is section#how; SCR-1133 adds scale, strips, interaction and transitions)
 // are shot whole.
 // Needs playwright-core and a Chromium binary in CHROME, for example
 // ~/.cache/ms-playwright/chromium_headless_shell-*/chrome-headless-shell-linux64/chrome-headless-shell
@@ -12,7 +12,7 @@ import { pathToFileURL } from 'node:url';
 import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
 
-const SECTIONS = ['how', 'states', 'tools', 'events', 'inuse'];
+const SECTIONS = ['how', 'states', 'tools', 'events', 'inuse', 'scale', 'strips', 'interaction', 'transitions'];
 const file = path.resolve(process.argv[2]);
 const out = path.join(path.dirname(file), 'png');
 const slug = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
@@ -21,6 +21,8 @@ await mkdir(out, { recursive: true });
 const browser = await chromium.launch({ executablePath: process.env.CHROME });
 const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 });
 await page.goto(pathToFileURL(file).href, { waitUntil: 'load' });
+// A sticky review bar would sit on top of any frame taller than the viewport.
+await page.addStyleTag({ content: '.controls { position: static !important; }' });
 
 for (const theme of ['light', 'dark']) {
   await page.evaluate((t) => document.body.classList.toggle('dark', t === 'dark'), theme);
