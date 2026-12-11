@@ -128,7 +128,9 @@ jest.mock('react-native-reanimated', () => {
     runOnJS: <T>(fn: T) => fn,
     runOnUI: <T>(fn: T) => fn,
     interpolate: (x: number, input: number[], output: number[]) => {
-      const i = Math.max(0, Math.min(input.length - 2, input.findIndex((v) => x <= v) - 1));
+      const above = input.findIndex((v) => x <= v);
+      const i =
+        above === -1 ? input.length - 2 : Math.max(0, Math.min(input.length - 2, above - 1));
       const t = (x - input[i]) / (input[i + 1] - input[i]);
       return output[i] + (output[i + 1] - output[i]) * Math.max(0, Math.min(1, t));
     },

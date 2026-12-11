@@ -262,7 +262,10 @@ export function useRecordingPage(now: () => Date): RecordingPageState {
   const fraction = dragFraction ?? (durationMs > 0 ? Math.min(1, playedMs / durationMs) : 0);
   const shownMs = dragFraction === null ? playedMs : dragFraction * durationMs;
 
-  const closeSheet = () => setSheet(null);
+  const closeSheet = () => {
+    setSheet(null);
+    setWebhookError(null);
+  };
   const closeMenu = () => {
     setSheet((open) => (open === 'menu' ? null : open));
     setWebhookError(null);
