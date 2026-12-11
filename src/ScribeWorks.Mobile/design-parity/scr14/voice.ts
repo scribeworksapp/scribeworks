@@ -190,6 +190,7 @@ export const scenarios: Record<(typeof names)[number], Scenario> = {
     Screen: () => createElement(VoiceProfileScreen),
     seed: () => seedProfileScreen('none'),
     after: () => press(byLabel('Create my voice profile')),
+    sheet: { ready: 'Create your voice profile' },
   },
   'scr14-p3-read-part-2': {
     Screen: () => createElement(ReadPassageScreen, { consentId: 'consent-1' }),

@@ -2,48 +2,58 @@ import { names as voiceNames } from './scr14/voice';
 import { names as progressNames } from './scr861/progress';
 import { names as settingsNames } from './scr861/settings';
 import { names as speakersNames } from './scr861/speakers';
+import { names as lockstartButtonsAreaNames } from './areas/lockstart-buttons';
+import { names as navAreaNames } from './areas/nav';
+import { names as recFormsAreaNames } from './areas/rec-forms';
+import { names as recFrameAreaNames } from './areas/rec-frame';
+import { names as recMenusAreaNames } from './areas/rec-menus';
+import { names as recParityAreaNames } from './areas/rec-parity';
+import { names as recPlayerTabsAreaNames } from './areas/rec-player-tabs';
+import { names as recStatusAreaNames } from './areas/rec-status';
+import { names as recSummaryAreaNames } from './areas/rec-summary';
+import { names as recTranscriptAreaNames } from './areas/rec-transcript';
+import { names as recordAreaNames } from './areas/record';
+import { names as recorderAreaNames } from './areas/recorder';
+import { names as recordingsAreaNames } from './areas/recordings';
+import { names as settingsLowerAreaNames } from './areas/settings-lower';
+import { names as settingsParityAreaNames } from './areas/settings-parity';
+import { names as settingsTopAreaNames } from './areas/settings-top';
+import { names as sharedAreaNames } from './areas/shared';
+import { names as sourcesSigninAreaNames } from './areas/sources-signin';
+import { names as themeChromeAreaNames } from './areas/theme-chrome';
+import { names as themeControlsAreaNames } from './areas/theme-controls';
+import { names as themeFeedbackAreaNames } from './areas/theme-feedback';
+import { names as themeSheetsAreaNames } from './areas/theme-sheets';
+import { names as vocabularyAreaNames } from './areas/vocabulary';
+import { names as voiceAreaNames } from './areas/voice';
 
-// The screens with a baseline: scenarios.ts has the scenario of each. Adding a screen is a name here plus its scenario entry.
+// The screens with a baseline. Each task's names live in its own file under areas/ (and scr861/, scr14/); this file only
+// joins them, and scenarios.ts joins the scenarios. Adding a screen is a name and a scenario in the owner's area file.
 export const screenNames = [
-  'p1-sign-in',
-  'p2-recordings',
-  'p2-recordings-search',
-  'p3-record',
-  'p10-record-notifications-off',
-  // SCR-558: the lock-screen start setup page on each platform, and the Lock screen tag on the list row.
-  'p11-lock-start-android',
-  'p13-lock-start-iphone',
-  'p14-recordings-lock-screen-tag',
-  // SCR-559: the setup page with the button rows live, and the Buttons and shortcuts guide on each platform.
-  'p15-lock-start-android-buttons',
-  'p16-buttons-galaxy',
-  'p17-lock-start-iphone-buttons',
-  'p18-buttons-iphone',
-  'p4-recording',
-  'p5-sources',
-  'p10-recording-speakers',
-  'p11-name-speaker',
-  'p13-needs-audio',
-  'p6-settings',
-  'p6-settings-locked-sync',
-  'p7-connect-plaud',
-  'p8-plaud-device',
-  'p9-shared',
-  'p10-settings-with-webhooks',
-  'p11-keep-one-recording-out',
-  // SCR-4's four screens: compare with design/scr-4-cleanup/png/p10-* to p13-*.
-  'p10-settings-cleanup',
-  'p11-vocabulary',
-  'p12-recording-clean-raw',
-  'p13-write-as',
-  // SCR-806: the summary tab, its menu, Settings behind a proxy, the shared list and a shared summary.
-  'p10-recording-summary',
-  'p10-recording-summary-owners',
-  'p11-summary-progress',
-  'p12-recording-menu',
-  'p15-settings-proxy',
-  'p13-shared-recording',
-  'p15-shared-summary-read-only',
+  ...lockstartButtonsAreaNames,
+  ...navAreaNames,
+  ...recFormsAreaNames,
+  ...recFrameAreaNames,
+  ...recMenusAreaNames,
+  ...recParityAreaNames,
+  ...recPlayerTabsAreaNames,
+  ...recStatusAreaNames,
+  ...recSummaryAreaNames,
+  ...recTranscriptAreaNames,
+  ...recordAreaNames,
+  ...recorderAreaNames,
+  ...recordingsAreaNames,
+  ...settingsLowerAreaNames,
+  ...settingsParityAreaNames,
+  ...settingsTopAreaNames,
+  ...sharedAreaNames,
+  ...sourcesSigninAreaNames,
+  ...themeChromeAreaNames,
+  ...themeControlsAreaNames,
+  ...themeFeedbackAreaNames,
+  ...themeSheetsAreaNames,
+  ...vocabularyAreaNames,
+  ...voiceAreaNames,
   // SCR-861: each parity task owns one file under scr861/.
   ...progressNames,
   ...speakersNames,
