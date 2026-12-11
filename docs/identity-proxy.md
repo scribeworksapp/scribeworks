@@ -239,7 +239,7 @@ device**. The app does not use the device code flow, so a tenant-wide block on d
 1. On the phone, type the App Proxy external URL. Instead of "not a ScribeWorks server," the app should open the system browser
    (it recognised App Proxy on the address).
 2. The browser opens the ScribeWorks confirm page; App Proxy's Microsoft sign-in appears in front of it. Sign in to Microsoft in
-   the browser (App Proxy asks first) and press **Continue** on the confirm page. The browser returns to the app through
+   the browser and press **Continue** on the confirm page. The browser returns to the app through
    `scribeworks://signed-in` with the Entra settings in the redirect; nobody types a code. The app then always opens Microsoft
    sign-in once more (`scribeworks://entra-signed-in`) for its own access token. That step comes after the confirm page, because
    the phone learns the client ID and scope only from that redirect. With an existing browser session this usually passes straight
