@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { createFakeRecordingsApi } from '../../../core/upload/fakeUpload';
 import { ApiFailure } from '../../../core/upload/RecordingsApi';
 import { ServicesProvider } from '../../../services/ServicesProvider';
@@ -150,4 +150,26 @@ describe('WriteAsSheet', () => {
 
     expect(screen.queryByTestId('write-as-sheet')).toBeNull();
   });
+});
+
+it('WriteAsSheet: saves and closes; busy blocks a second save', async () => {
+  const { api, syncVocabulary, onClose } = await mount();
+  let release: () => void = () => undefined;
+  const add = api.addTerm;
+  api.addTerm = jest.fn(async (term) => {
+    await new Promise<void>((resolve) => (release = resolve));
+    return add(term);
+  });
+
+  await fireEvent.changeText(screen.getByLabelText('Write as'), 'kubectl');
+  await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
+  expect(onClose).not.toHaveBeenCalled();
+  expect(api.addTerm).toHaveBeenCalledTimes(1);
+
+  await act(async () => release());
+
+  await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+  expect(api.addedTerms).toHaveLength(1);
+  expect(syncVocabulary).toHaveBeenCalledTimes(1);
 });
