@@ -59,7 +59,8 @@ describe('SpeakersTranscript', () => {
   it('Turns_ShouldShowAvatarNameAndLines', async () => {
     await mount(await fakeView(), { playingIndex: 1 });
 
-    expect(screen.getAllByTestId('speaker-avatar').length).toBeGreaterThan(4);
+    // The avatars sit in the chips; a turn starts with the tinted name (D2).
+    expect(screen.getAllByTestId('speaker-avatar')).toHaveLength(4);
     expect(screen.getAllByTestId('speaker-name-speaker-2')[0]).toHaveTextContent(/Lena Fischer/);
     expect(screen.getByText('Line 1.')).toBeTruthy();
     expect(screen.getByTestId('speaker-line-1').props.accessibilityState.selected).toBe(true);
@@ -99,7 +100,7 @@ describe('SpeakersTranscript', () => {
     await fireEvent.press(screen.getAllByTestId('speaker-name-speaker-3')[0]);
 
     expect(onName).toHaveBeenCalledWith('speaker-3');
-    expect(screen.getAllByText('Name').length).toBeGreaterThan(0);
+    expect(screen.getAllByLabelText('Name Speaker 3').length).toBeGreaterThan(0);
   });
 
   it('Turns_WithoutOnName_ShouldShowNamesAsPlainText', async () => {

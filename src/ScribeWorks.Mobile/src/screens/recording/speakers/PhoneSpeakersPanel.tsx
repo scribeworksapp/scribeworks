@@ -1,8 +1,7 @@
-/* eslint-disable scribeworks/no-raw-pressable, scribeworks/no-raw-font-size -- SCR-1133: removed when this file is brought into line */
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import type { LocalRecording, Segment, SpeakerTurn } from '../../../core/recordings/types';
-import { fonts, Icon, useTheme } from '../../../theme';
+import { chromeText, fonts, Icon, space, Tappable, type, useTheme } from '../../../theme';
 import { useServices } from '../../../services/ServicesProvider';
 import { YouMark } from '../../voice/YouMark';
 import { NameSpeakerSheet } from './NameSpeakerSheet';
@@ -71,6 +70,7 @@ function Panel({ rec, onSeek, playheadMs, onShowing }: PhoneSpeakersPanelProps) 
     [data, names, ownerNumber],
   );
   const turns = useMemo(() => (view ? buildTurns(view.segments) : []), [view]);
+  const longestMs = view ? view.segments.reduce((m, l) => Math.max(m, l.startMs), 0) : 0;
   const playingIndex =
     view && playheadMs !== undefined ? activeSegmentIndex(view.segments, playheadMs) : -1;
 
@@ -103,23 +103,24 @@ function Panel({ rec, onSeek, playheadMs, onShowing }: PhoneSpeakersPanelProps) 
       {count > 1 ? <SpeakerChips rows={view.rows} onPick={() => undefined} wrap /> : null}
       <View style={styles.found}>
         <Icon name="phone" color={colors.inkMuted} size={18} />
-        <Text style={{ color: colors.inkMuted, fontFamily: fonts.regular, fontSize: 16 }}>
+        <Text style={[type.transcript, { color: colors.inkMuted }]}>
           {`Found on this phone · ${count === 1 ? '1 person' : `${count} people`}`}
         </Text>
+        {canChange ? <Text style={[type.transcript, { color: colors.inkMuted }]}>·</Text> : null}
         {canChange ? (
-          <Text style={{ color: colors.inkMuted, fontFamily: fonts.regular, fontSize: 16 }}>·</Text>
-        ) : null}
-        {canChange ? (
-          <Pressable
+          <Tappable
             testID="change-people"
             accessibilityRole="button"
             accessibilityLabel="Change the number of people"
             onPress={() => setChanging(true)}
           >
-            <Text style={{ color: colors.signalText, fontFamily: fonts.bold, fontSize: 16 }}>
+            <Text
+              {...chromeText}
+              style={[type.transcript, { color: colors.signalText, fontFamily: fonts.bold }]}
+            >
               Change
             </Text>
-          </Pressable>
+          </Tappable>
         ) : null}
       </View>
       {turns.map((turn, index) => {
@@ -133,6 +134,7 @@ function Panel({ rec, onSeek, playheadMs, onShowing }: PhoneSpeakersPanelProps) 
             row={row}
             badge={row && first ? <YouMark row={row} /> : undefined}
             playingIndex={playingIndex}
+            longestMs={longestMs}
             onSeek={onSeek ?? (() => undefined)}
             onName={canName ? (id) => setNamingNumber(numberOfSpeakerId(id)) : undefined}
           />
@@ -151,6 +153,11 @@ function Panel({ rec, onSeek, playheadMs, onShowing }: PhoneSpeakersPanelProps) 
 }
 
 const styles = StyleSheet.create({
-  panel: { gap: 8 },
-  found: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6 },
+  panel: { gap: space.s },
+  found: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: space.s,
+  },
 });

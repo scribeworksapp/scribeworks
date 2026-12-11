@@ -39,4 +39,15 @@ describe('SpeakerChips', () => {
     const ids = screen.getAllByTestId(/^speaker-chip-/).map((c) => c.props.testID);
     expect(ids).toEqual(all.map((r) => `speaker-chip-${r.id}`));
   });
+
+  it('SpeakerChips: tapping a chip jumps to the next turn', async () => {
+    const all = await rows();
+    const onPick = jest.fn();
+    await render(<SpeakerChips rows={all} onPick={onPick} />);
+
+    await fireEvent.press(screen.getByTestId(`speaker-chip-${all[1].id}`));
+
+    expect(onPick).toHaveBeenCalledTimes(1);
+    expect(onPick).toHaveBeenCalledWith(all[1].id);
+  });
 });
