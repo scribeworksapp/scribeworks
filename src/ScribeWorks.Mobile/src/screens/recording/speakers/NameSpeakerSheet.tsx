@@ -13,13 +13,13 @@ export interface NameSpeakerSheetProps {
   audio: {
     localUri: string | null;
     remoteUrl: string | null;
-    // The sign-in header to play remoteUrl with.
-    headers: Record<string, string>;
   };
   names(prefix: string): Promise<SpeakerNameSuggestion[]>;
   // Rejects with the ApiFailure when the server refuses or can't be reached; the sheet decides what to show.
   onSave(name: string): Promise<void>;
   onClose(): void;
+  // Refreshes sign-in headers immediately before streaming remote samples; null skips remote playback.
+  prepareRemotePlay?: () => Promise<Record<string, string> | null>;
 }
 
 const maxNameLength = 100;
@@ -34,6 +34,7 @@ function Sheet({
   names,
   onSave,
   onClose,
+  prepareRemotePlay,
 }: NameSpeakerSheetProps & { speaker: SpeakerRow }) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
@@ -46,14 +47,31 @@ function Sheet({
   const name = text.trim();
   const valid = name.length > 0 && name.length <= maxNameLength;
   const samples = speaker.samples.slice(0, maxSamples);
-  const source = sampleSource(audio);
-
-  const player = useAudioPlayer(source);
+  const hasAudio = Boolean(audio.localUri || audio.remoteUrl);
+  // A different source gives a different player, so the source stays the phone's own copy (or none) and the server's
+  // audio is loaded into this player with fresh headers each time a sample plays.
+  const player = useAudioPlayer(audio.localUri);
   const status = useAudioPlayerStatus(player);
   const [playing, setPlaying] = useState<number | null>(null);
   // The player's time can still be where the last sample stopped for a moment after a seek. A sample only counts as
   // finished once the time has been seen before its end, so an old position never stops it at once.
   const armed = useRef(false);
+  // The player is released when the sheet closes; nothing may touch it after an await once that has happened.
+  const open = useRef(true);
+  useEffect(() => {
+    open.current = true;
+    return () => {
+      open.current = false;
+    };
+  }, []);
+
+  const startSample = async (index: number) => {
+    armed.current = false;
+    await player.seekTo(samples[index].startMs / 1000);
+    if (!open.current) return;
+    player.play();
+    setPlaying(index);
+  };
 
   // Stop a sample at its end.
   useEffect(() => {
@@ -72,10 +90,18 @@ function Sheet({
       setPlaying(null);
       return;
     }
-    armed.current = false;
-    await player.seekTo(samples[index].startMs / 1000);
-    player.play();
-    setPlaying(index);
+    try {
+      if (!audio.localUri) {
+        const headers = prepareRemotePlay ? await prepareRemotePlay() : {};
+        if (headers === null || !open.current) return;
+        const remote = sampleSource(audio, headers);
+        if (!remote) return;
+        player.replace(remote);
+      }
+      await startSample(index);
+    } catch {
+      setPlaying(null);
+    }
   };
 
   // Names you have used before; when the lookup fails the list is empty and typing still works.
@@ -144,7 +170,7 @@ function Sheet({
                   { backgroundColor: colors.ground, borderColor: colors.edge },
                 ]}
               >
-                {source ? (
+                {hasAudio ? (
                   <Pressable
                     accessibilityRole="button"
                     accessibilityLabel={

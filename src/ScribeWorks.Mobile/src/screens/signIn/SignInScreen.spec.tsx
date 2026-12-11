@@ -1,8 +1,13 @@
+import { readFileSync } from 'node:fs';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { useLocalSearchParams } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
+import { SCRIBEWORKS_KEY_HEADER } from '../../auth/requestHeaders';
 import { createFakeSessionStore } from '../../core/session/fakeSessionStore';
+import { EntraSignInError } from '../../signIn/entra/EntraSignIn';
+import { createFakeEntraTokenStore } from '../../signIn/entra/fakeEntraTokenStore';
 import { ServicesProvider } from '../../services/ServicesProvider';
+import { fakeAppProxy } from '../../testing/fakeAppProxy';
 import { FinishingSteps } from './FinishingSteps';
 import { SELF_HOST_URL, SignInScreen } from './SignInScreen';
 import { signInTestIds } from './testIds';
@@ -26,12 +31,31 @@ jest.mock('./FinishingSteps', () => ({ FinishingSteps: jest.fn(() => null) }));
 const options = () => new Response('{"google":true}', { status: 200 });
 const optionsUrl = 'https://scribe.example/api/app/auth/options';
 const exchangeUrl = 'https://scribe.example/api/app/auth/device-sessions/exchange';
+const exchangeUrlFor = (origin: string) => `${origin}/api/app/auth/device-sessions/exchange`;
 const returnWith = (extra: (state: string | null) => string) =>
   jest.mocked(WebBrowser.openAuthSessionAsync).mockImplementationOnce(async (url) => ({
     type: 'success',
     url: `scribeworks://signed-in?${extra(new URL(url).searchParams.get('state'))}`,
   }));
 const iss = encodeURIComponent('https://scribe.example');
+const appProxyServer = 'scribe.example.com';
+const entraGolden = JSON.parse(
+  readFileSync(
+    new URL('../../../../contracts/device-sign-in/code-response-entra.json', import.meta.url),
+    'utf8',
+  ),
+) as { openAppUrl: string };
+const entraGoldenParams = new URLSearchParams(entraGolden.openAppUrl.split('?')[1] ?? '');
+const goldenEntraConfig = {
+  tenant: entraGoldenParams.get('entra_tenant') ?? '',
+  clientId: entraGoldenParams.get('entra_client') ?? '',
+  scope: entraGoldenParams.get('entra_scope') ?? '',
+};
+const mockEntraSignInResult = {
+  accessToken: 'entra-access-token',
+  refreshToken: 'entra-refresh',
+  expiresAt: 9_000_000,
+};
 
 async function signInTo(server = 'scribe.example') {
   await fireEvent.changeText(screen.getByTestId(signInTestIds.server), server);
@@ -217,6 +241,207 @@ describe('sign-in', () => {
       ),
     );
     await waitFor(() => expect(session.get()).not.toBeNull());
+  });
+
+  it('SignIn_WhenAppProxy_ShouldRunEntraLegAndStoreSession', async () => {
+    const session = createFakeSessionStore();
+    const entraBacking = {
+      refreshToken: null as string | null,
+      access: null as { accessToken: string; expiresAt: number } | null,
+    };
+    const entraTokens = createFakeEntraTokenStore(entraBacking);
+    const entraSignIn = {
+      signIn: jest.fn().mockResolvedValue(mockEntraSignInResult),
+      refresh: jest.fn(),
+    };
+    const writeOrder: string[] = [];
+    const baseTokens = entraTokens;
+    const entraTokensTracked = {
+      ...baseTokens,
+      setRefreshToken: (token: string) => {
+        writeOrder.push('refresh');
+        baseTokens.setRefreshToken(token);
+      },
+      setAccess: (access: { accessToken: string; expiresAt: number }) => {
+        writeOrder.push('access');
+        baseTokens.setAccess(access);
+      },
+    };
+    const baseSession = session;
+    const sessionTracked = {
+      ...baseSession,
+      set: async (value: Parameters<typeof baseSession.set>[0]) => {
+        writeOrder.push('session');
+        await baseSession.set(value);
+      },
+    };
+    const inner = jest
+      .fn()
+      .mockResolvedValue(new Response(JSON.stringify(golden), { status: 201 }));
+    jest
+      .spyOn(globalThis, 'fetch')
+      .mockImplementation(
+        fakeAppProxy({ token: mockEntraSignInResult.accessToken, inner }) as typeof fetch,
+      );
+    jest.mocked(WebBrowser.openAuthSessionAsync).mockImplementationOnce(async (url) => {
+      const state = new URL(url).searchParams.get('state');
+      const params = new URLSearchParams(entraGolden.openAppUrl.split('?')[1] ?? '');
+      if (state) params.set('state', state);
+      return { type: 'success', url: `scribeworks://signed-in?${params.toString()}` };
+    });
+
+    await render(
+      <ServicesProvider
+        overrides={{ session: sessionTracked, entraSignIn, entraTokens: entraTokensTracked }}
+      >
+        <SignInScreen />
+      </ServicesProvider>,
+    );
+    await signInTo(appProxyServer);
+
+    await waitFor(() => expect(session.get()?.secret).toBe('swd_secret'));
+    expect(entraSignIn.signIn).toHaveBeenCalledWith(goldenEntraConfig);
+    expect(inner.mock.calls[0][0]).toBe(exchangeUrlFor(`https://${appProxyServer}`));
+    const exchangeInit = inner.mock.calls[0][1] as RequestInit;
+    expect(new Headers(exchangeInit.headers).get('Authorization')).toBe(
+      `Bearer ${mockEntraSignInResult.accessToken}`,
+    );
+    expect(new Headers(exchangeInit.headers).get(SCRIBEWORKS_KEY_HEADER)).toBeNull();
+    expect(session.get()?.entra).toEqual(goldenEntraConfig);
+    expect(entraBacking.refreshToken).toBe(mockEntraSignInResult.refreshToken);
+    expect(entraBacking.access).toEqual({
+      accessToken: mockEntraSignInResult.accessToken,
+      expiresAt: mockEntraSignInResult.expiresAt,
+    });
+    expect(writeOrder).toEqual(['refresh', 'access', 'session']);
+  });
+
+  it('SignIn_WhenAppProxyButNoEntraValues_ShouldSayNotSetUp', async () => {
+    const inner = jest.fn();
+    jest.spyOn(globalThis, 'fetch').mockImplementation(
+      fakeAppProxy({
+        token: 'unused',
+        inner: inner as unknown as typeof fetch,
+      }) as typeof fetch,
+    );
+    returnWith(
+      (state) => `code=c0de&state=${state}&iss=${encodeURIComponent(`https://${appProxyServer}`)}`,
+    );
+
+    await render(<SignInScreen />);
+    await signInTo(appProxyServer);
+
+    expect(await screen.findByTestId(signInTestIds.error)).toHaveTextContent(
+      "This server is behind Microsoft sign-in but isn't set up for the ScribeWorks app yet. Ask your admin.",
+    );
+    expect(WebBrowser.openAuthSessionAsync).toHaveBeenCalled();
+    expect(inner).not.toHaveBeenCalled();
+  });
+
+  it('SignIn_WhenDirectServerSendsEntra_ShouldRunEntraLeg', async () => {
+    const session = createFakeSessionStore();
+    const entraBacking = {
+      refreshToken: null as string | null,
+      access: null as { accessToken: string; expiresAt: number } | null,
+    };
+    const entraTokens = createFakeEntraTokenStore(entraBacking);
+    const entraSignIn = {
+      signIn: jest.fn().mockResolvedValue(mockEntraSignInResult),
+      refresh: jest.fn(),
+    };
+    const inner = jest
+      .fn()
+      .mockResolvedValue(new Response(JSON.stringify(golden), { status: 201 }));
+    jest
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(options())
+      .mockImplementation(inner as unknown as typeof fetch);
+    jest.mocked(WebBrowser.openAuthSessionAsync).mockImplementationOnce(async (url) => {
+      const state = new URL(url).searchParams.get('state');
+      const params = new URLSearchParams(entraGolden.openAppUrl.split('?')[1] ?? '');
+      if (state) params.set('state', state);
+      return { type: 'success', url: `scribeworks://signed-in?${params.toString()}` };
+    });
+
+    await render(
+      <ServicesProvider overrides={{ session, entraSignIn, entraTokens }}>
+        <SignInScreen />
+      </ServicesProvider>,
+    );
+    await signInTo('scribe.example.com');
+
+    await waitFor(() => expect(session.get()?.secret).toBe('swd_secret'));
+    expect(entraSignIn.signIn).toHaveBeenCalledWith(goldenEntraConfig);
+    expect(inner.mock.calls[0][0]).toBe(exchangeUrlFor('https://scribe.example.com'));
+    const exchangeInit = inner.mock.calls[0][1] as RequestInit;
+    expect(new Headers(exchangeInit.headers).get('Authorization')).toBe(
+      `Bearer ${mockEntraSignInResult.accessToken}`,
+    );
+    expect(new Headers(exchangeInit.headers).get(SCRIBEWORKS_KEY_HEADER)).toBeNull();
+    expect(session.get()?.entra).toEqual(goldenEntraConfig);
+    expect(entraBacking.refreshToken).toBe(mockEntraSignInResult.refreshToken);
+    expect(entraBacking.access).toEqual({
+      accessToken: mockEntraSignInResult.accessToken,
+      expiresAt: mockEntraSignInResult.expiresAt,
+    });
+  });
+
+  it('SignIn_WhenEntraCancelled_ShouldShowQuietNote', async () => {
+    jest.spyOn(globalThis, 'fetch').mockImplementation(
+      fakeAppProxy({
+        token: 'unused',
+        inner: jest.fn() as unknown as typeof fetch,
+      }) as typeof fetch,
+    );
+    jest.mocked(WebBrowser.openAuthSessionAsync).mockImplementationOnce(async (url) => {
+      const state = new URL(url).searchParams.get('state');
+      const params = new URLSearchParams(entraGolden.openAppUrl.split('?')[1] ?? '');
+      if (state) params.set('state', state);
+      return { type: 'success', url: `scribeworks://signed-in?${params.toString()}` };
+    });
+    const entraSignIn = {
+      signIn: jest.fn().mockRejectedValue(new EntraSignInError('cancelled')),
+      refresh: jest.fn(),
+    };
+
+    await render(
+      <ServicesProvider overrides={{ entraSignIn }}>
+        <SignInScreen />
+      </ServicesProvider>,
+    );
+    await signInTo(appProxyServer);
+
+    expect(await screen.findByText('Sign-in cancelled')).toBeOnTheScreen();
+    expect(screen.queryByTestId(signInTestIds.error)).toBeNull();
+  });
+
+  it('SignIn_WhenPlainServer_ShouldMatchToday', async () => {
+    const entraSignIn = {
+      signIn: jest.fn(),
+      refresh: jest.fn(),
+    };
+    const fetchSpy = jest
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(options())
+      .mockResolvedValue(new Response(JSON.stringify(golden), { status: 201 }));
+    returnWith((state) => `code=c0de&state=${state}&iss=${iss}`);
+
+    const session = createFakeSessionStore();
+    await render(
+      <ServicesProvider overrides={{ session, entraSignIn }}>
+        <SignInScreen />
+      </ServicesProvider>,
+    );
+    await signInTo();
+
+    await waitFor(() => expect(session.get()?.secret).toBe('swd_secret'));
+    expect(entraSignIn.signIn).not.toHaveBeenCalled();
+    const exchangeCall = fetchSpy.mock.calls.find((call) => call[0] === exchangeUrl);
+    expect(exchangeCall).toBeDefined();
+    expect(
+      new Headers((exchangeCall![1] as RequestInit).headers).get(SCRIBEWORKS_KEY_HEADER),
+    ).toBeNull();
+    expect(session.get()?.entra).toBeUndefined();
   });
 
   it('a pending person ends on the approval message', async () => {

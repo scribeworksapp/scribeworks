@@ -18,6 +18,7 @@ import {
 import type { WebhooksSummary } from '../../core/webhooks/WebhooksApi';
 import type { LocalRecording, Segment } from '../../core/recordings/types';
 import type { SourceKind } from '../../core/sources/types';
+import { ApiFailure } from '../../core/upload/RecordingsApi';
 import { useServices } from '../../services/ServicesProvider';
 import { fonts, Icon, type IconName, useTheme } from '../../theme';
 import { StatePill } from '../../theme/StatePill';
@@ -73,10 +74,10 @@ export function RecordingScreen({ now = () => new Date() }: { now?: () => Date }
     models,
     webhooks,
     speakers,
-    session,
     speakerWindows,
     uploadSettings,
     speakerRetry,
+    authHeaders,
   } = useServices();
   const [rec, setRec] = useState<LocalRecording | undefined>();
   const [retryProgress, setRetryProgress] = useState<number | null>(null);
@@ -733,7 +734,14 @@ export function RecordingScreen({ now = () => new Date() }: { now?: () => Date }
           audio={{
             localUri: rec.audioUri,
             remoteUrl: speakersRecording.audioUrl,
-            headers: bearerHeader(session.get()?.secret),
+          }}
+          prepareRemotePlay={async () => {
+            try {
+              return await authHeaders.headers();
+            } catch (error) {
+              if (error instanceof ApiFailure && error.kind === 'unauthorized') return null;
+              throw error;
+            }
           }}
           names={(prefix) => speakers.names(prefix)}
           onSave={async (name) => {
@@ -746,11 +754,6 @@ export function RecordingScreen({ now = () => new Date() }: { now?: () => Date }
       )}
     </View>
   );
-}
-
-// The sign-in header to play the server's audio with.
-function bearerHeader(secret: string | undefined): Record<string, string> {
-  return secret ? { Authorization: `Bearer ${secret}` } : {};
 }
 
 const mono = Platform.select({ ios: 'Menlo', default: 'monospace' });

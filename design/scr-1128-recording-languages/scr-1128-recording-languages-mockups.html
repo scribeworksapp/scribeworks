@@ -1,0 +1,1202 @@
+<!doctype html>
+<html lang="en" data-lavish-annotate="on">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ScribeWorks · SCR-1128 recording languages mockups</title>
+<style>
+*, *::before, *::after { box-sizing: border-box; }
+:where(.grid, .row, .phones, .webs, .qs, .flex) > * { min-width: 0; }
+:where(p, h1, h2, h3, li, td, th, label) { overflow-wrap: anywhere; }
+
+/* ---------- review chrome (neutral, not the product) ---------- */
+html { background: #f3f3f1; }
+body { margin: 0; font: 14px/1.5 Inter, system-ui, sans-serif; color: #1c1c1a; }
+main { max-width: 1440px; margin: 0 auto; padding: 28px 24px 120px; display: grid; gap: 44px; }
+h1 { margin: 0; font-size: 26px; font-weight: 700; letter-spacing: -0.01em; }
+h2 { margin: 0 0 4px; font-size: 19px; font-weight: 650; }
+h3 { margin: 0; font-size: 15px; font-weight: 650; }
+p { margin: 0; }
+.muted { color: #5f5f5a; } .sm { font-size: 12.5px; }
+code { font: 12px ui-monospace, SFMono-Regular, monospace; background: #e7e7e3; padding: 1px 5px; border-radius: 4px; }
+.card { background: #fff; border: 1px solid #e0e0db; border-radius: 12px; padding: 18px; }
+.lead { display: grid; gap: 10px; max-width: 900px; }
+.lead ul { margin: 0; padding-left: 18px; display: grid; gap: 3px; }
+.controls { position: sticky; top: 0; z-index: 20; background: rgba(243,243,241,.94); backdrop-filter: blur(6px); border-bottom: 1px solid #e0e0db; margin: 0 -24px; padding: 10px 24px; display: flex; gap: 18px; flex-wrap: wrap; align-items: center; }
+.seg { display: inline-flex; border: 1px solid #d4d4ce; border-radius: 9px; overflow: hidden; background: #fff; }
+.seg label { display: inline-flex; align-items: center; gap: 6px; padding: 6px 11px; font-size: 13px; cursor: pointer; border-right: 1px solid #e6e6e1; }
+.seg label:last-child { border-right: 0; }
+.seg input { position: absolute; opacity: 0; pointer-events: none; }
+.seg label:has(input:checked) { background: #1c1c1a; color: #fff; }
+.ctl { display: flex; gap: 8px; align-items: center; }
+.ctl > span { font-size: 12px; color: #5f5f5a; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
+.jump { display: flex; gap: 12px; font-size: 13px; flex-wrap: wrap; }
+.jump a { color: #3a3a36; text-decoration: none; border-bottom: 1px dotted #9a9a94; }
+.sec-hd { display: grid; gap: 4px; margin-bottom: 16px; max-width: 900px; }
+.qref { display: inline-block; font: 600 11px Inter, sans-serif; background: #1c1c1a; color: #fff; border-radius: 999px; padding: 1px 7px; margin-left: 4px; vertical-align: 1px; text-decoration: none; }
+.cap { display: grid; gap: 3px; max-width: 360px; }
+.cap h3 { font-size: 14px; }
+.cap p { font-size: 12.5px; color: #5f5f5a; }
+
+/* ---------- product tokens (design/brand/tokens.css, SCR-13) ---------- */
+.app {
+  --ground: #faf7f2; --panel: #ffffff; --edge: #e8e1d6; --edge-strong: #d6ccbe;
+  --ink: #1d1a17; --ink-dim: #2f2a26; --ink-muted: #6b635a; --ink-faint: #756d64;
+  --signal: #c8401e; --signal-ink: #ffffff; --signal-text: #b23517; --signal-soft: #fbe7df;
+  --danger: #a3123a; --danger-soft: #fbe4ea; --ok: #18794e; --ok-soft: #e3f4ea;
+  --info: #2f5d8a; --info-soft: #e4edf6; --wait: #8a6100; --wait-soft: #f8efd6;
+  font: 14px/1.45 ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  background: var(--ground); color: var(--ink-dim);
+}
+body.dark .app {
+  --ground: #151210; --panel: #1e1a17; --edge: #2f2925; --edge-strong: #3d3530;
+  --ink: #f3eee7; --ink-dim: #e2dbd2; --ink-muted: #a89f95; --ink-faint: #968d83;
+  --signal: #f0643f; --signal-ink: #1a0d08; --signal-text: #f47a58; --signal-soft: #3a211a;
+  --danger: #ff7a98; --danger-soft: #3d1a24; --ok: #4cc38a; --ok-soft: #15302a;
+  --info: #8bb8e8; --info-soft: #1b2733; --wait: #e0b24f; --wait-soft: #2f2715;
+  color-scheme: dark;
+}
+.app .lt { display: inline; } .app .dk { display: none; }
+body.dark .app .lt { display: none; } body.dark .app .dk { display: inline; }
+.app .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-variant-numeric: tabular-nums; }
+.app .num { font-variant-numeric: tabular-nums; }
+.app svg.i { width: 18px; height: 18px; flex: none; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.app svg.i.s { width: 14px; height: 14px; }
+.app svg.i.l { width: 22px; height: 22px; }
+
+/* pills */
+.pill { display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; font-weight: 600; padding: 2px 8px; border-radius: 999px; white-space: nowrap; line-height: 1.5; }
+.p-ok { background: var(--ok-soft); color: var(--ok); }
+.p-run { background: var(--info-soft); color: var(--info); }
+.p-wait { background: var(--wait-soft); color: var(--wait); }
+.p-bad { background: var(--danger-soft); color: var(--danger); }
+.p-dev { background: transparent; color: var(--ink-muted); border: 1px solid var(--edge-strong); }
+.p-rec { background: var(--signal-soft); color: var(--signal-text); }
+.src { display: inline-flex; align-items: center; gap: 5px; color: var(--ink-muted); white-space: nowrap; }
+.bar { height: 4px; border-radius: 4px; background: var(--edge); overflow: hidden; }
+.bar > i { display: block; height: 100%; background: var(--info); border-radius: 4px; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; border-radius: 10px; padding: 9px 14px; font: 600 14px/1.2 inherit; font-family: inherit; border: 1px solid transparent; white-space: nowrap; }
+.btn-p { background: var(--signal); color: var(--signal-ink); }
+.btn-g { background: transparent; color: var(--ink-muted); border-color: var(--edge-strong); }
+.btn-d { background: transparent; color: var(--danger); border-color: var(--danger); }
+.btn-sm { padding: 5px 10px; font-size: 12.5px; border-radius: 8px; }
+.lnk { color: var(--signal-text); font-weight: 600; }
+.tog { width: 38px; height: 22px; border-radius: 999px; background: var(--edge-strong); position: relative; flex: none; }
+.tog::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: var(--panel); box-shadow: 0 1px 2px rgba(0,0,0,.25); }
+.tog.on { background: var(--ok); } .tog.on::after { left: 19px; }
+
+/* ---------- phone frame ---------- */
+.phones { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 30px 22px; }
+.ph-wrap { display: grid; gap: 10px; justify-items: center; align-content: start; }
+.ph-wrap .cap { justify-self: stretch; }
+.phone { width: 340px; height: 712px; border-radius: 38px; border: 9px solid #121212; background: #121212; box-shadow: 0 10px 30px rgba(0,0,0,.14); overflow: hidden; position: relative; }
+.phone .app { height: 100%; border-radius: 29px; overflow: hidden; display: flex; flex-direction: column; }
+.sb { height: 30px; flex: none; display: flex; justify-content: space-between; align-items: center; padding: 0 22px; font-size: 12px; font-weight: 600; color: var(--ink); }
+.sb b { width: 70px; height: 18px; border-radius: 10px; background: #121212; }
+.ab { flex: none; display: flex; align-items: center; gap: 10px; padding: 6px 16px 10px; }
+.ab h1 { font-size: 22px; font-weight: 700; color: var(--ink); margin: 0; flex: 1; letter-spacing: -0.01em; }
+.ab .ico { color: var(--ink-muted); display: inline-flex; padding: 4px; }
+.ab.back h1 { font-size: 17px; font-weight: 650; }
+.body { flex: 1; overflow: hidden; padding: 0 16px 12px; display: flex; flex-direction: column; gap: 10px; }
+.tb { flex: none; display: grid; grid-template-columns: repeat(3, 1fr); border-top: 1px solid var(--edge); background: var(--panel); padding: 7px 0 16px; }
+.tb span { display: grid; justify-items: center; gap: 2px; font-size: 10.5px; color: var(--ink-faint); font-weight: 600; }
+.tb span.on { color: var(--ink); }
+.chips { display: flex; gap: 6px; overflow: hidden; flex: none; }
+.chip { font-size: 12.5px; font-weight: 600; padding: 5px 11px; border-radius: 999px; border: 1px solid var(--edge-strong); color: var(--ink-muted); white-space: nowrap; display: inline-flex; gap: 5px; align-items: center; }
+.chip.on { background: var(--ink); color: var(--ground); border-color: var(--ink); }
+.chip i { font-style: normal; opacity: .7; font-weight: 500; }
+.dev { flex: none; background: var(--panel); border: 1px solid var(--edge); border-radius: 12px; padding: 10px 12px; display: grid; grid-template-columns: auto minmax(0,1fr) auto; gap: 4px 10px; align-items: center; }
+.dev .di { width: 34px; height: 34px; border-radius: 9px; background: var(--ground); border: 1px solid var(--edge); display: grid; place-items: center; color: var(--ink-muted); grid-row: span 2; }
+.dev b { color: var(--ink); font-size: 13.5px; }
+.dev .sm2 { font-size: 12px; color: var(--ink-muted); }
+.dev .bar { grid-column: 2 / 4; }
+.list { background: var(--panel); border: 1px solid var(--edge); border-radius: 12px; overflow: hidden; flex: none; }
+.row { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 3px 10px; padding: 9px 12px; border-top: 1px solid var(--edge); align-items: center; }
+.row:first-child { border-top: 0; }
+.row .t { color: var(--ink); font-weight: 600; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.row .m { font-size: 12px; color: var(--ink-muted); display: flex; gap: 6px; align-items: center; white-space: nowrap; overflow: hidden; }
+.row .m .dotsep::before { content: "·"; margin-right: 6px; }
+.row .bar { grid-column: 1 / 3; margin-top: 2px; }
+.row.sel { background: var(--signal-soft); }
+.fab { position: absolute; right: 18px; bottom: 78px; display: flex; gap: 10px; align-items: center; }
+.fab .rec { width: 62px; height: 62px; border-radius: 50%; background: var(--signal); color: var(--signal-ink); display: grid; place-items: center; box-shadow: 0 6px 16px rgba(200,64,30,.35); }
+.fab .rec span { width: 20px; height: 20px; border-radius: 50%; background: var(--signal-ink); }
+.fab .imp { height: 42px; border-radius: 21px; padding: 0 14px; background: var(--panel); border: 1px solid var(--edge-strong); color: var(--ink-dim); display: inline-flex; align-items: center; gap: 6px; font-weight: 600; font-size: 13px; box-shadow: 0 3px 10px rgba(0,0,0,.08); }
+.grp { font-size: 11.5px; font-weight: 700; color: var(--ink-faint); text-transform: uppercase; letter-spacing: .05em; margin: 4px 2px -4px; flex: none; }
+.set { background: var(--panel); border: 1px solid var(--edge); border-radius: 12px; overflow: hidden; flex: none; }
+.set > div { display: grid; grid-template-columns: auto minmax(0,1fr) auto; gap: 1px 12px; align-items: center; padding: 10px 12px; border-top: 1px solid var(--edge); }
+.set > div:first-child { border-top: 0; }
+.set .k { color: var(--ink); font-weight: 600; font-size: 14px; }
+.set .v { font-size: 12px; color: var(--ink-muted); grid-column: 2; }
+.set .ic { color: var(--ink-muted); grid-row: span 2; display: inline-flex; }
+.set .r { grid-row: span 2; grid-column: 3; color: var(--ink-faint); display: inline-flex; align-items: center; gap: 4px; font-size: 13px; }
+.set > div.noic { grid-template-columns: minmax(0,1fr) auto; }
+.set > div.noic .v { grid-column: 1; }
+.set > div.noic .r { grid-column: 2; }
+.set > div.off { opacity: .55; }
+.note { font-size: 12px; color: var(--ink-muted); padding: 0 2px; flex: none; }
+.warn { flex: none; border-radius: 12px; padding: 10px 12px; background: var(--danger-soft); color: var(--danger); font-size: 12.5px; display: grid; grid-template-columns: auto minmax(0,1fr); gap: 2px 8px; }
+.warn b { font-size: 13px; }
+.okbox { flex: none; border-radius: 12px; padding: 10px 12px; background: var(--ok-soft); color: var(--ok); font-size: 12.5px; display: grid; grid-template-columns: auto minmax(0,1fr); gap: 2px 8px; }
+.okbox b { font-size: 13px; }
+.steps { display: grid; gap: 0; flex: none; }
+.step { display: grid; grid-template-columns: 26px minmax(0,1fr); gap: 2px 10px; padding-bottom: 12px; position: relative; }
+.step .n { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 700; border: 1.5px solid var(--edge-strong); color: var(--ink-muted); background: var(--ground); position: relative; z-index: 1; }
+.step.done .n { background: var(--ok); border-color: var(--ok); color: var(--panel); }
+.step.cur .n { border-color: var(--ink); color: var(--ink); }
+.step::before { content: ""; position: absolute; left: 12px; top: 24px; bottom: 0; border-left: 1.5px solid var(--edge-strong); }
+.step:last-child::before { display: none; }
+.step .h { color: var(--ink); font-weight: 650; font-size: 14px; padding-top: 2px; }
+.step .d { grid-column: 2; font-size: 12.5px; color: var(--ink-muted); display: grid; gap: 8px; }
+.field { background: var(--panel); border: 1px solid var(--edge-strong); border-radius: 10px; padding: 10px 12px; color: var(--ink); font-size: 14px; display: flex; gap: 8px; align-items: center; }
+.field.ph { color: var(--ink-faint); }
+.label { font-size: 12px; font-weight: 600; color: var(--ink-muted); margin-bottom: -4px; }
+
+/* recording screen */
+.recbody { flex: 1; display: grid; grid-template-rows: auto auto 1fr auto auto; gap: 14px; padding: 6px 20px 22px; text-align: center; }
+.recstate { display: inline-flex; gap: 7px; align-items: center; justify-content: center; color: var(--signal-text); font-weight: 700; font-size: 13px; text-transform: uppercase; letter-spacing: .06em; }
+.recstate i { width: 10px; height: 10px; border-radius: 50%; background: var(--signal); animation: blink 1.2s infinite; }
+@keyframes blink { 50% { opacity: .25; } }
+.timer { font-size: 54px; font-weight: 300; color: var(--ink); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.wave { align-self: center; }
+.recctl { display: flex; justify-content: center; align-items: center; gap: 34px; }
+.recctl .stop { width: 76px; height: 76px; border-radius: 50%; background: var(--signal); display: grid; place-items: center; }
+.recctl .stop span { width: 26px; height: 26px; border-radius: 6px; background: var(--signal-ink); }
+.recctl .side { width: 52px; height: 52px; border-radius: 50%; border: 1px solid var(--edge-strong); display: grid; place-items: center; color: var(--ink-muted); }
+.recctl small { display: block; font-size: 11px; color: var(--ink-muted); margin-top: 4px; }
+
+/* phone detail */
+.player { flex: none; background: var(--panel); border: 1px solid var(--edge); border-radius: 12px; padding: 10px 12px; display: grid; grid-template-columns: auto minmax(0,1fr); gap: 4px 12px; align-items: center; }
+.player .pb { width: 38px; height: 38px; border-radius: 50%; background: var(--ink); color: var(--ground); display: grid; place-items: center; grid-row: span 2; }
+.scrub { height: 4px; border-radius: 4px; background: var(--edge); position: relative; }
+.scrub i { position: absolute; left: 0; top: 0; bottom: 0; width: 28%; background: var(--ink); border-radius: 4px; }
+.scrub b { position: absolute; left: 28%; top: 50%; width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 50%; background: var(--ink); }
+.ptime { display: flex; justify-content: space-between; font-size: 11.5px; color: var(--ink-muted); font-variant-numeric: tabular-nums; }
+.tx { flex: 1; overflow: hidden; display: grid; align-content: start; gap: 1px; }
+.seg-l { display: grid; grid-template-columns: 52px minmax(0,1fr); gap: 8px; padding: 6px 8px; border-radius: 8px; font-size: 14px; color: var(--ink-dim); }
+.seg-l .ts { font-size: 11.5px; color: var(--ink-faint); padding-top: 2px; font-family: ui-monospace, SFMono-Regular, monospace; }
+.seg-l.cur { background: var(--signal-soft); color: var(--ink); }
+.seg-l.cur .ts { color: var(--signal-text); font-weight: 600; }
+
+/* ---------- web frame ---------- */
+.webs { display: grid; gap: 34px; }
+.web-wrap { display: grid; gap: 10px; }
+.browser { border-radius: 12px; overflow: hidden; border: 1px solid #cfcfc9; box-shadow: 0 10px 30px rgba(0,0,0,.10); background: #e9e9e5; }
+.bchrome { display: flex; align-items: center; gap: 12px; padding: 8px 12px; background: #e9e9e5; border-bottom: 1px solid #d6d6d0; }
+.bchrome .dots { display: flex; gap: 6px; } .bchrome .dots i { width: 11px; height: 11px; border-radius: 50%; background: #c9c9c3; display: block; }
+.bchrome .url { flex: 1; max-width: 560px; background: #fff; border-radius: 7px; padding: 4px 12px; font-size: 12px; color: #5f5f5a; font-family: ui-monospace, monospace; }
+body.dark .browser, body.dark .bchrome { background: #2a2a28; border-color: #3a3a37; }
+body.dark .bchrome .url { background: #1b1b1a; color: #a8a8a2; }
+.browser .app { height: 760px; overflow: hidden; display: flex; flex-direction: column; }
+.browser .app.short { height: 600px; }
+.wh { flex: none; border-bottom: 1px solid var(--edge); background: var(--panel); }
+.wh .in { max-width: 1240px; margin: 0 auto; display: flex; align-items: center; gap: 26px; padding: 10px 24px; }
+.wh img { height: 24px; width: auto; }
+.wh nav { display: flex; gap: 4px; flex: 1; }
+.wh nav span { font-size: 13.5px; font-weight: 600; color: var(--ink-muted); padding: 6px 10px; border-radius: 8px; }
+.wh nav span.on { color: var(--ink); background: var(--ground); }
+.wh .who { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--ink-muted); }
+.av { width: 28px; height: 28px; border-radius: 50%; background: var(--signal-soft); color: var(--signal-text); display: grid; place-items: center; font-size: 12px; font-weight: 700; }
+.wm { flex: 1; overflow: hidden; }
+.wm .in { max-width: 1240px; margin: 0 auto; padding: 22px 24px; display: grid; gap: 14px; }
+.ptitle { display: flex; align-items: baseline; gap: 12px; }
+.ptitle h2 { font-size: 24px; font-weight: 700; color: var(--ink); margin: 0; letter-spacing: -0.01em; }
+.ptitle span { color: var(--ink-faint); font-size: 13px; }
+.toolbar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.search { display: flex; align-items: center; gap: 8px; background: var(--panel); border: 1px solid var(--edge-strong); border-radius: 9px; padding: 6px 10px; width: 300px; color: var(--ink-faint); font-size: 13.5px; }
+.wseg { display: inline-flex; border: 1px solid var(--edge-strong); border-radius: 9px; overflow: hidden; background: var(--panel); }
+.wseg span { font-size: 12.5px; font-weight: 600; padding: 6px 11px; color: var(--ink-muted); border-right: 1px solid var(--edge); display: inline-flex; gap: 6px; align-items: center; white-space: nowrap; }
+.wseg span:last-child { border-right: 0; }
+.wseg span.on { background: var(--ink); color: var(--ground); }
+.wseg span i { font-style: normal; opacity: .65; font-weight: 500; }
+.tbl { background: var(--panel); border: 1px solid var(--edge); border-radius: 10px; overflow: hidden; }
+.tbl table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.tbl th { text-align: left; font-size: 11.5px; font-weight: 600; color: var(--ink-faint); text-transform: uppercase; letter-spacing: .04em; padding: 8px 12px; border-bottom: 1px solid var(--edge); background: var(--ground); white-space: nowrap; }
+.tbl td { padding: 0 12px; height: 34px; border-top: 1px solid var(--edge); color: var(--ink-dim); white-space: nowrap; }
+.tbl tr:first-child td { border-top: 0; }
+.tbl td.tt { color: var(--ink); font-weight: 600; max-width: 420px; overflow: hidden; text-overflow: ellipsis; }
+.tbl td.tt.def { color: var(--ink-muted); font-weight: 500; font-style: italic; }
+.tbl td.r, .tbl th.r { text-align: right; }
+.tbl tr.hover td { background: var(--ground); }
+.tbl td .mono { font-size: 12.5px; }
+.tfoot { display: flex; justify-content: space-between; font-size: 12.5px; color: var(--ink-faint); }
+
+/* web recording page */
+.crumb { font-size: 13px; color: var(--ink-muted); display: flex; gap: 6px; align-items: center; }
+.crumb .lnk { font-weight: 600; }
+.rhead { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 6px 20px; align-items: start; }
+.rhead h2 { font-size: 24px; font-weight: 700; color: var(--ink); margin: 0; letter-spacing: -0.01em; display: flex; gap: 8px; align-items: center; }
+.rhead h2 svg { color: var(--ink-faint); }
+.rmeta { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; font-size: 13px; color: var(--ink-muted); }
+.ractions { display: flex; gap: 8px; grid-row: span 2; }
+.wplayer { position: relative; background: var(--panel); border: 1px solid var(--edge); border-radius: 12px; padding: 10px 14px; display: grid; grid-template-columns: auto auto minmax(0,1fr) auto auto; gap: 14px; align-items: center; }
+.wplayer .pb { width: 38px; height: 38px; border-radius: 50%; background: var(--ink); color: var(--ground); display: grid; place-items: center; }
+.wplayer .skip { color: var(--ink-muted); display: inline-flex; }
+.wplayer .tm { font-size: 12.5px; color: var(--ink-muted); font-variant-numeric: tabular-nums; font-family: ui-monospace, monospace; }
+.wplayer .spd { font-size: 12px; font-weight: 700; color: var(--ink-muted); border: 1px solid var(--edge-strong); border-radius: 6px; padding: 2px 7px; }
+.wform { display: block; width: 100%; height: 40px; }
+.rgrid { display: grid; grid-template-columns: minmax(0,1fr) 290px; gap: 18px; align-items: start; }
+.wtx { background: var(--panel); border: 1px solid var(--edge); border-radius: 12px; padding: 8px; display: grid; gap: 1px; }
+.wtx .tsrch { display: flex; justify-content: space-between; align-items: center; padding: 4px 8px 8px; border-bottom: 1px solid var(--edge); margin-bottom: 4px; font-size: 12.5px; color: var(--ink-faint); }
+.wtx .tsrch .search { width: 240px; padding: 4px 9px; font-size: 12.5px; }
+.wseg-l { display: grid; grid-template-columns: 76px minmax(0,1fr); gap: 10px; padding: 6px 10px; border-radius: 8px; font-size: 14.5px; line-height: 1.55; color: var(--ink-dim); cursor: pointer; }
+.wseg-l:hover { background: var(--ground); }
+.wseg-l .ts { font-size: 12px; color: var(--ink-faint); padding-top: 3px; font-family: ui-monospace, SFMono-Regular, monospace; }
+.wseg-l:hover .ts { color: var(--signal-text); text-decoration: underline; }
+.wseg-l.cur { background: var(--signal-soft); color: var(--ink); }
+.wseg-l.cur .ts { color: var(--signal-text); font-weight: 600; }
+.side { display: grid; gap: 12px; }
+.dl { background: var(--panel); border: 1px solid var(--edge); border-radius: 12px; padding: 12px 14px; display: grid; gap: 7px; }
+.dl h4 { margin: 0 0 2px; font-size: 11.5px; text-transform: uppercase; letter-spacing: .05em; color: var(--ink-faint); font-weight: 700; }
+.dl div { display: grid; grid-template-columns: 96px minmax(0,1fr); gap: 8px; font-size: 12.5px; }
+.dl div span:first-child { color: var(--ink-faint); }
+.dl div span:last-child { color: var(--ink-dim); }
+.dl .mono { font-size: 12px; }
+
+/* web sign-in / empty */
+.center { flex: 1; display: grid; place-items: center; padding: 24px; }
+.signin { width: 380px; background: var(--panel); border: 1px solid var(--edge); border-radius: 16px; padding: 30px 28px; display: grid; gap: 16px; justify-items: center; text-align: center; }
+.signin img.lock { height: 30px; width: auto; }
+.signin p { color: var(--ink-muted); font-size: 13.5px; }
+.signin .btn { width: 100%; padding: 11px 14px; }
+.gdot { width: 18px; height: 18px; border-radius: 50%; background: conic-gradient(#ea4335 0 25%, #fbbc05 0 50%, #34a853 0 75%, #4285f4 0); display: inline-block; }
+.empty { width: 640px; display: grid; grid-template-columns: minmax(0,1fr) 170px; gap: 26px; background: var(--panel); border: 1px solid var(--edge); border-radius: 16px; padding: 28px; }
+.empty h3 { color: var(--ink); font-size: 19px; margin: 0 0 6px; }
+.empty ol { margin: 10px 0 0; padding-left: 20px; display: grid; gap: 7px; color: var(--ink-dim); font-size: 13.5px; }
+.qr { width: 170px; height: 170px; border-radius: 10px; border: 1px solid var(--edge); background: #fff; padding: 10px; }
+.storebtns { display: flex; gap: 8px; margin-top: 14px; }
+
+/* web settings */
+.sgrid { display: grid; grid-template-columns: 200px minmax(0,1fr); gap: 24px; }
+.snav { display: grid; gap: 2px; align-content: start; }
+.snav span { font-size: 13.5px; font-weight: 600; color: var(--ink-muted); padding: 7px 10px; border-radius: 8px; }
+.snav span.on { color: var(--ink); background: var(--panel); border: 1px solid var(--edge); }
+.spanel { background: var(--panel); border: 1px solid var(--edge); border-radius: 12px; padding: 16px 18px; display: grid; gap: 10px; }
+.spanel h3 { color: var(--ink); font-size: 15px; margin: 0; }
+.spanel p { font-size: 13px; color: var(--ink-muted); }
+
+/* ---------- pipeline diagram + states ---------- */
+.diag { background: #fff; border: 1px solid #e0e0db; border-radius: 12px; padding: 18px; }
+.diag svg { width: 100%; height: auto; display: block; }
+body.dark .diag { background: #151210; border-color: #2f2925; }
+.states { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 10px; }
+.st { background: var(--panel); border: 1px solid var(--edge); border-radius: 10px; padding: 10px 12px; display: grid; gap: 4px; font-size: 12.5px; color: var(--ink-muted); }
+.stage { border-radius: 12px; padding: 16px; background: var(--ground); }
+
+/* ---------- questions ---------- */
+.qs { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 430px), 1fr)); gap: 14px; }
+.q { display: grid; gap: 10px; align-content: start; }
+.q .opt { display: grid; grid-template-columns: auto minmax(0,1fr); gap: 2px 9px; padding: 8px 10px; border: 1px solid #e3e3de; border-radius: 9px; cursor: pointer; font-size: 13.5px; }
+.q .opt:has(input:checked) { border-color: #1c1c1a; background: #f7f7f4; }
+.q .opt small { grid-column: 2; color: #5f5f5a; font-size: 12px; }
+.q .rec { font: 600 10.5px Inter, sans-serif; background: #e3f4ea; color: #18794e; padding: 1px 7px; border-radius: 999px; margin-left: 6px; }
+.q textarea { font: 13px Inter, sans-serif; border: 1px solid #d4d4ce; border-radius: 8px; padding: 7px 9px; min-height: 40px; resize: vertical; width: 100%; }
+.q button, .sendall button { justify-self: start; font: 600 13px Inter, sans-serif; border: 1px solid #1c1c1a; background: #1c1c1a; color: #fff; border-radius: 8px; padding: 7px 14px; cursor: pointer; }
+.q .queued { font-size: 12px; color: #18794e; font-weight: 600; }
+.q .ctxl { font-size: 12.5px; color: #5f5f5a; }
+.sendall { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+.sendall button.alt { background: #fff; color: #1c1c1a; }
+.dtab th { text-align: left; font-size: 11.5px; text-transform: uppercase; letter-spacing: .04em; color: #5f5f5a; padding: 9px 14px; background: #f7f7f4; border-bottom: 1px solid #e0e0db; }
+.dtab td { padding: 9px 14px; border-top: 1px solid #eeeeea; vertical-align: top; }
+
+/* ---------- SCR-6 additions ---------- */
+.web-wrap { align-content: start; }
+.st { align-content: start; }
+body.dark .app .qref { background: #e2dbd2; color: #151210; }
+.p-local { background: var(--ok-soft); color: var(--ok); }
+.p-cloud { background: var(--wait-soft); color: var(--wait); }
+.browser .app.tall { height: 1060px; }
+.browser .app.mid { height: 880px; }
+.browser .app.dlgh { height: 770px; }
+.app.rel { position: relative; }
+.scrim { position: absolute; inset: 0; background: rgba(20,16,12,.42); display: grid; place-items: start center; padding-top: 34px; z-index: 5; }
+body.dark .scrim { background: rgba(0,0,0,.6); }
+.dlg { width: min(92%, 820px); background: var(--panel); border: 1px solid var(--edge); border-radius: 14px; padding: 18px 20px; display: grid; gap: 12px; box-shadow: 0 18px 50px rgba(0,0,0,.25); }
+.dlg.wide { width: min(94%, 1040px); }
+.dlg .dh { display: flex; align-items: baseline; gap: 10px; }
+.dlg .dh h3 { margin: 0; color: var(--ink); font-size: 17px; }
+.dlg .dh span { color: var(--ink-muted); font-size: 12.5px; }
+.dlg .dh .x { margin-left: auto; color: var(--ink-faint); font-size: 18px; line-height: 1; }
+.dfoot { display: flex; gap: 8px; justify-content: flex-end; align-items: center; border-top: 1px solid var(--edge); padding-top: 12px; }
+.dfoot .grow { flex: 1; font-size: 12px; color: var(--ink-muted); }
+.types { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 8px; }
+.tcard { border: 1px solid var(--edge-strong); border-radius: 10px; padding: 9px 11px; display: grid; grid-template-columns: auto minmax(0,1fr); gap: 1px 9px; align-items: center; }
+.tcard b { color: var(--ink); font-size: 13.5px; }
+.tcard small { grid-column: 2; font-size: 11.5px; color: var(--ink-muted); }
+.tcard .ic { grid-row: span 2; color: var(--ink-muted); display: inline-flex; }
+.tcard.on { border-color: var(--ink); background: var(--ground); box-shadow: inset 0 0 0 1px var(--ink); }
+.fgrid { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 10px 14px; }
+.fgrid.three { grid-template-columns: 2fr 1fr 1fr; }
+.fl { display: grid; gap: 4px; min-width: 0; align-content: start; }
+.fl > span:first-child { font-size: 12px; font-weight: 600; color: var(--ink-muted); }
+.fl .hint { font-size: 11.5px; color: var(--ink-faint); }
+.inp { background: var(--panel); border: 1px solid var(--edge-strong); border-radius: 8px; padding: 6px 10px; color: var(--ink); font-size: 13px; display: flex; gap: 8px; align-items: center; min-height: 32px; white-space: nowrap; overflow: hidden; }
+.inp.ph { color: var(--ink-faint); }
+.inp .mono { font-size: 12.5px; }
+.inp.dis { background: var(--ground); color: var(--ink-faint); }
+.swrow { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 1px 14px; align-items: center; padding: 8px 0; border-top: 1px solid var(--edge); }
+.swrow:first-of-type { border-top: 0; }
+.swrow b { color: var(--ink); font-size: 13.5px; font-weight: 600; }
+.swrow small { grid-column: 1; font-size: 12px; color: var(--ink-muted); }
+.swrow .tog { grid-row: span 2; grid-column: 2; }
+.swrow.off { opacity: .55; }
+.shead { display: flex; align-items: center; gap: 10px; }
+.shead h3 { flex: 1; }
+.privacy { border: 1px solid var(--edge); border-left: 3px solid var(--ink); border-radius: 10px; padding: 10px 14px; display: grid; gap: 6px; font-size: 12.5px; color: var(--ink-muted); background: var(--panel); }
+.privacy b { color: var(--ink); font-size: 13.5px; }
+.privacy .flow { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; color: var(--ink-dim); }
+.privacy .flow > span { display: inline-flex; gap: 6px; align-items: center; }
+.tbl td.sub { color: var(--ink-muted); font-size: 12px; }
+.tbl td .def { color: var(--ink-faint); font-style: italic; }
+.tbl tr.grp td { height: 26px; background: var(--ground); font-size: 11px; font-weight: 700; color: var(--ink-faint); text-transform: uppercase; letter-spacing: .05em; }
+.tbl tr.sel td { background: var(--signal-soft); }
+.tbl tr.dim td { color: var(--ink-faint); }
+.tbl td .mname { color: var(--ink); font-weight: 600; }
+.tbl td .mid { font: 11.5px ui-monospace, SFMono-Regular, monospace; color: var(--ink-faint); margin-left: 6px; }
+.radio { width: 14px; height: 14px; border-radius: 50%; border: 1.5px solid var(--edge-strong); display: inline-block; vertical-align: -2px; }
+.radio.on { border: 4.5px solid var(--ink); }
+.cbx { width: 14px; height: 14px; border-radius: 4px; border: 1.5px solid var(--edge-strong); display: inline-grid; place-items: center; vertical-align: -2px; }
+.cbx.on { background: var(--ink); border-color: var(--ink); color: var(--ground); }
+.cbx.on::after { content: ""; width: 7px; height: 4px; border-left: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(-45deg) translate(1px,-1px); }
+.fchips { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.testbox { border: 1px solid var(--edge); border-radius: 10px; padding: 10px 12px; display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1.3fr); gap: 12px; font-size: 12.5px; }
+.testbox .out { background: var(--ground); border-radius: 8px; padding: 8px 10px; color: var(--ink-dim); display: grid; gap: 3px; }
+.choice { border: 1px solid var(--edge-strong); border-radius: 10px; padding: 10px 12px; display: grid; grid-template-columns: auto minmax(0,1fr) auto; gap: 2px 10px; align-items: center; }
+.choice b { color: var(--ink); font-size: 13.5px; }
+.choice small { grid-column: 2; font-size: 12px; color: var(--ink-muted); }
+.choice .radio { grid-row: span 2; }
+.choice.on { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+.choice.locked { background: var(--ground); border-style: dashed; }
+.choice.locked b { color: var(--ink-muted); }
+.lockp { display: inline-flex; gap: 5px; align-items: center; font-size: 11.5px; font-weight: 600; color: var(--ink-muted); border: 1px solid var(--edge-strong); border-radius: 999px; padding: 2px 8px; grid-row: span 2; white-space: nowrap; }
+.kpis { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 10px; }
+.kpi { background: var(--panel); border: 1px solid var(--edge); border-radius: 12px; padding: 12px 14px; display: grid; gap: 2px; }
+.kpi span { font-size: 12px; color: var(--ink-muted); }
+.kpi b { font: 600 22px/1.2 ui-monospace, SFMono-Regular, monospace; color: var(--ink); font-variant-numeric: tabular-nums; }
+.kpi small { font-size: 11.5px; color: var(--ink-faint); }
+.chart { background: var(--panel); border: 1px solid var(--edge); border-radius: 12px; padding: 12px 14px; display: grid; gap: 6px; }
+.chart h4, .sumcard h4 { margin: 0; font-size: 13px; color: var(--ink); }
+.chart svg { width: 100%; height: 150px; display: block; }
+.chart svg rect.b { fill: var(--info); }
+.chart svg rect.b.part { fill: var(--info); opacity: .55; }
+.chart svg rect.b:hover { fill: var(--ink); }
+.chart svg text { font: 11px ui-sans-serif, system-ui, sans-serif; fill: var(--ink-muted); }
+.chart svg text.v { font-family: ui-monospace, SFMono-Regular, monospace; fill: var(--ink-dim); }
+.chart svg line { stroke: var(--edge); }
+.two { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 12px; }
+.sumcard { background: var(--panel); border: 1px solid var(--edge); border-radius: 12px; padding: 10px 14px; display: grid; gap: 6px; position: relative; }
+.sumcard .sh { display: flex; gap: 8px; align-items: center; }
+.sumcard .sh h4 { flex: 1; }
+.sumcard p { font-size: 13.5px; color: var(--ink-dim); }
+.sumcard .by { font-size: 11.5px; color: var(--ink-faint); display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.menu { position: absolute; right: 12px; top: 40px; z-index: 3; width: 300px; background: var(--panel); border: 1px solid var(--edge-strong); border-radius: 10px; box-shadow: 0 10px 30px rgba(0,0,0,.16); padding: 5px; display: grid; }
+.menu > div { padding: 7px 9px; border-radius: 7px; font-size: 13px; color: var(--ink-dim); display: grid; gap: 1px; }
+.menu > div small { font-size: 11.5px; color: var(--ink-faint); }
+.menu > div.hl { background: var(--ground); }
+.menu hr { border: 0; border-top: 1px solid var(--edge); margin: 4px 0; }
+.dl .ai { display: grid; grid-template-columns: minmax(0,1fr); gap: 2px; padding-top: 6px; border-top: 1px solid var(--edge); }
+.dl .ai:first-of-type { border-top: 0; padding-top: 0; }
+.dl .ai .an { display: flex; justify-content: space-between; gap: 6px; align-items: center; font-size: 12.5px; color: var(--ink); font-weight: 600; }
+.dl .ai .am { font-size: 12px; color: var(--ink-muted); display: block; }
+.dl .tot { display: flex; justify-content: space-between; font-size: 12.5px; border-top: 1px solid var(--edge); padding-top: 7px; color: var(--ink); font-weight: 600; }
+.banner { border-radius: 10px; padding: 8px 12px; font-size: 12.5px; display: grid; grid-template-columns: auto minmax(0,1fr) auto; gap: 2px 10px; align-items: center; }
+.banner.bad { background: var(--danger-soft); color: var(--danger); }
+.banner.wt { background: var(--wait-soft); color: var(--wait); }
+.banner.inf { background: var(--info-soft); color: var(--info); }
+.banner b { font-size: 13px; }
+.banner .act { grid-row: span 2; grid-column: 3; }
+.banner > span:not(.act) { grid-column: 2; }
+.st .mini { background: var(--ground); border: 1px solid var(--edge); border-radius: 8px; padding: 8px 10px; display: grid; gap: 6px; margin-top: 4px; }
+.st .mini .ln { display: flex; gap: 8px; align-items: center; justify-content: space-between; flex-wrap: wrap; color: var(--ink-dim); }
+.states.big { grid-template-columns: repeat(auto-fill, minmax(min(100%, 400px), 1fr)); }
+.sheet { position: absolute; left: 0; right: 0; bottom: 0; background: var(--panel); border-top: 1px solid var(--edge); border-radius: 18px 18px 0 0; padding: 10px 16px 24px; display: grid; gap: 10px; box-shadow: 0 -8px 30px rgba(0,0,0,.16); }
+.sheet .grab { justify-self: center; width: 40px; height: 5px; border-radius: 3px; background: var(--edge-strong); }
+.phdim { position: absolute; inset: 0; background: rgba(0,0,0,.35); }
+
+/* ---------- SCR-556/560/561 additions: lock screens ---------- */
+.lock { position: relative; color: #fff; background: linear-gradient(165deg, #48586b 0%, #2c3340 48%, #5a4337 100%) !important; }
+body.dark .lock { background: linear-gradient(165deg, #1d2532 0%, #121419 50%, #2b1e18 100%) !important; }
+.lock .sbw { height: 30px; flex: none; display: flex; justify-content: space-between; align-items: center; padding: 0 20px; font-size: 12px; font-weight: 600; color: #fff; gap: 8px; }
+.lock .sbw .l { display: flex; gap: 6px; align-items: center; }
+.lchip { display: inline-flex; align-items: center; gap: 4px; background: var(--signal); color: var(--signal-ink); border-radius: 999px; padding: 1px 8px 1px 6px; font: 600 11.5px ui-monospace, SFMono-Regular, monospace; font-variant-numeric: tabular-nums; }
+.lchip.inf { background: var(--info); color: var(--panel); }
+.lchip svg.i { width: 12px; height: 12px; }
+.aclock { padding: 26px 24px 4px; display: grid; gap: 2px; }
+.aclock b { font-size: 70px; font-weight: 250; line-height: .95; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.aclock span { font-size: 14px; font-weight: 500; opacity: .9; }
+.lspace { flex: 1; }
+.ncards { display: grid; gap: 8px; padding: 12px 10px 0; }
+.ncard { background: color-mix(in srgb, var(--panel) 93%, transparent); color: var(--ink-dim); border-radius: 22px; padding: 11px 14px 10px; display: grid; gap: 4px; box-shadow: 0 4px 14px rgba(0,0,0,.18); }
+.ncard .nh { display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: var(--ink-muted); }
+.ncard .nh img { width: 16px; height: 16px; border-radius: 4px; }
+.ncard .nh .grow { flex: 1; }
+.ncard .nt { color: var(--ink); font-weight: 650; font-size: 14.5px; display: flex; gap: 8px; align-items: baseline; }
+.ncard .nt .mono { font-weight: 600; }
+.ncard .nx { font-size: 12.5px; color: var(--ink-muted); }
+.ncard .bar { margin: 3px 0 1px; height: 5px; }
+.ncard .nacts { display: flex; gap: 6px; padding-top: 4px; flex-wrap: wrap; }
+.na { display: inline-flex; align-items: center; gap: 5px; font-size: 12.5px; font-weight: 650; color: var(--ink); background: var(--ground); border-radius: 999px; padding: 5px 11px; }
+.na.stop { background: var(--signal); color: var(--signal-ink); }
+.na svg.i { width: 13px; height: 13px; }
+.ncard.dim { opacity: .55; }
+.nowbar { align-self: center; margin-bottom: 8px; display: inline-flex; align-items: center; gap: 9px; background: rgba(12,12,14,.72); color: #fff; border-radius: 999px; padding: 6px 6px 6px 12px; font-size: 12.5px; font-weight: 600; box-shadow: 0 6px 18px rgba(0,0,0,.3); }
+.nowbar .dot { width: 8px; height: 8px; border-radius: 50%; background: #f0643f; }
+.nowbar .mono { font-variant-numeric: tabular-nums; }
+.nowbar .sq { width: 28px; height: 28px; border-radius: 50%; background: #f0643f; display: grid; place-items: center; }
+.nowbar .sq i { width: 10px; height: 10px; background: #1a0d08; border-radius: 2px; display: block; }
+.nowbar .pg { width: 70px; height: 4px; border-radius: 3px; background: rgba(255,255,255,.25); overflow: hidden; } .nowbar .pg i { display: block; height: 100%; background: #8bb8e8; }
+.lfoot { flex: none; display: flex; justify-content: space-between; align-items: center; padding: 6px 26px 18px; opacity: .85; }
+.lfoot span { width: 40px; height: 40px; border-radius: 50%; background: rgba(255,255,255,.14); display: grid; place-items: center; }
+.lfoot .mid { width: auto; height: auto; background: none; font-size: 11px; display: grid; justify-items: center; gap: 3px; }
+.lfoot svg.i { width: 18px; height: 18px; }
+/* iOS */
+.island { position: absolute; top: 9px; left: 50%; transform: translateX(-50%); height: 30px; min-width: 104px; border-radius: 16px; background: #000; display: flex; align-items: center; justify-content: space-between; gap: 34px; padding: 0 11px; color: #fff; font: 600 12px ui-monospace, SFMono-Regular, monospace; font-variant-numeric: tabular-nums; z-index: 2; }
+.island .dot { width: 9px; height: 9px; border-radius: 50%; background: #f0643f; }
+.island .ring { width: 14px; height: 14px; border-radius: 50%; border: 2.5px solid #333; border-top-color: #8bb8e8; border-right-color: #8bb8e8; }
+.island.plain { justify-content: center; gap: 0; min-width: 104px; }
+.isb { height: 48px; flex: none; display: flex; justify-content: space-between; align-items: center; padding: 0 26px; font-size: 13px; font-weight: 600; }
+.iclock { text-align: center; display: grid; gap: 0; padding-top: 6px; }
+.iclock span { font-size: 15px; font-weight: 600; opacity: .9; }
+.iclock b { font-size: 82px; font-weight: 600; line-height: 1; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.iwid { display: flex; justify-content: center; gap: 10px; padding: 6px 0 0; }
+.iw { background: rgba(255,255,255,.16); backdrop-filter: blur(6px); border-radius: 16px; color: #fff; }
+.iw.rect { width: 158px; height: 68px; padding: 8px 11px; display: grid; align-content: center; gap: 1px; font-size: 12.5px; }
+.iw.rect b { font-size: 13.5px; display: flex; gap: 5px; align-items: center; }
+.iw.rect small { opacity: .8; font-size: 11.5px; }
+.iw.circ { width: 68px; height: 68px; border-radius: 50%; display: grid; place-items: center; text-align: center; font-size: 10px; line-height: 1.1; }
+.iw.circ b { font-size: 20px; display: block; font-variant-numeric: tabular-nums; }
+.la { margin: 0 10px 10px; background: color-mix(in srgb, var(--panel) 94%, transparent); color: var(--ink-dim); border-radius: 22px; padding: 13px 14px; display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 8px 10px; align-items: center; box-shadow: 0 4px 14px rgba(0,0,0,.18); }
+.la .lh { grid-column: 1 / 3; display: flex; align-items: center; gap: 7px; font-size: 12px; color: var(--ink-muted); }
+.la .lh img { width: 18px; height: 18px; border-radius: 5px; }
+.la .lt2 { display: grid; gap: 1px; }
+.la .lt2 b { color: var(--ink); font-size: 15px; display: flex; gap: 7px; align-items: center; }
+.la .lt2 .big { font: 600 28px/1.1 ui-monospace, SFMono-Regular, monospace; color: var(--ink); font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+.la .lt2 small { font-size: 12px; color: var(--ink-muted); }
+.la .btns { display: flex; gap: 8px; }
+.la .rb { width: 42px; height: 42px; border-radius: 50%; background: var(--ground); color: var(--ink); display: grid; place-items: center; }
+.la .rb.stop { background: var(--signal); color: var(--signal-ink); }
+.la .bar { grid-column: 1 / 3; height: 5px; }
+.sysp { margin: 0 10px 10px; background: rgba(28,28,30,.86); color: #fff; border-radius: 22px; padding: 12px 14px; display: grid; grid-template-columns: auto minmax(0,1fr) auto; gap: 3px 10px; align-items: center; font-family: -apple-system, system-ui, sans-serif; }
+.sysp img { width: 30px; height: 30px; border-radius: 7px; grid-row: span 2; }
+.sysp b { font-size: 14px; }
+.sysp small { font-size: 12px; opacity: .75; grid-column: 2; }
+.sysp .x { grid-row: span 2; width: 26px; height: 26px; border-radius: 50%; background: rgba(255,255,255,.16); display: grid; place-items: center; }
+.sysp .x svg.i { width: 12px; height: 12px; }
+.sysp .bar { grid-column: 1 / 4; height: 5px; background: rgba(255,255,255,.2); margin-top: 6px; } .sysp .bar > i { background: #fff; }
+.sysby { margin: -4px 18px 10px; font-size: 10.5px; opacity: .75; text-align: right; }
+.ifoot { flex: none; display: flex; justify-content: space-between; align-items: center; padding: 6px 30px 12px; }
+.ifoot span { width: 44px; height: 44px; border-radius: 50%; background: rgba(0,0,0,.28); display: grid; place-items: center; }
+.ifoot svg.i { width: 18px; height: 18px; }
+.ihome { flex: none; align-self: center; width: 120px; height: 5px; border-radius: 3px; background: rgba(255,255,255,.85); margin-bottom: 8px; }
+.awid { margin: 10px 10px 0; background: color-mix(in srgb, var(--panel) 93%, transparent); color: var(--ink-dim); border-radius: 22px; padding: 12px 14px; display: grid; grid-template-columns: auto minmax(0,1fr) auto; gap: 2px 10px; align-items: center; }
+.awid img { width: 30px; height: 30px; border-radius: 8px; grid-row: span 2; }
+.awid b { color: var(--ink); font-size: 14px; }
+.awid small { grid-column: 2; font-size: 12px; color: var(--ink-muted); }
+.awid .na { grid-row: span 2; }
+.lnote { margin: 6px 14px 0; font-size: 11px; opacity: .8; text-align: center; }
+/* lifecycle strip */
+.flow { display: grid; grid-template-columns: repeat(6, minmax(0,1fr)); gap: 10px; align-items: stretch; }
+.fstep { display: grid; gap: 8px; align-content: start; position: relative; }
+.fstep .fh { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; color: var(--ink-muted); text-transform: uppercase; letter-spacing: .04em; }
+.fstep .ncard, .fstep .la, .fstep .sysp, .fstep .awid { margin: 0; }
+.fstep .lbg { background: linear-gradient(165deg, #48586b 0%, #2c3340 60%, #5a4337 100%); border-radius: 16px; padding: 8px; display: grid; gap: 6px; color: #fff; min-height: 120px; align-content: start; }
+body.dark .fstep .lbg { background: linear-gradient(165deg, #1d2532 0%, #121419 60%, #2b1e18 100%); }
+.fstep .lbg .ncard { padding: 9px 11px; border-radius: 16px; }
+.fstep .lbg .la { padding: 9px 11px; border-radius: 16px; grid-template-columns: minmax(0,1fr) auto; }
+.fstep .lbg .la .rb { width: 32px; height: 32px; }
+.fstep .lbg .la .lt2 .big { font-size: 21px; }
+.fstep .lbg .sysp { padding: 9px 11px; border-radius: 16px; }
+.fstep .lbg .sysp img { width: 24px; height: 24px; }
+.fstep .lbg .awid { padding: 9px 11px; border-radius: 16px; }
+.fstep .lbg .ghost { border: 1.5px dashed rgba(255,255,255,.4); border-radius: 16px; padding: 12px; font-size: 12px; text-align: center; opacity: .85; }
+.own { display: inline-flex; font: 700 10.5px ui-sans-serif, system-ui, sans-serif; border-radius: 6px; padding: 1px 6px; letter-spacing: .02em; white-space: nowrap; }
+.own.a { background: var(--signal-soft); color: var(--signal-text); }
+.own.b { background: var(--info-soft); color: var(--info); }
+.own.c { background: var(--ok-soft); color: var(--ok); }
+.own.d { background: var(--ground); color: var(--ink-muted); border: 1px solid var(--edge-strong); }
+.rowlbl { font-size: 13px; font-weight: 700; color: var(--ink); margin: 14px 0 8px; display: flex; gap: 8px; align-items: center; }
+.rowlbl:first-child { margin-top: 0; }
+.branches { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 10px; margin-top: 14px; }
+.legend { display: flex; flex-wrap: wrap; gap: 8px 16px; font-size: 12.5px; color: var(--ink-muted); margin-top: 14px; align-items: center; }
+.arrowr { position: absolute; right: -9px; top: 50px; color: var(--ink-faint); font-size: 14px; }
+.fstep > .own { justify-self: start; }
+.recbody.tight { gap: 8px; padding-bottom: 14px; }
+.recbody.tight .timer { font-size: 46px; }
+.recbody.tight .wave { max-height: 48px; }
+.flowcard { padding: 16px; border-radius: 12px; background: var(--panel); border: 1px solid var(--edge); }
+@media (max-width: 1100px) { .flow { grid-template-columns: repeat(3, minmax(0,1fr)); } .branches { grid-template-columns: repeat(2, minmax(0,1fr)); } }
+/* ---------- SCR-1128 additions: recording languages ---------- */
+.lrow { display: grid; grid-template-columns: auto minmax(0,1fr) auto; gap: 1px 10px; align-items: center; padding: 9px 12px 9px 6px; border-top: 1px solid var(--edge); }
+.lrow:first-child { border-top: 0; }
+.lrow .grip { color: var(--ink-faint); grid-row: span 2; display: inline-flex; }
+.lrow .k { color: var(--ink); font-weight: 600; font-size: 14px; display: flex; gap: 7px; align-items: center; }
+.lrow .k .code { font: 600 10.5px ui-monospace, SFMono-Regular, monospace; color: var(--ink-faint); border: 1px solid var(--edge-strong); border-radius: 4px; padding: 0 4px; }
+.lrow .v { font-size: 12px; color: var(--ink-muted); grid-column: 2; }
+.lrow .r { grid-row: span 2; grid-column: 3; display: inline-flex; gap: 10px; align-items: center; color: var(--ink-faint); }
+.lrow.drag { background: var(--ground); box-shadow: 0 6px 18px rgba(0,0,0,.14); border-radius: 10px; border: 1px solid var(--edge-strong); position: relative; z-index: 2; }
+.addrow { display: flex; gap: 8px; align-items: center; justify-content: center; padding: 10px 12px; border: 1.5px dashed var(--edge-strong); border-radius: 12px; color: var(--signal-text); font-weight: 650; font-size: 14px; flex: none; }
+.lge { flex: none; border: 1px solid var(--edge); background: var(--panel); border-radius: 12px; padding: 18px 16px; display: grid; gap: 8px; justify-items: center; text-align: center; }
+.lge .gi { width: 44px; height: 44px; border-radius: 50%; background: var(--ground); border: 1px solid var(--edge); display: grid; place-items: center; color: var(--ink-muted); }
+.lge b { color: var(--ink); font-size: 14.5px; }
+.lge p { font-size: 12.5px; color: var(--ink-muted); justify-self: stretch; }
+
+/* language chips on the Record screen */
+.langs { display: grid; gap: 6px; justify-items: center; }
+.langs .lh { font-size: 11px; font-weight: 700; color: var(--ink-faint); text-transform: uppercase; letter-spacing: .06em; display: inline-flex; gap: 5px; align-items: center; }
+.lgcs { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; max-width: 290px; }
+.lgc { font-size: 13px; font-weight: 600; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--edge-strong); color: var(--ink-muted); background: var(--panel); white-space: nowrap; display: inline-flex; gap: 5px; align-items: center; }
+.lgc.on { background: var(--ink); color: var(--ground); border-color: var(--ink); }
+.lgc.just { box-shadow: 0 0 0 3px var(--info-soft); }
+.lgc.ro { background: transparent; border-style: dashed; }
+.lgn { font-size: 12px; color: var(--ink-muted); }
+.lgn b { color: var(--ink); font-weight: 650; }
+.toast { position: absolute; left: 16px; right: 16px; top: 300px; background: var(--ink); color: var(--ground); border-radius: 12px; padding: 10px 12px; font-size: 13px; display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 1px 10px; align-items: center; box-shadow: 0 8px 24px rgba(0,0,0,.25); text-align: left; }
+.toast small { grid-column: 1; opacity: .75; font-size: 12px; }
+.toast .u { grid-row: span 2; grid-column: 2; font-weight: 700; color: var(--signal); }
+body.dark .toast .u { color: var(--signal-ink); background: var(--signal); border-radius: 8px; padding: 4px 8px; }
+
+/* language timeline (details, web, how) */
+.ltl { display: grid; gap: 4px; }
+.ltl .track { display: flex; height: 22px; border-radius: 6px; overflow: hidden; border: 1px solid var(--edge); }
+.ltl .track span { display: flex; align-items: center; padding: 0 7px; font-size: 11px; font-weight: 650; white-space: nowrap; overflow: hidden; }
+.ltl .track .a { background: var(--info-soft); color: var(--info); }
+.ltl .track .b { background: var(--ok-soft); color: var(--ok); border-left: 2px solid var(--panel); }
+.ltl .track .c { background: var(--wait-soft); color: var(--wait); border-left: 2px solid var(--panel); }
+.ltl .ticks { display: flex; justify-content: space-between; font: 11px ui-monospace, SFMono-Regular, monospace; color: var(--ink-faint); }
+.ltag { font: 700 10px ui-sans-serif, system-ui, sans-serif; letter-spacing: .04em; color: var(--ok); background: var(--ok-soft); border-radius: 4px; padding: 1px 5px; margin-left: 6px; vertical-align: 1px; }
+.seg-l .tl, .wseg-l .tl { display: block; }
+.dsheet { display: grid; gap: 10px; }
+.dsheet h4 { margin: 0; font-size: 16px; color: var(--ink); }
+.dsheet .dr { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 2px 10px; padding: 9px 0; border-top: 1px solid var(--edge); }
+.dsheet .dr b { color: var(--ink); font-size: 14px; }
+.dsheet .dr .mono { font-size: 12px; color: var(--ink-muted); }
+.dsheet .dr .d { grid-column: 1 / 3; font-size: 12px; color: var(--ink-muted); }
+.lgr { display: grid; grid-template-columns: auto minmax(0,1fr); gap: 2px 10px; padding: 10px 12px; border: 1px solid var(--edge); border-radius: 12px; align-items: start; }
+.lgr.on { border-color: var(--ink); background: var(--ground); }
+.lgr .dot { width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--edge-strong); margin-top: 1px; grid-row: span 2; }
+.lgr.on .dot { border: 5px solid var(--ink); }
+.lgr > b { color: var(--ink); font-size: 14px; }
+.lgr > span:not(.dot) { font-size: 12px; color: var(--ink-muted); grid-column: 2; }
+.lgr .lgcs { justify-content: flex-start; grid-column: 2; margin-top: 6px; }
+
+/* web fragment */
+.wfrag { background: var(--ground); border: 1px solid var(--edge); border-radius: 14px; padding: 18px 20px; display: grid; gap: 12px; max-width: 980px; }
+.wfrag h2 { color: var(--ink); font-size: 22px; margin: 0; }
+.wmeta { display: flex; flex-wrap: wrap; gap: 4px 18px; font-size: 13px; color: var(--ink-muted); align-items: center; }
+.wmeta .hl { color: var(--ink); border-bottom: 1px dotted var(--ink-muted); position: relative; }
+.pop { position: absolute; top: 24px; left: -10px; width: 330px; background: var(--panel); border: 1px solid var(--edge-strong); border-radius: 12px; padding: 12px 14px; box-shadow: 0 10px 30px rgba(0,0,0,.16); display: grid; gap: 8px; z-index: 3; color: var(--ink-dim); font-size: 12.5px; }
+.pop b { color: var(--ink); }
+
+/* how-it-works strip */
+.how { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 14px; }
+.how .hs { background: var(--panel); border: 1px solid var(--edge); border-radius: 12px; padding: 14px; display: grid; gap: 8px; align-content: start; color: var(--ink-dim); font-size: 13px; }
+.how .hs h3 { color: var(--ink); font-size: 14px; display: flex; gap: 8px; align-items: center; }
+.how .hs h3 .n { width: 22px; height: 22px; border-radius: 50%; background: var(--ink); color: var(--ground); display: grid; place-items: center; font-size: 12px; }
+.rules { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.rules td, .rules th { text-align: left; padding: 6px 8px; border-top: 1px solid var(--edge); vertical-align: top; }
+.rules th { font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--ink-faint); border-top: 0; }
+.rules td:first-child { white-space: nowrap; color: var(--ink); font-weight: 650; }
+@media (max-width: 1100px) { .how { grid-template-columns: repeat(2, minmax(0,1fr)); } }
+.inh { width: 100%; border-collapse: collapse; font-size: 13px; }
+.inh th, .inh td { text-align: left; padding: 9px 12px; border-top: 1px solid #e6e6e1; vertical-align: top; }
+.inh th { background: #f7f7f4; font-size: 12px; color: #5f5f5a; border-top: 0; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3" /></symbol>
+    <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" /><path d="M14 3v5h5M10 13v4M14 12v5M12 11v7" /></symbol>
+    <symbol id="i-share" viewBox="0 0 24 24"><path d="M12 15V3M8 7l4-4 4 4" /><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7" /></symbol>
+    <symbol id="i-bt" viewBox="0 0 24 24"><path d="m7 7 10 10-5 4V3l5 4L7 17" /></symbol>
+    <symbol id="i-rec" viewBox="0 0 24 24"><rect x="6" y="2.5" width="12" height="19" rx="3" /><circle cx="12" cy="8" r="1.6" /><path d="M9.5 14h5M9.5 17h5" /></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5" /></symbol>
+    <symbol id="i-chev" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6" /></symbol>
+    <symbol id="i-back" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6" /></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5" /><path d="m20 20-4.2-4.2" /></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor" stroke="none" /></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke-width="3" /></symbol>
+    <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.4" fill="currentColor" /><circle cx="12" cy="12" r="1.4" fill="currentColor" /><circle cx="19" cy="12" r="1.4" fill="currentColor" /></symbol>
+    <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.6 1.6 0 0 0-1-1.5 1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.6 1.6 0 0 0 1.5-1 1.6 1.6 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3H9a1.6 1.6 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8V9a1.6 1.6 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1z" /></symbol>
+    <symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01" stroke-width="2.2" /></symbol>
+    <symbol id="i-plug" viewBox="0 0 24 24"><path d="M9 2v6M15 2v6M6 8h12v3a6 6 0 0 1-12 0zM12 17v5" /></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3 2 20h20z" /><path d="M12 10v4M12 17h.01" /></symbol>
+    <symbol id="i-cloud" viewBox="0 0 24 24"><path d="M7 18a4.5 4.5 0 0 1-.6-9A6 6 0 0 1 18 9.5a4 4 0 0 1-.5 8.5z" /></symbol>
+    <symbol id="i-dl" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M5 21h14" /></symbol>
+    <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z" /></symbol>
+    <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 6.5A1.5 1.5 0 0 1 4.5 5H9l2 2h8.5A1.5 1.5 0 0 1 21 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z" /></symbol>
+    <symbol id="i-bat" viewBox="0 0 24 24"><rect x="2.5" y="7" width="17" height="10" rx="2" /><path d="M22 10.5v3" /><rect x="5" y="9.5" width="7" height="5" fill="currentColor" stroke="none" /></symbol>
+    <symbol id="i-r15" viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 3-6.2" /><path d="M4 4v4h4" /></symbol>
+    <symbol id="i-f15" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-3-6.2" /><path d="M20 4v4h-4" /></symbol>
+    <symbol id="i-phone" viewBox="0 0 24 24"><rect x="6.5" y="2.5" width="11" height="19" rx="2.5" /><path d="M11 18.5h2" /></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></symbol>
+    <symbol id="i-server" viewBox="0 0 24 24"><rect x="3.5" y="4" width="17" height="7" rx="1.5" /><rect x="3.5" y="13" width="17" height="7" rx="1.5" /><path d="M7 7.5h.01M7 16.5h.01" stroke-width="2.4" /></symbol>
+    <symbol id="i-key" viewBox="0 0 24 24"><circle cx="8" cy="15" r="4" /><path d="m11 12 8-8M16 7l2.5 2.5M14 9l2 2" /></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.5-4.5L4 8M4 4v4h4M4 13a8 8 0 0 0 14.5 4.5L20 16M20 20v-4h-4" /></symbol>
+    <symbol id="i-flask" viewBox="0 0 24 24"><path d="M9 3h6M10 3v6l-5.5 9.5A1.7 1.7 0 0 0 6 21h12a1.7 1.7 0 0 0 1.5-2.5L14 9V3" /><path d="M7.5 15h9" /></symbol>
+    <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6" /></symbol>
+    <symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 20h16M7 16v-5M12 16V6M17 16v-8" /></symbol>
+    <symbol id="i-bookmark" viewBox="0 0 24 24"><path d="M6.5 3.5h11v17l-5.5-4-5.5 4z" /></symbol>
+    <symbol id="i-wifi" viewBox="0 0 24 24"><path d="M2.5 9a14 14 0 0 1 19 0M5.5 12.3a9.5 9.5 0 0 1 13 0M8.7 15.6a5 5 0 0 1 6.6 0" /><path d="M12 19.2h.01" stroke-width="2.8" /></symbol>
+    <symbol id="i-thermo" viewBox="0 0 24 24"><path d="M14 14.6V4.5a2 2 0 0 0-4 0v10.1a4 4 0 1 0 4 0z" /><path d="M12 9v7.5" /></symbol>
+    <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2.2" fill="currentColor" stroke="none" /></symbol>
+    <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 16v-5a6 6 0 0 1 12 0v5l1.8 2H4.2z" /><path d="M10 21h4" /></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18" /></symbol>
+    <symbol id="i-flash" viewBox="0 0 24 24"><path d="M8 3h8v4l-2 3v11h-4V10L8 7z" /></symbol>
+    <symbol id="i-cam" viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z" /><circle cx="12" cy="13" r="3.5" /></symbol>
+    <symbol id="i-upl" viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5M5 20h14" /></symbol>
+    <symbol id="i-lang" viewBox="0 0 24 24"><path d="M3 5h10M8 3v2M5.5 5c.8 3.5 3.3 6.3 6.5 7.5M10.5 5c-.9 4-3.6 7-7.5 8.5" /><path d="m12.5 21 4-10 4 10M14 17.5h5" /></symbol>
+    <symbol id="i-grip" viewBox="0 0 24 24"><circle cx="9" cy="6" r="1.3" fill="currentColor" /><circle cx="15" cy="6" r="1.3" fill="currentColor" /><circle cx="9" cy="12" r="1.3" fill="currentColor" /><circle cx="15" cy="12" r="1.3" fill="currentColor" /><circle cx="9" cy="18" r="1.3" fill="currentColor" /><circle cx="15" cy="18" r="1.3" fill="currentColor" /></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" /><path d="M12 11v5M12 8h.01" /></symbol>
+    <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4" /><path d="M4 21a8 8 0 0 1 16 0" /></symbol>
+  </defs>
+</svg>
+
+<main>
+  <header class="lead">
+    <p class="sm muted">SCR-1128 · design mockups for review · phone app (Expo) with a small change to the web recording page · builds on SCR-2 v1 (P3 Record, P6 Settings) and the brand kit in <code>design/brand</code> (SCR-13)</p>
+    <h1>SCR-1128: Several recording languages, picked when you record</h1>
+    <p>Today, Settings › Transcription has one <b>Language</b> row. It shows only for Whisper, and it defaults to <b>Detect</b>. People who switch between languages in a meeting have to pick one, or leave Detect on and hope. With this feature, Settings holds a short <b>list of the languages you speak</b>, each marked <b>on at the start</b> or not. When a recording starts, the Record screen shows the list as chips with the defaults on. A tap turns a language on or off for the rest of the recording.</p>
+    <ul class="sm">
+      <li><b>Drawn:</b> how the choice reaches the speech model (how it works). Settings: the Languages row (P1), the list (P2), adding a language (P3), the empty list (P4) and Parakeet, which is English only (P5). Record screen: just started (R1), a change halfway (R2), everything off (R3), a long list (R4) and Parakeet (R5). Afterwards: the transcript and details on the phone (A1, A2), Transcribe again (A3) and the web recording page (W1). Then states and moving from the old setting.</li>
+      <li><b>Not drawn:</b> the lock-screen card and Live Activity. They show only "Recording" and the time (SCR-557 D3), so languages never appear there. A start from the lock screen (SCR-558) or an import uses the defaults, with no screen to change them (S4, S5).</li>
+      <li><b>Code today:</b> <code>TranscriptionSection.tsx</code> holds one <code>models.language()</code> ('detect' or a code). <code>createSherpaDecoder</code> gives Whisper that one hint, or none for Detect. Each recording keeps one <code>language</code>, and the server uses it for the summary language. The server doesn't transcribe, so "server transcription" in the request means nothing to change there yet.</li>
+      <li><b>Made-up scene:</b> it's Fri 12 Dec, 10:02. Priya records a supplier call at the Bangkok office. It starts in English and Thai, and after 12 minutes it's English only.</li>
+      <li>Markers such as <span class="qref" style="margin:0">D1</span> link a screen to the decision it depends on. The decisions (D1–D10, settled 2026-12-12) are at the bottom.</li>
+    </ul>
+  </header>
+
+  <div class="controls">
+    <div class="ctl"><span>Theme</span>
+      <div class="seg" role="radiogroup" aria-label="Theme">
+        <label><input type="radio" name="theme" value="light" checked> Light</label>
+        <label><input type="radio" name="theme" value="dark"> Dark</label>
+      </div>
+    </div>
+    <nav class="jump" aria-label="Sections">
+      <a href="#how">How it works</a><a href="#settings">Settings</a><a href="#record">Record screen</a><a href="#after">Afterwards</a><a href="#states">States</a><a href="#decisions">Decisions</a>
+    </nav>
+  </div>
+
+  <!-- ============ HOW ============ -->
+  <section id="how">
+    <div class="sec-hd">
+      <h2>How it works</h2>
+      <p class="muted">Settings keeps the list. Each recording keeps its own copy: the languages that were on, and when that changed. Transcribing reads the copy one phrase at a time, so a change at 12:47 applies from 12:47.</p>
+    </div>
+    <div class="app" style="background:transparent">
+      <div class="how">
+        <div class="hs">
+          <h3><span class="n">1</span>Settings: your list</h3>
+          <p>Ordered, any length. Each language is <b>on at the start</b> or not. The first language that's on is the fallback <a class="qref" href="#decisions">D2</a>.</p>
+          <div class="lgcs" style="justify-content:flex-start"><span class="lgc on">English</span><span class="lgc on">Thai</span><span class="lgc">Japanese</span></div>
+        </div>
+        <div class="hs">
+          <h3><span class="n">2</span>Record: chips, defaults on</h3>
+          <p>A tap changes the set from that moment. Nothing is transcribed while recording (SCR-2 D11), so a change costs nothing.</p>
+          <div class="ltl">
+            <div class="track"><span class="a" style="flex:12.8">EN + TH</span><span class="b" style="flex:45.9">English</span></div>
+            <div class="ticks"><span>0:00</span><span>12:47</span><span>58:40</span></div>
+          </div>
+        </div>
+        <div class="hs">
+          <h3><span class="n">3</span>Saved on the recording</h3>
+          <p>A list of spans <code>{ fromMs, codes[] }</code>, kept on the phone and sent with the upload. Each line of the transcript also keeps the language it came out in.</p>
+          <p class="sm muted">The old single <code>language</code> stays, filled with the main language, so summaries, MCP and webhooks keep working <a class="qref" href="#decisions">D6</a>.</p>
+        </div>
+        <div class="hs">
+          <h3><span class="n">4</span>Transcribe, one phrase at a time</h3>
+          <table class="rules">
+            <tr><th>Languages on</th><th>What Whisper gets</th></tr>
+            <tr><td>None</td><td>No hint, so it detects any language, as Detect does today <a class="qref" href="#decisions">D4</a></td></tr>
+            <tr><td>One</td><td>That language as the hint, as a single language does today</td></tr>
+            <tr><td>Two or more</td><td>It detects the language. If the result isn't on, the phrase is done again with the first one that is <a class="qref" href="#decisions">D1</a></td></tr>
+          </table>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ SETTINGS ============ -->
+  <section id="settings">
+    <div class="sec-hd">
+      <h2>Settings</h2>
+      <p class="muted">The Language row becomes <b>Languages</b> and opens its own page. The list is kept on this phone, next to the model <a class="qref" href="#decisions">D10</a>.</p>
+    </div>
+    <div class="phones">
+
+      <!-- P1 settings -->
+      <div class="ph-wrap" id="P1">
+        <div class="phone"><div class="app">
+          <div class="sb"><span>09:41</span><b></b><span>5G ▮</span></div>
+          <div class="ab"><h1>Settings</h1></div>
+          <div class="body">
+            <div class="grp">Server</div>
+            <div class="set">
+              <div class="noic"><span class="k">scribe.example.com</span><span class="r"><span class="pill p-ok">Connected</span></span><span class="v">Signed in with Google · Sign out</span></div>
+            </div>
+            <div class="grp">Transcription</div>
+            <div class="set">
+              <div class="noic"><span class="k">Model</span><span class="r">Whisper small<svg class="i s"><use href="#i-chev" /></svg></span><span class="v">On this phone · 375 MB · multilingual</span></div>
+              <div class="noic" style="background:var(--signal-soft)"><span class="k">Languages</span><span class="r">English, Thai<svg class="i s"><use href="#i-chev" /></svg></span><span class="v">On at the start · 3 in your list</span></div>
+              <div class="noic"><span class="k">Find speakers on this phone</span><span class="r"><span class="tog on"></span></span><span class="v">Before transcribing. Off: your server finds them.</span></div>
+              <div class="noic"><span class="k">Custom words</span><span class="r">14<svg class="i s"><use href="#i-chev" /></svg></span></div>
+            </div>
+            <div class="grp">Upload</div>
+            <div class="set">
+              <div class="noic"><span class="k">Upload audio</span><span class="r"><span class="tog on"></span></span><span class="v">Off keeps audio on this phone; only text is sent</span></div>
+            </div>
+          </div>
+          <div class="tb"><span><svg class="i"><use href="#i-list" /></svg>Recordings</span><span><svg class="i"><use href="#i-plug" /></svg>Sources</span><span class="on"><svg class="i"><use href="#i-gear" /></svg>Settings</span></div>
+        </div></div>
+        <div class="cap"><h3>SCR-1128 · P1 · Settings › Transcription</h3><p>The <b>Language</b> row becomes <b>Languages</b>, in the same place. The value lists the ones that are on at the start, or says "Any" when none are. The line under it gives the list's length. It still shows only for a multilingual model (P5 covers Parakeet).</p></div>
+      </div>
+
+      <!-- P2 list -->
+      <div class="ph-wrap" id="P2">
+        <div class="phone"><div class="app">
+          <div class="sb"><span>09:42</span><b></b><span>5G ▮</span></div>
+          <div class="ab back"><span class="ico"><svg class="i"><use href="#i-back" /></svg></span><h1>Languages</h1></div>
+          <div class="body">
+            <p class="note">The languages you speak in recordings. The ones that are on are picked when a recording starts. You can change them while recording.</p>
+            <div class="list">
+              <div class="lrow"><span class="grip"><svg class="i"><use href="#i-grip" /></svg></span><span class="k">English <span class="code">EN</span></span><span class="r"><span class="tog on"></span></span><span class="v">On at the start · used when unsure</span></div>
+              <div class="lrow"><span class="grip"><svg class="i"><use href="#i-grip" /></svg></span><span class="k">Thai <span class="code">TH</span></span><span class="r"><span class="tog on"></span></span><span class="v">On at the start</span></div>
+              <div class="lrow"><span class="grip"><svg class="i"><use href="#i-grip" /></svg></span><span class="k">Japanese <span class="code">JA</span></span><span class="r"><span class="tog"></span></span><span class="v">Off at the start</span></div>
+            </div>
+            <div class="addrow"><svg class="i"><use href="#i-plus" /></svg>Add a language</div>
+            <div class="banner inf" style="flex:none"><svg class="i s"><use href="#i-info" /></svg><b>Order matters</b><span>Drag to reorder. When Whisper hears a language you haven't turned on, it uses the first one that is on. Swipe left to remove.</span></div>
+          </div>
+          <div class="tb"><span><svg class="i"><use href="#i-list" /></svg>Recordings</span><span><svg class="i"><use href="#i-plug" /></svg>Sources</span><span class="on"><svg class="i"><use href="#i-gear" /></svg>Settings</span></div>
+        </div></div>
+        <div class="cap"><h3>SCR-1128 · P2 · Your languages <a class="qref" href="#decisions">D2</a></h3><p>One row per language, with a switch for "on at the start". The grip reorders the list, and the order is also the order of the chips on the Record screen. Swipe left to remove (a remove doesn't touch recordings already made). The first language that's on says "used when unsure", so the fallback is visible.</p></div>
+      </div>
+
+      <!-- P3 add -->
+      <div class="ph-wrap" id="P3">
+        <div class="phone"><div class="app">
+          <div class="sb"><span>09:42</span><b></b><span>5G ▮</span></div>
+          <div class="ab back"><span class="ico"><svg class="i"><use href="#i-back" /></svg></span><h1>Languages</h1></div>
+          <div class="body" style="opacity:.5">
+            <div class="list">
+              <div class="lrow"><span class="grip"><svg class="i"><use href="#i-grip" /></svg></span><span class="k">English</span><span class="r"><span class="tog on"></span></span><span class="v">On at the start</span></div>
+              <div class="lrow"><span class="grip"><svg class="i"><use href="#i-grip" /></svg></span><span class="k">Thai</span><span class="r"><span class="tog on"></span></span><span class="v">On at the start</span></div>
+            </div>
+          </div>
+          <div class="phdim"></div>
+          <div class="sheet" style="top:150px; align-content:start">
+            <span class="grab"></span>
+            <h3 style="color:var(--ink); font-size:16px">Add a language</h3>
+            <div class="field ph"><svg class="i s"><use href="#i-search" /></svg>Search</div>
+            <div class="list">
+              <div class="row" style="opacity:.55"><span class="t">English</span><span class="sm" style="color:var(--ink-faint)">Added</span></div>
+              <div class="row" style="opacity:.55"><span class="t">Thai</span><span class="sm" style="color:var(--ink-faint)">Added</span></div>
+              <div class="row sel"><span class="t">Japanese</span><svg class="i" style="color:var(--signal-text)"><use href="#i-plus" /></svg></div>
+              <div class="row"><span class="t">Chinese</span><svg class="i" style="color:var(--ink-faint)"><use href="#i-plus" /></svg></div>
+              <div class="row"><span class="t">Dutch</span><svg class="i" style="color:var(--ink-faint)"><use href="#i-plus" /></svg></div>
+              <div class="row"><span class="t">French</span><svg class="i" style="color:var(--ink-faint)"><use href="#i-plus" /></svg></div>
+              <div class="row"><span class="t">German</span><svg class="i" style="color:var(--ink-faint)"><use href="#i-plus" /></svg></div>
+              <div class="row"><span class="t">Hindi</span><svg class="i" style="color:var(--ink-faint)"><use href="#i-plus" /></svg></div>
+            </div>
+          </div>
+        </div></div>
+        <div class="cap"><h3>SCR-1128 · P3 · Add a language</h3><p>A sheet with the languages the model knows: the 15 in <code>whisperLanguages</code> today, sorted by name, with a search box. Ones already in the list are greyed and marked "Added". A tap adds the language to the end of the list, off at the start, and closes the sheet. "Detect" isn't a language any more: it's what happens with none on.</p></div>
+      </div>
+
+      <!-- P4 lge -->
+      <div class="ph-wrap" id="P4">
+        <div class="phone"><div class="app">
+          <div class="sb"><span>09:42</span><b></b><span>5G ▮</span></div>
+          <div class="ab back"><span class="ico"><svg class="i"><use href="#i-back" /></svg></span><h1>Languages</h1></div>
+          <div class="body">
+            <div class="lge">
+              <span class="gi"><svg class="i l"><use href="#i-lang" /></svg></span>
+              <b>No languages yet</b>
+              <p>Whisper works out the language of each phrase by itself. If you always speak the same few, add them: it gets them right more often.</p>
+            </div>
+            <div class="addrow"><svg class="i"><use href="#i-plus" /></svg>Add a language</div>
+          </div>
+          <div class="tb"><span><svg class="i"><use href="#i-list" /></svg>Recordings</span><span><svg class="i"><use href="#i-plug" /></svg>Sources</span><span class="on"><svg class="i"><use href="#i-gear" /></svg>Settings</span></div>
+        </div></div>
+        <div class="cap"><h3>SCR-1128 · P4 · Empty list</h3><p>Where everyone who had <b>Detect</b> ends up after the update, and anyone who removes every language. P1 then says "Any". The Record screen shows no chips (S3), so nothing changes for someone who never opens this page.</p></div>
+      </div>
+
+      <!-- P5 parakeet -->
+      <div class="ph-wrap" id="P5">
+        <div class="phone"><div class="app">
+          <div class="sb"><span>09:43</span><b></b><span>5G ▮</span></div>
+          <div class="ab"><h1>Settings</h1></div>
+          <div class="body">
+            <div class="grp">Transcription</div>
+            <div class="set">
+              <div class="noic"><span class="k">Model</span><span class="r">Parakeet TDT 0.6B<svg class="i s"><use href="#i-chev" /></svg></span><span class="v">On this phone · 671 MB · English</span></div>
+              <div class="noic off"><span class="k">Languages</span><span class="r">English only</span><span class="v">Parakeet knows only English. Your list is kept for Whisper.</span></div>
+              <div class="noic"><span class="k">Find speakers on this phone</span><span class="r"><span class="tog on"></span></span><span class="v">Before transcribing. Off: your server finds them.</span></div>
+            </div>
+            <div class="grp">Upload</div>
+            <div class="set">
+              <div class="noic"><span class="k">Upload audio</span><span class="r"><span class="tog on"></span></span><span class="v">Off keeps audio on this phone; only text is sent</span></div>
+            </div>
+          </div>
+          <div class="tb"><span><svg class="i"><use href="#i-list" /></svg>Recordings</span><span><svg class="i"><use href="#i-plug" /></svg>Sources</span><span class="on"><svg class="i"><use href="#i-gear" /></svg>Settings</span></div>
+        </div></div>
+        <div class="cap"><h3>SCR-1128 · P5 · English-only model <a class="qref" href="#decisions">D8</a></h3><p>Today the Language row disappears for Parakeet. It now stays, greyed and saying "English only", so the list doesn't seem to vanish. The list isn't changed, and it's back when Whisper is picked again.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ RECORD ============ -->
+  <section id="record">
+    <div class="sec-hd">
+      <h2>Record screen</h2>
+      <p class="muted">P3 from SCR-2, as it is on main, with a row of language chips under the source chip. It's only there while recording or paused, and only for a multilingual model with at least one language in the list <a class="qref" href="#decisions">D3</a>.</p>
+    </div>
+    <div class="phones">
+
+      <!-- R1 -->
+      <div class="ph-wrap" id="R1">
+        <div class="phone"><div class="app">
+          <div class="sb"><span>10:02</span><b></b><span>5G ▮</span></div>
+          <div class="ab back"><span class="ico"><svg class="i"><use href="#i-back" /></svg></span><h1>New recording</h1><span class="ico"><svg class="i"><use href="#i-more" /></svg></span></div>
+          <div class="recbody tight">
+            <div class="recstate"><i></i>Recording</div>
+            <div class="timer">00:08</div>
+            <svg class="wave" viewBox="0 0 280 90" width="100%" aria-hidden="true">
+              <g fill="var(--signal)"><rect x="2" y="38" width="4" height="14" rx="2" /><rect x="10" y="30" width="4" height="30" rx="2" /><rect x="18" y="22" width="4" height="46" rx="2" /><rect x="26" y="34" width="4" height="22" rx="2" /><rect x="34" y="16" width="4" height="58" rx="2" /><rect x="42" y="28" width="4" height="34" rx="2" /></g>
+              <g fill="var(--edge-strong)"><rect x="50" y="42" width="4" height="6" rx="2" /><rect x="58" y="42" width="4" height="6" rx="2" /><rect x="66" y="42" width="4" height="6" rx="2" /><rect x="74" y="42" width="4" height="6" rx="2" /><rect x="82" y="42" width="4" height="6" rx="2" /><rect x="90" y="42" width="4" height="6" rx="2" /><rect x="98" y="42" width="4" height="6" rx="2" /><rect x="106" y="42" width="4" height="6" rx="2" /><rect x="114" y="42" width="4" height="6" rx="2" /><rect x="122" y="42" width="4" height="6" rx="2" /><rect x="130" y="42" width="4" height="6" rx="2" /><rect x="138" y="42" width="4" height="6" rx="2" /><rect x="146" y="42" width="4" height="6" rx="2" /><rect x="154" y="42" width="4" height="6" rx="2" /><rect x="162" y="42" width="4" height="6" rx="2" /><rect x="170" y="42" width="4" height="6" rx="2" /><rect x="178" y="42" width="4" height="6" rx="2" /><rect x="186" y="42" width="4" height="6" rx="2" /><rect x="194" y="42" width="4" height="6" rx="2" /><rect x="202" y="42" width="4" height="6" rx="2" /><rect x="210" y="42" width="4" height="6" rx="2" /><rect x="218" y="42" width="4" height="6" rx="2" /><rect x="226" y="42" width="4" height="6" rx="2" /><rect x="234" y="42" width="4" height="6" rx="2" /><rect x="242" y="42" width="4" height="6" rx="2" /><rect x="250" y="42" width="4" height="6" rx="2" /><rect x="258" y="42" width="4" height="6" rx="2" /><rect x="266" y="42" width="4" height="6" rx="2" /><rect x="274" y="42" width="4" height="6" rx="2" /></g>
+            </svg>
+            <div style="align-self:end; display:grid; gap:12px; justify-items:center">
+              <span class="chip" style="font-weight:500"><svg class="i s"><use href="#i-mic" /></svg>Phone microphone</span>
+              <div class="langs">
+                <span class="lh"><svg class="i s"><use href="#i-lang" /></svg>Languages</span>
+                <div class="lgcs"><span class="lgc on"><svg class="i s"><use href="#i-check" /></svg>English</span><span class="lgc on"><svg class="i s"><use href="#i-check" /></svg>Thai</span><span class="lgc">Japanese</span></div>
+                <span class="lgn">Tap to change. It applies from now on.</span>
+              </div>
+            </div>
+            <div class="recctl">
+              <div><span class="side"><svg class="i"><use href="#i-pause" /></svg></span><small>Pause</small></div>
+              <div><span class="stop" aria-label="Stop"><span></span></span><small>Stop</small></div>
+              <div><span class="side"><svg class="i"><use href="#i-bookmark" /></svg></span><small>Bookmark</small></div>
+            </div>
+          </div>
+        </div></div>
+        <div class="cap"><h3>SCR-1128 · R1 · Just started <a class="qref" href="#decisions">D3</a></h3><p>Every language in the list gets a chip, in the list's order. The defaults from P2 start on, with a tick as well as the fill, so it doesn't rely on colour alone. The note under them goes once the person has changed a chip (R2). Recording starts straight away, as today: there's no step before it to pick languages.</p></div>
+      </div>
+
+      <!-- R2 -->
+      <div class="ph-wrap" id="R2">
+        <div class="phone"><div class="app">
+          <div class="sb"><span>10:15</span><b></b><span>5G ▮</span></div>
+          <div class="ab back"><span class="ico"><svg class="i"><use href="#i-back" /></svg></span><h1>New recording</h1><span class="ico"><svg class="i"><use href="#i-more" /></svg></span></div>
+          <div class="recbody tight">
+            <div class="recstate"><i></i>Recording</div>
+            <div class="timer">12:47</div>
+            <svg class="wave" viewBox="0 0 280 90" width="100%" aria-hidden="true">
+              <g fill="var(--signal)"><rect x="2" y="38" width="4" height="14" rx="2" /><rect x="10" y="30" width="4" height="30" rx="2" /><rect x="18" y="22" width="4" height="46" rx="2" /><rect x="26" y="34" width="4" height="22" rx="2" /><rect x="34" y="16" width="4" height="58" rx="2" /><rect x="42" y="28" width="4" height="34" rx="2" /><rect x="50" y="36" width="4" height="18" rx="2" /><rect x="58" y="24" width="4" height="42" rx="2" /><rect x="66" y="12" width="4" height="66" rx="2" /><rect x="74" y="26" width="4" height="38" rx="2" /><rect x="82" y="38" width="4" height="14" rx="2" /><rect x="90" y="32" width="4" height="26" rx="2" /><rect x="98" y="20" width="4" height="50" rx="2" /><rect x="106" y="30" width="4" height="30" rx="2" /><rect x="114" y="36" width="4" height="18" rx="2" /><rect x="122" y="18" width="4" height="54" rx="2" /><rect x="130" y="28" width="4" height="34" rx="2" /><rect x="138" y="40" width="4" height="10" rx="2" /><rect x="146" y="26" width="4" height="38" rx="2" /><rect x="154" y="14" width="4" height="62" rx="2" /><rect x="162" y="32" width="4" height="26" rx="2" /><rect x="170" y="24" width="4" height="42" rx="2" /><rect x="178" y="36" width="4" height="18" rx="2" /><rect x="186" y="30" width="4" height="30" rx="2" /><rect x="194" y="22" width="4" height="46" rx="2" /><rect x="202" y="34" width="4" height="22" rx="2" /><rect x="210" y="18" width="4" height="54" rx="2" /><rect x="218" y="28" width="4" height="34" rx="2" /><rect x="226" y="38" width="4" height="14" rx="2" /><rect x="234" y="26" width="4" height="38" rx="2" /><rect x="242" y="32" width="4" height="26" rx="2" /><rect x="250" y="20" width="4" height="50" rx="2" /><rect x="258" y="36" width="4" height="18" rx="2" /><rect x="266" y="28" width="4" height="34" rx="2" /><rect x="274" y="22" width="4" height="46" rx="2" /></g>
+            </svg>
+            <div style="align-self:end; display:grid; gap:12px; justify-items:center">
+              <span class="chip" style="font-weight:500"><svg class="i s"><use href="#i-mic" /></svg>Phone microphone</span>
+              <div class="langs">
+                <span class="lh"><svg class="i s"><use href="#i-lang" /></svg>Languages</span>
+                <div class="lgcs"><span class="lgc on"><svg class="i s"><use href="#i-check" /></svg>English</span><span class="lgc just">Thai</span><span class="lgc">Japanese</span></div>
+                <span class="lgn">English only <b>from 12:47</b></span>
+              </div>
+            </div>
+            <div class="recctl">
+              <div><span class="side"><svg class="i"><use href="#i-pause" /></svg></span><small>Pause</small></div>
+              <div><span class="stop" aria-label="Stop"><span></span></span><small>Stop</small></div>
+              <div><span class="side"><svg class="i"><use href="#i-bookmark" /></svg></span><small>Bookmark</small></div>
+            </div>
+          </div>
+          <div class="toast"><span>Thai off from 12:47</span><small>The part before keeps English and Thai</small><span class="u">Undo</span></div>
+        </div></div>
+        <div class="cap"><h3>SCR-1128 · R2 · Changed halfway <a class="qref" href="#decisions">D5</a></h3><p>Priya turns Thai off at 12:47. The chip turns off at once, and a short toast says what changed and from when, with Undo for a slip of the finger (3 s). Changes within 10 s of each other merge into one, so tapping around doesn't leave a trail of tiny spans. A change while paused applies from where the recording picks up again.</p></div>
+      </div>
+
+      <!-- R3 -->
+      <div class="ph-wrap" id="R3">
+        <div class="phone"><div class="app">
+          <div class="sb"><span>10:21</span><b></b><span>5G ▮</span></div>
+          <div class="ab back"><span class="ico"><svg class="i"><use href="#i-back" /></svg></span><h1>New recording</h1><span class="ico"><svg class="i"><use href="#i-more" /></svg></span></div>
+          <div class="recbody tight">
+            <div class="recstate" style="color:var(--wait)"><i style="background:var(--wait); animation:none"></i>Paused</div>
+            <div class="timer">18:30</div>
+            <svg class="wave" viewBox="0 0 280 90" width="100%" aria-hidden="true"><g fill="var(--edge-strong)"><rect x="2" y="42" width="276" height="6" rx="3" /></g></svg>
+            <div style="align-self:end; display:grid; gap:12px; justify-items:center">
+              <span class="chip" style="font-weight:500"><svg class="i s"><use href="#i-mic" /></svg>Phone microphone</span>
+              <div class="langs">
+                <span class="lh"><svg class="i s"><use href="#i-lang" /></svg>Languages</span>
+                <div class="lgcs"><span class="lgc">English</span><span class="lgc">Thai</span><span class="lgc">Japanese</span></div>
+                <span class="lgn"><b>Any language</b> from 18:30: each phrase is detected</span>
+              </div>
+            </div>
+            <div class="recctl">
+              <div><span class="side"><svg class="i"><use href="#i-mic" /></svg></span><small>Resume</small></div>
+              <div><span class="stop" aria-label="Stop"><span></span></span><small>Stop</small></div>
+              <div><span class="side"><svg class="i"><use href="#i-bookmark" /></svg></span><small>Bookmark</small></div>
+            </div>
+          </div>
+        </div></div>
+        <div class="cap"><h3>SCR-1128 · R3 · Everything off, while paused <a class="qref" href="#decisions">D4</a></h3><p>Turning the last chip off is allowed. It means "any language", the same as Detect today, and the note says so in words. The change applies from the moment the recording resumes.</p></div>
+      </div>
+
+      <!-- R4 -->
+      <div class="ph-wrap" id="R4">
+        <div class="phone"><div class="app">
+          <div class="sb"><span>14:05</span><b></b><span>5G ▮</span></div>
+          <div class="ab back"><span class="ico"><svg class="i"><use href="#i-back" /></svg></span><h1>New recording</h1><span class="ico"><svg class="i"><use href="#i-more" /></svg></span></div>
+          <div class="recbody tight">
+            <div class="recstate"><i></i>Recording</div>
+            <div class="timer">03:12</div>
+            <svg class="wave" viewBox="0 0 280 90" width="100%" aria-hidden="true">
+              <g fill="var(--signal)"><rect x="2" y="38" width="4" height="14" rx="2" /><rect x="10" y="30" width="4" height="30" rx="2" /><rect x="18" y="22" width="4" height="46" rx="2" /><rect x="26" y="34" width="4" height="22" rx="2" /><rect x="34" y="16" width="4" height="58" rx="2" /><rect x="42" y="28" width="4" height="34" rx="2" /><rect x="50" y="36" width="4" height="18" rx="2" /><rect x="58" y="24" width="4" height="42" rx="2" /><rect x="66" y="12" width="4" height="66" rx="2" /><rect x="74" y="26" width="4" height="38" rx="2" /><rect x="82" y="38" width="4" height="14" rx="2" /><rect x="90" y="32" width="4" height="26" rx="2" /><rect x="98" y="20" width="4" height="50" rx="2" /><rect x="106" y="30" width="4" height="30" rx="2" /></g>
+              <g fill="var(--edge-strong)"><rect x="114" y="42" width="4" height="6" rx="2" /><rect x="122" y="42" width="4" height="6" rx="2" /><rect x="130" y="42" width="4" height="6" rx="2" /><rect x="138" y="42" width="4" height="6" rx="2" /><rect x="146" y="42" width="4" height="6" rx="2" /><rect x="154" y="42" width="4" height="6" rx="2" /><rect x="162" y="42" width="4" height="6" rx="2" /><rect x="170" y="42" width="4" height="6" rx="2" /><rect x="178" y="42" width="4" height="6" rx="2" /><rect x="186" y="42" width="4" height="6" rx="2" /><rect x="194" y="42" width="4" height="6" rx="2" /><rect x="202" y="42" width="4" height="6" rx="2" /><rect x="210" y="42" width="4" height="6" rx="2" /><rect x="218" y="42" width="4" height="6" rx="2" /><rect x="226" y="42" width="4" height="6" rx="2" /><rect x="234" y="42" width="4" height="6" rx="2" /><rect x="242" y="42" width="4" height="6" rx="2" /><rect x="250" y="42" width="4" height="6" rx="2" /><rect x="258" y="42" width="4" height="6" rx="2" /><rect x="266" y="42" width="4" height="6" rx="2" /><rect x="274" y="42" width="4" height="6" rx="2" /></g>
+            </svg>
+            <div style="align-self:end; display:grid; gap:12px; justify-items:center">
+              <span class="chip" style="font-weight:500"><svg class="i s"><use href="#i-mic" /></svg>Phone microphone</span>
+              <div class="langs">
+                <span class="lh"><svg class="i s"><use href="#i-lang" /></svg>Languages</span>
+                <div class="lgcs"><span class="lgc on"><svg class="i s"><use href="#i-check" /></svg>English</span><span class="lgc on"><svg class="i s"><use href="#i-check" /></svg>Thai</span><span class="lgc">Japanese</span><span class="lgc">Chinese</span><span class="lgc on"><svg class="i s"><use href="#i-check" /></svg>Hindi</span><span class="lgc">Vietnamese</span></div>
+              </div>
+            </div>
+            <div class="recctl">
+              <div><span class="side"><svg class="i"><use href="#i-pause" /></svg></span><small>Pause</small></div>
+              <div><span class="stop" aria-label="Stop"><span></span></span><small>Stop</small></div>
+              <div><span class="side"><svg class="i"><use href="#i-bookmark" /></svg></span><small>Bookmark</small></div>
+            </div>
+          </div>
+        </div></div>
+        <div class="cap"><h3>SCR-1128 · R4 · A longer list</h3><p>Six languages fit on two lines of chips. The note is gone once the person has seen it a few times (after 3 recordings). With more than 8 languages the chips scroll sideways, and those that are on come first. Long lists are rare: Whisper does worse when it has many languages to choose from, and P3 could say so past 5.</p></div>
+      </div>
+
+      <!-- R5 -->
+      <div class="ph-wrap" id="R5">
+        <div class="phone"><div class="app">
+          <div class="sb"><span>16:40</span><b></b><span>5G ▮</span></div>
+          <div class="ab back"><span class="ico"><svg class="i"><use href="#i-back" /></svg></span><h1>New recording</h1><span class="ico"><svg class="i"><use href="#i-more" /></svg></span></div>
+          <div class="recbody tight">
+            <div class="recstate"><i></i>Recording</div>
+            <div class="timer">00:31</div>
+            <svg class="wave" viewBox="0 0 280 90" width="100%" aria-hidden="true">
+              <g fill="var(--signal)"><rect x="2" y="38" width="4" height="14" rx="2" /><rect x="10" y="30" width="4" height="30" rx="2" /><rect x="18" y="22" width="4" height="46" rx="2" /><rect x="26" y="34" width="4" height="22" rx="2" /><rect x="34" y="16" width="4" height="58" rx="2" /><rect x="42" y="28" width="4" height="34" rx="2" /><rect x="50" y="36" width="4" height="18" rx="2" /></g>
+              <g fill="var(--edge-strong)"><rect x="58" y="42" width="4" height="6" rx="2" /><rect x="66" y="42" width="4" height="6" rx="2" /><rect x="74" y="42" width="4" height="6" rx="2" /><rect x="82" y="42" width="4" height="6" rx="2" /><rect x="90" y="42" width="4" height="6" rx="2" /><rect x="98" y="42" width="4" height="6" rx="2" /><rect x="106" y="42" width="4" height="6" rx="2" /><rect x="114" y="42" width="4" height="6" rx="2" /><rect x="122" y="42" width="4" height="6" rx="2" /><rect x="130" y="42" width="4" height="6" rx="2" /><rect x="138" y="42" width="4" height="6" rx="2" /><rect x="146" y="42" width="4" height="6" rx="2" /><rect x="154" y="42" width="4" height="6" rx="2" /><rect x="162" y="42" width="4" height="6" rx="2" /><rect x="170" y="42" width="4" height="6" rx="2" /><rect x="178" y="42" width="4" height="6" rx="2" /><rect x="186" y="42" width="4" height="6" rx="2" /><rect x="194" y="42" width="4" height="6" rx="2" /><rect x="202" y="42" width="4" height="6" rx="2" /><rect x="210" y="42" width="4" height="6" rx="2" /><rect x="218" y="42" width="4" height="6" rx="2" /><rect x="226" y="42" width="4" height="6" rx="2" /><rect x="234" y="42" width="4" height="6" rx="2" /><rect x="242" y="42" width="4" height="6" rx="2" /><rect x="250" y="42" width="4" height="6" rx="2" /><rect x="258" y="42" width="4" height="6" rx="2" /><rect x="266" y="42" width="4" height="6" rx="2" /><rect x="274" y="42" width="4" height="6" rx="2" /></g>
+            </svg>
+            <div style="align-self:end; display:grid; gap:12px; justify-items:center">
+              <span class="chip" style="font-weight:500"><svg class="i s"><use href="#i-mic" /></svg>Phone microphone</span>
+              <div class="langs">
+                <div class="lgcs"><span class="lgc ro"><svg class="i s"><use href="#i-lang" /></svg>English · Parakeet</span></div>
+              </div>
+            </div>
+            <div class="recctl">
+              <div><span class="side"><svg class="i"><use href="#i-pause" /></svg></span><small>Pause</small></div>
+              <div><span class="stop" aria-label="Stop"><span></span></span><small>Stop</small></div>
+              <div><span class="side"><svg class="i"><use href="#i-bookmark" /></svg></span><small>Bookmark</small></div>
+            </div>
+          </div>
+        </div></div>
+        <div class="cap"><h3>SCR-1128 · R5 · English-only model <a class="qref" href="#decisions">D8</a></h3><p>With Parakeet there's nothing to pick, so one dashed chip just says what will be used. It isn't a button. The recording still saves "English" as its one span, so Transcribe again with Whisper later knows what was meant.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ AFTER ============ -->
+  <section id="after">
+    <div class="sec-hd">
+      <h2>Afterwards</h2>
+      <p class="muted">The recording keeps the languages and when they changed, and each line of the transcript keeps the language it came out in. Nothing else on the recording page changes.</p>
+    </div>
+    <div class="phones">
+
+      <!-- A1 transcript -->
+      <div class="ph-wrap" id="A1">
+        <div class="phone"><div class="app">
+          <div class="sb"><span>11:20</span><b></b><span>5G ▮</span></div>
+          <div class="ab back"><span class="ico"><svg class="i"><use href="#i-back" /></svg></span><h1>Supplier call, Bangkok</h1><span class="ico"><svg class="i"><use href="#i-more" /></svg></span></div>
+          <div class="body">
+            <div class="row" style="padding:0 2px; border:0"><span class="m" style="font-size:12px; color:var(--ink-muted)"><svg class="i s"><use href="#i-mic" /></svg>Phone mic · 10:02 · <span class="num">58:40</span> · English, Thai</span></div>
+            <div class="player"><span class="pb"><svg class="i"><use href="#i-play" /></svg></span><div class="scrub"><i style="width:21%"></i><b style="left:21%"></b></div><div class="ptime"><span>12:21</span><span>58:40</span></div></div>
+            <div class="chips"><span class="chip on">Transcript</span><span class="chip">Summary</span><span class="chip">Speakers <i>3</i></span></div>
+            <div class="tx">
+              <div class="seg-l"><span class="ts">12:02</span><span>So the delivery dates for January are fixed now?</span></div>
+              <div class="seg-l"><span class="ts">12:09</span><span>ครับ วันที่สิบห้ากับวันที่ยี่สิบสอง ส่วนเดือนกุมภาพันธ์ยังไม่แน่นอน<span class="ltag">TH</span></span></div>
+              <div class="seg-l cur"><span class="ts">12:21</span><span>Okay. Can you send that in writing so the team has it?</span></div>
+              <div class="seg-l"><span class="ts">12:30</span><span>ได้ครับ เดี๋ยวส่งอีเมลให้บ่ายนี้<span class="ltag">TH</span></span></div>
+              <div class="seg-l"><span class="ts">12:47</span><span>Great. Let's switch to English for the pricing part, Somchai is joining.</span></div>
+              <div class="seg-l"><span class="ts">12:58</span><span>Hi all, sorry I'm late. I have the new rate card here.</span></div>
+              <div class="seg-l"><span class="ts">13:10</span><span>Thanks. Start with the per-kilo rates, please.</span></div>
+            </div>
+          </div>
+        </div></div>
+        <div class="cap"><h3>SCR-1128 · A1 · Transcript with language tags <a class="qref" href="#decisions">D5</a></h3><p>The line under the title lists the recording's languages, where it said one before. When a recording has more than one language, lines that aren't in the main language (the one with the most words) get a small tag. A recording in one language gets no tags at all, so most transcripts look as they do today.</p></div>
+      </div>
+
+      <!-- A2 details -->
+      <div class="ph-wrap" id="A2">
+        <div class="phone"><div class="app">
+          <div class="sb"><span>11:21</span><b></b><span>5G ▮</span></div>
+          <div class="ab back"><span class="ico"><svg class="i"><use href="#i-back" /></svg></span><h1>Supplier call, Bangkok</h1><span class="ico"><svg class="i"><use href="#i-more" /></svg></span></div>
+          <div class="body" style="opacity:.45"><div class="player"><span class="pb"><svg class="i"><use href="#i-play" /></svg></span><div class="scrub"><i></i><b></b></div><div class="ptime"><span>0:00</span><span>58:40</span></div></div></div>
+          <div class="phdim"></div>
+          <div class="sheet dsheet" style="top:230px; align-content:start">
+            <span class="grab"></span>
+            <h4>Details</h4>
+            <div class="dr"><b>Transcribed</b><span class="mono">Whisper small · 10:59</span><span class="d">On this phone (Pixel 9)</span></div>
+            <div class="dr"><b>Languages</b><span class="mono">2</span>
+              <div class="d" style="display:grid; gap:6px; margin-top:4px">
+                <div class="ltl">
+                  <div class="track"><span class="a" style="flex:12.8">EN + TH</span><span class="b" style="flex:45.9">English</span></div>
+                  <div class="ticks"><span>0:00</span><span>12:47</span><span>58:40</span></div>
+                </div>
+                <span>Heard: English 81% · Thai 19% of the words</span>
+              </div>
+            </div>
+            <div class="dr"><b>Summary</b><span class="mono">4,210 tokens · $0.002</span><span class="d">Written in English, the main language</span></div>
+          </div>
+        </div></div>
+        <div class="cap"><h3>SCR-1128 · A2 · Details: which languages, when <a class="qref" href="#decisions">D6</a></h3><p>The details sheet gets a Languages row with the spans as a bar: what was on, and when it changed. Under it is what Whisper actually heard, as a share of the words. That's also how the main language is picked, for the summary and the tags.</p></div>
+      </div>
+
+      <!-- A3 transcribe again -->
+      <div class="ph-wrap" id="A3">
+        <div class="phone"><div class="app">
+          <div class="sb"><span>11:24</span><b></b><span>5G ▮</span></div>
+          <div class="ab back"><span class="ico"><svg class="i"><use href="#i-back" /></svg></span><h1>Supplier call, Bangkok</h1><span class="ico"><svg class="i"><use href="#i-more" /></svg></span></div>
+          <div class="body" style="opacity:.45"><div class="player"><span class="pb"><svg class="i"><use href="#i-play" /></svg></span><div class="scrub"><i></i><b></b></div><div class="ptime"><span>0:00</span><span>58:40</span></div></div></div>
+          <div class="phdim"></div>
+          <div class="sheet" style="top:190px; align-content:start">
+            <span class="grab"></span>
+            <h3 style="color:var(--ink); font-size:16px">Transcribe again</h3>
+            <p class="note" style="padding:0">The summary is made again afterwards. Which languages?</p>
+            <div class="lgr on"><span class="dot"></span><b>As recorded</b><span>English and Thai, then English only from 12:47</span></div>
+            <div class="lgr"><span class="dot"></span><b>The same for the whole recording</b><span>Pick them here</span>
+              <div class="lgcs"><span class="lgc on"><svg class="i s"><use href="#i-check" /></svg>English</span><span class="lgc on"><svg class="i s"><use href="#i-check" /></svg>Thai</span><span class="lgc">Japanese</span></div>
+            </div>
+            <span class="btn btn-p" style="margin-top:4px">Transcribe again</span>
+          </div>
+        </div></div>
+        <div class="cap"><h3>SCR-1128 · A3 · Transcribe again <a class="qref" href="#decisions">D7</a></h3><p>Today ⋯ › Transcribe again starts at once. It now opens a small sheet. <b>As recorded</b> is picked, so the usual path is one more tap. The second choice fixes a wrong pick, such as Thai left off by mistake: it replaces the spans with one span for the whole recording, from your list's chips.</p></div>
+      </div>
+    </div>
+
+    <div class="web-wrap" id="W1" style="margin-top:30px">
+      <div class="app" style="background:transparent">
+        <div class="wfrag stage">
+          <h2>Supplier call, Bangkok</h2>
+          <div class="wmeta">
+            <span>Phone mic</span><span>Fri 12 Dec, 10:02</span><span class="mono">58:40</span><span class="mono">7,412 words</span>
+            <span class="hl">English, Thai
+              <span class="pop">
+                <b>Languages</b>
+                <div class="ltl">
+                  <div class="track"><span class="a" style="flex:12.8">EN + TH</span><span class="b" style="flex:45.9">English</span></div>
+                  <div class="ticks"><span>0:00</span><span>12:47</span><span>58:40</span></div>
+                </div>
+                <span>Heard: English 81% · Thai 19% of the words. The summary is in English.</span>
+              </span>
+            </span>
+            <span><svg class="i s" style="vertical-align:-2px"><use href="#i-user" /></svg> 3 speakers</span>
+          </div>
+          <div class="wtx" style="margin-top:110px">
+            <div class="wseg-l"><span class="ts">12:02</span><span>So the delivery dates for January are fixed now?</span></div>
+            <div class="wseg-l"><span class="ts">12:09</span><span>ครับ วันที่สิบห้ากับวันที่ยี่สิบสอง ส่วนเดือนกุมภาพันธ์ยังไม่แน่นอน<span class="ltag">TH</span></span></div>
+            <div class="wseg-l cur"><span class="ts">12:21</span><span>Okay. Can you send that in writing so the team has it?</span></div>
+            <div class="wseg-l"><span class="ts">12:30</span><span>ได้ครับ เดี๋ยวส่งอีเมลให้บ่ายนี้<span class="ltag">TH</span></span></div>
+          </div>
+        </div>
+      </div>
+      <div class="cap" style="max-width:980px"><h3>SCR-1128 · W1 · Web recording page <a class="qref" href="#decisions">D5</a> <a class="qref" href="#decisions">D6</a></h3><p>The meta line under the title shows every language, where it showed one code before. Hovering or tapping it opens the same spans bar and word shares as A2. Transcript lines get the same tags as on the phone. Shared viewers (SCR-8) see the same. The rest of the page is as it is on main. MCP <code>get_recording</code> gains a <code>languages</code> list, and keeps <code>language</code> as the main one.</p></div>
+    </div>
+  </section>
+
+  <!-- ============ STATES ============ -->
+  <section id="states">
+    <div class="sec-hd">
+      <h2>States and moving from the old setting</h2>
+      <p class="muted">The two migration rules come from the request. The rest are edge cases the build has to get right.</p>
+    </div>
+    <div class="app" style="background:transparent">
+      <div class="states">
+        <div class="st"><b style="color:var(--ink)">S1 · Had one language (Thai)</b>The list is Thai, on at the start. The Record screen shows one chip, already on.</div>
+        <div class="st"><b style="color:var(--ink)">S2 · Had Detect (the default)</b>The list is empty (P4). No chips while recording. It works exactly as it does today.</div>
+        <div class="st"><b style="color:var(--ink)">S3 · List empty, or Parakeet</b>No chips (R5 shows a dashed "English · Parakeet" chip for Parakeet). The recording saves one span: none, or English.</div>
+        <div class="st"><b style="color:var(--ink)">S4 · Started from the lock screen (SCR-558)</b>Starts with the defaults. If the app is opened while recording, R1's chips are there and can be changed <a class="qref" href="#decisions">D9</a>.</div>
+        <div class="st"><b style="color:var(--ink)">S5 · Imported or shared file, or a copy from a Bluetooth recorder</b>There's no Record screen, so it gets the defaults as one span. Transcribe again (A3) fixes a wrong guess <a class="qref" href="#decisions">D9</a>.</div>
+        <div class="st"><b style="color:var(--ink)">S6 · Old recordings (before this)</b>Their single <code>language</code> becomes one span, read-only. Transcribe again's "As recorded" uses it, or Detect when it's lge.</div>
+        <div class="st"><b style="color:var(--ink)">S7 · Model switched during a recording</b>Can't happen: the model is picked in Settings, and the recording keeps the model it started with.</div>
+        <div class="st"><b style="color:var(--ink)">S8 · Older server</b>The phone sends <code>languages</code> as well as <code>language</code>. An older server ignores the new field, and the web shows one language as it does today.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ DECISIONS ============ -->
+  <section id="decisions">
+    <div class="sec-hd">
+      <h2>Decisions</h2>
+      <p class="muted">These were settled on 2026-12-12 in the Lavish review, each as recommended. They are recorded on SCR-1128 as D1–D10.</p>
+    </div>
+    <div class="card" style="padding:0; overflow:hidden">
+      <table class="inh">
+        <tr><th style="width:60px">D</th><th style="width:28%">Question</th><th>Decision</th><th style="width:110px">Screens</th></tr>
+        <tr><td><b>D1</b></td><td>With two or more languages on, what does Whisper get?</td><td>It detects each phrase's language. If the language it finds isn't on, that phrase is transcribed again with the first language that is on. With one on, Whisper gets that language as the hint. With none on, it gets no hint, as Detect does today.</td><td>How it works</td></tr>
+        <tr><td><b>D2</b></td><td>Does the list order matter?</td><td>Yes. You drag to reorder. The first language that's on is the fallback, marked "used when unsure", and the chips follow the list's order.</td><td>P2</td></tr>
+        <tr><td><b>D3</b></td><td>How are languages shown on the Record screen?</td><td>As chips under the source chip, with the defaults on. A tap applies from that moment, with a toast and Undo, and changes within 10 s merge into one.</td><td>R1–R4</td></tr>
+        <tr><td><b>D4</b></td><td>Can every language be turned off?</td><td>Yes. None on means any language, detected each phrase, the same as an empty list.</td><td>R3, P4</td></tr>
+        <tr><td><b>D5</b></td><td>Does each line keep and show its language?</td><td>Every line keeps the language it was transcribed in. Lines that aren't in the main language get a tag, but only on recordings with more than one language. This applies on the phone and the web.</td><td>A1, W1</td></tr>
+        <tr><td><b>D6</b></td><td>Which language is the summary of a mixed recording in?</td><td>The main language: the one with the most words. The old single <code>language</code> field holds it. A new <code>languages</code> field holds the spans.</td><td>A2, W1</td></tr>
+        <tr><td><b>D7</b></td><td>Which languages does Transcribe again use?</td><td>A sheet offers "As recorded" (picked) or one set of languages for the whole recording.</td><td>A3</td></tr>
+        <tr><td><b>D8</b></td><td>What about an English-only model (Parakeet)?</td><td>The Languages row is greyed and says "English only". The Record screen shows one dashed chip that isn't a button. The list is kept for Whisper.</td><td>P5, R5</td></tr>
+        <tr><td><b>D9</b></td><td>What about lock-screen starts, imports and recorder copies?</td><td>They use the defaults as one span. Transcribe again changes them later.</td><td>S4, S5</td></tr>
+        <tr><td><b>D10</b></td><td>Where is the list kept?</td><td>On this phone, like the model.</td><td>P1</td></tr>
+      </table>
+    </div>
+  </section>
+</main>
+
+<script>
+// theme (#dark in the URL opens dark, for screenshots)
+const setTheme = dark => {
+  document.body.classList.toggle('dark', dark);
+  for (const r of document.querySelectorAll('input[name=theme]')) r.checked = (r.value === 'dark') === dark;
+};
+for (const r of document.querySelectorAll('input[name=theme]')) {
+  r.addEventListener('change', () => setTheme(r.value === 'dark' && r.checked));
+}
+if (location.hash === '#dark') setTheme(true);
+
+// questions
+function answerOf(form) {
+  const fd = new FormData(form);
+  return { choice: fd.get('a'), notes: (fd.get('notes') || '').trim() };
+}
+function queueForm(form) {
+  const key = form.getAttribute('data-lavish-question');
+  const title = form.querySelector('h3').textContent;
+  const { choice, notes } = answerOf(form);
+  if (!choice && !notes) return false;
+  const text = `${title} → ${choice || '(no pick)'}${notes ? ' | notes: ' + notes : ''}`;
+  if (window.lavish?.queuePrompt) {
+    window.lavish.queuePrompt(`SCR-1128 mockups. ${text}`, { tag: 'choice', text, element: form, queueKey: key, data: { question: key, answer: choice || null, notes } });
+  }
+  const q = form.querySelector('.queued'); if (q) q.hidden = false;
+  return true;
+}
+for (const f of document.querySelectorAll('form.q')) {
+  f.addEventListener('submit', e => { e.preventDefault(); queueForm(f); });
+  f.addEventListener('change', () => { const q = f.querySelector('.queued'); if (q) q.hidden = true; });
+}
+document.getElementById('queueAll')?.addEventListener('click', () => {
+  document.querySelectorAll('form.q').forEach(queueForm);
+});
+document.getElementById('copyAll')?.addEventListener('click', async (e) => {
+  const out = [...document.querySelectorAll('form.q')].map(f => {
+    const { choice, notes } = answerOf(f);
+    return `${f.querySelector('h3').textContent}\n  ${choice || '(no pick)'}${notes ? '\n  notes: ' + notes : ''}`;
+  }).join('\n');
+  const status = e.target.parentElement.querySelector('[data-lavish-copy-all-status]');
+  try { await navigator.clipboard.writeText(out); status.textContent = 'Copied. Paste it into the chat.'; }
+  catch { status.textContent = 'Copy failed; select the text manually.'; }
+});
+</script>
+</body>
+</html>

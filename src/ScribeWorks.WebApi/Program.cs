@@ -13,6 +13,7 @@ using ScribeWorks.WebApi.Features.Live.Scale;
 using ScribeWorks.WebApi.Features.Webhooks.Delivery;
 using ScribeWorks.WebApi.Infrastructure;
 using ScribeWorks.WebApi.Infrastructure.Identity;
+using ScribeWorks.WebApi.Infrastructure.Identity.Entra;
 using ScribeWorks.WebApi.Infrastructure.Identity.Proxy;
 using ScribeWorks.WebApi.Infrastructure.Mcp;
 using Serilog;
@@ -70,6 +71,7 @@ var app = builder.Build();
 // A bad proxy sign-in setting or SCRIBEWORKS_TRUSTED_PROXIES entry stops startup before the migrations touch the database.
 // Read from app.Configuration, which holds every override by now.
 var proxySignIn = app.Services.GetRequiredService<ProxySignInSettings>();
+_ = app.Services.GetRequiredService<EntraProxySettings>();
 var trustedProxies = TrustedProxiesSetup.Parse(app.Configuration[TrustedProxiesSetup.CONFIG_KEY]);
 // A bad extra public URL stops startup the same way a bad trusted-proxy entry does.
 PublicOrigins.Parse(app.Configuration[PublicOrigins.EXTRA_URLS_SETTING]);

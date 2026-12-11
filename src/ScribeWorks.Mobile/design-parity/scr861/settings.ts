@@ -18,21 +18,21 @@ const frame = (ms = 150) => new Promise((resolve) => setTimeout(resolve, ms));
 
 async function signedIn(): Promise<Partial<Services>> {
   const { createFakeSessionStore } = await import('../../src/core/session/fakeSessionStore');
-  return {
-    session: createFakeSessionStore({
-      serverUrl: 'https://scribe.example.com',
-      secret: 'swd_harness',
-      deviceId: 'd1',
-      me: {
-        signedIn: true,
-        name: 'Joel Dickson',
-        email: 'joel@example.com',
-        photoUrl: null,
-        state: 'approved',
-        isAdmin: false,
-      },
-    }),
-  };
+  const { createFakeAuthHeaderSource } = await import('../../src/auth/fakeAuthHeaderSource');
+  const session = createFakeSessionStore({
+    serverUrl: 'https://scribe.example.com',
+    secret: 'swd_harness',
+    deviceId: 'd1',
+    me: {
+      signedIn: true,
+      name: 'Joel Dickson',
+      email: 'joel@example.com',
+      photoUrl: null,
+      state: 'approved',
+      isAdmin: false,
+    },
+  });
+  return { session, authHeaders: createFakeAuthHeaderSource(session) };
 }
 
 // P5: the phone gave up after two tries and the audio is uploading, so the server finds the speakers.

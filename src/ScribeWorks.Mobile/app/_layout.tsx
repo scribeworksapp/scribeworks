@@ -97,6 +97,7 @@ export default function RootLayout() {
             <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
             <Stack.Screen name="sign-in" />
             <Stack.Screen name="signed-in" options={{ headerShown: false }} />
+            <Stack.Screen name="entra-signed-in" options={{ headerShown: false }} />
             <Stack.Screen name="record" options={bottomInset} />
             <Stack.Screen name="shared" options={bottomInset} />
             <Stack.Screen name="vocabulary" options={bottomInset} />

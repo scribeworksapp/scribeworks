@@ -1,3 +1,4 @@
+import type { AuthHeaderSource } from '../auth/AuthHeaderSource';
 import type { SessionStore } from '../core/session/SessionStore';
 import { ApiFailure } from '../core/upload/RecordingsApi';
 import type { VoiceProfileApi } from '../core/voice/VoiceProfileApi';
@@ -23,8 +24,9 @@ const jsonHeaders = { 'Content-Type': 'application/json' };
 export function createHttpVoiceProfileApi(
   session: SessionStore,
   ports: HttpPorts,
+  authHeaders: AuthHeaderSource,
 ): VoiceProfileApi {
-  const { current, send } = createRequester(session, ports);
+  const { current, send } = createRequester(session, ports, authHeaders);
 
   async function getJson<T>(path: string, init: RequestInit = {}): Promise<T> {
     const { body } = await send(path, init);
@@ -33,7 +35,8 @@ export function createHttpVoiceProfileApi(
 
   // Streams the file as the raw body of a POST.
   async function postFile<T>(path: string, uri: string, mime: string): Promise<T> {
-    const { base, auth } = current();
+    const { base } = current();
+    const auth = await authHeaders.headers();
     let result: FileUploadResult;
     try {
       result = await ports.uploadFile(appUrl(base, path), uri, {

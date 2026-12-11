@@ -1,3 +1,4 @@
+import type { AuthHeaderSource } from '../auth/AuthHeaderSource';
 import type { SessionStore } from '../core/session/SessionStore';
 import { createRequester, type HttpPorts } from '../upload/httpRecordingsApi';
 
@@ -25,8 +26,12 @@ export interface AgentsApi {
   get(): Promise<AgentsPage>;
 }
 
-export function createAgentsApi(session: SessionStore, ports: Pick<HttpPorts, 'fetch'>): AgentsApi {
-  const { send } = createRequester(session, ports);
+export function createAgentsApi(
+  session: SessionStore,
+  ports: Pick<HttpPorts, 'fetch'>,
+  authHeaders: AuthHeaderSource,
+): AgentsApi {
+  const { send } = createRequester(session, ports, authHeaders);
   return {
     async get() {
       const { body } = await send('/api/agents');

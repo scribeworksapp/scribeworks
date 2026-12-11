@@ -12,6 +12,7 @@ import {
   createFakeDeviceDiscovery,
   createFakeDeviceSources,
 } from '../src/core/sources/fakeDeviceSources';
+import { createFakeAuthHeaderSource } from '../src/auth/fakeAuthHeaderSource';
 import { createFakeCardPermission } from '../src/core/recorder/fakeCardPermission';
 import { createFakeLockStartSetup } from '../src/core/recorder/fakeLockStartSetup';
 import { createFakeMicSource, type FakeMicSource } from '../src/core/recorder/fakeMicSource';
@@ -324,7 +325,7 @@ async function seedSignedIn(): Promise<Partial<Services>> {
       isAdmin: false,
     },
   });
-  return { session };
+  return { session, authHeaders: createFakeAuthHeaderSource(session) };
 }
 
 // The record screen follows the recorder's status (C3): the scenario plays a recording on the fake mic. The meter
@@ -712,7 +713,7 @@ async function seedSettingsProxy(): Promise<Partial<Services>> {
       isAdmin: false,
     },
   });
-  return { session };
+  return { session, authHeaders: createFakeAuthHeaderSource(session) };
 }
 
 // SCR-8 P13: the Shared chip on, as Settings › Shared with you opens it.
