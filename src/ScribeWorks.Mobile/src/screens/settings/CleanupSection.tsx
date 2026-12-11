@@ -110,8 +110,9 @@ export function CleanupSection() {
         )}
       </View>
 
-      {settings && picking === 'mode' ? (
+      {settings ? (
         <OptionSheet
+          open={picking === 'mode'}
           title="Default mode"
           selectedKey={settings.defaultMode}
           options={settings.modes.map((m) => ({
@@ -126,8 +127,9 @@ export function CleanupSection() {
           }}
         />
       ) : null}
-      {settings && picking === 'openIn' ? (
+      {settings ? (
         <OptionSheet
+          open={picking === 'openIn'}
           title="Show first"
           selectedKey={settings.openIn}
           options={openInOptions}

@@ -28,58 +28,59 @@ export function UploadSection() {
   const failed = () => toast.show("Couldn't save that. Try again.", { tone: 'error' });
 
   return (
-    <View
-      style={[styles.root, { backgroundColor: colors.panel, borderColor: colors.edge }]}
-      testID={settingsSectionTestIds.upload}
-    >
-      <SettingsRow
-        title="Upload audio"
-        description="Off: only text is sent; speakers need audio"
-        right={
-          <Toggle
-            accessibilityLabel="Upload audio"
-            value={uploadAudio}
-            onChange={(next) => uploadSettings.set({ uploadAudio: next })}
-            onError={failed}
-          />
-        }
-      />
-      <View style={divider}>
+    <>
+      <View
+        style={[styles.root, { backgroundColor: colors.panel, borderColor: colors.edge }]}
+        testID={settingsSectionTestIds.upload}
+      >
         <SettingsRow
-          title="Use mobile data"
-          description="Otherwise waits for Wi-Fi"
+          title="Upload audio"
+          description="Off: only text is sent; speakers need audio"
           right={
             <Toggle
-              accessibilityLabel="Use mobile data"
-              value={useMobileData}
-              onChange={(next) => uploadSettings.set({ useMobileData: next })}
+              accessibilityLabel="Upload audio"
+              value={uploadAudio}
+              onChange={(next) => uploadSettings.set({ uploadAudio: next })}
               onError={failed}
             />
           }
         />
+        <View style={divider}>
+          <SettingsRow
+            title="Use mobile data"
+            description="Otherwise waits for Wi-Fi"
+            right={
+              <Toggle
+                accessibilityLabel="Use mobile data"
+                value={useMobileData}
+                onChange={(next) => uploadSettings.set({ useMobileData: next })}
+                onError={failed}
+              />
+            }
+          />
+        </View>
+        <View style={divider}>
+          <SettingsRow
+            title="Keep audio on phone"
+            description="After it's on the server"
+            value={keepLabel}
+            chevron
+            onPress={() => setPicking(true)}
+          />
+        </View>
       </View>
-      <View style={divider}>
-        <SettingsRow
-          title="Keep audio on phone"
-          description="After it's on the server"
-          value={keepLabel}
-          chevron
-          onPress={() => setPicking(true)}
-        />
-      </View>
-      {picking ? (
-        <OptionSheet
-          title="Keep audio on phone"
-          selectedKey={String(keepAudioDays)}
-          options={keepAudioOptions.map((o) => ({ key: String(o.days), label: o.label }))}
-          onClose={() => setPicking(false)}
-          onPick={(days) => {
-            uploadSettings.set({ keepAudioDays: Number(days) }).catch(failed);
-            setPicking(false);
-          }}
-        />
-      ) : null}
-    </View>
+      <OptionSheet
+        open={picking}
+        title="Keep audio on phone"
+        selectedKey={String(keepAudioDays)}
+        options={keepAudioOptions.map((o) => ({ key: String(o.days), label: o.label }))}
+        onClose={() => setPicking(false)}
+        onPick={(days) => {
+          uploadSettings.set({ keepAudioDays: Number(days) }).catch(failed);
+          setPicking(false);
+        }}
+      />
+    </>
   );
 }
 
