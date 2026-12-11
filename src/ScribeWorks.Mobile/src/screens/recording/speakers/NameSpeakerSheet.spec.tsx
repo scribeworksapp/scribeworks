@@ -36,6 +36,8 @@ function requestClose() {
 }
 
 describe('NameSpeakerSheet', () => {
+  beforeEach(() => jest.clearAllMocks());
+
   it('Sheet_ShouldShowTheDragHandleAtTheTop', async () => {
     await render(<NameSpeakerSheet {...await props()} />);
 
@@ -118,7 +120,23 @@ describe('NameSpeakerSheet', () => {
     await fireEvent.press(screen.getByLabelText('Play sample 1'));
 
     await waitFor(() => expect(prepareRemotePlay).toHaveBeenCalled());
+    await waitFor(() => expect(player.replace).toHaveBeenCalled());
     await waitFor(() => expect(player.play).toHaveBeenCalled());
+  });
+
+  it('Sheet_RemoteAudio_WhenPrepareReturnsNull_ShouldNotPlay', async () => {
+    const prepareRemotePlay = jest.fn(async () => null);
+    const p = await props({
+      audio: { localUri: null, remoteUrl: 'https://scribe.example/audio', headers: {} },
+      prepareRemotePlay,
+    });
+    const player = jest.mocked(useAudioPlayer)(null);
+    await render(<NameSpeakerSheet {...p} />);
+
+    await fireEvent.press(screen.getByLabelText('Play sample 1'));
+
+    await waitFor(() => expect(prepareRemotePlay).toHaveBeenCalled());
+    expect(player.play).not.toHaveBeenCalled();
   });
 
   it('Sheet_Typing_ShouldListNamesFromNames', async () => {

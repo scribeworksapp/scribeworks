@@ -43,20 +43,31 @@ describe('entraTokenStoreContract', () => {
 });
 
 describe('TokenStore_WhenTokenOver2000Bytes_ShouldChunkAndReadBack', () => {
-  it('splits refresh tokens into 2000-byte UTF-8 chunks', async () => {
+  it('splits refresh tokens into 2000-character chunks', () => {
     const { store, values } = memorySecure();
     const tokenStore = createSecureEntraTokenStore(store, options);
     const token = 'x'.repeat(4501);
-    await Promise.resolve(tokenStore.setRefreshToken(token));
+    tokenStore.setRefreshToken(token);
     expect(Number(values.get(countKey))).toBe(3);
-    expect(new TextEncoder().encode(values.get(chunkKey(0))!).length).toBeLessThanOrEqual(2000);
-    expect(new TextEncoder().encode(values.get(chunkKey(1))!).length).toBeLessThanOrEqual(2000);
+    expect(values.get(chunkKey(0))!.length).toBe(2000);
+    expect(values.get(chunkKey(1))!.length).toBe(2000);
+    expect(values.get(chunkKey(2))!.length).toBe(501);
     expect(tokenStore.getRefreshToken()).toBe(token);
     tokenStore.setAccess({ accessToken: 'access', expiresAt: 42 });
     expect(tokenStore.getAccess()).not.toBeNull();
     for (const key of values.keys()) {
       expect(key.startsWith(ENTRA_REFRESH_KEY)).toBe(true);
     }
+  });
+});
+
+describe('TokenStore_WhenTokenContainsSpace_ShouldRoundTrip', () => {
+  it('accepts VSCHAR space in refresh tokens', () => {
+    const { store } = memorySecure();
+    const tokenStore = createSecureEntraTokenStore(store, options);
+    const token = 'refresh with space';
+    tokenStore.setRefreshToken(token);
+    expect(tokenStore.getRefreshToken()).toBe(token);
   });
 });
 
@@ -70,15 +81,14 @@ describe('TokenStore_WhenChunkMissing_ShouldReadNull', () => {
   });
 });
 
-describe('TokenStore_WhenShorterTokenReplacesLonger_ShouldDeleteExtraChunks', () => {
-  it('removes leftover chunks after a shorter refresh token is saved', async () => {
+describe('TokenStore_WhenShorterTokenReplacesLonger_ShouldReadByCountOnlyUntilClear', () => {
+  it('reads the shorter token while clear removes leftover chunks', async () => {
     const { store, values } = memorySecure();
     const tokenStore = createSecureEntraTokenStore(store, options);
-    await Promise.resolve(tokenStore.setRefreshToken('y'.repeat(2500)));
+    tokenStore.setRefreshToken('y'.repeat(2500));
     expect(values.has(chunkKey(1))).toBe(true);
-    await Promise.resolve(tokenStore.setRefreshToken('short'));
+    tokenStore.setRefreshToken('short');
     expect(Number(values.get(countKey))).toBe(1);
-    expect(values.has(chunkKey(1))).toBe(false);
     expect(tokenStore.getRefreshToken()).toBe('short');
   });
 });
@@ -100,7 +110,7 @@ describe('TokenStore_Clear_ShouldDeleteEveryChunk', () => {
   it('removes access and every refresh chunk', async () => {
     const { store, values } = memorySecure();
     const tokenStore = createSecureEntraTokenStore(store, options);
-    await Promise.resolve(tokenStore.setRefreshToken('y'.repeat(2500)));
+    tokenStore.setRefreshToken('y'.repeat(2500));
     tokenStore.setAccess({ accessToken: 'access', expiresAt: 42 });
     await tokenStore.clear();
     expect(tokenStore.getRefreshToken()).toBeNull();
@@ -113,11 +123,21 @@ describe('TokenStore_Clear_ShouldDeleteEveryChunk', () => {
   it('awaits chunk deletes during clear before a later write sticks', async () => {
     const { store, values, pendingDeletes } = memorySecure();
     const tokenStore = createSecureEntraTokenStore(store, options);
-    await Promise.resolve(tokenStore.setRefreshToken('first-long-' + 'z'.repeat(2500)));
+    tokenStore.setRefreshToken('first-long-' + 'z'.repeat(2500));
     await tokenStore.clear();
     expect(pendingDeletes.size).toBe(0);
-    await Promise.resolve(tokenStore.setRefreshToken('second'));
+    tokenStore.setRefreshToken('second');
     expect(tokenStore.getRefreshToken()).toBe('second');
+    expect(values.has(chunkKey(1))).toBe(false);
+  });
+
+  it('deletes leftover chunks beyond the count from an earlier long token', async () => {
+    const { store, values } = memorySecure();
+    const tokenStore = createSecureEntraTokenStore(store, options);
+    tokenStore.setRefreshToken('y'.repeat(2500));
+    tokenStore.setRefreshToken('short');
+    expect(values.has(chunkKey(1))).toBe(true);
+    await tokenStore.clear();
     expect(values.has(chunkKey(1))).toBe(false);
   });
 });

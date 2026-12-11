@@ -60,7 +60,7 @@ export function createAuthHeaderSource(
           const next = await entraSignIn.refresh(entra, refreshToken);
           const still = session.get();
           if (!still || still.secret !== deviceSecret) return;
-          await tokens.setRefreshToken(next.refreshToken);
+          tokens.setRefreshToken(next.refreshToken);
           tokens.setAccess({
             accessToken: next.accessToken,
             expiresAt: next.expiresAt,

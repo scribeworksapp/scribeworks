@@ -144,7 +144,7 @@ describe('AuthHeaders_WhenMissingAccess_ShouldRefresh', () => {
   });
 });
 
-describe('AuthHeaders_WhenRefreshFails_ShouldSendKeyOnly', () => {
+describe('AuthHeaders_WhenRefreshFails_ShouldThrowUnauthorized', () => {
   it('throws unauthorized when the access token is expired and refresh fails', async () => {
     const { source, session } = makeSource({
       session: entraSession,

@@ -20,6 +20,7 @@ import type { CleanupView } from '../../core/cleanup/types';
 import { ApiFailure } from '../../core/upload/RecordingsApi';
 import { createFakeRecordingsApi, createFakeUploadSettings } from '../../core/upload/fakeUpload';
 import type { AuthHeaderSource } from '../../auth/AuthHeaderSource';
+import { createFakeAuthHeaderSource } from '../../auth/fakeAuthHeaderSource';
 import { createFakeSessionStore } from '../../core/session/fakeSessionStore';
 import { signedInTestStore } from '../../testing/signedInTestSession';
 import { withSessionAuth } from '../../testing/withSessionAuth';
@@ -628,14 +629,13 @@ describe('recording with phone speakers', () => {
   });
 
   it('signed out: Play plays the local file without calling authHeaders', async () => {
-    const authHeaders: AuthHeaderSource = {
-      headers: jest.fn(async () => ({ Authorization: 'Bearer entra' })),
-      cachedHeaders: jest.fn(() => ({})),
-    };
+    const session = createFakeSessionStore();
+    const authHeaders = createFakeAuthHeaderSource(session);
+    const headersSpy = jest.spyOn(authHeaders, 'headers');
     await setup({}, createFakeUploadSettings(), undefined, authHeaders);
     const player = jest.mocked(useAudioPlayer).mock.results.at(-1)?.value;
     await fireEvent.press(screen.getByLabelText('Play'));
     expect(player.play).toHaveBeenCalled();
-    expect(authHeaders.headers).not.toHaveBeenCalled();
+    expect(headersSpy).not.toHaveBeenCalled();
   });
 });

@@ -7,8 +7,11 @@ import { createFakeSpeakersApi } from '../../core/speakers/fakeSpeakersApi';
 import type { RecordingSpeakers, SpeakersApi } from '../../core/speakers/SpeakersApi';
 import { ApiFailure } from '../../core/upload/RecordingsApi';
 import { ServicesProvider } from '../../services/ServicesProvider';
+import type { SessionStore } from '../../core/session/SessionStore';
 import { createFakeSessionStore } from '../../core/session/fakeSessionStore';
+import { signedInTestStore } from '../../testing/signedInTestSession';
 import { withSessionAuth } from '../../testing/withSessionAuth';
+import { createFakeLiveConnection } from '@scribeworks/core/testing';
 import { RecordingScreen } from './RecordingScreen';
 import type { IdentifyingLineProps } from './speakers/IdentifyingLine';
 import type { NameSpeakerSheetProps } from './speakers/NameSpeakerSheet';
@@ -77,12 +80,16 @@ async function setup({
   audioUri = base.audioUri,
   failGet = false,
   getFailure,
+  session = createFakeSessionStore(),
+  live,
 }: {
   state?: RecordingSpeakers['speakers']['state'];
   serverId?: string | null;
   audioUri?: string | null;
   failGet?: boolean;
   getFailure?: ApiFailure;
+  session?: SessionStore;
+  live?: ReturnType<typeof createFakeLiveConnection>;
 } = {}) {
   const repo: RecordingsRepo = createFakeRecordingsRepo();
   const pipeline = createFakePipeline();
@@ -101,7 +108,12 @@ async function setup({
   if (serverId) await repo.update('rec-1', { serverId });
   await render(
     <ServicesProvider
-      overrides={withSessionAuth(createFakeSessionStore(), { repo, pipeline, speakers })}
+      overrides={withSessionAuth(session, {
+        repo,
+        pipeline,
+        speakers,
+        ...(live ? { live: () => live } : {}),
+      })}
     >
       <RecordingScreen />
     </ServicesProvider>,
@@ -169,7 +181,9 @@ describe('recording screen with speakers', () => {
   );
 
   it('Screen_OnName_ShouldOpenTheSheetForThatSpeaker', async () => {
-    await setup();
+    const session = signedInTestStore();
+    const live = createFakeLiveConnection();
+    await setup({ session, live });
     await waitFor(() => expect(mockProps.transcript).toBeDefined());
     expect(mockProps.sheet?.speaker).toBeNull();
 
@@ -181,10 +195,19 @@ describe('recording screen with speakers', () => {
       remoteUrl: 'https://scribeworks.example/api/app/recordings/server-1/audio',
       headers: {},
     });
-    expect(typeof mockProps.sheet?.prepareRemotePlay).toBe('function');
+    await expect(mockProps.sheet?.prepareRemotePlay?.()).resolves.toEqual({
+      Authorization: 'Bearer swd_secret',
+    });
     await expect(mockProps.sheet?.names('le')).resolves.toEqual([
       { name: 'Lena Fischer', usedLabel: '2 recordings' },
     ]);
+  });
+
+  it('Screen_prepareRemotePlay_WhenSignedOut_ShouldReturnNull', async () => {
+    await setup();
+    await waitFor(() => expect(mockProps.transcript).toBeDefined());
+    await act(async () => mockProps.transcript?.onName('speaker-3'));
+    await expect(mockProps.sheet?.prepareRemotePlay?.()).resolves.toBeNull();
   });
 
   it('Screen_OnSave_ShouldRenameAndClose', async () => {

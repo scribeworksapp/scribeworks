@@ -1,24 +1,22 @@
 import type { SecureOptions, SyncSecureStore } from '../../session/secureSessionStore';
 import { ENTRA_REFRESH_KEY, type EntraTokenStore } from './EntraTokenStore';
 
-const MAX_CHUNK_BYTES = 2000;
+const MAX_CHUNK_CHARS = 2000;
 const COUNT_KEY = `${ENTRA_REFRESH_KEY}.n`;
 const chunkKey = (index: number) => `${ENTRA_REFRESH_KEY}.${index}`;
 
-// RFC 6749 refresh tokens are byte strings restricted to printable ASCII.
+// RFC 6749 VSCHAR (0x20–0x7E): refresh tokens are printable ASCII including space.
 function assertAsciiRefreshToken(token: string): void {
-  if (!/^[\x21-\x7E]+$/.test(token)) {
+  if (!/^[\x20-\x7E]+$/.test(token)) {
     throw new Error('Entra refresh tokens must be printable ASCII');
   }
 }
 
-function chunkTokenUtf8(token: string): string[] {
+function chunkToken(token: string): string[] {
   assertAsciiRefreshToken(token);
-  const bytes = new TextEncoder().encode(token);
   const chunks: string[] = [];
-  for (let offset = 0; offset < bytes.length; offset += MAX_CHUNK_BYTES) {
-    const slice = bytes.slice(offset, offset + MAX_CHUNK_BYTES);
-    chunks.push(new TextDecoder().decode(slice));
+  for (let offset = 0; offset < token.length; offset += MAX_CHUNK_CHARS) {
+    chunks.push(token.slice(offset, offset + MAX_CHUNK_CHARS));
   }
   if (chunks.length === 0) chunks.push('');
   return chunks;
@@ -71,14 +69,8 @@ async function deleteAllRefreshChunks(
   await secure.deleteItemAsync(COUNT_KEY, options);
 }
 
-async function writeRefreshToken(
-  secure: SyncSecureStore,
-  options: SecureOptions,
-  token: string,
-): Promise<void> {
-  const chunks = chunkTokenUtf8(token);
-  const previousCount = readChunkCount(secure, options);
-  await deleteIndexedChunks(secure, options, chunks.length, previousCount);
+function writeRefreshToken(secure: SyncSecureStore, options: SecureOptions, token: string): void {
+  const chunks = chunkToken(token);
   for (let i = 0; i < chunks.length; i++) {
     secure.setItem(chunkKey(i), chunks[i], options);
   }
@@ -93,7 +85,9 @@ export function createSecureEntraTokenStore(
   let access: { accessToken: string; expiresAt: number } | null = null;
   return {
     getRefreshToken: () => readRefreshToken(secure, options),
-    setRefreshToken: (token) => writeRefreshToken(secure, options, token),
+    setRefreshToken: (token) => {
+      writeRefreshToken(secure, options, token);
+    },
     getAccess: () => access,
     setAccess: (value) => {
       access = value;

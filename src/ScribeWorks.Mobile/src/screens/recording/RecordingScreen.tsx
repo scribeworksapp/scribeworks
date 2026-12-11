@@ -740,7 +740,7 @@ export function RecordingScreen({ now = () => new Date() }: { now?: () => Date }
             try {
               return await authHeaders.headers();
             } catch (error) {
-              if (error instanceof ApiFailure && error.kind === 'unauthorized') return {};
+              if (error instanceof ApiFailure && error.kind === 'unauthorized') return null;
               throw error;
             }
           }}

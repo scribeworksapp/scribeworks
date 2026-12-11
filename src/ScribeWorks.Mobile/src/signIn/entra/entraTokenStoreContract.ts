@@ -14,7 +14,7 @@ export async function entraTokenStoreContract<T>(
   check(store.getRefreshToken() === null, 'starts with no refresh token');
   check(store.getAccess() === null, 'starts with no access token');
 
-  await Promise.resolve(store.setRefreshToken('refresh-1'));
+  store.setRefreshToken('refresh-1');
   store.setAccess({ accessToken: 'access-1', expiresAt: 42 });
   check(store.getRefreshToken() === 'refresh-1', 'refresh token round-trips');
   check(
@@ -28,7 +28,7 @@ export async function entraTokenStoreContract<T>(
   check(store.getAccess() === null, 'clear removes access token');
 
   const backing = createBacking();
-  await Promise.resolve(make(backing).setRefreshToken('persisted'));
+  make(backing).setRefreshToken('persisted');
   check(
     make(backing).getRefreshToken() === 'persisted',
     'refresh token survives recreating the store over the same backing storage',
