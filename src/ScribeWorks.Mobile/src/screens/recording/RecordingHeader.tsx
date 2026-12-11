@@ -1,104 +1,141 @@
-/* eslint-disable scribeworks/no-raw-pressable, scribeworks/no-raw-font-size -- SCR-1133: removed when this file is brought into line */
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { StyleSheet, Text, TextInput, View } from 'react-native';
 import type { SourceKind } from '../../core/sources/types';
-import { fonts, Icon, type IconName, useTheme } from '../../theme';
+import type { PipelineStage } from '../../core/recordings/types';
+import { Button, chromeText, Icon, type IconName, space, type, useTheme } from '../../theme';
 import { StatePill } from '../../theme/StatePill';
 import { durationLabel } from '../home/recordingRows';
 import { LockScreenTag } from '../shared/LockScreenTag';
 import type { RecordingPage } from './recordingPage';
+import type { RecordingPreview } from './recordingPreview';
 import { whenLabel } from './segmentLogic';
 
 // The meta row's icon for where the recording came from.
 const sourceIcons: Record<SourceKind, IconName> = { mic: 'mic', file: 'file', plaud: 'device' };
 
-// The title row (or the rename field), the ⋯ button, the meta row and the stage pill.
+type MetaLineProps = {
+  sourceKind: SourceKind;
+  sourceName: string;
+  lockScreen: boolean;
+  when: string;
+  length: string;
+  stage: PipelineStage;
+  progress: number;
+  waitingForModel: boolean;
+  failedIn?: string;
+};
+
+// P4: one line (14 dp source icon, source, lock-screen tag, when, length, all type.small) ending in the state pill.
+function MetaLine(p: MetaLineProps) {
+  const { colors } = useTheme();
+  return (
+    <View style={styles.metaRow} testID="recording-meta">
+      <Icon name={sourceIcons[p.sourceKind]} color={colors.inkMuted} size={14} />
+      <Text
+        {...chromeText}
+        style={[styles.meta, styles.metaSource, { color: colors.inkMuted }]}
+        numberOfLines={1}
+      >
+        {p.sourceName}
+      </Text>
+      {p.lockScreen && <LockScreenTag textStyle={type.small} />}
+      <Text {...chromeText} style={[styles.meta, { color: colors.inkMuted }]} numberOfLines={1}>
+        {p.when}
+      </Text>
+      <Text {...chromeText} style={[styles.meta, { color: colors.inkMuted }]} numberOfLines={1}>
+        {p.length}
+      </Text>
+      <View style={styles.pill}>
+        <StatePill
+          stage={p.stage}
+          progress={p.progress}
+          waitingForModel={p.waitingForModel}
+          failedIn={p.failedIn}
+        />
+      </View>
+    </View>
+  );
+}
+
+// The rename field under the nav bar, the delete and rename errors, and the meta line. The title itself is in the nav bar.
 export function RecordingHeader({ page }: { page: RecordingPage }) {
   const { colors } = useTheme();
   const { rec, renaming } = page;
   return (
-    <>
-      <View style={styles.header}>
-        {renaming === null ? (
-          <Text style={[styles.title, { color: colors.ink }]} numberOfLines={1}>
-            {rec.title}
-          </Text>
-        ) : (
-          <View style={styles.renameRow}>
-            <TextInput
-              testID="rename-input"
-              value={renaming}
-              onChangeText={page.setRenaming}
-              autoFocus
-              style={[styles.input, { color: colors.ink, borderColor: colors.edgeStrong }]}
-            />
-            <Pressable accessibilityRole="button" onPress={() => void page.saveRename()}>
-              <Text style={{ color: colors.signalText, fontFamily: fonts.bold }}>Save</Text>
-            </Pressable>
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => {
-                page.setRenaming(null);
-                page.setRenameError(null);
-              }}
-            >
-              <Text style={{ color: colors.inkMuted, fontFamily: fonts.regular }}>Cancel</Text>
-            </Pressable>
-          </View>
-        )}
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="More"
-          onPress={page.toggleMenu}
-          hitSlop={8}
-        >
-          <Icon name="more" color={colors.ink} size={28} />
-        </Pressable>
-      </View>
+    <View style={styles.header}>
+      {renaming !== null && (
+        <View style={styles.renameRow}>
+          <TextInput
+            testID="rename-input"
+            value={renaming}
+            onChangeText={page.setRenaming}
+            autoFocus
+            style={[styles.input, type.body, { color: colors.ink, borderColor: colors.edgeStrong }]}
+          />
+          <Button
+            label="Save"
+            size="small"
+            variant="primary"
+            onPress={() => void page.saveRename()}
+          />
+          <Button
+            label="Cancel"
+            size="small"
+            variant="quiet"
+            onPress={() => {
+              page.setRenaming(null);
+              page.setRenameError(null);
+            }}
+          />
+        </View>
+      )}
       {page.deleteError && (
-        <Text testID="delete-error" style={{ color: colors.danger, fontFamily: fonts.regular }}>
+        <Text testID="delete-error" style={[type.body, { color: colors.danger }]}>
           {`Couldn't delete this recording. ${page.deleteError}`}
         </Text>
       )}
       {page.renameError && (
-        <Text style={{ color: colors.danger, fontFamily: fonts.regular }}>{page.renameError}</Text>
+        <Text style={[type.body, { color: colors.danger }]}>{page.renameError}</Text>
       )}
+      <MetaLine
+        sourceKind={rec.sourceKind}
+        sourceName={rec.sourceName}
+        lockScreen={rec.startedFrom === 'lockScreen'}
+        when={whenLabel(rec.recordedAt, page.now())}
+        length={durationLabel(rec.durationMs)}
+        stage={rec.stage}
+        progress={rec.progress}
+        waitingForModel={page.waitingForModel}
+        failedIn={rec.error?.stage}
+      />
+    </View>
+  );
+}
 
-      <View style={[styles.metaRow, rec.startedFrom === 'lockScreen' && styles.metaRowWrap]}>
-        <Icon name={sourceIcons[rec.sourceKind]} color={colors.inkMuted} size={18} />
-        <Text
-          style={[styles.meta, styles.metaSource, { color: colors.inkMuted }]}
-          numberOfLines={1}
-        >
-          {rec.sourceName}
-        </Text>
-        {rec.startedFrom === 'lockScreen' && <LockScreenTag />}
-        <Text style={[styles.meta, { color: colors.inkMuted }]} numberOfLines={1}>
-          {whenLabel(rec.recordedAt, page.now())}
-        </Text>
-        <Text style={[styles.meta, { color: colors.inkMuted }]} numberOfLines={1}>
-          {durationLabel(rec.durationMs)}
-        </Text>
-      </View>
-      <View style={styles.pillRow}>
-        <StatePill
-          stage={rec.stage}
-          progress={rec.progress}
-          waitingForModel={page.waitingForModel}
-          failedIn={rec.error?.stage}
-        />
-      </View>
-    </>
+// P4a: the same header from what the Recordings row passed, before the recording has loaded.
+export function RecordingPreviewHeader({ preview }: { preview: RecordingPreview }) {
+  const progress = Number(preview.progress);
+  return (
+    <View style={styles.header}>
+      <MetaLine
+        sourceKind={preview.sourceKind}
+        sourceName={preview.sourceName}
+        lockScreen={false}
+        when={preview.when}
+        length={preview.duration}
+        stage={preview.stage}
+        progress={Number.isFinite(progress) ? progress : 0}
+        waitingForModel={false}
+      />
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  header: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  title: { flex: 1, fontSize: 24, lineHeight: 30, fontFamily: fonts.bold },
-  renameRow: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12 },
-  input: { flex: 1, borderWidth: 1, borderRadius: 8, padding: 8, fontSize: 17 },
-  metaRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  meta: { fontSize: 15, lineHeight: 18, fontFamily: fonts.regular, flexShrink: 0 },
-  metaRowWrap: { flexWrap: 'wrap', rowGap: 2 },
+  header: { gap: space.s },
+  renameRow: { flexDirection: 'row', alignItems: 'center', gap: space.s },
+  input: { flex: 1, borderWidth: 1, borderRadius: 8, padding: space.s },
+  metaRow: { flexDirection: 'row', alignItems: 'center', gap: space.s },
+  meta: { ...type.small, flexShrink: 0 },
   metaSource: { flexShrink: 1 },
-  pillRow: { flexDirection: 'row', marginTop: -6 },
+  pill: { marginLeft: 'auto' },
 });

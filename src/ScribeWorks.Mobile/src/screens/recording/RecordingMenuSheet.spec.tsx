@@ -10,6 +10,7 @@ import { createFakeSpeakersApi } from '../../core/speakers/fakeSpeakersApi';
 import type { SummaryCard } from '../../core/summary/types';
 import { createFakeRecordingsApi } from '../../core/upload/fakeUpload';
 import { ServicesProvider } from '../../services/ServicesProvider';
+import { ToastProvider } from '../../theme/Toast';
 import { createFakeSessionStore } from '../../core/session/fakeSessionStore';
 import { withSessionAuth } from '../../testing/withSessionAuth';
 import { RecordingMenuSheet, type RecordingMenuSheetProps } from './RecordingMenuSheet';
@@ -20,6 +21,7 @@ jest.mock('expo-router', () => ({
   useRouter: () => ({ back: jest.fn() }),
   useLocalSearchParams: () => ({ id: 'rec-1' }),
   useIsFocused: () => true,
+  Stack: jest.requireActual('../../test-support/expoRouterStack').Stack,
 }));
 
 const golden = (name: string): SummaryCard =>
@@ -225,16 +227,18 @@ describe('RecordingMenuSheet', () => {
     api.summaries.set('srv-1', card);
     const speakers = createFakeSpeakersApi();
     await render(
-      <ServicesProvider
-        overrides={withSessionAuth(createFakeSessionStore(), {
-          repo,
-          pipeline: createFakePipeline(),
-          api,
-          speakers,
-        })}
-      >
-        <RecordingScreen />
-      </ServicesProvider>,
+      <ToastProvider>
+        <ServicesProvider
+          overrides={withSessionAuth(createFakeSessionStore(), {
+            repo,
+            pipeline: createFakePipeline(),
+            api,
+            speakers,
+          })}
+        >
+          <RecordingScreen />
+        </ServicesProvider>
+      </ToastProvider>,
     );
     await screen.findByText('Meeting · detected');
     await fireEvent.press(screen.getByLabelText('More'));

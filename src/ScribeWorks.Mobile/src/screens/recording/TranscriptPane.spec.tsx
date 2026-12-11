@@ -15,6 +15,7 @@ jest.mock('expo-router', () => ({
   useRouter: () => ({ back: jest.fn() }),
   useLocalSearchParams: () => ({ id: 'rec-1' }),
   useIsFocused: () => true,
+  Stack: jest.requireActual('../../test-support/expoRouterStack').Stack,
 }));
 // What each part was last given, so a spec can call its callbacks. The real part still draws.
 const mockProps: {
