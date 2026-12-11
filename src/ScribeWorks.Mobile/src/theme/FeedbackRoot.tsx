@@ -2,13 +2,15 @@ import { BottomSheetModalProvider } from '@gorhom/bottom-sheet';
 import type { ReactNode } from 'react';
 import { StyleSheet } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { ToastProvider } from './Toast';
 
-// The root of everything that gives feedback: gestures for the sheets and their provider.
-// TODO: the toast provider goes inside BottomSheetModalProvider here.
+// The root of everything that gives feedback: gestures for the sheets and their provider, and the toast.
 export function FeedbackRoot({ children }: { children: ReactNode }) {
   return (
     <GestureHandlerRootView style={styles.fill}>
-      <BottomSheetModalProvider>{children}</BottomSheetModalProvider>
+      <BottomSheetModalProvider>
+        <ToastProvider>{children}</ToastProvider>
+      </BottomSheetModalProvider>
     </GestureHandlerRootView>
   );
 }
