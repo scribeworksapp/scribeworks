@@ -363,7 +363,7 @@ export function RecordScreen() {
             </Tappable>
           </View>
           {active && (
-            <Text {...chromeText} style={[type.small, { color: colors.inkMuted }]}>
+            <Text {...chromeText} style={[type.meta, { color: colors.inkMuted }]}>
               Stop
             </Text>
           )}
@@ -434,7 +434,7 @@ function Control({
       >
         <Icon name={icon} color={colors.inkMuted} size={24} />
       </Tappable>
-      <Text {...chromeText} style={[type.small, { color: colors.inkMuted }]}>
+      <Text {...chromeText} style={[type.meta, { color: colors.inkMuted }]}>
         {caption}
       </Text>
     </View>
@@ -507,9 +507,9 @@ const styles = StyleSheet.create({
   sideColumn: { width: 76, alignItems: 'center', gap: space.s, paddingTop: space.m },
   mainColumn: { alignItems: 'center', gap: space.xs },
   side: {
-    width: 52, // P3: 52 dp side buttons
-    height: 52,
-    borderRadius: 26,
+    width: 48, // P3: 48 dp side buttons, meta captions
+    height: 48,
+    borderRadius: 24,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',

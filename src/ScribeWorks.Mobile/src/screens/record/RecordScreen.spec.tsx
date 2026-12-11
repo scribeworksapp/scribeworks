@@ -350,6 +350,5 @@ describe('record', () => {
     await fireEvent.press(screen.getByLabelText('More'));
     expect(screen.getByLabelText('Name this recording')).toBeOnTheScreen();
     expect(screen.getByLabelText('Name this recording').props.accessibilityRole).toBe('button');
-    expect(screen.getByLabelText('Name this recording')).toBeOnTheScreen();
   });
 });
