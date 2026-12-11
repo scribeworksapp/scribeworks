@@ -1,6 +1,8 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
+import { createFakeHapticsSettings } from '../../core/haptics/fakeHapticsSettings';
 import { createFakeLockStartSetup } from '../../core/recorder/fakeLockStartSetup';
 import { ServicesProvider } from '../../services/ServicesProvider';
+import { ToastProvider } from '../../theme';
 import { RecordingSection } from './RecordingSection';
 
 const mockPush = jest.fn();
@@ -12,11 +14,16 @@ jest.mock('expo-router', () => {
   };
 });
 
-async function show(lockStart: ReturnType<typeof createFakeLockStartSetup>) {
+async function show(
+  lockStart: ReturnType<typeof createFakeLockStartSetup>,
+  hapticsSettings = createFakeHapticsSettings(),
+) {
   await render(
-    <ServicesProvider overrides={{ lockStart }}>
-      <RecordingSection />
-    </ServicesProvider>,
+    <ToastProvider>
+      <ServicesProvider overrides={{ lockStart, hapticsSettings }}>
+        <RecordingSection />
+      </ServicesProvider>
+    </ToastProvider>,
   );
 }
 
@@ -41,5 +48,21 @@ describe('RecordingSection', () => {
     expect(await screen.findByText('Needs iOS 18')).toBeOnTheScreen();
     await fireEvent.press(screen.getByText('Start from the lock screen'));
     expect(mockPush).not.toHaveBeenCalled();
+  });
+  it('RecordingSection: the haptics switch turns haptics off and on', async () => {
+    const hapticsSettings = createFakeHapticsSettings(true);
+    await show(createFakeLockStartSetup({ enabled: false }), hapticsSettings);
+    expect(
+      await screen.findByText('A light tap when you start, stop or pick something'),
+    ).toBeOnTheScreen();
+    expect(screen.getByRole('switch', { name: 'Haptics' })).toBeChecked();
+
+    await fireEvent.press(screen.getByRole('switch', { name: 'Haptics' }));
+    expect(await hapticsSettings.isEnabled()).toBe(false);
+    expect(screen.getByRole('switch', { name: 'Haptics' })).not.toBeChecked();
+
+    await fireEvent.press(screen.getByRole('switch', { name: 'Haptics' }));
+    expect(await hapticsSettings.isEnabled()).toBe(true);
+    expect(screen.getByRole('switch', { name: 'Haptics' })).toBeChecked();
   });
 });

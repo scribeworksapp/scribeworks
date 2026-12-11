@@ -1,20 +1,23 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { createFakeUploadSettings } from '../../core/upload/fakeUpload';
 import { ServicesProvider } from '../../services/ServicesProvider';
+import { ToastProvider } from '../../theme';
 import { UploadSection } from './UploadSection';
 
 describe('upload settings', () => {
   it('toggles persist', async () => {
     const uploadSettings = createFakeUploadSettings();
     await render(
-      <ServicesProvider overrides={{ uploadSettings }}>
-        <UploadSection />
-      </ServicesProvider>,
+      <ToastProvider>
+        <ServicesProvider overrides={{ uploadSettings }}>
+          <UploadSection />
+        </ServicesProvider>
+      </ToastProvider>,
     );
     expect(uploadSettings.get()).toMatchObject({ uploadAudio: true, useMobileData: false });
 
-    await fireEvent(screen.getByLabelText('Upload audio'), 'valueChange', false);
-    await fireEvent(screen.getByLabelText('Use mobile data'), 'valueChange', true);
+    await fireEvent.press(screen.getByRole('switch', { name: 'Upload audio' }));
+    await fireEvent.press(screen.getByRole('switch', { name: 'Use mobile data' }));
     await fireEvent.press(screen.getByText('Keep audio on phone'));
     await fireEvent.press(screen.getByText('90 days'));
 
@@ -30,15 +33,13 @@ describe('upload settings', () => {
 describe('upload audio note', () => {
   it('says speakers need the audio', async () => {
     await render(
-      <ServicesProvider overrides={{ uploadSettings: createFakeUploadSettings() }}>
-        <UploadSection />
-      </ServicesProvider>,
+      <ToastProvider>
+        <ServicesProvider overrides={{ uploadSettings: createFakeUploadSettings() }}>
+          <UploadSection />
+        </ServicesProvider>
+      </ToastProvider>,
     );
-    expect(
-      screen.getByText(
-        'Off keeps audio on this phone; only text is sent. Speakers need the audio.',
-      ),
-    ).toBeOnTheScreen();
+    expect(screen.getByText('Off: only text is sent; speakers need audio')).toBeOnTheScreen();
   });
 });
 
@@ -46,9 +47,11 @@ describe('keep audio picker', () => {
   it('opens on press, marks the current option and closes on pick', async () => {
     const uploadSettings = createFakeUploadSettings();
     await render(
-      <ServicesProvider overrides={{ uploadSettings }}>
-        <UploadSection />
-      </ServicesProvider>,
+      <ToastProvider>
+        <ServicesProvider overrides={{ uploadSettings }}>
+          <UploadSection />
+        </ServicesProvider>
+      </ToastProvider>,
     );
     expect(screen.queryAllByRole('radio')).toHaveLength(0);
     await fireEvent.press(screen.getByText('Keep audio on phone'));
@@ -58,5 +61,24 @@ describe('keep audio picker', () => {
     await fireEvent.press(screen.getByRole('radio', { name: 'Forever' }));
     expect(screen.queryAllByRole('radio')).toHaveLength(0);
     expect(uploadSettings.get().keepAudioDays).toBe(0);
+  });
+});
+
+describe('UploadSection', () => {
+  it('UploadSection: Upload audio rolls back with a toast when the save fails', async () => {
+    const uploadSettings = createFakeUploadSettings();
+    jest.spyOn(uploadSettings, 'set').mockRejectedValue(new Error('disk full'));
+    await render(
+      <ToastProvider>
+        <ServicesProvider overrides={{ uploadSettings }}>
+          <UploadSection />
+        </ServicesProvider>
+      </ToastProvider>,
+    );
+
+    await fireEvent.press(screen.getByRole('switch', { name: 'Upload audio' }));
+
+    expect(await screen.findByText("Couldn't save that. Try again.")).toBeOnTheScreen();
+    expect(screen.getByRole('switch', { name: 'Upload audio' })).toBeChecked();
   });
 });
