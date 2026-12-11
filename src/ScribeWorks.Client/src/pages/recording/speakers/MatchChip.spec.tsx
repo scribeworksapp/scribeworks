@@ -32,6 +32,8 @@ test('Chip_OnMatchedRow_ShouldShowInCardAndTurnHeaderWithTooltip', async ({ moun
   await expect(
     row(component, matched.id).getByLabel('Matched. Recognised from your voice profile'),
   ).toHaveCount(1);
+  await inCard.focus();
+  await expect(page.getByRole('tooltip')).toHaveText('Recognised from your voice profile');
   await expect(headers(component, matched.id).first().getByTestId(testIds.matchChip)).toHaveText(
     'Matched',
   );
