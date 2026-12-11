@@ -1,109 +1,26 @@
-/* eslint-disable scribeworks/no-raw-pressable, scribeworks/no-raw-font-size -- SCR-1133: removed when this file is brought into line */
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState, type ReactNode } from 'react';
-import { Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { AddTileResult } from '../../../modules/lock-card';
 import type { LockStartReadiness } from '../../core/recorder/LockStartSetup';
 import { useServices } from '../../services/ServicesProvider';
-import { fonts, Icon, useTheme } from '../../theme';
+import {
+  Button,
+  Icon,
+  ListRow,
+  radius,
+  SectionHeader,
+  SettingsRow,
+  space,
+  Toggle,
+  type,
+  useTheme,
+  useToast,
+} from '../../theme';
 import { screenTestIds } from '../screenTestIds';
 
-type Colors = ReturnType<typeof useTheme>['colors'];
-
-function Check({ done, colors }: { done: boolean; colors: Colors }) {
-  return (
-    <View
-      style={[
-        styles.check,
-        done
-          ? { backgroundColor: colors.okSoft }
-          : { borderColor: colors.edgeStrong, borderStyle: 'dashed', borderWidth: 1 },
-      ]}
-    >
-      {done ? <Icon name="check" color={colors.ok} size={16} /> : null}
-    </View>
-  );
-}
-
-function Item(props: {
-  title: string;
-  desc?: string;
-  done: boolean;
-  value?: string;
-  action?: { label: string; onPress: () => void };
-  last?: boolean;
-  colors: Colors;
-}) {
-  const { colors } = props;
-  return (
-    <View style={[styles.item, { borderColor: colors.edge }, props.last && styles.last]}>
-      <Check done={props.done} colors={colors} />
-      <View style={styles.grow}>
-        <Text style={[styles.title, { color: colors.ink }]}>{props.title}</Text>
-        {props.desc ? (
-          <Text style={[styles.desc, { color: colors.inkMuted }]}>{props.desc}</Text>
-        ) : null}
-      </View>
-      {props.action ? (
-        <Pressable
-          accessibilityRole="button"
-          style={[styles.button, { backgroundColor: colors.signal }]}
-          onPress={props.action.onPress}
-        >
-          <Text style={[styles.buttonText, { color: colors.signalInk }]}>{props.action.label}</Text>
-        </Pressable>
-      ) : props.value ? (
-        <Text style={[styles.desc, { color: colors.inkMuted }]}>{props.value}</Text>
-      ) : null}
-    </View>
-  );
-}
-
-function ButtonsRow(props: {
-  title: string;
-  desc: string;
-  value?: string;
-  ringed?: boolean;
-  onPress: () => void;
-  colors: Colors;
-}) {
-  const { colors } = props;
-  return (
-    <Pressable
-      accessibilityRole="button"
-      style={[
-        styles.item,
-        styles.last,
-        props.ringed && [styles.ringed, { borderColor: colors.ink }],
-      ]}
-      onPress={props.onPress}
-    >
-      <Icon name="phoneButton" color={colors.ink} size={24} />
-      <View style={styles.grow}>
-        <Text style={[styles.title, { color: colors.ink }]}>{props.title}</Text>
-        <Text style={[styles.desc, { color: colors.inkMuted }]}>{props.desc}</Text>
-      </View>
-      {props.value ? (
-        <Text style={[styles.desc, { color: colors.inkMuted }]}>{props.value}</Text>
-      ) : null}
-      <Icon name="forward" color={colors.inkMuted} size={20} />
-    </Pressable>
-  );
-}
-
-function Header({ children, colors }: { children: string; colors: Colors }) {
-  return <Text style={[styles.header, { color: colors.inkMuted }]}>{children}</Text>;
-}
-
-function Card({
-  children,
-  colors,
-  strong,
-}: {
-  children: ReactNode;
-  colors: Colors;
-  strong?: boolean;
-}) {
+function Card({ children, strong }: { children: ReactNode; strong?: boolean }) {
+  const { colors } = useTheme();
   return (
     <View
       style={[
@@ -116,9 +33,37 @@ function Card({
   );
 }
 
+function Divider() {
+  const { colors } = useTheme();
+  return <View style={[styles.divider, { backgroundColor: colors.edge }]} />;
+}
+
+// A readiness row: the title and what it is for, then either the action that fixes it or its state.
+function Item(props: {
+  title: string;
+  desc?: string;
+  value?: string;
+  action?: { label: string; onPress: () => void };
+}) {
+  const { action } = props;
+  return (
+    <SettingsRow
+      title={props.title}
+      description={props.desc}
+      value={props.value}
+      right={
+        action ? (
+          <Button size="small" variant="primary" label={action.label} onPress={action.onPress} />
+        ) : undefined
+      }
+    />
+  );
+}
+
 // The lock-screen start setup page: P11 on Android, P13 on iPhone. The platform comes from the readiness (C6).
 export function LockStartScreen() {
-  const { colors, scheme } = useTheme();
+  const { colors } = useTheme();
+  const toast = useToast();
   const { lockStart } = useServices();
   const router = useRouter();
   const [readiness, setReadiness] = useState<LockStartReadiness | null>(null);
@@ -136,12 +81,19 @@ export function LockStartScreen() {
     await reload();
   };
 
+  const setEnabled = async (value: boolean) => {
+    try {
+      await lockStart.setEnabled(value);
+    } finally {
+      // Not awaited: the Toggle finishes its own save and rollback before the real value reaches it.
+      void reload();
+    }
+  };
+
   const root = { flex: 1, backgroundColor: colors.ground };
   if (readiness === null) return <View testID={screenTestIds.lockStart} style={root} />;
 
   const ios = readiness.platform === 'ios';
-  const track = { false: colors.edge, true: colors.ok };
-  const thumb = readiness.enabled || scheme === 'light' ? '#ffffff' : colors.edgeStrong;
   const micOk = readiness.mic === 'allowed';
   const tile = (() => {
     if (readiness.tileAdded) return { done: true, desc: undefined, value: 'Added' };
@@ -149,6 +101,7 @@ export function LockStartScreen() {
       return { done: false, desc: 'Add it from the Quick Settings edit screen', value: undefined };
     return { done: false, desc: 'Not in Quick Settings yet', value: undefined };
   })();
+  const openButtons = () => router.push('/buttons-and-shortcuts');
 
   return (
     <ScrollView
@@ -156,26 +109,23 @@ export function LockStartScreen() {
       contentContainerStyle={styles.content}
       testID={screenTestIds.lockStart}
     >
-      <Card colors={colors}>
-        <View style={styles.switchRow}>
-          <View style={styles.grow}>
-            <Text style={[styles.title, { color: colors.ink }]}>
-              Start recording from the lock screen
-            </Text>
-            <Text style={[styles.desc, { color: colors.inkMuted }]}>The phone stays locked</Text>
-          </View>
-          <Switch
-            accessibilityLabel="Start recording from the lock screen"
-            value={readiness.enabled}
-            trackColor={track}
-            thumbColor={thumb}
-            onValueChange={(value) => void act(() => lockStart.setEnabled(value))()}
-          />
-        </View>
+      <Card>
+        <SettingsRow
+          title="Start recording from the lock screen"
+          description="The phone stays locked"
+          right={
+            <Toggle
+              accessibilityLabel="Start recording from the lock screen"
+              value={readiness.enabled}
+              onChange={setEnabled}
+              onError={() => toast.show("Couldn't change this. Try again.", { tone: 'error' })}
+            />
+          }
+        />
       </Card>
       <View style={[styles.risk, { backgroundColor: colors.waitSoft }]}>
-        <Icon name="warning" color={colors.wait} size={22} />
-        <Text style={[styles.riskText, { color: colors.ink }]}>
+        <Icon name="warning" color={colors.wait} size={18} />
+        <Text style={[type.body, styles.riskText, { color: colors.ink }]}>
           {ios
             ? 'Anyone holding your phone can start a recording. The orange mic dot and the Live Activity always show. Stopping always saves.'
             : 'Anyone holding your phone can start a recording. The green mic dot and the recording notification always show. Stopping always saves.'}
@@ -184,11 +134,8 @@ export function LockStartScreen() {
 
       {ios ? (
         <>
-          <Card colors={colors}>
+          <Card>
             <Item
-              last
-              colors={colors}
-              done={micOk && readiness.cards}
               title="Microphone, Live Activities"
               value={micOk && readiness.cards ? 'Allowed' : undefined}
               action={
@@ -200,48 +147,38 @@ export function LockStartScreen() {
               }
             />
           </Card>
-          <Header colors={colors}>PUT IT ON YOUR LOCK SCREEN</Header>
-          <Card colors={colors}>
+          <SectionHeader label="Put it on your lock screen" />
+          <Card>
             <View style={styles.steps}>
-              <Text style={[styles.step, { color: colors.ink }]}>
+              <Text style={[type.body, { color: colors.ink }]}>
                 1. Touch and hold the Lock Screen, then tap Customise.
               </Text>
-              <Text style={[styles.step, { color: colors.ink }]}>
+              <Text style={[type.body, { color: colors.ink }]}>
                 2. Tap − on a bottom button, then +.
               </Text>
-              <Text style={[styles.step, { color: colors.ink }]}>
-                3. Pick ScribeWorks · Record.
-              </Text>
-              <Text style={[styles.desc, { color: colors.inkMuted }]}>
+              <Text style={[type.body, { color: colors.ink }]}>3. Pick ScribeWorks · Record.</Text>
+              <Text style={[type.small, { color: colors.inkMuted }]}>
                 It is also in Control Center.
               </Text>
             </View>
           </Card>
-          <Card colors={colors}>
-            <View style={[styles.item, { borderColor: colors.edge }]}>
-              <View style={styles.grow}>
-                <Text style={[styles.title, { color: colors.ink }]}>Siri</Text>
-                <Text style={[styles.desc, { color: colors.inkMuted }]}>
-                  &quot;Start a recording in ScribeWorks&quot;
-                </Text>
-              </View>
-            </View>
-            <ButtonsRow
-              colors={colors}
-              ringed
+          <Card>
+            <ListRow title="Siri" detail={'"Start a recording in ScribeWorks"'} />
+            <Divider />
+            <ListRow
+              icon="phoneButton"
               title="Action button and Back Tap"
-              desc="Start with a button on your iPhone"
-              onPress={() => router.push('/buttons-and-shortcuts')}
+              detail="Start with a button on your iPhone"
+              chevron
+              onPress={openButtons}
             />
           </Card>
         </>
       ) : (
         <>
-          <Header colors={colors}>READY ON THIS PHONE</Header>
-          <Card colors={colors}>
+          <SectionHeader label="Ready on this phone" />
+          <Card>
             <Item
-              colors={colors}
-              done={micOk}
               title="Microphone"
               desc="Needed to record"
               value={micOk ? 'Allowed' : undefined}
@@ -249,9 +186,8 @@ export function LockStartScreen() {
                 micOk ? undefined : { label: 'Allow', onPress: act(() => lockStart.requestMic()) }
               }
             />
+            <Divider />
             <Item
-              colors={colors}
-              done={readiness.cards}
               title="Notifications"
               desc="Shows the recording on the lock screen"
               value={readiness.cards ? 'Allowed' : undefined}
@@ -261,10 +197,8 @@ export function LockStartScreen() {
                   : { label: 'Turn on', onPress: act(() => lockStart.requestCards()) }
               }
             />
+            <Divider />
             <Item
-              last
-              colors={colors}
-              done={tile.done}
               title="Record tile"
               desc={tile.desc}
               value={tile.value}
@@ -278,14 +212,15 @@ export function LockStartScreen() {
               }
             />
           </Card>
-          <Header colors={colors}>OTHER WAYS TO START</Header>
-          <Card colors={colors} strong>
-            <ButtonsRow
-              colors={colors}
+          <SectionHeader label="Other ways to start" />
+          <Card strong>
+            <ListRow
+              icon="phoneButton"
               title="Side key and Quick Tap"
-              desc="Start with a button on your phone"
+              detail="Start with a button on your phone"
               value={readiness.recordEntry ? 'On' : 'Off'}
-              onPress={() => router.push('/buttons-and-shortcuts')}
+              chevron
+              onPress={openButtons}
             />
           </Card>
         </>
@@ -295,38 +230,20 @@ export function LockStartScreen() {
 }
 
 const styles = StyleSheet.create({
-  content: { padding: 16, gap: 16 },
-  card: { borderWidth: 1, borderRadius: 20, overflow: 'hidden' },
-  switchRow: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 20 },
-  risk: { flexDirection: 'row', gap: 12, padding: 16, borderRadius: 20, alignItems: 'flex-start' },
-  riskText: { flex: 1, fontFamily: fonts.regular, fontSize: 18 },
-  header: { fontFamily: fonts.bold, fontSize: 14, letterSpacing: 1, paddingHorizontal: 4 },
-  item: {
+  content: { padding: space.edge, gap: space.m },
+  card: {
+    borderWidth: StyleSheet.hairlineWidth * 2,
+    borderRadius: radius.card,
+    overflow: 'hidden',
+  },
+  divider: { height: StyleSheet.hairlineWidth },
+  risk: {
     flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    padding: 20,
-    borderBottomWidth: 1,
+    gap: space.m,
+    padding: space.inset,
+    borderRadius: radius.card,
+    alignItems: 'flex-start',
   },
-  last: { borderBottomWidth: 0 },
-  ringed: {
-    borderWidth: 1,
-    borderBottomWidth: 1,
-    borderBottomLeftRadius: 20,
-    borderBottomRightRadius: 20,
-  },
-  check: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  grow: { flex: 1 },
-  title: { fontFamily: fonts.bold, fontSize: 18 },
-  desc: { fontFamily: fonts.regular, fontSize: 16 },
-  button: { borderRadius: 12, paddingHorizontal: 16, paddingVertical: 10 },
-  buttonText: { fontFamily: fonts.bold, fontSize: 18 },
-  steps: { padding: 20, gap: 8 },
-  step: { fontFamily: fonts.regular, fontSize: 18 },
+  riskText: { flex: 1 },
+  steps: { padding: space.l, gap: space.s },
 });

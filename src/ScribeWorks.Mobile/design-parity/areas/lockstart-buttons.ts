@@ -8,6 +8,8 @@ export const names = [
   'p16-buttons-galaxy',
   'p17-lock-start-iphone-buttons',
   'p18-buttons-iphone',
+  'p16-lock-screen-start-scr1133',
+  'p17-buttons-and-shortcuts-scr1133',
 ] as const;
 
 export const scenarios: Record<(typeof names)[number], Scenario> = {
@@ -39,5 +41,17 @@ export const scenarios: Record<(typeof names)[number], Scenario> = {
   'p18-buttons-iphone': scenario({
     screen: (s) => s.ButtonsScreen,
     seed: (s) => s.seedLockStart('ios', { actionButton: true }),
+  }),
+  // SCR-1133 P16 and P17: the same two guides at the phone-density sizes, under the nav bar.
+  'p16-lock-screen-start-scr1133': scenario({
+    screen: (s) => s.LockStartScreen,
+    seed: (s) => s.seedLockStart('android', { tileAdded: false, recordEntry: false }),
+    nav: { title: 'Lock screen start', back: true },
+  }),
+  'p17-buttons-and-shortcuts-scr1133': scenario({
+    screen: (s) => s.ButtonsScreen,
+    seed: (s) =>
+      s.seedLockStart('android', { tileAdded: true, recordEntry: true, maker: 'samsung' }),
+    nav: { title: 'Buttons and shortcuts', back: true },
   }),
 };
