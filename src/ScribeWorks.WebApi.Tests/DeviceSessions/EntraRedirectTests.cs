@@ -33,7 +33,7 @@ public class EntraRedirectTests : DeviceSignInFixture
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
         var body = await BodyOf(response);
         ContractShape.AssertMatches(body, "device-sign-in/code-response-entra.json");
-        OpenAppUrlExceptCodeAndState(body["openAppUrl"]!.GetValue<string>(), "device-sign-in/code-response-entra.json");
+        OpenAppUrlExceptCode(body["openAppUrl"]!.GetValue<string>(), "device-sign-in/code-response-entra.json");
     }
 
     [Test]
@@ -71,7 +71,7 @@ public class EntraRedirectTests : DeviceSignInFixture
             response.StatusCode.ShouldBe(HttpStatusCode.OK);
             var body = await BodyOf(response);
             ContractShape.AssertMatches(body, "device-sign-in/code-response.json");
-            OpenAppUrlExceptCodeAndState(body["openAppUrl"]!.GetValue<string>(), "device-sign-in/code-response.json");
+            OpenAppUrlExceptCode(body["openAppUrl"]!.GetValue<string>(), "device-sign-in/code-response.json");
             HttpUtility.ParseQueryString(new Uri(body["openAppUrl"]!.GetValue<string>()).Query)["entra_tenant"].ShouldBeNull();
         }
         finally
@@ -80,14 +80,13 @@ public class EntraRedirectTests : DeviceSignInFixture
         }
     }
 
-    private static void OpenAppUrlExceptCodeAndState(string actualOpenAppUrl, string goldenPath)
+    private static void OpenAppUrlExceptCode(string actualOpenAppUrl, string goldenPath)
     {
         var goldenOpenAppUrl = Golden.Load(goldenPath)["openAppUrl"]!.GetValue<string>();
         var actualQuery = HttpUtility.ParseQueryString(new Uri(actualOpenAppUrl).Query);
         var goldenQuery = HttpUtility.ParseQueryString(new Uri(goldenOpenAppUrl).Query);
         var expected = goldenOpenAppUrl
-            .Replace($"code={goldenQuery["code"]}", $"code={actualQuery["code"]}", StringComparison.Ordinal)
-            .Replace($"state={goldenQuery["state"]}", $"state={actualQuery["state"]}", StringComparison.Ordinal);
+            .Replace($"code={goldenQuery["code"]}", $"code={actualQuery["code"]}", StringComparison.Ordinal);
         actualOpenAppUrl.ShouldBe(expected);
     }
 }
