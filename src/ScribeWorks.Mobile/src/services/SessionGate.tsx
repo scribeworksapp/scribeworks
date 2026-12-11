@@ -1,10 +1,10 @@
 import { usePathname, useRouter } from 'expo-router';
 import { useEffect, useSyncExternalStore, type ReactNode } from 'react';
-import { AppState, StyleSheet, Text, View } from 'react-native';
+import { AppState, StyleSheet, View } from 'react-native';
 import { SignInScreen } from '../screens/signIn/SignInScreen';
 import { liveConnector, startLive } from '../live/startLive';
 import { onServerSignedOut, refreshMe, refreshMeOnForeground } from '../session/refreshMe';
-import { useTheme } from '../theme';
+import { Banner } from '../theme';
 import { startVoicePrintSync } from '../voice/startVoicePrintSync';
 import { useServices } from './ServicesProvider';
 
@@ -22,7 +22,6 @@ export const gateTestIds = { waiting: 'gate-waiting-for-approval' } as const;
 // re-read `me`.
 export function SessionGate({ children }: { children: ReactNode }) {
   const { session, api, live, syncVoicePrint } = useServices();
-  const { colors } = useTheme();
   const current = useSyncExternalStore(session.subscribe, session.get);
   const signedIn = current !== null;
   const router = useRouter();
@@ -62,15 +61,11 @@ export function SessionGate({ children }: { children: ReactNode }) {
   if (current.me.state !== 'pending') return <>{children}</>;
   return (
     <View style={styles.fill}>
-      <View
+      <Banner
         testID={gateTestIds.waiting}
-        accessibilityRole="alert"
-        style={[styles.banner, { backgroundColor: colors.waitSoft }]}
-      >
-        <Text style={{ color: colors.wait }}>
-          An admin hasn&apos;t approved this account yet. Nothing uploads until they do.
-        </Text>
-      </View>
+        tone="needs"
+        text="Waiting for approval · Nothing uploads until an admin approves this account."
+      />
       <View style={styles.fill}>{children}</View>
     </View>
   );
@@ -78,5 +73,4 @@ export function SessionGate({ children }: { children: ReactNode }) {
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  banner: { padding: 12 },
 });
