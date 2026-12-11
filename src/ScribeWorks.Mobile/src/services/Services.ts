@@ -19,6 +19,7 @@ import type { ModelStore } from '../core/transcribe/ModelStore';
 import type { PowerPolicy } from '../core/transcribe/PowerPolicy';
 import type { Transcriber } from '../core/transcribe/Transcriber';
 import type { RecordingsApi } from '../core/upload/RecordingsApi';
+import type { HapticsSettings } from '../core/haptics/HapticsSettings';
 import type { UploadSettings } from '../core/upload/UploadSettings';
 import type { LockCardPresenter } from '../core/lockedSync/LockCardPresenter';
 import type { LockedSyncSettings } from '../core/lockedSync/LockedSyncSettings';
@@ -54,6 +55,8 @@ export interface Services {
   power: PowerPolicy;
   models: ModelStore;
   uploadSettings: UploadSettings;
+  // The app switch for haptics (SCR-1133 D8).
+  hapticsSettings: HapticsSettings;
   nearbyDevices: NearbyDevicesStore;
   deviceSources: DeviceSourcesRegistry;
   deviceDiscovery: DeviceDiscovery;

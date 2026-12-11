@@ -15,7 +15,7 @@ import { PipelineHost } from '../src/services/PipelineHost';
 import { ServicesProvider } from '../src/services/ServicesProvider';
 import { SessionGate } from '../src/services/SessionGate';
 import { firstSharedFile } from '../src/sources/file/shareIntake';
-import { fonts, Icon, useTheme } from '../src/theme';
+import { FeedbackRoot, fonts, Icon, useTheme } from '../src/theme';
 
 // Keep the splash screen up until the fonts are in (or failed), so no screen paints in the wrong font.
 void SplashScreen.preventAutoHideAsync();
@@ -75,40 +75,42 @@ export default function RootLayout() {
   };
 
   return (
-    <ShareIntentProvider>
-      <ServicesProvider>
-        <PipelineHost />
-        <LockedSyncHost />
-        <SessionGate>
-          <ShareIntentRedirect />
-          <StatusBar style="auto" />
-          <Stack
-            screenOptions={{
-              headerStyle: { backgroundColor: colors.ground },
-              headerShadowVisible: false,
-              headerTintColor: colors.ink,
-              headerTitleAlign: 'left',
-              headerTitleStyle: { fontFamily: fonts.bold, color: colors.ink },
-              headerLeft: ({ canGoBack, tintColor }) =>
-                canGoBack ? <BackButton color={tintColor ?? colors.ink} /> : null,
-              contentStyle: { backgroundColor: colors.ground },
-            }}
-          >
-            <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-            <Stack.Screen name="sign-in" />
-            <Stack.Screen name="signed-in" options={{ headerShown: false }} />
-            <Stack.Screen name="entra-signed-in" options={{ headerShown: false }} />
-            <Stack.Screen name="record" options={bottomInset} />
-            <Stack.Screen name="shared" options={bottomInset} />
-            <Stack.Screen name="vocabulary" options={bottomInset} />
-            <Stack.Screen name="voice-profile" options={bottomInset} />
-            <Stack.Screen name="voice-profile-read" options={bottomInset} />
-            <Stack.Screen name="recording/[id]" options={bottomInset} />
-            <Stack.Screen name="plaud/connect" options={bottomInset} />
-            <Stack.Screen name="plaud/[id]" options={bottomInset} />
-          </Stack>
-        </SessionGate>
-      </ServicesProvider>
-    </ShareIntentProvider>
+    <FeedbackRoot>
+      <ShareIntentProvider>
+        <ServicesProvider>
+          <PipelineHost />
+          <LockedSyncHost />
+          <SessionGate>
+            <ShareIntentRedirect />
+            <StatusBar style="auto" />
+            <Stack
+              screenOptions={{
+                headerStyle: { backgroundColor: colors.ground },
+                headerShadowVisible: false,
+                headerTintColor: colors.ink,
+                headerTitleAlign: 'left',
+                headerTitleStyle: { fontFamily: fonts.bold, color: colors.ink },
+                headerLeft: ({ canGoBack, tintColor }) =>
+                  canGoBack ? <BackButton color={tintColor ?? colors.ink} /> : null,
+                contentStyle: { backgroundColor: colors.ground },
+              }}
+            >
+              <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+              <Stack.Screen name="sign-in" />
+              <Stack.Screen name="signed-in" options={{ headerShown: false }} />
+              <Stack.Screen name="entra-signed-in" options={{ headerShown: false }} />
+              <Stack.Screen name="record" options={bottomInset} />
+              <Stack.Screen name="shared" options={bottomInset} />
+              <Stack.Screen name="vocabulary" options={bottomInset} />
+              <Stack.Screen name="voice-profile" options={bottomInset} />
+              <Stack.Screen name="voice-profile-read" options={bottomInset} />
+              <Stack.Screen name="recording/[id]" options={bottomInset} />
+              <Stack.Screen name="plaud/connect" options={bottomInset} />
+              <Stack.Screen name="plaud/[id]" options={bottomInset} />
+            </Stack>
+          </SessionGate>
+        </ServicesProvider>
+      </ShareIntentProvider>
+    </FeedbackRoot>
   );
 }
