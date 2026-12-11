@@ -6,6 +6,7 @@ import {
   exchangeCodeAsync,
   refreshAsync,
   type DiscoveryDocument,
+  type TokenResponse,
 } from 'expo-auth-session';
 import type { EntraConfig } from './EntraSignIn';
 import { EntraSignInError, type EntraSignIn, type EntraTokens } from './EntraSignIn';
@@ -26,26 +27,33 @@ function entraScopes(scope: string): string[] {
   return [scope, 'offline_access'];
 }
 
-function tokensFromResponse(
-  accessToken: string,
-  refreshToken: string | undefined,
-  issuedAtSec: number,
-  expiresInSec: number | undefined,
-  now: () => number,
+function tokensFromTokenResponse(
+  tokenResponse: Pick<TokenResponse, 'accessToken' | 'refreshToken' | 'expiresIn'>,
+  startMs: number,
+  refreshToken: string,
 ): EntraTokens {
-  const issuedAt = issuedAtSec > 0 ? issuedAtSec : Math.floor(now() / 1000);
-  const expiresIn = expiresInSec ?? 0;
+  if (!tokenResponse.accessToken) {
+    throw new EntraSignInError('failed');
+  }
+  if (tokenResponse.expiresIn === undefined) {
+    throw new EntraSignInError('failed');
+  }
   return {
-    accessToken,
-    refreshToken: refreshToken ?? '',
-    expiresAt: (issuedAt + expiresIn) * 1000,
+    accessToken: tokenResponse.accessToken,
+    refreshToken,
+    expiresAt: startMs + tokenResponse.expiresIn * 1000,
   };
 }
 
 function mapRefreshError(error: unknown): EntraSignInError {
   if (error instanceof TokenError) {
     const code = error.code;
-    if (code === 'invalid_grant' || code === 'interaction_required') {
+    if (
+      code === 'invalid_grant' ||
+      code === 'interaction_required' ||
+      code === 'login_required' ||
+      code === 'consent_required'
+    ) {
       return new EntraSignInError('interaction_required');
     }
   }
@@ -64,7 +72,6 @@ export function createEntraSignIn(now: () => number): EntraSignIn {
         usePKCE: true,
         codeChallengeMethod: CodeChallengeMethod.S256,
       });
-      await request.getAuthRequestConfigAsync();
       const result = await request.promptAsync(discovery);
       if (result.type === 'cancel' || result.type === 'dismiss') {
         throw new EntraSignInError('cancelled');
@@ -76,7 +83,8 @@ export function createEntraSignIn(now: () => number): EntraSignIn {
       if (!code || !request.codeVerifier) {
         throw new EntraSignInError('failed');
       }
-      let tokenResponse;
+      const start = now();
+      let tokenResponse: TokenResponse;
       try {
         tokenResponse = await exchangeCodeAsync(
           {
@@ -93,17 +101,12 @@ export function createEntraSignIn(now: () => number): EntraSignIn {
       if (!tokenResponse.refreshToken) {
         throw new EntraSignInError('failed');
       }
-      return tokensFromResponse(
-        tokenResponse.accessToken,
-        tokenResponse.refreshToken,
-        tokenResponse.issuedAt,
-        tokenResponse.expiresIn,
-        now,
-      );
+      return tokensFromTokenResponse(tokenResponse, start, tokenResponse.refreshToken);
     },
 
     async refresh(config: EntraConfig, refreshToken: string): Promise<EntraTokens> {
       const discovery = discoveryForTenant(config.tenant);
+      const start = now();
       try {
         const tokenResponse = await refreshAsync(
           {
@@ -113,16 +116,8 @@ export function createEntraSignIn(now: () => number): EntraSignIn {
           },
           discovery,
         );
-        if (!tokenResponse.accessToken) {
-          throw new EntraSignInError('failed');
-        }
-        return tokensFromResponse(
-          tokenResponse.accessToken,
-          tokenResponse.refreshToken ?? refreshToken,
-          tokenResponse.issuedAt,
-          tokenResponse.expiresIn,
-          now,
-        );
+        const nextRefresh = tokenResponse.refreshToken ?? refreshToken;
+        return tokensFromTokenResponse(tokenResponse, start, nextRefresh);
       } catch (error) {
         if (error instanceof EntraSignInError) throw error;
         throw mapRefreshError(error);

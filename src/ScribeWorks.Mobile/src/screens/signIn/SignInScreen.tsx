@@ -13,7 +13,7 @@ import {
 import appIcon from '../../../assets/app-icon-1024.png';
 import { exchangeHeaders } from '../../auth/requestHeaders';
 import { ExchangeError, exchangeCode } from '../../signIn/exchange';
-import { EntraSignInError } from '../../signIn/entra/EntraSignIn';
+import { EntraSignInError, type EntraTokens } from '../../signIn/entra/EntraSignIn';
 import {
   challengeFor,
   httpRefused,
@@ -110,19 +110,10 @@ export function SignInScreen() {
 
       if (probe.kind === 'entra-app-proxy' && !redirect.entra) return fail(ENTRA_NOT_SET_UP);
 
-      const needsEntra = redirect.entra !== undefined;
-      let exchangeAuth: Record<string, string> | undefined;
-      let entraSessionTokens: {
-        refreshToken: string;
-        accessToken: string;
-        expiresAt: number;
-      } | null = null;
-
-      if (needsEntra) {
+      let entra: EntraTokens | null = null;
+      if (redirect.entra) {
         try {
-          const entraTokensResult = await entraSignIn.signIn(redirect.entra!);
-          exchangeAuth = exchangeHeaders(entraTokensResult.accessToken);
-          entraSessionTokens = entraTokensResult;
+          entra = await entraSignIn.signIn(redirect.entra);
         } catch (error) {
           if (error instanceof EntraSignInError && error.code === 'cancelled') {
             return setCancelled(true);
@@ -138,16 +129,21 @@ export function SignInScreen() {
         ready: 'waiting',
         host: hostOf(server),
       });
-      const stored = await exchangeCode(fetch, server, redirect.code, verifier, exchangeAuth);
-      if (entraSessionTokens) {
-        entraTokens.setRefreshToken(entraSessionTokens.refreshToken);
+      const stored = await exchangeCode(
+        fetch,
+        server,
+        redirect.code,
+        verifier,
+        entra ? exchangeHeaders(entra.accessToken) : undefined,
+      );
+      if (entra) {
+        entraTokens.setRefreshToken(entra.refreshToken);
         entraTokens.setAccess({
-          accessToken: entraSessionTokens.accessToken,
-          expiresAt: entraSessionTokens.expiresAt,
+          accessToken: entra.accessToken,
+          expiresAt: entra.expiresAt,
         });
       }
-      const sessionToStore =
-        redirect.entra !== undefined ? { ...stored, entra: redirect.entra } : stored;
+      const sessionToStore = redirect.entra ? { ...stored, entra: redirect.entra } : stored;
       setSteps({
         server: 'done',
         signedIn: 'done',

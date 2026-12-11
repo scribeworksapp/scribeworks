@@ -31,6 +31,7 @@ jest.mock('./FinishingSteps', () => ({ FinishingSteps: jest.fn(() => null) }));
 const options = () => new Response('{"google":true}', { status: 200 });
 const optionsUrl = 'https://scribe.example/api/app/auth/options';
 const exchangeUrl = 'https://scribe.example/api/app/auth/device-sessions/exchange';
+const exchangeUrlFor = (origin: string) => `${origin}/api/app/auth/device-sessions/exchange`;
 const returnWith = (extra: (state: string | null) => string) =>
   jest.mocked(WebBrowser.openAuthSessionAsync).mockImplementationOnce(async (url) => ({
     type: 'success',
@@ -271,7 +272,7 @@ describe('sign-in', () => {
     const inner = jest
       .fn()
       .mockResolvedValue(new Response(JSON.stringify(golden), { status: 201 }));
-    const fetchSpy = jest
+    jest
       .spyOn(globalThis, 'fetch')
       .mockImplementation(fakeAppProxy({ token: entraAccess, inner }) as typeof fetch);
     jest.mocked(WebBrowser.openAuthSessionAsync).mockImplementationOnce(async (url) => {
@@ -296,6 +297,7 @@ describe('sign-in', () => {
       clientId: 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee',
       scope: 'https://scribe-example.msappproxy.net/user_impersonation',
     });
+    expect(inner.mock.calls[0][0]).toBe(exchangeUrlFor(`https://${appProxyServer}`));
     const exchangeInit = inner.mock.calls[0][1] as RequestInit;
     expect(new Headers(exchangeInit.headers).get('Authorization')).toBe(`Bearer ${entraAccess}`);
     expect(new Headers(exchangeInit.headers).get(SCRIBEWORKS_KEY_HEADER)).toBeNull();
@@ -307,14 +309,14 @@ describe('sign-in', () => {
     expect(entraBacking.refreshToken).toBe('entra-refresh');
     expect(entraBacking.access).toEqual({ accessToken: entraAccess, expiresAt: 9_000_000 });
     expect(writeOrder).toEqual(['refresh', 'access', 'session']);
-    expect(fetchSpy).toHaveBeenCalled();
   });
 
   it('SignIn_WhenAppProxyButNoEntraValues_ShouldSayNotSetUp', async () => {
+    const inner = jest.fn();
     jest.spyOn(globalThis, 'fetch').mockImplementation(
       fakeAppProxy({
         token: 'unused',
-        inner: jest.fn() as unknown as typeof fetch,
+        inner: inner as unknown as typeof fetch,
       }) as typeof fetch,
     );
     returnWith(
@@ -328,6 +330,47 @@ describe('sign-in', () => {
       "This server is behind Microsoft sign-in but isn't set up for the ScribeWorks app yet. Ask your admin.",
     );
     expect(WebBrowser.openAuthSessionAsync).toHaveBeenCalled();
+    expect(inner).not.toHaveBeenCalled();
+  });
+
+  it('SignIn_WhenDirectServerSendsEntra_ShouldRunEntraLeg', async () => {
+    const session = createFakeSessionStore();
+    const entraAccess = 'entra-access-token';
+    const entraSignIn = {
+      signIn: jest.fn().mockResolvedValue({
+        accessToken: entraAccess,
+        refreshToken: 'entra-refresh',
+        expiresAt: 9_000_000,
+      }),
+      refresh: jest.fn(),
+    };
+    const inner = jest
+      .fn()
+      .mockResolvedValue(new Response(JSON.stringify(golden), { status: 201 }));
+    jest
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(options())
+      .mockImplementation(inner as unknown as typeof fetch);
+    jest.mocked(WebBrowser.openAuthSessionAsync).mockImplementationOnce(async (url) => {
+      const state = new URL(url).searchParams.get('state');
+      const params = new URLSearchParams(entraGolden.openAppUrl.split('?')[1] ?? '');
+      if (state) params.set('state', state);
+      return { type: 'success', url: `scribeworks://signed-in?${params.toString()}` };
+    });
+
+    await render(
+      <ServicesProvider overrides={{ session, entraSignIn }}>
+        <SignInScreen />
+      </ServicesProvider>,
+    );
+    await signInTo('scribe.example.com');
+
+    await waitFor(() => expect(session.get()?.secret).toBe('swd_secret'));
+    expect(entraSignIn.signIn).toHaveBeenCalled();
+    expect(inner.mock.calls[0][0]).toBe(exchangeUrlFor('https://scribe.example.com'));
+    const exchangeInit = inner.mock.calls[0][1] as RequestInit;
+    expect(new Headers(exchangeInit.headers).get('Authorization')).toBe(`Bearer ${entraAccess}`);
+    expect(session.get()?.entra).toBeDefined();
   });
 
   it('SignIn_WhenEntraCancelled_ShouldShowQuietNote', async () => {
