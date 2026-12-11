@@ -24,20 +24,24 @@ type MetaLineProps = {
   failedIn?: string;
 };
 
-// P4: one line (source icon, source, lock-screen tag, when, length) ending in the state pill.
+// P4: one line (14 dp source icon, source, lock-screen tag, when, length, all type.small) ending in the state pill.
 function MetaLine(p: MetaLineProps) {
   const { colors } = useTheme();
   return (
     <View style={styles.metaRow} testID="recording-meta">
-      <Icon name={sourceIcons[p.sourceKind]} color={colors.inkMuted} size={16} />
-      <Text style={[styles.meta, styles.metaSource, { color: colors.inkMuted }]} numberOfLines={1}>
+      <Icon name={sourceIcons[p.sourceKind]} color={colors.inkMuted} size={14} />
+      <Text
+        {...chromeText}
+        style={[styles.meta, styles.metaSource, { color: colors.inkMuted }]}
+        numberOfLines={1}
+      >
         {p.sourceName}
       </Text>
-      {p.lockScreen && <LockScreenTag />}
-      <Text style={[styles.meta, { color: colors.inkMuted }]} numberOfLines={1}>
+      {p.lockScreen && <LockScreenTag textStyle={type.small} />}
+      <Text {...chromeText} style={[styles.meta, { color: colors.inkMuted }]} numberOfLines={1}>
         {p.when}
       </Text>
-      <Text style={[styles.meta, { color: colors.inkMuted }]} numberOfLines={1}>
+      <Text {...chromeText} style={[styles.meta, { color: colors.inkMuted }]} numberOfLines={1}>
         {p.length}
       </Text>
       <View style={styles.pill}>
@@ -131,7 +135,7 @@ const styles = StyleSheet.create({
   renameRow: { flexDirection: 'row', alignItems: 'center', gap: space.s },
   input: { flex: 1, borderWidth: 1, borderRadius: 8, padding: space.s },
   metaRow: { flexDirection: 'row', alignItems: 'center', gap: space.s },
-  meta: { ...type.meta, ...chromeText, flexShrink: 0 },
+  meta: { ...type.small, flexShrink: 0 },
   metaSource: { flexShrink: 1 },
   pill: { marginLeft: 'auto' },
 });

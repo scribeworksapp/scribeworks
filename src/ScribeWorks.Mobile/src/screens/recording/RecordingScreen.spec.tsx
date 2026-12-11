@@ -240,4 +240,47 @@ describe('recording', () => {
     await openMenu('Copy summary');
     await waitFor(() => expect(mockShow).toHaveBeenCalledWith('Summary copied'));
   });
+
+  it('RecordingScreen: the meta line text is capped at 1.2x font scale, the lock-screen tag included', async () => {
+    await setup({ startedFrom: 'lockScreen' });
+    const meta = screen.getByTestId('recording-meta');
+    for (const text of ['Recorder', 'Lock screen', '1:00']) {
+      expect(within(meta).getByText(text).props.maxFontSizeMultiplier).toBe(1.2);
+    }
+  });
+
+  it('RecordingScreen: the loading frame shows placeholders even without a preview', async () => {
+    mockParams = { id: 'rec-1' };
+    const repo: RecordingsRepo = createFakeRecordingsRepo();
+    jest.spyOn(repo, 'get').mockReturnValue(new Promise(() => undefined));
+    await render(
+      <ServicesProvider
+        overrides={withSessionAuth(createFakeSessionStore(), {
+          repo,
+          pipeline: createFakePipeline(),
+        })}
+      >
+        <RecordingScreen />
+      </ServicesProvider>,
+    );
+    expect(screen.getByTestId('transcript-placeholders')).toBeOnTheScreen();
+  });
+
+  it('RecordingScreen: the loading frame has a disabled More button in the nav bar', async () => {
+    mockParams = { ...preview };
+    const repo: RecordingsRepo = createFakeRecordingsRepo();
+    jest.spyOn(repo, 'get').mockReturnValue(new Promise(() => undefined));
+    await render(
+      <ServicesProvider
+        overrides={withSessionAuth(createFakeSessionStore(), {
+          repo,
+          pipeline: createFakePipeline(),
+        })}
+      >
+        <RecordingScreen />
+      </ServicesProvider>,
+    );
+    expect(screen.getByRole('button', { name: 'More' })).toBeDisabled();
+    expect(screen.getByText('Transcript')).toBeOnTheScreen();
+  });
 });

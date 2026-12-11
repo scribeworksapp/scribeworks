@@ -50,11 +50,23 @@ export function RecordingScreen({ now = () => new Date() }: { now?: () => Date }
         style={[styles.root, { backgroundColor: colors.ground }]}
         testID={screenTestIds.recording}
       >
-        {preview && <Stack.Screen options={{ title: preview.title }} />}
+        <Stack.Screen
+          options={{
+            title: preview?.title,
+            headerRight: () => (
+              <IconButton
+                icon="more"
+                accessibilityLabel="More"
+                disabled
+                onPress={() => undefined}
+              />
+            ),
+          }}
+        />
         <View style={styles.body}>
           {preview && <RecordingPreviewHeader preview={preview} />}
           {preview && <RecordingTabs tab="transcript" onPick={() => undefined} />}
-          {preview && <TranscriptPlaceholders />}
+          <TranscriptPlaceholders />
         </View>
       </View>
     );
