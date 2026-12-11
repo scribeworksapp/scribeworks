@@ -31,6 +31,7 @@ import {
   transcriptText,
 } from '../recording/segmentLogic';
 import { RecordingTabs, type RecordingTab } from '../recording/RecordingTabs';
+import { SummaryTemplateLabel } from '../recording/SummaryTabAccessory';
 import { SpeakersTranscript } from '../recording/speakers/SpeakersTranscript';
 import { hasSummaryToRead, SummaryTab } from '../recording/summary/SummaryTab';
 import { screenTestIds } from '../screenTestIds';
@@ -180,6 +181,60 @@ export function SharedRecordingScreen() {
     .toUpperCase();
   const clockWidth = segments.some((s) => s.startMs >= 3_600_000) ? 56 : 44;
 
+  // Under the tab row when there is a summary (it cross-fades on a tab change), else on its own.
+  const content = (
+    <View style={styles.body}>
+      {tab === 'summary' ? (
+        <SummaryTab
+          serverId={rec.id}
+          card={rec.summary}
+          loading={false}
+          onSeek={seekMs}
+          speakers={rec.speakers.rows}
+          readOnly
+        />
+      ) : speakerView ? (
+        <SpeakersTranscript
+          view={speakerView}
+          playheadMs={playedMs}
+          playingIndex={playing}
+          onSeek={seekMs}
+        />
+      ) : (
+        <FlatList
+          data={segments}
+          keyExtractor={(s) => String(s.startMs)}
+          extraData={playing}
+          ListEmptyComponent={
+            <Text style={[type.body, { color: colors.inkMuted }]}>No transcript yet.</Text>
+          }
+          renderItem={({ item, index }) => (
+            <Tappable
+              testID={`segment-${index}`}
+              accessibilityRole="button"
+              accessibilityState={{ selected: index === playing }}
+              onPress={() => void player.seekTo(item.startMs / 1000)}
+              style={[styles.segment, index === playing && { backgroundColor: colors.signalSoft }]}
+            >
+              <Text
+                style={[
+                  type.meta,
+                  styles.time,
+                  { width: clockWidth, fontFamily: mono },
+                  // The playing line keeps the mono clock so the column doesn't shift; only its colour changes.
+                  { color: index === playing ? colors.signalText : colors.inkMuted },
+                ]}
+              >
+                {durationLabel(item.startMs)}
+              </Text>
+              <Text style={[type.transcript, styles.text, { color: colors.ink }]}>{item.text}</Text>
+            </Tappable>
+          )}
+        />
+      )}
+    </View>
+  );
+
   return (
     <View style={root} testID={screenTestIds.sharedRecording}>
       <Stack.Screen
@@ -220,63 +275,17 @@ export function SharedRecordingScreen() {
         <Text style={[type.small, { color: colors.inkMuted }]}>{rec.sharedLabel}</Text>
       )}
 
-      {hasSummary && <RecordingTabs tab={tab} onPick={setPickedTab} />}
-
-      <View style={styles.body}>
-        {tab === 'summary' ? (
-          <SummaryTab
-            serverId={rec.id}
-            card={rec.summary}
-            loading={false}
-            onSeek={seekMs}
-            speakers={rec.speakers.rows}
-            readOnly
-          />
-        ) : speakerView ? (
-          <SpeakersTranscript
-            view={speakerView}
-            playheadMs={playedMs}
-            playingIndex={playing}
-            onSeek={seekMs}
-          />
-        ) : (
-          <FlatList
-            data={segments}
-            keyExtractor={(s) => String(s.startMs)}
-            extraData={playing}
-            ListEmptyComponent={
-              <Text style={[type.body, { color: colors.inkMuted }]}>No transcript yet.</Text>
-            }
-            renderItem={({ item, index }) => (
-              <Tappable
-                testID={`segment-${index}`}
-                accessibilityRole="button"
-                accessibilityState={{ selected: index === playing }}
-                onPress={() => void player.seekTo(item.startMs / 1000)}
-                style={[
-                  styles.segment,
-                  index === playing && { backgroundColor: colors.signalSoft },
-                ]}
-              >
-                <Text
-                  style={[
-                    type.meta,
-                    styles.time,
-                    { width: clockWidth, fontFamily: mono },
-                    // The playing line keeps the mono clock so the column doesn't shift; only its colour changes.
-                    { color: index === playing ? colors.signalText : colors.inkMuted },
-                  ]}
-                >
-                  {durationLabel(item.startMs)}
-                </Text>
-                <Text style={[type.transcript, styles.text, { color: colors.ink }]}>
-                  {item.text}
-                </Text>
-              </Tappable>
-            )}
-          />
-        )}
-      </View>
+      {hasSummary ? (
+        <RecordingTabs
+          tab={tab}
+          onPick={setPickedTab}
+          right={tab === 'summary' ? <SummaryTemplateLabel card={rec.summary} /> : undefined}
+        >
+          {content}
+        </RecordingTabs>
+      ) : (
+        content
+      )}
 
       {hasAudio ? (
         <View

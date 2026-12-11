@@ -110,23 +110,25 @@ export function RecordingScreen({ now = () => new Date() }: { now?: () => Date }
               <CleanupTabAccessory page={page} />
             )
           }
-        />
-        <RecordingNotices page={page} />
-        <TabNotices page={page} />
-        {page.tab === 'summary' ? (
-          <SummaryTab
-            serverId={page.rec.serverId}
-            card={page.summary.card}
-            loading={page.summary.loading}
-            onSeek={page.playFrom}
-            speakers={page.speakersRecording?.speakers.rows}
-          />
-        ) : (
-          <>
-            <TranscriptNotices page={page} />
-            <TranscriptPane page={page} />
-          </>
-        )}
+        >
+          {/* Everything under the tab row cross-fades when the tab changes (D6). */}
+          <RecordingNotices page={page} />
+          <TabNotices page={page} />
+          {page.tab === 'summary' ? (
+            <SummaryTab
+              serverId={page.rec.serverId}
+              card={page.summary.card}
+              loading={page.summary.loading}
+              onSeek={page.playFrom}
+              speakers={page.speakersRecording?.speakers.rows}
+            />
+          ) : (
+            <>
+              <TranscriptNotices page={page} />
+              <TranscriptPane page={page} />
+            </>
+          )}
+        </RecordingTabs>
       </View>
       <View style={{ paddingBottom: insets.bottom }} testID="recording-dock">
         <RecordingPlayer page={page} />

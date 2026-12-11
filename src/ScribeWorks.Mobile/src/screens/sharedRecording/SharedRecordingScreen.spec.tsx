@@ -149,6 +149,15 @@ describe('shared recording', () => {
     expect(screen.getByText('Okay, let us start.')).toBeOnTheScreen();
   });
 
+  it('SharedRecordingScreen: the template label sits in the tab row on the Summary tab only', async () => {
+    await withPage(ready);
+    const tabs = await screen.findByTestId('recording-tabs');
+    expect(screen.getByTestId('summary-template-chip')).toHaveTextContent('Meeting');
+    expect(tabs).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('tab', { name: 'Transcript' }));
+    expect(screen.queryByTestId('summary-template-chip')).not.toBeOnTheScreen();
+  });
+
   it('the menu offers Copy summary and Share summary with the card text', async () => {
     const share = jest
       .spyOn(Share, 'share')

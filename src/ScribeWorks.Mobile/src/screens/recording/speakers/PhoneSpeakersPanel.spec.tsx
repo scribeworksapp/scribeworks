@@ -139,7 +139,8 @@ describe('PhoneSpeakersPanel', () => {
       </ServicesProvider>,
     );
     await fireEvent.press(await screen.findByTestId('change-people'));
-    expect(screen.getByTestId('people-sheet')).toBeOnTheScreen();
+    // The library's jest mock renders BottomSheetView without its testID, so find the sheet by its heading.
+    expect(screen.getByRole('header', { name: /^Find the speakers again/ })).toBeOnTheScreen();
   });
 
   it("you-mark mounts once, on the owner's first turn", async () => {

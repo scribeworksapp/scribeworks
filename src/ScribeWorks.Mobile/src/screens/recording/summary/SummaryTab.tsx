@@ -41,19 +41,18 @@ export function SummaryTab({
   } else if (running.has(card.state)) {
     content = <SummaryProgress card={card} />;
   } else if (card.state === 'ready') {
+    const made = [card.editedLabel, card.madeLabel].filter(Boolean).join(' · ');
     content = (
       <View style={styles.sections}>
-        <View style={styles.head}>
-          <Text style={[styles.made, { color: colors.inkMuted }]}>
-            {[card.editedLabel, card.madeLabel].filter(Boolean).join(' · ')}
-          </Text>
-          {readOnly && (
+        {readOnly && (
+          <View style={styles.head}>
+            <Text style={[styles.made, { color: colors.inkMuted }]}>{made}</Text>
             <View style={styles.readOnly} testID="summary-read-only">
               <Icon name="lock" color={colors.inkMuted} size={16} />
               <Text style={[styles.made, { color: colors.inkMuted }]}>Read only</Text>
             </View>
-          )}
-        </View>
+          </View>
+        )}
         {card.regenerating && <Text style={muted}>{card.regenerating}</Text>}
         {card.notSure && <Text style={muted}>{card.notSure.message}</Text>}
         {card.overview && (
@@ -71,9 +70,12 @@ export function SummaryTab({
               ))}
             </View>
           ))}
+        {/* P4d: when it was made and where to change it, on one meta line at the end. */}
         {!readOnly && (
-          <Text style={muted}>
-            To edit the summary or change its template, open the recording on the web.
+          <Text style={[type.meta, { color: colors.inkMuted }]} testID="summary-footer">
+            {made
+              ? `${made} · edit or change the template on the web`
+              : 'Edit or change the template on the web'}
           </Text>
         )}
       </View>
@@ -142,7 +144,9 @@ function ItemRow({
               accessibilityLabel={`Owner: ${ownerRow.label}`}
             >
               <SpeakerAvatar row={ownerRow} size={22} />
-              <Text style={[styles.ownerName, { color: colors.ink }]}>{ownerRow.label}</Text>
+              <Text {...chromeText} style={[styles.ownerName, { color: colors.ink }]}>
+                {ownerRow.label}
+              </Text>
             </View>
             {timeLink}
           </View>
