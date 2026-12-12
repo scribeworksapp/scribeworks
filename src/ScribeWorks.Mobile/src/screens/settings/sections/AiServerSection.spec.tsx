@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { createFakeAdminSetupApi } from '../../../core/admin/fakeAdminSetupApi';
 import { createFakeAiApi } from '../../../core/ai/fakeAiApi';
 import { ApiFailure } from '../../../core/upload/RecordingsApi';
@@ -28,6 +28,23 @@ describe('AI on your server', () => {
     await setup(undefined, true);
     expect(await screen.findByTestId('ai-provider-setup')).toBeOnTheScreen();
     expect(screen.getByText('Check key')).toBeOnTheScreen();
+  });
+
+  it('AlreadySetUpInSettingsShowsTheRows', async () => {
+    const ai = createFakeAiApi();
+    const adminSetup = createFakeAdminSetupApi();
+    adminSetup.failWith('quickAiSetup', 'already_set_up');
+    await render(
+      <ToastProvider>
+        <ServicesProvider overrides={{ ai, adminSetup }}>
+          <AiServerSection />
+        </ServicesProvider>
+      </ToastProvider>,
+    );
+    await fireEvent.changeText(await screen.findByLabelText('OpenRouter key'), 'sk-or-v1-x');
+    await fireEvent.press(screen.getByText('Check key'));
+    await waitFor(() => expect(screen.queryByTestId('ai-provider-setup')).not.toBeOnTheScreen());
+    expect(await screen.findByText('Summary')).toBeOnTheScreen();
   });
 
   it('MemberSeesReadOnlyRows', async () => {

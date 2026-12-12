@@ -53,17 +53,20 @@ const refusals: Record<string, string> = {
 export function AiProviderSetup({
   step,
   onSetUp,
+  onAlreadySetUp,
 }: {
   step?: StepContext;
   // Called once the server has the provider and picked its models.
   onSetUp?: (result: QuickSetupResult) => void;
+  // Called when the server answers that it already has a provider (another admin or the web got there first).
+  onAlreadySetUp?: () => void;
 }) {
   const { colors } = useTheme();
   const { adminSetup } = useServices();
   const toast = useToast();
   // Read through a ref so a parent's new callback each render never changes `check`, which the frame's button follows.
-  const latest = useRef({ onSetUp, toast });
-  latest.current = { onSetUp, toast };
+  const latest = useRef({ onSetUp, onAlreadySetUp, toast });
+  latest.current = { onSetUp, onAlreadySetUp, toast };
   const [choice, setChoice] = useState<Choice>('openrouter');
   const [apiKey, setApiKey] = useState('');
   const [address, setAddress] = useState('');
@@ -71,21 +74,31 @@ export function AiProviderSetup({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<QuickSetupResult | null>(null);
+  const [already, setAlready] = useState(false);
+  // The server takes only the first provider, so a saved check (or an existing provider) is final.
+  const done = result !== null || already;
+  const frozen = done || busy;
 
   const local = choice === 'local';
   const check = useCallback(async () => {
     setBusy(true);
     setError(null);
     try {
-      const done = await adminSetup.quickAiSetup({
+      const saved = await adminSetup.quickAiSetup({
         kind: local ? 'local' : 'openrouter',
         apiKey: local ? null : apiKey.trim(),
         baseUrl: local ? address.trim() : null,
         denyDataCollection: deny,
       });
-      setResult(done);
-      latest.current.onSetUp?.(done);
+      setResult(saved);
+      latest.current.onSetUp?.(saved);
     } catch (e) {
+      if (e instanceof AdminSetupError && e.code === 'already_set_up') {
+        setAlready(true);
+        latest.current.onAlreadySetUp?.();
+        setBusy(false);
+        return;
+      }
       const message = e instanceof AdminSetupError ? refusals[e.code] : undefined;
       if (message) setError(message);
       else latest.current.toast.show("Couldn't set up AI. Try again.", { tone: 'error' });
@@ -97,9 +110,9 @@ export function AiProviderSetup({
   const next = step?.next;
   useEffect(() => {
     if (!setPrimary || !next) return;
-    if (choice === 'later' || result) setPrimary({ label: 'Next', onPress: next });
+    if (choice === 'later' || done) setPrimary({ label: 'Next', onPress: next });
     else setPrimary({ label: local ? 'Check address' : 'Check key', busy, onPress: check });
-  }, [setPrimary, next, choice, result, local, busy, check]);
+  }, [setPrimary, next, choice, done, local, busy, check]);
   useEffect(() => () => setPrimary?.(null), [setPrimary]);
 
   return (
@@ -113,9 +126,9 @@ export function AiProviderSetup({
             accessibilityState={{ checked: choice === option.id }}
             accessibilityLabel={option.title}
             onPress={() => {
+              if (frozen) return;
               setChoice(option.id);
               setError(null);
-              setResult(null);
             }}
             style={[styles.option, i > 0 && { borderTopWidth: 1, borderColor: colors.edge }]}
           >
@@ -140,7 +153,7 @@ export function AiProviderSetup({
         ))}
       </View>
 
-      {choice !== 'later' ? (
+      {choice !== 'later' && !done ? (
         <>
           <Text {...chromeText} style={[type.small, styles.label, { color: colors.inkMuted }]}>
             {local ? 'Server address' : 'OpenRouter key'}
@@ -159,10 +172,11 @@ export function AiProviderSetup({
               accessibilityLabel={local ? 'Server address' : 'OpenRouter key'}
               style={[type.body, styles.fieldText, { color: colors.ink }]}
               value={local ? address : apiKey}
+              editable={!busy}
               onChangeText={(text) => {
+                if (busy) return;
                 (local ? setAddress : setApiKey)(text);
                 setError(null);
-                setResult(null);
               }}
               placeholder={local ? 'http://192.168.1.20:11434' : 'sk-or-v1-...'}
               placeholderTextColor={colors.inkMuted}
@@ -177,6 +191,7 @@ export function AiProviderSetup({
                 variant="secondary"
                 size="small"
                 onPress={async () => {
+                  if (busy) return;
                   setApiKey((await Clipboard.getStringAsync()).trim());
                   setError(null);
                 }}
@@ -206,25 +221,39 @@ export function AiProviderSetup({
               </Text>
               <Toggle
                 value={deny}
-                onChange={async (value) => setDeny(value)}
+                onChange={async (value) => {
+                  if (!busy) setDeny(value);
+                }}
                 accessibilityLabel="Only hosts that don't keep the text"
               />
             </View>
           )}
-          {result ? (
-            <View style={styles.picks}>
-              <Text style={[type.small, { color: colors.ok }]}>
-                {`Clean-up: ${result.cleanup.label}`}
-              </Text>
-              <Text style={[type.small, { color: colors.ok }]}>
-                {`Summary: ${result.summary.label}`}
-              </Text>
-            </View>
-          ) : null}
         </>
       ) : null}
 
-      {!step && choice !== 'later' && !result ? (
+      {result ? (
+        <View style={styles.picks}>
+          <Text style={[type.small, { color: colors.ok }]}>
+            {`Clean-up: ${result.cleanup.label}`}
+          </Text>
+          <Text style={[type.small, { color: colors.ok }]}>
+            {`Summary: ${result.summary.label}`}
+          </Text>
+          <Text style={[type.small, { color: colors.inkMuted }]}>
+            {"Saved. You can change this in the web app's Settings."}
+          </Text>
+        </View>
+      ) : null}
+      {already ? (
+        <Text
+          accessibilityRole="alert"
+          style={[type.small, styles.message, { color: colors.inkMuted }]}
+        >
+          {"This server already has an AI provider. You can change it in the web app's Settings."}
+        </Text>
+      ) : null}
+
+      {!step && choice !== 'later' && !done ? (
         <View style={styles.button}>
           <Button
             label={local ? 'Check address' : 'Check key'}
