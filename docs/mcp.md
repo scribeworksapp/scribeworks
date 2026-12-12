@@ -43,7 +43,7 @@ delete anything, download audio or change settings.
 |---|---|---|
 | `list_recordings` | Lists recordings, newest first, optionally between two dates or from one source. Paged | Read |
 | `search_recordings` | Searches titles and what was said. Each hit has the line, its time, who said it and a link that opens the recording at that moment | Read |
-| `get_recording` | One recording: when, how long, its language, how many 15-minute transcript pages there are, and its speakers with their ids | Read |
+| `get_recording` | One recording: when, how long, its main language, how many 15-minute transcript pages there are, and its speakers with their ids | Read |
 | `get_transcript` | The transcript, at most 15 minutes of audio at a time, with each line's time, speaker and link. Paged | Read |
 | `get_summary` | The summary: overview, then sections with their items, owners and times | Read |
 | `list_action_items` | Action items from summaries, for one recording or a date range, with owner and link | Read |

@@ -48,7 +48,7 @@ The page says what is wrong when it refuses a webhook:
 | Event | Fires when |
 |---|---|
 | `recording.uploaded` | The phone creates a recording on the server. |
-| `transcript.ready` | A transcript is on the server. It fires once per recording, straight after `recording.uploaded`, when the phone creates the recording. "Transcribe again" on the phone does not raise it. |
+| `transcript.ready` | A transcript is on the server. It fires once per recording, straight after `recording.uploaded`, when the phone creates the recording. "Transcribe again" on the phone replaces the transcript on the server without raising it. |
 | `cleanup.ready` | A clean-up run finishes, fully or with some parts failed. A failed run raises nothing, and a run that queues a re-run raises when the re-run finishes. |
 | `summary.ready` | A summary is written, or written again. A failed summary raises nothing. |
 | `speakers.named` | Someone names or renames a speaker, on the web or through an agent's `rename_speaker`. |
