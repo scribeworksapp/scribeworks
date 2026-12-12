@@ -49,6 +49,8 @@ function reanimatedFake() {
       const t = (x - input[i]) / (input[i + 1] - input[i]);
       return output[i] + (output[i + 1] - output[i]) * Math.max(0, Math.min(1, t));
     },
+    // React Native's Easing has the same shape as reanimated's and needs no worklet runtime under jest.
+    Easing: RN.Easing,
     Extrapolation: { CLAMP: 'clamp', EXTEND: 'extend', IDENTITY: 'identity' },
     FadeIn: layoutAnimation(),
     FadeOut: layoutAnimation(),
