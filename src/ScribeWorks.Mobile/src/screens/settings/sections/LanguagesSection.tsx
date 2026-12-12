@@ -1,51 +1,131 @@
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
-import { whisperLanguages } from '../../../models/modelCatalog';
-import { languageName } from '../../../setup/bestModel';
+import { StyleSheet, Text, View } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { languageName } from '../../../core/languages/languages';
+import {
+  addLanguage,
+  defaultLanguage,
+  moveLanguage,
+  removeLanguage,
+  setLanguageOn,
+} from '../../../core/languages/list';
 import { SettingsAnchor } from '../../../settings/SettingsAnchor';
 import { sectionTestId, type SearchEntry, type SectionModule } from '../../../settings/types';
-import { radius, SettingsRow, useTheme } from '../../../theme';
-import { OptionSheet } from '../OptionSheet';
+import { chromeText, fonts, Icon, radius, space, Tappable, type, useTheme } from '../../../theme';
+import { AddLanguageSheet } from './languages/AddLanguageSheet';
+import { LanguageRow, useDragState } from './languages/LanguageRow';
 import { useModelStore } from './modelControls';
 
-// Settings › Languages you record in: today one Language row, for Whisper models. On Parakeet it is greyed (English only).
-// TODO: SCR-1128's list of languages replaces this file; a wizard step draws it the same way, so nothing else changes.
+// Settings › Languages you record in (D2, D4, D17): the ordered list, one switch each. The first one that is on is
+// the default. A language the selected model doesn't know is greyed, never removed. The wizard step draws this same
+// section.
 export function LanguagesSection() {
   const { colors } = useTheme();
   const models = useModelStore();
-  const [picking, setPicking] = useState(false);
+  const drag = useDragState();
+  const [adding, setAdding] = useState(false);
 
+  const list = models.languages();
   const catalog = models.catalog();
   const selected = catalog.find((m) => m.id === models.selectedId()) ?? catalog[0];
-  const englishOnly = selected.engine !== 'whisper';
-  const language = models.language();
-  const shown = englishOnly ? 'English' : languageName(language);
+  const unknown = (code: string) => !selected.languages.includes(code);
+  const fallback = defaultLanguage(list);
+  const anyGreyed = list.some((item) => unknown(item.code));
+
+  const subtitle = (code: string, on: boolean) => {
+    if (unknown(code)) return `${selected.shortName} doesn't know ${languageName(code)}`;
+    if (!on) return 'Off at the start';
+    return code === fallback ? 'On at the start · used when unsure' : 'On at the start';
+  };
 
   return (
     <>
-      <View
-        style={[styles.root, { backgroundColor: colors.panel, borderColor: colors.edge }]}
-        testID={sectionTestId('languages')}
-      >
-        <SettingsAnchor rowId="languages.language">
-          <SettingsRow
-            title="Language"
-            description={englishOnly ? 'English only' : 'Used when the model is Whisper'}
-            wrapDescription
-            value={shown}
-            chevron={!englishOnly}
-            disabled={englishOnly}
-            onPress={() => setPicking(true)}
-          />
-        </SettingsAnchor>
-      </View>
-      <OptionSheet
-        open={picking}
-        title="Language"
-        selectedKey={language}
-        options={whisperLanguages.map((l) => ({ key: l.code, label: l.name }))}
-        onClose={() => setPicking(false)}
-        onPick={(code) => void models.setLanguage(code)}
+      <SettingsAnchor rowId="languages.language">
+        <View style={styles.root} testID={sectionTestId('languages')}>
+          {list.length === 0 ? (
+            <View
+              style={[
+                styles.card,
+                styles.empty,
+                { backgroundColor: colors.panel, borderColor: colors.edge },
+              ]}
+            >
+              <View
+                style={[
+                  styles.emptyIcon,
+                  { backgroundColor: colors.ground, borderColor: colors.edge },
+                ]}
+              >
+                <Icon name="language" color={colors.inkMuted} size={28} />
+              </View>
+              <Text {...chromeText} style={[type.title, { color: colors.ink }]}>
+                No languages yet
+              </Text>
+              <Text {...chromeText} style={[type.body, styles.centred, { color: colors.inkMuted }]}>
+                Whisper works out the language of each phrase by itself. If you always speak the
+                same few, add them: it gets them right more often.
+              </Text>
+            </View>
+          ) : (
+            <GestureHandlerRootView
+              style={[styles.card, { backgroundColor: colors.panel, borderColor: colors.edge }]}
+            >
+              {list.map((item, index) => (
+                <LanguageRow
+                  key={item.code}
+                  index={index}
+                  count={list.length}
+                  code={item.code}
+                  name={languageName(item.code)}
+                  on={item.on}
+                  subtitle={subtitle(item.code, item.on)}
+                  greyed={unknown(item.code)}
+                  drag={drag}
+                  onToggle={(on) =>
+                    models.setLanguages(setLanguageOn(models.languages(), item.code, on))
+                  }
+                  onMove={(from, to) =>
+                    void models.setLanguages(moveLanguage(models.languages(), from, to))
+                  }
+                  onRemove={() =>
+                    void models.setLanguages(removeLanguage(models.languages(), item.code))
+                  }
+                />
+              ))}
+            </GestureHandlerRootView>
+          )}
+          <Tappable
+            accessibilityRole="button"
+            accessibilityLabel="Add a language"
+            haptic="selection"
+            onPress={() => setAdding(true)}
+            style={[styles.add, { borderColor: colors.edgeStrong }]}
+          >
+            <Icon name="plus" color={colors.signalText} size={22} />
+            <Text
+              {...chromeText}
+              style={[type.body, { color: colors.signalText, fontFamily: fonts.bold }]}
+            >
+              Add a language
+            </Text>
+          </Tappable>
+          {list.length === 0 ? null : (
+            <Text {...chromeText} style={[type.small, { color: colors.inkMuted }]}>
+              {anyGreyed
+                ? 'Your list is kept for the other models.'
+                : "The first one is your default: it's used when a phrase is unclear. Drag to change the order."}
+            </Text>
+          )}
+        </View>
+      </SettingsAnchor>
+      <AddLanguageSheet
+        open={adding}
+        added={new Set(list.map((item) => item.code))}
+        onPick={(code) => {
+          void models.setLanguages(addLanguage(models.languages(), code));
+          setAdding(false);
+        }}
+        onClose={() => setAdding(false)}
       />
     </>
   );
@@ -54,14 +134,45 @@ export function LanguagesSection() {
 const search: readonly SearchEntry[] = [
   {
     rowId: 'languages.language',
-    title: 'Language',
-    description: 'Detect, or the one language you speak',
-    keywords: ['whisper', 'detect', 'thai', 'english', 'speech'],
+    title: 'Languages you record in',
+    description: 'Which languages to listen for, and in what order',
+    keywords: [
+      'languages',
+      'add',
+      'order',
+      'default',
+      'whisper',
+      'detect',
+      'thai',
+      'english',
+      'speech',
+    ],
   },
 ];
 
 export const section: SectionModule = { Component: LanguagesSection, search };
 
 const styles = StyleSheet.create({
-  root: { borderWidth: 1, borderRadius: radius.card, overflow: 'hidden' },
+  root: { gap: space.m },
+  card: { borderWidth: 1, borderRadius: radius.card, overflow: 'hidden' },
+  empty: { alignItems: 'center', padding: space.xl, gap: space.m },
+  emptyIcon: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  centred: { textAlign: 'center' },
+  add: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: space.s,
+    minHeight: 56,
+    borderWidth: 1.5,
+    borderStyle: 'dashed',
+    borderRadius: radius.card,
+  },
 });
