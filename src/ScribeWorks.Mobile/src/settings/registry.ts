@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import type { IconName } from '../theme';
 import { section as account } from '../screens/settings/sections/AccountSection';
 import { section as aboutApp } from '../screens/settings/sections/AboutAppSection';
@@ -124,13 +125,15 @@ export function groupHref(group: SettingsGroupId, rowId?: string): string {
   return rowId === undefined ? base : `${base}?row=${encodeURIComponent(rowId)}`;
 }
 
-// Every section's `useVisible`, called once each in registry order so the hook count never changes.
+// Every section's `useVisible`, called once each in registry order so the hook count never changes. The set is
+// memoized on which sections are visible, so it stays the same object until that changes.
 export function useVisibleSections(): ReadonlySet<SettingsSectionId> {
-  const visible = new Set<SettingsSectionId>();
+  const ids: SettingsSectionId[] = [];
   for (const s of sections) {
-    if ((s.useVisible ?? alwaysVisible)()) visible.add(s.id);
+    if ((s.useVisible ?? alwaysVisible)()) ids.push(s.id);
   }
-  return visible;
+  const key = ids.join(',');
+  return useMemo(() => new Set(ids), [key]);
 }
 
 function alwaysVisible(): boolean {
