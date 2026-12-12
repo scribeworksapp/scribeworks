@@ -46,6 +46,15 @@ export function transcriptRows(
   return version === 'clean' && view?.segments ? cleanRows(view.segments) : rawRows(segments);
 }
 
+// The clean line for each raw segment index, for the speakers list. Empty on Raw, so the list shows the raw words.
+export function cleanLinesByIndex(
+  view: CleanupView | null,
+  version: TranscriptVersion,
+): ReadonlyMap<number, TranscriptRow> | undefined {
+  if (version !== 'clean' || !view?.segments) return undefined;
+  return new Map(cleanRows(view.segments).map((r) => [r.index, r]));
+}
+
 // A line's text cut at its vocabulary fixes. Offsets that do not fit the text are ignored, so a bad span never hides words.
 export function textParts(text: string, fixes: CleanupFix[]): { text: string; fix: boolean }[] {
   const parts: { text: string; fix: boolean }[] = [];

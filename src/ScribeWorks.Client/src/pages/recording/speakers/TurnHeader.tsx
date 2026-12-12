@@ -7,7 +7,14 @@ import { useLineSelection } from './LineSelection';
 import { testIds } from './testIds';
 
 // The avatar and name that start a turn. The avatar sits in the time column (above the time labels) and the name beside it, in the text column, as W6 draws it. For an owner, a speaker with no name yet is a button that opens the naming dialog; a viewer gets plain text.
-export function TurnHeader({ speaker }: { speaker: SpeakerRow | null }) {
+// The Clean view has no tick boxes, so it passes checkboxes={false} to keep the header over its paragraphs.
+export function TurnHeader({
+  speaker,
+  checkboxes = true,
+}: {
+  speaker: SpeakerRow | null;
+  checkboxes?: boolean;
+}) {
   const { recording, openName } = useSpeakerActions();
   const { enabled } = useLineSelection();
   if (speaker === null) return null;
@@ -27,7 +34,7 @@ export function TurnHeader({ speaker }: { speaker: SpeakerRow | null }) {
     <div
       data-testid={testIds.turnHeader}
       data-speaker-id={speaker.id}
-      className={`grid min-w-0 grid-cols-[5rem_minmax(0,1fr)] items-center gap-5 pr-3 pt-1 ${enabled ? 'pl-11' : 'pl-3'}`}
+      className={`grid min-w-0 grid-cols-[5rem_minmax(0,1fr)] items-center gap-5 pr-3 pt-1 ${checkboxes && enabled ? 'pl-11' : 'pl-3'}`}
     >
       <SpeakerAvatar row={speaker} size="md" />
       {speaker.match === null ? (

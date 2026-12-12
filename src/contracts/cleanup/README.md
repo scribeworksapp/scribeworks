@@ -54,7 +54,7 @@ A row always wins over `notSetUp`, `off` and `none`: existing clean text stays v
 | `card` | ready and partial: `modeLabel` from `Mode`; `cleanedLabel` from `CleanedAt` (in the recording's offset); `modelLabel` = `ModelName`; `changesLabel` "{RemovedWords} words removed · {Rewrites} rewrites"; `vocabularyLabel` "{VocabularyFixes} fixes, {n} words: ..." from the run's `VocabularyApplication` rows; `keptRawLabel` "none" or "{KeptRawCount} lines". Otherwise null |
 | `failedParts` | `CleanTranscript.FailedParts`: `partIndex` = `PartIndex`; `fromLabel` and `toLabel` = clock time of the raw segment at `FromIndex` and the end of the one at `ToIndex`. Empty unless partial |
 | `modes` | always the three modes; `isDefault` is `id == defaultMode` |
-| `segments` | ready and partial only. One per `CleanSegment`: `index` = `Index`; `startMs` and `timeLabel` from the raw segment of that index; `text` = `Text`; `paragraphStart` = `ParagraphStart`; `keptRaw` = `KeptRaw`; `fixes` from `Fixes` (`start`, `end`, `heardAs`, `writeAs` as stored; `listLabel` "Your vocabulary" for `mine`, "Server vocabulary" for `server`) |
+| `segments` | ready and partial only. One per raw segment, ordered by `StartMs` then `Index` as the recording page orders them. A raw segment with a `CleanSegment`: `index` = `Index`; `startMs` and `timeLabel` from the raw segment of that index; `text` = `Text`; `paragraphStart` = `ParagraphStart`; `keptRaw` = `KeptRaw`; `fixes` from `Fixes` (`start`, `end`, `heardAs`, `writeAs` as stored; `listLabel` "Your vocabulary" for `mine`, "Server vocabulary" for `server`). A raw segment with no `CleanSegment` (a failed part): its raw text, `keptRaw` true, `paragraphStart` false, no fixes. A split line's clean text is cut with it, or both halves are raw and `keptRaw` when there is no safe cut |
 
 ## `banner`
 
@@ -72,7 +72,7 @@ When more than one applies, the order is failed, partFailed, vocabularyChanged, 
 
 ## `ChangesView`
 
-`segments[]`: one per clean segment, `index`, `startMs` (the raw segment's start, the source of the view's `startMs`, for click-to-seek) and `timeLabel` as in the view; `tokens` = `WordDiff.Diff(raw text, CleanSegment.Text, CleanupFixSpans.From(CleanSegment.Fixes))`, with `kind` the lower-camel `DiffKind` and `heardAs` set only for `vocab`. `legend[]` is fixed text: same "Unchanged", removed "Removed", added "Added or reworded", vocab "Fixed by your vocabulary".
+`segments[]`: one per raw segment, ordered like `CleanupView.segments`; a segment with no `CleanSegment` has the raw text on both sides of the diff, so every token is `same`. `index`, `startMs` (the raw segment's start, the source of the view's `startMs`, for click-to-seek) and `timeLabel` as in the view; `tokens` = `WordDiff.Diff(raw text, CleanSegment.Text, CleanupFixSpans.From(CleanSegment.Fixes))`, with `kind` the lower-camel `DiffKind` and `heardAs` set only for `vocab`. `legend[]` is fixed text: same "Unchanged", removed "Removed", added "Added or reworded", vocab "Fixed by your vocabulary".
 
 ## What the stub does until S3
 

@@ -2,6 +2,7 @@ import { memo, type ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import type { SpeakerRow } from '../../../core/speakers/SpeakersApi';
 import { chromeText, fonts, mono, space, Tappable, type, useTheme } from '../../../theme';
+import { textParts, type TranscriptRow } from '../cleanup/cleanSegments';
 import type { TranscriptLine } from '../cleanup/LineActions';
 import { PlayingHighlight } from '../PlayingHighlight';
 import { transcriptTime } from '../transcriptTime';
@@ -20,6 +21,8 @@ export interface SpeakerTurnProps {
   badge?: ReactNode;
   // The start of the last line of the recording, which sets the time column's width. Left out, this turn's own.
   longestMs?: number;
+  // The clean line for a segment index. A line with no entry shows its raw text.
+  cleanLines?: ReadonlyMap<number, TranscriptRow>;
 }
 
 // One turn: its lines, each with a muted time, and the speaker's tinted name starting the first one (D2). Memoised, so
@@ -33,6 +36,7 @@ export const SpeakerTurn = memo(function SpeakerTurn({
   onLineLongPress,
   badge,
   longestMs,
+  cleanLines,
 }: SpeakerTurnProps) {
   const { colors } = useTheme();
   const longest = longestMs ?? turn.lines.reduce((m, l) => Math.max(m, l.startMs), 0);
@@ -41,6 +45,8 @@ export const SpeakerTurn = memo(function SpeakerTurn({
     <View style={styles.turn}>
       {turn.lines.map((line, at) => {
         const playing = line.index === playingIndex;
+        const clean = cleanLines?.get(line.index);
+        const text = clean?.text ?? line.text;
         const time = transcriptTime(line.startMs, longest);
         return (
           <View key={line.index} testID={`transcript-line-${line.index}`}>
@@ -52,11 +58,10 @@ export const SpeakerTurn = memo(function SpeakerTurn({
               onPress={() => onSeek(line.startMs)}
               onLongPress={
                 onLineLongPress
-                  ? () =>
-                      onLineLongPress({ index: line.index, startMs: line.startMs, text: line.text })
+                  ? () => onLineLongPress({ index: line.index, startMs: line.startMs, text })
                   : undefined
               }
-              style={styles.line}
+              style={[styles.line, clean?.paragraphStart && at > 0 && styles.paragraph]}
             >
               <PlayingHighlight on={playing} />
               <Text
@@ -89,7 +94,17 @@ export const SpeakerTurn = memo(function SpeakerTurn({
                     </Text>{' '}
                   </>
                 ) : null}
-                <Text>{line.text}</Text>
+                <Text>
+                  {textParts(text, clean?.fixes ?? []).map((part, i) =>
+                    part.fix ? (
+                      <Text key={i} style={styles.fix}>
+                        {part.text}
+                      </Text>
+                    ) : (
+                      part.text
+                    ),
+                  )}
+                </Text>
               </Text>
             </Tappable>
           </View>
@@ -107,6 +122,8 @@ const styles = StyleSheet.create({
     paddingVertical: space.xs,
     paddingHorizontal: space.s,
   },
+  paragraph: { marginTop: space.m },
+  fix: { textDecorationLine: 'underline', textDecorationStyle: 'dotted' },
   time: { ...type.small, lineHeight: type.transcript.lineHeight, fontFamily: mono },
   text: { ...type.transcript, flex: 1 },
   name: { ...type.body, lineHeight: type.transcript.lineHeight },

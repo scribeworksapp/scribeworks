@@ -153,6 +153,7 @@ export async function setupWithSpeakers({
   getFailure,
   session = createFakeSessionStore(),
   live,
+  cleanup,
 }: {
   state?: RecordingSpeakers['speakers']['state'];
   serverId?: string | null;
@@ -161,9 +162,13 @@ export async function setupWithSpeakers({
   getFailure?: ApiFailure;
   session?: SessionStore;
   live?: ReturnType<typeof createFakeLiveConnection>;
+  // The clean-up view the server answers with for the recording.
+  cleanup?: CleanupView;
 } = {}) {
   const repo: RecordingsRepo = createFakeRecordingsRepo();
   const pipeline = createFakePipeline();
+  const api = createFakeRecordingsApi();
+  if (cleanup && serverId) api.cleanups.set(serverId, cleanup);
   const fake = createFakeSpeakersApi();
   const done = await fake.get('server-1');
   const speakers: SpeakersApi = {
@@ -182,6 +187,7 @@ export async function setupWithSpeakers({
       <ServicesProvider
         overrides={withSessionAuth(session, {
           repo,
+          ...(cleanup ? { api } : {}),
           pipeline,
           speakers,
           ...(live ? { live: () => live } : {}),
