@@ -57,7 +57,7 @@ test('Set up an AI model is shown only to admins', async ({ mount }) => {
   const admin = await mount(<CleanupBannerStory file="cleanup-not-set-up.json" isAdmin />);
   await expect(admin.getByRole('link', { name: 'Set up an AI model' })).toHaveAttribute(
     'href',
-    '/settings/summaries',
+    '/settings/ai',
   );
 });
 
@@ -82,7 +82,7 @@ test('a 409 shows the error and re-enables the button', async ({ mount, page }) 
   await expect(retry).toBeEnabled();
 });
 
-test('failed: an admin sees the Settings › Summaries link, a member does not', async ({
+test('failed: an admin sees the Settings › AI link, a member does not', async ({
   mount,
 }) => {
   const member = await mount(<CleanupBannerStory file="cleanup-failed.json" />);
@@ -90,9 +90,9 @@ test('failed: an admin sees the Settings › Summaries link, a member does not',
   await member.unmount();
 
   const admin = await mount(<CleanupBannerStory file="cleanup-failed.json" isAdmin />);
-  await expect(admin.getByRole('link', { name: 'Settings › Summaries' })).toHaveAttribute(
+  await expect(admin.getByRole('link', { name: 'Settings › AI' })).toHaveAttribute(
     'href',
-    '/settings/summaries',
+    '/settings/ai',
   );
   await expect(admin.getByRole('button', { name: 'Retry', exact: true })).toBeVisible();
 });

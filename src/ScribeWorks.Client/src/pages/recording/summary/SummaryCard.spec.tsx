@@ -79,7 +79,7 @@ test("not set up: admin sees the button, member doesn't", async ({ mount }) => {
     <SummaryCardStory initial={admin} recordingId={id} onSeek={() => undefined} />,
   );
   const link = adminView.getByRole('link', { name: 'Set up summaries' });
-  await expect(link).toHaveAttribute('href', '/settings/summaries');
+  await expect(link).toHaveAttribute('href', '/settings/ai');
   await adminView.unmount();
 
   const member = await mount(
