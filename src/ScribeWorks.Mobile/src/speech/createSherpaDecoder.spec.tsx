@@ -24,10 +24,20 @@ const whisper = {
   },
 };
 
-function engine(result: { text: string; lang: string }) {
+type Heard = { text: string; lang: string; tokens?: number };
+
+// A fake engine that answers each decode with the next result (the last one repeats).
+function engine(...results: Heard[]) {
+  let call = 0;
   const instance = {
-    transcribeSamples: jest.fn(async () => ({ ...result, tokens: [] })),
-    setConfig: jest.fn(async () => undefined),
+    transcribeSamples: jest.fn<
+      Promise<{ text: string; lang: string; tokens: string[] }>,
+      [number[], number]
+    >(async () => {
+      const { tokens = 0, ...heard } = results[Math.min(call++, results.length - 1)]!;
+      return { ...heard, tokens: Array.from({ length: tokens }, () => 't') };
+    }),
+    setConfig: jest.fn<Promise<void>, [{ whisperLanguage: string }]>(async () => undefined),
     destroy: jest.fn(async () => undefined),
   };
   stt.createSTT.mockResolvedValueOnce(instance);
@@ -174,6 +184,255 @@ describe('createSherpaDecoder', () => {
     await expect(decoder.decode(new Float32Array(160), [])).rejects.toThrow('released');
   });
 
+  describe('whisper languages (D1, D15)', () => {
+    const phrase = new Float32Array(16000);
+    const hints = (instance: ReturnType<typeof engine>) =>
+      instance.setConfig.mock.calls.map(([config]) => config.whisperLanguage);
+
+    it('SherpaDecoder_WhenSeveralCodesAndTheDetectedOneIsOn_ShouldDecodeOnce', async () => {
+      const instance = engine({ text: 'hello', lang: 'en' });
+      const decoder = await createSherpaDecoder(whisper);
+      expect(await decoder.decode(phrase, ['th', 'en'])).toMatchObject({
+        text: 'hello',
+        language: 'en',
+      });
+      expect(instance.transcribeSamples).toHaveBeenCalledTimes(1);
+    });
+
+    it('SherpaDecoder_WhenSeveralCodesAndTheDetectedOneIsOff_ShouldDecodeAgainWithTheFirstCodeAndKeepThat', async () => {
+      const instance = engine({ text: 'bonjour', lang: 'fr' }, { text: 'บอนชูร์', lang: 'th' });
+      const decoder = await createSherpaDecoder(whisper);
+      expect(await decoder.decode(phrase, ['th', 'en'])).toMatchObject({
+        text: 'บอนชูร์',
+        language: 'th',
+      });
+      expect(instance.transcribeSamples).toHaveBeenCalledTimes(2);
+      expect(hints(instance)).toEqual(['th']);
+    });
+
+    it.each(['', 'xx', 'nospeech'])(
+      'SherpaDecoder_WhenSeveralCodesAndTheLanguageHeardIs_%j_ShouldCountItAsNotHeard',
+      async (lang) => {
+        const instance = engine({ text: 'a', lang }, { text: 'b', lang: 'th' });
+        const decoder = await createSherpaDecoder(whisper);
+        await decoder.decode(phrase, ['th', 'en']);
+        expect(instance.transcribeSamples).toHaveBeenCalledTimes(2);
+      },
+    );
+
+    it('SherpaDecoder_WhenChineseIsHeardAndOnlyCantoneseIsOn_ShouldDecodeOnceAndReturnCantonese', async () => {
+      const instance = engine({ text: 'x', lang: 'zh' });
+      const decoder = await createSherpaDecoder(whisper);
+      expect((await decoder.decode(phrase, ['yue'])).language).toBe('yue');
+      expect(instance.transcribeSamples).toHaveBeenCalledTimes(1);
+    });
+
+    it('SherpaDecoder_WhenChineseIsHeardAndCantoneseAndEnglishAreOn_ShouldCountItAsCantonese', async () => {
+      const instance = engine({ text: 'x', lang: 'zh' });
+      const decoder = await createSherpaDecoder(whisper);
+      expect((await decoder.decode(phrase, ['en', 'yue'])).language).toBe('yue');
+      expect(instance.transcribeSamples).toHaveBeenCalledTimes(1);
+    });
+
+    it('SherpaDecoder_WhenChineseAndCantoneseAreBothOn_ShouldKeepChinese', async () => {
+      engine({ text: 'x', lang: 'zh' });
+      const decoder = await createSherpaDecoder(whisper);
+      expect((await decoder.decode(phrase, ['zh', 'yue'])).language).toBe('zh');
+    });
+
+    it('SherpaDecoder_WhenCantoneseIsFirstAndTheLanguageHeardIsOff_ShouldRetryWithChinese', async () => {
+      const instance = engine({ text: 'a', lang: 'fr' }, { text: 'b', lang: 'zh' });
+      const decoder = await createSherpaDecoder(whisper);
+      expect(await decoder.decode(phrase, ['yue', 'en'])).toMatchObject({ language: 'yue' });
+      expect(hints(instance)).toEqual(['zh']);
+    });
+
+    it('SherpaDecoder_WhenNoCodesAreOn_ShouldDecodeOnceAndReturnWhatWasHeard', async () => {
+      const instance = engine({ text: 'hallo', lang: 'de' });
+      const decoder = await createSherpaDecoder(whisper);
+      expect(await decoder.decode(phrase, [])).toMatchObject({ text: 'hallo', language: 'de' });
+      expect(instance.transcribeSamples).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe("whisper's token limit (D11)", () => {
+    const seconds = (n: number) => new Float32Array(n * 16000);
+    const sizes = (instance: ReturnType<typeof engine>) =>
+      instance.transcribeSamples.mock.calls.map(([samples]) => samples.length);
+    const hints = (instance: ReturnType<typeof engine>) =>
+      instance.setConfig.mock.calls.map(([config]) => config.whisperLanguage);
+
+    it('SherpaDecoder_WhenAPhraseEndsAtTheLimit_ShouldRetryOnceWithThreeTimesTheSamplesAndKeepTheLongerText', async () => {
+      const instance = engine(
+        { text: 'สั้น', lang: 'th', tokens: 25 },
+        { text: 'สั้นแต่ยาวขึ้นมาก', lang: 'th', tokens: 60 },
+      );
+      const decoder = await createSherpaDecoder(whisper);
+      const decoded = await decoder.decode(seconds(4), ['th']);
+      expect(decoded.text).toBe('สั้นแต่ยาวขึ้นมาก');
+      expect(sizes(instance)).toEqual([4 * 16000, 12 * 16000]);
+    });
+
+    it('SherpaDecoder_WhenTheDecodeIsOneUnderTheCap_ShouldNotRetry', async () => {
+      const instance = engine({ text: 'a', lang: 'th', tokens: 23 });
+      const decoder = await createSherpaDecoder(whisper);
+      await decoder.decode(seconds(4), ['th']);
+      expect(instance.transcribeSamples).toHaveBeenCalledTimes(1);
+    });
+
+    it('SherpaDecoder_WhenTheDecodeIsExactlyAtTheCap_ShouldRetry', async () => {
+      const instance = engine({ text: 'a', lang: 'th', tokens: 24 }, { text: 'ab', lang: 'th' });
+      const decoder = await createSherpaDecoder(whisper);
+      await decoder.decode(seconds(4), ['th']);
+      expect(instance.transcribeSamples).toHaveBeenCalledTimes(2);
+    });
+
+    it('SherpaDecoder_WhenAOneSecondPhraseHasFourTokens_ShouldDecodeOnce', async () => {
+      const instance = engine({ text: 'good day', lang: 'en', tokens: 4 });
+      const decoder = await createSherpaDecoder(whisper);
+      await decoder.decode(seconds(1), ['en']);
+      expect(instance.transcribeSamples).toHaveBeenCalledTimes(1);
+    });
+
+    it('SherpaDecoder_WhenAPhraseIs12Seconds_ShouldPadTo28Seconds', async () => {
+      const instance = engine({ text: 'a', lang: 'th', tokens: 72 }, { text: 'ab', lang: 'th' });
+      const decoder = await createSherpaDecoder(whisper);
+      await decoder.decode(seconds(12), ['th']);
+      expect(sizes(instance)).toEqual([12 * 16000, 28 * 16000]);
+    });
+
+    it('SherpaDecoder_WhenAPhraseIs28SecondsOrLonger_ShouldNotRetry', async () => {
+      const instance = engine({ text: 'a', lang: 'th', tokens: 168 });
+      const decoder = await createSherpaDecoder(whisper);
+      await decoder.decode(seconds(28), ['th']);
+      expect(instance.transcribeSamples).toHaveBeenCalledTimes(1);
+    });
+
+    it('SherpaDecoder_WhenTheRetryIsNotLonger_ShouldKeepTheFirstResult', async () => {
+      engine({ text: 'first one', lang: 'th', tokens: 25 }, { text: 'short', lang: 'th' });
+      const decoder = await createSherpaDecoder(whisper);
+      expect((await decoder.decode(seconds(4), ['th'])).text).toBe('first one');
+    });
+
+    it('SherpaDecoder_WhenTheRetryAlsoEndsAtItsLimit_ShouldNotDecodeAThirdTime', async () => {
+      const instance = engine(
+        { text: 'a', lang: 'th', tokens: 25 },
+        { text: 'ab', lang: 'th', tokens: 72 },
+      );
+      const decoder = await createSherpaDecoder(whisper);
+      await decoder.decode(seconds(4), ['th']);
+      expect(instance.transcribeSamples).toHaveBeenCalledTimes(2);
+    });
+
+    it('SherpaDecoder_WhenDetectThenHintThenLimit_ShouldDecodeThreeTimesAtMost', async () => {
+      const instance = engine(
+        { text: 'a', lang: 'fr', tokens: 25 },
+        { text: 'ab', lang: 'th', tokens: 25 },
+        { text: 'abc', lang: 'th', tokens: 25 },
+        { text: 'abcd', lang: 'th', tokens: 25 },
+      );
+      const decoder = await createSherpaDecoder(whisper);
+      const decoded = await decoder.decode(seconds(4), ['th', 'en']);
+      expect(instance.transcribeSamples).toHaveBeenCalledTimes(3);
+      expect(sizes(instance)).toEqual([64000, 64000, 192000]);
+      expect(decoded.text).toBe('abc');
+    });
+
+    it('SherpaDecoder_WhenRetryingInDetectMode_ShouldUseTheLanguageHeardAsTheHint', async () => {
+      const instance = engine({ text: 'a', lang: 'th', tokens: 25 }, { text: 'ab', lang: 'th' });
+      const decoder = await createSherpaDecoder(whisper);
+      await decoder.decode(seconds(4), []);
+      expect(hints(instance)).toEqual(['th']);
+    });
+
+    it('SherpaDecoder_WhenAnEmptyPhraseReturnsNothing_ShouldNotRetry', async () => {
+      const instance = engine({ text: '', lang: '', tokens: 0 });
+      const decoder = await createSherpaDecoder(whisper);
+      await decoder.decode(new Float32Array(0), ['th']);
+      expect(instance.transcribeSamples).toHaveBeenCalledTimes(1);
+    });
+
+    it('SherpaDecoder_WhenReleasedDuringARetry_ShouldEndWithoutAnotherDecode', async () => {
+      const instance = engine({ text: 'a', lang: 'th', tokens: 25 }, { text: 'ab', lang: 'th' });
+      const decoder = await createSherpaDecoder(whisper);
+      instance.transcribeSamples.mockImplementationOnce(async () => {
+        void decoder.release();
+        return { text: 'a', lang: 'th', tokens: Array.from({ length: 25 }, () => 't') };
+      });
+      await expect(decoder.decode(seconds(4), ['th'])).rejects.toThrow('released');
+      expect(instance.transcribeSamples).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('the other engines (K3)', () => {
+    const thai = { ...parakeet, id: 'gigaspeech2-thai', engine: 'transducer' as const };
+    const senseVoice = {
+      id: 'sense-voice-small',
+      engine: 'sense_voice' as const,
+      files: { model: '/m/s/model.int8.onnx', tokens: '/m/s/tokens.txt' },
+    };
+    const phrase = new Float32Array(16000);
+
+    it.each([[[]], [['th']], [['th', 'en']]])(
+      'SherpaDecoder_WhenThaiModelHasText_ShouldAlwaysReturnThai_%j',
+      async (codes) => {
+        engine({ text: 'สวัสดี', lang: '' });
+        const decoder = await createSherpaDecoder(thai);
+        expect((await decoder.decode(phrase, codes)).language).toBe('th');
+      },
+    );
+
+    it('SherpaDecoder_WhenThaiModelHasNoText_ShouldReturnNoLanguage', async () => {
+      engine({ text: '  ', lang: '' });
+      const decoder = await createSherpaDecoder(thai);
+      expect((await decoder.decode(phrase, ['th'])).language).toBe('');
+    });
+
+    it('SherpaDecoder_WhenThaiModelIsAtTheLimit_ShouldNeverRetry', async () => {
+      const instance = engine({ text: 'สวัสดี', lang: '', tokens: 6 });
+      const decoder = await createSherpaDecoder(thai);
+      await decoder.decode(phrase, ['th']);
+      expect(instance.transcribeSamples).toHaveBeenCalledTimes(1);
+      expect(instance.setConfig).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['<|zh|>', 'zh'],
+      ['<|yue|>', 'yue'],
+      ['<|en|>', 'en'],
+      ['<|nospeech|>', ''],
+      ['<|xx|>', ''],
+      ['', ''],
+    ])('SherpaDecoder_WhenSenseVoiceHears_%s_ShouldReturn_%s', async (lang, code) => {
+      const instance = engine({ text: 'x', lang, tokens: 6 });
+      const decoder = await createSherpaDecoder(senseVoice);
+      expect((await decoder.decode(phrase, ['en', 'ja'])).language).toBe(code);
+      expect(instance.transcribeSamples).toHaveBeenCalledTimes(1);
+    });
+
+    it('SherpaDecoder_WhenSenseVoiceIsCreated_ShouldDetectAndKeepWhatItHeardWithOneCodeOn', async () => {
+      const instance = engine({ text: 'x', lang: '<|ja|>' });
+      const decoder = await createSherpaDecoder(senseVoice);
+      expect(stt.createSTT).toHaveBeenCalledWith(
+        expect.objectContaining({ modelOptions: { senseVoice: { language: '' } } }),
+      );
+      expect(await decoder.decode(phrase, ['ko'])).toMatchObject({ text: 'x', language: 'ja' });
+      expect(instance.setConfig).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      [[], ''],
+      [['en'], 'en'],
+      [['th'], ''],
+      [['en', 'th'], 'en'],
+      [['en', 'fr'], ''],
+    ])('SherpaDecoder_WhenParakeetAndCodesAre_%j_ShouldReturn_%s', async (codes, code) => {
+      engine({ text: 'x', lang: '' });
+      const decoder = await createSherpaDecoder(parakeet);
+      expect((await decoder.decode(phrase, codes)).language).toBe(code);
+    });
+  });
+
   describe('hotwords', () => {
     const tokens = 'a 1\nb 2\nk 3\n';
     function setup(present: boolean) {
@@ -236,6 +495,58 @@ describe('createSherpaDecoder', () => {
       expect(instance.transcribeSamples).toHaveBeenCalled();
       expect(warn.mock.calls.flat().join(' ')).not.toContain('kab');
       warn.mockRestore();
+    });
+
+    describe('the Thai model', () => {
+      const thai = { ...parakeet, id: 'gigaspeech2-thai', engine: 'transducer' as const };
+      const thaiTokens = '▁ก 1\nข 2\n';
+      function thaiSetup(present: boolean, text = thaiTokens) {
+        const written: Record<string, string> = {};
+        const files: HotwordFiles = {
+          exists: async (path) => present && path === '/m/p/bpe.vocab',
+          read: async () => text,
+          write: async (path, content) => void (written[path] = content),
+        };
+        return { files, written, words: ['กข'] };
+      }
+
+      it('SherpaDecoder_WhenThaiAndAWordItsTokensCanSpell_ShouldPassHotwordsFileModelingUnitBpeAndBpeVocab', async () => {
+        engine({ text: '', lang: '' });
+        const { files, words, written } = thaiSetup(true);
+        await createSherpaDecoder(thai, { words, files });
+        expect(stt.createSTT).toHaveBeenCalledWith({
+          modelPath: { type: 'file', path: '/m/p' },
+          modelType: 'transducer',
+          numThreads: 4,
+          hotwordsFile: '/m/p/hotwords.txt',
+          hotwordsScore: 1.5,
+          modelingUnit: 'bpe',
+          bpeVocab: '/m/p/bpe.vocab',
+        });
+        expect(written['/m/p/hotwords.txt']).toBe('กข\n');
+      });
+
+      it('SherpaDecoder_WhenThaiAndNoWords_ShouldPassNoHotwordOptions', async () => {
+        engine({ text: '', lang: '' });
+        const { files } = thaiSetup(true);
+        await createSherpaDecoder(thai, { words: [], files });
+        const config = stt.createSTT.mock.calls[0]![0];
+        expect(config.hotwordsFile).toBeUndefined();
+        expect(config.bpeVocab).toBeUndefined();
+      });
+
+      it('SherpaDecoder_WhenThaiAndInitWithHotwordsThrows_ShouldLoadWithoutThem', async () => {
+        const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+        stt.createSTT.mockRejectedValueOnce(new Error('bad vocab กข'));
+        engine({ text: 'ok', lang: '' });
+        const { files, words } = thaiSetup(true);
+        const decoder = await createSherpaDecoder(thai, { words, files });
+        expect(stt.createSTT).toHaveBeenCalledTimes(2);
+        expect(stt.createSTT.mock.calls[1]![0].hotwordsFile).toBeUndefined();
+        expect((await decoder.decode(new Float32Array(160), ['th'])).text).toBe('ok');
+        expect(warn.mock.calls.flat().join(' ')).not.toContain('กข');
+        warn.mockRestore();
+      });
     });
   });
 });
