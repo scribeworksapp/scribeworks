@@ -7,8 +7,8 @@ import { usePathname, useRouter } from 'expo-router';
 import { ShareIntentProvider, useShareIntentContext } from 'expo-share-intent';
 import { useEffect, useRef } from 'react';
 import * as SplashScreen from 'expo-splash-screen';
-import { StatusBar } from 'expo-status-bar';
 import { RootStack } from '../src/navigation/RootStack';
+import { SystemBars } from '../src/navigation/SystemBars';
 import { LockedSyncHost } from '../src/services/LockedSyncHost';
 import { PipelineHost } from '../src/services/PipelineHost';
 import { ServicesProvider } from '../src/services/ServicesProvider';
@@ -58,7 +58,7 @@ export default function RootLayout() {
           <LockedSyncHost />
           <SessionGate>
             <ShareIntentRedirect />
-            <StatusBar style="auto" />
+            <SystemBars />
             <RootStack />
           </SessionGate>
         </ServicesProvider>
