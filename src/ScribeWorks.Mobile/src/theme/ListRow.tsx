@@ -19,6 +19,8 @@ export type ListRowProps = {
   disabled?: boolean;
   testID?: string;
   testOnly_pressed?: boolean;
+  // What a screen reader says for the row, when it is more than the title and the description.
+  accessibilityLabel?: string;
 };
 
 export type SettingsRowProps = Omit<ListRowProps, 'detail' | 'lines'> & {
@@ -48,6 +50,7 @@ function RowFrame({
   disabled,
   testID,
   testOnly_pressed,
+  accessibilityLabel,
   height,
   wrapDetail,
   detailWidest,
@@ -105,7 +108,7 @@ function RowFrame({
       shape="row"
       testID={testID}
       accessibilityRole="button"
-      accessibilityLabel={detail ? `${title}, ${detail}` : title}
+      accessibilityLabel={accessibilityLabel ?? (detail ? `${title}, ${detail}` : title)}
       onPress={onPress}
       busy={busy}
       disabled={disabled}
