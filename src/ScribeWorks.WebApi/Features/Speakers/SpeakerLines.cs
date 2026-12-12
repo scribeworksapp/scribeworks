@@ -92,10 +92,10 @@ public class SpeakerLines(ISpeakerGuard guard, AppDbContext db, TimeProvider clo
     // The clean row of the split line becomes two rows. A clean-up that is running read the old lines, so it is asked to run again.
     private async Task SplitCleanTextAsync(Guid recordingId, int index, int newIndex, string rawText, int atChar)
     {
-        var running = await db.CleanTranscripts.SingleOrDefaultAsync(t => t.RecordingId == recordingId && t.State == CleanTranscriptState.Running);
-        if (running != null)
+        var transcript = await db.CleanTranscripts.SingleOrDefaultAsync(t => t.RecordingId == recordingId);
+        if (transcript is { State: CleanTranscriptState.Running })
         {
-            running.RerunRequested = true;
+            transcript.RerunRequested = true;
         }
 
         var clean = await db.CleanSegments.SingleOrDefaultAsync(c => c.RecordingId == recordingId && c.Index == index);
@@ -116,15 +116,20 @@ public class SpeakerLines(ISpeakerGuard guard, AppDbContext db, TimeProvider clo
             return;
         }
 
-        await DropFixesFromCountsAsync(recordingId, clean.Fixes);
+        await DropFixesFromCountsAsync(recordingId, transcript, clean.Fixes);
         clean.Text = rawText[..atChar].TrimEnd();
         clean.Fixes = [];
         clean.KeptRaw = true;
         db.CleanSegments.Add(new CleanSegment { RecordingId = recordingId, Index = newIndex, Text = rawText[atChar..].TrimEnd(), KeptRaw = true });
     }
 
-    private async Task DropFixesFromCountsAsync(Guid recordingId, IReadOnlyList<CleanSegmentFix> dropped)
+    private async Task DropFixesFromCountsAsync(Guid recordingId, CleanTranscript? transcript, IReadOnlyList<CleanSegmentFix> dropped)
     {
+        if (transcript != null)
+        {
+            transcript.VocabularyFixes = Math.Max(0, transcript.VocabularyFixes - dropped.Count);
+        }
+
         foreach (var group in dropped.GroupBy(f => f.TermId))
         {
             var application = await db.VocabularyApplications.SingleOrDefaultAsync(a => a.RecordingId == recordingId && a.TermId == group.Key);

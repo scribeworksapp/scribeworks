@@ -54,6 +54,28 @@ public class SplitCleanTextTests : CleanupFixture
     }
 
     [Test]
+    public async Task Split_WhenTheCutFallsBackToRaw_ShouldLowerTheCardsVocabularyFixes()
+    {
+        var (id, _) = await ArrangeReadyAsync(change: row => row.VocabularyFixes = 1);
+
+        await SplitAsync(id, 0, RAW.IndexOf("control", StringComparison.Ordinal));
+
+        (await Seed.ReadAsync(id))!.VocabularyFixes.ShouldBe(0);
+        var page = (await (await Client.GetAsync($"/api/recordings/{id}")).Content.ReadFromJsonAsync<JsonNode>())!;
+        page["cleanup"]!["card"]!["vocabularyLabel"]!.GetValue<string>().ShouldBe("none");
+    }
+
+    [Test]
+    public async Task Split_WhenTheCutIsSafe_ShouldKeepTheCardsVocabularyFixes()
+    {
+        var (id, _) = await ArrangeReadyAsync(change: row => row.VocabularyFixes = 1);
+
+        await SplitAsync(id, 0, RAW.IndexOf("with", StringComparison.Ordinal));
+
+        (await Seed.ReadAsync(id))!.VocabularyFixes.ShouldBe(1);
+    }
+
+    [Test]
     public async Task Split_WhenNoRowHasCleanTextForTheLine_ShouldStillSplitTheRawLine()
     {
         var id = await UploadAsync(Client, RAW);
@@ -139,12 +161,12 @@ public class SplitCleanTextTests : CleanupFixture
         (await Seed.ReadSegmentsAsync(id)).Select(r => r.Text).ShouldBe(["สวัสดีครับ", "วันนี้เรามาคุยกัน"]);
     }
 
-    private async Task<(Guid Id, Guid TermId)> ArrangeReadyAsync(CleanTranscriptState state = CleanTranscriptState.Ready, SegmentInput[]? segments = null)
+    private async Task<(Guid Id, Guid TermId)> ArrangeReadyAsync(CleanTranscriptState state = CleanTranscriptState.Ready, SegmentInput[]? segments = null, Action<CleanTranscript>? change = null)
     {
         var id = await UploadAsync(Client, segments ?? [new SegmentInput(0, 4200, RAW)]);
         var owner = await Seed.UserIdAsync(ADMIN_EMAIL);
         var termId = await Seed.TermAsync(owner, "kubectl", ["cube control"]);
-        await Seed.TranscriptAsync(id, state);
+        await Seed.TranscriptAsync(id, state, change);
         var start = CLEAN.IndexOf("kubectl", StringComparison.Ordinal);
         await Seed.SegmentsAsync(id, new CleanSegment
         {
