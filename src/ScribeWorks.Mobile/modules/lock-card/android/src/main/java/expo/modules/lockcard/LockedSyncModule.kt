@@ -62,5 +62,9 @@ class LockedSyncModule : Module() {
     Function("isHot") { Thermal.isHot(context) }
 
     Function("continuedSupported") { true }
+
+    Function("isIgnoringBatteryOptimizations") { BatteryOptimization.isIgnoring(context) }
+
+    Function("openBatteryOptimizationSettings") { BatteryOptimization.openSettings(context) }
   }
 }

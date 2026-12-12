@@ -1,7 +1,11 @@
 import type { CardPermission } from '../core/recorder/CardPermission';
-import { createPermissionsFrom } from './permissions';
+import { createPermissionsFrom, type BackgroundPort } from './permissions';
 
-function setup(mic: { granted: boolean; canAskAgain: boolean }, notificationsOn: boolean) {
+function setup(
+  mic: { granted: boolean; canAskAgain: boolean },
+  notificationsOn: boolean,
+  background?: BackgroundPort,
+) {
   let asked = false;
   let on = notificationsOn;
   const card: CardPermission = {
@@ -12,6 +16,7 @@ function setup(mic: { granted: boolean; canAskAgain: boolean }, notificationsOn:
   const permissions = createPermissionsFrom({
     mic: { get: async () => mic, request: async () => mic },
     card,
+    background,
     notificationsAsked: async () => asked,
     markNotificationsAsked: async () => void (asked = true),
   });
@@ -43,9 +48,44 @@ describe('permissions', () => {
     expect(await permissions.state('notifications')).toBe('allowed');
   });
 
-  it('background is unsupported', async () => {
-    const { permissions } = setup({ granted: true, canAskAgain: true }, true);
-    expect(await permissions.state('background')).toBe('unsupported');
-    expect(await permissions.request('background')).toBe('unsupported');
+  describe('background', () => {
+    function withBackground(exempt: boolean, returns: boolean) {
+      const state = { exempt, opened: 0, timeout: 0 };
+      const { permissions } = setup({ granted: true, canAskAgain: true }, true, {
+        isExempt: () => state.exempt,
+        openSettings: () => void state.opened++,
+        waitForReturn: async (ms) => {
+          state.timeout = ms;
+          if (returns) state.exempt = true;
+          return returns;
+        },
+      });
+      return { permissions, state };
+    }
+
+    it('BackgroundIsAllowedWhenExempt', async () => {
+      expect(await withBackground(true, true).permissions.state('background')).toBe('allowed');
+      expect(await withBackground(false, true).permissions.state('background')).toBe('ask');
+    });
+
+    it('BackgroundRequestOpensSettingsAndRereads', async () => {
+      const { permissions, state } = withBackground(false, true);
+      expect(await permissions.request('background')).toBe('allowed');
+      expect(state.opened).toBe(1);
+      await permissions.openSettings('background');
+      expect(state.opened).toBe(2);
+    });
+
+    it('BackgroundRequestGivesAskWhenTheAppNeverReturns', async () => {
+      const { permissions, state } = withBackground(false, false);
+      expect(await permissions.request('background')).toBe('ask');
+      expect(state.timeout).toBe(2 * 60 * 1000);
+    });
+
+    it('BackgroundIsUnsupportedOnIos', async () => {
+      const { permissions } = setup({ granted: true, canAskAgain: true }, true);
+      expect(await permissions.state('background')).toBe('unsupported');
+      expect(await permissions.request('background')).toBe('unsupported');
+    });
   });
 });
