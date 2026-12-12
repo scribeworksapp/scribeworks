@@ -14,7 +14,14 @@ const sha = (text: string) => createHash('sha256').update(text).digest('hex');
 // Two small files; `bad` corrupts the second so its checksum fails.
 const content = { 'a.onnx': 'AAAAAAAAAA', 'tokens.txt': 'tokens' };
 const model: CatalogModel = {
-  info: { id: 'm1', name: 'Model one', sizeLabel: '1 MB', languages: 'multi' },
+  info: {
+    id: 'm1',
+    name: 'Model one',
+    shortName: 'One',
+    sizeLabel: '1 MB',
+    engine: 'whisper',
+    languages: ['en', 'th'],
+  },
   files: Object.entries(content).map(([name, text]) => ({
     role: name === 'tokens.txt' ? 'tokens' : 'encoder',
     name,
@@ -23,11 +30,14 @@ const model: CatalogModel = {
     sha256: sha(text),
   })),
 };
-const other: CatalogModel = { ...model, info: { ...model.info, id: 'm2', languages: 'en' } };
+const other: CatalogModel = {
+  ...model,
+  info: { ...model.info, id: 'm2', engine: 'nemo_transducer', languages: ['en'] },
+};
 
-function setup(options: { corrupt?: string; saved?: ModelSettings } = {}) {
+function setup(options: { corrupt?: string; saved?: unknown } = {}) {
   const disk = new Map<string, string>();
-  let saved: ModelSettings | null = options.saved ?? null;
+  let saved: unknown = options.saved ?? null;
   const calls: { url: string; resume: boolean }[] = [];
   const files: ModelFilesPort = {
     exists: async (path) => disk.has(path),
@@ -61,7 +71,7 @@ function setup(options: { corrupt?: string; saved?: ModelSettings } = {}) {
     },
   };
   const settings: SettingsPort = {
-    load: async () => saved,
+    load: async () => saved as ModelSettings | null,
     save: async (next) => {
       saved = next;
     },
@@ -139,15 +149,85 @@ describe('modelStore', () => {
     expect(s.state('m1').status).toBe('missing');
   });
 
-  it('selection and language persist', async () => {
+  it('selection and the language list persist', async () => {
     const { store } = setup();
     const s = store();
     expect(s.selectedId()).toBe('m1');
     await s.select('m2');
-    await s.setLanguage('th');
+    await s.setLanguages([
+      { code: 'th', on: true },
+      { code: 'en', on: false },
+    ]);
     const restored = store();
     await restored.ensure('m2', () => undefined, new AbortController().signal);
     expect(restored.selectedId()).toBe('m2');
+    expect(restored.languages()).toEqual([
+      { code: 'th', on: true },
+      { code: 'en', on: false },
+    ]);
     expect(restored.language()).toBe('th');
+  });
+
+  it('turns a saved language of detect into an empty list', async () => {
+    const { store } = setup({ saved: { selected: 'm1', language: 'detect' } });
+    const s = store();
+    await s.select('m1');
+    expect(s.languages()).toEqual([]);
+    expect(s.language()).toBe('detect');
+  });
+
+  it('turns a saved language of th into a list with Thai on', async () => {
+    const { store } = setup({ saved: { selected: 'm2', language: 'th' } });
+    const s = store();
+    await s.select('m2');
+    expect(s.languages()).toEqual([{ code: 'th', on: true }]);
+    expect(s.language()).toBe('th');
+  });
+
+  it('keeps a saved list, dropping codes the language table lacks', async () => {
+    const { store } = setup({
+      saved: {
+        selected: 'm1',
+        languages: [
+          { code: 'en', on: true },
+          { code: 'xx', on: true },
+          { code: 'th', on: false },
+        ],
+      },
+    });
+    const s = store();
+    await s.select('m1');
+    expect(s.languages()).toEqual([
+      { code: 'en', on: true },
+      { code: 'th', on: false },
+    ]);
+  });
+
+  it('turns a file with no language into an empty list', async () => {
+    const { store } = setup({ saved: { selected: 'm1' } });
+    const s = store();
+    await s.select('m1');
+    expect(s.languages()).toEqual([]);
+  });
+
+  it('returns the same array until the list changes', async () => {
+    const { store } = setup();
+    const s = store();
+    await s.select('m1');
+    const first = s.languages();
+    expect(s.languages()).toBe(first);
+    await s.select('m2');
+    expect(s.languages()).toBe(first);
+    const next = [{ code: 'en', on: true }];
+    await s.setLanguages(next);
+    expect(s.languages()).toBe(next);
+    expect(s.languages()).toBe(next);
+  });
+
+  it('gives the files the engine of their model', async () => {
+    const { store } = setup();
+    const s = store();
+    const result = await s.ensure('m2', () => undefined, new AbortController().signal);
+    expect(result.engine).toBe('nemo_transducer');
   });
 });

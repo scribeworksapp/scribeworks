@@ -1,3 +1,5 @@
+import { languages } from '../core/languages/languages';
+import { knows } from '../core/transcribe/modelLanguages';
 import { defaultModelId, whisperLanguages } from '../models/modelCatalog';
 import type { ModelInfo } from '../core/transcribe/ModelStore';
 
@@ -10,20 +12,17 @@ export function languageName(code: string): string {
   return whisperLanguages.find((l) => l.code === code)?.name ?? code;
 }
 
-// What a model covers for the language picked, and whether that language rules it out (Parakeet is English only).
+// What a model covers for the language picked, and whether that language rules it out.
 export function modelCoverage(
   model: ModelInfo,
   language: string,
 ): { covers: string; disabled: boolean } {
-  if (model.languages === 'en') {
-    return {
-      covers: 'English only · faster',
-      disabled: language !== 'detect' && language !== 'en',
-    };
-  }
+  const knowsAll = languages.every((entry) => knows(model, entry.code));
+  const disabled = language !== 'detect' && !knows(model, language);
+  if (!knowsAll) return { covers: 'English only · faster', disabled };
   return {
     covers: language === 'detect' ? 'Covers many languages' : `Covers ${languageName(language)}`,
-    disabled: false,
+    disabled,
   };
 }
 

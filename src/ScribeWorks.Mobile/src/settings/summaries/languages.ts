@@ -7,12 +7,12 @@ import type { GroupSummary } from '../registry';
 // The group's line: the language and the model ("English · Whisper small"). Red when there is no model to transcribe with.
 export function languagesSummary(
   language: string,
-  model: Pick<ModelInfo, 'name' | 'languages'>,
+  model: Pick<ModelInfo, 'name' | 'engine'>,
   status: ModelStatus,
 ): GroupSummary {
   if (status === 'failed') return { text: 'Model download failed', needsAction: true };
   if (status === 'missing') return { text: 'No speech model yet', needsAction: true };
-  const spoken = model.languages === 'en' ? 'English' : languageName(language);
+  const spoken = model.engine !== 'whisper' ? 'English' : languageName(language);
   if (status === 'downloading')
     return { text: `${spoken} · Downloading ${model.name}`, needsAction: false };
   return { text: `${spoken} · ${model.name}`, needsAction: false };

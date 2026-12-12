@@ -1,0 +1,48 @@
+import { describe, expect, it } from 'vitest';
+import { languages } from '../core/languages/languages';
+import { modelCatalog } from './modelCatalog';
+
+describe('model catalog', () => {
+  it('has the four speech models, by id', () => {
+    expect(modelCatalog.map((m) => m.info.id)).toEqual([
+      'whisper-small',
+      'parakeet-tdt-0.6b-int8',
+      'gigaspeech2-thai',
+      'sense-voice-small',
+    ]);
+    expect(modelCatalog.map((m) => m.info.engine)).toEqual([
+      'whisper',
+      'nemo_transducer',
+      'transducer',
+      'sense_voice',
+    ]);
+  });
+
+  it('gives every file a checksum, a size and an https URL with a fixed revision', () => {
+    for (const { files } of modelCatalog) {
+      for (const file of files) {
+        expect(file.sha256).toMatch(/^[0-9a-f]{64}$/);
+        expect(file.bytes).toBeGreaterThan(0);
+        expect(file.url).toMatch(/^https:\/\/huggingface\.co\/.+\/resolve\/[0-9a-f]{40}\//);
+      }
+    }
+  });
+
+  it('names only languages of the table', () => {
+    const codes = new Set(languages.map((l) => l.code));
+    for (const { info } of modelCatalog) {
+      for (const code of info.languages) expect(codes.has(code)).toBe(true);
+    }
+  });
+
+  it('has Whisper know every language, and Parakeet 25', () => {
+    const [whisper, parakeet] = modelCatalog.map((m) => m.info);
+    expect(whisper.languages).toHaveLength(languages.length);
+    expect(parakeet.languages).toHaveLength(25);
+  });
+
+  it('keeps the Thai model’s bpe vocabulary under the name the engine looks for', () => {
+    const thai = modelCatalog.find((m) => m.info.id === 'gigaspeech2-thai');
+    expect(thai?.files.find((f) => f.role === 'bpe')?.name).toBe('bpe.vocab');
+  });
+});

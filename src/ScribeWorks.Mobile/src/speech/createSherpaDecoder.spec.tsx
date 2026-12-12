@@ -6,6 +6,7 @@ const stt = jest.requireMock('react-native-sherpa-onnx/stt') as Stt;
 
 const parakeet = {
   id: 'parakeet-tdt-0.6b-int8',
+  engine: 'nemo_transducer' as const,
   files: {
     encoder: '/m/p/encoder.onnx',
     decoder: '/m/p/decoder.onnx',
@@ -15,6 +16,7 @@ const parakeet = {
 };
 const whisper = {
   id: 'whisper-small',
+  engine: 'whisper' as const,
   files: {
     encoder: '/m/w/encoder.onnx',
     decoder: '/m/w/decoder.onnx',
@@ -65,6 +67,7 @@ describe('createSherpaDecoder', () => {
     await createSherpaDecoder(
       {
         id: 'whisper-small',
+        engine: 'whisper',
         files: { encoder: `${base}/e.onnx`, decoder: `${base}/d.onnx`, tokens: `${base}/t.txt` },
       },
       'en',
@@ -81,6 +84,7 @@ describe('createSherpaDecoder', () => {
     await createSherpaDecoder(
       {
         id: 'whisper-small',
+        engine: 'whisper',
         files: { encoder: '/a%20b/e.onnx', decoder: '/a%20b/d.onnx', tokens: '/a%20b/t.txt' },
       },
       'en',
@@ -101,7 +105,10 @@ describe('createSherpaDecoder', () => {
 
   it('SherpaDecoder_WhenAFileIsMissing_ShouldThrow', async () => {
     await expect(
-      createSherpaDecoder({ id: 'x', files: { encoder: '/m/e', decoder: '/m/d' } }, 'en'),
+      createSherpaDecoder(
+        { id: 'x', engine: 'whisper', files: { encoder: '/m/e', decoder: '/m/d' } },
+        'en',
+      ),
     ).rejects.toThrow('has no tokens file');
   });
 

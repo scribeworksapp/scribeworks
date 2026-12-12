@@ -17,7 +17,7 @@ export function LanguagesSection() {
 
   const catalog = models.catalog();
   const selected = catalog.find((m) => m.id === models.selectedId()) ?? catalog[0];
-  const englishOnly = selected.languages !== 'multi';
+  const englishOnly = selected.engine !== 'whisper';
   const language = models.language();
   const shown = englishOnly ? 'English' : languageName(language);
 

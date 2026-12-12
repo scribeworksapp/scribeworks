@@ -4,8 +4,8 @@ vi.mock('../../services/ServicesProvider', () => ({ useServices: () => ({}) }));
 
 import { languagesSummary } from './languages';
 
-const whisper = { name: 'Whisper small', languages: 'multi' as const };
-const parakeet = { name: 'Parakeet TDT 0.6B', languages: 'en' as const };
+const whisper = { name: 'Whisper small', engine: 'whisper' as const };
+const parakeet = { name: 'Parakeet TDT 0.6B', engine: 'nemo_transducer' as const };
 
 describe('languages summary', () => {
   it('names the language and the model', () => {

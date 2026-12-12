@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { StyleSheet, Text } from 'react-native';
-import type { ModelStore } from '../../../core/transcribe/ModelStore';
+import type { ModelDownloads } from '../../../core/transcribe/ModelStore';
 import { useServices } from '../../../services/ServicesProvider';
 import { chromeText, space, Tappable, type, useTheme } from '../../../theme';
 
@@ -40,7 +40,7 @@ export function TextAction({
 
 // Starts a model download; an abort is the person cancelling, anything else is reported through `fail`.
 export function runDownload(
-  store: ModelStore,
+  store: ModelDownloads,
   id: string,
   fail: (message: string | null) => void,
 ): void {
