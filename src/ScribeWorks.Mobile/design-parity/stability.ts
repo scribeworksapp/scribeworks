@@ -32,13 +32,59 @@ interface Measure {
   x: number;
 }
 
-const perValueMs = 4_000;
+// Per value: a page load, up to drawnMs for every watched id to appear, up to settleMs for the boxes to stop moving.
+const drawnMs = 5_000;
+const settleMs = 3_000;
+const settleGapMs = 120;
+const perValueMs = 4_000 + drawnMs + settleMs;
 
 async function measure(page: Page, testId: string): Promise<Measure | null> {
   const element = page.getByTestId(testId).first();
   if ((await element.count()) === 0) return null;
   const box = await element.boundingBox();
   return box ? { height: box.height, x: box.x } : null;
+}
+
+const sameBoxes = (a: Measure[], b: Measure[]) =>
+  a.every((m, i) => Math.abs(m.height - b[i].height) <= 0.5 && Math.abs(m.x - b[i].x) <= 0.5);
+
+// Waits until every watched id is drawn, then reads all the boxes until two readings in a row, settleGapMs apart, agree.
+// A screen that never stops moving throws. Limit: an element that is already drawn and changes size later, after two equal
+// readings, cannot be told from a settled screen without a fixed wait, so that is not caught.
+async function settledBoxes(
+  page: Page,
+  screen: string,
+  watch: string[],
+  where: string,
+): Promise<Measure[]> {
+  for (const testId of watch) {
+    const drawn = await expect
+      .poll(async () => (await measure(page, testId)) !== null, { timeout: drawnMs })
+      .toBe(true)
+      .then(
+        () => true,
+        () => false,
+      );
+    if (!drawn) throw new Error(`${screen}: "${testId}" is not drawn ${where}`);
+  }
+  const read = async () => {
+    const boxes: Measure[] = [];
+    for (const testId of watch) {
+      const box = await measure(page, testId);
+      if (!box) throw new Error(`${screen}: "${testId}" is not drawn ${where}`);
+      boxes.push(box);
+    }
+    return boxes;
+  };
+  const deadline = Date.now() + settleMs;
+  let previous = await read();
+  while (Date.now() < deadline) {
+    await page.waitForTimeout(settleGapMs);
+    const now = await read();
+    if (sameBoxes(previous, now)) return now;
+    previous = now;
+  }
+  throw new Error(`${screen}: ${watch.map((t) => `"${t}"`).join(', ')} never settled ${where}`);
 }
 
 // Loads the screen at every width x font scale, steps through every value, and fails when a watched element's height or x
@@ -61,10 +107,10 @@ export async function expectStableLayout(page: Page, opts: StableLayoutOptions):
           });
           await page.goto(`/?${query}`);
           await expect(page.getByTestId('phone')).toHaveAttribute('data-ready', 'yes');
-          for (const testId of opts.watch) {
-            const now = await measure(page, testId);
-            const where = `at ${width} dp, font scale ${fontScale}, live "${value}"`;
-            if (!now) throw new Error(`${opts.screen}: "${testId}" is not drawn ${where}`);
+          const where = `at ${width} dp, font scale ${fontScale}, live "${value}"`;
+          const boxes = await settledBoxes(page, opts.screen, opts.watch, where);
+          for (const [i, testId] of opts.watch.entries()) {
+            const now = boxes[i];
             const before = first.get(testId);
             if (!before) {
               first.set(testId, now);
