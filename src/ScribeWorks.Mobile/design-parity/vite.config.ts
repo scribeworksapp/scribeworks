@@ -35,6 +35,7 @@ export default defineConfig({
       { find: /^expo-audio$/, replacement: stub('expo-audio.ts') },
       { find: /^expo-file-system$/, replacement: stub('expo-file-system.ts') },
       { find: /^expo-crypto$/, replacement: stub('expo-crypto.ts') },
+      { find: /^expo-constants$/, replacement: stub('expo-constants.ts') },
       { find: /^expo-device$/, replacement: stub('expo-device.ts') },
       { find: /^expo-clipboard$/, replacement: stub('expo-clipboard.ts') },
       { find: /^expo-document-picker$/, replacement: stub('expo-document-picker.ts') },
