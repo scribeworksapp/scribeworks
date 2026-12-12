@@ -2,11 +2,11 @@
   { "model": "thai", "set": "th-tune", "cap_s": 15, "order": ["token", "turns"], "retry": "thirds@2" },
   { "model": "thai", "set": "th-tune", "cap_s": 28, "order": ["token", "turns"], "retry": ["thirds@2", "halves@2"] },
   { "model": "thai", "set": "th-tune", "cap_s": 15, "order": "token", "retry": ["halves@2", "thirds@1", "thirds@3"] },
-  { "model": "thai", "set": "th-tune", "cap_s": 15, "order": "token", "pad_s": [13, 6] },
-  { "model": "thai", "set": "th-tune", "cap_s": 28, "order": "token", "pad_s": 6 },
   { "model": "sensevoice", "set": "en-tune", "cap_s": 15, "order": ["token", "turns"], "retry": ["thirds@2", "halves@2"] },
   { "model": "parakeet", "set": "en-tune", "cap_s": 15, "order": ["token", "turns"], "decode_level": 0.06, "retry": "thirds@2" },
   { "model": "parakeet", "set": "en-tune", "cap_s": 15, "order": ["token", "turns"], "engine": "1.13.5", "retry": "thirds@2" },
   { "model": "parakeet", "set": "en-tune", "cap_s": 28, "order": "token", "engine": "1.13.5", "retry": "thirds@2" },
-  { "model": "parakeet", "set": "en-tune", "cap_s": 15, "order": ["token", "turns"], "retry": "thirds@2" }
+  { "model": "parakeet", "set": "en-tune", "cap_s": 15, "order": ["token", "turns"], "retry": "thirds@2" },
+  { "model": "thai", "set": "th-tune", "cap_s": 15, "order": "token", "pad_s": [13, 6] },
+  { "model": "thai", "set": "th-tune", "cap_s": 28, "order": "token", "pad_s": 6 }
 ]
