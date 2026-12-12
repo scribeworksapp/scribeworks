@@ -10,17 +10,23 @@ test('g1 first screen shows the account card and the first four groups', async (
   const frame = (await phone.boundingBox())!;
   const tabBar = (await page.getByTestId('tab-bar').boundingBox())!;
   const labels = [
-    'Joel Dickson',
     'Languages & transcription',
     'Speakers & voice',
     'Clean-up & summaries',
     'Recording',
   ];
-  for (const label of labels) {
-    const box = await page.getByText(label, { exact: true }).first().boundingBox();
-    expect(box, `${label} is drawn`).not.toBeNull();
-    expect(box!.y, `${label} starts inside the phone`).toBeGreaterThanOrEqual(frame.y);
-    expect(box!.y + box!.height, `${label} ends above the tab bar`).toBeLessThanOrEqual(tabBar.y);
+  const targets = [
+    { name: 'the account card', locator: page.getByTestId('settings-account-card') },
+    ...labels.map((label) => ({
+      name: label,
+      locator: page.getByText(label, { exact: true }).first(),
+    })),
+  ];
+  for (const { name, locator } of targets) {
+    const box = await locator.boundingBox();
+    expect(box, `${name} is drawn`).not.toBeNull();
+    expect(box!.y, `${name} starts inside the phone`).toBeGreaterThanOrEqual(frame.y);
+    expect(box!.y + box!.height, `${name} ends above the tab bar`).toBeLessThanOrEqual(tabBar.y);
     expect(box!.x + box!.width).toBeLessThanOrEqual(frame.x + frame.width);
   }
 });
