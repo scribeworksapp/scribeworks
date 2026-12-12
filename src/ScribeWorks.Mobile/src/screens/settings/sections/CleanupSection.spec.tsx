@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
-import { createFakeRecordingsApi } from '../../core/upload/fakeUpload';
-import { ServicesProvider } from '../../services/ServicesProvider';
-import { ToastProvider } from '../../theme';
+import { createFakeRecordingsApi } from '../../../core/upload/fakeUpload';
+import { ServicesProvider } from '../../../services/ServicesProvider';
+import { ToastProvider } from '../../../theme';
 import { CleanupSection } from './CleanupSection';
 
 async function setup() {

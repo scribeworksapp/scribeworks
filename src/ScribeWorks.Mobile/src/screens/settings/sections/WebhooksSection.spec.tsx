@@ -1,9 +1,9 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { Linking } from 'react-native';
-import { createFakeSessionStore } from '../../core/session/fakeSessionStore';
-import { createFakeWebhooksApi } from '../../core/webhooks/fakeWebhooksApi';
-import { ServicesProvider } from '../../services/ServicesProvider';
-import { IntegrationsSection } from './IntegrationsSection';
+import { createFakeSessionStore } from '../../../core/session/fakeSessionStore';
+import { createFakeWebhooksApi } from '../../../core/webhooks/fakeWebhooksApi';
+import { ServicesProvider } from '../../../services/ServicesProvider';
+import { WebhooksSection } from './WebhooksSection';
 
 jest.mock('expo-router', () => {
   const { useEffect } = jest.requireActual('react');
@@ -33,7 +33,7 @@ describe('integrations', () => {
     webhooks.summaryValue = { ...webhooks.summaryValue, mineOn: 2, serverCount: 1 };
     await render(
       <ServicesProvider overrides={{ webhooks, session: session() }}>
-        <IntegrationsSection />
+        <WebhooksSection />
       </ServicesProvider>,
     );
     expect(
@@ -49,7 +49,7 @@ describe('integrations', () => {
     const webhooks = createFakeWebhooksApi();
     await render(
       <ServicesProvider overrides={{ webhooks, session: session() }}>
-        <IntegrationsSection />
+        <WebhooksSection />
       </ServicesProvider>,
     );
     expect(await screen.findByText('None yet')).toBeOnTheScreen();
@@ -60,7 +60,7 @@ describe('integrations', () => {
     webhooks.summaryValue = { ...webhooks.summaryValue, mineOn: 2 };
     await render(
       <ServicesProvider overrides={{ webhooks, session: session() }}>
-        <IntegrationsSection />
+        <WebhooksSection />
       </ServicesProvider>,
     );
     expect(await screen.findByText('2 of yours on')).toBeOnTheScreen();
@@ -71,7 +71,7 @@ describe('integrations', () => {
     webhooks.summaryValue = { ...webhooks.summaryValue, serverCount: 3 };
     await render(
       <ServicesProvider overrides={{ webhooks, session: session() }}>
-        <IntegrationsSection />
+        <WebhooksSection />
       </ServicesProvider>,
     );
     expect(await screen.findByText('3 server webhooks also get your recordings')).toBeOnTheScreen();
@@ -82,7 +82,7 @@ describe('integrations', () => {
     webhooks.summaryValue = { ...webhooks.summaryValue, mineOn: 3, mineFailing: 2 };
     await render(
       <ServicesProvider overrides={{ webhooks, session: session() }}>
-        <IntegrationsSection />
+        <WebhooksSection />
       </ServicesProvider>,
     );
     expect(await screen.findByText('2 failing')).toBeOnTheScreen();
@@ -95,7 +95,7 @@ describe('integrations', () => {
     webhooks.summaryValue.settingsUrl = 'https://public.example.org/settings/webhooks';
     await render(
       <ServicesProvider overrides={{ webhooks, session: session() }}>
-        <IntegrationsSection />
+        <WebhooksSection />
       </ServicesProvider>,
     );
     await screen.findByText('None yet');
@@ -108,7 +108,7 @@ describe('integrations', () => {
     webhooks.summaryValue.settingsUrl = 'not an address';
     await render(
       <ServicesProvider overrides={{ webhooks, session: session() }}>
-        <IntegrationsSection />
+        <WebhooksSection />
       </ServicesProvider>,
     );
     expect(
@@ -123,7 +123,7 @@ describe('integrations', () => {
     webhooks.failWith = new Error('offline');
     await render(
       <ServicesProvider overrides={{ webhooks, session: createFakeSessionStore(null) }}>
-        <IntegrationsSection />
+        <WebhooksSection />
       </ServicesProvider>,
     );
     expect(await screen.findByText("Can't reach the server")).toBeOnTheScreen();
@@ -137,7 +137,7 @@ describe('integrations', () => {
     webhooks.failWith = new Error('offline');
     await render(
       <ServicesProvider overrides={{ webhooks, session: session() }}>
-        <IntegrationsSection />
+        <WebhooksSection />
       </ServicesProvider>,
     );
     expect(await screen.findByText("Can't reach the server")).toBeOnTheScreen();

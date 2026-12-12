@@ -1,15 +1,15 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
-import { createAuthHeaderSource } from '../../auth/createAuthHeaderSource';
-import { withSessionAuth } from '../../testing/withSessionAuth';
-import { SCRIBEWORKS_KEY_HEADER } from '../../auth/requestHeaders';
-import { createFakeSessionStore } from '../../core/session/fakeSessionStore';
-import { createFakeEntraSignIn } from '../../signIn/entra/fakeEntraSignIn';
-import { createFakeEntraTokenStore } from '../../signIn/entra/fakeEntraTokenStore';
-import { ServicesProvider } from '../../services/ServicesProvider';
-import { golden } from '../../upload/goldenShape';
-import { ApiFailure } from '../../core/upload/RecordingsApi';
-import { createFakeRecordingsApi } from '../../core/upload/fakeUpload';
+import { createAuthHeaderSource } from '../../../auth/createAuthHeaderSource';
+import { withSessionAuth } from '../../../testing/withSessionAuth';
+import { SCRIBEWORKS_KEY_HEADER } from '../../../auth/requestHeaders';
+import { createFakeSessionStore } from '../../../core/session/fakeSessionStore';
+import { createFakeEntraSignIn } from '../../../signIn/entra/fakeEntraSignIn';
+import { createFakeEntraTokenStore } from '../../../signIn/entra/fakeEntraTokenStore';
+import { ServicesProvider } from '../../../services/ServicesProvider';
+import { golden } from '../../../upload/goldenShape';
+import { ApiFailure } from '../../../core/upload/RecordingsApi';
+import { createFakeRecordingsApi } from '../../../core/upload/fakeUpload';
 import { AccountSection, accountTestIds } from './AccountSection';
 
 // The height of the row a text sits in: the first ancestor whose style sets one.

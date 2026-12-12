@@ -2,10 +2,10 @@ import { fireEvent, render, screen } from '@testing-library/react-native';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { Linking, StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
-import { createFakeAgentsApi, fakeUnusedAgentsPage } from '../../agents/fakeAgentsApi';
-import type { AgentsPage } from '../../agents/agentsApi';
-import { createFakeSessionStore } from '../../core/session/fakeSessionStore';
-import { ServicesProvider } from '../../services/ServicesProvider';
+import { createFakeAgentsApi, fakeUnusedAgentsPage } from '../../../agents/fakeAgentsApi';
+import type { AgentsPage } from '../../../agents/agentsApi';
+import { createFakeSessionStore } from '../../../core/session/fakeSessionStore';
+import { ServicesProvider } from '../../../services/ServicesProvider';
 import { AgentsSection } from './AgentsSection';
 
 jest.mock('expo-router', () => {
@@ -23,7 +23,7 @@ function rowHeight(element: ReturnType<typeof screen.getByText>): number | undef
 }
 
 const golden = (name: string) =>
-  readFileSync(resolve(__dirname, '../../../../contracts/agents', name), 'utf8');
+  readFileSync(resolve(__dirname, '../../../../../contracts/agents', name), 'utf8');
 
 const signedIn = () =>
   createFakeSessionStore({

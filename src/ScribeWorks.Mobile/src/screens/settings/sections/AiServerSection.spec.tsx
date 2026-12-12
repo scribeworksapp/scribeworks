@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react-native';
-import { createFakeAiApi } from '../../core/ai/fakeAiApi';
-import { ApiFailure } from '../../core/upload/RecordingsApi';
-import { ServicesProvider } from '../../services/ServicesProvider';
+import { createFakeAiApi } from '../../../core/ai/fakeAiApi';
+import { ApiFailure } from '../../../core/upload/RecordingsApi';
+import { ServicesProvider } from '../../../services/ServicesProvider';
 import { AiServerSection } from './AiServerSection';
 
 async function setup(prepare?: (ai: ReturnType<typeof createFakeAiApi>) => void) {

@@ -1,12 +1,11 @@
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
-import type { ModelState, ModelStore } from '../../core/transcribe/ModelStore';
-import { createFakeModelStore } from '../../core/transcribe/fakeTranscribe';
-import { createFakeSpeakerSettings } from '../../core/speakers/fakeSpeakerSettings';
-import { createFakeVocabularyStore } from '../../core/vocabulary/fakeVocabularyStore';
-import { ToastProvider } from '../../theme';
-import { ServicesProvider } from '../../services/ServicesProvider';
-import { TranscriptionSection } from './TranscriptionSection';
+import type { ModelState, ModelStore } from '../../../core/transcribe/ModelStore';
+import { createFakeModelStore } from '../../../core/transcribe/fakeTranscribe';
+import { createFakeSpeakerSettings } from '../../../core/speakers/fakeSpeakerSettings';
+import { ToastProvider } from '../../../theme';
+import { ServicesProvider } from '../../../services/ServicesProvider';
+import { SpeakersSection } from './SpeakersSection';
 
 // The height of the row a text sits in: the first ancestor whose style sets one.
 function rowHeight(element: ReturnType<typeof screen.getByText>): number | undefined {
@@ -25,102 +24,15 @@ const renderSection = (models: ModelStore) =>
   render(
     <ToastProvider>
       <ServicesProvider overrides={{ models }}>
-        <TranscriptionSection />
+        <SpeakersSection />
       </ServicesProvider>
     </ToastProvider>,
   );
 
-describe('transcription settings', () => {
-  it('shows download progress', async () => {
-    await renderSection(storeWith({ status: 'downloading', progress: 0.42 }));
-    expect(screen.getByText(/Downloading 42%/)).toBeOnTheScreen();
-    expect(screen.getByRole('progressbar')).toBeOnTheScreen();
-  });
-
-  it('cancels a download in progress', async () => {
-    const cancel = jest.fn();
-    await renderSection({
-      ...storeWith({ status: 'downloading', progress: 0.42 }),
-      cancel,
-    });
-    await fireEvent.press(screen.getByRole('button', { name: 'Cancel download' }));
-    expect(cancel).toHaveBeenCalledWith('whisper-small');
-  });
-
-  it('shows no Cancel unless a download is running', async () => {
-    await renderSection(storeWith({ status: 'missing', progress: 0 }));
-    expect(screen.queryByRole('button', { name: 'Cancel download' })).not.toBeOnTheScreen();
-  });
-
-  it('shows the ready state and the battery rule', async () => {
-    await renderSection(storeWith({ status: 'ready', progress: 1 }));
-    expect(screen.getByText(/On this phone · 375 MB · multilingual/)).toBeOnTheScreen();
-    expect(screen.getByText('Pauses below 20% battery unless charging')).toBeOnTheScreen();
-  });
-
-  it('language picker only for Whisper', async () => {
-    const models = createFakeModelStore();
-    await renderSection(models);
-    expect(screen.getByText('Language')).toBeOnTheScreen();
-    expect(screen.getByText('Detect')).toBeOnTheScreen();
-
-    await act(async () => {
-      await models.select('parakeet-tdt-0.6b-int8');
-    });
-    expect(screen.queryByText('Language')).not.toBeOnTheScreen();
-    expect(screen.getByText('Parakeet TDT 0.6B')).toBeOnTheScreen();
-  });
-
-  it('picks a language', async () => {
-    const models = createFakeModelStore();
-    await renderSection(models);
-    await fireEvent.press(screen.getByText('Language'));
-    await fireEvent.press(screen.getByText('Thai'));
-    expect(models.language()).toBe('th');
-  });
-
-  it('opens the language picker on press, marks the current option and closes on pick', async () => {
-    const models = createFakeModelStore();
-    await renderSection(models);
-    expect(screen.queryAllByRole('radio')).toHaveLength(0);
-    await fireEvent.press(screen.getByText('Language'));
-    expect(screen.getAllByRole('radio').length).toBeGreaterThan(1);
-    expect(screen.getByRole('radio', { name: 'Detect', selected: true })).toBeOnTheScreen();
-    await fireEvent.press(screen.getByRole('radio', { name: 'Thai' }));
-    expect(screen.queryAllByRole('radio')).toHaveLength(0);
-    expect(screen.getByText('Thai')).toBeOnTheScreen();
-  });
-
-  it('shows the vocabulary count and when it synced', async () => {
-    const vocabularyStore = createFakeVocabularyStore({
-      stamp: 's',
-      syncedAt: new Date(Date.now() - 2 * 60000).toISOString(),
-      hotwords: [],
-      counts: { all: 64, mine: 23, server: 41 },
-      rows: [],
-    });
-    await render(
-      <ToastProvider>
-        <ServicesProvider overrides={{ models: createFakeModelStore(), vocabularyStore }}>
-          <TranscriptionSection />
-        </ServicesProvider>
-      </ToastProvider>,
-    );
-    expect(await screen.findByText('64 words')).toBeOnTheScreen();
-    expect(screen.getByText(/synced 2 min ago/)).toBeOnTheScreen();
-  });
-});
-
 describe('transcription settings: P6 rows and S2 sheet', () => {
   it('TranscriptionSection: two-line rows are 56 dp', async () => {
     await renderSection(storeWith({ status: 'ready', progress: 1 }));
-    for (const title of [
-      'Model',
-      'Find speakers on this phone',
-      'Speaker models',
-      'Vocabulary',
-      'When to transcribe',
-    ]) {
+    for (const title of ['Find speakers on this phone', 'Speaker models']) {
       expect(rowHeight(screen.getByText(title))).toBe(56);
     }
   });
@@ -128,15 +40,6 @@ describe('transcription settings: P6 rows and S2 sheet', () => {
   it('TranscriptionSection: Find speakers uses the one-line D15 wording', async () => {
     await renderSection(storeWith({ status: 'ready', progress: 1 }));
     expect(screen.getByText('Off: your server finds them')).toBeOnTheScreen();
-  });
-
-  it('TranscriptionSection: the Model sheet sits outside the clipped card', async () => {
-    await renderSection(storeWith({ status: 'ready', progress: 1 }));
-    await fireEvent.press(screen.getByRole('button', { name: /^Model,/ }));
-    expect(screen.getByTestId('option-sheet')).toBeOnTheScreen();
-    expect(
-      within(screen.getByTestId('section-settings-transcription')).queryByTestId('option-sheet'),
-    ).toBeNull();
   });
 });
 
@@ -150,7 +53,7 @@ describe('speakers on this phone', () => {
         <ServicesProvider
           overrides={{ models: createFakeModelStore(), speakerModels, speakerSettings }}
         >
-          <TranscriptionSection />
+          <SpeakersSection />
         </ServicesProvider>
       </ToastProvider>,
     );
@@ -212,7 +115,7 @@ describe('speakers on this phone', () => {
 
   it('voice-profile-row sits after the Find speakers switch', async () => {
     await renderSection(createFakeModelStore());
-    const section = screen.getByTestId('section-settings-transcription');
+    const section = screen.getByTestId('section-settings-speakers');
     const names = (node: unknown): string[] => {
       const n = node as { props?: Record<string, unknown>; children?: unknown[] };
       const own = [n.props?.testID, n.props?.accessibilityLabel].filter(
