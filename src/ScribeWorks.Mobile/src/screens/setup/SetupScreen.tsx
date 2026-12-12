@@ -1,5 +1,5 @@
-import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { BackHandler, View } from 'react-native';
 import { coreSequence } from '../../core/setup/sequence';
 import type { StepId } from '../../core/setup/types';
@@ -34,16 +34,19 @@ export function SetupScreen() {
   const id = sequence ? sequence[Math.min(index, sequence.length - 1)] : null;
   const leave = () => (router.canGoBack() ? router.back() : router.replace('/'));
 
-  // The system back gesture does what the cross does.
+  // The system back gesture does what the cross does. Only while the wizard is in front: back handlers are app-wide, and
+  // the Done step opens the Record screen on top of this one.
   const askFirst = mode === 'first' && sequence !== null && !asking;
-  useEffect(() => {
-    if (!askFirst) return;
-    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-      setAsking(true);
-      return true;
-    });
-    return () => sub.remove();
-  }, [askFirst]);
+  useFocusEffect(
+    useCallback(() => {
+      if (!askFirst) return;
+      const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+        setAsking(true);
+        return true;
+      });
+      return () => sub.remove();
+    }, [askFirst]),
+  );
 
   // First run: the store always knows the step on screen, so a killed app leaves the unreached steps on the card.
   const shown = mode === 'first' ? id : null;

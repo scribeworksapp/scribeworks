@@ -23,7 +23,7 @@ export function StopSetupSheet({ visible, onKeepGoing, onStop }: StopSetupSheetP
           you can find them in Settings any time.
         </Text>
         <Button variant="primary" label="Keep going" onPress={onKeepGoing} />
-        <Button variant="quiet" label="Stop for now" onPress={onStop} />
+        <Button variant="secondary" label="Stop for now" onPress={onStop} />
       </View>
     </BottomSheet>
   );

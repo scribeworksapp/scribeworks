@@ -65,6 +65,7 @@ const rootIds: Partial<Record<SettingsSectionId, string>> = {
   vocabulary: sectionTestId('vocabulary'),
   speakers: sectionTestId('speakers'),
   'ai-server': sectionTestId('ai-server'),
+  permissions: sectionTestId('permissions'),
   setup: sectionTestId('setup'),
   help: sectionTestId('help'),
   'about-app': sectionTestId('about-app'),
@@ -135,14 +136,6 @@ describe('settings sections', () => {
     expect(hook.result.current).toBe(false);
     const view = await renderSection(whoCanJoin.Component);
     expect(view.toJSON()).toBeNull();
-  });
-
-  it('the placeholders draw nothing until their owners build them', async () => {
-    for (const placeholder of [permissions]) {
-      const view = await renderSection(placeholder.Component);
-      expect(view.toJSON()).toBeNull();
-      await view.unmount();
-    }
   });
 
   it('only the switch rows draw themselves in search', () => {
