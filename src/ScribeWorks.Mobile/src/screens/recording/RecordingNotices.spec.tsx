@@ -227,6 +227,30 @@ describe('RecordingNotices', () => {
     expect(await screen.findByTestId('processing-steps')).toBeOnTheScreen();
   });
 
+  // The browser sweep "status line stays through one visit" covers the Uploaded line; here the summary can't load.
+  it('RecordingNotices: a banner that comes with the end of the upload takes its row', async () => {
+    let held: RecordingsRepo | undefined;
+    await setup({}, undefined, async (repo) => {
+      held = repo;
+      await repo.update('rec-1', { stage: 'uploading', progress: 0.5 });
+    });
+    expect((await screen.findByTestId('status-line')).props.accessibilityLabel).toMatch(
+      /^Uploading 50%/,
+    );
+    expect(screen.queryByTestId('summary-retry')).toBeNull();
+    await act(async () => {
+      await held!.update('rec-1', { stage: 'uploaded', serverId: 'server-1', progress: 1 });
+    });
+    expect(await screen.findByTestId('summary-retry')).toBeOnTheScreen();
+    expect(screen.queryByTestId('status-line')).toBeNull();
+  });
+
+  it('RecordingNotices: an uploaded recording opens with no line', async () => {
+    await setupWithSpeakers({ state: 'done' });
+    await screen.findByTestId('recording-tabs');
+    expect(screen.queryByTestId('status-line')).toBeNull();
+  });
+
   it('RecordingNotices: +N opens the rest in the sheet', async () => {
     const { repo } = await setupWithSpeakers({ state: 'needs_audio' });
     await screen.findByTestId('summary-retry');
