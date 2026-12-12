@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useModelDownload } from '../../screens/settings/sections/SpeechModelSection';
 import { useModelStore } from '../../screens/settings/sections/modelControls';
-import { rankModels } from '../bestModel';
+import { pickModelOnOpen } from '../pickModelOnOpen';
 import { useServices } from '../../services/ServicesProvider';
 import type { StepContext } from '../../settings/types';
 import { radius, SettingsRow, Toggle, useTheme } from '../../theme';
@@ -24,14 +24,29 @@ export function SpeechModelStep({ mode, progress, next, skip, close }: StepBodyP
     [mode, next],
   );
 
-  // The first time the step opens, the first model that fits is picked. After that (the step has an outcome) the
-  // person's own choice stays; the suggestion rows in Settings never switch anything.
+  // The model selected when the step opened: Skip puts it back if the step picked another one.
+  const openedWith = useRef(models.selectedId());
   const firstVisit = useMemo(() => setup.get().steps['speech-model'] === undefined, [setup]);
+  const decided = useRef(false);
   useEffect(() => {
-    if (!firstVisit) return;
-    const fit = rankModels(models.catalog(), models.languages()).find((c) => !c.disabled);
-    if (fit && fit.model.id !== models.selectedId()) void models.select(fit.model.id);
+    if (decided.current) return;
+    decided.current = true;
+    const catalog = models.catalog();
+    const selected = catalog.find((m) => m.id === models.selectedId()) ?? catalog[0];
+    const id = pickModelOnOpen({
+      hasOutcome: !firstVisit,
+      catalog,
+      list: models.languages(),
+      selected,
+      status: models.state(selected.id).status,
+    });
+    if (id) void models.select(id);
   }, [firstVisit, models]);
+
+  const onSkip = () => {
+    if (models.selectedId() !== openedWith.current) void models.select(openedWith.current);
+    skip();
+  };
 
   const selectedId = models.selectedId();
   const status = models.state(selectedId).status;
@@ -51,7 +66,7 @@ export function SpeechModelStep({ mode, progress, next, skip, close }: StepBodyP
       eyebrow="Speech model"
       heading="Which speech model should this phone use?"
       primary={{ label: 'Next', onPress: () => void onNext() }}
-      secondary={{ label: 'Skip', onPress: skip }}
+      secondary={{ label: 'Skip', onPress: onSkip }}
       onClose={close}
     >
       <StepSection id="speech-model" step={step} />

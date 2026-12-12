@@ -1,6 +1,6 @@
 import { StyleSheet, Text, View } from 'react-native';
 import type { ModelInfo } from '../../../../core/transcribe/ModelStore';
-import { languageName } from '../../../../setup/bestModel';
+import { languageName } from '../../../../core/languages/languages';
 import { chromeText, fonts, Icon, radius, space, type, useTheme } from '../../../../theme';
 
 // M7: the selected model doesn't know the default language. The action selects `use`, the first model that does.

@@ -220,4 +220,21 @@ describe('SpeechModelStep: models that fit the languages', () => {
     expect(models.selectedId()).toBe('whisper-small');
     expect(row.props.accessibilityState).toMatchObject({ disabled: true });
   });
+
+  it('Skip puts back the model that was selected before the step opened', async () => {
+    const models = storeWith('missing');
+    await models.setLanguages(onlyThai);
+    const p = await showStep(models, props('first'));
+    await waitFor(() => expect(models.selectedId()).toBe('gigaspeech2-thai'));
+    await fireEvent.press(screen.getByTestId(wizardTestIds.secondary));
+    await waitFor(() => expect(p.skip).toHaveBeenCalled());
+    expect(models.selectedId()).toBe('whisper-small');
+  });
+
+  it('a downloaded model is not swapped when the step opens', async () => {
+    const models = storeWith('ready');
+    await models.setLanguages(onlyThai);
+    await showStep(models, props('first'));
+    expect(models.selectedId()).toBe('whisper-small');
+  });
 });
