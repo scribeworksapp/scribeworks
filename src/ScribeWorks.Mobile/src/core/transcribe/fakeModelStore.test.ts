@@ -31,10 +31,9 @@ describe.each([
   ['real store', realStore],
   ['fake store', createFakeModelStore],
 ])('%s language list', (_name, make) => {
-  it('starts empty, and says detect', () => {
+  it('starts empty', () => {
     const store = make();
     expect(store.languages()).toEqual([]);
-    expect(store.language()).toBe('detect');
   });
 
   it('returns the same array until it changes, and tells subscribers', async () => {
@@ -50,28 +49,9 @@ describe.each([
     await store.setLanguages(next);
     expect(store.languages()).toBe(next);
     expect(store.languages()).toBe(store.languages());
-    expect(store.language()).toBe('en');
     expect(calls).toBe(1);
     await store.setLanguages(next);
     expect(calls).toBe(1);
-  });
-
-  it('keeps the list in order when a single language is set', async () => {
-    const store = make();
-    await store.setLanguages([
-      { code: 'th', on: true },
-      { code: 'en', on: true },
-    ]);
-    await store.setLanguage('en');
-    expect(store.languages()).toEqual([
-      { code: 'th', on: false },
-      { code: 'en', on: true },
-    ]);
-    await store.setLanguage('fr');
-    expect(store.language()).toBe('fr');
-    await store.setLanguage('detect');
-    expect(store.language()).toBe('detect');
-    expect(store.languages().map((item) => item.code)).toEqual(['th', 'en', 'fr']);
   });
 
   it('lists the four models', () => {

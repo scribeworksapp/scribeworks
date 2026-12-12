@@ -60,14 +60,16 @@ describe('SetupSection', () => {
 
   it('RunSetupAgainOpensTheWizardInAgainMode', async () => {
     await open({});
-    expect(screen.getByText('The 6 steps, with your current choices')).toBeOnTheScreen();
+    expect(screen.getByText('The 6 core steps, with your current choices')).toBeOnTheScreen();
     await fireEvent.press(screen.getByRole('button', { name: /^Run setup again/ }));
     expect(mockPush).toHaveBeenCalledWith('/setup?mode=again');
   });
 
-  it('RunSetupAgainSaysSevenForAnAdminWithAdminSteps', async () => {
+  it('RunSetupAgainSaysEightForAnAdminWithAdminSteps', async () => {
     await open({}, true);
-    expect(await screen.findByText('The 8 steps, with your current choices')).toBeOnTheScreen();
+    expect(
+      await screen.findByText('The 8 core steps, with your current choices'),
+    ).toBeOnTheScreen();
   });
 
   it('FinishSettingUpShowsOnlyWhenDismissedWithStepsLeft', async () => {

@@ -165,7 +165,6 @@ describe('modelStore', () => {
       { code: 'th', on: true },
       { code: 'en', on: false },
     ]);
-    expect(restored.language()).toBe('th');
   });
 
   it('turns a saved language of detect into an empty list', async () => {
@@ -173,7 +172,6 @@ describe('modelStore', () => {
     const s = store();
     await s.select('m1');
     expect(s.languages()).toEqual([]);
-    expect(s.language()).toBe('detect');
   });
 
   it('turns a saved language of th into a list with Thai on', async () => {
@@ -181,7 +179,6 @@ describe('modelStore', () => {
     const s = store();
     await s.select('m2');
     expect(s.languages()).toEqual([{ code: 'th', on: true }]);
-    expect(s.language()).toBe('th');
   });
 
   it('keeps a saved list, dropping codes the language table lacks', async () => {

@@ -9,6 +9,7 @@ import {
   removeLanguage,
   setLanguageOn,
 } from '../../../core/languages/list';
+import { knows } from '../../../core/transcribe/modelLanguages';
 import { SettingsAnchor } from '../../../settings/SettingsAnchor';
 import { sectionTestId, type SearchEntry, type SectionModule } from '../../../settings/types';
 import { chromeText, fonts, Icon, radius, space, Tappable, type, useTheme } from '../../../theme';
@@ -29,7 +30,7 @@ export function LanguagesSection() {
   const list = models.languages();
   const catalog = models.catalog();
   const selected = catalog.find((m) => m.id === models.selectedId()) ?? catalog[0];
-  const unknown = (code: string) => !selected.languages.includes(code);
+  const unknown = (code: string) => !knows(selected, code);
   const fallback = defaultLanguage(list);
   // The rows stay where the drag left them until the list has rendered in its new order; then nothing is held.
   const order = list.map((item) => item.code).join(',');

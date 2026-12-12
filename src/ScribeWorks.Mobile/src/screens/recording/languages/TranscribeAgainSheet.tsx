@@ -50,8 +50,11 @@ export function TranscribeAgainSheet({ page }: { page: RecordingPage }) {
       ? languageName(rec.language)
       : 'Any language';
 
-  const usedBefore = rec.engine?.startsWith(enginePrefix)
-    ? rec.engine.slice(enginePrefix.length)
+  // The engine is stored as 'sherpa-onnx:<model id>'; a bare model id counts as well.
+  const usedBefore = rec.engine
+    ? rec.engine.startsWith(enginePrefix)
+      ? rec.engine.slice(enginePrefix.length)
+      : rec.engine
     : null;
   const newModel = usedBefore !== null && usedBefore !== selected.id ? selected : null;
 

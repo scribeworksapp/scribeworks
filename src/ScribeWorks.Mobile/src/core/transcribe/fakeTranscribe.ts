@@ -1,5 +1,5 @@
 import { languages } from '../languages/languages';
-import { defaultLanguage, type LanguageList } from '../languages/list';
+import type { LanguageList } from '../languages/list';
 import type { ModelFiles, ModelInfo, ModelState, ModelStore } from './ModelStore';
 import type { PowerPolicy } from './PowerPolicy';
 import type { Transcriber } from './Transcriber';
@@ -119,15 +119,6 @@ export function createFakeModelStore(): ModelStore {
     },
     languages: () => list,
     setLanguages: setList,
-    // TODO: remove when the screens read the list.
-    language: () => defaultLanguage(list) ?? 'detect',
-    setLanguage: async (code) => {
-      if (code === 'detect') return setList(list.map((item) => ({ ...item, on: false })));
-      const next = list.map((item) => ({ ...item, on: item.code === code }));
-      return setList(
-        next.some((item) => item.code === code) ? next : [...next, { code, on: true }],
-      );
-    },
     state: (): ModelState => ({ status: 'ready', progress: 1 }),
     ensure: async (id, onProgress): Promise<ModelFiles> => {
       onProgress(1);

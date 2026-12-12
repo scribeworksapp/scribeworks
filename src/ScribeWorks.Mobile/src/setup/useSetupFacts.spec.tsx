@@ -105,7 +105,7 @@ describe('useSetupFacts', () => {
 
   it('reads the microphone, the model and the language', async () => {
     const models = createFakeModelStore();
-    await models.setLanguage('th');
+    await models.setLanguages([{ code: 'th', on: true }]);
     const { hook } = await setup(false, { models, permissions: createFakePermissions() });
     await waitFor(() => expect(hook.result.current.micAllowed).toBe(true));
     expect(hook.result.current).toMatchObject({
