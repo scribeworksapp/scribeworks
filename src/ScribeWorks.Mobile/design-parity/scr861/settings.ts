@@ -7,11 +7,7 @@ import type { Services } from '../../src/services/Services';
 import { harness } from '../harnessState';
 import type { Scenario } from '../scenarios';
 
-export const names = [
-  'p5-phone-hands-speakers-to-server',
-  'p6-settings-transcription-speakers',
-  'p7-speaker-models-download',
-] as const;
+export const names = ['p5-phone-hands-speakers-to-server'] as const;
 
 const day = '2026-12-05';
 const frame = (ms = 150) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -84,7 +80,7 @@ function speakerStore(base: ModelStore, state: ModelState): ModelStore {
   return { ...base, state: () => state };
 }
 
-async function seedSettings(state: ModelState): Promise<Partial<Services>> {
+export async function seedSpeakerModels(state: ModelState): Promise<Partial<Services>> {
   const { createFakeModelStore } = await import('../../src/core/transcribe/fakeTranscribe');
   const { speakerModelCatalog } = await import('../../src/models/speakerModelCatalog');
   const base = createFakeModelStore();
@@ -107,22 +103,6 @@ async function scrollToNotice(): Promise<void> {
   await frame(50);
 }
 
-// Scrolls Settings so the Transcription header is at the top of the phone, as in the P6 mock-up.
-async function scrollToTranscription(): Promise<void> {
-  await frame();
-  const page = document.querySelector<HTMLElement>('[data-testid="screen-p6-settings"]');
-  const group = document.querySelector<HTMLElement>(
-    '[data-testid="section-settings-transcription"]',
-  );
-  if (page && group)
-    page.scrollTop += group.getBoundingClientRect().top - page.getBoundingClientRect().top - 36;
-  await frame(50);
-}
-
-const settings = () => import('../../src/screens/settings/SettingsScreen');
-let SettingsScreen: Awaited<ReturnType<typeof settings>>['SettingsScreen'];
-const loadSettings = async () => ({ SettingsScreen } = await settings());
-
 let RecordingScreen: typeof import('../../src/screens/recording/RecordingScreen').RecordingScreen;
 
 export const scenarios: Record<(typeof names)[number], Scenario> = {
@@ -133,22 +113,5 @@ export const scenarios: Record<(typeof names)[number], Scenario> = {
       return seedHandOver();
     },
     after: scrollToNotice,
-  },
-  'p6-settings-transcription-speakers': {
-    Screen: () => createElement(SettingsScreen),
-    seed: async () => {
-      await loadSettings();
-      return seedSettings({ status: 'ready', progress: 1 });
-    },
-    after: scrollToTranscription,
-  },
-  // There is no "Models on this phone" page yet; the closest surface is the Speaker models row, part way through.
-  'p7-speaker-models-download': {
-    Screen: () => createElement(SettingsScreen),
-    seed: async () => {
-      await loadSettings();
-      return seedSettings({ status: 'downloading', progress: 0.4 });
-    },
-    after: scrollToTranscription,
   },
 };

@@ -1,3 +1,20 @@
+import { names as adminAiAreaNames } from './areas/admin-ai';
+import { names as adminJoinAreaNames } from './areas/admin-join';
+import { names as combinedAreaNames } from './areas/combined';
+import { names as settingsAboutAreaNames } from './areas/settings-about';
+import { names as settingsAccountAreaNames } from './areas/settings-account';
+import { names as settingsProcessingAreaNames } from './areas/settings-processing';
+import { names as settingsRecordingAreaNames } from './areas/settings-recording';
+import { names as settingsSearchAreaNames } from './areas/settings-search';
+import { names as setupCardAreaNames } from './areas/setup-card';
+import { names as setupCleanupAreaNames } from './areas/setup-cleanup';
+import { names as setupDoneAreaNames } from './areas/setup-done';
+import { names as setupLanguagesAreaNames } from './areas/setup-languages';
+import { names as setupPermissionsAreaNames } from './areas/setup-permissions';
+import { names as setupSpeakersAreaNames } from './areas/setup-speakers';
+import { names as setupVocabularyAreaNames } from './areas/setup-vocabulary';
+import { names as setupWelcomeAreaNames } from './areas/setup-welcome';
+import { names as setupWhenAreaNames } from './areas/setup-when';
 import { names as voiceNames } from './scr14/voice';
 import { names as progressNames } from './scr861/progress';
 import { names as settingsNames } from './scr861/settings';
@@ -15,9 +32,6 @@ import { names as recTranscriptAreaNames } from './areas/rec-transcript';
 import { names as recordAreaNames } from './areas/record';
 import { names as recorderAreaNames } from './areas/recorder';
 import { names as recordingsAreaNames } from './areas/recordings';
-import { names as settingsLowerAreaNames } from './areas/settings-lower';
-import { names as settingsParityAreaNames } from './areas/settings-parity';
-import { names as settingsTopAreaNames } from './areas/settings-top';
 import { names as sharedAreaNames } from './areas/shared';
 import { names as sourcesSigninAreaNames } from './areas/sources-signin';
 import { names as themeChromeAreaNames } from './areas/theme-chrome';
@@ -43,9 +57,23 @@ export const screenNames = [
   ...recordAreaNames,
   ...recorderAreaNames,
   ...recordingsAreaNames,
-  ...settingsLowerAreaNames,
-  ...settingsParityAreaNames,
-  ...settingsTopAreaNames,
+  ...adminAiAreaNames,
+  ...adminJoinAreaNames,
+  ...combinedAreaNames,
+  ...settingsAboutAreaNames,
+  ...settingsAccountAreaNames,
+  ...settingsProcessingAreaNames,
+  ...settingsRecordingAreaNames,
+  ...settingsSearchAreaNames,
+  ...setupCardAreaNames,
+  ...setupCleanupAreaNames,
+  ...setupDoneAreaNames,
+  ...setupLanguagesAreaNames,
+  ...setupPermissionsAreaNames,
+  ...setupSpeakersAreaNames,
+  ...setupVocabularyAreaNames,
+  ...setupWelcomeAreaNames,
+  ...setupWhenAreaNames,
   ...sharedAreaNames,
   ...sourcesSigninAreaNames,
   ...themeChromeAreaNames,
