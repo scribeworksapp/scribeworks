@@ -6,6 +6,7 @@ import { createMemoryRepo } from '../core/recordings/memoryRepo';
 import type { PipelineStage, SpeakersState } from '../core/recordings/types';
 import { turnsFourSpeakers } from '../core/recordings/speakerRows.fixture';
 import { createFakeThermal } from '../core/transcribe/fakeThermal';
+import type { LanguageSpan } from '../core/languages/spans';
 import { createFakeModelStore, createFakePowerPolicy } from '../core/transcribe/fakeTranscribe';
 import type { Decoder } from '../speech/types';
 import { concat, hiss, speech } from '../speech/test-support/synthetic';
@@ -57,6 +58,8 @@ async function setup(options: {
   speakers?: SpeakersState | 'old';
   decoder?: AudioDecoder;
   engine?: Decoder;
+  models?: ReturnType<typeof createFakeModelStore>;
+  languages?: LanguageSpan[];
   power?: ReturnType<typeof createFakePowerPolicy>;
   thermal?: ReturnType<typeof createFakeThermal>;
 }) {
@@ -67,7 +70,7 @@ async function setup(options: {
       createDecoder: async () => options.engine ?? fakeEngine(),
     }),
     decoder: options.decoder ?? scriptedDecoder(),
-    models: createFakeModelStore(),
+    models: options.models ?? createFakeModelStore(),
     power,
     thermal: options.thermal,
   });
@@ -81,6 +84,7 @@ async function setup(options: {
     audioUri: 'file:///a.m4a',
     mimeType: 'audio/mp4',
     stage: options.stage ?? 'queued',
+    languages: options.languages,
   });
   // Speakers are settled unless a test says otherwise, so the gate lets transcription start.
   const settled = options.speakers ?? 'skipped';
@@ -341,4 +345,49 @@ describe('transcribeStage without turns', () => {
       segments.forEach((s) => expect(s).not.toHaveProperty('speaker'));
     },
   );
+});
+
+describe('transcribeStage languages', () => {
+  function codesEngine(seen: (readonly string[])[]): Decoder {
+    return {
+      modelId: 'whisper-small',
+      decode: async (_samples, codes) => {
+        seen.push(codes);
+        return { text: 'x', language: 'en', ms: 1 };
+      },
+      release: async () => undefined,
+    };
+  }
+
+  it('passes the codes of the span in force at each phrase', async () => {
+    const seen: (readonly string[])[] = [];
+    const { run } = await setup({
+      engine: codesEngine(seen),
+      languages: [
+        { fromMs: 0, codes: ['en'] },
+        { fromMs: 3000, codes: ['en', 'th'] },
+      ],
+    });
+    await run();
+    expect(seen.length).toBe(3);
+    expect(seen[0]).toEqual(['en']);
+    expect(seen.at(-1)).toEqual(['en', 'th']);
+  });
+
+  it('uses the list of the phone for a recording without spans', async () => {
+    const seen: (readonly string[])[] = [];
+    const models = createFakeModelStore();
+    await models.setLanguages([
+      { code: 'th', on: true },
+      { code: 'en', on: false },
+      { code: 'fr', on: true },
+    ]);
+    const { run } = await setup({ engine: codesEngine(seen), models });
+    await run();
+    expect(seen).toEqual([
+      ['th', 'fr'],
+      ['th', 'fr'],
+      ['th', 'fr'],
+    ]);
+  });
 });

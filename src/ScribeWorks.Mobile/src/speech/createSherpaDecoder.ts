@@ -1,5 +1,6 @@
 import { createSTT } from 'react-native-sherpa-onnx/stt';
-import type { ModelFiles } from '../core/transcribe/ModelStore';
+import { whisperCode } from '../core/languages/languages';
+import type { Engine, ModelFiles } from '../core/transcribe/ModelStore';
 import { prepareHotwords, type HotwordFiles, type HotwordOptions } from './hotwords';
 import type { Decoded, Decoder } from './types';
 
@@ -9,8 +10,13 @@ export const STT_THREADS = 4;
 // The spike's starting score (SCR-4); to be tuned on a phone.
 const HOTWORDS_SCORE = 1.5;
 
-const WHISPER_ROLES = ['encoder', 'decoder', 'tokens'];
-const TRANSDUCER_ROLES = ['encoder', 'decoder', 'joiner', 'tokens'];
+// The file roles each engine loads, as the model catalog names them.
+const ROLES = {
+  whisper: ['encoder', 'decoder', 'tokens'],
+  nemo_transducer: ['encoder', 'decoder', 'joiner', 'tokens'],
+  transducer: ['encoder', 'decoder', 'joiner', 'tokens'],
+  sense_voice: ['model', 'tokens'],
+} as const satisfies Record<Engine, readonly string[]>;
 
 function directoryOf(path: string): string {
   return path.slice(0, path.lastIndexOf('/'));
@@ -20,11 +26,6 @@ function directoryOf(path: string): string {
 // file:// URI from expo-file-system becomes a plain path here. A path that is already plain is left as it is.
 function plainPath(path: string): string {
   return path.startsWith('file://') ? decodeURIComponent(path.slice('file://'.length)) : path;
-}
-
-// 'detect' is no hint; whisper's own detection then picks the language per phrase.
-function whisperLanguage(language: string): string {
-  return language === 'detect' ? '' : language;
 }
 
 // Whisper reports a language as its token ('<|en|>'); other engines as a plain code.
@@ -62,8 +63,7 @@ async function createTransducer(
 
 const errorKind = (error: unknown) => (error instanceof Error ? error.name : typeof error);
 
-// A sherpa-onnx offline recogniser over one model: whisper when the model has no joiner file, a nemo transducer
-// (Parakeet) when it has. The binding loads a model from a directory, so the model's files must sit in one (the model
+// A sherpa-onnx offline recogniser over one model; model.engine says which engine it is. The binding loads a model from a directory, so the model's files must sit in one (the model
 // store downloads them side by side).
 export interface HotwordSetup {
   // The phone's write-as words (D7). Only a transducer uses them, and only when a bpe.vocab sits beside the model (D17).
@@ -75,12 +75,9 @@ export interface HotwordSetup {
 // without. Only the kind of error is logged, never the words.
 export async function createSherpaDecoder(
   model: ModelFiles,
-  language: string,
   hotwords?: HotwordSetup,
 ): Promise<Decoder> {
-  const transducer = model.files.joiner !== undefined;
-  const roles = transducer ? TRANSDUCER_ROLES : WHISPER_ROLES;
-  const files = roles.map((role) => {
+  const files = ROLES[model.engine].map((role) => {
     const path = model.files[role];
     if (path === undefined) throw new Error(`The ${model.id} model has no ${role} file.`);
     return path;
@@ -89,34 +86,62 @@ export async function createSherpaDecoder(
   if (files.some((file) => plainPath(directoryOf(file)) !== directory))
     throw new Error(`The ${model.id} model files are not in one folder.`);
 
-  const transducerConfig = {
+  const config = {
     modelPath: { type: 'file' as const, path: directory },
-    modelType: 'nemo_transducer' as const,
     numThreads: STT_THREADS,
   };
-  const whisperConfig = {
-    modelPath: { type: 'file' as const, path: directory },
-    modelType: 'whisper' as const,
-    numThreads: STT_THREADS,
-    modelOptions: { whisper: { language: whisperLanguage(language), task: 'transcribe' as const } },
-  };
-  const stt = transducer
-    ? await createTransducer(transducerConfig, directory, hotwords)
-    : await createSTT(whisperConfig);
+  let stt;
+  switch (model.engine) {
+    case 'whisper':
+      // Created with no hint; decode() sets the language before each phrase.
+      stt = await createSTT({
+        ...config,
+        modelType: 'whisper',
+        modelOptions: { whisper: { language: '', task: 'transcribe' } },
+      });
+      break;
+    case 'nemo_transducer':
+      stt = await createTransducer(
+        { ...config, modelType: 'nemo_transducer' },
+        directory,
+        hotwords,
+      );
+      break;
+    case 'transducer':
+      // TODO: hotwords and the language rules of the Thai model.
+      stt = await createSTT({ ...config, modelType: 'transducer' });
+      break;
+    case 'sense_voice':
+      // TODO: the language hint and the language it heard.
+      stt = await createSTT({ ...config, modelType: 'sense_voice' });
+      break;
+  }
+  // The language last given to Whisper; '' is no hint.
+  let whisperSet = '';
   // Release intent is kept apart from the destroy promise: a failed destroy can be retried, but the recogniser may be
   // half torn down, so the decoder never decodes again once release was asked for.
   let released = false;
   let destroying: Promise<void> | null = null;
   return {
     modelId: model.id,
-    async decode(samples): Promise<Decoded> {
+    async decode(samples, codes): Promise<Decoded> {
       if (released) throw new Error('The decoder was released.');
+      if (model.engine === 'whisper') {
+        // One code is the hint; none or several is detection (D1). A code Whisper doesn't have is no hint.
+        const want = codes.length === 1 ? (whisperCode(codes[0]!) ?? '') : '';
+        if (want !== whisperSet) {
+          await stt.setConfig({ whisperLanguage: want });
+          whisperSet = want;
+        }
+      }
       const started = Date.now();
       const result = await stt.transcribeSamples(Array.from(samples), 16000);
       return {
         text: result.text.trim(),
+        // TODO: the per-engine language rules of K3 (zh as yue, th always, the known code for Parakeet).
         language:
-          languageCode(result.lang) || (transducer && language !== 'detect' ? language : ''),
+          languageCode(result.lang) ||
+          (model.engine !== 'whisper' && codes.length === 1 ? codes[0]! : ''),
         ms: Date.now() - started,
       };
     },

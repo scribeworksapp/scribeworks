@@ -15,6 +15,7 @@ export interface Decoded {
 
 export interface Decoder {
   readonly modelId: string;
-  decode(samples: Float32Array): Promise<Decoded>;
+  // `codes` are the languages on for this phrase; none means any language.
+  decode(samples: Float32Array, codes: readonly string[]): Promise<Decoded>;
   release(): Promise<void>;
 }
