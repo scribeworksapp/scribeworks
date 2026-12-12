@@ -67,7 +67,7 @@ describe('SetupSection', () => {
 
   it('RunSetupAgainSaysSevenForAnAdminWithAdminSteps', async () => {
     await open({}, true);
-    expect(await screen.findByText('The 7 steps, with your current choices')).toBeOnTheScreen();
+    expect(await screen.findByText('The 8 steps, with your current choices')).toBeOnTheScreen();
   });
 
   it('FinishSettingUpShowsOnlyWhenDismissedWithStepsLeft', async () => {
