@@ -71,7 +71,7 @@ export function RecordScreen() {
     useServices();
   const toast = useToast();
   const windowHeight = useWindowDimensions().height;
-  const sourceChip = useRef<View>(null);
+  const sourceChip = useRef<React.ComponentRef<typeof View>>(null);
   // What the last tap asks the toast to say; shown once the screen has laid out the change.
   const pendingToast = useRef<{ text: string; detail?: string; before: string[] } | null>(null);
   const [toastTick, setToastTick] = useState(0);
