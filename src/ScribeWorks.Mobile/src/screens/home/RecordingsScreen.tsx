@@ -572,7 +572,9 @@ const styles = StyleSheet.create({
   groupCard: { borderWidth: 1, borderRadius: radius.card, overflow: 'hidden' },
   note: { paddingHorizontal: space.xs, paddingTop: space.s },
   row: {
-    height: size.listRow2,
+    // 58 at normal text size; grows with the text, so the bar never touches the words.
+    minHeight: size.listRow2,
+    paddingVertical: 9,
     flexDirection: 'row',
     alignItems: 'center',
     gap: space.m,
