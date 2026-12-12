@@ -52,6 +52,7 @@ A JSON list. Any value can be a list, and every combination runs. What you leave
 - **What a cut costs:** speaker changes are hard with or without a cut, so "near a turn cut" against "elsewhere" overstates it. `compare` also scores the words near the base run's cuts in both runs.
 - **Wrong speaker:** the share of aligned words given to the wrong person, after the best one-to-one match of found to real speakers. Some Thai utterances hold two people at once; either one counts as right.
 - **cp:** each person's words against one found speaker's, best pairing. Worked out here, because `meeteval` needs Python headers this laptop doesn't have.
+- **Empty and no words:** pieces the model returned nothing for, and lines that hold no word after normalising, such as Whisper's "(static)". Add the two to compare models.
 - **Slipped:** aligned words more than 2 seconds from the line they were matched to. If this is high, don't trust the speaker numbers.
 - **Intervals:** blocks of 60 seconds of reference, drawn 2,000 times, the same blocks for both runs.
 

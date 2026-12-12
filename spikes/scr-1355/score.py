@@ -11,7 +11,7 @@ from scipy.optimize import linear_sum_assignment
 
 from normalise import TOKENS
 
-VERSION = 2
+VERSION = 3
 BLOCK_S = 60
 NEAR_S = 1.0
 
@@ -170,6 +170,8 @@ def score(reference, language, lines, phrases, cuts):
         "error": (tally["substitute"] + tally["delete"] + tally["insert"]) / total,
         "wrong": tally["substitute"] / total, "missing": tally["delete"] / total, "added": tally["insert"] / total,
         "near": near, "near_is_approximate": language == "th",
+        # Whisper writes "(static)" where another model returns nothing; neither holds a word.
+        "lines_without_words": len(lines) - len({k for _, k in hyps}),
         "aligned": len(aligned), "wrong_speaker": float(wrong_who.sum() / max(1, len(aligned))),
         "cp_error": cp_error(ref_by, hyp_by), "mapping": {str(k): v for k, v in mapping.items()},
         "aligned_over_2s_apart": far / max(1, len(aligned)), "outside_phrases": outside / total,

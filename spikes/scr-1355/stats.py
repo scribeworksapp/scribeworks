@@ -5,6 +5,7 @@ from collections import defaultdict
 import numpy as np
 
 from common import RUNS
+from score import VERSION
 
 DRAWS = 2000
 
@@ -15,6 +16,8 @@ def runs(model=None, set_name=None):
     for path in sorted(RUNS.glob("*.json")):
         r = json.loads(path.read_text())
         s = r["setting"]
+        if r["score"]["version"] != VERSION:
+            raise SystemExit(f"{path.name} was scored by an older scorer: run `run.py rescore` first")
         if (model is None or s["model"] == model) and (set_name is None or r["set"] == set_name):
             out[(r["set"], s["model"], r["tag"])][s["meeting"]] = r
     return dict(out)
@@ -42,6 +45,7 @@ def summary(by_meeting) -> dict:
             "people": " ".join(f"{m['score']['diarization']['people_found']}/{m['score']['diarization']['people_real']}" for m in ms),
             "phrases": total(lambda c: c["phrases"]), "capped": total(lambda c: c["ended_by"].get("cap", 0)),
             "pieces": total(lambda c: c["pieces"]), "empty": total(lambda c: c["empty"]),
+            "no_words": sum(m["score"]["lines_without_words"] for m in ms),
             "limit_hit": total(lambda c: c["limit"]["hit"]), "rescued": total(lambda c: c["limit"]["rescued"]),
             "still_hit": total(lambda c: c["limit"]["still_hit"] + c["limit"]["too_long_to_retry"]),
             "near": {k: _near(ms, k) for k in ("cap", "turn", "pause_end", "after_pause", "rest")}}
@@ -85,14 +89,14 @@ def _pct(v):
 
 
 def print_table(found):
-    print("| set | model | setting | meetings | error % | wrong | missing | added | wrong speaker % | cp % | DER % | people | phrases | at cap | pieces | empty "
+    print("| set | model | setting | meetings | error % | wrong | missing | added | wrong speaker % | cp % | DER % | people | phrases | at cap | pieces | empty | no words "
           "| token limit | rescued | still cut | near cap % (n) | near turn cut | near pause end | after pause | elsewhere | outside phrases % | slipped % |")
-    print("|" + "---|" * 26)
+    print("|" + "---|" * 27)
     for (set_name, model, name), by_meeting in sorted(found.items()):
         s = summary(by_meeting)
         near = " | ".join(f"{_pct(v)} ({n})" for v, n in s["near"].values())
         print(f"| {set_name} | {model} | {name} | {s['meetings']} | {_pct(s['error'])} | {_pct(s['wrong'])} | {_pct(s['missing'])} | {_pct(s['added'])} "
-              f"| {_pct(s['wrong_speaker'])} | {_pct(s['cp_error'])} | {_pct(s['der'])} | {s['people']} | {s['phrases']} | {s['capped']} | {s['pieces']} | {s['empty']} "
+              f"| {_pct(s['wrong_speaker'])} | {_pct(s['cp_error'])} | {_pct(s['der'])} | {s['people']} | {s['phrases']} | {s['capped']} | {s['pieces']} | {s['empty']} | {s['no_words']} "
               f"| {s['limit_hit']} | {s['rescued']} | {s['still_hit']} | {near} | {_pct(s['outside_phrases'])} | {_pct(s['slipped'])} |")
 
 
