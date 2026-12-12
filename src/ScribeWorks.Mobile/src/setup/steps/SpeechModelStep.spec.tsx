@@ -83,7 +83,7 @@ describe('SpeechModelStep', () => {
 
   it('ParakeetIsGreyedForANonEnglishLanguage', async () => {
     const models = storeWith('ready');
-    await models.setLanguage('th');
+    await models.setLanguages([{ code: 'th', on: true }]);
     await showStep(models, props('again'));
     expect(screen.getByRole('radio', { name: 'Parakeet TDT 0.6B' })).toBeDisabled();
     expect(screen.getAllByText("Doesn't know Thai").length).toBeGreaterThan(0);

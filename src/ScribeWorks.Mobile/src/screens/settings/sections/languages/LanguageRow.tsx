@@ -23,6 +23,7 @@ import {
   useReduceMotion,
   useTheme,
 } from '../../../../theme';
+import { languageTag } from '../../../../core/languages/languages';
 import { dropIndex, releaseDrag, shiftFor } from './dragOrder';
 
 // What every row of the list shares while one is held: which row, how far it moved, where it would land, and how tall
@@ -251,7 +252,7 @@ export function LanguageRow({
                   },
                 ]}
               >
-                {code.toUpperCase()}
+                {languageTag(code)}
               </Text>
             </View>
             <Text {...chromeText} style={[type.small, { color: colors.inkMuted }]}>

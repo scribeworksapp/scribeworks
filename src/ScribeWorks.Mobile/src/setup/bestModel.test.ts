@@ -2,11 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { modelCatalog } from '../models/modelCatalog';
 import type { LanguageList } from '../core/languages/list';
 import {
-  bestModelId,
-  isBestFit,
   missingDefault,
-  modelCoverage,
-  phoneLanguage,
   rankModels,
   suggestion,
 } from './bestModel';
@@ -14,7 +10,6 @@ import {
 const catalog = modelCatalog.map((m) => m.info);
 const byId = (id: string) => catalog.find((m) => m.id === id)!;
 const whisper = byId('whisper-small');
-const parakeet = byId('parakeet-tdt-0.6b-int8');
 const thai = byId('gigaspeech2-thai');
 const senseVoice = byId('sense-voice-small');
 const list = (...codes: string[]): LanguageList => codes.map((code) => ({ code, on: true }));
@@ -22,32 +17,6 @@ const rows = (l: LanguageList) =>
   rankModels(catalog, l).map((c) => [c.model.id, c.badge, c.covers, c.warning, c.disabled]);
 
 describe('bestModel', () => {
-  it('marks Whisper small as the best fit', () => {
-    expect(bestModelId).toBe('whisper-small');
-    expect(isBestFit(whisper)).toBe(true);
-    expect(isBestFit(parakeet)).toBe(false);
-  });
-
-  it('greys Parakeet for a language other than English or Detect', () => {
-    expect(modelCoverage(parakeet, 'th')).toEqual({
-      covers: 'English only · faster',
-      disabled: true,
-    });
-    expect(modelCoverage(parakeet, 'en').disabled).toBe(false);
-    expect(modelCoverage(parakeet, 'detect').disabled).toBe(false);
-  });
-
-  it('says what Whisper covers', () => {
-    expect(modelCoverage(whisper, 'th').covers).toBe('Covers Thai');
-    expect(modelCoverage(whisper, 'detect').covers).toBe('Covers many languages');
-  });
-
-  it('maps the phone locale to a Whisper language', () => {
-    expect(phoneLanguage('th-TH')).toBe('th');
-    expect(phoneLanguage('en_US')).toBe('en');
-    expect(phoneLanguage('sv-SE')).toBeNull();
-  });
-
   describe('rankModels', () => {
     it('suggests the Thai model for Thai then English, with a warning', () => {
       expect(rows(list('th', 'en'))).toEqual([

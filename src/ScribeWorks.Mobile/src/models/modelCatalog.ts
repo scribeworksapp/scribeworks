@@ -218,23 +218,3 @@ export const modelCatalog: CatalogModel[] = [
 ];
 
 export const defaultModelId = modelCatalog[0].info.id;
-
-// 'detect' first, then the languages the language picker offers for Whisper.
-export const whisperLanguages: { code: string; name: string }[] = [
-  { code: 'detect', name: 'Detect' },
-  { code: 'en', name: 'English' },
-  { code: 'th', name: 'Thai' },
-  { code: 'es', name: 'Spanish' },
-  { code: 'fr', name: 'French' },
-  { code: 'de', name: 'German' },
-  { code: 'it', name: 'Italian' },
-  { code: 'pt', name: 'Portuguese' },
-  { code: 'nl', name: 'Dutch' },
-  { code: 'ru', name: 'Russian' },
-  { code: 'ja', name: 'Japanese' },
-  { code: 'ko', name: 'Korean' },
-  { code: 'zh', name: 'Chinese' },
-  { code: 'hi', name: 'Hindi' },
-  { code: 'id', name: 'Indonesian' },
-  { code: 'vi', name: 'Vietnamese' },
-];
