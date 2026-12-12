@@ -1,8 +1,8 @@
 import { Linking, StyleSheet, View } from 'react-native';
 import { REPO_URL, versionWithBuild } from '../../../settings/summaries/about';
 import { SettingsAnchor } from '../../../settings/SettingsAnchor';
-import type { SearchEntry, SectionModule } from '../../../settings/types';
-import { radius, SettingsRow, useTheme } from '../../../theme';
+import { sectionTestId, type SearchEntry, type SectionModule } from '../../../settings/types';
+import { Icon, radius, SettingsRow, useTheme } from '../../../theme';
 
 export const GUIDES_URL = 'https://docs.scribeworks.app';
 
@@ -18,13 +18,16 @@ export function HelpSection() {
   const { colors } = useTheme();
   const divider = [styles.divider, { borderColor: colors.edge }];
   return (
-    <View style={[styles.root, { backgroundColor: colors.panel, borderColor: colors.edge }]}>
+    <View
+      testID={sectionTestId('help')}
+      style={[styles.root, { backgroundColor: colors.panel, borderColor: colors.edge }]}
+    >
       <SettingsAnchor rowId="help.guides">
         <SettingsRow
           testID="help-guides"
           title="Guides"
           description="docs.scribeworks.app"
-          icon="external"
+          right={<Icon name="external" color={colors.inkMuted} size={20} />}
           onPress={() => open(GUIDES_URL)}
         />
       </SettingsAnchor>
@@ -34,7 +37,7 @@ export function HelpSection() {
             testID="help-feedback"
             title="Send feedback"
             description="With this phone's app version attached"
-            icon="external"
+            chevron
             onPress={() => open(feedbackUrl())}
           />
         </View>

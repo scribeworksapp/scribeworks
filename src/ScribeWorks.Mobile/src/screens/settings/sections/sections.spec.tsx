@@ -65,6 +65,9 @@ const rootIds: Partial<Record<SettingsSectionId, string>> = {
   vocabulary: sectionTestId('vocabulary'),
   speakers: sectionTestId('speakers'),
   'ai-server': sectionTestId('ai-server'),
+  setup: sectionTestId('setup'),
+  help: sectionTestId('help'),
+  'about-app': sectionTestId('about-app'),
 };
 
 function renderSection(Component: ComponentType) {
