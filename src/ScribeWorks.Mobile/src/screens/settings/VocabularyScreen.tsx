@@ -138,12 +138,6 @@ export function VocabularyScreen() {
             ),
           }}
         />
-        {offline ? (
-          <Text style={[type.small, { color: colors.danger }]}>
-            {"Couldn't reach the server. Showing the list from the last sync."}
-          </Text>
-        ) : null}
-
         <View
           style={[styles.search, { borderColor: colors.edgeStrong, backgroundColor: colors.panel }]}
         >
@@ -167,18 +161,23 @@ export function VocabularyScreen() {
             />
           ))}
         </View>
-        {synced ? (
-          <Text testID="vocabulary-synced" style={[type.small, { color: colors.inkMuted }]}>
-            Synced {synced}
-          </Text>
-        ) : null}
+        <Text
+          testID="vocabulary-synced"
+          numberOfLines={1}
+          style={[type.small, styles.status, { color: offline ? colors.danger : colors.inkMuted }]}
+        >
+          {offline ? "Couldn't reach the server" : synced ? `Synced ${synced}` : '\u200b'}
+        </Text>
 
         {loaded && vocabulary === null ? (
           <Text style={[type.body, { color: colors.inkMuted }]}>
             No words yet. They appear here after the first sync.
           </Text>
         ) : (
-          <View style={[styles.list, { backgroundColor: colors.panel, borderColor: colors.edge }]}>
+          <View
+            testID="vocabulary-rows"
+            style={[styles.list, { backgroundColor: colors.panel, borderColor: colors.edge }]}
+          >
             {rows.map((row, i) => (
               <VocabularyRow
                 key={row.id}
@@ -230,4 +229,6 @@ const styles = StyleSheet.create({
   list: { borderWidth: 1, borderRadius: radius.card, overflow: 'hidden' },
   empty: { padding: space.l },
   note: { paddingHorizontal: space.xs },
+  // One line that is always there; pulled up under the chips so it reads as theirs when it is empty.
+  status: { marginTop: -space.xs },
 });
