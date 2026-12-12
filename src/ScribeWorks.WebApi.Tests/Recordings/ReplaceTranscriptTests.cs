@@ -209,8 +209,9 @@ public class ReplaceTranscriptTests : SpeakersApiFixture
     [Test]
     public async Task Replace_WithThaiLines_ShouldShowTheNewTextOnPageDownloadAndSearch()
     {
-        var id = await CreateAsync();
-        (await SearchHitsAsync("oldzebra")).ShouldBeGreaterThan(0);
+        var token = $"zebra{Guid.NewGuid():N}";
+        var id = await CreateAsync(text: token);
+        (await SearchHitsAsync(token)).ShouldBeGreaterThan(0);
         var (lines, block) = ThaiLinesAndBlock();
 
         var response = await PutAsync(id, ReplaceBody(lines, block));
@@ -223,10 +224,9 @@ public class ReplaceTranscriptTests : SpeakersApiFixture
         page["title"]!.GetValue<string>().ShouldBe("Weekly planning");
         var download = await (await Client.GetAsync($"/api/recordings/{id}/transcript?format=txt")).Content.ReadAsStringAsync();
         ThaiLines.ShouldAllBe(l => download.Contains(l.Text, StringComparison.Ordinal));
-        download.ShouldNotContain("oldzebra");
-        (await SearchHitsAsync("oldzebra")).ShouldBe(0);
-        (await SearchHitsAsync("opening")).ShouldBe(0);
-        (await SearchHitsAsync("ขอบคุณมาก")).ShouldBeGreaterThan(0);
+        download.ShouldNotContain(token);
+        (await SearchHitsAsync(token)).ShouldBe(0);
+        (await SearchHitsAsync("ขอบคุณมากครับ")).ShouldBeGreaterThan(0);
 
         var stored = await InDbAsync(db => db.Recordings.AsNoTracking().SingleAsync(r => r.Id == id));
         stored.Language.ShouldBe("th");
