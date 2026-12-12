@@ -12,6 +12,7 @@ import { SystemBars } from '../src/navigation/SystemBars';
 import { LockedSyncHost } from '../src/services/LockedSyncHost';
 import { PipelineHost } from '../src/services/PipelineHost';
 import { ServicesProvider } from '../src/services/ServicesProvider';
+import { SetupLauncher } from '../src/setup/SetupLauncher';
 import { SessionGate } from '../src/services/SessionGate';
 import { firstSharedFile } from '../src/sources/file/shareIntake';
 import { FeedbackRoot } from '../src/theme';
@@ -58,6 +59,7 @@ export default function RootLayout() {
           <LockedSyncHost />
           <SessionGate>
             <ShareIntentRedirect />
+            <SetupLauncher />
             <SystemBars />
             <RootStack />
           </SessionGate>

@@ -33,6 +33,7 @@ import { ProgressBar } from '../../theme/ProgressBar';
 import { runProgress } from '../../core/pipeline/runProgress';
 import { StatePill } from '../../theme/StatePill';
 import { LockScreenTag } from '../shared/LockScreenTag';
+import { FinishSetupCard } from './FinishSetupCard';
 import { screenTestIds } from '../screenTestIds';
 import { filterRecordings } from './filterRecordings';
 import { recordingHref } from '../recording/recordingPreview';
@@ -233,6 +234,7 @@ export function RecordingsScreen({ now = () => new Date() }: { now?: () => Date 
           ))}
         </ScrollView>
       )}
+      <FinishSetupCard />
       {paired && !bluetoothAllowed ? (
         <Tappable
           testID="bluetooth-card"
