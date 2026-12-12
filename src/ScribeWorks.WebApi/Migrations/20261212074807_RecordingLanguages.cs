@@ -27,13 +27,9 @@ namespace ScribeWorks.WebApi.Migrations
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
-            migrationBuilder.DropColumn(
-                name: "Language",
-                table: "RecordingSegments");
-
-            migrationBuilder.DropColumn(
-                name: "Languages",
-                table: "Recordings");
+            // DropColumn rebuilds the table on SQLite, which loses the triggers that keep RecordingSegmentsFts in step.
+            migrationBuilder.Sql("""ALTER TABLE "RecordingSegments" DROP COLUMN "Language";""");
+            migrationBuilder.Sql("""ALTER TABLE "Recordings" DROP COLUMN "Languages";""");
         }
     }
 }
