@@ -1,4 +1,5 @@
 using System.Text;
+using ScribeWorks.WebApi.Features.Vocabulary;
 
 namespace ScribeWorks.WebApi.Features.Cleanup.Engine;
 
@@ -32,6 +33,13 @@ public static class MeaningGuard
         var kept = rawUnits.Count(cleanUnits.Contains);
         return (double)kept / rawUnits.Count >= ThresholdFor(mode);
     }
+
+    // A listed term that stands in the raw text (after the vocabulary pass) must still stand in the clean text, spelt as listed.
+    // A model that swaps a name for another, or shortens one, loses the line to the raw text even when most words survive.
+    public static bool KeepsTerms(string raw, string clean, MergedVocabulary vocabulary)
+        => vocabulary.Terms.All(t => string.IsNullOrWhiteSpace(t.WriteAs)
+            || !raw.Contains(t.WriteAs, StringComparison.Ordinal)
+            || clean.Contains(t.WriteAs, StringComparison.Ordinal));
 
     private static List<string> ContentWords(string text) => [.. Words(text).Where(w => !Fillers.Contains(w))];
 

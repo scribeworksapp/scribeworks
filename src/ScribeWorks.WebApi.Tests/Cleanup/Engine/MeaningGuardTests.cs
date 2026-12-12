@@ -1,4 +1,5 @@
 using ScribeWorks.WebApi.Features.Cleanup.Engine;
+using ScribeWorks.WebApi.Features.Vocabulary;
 
 namespace ScribeWorks.WebApi.Tests.Cleanup.Engine;
 
@@ -76,5 +77,17 @@ public class MeaningGuardTests
     {
         MeaningGuard.Keep(raw, withoutFillers, CleanupMode.Light).ShouldBeTrue(language);
         MeaningGuard.Keep(raw, withoutContent, CleanupMode.Light).ShouldBeFalse(language);
+    }
+
+    [Test]
+    public void MeaningGuard_WhenAListedTermIsReplacedOrShortened_ShouldNotKeepTheLine()
+    {
+        var term = new MergedTerm(Guid.NewGuid(), "PostgreSQL", [], "mine", false, null);
+        var vocabulary = new MergedVocabulary([term], VocabularyResolver.StampOf([term]));
+        var raw = "we upgrade PostgreSQL in January and the team owns the plan";
+
+        MeaningGuard.KeepsTerms(raw, "We upgrade PostgreSQL in January, and the team owns the plan.", vocabulary).ShouldBeTrue();
+        MeaningGuard.KeepsTerms(raw, "We upgrade Postgres in January, and the team owns the plan.", vocabulary).ShouldBeFalse();
+        MeaningGuard.KeepsTerms("we upgrade in January", "We upgrade in January.", vocabulary).ShouldBeTrue();
     }
 }
