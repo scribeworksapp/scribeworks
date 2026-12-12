@@ -1,21 +1,41 @@
 import { render, screen } from '@testing-library/react-native';
+import { createFakeAdminSetupApi } from '../../../core/admin/fakeAdminSetupApi';
 import { createFakeAiApi } from '../../../core/ai/fakeAiApi';
 import { ApiFailure } from '../../../core/upload/RecordingsApi';
+import { ToastProvider } from '../../../theme';
 import { ServicesProvider } from '../../../services/ServicesProvider';
 import { AiServerSection } from './AiServerSection';
 
-async function setup(prepare?: (ai: ReturnType<typeof createFakeAiApi>) => void) {
+// The default reader is a member: the setup form shows only when a test makes the reader an admin.
+async function setup(prepare?: (ai: ReturnType<typeof createFakeAiApi>) => void, admin = false) {
   const ai = createFakeAiApi();
   prepare?.(ai);
+  const adminSetup = createFakeAdminSetupApi();
+  if (admin) adminSetup.view.aiProvider.show = true;
+  else adminSetup.failWith('setup', new ApiFailure('offline'));
   await render(
-    <ServicesProvider overrides={{ ai }}>
-      <AiServerSection />
-    </ServicesProvider>,
+    <ToastProvider>
+      <ServicesProvider overrides={{ ai, adminSetup }}>
+        <AiServerSection />
+      </ServicesProvider>
+    </ToastProvider>,
   );
   return ai;
 }
 
 describe('AI on your server', () => {
+  it('AdminWithNoProviderSeesTheSetup', async () => {
+    await setup(undefined, true);
+    expect(await screen.findByTestId('ai-provider-setup')).toBeOnTheScreen();
+    expect(screen.getByText('Check key')).toBeOnTheScreen();
+  });
+
+  it('MemberSeesReadOnlyRows', async () => {
+    await setup();
+    expect(await screen.findByText('Summary')).toBeOnTheScreen();
+    expect(screen.queryByTestId('ai-provider-setup')).not.toBeOnTheScreen();
+  });
+
   it('ShouldShowEachTaskWithWhere', async () => {
     await setup();
     expect(await screen.findByText('Summary')).toBeOnTheScreen();
