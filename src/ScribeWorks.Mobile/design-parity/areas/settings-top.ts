@@ -21,6 +21,8 @@ export const scenarios: Record<(typeof names)[number], Scenario> = {
     sheet: {
       open: async (page) => {
         await page.getByRole('button', { name: /^Model,/ }).click();
+        // The backdrop has to be drawn before it can be lifted.
+        await page.getByText('Parakeet TDT 0.6B').first().waitFor();
         await page.evaluate(() => {
           for (const el of document.querySelectorAll<HTMLElement>('*')) {
             if (getComputedStyle(el).backgroundColor === 'rgba(0, 0, 0, 0.4)') {

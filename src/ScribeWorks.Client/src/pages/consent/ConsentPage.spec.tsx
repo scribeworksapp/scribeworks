@@ -12,11 +12,13 @@ async function recordCalls(page: Page) {
 }
 
 // The page hands the browser to the agent's redirect; answer that request so nothing leaves the host.
+// Wait for the page to land, not only for the request: the next test reuses this page, and a redirect still
+// under way breaks its first navigation.
 async function captureRedirect(page: Page) {
   await page.route('https://claude.ai/**', (handler) =>
     handler.fulfill({ contentType: 'text/html', body: 'agent' }),
   );
-  return page.waitForRequest('https://claude.ai/**');
+  await page.waitForURL('https://claude.ai/**');
 }
 
 test('asks a signed-out visitor to sign in, naming the agent', async ({ mount }) => {
@@ -101,7 +103,8 @@ test('allows with rename and follows the redirect', async ({ mount, page }) => {
   });
   const redirect = captureRedirect(page);
   await component.getByRole('button', { name: 'Allow' }).click();
-  expect((await redirect).url()).toBe('https://claude.ai/callback?code=abc123&state=xyz');
+  await redirect;
+  expect(page.url()).toBe('https://claude.ai/callback?code=abc123&state=xyz');
   expect(calls).toContain('POST /api/oauth/consent/r1 {"allow":true,"rename":true}');
 });
 

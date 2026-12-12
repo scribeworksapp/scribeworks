@@ -87,7 +87,7 @@ export function ProfileStatus(props: ProfileStatusProps) {
         <StatePill state={page.state} />
       </div>
       <Body {...props} />
-      {page.state !== 'off' && <RetentionLinks page={page} />}
+      {page.state !== 'off' && page.state !== 'ready' && <RetentionLinks page={page} />}
     </section>
   );
 }

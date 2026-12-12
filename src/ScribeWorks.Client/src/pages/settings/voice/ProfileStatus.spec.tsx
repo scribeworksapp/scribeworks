@@ -56,6 +56,11 @@ test('Status_WhenReady_ShouldShowMadeHowConsentAndEveryPlace', async ({ mount, p
   await expect(page.getByText(ready.profile?.howLabel ?? '', { exact: true })).toBeVisible();
   await expect(page.getByText(ready.profile?.consentLabel ?? '', { exact: true })).toBeVisible();
   await expect(page.getByText(ready.profile?.expiresLabel ?? '', { exact: true })).toBeVisible();
+  await expect(page.getByText('Voice profiles and the law')).toHaveCount(1);
+  await expect(
+    page.getByRole('link', { name: 'Voice profiles and the law', exact: true }),
+  ).toHaveAttribute('href', ready.consent.lawUrl);
+  await expect(page.getByTestId('retention-links')).toHaveCount(0);
   const places = page.getByTestId('voice-place');
   await expect(places).toHaveCount(4);
   await expect(places.nth(0)).toContainText('This server');
