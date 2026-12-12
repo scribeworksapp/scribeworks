@@ -120,46 +120,43 @@ export function PermissionsSection() {
                   description={row.description}
                   wrapDescription
                   right={
-                    <View style={styles.slot}>
-                      {/* The widest state (refused) laid out unseen: the slot, and so the description's width, stay put. */}
-                      <View
-                        style={styles.sizer}
-                        accessibilityElementsHidden
-                        importantForAccessibility="no-hide-descendants"
-                      >
-                        <View style={styles.refused}>
-                          <Status state="denied" title={row.title} />
-                          <Button
-                            variant="secondary"
-                            size="small"
-                            label="Open settings"
-                            onPress={() => undefined}
-                          />
+                    state === 'allowed' || state === 'ask' ? (
+                      <View style={styles.slot}>
+                        {/* The wider of Allow and Allowed, laid out unseen, so the description's width stays put. */}
+                        <View
+                          style={styles.sizer}
+                          accessibilityElementsHidden
+                          importantForAccessibility="no-hide-descendants"
+                        >
+                          <View style={styles.status}>
+                            <Icon name="check" color="transparent" size={18} />
+                            <Text style={type.small}>Allowed</Text>
+                          </View>
                         </View>
-                      </View>
-                      {state === 'allowed' ? (
-                        <Status state={state} title={row.title} />
-                      ) : state === 'ask' ? (
-                        <Button
-                          variant={row.variant}
-                          size="small"
-                          label="Allow"
-                          onPress={() => void request(row.id)}
-                          testID={`permission-allow-${row.id}`}
-                        />
-                      ) : (
-                        <View style={styles.refused}>
+                        {state === 'allowed' ? (
                           <Status state={state} title={row.title} />
+                        ) : (
                           <Button
-                            variant="secondary"
+                            variant={row.variant}
                             size="small"
-                            label="Open settings"
-                            onPress={() => void openSettings(row.id)}
-                            testID={`permission-open-settings-${row.id}`}
+                            label="Allow"
+                            onPress={() => void request(row.id)}
+                            testID={`permission-allow-${row.id}`}
                           />
-                        </View>
-                      )}
-                    </View>
+                        )}
+                      </View>
+                    ) : (
+                      <View style={styles.refused}>
+                        <Status state={state} title={row.title} />
+                        <Button
+                          variant="secondary"
+                          size="small"
+                          label="Open settings"
+                          onPress={() => void openSettings(row.id)}
+                          testID={`permission-open-settings-${row.id}`}
+                        />
+                      </View>
+                    )
                   }
                 />
               </View>
