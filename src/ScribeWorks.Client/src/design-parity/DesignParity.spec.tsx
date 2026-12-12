@@ -183,3 +183,25 @@ test.describe('design parity: W1 and W2 of SCR-861, speakers found on the phone'
     });
   }
 });
+
+const languagesRecordingId = (fixture('recording-page-languages') as { id: string }).id;
+
+test.describe('design parity: W1 of SCR-1128, languages on the recording page', () => {
+  for (const scheme of ['light', 'dark'] as const) {
+    test(`scr1128-w1-languages (${scheme})`, async ({ mount, page }) => {
+      await page.emulateMedia({ colorScheme: scheme });
+      await serve(page, 'me', {
+        [`/api/recordings/${languagesRecordingId}`]: 'recording-page-languages',
+      });
+      await mount(<DesignParityStory />, {
+        hooksConfig: { route: `/recordings/${languagesRecordingId}` },
+      });
+
+      await page.getByRole('button', { name: 'English, Thai', exact: true }).hover();
+      await expect(page.getByText('The summary is in English.')).toBeVisible();
+      await expect(page).toHaveScreenshot(`scr1128-w1-languages-${scheme}.png`, {
+        fullPage: true,
+      });
+    });
+  }
+});
