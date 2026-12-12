@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { heardNames, languageDetails, lineTags, sharePercents } from './languageSummary';
 
 const seg = (text: string, language?: string) => ({ startMs: 0, endMs: 1, text, language });
-const thai = 'สวัสดีครับ'.repeat(8);
+const thai = 'สวัสดีครับ'.repeat(2);
 
 describe('lineTags', () => {
   it('ShouldTagOnlyLinesOutsideTheMainLanguageWhenMixed', () => {
