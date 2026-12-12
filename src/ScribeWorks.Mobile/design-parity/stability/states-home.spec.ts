@@ -4,7 +4,7 @@ import { expectStableLayout } from '../stability';
 test('recorder card keeps its height from nearby to copying to done', async ({ page }) => {
   await expectStableLayout(page, {
     screen: 'stab-states-home-recorder-card',
-    values: ['nearby', 'copying:0', 'copying:0.33', 'copying:1', 'done'],
+    values: ['nearby', 'nearby-nobattery', 'copying:0', 'copying:0.33', 'copying:1', 'done'],
     watch: ['device-card-p1', 'device-meta-p1', 'recording-row-rec-1'],
   });
   // The sweep reaches the states: the pill and the bar are there while copying and gone otherwise.
@@ -19,6 +19,9 @@ test('recorder card keeps its height from nearby to copying to done', async ({ p
   await expect(page.getByTestId('device-card-p1').getByRole('progressbar')).toHaveCount(0);
   await open('done');
   await expect(page.getByTestId('device-meta-p1')).toContainText('0 new recordings');
+  await open('nearby-nobattery');
+  await expect(page.getByTestId('device-meta-p1')).toContainText('3 new recordings');
+  await expect(page.getByTestId('device-meta-p1')).not.toContainText('battery 64%');
 });
 
 const stages = [
@@ -106,9 +109,25 @@ test('device rows keep their height whether next, copying or copied', async ({ p
 test('the facts line holds as battery, storage and firmware arrive', async ({ page }) => {
   await expectStableLayout(page, {
     screen: 'stab-states-home-device-facts',
-    values: ['nearby', 'battery', 'storage', 'firmware', 'away'],
+    values: ['none', 'nearby', 'battery', 'storage', 'firmware', 'away'],
     watch: ['device-facts', 'device-list'],
   });
+  // Each state is reached: the text only that state shows (none shows neither the pill nor a fact).
+  for (const [live, shows, hides] of [
+    ['none', '', 'Nearby'],
+    ['nearby', 'Nearby', 'Battery 100%'],
+    ['battery', 'Battery 100%', 'Storage'],
+    ['storage', 'Storage 100% used', 'fw 1.7.123'],
+    ['firmware', 'fw 1.7.123', ''],
+    ['away', 'Storage 100% used', 'Nearby'],
+  ]) {
+    await page.goto(`/?screen=stab-states-home-device-facts&live=${live}`);
+    await expect(page.getByTestId('phone')).toHaveAttribute('data-ready', 'yes');
+    const facts = page.getByTestId('device-facts');
+    if (shows) await expect(facts).toContainText(shows);
+    else await expect(facts).toHaveText(/^\u200b?$/);
+    if (hides) await expect(facts).not.toContainText(hides);
+  }
 });
 
 // Not allowed stacks the status over Open settings and is up to 4 dp taller (276 vs 274 at 360 dp), which is reported, not
