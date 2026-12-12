@@ -49,6 +49,7 @@ export function AddLanguageSheet({
       title="Add a language"
       scroll
       keyboard
+      fill
       testID="add-language-sheet"
     >
       <View style={styles.body}>
