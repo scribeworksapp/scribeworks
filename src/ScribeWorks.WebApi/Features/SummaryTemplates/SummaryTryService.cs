@@ -95,7 +95,7 @@ public sealed class SummaryTryService(
     {
         if (await db.Users.AsNoTracking().AnyAsync(u => u.Id == userId && u.IsAdmin))
         {
-            return "Summaries need a language model. Add an OpenAI-compatible endpoint (OpenRouter, OpenAI, Ollama or llama.cpp) in Settings › Summaries, and Try it can run.";
+            return "Summaries need a language model. Add an OpenAI-compatible endpoint (OpenRouter, OpenAI, Ollama or llama.cpp) in Settings › AI, and Try it can run.";
         }
         var adminName = await db.Users.AsNoTracking()
             .Where(u => u.IsAdmin && u.State == UserState.Approved)
