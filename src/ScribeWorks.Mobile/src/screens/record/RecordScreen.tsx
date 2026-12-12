@@ -319,16 +319,17 @@ export function RecordScreen() {
   useEffect(() => {
     const pending = pendingToast.current;
     if (!pending || toastTick === 0) return;
-    pendingToast.current = null;
     const frame = requestAnimationFrame(() =>
-      sourceChip.current?.measureInWindow((_x, y) =>
+      sourceChip.current?.measureInWindow((_x, y) => {
+        // Cleared only here: if this effect runs again first, the next run still has the toast to show.
+        pendingToast.current = null;
         toast.show(pending.text, {
           detail: pending.detail,
           durationMs: UNDO_MS,
           bottom: windowHeight - y + space.s,
           action: { label: 'Undo', onPress: () => mic.setLanguages(pending.before) },
-        }),
-      ),
+        });
+      }),
     );
     return () => cancelAnimationFrame(frame);
   }, [toastTick, toast, mic, windowHeight]);
