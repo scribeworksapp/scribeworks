@@ -61,7 +61,20 @@ function useKeyboardHeight(active: boolean) {
 
 // The one bottom sheet of the app (C5, D7): sized to its content up to 90% of the screen, a tap on the backdrop, a drag
 // down and the Android back button close it. Under Reduce Motion it fades in place.
-export function BottomSheet({
+// Every opening gets its own library modal: a modal whose close did not finish (a dismiss() before it had laid out, a
+// present() during its dismiss) stays blocked for good, so the next opening must not inherit it. The instance of the
+// last opening stays mounted, closed, until the next one.
+export function BottomSheet(props: BottomSheetProps) {
+  const [wasOpen, setWasOpen] = useState(props.open);
+  const [opening, setOpening] = useState(0);
+  if (props.open !== wasOpen) {
+    setWasOpen(props.open);
+    if (props.open) setOpening((count) => count + 1);
+  }
+  return <SheetOpening key={opening} {...props} />;
+}
+
+function SheetOpening({
   open,
   onClose,
   title,
@@ -99,6 +112,15 @@ export function BottomSheet({
       modal.current?.dismiss();
     }
   }, [open]);
+
+  // Taken off the page while open, the library still slides the sheet out and reports its dismiss afterwards. By then the
+  // page may have another sheet open, which that late onClose would close.
+  useEffect(
+    () => () => {
+      shown.current = false;
+    },
+    [],
+  );
 
   useEffect(() => {
     if (!open) return;
