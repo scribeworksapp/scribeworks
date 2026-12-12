@@ -29,9 +29,14 @@ document.head.append(fontStyle);
 
 // ?screen=<scenario name>. The page sets data-ready on the phone once the screen has settled; the spec waits for it.
 async function main() {
-  const name = new URLSearchParams(location.search).get('screen') ?? '';
+  const query = new URLSearchParams(location.search);
+  const name = query.get('screen') ?? '';
   const scenario = (scenarios as Record<string, (typeof scenarios)[keyof typeof scenarios]>)[name];
   const phone = document.getElementById('phone')!;
+  // ?width=<dp> sets the phone frame's width (default 412, height unchanged); ?live=<value> is read by a seed.
+  const width = Number(query.get('width'));
+  if (width > 0) phone.style.width = `${width}px`;
+  harness.live = query.get('live');
   if (!scenario) return void (phone.dataset.ready = `unknown screen ${name}`);
   await Promise.all(faces.map(([family]) => document.fonts.load(`16px ${family}`, 'Aa\u{F0000}')));
   harness.params = { ...scenario.params };
