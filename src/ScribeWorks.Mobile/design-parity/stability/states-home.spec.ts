@@ -217,3 +217,60 @@ test('the lock-screen card row holds as its pill arrives', async ({ page }) => {
   await reaches(page, 'stab-states-home-lock-card', 'on');
   await expect(page.getByTestId('section-settings-recording')).toContainText('are on');
 });
+
+test('the account blocks hold as the person is pending, a member or an admin', async ({ page }) => {
+  await expectStableLayout(page, {
+    screen: 'stab-states-home-account',
+    values: ['member', 'admin', 'pending', 'busy'],
+    watch: ['section-settings-account', 'account-sign-out', 'account-role', 'account-shared'],
+  });
+  await reaches(page, 'stab-states-home-account', 'pending');
+  await expect(page.getByTestId('section-settings-account')).toContainText('Waiting for approval');
+  await reaches(page, 'stab-states-home-account', 'admin');
+  await expect(page.getByTestId('account-role')).toContainText('Admin');
+  await reaches(page, 'stab-states-home-account', 'busy');
+  await expect(page.getByTestId('account-sign-out').getByRole('progressbar')).toHaveCount(1);
+  await expectStableLayout(page, {
+    screen: 'stab-states-home-account-card',
+    values: ['member', 'admin', 'pending'],
+    watch: ['settings-account-card', 'settings-group-recording'],
+  });
+  await reaches(page, 'stab-states-home-account-card', 'pending');
+  await expect(page.getByTestId('settings-account-card')).toContainText('Waiting for approval');
+});
+
+test('the Vocabulary row and the processing rows hold as their values arrive', async ({ page }) => {
+  await expectStableLayout(page, {
+    screen: 'stab-states-home-vocabulary-row',
+    values: ['loading', 'loaded'],
+    watch: ['vocabulary-row'],
+  });
+  await reaches(page, 'stab-states-home-vocabulary-row', 'loaded');
+  await expect(page.getByTestId('vocabulary-row')).toContainText('synced');
+  await reaches(page, 'stab-states-home-vocabulary-row', 'loading');
+  await expect(page.getByTestId('vocabulary-row')).toContainText('Names and terms you use');
+  await expectStableLayout(page, {
+    screen: 'stab-states-home-processing',
+    values: ['keep7', 'keep0', 'custom', 'off', 'locked'],
+    watch: ['section-settings-upload', 'section-settings-locked-sync'],
+  });
+  await reaches(page, 'stab-states-home-processing', 'custom');
+  await expect(page.getByTestId('section-settings-upload')).toContainText('Custom');
+});
+
+test('Who can join and the AI provider form hold as their state changes', async ({ page }) => {
+  await expectStableLayout(page, {
+    screen: 'stab-states-home-who-can-join',
+    values: ['approval', 'invite'],
+    watch: ['section-settings-who-can-join', 'below'],
+  });
+  await reaches(page, 'stab-states-home-who-can-join', 'invite');
+  await expect(page.getByTestId('radio-invite_only-on')).toHaveCount(1);
+  await expectStableLayout(page, {
+    screen: 'stab-states-home-ai-setup',
+    values: ['idle', 'busy'],
+    watch: ['ai-provider-setup', 'below'],
+  });
+  await reaches(page, 'stab-states-home-ai-setup', 'busy');
+  await expect(page.getByTestId('ai-provider-setup').getByRole('progressbar')).toHaveCount(1);
+});

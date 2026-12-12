@@ -24,6 +24,62 @@ const Permissions = lazy(async () => {
   };
 });
 
+// A settings component with a line under it: a block that grows pushes the line.
+function lazyBelow(load: () => Promise<Record<string, unknown>>, name: string) {
+  const Lazy = lazy(async () => {
+    const [{ View, Text }, loaded] = await Promise.all([import('react-native'), load()]);
+    const Component = loaded[name] as React.ComponentType;
+    return {
+      default: () =>
+        createElement(
+          View,
+          { style: { padding: 16 } },
+          createElement(Component),
+          createElement(Text, { testID: 'below' }, 'Below the block'),
+        ),
+    };
+  });
+  return () => createElement(Suspense, { fallback: null }, createElement(Lazy));
+}
+
+async function sessionOf(me: {
+  name: string;
+  email: string;
+  state: 'approved' | 'pending';
+  isAdmin: boolean;
+}) {
+  const [{ createFakeSessionStore }, { createFakeAuthHeaderSource }] = await Promise.all([
+    import('../../src/core/session/fakeSessionStore'),
+    import('../../src/auth/fakeAuthHeaderSource'),
+  ]);
+  const session = createFakeSessionStore({
+    serverUrl: 'https://scribe.example.com',
+    secret: 'swd_harness',
+    deviceId: 'd1',
+    me: { signedIn: true, photoUrl: null, ...me },
+  });
+  return { session, authHeaders: createFakeAuthHeaderSource(session) };
+}
+
+const adminSession = () =>
+  sessionOf({ name: 'Priya Shah', email: 'priya@example.com', state: 'approved', isAdmin: true });
+
+// A signed-in phone as `member`, `admin` or `pending`; `stuck` makes every call that needs the sign-in header wait.
+async function account(kind: string, stuck: boolean) {
+  const base = await sessionOf({
+    name: 'Priya Shah',
+    email: 'priya@example.com',
+    state: kind === 'pending' ? 'pending' : 'approved',
+    isAdmin: kind === 'admin',
+  });
+  return stuck
+    ? {
+        ...base,
+        authHeaders: { ...base.authHeaders, headers: () => new Promise<never>(() => undefined) },
+      }
+    : base;
+}
+
 async function memoryRepo() {
   const [{ createMemoryRepo }, { mockupsDay }] = await Promise.all([
     import('../../src/core/recordings/memoryRepo'),
@@ -264,6 +320,130 @@ export const scenarios: Record<string, Scenario> = {
       };
     },
   }),
+  // Settings › Account & server; ?live= is `member`, `admin`, `pending`, or `busy` (a member who tapped Sign out, which waits on the server).
+  'stab-states-home-account': scenario({
+    screen: (s) => s.GroupScreen,
+    params: { group: 'account' },
+    seed: () => async () => account(live().replace('busy', 'member'), live() === 'busy'),
+    after: () => async () => {
+      if (live() !== 'busy') return;
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      document.querySelector<HTMLElement>('[data-testid="account-sign-out"]')?.click();
+      await new Promise((resolve) => setTimeout(resolve, 300));
+    },
+  }),
+  // The account card at the top of Settings, as `member`, `admin` or `pending`.
+  'stab-states-home-account-card': scenario({
+    screen: (s) => s.SettingsScreen,
+    seed: () => async () => account(live(), false),
+  }),
+  // Settings › Vocabulary; ?live= is `loading` (the stored copy is still being read) or `loaded`.
+  'stab-states-home-vocabulary-row': scenario({
+    screen: (s) => s.GroupScreen,
+    params: { group: 'languages' },
+    seed: (s) => async () => {
+      const base = await s.seedSignedInWithVocabulary();
+      const store = base.vocabularyStore!;
+      return {
+        ...base,
+        vocabularyStore: {
+          ...store,
+          load: () => (live() === 'loading' ? new Promise<never>(() => undefined) : store.load()),
+        },
+      };
+    },
+  }),
+  // The vocabulary page: ?live= is `loading` (nothing read yet), `synced`, `syncing` (the refresh is still going) or `failed` (it was refused).
+  'stab-states-home-vocabulary': scenario({
+    screen: (s) => s.VocabularyScreen,
+    seed: (s) => async () => {
+      const base = await s.seedSignedInWithVocabulary();
+      const store = base.vocabularyStore!;
+      const never = () => new Promise<never>(() => undefined);
+      return {
+        ...base,
+        vocabularyStore: { ...store, load: live() === 'loading' ? never : store.load },
+        syncVocabulary:
+          live() === 'syncing'
+            ? never
+            : live() === 'failed'
+              ? async () => {
+                  throw new Error('offline');
+                }
+              : async () => undefined,
+      };
+    },
+  }),
+  // Settings › Processing & upload; ?live= is `keep7`, `keep0` (Forever), `custom`, `off` (both switches off) or `locked`.
+  'stab-states-home-processing': scenario({
+    screen: (s) => s.GroupScreen,
+    params: { group: 'processing' },
+    seed: (s) => async () => {
+      const [{ createFakeUploadSettings }, { createFakeLockedSyncSettings }] = await Promise.all([
+        import('../../src/core/upload/fakeUpload'),
+        import('../../src/core/lockedSync/fakeLockedSyncSettings'),
+      ]);
+      const uploadSettings = createFakeUploadSettings();
+      const mode = live();
+      await uploadSettings.set({
+        keepAudioDays: mode === 'keep0' ? 0 : mode === 'custom' ? 45 : 7,
+        ...(mode === 'off' ? { uploadAudio: false, useMobileData: false } : {}),
+      });
+      return {
+        ...(await s.seedSignedIn()),
+        uploadSettings,
+        lockedSyncSettings: createFakeLockedSyncSettings({
+          transcribeWhileLocked: mode === 'locked',
+          onlyWhileCharging: mode === 'locked',
+        }),
+      };
+    },
+  }),
+  // Who can join as an admin sees it; ?live= is `approval`, `invite` (the other choice) or `locked` (the server fixes both).
+  'stab-states-home-who-can-join': {
+    Screen: lazyBelow(
+      () => import('../../src/screens/settings/sections/WhoCanJoinSection'),
+      'WhoCanJoinSection',
+    ),
+    seed: async () => {
+      const mode = live();
+      const base = await adminSession();
+      const { createFakeAdminSetupApi } = await import('../../src/core/admin/fakeAdminSetupApi');
+      return {
+        ...base,
+        adminSetup: createFakeAdminSetupApi({
+          signUp: {
+            mode: mode === 'invite' ? 'invite_only' : 'approval',
+            allowedDomains: ['example.com'],
+            modeLocked: mode === 'locked',
+            domainsLocked: mode === 'locked',
+          },
+        }),
+      };
+    },
+  },
+  // The AI provider form; ?live= is `idle` or `busy` (Check key tapped, the server still checking).
+  'stab-states-home-ai-setup': {
+    Screen: lazyBelow(
+      () => import('../../src/screens/settings/AiProviderSetup'),
+      'AiProviderSetup',
+    ),
+    seed: async () => {
+      const { createFakeAdminSetupApi } = await import('../../src/core/admin/fakeAdminSetupApi');
+      const adminSetup = createFakeAdminSetupApi();
+      if (live() === 'busy') adminSetup.quickAiSetup = () => new Promise<never>(() => undefined);
+      return { ...(await adminSession()), adminSetup };
+    },
+    after: async () => {
+      if (live() !== 'busy') return;
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      const check = [...document.querySelectorAll<HTMLElement>('[role="button"]')].find((el) =>
+        el.textContent?.includes('Check key'),
+      );
+      check?.click();
+      await new Promise((resolve) => setTimeout(resolve, 300));
+    },
+  },
 };
 
 // The paired recorder's screen with `items` on it, `nearby` as the radio sees it (undefined: out of range) and `info`
