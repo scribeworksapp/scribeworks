@@ -107,8 +107,8 @@ export function SummaryStateView({
           <div className="flex items-center gap-3">
             {action('Try again')}
             {card.canSetUp && !readOnly && (
-              <Link to="/settings/summaries" className="text-meta text-signal-text underline">
-                Check Settings › Summaries
+              <Link to="/settings/ai" className="text-meta text-signal-text underline">
+                Check Settings › AI
               </Link>
             )}
           </div>
@@ -120,7 +120,7 @@ export function SummaryStateView({
           <p>{card.stateDetail}</p>
           {card.canSetUp && !readOnly && (
             <div>
-              <Link to="/settings/summaries" className="btn-signal">
+              <Link to="/settings/ai" className="btn-signal">
                 Set up summaries
               </Link>
             </div>
