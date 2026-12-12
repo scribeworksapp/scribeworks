@@ -1,8 +1,8 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
-import { createFakeUploadSettings } from '../../core/upload/fakeUpload';
-import { ServicesProvider } from '../../services/ServicesProvider';
-import { ToastProvider } from '../../theme';
-import { UploadSection } from './UploadSection';
+import { createFakeUploadSettings } from '../../../core/upload/fakeUpload';
+import { ServicesProvider } from '../../../services/ServicesProvider';
+import { ToastProvider } from '../../../theme';
+import { UploadStorageSection } from './UploadStorageSection';
 
 describe('upload settings', () => {
   it('toggles persist', async () => {
@@ -10,7 +10,7 @@ describe('upload settings', () => {
     await render(
       <ToastProvider>
         <ServicesProvider overrides={{ uploadSettings }}>
-          <UploadSection />
+          <UploadStorageSection />
         </ServicesProvider>
       </ToastProvider>,
     );
@@ -35,7 +35,7 @@ describe('upload audio note', () => {
     await render(
       <ToastProvider>
         <ServicesProvider overrides={{ uploadSettings: createFakeUploadSettings() }}>
-          <UploadSection />
+          <UploadStorageSection />
         </ServicesProvider>
       </ToastProvider>,
     );
@@ -49,7 +49,7 @@ describe('keep audio picker', () => {
     await render(
       <ToastProvider>
         <ServicesProvider overrides={{ uploadSettings }}>
-          <UploadSection />
+          <UploadStorageSection />
         </ServicesProvider>
       </ToastProvider>,
     );
@@ -71,7 +71,7 @@ describe('UploadSection', () => {
     await render(
       <ToastProvider>
         <ServicesProvider overrides={{ uploadSettings }}>
-          <UploadSection />
+          <UploadStorageSection />
         </ServicesProvider>
       </ToastProvider>,
     );

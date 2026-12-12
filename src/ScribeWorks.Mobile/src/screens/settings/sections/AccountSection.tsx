@@ -1,9 +1,9 @@
 import { useRouter } from 'expo-router';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
-import { ApiFailure } from '../../core/upload/RecordingsApi';
-import { refreshMe } from '../../session/refreshMe';
-import { useServices } from '../../services/ServicesProvider';
+import { ApiFailure } from '../../../core/upload/RecordingsApi';
+import { refreshMe } from '../../../session/refreshMe';
+import { useServices } from '../../../services/ServicesProvider';
 import {
   chromeText,
   ListRow,
@@ -15,9 +15,11 @@ import {
   Tappable,
   type,
   useTheme,
-} from '../../theme';
-import { appUrl } from '../../upload/appUrl';
-import { settingsSectionTestIds } from '../screenTestIds';
+} from '../../../theme';
+import { appUrl } from '../../../upload/appUrl';
+import { SettingsAnchor } from '../../../settings/SettingsAnchor';
+import type { SearchEntry, SectionModule } from '../../../settings/types';
+import { settingsSectionTestIds } from '../../screenTestIds';
 
 export const accountTestIds = {
   signOut: 'account-sign-out',
@@ -158,84 +160,122 @@ export function AccountSection() {
   return (
     <View>
       <View style={[styles.card, card]} testID={settingsSectionTestIds.account}>
-        <SettingsRow
-          title={serverHost(current.serverUrl)}
-          description={via ?? `${me.name ?? 'Signed in'} · ${me.email}`}
-          right={
-            <View
-              style={[styles.pill, { backgroundColor: pending ? colors.waitSoft : colors.okSoft }]}
-            >
-              <Text
-                {...chromeText}
-                style={[type.caption, { color: pending ? colors.wait : colors.ok }]}
+        <SettingsAnchor rowId="account.server">
+          <SettingsRow
+            title={serverHost(current.serverUrl)}
+            description={via ?? `${me.name ?? 'Signed in'} · ${me.email}`}
+            right={
+              <View
+                style={[
+                  styles.pill,
+                  { backgroundColor: pending ? colors.waitSoft : colors.okSoft },
+                ]}
               >
-                {pending ? 'Waiting for approval' : 'Connected'}
+                <Text
+                  {...chromeText}
+                  style={[type.caption, { color: pending ? colors.wait : colors.ok }]}
+                >
+                  {pending ? 'Waiting for approval' : 'Connected'}
+                </Text>
+              </View>
+            }
+          />
+        </SettingsAnchor>
+        {thisPhone ? (
+          <SettingsAnchor rowId="account.this-phone">
+            <View style={hairline} testID={accountTestIds.thisPhone}>
+              <SettingsRow
+                title="This phone"
+                description={`Its own key since ${thisPhone.signedInLabel}.${
+                  method?.mode === 'proxy' ? " Uploads don't need the proxy's session." : ''
+                }`}
+                value={thisPhone.deviceName}
+              />
+            </View>
+          </SettingsAnchor>
+        ) : null}
+        <SettingsAnchor rowId="account.sign-out">
+          <Tappable
+            shape="row"
+            testID={accountTestIds.signOut}
+            accessibilityRole="button"
+            accessibilityLabel="Sign this phone out"
+            accessibilityHint="Waiting uploads stay on the phone"
+            haptic="selection"
+            busy={busy}
+            onPress={() => void signOut()}
+            style={[styles.signOut, hairline]}
+            pressedStyle={{ backgroundColor: colors.edge }}
+          >
+            <View style={styles.signOutText}>
+              <Text numberOfLines={1} style={[type.body, { color: colors.danger }]}>
+                Sign this phone out
+              </Text>
+              <Text numberOfLines={1} style={[type.small, { color: colors.inkMuted }]}>
+                Waiting uploads stay on the phone
               </Text>
             </View>
-          }
-        />
-        {thisPhone ? (
-          <View style={hairline} testID={accountTestIds.thisPhone}>
-            <SettingsRow
-              title="This phone"
-              description={`Its own key since ${thisPhone.signedInLabel}.${
-                method?.mode === 'proxy' ? " Uploads don't need the proxy's session." : ''
-              }`}
-              value={thisPhone.deviceName}
-            />
-          </View>
-        ) : null}
-        <Tappable
-          shape="row"
-          testID={accountTestIds.signOut}
-          accessibilityRole="button"
-          accessibilityLabel="Sign this phone out"
-          accessibilityHint="Waiting uploads stay on the phone"
-          haptic="selection"
-          busy={busy}
-          onPress={() => void signOut()}
-          style={[styles.signOut, hairline]}
-          pressedStyle={{ backgroundColor: colors.edge }}
-        >
-          <View style={styles.signOutText}>
-            <Text numberOfLines={1} style={[type.body, { color: colors.danger }]}>
-              Sign this phone out
-            </Text>
-            <Text numberOfLines={1} style={[type.small, { color: colors.inkMuted }]}>
-              Waiting uploads stay on the phone
-            </Text>
-          </View>
-          {busy ? <ActivityIndicator size="small" color={colors.inkMuted} /> : null}
-        </Tappable>
+            {busy ? <ActivityIndicator size="small" color={colors.inkMuted} /> : null}
+          </Tappable>
+        </SettingsAnchor>
       </View>
       <SectionHeader label="Your account" />
       <View style={[styles.card, card]}>
-        <View
-          testID={accountTestIds.role}
-          accessible
-          accessibilityLabel={`Role, ${me.isAdmin ? 'Admin' : 'Member'}`}
-        >
-          <ListRow title="Role" value={me.isAdmin ? 'Admin' : 'Member'} />
-        </View>
-        <Tappable
-          shape="row"
-          testID={accountTestIds.shared}
-          accessibilityRole="button"
-          accessibilityLabel={sharedLabel}
-          onPress={() => router.push('/?shared=1')}
-          style={hairline}
-          pressedStyle={{ backgroundColor: colors.edge }}
-        >
-          <ListRow
-            title="Shared with you"
-            value={sharedCount === null ? undefined : String(sharedCount)}
-            chevron
-          />
-        </Tappable>
+        <SettingsAnchor rowId="account.role">
+          <View
+            testID={accountTestIds.role}
+            accessible
+            accessibilityLabel={`Role, ${me.isAdmin ? 'Admin' : 'Member'}`}
+          >
+            <ListRow title="Role" value={me.isAdmin ? 'Admin' : 'Member'} />
+          </View>
+        </SettingsAnchor>
+        <SettingsAnchor rowId="account.shared">
+          <Tappable
+            shape="row"
+            testID={accountTestIds.shared}
+            accessibilityRole="button"
+            accessibilityLabel={sharedLabel}
+            onPress={() => router.push('/?shared=1')}
+            style={hairline}
+            pressedStyle={{ backgroundColor: colors.edge }}
+          >
+            <ListRow
+              title="Shared with you"
+              value={sharedCount === null ? undefined : String(sharedCount)}
+              chevron
+            />
+          </Tappable>
+        </SettingsAnchor>
       </View>
     </View>
   );
 }
+
+const search: readonly SearchEntry[] = [
+  {
+    rowId: 'account.server',
+    title: 'Server',
+    description: 'The server this phone uploads to and who is signed in',
+    keywords: ['host', 'connected', 'signed in', 'google'],
+  },
+  {
+    rowId: 'account.this-phone',
+    title: 'This phone',
+    description: 'Its own key and when it signed in',
+    keywords: ['device', 'session'],
+  },
+  {
+    rowId: 'account.sign-out',
+    title: 'Sign this phone out',
+    description: 'Waiting uploads stay on the phone',
+    keywords: ['log out', 'logout', 'sign out'],
+  },
+  { rowId: 'account.role', title: 'Role', keywords: ['admin', 'member'] },
+  { rowId: 'account.shared', title: 'Shared with you', keywords: ['shared', 'recordings'] },
+];
+
+export const section: SectionModule = { Component: AccountSection, search };
 
 const styles = StyleSheet.create({
   card: { borderWidth: 1, borderRadius: radius.card, overflow: 'hidden' },

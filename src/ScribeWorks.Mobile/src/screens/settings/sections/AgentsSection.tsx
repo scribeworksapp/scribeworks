@@ -1,10 +1,12 @@
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useState, useSyncExternalStore } from 'react';
 import { Linking, StyleSheet, View } from 'react-native';
-import type { AgentsPage } from '../../agents/agentsApi';
-import { useServices } from '../../services/ServicesProvider';
-import { Icon, ListRow, radius, SectionHeader, SettingsRow, useTheme } from '../../theme';
-import { settingsSectionTestIds } from '../screenTestIds';
+import type { AgentsPage } from '../../../agents/agentsApi';
+import { useServices } from '../../../services/ServicesProvider';
+import { Icon, ListRow, radius, SettingsRow, useTheme } from '../../../theme';
+import { SettingsAnchor } from '../../../settings/SettingsAnchor';
+import type { SearchEntry, SectionModule } from '../../../settings/types';
+import { settingsSectionTestIds } from '../../screenTestIds';
 
 // null while loading, 'failed' when the page couldn't be fetched.
 type Loaded = AgentsPage | 'failed' | null;
@@ -40,30 +42,42 @@ export function AgentsSection() {
 
   return (
     <View testID={settingsSectionTestIds.agents}>
-      <SectionHeader label="Agents" />
       <View style={[styles.card, { backgroundColor: colors.panel, borderColor: colors.edge }]}>
         {loaded === 'failed' ? (
           <ListRow title="Couldn't load agents" />
         ) : (
-          <SettingsRow
-            icon="agent"
-            title="Connected agents"
-            description={
-              loaded.agents.length === 0
-                ? 'No agents connected · connect on the web'
-                : loaded.summaryLabel === null
-                  ? 'manage on the web'
-                  : `${loaded.summaryLabel} · manage on the web`
-            }
-            value={String(loaded.agents.length)}
-            right={<Icon name="external" color={colors.inkMuted} size={20} />}
-            onPress={() => void Linking.openURL(url)}
-          />
+          <SettingsAnchor rowId="agents.connected">
+            <SettingsRow
+              icon="agent"
+              title="Connected agents"
+              description={
+                loaded.agents.length === 0
+                  ? 'No agents connected · connect on the web'
+                  : loaded.summaryLabel === null
+                    ? 'manage on the web'
+                    : `${loaded.summaryLabel} · manage on the web`
+              }
+              value={String(loaded.agents.length)}
+              right={<Icon name="external" color={colors.inkMuted} size={20} />}
+              onPress={() => void Linking.openURL(url)}
+            />
+          </SettingsAnchor>
         )}
       </View>
     </View>
   );
 }
+
+const search: readonly SearchEntry[] = [
+  {
+    rowId: 'agents.connected',
+    title: 'Connected agents',
+    description: 'Manage on the web',
+    keywords: ['agent', 'mcp', 'claude', 'connect'],
+  },
+];
+
+export const section: SectionModule = { Component: AgentsSection, search };
 
 const styles = StyleSheet.create({
   card: { borderWidth: 1, borderRadius: radius.card, overflow: 'hidden' },

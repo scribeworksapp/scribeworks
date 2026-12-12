@@ -1,19 +1,35 @@
-import { ScrollView, StyleSheet } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { ScreenHeading, SectionHeader, space, useTheme } from '../../theme';
 import { screenTestIds } from '../screenTestIds';
-import { AiServerSection } from './AiServerSection';
-import { AccountSection } from './AccountSection';
-import { CleanupSection } from './CleanupSection';
-import { AgentsSection } from './AgentsSection';
-import { IntegrationsSection } from './IntegrationsSection';
-import { LockedSyncSection } from './LockedSyncSection';
-import { RecordingSection } from './RecordingSection';
-import { TranscriptionSection } from './TranscriptionSection';
-import { UploadSection } from './UploadSection';
+import { section as account } from './sections/AccountSection';
+import { section as agents } from './sections/AgentsSection';
+import { section as aiServer } from './sections/AiServerSection';
+import { section as cleanup } from './sections/CleanupSection';
+import { section as languages } from './sections/LanguagesSection';
+import { section as recordingStart } from './sections/RecordingStartSection';
+import { section as speakers } from './sections/SpeakersSection';
+import { section as speechModel } from './sections/SpeechModelSection';
+import { section as uploadStorage } from './sections/UploadStorageSection';
+import { section as vocabulary } from './sections/VocabularySection';
+import { section as webhooks } from './sections/WebhooksSection';
+import { section as whenItRuns } from './sections/WhenItRunsSection';
 
-// P6: the settings page is its sections, each under a small-caps header. The order is today's (SCR-1133 D10).
+// TODO: replace this one long page with the group list and the group screens. Until then every section is drawn
+// here under today's headers, in today's order.
 export function SettingsScreen() {
   const { colors } = useTheme();
+  const Account = account.Component;
+  const Agents = agents.Component;
+  const SpeechModel = speechModel.Component;
+  const Languages = languages.Component;
+  const Speakers = speakers.Component;
+  const Vocabulary = vocabulary.Component;
+  const Cleanup = cleanup.Component;
+  const AiServer = aiServer.Component;
+  const UploadStorage = uploadStorage.Component;
+  const RecordingStart = recordingStart.Component;
+  const WhenItRuns = whenItRuns.Component;
+  const Webhooks = webhooks.Component;
   return (
     <ScrollView
       style={{ backgroundColor: colors.ground }}
@@ -22,22 +38,33 @@ export function SettingsScreen() {
     >
       <ScreenHeading title="Settings" />
       <SectionHeader label="Server" />
-      <AccountSection />
-      <AgentsSection />
+      <Account />
+      <SectionHeader label="Agents" />
+      <Agents />
       <SectionHeader label="Transcription" />
-      <TranscriptionSection />
-      <CleanupSection />
-      <AiServerSection />
+      <View style={styles.cards}>
+        <SpeechModel />
+        <Languages />
+        <Speakers />
+        <Vocabulary />
+      </View>
+      <SectionHeader label="Clean-up · on your server" />
+      <Cleanup />
+      <SectionHeader label="AI on your server" />
+      <AiServer />
       <SectionHeader label="Upload" />
-      <UploadSection />
-      <RecordingSection />
-      <LockedSyncSection />
+      <UploadStorage />
+      <SectionHeader label="Recording" />
+      <RecordingStart />
+      <SectionHeader label="While the phone is locked" />
+      <WhenItRuns />
       <SectionHeader label="Integrations" />
-      <IntegrationsSection />
+      <Webhooks />
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
   content: { paddingHorizontal: space.edge, paddingBottom: space.xl },
+  cards: { gap: space.m },
 });
