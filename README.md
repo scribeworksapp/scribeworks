@@ -28,6 +28,8 @@ cd src/ScribeWorks.Client && pnpm test           # frontend unit tests (also: li
 
 The multi-instance live-updates tests need a Redis and are skipped without one. To run them, start one with `docker run -d --rm -p 6379:6379 redis:7` and set `SCRIBEWORKS_TEST_REDIS_URL=localhost:6379`.
 
+The Postgres tests need a PostgreSQL database and are skipped without one. Set `SCRIBEWORKS_TEST_POSTGRES` to its Npgsql connection string to run them.
+
 The speaker engine's tests need `ffmpeg` on the PATH and the speaker models. Fetch the models with `src/tools/fetch-speaker-models.sh ./models` and set `SCRIBEWORKS_MODELS_PATH` to that folder. Without them those tests show as Ignored, with the reason; set `SCRIBEWORKS_REQUIRE_ENGINE=1` (CI does) to make a missing one a failure.
 
 `pnpm run build` compiles the SPA straight into `src/ScribeWorks.WebApi/wwwroot` (gitignored), and the API serves it from there in production. The Docker image is wired the same way.
@@ -53,6 +55,7 @@ The speaker engine's tests need `ffmpeg` on the PATH and the speaker models. Fet
 | `SCRIBEWORKS_AUTH_PROXY_NAME` | What people see the proxy called. Default `Company sign-in` |
 | `SCRIBEWORKS_AUTH_PROXY_REQUIRE_APPROVAL` | `true` makes new proxy people wait for approval. Default `false`, which approves them on their first visit |
 | `SCRIBEWORKS_TRUSTED_PROXIES` | Comma-separated CIDRs or addresses of the proxies in front: they may send the header-mode email header, and their `X-Forwarded-For` is honoured for the client address. Unset by default, which trusts none |
+| `SCRIBEWORKS_ENTRA_PROXY_TENANT_ID`, `SCRIBEWORKS_ENTRA_PROXY_CLIENT_ID`, `SCRIBEWORKS_ENTRA_PROXY_SCOPE` | When the server sits behind Microsoft Entra application proxy: the tenant, the phone's public client registration and the scope the phone asks for, so the phone can sign in through the proxy. See [docs/identity-proxy.md](docs/identity-proxy.md) |
 | `SCRIBEWORKS_MODELS_PATH` | Folder with the two speaker models (`segmentation.onnx`, `embedding.onnx`), default `/app/models`, where the Docker image already has them. From source, fetch them with `src/tools/fetch-speaker-models.sh <folder>`. Finding speakers also needs `ffmpeg` on the PATH (in the image already). Memory, measured in the image on a recording of two voices: peak about 360 MiB for 10 minutes, 530 MiB for 30 and 810 MiB for 60, so about 9 MiB for each extra minute (arm64 is within 5%). Give the container 1 GB for recordings up to an hour and 2 GB up to two. At the 240-minute default, expect about 2.5 GB (extrapolated, not measured). The peak is the container's own figure and includes file cache, which the kernel frees under pressure. The finder reads one recording at a time |
 | `SCRIBEWORKS_SPEAKERS_MAX_MINUTES` | The longest recording, in minutes, that the speaker finder reads. Default `240`. A longer recording gets no speakers. The decoded audio alone takes about 1 GB at the default; see `SCRIBEWORKS_MODELS_PATH` for the measured total. Anything that isn't a whole number above 0 falls back to the default. Read from the process environment, so set it there and not in `appsettings` |
 | `SCRIBEWORKS_DB_PATH` | SQLite file, default `/data/scribe-works.db` |
