@@ -85,6 +85,25 @@ test('a click opens the pop-up and stays; a click outside closes it', async ({ m
   await expect(popup(component)).toHaveCount(0);
 });
 
+test('one language for the whole recording: its name and no bar', async ({ mount, page }) => {
+  const recording = {
+    ...golden,
+    languages: {
+      label: 'Thai',
+      mixed: false,
+      heardLabel: null,
+      mainLabel: 'Thai',
+      spans: [{ fromMs: 0, timeLabel: '0:00', label: 'Thai only', shortLabel: 'TH' }],
+    },
+  };
+  const component = await open(mount, page, recording);
+  await component.getByRole('button', { name: 'Thai', exact: true }).click();
+  const pop = popup(component);
+  await expect(pop.getByText('Thai only', { exact: true })).toBeVisible();
+  await expect(pop.getByTestId('language-spans')).toHaveCount(0);
+  await expect(pop.getByText('The summary is in Thai.', { exact: true })).toBeVisible();
+});
+
 test("languages null: no button, today's language text", async ({ mount, page }) => {
   const component = await open(mount, page, { ...golden, languages: null });
   await expect(component.getByText('en', { exact: true })).toBeVisible();

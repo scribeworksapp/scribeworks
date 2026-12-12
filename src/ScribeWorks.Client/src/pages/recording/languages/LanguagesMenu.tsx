@@ -151,7 +151,7 @@ export function LanguagesMenu({
         aria-expanded={open}
         aria-controls={open ? popId : undefined}
         onClick={() => setPinned((p) => !p)}
-        className="cursor-pointer border-b border-dotted border-ink-muted"
+        className="cursor-pointer border-b border-dotted border-ink-muted text-ink"
       >
         {languages.label}
       </button>
