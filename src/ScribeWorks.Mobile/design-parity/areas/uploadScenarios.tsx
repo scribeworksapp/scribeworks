@@ -1,0 +1,27 @@
+import { View } from 'react-native';
+import { UploadStorageSection } from '../../src/screens/settings/sections/UploadStorageSection';
+import { UploadStep } from '../../src/setup/steps/UploadStep';
+import { useTheme } from '../../src/theme';
+
+// P5 as the mock-up draws it: step 4 of 5 in the core run.
+export function UploadStepScenario() {
+  return (
+    <UploadStep
+      mode="first"
+      progress={{ index: 3, count: 5 }}
+      next={() => undefined}
+      skip={() => undefined}
+      close={() => undefined}
+    />
+  );
+}
+
+// The Upload & storage section on its own, so the sheet's shot doesn't draw another task's rows behind it.
+export function UploadSectionScenario() {
+  const { colors } = useTheme();
+  return (
+    <View style={{ flex: 1, padding: 16, backgroundColor: colors.ground }}>
+      <UploadStorageSection />
+    </View>
+  );
+}

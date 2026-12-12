@@ -31,7 +31,7 @@ describe('upload settings', () => {
 });
 
 describe('upload audio note', () => {
-  it('says speakers need the audio', async () => {
+  it('says off keeps audio on the phone', async () => {
     await render(
       <ToastProvider>
         <ServicesProvider overrides={{ uploadSettings: createFakeUploadSettings() }}>
@@ -39,7 +39,7 @@ describe('upload audio note', () => {
         </ServicesProvider>
       </ToastProvider>,
     );
-    expect(screen.getByText('Off: only text is sent; speakers need audio')).toBeOnTheScreen();
+    expect(screen.getByText('Off keeps audio on this phone; only text is sent')).toBeOnTheScreen();
   });
 });
 
@@ -80,5 +80,42 @@ describe('UploadSection', () => {
 
     expect(await screen.findByText("Couldn't save that. Try again.")).toBeOnTheScreen();
     expect(screen.getByRole('switch', { name: 'Upload audio' })).toBeChecked();
+  });
+});
+
+const stepContext = { mode: 'first' as const, next: jest.fn(), setPrimary: jest.fn() };
+
+async function renderSection(
+  uploadSettings = createFakeUploadSettings(),
+  step?: typeof stepContext,
+) {
+  await render(
+    <ToastProvider>
+      <ServicesProvider overrides={{ uploadSettings }}>
+        <UploadStorageSection step={step} />
+      </ServicesProvider>
+    </ToastProvider>,
+  );
+  return uploadSettings;
+}
+
+describe('What leaves this phone row', () => {
+  it('WhatLeavesRowOpensThePanel', async () => {
+    await renderSection();
+    expect(screen.queryByText('To your server')).toBeNull();
+
+    await fireEvent.press(screen.getByText('What leaves this phone'));
+
+    expect(await screen.findByText('To your server')).toBeOnTheScreen();
+    expect(screen.getByText('Stays here')).toBeOnTheScreen();
+    expect(screen.getByText(/Nothing is sent to ScribeWorks/)).toBeOnTheScreen();
+  });
+
+  it('StepLeavesOutTheWhatLeavesRow', async () => {
+    await renderSection(undefined, stepContext);
+
+    expect(screen.queryByText('What leaves this phone')).toBeNull();
+    expect(screen.getByText('Upload audio')).toBeOnTheScreen();
+    expect(screen.getByText('So you can play it on the web')).toBeOnTheScreen();
   });
 });
