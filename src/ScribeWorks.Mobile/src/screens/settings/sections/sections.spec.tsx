@@ -135,7 +135,7 @@ describe('settings sections', () => {
   });
 
   it('the placeholders draw nothing until their owners build them', async () => {
-    for (const placeholder of [permissions, setup, help, aboutApp]) {
+    for (const placeholder of [permissions]) {
       const view = await renderSection(placeholder.Component);
       expect(view.toJSON()).toBeNull();
       await view.unmount();

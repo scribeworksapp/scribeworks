@@ -1,8 +1,46 @@
+import { Linking, StyleSheet, View } from 'react-native';
+import { REPO_URL, versionWithBuild } from '../../../settings/summaries/about';
+import { SettingsAnchor } from '../../../settings/SettingsAnchor';
 import type { SearchEntry, SectionModule } from '../../../settings/types';
+import { radius, SettingsRow, useTheme } from '../../../theme';
 
-// TODO: draw Guides, Send feedback and Open-source licences.
+export const GUIDES_URL = 'https://docs.scribeworks.app';
+
+// The project's new-issue page, with the app version already in the body (D22).
+export function feedbackUrl(): string {
+  return `${REPO_URL}/issues/new?body=${encodeURIComponent(`App version: ${versionWithBuild()}\n\n`)}`;
+}
+
+const open = (url: string) => void Linking.openURL(url);
+
+// Settings › About & help › Help: the guides and a way to send feedback.
 export function HelpSection() {
-  return null;
+  const { colors } = useTheme();
+  const divider = [styles.divider, { borderColor: colors.edge }];
+  return (
+    <View style={[styles.root, { backgroundColor: colors.panel, borderColor: colors.edge }]}>
+      <SettingsAnchor rowId="help.guides">
+        <SettingsRow
+          testID="help-guides"
+          title="Guides"
+          description="docs.scribeworks.app"
+          icon="external"
+          onPress={() => open(GUIDES_URL)}
+        />
+      </SettingsAnchor>
+      <SettingsAnchor rowId="help.feedback">
+        <View style={divider}>
+          <SettingsRow
+            testID="help-feedback"
+            title="Send feedback"
+            description="With this phone's app version attached"
+            icon="external"
+            onPress={() => open(feedbackUrl())}
+          />
+        </View>
+      </SettingsAnchor>
+    </View>
+  );
 }
 
 const search: readonly SearchEntry[] = [
@@ -18,11 +56,11 @@ const search: readonly SearchEntry[] = [
     description: "With this phone's app version attached",
     keywords: ['bug', 'issue', 'report', 'contact'],
   },
-  {
-    rowId: 'help.licences',
-    title: 'Open-source licences',
-    keywords: ['licenses', 'legal', 'mit'],
-  },
 ];
 
 export const section: SectionModule = { Component: HelpSection, search };
+
+const styles = StyleSheet.create({
+  root: { borderWidth: StyleSheet.hairlineWidth, borderRadius: radius.card, overflow: 'hidden' },
+  divider: { borderTopWidth: StyleSheet.hairlineWidth },
+});
