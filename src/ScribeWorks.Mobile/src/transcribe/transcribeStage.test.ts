@@ -391,3 +391,113 @@ describe('transcribeStage languages', () => {
     ]);
   });
 });
+
+describe('transcribeStage language on every line', () => {
+  // Says the Nth entry of the script for the Nth phrase.
+  function scripted(script: [string, string][], onDecode: (n: number) => void = () => {}): Decoder {
+    let n = 0;
+    return {
+      modelId: 'whisper-small',
+      decode: async () => {
+        const [text, language] = script[n]!;
+        n++;
+        onDecode(n);
+        return { text, language, ms: 1 };
+      },
+      release: async () => undefined,
+    };
+  }
+
+  const english = 'The release is on track for next week and the store copy is ready';
+  const thai = 'สวัสดีทุกคนเรามาเริ่มประชุมกันเลย';
+  const mixed: [string, string][] = [
+    [english, 'en'],
+    [thai, 'th'],
+    [english, 'en'],
+  ];
+  const spans = [{ fromMs: 0, codes: ['en', 'th'] }];
+
+  it('keeps the language of every line, with en as the main one', async () => {
+    const { repo, recording, run } = await setup({
+      engine: scripted(mixed),
+      languages: spans,
+    });
+    const done = await run();
+    expect((await repo.segments(recording.id)).map((s) => s.language)).toEqual(['en', 'th', 'en']);
+    expect(done.language).toBe('en');
+  });
+
+  it('picks en when Thai comes first but the recording is mostly English', async () => {
+    const { run } = await setup({
+      engine: scripted([
+        [thai, 'th'],
+        [english, 'en'],
+        [english, 'en'],
+      ]),
+      languages: [{ fromMs: 0, codes: ['th', 'en'] }],
+    });
+    expect((await run()).language).toBe('en');
+  });
+
+  it('gives a run stopped by a low battery and resumed the main language of one run', async () => {
+    const whole = await setup({ engine: scripted(mixed), languages: spans });
+    const expected = (await whole.run()).language;
+
+    const power = createFakePowerPolicy();
+    const stopped = await setup({
+      power,
+      engine: scripted(mixed, (n) => {
+        if (n === 1) power.set({ level: 0.1, charging: false });
+      }),
+      languages: spans,
+    });
+    expect((await stopped.run()).stage).toBe('paused_battery');
+    power.set({ level: 1, charging: true });
+    // The phrases after the stop are decoded by a fresh engine that continues the script.
+    const resumedStage = createTranscribeStage({
+      transcriber: createSherpaTranscriber({
+        createDecoder: async () => scripted(mixed.slice(1)),
+      }),
+      decoder: scriptedDecoder(),
+      models: createFakeModelStore(),
+      power,
+    });
+    const row = (await stopped.repo.get(stopped.recording.id))!;
+    await resumedStage.run(row, {
+      repo: stopped.repo,
+      signal: new AbortController().signal,
+      onProgress: () => {},
+    });
+
+    const done = (await stopped.repo.get(stopped.recording.id))!;
+    expect(done.stage).toBe('transcribed');
+    expect(done.language).toBe(expected);
+    expect(done.language).toBe('en');
+  });
+
+  it('gives lines no language and the first code as main when Parakeet is on with two languages', async () => {
+    const models = createFakeModelStore();
+    await models.select('parakeet-tdt-0.6b-int8');
+    await models.setLanguages([
+      { code: 'en', on: true },
+      { code: 'fr', on: true },
+    ]);
+    const { repo, recording, run } = await setup({
+      models,
+      engine: scripted(mixed.map(([text]) => [text, ''] as [string, string])),
+    });
+    const done = await run();
+    (await repo.segments(recording.id)).forEach((s) => expect(s).not.toHaveProperty('language'));
+    expect(done.language).toBe('en');
+  });
+
+  it('writes the spans a row without any to the row', async () => {
+    const models = createFakeModelStore();
+    await models.setLanguages([
+      { code: 'th', on: true },
+      { code: 'en', on: true },
+    ]);
+    const { run } = await setup({ models });
+    expect((await run()).languages).toEqual([{ fromMs: 0, codes: ['th', 'en'] }]);
+  });
+});
