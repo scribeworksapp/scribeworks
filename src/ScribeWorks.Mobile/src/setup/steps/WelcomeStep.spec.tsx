@@ -27,7 +27,7 @@ async function renderStep() {
     <ServicesProvider overrides={{ setup, session }}>
       <WelcomeStep
         mode="first"
-        progress={{ index: 0, count: 5 }}
+        progress={{ index: 0, count: 6 }}
         next={next}
         skip={skip}
         close={close}
@@ -42,7 +42,7 @@ describe('WelcomeStep', () => {
     await renderStep();
     expect(await screen.findByText('Welcome, Priya')).toBeTruthy();
     expect(screen.getByText('scribe.example.com')).toBeTruthy();
-    expect(screen.getByText('1 of 5')).toBeTruthy();
+    expect(screen.getByText('1 of 6')).toBeTruthy();
     for (const line of ['Languages', 'Permissions', 'Upload and privacy', 'A test recording']) {
       expect(screen.getByText(line)).toBeTruthy();
     }

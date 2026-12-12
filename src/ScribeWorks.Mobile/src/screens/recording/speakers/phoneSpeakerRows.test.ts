@@ -96,4 +96,16 @@ describe('phoneSpeakerRows', () => {
     expect(view.segments[1].timeLabel).toBe('00:00:01');
     expect(view.rows).toHaveLength(1);
   });
+
+  it('Segments_OfAMixedRecording_ShouldCarryTheTagOfLinesOutsideTheMainLanguage', () => {
+    const mixed: Segment[] = segments.map((s, i) => ({
+      ...s,
+      text: i === 1 ? 'สวัสดีครับ' : 'Hello there my friend',
+      language: i === 1 ? 'th' : 'en',
+    }));
+    const view = phoneSpeakerRows(mixed, turnsFourSpeakers, {});
+    expect(view.segments.map((s) => s.languageTag)).toEqual(
+      mixed.map((_, i) => (i === 1 ? 'TH' : null)),
+    );
+  });
 });

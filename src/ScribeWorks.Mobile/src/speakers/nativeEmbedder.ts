@@ -1,5 +1,5 @@
 import type { Embedder } from '../core/speakers/Embedder';
-import type { ModelFiles } from '../core/transcribe/ModelStore';
+import type { DownloadedFiles } from '../core/transcribe/ModelStore';
 import { loadDiarizationBinding, requireDiarizationBinding } from './sherpaDiarization';
 
 const SAMPLE_RATE = 16_000;
@@ -11,7 +11,7 @@ function normalise(values: number[]): Float32Array {
 }
 
 // C1 Embedder: one extractor per instance, made on the first embed and kept for the instance's life.
-export function createNativeEmbedder(models: ModelFiles): Embedder {
+export function createNativeEmbedder(models: DownloadedFiles): Embedder {
   let handle: Promise<string> | null = null;
   const extractor = () => {
     handle ??= (async () => {

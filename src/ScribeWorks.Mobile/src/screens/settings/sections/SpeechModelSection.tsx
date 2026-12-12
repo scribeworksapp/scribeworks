@@ -1,25 +1,20 @@
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import type { ModelInfo, ModelState } from '../../../core/transcribe/ModelStore';
+import { languageName } from '../../../core/languages/languages';
+import type { ModelInfo } from '../../../core/transcribe/ModelStore';
 import { useServices } from '../../../services/ServicesProvider';
 import { SettingsAnchor } from '../../../settings/SettingsAnchor';
 import type { SearchEntry, SectionModule, SectionProps } from '../../../settings/types';
-import { isBestFit, modelCoverage } from '../../../setup/bestModel';
-import {
-  Button,
-  chromeText,
-  fonts,
-  ProgressBar,
-  radius,
-  SettingsRow,
-  space,
-  Tappable,
-  type,
-  useTheme,
-} from '../../../theme';
+import { Button, ProgressBar, radius, SettingsRow, space, type, useTheme } from '../../../theme';
 import { settingsSectionTestIds } from '../../screenTestIds';
-import { OptionSheet } from '../OptionSheet';
 import { runDownload, TextAction, useModelStore } from './modelControls';
+import { lowerFirst } from './models/ModelChoiceRow';
+import { MissingDefaultNotice } from './models/MissingDefaultNotice';
+import { Pill, statePill } from './models/ModelPill';
+import { ModelRadioList } from './models/ModelRadioList';
+import { ModelSheet } from './models/ModelSheet';
+import { SuggestionRow } from './models/SuggestionRow';
+import { useModelChoices } from './models/useModelChoices';
 
 // Starts a model download; the speaker models come with the transcription model (D17).
 export function useModelDownload() {
@@ -38,80 +33,6 @@ export function useModelDownload() {
   return { download, error, speakerError };
 }
 
-function Pill({ text, tone }: { text: string; tone: 'ok' | 'info' | 'danger' | 'wait' }) {
-  const { colors } = useTheme();
-  return (
-    <View style={[styles.pill, { backgroundColor: colors[`${tone}Soft` as const] }]}>
-      <Text {...chromeText} style={[type.small, styles.pillText, { color: colors[tone] }]}>
-        {text}
-      </Text>
-    </View>
-  );
-}
-
-function statePill(state: ModelState): { text: string; tone: 'ok' | 'info' | 'danger' | 'wait' } {
-  if (state.status === 'ready') return { text: 'Ready', tone: 'ok' };
-  if (state.status === 'downloading') {
-    return { text: `Downloading ${Math.round(state.progress * 100)}%`, tone: 'info' };
-  }
-  if (state.status === 'failed') return { text: 'Download failed', tone: 'danger' };
-  return { text: 'Not downloaded', tone: 'wait' };
-}
-
-// P2's radio list: one row per model with its size and what it covers. A model the language rules out is greyed.
-function ModelRadioList() {
-  const { colors } = useTheme();
-  const models = useModelStore();
-  const catalog = models.catalog();
-  const selectedId = models.selectedId();
-  const language = models.language();
-  return (
-    <View
-      style={[styles.root, { backgroundColor: colors.panel, borderColor: colors.edge }]}
-      testID={settingsSectionTestIds.transcription}
-      accessibilityRole="radiogroup"
-    >
-      {catalog.map((model, i) => {
-        const { covers, disabled } = modelCoverage(model, language);
-        const selected = model.id === selectedId;
-        return (
-          <Tappable
-            key={model.id}
-            shape="row"
-            accessibilityRole="radio"
-            accessibilityLabel={model.name}
-            accessibilityState={{ selected, disabled }}
-            haptic="selection"
-            disabled={disabled}
-            onPress={() => void models.select(model.id)}
-            style={[
-              styles.radioRow,
-              i > 0 ? { borderTopWidth: 1, borderColor: colors.edge } : null,
-            ]}
-          >
-            <View style={[styles.radio, { borderColor: selected ? colors.signal : colors.edge }]}>
-              {selected ? <View style={[styles.dot, { backgroundColor: colors.signal }]} /> : null}
-            </View>
-            <View style={styles.radioText}>
-              <View style={styles.nameLine}>
-                <Text
-                  {...chromeText}
-                  style={[type.body, { color: colors.ink, fontFamily: fonts.bold }]}
-                >
-                  {model.name}
-                </Text>
-                {isBestFit(model) ? <Pill text="Best fit" tone="ok" /> : null}
-              </View>
-              <Text style={[type.small, { color: colors.inkMuted }]}>{covers}</Text>
-            </View>
-            <Text style={[type.small, { color: colors.inkMuted }]}>{model.sizeLabel}</Text>
-          </Tappable>
-        );
-      })}
-    </View>
-  );
-}
-
 // Settings › Speech model: one row with the model and its state, and the download under it (G2). A wizard step draws
 // the radio list instead (P2) and has no download button: the step's own switch starts it.
 export function SpeechModelSection({ step }: SectionProps) {
@@ -121,16 +42,17 @@ export function SpeechModelSection({ step }: SectionProps) {
 
 function ModelRow() {
   const { colors } = useTheme();
-  const models = useModelStore();
   const { download, error, speakerError } = useModelDownload();
   const [picking, setPicking] = useState(false);
-
-  const catalog = models.catalog();
-  const selected = catalog.find((m) => m.id === models.selectedId()) ?? catalog[0];
+  const { models, selected, choices, suggested, missing, firstFit } = useModelChoices();
 
   const detail = (model: ModelInfo) => {
     const state = models.state(model.id);
-    const kind = lowerFirst(modelCoverage(model, models.language()).covers);
+    // A model with one language says so (M7), even when that isn't the default language.
+    const kind =
+      model.languages.length === 1
+        ? `${languageName(model.languages[0])} only`
+        : lowerFirst(choices.find((c) => c.model.id === model.id)?.covers ?? '');
     if (state.status === 'ready') return `On this phone · ${model.sizeLabel} · ${kind}`;
     if (state.status === 'downloading') {
       return `Downloading ${Math.round(state.progress * 100)}% of ${model.sizeLabel}`;
@@ -142,7 +64,7 @@ function ModelRow() {
   const selectedState = models.state(selected.id);
 
   return (
-    <>
+    <View style={styles.stack}>
       <View
         style={[styles.root, { backgroundColor: colors.panel, borderColor: colors.edge }]}
         testID={settingsSectionTestIds.transcription}
@@ -157,6 +79,8 @@ function ModelRow() {
             onPress={() => setPicking(true)}
           />
         </SettingsAnchor>
+
+        {suggested ? <SuggestionRow choice={suggested} onSee={() => setPicking(true)} /> : null}
 
         {selectedState.status === 'downloading' ? (
           <View
@@ -198,23 +122,19 @@ function ModelRow() {
         ) : null}
       </View>
 
-      <OptionSheet
-        open={picking}
-        title="Model"
-        selectedKey={selected.id}
-        options={catalog.map((model) => ({
-          key: model.id,
-          label: model.name,
-          detail: detail(model),
-        }))}
-        onClose={() => setPicking(false)}
-        onPick={(id) => void models.select(id)}
-      />
-    </>
+      {missing ? (
+        <MissingDefaultNotice
+          model={selected}
+          missing={missing}
+          use={firstFit}
+          onUse={(id) => void models.select(id)}
+        />
+      ) : null}
+
+      <ModelSheet open={picking} onClose={() => setPicking(false)} />
+    </View>
   );
 }
-
-const lowerFirst = (text: string) => text.charAt(0).toLowerCase() + text.slice(1);
 
 const search: readonly SearchEntry[] = [
   {
@@ -238,25 +158,5 @@ const styles = StyleSheet.create({
     paddingBottom: space.m,
   },
   error: { paddingHorizontal: space.l, paddingBottom: space.m },
-  pill: { paddingHorizontal: 7, paddingVertical: space.xs / 2, borderRadius: radius.pill },
-  pillText: { fontFamily: fonts.bold },
-  radioRow: {
-    minHeight: 72,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.m,
-    paddingHorizontal: space.l,
-    paddingVertical: space.s,
-  },
-  radio: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    borderWidth: 2,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  dot: { width: 12, height: 12, borderRadius: 6 },
-  radioText: { flex: 1 },
-  nameLine: { flexDirection: 'row', alignItems: 'center', gap: space.s, flexWrap: 'wrap' },
+  stack: { gap: space.m },
 });

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { LanguageSpan } from '../core/languages/spans';
 import type { LocalRecording, Segment, SpeakerTurn } from '../core/recordings/types';
 import { rowWithSpeakers, turnsFourSpeakers } from '../core/recordings/speakerRows.fixture';
 import type {
@@ -8,7 +9,7 @@ import type {
   SharedRecordingsPage,
 } from '../core/upload/RecordingsApi';
 import { createFakeRecordingsApi } from '../core/upload/fakeUpload';
-import { buildCreateRequest } from './createRequest';
+import { buildCreateRequest, buildReplaceRequest } from './createRequest';
 import { golden, shapeDiff } from './goldenShape';
 
 const segments = (golden('recordings/create-request.json') as { segments: Segment[] }).segments;
@@ -161,6 +162,74 @@ describe('contracts: C5 speakers', () => {
       expect(request).toEqual(golden('recordings/create-request.json'));
     },
   );
+});
+
+describe('contracts: K6 and K7 languages', () => {
+  const createGolden = golden('recordings/create-request-languages.json') as {
+    segments: Segment[];
+    languages: LanguageSpan[];
+  };
+  const replaceGolden = golden('recordings/replace-transcript-request.json') as {
+    segments: Segment[];
+    languages: LanguageSpan[];
+    speakers: { turns: SpeakerTurn[] };
+  };
+
+  it('the create body equals create-request-languages.json', () => {
+    const request = buildCreateRequest(
+      {
+        ...recording,
+        externalId: 'plaud-1764893701',
+        title: 'Plaud · 5 Dec 07:16',
+        languages: createGolden.languages,
+      },
+      createGolden.segments,
+      'Pixel 9',
+    );
+    expect(shapeDiff(request, createGolden)).toEqual([]);
+    expect(request).toEqual(createGolden);
+  });
+
+  it('the replace body equals replace-transcript-request.json', () => {
+    const row = rowWithSpeakers('done', {
+      ...recording,
+      languages: replaceGolden.languages,
+      speakers: {
+        engine: 'pyannote-segmentation-3.0',
+        count: 2,
+        names: { 1: 'Lena Fischer' },
+      },
+    });
+    const request = buildReplaceRequest(
+      row,
+      replaceGolden.segments,
+      'Pixel 9',
+      '2026-12-05T09:40:00+07:00',
+      replaceGolden.speakers.turns,
+    );
+    expect(shapeDiff(request, replaceGolden)).toEqual([]);
+    expect(request).toEqual(replaceGolden);
+  });
+
+  it('a row without spans or line languages builds the body it always did', () => {
+    const request = buildCreateRequest(recording, segments, 'Pixel 9');
+    expect('languages' in request).toBe(false);
+    expect(request.segments.every((s) => !('language' in s))).toBe(true);
+  });
+
+  it('leaves out a span that starts after the recording ends, in a create and a replace', () => {
+    const spans: LanguageSpan[] = [
+      { fromMs: 0, codes: ['en', 'th'] },
+      { fromMs: recording.durationMs, codes: ['en'] },
+      { fromMs: recording.durationMs + 1, codes: ['th'] },
+    ];
+    const row = { ...recording, languages: spans };
+    const create = buildCreateRequest(row, segments, 'Pixel 9');
+    const replace = buildReplaceRequest(row, segments, 'Pixel 9', '2026-12-05T09:40:00+07:00');
+    const kept = spans.slice(0, 2);
+    expect(create.languages).toEqual(kept);
+    expect(replace.languages).toEqual(kept);
+  });
 });
 
 describe('contracts: C4 types', () => {

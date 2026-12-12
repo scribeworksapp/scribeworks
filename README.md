@@ -108,6 +108,7 @@ or from a watch:
 - [docs/lock-screen-start.md](docs/lock-screen-start.md): start a recording without unlocking, from a tile, a control or a hardware button.
 - [docs/locked-sync.md](docs/locked-sync.md): transcribe and upload after Stop while the phone is locked.
 - [docs/watch-remote.md](docs/watch-remote.md): see, pause, bookmark and stop a recording from a watch.
+- [docs/speech-models.md](docs/speech-models.md): which languages the phone can record in, how it picks and uses a speech model, who made each model, and its licence.
 
 ## Sign-up and sharing
 

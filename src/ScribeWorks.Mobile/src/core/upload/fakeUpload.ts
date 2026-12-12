@@ -2,6 +2,7 @@ import {
   ApiFailure,
   type CreateRecordingRequest,
   type PhoneSpeakersRequest,
+  type ReplaceTranscriptRequest,
   type RecordingsApi,
   type ServerRecordingPage,
   type SharedRecordingRow,
@@ -33,6 +34,10 @@ export interface FakeRecordingsApi extends RecordingsApi {
   phoneSpeakers: { serverId: string; body: PhoneSpeakersRequest }[];
   // The next putPhoneSpeakers rejects with this once, then it is cleared.
   failPhoneSpeakersOnce: ApiFailure | null;
+  // Every replaceTranscript call that reached the fake, in order.
+  replacedTranscripts: { serverId: string; body: ReplaceTranscriptRequest }[];
+  // The next replaceTranscript rejects with this once, then it is cleared.
+  failReplaceOnce: ApiFailure | null;
   // The card getSummary answers with, per server id; unset ids fail like a 404.
   summaries: Map<string, SummaryCard>;
   // The view getCleanup and startCleanup answer with, per server id; unset ids fail like a 404.
@@ -135,6 +140,7 @@ const sharedRecordingPage: ServerRecordingPage = {
   phoneName: null,
   engine: 'whisper-small',
   language: 'en',
+  languages: null,
   audioUrl: `/api/recordings/${sharedRow.id}/audio`,
   audioLabel: null,
   segments: [
@@ -145,6 +151,7 @@ const sharedRecordingPage: ServerRecordingPage = {
       timeLabel: '00:00:00',
       text: 'Okay, let us start.',
       speakerId: null,
+      languageTag: null,
     },
   ],
   speakers: {
@@ -219,6 +226,8 @@ export function createFakeRecordingsApi(): FakeRecordingsApi {
     audio: [],
     phoneSpeakers: [],
     failPhoneSpeakersOnce: null,
+    replacedTranscripts: [],
+    failReplaceOnce: null,
     summaries: new Map(),
     cleanups: new Map(),
     startedCleanups: [],
@@ -241,6 +250,14 @@ export function createFakeRecordingsApi(): FakeRecordingsApi {
       const failure = fake.failPhoneSpeakersOnce;
       if (failure) {
         fake.failPhoneSpeakersOnce = null;
+        throw failure;
+      }
+    },
+    replaceTranscript: async (serverId, body) => {
+      fake.replacedTranscripts.push({ serverId, body });
+      const failure = fake.failReplaceOnce;
+      if (failure) {
+        fake.failReplaceOnce = null;
         throw failure;
       }
     },

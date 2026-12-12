@@ -1,5 +1,15 @@
-import type { ModelFiles, ModelInfo, ModelState, ModelStore } from '../core/transcribe/ModelStore';
-import type { CatalogModel } from './modelCatalog';
+import { languages as languageTable } from '../core/languages/languages';
+import type { LanguageList } from '../core/languages/list';
+import type {
+  DownloadedFiles,
+  DownloadInfo,
+  ModelDownloads,
+  ModelFiles,
+  ModelInfo,
+  ModelState,
+  ModelStore,
+} from '../core/transcribe/ModelStore';
+import type { CatalogEntry, CatalogModel } from './modelCatalog';
 
 // What the store needs from the device: files, a hasher, a resumable download and a place to keep two settings.
 export interface ModelFilesPort {
@@ -22,20 +32,28 @@ export interface DownloadPort {
 
 export interface ModelSettings {
   selected: string;
-  language: string;
+  languages: LanguageList;
 }
 
-export interface SettingsPort {
-  load(): Promise<ModelSettings | null>;
-  save(settings: ModelSettings): Promise<void>;
+export interface SettingsPort<T = ModelSettings> {
+  load(): Promise<T | null>;
+  save(settings: T): Promise<void>;
 }
 
-export interface ModelStoreDeps {
-  catalog: CatalogModel[];
+export interface DownloadsDeps<I extends DownloadInfo> {
+  catalog: CatalogEntry<I>[];
   root: string;
   files: ModelFilesPort;
   downloads: DownloadPort;
+}
+
+export interface ModelStoreDeps extends DownloadsDeps<ModelInfo> {
+  catalog: CatalogModel[];
   settings: SettingsPort;
+}
+
+export interface SpeakerModelsDeps extends DownloadsDeps<DownloadInfo> {
+  settings: SettingsPort<{ selected: string }>;
 }
 
 const partPath = (path: string) => `${path}.part`;
@@ -44,15 +62,25 @@ export function isAbort(error: unknown): boolean {
   return error instanceof Error && error.name === 'AbortError';
 }
 
-export function createModelStore(deps: ModelStoreDeps): ModelStore {
-  const { catalog, root, files, downloads, settings } = deps;
-  const infos: ModelInfo[] = catalog.map((m) => m.info);
+interface Persistence<I extends DownloadInfo, F> {
+  // Reads the saved settings and returns the selected id they hold, if any.
+  restore(): Promise<string | undefined>;
+  persist(selected: string): Promise<void>;
+  filesOf(model: I, paths: Record<string, string>): F;
+}
+
+// Downloading, verifying and selecting, the part both kinds of store share.
+function createDownloads<I extends DownloadInfo, F extends DownloadedFiles>(
+  deps: DownloadsDeps<I>,
+  { restore, persist, filesOf }: Persistence<I, F>,
+): { store: ModelDownloads<I, F>; initialised: Promise<void>; notify(): void } {
+  const { catalog, root, files, downloads } = deps;
+  const infos: I[] = catalog.map((m) => m.info);
   const states = new Map<string, ModelState>();
-  const jobs = new Map<string, Promise<ModelFiles>>();
+  const jobs = new Map<string, Promise<F>>();
   const stops = new Map<string, AbortController>();
   const listeners = new Set<() => void>();
   let selected = catalog[0].info.id;
-  let language = 'detect';
 
   const notify = () => listeners.forEach((l) => l());
   const setState = (id: string, state: ModelState) => {
@@ -65,20 +93,16 @@ export function createModelStore(deps: ModelStoreDeps): ModelStore {
     if (!model) throw new Error(`Unknown model ${id}`);
     return model;
   };
-  const modelFiles = (model: CatalogModel): ModelFiles => ({
-    id: model.info.id,
-    files: Object.fromEntries(
-      model.files.map((f) => [f.role, `${folder(model.info.id)}/${f.name}`]),
-    ),
-  });
+  const modelFiles = (model: CatalogEntry<I>): F =>
+    filesOf(
+      model.info,
+      Object.fromEntries(model.files.map((f) => [f.role, `${folder(model.info.id)}/${f.name}`])),
+    );
 
   // Restores the settings and finds the models already on the phone.
   const initialised = (async () => {
-    const saved = await settings.load();
-    if (saved) {
-      if (catalog.some((m) => m.info.id === saved.selected)) selected = saved.selected;
-      language = saved.language;
-    }
+    const saved = await restore();
+    if (saved && catalog.some((m) => m.info.id === saved)) selected = saved;
     for (const model of catalog) {
       const path = (name: string) => `${folder(model.info.id)}/${name}`;
       let present = true;
@@ -88,17 +112,15 @@ export function createModelStore(deps: ModelStoreDeps): ModelStore {
     notify();
   })();
 
-  const persist = () => settings.save({ selected, language });
-
   async function verified(path: string, sha256: string) {
     return (await files.sha256(path)) === sha256;
   }
 
   async function fetchModel(
-    model: CatalogModel,
+    model: CatalogEntry<I>,
     onProgress: (fraction: number) => void,
     signal: AbortSignal,
-  ): Promise<ModelFiles> {
+  ): Promise<F> {
     const id = model.info.id;
     const total = model.files.reduce((sum, f) => sum + f.bytes, 0);
     const report = (done: number) => {
@@ -148,7 +170,7 @@ export function createModelStore(deps: ModelStoreDeps): ModelStore {
     return modelFiles(model);
   }
 
-  return {
+  const store: ModelDownloads<I, F> = {
     catalog: () => infos,
     selectedId: () => selected,
     async select(id) {
@@ -156,14 +178,7 @@ export function createModelStore(deps: ModelStoreDeps): ModelStore {
       find(id);
       selected = id;
       notify();
-      await persist();
-    },
-    language: () => language,
-    async setLanguage(next) {
-      await initialised;
-      language = next;
-      notify();
-      await persist();
+      await persist(selected);
     },
     state: (id) => states.get(id) ?? { status: 'missing', progress: 0 },
     async ensure(id, onProgress, signal) {
@@ -195,4 +210,59 @@ export function createModelStore(deps: ModelStoreDeps): ModelStore {
       return () => void listeners.delete(listener);
     },
   };
+  return { store, initialised, notify };
+}
+
+const known = new Set(languageTable.map((language) => language.code));
+
+// The list a saved file holds: the old single `language` becomes a list of one, and codes the table lacks are dropped.
+function savedLanguages(saved: unknown): LanguageList {
+  const value = saved as { languages?: unknown; language?: unknown };
+  if (Array.isArray(value.languages)) {
+    const seen = new Set<string>();
+    return value.languages.flatMap((item: unknown) => {
+      const { code, on } = (item ?? {}) as { code?: unknown; on?: unknown };
+      if (typeof code !== 'string' || !known.has(code) || seen.has(code)) return [];
+      seen.add(code);
+      return [{ code, on: on === true }];
+    });
+  }
+  return typeof value.language === 'string' && known.has(value.language)
+    ? [{ code: value.language, on: true }]
+    : [];
+}
+
+export function createModelStore(deps: ModelStoreDeps): ModelStore {
+  let list: LanguageList = [];
+  const core = createDownloads<ModelInfo, ModelFiles>(deps, {
+    async restore() {
+      const saved = await deps.settings.load();
+      if (!saved) return undefined;
+      list = savedLanguages(saved);
+      return saved.selected;
+    },
+    persist: (selected) => deps.settings.save({ selected, languages: list }),
+    filesOf: (model, files) => ({ id: model.id, engine: model.engine, files }),
+  });
+  const { store, initialised, notify } = core;
+  async function setList(next: LanguageList) {
+    await initialised;
+    if (next === list) return;
+    list = next;
+    notify();
+    await deps.settings.save({ selected: store.selectedId(), languages: list });
+  }
+  return {
+    ...store,
+    languages: () => list,
+    setLanguages: setList,
+  };
+}
+
+export function createSpeakerModelStore(deps: SpeakerModelsDeps): ModelDownloads {
+  return createDownloads(deps, {
+    restore: async () => (await deps.settings.load())?.selected,
+    persist: (selected) => deps.settings.save({ selected }),
+    filesOf: (model, files) => ({ id: model.id, files }),
+  }).store;
 }

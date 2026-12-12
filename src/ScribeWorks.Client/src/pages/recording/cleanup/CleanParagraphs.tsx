@@ -5,6 +5,7 @@ import type { Match } from '../findMatches';
 import { groupTurns } from '../speakers/groupTurns';
 import { TurnHeader } from '../speakers/TurnHeader';
 import { selectionIsCollapsed } from './useTextSelection';
+import { LanguageTag, sharedTag } from '../languages/LanguageTag';
 import { VocabFixMark } from './VocabFixMark';
 
 type Props = {
@@ -198,6 +199,10 @@ export function CleanParagraphs({
     if (activeSegment !== undefined)
       sentenceRefs.current[activeSegment]?.scrollIntoView?.({ block: 'center' });
   }, [activeSegment, activeMatch]);
+  const tagOf = useMemo(
+    () => new Map((recordingSegments ?? []).map((s) => [s.index, s.languageTag])),
+    [recordingSegments],
+  );
   const indexed = useMemo(() => matches.map((m, idx): [Match, number] => [m, idx]), [matches]);
 
   return (
@@ -232,6 +237,10 @@ export function CleanParagraphs({
                     }}
                   />
                 ))}
+                {(() => {
+                  const tag = sharedTag(paragraph.items.map(([s]) => tagOf.get(s.index) ?? null));
+                  return tag && <LanguageTag code={tag} />;
+                })()}
               </p>
             </div>
           ))}

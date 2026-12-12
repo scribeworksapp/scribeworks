@@ -7,7 +7,8 @@ import { cleanupTestIds } from './testIds';
 export type CleanupTranscriptProps = {
   cleanup: CleanupView;
   view: CleanupViewName;
-  // The recording's lines and speakers: a clean line takes the speaker of the line with its index.
+  // The recording's lines and speakers: a clean line takes the speaker and the language tag of the line with its
+  // index.
   recordingSegments?: TranscriptSegment[];
   speakers?: SpeakerRow[];
   // A position in recordingSegments.

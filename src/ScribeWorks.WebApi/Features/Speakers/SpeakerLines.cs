@@ -74,6 +74,7 @@ public class SpeakerLines(ISpeakerGuard guard, AppDbContext db, TimeProvider clo
                 StartMs = splitMs,
                 EndMs = segment.EndMs,
                 Text = rawText[atChar..],
+                Language = segment.Language,
                 MachineSpeakerId = segment.MachineSpeakerId,
                 HandSpeakerId = speakerId,
             });

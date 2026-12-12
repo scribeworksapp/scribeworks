@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import * as Haptics from 'expo-haptics';
-import { Linking, Platform, StyleSheet } from 'react-native';
+import { Linking, Dimensions, Platform, StyleSheet, View } from 'react-native';
 import { createFakeCardPermission } from '../../core/recorder/fakeCardPermission';
 import { createFakeLockedSync } from '../../core/lockedSync/fakeLockedSync';
 import { createFakeLockedSyncSettings } from '../../core/lockedSync/fakeLockedSyncSettings';
@@ -8,7 +8,12 @@ import { createFakeSetupStore } from '../../core/setup/fakeSetupStore';
 import { createFakeMicSource } from '../../core/recorder/fakeMicSource';
 import { MicPermissionError } from '../../core/recorder/MicSource';
 import type { RecorderStatus } from '../../../modules/lock-card';
+import { createFakeModelStore } from '../../core/transcribe/fakeTranscribe';
+import { createFakeRecordingsRepo } from '../../core/recordings/fakeRecordingsRepo';
+import type { LanguageList } from '../../core/languages/list';
 import { type } from '../../theme';
+import { ToastProvider } from '../../theme/Toast';
+import type { Services } from '../../services/Services';
 import { ServicesProvider } from '../../services/ServicesProvider';
 import { RecordScreen } from './RecordScreen';
 
@@ -40,6 +45,7 @@ async function setup(
   cardsEnabled = true,
   locked: { on?: boolean; supported?: boolean } = {},
   setupStore = createFakeSetupStore(),
+  extra: Partial<Services> = {},
 ) {
   const mic = createFakeMicSource();
   const cardPermission = createFakeCardPermission(cardsEnabled);
@@ -50,9 +56,18 @@ async function setup(
   });
   await render(
     <ServicesProvider
-      overrides={{ mic, cardPermission, lockedSync, lockedSyncSettings, setup: setupStore }}
+      overrides={{
+        mic,
+        cardPermission,
+        lockedSync,
+        lockedSyncSettings,
+        setup: setupStore,
+        ...extra,
+      }}
     >
-      <RecordScreen />
+      <ToastProvider>
+        <RecordScreen />
+      </ToastProvider>
     </ServicesProvider>,
   );
   return { mic, cardPermission, lockedSyncSettings, setupStore };
@@ -421,5 +436,246 @@ describe('record', () => {
     expect(mic.calls).not.toContain('stop');
     expect(mic.titles).toEqual([]);
     expect(setupStore.get().testRecordingId).toBeNull();
+  });
+});
+
+describe('record: languages', () => {
+  // The source chip is 600 dp from the top of the window; layout does not exist in jest.
+  const CHIP_TOP = 600;
+  beforeEach(() => {
+    jest
+      .spyOn(View.prototype as unknown as { measureInWindow: () => void }, 'measureInWindow')
+      .mockImplementation(function (this: unknown, ...args: unknown[]) {
+        (args[0] as (x: number, y: number, w: number, h: number) => void)(0, CHIP_TOP, 200, 36);
+      });
+  });
+  afterEach(() => jest.restoreAllMocks());
+
+  const list = (on: string[], codes = ['en', 'th', 'ja']): LanguageList =>
+    codes.map((code) => ({ code, on: on.includes(code) }));
+
+  async function withLanguages(
+    on: string[],
+    over: { codes?: string[]; model?: string; mics?: number } = {},
+  ) {
+    const models = createFakeModelStore();
+    await models.setLanguages(list(on, over.codes));
+    if (over.model) await models.select(over.model);
+    const repo = createFakeRecordingsRepo();
+    for (let i = 0; i < (over.mics ?? 0); i++) {
+      await repo.add({
+        sourceKind: 'mic',
+        sourceName: 'Phone mic',
+        externalId: `m${i}`,
+        title: 'Recording',
+        recordedAt: '2026-12-06T10:00:00+07:00',
+        durationMs: 1000,
+        audioUri: `file:///m${i}.m4a`,
+        mimeType: 'audio/mp4',
+      });
+    }
+    const out = await setup(true, {}, createFakeSetupStore(), { models, repo });
+    out.mic.defaultSpans = [{ fromMs: 0, codes: on }];
+    return out;
+  }
+
+  const chip = (code: string) => screen.getByTestId(`record-languages-${code}`);
+  const checked = (code: string) => chip(code).props.accessibilityState?.checked;
+  const toastLine = (text: string) => screen.getByText(text);
+
+  beforeEach(() => {
+    mockBack.mockClear();
+    mockParams = {};
+  });
+
+  it('shows the list with the defaults ticked, only while recording', async () => {
+    const { mic } = await withLanguages(['en', 'th']);
+    expect(screen.queryByText('LANGUAGES')).toBeNull();
+    expect(screen.getByText(/Lock the phone if you like/)).toBeOnTheScreen();
+
+    await startRecording(mic);
+
+    expect(screen.getByText('LANGUAGES')).toBeOnTheScreen();
+    expect(checked('en')).toBe(true);
+    expect(checked('th')).toBe(true);
+    expect(checked('ja')).toBe(false);
+    expect(screen.getByText('Tap to change. It applies from now on.')).toBeOnTheScreen();
+    expect(screen.queryByText(/Lock the phone if you like/)).toBeNull();
+  });
+
+  it('a tap at 12:47 sets the languages, toasts with Undo and shows the from line', async () => {
+    const { mic } = await withLanguages(['en', 'th']);
+    await startRecording(mic, { elapsedMs: 767_000 });
+
+    await fireEvent.press(chip('th'));
+
+    expect(mic.languages()).toEqual([
+      { fromMs: 0, codes: ['en', 'th'] },
+      { fromMs: 767_000, codes: ['en'] },
+    ]);
+    expect(await screen.findByText('Thai off from 12:47')).toBeOnTheScreen();
+    expect(toastLine('The part before keeps English and Thai')).toBeOnTheScreen();
+    expect(screen.getByTestId('record-languages-from')).toHaveTextContent(
+      'English only from 12:47',
+    );
+    expect(screen.queryByText('Tap to change. It applies from now on.')).toBeNull();
+  });
+
+  it('Undo brings back both the languages and the line', async () => {
+    const { mic } = await withLanguages(['en', 'th']);
+    const set = jest.spyOn(mic, 'setLanguages');
+    await startRecording(mic, { elapsedMs: 767_000 });
+    await fireEvent.press(chip('th'));
+    expect(set).toHaveBeenCalledWith(['en']);
+
+    await fireEvent.press(await screen.findByLabelText('Undo'));
+
+    expect(set).toHaveBeenLastCalledWith(['en', 'th']);
+    expect(mic.languages()).toEqual([{ fromMs: 0, codes: ['en', 'th'] }]);
+    expect(screen.queryByTestId('record-languages-from')).toBeNull();
+    expect(checked('th')).toBe(true);
+  });
+
+  it('the toast sits above the source chip, and Pause, Stop and Bookmark can be pressed under it', async () => {
+    const { mic } = await withLanguages(['en', 'th']);
+    await startRecording(mic, { elapsedMs: 767_000 });
+    await fireEvent.press(chip('th'));
+    await screen.findByText('Thai off from 12:47');
+
+    const { height } = Dimensions.get('window');
+    const layer = screen.getByTestId('toast').parent!;
+    expect(StyleSheet.flatten(layer.props.style).paddingBottom).toBeGreaterThan(height - CHIP_TOP);
+    await fireEvent.press(screen.getByLabelText('Bookmark'));
+    await fireEvent.press(screen.getByLabelText('Pause'));
+    await fireEvent.press(screen.getByLabelText('Stop'));
+    expect(mic.calls).toEqual(expect.arrayContaining(['bookmark', 'pause', 'stop']));
+  });
+
+  it('a tap in the first 10 s says only what changed', async () => {
+    const { mic } = await withLanguages(['en', 'th']);
+    await startRecording(mic, { elapsedMs: 5_000 });
+    await fireEvent.press(chip('th'));
+    expect(await screen.findByText('Thai off')).toBeOnTheScreen();
+    expect(screen.queryByText(/The part before/)).toBeNull();
+    expect(screen.queryByTestId('record-languages-from')).toBeNull();
+  });
+
+  it('a second tap 5 s after one at 12:47 joins its span and names the part before it', async () => {
+    const { mic } = await withLanguages(['en', 'th']);
+    await startRecording(mic, { elapsedMs: 767_000 });
+    await fireEvent.press(chip('th'));
+    await screen.findByText('Thai off from 12:47');
+    await act(async () => mic.setStatus(status({ elapsedMs: 772_000 })));
+    await fireEvent.press(chip('ja'));
+    expect(await screen.findByText('Japanese on from 12:47')).toBeOnTheScreen();
+    expect(screen.getByText('The part before keeps English and Thai')).toBeOnTheScreen();
+  });
+
+  it('turning it back on within 10 s says only what changed', async () => {
+    const { mic } = await withLanguages(['en', 'th']);
+    await startRecording(mic, { elapsedMs: 767_000 });
+    await fireEvent.press(chip('th'));
+    await screen.findByText('Thai off from 12:47');
+    await act(async () => mic.setStatus(status({ elapsedMs: 770_000 })));
+    await fireEvent.press(chip('th'));
+    expect(await screen.findByText('Thai on')).toBeOnTheScreen();
+    expect(screen.queryByText(/The part before/)).toBeNull();
+  });
+
+  it('everything off while paused reads Any language', async () => {
+    const { mic } = await withLanguages(['en']);
+    await startRecording(mic, { phase: 'paused', elapsedMs: 1_110_000 });
+
+    await fireEvent.press(chip('en'));
+    await screen.findByText('English off from 18:30');
+
+    expect(screen.getByTestId('record-languages-from')).toHaveTextContent(
+      'Any language from 18:30: each phrase is detected',
+    );
+    expect(checked('en')).toBe(false);
+  });
+
+  it('a change undone within 10 s leaves no line', async () => {
+    const { mic } = await withLanguages(['en', 'th']);
+    await startRecording(mic, { elapsedMs: 767_000 });
+    await fireEvent.press(chip('th'));
+    await act(async () => mic.setStatus(status({ elapsedMs: 770_000 })));
+
+    await fireEvent.press(await screen.findByLabelText('Undo'));
+
+    expect(screen.queryByTestId('record-languages-from')).toBeNull();
+  });
+
+  it('the note is gone on the fourth recording', async () => {
+    const { mic } = await withLanguages(['en', 'th'], { mics: 3 });
+    await startRecording(mic);
+    expect(screen.getByText('LANGUAGES')).toBeOnTheScreen();
+    expect(screen.queryByText('Tap to change. It applies from now on.')).toBeNull();
+  });
+
+  it('an empty list shows no heading', async () => {
+    const { mic } = await withLanguages([], { codes: [] });
+    await startRecording(mic);
+    expect(screen.queryByText('LANGUAGES')).toBeNull();
+    expect(screen.getByText(/Lock the phone if you like/)).toBeOnTheScreen();
+  });
+
+  it('the Thai model shows one chip that cannot be pressed, and its note', async () => {
+    const { mic } = await withLanguages(['en', 'th'], { model: 'gigaspeech2-thai' });
+    await startRecording(mic);
+
+    expect(screen.getByLabelText(/Thai, /)).toBeOnTheScreen();
+    expect(screen.queryByTestId('record-languages-th')).toBeNull();
+    expect(screen.getByText('This model writes everything as Thai.')).toBeOnTheScreen();
+  });
+
+  it('Parakeet says which listed language it does not know', async () => {
+    const { mic } = await withLanguages(['en', 'de'], {
+      codes: ['en', 'de', 'th'],
+      model: 'parakeet-tdt-0.6b-int8',
+    });
+    await startRecording(mic);
+    expect(screen.getByText("Parakeet doesn't know Thai.")).toBeOnTheScreen();
+  });
+
+  it('stop, then start again: the defaults are back', async () => {
+    const { mic } = await withLanguages(['en', 'th']);
+    await startRecording(mic, { elapsedMs: 767_000 });
+    await fireEvent.press(chip('th'));
+    await fireEvent.press(screen.getByLabelText('Stop'));
+    await act(async () => mic.setStatus(status({ phase: 'idle', id: null })));
+
+    await fireEvent.press(screen.getByLabelText('Record'));
+    await act(async () => mic.setStatus(status()));
+
+    expect(mic.languages()).toEqual([{ fromMs: 0, codes: ['en', 'th'] }]);
+    expect(checked('th')).toBe(true);
+    expect(screen.queryByTestId('record-languages-from')).toBeNull();
+  });
+
+  it('a recording started elsewhere and opened here shows its languages', async () => {
+    const models = createFakeModelStore();
+    await models.setLanguages(list(['en', 'th']));
+    const mic = createFakeMicSource();
+    await mic.start();
+    mic.setLanguages(['en']);
+    mic.setStatus(status({ elapsedMs: 600_000 }));
+    mic.setLanguages(['en']);
+    await render(
+      <ServicesProvider overrides={{ mic, models, cardPermission: createFakeCardPermission() }}>
+        <ToastProvider>
+          <RecordScreen />
+        </ToastProvider>
+      </ServicesProvider>,
+    );
+    expect(checked('en')).toBe(true);
+    expect(checked('th')).toBe(false);
+  });
+
+  it('the test recording shows the chips too', async () => {
+    mockParams = { test: '1' };
+    const { mic } = await withLanguages(['en', 'th']);
+    await startRecording(mic);
+    expect(screen.getByText('LANGUAGES')).toBeOnTheScreen();
   });
 });

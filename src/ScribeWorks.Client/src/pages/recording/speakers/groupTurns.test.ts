@@ -24,6 +24,7 @@ const seg = (index: number, speakerId: string | null): TranscriptSegment => ({
   timeLabel: '',
   text: `line ${index}`,
   speakerId,
+  languageTag: null,
 });
 const a = row('a', 1);
 const b = row('b', 2);

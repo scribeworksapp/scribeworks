@@ -13,7 +13,14 @@ jest.mock('expo-router', () => ({ useRouter: () => ({ push: mockPush }) }));
 
 // A full run of the wizard that left the four optional steps.
 const optionalLeft: Partial<SetupState> = {
-  steps: { welcome: 'done', languages: 'done', permissions: 'done', upload: 'done', done: 'done' },
+  steps: {
+    welcome: 'done',
+    languages: 'done',
+    'speech-model': 'done',
+    permissions: 'done',
+    upload: 'done',
+    done: 'done',
+  },
 };
 
 async function renderCard(initial: Partial<SetupState>, overrides: Partial<Services> = {}) {
@@ -28,7 +35,7 @@ async function renderCard(initial: Partial<SetupState>, overrides: Partial<Servi
 
 const failedModels = (): { models: ModelStore; ensure: jest.Mock } => {
   const base = createFakeModelStore();
-  const ensure = jest.fn(async (id: string) => ({ id, files: {} }));
+  const ensure = jest.fn(async (id: string) => ({ id, engine: 'whisper' as const, files: {} }));
   return {
     models: { ...base, state: () => ({ status: 'failed', progress: 0 }), ensure },
     ensure,
@@ -49,6 +56,30 @@ describe('FinishSetupCard', () => {
     expect(screen.getByText('Vocabulary')).toBeOnTheScreen();
     expect(screen.getByText('Quick start')).toBeOnTheScreen();
     expect(screen.queryByTestId('finish-setup-item-cleanup')).toBeNull();
+  });
+
+  it('LanguagesAndSpeechModelAreTwoRowsThatOpenTheirOwnSteps', async () => {
+    await renderCard({
+      steps: {
+        welcome: 'done',
+        languages: 'skipped',
+        'speech-model': 'skipped',
+        permissions: 'done',
+        upload: 'done',
+        done: 'done',
+      },
+    });
+    const languages = screen.getByTestId('finish-setup-item-languages');
+    expect(languages).toHaveTextContent(/Languages/);
+    expect(languages).toHaveTextContent(/The ones you speak in recordings/);
+    const model = screen.getByTestId('finish-setup-item-speech-model');
+    expect(model).toHaveTextContent(/Speech model/);
+    expect(model).toHaveTextContent(/Pick one that fits your languages/);
+    expect(screen.queryByText('Language and speech model')).toBeNull();
+    await fireEvent.press(languages);
+    expect(mockPush).toHaveBeenLastCalledWith('/setup?step=languages&mode=single');
+    await fireEvent.press(model);
+    expect(mockPush).toHaveBeenLastCalledWith('/setup?step=speech-model&mode=single');
   });
 
   it('NothingWhenThereAreNoItems', async () => {
@@ -91,7 +122,7 @@ describe('FinishSetupCard', () => {
 
   it('AMissingModelOffersDownload', async () => {
     const base = createFakeModelStore();
-    const ensure = jest.fn(async (id: string) => ({ id, files: {} }));
+    const ensure = jest.fn(async (id: string) => ({ id, engine: 'whisper' as const, files: {} }));
     const models: ModelStore = {
       ...base,
       state: () => ({ status: 'missing', progress: 0 }),

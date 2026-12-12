@@ -955,6 +955,10 @@ namespace ScribeWorks.WebApi.Migrations.Postgres
                     b.Property<string>("Language")
                         .HasColumnType("text");
 
+                    b.Property<string>("Languages")
+                        .HasColumnType("text")
+                        .HasColumnName("Languages");
+
                     b.Property<string>("LinkScope")
                         .IsRequired()
                         .ValueGeneratedOnAdd()
@@ -1066,6 +1070,10 @@ namespace ScribeWorks.WebApi.Migrations.Postgres
 
                     b.Property<Guid?>("HandSpeakerId")
                         .HasColumnType("uuid");
+
+                    b.Property<string>("Language")
+                        .HasMaxLength(8)
+                        .HasColumnType("character varying(8)");
 
                     b.Property<Guid?>("MachineSpeakerId")
                         .HasColumnType("uuid");

@@ -24,4 +24,15 @@ describe('AboutAppSection', () => {
     );
     open.mockRestore();
   });
+
+  it('SpeechModelCreditsOpensTheCreditsPage', async () => {
+    const open = jest.spyOn(Linking, 'openURL').mockResolvedValue();
+    await render(<AboutAppSection />);
+    expect(screen.getByText('Who made each model, and its licence')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: /Speech model credits/ }));
+    expect(open).toHaveBeenCalledWith(
+      'https://github.com/scribeworksapp/scribeworks/blob/main/docs/speech-models.md',
+    );
+    open.mockRestore();
+  });
 });

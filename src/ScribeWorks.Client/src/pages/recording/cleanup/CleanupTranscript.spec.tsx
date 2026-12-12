@@ -98,6 +98,7 @@ test('after a split the playing sentence is found through its line, not its inde
     timeLabel: s.timeLabel,
     text: s.text,
     speakerId: null,
+    languageTag: null,
   }));
   const cleanup = {
     ...ready,

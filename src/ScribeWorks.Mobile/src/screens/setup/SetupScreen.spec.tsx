@@ -5,6 +5,7 @@ import { createFakeAdminSetupApi } from '../../core/admin/fakeAdminSetupApi';
 import { createFakeSessionStore } from '../../core/session/fakeSessionStore';
 import { cardItems } from '../../core/setup/cardItems';
 import { createFakeSetupStore } from '../../core/setup/fakeSetupStore';
+import { createFakeModelStore } from '../../core/transcribe/fakeTranscribe';
 import { ServicesProvider } from '../../services/ServicesProvider';
 import { ToastProvider } from '../../theme/Toast';
 import { screenTestIds } from '../screenTestIds';
@@ -87,6 +88,7 @@ describe('SetupScreen', () => {
     );
     await fireEvent.press(await screen.findByText('Set up'));
     await fireEvent.press(await screen.findByText('Skip'));
+    await fireEvent.press(await screen.findByText('Skip'));
     await fireEvent.press(await screen.findByText('Next'));
     await fireEvent.press(await screen.findByText('Next'));
     expect(await screen.findByText("You're set up")).toBeTruthy();
@@ -110,23 +112,26 @@ describe('SetupScreen', () => {
       </ServicesProvider>,
     );
     expect(await screen.findByText('Welcome, Priya')).toBeTruthy();
-    expect(screen.getByText('1 of 5')).toBeTruthy();
+    expect(screen.getByText('1 of 6')).toBeTruthy();
 
     await fireEvent.press(screen.getByText('Set up'));
     expect(await screen.findByText('Which languages do you speak in recordings?')).toBeTruthy();
+    await fireEvent.press(screen.getByText('Skip'));
+    expect(await screen.findByText('Which speech model should this phone use?')).toBeTruthy();
     await fireEvent.press(screen.getByText('Skip'));
     expect(await screen.findByText('Let ScribeWorks record and finish the work')).toBeTruthy();
     await fireEvent.press(screen.getByText('Next'));
     expect(await screen.findByText('What leaves this phone')).toBeTruthy();
     await fireEvent.press(screen.getByText('Next'));
     expect(await screen.findByText("You're set up")).toBeTruthy();
-    expect(screen.getByText('5 of 5')).toBeTruthy();
+    expect(screen.getByText('6 of 6')).toBeTruthy();
     await fireEvent.press(screen.getByText('Later'));
 
     await waitFor(() => expect(mockBack).toHaveBeenCalled());
     expect(setup.get().steps).toMatchObject({
       welcome: 'done',
       languages: 'skipped',
+      'speech-model': 'skipped',
       permissions: 'done',
       upload: 'done',
       done: 'done',
@@ -152,7 +157,7 @@ describe('SetupScreen', () => {
         </ToastProvider>
       </ServicesProvider>,
     );
-    expect(await screen.findByText('1 of 7')).toBeTruthy();
+    expect(await screen.findByText('1 of 8')).toBeTruthy();
   });
 
   it('shows one step with no progress in single mode', async () => {
@@ -187,7 +192,7 @@ describe('SetupScreen', () => {
     expect(setup.get().stoppedAt).toBe('languages');
     await fireEvent.press(screen.getByText('Keep going'));
     expect(setup.get().stoppedAt).toBe('languages');
-    expect(screen.getByText('2 of 5')).toBeTruthy();
+    expect(screen.getByText('2 of 6')).toBeTruthy();
 
     await fireEvent.press(screen.getByTestId('wizard-close'));
     await fireEvent.press(await screen.findByText('Stop for now'));
@@ -196,7 +201,7 @@ describe('SetupScreen', () => {
     expect(setup.get().steps.welcome).toBe('done');
   });
 
-  it('AdminWithNoProviderGetsSevenSteps', async () => {
+  it('AdminWithNoProviderGetsEightSteps', async () => {
     await render(
       <ServicesProvider
         overrides={{
@@ -210,10 +215,10 @@ describe('SetupScreen', () => {
         </ToastProvider>
       </ServicesProvider>,
     );
-    expect(await screen.findByText('1 of 7')).toBeTruthy();
+    expect(await screen.findByText('1 of 8')).toBeTruthy();
   });
 
-  it('AdminSetupFailingGivesTheFiveCoreSteps', async () => {
+  it('AdminSetupFailingGivesTheSixCoreSteps', async () => {
     const adminSetup = createFakeAdminSetupApi();
     adminSetup.failWith('setup', { status: 500 } as ApiFailure);
     await render(
@@ -229,7 +234,7 @@ describe('SetupScreen', () => {
         </ToastProvider>
       </ServicesProvider>,
     );
-    expect(await screen.findByText('1 of 5')).toBeTruthy();
+    expect(await screen.findByText('1 of 6')).toBeTruthy();
   });
 
   it('SavingTheAiProviderKeepsTheWhoCanJoinStep', async () => {
@@ -247,20 +252,20 @@ describe('SetupScreen', () => {
         </ToastProvider>
       </ServicesProvider>,
     );
-    await screen.findByText('1 of 7');
+    await screen.findByText('1 of 8');
     // The provider is saved while the run is on its first step: the server no longer offers the AI step.
     adminSetup.view = {
       aiProvider: { show: false, reason: 'configured', providerName: 'OpenRouter' },
       whoCanJoin: { show: true, reason: null },
     };
     await fireEvent.press(screen.getByText('Set up'));
-    for (const n of [2, 3, 4]) {
-      await screen.findByText(`${n} of 7`);
+    for (const n of [2, 3, 4, 5]) {
+      await screen.findByText(`${n} of 8`);
       await fireEvent.press(screen.getByTestId('wizard-primary'));
     }
-    expect(await screen.findByText('5 of 7')).toBeTruthy();
+    expect(await screen.findByText('6 of 8')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('wizard-primary'));
-    expect(await screen.findByText('6 of 7')).toBeTruthy();
+    expect(await screen.findByText('7 of 8')).toBeTruthy();
   });
 
   it('RunSetupAgainShowsCurrentValuesAndClosesWithoutAsking', async () => {
@@ -274,7 +279,7 @@ describe('SetupScreen', () => {
         </ToastProvider>
       </ServicesProvider>,
     );
-    expect(await screen.findByText('1 of 5')).toBeTruthy();
+    expect(await screen.findByText('1 of 6')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('wizard-close'));
     await waitFor(() => expect(mockBack).toHaveBeenCalled());
     expect(screen.queryByText('Stop setting up?')).toBeNull();
@@ -325,7 +330,7 @@ describe('SetupScreen', () => {
     expect(setup.get().stoppedAt).toBe('welcome');
     expect(setup.get().seen).toBe(true);
     expect(cardItems(setup.get(), facts).map((i) => i.step)).toEqual(
-      expect.arrayContaining(['languages', 'permissions', 'upload']),
+      expect.arrayContaining(['languages', 'speech-model', 'permissions', 'upload']),
     );
   });
 
@@ -346,11 +351,15 @@ describe('SetupScreen', () => {
     await fireEvent.press(await screen.findByText('Set up'));
     await screen.findByText('Which languages do you speak in recordings?');
     await fireEvent.press(screen.getByText('Skip'));
+    await screen.findByText('Which speech model should this phone use?');
+    await fireEvent.press(screen.getByText('Skip'));
     await screen.findByText('Let ScribeWorks record and finish the work');
     await view.unmount();
     expect(setup.get().stoppedAt).toBe('permissions');
     const items = cardItems(setup.get(), { ...facts, micAllowed: false }).map((i) => i.step);
-    expect(items).toEqual(expect.arrayContaining(['languages', 'permissions', 'upload']));
+    expect(items).toEqual(
+      expect.arrayContaining(['languages', 'speech-model', 'permissions', 'upload']),
+    );
   });
 
   it('AFinishedWizardLeavesNoCoreStepOnTheCard', async () => {
@@ -358,6 +367,8 @@ describe('SetupScreen', () => {
     await renderWizard(setup);
     await fireEvent.press(await screen.findByText('Set up'));
     await screen.findByText('Which languages do you speak in recordings?');
+    await fireEvent.press(screen.getByText('Next'));
+    await screen.findByText('Which speech model should this phone use?');
     await fireEvent.press(screen.getByText('Next'));
     await screen.findByText('Let ScribeWorks record and finish the work');
     await fireEvent.press(screen.getByText('Next'));
@@ -367,16 +378,66 @@ describe('SetupScreen', () => {
     await waitFor(() => expect(mockBack).toHaveBeenCalled());
     const steps = cardItems(setup.get(), facts).map((i) => i.step);
     expect(setup.get().stoppedAt).toBe('done');
-    for (const core of ['languages', 'permissions', 'upload']) expect(steps).not.toContain(core);
+    for (const core of ['languages', 'speech-model', 'permissions', 'upload'])
+      expect(steps).not.toContain(core);
   });
 
   it('AgainModeDoesNotChangeWhereItStopped', async () => {
     mockParams = { mode: 'again' };
     const setup = createFakeSetupStore({ stoppedAt: 'upload' });
     await renderWizard(setup);
-    await screen.findByText('1 of 5');
+    await screen.findByText('1 of 6');
     await fireEvent.press(screen.getByTestId('wizard-primary'));
-    await screen.findByText('2 of 5');
+    await screen.findByText('2 of 6');
     expect(setup.get().stoppedAt).toBe('upload');
+  });
+
+  it('DownloadNowOffThenNextLeavesTheDownloadItemOnTheCard', async () => {
+    const models = {
+      ...createFakeModelStore(),
+      state: () => ({ status: 'missing' as const, progress: 0 }),
+    };
+    const setup = createFakeSetupStore({ seen: false, steps: {} });
+    await render(
+      <ServicesProvider
+        overrides={{ setup, session, models, adminSetup: createFakeAdminSetupApi() }}
+      >
+        <ToastProvider>
+          <SetupScreen />
+        </ToastProvider>
+      </ServicesProvider>,
+    );
+    await fireEvent.press(await screen.findByText('Set up'));
+    await screen.findByText('Which languages do you speak in recordings?');
+    await fireEvent.press(screen.getByText('Next'));
+    await screen.findByText('Which speech model should this phone use?');
+    await fireEvent.press(screen.getByRole('switch', { name: 'Download now' }));
+    await fireEvent.press(screen.getByText('Next'));
+    await screen.findByText('Let ScribeWorks record and finish the work');
+    await fireEvent.press(screen.getByText('Next'));
+    await screen.findByText('What leaves this phone');
+    await fireEvent.press(screen.getByText('Next'));
+    await fireEvent.press(await screen.findByText('Later'));
+    await waitFor(() => expect(mockBack).toHaveBeenCalled());
+    expect(setup.get().steps['speech-model']).toBe('done');
+    const items = cardItems(setup.get(), {
+      ...facts,
+      modelReady: false,
+      modelMissing: true,
+    }).map((i) => i.step);
+    expect(items[0]).toBe('model-retry');
+  });
+
+  it('TheSpeechModelStepSitsRightAfterLanguages', async () => {
+    const setup = createFakeSetupStore({ seen: true, steps: {} });
+    await renderWizard(setup);
+    await fireEvent.press(await screen.findByText('Set up'));
+    expect(await screen.findByText('2 of 6')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('wizard-primary'));
+    expect(await screen.findByText('3 of 6')).toBeTruthy();
+    expect(screen.getByTestId('step-speech-model')).toBeTruthy();
+    // The store records the step on screen, so a stop here lists it on the card after Languages.
+    expect(setup.get().stoppedAt).toBe('speech-model');
+    expect(setup.get().steps.languages).toBe('done');
   });
 });

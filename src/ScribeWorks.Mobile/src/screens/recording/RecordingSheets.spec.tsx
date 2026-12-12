@@ -124,26 +124,31 @@ describe('recording', () => {
     });
   });
 
-  it('recording: transcribe again requeues', async () => {
+  it('recording: Transcribe again in the menu opens its sheet and queues nothing', async () => {
     const { repo, pipeline } = await setup();
     await repo.update('rec-1', { stage: 'uploaded' });
     await openMenu('Transcribe again');
-    await waitFor(() => expect(pipeline.kicks).toBe(1));
-    expect((await repo.get('rec-1'))?.stage).toBe('queued');
-    expect(await repo.segments('rec-1')).toEqual([]);
+    await screen.findByText(/Which languages\?/);
+    expect(pipeline.kicks).toBe(0);
+    expect((await repo.get('rec-1'))?.stage).toBe('uploaded');
+    expect((await repo.segments('rec-1')).length).toBe(2);
   });
 
   it('Details_ShouldOpenTheSheetWithTranscribedLabels', async () => {
     const { repo } = await setup();
     const uploadedAt = '2026-12-05T10:02:00+07:00';
-    await repo.update('rec-1', { engine: 'whisper-small', serverId: 'srv-1', uploadedAt });
+    await repo.update('rec-1', {
+      engine: 'sherpa-onnx:whisper-small',
+      serverId: 'srv-1',
+      uploadedAt,
+    });
     await openMenu('Details');
 
     await waitFor(() => expect(mockDetailsProps).not.toBeNull());
     expect(mockDetailsProps?.serverId).toBe('srv-1');
     expect(mockDetailsProps?.transcribed).toEqual({
       deviceLabel: 'This phone',
-      modelLabel: 'whisper-small',
+      modelLabel: 'Whisper small',
       whenLabel: whenLabel(uploadedAt, fixedNow),
     });
     expect(screen.getByTestId('recording-details')).toBeOnTheScreen();

@@ -46,6 +46,9 @@ const glyphs = {
   globe: 'web',
   sparkles: 'creation-outline',
   upload: 'tray-arrow-up',
+  grip: 'drag-vertical',
+  plus: 'plus',
+  language: 'translate',
 } as const satisfies Record<string, ComponentProps<typeof MaterialCommunityIcons>['name']>;
 
 export type IconName = keyof typeof glyphs;

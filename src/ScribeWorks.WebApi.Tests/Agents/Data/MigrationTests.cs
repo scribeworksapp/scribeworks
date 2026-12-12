@@ -65,6 +65,34 @@ public class MigrationTests : AgentsDataFixture
     }
 
     [Test]
+    [SqliteOnly("Rolls back a SQLite migration and reads sqlite_master.")]
+    public async Task Migration_WhenRecordingLanguagesIsRolledBack_ShouldKeepTheFtsTriggers()
+    {
+        var dbPath = TestAppFactory.NewDatabasePath();
+        try
+        {
+            var options = new DbContextOptionsBuilder<AppDbContext>().UseSqlite($"Data Source={dbPath}").Options;
+            await using var db = new AppDbContext(options);
+            await db.Database.MigrateAsync();
+            var before = await TriggersAsync(db);
+            before.ShouldNotBeEmpty();
+
+            var migrations = db.Database.GetMigrations().ToList();
+            var previous = migrations[migrations.FindIndex(m => m.EndsWith("_RecordingLanguages", StringComparison.Ordinal)) - 1];
+            await db.Database.GetService<IMigrator>().MigrateAsync(previous);
+
+            (await TriggersAsync(db)).ShouldBe(before);
+        }
+        finally
+        {
+            TestAppFactory.DeleteDatabase(dbPath);
+        }
+
+        static Task<List<string>> TriggersAsync(AppDbContext db) =>
+            db.Database.SqlQuery<string>($"SELECT name AS Value FROM sqlite_master WHERE type = 'trigger' AND name LIKE 'RecordingSegments%' ORDER BY name").ToListAsync();
+    }
+
+    [Test]
     [SqliteOnly("Queries SQLite fts5 RecordingSegmentsFts with MATCH.")]
     public async Task Migration_WhenSegmentsAlreadyExist_ShouldBackfillTheFts()
     {

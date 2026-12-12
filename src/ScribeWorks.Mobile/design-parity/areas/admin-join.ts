@@ -9,7 +9,7 @@ export const names = ['p11-who-can-join-admins'] as const;
 let Step: ComponentType = () => null;
 
 export const scenarios: Record<(typeof names)[number], Scenario> = {
-  // P11: step 6 of 7 in a first run, an admin with no allowed domains yet. The admin's own domain is a suggestion to
+  // P11: step 7 of 8 in a first run, an admin with no allowed domains yet. The admin's own domain is a suggestion to
   // tap, not a row, so this differs from the mock-up (D29); the descriptions follow the server (D28).
   'p11-who-can-join-admins': scenario({
     screen: () => Step,
@@ -37,7 +37,7 @@ export const scenarios: Record<(typeof names)[number], Scenario> = {
       Step = () =>
         createElement(WhoCanJoinStep, {
           mode: 'first',
-          progress: { index: 5, count: 7 },
+          progress: { index: 6, count: 8 },
           next: () => undefined,
           skip: () => undefined,
           close: () => undefined,

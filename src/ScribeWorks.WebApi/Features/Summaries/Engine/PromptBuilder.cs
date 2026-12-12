@@ -1,19 +1,12 @@
 using System.Text;
 using ScribeWorks.WebApi.Features.Summaries.Llm;
+using ScribeWorks.WebApi.Infrastructure;
 
 namespace ScribeWorks.WebApi.Features.Summaries.Engine;
 
 // Builds the messages for each kind of request. Only the title, the language, segment times and segment text go in (D11).
 public static class PromptBuilder
 {
-    private static readonly Dictionary<string, string> LanguageNames = new(StringComparer.OrdinalIgnoreCase)
-    {
-        ["en"] = "English", ["th"] = "Thai", ["es"] = "Spanish", ["fr"] = "French", ["de"] = "German", ["it"] = "Italian",
-        ["pt"] = "Portuguese", ["nl"] = "Dutch", ["ru"] = "Russian", ["ja"] = "Japanese", ["ko"] = "Korean", ["zh"] = "Chinese",
-        ["ar"] = "Arabic", ["hi"] = "Hindi", ["id"] = "Indonesian", ["vi"] = "Vietnamese", ["tr"] = "Turkish", ["pl"] = "Polish",
-        ["sv"] = "Swedish", ["uk"] = "Ukrainian",
-    };
-
     public static string LanguagePhrase(string? language)
     {
         var trimmed = (language ?? "").Trim();
@@ -24,7 +17,7 @@ public static class PromptBuilder
             return "the transcript's language";
         }
 
-        return LanguageNames.TryGetValue(code, out var name) ? name : "the transcript's language";
+        return LanguageNames.TryGetName(code, out var name) ? name : "the transcript's language";
     }
 
     // One part that is the whole transcript: the final summary in the template's sections.

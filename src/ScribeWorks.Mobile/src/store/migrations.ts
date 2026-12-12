@@ -60,6 +60,10 @@ export const migrations: readonly string[] = [
      speaker INTEGER NOT NULL,
      PRIMARY KEY (recording_id, seq)
    )`,
+  // Languages on a recording (K2): the spans as JSON, whether the server holds an older transcript, and each line's language.
+  `ALTER TABLE recordings ADD COLUMN languages TEXT;
+   ALTER TABLE recordings ADD COLUMN transcript_pending INTEGER;
+   ALTER TABLE segments ADD COLUMN language TEXT;`,
 ];
 
 // One run per database object, so the repo and the vocabulary store can share a database without racing each other.

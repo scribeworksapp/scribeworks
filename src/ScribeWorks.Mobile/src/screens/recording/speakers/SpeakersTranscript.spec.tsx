@@ -219,6 +219,17 @@ describe('IdentifyingLine', () => {
       expect(screen.getByTestId('speaker-line-1')).toHaveStyle({ marginTop: space.m });
     });
 
+    it('Clean_ALineWithALanguageTag_ShouldShowTheTagAndReadOutTheTextOnScreen', async () => {
+      const view = await fakeView();
+      const segments = view.segments.map((s, i) => ({ ...s, languageTag: i === 0 ? 'TH' : null }));
+      await mount({ ...view, segments }, { cleanLines: new Map([[0, cleanRow(0)]]) });
+
+      expect(screen.getAllByText('TH')).toHaveLength(1);
+      expect(screen.getByTestId('speaker-line-0').props.accessibilityLabel).toMatch(
+        /, Clean 1\., Thai$/,
+      );
+    });
+
     it('Clean_LongPress_ShouldPassTheTextOnScreen', async () => {
       const onLineLongPress = jest.fn();
       await mount(await fakeView(), { onLineLongPress, cleanLines: new Map([[1, cleanRow(1)]]) });

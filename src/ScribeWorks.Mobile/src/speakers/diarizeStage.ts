@@ -24,7 +24,7 @@ import {
 } from '../core/speakers/speakerTuning';
 import type { LocalRecording, PhoneSpeakers } from '../core/recordings/types';
 import { ownerOfRun } from './ownerOfRun';
-import type { ModelStore } from '../core/transcribe/ModelStore';
+import type { ModelDownloads } from '../core/transcribe/ModelStore';
 import type { PowerPolicy } from '../core/transcribe/PowerPolicy';
 import type { ThermalPolicy } from '../core/transcribe/ThermalPolicy';
 
@@ -33,7 +33,7 @@ export interface DiarizeStageDeps {
   decoder: AudioDecoder;
   engine: SpeakerEngine;
   windows: SpeakerWindowStore;
-  speakerModels: ModelStore;
+  speakerModels: ModelDownloads;
   speakerSettings: SpeakerSettings;
   power: PowerPolicy;
   thermal: ThermalPolicy;

@@ -14,6 +14,7 @@
   "startedFromLockScreen": false,
   "engine": "whisper-small",
   "language": "en",
+  "languages": null,
   "audioUrl": "/api/recordings/0b6f3a52-6c1e-4d0b-9a77-2f5f1c8e4d11/audio",
   "audioLabel": "opus · 14.6 MB",
   "segments": [
@@ -23,7 +24,8 @@
       "endMs": 835000,
       "timeLabel": "00:13:48",
       "text": "Next one is the onboarding drop-off. Mara, you had numbers?",
-      "speakerId": null
+      "speakerId": null,
+      "languageTag": null
     },
     {
       "index": 7,
@@ -31,7 +33,8 @@
       "endMs": 843000,
       "timeLabel": "00:13:55",
       "text": "Yes. About a third never finish the second screen.",
-      "speakerId": null
+      "speakerId": null,
+      "languageTag": null
     },
     {
       "index": 8,
@@ -39,7 +42,8 @@
       "endMs": 852000,
       "timeLabel": "00:14:03",
       "text": "Most of them leave on the microphone prompt, before we've said why we need it.",
-      "speakerId": null
+      "speakerId": null,
+      "languageTag": null
     },
     {
       "index": 9,
@@ -47,7 +51,8 @@
       "endMs": 861000,
       "timeLabel": "00:14:12",
       "text": "I'd move the prompt to the first time they press record.",
-      "speakerId": null
+      "speakerId": null,
+      "languageTag": null
     },
     {
       "index": 10,
@@ -55,7 +60,8 @@
       "endMs": 870000,
       "timeLabel": "00:14:21",
       "text": "That's a small change on our side. I can do it this sprint.",
-      "speakerId": null
+      "speakerId": null,
+      "languageTag": null
     },
     {
       "index": 11,
@@ -63,7 +69,8 @@
       "endMs": 880000,
       "timeLabel": "00:14:30",
       "text": "We'd need new copy for the line above the button, though.",
-      "speakerId": null
+      "speakerId": null,
+      "languageTag": null
     },
     {
       "index": 12,
@@ -71,7 +78,8 @@
       "endMs": 892000,
       "timeLabel": "00:14:40",
       "text": "I can write that. Send me the screen and I'll have two options by Friday.",
-      "speakerId": null
+      "speakerId": null,
+      "languageTag": null
     },
     {
       "index": 13,
@@ -79,7 +87,8 @@
       "endMs": 901000,
       "timeLabel": "00:14:52",
       "text": "Good. Dev makes the change, and we test both lines of copy next week.",
-      "speakerId": null
+      "speakerId": null,
+      "languageTag": null
     },
     {
       "index": 14,
@@ -87,7 +96,8 @@
       "endMs": 906000,
       "timeLabel": "00:15:01",
       "text": "Who's booking the sessions?",
-      "speakerId": null
+      "speakerId": null,
+      "languageTag": null
     },
     {
       "index": 15,
@@ -95,7 +105,8 @@
       "endMs": 914000,
       "timeLabel": "00:15:06",
       "text": "I'll book five usability sessions for Tuesday.",
-      "speakerId": null
+      "speakerId": null,
+      "languageTag": null
     },
     {
       "index": 16,
@@ -103,7 +114,8 @@
       "endMs": 922000,
       "timeLabel": "00:15:14",
       "text": "Second thing: the Markdown download drops the timestamps.",
-      "speakerId": null
+      "speakerId": null,
+      "languageTag": null
     },
     {
       "index": 17,
@@ -111,7 +123,8 @@
       "endMs": 930000,
       "timeLabel": "00:15:22",
       "text": "Someone on the support list noticed it yesterday.",
-      "speakerId": null
+      "speakerId": null,
+      "languageTag": null
     }
   ],
   "speakers": {

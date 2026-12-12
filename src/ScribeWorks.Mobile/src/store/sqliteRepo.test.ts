@@ -132,6 +132,30 @@ describe('sqlite repo', () => {
     expect(await repo.turns('old-4')).toEqual([]);
   });
 
+  it('languages: a database made before the migration opens and its rows have no languages', async () => {
+    const db = createBetterSqliteDb(join(dir, 'old-languages.db'));
+    const before = migrations.slice(0, -1);
+    for (const sql of before) await db.exec(sql);
+    await db.exec(`PRAGMA user_version = ${before.length}`);
+    await db.run(
+      `INSERT INTO recordings (id, source_kind, source_name, external_id, title, recorded_at, duration_ms,
+         mime_type, stage, created_at)
+       VALUES ('old-5', 'mic', 'Phone mic', 'old', 'Old', '2026-12-01T08:00:00+07:00', 1000, 'audio/mp4', 'uploaded', '2026-12-01T00:00:00Z')`,
+    );
+    await db.run(
+      "INSERT INTO segments (recording_id, seq, start_ms, end_ms, text) VALUES ('old-5', 0, 0, 500, 'hi')",
+    );
+
+    const repo = createSqliteRepo(db, options());
+    const row = await repo.get('old-5');
+
+    expect(row).toBeDefined();
+    expect(row?.languages).toBeUndefined();
+    expect(row?.transcriptPending).toBeUndefined();
+    expect(await repo.segments('old-5')).toEqual([{ startMs: 0, endMs: 500, text: 'hi' }]);
+    expect(await db.all('PRAGMA user_version')).toEqual([{ user_version: migrations.length }]);
+  });
+
   it('bookmarks: a saved row goes through buildCreateRequest with them', async () => {
     const repo = createSqliteRepo(createBetterSqliteDb(), options());
     const { recording } = await repo.add({ ...newRecording, bookmarksMs: [4200, 17500] });
