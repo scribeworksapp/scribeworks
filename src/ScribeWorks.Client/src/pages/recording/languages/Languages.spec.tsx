@@ -1,4 +1,5 @@
-import { expect, test, type Locator } from '@playwright/experimental-ct-react';
+import { expect, test } from '@playwright/experimental-ct-react';
+import type { Locator } from 'playwright';
 import { readFileSync } from 'node:fs';
 import type { RecordingPage } from '../../../api/recordingsTypes';
 import { RecordingPageStory } from '../../RecordingPageStory';
@@ -139,7 +140,7 @@ test('phone width: the pop-up stays inside the window and its labels do not over
   expect(box!.x + box!.width).toBeLessThanOrEqual(360);
   const ticks = await popup(component)
     .locator('[aria-hidden="true"] span')
-    .evaluateAll((els) => els.map((e) => e.getBoundingClientRect().toJSON()));
+    .evaluateAll((els: Element[]) => els.map((e) => e.getBoundingClientRect().toJSON()));
   for (let i = 1; i < ticks.length; i++)
     expect(ticks[i - 1].right).toBeLessThanOrEqual(ticks[i].left);
 });
@@ -165,14 +166,14 @@ test('12 short stretches do not overflow the pop-up and keep the labels apart', 
   await trigger(component).click();
   const pop = popup(component);
   await expect(pop.getByTestId('language-spans').locator('li')).toHaveCount(12);
-  const overflow = await pop.evaluate((el) => el.scrollWidth - el.clientWidth);
+  const overflow = await pop.evaluate((el: HTMLElement) => el.scrollWidth - el.clientWidth);
   expect(overflow).toBeLessThanOrEqual(0);
   const bar = await pop.getByTestId('language-spans').boundingBox();
   const box = await pop.boundingBox();
   expect(bar!.x + bar!.width).toBeLessThanOrEqual(box!.x + box!.width);
   const ticks = await pop
     .locator('[aria-hidden="true"] span')
-    .evaluateAll((els) => els.map((e) => e.getBoundingClientRect().toJSON()));
+    .evaluateAll((els: Element[]) => els.map((e) => e.getBoundingClientRect().toJSON()));
   for (let i = 1; i < ticks.length; i++)
     expect(ticks[i - 1].right).toBeLessThanOrEqual(ticks[i].left);
   await expect(pop.getByText('1:00:00', { exact: true })).toBeVisible();
