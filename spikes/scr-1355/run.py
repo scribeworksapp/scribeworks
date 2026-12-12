@@ -1,0 +1,130 @@
+#!/usr/bin/env python3
+"""The one command of the SCR-1355 spike. See README.md."""
+import argparse, json, os, sys
+from pathlib import Path
+
+os.environ.setdefault("TOKENIZERS_PARALLELISM", "false")
+import common
+
+
+def say(text):
+    import time
+    print(f"{time.strftime('%H:%M:%S')} {text}", flush=True)
+
+
+def meetings_for(args):
+    return common.testset(args.testset)
+
+
+def settings_args(p):
+    p.add_argument("meeting")
+    p.add_argument("model", choices=["whisper-small", "parakeet", "sensevoice", "thai"])
+    p.add_argument("--cap", type=float, default=15, dest="cap_s")
+    p.add_argument("--pause", type=int, default=300, dest="pause_ms")
+    p.add_argument("--order", choices=["turns", "overlap", "token"], default="turns")
+    p.add_argument("--window", type=float, default=10, dest="window_min")
+    p.add_argument("--join", type=float, default=0.5, dest="join_threshold")
+
+
+def one_setting(args, meetings):
+    from pipeline import expand
+    keys = ("meeting", "model", "cap_s", "pause_ms", "order", "window_min", "join_threshold")
+    found = expand([{k: getattr(args, k) for k in keys}], meetings)
+    if not found:
+        sys.exit(f"{args.model} doesn't take this meeting's language")
+    return found[0]
+
+
+def main():
+    if sys.argv[1:2] == ["_time"]:
+        import timing
+        part, setting, meeting, out = sys.argv[2:]
+        return timing.child(part, json.loads(setting), json.loads(meeting), out)
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--testset", help="default: data/testset.jsonl in the run folder")
+    sub = ap.add_subparsers(dest="command", required=True)
+    p = sub.add_parser("check", help="the port checks and the scorer's own checks")
+    p.add_argument("what", nargs="*", default=["models", "turns", "join", "score", "cutter"])
+    settings_args(sub.add_parser("one", help="one setting on one meeting"))
+    p = sub.add_parser("queue", help="a JSON list of settings; skips what is done")
+    p.add_argument("settings", type=Path)
+    p.add_argument("--models", help="comma separated: only these, so two processes can share one list")
+    p.add_argument("--sets", help="comma separated: only these sets")
+    p.add_argument("--dry", action="store_true", help="list the runs and stop")
+    p = sub.add_parser("speakers", help="speaker windows only")
+    p.add_argument("--sets", default="en-tune,en-check,th-tune,th-check")
+    p.add_argument("--windows", default="10")
+    for name, text in (("table", "every setting, pooled over the meetings of a set"), ("compare", "differences from one setting, with 95%% intervals")):
+        p = sub.add_parser(name, help=text)
+        p.add_argument("--set")
+        p.add_argument("--model")
+        if name == "compare":
+            p.add_argument("--base", default="cap15-p300-turns-w10")
+    p = sub.add_parser("show", help="reference and found text side by side")
+    p.add_argument("run")
+    p.add_argument("--from", type=float, default=0, dest="start")
+    p.add_argument("--lines", type=int, default=12)
+    sub.add_parser("rescore", help="score the saved lines again after a scorer change")
+    p = sub.add_parser("time", help="fresh process, no cache, seconds and memory")
+    settings_args(p)
+    p.add_argument("--both", action="store_true", help="speaker finder and speech model at the same time")
+    args = ap.parse_args()
+
+    if args.command == "check":
+        import checks
+        return 0 if checks.run(args.what, meetings_for(args)) else 1
+    if args.command in ("table", "compare"):
+        import stats
+        found = stats.runs(args.model, args.set)
+        return stats.print_table(found) if args.command == "table" else stats.print_compare(found, args.base)
+    if args.command == "show":
+        import show
+        return show.show(args.run, meetings_for(args), args.start, args.lines)
+
+    meetings = meetings_for(args)
+    if args.command == "rescore":
+        from pipeline import rescore
+        for path in sorted(common.RUNS.glob("*.json")):
+            rescore(path, meetings)
+            say(path.stem)
+        return
+    if args.command == "time":
+        import timing
+        timing.measure(one_setting(args, meetings), meetings[args.meeting], args.both)
+        return
+    if args.command == "speakers":
+        from finder import find_windows
+        from pipeline import Audio
+        audio = Audio()
+        for m in meetings.values():
+            if m["set"] in args.sets.split(","):
+                for minutes in args.windows.split(","):
+                    find_windows(m, float(minutes), audio.of(m), say)
+        return
+    import models
+    if not (common.CACHE / "models-verified.json").exists() and not models.verify(say):
+        sys.exit("a model file doesn't match the app's catalog")
+    from pipeline import expand, queue, run_path
+    if args.command == "one":
+        s = one_setting(args, meetings)
+        failed = queue([s], meetings, say)
+        if not failed:
+            r = json.loads(run_path(s).read_text())
+            say(f"{run_path(s)}\n{json.dumps({**r['score'], 'blocks': len(r['score']['blocks'])}, indent=1)}\n{json.dumps(r['counts'])}")
+        return 1 if failed else 0
+    settings = expand(json.loads(args.settings.read_text()), meetings)
+    if args.models:
+        settings = [s for s in settings if s["model"] in args.models.split(",")]
+    if args.sets:
+        settings = [s for s in settings if meetings[s["meeting"]]["set"] in args.sets.split(",")]
+    todo = [s for s in settings if not run_path(s).exists()]
+    say(f"{len(settings)} runs, {len(settings) - len(todo)} done already")
+    if args.dry:
+        return print("\n".join(run_path(s).stem for s in todo))
+    failed = queue(todo, meetings, say)
+    say(f"queue finished, {failed} failed")
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

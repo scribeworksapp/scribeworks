@@ -1,0 +1,183 @@
+"""Port checks against the app's TypeScript, and the scorer's own checks."""
+import json, random, re, subprocess, tempfile
+from pathlib import Path
+
+import numpy as np
+
+import cutter, speakers
+from common import APP, REPO, load_audio, testset
+
+HERE = Path(__file__).parent
+
+
+def ts(what, module, source):
+    done = subprocess.run(
+        ["node", "--disable-warning=ExperimentalWarning", HERE / "ts_driver.mjs", what, module, source],
+        capture_output=True, text=True, check=True)
+    return json.loads(done.stdout)
+
+
+def patched_segmenter(tmp: Path, cap_s, pause_ms) -> Path:
+    source = (APP / "speech/phraseSegmenter.ts").read_text()
+    for name, value in (("MAX_PHRASE_SAMPLES", f"{cap_s} * TARGET_RATE"), ("TRAILING_SILENCE_FRAMES", str(pause_ms // 20))):
+        source, n = re.subn(rf"(export const {name} = )[^;]+;", rf"\g<1>{value};", source)
+        assert n == 1, name
+    path = tmp / f"phraseSegmenter-{cap_s}-{pause_ms}.ts"
+    path.write_text(source)
+    return path
+
+
+def check_cutter(meetings):
+    ok = True
+    with tempfile.TemporaryDirectory() as d:
+        tmp = Path(d)
+        cases = [(15, 300, APP / "speech/phraseSegmenter.ts")]
+        cases += [(c, p, patched_segmenter(tmp, c, p)) for c, p in ((28, 300), (15, 600), (28, 600), (60, 1000))]
+        signals = {}
+        for m in meetings:
+            x = load_audio(m["audio"])
+            gain = cutter.cutting_gain(x)
+            signals[m["id"]] = cutter.apply_gain(x, gain)
+        # Speech, then 20 s of steady noise, then speech: makes the recovery path fire whatever the meetings hold.
+        some = next(iter(signals.values()))[: 60 * 16000]
+        noise = np.random.default_rng(1).normal(0, 0.05, 20 * 16000).astype(np.float32)
+        signals["made: speech + steady noise"] = np.concatenate([some, noise, some])
+        for name, x in signals.items():
+            raw = tmp / "x.f32"
+            x.tofile(raw)
+            for cap_s, pause_ms, module in cases:
+                theirs = ts("cutter", module, raw)
+                phrases, floor = cutter.cut(x, cap_s, pause_ms)
+                ours = [[p.start_ms, p.end_ms, (p.end - p.start) * 320] for p in phrases]
+                same = ours == theirs["phrases"] and floor == theirs["floor"]
+                ok &= same
+                why = {w: sum(p.why == w for p in phrases) for w in ("pause", "cap", "recovery", "flush")}
+                print(f"{'same' if same else 'DIFFERENT'}  {name}  cap {cap_s} s, pause {pause_ms} ms: "
+                      f"{len(ours)} phrases {why}, floor {floor:.6f}")
+    return ok
+
+
+def check_turns(n=5000):
+    rng = random.Random(7)
+    cases = []
+    for _ in range(n):
+        at, turns = rng.randrange(0, 3000), []
+        for _ in range(rng.randrange(0, 12)):
+            end = at + rng.choice([200, 500, 900, 1000, 1500, 4000]) + rng.randrange(0, 3) * 7
+            turns.append((at, end, rng.randrange(1, 4)))
+            at = max(0, end + rng.choice([-800, -300, 0, 0, 101, 400, 2500]))
+        start = rng.randrange(0, 400) * 20
+        cases.append((start, start + rng.randrange(3, 1400) * 20, turns))
+    with tempfile.TemporaryDirectory() as d:
+        path = Path(d) / "cases.json"
+        path.write_text(json.dumps([
+            {"phrase": {"startMs": s, "endMs": e}, "turns": [{"startMs": a, "endMs": b, "speaker": w} for a, b, w in t]}
+            for s, e, t in cases]))
+        theirs = ts("turns", APP / "core/speakers/turnCut.ts", path)
+    bad = cut_up = 0
+    for (s, e, t), want in zip(cases, theirs):
+        pieces = [[a, b, speakers.speaker_of(a, b, t)] for a, b in speakers.cut_at_turns(s, e, t)]
+        cut_up += len(pieces) > 1
+        bad += pieces != want["pieces"] or speakers.speaker_of(s, e, t) != want["speaker"]
+    print(f"{'same' if not bad else 'DIFFERENT'}  turn cut: {n} random cases, {cut_up} cut into pieces, {bad} differ")
+    return not bad
+
+
+def _options(o):
+    return dict(threshold=o["threshold"], count=o["numClusters"], min_share=o["minShare"], min_seconds=o["minSeconds"])
+
+
+def _same_join(ours, want):
+    return (ours["count"] == want["count"] and ours["speakerOf"] == want["speakerOf"]
+            and [list(t) for t in ours["turns"]] == [[t["startMs"], t["endMs"], t["speaker"]] for t in want["turns"]])
+
+
+def check_join(n=300, saved=()):
+    golden = json.loads((REPO / "src/contracts/speakers/join-golden.json").read_text())["cases"]
+    bad = [c["name"] for c in golden if not _same_join(speakers.join_windows(c["windows"], **_options(c["options"])), c["expected"])]
+    print(f"{'same' if not bad else 'DIFFERENT'}  join: {len(golden)} golden cases {bad or ''}")
+    rng = np.random.default_rng(3)
+    cases = []
+    for _ in range(n):
+        people = rng.normal(size=(rng.integers(1, 6), 16))
+        windows = []
+        for w in range(rng.integers(1, 7)):
+            turns, at, who = [], w * 60000, {}
+            while at < (w + 1) * 60000 - 4000:
+                local = int(rng.integers(0, 7))
+                end = at + int(rng.integers(200, 9000))
+                turns.append({"startMs": at, "endMs": end, "local": local})
+                who[local] = who.get(local, 0) + end - at
+                at = end + int(rng.integers(-300, 900))
+            made = [{"local": k, "speechMs": ms, "centroid": None if rng.random() < 0.15 else
+                     speakers._unit(people[k % len(people)] + rng.normal(size=16) * rng.uniform(0.2, 1.4)).tolist()} for k, ms in who.items()]
+            windows.append({"index": w, "startMs": w * 60000, "endMs": (w + 1) * 60000, "turns": turns, "speakers": made})
+        cases.append({"windows": windows, "options": {"threshold": float(rng.choice([0.3, 0.5, 0.7])),
+                      "numClusters": None if rng.random() < 0.7 else int(rng.integers(1, 5)), "minShare": 0.02, "minSeconds": 10}})
+    real = {"threshold": 0.5, "numClusters": None, "minShare": 0.02, "minSeconds": 10}
+    cases += [{"windows": json.loads(Path(p).read_text())["windows"], "options": real} for p in saved]
+    with tempfile.TemporaryDirectory() as d:
+        path = Path(d) / "cases.json"
+        path.write_text(json.dumps(cases))
+        theirs = ts("join", APP / "core/speakers/speakerJoin.ts", path)
+    worse = sum(not _same_join(speakers.join_windows(c["windows"], **_options(c["options"])), t) for c, t in zip(cases, theirs))
+    print(f"{'same' if not worse else 'DIFFERENT'}  join: {n} random and {len(cases) - n} real window sets, {worse} differ")
+    return not bad and not worse
+
+
+def check_score():
+    """The scorer on made-up cases whose answers are known by hand."""
+    import score, stats
+    ok = True
+    def expect(name, got, want):
+        nonlocal ok
+        good = got == want or (isinstance(want, float) and abs(got - want) < 1e-9)
+        ok &= good
+        print(f"{'ok' if good else 'WRONG'}  score: {name}: {got}" + ("" if good else f", wanted {want}"))
+
+    text = "well we are going to look at twenty five remote controls and uh don't worry L_C_D_ is cheap okay now bye".split()
+    ref = [{"start": i * 0.5, "end": i * 0.5 + 0.4, "text": w, "speaker": "A" if i < 12 else "B"} for i, w in enumerate(text)]
+    def lines(words, at=12, names=(1, 2)):
+        return [{"start": 0, "end": at / 2, "text": " ".join(words[:at]), "speaker": names[0]},
+                {"start": at / 2, "end": len(words) / 2, "text": " ".join(words[at:]), "speaker": names[1]}]
+    whole = [(0, len(text) / 2)]
+    cuts = {"cap": [], "turn": [6.0], "pause_end": [whole[0][1]]}
+    r = score.score(ref, "en", lines(text), whole, cuts)
+    expect("perfect text, errors", r["error"], 0.0)
+    expect("perfect text, wrong speaker", r["wrong_speaker"], 0.0)
+    expect("perfect text, cp", r["cp_error"], 0.0)
+    expect("perfect text, outside phrases", r["outside_phrases"], 0.0)
+    n = r["tokens"]
+    r = score.score(ref, "en", lines(text, names=(2, 1)), whole, cuts)
+    expect("found speakers numbered the other way, wrong speaker", r["wrong_speaker"], 0.0)
+    r = score.score(ref, "en", lines(text, names=(1, 1)), whole, cuts)
+    expect("everyone one speaker, wrong speaker tokens", round(r["wrong_speaker"] * n), sum(len(x) for x in (["do", "not"], ["worry"], ["lcd"], ["is"], ["cheap"], ["okay"], ["now"], ["bye"])))
+    changed = list(text); changed[5] = "cook"; del changed[0]; changed.insert(10, "extra")
+    r = score.score(ref, "en", lines(changed), whole, cuts)
+    expect("one wrong, one missing, one added", [round(r[k] * n) for k in ("wrong", "missing", "added")], [1, 1, 1])
+    expect("blocks add up to the total", sum(b[1] for b in r["blocks"].values()) / n, r["error"])
+    r = score.score(ref, "en", [], whole, cuts)
+    expect("no text at all, missing", r["missing"], 1.0)
+
+    thai = [{"start": 0, "end": 4, "text": "อาหาร หลัก หลัก สิบ สอง อย่าง สำหรับ", "speaker": "F1"}, {"start": 4, "end": 6, "text": "ครับ ผม", "speaker": "M1"}]
+    got = [{"start": 0, "end": 4, "text": "อาหารหลักๆ 12 อย่าง ส\u0e4d\u0e32หรับ", "speaker": 1}, {"start": 4, "end": 6, "text": "ครับผม!", "speaker": 2}]
+    r = score.score(thai, "th", got, [(0, 6)], {"cap": [], "turn": [4.0], "pause_end": [6.0]})
+    expect("Thai with a repeat mark, digits, split sara am and punctuation", r["error"], 0.0)
+    expect("Thai wrong speaker", r["wrong_speaker"], 0.0)
+
+    base = {"m": {"score": {"blocks": {str(k): [100, 20 + k % 5, 80, 8] for k in range(60)}}}}
+    other = {"m": {"score": {"blocks": {str(k): [100, 25 + k % 5, 80, 8] for k in range(60)}}}}
+    b = stats.compare(base, other)
+    expect("bootstrap, every block 5 points worse", [round(b["words"][k], 6) for k in ("diff", "low", "high")], [5.0, 5.0, 5.0])
+    expect("bootstrap, no difference", [b["wrong_speaker"][k] for k in ("diff", "low", "high")], [0.0, 0.0, 0.0])
+    return ok
+
+
+def run(what, meetings):
+    import models
+    from common import CACHE
+    en = [m for m in meetings.values() if m["set"] != "long"]
+    work = {"models": models.verify, "turns": check_turns, "score": check_score,
+            "join": lambda: check_join(saved=sorted((CACHE / "speakers").glob("*-w*.json"))), "cutter": lambda: check_cutter(en)}
+    results = [work[w]() for w in what]
+    return all(results)

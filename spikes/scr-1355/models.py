@@ -1,0 +1,83 @@
+"""The four speech models and the two speaker models, loaded the way the app's binding loads them.
+
+Options come from react-native-sherpa-onnx 0.4.4 with the app's patch (SherpaOnnxSttHelper.kt buildRecognizerConfig,
+SherpaOnnxSpeakerHelper.kt diarize) and what speech/createSherpaDecoder.ts passes. Three differ from Python's defaults:
+Whisper tail_paddings 1000 (Python -1), SenseVoice use_itn true (Python false), and diarization min on/off 0.3/0.5 s.
+"""
+import hashlib, re
+
+import sherpa_onnx
+
+from common import APP, B861, CACHE, PROOF, write_json
+
+THREADS = 4  # STT_THREADS
+SPEAKER_THREADS = 2  # diarizeStage.ts THREADS
+
+FILES = {
+    "whisper-small": {"encoder": PROOF / "whisper-small/small-encoder.int8.onnx", "decoder": PROOF / "whisper-small/small-decoder.int8.onnx", "tokens": PROOF / "whisper-small/small-tokens.txt"},
+    "parakeet": {"encoder": B861 / "data/parakeet/encoder.int8.onnx", "decoder": B861 / "data/parakeet/decoder.int8.onnx", "joiner": B861 / "data/parakeet/joiner.int8.onnx", "tokens": B861 / "data/parakeet/tokens.txt"},
+    "sensevoice": {"model": PROOF / "sensevoice/model.int8.onnx", "tokens": PROOF / "sensevoice/tokens.txt"},
+    "thai": {"encoder": PROOF / "thai/encoder-epoch-12-avg-5.int8.onnx", "decoder": PROOF / "thai/decoder-epoch-12-avg-5.int8.onnx", "joiner": PROOF / "thai/joiner-epoch-12-avg-5.int8.onnx", "tokens": PROOF / "thai/tokens.txt"},
+}
+SPEAKER_FILES = {"segmentation": B861 / "data/models/segmentation.onnx", "embedding": B861 / "data/models/embedding.onnx"}
+CATALOG_LIST = {"whisper-small": "whisperFiles", "parakeet": "parakeetFiles", "sensevoice": "senseVoiceFiles", "thai": "gigaspeechFiles"}
+LANGUAGES = {"whisper-small": ("en", "th"), "parakeet": ("en",), "sensevoice": ("en",), "thai": ("th",)}
+# What changes a decode, so it goes in the cache key.
+OPTIONS = {
+    "whisper-small": {"task": "transcribe", "tail_paddings": 1000},
+    "parakeet": {"decoding": "greedy_search"},
+    "sensevoice": {"language": "", "use_itn": True},
+    "thai": {"decoding": "greedy_search"},
+}
+
+
+def catalog_hashes() -> dict:
+    """{model: {role: (bytes, sha256)}} read from the app's two catalogs."""
+    entry = re.compile(r"role: '(\w+)'.*?bytes: (\d+),\s*sha256: '(\w{64})'", re.S)
+    source = (APP / "models/modelCatalog.ts").read_text()
+    out = {m: {r: (int(b), h) for r, b, h in entry.findall(re.search(rf"const {name}: .*?\n\];", source, re.S)[0])}
+           for m, name in CATALOG_LIST.items()}
+    out["speakers"] = {r: (int(b), h) for r, b, h in entry.findall((APP / "models/speakerModelCatalog.ts").read_text())}
+    return out
+
+
+def verify(log=print) -> bool:
+    wanted, ok, seen = catalog_hashes(), True, {}
+    for model, files in {**FILES, "speakers": SPEAKER_FILES}.items():
+        for role, path in files.items():
+            with open(path, "rb") as f:
+                got = (path.stat().st_size, hashlib.file_digest(f, "sha256").hexdigest())
+            same = got == wanted[model][role]
+            ok &= same
+            seen[f"{model}/{role}"] = got[1]
+            log(f"{'same' if same else 'DIFFERENT'}  {model} {role} {got[0]} bytes {got[1][:12]}")
+    if ok:
+        write_json(CACHE / "models-verified.json", seen)
+    return ok
+
+
+def load_speech(model: str, language: str, threads: int = THREADS):
+    f = {k: str(v) for k, v in FILES[model].items()}
+    R = sherpa_onnx.OfflineRecognizer
+    if model == "whisper-small":
+        # One language on: the app sets Whisper to it before the first phrase.
+        return R.from_whisper(**f, language=language, num_threads=threads, **OPTIONS[model])
+    if model == "sensevoice":
+        return R.from_sense_voice(**f, num_threads=threads, **OPTIONS[model])
+    kind = "nemo_transducer" if model == "parakeet" else "transducer"
+    return R.from_transducer(**f, num_threads=threads, model_type=kind, decoding_method="greedy_search")
+
+
+def load_diarizer(threads: int = SPEAKER_THREADS):
+    return sherpa_onnx.OfflineSpeakerDiarization(sherpa_onnx.OfflineSpeakerDiarizationConfig(
+        segmentation=sherpa_onnx.OfflineSpeakerSegmentationModelConfig(
+            pyannote=sherpa_onnx.OfflineSpeakerSegmentationPyannoteModelConfig(model=str(SPEAKER_FILES["segmentation"])),
+            num_threads=threads),
+        embedding=sherpa_onnx.SpeakerEmbeddingExtractorConfig(model=str(SPEAKER_FILES["embedding"]), num_threads=threads),
+        clustering=sherpa_onnx.FastClusteringConfig(num_clusters=-1, threshold=0.5),
+        min_duration_on=0.3, min_duration_off=0.5))
+
+
+def load_embedder(threads: int = SPEAKER_THREADS):
+    return sherpa_onnx.SpeakerEmbeddingExtractor(
+        sherpa_onnx.SpeakerEmbeddingExtractorConfig(model=str(SPEAKER_FILES["embedding"]), num_threads=threads))

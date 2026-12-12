@@ -1,0 +1,57 @@
+# SCR-1355: which way of cutting audio works best with each speech model
+
+A measurement spike. This branch is never merged. It copies the app's cutting, speaker and decoding steps in Python, runs them over meetings with known transcripts, and scores the result.
+
+`run.py` is the only command. The `data_*.py` scripts make the test set. Audio, models, caches and results live outside the repo, in `~/_REPOS/scr-1355-run` (set `SCR1355_RUN` to move it).
+
+```bash
+cd spikes/scr-1355
+PY="nice -n 10 $HOME/_REPOS/scr-1355-run/.venv/bin/python"
+
+$PY run.py check                      # model checksums, ports against the app's TypeScript (needs node 26), the scorer's own checks
+$PY run.py one TS3003a parakeet       # one meeting at today's settings
+$PY run.py one TS3003a parakeet --cap 28 --order token --window 5
+
+$PY run.py queue baseline.json --dry  # what would run
+$PY run.py queue baseline.json        # runs what isn't done yet; safe to stop and start again
+$PY run.py speakers --windows 10,5,3  # speaker windows only
+
+$PY run.py table --set en-tune        # every setting, pooled over the set's meetings
+$PY run.py compare --set en-tune      # difference from today's settings, with 95% intervals
+$PY run.py show TS3003a__parakeet__cap15-p300-turns-w10 --from 60   # reference and found text side by side
+$PY run.py rescore                    # after a change to the scorer; decodes nothing
+
+$PY run.py time set60 parakeet        # fresh process, no cache, seconds per stage and chunk, peak memory
+$PY run.py time set60 parakeet --order overlap --both   # speaker finder and speech model at the same time
+```
+
+Two queues can share one list, one model process each: `queue list.json --models whisper-small` and `queue list.json --models parakeet,sensevoice,thai`. They share the decode cache, and the second waits if both want the same speaker windows.
+
+## A settings list
+
+A JSON list. Any value can be a list, and every combination runs. What you leave out stays at today's value.
+
+```json
+[{ "set": "en-tune", "model": ["parakeet", "sensevoice"], "cap_s": [15, 20, 28], "order": ["turns", "overlap"] }]
+```
+
+| Key | Today | Meaning |
+|---|---|---|
+| `cap_s` | 15 | longest phrase |
+| `pause_ms` | 300 | silence that ends a phrase, in steps of 20 |
+| `order` | `turns` | `turns`: phrases are cut where the speaker changes. `overlap`: cut at pauses only, and the phrase goes to the speaker with most overlap. `token`: cut at pauses only, each word goes to the speaker at its time (not Whisper, which gives no times) |
+| `window_min` | 10 | speaker window |
+| `join_threshold` | 0.5 | cosine for joining speakers across windows |
+
+## How it scores
+
+- **English:** whisper's `EnglishTextNormalizer`, then `jiwer`. **Thai:** characters, with spaces and punctuation removed. Digits become Thai number words and `ๆ` becomes the repeated word, because the LOTUSDIS references write both out in full. Latin letters stay, so an English word in the wrong script counts as wrong.
+- **Near a cut:** reference words within 1 second of a cut. A word can be near two kinds of cut and then counts in both. Added words go to the nearest aligned word. For Thai this is approximate: the references have utterance times only, so characters are spread evenly over each utterance.
+- **Wrong speaker:** the share of aligned words given to the wrong person, after the best one-to-one match of found to real speakers. Some Thai utterances hold two people at once; either one counts as right.
+- **cp:** each person's words against one found speaker's, best pairing. Worked out here, because `meeteval` needs Python headers this laptop doesn't have.
+- **Slipped:** aligned words more than 2 seconds from the line they were matched to. If this is high, don't trust the speaker numbers.
+- **Intervals:** blocks of 60 seconds of reference, drawn 2,000 times, the same blocks for both runs.
+
+The cutter has fixed minimum levels, so each file gets a gain that puts the 95th percentile of frame level at 0.06. The gain is for cutting only; the models get the samples as they are. It is saved with each run.
+
+Seconds stored in `results/runs` come from the decode cache and were taken under load. Only `results/timing` is for speed, and a timing taken on a busy machine is marked `loaded`.
