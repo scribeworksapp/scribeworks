@@ -67,7 +67,8 @@ public class RecordingContractTests : RecordingsFixture
 
         actual!["languages"]!["mixed"]!.GetValue<bool>().ShouldBeTrue();
         actual["languages"]!["mainLabel"]!.GetValue<string>().ShouldBe("English");
-        actual["segments"]![0]!["languageTag"]!.GetValue<string>().ShouldBe("TH");
+        actual["segments"]![0]!["languageTag"].ShouldBeNull();
+        actual["segments"]![3]!["languageTag"]!.GetValue<string>().ShouldBe("TH");
     }
 
     [Test]

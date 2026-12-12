@@ -23,14 +23,14 @@
       {
         "fromMs": 0,
         "timeLabel": "0:00",
-        "label": "English, Thai",
-        "shortLabel": "EN TH"
+        "label": "English and Thai",
+        "shortLabel": "EN + TH"
       },
       {
         "fromMs": 767000,
         "timeLabel": "12:47",
-        "label": "Thai",
-        "shortLabel": "TH"
+        "label": "English only",
+        "shortLabel": "EN"
       }
     ]
   },
@@ -42,18 +42,18 @@
       "startMs": 0,
       "endMs": 4200,
       "timeLabel": "00:00:00",
-      "text": "สวัสดีทุกคน เรามาเริ่มประชุมกันเลย",
+      "text": "Good morning everyone, let's get started.",
       "speakerId": null,
-      "languageTag": "TH"
+      "languageTag": null
     },
     {
       "index": 1,
       "startMs": 4200,
       "endMs": 9800,
       "timeLabel": "00:00:04",
-      "text": "รุ่นมือถือพร้อมแล้ว และจะออกสัปดาห์หน้า",
+      "text": "First item is the mobile release, which is on track for next week.",
       "speakerId": null,
-      "languageTag": "TH"
+      "languageTag": null
     },
     {
       "index": 2,
