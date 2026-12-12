@@ -281,7 +281,7 @@ export function RecordingsScreen({ now = () => new Date() }: { now?: () => Date 
             <LiveText
               testID={`device-meta-${device.id}`}
               text={deviceMeta(device.newCount, device.batteryPct)}
-              widest={deviceMeta(999, device.batteryPct === undefined ? undefined : 100)}
+              widest={deviceMeta(999, 100)}
               style={[type.small, { color: colors.inkMuted }]}
             />
           </View>
