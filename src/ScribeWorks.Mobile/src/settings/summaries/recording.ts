@@ -1,6 +1,38 @@
+import { useEffect, useMemo, useState } from 'react';
+import { AppState } from 'react-native';
+import type { PermissionState } from '../../core/permissions/types';
+import { useServices } from '../../services/ServicesProvider';
 import type { GroupSummary } from '../registry';
 
-// TODO: say what this group holds now (its one-line summary) and when it needs action.
+// The Recording group's one line: whether the microphone is allowed and whether the lock-screen start is on. It turns
+// red when the system won't ask for the microphone again.
 export function useRecordingSummary(): GroupSummary {
-  return { text: '', needsAction: false };
+  const { permissions, lockStart } = useServices();
+  const [mic, setMic] = useState<PermissionState | null>(null);
+  const [lockStartOn, setLockStartOn] = useState<boolean | null>(null);
+
+  // Read again when the app comes back to the front: the person may have changed either in system settings.
+  useEffect(() => {
+    let live = true;
+    const read = () => {
+      void permissions.state('microphone').then((state) => live && setMic(state));
+      void lockStart.readiness().then((r) => live && setLockStartOn(r.supported && r.enabled));
+    };
+    read();
+    const sub = AppState.addEventListener('change', (state) => state === 'active' && read());
+    return () => {
+      live = false;
+      sub.remove();
+    };
+  }, [permissions, lockStart]);
+
+  return useMemo(() => {
+    if (mic === null || lockStartOn === null) return { text: '', needsAction: false };
+    if (mic === 'denied') return { text: 'Microphone not allowed', needsAction: true };
+    const micText = mic === 'allowed' ? 'Mic allowed' : 'Mic not allowed yet';
+    return {
+      text: `${micText} · lock-screen start ${lockStartOn ? 'on' : 'off'}`,
+      needsAction: false,
+    };
+  }, [mic, lockStartOn]);
 }
