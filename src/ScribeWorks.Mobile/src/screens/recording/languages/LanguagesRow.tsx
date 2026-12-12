@@ -98,6 +98,6 @@ const styles = StyleSheet.create({
     borderRadius: radius.control,
     overflow: 'hidden',
   },
-  part: { justifyContent: 'center', paddingHorizontal: space.s },
+  part: { justifyContent: 'center', paddingHorizontal: space.s, minWidth: 44 },
   times: { flexDirection: 'row', justifyContent: 'space-between' },
 });
