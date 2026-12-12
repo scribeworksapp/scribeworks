@@ -4,6 +4,7 @@ import { useIsFocused, useLocalSearchParams, useRouter } from 'expo-router';
 import { File } from 'expo-file-system';
 import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { Alert, type FlatList, PanResponder, type PanResponderInstance, Share } from 'react-native';
+import type { LanguageSpan } from '../../core/languages/spans';
 import type { LocalRecording, Segment } from '../../core/recordings/types';
 import type { SpeakerNameSuggestion } from '../../core/speakers/SpeakersApi';
 import type { WebhooksSummary } from '../../core/webhooks/WebhooksApi';
@@ -111,7 +112,9 @@ export interface RecordingPage {
   copySummary: () => Promise<void>;
   shareSummary: () => void;
   shareTranscript: () => void;
-  transcribeAgain: () => Promise<void>;
+  // Clears the lines and queues the recording again. `null` keeps the languages it was recorded with; otherwise
+  // `spans` replace them. A recording on the server is marked to send the new transcript.
+  transcribeAgain: (spans: LanguageSpan[] | null) => Promise<void>;
   confirmDelete: () => void;
   changeSendToWebhooks: (send: boolean) => Promise<void>;
 
@@ -323,10 +326,17 @@ export function useRecordingPage(now: () => Date): RecordingPageState {
     }
   };
 
-  const transcribeAgain = async () => {
-    closeMenu();
+  const transcribeAgain = async (spans: LanguageSpan[] | null) => {
+    closeSheet();
     await repo.clearSegments(rec.id);
-    await repo.update(rec.id, { stage: 'queued', progress: 0, error: undefined });
+    // One update, so the pipeline never picks up a queued row that still has the old languages.
+    await repo.update(rec.id, {
+      stage: 'queued',
+      progress: 0,
+      error: undefined,
+      ...(spans ? { languages: spans } : {}),
+      ...(rec.serverId ? { transcriptPending: true } : {}),
+    });
     pipeline.kick();
   };
 
