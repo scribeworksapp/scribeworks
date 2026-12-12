@@ -79,8 +79,10 @@ export interface RecordingNoticeModel {
 
 function pipelineStatus(input: NoticeInput): StatusLineModel | undefined {
   if (input.onServer) return undefined;
-  const pct = Math.round(Math.min(1, Math.max(0, input.progress)) * 100);
-  const progress = input.progress > 0 && input.progress < 1 ? input.progress : undefined;
+  const shown = Math.min(1, Math.max(0, input.progress));
+  const pct = Math.round(shown * 100);
+  // The bar is there from 0 to 100 so the line does not grow when the stage starts.
+  const progress = shown;
   const phoneSkipped =
     input.phoneSpeakers?.state === 'skipped' || input.phoneSpeakers?.state === 'failed';
   if (input.waitingForModel && (input.stage === 'queued' || input.stage === 'transcribing')) {
