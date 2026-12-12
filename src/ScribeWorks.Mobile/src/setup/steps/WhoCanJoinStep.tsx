@@ -34,8 +34,7 @@ export function WhoCanJoinStep({ mode, progress, next, skip, close }: StepBodyPr
     >
       <StepSection id="who-can-join" step={step} />
       <Text style={[type.small, styles.line, { color: colors.inkMuted }]}>
-        New people show up in Settings › Account &amp; server, and in People on the web, for you to
-        approve.
+        New people show up under People in the web app, where you approve them.
       </Text>
     </WizardFrame>
   );

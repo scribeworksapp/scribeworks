@@ -32,7 +32,7 @@ export function VocabularySection() {
           title="Vocabulary"
           description={
             vocabulary
-              ? `Names and terms you use · synced ${syncedLabel(vocabulary.syncedAt)}`
+              ? `Names and terms · synced ${syncedLabel(vocabulary.syncedAt)}`
               : 'Names and terms you use'
           }
           value={vocabulary ? `${vocabulary.counts.all} words` : undefined}

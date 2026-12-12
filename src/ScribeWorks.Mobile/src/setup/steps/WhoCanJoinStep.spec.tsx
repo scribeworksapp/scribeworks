@@ -44,7 +44,9 @@ describe('WhoCanJoinStep', () => {
     expect(screen.getByText('Who can join scribe.example.com?')).toBeOnTheScreen();
     expect(screen.getByText('YOUR SERVER · ADMINS')).toBeOnTheScreen();
     expect(await screen.findByText('People you approve')).toBeOnTheScreen();
-    expect(screen.getByText(/New people show up in Settings/)).toBeOnTheScreen();
+    expect(
+      screen.getByText('New people show up under People in the web app, where you approve them.'),
+    ).toBeOnTheScreen();
   });
 
   it('Next saves the added domain and moves on', async () => {
