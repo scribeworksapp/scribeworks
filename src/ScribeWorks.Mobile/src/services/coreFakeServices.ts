@@ -17,7 +17,9 @@ import { createFakeCardPermission } from '../core/recorder/fakeCardPermission';
 import { createFakeLockStartSetup } from '../core/recorder/fakeLockStartSetup';
 import { createFakeMicSource } from '../core/recorder/fakeMicSource';
 import { createFakeRecordingsRepo } from '../core/recordings/fakeRecordingsRepo';
+import { createFakePermissions } from '../core/permissions/fakePermissions';
 import { createFakeSessionStore } from '../core/session/fakeSessionStore';
+import { createFakeSetupStore } from '../core/setup/fakeSetupStore';
 import {
   createFakeDeviceDiscovery,
   createFakeDeviceSources,
@@ -74,6 +76,8 @@ export function createCoreFakeServices(): Services {
     deviceDiscovery: createFakeDeviceDiscovery(),
     sources: createFakeSources(),
     pipeline: createFakePipeline(),
+    setup: createFakeSetupStore(),
+    permissions: createFakePermissions(),
     mic: createFakeMicSource(),
     cardPermission: createFakeCardPermission(),
     lockStart: createFakeLockStartSetup(),

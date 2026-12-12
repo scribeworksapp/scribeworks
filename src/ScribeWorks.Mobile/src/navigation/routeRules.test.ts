@@ -31,11 +31,12 @@ describe('routeRules', () => {
     expect([...found].sort()).toEqual([...routeNames].sort());
   });
 
-  it('routeRules: task routes are modal with a close button', () => {
+  it('routeRules: task routes are modal with a close button (SetupRouteIsATaskRoute)', () => {
     const tasks = routeNames.filter((name) => routeRules[name].kind === 'task');
     expect(tasks.sort()).toEqual([
       'plaud/connect',
       'record',
+      'setup',
       'shared',
       'sign-in',
       'voice-profile-read',

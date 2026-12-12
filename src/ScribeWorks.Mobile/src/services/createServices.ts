@@ -20,11 +20,13 @@ import { createMobileDataOnce } from './mobileDataOnce';
 import { createModels } from './models';
 import { createNearbyDevices } from './nearbyDevices';
 import { createPendingNames } from './pendingNames';
+import { createPermissions } from './permissions';
 import { createPipeline } from './pipeline';
 import { createPower } from './power';
 import { createRepo } from './repo';
 import type { Services } from './Services';
 import { createSession, sessionSecureOptions } from './session';
+import { createSetup } from './setup';
 import { createSources } from './sources';
 import { createSpeakerEngine } from './speakerEngine';
 import { createSpeakerModels } from './speakerModels';
@@ -108,6 +110,8 @@ export function createServices(): Services {
     deviceDiscovery: createDeviceDiscovery(),
     sources: createSources(),
     pipeline,
+    setup: createSetup(session),
+    permissions: createPermissions(cardPermission),
     mic: createMic(repo, pipeline),
     cardPermission,
     lockStart: createLockStart(cardPermission),

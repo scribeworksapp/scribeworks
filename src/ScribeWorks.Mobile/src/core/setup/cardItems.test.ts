@@ -1,0 +1,131 @@
+import { describe, expect, it } from 'vitest';
+import { cardItems } from './cardItems';
+import { createFakeSetupStore, finishedSetupState } from './fakeSetupStore';
+import { emptySetupState } from './setupStore';
+import type { SetupFacts, SetupState } from './types';
+
+const facts: SetupFacts = {
+  isAdmin: false,
+  platform: 'android',
+  modelReady: true,
+  modelFailed: false,
+  micAllowed: true,
+  languageSet: true,
+  adminSteps: null,
+};
+
+const ran = (steps: SetupState['steps'], extra: Partial<SetupState> = {}): SetupState => ({
+  ...emptySetupState,
+  seen: true,
+  steps: {
+    welcome: 'done',
+    languages: 'done',
+    permissions: 'done',
+    upload: 'done',
+    done: 'done',
+    ...steps,
+  },
+  ...extra,
+});
+const optional = [
+  { step: 'cleanup', recommended: false },
+  { step: 'speakers', recommended: false },
+  { step: 'vocabulary', recommended: false },
+  { step: 'quick-start', recommended: false },
+];
+
+describe('cardItems', () => {
+  it('FakeStoreDefaultsToAFinishedSetup', async () => {
+    const state = createFakeSetupStore().get();
+    expect(state).toEqual(finishedSetupState());
+    expect(state.seen).toBe(true);
+    expect(cardItems(state, facts)).toEqual([]);
+  });
+
+  it('CardListsSkippedCoreStepsFirstAsRecommended', () => {
+    expect(cardItems(ran({ permissions: 'skipped' }), facts)).toEqual([
+      { step: 'permissions', recommended: true },
+      ...optional,
+    ]);
+    // Stopped early (S3): the step on screen and those after it, in order.
+    const stopped = ran(
+      { permissions: undefined, upload: undefined, done: undefined },
+      { stoppedAt: 'permissions' },
+    );
+    expect(cardItems(stopped, facts).slice(0, 2)).toEqual([
+      { step: 'permissions', recommended: true },
+      { step: 'upload', recommended: true },
+    ]);
+    // A skipped admin step is listed too.
+    const admin: SetupFacts = { ...facts, adminSteps: { aiProvider: true, whoCanJoin: true } };
+    expect(cardItems(ran({ 'ai-provider': 'skipped', 'who-can-join': 'done' }), admin)[0]).toEqual({
+      step: 'ai-provider',
+      recommended: true,
+    });
+  });
+
+  it('CardAddsModelRetryWhenTheDownloadFailed', () => {
+    const items = cardItems(ran({ languages: 'skipped' }), {
+      ...facts,
+      modelReady: false,
+      modelFailed: true,
+    });
+    expect(items.slice(0, 2)).toEqual([
+      { step: 'model-retry', recommended: true },
+      { step: 'languages', recommended: true },
+    ]);
+    expect(cardItems(ran({}), { ...facts, modelFailed: true })[0]).toEqual({
+      step: 'model-retry',
+      recommended: true,
+    });
+  });
+
+  it('CardForAnExistingInstallListsOnlyUnsetCoreSteps', () => {
+    const existing: SetupState = { ...emptySetupState, seen: true };
+    expect(cardItems(existing, facts)).toEqual([]);
+    expect(cardItems(existing, { ...facts, modelReady: false })).toEqual([
+      { step: 'languages', recommended: true },
+    ]);
+    expect(cardItems(existing, { ...facts, languageSet: false, micAllowed: false })).toEqual([
+      { step: 'languages', recommended: true },
+      { step: 'permissions', recommended: true },
+    ]);
+    // A phone that has not seen the wizard yet shows no card.
+    expect(cardItems(emptySetupState, { ...facts, micAllowed: false })).toEqual([]);
+  });
+
+  it('CardKeepsPermissionsWhenMicDenied', () => {
+    expect(cardItems(ran({}), { ...facts, micAllowed: false })).toEqual([
+      { step: 'permissions', recommended: true },
+      ...optional,
+    ]);
+    // Skipped and denied: one item, not two.
+    const items = cardItems(ran({ permissions: 'skipped' }), { ...facts, micAllowed: false });
+    expect(items.filter((i) => i.step === 'permissions')).toHaveLength(1);
+  });
+
+  it('CardIgnoresDismissed', () => {
+    const state = ran({ cleanup: 'done' });
+    expect(cardItems({ ...state, cardDismissed: true }, facts)).toEqual(cardItems(state, facts));
+    expect(cardItems({ ...state, cardDismissed: true }, facts)).not.toEqual([]);
+  });
+
+  it('DoneStepsDropOffTheCard', () => {
+    const items = cardItems(
+      ran({ cleanup: 'done', speakers: 'done', 'when-it-runs': 'skipped' }),
+      facts,
+    );
+    expect(items).toEqual([
+      { step: 'vocabulary', recommended: false },
+      { step: 'quick-start', recommended: false },
+    ]);
+    expect(
+      cardItems(
+        ran({ cleanup: 'done', speakers: 'done', vocabulary: 'done', 'quick-start': 'done' }),
+        facts,
+      ),
+    ).toEqual([]);
+    // A skipped optional step stays.
+    expect(cardItems(ran({ cleanup: 'skipped' }), facts).map((i) => i.step)).toContain('cleanup');
+  });
+});

@@ -22,6 +22,7 @@ export const routeRules = {
   'signed-in': { kind: 'handoff', title: 'Signed in' },
   'entra-signed-in': { kind: 'handoff', title: 'Signed in' },
   record: { kind: 'task', title: 'New recording' },
+  setup: { kind: 'task', title: 'Set up' },
   shared: { kind: 'task', title: 'Shared file' },
   'plaud/connect': { kind: 'task', title: 'Connect a recorder' },
   'voice-profile-read': { kind: 'task', title: 'Voice profile' },
