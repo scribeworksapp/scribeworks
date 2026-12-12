@@ -1,14 +1,15 @@
 import type { Segment } from '../core/recordings/types';
 import type { Transcriber } from '../core/transcribe/Transcriber';
 import type { ModelFiles } from '../core/transcribe/ModelStore';
+import { codesAt } from '../core/languages/spans';
 import { cutAtTurns, speakerOf } from '../core/speakers/turnCut';
 import { TARGET_RATE, createPhraseSegmenter } from '../speech/phraseSegmenter';
 import type { Decoder, Phrase } from '../speech/types';
 import { countWords } from './countWords';
 
 export interface SherpaTranscriberDeps {
-  // Loads the engine for one model and language; the real one is createSherpaDecoder.
-  createDecoder(model: ModelFiles, language: string): Promise<Decoder>;
+  // Loads the engine for one model; the real one is createSherpaDecoder.
+  createDecoder(model: ModelFiles): Promise<Decoder>;
 }
 
 // The language when the engine never reported one (a recording that was all silence).
@@ -22,9 +23,9 @@ export function createSherpaTranscriber({ createDecoder }: SherpaTranscriberDeps
   return {
     async transcribe(
       rec,
-      { decoder, model, language, fromMs, turns, signal, onSegment, onProgress },
+      { decoder, model, languages, fromMs, turns, signal, onSegment, onProgress },
     ) {
-      const engine = await createDecoder(model, language);
+      const engine = await createDecoder(model);
       try {
         const queue: Phrase[] = [];
         const segmenter = createPhraseSegmenter(fromMs, (phrase) => queue.push(phrase));
@@ -44,7 +45,7 @@ export function createSherpaTranscriber({ createDecoder }: SherpaTranscriberDeps
                       sampleAt(piece.startMs - phrase.startedAtMs),
                       sampleAt(piece.endMs - phrase.startedAtMs),
                     );
-              const decoded = await engine.decode(samples);
+              const decoded = await engine.decode(samples, codesAt(languages, piece.startMs));
               if (!decoded.text) continue;
               words += countWords(decoded.text);
               detected ||= decoded.language;
@@ -73,7 +74,7 @@ export function createSherpaTranscriber({ createDecoder }: SherpaTranscriberDeps
           await drain();
         }
         return {
-          language: detected || (language === 'detect' ? UNKNOWN_LANGUAGE : language),
+          language: detected || languages[0]?.codes[0] || UNKNOWN_LANGUAGE,
           engine: `sherpa-onnx:${model.id}`,
           words,
         };

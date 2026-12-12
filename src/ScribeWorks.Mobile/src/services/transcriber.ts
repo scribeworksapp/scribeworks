@@ -8,9 +8,9 @@ import { createSherpaTranscriber } from '../transcribe/sherpaTranscriber';
 // never changed, and Whisper ignores the words.
 export function createTranscriber(vocabularyStore: VocabularyStore): Transcriber {
   return createSherpaTranscriber({
-    createDecoder: async (model, language) => {
+    createDecoder: async (model) => {
       const stored = await vocabularyStore.load();
-      return createSherpaDecoder(model, language, {
+      return createSherpaDecoder(model, {
         words: stored?.hotwords ?? [],
         files: expoHotwordFiles,
       });

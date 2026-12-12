@@ -6,6 +6,7 @@ import type { ModelStore } from '../core/transcribe/ModelStore';
 import type { PowerPolicy } from '../core/transcribe/PowerPolicy';
 import type { ThermalPolicy } from '../core/transcribe/ThermalPolicy';
 import type { Transcriber } from '../core/transcribe/Transcriber';
+import { recordingSpans } from '../core/transcribe/modelLanguages';
 import { countWords } from './countWords';
 
 // D12: below this level, and not charging, transcription waits.
@@ -50,7 +51,13 @@ export function createTranscribeStage({
       const fromMs = done.at(-1)?.endMs ?? 0;
       // Only a row whose speakers are found has turns to cut at (D5); skipped, failed and old rows transcribe as before.
       const turns = rec.speakers?.state === 'done' ? await repo.turns(rec.id) : undefined;
-      const model = await models.ensure(models.selectedId(), () => {}, signal);
+      const selected = models.selectedId();
+      const model = await models.ensure(selected, () => {}, signal);
+      // A row without spans (made before several languages, or a lock-screen start) takes the list's languages (D9).
+      const info = models.catalog().find((entry) => entry.id === selected);
+      const languages =
+        rec.languages ??
+        (info ? recordingSpans(models.languages(), info) : [{ fromMs: 0, codes: [] }]);
 
       // The transcriber ends its run when this aborts, which is how a low battery stops it between phrases.
       const stop = new AbortController();
@@ -72,7 +79,7 @@ export function createTranscribeStage({
         const result = await transcriber.transcribe(rec, {
           decoder,
           model,
-          language: models.language(),
+          languages,
           fromMs,
           turns,
           signal: stop.signal,
