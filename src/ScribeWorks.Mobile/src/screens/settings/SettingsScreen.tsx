@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
-import { Icon, ScreenHeading, radius, size, space, type, useTheme } from '../../theme';
+import { Icon, IconButton, ScreenHeading, radius, size, space, type, useTheme } from '../../theme';
 import { screenTestIds } from '../screenTestIds';
 import { AccountCard } from './AccountCard';
 import { SettingsGroupList } from './SettingsGroupList';
@@ -34,6 +34,15 @@ export function SettingsScreen() {
           returnKeyType="search"
           style={[styles.input, type.body, { color: colors.ink }]}
         />
+        {query.length > 0 ? (
+          <IconButton
+            testID="settings-search-clear"
+            icon="close"
+            size={20}
+            accessibilityLabel="Clear search"
+            onPress={() => setQuery('')}
+          />
+        ) : null}
       </View>
       {searching ? (
         <SettingsSearchResults query={query} />

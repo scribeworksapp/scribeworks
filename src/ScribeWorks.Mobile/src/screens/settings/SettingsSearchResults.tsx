@@ -22,8 +22,11 @@ function ResultBody({ entry, query }: { entry: IndexedEntry; query: string }) {
   return (
     <View style={styles.body}>
       {Row ? (
-        // The row draws its own title, description and switch, so the switch works in place.
-        <Row />
+        // The row draws its own title, description and switch, so the switch works in place. It also brings its own side
+        // padding, taken off here so it lines up with the other results.
+        <View style={styles.row}>
+          <Row />
+        </View>
       ) : (
         <HighlightedText text={entry.title} query={query} style={type.body} />
       )}
@@ -121,5 +124,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   body: { flex: 1 },
+  row: { marginHorizontal: -space.l },
   path: { paddingTop: 2 },
 });

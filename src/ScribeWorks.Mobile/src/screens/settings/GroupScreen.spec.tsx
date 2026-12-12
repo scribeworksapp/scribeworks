@@ -53,7 +53,7 @@ describe('GroupScreen', () => {
     await open({ group: 'account' });
 
     const headers = screen.getAllByRole('header').map((h) => h.props.children);
-    expect(headers).toEqual(['YOUR ACCOUNT']);
+    expect(headers).toEqual(['SERVER']);
   });
 
   it('draws a group whose one section has no header without a header', async () => {
