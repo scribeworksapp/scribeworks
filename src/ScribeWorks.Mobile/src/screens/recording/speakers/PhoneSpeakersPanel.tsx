@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { FlatList, StyleSheet, Text, View, type ListRenderItem } from 'react-native';
 import type { LocalRecording, Segment, SpeakerTurn } from '../../../core/recordings/types';
 import { chromeText, fonts, Icon, space, Tappable, type, useTheme } from '../../../theme';
 import { useServices } from '../../../services/ServicesProvider';
@@ -10,7 +10,7 @@ import { PeopleSheet } from './PeopleSheet';
 import { SpeakerChips } from './SpeakerChips';
 import { SpeakerTurn as SpeakerTurnView } from './SpeakerTurns';
 import { useSpeakers } from './useSpeakers';
-import { buildTurns } from './turns';
+import { buildTurns, type Turn } from './turns';
 import { activeSegmentIndex } from '../segmentLogic';
 
 export interface PhoneSpeakersPanelProps {
@@ -87,6 +87,33 @@ function Panel({ rec, onSeek, playheadMs, onShowing }: PhoneSpeakersPanelProps) 
     [repo, rec.id, rec.speakers, namingNumber],
   );
 
+  // The playhead and onSeek change on every player report: the lines read the latest through this ref, so renderItem
+  // only changes when the playing line does and only that turn re-renders.
+  const latestSeek = useRef(onSeek);
+  latestSeek.current = onSeek;
+  const seek = useCallback((ms: number) => latestSeek.current?.(ms), []);
+  const pickName = useCallback((id: string) => setNamingNumber(numberOfSpeakerId(id)), []);
+  const rows = view?.rows;
+  const renderItem = useCallback<ListRenderItem<Turn>>(
+    ({ item, index }) => {
+      const row = rows?.find((r) => r.id === item.speakerId);
+      // The mark sits on the owner's first turn only.
+      const first = turns.findIndex((t) => t.speakerId === item.speakerId) === index;
+      return (
+        <SpeakerTurnView
+          turn={item}
+          row={row}
+          badge={row && first ? <YouMark row={row} /> : undefined}
+          playingIndex={item.lines.some((l) => l.index === playingIndex) ? playingIndex : -1}
+          longestMs={longestMs}
+          onSeek={seek}
+          onName={canName ? pickName : undefined}
+        />
+      );
+    },
+    [rows, turns, playingIndex, longestMs, seek, canName, pickName],
+  );
+
   const showing = !!view && view.rows.length > 0;
   useEffect(() => {
     onShowing?.(showing);
@@ -100,46 +127,43 @@ function Panel({ rec, onSeek, playheadMs, onShowing }: PhoneSpeakersPanelProps) 
 
   return (
     <View testID="phone-speakers-panel" style={styles.panel}>
-      {count > 1 ? <SpeakerChips rows={view.rows} onPick={() => undefined} wrap /> : null}
-      <View style={styles.found}>
-        <Icon name="phone" color={colors.inkMuted} size={18} />
-        <Text style={[type.transcript, { color: colors.inkMuted }]}>
-          {`Found on this phone · ${count === 1 ? '1 person' : `${count} people`}`}
-        </Text>
-        {canChange ? <Text style={[type.transcript, { color: colors.inkMuted }]}>·</Text> : null}
-        {canChange ? (
-          <Tappable
-            testID="change-people"
-            accessibilityRole="button"
-            accessibilityLabel="Change the number of people"
-            onPress={() => setChanging(true)}
-          >
-            <Text
-              {...chromeText}
-              style={[type.transcript, { color: colors.signalText, fontFamily: fonts.bold }]}
-            >
-              Change
-            </Text>
-          </Tappable>
-        ) : null}
-      </View>
-      {turns.map((turn, index) => {
-        const row = view.rows.find((r) => r.id === turn.speakerId);
-        // The mark sits on the owner's first turn only.
-        const first = turns.findIndex((t) => t.speakerId === turn.speakerId) === index;
-        return (
-          <SpeakerTurnView
-            key={turn.startMs}
-            turn={turn}
-            row={row}
-            badge={row && first ? <YouMark row={row} /> : undefined}
-            playingIndex={playingIndex}
-            longestMs={longestMs}
-            onSeek={onSeek ?? (() => undefined)}
-            onName={canName ? (id) => setNamingNumber(numberOfSpeakerId(id)) : undefined}
-          />
-        );
-      })}
+      {/* The lines scroll, with the chips and the Found line above them; the screen's own list is left out. */}
+      <FlatList
+        testID="phone-speakers-lines"
+        data={turns}
+        keyExtractor={(t) => String(t.startMs)}
+        extraData={playingIndex}
+        renderItem={renderItem}
+        ListHeaderComponent={
+          <View style={styles.header}>
+            {count > 1 ? <SpeakerChips rows={view.rows} onPick={() => undefined} wrap /> : null}
+            <View style={styles.found}>
+              <Icon name="phone" color={colors.inkMuted} size={18} />
+              <Text style={[type.transcript, { color: colors.inkMuted }]}>
+                {`Found on this phone · ${count === 1 ? '1 person' : `${count} people`}`}
+              </Text>
+              {canChange ? (
+                <Text style={[type.transcript, { color: colors.inkMuted }]}>·</Text>
+              ) : null}
+              {canChange ? (
+                <Tappable
+                  testID="change-people"
+                  accessibilityRole="button"
+                  accessibilityLabel="Change the number of people"
+                  onPress={() => setChanging(true)}
+                >
+                  <Text
+                    {...chromeText}
+                    style={[type.transcript, { color: colors.signalText, fontFamily: fonts.bold }]}
+                  >
+                    Change
+                  </Text>
+                </Tappable>
+              ) : null}
+            </View>
+          </View>
+        }
+      />
       {changing ? <PeopleSheet rec={rec} onClose={() => setChanging(false)} /> : null}
       <NameSpeakerSheet
         speaker={naming}
@@ -153,7 +177,8 @@ function Panel({ rec, onSeek, playheadMs, onShowing }: PhoneSpeakersPanelProps) 
 }
 
 const styles = StyleSheet.create({
-  panel: { gap: space.s },
+  panel: { flex: 1 },
+  header: { gap: space.s },
   found: {
     flexDirection: 'row',
     alignItems: 'center',

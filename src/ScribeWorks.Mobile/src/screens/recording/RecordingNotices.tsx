@@ -166,7 +166,8 @@ export function TabNotices({ page }: { page: RecordingPage }) {
 // On the Transcript tab, above the lines: the phone's own speakers panel. Its notices are the banner's.
 export function TranscriptNotices({ page }: { page: RecordingPage }) {
   return (
-    <View style={styles.none}>
+    // While the panel shows its lines it takes the room under the tabs, so its list can scroll.
+    <View style={page.phonePanelShowing ? styles.fill : styles.none}>
       <PhoneSpeakersPanel
         rec={page.rec}
         playheadMs={page.playedMs}
@@ -179,5 +180,6 @@ export function TranscriptNotices({ page }: { page: RecordingPage }) {
 
 const styles = StyleSheet.create({
   none: { gap: space.s },
+  fill: { flex: 1 },
   sheets: { ...StyleSheet.absoluteFill, zIndex: 1 },
 });
