@@ -933,6 +933,10 @@ namespace ScribeWorks.WebApi.Migrations
                     b.Property<string>("Language")
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("Languages")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("Languages");
+
                     b.Property<string>("LinkScope")
                         .IsRequired()
                         .ValueGeneratedOnAdd()
@@ -1043,6 +1047,10 @@ namespace ScribeWorks.WebApi.Migrations
                         .HasColumnType("INTEGER");
 
                     b.Property<Guid?>("HandSpeakerId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Language")
+                        .HasMaxLength(8)
                         .HasColumnType("TEXT");
 
                     b.Property<Guid?>("MachineSpeakerId")

@@ -7,6 +7,14 @@ namespace ScribeWorks.WebApi.Tests.Summaries;
 public class SpeechLengthTests
 {
     [Test]
+    public void Exact_WhenLinesEndInFractions_ShouldNotRoundEachLine()
+    {
+        SpeechLength.Exact([new string('ก', 9)]).ShouldBe(2.0);
+        SpeechLength.Exact(["a b", new string('ก', 3)]).ShouldBe(2 + 3 / 4.5, 1e-9);
+        SpeechLength.Words(["a b", new string('ก', 3)]).ShouldBe(2);
+    }
+
+    [Test]
     public void Words_WhenSpaceSeparated_ShouldCountWords()
     {
         SpeechLength.Words(["one two  three", "four\nfive"]).ShouldBe(5);

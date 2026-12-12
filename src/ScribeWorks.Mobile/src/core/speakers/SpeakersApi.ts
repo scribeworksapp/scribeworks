@@ -59,6 +59,8 @@ export interface SpeakerSegment {
   timeLabel: string;
   text: string;
   speakerId: string | null;
+  // "TH" on a line not in the main language of a mixed recording, else null. An older server sends none.
+  languageTag?: string | null;
 }
 
 export interface RecordingSpeakers {

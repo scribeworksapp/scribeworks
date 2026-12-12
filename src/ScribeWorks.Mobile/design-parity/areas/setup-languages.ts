@@ -7,7 +7,7 @@ export const names = ['p2-languages-and-speech-model'] as const;
 
 const Step = lazy(() => import('./setupLanguagesStep'));
 
-// P2 of design/scr-1132-setup-wizard: Whisper small chosen and not on the phone yet, with "Download now" on. The
+// P2 of design/scr-1132-setup-wizard, now the languages step only: Whisper small chosen and not on the phone yet. The
 // language is the one row (SCR-1128's two-language list isn't built), pre-picked from the phone's locale in first mode.
 export const scenarios: Record<(typeof names)[number], Scenario> = {
   'p2-languages-and-speech-model': {

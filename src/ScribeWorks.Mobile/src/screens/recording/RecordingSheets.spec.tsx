@@ -124,13 +124,14 @@ describe('recording', () => {
     });
   });
 
-  it('recording: transcribe again requeues', async () => {
+  it('recording: Transcribe again in the menu opens its sheet and queues nothing', async () => {
     const { repo, pipeline } = await setup();
     await repo.update('rec-1', { stage: 'uploaded' });
     await openMenu('Transcribe again');
-    await waitFor(() => expect(pipeline.kicks).toBe(1));
-    expect((await repo.get('rec-1'))?.stage).toBe('queued');
-    expect(await repo.segments('rec-1')).toEqual([]);
+    await screen.findByText(/Which languages\?/);
+    expect(pipeline.kicks).toBe(0);
+    expect((await repo.get('rec-1'))?.stage).toBe('uploaded');
+    expect((await repo.segments('rec-1')).length).toBe(2);
   });
 
   it('Details_ShouldOpenTheSheetWithTranscribedLabels', async () => {

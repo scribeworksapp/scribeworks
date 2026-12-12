@@ -1,6 +1,7 @@
 import { LineActions } from './cleanup/LineActions';
 import { ModeSheet } from './cleanup/ModeSheet';
 import { WriteAsSheet } from './cleanup/WriteAsSheet';
+import { TranscribeAgainSheet } from './languages/TranscribeAgainSheet';
 import { NameSpeakerSheet } from './speakers/NameSpeakerSheet';
 import { RecordingDetailsSheet } from './RecordingDetailsSheet';
 import { RecordingMenuSheet } from './RecordingMenuSheet';
@@ -26,7 +27,7 @@ export function RecordingSheets({ page }: { page: RecordingPage }) {
         onShareSummary={page.shareSummary}
         onShareTranscript={page.shareTranscript}
         onRename={page.startRename}
-        onTranscribeAgain={page.transcribeAgain}
+        onTranscribeAgain={() => page.openSheet('transcribeAgain')}
         onDetails={() => page.openSheet('details')}
         onSendToWebhooksChange={page.changeSendToWebhooks}
         onDelete={page.confirmDelete}
@@ -40,9 +41,12 @@ export function RecordingSheets({ page }: { page: RecordingPage }) {
             modelLabel: rec.engine ?? '',
             whenLabel: whenLabel(rec.uploadedAt ?? rec.createdAt, page.now()),
           }}
+          rec={rec}
+          segments={page.segments}
           onClose={page.closeSheet}
         />
       )}
+      {sheet === 'transcribeAgain' && <TranscribeAgainSheet page={page} />}
 
       <ModeSheet
         open={sheet === 'mode'}

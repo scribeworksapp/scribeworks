@@ -17,6 +17,10 @@ import { scenarios as setupSpeakersAreaScenarios } from './areas/setup-speakers'
 import { scenarios as setupVocabularyAreaScenarios } from './areas/setup-vocabulary';
 import { scenarios as setupWelcomeAreaScenarios } from './areas/setup-welcome';
 import { scenarios as setupWhenAreaScenarios } from './areas/setup-when';
+import { scenarios as languagesAreaScenarios } from './areas/languages';
+import { scenarios as recordLanguagesAreaScenarios } from './areas/record-languages';
+import { scenarios as recLanguagesAreaScenarios } from './areas/rec-languages';
+import { scenarios as recAgainAreaScenarios } from './areas/rec-again';
 import { scenarios as lockstartButtonsAreaScenarios } from './areas/lockstart-buttons';
 import { scenarios as navAreaScenarios } from './areas/nav';
 import { scenarios as recFormsAreaScenarios } from './areas/rec-forms';
@@ -53,6 +57,10 @@ type ScenarioTable = Record<(typeof screenNames)[number], Scenario> & Record<str
 
 export const scenarios: ScenarioTable = {
   ...lockstartButtonsAreaScenarios,
+  ...languagesAreaScenarios,
+  ...recordLanguagesAreaScenarios,
+  ...recLanguagesAreaScenarios,
+  ...recAgainAreaScenarios,
   ...navAreaScenarios,
   ...recFormsAreaScenarios,
   ...recFrameAreaScenarios,

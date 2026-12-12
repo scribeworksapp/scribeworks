@@ -22,6 +22,7 @@ public sealed class RecordingConfiguration : IEntityTypeConfiguration<Recording>
         recording.Property(r => r.Title).HasMaxLength(Recording.TITLE_MAX);
         recording.Property(r => r.ExternalId).HasMaxLength(Recording.EXTERNAL_ID_MAX);
         recording.Property(r => r.BookmarksMs).AsJson("BookmarksMs").HasDefaultValue(new List<long>());
+        recording.Property(r => r.Languages!).AsJson("Languages");
         recording.ToTable(table =>
         {
             table.HasCheckConstraint("CK_Recordings_Title_Length", $"length(\"Title\") <= {Recording.TITLE_MAX}");

@@ -1,8 +1,20 @@
-export interface ModelInfo {
+import type { LanguageList } from '../languages/list';
+
+export type Engine = 'whisper' | 'nemo_transducer' | 'transducer' | 'sense_voice';
+
+// What a downloadable model shows in a list; the speaker models are only this.
+export interface DownloadInfo {
   id: string;
   name: string;
   sizeLabel: string;
-  languages: 'multi' | 'en';
+}
+
+export interface ModelInfo extends DownloadInfo {
+  // The name used in sentences ("Parakeet").
+  shortName: string;
+  engine: Engine;
+  // The codes of the language table the model knows.
+  languages: readonly string[];
 }
 
 export type ModelStatus = 'missing' | 'downloading' | 'ready' | 'failed';
@@ -14,25 +26,32 @@ export interface ModelState {
 }
 
 // Local paths of the files the engine loads.
-export interface ModelFiles {
+export interface DownloadedFiles {
   id: string;
   files: Record<string, string>;
 }
 
-export interface ModelStore {
-  catalog(): ModelInfo[];
+export interface ModelFiles extends DownloadedFiles {
+  engine: Engine;
+}
+
+// Downloading, verifying and selecting models: all a model store does for the speaker models.
+export interface ModelDownloads<
+  I extends DownloadInfo = DownloadInfo,
+  F extends DownloadedFiles = DownloadedFiles,
+> {
+  catalog(): I[];
   selectedId(): string;
   select(id: string): Promise<void>;
-  // 'detect' or a language code.
-  language(): string;
-  setLanguage(language: string): Promise<void>;
   state(id: string): ModelState;
-  ensure(
-    id: string,
-    onProgress: (fraction: number) => void,
-    signal: AbortSignal,
-  ): Promise<ModelFiles>;
+  ensure(id: string, onProgress: (fraction: number) => void, signal: AbortSignal): Promise<F>;
   // Stops the download of `id`, whoever started it. The partial files stay so the next ensure() resumes them.
   cancel(id: string): void;
   subscribe(listener: () => void): () => void;
+}
+
+export interface ModelStore extends ModelDownloads<ModelInfo, ModelFiles> {
+  // The recording languages, in order. The same array object until it changes.
+  languages(): LanguageList;
+  setLanguages(next: LanguageList): Promise<void>;
 }

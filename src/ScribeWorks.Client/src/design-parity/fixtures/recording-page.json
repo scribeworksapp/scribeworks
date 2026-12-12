@@ -14,6 +14,7 @@
   "startedFromLockScreen": false,
   "engine": "whisper-small",
   "language": "English (detected)",
+  "languages": null,
   "audioUrl": "/api/recordings/00000000-0000-4000-8000-000000000002/audio",
   "audioLabel": "opus · 27.1 MB",
   "segments": [
@@ -23,7 +24,8 @@
       "endMs": 11000,
       "timeLabel": "00:00:04",
       "text": "Thanks for making the time. Let's start with what you worked on most recently.",
-      "speakerId": null
+      "speakerId": null,
+      "languageTag": null
     },
     {
       "index": 1,
@@ -31,7 +33,8 @@
       "endMs": 19000,
       "timeLabel": "00:00:11",
       "text": "Sure. For the last two years I've been on the ingestion side of a logistics platform.",
-      "speakerId": null
+      "speakerId": null,
+      "languageTag": null
     },
     {
       "index": 2,
@@ -39,7 +42,8 @@
       "endMs": 31000,
       "timeLabel": "00:00:19",
       "text": "Mostly event pipelines: getting scans from depots into one place within a few seconds.",
-      "speakerId": null
+      "speakerId": null,
+      "languageTag": null
     },
     {
       "index": 3,
@@ -47,7 +51,8 @@
       "endMs": 35000,
       "timeLabel": "00:00:31",
       "text": "What was the hardest part of that?",
-      "speakerId": null
+      "speakerId": null,
+      "languageTag": null
     },
     {
       "index": 4,
@@ -55,7 +60,8 @@
       "endMs": 46000,
       "timeLabel": "00:00:35",
       "text": "Duplicates. Scanners retry when the network drops, so the same event can arrive three times.",
-      "speakerId": null
+      "speakerId": null,
+      "languageTag": null
     },
     {
       "index": 5,
@@ -63,7 +69,8 @@
       "endMs": 62000,
       "timeLabel": "00:00:46",
       "text": "We keyed everything on the device id plus the scanner's own sequence number and made writes idempotent.",
-      "speakerId": null
+      "speakerId": null,
+      "languageTag": null
     },
     {
       "index": 6,
@@ -71,7 +78,8 @@
       "endMs": 67000,
       "timeLabel": "00:01:02",
       "text": "How did you test that it actually held up?",
-      "speakerId": null
+      "speakerId": null,
+      "languageTag": null
     },
     {
       "index": 7,
@@ -79,7 +87,8 @@
       "endMs": 83000,
       "timeLabel": "00:01:07",
       "text": "We replayed a day of production traffic with random drops and reorderings, and compared counts.",
-      "speakerId": null
+      "speakerId": null,
+      "languageTag": null
     },
     {
       "index": 8,
@@ -87,7 +96,8 @@
       "endMs": 87000,
       "timeLabel": "00:01:23",
       "text": "Did you find anything surprising?",
-      "speakerId": null
+      "speakerId": null,
+      "languageTag": null
     },
     {
       "index": 9,
@@ -95,7 +105,8 @@
       "endMs": 101000,
       "timeLabel": "00:01:27",
       "text": "Clock skew. Two depots had devices an hour out, which broke our ordering assumptions.",
-      "speakerId": null
+      "speakerId": null,
+      "languageTag": null
     },
     {
       "index": 10,
@@ -103,7 +114,8 @@
       "endMs": 107000,
       "timeLabel": "00:01:41",
       "text": "So we stopped trusting device time for ordering and only used it for display.",
-      "speakerId": null
+      "speakerId": null,
+      "languageTag": null
     },
     {
       "index": 11,
@@ -111,7 +123,8 @@
       "endMs": 115000,
       "timeLabel": "00:01:47",
       "text": "That's a good lesson. How would you design the storage if you started again?",
-      "speakerId": null
+      "speakerId": null,
+      "languageTag": null
     },
     {
       "index": 12,
@@ -119,7 +132,8 @@
       "endMs": 128000,
       "timeLabel": "00:01:55",
       "text": "Append-only log first, then projections. We built the tables first and paid for it.",
-      "speakerId": null
+      "speakerId": null,
+      "languageTag": null
     },
     {
       "index": 13,
@@ -127,7 +141,8 @@
       "endMs": 134000,
       "timeLabel": "00:02:08",
       "text": "Let's switch to something more hands-on. I'll share a small exercise.",
-      "speakerId": null
+      "speakerId": null,
+      "languageTag": null
     },
     {
       "index": 14,
@@ -135,7 +150,8 @@
       "endMs": 144000,
       "timeLabel": "00:02:14",
       "text": "It's a rate limiter. Talk me through how you'd approach it before you write anything.",
-      "speakerId": null
+      "speakerId": null,
+      "languageTag": null
     },
     {
       "index": 15,
@@ -143,7 +159,8 @@
       "endMs": 156000,
       "timeLabel": "00:02:24",
       "text": "First question is whether it's per instance or shared across instances, because that changes everything.",
-      "speakerId": null
+      "speakerId": null,
+      "languageTag": null
     },
     {
       "index": 16,
@@ -151,7 +168,8 @@
       "endMs": 164000,
       "timeLabel": "00:02:36",
       "text": "Assume shared, three instances behind a load balancer.",
-      "speakerId": null
+      "speakerId": null,
+      "languageTag": null
     }
   ],
   "speakers": {

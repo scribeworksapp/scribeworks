@@ -9,7 +9,7 @@ import { createMemoryWindowStore } from '../core/speakers/memoryWindowStore';
 import { windowsFourSpeakers } from '../core/speakers/windows.fixture';
 import { createFakeThermal } from '../core/transcribe/fakeThermal';
 import { createFakeModelStore, createFakePowerPolicy } from '../core/transcribe/fakeTranscribe';
-import type { ModelStore } from '../core/transcribe/ModelStore';
+import type { ModelDownloads } from '../core/transcribe/ModelStore';
 import { createDiarizeStage } from './diarizeStage';
 import { createFakeVoicePrintStore } from '../core/voice/fakeVoicePrintStore';
 import type { StoredPrint } from '../core/voice/types';
@@ -31,7 +31,7 @@ async function setup(
     row?: LocalRecording;
     diarizer?: FakeDiarizerOptions;
     onPhone?: boolean;
-    models?: ModelStore;
+    models?: ModelDownloads;
     available?: boolean;
     deviceRamBytes?: number | null;
     power?: ReturnType<typeof createFakePowerPolicy>;

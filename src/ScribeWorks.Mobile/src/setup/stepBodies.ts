@@ -2,6 +2,7 @@ import type { ComponentType } from 'react';
 import type { StepId } from '../core/setup/types';
 import { WelcomeStep } from './steps/WelcomeStep';
 import { LanguagesStep } from './steps/LanguagesStep';
+import { SpeechModelStep } from './steps/SpeechModelStep';
 import { PermissionsStep } from './steps/PermissionsStep';
 import { UploadStep } from './steps/UploadStep';
 import { AiProviderStep } from './steps/AiProviderStep';
@@ -18,6 +19,7 @@ import type { StepBodyProps } from './stepTypes';
 export const stepBodies: Record<StepId, ComponentType<StepBodyProps>> = {
   welcome: WelcomeStep,
   languages: LanguagesStep,
+  'speech-model': SpeechModelStep,
   permissions: PermissionsStep,
   upload: UploadStep,
   'ai-provider': AiProviderStep,

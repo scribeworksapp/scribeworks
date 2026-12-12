@@ -1,4 +1,5 @@
-import type { CatalogModel } from './modelCatalog';
+import type { DownloadInfo } from '../core/transcribe/ModelStore';
+import type { CatalogEntry } from './modelCatalog';
 
 // The same two files the server pins in src/tools/speaker-models.sha256 (D4), commit-pinned on Hugging Face.
 const segmentationBase =
@@ -8,13 +9,12 @@ const embeddingBase =
 
 export const speakerModelId = 'speakers-pyannote3-campp';
 
-export const speakerModelCatalog: CatalogModel[] = [
+export const speakerModelCatalog: CatalogEntry<DownloadInfo>[] = [
   {
     info: {
       id: speakerModelId,
       name: 'Speaker models',
       sizeLabel: `${Math.round((5992913 + 28281165) / 1e6)} MB`,
-      languages: 'multi',
     },
     files: [
       {

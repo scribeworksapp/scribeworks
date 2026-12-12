@@ -96,7 +96,7 @@ Everyone sees their own default and the address their transcripts go to. Admins 
 | Your default template | Everyone | Detect the type, or one fixed template from those you can use |
 | Existing recordings | Admin | Summarise all queues every recording that has no summary yet, newest first, and runs them one at a time. Stop cancels what is still waiting. Recordings under 80 words are left out |
 
-The summary is written in the transcript's language: a Thai recording gets a Thai summary.
+The summary is written in the recording's main language, the one with the most words: a Thai recording gets a Thai summary. A recording that mixes English and Thai gets the summary in whichever has more words. Transcribe again on the phone replaces the transcript on the server and writes the summary again.
 
 ## Templates
 

@@ -105,7 +105,7 @@ describe('useSetupFacts', () => {
 
   it('reads the microphone, the model and the language', async () => {
     const models = createFakeModelStore();
-    await models.setLanguage('th');
+    await models.setLanguages([{ code: 'th', on: true }]);
     const { hook } = await setup(false, { models, permissions: createFakePermissions() });
     await waitFor(() => expect(hook.result.current.micAllowed).toBe(true));
     expect(hook.result.current).toMatchObject({
@@ -114,6 +114,14 @@ describe('useSetupFacts', () => {
       modelMissing: false,
       languageSet: true,
     });
+  });
+
+  it('languageSet means any language is on', async () => {
+    const models = createFakeModelStore();
+    await models.setLanguages(models.languages().map((item) => ({ ...item, on: false })));
+    const { hook } = await setup(false, { models, permissions: createFakePermissions() });
+    await waitFor(() => expect(hook.result.current.micAllowed).toBe(true));
+    expect(hook.result.current.languageSet).toBe(false);
   });
 
   it('returns the same object across renders until a fact changes', async () => {

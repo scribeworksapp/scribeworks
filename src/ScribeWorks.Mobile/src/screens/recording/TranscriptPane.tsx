@@ -1,9 +1,11 @@
-import { memo, useCallback, useRef } from 'react';
+import { memo, useCallback, useMemo, useRef } from 'react';
 import { FlatList, StyleSheet, Text, View, type ListRenderItem } from 'react-native';
 import { chromeText, FadeInRise, mono, space, Tappable, type, useTheme } from '../../theme';
 import { textParts, type TranscriptRow } from './cleanup/cleanSegments';
 import type { TranscriptLine } from './cleanup/LineActions';
 import { PlayingHighlight } from './PlayingHighlight';
+import { lineTags, tagName } from './languages/languageSummary';
+import { LineTag } from './languages/LineTag';
 import type { RecordingPage } from './recordingPage';
 import { SpeakersTranscript } from './speakers/SpeakersTranscript';
 import { transcriptTime } from './transcriptTime';
@@ -30,6 +32,8 @@ export function TranscriptPane({ page }: { page: RecordingPage }) {
     (line: TranscriptLine) => latest.current.openLineActions(line),
     [],
   );
+  // The tag of each raw line, by its index; clean lines take the tag of the raw line they stand for.
+  const tags = useMemo(() => lineTags(page.segments), [page.segments]);
   const renderItem = useCallback<ListRenderItem<TranscriptRow>>(
     ({ item, index }) => (
       <PlainLine
@@ -38,11 +42,12 @@ export function TranscriptPane({ page }: { page: RecordingPage }) {
         playing={item.index === playingIndex}
         longestMs={longestMs}
         arriving={arrived.current.has(item.startMs)}
+        tag={tags[item.index] ?? null}
         onSeek={seek}
         onLongPress={openActions}
       />
     ),
-    [playingIndex, longestMs, seek, openActions],
+    [playingIndex, longestMs, seek, openActions, tags],
   );
   if (page.speakersState === 'done' && speakersRecording) {
     return (
@@ -85,6 +90,7 @@ const PlainLine = memo(function PlainLine({
   playing,
   longestMs,
   arriving,
+  tag,
   onSeek,
   onLongPress,
 }: {
@@ -93,6 +99,7 @@ const PlainLine = memo(function PlainLine({
   playing: boolean;
   longestMs: number;
   arriving: boolean;
+  tag: string | null;
   onSeek(ms: number): void;
   onLongPress(line: TranscriptLine): void;
 }) {
@@ -102,6 +109,7 @@ const PlainLine = memo(function PlainLine({
     <Tappable
       testID={`segment-${position}`}
       accessibilityRole="button"
+      accessibilityLabel={tag ? `${time.label}, ${item.text}, ${tagName(tag)}` : undefined}
       accessibilityState={{ selected: playing }}
       haptic="selection"
       onPress={() => onSeek(item.startMs)}
@@ -129,6 +137,7 @@ const PlainLine = memo(function PlainLine({
             part.text
           ),
         )}
+        <LineTag tag={tag} />
       </Text>
     </Tappable>
   );

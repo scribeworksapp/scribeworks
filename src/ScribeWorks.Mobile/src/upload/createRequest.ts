@@ -1,8 +1,50 @@
 import type { LocalRecording, Segment, SpeakerTurn } from '../core/recordings/types';
-import type { CreateRecordingRequest } from '../core/upload/RecordingsApi';
+import type { LanguageSpan } from '../core/languages/spans';
+import type {
+  CreateRecordingRequest,
+  PhoneSpeakersBlock,
+  ReplaceTranscriptRequest,
+} from '../core/upload/RecordingsApi';
+
+// The speakers block of a row whose speakers are done, or undefined; the same block goes in a create and a replace.
+function speakersBlock(rec: LocalRecording, turns?: SpeakerTurn[]): PhoneSpeakersBlock | undefined {
+  const speakers = rec.speakers?.state === 'done' ? rec.speakers : undefined;
+  if (speakers && !turns) throw new Error('The speakers are done but their turns are missing');
+  if (speakers && !speakers.engine) throw new Error('The speakers are done but have no engine');
+  if (!speakers || !turns) return undefined;
+  return {
+    engine: speakers.engine as string,
+    expected: speakers.expected,
+    count: speakers.count,
+    names: Object.entries(speakers.names)
+      .map(([number, name]) => ({ number: Number(number), name }))
+      .sort((a, b) => a.number - b.number),
+    turns: turns.map((t) => ({ startMs: t.startMs, endMs: t.endMs, speaker: t.speaker })),
+    owner: speakers.owner ?? null,
+  };
+}
+
+// Each line as the server takes it: the speaker only with speakers done, the language only on a line that has one.
+function lines(segments: Segment[], withSpeakers: boolean): Segment[] {
+  return segments.map((s) => ({
+    startMs: s.startMs,
+    endMs: s.endMs,
+    text: s.text,
+    ...(s.language ? { language: s.language } : {}),
+    ...(withSpeakers ? { speaker: s.speaker ?? null } : {}),
+  })) as Segment[];
+}
+
+// The server answers 400 for a span that starts after the recording ends, which would stop the whole upload; a chip
+// tapped in the last moment can be stamped after the file's own length, so such spans are left out.
+function spansWithin(spans: readonly LanguageSpan[], durationMs: number): LanguageSpan[] {
+  return spans
+    .filter((span) => span.fromMs <= durationMs)
+    .map((span) => ({ fromMs: span.fromMs, codes: [...span.codes] }));
+}
 
 // The C1 body of a row that finished transcribing. With C5 speakers done (and their turns), the body carries the
-// speakers block and each segment's speaker; otherwise neither.
+// speakers block and each segment's speaker; otherwise neither. A row with spans sends them (K6).
 export function buildCreateRequest(
   rec: LocalRecording,
   segments: Segment[],
@@ -12,17 +54,7 @@ export function buildCreateRequest(
   if (!rec.language || !rec.engine) {
     throw new Error('The transcript has no language or engine');
   }
-  const speakers = rec.speakers?.state === 'done' ? rec.speakers : undefined;
-  if (speakers && !turns) throw new Error('The speakers are done but their turns are missing');
-  if (speakers && !speakers.engine) throw new Error('The speakers are done but have no engine');
-  const lines = speakers
-    ? segments.map((s) => ({
-        startMs: s.startMs,
-        endMs: s.endMs,
-        text: s.text,
-        speaker: s.speaker ?? null,
-      }))
-    : segments.map((s) => ({ startMs: s.startMs, endMs: s.endMs, text: s.text }));
+  const speakers = speakersBlock(rec, turns);
   return {
     sourceKind: rec.sourceKind,
     sourceName: rec.sourceName,
@@ -33,23 +65,35 @@ export function buildCreateRequest(
     phoneName,
     language: rec.language,
     engine: rec.engine,
-    segments: lines,
+    segments: lines(segments, speakers !== undefined),
     sendToWebhooks: rec.sendToWebhooks,
-    ...(speakers && turns
-      ? {
-          speakers: {
-            engine: speakers.engine as string,
-            expected: speakers.expected,
-            count: speakers.count,
-            names: Object.entries(speakers.names)
-              .map(([number, name]) => ({ number: Number(number), name }))
-              .sort((a, b) => a.number - b.number),
-            turns: turns.map((t) => ({ startMs: t.startMs, endMs: t.endMs, speaker: t.speaker })),
-            owner: speakers.owner ?? null,
-          },
-        }
-      : {}),
+    ...(speakers ? { speakers } : {}),
     ...(rec.bookmarksMs?.length ? { bookmarksMs: rec.bookmarksMs } : {}),
     ...(rec.startedFrom === 'lockScreen' ? { startedFrom: 'lockScreen' as const } : {}),
+    ...(rec.languages?.length ? { languages: spansWithin(rec.languages, rec.durationMs) } : {}),
+  };
+}
+
+// The K7 body of a transcript made again on the phone, for a row already on the server.
+export function buildReplaceRequest(
+  rec: LocalRecording,
+  segments: Segment[],
+  phoneName: string,
+  transcribedAt: string,
+  turns?: SpeakerTurn[],
+): ReplaceTranscriptRequest {
+  if (!rec.language || !rec.engine) {
+    throw new Error('The transcript has no language or engine');
+  }
+  if (!rec.languages?.length) throw new Error('The transcript has no languages');
+  const speakers = speakersBlock(rec, turns);
+  return {
+    phoneName,
+    language: rec.language,
+    engine: rec.engine,
+    transcribedAt,
+    languages: spansWithin(rec.languages, rec.durationMs),
+    segments: lines(segments, speakers !== undefined),
+    ...(speakers ? { speakers } : {}),
   };
 }

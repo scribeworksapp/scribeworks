@@ -31,6 +31,7 @@ const pageKeys: (keyof RecordingPage)[] = [
   'startedFromLockScreen',
   'engine',
   'language',
+  'languages',
   'audioUrl',
   'audioLabel',
   'segments',
@@ -44,7 +45,7 @@ const pageKeys: (keyof RecordingPage)[] = [
   'summary',
   'cleanup',
 ];
-const segmentKeys = ['index', 'startMs', 'endMs', 'timeLabel', 'text', 'speakerId'];
+const segmentKeys = ['index', 'startMs', 'endMs', 'timeLabel', 'text', 'speakerId', 'languageTag'];
 const speakersKeys = [
   'state',
   'progressPct',
@@ -149,13 +150,14 @@ describe('recording-page golden files against the RecordingPage type', () => {
   const files = [
     'recordings/recording-page.json',
     'recordings/recording-page-viewer.json',
+    'recordings/recording-page-languages.json',
     ...readdirSync(join(contracts, 'speakers'))
       .filter((f) => f.startsWith('recording-page-'))
       .map((f) => `speakers/${f}`),
   ];
 
   it('has every golden file this test is meant to cover', () => {
-    expect(files.length).toBe(10);
+    expect(files.length).toBe(11);
   });
 
   it.each(files)('%s has exactly the keys of the type', (file) => {

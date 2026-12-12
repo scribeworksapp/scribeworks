@@ -156,7 +156,12 @@ describe('speakers journey', () => {
 
     expect(api.created).toHaveLength(1);
     const body = api.created[0];
-    expect(shapeDiff(body, golden('recordings/create-request-speakers.json'))).toEqual([]);
+    // The spans are K6's, checked against their own golden; this golden is C5's.
+    const { languages, ...withoutLanguages } = body ?? {};
+    expect(languages).toEqual([{ fromMs: 0, codes: expect.any(Array) }]);
+    expect(shapeDiff(withoutLanguages, golden('recordings/create-request-speakers.json'))).toEqual(
+      [],
+    );
     expect(body?.speakers?.count).toBe(4);
     expect(body?.speakers?.expected).toBeNull();
     expect(body?.speakers?.owner).toMatchObject({ number: 1, modelSha: EMBEDDING_MODEL_SHA });

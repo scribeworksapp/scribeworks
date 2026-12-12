@@ -1,5 +1,5 @@
 import type { PcmChunk } from '../audio/AudioDecoder';
-import type { ModelFiles } from '../transcribe/ModelStore';
+import type { DownloadedFiles } from '../transcribe/ModelStore';
 
 export interface WindowAudio {
   index: number;
@@ -36,7 +36,7 @@ export interface WindowResult {
 
 export interface DiarizeOptions {
   /** Files with the roles `segmentation` and `embedding`. */
-  models: ModelFiles;
+  models: DownloadedFiles;
   expectedSpeakers?: number;
   threshold: number;
   threads: number;

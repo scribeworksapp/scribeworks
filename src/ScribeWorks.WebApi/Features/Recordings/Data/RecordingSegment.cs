@@ -12,6 +12,11 @@ public class RecordingSegment
 
     public required string Text { get; set; }
 
+    public const int LANGUAGE_MAX = 8;
+
+    // The language the phone heard on this line, in lower case; null when it did not say.
+    public string? Language { get; set; }
+
     public Guid? MachineSpeakerId { get; set; }
 
     public Guid? HandSpeakerId { get; set; }
