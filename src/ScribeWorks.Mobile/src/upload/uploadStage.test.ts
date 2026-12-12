@@ -544,6 +544,42 @@ describe('uploadStage transcript replace', () => {
     expect(await t.row()).toMatchObject({ stage: 'uploaded', transcriptPending: true });
   });
 
+  it.each([
+    ['signed out', new ApiFailure('unauthorized', 401, 'Signed out')],
+    ['rejected', new ApiFailure('rejected', 403, 'The server rejected this account')],
+  ])('keeps the flag when the account is %s, and the next kick sends it', async (_, failure) => {
+    const fake = createFakeRecordingsApi();
+    const t = await pending({ api: failWith(fake, [failure]) });
+    await t.run();
+    expect(await t.row()).toMatchObject({
+      stage: 'uploaded',
+      transcriptPending: true,
+      error: { stage: 'upload', message: failure.message },
+    });
+    expect(t.stage.accepts(await t.row())).toBe(true);
+
+    await t.run();
+    expect(fake.replacedTranscripts).toHaveLength(1);
+    expect(await t.row()).toMatchObject({ stage: 'uploaded', transcriptPending: false });
+  });
+
+  it('fails as any audio send does when only the audio after the replace fails', async () => {
+    const fake = createFakeRecordingsApi();
+    const api: RecordingsApi = {
+      ...fake,
+      putAudio: async () => {
+        throw new ApiFailure('client', 413, 'too_large (413)');
+      },
+    };
+    const t = await pending({ api });
+    await t.repo.update(t.id, { audioUploaded: false });
+    await t.settings.set({ uploadAudio: true });
+    await t.run();
+
+    expect(fake.replacedTranscripts).toHaveLength(1);
+    expect(await t.row()).toMatchObject({ stage: 'failed', transcriptPending: false });
+  });
+
   it('still sends the audio after the replace when it is due', async () => {
     const t = await pending();
     await t.repo.update(t.id, { audioUploaded: false });

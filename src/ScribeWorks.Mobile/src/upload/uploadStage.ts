@@ -154,17 +154,15 @@ export function createUploadStage(deps: UploadStageDeps): Stage {
           const retryable = error.kind === 'server' || error.kind === 'offline';
           if (!retryable || tries >= maxTries) {
             // A row already on the server goes back to uploaded. A send the server refused (not a failure that
-            // may pass) drops its flag (the audio one, or a transcript still pending), so a kick doesn't send it
-            // again; a retryable failure keeps it.
+            // may pass) drops its flag, so a kick doesn't send it again; a retryable failure keeps it. A new
+            // transcript also outlives a sign-out: only a refusal of the request itself drops it.
             const onceSend = isAudioOnceSend(initial);
-            const replaceSend = wantsReplace(initial);
+            const replaceFailed = step === 'transcript';
             await repo.update(initial.id, {
-              stage: onceSend || replaceSend ? 'uploaded' : 'failed',
+              stage: onceSend || replaceFailed ? 'uploaded' : 'failed',
               error: { stage: 'upload', message: error.message },
               ...(onceSend && !retryable && step === 'audio' ? { uploadAudioOnce: false } : {}),
-              ...(replaceSend && !retryable && step === 'transcript'
-                ? { transcriptPending: false }
-                : {}),
+              ...(replaceFailed && error.kind === 'client' ? { transcriptPending: false } : {}),
             });
             return;
           }
