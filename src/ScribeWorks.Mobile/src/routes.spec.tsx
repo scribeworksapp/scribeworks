@@ -11,6 +11,7 @@ import PlaudConnect from '../app/plaud/connect';
 import Record from '../app/record';
 import Recording from '../app/recording/[id]';
 import Setup from '../app/setup';
+import SettingsGroup from '../app/settings/[group]';
 import Shared from '../app/shared';
 import Buttons from '../app/buttons-and-shortcuts';
 import LockScreenStart from '../app/lock-screen-start';
@@ -30,6 +31,12 @@ const routes = [
   { url: '/', file: 'index', component: IndexTab, testId: screenTestIds.recordings },
   { url: '/sources', file: 'sources', component: SourcesTab, testId: screenTestIds.sources },
   { url: '/settings', file: 'settings', component: SettingsTab, testId: screenTestIds.settings },
+  {
+    url: '/settings/languages',
+    file: 'settings/[group]',
+    component: SettingsGroup,
+    testId: screenTestIds.settingsGroup,
+  },
   { url: '/record', file: 'record', component: Record, testId: screenTestIds.record },
   {
     url: '/recording/r1',
