@@ -93,3 +93,18 @@ test('SaveErrorShowsInline', async ({ mount, page }) => {
   await expect(component.getByRole('alert')).toContainText('That is not a domain');
   await expect(component.getByText('not a domain', { exact: true })).toHaveCount(0);
 });
+
+test('SaysThatAllowedDomainsJoinStraightAway', async ({ mount, page }) => {
+  await serve(page);
+  const component = await mount(<PeopleSectionStory />);
+  await component.getByRole('tab', { name: 'People' }).click();
+  const line = 'People at these domains join straight away, without an invite or approval.';
+
+  await expect(component.getByText(line, { exact: true })).toBeVisible();
+  await expect(component.getByText('No domains yet.')).toHaveCount(0);
+
+  await component.getByRole('radio', { name: /Only people you invite/ }).click();
+  await expect(component.getByRole('radio', { name: /Only people you invite/ })).toBeChecked();
+  await expect(component.getByText(line, { exact: true })).toBeVisible();
+  await expect(component.getByText(/or an address at an allowed domain, can join/)).toBeVisible();
+});

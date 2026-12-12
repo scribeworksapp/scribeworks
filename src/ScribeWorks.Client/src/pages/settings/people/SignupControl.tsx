@@ -9,13 +9,13 @@ const CHOICES: { id: SignUpMode; label: string; detail: string }[] = [
   {
     id: 'approval',
     label: 'People you approve',
-    detail:
-      'Anyone at an allowed domain can sign in with Google, then waits until you approve them.',
+    detail: 'Anyone can sign in with Google, then waits until you approve them.',
   },
   {
     id: 'invite_only',
     label: 'Only people you invite',
-    detail: 'Send invites from People in the web app. Only people with an invite link can join.',
+    detail:
+      'Send invites from this page. Only people with an invite link, or an address at an allowed domain, can join.',
   },
 ];
 
@@ -120,8 +120,11 @@ export function SignupControl() {
       {view.modeLocked && <Locked variable={MODE_VARIABLE} />}
       <div className="grid gap-2">
         <h3 className="text-meta font-bold text-ink">Allowed domains</h3>
+        <p className="text-meta text-ink-muted">
+          People at these domains join straight away, without an invite or approval.
+        </p>
         {view.allowedDomains.length === 0 && (
-          <p className="text-meta text-ink-muted">No domain is approved straight away.</p>
+          <p className="text-meta text-ink-muted">No domains yet.</p>
         )}
         <ul className="grid gap-1">
           {view.allowedDomains.map((domain) => (
