@@ -24,6 +24,9 @@ export type ToastOptions = {
   // A text button at the end of the toast. Pressing it runs onPress once and closes the toast.
   action?: ToastAction;
   durationMs?: number;
+  // Distance from the bottom edge of the layer to the bottom of the toast. The default sits above the mini player; a
+  // screen whose controls are down there passes the top of what the toast must not cover.
+  bottom?: number;
 };
 export type Toaster = { show(text: string, options?: ToastOptions): void };
 
@@ -42,6 +45,7 @@ type Shown = {
   tone: 'info' | 'error';
   detail?: string;
   action?: ToastAction;
+  bottom?: number;
 };
 
 export function ToastProvider({ children }: { children: ReactNode }) {
@@ -67,6 +71,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         tone,
         detail: options?.detail,
         action: options?.action,
+        bottom: options?.bottom,
       });
       timer.current = setTimeout(() => setShown(null), options?.durationMs ?? visibleMs);
     },
@@ -84,7 +89,10 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     <ToastContext.Provider value={toaster}>
       {children}
       {shown ? (
-        <View pointerEvents={shown.action ? 'box-none' : 'none'} style={styles.layer}>
+        <View
+          pointerEvents={shown.action ? 'box-none' : 'none'}
+          style={[styles.layer, shown.bottom !== undefined && { paddingBottom: shown.bottom }]}
+        >
           <Animated.View
             key={shown.id}
             testID="toast"

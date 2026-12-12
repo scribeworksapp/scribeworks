@@ -287,4 +287,24 @@ describe('Toast with an action', () => {
     });
     expect(screen.queryByText('Long')).toBeNull();
   });
+
+  function Placed({ bottom }: { bottom?: number }) {
+    const toast = useToast();
+    return <Text onPress={() => toast.show('Placed', { bottom })}>go</Text>;
+  }
+  const layerPadding = () =>
+    StyleSheet.flatten(screen.getByTestId('toast').parent!.props.style).paddingBottom;
+
+  it('Toast: bottom sets the distance from the bottom edge', async () => {
+    await render(wrap(<Placed bottom={321} />));
+    await fireEvent.press(screen.getByText('go'));
+    expect(layerPadding()).toBe(321);
+  });
+
+  it('Toast: without bottom the default stays', async () => {
+    await render(wrap(<Placed />));
+    await fireEvent.press(screen.getByText('go'));
+    expect(layerPadding()).toBeGreaterThan(0);
+    expect(layerPadding()).not.toBe(321);
+  });
 });
