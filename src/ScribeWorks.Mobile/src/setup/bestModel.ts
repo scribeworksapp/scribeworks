@@ -121,7 +121,8 @@ export function rankModels(catalog: readonly ModelInfo[], list: LanguageList): M
     .map(({ choice }) => choice);
 }
 
-// A suggested or best model that isn't the selected one; nothing for an empty list.
+// A suggested or best model that isn't the selected one, other than the general model (Whisper): the Thai model, Parakeet
+// or SenseVoice. Nothing for an empty list.
 export function suggestion(
   catalog: readonly ModelInfo[],
   list: LanguageList,
@@ -130,7 +131,11 @@ export function suggestion(
   if (onCodes(list).length === 0) return null;
   return (
     rankModels(catalog, list).find(
-      (choice) => choice.badge !== null && !choice.disabled && choice.model.id !== selectedId,
+      (choice) =>
+        choice.badge !== null &&
+        !choice.disabled &&
+        choice.model.engine !== 'whisper' &&
+        choice.model.id !== selectedId,
     ) ?? null
   );
 }
