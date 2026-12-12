@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
-import { Platform } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import type { AdminSetupView } from '../core/admin/AdminSetupApi';
 import type { SetupFacts } from '../core/setup/types';
 import { useServices } from '../services/ServicesProvider';
@@ -7,26 +7,34 @@ import { useServices } from '../services/ServicesProvider';
 // What the setup flow and the card rule need to know about this phone and server (K4). Same object until a fact changes.
 // `ready` is false while an admin's server call is still out, so a wizard run can pick its steps once (D14).
 export function useSetupFactsState(): { facts: SetupFacts; ready: boolean } {
-  const { session, models, permissions, adminSetup } = useServices();
+  const { session, models, permissions, adminSetup, setup } = useServices();
   const current = useSyncExternalStore(session.subscribe, session.get);
   const isAdmin = current?.me.isAdmin ?? false;
 
   // Re-render when the selected model, its state or the language changes.
   useSyncExternalStore(models.subscribe, () => modelKey(models));
-  const [micAllowed, setMicAllowed] = useState(false);
+  // Starts allowed so the Permissions item doesn't flash before the first read settles. It is read again when the app
+  // comes back to the foreground and when the setup store changes (a grant made in /setup or the system settings).
+  const [micAllowed, setMicAllowed] = useState(true);
   useEffect(() => {
     let live = true;
-    void permissions.state('microphone').then((s) => live && setMicAllowed(s === 'allowed'));
+    const read = () =>
+      void permissions.state('microphone').then((s) => live && setMicAllowed(s === 'allowed'));
+    read();
+    const stopSetup = setup.subscribe(read);
+    const appState = AppState.addEventListener('change', (state) => state === 'active' && read());
     return () => {
       live = false;
+      stopSetup();
+      appState.remove();
     };
-  }, [permissions]);
+  }, [permissions, setup]);
 
-  // undefined: not asked yet. null: asked and failed, or not an admin.
+  // undefined: not asked yet, or not an admin. null: asked and failed.
   const [admin, setAdmin] = useState<AdminSetupView | null | undefined>(undefined);
   useEffect(() => {
     if (!isAdmin) {
-      setAdmin(null);
+      setAdmin(undefined);
       return;
     }
     let live = true;
@@ -58,7 +66,7 @@ export function useSetupFactsState(): { facts: SetupFacts; ready: boolean } {
     }),
     [isAdmin, platform, modelStatus, micAllowed, language, hasAdminSteps, aiProvider, whoCanJoin],
   );
-  return { facts, ready: admin !== undefined };
+  return { facts, ready: !isAdmin || admin !== undefined };
 }
 
 export function useSetupFacts(): SetupFacts {
