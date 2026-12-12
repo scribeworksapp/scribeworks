@@ -1,3 +1,4 @@
+import { createElement, type ComponentType } from 'react';
 import { scenario } from '../areas/lazy';
 import { harness } from '../harnessState';
 import type { Scenario } from '../scenario';
@@ -129,3 +130,18 @@ export const scenarios: Record<string, Scenario> = {
     after: () => () => drive!(),
   }),
 };
+
+// The voice profile's reading views, in the phases a person can reach (see states-record-read.tsx).
+type Harnesses = typeof import('./states-record-read');
+let voiceHarness: Harnesses | undefined;
+const voiceScenario = (pick: (h: Harnesses) => ComponentType): Scenario => ({
+  Screen: () => createElement(pick(voiceHarness!)),
+  seed: async () => {
+    voiceHarness = await import('./states-record-read');
+    return {};
+  },
+  nav: { title: 'Voice profile' },
+});
+
+scenarios['stab-states-record-read'] = voiceScenario((h) => h.ReadHarness);
+scenarios['stab-states-record-testit'] = voiceScenario((h) => h.TestItHarness);

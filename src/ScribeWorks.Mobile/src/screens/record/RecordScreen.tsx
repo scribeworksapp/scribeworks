@@ -439,7 +439,11 @@ export function RecordScreen() {
         </Text>
       )}
 
-      <View testID="record-source" ref={sourceChip} style={[styles.chip, { borderColor: colors.edgeStrong }]}>
+      <View
+        testID="record-source"
+        ref={sourceChip}
+        style={[styles.chip, { borderColor: colors.edgeStrong }]}
+      >
         <Icon name="mic" color={colors.inkMuted} size={20} />
         <Text {...chromeText} style={[styles.chipText, { color: colors.inkMuted }]}>
           Phone microphone

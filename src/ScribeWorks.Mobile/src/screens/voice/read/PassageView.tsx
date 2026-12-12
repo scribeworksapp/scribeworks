@@ -1,6 +1,6 @@
 import type { FC } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { Button, fonts, Icon, radius, space, type, useTheme } from '../../../theme';
+import { Button, fonts, Icon, LiveText, radius, space, type, useTheme } from '../../../theme';
 import { ProblemLine } from './ProblemLine';
 import { PART_COUNT, type UseEnrolment } from './useEnrolment';
 
@@ -45,9 +45,12 @@ export const PassageView: FC<PassageViewProps> = ({ enrolment, passages, onBack 
               style={[styles.mark, { left: `${mark * 100}%`, backgroundColor: colors.ink }]}
             />
           </View>
-          <Text testID="read-bar-label" style={[type.small, { color: colors.inkMuted }]}>
-            {seconds(progress.totalSpeechMs)} of {seconds(progress.neededMs)} s
-          </Text>
+          <LiveText
+            testID="read-bar-label"
+            style={[type.small, { color: colors.inkMuted }]}
+            text={`${seconds(progress.totalSpeechMs)} of ${seconds(progress.neededMs)} s`}
+            widest={`${seconds(progress.neededMs)} of ${seconds(progress.neededMs)} s`}
+          />
         </View>
       ) : null}
       {phase === 'recording' ? (

@@ -99,3 +99,78 @@ for (const [width, fontScale] of [
     expect(await read()).toEqual(before);
   });
 }
+
+// The voice profile's reading view: one part, through the phases of reading it aloud (the bar of speech is there from
+// the second part on).
+test('stab-states-record-read: a part keeps its place while it is read', async ({ page }) => {
+  await expectStableLayout(page, {
+    screen: 'stab-states-record-read',
+    values: ['ready:2', 'recording:2', 'sending:2', 'notice:2', 'problem:2'],
+    watch: ['read-passage', 'read-bar-label', 'read-record'],
+    widths,
+    fontScales,
+  });
+});
+
+// From part to part. The bar's label gains a digit ("9 of 30 s" to "18 of 30 s"): it keeps its width, so the bar keeps its
+// length. Not swept: the passage's height, since the three passages wrap to two or three lines (reported); so the label
+// moves in y, and the passage and bar row are left out.
+test('stab-states-record-read: the parts keep the button and the bar', async ({ page }) => {
+  await expectStableLayout(page, {
+    screen: 'stab-states-record-read',
+    values: ['ready:2', 'ready:3', 'creating:3', 'retryCreate:3'],
+    watch: ['read-record', 'read-bar-label'],
+    movesInY: ['read-bar-label'],
+    widths,
+    fontScales,
+  });
+  await expectStableLayout(page, {
+    screen: 'stab-states-record-read',
+    values: ['ready:1', 'recording:1', 'sending:1', 'ready:2'],
+    watch: ['read-record'],
+    widths,
+    fontScales,
+  });
+});
+
+// Test it: ready, recording and sending keep the panel and what is under it (the result and the problem line come whole,
+// reported).
+test('stab-states-record-testit: the panel keeps its place while a clip is taken', async ({
+  page,
+}) => {
+  await expectStableLayout(page, {
+    screen: 'stab-states-record-testit',
+    values: ['idle', 'recording', 'sending'],
+    watch: ['test-it-panel', 'test-it-button', 'test-it-after'],
+    movesInY: [],
+    widths,
+    fontScales,
+  });
+});
+
+// The sweeps reach the states of the voice views: a text only that state shows.
+test('the voice sweeps reach their states', async ({ page }) => {
+  const open = (screen: string, live: string) =>
+    page.goto(`/?screen=${screen}&live=${live}&width=412&fontScale=1`);
+  for (const [live, text] of [
+    ['ready:2', 'Part 2 of 3'],
+    ['recording:2', 'Moves on by itself'],
+    ['sending:2', 'Sending'],
+    ['notice:2', "Part 2 wasn't kept"],
+    ['creating:3', 'Making your profile'],
+    ['retryCreate:3', 'Try again'],
+  ]) {
+    await open('stab-states-record-read', live);
+    await expect(page.getByText(text).first(), live).toBeVisible();
+  }
+  await open('stab-states-record-read', 'ready:3');
+  await expect(page.getByTestId('read-bar-label')).toContainText('18 of 30 s');
+  for (const [live, text] of [
+    ['recording', 'Stop'],
+    ['sending', 'Checking'],
+    ['strong', 'That sounds like you'],
+  ]) {
+    await open('stab-states-record-testit', live);
+    await expect(page.getByTestId('test-it-panel'), live).toContainText(text);
+  }
+});
