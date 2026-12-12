@@ -74,6 +74,7 @@ function ModelRow() {
             title={selected.name}
             description={detail(selected)}
             wrapDescription
+            testID="speech-model-row"
             right={<Pill {...statePill(selectedState)} />}
             chevron
             onPress={() => setPicking(true)}
@@ -85,6 +86,7 @@ function ModelRow() {
         {selectedState.status === 'downloading' ? (
           <View
             style={styles.progress}
+            testID="speech-model-progress"
             accessible
             accessibilityRole="progressbar"
             accessibilityLabel="Model download"
@@ -95,7 +97,7 @@ function ModelRow() {
         ) : null}
 
         {selectedState.status !== 'ready' ? (
-          <View style={styles.actions}>
+          <View style={styles.actions} testID="speech-model-actions">
             <Button
               variant="primary"
               size="small"

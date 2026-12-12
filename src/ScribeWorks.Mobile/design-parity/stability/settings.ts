@@ -1,4 +1,76 @@
+import { createElement, lazy, Suspense } from 'react';
+import { scenario } from '../areas/lazy';
+import { harness } from '../harnessState';
 import type { Scenario } from '../scenario';
 
-// Stability scenarios of the settings lane. Names start `stab-settings-`.
-export const scenarios: Record<string, Scenario> = {};
+// Stability scenarios of the settings lane. Names start `stab-settings-`. Seeds import the app lazily: screens.spec.ts
+// loads this file in plain Node, where the app cannot load.
+const progress = () => Number(harness.live ?? 0);
+
+// Loaded only when the scenario renders (the Done step reads its stores through the services).
+const DoneStep = lazy(async () => {
+  const { DoneStep: Step } = await import('../../src/setup/steps/DoneStep');
+  const noop = () => undefined;
+  return {
+    default: () =>
+      createElement(Step, {
+        mode: 'first',
+        progress: { index: 5, count: 6 },
+        next: noop,
+        skip: noop,
+        close: noop,
+      }),
+  };
+});
+
+export const scenarios: Record<string, Scenario> = {
+  // Settings › Speech model with Whisper small downloading: ?live= is the progress (0 to 1).
+  'stab-settings-speech-downloading': scenario({
+    screen: (s) => s.GroupScreen,
+    params: { group: 'languages' },
+    nav: { title: 'Languages & transcription', back: true },
+    seed: (s) => async () => {
+      const services = await s.seedSpeech(
+        [
+          { code: 'en', on: true },
+          { code: 'th', on: true },
+        ],
+        'whisper-small',
+        [],
+      );
+      const models = services.models!;
+      models.state = (id) =>
+        id === 'whisper-small'
+          ? { status: 'downloading', progress: progress() }
+          : { status: 'missing', progress: 0 };
+      return services;
+    },
+  }),
+  // Settings › Speakers & voice with the speaker models downloading: ?live= is the progress (0 to 1).
+  'stab-settings-speakers-downloading': scenario({
+    screen: (s) => s.GroupScreen,
+    params: { group: 'speakers' },
+    nav: { title: 'Speakers & voice', back: true },
+    seed: () => async () => {
+      const { seedSpeakerModels } = await import('../scr861/settings');
+      return seedSpeakerModels({ status: 'downloading', progress: progress() });
+    },
+  }),
+  // The wizard's Done step with the model downloading: ?live= is the progress (0 to 1).
+  'stab-settings-done-downloading': {
+    Screen: () => createElement(Suspense, { fallback: null }, createElement(DoneStep)),
+    seed: async () => {
+      const [s, { createFakeModelStore }] = await Promise.all([
+        import('../seeds'),
+        import('../../src/core/transcribe/fakeTranscribe'),
+      ]);
+      const models = createFakeModelStore();
+      await models.setLanguages([
+        { code: 'en', on: true },
+        { code: 'th', on: true },
+      ]);
+      models.state = () => ({ status: 'downloading', progress: progress() });
+      return { ...(await s.seedSignedIn()), models };
+    },
+  },
+};
