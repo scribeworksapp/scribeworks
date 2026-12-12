@@ -38,6 +38,18 @@ public static class WordDiff
         return tokens;
     }
 
+    // The same alignment Diff uses, as character positions: where each raw word and each clean item starts, and which pairs matched.
+    public static WordAlignment Align(string raw, string clean, IReadOnlyList<FixSpan> fixes)
+    {
+        var byCharacter = HasSpacelessScript(raw) || HasSpacelessScript(clean);
+        var rawUnits = Split(raw, byCharacter);
+        var items = ToItems(clean, Split(clean, byCharacter), fixes);
+        return new WordAlignment(
+            [.. rawUnits.Select(u => u.Start)],
+            [.. items.Select(i => i.Start)],
+            Match(rawUnits, items));
+    }
+
     // Removed words (every Removed token) and rewrites (a run of Removed tokens followed by an Added token counts once).
     public static (int RemovedWords, int Rewrites) Count(IEnumerable<DiffToken> tokens)
     {

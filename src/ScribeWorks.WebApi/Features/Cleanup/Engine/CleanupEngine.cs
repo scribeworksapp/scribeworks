@@ -108,7 +108,7 @@ public sealed class CleanupEngine(IRoutedCompletion completion) : ICleanupEngine
             return KeptRaw(raw, rawPass);
         }
         var cleanPass = VocabularyPass.Apply(line.Text, input.Vocabulary);
-        if (!MeaningGuard.Keep(rawPass.Text, cleanPass.Text, input.Mode))
+        if (!MeaningGuard.Keep(rawPass.Text, cleanPass.Text, input.Mode) || !MeaningGuard.KeepsTerms(rawPass.Text, cleanPass.Text, input.Vocabulary))
         {
             return KeptRaw(raw, rawPass);
         }

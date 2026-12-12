@@ -36,6 +36,20 @@ public class SplitTests : SpeakersFixture
     }
 
     [Test]
+    public async Task Split_WhenTheLineHasALanguage_ShouldKeepItOnBothParts()
+    {
+        var (id, two) = await CreateAsync("split-language");
+        // Line 1 is English and longer, so the Thai line is the one with a tag.
+        await SetLineLanguageAsync(id, 0, "th");
+        await SetLineLanguageAsync(id, 1, "en");
+
+        var response = await SplitAsync(Client, id, 0, new { atChar = LET_S, toSpeakerId = two });
+
+        var segments = (await JsonOf(response))!["segments"]!.AsArray();
+        segments.Where(s => s!["languageTag"]?.GetValue<string>() == "TH").Select(s => s!["index"]!.GetValue<int>()).ShouldBe([0, 3], ignoreOrder: true);
+    }
+
+    [Test]
     public async Task Split_ToNull_ShouldGiveTheSecondPartANewSpeaker()
     {
         var (id, _) = await CreateAsync("split-new");

@@ -18,18 +18,18 @@ public static class CleanupChanges
 
     public static ChangesView Build(IReadOnlyList<RecordingSegment> raw, IEnumerable<CleanSegment> clean)
     {
-        var rawByIndex = raw.ToDictionary(s => s.Index);
-        var segments = clean
-            .Where(c => rawByIndex.ContainsKey(c.Index))
-            .OrderBy(c => c.Index)
-            .Select(c =>
+        var cleanByIndex = clean.ToDictionary(c => c.Index);
+        var segments = raw
+            .OrderBy(s => s.StartMs)
+            .ThenBy(s => s.Index)
+            .Select(source =>
             {
-                var source = rawByIndex[c.Index];
-                // A kept-raw segment holds the raw words (with the vocabulary applied), so it shows as unchanged.
-                var tokens = c.KeptRaw
+                // A kept-raw segment holds the raw words (with the vocabulary applied), and a line with no clean text shows its raw
+                // words, so both show as unchanged.
+                var tokens = !cleanByIndex.TryGetValue(source.Index, out var c) || c.KeptRaw
                     ? WordDiff.Diff(source.Text, source.Text, [])
                     : WordDiff.Diff(source.Text, c.Text, CleanupFixSpans.From(c.Fixes));
-                return new ChangesSegmentView(c.Index, source.StartMs, CleanupLabels.Times(source.StartMs), [.. tokens.Select(t => new ChangeTokenView(t.Text, t.Kind.ToString().ToLowerInvariant(), t.HeardAs))]);
+                return new ChangesSegmentView(source.Index, source.StartMs, CleanupLabels.Times(source.StartMs), [.. tokens.Select(t => new ChangeTokenView(t.Text, t.Kind.ToString().ToLowerInvariant(), t.HeardAs))]);
             })
             .ToList();
         return new ChangesView(segments, Legend);

@@ -29,7 +29,7 @@ export function BannerAction({
   if (action.kind === 'cleanUp') return <>{modeMenu}</>;
   if (action.kind === 'setUp') {
     return isAdmin ? (
-      <Link to="/settings/summaries" className="btn-signal">
+      <Link to="/settings/ai" className="btn-signal">
         {action.label}
       </Link>
     ) : null;
@@ -62,8 +62,8 @@ export function BannerAction({
     return (
       <span className="flex flex-wrap items-center gap-3">
         {button}
-        <Link to="/settings/summaries" className="text-signal-text underline">
-          Settings › Summaries
+        <Link to="/settings/ai" className="text-signal-text underline">
+          Settings › AI
         </Link>
       </span>
     );

@@ -72,13 +72,12 @@ public sealed class AffectedRecordings(AppDbContext db)
         return new AffectedResult(ordered.Count, ordered, counts);
     }
 
-    // The boundary rules of VocabularyPass: no letter, digit or underscore either side, and no letter-hyphen/apostrophe-letter
-    // join; a form of several words matches across any run of spaces.
+    // The boundary rules of VocabularyPass (see WholeWordBoundary); a form of several words matches across any run of spaces.
     private static Regex WholeWord(string form)
     {
         var pattern = string.Join(@"\s+", form.Split(' ').Select(Regex.Escape));
         return new Regex(
-            $@"(?<![\p{{L}}\p{{N}}_])(?<![\p{{L}}\p{{N}}][-'’])(?:{pattern})(?![\p{{L}}\p{{N}}_])(?![-'’][\p{{L}}\p{{N}}])",
+            WholeWordBoundary.Wrap(form, pattern, hyphenRule: true),
             RegexOptions.IgnoreCase | RegexOptions.CultureInvariant,
             TimeSpan.FromSeconds(2));
     }

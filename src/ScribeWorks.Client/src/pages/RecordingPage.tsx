@@ -485,8 +485,9 @@ function RecordingBody({
                       {view === 'clean' && (
                         <CleanupTranscript
                           cleanup={recording.cleanup}
-                          view={view}
                           recordingSegments={recording.segments}
+                          speakers={recording.speakers.rows}
+                          view={view}
                           playing={playing}
                           matches={matches}
                           activeMatch={activeMatch}
