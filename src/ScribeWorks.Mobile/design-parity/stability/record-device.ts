@@ -127,13 +127,17 @@ export const scenarios: Record<string, Scenario> = {
         0.5,
       ),
   }),
-  // ?live= is the file size in MB, on one row that is waiting to be copied.
+  // ?live= is the length of the first recording in seconds, with the size the recorder makes for it (about 27.6 MB an
+  // hour, so 12 hours is 331.2 MB); a second, fixed row sits under it. The first row is being copied.
   'stab-record-device-size': scenario({
     screen: (s) => s.PlaudDeviceScreen,
     seed: () => () =>
-      device(
-        (s) => [s.item('1', '2026-12-05T10:02:00+07:00', 3_723_000, Number(harness.live ?? 1))],
-        0,
-      ),
+      device((s) => {
+        const seconds = Number(harness.live ?? 60);
+        return [
+          s.item('1', '2026-12-05T10:02:00+07:00', seconds * 1000, (seconds * 27.6) / 3600),
+          s.item('2', '2026-12-05T07:15:00+07:00', 1_084_000, 8.3),
+        ];
+      }, 0.5),
   }),
 };

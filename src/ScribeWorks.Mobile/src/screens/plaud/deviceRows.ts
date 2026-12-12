@@ -22,11 +22,8 @@ export function deviceClockLabel(ms: number): string {
   return h > 0 ? `${h}:${pad(m)}:${pad(sec)}` : `${pad(m)}:${pad(sec)}`;
 }
 
-// "19.4 MB", "375 MB" from 100 MB up, or "1.4 GB" from a thousand MB up, so the longest label stays short.
 export function sizeLabel(bytes: number): string {
-  if (bytes >= 1_000_000_000) return `${(bytes / 1_000_000_000).toFixed(1)} GB`;
-  const mb = bytes / 1_000_000;
-  return mb >= 100 ? `${Math.round(mb)} MB` : `${mb.toFixed(1)} MB`;
+  return `${(bytes / 1_000_000).toFixed(1)} MB`;
 }
 
 export type DeviceRowState = 'copying' | 'next' | 'copied';
