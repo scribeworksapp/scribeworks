@@ -330,7 +330,7 @@ export function RecordingsScreen({ now = () => new Date() }: { now?: () => Date 
       ) : all.length === 0 ? (
         <View style={styles.empty} testID="home-empty">
           <Text style={[type.title, { color: colors.ink }]}>No recordings yet</Text>
-          <Text style={[type.body, { color: colors.inkMuted }]}>
+          <Text style={[type.body, styles.emptyText, { color: colors.inkMuted }]}>
             Tap Record to capture one, or add audio from Sources.
           </Text>
           <Tappable accessibilityRole="button" onPress={() => router.push('/sources')}>
@@ -342,7 +342,9 @@ export function RecordingsScreen({ now = () => new Date() }: { now?: () => Date 
       ) : rows.length === 0 ? (
         <View style={styles.empty} testID="home-no-match">
           <Text style={[type.title, { color: colors.ink }]}>No recordings match</Text>
-          <Text style={[type.body, { color: colors.inkMuted }]}>Try another title or source.</Text>
+          <Text style={[type.body, styles.emptyText, { color: colors.inkMuted }]}>
+            Try another title or source.
+          </Text>
         </View>
       ) : (
         <FlatList
@@ -535,7 +537,14 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   deviceBody: { flex: 1, gap: space.xs },
-  empty: { flex: 1, justifyContent: 'center', alignItems: 'center', gap: space.s },
+  empty: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    gap: space.s,
+    paddingHorizontal: space.edge,
+  },
+  emptyText: { textAlign: 'center' },
   groups: { paddingHorizontal: space.edge, paddingBottom: 140 }, // P2: clear of Import and the record button
   groupCard: { borderWidth: 1, borderRadius: radius.card, overflow: 'hidden' },
   note: { paddingHorizontal: space.xs, paddingTop: space.s },
