@@ -5,6 +5,7 @@ import numpy as np
 import sherpa_onnx
 
 from common import CACHE, RATE, Clock, fingerprint, load_now
+from engine import TODAY, Worker
 from models import OPTIONS, THREADS, load_speech
 
 # speech/whisperLimit.ts
@@ -19,6 +20,11 @@ def hit_limit(tokens: int, samples: int) -> bool:
 def padded_length(samples: int):
     longest = MAX_PADDED_S * RATE
     return None if samples <= 0 or samples >= longest else min(samples * PAD_FACTOR, longest)
+
+
+def dithered(x, level: float):
+    """Very quiet random noise on the samples, always the same noise for the same length."""
+    return x + np.random.default_rng(0).standard_normal(len(x), np.float32) * np.float32(level)
 
 
 def _once(recognizer, x):
@@ -79,25 +85,39 @@ class Decoder:
     """Loads the model at the first decode that isn't cached."""
 
     def __init__(self, cache: Cache):
+        if sherpa_onnx.__version__ != TODAY:
+            raise SystemExit(f"this venv has sherpa-onnx {sherpa_onnx.__version__}; the app has {TODAY}")
         self.cache, self.loaded, self.recognizer, self.misses = cache, None, None, 0
 
-    def decode(self, model, meeting, audio, start, end, gain=None):
+    def load(self, model, language, engine):
+        want = (model, language if model == "whisper-small" else "", engine)
+        if self.loaded == want:
+            return
+        if isinstance(self.recognizer, Worker):
+            self.recognizer.close()
+        self.recognizer = None  # frees the last one before the next loads
+        self.recognizer = load_speech(model, language) if engine == TODAY else Worker(engine, model, language)
+        self.loaded = want
+
+    def decode(self, model, meeting, audio, start, end, gain=None, engine=TODAY, dither=None):
         language = meeting["language"]
-        options = {**OPTIONS[model], "threads": THREADS, "sherpa": sherpa_onnx.__version__}
+        options = {**OPTIONS[model], "threads": THREADS, "sherpa": engine}
         if model == "whisper-small":
             options["language"] = language
         if gain is not None:
             options["gain"] = gain
+        if dither is not None:
+            options["dither"] = dither
         name = f"{meeting['id']}-{fingerprint(meeting['audio'])}"
         key = self.cache.key(model, name, start, end, options)
         found = self.cache.get(key)
         if found is None:
-            want = (model, language if model == "whisper-small" else "")
-            if self.loaded != want:
-                self.recognizer = None  # frees the last one before the next loads
-                self.recognizer, self.loaded = load_speech(model, language), want
+            self.load(model, language, engine)
             load1 = load_now()[0]
-            found = decode(self.recognizer, model, audio()[start:end] if gain is None else audio()[start:end] * np.float32(gain))
+            x = audio()[start:end] if gain is None else audio()[start:end] * np.float32(gain)
+            if dither is not None:
+                x = dithered(x, dither)
+            found = decode(self.recognizer, model, x) if engine == TODAY else self.recognizer.decode(x)
             self.cache.put(key, model, name, start, end - start, options, found, load1)
             found["load1"] = load1
             self.misses += 1

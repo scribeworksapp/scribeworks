@@ -1,0 +1,4 @@
+[
+  { "model": "parakeet", "set": "en-tune", "engine": "1.13.5", "cap_s": [15, 28, 60, 8, 10, 12, 20], "order": ["token", "overlap", "turns"] },
+  { "model": "parakeet", "set": "en-tune", "engine": ["1.12.35", "1.13.5"], "decode_level": 0.06, "cap_s": [15, 28], "order": "token" }
+]

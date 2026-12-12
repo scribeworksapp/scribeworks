@@ -3,7 +3,7 @@ import fcntl, itertools, json, platform, unicodedata
 from collections import Counter
 from functools import lru_cache
 
-import cutter, speakers
+import cutter, engine, speakers
 from common import RUNS, js_round, load_audio, load_now, load_rttm, write_json
 from decoder import MAX_PADDED_S, Cache, Decoder
 from finder import find_windows
@@ -13,7 +13,7 @@ from score import VERSION, diarization_error, score
 TODAY = {"cap_s": 15, "pause_ms": 300, "order": "turns", "window_min": 10, "join_threshold": speakers.JOIN_THRESHOLD,
          "cut_level": cutter.TARGET_LEVEL, "decode_level": None}
 # Left out of a run's settings and name at these values, so runs made before they existed keep both.
-EXTRA = {"cutter": "app", "cut_gain": "level", "merge_gap_ms": None}
+EXTRA = {"cutter": "app", "cut_gain": "level", "merge_gap_ms": None, "engine": engine.TODAY, "dither": None}
 HAS_TIMES = ("parakeet", "sensevoice", "thai")
 
 
@@ -36,6 +36,8 @@ def expand(items, meetings) -> list[dict]:
                 raise ValueError(f"{s['model']} returns no token times")
             if s["model"] == "whisper-small" and s["cap_s"] > 30:
                 raise ValueError("Whisper takes 30 s at most")
+            if s.get("engine", engine.TODAY) != engine.TODAY and (s["model"] != "parakeet" or s["engine"] not in engine.VENVS):
+                raise ValueError("another engine is for parakeet only: " + ", ".join(engine.VENVS))
             s = {k: v for k, v in s.items() if k not in EXTRA or v != EXTRA[k]}
             out += [{**s, "meeting": m["id"]} for m in chosen if m["language"] in LANGUAGES[s["model"]]]
     return out
@@ -48,6 +50,8 @@ def tag(s) -> str:
     extra = f"-{s['cutter']}" if "cutter" in s else ""
     extra += "-raw" if s.get("cut_gain") == "none" else ""
     extra += f"-m{s['merge_gap_ms']}" if "merge_gap_ms" in s else ""
+    extra += f"-e{s['engine']}" if "engine" in s else ""
+    extra += f"-n{s['dither']:g}" if "dither" in s else ""
     return f"cap{s['cap_s']:g}-p{s['pause_ms']}-{s['order']}-w{s['window_min']:g}{join}{cut_level}{decode_level}{extra}"
 
 
@@ -74,7 +78,7 @@ def _cut(path, settings):
     return cutter.phrases_for(load_audio(path), dict(settings))
 
 
-CUTS = ("cap_s", "pause_ms", "cut_level", *EXTRA)  # the settings that move a phrase
+CUTS = ("cap_s", "pause_ms", "cut_level", "cutter", "cut_gain", "merge_gap_ms")  # the settings that move a phrase
 
 
 def token_lines(phrase, decoded, turns):
@@ -171,7 +175,8 @@ class Runner:
         missed = self.decoder.misses
         louder = cutter.cutting_gain(samples(), s["decode_level"]) if s["decode_level"] else None
         lines, pieces, cuts, why = transcribe(s, meeting, phrases, turns,
-                                              lambda a, b: self.decoder.decode(s["model"], meeting, samples, a, b, louder))
+                                              lambda a, b: self.decoder.decode(
+                                                  s["model"], meeting, samples, a, b, louder, s.get("engine", engine.TODAY), s.get("dither")))
         spans = [(p.start_ms / 1000, p.end_ms / 1000) for p in phrases]
         seconds = sum(p["seconds"] for p in pieces)
         return {

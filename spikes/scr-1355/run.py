@@ -29,11 +29,13 @@ def settings_args(p):
     p.add_argument("--cutter", choices=["app", "silero", "floor"], default="app")
     p.add_argument("--cut-gain", choices=["level", "none"], default="level")
     p.add_argument("--merge-gap", type=int, dest="merge_gap_ms")
+    p.add_argument("--engine", default="1.12.35", help="sherpa-onnx release; 1.13.5 for parakeet only")
+    p.add_argument("--dither", type=float, help="noise added before decoding, as a standard deviation")
 
 
 def one_setting(args, meetings):
     from pipeline import expand
-    keys = ("meeting", "model", "cap_s", "pause_ms", "order", "window_min", "join_threshold", "cut_level", "decode_level", "cutter", "cut_gain", "merge_gap_ms")
+    keys = ("meeting", "model", "cap_s", "pause_ms", "order", "window_min", "join_threshold", "cut_level", "decode_level", "cutter", "cut_gain", "merge_gap_ms", "engine", "dither")
     found = expand([{k: getattr(args, k) for k in keys}], meetings)
     if not found:
         sys.exit(f"{args.model} doesn't take this meeting's language")

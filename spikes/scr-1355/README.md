@@ -47,8 +47,23 @@ A JSON list. Any value can be a list, and every combination runs. What you leave
 | `cutter` | `app` | `app`, `floor` or `silero`, below |
 | `cut_gain` | `level` | `none`: cut the raw audio, as the app would; `cut_level` is then ignored |
 | `merge_gap_ms` | none | join neighbouring phrases while the whole, silence included, fits the cap and the silence between them is at most this long |
+| `engine` | `1.12.35` | sherpa-onnx release that decodes; `1.13.5` for Parakeet only, below |
+| `dither` | none | random noise added to the samples before decoding, as a standard deviation; the same noise for the same length |
 
-The last three are extra to the planned sweep. A run that leaves them alone keeps the name and content it had before they existed.
+The rows from `cutter` down are extra to the planned sweep. A run that leaves them alone keeps the name and content it had before they existed.
+
+## Parakeet's empty phrases
+
+sherpa-onnx 1.12.35, the app's, works out the variance of Parakeet's features as mean of squares minus squared mean in 32-bit floats. In a quiet recording some high bands hardly vary, the difference loses all its precision, those bands blow up and the int8 encoder returns nothing. [PR 3857](https://github.com/k2-fsa/sherpa-onnx/pull/3857) fixed it in 1.13.5. The other three models don't use that code.
+
+`engine` runs Parakeet on the fixed release in its own process. The venv has to be in the run folder:
+
+```
+uv venv --python 3.12 ~/_REPOS/scr-1355-run/.venv1135
+VIRTUAL_ENV=~/_REPOS/scr-1355-run/.venv1135 uv pip install sherpa-onnx==1.13.5 numpy soundfile psutil
+```
+
+`parakeet-fixed.json` is the sweep on it. Everything else stays on 1.12.35, so those Parakeet runs say what the app does today.
 
 ## The cutters
 
