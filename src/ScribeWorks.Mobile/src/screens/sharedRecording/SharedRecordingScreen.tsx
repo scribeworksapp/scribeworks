@@ -305,8 +305,16 @@ export function SharedRecordingScreen() {
               >
                 {durationLabel(item.startMs)}
               </Text>
-              <Text style={[type.transcript, styles.text, { color: colors.ink }]}>{item.text}</Text>
-              <LineTag tag={tagOf(index)} />
+              <Text style={[type.transcript, styles.text, { color: colors.ink }]}>
+                {tagOf(index) ? (
+                  <>
+                    {item.text}
+                    <LineTag tag={tagOf(index)} />
+                  </>
+                ) : (
+                  item.text
+                )}
+              </Text>
             </Tappable>
           )}
         />

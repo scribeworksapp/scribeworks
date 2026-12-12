@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { heardNames, languageDetails, lineTags, sharePercents } from './languageSummary';
+import {
+  heardNames,
+  languageDetails,
+  lineTags,
+  partText,
+  partWidths,
+  sharePercents,
+} from './languageSummary';
 
 const seg = (text: string, language?: string) => ({ startMs: 0, endMs: 1, text, language });
 const thai = 'สวัสดีครับ'.repeat(1);
@@ -60,5 +67,28 @@ describe('languageDetails', () => {
   it('ShouldListWhatWasOnWhenLinesHaveNoLanguage', () => {
     const d = languageDetails([{ fromMs: 0, codes: ['en'] }], [seg('a')], 5000);
     expect(d).toMatchObject({ count: 1, names: 'English', heard: null, main: null });
+  });
+});
+
+describe('partText', () => {
+  const english = { short: 'EN', name: 'English' };
+  it('ShouldShowTheNameWhenItFits', () => {
+    expect(partText(english, 300)).toBe('English');
+  });
+  it('ShouldShowTheCodeAtTheMinimumWidth', () => {
+    expect(partText(english, 44)).toBe('EN');
+  });
+  it('ShouldKeepCodesForTwoOrMoreLanguages', () => {
+    expect(partText({ short: 'EN + TH', name: 'EN + TH' }, 400)).toBe('EN + TH');
+  });
+});
+
+describe('partWidths', () => {
+  const parts = [
+    { fromMs: 0, toMs: 100, short: 'EN + TH', name: 'EN + TH', multiple: true },
+    { fromMs: 100, toMs: 1000, short: 'EN', name: 'English', multiple: false },
+  ];
+  it('ShouldShareTheBarBySpanLengthWithAMinimum', () => {
+    expect(partWidths(parts, 300, 44)).toEqual([44, 270]);
   });
 });

@@ -1,9 +1,10 @@
+import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { spansLabel } from '../../../core/languages/spans';
 import type { LocalRecording, Segment } from '../../../core/recordings/types';
 import { chromeText, fonts, mono, radius, space, type, useTheme } from '../../../theme';
 import { durationLabel } from '../../home/recordingRows';
-import { languageDetails } from './languageSummary';
+import { languageDetails, partText, partWidths } from './languageSummary';
 
 export interface LanguagesRowProps {
   rec: LocalRecording;
@@ -16,12 +17,15 @@ export interface LanguagesRowProps {
 // codes and times, and the shares. A recording with no spans draws nothing.
 export function LanguagesRow({ rec, segments, last }: LanguagesRowProps) {
   const { colors } = useTheme();
+  const [barWidth, setBarWidth] = useState(0);
   const details = languageDetails(rec.languages, segments, rec.durationMs);
   if (!details) return null;
   const spans = rec.languages ?? [];
   const desc = [type.small, { color: colors.inkMuted }];
   const figures = [type.small, { color: colors.inkMuted, fontFamily: mono }];
-  const single = details.parts.length === 1 && !details.parts[0].multiple;
+  // One span: no bar, just the names.
+  const single = details.parts.length === 1;
+  const widths = partWidths(details.parts, barWidth, MIN_PART);
   const clocks = [...details.parts.map((p) => p.fromMs), rec.durationMs];
   return (
     <View
@@ -42,6 +46,7 @@ export function LanguagesRow({ rec, segments, last }: LanguagesRowProps) {
             accessible
             accessibilityLabel={spansLabel(spans)}
             testID="languages-bar"
+            onLayout={(e) => setBarWidth(e.nativeEvent.layout.width)}
             style={[styles.bar, { borderColor: colors.edge }]}
           >
             {details.parts.map((part, i) => (
@@ -63,7 +68,7 @@ export function LanguagesRow({ rec, segments, last }: LanguagesRowProps) {
                     { fontFamily: fonts.bold, color: part.multiple ? colors.info : colors.ok },
                   ]}
                 >
-                  {part.short}
+                  {barWidth > 0 ? partText(part, widths[i]) : part.short}
                 </Text>
               </View>
             ))}
@@ -82,6 +87,8 @@ export function LanguagesRow({ rec, segments, last }: LanguagesRowProps) {
   );
 }
 
+const MIN_PART = 44;
+
 const styles = StyleSheet.create({
   row: {
     paddingHorizontal: space.l,
@@ -98,6 +105,6 @@ const styles = StyleSheet.create({
     borderRadius: radius.control,
     overflow: 'hidden',
   },
-  part: { justifyContent: 'center', paddingHorizontal: space.s, minWidth: 44 },
+  part: { justifyContent: 'center', paddingHorizontal: space.s, minWidth: MIN_PART },
   times: { flexDirection: 'row', justifyContent: 'space-between' },
 });

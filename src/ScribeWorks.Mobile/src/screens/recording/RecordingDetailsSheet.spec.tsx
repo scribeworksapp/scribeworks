@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react-native';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import type { LocalRecording, Segment } from '../../core/recordings/types';
 import { createFakeAiApi, type FakeAiApi } from '../../core/ai/fakeAiApi';
 import { ServicesProvider } from '../../services/ServicesProvider';
@@ -131,6 +131,24 @@ describe('RecordingDetailsSheet', () => {
       expect(screen.getByText('EN + TH')).toBeOnTheScreen();
       expect(screen.getByText(/^Heard: English \d+% · Thai \d+% of the words$/)).toBeOnTheScreen();
       expect(await screen.findByText('Written in English, the main language')).toBeOnTheScreen();
+    });
+
+    it('ShouldShowNamesAndSharesButNoBarForOneSpanWithTwoLanguages', async () => {
+      await setup('srv-1', undefined, { languages: [{ fromMs: 0, codes: ['en', 'th'] }] }, mixed);
+      expect(screen.queryByTestId('languages-bar')).toBeNull();
+      expect(screen.getByText('English, Thai')).toBeOnTheScreen();
+      expect(screen.getByText(/^Heard: English \d+% · Thai \d+% of the words$/)).toBeOnTheScreen();
+    });
+
+    it('ShouldNameAOneLanguagePartWhenItFitsAndUseTheCodeWhenItDoesNot', async () => {
+      await setup('srv-1', undefined, { languages: spans, durationMs: 30000 }, mixed);
+      const bar = screen.getByTestId('languages-bar');
+      await fireEvent(bar, 'layout', { nativeEvent: { layout: { width: 320, height: 32 } } });
+      expect(screen.getByText('English')).toBeOnTheScreen();
+      expect(screen.getByText('EN + TH')).toBeOnTheScreen();
+      await fireEvent(bar, 'layout', { nativeEvent: { layout: { width: 90, height: 32 } } });
+      expect(screen.queryByText('English')).toBeNull();
+      expect(screen.getByText('EN')).toBeOnTheScreen();
     });
 
     it('ShouldListWhatWasOnWhenLinesHaveNoLanguage', async () => {

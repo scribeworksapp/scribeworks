@@ -52,6 +52,8 @@ export interface SpanPart {
   toMs: number;
   // "EN + TH"
   short: string;
+  // The full name of a stretch in one language ("English"); same as `short` for two or more.
+  name: string;
   multiple: boolean;
 }
 
@@ -78,6 +80,12 @@ export function languageDetails(
     fromMs: span.fromMs,
     toMs: Math.max(spans[i + 1]?.fromMs ?? durationMs, span.fromMs + 1),
     short: span.codes.length > 0 ? span.codes.map(languageTag).join(' + ') : 'Any',
+    name:
+      span.codes.length === 1
+        ? languageName(span.codes[0])
+        : span.codes.length > 1
+          ? span.codes.map(languageTag).join(' + ')
+          : 'Any',
     multiple: span.codes.length > 1,
   }));
   const percents = sharePercents(shares);
@@ -92,4 +100,21 @@ export function languageDetails(
       : null,
     main: mixed ? languageName(shares[0].code) : null,
   };
+}
+
+// Width in dp that one character of the bar's bold small text needs, and the padding either side of it.
+const CHAR_DP = 8;
+const PADDING_DP = 16;
+
+// What a bar part says: the full name when it fits the part's measured width, else its code (never a cut-off name).
+export function partText(part: Pick<SpanPart, 'short' | 'name'>, widthDp: number): string {
+  return part.name !== part.short && widthDp >= part.name.length * CHAR_DP + PADDING_DP
+    ? part.name
+    : part.short;
+}
+
+// The width of each part of a bar `barDp` wide, shared by span length, none narrower than `minDp`.
+export function partWidths(parts: readonly SpanPart[], barDp: number, minDp: number): number[] {
+  const total = parts.reduce((sum, p) => sum + (p.toMs - p.fromMs), 0);
+  return parts.map((p) => Math.max(minDp, total > 0 ? (barDp * (p.toMs - p.fromMs)) / total : 0));
 }

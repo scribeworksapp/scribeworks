@@ -378,6 +378,8 @@ describe('shared recording', () => {
     expect(await screen.findByText(/· English, Thai$/)).toBeOnTheScreen();
     expect(screen.getAllByText('TH')).toHaveLength(2);
     expect(screen.getByTestId('segment-2').props.accessibilityLabel).toMatch(/, Thai$/);
+    // The tag sits inside the line's text, straight after the words.
+    expect(screen.getByText(/ใครเป็นเจ้าของข้อความหน้าร้านค้าบ้าง\s*TH$/)).toBeOnTheScreen();
     expect(screen.getByTestId('segment-0').props.accessibilityLabel).toBeUndefined();
   });
 
