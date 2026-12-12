@@ -153,9 +153,11 @@ describe('bestModel', () => {
       expect(suggestion(catalog, list('th', 'en'), 'whisper-small')?.model.id).toBe(
         'gigaspeech2-thai',
       );
-      expect(suggestion(catalog, list('th', 'en'), 'gigaspeech2-thai')?.model.id).toBe(
-        'whisper-small',
-      );
+      expect(suggestion(catalog, list('th', 'en'), 'gigaspeech2-thai')).toBeNull();
+    });
+
+    it('never offers Whisper small', () => {
+      expect(suggestion(catalog, list('en', 'de', 'th'), 'parakeet-tdt-0.6b-int8')).toBeNull();
     });
 
     it('offers the Thai model when only Thai is on, not Whisper', () => {

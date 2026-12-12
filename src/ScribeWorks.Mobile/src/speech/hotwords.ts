@@ -1,4 +1,4 @@
-// Parakeet hotwords (D7, D17): the phone's write-as words, written beside the model and handed to the recogniser.
+// Hotwords of the transducer models, Parakeet and the Thai model (D7, D17): the phone's write-as words, written beside the model and handed to the recogniser.
 
 // The file system the hotwords need, so the logic runs under Vitest and Jest.
 export interface HotwordFiles {
