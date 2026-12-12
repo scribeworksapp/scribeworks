@@ -49,6 +49,17 @@
         <action android:name="android.intent.action.MAIN" />
         <category android:name="android.intent.category.LAUNCHER" />
       </intent-filter>
+      <!-- Samsung's side key picker lists one entry per app, which hides Record behind ScribeWorks. An activity that
+           answers this action, with a title and an icon, takes the app's place in that list. -->
+      <intent-filter>
+        <action android:name="com.samsung.android.settings.action.SIDE_KEY_SUPPORTED_APPS" />
+      </intent-filter>
+      <meta-data
+        android:name="com.android.settings.title"
+        android:value="Record" />
+      <meta-data
+        android:name="com.android.settings.icon"
+        android:resource="@mipmap/ic_record_entry" />
     </activity-alias>
     <service
       android:name="expo.modules.lockcard.RecordTileService"
