@@ -87,7 +87,10 @@ export function SettingsSearchResults({ query }: { query: string }) {
   }
   return (
     <View testID="settings-search-results">
-      <Text style={[type.small, styles.count, { color: colors.inkMuted }]}>
+      <Text
+        testID="settings-search-count"
+        style={[type.small, styles.count, { color: colors.inkMuted }]}
+      >
         {matches.length === 1 ? '1 setting' : `${matches.length} settings`}
       </Text>
       <View style={[styles.card, { backgroundColor: colors.panel, borderColor: colors.edge }]}>
