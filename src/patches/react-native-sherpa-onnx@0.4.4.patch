@@ -363,6 +363,40 @@ index 0000000000000000000000000000000000000000..da617567db64d7fdfbdfb2296e40c5d9
 +    }
 +  }
 +}
+diff --git a/android/src/main/java/com/sherpaonnx/SherpaOnnxSttHelper.kt b/android/src/main/java/com/sherpaonnx/SherpaOnnxSttHelper.kt
+index e015357e44802fba491fe2e8239b4faa0f7ce018..f39dcd7ecf33dfb624abb1fc2265a89b0930d0dc 100644
+--- a/android/src/main/java/com/sherpaonnx/SherpaOnnxSttHelper.kt
++++ b/android/src/main/java/com/sherpaonnx/SherpaOnnxSttHelper.kt
+@@ -442,7 +442,14 @@ internal class SherpaOnnxSttHelper(
+         hotwordsScore = if (options.hasKey("hotwordsScore")) options.getDouble("hotwordsScore").toFloat() else current.hotwordsScore,
+         blankPenalty = if (options.hasKey("blankPenalty")) options.getDouble("blankPenalty").toFloat() else current.blankPenalty,
+         ruleFsts = if (options.hasKey("ruleFsts")) options.getString("ruleFsts") ?: current.ruleFsts else current.ruleFsts,
+-        ruleFars = if (options.hasKey("ruleFars")) options.getString("ruleFars") ?: current.ruleFars else current.ruleFars
++        ruleFars = if (options.hasKey("ruleFars")) options.getString("ruleFars") ?: current.ruleFars else current.ruleFars,
++        // ScribeWorks patch: Whisper's language can change on a loaded engine. The caller must pass a code Whisper
++        // knows: an unknown code ends the whole process in native code and cannot be caught here.
++        modelConfig = if (options.hasKey("whisperLanguage")) {
++          current.modelConfig.copy(
++            whisper = current.modelConfig.whisper.copy(language = options.getString("whisperLanguage") ?: "")
++          )
++        } else current.modelConfig
+       )
+       val resolvedRuleFsts = try {
+         resolveFilePaths(merged.ruleFsts.trim(), "stt_rule_fst")
+diff --git a/ios/SherpaOnnx+STT.mm b/ios/SherpaOnnx+STT.mm
+index b7727f325417c602bca3ddaafebd3c8051ccc946..be177d0e2d1cfb2f64963e83e66cdbffaae1bd29 100644
+--- a/ios/SherpaOnnx+STT.mm
++++ b/ios/SherpaOnnx+STT.mm
+@@ -436,6 +436,9 @@ static NSDictionary *sttResultToDict(const sherpaonnx::SttRecognitionResult& r)
+         if (options[@"ruleFars"] != nil && [options[@"ruleFars"] isKindOfClass:[NSString class]]) {
+             opts.rule_fars = [(NSString *)options[@"ruleFars"] UTF8String];
+         }
++        if (options[@"whisperLanguage"] != nil && [options[@"whisperLanguage"] isKindOfClass:[NSString class]]) {
++            opts.whisper_language = [(NSString *)options[@"whisperLanguage"] UTF8String];
++        }
+         try {
+             wrapper->setConfig(opts);
+             resolve(nil);
 diff --git a/ios/SherpaOnnx+Speaker.mm b/ios/SherpaOnnx+Speaker.mm
 new file mode 100644
 index 0000000000000000000000000000000000000000..8aff243d4f5789bc61a18883a1a971b8ace1e630
@@ -734,6 +768,32 @@ index 8068a93deaefb757ca49361a079c5eb91a2c0ca4..2a8e1ade8de7e94acacdf83741d4f189
  }
  
  - (void)resolveModelPath:(JS::NativeSherpaOnnx::SpecResolveModelPathConfig &)config
+diff --git a/ios/stt/sherpa-onnx-stt-wrapper.h b/ios/stt/sherpa-onnx-stt-wrapper.h
+index 007e0f1b032ff3a8f9fb681d7994fc3271b0bd90..09c723ddc8a0d9d524bf7bd70a67fbeecde3a24e 100644
+--- a/ios/stt/sherpa-onnx-stt-wrapper.h
++++ b/ios/stt/sherpa-onnx-stt-wrapper.h
+@@ -48,6 +48,9 @@ struct SttRuntimeConfigOptions {
+     std::optional<float> blank_penalty;
+     std::optional<std::string> rule_fsts;
+     std::optional<std::string> rule_fars;
++    // ScribeWorks patch: Whisper's language on a loaded engine ("" = detect). Other engines ignore it.
++    // The caller must pass a code Whisper knows: an unknown code ends the whole process in native code.
++    std::optional<std::string> whisper_language;
+ };
+ 
+ /** Model-specific options: Whisper (matches JS `modelOptions.whisper` / Android). */
+diff --git a/ios/stt/sherpa-onnx-stt-wrapper.mm b/ios/stt/sherpa-onnx-stt-wrapper.mm
+index 1861c03acee24d26146c316ce589a7c382b7532d..a120db6fdafd760e8a1d9d2d0d676576b91c54c7 100644
+--- a/ios/stt/sherpa-onnx-stt-wrapper.mm
++++ b/ios/stt/sherpa-onnx-stt-wrapper.mm
+@@ -603,6 +603,7 @@ void SttWrapper::setConfig(const SttRuntimeConfigOptions& options) {
+     if (options.blank_penalty.has_value()) config.blank_penalty = *options.blank_penalty;
+     if (options.rule_fsts.has_value()) config.rule_fsts = *options.rule_fsts;
+     if (options.rule_fars.has_value()) config.rule_fars = *options.rule_fars;
++    if (options.whisper_language.has_value()) config.model_config.whisper.language = *options.whisper_language;
+     if (!config.hotwords_file.empty()) {
+         config.decoding_method = "modified_beam_search";
+         config.max_active_paths = std::max(4, config.max_active_paths);
 diff --git a/lib/module/diarization/index.js b/lib/module/diarization/index.js
 index 4ed20ebee831502bb98c0dd955ca075b2f5e4bb1..cd8dd510c5792bde80b8adea05757e31c976d1dc 100644
 --- a/lib/module/diarization/index.js
@@ -958,6 +1018,18 @@ index 4ed20ebee831502bb98c0dd955ca075b2f5e4bb1..cd8dd510c5792bde80b8adea05757e31
 diff --git a/lib/module/diarization/index.js.map b/lib/module/diarization/index.js.map
 deleted file mode 100644
 index fdc5269a9fa9de248212307310737a491b00569f..0000000000000000000000000000000000000000
+diff --git a/lib/module/stt/index.js b/lib/module/stt/index.js
+index 01880f80b2ace16bbaebece0d5004220fd44fbd3..ff167acac2beaff9b681b921168bdb29becf7054 100644
+--- a/lib/module/stt/index.js
++++ b/lib/module/stt/index.js
+@@ -147,6 +147,7 @@ export async function createSTT(options) {
+       if (config.blankPenalty != null) map.blankPenalty = config.blankPenalty;
+       if (config.ruleFsts != null) map.ruleFsts = config.ruleFsts;
+       if (config.ruleFars != null) map.ruleFars = config.ruleFars;
++      if (config.whisperLanguage != null) map.whisperLanguage = config.whisperLanguage;
+       return SherpaOnnx.setSttConfig(instanceId, map);
+     },
+     async destroy() {
 diff --git a/lib/typescript/src/NativeSherpaOnnx.d.ts b/lib/typescript/src/NativeSherpaOnnx.d.ts
 index 173ecdc6101ea2e3d3cbd34c830069d944265617..f513354d99a9c6a0846156ebd7b3788f2c5e91d4 100644
 --- a/lib/typescript/src/NativeSherpaOnnx.d.ts
@@ -1175,6 +1247,23 @@ index 4d22dba7c3031bde44bfe42744c5340dc56f6123..3c0a0bcce8bdc4473f933b0afece9400
 diff --git a/lib/typescript/src/diarization/index.d.ts.map b/lib/typescript/src/diarization/index.d.ts.map
 deleted file mode 100644
 index b338a7c2b2e462520143ab8191f8aabccfce815c..0000000000000000000000000000000000000000
+diff --git a/lib/typescript/src/stt/types.d.ts b/lib/typescript/src/stt/types.d.ts
+index b0384a44274f77ae357a2b585147071ed60767af..368378e2925f11fca7416524b056c65f6cabdce9 100644
+--- a/lib/typescript/src/stt/types.d.ts
++++ b/lib/typescript/src/stt/types.d.ts
+@@ -258,5 +258,11 @@ export interface SttRuntimeConfig {
+     ruleFsts?: string;
+     /** Path to rule FARs. */
+     ruleFars?: string;
++    /**
++     * Whisper only: the spoken-language code the next decode uses ('' = detect). Other engines ignore it.
++     * The caller must pass a code Whisper knows. An unknown code ends the whole process in native code
++     * and cannot be caught, so check it before calling.
++     */
++    whisperLanguage?: string;
+ }
+ //# sourceMappingURL=types.d.ts.map
+\ No newline at end of file
 diff --git a/src/NativeSherpaOnnx.ts b/src/NativeSherpaOnnx.ts
 index 6b880f27bd05c2420a9aaf172d294962e438aed8..8b05d6acebb2aff88cfd4b9336076b1fbc670194 100644
 --- a/src/NativeSherpaOnnx.ts
@@ -1623,4 +1712,32 @@ index da0751a96ca48acf52aae46cb8c8e8fe76fe5b9d..d82b22701509f04f3ec3333c8fbe3251
 +/** Process memory, for measuring (see ProcessMemory). */
 +export function getProcessMemory(): Promise<ProcessMemory> {
 +  return SherpaOnnx.getProcessMemory();
+ }
+diff --git a/src/stt/index.ts b/src/stt/index.ts
+index 0e837169bde85e82e2965eaa7ea525e4bfa9afba..77c169bd2d34cc7dc5b9a6dbe5c260006cf3faa4 100644
+--- a/src/stt/index.ts
++++ b/src/stt/index.ts
+@@ -224,6 +224,8 @@ export async function createSTT(
+       if (config.blankPenalty != null) map.blankPenalty = config.blankPenalty;
+       if (config.ruleFsts != null) map.ruleFsts = config.ruleFsts;
+       if (config.ruleFars != null) map.ruleFars = config.ruleFars;
++      if (config.whisperLanguage != null)
++        map.whisperLanguage = config.whisperLanguage;
+       return SherpaOnnx.setSttConfig(instanceId, map);
+     },
+ 
+diff --git a/src/stt/types.ts b/src/stt/types.ts
+index c05b12b502f333991f94792fba2375388a731254..5bbb919b162a1f02f3c90b317191e818a5745c5f 100644
+--- a/src/stt/types.ts
++++ b/src/stt/types.ts
+@@ -335,4 +335,10 @@ export interface SttRuntimeConfig {
+   ruleFsts?: string;
+   /** Path to rule FARs. */
+   ruleFars?: string;
++  /**
++   * Whisper only: the spoken-language code the next decode uses ('' = detect). Other engines ignore it.
++   * The caller must pass a code Whisper knows. An unknown code ends the whole process in native code
++   * and cannot be caught, so check it before calling.
++   */
++  whisperLanguage?: string;
  }
