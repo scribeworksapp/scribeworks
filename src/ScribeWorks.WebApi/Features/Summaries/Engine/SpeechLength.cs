@@ -9,7 +9,10 @@ public static class SpeechLength
 {
     public const int MIN_WORDS = 80;
 
-    public static int Words(IEnumerable<string> texts)
+    public static int Words(IEnumerable<string> texts) => (int)(Exact(texts) + 1e-9);
+
+    // The same count without rounding down, so shares of a mixed recording can be compared without each line losing a fraction.
+    public static double Exact(IEnumerable<string> texts)
     {
         var words = 0;
         var characters = new Dictionary<double, int>();
@@ -17,7 +20,7 @@ public static class SpeechLength
         {
             words += WordsIn(text, characters);
         }
-        return words + (int)(characters.Sum(p => p.Value / p.Key) + 1e-9);
+        return words + characters.Sum(p => p.Value / p.Key);
     }
 
     public static bool IsLongEnough(IEnumerable<string> texts) => Words(texts) >= MIN_WORDS;

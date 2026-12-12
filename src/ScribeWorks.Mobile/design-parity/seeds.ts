@@ -35,6 +35,8 @@ import { createFakeRecordingsApi } from '../src/core/upload/fakeUpload';
 import noSummaryGolden from '../../contracts/summaries/summary-card-none.json';
 import readyOwnersGolden from '../../contracts/summaries/summary-card-ready-owners.json';
 import runningGolden from '../../contracts/summaries/summary-card-running.json';
+import type { LanguageList } from '../src/core/languages/list';
+import { createFakeModelStore } from '../src/core/transcribe/fakeTranscribe';
 import { createFakeSessionStore } from '../src/core/session/fakeSessionStore';
 import { PlaudConnectScreen } from '../src/screens/plaud/PlaudConnectScreen';
 import { PlaudDeviceScreen } from '../src/screens/plaud/PlaudDeviceScreen';
@@ -711,6 +713,56 @@ export async function seedSettingsProxy(): Promise<Partial<Services>> {
 export async function seedSharedList(): Promise<Partial<Services>> {
   harness.params = { shared: '1' };
   return seedHome();
+}
+
+// The model store with the given language list and speech model selected, for the languages scenarios.
+export async function seedLanguages(
+  list: LanguageList,
+  modelId: string,
+): Promise<Partial<Services>> {
+  const models = createFakeModelStore();
+  await models.setLanguages(list);
+  await models.select(modelId);
+  return { models };
+}
+
+// A recording heard in English and Thai (A1, A2): two spans, and lines that carry their language. In speech words
+// (D18) the English lines hold 81 and the Thai lines about 19, so the Heard row reads 81% and 19%.
+const englishLines = [
+  'Then we move the prompt to the first press',
+  'Show one line of why above the button here',
+  'People who import files never see it at all',
+];
+const thaiLine = 'สวัสดีครับ'.repeat(8) + 'สวัสดี';
+export async function seedMixedRecording(): Promise<Partial<Services>> {
+  const base = await seedRecording();
+  const repo = base.repo!;
+  await repo.update('r1', {
+    language: 'en',
+    words: 100,
+    languages: [
+      { fromMs: 0, codes: ['en'] },
+      { fromMs: 40_000, codes: ['en', 'th'] },
+    ],
+  });
+  await repo.clearSegments('r1');
+  const lines = Array.from({ length: 9 }, (_, i) => ({
+    text: englishLines[i % englishLines.length],
+    language: 'en',
+  }));
+  lines.splice(7, 0, { text: thaiLine, language: 'th' });
+  await repo.appendSegments(
+    'r1',
+    lines.map((line, i) => ({ startMs: i * 8000, endMs: (i + 1) * 8000, ...line })),
+  );
+  return base;
+}
+
+// Opens the recording's menu, then its Details sheet.
+export async function openDetails(): Promise<void> {
+  await openMenu();
+  document.querySelector<HTMLElement>('[aria-label="Details"]')?.click();
+  await new Promise((resolve) => setTimeout(resolve, 150));
 }
 
 export const recordingScreen = () =>
