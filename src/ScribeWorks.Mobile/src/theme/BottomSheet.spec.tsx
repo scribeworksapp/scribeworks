@@ -10,6 +10,8 @@ const mockModal = {
   present: jest.fn(),
   dismiss: jest.fn(),
   onDismiss: undefined as undefined | (() => void),
+  // One entry per mounted modal instance: the onDismiss each was last given.
+  instances: [] as { onDismiss?: () => void }[],
   props: {} as Record<string, unknown>,
 };
 jest.mock('@gorhom/bottom-sheet', () => {
@@ -36,6 +38,12 @@ jest.mock('@gorhom/bottom-sheet', () => {
         },
         ref: Ref<unknown>,
       ) => {
+        const instance = React.useRef<{ onDismiss?: () => void } | null>(null);
+        if (!instance.current) {
+          instance.current = {};
+          mockModal.instances.push(instance.current);
+        }
+        instance.current.onDismiss = onDismiss;
         mockModal.onDismiss = onDismiss;
         mockModal.props = { android_keyboardInputMode, keyboardBehavior, maxDynamicContentSize };
         React.useImperativeHandle(ref, () => ({
@@ -62,7 +70,10 @@ function sheet(open: boolean, onClose = jest.fn()) {
 }
 
 describe('BottomSheet', () => {
-  beforeEach(() => jest.clearAllMocks());
+  beforeEach(() => {
+    jest.clearAllMocks();
+    mockModal.instances = [];
+  });
 
   it('presents when open turns true and calls onClose when dismissed', async () => {
     const onClose = jest.fn();
@@ -99,6 +110,22 @@ describe('BottomSheet', () => {
     expect(mockModal.dismiss).toHaveBeenCalledTimes(1);
     await act(async () => mockModal.onDismiss?.());
     expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('gives every opening its own modal, and the earlier one cannot close the next', async () => {
+    const onClose = jest.fn();
+    const view = await render(sheet(true, onClose));
+    expect(mockModal.instances).toHaveLength(1);
+    await view.rerender(sheet(false, onClose));
+    expect(mockModal.instances).toHaveLength(1);
+    await view.rerender(sheet(true, onClose));
+    expect(mockModal.instances).toHaveLength(2);
+    expect(mockModal.present).toHaveBeenCalledTimes(2);
+    // The first modal finishes its own close late, while the second is open.
+    await act(async () => mockModal.instances[0].onDismiss?.());
+    expect(onClose).not.toHaveBeenCalled();
+    await act(async () => mockModal.instances[1].onDismiss?.());
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
 
   it('shows the title and handle', async () => {
