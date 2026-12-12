@@ -382,7 +382,7 @@ export function RecordScreen() {
           Test · stops at 0:30
         </Text>
       )}
-      <View style={styles.statusRow}>
+      <View testID="record-status-row" style={styles.statusRow}>
         {active && (
           <View
             style={[styles.dot, { backgroundColor: live ? colors.signalText : colors.inkMuted }]}
@@ -439,7 +439,11 @@ export function RecordScreen() {
         </Text>
       )}
 
-      <View ref={sourceChip} style={[styles.chip, { borderColor: colors.edgeStrong }]}>
+      <View
+        testID="record-source"
+        ref={sourceChip}
+        style={[styles.chip, { borderColor: colors.edgeStrong }]}
+      >
         <Icon name="mic" color={colors.inkMuted} size={20} />
         <Text {...chromeText} style={[styles.chipText, { color: colors.inkMuted }]}>
           Phone microphone
@@ -540,9 +544,10 @@ export function RecordScreen() {
         />
       )}
 
-      <View style={styles.controls}>
+      <View testID="record-controls" style={styles.controls}>
         <Control
           haptic="light"
+          testID="record-side-left"
           label={status.phase === 'paused' ? 'Resume' : 'Pause'}
           icon={status.phase === 'paused' ? 'play' : 'pause'}
           visible={active}
@@ -553,6 +558,7 @@ export function RecordScreen() {
           <View style={styles.mainStack}>
             {live && <LevelRing level={levels[levels.length - 1]?.level ?? 0} />}
             <Tappable
+              testID="record-main"
               accessibilityRole="button"
               accessibilityLabel={active ? 'Stop' : 'Record'}
               disabled={saving || starting}
@@ -569,14 +575,13 @@ export function RecordScreen() {
               />
             </Tappable>
           </View>
-          {active && (
-            <Text {...chromeText} style={[type.meta, { color: colors.inkMuted }]}>
-              Stop
-            </Text>
-          )}
+          <Text {...chromeText} style={[type.meta, { color: colors.inkMuted }]}>
+            {active ? 'Stop' : 'Record'}
+          </Text>
         </View>
         <Control
           haptic="light"
+          testID="record-side-right"
           label="Bookmark"
           caption={bookmarked ? 'Bookmarked' : 'Bookmark'}
           icon="bookmark"
@@ -659,6 +664,7 @@ function LevelRing({ level }: { level: number }) {
 }
 
 function Control({
+  testID,
   haptic,
   label,
   caption = label,
@@ -667,6 +673,7 @@ function Control({
   disabled,
   onPress,
 }: {
+  testID: string;
   haptic: 'light';
   label: string;
   caption?: string;
@@ -676,9 +683,9 @@ function Control({
   onPress: () => void;
 }) {
   const { colors } = useTheme();
-  if (!visible) return <View style={styles.sideColumn} />;
+  if (!visible) return <View testID={testID} style={styles.sideColumn} />;
   return (
-    <View style={styles.sideColumn}>
+    <View testID={testID} style={styles.sideColumn}>
       <Tappable
         shape="icon"
         accessibilityRole="button"
@@ -718,7 +725,14 @@ const styles = StyleSheet.create({
   countEmpty: { opacity: 0 },
   countText: { ...type.body, ...numeric },
   testNote: { marginTop: space.l },
-  statusRow: { flexDirection: 'row', alignItems: 'center', gap: space.s, marginTop: space.l },
+  statusRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    alignSelf: 'stretch',
+    gap: space.s,
+    marginTop: space.l,
+  },
   dot: { width: 8, height: 8, borderRadius: 4 },
   status: { ...type.caption, fontFamily: fonts.bold, letterSpacing: 1.8 },
   clock: { marginTop: space.s },

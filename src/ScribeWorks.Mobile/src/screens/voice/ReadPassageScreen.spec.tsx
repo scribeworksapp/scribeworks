@@ -157,7 +157,7 @@ describe('ReadPassageScreen', () => {
 
     await readPart(t.chunk, 0);
 
-    expect((await screen.findByTestId('read-bar-label')).props.children.join('')).toBe('9 of 30 s');
+    expect((await screen.findByTestId('read-bar-label')).props.children).toBe('9 of 30 s');
     expect(screen.getByTestId('read-bar-fill').props.style).toEqual(
       expect.arrayContaining([expect.objectContaining({ width: `${(9_400 / 30_000) * 100}%` })]),
     );
