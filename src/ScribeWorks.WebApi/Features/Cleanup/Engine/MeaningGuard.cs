@@ -5,7 +5,7 @@ namespace ScribeWorks.WebApi.Features.Cleanup.Engine;
 // Decides whether a cleaned segment still says what the raw one said (D13): the share of the raw segment's content words
 // (lower-cased, punctuation stripped, fillers removed) that are still in the clean text. Callers apply the vocabulary to both
 // texts first, so a heard-as form counts as its write-as. Text without spaces (Thai, Han, kana ...) compares character
-// bigrams instead.
+// bigrams instead, after removing its filler phrases.
 public static class MeaningGuard
 {
     // Wave 2 tunes these on real model output.
@@ -23,12 +23,12 @@ public static class MeaningGuard
     public static bool Keep(string raw, string clean, CleanupMode mode)
     {
         var spaceless = HasSpacelessScript(raw) || HasSpacelessScript(clean);
-        var rawUnits = spaceless ? Bigrams(raw) : ContentWords(raw);
+        var rawUnits = spaceless ? Bigrams(Fillers.RemoveSpacelessPhrases(raw)) : ContentWords(raw);
         if (rawUnits.Count == 0)
         {
             return true;
         }
-        var cleanUnits = (spaceless ? Bigrams(clean) : Words(clean)).ToHashSet(StringComparer.Ordinal);
+        var cleanUnits = (spaceless ? Bigrams(Fillers.RemoveSpacelessPhrases(clean)) : Words(clean)).ToHashSet(StringComparer.Ordinal);
         var kept = rawUnits.Count(cleanUnits.Contains);
         return (double)kept / rawUnits.Count >= ThresholdFor(mode);
     }

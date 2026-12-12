@@ -54,4 +54,27 @@ public class MeaningGuardTests
         MeaningGuard.Keep(raw, "วันนี้เราจะคุยกันเรื่องงบประมาณของโครงการใหม่ค่ะ", CleanupMode.Light).ShouldBeTrue();
         MeaningGuard.Keep(raw, "พรุ่งนี้ฝนจะตกหนักทั่วภาคเหนือ", CleanupMode.Light).ShouldBeFalse();
     }
+
+    // Each row: language, a raw line with fillers (hesitation sounds before the content), the clean line that lost only the
+    // fillers, and a clean line that lost content words as well. Without the language's fillers the first would be rejected.
+    [TestCase("es", "eh eh eh vamos a enviar el informe hoy", "Vamos a enviar el informe hoy.", "Vamos a enviar.")]
+    [TestCase("fr", "euh euh heu nous allons envoyer le rapport aujourd'hui", "Nous allons envoyer le rapport aujourd'hui.", "Nous allons envoyer.")]
+    [TestCase("de", "äh äh ähm wir schicken den Bericht noch heute ab", "Wir schicken den Bericht noch heute ab.", "Wir schicken den Bericht.")]
+    [TestCase("it", "ehm ehm uhm spediamo il rapporto oggi stesso subito", "Spediamo il rapporto oggi stesso subito.", "Spediamo il rapporto.")]
+    [TestCase("pt", "hmm hmm ahn vamos enviar o relatório hoje mesmo", "Vamos enviar o relatório hoje mesmo.", "Vamos enviar o relatório.")]
+    [TestCase("nl", "eh ehm uhm we sturen het rapport vandaag nog op", "We sturen het rapport vandaag nog op.", "We sturen het rapport.")]
+    [TestCase("ru", "ээ ээ эм мы отправим отчет сегодня же вечером", "Мы отправим отчет сегодня же вечером.", "Мы отправим отчет.")]
+    [TestCase("hi", "उम्म हम्म अं हम रिपोर्ट आज ही भेजेंगे", "हम रिपोर्ट आज ही भेजेंगे।", "हम रिपोर्ट भेजेंगे।")]
+    [TestCase("id", "eh ehm emm kita kirim laporan itu hari ini juga", "Kita kirim laporan itu hari ini juga.", "Kita kirim laporan.")]
+    [TestCase("vi", "ờ ừm ờm chúng ta gửi báo cáo ngay hôm nay", "Chúng ta gửi báo cáo ngay hôm nay.", "Chúng ta gửi.")]
+    [TestCase("ko", "음 어 흠 우리는 보고서를 오늘 바로 보냅니다", "우리는 보고서를 오늘 바로 보냅니다.", "우리는 보냅니다.")]
+    [TestCase("th", "เอ่ออืมเอ่ออืมเอ่ออืมเราจะส่งรายงานให้ทุกคนภายในวันนี้", "เราจะส่งรายงานให้ทุกคนภายในวันนี้", "เราจะส่งรายงาน")]
+    [TestCase("ja", "えーとえっとまあえーと私たちは今日中に報告書を送ります", "私たちは今日中に報告書を送ります。", "私たちは送ります。")]
+    [TestCase("zh", "呃嗯呃嗯呃我们今天就把报告发给大家", "我们今天就把报告发给大家。", "我们今天发给大家。")]
+    public void MeaningGuard_WhenOtherLanguage_ShouldKeepALineThatLostOnlyFillersAndRejectOneThatLostContent(
+        string language, string raw, string withoutFillers, string withoutContent)
+    {
+        MeaningGuard.Keep(raw, withoutFillers, CleanupMode.Light).ShouldBeTrue(language);
+        MeaningGuard.Keep(raw, withoutContent, CleanupMode.Light).ShouldBeFalse(language);
+    }
 }
