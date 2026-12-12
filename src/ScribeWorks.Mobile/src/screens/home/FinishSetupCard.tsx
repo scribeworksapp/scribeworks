@@ -26,13 +26,13 @@ const itemText: Record<CardItem['step'], { title: string; line: string; icon: Ic
   },
   languages: {
     title: 'Languages',
-    line: 'Which languages you record in',
-    icon: 'globe',
+    line: 'The ones you speak in recordings',
+    icon: 'language',
   },
   'speech-model': {
     title: 'Speech model',
-    line: 'Pick the model for these languages',
-    icon: 'device',
+    line: 'Pick one that fits your languages',
+    icon: 'import',
   },
   permissions: {
     title: 'Permissions',

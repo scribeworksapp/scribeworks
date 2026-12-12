@@ -57,17 +57,26 @@ describe('DoneStep', () => {
 
   it('DoneListsWhatWasSet', async () => {
     const models = createFakeModelStore();
-    await models.setLanguage('th');
+    await models.setLanguages([
+      { code: 'th', on: true },
+      { code: 'de', on: false },
+      { code: 'en', on: true },
+    ]);
     const uploadSettings = createFakeUploadSettings();
     await uploadSettings.set({ keepAudioDays: 30 });
     await show({ models, uploadSettings });
     expect(screen.getByText("You're set up")).toBeOnTheScreen();
     expect(await screen.findByText('Allowed')).toBeOnTheScreen();
-    expect(text(doneTestIds.languages)).toHaveTextContent(/Thai/);
+    expect(text(doneTestIds.languages)).toHaveTextContent(/Thai, English/);
     expect(text(doneTestIds.model)).toHaveTextContent(/Whisper small/);
     expect(text(doneTestIds.upload)).toHaveTextContent(/Audio uploaded on Wi-Fi/);
     expect(text(doneTestIds.upload)).toHaveTextContent(/Kept 30 days/);
     expect(screen.queryByTestId(doneTestIds.aiProvider)).toBeNull();
+  });
+
+  it('DoneSaysAnyLanguageWhenNoneIsOn', async () => {
+    await show({ models: createFakeModelStore() });
+    expect(text(doneTestIds.languages)).toHaveTextContent(/Any language/);
   });
 
   it('DoneShowsTheModelDownloadProgress', async () => {
