@@ -154,7 +154,7 @@ describe('settings sections', () => {
         'Find speakers on this phone',
         'Haptics',
         'Only while charging',
-        'Transcribe and upload',
+        'While the phone is locked',
         'Upload audio',
         'Use mobile data',
       ].sort(),

@@ -24,11 +24,12 @@ function TranscribeAndUploadRow() {
   const failed = useSaveFailed();
   return (
     <SettingsRow
-      title="Transcribe and upload"
-      description="Starts at Stop, even with the screen off"
+      title="While the phone is locked"
+      description="Transcribe and upload without unlocking"
+      wrapDescription
       right={
         <Toggle
-          accessibilityLabel="Transcribe and upload"
+          accessibilityLabel="While the phone is locked"
           value={lockedSyncSettings.get().transcribeWhileLocked}
           onChange={(next) => lockedSyncSettings.set({ transcribeWhileLocked: next })}
           onError={failed}
@@ -44,7 +45,7 @@ function OnlyWhileChargingRow() {
   return (
     <SettingsRow
       title="Only while charging"
-      description="Otherwise it runs on battery too"
+      description="Saves battery; waits for a charger"
       right={
         <Toggle
           accessibilityLabel="Only while charging"
@@ -71,7 +72,7 @@ export function WhenItRunsSection() {
         <SettingsAnchor rowId="when-it-runs.when">
           <SettingsRow
             title="When to transcribe"
-            description="Pauses below 20% battery unless charging"
+            description="As soon as a recording stops"
             value="Right away"
           />
         </SettingsAnchor>
@@ -99,20 +100,20 @@ const search: readonly SearchEntry[] = [
   {
     rowId: 'when-it-runs.when',
     title: 'When to transcribe',
-    description: 'Pauses below 20% battery unless charging',
-    keywords: ['battery', 'right away', 'schedule'],
+    description: 'As soon as a recording stops',
+    keywords: ['right away', 'schedule', 'transcribe'],
   },
   {
     rowId: 'when-it-runs.transcribe-upload',
-    title: 'Transcribe and upload',
-    description: 'Starts at Stop, even with the screen off',
-    keywords: ['locked', 'screen off', 'background'],
+    title: 'While the phone is locked',
+    description: 'Transcribe and upload without unlocking',
+    keywords: ['locked', 'screen off', 'background', 'transcribe and upload'],
     Row: TranscribeAndUploadRow,
   },
   {
     rowId: 'when-it-runs.only-charging',
     title: 'Only while charging',
-    description: 'Otherwise it runs on battery too',
+    description: 'Saves battery; waits for a charger',
     keywords: ['battery', 'charger', 'power'],
     Row: OnlyWhileChargingRow,
   },
