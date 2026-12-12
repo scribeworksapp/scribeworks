@@ -23,6 +23,12 @@ const DoneStep = lazy(async () => {
   };
 });
 
+// The speech model sheet, open: the rows say where each model is, and the downloading one counts.
+const Sheet = lazy(async () => {
+  const { ModelSheet } = await import('../../src/screens/settings/sections/models/ModelSheet');
+  return { default: () => createElement(ModelSheet, { open: true, onClose: () => undefined }) };
+});
+
 export const scenarios: Record<string, Scenario> = {
   // Settings › Speech model with Whisper small downloading: ?live= is the progress (0 to 1).
   'stab-settings-speech-downloading': scenario({
@@ -56,6 +62,26 @@ export const scenarios: Record<string, Scenario> = {
       return seedSpeakerModels({ status: 'downloading', progress: progress() });
     },
   }),
+  // The speech model sheet with Whisper small downloading: ?live= is the progress (0 to 1).
+  'stab-settings-sheet-downloading': {
+    Screen: () => createElement(Suspense, { fallback: null }, createElement(Sheet)),
+    seed: async () => {
+      const s = await import('../seeds');
+      const services = await s.seedSpeech(
+        [
+          { code: 'en', on: true },
+          { code: 'th', on: true },
+        ],
+        'whisper-small',
+        [],
+      );
+      services.models!.state = (id) =>
+        id === 'whisper-small'
+          ? { status: 'downloading', progress: progress() }
+          : { status: 'missing', progress: 0 };
+      return services;
+    },
+  },
   // The wizard's Done step with the model downloading: ?live= is the progress (0 to 1).
   'stab-settings-done-downloading': {
     Screen: () => createElement(Suspense, { fallback: null }, createElement(DoneStep)),

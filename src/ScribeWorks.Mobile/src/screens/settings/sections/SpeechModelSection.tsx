@@ -7,6 +7,7 @@ import { SettingsAnchor } from '../../../settings/SettingsAnchor';
 import type { SearchEntry, SectionModule, SectionProps } from '../../../settings/types';
 import { Button, ProgressBar, radius, SettingsRow, space, type, useTheme } from '../../../theme';
 import { settingsSectionTestIds } from '../../screenTestIds';
+import { downloadedOf, downloadedOfWidest } from './downloadedOf';
 import { runDownload, TextAction, useModelStore } from './modelControls';
 import { lowerFirst } from './models/ModelChoiceRow';
 import { MissingDefaultNotice } from './models/MissingDefaultNotice';
@@ -54,9 +55,9 @@ function ModelRow() {
         ? `${languageName(model.languages[0])} only`
         : lowerFirst(choices.find((c) => c.model.id === model.id)?.covers ?? '');
     if (state.status === 'ready') return `On this phone · ${model.sizeLabel} · ${kind}`;
-    if (state.status === 'downloading') {
-      return `Downloading ${Math.round(state.progress * 100)}% of ${model.sizeLabel}`;
-    }
+    // The pill says "Downloading" and the bar shows the progress, so the line is the bytes done: it shows the live
+    // value once and stays on one line.
+    if (state.status === 'downloading') return downloadedOf(model.sizeLabel, state.progress);
     if (state.status === 'failed') return `Download failed · ${model.sizeLabel} · ${kind}`;
     return `Not downloaded · ${model.sizeLabel} · ${kind}`;
   };
@@ -74,6 +75,11 @@ function ModelRow() {
             title={selected.name}
             description={detail(selected)}
             wrapDescription
+            descriptionWidest={
+              selectedState.status === 'downloading'
+                ? downloadedOfWidest(selected.sizeLabel)
+                : undefined
+            }
             testID="speech-model-row"
             right={<Pill {...statePill(selectedState)} />}
             chevron
