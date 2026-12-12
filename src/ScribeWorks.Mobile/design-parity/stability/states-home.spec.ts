@@ -144,3 +144,76 @@ test('permission rows keep their height from Allow to Allowed', async ({ page })
   await page.goto('/?screen=stab-states-home-permissions&live=ask');
   await expect(page.getByTestId('permission-allow-microphone')).toBeVisible();
 });
+
+const reaches = async (page: import('@playwright/test').Page, screen: string, live: string) => {
+  await page.goto(`/?screen=${screen}&live=${encodeURIComponent(live)}`);
+  await expect(page.getByTestId('phone')).toHaveAttribute('data-ready', 'yes');
+};
+
+// Settings blocks that change in place.
+test('the Agents row is as tall failed as loaded', async ({ page }) => {
+  await expectStableLayout(page, {
+    screen: 'stab-states-home-agents',
+    values: ['loaded', 'none', 'failed'],
+    watch: ['section-settings-agents', 'section-settings-integrations'],
+  });
+  await reaches(page, 'stab-states-home-agents', 'failed');
+  await expect(page.getByTestId('section-settings-agents')).toContainText("Couldn't load agents");
+  await reaches(page, 'stab-states-home-agents', 'none');
+  await expect(page.getByTestId('section-settings-agents')).toContainText('No agents connected');
+  await reaches(page, 'stab-states-home-agents', 'loaded');
+  await expect(page.getByTestId('section-settings-agents')).toContainText('Claude used today');
+});
+
+test('the Settings list keeps its rows while the summaries load', async ({ page }) => {
+  await expectStableLayout(page, {
+    screen: 'stab-states-home-group-list',
+    values: ['loading', 'loaded'],
+    watch: [
+      'settings-group-recording',
+      'settings-group-processing',
+      'settings-group-connections',
+      'settings-about-card',
+    ],
+  });
+  await reaches(page, 'stab-states-home-group-list', 'loaded');
+  await expect(page.getByTestId('settings-group-connections-summary')).toContainText('agents');
+  await reaches(page, 'stab-states-home-group-list', 'loading');
+  await expect(page.getByTestId('settings-group-connections-summary')).toHaveText(/^\u200b?$/);
+});
+
+test('the Default mode row holds as the mode changes', async ({ page }) => {
+  await expectStableLayout(page, {
+    screen: 'stab-states-home-cleanup',
+    values: ['verbatim', 'light', 'polished'],
+    watch: ['section-settings-cleanup'],
+  });
+  await reaches(page, 'stab-states-home-cleanup', 'polished');
+  await expect(page.getByTestId('section-settings-cleanup')).toContainText('Polished');
+});
+
+test('the lock-screen start rows hold as the tile is added', async ({ page }) => {
+  await expectStableLayout(page, {
+    screen: 'stab-states-home-lock-start',
+    values: ['notadded', 'added', 'unsupported'],
+    watch: ['lock-start-tile', 'lock-start-side-key'],
+  });
+  await reaches(page, 'stab-states-home-lock-start', 'added');
+  await expect(page.getByTestId('lock-start-tile')).toContainText('Added');
+  await reaches(page, 'stab-states-home-lock-start', 'unsupported');
+  await expect(page.getByTestId('lock-start-tile')).toContainText('Quick Settings edit screen');
+  await reaches(page, 'stab-states-home-lock-start', 'notadded');
+  await expect(page.getByTestId('lock-start-tile')).toContainText('Not in Quick Settings yet');
+});
+
+test('the lock-screen card row holds as its pill arrives', async ({ page }) => {
+  await expectStableLayout(page, {
+    screen: 'stab-states-home-lock-card',
+    values: ['pending', 'on', 'off'],
+    watch: ['section-settings-recording'],
+  });
+  await reaches(page, 'stab-states-home-lock-card', 'off');
+  await expect(page.getByTestId('section-settings-recording')).toContainText('are off');
+  await reaches(page, 'stab-states-home-lock-card', 'on');
+  await expect(page.getByTestId('section-settings-recording')).toContainText('are on');
+});

@@ -164,6 +164,106 @@ export const scenarios: Record<string, Scenario> = {
       };
     },
   },
+  // Settings › Connections: the Agents row as `loaded`, `none` (no agent yet) or `failed`, over the Webhooks row.
+  'stab-states-home-agents': scenario({
+    screen: (s) => s.GroupScreen,
+    params: { group: 'connections' },
+    seed: (s) => async () => {
+      const [{ createFakeAgentsApi, fakeAgentsPage }, base] = await Promise.all([
+        import('../../src/agents/fakeAgentsApi'),
+        s.seedSettingsWithWebhooks(),
+      ]);
+      const page =
+        live() === 'failed'
+          ? new Error('offline')
+          : live() === 'none'
+            ? { ...fakeAgentsPage, agents: [], summaryLabel: null }
+            : fakeAgentsPage;
+      return { ...base, agents: createFakeAgentsApi(page) };
+    },
+  }),
+  // The Settings list; ?live= is `loading` (every summary read still waiting) or `loaded`.
+  'stab-states-home-group-list': scenario({
+    screen: (s) => s.SettingsScreen,
+    seed: (s) => async () => {
+      const [{ createFakeAgentsApi }, base] = await Promise.all([
+        import('../../src/agents/fakeAgentsApi'),
+        s.seedSettingsWithWebhooks(),
+      ]);
+      if (live() !== 'loading') return base;
+      const never = () => new Promise<never>(() => undefined);
+      const { createFakePermissions } = await import('../../src/core/permissions/fakePermissions');
+      const { createFakeLockStartSetup } =
+        await import('../../src/core/recorder/fakeLockStartSetup');
+      const lockStart = createFakeLockStartSetup();
+      return {
+        ...base,
+        agents: { ...createFakeAgentsApi(), get: never },
+        webhooks: { ...base.webhooks!, summary: never },
+        permissions: { ...createFakePermissions({}), state: never },
+        lockStart: { ...lockStart, readiness: never },
+      };
+    },
+  }),
+  // Settings › Clean-up: the default mode as `verbatim`, `light` or `polished`.
+  'stab-states-home-cleanup': scenario({
+    screen: (s) => s.GroupScreen,
+    params: { group: 'cleanup' },
+    seed: (s) => async () => {
+      const { createFakeRecordingsApi } = await import('../../src/core/upload/fakeUpload');
+      const api = createFakeRecordingsApi();
+      api.cleanupSettings = {
+        ...api.cleanupSettings,
+        defaultMode: live() as 'verbatim' | 'light' | 'polished',
+      };
+      return { ...(await s.seedSignedInWithVocabulary()), api };
+    },
+  }),
+  // The lock-screen start page on Android; ?live= is `notadded`, `added` or `unsupported` (the tile can't be added from the app,
+  // reached by tapping Add tile).
+  'stab-states-home-lock-start': scenario({
+    screen: (s) => s.LockStartScreen,
+    seed: (s) => async () => {
+      const seeded = await s.seedLockStart('android', { tileAdded: live() === 'added' })();
+      const lockStart = seeded.lockStart!;
+      return {
+        lockStart: { ...lockStart, requestAddTile: async () => 'unsupported' as const },
+      };
+    },
+    after: () => async () => {
+      if (live() !== 'unsupported') return;
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      const add = [...document.querySelectorAll<HTMLElement>('[role="button"]')].find(
+        (el) => el.textContent === 'Add tile',
+      );
+      add?.click();
+      await new Promise((resolve) => setTimeout(resolve, 300));
+    },
+  }),
+  // Settings › Recording; ?live= is the lock-screen card read: `pending`, `on` or `off`.
+  'stab-states-home-lock-card': scenario({
+    screen: (s) => s.GroupScreen,
+    params: { group: 'recording' },
+    seed: (s) => async () => {
+      const [{ createFakeLockedSync }, base, lock] = await Promise.all([
+        import('../../src/core/lockedSync/fakeLockedSync'),
+        s.seedSignedIn(),
+        s.seedLockStart('android')(),
+      ]);
+      const lockedSync = createFakeLockedSync();
+      return {
+        ...base,
+        ...lock,
+        lockedSync: {
+          ...lockedSync,
+          cardAllowed: () =>
+            live() === 'pending'
+              ? new Promise<boolean>(() => undefined)
+              : Promise.resolve(live() === 'on'),
+        },
+      };
+    },
+  }),
 };
 
 // The paired recorder's screen with `items` on it, `nearby` as the radio sees it (undefined: out of range) and `info`

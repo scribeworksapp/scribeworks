@@ -43,6 +43,7 @@ function Item(props: {
   title: string;
   desc?: string;
   value?: string;
+  testID?: string;
   action?: { label: string; onPress: () => void };
 }) {
   const { action } = props;
@@ -51,6 +52,7 @@ function Item(props: {
       title={props.title}
       description={props.desc}
       value={props.value}
+      testID={props.testID}
       right={
         action ? (
           <Button size="small" variant="primary" label={action.label} onPress={action.onPress} />
@@ -96,7 +98,7 @@ export function LockStartScreen() {
   const ios = readiness.platform === 'ios';
   const micOk = readiness.mic === 'allowed';
   const tile = (() => {
-    if (readiness.tileAdded) return { done: true, desc: undefined, value: 'Added' };
+    if (readiness.tileAdded) return { done: true, desc: 'In Quick Settings', value: 'Added' };
     if (tileResult === 'unsupported')
       return { done: false, desc: 'Add it from the Quick Settings edit screen', value: undefined };
     return { done: false, desc: 'Not in Quick Settings yet', value: undefined };
@@ -200,6 +202,7 @@ export function LockStartScreen() {
             <Divider />
             <Item
               title="Record tile"
+              testID="lock-start-tile"
               desc={tile.desc}
               value={tile.value}
               action={
@@ -217,6 +220,7 @@ export function LockStartScreen() {
             <ListRow
               icon="phoneButton"
               title="Side key and Quick Tap"
+              testID="lock-start-side-key"
               detail="Start with a button on your phone"
               value={readiness.recordEntry ? 'On' : 'Off'}
               chevron
