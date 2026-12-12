@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import type { NearbyDevice } from '../../core/devices/NearbyDevicesStore';
 import { notNearbyLine, recorderCards } from './recorderCards';
 

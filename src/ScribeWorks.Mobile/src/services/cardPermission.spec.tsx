@@ -45,6 +45,21 @@ describe('cardPermission', () => {
     expect(request).not.toHaveBeenCalled();
   });
 
+  it('willAsk() is true only on Android 13+ before the first ask', async () => {
+    const permission = createCardPermission();
+
+    platform('android', 34);
+    jest.mocked(SecureStore.getItemAsync).mockResolvedValueOnce(null);
+    expect(await permission.willAsk()).toBe(true);
+    jest.mocked(SecureStore.getItemAsync).mockResolvedValueOnce('yes');
+    expect(await permission.willAsk()).toBe(false);
+
+    platform('android', 32);
+    expect(await permission.willAsk()).toBe(false);
+    platform('ios', '26.0');
+    expect(await permission.willAsk()).toBe(false);
+  });
+
   it('enabled() reads the native call', async () => {
     const cardsEnabled = jest.spyOn(lockCardNative(), 'cardsEnabled');
     cardsEnabled.mockResolvedValueOnce(true).mockResolvedValueOnce(false);
