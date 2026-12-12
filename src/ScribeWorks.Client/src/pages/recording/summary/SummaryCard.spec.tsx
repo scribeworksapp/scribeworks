@@ -123,6 +123,10 @@ test('failed shows the reason and Try again posts', async ({ mount, page }) => {
     <SummaryCardStory initial={failed} recordingId={id} onSeek={() => undefined} />,
   );
   await expect(component.getByText(failed.error!)).toBeVisible();
+  await expect(component.getByRole('link', { name: 'Check Settings › AI' })).toHaveAttribute(
+    'href',
+    '/settings/ai',
+  );
   await component.getByRole('button', { name: 'Try again' }).click();
   await expect(component.getByText('Summarising part 3 of 5')).toBeVisible();
   expect(posts).toBe(1);
