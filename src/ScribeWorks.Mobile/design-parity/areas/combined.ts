@@ -178,7 +178,7 @@ export const scenarios: Record<(typeof names)[number], Scenario> = {
   'g-cleanup-admin': group('cleanup', 'Clean-up & summaries', true),
   'g-account-member': group('account', 'Account & server', false),
   'g-account-admin': group('account', 'Account & server', true),
-  // P9: the wizard's close sheet over the Permissions step (3 of 5). It drives the real wizard to step 3 and presses the
+  // P9: the wizard's close sheet over the Speech model step (3 of 6). It drives the real wizard to step 3 and presses the
   // cross; like s2-option-sheet it waits for the sheet's text before lifting the backdrop over the page.
   'p9-closing-setup-early': {
     Screen: Wizard,
@@ -188,7 +188,7 @@ export const scenarios: Record<(typeof names)[number], Scenario> = {
       open: async (page) => {
         for (let i = 0; i < 2; i++) {
           await page.getByTestId('wizard-primary').click();
-          await page.getByText(`${i + 2} of 5`, { exact: true }).waitFor();
+          await page.getByText(`${i + 2} of 6`, { exact: true }).waitFor();
         }
         await page.getByTestId('wizard-close').click();
         await page.getByText('Stop setting up?', { exact: true }).waitFor();

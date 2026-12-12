@@ -11,6 +11,7 @@ const optionalOnCard: readonly OptionalStepId[] = [
 // The steps a person can finish later. Welcome and Done have nothing to finish.
 const finishable: readonly StepId[] = [
   'languages',
+  'speech-model',
   'permissions',
   'upload',
   'ai-provider',
@@ -29,16 +30,20 @@ export function cardItems(state: SetupState, facts: SetupFacts): CardItem[] {
 
   const sequence = coreSequence(facts);
   const stoppedIndex = state.stoppedAt === null ? -1 : sequence.indexOf(state.stoppedAt);
-  // Only the wizard runs these steps; the card can also run languages and permissions on its own.
+  // Only the wizard runs these steps; the card can also run languages, the speech model and permissions on its own.
   const ranWizard =
     state.stoppedAt !== null ||
     state.steps.welcome !== undefined ||
     state.steps.upload !== undefined ||
     state.steps.done !== undefined;
 
-  // S4: the download failed, or the wizard finished Languages without starting one (no Wi-Fi, "Download now" off), so
-  // Retry or Download goes first. An existing install lists Languages instead (S2); a downloading model adds nothing.
-  if (facts.modelFailed || (ranWizard && state.steps.languages === 'done' && facts.modelMissing))
+  // S4: the download failed, or the wizard finished the speech model step without starting one (no Wi-Fi, "Download
+  // now" off), so Retry or Download goes first. An existing install lists the step instead (S2); a downloading model
+  // adds nothing.
+  if (
+    facts.modelFailed ||
+    (ranWizard && state.steps['speech-model'] === 'done' && facts.modelMissing)
+  )
     items.unshift({ step: 'model-retry', recommended: true });
 
   if (ranWizard) {
@@ -52,11 +57,9 @@ export function cardItems(state: SetupState, facts: SetupFacts): CardItem[] {
     });
   } else {
     // S2: an existing install lists only what is unset on this phone.
-    if (
-      state.steps.languages !== 'done' &&
-      (!facts.languageSet || (!facts.modelReady && !facts.modelFailed))
-    )
-      add('languages', true);
+    if (state.steps.languages !== 'done' && !facts.languageSet) add('languages', true);
+    if (state.steps['speech-model'] !== 'done' && !facts.modelReady && !facts.modelFailed)
+      add('speech-model', true);
   }
   // S5: a refused microphone keeps a recommended Permissions item, however the step ended.
   if (!facts.micAllowed) add('permissions', true);
