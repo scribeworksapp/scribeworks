@@ -113,6 +113,15 @@ function SheetOpening({
     }
   }, [open]);
 
+  // Taken off the page while open, the library still slides the sheet out and reports its dismiss afterwards. By then the
+  // page may have another sheet open, which that late onClose would close.
+  useEffect(
+    () => () => {
+      shown.current = false;
+    },
+    [],
+  );
+
   useEffect(() => {
     if (!open) return;
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => {

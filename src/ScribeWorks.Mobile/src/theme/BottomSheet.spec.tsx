@@ -128,6 +128,14 @@ describe('BottomSheet', () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
+  it('reports nothing once it is taken off the page while open', async () => {
+    const onClose = jest.fn();
+    const view = await render(sheet(true, onClose));
+    await view.unmount();
+    mockModal.instances[0].onDismiss?.();
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
   it('shows the title and handle', async () => {
     await render(sheet(true));
     expect(screen.getByText('Model')).toBeTruthy();
