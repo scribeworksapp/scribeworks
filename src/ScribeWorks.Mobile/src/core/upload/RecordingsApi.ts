@@ -1,5 +1,6 @@
 import type { SourceKind } from '../sources/types';
 import type { Segment } from '../recordings/types';
+import type { LanguageSpan } from '../languages/spans';
 import type { SummaryCard } from '../summary/types';
 import type { SpeakerSegment, SpeakersView } from '../speakers/SpeakersApi';
 import type {
@@ -73,6 +74,19 @@ export interface CreateRecordingRequest {
   // Sent only for a recording started from the lock screen.
   startedFrom?: 'lockScreen';
   // C5: sent only when the phone found speakers; each segment then carries its speaker.
+  speakers?: PhoneSpeakersBlock;
+  // The languages on while recording (K6); sent only when the recording has them.
+  languages?: LanguageSpan[];
+}
+
+// K7 request body: PUT /api/recordings/{id}/transcript. Replaces the uploaded transcript of a recording.
+export interface ReplaceTranscriptRequest {
+  phoneName: string;
+  language: string;
+  engine: string;
+  transcribedAt: string;
+  languages: LanguageSpan[];
+  segments: Segment[];
   speakers?: PhoneSpeakersBlock;
 }
 
@@ -188,6 +202,9 @@ export interface RecordingsApi {
   createRecording(request: CreateRecordingRequest): Promise<{ id: string; created: boolean }>;
   // C6: PUT /api/recordings/{id}/speakers/phone, 204. A 409 or a network failure is an ApiFailure.
   putPhoneSpeakers(serverId: string, body: PhoneSpeakersRequest): Promise<void>;
+  // K7: PUT /api/recordings/{id}/transcript, 204. A 409 (transcript_busy) is an ApiFailure of kind server, so the
+  // upload stage tries again; a 404 is kind client.
+  replaceTranscript(serverId: string, request: ReplaceTranscriptRequest): Promise<void>;
   putAudio(id: string, uri: string, mimeType: string): Promise<void>;
   me(): Promise<Me>;
   // C1: GET /api/recordings/{id}/summary. A 404 is an ApiFailure of kind client.
