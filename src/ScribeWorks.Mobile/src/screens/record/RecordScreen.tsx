@@ -8,6 +8,7 @@ import {
   StyleSheet,
   Text,
   TextInput,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import Animated, {
@@ -56,6 +57,8 @@ const BAR_WIDTH = 2;
 const BAR_STEP = 4; // a bar and the 2 dp gap after it
 const FIRST_RECORDINGS = 3;
 const UNDO_MS = 3000;
+// LanguageChips scrolls sideways in one row above this many languages; the row then runs edge to edge.
+const SCROLL_ABOVE = 8;
 const BAR_MAX = 96; // the tallest bar: 6 dp plus the full 90 dp of level
 
 // P3 and P10: record with the phone's microphone. What the screen shows is the native recorder's state (C3): the phase
@@ -67,6 +70,11 @@ export function RecordScreen() {
   const { mic, cardPermission, lockedSync, lockedSyncSettings, setup, models, repo } =
     useServices();
   const toast = useToast();
+  const windowHeight = useWindowDimensions().height;
+  const sourceChip = useRef<View>(null);
+  // What the last tap asks the toast to say; shown once the screen has laid out the change.
+  const pendingToast = useRef<{ text: string; detail?: string; before: string[] } | null>(null);
+  const [toastTick, setToastTick] = useState(0);
   // /record?test=1, opened from the wizard's Done step (D8, K8).
   const test = useLocalSearchParams<{ test?: string }>().test === '1';
   const [status, setStatus] = useState<RecorderStatus>(() => mic.status());
@@ -290,16 +298,40 @@ export function RecordScreen() {
   const toggleLanguage = (code: string) => {
     const before = [...nowOn];
     const turningOn = !before.includes(code);
-    const next = listCodes.filter((c) => (c === code ? turningOn : before.includes(c)));
-    const at = formatElapsed(mic.status().elapsedMs);
-    mic.setLanguages(next);
+    mic.setLanguages(listCodes.filter((c) => (c === code ? turningOn : before.includes(c))));
     setChanged(true);
-    toast.show(`${languageName(code)} ${turningOn ? 'on' : 'off'} from ${at}`, {
-      detail: `The part before keeps ${namesOf(before)}`,
-      durationMs: UNDO_MS,
-      action: { label: 'Undo', onPress: () => mic.setLanguages(before) },
-    });
+    // The words come from what the microphone kept: a change within 10 s of the previous one merges into its span.
+    const after = mic.languages();
+    const last = after[after.length - 1];
+    const earlier = after[after.length - 2];
+    pendingToast.current = {
+      text: `${languageName(code)} ${turningOn ? 'on' : 'off'}${
+        earlier && last ? ` from ${formatElapsed(last.fromMs)}` : ''
+      }`,
+      detail: earlier ? `The part before keeps ${namesOf(earlier.codes)}` : undefined,
+      before,
+    };
+    setToastTick((n) => n + 1);
   };
+
+  // The toast goes above the source chip, so Pause, Stop and Bookmark stay free. The chip's place is measured after
+  // the change has been laid out, because the "from" line can move it.
+  useEffect(() => {
+    const pending = pendingToast.current;
+    if (!pending || toastTick === 0) return;
+    pendingToast.current = null;
+    const frame = requestAnimationFrame(() =>
+      sourceChip.current?.measureInWindow((_x, y) =>
+        toast.show(pending.text, {
+          detail: pending.detail,
+          durationMs: UNDO_MS,
+          bottom: windowHeight - y + space.s,
+          action: { label: 'Undo', onPress: () => mic.setLanguages(pending.before) },
+        }),
+      ),
+    );
+    return () => cancelAnimationFrame(frame);
+  }, [toastTick, toast, mic, windowHeight]);
 
   const live = status.phase === 'recording';
   const cardsWord = Platform.OS === 'ios' ? 'Live Activities' : 'Notifications';
@@ -398,7 +430,7 @@ export function RecordScreen() {
         </Text>
       )}
 
-      <View style={[styles.chip, { borderColor: colors.edgeStrong }]}>
+      <View ref={sourceChip} style={[styles.chip, { borderColor: colors.edgeStrong }]}>
         <Icon name="mic" color={colors.inkMuted} size={20} />
         <Text {...chromeText} style={[styles.chipText, { color: colors.inkMuted }]}>
           Phone microphone
@@ -416,13 +448,15 @@ export function RecordScreen() {
               LANGUAGES
             </Text>
           </View>
-          <LanguageChips
-            testID="record-languages"
-            codes={listCodes}
-            on={nowOn}
-            model={model}
-            onToggle={toggleLanguage}
-          />
+          <View style={listCodes.length > SCROLL_ABOVE ? styles.chipsScroll : styles.chipsWrap}>
+            <LanguageChips
+              testID="record-languages"
+              codes={listCodes}
+              on={nowOn}
+              model={model}
+              onToggle={toggleLanguage}
+            />
+          </View>
           {lastSpan ? (
             <Text testID="record-languages-from" style={[styles.note, { color: colors.inkMuted }]}>
               {lastSpan.codes.length === 0 ? (
@@ -443,7 +477,7 @@ export function RecordScreen() {
           {only ? (
             firstRuns && (
               <Text style={[styles.note, { color: colors.inkMuted }]}>
-                This model writes everything as Thai.
+                {`This model writes everything as ${languageName(model.languages[0])}.`}
               </Text>
             )
           ) : (
@@ -713,6 +747,8 @@ const styles = StyleSheet.create({
   languagesContent: { alignItems: 'center', gap: space.s, paddingBottom: space.m },
   languagesHeading: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
   languagesTitle: { ...type.caption, fontFamily: fonts.bold, letterSpacing: 1.2 },
+  chipsWrap: { alignSelf: 'stretch' },
+  chipsScroll: { alignSelf: 'stretch', marginHorizontal: -space.edge },
   bold: { fontFamily: fonts.bold },
   noteLast: { marginBottom: space.l },
   titleInput: {

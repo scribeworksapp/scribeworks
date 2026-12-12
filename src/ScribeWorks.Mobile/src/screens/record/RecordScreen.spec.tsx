@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import * as Haptics from 'expo-haptics';
-import { Linking, Platform, StyleSheet } from 'react-native';
+import { Linking, Dimensions, Platform, StyleSheet, View } from 'react-native';
 import { createFakeCardPermission } from '../../core/recorder/fakeCardPermission';
 import { createFakeLockedSync } from '../../core/lockedSync/fakeLockedSync';
 import { createFakeLockedSyncSettings } from '../../core/lockedSync/fakeLockedSyncSettings';
@@ -440,6 +440,17 @@ describe('record', () => {
 });
 
 describe('record: languages', () => {
+  // The source chip is 600 dp from the top of the window; layout does not exist in jest.
+  const CHIP_TOP = 600;
+  beforeEach(() => {
+    jest
+      .spyOn(View.prototype as unknown as { measureInWindow: () => void }, 'measureInWindow')
+      .mockImplementation(function (this: unknown, ...args: unknown[]) {
+        (args[0] as (x: number, y: number, w: number, h: number) => void)(0, CHIP_TOP, 200, 36);
+      });
+  });
+  afterEach(() => jest.restoreAllMocks());
+
   const list = (on: string[], codes = ['en', 'th', 'ja']): LanguageList =>
     codes.map((code) => ({ code, on: on.includes(code) }));
 
@@ -502,7 +513,7 @@ describe('record: languages', () => {
       { fromMs: 0, codes: ['en', 'th'] },
       { fromMs: 767_000, codes: ['en'] },
     ]);
-    expect(toastLine('Thai off from 12:47')).toBeOnTheScreen();
+    expect(await screen.findByText('Thai off from 12:47')).toBeOnTheScreen();
     expect(toastLine('The part before keeps English and Thai')).toBeOnTheScreen();
     expect(screen.getByTestId('record-languages-from')).toHaveTextContent(
       'English only from 12:47',
@@ -517,7 +528,7 @@ describe('record: languages', () => {
     await fireEvent.press(chip('th'));
     expect(set).toHaveBeenCalledWith(['en']);
 
-    await fireEvent.press(screen.getByLabelText('Undo'));
+    await fireEvent.press(await screen.findByLabelText('Undo'));
 
     expect(set).toHaveBeenLastCalledWith(['en', 'th']);
     expect(mic.languages()).toEqual([{ fromMs: 0, codes: ['en', 'th'] }]);
@@ -525,11 +536,58 @@ describe('record: languages', () => {
     expect(checked('th')).toBe(true);
   });
 
+  it('the toast sits above the source chip, and Pause, Stop and Bookmark can be pressed under it', async () => {
+    const { mic } = await withLanguages(['en', 'th']);
+    await startRecording(mic, { elapsedMs: 767_000 });
+    await fireEvent.press(chip('th'));
+    await screen.findByText('Thai off from 12:47');
+
+    const { height } = Dimensions.get('window');
+    const layer = screen.getByTestId('toast').parent!;
+    expect(StyleSheet.flatten(layer.props.style).paddingBottom).toBeGreaterThan(height - CHIP_TOP);
+    await fireEvent.press(screen.getByLabelText('Bookmark'));
+    await fireEvent.press(screen.getByLabelText('Pause'));
+    await fireEvent.press(screen.getByLabelText('Stop'));
+    expect(mic.calls).toEqual(expect.arrayContaining(['bookmark', 'pause', 'stop']));
+  });
+
+  it('a tap in the first 10 s says only what changed', async () => {
+    const { mic } = await withLanguages(['en', 'th']);
+    await startRecording(mic, { elapsedMs: 5_000 });
+    await fireEvent.press(chip('th'));
+    expect(await screen.findByText('Thai off')).toBeOnTheScreen();
+    expect(screen.queryByText(/The part before/)).toBeNull();
+    expect(screen.queryByTestId('record-languages-from')).toBeNull();
+  });
+
+  it('a second tap 5 s after one at 12:47 joins its span and names the part before it', async () => {
+    const { mic } = await withLanguages(['en', 'th']);
+    await startRecording(mic, { elapsedMs: 767_000 });
+    await fireEvent.press(chip('th'));
+    await screen.findByText('Thai off from 12:47');
+    await act(async () => mic.setStatus(status({ elapsedMs: 772_000 })));
+    await fireEvent.press(chip('ja'));
+    expect(await screen.findByText('Japanese on from 12:47')).toBeOnTheScreen();
+    expect(screen.getByText('The part before keeps English and Thai')).toBeOnTheScreen();
+  });
+
+  it('turning it back on within 10 s says only what changed', async () => {
+    const { mic } = await withLanguages(['en', 'th']);
+    await startRecording(mic, { elapsedMs: 767_000 });
+    await fireEvent.press(chip('th'));
+    await screen.findByText('Thai off from 12:47');
+    await act(async () => mic.setStatus(status({ elapsedMs: 770_000 })));
+    await fireEvent.press(chip('th'));
+    expect(await screen.findByText('Thai on')).toBeOnTheScreen();
+    expect(screen.queryByText(/The part before/)).toBeNull();
+  });
+
   it('everything off while paused reads Any language', async () => {
     const { mic } = await withLanguages(['en']);
     await startRecording(mic, { phase: 'paused', elapsedMs: 1_110_000 });
 
     await fireEvent.press(chip('en'));
+    await screen.findByText('English off from 18:30');
 
     expect(screen.getByTestId('record-languages-from')).toHaveTextContent(
       'Any language from 18:30: each phrase is detected',
@@ -543,7 +601,7 @@ describe('record: languages', () => {
     await fireEvent.press(chip('th'));
     await act(async () => mic.setStatus(status({ elapsedMs: 770_000 })));
 
-    await fireEvent.press(screen.getByLabelText('Undo'));
+    await fireEvent.press(await screen.findByLabelText('Undo'));
 
     expect(screen.queryByTestId('record-languages-from')).toBeNull();
   });
