@@ -24,6 +24,14 @@ import { expect, test, type Page } from '@playwright/test';
 // Run only the spec files you own, by file:
 //   pnpm run design-parity:update -- --check stability/<lane>.spec.ts
 // (-g matches test titles, which hold no stab- prefix). Never list a stab-* scenario in screenNames.
+//
+// When a new screen needs a sweep: any text that changes by itself while someone looks at the screen (a percentage, a
+// count, a timer, a size). Make that text hold its place in the app with `numeric` (tabular digits), `LiveText` (it keeps
+// a hidden copy of its widest text) or `descriptionWidest` (a row's description reserves the widest one), then sweep it
+// here. Include the widest real value (100 %, the largest size, the longest time) and the steps where the text gains a
+// digit (9 to 10, 99 to 100, 59:59 to 1:00:00), since a line wraps at those. Don't prove a value was reached by looking
+// for the widest text: LiveText holds a hidden copy of it, so that check passes at any value. Look for a text that only
+// the real value shows, such as the one just before the widest.
 
 const widthRange = (from: number, to: number, step: number) =>
   Array.from({ length: Math.floor((to - from) / step) + 1 }, (_, i) => from + i * step);

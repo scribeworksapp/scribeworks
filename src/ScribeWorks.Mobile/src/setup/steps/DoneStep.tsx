@@ -90,10 +90,16 @@ function Line({
           <LiveText
             text={value}
             widest={valueWidest}
+            testID={`${testID}-value`}
             style={[type.small, styles.value, { color: colors.inkMuted }]}
           />
         ) : (
-          <Text style={[type.small, styles.value, { color: colors.inkMuted }]}>{value}</Text>
+          <Text
+            style={[type.small, styles.value, { color: colors.inkMuted }]}
+            testID={`${testID}-value`}
+          >
+            {value}
+          </Text>
         )}
       </View>
       {progress === undefined ? null : <ProgressBar value={progress} testID={progressTestID} />}
