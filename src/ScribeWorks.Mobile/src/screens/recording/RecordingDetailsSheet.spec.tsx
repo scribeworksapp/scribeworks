@@ -1,5 +1,5 @@
 import { render, screen, waitFor } from '@testing-library/react-native';
-import type { LocalRecording } from '../../core/recordings/types';
+import type { LocalRecording, Segment } from '../../core/recordings/types';
 import { createFakeAiApi, type FakeAiApi } from '../../core/ai/fakeAiApi';
 import { ServicesProvider } from '../../services/ServicesProvider';
 import { RecordingDetailsSheet } from './RecordingDetailsSheet';
@@ -27,7 +27,12 @@ const rec: LocalRecording = {
   sendToWebhooks: true,
 };
 
-async function setup(serverId: string | undefined, prepare?: (ai: FakeAiApi) => void) {
+async function setup(
+  serverId: string | undefined,
+  prepare?: (ai: FakeAiApi) => void,
+  over: Partial<LocalRecording> = {},
+  segments: Segment[] = [],
+) {
   const ai = createFakeAiApi();
   prepare?.(ai);
   await render(
@@ -35,8 +40,8 @@ async function setup(serverId: string | undefined, prepare?: (ai: FakeAiApi) => 
       <RecordingDetailsSheet
         serverId={serverId}
         transcribed={transcribed}
-        rec={rec}
-        segments={[]}
+        rec={{ ...rec, ...over }}
+        segments={segments}
         onClose={jest.fn()}
       />
     </ServicesProvider>,
@@ -99,5 +104,48 @@ describe('RecordingDetailsSheet', () => {
     expect(screen.getByText('14,210 in · 812 out · $0.018')).toBeOnTheScreen();
     expect(screen.getByText(/Total \$0\.018/)).toBeOnTheScreen();
     expect(screen.getByTestId('recording-details')).toBeOnTheScreen();
+  });
+
+  describe('languages', () => {
+    const line = (text: string, language: string): Segment => ({
+      startMs: 0,
+      endMs: 1,
+      text,
+      language,
+    });
+    const mixed = [
+      ...Array.from({ length: 4 }, () => line('one two three four five', 'en')),
+      line('สวัสดีครับ'.repeat(2), 'th'),
+    ];
+    const spans = [
+      { fromMs: 0, codes: ['en'] },
+      { fromMs: 20000, codes: ['en', 'th'] },
+    ];
+
+    it('ShouldShowTheBarWithTwoPartsAndTheShares', async () => {
+      await setup('srv-1', undefined, { languages: spans }, mixed);
+      expect(screen.getByText('Languages')).toBeOnTheScreen();
+      expect(screen.getAllByTestId('languages-bar-part')).toHaveLength(2);
+      expect(screen.getByLabelText('English, then English and Thai from 0:20')).toBeOnTheScreen();
+      expect(screen.getByText('EN')).toBeOnTheScreen();
+      expect(screen.getByText('EN + TH')).toBeOnTheScreen();
+      expect(screen.getByText(/^Heard: English \d+% · Thai \d+% of the words$/)).toBeOnTheScreen();
+      expect(await screen.findByText('Written in English, the main language')).toBeOnTheScreen();
+    });
+
+    it('ShouldListWhatWasOnWhenLinesHaveNoLanguage', async () => {
+      await setup('srv-1', undefined, { languages: [{ fromMs: 0, codes: ['en'] }] }, [
+        { startMs: 0, endMs: 1, text: 'hi' },
+      ]);
+      expect(screen.getByText('Languages')).toBeOnTheScreen();
+      expect(screen.queryByTestId('languages-bar')).toBeNull();
+      expect(screen.getByText('English')).toBeOnTheScreen();
+      expect(screen.queryByText(/Heard:/)).toBeNull();
+    });
+
+    it('ShouldDrawNoRowForAnOldRecording', async () => {
+      await setup('srv-1');
+      expect(screen.queryByText('Languages')).toBeNull();
+    });
   });
 });

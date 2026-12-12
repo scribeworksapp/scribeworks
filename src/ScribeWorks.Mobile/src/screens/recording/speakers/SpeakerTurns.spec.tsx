@@ -21,4 +21,19 @@ describe('SpeakerTurns', () => {
     expect(screen.getAllByTestId(/^speaker-name-/)).toHaveLength(1);
     expect(name).toHaveStyle({ color: lightColors.speakerTints[row.tint].fg });
   });
+
+  it('SpeakerTurns: a line with a language tag shows it after its text and names it', async () => {
+    const view = await createFakeSpeakersApi().get('server-1');
+    const turn = buildTurns(view.segments)[0];
+    const tagged = {
+      ...turn,
+      lines: turn.lines.map((l, i) => ({ ...l, languageTag: i === 0 ? 'TH' : null })),
+    };
+    await render(
+      <SpeakerTurn turn={tagged} row={undefined} playingIndex={-1} onSeek={jest.fn()} />,
+    );
+    expect(screen.getAllByText('TH')).toHaveLength(1);
+    const line = screen.getByTestId(`speaker-line-${tagged.lines[0].index}`);
+    expect(line.props.accessibilityLabel).toMatch(/, Thai$/);
+  });
 });

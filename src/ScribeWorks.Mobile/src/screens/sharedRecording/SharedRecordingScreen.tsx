@@ -34,6 +34,8 @@ import {
 } from '../recording/segmentLogic';
 import { RecordingTabs, type RecordingTab } from '../recording/RecordingTabs';
 import { SummaryTemplateLabel } from '../recording/SummaryTabAccessory';
+import { tagName } from '../recording/languages/languageSummary';
+import { LineTag } from '../recording/languages/LineTag';
 import { SpeakersTranscript } from '../recording/speakers/SpeakersTranscript';
 import { hasSummaryToRead, SummaryTab } from '../recording/summary/SummaryTab';
 import { TranscriptPlaceholders } from '../recording/TranscriptPlaceholders';
@@ -65,10 +67,13 @@ function SharedMeta({
   ownerName,
   recordedLabel,
   lengthLabel,
+  languagesLabel,
 }: {
   ownerName: string;
   recordedLabel: string;
   lengthLabel: string;
+  // "English, Thai"; an older server sends none.
+  languagesLabel?: string | null;
 }) {
   const { colors } = useTheme();
   const initials = ownerName
@@ -90,7 +95,7 @@ function SharedMeta({
         </Text>
       </View>
       <Text numberOfLines={1} style={[type.small, styles.metaText, { color: colors.inkMuted }]}>
-        {`${ownerName} · ${recordedLabel} · ${lengthLabel}`}
+        {`${ownerName} · ${recordedLabel} · ${lengthLabel}${languagesLabel ? ` · ${languagesLabel}` : ''}`}
       </Text>
       <View style={[styles.pill, { backgroundColor: colors.infoSoft }]} testID="view-only-pill">
         <Text {...chromeText} style={[type.caption, { color: colors.info }]}>
@@ -216,6 +221,8 @@ export function SharedRecordingScreen() {
 
   const rec = load.page;
   const segments = toSegments(rec);
+  // The tag the server put on each line of a mixed recording; an older server sends none.
+  const tagOf = (index: number) => rec.segments[index]?.languageTag ?? null;
   const playedMs = (status.currentTime ?? 0) * 1000;
   const playing = activeSegmentIndex(segments, playedMs);
   const fraction = dragFraction ?? (durationMs > 0 ? Math.min(1, playedMs / durationMs) : 0);
@@ -278,6 +285,11 @@ export function SharedRecordingScreen() {
             <Tappable
               testID={`segment-${index}`}
               accessibilityRole="button"
+              accessibilityLabel={
+                tagOf(index)
+                  ? `${durationLabel(item.startMs)}, ${item.text}, ${tagName(tagOf(index) ?? '')}`
+                  : undefined
+              }
               accessibilityState={{ selected: index === playing }}
               onPress={() => void player.seekTo(item.startMs / 1000)}
               style={[styles.segment, index === playing && { backgroundColor: colors.signalSoft }]}
@@ -294,6 +306,7 @@ export function SharedRecordingScreen() {
                 {durationLabel(item.startMs)}
               </Text>
               <Text style={[type.transcript, styles.text, { color: colors.ink }]}>{item.text}</Text>
+              <LineTag tag={tagOf(index)} />
             </Tappable>
           )}
         />
@@ -321,6 +334,7 @@ export function SharedRecordingScreen() {
         ownerName={rec.ownerName}
         recordedLabel={rec.recordedLabel}
         lengthLabel={rec.lengthLabel}
+        languagesLabel={rec.languages?.label}
       />
       {rec.sharedLabel && (
         <Text style={[type.small, { color: colors.inkMuted }]}>{rec.sharedLabel}</Text>

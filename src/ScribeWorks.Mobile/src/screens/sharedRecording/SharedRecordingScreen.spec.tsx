@@ -366,4 +366,34 @@ describe('shared recording', () => {
     await fireEvent.press(screen.getByText('Try again'));
     expect(await screen.findByText('Okay, let us start.')).toBeOnTheScreen();
   });
+
+  it('shows the server languages in the header and the tag on a Thai line', async () => {
+    const mixed = golden('recordings', 'recording-page-languages') as ServerRecordingPage;
+    await withPage((page) => ({
+      ...page,
+      languages: mixed.languages,
+      segments: mixed.segments,
+      speakers: { ...page.speakers, state: 'none', rows: [] },
+    }));
+    expect(await screen.findByText(/· English, Thai$/)).toBeOnTheScreen();
+    expect(screen.getAllByText('TH')).toHaveLength(2);
+    expect(screen.getByTestId('segment-2').props.accessibilityLabel).toMatch(/, Thai$/);
+    expect(screen.getByTestId('segment-0').props.accessibilityLabel).toBeUndefined();
+  });
+
+  it('draws no language when an older server sends none', async () => {
+    await withPage((page) => {
+      const older: Partial<ServerRecordingPage> = { ...page };
+      delete older.languages;
+      const segments = page.segments.map((seg) => {
+        const bare: Partial<typeof seg> = { ...seg };
+        delete bare.languageTag;
+        return bare as typeof seg;
+      });
+      return { ...older, segments } as ServerRecordingPage;
+    });
+    expect(await screen.findByText('Okay, let us start.')).toBeOnTheScreen();
+    expect(screen.queryByText('TH')).toBeNull();
+    expect(screen.getByTestId('shared-banner')).not.toHaveTextContent(/English/);
+  });
 });
