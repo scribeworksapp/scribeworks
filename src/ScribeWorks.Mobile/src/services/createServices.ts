@@ -3,6 +3,7 @@ import { createLiveConnection } from '@scribeworks/core';
 import { createAuthHeaderSource } from '../auth/createAuthHeaderSource';
 import { createEntraSignIn } from '../signIn/entra/expoEntraSignIn';
 import { createSecureEntraTokenStore } from '../signIn/entra/secureEntraTokenStore';
+import { createAdminSetup } from './adminSetup';
 import { createAi } from './ai';
 import { createApi } from './api';
 import { createHapticsSettings } from './hapticsSettings';
@@ -95,6 +96,7 @@ export function createServices(): Services {
     webhooks: createWebhooks(session, authHeaders),
     agents: createAgents(session, authHeaders),
     ai: createAi(session, authHeaders),
+    adminSetup: createAdminSetup(session, authHeaders),
     session,
     entraSignIn,
     entraTokens,
