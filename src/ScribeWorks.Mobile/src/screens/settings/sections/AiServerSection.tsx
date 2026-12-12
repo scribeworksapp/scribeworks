@@ -1,21 +1,29 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import type { AiSettingsView } from '../../../core/ai/AiApi';
 import { useServices } from '../../../services/ServicesProvider';
 import { SettingsAnchor } from '../../../settings/SettingsAnchor';
-import { sectionTestId, type SearchEntry, type SectionModule } from '../../../settings/types';
+import {
+  sectionTestId,
+  type SearchEntry,
+  type SectionModule,
+  type SectionProps,
+} from '../../../settings/types';
 import { radius, SettingsRow, space, type, useTheme } from '../../../theme';
+import { AiProviderSetup } from '../AiProviderSetup';
 import { WherePill } from '../ai/WherePill';
 
 // P10: the "AI on your server" group of Settings, read-only. Nothing shows until the server answers; if it can't,
 // the group says so instead of showing values it doesn't have.
-export function AiServerSection() {
+export function AiServerSection({ step }: SectionProps) {
   const { colors } = useTheme();
-  const { ai } = useServices();
+  const { ai, adminSetup } = useServices();
   const [settings, setSettings] = useState<AiSettingsView | null>(null);
   const [failed, setFailed] = useState(false);
+  // Whether an admin gets the setup form: null until the server answers; members and failures get the read-only rows.
+  const [offerSetup, setOfferSetup] = useState<boolean | null>(null);
 
-  useEffect(() => {
+  const load = useCallback(() => {
     let live = true;
     ai.getAiSettings()
       .then((value) => live && setSettings(value))
@@ -24,8 +32,38 @@ export function AiServerSection() {
       live = false;
     };
   }, [ai]);
+  useEffect(load, [load]);
 
-  if (!settings && !failed) {
+  useEffect(() => {
+    let live = true;
+    adminSetup
+      .setup()
+      .then((view) => live && setOfferSetup(view.aiProvider.show))
+      .catch(() => live && setOfferSetup(false));
+    return () => {
+      live = false;
+    };
+  }, [adminSetup]);
+
+  if (offerSetup === true) {
+    return (
+      <View testID={sectionTestId('ai-server')}>
+        <SettingsAnchor rowId="ai-server.models">
+          <AiProviderSetup
+            step={step}
+            onSetUp={() => {
+              // In a step the picks stay on screen under the form; Settings swaps to the read-only rows.
+              if (step) return;
+              setOfferSetup(false);
+              load();
+            }}
+          />
+        </SettingsAnchor>
+      </View>
+    );
+  }
+
+  if ((!settings && !failed) || offerSetup === null) {
     return (
       <View testID={sectionTestId('ai-server')}>
         <View testID="ai-server-section" />

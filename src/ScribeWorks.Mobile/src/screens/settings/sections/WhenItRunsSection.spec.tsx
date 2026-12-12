@@ -42,19 +42,19 @@ describe('LockedSyncSection', () => {
     const t = await setup();
     await t.render();
     expect(screen.getByTestId(settingsSectionTestIds.lockedSync)).toBeOnTheScreen();
-    expect(screen.getByRole('switch', { name: 'Transcribe and upload' })).toBeChecked();
+    expect(screen.getByRole('switch', { name: 'While the phone is locked' })).toBeChecked();
     expect(screen.getByRole('switch', { name: 'Only while charging' })).not.toBeChecked();
   });
   it('LockedSyncSection_TogglesPersist', async () => {
     const t = await setup();
     await t.render();
-    await fireEvent.press(screen.getByRole('switch', { name: 'Transcribe and upload' }));
+    await fireEvent.press(screen.getByRole('switch', { name: 'While the phone is locked' }));
     await fireEvent.press(screen.getByRole('switch', { name: 'Only while charging' }));
     expect(t.lockedSyncSettings.get()).toEqual({
       transcribeWhileLocked: false,
       onlyWhileCharging: true,
     });
-    expect(screen.getByRole('switch', { name: 'Transcribe and upload' })).not.toBeChecked();
+    expect(screen.getByRole('switch', { name: 'While the phone is locked' })).not.toBeChecked();
     expect(screen.getByRole('switch', { name: 'Only while charging' })).toBeChecked();
   });
   it('LockedSyncSection: a toggle rolls back with a toast when the save fails', async () => {
@@ -82,7 +82,26 @@ describe('LockedSyncSection', () => {
     const t = await setup();
     await t.render();
     expect(screen.getByText('When to transcribe')).toBeOnTheScreen();
-    expect(screen.getByText('Pauses below 20% battery unless charging')).toBeOnTheScreen();
+    expect(screen.getByText('As soon as a recording stops')).toBeOnTheScreen();
     expect(screen.getByText('Right away')).toBeOnTheScreen();
+  });
+
+  it('WhenToTranscribeIsReadOnly', async () => {
+    const t = await setup();
+    await t.render();
+    const before = t.lockedSyncSettings.get();
+    await fireEvent.press(screen.getByText('When to transcribe'));
+    await fireEvent.press(screen.getByText('Right away'));
+    expect(screen.queryByRole('button', { name: /When to transcribe/ })).toBeNull();
+    expect(t.lockedSyncSettings.get()).toEqual(before);
+  });
+
+  it('LockedRowIsRetitledAndStillWritesTheSameSetting', async () => {
+    const t = await setup();
+    await t.render();
+    expect(screen.queryByText('Transcribe and upload')).toBeNull();
+    expect(screen.getByText('While the phone is locked')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('switch', { name: 'While the phone is locked' }));
+    expect(t.lockedSyncSettings.get().transcribeWhileLocked).toBe(false);
   });
 });

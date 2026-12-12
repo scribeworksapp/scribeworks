@@ -32,8 +32,8 @@ export function VocabularySection() {
           title="Vocabulary"
           description={
             vocabulary
-              ? `Applied by server clean-up · synced ${syncedLabel(vocabulary.syncedAt)}`
-              : 'Not synced yet'
+              ? `Names and terms · synced ${syncedLabel(vocabulary.syncedAt)}`
+              : 'Names and terms you use'
           }
           value={vocabulary ? `${vocabulary.counts.all} words` : undefined}
           chevron
@@ -48,7 +48,7 @@ const search: readonly SearchEntry[] = [
   {
     rowId: 'vocabulary.vocabulary',
     title: 'Vocabulary',
-    description: 'Applied by server clean-up',
+    description: 'Names and terms you use',
     keywords: ['words', 'names', 'terms', 'hotwords', 'dictionary'],
   },
 ];

@@ -1,7 +1,8 @@
 import { FileIcon } from '../../../../components/icons';
 import type { VoiceProfilePage } from '../../../../api/voiceProfileTypes';
 
-// The line every state but off ends with: how long it is kept, the law page and the server's own policy.
+// The line none, needs_remake and needs_consent end with: how long it is kept, the law page and the server's own
+// policy. Ready ends with the dated ExpiryLine instead.
 export function RetentionLinks({ page }: { page: VoiceProfilePage }) {
   return (
     <p
