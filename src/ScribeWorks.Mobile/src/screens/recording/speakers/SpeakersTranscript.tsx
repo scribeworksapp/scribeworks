@@ -2,6 +2,7 @@ import type { FC } from 'react';
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { FlatList, type ListRenderItem } from 'react-native';
 import type { RecordingSpeakers } from '../../../core/speakers/SpeakersApi';
+import type { TranscriptRow } from '../cleanup/cleanSegments';
 import type { TranscriptLine } from '../cleanup/LineActions';
 import { SpeakerChips } from './SpeakerChips';
 import { SpeakerTurn } from './SpeakerTurns';
@@ -16,6 +17,9 @@ export interface SpeakersTranscriptProps {
   onName(speakerId: string): void;
   // A long press on a line opens its actions (P12).
   onLineLongPress?(line: TranscriptLine): void;
+  // The clean line for each segment index, when the Clean version is on show. Keep it the same object between renders
+  // so a player report does not redraw every turn.
+  cleanLines?: ReadonlyMap<number, TranscriptRow>;
 }
 
 // A read-only viewer leaves onName out, and names are plain text. SpeakersTranscriptProps keeps onName required, so
@@ -31,6 +35,7 @@ export const SpeakersTranscript: FC<ReadOnlySpeakersTranscriptProps> = ({
   onSeek,
   onName,
   onLineLongPress,
+  cleanLines,
 }) => {
   const list = useRef<FlatList<Turn>>(null);
   const retry = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -66,12 +71,23 @@ export const SpeakersTranscript: FC<ReadOnlySpeakersTranscriptProps> = ({
           item.lines.some((l) => l.index === playingSegmentIndex) ? playingSegmentIndex : -1
         }
         longestMs={longestMs}
+        cleanLines={cleanLines}
         onSeek={seek}
         onName={canName ? name : undefined}
         onLineLongPress={canLongPress ? longPress : undefined}
       />
     ),
-    [rows, playingSegmentIndex, longestMs, seek, name, longPress, canName, canLongPress],
+    [
+      rows,
+      playingSegmentIndex,
+      longestMs,
+      seek,
+      name,
+      longPress,
+      canName,
+      canLongPress,
+      cleanLines,
+    ],
   );
 
   const jumpTo = (speakerId: string) => {
