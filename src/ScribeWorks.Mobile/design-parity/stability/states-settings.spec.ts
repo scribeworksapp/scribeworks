@@ -45,11 +45,13 @@ for (const [name, screen, size, kind] of [
         ],
       });
       await expectReaches(page, screen, 'speech-model-row', [
-        ['missing', `${size} · ${kind}`],
-        ['downloading:0.3', ' of '],
-        ['failed', `${size} · ${kind}`],
-        ['ready', `${size} · ${kind}`],
+        ['missing', 'Not downloaded'],
+        ['downloading:0.3', 'Downloading'],
+        ['failed', 'Download failed'],
+        ['ready', 'Ready'],
       ]);
+      // The grey line is the same in three states: it holds the size and what the model covers, not a state word.
+      await expect(page.getByTestId('speech-model-row')).toContainText(`${size} · ${kind}`);
     },
   );
 }
@@ -66,7 +68,7 @@ perScale('speaker models row keeps its height in every state', async (page, font
     ['missing', 'Not downloaded'],
     ['downloading:0.3', '10 of 34 MB'],
     ['failed', 'Download failed'],
-    ['ready', 'On this phone'],
+    ['ready', 'Ready'],
   ]);
 });
 
@@ -153,15 +155,12 @@ for (const [name, screen] of [
   });
 }
 
-perScale(
-  'wizard model list and the row under it keep their place in every state',
-  async (page, fontScale) => {
-    const screen = 'stab-states-settings-step';
-    await expectRadiosKeepPlace(page, screen, fontScale);
-    await page.goto(`/?screen=${screen}&live=missing`);
-    await expect(page.getByText('Download now').first()).toBeVisible();
-  },
-);
+perScale('wizard model list keeps its place in every state', async (page, fontScale) => {
+  const screen = 'stab-states-settings-step';
+  await expectRadiosKeepPlace(page, screen, fontScale);
+  await page.goto(`/?screen=${screen}&live=missing`);
+  await expect(page.getByText('Download now').first()).toBeVisible();
+});
 
 perScale('suggestion row keeps its height in every state', async (page, fontScale) => {
   const screen = 'stab-states-settings-suggestion';

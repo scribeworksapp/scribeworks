@@ -105,12 +105,14 @@ function ModelRow() {
 
         <View style={styles.actions} testID="speech-model-actions">
           {selectedState.status === 'ready' ? (
-            <Button
-              variant="quiet"
-              size="small"
-              label="Change model"
-              onPress={() => setPicking(true)}
-            />
+            <View style={styles.quiet}>
+              <Button
+                variant="quiet"
+                size="small"
+                label="Change model"
+                onPress={() => setPicking(true)}
+              />
+            </View>
           ) : (
             <Button
               variant="primary"
@@ -175,6 +177,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.l,
     paddingBottom: space.m,
   },
+  // The quiet button has no edge: its text lines up with the card's other text, by taking back its own side padding.
+  quiet: { marginLeft: -12 },
   error: { paddingHorizontal: space.l, paddingBottom: space.m },
   stack: { gap: space.m },
 });
