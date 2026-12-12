@@ -127,6 +127,20 @@ export function createHttpRecordingsApi(
         body: JSON.stringify(body),
       });
     },
+    async replaceTranscript(serverId, body) {
+      try {
+        await send(`/api/recordings/${encodeURIComponent(serverId)}/transcript`, {
+          method: 'PUT',
+          headers: jsonHeaders,
+          body: JSON.stringify(body),
+        });
+      } catch (error) {
+        // The server is still working on this recording's speakers, clean-up or summary: try again later.
+        if (error instanceof ApiFailure && error.status === 409)
+          throw new ApiFailure('server', 409, error.message);
+        throw error;
+      }
+    },
     async putAudio(id, uri, mimeType) {
       const { base } = current();
       const auth = await authHeaders.headers();

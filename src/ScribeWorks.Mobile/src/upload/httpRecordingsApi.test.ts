@@ -143,6 +143,33 @@ describe('api', () => {
     expect(await failure(down.api.putPhoneSpeakers('r1', body))).toBe('offline');
   });
 
+  it('replaceTranscript sends the K7 golden as a PUT to the transcript route', async () => {
+    const { api, calls } = apiWith(() => ({ status: 204 }));
+    const body = golden('recordings/replace-transcript-request.json') as never;
+    await api.replaceTranscript('r 1', body);
+    expect(calls[0].url).toBe('https://scribe.example.com/api/app/recordings/r%201/transcript');
+    expect(calls[0].init?.method).toBe('PUT');
+    expect(calls[0].init?.headers).toMatchObject({
+      Authorization: 'Bearer swd_secret',
+      'Content-Type': 'application/json',
+    });
+    const sent = JSON.parse(calls[0].init?.body as string);
+    expect(sent).toEqual(body);
+    expect(shapeDiff(sent, body)).toEqual([]);
+  });
+
+  it('replaceTranscript maps a 409 to server (retried) and a 404 to client (not retried)', async () => {
+    const body = golden('recordings/replace-transcript-request.json') as never;
+    const busy = apiWith(() => ({ status: 409, body: { error: 'transcript_busy' } }));
+    const busyError = await busy.api.replaceTranscript('r1', body).catch((e: unknown) => e);
+    expect(busyError).toMatchObject({ kind: 'server', status: 409 });
+    const missing = apiWith(() => ({ status: 404, body: { error: 'not_found' } }));
+    const missingError = await missing.api.replaceTranscript('r1', body).catch((e: unknown) => e);
+    expect(missingError).toMatchObject({ kind: 'client', status: 404 });
+    const down = apiWith(() => new TypeError('Network request failed'));
+    expect(await failure(down.api.replaceTranscript('r1', body))).toBe('offline');
+  });
+
   it('create request with speakers matches the C5 golden', async () => {
     const { api, calls } = apiWith(() => ({
       status: 201,
