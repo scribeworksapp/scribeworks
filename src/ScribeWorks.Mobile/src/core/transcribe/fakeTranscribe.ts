@@ -52,7 +52,7 @@ const fakeCatalog: ModelInfo[] = [
     id: 'gigaspeech2-thai',
     name: 'GigaSpeech 2 Thai',
     shortName: 'GigaSpeech 2 Thai',
-    sizeLabel: '197 MB',
+    sizeLabel: '157 MB',
     engine: 'transducer',
     languages: ['th'],
   },
@@ -68,7 +68,7 @@ const fakeCatalog: ModelInfo[] = [
     id: 'parakeet-tdt-0.6b-int8',
     name: 'Parakeet TDT 0.6B',
     shortName: 'Parakeet',
-    sizeLabel: '640 MB',
+    sizeLabel: '671 MB',
     engine: 'nemo_transducer',
     languages: [
       'bg',

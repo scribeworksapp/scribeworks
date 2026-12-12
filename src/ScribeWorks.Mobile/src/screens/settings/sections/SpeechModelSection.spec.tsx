@@ -119,7 +119,7 @@ describe('speech model suggestions and the missing default language', () => {
       ]),
     );
     expect(screen.getByText('Suggested for Thai: GigaSpeech 2 Thai')).toBeOnTheScreen();
-    expect(screen.getByText('197 MB · English words may come out wrong')).toBeOnTheScreen();
+    expect(screen.getByText('157 MB · English words may come out wrong')).toBeOnTheScreen();
     await act(() => models.setLanguages([{ code: 'en', on: true }]));
     expect(screen.queryByText(/^Suggested for Thai/)).toBeNull();
     expect(models.selectedId()).toBe('whisper-small');
