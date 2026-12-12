@@ -14,8 +14,9 @@ public static class MeaningGuard
     public const double LIGHT_THRESHOLD = 0.75;
     public const double POLISHED_THRESHOLD = 0.55;
 
-    // The other direction: words the model added. A line that gains this share of new content words, and at least 3 of them, is
-    // not the line that was said (Polished may reword, so it has no limit).
+    // The other direction: a line that gains this share of new content words, and at least 3 of them, is not the line that was
+    // said (Polished may reword, so it has no limit). In Light and Verbatim a figure that was changed, dropped or invented also
+    // fails the line; Polished may write "15" for "fifteen".
     public const double VERBATIM_MAX_ADDED = 0.1;
     public const double LIGHT_MAX_ADDED = 0.15;
     private const int MIN_ADDED_WORDS = 3;
@@ -57,9 +58,15 @@ public static class MeaningGuard
         var limit = mode switch { CleanupMode.Verbatim => VERBATIM_MAX_ADDED, CleanupMode.Light => LIGHT_MAX_ADDED, _ => 1.0 };
         var rawWords = Words(raw).ToHashSet(StringComparer.Ordinal);
         var cleanWords = ContentWords(clean);
+        if (mode != CleanupMode.Polished && !NumbersOf(rawWords).SetEquals(NumbersOf(cleanWords)))
+        {
+            return true;
+        }
         var added = cleanWords.Count(w => !rawWords.Contains(w));
         return added >= MIN_ADDED_WORDS && (double)added / cleanWords.Count > limit;
     }
+
+    private static HashSet<string> NumbersOf(IEnumerable<string> words) => [.. words.Where(w => w.Any(char.IsDigit))];
 
     private static List<string> ContentWords(string text) => [.. Words(text).Where(w => !Fillers.Contains(w))];
 

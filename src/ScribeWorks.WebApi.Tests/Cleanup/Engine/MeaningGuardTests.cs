@@ -103,4 +103,15 @@ public class MeaningGuardTests
         MeaningGuard.Keep(raw, clean, CleanupMode.Polished).ShouldBeTrue();
         MeaningGuard.Keep(raw, "Before that, someone needs to check the extensions: the PostgreSQL upgrade fails if one is missing.", CleanupMode.Light).ShouldBeTrue();
     }
+
+    [Test]
+    public void MeaningGuard_WhenLightOrVerbatimChangesOrDropsAFigure_ShouldNotKeepTheLine()
+    {
+        var raw = "so today it is all about locks which is how the planner works without blocking each other. Point 88.";
+
+        MeaningGuard.Keep(raw, "So today it is all about locks, which is how the planner works without blocking each other. Point 80.", CleanupMode.Light).ShouldBeFalse();
+        MeaningGuard.Keep(raw, "So today it is all about locks, which is how the planner works without blocking each other.", CleanupMode.Verbatim).ShouldBeFalse();
+        MeaningGuard.Keep(raw, "So today it is all about locks, which is how the planner works without blocking each other. Point 88.", CleanupMode.Light).ShouldBeTrue();
+        MeaningGuard.Keep("we do it in fifteen days", "We do it in 15 days.", CleanupMode.Polished).ShouldBeTrue();
+    }
 }
