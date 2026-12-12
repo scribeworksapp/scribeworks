@@ -6,15 +6,15 @@ describe('model catalog', () => {
   it('has the four speech models, by id', () => {
     expect(modelCatalog.map((m) => m.info.id)).toEqual([
       'whisper-small',
-      'parakeet-tdt-0.6b-int8',
       'gigaspeech2-thai',
       'sense-voice-small',
+      'parakeet-tdt-0.6b-int8',
     ]);
     expect(modelCatalog.map((m) => m.info.engine)).toEqual([
       'whisper',
-      'nemo_transducer',
       'transducer',
       'sense_voice',
+      'nemo_transducer',
     ]);
   });
 
@@ -36,7 +36,9 @@ describe('model catalog', () => {
   });
 
   it('has Whisper know every language, and Parakeet 25', () => {
-    const [whisper, parakeet] = modelCatalog.map((m) => m.info);
+    const byId = (id: string) => modelCatalog.find((m) => m.info.id === id)!.info;
+    const whisper = byId('whisper-small');
+    const parakeet = byId('parakeet-tdt-0.6b-int8');
     expect(whisper.languages).toHaveLength(languages.length);
     expect(parakeet.languages).toHaveLength(25);
   });

@@ -184,17 +184,6 @@ export const modelCatalog: CatalogModel[] = [
   },
   {
     info: {
-      id: 'parakeet-tdt-0.6b-int8',
-      name: 'Parakeet TDT 0.6B',
-      shortName: 'Parakeet',
-      sizeLabel: sizeLabel(parakeetFiles),
-      engine: 'nemo_transducer',
-      languages: parakeetLanguages,
-    },
-    files: parakeetFiles,
-  },
-  {
-    info: {
       id: 'gigaspeech2-thai',
       name: 'GigaSpeech 2 Thai',
       shortName: 'GigaSpeech 2 Thai',
@@ -214,6 +203,17 @@ export const modelCatalog: CatalogModel[] = [
       languages: ['zh', 'en', 'ja', 'ko', 'yue'],
     },
     files: senseVoiceFiles,
+  },
+  {
+    info: {
+      id: 'parakeet-tdt-0.6b-int8',
+      name: 'Parakeet TDT 0.6B',
+      shortName: 'Parakeet',
+      sizeLabel: sizeLabel(parakeetFiles),
+      engine: 'nemo_transducer',
+      languages: parakeetLanguages,
+    },
+    files: parakeetFiles,
   },
 ];
 
