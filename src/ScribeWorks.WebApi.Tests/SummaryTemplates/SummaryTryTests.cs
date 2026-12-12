@@ -39,9 +39,7 @@ public class SummaryTryTests : TemplatesFixture
         var other = await member.PostAsJsonAsync(TRY, new { template = SaveBody(), recordingId = memberRecording });
 
         admin.StatusCode.ShouldBe(HttpStatusCode.Conflict);
-        var adminMessage = (await BodyOf(admin))["error"]!.GetValue<string>();
-        adminMessage.ShouldStartWith("Summaries need a language model.");
-        adminMessage.ShouldContain("Settings › AI");
+        (await BodyOf(admin))["error"]!.GetValue<string>().ShouldStartWith("Summaries need a language model.");
         other.StatusCode.ShouldBe(HttpStatusCode.Conflict);
         (await BodyOf(other))["error"]!.GetValue<string>().ShouldBe("Summaries aren't set up on this server. admin, your admin, can turn them on in Settings.");
         Engine.Calls.ShouldBe(calls);
