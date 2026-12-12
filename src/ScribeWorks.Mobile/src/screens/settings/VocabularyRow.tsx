@@ -1,6 +1,16 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import type { PhoneVocabularyRow } from '../../core/vocabulary/types';
-import { fonts, Icon, useTheme } from '../../theme';
+import {
+  chromeText,
+  fonts,
+  Icon,
+  radius,
+  size,
+  space,
+  Tappable,
+  type,
+  useTheme,
+} from '../../theme';
 
 function detailOf(row: PhoneVocabularyRow): string {
   const parts = [row.heardAs.length > 0 ? `heard as ${row.heardAs.join(', ')}` : 'spelling only'];
@@ -9,7 +19,40 @@ function detailOf(row: PhoneVocabularyRow): string {
   return parts.join(' · ');
 }
 
-// One word of the merged list. The server's words are locked; tapping one of yours calls onEdit.
+// The right edge of a row: the lock pill for a server word, "New", or how often the word was applied.
+function Trailing({ row }: { row: PhoneVocabularyRow }) {
+  const { colors } = useTheme();
+  if (row.locked) {
+    return (
+      <View
+        testID="vocabulary-lock"
+        accessible
+        accessibilityLabel="Locked, set by an admin"
+        style={[styles.pill, { borderColor: colors.edgeStrong }]}
+      >
+        <View testID="vocabulary-lock-icon">
+          <Icon name="lock" color={colors.inkMuted} size={14} />
+        </View>
+        <Text {...chromeText} style={[type.caption, { color: colors.inkMuted }]}>
+          Server
+        </Text>
+      </View>
+    );
+  }
+  if (row.isNew) {
+    return (
+      <View style={[styles.pill, { backgroundColor: colors.okSoft, borderColor: colors.okSoft }]}>
+        <Text {...chromeText} style={[type.caption, { color: colors.ok }]}>
+          New
+        </Text>
+      </View>
+    );
+  }
+  return <Text style={[type.small, { color: colors.inkMuted }]}>{row.appliedLabel}</Text>;
+}
+
+// One word of the merged list (P7): 58 high, the word in bold over what it is heard as. The server's words are locked;
+// tapping one of yours calls onEdit.
 export function VocabularyRow({
   row,
   last,
@@ -20,44 +63,32 @@ export function VocabularyRow({
   onEdit: (row: PhoneVocabularyRow) => void;
 }) {
   const { colors } = useTheme();
-  const style = [styles.row, { borderColor: colors.edge }, last && styles.last];
+  const frame = [styles.row, { borderColor: colors.edge }, last && styles.last];
   const body = (
     <>
-      <View style={styles.grow}>
-        <Text style={[styles.word, { color: colors.ink }]}>{row.writeAs}</Text>
-        <Text style={[styles.detail, { color: colors.inkMuted }]}>{detailOf(row)}</Text>
+      <View style={styles.text}>
+        <Text numberOfLines={1} style={[type.body, { color: colors.ink, fontFamily: fonts.bold }]}>
+          {row.writeAs}
+        </Text>
+        <Text numberOfLines={1} style={[type.small, { color: colors.inkMuted }]}>
+          {detailOf(row)}
+        </Text>
       </View>
-      {row.locked ? (
-        <View
-          testID="vocabulary-lock"
-          accessible
-          accessibilityLabel="Locked, set by an admin"
-          style={[styles.pill, { borderColor: colors.edgeStrong }]}
-        >
-          <View testID="vocabulary-lock-icon">
-            <Icon name="lock" color={colors.inkMuted} size={16} />
-          </View>
-          <Text style={[styles.pillText, { color: colors.inkMuted }]}>Server</Text>
-        </View>
-      ) : row.isNew ? (
-        <View style={[styles.pill, { backgroundColor: colors.okSoft, borderColor: colors.okSoft }]}>
-          <Text style={[styles.pillText, { color: colors.ok }]}>New</Text>
-        </View>
-      ) : (
-        <Text style={[styles.count, { color: colors.inkMuted }]}>{row.appliedLabel}</Text>
-      )}
+      <Trailing row={row} />
     </>
   );
-  if (row.locked) return <View style={style}>{body}</View>;
+  if (row.locked) return <View style={frame}>{body}</View>;
   return (
-    <Pressable
+    <Tappable
+      shape="row"
       accessibilityRole="button"
       accessibilityLabel={`Edit ${row.writeAs}`}
-      style={style}
+      style={frame}
+      pressedStyle={{ backgroundColor: colors.edge }}
       onPress={() => onEdit(row)}
     >
       {body}
-    </Pressable>
+    </Tappable>
   );
 }
 
@@ -65,24 +96,20 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    paddingHorizontal: 20,
-    paddingVertical: 14,
+    gap: space.m,
+    height: size.listRow2,
+    paddingHorizontal: space.l,
     borderBottomWidth: 1,
   },
+  text: { flex: 1 },
   last: { borderBottomWidth: 0 },
-  grow: { flex: 1 },
-  word: { fontFamily: fonts.bold, fontSize: 18 },
-  detail: { fontFamily: fonts.regular, fontSize: 15 },
   pill: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: space.xs,
     borderWidth: 1,
-    borderRadius: 999,
-    paddingHorizontal: 12,
-    paddingVertical: 4,
+    borderRadius: radius.pill,
+    paddingHorizontal: space.m,
+    paddingVertical: space.xs,
   },
-  pillText: { fontFamily: fonts.semibold, fontSize: 14 },
-  count: { fontFamily: fonts.regular, fontSize: 15 },
 });

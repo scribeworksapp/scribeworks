@@ -1,5 +1,6 @@
 import { createFakeLiveConnection } from '@scribeworks/core/testing';
 import { createFakeAudioDecoder } from '../core/audio/fakeAudioDecoder';
+import { createFakeHapticsSettings } from '../core/haptics/fakeHapticsSettings';
 import { createFakeLockCardPresenter } from '../core/lockedSync/fakeLockCardPresenter';
 import { createFakeLockedSync } from '../core/lockedSync/fakeLockedSync';
 import { createFakeLockedSyncSettings } from '../core/lockedSync/fakeLockedSyncSettings';
@@ -67,6 +68,7 @@ export function createCoreFakeServices(): Services {
     power: createFakePowerPolicy(),
     models: createFakeModelStore(),
     uploadSettings: createFakeUploadSettings(),
+    hapticsSettings: createFakeHapticsSettings(),
     nearbyDevices: createFakeNearbyDevicesStore(),
     deviceSources: createFakeDeviceSources(),
     deviceDiscovery: createFakeDeviceDiscovery(),

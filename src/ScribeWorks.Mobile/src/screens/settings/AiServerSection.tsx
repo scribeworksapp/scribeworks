@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import type { AiSettingsView } from '../../core/ai/AiApi';
 import { useServices } from '../../services/ServicesProvider';
-import { fonts, useTheme } from '../../theme';
+import { radius, SectionHeader, SettingsRow, space, type, useTheme } from '../../theme';
 import { WherePill } from './ai/WherePill';
 
 // P10: the "AI on your server" group of Settings, read-only. Nothing shows until the server answers; if it can't,
@@ -30,44 +30,40 @@ export function AiServerSection() {
 
   return (
     <View style={styles.group} testID="ai-server-section">
-      <Text style={[styles.header, { color: colors.inkMuted }]}>AI ON YOUR SERVER</Text>
+      <SectionHeader label="AI on your server" />
       <View style={[styles.root, { backgroundColor: colors.panel, borderColor: colors.edge }]}>
         {!settings ? (
-          <Text style={[styles.desc, styles.message, { color: colors.inkMuted }]}>
+          <Text style={[type.small, styles.message, { color: colors.inkMuted }]}>
             {"Couldn't load the AI settings. They show here once the server answers."}
           </Text>
         ) : settings.notSetUp ? (
           <View style={styles.message}>
-            <Text style={[styles.title, { color: colors.ink }]}>
+            <Text style={[type.body, { color: colors.ink }]}>
               {"AI isn't set up on your server"}
             </Text>
             {settings.notSetUpNote ? (
-              <Text style={[styles.desc, { color: colors.inkMuted }]}>{settings.notSetUpNote}</Text>
+              <Text style={[type.small, { color: colors.inkMuted }]}>{settings.notSetUpNote}</Text>
             ) : null}
           </View>
         ) : (
           tasks.map((task, i) => (
             <View
               key={task.task}
-              style={[
-                styles.row,
-                { borderColor: colors.edge },
-                i === tasks.length - 1 && styles.last,
-              ]}
+              style={i > 0 ? [styles.divider, { borderColor: colors.edge }] : undefined}
             >
-              <View style={styles.grow}>
-                <Text style={[styles.title, { color: colors.ink }]}>{task.taskLabel}</Text>
-                <Text style={[styles.desc, { color: colors.inkMuted }]}>
-                  {task.model ? `${task.modelLabel} · ${task.providerName}` : 'No model yet'}
-                </Text>
-              </View>
-              {task.where ? <WherePill where={task.where} /> : null}
+              <SettingsRow
+                title={task.taskLabel}
+                description={
+                  task.model ? `${task.modelLabel} · ${task.providerName}` : 'No model yet'
+                }
+                right={task.where ? <WherePill where={task.where} /> : undefined}
+              />
             </View>
           ))
         )}
       </View>
       {settings ? (
-        <Text style={[styles.desc, styles.footer, { color: colors.inkMuted }]}>
+        <Text style={[type.meta, styles.footer, { color: colors.inkMuted }]}>
           {`${settings.privacyNote} Change models on the web, in Settings › AI.`}
         </Text>
       ) : null}
@@ -76,21 +72,9 @@ export function AiServerSection() {
 }
 
 const styles = StyleSheet.create({
-  group: { gap: 8 },
-  header: { fontFamily: fonts.bold, fontSize: 14, letterSpacing: 1, paddingHorizontal: 4 },
-  root: { borderWidth: 1, borderRadius: 20, overflow: 'hidden' },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 20,
-    paddingVertical: 20,
-    gap: 12,
-    borderBottomWidth: 1,
-  },
-  last: { borderBottomWidth: 0 },
-  grow: { flex: 1 },
-  title: { fontFamily: fonts.bold, fontSize: 18 },
-  desc: { fontFamily: fonts.regular, fontSize: 16 },
-  message: { padding: 20 },
-  footer: { paddingHorizontal: 4 },
+  group: { gap: 0 },
+  root: { borderWidth: StyleSheet.hairlineWidth, borderRadius: radius.card, overflow: 'hidden' },
+  divider: { borderTopWidth: StyleSheet.hairlineWidth },
+  message: { padding: space.l },
+  footer: { paddingHorizontal: space.xs, paddingTop: space.s },
 });

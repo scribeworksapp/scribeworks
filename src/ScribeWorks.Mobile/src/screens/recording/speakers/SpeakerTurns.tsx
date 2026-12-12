@@ -1,9 +1,9 @@
 import type { FC, ReactNode } from 'react';
-import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import type { SpeakerRow } from '../../../core/speakers/SpeakersApi';
-import { fonts, useTheme } from '../../../theme';
-import { SpeakerAvatar } from './SpeakerAvatar';
+import { chromeText, fonts, mono, space, Tappable, type, useTheme } from '../../../theme';
 import type { TranscriptLine } from '../cleanup/LineActions';
+import { transcriptTime } from '../transcriptTime';
 import type { Turn } from './turns';
 
 export interface SpeakerTurnProps {
@@ -15,11 +15,13 @@ export interface SpeakerTurnProps {
   onName?(speakerId: string): void;
   // A long press on a line opens its actions (P12). Left out, lines have no long press.
   onLineLongPress?(line: TranscriptLine): void;
-  // Drawn after the name (and after "Name"), e.g. the You mark.
+  // Drawn after the name, e.g. the You mark.
   badge?: ReactNode;
+  // The start of the last line of the recording, which sets the time column's width. Left out, this turn's own.
+  longestMs?: number;
 }
 
-// One turn: the speaker's avatar and name, then their lines.
+// One turn: its lines, each with a muted time, and the speaker's tinted name starting the first one (D2).
 export const SpeakerTurn: FC<SpeakerTurnProps> = ({
   turn,
   row,
@@ -28,88 +30,83 @@ export const SpeakerTurn: FC<SpeakerTurnProps> = ({
   onName,
   onLineLongPress,
   badge,
+  longestMs,
 }) => {
   const { colors } = useTheme();
-  const Wrapper = onName ? Pressable : View;
+  const longest = longestMs ?? turn.lines.reduce((m, l) => Math.max(m, l.startMs), 0);
+  const tint = row ? (colors.speakerTints[row.tint] ?? colors.speakerTints[0]) : undefined;
   return (
-    <View style={[styles.turn, { borderColor: colors.edge }]}>
-      {turn.showHeader && row && (
-        <Wrapper
-          testID={`speaker-name-${row.id}`}
-          {...(onName
-            ? {
-                accessibilityRole: 'button' as const,
-                accessibilityLabel: `Name ${row.label}`,
-                onPress: () => onName(row.id),
+    <View style={styles.turn}>
+      {turn.lines.map((line, at) => {
+        const playing = line.index === playingIndex;
+        const time = transcriptTime(line.startMs, longest);
+        return (
+          <View key={line.index} testID={`transcript-line-${line.index}`}>
+            <Tappable
+              testID={`speaker-line-${line.index}`}
+              accessibilityRole="button"
+              accessibilityState={{ selected: playing }}
+              haptic="selection"
+              onPress={() => onSeek(line.startMs)}
+              onLongPress={
+                onLineLongPress
+                  ? () =>
+                      onLineLongPress({ index: line.index, startMs: line.startMs, text: line.text })
+                  : undefined
               }
-            : { accessible: true, accessibilityLabel: row.label })}
-          style={styles.header}
-        >
-          <SpeakerAvatar row={row} size={26} />
-          <Text
-            style={{
-              color: row.name ? colors.ink : colors.inkMuted,
-              fontFamily: row.name ? fonts.bold : fonts.regular,
-              fontStyle: row.name ? 'normal' : 'italic',
-              fontSize: 17,
-            }}
-          >
-            {row.label}
-          </Text>
-          {!row.name && onName && (
-            <Text style={{ color: colors.signalText, fontFamily: fonts.bold, fontSize: 15 }}>
-              Name
-            </Text>
-          )}
-          {badge}
-        </Wrapper>
-      )}
-      {turn.lines.map((line) => (
-        <Pressable
-          key={line.index}
-          testID={`speaker-line-${line.index}`}
-          accessibilityRole="button"
-          accessibilityState={{ selected: line.index === playingIndex }}
-          onPress={() => onSeek(line.startMs)}
-          onLongPress={
-            onLineLongPress
-              ? () => onLineLongPress({ index: line.index, startMs: line.startMs, text: line.text })
-              : undefined
-          }
-          style={[
-            styles.line,
-            line.index === playingIndex && { backgroundColor: colors.signalSoft },
-          ]}
-        >
-          <Text
-            style={[
-              styles.time,
-              line.index === playingIndex
-                ? { color: colors.signalText, fontWeight: '700' }
-                : { color: colors.inkMuted },
-            ]}
-          >
-            {line.timeLabel}
-          </Text>
-          <Text style={[styles.text, { color: colors.ink }]}>{line.text}</Text>
-        </Pressable>
-      ))}
+              style={[styles.line, playing && { backgroundColor: colors.signalSoft }]}
+            >
+              <Text
+                {...chromeText}
+                style={[
+                  styles.time,
+                  { width: time.width },
+                  { color: playing ? colors.signalText : colors.inkMuted },
+                ]}
+              >
+                {time.label}
+              </Text>
+              <Text style={[styles.text, { color: colors.ink }]}>
+                {at === 0 && turn.showHeader && row && tint ? (
+                  <>
+                    <Text
+                      testID={`speaker-name-${row.id}`}
+                      accessibilityRole={onName ? 'button' : undefined}
+                      accessibilityLabel={onName ? `Name ${row.label}` : row.label}
+                      onPress={onName ? () => onName(row.id) : undefined}
+                      style={[
+                        styles.name,
+                        row.name
+                          ? { color: tint.fg, fontFamily: fonts.bold }
+                          : { color: colors.inkMuted, fontStyle: 'italic', ...styles.unnamed },
+                      ]}
+                    >
+                      {row.label}
+                      {badge}
+                    </Text>{' '}
+                  </>
+                ) : null}
+                <Text>{line.text}</Text>
+              </Text>
+            </Tappable>
+          </View>
+        );
+      })}
     </View>
   );
 };
 
-const mono = Platform.select({ ios: 'Menlo', default: 'monospace' });
-
 const styles = StyleSheet.create({
-  turn: { paddingVertical: 8, borderTopWidth: StyleSheet.hairlineWidth },
-  header: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16 },
+  turn: { marginTop: space.s },
   line: {
     flexDirection: 'row',
-    gap: 16,
-    paddingVertical: 8,
-    paddingHorizontal: 16,
-    borderRadius: 12,
+    gap: space.m,
+    paddingVertical: space.xs,
+    paddingHorizontal: space.s,
   },
-  time: { width: 76, fontSize: 15, lineHeight: 28, fontFamily: mono },
-  text: { flex: 1, fontSize: 20, lineHeight: 28, fontFamily: fonts.regular },
+  time: { ...type.small, lineHeight: type.transcript.lineHeight, fontFamily: mono },
+  text: { ...type.transcript, flex: 1 },
+  name: { ...type.body, lineHeight: type.transcript.lineHeight },
+  // Unnamed: the dotted underline says it can be named.
+  unnamed: { textDecorationLine: 'underline', textDecorationStyle: 'dotted' },
 });

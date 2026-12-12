@@ -1,4 +1,4 @@
-// HH:MM:SS for transcript times and the player clock ("00:01:47"). Plain arithmetic on milliseconds, no Date.
+// HH:MM:SS ("00:01:47"); the player clock and transcript times use playerClock (m:ss). Plain arithmetic on milliseconds, no Date.
 export function clockLabel(ms: number): string {
   const total = Number.isFinite(ms) ? Math.max(0, Math.floor(ms / 1000)) : 0;
   const pad = (n: number) => String(n).padStart(2, '0');

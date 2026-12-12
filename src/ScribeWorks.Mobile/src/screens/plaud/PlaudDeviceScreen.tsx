@@ -1,26 +1,75 @@
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
-import {
-  Alert,
-  Platform,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Switch,
-  Text,
-  View,
-} from 'react-native';
+import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { NearbyDevice } from '../../core/devices/NearbyDevicesStore';
 import type { DeviceInfo, DeviceRecordingItem } from '../../core/sources/DeviceSource';
 import { useServices } from '../../services/ServicesProvider';
-import { fonts, Icon, useTheme } from '../../theme';
+import {
+  BottomSheet,
+  Button,
+  chromeText,
+  IconButton,
+  ListRow,
+  mono,
+  ProgressBar,
+  radius,
+  SectionHeader,
+  SettingsRow,
+  SheetRow,
+  space,
+  Toggle,
+  type,
+  useTheme,
+  useToast,
+} from '../../theme';
+import type { ThemeColors } from '../../theme';
 import { screenTestIds } from '../screenTestIds';
-import { deviceClockLabel, deviceRowLabel, deviceRowStates, sizeLabel } from './deviceRows';
+import {
+  deviceClockLabel,
+  deviceRowLabel,
+  deviceRowStates,
+  type DeviceRowState,
+  sizeLabel,
+} from './deviceRows';
 
-// P8: one paired Plaud: its state, the two copy switches (D9, D10), what is on it, and Forget in the ⋯ menu.
+// One word on a tinted pill (Nearby, Copying 33%, Next), or an outlined one once copied.
+function Pill(props: { text: string; tone: 'ok' | 'info' | 'wait'; testID?: string }) {
+  const { colors } = useTheme();
+  const palette: Record<typeof props.tone, { fg: string; bg: string }> = {
+    ok: { fg: colors.ok, bg: colors.okSoft },
+    info: { fg: colors.info, bg: colors.infoSoft },
+    wait: { fg: colors.wait, bg: colors.waitSoft },
+  };
+  const { fg, bg } = palette[props.tone];
+  return (
+    <Text
+      {...chromeText}
+      testID={props.testID}
+      style={[type.caption, styles.pill, { color: fg, backgroundColor: bg }]}
+    >
+      {props.text}
+    </Text>
+  );
+}
+
+function CopiedPill({ colors }: { colors: ThemeColors }) {
+  return (
+    <View
+      style={[styles.pill, styles.copied, { borderColor: colors.edgeStrong }]}
+      testID="copied-pill"
+    >
+      <Text {...chromeText} style={[type.caption, { color: colors.inkMuted }]}>
+        {'✓ Copied'}
+      </Text>
+    </View>
+  );
+}
+
+// P8: one paired recorder: its state, the two copy switches (D9, D10), what is on it, and Forget in the ⋯ sheet.
 export function PlaudDeviceScreen() {
-  const { colors, scheme } = useTheme();
+  const { colors } = useTheme();
   const router = useRouter();
+  const toast = useToast();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { deviceSources, nearbyDevices } = useServices();
   const [, rerender] = useState(0);
@@ -65,26 +114,28 @@ export function PlaudDeviceScreen() {
     };
   }, [source, unlocked]);
 
-  const root = [styles.root, { backgroundColor: colors.ground }];
   if (!source) {
     return (
-      <View style={root} testID={screenTestIds.plaudDevice}>
-        <Text style={[styles.name, { color: colors.ink }]}>This recorder isn&apos;t connected</Text>
-        <Pressable accessibilityRole="button" onPress={() => router.push('/plaud/connect')}>
-          <Text style={{ color: colors.signalText, fontFamily: fonts.bold }}>
-            Connect a recorder
-          </Text>
-        </Pressable>
+      <View
+        style={[styles.missing, { backgroundColor: colors.ground }]}
+        testID={screenTestIds.plaudDevice}
+      >
+        <Text style={[type.title, { color: colors.ink }]}>This recorder isn&apos;t connected</Text>
+        <Button
+          variant="primary"
+          label="Connect a recorder"
+          onPress={() => router.push('/plaud/connect')}
+        />
       </View>
     );
   }
 
   const settings = source.settings();
-  const track = { false: colors.edge, true: colors.ok };
-  const thumb = (on: boolean) => (on || scheme === 'light' ? '#ffffff' : colors.edgeStrong);
   const battery = nearby?.batteryPct ?? info.batteryPct;
   const states = deviceRowStates(items, nearby?.state === 'copying');
   const newCount = states.filter((s) => s !== 'copied').length;
+  const percent = Math.round((nearby?.progress ?? 0) * 100);
+  const saveFailed = () => toast.show("Couldn't save that. Try again.", { tone: 'error' });
 
   const forget = () => {
     setMenuOpen(false);
@@ -100,240 +151,143 @@ export function PlaudDeviceScreen() {
     ]);
   };
 
+  const rowRight = (state: DeviceRowState) => {
+    if (state === 'copied') return <CopiedPill colors={colors} />;
+    return state === 'copying' ? (
+      <Pill tone="info" text={`Copying ${percent}%`} />
+    ) : (
+      <Pill tone="wait" text="Next" />
+    );
+  };
+
   return (
-    <ScrollView
-      style={{ backgroundColor: colors.ground }}
-      contentContainerStyle={styles.content}
-      testID={screenTestIds.plaudDevice}
-    >
-      <View style={styles.header}>
-        <Text style={[styles.name, styles.grow, { color: colors.ink }]}>{source.name}</Text>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="More"
-          onPress={() => setMenuOpen((open) => !open)}
-          hitSlop={8}
-        >
-          <Icon name="more" color={colors.ink} size={28} />
-        </Pressable>
-      </View>
-      {menuOpen && (
-        <View
-          style={[styles.menu, { backgroundColor: colors.panel, borderColor: colors.edge }]}
-          testID="plaud-device-menu"
-        >
-          <Pressable accessibilityRole="button" onPress={forget} style={styles.menuItem}>
-            <Text style={{ color: colors.danger, fontFamily: fonts.semibold }}>Forget</Text>
-          </Pressable>
+    <>
+      <Stack.Screen
+        options={{
+          title: source.name,
+          headerRight: () => (
+            <IconButton
+              icon="more"
+              accessibilityLabel="More"
+              onPress={() => setMenuOpen((open) => !open)}
+            />
+          ),
+        }}
+      />
+      <ScrollView
+        style={{ backgroundColor: colors.ground }}
+        contentContainerStyle={styles.content}
+        testID={screenTestIds.plaudDevice}
+      >
+        <View style={styles.facts}>
+          {nearby ? <Pill tone="ok" text="Nearby" /> : null}
+          {battery === undefined ? null : (
+            <Text style={[type.small, styles.fixed, { color: colors.inkMuted }]}>
+              {`Battery ${battery}%`}
+            </Text>
+          )}
+          {info.storageUsedPct === undefined ? null : (
+            <Text numberOfLines={1} style={[type.small, styles.shrink, { color: colors.inkMuted }]}>
+              {`\u00b7 Storage ${info.storageUsedPct}% used`}
+            </Text>
+          )}
+          {info.firmware ? (
+            <Text style={[type.small, styles.fixed, { color: colors.inkMuted, fontFamily: mono }]}>
+              fw {info.firmware}
+            </Text>
+          ) : null}
         </View>
-      )}
-      <View style={styles.facts}>
-        {nearby ? (
-          <Text
-            style={[
-              styles.pill,
-              styles.nearby,
-              { color: colors.ok, backgroundColor: colors.okSoft },
-            ]}
-          >
-            Nearby
-          </Text>
-        ) : null}
-        {battery === undefined ? null : (
-          <View style={styles.battery}>
-            <View style={[styles.batteryBody, { borderColor: colors.inkMuted }]}>
-              <View
-                style={[
-                  styles.batteryFill,
-                  { backgroundColor: colors.inkMuted, width: `${Math.min(100, battery)}%` },
-                ]}
+
+        {unlocked ? null : (
+          <ListRow
+            icon="lock"
+            title="Locked: unlock it to copy recordings"
+            chevron
+            onPress={() => router.push('/plaud/connect')}
+          />
+        )}
+
+        <View style={[styles.card, { backgroundColor: colors.panel, borderColor: colors.edge }]}>
+          <SettingsRow
+            title="Copy in the background"
+            description="Whenever it's in range, even with the app closed"
+            right={
+              <Toggle
+                accessibilityLabel="Copy in the background"
+                value={settings.backgroundCopy}
+                onChange={(value) => source.setSettings({ backgroundCopy: value })}
+                onError={saveFailed}
               />
-            </View>
-            <View style={[styles.batteryTip, { backgroundColor: colors.inkMuted }]} />
-            <Text style={[styles.fact, { color: colors.inkMuted }]}>{battery}%</Text>
-          </View>
-        )}
-        {info.storageUsedPct === undefined ? null : (
-          <Text numberOfLines={1} style={[styles.fact, styles.shrink, { color: colors.inkMuted }]}>
-            Storage {info.storageUsedPct}% used
-          </Text>
-        )}
-        {info.firmware ? (
-          <Text style={[styles.mono, { color: colors.inkMuted }]}>fw {info.firmware}</Text>
-        ) : null}
-      </View>
-
-      {unlocked ? null : (
-        <Pressable accessibilityRole="button" onPress={() => router.push('/plaud/connect')}>
-          <Text style={{ color: colors.signalText, fontFamily: fonts.bold }}>
-            Locked: unlock it to copy recordings
-          </Text>
-        </Pressable>
-      )}
-
-      <View style={[styles.card, { backgroundColor: colors.panel, borderColor: colors.edge }]}>
-        <View style={[styles.row, { borderColor: colors.edge }]}>
-          <View style={styles.grow}>
-            <Text style={[styles.title, { color: colors.ink }]}>Copy in the background</Text>
-            <Text style={{ color: colors.inkMuted }}>
-              Whenever it&apos;s in range, even with the app closed
-            </Text>
-          </View>
-          <Switch
-            accessibilityLabel="Copy in the background"
-            value={settings.backgroundCopy}
-            trackColor={track}
-            thumbColor={thumb(settings.backgroundCopy)}
-            onValueChange={(value) => void source.setSettings({ backgroundCopy: value })}
+            }
           />
-        </View>
-        <View style={[styles.row, styles.last]}>
-          <View style={styles.grow}>
-            <Text style={[styles.title, { color: colors.ink }]}>Delete from device after copy</Text>
-            <Text style={{ color: colors.inkMuted }}>
-              Leave off if you also use the recorder&apos;s own app
-            </Text>
+          <View style={{ borderTopColor: colors.edge, borderTopWidth: 1 }}>
+            <SettingsRow
+              title="Delete from device after copy"
+              description="Leave off if you use the recorder's own app"
+              right={
+                <Toggle
+                  accessibilityLabel="Delete from device after copy"
+                  value={settings.deleteAfterCopy}
+                  onChange={(value) => source.setSettings({ deleteAfterCopy: value })}
+                  onError={saveFailed}
+                />
+              }
+            />
           </View>
-          <Switch
-            accessibilityLabel="Delete from device after copy"
-            value={settings.deleteAfterCopy}
-            trackColor={track}
-            thumbColor={thumb(settings.deleteAfterCopy)}
-            onValueChange={(value) => void source.setSettings({ deleteAfterCopy: value })}
-          />
         </View>
-      </View>
 
-      {items.length > 0 ? (
-        <>
-          <Text style={[styles.section, { color: colors.inkMuted }]}>
-            ON THE DEVICE · {newCount} NEW
-          </Text>
-          <View style={[styles.card, { backgroundColor: colors.panel, borderColor: colors.edge }]}>
-            {items.map((item, i) => {
-              const state = states[i];
-              const pending = state !== 'copied';
-              return (
+        {items.length > 0 ? (
+          <>
+            <SectionHeader label={`On the device · ${newCount} new`} />
+            <View
+              style={[styles.card, { backgroundColor: colors.panel, borderColor: colors.edge }]}
+            >
+              {items.map((item, i) => (
                 <View
                   key={item.externalId}
-                  style={[
-                    styles.row,
-                    { borderColor: colors.edge },
-                    pending ? { backgroundColor: colors.signalSoft } : null,
-                    i === items.length - 1 ? styles.last : null,
-                  ]}
+                  style={i === 0 ? null : { borderTopColor: colors.edge, borderTopWidth: 1 }}
                 >
-                  <View style={styles.grow}>
-                    <Text
-                      style={{
-                        color: pending ? colors.ink : colors.inkMuted,
-                        fontFamily: pending ? fonts.bold : fonts.regular,
-                        fontSize: 18,
-                      }}
-                    >
-                      {deviceRowLabel(item.recordedAt)}
-                    </Text>
-                    <Text style={{ color: colors.inkMuted }}>
-                      {deviceClockLabel(item.durationMs)}
-                      {pending ? ` · ${sizeLabel(item.sizeBytes)}` : ''}
-                    </Text>
-                    {state === 'copying' ? (
-                      <View style={[styles.bar, { backgroundColor: colors.edge }]}>
-                        <View
-                          style={[
-                            styles.fill,
-                            {
-                              backgroundColor: colors.info,
-                              width: `${Math.round((nearby?.progress ?? 0) * 100)}%`,
-                            },
-                          ]}
-                        />
-                      </View>
-                    ) : null}
-                  </View>
-                  {state === 'copied' ? (
-                    <View
-                      style={[styles.copied, { borderColor: colors.edgeStrong }]}
-                      testID="copied-pill"
-                    >
-                      <Icon name="check" color={colors.inkMuted} size={16} />
-                      <Text style={[styles.pillText, { color: colors.inkMuted }]}>Copied</Text>
+                  <ListRow
+                    icon="device"
+                    title={deviceRowLabel(item.recordedAt)}
+                    detail={`${deviceClockLabel(item.durationMs)}${
+                      states[i] === 'copied' ? '' : ` · ${sizeLabel(item.sizeBytes)}`
+                    }`}
+                    lines={2}
+                    right={rowRight(states[i])}
+                  />
+                  {states[i] === 'copying' ? (
+                    <View style={styles.progress}>
+                      <ProgressBar value={nearby?.progress ?? 0} />
                     </View>
-                  ) : (
-                    <Text
-                      style={[
-                        styles.pill,
-                        state === 'copying'
-                          ? { color: colors.info, backgroundColor: colors.infoSoft }
-                          : { color: colors.wait, backgroundColor: colors.waitSoft },
-                      ]}
-                    >
-                      {state === 'copying'
-                        ? `Copying ${Math.round((nearby?.progress ?? 0) * 100)}%`
-                        : 'Next'}
-                    </Text>
-                  )}
+                  ) : null}
                 </View>
-              );
-            })}
-          </View>
-        </>
-      ) : null}
-    </ScrollView>
+              ))}
+            </View>
+          </>
+        ) : null}
+      </ScrollView>
+      <BottomSheet open={menuOpen} onClose={() => setMenuOpen(false)} testID="plaud-device-menu">
+        <SheetRow icon="delete" label="Forget" danger onPress={forget} />
+      </BottomSheet>
+    </>
   );
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, gap: 12 },
-  content: { padding: 20, gap: 12 },
-  name: { fontSize: 24, fontFamily: fonts.bold },
-  facts: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  fact: { fontFamily: fonts.regular, fontSize: 12 },
-  mono: {
-    fontFamily: Platform.select({ ios: 'Menlo', default: 'monospace' }),
-    fontSize: 12,
-    flexShrink: 0,
-  },
-  battery: { flexDirection: 'row', alignItems: 'center', gap: 4, flexShrink: 0 },
-  batteryBody: {
-    width: 22,
-    height: 11,
-    borderWidth: 1.5,
-    borderRadius: 3,
-    padding: 1,
-    justifyContent: 'center',
-  },
-  batteryFill: { height: '100%', borderRadius: 1 },
-  batteryTip: { width: 2, height: 5, borderRadius: 1, marginLeft: -3 },
-  copied: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    borderWidth: 1,
-    borderRadius: 999,
-    paddingHorizontal: 12,
-    paddingVertical: 4,
-  },
-  nearby: { flexShrink: 0, fontSize: 13, paddingHorizontal: 8 },
+  missing: { flex: 1, justifyContent: 'center', padding: space.xl, gap: space.m },
+  content: { paddingHorizontal: space.edge, paddingBottom: space.xl, gap: space.s },
+  facts: { flexDirection: 'row', alignItems: 'center', gap: space.s },
   shrink: { flexShrink: 1 },
-  pillText: { fontFamily: fonts.bold, fontSize: 15 },
+  fixed: { flexShrink: 0 },
+  card: { borderWidth: 1, borderRadius: radius.card, overflow: 'hidden' },
   pill: {
-    fontFamily: fonts.bold,
-    fontSize: 15,
-    paddingHorizontal: 12,
-    paddingVertical: 4,
-    borderRadius: 999,
+    flexShrink: 0,
+    paddingHorizontal: space.s,
+    paddingVertical: space.xs / 2,
+    borderRadius: radius.pill,
     overflow: 'hidden',
   },
-  card: { borderWidth: 1, borderRadius: 20, overflow: 'hidden' },
-  row: { flexDirection: 'row', alignItems: 'center', padding: 20, gap: 12, borderBottomWidth: 1 },
-  last: { borderBottomWidth: 0 },
-  grow: { flex: 1 },
-  title: { fontFamily: fonts.bold, fontSize: 18 },
-  section: { fontFamily: fonts.bold, fontSize: 14, letterSpacing: 0.8, marginTop: 8 },
-  bar: { height: 4, borderRadius: 2, marginTop: 8, overflow: 'hidden' },
-  fill: { height: 4 },
-  header: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  menu: { borderWidth: 1, borderRadius: 12, overflow: 'hidden' },
-  menuItem: { padding: 14 },
+  copied: { borderWidth: 1 },
+  progress: { paddingHorizontal: space.l, paddingBottom: space.s },
 });

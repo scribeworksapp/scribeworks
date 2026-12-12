@@ -1,19 +1,29 @@
-import { useRouter } from 'expo-router';
+import { Stack, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import {
-  AppState,
-  Linking,
-  Platform,
-  Pressable,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
+import { AppState, Linking, Platform, StyleSheet, Text, TextInput, View } from 'react-native';
+import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { MicPermissionError } from '../../core/recorder/MicSource';
 import type { RecorderStatus } from '../../../modules/lock-card';
 import { useServices } from '../../services/ServicesProvider';
-import { fonts, Icon, useTheme, type IconName } from '../../theme';
+import {
+  Banner,
+  BottomSheet,
+  chromeText,
+  durations,
+  easeOut,
+  fonts,
+  Icon,
+  IconButton,
+  radius,
+  SheetRow,
+  size,
+  space,
+  Tappable,
+  type,
+  useReduceMotion,
+  useTheme,
+  type IconName,
+} from '../../theme';
 import { screenTestIds } from '../screenTestIds';
 import { formatElapsed, meterLevel } from './formatElapsed';
 
@@ -196,53 +206,37 @@ export function RecordScreen() {
 
   return (
     <View style={[styles.root, { backgroundColor: colors.ground }]} testID={screenTestIds.record}>
-      <View style={styles.headerRow}>
-        {active && (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="More"
-            onPress={() => setMenuOpen((open) => !open)}
-            hitSlop={8}
-          >
-            <Icon name="more" color={colors.ink} size={28} />
-          </Pressable>
-        )}
-      </View>
-      {menuOpen && active && (
-        <View
-          style={[styles.menu, { backgroundColor: colors.panel, borderColor: colors.edge }]}
-          testID="record-menu"
-        >
-          <Pressable accessibilityRole="button" onPress={nameIt} style={styles.menuItem}>
-            <Text style={{ color: colors.ink, fontFamily: fonts.semibold }}>
-              Name this recording
-            </Text>
-          </Pressable>
-        </View>
-      )}
+      <Stack.Screen
+        options={
+          active
+            ? {
+                headerRight: () => (
+                  <IconButton
+                    icon="more"
+                    accessibilityLabel="More"
+                    onPress={() => setMenuOpen((open) => !open)}
+                  />
+                ),
+              }
+            : {}
+        }
+      />
+      <BottomSheet
+        open={menuOpen && active}
+        onClose={() => setMenuOpen(false)}
+        testID="record-menu"
+      >
+        <SheetRow icon="edit" label="Name this recording" onPress={nameIt} />
+      </BottomSheet>
 
       {active && cardsOn === false && (
-        <View
-          style={[styles.banner, { backgroundColor: colors.waitSoft }]}
-          testID="record-cards-off"
-        >
-          <Icon name="bell" color={colors.wait} size={20} />
-          <View style={styles.bannerText}>
-            <Text style={[styles.bannerTitle, { color: colors.wait }]}>{cardsWord} are off</Text>
-            <Text style={[styles.bannerBody, { color: colors.wait }]}>
-              The lock screen can't show this recording or its Stop button.
-            </Text>
-          </View>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Turn on"
-            onPress={() => void cardPermission.openSettings()}
-            style={[styles.bannerButton, { borderColor: colors.wait }]}
-          >
-            <Text style={{ color: colors.wait, fontFamily: fonts.medium, fontSize: 14 }}>
-              Turn on
-            </Text>
-          </Pressable>
+        <View style={styles.bannerSlot}>
+          <Banner
+            testID="record-cards-off"
+            tone="needs"
+            text={`${cardsWord} off · no Stop when locked`}
+            action={{ label: 'Turn on', onPress: () => void cardPermission.openSettings() }}
+          />
         </View>
       )}
 
@@ -252,11 +246,16 @@ export function RecordScreen() {
             style={[styles.dot, { backgroundColor: live ? colors.signalText : colors.inkMuted }]}
           />
         )}
-        <Text style={[styles.status, { color: live ? colors.signalText : colors.inkMuted }]}>
+        <Text
+          {...chromeText}
+          style={[styles.status, { color: live ? colors.signalText : colors.inkMuted }]}
+        >
           {status.phase === 'paused' ? 'PAUSED' : active ? 'RECORDING' : 'READY'}
         </Text>
       </View>
-      <Text style={[styles.clock, { color: colors.ink }]}>{formatElapsed(status.elapsedMs)}</Text>
+      <Text testID="record-clock" style={[type.display, styles.clock, { color: colors.ink }]}>
+        {formatElapsed(status.elapsedMs)}
+      </Text>
       {status.bookmarkCount > 0 && (
         <View style={styles.count} testID="record-bookmark-count">
           <Icon name="bookmark" color={colors.inkMuted} size={18} />
@@ -281,15 +280,18 @@ export function RecordScreen() {
             ScribeWorks needs the microphone to record. Nothing is recorded or sent until you tap
             Record.
           </Text>
-          <Pressable
+          <Tappable
             accessibilityRole="button"
             onPress={() => void Linking.openSettings()}
             style={[styles.link, { borderColor: colors.edgeStrong }]}
           >
-            <Text style={{ color: colors.signalText, fontFamily: fonts.medium }}>
+            <Text
+              {...chromeText}
+              style={[type.body, { color: colors.signalText, fontFamily: fonts.medium }]}
+            >
               Open settings
             </Text>
-          </Pressable>
+          </Tappable>
         </View>
       )}
       {problem?.kind === 'error' && (
@@ -300,7 +302,9 @@ export function RecordScreen() {
 
       <View style={[styles.chip, { borderColor: colors.edgeStrong }]}>
         <Icon name="mic" color={colors.inkMuted} size={20} />
-        <Text style={[styles.chipText, { color: colors.inkMuted }]}>Phone microphone</Text>
+        <Text {...chromeText} style={[styles.chipText, { color: colors.inkMuted }]}>
+          Phone microphone
+        </Text>
       </View>
       {lockedSyncOn ? (
         <Text style={[styles.note, styles.noteLast, { color: colors.inkMuted }]}>
@@ -331,6 +335,7 @@ export function RecordScreen() {
 
       <View style={styles.controls}>
         <Control
+          haptic="light"
           label={status.phase === 'paused' ? 'Resume' : 'Pause'}
           icon={status.phase === 'paused' ? 'play' : 'pause'}
           visible={active}
@@ -338,24 +343,33 @@ export function RecordScreen() {
           onPress={() => void (status.phase === 'paused' ? resume() : pause())}
         />
         <View style={styles.mainColumn}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={active ? 'Stop' : 'Record'}
-            disabled={saving || starting}
-            onPress={() => void (active ? stop() : start())}
-            style={[styles.main, { backgroundColor: colors.signal }]}
-          >
-            <View
-              style={
-                active
-                  ? [styles.stopGlyph, { backgroundColor: colors.signalInk }]
-                  : [styles.recordGlyph, { backgroundColor: colors.signalInk }]
-              }
-            />
-          </Pressable>
-          {active && <Text style={[styles.label, { color: colors.inkMuted }]}>Stop</Text>}
+          <View style={styles.mainStack}>
+            {live && <LevelRing level={levels[levels.length - 1] ?? 0} />}
+            <Tappable
+              accessibilityRole="button"
+              accessibilityLabel={active ? 'Stop' : 'Record'}
+              disabled={saving || starting}
+              haptic="medium"
+              onPress={() => void (active ? stop() : start())}
+              style={[styles.main, { backgroundColor: colors.signal }]}
+            >
+              <View
+                style={
+                  active
+                    ? [styles.stopGlyph, { backgroundColor: colors.signalInk }]
+                    : [styles.recordGlyph, { backgroundColor: colors.signalInk }]
+                }
+              />
+            </Tappable>
+          </View>
+          {active && (
+            <Text {...chromeText} style={[type.meta, { color: colors.inkMuted }]}>
+              Stop
+            </Text>
+          )}
         </View>
         <Control
+          haptic="light"
           label="Bookmark"
           caption={bookmarked ? 'Bookmarked' : 'Bookmark'}
           icon="bookmark"
@@ -368,7 +382,28 @@ export function RecordScreen() {
   );
 }
 
+// A ring behind the record button that grows with the meter. Under Reduce Motion it stays still.
+function LevelRing({ level }: { level: number }) {
+  const { colors } = useTheme();
+  const reduceMotion = useReduceMotion();
+  const scale = useSharedValue(1);
+  useEffect(() => {
+    scale.value = reduceMotion
+      ? 1
+      : withTiming(1 + level * RING_GROWTH, { duration: durations.fast, easing: easeOut });
+  }, [level, reduceMotion, scale]);
+  const animated = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
+  return (
+    <Animated.View
+      testID="record-level-ring"
+      pointerEvents="none"
+      style={[styles.ring, { borderColor: colors.signal }, animated]}
+    />
+  );
+}
+
 function Control({
+  haptic,
   label,
   caption = label,
   icon,
@@ -376,6 +411,7 @@ function Control({
   disabled,
   onPress,
 }: {
+  haptic: 'light';
   label: string;
   caption?: string;
   icon: IconName;
@@ -387,16 +423,20 @@ function Control({
   if (!visible) return <View style={styles.sideColumn} />;
   return (
     <View style={styles.sideColumn}>
-      <Pressable
+      <Tappable
+        shape="icon"
         accessibilityRole="button"
         accessibilityLabel={label}
         disabled={disabled}
+        haptic={haptic}
         onPress={onPress}
         style={[styles.side, { borderColor: colors.edgeStrong }]}
       >
-        <Icon name={icon} color={colors.inkMuted} size={26} />
-      </Pressable>
-      <Text style={[styles.label, { color: colors.inkMuted }]}>{caption}</Text>
+        <Icon name={icon} color={colors.inkMuted} size={24} />
+      </Tappable>
+      <Text {...chromeText} style={[type.meta, { color: colors.inkMuted }]}>
+        {caption}
+      </Text>
     </View>
   );
 }
@@ -405,44 +445,18 @@ function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
+const RING_GROWTH = 0.3;
+const RING_SPACE = 12; // room around the 72 dp button for the ring at its full size
+
 const styles = StyleSheet.create({
-  root: { flex: 1, alignItems: 'center', paddingHorizontal: 24, paddingTop: 4, paddingBottom: 24 },
-  headerRow: { alignSelf: 'stretch', height: 32, alignItems: 'flex-end', justifyContent: 'center' },
-  menu: {
-    position: 'absolute',
-    top: 48,
-    right: 24,
-    zIndex: 1,
-    borderWidth: 1,
-    borderRadius: 12,
-    overflow: 'hidden',
-  },
-  menuItem: { padding: 14 },
-  banner: {
-    alignSelf: 'stretch',
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 10,
-    borderRadius: 16,
-    padding: 14,
-    marginBottom: 8,
-  },
-  bannerText: { flex: 1, gap: 2 },
-  bannerTitle: { fontSize: 14, fontFamily: fonts.bold },
-  bannerBody: { fontSize: 14, fontFamily: fonts.regular, lineHeight: 20 },
-  bannerButton: {
-    borderWidth: 1,
-    borderRadius: 14,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    alignSelf: 'center',
-  },
-  count: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 4 },
-  countText: { fontSize: 16, fontFamily: fonts.medium },
-  statusRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  dot: { width: 10, height: 10, borderRadius: 5 },
-  status: { fontSize: 15, fontFamily: fonts.bold, letterSpacing: 1.8 },
-  clock: { fontSize: 88, fontFamily: fonts.regular, marginTop: 24 },
+  root: { flex: 1, alignItems: 'center', paddingHorizontal: space.edge, paddingBottom: space.xl },
+  bannerSlot: { alignSelf: 'stretch', marginTop: space.s, marginBottom: space.s },
+  count: { flexDirection: 'row', alignItems: 'center', gap: space.xs, marginTop: space.xs },
+  countText: { ...type.body },
+  statusRow: { flexDirection: 'row', alignItems: 'center', gap: space.s, marginTop: space.l },
+  dot: { width: 8, height: 8, borderRadius: 4 },
+  status: { ...type.caption, fontFamily: fonts.bold, letterSpacing: 1.8 },
+  clock: { marginTop: space.s },
   meter: {
     flex: 1,
     flexDirection: 'row',
@@ -453,31 +467,36 @@ const styles = StyleSheet.create({
   },
   bar: { width: 4, borderRadius: 2 },
   pendingDot: { width: 4, height: 4, borderRadius: 2 },
-  problem: { alignItems: 'center', gap: 12, marginBottom: 12 },
-  problemText: { fontSize: 15, fontFamily: fonts.regular, textAlign: 'center', marginBottom: 12 },
-  link: { borderWidth: 1, borderRadius: 20, paddingHorizontal: 16, paddingVertical: 10 },
+  problem: { alignItems: 'center', gap: space.m, marginBottom: space.m },
+  problemText: { ...type.body, textAlign: 'center', marginBottom: space.m },
+  link: {
+    borderWidth: 1,
+    borderRadius: radius.pill,
+    height: size.button,
+    paddingHorizontal: space.l,
+    justifyContent: 'center',
+  },
   chip: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: space.s,
     borderWidth: 1,
-    borderRadius: 24,
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    marginBottom: 14,
+    borderRadius: radius.pill,
+    height: size.chip,
+    paddingHorizontal: space.m,
+    marginBottom: space.m,
   },
-  chipText: { fontSize: 16, fontFamily: fonts.regular },
-  note: { fontSize: 15, fontFamily: fonts.regular, textAlign: 'center', lineHeight: 22 },
-  noteLast: { marginBottom: 24 },
+  chipText: { ...type.small },
+  note: { ...type.small, textAlign: 'center' },
+  noteLast: { marginBottom: space.l },
   titleInput: {
+    ...type.body,
     alignSelf: 'stretch',
     borderWidth: 1,
-    borderRadius: 14,
-    height: 48,
-    paddingHorizontal: 14,
-    fontSize: 16,
-    fontFamily: fonts.regular,
-    marginBottom: 16,
+    borderRadius: radius.control,
+    height: size.button,
+    paddingHorizontal: space.m,
+    marginBottom: space.l,
   },
   controls: {
     flexDirection: 'row',
@@ -485,18 +504,37 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignSelf: 'stretch',
   },
-  sideColumn: { width: 76, alignItems: 'center', gap: 8, paddingTop: 12 },
-  mainColumn: { alignItems: 'center', gap: 8 },
+  sideColumn: { width: 76, alignItems: 'center', gap: space.s, paddingTop: space.m },
+  mainColumn: { alignItems: 'center', gap: space.xs },
   side: {
-    width: 52,
-    height: 52,
-    borderRadius: 26,
+    width: 48, // P3: 48 dp side buttons, meta captions
+    height: 48,
+    borderRadius: 24,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  label: { fontSize: 14, fontFamily: fonts.regular },
-  main: { width: 76, height: 76, borderRadius: 38, alignItems: 'center', justifyContent: 'center' },
+  mainStack: {
+    width: size.recordButton + RING_SPACE * 2,
+    height: size.recordButton + RING_SPACE * 2,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  ring: {
+    position: 'absolute',
+    width: size.recordButton,
+    height: size.recordButton,
+    borderRadius: size.recordButton / 2,
+    borderWidth: 3,
+    opacity: 0.35,
+  },
+  main: {
+    width: size.recordButton,
+    height: size.recordButton,
+    borderRadius: size.recordButton / 2,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   stopGlyph: { width: 24, height: 24, borderRadius: 5 },
   recordGlyph: { width: 26, height: 26, borderRadius: 13 },
 });

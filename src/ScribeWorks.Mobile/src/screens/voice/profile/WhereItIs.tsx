@@ -1,6 +1,6 @@
 import { StyleSheet, Text, View } from 'react-native';
 import type { VoiceProfilePlace } from '../../../core/voice/types';
-import { fonts, useTheme } from '../../../theme';
+import { chromeText, radius, space, type, useTheme } from '../../../theme';
 
 interface Line {
   key: string;
@@ -54,13 +54,15 @@ export function WhereItIs({
           ]}
         >
           <View style={styles.grow}>
-            <Text style={[styles.title, { color: colors.ink }]}>{l.title}</Text>
+            <Text style={[type.body, { color: colors.ink }]}>{l.title}</Text>
             {l.detail ? (
-              <Text style={[styles.detail, { color: colors.inkMuted }]}>{l.detail}</Text>
+              <Text style={[type.small, { color: colors.inkMuted }]}>{l.detail}</Text>
             ) : null}
           </View>
           <View style={[styles.pill, { backgroundColor: colors.infoSoft }]}>
-            <Text style={[styles.pillText, { color: colors.info }]}>{l.stateLabel}</Text>
+            <Text {...chromeText} style={[type.caption, { color: colors.info }]}>
+              {l.stateLabel}
+            </Text>
           </View>
         </View>
       ))}
@@ -69,18 +71,20 @@ export function WhereItIs({
 }
 
 const styles = StyleSheet.create({
-  box: { borderWidth: 1, borderRadius: 20, overflow: 'hidden' },
+  box: { borderWidth: 1, borderRadius: radius.card, overflow: 'hidden' },
   line: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    gap: 12,
+    paddingHorizontal: space.l,
+    paddingVertical: space.s,
+    gap: space.m,
   },
   divider: { borderBottomWidth: 1 },
   grow: { flex: 1 },
-  title: { fontFamily: fonts.bold, fontSize: 16 },
-  detail: { fontFamily: fonts.regular, fontSize: 13 },
-  pill: { borderRadius: 14, paddingHorizontal: 10, paddingVertical: 4, flexShrink: 0 },
-  pillText: { fontFamily: fonts.bold, fontSize: 12 },
+  pill: {
+    borderRadius: radius.pill,
+    paddingHorizontal: space.s,
+    paddingVertical: space.xs,
+    flexShrink: 0,
+  },
 });

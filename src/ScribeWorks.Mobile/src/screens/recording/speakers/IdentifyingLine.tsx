@@ -1,7 +1,7 @@
 import type { FC } from 'react';
 import { Text } from 'react-native';
 import type { SpeakersState } from '../../../core/speakers/SpeakersApi';
-import { fonts, useTheme } from '../../../theme';
+import { type, useTheme } from '../../../theme';
 
 export interface IdentifyingLineProps {
   // queued, running or failed.
@@ -14,11 +14,7 @@ export const IdentifyingLine: FC<IdentifyingLineProps> = ({ state }) => {
   return (
     <Text
       testID="identifying-line"
-      style={{
-        color: failed ? colors.danger : colors.inkMuted,
-        fontFamily: fonts.regular,
-        fontSize: 15,
-      }}
+      style={[type.body, { color: failed ? colors.danger : colors.inkMuted }]}
     >
       {failed ? "Speakers couldn't be identified. Try again on the web." : 'Identifying speakers…'}
     </Text>

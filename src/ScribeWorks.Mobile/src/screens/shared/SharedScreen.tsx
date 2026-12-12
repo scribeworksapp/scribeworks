@@ -1,16 +1,7 @@
-import { useRouter } from 'expo-router';
+import { Stack, useRouter } from 'expo-router';
 import { useShareIntentContext } from 'expo-share-intent';
 import { useEffect, useState } from 'react';
-import {
-  Image,
-  type ImageSourcePropType,
-  Pressable,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
-import appIcon from '../../../assets/app-icon-1024.png';
+import { StyleSheet, Text, TextInput, View } from 'react-native';
 import { getShareReferrer } from '../../../modules/share-referrer';
 import { defaultTitle } from '../../core/recordings/defaultTitle';
 import type { CapturedAudio } from '../../core/sources/types';
@@ -18,7 +9,18 @@ import { useServices } from '../../services/ServicesProvider';
 import { UnreadableAudioError } from '../../sources/file/fileSource';
 import { addCapturedFile, firstSharedFile } from '../../sources/file/shareIntake';
 import { useFileSource } from '../../sources/file/useFileSource';
-import { fonts, useTheme } from '../../theme';
+import {
+  Button,
+  chromeText,
+  fonts,
+  Icon,
+  radius,
+  size,
+  space,
+  Tappable,
+  type,
+  useTheme,
+} from '../../theme';
 import { durationLabel } from '../home/recordingRows';
 import { screenTestIds } from '../screenTestIds';
 
@@ -49,6 +51,7 @@ export function SharedScreen() {
   const [state, setState] = useState<State>({ kind: 'empty' });
   const [title, setTitle] = useState('');
   const [sharedFrom, setSharedFrom] = useState<string | null>(null);
+  const [adding, setAdding] = useState(false);
   const shared = firstSharedFile(shareIntent);
   const sharedUri = shared?.uri;
 
@@ -94,12 +97,20 @@ export function SharedScreen() {
   }, [sharedUri]);
 
   async function add(audio: CapturedAudio) {
-    const { recording, created } = await addCapturedFile(
-      repo,
-      files,
-      audio,
-      title.trim() || defaultTitle(audio.sourceName, audio.recordedAt),
-    );
+    setAdding(true);
+    let added: Awaited<ReturnType<typeof addCapturedFile>>;
+    try {
+      added = await addCapturedFile(
+        repo,
+        files,
+        audio,
+        title.trim() || defaultTitle(audio.sourceName, audio.recordedAt),
+      );
+    } catch (e) {
+      setAdding(false);
+      throw e;
+    }
+    const { recording, created } = added;
     resetShareIntent();
     if (created) {
       pipeline.kick();
@@ -120,107 +131,119 @@ export function SharedScreen() {
 
   return (
     <View style={[styles.root, { backgroundColor: colors.ground }]} testID={screenTestIds.shared}>
-      <View style={styles.header}>
-        {/* Metro resolves the png import to an asset id, the design-parity Vite build to a URL: both are valid sources,
-            but vite/client types the import as string. */}
-        <Image
-          source={appIcon as unknown as ImageSourcePropType}
-          style={styles.logo}
-          accessibilityIgnoresInvertColors
-        />
-        <Text style={[styles.heading, { color: colors.ink }]}>Add to ScribeWorks</Text>
-      </View>
+      <Stack.Screen options={{ title: 'Add to ScribeWorks' }} />
       {state.kind === 'empty' && (
-        <Text style={[styles.body, { color: colors.inkMuted }]}>
+        <Text style={[type.body, { color: colors.inkMuted }]}>
           Nothing shared. Share an audio file to ScribeWorks from another app.
         </Text>
       )}
       {state.kind === 'preparing' && (
-        <Text style={[styles.body, { color: colors.inkMuted }]}>Reading the file</Text>
+        <Text style={[type.body, { color: colors.inkMuted }]}>Reading the file</Text>
       )}
       {state.kind === 'error' && (
-        <Text testID="shared-error" style={[styles.body, { color: colors.danger }]}>
+        <Text testID="shared-error" style={[type.body, { color: colors.danger }]}>
           {state.message}
         </Text>
       )}
       {state.kind === 'ready' && (
         <>
           <View style={[styles.card, { backgroundColor: colors.panel, borderColor: colors.edge }]}>
-            <View style={styles.cardTop}>
+            <View
+              style={[styles.tile, { backgroundColor: colors.ground, borderColor: colors.edge }]}
+            >
+              <Icon name="file" color={colors.inkMuted} size={24} />
+            </View>
+            <View style={styles.cardText}>
               <Text
                 testID="shared-file-name"
                 numberOfLines={1}
-                style={[styles.fileName, { color: colors.ink }]}
+                style={[type.body, { color: colors.ink, fontFamily: fonts.semibold }]}
               >
                 {shared?.name ?? state.audio.sourceName}
               </Text>
-              <Text testID="shared-length" style={[styles.length, { color: colors.ink }]}>
-                {durationLabel(state.audio.durationMs)}
+              <Text numberOfLines={1} style={[type.meta, { color: colors.inkMuted }]}>
+                {sharedFrom ? `from ${sharedFrom} · ` : ''}
+                {recordedLabel(state.audio.recordedAt)}
               </Text>
             </View>
-            <Text style={[styles.meta, { color: colors.inkMuted }]}>
-              {sharedFrom ? `from ${sharedFrom} · ` : ''}
-              {recordedLabel(state.audio.recordedAt)}
+            <Text
+              testID="shared-length"
+              style={[type.small, { color: colors.ink, fontVariant: ['tabular-nums'] }]}
+            >
+              {durationLabel(state.audio.durationMs)}
             </Text>
           </View>
-          <Text style={[styles.label, { color: colors.inkMuted }]}>Title</Text>
+          <Text style={[type.small, { color: colors.ink, fontFamily: fonts.bold }]}>Title</Text>
           <TextInput
             testID="shared-title"
             value={title}
             onChangeText={setTitle}
             style={[
+              type.body,
               styles.input,
               { color: colors.ink, borderColor: colors.edgeStrong, backgroundColor: colors.panel },
             ]}
           />
-          <Text style={[styles.label, { color: colors.inkMuted }]}>Recorded</Text>
-          <View
-            style={[
-              styles.input,
-              styles.recorded,
-              { borderColor: colors.edge, backgroundColor: colors.panel },
-            ]}
-          >
-            <Text testID="shared-recorded" style={[styles.inputText, { color: colors.ink }]}>
+          <View style={styles.recorded}>
+            <Text style={[type.small, { color: colors.inkMuted }]}>Recorded</Text>
+            <Text
+              testID="shared-recorded"
+              style={[type.small, { color: colors.ink, fontFamily: fonts.bold }]}
+            >
               {recordedLabel(state.audio.recordedAt)}
             </Text>
-            <Text style={[styles.meta, { color: colors.inkMuted }]}>from the file</Text>
+            <Text style={[type.small, { color: colors.inkMuted }]}>·</Text>
+            <Text style={[type.small, { color: colors.inkMuted }]}>from the file</Text>
           </View>
-          <Pressable
-            accessibilityRole="button"
+          <View style={styles.spacer} />
+          <Button
+            variant="primary"
+            label="Add and transcribe"
+            busyLabel="Adding"
+            busy={adding}
             onPress={() => void add(state.audio)}
-            style={[styles.primary, { backgroundColor: colors.signal }]}
-          >
-            <Text style={[styles.primaryText, { color: colors.signalInk }]}>
-              Add and transcribe
-            </Text>
-          </Pressable>
+          />
         </>
       )}
-      <Pressable accessibilityRole="button" onPress={() => void cancel()} style={styles.secondary}>
-        <Text style={[styles.cancel, { color: colors.inkMuted }]}>Cancel</Text>
-      </Pressable>
+      {state.kind !== 'ready' && <View style={styles.spacer} />}
+      <Tappable accessibilityRole="button" onPress={() => void cancel()} style={styles.cancel}>
+        <Text
+          {...chromeText}
+          style={[type.body, { color: colors.inkMuted, fontFamily: fonts.bold }]}
+        >
+          Cancel
+        </Text>
+      </Tappable>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, padding: 20, gap: 12 },
-  header: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  logo: { width: 34, height: 34, borderRadius: 8 },
-  heading: { fontSize: 22, fontFamily: fonts.bold },
-  body: { fontSize: 16, fontFamily: fonts.regular },
-  card: { borderWidth: 1, borderRadius: 16, padding: 16, gap: 4 },
-  cardTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
-  fileName: { flex: 1, fontSize: 17, fontFamily: fonts.bold },
-  length: { fontSize: 17, fontFamily: fonts.regular },
-  meta: { fontSize: 15, fontFamily: fonts.regular },
-  label: { fontSize: 16, fontFamily: fonts.bold },
-  input: { borderWidth: 1, borderRadius: 16, padding: 16, fontSize: 18, fontFamily: fonts.regular },
-  inputText: { fontSize: 18, fontFamily: fonts.regular },
-  recorded: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  primary: { borderRadius: 16, padding: 18, alignItems: 'center' },
-  primaryText: { fontSize: 20, fontFamily: fonts.regular },
-  secondary: { padding: 12, alignItems: 'center' },
-  cancel: { fontSize: 16, fontFamily: fonts.bold },
+  root: { flex: 1, padding: space.edge, gap: space.m },
+  card: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.m,
+    borderWidth: 1,
+    borderRadius: radius.card,
+    padding: space.m,
+  },
+  tile: {
+    width: 40,
+    height: 40,
+    borderWidth: 1,
+    borderRadius: radius.control,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  cardText: { flex: 1 },
+  input: {
+    borderWidth: 1,
+    borderRadius: radius.control,
+    paddingHorizontal: space.m,
+    height: size.button,
+  },
+  recorded: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space.xs },
+  spacer: { flex: 1 },
+  cancel: { height: size.button, alignItems: 'center', justifyContent: 'center' },
 });

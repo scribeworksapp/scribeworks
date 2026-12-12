@@ -1,16 +1,25 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
-import { Linking, Platform } from 'react-native';
+import * as Haptics from 'expo-haptics';
+import { Linking, Platform, StyleSheet } from 'react-native';
 import { createFakeCardPermission } from '../../core/recorder/fakeCardPermission';
 import { createFakeLockedSync } from '../../core/lockedSync/fakeLockedSync';
 import { createFakeLockedSyncSettings } from '../../core/lockedSync/fakeLockedSyncSettings';
 import { createFakeMicSource } from '../../core/recorder/fakeMicSource';
 import { MicPermissionError } from '../../core/recorder/MicSource';
 import type { RecorderStatus } from '../../../modules/lock-card';
+import { type } from '../../theme';
 import { ServicesProvider } from '../../services/ServicesProvider';
 import { RecordScreen } from './RecordScreen';
 
 const mockBack = jest.fn();
-jest.mock('expo-router', () => ({ useRouter: () => ({ back: mockBack }) }));
+// The More button is the header's right side (Stack.Screen options), so the stand-in renders it in place.
+jest.mock('expo-router', () => ({
+  useRouter: () => ({ back: mockBack }),
+  Stack: {
+    Screen: ({ options }: { options?: { headerRight?: () => React.ReactNode } }) =>
+      options?.headerRight?.() ?? null,
+  },
+}));
 
 const platform = (os: 'android' | 'ios') =>
   Object.defineProperty(Platform, 'OS', { configurable: true, get: () => os });
@@ -212,7 +221,7 @@ describe('record', () => {
     expect(screen.queryByLabelText('Recording title')).toBeNull();
 
     await fireEvent.press(screen.getByLabelText('More'));
-    await fireEvent.press(screen.getByText('Name this recording'));
+    await fireEvent.press(screen.getByLabelText('Name this recording'));
     await fireEvent.changeText(screen.getByLabelText('Recording title'), 'Standup');
 
     expect(mic.titles).toEqual(['Standup']);
@@ -223,11 +232,9 @@ describe('record', () => {
     const { mic, cardPermission } = await setup(false);
     await startRecording(mic);
 
-    expect(await screen.findByText('Notifications are off')).toBeOnTheScreen();
-    expect(
-      screen.getByText("The lock screen can't show this recording or its Stop button."),
-    ).toBeOnTheScreen();
-    await fireEvent.press(screen.getByLabelText('Turn on'));
+    expect(await screen.findByText('Notifications off')).toBeOnTheScreen();
+    expect(screen.getByText(/no Stop when locked/)).toBeOnTheScreen();
+    await fireEvent.press(screen.getByText('Turn on'));
     expect(cardPermission.openSettingsCalls).toBe(1);
     expect(screen.getByText('RECORDING')).toBeOnTheScreen();
   });
@@ -236,7 +243,7 @@ describe('record', () => {
     platform('ios');
     const { mic } = await setup(false);
     await startRecording(mic);
-    expect(await screen.findByText('Live Activities are off')).toBeOnTheScreen();
+    expect(await screen.findByText('Live Activities off')).toBeOnTheScreen();
   });
 
   it('shows no banner when notifications are on', async () => {
@@ -300,5 +307,48 @@ describe('record', () => {
     } finally {
       platform('android');
     }
+  });
+
+  it('start and stop play the medium haptic', async () => {
+    jest.mocked(Haptics.impactAsync).mockClear();
+    const { mic } = await setup();
+    await fireEvent.press(screen.getByLabelText('Record'));
+    expect(Haptics.impactAsync).toHaveBeenLastCalledWith(Haptics.ImpactFeedbackStyle.Medium);
+    await act(async () => mic.setStatus(status()));
+    jest.mocked(Haptics.impactAsync).mockClear();
+    await fireEvent.press(screen.getByLabelText('Stop'));
+    expect(Haptics.impactAsync).toHaveBeenCalledWith(Haptics.ImpactFeedbackStyle.Medium);
+  });
+
+  it('pause, resume and bookmark play the light haptic', async () => {
+    const { mic } = await setup();
+    await startRecording(mic);
+    for (const label of ['Pause', 'Bookmark']) {
+      jest.mocked(Haptics.impactAsync).mockClear();
+      await fireEvent.press(screen.getByLabelText(label));
+      expect(Haptics.impactAsync).toHaveBeenCalledWith(Haptics.ImpactFeedbackStyle.Light);
+    }
+    await act(async () => mic.setStatus(status({ phase: 'paused' })));
+    jest.mocked(Haptics.impactAsync).mockClear();
+    await fireEvent.press(screen.getByLabelText('Resume'));
+    expect(Haptics.impactAsync).toHaveBeenCalledWith(Haptics.ImpactFeedbackStyle.Light);
+  });
+
+  it('the timer is the display token', async () => {
+    await setup();
+    const style = StyleSheet.flatten(screen.getByTestId('record-clock').props.style);
+    expect(style).toMatchObject({
+      fontSize: type.display.fontSize,
+      fontFamily: type.display.fontFamily,
+    });
+  });
+
+  it('the menu opens in the shared sheet', async () => {
+    const { mic } = await setup();
+    await startRecording(mic);
+    expect(screen.queryByLabelText('Name this recording')).toBeNull();
+    await fireEvent.press(screen.getByLabelText('More'));
+    expect(screen.getByLabelText('Name this recording')).toBeOnTheScreen();
+    expect(screen.getByLabelText('Name this recording').props.accessibilityRole).toBe('button');
   });
 });

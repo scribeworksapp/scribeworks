@@ -1,16 +1,26 @@
 import { useRouter } from 'expo-router';
 import { useEffect, useState, useSyncExternalStore } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { ApiFailure } from '../../core/upload/RecordingsApi';
 import { refreshMe } from '../../session/refreshMe';
 import { useServices } from '../../services/ServicesProvider';
-import { fonts, Icon, useTheme } from '../../theme';
+import {
+  chromeText,
+  ListRow,
+  radius,
+  SectionHeader,
+  SettingsRow,
+  size,
+  space,
+  Tappable,
+  type,
+  useTheme,
+} from '../../theme';
 import { appUrl } from '../../upload/appUrl';
 import { settingsSectionTestIds } from '../screenTestIds';
 
 export const accountTestIds = {
   signOut: 'account-sign-out',
-  signedInVia: 'account-signed-in-via',
   thisPhone: 'account-this-phone',
   role: 'account-role',
   shared: 'account-shared',
@@ -30,11 +40,17 @@ interface ThisPhone {
 
 function methodLine(method: SignInMethod | null, email: string | null): string | null {
   const who = email ? ` as ${email}` : '';
+  // D15: the proxy's name and the email on one line, as the P6 mock-up draws it.
   if (method?.mode === 'proxy' && method.proxy) {
-    return `Signed in through ${method.proxy.name}${who}`;
+    return email ? `${method.proxy.name} · ${email}` : method.proxy.name;
   }
   if (method?.mode === 'google') return `Signed in with Google${who}`;
   return null;
+}
+
+// The server as people say it: its host, with no scheme and no path.
+export function serverHost(serverUrl: string): string {
+  return serverUrl.replace(/^[a-z][a-z0-9+.-]*:\/\//i, '').replace(/[/?#].*$/, '');
 }
 
 // P6 › Account: the server, who is signed in and whether they are approved, and Sign out. Sign out ends this phone's session
@@ -137,110 +153,99 @@ export function AccountSection() {
   const pending = me.state === 'pending';
   const via = methodLine(method, me.email);
   const hairline = { borderTopColor: colors.edge, borderTopWidth: 1 };
+  const card = { backgroundColor: colors.panel, borderColor: colors.edge };
+  const sharedLabel = sharedCount === null ? 'Shared with you' : `Shared with you, ${sharedCount}`;
   return (
-    <View style={styles.stack}>
-      <View
-        style={[styles.card, { backgroundColor: colors.panel, borderColor: colors.edge }]}
-        testID={settingsSectionTestIds.account}
-      >
-        <View style={styles.top}>
-          <View style={styles.grow}>
-            <Text style={[styles.title, { color: colors.ink }]}>{current.serverUrl}</Text>
-            {via ? (
+    <View>
+      <View style={[styles.card, card]} testID={settingsSectionTestIds.account}>
+        <SettingsRow
+          title={serverHost(current.serverUrl)}
+          description={via ?? `${me.name ?? 'Signed in'} · ${me.email}`}
+          right={
+            <View
+              style={[styles.pill, { backgroundColor: pending ? colors.waitSoft : colors.okSoft }]}
+            >
               <Text
-                testID={accountTestIds.signedInVia}
-                style={[styles.line, { color: colors.inkMuted }]}
+                {...chromeText}
+                style={[type.caption, { color: pending ? colors.wait : colors.ok }]}
               >
-                {via}
-              </Text>
-            ) : null}
-            {!via ? (
-              <Text style={[styles.line, { color: colors.inkMuted }]}>
-                {me.name ?? 'Signed in'} · {me.email}
-              </Text>
-            ) : null}
-          </View>
-          <View
-            style={[styles.pill, { backgroundColor: pending ? colors.waitSoft : colors.okSoft }]}
-          >
-            <Text style={[styles.pillText, { color: pending ? colors.wait : colors.ok }]}>
-              {pending ? 'Waiting for approval' : 'Connected'}
-            </Text>
-          </View>
-        </View>
-        {thisPhone ? (
-          <View style={[styles.top, hairline]} testID={accountTestIds.thisPhone}>
-            <View style={styles.grow}>
-              <Text style={[styles.title, { color: colors.ink }]}>This phone</Text>
-              <Text style={[styles.line, { color: colors.inkMuted }]}>
-                {`Its own key since ${thisPhone.signedInLabel}.`}
-                {method?.mode === 'proxy' ? " Uploads don't need the proxy's session." : ''}
+                {pending ? 'Waiting for approval' : 'Connected'}
               </Text>
             </View>
-            <Text style={[styles.line, { color: colors.inkMuted }]}>{thisPhone.deviceName}</Text>
+          }
+        />
+        {thisPhone ? (
+          <View style={hairline} testID={accountTestIds.thisPhone}>
+            <SettingsRow
+              title="This phone"
+              description={`Its own key since ${thisPhone.signedInLabel}.${
+                method?.mode === 'proxy' ? " Uploads don't need the proxy's session." : ''
+              }`}
+              value={thisPhone.deviceName}
+            />
           </View>
         ) : null}
-        <Pressable
+        <Tappable
+          shape="row"
           testID={accountTestIds.signOut}
           accessibilityRole="button"
           accessibilityLabel="Sign this phone out"
-          accessibilityHint="Recordings still waiting to upload stay on the phone"
-          accessibilityState={{ disabled: busy }}
-          disabled={busy}
+          accessibilityHint="Waiting uploads stay on the phone"
+          haptic="selection"
+          busy={busy}
           onPress={() => void signOut()}
-          style={[styles.block, hairline]}
+          style={[styles.signOut, hairline]}
+          pressedStyle={{ backgroundColor: colors.edge }}
         >
-          <Text style={[styles.title, { color: colors.danger }]}>Sign this phone out</Text>
-          <Text style={[styles.line, { color: colors.inkMuted }]}>
-            Recordings still waiting to upload stay on the phone
-          </Text>
-        </Pressable>
-      </View>
-      <View style={styles.group}>
-        <Text style={[styles.header, { color: colors.inkMuted }]}>YOUR ACCOUNT</Text>
-        <View style={[styles.card, { backgroundColor: colors.panel, borderColor: colors.edge }]}>
-          <View
-            style={styles.top}
-            testID={accountTestIds.role}
-            accessible
-            accessibilityLabel={`Role, ${me.isAdmin ? 'Admin' : 'Member'}`}
-          >
-            <Text style={[styles.title, styles.grow, { color: colors.ink }]}>Role</Text>
-            <Text style={[styles.line, { color: colors.inkMuted }]}>
-              {me.isAdmin ? 'Admin' : 'Member'}
+          <View style={styles.signOutText}>
+            <Text numberOfLines={1} style={[type.body, { color: colors.danger }]}>
+              Sign this phone out
+            </Text>
+            <Text numberOfLines={1} style={[type.small, { color: colors.inkMuted }]}>
+              Waiting uploads stay on the phone
             </Text>
           </View>
-          <Pressable
-            testID={accountTestIds.shared}
-            accessibilityRole="button"
-            accessibilityLabel={
-              sharedCount === null ? 'Shared with you' : `Shared with you, ${sharedCount}`
-            }
-            onPress={() => router.push('/?shared=1')}
-            style={[styles.top, hairline]}
-          >
-            <Text style={[styles.title, styles.grow, { color: colors.ink }]}>Shared with you</Text>
-            {sharedCount === null ? null : (
-              <Text style={[styles.line, { color: colors.inkMuted }]}>{sharedCount}</Text>
-            )}
-            <Icon name="forward" color={colors.inkMuted} size={22} />
-          </Pressable>
+          {busy ? <ActivityIndicator size="small" color={colors.inkMuted} /> : null}
+        </Tappable>
+      </View>
+      <SectionHeader label="Your account" />
+      <View style={[styles.card, card]}>
+        <View
+          testID={accountTestIds.role}
+          accessible
+          accessibilityLabel={`Role, ${me.isAdmin ? 'Admin' : 'Member'}`}
+        >
+          <ListRow title="Role" value={me.isAdmin ? 'Admin' : 'Member'} />
         </View>
+        <Tappable
+          shape="row"
+          testID={accountTestIds.shared}
+          accessibilityRole="button"
+          accessibilityLabel={sharedLabel}
+          onPress={() => router.push('/?shared=1')}
+          style={hairline}
+          pressedStyle={{ backgroundColor: colors.edge }}
+        >
+          <ListRow
+            title="Shared with you"
+            value={sharedCount === null ? undefined : String(sharedCount)}
+            chevron
+          />
+        </Tappable>
       </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  stack: { gap: 20 },
-  group: { gap: 8 },
-  header: { fontFamily: fonts.bold, fontSize: 14, letterSpacing: 1, paddingHorizontal: 4 },
-  card: { borderWidth: 1, borderRadius: 20, overflow: 'hidden' },
-  top: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 20 },
-  block: { padding: 20, gap: 4 },
-  grow: { flex: 1, gap: 4 },
-  title: { fontFamily: fonts.bold, fontSize: 18 },
-  line: { fontFamily: fonts.regular, fontSize: 16 },
-  pill: { borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6 },
-  pillText: { fontFamily: fonts.semibold, fontSize: 14 },
+  card: { borderWidth: 1, borderRadius: radius.card, overflow: 'hidden' },
+  pill: { borderRadius: radius.pill, paddingHorizontal: space.m, paddingVertical: space.xs },
+  signOut: {
+    height: size.settingsRow,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.m,
+    paddingHorizontal: space.l,
+  },
+  signOutText: { flex: 1, justifyContent: 'center' },
 });

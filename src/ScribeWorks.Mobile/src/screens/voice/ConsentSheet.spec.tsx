@@ -175,6 +175,28 @@ describe('ConsentSheet', () => {
     expect(sent).toHaveLength(1);
   });
 
+  it('Agree is busy and calls onAgreed once', async () => {
+    const { voiceProfile, onAgreed } = await setup();
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const send = voiceProfile.consent;
+    voiceProfile.consent = async (request) => {
+      await gate;
+      return send(request);
+    };
+    await fill('Lena Fischer');
+
+    await fireEvent.press(agree());
+    expect(agree()).toBeBusy();
+    await fireEvent.press(agree());
+    await act(async () => release());
+
+    await waitFor(() => expect(onAgreed).toHaveBeenCalledTimes(1));
+    expect(onAgreed).toHaveBeenCalledWith(voiceProfile.consentResult.consentId);
+  });
+
   it('Not now closes and sends nothing', async () => {
     const { sent, onClose, onAgreed } = await setup();
 

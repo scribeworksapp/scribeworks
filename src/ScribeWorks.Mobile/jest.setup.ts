@@ -85,6 +85,27 @@ jest.mock('expo-secure-store', () => {
     }),
   };
 });
+jest.mock('react-native-worklets', () => require('react-native-worklets/src/mock'));
+// The reanimated fake lives in src/test-support/reanimatedFake.ts (see the note there).
+jest.mock('react-native-reanimated', () => require('./src/test-support/reanimatedFake'));
+jest.mock('react-native-gesture-handler', () => {
+  require('react-native-gesture-handler/jestSetup');
+  return jest.requireActual('react-native-gesture-handler');
+});
+jest.mock('@gorhom/bottom-sheet', () => require('@gorhom/bottom-sheet/mock'));
+jest.mock('expo-haptics', () => ({
+  ImpactFeedbackStyle: {
+    Light: 'light',
+    Medium: 'medium',
+    Heavy: 'heavy',
+    Soft: 'soft',
+    Rigid: 'rigid',
+  },
+  NotificationFeedbackType: { Success: 'success', Warning: 'warning', Error: 'error' },
+  impactAsync: jest.fn(async () => undefined),
+  notificationAsync: jest.fn(async () => undefined),
+  selectionAsync: jest.fn(async () => undefined),
+}));
 jest.mock('expo-web-browser', () => ({
   openAuthSessionAsync: jest.fn(async () => ({ type: 'cancel' })),
   openBrowserAsync: jest.fn(async () => ({ type: 'dismiss' })),

@@ -1,7 +1,7 @@
 import { StyleSheet, Text, View } from 'react-native';
 import type { SpeakerRow } from '../../core/speakers/SpeakersApi';
 import { Icon } from '../../theme/TabIcon';
-import { fonts } from '../../theme/tokens';
+import { chromeText, type } from '../../theme/tokens';
 import { useTheme } from '../../theme/useTheme';
 
 // SCR-861 P3's dashed chip on the owner's speaker: a phone icon, then "You". Only a suggestion (V6): the phone never
@@ -17,7 +17,9 @@ export function YouMark({ row }: { row: SpeakerRow }) {
       style={[styles.chip, { borderColor: colors.inkFaint }]}
     >
       <Icon name="phone" size={12} color={colors.inkMuted} />
-      <Text style={[styles.text, { color: colors.inkMuted }]}>You</Text>
+      <Text {...chromeText} style={[type.caption, { color: colors.inkMuted }]}>
+        You
+      </Text>
     </View>
   );
 }
@@ -34,5 +36,4 @@ const styles = StyleSheet.create({
     paddingLeft: 5,
     paddingRight: 7,
   },
-  text: { fontSize: 11, lineHeight: 18, fontFamily: fonts.semibold },
 });

@@ -85,6 +85,18 @@ describe('PeopleSheet', () => {
   it('Sheet_StartsOnThePeopleCountTheRunUsed', async () => {
     const row = rowWithSpeakers('done', { speakers: { expected: 4, where: 'phone' } });
     await render(mount(undefined, row).ui);
-    expect(screen.getByRole('radio', { name: '4', selected: true })).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: '4', selected: true })).toBeOnTheScreen();
   });
+});
+
+it('PeopleSheet: picking 3 and Find again calls the rerun', async () => {
+  const { ui, speakerRerun, onClose } = mount();
+  await render(ui);
+
+  await fireEvent.press(screen.getByRole('button', { name: '3' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Find again with 3 people' }));
+  await act(async () => undefined);
+
+  expect(speakerRerun.calls).toEqual([{ recordingId: 'rec-1', people: 3 }]);
+  expect(onClose).toHaveBeenCalled();
 });

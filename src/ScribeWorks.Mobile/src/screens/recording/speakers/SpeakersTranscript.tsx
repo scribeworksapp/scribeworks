@@ -36,6 +36,11 @@ export const SpeakersTranscript: FC<ReadOnlySpeakersTranscriptProps> = ({
   const retry = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(retry.current), []);
   const turns = useMemo(() => buildTurns(view.segments), [view.segments]);
+  // D5: one time column for the whole list, sized to its longest time.
+  const longestMs = useMemo(
+    () => view.segments.reduce((m, l) => Math.max(m, l.startMs), 0),
+    [view.segments],
+  );
   const rows = view.speakers.rows;
   // The lines carry the server's segment index, which is not their position once a line has been split.
   const playingSegmentIndex = view.segments[playingIndex]?.index ?? -1;
@@ -64,6 +69,7 @@ export const SpeakersTranscript: FC<ReadOnlySpeakersTranscriptProps> = ({
           turn={item}
           row={rows.find((r) => r.id === item.speakerId)}
           playingIndex={playingSegmentIndex}
+          longestMs={longestMs}
           onSeek={onSeek}
           onName={onName}
           onLineLongPress={onLineLongPress}

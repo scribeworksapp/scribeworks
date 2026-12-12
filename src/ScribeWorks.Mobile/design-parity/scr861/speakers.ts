@@ -78,5 +78,6 @@ export const scenarios: Record<(typeof names)[number], Scenario> = {
     Screen: screen,
     seed: () => seedPhoneSpeakers(true),
     after: openPeopleSheet,
+    sheet: { ready: 'Runs on this phone' },
   },
 };

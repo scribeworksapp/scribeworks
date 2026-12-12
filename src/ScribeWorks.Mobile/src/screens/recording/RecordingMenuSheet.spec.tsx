@@ -1,8 +1,8 @@
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import * as Clipboard from 'expo-clipboard';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { Platform, Share } from 'react-native';
+import { Share, StyleSheet } from 'react-native';
 import { createFakePipeline } from '../../core/pipeline/fakePipeline';
 import { createFakeRecordingsRepo } from '../../core/recordings/fakeRecordingsRepo';
 import type { NewRecording } from '../../core/recordings/RecordingsRepo';
@@ -10,6 +10,8 @@ import { createFakeSpeakersApi } from '../../core/speakers/fakeSpeakersApi';
 import type { SummaryCard } from '../../core/summary/types';
 import { createFakeRecordingsApi } from '../../core/upload/fakeUpload';
 import { ServicesProvider } from '../../services/ServicesProvider';
+import { ToastProvider } from '../../theme/Toast';
+import { lightColors } from '../../theme';
 import { createFakeSessionStore } from '../../core/session/fakeSessionStore';
 import { withSessionAuth } from '../../testing/withSessionAuth';
 import { RecordingMenuSheet, type RecordingMenuSheetProps } from './RecordingMenuSheet';
@@ -20,6 +22,7 @@ jest.mock('expo-router', () => ({
   useRouter: () => ({ back: jest.fn() }),
   useLocalSearchParams: () => ({ id: 'rec-1' }),
   useIsFocused: () => true,
+  Stack: jest.requireActual('../../test-support/expoRouterStack').Stack,
 }));
 
 const golden = (name: string): SummaryCard =>
@@ -27,12 +30,11 @@ const golden = (name: string): SummaryCard =>
     readFileSync(join(__dirname, '../../../../contracts/summaries', `${name}.json`), 'utf8'),
   ) as SummaryCard;
 
-// Jest's Modal never calls onDismiss. Jest draws no Modal once it is closed, so a screen test takes it while open.
-const modalDismiss = (): (() => void) | undefined =>
-  screen.container.queryAll((i) => i.type === 'Modal')[0]?.props.onDismiss;
-const dismiss = (onDismiss = modalDismiss()) => act(async () => onDismiss?.());
+// The sheet's own components use the toast, so every render wraps in its provider.
+const mount = (ui: React.ReactElement) => render(<ToastProvider>{ui}</ToastProvider>);
 
 const noop = () => undefined;
+const saved = async () => undefined;
 const props = (over: Partial<RecordingMenuSheetProps> = {}): RecordingMenuSheetProps => ({
   open: true,
   onClose: noop,
@@ -48,14 +50,14 @@ const props = (over: Partial<RecordingMenuSheetProps> = {}): RecordingMenuSheetP
   onRename: noop,
   onTranscribeAgain: noop,
   onDetails: noop,
-  onSendToWebhooksChange: noop,
+  onSendToWebhooksChange: saved,
   onDelete: noop,
   ...over,
 });
 
 describe('RecordingMenuSheet', () => {
   it('sheet: shows every row, the sub-lines and the footer', async () => {
-    await render(<RecordingMenuSheet {...props()} />);
+    await mount(<RecordingMenuSheet {...props()} />);
     for (const text of [
       'Copy summary',
       'Share summary',
@@ -73,7 +75,7 @@ describe('RecordingMenuSheet', () => {
   });
 
   it('sheet: leaves out the rows that do not apply', async () => {
-    await render(
+    await mount(
       <RecordingMenuSheet
         {...props({ hasSummary: false, hasTranscript: false, hasAudio: false })}
       />,
@@ -90,31 +92,30 @@ describe('RecordingMenuSheet', () => {
 
   it('Details_ShouldCallOnDetails', async () => {
     const calls: string[] = [];
-    await render(
+    await mount(
       <RecordingMenuSheet
         {...props({ onClose: () => calls.push('close'), onDetails: () => calls.push('details') })}
       />,
     );
 
     await fireEvent.press(screen.getByText('Details'));
-    await dismiss();
 
     expect(calls).toContain('details');
   });
 
   it('sheet: each row calls its own handler', async () => {
     const calls: string[] = [];
-    await render(
+    await mount(
       <RecordingMenuSheet
         {...props({
           onCopySummary: () => calls.push('copy'),
           onShareSummary: () => calls.push('shareSummary'),
           onShareTranscript: () => calls.push('shareTranscript'),
           onRename: () => calls.push('rename'),
-          onTranscribeAgain: () => calls.push('again'),
+          onTranscribeAgain: () => void calls.push('again'),
           onDelete: () => calls.push('delete'),
           onClose: () => calls.push('close'),
-          onSendToWebhooksChange: (send) => calls.push(`webhooks:${send}`),
+          onSendToWebhooksChange: async (send) => void calls.push(`webhooks:${send}`),
         })}
       />,
     );
@@ -127,11 +128,9 @@ describe('RecordingMenuSheet', () => {
       'Delete recording',
     ]) {
       await fireEvent.press(screen.getByText(text));
-      await dismiss();
     }
-    await fireEvent(screen.getByLabelText('Send to webhooks'), 'valueChange', false);
-    await fireEvent.press(screen.getByLabelText('Close menu'));
-    // Each row closes the sheet first, then runs its action once the Modal has dismissed.
+    await fireEvent.press(screen.getByLabelText('Send to webhooks'));
+    // Each row closes the sheet first, then runs its action.
     expect(calls).toEqual([
       'close',
       'copy',
@@ -141,49 +140,98 @@ describe('RecordingMenuSheet', () => {
       'shareTranscript',
       'close',
       'rename',
-      'close',
       'again',
       'close',
       'delete',
       'webhooks:false',
-      'close',
     ]);
   });
 
-  it('sheet: on iOS a row closes the sheet first and runs after the Modal has dismissed', async () => {
+  it('sheet: a row closes the sheet, then runs its action', async () => {
     const calls: string[] = [];
-    await render(
+    await mount(
       <RecordingMenuSheet
         {...props({ onClose: () => calls.push('close'), onDelete: () => calls.push('delete') })}
       />,
     );
     await fireEvent.press(screen.getByText('Delete recording'));
-    expect(calls).toEqual(['close']);
-    await dismiss();
-    expect(calls).toEqual(['close', 'delete']);
-    await dismiss();
     expect(calls).toEqual(['close', 'delete']);
   });
 
-  it('sheet: on Android a row closes and runs at once, as Modal has no onDismiss there', async () => {
-    const os = Platform.OS;
-    Platform.OS = 'android';
-    try {
-      const calls: string[] = [];
-      await render(
-        <RecordingMenuSheet
-          {...props({ onClose: () => calls.push('close'), onRename: () => calls.push('rename') })}
-        />,
-      );
-      await fireEvent.press(screen.getByText('Rename'));
-      expect(calls).toEqual(['close', 'rename']);
-    } finally {
-      Platform.OS = os;
+  it('sheet: Transcribe again is busy until its call returns, and a second press is ignored', async () => {
+    let release: () => void = () => undefined;
+    const again = jest.fn(() => new Promise<void>((resolve) => (release = resolve)));
+    await mount(<RecordingMenuSheet {...props({ onTranscribeAgain: again })} />);
+    await fireEvent.press(screen.getByText('Transcribe again'));
+    await fireEvent.press(screen.getByText('Transcribe again'));
+    expect(again).toHaveBeenCalledTimes(1);
+    release();
+    await waitFor(() => expect(screen.getByLabelText('Transcribe again')).toBeEnabled());
+    await fireEvent.press(screen.getByText('Transcribe again'));
+    expect(again).toHaveBeenCalledTimes(2);
+  });
+
+  it('RecordingMenuSheet: every item is a sheet row and Delete is red', async () => {
+    await mount(<RecordingMenuSheet {...props()} />);
+    for (const name of [
+      'Copy summary',
+      'Share summary',
+      'Share transcript',
+      'Rename',
+      'Transcribe again',
+      'Details',
+      'Delete recording',
+    ]) {
+      const row = screen.getByRole('button', { name });
+      // A SheetRow is 48 dp high, 58 with a detail line.
+      const height = StyleSheet.flatten(row.props.style).height;
+      expect(height).toBe(row.props.accessibilityHint ? 58 : 48);
     }
+    expect(screen.getByText('Delete recording')).toHaveStyle({ color: lightColors.danger });
+    expect(screen.getByText('Rename')).toHaveStyle({ color: lightColors.ink });
+  });
+
+  it('RecordingMenuSheet: Send to webhooks rolls back when the save fails', async () => {
+    const view = (error: string | null) => (
+      <ToastProvider>
+        <RecordingMenuSheet {...props({ webhookError: error })} />
+      </ToastProvider>
+    );
+    const { rerender } = await render(view(null));
+    await fireEvent.press(screen.getByLabelText('Send to webhooks'));
+    expect(screen.getByLabelText('Send to webhooks').props.accessibilityState.checked).toBe(false);
+    // The page keeps the stored value and reports the failure.
+    await rerender(view("Couldn't reach the server. Try again when you're online."));
+    expect(screen.getByLabelText('Send to webhooks').props.accessibilityState.checked).toBe(true);
+    expect(
+      await screen.findByText("Couldn't reach the server. Try again when you're online."),
+    ).toBeOnTheScreen();
+  });
+
+  it('RecordingMenuSheet: a retry after a failed save keeps its flip while the error clears', async () => {
+    const failed = "Couldn't reach the server. Try again when you're online.";
+    const view = (error: string | null) => (
+      <ToastProvider>
+        <RecordingMenuSheet {...props({ webhookError: error })} />
+      </ToastProvider>
+    );
+    const { rerender } = await render(view(null));
+    await fireEvent.press(screen.getByLabelText('Send to webhooks'));
+    await rerender(view(failed));
+    expect(screen.getByLabelText('Send to webhooks').props.accessibilityState.checked).toBe(true);
+
+    // The retry flips the switch, and the page clears the error before it saves again.
+    await fireEvent.press(screen.getByLabelText('Send to webhooks'));
+    await rerender(view(null));
+    expect(screen.getByLabelText('Send to webhooks').props.accessibilityState.checked).toBe(false);
+
+    // The same failure again still puts it back.
+    await rerender(view(failed));
+    expect(screen.getByLabelText('Send to webhooks').props.accessibilityState.checked).toBe(true);
   });
 
   it('sheet: every row has the label and its sub-line as the hint', async () => {
-    await render(<RecordingMenuSheet {...props()} />);
+    await mount(<RecordingMenuSheet {...props()} />);
     expect(
       screen.getByRole('button', { name: 'Copy summary' }).props.accessibilityHint,
     ).toBeUndefined();
@@ -199,7 +247,7 @@ describe('RecordingMenuSheet', () => {
   });
 
   it('sheet: renders nothing when closed', async () => {
-    await render(<RecordingMenuSheet {...props({ open: false })} />);
+    await mount(<RecordingMenuSheet {...props({ open: false })} />);
     expect(screen.queryByText('Rename')).toBeNull();
   });
 
@@ -225,30 +273,28 @@ describe('RecordingMenuSheet', () => {
     api.summaries.set('srv-1', card);
     const speakers = createFakeSpeakersApi();
     await render(
-      <ServicesProvider
-        overrides={withSessionAuth(createFakeSessionStore(), {
-          repo,
-          pipeline: createFakePipeline(),
-          api,
-          speakers,
-        })}
-      >
-        <RecordingScreen />
-      </ServicesProvider>,
+      <ToastProvider>
+        <ServicesProvider
+          overrides={withSessionAuth(createFakeSessionStore(), {
+            repo,
+            pipeline: createFakePipeline(),
+            api,
+            speakers,
+          })}
+        >
+          <RecordingScreen />
+        </ServicesProvider>
+      </ToastProvider>,
     );
     await screen.findByText('Meeting · detected');
     await fireEvent.press(screen.getByLabelText('More'));
     const row = await screen.findByText('Copy summary');
-    const onDismiss = modalDismiss();
     await fireEvent.press(row);
-    await dismiss(onDismiss);
     expect(Clipboard.setStringAsync).toHaveBeenCalledWith(card.copyText);
     expect(screen.queryByTestId('recording-menu')).toBeNull();
     await fireEvent.press(screen.getByLabelText('More'));
     const shareRow = await screen.findByText('Share summary');
-    const onDismissShare = modalDismiss();
     await fireEvent.press(shareRow);
-    await dismiss(onDismissShare);
     expect(share).toHaveBeenCalledWith({ message: card.copyText });
   });
 });

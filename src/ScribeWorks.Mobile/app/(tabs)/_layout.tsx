@@ -1,7 +1,7 @@
 import { Tabs } from 'expo-router';
 import { Text } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { fonts, Icon, useTheme } from '../../src/theme';
+import { chromeText, durations, fonts, Icon, size, type, useTheme } from '../../src/theme';
 
 // The three tab screens, with the icon of each (the mock-ups' list, plug and gear glyphs).
 const tabs = [
@@ -22,9 +22,19 @@ export default function TabsLayout() {
         sceneStyle: { backgroundColor: colors.ground, paddingTop: insets.top },
         tabBarActiveTintColor: colors.ink,
         tabBarInactiveTintColor: colors.inkMuted,
-        tabBarStyle: { backgroundColor: colors.panel, borderTopColor: colors.edge },
+        // Tabs cross-fade (D6); Reduce Motion needs no change, a fade is already the reduced form.
+        animation: 'fade',
+        transitionSpec: { animation: 'timing', config: { duration: durations.fast } },
+        tabBarStyle: {
+          backgroundColor: colors.panel,
+          borderTopColor: colors.edge,
+          height: size.tabBar + insets.bottom,
+        },
         tabBarLabel: ({ focused, color, children }) => (
-          <Text style={{ color, fontSize: 11, fontFamily: focused ? fonts.bold : fonts.medium }}>
+          <Text
+            style={{ ...type.caption, color, fontFamily: focused ? fonts.bold : fonts.medium }}
+            {...chromeText}
+          >
             {children}
           </Text>
         ),

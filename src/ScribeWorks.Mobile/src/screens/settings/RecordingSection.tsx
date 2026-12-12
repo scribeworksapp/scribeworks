@@ -1,16 +1,27 @@
 import { useRouter, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import type { LockStartReadiness } from '../../core/recorder/LockStartSetup';
 import { useServices } from '../../services/ServicesProvider';
-import { fonts, Icon, useTheme } from '../../theme';
+import {
+  radius,
+  SectionHeader,
+  SettingsRow,
+  Toggle,
+  useHapticsSetting,
+  useTheme,
+  useToast,
+} from '../../theme';
 import { settingsSectionTestIds } from '../screenTestIds';
 
-// Settings › Recording (P10): one row that shows whether the lock-screen start is on and opens its setup page.
+// Settings › Recording (P6b): the lock-screen start row, which shows whether it is on and opens its setup page, and the
+// haptics switch (D8, D23).
 export function RecordingSection() {
   const { colors } = useTheme();
   const { lockStart } = useServices();
   const router = useRouter();
+  const toast = useToast();
+  const haptics = useHapticsSetting();
   const [readiness, setReadiness] = useState<LockStartReadiness | null>(null);
 
   // Read again whenever the page comes back to the front: the setup page may have changed it.
@@ -30,47 +41,38 @@ export function RecordingSection() {
 
   return (
     <View style={styles.group} testID={settingsSectionTestIds.recording}>
-      <Text style={[styles.header, { color: colors.inkMuted }]}>RECORDING</Text>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="Start from the lock screen"
-        disabled={!supported}
-        style={[
-          styles.row,
-          { backgroundColor: colors.panel, borderColor: colors.edge },
-          !supported && styles.disabled,
-        ]}
-        onPress={() => router.push('/lock-screen-start')}
-      >
-        <Icon name="lock" color={colors.inkMuted} size={24} />
-        <View style={styles.grow}>
-          <Text style={[styles.title, { color: colors.ink }]}>Start from the lock screen</Text>
-          <Text style={[styles.desc, { color: colors.inkMuted }]}>
-            One tap on a locked phone starts recording
-          </Text>
+      <SectionHeader label="Recording" />
+      <View style={[styles.root, { backgroundColor: colors.panel, borderColor: colors.edge }]}>
+        <SettingsRow
+          icon="lock"
+          title="Start from the lock screen"
+          description="One tap on a locked phone"
+          value={value}
+          chevron={supported}
+          disabled={!supported}
+          onPress={() => router.push('/lock-screen-start')}
+        />
+        <View style={[styles.divider, { borderColor: colors.edge }]}>
+          <SettingsRow
+            title="Haptics"
+            description="A light tap when you start, stop or pick something"
+            right={
+              <Toggle
+                accessibilityLabel="Haptics"
+                value={haptics.enabled}
+                onChange={haptics.setEnabled}
+                onError={() => toast.show("Couldn't save that. Try again.", { tone: 'error' })}
+              />
+            }
+          />
         </View>
-        <Text style={[styles.value, { color: colors.inkMuted }]}>{value}</Text>
-        {supported ? <Icon name="forward" color={colors.inkMuted} size={22} /> : null}
-      </Pressable>
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  group: { gap: 8 },
-  header: { fontFamily: fonts.bold, fontSize: 14, letterSpacing: 1, paddingHorizontal: 4 },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    borderWidth: 1,
-    borderRadius: 20,
-    paddingHorizontal: 20,
-    paddingVertical: 20,
-  },
-  disabled: { opacity: 0.6 },
-  grow: { flex: 1 },
-  title: { fontFamily: fonts.bold, fontSize: 18 },
-  desc: { fontFamily: fonts.regular, fontSize: 16 },
-  value: { fontFamily: fonts.regular, fontSize: 16 },
+  group: { gap: 0 },
+  root: { borderWidth: StyleSheet.hairlineWidth, borderRadius: radius.card, overflow: 'hidden' },
+  divider: { borderTopWidth: StyleSheet.hairlineWidth },
 });

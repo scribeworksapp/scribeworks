@@ -1,15 +1,7 @@
 import { useLocalSearchParams } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { useState } from 'react';
-import {
-  Image,
-  type ImageSourcePropType,
-  Pressable,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
+import { Image, type ImageSourcePropType, StyleSheet, Text, TextInput, View } from 'react-native';
 import appIcon from '../../../assets/app-icon-1024.png';
 import { exchangeHeaders } from '../../auth/requestHeaders';
 import { ExchangeError, exchangeCode } from '../../signIn/exchange';
@@ -26,7 +18,7 @@ import {
   signInUrl,
 } from '../../signIn/handoff';
 import { useServices } from '../../services/ServicesProvider';
-import { fonts, useTheme } from '../../theme';
+import { Button, fonts, radius, space, type, useTheme } from '../../theme';
 import { FinishingSteps, type FinishingDetails, type StepState } from './FinishingSteps';
 import { screenTestIds } from '../screenTestIds';
 import { deviceName, randomBytes, sha256Base64 } from './handoffDevice';
@@ -164,7 +156,6 @@ export function SignInScreen() {
     }
   }
 
-  const disabled = origin === null || busy;
   return (
     <View style={[styles.root, { backgroundColor: colors.ground }]} testID={screenTestIds.signIn}>
       <View style={styles.block}>
@@ -211,27 +202,20 @@ export function SignInScreen() {
             {httpRefused(typed) ? (
               <Text
                 testID={signInTestIds.httpRefused}
-                style={{ color: colors.danger, fontFamily: fonts.regular }}
+                style={[type.small, { color: colors.danger }]}
               >
                 Use an https address. Plain http works only for servers on your own computer or
                 network.
               </Text>
             ) : null}
-            <Pressable
+            <Button
               testID={signInTestIds.signIn}
-              accessibilityRole="button"
-              accessibilityState={{ disabled }}
-              disabled={disabled}
+              label={error ? 'Sign in again' : 'Sign in'}
+              variant="primary"
+              busy={busy}
+              disabled={origin === null}
               onPress={() => origin && void signIn(origin)}
-              style={[
-                styles.button,
-                { backgroundColor: colors.signal, opacity: disabled ? 0.5 : 1 },
-              ]}
-            >
-              <Text style={[styles.buttonLabel, { color: colors.signalInk }]}>
-                {error ? 'Sign in again' : 'Sign in'}
-              </Text>
-            </Pressable>
+            />
             {cancelled ? (
               <Text testID={signInTestIds.notice} style={[styles.note, { color: colors.inkMuted }]}>
                 {CANCELLED_NOTICE}
@@ -239,11 +223,11 @@ export function SignInScreen() {
             ) : null}
             {error ? (
               <View style={styles.failure}>
-                <Text style={{ color: colors.danger }}>{'\u26A0'}</Text>
+                <Text style={[type.small, { color: colors.danger }]}>{'\u26A0'}</Text>
                 <Text
                   testID={signInTestIds.error}
                   accessibilityRole="alert"
-                  style={[styles.failureText, { color: colors.danger, fontFamily: fonts.regular }]}
+                  style={[styles.failureText, { color: colors.danger }]}
                 >
                   {error.title ? (
                     <Text style={{ fontFamily: fonts.bold }}>{error.title} </Text>
@@ -291,27 +275,25 @@ export function SignInScreen() {
   );
 }
 
+// Sizes from p1-sign-in-light.png: a 56 dp icon, the screen title, small type for the rest, a 48 dp field.
 const styles = StyleSheet.create({
-  root: { flex: 1, justifyContent: 'center', paddingHorizontal: 24, paddingBottom: 72 },
-  block: { gap: 12 },
-  head: { alignItems: 'center', gap: 24, marginBottom: 16 },
-  logo: { width: 68, height: 68, borderRadius: 18 },
-  title: { fontSize: 36, fontFamily: fonts.bold, textAlign: 'center' },
-  tagline: { fontSize: 16, fontFamily: fonts.regular, textAlign: 'center', lineHeight: 24 },
-  form: { gap: 12 },
-  label: { fontSize: 15, fontFamily: fonts.bold },
+  root: { flex: 1, justifyContent: 'center', paddingHorizontal: space.xxl, paddingBottom: 72 },
+  block: { gap: space.s },
+  head: { alignItems: 'center', gap: space.m, marginBottom: space.l },
+  logo: { width: 56, height: 56, borderRadius: 14 },
+  title: { ...type.screen, textAlign: 'center' },
+  tagline: { ...type.small, textAlign: 'center' },
+  form: { gap: space.s },
+  label: { ...type.small, fontFamily: fonts.bold },
   input: {
+    ...type.body,
     borderWidth: 1,
-    borderRadius: 14,
-    height: 54,
-    paddingHorizontal: 16,
-    fontSize: 17,
-    fontFamily: fonts.regular,
+    borderRadius: radius.control,
+    height: 48,
+    paddingHorizontal: space.l,
   },
-  button: { borderRadius: 14, height: 56, alignItems: 'center', justifyContent: 'center' },
-  buttonLabel: { fontSize: 17, fontFamily: fonts.regular },
-  failure: { flexDirection: 'row', gap: 8 },
-  failureText: { flex: 1 },
-  note: { fontSize: 15, fontFamily: fonts.regular, textAlign: 'center', lineHeight: 24 },
+  failure: { flexDirection: 'row', gap: space.s },
+  failureText: { ...type.small, flex: 1 },
+  note: { ...type.small, textAlign: 'center' },
   link: { fontFamily: fonts.bold },
 });

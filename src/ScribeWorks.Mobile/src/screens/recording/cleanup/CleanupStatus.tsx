@@ -1,14 +1,15 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
-import type { CleanupAction, CleanupBanner, CleanupView } from '../../../core/cleanup/types';
-import { fonts, useTheme } from '../../../theme';
+import { StyleSheet, Text, View } from 'react-native';
+import type { CleanupView } from '../../../core/cleanup/types';
+import { chromeText, Icon, space, Tappable, type, useTheme } from '../../../theme';
+import { cleanupQuietLabel } from '../recordingNotices';
 
 export interface CleanupStatusProps {
   // Null while the view has not loaded.
   view: CleanupView | null;
-  // The banner's action button was pressed.
-  onAction: (action: CleanupAction) => void;
   // The mode menu (ModeSheet) should open.
   onPickMode: () => void;
+  // A label that can't be acted on was tapped: say why.
+  onExplain: (reason: string) => void;
   // Why the last start failed, when it did.
   error?: string | null;
 }
@@ -18,78 +19,53 @@ function canPickMode(view: CleanupView): boolean {
   return view.state !== 'queued' && view.state !== 'running' && view.state !== 'notSetUp';
 }
 
-// P12: the state pill, the mode button and the banner above the transcript.
-export function CleanupStatus({ view, onAction, onPickMode, error = null }: CleanupStatusProps) {
+// P12 and D4: clean-up's quiet label at the end of the tab row. A tap opens the mode menu, or says why there is none.
+// What needs doing about clean-up is a banner, and while it runs it is the status line (recordingNotices.ts).
+export function CleanupStatus({ view, onPickMode, onExplain, error = null }: CleanupStatusProps) {
   const { colors } = useTheme();
   if (!view) return null;
+  const label = cleanupQuietLabel(view);
   const modeLabel = view.modes.find((m) => m.id === (view.mode ?? view.defaultMode))?.label ?? '';
-  const banner: CleanupBanner | null = view.banner;
-  // Setting up the model is done on the web, so the phone shows the words and no button.
-  const action = banner?.action && banner.action.kind !== 'setUp' ? banner.action : null;
-  const bad = view.state === 'failed' || banner?.kind === 'partFailed';
+  const pick = canPickMode(view);
+  const reason = label?.reason;
+  const actionable = pick || reason !== undefined;
+  const bad = view.state === 'failed' || view.banner?.kind === 'partFailed';
   return (
     <View testID="cleanup-status" style={styles.root}>
-      <View style={styles.row}>
-        <Text
-          testID="cleanup-pill"
-          style={[styles.pill, { color: bad ? colors.danger : colors.inkMuted }]}
+      {label ? (
+        <Tappable
+          shape="row"
+          disabled={!actionable}
+          accessibilityRole="button"
+          accessibilityLabel={pick ? `Clean-up mode: ${modeLabel}` : `Clean-up: ${label.text}`}
+          onPress={pick ? onPickMode : () => reason && onExplain(reason)}
+          style={styles.label}
         >
-          {view.pillLabel}
-        </Text>
-        {canPickMode(view) && (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={`Clean-up mode: ${modeLabel}`}
-            onPress={onPickMode}
-            style={[styles.mode, { borderColor: colors.edgeStrong }]}
+          <Text
+            testID="cleanup-pill"
+            style={[styles.text, { color: bad ? colors.danger : colors.inkMuted }]}
+            {...chromeText}
           >
-            <Text style={{ color: colors.ink, fontFamily: fonts.bold, fontSize: 17 }}>
-              {modeLabel} ▾
-            </Text>
-          </Pressable>
-        )}
-      </View>
-      {banner && (
-        <View
-          testID="cleanup-banner"
-          style={[
-            styles.banner,
-            { backgroundColor: bad ? colors.dangerSoft : colors.panel, borderColor: colors.edge },
-          ]}
+            {label.text}
+          </Text>
+          {actionable ? <Icon name="forward" color={colors.inkMuted} size={16} /> : null}
+        </Tappable>
+      ) : null}
+      {error ? (
+        <Text
+          testID="cleanup-error"
+          style={[styles.text, { color: colors.danger }]}
+          {...chromeText}
         >
-          <Text style={{ color: colors.ink, fontFamily: fonts.semibold, fontSize: 16 }}>
-            {banner.title}
-          </Text>
-          <Text style={{ color: colors.inkMuted, fontFamily: fonts.regular, fontSize: 15 }}>
-            {banner.text}
-          </Text>
-          {action && (
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => onAction(action)}
-              style={styles.action}
-            >
-              <Text style={{ color: colors.signalText, fontFamily: fonts.bold, fontSize: 16 }}>
-                {action.label}
-              </Text>
-            </Pressable>
-          )}
-        </View>
-      )}
-      {error && (
-        <Text testID="cleanup-error" style={{ color: colors.danger, fontFamily: fonts.regular }}>
           {error}
         </Text>
-      )}
+      ) : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  root: { gap: 8 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  pill: { fontFamily: fonts.semibold, fontSize: 16, flexShrink: 1 },
-  mode: { borderWidth: 1, borderRadius: 10, paddingHorizontal: 14, paddingVertical: 8 },
-  banner: { borderWidth: 1, borderRadius: 12, padding: 12, gap: 4 },
-  action: { alignSelf: 'flex-start', paddingVertical: 6 },
+  root: { alignItems: 'flex-end', gap: space.xs },
+  label: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
+  text: { ...type.small },
 });

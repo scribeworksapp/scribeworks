@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen, within } from '@testing-library/react-native';
 import { FlatList } from 'react-native';
 import { createFakeSpeakersApi } from '../../../core/speakers/fakeSpeakersApi';
 import type { RecordingSpeakers, SpeakerRow } from '../../../core/speakers/SpeakersApi';
@@ -59,11 +59,26 @@ describe('SpeakersTranscript', () => {
   it('Turns_ShouldShowAvatarNameAndLines', async () => {
     await mount(await fakeView(), { playingIndex: 1 });
 
-    expect(screen.getAllByTestId('speaker-avatar').length).toBeGreaterThan(4);
+    // The avatars sit in the chips; a turn starts with the tinted name (D2).
+    expect(screen.getAllByTestId('speaker-avatar')).toHaveLength(4);
     expect(screen.getAllByTestId('speaker-name-speaker-2')[0]).toHaveTextContent(/Lena Fischer/);
     expect(screen.getByText('Line 1.')).toBeTruthy();
     expect(screen.getByTestId('speaker-line-1').props.accessibilityState.selected).toBe(true);
     expect(screen.getByTestId('speaker-line-0').props.accessibilityState.selected).toBe(false);
+  });
+
+  it('Turns_TimeColumn_ShouldBeSizedToTheLongestTimeInTheWholeList', async () => {
+    // D5: an hour-long recording gives every turn the 56 dp column, not just the turn that passes the hour.
+    const view = await fakeView();
+    const last = view.segments.length - 1;
+    const segments = view.segments.map((line, i) =>
+      i === last ? { ...line, startMs: 3_600_000 } : line,
+    );
+    await mount({ ...view, segments });
+
+    expect(within(screen.getByTestId('speaker-line-0')).getByText(/^0:00/)).toHaveStyle({
+      width: 56,
+    });
   });
 
   it('Turns_PlayingPosition_ShouldHighlightTheLineAtThatPositionNotTheOneWithThatIndex', async () => {
@@ -99,7 +114,7 @@ describe('SpeakersTranscript', () => {
     await fireEvent.press(screen.getAllByTestId('speaker-name-speaker-3')[0]);
 
     expect(onName).toHaveBeenCalledWith('speaker-3');
-    expect(screen.getAllByText('Name').length).toBeGreaterThan(0);
+    expect(screen.getAllByLabelText('Name Speaker 3').length).toBeGreaterThan(0);
   });
 
   it('Turns_WithoutOnName_ShouldShowNamesAsPlainText', async () => {

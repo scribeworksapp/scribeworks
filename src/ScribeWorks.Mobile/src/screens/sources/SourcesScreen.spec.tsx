@@ -6,6 +6,7 @@ import { createSources } from '../../services/sources';
 import { ServicesProvider } from '../../services/ServicesProvider';
 import { IMPORT_REJECTED_MESSAGE } from '../../sources/file/acceptImport';
 import { createFakeFilePorts } from '../../sources/file/fakeFilePorts';
+import { size } from '../../theme';
 import { SourcesScreen } from './SourcesScreen';
 
 const mockPush = jest.fn();
@@ -53,6 +54,16 @@ describe('sources', () => {
     await fireEvent.press(screen.getByTestId('source-mic'));
     await fireEvent.press(screen.getByTestId('source-plaud'));
     expect(mockPush.mock.calls).toEqual([['/record'], ['/plaud/connect']]);
+  });
+
+  it('SourcesScreen: rows use the list row sizes', async () => {
+    await renderSources();
+
+    // Two lines (a title and a detail) are 58 dp, one line is 48 dp; a Later row is the same size, muted.
+    expect(screen.getByTestId('source-mic')).toHaveStyle({ height: size.listRow2 });
+    expect(screen.getByTestId('source-file')).toHaveStyle({ height: size.listRow2 });
+    expect(screen.getByTestId('source-later-recorders')).toHaveStyle({ height: size.listRow2 });
+    expect(screen.getByTestId('source-later-cloud')).toHaveStyle({ height: size.listRow1 });
   });
 
   it('shows a newly paired recorder under Connected without reopening', async () => {

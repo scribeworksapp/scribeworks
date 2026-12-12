@@ -1,21 +1,68 @@
 import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import type { StoredVocabulary } from '../../core/vocabulary/types';
 import type { ModelInfo, ModelStore } from '../../core/transcribe/ModelStore';
 import { whisperLanguages } from '../../models/modelCatalog';
 import { useServices } from '../../services/ServicesProvider';
-import { fonts, Icon, useTheme } from '../../theme';
+import {
+  Button,
+  chromeText,
+  ProgressBar,
+  radius,
+  SettingsRow,
+  space,
+  Tappable,
+  Toggle,
+  type,
+  useTheme,
+  useToast,
+} from '../../theme';
 import { settingsSectionTestIds } from '../screenTestIds';
 import { VoiceProfileRow } from '../voice/VoiceProfileRow';
 import { OptionSheet } from './OptionSheet';
 import { syncedLabel } from './syncedLabel';
+
+// A small text action at the end of a row (Get, Cancel, Try again).
+function TextAction({
+  label,
+  text,
+  onPress,
+  tone,
+}: {
+  label: string;
+  text: string;
+  onPress: () => void;
+  tone: 'signal' | 'muted';
+}) {
+  const { colors } = useTheme();
+  return (
+    <Tappable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      haptic="selection"
+      onPress={onPress}
+    >
+      <Text
+        {...chromeText}
+        style={[
+          type.small,
+          { color: tone === 'signal' ? colors.signalText : colors.inkMuted },
+          styles.action,
+        ]}
+      >
+        {text}
+      </Text>
+    </Tappable>
+  );
+}
 
 // P6 › Transcription: the model (D17), its language (Whisper only) and the battery rule (D12).
 export function TranscriptionSection() {
   const { colors } = useTheme();
   const { models, vocabularyStore, speakerModels, speakerSettings } = useServices();
   const router = useRouter();
+  const toast = useToast();
   const [vocabulary, setVocabulary] = useState<StoredVocabulary | null>(null);
   const [, rerender] = useState(0);
   const [picking, setPicking] = useState<'model' | 'language' | null>(null);
@@ -83,230 +130,203 @@ export function TranscriptionSection() {
     return `Not downloaded · ${model.sizeLabel} · ${kind}`;
   };
 
-  const row = [styles.row, { borderColor: colors.edge }];
+  const hairline = { borderTopColor: colors.edge, borderTopWidth: 1 };
   const selectedState = models.state(selected.id);
+  const saveFailed = () => toast.show("Couldn't save that setting. Try again.", { tone: 'error' });
 
   return (
-    <View
-      style={[styles.root, { backgroundColor: colors.panel, borderColor: colors.edge }]}
-      testID={settingsSectionTestIds.transcription}
-    >
-      <Pressable accessibilityRole="button" style={row} onPress={() => setPicking('model')}>
-        <View style={styles.grow}>
-          <Text style={[styles.title, { color: colors.ink }]}>Model</Text>
-          <Text style={[styles.desc, { color: colors.inkMuted }]}>{detail(selected)}</Text>
-        </View>
-        <Text style={[styles.value, { color: colors.inkMuted }]}>{selected.name}</Text>
-        <Icon name="forward" color={colors.inkMuted} size={22} />
-      </Pressable>
+    <>
+      <View
+        style={[styles.root, { backgroundColor: colors.panel, borderColor: colors.edge }]}
+        testID={settingsSectionTestIds.transcription}
+      >
+        <SettingsRow
+          title="Model"
+          description={detail(selected)}
+          value={selected.name}
+          chevron
+          onPress={() => setPicking('model')}
+        />
 
-      {selectedState.status === 'downloading' ? (
-        <View
-          accessible
-          accessibilityRole="progressbar"
-          accessibilityValue={{ min: 0, max: 100, now: Math.round(selectedState.progress * 100) }}
-          style={[styles.track, { backgroundColor: colors.edge }]}
-        >
+        {selectedState.status === 'downloading' ? (
           <View
-            style={[
-              styles.fill,
-              { backgroundColor: colors.signal, width: `${selectedState.progress * 100}%` },
-            ]}
+            style={styles.progress}
+            accessible
+            accessibilityRole="progressbar"
+            accessibilityLabel="Model download"
+            accessibilityValue={{ min: 0, max: 100, now: Math.round(selectedState.progress * 100) }}
+          >
+            <ProgressBar value={selectedState.progress} />
+          </View>
+        ) : null}
+
+        {selectedState.status !== 'ready' ? (
+          <View style={styles.actions}>
+            <Button
+              variant="primary"
+              size="small"
+              label="Download model"
+              busyLabel="Downloading…"
+              busy={selectedState.status === 'downloading'}
+              onPress={() => download(selected.id)}
+            />
+            {selectedState.status === 'downloading' ? (
+              <TextAction
+                label="Cancel download"
+                text="Cancel"
+                tone="muted"
+                onPress={() => models.cancel(selected.id)}
+              />
+            ) : null}
+          </View>
+        ) : null}
+        {error ? (
+          <Text style={[type.small, styles.error, { color: colors.danger }]}>{error}</Text>
+        ) : null}
+
+        {multilingual ? (
+          <View style={hairline}>
+            <SettingsRow
+              title="Language"
+              value={languageName}
+              chevron
+              onPress={() => setPicking('language')}
+            />
+          </View>
+        ) : null}
+
+        <View style={hairline}>
+          <SettingsRow
+            title="Find speakers on this phone"
+            description="Off: your server finds them"
+            right={
+              <Toggle
+                accessibilityLabel="Find speakers on this phone"
+                value={findOnPhone}
+                onChange={(onPhone) => speakerSettings.set({ onPhone })}
+                onError={saveFailed}
+              />
+            }
           />
         </View>
-      ) : null}
 
-      {selectedState.status === 'downloading' ? (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Cancel download"
-          style={[styles.cancel, { borderColor: colors.edgeStrong }]}
-          onPress={() => models.cancel(selected.id)}
-        >
-          <Text style={{ color: colors.inkMuted, fontFamily: fonts.semibold }}>Cancel</Text>
-        </Pressable>
-      ) : null}
+        <VoiceProfileRow />
 
-      {selectedState.status === 'missing' || selectedState.status === 'failed' ? (
-        <Pressable
-          accessibilityRole="button"
-          style={[styles.button, { backgroundColor: colors.signal }]}
-          onPress={() => download(selected.id)}
-        >
-          <Text style={{ color: colors.signalInk, fontFamily: fonts.semibold }}>
-            Download model
-          </Text>
-        </Pressable>
-      ) : null}
-      {error ? <Text style={{ color: colors.danger }}>{error}</Text> : null}
+        <View style={hairline} testID="speaker-models-row">
+          <SettingsRow
+            title="Speaker models"
+            description={speakerDetail()}
+            right={
+              <>
+                {speakerState.status === 'ready' ? (
+                  <View style={[styles.pill, { backgroundColor: colors.okSoft }]}>
+                    <Text {...chromeText} style={[type.caption, { color: colors.ok }]}>
+                      Ready
+                    </Text>
+                  </View>
+                ) : null}
+                {speakerState.status === 'downloading' ? (
+                  <View style={[styles.pill, { backgroundColor: colors.infoSoft }]}>
+                    <Text {...chromeText} style={[type.caption, { color: colors.info }]}>
+                      {Math.round(speakerState.progress * 100)}%
+                    </Text>
+                  </View>
+                ) : null}
+                {speakerState.status === 'downloading' ? (
+                  <TextAction
+                    label="Cancel speaker models download"
+                    text="Cancel"
+                    tone="muted"
+                    onPress={() => speakerModels.cancel(speakerModel.id)}
+                  />
+                ) : null}
+                {speakerState.status === 'missing' || speakerState.status === 'failed' ? (
+                  <TextAction
+                    label="Download speaker models"
+                    text={speakerState.status === 'failed' ? 'Try again' : 'Get'}
+                    tone="signal"
+                    onPress={() => run(speakerModels, speakerModel.id, setSpeakerError)}
+                  />
+                ) : null}
+              </>
+            }
+          />
+        </View>
+        {speakerState.status === 'downloading' ? (
+          <View
+            style={styles.progress}
+            accessible
+            accessibilityRole="progressbar"
+            accessibilityLabel="Speaker models download"
+            accessibilityValue={{ min: 0, max: 100, now: Math.round(speakerState.progress * 100) }}
+          >
+            <ProgressBar value={speakerState.progress} tone="info" />
+          </View>
+        ) : null}
+        {speakerError ? (
+          <Text style={[type.small, styles.error, { color: colors.danger }]}>{speakerError}</Text>
+        ) : null}
 
-      {picking === 'model' ? (
-        <OptionSheet
-          title="Model"
-          selectedKey={selected.id}
-          options={catalog.map((model) => ({
-            key: model.id,
-            label: model.name,
-            detail: detail(model),
-          }))}
-          onClose={() => setPicking(null)}
-          onPick={(id) => {
-            void models.select(id);
-            setPicking(null);
-          }}
-        />
-      ) : null}
+        <View style={hairline}>
+          <SettingsRow
+            title="Vocabulary"
+            description={
+              vocabulary
+                ? `Applied by server clean-up · synced ${syncedLabel(vocabulary.syncedAt)}`
+                : 'Not synced yet'
+            }
+            value={vocabulary ? `${vocabulary.counts.all} words` : undefined}
+            chevron
+            onPress={() => router.push('/vocabulary')}
+          />
+        </View>
 
+        <View style={hairline}>
+          <SettingsRow
+            title="When to transcribe"
+            description="Pauses below 20% battery unless charging"
+            value="Right away"
+          />
+        </View>
+      </View>
+
+      <OptionSheet
+        open={picking === 'model'}
+        title="Model"
+        selectedKey={selected.id}
+        options={catalog.map((model) => ({
+          key: model.id,
+          label: model.name,
+          detail: detail(model),
+        }))}
+        onClose={() => setPicking(null)}
+        onPick={(id) => void models.select(id)}
+      />
       {multilingual ? (
-        <Pressable accessibilityRole="button" style={row} onPress={() => setPicking('language')}>
-          <Text style={[styles.title, styles.grow, { color: colors.ink }]}>Language</Text>
-          <Text style={[styles.value, { color: colors.inkMuted }]}>{languageName}</Text>
-          <Icon name="forward" color={colors.inkMuted} size={22} />
-        </Pressable>
-      ) : null}
-      {multilingual && picking === 'language' ? (
         <OptionSheet
+          open={picking === 'language'}
           title="Language"
           selectedKey={language}
           options={whisperLanguages.map((l) => ({ key: l.code, label: l.name }))}
           onClose={() => setPicking(null)}
-          onPick={(code) => {
-            void models.setLanguage(code);
-            setPicking(null);
-          }}
+          onPick={(code) => void models.setLanguage(code)}
         />
       ) : null}
-
-      <View style={row}>
-        <View style={styles.grow}>
-          <Text style={[styles.title, { color: colors.ink }]}>Find speakers on this phone</Text>
-          <Text style={[styles.desc, { color: colors.inkMuted }]}>
-            Before transcribing. Off: your server finds them from the uploaded audio.
-          </Text>
-        </View>
-        <Switch
-          accessibilityLabel="Find speakers on this phone"
-          value={findOnPhone}
-          onValueChange={(onPhone) => void speakerSettings.set({ onPhone })}
-          trackColor={{ true: colors.ok, false: colors.edgeStrong }}
-        />
-      </View>
-
-      <VoiceProfileRow />
-
-      <View style={row} testID="speaker-models-row">
-        <View style={styles.grow}>
-          <Text style={[styles.title, { color: colors.ink }]}>Speaker models</Text>
-          <Text style={[styles.desc, { color: colors.inkMuted }]}>{speakerDetail()}</Text>
-        </View>
-        {speakerState.status === 'ready' ? (
-          <View style={[styles.pill, { backgroundColor: colors.okSoft }]}>
-            <Text style={[styles.pillText, { color: colors.ok }]}>Ready</Text>
-          </View>
-        ) : null}
-        {speakerState.status === 'downloading' ? (
-          <View style={[styles.pill, { backgroundColor: colors.infoSoft }]}>
-            <Text style={[styles.pillText, { color: colors.info }]}>
-              {Math.round(speakerState.progress * 100)}%
-            </Text>
-          </View>
-        ) : null}
-        {speakerState.status === 'downloading' ? (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Cancel speaker models download"
-            onPress={() => speakerModels.cancel(speakerModel.id)}
-          >
-            <Text style={{ color: colors.inkMuted, fontFamily: fonts.semibold }}>Cancel</Text>
-          </Pressable>
-        ) : null}
-        {speakerState.status === 'missing' || speakerState.status === 'failed' ? (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Download speaker models"
-            onPress={() => run(speakerModels, speakerModel.id, setSpeakerError)}
-          >
-            <Text style={{ color: colors.signal, fontFamily: fonts.semibold }}>
-              {speakerState.status === 'failed' ? 'Try again' : 'Get'}
-            </Text>
-          </Pressable>
-        ) : null}
-      </View>
-      {speakerState.status === 'downloading' ? (
-        <View
-          accessible
-          accessibilityRole="progressbar"
-          accessibilityLabel="Speaker models download"
-          accessibilityValue={{ min: 0, max: 100, now: Math.round(speakerState.progress * 100) }}
-          style={[styles.track, { backgroundColor: colors.edge }]}
-        >
-          <View
-            style={[
-              styles.fill,
-              { backgroundColor: colors.info, width: `${speakerState.progress * 100}%` },
-            ]}
-          />
-        </View>
-      ) : null}
-      {speakerError ? (
-        <Text style={[styles.errorText, { color: colors.danger }]}>{speakerError}</Text>
-      ) : null}
-
-      <Pressable accessibilityRole="button" style={row} onPress={() => router.push('/vocabulary')}>
-        <View style={styles.grow}>
-          <Text style={[styles.title, { color: colors.ink }]}>Vocabulary</Text>
-          <Text style={[styles.desc, { color: colors.inkMuted }]}>
-            {vocabulary
-              ? `Applied by server clean-up · synced ${syncedLabel(vocabulary.syncedAt)}`
-              : 'Not synced yet'}
-          </Text>
-        </View>
-        <Text style={[styles.value, { color: colors.inkMuted }]}>
-          {vocabulary ? `${vocabulary.counts.all} words` : ''}
-        </Text>
-        <Icon name="forward" color={colors.inkMuted} size={22} />
-      </Pressable>
-
-      <View style={[row, styles.last]}>
-        <View style={styles.grow}>
-          <Text style={[styles.title, { color: colors.ink }]}>When to transcribe</Text>
-          <Text style={[styles.desc, { color: colors.inkMuted }]}>
-            Pauses below 20% battery unless charging
-          </Text>
-        </View>
-        <Text style={[styles.value, { color: colors.inkMuted }]}>Right away</Text>
-      </View>
-    </View>
+    </>
   );
 }
 
 const styles = StyleSheet.create({
-  root: { borderWidth: 1, borderRadius: 20, overflow: 'hidden', gap: 0 },
-  row: {
+  root: { borderWidth: 1, borderRadius: radius.card, overflow: 'hidden' },
+  pill: { borderRadius: radius.pill, paddingHorizontal: space.m, paddingVertical: space.xs },
+  progress: { paddingHorizontal: space.l, paddingBottom: space.s },
+  actions: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 20,
-    paddingVertical: 20,
-    gap: 12,
-    borderBottomWidth: 1,
+    gap: space.m,
+    paddingHorizontal: space.l,
+    paddingBottom: space.m,
   },
-  last: { borderBottomWidth: 0 },
-  grow: { flex: 1 },
-  pill: { borderRadius: 16, paddingHorizontal: 14, paddingVertical: 6 },
-  pillText: { fontFamily: fonts.bold, fontSize: 16 },
-  errorText: { marginHorizontal: 16, marginBottom: 12 },
-  title: { fontFamily: fonts.bold, fontSize: 18 },
-  desc: { fontFamily: fonts.regular, fontSize: 16 },
-  value: { fontFamily: fonts.regular, fontSize: 16 },
-  track: { height: 6, marginHorizontal: 16, borderRadius: 3, overflow: 'hidden' },
-  fill: { height: 6 },
-  cancel: {
-    alignSelf: 'flex-start',
-    margin: 16,
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    borderWidth: 1,
-    borderRadius: 10,
-  },
-  button: { margin: 16, padding: 12, borderRadius: 10, alignItems: 'center' },
+  action: { paddingVertical: space.s },
+  error: { paddingHorizontal: space.l, paddingBottom: space.m },
 });

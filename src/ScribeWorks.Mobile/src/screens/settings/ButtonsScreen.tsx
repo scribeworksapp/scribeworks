@@ -1,15 +1,6 @@
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState, type ReactNode } from 'react';
-import {
-  Image,
-  type ImageSourcePropType,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Switch,
-  Text,
-  View,
-} from 'react-native';
+import { Image, type ImageSourcePropType, ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { LockStartReadiness } from '../../core/recorder/LockStartSetup';
 import {
   androidGuides,
@@ -18,17 +9,25 @@ import {
   type MakerGuide,
 } from '../../core/recorder/phoneShortcuts';
 import { useServices } from '../../services/ServicesProvider';
-import { fonts, Icon, useTheme } from '../../theme';
+import {
+  Button,
+  fonts,
+  Icon,
+  radius,
+  SectionHeader,
+  SettingsRow,
+  space,
+  Tappable,
+  Toggle,
+  type,
+  useTheme,
+  useToast,
+} from '../../theme';
 import appIcon from '../../../assets/app-icon-1024.png';
 import { screenTestIds } from '../screenTestIds';
 
-type Colors = ReturnType<typeof useTheme>['colors'];
-
-function Header({ children, colors }: { children: string; colors: Colors }) {
-  return <Text style={[styles.header, { color: colors.inkMuted }]}>{children}</Text>;
-}
-
-function Card({ children, colors }: { children: ReactNode; colors: Colors }) {
+function Card({ children }: { children: ReactNode }) {
+  const { colors } = useTheme();
   return (
     <View style={[styles.card, { backgroundColor: colors.panel, borderColor: colors.edge }]}>
       {children}
@@ -36,9 +35,15 @@ function Card({ children, colors }: { children: ReactNode; colors: Colors }) {
   );
 }
 
-function Rich({ text, colors, style }: { text: GuideText; colors: Colors; style?: object }) {
+function Divider() {
+  const { colors } = useTheme();
+  return <View style={[styles.divider, { backgroundColor: colors.edge }]} />;
+}
+
+function Rich({ text, style }: { text: GuideText; style?: object }) {
+  const { colors } = useTheme();
   return (
-    <Text style={[styles.step, { color: colors.ink }, style]}>
+    <Text style={[type.body, { color: colors.ink }, style]}>
       {text.map((segment, index) => (
         <Text key={index} style={segment.bold ? styles.bold : undefined}>
           {segment.text}
@@ -48,65 +53,71 @@ function Rich({ text, colors, style }: { text: GuideText; colors: Colors; style?
   );
 }
 
-function StepRow({ number, text, colors }: { number: number; text: GuideText; colors: Colors }) {
+function StepRow({ number, text }: { number: number; text: GuideText }) {
+  const { colors } = useTheme();
   return (
     <View style={styles.stepRow}>
       <View style={[styles.badge, { backgroundColor: colors.edge }]}>
-        <Text style={[styles.badgeText, { color: colors.ink }]}>{number}</Text>
+        <Text style={[type.meta, styles.badgeText, { color: colors.ink }]}>{number}</Text>
       </View>
-      <Rich text={text} colors={colors} style={styles.grow} />
+      <Rich text={text} style={[type.small, styles.grow, { color: colors.inkDim }]} />
     </View>
   );
 }
 
-function Steps({ steps, colors }: { steps: GuideText[]; colors: Colors }) {
+function Steps({ steps }: { steps: GuideText[] }) {
   return (
     <View style={styles.steps}>
       {steps.map((step, index) => (
-        <StepRow key={index} number={index + 1} text={step} colors={colors} />
+        <StepRow key={index} number={index + 1} text={step} />
       ))}
     </View>
   );
 }
 
-function CardTitle({ title, colors }: { title: string; colors: Colors }) {
+function CardTitle({ title }: { title: string }) {
+  const { colors } = useTheme();
   return (
     <View style={styles.cardTitle}>
       <Icon name="phoneButton" color={colors.ink} size={24} />
-      <Text style={[styles.title, { color: colors.ink }]}>{title}</Text>
+      <Text style={[type.title, { color: colors.ink }]}>{title}</Text>
     </View>
   );
 }
 
-function Notice(props: { icon: 'warning' | 'info'; children: ReactNode; colors: Colors }) {
-  const { colors } = props;
+function Notice(props: { icon: 'warning' | 'info'; children: ReactNode }) {
+  const { colors } = useTheme();
   const warning = props.icon === 'warning';
   return (
     <View style={[styles.notice, { backgroundColor: warning ? colors.waitSoft : colors.infoSoft }]}>
-      <Icon name={props.icon} color={warning ? colors.wait : colors.info} size={22} />
-      <Text style={[styles.noticeText, { color: warning ? colors.ink : colors.info }]}>
+      <Icon name={props.icon} color={warning ? colors.wait : colors.info} size={18} />
+      <Text style={[type.small, styles.grow, { color: warning ? colors.ink : colors.info }]}>
         {props.children}
       </Text>
     </View>
   );
 }
 
-function FoldedRow({ guide, colors }: { guide: MakerGuide; colors: Colors }) {
+function FoldedRow({ guide }: { guide: MakerGuide }) {
+  const { colors } = useTheme();
   const [open, setOpen] = useState(false);
   return (
-    <View style={[styles.foldRow, { borderColor: colors.edge }]}>
-      <Pressable
+    <View>
+      <Tappable
+        shape="row"
         accessibilityRole="button"
+        accessibilityLabel={guide.menuTitle}
         accessibilityState={{ expanded: open }}
         style={styles.foldHead}
+        pressedStyle={{ backgroundColor: colors.edge }}
         onPress={() => setOpen(!open)}
       >
-        <Text style={[styles.title, styles.grow, { color: colors.ink }]}>{guide.menuTitle}</Text>
+        <Text style={[type.body, styles.grow, { color: colors.ink }]}>{guide.menuTitle}</Text>
         <View style={open ? styles.flipped : undefined}>
-          <Icon name="expand" color={colors.inkMuted} size={24} />
+          <Icon name="expand" color={colors.inkMuted} size={20} />
         </View>
-      </Pressable>
-      {open ? <Steps steps={guide.steps} colors={colors} /> : null}
+      </Tappable>
+      {open ? <Steps steps={guide.steps} /> : null}
     </View>
   );
 }
@@ -114,50 +125,41 @@ function FoldedRow({ guide, colors }: { guide: MakerGuide; colors: Colors }) {
 function AndroidGuide(props: {
   readiness: LockStartReadiness;
   turnedOff: boolean;
-  onSwitch: (value: boolean) => void;
+  onSwitch: (value: boolean) => Promise<void>;
+  onSwitchError: () => void;
   onOpenSettings: () => void;
   onFinishChecks: () => void;
-  colors: Colors;
-  dark: boolean;
 }) {
-  const { readiness, colors } = props;
+  const { colors } = useTheme();
+  const { readiness } = props;
   const guides = androidGuides(readiness.maker);
   const checksDone = readiness.mic === 'allowed' && readiness.cards;
-  const track = { false: colors.edge, true: colors.ok };
-  const on = readiness.recordEntry === true;
-  const thumb = on || !props.dark ? '#ffffff' : colors.edgeStrong;
 
   return (
     <>
-      <Card colors={colors}>
-        <View style={styles.switchRow}>
-          <View style={styles.iconWrap}>
-            <Image
-              source={appIcon as unknown as ImageSourcePropType}
-              style={styles.appIcon}
-              accessibilityIgnoresInvertColors
-            />
-            <View style={styles.dotBadge}>
-              <View style={[styles.dot, { backgroundColor: colors.danger }]} />
-            </View>
-          </View>
-          <View style={styles.grow}>
-            <Text style={[styles.title, { color: colors.ink }]}>Show Record in the app list</Text>
-            <Text style={[styles.desc, { color: colors.inkMuted }]}>
-              A second icon that records
-            </Text>
-          </View>
-          <Switch
-            accessibilityLabel="Show Record in the app list"
-            value={on}
-            trackColor={track}
-            thumbColor={thumb}
-            onValueChange={props.onSwitch}
-          />
-        </View>
+      <Card>
+        <SettingsRow
+          title="Show Record in the app list"
+          description="A second icon that records"
+          right={
+            <>
+              <Image
+                source={appIcon as unknown as ImageSourcePropType}
+                style={styles.appIcon}
+                accessibilityIgnoresInvertColors
+              />
+              <Toggle
+                accessibilityLabel="Show Record in the app list"
+                value={readiness.recordEntry === true}
+                onChange={props.onSwitch}
+                onError={props.onSwitchError}
+              />
+            </>
+          }
+        />
       </Card>
       {props.turnedOff ? (
-        <Notice icon="warning" colors={colors}>
+        <Notice icon="warning">
           {readiness.maker === 'samsung' ? (
             <>
               Record is no longer in the app list. Your side key goes back to Samsung’s setting,
@@ -170,78 +172,80 @@ function AndroidGuide(props: {
         </Notice>
       ) : null}
       {checksDone ? null : (
-        <Pressable accessibilityRole="link" onPress={props.onFinishChecks}>
-          <Text style={[styles.link, { color: colors.info }]}>
+        <Tappable accessibilityRole="link" onPress={props.onFinishChecks}>
+          <Text style={[type.small, styles.link, { color: colors.info }]}>
             Finish the checks on Lock screen start first
           </Text>
-        </Pressable>
+        </Tappable>
       )}
-      <Header colors={colors}>{guides.firstHeader}</Header>
-      <Card colors={colors}>
-        <CardTitle title={guides.first.cardTitle} colors={colors} />
-        <Steps steps={guides.first.steps} colors={colors} />
-        <View style={[styles.divider, { backgroundColor: colors.edge }]} />
+      <SectionHeader label={guides.firstHeader} />
+      <Card>
+        <CardTitle title={guides.first.cardTitle} />
+        <Steps steps={guides.first.steps} />
+        <Divider />
         <View style={styles.footerRow}>
-          <Text style={[styles.desc, styles.grow, { color: colors.inkMuted }]}>
+          <Text style={[type.small, styles.grow, { color: colors.inkMuted }]}>
             {guides.first.footer}
           </Text>
-          <Pressable
-            accessibilityRole="button"
-            style={[styles.outlined, { borderColor: colors.edgeStrong }]}
+          <Button
+            size="small"
+            variant="secondary"
+            label="Open Settings"
             onPress={props.onOpenSettings}
-          >
-            <Text style={[styles.buttonText, { color: colors.ink }]}>Open Settings</Text>
-          </Pressable>
+          />
         </View>
       </Card>
-      <Header colors={colors}>OTHER PHONES</Header>
-      <Card colors={colors}>
-        {guides.others.map((guide) => (
-          <FoldedRow key={guide.maker} guide={guide} colors={colors} />
+      <SectionHeader label="Other phones" />
+      <Card>
+        {guides.others.map((guide, index) => (
+          <View key={guide.maker}>
+            {index > 0 ? <Divider /> : null}
+            <FoldedRow guide={guide} />
+          </View>
         ))}
       </Card>
-      <Text style={[styles.desc, { color: colors.inkMuted }]}>
+      <Text style={[type.small, styles.note, { color: colors.inkMuted }]}>
         Volume keys, headset buttons and the S Pen can&apos;t start a recording.
       </Text>
     </>
   );
 }
 
-function IphoneGuide({ readiness, colors }: { readiness: LockStartReadiness; colors: Colors }) {
+function IphoneGuide({ readiness }: { readiness: LockStartReadiness }) {
+  const { colors } = useTheme();
   const { actionButton, backTap, noActionButton } = iphoneGuide;
   return (
     <>
       {readiness.actionButton ? (
         <>
-          <Header colors={colors}>ACTION BUTTON</Header>
-          <Card colors={colors}>
-            <CardTitle title={actionButton.cardTitle} colors={colors} />
-            <Steps steps={actionButton.steps} colors={colors} />
-            <View style={[styles.divider, { backgroundColor: colors.edge }]} />
+          <SectionHeader label="Action button" />
+          <Card>
+            <CardTitle title={actionButton.cardTitle} />
+            <Steps steps={actionButton.steps} />
+            <Divider />
             <View style={styles.footerRow}>
-              <Rich text={actionButton.footer} colors={colors} style={styles.grow} />
+              <Rich text={actionButton.footer} style={styles.grow} />
             </View>
           </Card>
         </>
       ) : (
-        <Card colors={colors}>
-          <Text style={[styles.step, styles.oneLine, { color: colors.ink }]}>{noActionButton}</Text>
+        <Card>
+          <Text style={[type.body, styles.oneLine, { color: colors.ink }]}>{noActionButton}</Text>
         </Card>
       )}
-      <Header colors={colors}>BACK TAP</Header>
-      <Card colors={colors}>
-        <Steps steps={backTap.steps} colors={colors} />
+      <SectionHeader label="Back Tap" />
+      <Card>
+        <Steps steps={backTap.steps} />
       </Card>
-      <Notice icon="info" colors={colors}>
-        {backTap.note}
-      </Notice>
+      <Notice icon="info">{backTap.note}</Notice>
     </>
   );
 }
 
 // The Buttons and shortcuts page: P16 on Android, P18 on iPhone. The platform comes from the readiness.
 export function ButtonsScreen() {
-  const { colors, scheme } = useTheme();
+  const { colors } = useTheme();
+  const toast = useToast();
   const { lockStart } = useServices();
   const router = useRouter();
   const [readiness, setReadiness] = useState<LockStartReadiness | null>(null);
@@ -258,10 +262,11 @@ export function ButtonsScreen() {
     try {
       await lockStart.setRecordEntry(value);
       setTurnedOff(!value);
-    } catch {
-      // The native call failed, so the switch must show what the phone really has: the reload below does that.
+    } finally {
+      // Whatever the native call did, the switch must show what the phone really has: the reload does that. It is
+      // not awaited, so the Toggle has finished its own save and rollback before the real value reaches it.
+      void reload();
     }
-    await reload();
   };
 
   const openSettings = async () => {
@@ -282,14 +287,13 @@ export function ButtonsScreen() {
       testID={screenTestIds.buttons}
     >
       {readiness.platform === 'ios' ? (
-        <IphoneGuide readiness={readiness} colors={colors} />
+        <IphoneGuide readiness={readiness} />
       ) : (
         <AndroidGuide
           readiness={readiness}
           turnedOff={turnedOff}
-          dark={scheme === 'dark'}
-          colors={colors}
-          onSwitch={(value) => void setRecordEntry(value)}
+          onSwitch={setRecordEntry}
+          onSwitchError={() => toast.show("Couldn't change this. Try again.", { tone: 'error' })}
           onOpenSettings={() => void openSettings()}
           onFinishChecks={() => router.push('/lock-screen-start')}
         />
@@ -299,55 +303,50 @@ export function ButtonsScreen() {
 }
 
 const styles = StyleSheet.create({
-  content: { padding: 16, gap: 16 },
-  card: { borderWidth: 1, borderRadius: 20, overflow: 'hidden' },
-  switchRow: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 20 },
-  iconWrap: { width: 48, height: 48 },
-  appIcon: { width: 48, height: 48, borderRadius: 12 },
-  dotBadge: {
-    position: 'absolute',
-    right: -4,
-    bottom: -4,
-    width: 20,
-    height: 20,
-    borderRadius: 10,
-    backgroundColor: '#ffffff',
-    alignItems: 'center',
-    justifyContent: 'center',
+  content: { padding: space.edge, gap: space.m },
+  card: {
+    borderWidth: StyleSheet.hairlineWidth * 2,
+    borderRadius: radius.card,
+    overflow: 'hidden',
   },
-  dot: { width: 10, height: 10, borderRadius: 5 },
+  divider: { height: StyleSheet.hairlineWidth },
+  appIcon: { width: 32, height: 32, borderRadius: radius.control }, // P17: the launcher icon beside the switch
   grow: { flex: 1 },
-  title: { fontFamily: fonts.bold, fontSize: 18 },
-  desc: { fontFamily: fonts.regular, fontSize: 16 },
-  header: { fontFamily: fonts.bold, fontSize: 14, letterSpacing: 1, paddingHorizontal: 4 },
   notice: {
     flexDirection: 'row',
-    gap: 12,
-    padding: 16,
-    borderRadius: 20,
+    gap: space.m,
+    padding: space.inset,
+    borderRadius: radius.card,
     alignItems: 'flex-start',
   },
-  noticeText: { flex: 1, fontFamily: fonts.regular, fontSize: 18 },
-  link: { fontFamily: fonts.bold, fontSize: 16, paddingHorizontal: 4 },
-  cardTitle: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 20, paddingBottom: 0 },
-  steps: { padding: 20, gap: 12 },
-  stepRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
+  link: { paddingHorizontal: space.xs, fontFamily: fonts.bold },
+  note: { paddingHorizontal: space.xs },
+  cardTitle: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.m,
+    padding: space.l,
+    paddingBottom: 0,
+  },
+  steps: { padding: space.l, gap: space.m },
+  stepRow: { flexDirection: 'row', alignItems: 'flex-start', gap: space.m },
   badge: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
+    width: 22,
+    height: 22,
+    borderRadius: 11,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  badgeText: { fontFamily: fonts.bold, fontSize: 16 },
-  step: { fontFamily: fonts.regular, fontSize: 18 },
+  }, // P17: the step number disc
+  badgeText: { fontFamily: fonts.bold },
   bold: { fontFamily: fonts.bold },
-  oneLine: { padding: 20 },
-  divider: { height: 1 },
-  footerRow: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 20 },
-  outlined: { borderWidth: 1, borderRadius: 12, paddingHorizontal: 16, paddingVertical: 10 },
-  buttonText: { fontFamily: fonts.bold, fontSize: 18 },
-  foldRow: { borderBottomWidth: 1 },
-  foldHead: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 20 },
+  oneLine: { padding: space.l },
+  footerRow: { flexDirection: 'row', alignItems: 'center', gap: space.m, padding: space.l },
+  foldHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.m,
+    paddingHorizontal: space.l,
+    height: 48, // P17: the folded phone rows
+  },
   flipped: { transform: [{ rotate: '180deg' }] },
 });

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import type { DeviceSourcesRegistry, DiscoveredDevice } from '../../core/sources/DeviceSource';
 import {
   createFakeDeviceDiscovery,
@@ -36,10 +36,10 @@ async function setup(found: DiscoveredDevice[], deviceSources = createFakeDevice
 }
 
 async function signIn(password: string) {
-  await fireEvent.press(await screen.findByText('Sign in to the recorder account to unlock'));
+  await fireEvent.press(await screen.findByText('Sign in to unlock'));
   await fireEvent.changeText(screen.getByLabelText('Recorder account email'), 'joel@example.com');
   await fireEvent.changeText(screen.getByLabelText('Recorder account password'), password);
-  await fireEvent.press(screen.getByText('Unlock'));
+  await fireEvent.press(screen.getByText('Sign in to unlock'));
 }
 
 describe('ble permission', () => {
@@ -69,7 +69,7 @@ describe('connect', () => {
   it('never shows the word Plaud', async () => {
     await setup([notePro]);
     await fireEvent.press(await screen.findByText('Voice recorder'));
-    await fireEvent.press(await screen.findByText('Sign in to the recorder account to unlock'));
+    await fireEvent.press(await screen.findByText('Sign in to unlock'));
 
     expect(screen.queryByText(/plaud/i)).toBeNull();
     expect(screen.queryByLabelText(/plaud/i)).toBeNull();
@@ -94,7 +94,7 @@ describe('connect', () => {
     await fireEvent.press(await screen.findByText('Voice recorder'));
 
     expect(screen.getByText("This firmware isn't supported yet")).toBeOnTheScreen();
-    expect(screen.queryByText('Sign in to the recorder account to unlock')).toBeNull();
+    expect(screen.queryByText('Sign in to unlock')).toBeNull();
     expect(deviceSources.list()).toEqual([]);
   });
 
@@ -127,6 +127,36 @@ describe('connect', () => {
   });
 });
 
+describe('PlaudConnectScreen', () => {
+  it('PlaudConnectScreen: Sign in to unlock is busy and ignores a second tap', async () => {
+    const real = createFakeDeviceSources();
+    let finish: () => void = () => undefined;
+    const unlock = jest.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          finish = resolve;
+        }),
+    );
+    const deviceSources: DeviceSourcesRegistry = {
+      ...real,
+      add: (discovered) => ({ ...real.add(discovered), unlock }),
+    };
+    await setup([notePro], deviceSources);
+    await fireEvent.press(await screen.findByText('Voice recorder'));
+    await fireEvent.press(await screen.findByText('Sign in to unlock'));
+    await fireEvent.changeText(screen.getByLabelText('Recorder account email'), 'joel@example.com');
+    await fireEvent.changeText(screen.getByLabelText('Recorder account password'), 'hunter2');
+
+    const button = screen.getByRole('button', { name: 'Sign in to unlock' });
+    await fireEvent.press(button);
+    await fireEvent.press(button);
+
+    expect(unlock).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('button', { name: 'Unlocking\u2026' })).toBeOnTheScreen();
+    await act(async () => finish());
+  });
+});
+
 describe('stepper', () => {
   it('shows find and check as done, unlock as current and copy dim before unlock', async () => {
     await setup([notePro]);
@@ -138,7 +168,7 @@ describe('stepper', () => {
     expect(screen.getByTestId('step-copy-circle-later')).toBeOnTheScreen();
     expect(screen.getByText('Copy recordings')).toBeOnTheScreen();
     expect(
-      screen.getByText('Pick what to copy. New recordings are copied after that.'),
+      screen.getByText('Pick what to copy. New recordings copy after that.'),
     ).toBeOnTheScreen();
     expect(screen.queryByText('Open Voice recorder')).toBeNull();
   });

@@ -1,0 +1,127 @@
+import type { ReactNode } from 'react';
+import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { Icon, type IconName } from './TabIcon';
+import { Tappable } from './Tappable';
+import { size, space, type } from './tokens';
+import { useTheme } from './useTheme';
+
+export type ListRowProps = {
+  title: string;
+  detail?: string;
+  icon?: IconName;
+  value?: string;
+  chevron?: boolean;
+  onPress?: () => void;
+  right?: ReactNode;
+  lines?: 1 | 2;
+  busy?: boolean;
+  disabled?: boolean;
+  testID?: string;
+  testOnly_pressed?: boolean;
+};
+
+export type SettingsRowProps = Omit<ListRowProps, 'detail' | 'lines'> & { description?: string };
+
+type RowFrameProps = Omit<ListRowProps, 'lines'> & { height: number };
+
+function RowFrame({
+  title,
+  detail,
+  icon,
+  value,
+  chevron,
+  onPress,
+  right,
+  busy,
+  disabled,
+  testID,
+  testOnly_pressed,
+  height,
+}: RowFrameProps) {
+  const { colors } = useTheme();
+  const content = (
+    <>
+      {icon ? <Icon name={icon} color={colors.inkMuted} size={24} /> : null}
+      <View style={styles.text}>
+        <Text numberOfLines={1} ellipsizeMode="tail" style={[type.body, { color: colors.ink }]}>
+          {title}
+        </Text>
+        {detail ? (
+          <Text
+            numberOfLines={1}
+            ellipsizeMode="tail"
+            style={[type.small, { color: colors.inkMuted }]}
+          >
+            {detail}
+          </Text>
+        ) : null}
+      </View>
+      {value ? (
+        <Text numberOfLines={1} style={[type.small, styles.value, { color: colors.inkMuted }]}>
+          {value}
+        </Text>
+      ) : null}
+      {right}
+      {busy ? (
+        <ActivityIndicator
+          size="small"
+          color={colors.inkMuted}
+          testID={testID ? `${testID}-spinner` : undefined}
+        />
+      ) : null}
+      {chevron ? <Icon name="forward" color={colors.inkMuted} size={20} /> : null}
+    </>
+  );
+  const frame = [styles.row, { height }];
+  if (!onPress && !busy && !disabled) {
+    return (
+      <View testID={testID} style={frame}>
+        {content}
+      </View>
+    );
+  }
+  return (
+    <Tappable
+      shape="row"
+      testID={testID}
+      accessibilityRole="button"
+      accessibilityLabel={detail ? `${title}, ${detail}` : title}
+      onPress={onPress}
+      busy={busy}
+      disabled={disabled}
+      testOnly_pressed={testOnly_pressed}
+      style={frame}
+      pressedStyle={{ backgroundColor: colors.edge }}
+    >
+      {content}
+    </Tappable>
+  );
+}
+
+// 48 high for one line, 58 for two (a title and a detail), each line ending in an ellipsis.
+export function ListRow({ lines, ...row }: ListRowProps) {
+  const two = (lines ?? (row.detail ? 2 : 1)) === 2;
+  return <RowFrame {...row} height={two ? size.listRow2 : size.listRow1} />;
+}
+
+// A settings row: the same, with a description under the title. 56 high with a description, 48 without.
+export function SettingsRow({ description, ...row }: SettingsRowProps) {
+  return (
+    <RowFrame
+      {...row}
+      detail={description}
+      height={description ? size.settingsRow : size.listRow1}
+    />
+  );
+}
+
+const styles = StyleSheet.create({
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.m,
+    paddingHorizontal: space.l,
+  },
+  text: { flex: 1, justifyContent: 'center' },
+  value: { flexShrink: 1, maxWidth: '45%' },
+});

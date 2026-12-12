@@ -1,6 +1,6 @@
 import { StyleSheet, Text, View } from 'react-native';
 import type { SpeakerRow } from '../../../core/speakers/SpeakersApi';
-import { fonts, useTheme } from '../../../theme';
+import { chromeText, fonts, useTheme } from '../../../theme';
 
 // A round avatar: the speaker's initials on their tint (grey with the number above six). The ring is the text colour,
 // so the shape reads without the tint.
@@ -28,7 +28,10 @@ export function SpeakerAvatar({
         },
       ]}
     >
-      <Text style={{ color: tint.fg, fontFamily: fonts.bold, fontSize: Math.round(size * 0.38) }}>
+      <Text
+        {...chromeText}
+        style={{ color: tint.fg, fontFamily: fonts.bold, fontSize: Math.round(size * 0.38) }}
+      >
         {row.initials}
       </Text>
     </View>

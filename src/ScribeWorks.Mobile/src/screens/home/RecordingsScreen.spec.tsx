@@ -1,4 +1,5 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import * as Haptics from 'expo-haptics';
 import type { NearbyDevice } from '../../core/devices/NearbyDevicesStore';
 import { createFakeNearbyDevicesStore } from '../../core/devices/fakeNearbyDevicesStore';
 import { createFakeRecordingsRepo } from '../../core/recordings/fakeRecordingsRepo';
@@ -363,7 +364,16 @@ describe('home shared chip', () => {
     expect(screen.queryByText('Mine')).toBeNull();
 
     await fireEvent.press(screen.getByTestId('shared-row-shared-1'));
-    expect(mockPush).toHaveBeenCalledWith('/shared-recording/shared-1');
+    expect(mockPush).toHaveBeenCalledWith({
+      pathname: '/shared-recording/[id]',
+      params: {
+        id: 'shared-1',
+        title: 'Voice note.m4a',
+        ownerName: 'Mia Chen',
+        recordedLabel: '2 Dec 2026, 09:05',
+        lengthLabel: '3:41',
+      },
+    });
   });
 
   it('shows the Link pill for a link-access row', async () => {
@@ -442,5 +452,51 @@ describe('lock screen tag', () => {
 
     await screen.findByTestId('recording-row-rec-1');
     expect(screen.queryByText('Lock screen')).toBeNull();
+  });
+});
+
+describe('RecordingsScreen', () => {
+  beforeEach(() => mockPush.mockClear());
+
+  it('RecordingsScreen: a row opens the recording with its preview', async () => {
+    const repo = createFakeRecordingsRepo();
+    const { recording } = await repo.add({ ...base, externalId: 'a', title: 'Design review' });
+    await repo.update(recording.id, { stage: 'transcribing', progress: 0.63 });
+    await renderHome(repo);
+
+    await fireEvent.press(await screen.findByTestId(`recording-row-${recording.id}`));
+
+    expect(mockPush).toHaveBeenCalledWith({
+      pathname: '/recording/[id]',
+      params: {
+        id: recording.id,
+        title: 'Design review',
+        when: '07:15',
+        duration: '18:04',
+        sourceKind: 'plaud',
+        sourceName: 'Recorder',
+        stage: 'transcribing',
+        progress: '0.63',
+      },
+    });
+  });
+
+  it('RecordingsScreen: rows are 58 high', async () => {
+    const repo = createFakeRecordingsRepo();
+    const { recording } = await repo.add({ ...base, externalId: 'a', title: 'Design review' });
+    await renderHome(repo);
+
+    expect(await screen.findByTestId(`recording-row-${recording.id}`)).toHaveStyle({ height: 58 });
+  });
+
+  it('RecordingsScreen: the record button plays the medium haptic', async () => {
+    await renderHome(createFakeRecordingsRepo());
+    await act(async () => undefined);
+    jest.mocked(Haptics.impactAsync).mockClear();
+
+    await fireEvent.press(screen.getByLabelText('Record'));
+
+    expect(Haptics.impactAsync).toHaveBeenCalledWith(Haptics.ImpactFeedbackStyle.Medium);
+    expect(mockPush).toHaveBeenCalledWith('/record');
   });
 });

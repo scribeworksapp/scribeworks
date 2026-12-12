@@ -2,8 +2,21 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { createFakeRecordingsApi } from '../../core/upload/fakeUpload';
 import { createFakeVocabularyStore } from '../../core/vocabulary/fakeVocabularyStore';
 import type { StoredVocabulary } from '../../core/vocabulary/types';
+import { ToastProvider } from '../../theme';
 import { ServicesProvider } from '../../services/ServicesProvider';
 import { VocabularyScreen } from './VocabularyScreen';
+
+// The route's header is not mounted here, so the fake draws the screen's headerRight beside it.
+jest.mock('expo-router', () => {
+  const { View } = jest.requireActual<typeof import('react-native')>('react-native');
+  return {
+    Stack: {
+      Screen: ({ options }: { options?: { headerRight?: () => React.ReactNode } }) => (
+        <View>{options?.headerRight?.()}</View>
+      ),
+    },
+  };
+});
 
 const stored: StoredVocabulary = {
   stamp: '2026-12-06T07:15:00Z',
@@ -53,7 +66,9 @@ async function setup(sync: () => Promise<void> = async () => undefined) {
   const syncVocabulary = jest.fn(sync);
   await render(
     <ServicesProvider overrides={{ api, vocabularyStore, syncVocabulary }}>
-      <VocabularyScreen />
+      <ToastProvider>
+        <VocabularyScreen />
+      </ToastProvider>
     </ServicesProvider>,
   );
   return { api, syncVocabulary };
@@ -80,7 +95,7 @@ describe('vocabulary screen', () => {
   it('Mine filter shows only my words', async () => {
     await setup();
     await screen.findByText('Halyard');
-    await fireEvent.press(screen.getByLabelText('Mine'));
+    await fireEvent.press(screen.getByLabelText('Mine 2'));
     expect(screen.getByText('kubectl')).toBeOnTheScreen();
     expect(screen.getByText('MinIO')).toBeOnTheScreen();
     expect(screen.queryByText('Halyard')).not.toBeOnTheScreen();
@@ -130,5 +145,42 @@ describe('vocabulary screen', () => {
     expect(await screen.findByText(/Couldn't reach the server/)).toBeOnTheScreen();
     expect(screen.getByText('kubectl')).toBeOnTheScreen();
     expect(screen.getByText('Halyard')).toBeOnTheScreen();
+  });
+
+  it('VocabularyScreen: adding a word saves it and closes the sheet', async () => {
+    const { api, syncVocabulary } = await setup();
+    await screen.findByText('MinIO');
+    syncVocabulary.mockClear();
+    await fireEvent.press(screen.getByLabelText('Add a word'));
+    expect(screen.getByLabelText('Write as')).toBeOnTheScreen();
+    await fireEvent.changeText(screen.getByLabelText('Write as'), 'Okafor');
+    await fireEvent.changeText(screen.getByLabelText('Heard as'), 'oak a four');
+    await fireEvent.press(screen.getByText('Save'));
+    await waitFor(() => expect(syncVocabulary).toHaveBeenCalledTimes(1));
+    expect(api.addedTerms).toHaveLength(1);
+    expect(api.addedTerms[0]).toMatchObject({ writeAs: 'Okafor', heardAs: ['oak a four'] });
+    expect(screen.queryByLabelText('Write as')).not.toBeOnTheScreen();
+  });
+
+  it('VocabularyScreen: the word sheet sits beside the list, not inside it', async () => {
+    await setup();
+    await screen.findByText('MinIO');
+    await fireEvent.press(screen.getByLabelText('Add a word'));
+
+    expect(screen.getByLabelText('Write as')).toBeOnTheScreen();
+    expect(
+      within(screen.getByTestId('vocabulary-list')).queryByLabelText('Write as'),
+    ).not.toBeOnTheScreen();
+  });
+
+  it('VocabularyScreen: a duplicate shows a toast', async () => {
+    const { api } = await setup();
+    await screen.findByText('MinIO');
+    await fireEvent.press(screen.getByLabelText('Add a word'));
+    await fireEvent.changeText(screen.getByLabelText('Write as'), 'minio');
+    await fireEvent.press(screen.getByText('Save'));
+    expect(await screen.findByText('Already added')).toBeOnTheScreen();
+    expect(api.addedTerms).toHaveLength(0);
+    expect(screen.queryByLabelText('Write as')).not.toBeOnTheScreen();
   });
 });

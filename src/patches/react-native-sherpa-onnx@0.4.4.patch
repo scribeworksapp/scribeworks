@@ -1,3 +1,18 @@
+diff --git a/android/proguard-rules.pro b/android/proguard-rules.pro
+index 3975c9b07bc034b19d38af72b69ddb600908e9cf..6598e6ef4385bc5ad2f9d2b74f17ce8c33182764 100644
+--- a/android/proguard-rules.pro
++++ b/android/proguard-rules.pro
+@@ -8,3 +8,10 @@
+ 
+ # ORT Java bridge: loaded via JNI from libonnxruntime4j_jni.so.
+ -keep class ai.onnxruntime.** { *; }
++
++# JNI: OfflineSpeakerDiarization.processWithCallback looks up "invoke(IIJ)Ljava/lang/Integer;" on the progress
++# callback's class. R8 otherwise folds that method into the generic invoke(Object, Object, Object) bridge, and the
++# lookup aborts the app when speakers are found on the phone.
++-keepclassmembers class com.sherpaonnx.** implements kotlin.jvm.functions.Function3 {
++    java.lang.Integer invoke(int, int, long);
++}
 diff --git a/android/src/main/java/com/sherpaonnx/SherpaOnnxModule.kt b/android/src/main/java/com/sherpaonnx/SherpaOnnxModule.kt
 index 4d2118967665a755efb2e77d617c8d7e681fad1a..0eeeb10435c278742503d7777bd01644bbf1847d 100644
 --- a/android/src/main/java/com/sherpaonnx/SherpaOnnxModule.kt

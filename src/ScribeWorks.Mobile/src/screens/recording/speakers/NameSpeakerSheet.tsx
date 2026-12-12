@@ -1,9 +1,22 @@
 import { useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
 import { useEffect, useRef, useState, type FC } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { BottomSheetTextInput } from '@gorhom/bottom-sheet';
+import { StyleSheet, Text, View } from 'react-native';
 import type { SpeakerNameSuggestion, SpeakerRow } from '../../../core/speakers/SpeakersApi';
-import { fonts, Icon, useTheme } from '../../../theme';
+import {
+  BottomSheet,
+  Button,
+  chromeText,
+  fonts,
+  Icon,
+  IconButton,
+  radius,
+  size,
+  space,
+  Tappable,
+  type,
+  useTheme,
+} from '../../../theme';
 import { sampleSource } from './sampleSource';
 import { SpeakerAvatar } from './SpeakerAvatar';
 
@@ -37,7 +50,6 @@ function Sheet({
   prepareRemotePlay,
 }: NameSpeakerSheetProps & { speaker: SpeakerRow }) {
   const { colors } = useTheme();
-  const insets = useSafeAreaInsets();
   const [text, setText] = useState(speaker.name ?? '');
   const [suggestions, setSuggestions] = useState<SpeakerNameSuggestion[]>([]);
   const [saving, setSaving] = useState(false);
@@ -138,163 +150,138 @@ function Sheet({
   const title = speaker.name ? `Rename ${speaker.name}` : `Who is ${speaker.label}?`;
 
   return (
-    <Modal visible transparent animationType="slide" onRequestClose={close}>
-      <View style={styles.backdrop} testID="name-speaker-sheet">
-        <Pressable
-          accessibilityLabel="Close"
-          accessibilityRole="button"
-          style={StyleSheet.absoluteFill}
-          onPress={close}
-        />
-        <View style={[styles.sheet, { backgroundColor: colors.panel, borderColor: colors.edge }]}>
-          <View
-            testID="sheet-grabber"
-            style={[styles.grabber, { backgroundColor: colors.edgeStrong }]}
-          />
-          <ScrollView
-            keyboardShouldPersistTaps="handled"
-            contentContainerStyle={[styles.content, { paddingBottom: Math.max(insets.bottom, 16) }]}
+    <BottomSheet open onClose={close} keyboard scroll testID="name-speaker-sheet">
+      <View style={styles.content}>
+        <View style={styles.titleRow}>
+          <SpeakerAvatar row={speaker} size={size.touchTarget} />
+          <Text
+            accessibilityRole="header"
+            {...chromeText}
+            style={[type.title, styles.title, { color: colors.ink }]}
           >
-            <View style={styles.titleRow}>
-              <SpeakerAvatar row={speaker} size={44} />
-              <Text accessibilityRole="header" style={[styles.title, { color: colors.ink }]}>
-                {title}
+            {title}
+          </Text>
+          <IconButton icon="close" accessibilityLabel="Close" onPress={close} />
+        </View>
+
+        {samples.map((sample, index) => (
+          <View
+            key={`${sample.startMs}-${sample.endMs}`}
+            style={[styles.sample, { backgroundColor: colors.ground, borderColor: colors.edge }]}
+          >
+            {hasAudio ? (
+              <Tappable
+                shape="icon"
+                accessibilityRole="button"
+                accessibilityLabel={
+                  playing === index ? `Pause sample ${index + 1}` : `Play sample ${index + 1}`
+                }
+                style={styles.playHit}
+                onPress={() => void play(index)}
+              >
+                <View style={[styles.playButton, { backgroundColor: colors.ink }]}>
+                  <Icon
+                    name={playing === index ? 'pause' : 'play'}
+                    color={colors.panel}
+                    size={20}
+                  />
+                </View>
+              </Tappable>
+            ) : null}
+            <View style={styles.grow}>
+              <Text style={[type.body, { color: colors.ink }]}>“{sample.text}”</Text>
+              <Text style={[type.meta, { color: colors.inkMuted }]}>
+                {`Sample ${index + 1} of ${samples.length} · ${Math.max(
+                  1,
+                  Math.round((sample.endMs - sample.startMs) / 1000),
+                )} s`}
               </Text>
             </View>
+          </View>
+        ))}
 
-            {samples.map((sample, index) => (
-              <View
-                key={`${sample.startMs}-${sample.endMs}`}
-                style={[
-                  styles.sample,
-                  { backgroundColor: colors.ground, borderColor: colors.edge },
-                ]}
+        {name.length > 0 && suggestions.length > 0 ? (
+          <View style={[styles.list, { borderColor: colors.edge }]}>
+            {suggestions.map((s) => (
+              <Tappable
+                key={s.name}
+                shape="row"
+                accessibilityRole="button"
+                accessibilityLabel={`Use ${s.name}`}
+                haptic="selection"
+                style={[styles.suggestion, { borderColor: colors.edge }]}
+                pressedStyle={{ backgroundColor: colors.edge }}
+                onPress={() => setText(s.name)}
               >
-                {hasAudio ? (
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel={
-                      playing === index ? `Pause sample ${index + 1}` : `Play sample ${index + 1}`
-                    }
-                    style={[styles.playButton, { backgroundColor: colors.ink }]}
-                    onPress={() => void play(index)}
-                  >
-                    <Icon
-                      name={playing === index ? 'pause' : 'play'}
-                      color={colors.panel}
-                      size={22}
-                    />
-                  </Pressable>
-                ) : null}
-                <View style={styles.grow}>
-                  <Text style={[styles.words, { color: colors.ink }]}>“{sample.text}”</Text>
-                  <Text style={[styles.meta, { color: colors.inkMuted }]}>
-                    {`Sample ${index + 1} of ${samples.length} · ${Math.max(
-                      1,
-                      Math.round((sample.endMs - sample.startMs) / 1000),
-                    )} s`}
-                  </Text>
-                </View>
-              </View>
+                <Text style={[type.body, { color: colors.ink, fontFamily: fonts.semibold }]}>
+                  {s.name}
+                </Text>
+                <Text style={[type.meta, { color: colors.inkMuted }]}>{s.usedLabel}</Text>
+              </Tappable>
             ))}
+          </View>
+        ) : null}
 
-            {name.length > 0 && suggestions.length > 0 ? (
-              <View style={[styles.list, { borderColor: colors.edge }]}>
-                {suggestions.map((s) => (
-                  <Pressable
-                    key={s.name}
-                    accessibilityRole="button"
-                    accessibilityLabel={`Use ${s.name}`}
-                    style={[styles.suggestion, { borderColor: colors.edge }]}
-                    onPress={() => setText(s.name)}
-                  >
-                    <Text style={[styles.suggestionName, { color: colors.ink }]}>{s.name}</Text>
-                    <Text style={[styles.meta, { color: colors.inkMuted }]}>{s.usedLabel}</Text>
-                  </Pressable>
-                ))}
-              </View>
-            ) : null}
+        <BottomSheetTextInput
+          accessibilityLabel="Speaker name"
+          placeholder="Or type a name"
+          placeholderTextColor={colors.inkMuted}
+          value={text}
+          onChangeText={setText}
+          autoCapitalize="words"
+          style={[styles.input, { color: colors.ink, borderColor: colors.edgeStrong }]}
+        />
 
-            <TextInput
-              accessibilityLabel="Speaker name"
-              placeholder="Or type a name"
-              placeholderTextColor={colors.inkMuted}
-              value={text}
-              onChangeText={setText}
-              autoCapitalize="words"
-              style={[styles.input, { color: colors.ink, borderColor: colors.edgeStrong }]}
-            />
+        {failed ? (
+          <Text
+            accessibilityRole="alert"
+            style={[type.small, { color: colors.danger, fontFamily: fonts.medium }]}
+          >
+            Could not save that name. Try again.
+          </Text>
+        ) : null}
 
-            {failed ? (
-              <Text accessibilityRole="alert" style={[styles.error, { color: colors.danger }]}>
-                Could not save that name. Try again.
-              </Text>
-            ) : null}
-
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={valid ? `Name ${name}` : 'Name'}
-              accessibilityState={{ disabled: !valid || saving }}
-              disabled={!valid || saving}
-              style={[
-                styles.save,
-                { backgroundColor: colors.signal, opacity: valid && !saving ? 1 : 0.5 },
-              ]}
-              onPress={() => void save()}
-            >
-              <Text style={[styles.saveText, { color: colors.signalInk }]}>
-                {valid ? `Name ${name}` : 'Name'}
-              </Text>
-            </Pressable>
-          </ScrollView>
-        </View>
+        <Button
+          variant="primary"
+          label={valid ? `Name ${name}` : 'Name'}
+          disabled={!valid}
+          busy={saving}
+          onPress={() => void save()}
+        />
       </View>
-    </Modal>
+    </BottomSheet>
   );
 }
 
 const styles = StyleSheet.create({
-  backdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.4)' },
-  sheet: {
-    maxHeight: '90%',
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
-    borderWidth: 1,
-  },
-  grabber: { alignSelf: 'center', width: 40, height: 5, borderRadius: 3, marginTop: 10 },
-  content: { padding: 20, gap: 12 },
-  titleRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  title: { flex: 1, fontFamily: fonts.bold, fontSize: 22 },
+  content: { paddingHorizontal: space.edge, gap: space.s },
+  titleRow: { flexDirection: 'row', alignItems: 'center', gap: space.m },
+  title: { flex: 1 },
   sample: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    padding: 12,
+    gap: space.m,
+    padding: space.m,
     borderWidth: 1,
-    borderRadius: 12,
+    borderRadius: radius.card,
   },
+  // The fill is a View inside the Tappable: on Android a borderless ripple replaces the pressable's background.
+  playHit: { width: size.touchTarget, height: size.touchTarget },
   playButton: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
+    width: size.touchTarget,
+    height: size.touchTarget,
+    borderRadius: radius.pill,
     alignItems: 'center',
     justifyContent: 'center',
   },
   grow: { flex: 1 },
-  words: { fontFamily: fonts.regular, fontSize: 17 },
-  meta: { fontFamily: fonts.regular, fontSize: 15 },
-  list: { borderWidth: 1, borderRadius: 12, overflow: 'hidden' },
-  suggestion: { minHeight: 48, padding: 12, borderTopWidth: 1 },
-  suggestionName: { fontFamily: fonts.semibold, fontSize: 18 },
+  list: { borderWidth: 1, borderRadius: radius.card, overflow: 'hidden' },
+  suggestion: { minHeight: size.listRow2, padding: space.m, borderTopWidth: 1 },
   input: {
-    minHeight: 52,
+    ...type.body,
+    height: size.button,
     borderWidth: 1,
-    borderRadius: 12,
-    paddingHorizontal: 16,
-    fontSize: 18,
-    fontFamily: fonts.regular,
+    borderRadius: radius.control, // S3
+    paddingHorizontal: space.m,
   },
-  error: { fontFamily: fonts.medium, fontSize: 16 },
-  save: { minHeight: 52, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
-  saveText: { fontFamily: fonts.semibold, fontSize: 18 },
 });

@@ -5,6 +5,7 @@ import { createEntraSignIn } from '../signIn/entra/expoEntraSignIn';
 import { createSecureEntraTokenStore } from '../signIn/entra/secureEntraTokenStore';
 import { createAi } from './ai';
 import { createApi } from './api';
+import { createHapticsSettings } from './hapticsSettings';
 import { createDecoder } from './decoder';
 import { createDiarizeStage } from './diarizeStage';
 import { createDeviceDiscovery } from './deviceDiscovery';
@@ -101,6 +102,7 @@ export function createServices(): Services {
     power,
     models,
     uploadSettings,
+    hapticsSettings: createHapticsSettings(),
     nearbyDevices: createNearbyDevices(),
     deviceSources: createDeviceSources(pipeline),
     deviceDiscovery: createDeviceDiscovery(),

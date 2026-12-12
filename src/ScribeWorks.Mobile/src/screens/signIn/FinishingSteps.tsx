@@ -1,5 +1,5 @@
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
-import { fonts, useTheme } from '../../theme';
+import { fonts, type, useTheme } from '../../theme';
 
 export type StepState = 'waiting' | 'running' | 'done' | 'failed';
 
@@ -126,10 +126,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  glyph: { fontSize: 12, lineHeight: 16, fontFamily: fonts.bold },
+  glyph: { ...type.meta, fontFamily: fonts.bold },
   line: { flex: 1, borderLeftWidth: 1.5, marginTop: 2, marginBottom: -12 },
   text: { flex: 1, gap: 2 },
-  heading: { fontSize: 14, lineHeight: 20, fontFamily: fonts.semibold, paddingTop: 2 },
-  detail: { fontSize: 12.5, lineHeight: 18, fontFamily: fonts.regular },
-  note: { fontSize: 12, lineHeight: 17, textAlign: 'center', fontFamily: fonts.regular },
+  heading: { ...type.small, fontFamily: fonts.semibold, paddingTop: 2 },
+  detail: { ...type.meta },
+  note: { ...type.meta, textAlign: 'center' },
 });

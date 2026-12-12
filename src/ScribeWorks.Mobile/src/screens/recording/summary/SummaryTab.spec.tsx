@@ -24,4 +24,19 @@ describe('SummaryTab', () => {
     expect(screen.queryByText('Read only')).toBeNull();
     expect(screen.getByText(/The team agreed to ship/)).toBeOnTheScreen();
   });
+
+  it('SummaryTab: the owner sees when it was made and where to change it on one line at the end (P4d)', async () => {
+    await render(<SummaryTab serverId="srv-1" card={ready} loading={false} onSeek={jest.fn()} />);
+    expect(screen.getByTestId('summary-footer')).toHaveTextContent(
+      `${ready.madeLabel} · edit or change the template on the web`,
+    );
+  });
+
+  it('SummaryTab: a viewer sees when it was made at the top, with no footer', async () => {
+    await render(
+      <SummaryTab serverId="srv-1" card={ready} loading={false} onSeek={jest.fn()} readOnly />,
+    );
+    expect(screen.getByText(ready.madeLabel!)).toBeOnTheScreen();
+    expect(screen.queryByTestId('summary-footer')).toBeNull();
+  });
 });

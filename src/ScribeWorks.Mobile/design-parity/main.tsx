@@ -5,6 +5,8 @@ import notoBold from '@expo-google-fonts/noto-sans/700Bold/NotoSans_700Bold.ttf?
 import notoMedium from '@expo-google-fonts/noto-sans/500Medium/NotoSans_500Medium.ttf?url';
 import notoRegular from '@expo-google-fonts/noto-sans/400Regular/NotoSans_400Regular.ttf?url';
 import notoSemiBold from '@expo-google-fonts/noto-sans/600SemiBold/NotoSans_600SemiBold.ttf?url';
+import { FeedbackRoot } from '../src/theme/FeedbackRoot';
+import { PhoneChrome } from './chrome';
 import { scenarios } from './scenarios';
 
 // The icon font and the four Noto Sans weights the app loads at startup, by the family names in src/theme (`fonts`).
@@ -37,9 +39,13 @@ async function main() {
   // with no state change after mounting (a sheet with an empty name input never showed).
   createRoot(document.getElementById('root')!).render(
     <>
-      <ServicesProvider overrides={overrides}>
-        <Screen />
-      </ServicesProvider>
+      <FeedbackRoot>
+        <ServicesProvider overrides={overrides}>
+          <PhoneChrome scenario={scenario}>
+            <Screen />
+          </PhoneChrome>
+        </ServicesProvider>
+      </FeedbackRoot>
     </>,
   );
   await new Promise((resolve) => setTimeout(resolve, 300));

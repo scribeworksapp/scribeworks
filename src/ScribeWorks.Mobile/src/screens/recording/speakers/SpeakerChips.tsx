@@ -1,7 +1,7 @@
 import type { FC } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { SpeakerRow } from '../../../core/speakers/SpeakersApi';
-import { fonts, useTheme } from '../../../theme';
+import { chromeText, fonts, radius, size, space, Tappable, type, useTheme } from '../../../theme';
 import { SpeakerAvatar } from './SpeakerAvatar';
 
 export interface SpeakerChipsProps {
@@ -21,22 +21,27 @@ export const SpeakerChips: FC<SpeakerChipsProps> = ({ rows, onPick, wrap }) => {
   const chips = (
     <>
       {rows.map((row) => (
-        <Pressable
+        <Tappable
           key={row.id}
           testID={`speaker-chip-${row.id}`}
           accessibilityRole="button"
           accessibilityLabel={`${row.label}, ${row.sharePct}% of the talking`}
+          haptic="selection"
           onPress={() => onPick(row.id)}
           style={[styles.chip, { borderColor: colors.edge, backgroundColor: colors.panel }]}
         >
-          <SpeakerAvatar row={row} size={wrap ? 20 : 24} />
+          <SpeakerAvatar row={row} size={wrap ? 20 : 22} />
           {row.name ? (
             <>
-              <Text style={{ color: colors.ink, fontFamily: fonts.bold, fontSize: wrap ? 14 : 16 }}>
+              <Text
+                {...chromeText}
+                style={[type.small, { color: colors.ink, fontFamily: fonts.bold }]}
+              >
                 {chipName(row)}
               </Text>
               <Text
-                style={{ color: colors.inkMuted, fontFamily: fonts.bold, fontSize: wrap ? 12 : 14 }}
+                {...chromeText}
+                style={[type.meta, { color: colors.inkMuted, fontFamily: fonts.bold }]}
               >
                 {row.sharePct}%
               </Text>
@@ -44,17 +49,16 @@ export const SpeakerChips: FC<SpeakerChipsProps> = ({ rows, onPick, wrap }) => {
           ) : (
             // Not named yet: the label alone, in italics, with no share.
             <Text
-              style={{
-                color: colors.ink,
-                fontFamily: fonts.bold,
-                fontSize: wrap ? 14 : 16,
-                fontStyle: 'italic',
-              }}
+              {...chromeText}
+              style={[
+                type.small,
+                { color: colors.ink, fontFamily: fonts.bold, fontStyle: 'italic' },
+              ]}
             >
               {chipName(row)}
             </Text>
           )}
-        </Pressable>
+        </Tappable>
       ))}
     </>
   );
@@ -71,15 +75,15 @@ export const SpeakerChips: FC<SpeakerChipsProps> = ({ rows, onPick, wrap }) => {
 };
 
 const styles = StyleSheet.create({
-  row: { gap: 8, paddingBottom: 10 },
-  wrapRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  row: { gap: space.s, paddingVertical: space.s },
+  wrapRow: { flexDirection: 'row', flexWrap: 'wrap', gap: space.s },
   chip: {
+    height: size.chip,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: space.xs,
     borderWidth: 1,
-    borderRadius: 20,
-    paddingVertical: 6,
-    paddingHorizontal: 10,
+    borderRadius: radius.pill,
+    paddingHorizontal: space.s,
   },
 });

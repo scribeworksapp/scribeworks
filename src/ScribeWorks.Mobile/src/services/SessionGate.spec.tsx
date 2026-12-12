@@ -1,5 +1,5 @@
 import { createFakeLiveConnection, type FakeLiveConnection } from '@scribeworks/core/testing';
-import { act, render, screen, waitFor } from '@testing-library/react-native';
+import { act, render, screen, waitFor, within } from '@testing-library/react-native';
 import { Text } from 'react-native';
 import { createFakeRecordingsRepo } from '../core/recordings/fakeRecordingsRepo';
 import { createFakeSessionStore } from '../core/session/fakeSessionStore';
@@ -76,6 +76,16 @@ describe('gate', () => {
 
     expect(screen.getByTestId(screenTestIds.signIn)).toBeOnTheScreen();
     expect(screen.queryByTestId('app')).toBeNull();
+  });
+
+  it('SessionGate: a pending account shows one banner', async () => {
+    await mount(createFakeSessionStore(sessionWith(me('pending'))), me('pending'));
+
+    const banner = screen.getByTestId(gateTestIds.waiting);
+    expect(within(banner).getByText('Waiting for an admin')).toBeOnTheScreen();
+    expect(within(banner).getByText(/nothing uploads yet/)).toBeOnTheScreen();
+    expect(screen.getAllByTestId(gateTestIds.waiting)).toHaveLength(1);
+    expect(screen.getByTestId('app')).toBeOnTheScreen();
   });
 
   it('pending shows waiting for approval', async () => {

@@ -1,5 +1,6 @@
 const eslint = require('@eslint/js');
 const tseslint = require('typescript-eslint');
+const scribeworks = require('./eslint-rules');
 
 // The test harness (src/test-support/) is for tests only: production code never imports it.
 const testFiles = ['jest.setup.ts', '**/*.test.ts', '**/*.spec.tsx', 'src/test-support/**'];
@@ -8,11 +9,12 @@ const testSupportImports = ['**/test-support', '**/test-support/**'];
 module.exports = tseslint.config(
   // fixtures/ holds code that breaks these rules on purpose (src/lint.test.ts lints it).
   { ignores: ['android', 'ios', 'dist', '.expo', 'expo-env.d.ts', 'fixtures'] },
+  { linterOptions: { reportUnusedDisableDirectives: 'error' } },
   eslint.configs.recommended,
   tseslint.configs.recommended,
   {
     // The CommonJS config files Metro, Babel, Jest and ESLint load.
-    files: ['*.js', 'plugins/*.js'],
+    files: ['*.js', 'plugins/*.js', 'eslint-rules/*.js'],
     languageOptions: {
       sourceType: 'commonjs',
       globals: { module: 'writable', require: 'readonly', __dirname: 'readonly' },
@@ -50,6 +52,18 @@ module.exports = tseslint.config(
     files: ['src/**/*.{ts,tsx}', 'app/**/*.{ts,tsx}'],
     languageOptions: { parserOptions: { projectService: true, tsconfigRootDir: __dirname } },
     rules: { '@typescript-eslint/no-floating-promises': 'error' },
+  },
+  {
+    // The theme kit is where the raw primitives are wrapped; tests and fixtures may use them freely.
+    files: ['src/**/*.{ts,tsx}', 'app/**/*.{ts,tsx}'],
+    ignores: ['src/theme/**', ...testFiles],
+    plugins: { scribeworks },
+    rules: {
+      'scribeworks/no-raw-pressable': 'error',
+      'scribeworks/no-raw-modal': 'error',
+      'scribeworks/no-raw-font-size': 'error',
+      'scribeworks/no-raw-haptics': 'error',
+    },
   },
   {
     ignores: testFiles,
