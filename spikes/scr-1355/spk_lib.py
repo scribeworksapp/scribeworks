@@ -80,10 +80,11 @@ def joined(meeting, minutes, **options):
 NO_FOLD = {"min_share": 0, "min_seconds": 0}
 
 
-def real_share(meeting_id, spans):
-    """Seconds of each real person's lone speech inside `spans` (ms): who a found speaker really is."""
-    names, ref, _ = reference(meeting_id)
-    alone = (ref > 0).sum(0) == 1
+def real_share(meeting_id, spans, lone=True):
+    """Seconds of each real person's speech inside `spans` (ms): who a found speaker really is. `lone`: only where nobody
+    else talks; otherwise all of it outside the error rate's collar, so the largest is the choice with the least error."""
+    names, ref, use = reference(meeting_id)
+    alone = (ref > 0).sum(0) == 1 if lone else use
     out = np.zeros(len(names))
     for s, e in spans:
         a, b = round(s / 1000 * HOP), round(e / 1000 * HOP)

@@ -1,0 +1,5 @@
+[
+  {"set": ["en-check", "en-fresh"], "model": "sensevoice", "order": "token", "window_min": [10, 5, 3], "join_threshold": [0.5, 0.6]},
+  {"set": ["en-check", "en-fresh"], "model": "parakeet", "order": "token", "decode_level": 0.06, "window_min": [10, 5, 3], "join_threshold": [0.5, 0.6]},
+  {"set": "th-check", "model": "thai", "order": "token", "cap_s": [15, 28], "window_min": [10, 5, 3], "join_threshold": [0.5, 0.6]}
+]

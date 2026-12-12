@@ -3,6 +3,7 @@
 app     average linkage on every centroid to a threshold, then the fold (speakers.join_windows)
 big     the same linkage on the speakers with BIG_S seconds or more only; the rest go to the nearest group
 gap     `big`, with the threshold picked per meeting: the middle of the widest gap between merge levels in a range
+        `most`: the number of people is known and groups above it are joined; fewer stay fewer
 told    the number of people is known: `big` to exactly that many groups, no threshold
 """
 import math
@@ -29,7 +30,7 @@ def _label(windows, cluster_of):
     return {"turns": turns, "count": len({t[2] for t in turns})}
 
 
-def big(windows, threshold, count=0, big_s=BIG_S, min_share=speakers.FOLD_MIN_SHARE):
+def big(windows, threshold, count=0, big_s=BIG_S, min_share=speakers.FOLD_MIN_SHARE, most=0):
     items = [((w["index"], s["local"]), np.asarray(s["centroid"]), s["speechMs"] / 1000)
              for w in windows for s in w["speakers"] if s["centroid"]]
     total = sum(i[2] for i in items)
@@ -39,6 +40,9 @@ def big(windows, threshold, count=0, big_s=BIG_S, min_share=speakers.FOLD_MIN_SH
     if not count and len(groups) > 1:  # the app's 2% rule, on the groups
         keep = [g for g in groups if sum(large[i][2] for i in g) >= min_share * total]
         groups = keep or groups
+    if most and len(groups) > most:  # the number of people is known, and taken as a maximum
+        rough = [speakers._unit(sum(large[i][1] for i in g)) for g in groups]
+        groups = [[i for k in g for i in groups[k]] for g in speakers._average_linkage(rough, threshold, most)]
     centre = [speakers._unit(sum(large[i][1] * large[i][2] for i in g)) for g in groups]
     member = {large[i][0]: k for k, g in enumerate(groups) for i in g}
     for key, v, _ in items:
