@@ -28,16 +28,17 @@ import {
   type IconName,
 } from '../../theme';
 import { screenTestIds } from '../screenTestIds';
-import { formatElapsed, meterLevel } from './formatElapsed';
+import { formatElapsed, recordLevel } from './formatElapsed';
 
 type Sample = { n: number; level: number };
 
 type Problem = { kind: 'permission'; canAskAgain: boolean } | { kind: 'error'; message: string };
 
-const BARS = 40;
-const TICK_MS = 200;
+const BARS = 80;
+const TICK_MS = 100;
 const BOOKMARKED_MS = 1500;
-const BAR_STEP = 8; // a 4 dp bar and the 4 dp gap after it
+const BAR_WIDTH = 2;
+const BAR_STEP = 4; // a bar and the 2 dp gap after it
 const BAR_MAX = 96; // the tallest bar: 6 dp plus the full 90 dp of level
 
 // P3 and P10: record with the phone's microphone. What the screen shows is the native recorder's state (C3): the phase
@@ -101,7 +102,7 @@ export function RecordScreen() {
         lastElapsed.current = next.elapsedMs;
         const sample = {
           n: sampleCount.current++,
-          level: meterLevel(next.meteringDb ?? undefined),
+          level: recordLevel(next.meteringDb ?? undefined),
         };
         // One more than fits: the oldest bar is still sliding out on the left.
         setLevels((prev) => [...prev, sample].slice(-(BARS + 1)));
@@ -386,7 +387,7 @@ export function RecordScreen() {
 }
 
 // The meter: one bar per sample, newest on the right. Each bar sits at a fixed spot on a strip (sample n at n bar
-// widths), and the strip slides left one bar width over each tick, so the bars glide instead of jumping a step five
+// widths), and the strip slides left one bar width over each tick, so the bars glide instead of jumping a step ten
 // times a second. Under Reduce Motion the strip jumps. Grey dots mark where the first bars will go.
 function LevelMeter({ samples }: { samples: Sample[] }) {
   const { colors } = useTheme();
@@ -511,13 +512,13 @@ const styles = StyleSheet.create({
   clock: { marginTop: space.s },
   meter: { flex: 1, justifyContent: 'center', alignSelf: 'stretch', overflow: 'hidden' },
   strip: { height: BAR_MAX },
-  bar: { position: 'absolute', width: 4, borderRadius: 2 },
+  bar: { position: 'absolute', width: BAR_WIDTH, borderRadius: BAR_WIDTH / 2 },
   pendingDot: {
     position: 'absolute',
-    top: BAR_MAX / 2 - 2,
-    width: 4,
-    height: 4,
-    borderRadius: 2,
+    top: (BAR_MAX - BAR_WIDTH) / 2,
+    width: BAR_WIDTH,
+    height: BAR_WIDTH,
+    borderRadius: BAR_WIDTH / 2,
   },
   problem: { alignItems: 'center', gap: space.m, marginBottom: space.m },
   problemText: { ...type.body, textAlign: 'center', marginBottom: space.m },
