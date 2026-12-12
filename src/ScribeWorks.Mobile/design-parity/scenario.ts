@@ -3,6 +3,9 @@ import type { Services } from '../src/services/Services';
 
 export interface Scenario {
   Screen: () => React.JSX.Element | null;
+  // The route params the expo-router stub returns (`{ group }` for GroupScreen, `{ step, mode }` for SetupScreen). They are
+  // set before the seed runs, so a seed that sets `harness.params` itself still wins.
+  params?: Record<string, string>;
   // Seeds the fakes; the returned overrides go to ServicesProvider.
   seed?: () => Promise<Partial<Services>>;
   // Runs once the screen is mounted (drives the recorder meter, for example).
