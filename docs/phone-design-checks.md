@@ -31,18 +31,19 @@ server that is empty: no AI provider, and sign-in with Google. Have an OpenRoute
    without a trip through Recordings first. It lists Languages, Permissions, Upload and privacy and a test recording.
 2. Not now. On Welcome, tap "Not now". You land on Recordings with no question asked. Run setup again (see 17) before
    you go on.
-3. Welcome, then Set up. Tap "Set up". The progress moves one step at a time. Every step has a way to skip it
-   ("Skip" or "Later") and a close cross.
+3. Welcome, then Set up. Tap "Set up". The progress moves one step at a time. Every step before
+   the last has "Skip" and a close cross. The last step has "Later" and no cross.
 4. Languages. The language is pre-picked when the phone's language is one Whisper has, and Skip puts Detect back if you
    didn't change it. "Best fit" marks Whisper small. Pick a language other than English: Parakeet is greyed with
    "English only".
 5. Model download carries on. Leave "Download now" on, tap Next, and carry on to the end of the wizard. The download
    keeps going after the wizard closes. Its progress shows in Settings › Languages & transcription. Recording works
    meanwhile. Turn the phone's Wi-Fi off before tapping Next on a second run: the download doesn't start, and the
-   "Finish setting up" card on Recordings offers it.
+   "Finish setting up" card on Recordings has a Speech model row that starts it.
 6. Closing midway and reopening. On a fresh run, set a language, tap Next to reach Permissions, then swipe the app
    away in the app switcher and reopen it. You land on Recordings, not in the wizard. The language you set is still
-   set. Permissions and the steps after it are on the "Finish setting up" card, and nothing else is.
+   set. Permissions and Upload and privacy are on the "Finish setting up" card as Recommended, with the optional steps
+   under them. Languages isn't on it.
 7. Closing with the cross. On a fresh run, tap the cross on Permissions. A "Stop setting up?" sheet offers "Keep going"
    and "Stop for now". Keep going returns to the step. Stop for now goes to Recordings with the unreached steps on the
    card. Android: the back button does the same as the cross.
@@ -56,20 +57,20 @@ server that is empty: no AI provider, and sign-in with Google. Have an OpenRoute
    card keeps a Permissions item, and Record explains why it can't start.
 10. Battery setting (Android only). On "Run in the background", tap Allow. The system's battery-optimisation page opens.
     Allow ScribeWorks there and come back. The row reads "Allowed". Turn it off in the system page and come back: the
-    row reads "Not allowed" again. n/a on iPhone.
+    row has its "Allow" button again. n/a on iPhone.
 11. Upload and privacy. Both switches ("Upload audio", "Use mobile data") move at once. Change one here, then open
     Settings › Processing & upload: it shows the same value. Change it there and run setup again: the step shows the
     new value.
-12. Finish and the test recording. On the last step tap the test-recording button and record about 30 seconds of talking.
-    It goes from audio to a transcript and is kept in Recordings like any other recording, and you can delete it. Tap
-    "Finish" or "Later" without recording: both leave the wizard with nothing recorded.
+12. The test recording. On the last step tap "Record a test" and talk. The Record screen says "Test · stops at 0:30" and
+    stops by itself at 30 seconds. The recording is called "Test recording", it's transcribed like any other, and you can
+    delete it. On another run tap "Later": the wizard closes and nothing is recorded.
 13. Back on "You're set up". Android: press back on the last step. Setup finishes without a question and you land on
-    Recordings. iPhone: the close cross does the same.
+    Recordings. n/a on iPhone, which has no back button.
 14. Back during the test recording. Android: press back while the test recording runs. You return to the wizard and
     "Stop setting up?" doesn't open.
-15. A real recording is already running. Start a real recording, open the test recording from setup (Run setup again,
-    last step) and start it. The real recording keeps running and isn't stopped or changed. Stop it afterwards: it has
-    its own audio and is saved.
+15. A real recording is already running. Start a real recording and leave the Record screen. Run setup again, go to the
+    last step and tap "Record a test". The Record screen shows the real recording, without the "Test" line, and it
+    carries on past 30 seconds. Stop it: it's saved under its own name.
 
 ### Existing installs and Run setup again
 
@@ -92,7 +93,7 @@ Sign in as an admin on the empty server.
 20. Who can join, from a Google account. The step offers the sign-up choices (people you approve, or only people you
     invite) and Add a domain. Sign in as an admin whose address is on a company domain: "Add" plus your domain is a suggestion
     you tap, and Next saves only what you added. Sign in as an admin with a gmail.com address: there is no
-    "Add gmail.com" suggestion. Settings › Account shows the same choices.
+    "Add gmail.com" suggestion. Settings › Account & server shows the same choices.
 21. Skipped on an environment-set server. On a server whose environment already sets the AI provider or the sign-up
     mode, that step is left out and the wizard has fewer than seven.
 
