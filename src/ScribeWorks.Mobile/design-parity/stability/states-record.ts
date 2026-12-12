@@ -1,4 +1,114 @@
+import { scenario } from '../areas/lazy';
+import { harness } from '../harnessState';
 import type { Scenario } from '../scenario';
 
 // The record lane's sweeps over states (?live= is a state, not only a number). Names start `stab-states-record-`.
-export const scenarios: Record<string, Scenario> = {};
+// Seeds import the app lazily: screens.spec.ts loads this file in plain Node.
+
+// What the Record screen can be in: before a tap, a start that has not answered, recording, paused, recording again after a
+// pause, saving after Stop.
+export const recordStates = ['ready', 'starting', 'recording', 'paused', 'resumed', 'saving'];
+// With the language chips (English is on when recording starts): a tap that turns Japanese on. 'chip-off' (English off) and
+// 'chip-both' (Japanese on, English off) are drawn too, for the pushes in the report.
+export const chipStates = ['recording', 'chip-on'];
+// The chips replace the two notes under the source chip when Record is tapped, so the chips are swept from recording on.
+export const chipRunStates = ['recording', 'paused', 'resumed', 'saving'];
+
+const frame = (ms = 30) => new Promise((resolve) => setTimeout(resolve, ms));
+const click = (selector: string) => document.querySelector<HTMLElement>(selector)?.click();
+const never = <T>() => new Promise<T>(() => undefined);
+
+let drive: (() => Promise<void>) | undefined;
+
+async function seedScreen(chips: boolean, saved = 0) {
+  const [{ createFakeMicSource }, { createFakeCardPermission }, s] = await Promise.all([
+    import('../../src/core/recorder/fakeMicSource'),
+    import('../../src/core/recorder/fakeCardPermission'),
+    import('../seeds'),
+  ]);
+  const mic = createFakeMicSource();
+  const { createMemoryRepo } = await import('../../src/core/recordings/memoryRepo');
+  const repo = createMemoryRepo({});
+  for (let i = 0; i < saved; i++) {
+    await repo.add({
+      sourceKind: 'mic',
+      sourceName: 'Phone mic',
+      externalId: `saved-${i}`,
+      title: `Saved ${i}`,
+      recordedAt: '2026-12-05T10:00:00+07:00',
+      durationMs: 60_000,
+      audioUri: `file:///documents/recordings/saved-${i}.m4a`,
+      mimeType: 'audio/mp4',
+    });
+  }
+  const live = harness.live ?? 'ready';
+  if (live === 'starting') mic.start = never;
+  if (live === 'saving') mic.stop = never;
+  const status = (phase: 'recording' | 'paused') => ({
+    phase,
+    id: 'harness',
+    elapsedMs: 767_000,
+    meteringDb: phase === 'recording' ? -30 : null,
+    bookmarkCount: 0,
+  });
+  drive = async () => {
+    if (live === 'ready') return;
+    await frame();
+    click('[aria-label="Record"]');
+    await frame();
+    if (live !== 'starting') {
+      if (live === 'resumed') {
+        mic.setStatus(status('paused'));
+        await frame(150);
+      }
+      mic.setStatus(status(live === 'paused' ? 'paused' : 'recording'));
+      await frame(400);
+    }
+    if (live.startsWith('chip-')) {
+      if (live !== 'chip-off') click('[data-testid="record-languages-ja"]');
+      await frame(300);
+      if (live !== 'chip-on') click('[data-testid="record-languages-en"]');
+      await frame(400);
+    }
+    if (live === 'saving') {
+      click('[aria-label="Stop"]');
+      await frame(300);
+    }
+  };
+  return {
+    mic,
+    repo,
+    cardPermission: createFakeCardPermission(true),
+    ...(chips
+      ? await s.seedLanguages(
+          [
+            { code: 'en', on: true },
+            { code: 'th', on: true },
+            { code: 'ja', on: false },
+          ],
+          'whisper-small',
+        )
+      : {}),
+  };
+}
+
+export const scenarios: Record<string, Scenario> = {
+  // ?live= is a state of recordStates, with the language chips under the source chip once a recording runs.
+  'stab-states-record-chips': scenario({
+    screen: (s) => s.RecordScreen,
+    seed: () => () => seedScreen(true),
+    after: () => () => drive!(),
+  }),
+  // The chips on a phone with three recordings saved, so the hints are gone.
+  'stab-states-record-chips-seasoned': scenario({
+    screen: (s) => s.RecordScreen,
+    seed: () => () => seedScreen(true, 3),
+    after: () => () => drive!(),
+  }),
+  // The same states on a phone with no languages list.
+  'stab-states-record-plain': scenario({
+    screen: (s) => s.RecordScreen,
+    seed: () => () => seedScreen(false),
+    after: () => () => drive!(),
+  }),
+};
