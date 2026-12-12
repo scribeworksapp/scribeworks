@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { createFileSource, type FileSource } from '../../src/sources/file/fileSource';
+import { harness } from '../harnessState';
 import { createFakeFilePorts } from '../../src/sources/file/fakeFilePorts';
 
 const sharedFileBytes = new Uint8Array(64).fill(7);
@@ -10,6 +11,15 @@ export function useFileSource(): FileSource {
     const { ports } = createFakeFilePorts({
       'file:///shared/PTT-20261202-WA0007.opus': { data: sharedFileBytes, durationMs: 764000 },
     });
-    return createFileSource(ports);
+    const source = createFileSource(ports);
+    // ?live=sources-error: the picker fails, to reach the error line on Sources.
+    return harness.live === 'sources-error'
+      ? {
+          ...source,
+          pick: async () => {
+            throw new Error('picker failed');
+          },
+        }
+      : source;
   }, []);
 }

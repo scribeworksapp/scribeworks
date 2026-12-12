@@ -7,6 +7,18 @@ test('recorder card keeps its height from nearby to copying to done', async ({ p
     values: ['nearby', 'copying:0', 'copying:0.33', 'copying:1', 'done'],
     watch: ['device-card-p1', 'device-meta-p1', 'recording-row-rec-1'],
   });
+  // The sweep reaches the states: the pill and the bar are there while copying and gone otherwise.
+  const open = async (live: string) => {
+    await page.goto(`/?screen=stab-states-home-recorder-card&live=${encodeURIComponent(live)}`);
+    await expect(page.getByTestId('phone')).toHaveAttribute('data-ready', 'yes');
+  };
+  await open('copying:0.33');
+  await expect(page.getByTestId('device-card-p1')).toContainText('Copying 33%');
+  await expect(page.getByTestId('device-card-p1').getByRole('progressbar')).toHaveCount(1);
+  await open('nearby');
+  await expect(page.getByTestId('device-card-p1').getByRole('progressbar')).toHaveCount(0);
+  await open('done');
+  await expect(page.getByTestId('device-meta-p1')).toContainText('0 new recordings');
 });
 
 const stages = [

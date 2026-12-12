@@ -164,6 +164,102 @@ export const scenarios: Record<string, Scenario> = {
       };
     },
   },
+  // Whole blocks on Recordings, one recording row under them. ?live= is `none`, `recorder` (a recorder comes near), `finish:<n>`
+  // (the card with n optional steps left, `finish:retry` with a failed model download on top), `bluetooth-off` (the card
+  // that asks for Bluetooth) or `bluetooth-refused` (the same after a tap that the phone refuses).
+  'stab-states-home-blocks': scenario({
+    screen: (s) => s.recordingsAt1048,
+    seed: (s) => async () => {
+      const [
+        { createFakeNearbyDevicesStore },
+        { createFakeSetupStore },
+        { createFakeModelStore },
+        { createFakeDeviceSources },
+        { repo, mockupsDay },
+      ] = await Promise.all([
+        import('../../src/core/devices/fakeNearbyDevicesStore'),
+        import('../../src/core/setup/fakeSetupStore'),
+        import('../../src/core/transcribe/fakeTranscribe'),
+        import('../../src/core/sources/fakeDeviceSources'),
+        memoryRepo(),
+      ]);
+      const { recording } = await repo.add(
+        s.row('Voice note', 'mic', 'Phone mic', `${mockupsDay}T06:00:00+07:00`, 60_000, 'a'),
+      );
+      await repo.update(recording.id, { stage: 'uploaded' });
+      const state = live();
+      const left = state.startsWith('finish:') ? state.slice(7) : null;
+      const optional = ['cleanup', 'speakers', 'vocabulary', 'quick-start'] as const;
+      const open = left === null || left === 'retry' ? 0 : Number(left);
+      const steps = {
+        welcome: 'done',
+        languages: 'done',
+        'speech-model': 'done',
+        permissions: 'done',
+        upload: 'done',
+        done: 'done',
+        ...Object.fromEntries(optional.slice(0, optional.length - open).map((id) => [id, 'done'])),
+      } as const;
+      const deviceSources = createFakeDeviceSources();
+      if (state.startsWith('bluetooth')) deviceSources.add(s.plaudNote);
+      const models = createFakeModelStore();
+      if (left === 'retry') models.state = () => ({ status: 'failed', progress: 0 });
+      return {
+        repo,
+        models,
+        deviceSources,
+        setup: createFakeSetupStore(
+          left === null ? { cardDismissed: true } : { seen: true, steps: { ...steps } },
+        ),
+        nearbyDevices: createFakeNearbyDevicesStore(
+          state === 'recorder'
+            ? [
+                {
+                  sourceKind: 'plaud' as const,
+                  id: 'p1',
+                  name: 'Voice recorder',
+                  batteryPct: 64,
+                  newCount: 3,
+                  state: 'idle' as const,
+                  progress: 0,
+                },
+              ]
+            : [],
+        ),
+      };
+    },
+    after: () => async () => {
+      if (live() !== 'bluetooth-refused') return;
+      await new Promise((resolve) => setTimeout(resolve, 200));
+      document.querySelector<HTMLElement>('[data-testid="bluetooth-card"]')?.click();
+      await new Promise((resolve) => setTimeout(resolve, 300));
+    },
+  }),
+  // An empty Recordings screen; ?live= is `none` or `shared` (the first recording shared with the person arrives).
+  'stab-states-home-first-shared': scenario({
+    screen: (s) => s.recordingsAt1048,
+    seed: () => async () => {
+      const [{ createFakeRecordingsApi }, { createFakeSetupStore }, { repo }] = await Promise.all([
+        import('../../src/core/upload/fakeUpload'),
+        import('../../src/core/setup/fakeSetupStore'),
+        memoryRepo(),
+      ]);
+      const api = createFakeRecordingsApi();
+      if (live() === 'none') api.listShared = async () => Promise.reject(new Error('offline'));
+      return { repo, api, setup: createFakeSetupStore({ cardDismissed: true }) };
+    },
+  }),
+  // Sources; ?live=sources-error makes the picker fail once Import is tapped, which shows the error line.
+  'stab-states-home-sources': scenario({
+    screen: (s) => s.SourcesScreen,
+    seed: (s) => s.seedPairedDevice,
+    after: () => async () => {
+      if (live() !== 'sources-error') return;
+      await new Promise((resolve) => setTimeout(resolve, 200));
+      document.querySelector<HTMLElement>('[data-testid="source-file"]')?.click();
+      await new Promise((resolve) => setTimeout(resolve, 300));
+    },
+  }),
 };
 
 // The paired recorder's screen with `items` on it, `nearby` as the radio sees it (undefined: out of range) and `info`
