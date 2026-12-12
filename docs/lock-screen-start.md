@@ -118,6 +118,7 @@ We haven't checked Back Tap on a locked iPhone yet. It may ask for Face ID first
 ### Not supported
 
 - Volume keys, Bluetooth shutter remotes and headset buttons. They would need an Accessibility service.
+- Samsung's lock-screen shortcuts (the two bottom corners). One UI asks for the PIN before it opens Record there, whatever the app's settings say. Only apps Samsung allows can skip that. The Quick Settings tile doesn't ask.
 - The S Pen. Recent Galaxy S Ultra S Pens have no Bluetooth.
 - Camera Control and the XCover key.
 

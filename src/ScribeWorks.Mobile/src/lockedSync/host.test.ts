@@ -521,6 +521,43 @@ describe('locked-sync host', () => {
     expect(t.pipeline.active).toBe(true);
   });
 
+  it('Host_Android_ComingToFrontClearsTheCardAClosedWindowLeft', async () => {
+    const t = setup();
+    await t.add('a', 'transcribing');
+    t.handle();
+    t.pipeline.holdDrains(true);
+    await t.lockedSync.begin(card('x'));
+    await flush();
+    t.lockedSync.emit('window', { state: 'closed', kind: 'service', reason: 'expired' });
+    await flush();
+    expect(t.calls('end').at(-1)).toMatchObject({ card: { text: 'Working' } });
+    t.setAppState('active');
+    await flush();
+    expect(t.calls('end').at(-1)).toEqual({ method: 'end', card: null, lingerMs: 0 });
+  });
+
+  it('Host_Android_StartingInFrontClearsACardFromAnEarlierProcess', async () => {
+    const t = setup({ appState: 'active' });
+    t.handle();
+    await flush();
+    expect(t.calls('end')).toEqual([{ method: 'end', card: null, lingerMs: 0 }]);
+  });
+
+  it('Host_Android_StartingInTheBackgroundLeavesTheCard', async () => {
+    const t = setup();
+    t.handle();
+    await flush();
+    expect(t.calls('end')).toEqual([]);
+  });
+
+  it('Host_Ios_ComingToFrontWithoutAWindowEndsNothing', async () => {
+    const t = setup({ platform: 'ios' });
+    t.handle();
+    t.setAppState('active');
+    await flush();
+    expect(t.calls('end')).toEqual([]);
+  });
+
   it('Host_WidgetWrittenOnStageChange', async () => {
     const t = setup({ appState: 'active' });
     t.handle();
@@ -720,6 +757,7 @@ describe('locked-sync host', () => {
     await waitingRow(t, 'a');
     t.handle();
     await flush();
+    t.lockedSync.calls.length = 0; // the start in front clears any leftover card
     t.lockedSync.emit('window', { state: 'open', kind: 'worker' });
     await flush();
     expect(t.calls('end')).toHaveLength(1);
@@ -881,6 +919,7 @@ describe('locked-sync host', () => {
       t.power.set({ charging: false });
       t.handle();
       await flush();
+      t.lockedSync.calls.length = 0; // the start in front clears any leftover card
       t.setAppState('background');
       await flush();
       expect(t.calls('begin')).toHaveLength(0);
@@ -910,6 +949,7 @@ describe('locked-sync host', () => {
       t.power.set({ charging: false });
       t.handle();
       await flush();
+      t.lockedSync.calls.length = 0; // the start in front clears any leftover card
       t.setAppState('background');
       await flush();
       expect(t.calls('schedule')).toEqual([]);

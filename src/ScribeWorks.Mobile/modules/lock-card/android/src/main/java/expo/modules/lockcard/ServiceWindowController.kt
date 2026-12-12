@@ -45,7 +45,11 @@ sealed class Admission {
 
 /** The running service, as the controller closes it. */
 interface HeldWindow {
+  /** Leaves the foreground and keeps the card, for a closing card to replace. */
   fun detachForeground()
+
+  /** Leaves the foreground and takes the card away in the same step. */
+  fun removeForeground()
 
   fun stop()
 
@@ -196,11 +200,15 @@ class ServiceWindowController(
     cards.update(shown)
   }
 
-  /** JS end(card, lingerMs). See the C1 contract: with a service, detach once, post or cancel, stop, then `closed done`. */
+  /**
+   * JS end(card, lingerMs). See the C1 contract: with a service, leave the foreground once, post or cancel, stop, then
+   * `closed done`. With no card the service removes it: after a detach Android still counts the notification as the
+   * service's for a moment and ignores the app's cancel, which leaves the last card up for good.
+   */
   fun end(card: CardView?, lingerMs: Long) {
     val service = synchronized(lock) { held.also { held = null; lastCard = null } }
     if (service != null) {
-      service.detachForeground()
+      if (card != null) service.detachForeground() else service.removeForeground()
       leave(card, lingerMs)
       service.stop()
       service.releaseWakeLock()

@@ -16,7 +16,10 @@ object ServiceWindow {
 
       override fun post(card: CardView, lingerMs: Long) = CardNotifier.postClosing(requireContext(), card, lingerMs)
 
-      override fun cancel() = CardNotifier.cancel(requireContext())
+      // The recorder's card shares the id, so clearing a leftover sync card never touches a running recording.
+      override fun cancel() {
+        if (!RecorderController.active) CardNotifier.cancel(requireContext())
+      }
     },
     starter = {
       val context = requireContext()

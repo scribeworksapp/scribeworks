@@ -424,13 +424,16 @@ export function startLockedSync(services: Services, env: HostEnv): LockedSyncHan
     return true;
   };
 
+  // Android: with the app in front the list says it all, so whatever card an earlier window left behind goes. The host
+  // can't know which one is up: Android drops posts above about 5 a second, and the process may have restarted since.
+  const clearLeftoverCard = () => {
+    if (env.platform === 'android' && !open) lockedSync.end(null, 0);
+  };
+
   const goToFront = async () => {
     inFront = true;
     resetStalled();
-    if (chargingCardUp && !open) {
-      chargingCardUp = false;
-      lockedSync.end(null, 0);
-    }
+    clearLeftoverCard();
     chargingCardUp = false;
     if (open) {
       await closeWindow(async () => {
@@ -562,6 +565,7 @@ export function startLockedSync(services: Services, env: HostEnv): LockedSyncHan
     }),
   );
 
+  if (env.appState() === 'active') clearLeftoverCard();
   // Learn the rows already there, so only a row that appears later counts as a Stop in the app.
   void onRowsChanged();
 
