@@ -80,4 +80,17 @@ describe('StatePill layout (SCR-317)', () => {
     expect(screen.getAllByText('Queued', { includeHiddenElements: true })).toHaveLength(2);
     expect(screen.queryByText(/100%/, { includeHiddenElements: true })).toBeNull();
   });
+
+  it('an uploading pill without progress is as wide as its label', async () => {
+    await render(<StatePill stage="uploading" />);
+
+    expect(screen.getAllByText('Uploading', { includeHiddenElements: true })).toHaveLength(2);
+    expect(screen.queryByText(/100%/, { includeHiddenElements: true })).toBeNull();
+  });
+
+  it('an uploading pill given a progress still reserves its 100% text', async () => {
+    await render(<StatePill stage="uploading" progress={0.4} />);
+
+    expect(screen.getByText('Uploading 100%', { includeHiddenElements: true })).toBeTruthy();
+  });
 });

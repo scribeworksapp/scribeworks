@@ -48,10 +48,13 @@ export function stageText(stage: PipelineStage, progress: number): string {
   return `${label} ${Math.round(progress * 100)}%`;
 }
 
-// The longest text a stage can show: its label at 100%, so the pill keeps one width across the whole progress.
-function widestStageText(stage: PipelineStage): string {
+// The longest text a stage can show: its label at 100%, so the pill keeps one width across the whole progress. Upload
+// never reports a fraction today, so without one its pill is only as wide as its label.
+function widestStageText(stage: PipelineStage, progress: number): string {
   const label = stageLabels[stage];
-  return showsProgress.includes(stage) ? `${label} 100%` : label;
+  if (!showsProgress.includes(stage)) return label;
+  if (stage === 'uploading' && !(progress > 0 && progress < 1)) return label;
+  return `${label} 100%`;
 }
 
 function toneColors(colors: ThemeColors, tone: Tone) {
@@ -81,7 +84,9 @@ export function StatePill({ stage, progress = 0, waitingForModel, failedIn }: St
       ? 'Upload failed'
       : stageText(stage, progress);
   const widest =
-    waiting || (stage === 'failed' && failedIn === 'upload') ? text : widestStageText(stage);
+    waiting || (stage === 'failed' && failedIn === 'upload')
+      ? text
+      : widestStageText(stage, progress);
   const prefix = stage === 'uploaded' ? '✓ ' : '';
   return (
     <View style={[styles.pill, { backgroundColor: bg }]} testID={`state-pill-${stage}`}>
