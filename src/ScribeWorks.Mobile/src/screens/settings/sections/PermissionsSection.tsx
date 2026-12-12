@@ -120,16 +120,31 @@ export function PermissionsSection() {
                   description={row.description}
                   wrapDescription
                   right={
-                    state === 'allowed' ? (
-                      <Status state={state} title={row.title} />
-                    ) : state === 'ask' ? (
-                      <Button
-                        variant={row.variant}
-                        size="small"
-                        label="Allow"
-                        onPress={() => void request(row.id)}
-                        testID={`permission-allow-${row.id}`}
-                      />
+                    state === 'allowed' || state === 'ask' ? (
+                      <View style={styles.slot}>
+                        {/* The wider of Allow and Allowed, laid out unseen, so the description's width stays put. */}
+                        <View
+                          style={styles.sizer}
+                          accessibilityElementsHidden
+                          importantForAccessibility="no-hide-descendants"
+                        >
+                          <View style={styles.status}>
+                            <Icon name="check" color="transparent" size={18} />
+                            <Text style={type.small}>Allowed</Text>
+                          </View>
+                        </View>
+                        {state === 'allowed' ? (
+                          <Status state={state} title={row.title} />
+                        ) : (
+                          <Button
+                            variant={row.variant}
+                            size="small"
+                            label="Allow"
+                            onPress={() => void request(row.id)}
+                            testID={`permission-allow-${row.id}`}
+                          />
+                        )}
+                      </View>
                     ) : (
                       <View style={styles.refused}>
                         <Status state={state} title={row.title} />
@@ -173,4 +188,6 @@ const styles = StyleSheet.create({
   divider: { borderTopWidth: StyleSheet.hairlineWidth },
   status: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
   refused: { alignItems: 'flex-end', gap: space.xs },
+  slot: { alignItems: 'flex-end' },
+  sizer: { height: 0, opacity: 0, overflow: 'hidden' },
 });

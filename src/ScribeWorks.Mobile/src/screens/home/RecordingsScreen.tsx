@@ -281,11 +281,15 @@ export function RecordingsScreen({ now = () => new Date() }: { now?: () => Date 
             <LiveText
               testID={`device-meta-${device.id}`}
               text={deviceMeta(device.newCount, device.batteryPct)}
-              widest={deviceMeta(999, device.batteryPct === undefined ? undefined : 100)}
+              widest={deviceMeta(999, 100)}
               style={[type.small, { color: colors.inkMuted }]}
             />
-            {device.state === 'copying' && <ProgressBar value={device.progress} />}
           </View>
+          {device.state === 'copying' && (
+            <View style={styles.deviceBar}>
+              <ProgressBar value={device.progress} />
+            </View>
+          )}
         </Tappable>
       ))}
       {sharedActive ? (
@@ -554,6 +558,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   deviceBody: { flex: 1, gap: space.xs },
+  // Drawn over the card's bottom padding, clear of the tile, so copying adds no row.
+  deviceBar: { position: 'absolute', left: space.m + 32 + space.m, right: space.m, bottom: 4 },
   empty: {
     flex: 1,
     justifyContent: 'center',

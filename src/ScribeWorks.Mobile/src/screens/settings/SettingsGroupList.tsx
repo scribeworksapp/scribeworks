@@ -28,19 +28,18 @@ function GroupRow({ group, last }: { group: SettingsGroup; last: boolean }) {
         >
           {group.title}
         </Text>
-        {summary.text ? (
-          <Text
-            testID={`settings-group-${group.id}-summary`}
-            numberOfLines={1}
-            style={[
-              type.small,
-              { color: summary.needsAction ? colors.danger : colors.inkMuted },
-              summary.needsAction && { fontFamily: fonts.semibold },
-            ]}
-          >
-            {summary.text}
-          </Text>
-        ) : null}
+        {/* Empty until the read lands: a zero-width line keeps the row's height, so it never grows with its summary. */}
+        <Text
+          testID={`settings-group-${group.id}-summary`}
+          numberOfLines={1}
+          style={[
+            type.small,
+            { color: summary.needsAction ? colors.danger : colors.inkMuted },
+            summary.needsAction && { fontFamily: fonts.semibold },
+          ]}
+        >
+          {summary.text || '\u200b'}
+        </Text>
       </View>
       <Icon name="forward" color={colors.inkMuted} size={20} />
     </Tappable>
