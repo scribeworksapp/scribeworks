@@ -32,6 +32,7 @@ export const routeRules = {
   'plaud/[id]': { kind: 'drill-in', title: 'Recorder' },
   'shared-recording/[id]': { kind: 'drill-in', title: 'Shared recording', docksBottom: true },
   'buttons-and-shortcuts': { kind: 'drill-in', title: 'Buttons and shortcuts' },
+  'settings/[group]': { kind: 'drill-in', title: 'Settings' },
   'lock-screen-start': { kind: 'drill-in', title: 'Lock screen start' },
 } as const satisfies Record<string, RouteRule>;
 
