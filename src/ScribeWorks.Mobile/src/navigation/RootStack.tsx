@@ -2,7 +2,7 @@ import { Stack, useRouter } from 'expo-router';
 import { Text } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { chromeText, IconButton, type, useReduceMotion, useTheme } from '../theme';
-import { animationFor, routeNames, routeRules } from './routeRules';
+import { animationFor, routeNames, routeRules, type RouteRule } from './routeRules';
 
 // The ✕ of a task route (it slid up, so it closes down). With nothing behind it (a cold open on the route) it goes home.
 function CloseButton() {
@@ -44,7 +44,8 @@ export function RootStack() {
       }}
     >
       {routeNames.map((name) => {
-        const { kind, title } = routeRules[name];
+        const rule: RouteRule = routeRules[name];
+        const { kind, title } = rule;
         const animation = animationFor(kind, reduceMotion);
         if (kind === 'tab-root' || kind === 'handoff') {
           // The tabs draw their own headings; a sign-in hand-off draws nothing.
@@ -53,8 +54,12 @@ export function RootStack() {
           );
         }
         // The route's title is the header's default; a screen that sets its own wins.
-        // The stack routes sit under the navigation bar unless they are given its height; the tabs have a bar of their own.
-        const contentStyle = { backgroundColor: colors.ground, paddingBottom: insets.bottom };
+        // The stack routes sit under the navigation bar unless they are given its height; the tabs have a bar of their own,
+        // and a route that docks a bar to the bottom pads it itself (SCR-1201: padding both put a strip under the player).
+        const contentStyle = {
+          backgroundColor: colors.ground,
+          paddingBottom: rule.docksBottom ? 0 : insets.bottom,
+        };
         return (
           <Stack.Screen
             key={name}

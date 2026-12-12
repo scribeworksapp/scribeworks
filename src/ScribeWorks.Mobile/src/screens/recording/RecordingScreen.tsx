@@ -47,7 +47,7 @@ export function RecordingScreen({ now = () => new Date() }: { now?: () => Date }
     const { preview } = state;
     return (
       <View
-        style={[styles.root, { backgroundColor: colors.ground }]}
+        style={[styles.root, { backgroundColor: colors.ground, paddingBottom: insets.bottom }]}
         testID={screenTestIds.recording}
       >
         <Stack.Screen
@@ -74,7 +74,11 @@ export function RecordingScreen({ now = () => new Date() }: { now?: () => Date }
   if (state.kind === 'missing') {
     return (
       <View
-        style={[styles.root, styles.center, { backgroundColor: colors.ground }]}
+        style={[
+          styles.root,
+          styles.center,
+          { backgroundColor: colors.ground, paddingBottom: insets.bottom },
+        ]}
         testID={screenTestIds.recording}
       >
         <Text style={[type.body, { color: colors.inkMuted }]}>
@@ -130,7 +134,15 @@ export function RecordingScreen({ now = () => new Date() }: { now?: () => Date }
           )}
         </RecordingTabs>
       </View>
-      <View style={{ paddingBottom: insets.bottom }} testID="recording-dock">
+      {/* The stack leaves this route's bottom to it (routeRules docksBottom): the dock pads itself by the navigation
+          bar's height, in the player's colour, so the player runs to the screen's edge. */}
+      <View
+        style={{
+          paddingBottom: insets.bottom,
+          backgroundColor: page.hasAudio ? colors.panel : undefined,
+        }}
+        testID="recording-dock"
+      >
         <RecordingPlayer page={page} />
       </View>
       <RecordingSheets page={page} />

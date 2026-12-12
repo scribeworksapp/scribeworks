@@ -10,6 +10,9 @@ export type RouteKind = 'drill-in' | 'task' | 'tab-root' | 'handoff';
 export interface RouteRule {
   kind: RouteKind;
   title: string;
+  // The screen docks a bar to the bottom (the mini-player) and pads it by the navigation bar's height itself, so the
+  // bar's colour runs to the screen's edge. Every other stack route is padded by the stack.
+  docksBottom?: true;
 }
 
 // Keyed by the route's file path under app/, without the extension, as Stack.Screen names it.
@@ -24,9 +27,9 @@ export const routeRules = {
   'voice-profile-read': { kind: 'task', title: 'Voice profile' },
   vocabulary: { kind: 'drill-in', title: 'Vocabulary' },
   'voice-profile': { kind: 'drill-in', title: 'Voice profile' },
-  'recording/[id]': { kind: 'drill-in', title: 'Recording' },
+  'recording/[id]': { kind: 'drill-in', title: 'Recording', docksBottom: true },
   'plaud/[id]': { kind: 'drill-in', title: 'Recorder' },
-  'shared-recording/[id]': { kind: 'drill-in', title: 'Shared recording' },
+  'shared-recording/[id]': { kind: 'drill-in', title: 'Shared recording', docksBottom: true },
   'buttons-and-shortcuts': { kind: 'drill-in', title: 'Buttons and shortcuts' },
   'lock-screen-start': { kind: 'drill-in', title: 'Lock screen start' },
 } as const satisfies Record<string, RouteRule>;

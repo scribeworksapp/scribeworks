@@ -1,7 +1,7 @@
 import { readdirSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { animationFor, routeNames, routeRules } from './routeRules';
+import { animationFor, routeNames, routeRules, type RouteRule } from './routeRules';
 
 const appDir = join(__dirname, '..', '..', 'app');
 
@@ -43,6 +43,11 @@ describe('routeRules', () => {
     for (const name of tasks) {
       expect(animationFor(routeRules[name].kind, false)).toBe('slide_from_bottom');
     }
+  });
+
+  it('routeRules: only the two pages with a docked player pad the navigation bar themselves (SCR-1201)', () => {
+    const docks = routeNames.filter((name) => (routeRules[name] as RouteRule).docksBottom === true);
+    expect(docks.sort()).toEqual(['recording/[id]', 'shared-recording/[id]']);
   });
 
   it('routeRules: Reduce Motion turns every animation into a fade', () => {

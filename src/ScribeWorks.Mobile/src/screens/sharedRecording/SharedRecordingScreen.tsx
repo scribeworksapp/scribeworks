@@ -3,6 +3,7 @@ import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import * as Clipboard from 'expo-clipboard';
 import { FlatList, PanResponder, Share, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { playerClock } from '../../core/format/playerClock';
 import type { Segment } from '../../core/recordings/types';
 import type { RecordingSpeakers } from '../../core/speakers/SpeakersApi';
@@ -18,6 +19,7 @@ import {
   mono,
   radius,
   SheetRow,
+  size,
   space,
   Tappable,
   type,
@@ -60,6 +62,7 @@ function toSegments(page: ServerRecordingPage): Segment[] {
 // audio share.
 export function SharedRecordingScreen() {
   const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { api, session } = useServices();
@@ -118,7 +121,13 @@ export function SharedRecordingScreen() {
     };
   }, [api, session, id, attempt]);
 
-  const root = [styles.root, { backgroundColor: colors.ground }];
+  // The stack leaves this route's bottom to it (routeRules docksBottom): the docked player pads itself by the navigation
+  // bar's height in its own colour, and every other state keeps clear of the bar here.
+  const docked = hasAudio;
+  const root = [
+    styles.root,
+    { backgroundColor: colors.ground, paddingBottom: docked ? 0 : insets.bottom },
+  ];
 
   if (load.kind === 'loading') return <View style={root} testID={screenTestIds.sharedRecording} />;
 
@@ -289,7 +298,15 @@ export function SharedRecordingScreen() {
 
       {hasAudio ? (
         <View
-          style={[styles.player, { backgroundColor: colors.panel, borderColor: colors.edge }]}
+          style={[
+            styles.player,
+            {
+              backgroundColor: colors.panel,
+              borderColor: colors.edge,
+              height: size.miniPlayer + insets.bottom,
+              paddingBottom: insets.bottom,
+            },
+          ]}
           testID="recording-player"
         >
           <Tappable
@@ -378,7 +395,6 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     marginHorizontal: -space.edge,
     paddingHorizontal: space.edge,
-    height: 56, // D1: the mini-player is 56 dp
   },
   playButton: {
     width: 40,
