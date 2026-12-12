@@ -1,10 +1,13 @@
-import { renderHook, waitFor } from '@testing-library/react-native';
+import { act, renderHook, waitFor } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
 import { createFakePermissions } from '../../core/permissions/fakePermissions';
 import type { PermissionState } from '../../core/permissions/types';
 import { createFakeLockStartSetup } from '../../core/recorder/fakeLockStartSetup';
 import { ServicesProvider } from '../../services/ServicesProvider';
 import { useRecordingSummary } from './recording';
+import { regainFocus } from '../../test-support/expoRouterFocus';
+
+jest.mock('expo-router', () => jest.requireActual('../../test-support/expoRouterFocus'));
 
 async function summary(mic: PermissionState, lockStartEnabled: boolean) {
   const overrides = {
@@ -33,6 +36,24 @@ describe('useRecordingSummary', () => {
   it('RecordingSummaryNeedsActionWhenMicDenied', async () => {
     const hook = await summary('denied', true);
     expect(hook.result.current).toEqual({ text: 'Microphone not allowed', needsAction: true });
+  });
+
+  it('RecordingSummaryReadsAgainWhenTheListRegainsFocus', async () => {
+    const lockStart = createFakeLockStartSetup({ enabled: false });
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <ServicesProvider overrides={{ permissions: createFakePermissions(), lockStart }}>
+        {children}
+      </ServicesProvider>
+    );
+    const hook = await renderHook(() => useRecordingSummary(), { wrapper });
+    await waitFor(() =>
+      expect(hook.result.current.text).toBe('Mic allowed · lock-screen start off'),
+    );
+    lockStart.setReadiness({ ...(await lockStart.readiness()), enabled: true });
+    await act(async () => regainFocus());
+    await waitFor(() =>
+      expect(hook.result.current.text).toBe('Mic allowed · lock-screen start on'),
+    );
   });
 
   it('keeps the same object across renders', async () => {

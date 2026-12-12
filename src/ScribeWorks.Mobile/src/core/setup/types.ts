@@ -21,6 +21,8 @@ export interface SetupFacts {
   platform: 'android' | 'ios';
   modelReady: boolean;
   modelFailed: boolean;
+  // The selected model was never downloaded: not ready, not downloading, not failed.
+  modelMissing: boolean;
   micAllowed: boolean;
   languageSet: boolean;
   // Null for a member, or when the admin setup call failed: no admin steps.

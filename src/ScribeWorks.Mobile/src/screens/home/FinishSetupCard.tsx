@@ -50,6 +50,9 @@ const itemText: Record<CardItem['step'], { title: string; line: string; icon: Ic
   'when-it-runs': { title: 'When it runs', line: '', icon: 'info' },
 };
 
+// The model-retry row for a model that was never downloaded (no Wi-Fi, or "Download now" was off).
+const notDownloadedLine = 'Not downloaded yet. Transcripts wait for it.';
+
 // The "Finish setting up" card at the top of Recordings (P7, D9): what the wizard left undone, until it is dismissed.
 export function FinishSetupCard() {
   const { colors } = useTheme();
@@ -59,6 +62,7 @@ export function FinishSetupCard() {
   const state = useSyncExternalStore(setup.subscribe, setup.get);
   const facts = useSetupFacts();
   const items = cardItems(state, facts);
+  const failed = facts.modelFailed;
   if (state.cardDismissed || items.length === 0) return null;
 
   // The speaker models come with the transcription model, as in Settings.
@@ -103,8 +107,15 @@ export function FinishSetupCard() {
                 testID="finish-setup-item-model-retry"
                 icon={text.icon}
                 title={text.title}
-                detail={retryError ?? text.line}
-                right={<TextAction label="Retry" text="Retry" tone="signal" onPress={retry} />}
+                detail={retryError ?? (failed ? text.line : notDownloadedLine)}
+                right={
+                  <TextAction
+                    label={failed ? 'Retry' : 'Download'}
+                    text={failed ? 'Retry' : 'Download'}
+                    tone="signal"
+                    onPress={retry}
+                  />
+                }
               />
             </View>
           );
