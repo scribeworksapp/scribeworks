@@ -114,4 +114,78 @@ public class MeaningGuardTests
         MeaningGuard.Keep(raw, "So today it is all about locks, which is how the planner works without blocking each other. Point 88.", CleanupMode.Light).ShouldBeTrue();
         MeaningGuard.Keep("we do it in fifteen days", "We do it in 15 days.", CleanupMode.Polished).ShouldBeTrue();
     }
+
+    private static MergedVocabulary Vocabulary(params string[] writeAs)
+    {
+        var terms = writeAs.Select(w => new MergedTerm(Guid.NewGuid(), w, [], "mine", false, null)).ToList();
+        return new MergedVocabulary(terms, VocabularyResolver.StampOf(terms));
+    }
+
+    [TestCase("PostgreSQL", "we upgrade postgresql in January", "We upgrade Postgres in January.", false)]
+    [TestCase("PostgreSQL", "we upgrade postgresql in January", "We upgrade Loki in January.", false)]
+    [TestCase("PostgreSQL", "we upgrade postgresql in January", "We upgrade postgresql in January.", true)]
+    [TestCase("PostgreSQL", "we upgrade PostgreSQL in January", "We upgrade postgresql in January.", false)]
+    [TestCase("SLO", "we are slowly rolling it out", "We are slowly rolling out the SLO.", false)]
+    [TestCase("SLO", "we are slowly rolling it out", "We are slowly rolling it out.", true)]
+    [TestCase("Helm", "he took the helm and the helmets", "He took the helm and the helmets.", true)]
+    [TestCase("Helm", "he took the helm", "He took the Helm.", true)]
+    [TestCase("Helm", "he took the Helm charts", "He took the helm charts.", false)]
+    [TestCase("Kubernetes", "ตอนนี้เราย้ายไปใช้Kubernetesแล้วนะครับ", "ตอนนี้เราย้ายไปใช้ Kubernetes แล้วนะครับ", true)]
+    [TestCase("Kubernetes", "ตอนนี้เราย้ายไปใช้Kubernetesแล้วนะครับ", "ตอนนี้เราย้ายไปใช้คูเบอร์เนติสแล้วนะครับ", false)]
+    [TestCase("Kubernetes", "ตอนนี้เราย้ายไปใช้ระบบแล้วนะครับ", "ตอนนี้เราย้ายไปใช้Kubernetesแล้วนะครับ", false)]
+    [TestCase("Kubernetes", "ตอนนี้เราย้ายไปใช้kubernetesแล้วนะครับ", "ตอนนี้เราย้ายไปใช้คูเบอร์เนติสแล้วนะครับ", false)]
+    [TestCase("Kubernetes", "ตอนนี้เราย้ายไปใช้kubernetesแล้วนะครับ", "ตอนนี้เราย้ายไปใช้ kubernetes แล้วนะครับ", true)]
+    public void MeaningGuard_KeepsTerms_ShouldMatchWholeWordsAndTheCaseRules(string term, string raw, string clean, bool expected)
+    {
+        MeaningGuard.KeepsTerms(raw, clean, Vocabulary(term)).ShouldBe(expected);
+    }
+
+    [TestCase("we raised 1000 units at 5pm", "We raised 1,000 units at 5 pm.", true)]
+    [TestCase("we raised 1,000 units", "We raised 1000 units.", true)]
+    [TestCase("the rate is 99.5 percent", "The rate is 99.5 percent.", true)]
+    [TestCase("the rate is 99.5 percent", "The rate is 99.6 percent.", false)]
+    [TestCase("Point 88.", "Point 80.", false)]
+    [TestCase("Point 88.", "Point.", false)]
+    [TestCase("Point.", "Point 88.", false)]
+    [TestCase("วันนี้เราจะคุยกันเรื่องงบประมาณของโครงการใหม่และแผนการย้ายข้อมูลทั้งหมดในวันที่ 88 ครับ", "วันนี้เราจะคุยกันเรื่องงบประมาณของโครงการใหม่และแผนการย้ายข้อมูลทั้งหมดในวันที่ 80 ครับ", false)]
+    [TestCase("วันนี้เราจะคุยกันเรื่องงบประมาณของโครงการใหม่และแผนการย้ายข้อมูลทั้งหมดในวันที่ 88 ครับ", "วันนี้เราจะคุยกันเรื่องงบประมาณของโครงการใหม่และแผนการย้ายข้อมูลทั้งหมดในวันที่ครับ", false)]
+    [TestCase("ประชุมวันที่ 88 ครับ", "ประชุมวันที่ 80 ครับ", false)]
+    [TestCase("ประชุมวันที่ 88 ครับ", "ประชุมวันที่ ๘๘ ครับ", true)]
+    [TestCase("ประชุมวันที่ ๘๘ ครับ", "ประชุมวันที่ ๘๐ ครับ", false)]
+    [TestCase("今日は朝から会議室でプロジェクトの進み具合と来月の予算についてみんなで話し合い８８件の項目を確認しました", "今日は朝から会議室でプロジェクトの進み具合と来月の予算についてみんなで話し合い８０件の項目を確認しました。", false)]
+    [TestCase("今日は８８件です", "今日は８０件です。", false)]
+    [TestCase("今日は８８件です", "今日は88件です。", true)]
+    [TestCase("我们今天上午在会议室里讨论了项目的进展和下个月的预算然后一共发了88份报告给所有同事", "我们今天上午在会议室里讨论了项目的进展和下个月的预算然后一共发了报告给所有同事。", false)]
+    [TestCase("我们今天发了88份报告", "我们今天发了报告。", false)]
+    public void MeaningGuard_WhenLightOrVerbatim_ShouldCompareFiguresInEveryScript(string raw, string clean, bool expected)
+    {
+        MeaningGuard.Keep(raw, clean, CleanupMode.Light).ShouldBe(expected);
+        MeaningGuard.Keep(raw, clean, CleanupMode.Verbatim).ShouldBe(expected);
+    }
+
+    [Test]
+    public void MeaningGuard_WhenPolishedChangesAFigure_ShouldStillKeepTheLine()
+    {
+        MeaningGuard.Keep("we do it in fifteen days at 88 sites", "We do it in 15 days at 80 sites.", CleanupMode.Polished).ShouldBeTrue();
+    }
+
+    [Test]
+    public void MeaningGuard_WhenLightOrVerbatimAddsAWordToSpacelessText_ShouldNotKeepTheLine()
+    {
+        var raw = "ตอนนี้เราย้ายไปใช้ระบบใหม่แล้วนะครับก็คือมันค่อนข้างเสถียรขึ้นมาก";
+
+        MeaningGuard.Keep(raw, "เรียกตอนนี้เราย้ายไปใช้ระบบใหม่แล้วนะครับก็คือมันค่อนข้างเสถียรขึ้นมาก", CleanupMode.Light).ShouldBeFalse();
+        MeaningGuard.Keep(raw, "เรียกตอนนี้เราย้ายไปใช้ระบบใหม่แล้วนะครับก็คือมันค่อนข้างเสถียรขึ้นมาก", CleanupMode.Verbatim).ShouldBeFalse();
+        MeaningGuard.Keep(raw, "เรียกตอนนี้เราย้ายไปใช้ระบบใหม่แล้วนะครับก็คือมันค่อนข้างเสถียรขึ้นมาก", CleanupMode.Polished).ShouldBeTrue();
+    }
+
+    [Test]
+    public void MeaningGuard_WhenLightOnlyAddsSpacesPunctuationOrDropsAFiller_ShouldKeepSpacelessText()
+    {
+        var raw = "เอ่อโอเคเริ่มประชุมกันเลยนะครับวันนี้คุณสมชายจะรายงานเรื่องระบบใหม่";
+
+        MeaningGuard.Keep(raw, "โอเค เริ่มประชุมกันเลยนะครับ วันนี้ คุณสมชาย จะรายงานเรื่องระบบใหม่", CleanupMode.Light).ShouldBeTrue();
+        MeaningGuard.Keep(raw, "เอ่อ โอเค, เริ่มประชุมกันเลยนะครับ วันนี้คุณสมชายจะรายงานเรื่องระบบใหม่", CleanupMode.Verbatim).ShouldBeTrue();
+        MeaningGuard.Keep("今日は八時にえーと会議を始めます", "今日は八時に会議を始めます。", CleanupMode.Light).ShouldBeTrue();
+    }
 }
