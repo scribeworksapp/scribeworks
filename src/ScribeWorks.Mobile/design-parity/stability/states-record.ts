@@ -42,6 +42,9 @@ async function seedScreen(chips: boolean, saved = 0) {
     });
   }
   const live = harness.live ?? 'ready';
+  const { MicPermissionError } = await import('../../src/core/recorder/MicSource');
+  if (live === 'permission') mic.failNext('start', new MicPermissionError(true));
+  if (live === 'error') mic.failNext('start', new Error('The audio device is busy.'));
   if (live === 'starting') mic.start = never;
   if (live === 'saving') mic.stop = never;
   const status = (phase: 'recording' | 'paused') => ({
@@ -56,7 +59,7 @@ async function seedScreen(chips: boolean, saved = 0) {
     await frame();
     click('[aria-label="Record"]');
     await frame();
-    if (live !== 'starting') {
+    if (live !== 'starting' && live !== 'permission' && live !== 'error') {
       if (live === 'resumed') {
         mic.setStatus(status('paused'));
         await frame(150);
@@ -70,6 +73,12 @@ async function seedScreen(chips: boolean, saved = 0) {
       if (live !== 'chip-on') click('[data-testid="record-languages-en"]');
       await frame(400);
     }
+    if (live === 'title') {
+      click('[aria-label="More"]');
+      await frame(300);
+      click('[aria-label="Name this recording"]');
+      await frame(400);
+    }
     if (live === 'saving') {
       click('[aria-label="Stop"]');
       await frame(300);
@@ -78,7 +87,7 @@ async function seedScreen(chips: boolean, saved = 0) {
   return {
     mic,
     repo,
-    cardPermission: createFakeCardPermission(true),
+    cardPermission: createFakeCardPermission(live !== 'banner'),
     ...(chips
       ? await s.seedLanguages(
           [
@@ -104,6 +113,14 @@ export const scenarios: Record<string, Scenario> = {
     screen: (s) => s.RecordScreen,
     seed: () => () => seedScreen(true, 3),
     after: () => () => drive!(),
+  }),
+  // The blocks that come whole (?live= banner, title, permission, error): measured for the report, not swept. The banner
+  // is the notifications-off line, title the recording title input, permission and error what a failed start shows.
+  'stab-states-record-blocks': scenario({
+    screen: (s) => s.RecordScreen,
+    seed: () => () => seedScreen(false),
+    after: () => () => drive!(),
+    nav: { title: 'New recording', back: true },
   }),
   // The same states on a phone with no languages list.
   'stab-states-record-plain': scenario({
