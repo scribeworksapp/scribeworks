@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { BackHandler } from 'react-native';
 import type { ApiFailure } from '../../core/upload/RecordingsApi';
 import { createFakeAdminSetupApi } from '../../core/admin/fakeAdminSetupApi';
@@ -75,6 +75,31 @@ describe('SetupScreen', () => {
     listen.mockRestore();
   });
 
+  it('BackOnTheDoneStepFinishesWithoutAsking', async () => {
+    const listen = jest.spyOn(BackHandler, 'addEventListener');
+    const setup = createFakeSetupStore({ seen: false, steps: {} });
+    await render(
+      <ServicesProvider overrides={{ setup, session, adminSetup: createFakeAdminSetupApi() }}>
+        <ToastProvider>
+          <SetupScreen />
+        </ToastProvider>
+      </ServicesProvider>,
+    );
+    await fireEvent.press(await screen.findByText('Set up'));
+    await fireEvent.press(await screen.findByText('Skip'));
+    await fireEvent.press(await screen.findByText('Next'));
+    await fireEvent.press(await screen.findByText('Next'));
+    expect(await screen.findByText("You're set up")).toBeTruthy();
+    const press = listen.mock.calls[listen.mock.calls.length - 1][1] as () => boolean;
+    await act(async () => {
+      press();
+    });
+    await waitFor(() => expect(mockBack).toHaveBeenCalledTimes(1));
+    expect(setup.get().seen).toBe(true);
+    expect(screen.queryByText('Stop setting up?')).toBeNull();
+    listen.mockRestore();
+  });
+
   it('SetupScreenWalksTheCoreSteps', async () => {
     const setup = createFakeSetupStore({ seen: false, steps: {} });
     await render(
@@ -96,7 +121,7 @@ describe('SetupScreen', () => {
     await fireEvent.press(screen.getByText('Next'));
     expect(await screen.findByText("You're set up")).toBeTruthy();
     expect(screen.getByText('5 of 5')).toBeTruthy();
-    await fireEvent.press(screen.getByText('Finish'));
+    await fireEvent.press(screen.getByText('Later'));
 
     await waitFor(() => expect(mockBack).toHaveBeenCalled());
     expect(setup.get().steps).toMatchObject({
@@ -337,7 +362,7 @@ describe('SetupScreen', () => {
     await fireEvent.press(screen.getByText('Next'));
     await screen.findByText('What leaves this phone');
     await fireEvent.press(screen.getByText('Next'));
-    await fireEvent.press(await screen.findByText('Finish'));
+    await fireEvent.press(await screen.findByText('Later'));
     await waitFor(() => expect(mockBack).toHaveBeenCalled());
     const steps = cardItems(setup.get(), facts).map((i) => i.step);
     expect(setup.get().stoppedAt).toBe('done');

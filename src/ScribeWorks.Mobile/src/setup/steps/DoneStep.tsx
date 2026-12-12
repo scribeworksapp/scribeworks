@@ -21,7 +21,7 @@ export const doneTestIds = {
 } as const;
 
 // The last step (P6, and P12 for an admin): what was set, read from the stores, then an optional 30-second test.
-export function DoneStep({ progress, next, close }: StepBodyProps) {
+export function DoneStep({ progress, next }: StepBodyProps) {
   const router = useRouter();
   const { session } = useServices();
   const isAdmin = useSyncExternalStore(session.subscribe, session.get)?.me.isAdmin ?? false;
@@ -39,7 +39,6 @@ export function DoneStep({ progress, next, close }: StepBodyProps) {
       heading="You're set up"
       primary={{ label: 'Record a test', onPress: () => router.push('/record?test=1') }}
       secondary={{ label: 'Later', onPress: next }}
-      onClose={close}
     >
       <Card>{lines}</Card>
       <Note>

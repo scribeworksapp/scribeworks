@@ -60,6 +60,9 @@ export function RecordScreen() {
   const savingRef = useRef(false);
   const lastElapsed = useRef(-1);
   const autoStopped = useRef(false);
+  // True only once this screen has started a recording in test mode; a recording already running is left alone.
+  const ownTest = useRef(false);
+  const [ownTestShown, setOwnTestShown] = useState(false);
   const stopRef = useRef<() => Promise<void>>(async () => undefined);
 
   const active = status.phase !== 'idle';
@@ -95,7 +98,12 @@ export function RecordScreen() {
         return;
       }
       wasActive.current = true;
-      if (test && next.elapsedMs >= TEST_MS && !autoStopped.current && !savingRef.current) {
+      if (
+        ownTest.current &&
+        next.elapsedMs >= TEST_MS &&
+        !autoStopped.current &&
+        !savingRef.current
+      ) {
         autoStopped.current = true;
         void stopRef.current();
       }
@@ -104,7 +112,7 @@ export function RecordScreen() {
         setLevels((prev) => [...prev, meterLevel(next.meteringDb ?? undefined)].slice(-BARS));
       }
     },
-    [leave, test],
+    [leave],
   );
 
   useEffect(() => {
@@ -145,7 +153,11 @@ export function RecordScreen() {
       return;
     }
     setStarting(false);
-    if (test) mic.setTitle(TEST_TITLE);
+    if (test) {
+      ownTest.current = true;
+      setOwnTestShown(true);
+      mic.setTitle(TEST_TITLE);
+    }
     observe(mic.status());
     try {
       await cardPermission.askOnce();
@@ -194,7 +206,7 @@ export function RecordScreen() {
     setSaving(true);
     try {
       const recording = await mic.stop();
-      if (test) await setup.setTestRecording(recording.id);
+      if (ownTest.current) await setup.setTestRecording(recording.id);
       leave();
     } catch (error) {
       fail('Recording could not be saved. The audio so far is kept on this phone.', error);
@@ -255,7 +267,7 @@ export function RecordScreen() {
         </View>
       )}
 
-      {test && (
+      {ownTestShown && (
         <Text
           testID="record-test-note"
           style={[type.small, styles.testNote, { color: colors.inkMuted }]}

@@ -50,6 +50,11 @@ const text = (id: string) => screen.getByTestId(id);
 describe('DoneStep', () => {
   beforeEach(() => mockPush.mockClear());
 
+  it('TheDoneStepHasNoCross', async () => {
+    await show();
+    expect(screen.queryByTestId('wizard-close')).toBeNull();
+  });
+
   it('DoneListsWhatWasSet', async () => {
     const models = createFakeModelStore();
     await models.setLanguage('th');

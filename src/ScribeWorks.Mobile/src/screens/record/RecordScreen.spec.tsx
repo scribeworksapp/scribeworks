@@ -371,8 +371,8 @@ describe('record', () => {
 
     it('TestRecordingShowsItsLimitAndTitlesTheRecording', async () => {
       const { mic } = await setup();
-      expect(screen.getByText('Test · stops at 0:30')).toBeOnTheScreen();
       await startRecording(mic);
+      expect(screen.getByText('Test · stops at 0:30')).toBeOnTheScreen();
       expect(mic.titles).toEqual(['Test recording']);
     });
 
@@ -392,6 +392,17 @@ describe('record', () => {
       await waitFor(() => expect(mockBack).toHaveBeenCalledTimes(1));
       expect(mic.titles).toContain('Test recording');
       expect(setupStore.get().testRecordingId).toBe('fake-mic-1');
+    });
+
+    it('ATestNeverStopsARecordingItDidNotStart', async () => {
+      const { mic, setupStore } = await setup();
+      await act(async () => mic.setStatus(status({ elapsedMs: 45_000 })));
+      await act(async () => mic.setStatus(status({ elapsedMs: 60_000 })));
+      await act(async () => new Promise((r) => setTimeout(r, 500)));
+      expect(mic.calls).not.toContain('stop');
+      expect(mic.titles).toEqual([]);
+      expect(setupStore.get().testRecordingId).toBeNull();
+      expect(screen.queryByText('Test · stops at 0:30')).toBeNull();
     });
 
     it('a stop before 30 seconds works as usual', async () => {
