@@ -5,6 +5,8 @@ import { MicPermissionError, type MicPermissionPort } from '../../core/recorder/
 import type { RecordingsRepo } from '../../core/recordings/RecordingsRepo';
 import { createMemoryRepo } from '../../core/recordings/memoryRepo';
 import type { LanguageSpan } from '../../core/languages/spans';
+import { createFakeModelStore } from '../../core/transcribe/fakeTranscribe';
+import { defaultSpansOf } from './defaultSpans';
 import { createNativeMicSource } from './nativeMicSource';
 
 const T0 = Date.UTC(2026, 11, 5, 0, 15, 0);
@@ -147,20 +149,52 @@ describe('nativeMicSource', () => {
       expect((await mic.stop()).languages).toEqual([{ fromMs: 0, codes: ['en'] }]);
     });
 
+    // The real defaultSpansOf over the fake model store, so the list and the selected model decide the spans.
+    function withModels() {
+      const models = createFakeModelStore();
+      const lockCard = createFakeLockCard({ now: () => T0 });
+      const mic = createNativeMicSource(lockCard, {
+        repo: createMemoryRepo(),
+        pipeline: createFakePipeline(),
+        micPermission: grantedMic,
+        defaultSpans: defaultSpansOf(models),
+        fileExists: async () => true,
+      });
+      return { models, lockCard, mic };
+    }
+
     it('keeps what was on at the start when Settings change during the recording', async () => {
-      const { mic, lockCard, setDefaults } = setup();
+      const { models, lockCard, mic } = withModels();
+      await models.select('whisper-small');
+      await models.setLanguages([{ code: 'en', on: true }]);
       await mic.start();
       lockCard.advance(1000);
-      setDefaults([{ fromMs: 0, codes: ['fr'] }]);
+      await models.setLanguages([{ code: 'fr', on: true }]);
       expect(mic.languages()).toEqual([{ fromMs: 0, codes: ['en'] }]);
       expect((await mic.stop()).languages).toEqual([{ fromMs: 0, codes: ['en'] }]);
     });
 
     it('saves ["th"] for a recording with the Thai model', async () => {
-      const { mic, setDefaults } = setup();
-      setDefaults([{ fromMs: 0, codes: ['th'] }]);
+      const { models, mic } = withModels();
+      await models.setLanguages([{ code: 'en', on: true }]);
+      await models.select('gigaspeech2-thai');
       await mic.start();
       expect((await mic.stop()).languages).toEqual([{ fromMs: 0, codes: ['th'] }]);
+    });
+
+    it('gives the same defaults array until the list or the model changes', async () => {
+      const { models } = withModels();
+      const spans = defaultSpansOf(models);
+      await models.select('whisper-small');
+      await models.setLanguages([{ code: 'en', on: true }]);
+      const first = spans();
+      expect(spans()).toBe(first);
+      await models.setLanguages([{ code: 'fr', on: true }]);
+      const second = spans();
+      expect(second).not.toBe(first);
+      expect(spans()).toBe(second);
+      await models.select('gigaspeech2-thai');
+      expect(spans()).not.toBe(second);
     });
   });
 
