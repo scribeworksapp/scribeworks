@@ -8,6 +8,13 @@ export const emptySetupState: SetupState = {
   testRecordingId: null,
 };
 
+// D23: a state saved before Languages and Speech model were two steps holds one outcome, for both.
+export function migrateSetupState(saved: SetupState): SetupState {
+  const { languages, 'speech-model': speechModel } = saved.steps;
+  if (languages === undefined || speechModel !== undefined) return saved;
+  return { ...saved, steps: { ...saved.steps, 'speech-model': languages } };
+}
+
 export interface SetupStoreOptions {
   initial: SetupState;
   // The first load: resolves the state to start from (a stored one, or one worked out from the session).

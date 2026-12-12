@@ -116,6 +116,14 @@ describe('useSetupFacts', () => {
     });
   });
 
+  it('languageSet means any language is on', async () => {
+    const models = createFakeModelStore();
+    await models.setLanguages(models.languages().map((item) => ({ ...item, on: false })));
+    const { hook } = await setup(false, { models, permissions: createFakePermissions() });
+    await waitFor(() => expect(hook.result.current.micAllowed).toBe(true));
+    expect(hook.result.current.languageSet).toBe(false);
+  });
+
   it('returns the same object across renders until a fact changes', async () => {
     const { hook } = await setup(false, { permissions: createFakePermissions() });
     await waitFor(() => expect(hook.result.current.micAllowed).toBe(true));

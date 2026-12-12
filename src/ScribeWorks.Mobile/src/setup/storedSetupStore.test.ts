@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { cardItems } from '../core/setup/cardItems';
 import { emptySetupState } from '../core/setup/setupStore';
-import type { SetupState } from '../core/setup/types';
+import type { SetupFacts, SetupState } from '../core/setup/types';
 import { createStoredSetupStore, type SetupStatePort } from './storedSetupStore';
 
 function memoryPort(initial: SetupState | null = null) {
@@ -11,6 +12,17 @@ function memoryPort(initial: SetupState | null = null) {
   };
   return port;
 }
+
+const cardFacts: SetupFacts = {
+  isAdmin: false,
+  platform: 'android',
+  modelReady: true,
+  modelFailed: false,
+  modelMissing: false,
+  micAllowed: true,
+  languageSet: true,
+  adminSteps: null,
+};
 
 describe('storedSetupStore', () => {
   it('ExistingInstallIsMarkedSeen', async () => {
@@ -44,7 +56,8 @@ describe('storedSetupStore', () => {
     const second = createStoredSetupStore(port, () => false);
     expect(await second.load()).toEqual({
       seen: true,
-      steps: { languages: 'done', permissions: 'skipped' },
+      // D23: the saved `languages` outcome is copied to `speech-model` on load.
+      steps: { languages: 'done', 'speech-model': 'done', permissions: 'skipped' },
       stoppedAt: 'upload',
       cardDismissed: true,
       testRecordingId: 'r1',
@@ -54,6 +67,69 @@ describe('storedSetupStore', () => {
     const third = await createStoredSetupStore(port, () => false).load();
     expect(third.cardDismissed).toBe(false);
     expect(third.stoppedAt).toBe('upload');
+  });
+
+  const modelMissing = { ...cardFacts, modelReady: false, modelMissing: true };
+
+  it('AnOldFinishedStateLoadsWithBothStepsDoneSoTheCardStaysAway', async () => {
+    const port = memoryPort();
+    await port.save({
+      ...emptySetupState,
+      seen: true,
+      steps: {
+        welcome: 'done',
+        languages: 'done',
+        permissions: 'done',
+        upload: 'done',
+        done: 'done',
+      },
+    });
+    const state = await createStoredSetupStore(port, () => true).load();
+    expect(state.steps.languages).toBe('done');
+    expect(state.steps['speech-model']).toBe('done');
+    expect(
+      cardItems(state, cardFacts)
+        .map((i) => i.step)
+        .filter((s) => s === 'languages' || s === 'speech-model' || s === 'model-retry'),
+    ).toEqual([]);
+  });
+
+  it('AnOldSkippedStateListsBothStepsOnTheCard', async () => {
+    const port = memoryPort();
+    await port.save({
+      ...emptySetupState,
+      seen: true,
+      steps: {
+        welcome: 'done',
+        languages: 'skipped',
+        permissions: 'done',
+        upload: 'done',
+        done: 'done',
+      },
+    });
+    const state = await createStoredSetupStore(port, () => true).load();
+    expect(state.steps['speech-model']).toBe('skipped');
+    expect(cardItems(state, modelMissing).map((i) => i.step)).toEqual(
+      expect.arrayContaining(['languages', 'speech-model']),
+    );
+  });
+
+  it('AnOldStoppedAtLanguagesStateListsBothSteps', async () => {
+    const port = memoryPort();
+    await port.save({
+      ...emptySetupState,
+      seen: true,
+      steps: { welcome: 'done' },
+      stoppedAt: 'languages',
+    });
+    const state = await createStoredSetupStore(port, () => true).load();
+    expect(state.stoppedAt).toBe('languages');
+    expect(state.steps['speech-model']).toBeUndefined();
+    expect(
+      cardItems(state, cardFacts)
+        .slice(0, 2)
+        .map((i) => i.step),
+    ).toEqual(['languages', 'speech-model']);
   });
 
   it('DoesNotOpenTheWizardBeforeTheFileLoads', async () => {

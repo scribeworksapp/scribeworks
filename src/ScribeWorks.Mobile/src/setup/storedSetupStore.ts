@@ -1,4 +1,4 @@
-import { createSetupStore, emptySetupState } from '../core/setup/setupStore';
+import { createSetupStore, emptySetupState, migrateSetupState } from '../core/setup/setupStore';
 import type { SetupState, SetupStore } from '../core/setup/types';
 
 export interface SetupStatePort {
@@ -20,7 +20,7 @@ export function createStoredSetupStore(
     initial: { ...emptySetupState, seen: true },
     async open() {
       const saved = await port.load();
-      if (saved) return saved;
+      if (saved) return migrateSetupState(saved);
       const first = { ...emptySetupState, seen: signedInAtStart };
       await port.save(first);
       return first;
