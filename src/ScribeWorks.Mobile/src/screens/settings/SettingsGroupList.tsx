@@ -32,7 +32,11 @@ function GroupRow({ group, last }: { group: SettingsGroup; last: boolean }) {
           <Text
             testID={`settings-group-${group.id}-summary`}
             numberOfLines={1}
-            style={[type.small, { color: summary.needsAction ? colors.danger : colors.inkMuted }]}
+            style={[
+              type.small,
+              { color: summary.needsAction ? colors.danger : colors.inkMuted },
+              summary.needsAction && { fontFamily: fonts.semibold },
+            ]}
           >
             {summary.text}
           </Text>
