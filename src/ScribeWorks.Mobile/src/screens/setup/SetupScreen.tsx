@@ -36,12 +36,14 @@ export function SetupScreen() {
 
   // The system back gesture does what the cross does. Only while the wizard is in front: back handlers are app-wide, and
   // the Done step opens the Record screen on top of this one.
+  // On the last step setup is finished, so back finishes it, the same as "Later".
+  const onBack = useRef<() => void>(() => undefined);
   const askFirst = mode === 'first' && sequence !== null && !asking;
   useFocusEffect(
     useCallback(() => {
       if (!askFirst) return;
       const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-        setAsking(true);
+        onBack.current();
         return true;
       });
       return () => sub.remove();
@@ -75,6 +77,7 @@ export function SetupScreen() {
     if (mode === 'first') await setup.markSeen();
     leave();
   };
+  onBack.current = () => (id === 'done' ? void advance('done') : setAsking(true));
   const close = () => {
     if (mode === 'first') setAsking(true);
     else leave();

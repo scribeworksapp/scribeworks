@@ -4,6 +4,7 @@ import { Linking, Platform, StyleSheet } from 'react-native';
 import { createFakeCardPermission } from '../../core/recorder/fakeCardPermission';
 import { createFakeLockedSync } from '../../core/lockedSync/fakeLockedSync';
 import { createFakeLockedSyncSettings } from '../../core/lockedSync/fakeLockedSyncSettings';
+import { createFakeSetupStore } from '../../core/setup/fakeSetupStore';
 import { createFakeMicSource } from '../../core/recorder/fakeMicSource';
 import { MicPermissionError } from '../../core/recorder/MicSource';
 import type { RecorderStatus } from '../../../modules/lock-card';
@@ -12,9 +13,11 @@ import { ServicesProvider } from '../../services/ServicesProvider';
 import { RecordScreen } from './RecordScreen';
 
 const mockBack = jest.fn();
+let mockParams: Record<string, string> = {};
 // The More button is the header's right side (Stack.Screen options), so the stand-in renders it in place.
 jest.mock('expo-router', () => ({
   useRouter: () => ({ back: mockBack }),
+  useLocalSearchParams: () => mockParams,
   Stack: {
     Screen: ({ options }: { options?: { headerRight?: () => React.ReactNode } }) =>
       options?.headerRight?.() ?? null,
@@ -33,7 +36,11 @@ const status = (over: Partial<RecorderStatus> = {}): RecorderStatus => ({
   ...over,
 });
 
-async function setup(cardsEnabled = true, locked: { on?: boolean; supported?: boolean } = {}) {
+async function setup(
+  cardsEnabled = true,
+  locked: { on?: boolean; supported?: boolean } = {},
+  setupStore = createFakeSetupStore(),
+) {
   const mic = createFakeMicSource();
   const cardPermission = createFakeCardPermission(cardsEnabled);
   const lockedSync = createFakeLockedSync();
@@ -42,11 +49,13 @@ async function setup(cardsEnabled = true, locked: { on?: boolean; supported?: bo
     transcribeWhileLocked: locked.on ?? true,
   });
   await render(
-    <ServicesProvider overrides={{ mic, cardPermission, lockedSync, lockedSyncSettings }}>
+    <ServicesProvider
+      overrides={{ mic, cardPermission, lockedSync, lockedSyncSettings, setup: setupStore }}
+    >
       <RecordScreen />
     </ServicesProvider>,
   );
-  return { mic, cardPermission, lockedSyncSettings };
+  return { mic, cardPermission, lockedSyncSettings, setupStore };
 }
 
 // Taps Record and lets the native recorder say it is recording.
@@ -56,7 +65,10 @@ async function startRecording(mic: ReturnType<typeof createFakeMicSource>, over 
 }
 
 describe('record', () => {
-  beforeEach(() => mockBack.mockClear());
+  beforeEach(() => {
+    mockBack.mockClear();
+    mockParams = {};
+  });
 
   it('Record starts the recorder and the screen follows its status', async () => {
     const { mic } = await setup();
@@ -350,5 +362,64 @@ describe('record', () => {
     await fireEvent.press(screen.getByLabelText('More'));
     expect(screen.getByLabelText('Name this recording')).toBeOnTheScreen();
     expect(screen.getByLabelText('Name this recording').props.accessibilityRole).toBe('button');
+  });
+
+  describe('a test recording (/record?test=1)', () => {
+    beforeEach(() => {
+      mockParams = { test: '1' };
+    });
+
+    it('TestRecordingShowsItsLimitAndTitlesTheRecording', async () => {
+      const { mic } = await setup();
+      await startRecording(mic);
+      expect(screen.getByText('Test · stops at 0:30')).toBeOnTheScreen();
+      expect(mic.titles).toEqual(['Test recording']);
+    });
+
+    it('TestRecordingStopsItselfAt30Seconds', async () => {
+      const { mic } = await setup();
+      await startRecording(mic, { elapsedMs: 12_000 });
+      expect(mic.calls).not.toContain('stop');
+      await act(async () => mic.setStatus(status({ elapsedMs: 30_000 })));
+      await waitFor(() => expect(mic.calls.filter((c) => c === 'stop')).toHaveLength(1));
+      await waitFor(() => expect(mockBack).toHaveBeenCalledTimes(1));
+    });
+
+    it('TestRecordingIsTitledAndRemembered', async () => {
+      const { mic, setupStore } = await setup();
+      await startRecording(mic);
+      await fireEvent.press(screen.getByLabelText('Stop'));
+      await waitFor(() => expect(mockBack).toHaveBeenCalledTimes(1));
+      expect(mic.titles).toContain('Test recording');
+      expect(setupStore.get().testRecordingId).toBe('fake-mic-1');
+    });
+
+    it('ATestNeverStopsARecordingItDidNotStart', async () => {
+      const { mic, setupStore } = await setup();
+      await act(async () => mic.setStatus(status({ elapsedMs: 45_000 })));
+      await act(async () => mic.setStatus(status({ elapsedMs: 60_000 })));
+      await act(async () => new Promise((r) => setTimeout(r, 500)));
+      expect(mic.calls).not.toContain('stop');
+      expect(mic.titles).toEqual([]);
+      expect(setupStore.get().testRecordingId).toBeNull();
+      expect(screen.queryByText('Test · stops at 0:30')).toBeNull();
+    });
+
+    it('a stop before 30 seconds works as usual', async () => {
+      const { mic } = await setup();
+      await startRecording(mic, { elapsedMs: 5_000 });
+      await fireEvent.press(screen.getByLabelText('Stop'));
+      await waitFor(() => expect(mockBack).toHaveBeenCalledTimes(1));
+      expect(mic.calls.filter((c) => c === 'stop')).toHaveLength(1);
+    });
+  });
+
+  it('a normal recording shows no test line and remembers nothing', async () => {
+    const { mic, setupStore } = await setup();
+    expect(screen.queryByText('Test · stops at 0:30')).toBeNull();
+    await startRecording(mic, { elapsedMs: 31_000 });
+    expect(mic.calls).not.toContain('stop');
+    expect(mic.titles).toEqual([]);
+    expect(setupStore.get().testRecordingId).toBeNull();
   });
 });
