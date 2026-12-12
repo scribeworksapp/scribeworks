@@ -20,9 +20,13 @@ export type ListRowProps = {
   testOnly_pressed?: boolean;
 };
 
-export type SettingsRowProps = Omit<ListRowProps, 'detail' | 'lines'> & { description?: string };
+export type SettingsRowProps = Omit<ListRowProps, 'detail' | 'lines'> & {
+  description?: string;
+  // Shows the whole description over as many lines as it needs, for text a person must read before acting.
+  wrapDescription?: boolean;
+};
 
-type RowFrameProps = Omit<ListRowProps, 'lines'> & { height: number };
+type RowFrameProps = Omit<ListRowProps, 'lines'> & { height: number; wrapDetail?: boolean };
 
 function RowFrame({
   title,
@@ -37,6 +41,7 @@ function RowFrame({
   testID,
   testOnly_pressed,
   height,
+  wrapDetail,
 }: RowFrameProps) {
   const { colors } = useTheme();
   const content = (
@@ -48,7 +53,7 @@ function RowFrame({
         </Text>
         {detail ? (
           <Text
-            numberOfLines={1}
+            numberOfLines={wrapDetail ? undefined : 1}
             ellipsizeMode="tail"
             style={[type.small, { color: colors.inkMuted }]}
           >
@@ -72,7 +77,7 @@ function RowFrame({
       {chevron ? <Icon name="forward" color={colors.inkMuted} size={20} /> : null}
     </>
   );
-  const frame = [styles.row, { height }];
+  const frame = [styles.row, wrapDetail ? [styles.wrapped, { minHeight: height }] : { height }];
   if (!onPress && !busy && !disabled) {
     return (
       <View testID={testID} style={frame}>
@@ -104,12 +109,14 @@ export function ListRow({ lines, ...row }: ListRowProps) {
   return <RowFrame {...row} height={two ? size.listRow2 : size.listRow1} />;
 }
 
-// A settings row: the same, with a description under the title. 56 high with a description, 48 without.
-export function SettingsRow({ description, ...row }: SettingsRowProps) {
+// A settings row: the same, with a description under the title. 56 high with a description, 48 without. With
+// `wrapDescription` the row grows with its text instead of cutting it.
+export function SettingsRow({ description, wrapDescription, ...row }: SettingsRowProps) {
   return (
     <RowFrame
       {...row}
       detail={description}
+      wrapDetail={wrapDescription}
       height={description ? size.settingsRow : size.listRow1}
     />
   );
@@ -122,6 +129,7 @@ const styles = StyleSheet.create({
     gap: space.m,
     paddingHorizontal: space.l,
   },
+  wrapped: { paddingVertical: space.s },
   text: { flex: 1, justifyContent: 'center' },
   value: { flexShrink: 1, maxWidth: '45%' },
 });
