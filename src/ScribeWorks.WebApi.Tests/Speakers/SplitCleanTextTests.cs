@@ -76,6 +76,31 @@ public class SplitCleanTextTests : CleanupFixture
     }
 
     [Test]
+    public async Task Split_OfTextWithoutSpacesInsideAFix_ShouldMakeBothHalvesRawAndKeptRaw()
+    {
+        const string raw = "วันนี้เราใช้คูเบอร์ เนติสทุกวัน";
+        const string clean = "วันนี้เราใช้Kubernetesทุกวัน";
+        var id = await UploadAsync(Client, raw);
+        var termId = await Seed.TermAsync(await Seed.UserIdAsync(ADMIN_EMAIL), "Kubernetes", ["คูเบอร์ เนติส"]);
+        await Seed.TranscriptAsync(id, CleanTranscriptState.Ready, row => row.VocabularyFixes = 1);
+        var start = clean.IndexOf("Kubernetes", StringComparison.Ordinal);
+        await Seed.SegmentsAsync(id, new CleanSegment
+        {
+            Index = 0, Text = clean, ParagraphStart = true, Fixes = [new CleanSegmentFix(start, start + 10, termId, "คูเบอร์ เนติส", "Kubernetes", "mine")],
+        });
+        await Seed.ApplicationAsync(termId, id, 1);
+
+        // The only space is inside the fix's raw words, so this cut lands inside the fix.
+        var response = await SplitAsync(id, 0, raw.IndexOf("เนติส", StringComparison.Ordinal));
+
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        var rows = await Seed.ReadSegmentsAsync(id);
+        rows.Select(r => r.Text).ShouldBe(["วันนี้เราใช้คูเบอร์", "เนติสทุกวัน"]);
+        rows.ShouldAllBe(r => r.KeptRaw && r.Fixes.Count == 0);
+        (await Seed.ReadApplicationCountAsync(id, termId)).ShouldBe(0);
+    }
+
+    [Test]
     public async Task Split_WhenNoRowHasCleanTextForTheLine_ShouldStillSplitTheRawLine()
     {
         var id = await UploadAsync(Client, RAW);
