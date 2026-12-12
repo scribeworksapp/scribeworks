@@ -37,6 +37,7 @@ import readyOwnersGolden from '../../contracts/summaries/summary-card-ready-owne
 import runningGolden from '../../contracts/summaries/summary-card-running.json';
 import type { LanguageList } from '../src/core/languages/list';
 import { createFakeModelStore } from '../src/core/transcribe/fakeTranscribe';
+import { createFakeAiApi } from '../src/core/ai/fakeAiApi';
 import { createFakeSessionStore } from '../src/core/session/fakeSessionStore';
 import { PlaudConnectScreen } from '../src/screens/plaud/PlaudConnectScreen';
 import { PlaudDeviceScreen } from '../src/screens/plaud/PlaudDeviceScreen';
@@ -726,6 +727,20 @@ export async function seedLanguages(
   return { models };
 }
 
+// The model store for the speech-model screens: the given list and selected model, and only `ready` models on the
+// phone (the fake store says every model is ready).
+export async function seedSpeech(
+  list: LanguageList,
+  modelId: string,
+  ready: string[],
+): Promise<Partial<Services>> {
+  const { models } = await seedLanguages(list, modelId);
+  const base = models!;
+  models!.state = (id) =>
+    ready.includes(id) ? { status: 'ready', progress: 1 } : { status: 'missing', progress: 0 };
+  return { ...(await seedSignedIn()), models: base };
+}
+
 // A recording heard in English and Thai (A1, A2): two spans, and lines that carry their language. In speech words
 // (D18) the English lines hold 81 and the Thai lines about 19, so the Heard row reads 81% and 19%.
 const englishLines = [
@@ -734,15 +749,24 @@ const englishLines = [
   'People who import files never see it at all',
 ];
 const thaiLine = 'สวัสดีครับ'.repeat(8) + 'สวัสดี';
-export async function seedMixedRecording(): Promise<Partial<Services>> {
+export const seedMixedRecording = () => mixedRecording(true);
+// A1 is the phone's own transcript: with a server copy the page would show the server's speaker view instead.
+export const seedMixedRecordingOnPhone = () => mixedRecording(false);
+async function mixedRecording(onServer: boolean): Promise<Partial<Services>> {
   const base = await seedRecording();
   const repo = base.repo!;
+  // A fixed transcribed time (A2 prints it) and a server copy, so the sheets can mention the summary.
+  await repo.rename('r1', 'Supplier call, Bangkok');
   await repo.update('r1', {
     language: 'en',
     words: 100,
+    durationMs: 3_520_000,
+    ...(onServer ? { serverId: 'srv-mixed' } : {}),
+    engine: 'sherpa-onnx:whisper-small',
+    uploadedAt: `${mockupsDay}T10:59:00+07:00`,
     languages: [
-      { fromMs: 0, codes: ['en'] },
-      { fromMs: 40_000, codes: ['en', 'th'] },
+      { fromMs: 0, codes: ['en', 'th'] },
+      { fromMs: 767_000, codes: ['en'] },
     ],
   });
   await repo.clearSegments('r1');
@@ -755,7 +779,28 @@ export async function seedMixedRecording(): Promise<Partial<Services>> {
     'r1',
     lines.map((line, i) => ({ startMs: i * 8000, endMs: (i + 1) * 8000, ...line })),
   );
-  return base;
+  const ai = createFakeAiApi();
+  ai.recordingAi = {
+    ...ai.recordingAi!,
+    tasks: [
+      {
+        ...ai.recordingAi!.tasks[0],
+        tokensLabel: '4,210 tokens',
+        costLabel: '$0.002',
+      },
+    ],
+    totalLabel: null,
+    footnote: null,
+  };
+  const { models } = await seedLanguages(
+    [
+      { code: 'en', on: true },
+      { code: 'th', on: true },
+      { code: 'ja', on: false },
+    ],
+    'whisper-small',
+  );
+  return { ...base, ai, models, api: apiWithNoSummary('srv-mixed') };
 }
 
 // Opens the recording's menu, then its Details sheet.

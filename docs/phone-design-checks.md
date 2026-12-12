@@ -180,8 +180,9 @@ The numbers below carry on from the first-run script.
 ### Models that fit
 
 35. A model that doesn't know your default language. Put English first and Thai second, then select GigaSpeech 2 Thai.
-    Settings shows "GigaSpeech 2 Thai doesn't know English", the line that the model writes everything as Thai, and
-    the button "Use Whisper small". The group's summary says "Model doesn't know English" in red. Tap the button: the
+    The English row stays in full colour with "On at the start · used when unsure", and no line about the list being
+    kept shows. The model row reads "On this phone · 157 MB · Thai only". Under it Settings shows "GigaSpeech 2 Thai
+    doesn't know English", the line that the model writes everything as Thai, and the button "Use Whisper small". The group's summary says "Model doesn't know English" in red. Tap the button: the
     notice and the red text go. Nothing else switches the model.
 36. Suggestions. With Thai then English and Whisper small selected, Settings shows a row "Suggested for Thai:
     GigaSpeech 2 Thai" with "See". "See" opens the "Speech model" sheet with every model, its size, and "Not
