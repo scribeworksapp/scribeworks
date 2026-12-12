@@ -154,7 +154,10 @@ export function PlaudDeviceScreen() {
   const rowRight = (state: DeviceRowState) => {
     if (state === 'copied') return <CopiedPill colors={colors} />;
     return state === 'copying' ? (
-      <StatePill stage="copying" progress={nearby?.progress ?? 0} />
+      // StatePill sits at the top of its box; this wrapper lets the row centre it like the other pills.
+      <View>
+        <StatePill stage="copying" progress={nearby?.progress ?? 0} />
+      </View>
     ) : (
       <Pill tone="wait" text="Next" />
     );
