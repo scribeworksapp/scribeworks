@@ -1,0 +1,5 @@
+{
+  "provider": { "id": "5c6a0003-6c1b-4f0e-9a3d-0a1b2c3d4e03", "name": "OpenRouter" },
+  "cleanup": { "providerId": "5c6a0003-6c1b-4f0e-9a3d-0a1b2c3d4e03", "modelId": "example/cleanup-model", "label": "Example clean-up model" },
+  "summary": { "providerId": "5c6a0003-6c1b-4f0e-9a3d-0a1b2c3d4e03", "modelId": "example/summary-model", "label": "Example summary model" }
+}

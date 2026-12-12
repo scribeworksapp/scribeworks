@@ -1,0 +1,6 @@
+{
+  "mode": "approval",
+  "allowedDomains": ["example.com"],
+  "modeLocked": false,
+  "domainsLocked": true
+}

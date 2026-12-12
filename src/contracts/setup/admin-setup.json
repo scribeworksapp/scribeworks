@@ -1,0 +1,4 @@
+{
+  "aiProvider": { "show": true, "reason": null, "providerName": null },
+  "whoCanJoin": { "show": true, "reason": null }
+}
