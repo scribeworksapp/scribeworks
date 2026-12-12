@@ -113,4 +113,55 @@ describe('AI provider setup', () => {
     expect(step.next).toHaveBeenCalledTimes(1);
     expect(adminSetup.calls).toHaveLength(0);
   });
+
+  function stepContext() {
+    const primaries: (WizardPrimary | null)[] = [];
+    const step: StepContext = {
+      mode: 'first',
+      next: jest.fn(),
+      setPrimary: (p) => primaries.push(p),
+    };
+    return { primaries, step };
+  }
+
+  it('ACheckedKeyCantBeChanged', async () => {
+    const { primaries, step } = stepContext();
+    const adminSetup = await setup(step);
+    await enterKey();
+    await act(async () => primaries.at(-1)?.onPress());
+    expect(screen.queryByLabelText('OpenRouter key')).not.toBeOnTheScreen();
+    expect(screen.queryByText('Paste')).not.toBeOnTheScreen();
+    expect(screen.queryByLabelText("Only hosts that don't keep the text")).not.toBeOnTheScreen();
+    await fireEvent.press(screen.getByLabelText('A model server you run'));
+    expect(screen.queryByLabelText('Server address')).not.toBeOnTheScreen();
+    expect(
+      screen.getByLabelText('OpenRouter', { exact: true }).props.accessibilityState.checked,
+    ).toBe(true);
+    expect(primaries.at(-1)?.label).toBe('Next');
+    expect(adminSetup.calls).toHaveLength(1);
+  });
+
+  it('ASavedProviderSaysWhereToChangeIt', async () => {
+    await setup();
+    await enterKey();
+    await fireEvent.press(screen.getByText('Check key'));
+    expect(
+      await screen.findByText("Saved. You can change this in the web app's Settings."),
+    ).toBeOnTheScreen();
+  });
+
+  it('AlreadySetUpMovesOn', async () => {
+    const { primaries, step } = stepContext();
+    const adminSetup = await setup(step);
+    adminSetup.failWith('quickAiSetup', 'already_set_up');
+    await enterKey();
+    await act(async () => primaries.at(-1)?.onPress());
+    expect(
+      screen.getByText(
+        "This server already has an AI provider. You can change it in the web app's Settings.",
+      ),
+    ).toBeOnTheScreen();
+    expect(primaries.at(-1)?.label).toBe('Next');
+    expect(screen.queryByLabelText('OpenRouter key')).not.toBeOnTheScreen();
+  });
 });

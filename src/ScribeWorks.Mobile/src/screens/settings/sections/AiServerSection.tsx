@@ -51,6 +51,11 @@ export function AiServerSection({ step }: SectionProps) {
         <SettingsAnchor rowId="ai-server.models">
           <AiProviderSetup
             step={step}
+            onAlreadySetUp={() => {
+              if (step) return;
+              setOfferSetup(false);
+              load();
+            }}
             onSetUp={() => {
               // In a step the picks stay on screen under the form; Settings swaps to the read-only rows.
               if (step) return;
