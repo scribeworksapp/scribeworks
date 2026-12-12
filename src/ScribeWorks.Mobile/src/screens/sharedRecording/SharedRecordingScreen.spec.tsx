@@ -108,10 +108,13 @@ describe('shared recording', () => {
   it('streams the server audio with its bearer header', async () => {
     await setup();
     await screen.findByText('Okay, let us start.');
-    expect(useAudioPlayer).toHaveBeenLastCalledWith({
-      uri: 'https://scribe.example.com/api/app/recordings/shared-1/audio',
-      headers: { Authorization: 'Bearer fake-secret' },
-    });
+    expect(useAudioPlayer).toHaveBeenLastCalledWith(
+      {
+        uri: 'https://scribe.example.com/api/app/recordings/shared-1/audio',
+        headers: { Authorization: 'Bearer fake-secret' },
+      },
+      { updateInterval: 250 },
+    );
   });
 
   it('offers only Share transcript in the menu when there is no summary', async () => {
