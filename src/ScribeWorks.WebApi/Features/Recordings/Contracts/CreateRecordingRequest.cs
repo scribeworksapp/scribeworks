@@ -27,4 +27,6 @@ public record CreateRecordingRequest(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DateTimeOffset? CopiedAt = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DateTimeOffset? TranscribedAt = null,
     // The speakers the phone found (C5). Absent for a phone that did not look for them.
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] PhoneSpeakersInput? Speakers = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] PhoneSpeakersInput? Speakers = null,
+    // The languages that were on while recording (K6). LanguagesRules answers 400 with field "languages" for a bad list.
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<LanguageSpanInput>? Languages = null);

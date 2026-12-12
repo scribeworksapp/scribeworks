@@ -114,7 +114,7 @@ export function createServices(): Services {
     pipeline,
     setup: createSetup(session),
     permissions: createPermissions(cardPermission),
-    mic: createMic(repo, pipeline),
+    mic: createMic(repo, pipeline, models),
     cardPermission,
     lockStart: createLockStart(cardPermission),
     transcribeStage,

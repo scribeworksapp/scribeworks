@@ -181,3 +181,110 @@ describe('motion helpers', () => {
     expect(StyleSheet.flatten(screen.getByTestId('bar-fill').props.style).width).toBe('100%');
   });
 });
+
+describe('Toast with an action', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    jest.useFakeTimers();
+  });
+  afterEach(() => jest.useRealTimers());
+
+  function Fire({
+    onPress,
+    label = 'go',
+    text = 'Thai off from 12:47',
+  }: {
+    onPress?: () => void;
+    label?: string;
+    text?: string;
+  }) {
+    const toast = useToast();
+    return (
+      <Text
+        onPress={() =>
+          toast.show(
+            text,
+            onPress
+              ? {
+                  detail: 'The part before keeps English and Thai',
+                  action: { label: 'Undo', onPress },
+                }
+              : undefined,
+          )
+        }
+      >
+        {label}
+      </Text>
+    );
+  }
+  // The toast's layer is the nearest ancestor that sets pointerEvents.
+  const layerPointerEvents = () => {
+    let node = screen.getByTestId('toast').parent;
+    while (node && node.props.pointerEvents === undefined) node = node.parent;
+    return node?.props.pointerEvents;
+  };
+  const wrap = (node: React.ReactNode) => (
+    <ServicesProvider overrides={{ hapticsSettings: createFakeHapticsSettings(true) }}>
+      <ToastProvider>{node}</ToastProvider>
+    </ServicesProvider>
+  );
+
+  it('Toast: shows its detail, and Undo calls onPress once and closes it', async () => {
+    const onPress = jest.fn();
+    await render(wrap(<Fire onPress={onPress} />));
+    await fireEvent.press(screen.getByText('go'));
+
+    expect(screen.getByText('The part before keeps English and Thai')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: 'Undo' }));
+
+    expect(onPress).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText('Thai off from 12:47')).toBeNull();
+  });
+
+  it('Toast: lets touches through, except on the toast when it has an action', async () => {
+    await render(wrap(<Fire onPress={jest.fn()} />));
+    await fireEvent.press(screen.getByText('go'));
+    expect(layerPointerEvents()).toBe('box-none');
+  });
+
+  it('Toast: without an action it still lets touches through', async () => {
+    await render(wrap(<Fire />));
+    await fireEvent.press(screen.getByText('go'));
+    expect(layerPointerEvents()).toBe('none');
+  });
+
+  it('Toast: a second toast replaces one with an action without calling it', async () => {
+    const onPress = jest.fn();
+    await render(
+      wrap(
+        <>
+          <Fire onPress={onPress} />
+          <Fire label="again" text="Second" />
+        </>,
+      ),
+    );
+    await fireEvent.press(screen.getByText('go'));
+    await fireEvent.press(screen.getByText('again'));
+
+    expect(onPress).not.toHaveBeenCalled();
+    expect(screen.getByText('Second')).toBeOnTheScreen();
+    expect(screen.queryByText('Thai off from 12:47')).toBeNull();
+  });
+
+  it('Toast: durationMs sets how long it stays', async () => {
+    function Long() {
+      const toast = useToast();
+      return <Text onPress={() => toast.show('Long', { durationMs: 6000 })}>go</Text>;
+    }
+    await render(wrap(<Long />));
+    await fireEvent.press(screen.getByText('go'));
+    await act(async () => {
+      jest.advanceTimersByTime(5000);
+    });
+    expect(screen.getByText('Long')).toBeOnTheScreen();
+    await act(async () => {
+      jest.advanceTimersByTime(1100);
+    });
+    expect(screen.queryByText('Long')).toBeNull();
+  });
+});

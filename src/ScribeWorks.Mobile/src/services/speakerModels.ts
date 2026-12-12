@@ -1,6 +1,6 @@
-import type { ModelStore } from '../core/transcribe/ModelStore';
+import type { ModelDownloads } from '../core/transcribe/ModelStore';
 import { createSpeakerModels as createStore } from '../models/fileSpeakerModelStore';
 
-export function createSpeakerModels(): ModelStore {
+export function createSpeakerModels(): ModelDownloads {
   return createStore();
 }

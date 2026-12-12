@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { AppState, Platform } from 'react-native';
 import type { AdminSetupView } from '../core/admin/AdminSetupApi';
+import { onCodes } from '../core/languages/list';
 import type { SetupFacts } from '../core/setup/types';
 import { useServices } from '../services/ServicesProvider';
 
@@ -48,7 +49,7 @@ export function useSetupFactsState(): { facts: SetupFacts; ready: boolean } {
   }, [isAdmin, adminSetup]);
 
   const modelStatus = models.state(models.selectedId()).status;
-  const language = models.language();
+  const languageSet = onCodes(models.languages()).length > 0;
   const platform: SetupFacts['platform'] = Platform.OS === 'ios' ? 'ios' : 'android';
   const aiProvider = admin?.aiProvider.show ?? false;
   const whoCanJoin = admin?.whoCanJoin.show ?? false;
@@ -62,10 +63,19 @@ export function useSetupFactsState(): { facts: SetupFacts; ready: boolean } {
       modelFailed: modelStatus === 'failed',
       modelMissing: modelStatus === 'missing',
       micAllowed,
-      languageSet: language !== 'detect',
+      languageSet,
       adminSteps: hasAdminSteps ? { aiProvider, whoCanJoin } : null,
     }),
-    [isAdmin, platform, modelStatus, micAllowed, language, hasAdminSteps, aiProvider, whoCanJoin],
+    [
+      isAdmin,
+      platform,
+      modelStatus,
+      micAllowed,
+      languageSet,
+      hasAdminSteps,
+      aiProvider,
+      whoCanJoin,
+    ],
   );
   return { facts, ready: !isAdmin || admin !== undefined };
 }
@@ -75,5 +85,5 @@ export function useSetupFacts(): SetupFacts {
 }
 
 function modelKey(models: ReturnType<typeof useServices>['models']): string {
-  return `${models.selectedId()}|${models.state(models.selectedId()).status}|${models.language()}`;
+  return `${models.selectedId()}|${models.state(models.selectedId()).status}|${models.language()}|${onCodes(models.languages()).join(',')}`;
 }

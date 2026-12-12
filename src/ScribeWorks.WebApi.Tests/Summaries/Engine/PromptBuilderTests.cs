@@ -16,6 +16,16 @@ public class PromptBuilderTests
         messages[0].Content.ShouldContain("Write in Thai");
     }
 
+    [TestCase("bg", "Bulgarian")]
+    [TestCase("yue", "Cantonese")]
+    [TestCase("tr", "Turkish")]
+    [TestCase("th-TH", "Thai")]
+    [TestCase("xx", "the transcript's language")]
+    public void LanguagePhrase_ShouldNameEveryLanguageThePhoneCanSend(string code, string expected)
+    {
+        PromptBuilder.LanguagePhrase(code).ShouldBe(expected);
+    }
+
     [Test]
     public void Prompt_WhenNoLanguage_ShouldAskForTheTranscriptsLanguage()
     {

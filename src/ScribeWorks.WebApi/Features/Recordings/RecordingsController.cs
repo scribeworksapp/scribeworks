@@ -5,7 +5,7 @@ using ScribeWorks.WebApi.Infrastructure;
 namespace ScribeWorks.WebApi.Features.Recordings;
 
 [Route("api/recordings")]
-public class RecordingsController(IRecordingService recordings, IRecordingList list) : ApiControllerBase
+public class RecordingsController(IRecordingService recordings, IRecordingList list, ITranscriptReplace replace) : ApiControllerBase
 {
     private const long MAX_AUDIO_BYTES = 500L * 1024 * 1024;
 
@@ -14,6 +14,13 @@ public class RecordingsController(IRecordingService recordings, IRecordingList l
     [ProducesResponseType<CreateRecordingResponse>(StatusCodes.Status200OK)]
     [ProducesResponseType<ErrorResponse>(StatusCodes.Status400BadRequest)]
     public async Task<ObjectResult> Create(CreateRecordingRequest request) => Reply(await recordings.CreateAsync(request));
+
+    [HttpPut("{id:guid}/transcript")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ErrorResponse>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ErrorResponse>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ErrorResponse>(StatusCodes.Status409Conflict)]
+    public Task<NoContentResult> ReplaceTranscript(Guid id, ReplaceTranscriptRequest request) => NoContentAfter(replace.ReplaceAsync(id, request));
 
     [HttpPut("{id:guid}/audio")]
     [RequestSizeLimit(MAX_AUDIO_BYTES)]

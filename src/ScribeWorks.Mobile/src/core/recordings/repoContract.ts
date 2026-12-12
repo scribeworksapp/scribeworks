@@ -226,6 +226,48 @@ export function describeRecordingsRepoContract(
       expect((await repo.get(recording.id))?.uploadAudioOnce ?? false).toBe(false);
     });
 
+    it('languages: spans, the pending flag and line languages survive a round trip', async () => {
+      const spans = [
+        { fromMs: 0, codes: ['en', 'th'] },
+        { fromMs: 767_000, codes: ['en'] },
+      ];
+      const { recording } = await repo.add(input({ languages: spans }));
+      expect(recording.languages).toEqual(spans);
+      expect(recording.transcriptPending).toBeUndefined();
+
+      await repo.appendSegments(recording.id, [
+        { startMs: 0, endMs: 500, text: 'สวัสดี', language: 'th' },
+        { startMs: 500, endMs: 900, text: 'hello' },
+      ]);
+      const pending = await repo.update(recording.id, { transcriptPending: true });
+
+      expect(pending.transcriptPending).toBe(true);
+      expect((await repo.get(recording.id))?.languages).toEqual(spans);
+      expect((await repo.get(recording.id))?.transcriptPending).toBe(true);
+      expect(await repo.segments(recording.id)).toEqual([
+        { startMs: 0, endMs: 500, text: 'สวัสดี', language: 'th' },
+        { startMs: 500, endMs: 900, text: 'hello' },
+      ]);
+    });
+
+    it('languages: a patch can set the spans and clear transcriptPending, and clearSegments keeps them', async () => {
+      const { recording } = await repo.add(input());
+      expect(recording.languages).toBeUndefined();
+      const spans = [{ fromMs: 0, codes: [] }];
+      await repo.update(recording.id, { languages: spans, transcriptPending: true });
+
+      const cleared = await repo.update(recording.id, { transcriptPending: false });
+      expect(cleared.transcriptPending ?? false).toBe(false);
+      expect((await repo.get(recording.id))?.transcriptPending ?? false).toBe(false);
+
+      await repo.appendSegments(recording.id, [
+        { startMs: 0, endMs: 1, text: 'x', language: 'en' },
+      ]);
+      await repo.clearSegments(recording.id);
+      expect((await repo.get(recording.id))?.languages).toEqual(spans);
+      expect(await repo.segments(recording.id)).toEqual([]);
+    });
+
     it('rename accepts 1 to 200 characters and rejects the rest', async () => {
       const { recording } = await repo.add(input());
 

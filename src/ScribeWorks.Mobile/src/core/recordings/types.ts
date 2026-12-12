@@ -1,3 +1,4 @@
+import type { LanguageSpan } from '../languages/spans';
 import type { SourceKind } from '../sources/types';
 import type { PhoneOwnerHint } from '../upload/RecordingsApi';
 
@@ -21,6 +22,8 @@ export interface Segment {
   text: string;
   // The joined speaker number (1-based), or null when none was found; absent on rows from before speakers.
   speaker?: number | null;
+  // The language the line was heard in (a code from the language list); absent when the model can't say.
+  language?: string;
 }
 
 export interface SpeakerTurn {
@@ -78,4 +81,8 @@ export interface LocalRecording {
   startedFrom?: 'lockScreen';
   // Absent on rows from before on-phone speakers.
   speakers?: PhoneSpeakers;
+  // The languages on while recording, by time (K2); absent on rows from before several languages.
+  languages?: LanguageSpan[];
+  // True while the server holds an older transcript than the phone's (a Transcribe again not yet sent).
+  transcriptPending?: boolean;
 }

@@ -3,7 +3,9 @@ import { File } from 'expo-file-system';
 import type { Pipeline } from '../core/pipeline/Pipeline';
 import type { MicPermissionPort, MicSource } from '../core/recorder/MicSource';
 import type { RecordingsRepo } from '../core/recordings/RecordingsRepo';
+import type { ModelStore } from '../core/transcribe/ModelStore';
 import { lockCardNative } from '../../modules/lock-card';
+import { defaultSpansOf } from '../sources/mic/defaultSpans';
 import { createNativeMicSource } from '../sources/mic/nativeMicSource';
 
 const toPermission = (r: { granted: boolean; canAskAgain: boolean }) => ({
@@ -16,8 +18,9 @@ export const micPermission: MicPermissionPort = {
   request: async () => toPermission(await requestRecordingPermissionsAsync()),
 };
 
-export function createMic(repo: RecordingsRepo, pipeline: Pipeline): MicSource {
+export function createMic(repo: RecordingsRepo, pipeline: Pipeline, models: ModelStore): MicSource {
   return createNativeMicSource(lockCardNative(), {
+    defaultSpans: defaultSpansOf(models),
     repo,
     pipeline,
     micPermission,

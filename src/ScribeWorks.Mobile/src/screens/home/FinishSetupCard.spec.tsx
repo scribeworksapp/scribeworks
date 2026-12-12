@@ -13,7 +13,14 @@ jest.mock('expo-router', () => ({ useRouter: () => ({ push: mockPush }) }));
 
 // A full run of the wizard that left the four optional steps.
 const optionalLeft: Partial<SetupState> = {
-  steps: { welcome: 'done', languages: 'done', permissions: 'done', upload: 'done', done: 'done' },
+  steps: {
+    welcome: 'done',
+    languages: 'done',
+    'speech-model': 'done',
+    permissions: 'done',
+    upload: 'done',
+    done: 'done',
+  },
 };
 
 async function renderCard(initial: Partial<SetupState>, overrides: Partial<Services> = {}) {
@@ -28,7 +35,7 @@ async function renderCard(initial: Partial<SetupState>, overrides: Partial<Servi
 
 const failedModels = (): { models: ModelStore; ensure: jest.Mock } => {
   const base = createFakeModelStore();
-  const ensure = jest.fn(async (id: string) => ({ id, files: {} }));
+  const ensure = jest.fn(async (id: string) => ({ id, engine: 'whisper' as const, files: {} }));
   return {
     models: { ...base, state: () => ({ status: 'failed', progress: 0 }), ensure },
     ensure,
@@ -91,7 +98,7 @@ describe('FinishSetupCard', () => {
 
   it('AMissingModelOffersDownload', async () => {
     const base = createFakeModelStore();
-    const ensure = jest.fn(async (id: string) => ({ id, files: {} }));
+    const ensure = jest.fn(async (id: string) => ({ id, engine: 'whisper' as const, files: {} }));
     const models: ModelStore = {
       ...base,
       state: () => ({ status: 'missing', progress: 0 }),

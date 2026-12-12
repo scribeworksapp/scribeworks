@@ -1,0 +1,85 @@
+{
+  "phoneName": "Pixel 9",
+  "language": "en",
+  "engine": "whisper-small",
+  "transcribedAt": "2026-12-05T09:40:00+07:00",
+  "languages": [
+    {
+      "fromMs": 0,
+      "codes": [
+        "en",
+        "th"
+      ]
+    },
+    {
+      "fromMs": 767000,
+      "codes": [
+        "en"
+      ]
+    }
+  ],
+  "segments": [
+    {
+      "startMs": 0,
+      "endMs": 4200,
+      "text": "สวัสดีทุกคน เรามาเริ่มประชุมกันเลย",
+      "language": "th",
+      "speaker": 1
+    },
+    {
+      "startMs": 4200,
+      "endMs": 9800,
+      "text": "First item is the mobile release, which is on track for next week.",
+      "language": "en",
+      "speaker": 2
+    },
+    {
+      "startMs": 9800,
+      "endMs": 13100,
+      "text": "Can we confirm who owns the store listing copy?",
+      "language": "en",
+      "speaker": 1
+    },
+    {
+      "startMs": 13100,
+      "endMs": 17500,
+      "text": "ผมจะรับเรื่องนี้เอง แล้วจะส่งร่างให้วันจันทร์",
+      "language": "th",
+      "speaker": 2
+    }
+  ],
+  "speakers": {
+    "engine": "pyannote-segmentation-3.0",
+    "expected": null,
+    "count": 2,
+    "names": [
+      {
+        "number": 1,
+        "name": "Lena Fischer"
+      }
+    ],
+    "turns": [
+      {
+        "startMs": 0,
+        "endMs": 4200,
+        "speaker": 1
+      },
+      {
+        "startMs": 4200,
+        "endMs": 9800,
+        "speaker": 2
+      },
+      {
+        "startMs": 9800,
+        "endMs": 13100,
+        "speaker": 1
+      },
+      {
+        "startMs": 13100,
+        "endMs": 17500,
+        "speaker": 2
+      }
+    ],
+    "owner": null
+  }
+}

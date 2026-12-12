@@ -1,3 +1,5 @@
+import { languages } from '../languages/languages';
+import { defaultLanguage, type LanguageList } from '../languages/list';
 import type { ModelFiles, ModelInfo, ModelState, ModelStore } from './ModelStore';
 import type { PowerPolicy } from './PowerPolicy';
 import type { Transcriber } from './Transcriber';
@@ -38,15 +40,76 @@ export function createFakePowerPolicy(initial = { level: 1, charging: true }): F
 }
 
 const fakeCatalog: ModelInfo[] = [
-  { id: 'whisper-small', name: 'Whisper small', sizeLabel: '375 MB', languages: 'multi' },
-  { id: 'parakeet-tdt-0.6b-int8', name: 'Parakeet TDT 0.6B', sizeLabel: '640 MB', languages: 'en' },
+  {
+    id: 'whisper-small',
+    name: 'Whisper small',
+    shortName: 'Whisper small',
+    sizeLabel: '375 MB',
+    engine: 'whisper',
+    languages: languages.map((language) => language.code),
+  },
+  {
+    id: 'gigaspeech2-thai',
+    name: 'GigaSpeech 2 Thai',
+    shortName: 'GigaSpeech 2 Thai',
+    sizeLabel: '197 MB',
+    engine: 'transducer',
+    languages: ['th'],
+  },
+  {
+    id: 'sense-voice-small',
+    name: 'SenseVoice Small',
+    shortName: 'SenseVoice',
+    sizeLabel: '240 MB',
+    engine: 'sense_voice',
+    languages: ['zh', 'en', 'ja', 'ko', 'yue'],
+  },
+  {
+    id: 'parakeet-tdt-0.6b-int8',
+    name: 'Parakeet TDT 0.6B',
+    shortName: 'Parakeet',
+    sizeLabel: '640 MB',
+    engine: 'nemo_transducer',
+    languages: [
+      'bg',
+      'hr',
+      'cs',
+      'da',
+      'nl',
+      'en',
+      'et',
+      'fi',
+      'fr',
+      'de',
+      'el',
+      'hu',
+      'it',
+      'lv',
+      'lt',
+      'mt',
+      'pl',
+      'pt',
+      'ro',
+      'ru',
+      'sk',
+      'sl',
+      'es',
+      'sv',
+      'uk',
+    ],
+  },
 ];
 
 export function createFakeModelStore(): ModelStore {
   let selected = fakeCatalog[0].id;
-  let language = 'detect';
+  let list: LanguageList = [];
   const listeners = new Set<() => void>();
   const notify = () => listeners.forEach((l) => l());
+  const setList = async (next: LanguageList) => {
+    if (next === list) return;
+    list = next;
+    notify();
+  };
   return {
     catalog: () => fakeCatalog,
     selectedId: () => selected,
@@ -54,15 +117,22 @@ export function createFakeModelStore(): ModelStore {
       selected = id;
       notify();
     },
-    language: () => language,
-    setLanguage: async (next) => {
-      language = next;
-      notify();
+    languages: () => list,
+    setLanguages: setList,
+    // TODO: remove when the screens read the list.
+    language: () => defaultLanguage(list) ?? 'detect',
+    setLanguage: async (code) => {
+      if (code === 'detect') return setList(list.map((item) => ({ ...item, on: false })));
+      const next = list.map((item) => ({ ...item, on: item.code === code }));
+      return setList(
+        next.some((item) => item.code === code) ? next : [...next, { code, on: true }],
+      );
     },
     state: (): ModelState => ({ status: 'ready', progress: 1 }),
     ensure: async (id, onProgress): Promise<ModelFiles> => {
       onProgress(1);
-      return { id, files: {} };
+      const engine = fakeCatalog.find((model) => model.id === id)?.engine ?? 'whisper';
+      return { id, engine, files: {} };
     },
     cancel: () => undefined,
     subscribe(listener) {

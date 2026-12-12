@@ -50,9 +50,12 @@ const detail: RecordingPage = {
   startedFromLockScreen: false,
   engine: '',
   language: '',
+  languages: null,
   audioUrl: '',
   audioLabel: '',
-  segments: [{ index: 0, startMs: 0, endMs: 0, timeLabel: '', text: '', speakerId: null }],
+  segments: [
+    { index: 0, startMs: 0, endMs: 0, timeLabel: '', text: '', speakerId: null, languageTag: null },
+  ],
   speakers: {
     state: 'none',
     progressPct: null,

@@ -2,7 +2,7 @@
 // Compare with design/scr-861-on-device-speakers/png/p5-*, p6-* and p7-* (light and dark).
 // screens.spec.ts imports this file in plain Node, so the app's modules load from the seeds, never at the top level.
 import { createElement } from 'react';
-import type { ModelState, ModelStore } from '../../src/core/transcribe/ModelStore';
+import type { ModelDownloads, ModelState } from '../../src/core/transcribe/ModelStore';
 import type { Services } from '../../src/services/Services';
 import { harness } from '../harnessState';
 import type { Scenario } from '../scenarios';
@@ -76,7 +76,7 @@ async function seedHandOver(): Promise<Partial<Services>> {
 }
 
 // A speaker-model store that holds one state, so Settings shows the row ready or half downloaded.
-function speakerStore(base: ModelStore, state: ModelState): ModelStore {
+function speakerStore(base: ModelDownloads, state: ModelState): ModelDownloads {
   return { ...base, state: () => state };
 }
 

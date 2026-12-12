@@ -10,12 +10,21 @@ import {
 } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
+import { Tappable } from './Tappable';
 import { useHaptics } from './haptics';
 import { durations } from './motion';
-import { chromeText, radius, size, space, type } from './tokens';
+import { chromeText, fonts, radius, size, space, type } from './tokens';
 import { useTheme } from './useTheme';
 
-export type ToastOptions = { tone?: 'info' | 'error' };
+export type ToastAction = { label: string; onPress(): void };
+export type ToastOptions = {
+  tone?: 'info' | 'error';
+  // A second, quieter line under the text.
+  detail?: string;
+  // A text button at the end of the toast. Pressing it runs onPress once and closes the toast.
+  action?: ToastAction;
+  durationMs?: number;
+};
 export type Toaster = { show(text: string, options?: ToastOptions): void };
 
 const visibleMs = 2500; // strips-light.png: "one shared toast above the player, 2.5 s"
@@ -27,7 +36,13 @@ export function useToast(): Toaster {
   return toaster;
 }
 
-type Shown = { id: number; text: string; tone: 'info' | 'error' };
+type Shown = {
+  id: number;
+  text: string;
+  tone: 'info' | 'error';
+  detail?: string;
+  action?: ToastAction;
+};
 
 export function ToastProvider({ children }: { children: ReactNode }) {
   const { colors } = useTheme();
@@ -46,17 +61,30 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       if (tone === 'error') haptics.play('error');
       clear();
       counter.current += 1;
-      setShown({ id: counter.current, text, tone });
-      timer.current = setTimeout(() => setShown(null), visibleMs);
+      setShown({
+        id: counter.current,
+        text,
+        tone,
+        detail: options?.detail,
+        action: options?.action,
+      });
+      timer.current = setTimeout(() => setShown(null), options?.durationMs ?? visibleMs);
     },
     [clear, haptics],
   );
+  const pressAction = useCallback(() => {
+    const action = shown?.action;
+    clear();
+    setShown(null);
+    action?.onPress();
+  }, [clear, shown]);
   const toaster = useMemo(() => ({ show }), [show]);
+  // With an action the layer lets touches through everywhere but on the toast, so the screen under it stays usable.
   return (
     <ToastContext.Provider value={toaster}>
       {children}
       {shown ? (
-        <View pointerEvents="none" style={styles.layer}>
+        <View pointerEvents={shown.action ? 'box-none' : 'none'} style={styles.layer}>
           <Animated.View
             key={shown.id}
             testID="toast"
@@ -69,9 +97,32 @@ export function ToastProvider({ children }: { children: ReactNode }) {
               { backgroundColor: shown.tone === 'error' ? colors.danger : colors.ink },
             ]}
           >
-            <Text style={[styles.text, { color: colors.ground }]} {...chromeText}>
-              {shown.text}
-            </Text>
+            <View style={styles.body}>
+              <Text style={[styles.text, { color: colors.ground }]} {...chromeText}>
+                {shown.text}
+              </Text>
+              {shown.detail ? (
+                <Text
+                  style={[styles.text, styles.detail, { color: colors.ground }]}
+                  {...chromeText}
+                >
+                  {shown.detail}
+                </Text>
+              ) : null}
+            </View>
+            {shown.action ? (
+              <Tappable
+                accessibilityRole="button"
+                accessibilityLabel={shown.action.label}
+                onPress={pressAction}
+                hitSlop={space.s}
+                style={styles.action}
+              >
+                <Text style={[styles.actionText, { color: colors.signal }]} {...chromeText}>
+                  {shown.action.label}
+                </Text>
+              </Tappable>
+            ) : null}
           </Animated.View>
         </View>
       ) : null}
@@ -88,10 +139,16 @@ const styles = StyleSheet.create({
   },
   // The mock-up's toast strip: padding 10 × 14, radius 10, small type.
   toast: {
-    justifyContent: 'center',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.m,
     paddingVertical: 10,
     paddingHorizontal: 14,
     borderRadius: radius.control,
   },
+  body: { flex: 1 },
   text: { ...type.small },
+  detail: { opacity: 0.75 },
+  action: { justifyContent: 'center' },
+  actionText: { ...type.small, fontFamily: fonts.bold },
 });

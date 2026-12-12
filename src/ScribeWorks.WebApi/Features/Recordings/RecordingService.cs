@@ -49,6 +49,8 @@ public class RecordingService(AppDbContext db, ICurrentUser currentUser, IRecord
     {
         var kind = SourceKinds.Parse(request.SourceKind);
         var bookmarks = ValidBookmarks(request);
+        var languages = LanguagesRules.Validate(request.Languages, request.DurationMs);
+        var lineLanguages = request.Segments.Select(s => LanguagesRules.ValidLineLanguage(s.Language)).ToList();
         var existing = await db.Recordings.AsNoTracking()
             .SingleOrDefaultAsync(r => r.UserId == UserId && r.SourceKind == kind && r.ExternalId == request.ExternalId);
         if (existing != null)
@@ -76,6 +78,7 @@ public class RecordingService(AppDbContext db, ICurrentUser currentUser, IRecord
             TranscribedAt = request.TranscribedAt,
             SendToWebhooks = request.SendToWebhooks,
             BookmarksMs = bookmarks,
+            Languages = languages,
             StartedFrom = request.StartedFrom == "lockScreen" ? RecordingStartedFrom.LockScreen : RecordingStartedFrom.App,
         };
         var segments = request.Segments.Select((s, index) => new RecordingSegment
@@ -85,6 +88,7 @@ public class RecordingService(AppDbContext db, ICurrentUser currentUser, IRecord
             StartMs = s.StartMs,
             EndMs = s.EndMs,
             Text = s.Text,
+            Language = lineLanguages[index],
         }).ToList();
         await phoneSpeakers.ApplyOnCreateAsync(request, recording, segments);
         db.Recordings.Add(recording);
@@ -221,6 +225,8 @@ public class RecordingService(AppDbContext db, ICurrentUser currentUser, IRecord
         var hasAudio = r.AudioBlobKey != null;
         var ownerName = await db.Users.AsNoTracking().Where(u => u.Id == r.UserId).Select(u => u.Name).SingleAsync();
         var speakers = await speakersView.BuildAsync(r, segments);
+        var languages = RecordingLanguages.For(r, segments);
+        var tagOf = RecordingLanguages.Tagger(r, segments, languages);
         return new RecordingPageView(
             r.Id,
             r.Title,
@@ -237,9 +243,10 @@ public class RecordingService(AppDbContext db, ICurrentUser currentUser, IRecord
             r.StartedFrom == RecordingStartedFrom.LockScreen,
             r.Engine,
             r.Language,
+            languages,
             hasAudio ? $"/api/recordings/{r.Id}/audio" : null,
             hasAudio ? RecordingLabels.Audio(r.AudioContentType!, r.AudioBytes ?? 0) : null,
-            segments.Select(s => new SegmentView(s.Index, (int)s.StartMs, (int)s.EndMs, RecordingLabels.Clock(s.StartMs), s.Text, speakers.SpeakerOfSegment.GetValueOrDefault(s.Index))).ToList(),
+            segments.Select(s => new SegmentView(s.Index, (int)s.StartMs, (int)s.EndMs, RecordingLabels.Clock(s.StartMs), s.Text, speakers.SpeakerOfSegment.GetValueOrDefault(s.Index), tagOf(s))).ToList(),
             speakers.Speakers,
             read.IsOwner ? "owner" : "viewer",
             ownerName,

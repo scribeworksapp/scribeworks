@@ -102,7 +102,7 @@ function LanguagesLine() {
   const selected = catalog.find((m) => m.id === models.selectedId()) ?? catalog[0];
   const code = models.language();
   const name =
-    selected.languages !== 'multi'
+    selected.engine !== 'whisper'
       ? 'English'
       : code === 'detect'
         ? 'Detect language'
