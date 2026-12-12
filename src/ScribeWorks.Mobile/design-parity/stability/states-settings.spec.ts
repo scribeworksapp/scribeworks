@@ -173,3 +173,37 @@ perScale('suggestion row keeps its height in every state', async (page, fontScal
   await page.goto(`/?screen=${screen}&live=ready`);
   await expect(page.getByText('Suggested for Thai').first()).toBeVisible();
 });
+
+// The bar sits in the gap between the row's text and the buttons: clear of the text above (4 dp) and the button below (6 dp).
+perScale('download bar keeps clear of the text and the button', async (page, fontScale) => {
+  for (const [screen, text, below] of [
+    [
+      'stab-states-settings-model-card',
+      /of 375 MB/,
+      page.getByRole('button', { name: 'Downloading…' }),
+    ],
+    ['stab-states-settings-speakers', /of 34 MB/, null],
+  ] as const) {
+    for (const width of [360, 412]) {
+      await page.goto(
+        `/?screen=${screen}&live=downloading:0.3&width=${width}&fontScale=${fontScale}`,
+      );
+      await expect(page.getByTestId('phone')).toHaveAttribute('data-ready', 'yes', ready);
+      await page.waitForTimeout(500);
+      const id = screen.endsWith('speakers') ? 'speaker-models-progress' : 'speech-model-progress';
+      const bar = (await page.getByTestId(id).boundingBox())!;
+      const words = (await page.getByText(text).first().boundingBox())!;
+      expect(
+        bar.y - (words.y + words.height),
+        `${screen} bar under the text at ${width} dp`,
+      ).toBeGreaterThanOrEqual(4);
+      if (below) {
+        const button = (await below.boundingBox())!;
+        expect(
+          button.y - (bar.y + bar.height),
+          `${screen} bar over the button at ${width} dp`,
+        ).toBeGreaterThanOrEqual(6);
+      }
+    }
+  }
+});
