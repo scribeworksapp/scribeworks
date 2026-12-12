@@ -1,23 +1,18 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { expectStableLayout } from '../stability';
 
 // Counts in Settings and the wizard. Each sweep also reads the text at its first and last value, so a green sweep proves
-// the sweep reaches the value on screen.
-async function textAt(
-  page: import('@playwright/test').Page,
-  screen: string,
-  live: string,
-  id: string,
-) {
+// the sweep reaches the value on screen. The text is checked with a retrying assertion: the screen may still be filling in.
+async function openAt(page: Page, screen: string, live: string, id: string) {
   await page.goto(`/?${new URLSearchParams({ screen, live })}`);
   await expect(page.getByTestId('phone')).toHaveAttribute('data-ready', 'yes');
-  return (await page.getByTestId(id).first().innerText()).trim();
+  return page.getByTestId(id).first();
 }
 
 test('wizard counter keeps the header steady', async ({ page }) => {
   const screen = 'stab-settings-counts-wizard';
-  expect(await textAt(page, screen, '1', 'wizard-step-label')).toBe('1 of 7');
-  expect(await textAt(page, screen, '7', 'wizard-step-label')).toBe('7 of 7');
+  await expect(await openAt(page, screen, '1', 'wizard-step-label')).toHaveText('1 of 7');
+  await expect(await openAt(page, screen, '7', 'wizard-step-label')).toHaveText('7 of 7');
   await expectStableLayout(page, {
     screen,
     values: ['1', '2', '3', '4', '5', '6', '7'],
@@ -27,8 +22,12 @@ test('wizard counter keeps the header steady', async ({ page }) => {
 
 test('settings search count keeps the results list in place', async ({ page }) => {
   const screen = 'stab-settings-counts-search';
-  expect(await textAt(page, screen, 'webhook', 'settings-search-count')).toBe('1 setting');
-  expect(await textAt(page, screen, 'e', 'settings-search-count')).toMatch(/^\d\d+ settings$/);
+  await expect(await openAt(page, screen, 'webhook', 'settings-search-count')).toHaveText(
+    '1 setting',
+  );
+  await expect(await openAt(page, screen, 'e', 'settings-search-count')).toHaveText(
+    /^\d\d+ settings$/,
+  );
   await expectStableLayout(page, {
     screen,
     values: ['webhook', 'vocab', 'model', 'record', 'e'],
@@ -38,8 +37,8 @@ test('settings search count keeps the results list in place', async ({ page }) =
 
 test('vocabulary chips keep their row as counts grow', async ({ page }) => {
   const screen = 'stab-settings-counts-vocabulary';
-  expect(await textAt(page, screen, '1', 'vocabulary-filters')).toContain('All 1');
-  expect(await textAt(page, screen, '1000', 'vocabulary-filters')).toContain('All 1000');
+  await expect(await openAt(page, screen, '1', 'vocabulary-filters')).toContainText('All 1');
+  await expect(await openAt(page, screen, '1000', 'vocabulary-filters')).toContainText('All 1000');
   await expectStableLayout(page, {
     screen,
     values: ['1', '9', '10', '99', '100', '1000'],
@@ -49,8 +48,8 @@ test('vocabulary chips keep their row as counts grow', async ({ page }) => {
 
 test('vocabulary word count keeps its settings row steady', async ({ page }) => {
   const screen = 'stab-settings-counts-vocabulary-row';
-  expect(await textAt(page, screen, '1', 'vocabulary-row')).toContain('1 words');
-  expect(await textAt(page, screen, '1000', 'vocabulary-row')).toContain('1000 words');
+  await expect(await openAt(page, screen, '1', 'vocabulary-row')).toContainText('1 words');
+  await expect(await openAt(page, screen, '1000', 'vocabulary-row')).toContainText('1000 words');
   await expectStableLayout(page, {
     screen,
     values: ['1', '9', '10', '99', '100', '1000'],
@@ -60,8 +59,8 @@ test('vocabulary word count keeps its settings row steady', async ({ page }) => 
 
 test('account shared count keeps its row steady', async ({ page }) => {
   const screen = 'stab-settings-counts-account';
-  expect(await textAt(page, screen, '1', 'account-shared')).toContain('1');
-  expect(await textAt(page, screen, '1000', 'account-shared')).toContain('1000');
+  await expect(await openAt(page, screen, '1', 'account-shared')).toContainText('1');
+  await expect(await openAt(page, screen, '1000', 'account-shared')).toContainText('1000');
   await expectStableLayout(page, {
     screen,
     values: ['1', '9', '10', '99', '100', '1000'],
@@ -71,8 +70,10 @@ test('account shared count keeps its row steady', async ({ page }) => {
 
 test('webhooks summary keeps its row steady', async ({ page }) => {
   const screen = 'stab-settings-counts-webhooks';
-  expect(await textAt(page, screen, '1', 'webhooks-row')).toContain('1 of yours on');
-  expect(await textAt(page, screen, '1000', 'webhooks-row')).toContain('1000 of yours on');
+  await expect(await openAt(page, screen, '1', 'webhooks-row')).toContainText('1 of yours on');
+  await expect(await openAt(page, screen, '1000', 'webhooks-row')).toContainText(
+    '1000 of yours on',
+  );
   await expectStableLayout(page, {
     screen,
     values: ['1', '9', '10', '99', '100', '1000'],
