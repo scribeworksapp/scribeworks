@@ -38,6 +38,8 @@ def child(part, s, meeting, out):
     from finder import diarize_window, window_spans
     from models import load_diarizer, load_embedder, load_speech
     from pipeline import transcribe
+    if s["decode_level"]:
+        raise ValueError("timing mode has no decode level")
     st, result = Stages(), {}
     x = st.run("read audio", lambda: load_audio(meeting["audio"]))
     turns = []
@@ -49,7 +51,7 @@ def child(part, s, meeting, out):
         result["windows"] = [{k: w[k] for k in ("startMs", "endMs", "diarize_s", "centroid_s")} for w in windows]
         del diarizer, embedder
     if part != "speakers":
-        phrases = st.run("cut", lambda: cutter.cut(x, s["cap_s"], s["pause_ms"], cutter.cutting_gain(x))[0])
+        phrases = st.run("cut", lambda: cutter.cut(x, s["cap_s"], s["pause_ms"], cutter.cutting_gain(x, s["cut_level"]))[0])
         recognizer = st.run("load speech model", lambda: load_speech(s["model"], meeting["language"]))
         _, pieces, _, _ = st.run("decode", lambda: transcribe(
             s, meeting, phrases, turns, lambda a, b: {**decode(recognizer, s["model"], x[a:b]), "load1": load_now()[0]}))

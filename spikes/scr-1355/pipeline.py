@@ -10,7 +10,8 @@ from finder import find_windows
 from models import LANGUAGES
 from score import VERSION, diarization_error, score
 
-TODAY = {"cap_s": 15, "pause_ms": 300, "order": "turns", "window_min": 10, "join_threshold": speakers.JOIN_THRESHOLD}
+TODAY = {"cap_s": 15, "pause_ms": 300, "order": "turns", "window_min": 10, "join_threshold": speakers.JOIN_THRESHOLD,
+         "cut_level": cutter.TARGET_LEVEL, "decode_level": None}
 HAS_TIMES = ("parakeet", "sensevoice", "thai")
 
 
@@ -39,7 +40,9 @@ def expand(items, meetings) -> list[dict]:
 
 def tag(s) -> str:
     join = "" if s["join_threshold"] == TODAY["join_threshold"] else f"-j{s['join_threshold']:g}"
-    return f"cap{s['cap_s']:g}-p{s['pause_ms']}-{s['order']}-w{s['window_min']:g}{join}"
+    cut_level = "" if s["cut_level"] == TODAY["cut_level"] else f"-l{s['cut_level']:g}"
+    decode_level = f"-d{s['decode_level']:g}" if s["decode_level"] else ""
+    return f"cap{s['cap_s']:g}-p{s['pause_ms']}-{s['order']}-w{s['window_min']:g}{join}{cut_level}{decode_level}"
 
 
 def run_path(s):
@@ -61,9 +64,9 @@ class Audio:
 
 
 @lru_cache(maxsize=32)
-def _cut(path, cap_s, pause_ms):
+def _cut(path, cap_s, pause_ms, level):
     x = load_audio(path)
-    gain = cutter.cutting_gain(x)
+    gain = cutter.cutting_gain(x, level)
     return cutter.cut(x, cap_s, pause_ms, gain)[0], gain
 
 
@@ -155,12 +158,13 @@ class Runner:
     def run(self, s, meeting):
         before = load_now()
         samples = self.audio.of(meeting)
-        phrases, gain = _cut(meeting["audio"], s["cap_s"], s["pause_ms"])
+        phrases, gain = _cut(meeting["audio"], s["cap_s"], s["pause_ms"], s["cut_level"])
         windows = find_windows(meeting, s["window_min"], samples, self.log)
         turns = speakers.join_windows(windows, s["join_threshold"])["turns"]
         missed = self.decoder.misses
+        louder = cutter.cutting_gain(samples(), s["decode_level"]) if s["decode_level"] else None
         lines, pieces, cuts, why = transcribe(s, meeting, phrases, turns,
-                                              lambda a, b: self.decoder.decode(s["model"], meeting, samples, a, b))
+                                              lambda a, b: self.decoder.decode(s["model"], meeting, samples, a, b, louder))
         spans = [(p.start_ms / 1000, p.end_ms / 1000) for p in phrases]
         seconds = sum(p["seconds"] for p in pieces)
         return {

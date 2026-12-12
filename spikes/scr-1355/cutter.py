@@ -44,9 +44,9 @@ def frame_levels(x: np.ndarray) -> np.ndarray:
     return np.sqrt(total / FRAME)
 
 
-def cutting_gain(x: np.ndarray) -> float:
-    """The one level rule, for every file. For cutting only; the models get the samples as they are."""
-    return float(TARGET_LEVEL / np.percentile(frame_levels(x), 95))
+def cutting_gain(x: np.ndarray, level: float = TARGET_LEVEL) -> float:
+    """The one level rule, for every file: the gain that puts the 95th percentile of frame level at `level`."""
+    return float(level / np.percentile(frame_levels(x), 95))
 
 
 def apply_gain(x: np.ndarray, gain: float) -> np.ndarray:

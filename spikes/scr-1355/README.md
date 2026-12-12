@@ -42,16 +42,21 @@ A JSON list. Any value can be a list, and every combination runs. What you leave
 | `order` | `turns` | `turns`: phrases are cut where the speaker changes. `overlap`: cut at pauses only, and the phrase goes to the speaker with most overlap. `token`: cut at pauses only, each word goes to the speaker at its time (not Whisper, which gives no times) |
 | `window_min` | 10 | speaker window |
 | `join_threshold` | 0.5 | cosine for joining speakers across windows |
+| `cut_level` | 0.06 | what the 95th percentile of frame level is raised or lowered to, for cutting only |
+| `decode_level` | none | the same rule for the samples the models get; none leaves them as they are |
 
 ## How it scores
 
 - **English:** whisper's `EnglishTextNormalizer`, then `jiwer`. **Thai:** characters, with spaces and punctuation removed. Digits become Thai number words and `ๆ` becomes the repeated word, because the LOTUSDIS references write both out in full. Latin letters stay, so an English word in the wrong script counts as wrong.
 - **Near a cut:** reference words within 1 second of a cut. A word can be near two kinds of cut and then counts in both. Added words go to the nearest aligned word. For Thai this is approximate: the references have utterance times only, so characters are spread evenly over each utterance.
+- **What a cut costs:** speaker changes are hard with or without a cut, so "near a turn cut" against "elsewhere" overstates it. `compare` also scores the words near the base run's cuts in both runs.
 - **Wrong speaker:** the share of aligned words given to the wrong person, after the best one-to-one match of found to real speakers. Some Thai utterances hold two people at once; either one counts as right.
 - **cp:** each person's words against one found speaker's, best pairing. Worked out here, because `meeteval` needs Python headers this laptop doesn't have.
 - **Slipped:** aligned words more than 2 seconds from the line they were matched to. If this is high, don't trust the speaker numbers.
 - **Intervals:** blocks of 60 seconds of reference, drawn 2,000 times, the same blocks for both runs.
 
-The cutter has fixed minimum levels, so each file gets a gain that puts the 95th percentile of frame level at 0.06. The gain is for cutting only; the models get the samples as they are. It is saved with each run.
+The cutter has fixed minimum levels, so each file gets a gain that puts the 95th percentile of frame level at 0.06 (`cut_level`). The gain is for cutting only; the models get the samples as they are. It is saved with each run. The app has no such gain.
+
+To leave a queue running: `setsid bash -c 'echo $$ > ~/_REPOS/scr-1355-run/logs/q.pid; exec nice -n 10 ~/_REPOS/scr-1355-run/.venv/bin/python run.py queue baseline.json' > ~/_REPOS/scr-1355-run/logs/q.log 2>&1 < /dev/null &`. The shell writes its own pid, because `$!` after `setsid` can be a process that has already ended.
 
 Seconds stored in `results/runs` come from the decode cache and were taken under load. Only `results/timing` is for speed, and a timing taken on a busy machine is marked `loaded`.

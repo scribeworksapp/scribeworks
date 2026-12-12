@@ -48,9 +48,16 @@ def english(sources: list[str]) -> list[tuple[str, int]]:
     return out
 
 
+def _spoken(digits: str) -> str:
+    """A number as read out; one with a leading zero, like a speaker's number, is read digit by digit."""
+    if len(digits) > 1 and digits[0] == "0":
+        return "".join(num_to_thaiword(int(d)) for d in digits)
+    return num_to_thaiword(int(digits))
+
+
 def thai_text(text: str) -> str:
     text = unicodedata.normalize("NFC", text).replace("ํา", "ำ").translate(_THAI_DIGITS).lower()
-    text = _NUMBER.sub(lambda m: num_to_thaiword(int(m[0].replace(",", ""))), text)
+    text = _NUMBER.sub(lambda m: _spoken(m[0].replace(",", "")), text)
     if "ๆ" in text:
         words = []
         for w in word_tokenize(text.replace("ๆ", " ๆ "), keep_whitespace=False):

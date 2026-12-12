@@ -64,6 +64,18 @@ def bootstrap(base, other, over, errors, seed=1355):
     return {"diff": float(rate(b) - rate(a)), "low": float(low), "high": float(high), "blocks": len(a), "meetings": common}
 
 
+def same_words(base, other, kind):
+    """Error on the words near the base run's cuts of one kind, in the base and in the other run. Speaker changes are hard
+    with or without a cut, so this, and not near against elsewhere, says what the cut itself costs."""
+    a = b = n = 0
+    for m in set(base) & set(other):
+        at = base[m]["score"]["near_at"][kind]
+        n += len(at)
+        a += sum(base[m]["score"]["token_errors"][i] for i in at)
+        b += sum(other[m]["score"]["token_errors"][i] for i in at)
+    return f"{100 * a / n:.1f} > {100 * b / n:.1f} ({n})" if n else "-"
+
+
 def compare(base, other):
     return {"words": bootstrap(base, other, 0, 1), "wrong_speaker": bootstrap(base, other, 2, 3)}
 
@@ -85,8 +97,9 @@ def print_table(found):
 
 
 def print_compare(found, base_tag):
-    print("| set | model | setting | against | words: points (95%) | wrong speaker: points (95%) | blocks | meetings |")
-    print("|" + "---|" * 8)
+    print("| set | model | setting | against | words: points (95%) | wrong speaker: points (95%) | blocks | meetings "
+          "| words near the base's cap cuts, base > this (n) | near its turn cuts | near its pause ends |")
+    print("|" + "---|" * 11)
     for (set_name, model, name), other in sorted(found.items()):
         base = found.get((set_name, model, base_tag))
         if name == base_tag or not base or not set(base) & set(other):
@@ -94,4 +107,5 @@ def print_compare(found, base_tag):
         c = compare(base, other)
         show = lambda d: f"{d['diff']:+.1f} ({d['low']:+.1f} to {d['high']:+.1f})"
         print(f"| {set_name} | {model} | {name} | {base_tag} | {show(c['words'])} | {show(c['wrong_speaker'])} "
-              f"| {c['words']['blocks']} | {len(c['words']['meetings'])} |")
+              f"| {c['words']['blocks']} | {len(c['words']['meetings'])} "
+              f"| {' | '.join(same_words(base, other, k) for k in ('cap', 'turn', 'pause_end'))} |")

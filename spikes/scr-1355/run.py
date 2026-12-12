@@ -24,11 +24,13 @@ def settings_args(p):
     p.add_argument("--order", choices=["turns", "overlap", "token"], default="turns")
     p.add_argument("--window", type=float, default=10, dest="window_min")
     p.add_argument("--join", type=float, default=0.5, dest="join_threshold")
+    p.add_argument("--cut-level", type=float, default=0.06)
+    p.add_argument("--decode-level", type=float)
 
 
 def one_setting(args, meetings):
     from pipeline import expand
-    keys = ("meeting", "model", "cap_s", "pause_ms", "order", "window_min", "join_threshold")
+    keys = ("meeting", "model", "cap_s", "pause_ms", "order", "window_min", "join_threshold", "cut_level", "decode_level")
     found = expand([{k: getattr(args, k) for k in keys}], meetings)
     if not found:
         sys.exit(f"{args.model} doesn't take this meeting's language")
@@ -110,7 +112,7 @@ def main():
         failed = queue([s], meetings, say)
         if not failed:
             r = json.loads(run_path(s).read_text())
-            say(f"{run_path(s)}\n{json.dumps({**r['score'], 'blocks': len(r['score']['blocks'])}, indent=1)}\n{json.dumps(r['counts'])}")
+            say(f"{run_path(s)}\n{json.dumps({k: v for k, v in r['score'].items() if k not in ('blocks', 'token_errors', 'near_at')}, indent=1)}\n{json.dumps(r['counts'])}")
         return 1 if failed else 0
     settings = expand(json.loads(args.settings.read_text()), meetings)
     if args.models:

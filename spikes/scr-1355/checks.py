@@ -159,8 +159,8 @@ def check_score():
     r = score.score(ref, "en", [], whole, cuts)
     expect("no text at all, missing", r["missing"], 1.0)
 
-    thai = [{"start": 0, "end": 4, "text": "อาหาร หลัก หลัก สิบ สอง อย่าง สำหรับ", "speaker": "F1"}, {"start": 4, "end": 6, "text": "ครับ ผม", "speaker": "M1"}]
-    got = [{"start": 0, "end": 4, "text": "อาหารหลักๆ 12 อย่าง ส\u0e4d\u0e32หรับ", "speaker": 1}, {"start": 4, "end": 6, "text": "ครับผม!", "speaker": 2}]
+    thai = [{"start": 0, "end": 4, "text": "อาหาร หลัก หลัก สิบ สอง อย่าง สำหรับ", "speaker": "F1"}, {"start": 4, "end": 6, "text": "ครับ ผม M ศูนย์ สี่", "speaker": "M1"}]
+    got = [{"start": 0, "end": 4, "text": "อาหารหลักๆ 12 อย่าง ส\u0e4d\u0e32หรับ", "speaker": 1}, {"start": 4, "end": 6, "text": "ครับผม! m ๐๔", "speaker": 2}]
     r = score.score(thai, "th", got, [(0, 6)], {"cap": [], "turn": [4.0], "pause_end": [6.0]})
     expect("Thai with a repeat mark, digits, split sara am and punctuation", r["error"], 0.0)
     expect("Thai wrong speaker", r["wrong_speaker"], 0.0)

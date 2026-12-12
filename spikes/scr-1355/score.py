@@ -11,7 +11,7 @@ from scipy.optimize import linear_sum_assignment
 
 from normalise import TOKENS
 
-VERSION = 1
+VERSION = 2
 BLOCK_S = 60
 NEAR_S = 1.0
 
@@ -118,7 +118,7 @@ def score(reference, language, lines, phrases, cuts):
 
     # Where the errors are.
     near_any = np.zeros(n, bool)
-    near = {}
+    near, near_at = {}, {}
     middle = np.array([(r[1] + r[2]) / 2 for r in refs])
     def rate(mask):
         c = int(mask.sum())
@@ -130,6 +130,7 @@ def score(reference, language, lines, phrases, cuts):
             k = bisect.bisect_left(times, r[1])  # the first cut at or after the word's start
             mask[i] = any(max(r[1] - times[m], times[m] - r[2], 0) <= NEAR_S for m in (k - 1, k) if 0 <= m < len(times))
         near[what] = {"cuts": len(times), **rate(mask)}
+        near_at[what] = np.flatnonzero(mask).tolist()
         near_any |= mask
     near["rest"] = rate(~near_any)
 
@@ -172,5 +173,7 @@ def score(reference, language, lines, phrases, cuts):
         "aligned": len(aligned), "wrong_speaker": float(wrong_who.sum() / max(1, len(aligned))),
         "cp_error": cp_error(ref_by, hyp_by), "mapping": {str(k): v for k, v in mapping.items()},
         "aligned_over_2s_apart": far / max(1, len(aligned)), "outside_phrases": outside / total,
+        # Errors of each reference token, and which are near a cut: lets another run be scored on the same words.
+        "token_errors": (own + extra).tolist(), "near_at": near_at,
         "blocks": {str(k): v for k, v in sorted(blocks.items())},
     }

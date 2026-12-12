@@ -81,11 +81,13 @@ class Decoder:
     def __init__(self, cache: Cache):
         self.cache, self.loaded, self.recognizer, self.misses = cache, None, None, 0
 
-    def decode(self, model, meeting, audio, start, end):
+    def decode(self, model, meeting, audio, start, end, gain=None):
         language = meeting["language"]
         options = {**OPTIONS[model], "threads": THREADS, "sherpa": sherpa_onnx.__version__}
         if model == "whisper-small":
             options["language"] = language
+        if gain is not None:
+            options["gain"] = gain
         name = f"{meeting['id']}-{fingerprint(meeting['audio'])}"
         key = self.cache.key(model, name, start, end, options)
         found = self.cache.get(key)
@@ -95,7 +97,7 @@ class Decoder:
                 self.recognizer = None  # frees the last one before the next loads
                 self.recognizer, self.loaded = load_speech(model, language), want
             load1 = load_now()[0]
-            found = decode(self.recognizer, model, audio()[start:end])
+            found = decode(self.recognizer, model, audio()[start:end] if gain is None else audio()[start:end] * np.float32(gain))
             self.cache.put(key, model, name, start, end - start, options, found, load1)
             found["load1"] = load1
             self.misses += 1
