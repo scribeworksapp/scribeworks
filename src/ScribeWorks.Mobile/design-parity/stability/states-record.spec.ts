@@ -98,18 +98,23 @@ test('the sweeps reach every state', async ({ page }) => {
   await open('stab-states-record-chips', 'chip-off');
   await expect(page.getByTestId('record-languages-from')).toContainText('Any language');
   // Before Record: the chips and a hint that is true then; a pick shows on the chip and Record carries it on.
+  // A ticked chip is filled with the ink colour, an unticked one with the panel colour.
   const ja = page.getByTestId('record-languages-ja');
+  const fill = () => ja.evaluate((el) => getComputedStyle(el).backgroundColor);
+  const en = page.getByTestId('record-languages-en');
+  const ink = () => en.evaluate((el) => getComputedStyle(el).backgroundColor);
+  const filled = async () => expect.poll(async () => (await fill()) === (await ink())).toBe(true);
   await open('stab-states-record-chips', 'ready');
   await expect(page.getByTestId('record-languages-area')).toContainText(
     'Tap to change them for this recording.',
   );
-  await expect(ja).not.toBeChecked();
+  expect(await fill()).not.toBe(await ink());
   await open('stab-states-record-chips', 'pre-on');
-  await expect(ja).toBeChecked();
+  await filled();
   await expect(page.getByLabel('Pause')).toHaveCount(0);
   await open('stab-states-record-chips', 'pre-run');
   await expect(page.getByLabel('Pause')).toBeVisible();
-  await expect(ja).toBeChecked();
+  await filled();
   await expect(page.getByTestId('record-languages-area')).toContainText('It applies from now on.');
   // The banner is drawn before the tap, and the system's question comes first when notifications were never asked for.
   await open('stab-states-record-plain-banner', 'ready');
