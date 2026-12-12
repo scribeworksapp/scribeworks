@@ -61,7 +61,8 @@ describe('PhoneSpeakersPanel', () => {
     expect(await screen.findByTestId('phone-speakers-panel')).toBeOnTheScreen();
     for (const n of [1, 2, 3, 4])
       expect(screen.getByTestId(`speaker-chip-speaker-${n}`)).toBeOnTheScreen();
-    expect(screen.getByText('Found on this phone · 4 people')).toBeOnTheScreen();
+    expect(screen.getByText('Found on this phone')).toBeOnTheScreen();
+    expect(screen.getByText('· 4 people')).toBeOnTheScreen();
     expect(screen.getByText(/Change/)).toBeOnTheScreen();
     expect(screen.getAllByText('Line 1.').length).toBeGreaterThan(0);
   });
@@ -78,7 +79,8 @@ describe('PhoneSpeakersPanel', () => {
     const scroller = within(panel).getByTestId('phone-speakers-lines');
     expect(scroller.type).toBe('RCTScrollView');
     expect(within(scroller).getAllByText('Line 1.').length).toBeGreaterThan(0);
-    expect(within(scroller).getByText('Found on this phone · 4 people')).toBeOnTheScreen();
+    expect(within(scroller).getByText('Found on this phone')).toBeOnTheScreen();
+    expect(within(scroller).getByText('· 4 people')).toBeOnTheScreen();
     expect(panel).toHaveStyle({ flex: 1 });
   });
 

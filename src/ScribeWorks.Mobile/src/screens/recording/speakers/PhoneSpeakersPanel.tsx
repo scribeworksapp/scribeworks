@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, StyleSheet, Text, View, type ListRenderItem } from 'react-native';
 import type { LocalRecording, Segment, SpeakerTurn } from '../../../core/recordings/types';
-import { chromeText, fonts, Icon, space, Tappable, type, useTheme } from '../../../theme';
+import { chromeText, fonts, Icon, LiveText, space, Tappable, type, useTheme } from '../../../theme';
 import { useServices } from '../../../services/ServicesProvider';
 import { YouMark } from '../../voice/YouMark';
 import { NameSpeakerSheet } from './NameSpeakerSheet';
@@ -138,11 +138,14 @@ function Panel({ rec, onSeek, playheadMs, onShowing }: PhoneSpeakersPanelProps) 
         ListHeaderComponent={
           <View style={styles.header}>
             {count > 1 ? <SpeakerChips rows={view.rows} onPick={() => undefined} wrap /> : null}
-            <View style={styles.found}>
+            <View testID="phone-speakers-found" style={styles.found}>
               <Icon name="phone" color={colors.inkMuted} size={18} />
-              <Text style={[type.transcript, { color: colors.inkMuted }]}>
-                {`Found on this phone · ${count === 1 ? '1 person' : `${count} people`}`}
-              </Text>
+              <Text style={[type.transcript, { color: colors.inkMuted }]}>Found on this phone</Text>
+              <LiveText
+                text={`· ${count === 1 ? '1 person' : `${count} people`}`}
+                widest="· 100 people"
+                style={[type.transcript, { color: colors.inkMuted }]}
+              />
               {canChange ? (
                 <Text style={[type.transcript, { color: colors.inkMuted }]}>·</Text>
               ) : null}
