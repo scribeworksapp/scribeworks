@@ -1,6 +1,6 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { FlatList, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { FlatList, Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import type { NearbyDevice } from '../../core/devices/NearbyDevicesStore';
 import {
   checkBluetoothAccess,
@@ -334,7 +334,15 @@ export function RecordingsScreen({ now = () => new Date() }: { now?: () => Date 
         </ScrollView>
       ) : all.length === 0 ? (
         <View style={styles.empty} testID="home-empty">
-          <Text style={[type.title, { color: colors.ink }]}>No recordings yet</Text>
+          <Text
+            style={[
+              type.title,
+              Platform.OS === 'ios' && styles.iosEmptyTitle,
+              { color: colors.ink },
+            ]}
+          >
+            No recordings yet
+          </Text>
           <Text style={[type.body, styles.emptyText, { color: colors.inkMuted }]}>
             Tap Record to capture one, or add audio from Sources.
           </Text>
@@ -386,7 +394,15 @@ export function RecordingsScreen({ now = () => new Date() }: { now?: () => Date 
           style={[styles.import, { backgroundColor: colors.panel, borderColor: colors.edgeStrong }]}
         >
           <Icon name="file" color={colors.ink} size={20} />
-          <Text {...chromeText} style={[type.body, styles.bold, { color: colors.ink }]}>
+          <Text
+            {...chromeText}
+            style={[
+              type.body,
+              styles.bold,
+              Platform.OS === 'ios' && styles.iosImportLabel,
+              { color: colors.ink },
+            ]}
+          >
             Import
           </Text>
         </Tappable>
@@ -562,6 +578,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.edge,
   },
   emptyText: { textAlign: 'center' },
+  iosEmptyTitle: { alignSelf: 'stretch', textAlign: 'center' },
   groups: { paddingHorizontal: space.edge, paddingBottom: 140 }, // P2: clear of Import and the record button
   groupCard: { borderWidth: 1, borderRadius: radius.card, overflow: 'hidden' },
   note: { paddingHorizontal: space.xs, paddingTop: space.s },
@@ -606,6 +623,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: space.s,
   },
+  iosImportLabel: { minWidth: space.xxl * 2 },
   record: {
     width: size.fab,
     height: size.fab,

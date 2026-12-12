@@ -1,6 +1,6 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { BackHandler, View } from 'react-native';
+import { BackHandler, Platform, View } from 'react-native';
 import { coreSequence } from '../../core/setup/sequence';
 import type { StepId } from '../../core/setup/types';
 import { useServices } from '../../services/ServicesProvider';
@@ -93,7 +93,7 @@ export function SetupScreen() {
         progress={mode === 'single' ? undefined : { index, count: sequence.length }}
         next={() => void advance('done')}
         skip={() => void advance('skipped')}
-        close={close}
+        close={Platform.OS === 'ios' && mode === 'single' ? undefined : close}
       />
       {mode === 'first' ? (
         <StopSetupSheet visible={asking} onKeepGoing={() => setAsking(false)} onStop={stop} />
