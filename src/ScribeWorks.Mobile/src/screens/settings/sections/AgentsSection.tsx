@@ -49,11 +49,11 @@ export function AgentsSection() {
             title={loaded === 'failed' ? "Couldn't load agents" : 'Connected agents'}
             description={
               loaded === 'failed'
-                ? 'manage on the web'
+                ? 'Manage on the web'
                 : loaded.agents.length === 0
                   ? 'No agents connected · connect on the web'
                   : loaded.summaryLabel === null
-                    ? 'manage on the web'
+                    ? 'Manage on the web'
                     : `${loaded.summaryLabel} · manage on the web`
             }
             value={loaded === 'failed' ? undefined : String(loaded.agents.length)}

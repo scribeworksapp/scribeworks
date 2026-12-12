@@ -67,7 +67,7 @@ describe('agents section', () => {
 
   it('shows no summary text when agents exist but the label is null', async () => {
     await show(createFakeAgentsApi({ ...page('agents-page.json'), summaryLabel: null }));
-    expect(await screen.findByText('manage on the web')).toBeOnTheScreen();
+    expect(await screen.findByText('Manage on the web')).toBeOnTheScreen();
     expect(screen.queryByText(/null/)).not.toBeOnTheScreen();
   });
 
