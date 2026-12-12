@@ -135,6 +135,7 @@ const sharedRecordingPage: ServerRecordingPage = {
   phoneName: null,
   engine: 'whisper-small',
   language: 'en',
+  languages: null,
   audioUrl: `/api/recordings/${sharedRow.id}/audio`,
   audioLabel: null,
   segments: [
@@ -145,6 +146,7 @@ const sharedRecordingPage: ServerRecordingPage = {
       timeLabel: '00:00:00',
       text: 'Okay, let us start.',
       speakerId: null,
+      languageTag: null,
     },
   ],
   speakers: {

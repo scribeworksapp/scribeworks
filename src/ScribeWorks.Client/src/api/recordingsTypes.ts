@@ -45,7 +45,19 @@ export type RecordingsPage = {
   counts: { mine: number; sharedWithMe: number; all: number };
 };
 
-// K2: a segment's index is stable (a split adds a row); speakerId is null when it has no speaker.
+// K6: one span of the languages that were on while recording, and the recording's languages (null for a recording without spans).
+export type LanguageSpan = { fromMs: number; timeLabel: string; label: string; shortLabel: string };
+
+export type RecordingLanguages = {
+  label: string;
+  mixed: boolean;
+  heardLabel: string | null;
+  mainLabel: string;
+  spans: LanguageSpan[];
+};
+
+// K2: a segment's index is stable (a split adds a row); speakerId is null when it has no speaker. K6: languageTag is "TH" on a line
+// not in the main language of a mixed recording, else null.
 export type TranscriptSegment = {
   index: number;
   startMs: number;
@@ -53,6 +65,7 @@ export type TranscriptSegment = {
   timeLabel: string;
   text: string;
   speakerId: string | null;
+  languageTag: string | null;
 };
 
 export type SpeakersState = 'none' | 'needs_audio' | 'queued' | 'running' | 'done' | 'failed';
@@ -138,6 +151,7 @@ export type RecordingPage = {
   startedFromLockScreen: boolean;
   engine: string;
   language: string;
+  languages: RecordingLanguages | null;
   audioUrl: string | null;
   audioLabel: string | null;
   segments: TranscriptSegment[];

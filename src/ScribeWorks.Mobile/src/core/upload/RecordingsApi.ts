@@ -123,6 +123,15 @@ export interface SharedRecordingsPage {
 
 export type ServerSegment = SpeakerSegment;
 
+// The languages of a recording, as its page labels them (K6): null for a recording without spans.
+export interface ServerRecordingLanguages {
+  label: string;
+  mixed: boolean;
+  heardLabel: string | null;
+  mainLabel: string;
+  spans: { fromMs: number; timeLabel: string; label: string; shortLabel: string }[];
+}
+
 // GET /api/recordings/{id}. A viewer's page has null uploadedLabel and phoneName.
 export interface ServerRecordingPage {
   id: string;
@@ -139,6 +148,8 @@ export interface ServerRecordingPage {
   phoneName: string | null;
   engine: string;
   language: string;
+  // An older server sends none.
+  languages?: ServerRecordingLanguages | null;
   audioUrl: string | null;
   audioLabel: string | null;
   segments: ServerSegment[];
