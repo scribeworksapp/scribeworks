@@ -14,7 +14,7 @@ TODAY = {"cap_s": 15, "pause_ms": 300, "order": "turns", "window_min": 10, "join
          "cut_level": cutter.TARGET_LEVEL, "decode_level": None}
 # Left out of a run's settings and name at these values, so runs made before they existed keep both.
 EXTRA = {"cutter": "app", "cut_gain": "level", "merge_gap_ms": None, "engine": engine.TODAY, "dither": None,
-         "pad_s": None, "retry": None}
+         "pad_s": None, "retry": None, "phrase_level": None, "gain_limit": None, "weights": "int8"}
 HAS_TIMES = ("parakeet", "sensevoice", "thai")
 
 
@@ -39,6 +39,10 @@ def expand(items, meetings) -> list[dict]:
                 raise ValueError("Whisper takes 30 s at most")
             if s.get("engine", engine.TODAY) != engine.TODAY and (s["model"] != "parakeet" or s["engine"] not in engine.VENVS):
                 raise ValueError("another engine is for parakeet only: " + ", ".join(engine.VENVS))
+            if s.get("weights", "int8") != "int8" and (s["model"], s["weights"]) != ("parakeet", "float"):
+                raise ValueError("float weights are for parakeet only")
+            if s.get("phrase_level") and s["decode_level"] or s.get("gain_limit") and not s.get("phrase_level"):
+                raise ValueError("phrase_level and decode_level don't go together, and gain_limit needs phrase_level")
             if s.get("retry"):
                 again.parse(s["retry"])
                 if s["model"] not in HAS_TIMES or s.get("pad_s"):
@@ -59,6 +63,9 @@ def tag(s) -> str:
     extra += f"-n{s['dither']:g}" if "dither" in s else ""
     extra += f"-s{s['pad_s']:g}" if "pad_s" in s else ""
     extra += f"-r{s['retry']}" if "retry" in s else ""
+    if "phrase_level" in s:
+        extra += f"-v{s['phrase_level']:g}" + (f"x{s['gain_limit']:g}" if "gain_limit" in s else "")
+    extra += f"-{s['weights']}" if "weights" in s else ""
     return f"cap{s['cap_s']:g}-p{s['pause_ms']}-{s['order']}-w{s['window_min']:g}{join}{cut_level}{decode_level}{extra}"
 
 
@@ -191,12 +198,16 @@ class Runner:
         turns = speakers.join_windows(windows, s["join_threshold"])["turns"]
         missed = self.decoder.misses
         louder = cutter.cutting_gain(samples(), s["decode_level"]) if s["decode_level"] else None
-        once = lambda a, b, pad_s=s.get("pad_s"): self.decoder.decode(
-            s["model"], meeting, samples, a, b, louder, s.get("engine", engine.TODAY), s.get("dither"), pad_s)
-        decode = once
-        if "retry" in s:
-            voice = again.Voice(samples())
-            decode = lambda a, b: again.decode(once, samples(), a, b, s["retry"], voice)
+        voice = again.Voice(samples()) if "retry" in s else None
+
+        def decode(a, b):
+            gain = cutter.phrase_gain(samples()[a:b], s["phrase_level"], s.get("gain_limit")) if "phrase_level" in s else louder
+            # A second decode gets the samples as they were raised for the first.
+            once = lambda p, q, pad_s=s.get("pad_s"): self.decoder.decode(
+                s["model"], meeting, samples, p, q, None if gain == 1 and "phrase_level" in s else gain,
+                s.get("engine", engine.TODAY), s.get("dither"), pad_s, s.get("weights", "int8"))
+            return again.decode(once, samples(), a, b, s["retry"], voice) if voice else once(a, b)
+
         lines, pieces, cuts, why = transcribe(s, meeting, phrases, turns, decode)
         spans = [(p.start_ms / 1000, p.end_ms / 1000) for p in phrases]
         seconds = sum(p["seconds"] for p in pieces)

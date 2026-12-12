@@ -32,12 +32,15 @@ def settings_args(p):
     p.add_argument("--engine", default="1.12.35", help="sherpa-onnx release; 1.13.5 for parakeet only")
     p.add_argument("--dither", type=float, help="noise added before decoding, as a standard deviation")
     p.add_argument("--pad", type=float, dest="pad_s", help="seconds of silence after every phrase")
+    p.add_argument("--phrase-level", type=float, help="raise each phrase to this level before decoding")
+    p.add_argument("--gain-limit", type=float, help="the most phrase-level may raise a phrase")
+    p.add_argument("--weights", choices=["int8", "float"], default="int8")
     p.add_argument("--retry", help="thirds@2, halves@2 or pad6@2: how, and the voiced seconds without text that start it")
 
 
 def one_setting(args, meetings):
     from pipeline import expand
-    keys = ("meeting", "model", "cap_s", "pause_ms", "order", "window_min", "join_threshold", "cut_level", "decode_level", "cutter", "cut_gain", "merge_gap_ms", "engine", "dither", "pad_s", "retry")
+    keys = ("meeting", "model", "cap_s", "pause_ms", "order", "window_min", "join_threshold", "cut_level", "decode_level", "cutter", "cut_gain", "merge_gap_ms", "engine", "dither", "pad_s", "retry", "phrase_level", "gain_limit", "weights")
     found = expand([{k: getattr(args, k) for k in keys}], meetings)
     if not found:
         sys.exit(f"{args.model} doesn't take this meeting's language")
@@ -53,7 +56,7 @@ def main():
     ap.add_argument("--testset", help="default: data/testset.jsonl in the run folder")
     sub = ap.add_subparsers(dest="command", required=True)
     p = sub.add_parser("check", help="the port checks and the scorer's own checks")
-    p.add_argument("what", nargs="*", default=["models", "turns", "join", "score", "online", "retry", "cutter"])
+    p.add_argument("what", nargs="*", default=["models", "turns", "join", "score", "online", "retry", "level", "cutter"])
     settings_args(sub.add_parser("one", help="one setting on one meeting"))
     p = sub.add_parser("queue", help="a JSON list of settings; skips what is done")
     p.add_argument("settings", type=Path)

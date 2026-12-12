@@ -56,6 +56,14 @@ def cutting_gain(x: np.ndarray, level: float = TARGET_LEVEL) -> float:
     return float(level / np.percentile(frame_levels(x), 95))
 
 
+def phrase_gain(x: np.ndarray, level: float, limit: float | None = None) -> float:
+    """The same rule on one finished phrase, for the samples a model gets. It only raises, and by `limit` times at most, so a
+    phrase with next to nothing in it stays quiet."""
+    loud = float(np.percentile(frame_levels(x), 95)) if len(x) >= FRAME else 0.0
+    gain = level / loud if loud > 0 else 1.0
+    return round(max(1.0, min(gain, limit or gain)), 4)
+
+
 def apply_gain(x: np.ndarray, gain: float) -> np.ndarray:
     return x * np.float32(gain)
 

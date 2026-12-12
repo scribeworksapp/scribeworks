@@ -8,7 +8,7 @@ import hashlib, re
 
 import sherpa_onnx
 
-from common import APP, B861, CACHE, PROOF, write_json
+from common import APP, B861, CACHE, DATA, PROOF, write_json
 
 THREADS = 4  # STT_THREADS
 SPEAKER_THREADS = 2  # diarizeStage.ts THREADS
@@ -19,6 +19,8 @@ FILES = {
     "sensevoice": {"model": PROOF / "sensevoice/model.int8.onnx", "tokens": PROOF / "sensevoice/tokens.txt"},
     "thai": {"encoder": PROOF / "thai/encoder-epoch-12-avg-5.int8.onnx", "decoder": PROOF / "thai/decoder-epoch-12-avg-5.int8.onnx", "joiner": PROOF / "thai/joiner-epoch-12-avg-5.int8.onnx", "tokens": PROOF / "thai/tokens.txt"},
 }
+# Parakeet before int8, from huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3: an upper bound, not for a phone.
+FLOAT = DATA / "models/parakeet-float"
 SPEAKER_FILES = {"segmentation": B861 / "data/models/segmentation.onnx", "embedding": B861 / "data/models/embedding.onnx"}
 CATALOG_LIST = {"whisper-small": "whisperFiles", "parakeet": "parakeetFiles", "sensevoice": "senseVoiceFiles", "thai": "gigaspeechFiles"}
 LANGUAGES = {"whisper-small": ("en", "th"), "parakeet": ("en",), "sensevoice": ("en",), "thai": ("th",)}
@@ -56,8 +58,10 @@ def verify(log=print) -> bool:
     return ok
 
 
-def load_speech(model: str, language: str, threads: int = THREADS):
+def load_speech(model: str, language: str, threads: int = THREADS, weights: str = "int8"):
     f = {k: str(v) for k, v in FILES[model].items()}
+    if weights == "float":
+        f = {k: str(FLOAT / ("tokens.txt" if k == "tokens" else f"{k}.onnx")) for k in f}
     R = sherpa_onnx.OfflineRecognizer
     if model == "whisper-small":
         # One language on: the app sets Whisper to it before the first phrase.

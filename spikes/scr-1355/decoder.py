@@ -89,17 +89,17 @@ class Decoder:
             raise SystemExit(f"this venv has sherpa-onnx {sherpa_onnx.__version__}; the app has {TODAY}")
         self.cache, self.loaded, self.recognizer, self.misses = cache, None, None, 0
 
-    def load(self, model, language, engine):
-        want = (model, language if model == "whisper-small" else "", engine)
+    def load(self, model, language, engine, weights):
+        want = (model, language if model == "whisper-small" else "", engine, weights)
         if self.loaded == want:
             return
         if isinstance(self.recognizer, Worker):
             self.recognizer.close()
         self.recognizer = None  # frees the last one before the next loads
-        self.recognizer = load_speech(model, language) if engine == TODAY else Worker(engine, model, language)
+        self.recognizer = Worker(engine, model, language, weights) if (engine, weights) != (TODAY, "int8") else load_speech(model, language)
         self.loaded = want
 
-    def decode(self, model, meeting, audio, start, end, gain=None, engine=TODAY, dither=None, pad_s=None):
+    def decode(self, model, meeting, audio, start, end, gain=None, engine=TODAY, dither=None, pad_s=None, weights="int8"):
         language = meeting["language"]
         options = {**OPTIONS[model], "threads": THREADS, "sherpa": engine}
         if model == "whisper-small":
@@ -110,18 +110,20 @@ class Decoder:
             options["dither"] = dither
         if pad_s is not None:
             options["pad_s"] = pad_s
+        if weights != "int8":
+            options["weights"] = weights
         name = f"{meeting['id']}-{fingerprint(meeting['audio'])}"
         key = self.cache.key(model, name, start, end, options)
         found = self.cache.get(key)
         if found is None:
-            self.load(model, language, engine)
+            self.load(model, language, engine, weights)
             load1 = load_now()[0]
             x = audio()[start:end] if gain is None else audio()[start:end] * np.float32(gain)
             if dither is not None:
                 x = dithered(x, dither)
             if pad_s is not None:
                 x = np.concatenate([x, np.zeros(int(pad_s * RATE), np.float32)])
-            found = decode(self.recognizer, model, x) if engine == TODAY else self.recognizer.decode(x)
+            found = self.recognizer.decode(x) if isinstance(self.recognizer, Worker) else decode(self.recognizer, model, x)
             self.cache.put(key, model, name, start, end - start, options, found, load1)
             found["load1"] = load1
             self.misses += 1

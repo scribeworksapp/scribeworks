@@ -194,6 +194,18 @@ def check_score():
     return ok
 
 
+def check_level():
+    """Raising a phrase: to the level, never down, never past the limit, and silence stays silence."""
+    tone, ok = np.sin(np.arange(16000) * 0.3).astype(np.float32), True
+    for size, limit, want in ((1.0, 20, 1), (0.05, 20, None), (0.01, 20, None), (1e-4, 20, 20), (1e-4, None, None), (0.0, 20, 1)):
+        gain = cutter.phrase_gain(tone * np.float32(size), 0.06, limit)
+        level = float(np.percentile(cutter.frame_levels(tone * np.float32(size * gain)), 95))
+        good = gain == want if want else abs(level - 0.06) < 1e-4
+        ok &= good
+        print(f"{'ok' if good else 'WRONG'}  level: tone of {size:g}, limit {limit}: gain {gain:g}, level after {level:.4f}")
+    return ok
+
+
 def check_retry(meetings, seconds=200):
     """The second decode with a made-up model: one token a second, but nothing after 4 s of a piece longer than 10 s. And
     voice is measured looking back only."""
@@ -230,6 +242,7 @@ def run(what, meetings):
             "join": lambda: check_join(saved=sorted((CACHE / "speakers").glob("*-w*.json"))), "cutter": lambda: check_cutter(en)}
     tune = {m["set"]: m for m in meetings.values() if m["set"] in ("en-tune", "th-tune")}
     work["online"] = lambda: check_online(tune.values())
+    work["level"] = check_level
     work["retry"] = lambda: check_retry(tune.values())
     results = [work[w]() for w in what]
     return all(results)

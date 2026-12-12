@@ -51,6 +51,9 @@ A JSON list. Any value can be a list, and every combination runs. What you leave
 | `dither` | none | random noise added to the samples before decoding, as a standard deviation; the same noise for the same length |
 | `pad_s` | none | seconds of silence added after every phrase before decoding |
 | `retry` | none | `thirds@2`, `halves@2` or `pad6@2`: a second decode for a phrase with too little text, below (not Whisper) |
+| `phrase_level` | none | 0.06: each finished phrase is raised so the 95th percentile of its own frames is at this level, just before decoding. Never lowered. Works while recording, unlike `decode_level`, which needs the whole file |
+| `gain_limit` | none | the most `phrase_level` may raise a phrase, so one with next to nothing in it stays quiet |
+| `weights` | `int8` | `float`: Parakeet before int8, to size what int8 costs. Put the files of `csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3` in `data/models/parakeet-float`; 2.7 GB of memory |
 
 The rows from `cutter` down are extra to the planned sweep. A run that leaves them alone keeps the name and content it had before they existed.
 
@@ -69,7 +72,7 @@ VIRTUAL_ENV=~/_REPOS/scr-1355-run/.venv1135 uv pip install sherpa-onnx==1.13.5 n
 
 ## The second decode
 
-The Thai model often stops part way through a phrase of 12 to 15 s and stays silent to the end. With `retry`, a phrase that has at least 2 s of voice in a stretch without a single token is decoded again in three pieces (or two, or whole with silence after it), and the version with more tokens is kept. The number after `@` is the seconds of voice. A run with `retry` carries `counts.again`: how many phrases were decoded again, how many were kept, and the extra audio. `retry.json` is the list for the tuning sets.
+The Thai model often stops part way through a phrase of 12 to 15 s and stays silent to the end. With `retry`, a phrase that has at least 2 s of voice in a stretch without a single token is decoded again in three pieces (or two, or whole with silence after it), and the version with more tokens is kept. The number after `@` is the seconds of voice. A run with `retry` carries `counts.again`: how many phrases were decoded again, how many were kept, and the extra audio. `retry.json` is the list for the tuning sets. `level.json` tries `phrase_level` and the float model.
 
 ## The cutters
 
