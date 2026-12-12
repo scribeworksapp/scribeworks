@@ -7,9 +7,9 @@ import { PhoneSpeakersPanel } from './speakers/PhoneSpeakersPanel';
 import { ProcessingSteps } from './speakers/ProcessingSteps';
 import type { RecordingPage } from './recordingPage';
 import {
-  lineHeldAfter,
   recordingNotices,
-  type LineHeld,
+  noRowsHeld,
+  rowsHeldAfter,
   type NoticeAction,
   type NoticeInput,
   type RecordingNotice,
@@ -71,10 +71,10 @@ export function RecordingNotices({ page }: { page: RecordingPage }) {
 // Under the tabs: the status line, the banner with +N, and the sheets they open.
 export function TabNotices({ page }: { page: RecordingPage }) {
   // The line stays once it has shown, until the person leaves the page: this component lives as long as the page.
-  const held = useRef<LineHeld>(null);
-  const input = { ...inputFrom(page), lineHeld: held.current };
+  const held = useRef(noRowsHeld);
+  const input = { ...inputFrom(page), rowsHeld: held.current };
   const model = recordingNotices(input);
-  held.current = lineHeldAfter(held.current, model, input.onTranscript);
+  held.current = rowsHeldAfter(held.current, model, input.onTranscript);
   const [stepsOpen, setStepsOpen] = useState(false);
   const [noticesOpen, setNoticesOpen] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);

@@ -389,6 +389,24 @@ for (const fontScale of fontScales) {
       expect(box?.y, `${step.name}: line y`).toBe(first?.y);
       expect(await firstLineY(page), `${step.name}: first line`).toBe(y0);
     }
+    // The server then fails to find the speakers: the banner takes the line's row.
+    await page.evaluate(() => {
+      const visit = (
+        window as unknown as {
+          visit: { repo: { update(id: string, change: object): unknown }; speakers: string };
+        }
+      ).visit;
+      visit.speakers = 'failed';
+      void visit.repo.update('r1', { audioUploaded: true });
+    });
+    await expect(page.getByTestId('notice-banner')).toBeVisible({ timeout: 10_000 });
+    await page.waitForTimeout(500);
+    await expect(line).toHaveCount(0);
+    // The line grows by 1 dp at scale 1.3 and the banner does not.
+    expect(
+      Math.abs((await firstLineY(page))! - y0!),
+      'speakers failed: first line',
+    ).toBeLessThanOrEqual(1);
   });
 }
 

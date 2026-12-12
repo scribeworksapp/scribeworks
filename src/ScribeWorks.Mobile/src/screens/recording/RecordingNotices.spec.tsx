@@ -227,29 +227,21 @@ describe('RecordingNotices', () => {
     expect(await screen.findByTestId('processing-steps')).toBeOnTheScreen();
   });
 
-  it('RecordingNotices: the line stays after the upload, with no bar, and a failure takes over', async () => {
+  // The browser sweep "status line stays through one visit" covers the Uploaded line; here the summary can't load.
+  it('RecordingNotices: a banner that comes with the end of the upload takes its row', async () => {
     let held: RecordingsRepo | undefined;
     await setup({}, undefined, async (repo) => {
       held = repo;
       await repo.update('rec-1', { stage: 'uploading', progress: 0.5 });
     });
-    const repo = held!;
     expect((await screen.findByTestId('status-line')).props.accessibilityLabel).toMatch(
       /^Uploading 50%/,
     );
+    expect(screen.queryByTestId('summary-retry')).toBeNull();
     await act(async () => {
-      await repo.update('rec-1', { stage: 'uploaded', serverId: 'srv-1', progress: 1 });
+      await held!.update('rec-1', { stage: 'uploaded', serverId: 'server-1', progress: 1 });
     });
-    const line = await screen.findByTestId('status-line');
-    expect(line.props.accessibilityLabel).toBe('Uploaded · on your server');
-    expect(screen.queryByTestId('status-line-bar')).toBeNull();
-    await act(async () => {
-      await repo.update('rec-1', {
-        stage: 'failed',
-        error: { stage: 'upload', message: 'HTTP 500' },
-      });
-    });
-    await screen.findByTestId('notice-banner');
+    expect(await screen.findByTestId('summary-retry')).toBeOnTheScreen();
     expect(screen.queryByTestId('status-line')).toBeNull();
   });
 

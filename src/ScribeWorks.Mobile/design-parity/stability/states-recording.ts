@@ -79,7 +79,7 @@ async function onServer(
 async function visit() {
   const seeds = await import('../seeds');
   const services = await seeds.seedSpeakersDone();
-  const state = { speakers: 'done' as 'done' | 'running', repo: services.repo! };
+  const state = { speakers: 'done' as 'done' | 'running' | 'failed', repo: services.repo! };
   const read = services.speakers!.get;
   services.speakers!.get = async (serverId) => {
     const got = await read(serverId);

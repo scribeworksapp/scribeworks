@@ -69,12 +69,18 @@ export interface NoticeInput {
   cleanup: CleanupView | null;
   // The speaker and clean-up notices belong to the transcript; the rest show on both tabs.
   onTranscript: boolean;
-  // Where a status line already showed during this visit: on both tabs (the upload's) or only on the transcript (a
-  // follow-up's). It stays after the work ends, as the Uploaded line, so what is under it does not jump up.
-  lineHeld?: LineHeld;
+  // How many rows each tab already showed during this visit. After the upload the Uploaded line fills a row that would
+  // go empty, so what is under it does not jump up.
+  rowsHeld?: RowsHeld;
 }
 
-export type LineHeld = 'both' | 'transcript' | null;
+// The status line and the banner are one row each, of the same height.
+export interface RowsHeld {
+  transcript: number;
+  summary: number;
+}
+
+export const noRowsHeld: RowsHeld = { transcript: 0, summary: 0 };
 
 export interface RecordingNoticeModel {
   statusLine?: StatusLineModel;
@@ -167,22 +173,29 @@ function followUpStatus(input: NoticeInput): StatusLineModel | undefined {
   return undefined;
 }
 
-function uploadedStatus(input: NoticeInput): StatusLineModel | undefined {
-  const held = input.lineHeld === 'both' || (input.lineHeld === 'transcript' && input.onTranscript);
+// Only where the line already showed, and never where a banner has taken its row: both at once would push the page down.
+function uploadedStatus(input: NoticeInput, hasBanner: boolean): StatusLineModel | undefined {
+  const held = (input.rowsHeld ?? noRowsHeld)[input.onTranscript ? 'transcript' : 'summary'];
   // A failure that says the upload failed has its banner; the line does not say Uploaded beside it.
-  if (!held || input.stage !== 'uploaded' || input.error?.stage === 'upload') return undefined;
-  return { text: 'Uploaded · on your server', tone: 'info' };
+  if (input.stage !== 'uploaded' || input.error?.stage === 'upload') return undefined;
+  return held > (hasBanner ? 1 : 0)
+    ? { text: 'Uploaded · on your server', tone: 'info' }
+    : undefined;
 }
 
-// Where the line has shown so far: the upload's line is on both tabs, a follow-up's only on the transcript.
-export function lineHeldAfter(
-  held: LineHeld | undefined,
+// Counted only while a line shows: a banner alone holds no row. The upload's line is on both tabs.
+export function rowsHeldAfter(
+  held: RowsHeld,
   model: RecordingNoticeModel,
   onTranscript: boolean,
-): LineHeld {
-  if (model.statusLine?.steps) return 'both';
-  if (model.statusLine && onTranscript && held !== 'both') return 'transcript';
-  return held ?? null;
+): RowsHeld {
+  if (!model.statusLine) return held;
+  const rows = model.notices.length > 0 ? 2 : 1;
+  const other = model.statusLine.steps ? 1 : 0;
+  return {
+    transcript: Math.max(held.transcript, onTranscript ? rows : other),
+    summary: Math.max(held.summary, onTranscript ? other : rows),
+  };
 }
 
 // "this phone couldn't finish" and its two siblings, in the words of today's PhoneSpeakersNotice.
@@ -354,7 +367,7 @@ export function recordingNotices(input: NoticeInput): RecordingNoticeModel {
   return {
     statusLine: pipelineLine
       ? { ...pipelineLine, steps: true }
-      : (followUpStatus(input) ?? uploadedStatus(input)),
+      : (followUpStatus(input) ?? uploadedStatus(input, banner !== undefined)),
     // The banner first, then the rest in the order the sheet lists them.
     notices: banner ? [banner, ...rest] : [],
     quietLabel: input.onTranscript ? cleanupQuietLabel(input.cleanup) : undefined,
