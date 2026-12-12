@@ -82,9 +82,7 @@ test('a 409 shows the error and re-enables the button', async ({ mount, page }) 
   await expect(retry).toBeEnabled();
 });
 
-test('failed: an admin sees the Settings › AI link, a member does not', async ({
-  mount,
-}) => {
+test('failed: an admin sees the Settings › AI link, a member does not', async ({ mount }) => {
   const member = await mount(<CleanupBannerStory file="cleanup-failed.json" />);
   await expect(member.getByRole('link')).toHaveCount(0);
   await member.unmount();
