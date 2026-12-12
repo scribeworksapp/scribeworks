@@ -4,43 +4,55 @@ using Shouldly;
 namespace ScribeWorks.WebApi.Tests.Cleanup.RealModel;
 
 // Opt-in: skipped unless the real-model variables are set (see CleanupRealModelFixture). These assert only what does not depend
-// on tuning. They print the vocabulary rate and the kept-raw count; the Measure's target is asserted after tuning.
+// on the model's output, plus the Measure's target in Light. They print the vocabulary rate and the kept-raw count for every mode.
 public class CleanupRealModelTests : CleanupRealModelFixture
 {
-    public static IEnumerable<TestCaseData> Transcripts()
-        => CleanupTestSet.All.Select(t => new TestCaseData(t).SetArgDisplayNames(t.Title));
+    public static IEnumerable<TestCaseData> EveryModeOnEveryTranscript()
+        => from transcript in CleanupTestSet.All
+           from mode in Enum.GetValues<CleanupMode>()
+           select new TestCaseData(transcript, mode).SetArgDisplayNames(transcript.Title, mode.ToString());
 
-    [TestCaseSource(nameof(Transcripts))]
-    public async Task Clean_WhenLight_ShouldReturnOneSegmentPerRawSegment(CleanupTestTranscript transcript)
+    [TestCaseSource(nameof(EveryModeOnEveryTranscript))]
+    public async Task Clean_WhenAnyMode_ShouldReturnOneSegmentPerRawSegment(CleanupTestTranscript transcript, CleanupMode mode)
     {
-        var cleaned = await CleanAsync(transcript, CleanupMode.Light);
-
-        AssertShape(cleaned);
-        cleaned.Output.Segments.Count.ShouldBe(cleaned.Raw.Count);
-    }
-
-    [TestCase(CleanupMode.Verbatim)]
-    [TestCase(CleanupMode.Polished)]
-    public async Task Clean_WhenMeetingInOtherModes_ShouldReturnOneSegmentPerRawSegment(CleanupMode mode)
-    {
-        var cleaned = await CleanAsync(CleanupTestSet.Meeting, mode);
+        var cleaned = await CleanAsync(transcript, mode);
 
         AssertShape(cleaned);
         cleaned.Output.Segments.Count.ShouldBe(cleaned.Raw.Count);
     }
 
     [Test]
-    public async Task Clean_WhenAllTranscriptsAreLight_ShouldReportTheOverallVocabularyRate()
+    public async Task Clean_WhenAllTranscriptsAreLight_ShouldSpellAtLeast95PercentOfVocabularyRight()
+    {
+        var overall = await OverallAsync(CleanupMode.Light);
+
+        var missed = string.Join(", ", overall.Terms.Where(t => t.Right < t.Expected).Select(t => $"{t.Term} {t.Right}/{t.Expected}"));
+        overall.Expected.ShouldBeGreaterThan(0);
+        overall.Rate.ShouldBeGreaterThanOrEqualTo(TARGET_RATE, $"Light vocabulary rate {overall.Rate:P1} ({overall.Right}/{overall.Expected}); missed: {missed}");
+    }
+
+    [TestCase(CleanupMode.Verbatim)]
+    [TestCase(CleanupMode.Polished)]
+    public async Task Clean_WhenAllTranscriptsAreInOtherModes_ShouldReportTheOverallVocabularyRate(CleanupMode mode)
+    {
+        var overall = await OverallAsync(mode);
+
+        await TestContext.Out.WriteLineAsync($"OVERALL {mode} vocabulary rate {overall.Rate:P1} ({overall.Right}/{overall.Expected}); the target of {TARGET_RATE:P0} is asserted for Light only");
+        overall.Expected.ShouldBeGreaterThan(0);
+    }
+
+    // SCR-4's Measure, answered in Q1: 95% of vocabulary occurrences spelt right in Light.
+    private const double TARGET_RATE = 0.95;
+
+    private async Task<MeasureResult> OverallAsync(CleanupMode mode)
     {
         var results = new List<MeasureResult>();
         foreach (var transcript in CleanupTestSet.All)
         {
-            results.Add((await CleanAsync(transcript, CleanupMode.Light)).Measure);
+            results.Add((await CleanAsync(transcript, mode)).Measure);
         }
 
-        var overall = MeasureResult.Combine(results);
-        await TestContext.Out.WriteLineAsync($"OVERALL Light vocabulary rate {overall.Rate:P1} ({overall.Right}/{overall.Expected}); target 95%, asserted after tuning");
-        overall.Expected.ShouldBeGreaterThan(0);
+        return MeasureResult.Combine(results);
     }
 
     // One clean segment per raw segment, in order; every failed part reported as a valid range whose segments were kept raw.

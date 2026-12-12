@@ -19,7 +19,14 @@ public abstract class CleanupRealModelFixture : RealModelFixture
 
     protected sealed record Cleaned(CleanupOutput Output, IReadOnlyList<RawSegment> Raw, string CleanText, MeasureResult Measure, double Seconds);
 
-    protected async Task<Cleaned> CleanAsync(CleanupTestTranscript transcript, CleanupMode mode)
+    // A run takes minutes on a small local model, so each transcript and mode runs once per test process and every test that
+    // needs it reads the same result.
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<(string Title, CleanupMode Mode), Task<Cleaned>> Runs = new();
+
+    protected Task<Cleaned> CleanAsync(CleanupTestTranscript transcript, CleanupMode mode)
+        => Runs.GetOrAdd((transcript.Title, mode), _ => RunAsync(transcript, mode));
+
+    private async Task<Cleaned> RunAsync(CleanupTestTranscript transcript, CleanupMode mode)
     {
         var raw = transcript.Segments.Select((s, i) => new RawSegment(i, s.StartMs, s.EndMs, s.Text)).ToList();
         var endpoint = new LlmEndpoint(
@@ -56,6 +63,10 @@ public abstract class CleanupRealModelFixture : RealModelFixture
         if (!string.IsNullOrWhiteSpace(folder))
         {
             Directory.CreateDirectory(folder);
+            File.AppendAllText(Path.Combine(folder, "report.txt"),
+                $"{transcript.Title} [{mode}] vocabularyRate={cleaned.Measure.Rate:P1} ({cleaned.Measure.Right}/{cleaned.Measure.Expected}) keptRaw={o.KeptRawCount} " +
+                $"failedParts={o.FailedParts.Count} failure={o.FailureKind} seconds={cleaned.Seconds:F0} " +
+                $"missed=[{string.Join("; ", cleaned.Measure.Terms.Where(t => t.Right < t.Expected).Select(t => $"{t.Term} {t.Right}/{t.Expected}"))}]\n");
             var name = System.Text.RegularExpressions.Regex.Replace($"cleanup-{transcript.Title}-{transcript.Language}-{mode}", "[^A-Za-z0-9]+", "-");
             File.WriteAllText(Path.Combine(folder, name + ".txt"), cleaned.CleanText);
         }
