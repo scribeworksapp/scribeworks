@@ -6,8 +6,8 @@ import {
   useBottomSheetTimingConfigs,
   type BottomSheetBackdropProps,
 } from '@gorhom/bottom-sheet';
-import { useCallback, useEffect, useRef, type ReactNode } from 'react';
-import { BackHandler, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { BackHandler, Keyboard, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { durations, easeOut, useReduceMotion } from './motion';
@@ -21,10 +21,34 @@ export type BottomSheetProps = {
   children: ReactNode;
   // Scrolls its content once the sheet reaches 90% of the screen.
   scroll?: boolean;
-  // Inputs inside are BottomSheetTextInput; the content stays above the keyboard.
+  // Inputs inside are BottomSheetTextInput; the sheet is lifted above the keyboard and never taller than the room left.
   keyboard?: boolean;
+  // Holds the sheet at its tallest (90% of the screen, or the room above the keyboard) so it keeps its height while
+  // the content grows and shrinks, for example a search that filters a list.
+  fill?: boolean;
   testID?: string;
 };
+
+const HANDLE_HEIGHT = 5;
+
+// The height of the on-screen keyboard while it is up. The window is not resized for it (edge-to-edge since Android 15),
+// so the sheet has to size itself to the room above it.
+function useKeyboardHeight(active: boolean) {
+  const [keyboardHeight, setKeyboardHeight] = useState(0);
+  useEffect(() => {
+    if (!active) return;
+    const show = Keyboard.addListener('keyboardDidShow', (event) =>
+      setKeyboardHeight(event.endCoordinates.height),
+    );
+    const hide = Keyboard.addListener('keyboardDidHide', () => setKeyboardHeight(0));
+    return () => {
+      show.remove();
+      hide.remove();
+      setKeyboardHeight(0);
+    };
+  }, [active]);
+  return keyboardHeight;
+}
 
 // The one bottom sheet of the app (C5, D7): sized to its content up to 90% of the screen, a tap on the backdrop, a drag
 // down and the Android back button close it. Under Reduce Motion it fades in place.
@@ -35,12 +59,20 @@ export function BottomSheet({
   children,
   scroll,
   keyboard,
+  fill,
   testID,
 }: BottomSheetProps) {
   const { colors } = useTheme();
   const { height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const reduceMotion = useReduceMotion();
+  const keyboardHeight = useKeyboardHeight(!!keyboard && open);
+  const handleHeight = space.s * 2 + HANDLE_HEIGHT;
+  const maxContent = Math.round(
+    keyboardHeight > 0
+      ? Math.min(height * 0.9, height - keyboardHeight - insets.top - handleHeight)
+      : height * 0.9,
+  );
   const instantTiming = useBottomSheetTimingConfigs({ duration: 0, easing: easeOut });
   const modal = useRef<React.ComponentRef<typeof BottomSheetModal>>(null);
   // True from present() until the sheet is dismissed; separates our own dismiss() from the person's.
@@ -98,7 +130,10 @@ export function BottomSheet({
 
   const bodyStyle = { paddingBottom: insets.bottom + space.s };
   const content = (
-    <Animated.View entering={reduceMotion ? FadeIn.duration(durations.base) : undefined}>
+    <Animated.View
+      entering={reduceMotion ? FadeIn.duration(durations.base) : undefined}
+      style={fill ? { minHeight: maxContent - bodyStyle.paddingBottom } : undefined}
+    >
       {title ? (
         <Text
           accessibilityRole="header"
@@ -116,7 +151,7 @@ export function BottomSheet({
     <BottomSheetModal
       ref={modal}
       enableDynamicSizing
-      maxDynamicContentSize={Math.round(height * 0.9)}
+      maxDynamicContentSize={maxContent}
       enablePanDownToClose
       onDismiss={dismissed}
       backdropComponent={backdrop}
@@ -129,7 +164,7 @@ export function BottomSheet({
       animationConfigs={reduceMotion ? instantTiming : undefined}
       keyboardBehavior={keyboard ? 'interactive' : undefined}
       keyboardBlurBehavior={keyboard ? 'restore' : undefined}
-      android_keyboardInputMode={keyboard ? 'adjustResize' : undefined}
+      android_keyboardInputMode={keyboard ? 'adjustPan' : undefined}
     >
       {!open ? null : scroll ? (
         <BottomSheetScrollView testID={testID} contentContainerStyle={bodyStyle}>
@@ -146,6 +181,6 @@ export function BottomSheet({
 
 const styles = StyleSheet.create({
   handleArea: { alignItems: 'center', paddingTop: space.s, paddingBottom: space.s },
-  handle: { width: 40, height: 5, borderRadius: radius.pill }, // S1: 40 x 5 handle
+  handle: { width: 40, height: HANDLE_HEIGHT, borderRadius: radius.pill }, // S1: 40 x 5 handle
   title: { paddingHorizontal: space.edge, paddingBottom: space.s },
 });
