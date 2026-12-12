@@ -29,6 +29,7 @@ import {
   useTheme,
   type IconName,
 } from '../../theme';
+import { LiveText } from '../../theme/LiveText';
 import { ProgressBar } from '../../theme/ProgressBar';
 import { runProgress } from '../../core/pipeline/runProgress';
 import { StatePill } from '../../theme/StatePill';
@@ -204,6 +205,7 @@ export function RecordingsScreen({ now = () => new Date() }: { now?: () => Date 
           contentContainerStyle={styles.chips}
         >
           <Chip
+            testID="chip-all"
             label={`All ${all.length}`}
             selected={filter === null && !sharedActive}
             onPress={() => {
@@ -224,6 +226,7 @@ export function RecordingsScreen({ now = () => new Date() }: { now?: () => Date 
           {chips.map((chip) => (
             <Chip
               key={chip.kind}
+              testID={`chip-${chip.kind}`}
               label={`${chip.name} ${chip.count}`}
               selected={filter === chip.kind && !sharedActive}
               onPress={() => {
@@ -275,10 +278,12 @@ export function RecordingsScreen({ now = () => new Date() }: { now?: () => Date 
                 <StatePill stage="copying" progress={device.progress} />
               )}
             </View>
-            <Text style={[type.small, { color: colors.inkMuted }]}>
-              {`${device.newCount} new recordings`}
-              {device.batteryPct === undefined ? '' : ` · battery ${device.batteryPct}%`}
-            </Text>
+            <LiveText
+              testID={`device-meta-${device.id}`}
+              text={deviceMeta(device.newCount, device.batteryPct)}
+              widest={deviceMeta(999, device.batteryPct === undefined ? undefined : 100)}
+              style={[type.small, { color: colors.inkMuted }]}
+            />
             {device.state === 'copying' && <ProgressBar value={device.progress} />}
           </View>
         </Tappable>
@@ -399,6 +404,10 @@ export function RecordingsScreen({ now = () => new Date() }: { now?: () => Date 
   );
 }
 
+// "3 new recordings · battery 64%": one line, so a count of 10 or more never wraps the card taller.
+const deviceMeta = (newCount: number, batteryPct: number | undefined) =>
+  `${newCount} new recordings${batteryPct === undefined ? '' : ` · battery ${batteryPct}%`}`;
+
 const sourceIcons: Record<SourceKind, IconName> = { plaud: 'device', mic: 'mic', file: 'file' };
 
 function SourceTile({ kind }: { kind: SourceKind }) {
@@ -456,7 +465,11 @@ function RecordingRow({
     >
       <SourceTile kind={item.sourceKind} />
       <View style={styles.rowText}>
-        <Text numberOfLines={1} style={[type.body, styles.bold, { color: colors.ink }]}>
+        <Text
+          testID={`recording-title-${item.id}`}
+          numberOfLines={1}
+          style={[type.body, styles.bold, { color: colors.ink }]}
+        >
           {item.title}
         </Text>
         {item.startedFrom === 'lockScreen' ? (
@@ -475,7 +488,11 @@ function RecordingRow({
             {` · ${meta}`}
           </Text>
         ) : (
-          <Text numberOfLines={1} style={[type.small, { color: colors.inkMuted }]}>
+          <Text
+            testID={`recording-meta-${item.id}`}
+            numberOfLines={1}
+            style={[type.small, { color: colors.inkMuted }]}
+          >
             {meta}
           </Text>
         )}
