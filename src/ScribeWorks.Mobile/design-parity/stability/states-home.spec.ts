@@ -1,0 +1,100 @@
+import { expect, test } from '@playwright/test';
+import { expectStableLayout } from '../stability';
+
+test('recorder card keeps its height from nearby to copying to done', async ({ page }) => {
+  await expectStableLayout(page, {
+    screen: 'stab-states-home-recorder-card',
+    values: ['nearby', 'copying:0', 'copying:0.33', 'copying:1', 'done'],
+    watch: ['device-card-p1', 'device-meta-p1', 'recording-row-rec-1'],
+  });
+});
+
+const stages = [
+  'copying',
+  'queued',
+  'diarizing',
+  'transcribing',
+  'paused_battery',
+  'paused_hot',
+  'transcribed',
+  'uploading',
+  'waiting_network',
+  'waiting_approval',
+  'uploaded',
+  'failed',
+];
+
+const rowSweep = (values: string[]) => ({
+  screen: 'stab-states-home-row-stages',
+  values,
+  watch: ['recording-row-rec-1', 'recording-title-rec-1', 'recording-row-rec-2'],
+  widths: [360, 412],
+  fontScales: [1, 1.3],
+});
+
+test('a recording row keeps its height through every stage with an error', async ({ page }) => {
+  await expectStableLayout(
+    page,
+    rowSweep([
+      'copying',
+      ...stages.map((s) => `${s}+error`),
+      'failed+uploaderror',
+      'queued+model',
+      'transcribing+model',
+    ]),
+  );
+});
+
+test('a recording row keeps its height through every stage, started from the lock screen', async ({
+  page,
+}) => {
+  await expectStableLayout(
+    page,
+    rowSweep(['copying', ...stages.map((s) => `${s}+lock`), 'transcribing+lock+model']),
+  );
+});
+
+test('a recording row keeps its height through every stage, plain', async ({ page }) => {
+  await expectStableLayout(page, rowSweep(stages));
+});
+
+// The sweep reaches the states: the pill shows the word of its state.
+test('the stage sweep reaches its states', async ({ page }) => {
+  for (const [live, text] of [
+    ['transcribing+model', 'Waiting for model'],
+    ['failed+error', 'Failed'],
+    ['failed+uploaderror', 'Upload failed'],
+    ['paused_hot', 'Paused · phone hot'],
+    ['waiting_approval', 'Waiting for approval'],
+  ]) {
+    await page.goto(`/?screen=stab-states-home-row-stages&live=${encodeURIComponent(live)}`);
+    await expect(page.getByTestId('phone')).toHaveAttribute('data-ready', 'yes');
+    await expect(page.getByTestId('recording-row-rec-1')).toContainText(text);
+  }
+  await page.goto('/?screen=stab-states-home-row-stages&live=uploaded%2Block');
+  await expect(page.getByTestId('phone')).toHaveAttribute('data-ready', 'yes');
+  await expect(page.getByTestId('recording-row-rec-1')).toContainText('Lock screen');
+});
+
+// The recorder's own screen. The bar under a row moves with the copy: next, copying, copied.
+test('device rows keep their height whether next, copying or copied', async ({ page }) => {
+  await expectStableLayout(page, {
+    screen: 'stab-states-home-device-rows',
+    values: ['next', 'copying:0', 'copying:0.5', 'copying:1', 'copied'],
+    watch: ['device-row-1', 'device-row-2', 'device-row-3', 'device-list'],
+  });
+  await page.goto('/?screen=stab-states-home-device-rows&live=copying%3A0.5');
+  await expect(page.getByTestId('phone')).toHaveAttribute('data-ready', 'yes');
+  await expect(page.getByTestId('device-row-1')).toContainText('Copying 50%');
+  await page.goto('/?screen=stab-states-home-device-rows&live=copied');
+  await expect(page.getByTestId('copied-pill').first()).toBeVisible();
+});
+
+// The facts line fills as the recorder answers: nothing, nearby, battery, storage, firmware.
+test('the facts line holds as battery, storage and firmware arrive', async ({ page }) => {
+  await expectStableLayout(page, {
+    screen: 'stab-states-home-device-facts',
+    values: ['nearby', 'battery', 'storage', 'firmware', 'away'],
+    watch: ['device-facts', 'device-list'],
+  });
+});

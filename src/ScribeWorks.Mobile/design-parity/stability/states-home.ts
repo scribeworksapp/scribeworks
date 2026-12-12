@@ -1,4 +1,177 @@
+import { scenario } from '../areas/lazy';
+import { harness } from '../harnessState';
 import type { Scenario } from '../scenario';
 
-// The home lane's sweeps over states (?live= is a state, not only a number). Names start `stab-states-home-`.
-export const scenarios: Record<string, Scenario> = {};
+// The home lane's sweeps over states (?live= is a state, not only a number). Names start `stab-states-home-`. Seeds
+// import the app lazily: screens.spec.ts loads this file in plain Node.
+const live = () => harness.live ?? '';
+
+async function memoryRepo() {
+  const [{ createMemoryRepo }, { mockupsDay }] = await Promise.all([
+    import('../../src/core/recordings/memoryRepo'),
+    import('../seeds'),
+  ]);
+  let n = 0;
+  return {
+    mockupsDay,
+    repo: createMemoryRepo({
+      now: () => `${mockupsDay}T10:48:00+07:00`,
+      newId: () => `rec-${++n}`,
+    }),
+  };
+}
+
+// ?live= for the recorder card: `nearby` (idle), `copying:<progress>`, `done` (nothing new left), each with or without
+// a battery reading (`-nobattery`).
+export const scenarios: Record<string, Scenario> = {
+  'stab-states-home-recorder-card': scenario({
+    screen: (s) => s.recordingsAt1048,
+    seed: (s) => async () => {
+      const { createFakeNearbyDevicesStore } =
+        await import('../../src/core/devices/fakeNearbyDevicesStore');
+      const { repo, mockupsDay } = await memoryRepo();
+      for (const id of ['a', 'b']) {
+        const { recording } = await repo.add(
+          s.row(`Note ${id}`, 'mic', 'Phone mic', `${mockupsDay}T08:41:00+07:00`, 60_000, id),
+        );
+        await repo.update(recording.id, { stage: 'uploaded' });
+      }
+      const [state, rest] = live().replace('-nobattery', '').split(':');
+      const copying = state === 'copying';
+      const device = {
+        sourceKind: 'plaud' as const,
+        id: 'p1',
+        name: 'Voice recorder',
+        batteryPct: live().endsWith('-nobattery') ? undefined : 64,
+        newCount: state === 'done' ? 0 : 3,
+        state: copying ? ('copying' as const) : ('idle' as const),
+        progress: copying ? Number(rest ?? 0) : 0,
+      };
+      return { repo, nearbyDevices: createFakeNearbyDevicesStore([device]) };
+    },
+  }),
+  // Two rows: the first in the stage of ?live= (`<stage>`, with `+error` (or `+uploaderror`), `+model` for a missing speech model and `+lock` for a
+  // recording started from the lock screen), the second always the same, so a first row that grows moves it.
+  'stab-states-home-row-stages': scenario({
+    screen: (s) => s.recordingsAt1048,
+    seed: (s) => async () => {
+      const [{ createFakeModelStore }, { createFakeSetupStore }, { repo, mockupsDay }] =
+        await Promise.all([
+          import('../../src/core/transcribe/fakeTranscribe'),
+          import('../../src/core/setup/fakeSetupStore'),
+          memoryRepo(),
+        ]);
+      const [stage, ...flags] = live().split('+');
+      const { recording } = await repo.add(
+        s.row(
+          'Quarterly planning with the whole product and design team, part two',
+          'plaud',
+          'Voice recorder',
+          `${mockupsDay}T07:15:00+07:00`,
+          3_599_000,
+          'a',
+        ),
+      );
+      await repo.update(recording.id, {
+        stage: stage as never,
+        progress: 0.5,
+        ...(flags.includes('error') || flags.includes('uploaderror')
+          ? {
+              error: {
+                stage: flags.includes('uploaderror') ? 'upload' : 'transcribe',
+                message: 'Server unreachable',
+              },
+            }
+          : {}),
+        ...(flags.includes('lock') ? { startedFrom: 'lockScreen' as const } : {}),
+      });
+      const second = await repo.add(
+        s.row('Voice note', 'mic', 'Phone mic', `${mockupsDay}T06:00:00+07:00`, 60_000, 'b'),
+      );
+      await repo.update(second.recording.id, { stage: 'uploaded' });
+      const models = createFakeModelStore();
+      if (flags.includes('model')) models.state = () => ({ status: 'missing', progress: 0 });
+      // The card that offers the model's download is its own block (see the card sweep); here it is dismissed.
+      return { repo, models, setup: createFakeSetupStore({ cardDismissed: true }) };
+    },
+  }),
+  // The recorder's screen with three rows; ?live= is the state of the first: `next`, `copying:<progress>` or `copied`.
+  'stab-states-home-device-rows': scenario({
+    screen: (s) => s.PlaudDeviceScreen,
+    seed: (s) => async () => {
+      const [state, rest] = live().split(':');
+      return device(
+        s,
+        [
+          s.item('1', '2026-12-05T10:02:00+07:00', 3_723_000, 1400, state === 'copied'),
+          s.item('2', '2026-12-05T07:15:00+07:00', 1_084_000, 8.3),
+          s.item('3', '2026-12-04T16:40:00+07:00', 411_000, 3.1),
+        ],
+        { batteryPct: 64 },
+        { storageUsedPct: 18, firmware: '1.7' },
+        state === 'copying' ? { state: 'copying', progress: Number(rest) } : undefined,
+      );
+    },
+  }),
+  // The same screen as the recorder answers, one more fact at a time: `none`, `nearby` (only the pill), `battery`, `storage`
+  // (battery and storage used), `firmware` (all of them, the longest values), `away` (out of range, storage and firmware only).
+  'stab-states-home-device-facts': scenario({
+    screen: (s) => s.PlaudDeviceScreen,
+    seed: (s) => async () => {
+      const step = ['none', 'nearby', 'battery', 'storage', 'firmware', 'away'].indexOf(live());
+      return device(
+        s,
+        [s.item('1', '2026-12-05T10:02:00+07:00', 600_000, 5)],
+        step >= 1 && step <= 4 ? (step >= 2 ? { batteryPct: 100 } : {}) : undefined,
+        {
+          ...(step >= 3 || step === 5 ? { storageUsedPct: 100 } : {}),
+          ...(step >= 4 ? { firmware: '1.7.123' } : {}),
+        },
+        undefined,
+      );
+    },
+  }),
+};
+
+// The paired recorder's screen with `items` on it, `nearby` as the radio sees it (undefined: out of range) and `info`
+// as the recorder answers.
+async function device(
+  s: typeof import('../seeds'),
+  items: ReturnType<typeof import('../seeds').item>[],
+  nearby: { batteryPct?: number } | undefined,
+  info: { storageUsedPct?: number; firmware?: string },
+  copy: { state: 'copying'; progress: number } | undefined,
+) {
+  const [{ createFakeNearbyDevicesStore }, { createFakeDeviceSources }] = await Promise.all([
+    import('../../src/core/devices/fakeNearbyDevicesStore'),
+    import('../../src/core/sources/fakeDeviceSources'),
+  ]);
+  const real = createFakeDeviceSources();
+  const base = real.add(s.plaudNote);
+  await base.unlock({ email: 'joel@example.com', password: 'x' });
+  const patched = {
+    ...base,
+    info: async () => info,
+    list: async () => items,
+  };
+  harness.params = { id: s.plaudNote.id };
+  return {
+    deviceSources: { ...real, list: () => [patched], get: () => patched },
+    nearbyDevices: createFakeNearbyDevicesStore(
+      nearby
+        ? [
+            {
+              sourceKind: 'plaud' as const,
+              id: s.plaudNote.id,
+              name: s.plaudNote.name,
+              newCount: 3,
+              state: 'idle' as const,
+              progress: 0,
+              ...nearby,
+              ...copy,
+            },
+          ]
+        : [],
+    ),
+  };
+}

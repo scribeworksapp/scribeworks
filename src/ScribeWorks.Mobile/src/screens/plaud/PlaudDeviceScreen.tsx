@@ -135,6 +135,11 @@ export function PlaudDeviceScreen() {
   const battery = nearby?.batteryPct ?? info.batteryPct;
   const states = deviceRowStates(items, nearby?.state === 'copying');
   const newCount = states.filter((s) => s !== 'copied').length;
+  const hasFacts =
+    nearby !== undefined ||
+    battery !== undefined ||
+    info.storageUsedPct !== undefined ||
+    Boolean(info.firmware);
   const saveFailed = () => toast.show("Couldn't save that. Try again.", { tone: 'error' });
 
   const forget = () => {
@@ -182,7 +187,17 @@ export function PlaudDeviceScreen() {
         contentContainerStyle={styles.content}
         testID={screenTestIds.plaudDevice}
       >
-        <View style={styles.facts}>
+        <View style={styles.facts} testID="device-facts">
+          {hasFacts ? (
+            // A zero-width line of the facts' own size: the line is as tall as its text even while only the pill is there.
+            <Text
+              style={[type.small, styles.factsHeight]}
+              accessibilityElementsHidden
+              importantForAccessibility="no-hide-descendants"
+            >
+              {'\u200b'}
+            </Text>
+          ) : null}
           {nearby ? <Pill tone="ok" text="Nearby" /> : null}
           {battery === undefined ? null : (
             <Text style={[type.small, styles.fixed, { color: colors.inkMuted }]}>
@@ -283,6 +298,7 @@ const styles = StyleSheet.create({
   missing: { flex: 1, justifyContent: 'center', padding: space.xl, gap: space.m },
   content: { paddingHorizontal: space.edge, paddingBottom: space.xl, gap: space.s },
   facts: { flexDirection: 'row', alignItems: 'center', gap: space.s },
+  factsHeight: { marginRight: -space.s },
   shrink: { flexShrink: 1 },
   fixed: { flexShrink: 0 },
   card: { borderWidth: 1, borderRadius: radius.card, overflow: 'hidden' },
@@ -294,5 +310,6 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   copied: { borderWidth: 1 },
-  progress: { paddingHorizontal: space.l, paddingBottom: space.s },
+  // Over the row's bottom padding: the row is as tall copying as it is waiting or copied.
+  progress: { position: 'absolute', left: space.l, right: space.l, bottom: 4 },
 });
