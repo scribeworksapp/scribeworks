@@ -49,6 +49,8 @@ A JSON list. Any value can be a list, and every combination runs. What you leave
 | `merge_gap_ms` | none | join neighbouring phrases while the whole, silence included, fits the cap and the silence between them is at most this long |
 | `engine` | `1.12.35` | sherpa-onnx release that decodes; `1.13.5` for Parakeet only, below |
 | `dither` | none | random noise added to the samples before decoding, as a standard deviation; the same noise for the same length |
+| `pad_s` | none | seconds of silence added after every phrase before decoding |
+| `retry` | none | `thirds@2`, `halves@2` or `pad6@2`: a second decode for a phrase with too little text, below (not Whisper) |
 
 The rows from `cutter` down are extra to the planned sweep. A run that leaves them alone keeps the name and content it had before they existed.
 
@@ -64,6 +66,10 @@ VIRTUAL_ENV=~/_REPOS/scr-1355-run/.venv1135 uv pip install sherpa-onnx==1.13.5 n
 ```
 
 `parakeet-fixed.json` is the sweep on it. Everything else stays on 1.12.35, so those Parakeet runs say what the app does today.
+
+## The second decode
+
+The Thai model often stops part way through a phrase of 12 to 15 s and stays silent to the end. With `retry`, a phrase that has at least 2 s of voice in a stretch without a single token is decoded again in three pieces (or two, or whole with silence after it), and the version with more tokens is kept. The number after `@` is the seconds of voice. A run with `retry` carries `counts.again`: how many phrases were decoded again, how many were kept, and the extra audio. `retry.json` is the list for the tuning sets.
 
 ## The cutters
 

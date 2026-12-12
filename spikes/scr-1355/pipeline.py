@@ -3,7 +3,7 @@ import fcntl, itertools, json, platform, unicodedata
 from collections import Counter
 from functools import lru_cache
 
-import cutter, engine, speakers
+import again, cutter, engine, speakers
 from common import RUNS, js_round, load_audio, load_now, load_rttm, write_json
 from decoder import MAX_PADDED_S, Cache, Decoder
 from finder import find_windows
@@ -13,7 +13,8 @@ from score import VERSION, diarization_error, score
 TODAY = {"cap_s": 15, "pause_ms": 300, "order": "turns", "window_min": 10, "join_threshold": speakers.JOIN_THRESHOLD,
          "cut_level": cutter.TARGET_LEVEL, "decode_level": None}
 # Left out of a run's settings and name at these values, so runs made before they existed keep both.
-EXTRA = {"cutter": "app", "cut_gain": "level", "merge_gap_ms": None, "engine": engine.TODAY, "dither": None}
+EXTRA = {"cutter": "app", "cut_gain": "level", "merge_gap_ms": None, "engine": engine.TODAY, "dither": None,
+         "pad_s": None, "retry": None}
 HAS_TIMES = ("parakeet", "sensevoice", "thai")
 
 
@@ -38,6 +39,10 @@ def expand(items, meetings) -> list[dict]:
                 raise ValueError("Whisper takes 30 s at most")
             if s.get("engine", engine.TODAY) != engine.TODAY and (s["model"] != "parakeet" or s["engine"] not in engine.VENVS):
                 raise ValueError("another engine is for parakeet only: " + ", ".join(engine.VENVS))
+            if s.get("retry"):
+                again.parse(s["retry"])
+                if s["model"] not in HAS_TIMES or s.get("pad_s"):
+                    raise ValueError("retry needs token times, and doesn't go with pad_s")
             s = {k: v for k, v in s.items() if k not in EXTRA or v != EXTRA[k]}
             out += [{**s, "meeting": m["id"]} for m in chosen if m["language"] in LANGUAGES[s["model"]]]
     return out
@@ -52,6 +57,8 @@ def tag(s) -> str:
     extra += f"-m{s['merge_gap_ms']}" if "merge_gap_ms" in s else ""
     extra += f"-e{s['engine']}" if "engine" in s else ""
     extra += f"-n{s['dither']:g}" if "dither" in s else ""
+    extra += f"-s{s['pad_s']:g}" if "pad_s" in s else ""
+    extra += f"-r{s['retry']}" if "retry" in s else ""
     return f"cap{s['cap_s']:g}-p{s['pause_ms']}-{s['order']}-w{s['window_min']:g}{join}{cut_level}{decode_level}{extra}"
 
 
@@ -123,7 +130,7 @@ def transcribe(s, meeting, phrases, turns, decode):
             a, b = (first + js_round((ms - p.start_ms) * 16) for ms in (start, end))
             d = decode(a, b)
             pieces.append({"start": a, "end": b, **{k: d[k] for k in ("hit", "retried", "rescued", "still_hit", "lang", "seconds", "load1")},
-                           "empty": not d["text"], "tokens": len(d["tokens"])})
+                           "empty": not d["text"], "tokens": len(d["tokens"]), **({"again": d["again"]} if "again" in d else {})})
             if not d["text"]:
                 continue
             if s["order"] == "token":
@@ -137,6 +144,16 @@ def transcribe(s, meeting, phrases, turns, decode):
             "after_pause": [p.start_ms / 1000 for q, p in zip([None, *phrases], phrases) if q is None or q.why != "cap"],
             "other": [p.end_ms / 1000 for p in phrases if p.why in ("recovery", "flush")]}
     return lines, pieces, cuts, why
+
+
+def retry_counts(pieces):
+    """How often the second decode ran, how often it was kept, and what it cost. The seconds were taken under load."""
+    notes = [p["again"] for p in pieces if "again" in p]
+    audio = sum(p["end"] - p["start"] for p in pieces) / 16000
+    return {"pieces": len(notes), "share": len(notes) / len(pieces) if pieces else 0, "kept": sum(n["kept"] for n in notes),
+            "tokens_gained": sum(n["second_tokens"] - n["first_tokens"] for n in notes if n["kept"]),
+            "extra_audio_share": sum(n["audio_s"] for n in notes) / audio if audio else 0,
+            "extra_decode_s_loaded": sum(n["seconds"] for n in notes), "decode_s_loaded": sum(p["seconds"] for p in pieces)}
 
 
 def counts(phrases, pieces, why):
@@ -174,14 +191,18 @@ class Runner:
         turns = speakers.join_windows(windows, s["join_threshold"])["turns"]
         missed = self.decoder.misses
         louder = cutter.cutting_gain(samples(), s["decode_level"]) if s["decode_level"] else None
-        lines, pieces, cuts, why = transcribe(s, meeting, phrases, turns,
-                                              lambda a, b: self.decoder.decode(
-                                                  s["model"], meeting, samples, a, b, louder, s.get("engine", engine.TODAY), s.get("dither")))
+        once = lambda a, b, pad_s=s.get("pad_s"): self.decoder.decode(
+            s["model"], meeting, samples, a, b, louder, s.get("engine", engine.TODAY), s.get("dither"), pad_s)
+        decode = once
+        if "retry" in s:
+            voice = again.Voice(samples())
+            decode = lambda a, b: again.decode(once, samples(), a, b, s["retry"], voice)
+        lines, pieces, cuts, why = transcribe(s, meeting, phrases, turns, decode)
         spans = [(p.start_ms / 1000, p.end_ms / 1000) for p in phrases]
         seconds = sum(p["seconds"] for p in pieces)
         return {
             "setting": s, "tag": tag(s), "set": meeting["set"], "language": meeting["language"], "gain": gain,
-            "score": scored(meeting, lines, spans, cuts, turns), "counts": counts(phrases, pieces, why),
+            "score": scored(meeting, lines, spans, cuts, turns), "counts": {**counts(phrases, pieces, why), **({"again": retry_counts(pieces)} if "retry" in s else {})},
             # Not a speed result: summed from the cache, taken under whatever load there was.
             "loaded_timing": {"decode_s": seconds, "audio_s": meeting["duration_s"], "load": [before, load_now()],
                               "diarize_s": sum(w["diarize_s"] + w["centroid_s"] for w in windows)},

@@ -38,8 +38,8 @@ def child(part, s, meeting, out):
     from finder import diarize_window, window_spans
     from models import load_diarizer, load_embedder, load_speech
     from pipeline import transcribe
-    if s["decode_level"] or {"engine", "dither"} & set(s):
-        raise ValueError("timing mode has no decode level, other engine or dither")
+    if s["decode_level"] or {"engine", "dither", "pad_s", "retry"} & set(s):
+        raise ValueError("timing mode has no decode level, other engine, dither, padding or retry")
     st, result = Stages(), {}
     x = st.run("read audio", lambda: load_audio(meeting["audio"]))
     turns = []

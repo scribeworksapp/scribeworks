@@ -194,6 +194,34 @@ def check_score():
     return ok
 
 
+def check_retry(meetings, seconds=200):
+    """The second decode with a made-up model: one token a second, but nothing after 4 s of a piece longer than 10 s. And
+    voice is measured looking back only."""
+    import again
+
+    def once(a, b, silence):
+        n = (b - a) / 16000
+        times = [float(t) for t in range(int(n)) if n <= 10.1 or t < 4 or silence]
+        return {"text": "x" * len(times), "tokens": ["x"] * len(times), "times": times, "durations": [], "seconds": 1.0}
+
+    ok = True
+    for m in meetings:
+        x = load_audio(m["audio"])[: 2 * seconds * 16000]
+        voice, part = again.Voice(x), again.Voice(x[: seconds * 16000])
+        back = np.array_equal(voice.total[: len(part.total)], part.total)
+        a, b = 1000, 1000 + 15 * 16000
+        for how in ("halves", "thirds", "pad6"):
+            at = [a, *again.quiet_cuts(x, a, b, how), b] if how != "pad6" else [a, b]
+            d = again.decode(once, x, a, b, f"{how}@0.01", voice)
+            whole = all(p < q for p, q in zip(at, at[1:])) and d["times"] == sorted(d["times"]) and d["times"][-1] <= 15
+            same = again.decode(once, x, a, b, f"{how}@99", voice) == once(a, b, None)
+            good = back and whole and same and d["again"]["kept"] and len(d["tokens"]) > 10
+            ok &= good
+            print(f"{'ok' if good else 'WRONG'}  retry: {m['id']} {how}: voice looks back only {back}, pieces in order {whole}, "
+                  f"left alone above the line {same}, tokens {d['again']['first_tokens']} > {len(d['tokens'])}")
+    return ok
+
+
 def run(what, meetings):
     import models
     from common import CACHE
@@ -202,5 +230,6 @@ def run(what, meetings):
             "join": lambda: check_join(saved=sorted((CACHE / "speakers").glob("*-w*.json"))), "cutter": lambda: check_cutter(en)}
     tune = {m["set"]: m for m in meetings.values() if m["set"] in ("en-tune", "th-tune")}
     work["online"] = lambda: check_online(tune.values())
+    work["retry"] = lambda: check_retry(tune.values())
     results = [work[w]() for w in what]
     return all(results)

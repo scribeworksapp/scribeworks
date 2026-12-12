@@ -99,7 +99,7 @@ class Decoder:
         self.recognizer = load_speech(model, language) if engine == TODAY else Worker(engine, model, language)
         self.loaded = want
 
-    def decode(self, model, meeting, audio, start, end, gain=None, engine=TODAY, dither=None):
+    def decode(self, model, meeting, audio, start, end, gain=None, engine=TODAY, dither=None, pad_s=None):
         language = meeting["language"]
         options = {**OPTIONS[model], "threads": THREADS, "sherpa": engine}
         if model == "whisper-small":
@@ -108,6 +108,8 @@ class Decoder:
             options["gain"] = gain
         if dither is not None:
             options["dither"] = dither
+        if pad_s is not None:
+            options["pad_s"] = pad_s
         name = f"{meeting['id']}-{fingerprint(meeting['audio'])}"
         key = self.cache.key(model, name, start, end, options)
         found = self.cache.get(key)
@@ -117,6 +119,8 @@ class Decoder:
             x = audio()[start:end] if gain is None else audio()[start:end] * np.float32(gain)
             if dither is not None:
                 x = dithered(x, dither)
+            if pad_s is not None:
+                x = np.concatenate([x, np.zeros(int(pad_s * RATE), np.float32)])
             found = decode(self.recognizer, model, x) if engine == TODAY else self.recognizer.decode(x)
             self.cache.put(key, model, name, start, end - start, options, found, load1)
             found["load1"] = load1
