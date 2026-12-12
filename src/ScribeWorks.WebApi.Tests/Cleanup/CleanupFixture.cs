@@ -44,7 +44,10 @@ public abstract class CleanupFixture : ApiTestFixture
         await Ai.SetUpDefaultAsync();
     }
 
-    protected async Task<Guid> UploadAsync(HttpClient? client = null, string text = "hello there world")
+    protected Task<Guid> UploadAsync(HttpClient? client = null, string text = "hello there world")
+        => UploadAsync(client, [new SegmentInput(0, 4200, text)]);
+
+    protected async Task<Guid> UploadAsync(HttpClient? client, SegmentInput[] segments)
     {
         var request = new CreateRecordingRequest(
             "plaud",
@@ -56,7 +59,7 @@ public abstract class CleanupFixture : ApiTestFixture
             "Pixel 9",
             "en",
             "whisper-small",
-            [new SegmentInput(0, 4200, text)]);
+            segments);
         var response = await (client ?? Client).PostAsJsonAsync("/api/recordings", request);
         response.EnsureSuccessStatusCode();
         return (await response.Content.ReadFromJsonAsync<CreateRecordingResponse>())!.Id;

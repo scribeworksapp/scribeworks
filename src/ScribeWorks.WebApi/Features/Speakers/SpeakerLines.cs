@@ -1,6 +1,9 @@
 using Agoda.IoC.Core;
 using Microsoft.EntityFrameworkCore;
 using ScribeWorks.WebApi.Data;
+using ScribeWorks.WebApi.Features.Cleanup.Data;
+using ScribeWorks.WebApi.Features.Cleanup.Pipeline;
+using ScribeWorks.WebApi.Features.Cleanup.Text;
 using ScribeWorks.WebApi.Features.Recordings.Data;
 using ScribeWorks.WebApi.Features.Speakers.Contracts;
 using ScribeWorks.WebApi.Features.Speakers.Data;
@@ -18,7 +21,7 @@ public interface ISpeakerLines
 }
 
 [RegisterPerRequest(For = typeof(ISpeakerLines))]
-public class SpeakerLines(ISpeakerGuard guard, AppDbContext db, TimeProvider clock) : ISpeakerLines
+public class SpeakerLines(ISpeakerGuard guard, AppDbContext db, TimeProvider clock, CleanupWork cleanupWork) : ISpeakerLines
 {
     public const string INVALID_REQUEST = "invalid_request";
 
@@ -56,22 +59,85 @@ public class SpeakerLines(ISpeakerGuard guard, AppDbContext db, TimeProvider clo
             throw new BadRequestException(INVALID_REQUEST);
         }
 
-        var speakerId = await TargetAsync(recordingId, request.ToSpeakerId);
-        var highest = await db.RecordingSegments.Where(s => s.RecordingId == recordingId).MaxAsync(s => s.Index);
-        var splitMs = LineSplit.StartOfSecondPart(segment.StartMs, segment.EndMs, atChar, segment.Text.Length);
-        db.RecordingSegments.Add(new RecordingSegment
+        // The clean-up runner takes this lock before its transaction; so does the split, so the two never wait on each other in a circle.
+        await cleanupWork.RowsLock.WaitAsync();
+        try
         {
-            RecordingId = recordingId,
-            Index = highest + 1,
-            StartMs = splitMs,
-            EndMs = segment.EndMs,
-            Text = segment.Text[atChar..],
-            MachineSpeakerId = segment.MachineSpeakerId,
-            HandSpeakerId = speakerId,
-        });
-        segment.EndMs = splitMs;
-        segment.Text = segment.Text[..atChar].TrimEnd();
-        await db.SaveChangesAsync();
+            var speakerId = await TargetAsync(recordingId, request.ToSpeakerId);
+            var highest = await db.RecordingSegments.Where(s => s.RecordingId == recordingId).MaxAsync(s => s.Index);
+            var splitMs = LineSplit.StartOfSecondPart(segment.StartMs, segment.EndMs, atChar, segment.Text.Length);
+            var rawText = segment.Text;
+            db.RecordingSegments.Add(new RecordingSegment
+            {
+                RecordingId = recordingId,
+                Index = highest + 1,
+                StartMs = splitMs,
+                EndMs = segment.EndMs,
+                Text = rawText[atChar..],
+                MachineSpeakerId = segment.MachineSpeakerId,
+                HandSpeakerId = speakerId,
+            });
+            segment.EndMs = splitMs;
+            segment.Text = rawText[..atChar].TrimEnd();
+
+            await SplitCleanTextAsync(recordingId, index, highest + 1, rawText, atChar);
+            await db.SaveChangesAsync();
+        }
+        finally
+        {
+            cleanupWork.RowsLock.Release();
+        }
+    }
+
+    // The clean row of the split line becomes two rows. A clean-up that is running read the old lines, so it is asked to run again.
+    private async Task SplitCleanTextAsync(Guid recordingId, int index, int newIndex, string rawText, int atChar)
+    {
+        var running = await db.CleanTranscripts.SingleOrDefaultAsync(t => t.RecordingId == recordingId && t.State == CleanTranscriptState.Running);
+        if (running != null)
+        {
+            running.RerunRequested = true;
+        }
+
+        var clean = await db.CleanSegments.SingleOrDefaultAsync(c => c.RecordingId == recordingId && c.Index == index);
+        if (clean == null)
+        {
+            return;
+        }
+
+        var cut = CleanCut.At(rawText, atChar, clean.Text, clean.Fixes);
+        if (cut is { } halves)
+        {
+            clean.Text = halves.First.Text;
+            clean.Fixes = halves.First.Fixes;
+            db.CleanSegments.Add(new CleanSegment
+            {
+                RecordingId = recordingId, Index = newIndex, Text = halves.Second.Text, Fixes = halves.Second.Fixes, KeptRaw = clean.KeptRaw,
+            });
+            return;
+        }
+
+        await DropFixesFromCountsAsync(recordingId, clean.Fixes);
+        clean.Text = rawText[..atChar].TrimEnd();
+        clean.Fixes = [];
+        clean.KeptRaw = true;
+        db.CleanSegments.Add(new CleanSegment { RecordingId = recordingId, Index = newIndex, Text = rawText[atChar..].TrimEnd(), KeptRaw = true });
+    }
+
+    private async Task DropFixesFromCountsAsync(Guid recordingId, IReadOnlyList<CleanSegmentFix> dropped)
+    {
+        foreach (var group in dropped.GroupBy(f => f.TermId))
+        {
+            var application = await db.VocabularyApplications.SingleOrDefaultAsync(a => a.RecordingId == recordingId && a.TermId == group.Key);
+            if (application == null)
+            {
+                continue;
+            }
+            application.Count -= group.Count();
+            if (application.Count <= 0)
+            {
+                db.VocabularyApplications.Remove(application);
+            }
+        }
     }
 
     // The speaker the lines go to: an existing one that is still in use, or a new one for null. Nothing is saved here, so a later

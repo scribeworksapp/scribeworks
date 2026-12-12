@@ -127,6 +127,9 @@ public sealed class CleanupSeed(IServiceProvider services, TimeProvider clock)
     public Task<List<CleanSegment>> ReadSegmentsAsync(Guid recordingId) =>
         InScopeAsync(db => db.CleanSegments.AsNoTracking().Where(s => s.RecordingId == recordingId).OrderBy(s => s.Index).ToListAsync());
 
+    public Task<int> ReadApplicationCountAsync(Guid recordingId, Guid termId) =>
+        InScopeAsync(db => db.VocabularyApplications.AsNoTracking().Where(a => a.RecordingId == recordingId && a.TermId == termId).Select(a => a.Count).SingleOrDefaultAsync());
+
     private static void Finished(CleanTranscript row, DateTimeOffset now)
     {
         row.StartedAt = now;
