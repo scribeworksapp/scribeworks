@@ -17,7 +17,7 @@ import type { SpeakerWindowStore } from '../core/speakers/SpeakerWindowStore';
 import type { PendingNames } from '../core/speakers/PendingNames';
 import type { SpeakersApi } from '../core/speakers/SpeakersApi';
 import type { SourcesRegistry } from '../core/sources/types';
-import type { ModelStore } from '../core/transcribe/ModelStore';
+import type { ModelDownloads, ModelStore } from '../core/transcribe/ModelStore';
 import type { PowerPolicy } from '../core/transcribe/PowerPolicy';
 import type { Transcriber } from '../core/transcribe/Transcriber';
 import type { RecordingsApi } from '../core/upload/RecordingsApi';
@@ -80,7 +80,7 @@ export interface Services {
   // Finding speakers on the phone: the diarize stage (before transcription), its models, the on/off setting, the saved
   // window results and the People re-run.
   diarizeStage: Stage;
-  speakerModels: ModelStore;
+  speakerModels: ModelDownloads;
   speakerSettings: SpeakerSettings;
   speakerWindows: SpeakerWindowStore;
   speakerRerun: SpeakerRerun;

@@ -6,7 +6,6 @@ import {
   createModelStore,
   type DownloadPort,
   type ModelFilesPort,
-  type ModelSettings,
   type SettingsPort,
 } from './createModelStore';
 
@@ -88,12 +87,12 @@ export const downloads: DownloadPort = {
   },
 };
 
-export function fileSettings(path: string): SettingsPort {
+export function fileSettings<T>(path: string): SettingsPort<T> {
   return {
     async load() {
       const file = new File(path);
       if (!file.exists) return null;
-      return JSON.parse(await file.text()) as ModelSettings;
+      return JSON.parse(await file.text()) as T;
     },
     async save(settings) {
       const file = new File(path);
