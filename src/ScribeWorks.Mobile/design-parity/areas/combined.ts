@@ -26,6 +26,17 @@ const SetupScreen = lazy(async () => ({
 }));
 const Wizard = () => createElement(Suspense, { fallback: null }, createElement(SetupScreen));
 
+// A member's server refuses the admin routes, so the Clean-up group shows the read-only AI rows, not the setup form.
+async function memberAdminSetup() {
+  const [{ createFakeAdminSetupApi }, { ApiFailure }] = await Promise.all([
+    import('../../src/core/admin/fakeAdminSetupApi'),
+    import('../../src/core/upload/RecordingsApi'),
+  ]);
+  const adminSetup = createFakeAdminSetupApi();
+  adminSetup.failWith('setup', new ApiFailure('client', 403));
+  return { adminSetup };
+}
+
 // The signed-in seed, as a member or as an admin. An admin's server answers the admin routes the sections read.
 const seedAs = (isAdmin: boolean) => async () => {
   const [
@@ -33,11 +44,13 @@ const seedAs = (isAdmin: boolean) => async () => {
     { createFakeSessionStore },
     { createFakeAuthHeaderSource },
     { createFakeAdminSetupApi },
+    { ApiFailure },
   ] = await Promise.all([
     import('../seeds'),
     import('../../src/core/session/fakeSessionStore'),
     import('../../src/auth/fakeAuthHeaderSource'),
     import('../../src/core/admin/fakeAdminSetupApi'),
+    import('../../src/core/upload/RecordingsApi'),
   ]);
   const base = await s.seedSignedIn();
   const session = createFakeSessionStore({
@@ -55,18 +68,17 @@ const seedAs = (isAdmin: boolean) => async () => {
     const body = Object.entries(answers).find(([suffix]) => path.endsWith(suffix))?.[1];
     return new Response(JSON.stringify(body ?? {}), { status: body ? 200 : 404 });
   };
-  return {
-    session,
-    authHeaders: createFakeAuthHeaderSource(session),
-    adminSetup: createFakeAdminSetupApi({
-      signUp: {
-        mode: 'approval',
-        allowedDomains: ['example.com'],
-        modeLocked: false,
-        domainsLocked: false,
-      },
-    }),
-  };
+  const adminSetup = createFakeAdminSetupApi({
+    signUp: {
+      mode: 'approval',
+      allowedDomains: ['example.com'],
+      modeLocked: false,
+      domainsLocked: false,
+    },
+  });
+  // The server refuses a member the admin routes, so no section offers a member the setup forms.
+  if (!isAdmin) adminSetup.failWith('setup', new ApiFailure('client', 403));
+  return { session, authHeaders: createFakeAuthHeaderSource(session), adminSetup };
 };
 
 const group = (id: string, title: string, admin: boolean): Scenario =>
@@ -126,7 +138,10 @@ export const scenarios: Record<(typeof names)[number], Scenario> = {
   'p10-settings-cleanup': scenario({
     screen: (s) => s.GroupScreen,
     params: { group: 'cleanup' },
-    seed: (s) => s.seedSignedInWithVocabulary,
+    seed: (s) => async () => ({
+      ...(await s.seedSignedInWithVocabulary()),
+      ...(await memberAdminSetup()),
+    }),
     after: (s) => s.scrollToCleanup,
     nav: { title: 'Clean-up & summaries', back: true },
   }),
