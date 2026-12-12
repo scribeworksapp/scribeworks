@@ -258,6 +258,7 @@ jest.mock('react-native-sherpa-onnx/stt', () => ({
   createSTT: jest.fn(async () => ({
     instanceId: 'stt-1',
     transcribeSamples: jest.fn(async () => ({ text: '', tokens: [], timestamps: [], lang: 'en' })),
+    setConfig: jest.fn(async () => undefined),
     destroy: jest.fn(async () => undefined),
   })),
 }));
