@@ -43,7 +43,18 @@ test('vocabulary chips keep their row as counts grow', async ({ page }) => {
   await expectStableLayout(page, {
     screen,
     values: ['1', '9', '10', '99', '100', '1000'],
-    watch: ['vocabulary-filters'],
+    watch: ['vocabulary-filters', 'vocabulary-synced'],
+  });
+});
+
+test('vocabulary word count keeps its settings row steady', async ({ page }) => {
+  const screen = 'stab-settings-counts-vocabulary-row';
+  expect(await textAt(page, screen, '1', 'vocabulary-row')).toContain('1 words');
+  expect(await textAt(page, screen, '1000', 'vocabulary-row')).toContain('1000 words');
+  await expectStableLayout(page, {
+    screen,
+    values: ['1', '9', '10', '99', '100', '1000'],
+    watch: ['vocabulary-row'],
   });
 });
 
@@ -61,7 +72,7 @@ test('account shared count keeps its row steady', async ({ page }) => {
 test('webhooks summary keeps its row steady', async ({ page }) => {
   const screen = 'stab-settings-counts-webhooks';
   expect(await textAt(page, screen, '1', 'webhooks-row')).toContain('1 of yours on');
-  expect(await textAt(page, screen, '100', 'webhooks-row')).toContain('100 of yours on');
+  expect(await textAt(page, screen, '1000', 'webhooks-row')).toContain('1000 of yours on');
   await expectStableLayout(page, {
     screen,
     values: ['1', '9', '10', '99', '100', '1000'],

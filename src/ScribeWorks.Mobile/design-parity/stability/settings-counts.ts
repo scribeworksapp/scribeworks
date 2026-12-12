@@ -71,6 +71,25 @@ export const scenarios: Record<string, Scenario> = {
     },
     nav: { title: 'Vocabulary', back: true },
   },
+  // ?live=<n>: the vocabulary has n words (the Settings row says "n words").
+  'stab-settings-counts-vocabulary-row': {
+    Screen: suspended(Group('languages')),
+    seed: async () => {
+      const s = await seeds();
+      const { createFakeVocabularyStore } =
+        await import('../../src/core/vocabulary/fakeVocabularyStore');
+      const n = Number(live());
+      const base = await s.seedVocabulary().load();
+      return {
+        ...(await s.seedSignedIn()),
+        vocabularyStore: createFakeVocabularyStore({
+          ...base!,
+          counts: { all: n, mine: n, server: n },
+        }),
+      };
+    },
+    nav: { title: 'Languages & transcription', back: true },
+  },
   // ?live=<n>: the number of recordings shared with the person.
   'stab-settings-counts-account': {
     Screen: suspended(Group('account')),
