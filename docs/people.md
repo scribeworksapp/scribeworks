@@ -25,9 +25,12 @@ A person already on the list signs in with the state they have: approved people 
 | `SCRIBEWORKS_SIGNUP_ENABLED` | Only `false` means invite only. Unset or any other value, a typo such as `no` included, means approval |
 | `SCRIBEWORKS_ALLOWED_DOMAINS` | Comma-separated, such as `example.com, example.org`. Case doesn't matter, and the domain is written without `@`. A subdomain such as `eng.example.com` has to be listed itself |
 
-Both are read from the environment and shown, read-only, at the top of Settings › People. Change them in the server's
-environment and restart. Allowed domains work on invite-only servers too, so use them for a company address without
-opening the door to everyone.
+Admins change both in Settings › People on the web, or in the phone's setup and Settings (the first admin is offered it
+as the Who can join step). ScribeWorks stores what an admin saves. The variables give the starting value: a variable that is
+set wins over anything saved and locks that part, so it shows as set by the environment and can't be changed in the app. To
+change a locked part, edit the server's environment and restart. Unset variables leave the part to the admins; until one
+saves it, a server is in approval mode with no allowed domains. Allowed domains work on invite-only servers too, so use them
+for a company address without opening the door to everyone.
 
 ## Approving people
 

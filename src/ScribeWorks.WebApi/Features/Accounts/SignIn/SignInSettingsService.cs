@@ -29,6 +29,7 @@ public sealed class SignInSettingsService(
     public async Task<SignInSettingsView> GetAsync(CancellationToken ct)
     {
         var mode = ModeId();
+        var state = await signUp.GetAsync();
         return new SignInSettingsView(
             mode,
             [
@@ -36,7 +37,7 @@ public sealed class SignInSettingsService(
                 new("proxy_token", "Proxy · token", "A signed token, checked on every request.", mode == "proxy_token"),
                 new("proxy_header", "Proxy · header", "A plain email header from a trusted address.", mode == "proxy_header"),
             ],
-            mode == "google" ? new SignInGoogleView(google.ClientId!, signUp.Mode, signUp.AllowedDomains) : null,
+            mode == "google" ? new SignInGoogleView(google.ClientId!, state.Mode, state.AllowedDomains) : null,
             proxy.IsConfigured ? ProxyView() : null,
             await FirstAdminAsync(ct),
             [.. ProxyPassThroughPaths.All.Select(entry => new SignInPassThroughView(entry.Path, entry.Why))]);
