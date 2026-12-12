@@ -44,12 +44,13 @@ public static class MeaningGuard
         return (double)kept / rawUnits.Count >= ThresholdFor(mode);
     }
 
-    // A listed term that stands in the raw text (after the vocabulary pass) must still stand in the clean text, spelt as listed.
-    // A model that swaps a name for another, or shortens one, loses the line to the raw text even when most words survive.
+    // A listed term that stands in the raw text (after the vocabulary pass) must still stand in the clean text, spelt as listed,
+    // and a term that is not in the raw text must not appear in the clean text. A model that swaps a name for another,
+    // shortens one or invents one loses the line to the raw text even when most words survive.
     public static bool KeepsTerms(string raw, string clean, MergedVocabulary vocabulary)
-        => vocabulary.Terms.All(t => string.IsNullOrWhiteSpace(t.WriteAs)
-            || !raw.Contains(t.WriteAs, StringComparison.Ordinal)
-            || clean.Contains(t.WriteAs, StringComparison.Ordinal));
+        => vocabulary.Terms.Where(t => !string.IsNullOrWhiteSpace(t.WriteAs)).All(t =>
+            raw.Contains(t.WriteAs, StringComparison.Ordinal) == clean.Contains(t.WriteAs, StringComparison.Ordinal)
+            || (!raw.Contains(t.WriteAs, StringComparison.Ordinal) && raw.Contains(t.WriteAs, StringComparison.OrdinalIgnoreCase)));
 
     private static bool AddedTooMuch(string raw, string clean, CleanupMode mode)
     {

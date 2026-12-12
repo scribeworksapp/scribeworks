@@ -89,6 +89,7 @@ public class MeaningGuardTests
         MeaningGuard.KeepsTerms(raw, "We upgrade PostgreSQL in January, and the team owns the plan.", vocabulary).ShouldBeTrue();
         MeaningGuard.KeepsTerms(raw, "We upgrade Postgres in January, and the team owns the plan.", vocabulary).ShouldBeFalse();
         MeaningGuard.KeepsTerms("we upgrade in January", "We upgrade in January.", vocabulary).ShouldBeTrue();
+        MeaningGuard.KeepsTerms("we upgrade in January", "We upgrade PostgreSQL in January.", vocabulary).ShouldBeFalse();
     }
 
     [Test]
