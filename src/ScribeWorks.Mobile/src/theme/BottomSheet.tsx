@@ -7,7 +7,15 @@ import {
   type BottomSheetBackdropProps,
 } from '@gorhom/bottom-sheet';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { BackHandler, Keyboard, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import {
+  BackHandler,
+  Keyboard,
+  Platform,
+  StyleSheet,
+  Text,
+  View,
+  useWindowDimensions,
+} from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { durations, easeOut, useReduceMotion } from './motion';
@@ -30,6 +38,7 @@ export type BottomSheetProps = {
 };
 
 const HANDLE_HEIGHT = 5;
+const HANDLE_AREA = space.s * 2 + HANDLE_HEIGHT;
 
 // The height of the on-screen keyboard while it is up. The window is not resized for it (edge-to-edge since Android 15),
 // so the sheet has to size itself to the room above it.
@@ -67,11 +76,12 @@ export function BottomSheet({
   const insets = useSafeAreaInsets();
   const reduceMotion = useReduceMotion();
   const keyboardHeight = useKeyboardHeight(!!keyboard && open);
-  const handleHeight = space.s * 2 + HANDLE_HEIGHT;
+  // Android reports the keyboard height without the navigation bar under it; iOS includes the home indicator.
+  const keyboardRoom =
+    keyboardHeight > 0 ? keyboardHeight + (Platform.OS === 'android' ? insets.bottom : 0) : 0;
+  // The library counts the handle inside this maximum.
   const maxContent = Math.round(
-    keyboardHeight > 0
-      ? Math.min(height * 0.9, height - keyboardHeight - insets.top - handleHeight)
-      : height * 0.9,
+    keyboardRoom > 0 ? Math.min(height * 0.9, height - keyboardRoom - insets.top) : height * 0.9,
   );
   const instantTiming = useBottomSheetTimingConfigs({ duration: 0, easing: easeOut });
   const modal = useRef<React.ComponentRef<typeof BottomSheetModal>>(null);
@@ -132,7 +142,7 @@ export function BottomSheet({
   const content = (
     <Animated.View
       entering={reduceMotion ? FadeIn.duration(durations.base) : undefined}
-      style={fill ? { minHeight: maxContent - bodyStyle.paddingBottom } : undefined}
+      style={fill ? { minHeight: maxContent - HANDLE_AREA - bodyStyle.paddingBottom } : undefined}
     >
       {title ? (
         <Text

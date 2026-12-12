@@ -1,7 +1,9 @@
 import { act, render, screen } from '@testing-library/react-native';
 import type { ComponentType, ReactNode, Ref } from 'react';
-import { BackHandler, Dimensions, Keyboard, Text } from 'react-native';
+import * as safeArea from 'react-native-safe-area-context';
+import { BackHandler, Dimensions, Keyboard, Platform, StyleSheet, Text } from 'react-native';
 import { BottomSheet } from './BottomSheet';
+import { space } from './tokens';
 
 // A recording stand-in for the library's modal: it keeps the last instance's calls and the onDismiss it was given.
 const mockModal = {
@@ -15,29 +17,39 @@ jest.mock('@gorhom/bottom-sheet', () => {
   const actual = jest.requireActual('@gorhom/bottom-sheet/mock');
   return {
     ...actual,
-    BottomSheetModal: React.forwardRef((arguments_: Record<string, unknown>, ref: Ref<unknown>) => {
-      const {
-        children,
-        onDismiss,
-        handleComponent: Handle,
-      } = arguments_ as {
-        children?: ReactNode;
-        onDismiss?: () => void;
-        handleComponent?: ComponentType;
-      };
-      mockModal.onDismiss = onDismiss;
-      mockModal.props = arguments_;
-      React.useImperativeHandle(ref, () => ({
-        present: mockModal.present,
-        dismiss: mockModal.dismiss,
-      }));
-      return React.createElement(
-        React.Fragment,
-        null,
-        Handle ? React.createElement(Handle) : null,
-        children,
-      );
-    }),
+    BottomSheetModal: React.forwardRef(
+      (
+        {
+          children,
+          onDismiss,
+          handleComponent: Handle,
+          android_keyboardInputMode,
+          keyboardBehavior,
+          maxDynamicContentSize,
+        }: {
+          children?: ReactNode;
+          onDismiss?: () => void;
+          handleComponent?: ComponentType;
+          android_keyboardInputMode?: string;
+          keyboardBehavior?: string;
+          maxDynamicContentSize?: number;
+        },
+        ref: Ref<unknown>,
+      ) => {
+        mockModal.onDismiss = onDismiss;
+        mockModal.props = { android_keyboardInputMode, keyboardBehavior, maxDynamicContentSize };
+        React.useImperativeHandle(ref, () => ({
+          present: mockModal.present,
+          dismiss: mockModal.dismiss,
+        }));
+        return React.createElement(
+          React.Fragment,
+          null,
+          Handle ? React.createElement(Handle) : null,
+          children,
+        );
+      },
+    ),
   };
 });
 
@@ -105,6 +117,26 @@ describe('BottomSheet', () => {
   describe('keyboard sheets', () => {
     // The window is not resized for the keyboard (edge-to-edge), so the sheet pans and caps its own height.
     const listeners: Record<string, (event: unknown) => void> = {};
+    const keyboardSheet = (fill?: boolean) => (
+      <BottomSheet open onClose={jest.fn()} keyboard fill={fill} title="Search">
+        <Text>row</Text>
+      </BottomSheet>
+    );
+    const windowHeight = Dimensions.get('window').height;
+    const withInsets = (top: number, bottom: number) =>
+      jest.spyOn(safeArea, 'useSafeAreaInsets').mockReturnValue({ top, bottom, left: 0, right: 0 });
+    const showKeyboard = (height: number) =>
+      act(async () => listeners.keyboardDidShow({ endCoordinates: { height } }));
+
+    // The minHeight of the sheet's content: the closest ancestor of the rows that sets one.
+    const contentMinHeight = () => {
+      for (let node = screen.getByText('row').parent; node; node = node.parent) {
+        const minHeight = StyleSheet.flatten(node.props.style)?.minHeight;
+        if (minHeight !== undefined) return minHeight;
+      }
+      return undefined;
+    };
+
     beforeEach(() => {
       for (const name of Object.keys(listeners)) delete listeners[name];
       jest.spyOn(Keyboard, 'addListener').mockImplementation(((name: string, callback: never) => {
@@ -112,11 +144,11 @@ describe('BottomSheet', () => {
         return { remove: jest.fn() };
       }) as never);
     });
-    const keyboardSheet = (fill?: boolean) => (
-      <BottomSheet open onClose={jest.fn()} keyboard fill={fill} title="Search">
-        <Text>row</Text>
-      </BottomSheet>
-    );
+    const platform = Platform.OS;
+    afterEach(() => {
+      Platform.OS = platform;
+      jest.restoreAllMocks();
+    });
 
     it('pans, because the window does not resize for the keyboard', async () => {
       await render(keyboardSheet());
@@ -124,15 +156,40 @@ describe('BottomSheet', () => {
       expect(mockModal.props.keyboardBehavior).toBe('interactive');
     });
 
-    it('caps its height to the room above the keyboard and restores it when the keyboard closes', async () => {
+    it('restores its height when the keyboard closes', async () => {
       await render(keyboardSheet());
-      const closed = mockModal.props.maxDynamicContentSize as number;
-      await act(async () => listeners.keyboardDidShow({ endCoordinates: { height: 600 } }));
-      const open = mockModal.props.maxDynamicContentSize as number;
-      expect(open).toBeLessThan(closed);
-      expect(open).toBeLessThanOrEqual(Math.round(Dimensions.get('window').height) - 600);
+      const closed = mockModal.props.maxDynamicContentSize;
+      await showKeyboard(600);
+      expect(mockModal.props.maxDynamicContentSize).toBeLessThan(closed as number);
       await act(async () => listeners.keyboardDidHide({}));
       expect(mockModal.props.maxDynamicContentSize).toBe(closed);
+    });
+
+    it('on Android adds the navigation bar to the keyboard height and keeps clear of the status bar', async () => {
+      Platform.OS = 'android';
+      withInsets(24, 48);
+      await render(keyboardSheet());
+      await showKeyboard(600);
+      expect(mockModal.props.maxDynamicContentSize).toBe(Math.round(windowHeight - 600 - 48 - 24));
+    });
+
+    it('on iOS the keyboard height already includes the home indicator', async () => {
+      Platform.OS = 'ios';
+      withInsets(47, 34);
+      await render(keyboardSheet());
+      await showKeyboard(600);
+      expect(mockModal.props.maxDynamicContentSize).toBe(Math.round(windowHeight - 600 - 47));
+    });
+
+    it('fill holds the content at the whole room, less the handle and the bottom padding', async () => {
+      Platform.OS = 'android';
+      withInsets(24, 48);
+      const view = await render(keyboardSheet(true));
+      await showKeyboard(600);
+      const room = windowHeight - 600 - 48 - 24;
+      expect(contentMinHeight()).toBe(Math.round(room) - 21 - (48 + space.s));
+      await view.rerender(keyboardSheet(false));
+      expect(contentMinHeight()).toBeUndefined();
     });
 
     it('does not listen to the keyboard for a sheet without text fields', async () => {
