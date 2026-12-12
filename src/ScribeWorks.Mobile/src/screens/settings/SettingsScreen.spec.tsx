@@ -92,6 +92,18 @@ describe('SettingsScreen', () => {
     expect(screen.queryByTestId('search-results')).toBeNull();
   });
 
+  it('TheClearButtonEmptiesTheSearch', async () => {
+    await open();
+    expect(screen.queryByLabelText('Clear search')).toBeNull();
+    await fireEvent.changeText(screen.getByTestId('settings-search'), 'upload');
+
+    await fireEvent.press(screen.getByLabelText('Clear search'));
+
+    expect(screen.getByTestId('settings-search').props.value).toBe('');
+    expect(screen.getByTestId('settings-group-list')).toBeOnTheScreen();
+    expect(screen.queryByLabelText('Clear search')).toBeNull();
+  });
+
   it('draws the Settings heading and the screen id', async () => {
     await open();
 

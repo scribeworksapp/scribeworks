@@ -71,7 +71,7 @@ const sections: readonly RegisteredSection[] = [
   register('upload-storage', 'processing', 'Upload & storage', uploadStorage),
   register('agents', 'connections', 'Agents', agents),
   register('webhooks', 'connections', 'Webhooks', webhooks),
-  register('account', 'account', 'Your account', account),
+  register('account', 'account', 'Server', account),
   register('who-can-join', 'account', 'Who can join', whoCanJoin),
   register('setup', 'about', 'Setup', setup),
   register('help', 'about', 'Help', help),
@@ -105,12 +105,12 @@ function group(
 
 // In the order the group list draws them.
 export const settingsGroups: readonly SettingsGroup[] = [
-  group('languages', 'Languages & transcription', 'title', useLanguagesSummary),
+  group('languages', 'Languages & transcription', 'globe', useLanguagesSummary),
   group('speakers', 'Speakers & voice', 'users', useSpeakersSummary),
-  group('cleanup', 'Clean-up & summaries', 'edit', useCleanupSummary),
+  group('cleanup', 'Clean-up & summaries', 'sparkles', useCleanupSummary),
   group('recording', 'Recording', 'mic', useRecordingSummary),
-  group('processing', 'Processing & upload', 'cloud', useProcessingSummary),
-  group('connections', 'Connections', 'webhook', useConnectionsSummary),
+  group('processing', 'Processing & upload', 'upload', useProcessingSummary),
+  group('connections', 'Connections', 'sources', useConnectionsSummary),
   group('account', 'Account & server', 'phone', useNoSummary),
   group('about', 'About & help', 'info', useAboutSummary),
 ];

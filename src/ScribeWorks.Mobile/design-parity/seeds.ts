@@ -308,8 +308,8 @@ export async function seedSignedIn(): Promise<Partial<Services>> {
     deviceId: 'd1',
     me: {
       signedIn: true,
-      name: 'Joel Dickson',
-      email: 'joel@example.com',
+      name: 'Priya Shah',
+      email: 'priya@example.com',
       photoUrl: null,
       state: 'approved',
       isAdmin: false,

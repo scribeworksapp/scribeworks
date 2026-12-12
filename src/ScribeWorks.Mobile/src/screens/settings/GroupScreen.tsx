@@ -1,6 +1,6 @@
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, type ComponentRef, type MutableRefObject, type ReactNode } from 'react';
-import { ScrollView, StyleSheet } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { GroupScrollProvider, useGroupScroll } from '../../settings/SettingsAnchor';
 import { findGroup, settingsSections, useVisibleSections } from '../../settings/registry';
 import { SectionHeader, space, useTheme } from '../../theme';
@@ -59,10 +59,10 @@ export function GroupScreen() {
         <GroupScrollProvider scrollTo={(y) => scrollRef.current?.scrollTo({ y, animated: false })}>
           {group.sections
             .filter((id) => visible.has(id))
-            .map((id) => {
+            .map((id, index) => {
               const { Component, header } = settingsSections[id];
               return (
-                <GroupSection key={id} header={header}>
+                <GroupSection key={id} header={header} first={index === 0}>
                   <Component />
                 </GroupSection>
               );
@@ -74,10 +74,20 @@ export function GroupScreen() {
   );
 }
 
-function GroupSection({ header, children }: { header: string | null; children: ReactNode }) {
+// A header brings its own space above; a section without one needs a gap from the card before it.
+function GroupSection({
+  header,
+  first,
+  children,
+}: {
+  header: string | null;
+  first: boolean;
+  children: ReactNode;
+}) {
   return (
     <>
       {header ? <SectionHeader label={header} /> : null}
+      {!header && !first ? <View style={styles.gap} /> : null}
       {children}
     </>
   );
@@ -85,4 +95,5 @@ function GroupSection({ header, children }: { header: string | null; children: R
 
 const styles = StyleSheet.create({
   content: { paddingHorizontal: space.edge, paddingBottom: space.xl },
+  gap: { height: space.l },
 });
