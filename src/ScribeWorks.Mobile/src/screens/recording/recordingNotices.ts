@@ -83,7 +83,8 @@ function pipelineStatus(input: NoticeInput): StatusLineModel | undefined {
   const pct = Math.round(shown * 100);
   // Transcribing and finding speakers show the bar from 0 to 100 so the line does not grow when the stage starts.
   const progress = shown;
-  // Uploads report no progress (it stays 0), so their bar shows only between 0 and 1.
+  // Uploads report no progress: the value is what the last stage left (1 after transcribing, 0 after a restart), so a bar
+  // there would be false. Only a value between 0 and 1 gets one.
   const uploadProgress = input.progress > 0 && input.progress < 1 ? input.progress : undefined;
   const phoneSkipped =
     input.phoneSpeakers?.state === 'skipped' || input.phoneSpeakers?.state === 'failed';
