@@ -82,8 +82,11 @@ function expectUsage(view: UsageView) {
     expect(keys(row)).toEqual(['costLabel', 'name', 'recordings', 'tokensLabel']);
 }
 
+// Only the phone calls quick setup; its golden test is the phone's src/core/admin/adminSetupApi.golden.test.ts.
+const phoneOnly = ['quick-setup-request.json', 'quick-setup.json'];
+
 describe('golden files in src/contracts/ai', () => {
-  const files = readdirSync(folder);
+  const files = readdirSync(folder).filter((f) => !phoneOnly.includes(f));
 
   it('has every golden file this test covers', () => {
     expect(files.length).toBe(24);
