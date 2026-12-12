@@ -1,12 +1,19 @@
 import { useEffect, useMemo, useRef } from 'react';
+import { languages } from '../../core/languages/languages';
 import { useModelStore } from '../../screens/settings/sections/modelControls';
 import type { StepContext } from '../../settings/types';
-import { phoneLanguage } from '../bestModel';
 import type { StepBodyProps } from '../stepTypes';
 import { StepSection } from '../StepSection';
 import { WizardFrame } from '../WizardFrame';
 
-// The languages section. A phone set to a language Whisper has starts on it.
+// The phone's own language as a code of the language table, or null when the table lacks it.
+function phoneCode(locale: string): string | null {
+  const code = locale.split(/[-_]/)[0].toLowerCase();
+  return languages.some((language) => language.code === code) ? code : null;
+}
+
+// The languages section. On a first run with an empty list the phone's own language is added and on. Skip puts the
+// list back to exactly what it was when the step opened; Next keeps it.
 export function LanguagesStep({ mode, progress, next, skip, close }: StepBodyProps) {
   const models = useModelStore();
   const step = useMemo<StepContext>(
@@ -14,20 +21,15 @@ export function LanguagesStep({ mode, progress, next, skip, close }: StepBodyPro
     [mode, next],
   );
 
-  // First run: a phone set to a language Whisper has starts on it (D16). Skip puts Detect back unless it was changed.
-  const prePicked = useRef<string | null>(null);
+  const opened = useRef(models.languages());
   useEffect(() => {
-    if (mode !== 'first' || models.language() !== 'detect') return;
-    const code = phoneLanguage(Intl.DateTimeFormat().resolvedOptions().locale);
-    if (!code) return;
-    prePicked.current = code;
-    void models.setLanguage(code);
+    if (mode !== 'first' || opened.current.length > 0) return;
+    const code = phoneCode(Intl.DateTimeFormat().resolvedOptions().locale);
+    if (code) void models.setLanguages([{ code, on: true }]);
   }, [mode, models]);
 
   const onSkip = () => {
-    if (prePicked.current !== null && models.language() === prePicked.current) {
-      void models.setLanguage('detect');
-    }
+    void models.setLanguages(opened.current);
     skip();
   };
 

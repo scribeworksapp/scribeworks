@@ -58,6 +58,30 @@ describe('FinishSetupCard', () => {
     expect(screen.queryByTestId('finish-setup-item-cleanup')).toBeNull();
   });
 
+  it('LanguagesAndSpeechModelAreTwoRowsThatOpenTheirOwnSteps', async () => {
+    await renderCard({
+      steps: {
+        welcome: 'done',
+        languages: 'skipped',
+        'speech-model': 'skipped',
+        permissions: 'done',
+        upload: 'done',
+        done: 'done',
+      },
+    });
+    const languages = screen.getByTestId('finish-setup-item-languages');
+    expect(languages).toHaveTextContent(/Languages/);
+    expect(languages).toHaveTextContent(/The ones you speak in recordings/);
+    const model = screen.getByTestId('finish-setup-item-speech-model');
+    expect(model).toHaveTextContent(/Speech model/);
+    expect(model).toHaveTextContent(/Pick one that fits your languages/);
+    expect(screen.queryByText('Language and speech model')).toBeNull();
+    await fireEvent.press(languages);
+    expect(mockPush).toHaveBeenLastCalledWith('/setup?step=languages&mode=single');
+    await fireEvent.press(model);
+    expect(mockPush).toHaveBeenLastCalledWith('/setup?step=speech-model&mode=single');
+  });
+
   it('NothingWhenThereAreNoItems', async () => {
     await renderCard({}, { models: createFakeModelStore() });
     expect(screen.queryByText('Finish setting up')).toBeNull();
