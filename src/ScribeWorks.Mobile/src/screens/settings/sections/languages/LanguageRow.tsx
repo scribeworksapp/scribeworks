@@ -1,3 +1,4 @@
+import { useCallback, useRef, useState } from 'react';
 import { StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
@@ -22,7 +23,7 @@ import {
   useReduceMotion,
   useTheme,
 } from '../../../../theme';
-import { dropIndex, shiftFor } from './dragOrder';
+import { dropIndex, releaseDrag, shiftFor } from './dragOrder';
 
 // What every row of the list shares while one is held: which row, how far it moved, where it would land, and how tall
 // each row is. Shared values, so a drag moves rows without a React render.
@@ -33,15 +34,28 @@ export interface DragState {
   // Which gesture holds the row: 1 the grip, 2 a long press on the row. The other one ignores the touch.
   owner: SharedValue<number>;
   heights: SharedValue<number[]>;
+  // Records one row's height. The list keeps the array in a ref and hands the UI thread a copy, so rows that lay out in
+  // the same tick can't overwrite each other.
+  setHeight(index: number, height: number): void;
 }
 
 export function useDragState(): DragState {
+  const heights = useSharedValue<number[]>([]);
+  const known = useRef<number[]>([]);
+  const setHeight = useCallback(
+    (index: number, height: number) => {
+      known.current[index] = height;
+      heights.value = [...known.current];
+    },
+    [heights],
+  );
   return {
     active: useSharedValue(-1),
     over: useSharedValue(-1),
     y: useSharedValue(0),
     owner: useSharedValue(0),
-    heights: useSharedValue<number[]>([]),
+    heights,
+    setHeight,
   };
 }
 
@@ -83,6 +97,8 @@ export function LanguageRow({
   const swipe = useSharedValue(0);
   const swipeStart = useSharedValue(0);
   const ms = reduceMotion ? 0 : durations.fast;
+  // Only a row swiped open shows its Remove button to a screen reader; the Remove action covers a closed row.
+  const [revealed, setRevealed] = useState(false);
 
   const lifted = () => play('selection');
   const drop = (from: number, to: number) => onMove(from, to);
@@ -100,17 +116,18 @@ export function LanguageRow({
     'worklet';
     if (drag.owner.value !== source) return;
     drag.y.value = dy;
-    drag.over.value = dropIndex(index, dy, drag.heights.value);
+    drag.over.value = dropIndex(index, dy, drag.heights.value, count);
   };
   const end = (source: number) => {
     'worklet';
     if (drag.owner.value !== source) return;
-    const to = drag.over.value;
-    drag.owner.value = 0;
-    drag.active.value = -1;
-    drag.over.value = -1;
-    drag.y.value = 0;
-    if (to !== index) runOnJS(drop)(index, to);
+    const to = releaseDrag(drag, index, settle);
+    if (to !== null) runOnJS(drop)(index, to);
+  };
+  // Dropped where it was: the held row slides back, then the state clears.
+  const settle = (done: () => void) => {
+    'worklet';
+    drag.y.value = withTiming(0, { duration: ms }, () => done());
   };
 
   const gripGesture = Gesture.Pan()
@@ -132,7 +149,9 @@ export function LanguageRow({
       swipe.value = Math.max(-removeWidth, Math.min(0, swipeStart.value + e.translationX));
     })
     .onEnd(() => {
-      swipe.value = withTiming(swipe.value < -removeWidth / 2 ? -removeWidth : 0, { duration: ms });
+      const open = swipe.value < -removeWidth / 2;
+      swipe.value = withTiming(open ? -removeWidth : 0, { duration: ms });
+      runOnJS(setRevealed)(open);
     });
   const rowGesture = Gesture.Simultaneous(swipeGesture, holdGesture);
 
@@ -143,8 +162,9 @@ export function LanguageRow({
     }
     const shift =
       held < 0 ? 0 : shiftFor(index, held, drag.over.value, drag.heights.value[held] ?? 0);
+    // Nothing held: the rows are already in their places, so they don't slide.
     return {
-      transform: [{ translateY: withTiming(shift, { duration: ms }) }],
+      transform: [{ translateY: held < 0 ? 0 : withTiming(shift, { duration: ms }) }],
       zIndex: 0,
       elevation: 0,
       opacity: 1,
@@ -153,9 +173,7 @@ export function LanguageRow({
   const slide = useAnimatedStyle(() => ({ transform: [{ translateX: swipe.value }] }));
 
   const onLayout = (event: LayoutChangeEvent) => {
-    const next = [...drag.heights.value];
-    next[index] = event.nativeEvent.layout.height;
-    drag.heights.value = next;
+    drag.setHeight(index, event.nativeEvent.layout.height);
   };
 
   const actions = [
@@ -179,7 +197,11 @@ export function LanguageRow({
         place,
       ]}
     >
-      <View style={[styles.remove, { backgroundColor: colors.danger }]}>
+      <View
+        style={[styles.remove, { backgroundColor: colors.danger }]}
+        accessibilityElementsHidden={!revealed}
+        importantForAccessibility={revealed ? 'auto' : 'no-hide-descendants'}
+      >
         <Tappable
           shape="row"
           accessibilityRole="button"

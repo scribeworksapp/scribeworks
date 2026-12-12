@@ -104,7 +104,16 @@ describe('LanguagesSection', () => {
 
   it('RemoveButtonRemovesTheRow', async () => {
     const { models } = await renderSection(englishThai);
-    await fireEvent.press(screen.getByRole('button', { name: 'Remove Thai' }));
+    // A closed row hides its Remove button from a screen reader; the Remove action covers it.
+    expect(screen.queryByRole('button', { name: 'Remove Thai' })).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: 'Remove Thai', hidden: true }));
+    expect(models.languages()).toEqual([{ code: 'en', on: true }]);
+  });
+
+  it('HidesTheRemoveButtonFromAccessibilityWhileTheRowIsClosed, and the action still removes', async () => {
+    const { models } = await renderSection(englishThai);
+    expect(screen.queryAllByRole('button', { name: /^Remove / })).toHaveLength(0);
+    await act(async () => action('Thai', 'remove'));
     expect(models.languages()).toEqual([{ code: 'en', on: true }]);
   });
 

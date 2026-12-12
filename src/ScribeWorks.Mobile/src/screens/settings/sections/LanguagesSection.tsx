@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useLayoutEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { languageName } from '../../../core/languages/languages';
@@ -13,6 +13,7 @@ import { SettingsAnchor } from '../../../settings/SettingsAnchor';
 import { sectionTestId, type SearchEntry, type SectionModule } from '../../../settings/types';
 import { chromeText, fonts, Icon, radius, space, Tappable, type, useTheme } from '../../../theme';
 import { AddLanguageSheet } from './languages/AddLanguageSheet';
+import { clearDrag } from './languages/dragOrder';
 import { LanguageRow, useDragState } from './languages/LanguageRow';
 import { useModelStore } from './modelControls';
 
@@ -30,6 +31,23 @@ export function LanguagesSection() {
   const selected = catalog.find((m) => m.id === models.selectedId()) ?? catalog[0];
   const unknown = (code: string) => !selected.languages.includes(code);
   const fallback = defaultLanguage(list);
+  // The rows stay where the drag left them until the list has rendered in its new order; then nothing is held.
+  const order = list.map((item) => item.code).join(',');
+  useLayoutEffect(() => clearDrag(drag), [order]);
+
+  const move = (from: number, to: number) => {
+    const current = models.languages();
+    const next = moveLanguage(current, from, to);
+    if (next === current) return clearDrag(drag);
+    // A save that fails or leaves the order as it was never renders a new order, so clear here too.
+    models.setLanguages(next).then(
+      () => {
+        if (models.languages() === current) clearDrag(drag);
+      },
+      () => clearDrag(drag),
+    );
+  };
+
   const anyGreyed = list.some((item) => unknown(item.code));
 
   const subtitle = (code: string, on: boolean) => {
@@ -84,9 +102,7 @@ export function LanguagesSection() {
                   onToggle={(on) =>
                     models.setLanguages(setLanguageOn(models.languages(), item.code, on))
                   }
-                  onMove={(from, to) =>
-                    void models.setLanguages(moveLanguage(models.languages(), from, to))
-                  }
+                  onMove={move}
                   onRemove={() =>
                     void models.setLanguages(removeLanguage(models.languages(), item.code))
                   }
