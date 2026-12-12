@@ -18,6 +18,24 @@ Pending migrations run automatically on startup. The database user must be able 
 
 The EF migrations history table is created in the first schema on the connection's PostgreSQL `Search Path` (same as `dotnet ef database update` with `SCRIBEWORKS_TEST_POSTGRES`). Set `Search Path` when you want objects in a non-`public` schema.
 
+### Adding a migration
+
+A schema change needs two migrations with the same name, one for SQLite and one for Postgres. `dotnet ef` finds two
+contexts (`AppDbContext` and `PostgresAppDbContext`), so a plain `dotnet ef migrations add <Name>` stops with "More than one
+DbContext was found". Name the context each time, and make the SQLite one first, because a migration name can exist only
+once per assembly.
+
+1. SQLite. Move `src/ScribeWorks.WebApi/Data/PostgresAppDbContextFactory.cs` out of the folder and unset
+   `SCRIBEWORKS_TEST_POSTGRES`. Run
+   `SCRIBEWORKS_DB_PATH=/tmp/x.db dotnet ef migrations add <Name> --context AppDbContext --project src/ScribeWorks.WebApi`,
+   then move the file back. With the factory in place, `AppDbContext` stops with "SCRIBEWORKS_TEST_POSTGRES must be set to
+   add Postgres migrations", and with the variable set the migration lands in the Postgres folder.
+2. Postgres. Set `SCRIBEWORKS_TEST_POSTGRES` to any connection string (nothing connects to it) and run
+   `dotnet ef migrations add <Name> --context PostgresAppDbContext --output-dir Migrations/Postgres --project src/ScribeWorks.WebApi`.
+
+Dropping a column from `RecordingSegments` on SQLite with EF's `DropColumn` rebuilds the table and loses the triggers that keep
+transcript search in step. Drop the column with plain SQL in the migration's `Down`, as the `RecordingLanguages` migration does.
+
 ## Connection pooling and multiplexing
 
 Do not set `Multiplexing=true` on `SCRIBEWORKS_DB_CONNECTION`. Startup runs migrations and PostgreSQL advisory locks on the open connection; multiplexing shares physical sessions across logical operations and breaks that session affinity. Ordinary pooling (`Pooling=true`, the default) is fine.

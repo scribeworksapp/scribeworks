@@ -72,7 +72,7 @@ pnpm --dir src/ScribeWorks.Mobile run check && pnpm --dir src/ScribeWorks.Mobile
 python3 -I -m unittest discover -s store/tests      # CI's store-scripts job
 cd src/ScribeWorks.Client && pnpm run test-ct        # component tests; screenshot asserts may false-fail locally (see below)
 dotnet tool restore                               # once, for dotnet-ef
-SCRIBEWORKS_DB_PATH=/tmp/x.db dotnet ef migrations add <Name> --project src/ScribeWorks.WebApi
+SCRIBEWORKS_DB_PATH=/tmp/x.db dotnet ef migrations add <Name> --context AppDbContext --project src/ScribeWorks.WebApi   # SQLite only; each change needs a Postgres one too: docs/database.md#adding-a-migration
 docker compose -f src/docker-compose.yml up --build
 ```
 

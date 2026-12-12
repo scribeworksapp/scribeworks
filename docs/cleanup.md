@@ -63,9 +63,11 @@ server's list. Export writes the list in write-as order.
 ## On the phone
 
 The phone downloads your merged list, yours and the server's, so it can show it and keep it up to date. Whether it also
-helps the phone's own transcription depends on the speech model: the current one needs an extra vocabulary file that isn't
-downloaded today, so the phone does not use your words while transcribing yet. The server's clean-up applies them either way.
-Recordings transcribed earlier are not transcribed again.
+helps the phone's own transcription depends on the speech model. GigaSpeech 2 Thai takes your words as hints while it
+transcribes, because the app downloads the extra vocabulary file it needs. Whisper small and SenseVoice take no hints, and
+Parakeet would need that file beside it, which the app doesn't download. Whether the hints help on real Thai recordings
+isn't measured yet. The server's clean-up applies your words either way. Recordings transcribed earlier are not transcribed
+again, unless you use Transcribe again on the phone.
 
 ## Old recordings
 
