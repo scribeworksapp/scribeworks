@@ -35,6 +35,23 @@ Keys are encrypted with ASP.NET Core data protection and never leave the server.
 characters. Keep the data volume together with its key ring (the `-keys` folder beside the database file), or the stored
 keys can't be read again.
 
+## Setting up from the phone
+
+An admin can add the server's first AI provider from the phone's setup, without opening the web app. This is offered only
+while the server has no provider. The phone asks for a few things: OpenRouter with its key, or a model server you run with
+its address, and whether to use only hosts that don't keep the text (the switch in [The OpenRouter switch](#the-openrouter-switch)).
+
+The server then adds the provider and picks the models itself:
+
+- **OpenRouter.** Clean-up and Summary each have a short ordered list of recommended models in the server's code. The server
+  takes the first one OpenRouter lists that the privacy switch allows. If none is listed, it takes the cheapest allowed
+  model with a window of at least 32,000 tokens.
+- **A model server you run.** The server takes the first chat model the server lists, for both tasks.
+
+Default and Clean-up get the Clean-up pick, and Summary gets the Summary pick. The privacy switch is saved as the admin
+chose. If the key is refused, the server can't be reached or no model is usable, nothing is kept: the provider is removed
+again and no task is changed. Tuning the picks, testing models and adding more providers stay on the web, under Settings › AI.
+
 ## Local and Cloud
 
 Every provider is marked Local or Cloud. The admin sets it when adding the provider; ScribeWorks never guesses it from the
@@ -121,7 +138,8 @@ reports when it reports one, from the model's listed prices otherwise, and is "f
 ScribeWorks sets no budget or spend cap. Settings › AI shows an OpenRouter key's credit and limit; set the limit on
 OpenRouter itself.
 
-The phone shows the server's models read-only, as Local or Cloud, plus the model details of each recording.
+The phone shows the server's models read-only, as Local or Cloud, plus the model details of each recording. The one thing
+it writes is the first-provider setup above.
 
 ## Where the text goes
 
