@@ -1,13 +1,15 @@
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { whisperLanguages } from '../../../models/modelCatalog';
+import { languageName } from '../../../setup/bestModel';
 import { SettingsAnchor } from '../../../settings/SettingsAnchor';
 import { sectionTestId, type SearchEntry, type SectionModule } from '../../../settings/types';
 import { radius, SettingsRow, useTheme } from '../../../theme';
 import { OptionSheet } from '../OptionSheet';
 import { useModelStore } from './modelControls';
 
-// Settings › Languages you record in: today one Language row, for Whisper models only.
+// Settings › Languages you record in: today one Language row, for Whisper models. On Parakeet it is greyed (English only).
+// TODO: SCR-1128's list of languages replaces this file; a wizard step draws it the same way, so nothing else changes.
 export function LanguagesSection() {
   const { colors } = useTheme();
   const models = useModelStore();
@@ -15,9 +17,9 @@ export function LanguagesSection() {
 
   const catalog = models.catalog();
   const selected = catalog.find((m) => m.id === models.selectedId()) ?? catalog[0];
-  if (selected.languages !== 'multi') return null;
+  const englishOnly = selected.languages !== 'multi';
   const language = models.language();
-  const languageName = whisperLanguages.find((l) => l.code === language)?.name ?? language;
+  const shown = englishOnly ? 'English' : languageName(language);
 
   return (
     <>
@@ -28,8 +30,11 @@ export function LanguagesSection() {
         <SettingsAnchor rowId="languages.language">
           <SettingsRow
             title="Language"
-            value={languageName}
-            chevron
+            description={englishOnly ? 'English only' : 'Used when the model is Whisper'}
+            wrapDescription
+            value={shown}
+            chevron={!englishOnly}
+            disabled={englishOnly}
             onPress={() => setPicking(true)}
           />
         </SettingsAnchor>

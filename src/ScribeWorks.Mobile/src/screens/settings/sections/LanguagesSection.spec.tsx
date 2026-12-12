@@ -14,7 +14,7 @@ const renderSection = (models: ReturnType<typeof createFakeModelStore>) =>
   );
 
 describe('transcription settings', () => {
-  it('language picker only for Whisper', async () => {
+  it('ParakeetIsGreyedForANonEnglishLanguage: the Language row is greyed on Parakeet', async () => {
     const models = createFakeModelStore();
     await renderSection(models);
     expect(screen.getByText('Language')).toBeOnTheScreen();
@@ -23,8 +23,8 @@ describe('transcription settings', () => {
     await act(async () => {
       await models.select('parakeet-tdt-0.6b-int8');
     });
-    expect(screen.queryByText('Language')).not.toBeOnTheScreen();
-    expect(screen.queryByTestId('section-settings-languages')).not.toBeOnTheScreen();
+    expect(screen.getByText('English only')).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: /^Language,/ })).toBeDisabled();
   });
 
   it('picks a language', async () => {

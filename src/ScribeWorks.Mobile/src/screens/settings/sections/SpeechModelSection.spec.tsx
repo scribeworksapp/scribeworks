@@ -1,19 +1,9 @@
 import { fireEvent, render, screen, within } from '@testing-library/react-native';
-import { StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
 import type { ModelState, ModelStore } from '../../../core/transcribe/ModelStore';
 import { createFakeModelStore } from '../../../core/transcribe/fakeTranscribe';
 import { ToastProvider } from '../../../theme';
 import { ServicesProvider } from '../../../services/ServicesProvider';
 import { SpeechModelSection } from './SpeechModelSection';
-
-// The height of the row a text sits in: the first ancestor whose style sets one.
-function rowHeight(element: ReturnType<typeof screen.getByText>): number | undefined {
-  for (let node: typeof element | null = element; node; node = node.parent) {
-    const height = StyleSheet.flatten(node.props.style as StyleProp<ViewStyle>)?.height;
-    if (typeof height === 'number') return height;
-  }
-  return undefined;
-}
 
 function storeWith(state: ModelState): ModelStore {
   return { ...createFakeModelStore(), state: () => state };
@@ -31,7 +21,7 @@ const renderSection = (models: ModelStore, extra: Record<string, unknown> = {}) 
 describe('transcription settings', () => {
   it('shows download progress', async () => {
     await renderSection(storeWith({ status: 'downloading', progress: 0.42 }));
-    expect(screen.getByText(/Downloading 42%/)).toBeOnTheScreen();
+    expect(screen.getAllByText(/Downloading 42%/).length).toBeGreaterThan(0);
     expect(screen.getByRole('progressbar')).toBeOnTheScreen();
   });
 
@@ -52,19 +42,33 @@ describe('transcription settings', () => {
 
   it('shows the ready state', async () => {
     await renderSection(storeWith({ status: 'ready', progress: 1 }));
-    expect(screen.getByText(/On this phone · 375 MB · multilingual/)).toBeOnTheScreen();
+    expect(screen.getByText('Ready')).toBeOnTheScreen();
+    expect(screen.getByText(/On this phone · 375 MB · covers many languages/)).toBeOnTheScreen();
   });
 });
 
 describe('transcription settings: P6 rows and S2 sheet', () => {
-  it('TranscriptionSection: the Model row is 56 dp', async () => {
+  it('SettingsDrawsOneModelRowAndTheStepDrawsTheList: one row with the name and a state pill, whole detail', async () => {
     await renderSection(storeWith({ status: 'ready', progress: 1 }));
-    expect(rowHeight(screen.getByText('Model'))).toBe(56);
+    expect(screen.getByText('Whisper small')).toBeOnTheScreen();
+    expect(screen.getByText('Ready')).toBeOnTheScreen();
+    expect(screen.queryAllByRole('radio')).toHaveLength(0);
+    expect(screen.getByText(/On this phone/).props.numberOfLines).toBeUndefined();
+  });
+
+  it('shows a Not downloaded pill', async () => {
+    await renderSection(storeWith({ status: 'missing', progress: 0 }));
+    expect(screen.getByText('Not downloaded')).toBeOnTheScreen();
+  });
+
+  it('shows a Download failed pill', async () => {
+    await renderSection(storeWith({ status: 'failed', progress: 0 }));
+    expect(screen.getByText('Download failed')).toBeOnTheScreen();
   });
 
   it('TranscriptionSection: the Model sheet sits outside the clipped card', async () => {
     await renderSection(storeWith({ status: 'ready', progress: 1 }));
-    await fireEvent.press(screen.getByRole('button', { name: /^Model,/ }));
+    await fireEvent.press(screen.getByRole('button', { name: /^Whisper small,/ }));
     expect(screen.getByTestId('option-sheet')).toBeOnTheScreen();
     expect(
       within(screen.getByTestId('section-settings-transcription')).queryByTestId('option-sheet'),
