@@ -18,6 +18,18 @@ jest.mock('expo-router', () => {
   return { ...actual, Tabs };
 });
 
+let mockNeedsAction = false;
+jest.mock('./settings/registry', () => {
+  const actual = jest.requireActual('./settings/registry');
+  return {
+    ...actual,
+    settingsGroups: actual.settingsGroups.map((g: { id: string }) => ({
+      ...g,
+      useSummary: () => ({ text: '', needsAction: mockNeedsAction && g.id === 'recording' }),
+    })),
+  };
+});
+
 const routes = {
   '(tabs)/_layout': TabsLayout,
   '(tabs)/index': IndexTab,
@@ -26,7 +38,10 @@ const routes = {
 };
 
 describe('tab layout', () => {
-  afterEach(() => jest.restoreAllMocks());
+  afterEach(() => {
+    jest.restoreAllMocks();
+    mockNeedsAction = false;
+  });
 
   it.each(['Recordings', 'Sources', 'Settings'])(
     'TabsLayout: the %s tab has an icon and a label',
@@ -76,5 +91,21 @@ describe('tab layout', () => {
       if (padding !== undefined) paddings.push(padding);
     }
     expect(paddings).toContain(37);
+  });
+
+  it('SettingsTabShowsADotWhenSomethingNeedsAttention', async () => {
+    mockNeedsAction = true;
+
+    await renderRouter(routes);
+
+    const tab = await screen.findByLabelText(/^Settings, tab, 3 of 3, needs attention$/);
+    expect(within(tab).getAllByTestId('settings-tab-dot').length).toBeGreaterThan(0);
+  });
+
+  it('NoDotWhenNothingNeedsAttention', async () => {
+    await renderRouter(routes);
+
+    const tab = await screen.findByLabelText(/^Settings, tab, 3 of 3$/);
+    expect(within(tab).queryByTestId('settings-tab-dot')).toBeNull();
   });
 });

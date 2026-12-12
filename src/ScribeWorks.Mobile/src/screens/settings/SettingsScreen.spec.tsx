@@ -67,9 +67,10 @@ describe('SettingsScreen', () => {
     expect(mockPush).toHaveBeenLastCalledWith('/settings/account');
   });
 
-  it('TypingInSearchSwapsTheListForResults', async () => {
+  it('TypingInSearchHidesTheCardAndGroups', async () => {
     await open();
     expect(screen.getByTestId('settings-group-list')).toBeOnTheScreen();
+    expect(screen.getByTestId('settings-account-card')).toBeOnTheScreen();
     expect(screen.queryByTestId('search-results')).toBeNull();
 
     await fireEvent.changeText(screen.getByLabelText('Search settings'), 'upload');
@@ -77,10 +78,17 @@ describe('SettingsScreen', () => {
     expect(screen.getByTestId('search-results')).toHaveTextContent('results for upload');
     expect(screen.queryByTestId('settings-group-list')).toBeNull();
     expect(screen.queryByTestId('settings-account-card')).toBeNull();
+  });
+
+  it('ClearingSearchBringsThemBack', async () => {
+    await open();
+    await fireEvent.changeText(screen.getByTestId('settings-search'), 'upload');
+    expect(screen.queryByTestId('settings-group-list')).toBeNull();
 
     await fireEvent.changeText(screen.getByTestId('settings-search'), '   ');
 
     expect(screen.getByTestId('settings-group-list')).toBeOnTheScreen();
+    expect(screen.getByTestId('settings-account-card')).toBeOnTheScreen();
     expect(screen.queryByTestId('search-results')).toBeNull();
   });
 
