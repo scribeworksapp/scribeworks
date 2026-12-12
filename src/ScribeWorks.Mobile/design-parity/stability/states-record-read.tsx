@@ -5,6 +5,7 @@ import { TestItPanel } from '../../src/screens/voice/read/TestItPanel';
 import type { UseEnrolment } from '../../src/screens/voice/read/useEnrolment';
 import type { UseTestIt } from '../../src/screens/voice/read/useTestIt';
 import { space } from '../../src/theme';
+import { FinishingSteps, type StepState } from '../../src/screens/signIn/FinishingSteps';
 import type { Problem } from '../../src/screens/voice/read/problems';
 import type { ChunkResult } from '../../src/core/voice/types';
 
@@ -109,4 +110,33 @@ const styles = StyleSheet.create({
   content: { flexGrow: 1, paddingHorizontal: space.edge, gap: space.m },
   before: { textAlign: 'center' },
   after: { marginTop: 'auto' },
+  finishing: { paddingHorizontal: space.xxl, paddingTop: space.xxl, gap: space.s },
 });
+
+// The sign-in's steps (?live= is four letters, one per step: w waiting, r running, d done, f failed; a ":details" suffix adds
+// the name and email the last step is given).
+export function FinishingHarness() {
+  const [letters, extra] = (harness.live ?? 'wwww').split(':');
+  const state = (i: number) =>
+    ({ w: 'waiting', r: 'running', d: 'done', f: 'failed' })[letters[i]] as StepState;
+  return (
+    <View style={styles.finishing}>
+      <View testID="finishing-wrap">
+        <FinishingSteps
+          server={state(0)}
+          signedIn={state(1)}
+          phoneKey={state(2)}
+          ready={state(3)}
+          host="scribe.example.com"
+          {...(extra === 'details'
+            ? {
+                name: 'Alexandria Montgomery-Fischer',
+                email: 'alexandria.montgomery-fischer@example.com',
+              }
+            : {})}
+        />
+      </View>
+      <Text testID="finishing-after">New accounts wait until an admin approves them.</Text>
+    </View>
+  );
+}

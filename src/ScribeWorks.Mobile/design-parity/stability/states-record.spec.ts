@@ -174,3 +174,62 @@ test('the voice sweeps reach their states', async ({ page }) => {
     await expect(page.getByTestId('test-it-panel'), live).toContainText(text);
   }
 });
+
+// Settings' Voice profile row, before the page loads, when loading failed, and in each state of the page: the row and the
+// speaker models row under it keep their place.
+test('stab-states-record-voice-row: the row keeps its size in every state', async ({ page }) => {
+  await expectStableLayout(page, {
+    screen: 'stab-states-record-voice-row',
+    values: ['loading', 'error', 'ready', 'none', 'off', 'needs-consent', 'needs-remake'],
+    watch: ['voice-profile-row', 'speaker-models-row'],
+    widths,
+    fontScales,
+  });
+  await page.goto('/?screen=stab-states-record-voice-row&live=needs-consent&width=412&fontScale=1');
+  await expect(page.getByTestId('voice-profile-row')).toContainText('Sign again');
+  await page.goto('/?screen=stab-states-record-voice-row&live=loading&width=412&fontScale=1');
+  await expect(page.getByTestId('voice-profile-row')).not.toContainText('On');
+});
+
+// Connect a recorder: the line under "Find it" says the same number of lines while looking and when nothing was found.
+test('stab-states-record-plaud: looking and none found take the same room', async ({ page }) => {
+  await expectStableLayout(page, {
+    screen: 'stab-states-record-plaud',
+    values: ['scanning', 'none'],
+    watch: ['step-find'],
+    widths: [...widths, 380, 392, 404, 420],
+    fontScales: [1, 1.15, 1.3],
+  });
+  await page.goto('/?screen=stab-states-record-plaud&live=none&width=412&fontScale=1');
+  await expect(page.getByText('No recorder found').last()).toBeVisible();
+  await page.goto('/?screen=stab-states-record-plaud&live=scanning&width=412&fontScale=1');
+  await expect(page.getByText('Looking for a recorder').last()).toBeVisible();
+});
+
+// The sign-in form before and after an address is typed.
+test('stab-states-record-signin: typing an address moves nothing', async ({ page }) => {
+  await expectStableLayout(page, {
+    screen: 'stab-states-record-signin',
+    values: ['idle', 'typed'],
+    watch: ['sign-in-server-input', 'sign-in-google', 'sign-in-self-host'],
+    widths,
+    fontScales,
+  });
+});
+
+// The sign-in steps as the screen shows them: the phone key running, then all done (the name and email come with the
+// last step and may wrap; reported). A failed step is not drawn by the screen, and its "Failed" wraps the longest heading at
+// 360 dp x1.3 (reported), so it is swept only where it fits.
+test('stab-states-record-finishing: the steps keep their place as they turn', async ({ page }) => {
+  await expectStableLayout(page, {
+    screen: 'stab-states-record-finishing',
+    values: ['ddrw', 'dddd', 'rwww', 'drww', 'dddr', 'dfww', 'fwww'],
+    watch: ['finishing-wrap', 'finishing-note', 'finishing-after'],
+    widths,
+    fontScales,
+  });
+  await page.goto('/?screen=stab-states-record-finishing&live=dddd&width=412&fontScale=1');
+  await expect(page.getByTestId('finishing-step-ready-done')).toBeVisible();
+  await page.goto('/?screen=stab-states-record-finishing&live=dfww&width=412&fontScale=1');
+  await expect(page.getByText('Signed in · Failed')).toBeVisible();
+});
