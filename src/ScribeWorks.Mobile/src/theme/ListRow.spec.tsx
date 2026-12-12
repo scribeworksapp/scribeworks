@@ -12,7 +12,7 @@ describe('ListRow', () => {
     );
 
     expect(screen.getByTestId('one')).toHaveStyle({ height: 48 });
-    expect(screen.getByTestId('two')).toHaveStyle({ height: 58 });
+    expect(screen.getByTestId('two')).toHaveStyle({ minHeight: 58 });
     expect(screen.getByTestId('forced')).toHaveStyle({ height: 58 });
   });
 
@@ -24,7 +24,7 @@ describe('ListRow', () => {
       </>,
     );
 
-    expect(screen.getByTestId('with')).toHaveStyle({ height: 56 });
+    expect(screen.getByTestId('with')).toHaveStyle({ minHeight: 56 });
     expect(screen.getByText('Synced 2 min ago')).toBeOnTheScreen();
     expect(screen.getByTestId('without')).toHaveStyle({ height: 48 });
   });

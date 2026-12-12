@@ -486,7 +486,9 @@ describe('RecordingsScreen', () => {
     const { recording } = await repo.add({ ...base, externalId: 'a', title: 'Design review' });
     await renderHome(repo);
 
-    expect(await screen.findByTestId(`recording-row-${recording.id}`)).toHaveStyle({ height: 58 });
+    expect(await screen.findByTestId(`recording-row-${recording.id}`)).toHaveStyle({
+      minHeight: 58,
+    });
   });
 
   it('RecordingsScreen: the record button plays the medium haptic', async () => {

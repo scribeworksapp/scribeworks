@@ -38,6 +38,9 @@ type RowFrameProps = Omit<ListRowProps, 'lines'> & {
   detailWidest?: string;
 };
 
+// The title and the detail, at normal text size.
+const twoLineText = type.body.lineHeight + type.small.lineHeight;
+
 function RowFrame({
   title,
   detail,
@@ -95,7 +98,13 @@ function RowFrame({
       {chevron ? <Icon name="forward" color={colors.inkMuted} size={20} /> : null}
     </>
   );
-  const frame = [styles.row, wrapDetail ? [styles.wrapped, { minHeight: height }] : { height }];
+  // Two lines keep their room above and below at every text size: the row is `height` at normal size and grows with the
+  // text, so a bar drawn over its bottom edge never touches the words.
+  const twoLines = { minHeight: height, paddingVertical: (height - twoLineText) / 2 };
+  const frame = [
+    styles.row,
+    wrapDetail ? [styles.wrapped, { minHeight: height }] : detail ? twoLines : { height },
+  ];
   if (!onPress && !busy && !disabled) {
     return (
       <View testID={testID} style={frame}>
