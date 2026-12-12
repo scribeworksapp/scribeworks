@@ -25,23 +25,20 @@ function hostOf(serverUrl: string): string {
   }
 }
 
-// P1: the first step of the first-run wizard. "Not now" stops setup here, so the card lists the core steps (D2).
-export function WelcomeStep({ progress, next, close }: StepBodyProps) {
-  const { session, setup } = useServices();
+// P1: the first step of the first-run wizard. "Not now" is a skip: the wizard decides what that records (first run stops here, so the card lists the core steps).
+export function WelcomeStep({ progress, next, skip, close }: StepBodyProps) {
+  const { session } = useServices();
   const { colors } = useTheme();
   const current = useSyncExternalStore(session.subscribe, session.get);
   const first = current?.me.name?.split(' ')[0];
   const host = current ? hostOf(current.serverUrl) : null;
-  const notNow = () => {
-    void setup.stop('welcome').then(close);
-  };
   return (
     <WizardFrame
       testID="step-welcome"
       progress={progress}
       heading={first ? `Welcome, ${first}` : 'Welcome'}
       primary={{ label: 'Set up', onPress: next }}
-      secondary={{ label: 'Not now', onPress: notNow }}
+      secondary={{ label: 'Not now', onPress: skip }}
       onClose={close}
     >
       <Image

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { fireEvent, render, screen } from '@testing-library/react-native';
 import { createFakeSessionStore } from '../../core/session/fakeSessionStore';
 import { createFakeSetupStore } from '../../core/setup/fakeSetupStore';
 import { ServicesProvider } from '../../services/ServicesProvider';
@@ -22,18 +22,19 @@ async function renderStep() {
   const setup = createFakeSetupStore({ seen: false, steps: {} });
   const next = jest.fn();
   const close = jest.fn();
+  const skip = jest.fn();
   await render(
     <ServicesProvider overrides={{ setup, session }}>
       <WelcomeStep
         mode="first"
         progress={{ index: 0, count: 5 }}
         next={next}
-        skip={jest.fn()}
+        skip={skip}
         close={close}
       />
     </ServicesProvider>,
   );
-  return { setup, next, close };
+  return { setup, next, close, skip };
 }
 
 describe('WelcomeStep', () => {
@@ -48,11 +49,13 @@ describe('WelcomeStep', () => {
   });
 
   it('NotNowStopsAtWelcome', async () => {
-    const { setup, close, next } = await renderStep();
+    const { setup, skip, close, next } = await renderStep();
+    const before = setup.get();
     await fireEvent.press(await screen.findByText('Not now'));
-    await waitFor(() => expect(close).toHaveBeenCalledTimes(1));
-    expect(setup.get().stoppedAt).toBe('welcome');
+    expect(skip).toHaveBeenCalledTimes(1);
+    expect(close).not.toHaveBeenCalled();
     expect(next).not.toHaveBeenCalled();
+    expect(setup.get()).toBe(before);
   });
 
   it('SetUpMovesOn', async () => {

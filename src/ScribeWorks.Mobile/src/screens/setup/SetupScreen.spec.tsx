@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react-nativ
 import type { ApiFailure } from '../../core/upload/RecordingsApi';
 import { createFakeAdminSetupApi } from '../../core/admin/fakeAdminSetupApi';
 import { createFakeSessionStore } from '../../core/session/fakeSessionStore';
+import { cardItems } from '../../core/setup/cardItems';
 import { createFakeSetupStore } from '../../core/setup/fakeSetupStore';
 import { ServicesProvider } from '../../services/ServicesProvider';
 import { screenTestIds } from '../screenTestIds';
@@ -118,11 +119,11 @@ describe('SetupScreen', () => {
     await screen.findByText('Which languages do you speak in recordings?');
     await fireEvent.press(screen.getByTestId('wizard-close'));
 
-    // Asks first: nothing is recorded and nothing has moved.
+    // Asks first: nothing has moved, and the store already knows the step on screen.
     expect(await screen.findByText('Stop setting up?')).toBeTruthy();
-    expect(setup.get().stoppedAt).toBeNull();
+    expect(setup.get().stoppedAt).toBe('languages');
     await fireEvent.press(screen.getByText('Keep going'));
-    expect(setup.get().stoppedAt).toBeNull();
+    expect(setup.get().stoppedAt).toBe('languages');
     expect(screen.getByText('2 of 5')).toBeTruthy();
 
     await fireEvent.press(screen.getByTestId('wizard-close'));
@@ -221,5 +222,85 @@ describe('SetupScreen', () => {
     await fireEvent.press(screen.getByTestId('wizard-primary'));
     await waitFor(() => expect(mockBack).toHaveBeenCalled());
     expect(setup.get().steps.cleanup).toBeDefined();
+  });
+
+  const facts = {
+    isAdmin: false,
+    platform: 'android' as const,
+    modelReady: true,
+    modelFailed: false,
+    micAllowed: true,
+    languageSet: true,
+    adminSteps: null,
+  };
+  const renderWizard = (setup: ReturnType<typeof createFakeSetupStore>) =>
+    render(
+      <ServicesProvider overrides={{ setup, session, adminSetup: createFakeAdminSetupApi() }}>
+        <SetupScreen />
+      </ServicesProvider>,
+    );
+
+  it('NotNowGoesToRecordingsWithoutAsking', async () => {
+    const setup = createFakeSetupStore({ seen: false, steps: {} });
+    await renderWizard(setup);
+    await fireEvent.press(await screen.findByText('Not now'));
+    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/'));
+    expect(screen.queryByText('Stop setting up?')).toBeNull();
+    expect(setup.get().stoppedAt).toBe('welcome');
+    expect(setup.get().seen).toBe(true);
+    expect(cardItems(setup.get(), facts).map((i) => i.step)).toEqual(
+      expect.arrayContaining(['languages', 'permissions', 'upload']),
+    );
+  });
+
+  it('NotNowInAgainModeRecordsNothing', async () => {
+    mockParams = { mode: 'again' };
+    const setup = createFakeSetupStore();
+    const before = setup.get();
+    await renderWizard(setup);
+    await fireEvent.press(await screen.findByText('Not now'));
+    await waitFor(() => expect(mockBack).toHaveBeenCalled());
+    expect(screen.queryByText('Stop setting up?')).toBeNull();
+    expect(setup.get()).toBe(before);
+  });
+
+  it('AKilledWizardLeavesTheUnreachedStepsOnTheCard', async () => {
+    const setup = createFakeSetupStore({ seen: true, steps: {} });
+    const view = await renderWizard(setup);
+    await fireEvent.press(await screen.findByText('Set up'));
+    await screen.findByText('Which languages do you speak in recordings?');
+    await fireEvent.press(screen.getByText('Skip'));
+    await screen.findByText('Let ScribeWorks record and finish the work');
+    await view.unmount();
+    expect(setup.get().stoppedAt).toBe('permissions');
+    const items = cardItems(setup.get(), { ...facts, micAllowed: false }).map((i) => i.step);
+    expect(items).toEqual(expect.arrayContaining(['languages', 'permissions', 'upload']));
+  });
+
+  it('AFinishedWizardLeavesNoCoreStepOnTheCard', async () => {
+    const setup = createFakeSetupStore({ seen: false, steps: {} });
+    await renderWizard(setup);
+    await fireEvent.press(await screen.findByText('Set up'));
+    await screen.findByText('Which languages do you speak in recordings?');
+    await fireEvent.press(screen.getByText('Next'));
+    await screen.findByText('Let ScribeWorks record and finish the work');
+    await fireEvent.press(screen.getByText('Next'));
+    await screen.findByText('What leaves this phone');
+    await fireEvent.press(screen.getByText('Next'));
+    await fireEvent.press(await screen.findByText('Finish'));
+    await waitFor(() => expect(mockBack).toHaveBeenCalled());
+    const steps = cardItems(setup.get(), facts).map((i) => i.step);
+    expect(setup.get().stoppedAt).toBe('done');
+    for (const core of ['languages', 'permissions', 'upload']) expect(steps).not.toContain(core);
+  });
+
+  it('AgainModeDoesNotChangeWhereItStopped', async () => {
+    mockParams = { mode: 'again' };
+    const setup = createFakeSetupStore({ stoppedAt: 'upload' });
+    await renderWizard(setup);
+    await screen.findByText('1 of 5');
+    await fireEvent.press(screen.getByTestId('wizard-primary'));
+    await screen.findByText('2 of 5');
+    expect(setup.get().stoppedAt).toBe('upload');
   });
 });

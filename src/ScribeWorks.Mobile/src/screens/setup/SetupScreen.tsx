@@ -45,10 +45,25 @@ export function SetupScreen() {
     return () => sub.remove();
   }, [askFirst]);
 
+  // First run: the store always knows the step on screen, so a killed app leaves the unreached steps on the card.
+  const shown = mode === 'first' ? id : null;
+  useEffect(() => {
+    if (shown) void setup.stop(shown);
+  }, [shown, setup]);
+
   if (!sequence || !id) return <View testID={screenTestIds.setup} style={{ flex: 1 }} />;
 
   const Body = stepBodies[id];
   const advance = async (outcome: 'done' | 'skipped') => {
+    // "Not now" on Welcome: the person has said no, so stop here without asking.
+    if (id === 'welcome' && outcome === 'skipped') {
+      if (mode === 'first') {
+        await setup.stop('welcome');
+        await setup.markSeen();
+        router.replace('/');
+      } else leave();
+      return;
+    }
     if (mode !== 'again' || outcome === 'done') await setup.setStep(id, outcome);
     if (index + 1 < sequence.length) {
       setIndex(index + 1);
