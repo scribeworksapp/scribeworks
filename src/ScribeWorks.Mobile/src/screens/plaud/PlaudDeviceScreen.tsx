@@ -135,11 +135,6 @@ export function PlaudDeviceScreen() {
   const battery = nearby?.batteryPct ?? info.batteryPct;
   const states = deviceRowStates(items, nearby?.state === 'copying');
   const newCount = states.filter((s) => s !== 'copied').length;
-  const hasFacts =
-    nearby !== undefined ||
-    battery !== undefined ||
-    info.storageUsedPct !== undefined ||
-    Boolean(info.firmware);
   const saveFailed = () => toast.show("Couldn't save that. Try again.", { tone: 'error' });
 
   const forget = () => {
@@ -188,16 +183,14 @@ export function PlaudDeviceScreen() {
         testID={screenTestIds.plaudDevice}
       >
         <View style={styles.facts} testID="device-facts">
-          {hasFacts ? (
-            // A zero-width line of the facts' own size: the line is as tall as its text even while only the pill is there.
-            <Text
-              style={[type.small, styles.factsHeight]}
-              accessibilityElementsHidden
-              importantForAccessibility="no-hide-descendants"
-            >
-              {'\u200b'}
-            </Text>
-          ) : null}
+          {/* A zero-width line of the facts' own size: the line is as tall as its text even while nothing has arrived. */}
+          <Text
+            style={[type.small, styles.factsHeight]}
+            accessibilityElementsHidden
+            importantForAccessibility="no-hide-descendants"
+          >
+            {'\u200b'}
+          </Text>
           {nearby ? <Pill tone="ok" text="Nearby" /> : null}
           {battery === undefined ? null : (
             <Text style={[type.small, styles.fixed, { color: colors.inkMuted }]}>
