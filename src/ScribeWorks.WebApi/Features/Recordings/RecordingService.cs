@@ -225,6 +225,8 @@ public class RecordingService(AppDbContext db, ICurrentUser currentUser, IRecord
         var hasAudio = r.AudioBlobKey != null;
         var ownerName = await db.Users.AsNoTracking().Where(u => u.Id == r.UserId).Select(u => u.Name).SingleAsync();
         var speakers = await speakersView.BuildAsync(r, segments);
+        var languages = RecordingLanguages.For(r, segments);
+        var tagOf = RecordingLanguages.Tagger(r, segments, languages);
         return new RecordingPageView(
             r.Id,
             r.Title,
@@ -241,13 +243,10 @@ public class RecordingService(AppDbContext db, ICurrentUser currentUser, IRecord
             r.StartedFrom == RecordingStartedFrom.LockScreen,
             r.Engine,
             r.Language,
-            // S1135 flags every to-do note; this one marks where the languages view is filled.
-#pragma warning disable S1135
-            null, // TODO: the languages view: its labels, the main language and the shares of words.
-#pragma warning restore S1135
+            languages,
             hasAudio ? $"/api/recordings/{r.Id}/audio" : null,
             hasAudio ? RecordingLabels.Audio(r.AudioContentType!, r.AudioBytes ?? 0) : null,
-            segments.Select(s => new SegmentView(s.Index, (int)s.StartMs, (int)s.EndMs, RecordingLabels.Clock(s.StartMs), s.Text, speakers.SpeakerOfSegment.GetValueOrDefault(s.Index), null)).ToList(),
+            segments.Select(s => new SegmentView(s.Index, (int)s.StartMs, (int)s.EndMs, RecordingLabels.Clock(s.StartMs), s.Text, speakers.SpeakerOfSegment.GetValueOrDefault(s.Index), tagOf(s))).ToList(),
             speakers.Speakers,
             read.IsOwner ? "owner" : "viewer",
             ownerName,
