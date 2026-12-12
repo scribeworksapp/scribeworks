@@ -273,17 +273,24 @@ describe('createSherpaDecoder', () => {
       expect(sizes(instance)).toEqual([4 * 16000, 12 * 16000]);
     });
 
-    it('SherpaDecoder_WhenTheLimitIsMissedByTwo_ShouldStillRetry', async () => {
-      const instance = engine({ text: 'a', lang: 'th', tokens: 22 }, { text: 'ab', lang: 'th' });
+    it('SherpaDecoder_WhenTheDecodeIsOneUnderTheCap_ShouldNotRetry', async () => {
+      const instance = engine({ text: 'a', lang: 'th', tokens: 23 });
+      const decoder = await createSherpaDecoder(whisper);
+      await decoder.decode(seconds(4), ['th']);
+      expect(instance.transcribeSamples).toHaveBeenCalledTimes(1);
+    });
+
+    it('SherpaDecoder_WhenTheDecodeIsExactlyAtTheCap_ShouldRetry', async () => {
+      const instance = engine({ text: 'a', lang: 'th', tokens: 24 }, { text: 'ab', lang: 'th' });
       const decoder = await createSherpaDecoder(whisper);
       await decoder.decode(seconds(4), ['th']);
       expect(instance.transcribeSamples).toHaveBeenCalledTimes(2);
     });
 
-    it('SherpaDecoder_WhenTheLimitIsMissedByThree_ShouldNotRetry', async () => {
-      const instance = engine({ text: 'a', lang: 'th', tokens: 21 });
+    it('SherpaDecoder_WhenAOneSecondPhraseHasFourTokens_ShouldDecodeOnce', async () => {
+      const instance = engine({ text: 'good day', lang: 'en', tokens: 4 });
       const decoder = await createSherpaDecoder(whisper);
-      await decoder.decode(seconds(4), ['th']);
+      await decoder.decode(seconds(1), ['en']);
       expect(instance.transcribeSamples).toHaveBeenCalledTimes(1);
     });
 
@@ -488,6 +495,58 @@ describe('createSherpaDecoder', () => {
       expect(instance.transcribeSamples).toHaveBeenCalled();
       expect(warn.mock.calls.flat().join(' ')).not.toContain('kab');
       warn.mockRestore();
+    });
+
+    describe('the Thai model', () => {
+      const thai = { ...parakeet, id: 'gigaspeech2-thai', engine: 'transducer' as const };
+      const thaiTokens = '▁ก 1\nข 2\n';
+      function thaiSetup(present: boolean, text = thaiTokens) {
+        const written: Record<string, string> = {};
+        const files: HotwordFiles = {
+          exists: async (path) => present && path === '/m/p/bpe.vocab',
+          read: async () => text,
+          write: async (path, content) => void (written[path] = content),
+        };
+        return { files, written, words: ['กข'] };
+      }
+
+      it('SherpaDecoder_WhenThaiAndAWordItsTokensCanSpell_ShouldPassHotwordsFileModelingUnitBpeAndBpeVocab', async () => {
+        engine({ text: '', lang: '' });
+        const { files, words, written } = thaiSetup(true);
+        await createSherpaDecoder(thai, { words, files });
+        expect(stt.createSTT).toHaveBeenCalledWith({
+          modelPath: { type: 'file', path: '/m/p' },
+          modelType: 'transducer',
+          numThreads: 4,
+          hotwordsFile: '/m/p/hotwords.txt',
+          hotwordsScore: 1.5,
+          modelingUnit: 'bpe',
+          bpeVocab: '/m/p/bpe.vocab',
+        });
+        expect(written['/m/p/hotwords.txt']).toBe('กข\n');
+      });
+
+      it('SherpaDecoder_WhenThaiAndNoWords_ShouldPassNoHotwordOptions', async () => {
+        engine({ text: '', lang: '' });
+        const { files } = thaiSetup(true);
+        await createSherpaDecoder(thai, { words: [], files });
+        const config = stt.createSTT.mock.calls[0]![0];
+        expect(config.hotwordsFile).toBeUndefined();
+        expect(config.bpeVocab).toBeUndefined();
+      });
+
+      it('SherpaDecoder_WhenThaiAndInitWithHotwordsThrows_ShouldLoadWithoutThem', async () => {
+        const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+        stt.createSTT.mockRejectedValueOnce(new Error('bad vocab กข'));
+        engine({ text: 'ok', lang: '' });
+        const { files, words } = thaiSetup(true);
+        const decoder = await createSherpaDecoder(thai, { words, files });
+        expect(stt.createSTT).toHaveBeenCalledTimes(2);
+        expect(stt.createSTT.mock.calls[1]![0].hotwordsFile).toBeUndefined();
+        expect((await decoder.decode(new Float32Array(160), ['th'])).text).toBe('ok');
+        expect(warn.mock.calls.flat().join(' ')).not.toContain('กข');
+        warn.mockRestore();
+      });
     });
   });
 });

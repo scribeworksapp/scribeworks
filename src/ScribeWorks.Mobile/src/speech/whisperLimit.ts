@@ -5,9 +5,6 @@ import { TARGET_RATE } from './phraseSegmenter';
 // count.
 export const TOKENS_PER_SECOND = 6;
 
-// A decode this close to the cap (or on it) was cut off.
-export const LIMIT_MARGIN = 2;
-
 // The padded retry is three times the phrase, and never longer than Whisper's own window.
 export const PAD_FACTOR = 3;
 export const MAX_PADDED_SECONDS = 28;
@@ -15,8 +12,12 @@ export const MAX_PADDED_SECONDS = 28;
 export const maxTokens = (samples: number): number =>
   Math.floor((samples / TARGET_RATE) * TOKENS_PER_SECOND);
 
-export const hitLimit = (tokens: number, samples: number): boolean =>
-  tokens > 0 && tokens >= maxTokens(samples) - LIMIT_MARGIN;
+// A decode that reached the cap was cut off: the proof's cut clips all ended exactly on it. A cap of 0 (audio under a
+// sixth of a second) is never a cut.
+export function hitLimit(tokens: number, samples: number): boolean {
+  const cap = maxTokens(samples);
+  return cap > 0 && tokens > 0 && tokens >= cap;
+}
 
 // The length in samples of the padded retry, or null when padding can't raise the cap (the phrase is already as long
 // as the window, or has no samples).

@@ -78,7 +78,7 @@ const errorKind = (error: unknown) => (error instanceof Error ? error.name : typ
 // A sherpa-onnx offline recogniser over one model; model.engine says which engine it is. The binding loads a model from a directory, so the model's files must sit in one (the model
 // store downloads them side by side).
 export interface HotwordSetup {
-  // The phone's write-as words (D7). Only a transducer uses them, and only when a bpe.vocab sits beside the model (D17).
+  // The phone's write-as words (D7). Only the transducer models (Parakeet, the Thai model) use them, and only when a bpe.vocab sits beside the model (D17).
   words: readonly string[];
   files: HotwordFiles;
 }
@@ -120,8 +120,8 @@ export async function createSherpaDecoder(
       );
       break;
     case 'transducer':
-      // The Thai model has no language to set and doesn't report one.
-      stt = await createSTT({ ...config, modelType: 'transducer' });
+      // The Thai model has no language to set and doesn't report one; it takes the person's vocabulary like Parakeet.
+      stt = await createTransducer({ ...config, modelType: 'transducer' }, directory, hotwords);
       break;
     case 'sense_voice':
       // This binding fixes SenseVoice's language when the engine is created, so it is created to detect (''); a

@@ -11,14 +11,19 @@ describe('whisperLimit', () => {
     expect(maxTokens(Math.round(seconds * 16000))).toBe(cap);
   });
 
-  it('hitLimit_WhenWithinTwoOfTheCap_ShouldBeTrue', () => {
+  it('hitLimit_WhenUnderOrAtTheCap_ShouldBeTrueOnlyAtOrOver', () => {
     const samples = 4 * 16000; // cap 24
-    expect([21, 22, 23, 24].map((n) => hitLimit(n, samples))).toEqual([false, true, true, true]);
+    expect([22, 23, 24, 25].map((n) => hitLimit(n, samples))).toEqual([false, false, true, true]);
+  });
+
+  it('hitLimit_WhenAOneSecondPhraseHasFourTokens_ShouldBeFalse', () => {
+    expect(hitLimit(4, 16000)).toBe(false);
   });
 
   it('hitLimit_WhenNothingWasDecoded_ShouldBeFalse', () => {
     expect(hitLimit(0, 0)).toBe(false);
     expect(hitLimit(0, 4000)).toBe(false);
+    expect(hitLimit(3, 2000)).toBe(false); // a cap of 0
   });
 
   it.each([
