@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { AdminSetupError, type SignUpSettings } from '../../../core/admin/AdminSetupApi';
+import { isPublicEmailDomain } from '../../../core/admin/publicEmailDomains';
 import { useServices } from '../../../services/ServicesProvider';
 import { SettingsAnchor } from '../../../settings/SettingsAnchor';
 import {
@@ -34,12 +35,12 @@ function Radio({ on, testID }: { on: boolean; testID: string }) {
   );
 }
 
-// The admin's own email domain, offered as a suggestion in the first-run step.
+// The admin's own email domain, offered as a suggestion in the first-run step. Never a public one such as gmail.com.
 function useOwnDomain(): string | null {
   const { session } = useServices();
   const current = useSyncExternalStore(session.subscribe, session.get);
   const domain = current?.me.email?.split('@')[1]?.trim().toLowerCase();
-  return domain ? domain : null;
+  return domain && !isPublicEmailDomain(domain) ? domain : null;
 }
 
 // Settings > Account & server > Who can join (P11), for admins: the sign-up choice and the allowed domains. In Settings

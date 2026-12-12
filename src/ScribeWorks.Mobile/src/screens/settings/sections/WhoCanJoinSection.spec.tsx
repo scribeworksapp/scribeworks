@@ -20,7 +20,12 @@ const view = (reason: AdminSetupView['whoCanJoin']['reason'] = null): AdminSetup
 });
 
 function setup(
-  options: { isAdmin?: boolean; signUp?: SignUpSettings; setup?: AdminSetupView } = {},
+  options: {
+    isAdmin?: boolean;
+    signUp?: SignUpSettings;
+    setup?: AdminSetupView;
+    email?: string;
+  } = {},
 ) {
   const adminSetup = createFakeAdminSetupApi({
     setup: options.setup ?? view(),
@@ -33,7 +38,7 @@ function setup(
     me: {
       signedIn: true,
       name: 'Priya Shah',
-      email: 'priya@acme.example',
+      email: options.email ?? 'priya@acme.example',
       photoUrl: null,
       state: 'approved',
       isAdmin: options.isAdmin ?? true,
@@ -175,6 +180,14 @@ describe('WhoCanJoinSection', () => {
         { mode: 'approval', allowedDomains: ['acme.example'] },
       ]);
       expect(step.next).toHaveBeenCalledTimes(1);
+    });
+
+    it('APublicEmailDomainIsNeverSuggested', async () => {
+      const { wrap } = setup({ signUp: empty, email: 'priya@gmail.com' });
+      await render(wrap(<WhoCanJoinSection step={first()} />));
+      expect(await screen.findByText('Add a domain')).toBeOnTheScreen();
+      expect(screen.queryByText('Add gmail.com')).toBeNull();
+      expect(screen.queryByText('From your own address')).toBeNull();
     });
 
     it('NextWithoutTappingDoesntSaveTheSuggestion', async () => {
