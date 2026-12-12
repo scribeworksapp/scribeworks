@@ -134,6 +134,7 @@ function Panel({ rec, onSeek, playheadMs, onShowing }: PhoneSpeakersPanelProps) 
         keyExtractor={(t) => String(t.startMs)}
         extraData={playingIndex}
         renderItem={renderItem}
+        contentContainerStyle={styles.lines}
         ListHeaderComponent={
           <View style={styles.header}>
             {count > 1 ? <SpeakerChips rows={view.rows} onPick={() => undefined} wrap /> : null}
@@ -178,6 +179,7 @@ function Panel({ rec, onSeek, playheadMs, onShowing }: PhoneSpeakersPanelProps) 
 
 const styles = StyleSheet.create({
   panel: { flex: 1 },
+  lines: { gap: space.s },
   header: { gap: space.s },
   found: {
     flexDirection: 'row',

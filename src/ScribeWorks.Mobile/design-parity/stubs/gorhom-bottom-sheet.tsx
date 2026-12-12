@@ -8,6 +8,7 @@ import {
   type ComponentType,
   type ReactNode,
 } from 'react';
+import { createPortal } from 'react-dom';
 import { ScrollView, StyleSheet, TextInput, View, type TextInputProps } from 'react-native-web';
 
 export const BottomSheetModalProvider = ({ children }: { children?: ReactNode }) => <>{children}</>;
@@ -33,15 +34,15 @@ export const BottomSheetModal = forwardRef<
     dismiss: () => setPresented(false),
   }));
   if (!presented) return null;
-  return (
-    <>
-      <View style={styles.backdrop} pointerEvents="box-none">
-        <View style={[styles.sheet, backgroundStyle]}>
-          {Handle ? <Handle /> : null}
-          {children}
-        </View>
+  // Portalled to the phone's frame, as the library portals to its provider: where the owner sits does not matter.
+  return createPortal(
+    <View style={styles.backdrop} pointerEvents="box-none">
+      <View style={[styles.sheet, backgroundStyle]}>
+        {Handle ? <Handle /> : null}
+        {children}
       </View>
-    </>
+    </View>,
+    document.getElementById('phone')!,
   );
 });
 
