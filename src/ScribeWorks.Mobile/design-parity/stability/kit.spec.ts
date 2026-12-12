@@ -82,3 +82,33 @@ test('kit: a screen that keeps moving fails as never settled', async ({ page }) 
   });
   await expect(failure).rejects.toThrow(/kit-box.*never settled/s);
 });
+
+test('kit: a box that wraps only at about 400 dp is caught, and the message names the width', async ({
+  page,
+}) => {
+  // At 412 and at 360 dp both values wrap alike, so only a sweep in between sees it.
+  await expectStableLayout(page, {
+    screen: 'stab-kit-wraps-near-400',
+    values: ['0', '1'],
+    watch: ['kit-box'],
+    widths: [412, 360],
+    fontScales: [1],
+  });
+  const failure = expectStableLayout(page, {
+    screen: 'stab-kit-wraps-near-400',
+    values: ['0', '1'],
+    watch: ['kit-box'],
+    fontScales: [1],
+  });
+  await expect(failure).rejects.toThrow(/kit-box.*moved at (39\d|40\d) dp.*live "1".*height/s);
+});
+
+test('kit: a box pushed down by a sibling is caught by y, unless the spec opts out', async ({
+  page,
+}) => {
+  const sweep = { screen: 'stab-kit-pushed', values: ['0', '30'], widths: [412], fontScales: [1] };
+  await expect(expectStableLayout(page, { ...sweep, watch: ['kit-box'] })).rejects.toThrow(
+    /kit-box.*moved.*live "30".*y /s,
+  );
+  await expectStableLayout(page, { ...sweep, watch: ['kit-box'], movesInY: ['kit-box'] });
+});
