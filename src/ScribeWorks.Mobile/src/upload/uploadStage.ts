@@ -100,24 +100,38 @@ export function createUploadStage(deps: UploadStageDeps): Stage {
       }
       await repo.update(initial.id, { stage: 'uploading', error: undefined });
 
+      // Transcribe again clears the lines and queues the row while a send may be in flight; the send then stops and
+      // writes nothing, so the new run is not overwritten and no empty transcript goes out. Only 'queued' counts:
+      // resume() can put an 'uploading' row back to 'transcribed' while a send runs.
+      const requeued = async () => (await repo.get(initial.id))?.stage === 'queued';
+
       // Which send is in flight, so a refusal clears the flag of that send and no other.
       let step = 'create' as 'create' | 'transcript' | 'audio';
       const attempt = async () => {
         let rec = (await repo.get(initial.id)) ?? initial;
         step = 'create';
+        if (rec.stage === 'queued') return;
         if (!rec.serverId) {
           const segments = await repo.segments(rec.id);
           const turns = rec.speakers?.state === 'done' ? await repo.turns(rec.id) : undefined;
+          if (await requeued()) return;
           const created = await abortable(
             api.createRecording(buildCreateRequest(rec, segments, deps.phoneName, turns)),
             signal,
           );
-          rec = await repo.update(rec.id, { serverId: created.id });
+          // The server has the old transcript if the row was queued meanwhile, so the new one still has to go.
+          const queued = await requeued();
+          rec = await repo.update(rec.id, {
+            serverId: created.id,
+            ...(queued ? { transcriptPending: true } : {}),
+          });
+          if (queued) return;
         }
         if (wantsReplace(rec)) {
           step = 'transcript';
           const segments = await repo.segments(rec.id);
           const turns = rec.speakers?.state === 'done' ? await repo.turns(rec.id) : undefined;
+          if (await requeued()) return;
           await abortable(
             api.replaceTranscript(
               rec.serverId as string,
@@ -125,6 +139,7 @@ export function createUploadStage(deps: UploadStageDeps): Stage {
             ),
             signal,
           );
+          if (await requeued()) return;
           rec = await repo.update(rec.id, { transcriptPending: false });
         }
         step = 'audio';
@@ -132,6 +147,7 @@ export function createUploadStage(deps: UploadStageDeps): Stage {
           await abortable(api.putAudio(rec.serverId as string, rec.audioUri, rec.mimeType), signal);
           await repo.update(rec.id, { audioUploaded: true, uploadAudioOnce: false });
         }
+        if (await requeued()) return;
         await repo.update(rec.id, { stage: 'uploaded', progress: 1, uploadedAt: deps.now() });
         deps.mobileDataOnce?.consume(rec.id);
       };
@@ -141,6 +157,11 @@ export function createUploadStage(deps: UploadStageDeps): Stage {
           await attempt();
           return;
         } catch (error) {
+          if (await requeued()) {
+            if (signal.aborted) throw error;
+            if (!(error instanceof ApiFailure)) throw error;
+            return;
+          }
           if (signal.aborted) {
             // Not a failure: the row goes back to the stage it was in, to be picked up by the next drain.
             await repo.update(initial.id, { stage: initial.stage });
