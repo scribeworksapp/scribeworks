@@ -62,7 +62,7 @@ describe('SettingsScreen', () => {
     await open();
 
     expect(screen.getByText('Sam Rivera')).toBeOnTheScreen();
-    expect(screen.getByText('scribe.example')).toBeOnTheScreen();
+    expect(screen.getByText('scribe.example · Member')).toBeOnTheScreen();
     await fireEvent.press(screen.getByTestId('settings-account-card'));
     expect(mockPush).toHaveBeenLastCalledWith('/settings/account');
   });
