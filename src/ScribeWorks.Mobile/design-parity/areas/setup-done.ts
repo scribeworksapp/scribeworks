@@ -38,7 +38,7 @@ async function seedDone(isAdmin: boolean): Promise<Partial<Services>> {
     me: { ...base.session!.get()!.me, isAdmin },
   });
   const models = createFakeModelStore();
-  await models.setLanguage('en');
+  await models.setLanguages([{ code: 'en', on: true }]);
   models.state = () => ({ status: 'downloading', progress: 0.42 });
   return {
     ...base,

@@ -2,8 +2,9 @@ import { useRouter } from 'expo-router';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import type { AdminSetupView, SignUpSettings } from '../../core/admin/AdminSetupApi';
+import { languageName } from '../../core/languages/languages';
+import { onCodes } from '../../core/languages/list';
 import type { PermissionState } from '../../core/permissions/types';
-import { whisperLanguages } from '../../models/modelCatalog';
 import { keepAudioOptions } from '../../screens/settings/sections/UploadStorageSection';
 import { useServices } from '../../services/ServicesProvider';
 import { fonts, ProgressBar, radius, space, type, useTheme } from '../../theme';
@@ -95,18 +96,12 @@ function useStoreVersion(subscribe: (listener: () => void) => () => void) {
   useEffect(() => subscribe(() => rerender((n) => n + 1)), [subscribe]);
 }
 
+// The languages that are on, in list order. None on means any language, as in Settings (D4).
 function LanguagesLine() {
   const { models } = useServices();
   useStoreVersion(models.subscribe);
-  const catalog = models.catalog();
-  const selected = catalog.find((m) => m.id === models.selectedId()) ?? catalog[0];
-  const code = models.language();
-  const name =
-    selected.engine !== 'whisper'
-      ? 'English'
-      : code === 'detect'
-        ? 'Detect language'
-        : (whisperLanguages.find((l) => l.code === code)?.name ?? code);
+  const codes = onCodes(models.languages());
+  const name = codes.length === 0 ? 'Any language' : codes.map(languageName).join(', ');
   return <Line testID={doneTestIds.languages} title={name} value="Languages" />;
 }
 

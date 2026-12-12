@@ -42,6 +42,8 @@ function reanimatedFake() {
     cancelAnimation: jest.fn(),
     runOnJS: <T>(fn: T) => fn,
     runOnUI: <T>(fn: T) => fn,
+    // Gesture handler hooks its callbacks to reanimated through useEvent; nothing is delivered under jest.
+    useEvent: () => () => undefined,
     interpolate: (x: number, input: number[], output: number[]) => {
       const above = input.findIndex((v) => x <= v);
       const i =
