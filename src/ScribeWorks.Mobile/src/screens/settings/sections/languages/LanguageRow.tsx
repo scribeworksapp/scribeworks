@@ -118,16 +118,17 @@ export function LanguageRow({
     drag.y.value = dy;
     drag.over.value = dropIndex(index, dy, drag.heights.value, count);
   };
+  // Dropped where it was: the held row slides back, then the state clears. It sits above `end`: a worklet
+  // captures its variables when it is created, so one defined further down would be undefined on the UI thread.
+  const settle = (done: () => void) => {
+    'worklet';
+    drag.y.value = withTiming(0, { duration: ms }, () => done());
+  };
   const end = (source: number) => {
     'worklet';
     if (drag.owner.value !== source) return;
     const to = releaseDrag(drag, index, settle);
     if (to !== null) runOnJS(drop)(index, to);
-  };
-  // Dropped where it was: the held row slides back, then the state clears.
-  const settle = (done: () => void) => {
-    'worklet';
-    drag.y.value = withTiming(0, { duration: ms }, () => done());
   };
 
   const gripGesture = Gesture.Pan()
