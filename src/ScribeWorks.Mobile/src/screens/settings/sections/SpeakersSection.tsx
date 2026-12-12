@@ -63,7 +63,7 @@ export function SpeakersSection() {
     return `Not downloaded · ${size} · Your server finds speakers until it's here`;
   };
 
-  const hairline = { borderTopColor: colors.edge, borderTopWidth: 1 };
+  const hairline = { borderTopColor: colors.edge, borderTopWidth: 1, paddingBottom: space.s };
 
   return (
     <View
@@ -170,7 +170,7 @@ export const section: SectionModule = { Component: SpeakersSection, search };
 const styles = StyleSheet.create({
   root: { borderWidth: 1, borderRadius: radius.card, overflow: 'hidden' },
   pill: { borderRadius: radius.pill, paddingHorizontal: space.m, paddingVertical: space.xs },
-  // Over the row's own bottom padding, so the bar adds no height.
-  progress: { position: 'absolute', left: space.l, right: space.l, bottom: 3 },
+  // In the space under the row, which every state has: clear of the row's text.
+  progress: { position: 'absolute', left: space.l, right: space.l, bottom: space.xs },
   error: { paddingHorizontal: space.l, paddingBottom: space.m },
 });

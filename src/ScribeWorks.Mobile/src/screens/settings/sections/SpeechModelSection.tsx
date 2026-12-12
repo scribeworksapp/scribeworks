@@ -66,23 +66,26 @@ function ModelRow() {
         style={[styles.root, { backgroundColor: colors.panel, borderColor: colors.edge }]}
         testID={settingsSectionTestIds.transcription}
       >
-        <View>
-          <SettingsAnchor rowId="speech-model.model">
-            <SettingsRow
-              title={selected.name}
-              description={detail(selected)}
-              descriptionWidest={
-                selectedState.status === 'downloading'
-                  ? downloadedOfWidest(selected.sizeLabel)
-                  : undefined
-              }
-              accessibilityLabel={`${selected.name}, ${pill.text}, ${detail(selected)}`}
-              testID="speech-model-row"
-              right={<Pill {...pill} />}
-              chevron
-              onPress={() => setPicking(true)}
-            />
-          </SettingsAnchor>
+        <SettingsAnchor rowId="speech-model.model">
+          <SettingsRow
+            title={selected.name}
+            description={detail(selected)}
+            descriptionWidest={
+              selectedState.status === 'downloading'
+                ? downloadedOfWidest(selected.sizeLabel)
+                : undefined
+            }
+            accessibilityLabel={`${selected.name}, ${pill.text}, ${detail(selected)}`}
+            testID="speech-model-row"
+            right={<Pill {...pill} />}
+            chevron
+            onPress={() => setPicking(true)}
+          />
+        </SettingsAnchor>
+
+        {suggested ? <SuggestionRow choice={suggested} onSee={() => setPicking(true)} /> : null}
+
+        <View style={styles.actions} testID="speech-model-actions">
           {selectedState.status === 'downloading' ? (
             <View
               style={styles.progress}
@@ -99,11 +102,6 @@ function ModelRow() {
               <ProgressBar value={selectedState.progress} />
             </View>
           ) : null}
-        </View>
-
-        {suggested ? <SuggestionRow choice={suggested} onSee={() => setPicking(true)} /> : null}
-
-        <View style={styles.actions} testID="speech-model-actions">
           {selectedState.status === 'ready' ? (
             <View style={styles.quiet}>
               <Button
@@ -168,13 +166,14 @@ export const section: SectionModule = { Component: SpeechModelSection, search };
 
 const styles = StyleSheet.create({
   root: { borderWidth: 1, borderRadius: radius.card, overflow: 'hidden' },
-  // Over the row's own bottom padding, so the bar adds no height.
-  progress: { position: 'absolute', left: space.l, right: space.l, bottom: 3 },
+  // In the gap above the buttons, which every state has: clear of the text above and of the buttons below.
+  progress: { position: 'absolute', left: space.l, right: space.l, top: 6 },
   actions: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: space.m,
     paddingHorizontal: space.l,
+    paddingTop: space.l,
     paddingBottom: space.m,
   },
   // The quiet button has no edge: its text lines up with the card's other text, by taking back its own side padding.
