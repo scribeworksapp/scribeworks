@@ -18,13 +18,22 @@ const ModelStep = lazy(async () => ({
 const draw = (Step: typeof LanguagesStep) => () =>
   createElement(Suspense, { fallback: null }, createElement(Step));
 
-// The wizard's two steps (M1 to M4), with nothing downloaded yet.
-const seed = (list: [string, boolean][], modelId: string) => async () =>
-  (await import('../seeds')).seedSpeech(
-    list.map(([code, on]) => ({ code, on })),
-    modelId,
-    [],
-  );
+// The wizard's two steps (M1 to M4), with nothing downloaded yet and setup not finished: on its first visit the model
+// step picks the best fit itself.
+const seed = (list: [string, boolean][], modelId: string) => async () => {
+  const [{ seedSpeech }, { createFakeSetupStore }] = await Promise.all([
+    import('../seeds'),
+    import('../../src/core/setup/fakeSetupStore'),
+  ]);
+  return {
+    ...(await seedSpeech(
+      list.map(([code, on]) => ({ code, on })),
+      modelId,
+      [],
+    )),
+    setup: createFakeSetupStore({ seen: false, steps: { welcome: 'done' } }),
+  };
+};
 
 export const scenarios: Record<(typeof names)[number], Scenario> = {
   'm1-wizard-languages-step': {
