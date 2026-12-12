@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import { StyleSheet, Text, TextInput, View } from 'react-native';
 import type { SourceKind } from '../../core/sources/types';
 import type { PipelineStage } from '../../core/recordings/types';
@@ -5,6 +6,7 @@ import { Button, chromeText, Icon, type IconName, space, type, useTheme } from '
 import { StatePill } from '../../theme/StatePill';
 import { durationLabel } from '../home/recordingRows';
 import { LockScreenTag } from '../shared/LockScreenTag';
+import { heardNames } from './languages/languageSummary';
 import type { RecordingPage } from './recordingPage';
 import type { RecordingPreview } from './recordingPreview';
 import { whenLabel } from './segmentLogic';
@@ -18,6 +20,8 @@ type MetaLineProps = {
   lockScreen: boolean;
   when: string;
   length: string;
+  // "English, Thai", after the length; none when the lines don't say.
+  languages?: string | null;
   stage: PipelineStage;
   progress: number;
   waitingForModel: boolean;
@@ -44,6 +48,16 @@ function MetaLine(p: MetaLineProps) {
       <Text {...chromeText} style={[styles.meta, { color: colors.inkMuted }]} numberOfLines={1}>
         {p.length}
       </Text>
+      {p.languages ? (
+        <Text
+          {...chromeText}
+          style={[styles.meta, { color: colors.inkMuted }]}
+          numberOfLines={1}
+          testID="recording-meta-languages"
+        >
+          {`· ${p.languages}`}
+        </Text>
+      ) : null}
       <View style={styles.pill}>
         <StatePill
           stage={p.stage}
@@ -60,6 +74,7 @@ function MetaLine(p: MetaLineProps) {
 export function RecordingHeader({ page }: { page: RecordingPage }) {
   const { colors } = useTheme();
   const { rec, renaming } = page;
+  const languages = useMemo(() => heardNames(page.segments), [page.segments]);
   return (
     <View style={styles.header}>
       {renaming !== null && (
@@ -102,6 +117,7 @@ export function RecordingHeader({ page }: { page: RecordingPage }) {
         lockScreen={rec.startedFrom === 'lockScreen'}
         when={whenLabel(rec.recordedAt, page.now())}
         length={durationLabel(rec.durationMs)}
+        languages={languages}
         stage={rec.stage}
         progress={rec.progress}
         waitingForModel={page.waitingForModel}
