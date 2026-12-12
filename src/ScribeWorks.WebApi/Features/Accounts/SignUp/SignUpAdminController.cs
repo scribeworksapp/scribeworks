@@ -1,7 +1,6 @@
 using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using ScribeWorks.WebApi.Features.Setup;
 using ScribeWorks.WebApi.Infrastructure;
 using ScribeWorks.WebApi.Infrastructure.Identity.Gate;
 
@@ -10,34 +9,35 @@ namespace ScribeWorks.WebApi.Features.Accounts.SignUp;
 // Who can join (K6, D12): the sign-up mode and allowed domains an admin sees and changes, from the phone's setup and the web's People page.
 [Route("api/admin/sign-up")]
 [Authorize(Policy = AdminPolicy.NAME)]
-public partial class SignUpAdminController(SignUpSettings settings, SignUpLocks locks) : ApiControllerBase
+public partial class SignUpAdminController(SignUpSettings settings) : ApiControllerBase
 {
     [HttpGet]
     [ProducesResponseType<SignUpSettingsView>(StatusCodes.Status200OK)]
     [ProducesResponseType<ErrorResponse>(StatusCodes.Status403Forbidden)]
-    public SignUpSettingsView Get() => new(settings.Mode, settings.AllowedDomains, locks.ModeLocked, locks.DomainsLocked);
+    public async Task<SignUpSettingsView> Get() => ViewOf(await settings.GetAsync());
 
     [HttpPut]
     [ProducesResponseType<SignUpSettingsView>(StatusCodes.Status200OK)]
     [ProducesResponseType<ErrorResponse>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType<ErrorResponse>(StatusCodes.Status403Forbidden)]
     [ProducesResponseType<ErrorResponse>(StatusCodes.Status409Conflict)]
-    public SignUpSettingsView Put(SignUpSettingsRequest request)
+    public async Task<SignUpSettingsView> Put(SignUpSettingsRequest request)
     {
         var mode = request.Mode is SignUpSettings.MODE_APPROVAL or SignUpSettings.MODE_INVITE_ONLY
             ? request.Mode
             : throw new BadRequestException("invalid_mode", "mode");
         var domains = DomainsOf(request.AllowedDomains);
-        if ((locks.ModeLocked && mode != settings.Mode) || (locks.DomainsLocked && !domains.ToHashSet().SetEquals(settings.AllowedDomains)))
+        var current = await settings.GetAsync();
+        if ((current.ModeLocked && mode != current.Mode) || (current.DomainsLocked && !domains.ToHashSet().SetEquals(current.AllowedDomains)))
         {
             throw new ConflictException("locked_by_environment");
         }
 
-#pragma warning disable S1135 // Planned stand-in: the TODO says what replaces it.
-        // TODO: the server stores the mode and domains; until then the request is echoed back and nothing changes.
-#pragma warning restore S1135
-        return new SignUpSettingsView(mode, domains, locks.ModeLocked, locks.DomainsLocked);
+        await settings.SaveAsync(mode, domains);
+        return ViewOf(await settings.GetAsync());
     }
+
+    private static SignUpSettingsView ViewOf(SignUpState state) => new(state.Mode, state.AllowedDomains, state.ModeLocked, state.DomainsLocked);
 
     // Host names, lower-cased and de-duplicated, in the order given.
     private static List<string> DomainsOf(IReadOnlyList<string>? typed)

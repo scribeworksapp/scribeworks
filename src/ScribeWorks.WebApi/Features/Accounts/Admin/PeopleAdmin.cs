@@ -53,7 +53,8 @@ public class PeopleAdmin(AppDbContext db, IUserAccounts accounts, SignUpSettings
             users.Count(u => u.State == UserState.Pending),
             invites.Count,
             users.Count(u => u.State == UserState.Approved && u.IsAdmin));
-        return new PeopleView(new SignUpView(signUp.Mode, signUp.AllowedDomains), counts, people, invites);
+        var state = await signUp.GetAsync();
+        return new PeopleView(new SignUpView(state.Mode, state.AllowedDomains), counts, people, invites);
     }
 
     public Task ApproveAsync(Guid id) => accounts.ApproveAsync(id);

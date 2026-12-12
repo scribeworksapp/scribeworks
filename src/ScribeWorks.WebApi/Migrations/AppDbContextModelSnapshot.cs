@@ -387,6 +387,14 @@ namespace ScribeWorks.WebApi.Migrations
                     b.Property<bool>("AgentsEnabled")
                         .HasColumnType("INTEGER");
 
+                    b.Property<string>("AllowedDomains")
+                        .HasMaxLength(4000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("SignUpMode")
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("VoicePolicyUrl")
                         .HasMaxLength(500)
                         .HasColumnType("TEXT");

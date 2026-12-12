@@ -409,6 +409,14 @@ namespace ScribeWorks.WebApi.Migrations.Postgres
                     b.Property<bool>("AgentsEnabled")
                         .HasColumnType("boolean");
 
+                    b.Property<string>("AllowedDomains")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)");
+
+                    b.Property<string>("SignUpMode")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
                     b.Property<string>("VoicePolicyUrl")
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)");

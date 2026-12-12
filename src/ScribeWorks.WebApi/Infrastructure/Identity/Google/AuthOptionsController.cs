@@ -14,10 +14,12 @@ public class AuthOptionsController(GoogleSignInSettings google, SignUpSettings s
     [AllowAnonymous]
     [HttpGet]
     [ProducesResponseType<AuthOptionsView>(StatusCodes.Status200OK)]
-    public AuthOptionsView Get() => new(
+    public async Task<AuthOptionsView> Get() => OptionsOf(await signUp.GetAsync());
+
+    private AuthOptionsView OptionsOf(SignUpState state) => new(
         google.IsConfigured,
-        signUp.Mode,
-        signUp.AllowedDomains,
+        state.Mode,
+        state.AllowedDomains,
         ModeName(),
         proxy.IsConfigured ? new ProxyOptionsView(proxy.Name, proxy.SignOutUrl, RefusedName(ProxyRefusal.Get(HttpContext))) : null,
         testAccount.IsConfigured && !proxy.IsConfigured);
