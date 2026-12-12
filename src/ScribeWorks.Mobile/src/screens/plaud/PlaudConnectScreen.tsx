@@ -214,7 +214,9 @@ export function PlaudConnectScreen() {
               <Text style={[text, styles.sizer]}>{LOOKING}</Text>
               <Text style={[text, styles.sizer]}>{NONE_FOUND}</Text>
             </View>
-            <Text style={[text, styles.shown]}>{scanning ? LOOKING : NONE_FOUND}</Text>
+            <Text testID="step-find-status" style={[text, styles.shown]}>
+              {scanning ? LOOKING : NONE_FOUND}
+            </Text>
           </View>
         ) : null}
         {found.map((device) => (

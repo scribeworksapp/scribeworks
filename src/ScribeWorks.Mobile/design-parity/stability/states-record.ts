@@ -192,6 +192,12 @@ scenarios['stab-states-record-signin'] = {
     set.call(input, live === 'http' ? 'http://scribe.example.com' : 'localhost:1');
     input.dispatchEvent(new Event('input', { bubbles: true }));
     await frame(200);
+    if (live === 'busy') {
+      // A server that never answers keeps the sign-in busy.
+      window.fetch = () => new Promise<Response>(() => undefined);
+      click('[data-testid="sign-in-google"]');
+      await frame(300);
+    }
     if (live === 'error') {
       click('[data-testid="sign-in-google"]');
       await frame(1500);

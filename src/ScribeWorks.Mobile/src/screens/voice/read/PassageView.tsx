@@ -19,6 +19,10 @@ export const PassageView: FC<PassageViewProps> = ({ enrolment, passages, onBack 
   const busy = phase === 'sending' || phase === 'creating';
   const again = Boolean(notice) || Boolean(problem);
   const fill = progress ? Math.min(1, progress.totalSpeechMs / progress.neededMs) : 0;
+  // The bar's fill clamps at the needed time, but the total it names may pass it.
+  const widest = progress
+    ? Math.max(seconds(progress.totalSpeechMs), seconds(progress.neededMs))
+    : 0;
   const mark = progress ? progress.minimumMs / progress.neededMs : 0;
   const label =
     phase === 'recording' ? 'Stop' : again ? `Read part ${step} again` : `Start part ${step}`;
@@ -49,7 +53,7 @@ export const PassageView: FC<PassageViewProps> = ({ enrolment, passages, onBack 
             testID="read-bar-label"
             style={[type.small, { color: colors.inkMuted }]}
             text={`${seconds(progress.totalSpeechMs)} of ${seconds(progress.neededMs)} s`}
-            widest={`${seconds(progress.neededMs)} of ${seconds(progress.neededMs)} s`}
+            widest={`${widest} of ${seconds(progress.neededMs)} s`}
           />
         </View>
       ) : null}

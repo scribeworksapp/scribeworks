@@ -44,7 +44,13 @@ function enrolment(live: string): UseEnrolment {
     step,
     phase: phase ?? 'ready',
     level: 0.6,
-    progress: step > 1 ? result(step - 1) : null,
+    // Part 3's result stays once it is sent and the profile is being made.
+    progress:
+      phase === 'creating' || phase === 'retryCreate'
+        ? result(step)
+        : step > 1
+          ? result(step - 1)
+          : null,
     notice:
       word === 'notice'
         ? { title: `Part ${step} wasn't kept`, reason: 'Too noisy, find a quieter place' }
