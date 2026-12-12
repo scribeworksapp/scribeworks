@@ -21,7 +21,8 @@ export const scenarios: Record<(typeof names)[number], Scenario> = {
   'p6-settings': scenario({ screen: (s) => s.SettingsScreen, seed: (s) => s.seedSignedIn }),
   // S2: the Model options open, in Languages & transcription. The harness stub has no portal: it draws a sheet inside the
   // section that mounts it, so the rows after it paint over it. On the device the sheet is portalled to the screen, so the
-  // scenario lifts the stub's backdrop to a fixed layer over the whole page to draw what the device draws.
+  // scenario lifts the stub's backdrop to a fixed layer over the whole page to draw what the device draws. It waits for the
+  // sheet's content first: BottomSheet presents it in an effect, so the backdrop does not exist until React has committed.
   's2-option-sheet': scenario({
     screen: (s) => s.GroupScreen,
     params: { group: 'languages' },
@@ -30,6 +31,7 @@ export const scenarios: Record<(typeof names)[number], Scenario> = {
     sheet: {
       open: async (page) => {
         await page.getByRole('button', { name: /^Model,/ }).click();
+        await page.getByText('Parakeet TDT 0.6B', { exact: true }).waitFor();
         await page.evaluate(() => {
           for (const el of document.querySelectorAll<HTMLElement>('*')) {
             if (getComputedStyle(el).backgroundColor === 'rgba(0, 0, 0, 0.4)') {
