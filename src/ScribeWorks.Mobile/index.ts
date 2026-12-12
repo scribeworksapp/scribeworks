@@ -1,3 +1,4 @@
+import './proof/engineProof';
 // The Android background-copy foreground service starts this headless task; it must be registered before the router.
 import { registerLockedSyncTask } from './src/lockedSync/registerLockedSyncTask';
 import { registerBackgroundCopyTask } from './src/plaud/background/startBackgroundCopy';
