@@ -43,16 +43,6 @@ test('processing steps keep their height as the speaker count grows', async ({ p
   await expect(page.getByTestId('step-title-speakers')).toContainText('Found 100 speakers');
 });
 
-test('people panel keeps its Found line as the count grows', async ({ page }) => {
-  await expectStableLayout(page, {
-    screen: 'stab-speakers-shared-panel',
-    values: ['1', '9', '10', '99', '100'],
-    watch: ['phone-speakers-found'],
-  });
-  await page.goto('/?screen=stab-speakers-shared-panel&live=10');
-  await expect(page.getByTestId('phone-speakers-found')).toContainText('10 people');
-});
-
 test('shared recording player controls stay put while time counts down', async ({ page }) => {
   await expectStableLayout(page, {
     screen: 'stab-speakers-shared-player',

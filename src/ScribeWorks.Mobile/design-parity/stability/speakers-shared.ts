@@ -64,75 +64,11 @@ async function load(
   return { repo };
 }
 
-// The People panel with `count` speakers found on the phone, one line each, and a rerun that can change the count.
-async function loadPanel(count: number) {
-  const [{ createMemoryRepo }, { createFakeSpeakerRerun }, { createCoreFakeServices }, panel, rn] =
-    await Promise.all([
-      import('../../src/core/recordings/memoryRepo'),
-      import('../../src/core/speakers/fakeSpeakerRerun'),
-      import('../../src/services/coreFakeServices'),
-      import('../../src/screens/recording/speakers/PhoneSpeakersPanel'),
-      import('react-native'),
-    ]);
-  const repo = createMemoryRepo({ now: () => '2026-12-07T10:36:00+07:00', newId: () => 'rec-1' });
-  const { recording } = await repo.add({
-    title: 'Weekly planning',
-    sourceKind: 'mic',
-    sourceName: 'Phone mic',
-    recordedAt: '2026-12-07T10:00:00+07:00',
-    durationMs: 1915000,
-    externalId: 'a',
-    audioUri: 'file:///harness/a.m4a',
-    mimeType: 'audio/mp4',
-  });
-  await repo.update(recording.id, {
-    stage: 'transcribed',
-    speakers: {
-      state: 'done',
-      tries: 1,
-      engine: 'phone:pyannote-segmentation-3.0',
-      expected: null,
-      count,
-      names: {},
-      where: 'phone',
-    },
-  });
-  const turns = Array.from({ length: count }, (_, i) => ({
-    startMs: i * 10_000,
-    endMs: i * 10_000 + 9_000,
-    speaker: i + 1,
-  }));
-  await repo.appendSegments(
-    recording.id,
-    turns.map((t) => ({ ...t, text: `Line ${t.speaker}.` })),
-  );
-  await repo.saveTurns(recording.id, turns);
-  panelPieces = {
-    Panel: panel.PhoneSpeakersPanel,
-    View: rn.View,
-    rec: (await repo.get(recording.id))!,
-  };
-  return { ...createCoreFakeServices(), repo, speakerRerun: createFakeSpeakerRerun(() => 'phone') };
-}
-let panelPieces:
-  | {
-      Panel: typeof import('../../src/screens/recording/speakers/PhoneSpeakersPanel').PhoneSpeakersPanel;
-      View: typeof import('react-native').View;
-      rec: import('../../src/core/recordings/types').LocalRecording;
-    }
-  | undefined;
-
 const live = () => Number(harness.live ?? 0);
 
 export const scenarios: Record<string, Scenario> = {
-  // The People panel's "Found on this phone" line: ?live= is how many people it found.
-  'stab-speakers-shared-panel': {
-    Screen: () => {
-      const { Panel, View, rec } = panelPieces!;
-      return createElement(View, { style: { flex: 1 } }, createElement(Panel, { rec }));
-    },
-    seed: async () => loadPanel(Number(harness.live ?? 1)),
-  },
+  // Not swept: the People panel's count (PhoneSpeakersPanel) changes only after Change and a new run, never live,
+  // and reserving its width would leave a permanent gap before Change.
   // The notice while the phone tries again: ?live= is the progress (0 to 1). A line below it shows if it moves.
   'stab-speakers-shared-notice': {
     Screen: () => {
