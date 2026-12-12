@@ -13,11 +13,16 @@ export function SuggestionRow({ choice, onSee }: { choice: ModelChoice; onSee: (
   const { colors } = useTheme();
   return (
     <View style={[styles.row, { backgroundColor: colors.infoSoft, borderColor: colors.edge }]}>
-      <Icon name="sparkles" color={colors.ink} size={18} />
       <View style={styles.text}>
-        <Text {...chromeText} style={[type.body, { color: colors.ink, fontFamily: fonts.bold }]}>
-          {title(choice)}
-        </Text>
+        <View style={styles.titleLine}>
+          <Icon name="sparkles" color={colors.ink} size={18} />
+          <Text
+            {...chromeText}
+            style={[type.body, styles.title, { color: colors.ink, fontFamily: fonts.bold }]}
+          >
+            {title(choice)}
+          </Text>
+        </View>
         <Text style={[type.small, { color: colors.inkMuted }]}>
           {`${choice.model.sizeLabel} · ${choice.warning ?? choice.covers}`}
         </Text>
@@ -49,5 +54,7 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
   },
   text: { flex: 1 },
+  titleLine: { flexDirection: 'row', alignItems: 'flex-start', gap: space.s },
+  title: { flex: 1 },
   see: { paddingVertical: space.s },
 });

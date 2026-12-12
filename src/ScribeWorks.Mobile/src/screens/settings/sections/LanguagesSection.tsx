@@ -11,7 +11,12 @@ import {
 } from '../../../core/languages/list';
 import { knows } from '../../../core/transcribe/modelLanguages';
 import { SettingsAnchor } from '../../../settings/SettingsAnchor';
-import { sectionTestId, type SearchEntry, type SectionModule } from '../../../settings/types';
+import {
+  sectionTestId,
+  type SearchEntry,
+  type SectionModule,
+  type SectionProps,
+} from '../../../settings/types';
 import { chromeText, fonts, Icon, radius, space, Tappable, type, useTheme } from '../../../theme';
 import { AddLanguageSheet } from './languages/AddLanguageSheet';
 import { clearDrag } from './languages/dragOrder';
@@ -21,7 +26,7 @@ import { useModelStore } from './modelControls';
 // Settings › Languages you record in (D2, D4, D17): the ordered list, one switch each. The first one that is on is
 // the default. A language the selected model doesn't know is greyed, never removed. The wizard step draws this same
 // section.
-export function LanguagesSection() {
+export function LanguagesSection({ step }: SectionProps) {
   const { colors } = useTheme();
   const models = useModelStore();
   const drag = useDragState();
@@ -30,8 +35,9 @@ export function LanguagesSection() {
   const list = models.languages();
   const catalog = models.catalog();
   const selected = catalog.find((m) => m.id === models.selectedId()) ?? catalog[0];
-  const unknown = (code: string) => !knows(selected, code);
   const fallback = defaultLanguage(list);
+  // The default language is never greyed: the notice under the model row says what the model can't do (M7).
+  const unknown = (code: string) => code !== fallback && !knows(selected, code);
   // The rows stay where the drag left them until the list has rendered in its new order; then nothing is held.
   const order = list.map((item) => item.code).join(',');
   useLayoutEffect(() => clearDrag(drag), [order]);
@@ -50,6 +56,16 @@ export function LanguagesSection() {
   };
 
   const anyGreyed = list.some((item) => unknown(item.code));
+
+  // M8 shows the line when a row is greyed. M1 explains the order in the wizard; Settings (M5, M7) doesn't.
+  const hint =
+    list.length === 0
+      ? null
+      : anyGreyed
+        ? 'Your list is kept for the other models.'
+        : step
+          ? "The first one is your default: it's used when a phrase is unclear. Drag to change the order."
+          : null;
 
   const subtitle = (code: string, on: boolean) => {
     if (unknown(code)) return `${selected.shortName} doesn't know ${languageName(code)}`;
@@ -126,13 +142,11 @@ export function LanguagesSection() {
               Add a language
             </Text>
           </Tappable>
-          {list.length === 0 ? null : (
+          {hint ? (
             <Text {...chromeText} style={[type.small, { color: colors.inkMuted }]}>
-              {anyGreyed
-                ? 'Your list is kept for the other models.'
-                : "The first one is your default: it's used when a phrase is unclear. Drag to change the order."}
+              {hint}
             </Text>
-          )}
+          ) : null}
         </View>
       </SettingsAnchor>
       <AddLanguageSheet

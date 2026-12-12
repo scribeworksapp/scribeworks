@@ -1,3 +1,4 @@
+import { engineModelName } from '../../models/engineModel';
 import { LineActions } from './cleanup/LineActions';
 import { ModeSheet } from './cleanup/ModeSheet';
 import { WriteAsSheet } from './cleanup/WriteAsSheet';
@@ -38,7 +39,7 @@ export function RecordingSheets({ page }: { page: RecordingPage }) {
           serverId={rec.serverId}
           transcribed={{
             deviceLabel: 'This phone',
-            modelLabel: rec.engine ?? '',
+            modelLabel: engineModelName(rec.engine),
             whenLabel: whenLabel(rec.uploadedAt ?? rec.createdAt, page.now()),
           }}
           rec={rec}

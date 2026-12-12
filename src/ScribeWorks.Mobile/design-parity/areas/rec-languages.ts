@@ -11,14 +11,14 @@ export const names = [
 export const scenarios: Record<(typeof names)[number], Scenario> = {
   'a1-transcript-with-language-tags': scenario({
     screen: (s) => s.recordingScreen,
-    seed: (s) => s.seedMixedRecording,
-    nav: { title: 'Design review: onboarding', back: true },
+    seed: (s) => s.seedMixedRecordingOnPhone,
+    nav: { title: 'Supplier call, Bangkok', back: true },
   }),
   'a2-details-which-languages-when': scenario({
     screen: (s) => s.recordingScreen,
     seed: (s) => s.seedMixedRecording,
     after: (s) => s.openDetails,
-    nav: { title: 'Design review: onboarding', back: true },
+    nav: { title: 'Supplier call, Bangkok', back: true },
     sheet: { ready: 'Heard: English' },
   }),
 };

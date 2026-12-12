@@ -46,10 +46,18 @@ export function RecordingPlayer({ page }: { page: RecordingPage }) {
           hitHeight={hitHeight}
         />
         <View style={styles.times}>
-          <Text {...chromeText} style={[styles.meta, { color: colors.inkMuted }]}>
+          <Text
+            {...chromeText}
+            style={[styles.meta, { color: colors.inkMuted }]}
+            testID="player-elapsed"
+          >
             {playerClock(shownMs)}
           </Text>
-          <Text {...chromeText} style={[styles.meta, { color: colors.inkMuted }]}>
+          <Text
+            {...chromeText}
+            style={[styles.meta, { color: colors.inkMuted }]}
+            testID="player-remaining"
+          >
             {remainingLabel(shownMs, rec.durationMs)}
           </Text>
         </View>

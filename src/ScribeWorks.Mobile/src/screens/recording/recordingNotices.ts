@@ -79,8 +79,13 @@ export interface RecordingNoticeModel {
 
 function pipelineStatus(input: NoticeInput): StatusLineModel | undefined {
   if (input.onServer) return undefined;
-  const pct = Math.round(Math.min(1, Math.max(0, input.progress)) * 100);
-  const progress = input.progress > 0 && input.progress < 1 ? input.progress : undefined;
+  const shown = Math.min(1, Math.max(0, input.progress));
+  const pct = Math.round(shown * 100);
+  // Transcribing and finding speakers show the bar from 0 to 100 so the line does not grow when the stage starts.
+  const progress = shown;
+  // Uploads report no progress: the value is what the last stage left (1 after transcribing, 0 after a restart), so a bar
+  // there would be false. Only a value between 0 and 1 gets one.
+  const uploadProgress = input.progress > 0 && input.progress < 1 ? input.progress : undefined;
   const phoneSkipped =
     input.phoneSpeakers?.state === 'skipped' || input.phoneSpeakers?.state === 'failed';
   if (input.waitingForModel && (input.stage === 'queued' || input.stage === 'transcribing')) {
@@ -114,7 +119,11 @@ function pipelineStatus(input: NoticeInput): StatusLineModel | undefined {
     case 'transcribed':
       return { text: 'Transcribed · upload next', tone: 'info' };
     case 'uploading':
-      return { text: `Uploading ${pct}% · text and speakers, then audio`, progress, tone: 'info' };
+      return {
+        text: `Uploading ${pct}% · text and speakers, then audio`,
+        progress: uploadProgress,
+        tone: 'info',
+      };
     case 'waiting_network':
       return { text: 'Waiting for Wi-Fi · or allow mobile data once', tone: 'wait' };
     case 'waiting_approval':

@@ -3,12 +3,17 @@ import type { SetupState } from '../../src/core/setup/types';
 import type { Scenario } from '../scenario';
 import { scenario } from './lazy';
 
-// The Finish setting up card on Recordings (P7, S3-S5).
-export const names = ['p7-the-finish-setting-up-card', 'card-skipped-core-steps'] as const;
+// The Finish setting up card on Recordings (P7, S3-S5, M11).
+export const names = [
+  'p7-the-finish-setting-up-card',
+  'm11-finish-setting-up-card',
+  'card-skipped-core-steps',
+] as const;
 
 const coreDone: SetupState['steps'] = {
   welcome: 'done',
   languages: 'done',
+  'speech-model': 'done',
   permissions: 'done',
   upload: 'done',
   done: 'done',
@@ -38,11 +43,37 @@ async function seedCard(
   };
 }
 
+// The home list with one recording: the test one, still being transcribed.
+async function seedTestRecording(s: typeof import('../seeds')): Promise<Partial<Services>> {
+  const { createMemoryRepo } = await import('../../src/core/recordings/memoryRepo');
+  const repo = createMemoryRepo({ newId: () => 'test-1' });
+  const { recording } = await repo.add(
+    s.row('Test recording', 'mic', 'Phone mic', `${s.mockupsDay}T10:02:00+07:00`, 30000, 't'),
+  );
+  await repo.update(recording.id, { stage: 'transcribing' });
+  return { repo };
+}
+
 export const scenarios: Record<(typeof names)[number], Scenario> = {
   // After a full run of the wizard: the four optional steps, none recommended.
   'p7-the-finish-setting-up-card': scenario({
     screen: (s) => s.recordingsAt1048,
     seed: (s) => () => seedCard(s.seedHome, { steps: coreDone }),
+    tabBar: 'recordings',
+  }),
+  // M11: Languages and Speech model skipped, so each is listed on its own; the person's one recording is the test one.
+  'm11-finish-setting-up-card': scenario({
+    screen: (s) => s.recordingsAt1048,
+    seed: (s) => () =>
+      seedCard(() => seedTestRecording(s), {
+        steps: {
+          ...coreDone,
+          languages: 'skipped',
+          'speech-model': 'skipped',
+          vocabulary: 'done',
+          'quick-start': 'done',
+        },
+      }),
     tabBar: 'recordings',
   }),
   // Core steps skipped (S3), the model download failed (S4) and the microphone refused (S5): Retry first, then the

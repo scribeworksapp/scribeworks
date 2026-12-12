@@ -14,11 +14,10 @@ import {
   type,
   useTheme,
 } from '../../../theme';
+import { engineModelId } from '../../../models/engineModel';
 import { LanguageChips } from '../../languages/LanguageChips';
 import { useModelStore } from '../../settings/sections/modelControls';
 import type { RecordingPage } from '../recordingPage';
-
-const enginePrefix = 'sherpa-onnx:';
 
 const upperFirst = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
@@ -50,12 +49,7 @@ export function TranscribeAgainSheet({ page }: { page: RecordingPage }) {
       ? languageName(rec.language)
       : 'Any language';
 
-  // The engine is stored as 'sherpa-onnx:<model id>'; a bare model id counts as well.
-  const usedBefore = rec.engine
-    ? rec.engine.startsWith(enginePrefix)
-      ? rec.engine.slice(enginePrefix.length)
-      : rec.engine
-    : null;
+  const usedBefore = engineModelId(rec.engine);
   const newModel = usedBefore !== null && usedBefore !== selected.id ? selected : null;
 
   const toggle = (code: string) => {

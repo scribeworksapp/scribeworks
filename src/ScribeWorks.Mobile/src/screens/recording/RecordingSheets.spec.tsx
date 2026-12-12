@@ -137,14 +137,18 @@ describe('recording', () => {
   it('Details_ShouldOpenTheSheetWithTranscribedLabels', async () => {
     const { repo } = await setup();
     const uploadedAt = '2026-12-05T10:02:00+07:00';
-    await repo.update('rec-1', { engine: 'whisper-small', serverId: 'srv-1', uploadedAt });
+    await repo.update('rec-1', {
+      engine: 'sherpa-onnx:whisper-small',
+      serverId: 'srv-1',
+      uploadedAt,
+    });
     await openMenu('Details');
 
     await waitFor(() => expect(mockDetailsProps).not.toBeNull());
     expect(mockDetailsProps?.serverId).toBe('srv-1');
     expect(mockDetailsProps?.transcribed).toEqual({
       deviceLabel: 'This phone',
-      modelLabel: 'whisper-small',
+      modelLabel: 'Whisper small',
       whenLabel: whenLabel(uploadedAt, fixedNow),
     });
     expect(screen.getByTestId('recording-details')).toBeOnTheScreen();
