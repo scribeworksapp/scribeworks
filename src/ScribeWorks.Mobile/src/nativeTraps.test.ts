@@ -51,4 +51,14 @@ describe('nativeTraps', () => {
     );
     expect(offenders).toEqual([]);
   });
+
+  it("keeps sherpa's diarization progress callback through R8 (SCR-1245)", () => {
+    // sherpa's JNI looks up invoke(IIJ)Ljava/lang/Integer; on the callback. Without a keep rule R8 folds it into the
+    // generic bridge and finding speakers on the phone aborts the release app. Debug builds and jest never see it.
+    const patch = readFileSync(
+      join(appDir, '..', 'patches', 'react-native-sherpa-onnx@0.4.4.patch'),
+      'utf8',
+    );
+    expect(patch).toContain('+    java.lang.Integer invoke(int, int, long);');
+  });
 });
