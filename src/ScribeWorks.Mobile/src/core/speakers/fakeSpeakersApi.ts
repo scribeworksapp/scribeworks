@@ -45,6 +45,7 @@ function initialSegments(): SpeakerSegment[] {
     timeLabel: clock(index * lineMs),
     text: `Line ${index + 1}.`,
     speakerId: `speaker-${n}`,
+    languageTag: null,
   }));
 }
 

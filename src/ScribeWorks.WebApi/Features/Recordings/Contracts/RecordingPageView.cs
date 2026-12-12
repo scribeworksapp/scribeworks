@@ -9,7 +9,7 @@ namespace ScribeWorks.WebApi.Features.Recordings.Contracts;
 /// GET /api/recordings/{id} (C2, C4); also the PATCH response. Access is "owner" or "viewer". SharingLabel is the owner's,
 /// SharedLabel the viewer's; CanDownloadAudio is the owner's only (D7); PhoneName and UploadedLabel are null for a viewer.
 /// Webhooks is the webhooks box (H5), the owner's only: null for a viewer, who must not see the owner's webhooks.
-/// Cleanup is the clean-up of the recording (SCR-4, C-CL1), as the caller sees it.
+/// Languages is null for a recording without spans (K6). Cleanup is the clean-up of the recording (SCR-4, C-CL1), as the caller sees it.
 /// </summary>
 public record RecordingPageView(
     Guid Id,
@@ -27,6 +27,7 @@ public record RecordingPageView(
     bool StartedFromLockScreen,
     string? Engine,
     string? Language,
+    RecordingLanguagesView? Languages,
     string? AudioUrl,
     string? AudioLabel,
     IReadOnlyList<SegmentView> Segments,
