@@ -12,6 +12,9 @@ export default defineConfig({
   root: __dirname,
   plugins: [react()],
   define: { __DEV__: 'true' },
+  // Under the app's own build folder, which git, ESLint and Prettier ignore. By port, so two runs can build at once.
+  build: { outDir: `../dist/design-parity-${port}`, emptyOutDir: true, minify: false },
+  preview: { port, strictPort: true },
   server: { port, strictPort: true, fs: { allow: [path.resolve(__dirname, '..', '..')] } },
   resolve: {
     alias: [
