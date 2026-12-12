@@ -1,18 +1,25 @@
+import { useMemo } from 'react';
+import { WhatLeavesPanel } from '../../screens/settings/WhatLeavesPanel';
+import type { StepContext } from '../../settings/types';
 import type { StepBodyProps } from '../stepTypes';
+import { StepSection } from '../StepSection';
 import { WizardFrame } from '../WizardFrame';
 
-// TODO: this step's section (drawn through StepSection) and its own buttons replace this placeholder.
-export function UploadStep({ progress, next, skip, close }: StepBodyProps) {
+// P5: what leaves the phone, then the Upload & storage rows. The section doesn't take over the button, so Next stays ours.
+export function UploadStep({ mode, progress, next, skip, close }: StepBodyProps) {
+  const step = useMemo<StepContext>(() => ({ mode, next, setPrimary: () => {} }), [mode, next]);
   return (
     <WizardFrame
       testID="step-upload"
       progress={progress}
       eyebrow="Upload and privacy"
-      heading={'What leaves this phone'}
-      intro="Clean-up and summaries run on your server, using the AI provider your admin picked. That may be a cloud service. Nothing is sent to ScribeWorks."
+      heading="What leaves this phone"
       primary={{ label: 'Next', onPress: next }}
       secondary={{ label: 'Skip', onPress: skip }}
       onClose={close}
-    />
+    >
+      <WhatLeavesPanel />
+      <StepSection id="upload-storage" step={step} />
+    </WizardFrame>
   );
 }

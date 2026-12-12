@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { SettingsAnchor } from '../../../settings/SettingsAnchor';
-import type { SearchEntry, SectionModule } from '../../../settings/types';
+import type { SearchEntry, SectionModule, SectionProps } from '../../../settings/types';
 import { useServices } from '../../../services/ServicesProvider';
-import { radius, SettingsRow, Toggle, useTheme, useToast } from '../../../theme';
+import { radius, SettingsRow, space, Toggle, useTheme, useToast } from '../../../theme';
 import { settingsSectionTestIds } from '../../screenTestIds';
 import { OptionSheet } from '../OptionSheet';
+import { WhatLeavesSheet } from '../WhatLeavesSheet';
 
 // 0 keeps audio forever.
 export const keepAudioOptions = [
@@ -28,13 +29,16 @@ function useSaveFailed() {
   return () => toast.show("Couldn't save that. Try again.", { tone: 'error' });
 }
 
-function UploadAudioRow() {
+const uploadAudioDescription = 'Off keeps audio on this phone; only text is sent';
+
+// P5 words the same switch for someone setting up: what it buys them.
+function UploadAudioRow({ inStep }: { inStep?: boolean }) {
   const uploadSettings = useUploadSettings();
   const failed = useSaveFailed();
   return (
     <SettingsRow
       title="Upload audio"
-      description="Off: only text is sent; speakers need audio"
+      description={inStep ? 'So you can play it on the web' : uploadAudioDescription}
       right={
         <Toggle
           accessibilityLabel="Upload audio"
@@ -66,12 +70,14 @@ function MobileDataRow() {
   );
 }
 
-// P6b › Upload: whether audio goes too (D1), Wi-Fi only, and how long the phone keeps audio the server has.
-export function UploadStorageSection() {
+// G3 › Upload & storage: whether audio goes too, Wi-Fi only, how long the phone keeps audio the server has, and the
+// "What leaves this phone" page. A wizard step draws the page itself, above these rows, so the row is left out there.
+export function UploadStorageSection({ step }: SectionProps) {
   const { colors } = useTheme();
   const uploadSettings = useUploadSettings();
   const failed = useSaveFailed();
   const [picking, setPicking] = useState(false);
+  const [leavesOpen, setLeavesOpen] = useState(false);
 
   const { keepAudioDays } = uploadSettings.get();
   const keepLabel = keepAudioOptions.find((o) => o.days === keepAudioDays)?.label ?? 'Custom';
@@ -84,7 +90,7 @@ export function UploadStorageSection() {
         testID={settingsSectionTestIds.upload}
       >
         <SettingsAnchor rowId="upload-storage.upload-audio">
-          <UploadAudioRow />
+          <UploadAudioRow inStep={step !== undefined} />
         </SettingsAnchor>
         <SettingsAnchor rowId="upload-storage.mobile-data">
           <View style={divider}>
@@ -95,7 +101,7 @@ export function UploadStorageSection() {
           <View style={divider}>
             <SettingsRow
               title="Keep audio on phone"
-              description="After it's on the server"
+              description="After it's uploaded"
               value={keepLabel}
               chevron
               onPress={() => setPicking(true)}
@@ -103,6 +109,25 @@ export function UploadStorageSection() {
           </View>
         </SettingsAnchor>
       </View>
+      {step ? null : (
+        <SettingsAnchor rowId="upload-storage.what-leaves">
+          <View
+            style={[
+              styles.root,
+              styles.leaves,
+              { backgroundColor: colors.panel, borderColor: colors.edge },
+            ]}
+          >
+            <SettingsRow
+              title="What leaves this phone"
+              description="The same page as setup step 4"
+              chevron
+              onPress={() => setLeavesOpen(true)}
+            />
+          </View>
+        </SettingsAnchor>
+      )}
+      <WhatLeavesSheet open={leavesOpen} onClose={() => setLeavesOpen(false)} />
       <OptionSheet
         open={picking}
         title="Keep audio on phone"
@@ -122,8 +147,8 @@ const search: readonly SearchEntry[] = [
   {
     rowId: 'upload-storage.upload-audio',
     title: 'Upload audio',
-    description: 'Off: only text is sent; speakers need audio',
-    keywords: ['privacy', 'text only', 'send'],
+    description: uploadAudioDescription,
+    keywords: ['privacy', 'text only', 'send', 'speakers'],
     Row: UploadAudioRow,
   },
   {
@@ -136,8 +161,14 @@ const search: readonly SearchEntry[] = [
   {
     rowId: 'upload-storage.keep-audio',
     title: 'Keep audio on phone',
-    description: "After it's on the server",
+    description: "After it's uploaded",
     keywords: ['storage', 'delete', 'space', 'days'],
+  },
+  {
+    rowId: 'upload-storage.what-leaves',
+    title: 'What leaves this phone',
+    description: 'The same page as setup step 4',
+    keywords: ['privacy', 'server', 'cloud', 'ai provider'],
   },
 ];
 
@@ -145,5 +176,6 @@ export const section: SectionModule = { Component: UploadStorageSection, search 
 
 const styles = StyleSheet.create({
   root: { borderWidth: StyleSheet.hairlineWidth, borderRadius: radius.card, overflow: 'hidden' },
+  leaves: { marginTop: space.m },
   divider: { borderTopWidth: StyleSheet.hairlineWidth },
 });
