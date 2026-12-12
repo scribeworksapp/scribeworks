@@ -36,7 +36,9 @@ import { RecordingTabs, type RecordingTab } from '../recording/RecordingTabs';
 import { SummaryTemplateLabel } from '../recording/SummaryTabAccessory';
 import { SpeakersTranscript } from '../recording/speakers/SpeakersTranscript';
 import { hasSummaryToRead, SummaryTab } from '../recording/summary/SummaryTab';
+import { TranscriptPlaceholders } from '../recording/TranscriptPlaceholders';
 import { screenTestIds } from '../screenTestIds';
+import { readSharedPreview } from './sharedPreview';
 
 type Load =
   | { kind: 'loading' }
@@ -57,6 +59,47 @@ function toSegments(page: ServerRecordingPage): Segment[] {
   }));
 }
 
+// The owner's initials, their name, when and how long, and the View only pill: one line under the nav bar.
+function SharedMeta({
+  ownerName,
+  recordedLabel,
+  lengthLabel,
+}: {
+  ownerName: string;
+  recordedLabel: string;
+  lengthLabel: string;
+}) {
+  const { colors } = useTheme();
+  const initials = ownerName
+    .split(/\s+/)
+    .map((word) => word.charAt(0))
+    .slice(0, 2)
+    .join('')
+    .toUpperCase();
+  return (
+    <View
+      style={styles.metaRow}
+      testID="shared-banner"
+      accessibilityLabel={`Shared by ${ownerName}, view only`}
+      accessible
+    >
+      <View style={[styles.avatar, { backgroundColor: colors.infoSoft }]}>
+        <Text {...chromeText} style={[type.caption, { color: colors.info }]}>
+          {initials}
+        </Text>
+      </View>
+      <Text numberOfLines={1} style={[type.small, styles.metaText, { color: colors.inkMuted }]}>
+        {`${ownerName} · ${recordedLabel} · ${lengthLabel}`}
+      </Text>
+      <View style={[styles.pill, { backgroundColor: colors.infoSoft }]} testID="view-only-pill">
+        <Text {...chromeText} style={[type.caption, { color: colors.info }]}>
+          View only
+        </Text>
+      </View>
+    </View>
+  );
+}
+
 // P13 -> P4: someone else's recording, read-only and played from the server. Nothing is copied to the phone (D9),
 // and only the owner downloads audio (D7), so the player streams and there is no rename, re-transcribe, delete or
 // audio share.
@@ -64,7 +107,9 @@ export function SharedRecordingScreen() {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const params = useLocalSearchParams<{ id: string }>();
+  const { id } = params;
+  const preview = readSharedPreview(params);
   const { api, session } = useServices();
   const [load, setLoad] = useState<Load>({ kind: 'loading' });
   const [attempt, setAttempt] = useState(0);
@@ -129,7 +174,24 @@ export function SharedRecordingScreen() {
     { backgroundColor: colors.ground, paddingBottom: docked ? 0 : insets.bottom },
   ];
 
-  if (load.kind === 'loading') return <View style={root} testID={screenTestIds.sharedRecording} />;
+  // The first frame: the row's title and owner line from the list, and grey lines where the transcript will be.
+  if (load.kind === 'loading') {
+    return (
+      <View style={root} testID={screenTestIds.sharedRecording}>
+        {preview && (
+          <>
+            <Stack.Screen options={{ title: preview.title }} />
+            <SharedMeta
+              ownerName={preview.ownerName}
+              recordedLabel={preview.recordedLabel}
+              lengthLabel={preview.lengthLabel}
+            />
+            <TranscriptPlaceholders />
+          </>
+        )}
+      </View>
+    );
+  }
 
   if (load.kind !== 'ready') {
     const message =
@@ -182,12 +244,6 @@ export function SharedRecordingScreen() {
   };
 
   const hasMenu = segments.length > 0 || summaryText !== null;
-  const initials = rec.ownerName
-    .split(/\s+/)
-    .map((word) => word.charAt(0))
-    .slice(0, 2)
-    .join('')
-    .toUpperCase();
   const clockWidth = segments.some((s) => s.startMs >= 3_600_000) ? 56 : 44;
 
   // Under the tab row when there is a summary (it cross-fades on a tab change), else on its own.
@@ -260,26 +316,11 @@ export function SharedRecordingScreen() {
             : undefined,
         }}
       />
-      <View
-        style={styles.metaRow}
-        testID="shared-banner"
-        accessibilityLabel={`Shared by ${rec.ownerName}, view only`}
-        accessible
-      >
-        <View style={[styles.avatar, { backgroundColor: colors.infoSoft }]}>
-          <Text {...chromeText} style={[type.caption, { color: colors.info }]}>
-            {initials}
-          </Text>
-        </View>
-        <Text numberOfLines={1} style={[type.small, styles.metaText, { color: colors.inkMuted }]}>
-          {`${rec.ownerName} · ${rec.recordedLabel} · ${rec.lengthLabel}`}
-        </Text>
-        <View style={[styles.pill, { backgroundColor: colors.infoSoft }]}>
-          <Text {...chromeText} style={[type.caption, { color: colors.info }]}>
-            View only
-          </Text>
-        </View>
-      </View>
+      <SharedMeta
+        ownerName={rec.ownerName}
+        recordedLabel={rec.recordedLabel}
+        lengthLabel={rec.lengthLabel}
+      />
       {rec.sharedLabel && (
         <Text style={[type.small, { color: colors.inkMuted }]}>{rec.sharedLabel}</Text>
       )}
@@ -380,14 +421,21 @@ const styles = StyleSheet.create({
   body: { flex: 1 },
   metaRow: { flexDirection: 'row', alignItems: 'center', gap: space.s },
   metaText: { flex: 1 },
+  // flexShrink 0, as StatePill: the avatar and the pill keep their size and the owner line gives way (SCR-1204).
   avatar: {
+    flexShrink: 0,
     width: 24,
     height: 24,
     borderRadius: radius.pill,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  pill: { borderRadius: radius.pill, paddingHorizontal: space.s, paddingVertical: space.xs },
+  pill: {
+    flexShrink: 0,
+    borderRadius: radius.pill,
+    paddingHorizontal: space.s,
+    paddingVertical: space.xs,
+  },
   player: {
     flexDirection: 'row',
     alignItems: 'center',

@@ -364,7 +364,16 @@ describe('home shared chip', () => {
     expect(screen.queryByText('Mine')).toBeNull();
 
     await fireEvent.press(screen.getByTestId('shared-row-shared-1'));
-    expect(mockPush).toHaveBeenCalledWith('/shared-recording/shared-1');
+    expect(mockPush).toHaveBeenCalledWith({
+      pathname: '/shared-recording/[id]',
+      params: {
+        id: 'shared-1',
+        title: 'Voice note.m4a',
+        ownerName: 'Mia Chen',
+        recordedLabel: '2 Dec 2026, 09:05',
+        lengthLabel: '3:41',
+      },
+    });
   });
 
   it('shows the Link pill for a link-access row', async () => {

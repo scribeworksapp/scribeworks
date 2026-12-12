@@ -13,28 +13,7 @@ import { useRecordingPage } from './recordingPage';
 import { SummaryTabAccessory } from './SummaryTabAccessory';
 import { SummaryTab } from './summary/SummaryTab';
 import { TranscriptPane } from './TranscriptPane';
-
-// The widths (as a share of the line) of the placeholder bars, two per turn, as P4a draws them.
-const placeholderWidths = ['92%', '68%', '86%', '42%', '94%', '78%', '70%', '88%', '62%', '84%'];
-
-// Grey bars at the transcript line height, drawn until the recording loads (P4a).
-function TranscriptPlaceholders() {
-  const { colors } = useTheme();
-  return (
-    <View style={styles.placeholders} testID="transcript-placeholders">
-      {placeholderWidths.map((width, i) => (
-        <View
-          key={i}
-          style={[
-            styles.bar,
-            { width: width as `${number}%`, backgroundColor: colors.edge },
-            i % 2 === 0 && styles.turnGap,
-          ]}
-        />
-      ))}
-    </View>
-  );
-}
+import { TranscriptPlaceholders } from './TranscriptPlaceholders';
 
 // P4: the title and ⋯ in the nav bar, the meta line, tabs, notices and the transcript, with the player docked at the
 // bottom. It builds the page once and lays the regions out; each region reads what it needs from `page`.
@@ -155,8 +134,4 @@ const styles = StyleSheet.create({
   // The region above the dock; it takes what the mini-player leaves.
   body: { flex: 1, paddingHorizontal: space.edge, paddingTop: space.s, gap: space.m },
   center: { alignItems: 'center', justifyContent: 'center' },
-  placeholders: { paddingTop: space.s },
-  // p4a-first-frame: 12 dp bars, one line (22 dp) apart.
-  bar: { height: 12, borderRadius: 6, marginBottom: type.transcript.lineHeight - 12 },
-  turnGap: { marginTop: space.m },
 });

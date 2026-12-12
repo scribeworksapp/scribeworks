@@ -23,9 +23,10 @@ const golden = (folder: string, name: string) =>
 
 const mockBack = jest.fn();
 let mockId = 'shared-1';
+let mockPreview: Record<string, string> = {};
 jest.mock('expo-router', () => ({
   useRouter: () => ({ back: mockBack }),
-  useLocalSearchParams: () => ({ id: mockId }),
+  useLocalSearchParams: () => ({ id: mockId, ...mockPreview }),
   Stack: {
     // The nav bar: the screen's title and what it puts at the right.
     Screen: ({ options }: { options?: { title?: string; headerRight?: () => unknown } }) => {
@@ -60,6 +61,32 @@ describe('shared recording', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockId = 'shared-1';
+    mockPreview = {};
+  });
+
+  it('SharedRecordingScreen: the first frame shows the row it was opened from, with grey lines (SCR-1204)', async () => {
+    mockPreview = {
+      title: 'Design review',
+      ownerName: 'Ana Silva',
+      recordedLabel: 'Tue 12:44',
+      lengthLabel: '41 min',
+    };
+    await setup({ ...createFakeRecordingsApi(), getRecording: () => new Promise(() => undefined) });
+    expect(screen.getByTestId('nav-title')).toHaveTextContent('Design review');
+    expect(screen.getByText('Ana Silva · Tue 12:44 · 41 min')).toBeOnTheScreen();
+    expect(screen.getByText('View only')).toBeOnTheScreen();
+    expect(screen.getByTestId('transcript-placeholders')).toBeOnTheScreen();
+  });
+
+  it('SharedRecordingScreen: a deep link without a preview loads with no header yet', async () => {
+    await setup({ ...createFakeRecordingsApi(), getRecording: () => new Promise(() => undefined) });
+    expect(screen.queryByTestId('nav-title')).toBeNull();
+    expect(screen.queryByTestId('transcript-placeholders')).toBeNull();
+  });
+
+  it('SharedRecordingScreen: the View only pill keeps its width (SCR-1204)', async () => {
+    await setup();
+    expect(await screen.findByTestId('view-only-pill')).toHaveStyle({ flexShrink: 0 });
   });
 
   it('shows the owner and the transcript', async () => {

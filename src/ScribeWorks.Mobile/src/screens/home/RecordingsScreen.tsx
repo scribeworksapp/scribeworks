@@ -36,6 +36,7 @@ import { LockScreenTag } from '../shared/LockScreenTag';
 import { screenTestIds } from '../screenTestIds';
 import { filterRecordings } from './filterRecordings';
 import { recordingHref } from '../recording/recordingPreview';
+import { sharedRecordingHref } from '../sharedRecording/sharedPreview';
 import {
   durationLabel,
   groupRows,
@@ -298,7 +299,17 @@ export function RecordingsScreen({ now = () => new Date() }: { now?: () => Date 
                   title={item.title}
                   detail={sharedMeta(item)}
                   lines={2}
-                  onPress={() => router.push(`/shared-recording/${item.id}`)}
+                  onPress={() =>
+                    router.push(
+                      sharedRecordingHref({
+                        id: item.id,
+                        title: item.title,
+                        ownerName: item.ownerName,
+                        recordedLabel: item.recordedLabel,
+                        lengthLabel: item.lengthLabel,
+                      }),
+                    )
+                  }
                   right={
                     <View style={[styles.accessPill, { borderColor: colors.edgeStrong }]}>
                       <Text {...chromeText} style={[type.caption, { color: colors.inkMuted }]}>
