@@ -1,0 +1,4 @@
+{
+  "mode": "invite_only",
+  "allowedDomains": ["example.com"]
+}
