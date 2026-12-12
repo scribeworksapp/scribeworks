@@ -40,6 +40,19 @@ describe('recordingNotices', () => {
     expect(model.quietLabel).toBeUndefined();
   });
 
+  it('transcribing and finding speakers at 0 have a bar; uploading at 0 or 1 has none', () => {
+    for (const stage of ['transcribing', 'diarizing'] as const) {
+      expect(recordingNotices({ ...base, stage, progress: 0 }).statusLine).toMatchObject({
+        progress: 0,
+      });
+    }
+    for (const progress of [0, 1]) {
+      expect(
+        recordingNotices({ ...base, stage: 'uploading', progress }).statusLine?.progress,
+      ).toBeUndefined();
+    }
+  });
+
   it('failed clean-up beats a speakers notice', () => {
     const model = recordingNotices({
       ...base,
