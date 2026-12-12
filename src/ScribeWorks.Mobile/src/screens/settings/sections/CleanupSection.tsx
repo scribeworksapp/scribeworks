@@ -68,6 +68,7 @@ function AutoCleanUpRow({
     <SettingsRow
       title="Clean up new recordings"
       description="With the server's AI model, after upload"
+      wrapDescription
       right={
         <Toggle
           accessibilityLabel="Clean up new recordings"
@@ -98,6 +99,7 @@ export function CleanupSection() {
 
   const divider = [styles.divider, { borderColor: colors.edge }];
   const modeLabel = settings?.modes.find((m) => m.id === settings.defaultMode)?.label;
+  const modeList = settings?.modes.map((m) => m.label).join(' · ');
   const openInLabel = openInOptions.find((o) => o.key === settings?.openIn)?.label;
 
   return (
@@ -112,6 +114,8 @@ export function CleanupSection() {
               <View style={divider}>
                 <SettingsRow
                   title="Default mode"
+                  description={modeList}
+                  wrapDescription
                   value={modeLabel}
                   chevron
                   onPress={() => setPicking('mode')}
