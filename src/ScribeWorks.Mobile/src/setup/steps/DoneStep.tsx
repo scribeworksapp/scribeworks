@@ -76,7 +76,7 @@ function Line({
   title: string;
   value: string;
   testID: string;
-  // The longest a live value can be: it keeps its width, so the title beside it never re-wraps while it counts.
+  // The longest a live value can be: it keeps its width, so the title beside it never re-wraps while it counts or changes state.
   valueWidest?: string;
   progress?: number;
   progressTestID?: string;
@@ -102,7 +102,11 @@ function Line({
           </Text>
         )}
       </View>
-      {progress === undefined ? null : <ProgressBar value={progress} testID={progressTestID} />}
+      {progress === undefined ? null : (
+        <View style={styles.lineBar}>
+          <ProgressBar value={progress} testID={progressTestID} />
+        </View>
+      )}
     </View>
   );
 }
@@ -141,7 +145,7 @@ function ModelLine() {
       testID={doneTestIds.model}
       title={info?.name ?? id}
       value={value}
-      valueWidest={state.status === 'downloading' ? 'Downloading 100%' : undefined}
+      valueWidest="Downloading 100%"
       progress={state.status === 'downloading' ? state.progress : undefined}
       progressTestID={doneTestIds.modelProgress}
     />
@@ -237,6 +241,7 @@ const styles = StyleSheet.create({
     gap: space.s,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
+  lineBar: { position: 'absolute', left: space.l, right: space.l, bottom: space.xs },
   lines: { marginBottom: -StyleSheet.hairlineWidth },
   lineText: { flexDirection: 'row', alignItems: 'center', gap: space.m },
   title: { flex: 1, fontFamily: fonts.bold },

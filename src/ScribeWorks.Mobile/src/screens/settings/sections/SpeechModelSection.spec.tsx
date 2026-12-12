@@ -51,7 +51,36 @@ describe('transcription settings', () => {
   it('shows the ready state', async () => {
     await renderSection(storeWith({ status: 'ready', progress: 1 }));
     expect(screen.getByText('Ready')).toBeOnTheScreen();
-    expect(screen.getByText(/On this phone · 375 MB · covers many languages/)).toBeOnTheScreen();
+    expect(screen.getByText('375 MB · many languages')).toBeOnTheScreen();
+  });
+
+  it('keeps the grey line to the size and what it covers, and leaves the pill word to the pill', async () => {
+    for (const status of ['missing', 'failed', 'ready'] as const) {
+      await renderSection(storeWith({ status, progress: 0 }));
+      expect(screen.getByText('375 MB · many languages').props.numberOfLines).toBe(1);
+    }
+  });
+
+  it('says the pill word in the row label', async () => {
+    await renderSection(storeWith({ status: 'failed', progress: 0 }));
+    expect(
+      screen.getByRole('button', {
+        name: 'Whisper small, Download failed, 375 MB · many languages',
+      }),
+    ).toBeOnTheScreen();
+  });
+
+  it('puts Change model where Download model was once the model is ready, and it opens the sheet', async () => {
+    await renderSection(storeWith({ status: 'ready', progress: 1 }));
+    expect(screen.queryByRole('button', { name: 'Download model' })).not.toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: 'Change model' }));
+    expect(screen.getByTestId('option-sheet')).toBeOnTheScreen();
+  });
+
+  it('has no Change model until the model is ready', async () => {
+    await renderSection(storeWith({ status: 'missing', progress: 0 }));
+    expect(screen.queryByRole('button', { name: 'Change model' })).not.toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Download model' })).toBeOnTheScreen();
   });
 });
 
@@ -61,7 +90,7 @@ describe('transcription settings: P6 rows and S2 sheet', () => {
     expect(screen.getByText('Whisper small')).toBeOnTheScreen();
     expect(screen.getByText('Ready')).toBeOnTheScreen();
     expect(screen.queryAllByRole('radio')).toHaveLength(0);
-    expect(screen.getByText(/On this phone/).props.numberOfLines).toBeUndefined();
+    expect(screen.getByText('375 MB · many languages')).toBeOnTheScreen();
   });
 
   it('shows a Not downloaded pill', async () => {
@@ -164,7 +193,7 @@ describe('speech model suggestions and the missing default language', () => {
     expect(screen.getByText(/GigaSpeech 2 Thai doesn't know English/)).toBeOnTheScreen();
     expect(screen.getByText(/this model writes everything as Thai\./)).toBeOnTheScreen();
     // M7: the row of a one-language model names it, not what it lacks.
-    expect(screen.getByText('On this phone · 157 MB · Thai only')).toBeOnTheScreen();
+    expect(screen.getByText('157 MB · Thai only')).toBeOnTheScreen();
     await fireEvent.press(screen.getByRole('button', { name: 'Use Whisper small' }));
     expect(models.selectedId()).toBe('whisper-small');
     expect(screen.queryByTestId('model-missing-default')).toBeNull();

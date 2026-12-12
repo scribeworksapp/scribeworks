@@ -6,6 +6,10 @@ import { scenarios as recording } from './recording';
 import { scenarios as settings } from './settings';
 import { scenarios as settingsCounts } from './settings-counts';
 import { scenarios as speakersShared } from './speakers-shared';
+import { scenarios as statesHome } from './states-home';
+import { scenarios as statesRecord } from './states-record';
+import { scenarios as statesRecording } from './states-recording';
+import { scenarios as statesSettings } from './states-settings';
 import { scenarios as theme } from './theme';
 
 // The stab-* scenarios of the stability sweeps (see ../stability.ts). They join the scenario table here and are never
@@ -19,4 +23,8 @@ export const scenarios: Record<string, Scenario> = {
   ...recording,
   ...speakersShared,
   ...recordDevice,
+  ...statesSettings,
+  ...statesHome,
+  ...statesRecording,
+  ...statesRecord,
 };

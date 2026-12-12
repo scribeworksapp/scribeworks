@@ -7,7 +7,16 @@ import type {
   CleanupSettingsView,
 } from '../../../core/cleanup/types';
 import { useServices } from '../../../services/ServicesProvider';
-import { radius, SettingsRow, space, Toggle, type, useTheme, useToast } from '../../../theme';
+import {
+  LiveText,
+  radius,
+  SettingsRow,
+  space,
+  Toggle,
+  type,
+  useTheme,
+  useToast,
+} from '../../../theme';
 import { SettingsAnchor } from '../../../settings/SettingsAnchor';
 import type { SearchEntry, SectionModule } from '../../../settings/types';
 import { settingsSectionTestIds } from '../../screenTestIds';
@@ -100,6 +109,11 @@ export function CleanupSection() {
   const divider = [styles.divider, { borderColor: colors.edge }];
   const modeLabel = settings?.modes.find((m) => m.id === settings.defaultMode)?.label;
   const modeList = settings?.modes.map((m) => m.label).join(' · ');
+  // The longest label, laid out unseen: the description beside it keeps its width and wraps the same whichever mode is set.
+  const widestLabel = (settings?.modes ?? []).reduce(
+    (a, m) => (m.label.length > a.length ? m.label : a),
+    '',
+  );
   const openInLabel = openInOptions.find((o) => o.key === settings?.openIn)?.label;
 
   return (
@@ -116,7 +130,15 @@ export function CleanupSection() {
                   title="Default mode"
                   description={modeList}
                   wrapDescription
-                  value={modeLabel}
+                  right={
+                    modeLabel === undefined ? null : (
+                      <LiveText
+                        text={modeLabel}
+                        widest={widestLabel}
+                        style={[type.small, styles.modeValue, { color: colors.inkMuted }]}
+                      />
+                    )
+                  }
                   chevron
                   onPress={() => setPicking('mode')}
                 />
@@ -203,4 +225,5 @@ const styles = StyleSheet.create({
   root: { borderWidth: StyleSheet.hairlineWidth, borderRadius: radius.card, overflow: 'hidden' },
   divider: { borderTopWidth: StyleSheet.hairlineWidth },
   message: { padding: space.l },
+  modeValue: { textAlign: 'right' },
 });

@@ -16,7 +16,9 @@ jest.mock('expo-router', () => {
 // The height of the row a text sits in: the first ancestor whose style sets one.
 function rowHeight(element: ReturnType<typeof screen.getByText>): number | undefined {
   for (let node: typeof element | null = element; node; node = node.parent) {
-    const height = StyleSheet.flatten(node.props.style as StyleProp<ViewStyle>)?.height;
+    const style = StyleSheet.flatten(node.props.style as StyleProp<ViewStyle>);
+    // Two-line rows have a least height: they grow with the text size.
+    const height = style?.minHeight ?? style?.height;
     if (typeof height === 'number') return height;
   }
   return undefined;
@@ -67,7 +69,7 @@ describe('agents section', () => {
 
   it('shows no summary text when agents exist but the label is null', async () => {
     await show(createFakeAgentsApi({ ...page('agents-page.json'), summaryLabel: null }));
-    expect(await screen.findByText('manage on the web')).toBeOnTheScreen();
+    expect(await screen.findByText('Manage on the web')).toBeOnTheScreen();
     expect(screen.queryByText(/null/)).not.toBeOnTheScreen();
   });
 

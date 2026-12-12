@@ -25,6 +25,8 @@ import { screenTestIds } from '../screenTestIds';
 
 const unsupportedProtocol = 30;
 const railWidth = 24;
+const LOOKING = 'Looking for a recorder nearby\u2026';
+const NONE_FOUND = 'No recorder found. Wake it and try again.';
 
 type StepState = 'done' | 'current' | 'later';
 
@@ -202,11 +204,20 @@ export function PlaudConnectScreen() {
           </Text>
         ) : null}
         {found.length === 0 && !bluetoothMessage ? (
-          <Text style={text}>
-            {scanning
-              ? 'Looking for a recorder nearby\u2026'
-              : 'No recorder found. Wake it and try again.'}
-          </Text>
+          <View>
+            {/* Both lines are laid out, one hidden, so the step keeps the room of the longer one. */}
+            <View
+              style={styles.sizers}
+              accessibilityElementsHidden
+              importantForAccessibility="no-hide-descendants"
+            >
+              <Text style={[text, styles.sizer]}>{LOOKING}</Text>
+              <Text style={[text, styles.sizer]}>{NONE_FOUND}</Text>
+            </View>
+            <Text testID="step-find-status" style={[text, styles.shown]}>
+              {scanning ? LOOKING : NONE_FOUND}
+            </Text>
+          </View>
         ) : null}
         {found.map((device) => (
           <View
@@ -357,6 +368,9 @@ const styles = StyleSheet.create({
     borderRadius: radius.pill,
     overflow: 'hidden',
   },
+  sizers: { flexDirection: 'row', overflow: 'hidden' },
+  sizer: { width: '100%', flexShrink: 0, opacity: 0 },
+  shown: { position: 'absolute', left: 0, right: 0, top: 0 },
   note: { borderRadius: radius.card, padding: space.m, gap: space.xs },
   noteHead: { flexDirection: 'row', alignItems: 'center', gap: space.s },
   form: { gap: space.s },

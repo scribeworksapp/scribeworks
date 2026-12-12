@@ -63,7 +63,7 @@ export function SpeakersSection() {
     return `Not downloaded · ${size} · Your server finds speakers until it's here`;
   };
 
-  const hairline = { borderTopColor: colors.edge, borderTopWidth: 1 };
+  const hairline = { borderTopColor: colors.edge, borderTopWidth: 1, paddingBottom: space.s };
 
   return (
     <View
@@ -118,20 +118,24 @@ export function SpeakersSection() {
               </>
             }
           />
+          {speakerState.status === 'downloading' ? (
+            <View
+              style={styles.progress}
+              testID="speaker-models-progress"
+              accessible
+              accessibilityRole="progressbar"
+              accessibilityLabel="Speaker models download"
+              accessibilityValue={{
+                min: 0,
+                max: 100,
+                now: Math.round(speakerState.progress * 100),
+              }}
+            >
+              <ProgressBar value={speakerState.progress} tone="info" />
+            </View>
+          ) : null}
         </View>
       </SettingsAnchor>
-      {speakerState.status === 'downloading' ? (
-        <View
-          style={styles.progress}
-          testID="speaker-models-progress"
-          accessible
-          accessibilityRole="progressbar"
-          accessibilityLabel="Speaker models download"
-          accessibilityValue={{ min: 0, max: 100, now: Math.round(speakerState.progress * 100) }}
-        >
-          <ProgressBar value={speakerState.progress} tone="info" />
-        </View>
-      ) : null}
       {speakerError ? (
         <Text style={[type.small, styles.error, { color: colors.danger }]}>{speakerError}</Text>
       ) : null}
@@ -166,6 +170,7 @@ export const section: SectionModule = { Component: SpeakersSection, search };
 const styles = StyleSheet.create({
   root: { borderWidth: 1, borderRadius: radius.card, overflow: 'hidden' },
   pill: { borderRadius: radius.pill, paddingHorizontal: space.m, paddingVertical: space.xs },
-  progress: { paddingHorizontal: space.l, paddingBottom: space.s },
+  // In the space under the row, which every state has: clear of the row's text.
+  progress: { position: 'absolute', left: space.l, right: space.l, bottom: space.xs },
   error: { paddingHorizontal: space.l, paddingBottom: space.m },
 });
