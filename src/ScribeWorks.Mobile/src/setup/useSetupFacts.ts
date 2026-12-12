@@ -85,5 +85,5 @@ export function useSetupFacts(): SetupFacts {
 }
 
 function modelKey(models: ReturnType<typeof useServices>['models']): string {
-  return `${models.selectedId()}|${models.state(models.selectedId()).status}|${models.language()}|${onCodes(models.languages()).join(',')}`;
+  return `${models.selectedId()}|${models.state(models.selectedId()).status}|${onCodes(models.languages()).join(',')}`;
 }

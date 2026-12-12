@@ -54,7 +54,4 @@ export interface ModelStore extends ModelDownloads<ModelInfo, ModelFiles> {
   // The recording languages, in order. The same array object until it changes.
   languages(): LanguageList;
   setLanguages(next: LanguageList): Promise<void>;
-  // TODO: remove when the screens read the list. 'detect' when no language is on, else the first one on.
-  language(): string;
-  setLanguage(language: string): Promise<void>;
 }

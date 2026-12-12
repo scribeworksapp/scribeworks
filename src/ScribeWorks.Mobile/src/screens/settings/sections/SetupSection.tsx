@@ -12,7 +12,7 @@ import { radius, SettingsRow, type, useTheme } from '../../../theme';
 
 // Counted from the wizard's own sequence, so the note can't go stale: six steps for a member.
 const stepsNote = (adminSteps: SetupFacts['adminSteps']) =>
-  `The ${coreSequence({ adminSteps } as SetupFacts).length} steps, with your current choices`;
+  `The ${coreSequence({ adminSteps } as SetupFacts).length} core steps, with your current choices`;
 
 // Settings › About & help › Setup: run the wizard again, and bring the "Finish setting up" card back once it was
 // dismissed (D9). The wizard route and the card rule are the setup store's and the wizard's, not this section's.

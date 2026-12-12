@@ -1,5 +1,5 @@
 import { languages as languageTable } from '../core/languages/languages';
-import { defaultLanguage, type LanguageList } from '../core/languages/list';
+import type { LanguageList } from '../core/languages/list';
 import type {
   DownloadedFiles,
   DownloadInfo,
@@ -256,14 +256,6 @@ export function createModelStore(deps: ModelStoreDeps): ModelStore {
     ...store,
     languages: () => list,
     setLanguages: setList,
-    // TODO: remove when the screens read the list.
-    language: () => defaultLanguage(list) ?? 'detect',
-    async setLanguage(code) {
-      if (code === 'detect') return setList(list.map((item) => ({ ...item, on: false })));
-      const found = list.find((item) => item.code === code);
-      const current = list.map((item) => ({ ...item, on: item.code === code }));
-      return setList(found ? current : [...current, { code, on: true }]);
-    },
   };
 }
 
