@@ -42,7 +42,6 @@ export function createSetupStore(options: SetupStoreOptions): SetupStore {
       change((s) => ({
         ...s,
         steps: { ...s.steps, [id]: outcome },
-        stoppedAt: s.stoppedAt === id ? null : s.stoppedAt,
       })),
     stop: (at) => change((s) => ({ ...s, stoppedAt: at })),
     dismissCard: () => change((s) => ({ ...s, cardDismissed: true })),

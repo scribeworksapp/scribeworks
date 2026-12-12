@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { emptySetupState } from '../core/setup/setupStore';
 import type { SetupState } from '../core/setup/types';
 import { createStoredSetupStore, type SetupStatePort } from './storedSetupStore';
 
@@ -52,7 +53,19 @@ describe('storedSetupStore', () => {
     await second.setStep('upload', 'done');
     const third = await createStoredSetupStore(port, () => false).load();
     expect(third.cardDismissed).toBe(false);
-    expect(third.stoppedAt).toBeNull();
+    expect(third.stoppedAt).toBe('upload');
+  });
+
+  it('DoesNotOpenTheWizardBeforeTheFileLoads', async () => {
+    const store = createStoredSetupStore(memoryPort(), () => true);
+    expect(store.get().seen).toBe(true);
+    await store.load();
+    const fresh = createStoredSetupStore(
+      memoryPort({ ...emptySetupState, seen: false }),
+      () => true,
+    );
+    expect(fresh.get().seen).toBe(true);
+    expect((await fresh.load()).seen).toBe(false);
   });
 
   it('get() keeps the same object until something changes', async () => {

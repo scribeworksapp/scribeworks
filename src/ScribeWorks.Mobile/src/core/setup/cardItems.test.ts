@@ -64,6 +64,21 @@ describe('cardItems', () => {
     });
   });
 
+  it('CompletingTheStoppedStepKeepsTheStepsAfterIt', async () => {
+    const store = createFakeSetupStore({
+      ...emptySetupState,
+      seen: true,
+      steps: { welcome: 'done' },
+    });
+    await store.stop('languages');
+    await store.setStep('languages', 'done');
+    expect(store.get().stoppedAt).toBe('languages');
+    expect(cardItems(store.get(), facts).slice(0, 2)).toEqual([
+      { step: 'permissions', recommended: true },
+      { step: 'upload', recommended: true },
+    ]);
+  });
+
   it('CardAddsModelRetryWhenTheDownloadFailed', () => {
     const items = cardItems(ran({ languages: 'skipped' }), {
       ...facts,
@@ -90,6 +105,13 @@ describe('cardItems', () => {
       { step: 'languages', recommended: true },
       { step: 'permissions', recommended: true },
     ]);
+    // Finishing one step from the card does not make it a wizard run (S2).
+    const permissionsDone: SetupState = { ...existing, steps: { permissions: 'done' } };
+    expect(cardItems(permissionsDone, { ...facts, languageSet: false, micAllowed: true })).toEqual([
+      { step: 'languages', recommended: true },
+    ]);
+    const languagesDone: SetupState = { ...existing, steps: { languages: 'done' } };
+    expect(cardItems(languagesDone, facts)).toEqual([]);
     // A phone that has not seen the wizard yet shows no card.
     expect(cardItems(emptySetupState, { ...facts, micAllowed: false })).toEqual([]);
   });

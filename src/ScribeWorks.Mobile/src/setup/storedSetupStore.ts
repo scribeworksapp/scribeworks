@@ -13,12 +13,15 @@ export function createStoredSetupStore(
   port: SetupStatePort,
   hasSession: () => boolean,
 ): SetupStore {
+  // Read at launch, before the file is read: the session may change while the load is in flight.
+  const signedInAtStart = hasSession();
   return createSetupStore({
-    initial: emptySetupState,
+    // Until the file has loaded nobody is sent to the wizard: the answer is not known yet.
+    initial: { ...emptySetupState, seen: true },
     async open() {
       const saved = await port.load();
       if (saved) return saved;
-      const first = { ...emptySetupState, seen: hasSession() };
+      const first = { ...emptySetupState, seen: signedInAtStart };
       await port.save(first);
       return first;
     },

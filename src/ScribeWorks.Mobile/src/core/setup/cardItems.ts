@@ -16,7 +16,6 @@ const finishable: readonly StepId[] = [
   'ai-provider',
   'who-can-join',
 ];
-const coreIds: readonly StepId[] = ['welcome', 'languages', 'permissions', 'upload', 'done'];
 
 // What the "Finish setting up" card lists (K3). It ignores `cardDismissed`: the card hides itself when dismissed, and
 // About & help counts what is left.
@@ -33,7 +32,12 @@ export function cardItems(state: SetupState, facts: SetupFacts): CardItem[] {
 
   const sequence = coreSequence(facts);
   const stoppedIndex = state.stoppedAt === null ? -1 : sequence.indexOf(state.stoppedAt);
-  const ranWizard = state.stoppedAt !== null || coreIds.some((id) => state.steps[id] !== undefined);
+  // Only the wizard runs these steps; the card can also run languages and permissions on its own.
+  const ranWizard =
+    state.stoppedAt !== null ||
+    state.steps.welcome !== undefined ||
+    state.steps.upload !== undefined ||
+    state.steps.done !== undefined;
 
   if (ranWizard) {
     // S3: skipped steps, the step stopped at and every step after it.
@@ -46,7 +50,11 @@ export function cardItems(state: SetupState, facts: SetupFacts): CardItem[] {
     });
   } else {
     // S2: an existing install lists only what is unset on this phone.
-    if (!facts.languageSet || (!facts.modelReady && !facts.modelFailed)) add('languages', true);
+    if (
+      state.steps.languages !== 'done' &&
+      (!facts.languageSet || (!facts.modelReady && !facts.modelFailed))
+    )
+      add('languages', true);
   }
   // S5: a refused microphone keeps a recommended Permissions item, however the step ended.
   if (!facts.micAllowed) add('permissions', true);
