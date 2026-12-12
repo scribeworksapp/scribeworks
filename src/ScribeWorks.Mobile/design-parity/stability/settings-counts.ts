@@ -31,12 +31,10 @@ const SearchResults = lazy(async () => {
   return { default: () => createElement(SettingsSearchResults, { query: live() }) };
 });
 
-const Group = (group: string) =>
-  lazy(async () => {
-    const { GroupScreen } = await import('../../src/screens/settings/GroupScreen');
-    harness.params = { group };
-    return { default: () => createElement(GroupScreen) };
-  });
+// The group is the scenario's `params`: a lazy loader runs once for the page, so it can't set anything for a later drawing.
+const Group = lazy(async () => ({
+  default: (await import('../../src/screens/settings/GroupScreen')).GroupScreen,
+}));
 const Vocabulary = lazy(async () => ({
   default: (await import('../../src/screens/settings/VocabularyScreen')).VocabularyScreen,
 }));
@@ -73,7 +71,8 @@ export const scenarios: Record<string, Scenario> = {
   },
   // ?live=<n>: the vocabulary has n words (the Settings row says "n words").
   'stab-settings-counts-vocabulary-row': {
-    Screen: suspended(Group('languages')),
+    Screen: suspended(Group),
+    params: { group: 'languages' },
     seed: async () => {
       const s = await seeds();
       const { createFakeVocabularyStore } =
@@ -92,7 +91,8 @@ export const scenarios: Record<string, Scenario> = {
   },
   // ?live=<n>: the number of recordings shared with the person.
   'stab-settings-counts-account': {
-    Screen: suspended(Group('account')),
+    Screen: suspended(Group),
+    params: { group: 'account' },
     seed: async () => {
       const { createFakeRecordingsApi } = await import('../../src/core/upload/fakeUpload');
       const api = createFakeRecordingsApi();
@@ -107,7 +107,8 @@ export const scenarios: Record<string, Scenario> = {
   },
   // ?live=<n>: n of the person's webhooks on, n failing, n server webhooks.
   'stab-settings-counts-webhooks': {
-    Screen: suspended(Group('connections')),
+    Screen: suspended(Group),
+    params: { group: 'connections' },
     seed: async () => {
       const { createFakeWebhooksApi } = await import('../../src/core/webhooks/fakeWebhooksApi');
       const webhooks = createFakeWebhooksApi();
