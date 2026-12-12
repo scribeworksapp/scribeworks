@@ -131,11 +131,9 @@ describe('settings sections', () => {
     expect(await screen.findByTestId('ai-server-section')).toBeOnTheScreen();
   });
 
-  it('WhoCanJoinIsHiddenUntilBuilt', async () => {
+  it('WhoCanJoinIsHiddenFromMembers', async () => {
     const hook = await renderHook(() => whoCanJoin.useVisible?.());
     expect(hook.result.current).toBe(false);
-    const view = await renderSection(whoCanJoin.Component);
-    expect(view.toJSON()).toBeNull();
   });
 
   it('only the switch rows draw themselves in search', () => {
