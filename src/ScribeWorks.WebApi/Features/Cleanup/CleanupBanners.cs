@@ -2,6 +2,7 @@ using System.Text.RegularExpressions;
 using ScribeWorks.WebApi.Features.Cleanup.Contracts;
 using ScribeWorks.WebApi.Features.Cleanup.Data;
 using ScribeWorks.WebApi.Features.Cleanup.Engine;
+using ScribeWorks.WebApi.Features.Vocabulary;
 
 namespace ScribeWorks.WebApi.Features.Cleanup;
 
@@ -67,13 +68,13 @@ public static class CleanupBanners
         : new("keptRaw", $"{CleanupLabels.Count(row.KeptRawCount, "line", "lines")} kept as heard",
             "The model changed too much of them, so they show raw. See them in Changes.", null);
 
-    /// <summary>How many times a heard-as form is in the raw text, as a whole word (the boundary rule of the vocabulary pass, without its hyphen case).</summary>
+    /// <summary>How many times a heard-as form is in the raw text, as a whole word (WholeWordBoundary, without the vocabulary pass's hyphen case).</summary>
     public static int Occurrences(string text, string form)
     {
         var pattern = string.Join(@"\s+", form.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(Regex.Escape));
         return pattern.Length == 0
             ? 0
-            : Regex.Matches(text, $@"(?<![\p{{L}}\p{{N}}_])(?:{pattern})(?![\p{{L}}\p{{N}}_])", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, TimeSpan.FromSeconds(2)).Count;
+            : Regex.Matches(text, WholeWordBoundary.Wrap(form.Trim(), pattern, hyphenRule: false), RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, TimeSpan.FromSeconds(2)).Count;
     }
 }
 

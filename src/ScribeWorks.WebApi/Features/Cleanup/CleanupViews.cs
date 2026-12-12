@@ -87,16 +87,18 @@ public sealed class CleanupViews(
 
     private async Task<List<CleanSegmentView>> SegmentsAsync(Guid recordingId, List<RecordingSegment> raw)
     {
-        var rawByIndex = raw.ToDictionary(s => s.Index);
-        var clean = await db.CleanSegments.AsNoTracking().Where(s => s.RecordingId == recordingId).OrderBy(s => s.Index).ToListAsync();
-        return [.. clean.Where(c => rawByIndex.ContainsKey(c.Index)).Select(c => new CleanSegmentView(
-            c.Index,
-            rawByIndex[c.Index].StartMs,
-            CleanupLabels.Times(rawByIndex[c.Index].StartMs),
-            c.Text,
-            c.ParagraphStart,
-            c.KeptRaw,
-            [.. c.Fixes.Select(f => new CleanFixView(f.Start, f.End, f.HeardAs, f.WriteAs, f.List == "server" ? "Server vocabulary" : "Your vocabulary"))]))];
+        var clean = (await db.CleanSegments.AsNoTracking().Where(s => s.RecordingId == recordingId).ToListAsync()).ToDictionary(c => c.Index);
+        // One entry per raw line, in the order the recording page shows them. A line with no clean text (a failed part) shows its raw words.
+        return [.. raw.OrderBy(s => s.StartMs).ThenBy(s => s.Index).Select(s => clean.TryGetValue(s.Index, out var c)
+            ? new CleanSegmentView(
+                c.Index,
+                s.StartMs,
+                CleanupLabels.Times(s.StartMs),
+                c.Text,
+                c.ParagraphStart,
+                c.KeptRaw,
+                [.. c.Fixes.Select(f => new CleanFixView(f.Start, f.End, f.HeardAs, f.WriteAs, f.List == "server" ? "Server vocabulary" : "Your vocabulary"))])
+            : new CleanSegmentView(s.Index, s.StartMs, CleanupLabels.Times(s.StartMs), s.Text, false, true, []))];
     }
 
     private async Task<List<string>> VocabularyWordsAsync(Guid recordingId)

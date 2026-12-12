@@ -62,4 +62,57 @@ public class VocabularyPassTests
         text.ShouldBe("kubernetes");
         fixes.ShouldBeEmpty();
     }
+
+    [Test]
+    public void VocabularyPass_WhenFormIsInsideUnspacedThai_ShouldReplaceAndReportOffsets()
+    {
+        var grafana = Guid.NewGuid();
+        var vocabulary = List(Term(grafana, "Grafana", "mine", "กราฟานา"));
+
+        var (text, fixes) = VocabularyPass.Apply("แล้วก็แดชบอร์ดของกราฟานายังช้าอยู่นิดหน่อย", vocabulary);
+
+        text.ShouldBe("แล้วก็แดชบอร์ดของGrafanaยังช้าอยู่นิดหน่อย");
+        var fix = fixes.ShouldHaveSingleItem();
+        fix.Start.ShouldBe(text.IndexOf("Grafana", StringComparison.Ordinal));
+        fix.End.ShouldBe(fix.Start + "Grafana".Length);
+        fix.HeardAs.ShouldBe("กราฟานา");
+    }
+
+    [Test]
+    public void VocabularyPass_WhenLatinFormHasThaiLettersOnBothSides_ShouldReplace()
+    {
+        var postgres = Guid.NewGuid();
+        var vocabulary = List(Term(postgres, "Postgres", "mine", "post gres"));
+
+        var (text, _) = VocabularyPass.Apply("ใช้post gresและ", vocabulary);
+
+        text.ShouldBe("ใช้Postgresและ");
+    }
+
+    [Test]
+    public void VocabularyPass_WhenThaiMarkFollowsTheForm_ShouldNotReplace()
+    {
+        var vocabulary = List(Term(Guid.NewGuid(), "Grafana", "mine", "กราฟาน"));
+
+        // ั and the tone mark ่ belong to the last letter of the form.
+        VocabularyPass.Apply("ของกราฟานั", vocabulary).Text.ShouldBe("ของกราฟานั");
+        VocabularyPass.Apply("ของกราฟาน่า", vocabulary).Text.ShouldBe("ของกราฟาน่า");
+    }
+
+    [TestCase("ミニオを使います", "ミニオ", "MinIO", "MinIOを使います")]
+    [TestCase("我们用库伯内特斯部署", "库伯内特斯", "Kubernetes", "我们用Kubernetes部署")]
+    public void VocabularyPass_WhenFormIsInsideJapaneseOrChinese_ShouldReplace(string input, string heard, string writeAs, string expected)
+    {
+        var vocabulary = List(Term(Guid.NewGuid(), writeAs, "mine", heard));
+
+        VocabularyPass.Apply(input, vocabulary).Text.ShouldBe(expected);
+    }
+
+    [Test]
+    public void VocabularyPass_WhenLatinFormIsInsideAnotherLatinWordNextToThai_ShouldStillNotReplace()
+    {
+        var vocabulary = List(Term(Guid.NewGuid(), "Go", "mine", "go"));
+
+        VocabularyPass.Apply("ใช้ google และ ใช้go", vocabulary).Text.ShouldBe("ใช้ google และ ใช้Go");
+    }
 }
