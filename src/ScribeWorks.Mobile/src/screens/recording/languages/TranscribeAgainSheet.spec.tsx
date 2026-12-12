@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react-native';
 import { openMenu, setupRecording } from '../../../test-support/recordingPage';
 
 jest.mock('expo-router', () => ({
@@ -109,5 +109,32 @@ describe('TranscribeAgainSheet', () => {
     await openMenu('Transcribe again');
     await screen.findByText(/Which languages\?/);
     expect(pipeline.kicks).toBe(0);
+  });
+
+  it('the chips are not inside the radio; tapping the header picks the card, a chip toggles and picks it', async () => {
+    const { repo } = await openSheet();
+    await repo.clearSegments('rec-1');
+    await repo.appendSegments('rec-1', [
+      { startMs: 0, endMs: 4000, text: 'Hello there my friend', language: 'en' },
+    ]);
+    await openMenu('Transcribe again');
+    const radio = await screen.findByLabelText('The same for the whole recording');
+    expect(within(radio).queryByLabelText('English')).toBeNull();
+    expect(screen.getByLabelText('English')).toBeOnTheScreen();
+    expect(screen.getByLabelText('As recorded').props.accessibilityState.selected).toBe(true);
+    await fireEvent.press(screen.getByLabelText('English'));
+    expect(radio.props.accessibilityState.selected).toBe(true);
+    expect(screen.getByLabelText('English').props.accessibilityState.checked).toBe(false);
+    await fireEvent.press(screen.getByLabelText('As recorded'));
+    await fireEvent.press(radio);
+    expect(radio.props.accessibilityState.selected).toBe(true);
+  });
+
+  it('a language of the spans that is not heard or listed any more still has an on chip', async () => {
+    const { repo } = await openSheet();
+    await repo.update('rec-1', { languages: [{ fromMs: 0, codes: ['ja'] }] });
+    await openMenu('Transcribe again');
+    const chip = await screen.findByLabelText('Japanese');
+    expect(chip.props.accessibilityState.checked).toBe(true);
   });
 });

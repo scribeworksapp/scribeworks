@@ -33,18 +33,16 @@ export function TranscribeAgainSheet({ page }: { page: RecordingPage }) {
   const list = models.languages();
 
   const heard = languageShares(page.segments).map((s) => s.code);
-  const start = (heard.length > 0 ? heard : (rec.languages?.[0]?.codes ?? [])).filter((code) =>
+  const spanCodes = (rec.languages ?? []).flatMap((span) => span.codes);
+  const start = [...new Set(heard.length > 0 ? heard : spanCodes)].filter((code) =>
     selected.languages.includes(code),
   );
   const [choice, setChoice] = useState<'recorded' | 'same'>('recorded');
   const [on, setOn] = useState<readonly string[]>(start);
   const [busy, setBusy] = useState(false);
 
-  // The person's list, then any language heard that isn't on it.
-  const codes = [
-    ...list.map((item) => item.code),
-    ...heard.filter((c) => !list.some((i) => i.code === c)),
-  ];
+  // The person's list, then any other language that starts on or was heard, so every code in `on` has a chip.
+  const codes = [...new Set([...list.map((item) => item.code), ...start, ...heard])];
 
   const recordedLabel = rec.languages
     ? upperFirst(spansLabel(rec.languages))
@@ -119,22 +117,26 @@ export function TranscribeAgainSheet({ page }: { page: RecordingPage }) {
           </View>
         </Tappable>
 
-        <Tappable
-          accessibilityRole="radio"
-          accessibilityLabel="The same for the whole recording"
-          accessibilityState={{ selected: choice === 'same' }}
-          haptic="selection"
-          onPress={() => setChoice('same')}
-          style={card(choice === 'same')}
-        >
-          {radio(choice === 'same')}
-          <View style={styles.text}>
-            <Text {...chromeText} style={[type.body, styles.bold, { color: colors.ink }]}>
-              The same for the whole recording
-            </Text>
-            <Text {...chromeText} style={[type.small, { color: colors.inkMuted }]}>
-              Pick them here
-            </Text>
+        <View style={[...card(choice === 'same'), styles.column]}>
+          <Tappable
+            accessibilityRole="radio"
+            accessibilityLabel="The same for the whole recording"
+            accessibilityState={{ selected: choice === 'same' }}
+            haptic="selection"
+            onPress={() => setChoice('same')}
+            style={styles.header}
+          >
+            {radio(choice === 'same')}
+            <View style={styles.text}>
+              <Text {...chromeText} style={[type.body, styles.bold, { color: colors.ink }]}>
+                The same for the whole recording
+              </Text>
+              <Text {...chromeText} style={[type.small, { color: colors.inkMuted }]}>
+                Pick them here
+              </Text>
+            </View>
+          </Tappable>
+          <View style={styles.chips}>
             <LanguageChips
               testID="transcribe-again-chips"
               codes={codes}
@@ -144,7 +146,7 @@ export function TranscribeAgainSheet({ page }: { page: RecordingPage }) {
               align="start"
             />
           </View>
-        </Tappable>
+        </View>
 
         <Button
           variant="primary"
@@ -173,6 +175,10 @@ const styles = StyleSheet.create({
     borderRadius: radius.card,
   },
   text: { flex: 1, gap: space.xs },
+  column: { flexDirection: 'column', gap: 0 },
+  header: { flexDirection: 'row', gap: space.m },
+  // Under the title: the radio's width plus the gap.
+  chips: { marginLeft: 36, marginTop: space.xs },
   bold: { fontFamily: fonts.bold },
   radio: {
     width: 24,
