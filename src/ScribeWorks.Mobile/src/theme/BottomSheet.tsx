@@ -91,6 +91,8 @@ export function BottomSheet({
   useEffect(() => {
     if (open) {
       shown.current = true;
+      // A keyboard left up by a field behind the sheet would hide the sheet and fire no event for its own fields.
+      Keyboard.dismiss();
       modal.current?.present();
     } else if (shown.current) {
       shown.current = false;

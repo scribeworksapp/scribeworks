@@ -74,6 +74,15 @@ describe('BottomSheet', () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
+  it('dismisses a keyboard left up behind the sheet when it opens, and not before', async () => {
+    const dismiss = jest.spyOn(Keyboard, 'dismiss').mockImplementation(() => undefined);
+    const view = await render(sheet(false));
+    expect(dismiss).not.toHaveBeenCalled();
+    await view.rerender(sheet(true));
+    expect(dismiss).toHaveBeenCalledTimes(1);
+    dismiss.mockRestore();
+  });
+
   it('renders neither title nor children while closed, and both once open', async () => {
     const view = await render(sheet(false));
     expect(screen.queryByText('Model')).toBeNull();
