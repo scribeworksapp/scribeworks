@@ -54,6 +54,7 @@ export function createSherpaTranscriber({ createDecoder }: SherpaTranscriberDeps
                 endMs: Math.round(piece.endMs),
                 text: decoded.text,
               };
+              if (decoded.language) segment.language = decoded.language;
               if (turns) segment.speaker = speakerOf(piece.startMs, piece.endMs, turns);
               onSegment(segment);
             }

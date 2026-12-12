@@ -6,7 +6,7 @@ import type { SpeakerWindowStore } from '../core/speakers/SpeakerWindowStore';
 import type { UploadSettings } from '../core/upload/UploadSettings';
 import type { MobileDataOnce } from '../core/upload/MobileDataOnce';
 import { cleanUpAudio, hasLocalAudioOnServer } from './audioHousekeeping';
-import { buildCreateRequest } from './createRequest';
+import { buildCreateRequest, buildReplaceRequest } from './createRequest';
 
 export const maxTries = 8;
 const FIRST_DELAY_MS = 5_000;
@@ -43,6 +43,11 @@ function wantsAudioOnce(rec: LocalRecording): boolean {
   );
 }
 
+// A row on the server whose phone transcript is newer than the server's (a Transcribe again not yet sent).
+function wantsReplace(rec: LocalRecording): boolean {
+  return rec.serverId !== undefined && rec.transcriptPending === true;
+}
+
 // Any stage: a row on the server whose audio is flagged to go just this once and hasn't gone yet.
 function isAudioOnceSend(rec: LocalRecording): boolean {
   return (
@@ -69,9 +74,12 @@ export function createUploadStage(deps: UploadStageDeps): Stage {
   return {
     name: 'upload',
     accepts: (rec) =>
-      uploadAccepts.includes(rec.stage) || hasLocalAudioOnServer(rec) || wantsAudioOnce(rec),
+      uploadAccepts.includes(rec.stage) ||
+      hasLocalAudioOnServer(rec) ||
+      wantsAudioOnce(rec) ||
+      (rec.stage === 'uploaded' && wantsReplace(rec)),
     async run(initial, { repo, signal }) {
-      if (initial.stage === 'uploaded' && !wantsAudioOnce(initial)) {
+      if (initial.stage === 'uploaded' && !wantsAudioOnce(initial) && !wantsReplace(initial)) {
         await cleanUpAudio(initial, {
           repo,
           removeFile: deps.removeFile,
@@ -92,8 +100,11 @@ export function createUploadStage(deps: UploadStageDeps): Stage {
       }
       await repo.update(initial.id, { stage: 'uploading', error: undefined });
 
+      // Which send is in flight, so a refusal clears the flag of that send and no other.
+      let step = 'create' as 'create' | 'transcript' | 'audio';
       const attempt = async () => {
         let rec = (await repo.get(initial.id)) ?? initial;
+        step = 'create';
         if (!rec.serverId) {
           const segments = await repo.segments(rec.id);
           const turns = rec.speakers?.state === 'done' ? await repo.turns(rec.id) : undefined;
@@ -103,6 +114,20 @@ export function createUploadStage(deps: UploadStageDeps): Stage {
           );
           rec = await repo.update(rec.id, { serverId: created.id });
         }
+        if (wantsReplace(rec)) {
+          step = 'transcript';
+          const segments = await repo.segments(rec.id);
+          const turns = rec.speakers?.state === 'done' ? await repo.turns(rec.id) : undefined;
+          await abortable(
+            api.replaceTranscript(
+              rec.serverId as string,
+              buildReplaceRequest(rec, segments, deps.phoneName, deps.now(), turns),
+            ),
+            signal,
+          );
+          rec = await repo.update(rec.id, { transcriptPending: false });
+        }
+        step = 'audio';
         if ((uploadAudio || rec.uploadAudioOnce) && rec.audioUri && !rec.audioUploaded) {
           await abortable(api.putAudio(rec.serverId as string, rec.audioUri, rec.mimeType), signal);
           await repo.update(rec.id, { audioUploaded: true, uploadAudioOnce: false });
@@ -129,12 +154,17 @@ export function createUploadStage(deps: UploadStageDeps): Stage {
           const retryable = error.kind === 'server' || error.kind === 'offline';
           if (!retryable || tries >= maxTries) {
             // A row already on the server goes back to uploaded. A send the server refused (not a failure that
-            // may pass) drops its flag, so a kick doesn't send it again; a retryable failure keeps it.
+            // may pass) drops its flag (the audio one, or a transcript still pending), so a kick doesn't send it
+            // again; a retryable failure keeps it.
             const onceSend = isAudioOnceSend(initial);
+            const replaceSend = wantsReplace(initial);
             await repo.update(initial.id, {
-              stage: onceSend ? 'uploaded' : 'failed',
+              stage: onceSend || replaceSend ? 'uploaded' : 'failed',
               error: { stage: 'upload', message: error.message },
-              ...(onceSend && !retryable ? { uploadAudioOnce: false } : {}),
+              ...(onceSend && !retryable && step === 'audio' ? { uploadAudioOnce: false } : {}),
+              ...(replaceSend && !retryable && step === 'transcript'
+                ? { transcriptPending: false }
+                : {}),
             });
             return;
           }
