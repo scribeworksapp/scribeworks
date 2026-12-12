@@ -56,8 +56,7 @@ describe('storedSetupStore', () => {
     const second = createStoredSetupStore(port, () => false);
     expect(await second.load()).toEqual({
       seen: true,
-      // D23: the saved `languages` outcome is copied to `speech-model` on load.
-      steps: { languages: 'done', 'speech-model': 'done', permissions: 'skipped' },
+      steps: { languages: 'done', permissions: 'skipped' },
       stoppedAt: 'upload',
       cardDismissed: true,
       testRecordingId: 'r1',
@@ -130,6 +129,32 @@ describe('storedSetupStore', () => {
         .slice(0, 2)
         .map((i) => i.step),
     ).toEqual(['languages', 'speech-model']);
+  });
+
+  it('ANewStateStoppedOnTheSpeechModelStepKeepsItOffered', async () => {
+    const port = memoryPort();
+    const first = createStoredSetupStore(port, () => false);
+    await first.load();
+    await first.markSeen();
+    await first.setStep('welcome', 'done');
+    await first.setStep('languages', 'done');
+    await first.stop('speech-model');
+    const state = await createStoredSetupStore(port, () => false).load();
+    expect(state.steps['speech-model']).toBeUndefined();
+    expect('version' in state).toBe(false);
+    expect(cardItems(state, cardFacts).map((i) => i.step)).toContain('speech-model');
+  });
+
+  it('LanguagesFinishedFromTheCardAloneKeepsTheSpeechModelStepOffered', async () => {
+    const port = memoryPort();
+    const first = createStoredSetupStore(port, () => true);
+    await first.load();
+    await first.setStep('languages', 'done');
+    const state = await createStoredSetupStore(port, () => true).load();
+    expect(state.steps['speech-model']).toBeUndefined();
+    expect(cardItems(state, { ...cardFacts, modelReady: false, modelMissing: true })).toEqual([
+      { step: 'speech-model', recommended: true },
+    ]);
   });
 
   it('DoesNotOpenTheWizardBeforeTheFileLoads', async () => {
