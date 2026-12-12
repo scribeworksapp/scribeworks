@@ -26,11 +26,14 @@ def settings_args(p):
     p.add_argument("--join", type=float, default=0.5, dest="join_threshold")
     p.add_argument("--cut-level", type=float, default=0.06)
     p.add_argument("--decode-level", type=float)
+    p.add_argument("--cutter", choices=["app", "silero", "floor"], default="app")
+    p.add_argument("--cut-gain", choices=["level", "none"], default="level")
+    p.add_argument("--merge-gap", type=int, dest="merge_gap_ms")
 
 
 def one_setting(args, meetings):
     from pipeline import expand
-    keys = ("meeting", "model", "cap_s", "pause_ms", "order", "window_min", "join_threshold", "cut_level", "decode_level")
+    keys = ("meeting", "model", "cap_s", "pause_ms", "order", "window_min", "join_threshold", "cut_level", "decode_level", "cutter", "cut_gain", "merge_gap_ms")
     found = expand([{k: getattr(args, k) for k in keys}], meetings)
     if not found:
         sys.exit(f"{args.model} doesn't take this meeting's language")
@@ -46,7 +49,7 @@ def main():
     ap.add_argument("--testset", help="default: data/testset.jsonl in the run folder")
     sub = ap.add_subparsers(dest="command", required=True)
     p = sub.add_parser("check", help="the port checks and the scorer's own checks")
-    p.add_argument("what", nargs="*", default=["models", "turns", "join", "score", "cutter"])
+    p.add_argument("what", nargs="*", default=["models", "turns", "join", "score", "online", "cutter"])
     settings_args(sub.add_parser("one", help="one setting on one meeting"))
     p = sub.add_parser("queue", help="a JSON list of settings; skips what is done")
     p.add_argument("settings", type=Path)
@@ -62,6 +65,11 @@ def main():
         p.add_argument("--model")
         if name == "compare":
             p.add_argument("--base", default="cap15-p300-turns-w10")
+    p = sub.add_parser("cuts", help="how each cutter cuts, with no speech model")
+    p.add_argument("--sets", default="en-tune,th-tune")
+    p.add_argument("--cap", type=float, default=15)
+    p.add_argument("--pause", type=int, default=300)
+    p.add_argument("--merge-gap", type=int)
     p = sub.add_parser("show", help="reference and found text side by side")
     p.add_argument("run")
     p.add_argument("--from", type=float, default=0, dest="start")
@@ -84,6 +92,9 @@ def main():
         return show.show(args.run, meetings_for(args), args.start, args.lines)
 
     meetings = meetings_for(args)
+    if args.command == "cuts":
+        import cuts
+        return cuts.table([m for m in meetings.values() if m["set"] in args.sets.split(",")], args.cap, args.pause, args.merge_gap)
     if args.command == "rescore":
         from pipeline import rescore
         for path in sorted(common.RUNS.glob("*.json")):

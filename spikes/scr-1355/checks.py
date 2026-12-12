@@ -57,6 +57,27 @@ def check_cutter(meetings):
     return ok
 
 
+def check_online(meetings, seconds=200):
+    """Cutters must look back only: cutting the start of a recording gives the same phrases as cutting all of it. And what
+    `merge` and the cap promise holds."""
+    ok = True
+    for m in meetings:
+        x = load_audio(m["audio"])[: 2 * seconds * 16000]
+        for how in ("app", "silero", "floor"):
+            s = {"cap_s": 15, "pause_ms": 300, "cut_level": 0.06, "cutter": how, "cut_gain": "none"}
+            whole, part = cutter.phrases_for(x, s)[0], cutter.phrases_for(x[: seconds * 16000], s)[0]
+            # The last 16 s of the part may still be open in it.
+            early = lambda found: [p for p in found if p.end * 0.02 < seconds - 16]
+            same = early(whole) == early(part)
+            merged = cutter.merge(whole, 15, 1000)
+            fits = all(p.end - p.start <= 750 for p in whole + merged) and all(a.end <= b.start for a, b in zip(whole, whole[1:]))
+            kept = all(any(a.start <= p.start and p.end <= a.end for a in merged) for p in whole)
+            ok &= same and fits and kept
+            print(f"{'ok' if same and fits and kept else 'WRONG'}  online: {m['id']} {how}: {len(early(whole))} phrases, "
+                  f"same from the start alone {same}, in order and under the cap {fits}, {len(whole)} merge to {len(merged)} with none lost {kept}")
+    return ok
+
+
 def check_turns(n=5000):
     rng = random.Random(7)
     cases = []
@@ -179,5 +200,7 @@ def run(what, meetings):
     en = [m for m in meetings.values() if m["set"] != "long"]
     work = {"models": models.verify, "turns": check_turns, "score": check_score,
             "join": lambda: check_join(saved=sorted((CACHE / "speakers").glob("*-w*.json"))), "cutter": lambda: check_cutter(en)}
+    tune = {m["set"]: m for m in meetings.values() if m["set"] in ("en-tune", "th-tune")}
+    work["online"] = lambda: check_online(tune.values())
     results = [work[w]() for w in what]
     return all(results)

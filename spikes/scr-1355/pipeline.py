@@ -12,6 +12,8 @@ from score import VERSION, diarization_error, score
 
 TODAY = {"cap_s": 15, "pause_ms": 300, "order": "turns", "window_min": 10, "join_threshold": speakers.JOIN_THRESHOLD,
          "cut_level": cutter.TARGET_LEVEL, "decode_level": None}
+# Left out of a run's settings and name at these values, so runs made before they existed keep both.
+EXTRA = {"cutter": "app", "cut_gain": "level", "merge_gap_ms": None}
 HAS_TIMES = ("parakeet", "sensevoice", "thai")
 
 
@@ -19,7 +21,7 @@ def expand(items, meetings) -> list[dict]:
     """Queue items to single settings. Any value may be a list; "set" names sets, "meeting" names meetings."""
     out = []
     for item in items:
-        unknown = set(item) - {*TODAY, "model", "set", "meeting"}
+        unknown = set(item) - {*TODAY, *EXTRA, "model", "set", "meeting"}
         if unknown:
             raise ValueError(f"unknown setting {unknown}")
         many = {k: v if isinstance(v, list) else [v] for k, v in {**TODAY, **item}.items()}
@@ -34,6 +36,7 @@ def expand(items, meetings) -> list[dict]:
                 raise ValueError(f"{s['model']} returns no token times")
             if s["model"] == "whisper-small" and s["cap_s"] > 30:
                 raise ValueError("Whisper takes 30 s at most")
+            s = {k: v for k, v in s.items() if k not in EXTRA or v != EXTRA[k]}
             out += [{**s, "meeting": m["id"]} for m in chosen if m["language"] in LANGUAGES[s["model"]]]
     return out
 
@@ -42,7 +45,10 @@ def tag(s) -> str:
     join = "" if s["join_threshold"] == TODAY["join_threshold"] else f"-j{s['join_threshold']:g}"
     cut_level = "" if s["cut_level"] == TODAY["cut_level"] else f"-l{s['cut_level']:g}"
     decode_level = f"-d{s['decode_level']:g}" if s["decode_level"] else ""
-    return f"cap{s['cap_s']:g}-p{s['pause_ms']}-{s['order']}-w{s['window_min']:g}{join}{cut_level}{decode_level}"
+    extra = f"-{s['cutter']}" if "cutter" in s else ""
+    extra += "-raw" if s.get("cut_gain") == "none" else ""
+    extra += f"-m{s['merge_gap_ms']}" if "merge_gap_ms" in s else ""
+    return f"cap{s['cap_s']:g}-p{s['pause_ms']}-{s['order']}-w{s['window_min']:g}{join}{cut_level}{decode_level}{extra}"
 
 
 def run_path(s):
@@ -64,10 +70,11 @@ class Audio:
 
 
 @lru_cache(maxsize=32)
-def _cut(path, cap_s, pause_ms, level):
-    x = load_audio(path)
-    gain = cutter.cutting_gain(x, level)
-    return cutter.cut(x, cap_s, pause_ms, gain)[0], gain
+def _cut(path, settings):
+    return cutter.phrases_for(load_audio(path), dict(settings))
+
+
+CUTS = ("cap_s", "pause_ms", "cut_level", *EXTRA)  # the settings that move a phrase
 
 
 def token_lines(phrase, decoded, turns):
@@ -158,7 +165,7 @@ class Runner:
     def run(self, s, meeting):
         before = load_now()
         samples = self.audio.of(meeting)
-        phrases, gain = _cut(meeting["audio"], s["cap_s"], s["pause_ms"], s["cut_level"])
+        phrases, gain = _cut(meeting["audio"], tuple((k, s[k]) for k in CUTS if k in s))
         windows = find_windows(meeting, s["window_min"], samples, self.log)
         turns = speakers.join_windows(windows, s["join_threshold"])["turns"]
         missed = self.decoder.misses

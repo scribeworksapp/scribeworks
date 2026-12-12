@@ -44,6 +44,21 @@ A JSON list. Any value can be a list, and every combination runs. What you leave
 | `join_threshold` | 0.5 | cosine for joining speakers across windows |
 | `cut_level` | 0.06 | what the 95th percentile of frame level is raised or lowered to, for cutting only |
 | `decode_level` | none | the same rule for the samples the models get; none leaves them as they are |
+| `cutter` | `app` | `app`, `floor` or `silero`, below |
+| `cut_gain` | `level` | `none`: cut the raw audio, as the app would; `cut_level` is then ignored |
+| `merge_gap_ms` | none | join neighbouring phrases while the whole, silence included, fits the cap and the silence between them is at most this long |
+
+The last three are extra to the planned sweep. A run that leaves them alone keeps the name and content it had before they existed.
+
+## The cutters
+
+- **`app`:** the app's `phraseSegmenter.ts`. On steady room noise it never finds a pause, and on quiet recordings without the gain it misses nearly everything.
+- **`floor`:** the app's cutter, with the level measured after a first-order high-pass (0.97), which takes out the rumble that hides speech. Its start and stop lines are 2 and 1.4 times the 10th percentile of the last 10 seconds of levels, in place of the fixed minimums, the floor that freezes while a phrase is open, and the steady-noise recovery.
+- **`silero`:** Silero's voice detector, run by sherpa-onnx at its defaults, with `pause_ms` as its shortest silence. The cap cuts at the quietest point, as the app does. The model's address, size and checksum are in `vad.py`; put the file in `data/models`.
+
+All three look back only, so they could run while recording. `floor`'s numbers were chosen on the tuning sets from pause counts and words covered, never from word errors.
+
+`$PY run.py cuts` prints what each cutter does to the tuning sets, with no speech model. `discover.json` is the list for trying `floor` and `silero` with the models.
 
 ## How it scores
 

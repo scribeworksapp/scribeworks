@@ -1,0 +1,7 @@
+[
+  { "set": "en-tune", "model": ["parakeet", "sensevoice"], "cap_s": [15, 28], "cutter": ["floor", "silero"], "cut_gain": "none", "order": "overlap" },
+  { "set": "th-tune", "model": "thai", "cap_s": [15, 28], "cutter": ["floor", "silero"], "cut_gain": "none", "order": "overlap" },
+  { "set": ["en-tune", "th-tune"], "model": ["parakeet", "sensevoice", "thai"], "decode_level": 0.06 },
+  { "set": ["en-tune", "th-tune"], "model": "whisper-small", "cap_s": [15, 28], "cutter": ["floor", "silero"], "cut_gain": "none", "order": "overlap" },
+  { "set": ["en-tune", "th-tune"], "model": "whisper-small", "decode_level": 0.06 }
+]
