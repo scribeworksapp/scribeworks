@@ -12,8 +12,8 @@ public static class QuickSetupStubs
     // Priced per token, as OpenRouter writes them. "cheap/long" is the cheapest model with room, "tiny/ctx" is cheaper but too small.
     public const string CATALOGUE = """
 {"data":[
-  {"id":"google/gemini-2.5-flash-lite","name":"Flash Lite","context_length":1000000,"pricing":{"prompt":"0.0000001","completion":"0.0000004"}},
-  {"id":"google/gemini-2.5-flash","name":"Flash","context_length":1000000,"pricing":{"prompt":"0.0000003","completion":"0.0000025"}},
+  {"id":"google/gemini-3.1-flash-lite","name":"Flash Lite","context_length":1000000,"pricing":{"prompt":"0.0000001","completion":"0.0000004"}},
+  {"id":"anthropic/claude-haiku-5.5","name":"Flash","context_length":1000000,"pricing":{"prompt":"0.0000003","completion":"0.0000025"}},
   {"id":"cheap/long","name":"Cheap Long","context_length":64000,"pricing":{"prompt":"0.00000001","completion":"0.00000002"}},
   {"id":"tiny/ctx","name":"Tiny Context","context_length":8000,"pricing":{"prompt":"0.000000001","completion":"0.000000001"}}
 ]}
@@ -22,7 +22,7 @@ public static class QuickSetupStubs
     // Only the second list's models have a host that keeps no text.
     public const string ZDR_ALL = """
 {"data":[
-  {"model_id":"google/gemini-2.5-flash-lite"},{"model_id":"google/gemini-2.5-flash"},{"model_id":"cheap/long"},{"model_id":"tiny/ctx"}
+  {"model_id":"google/gemini-3.1-flash-lite"},{"model_id":"anthropic/claude-haiku-5.5"},{"model_id":"cheap/long"},{"model_id":"tiny/ctx"}
 ]}
 """;
 

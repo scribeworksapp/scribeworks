@@ -52,15 +52,15 @@ public class QuickSetupTests : AiApiFixture
 
         var providerId = Guid.Parse(body["provider"]!["id"]!.GetValue<string>());
         body["provider"]!["name"]!.GetValue<string>().ShouldBe("OpenRouter");
-        body["cleanup"]!["modelId"]!.GetValue<string>().ShouldBe("google/gemini-2.5-flash-lite");
-        body["summary"]!["modelId"]!.GetValue<string>().ShouldBe("google/gemini-2.5-flash");
+        body["cleanup"]!["modelId"]!.GetValue<string>().ShouldBe("google/gemini-3.1-flash-lite");
+        body["summary"]!["modelId"]!.GetValue<string>().ShouldBe("anthropic/claude-haiku-5.5");
         body["summary"]!["label"]!.GetValue<string>().ShouldBe("Flash");
         (await Ai.ReadProviderAsync(providerId))!.DeletedAt.ShouldBeNull();
-        (await Ai.ReadTaskAsync(LlmTask.Default))!.ModelId.ShouldBe("google/gemini-2.5-flash-lite");
-        (await Ai.ReadTaskAsync(LlmTask.Cleanup))!.ModelId.ShouldBe("google/gemini-2.5-flash-lite");
+        (await Ai.ReadTaskAsync(LlmTask.Default))!.ModelId.ShouldBe("google/gemini-3.1-flash-lite");
+        (await Ai.ReadTaskAsync(LlmTask.Cleanup))!.ModelId.ShouldBe("google/gemini-3.1-flash-lite");
         var summary = (await Ai.ReadTaskAsync(LlmTask.Summary))!;
         summary.ProviderId.ShouldBe(providerId);
-        summary.ModelId.ShouldBe("google/gemini-2.5-flash");
+        summary.ModelId.ShouldBe("anthropic/claude-haiku-5.5");
         var settings = await Client.GetFromJsonAsync<JsonNode>("/api/settings/ai");
         settings!["notSetUp"]!.GetValue<bool>().ShouldBeFalse();
         settings["denyDataCollection"]!.GetValue<bool>().ShouldBeTrue();
@@ -86,7 +86,7 @@ public class QuickSetupTests : AiApiFixture
         using var response = await Client.PostAsJsonAsync("/api/settings/ai/quick-setup", new { kind = "openrouter", apiKey = QuickSetupStubs.KEY, baseUrl = (string?)null, denyDataCollection = false });
 
         var body = await OkAsync(response);
-        body["cleanup"]!["modelId"]!.GetValue<string>().ShouldBe("google/gemini-2.5-flash-lite");
+        body["cleanup"]!["modelId"]!.GetValue<string>().ShouldBe("google/gemini-3.1-flash-lite");
         (await Client.GetFromJsonAsync<JsonNode>("/api/settings/ai"))!["denyDataCollection"]!.GetValue<bool>().ShouldBeFalse();
     }
 

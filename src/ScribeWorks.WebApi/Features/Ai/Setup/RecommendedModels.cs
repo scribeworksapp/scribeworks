@@ -11,16 +11,16 @@ public static class RecommendedModels
 
     private static readonly string[] CLEANUP =
     [
-        "google/gemini-2.5-flash-lite",
-        "openai/gpt-4.1-nano",
-        "anthropic/claude-3.5-haiku",
+        "google/gemini-3.1-flash-lite",
+        "anthropic/claude-haiku-5.5",
+        "openai/gpt-6-luna",
     ];
 
     private static readonly string[] SUMMARY =
     [
-        "google/gemini-2.5-flash",
-        "openai/gpt-4.1-mini",
-        "anthropic/claude-sonnet-4.5",
+        "anthropic/claude-haiku-5.5",
+        "google/gemini-3.7-flash",
+        "openai/gpt-6-luna",
     ];
 
     public static IReadOnlyList<string> For(LlmTask task) => task == LlmTask.Summary ? SUMMARY : CLEANUP;

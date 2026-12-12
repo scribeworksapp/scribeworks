@@ -26,7 +26,7 @@ public class QuickSetupPhoneTests : DeviceSignInFixture
 
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
         var body = (await response.Content.ReadFromJsonAsync<JsonNode>())!;
-        body["cleanup"]!["modelId"]!.GetValue<string>().ShouldBe("google/gemini-2.5-flash-lite");
+        body["cleanup"]!["modelId"]!.GetValue<string>().ShouldBe("google/gemini-3.1-flash-lite");
         // The phone still reads Settings > AI as a read-only view, now with the models the setup saved.
         var view = (await phone.GetFromJsonAsync<JsonNode>("/api/settings/ai"))!;
         view["isAdmin"]!.GetValue<bool>().ShouldBeFalse();
