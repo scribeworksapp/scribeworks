@@ -118,20 +118,24 @@ export function SpeakersSection() {
               </>
             }
           />
+          {speakerState.status === 'downloading' ? (
+            <View
+              style={styles.progress}
+              testID="speaker-models-progress"
+              accessible
+              accessibilityRole="progressbar"
+              accessibilityLabel="Speaker models download"
+              accessibilityValue={{
+                min: 0,
+                max: 100,
+                now: Math.round(speakerState.progress * 100),
+              }}
+            >
+              <ProgressBar value={speakerState.progress} tone="info" />
+            </View>
+          ) : null}
         </View>
       </SettingsAnchor>
-      {speakerState.status === 'downloading' ? (
-        <View
-          style={styles.progress}
-          testID="speaker-models-progress"
-          accessible
-          accessibilityRole="progressbar"
-          accessibilityLabel="Speaker models download"
-          accessibilityValue={{ min: 0, max: 100, now: Math.round(speakerState.progress * 100) }}
-        >
-          <ProgressBar value={speakerState.progress} tone="info" />
-        </View>
-      ) : null}
       {speakerError ? (
         <Text style={[type.small, styles.error, { color: colors.danger }]}>{speakerError}</Text>
       ) : null}
@@ -166,6 +170,7 @@ export const section: SectionModule = { Component: SpeakersSection, search };
 const styles = StyleSheet.create({
   root: { borderWidth: 1, borderRadius: radius.card, overflow: 'hidden' },
   pill: { borderRadius: radius.pill, paddingHorizontal: space.m, paddingVertical: space.xs },
-  progress: { paddingHorizontal: space.l, paddingBottom: space.s },
+  // Over the row's own bottom padding, so the bar adds no height.
+  progress: { position: 'absolute', left: space.l, right: space.l, bottom: 3 },
   error: { paddingHorizontal: space.l, paddingBottom: space.m },
 });

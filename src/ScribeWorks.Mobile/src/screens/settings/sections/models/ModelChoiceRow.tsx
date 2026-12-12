@@ -26,6 +26,7 @@ export function ModelChoiceRow({
   selected,
   first,
   state,
+  stateWidest,
   onPress,
 }: {
   choice: ModelChoice;
@@ -33,12 +34,15 @@ export function ModelChoiceRow({
   first: boolean;
   // The sheet leads the line with the download state ("On this phone"); the wizard leaves it out.
   state?: string;
+  // The longest text `state` can be: the line keeps the lines it needs for it, so the row stays as high in every state.
+  stateWidest?: string;
   onPress: () => void;
 }) {
   const { colors } = useTheme();
   const { model, disabled, warning } = choice;
   const pill = pillFor(choice);
   const line = state ? `${state} · ${lowerFirst(choice.covers)}` : choice.covers;
+  const widest = stateWidest ? `${stateWidest} · ${lowerFirst(choice.covers)}` : null;
   return (
     <Tappable
       shape="row"
@@ -60,7 +64,20 @@ export function ModelChoiceRow({
           </Text>
           {pill ? <Pill {...pill} /> : null}
         </View>
-        <Text style={[type.small, { color: colors.inkMuted }]}>{line}</Text>
+        {widest ? (
+          <View>
+            <Text
+              style={[type.small, styles.sizer, { color: colors.inkMuted }]}
+              accessibilityElementsHidden
+              importantForAccessibility="no-hide-descendants"
+            >
+              {widest}
+            </Text>
+            <Text style={[type.small, styles.shown, { color: colors.inkMuted }]}>{line}</Text>
+          </View>
+        ) : (
+          <Text style={[type.small, { color: colors.inkMuted }]}>{line}</Text>
+        )}
         {warning ? (
           <View style={styles.warning}>
             <Icon name="warning" color={colors.wait} size={16} />
@@ -93,6 +110,8 @@ const styles = StyleSheet.create({
   dot: { width: 12, height: 12, borderRadius: 6 },
   text: { flex: 1 },
   nameLine: { flexDirection: 'row', alignItems: 'center', gap: space.s, flexWrap: 'wrap' },
+  sizer: { opacity: 0 },
+  shown: { position: 'absolute', left: 0, right: 0, top: 0 },
   warning: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
   warningText: { flex: 1 },
 });

@@ -32,7 +32,7 @@ async function openAddSheet(page: Page) {
 
 // Opens the speech model sheet from the model row and lifts it over the page, as the add sheet is.
 async function openModelSheet(page: Page) {
-  await page.getByText('On this phone', { exact: false }).first().click();
+  await page.getByTestId('speech-model-row').click();
   await page
     .getByText('A change applies to recordings transcribed from now on.', { exact: true })
     .waitFor();
