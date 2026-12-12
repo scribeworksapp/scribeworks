@@ -1,3 +1,4 @@
+import type { LanguageSpan } from '../languages/spans';
 import type { SourceKind } from '../sources/types';
 import type { LocalRecording, PipelineStage, Segment, SpeakerTurn } from './types';
 
@@ -14,6 +15,7 @@ export interface NewRecording {
   stage?: PipelineStage;
   bookmarksMs?: number[];
   startedFrom?: 'lockScreen';
+  languages?: LanguageSpan[];
 }
 
 export type RecordingPatch = Partial<

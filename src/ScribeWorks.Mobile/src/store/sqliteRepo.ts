@@ -10,6 +10,7 @@ import type {
   Segment,
   SpeakerTurn,
 } from '../core/recordings/types';
+import type { LanguageSpan } from '../core/languages/spans';
 import type { SourceKind } from '../core/sources/types';
 import { migrate } from './migrations';
 import type { SqlDb, SqlValue } from './SqlDb';
@@ -46,6 +47,8 @@ interface Row {
   bookmarks_ms: string | null;
   started_from: string | null;
   speakers: string | null;
+  languages: string | null;
+  transcript_pending: number | null;
 }
 
 function toRecording(row: Row): LocalRecording {
@@ -77,6 +80,8 @@ function toRecording(row: Row): LocalRecording {
   if (row.bookmarks_ms !== null) rec.bookmarksMs = JSON.parse(row.bookmarks_ms) as number[];
   if (row.started_from === 'lockScreen') rec.startedFrom = 'lockScreen';
   if (row.speakers !== null) rec.speakers = JSON.parse(row.speakers) as PhoneSpeakers;
+  if (row.languages !== null) rec.languages = JSON.parse(row.languages) as LanguageSpan[];
+  if (row.transcript_pending !== null) rec.transcriptPending = row.transcript_pending === 1;
   return rec;
 }
 
@@ -104,6 +109,10 @@ const patchColumns: Record<keyof RecordingPatch, (v: never) => Record<string, Sq
   sendToWebhooks: (v: boolean) => ({ send_to_webhooks: v ? 1 : 0 }),
   deletedAt: (v: string | undefined) => ({ deleted_at: v ?? null }),
   speakers: (v: PhoneSpeakers | undefined) => ({ speakers: v ? JSON.stringify(v) : null }),
+  languages: (v: LanguageSpan[] | undefined) => ({ languages: v ? JSON.stringify(v) : null }),
+  transcriptPending: (v: boolean | undefined) => ({
+    transcript_pending: v === undefined ? null : v ? 1 : 0,
+  }),
 };
 
 const initialSpeakers: PhoneSpeakers = {
@@ -181,8 +190,8 @@ export function createSqliteRepo(db: SqlDb, options: SqliteRepoOptions): Recordi
         const id = options.newId();
         await db.run(
           `INSERT INTO recordings (id, source_kind, source_name, external_id, title, recorded_at, duration_ms,
-             audio_uri, mime_type, stage, progress, audio_uploaded, created_at, bookmarks_ms, started_from, speakers)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, ?, ?, ?, ?)`,
+             audio_uri, mime_type, stage, progress, audio_uploaded, created_at, bookmarks_ms, started_from, speakers, languages)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, ?, ?, ?, ?, ?)`,
           [
             id,
             input.sourceKind,
@@ -198,6 +207,7 @@ export function createSqliteRepo(db: SqlDb, options: SqliteRepoOptions): Recordi
             input.bookmarksMs?.length ? JSON.stringify(input.bookmarksMs) : null,
             input.startedFrom ?? null,
             JSON.stringify(initialSpeakers),
+            input.languages ? JSON.stringify(input.languages) : null,
           ],
         );
         const recording = toRecording(await must(id));
@@ -226,8 +236,9 @@ export function createSqliteRepo(db: SqlDb, options: SqliteRepoOptions): Recordi
             end_ms: number;
             text: string;
             speaker: number | null;
+            language: string | null;
           }>(
-            'SELECT start_ms, end_ms, text, speaker FROM segments WHERE recording_id = ? ORDER BY seq',
+            'SELECT start_ms, end_ms, text, speaker, language FROM segments WHERE recording_id = ? ORDER BY seq',
             [id],
           )
         ).map((s): Segment => ({
@@ -235,6 +246,7 @@ export function createSqliteRepo(db: SqlDb, options: SqliteRepoOptions): Recordi
           endMs: s.end_ms,
           text: s.text,
           ...(s.speaker !== null && { speaker: s.speaker }),
+          ...(s.language !== null && { language: s.language }),
         })),
       ),
     appendSegments: (id, segments) =>
@@ -248,8 +260,8 @@ export function createSqliteRepo(db: SqlDb, options: SqliteRepoOptions): Recordi
           let seq = (last[0]?.last ?? -1) + 1;
           for (const s of segments)
             await db.run(
-              'INSERT INTO segments (recording_id, seq, start_ms, end_ms, text, speaker) VALUES (?, ?, ?, ?, ?, ?)',
-              [id, seq++, s.startMs, s.endMs, s.text, s.speaker ?? null],
+              'INSERT INTO segments (recording_id, seq, start_ms, end_ms, text, speaker, language) VALUES (?, ?, ?, ?, ?, ?, ?)',
+              [id, seq++, s.startMs, s.endMs, s.text, s.speaker ?? null, s.language ?? null],
             );
         });
         notify();
