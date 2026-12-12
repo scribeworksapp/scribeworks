@@ -8,12 +8,12 @@ describe('StatePill motion', () => {
 
   it('StatePill: cross-fades to a new label', async () => {
     const { rerender } = await render(<StatePill stage="queued" />);
-    expect(screen.getByText('Queued').props.entering).toBeDefined();
+    expect(screen.getByTestId('pill-label-queued').props.entering).toBeDefined();
 
     await rerender(<StatePill stage="transcribing" />);
 
     expect(screen.queryByText('Queued')).toBeNull();
-    expect(screen.getByText('Transcribing').props.entering).toBeDefined();
+    expect(screen.getByTestId('pill-label-transcribing').props.entering).toBeDefined();
   });
 
   it('StatePill: uses the caption type and the pill radius', async () => {
@@ -32,6 +32,12 @@ describe('StatePill motion', () => {
 
     await render(<StatePill stage="queued" />);
 
-    expect(screen.getByText('Queued').props.entering).toBeUndefined();
+    expect(screen.getByTestId('pill-label-queued').props.entering).toBeUndefined();
+  });
+
+  it('StatePill: caps font scaling like other chrome text', async () => {
+    await render(<StatePill stage="queued" />);
+
+    expect(screen.getByText('Queued').props.maxFontSizeMultiplier).toBe(1.2);
   });
 });

@@ -21,7 +21,15 @@ const renderSection = (models: ModelStore, extra: Record<string, unknown> = {}) 
 describe('transcription settings', () => {
   it('shows download progress', async () => {
     await renderSection(storeWith({ status: 'downloading', progress: 0.42 }));
-    expect(screen.getAllByText(/Downloading 42%/).length).toBeGreaterThan(0);
+    // The pill is one fixed word and the subtitle the bytes done: the percentage shows only in the bar.
+    expect(screen.getByText('Downloading')).toBeOnTheScreen();
+    expect(screen.getByText('157 of 375 MB')).toBeOnTheScreen();
+    expect(screen.queryByText(/42%/)).not.toBeOnTheScreen();
+    expect(screen.getByRole('progressbar')).toHaveProp('accessibilityValue', {
+      min: 0,
+      max: 100,
+      now: 42,
+    });
     expect(screen.getByRole('progressbar')).toBeOnTheScreen();
   });
 

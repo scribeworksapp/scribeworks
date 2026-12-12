@@ -46,12 +46,16 @@ import { scenarios as voiceScenarios } from './scr14/voice';
 import { scenarios as progressScenarios } from './scr861/progress';
 import { scenarios as settingsScenarios } from './scr861/settings';
 import { scenarios as speakersScenarios } from './scr861/speakers';
+import { scenarios as stabilityScenarios } from './stability/index';
 import type { Scenario } from './scenario';
 import type { screenNames } from './screenNames';
 
 export type { Scenario } from './scenario';
 
-export const scenarios: Record<(typeof screenNames)[number], Scenario> = {
+// The stab-* sweep scenarios are in the table but never in screenNames (that would demand screenshot baselines).
+type ScenarioTable = Record<(typeof screenNames)[number], Scenario> & Record<string, Scenario>;
+
+export const scenarios: ScenarioTable = {
   ...lockstartButtonsAreaScenarios,
   ...languagesAreaScenarios,
   ...recordLanguagesAreaScenarios,
@@ -98,4 +102,5 @@ export const scenarios: Record<(typeof screenNames)[number], Scenario> = {
   ...speakersScenarios,
   ...settingsScenarios,
   ...voiceScenarios,
+  ...stabilityScenarios,
 };

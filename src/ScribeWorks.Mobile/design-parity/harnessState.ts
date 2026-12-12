@@ -3,6 +3,8 @@ import { useSyncExternalStore, type ReactNode } from 'react';
 
 export const harness = {
   params: {} as Record<string, string>,
+  // ?live=<value>: the value a stability sweep (stability.ts) steps through. Set before the seed runs.
+  live: null as string | null,
   player: { playing: true, currentTime: 0 },
   // What a screen's `Stack.Screen options` set; the static nav bar (chrome.tsx) draws them.
   nav: {

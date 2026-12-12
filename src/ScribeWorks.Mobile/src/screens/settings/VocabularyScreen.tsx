@@ -157,7 +157,7 @@ export function VocabularyScreen() {
             onChangeText={setQuery}
           />
         </View>
-        <View style={styles.filters}>
+        <View style={styles.filters} testID="vocabulary-filters">
           {filters.map(({ id, label }) => (
             <Chip
               key={id}
@@ -166,12 +166,12 @@ export function VocabularyScreen() {
               onPress={() => setFilter(id)}
             />
           ))}
-          {synced ? (
-            <Text style={[type.small, styles.synced, { color: colors.inkMuted }]}>
-              Synced {synced}
-            </Text>
-          ) : null}
         </View>
+        {synced ? (
+          <Text testID="vocabulary-synced" style={[type.small, { color: colors.inkMuted }]}>
+            Synced {synced}
+          </Text>
+        ) : null}
 
         {loaded && vocabulary === null ? (
           <Text style={[type.body, { color: colors.inkMuted }]}>
@@ -227,7 +227,6 @@ const styles = StyleSheet.create({
   },
   searchInput: { flex: 1, padding: 0 },
   filters: { flexDirection: 'row', alignItems: 'center', gap: space.s },
-  synced: { flex: 1, textAlign: 'right' },
   list: { borderWidth: 1, borderRadius: radius.card, overflow: 'hidden' },
   empty: { padding: space.l },
   note: { paddingHorizontal: space.xs },

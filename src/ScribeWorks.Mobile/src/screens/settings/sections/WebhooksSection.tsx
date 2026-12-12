@@ -69,6 +69,7 @@ export function WebhooksSection() {
             accessibilityRole="link"
             disabled={url === null}
             style={styles.row}
+            testID="webhooks-row"
             pressedStyle={{ backgroundColor: colors.edge }}
             onPress={() => {
               if (url) void Linking.openURL(url);

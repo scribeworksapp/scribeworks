@@ -224,6 +224,9 @@ describe('record', () => {
     const { mic } = await setup();
     await startRecording(mic);
     expect(screen.queryByTestId('record-bookmark-count')).toBeNull();
+    // The count's space is reserved: the empty slot is there, but hidden from accessibility.
+    expect(screen.queryByText('1')).toBeNull();
+    expect(screen.getByText('1', { includeHiddenElements: true })).toBeOnTheScreen();
     expect(screen.queryByLabelText('Title')).toBeNull();
 
     await fireEvent.press(screen.getByLabelText('Bookmark'));

@@ -7,7 +7,7 @@ import { onCodes } from '../../core/languages/list';
 import type { PermissionState } from '../../core/permissions/types';
 import { keepAudioOptions } from '../../screens/settings/sections/UploadStorageSection';
 import { useServices } from '../../services/ServicesProvider';
-import { fonts, ProgressBar, radius, space, type, useTheme } from '../../theme';
+import { fonts, LiveText, ProgressBar, radius, space, type, useTheme } from '../../theme';
 import type { StepBodyProps } from '../stepTypes';
 import { WizardFrame } from '../WizardFrame';
 
@@ -69,12 +69,15 @@ function Line({
   title,
   value,
   testID,
+  valueWidest,
   progress,
   progressTestID,
 }: {
   title: string;
   value: string;
   testID: string;
+  // The longest a live value can be: it keeps its width, so the title beside it never re-wraps while it counts.
+  valueWidest?: string;
   progress?: number;
   progressTestID?: string;
 }) {
@@ -83,7 +86,21 @@ function Line({
     <View testID={testID} style={[styles.line, { borderBottomColor: colors.edge }]}>
       <View style={styles.lineText}>
         <Text style={[type.body, styles.title, { color: colors.ink }]}>{title}</Text>
-        <Text style={[type.small, styles.value, { color: colors.inkMuted }]}>{value}</Text>
+        {valueWidest ? (
+          <LiveText
+            text={value}
+            widest={valueWidest}
+            testID={`${testID}-value`}
+            style={[type.small, styles.value, { color: colors.inkMuted }]}
+          />
+        ) : (
+          <Text
+            style={[type.small, styles.value, { color: colors.inkMuted }]}
+            testID={`${testID}-value`}
+          >
+            {value}
+          </Text>
+        )}
       </View>
       {progress === undefined ? null : <ProgressBar value={progress} testID={progressTestID} />}
     </View>
@@ -124,6 +141,7 @@ function ModelLine() {
       testID={doneTestIds.model}
       title={info?.name ?? id}
       value={value}
+      valueWidest={state.status === 'downloading' ? 'Downloading 100%' : undefined}
       progress={state.status === 'downloading' ? state.progress : undefined}
       progressTestID={doneTestIds.modelProgress}
     />

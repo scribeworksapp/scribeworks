@@ -30,6 +30,7 @@ export function VocabularySection() {
       <SettingsAnchor rowId="vocabulary.vocabulary">
         <SettingsRow
           title="Vocabulary"
+          testID="vocabulary-row"
           description={
             vocabulary
               ? `Names and terms · synced ${syncedLabel(vocabulary.syncedAt)}`

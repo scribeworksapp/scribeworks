@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { Icon, type IconName } from './TabIcon';
+import { LiveText } from './LiveText';
 import { Tappable } from './Tappable';
 import { size, space, type } from './tokens';
 import { useTheme } from './useTheme';
@@ -24,9 +25,16 @@ export type SettingsRowProps = Omit<ListRowProps, 'detail' | 'lines'> & {
   description?: string;
   // Shows the whole description over as many lines as it needs, for text a person must read before acting.
   wrapDescription?: boolean;
+  // The longest text a live description can show. With it the description is one line as wide as this text, so
+  // the row never changes height or shifts its neighbours while the description changes.
+  descriptionWidest?: string;
 };
 
-type RowFrameProps = Omit<ListRowProps, 'lines'> & { height: number; wrapDetail?: boolean };
+type RowFrameProps = Omit<ListRowProps, 'lines'> & {
+  height: number;
+  wrapDetail?: boolean;
+  detailWidest?: string;
+};
 
 function RowFrame({
   title,
@@ -42,6 +50,7 @@ function RowFrame({
   testOnly_pressed,
   height,
   wrapDetail,
+  detailWidest,
 }: RowFrameProps) {
   const { colors } = useTheme();
   const content = (
@@ -51,7 +60,13 @@ function RowFrame({
         <Text numberOfLines={1} ellipsizeMode="tail" style={[type.body, { color: colors.ink }]}>
           {title}
         </Text>
-        {detail ? (
+        {detail && detailWidest ? (
+          <LiveText
+            text={detail}
+            widest={detailWidest}
+            style={[type.small, { color: colors.inkMuted }]}
+          />
+        ) : detail ? (
           <Text
             numberOfLines={wrapDetail ? undefined : 1}
             ellipsizeMode="tail"
@@ -111,12 +126,18 @@ export function ListRow({ lines, ...row }: ListRowProps) {
 
 // A settings row: the same, with a description under the title. 56 high with a description, 48 without. With
 // `wrapDescription` the row grows with its text instead of cutting it.
-export function SettingsRow({ description, wrapDescription, ...row }: SettingsRowProps) {
+export function SettingsRow({
+  description,
+  wrapDescription,
+  descriptionWidest,
+  ...row
+}: SettingsRowProps) {
   return (
     <RowFrame
       {...row}
       detail={description}
       wrapDetail={wrapDescription}
+      detailWidest={descriptionWidest}
       height={description ? size.settingsRow : size.listRow1}
     />
   );

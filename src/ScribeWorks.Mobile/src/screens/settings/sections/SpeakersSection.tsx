@@ -15,6 +15,7 @@ import {
   useToast,
 } from '../../../theme';
 import { VoiceProfileRow } from '../../voice/VoiceProfileRow';
+import { downloadedOf, downloadedOfWidest } from './downloadedOf';
 import { runDownload, TextAction } from './modelControls';
 
 function useSpeakerSettings() {
@@ -57,9 +58,7 @@ export function SpeakersSection() {
   const speakerDetail = () => {
     const size = speakerModel.sizeLabel;
     if (speakerState.status === 'ready') return `On this phone · ${size}`;
-    if (speakerState.status === 'downloading') {
-      return `Downloading ${Math.round(speakerState.progress * 100)}% of ${size}`;
-    }
+    if (speakerState.status === 'downloading') return downloadedOf(size, speakerState.progress);
     if (speakerState.status === 'failed') return `Download failed · ${size}`;
     return `Not downloaded · ${size} · Your server finds speakers until it's here`;
   };
@@ -84,6 +83,11 @@ export function SpeakersSection() {
           <SettingsRow
             title="Speaker models"
             description={speakerDetail()}
+            descriptionWidest={
+              speakerState.status === 'downloading'
+                ? downloadedOfWidest(speakerModel.sizeLabel)
+                : undefined
+            }
             right={
               <>
                 {speakerState.status === 'ready' ? (
@@ -94,19 +98,14 @@ export function SpeakersSection() {
                   </View>
                 ) : null}
                 {speakerState.status === 'downloading' ? (
-                  <View style={[styles.pill, { backgroundColor: colors.infoSoft }]}>
-                    <Text {...chromeText} style={[type.caption, { color: colors.info }]}>
-                      {Math.round(speakerState.progress * 100)}%
-                    </Text>
+                  <View testID="speaker-models-cancel">
+                    <TextAction
+                      label="Cancel speaker models download"
+                      text="Cancel"
+                      tone="muted"
+                      onPress={() => speakerModels.cancel(speakerModel.id)}
+                    />
                   </View>
-                ) : null}
-                {speakerState.status === 'downloading' ? (
-                  <TextAction
-                    label="Cancel speaker models download"
-                    text="Cancel"
-                    tone="muted"
-                    onPress={() => speakerModels.cancel(speakerModel.id)}
-                  />
                 ) : null}
                 {speakerState.status === 'missing' || speakerState.status === 'failed' ? (
                   <TextAction
@@ -124,6 +123,7 @@ export function SpeakersSection() {
       {speakerState.status === 'downloading' ? (
         <View
           style={styles.progress}
+          testID="speaker-models-progress"
           accessible
           accessibilityRole="progressbar"
           accessibilityLabel="Speaker models download"

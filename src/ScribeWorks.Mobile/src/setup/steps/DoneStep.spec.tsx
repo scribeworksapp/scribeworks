@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen, within } from '@testing-library/react-native';
 import { createFakeAdminSetupApi } from '../../core/admin/fakeAdminSetupApi';
 import { createFakeSessionStore } from '../../core/session/fakeSessionStore';
 import { createFakeModelStore } from '../../core/transcribe/fakeTranscribe';
@@ -83,7 +83,7 @@ describe('DoneStep', () => {
     const models = createFakeModelStore();
     models.state = () => ({ status: 'downloading', progress: 0.42 });
     await show({ models });
-    expect(text(doneTestIds.model)).toHaveTextContent(/Downloading 42%/);
+    expect(within(text(doneTestIds.model)).getByText('Downloading 42%')).toBeOnTheScreen();
     expect(screen.getByTestId(doneTestIds.modelProgress)).toBeOnTheScreen();
   });
 
