@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
 import type { ModelState, ModelStore } from '../../../core/transcribe/ModelStore';
 import { createFakeModelStore } from '../../../core/transcribe/fakeTranscribe';
 import { ToastProvider } from '../../../theme';
@@ -98,5 +98,67 @@ describe('ModelDownloadStillFetchesSpeakerModels', () => {
     });
     await fireEvent.press(screen.getByRole('button', { name: 'Download model' }));
     expect(speakerEnsure).not.toHaveBeenCalled();
+  });
+});
+
+describe('speech model suggestions and the missing default language', () => {
+  const thaiEnglish = [
+    { code: 'th', on: true },
+    { code: 'en', on: true },
+  ];
+
+  it('adding Thai shows the suggestion row, removing it hides it, and the model never changes', async () => {
+    const models = storeWith({ status: 'ready', progress: 1 });
+    await models.setLanguages([{ code: 'en', on: true }]);
+    await renderSection(models);
+    expect(screen.queryByText(/Thai: GigaSpeech/)).toBeNull();
+    await act(() =>
+      models.setLanguages([
+        { code: 'th', on: true },
+        { code: 'en', on: true },
+      ]),
+    );
+    expect(screen.getByText('Suggested for Thai: GigaSpeech 2 Thai')).toBeOnTheScreen();
+    expect(screen.getByText('197 MB · English words may come out wrong')).toBeOnTheScreen();
+    await act(() => models.setLanguages([{ code: 'en', on: true }]));
+    expect(screen.queryByText(/^Suggested for Thai/)).toBeNull();
+    expect(models.selectedId()).toBe('whisper-small');
+  });
+
+  it('See opens the sheet with the rows, the download states and the note', async () => {
+    const models = storeWith({ status: 'ready', progress: 1 });
+    await models.setLanguages(thaiEnglish);
+    await renderSection(models);
+    await fireEvent.press(screen.getByRole('button', { name: 'See' }));
+    expect(screen.getByText('Speech model')).toBeOnTheScreen();
+    expect(
+      screen.getByText('A change applies to recordings transcribed from now on.'),
+    ).toBeOnTheScreen();
+    expect(screen.getAllByText(/^On this phone · knows Thai and English$/).length).toBeGreaterThan(
+      0,
+    );
+    expect(models.selectedId()).toBe('whisper-small');
+  });
+
+  it('a model without the default language shows the warning, and Use Whisper small clears it', async () => {
+    const models = storeWith({ status: 'ready', progress: 1 });
+    await models.setLanguages([{ code: 'en', on: true }]);
+    await models.select('gigaspeech2-thai');
+    await renderSection(models);
+    expect(screen.getByText(/GigaSpeech 2 Thai doesn't know English/)).toBeOnTheScreen();
+    expect(screen.getByText(/this model writes everything as Thai\./)).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: 'Use Whisper small' }));
+    expect(models.selectedId()).toBe('whisper-small');
+    expect(screen.queryByTestId('model-missing-default')).toBeNull();
+  });
+
+  it('a model that knows several languages says to choose another', async () => {
+    const models = storeWith({ status: 'ready', progress: 1 });
+    await models.setLanguages([{ code: 'th', on: true }]);
+    await models.select('sense-voice-small');
+    await renderSection(models);
+    expect(
+      screen.getByText(/Thai is your default language\. Choose a model that knows it\./),
+    ).toBeOnTheScreen();
   });
 });

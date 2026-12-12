@@ -19,6 +19,12 @@ function storeWith(status: ModelState['status'], ensure = jest.fn()): ModelStore
   return { ...createFakeModelStore(), state: () => ({ status, progress: 0 }), ensure };
 }
 
+const thaiEnglish = [
+  { code: 'th', on: true },
+  { code: 'en', on: true },
+];
+const onlyThai = [{ code: 'th', on: true }];
+
 function props(mode: 'first' | 'again' = 'first') {
   return { mode, next: jest.fn(), skip: jest.fn(), close: jest.fn() };
 }
@@ -80,7 +86,7 @@ describe('SpeechModelStep', () => {
     await models.setLanguage('th');
     await showStep(models, props('again'));
     expect(screen.getByRole('radio', { name: 'Parakeet TDT 0.6B' })).toBeDisabled();
-    expect(screen.getAllByText('English only · faster').length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Doesn't know Thai").length).toBeGreaterThan(0);
   });
 
   it('NextStartsTheDownloadOnWifi', async () => {
@@ -153,5 +159,65 @@ describe('SpeechModelStep', () => {
     await pressNext();
     await waitFor(() => expect(p.next).toHaveBeenCalled());
     expect(speakerEnsure).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('SpeechModelStep: models that fit the languages', () => {
+  it('Thai then English: Whisper small is Best fit and the Thai model is suggested with its warning', async () => {
+    const models = storeWith('ready');
+    await models.setLanguages(thaiEnglish);
+    await showStep(models, props('again'));
+    expect(screen.getAllByText('Best fit')).toHaveLength(1);
+    expect(screen.getAllByText('Suggested for Thai').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('English words may come out wrong').length).toBeGreaterThan(0);
+    expect(models.selectedId()).toBe('whisper-small');
+  });
+
+  it('only Thai: the Thai model is picked when the step opens', async () => {
+    const models = storeWith('missing');
+    await models.setLanguages(onlyThai);
+    await showStep(models, props('first'));
+    await waitFor(() => expect(models.selectedId()).toBe('gigaspeech2-thai'));
+  });
+
+  it('only Thai: a choice made before is kept', async () => {
+    const models = storeWith('missing');
+    await models.setLanguages(onlyThai);
+    const setup = createFakeSetupStore({ seen: true, steps: { 'speech-model': 'skipped' } });
+    await showStep(models, props('again'), { setup });
+    expect(models.selectedId()).toBe('whisper-small');
+  });
+
+  it('Next with the switch on starts the picked model', async () => {
+    network.mockResolvedValue(true);
+    const ensure = jest.fn();
+    const models = storeWith('missing', ensure);
+    await models.setLanguages(onlyThai);
+    const p = await showStep(models, props('first'));
+    await waitFor(() => expect(models.selectedId()).toBe('gigaspeech2-thai'));
+    await pressNext();
+    await waitFor(() => expect(p.next).toHaveBeenCalled());
+    expect(ensure).toHaveBeenCalledWith('gigaspeech2-thai', expect.anything(), expect.anything());
+  });
+
+  it('with no network Next goes on and nothing downloads', async () => {
+    network.mockResolvedValue(false);
+    const ensure = jest.fn();
+    const p = await showStep(storeWith('missing', ensure), props('first'));
+    await pressNext();
+    await waitFor(() => expect(p.next).toHaveBeenCalled());
+    expect(ensure).not.toHaveBeenCalled();
+  });
+
+  it('a disabled row can not be picked by touch or by accessibility action', async () => {
+    const models = storeWith('ready');
+    await models.setLanguages(onlyThai);
+    const setup = createFakeSetupStore({ seen: true, steps: { 'speech-model': 'done' } });
+    await showStep(models, props('again'), { setup });
+    const row = screen.getAllByRole('radio', { name: 'Parakeet TDT 0.6B' })[0];
+    expect(row).toBeDisabled();
+    await fireEvent.press(row);
+    expect(models.selectedId()).toBe('whisper-small');
+    expect(row.props.accessibilityState).toMatchObject({ disabled: true });
   });
 });
