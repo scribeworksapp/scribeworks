@@ -9,6 +9,13 @@ test.use({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 });
 const fixture = (name: string) =>
   JSON.parse(readFileSync(new URL(`./fixtures/${name}.json`, import.meta.url), 'utf8')) as unknown;
 
+const signUpSettings = JSON.parse(
+  readFileSync(
+    new URL('../../../contracts/identity/sign-up-settings.json', import.meta.url),
+    'utf8',
+  ),
+) as unknown;
+
 const recordingId = (fixture('recording-page') as { id: string }).id;
 
 async function serve(page: Page, me: string, routes: Record<string, string>) {
@@ -101,6 +108,10 @@ test.describe('design parity: W5 Settings People and Storage tabs in light and d
           '/api/admin/people': 'people',
           '/api/storage': 'storage',
         });
+        // The People tab's sign-up control reads the server's sign-up settings (the golden file).
+        await page.route('**/api/admin/sign-up', (route) =>
+          route.fulfill({ json: signUpSettings }),
+        );
         await mount(<DesignParityStory />, { hooksConfig: { route: '/settings' } });
 
         await page.getByRole('tab', { name: view.tab }).click();
