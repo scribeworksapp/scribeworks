@@ -38,7 +38,7 @@ describe('bestModel', () => {
       expect(rows(list('en', 'th'))).toEqual([
         ['whisper-small', 'best', 'Knows English and Thai', null, false],
         ['sense-voice-small', null, 'Knows English, not Thai', null, false],
-        ['parakeet-tdt-0.6b-int8', null, 'Knows English, not Thai · faster', null, false],
+        ['parakeet-tdt-0.6b-int8', null, 'Knows English, not Thai', null, false],
         ['gigaspeech2-thai', null, "Doesn't know English", null, true],
       ]);
     });

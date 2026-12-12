@@ -17,7 +17,7 @@ type Fakes = { mic: import('../../src/core/recorder/fakeMicSource').FakeMicSourc
 // pause it and set its defaults. The recorder is started by the same tap a person makes.
 let fakes: Fakes;
 const seedRecordLanguages =
-  (on: string[], codes: string[], modelId: string) =>
+  (on: string[], codes: string[], modelId: string, finished = 0) =>
   (s: typeof import('../seeds')) =>
   async () => {
     const { createFakeMicSource } = await import('../../src/core/recorder/fakeMicSource');
@@ -29,7 +29,22 @@ const seedRecordLanguages =
       codes.map((code) => ({ code, on: on.includes(code) })),
       modelId,
     )) as Partial<Services>;
-    return { ...models, mic, cardPermission: createFakeCardPermission(true) };
+    // The Record screen's hints stop after 3 finished microphone recordings.
+    const { createMemoryRepo } = await import('../../src/core/recordings/memoryRepo');
+    const repo = createMemoryRepo();
+    for (let i = 0; i < finished; i++) {
+      await repo.add(
+        s.row(
+          `Earlier ${i + 1}`,
+          'mic',
+          'Phone mic',
+          `${s.mockupsDay}T09:0${i}:00+07:00`,
+          60000,
+          `m${i}`,
+        ),
+      );
+    }
+    return { ...models, mic, repo, cardPermission: createFakeCardPermission(true) };
   };
 
 const frame = () => new Promise((resolve) => setTimeout(resolve, 60));
@@ -84,16 +99,20 @@ export const scenarios: Record<(typeof names)[number], Scenario> = {
     },
     nav: { title: 'New recording', back: true },
   }),
-  'r4-a-longer-list': scenario({
-    screen: (s) => s.RecordScreen,
-    seed: seedRecordLanguages(
-      ['en', 'th', 'hi'],
-      ['en', 'th', 'ja', 'zh', 'hi', 'vi'],
-      'whisper-small',
-    ),
-    after: () => () => record(192000),
-    nav: { title: 'New recording', back: true },
-  }),
+  'r4-a-longer-list': {
+    ...scenario({
+      screen: (s) => s.RecordScreen,
+      seed: seedRecordLanguages(
+        ['en', 'th', 'hi'],
+        ['en', 'th', 'ja', 'zh', 'hi', 'vi'],
+        'whisper-small',
+        3,
+      ),
+      after: () => () => record(192000),
+      nav: { title: 'New recording', back: true },
+    }),
+    fontScale13: true,
+  },
   'm9-recording-with-the-thai-only-model': scenario({
     screen: (s) => s.RecordScreen,
     seed: seedRecordLanguages(['th'], ['th'], 'gigaspeech2-thai'),
