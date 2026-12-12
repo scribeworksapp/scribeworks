@@ -19,6 +19,24 @@ public class RecordingContractTests : RecordingsFixture
     }
 
     [Test]
+    public void CreateRequestLanguages_WhenRoundTripped_ShouldMatchGolden()
+    {
+        var actual = RoundTrip<CreateRecordingRequest>("recordings/create-request-languages.json");
+
+        actual!["languages"]!.AsArray().Count.ShouldBe(2);
+        actual["segments"]![0]!["language"]!.GetValue<string>().ShouldBe("th");
+    }
+
+    [Test]
+    public void ReplaceTranscriptRequest_WhenRoundTripped_ShouldMatchGolden()
+    {
+        var actual = RoundTrip<ReplaceTranscriptRequest>("recordings/replace-transcript-request.json");
+
+        actual!["languages"]!.AsArray().Count.ShouldBe(2);
+        actual["speakers"].ShouldNotBeNull();
+    }
+
+    [Test]
     public void CreateResponse_WhenRoundTripped_ShouldMatchGolden()
     {
         RoundTrip<CreateRecordingResponse>("recordings/create-response.json").ShouldNotBeNull();
@@ -40,6 +58,16 @@ public class RecordingContractTests : RecordingsFixture
     public void RecordingPage_WhenRoundTripped_ShouldMatchGolden()
     {
         RoundTrip<RecordingPageView>("recordings/recording-page.json").ShouldNotBeNull();
+    }
+
+    [Test]
+    public void RecordingPageLanguages_WhenRoundTripped_ShouldMatchGolden()
+    {
+        var actual = RoundTrip<RecordingPageView>("recordings/recording-page-languages.json");
+
+        actual!["languages"]!["mixed"]!.GetValue<bool>().ShouldBeTrue();
+        actual["languages"]!["mainLabel"]!.GetValue<string>().ShouldBe("English");
+        actual["segments"]![0]!["languageTag"]!.GetValue<string>().ShouldBe("TH");
     }
 
     [Test]
@@ -80,6 +108,9 @@ public class RecordingContractTests : RecordingsFixture
         var body = await JsonOf(response);
         ContractShape.AssertMatches(body, "recordings/recording-page.json");
         body.ShouldNotBeNull();
+        body.AsObject().ContainsKey("languages").ShouldBeTrue();
+        body["languages"].ShouldBeNull();
+        body["segments"]!.AsArray().ShouldAllBe(s => s!.AsObject().ContainsKey("languageTag") && s["languageTag"] == null);
     }
 
     [Test]
@@ -87,8 +118,8 @@ public class RecordingContractTests : RecordingsFixture
     {
         // No viewer can read yet, so the viewer's page is built by hand here and checked for real once viewers exist.
         var viewer = new RecordingPageView(
-            Guid.NewGuid(), "Plaud · 5 Dec 07:15", "plaud", "Plaud", "5 Dec 2026, 07:15", null, "5 Dec 2026, 08:12", "5 Dec 2026, 08:29", "1:02:03", 3723000, 9120, null, false, "whisper-small", "en",
-            "/api/recordings/x/audio", "m4a · 27.1 MB", [new SegmentView(0, 0, 4200, "00:00:00", "Okay.", null)],
+            Guid.NewGuid(), "Plaud · 5 Dec 07:15", "plaud", "Plaud", "5 Dec 2026, 07:15", null, "5 Dec 2026, 08:12", "5 Dec 2026, 08:29", "1:02:03", 3723000, 9120, null, false, "whisper-small", "en", null,
+            "/api/recordings/x/audio", "m4a · 27.1 MB", [new SegmentView(0, 0, 4200, "00:00:00", "Okay.", null, null)],
             new SpeakersView("none", null, null, null, null, null, null, null, [], []),
             "viewer", "Mia Chen", null, "Shared 4 Dec", false, null,
             Golden.Load("summaries/summary-card-ready.json").Deserialize<SummaryCardView>(JsonSerializerOptions.Web)! with { Details = null, CanSetUp = false, PollAfterMs = null, SuggestedTitle = null },

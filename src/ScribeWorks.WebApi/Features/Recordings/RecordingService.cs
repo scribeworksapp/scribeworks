@@ -49,6 +49,8 @@ public class RecordingService(AppDbContext db, ICurrentUser currentUser, IRecord
     {
         var kind = SourceKinds.Parse(request.SourceKind);
         var bookmarks = ValidBookmarks(request);
+        var languages = LanguagesRules.Validate(request.Languages, request.DurationMs);
+        var lineLanguages = request.Segments.Select(s => LanguagesRules.ValidLineLanguage(s.Language)).ToList();
         var existing = await db.Recordings.AsNoTracking()
             .SingleOrDefaultAsync(r => r.UserId == UserId && r.SourceKind == kind && r.ExternalId == request.ExternalId);
         if (existing != null)
@@ -76,6 +78,7 @@ public class RecordingService(AppDbContext db, ICurrentUser currentUser, IRecord
             TranscribedAt = request.TranscribedAt,
             SendToWebhooks = request.SendToWebhooks,
             BookmarksMs = bookmarks,
+            Languages = languages,
             StartedFrom = request.StartedFrom == "lockScreen" ? RecordingStartedFrom.LockScreen : RecordingStartedFrom.App,
         };
         var segments = request.Segments.Select((s, index) => new RecordingSegment
@@ -85,6 +88,7 @@ public class RecordingService(AppDbContext db, ICurrentUser currentUser, IRecord
             StartMs = s.StartMs,
             EndMs = s.EndMs,
             Text = s.Text,
+            Language = lineLanguages[index],
         }).ToList();
         await phoneSpeakers.ApplyOnCreateAsync(request, recording, segments);
         db.Recordings.Add(recording);
@@ -237,9 +241,13 @@ public class RecordingService(AppDbContext db, ICurrentUser currentUser, IRecord
             r.StartedFrom == RecordingStartedFrom.LockScreen,
             r.Engine,
             r.Language,
+            // S1135 flags every to-do note; this one marks where the languages view is filled.
+#pragma warning disable S1135
+            null, // TODO: the languages view: its labels, the main language and the shares of words.
+#pragma warning restore S1135
             hasAudio ? $"/api/recordings/{r.Id}/audio" : null,
             hasAudio ? RecordingLabels.Audio(r.AudioContentType!, r.AudioBytes ?? 0) : null,
-            segments.Select(s => new SegmentView(s.Index, (int)s.StartMs, (int)s.EndMs, RecordingLabels.Clock(s.StartMs), s.Text, speakers.SpeakerOfSegment.GetValueOrDefault(s.Index))).ToList(),
+            segments.Select(s => new SegmentView(s.Index, (int)s.StartMs, (int)s.EndMs, RecordingLabels.Clock(s.StartMs), s.Text, speakers.SpeakerOfSegment.GetValueOrDefault(s.Index), null)).ToList(),
             speakers.Speakers,
             read.IsOwner ? "owner" : "viewer",
             ownerName,

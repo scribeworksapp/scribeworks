@@ -1,0 +1,58 @@
+{
+  "sourceKind": "plaud",
+  "sourceName": "Plaud NotePin",
+  "externalId": "plaud-1764893701",
+  "title": "Plaud · 5 Dec 07:16",
+  "recordedAt": "2026-12-05T07:15:00+07:00",
+  "durationMs": 3723000,
+  "phoneName": "Pixel 9",
+  "startedFrom": "lockScreen",
+  "language": "en",
+  "engine": "whisper-small",
+  "bookmarksMs": [
+    4200,
+    17500
+  ],
+  "segments": [
+    {
+      "startMs": 0,
+      "endMs": 4200,
+      "text": "สวัสดีทุกคน เรามาเริ่มประชุมกันเลย",
+      "language": "th"
+    },
+    {
+      "startMs": 4200,
+      "endMs": 9800,
+      "text": "First item is the mobile release, which is on track for next week.",
+      "language": "en"
+    },
+    {
+      "startMs": 9800,
+      "endMs": 13100,
+      "text": "Can we confirm who owns the store listing copy?",
+      "language": "en"
+    },
+    {
+      "startMs": 13100,
+      "endMs": 17500,
+      "text": "ผมจะรับเรื่องนี้เอง แล้วจะส่งร่างให้วันจันทร์",
+      "language": "th"
+    }
+  ],
+  "sendToWebhooks": true,
+  "languages": [
+    {
+      "fromMs": 0,
+      "codes": [
+        "en",
+        "th"
+      ]
+    },
+    {
+      "fromMs": 767000,
+      "codes": [
+        "th"
+      ]
+    }
+  ]
+}

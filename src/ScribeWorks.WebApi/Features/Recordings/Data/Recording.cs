@@ -59,6 +59,9 @@ public class Recording
     // Bookmark offsets into the recording in ms, ascending, no duplicates; one JSON text column. Nothing reads them back yet.
     public IReadOnlyList<long> BookmarksMs { get; set; } = [];
 
+    // The languages that were on while recording, from the phone: one JSON text column, null when the phone sent none (K6).
+    public IReadOnlyList<RecordingLanguageSpan>? Languages { get; set; }
+
     // How the recording was started; the phone sends it on create. Existing rows are App.
     public RecordingStartedFrom StartedFrom { get; set; } = RecordingStartedFrom.App;
 
