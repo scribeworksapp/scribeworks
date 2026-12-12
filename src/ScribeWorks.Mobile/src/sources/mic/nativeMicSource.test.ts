@@ -27,12 +27,20 @@ function setup(
       get: async () => ({ granted: true, canAskAgain: true }),
       request: async () => ({ granted: true, canAskAgain: true }),
     },
+    defaultSpans: () => [{ fromMs: 0, codes: ['en'] }],
     fileExists: async (uri) => !missing.has(uri),
   });
   return { lockCard, repo, pipeline, mic, missing };
 }
 
 describe('nativeMicSource', () => {
+  it('gives the default spans as its languages, and ignores a change for now', () => {
+    const { mic } = setup();
+    expect(mic.languages()).toEqual([{ fromMs: 0, codes: ['en'] }]);
+    mic.setLanguages(['th']);
+    expect(mic.languages()).toEqual([{ fromMs: 0, codes: ['en'] }]);
+  });
+
   it('rejects with MicPermissionError when the mic is denied', async () => {
     const denied = { granted: false, canAskAgain: false };
     const { mic, lockCard } = setup({
@@ -139,6 +147,7 @@ describe('nativeMicSource', () => {
         get: async () => ({ granted: true, canAskAgain: true }),
         request: async () => ({ granted: true, canAskAgain: true }),
       },
+      defaultSpans: () => [{ fromMs: 0, codes: ['en'] }],
       fileExists: async () => true,
     });
     await mic.drain();
@@ -203,6 +212,7 @@ describe('nativeMicSource', () => {
       repo,
       pipeline: createFakePipeline(),
       micPermission: grantedMic,
+      defaultSpans: () => [{ fromMs: 0, codes: ['en'] }],
       fileExists: async () => true,
     });
     await mic.drain();

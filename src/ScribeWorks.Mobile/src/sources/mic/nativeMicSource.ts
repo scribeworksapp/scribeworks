@@ -4,6 +4,7 @@ import {
   type MicPermissionPort,
   type MicSource,
 } from '../../core/recorder/MicSource';
+import type { LanguageSpan } from '../../core/languages/spans';
 import { defaultTitle } from '../../core/recordings/defaultTitle';
 import type { RecordingsRepo } from '../../core/recordings/RecordingsRepo';
 import type { LocalRecording } from '../../core/recordings/types';
@@ -21,9 +22,11 @@ export function createNativeMicSource(
     pipeline: Pipeline;
     micPermission: MicPermissionPort;
     fileExists(uri: string): Promise<boolean>;
+    // The spans a recording made now is saved with: the list's languages that are on, for the selected model.
+    defaultSpans(): readonly LanguageSpan[];
   },
 ): MicSource {
-  const { repo, pipeline, micPermission, fileExists } = deps;
+  const { repo, pipeline, micPermission, fileExists, defaultSpans } = deps;
   const titles = new Map<string, string>();
   // Rows saved while an in-app stop() is waiting, so it can return its own; cleared when that stop() ends.
   const saved = new Map<string, LocalRecording>();
@@ -106,6 +109,10 @@ export function createNativeMicSource(
     setTitle(title) {
       const { id } = lockCard.getStatus();
       if (id) titles.set(id, title);
+    },
+    languages: () => defaultSpans(),
+    setLanguages() {
+      // TODO: record the change at the status's elapsed time and save the spans on the row at stop.
     },
     async stop() {
       stopping = true;

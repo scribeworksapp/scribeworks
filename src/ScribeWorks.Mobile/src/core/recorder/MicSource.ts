@@ -1,3 +1,4 @@
+import type { LanguageSpan } from '../languages/spans';
 import type { LocalRecording } from '../recordings/types';
 import type { RecorderStatus } from '../../../modules/lock-card';
 
@@ -16,6 +17,12 @@ export interface MicSource {
   bookmark(): Promise<void>;
   // Kept in JS memory for the current recording; never sent to native.
   setTitle(title: string): void;
+  // The languages of the recording in progress by time, or the defaults when idle (K4). The same array object until
+  // it changes.
+  languages(): readonly LanguageSpan[];
+  // Turns these languages on from `status().elapsedMs` (through `withChange`) and calls the subscribers. Kept in JS
+  // memory for the current recording; `stop()` saves the spans on the row.
+  setLanguages(codes: readonly string[]): void;
   // Native stop, then drain; resolves with this recording's row.
   stop(): Promise<LocalRecording>;
   discard(): Promise<void>;
