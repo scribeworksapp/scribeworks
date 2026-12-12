@@ -1,4 +1,5 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react-native';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react-native';
+import { BackHandler } from 'react-native';
 import { openMenu, setupRecording } from '../../../test-support/recordingPage';
 
 jest.mock('expo-router', () => ({
@@ -95,12 +96,34 @@ describe('TranscribeAgainSheet', () => {
 
   it('closing the sheet changes nothing', async () => {
     const { repo, pipeline } = await openSheet();
+    const handlers: (() => boolean | null | undefined)[] = [];
+    jest.spyOn(BackHandler, 'addEventListener').mockImplementation((_event, callback) => {
+      handlers.push(callback as () => boolean | null | undefined);
+      return { remove: jest.fn() };
+    });
     await openMenu('Transcribe again');
     await screen.findByText(/Which languages\?/);
-    await fireEvent.press(screen.getByLabelText('More'));
+    // The sheet's own onClose, as the back button calls it.
+    await act(async () => void handlers.at(-1)?.());
+    await waitFor(() => expect(screen.queryByText(/Which languages\?/)).toBeNull());
     expect(pipeline.kicks).toBe(0);
     expect((await repo.get('rec-1'))?.stage).toBe('uploaded');
     expect((await repo.segments('rec-1')).length).toBe(2);
+  });
+
+  it.each([
+    ['another model, as sherpa-onnx:<id>', 'sherpa-onnx:parakeet-tdt-0.6b-int8', true],
+    ['another model, as a bare id', 'parakeet-tdt-0.6b-int8', true],
+    ['the selected model, as sherpa-onnx:<id>', 'sherpa-onnx:whisper-small', false],
+    ['the selected model, as a bare id', 'whisper-small', false],
+  ])('With this time: a recording made with %s', async (_name, engine, shows) => {
+    const { repo } = await openSheet();
+    await repo.update('rec-1', { engine });
+    await openMenu('Transcribe again');
+    await screen.findByText(/Which languages\?/);
+    const note = screen.queryByText(/this time\./);
+    if (shows) expect(note).toHaveTextContent('With Whisper small this time.');
+    else expect(note).toBeNull();
   });
 
   it('while transcribing the menu item still opens the sheet, as for any stage', async () => {
