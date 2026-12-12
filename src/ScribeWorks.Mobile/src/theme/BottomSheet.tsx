@@ -75,18 +75,44 @@ export function BottomSheet({
   );
   const instantTiming = useBottomSheetTimingConfigs({ duration: 0, easing: easeOut });
   const modal = useRef<React.ComponentRef<typeof BottomSheetModal>>(null);
-  // True from present() until the sheet is dismissed; separates our own dismiss() from the person's.
-  const shown = useRef(false);
+  // The library's modal only takes a dismiss() once it has opened (it reports index 0) and only a present() once the
+  // last dismiss has finished (onDismiss): a dismiss() before it has laid out leaves it in "dismissing" for good, and
+  // a present() during a dismiss is lost. So the person's last word on `open` waits for those two moments.
+  // closed -> opening -> open -> closing -> closed; anything but closed also separates our own dismiss() from theirs.
+  const phase = useRef<'closed' | 'opening' | 'open' | 'closing'>('closed');
+  const wanted = useRef(open);
+  wanted.current = open;
 
-  useEffect(() => {
-    if (open) {
-      shown.current = true;
+  const sync = useCallback(() => {
+    if (wanted.current && phase.current === 'closed') {
+      phase.current = 'opening';
       modal.current?.present();
-    } else if (shown.current) {
-      shown.current = false;
+    } else if (!wanted.current && phase.current === 'open') {
+      phase.current = 'closing';
       modal.current?.dismiss();
     }
-  }, [open]);
+  }, []);
+
+  // Bumped when our own dismiss has finished: the library clears its mount state just before onDismiss, and a present()
+  // in the same tick still sees it as mounted, so the next present() waits for that render.
+  const [dismissCount, setDismissCount] = useState(0);
+  const handled = useRef(0);
+  useEffect(() => {
+    if (dismissCount !== handled.current) {
+      handled.current = dismissCount;
+      phase.current = 'closed';
+    }
+    sync();
+  }, [open, dismissCount, sync]);
+
+  const changed = useCallback(
+    (index: number) => {
+      if (index < 0 || phase.current !== 'opening') return;
+      phase.current = 'open';
+      sync();
+    },
+    [sync],
+  );
 
   useEffect(() => {
     if (!open) return;
@@ -98,9 +124,9 @@ export function BottomSheet({
   }, [open, onClose]);
 
   const dismissed = useCallback(() => {
-    if (!shown.current) return;
-    shown.current = false;
-    onClose();
+    const own = phase.current === 'closing';
+    setDismissCount((count) => count + 1);
+    if (!own) onClose();
   }, [onClose]);
 
   const backdrop = useCallback(
@@ -153,6 +179,7 @@ export function BottomSheet({
       enableDynamicSizing
       maxDynamicContentSize={maxContent}
       enablePanDownToClose
+      onChange={changed}
       onDismiss={dismissed}
       backdropComponent={backdrop}
       handleComponent={handle}
