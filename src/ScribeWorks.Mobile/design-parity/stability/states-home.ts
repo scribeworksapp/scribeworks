@@ -1,3 +1,4 @@
+import { createElement, lazy, Suspense } from 'react';
 import { scenario } from '../areas/lazy';
 import { harness } from '../harnessState';
 import type { Scenario } from '../scenario';
@@ -5,6 +6,23 @@ import type { Scenario } from '../scenario';
 // The home lane's sweeps over states (?live= is a state, not only a number). Names start `stab-states-home-`. Seeds
 // import the app lazily: screens.spec.ts loads this file in plain Node.
 const live = () => harness.live ?? '';
+
+// Settings › Permissions with a line under it: a row that grows pushes the line.
+const Permissions = lazy(async () => {
+  const [{ View, Text }, { PermissionsSection }] = await Promise.all([
+    import('react-native'),
+    import('../../src/screens/settings/sections/PermissionsSection'),
+  ]);
+  return {
+    default: () =>
+      createElement(
+        View,
+        { style: { padding: 16 } },
+        createElement(PermissionsSection),
+        createElement(Text, { testID: 'below' }, 'Below the permissions'),
+      ),
+  };
+});
 
 async function memoryRepo() {
   const [{ createMemoryRepo }, { mockupsDay }] = await Promise.all([
@@ -131,6 +149,21 @@ export const scenarios: Record<string, Scenario> = {
       );
     },
   }),
+  // Settings › Permissions with all three rows in one state: `ask` (Allow), `allowed`, `denied` (Not allowed and Open settings).
+  'stab-states-home-permissions': {
+    Screen: () => createElement(Suspense, { fallback: null }, createElement(Permissions)),
+    seed: async () => {
+      const { createFakePermissions } = await import('../../src/core/permissions/fakePermissions');
+      const state = live() as 'ask' | 'allowed' | 'denied';
+      return {
+        permissions: createFakePermissions({
+          microphone: state,
+          notifications: state,
+          background: state,
+        }),
+      };
+    },
+  },
 };
 
 // The paired recorder's screen with `items` on it, `nearby` as the radio sees it (undefined: out of range) and `info`

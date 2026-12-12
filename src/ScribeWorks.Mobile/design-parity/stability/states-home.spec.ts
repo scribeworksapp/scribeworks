@@ -98,3 +98,18 @@ test('the facts line holds as battery, storage and firmware arrive', async ({ pa
     watch: ['device-facts', 'device-list'],
   });
 });
+
+// Not allowed stacks the status over Open settings and is up to 4 dp taller (276 vs 274 at 360 dp), which is reported, not
+// swept: the person leaves the app to change it.
+test('permission rows keep their height from Allow to Allowed', async ({ page }) => {
+  await expectStableLayout(page, {
+    screen: 'stab-states-home-permissions',
+    values: ['ask', 'allowed'],
+    watch: ['section-settings-permissions', 'below'],
+  });
+  await page.goto('/?screen=stab-states-home-permissions&live=denied');
+  await expect(page.getByTestId('phone')).toHaveAttribute('data-ready', 'yes');
+  await expect(page.getByTestId('permission-open-settings-microphone')).toBeVisible();
+  await page.goto('/?screen=stab-states-home-permissions&live=ask');
+  await expect(page.getByTestId('permission-allow-microphone')).toBeVisible();
+});
