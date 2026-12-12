@@ -147,6 +147,20 @@ describe('vocabulary screen', () => {
     expect(screen.getByText('Halyard')).toBeOnTheScreen();
   });
 
+  it('offline and synced share one status line', async () => {
+    await setup(async () => {
+      throw new Error('offline');
+    });
+    await screen.findByText(/Couldn't reach the server/);
+    expect(screen.getAllByTestId('vocabulary-synced')).toHaveLength(1);
+    expect(screen.queryByText(/^Synced/)).toBeNull();
+  });
+
+  it('keeps the status line, empty, before anything is read', async () => {
+    await setup();
+    expect(screen.getByTestId('vocabulary-synced')).toBeOnTheScreen();
+  });
+
   it('VocabularyScreen: adding a word saves it and closes the sheet', async () => {
     const { api, syncVocabulary } = await setup();
     await screen.findByText('MinIO');
