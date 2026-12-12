@@ -21,6 +21,7 @@ const ran = (steps: SetupState['steps'], extra: Partial<SetupState> = {}): Setup
   steps: {
     welcome: 'done',
     languages: 'done',
+    'speech-model': 'done',
     permissions: 'done',
     upload: 'done',
     done: 'done',
@@ -74,7 +75,20 @@ describe('cardItems', () => {
     await store.stop('languages');
     await store.setStep('languages', 'done');
     expect(store.get().stoppedAt).toBe('languages');
-    expect(cardItems(store.get(), facts).slice(0, 2)).toEqual([
+    expect(cardItems(store.get(), facts).slice(0, 3)).toEqual([
+      { step: 'speech-model', recommended: true },
+      { step: 'permissions', recommended: true },
+      { step: 'upload', recommended: true },
+    ]);
+  });
+
+  it('StoppingAtTheSpeechModelStepListsItAndWhatFollows', () => {
+    const stopped = ran(
+      { 'speech-model': undefined, permissions: undefined, upload: undefined, done: undefined },
+      { stoppedAt: 'speech-model' },
+    );
+    expect(cardItems(stopped, facts).slice(0, 3)).toEqual([
+      { step: 'speech-model', recommended: true },
       { step: 'permissions', recommended: true },
       { step: 'upload', recommended: true },
     ]);
@@ -99,10 +113,15 @@ describe('cardItems', () => {
   it('AModelNotDownloadedGoesFirstOnTheCard', () => {
     const missing = { ...facts, modelReady: false, modelMissing: true };
     expect(cardItems(ran({}), missing)[0]).toEqual({ step: 'model-retry', recommended: true });
-    // Languages not finished: nothing says the person chose a model, so no Download row.
-    expect(cardItems(ran({ languages: 'skipped' }), missing).map((i) => i.step)).not.toContain(
+    // The speech model step not finished: nothing says the person chose a model, so no Download row. The Languages
+    // step has no say in it.
+    expect(cardItems(ran({ 'speech-model': 'skipped' }), missing).map((i) => i.step)).not.toContain(
       'model-retry',
     );
+    expect(cardItems(ran({ languages: 'skipped' }), missing)[0]).toEqual({
+      step: 'model-retry',
+      recommended: true,
+    });
   });
 
   it('ADownloadingModelAddsNothing', () => {
@@ -110,10 +129,10 @@ describe('cardItems', () => {
     expect(cardItems(ran({}), downloading).map((i) => i.step)).not.toContain('model-retry');
   });
 
-  it('AnExistingInstallListsLanguagesNotTheModelToo', () => {
+  it('AnExistingInstallWithNoModelListsTheSpeechModelStep', () => {
     const existing: SetupState = { ...emptySetupState, seen: true };
     expect(cardItems(existing, { ...facts, modelReady: false, modelMissing: true })).toEqual([
-      { step: 'languages', recommended: true },
+      { step: 'speech-model', recommended: true },
     ]);
   });
 
@@ -121,7 +140,7 @@ describe('cardItems', () => {
     const existing: SetupState = { ...emptySetupState, seen: true };
     expect(cardItems(existing, facts)).toEqual([]);
     expect(cardItems(existing, { ...facts, modelReady: false })).toEqual([
-      { step: 'languages', recommended: true },
+      { step: 'speech-model', recommended: true },
     ]);
     expect(cardItems(existing, { ...facts, languageSet: false, micAllowed: false })).toEqual([
       { step: 'languages', recommended: true },
@@ -134,6 +153,8 @@ describe('cardItems', () => {
     ]);
     const languagesDone: SetupState = { ...existing, steps: { languages: 'done' } };
     expect(cardItems(languagesDone, facts)).toEqual([]);
+    const modelDone: SetupState = { ...existing, steps: { 'speech-model': 'done' } };
+    expect(cardItems(modelDone, { ...facts, modelReady: false })).toEqual([]);
     // A phone that has not seen the wizard yet shows no card.
     expect(cardItems(emptySetupState, { ...facts, micAllowed: false })).toEqual([]);
   });

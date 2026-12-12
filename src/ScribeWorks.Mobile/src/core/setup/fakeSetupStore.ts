@@ -4,6 +4,7 @@ import type { SetupState, SetupStore, StepId } from './types';
 const finishedSteps: StepId[] = [
   'welcome',
   'languages',
+  'speech-model',
   'permissions',
   'upload',
   'done',
