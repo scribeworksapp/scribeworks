@@ -60,7 +60,7 @@ describe('SetupSection', () => {
 
   it('RunSetupAgainOpensTheWizardInAgainMode', async () => {
     await open({});
-    expect(screen.getByText('The 5 core steps, with your current choices')).toBeOnTheScreen();
+    expect(screen.getByText('The 6 steps, with your current choices')).toBeOnTheScreen();
     await fireEvent.press(screen.getByRole('button', { name: /^Run setup again/ }));
     expect(mockPush).toHaveBeenCalledWith('/setup?mode=again');
   });

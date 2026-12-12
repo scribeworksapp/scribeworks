@@ -6,6 +6,7 @@ import { radius, SettingsRow, useTheme } from '../../../theme';
 
 // Settings › About & help › About: the version and build. Nothing checks the stores, so there is no "Up to date" (D22).
 export const LICENCES_URL = `${REPO_URL}/blob/main/LICENSE`;
+export const SPEECH_MODEL_CREDITS_URL = `${REPO_URL}/blob/main/docs/speech-models.md`;
 
 export function AboutAppSection() {
   const { colors } = useTheme();
@@ -27,6 +28,17 @@ export function AboutAppSection() {
           />
         </View>
       </SettingsAnchor>
+      <SettingsAnchor rowId="about-app.speech-model-credits">
+        <View style={[styles.divider, { borderColor: colors.edge }]}>
+          <SettingsRow
+            testID="help-speech-model-credits"
+            title="Speech model credits"
+            description="Who made each model, and its licence"
+            chevron
+            onPress={() => void Linking.openURL(SPEECH_MODEL_CREDITS_URL)}
+          />
+        </View>
+      </SettingsAnchor>
     </View>
   );
 }
@@ -41,6 +53,12 @@ const search: readonly SearchEntry[] = [
     rowId: 'about-app.licences',
     title: 'Open-source licences',
     keywords: ['licenses', 'legal', 'mit'],
+  },
+  {
+    rowId: 'about-app.speech-model-credits',
+    title: 'Speech model credits',
+    description: 'Who made each model, and its licence',
+    keywords: ['licence', 'license', 'author', 'whisper', 'parakeet', 'sensevoice', 'credits'],
   },
 ];
 
