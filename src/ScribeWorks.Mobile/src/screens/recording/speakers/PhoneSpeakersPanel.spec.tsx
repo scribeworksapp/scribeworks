@@ -66,6 +66,22 @@ describe('PhoneSpeakersPanel', () => {
     expect(screen.getAllByText('Line 1.').length).toBeGreaterThan(0);
   });
 
+  it('Panel_LongTranscript_ShouldScrollItsLines', async () => {
+    const { rec, services } = await seeded('done');
+    await render(
+      <ServicesProvider overrides={services}>
+        <PhoneSpeakersPanel rec={rec} />
+      </ServicesProvider>,
+    );
+    const panel = await screen.findByTestId('phone-speakers-panel');
+    // The lines and the Found line sit inside a scroll view that fills the panel.
+    const scroller = within(panel).getByTestId('phone-speakers-lines');
+    expect(scroller.type).toBe('RCTScrollView');
+    expect(within(scroller).getAllByText('Line 1.').length).toBeGreaterThan(0);
+    expect(within(scroller).getByText('Found on this phone · 4 people')).toBeOnTheScreen();
+    expect(panel).toHaveStyle({ flex: 1 });
+  });
+
   it('Panel_WhenPendingOrRunning_ShouldRenderNothing', async () => {
     for (const state of ['pending', 'running'] as const) {
       const { rec, services } = await seeded(state);

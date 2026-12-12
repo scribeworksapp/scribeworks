@@ -39,6 +39,7 @@ import { hasSummaryToRead, SummaryTab } from '../recording/summary/SummaryTab';
 import { TranscriptPlaceholders } from '../recording/TranscriptPlaceholders';
 import { screenTestIds } from '../screenTestIds';
 import { readSharedPreview } from './sharedPreview';
+import { playerOptions, ScrubberTrack } from '../recording/ScrubberTrack';
 
 type Load =
   | { kind: 'loading' }
@@ -116,7 +117,7 @@ export function SharedRecordingScreen() {
   const page = load.kind === 'ready' ? load.page : null;
   const hasAudio = page !== null && page.audioUrl !== null;
   const source = useMemo(() => (hasAudio ? api.audioSource(id) : null), [api, id, hasAudio]);
-  const player = useAudioPlayer(source);
+  const player = useAudioPlayer(source, playerOptions);
   const status = useAudioPlayerStatus(player);
   const [dragFraction, setDragFraction] = useState<number | null>(null);
   const [pickedTab, setPickedTab] = useState<RecordingTab | null>(null);
@@ -359,26 +360,21 @@ export function SharedRecordingScreen() {
             <Icon name={status.playing ? 'pause' : 'play'} color={colors.ground} size={24} />
           </Tappable>
           <View style={styles.scrub}>
-            <View
-              {...pan.panHandlers}
-              onLayout={(e) => {
-                trackWidth.current = e.nativeEvent.layout.width;
+            <ScrubberTrack
+              fraction={fraction}
+              playing={status.playing}
+              dragging={dragFraction !== null}
+              durationMs={durationMs}
+              panHandlers={pan.panHandlers}
+              onWidth={(width) => {
+                trackWidth.current = width;
               }}
-              accessibilityRole="adjustable"
-              accessibilityLabel="Seek"
-              testID="recording-scrubber"
-              style={styles.trackHit}
-            >
-              <View pointerEvents="none" style={[styles.track, { backgroundColor: colors.edge }]} />
-              <View
-                pointerEvents="none"
-                style={[styles.fill, { backgroundColor: colors.ink, width: `${fraction * 100}%` }]}
-              />
-              <View
-                pointerEvents="none"
-                style={[styles.thumb, { backgroundColor: colors.ink, left: `${fraction * 100}%` }]}
-              />
-            </View>
+              color={colors.ink}
+              trackColor={colors.edge}
+              thumbSize={14}
+              trackHeight={4}
+              hitHeight={24}
+            />
             <View style={styles.times}>
               <Text style={[type.meta, { color: colors.ink, fontFamily: mono }]}>
                 {playerClock(shownMs)}
@@ -452,10 +448,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   scrub: { flex: 1 },
-  trackHit: { height: 24, justifyContent: 'center' },
-  track: { height: 4, borderRadius: 2 },
-  fill: { position: 'absolute', left: 0, height: 4, borderRadius: 2 },
-  thumb: { position: 'absolute', width: 14, height: 14, borderRadius: 7, marginLeft: -7 },
   times: { flexDirection: 'row', justifyContent: 'space-between' },
   segment: {
     flexDirection: 'row',

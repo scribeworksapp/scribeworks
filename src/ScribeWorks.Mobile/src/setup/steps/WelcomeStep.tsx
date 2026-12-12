@@ -1,20 +1,17 @@
-import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { useSyncExternalStore } from 'react';
 import { Image, type ImageSourcePropType, StyleSheet, Text, View } from 'react-native';
 import appIcon from '../../../assets/app-icon-1024.png';
 import { useServices } from '../../services/ServicesProvider';
-import { radius, space, type, useTheme } from '../../theme';
+import { Icon, radius, space, type, useTheme, type IconName } from '../../theme';
 import type { StepBodyProps } from '../stepTypes';
 import { WizardFrame } from '../WizardFrame';
 
-type Glyph = React.ComponentProps<typeof MaterialCommunityIcons>['name'];
-
 // The four choices the wizard walks through (P1).
-const choices: { glyph: Glyph; title: string; note: string }[] = [
-  { glyph: 'earth', title: 'Languages', note: 'So the transcript gets them right' },
-  { glyph: 'microphone-outline', title: 'Permissions', note: 'Microphone and notifications' },
-  { glyph: 'tray-arrow-up', title: 'Upload and privacy', note: 'What leaves this phone' },
-  { glyph: 'check', title: 'A test recording', note: '30 seconds, to see it work' },
+const choices: { icon: IconName; title: string; note: string }[] = [
+  { icon: 'globe', title: 'Languages', note: 'So the transcript gets them right' },
+  { icon: 'mic', title: 'Permissions', note: 'Microphone and notifications' },
+  { icon: 'upload', title: 'Upload and privacy', note: 'What leaves this phone' },
+  { icon: 'check', title: 'A test recording', note: '30 seconds, to see it work' },
 ];
 
 function hostOf(serverUrl: string): string {
@@ -66,13 +63,7 @@ export function WelcomeStep({ progress, next, skip, close }: StepBodyProps) {
             <View
               style={[styles.glyph, { backgroundColor: colors.panel, borderColor: colors.edge }]}
             >
-              <MaterialCommunityIcons
-                name={c.glyph}
-                size={18}
-                color={colors.ink}
-                accessibilityElementsHidden
-                importantForAccessibility="no"
-              />
+              <Icon name={c.icon} size={18} color={colors.ink} />
             </View>
             <View style={styles.text}>
               <Text style={[type.body, { color: colors.ink, fontFamily: type.title.fontFamily }]}>

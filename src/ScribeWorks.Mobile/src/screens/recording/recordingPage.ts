@@ -10,6 +10,7 @@ import type { WebhooksSummary } from '../../core/webhooks/WebhooksApi';
 import { ApiFailure } from '../../core/upload/RecordingsApi';
 import { useServices } from '../../services/ServicesProvider';
 import { useToast } from '../../theme';
+import { playerOptions } from './ScrubberTrack';
 import { activeSegmentIndex, retryStage, seekFraction, transcriptText } from './segmentLogic';
 import { type TranscriptRow, transcriptRows } from './cleanup/cleanSegments';
 import type { TranscriptLine } from './cleanup/LineActions';
@@ -46,6 +47,8 @@ export interface RecordingPage {
   playedMs: number;
   shownMs: number;
   fraction: number;
+  // True while a finger is on the seek track.
+  dragging: boolean;
   playingIndex: number;
   playingSpeakerLine: number;
   panHandlers: PanResponderInstance['panHandlers'];
@@ -167,7 +170,7 @@ export function useRecordingPage(now: () => Date): RecordingPageState {
   const [webhookSummary, setWebhookSummary] = useState<WebhooksSummary | null>(null);
   const [webhookError, setWebhookError] = useState<string | null>(null);
   const webhookBusy = useRef(false);
-  const player = useAudioPlayer(rec?.audioUri ?? null);
+  const player = useAudioPlayer(rec?.audioUri ?? null, playerOptions);
   const status = useAudioPlayerStatus(player);
   const focused = useIsFocused();
   const summary = useSummary(rec?.serverId, focused);
@@ -429,6 +432,7 @@ export function useRecordingPage(now: () => Date): RecordingPageState {
     playedMs,
     shownMs,
     fraction,
+    dragging: dragFraction !== null,
     playingIndex,
     playingSpeakerLine,
     panHandlers: pan.panHandlers,

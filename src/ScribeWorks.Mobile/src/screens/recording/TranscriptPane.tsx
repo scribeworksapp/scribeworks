@@ -1,7 +1,9 @@
-import { useRef } from 'react';
-import { FlatList, StyleSheet, Text, View } from 'react-native';
+import { memo, useCallback, useRef } from 'react';
+import { FlatList, StyleSheet, Text, View, type ListRenderItem } from 'react-native';
 import { chromeText, FadeInRise, mono, space, Tappable, type, useTheme } from '../../theme';
-import { textParts } from './cleanup/cleanSegments';
+import { textParts, type TranscriptRow } from './cleanup/cleanSegments';
+import type { TranscriptLine } from './cleanup/LineActions';
+import { PlayingHighlight } from './PlayingHighlight';
 import type { RecordingPage } from './recordingPage';
 import { SpeakersTranscript } from './speakers/SpeakersTranscript';
 import { transcriptTime } from './transcriptTime';
@@ -19,7 +21,29 @@ export function TranscriptPane({ page }: { page: RecordingPage }) {
   if (page.rec.stage === 'transcribing') {
     for (const r of page.rows) if (!present.current.has(r.startMs)) arrived.current.add(r.startMs);
   }
-  const arriving = (startMs: number) => arrived.current.has(startMs);
+  // The page and its callbacks are new on every player report; the lines read the latest through this ref, so the
+  // list's renderItem only changes when the playing line does and only the two lines that change re-render.
+  const latest = useRef(page);
+  latest.current = page;
+  const seek = useCallback((ms: number) => latest.current.seekToMs(ms), []);
+  const openActions = useCallback(
+    (line: TranscriptLine) => latest.current.openLineActions(line),
+    [],
+  );
+  const renderItem = useCallback<ListRenderItem<TranscriptRow>>(
+    ({ item, index }) => (
+      <PlainLine
+        item={item}
+        position={index}
+        playing={item.index === playingIndex}
+        longestMs={longestMs}
+        arriving={arrived.current.has(item.startMs)}
+        onSeek={seek}
+        onLongPress={openActions}
+      />
+    ),
+    [playingIndex, longestMs, seek, openActions],
+  );
   if (page.speakersState === 'done' && speakersRecording) {
     return (
       <SpeakersTranscript
@@ -50,57 +74,70 @@ export function TranscriptPane({ page }: { page: RecordingPage }) {
           No transcript on the phone yet.
         </Text>
       }
-      renderItem={({ item, index }) => {
-        const playing = item.index === playingIndex;
-        const time = transcriptTime(item.startMs, longestMs);
-        const line = (
-          <Tappable
-            testID={`segment-${index}`}
-            accessibilityRole="button"
-            accessibilityState={{ selected: playing }}
-            haptic="selection"
-            onPress={() => page.seekToMs(item.startMs)}
-            onLongPress={() =>
-              page.openLineActions({ index: item.index, startMs: item.startMs, text: item.text })
-            }
-            style={[
-              styles.segment,
-              item.paragraphStart && index > 0 && styles.paragraph,
-              playing && { backgroundColor: colors.signalSoft },
-            ]}
-          >
-            <Text
-              {...chromeText}
-              style={[
-                styles.time,
-                { width: time.width },
-                playing ? { color: colors.signalText } : { color: colors.inkMuted },
-              ]}
-            >
-              {time.label}
-            </Text>
-            <Text style={[styles.text, { color: colors.ink }]}>
-              {textParts(item.text, item.fixes).map((part, at) =>
-                part.fix ? (
-                  <Text key={at} style={styles.fix}>
-                    {part.text}
-                  </Text>
-                ) : (
-                  part.text
-                ),
-              )}
-            </Text>
-          </Tappable>
-        );
-        return arriving(item.startMs) ? (
-          <FadeInRise testID={`transcript-line-${item.index}`}>{line}</FadeInRise>
-        ) : (
-          <View testID={`transcript-line-${item.index}`}>{line}</View>
-        );
-      }}
+      renderItem={renderItem}
     />
   );
 }
+
+const PlainLine = memo(function PlainLine({
+  item,
+  position,
+  playing,
+  longestMs,
+  arriving,
+  onSeek,
+  onLongPress,
+}: {
+  item: TranscriptRow;
+  position: number;
+  playing: boolean;
+  longestMs: number;
+  arriving: boolean;
+  onSeek(ms: number): void;
+  onLongPress(line: TranscriptLine): void;
+}) {
+  const { colors } = useTheme();
+  const time = transcriptTime(item.startMs, longestMs);
+  const line = (
+    <Tappable
+      testID={`segment-${position}`}
+      accessibilityRole="button"
+      accessibilityState={{ selected: playing }}
+      haptic="selection"
+      onPress={() => onSeek(item.startMs)}
+      onLongPress={() => onLongPress({ index: item.index, startMs: item.startMs, text: item.text })}
+      style={[styles.segment, item.paragraphStart && position > 0 && styles.paragraph]}
+    >
+      <PlayingHighlight on={playing} />
+      <Text
+        {...chromeText}
+        style={[
+          styles.time,
+          { width: time.width },
+          playing ? { color: colors.signalText } : { color: colors.inkMuted },
+        ]}
+      >
+        {time.label}
+      </Text>
+      <Text style={[styles.text, { color: colors.ink }]}>
+        {textParts(item.text, item.fixes).map((part, at) =>
+          part.fix ? (
+            <Text key={at} style={styles.fix}>
+              {part.text}
+            </Text>
+          ) : (
+            part.text
+          ),
+        )}
+      </Text>
+    </Tappable>
+  );
+  return arriving ? (
+    <FadeInRise testID={`transcript-line-${item.index}`}>{line}</FadeInRise>
+  ) : (
+    <View testID={`transcript-line-${item.index}`}>{line}</View>
+  );
+});
 
 const styles = StyleSheet.create({
   segment: {

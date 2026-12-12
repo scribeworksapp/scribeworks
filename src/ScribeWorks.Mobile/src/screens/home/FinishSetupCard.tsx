@@ -27,17 +27,17 @@ const itemText: Record<CardItem['step'], { title: string; line: string; icon: Ic
   languages: {
     title: 'Languages',
     line: 'Language and speech model',
-    icon: 'title',
+    icon: 'globe',
   },
   permissions: {
     title: 'Permissions',
     line: 'Microphone access',
     icon: 'mic',
   },
-  upload: { title: 'Upload and privacy', line: 'Choose when recordings upload', icon: 'cloud' },
+  upload: { title: 'Upload and privacy', line: 'Choose when recordings upload', icon: 'upload' },
   'ai-provider': { title: 'AI provider', line: 'Connect a provider on your server', icon: 'agent' },
   'who-can-join': { title: 'Who can join', line: 'Choose who may sign up', icon: 'users' },
-  cleanup: { title: 'Clean-up', line: 'Tidy transcripts after upload', icon: 'edit' },
+  cleanup: { title: 'Clean-up', line: 'Tidy transcripts after upload', icon: 'sparkles' },
   speakers: {
     title: 'Speakers and your voice',
     line: 'So your name goes on your lines',

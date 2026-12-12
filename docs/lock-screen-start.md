@@ -37,13 +37,13 @@ A hardware button can start the same recording as the tile. Android phones need 
 1. Open Settings › Recording › Start from the lock screen › Side key and Quick Tap. This opens the Buttons and shortcuts page.
 2. Turn on "Show Record in the app list". It is off by default. This adds a second app-list entry called Record, with the ScribeWorks icon and a red dot.
 3. Map your phone's shortcut to Record, using the steps for your phone below. The app shows your maker's steps first and folds the others under "Other phones". A phone from an unknown maker gets the generic steps first.
-4. Lock the phone and try it.
+4. Lock the phone and try it. A Galaxy asks you to unlock first; see "Samsung's side key" below.
 
 The "Open Settings" button on the page opens the Settings app on every Android phone. It doesn't jump to a maker's own page, because no such link has been checked on a device.
 
 If microphone permission or notifications aren't allowed yet, the page shows "Finish the checks on Lock screen start first" above the steps. A missing Record tile doesn't trigger that line.
 
-The steps below are the app's text, word for word. Only the Samsung wording comes from the mock-up. The Pixel, Motorola and Nothing wording still needs a check on each phone.
+The steps below are the app's text, word for word. The Samsung steps were checked on a Galaxy S25 Ultra with One UI 9. The Pixel, Motorola and Nothing wording still needs a check on each phone.
 
 **Samsung · Side key, double press**
 
@@ -73,13 +73,19 @@ The steps below are the app's text, word for word. Only the Samsung wording come
 
 If your phone has a button or gesture that opens an app, pick **Record**.
 
-Each guide ends with "Then lock the phone and try it."
+The Samsung guide ends with "On a locked phone, Samsung asks you to unlock first. The Record tile starts without unlocking." The others end with "Then lock the phone and try it."
+
+### Samsung's side key
+
+On a locked Galaxy, One UI holds back any app the side key opens until the phone is unlocked. Double-press the key, unlock, and the recording starts. An app can't change this. To record without unlocking, use the Quick Settings tile. On an unlocked phone a double press starts the recording straight away, and another one stops it.
+
+One UI's app picker lists one entry per app. While "Show Record in the app list" is on, Record takes the place of ScribeWorks there. If the side key already opens ScribeWorks, Record is greyed out: pick any other app, go back in and pick Record.
 
 ### What Record does
 
 Opening Record does what the tile does.
 
-- A locked phone stays locked. One vibration on start (D6).
+- A locked phone stays locked, except from a Galaxy's side key, which asks for the unlock first. One vibration on start (D6).
 - Opening Record again while recording stops and saves it, with two vibrations (D7).
 - On an unlocked phone it starts silently. The app doesn't open (D6).
 - The recording gets the Lock screen tag (D10).
@@ -118,6 +124,7 @@ We haven't checked Back Tap on a locked iPhone yet. It may ask for Face ID first
 ### Not supported
 
 - Volume keys, Bluetooth shutter remotes and headset buttons. They would need an Accessibility service.
+- Samsung's lock-screen shortcuts (the two bottom corners). One UI asks for the PIN before it opens Record there, whatever the app's settings say. Only apps Samsung allows can skip that. The Quick Settings tile doesn't ask.
 - The S Pen. Recent Galaxy S Ultra S Pens have no Bluetooth.
 - Camera Control and the XCover key.
 
@@ -156,7 +163,7 @@ The control and the Siri phrase run an intent in the app's own process. Apple do
 | S18 Record opened while recording           | Stops and saves the recording, wherever it started. Nothing opens on screen. To pause, use the card.                                              | Two short vibrations, and the card goes away.                                                                                                                                                                                                     |
 | S19 Record turned off                       | Record leaves the app list at once. A shortcut that pointed at it has no app to open. What a shortcut does once Record is gone is a device check. | The app says: "Record is no longer in the app list. Your side key goes back to Samsung's setting, usually Quick launch camera. Pick another app in Settings › Side button if you want." (the Galaxy fallback is the app's wording, not confirmed) |
 | S20 Before the first unlock after a restart | Same as S10. Storage is locked, so Record can't start. Nothing is recorded.                                                                       | Nothing recorded.                                                                                                                                                                                                                                 |
-| S21 Phone already unlocked                  | The key works as on a locked phone. The app doesn't open and what was on screen stays there.                                                      | One vibration, the notification and the mic dot. Tap the notification to see the recording.                                                                                                                                                       |
+| S21 Phone already unlocked                  | The recording starts. The app doesn't open and what was on screen stays there.                                                                    | One vibration, the notification and the mic dot. Tap the notification to see the recording.                                                                                                                                                       |
 | S22 Phone maker not recognised              | The guide's first group is "On this phone". Every named maker stays under "Other phones".                                                         | "If your phone has a button or gesture that opens an app, pick Record."                                                                                                                                                                           |
 | S23 Not ready                               | The refusals of S11, S12, S14 and S15, with the same notifications.                                                                               | "Finish the checks on Lock screen start first" above the steps, while microphone or notifications aren't allowed.                                                                                                                                 |
 
@@ -180,7 +187,7 @@ Some wording comes from the system or from native code, so check it as you go: t
 10. Start a recording inside the app, lock the phone and open the panel. Expected: the tile shows "Recording" and the time (D1). Tap it. Expected: two vibrations, and the recording saves.
 11. Record 3 seconds from the tile, unlock and check the length in the list. Expected: a real length, not 0:00.
 12. Open Settings › Recording › Start from the lock screen › Side key and Quick Tap and turn on "Show Record in the app list". Expected: Record, with the red-dot icon, is in the app list. Write down where it sorts, since it may not sit right next to ScribeWorks.
-13. Map Settings › Advanced features › Side button › Double press › Open app to Record. Write down the exact menu wording you see. Switch the lock-screen setting on, lock the phone and double-press the side key. Expected: one vibration, the card shows "Recording", and the phone stays locked. Double-press again. Expected: two vibrations, and the recording saves with the Lock screen tag.
+13. Map Settings › Advanced features › Side button › Double press › Open app to Record. Write down the exact menu wording you see. Switch the lock-screen setting on, lock the phone and double-press the side key. Expected: One UI asks to unlock. Unlock. Expected: one vibration, and the card shows "Recording". Double-press again. Expected: two vibrations, and the recording saves with the Lock screen tag.
 14. Switch the lock-screen setting off, lock the phone and double-press. Expected: it asks to unlock, then starts (S17). Stop and save the recording, then switch the setting back on.
 15. Unlock the phone and double-press. Expected: one vibration and the notification. The app doesn't open.
 16. Turn "Show Record in the app list" off, then double-press. Write down what the Galaxy does (S19 is unconfirmed).
