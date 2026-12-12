@@ -1,14 +1,18 @@
 import { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import type { RecordingAiView } from '../../core/ai/AiApi';
+import type { LocalRecording, Segment } from '../../core/recordings/types';
 import { useServices } from '../../services/ServicesProvider';
 import { BottomSheet, chromeText, fonts, mono, radius, space, type, useTheme } from '../../theme';
+import { LanguagesRow } from './languages/LanguagesRow';
 import { WherePill } from '../settings/ai/WherePill';
 
 export interface RecordingDetailsSheetProps {
   // Absent when the recording isn't on the server, so there is no AI part.
   serverId?: string;
   transcribed: { deviceLabel: string; modelLabel: string; whenLabel: string };
+  rec: LocalRecording;
+  segments: Segment[];
   onClose: () => void;
 }
 
@@ -17,6 +21,8 @@ export interface RecordingDetailsSheetProps {
 export function RecordingDetailsSheet({
   serverId,
   transcribed,
+  rec,
+  segments,
   onClose,
 }: RecordingDetailsSheetProps) {
   const { colors } = useTheme();
@@ -54,6 +60,7 @@ export function RecordingDetailsSheet({
           </View>
           <Text style={desc}>{transcribed.deviceLabel}</Text>
         </View>
+        <LanguagesRow rec={rec} segments={segments} />
         {tasks.map((task, i) => (
           <View key={task.task} style={[...row, i === tasks.length - 1 && styles.last]}>
             <View style={styles.grow}>
