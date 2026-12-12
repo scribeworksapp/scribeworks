@@ -7,6 +7,7 @@ import type { PowerPolicy } from '../core/transcribe/PowerPolicy';
 import type { ThermalPolicy } from '../core/transcribe/ThermalPolicy';
 import type { Transcriber } from '../core/transcribe/Transcriber';
 import { recordingSpans } from '../core/transcribe/modelLanguages';
+import { mainLanguage } from '../core/languages/heard';
 import { countWords } from './countWords';
 
 // D12: below this level, and not charging, transcription waits.
@@ -58,6 +59,8 @@ export function createTranscribeStage({
       const languages =
         rec.languages ??
         (info ? recordingSpans(models.languages(), info) : [{ fromMs: 0, codes: [] }]);
+      // Written to the row so every later step (and the upload) reads the spans this run used.
+      if (!rec.languages) await repo.update(rec.id, { languages });
 
       // The transcriber ends its run when this aborts, which is how a low battery stops it between phrases.
       const stop = new AbortController();
@@ -100,12 +103,14 @@ export function createTranscribeStage({
           });
           return;
         }
-        const words = (await repo.segments(rec.id)).reduce((n, s) => n + countWords(s.text), 0);
+        // The main language comes from every line, including those of an earlier run that was stopped (D6).
+        const lines = await repo.segments(rec.id);
+        const words = lines.reduce((n, s) => n + countWords(s.text), 0);
         await repo.update(rec.id, {
           stage: 'transcribed',
           progress: 1,
           words,
-          language: result.language,
+          language: mainLanguage(lines, languages),
           engine: result.engine,
         });
       } finally {

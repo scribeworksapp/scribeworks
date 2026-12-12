@@ -1,12 +1,23 @@
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AppState, Linking, Platform, StyleSheet, Text, TextInput, View } from 'react-native';
+import {
+  AppState,
+  Linking,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  useWindowDimensions,
+  View,
+} from 'react-native';
 import Animated, {
   Easing,
   useAnimatedStyle,
   useSharedValue,
   withTiming,
 } from 'react-native-reanimated';
+import { languageName } from '../../core/languages/languages';
 import { MicPermissionError } from '../../core/recorder/MicSource';
 import type { RecorderStatus } from '../../../modules/lock-card';
 import { useServices } from '../../services/ServicesProvider';
@@ -25,8 +36,10 @@ import {
   type,
   useReduceMotion,
   useTheme,
+  useToast,
   type IconName,
 } from '../../theme';
+import { LanguageChips } from '../languages/LanguageChips';
 import { screenTestIds } from '../screenTestIds';
 import { formatElapsed, recordLevel } from './formatElapsed';
 
@@ -42,6 +55,10 @@ const TEST_MS = 30_000;
 const TEST_TITLE = 'Test recording';
 const BAR_WIDTH = 2;
 const BAR_STEP = 4; // a bar and the 2 dp gap after it
+const FIRST_RECORDINGS = 3;
+const UNDO_MS = 3000;
+// LanguageChips scrolls sideways in one row above this many languages; the row then runs edge to edge.
+const SCROLL_ABOVE = 8;
 const BAR_MAX = 96; // the tallest bar: 6 dp plus the full 90 dp of level
 
 // P3 and P10: record with the phone's microphone. What the screen shows is the native recorder's state (C3): the phase
@@ -50,7 +67,14 @@ const BAR_MAX = 96; // the tallest bar: 6 dp plus the full 90 dp of level
 export function RecordScreen() {
   const { colors } = useTheme();
   const router = useRouter();
-  const { mic, cardPermission, lockedSync, lockedSyncSettings, setup } = useServices();
+  const { mic, cardPermission, lockedSync, lockedSyncSettings, setup, models, repo } =
+    useServices();
+  const toast = useToast();
+  const windowHeight = useWindowDimensions().height;
+  const sourceChip = useRef<React.ComponentRef<typeof View>>(null);
+  // What the last tap asks the toast to say; shown once the screen has laid out the change.
+  const pendingToast = useRef<{ text: string; detail?: string; before: string[] } | null>(null);
+  const [toastTick, setToastTick] = useState(0);
   // /record?test=1, opened from the wizard's Done step (D8, K8).
   const test = useLocalSearchParams<{ test?: string }>().test === '1';
   const [status, setStatus] = useState<RecorderStatus>(() => mic.status());
@@ -63,6 +87,10 @@ export function RecordScreen() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [bookmarked, setBookmarked] = useState(false);
   const [cardsOn, setCardsOn] = useState<boolean | null>(null);
+  const [spans, setSpans] = useState(() => mic.languages());
+  const [changed, setChanged] = useState(false);
+  const [savedCount, setSavedCount] = useState(0);
+  const [, setModelVersion] = useState(0);
   const wasActive = useRef(false);
   const left = useRef(false);
   const savingRef = useRef(false);
@@ -100,7 +128,9 @@ export function RecordScreen() {
   const observe = useCallback(
     (next: RecorderStatus) => {
       setStatus(next);
+      setSpans(mic.languages());
       if (next.phase === 'idle') {
+        setChanged(false);
         setLevels((prev) => (prev.length === 0 ? prev : []));
         lastElapsed.current = -1;
         sampleCount.current = 0;
@@ -127,7 +157,7 @@ export function RecordScreen() {
         setLevels((prev) => [...prev, sample].slice(-(BARS + 1)));
       }
     },
-    [leave],
+    [leave, mic],
   );
 
   useEffect(() => {
@@ -149,6 +179,18 @@ export function RecordScreen() {
     const sub = AppState.addEventListener('change', (state) => state === 'active' && refresh());
     return () => sub.remove();
   }, [active, cardPermission]);
+
+  useEffect(() => models.subscribe(() => setModelVersion((n) => n + 1)), [models]);
+
+  // The hints show in a person's first 3 recordings, counted by the microphone recordings already saved.
+  useEffect(() => {
+    if (!active) return;
+    let current = true;
+    void repo.list({ sourceKind: 'mic' }).then((rows) => current && setSavedCount(rows.length));
+    return () => {
+      current = false;
+    };
+  }, [active, repo]);
 
   const fail = (what: string, error: unknown) =>
     setProblem({ kind: 'error', message: `${what} ${messageOf(error)}` });
@@ -241,6 +283,56 @@ export function RecordScreen() {
     setTitle(text);
     mic.setTitle(text);
   };
+
+  const catalog = models.catalog();
+  const model = catalog.find((m) => m.id === models.selectedId()) ?? catalog[0];
+  const list = models.languages();
+  const listCodes = list.map((item) => item.code);
+  const only = model.languages.length === 1;
+  const showChips = active && (only || listCodes.length > 0);
+  const nowOn = spans.length > 0 ? spans[spans.length - 1].codes : [];
+  const firstRuns = savedCount < FIRST_RECORDINGS;
+  const unknown = only ? [] : listCodes.filter((code) => !model.languages.includes(code));
+  const lastSpan = spans.length > 1 ? spans[spans.length - 1] : null;
+
+  const toggleLanguage = (code: string) => {
+    const before = [...nowOn];
+    const turningOn = !before.includes(code);
+    mic.setLanguages(listCodes.filter((c) => (c === code ? turningOn : before.includes(c))));
+    setChanged(true);
+    // The words come from what the microphone kept: a change within 10 s of the previous one merges into its span.
+    const after = mic.languages();
+    const last = after[after.length - 1];
+    const earlier = after[after.length - 2];
+    pendingToast.current = {
+      text: `${languageName(code)} ${turningOn ? 'on' : 'off'}${
+        earlier && last ? ` from ${formatElapsed(last.fromMs)}` : ''
+      }`,
+      detail: earlier ? `The part before keeps ${namesOf(earlier.codes)}` : undefined,
+      before,
+    };
+    setToastTick((n) => n + 1);
+  };
+
+  // The toast goes above the source chip, so Pause, Stop and Bookmark stay free. The chip's place is measured after
+  // the change has been laid out, because the "from" line can move it.
+  useEffect(() => {
+    const pending = pendingToast.current;
+    if (!pending || toastTick === 0) return;
+    const frame = requestAnimationFrame(() =>
+      sourceChip.current?.measureInWindow((_x, y) => {
+        // Cleared only here: if this effect runs again first, the next run still has the toast to show.
+        pendingToast.current = null;
+        toast.show(pending.text, {
+          detail: pending.detail,
+          durationMs: UNDO_MS,
+          bottom: windowHeight - y + space.s,
+          action: { label: 'Undo', onPress: () => mic.setLanguages(pending.before) },
+        });
+      }),
+    );
+    return () => cancelAnimationFrame(frame);
+  }, [toastTick, toast, mic, windowHeight]);
 
   const live = status.phase === 'recording';
   const cardsWord = Platform.OS === 'ios' ? 'Live Activities' : 'Notifications';
@@ -339,24 +431,92 @@ export function RecordScreen() {
         </Text>
       )}
 
-      <View style={[styles.chip, { borderColor: colors.edgeStrong }]}>
+      <View ref={sourceChip} style={[styles.chip, { borderColor: colors.edgeStrong }]}>
         <Icon name="mic" color={colors.inkMuted} size={20} />
         <Text {...chromeText} style={[styles.chipText, { color: colors.inkMuted }]}>
           Phone microphone
         </Text>
       </View>
-      {lockedSyncOn ? (
-        <Text style={[styles.note, styles.noteLast, { color: colors.inkMuted }]}>
-          Lock the phone if you like. After Stop it transcribes and uploads by itself.
-        </Text>
-      ) : (
+      {showChips && (
+        <ScrollView
+          testID="record-languages-area"
+          style={styles.languages}
+          contentContainerStyle={styles.languagesContent}
+        >
+          <View style={styles.languagesHeading}>
+            <Icon name="language" color={colors.inkMuted} size={16} />
+            <Text {...chromeText} style={[styles.languagesTitle, { color: colors.inkMuted }]}>
+              LANGUAGES
+            </Text>
+          </View>
+          <View style={listCodes.length > SCROLL_ABOVE ? styles.chipsScroll : styles.chipsWrap}>
+            <LanguageChips
+              testID="record-languages"
+              codes={listCodes}
+              on={nowOn}
+              model={model}
+              onToggle={toggleLanguage}
+            />
+          </View>
+          {lastSpan ? (
+            <Text testID="record-languages-from" style={[styles.note, { color: colors.inkMuted }]}>
+              {lastSpan.codes.length === 0 ? (
+                <>
+                  <Text style={[styles.bold, { color: colors.ink }]}>Any language</Text>
+                  {` from ${formatElapsed(lastSpan.fromMs)}: each phrase is detected`}
+                </>
+              ) : (
+                <>
+                  {`${namesOf(lastSpan.codes)}${lastSpan.codes.length === 1 ? ' only' : ''} `}
+                  <Text style={[styles.bold, { color: colors.ink }]}>
+                    {`from ${formatElapsed(lastSpan.fromMs)}`}
+                  </Text>
+                </>
+              )}
+            </Text>
+          ) : null}
+          {only ? (
+            firstRuns && (
+              <Text style={[styles.note, { color: colors.inkMuted }]}>
+                {`This model writes everything as ${languageName(model.languages[0])}.`}
+              </Text>
+            )
+          ) : (
+            <>
+              {unknown.length > 0 && (
+                <Text style={[styles.note, { color: colors.inkMuted }]}>
+                  {`${model.shortName} doesn't know ${namesOf(unknown)}.`}
+                </Text>
+              )}
+              {!changed &&
+                !lastSpan &&
+                firstRuns &&
+                listCodes.length > 0 &&
+                unknown.length === 0 && (
+                  <Text style={[styles.note, { color: colors.inkMuted }]}>
+                    Tap to change. It applies from now on.
+                  </Text>
+                )}
+            </>
+          )}
+        </ScrollView>
+      )}
+      {!showChips && (
         <>
-          <Text style={[styles.note, { color: colors.inkMuted }]}>
-            Lock the phone if you like. Stop works from the lock screen.
-          </Text>
-          <Text style={[styles.note, styles.noteLast, { color: colors.inkMuted }]}>
-            Transcribing starts when you stop.
-          </Text>
+          {lockedSyncOn ? (
+            <Text style={[styles.note, styles.noteLast, { color: colors.inkMuted }]}>
+              Lock the phone if you like. After Stop it transcribes and uploads by itself.
+            </Text>
+          ) : (
+            <>
+              <Text style={[styles.note, { color: colors.inkMuted }]}>
+                Lock the phone if you like. Stop works from the lock screen.
+              </Text>
+              <Text style={[styles.note, styles.noteLast, { color: colors.inkMuted }]}>
+                Transcribing starts when you stop.
+              </Text>
+            </>
+          )}
         </>
       )}
 
@@ -529,6 +689,13 @@ function Control({
   );
 }
 
+function namesOf(codes: readonly string[]): string {
+  const names = codes.map(languageName);
+  if (names.length === 0) return 'any language';
+  if (names.length === 1) return names[0];
+  return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+}
+
 function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
@@ -577,6 +744,13 @@ const styles = StyleSheet.create({
   },
   chipText: { ...type.small },
   note: { ...type.small, textAlign: 'center' },
+  languages: { alignSelf: 'stretch', flexGrow: 0, flexShrink: 1, maxHeight: 190 },
+  languagesContent: { alignItems: 'center', gap: space.s, paddingBottom: space.m },
+  languagesHeading: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
+  languagesTitle: { ...type.caption, fontFamily: fonts.bold, letterSpacing: 1.2 },
+  chipsWrap: { alignSelf: 'stretch' },
+  chipsScroll: { alignSelf: 'stretch', marginHorizontal: -space.edge },
+  bold: { fontFamily: fonts.bold },
   noteLast: { marginBottom: space.l },
   titleInput: {
     ...type.body,

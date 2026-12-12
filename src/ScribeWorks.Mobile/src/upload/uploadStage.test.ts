@@ -8,6 +8,8 @@ import { ApiFailure, type ApiFailureKind, type RecordingsApi } from '../core/upl
 import { createFakeRecordingsApi, createFakeUploadSettings } from '../core/upload/fakeUpload';
 import { createMobileDataOnce } from '../core/upload/MobileDataOnce';
 import { createMemoryWindowStore } from '../core/speakers/memoryWindowStore';
+import { runPipeline } from '../core/pipeline/runPipeline';
+import type { Stage } from '../core/pipeline/Pipeline';
 import { backoffMs, createUploadStage, maxTries } from './uploadStage';
 
 async function setup(
@@ -432,5 +434,350 @@ describe('uploadStage', () => {
       await t.run();
       expect(t.stage.accepts(await t.row())).toBe(false);
     });
+  });
+});
+
+describe('uploadStage transcript replace', () => {
+  // A row already on the server whose transcript was made again on the phone.
+  async function pending(options: Parameters<typeof setup>[0] = {}) {
+    const t = await setup({ stage: 'uploaded', ...options });
+    await t.repo.update(t.id, {
+      serverId: 'server-9',
+      languages: [{ fromMs: 0, codes: ['en', 'th'] }],
+      transcriptPending: true,
+      audioUploaded: true,
+    });
+    return t;
+  }
+  const failWith = (api: RecordingsApi, failures: ApiFailure[]): RecordingsApi => ({
+    ...api,
+    replaceTranscript: async (serverId, body) => {
+      const failure = failures.shift();
+      if (failure) throw failure;
+      return api.replaceTranscript(serverId, body);
+    },
+  });
+
+  it('sends one PUT and no POST, then clears the flag', async () => {
+    const t = await pending();
+    await t.run();
+
+    expect(t.fake.created).toEqual([]);
+    expect(t.fake.replacedTranscripts).toHaveLength(1);
+    expect(t.fake.replacedTranscripts[0]).toMatchObject({
+      serverId: 'server-9',
+      body: {
+        phoneName: 'Pixel 9',
+        language: 'en',
+        engine: 'whisper-small',
+        transcribedAt: '2026-12-05T08:00:00.000Z',
+        languages: [{ fromMs: 0, codes: ['en', 'th'] }],
+        segments: [{ startMs: 0, endMs: 1, text: 'hi' }],
+      },
+    });
+    expect(await t.row()).toMatchObject({ stage: 'uploaded', transcriptPending: false });
+  });
+
+  it('goes out on the next kick once the network is back', async () => {
+    const t = await pending({ wifi: false });
+    await t.run();
+    expect(t.fake.replacedTranscripts).toEqual([]);
+    expect((await t.row()).stage).toBe('waiting_network');
+    expect((await t.row()).transcriptPending).toBe(true);
+
+    const online = createUploadStage({
+      api: t.fake,
+      settings: t.settings,
+      phoneName: 'Pixel 9',
+      networkAllowed: async () => true,
+      sleep: async () => undefined,
+      random: () => 1,
+      removeFile: async () => undefined,
+      windows: createMemoryWindowStore(),
+      now: () => '2026-12-05T08:00:00.000Z',
+    });
+    await online.run(await t.row(), {
+      repo: t.repo,
+      signal: new AbortController().signal,
+      onProgress: () => {},
+    });
+    expect(t.fake.replacedTranscripts).toHaveLength(1);
+    expect(await t.row()).toMatchObject({ stage: 'uploaded', transcriptPending: false });
+  });
+
+  it('tries again after a 409 twice, then the 204 clears the flag', async () => {
+    const busy = () => new ApiFailure('server', 409, 'transcript_busy');
+    const fake = createFakeRecordingsApi();
+    const t = await pending({ api: failWith(fake, [busy(), busy()]) });
+    await t.run();
+
+    expect(t.sleeps).toHaveLength(2);
+    expect(fake.replacedTranscripts).toHaveLength(1);
+    expect(await t.row()).toMatchObject({ stage: 'uploaded', transcriptPending: false });
+  });
+
+  it('a 404 clears the flag, puts the row back to uploaded with the error and sends no second PUT', async () => {
+    const fake = createFakeRecordingsApi();
+    let puts = 0;
+    const api: RecordingsApi = {
+      ...fake,
+      replaceTranscript: async () => {
+        puts++;
+        throw new ApiFailure('client', 404, 'not_found (404)');
+      },
+    };
+    const t = await pending({ api });
+    await t.run();
+
+    expect(await t.row()).toMatchObject({
+      stage: 'uploaded',
+      transcriptPending: false,
+      error: { stage: 'upload', message: 'not_found (404)' },
+    });
+    await t.run();
+    expect(puts).toBe(1);
+  });
+
+  it('keeps the flag through a failure that may pass', async () => {
+    const offline = Array.from({ length: maxTries }, () => new ApiFailure('offline'));
+    const t = await pending({ api: failWith(createFakeRecordingsApi(), offline) });
+    await t.run();
+
+    expect(await t.row()).toMatchObject({ stage: 'uploaded', transcriptPending: true });
+  });
+
+  it.each([
+    ['signed out', new ApiFailure('unauthorized', 401, 'Signed out')],
+    ['rejected', new ApiFailure('rejected', 403, 'The server rejected this account')],
+  ])('keeps the flag when the account is %s, and the next kick sends it', async (_, failure) => {
+    const fake = createFakeRecordingsApi();
+    const t = await pending({ api: failWith(fake, [failure]) });
+    await t.run();
+    expect(await t.row()).toMatchObject({
+      stage: 'uploaded',
+      transcriptPending: true,
+      error: { stage: 'upload', message: failure.message },
+    });
+    expect(t.stage.accepts(await t.row())).toBe(true);
+
+    await t.run();
+    expect(fake.replacedTranscripts).toHaveLength(1);
+    expect(await t.row()).toMatchObject({ stage: 'uploaded', transcriptPending: false });
+  });
+
+  it('fails as any audio send does when only the audio after the replace fails', async () => {
+    const fake = createFakeRecordingsApi();
+    const api: RecordingsApi = {
+      ...fake,
+      putAudio: async () => {
+        throw new ApiFailure('client', 413, 'too_large (413)');
+      },
+    };
+    const t = await pending({ api });
+    await t.repo.update(t.id, { audioUploaded: false });
+    await t.settings.set({ uploadAudio: true });
+    await t.run();
+
+    expect(fake.replacedTranscripts).toHaveLength(1);
+    expect(await t.row()).toMatchObject({ stage: 'failed', transcriptPending: false });
+  });
+
+  it('still sends the audio after the replace when it is due', async () => {
+    const t = await pending();
+    await t.repo.update(t.id, { audioUploaded: false });
+    await t.settings.set({ uploadAudio: true });
+    await t.run();
+
+    expect(t.fake.replacedTranscripts).toHaveLength(1);
+    expect(t.fake.audio).toEqual([{ id: 'server-9', uri: 'file:///a.ogg', mimeType: 'audio/ogg' }]);
+    expect(await t.row()).toMatchObject({ audioUploaded: true, transcriptPending: false });
+  });
+});
+
+describe('uploadStage when Transcribe again queues the row mid-send', () => {
+  type T = Awaited<ReturnType<typeof setup>>;
+  // What Transcribe again does: clear the lines and queue the row (pending when it is on the server).
+  async function requeue(t: T) {
+    const row = await t.row();
+    await t.repo.clearSegments(t.id);
+    await t.repo.update(t.id, {
+      stage: 'queued',
+      ...(row.serverId ? { transcriptPending: true } : {}),
+    });
+  }
+  const sentEmpty = (fake: ReturnType<typeof createFakeRecordingsApi>) =>
+    [...fake.created, ...fake.replacedTranscripts.map((r) => r.body)].some(
+      (b) => b.segments.length === 0,
+    );
+
+  it('during the create: keeps the serverId, marks the transcript pending, writes no stage', async () => {
+    const fake = createFakeRecordingsApi();
+    let t = undefined as unknown as T;
+    const api: RecordingsApi = {
+      ...fake,
+      createRecording: async (request) => {
+        const result = await fake.createRecording(request);
+        await requeue(t);
+        return result;
+      },
+    };
+    t = await setup({ api });
+    await t.run();
+
+    expect(await t.row()).toMatchObject({
+      stage: 'queued',
+      serverId: 'server-1',
+      transcriptPending: true,
+    });
+    expect(fake.replacedTranscripts).toEqual([]);
+    expect(fake.audio).toEqual([]);
+  });
+
+  it('during the replace: keeps the flag and writes no stage', async () => {
+    const fake = createFakeRecordingsApi();
+    let t = undefined as unknown as T;
+    const api: RecordingsApi = {
+      ...fake,
+      replaceTranscript: async (id, body) => {
+        await fake.replaceTranscript(id, body);
+        await requeue(t);
+      },
+    };
+    t = await setup({ api, stage: 'uploaded' });
+    await t.repo.update(t.id, {
+      serverId: 'server-9',
+      languages: [{ fromMs: 0, codes: ['en'] }],
+      transcriptPending: true,
+      audioUploaded: true,
+    });
+    await t.run();
+
+    expect(await t.row()).toMatchObject({ stage: 'queued', transcriptPending: true });
+  });
+
+  it('during the audio send: saves audioUploaded, writes no stage', async () => {
+    const fake = createFakeRecordingsApi();
+    let t = undefined as unknown as T;
+    const api: RecordingsApi = {
+      ...fake,
+      putAudio: async (id, uri, mime) => {
+        await fake.putAudio(id, uri, mime);
+        await requeue(t);
+      },
+    };
+    t = await setup({ api });
+    await t.settings.set({ uploadAudio: true });
+    await t.run();
+
+    expect(await t.row()).toMatchObject({
+      stage: 'queued',
+      audioUploaded: true,
+      uploadAudioOnce: false,
+      transcriptPending: true,
+    });
+  });
+
+  it('during a backoff sleep: sends nothing more, and nothing empty', async () => {
+    let t = undefined as unknown as T;
+    const fake = createFakeRecordingsApi();
+    let posts = 0;
+    const api: RecordingsApi = {
+      ...fake,
+      createRecording: async (request) => {
+        posts++;
+        if (posts === 1) throw new ApiFailure('offline');
+        return fake.createRecording(request);
+      },
+    };
+    t = await setup({ api });
+    const original = t.sleeps;
+    const withRequeue = createUploadStage({
+      api,
+      settings: t.settings,
+      phoneName: 'Pixel 9',
+      networkAllowed: async () => true,
+      sleep: async (ms) => {
+        original.push(ms);
+        await requeue(t);
+      },
+      random: () => 1,
+      removeFile: async () => undefined,
+      windows: createMemoryWindowStore(),
+      now: () => '2026-12-05T08:00:00.000Z',
+    });
+    await withRequeue.run(await t.row(), {
+      repo: t.repo,
+      signal: new AbortController().signal,
+      onProgress: () => {},
+    });
+
+    expect(posts).toBe(1);
+    expect(original).toHaveLength(1);
+    expect(sentEmpty(fake)).toBe(false);
+    expect((await t.row()).stage).toBe('queued');
+  });
+
+  it('while a try fails for good: writes no failure over the queued row', async () => {
+    let t = undefined as unknown as T;
+    const api: RecordingsApi = {
+      ...createFakeRecordingsApi(),
+      createRecording: async () => {
+        await requeue(t);
+        throw new ApiFailure('client', 400, 'bad');
+      },
+    };
+    t = await setup({ api });
+    await t.run();
+
+    expect(await t.row()).toMatchObject({ stage: 'queued' });
+    expect((await t.row()).error).toBeUndefined();
+  });
+
+  it('through the pipeline: one POST, then one PUT with the new lines, uploaded and cleared', async () => {
+    let t = undefined as unknown as T;
+    const fake = createFakeRecordingsApi();
+    let first = true;
+    const api: RecordingsApi = {
+      ...fake,
+      createRecording: async (request) => {
+        const result = await fake.createRecording(request);
+        if (first) {
+          first = false;
+          await requeue(t);
+        }
+        return result;
+      },
+    };
+    t = await setup({ api });
+    const transcribe: Stage = {
+      name: 'transcribe',
+      accepts: (rec) => rec.stage === 'queued',
+      run: async (rec, { repo }) => {
+        await repo.appendSegments(rec.id, [{ startMs: 0, endMs: 2, text: 'new lines' }]);
+        await repo.update(rec.id, {
+          stage: 'transcribed',
+          languages: [{ fromMs: 0, codes: ['en'] }],
+          language: 'en',
+          engine: 'whisper-small',
+        });
+      },
+    };
+    const pipeline = runPipeline([transcribe, t.stage], {
+      repo: t.repo,
+      signal: new AbortController().signal,
+      now: () => '2026-12-05T08:00:00.000Z',
+    });
+    pipeline.kick();
+    await pipeline.idle();
+    // A row a stage already ran on waits for the next kick (the app kicks when the new transcript is done).
+    pipeline.kick();
+    await pipeline.idle();
+
+    expect(fake.created).toHaveLength(1);
+    expect(fake.replacedTranscripts).toHaveLength(1);
+    expect(fake.replacedTranscripts[0]?.body.segments).toEqual([
+      { startMs: 0, endMs: 2, text: 'new lines' },
+    ]);
+    expect(await t.row()).toMatchObject({ stage: 'uploaded', transcriptPending: false });
   });
 });
