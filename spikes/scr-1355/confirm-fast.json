@@ -1,0 +1,158 @@
+[
+ {
+  "set": [
+   "en-check",
+   "en-fresh"
+  ],
+  "model": "sensevoice",
+  "cap_s": [
+   15,
+   28
+  ],
+  "order": [
+   "overlap",
+   "token"
+  ]
+ },
+ {
+  "set": [
+   "en-check",
+   "en-fresh"
+  ],
+  "model": "sensevoice",
+  "cap_s": 15,
+  "order": [
+   "turns",
+   "token"
+  ],
+  "cutter": "floor",
+  "cut_gain": "none",
+  "merge_gap_ms": 1000
+ },
+ {
+  "set": [
+   "en-check",
+   "en-fresh"
+  ],
+  "model": "sensevoice",
+  "cap_s": 15,
+  "order": "token",
+  "retry": "thirds@2"
+ },
+ {
+  "set": [
+   "en-check",
+   "en-fresh"
+  ],
+  "model": "parakeet",
+  "cap_s": [
+   15,
+   28
+  ],
+  "order": [
+   "turns",
+   "token"
+  ]
+ },
+ {
+  "set": [
+   "en-check",
+   "en-fresh"
+  ],
+  "model": "parakeet",
+  "cap_s": [
+   15,
+   28
+  ],
+  "order": "token",
+  "decode_level": 0.06
+ },
+ {
+  "set": [
+   "en-check",
+   "en-fresh"
+  ],
+  "model": "parakeet",
+  "cap_s": 15,
+  "order": "token",
+  "decode_level": 0.06,
+  "retry": "thirds@2"
+ },
+ {
+  "set": [
+   "en-check",
+   "en-fresh"
+  ],
+  "model": "parakeet",
+  "cap_s": [
+   10,
+   15,
+   28
+  ],
+  "order": "token",
+  "engine": "1.13.5"
+ },
+ {
+  "set": [
+   "en-check",
+   "en-fresh"
+  ],
+  "model": "parakeet",
+  "cap_s": 15,
+  "order": "token",
+  "dither": 0.0001
+ },
+ {
+  "set": "th-check",
+  "model": "thai",
+  "cap_s": [
+   15,
+   20,
+   28
+  ],
+  "order": [
+   "turns",
+   "overlap",
+   "token"
+  ]
+ },
+ {
+  "set": "th-check",
+  "model": "thai",
+  "cap_s": 60,
+  "order": "token"
+ },
+ {
+  "set": "th-check",
+  "model": "thai",
+  "cap_s": [
+   15,
+   28
+  ],
+  "order": [
+   "turns",
+   "token"
+  ],
+  "retry": "thirds@2"
+ },
+ {
+  "set": "th-check",
+  "model": "thai",
+  "cap_s": 28,
+  "order": "token",
+  "cutter": "floor",
+  "cut_gain": "none",
+  "merge_gap_ms": 1000
+ },
+ {
+  "set": [
+   "en-check",
+   "en-fresh"
+  ],
+  "model": [
+   "parakeet",
+   "sensevoice"
+  ],
+  "cut_gain": "none"
+ }
+]

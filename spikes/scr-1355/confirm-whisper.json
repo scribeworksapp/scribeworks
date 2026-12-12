@@ -1,0 +1,23 @@
+[
+ {
+  "set": [
+   "en-check",
+   "en-fresh"
+  ],
+  "model": "whisper-small",
+  "cap_s": 28,
+  "order": [
+   "turns",
+   "overlap"
+  ]
+ },
+ {
+  "set": "th-check",
+  "model": "whisper-small",
+  "cap_s": 28,
+  "order": [
+   "turns",
+   "overlap"
+  ]
+ }
+]
