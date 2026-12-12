@@ -38,7 +38,10 @@ async function seedDone(isAdmin: boolean): Promise<Partial<Services>> {
     me: { ...base.session!.get()!.me, isAdmin },
   });
   const models = createFakeModelStore();
-  await models.setLanguages([{ code: 'en', on: true }]);
+  await models.setLanguages([
+    { code: 'en', on: true },
+    { code: 'th', on: true },
+  ]);
   models.state = () => ({ status: 'downloading', progress: 0.42 });
   return {
     ...base,
@@ -55,7 +58,7 @@ async function seedDone(isAdmin: boolean): Promise<Partial<Services>> {
 
 export const scenarios: Record<(typeof names)[number], Scenario> = {
   // P6: what was set, in four lines, with the model download still running.
-  'p6-done': { Screen: draw(5), seed: () => seedDone(false) },
+  'p6-done': { Screen: draw(6), seed: () => seedDone(false) },
   // P12: the same plus the two server lines and the pointer to the web app.
-  'p12-done-for-an-admin': { Screen: draw(7), seed: () => seedDone(true) },
+  'p12-done-for-an-admin': { Screen: draw(8), seed: () => seedDone(true) },
 };

@@ -3,12 +3,12 @@ import { UploadStorageSection } from '../../src/screens/settings/sections/Upload
 import { UploadStep } from '../../src/setup/steps/UploadStep';
 import { useTheme } from '../../src/theme';
 
-// P5 as the mock-up draws it: step 4 of 5 in the core run.
+// P5 as the mock-up draws it: step 5 of 6 in the core run.
 export function UploadStepScenario() {
   return (
     <UploadStep
       mode="first"
-      progress={{ index: 3, count: 5 }}
+      progress={{ index: 4, count: 6 }}
       next={() => undefined}
       skip={() => undefined}
       close={() => undefined}

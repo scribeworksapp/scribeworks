@@ -94,7 +94,11 @@ function SharedMeta({
           {initials}
         </Text>
       </View>
-      <Text numberOfLines={1} style={[type.small, styles.metaText, { color: colors.inkMuted }]}>
+      <Text
+        numberOfLines={1}
+        testID="shared-meta-text"
+        style={[type.small, styles.metaText, { color: colors.inkMuted }]}
+      >
         {`${ownerName} · ${recordedLabel} · ${lengthLabel}${languagesLabel ? ` · ${languagesLabel}` : ''}`}
       </Text>
       <View style={[styles.pill, { backgroundColor: colors.infoSoft }]} testID="view-only-pill">
@@ -397,11 +401,17 @@ export function SharedRecordingScreen() {
               trackHeight={4}
               hitHeight={24}
             />
-            <View style={styles.times}>
-              <Text style={[type.meta, { color: colors.ink, fontFamily: mono }]}>
+            <View style={styles.times} testID="player-times">
+              <Text
+                testID="player-elapsed"
+                style={[type.meta, { color: colors.ink, fontFamily: mono }]}
+              >
                 {playerClock(shownMs)}
               </Text>
-              <Text style={[type.meta, { color: colors.ink, fontFamily: mono }]}>
+              <Text
+                testID="player-remaining"
+                style={[type.meta, { color: colors.ink, fontFamily: mono }]}
+              >
                 {remainingLabel(shownMs, durationMs)}
               </Text>
             </View>

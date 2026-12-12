@@ -147,6 +147,7 @@ export const ProcessingSteps: FC<ProcessingStepsProps> = ({ rec, waitingForModel
           </View>
           <View style={styles.body}>
             <Text
+              testID={`step-title-${step.key}`}
               style={[
                 styles.title,
                 { color: step.state === 'waiting' ? colors.inkMuted : colors.ink },
@@ -154,7 +155,12 @@ export const ProcessingSteps: FC<ProcessingStepsProps> = ({ rec, waitingForModel
             >
               {step.title}
             </Text>
-            <Text style={[styles.detail, { color: colors.inkMuted }]}>{step.detail}</Text>
+            <Text
+              testID={`step-detail-${step.key}`}
+              style={[styles.detail, { color: colors.inkMuted }]}
+            >
+              {step.detail}
+            </Text>
             {step.fraction !== undefined ? (
               <View style={[styles.track, { backgroundColor: colors.edge }]}>
                 <View
