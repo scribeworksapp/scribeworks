@@ -25,6 +25,11 @@ import { expect, test, type Page } from '@playwright/test';
 //   pnpm run design-parity:update -- --check stability/<lane>.spec.ts
 // (-g matches test titles, which hold no stab- prefix). Never list a stab-* scenario in screenNames.
 //
+// Sweep the states too, not only the number inside one state. A block that goes from waiting to running to failed to done
+// while someone looks at it gets a sweep whose values are those states ('missing', 'downloading:0.3', 'failed', 'ready'),
+// watching the block and whatever is drawn below it: a line, bar or button that comes and goes with the state moves
+// everything under it.
+//
 // When a new screen needs a sweep: any text that changes by itself while someone looks at the screen (a percentage, a
 // count, a timer, a size). Make that text hold its place in the app with `numeric` (tabular digits), `LiveText` (it keeps
 // a hidden copy of its widest text) or `descriptionWidest` (a row's description reserves the widest one), then sweep it
