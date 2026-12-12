@@ -20,9 +20,11 @@ async function seedRefused(): Promise<Partial<Services>> {
 
 async function checkKey(): Promise<void> {
   await import('./adminAiScenario');
-  await frame();
-  const input = document.querySelector<HTMLInputElement>('input[aria-label="OpenRouter key"]');
-  if (!input) return;
+  // React holds back a lazy screen's first drawing for up to 300 ms, so wait for the input instead of a fixed time.
+  const find = () => document.querySelector<HTMLInputElement>('input[aria-label="OpenRouter key"]');
+  for (let i = 0; i < 100 && !find(); i++) await frame();
+  const input = find();
+  if (!input) throw new Error('p10-ai-provider-refused: the key input never appeared');
   const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!;
   setValue.call(input, 'sk-or-v1-0000');
   input.dispatchEvent(new Event('input', { bubbles: true }));

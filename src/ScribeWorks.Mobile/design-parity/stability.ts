@@ -15,10 +15,11 @@ import { expect, test, type Page } from '@playwright/test';
 // What it compares: for every watched test id, height, x and y at each value against the first value, at each width and
 // font scale. A text wrap flips only in a narrow band of width (a number gains a digit and the line tips over at 396 to
 // 404 dp, say), so two widths miss most of them: the default sweep is every 4 dp from 360 to 430, plus 412, at font scales
-// 1, 1.15 and 1.3. The page loads once per value and font scale; the kit then sets the phone frame's width in the page
-// and reads the boxes, so a wide sweep costs few page loads. y counts: something pushed down by a sibling above is a
-// shift. If a watched element legitimately moves in y (a list that grows above it), name it in movesInY and say why in a
-// comment next to the spec.
+// 1, 1.15 and 1.3. The page loads once per sweep. For each value and font scale it then draws the screen again from
+// nothing (showScreen in main.tsx), and the kit sets the phone frame's width in the page and reads the boxes. So a
+// scenario reads `harness.live` in its seed or while it renders, never once in a lazy() loader: the page keeps that.
+// y counts: something pushed down by a sibling above is a shift. If a watched element legitimately moves in y (a list that
+// grows above it), name it in movesInY and say why in a comment next to the spec.
 //
 // The scenario's seed reads `harness.live` (the ?live= value) to seed its fake; ?width= still sets the first frame width.
 // Run only the spec files you own, by file:
@@ -60,8 +61,8 @@ interface Measure {
   y: number;
 }
 
-// Per value and font scale: a page load, up to drawnMs for every watched id to appear, up to settleMs for the boxes to stop
-// moving. Per width: a resize and a few frames, read inside the page.
+// Per value and font scale: the screen drawn anew, up to drawnMs for every watched id to appear, up to settleMs for the
+// boxes to stop moving. Per width: a resize and a few frames, read inside the page.
 const drawnMs = 5_000;
 const settleMs = 3_000;
 const settleGapMs = 120;
@@ -173,17 +174,18 @@ function readWidths(page: Page, watch: string[], widths: number[]): Promise<Widt
   );
 }
 
-// Loads the screen at every font scale, steps through every value, and fails when a watched element's height, x or y at some
+// Draws the screen at every font scale, steps through every value, and fails when a watched element's height, x or y at some
 // width differs from its first value's at that width. The failure names the test id, the value, the width and the font scale.
 export async function expectStableLayout(page: Page, opts: StableLayoutOptions): Promise<void> {
   const widths = opts.widths ?? defaultWidths;
   const fontScales = opts.fontScales ?? defaultFontScales;
   const keys = (testId: string) =>
     opts.movesInY?.includes(testId) ? (['height', 'x'] as const) : (['height', 'x', 'y'] as const);
-  // A sweep is many page loads: give the test a budget for its size instead of the 30 s default.
+  // A sweep draws the screen many times: give the test a budget for its size instead of the 30 s default.
   test.setTimeout(
     30_000 + fontScales.length * opts.values.length * (perValueMs + widths.length * perWidthMs),
   );
+  let loaded = false;
   for (const fontScale of fontScales) {
     await test.step(`${opts.screen} at font scale ${fontScale}, ${widths.length} widths`, async () => {
       // The first value's box at each width, per test id.
@@ -195,7 +197,9 @@ export async function expectStableLayout(page: Page, opts: StableLayoutOptions):
           width: String(widths[0]),
           fontScale: String(fontScale),
         });
-        await page.goto(`/?${query}`);
+        if (loaded) await page.evaluate((search) => window.showScreen(search), query.toString());
+        else await page.goto(`/?${query}`);
+        loaded = true;
         await expect(page.getByTestId('phone')).toHaveAttribute('data-ready', 'yes');
         const where = `at ${widths[0]} dp, font scale ${fontScale}, live "${value}"`;
         await settledBoxes(page, opts.screen, opts.watch, where);

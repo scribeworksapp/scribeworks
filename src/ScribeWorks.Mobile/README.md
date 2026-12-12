@@ -94,7 +94,12 @@ if any file carries an `eslint-disable scribeworks/` line.
 - Parity: `design-parity/` renders each screen in a browser at 412 × 892 dp, 2×, light and dark, and compares it
   with a baseline PNG. Scenarios live in `design-parity/areas/<name>.ts`; flag one `fontScale13` to also shoot it at
   font scale 1.3. Run it in the CI image with `pnpm run design-parity:update -- -g "<scenario names>"` (retakes those
-  baselines) or add `--check` to compare only. A full run takes about three minutes.
+  baselines) or add `--check` to compare only. `--project=screens` runs the screenshots alone, in about three minutes.
+- Stability: `design-parity/stability/` draws a screen at each value of something that changes while a person looks at
+  it, and fails when a block around it moves. How to write one is at the top of `design-parity/stability.ts`. One
+  sweep draws its screen many times on one page, so a scenario must set everything it needs in its seed: a value left
+  in a module variable or a patched global carries over to the next one. Run one file with
+  `pnpm run design-parity:update -- --check stability/<name>.spec.ts`.
 
 Testing notes for the theme:
 

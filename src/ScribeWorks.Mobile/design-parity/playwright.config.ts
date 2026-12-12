@@ -6,15 +6,26 @@ const port = Number(process.env.PARITY_PORT ?? 5188);
 
 export default defineConfig({
   testDir: '.',
-  testMatch: '*.spec.ts',
+  // Every test opens its own page, so the tests of one file can run side by side, and --shard can split a file.
+  fullyParallel: true,
+  // CI runs the two as jobs of their own: the screenshots in one, the stability sweeps over several runners.
+  projects: [
+    { name: 'screens', testMatch: '*.spec.ts', testIgnore: 'stability/**' },
+    { name: 'stability', testMatch: 'stability/*.spec.ts' },
+  ],
+  // Playwright's own path without the project's name in it.
+  snapshotPathTemplate: '{testDir}/{testFilePath}-snapshots/{arg}-{platform}{ext}',
   timeout: 30_000,
   reporter: [['list']],
   expect: { toHaveScreenshot: { maxDiffPixels: 250 } },
   webServer: {
-    command: `npx --no-install vite --config vite.config.ts --port ${port}`,
+    // A built bundle, not the dev server: the dev server answers every page load with some 375 requests, the bundle with
+    // about 50. To work on a screen, start the dev server yourself (the same command without `build`): it is reused.
+    command:
+      'npx --no-install vite build --config vite.config.ts --logLevel error && npx --no-install vite preview --config vite.config.ts',
     url: `http://localhost:${port}`,
     reuseExistingServer: !process.env.CI,
-    timeout: 60_000,
+    timeout: 120_000,
   },
   use: {
     baseURL: `http://localhost:${port}`,
