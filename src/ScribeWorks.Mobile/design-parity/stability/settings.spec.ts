@@ -55,19 +55,25 @@ perScale('speakers model row keeps its height while downloading', async (page, f
   ]);
 });
 
-perScale('done step keeps its height while the model downloads', async (page, fontScale) => {
-  const screen = 'stab-settings-done-downloading';
-  await expectStableLayout(page, {
-    screen,
-    values: progress,
-    fontScales: [fontScale],
-    watch: ['done-model', 'done-model-progress', 'done-permissions'],
+// The value text has its own id: with a short model name the title never wraps, so the row's own box proves little. The
+// longest name in the catalog shares the line with the value and can wrap.
+for (const [name, screen] of [
+  ['done step', 'stab-settings-done-downloading'],
+  ['done step with the longest model name', 'stab-settings-done-downloading-long-name'],
+]) {
+  perScale(`${name} keeps its height while the model downloads`, async (page, fontScale) => {
+    await expectStableLayout(page, {
+      screen,
+      values: progress,
+      fontScales: [fontScale],
+      watch: ['done-model', 'done-model-value', 'done-model-progress', 'done-permissions'],
+    });
+    await expectText(page, screen, 'done-model', [
+      ['0.05', 'Downloading 5%'],
+      ['0.99', 'Downloading 99%'],
+    ]);
   });
-  await expectText(page, screen, 'done-model', [
-    ['0.05', 'Downloading 5%'],
-    ['0.99', 'Downloading 99%'],
-  ]);
-});
+}
 
 // The sheet's rows are radios without test ids, so the kit can't watch them: each keeps its y and height, at every width
 // of the kit's sweep and each font scale, while the state text counts.

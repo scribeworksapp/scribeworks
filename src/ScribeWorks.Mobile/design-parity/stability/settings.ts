@@ -29,6 +29,29 @@ const Sheet = lazy(async () => {
   return { default: () => createElement(ModelSheet, { open: true, onClose: () => undefined }) };
 });
 
+function doneDownloading(longestName = false): Scenario {
+  return {
+    Screen: () => createElement(Suspense, { fallback: null }, createElement(DoneStep)),
+    seed: async () => {
+      const [s, { createFakeModelStore }] = await Promise.all([
+        import('../seeds'),
+        import('../../src/core/transcribe/fakeTranscribe'),
+      ]);
+      const models = createFakeModelStore();
+      await models.setLanguages([
+        { code: 'en', on: true },
+        { code: 'th', on: true },
+      ]);
+      if (longestName) {
+        const [longest] = [...models.catalog()].sort((a, b) => b.name.length - a.name.length);
+        await models.select(longest.id);
+      }
+      models.state = () => ({ status: 'downloading', progress: progress() });
+      return { ...(await s.seedSignedIn()), models };
+    },
+  };
+}
+
 export const scenarios: Record<string, Scenario> = {
   // Settings › Speech model with Whisper small downloading: ?live= is the progress (0 to 1).
   'stab-settings-speech-downloading': scenario({
@@ -83,20 +106,7 @@ export const scenarios: Record<string, Scenario> = {
     },
   },
   // The wizard's Done step with the model downloading: ?live= is the progress (0 to 1).
-  'stab-settings-done-downloading': {
-    Screen: () => createElement(Suspense, { fallback: null }, createElement(DoneStep)),
-    seed: async () => {
-      const [s, { createFakeModelStore }] = await Promise.all([
-        import('../seeds'),
-        import('../../src/core/transcribe/fakeTranscribe'),
-      ]);
-      const models = createFakeModelStore();
-      await models.setLanguages([
-        { code: 'en', on: true },
-        { code: 'th', on: true },
-      ]);
-      models.state = () => ({ status: 'downloading', progress: progress() });
-      return { ...(await s.seedSignedIn()), models };
-    },
-  },
+  'stab-settings-done-downloading': doneDownloading(),
+  // The same with the longest model name in the catalog, so the title and the live value share a line that can wrap.
+  'stab-settings-done-downloading-long-name': doneDownloading(true),
 };
