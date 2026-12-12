@@ -176,10 +176,16 @@ function Sheet({
                 accessibilityLabel={
                   playing === index ? `Pause sample ${index + 1}` : `Play sample ${index + 1}`
                 }
-                style={[styles.playButton, { backgroundColor: colors.ink }]}
+                style={styles.playHit}
                 onPress={() => void play(index)}
               >
-                <Icon name={playing === index ? 'pause' : 'play'} color={colors.panel} size={20} />
+                <View style={[styles.playButton, { backgroundColor: colors.ink }]}>
+                  <Icon
+                    name={playing === index ? 'pause' : 'play'}
+                    color={colors.panel}
+                    size={20}
+                  />
+                </View>
               </Tappable>
             ) : null}
             <View style={styles.grow}>
@@ -259,6 +265,8 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderRadius: radius.card,
   },
+  // The fill is a View inside the Tappable: on Android a borderless ripple replaces the pressable's background.
+  playHit: { width: size.touchTarget, height: size.touchTarget },
   playButton: {
     width: size.touchTarget,
     height: size.touchTarget,

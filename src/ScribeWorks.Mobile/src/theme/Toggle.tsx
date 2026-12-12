@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { StyleSheet } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import Animated, { useAnimatedStyle, withTiming } from 'react-native-reanimated';
 import { useHaptics } from './haptics';
 import { durations, easeOut, useReduceMotion } from './motion';
@@ -78,14 +78,19 @@ export function Toggle({
       disabled={disabled}
       testOnly_pressed={testOnly_pressed}
       onPress={() => void flip()}
-      style={[styles.track, { backgroundColor: shown ? colors.ok : colors.edgeStrong }]}
+      style={styles.hit}
     >
-      <Animated.View style={[styles.thumb, { backgroundColor: colors.panel }, thumbStyle]} />
+      <View style={[styles.track, { backgroundColor: shown ? colors.ok : colors.edgeStrong }]}>
+        <Animated.View style={[styles.thumb, { backgroundColor: colors.panel }, thumbStyle]} />
+      </View>
     </Tappable>
   );
 }
 
 const styles = StyleSheet.create({
+  // The track is its own View: on Android a borderless ripple replaces the pressable's background, so a colour set on
+  // the Tappable itself never draws.
+  hit: { width: trackWidth, height: trackHeight },
   track: {
     width: trackWidth,
     height: trackHeight,
