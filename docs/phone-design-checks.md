@@ -196,10 +196,11 @@ The numbers below carry on from the first-run script.
 38. Mixed English and Thai with Whisper small. Select Whisper small, switch English and Thai on, and record two minutes
     that alternate English and Thai sentences. Stop and wait for the transcript. Thai lines come out complete, not cut
     off mid-sentence. The line under the title lists "English, Thai" with the larger share first, and the Thai lines
-    carry a small TH tag after their text. English lines carry none. Open Details: "Languages" shows a bar with
-    "English" and "Thai" parts and times under it, "Heard: English 81% · Thai 19% of the words" with your own numbers,
-    and the Summary row says "Written in English, the main language". A recording that is all one language shows no tags and
-    no bar.
+    carry a small TH tag after their text. English lines carry none. Open Details: "Languages" names both, then "Heard:
+    English 81% · Thai 19% of the words" with your own numbers, and the Summary row says "Written in English, the main
+    language". There is no bar, because both languages were on the whole time. Now record again and tap Thai off half-way:
+    Details shows a bar with an "EN + TH" part and an "English" part, and the times under it. A recording that is all one
+    language shows no tags.
 39. The same Thai recording with GigaSpeech 2 Thai, next to each other. Take a Thai recording with one speaker. Save a
     screenshot of its transcript, select GigaSpeech 2 Thai in Settings, and use Transcribe again with "The same for the
     whole recording" and Thai. Put the two screenshots side by side. Write down which words differ and which one reads
@@ -228,15 +229,17 @@ The numbers below carry on from the first-run script.
 43. On an uploaded recording. Open a recording that is already on the server and choose Transcribe again in its menu.
     A sheet opens with the text "The summary is made again afterwards. Which languages?", "As recorded" picked and
     the languages it was recorded in, "The same for the whole recording" with "Pick them here", and the button
-    "Transcribe again". Close the sheet without tapping the button: nothing changes. Open it again, pick Thai only and tap the button.
+    "Transcribe again". Close the sheet without tapping the button: nothing changes. Open it again, pick Thai only and
+    tap the button.
     For a recording that hasn't uploaded yet, the sheet leaves out the sentence about the summary. When the selected
     model isn't the one used before, a line says "With GigaSpeech 2 Thai this time."
-44. The web page after it. Wait for the phone to finish and upload. On the web, reload the recording: the transcript
-    is the new one, the languages label under the title opens a pop-up with the bar and "Heard: …", Thai lines carry
-    the TH tag, the summary is made again from the new lines (and the clean-up too, if the recording had one), and
-    speaker names you typed are still there. Search for a phrase from the old transcript: it isn't found. Search for one from the new transcript:
-    it is. A person you shared the recording with sees the same. No webhook fires: the receiver sees no new
-    `transcript.ready`.
+44. The web page after it. Wait for the phone to finish and upload. On the web, reload the recording: the transcript is
+    the new one, the summary is made again from the new lines (and the clean-up too, if the recording had one), and
+    speaker names you typed are still there. After Thai only, the label under the title says "Thai", and no line has a
+    tag, because Thai is now the main language. Then use Transcribe again with English and Thai: the label says both, it
+    opens a pop-up with "Heard: …", and the lines not in the main language carry a tag. Search for a phrase from the old
+    transcript: it isn't found. Search for one from the new transcript: it is. A person you shared the recording with
+    sees the same. No webhook fires: the receiver sees no new `transcript.ready`.
 45. Offline. Turn the phone's network off, use Transcribe again on an uploaded recording, and wait for it to finish.
     Turn the network on: the new transcript reaches the server on the next upload, without a second tap.
 

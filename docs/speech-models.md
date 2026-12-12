@@ -22,7 +22,7 @@ What the phone does with the list depends on the model:
 - SenseVoice Small: it reports the language it heard on each line.
 - Parakeet: it doesn't say which language it heard. With one language on, every line gets that language. With several on, lines get no language and no tag, and the first one that is on counts as the main language.
 
-A language the selected model doesn't know is greyed in Settings and dashed on the Record screen. Your list isn't changed, and the app tells you when the model doesn't know your default language. Nothing switches the model for you. Where a model fits your languages better, Settings and the setup wizard suggest it and you choose.
+A language the selected model doesn't know is greyed in Settings and dashed on the Record screen. Your list isn't changed, and the app tells you when the model doesn't know your default language. The setup wizard picks the best fit the first time its Speech model step opens, and you can change it there. After setup nothing switches the model for you: where another model fits your languages better, Settings suggests it and you choose.
 
 The language a recording gets is the one with the most words. Thai, Chinese and Japanese don't put spaces between words, so the phone counts them by characters, the same rule the server uses for speech length. That main language goes in the recording's existing language field, so the summary, MCP and webhooks work as before. Lines not in the main language show a small tag such as TH, but only when the recording has more than one language.
 
