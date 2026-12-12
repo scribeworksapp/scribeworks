@@ -19,6 +19,14 @@ public interface IPhoneSpeakers
     // PhoneSpeakersRules. The phone's lines and numbers are authoritative; names and hand fixes of the earlier speakers carry over (D14) and the phone's names fill speakers with none. Saves, in one transaction.
     Task ReplaceAsync(Guid recordingId, PhoneSpeakersRequest request);
 
+    // The steps of ReplaceAsync that run inside a transaction the caller opened and commits: the recording's speakers fields, the
+    // turns, the speakers and each line's number, in saves of the caller's context. The lines must already be saved, and each
+    // may carry the speaker ids of the line it replaces (a transcript replaced); lineSpeakers is each line's speaker number.
+    Task ApplyInOpenTransactionAsync(Recording recording, PhoneSpeakersInput block, string? phoneName, IReadOnlyList<int?> lineSpeakers);
+
+    // The step of ReplaceAsync that follows the commit: which speaker is the owner.
+    Task ApplyOwnerHintAsync(Recording recording, PhoneSpeakersInput block);
+
     // Create path (C5), before the recording is added to the context: 400 invalid_request through PhoneSpeakersRules, or for a
     // line speaker sent without a block. With a block it adds the Speaker and turn rows and sets the recording's speakers fields
     // and each line's MachineSpeakerId. It saves nothing: the create's own save writes it all.
@@ -39,20 +47,29 @@ public class PhoneSpeakers(ISpeakerGuard guard, ISpeakerResults results, AppDbCo
 
         // One transaction: ApplyAsync and the renumbering use this context, so a failure leaves the recording as it was.
         await using var transaction = await db.Database.BeginTransactionAsync();
-        Stamp(recording, block, request.PhoneName);
+        await ApplyInOpenTransactionAsync(recording, block, request.PhoneName, request.Segments!);
+        await transaction.CommitAsync();
+        await ApplyOwnerHintAsync(recording, block);
+
+        await live.ToPersonAsync(recording.UserId, new RecordingChanged(recording.Id));
+    }
+
+    public async Task ApplyInOpenTransactionAsync(Recording recording, PhoneSpeakersInput block, string? phoneName, IReadOnlyList<int?> lineSpeakers)
+    {
+        var recordingId = recording.Id;
+        Stamp(recording, block, phoneName);
         db.RecordingSpeakerTurns.RemoveRange(await db.RecordingSpeakerTurns.Where(t => t.RecordingId == recordingId).ToListAsync());
         db.RecordingSpeakerTurns.AddRange(TurnRows(recordingId, block));
 
         // ApplyAsync's save writes the recording and the turns with the speakers and lines.
         var turns = block.Turns.Select(t => new SpeakerTurn(t.StartMs, t.EndMs, t.Speaker)).ToList();
-        await results.ApplyAsync(recordingId, turns, keepFixes: true, segmentClusters: request.Segments);
+        await results.ApplyAsync(recordingId, turns, keepFixes: true, segmentClusters: lineSpeakers);
 
-        await NumberLikeThePhoneAsync(recordingId, request.Segments!, block);
-        await transaction.CommitAsync();
-        await matching.ApplyPhoneHintAsync(recording, block.Owner, hasAudio: recording.AudioBlobKey != null);
-
-        await live.ToPersonAsync(recording.UserId, new RecordingChanged(recording.Id));
+        await NumberLikeThePhoneAsync(recordingId, lineSpeakers, block);
     }
+
+    public Task ApplyOwnerHintAsync(Recording recording, PhoneSpeakersInput block)
+        => matching.ApplyPhoneHintAsync(recording, block.Owner, hasAudio: recording.AudioBlobKey != null);
 
     public async Task ApplyOnCreateAsync(CreateRecordingRequest request, Recording recording, IReadOnlyList<RecordingSegment> segments)
     {
