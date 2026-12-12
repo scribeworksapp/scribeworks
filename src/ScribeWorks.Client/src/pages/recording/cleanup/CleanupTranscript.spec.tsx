@@ -86,3 +86,35 @@ test('selecting text in a sentence does not seek, a plain click still does', asy
   await sentence.click();
   expect(seeks).toEqual([19500]);
 });
+
+test('after a split the playing sentence is found through its line, not its index', async ({
+  mount,
+}) => {
+  // Indexes start at 5, so a position is never its own index.
+  const recordingSegments = ready.segments!.map((s) => ({
+    index: s.index + 5,
+    startMs: s.startMs,
+    endMs: s.startMs + 1000,
+    timeLabel: s.timeLabel,
+    text: s.text,
+    speakerId: null,
+  }));
+  const cleanup = {
+    ...ready,
+    segments: ready.segments!.map((s) => ({ ...s, index: s.index + 5 })),
+  };
+  const component = await mount(
+    <CleanupTranscript
+      cleanup={cleanup}
+      recordingSegments={recordingSegments}
+      view="clean"
+      playing={1}
+      matches={[]}
+      activeMatch={0}
+      onSeek={() => undefined}
+    />,
+  );
+  const sentences = component.getByTestId('cleanup-sentence');
+  await expect(sentences.nth(1)).toHaveAttribute('aria-current', 'true');
+  await expect(sentences.nth(0)).not.toHaveAttribute('aria-current', 'true');
+});

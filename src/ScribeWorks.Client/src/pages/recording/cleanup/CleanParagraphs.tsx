@@ -1,11 +1,17 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { Fragment, useEffect, useMemo, useRef } from 'react';
 import type { CleanupFix, CleanupSegment } from '../../../api/cleanupTypes';
+import type { SpeakerRow, TranscriptSegment } from '../../../api/recordingsTypes';
 import type { Match } from '../findMatches';
+import { groupTurns } from '../speakers/groupTurns';
+import { TurnHeader } from '../speakers/TurnHeader';
 import { selectionIsCollapsed } from './useTextSelection';
 import { VocabFixMark } from './VocabFixMark';
 
 type Props = {
   segments: CleanupSegment[];
+  recordingSegments?: TranscriptSegment[];
+  speakers?: SpeakerRow[];
+  // A position in recordingSegments (or a segment index when recordingSegments is left out).
   playing: number;
   matches: Match[];
   activeMatch: number;
@@ -19,10 +25,10 @@ type Paragraph = {
   items: [CleanupSegment, number][];
 };
 
-// A paragraph starts at a segment flagged paragraphStart, and the first segment always starts one.
-function paragraphsOf(segments: CleanupSegment[]): Paragraph[] {
+// A paragraph starts at a segment flagged paragraphStart, and the first segment of a turn always starts one.
+function paragraphsOf(lines: { segment: CleanupSegment; position: number }[]): Paragraph[] {
   const result: Paragraph[] = [];
-  segments.forEach((segment, position) => {
+  lines.forEach(({ segment, position }) => {
     const last = result[result.length - 1];
     if (last === undefined || segment.paragraphStart) {
       result.push({
@@ -164,8 +170,28 @@ function Sentence({
   );
 }
 
-export function CleanParagraphs({ segments, playing, matches, activeMatch, onSeek }: Props) {
-  const paragraphs = useMemo(() => paragraphsOf(segments), [segments]);
+export function CleanParagraphs({
+  segments,
+  recordingSegments,
+  speakers = [],
+  playing,
+  matches,
+  activeMatch,
+  onSeek,
+}: Props) {
+  // Each clean line has the speaker of the recording line with the same index.
+  const turns = useMemo(() => {
+    const speakerOf = new Map((recordingSegments ?? []).map((s) => [s.index, s.speakerId]));
+    const withSpeaker = segments.map((segment) => ({
+      ...segment,
+      speakerId: speakerOf.get(segment.index) ?? null,
+    }));
+    return groupTurns(withSpeaker, speakers).map((turn) => ({
+      speaker: turn.speaker,
+      paragraphs: paragraphsOf(turn.lines),
+    }));
+  }, [segments, recordingSegments, speakers]);
+  const playingIndex = recordingSegments ? recordingSegments[playing]?.index : playing;
   const activeSegment = matches[activeMatch]?.segment;
   const sentenceRefs = useRef<(HTMLSpanElement | null)[]>([]);
   useEffect(() => {
@@ -176,35 +202,40 @@ export function CleanParagraphs({ segments, playing, matches, activeMatch, onSee
 
   return (
     <div className="grid gap-3 p-4">
-      {paragraphs.map((paragraph) => (
-        <div
-          key={paragraph.key}
-          data-testid="cleanup-paragraph"
-          className="grid grid-cols-[5rem_1fr] gap-5 px-3"
-        >
-          <button
-            type="button"
-            onClick={() => onSeek(paragraph.startMs)}
-            className="self-start text-left font-mono text-meta leading-8 text-ink-muted"
-          >
-            {paragraph.timeLabel}
-          </button>
-          <p className="text-[1.0625rem] leading-8 text-ink">
-            {paragraph.items.map(([segment, position]) => (
-              <Sentence
-                key={segment.index}
-                segment={segment}
-                playing={segment.index === playing}
-                matches={indexed.filter(([m]) => m.segment === position)}
-                activeMatch={activeMatch}
-                onSeek={onSeek}
-                refCallback={(el) => {
-                  sentenceRefs.current[position] = el;
-                }}
-              />
-            ))}
-          </p>
-        </div>
+      {turns.map((turn) => (
+        <Fragment key={turn.paragraphs[0].key}>
+          {turn.speaker !== null && <TurnHeader speaker={turn.speaker} checkboxes={false} />}
+          {turn.paragraphs.map((paragraph) => (
+            <div
+              key={paragraph.key}
+              data-testid="cleanup-paragraph"
+              className="grid grid-cols-[5rem_1fr] gap-5 px-3"
+            >
+              <button
+                type="button"
+                onClick={() => onSeek(paragraph.startMs)}
+                className="self-start text-left font-mono text-meta leading-8 text-ink-muted"
+              >
+                {paragraph.timeLabel}
+              </button>
+              <p className="text-[1.0625rem] leading-8 text-ink">
+                {paragraph.items.map(([segment, position]) => (
+                  <Sentence
+                    key={segment.index}
+                    segment={segment}
+                    playing={segment.index === playingIndex}
+                    matches={indexed.filter(([m]) => m.segment === position)}
+                    activeMatch={activeMatch}
+                    onSeek={onSeek}
+                    refCallback={(el) => {
+                      sentenceRefs.current[position] = el;
+                    }}
+                  />
+                ))}
+              </p>
+            </div>
+          ))}
+        </Fragment>
       ))}
     </div>
   );
