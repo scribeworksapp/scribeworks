@@ -62,12 +62,12 @@ jest.mock('./modules/lock-card', () => {
   const { createFakeLockCard } = require('./src/core/recorder/fakeLockCard');
   const { createFakeLockedSync } = require('./src/core/lockedSync/fakeLockedSync');
   const fake = createFakeLockCard();
-  const lockedSync = {
-    ...createFakeLockedSync(),
+  // Object.assign keeps the fake's live windowOpen getter (a spread would freeze it).
+  const lockedSync = Object.assign(createFakeLockedSync(), {
     // Android's battery-optimisation functions: the app is not exempt until a spec says so.
     isIgnoringBatteryOptimizations: jest.fn(() => false),
     openBatteryOptimizationSettings: jest.fn(),
-  };
+  });
   return { lockCardNative: jest.fn(() => fake), lockedSyncNative: jest.fn(() => lockedSync) };
 });
 jest.mock('expo-secure-store', () => {
