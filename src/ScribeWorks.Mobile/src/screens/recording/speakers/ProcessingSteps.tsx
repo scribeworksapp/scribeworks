@@ -157,21 +157,23 @@ export const ProcessingSteps: FC<ProcessingStepsProps> = ({ rec, waitingForModel
             </Text>
             <Text
               testID={`step-detail-${step.key}`}
+              // The percent leads and stays; its long tail would wrap, and the step then grows when it starts running.
+              numberOfLines={step.fraction === undefined ? undefined : 1}
               style={[styles.detail, { color: colors.inkMuted }]}
             >
               {step.detail}
             </Text>
-            {step.fraction !== undefined ? (
-              <View style={[styles.track, { backgroundColor: colors.edge }]}>
-                <View
-                  style={[
-                    styles.fill,
-                    { backgroundColor: colors.info, width: `${Math.round(step.fraction * 100)}%` },
-                  ]}
-                />
-              </View>
-            ) : null}
           </View>
+          {step.fraction !== undefined ? (
+            <View style={[styles.track, { backgroundColor: colors.edge }]}>
+              <View
+                style={[
+                  styles.fill,
+                  { backgroundColor: colors.info, width: `${Math.round(step.fraction * 100)}%` },
+                ]}
+              />
+            </View>
+          ) : null}
         </View>
       ))}
       <Text style={[styles.note, { color: colors.inkMuted }]}>
@@ -200,7 +202,16 @@ const styles = StyleSheet.create({
   body: { flex: 1, gap: space.xs },
   title: { ...type.body, fontFamily: fonts.bold },
   detail: { ...type.small },
-  track: { height: 4, borderRadius: 2, overflow: 'hidden', marginTop: space.xs },
+  // Under the detail, over the step's bottom padding: a step is the same height with and without its bar.
+  track: {
+    position: 'absolute',
+    left: dot + space.m,
+    right: 0,
+    bottom: 0,
+    height: 4,
+    borderRadius: 2,
+    overflow: 'hidden',
+  },
   fill: { height: 4 },
   note: { ...type.small },
 });
