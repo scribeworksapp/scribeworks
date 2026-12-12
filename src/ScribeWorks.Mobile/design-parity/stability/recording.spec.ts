@@ -7,6 +7,8 @@ const parts = ['0', '1', '9', '10', '11'];
 
 // The kit compares height and x only. Something above or beside the watched ids can push them down, so compare y too.
 async function expectSameY(page: Page, screen: string, values: string[], testIds: string[]) {
+  // Each value is a page load and a retrying read: add room on top of what the kit's sweep set.
+  test.setTimeout(test.info().timeout + 2 * values.length * 12_000);
   for (const [width, fontScale] of [
     [412, 1],
     [360, 1.3],
@@ -17,15 +19,25 @@ async function expectSameY(page: Page, screen: string, values: string[], testIds
       await expect(page.getByTestId('phone')).toHaveAttribute('data-ready', 'yes');
       for (const id of testIds) {
         const target = page.getByTestId(id).first();
-        await expect(target).toBeVisible();
-        await page.waitForTimeout(300);
-        const y = (await target.boundingBox())!.y;
-        const before = first.get(id) ?? y;
-        first.set(id, before);
-        expect(y, `${id} y at live ${live}, ${width} dp, font scale ${fontScale}`).toBeCloseTo(
-          before,
-          0,
-        );
+        const y = async () => (await target.boundingBox())?.y ?? Number.NaN;
+        const before = first.get(id);
+        if (before === undefined) {
+          // The first value: read until two reads in a row agree.
+          let last = Number.NaN;
+          await expect
+            .poll(async () => {
+              const now = await y();
+              const same = now === last;
+              last = now;
+              return same;
+            })
+            .toBe(true);
+          first.set(id, last);
+        } else {
+          await expect
+            .poll(y, { message: `${id} y at live ${live}, ${width} dp, font scale ${fontScale}` })
+            .toBeCloseTo(before, 0);
+        }
       }
     }
   }
