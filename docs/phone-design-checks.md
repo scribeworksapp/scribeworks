@@ -23,13 +23,12 @@ if the platform doesn't have it. A fail becomes a bug under SCR-1132.
 
 This script doesn't use the "Before you start" list. You need a build with no stored app data and no earlier sign-in
 (uninstall it, or on Android clear storage), two accounts on a self-hosted server (one admin, one ordinary), and a second
-server that is empty: no AI provider, and sign-in with Google. Have an OpenRouter key ready for 11.
+server that is empty: no AI provider, and sign-in with Google. Have an OpenRouter key ready for 20.
 
 ### Wizard
 
 1. Fresh install, first sign-in. Install the build and sign in. The wizard opens straight after sign-in, on Welcome,
-   without a trip through Recordings first. It lists Languages, Speech model, Permissions, Upload and privacy and a test
-   recording.
+   without a trip through Recordings first. It lists Languages, Permissions, Upload and privacy and a test recording.
 2. Not now. On Welcome, tap "Not now". You land on Recordings with no question asked. Run setup again (see 18) before
    you go on.
 3. Welcome, then Set up. Tap "Set up". The progress moves one step at a time. Every step before
