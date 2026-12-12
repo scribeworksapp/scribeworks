@@ -9,6 +9,7 @@ const facts: SetupFacts = {
   platform: 'android',
   modelReady: true,
   modelFailed: false,
+  modelMissing: false,
   micAllowed: true,
   languageSet: true,
   adminSteps: null,
@@ -93,6 +94,27 @@ describe('cardItems', () => {
       step: 'model-retry',
       recommended: true,
     });
+  });
+
+  it('AModelNotDownloadedGoesFirstOnTheCard', () => {
+    const missing = { ...facts, modelReady: false, modelMissing: true };
+    expect(cardItems(ran({}), missing)[0]).toEqual({ step: 'model-retry', recommended: true });
+    // Languages not finished: nothing says the person chose a model, so no Download row.
+    expect(cardItems(ran({ languages: 'skipped' }), missing).map((i) => i.step)).not.toContain(
+      'model-retry',
+    );
+  });
+
+  it('ADownloadingModelAddsNothing', () => {
+    const downloading = { ...facts, modelReady: false, modelMissing: false, modelFailed: false };
+    expect(cardItems(ran({}), downloading).map((i) => i.step)).not.toContain('model-retry');
+  });
+
+  it('AnExistingInstallListsLanguagesNotTheModelToo', () => {
+    const existing: SetupState = { ...emptySetupState, seen: true };
+    expect(cardItems(existing, { ...facts, modelReady: false, modelMissing: true })).toEqual([
+      { step: 'languages', recommended: true },
+    ]);
   });
 
   it('CardForAnExistingInstallListsOnlyUnsetCoreSteps', () => {

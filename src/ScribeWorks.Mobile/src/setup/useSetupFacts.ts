@@ -60,6 +60,7 @@ export function useSetupFactsState(): { facts: SetupFacts; ready: boolean } {
       platform,
       modelReady: modelStatus === 'ready',
       modelFailed: modelStatus === 'failed',
+      modelMissing: modelStatus === 'missing',
       micAllowed,
       languageSet: language !== 'detect',
       adminSteps: hasAdminSteps ? { aiProvider, whoCanJoin } : null,

@@ -8,6 +8,7 @@ const facts: SetupFacts = {
   platform: 'android',
   modelReady: true,
   modelFailed: false,
+  modelMissing: false,
   micAllowed: true,
   languageSet: true,
   adminSteps: null,

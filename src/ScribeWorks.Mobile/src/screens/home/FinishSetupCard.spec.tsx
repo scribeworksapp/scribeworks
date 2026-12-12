@@ -52,7 +52,7 @@ describe('FinishSetupCard', () => {
   });
 
   it('NothingWhenThereAreNoItems', async () => {
-    await renderCard({});
+    await renderCard({}, { models: createFakeModelStore() });
     expect(screen.queryByText('Finish setting up')).toBeNull();
   });
 
@@ -87,5 +87,25 @@ describe('FinishSetupCard', () => {
       expect.anything(),
     );
     expect(mockPush).not.toHaveBeenCalledWith(expect.stringContaining('model-retry'));
+  });
+
+  it('AMissingModelOffersDownload', async () => {
+    const base = createFakeModelStore();
+    const ensure = jest.fn(async (id: string) => ({ id, files: {} }));
+    const models: ModelStore = {
+      ...base,
+      state: () => ({ status: 'missing', progress: 0 }),
+      ensure,
+    };
+    await renderCard(optionalLeft, { models, permissions: createFakePermissions() });
+    const row = screen.getByTestId('finish-setup-item-model-retry');
+    expect(row).toHaveTextContent(/Not downloaded yet\. Transcripts wait for it\./);
+    expect(screen.queryByLabelText('Retry')).toBeNull();
+    await fireEvent.press(screen.getByLabelText('Download'));
+    expect(ensure).toHaveBeenCalledWith(
+      models.selectedId(),
+      expect.any(Function),
+      expect.anything(),
+    );
   });
 });

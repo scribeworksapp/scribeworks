@@ -1,5 +1,7 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import type { ModelState, ModelStore } from '../../core/transcribe/ModelStore';
+import { cardItems } from '../../core/setup/cardItems';
+import { createFakeSetupStore } from '../../core/setup/fakeSetupStore';
 import { createFakeModelStore } from '../../core/transcribe/fakeTranscribe';
 import { createFakeUploadSettings } from '../../core/upload/fakeUpload';
 import { LanguagesSection } from '../../screens/settings/sections/LanguagesSection';
@@ -125,6 +127,28 @@ describe('LanguagesStep', () => {
     await pressNext();
     await waitFor(() => expect(p.next).toHaveBeenCalled());
     expect(ensure).not.toHaveBeenCalled();
+  });
+
+  it('NextWithoutADownloadLeavesTheModelOnTheCard', async () => {
+    network.mockResolvedValue(false);
+    const models = storeWith('missing');
+    const setup = createFakeSetupStore({ seen: true, steps: { welcome: 'done' } });
+    const p = props('again');
+    p.next = jest.fn(() => void setup.setStep('languages', 'done'));
+    await showStep(models, p, { setup });
+    await pressNext();
+    await waitFor(() => expect(setup.get().steps.languages).toBe('done'));
+    const facts = {
+      isAdmin: false,
+      platform: 'android' as const,
+      modelReady: false,
+      modelFailed: false,
+      modelMissing: models.state(models.selectedId()).status === 'missing',
+      micAllowed: true,
+      languageSet: true,
+      adminSteps: null,
+    };
+    expect(cardItems(setup.get(), facts)[0]).toEqual({ step: 'model-retry', recommended: true });
   });
 
   it('mobile data allowed in the upload settings is passed to the network check', async () => {

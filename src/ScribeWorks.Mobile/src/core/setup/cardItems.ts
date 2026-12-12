@@ -27,9 +27,6 @@ export function cardItems(state: SetupState, facts: SetupFacts): CardItem[] {
     if (!has(step)) items.push({ step, recommended });
   };
 
-  // S4: the download failed, so Retry goes first.
-  if (facts.modelFailed) add('model-retry', true);
-
   const sequence = coreSequence(facts);
   const stoppedIndex = state.stoppedAt === null ? -1 : sequence.indexOf(state.stoppedAt);
   // Only the wizard runs these steps; the card can also run languages and permissions on its own.
@@ -38,6 +35,11 @@ export function cardItems(state: SetupState, facts: SetupFacts): CardItem[] {
     state.steps.welcome !== undefined ||
     state.steps.upload !== undefined ||
     state.steps.done !== undefined;
+
+  // S4: the download failed, or the wizard finished Languages without starting one (no Wi-Fi, "Download now" off), so
+  // Retry or Download goes first. An existing install lists Languages instead (S2); a downloading model adds nothing.
+  if (facts.modelFailed || (ranWizard && state.steps.languages === 'done' && facts.modelMissing))
+    items.unshift({ step: 'model-retry', recommended: true });
 
   if (ranWizard) {
     // S3: skipped steps, the step stopped at and every step after it.

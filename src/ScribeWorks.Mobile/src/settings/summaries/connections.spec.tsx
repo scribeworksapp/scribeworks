@@ -1,10 +1,13 @@
-import { renderHook, waitFor } from '@testing-library/react-native';
+import { act, renderHook, waitFor } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
 import { createFakeAgentsApi, fakeAgentsPage } from '../../agents/fakeAgentsApi';
 import { createFakeSessionStore } from '../../core/session/fakeSessionStore';
 import { createFakeWebhooksApi } from '../../core/webhooks/fakeWebhooksApi';
 import { ServicesProvider } from '../../services/ServicesProvider';
 import { useConnectionsSummary } from './connections';
+import { regainFocus } from '../../test-support/expoRouterFocus';
+
+jest.mock('expo-router', () => jest.requireActual('../../test-support/expoRouterFocus'));
 
 const session = () =>
   createFakeSessionStore({
@@ -66,6 +69,15 @@ describe('connections summary', () => {
     webhooks.failWith = new Error('down');
     const other = await summary({ agents: createFakeAgentsApi(), webhooks });
     await waitFor(() => expect(other.result.current.text).toBe("Couldn't load"));
+  });
+
+  it('ConnectionsSummaryReadsAgainWhenTheListRegainsFocus', async () => {
+    const webhooks = createFakeWebhooksApi();
+    const hook = await summary({ agents: createFakeAgentsApi(), webhooks });
+    await waitFor(() => expect(hook.result.current.text).toBe('2 agents · 0 webhooks'));
+    webhooks.summaryValue = { ...webhooks.summaryValue, mineOn: 3 };
+    await act(async () => regainFocus());
+    await waitFor(() => expect(hook.result.current.text).toBe('2 agents · 3 webhooks'));
   });
 
   it('SummaryObjectStaysTheSameAcrossRenders', async () => {
