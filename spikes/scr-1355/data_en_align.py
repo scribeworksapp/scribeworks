@@ -16,10 +16,11 @@ def lag(a, b, maxlag=300):  # b relative to a; returns lag frames (b later than 
     seg = c[mid - maxlag: mid + maxlag + 1]; i = int(seg.argmax())
     return (i - maxlag) / 100, float(seg[i])
 res = {}
-for m in ["ES2004a", "IS1009a", "TS3003a", "EN2002b", "IS1009b"]:
+import sys
+for m in (sys.argv[1:] or ["ES2004a", "IS1009a", "TS3003a", "EN2002b", "IS1009b"]):
     s = sf.read(f"{RUN}/data/en/audio/{m}.wav", dtype="float32")[0]
-    h = sf.read(f"{OLD}/data/wav/{m}.wav", dtype="float32")[0]
-    es, eh = env(s), env(h)
+    hp = f"{OLD}/data/wav/{m}.wav"; h = sf.read(hp, dtype="float32")[0] if os.path.exists(hp) else None  # no headset wav for validation meetings
+    es = env(s); eh = env(h) if h is not None else None
     ref = json.load(open(f"{RUN}/data/en/ref/{m}.json"))
     act = np.zeros(len(es))
     for r in ref: act[int(r["start"] * 100): int(r["end"] * 100) + 1] = 1
@@ -27,12 +28,12 @@ for m in ["ES2004a", "IS1009a", "TS3003a", "EN2002b", "IS1009b"]:
     for frac in (0.05, 0.2, 0.4, 0.6, 0.8, 0.93):
         a = int(frac * len(es)); w = 6000
         if a + w > len(es): a = len(es) - w
-        l1, c1 = lag(eh[a: a + w], es[a: a + w])
+        l1, c1 = lag(eh[a: a + w], es[a: a + w]) if h is not None else (float("nan"), float("nan"))
         # lag against words: smooth envelope of the sdm, correlate with word activity
         l2, c2 = lag(act[a: a + w], es[a: a + w])
         out.append(dict(at_s=a / 100, lag_vs_headset_s=l1, corr_headset=round(c1, 3), lag_vs_words_s=l2, corr_words=round(c2, 3)))
-    corr_len = len(s) == len(h)
+    corr_len = (len(s) == len(h)) if h is not None else None
     res[m] = dict(samples_equal_len=corr_len, windows=out)
-    print(m, "same length as headset wav:", corr_len, len(s) / 16000, len(h) / 16000)
+    print(m, "same length as headset wav:", corr_len, len(s) / 16000, (len(h) / 16000 if h is not None else None))
     for o in out: print("  ", o)
-json.dump(res, open(f"{RUN}/data/en-align.json", "w"), indent=1)
+json.dump(res, open(f"{RUN}/data/en-align" + ("-" + "-".join(sys.argv[1:]) if sys.argv[1:] else "") + ".json", "w"), indent=1)
