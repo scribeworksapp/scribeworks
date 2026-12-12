@@ -762,7 +762,7 @@ async function mixedRecording(onServer: boolean): Promise<Partial<Services>> {
     words: 100,
     durationMs: 3_520_000,
     ...(onServer ? { serverId: 'srv-mixed' } : {}),
-    engine: 'Whisper small',
+    engine: 'sherpa-onnx:whisper-small',
     uploadedAt: `${mockupsDay}T10:59:00+07:00`,
     languages: [
       { fromMs: 0, codes: ['en', 'th'] },
