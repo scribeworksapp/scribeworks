@@ -20,6 +20,10 @@ export function createCardPermission(): CardPermission {
       }
       return enabled();
     },
+    async willAsk() {
+      if (Platform.OS !== 'android' || Number(Platform.Version) < ANDROID_13) return false;
+      return (await SecureStore.getItemAsync(ASKED_KEY)) === null;
+    },
     openSettings: () => Linking.openSettings(),
   };
 }
