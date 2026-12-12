@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { heardNames, languageDetails, lineTags, sharePercents } from './languageSummary';
 
 const seg = (text: string, language?: string) => ({ startMs: 0, endMs: 1, text, language });
-const thai = 'สวัสดีครับ'.repeat(2);
+const thai = 'สวัสดีครับ'.repeat(1);
 
 describe('lineTags', () => {
   it('ShouldTagOnlyLinesOutsideTheMainLanguageWhenMixed', () => {
@@ -23,9 +23,9 @@ describe('lineTags', () => {
 
 describe('heardNames', () => {
   it('ShouldListLargestShareFirst', () => {
-    expect(heardNames([seg(thai, 'th'), seg('one two three', 'en'), seg('x y', 'en')])).toBe(
-      'Thai, English',
-    );
+    expect(
+      heardNames([seg(thai.repeat(4), 'th'), seg('one two three', 'en'), seg('x y', 'en')]),
+    ).toBe('Thai, English');
   });
   it('ShouldBeNullWithoutLineLanguages', () => {
     expect(heardNames([seg('a')])).toBeNull();
