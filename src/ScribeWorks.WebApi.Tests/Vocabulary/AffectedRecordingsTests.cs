@@ -93,4 +93,16 @@ public class AffectedRecordingsTests : CleanupFixture
         result.CountsByForm.Keys.ShouldBe(["new form"]);
         (await SearchAsync(["old form", "new form"])).RecordingIds.ShouldBe([old, fresh], ignoreOrder: true);
     }
+
+    [Test]
+    public async Task AffectedRecordings_WhenFormIsInsideUnspacedThai_ShouldFindTheRecording()
+    {
+        var thai = await UploadAsync(text: "แล้วก็แดชบอร์ดของกราฟานายังช้าอยู่นิดหน่อย");
+        await UploadAsync(text: "ของกราฟานัยังช้า");
+
+        var result = await SearchAsync(["กราฟานา"]);
+
+        result.RecordingIds.ShouldBe([thai]);
+        result.CountsByForm.ShouldBe(new Dictionary<string, int> { ["กราฟานา"] = 1 });
+    }
 }
