@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { expectStableLayout } from '../stability';
 
-const progress = ['0', '0.05', '0.09', '0.1', '0.55', '0.99'];
+const progress = ['0', '0.05', '0.09', '0.1', '0.55', '0.99', '1'];
 
 test('finding speakers notice keeps its height', async ({ page }) => {
   await expectStableLayout(page, {

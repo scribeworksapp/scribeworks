@@ -1,8 +1,9 @@
 import { expect, test } from '@playwright/test';
 import { expectStableLayout } from '../stability';
 
-const progress = ['0', '0.05', '0.09', '0.1', '0.55', '0.99'];
-const counts = ['1', '9', '10', '99', '100'];
+const progress = ['0', '0.05', '0.09', '0.1', '0.55', '0.99', '1'];
+// 999 is the largest count the banner is sized for (its widest text).
+const counts = ['1', '9', '10', '99', '100', '999'];
 
 test('recording row keeps its height while transcribing', async ({ page }) => {
   await expectStableLayout(page, {
@@ -45,7 +46,7 @@ test('device banner keeps its height as new recordings grow', async ({ page }) =
 test('filter chips use tabular digits', async ({ page }) => {
   await expectStableLayout(page, {
     screen: 'stab-home-chips',
-    values: ['1', '9', '10', '99', '100'],
+    values: counts,
     watch: ['chip-all'],
   });
   for (const fontScale of [1, 1.3]) {
