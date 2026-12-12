@@ -69,7 +69,12 @@ export interface NoticeInput {
   cleanup: CleanupView | null;
   // The speaker and clean-up notices belong to the transcript; the rest show on both tabs.
   onTranscript: boolean;
+  // Where a status line already showed during this visit: on both tabs (the upload's) or only on the transcript (a
+  // follow-up's). It stays after the work ends, as the Uploaded line, so what is under it does not jump up.
+  lineHeld?: LineHeld;
 }
+
+export type LineHeld = 'both' | 'transcript' | null;
 
 export interface RecordingNoticeModel {
   statusLine?: StatusLineModel;
@@ -160,6 +165,24 @@ function followUpStatus(input: NoticeInput): StatusLineModel | undefined {
     };
   }
   return undefined;
+}
+
+function uploadedStatus(input: NoticeInput): StatusLineModel | undefined {
+  const held = input.lineHeld === 'both' || (input.lineHeld === 'transcript' && input.onTranscript);
+  // A failure that says the upload failed has its banner; the line does not say Uploaded beside it.
+  if (!held || input.stage !== 'uploaded' || input.error?.stage === 'upload') return undefined;
+  return { text: 'Uploaded · on your server', tone: 'info' };
+}
+
+// Where the line has shown so far: the upload's line is on both tabs, a follow-up's only on the transcript.
+export function lineHeldAfter(
+  held: LineHeld | undefined,
+  model: RecordingNoticeModel,
+  onTranscript: boolean,
+): LineHeld {
+  if (model.statusLine?.steps) return 'both';
+  if (model.statusLine && onTranscript && held !== 'both') return 'transcript';
+  return held ?? null;
 }
 
 // "this phone couldn't finish" and its two siblings, in the words of today's PhoneSpeakersNotice.
@@ -329,7 +352,9 @@ export function recordingNotices(input: NoticeInput): RecordingNoticeModel {
     ...summaryNotices(input),
   ]);
   return {
-    statusLine: pipelineLine ? { ...pipelineLine, steps: true } : followUpStatus(input),
+    statusLine: pipelineLine
+      ? { ...pipelineLine, steps: true }
+      : (followUpStatus(input) ?? uploadedStatus(input)),
     // The banner first, then the rest in the order the sheet lists them.
     notices: banner ? [banner, ...rest] : [],
     quietLabel: input.onTranscript ? cleanupQuietLabel(input.cleanup) : undefined,

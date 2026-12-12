@@ -74,7 +74,43 @@ async function onServer(
   return services;
 }
 
+// One page visit that the spec drives from outside: the recording starts in the stage ?live= names ("transcribing" or
+// "uploaded"), and the spec then changes the stage on `window.visit.repo` and the server's speakers on `visit.speakers`.
+async function visit() {
+  const seeds = await import('../seeds');
+  const services = await seeds.seedSpeakersDone();
+  const state = { speakers: 'done' as 'done' | 'running', repo: services.repo! };
+  const read = services.speakers!.get;
+  services.speakers!.get = async (serverId) => {
+    const got = await read(serverId);
+    return {
+      ...got,
+      speakers: {
+        ...got.speakers,
+        state: state.speakers,
+        progressPct: state.speakers === 'running' ? 40 : null,
+      },
+    };
+  };
+  (window as unknown as { visit: typeof state }).visit = state;
+  if (harness.live === 'transcribing') {
+    await services.repo?.update('r1', {
+      stage: 'transcribing',
+      progress: 0.4,
+      serverId: undefined,
+      audioUploaded: false,
+    });
+  }
+  return services;
+}
+
 export const scenarios: Record<string, Scenario> = {
+  // The status line through one visit: ?live= is where the visit starts, "transcribing" or "uploaded".
+  'stab-states-recording-visit': scenario({
+    screen: (s) => s.recordingAt1048,
+    nav,
+    seed: () => visit,
+  }),
   // The status line through a whole run, and the first line of the transcript under it.
   'stab-states-recording-status': scenario({
     screen: (s) => s.recordingAt1048,

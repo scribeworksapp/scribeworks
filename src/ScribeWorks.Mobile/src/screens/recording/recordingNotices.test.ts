@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { CleanupView } from '../../core/cleanup/types';
-import { recordingNotices, type NoticeInput } from './recordingNotices';
+import { lineHeldAfter, recordingNotices, type NoticeInput } from './recordingNotices';
 
 const golden = (name: string): CleanupView =>
   JSON.parse(
@@ -123,4 +123,72 @@ describe('recordingNotices', () => {
       expect(model.quietLabel).toBeUndefined();
     },
   );
+
+  describe('the line stays once it has shown', () => {
+    const uploaded = { ...base, onServer: true, speakersState: 'done' as const };
+
+    it('opening an uploaded recording shows no line', () => {
+      expect(recordingNotices(uploaded).statusLine).toBeUndefined();
+    });
+
+    it('after the upload line the Uploaded line takes its place, with no bar, on both tabs', () => {
+      for (const onTranscript of [true, false]) {
+        expect(
+          recordingNotices({ ...uploaded, lineHeld: 'both', onTranscript }).statusLine,
+        ).toEqual({ text: 'Uploaded · on your server', tone: 'info' });
+      }
+    });
+
+    it('a follow-up line is held on the transcript only', () => {
+      expect(recordingNotices({ ...uploaded, lineHeld: 'transcript' }).statusLine?.text).toBe(
+        'Uploaded · on your server',
+      );
+      expect(
+        recordingNotices({ ...uploaded, lineHeld: 'transcript', onTranscript: false }).statusLine,
+      ).toBeUndefined();
+    });
+
+    it('server work shows over it and the Uploaded line returns after', () => {
+      const working = recordingNotices({
+        ...uploaded,
+        lineHeld: 'both',
+        speakersState: 'running',
+        serverSpeakersPct: 40,
+      });
+      expect(working.statusLine?.text).toBe('Finding speakers · on your server · 40%');
+      expect(recordingNotices({ ...uploaded, lineHeld: 'both' }).statusLine?.text).toBe(
+        'Uploaded · on your server',
+      );
+    });
+
+    it('a failure takes over and Uploaded is not drawn beside it', () => {
+      const failed = recordingNotices({
+        ...base,
+        stage: 'failed',
+        error: { stage: 'upload', message: 'Server unreachable' },
+        lineHeld: 'both',
+      });
+      expect(failed.statusLine).toBeUndefined();
+      expect(failed.notices[0].text).toMatch(/^Upload failed/);
+      const audio = recordingNotices({
+        ...uploaded,
+        lineHeld: 'both',
+        speakersState: 'needs_audio',
+        audioUploaded: false,
+        error: { stage: 'upload', message: 'x' },
+      });
+      expect(audio.statusLine).toBeUndefined();
+    });
+
+    it('lineHeldAfter remembers where the line showed', () => {
+      const none = recordingNotices(uploaded);
+      const upload = recordingNotices({ ...base, stage: 'uploading', progress: 0.5 });
+      const follow = recordingNotices({ ...uploaded, speakersState: 'running' });
+      expect(lineHeldAfter(null, none, true)).toBeNull();
+      expect(lineHeldAfter(null, upload, false)).toBe('both');
+      expect(lineHeldAfter(null, follow, true)).toBe('transcript');
+      expect(lineHeldAfter('both', follow, true)).toBe('both');
+      expect(lineHeldAfter('both', none, true)).toBe('both');
+    });
+  });
 });

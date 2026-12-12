@@ -327,3 +327,74 @@ perScale('mode sheet keeps its height while it saves', async (page, fontScale) =
   await page.goto(`/?screen=${screen}&live=saving`);
   await expect(page.getByTestId('cleanup-mode-sheet-handle')).toBeVisible();
 });
+
+// One page visit, in the order a person sees it: the first line of the transcript is measured at every step, the status
+// line is read next to it. The page is loaded once; the steps change the fake repo and the fake server in place.
+// `change` is what the repo is given; `speakers` is what the server then says. Changing audioUploaded makes the page read
+// the server's speakers again at once.
+const stepsOfAVisit = [
+  {
+    name: 'transcribing',
+    change: { stage: 'transcribing', progress: 0.4 },
+    text: 'Transcribing 40%',
+  },
+  { name: 'uploading', change: { stage: 'uploading', progress: 0.5 }, text: 'Uploading 50%' },
+  {
+    name: 'uploaded',
+    change: { stage: 'uploaded', progress: 1, serverId: 'server-1', audioUploaded: true },
+    text: 'Uploaded · on your server',
+  },
+  {
+    name: 'finding speakers',
+    change: { audioUploaded: false },
+    speakers: 'running',
+    text: 'Finding speakers · on your server · 40%',
+  },
+  { name: 'speakers done', speakers: 'done', text: 'Uploaded · on your server' },
+] as { name: string; change?: object; speakers?: string; text: string }[];
+
+const firstLineY = (page: Page) =>
+  page.evaluate(() => {
+    const el =
+      document.querySelector('[data-testid="speakers-transcript"]') ??
+      document.querySelector('[data-testid="transcript-line-0"]');
+    return el ? Math.round(el.getBoundingClientRect().top * 100) / 100 : null;
+  });
+
+for (const fontScale of fontScales) {
+  test(`status line stays through one visit (font scale ${fontScale})`, async ({ page }) => {
+    await page.goto(
+      `/?screen=stab-states-recording-visit&live=transcribing&fontScale=${fontScale}`,
+    );
+    const line = page.getByTestId('status-line');
+    await expect(line).toContainText('Transcribing 40%', { timeout: 10_000 });
+    await page.waitForTimeout(500);
+    const first = await line.boundingBox();
+    const y0 = await firstLineY(page);
+    expect(y0).not.toBeNull();
+    for (const step of stepsOfAVisit) {
+      await page.evaluate((s) => {
+        const visit = (
+          window as unknown as {
+            visit: { repo: { update(id: string, change: object): unknown }; speakers: string };
+          }
+        ).visit;
+        if (s.speakers) visit.speakers = s.speakers;
+        if (s.change) void visit.repo.update('r1', s.change);
+      }, step);
+      await expect(line).toContainText(step.text, { timeout: 10_000 });
+      await page.waitForTimeout(500);
+      const box = await line.boundingBox();
+      expect(box?.height, `${step.name}: line height`).toBe(first?.height);
+      expect(box?.y, `${step.name}: line y`).toBe(first?.y);
+      expect(await firstLineY(page), `${step.name}: first line`).toBe(y0);
+    }
+  });
+}
+
+test('a recording that is already uploaded opens with no status line', async ({ page }) => {
+  await page.goto('/?screen=stab-states-recording-visit&live=uploaded');
+  await expect(page.getByTestId('recording-tabs')).toBeVisible({ timeout: 10_000 });
+  await page.waitForTimeout(1000);
+  await expect(page.getByTestId('status-line')).toHaveCount(0);
+});
