@@ -1,4 +1,5 @@
 import { render, screen, waitFor } from '@testing-library/react-native';
+import type { LocalRecording } from '../../core/recordings/types';
 import { createFakeAiApi, type FakeAiApi } from '../../core/ai/fakeAiApi';
 import { ServicesProvider } from '../../services/ServicesProvider';
 import { RecordingDetailsSheet } from './RecordingDetailsSheet';
@@ -9,12 +10,35 @@ const transcribed = {
   whenLabel: 'Today 09:58',
 };
 
+const rec: LocalRecording = {
+  id: 'rec-1',
+  sourceKind: 'mic',
+  sourceName: 'This phone',
+  externalId: 'x',
+  title: 'Call',
+  recordedAt: '2026-12-05T10:00:00+07:00',
+  durationMs: 60000,
+  audioUri: null,
+  mimeType: 'audio/mp4',
+  stage: 'uploaded',
+  progress: 1,
+  audioUploaded: false,
+  createdAt: '2026-12-05T10:00:00+07:00',
+  sendToWebhooks: true,
+};
+
 async function setup(serverId: string | undefined, prepare?: (ai: FakeAiApi) => void) {
   const ai = createFakeAiApi();
   prepare?.(ai);
   await render(
     <ServicesProvider overrides={{ ai }}>
-      <RecordingDetailsSheet serverId={serverId} transcribed={transcribed} onClose={jest.fn()} />
+      <RecordingDetailsSheet
+        serverId={serverId}
+        transcribed={transcribed}
+        rec={rec}
+        segments={[]}
+        onClose={jest.fn()}
+      />
     </ServicesProvider>,
   );
   return ai;

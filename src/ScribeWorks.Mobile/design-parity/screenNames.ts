@@ -19,6 +19,10 @@ import { names as voiceNames } from './scr14/voice';
 import { names as progressNames } from './scr861/progress';
 import { names as settingsNames } from './scr861/settings';
 import { names as speakersNames } from './scr861/speakers';
+import { names as languagesAreaNames } from './areas/languages';
+import { names as recordLanguagesAreaNames } from './areas/record-languages';
+import { names as recLanguagesAreaNames } from './areas/rec-languages';
+import { names as recAgainAreaNames } from './areas/rec-again';
 import { names as lockstartButtonsAreaNames } from './areas/lockstart-buttons';
 import { names as navAreaNames } from './areas/nav';
 import { names as recFormsAreaNames } from './areas/rec-forms';
@@ -45,6 +49,10 @@ import { names as voiceAreaNames } from './areas/voice';
 // joins them, and scenarios.ts joins the scenarios. Adding a screen is a name and a scenario in the owner's area file.
 export const screenNames = [
   ...lockstartButtonsAreaNames,
+  ...languagesAreaNames,
+  ...recordLanguagesAreaNames,
+  ...recLanguagesAreaNames,
+  ...recAgainAreaNames,
   ...navAreaNames,
   ...recFormsAreaNames,
   ...recFrameAreaNames,
