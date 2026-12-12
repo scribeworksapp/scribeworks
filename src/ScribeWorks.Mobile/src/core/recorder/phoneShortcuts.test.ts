@@ -19,6 +19,8 @@ function seg(source: string): GuideText {
 }
 
 const footer = 'Then lock the phone and try it.';
+const samsungFooter =
+  'On a locked phone, Samsung asks you to unlock first. The Record tile starts without unlocking.';
 const expected = {
   samsung: {
     menuTitle: 'Samsung · Side key',
@@ -181,7 +183,7 @@ describe('phoneShortcuts', () => {
       const want = expected[guide.maker];
       expect(guide.menuTitle).toBe(want.menuTitle);
       expect(guide.cardTitle).toBe(want.cardTitle);
-      expect(guide.footer).toBe(footer);
+      expect(guide.footer).toBe(guide.maker === 'samsung' ? samsungFooter : footer);
       expect(guide.steps).toEqual(want.steps.map(seg));
     }
   });

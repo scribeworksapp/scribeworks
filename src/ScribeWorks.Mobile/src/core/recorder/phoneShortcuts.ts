@@ -54,7 +54,9 @@ const guides: Record<PhoneMaker, MakerGuide> = {
       text('Turn on **Double press** and pick **Open app**.'),
       text('Pick **Record**.'),
     ],
-    footer,
+    // One UI opens a side key app only after the unlock, whatever the app asks for.
+    footer:
+      'On a locked phone, Samsung asks you to unlock first. The Record tile starts without unlocking.',
   },
   google: {
     maker: 'google',

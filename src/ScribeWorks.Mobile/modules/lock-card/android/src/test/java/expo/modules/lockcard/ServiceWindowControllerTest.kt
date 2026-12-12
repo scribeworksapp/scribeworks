@@ -14,6 +14,7 @@ import org.junit.Test
 
 private class FakeService(private val calls: MutableList<String>) : HeldWindow {
   override fun detachForeground() { calls += "detach" }
+  override fun removeForeground() { calls += "remove" }
   override fun stop() { calls += "stop" }
   override fun releaseWakeLock() { calls += "release" }
 }
@@ -161,11 +162,11 @@ class ServiceWindowControllerTest {
   }
 
   @Test(timeout = 10_000)
-  fun `end with no card cancels`() {
+  fun `end with no card removes it with the service, never detaches first`() {
     val c = controller()
     c.startService(StartKind.CONTINUE)
     c.end(null, 0)
-    assertEquals(listOf("detach", "cancel", "stop", "release"), calls)
+    assertEquals(listOf("remove", "cancel", "stop", "release"), calls)
   }
 
   @Test(timeout = 10_000)

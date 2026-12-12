@@ -13,3 +13,9 @@ export function meterLevel(db: number | undefined): number {
   if (db === undefined) return 0;
   return Math.min(1, Math.max(0, (db + 60) / 60));
 }
+
+// The record screen's level. Squared, because speech near the phone peaks close to 0 dB: on meterLevel's straight line
+// every bar of it sits at the top.
+export function recordLevel(db: number | undefined): number {
+  return meterLevel(db) ** 2;
+}
