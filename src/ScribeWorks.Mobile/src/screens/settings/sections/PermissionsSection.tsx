@@ -88,12 +88,10 @@ function Status({ state, title }: { state: PermissionState; title: string }) {
     >
       <Icon
         name={state === 'allowed' ? 'check' : 'close'}
-        color={state === 'allowed' ? colors.signalText : colors.danger}
+        color={state === 'allowed' ? colors.ok : colors.danger}
         size={18}
       />
-      <Text
-        style={[type.small, { color: state === 'allowed' ? colors.signalText : colors.danger }]}
-      >
+      <Text style={[type.small, { color: state === 'allowed' ? colors.inkMuted : colors.danger }]}>
         {state === 'allowed' ? 'Allowed' : 'Not allowed'}
       </Text>
     </View>
@@ -120,6 +118,7 @@ export function PermissionsSection() {
                 <SettingsRow
                   title={row.title}
                   description={row.description}
+                  wrapDescription
                   right={
                     state === 'allowed' ? (
                       <Status state={state} title={row.title} />

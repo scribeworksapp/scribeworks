@@ -21,12 +21,12 @@ function step(ios: boolean, permissions: ReturnType<typeof createFakePermissions
   };
 }
 
-// P3, S5 and S6 of design/scr-1132-setup-wizard: the Permissions step on Android with nothing allowed yet, with the
-// microphone refused for good, and on iPhone (no background row).
+// P3, S5 and S6 of design/scr-1132-setup-wizard: the Permissions step on Android with only the microphone allowed, with
+// the microphone refused for good, and on iPhone (no background row).
 export const scenarios: Record<(typeof names)[number], Scenario> = {
   'p3-permissions-android': step(
     false,
-    createFakePermissions({ microphone: 'ask', notifications: 'ask', background: 'ask' }),
+    createFakePermissions({ microphone: 'allowed', notifications: 'ask', background: 'ask' }),
   ),
   'p3-permissions-refused-android': step(
     false,

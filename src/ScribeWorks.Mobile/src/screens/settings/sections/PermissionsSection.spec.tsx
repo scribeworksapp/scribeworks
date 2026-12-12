@@ -29,6 +29,12 @@ describe('PermissionsSection', () => {
     expect(await permissions.state('microphone')).toBe('allowed');
   });
 
+  it('WhatEachPermissionCostsIsNeverCut', async () => {
+    await show(createFakePermissions({ microphone: 'ask', background: 'ask' }));
+    const text = await screen.findByText(/Uses more battery/);
+    expect(text.props.numberOfLines).toBeUndefined();
+  });
+
   it('RefusedForGoodShowsOpenSettings', async () => {
     const permissions = createFakePermissions({ notifications: 'ask' }, ['notifications']);
     await show(permissions);
