@@ -140,6 +140,14 @@ describe('speech model suggestions and the missing default language', () => {
     expect(models.selectedId()).toBe('whisper-small');
   });
 
+  it('keeps the capital of a language name in the sheet line', async () => {
+    const models = storeWith({ status: 'ready', progress: 1 });
+    await models.setLanguages(thaiEnglish);
+    await renderSection(models);
+    await fireEvent.press(screen.getByRole('button', { name: 'See' }));
+    expect(screen.getByText('On this phone · Thai only')).toBeOnTheScreen();
+  });
+
   it('a model without the default language shows the warning, and Use Whisper small clears it', async () => {
     const models = storeWith({ status: 'ready', progress: 1 });
     await models.setLanguages([{ code: 'en', on: true }]);

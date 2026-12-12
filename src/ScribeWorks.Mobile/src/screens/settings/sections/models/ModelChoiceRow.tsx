@@ -14,7 +14,10 @@ export function pillFor(choice: ModelChoice): { text: string; tone: 'ok' | 'info
   return null;
 }
 
-export const lowerFirst = (text: string) => text.charAt(0).toLowerCase() + text.slice(1);
+// "Knows Thai" reads on after "On this phone ·" as "knows Thai"; a line that starts with a language name ("Thai only")
+// keeps its capital.
+export const lowerFirst = (text: string) =>
+  /^(Knows|Covers|Doesn't) /.test(text) ? text.charAt(0).toLowerCase() + text.slice(1) : text;
 
 // One radio row of the model list (M2-M4 and the M6 sheet): name and pill, size, what it covers, and its warning on a
 // line of its own. A model the default language rules out is greyed and can't be picked.
@@ -52,13 +55,7 @@ export function ModelChoiceRow({
       </View>
       <View style={styles.text}>
         <View style={styles.nameLine}>
-          <Text
-            {...chromeText}
-            style={[
-              type.body,
-              { color: disabled ? colors.inkMuted : colors.ink, fontFamily: fonts.bold },
-            ]}
-          >
+          <Text {...chromeText} style={[type.body, { color: colors.ink, fontFamily: fonts.bold }]}>
             {model.name}
           </Text>
           {pill ? <Pill {...pill} /> : null}
