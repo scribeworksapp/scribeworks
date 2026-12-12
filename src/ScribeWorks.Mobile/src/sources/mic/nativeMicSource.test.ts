@@ -4,6 +4,9 @@ import { createFakeLockCard } from '../../core/recorder/fakeLockCard';
 import { MicPermissionError, type MicPermissionPort } from '../../core/recorder/MicSource';
 import type { RecordingsRepo } from '../../core/recordings/RecordingsRepo';
 import { createMemoryRepo } from '../../core/recordings/memoryRepo';
+import type { LanguageSpan } from '../../core/languages/spans';
+import { createFakeModelStore } from '../../core/transcribe/fakeTranscribe';
+import { defaultSpansOf } from './defaultSpans';
 import { createNativeMicSource } from './nativeMicSource';
 
 const T0 = Date.UTC(2026, 11, 5, 0, 15, 0);
@@ -16,6 +19,7 @@ const grantedMic: MicPermissionPort = {
 function setup(
   over: { permission?: MicPermissionPort; missing?: Set<string>; repo?: RecordingsRepo } = {},
 ) {
+  let defaults: LanguageSpan[] = [{ fromMs: 0, codes: ['en'] }];
   const lockCard = createFakeLockCard({ now: () => T0 });
   const repo = over.repo ?? createMemoryRepo();
   const pipeline = createFakePipeline();
@@ -27,18 +31,171 @@ function setup(
       get: async () => ({ granted: true, canAskAgain: true }),
       request: async () => ({ granted: true, canAskAgain: true }),
     },
-    defaultSpans: () => [{ fromMs: 0, codes: ['en'] }],
+    defaultSpans: () => defaults,
     fileExists: async (uri) => !missing.has(uri),
   });
-  return { lockCard, repo, pipeline, mic, missing };
+  return {
+    lockCard,
+    repo,
+    pipeline,
+    mic,
+    missing,
+    setDefaults: (next: LanguageSpan[]) => {
+      defaults = next;
+    },
+  };
 }
 
 describe('nativeMicSource', () => {
-  it('gives the default spans as its languages, and ignores a change for now', () => {
+  it('gives the default spans as its languages while idle, and ignores a change', () => {
     const { mic } = setup();
     expect(mic.languages()).toEqual([{ fromMs: 0, codes: ['en'] }]);
     mic.setLanguages(['th']);
     expect(mic.languages()).toEqual([{ fromMs: 0, codes: ['en'] }]);
+  });
+
+  describe('languages', () => {
+    const TWELVE_47 = (12 * 60 + 47) * 1000;
+
+    it('saves two spans for a change at 12:47', async () => {
+      const { mic, lockCard } = setup();
+      await mic.start();
+      lockCard.advance(TWELVE_47);
+      mic.setLanguages(['en', 'th']);
+      lockCard.advance(1000);
+      const row = await mic.stop();
+      expect(row.languages).toEqual([
+        { fromMs: 0, codes: ['en'] },
+        { fromMs: TWELVE_47, codes: ['en', 'th'] },
+      ]);
+    });
+
+    it('puts a change made while paused at the elapsed time', async () => {
+      const { mic, lockCard } = setup();
+      await mic.start();
+      lockCard.advance(30_000);
+      await mic.pause();
+      mic.setLanguages(['th']);
+      expect(mic.languages()).toEqual([
+        { fromMs: 0, codes: ['en'] },
+        { fromMs: 30_000, codes: ['th'] },
+      ]);
+    });
+
+    it('merges two changes 5 s apart into one', async () => {
+      const { mic, lockCard } = setup();
+      await mic.start();
+      lockCard.advance(20_000);
+      mic.setLanguages(['th']);
+      lockCard.advance(5000);
+      mic.setLanguages(['en', 'th']);
+      const row = await mic.stop();
+      expect(row.languages).toEqual([
+        { fromMs: 0, codes: ['en'] },
+        { fromMs: 20_000, codes: ['en', 'th'] },
+      ]);
+    });
+
+    it('keeps the same array between changes and tells subscribers about a change', async () => {
+      const { mic, lockCard } = setup();
+      const heard: number[] = [];
+      mic.subscribe(() => heard.push(1));
+      await mic.start();
+      const before = mic.languages();
+      expect(mic.languages()).toBe(before);
+      heard.length = 0;
+      lockCard.advance(20_000);
+      mic.setLanguages(['en']);
+      expect(heard).toEqual([]);
+      expect(mic.languages()).toBe(before);
+      mic.setLanguages(['th']);
+      expect(heard).toEqual([1]);
+      expect(mic.languages()).not.toBe(before);
+    });
+
+    it('gives the defaults as one span for a lock-screen start with no change', async () => {
+      const { mic, lockCard } = setup();
+      await lockCard.startFromLockScreen();
+      lockCard.advance(1000);
+      expect((await mic.stop()).languages).toEqual([{ fromMs: 0, codes: ['en'] }]);
+    });
+
+    it('gives the defaults for a stop found on launch', async () => {
+      const lockCard = createFakeLockCard({ now: () => T0 });
+      await lockCard.start();
+      lockCard.advance(2000);
+      lockCard.emitStoppedFromCard();
+      const repo = createMemoryRepo();
+      const mic = createNativeMicSource(lockCard, {
+        repo,
+        pipeline: createFakePipeline(),
+        micPermission: grantedMic,
+        defaultSpans: () => [{ fromMs: 0, codes: ['th'] }],
+        fileExists: async () => true,
+      });
+      await mic.drain();
+      expect((await repo.list())[0].languages).toEqual([{ fromMs: 0, codes: ['th'] }]);
+    });
+
+    it('leaves nothing over after a discard', async () => {
+      const { mic, lockCard } = setup();
+      await mic.start();
+      lockCard.advance(20_000);
+      mic.setLanguages(['th']);
+      await mic.discard();
+      expect(mic.languages()).toEqual([{ fromMs: 0, codes: ['en'] }]);
+      await mic.start();
+      expect(mic.languages()).toEqual([{ fromMs: 0, codes: ['en'] }]);
+      expect((await mic.stop()).languages).toEqual([{ fromMs: 0, codes: ['en'] }]);
+    });
+
+    // The real defaultSpansOf over the fake model store, so the list and the selected model decide the spans.
+    function withModels() {
+      const models = createFakeModelStore();
+      const lockCard = createFakeLockCard({ now: () => T0 });
+      const mic = createNativeMicSource(lockCard, {
+        repo: createMemoryRepo(),
+        pipeline: createFakePipeline(),
+        micPermission: grantedMic,
+        defaultSpans: defaultSpansOf(models),
+        fileExists: async () => true,
+      });
+      return { models, lockCard, mic };
+    }
+
+    it('keeps what was on at the start when Settings change during the recording', async () => {
+      const { models, lockCard, mic } = withModels();
+      await models.select('whisper-small');
+      await models.setLanguages([{ code: 'en', on: true }]);
+      await mic.start();
+      lockCard.advance(1000);
+      await models.setLanguages([{ code: 'fr', on: true }]);
+      expect(mic.languages()).toEqual([{ fromMs: 0, codes: ['en'] }]);
+      expect((await mic.stop()).languages).toEqual([{ fromMs: 0, codes: ['en'] }]);
+    });
+
+    it('saves ["th"] for a recording with the Thai model', async () => {
+      const { models, mic } = withModels();
+      await models.setLanguages([{ code: 'en', on: true }]);
+      await models.select('gigaspeech2-thai');
+      await mic.start();
+      expect((await mic.stop()).languages).toEqual([{ fromMs: 0, codes: ['th'] }]);
+    });
+
+    it('gives the same defaults array until the list or the model changes', async () => {
+      const { models } = withModels();
+      const spans = defaultSpansOf(models);
+      await models.select('whisper-small');
+      await models.setLanguages([{ code: 'en', on: true }]);
+      const first = spans();
+      expect(spans()).toBe(first);
+      await models.setLanguages([{ code: 'fr', on: true }]);
+      const second = spans();
+      expect(second).not.toBe(first);
+      expect(spans()).toBe(second);
+      await models.select('gigaspeech2-thai');
+      expect(spans()).not.toBe(second);
+    });
   });
 
   it('rejects with MicPermissionError when the mic is denied', async () => {
