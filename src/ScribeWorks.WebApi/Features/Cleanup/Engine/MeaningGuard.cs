@@ -14,6 +14,12 @@ public static class MeaningGuard
     public const double LIGHT_THRESHOLD = 0.75;
     public const double POLISHED_THRESHOLD = 0.55;
 
+    // The other direction: words the model added. A line that gains this share of new content words, and at least 3 of them, is
+    // not the line that was said (Polished may reword, so it has no limit).
+    public const double VERBATIM_MAX_ADDED = 0.1;
+    public const double LIGHT_MAX_ADDED = 0.15;
+    private const int MIN_ADDED_WORDS = 3;
+
     public static double ThresholdFor(CleanupMode mode) => mode switch
     {
         CleanupMode.Verbatim => VERBATIM_THRESHOLD,
@@ -24,6 +30,10 @@ public static class MeaningGuard
     public static bool Keep(string raw, string clean, CleanupMode mode)
     {
         var spaceless = HasSpacelessScript(raw) || HasSpacelessScript(clean);
+        if (!spaceless && AddedTooMuch(raw, clean, mode))
+        {
+            return false;
+        }
         var rawUnits = spaceless ? Bigrams(Fillers.RemoveSpacelessPhrases(raw)) : ContentWords(raw);
         if (rawUnits.Count == 0)
         {
@@ -40,6 +50,15 @@ public static class MeaningGuard
         => vocabulary.Terms.All(t => string.IsNullOrWhiteSpace(t.WriteAs)
             || !raw.Contains(t.WriteAs, StringComparison.Ordinal)
             || clean.Contains(t.WriteAs, StringComparison.Ordinal));
+
+    private static bool AddedTooMuch(string raw, string clean, CleanupMode mode)
+    {
+        var limit = mode switch { CleanupMode.Verbatim => VERBATIM_MAX_ADDED, CleanupMode.Light => LIGHT_MAX_ADDED, _ => 1.0 };
+        var rawWords = Words(raw).ToHashSet(StringComparer.Ordinal);
+        var cleanWords = ContentWords(clean);
+        var added = cleanWords.Count(w => !rawWords.Contains(w));
+        return added >= MIN_ADDED_WORDS && (double)added / cleanWords.Count > limit;
+    }
 
     private static List<string> ContentWords(string text) => [.. Words(text).Where(w => !Fillers.Contains(w))];
 

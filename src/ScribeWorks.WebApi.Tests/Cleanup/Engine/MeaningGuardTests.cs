@@ -90,4 +90,16 @@ public class MeaningGuardTests
         MeaningGuard.KeepsTerms(raw, "We upgrade Postgres in January, and the team owns the plan.", vocabulary).ShouldBeFalse();
         MeaningGuard.KeepsTerms("we upgrade in January", "We upgrade in January.", vocabulary).ShouldBeTrue();
     }
+
+    [Test]
+    public void MeaningGuard_WhenLightOrVerbatimAddsWords_ShouldNotKeepTheLineButPolishedMay()
+    {
+        var raw = "before that someone needs to check the extensions uh the PostgreSQL upgrade fails if one of them is missing";
+        var clean = "Before that someone needs to check the extensions, Okonkwo owns the plan and the PostgreSQL upgrade fails if one of them is missing.";
+
+        MeaningGuard.Keep(raw, clean, CleanupMode.Light).ShouldBeFalse();
+        MeaningGuard.Keep(raw, clean, CleanupMode.Verbatim).ShouldBeFalse();
+        MeaningGuard.Keep(raw, clean, CleanupMode.Polished).ShouldBeTrue();
+        MeaningGuard.Keep(raw, "Before that, someone needs to check the extensions: the PostgreSQL upgrade fails if one is missing.", CleanupMode.Light).ShouldBeTrue();
+    }
 }
