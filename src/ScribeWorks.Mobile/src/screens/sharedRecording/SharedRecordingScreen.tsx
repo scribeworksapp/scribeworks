@@ -3,7 +3,7 @@ import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import * as Clipboard from 'expo-clipboard';
 import { FlatList, PanResponder, Share, StyleSheet, Text, View } from 'react-native';
-import { clockLabel } from '../../core/format/clockLabel';
+import { playerClock } from '../../core/format/playerClock';
 import type { Segment } from '../../core/recordings/types';
 import type { RecordingSpeakers } from '../../core/speakers/SpeakersApi';
 import { ApiFailure, type ServerRecordingPage } from '../../core/upload/RecordingsApi';
@@ -323,7 +323,7 @@ export function SharedRecordingScreen() {
             </View>
             <View style={styles.times}>
               <Text style={[type.meta, { color: colors.ink, fontFamily: mono }]}>
-                {clockLabel(shownMs)}
+                {playerClock(shownMs)}
               </Text>
               <Text style={[type.meta, { color: colors.ink, fontFamily: mono }]}>
                 {remainingLabel(shownMs, durationMs)}

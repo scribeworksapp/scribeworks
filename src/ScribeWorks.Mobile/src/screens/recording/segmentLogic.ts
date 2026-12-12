@@ -1,5 +1,5 @@
 import type { PipelineStage, Segment } from '../../core/recordings/types';
-import { clockLabel } from '../../core/format/clockLabel';
+import { playerClock } from '../../core/format/playerClock';
 
 // Index of the segment being played at `ms`, or -1 before the first line and after the last.
 export function activeSegmentIndex(segments: Segment[], ms: number): number {
@@ -21,9 +21,9 @@ export function seekFraction(x: number, width: number): number {
   return width > 0 ? Math.min(1, Math.max(0, x / width)) : 0;
 }
 
-// "-00:30:26": what is left to play.
+// "-30:26": what is left to play, m:ss under an hour (D5).
 export function remainingLabel(playedMs: number, totalMs: number): string {
-  return `-${clockLabel(totalMs - playedMs)}`;
+  return `-${playerClock(totalMs - playedMs)}`;
 }
 
 const weekdays = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];

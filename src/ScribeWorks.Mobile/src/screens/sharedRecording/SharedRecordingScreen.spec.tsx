@@ -230,7 +230,15 @@ describe('shared recording', () => {
 
   it('a transcript time is m:ss', async () => {
     await setup();
-    expect(await screen.findByText('0:00')).toBeOnTheScreen();
+    expect(await screen.findByTestId('segment-0')).toBeOnTheScreen();
+    expect(within(screen.getByTestId('segment-0')).getByText('0:00')).toBeOnTheScreen();
+  });
+
+  it('SharedRecordingScreen: the player clock is m:ss, like the mock-ups (SCR-1200)', async () => {
+    await setup();
+    const player = await screen.findByTestId('recording-player');
+    expect(within(player).getByText('0:00')).toBeOnTheScreen();
+    expect(within(player).queryByText(/^-?00:/)).toBeNull();
   });
 
   it('a summary with owners and times shows the owner chip and timestamps, read only', async () => {

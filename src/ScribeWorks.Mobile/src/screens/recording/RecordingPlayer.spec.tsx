@@ -24,9 +24,9 @@ describe('recording', () => {
 
   it('recording: shows elapsed and remaining time', async () => {
     await setup();
-    // The transcript's times are m:ss since REC-transcript (D5), so 00:00:00 is the player's elapsed time only.
-    expect(within(screen.getByTestId('recording-player')).getByText('00:00:00')).toBeOnTheScreen();
-    expect(screen.getByText('-00:01:00')).toBeOnTheScreen();
+    // The player's clock is m:ss like the transcript's times (D5), so look inside the player.
+    expect(within(screen.getByTestId('recording-player')).getByText('0:00')).toBeOnTheScreen();
+    expect(screen.getByText('-1:00')).toBeOnTheScreen();
   });
 });
 
@@ -39,7 +39,7 @@ describe('player and date helpers', () => {
   });
 
   it('writes the time left', () => {
-    expect(remainingLabel(711_000, 2_538_000)).toBe('-00:30:27');
+    expect(remainingLabel(711_000, 2_538_000)).toBe('-30:27');
   });
 
   it('says Today for today and the weekday otherwise', () => {

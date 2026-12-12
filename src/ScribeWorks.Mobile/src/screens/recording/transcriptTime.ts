@@ -1,3 +1,5 @@
+import { playerClock } from '../../core/format/playerClock';
+
 const column = { short: 44, long: 56 } as const;
 
 export interface TranscriptTime {
@@ -12,11 +14,5 @@ function seconds(ms: number): number {
 
 // D5: m:ss under an hour, h:mm:ss over it. The column is 44 dp, or 56 dp when the recording runs an hour or more.
 export function transcriptTime(ms: number, longestMs: number): TranscriptTime {
-  const total = seconds(ms);
-  const pad = (n: number) => String(n).padStart(2, '0');
-  const hours = Math.floor(total / 3600);
-  const minutes = Math.floor((total % 3600) / 60);
-  const rest = pad(total % 60);
-  const label = hours > 0 ? `${hours}:${pad(minutes)}:${rest}` : `${minutes}:${rest}`;
-  return { label, width: seconds(longestMs) >= 3600 ? column.long : column.short };
+  return { label: playerClock(ms), width: seconds(longestMs) >= 3600 ? column.long : column.short };
 }

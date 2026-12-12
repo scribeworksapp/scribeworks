@@ -1,5 +1,5 @@
 import { StyleSheet, Text, View } from 'react-native';
-import { clockLabel } from '../../core/format/clockLabel';
+import { playerClock } from '../../core/format/playerClock';
 import { chromeText, IconButton, mono, size, space, type, useTheme } from '../../theme';
 import type { RecordingPage } from './recordingPage';
 import { remainingLabel } from './segmentLogic';
@@ -51,7 +51,7 @@ export function RecordingPlayer({ page }: { page: RecordingPage }) {
         </View>
         <View style={styles.times}>
           <Text {...chromeText} style={[styles.meta, { color: colors.inkMuted }]}>
-            {clockLabel(shownMs)}
+            {playerClock(shownMs)}
           </Text>
           <Text {...chromeText} style={[styles.meta, { color: colors.inkMuted }]}>
             {remainingLabel(shownMs, rec.durationMs)}
