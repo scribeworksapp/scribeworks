@@ -1,11 +1,14 @@
 import { useEffect, useMemo, useRef } from 'react';
+import type { TranscriptSegment } from '../../../api/recordingsTypes';
 import type { CleanupFix, CleanupSegment } from '../../../api/cleanupTypes';
 import type { Match } from '../findMatches';
 import { selectionIsCollapsed } from './useTextSelection';
+import { LanguageTag, sharedTag } from '../languages/LanguageTag';
 import { VocabFixMark } from './VocabFixMark';
 
 type Props = {
   segments: CleanupSegment[];
+  recordingSegments?: TranscriptSegment[];
   playing: number;
   matches: Match[];
   activeMatch: number;
@@ -164,7 +167,14 @@ function Sentence({
   );
 }
 
-export function CleanParagraphs({ segments, playing, matches, activeMatch, onSeek }: Props) {
+export function CleanParagraphs({
+  segments,
+  recordingSegments,
+  playing,
+  matches,
+  activeMatch,
+  onSeek,
+}: Props) {
   const paragraphs = useMemo(() => paragraphsOf(segments), [segments]);
   const activeSegment = matches[activeMatch]?.segment;
   const sentenceRefs = useRef<(HTMLSpanElement | null)[]>([]);
@@ -172,6 +182,10 @@ export function CleanParagraphs({ segments, playing, matches, activeMatch, onSee
     if (activeSegment !== undefined)
       sentenceRefs.current[activeSegment]?.scrollIntoView?.({ block: 'center' });
   }, [activeSegment, activeMatch]);
+  const tagOf = useMemo(
+    () => new Map((recordingSegments ?? []).map((s) => [s.index, s.languageTag])),
+    [recordingSegments],
+  );
   const indexed = useMemo(() => matches.map((m, idx): [Match, number] => [m, idx]), [matches]);
 
   return (
@@ -203,6 +217,10 @@ export function CleanParagraphs({ segments, playing, matches, activeMatch, onSee
                 }}
               />
             ))}
+            {(() => {
+              const tag = sharedTag(paragraph.items.map(([s]) => tagOf.get(s.index) ?? null));
+              return tag && <LanguageTag code={tag} />;
+            })()}
           </p>
         </div>
       ))}
