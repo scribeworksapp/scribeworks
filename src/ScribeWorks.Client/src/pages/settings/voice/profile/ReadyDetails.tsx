@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { consentRecordUrl } from '../../../../api/voiceProfile';
 import type { VoiceProfilePage } from '../../../../api/voiceProfileTypes';
 import { DownloadIcon, MicIcon, RotateIcon } from '../../../../components/icons';
+import { ExpiryLine } from './ExpiryLine';
 import { PlacesList } from './PlacesList';
 
 type Props = {
@@ -61,7 +62,7 @@ export function ReadyDetails({ page, profile, onTest, onRemake, onDelete }: Prop
           Delete my voice profile
         </button>
       </div>
-      <p className="text-meta text-ink-muted">{profile.expiresLabel}</p>
+      <ExpiryLine label={profile.expiresLabel} lawUrl={page.consent.lawUrl} />
     </>
   );
 }
