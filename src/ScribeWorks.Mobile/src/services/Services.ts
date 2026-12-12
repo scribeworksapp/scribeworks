@@ -7,6 +7,8 @@ import type { MicSource } from '../core/recorder/MicSource';
 import type { Pipeline, Stage } from '../core/pipeline/Pipeline';
 import type { RecordingsRepo } from '../core/recordings/RecordingsRepo';
 import type { SessionStore } from '../core/session/SessionStore';
+import type { SetupStore } from '../core/setup/types';
+import type { Permissions } from '../core/permissions/types';
 import type { DeviceDiscovery, DeviceSourcesRegistry } from '../core/sources/DeviceSource';
 import type { SpeakerRerun } from '../core/speakers/SpeakerRerun';
 import type { SpeakerRetry } from '../core/speakers/SpeakerRetry';
@@ -62,6 +64,9 @@ export interface Services {
   deviceDiscovery: DeviceDiscovery;
   sources: SourcesRegistry;
   pipeline: Pipeline;
+  // First-run setup state (SCR-1132), and the microphone, notification and background permissions.
+  setup: SetupStore;
+  permissions: Permissions;
   // The phone mic's recording session, and whether the lock-screen card can show; one instance per JS runtime.
   mic: MicSource;
   cardPermission: CardPermission;

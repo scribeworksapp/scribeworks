@@ -14,6 +14,7 @@ export const screenTestIds = {
   vocabulary: 'screen-p11-vocabulary',
   lockStart: 'screen-lock-start',
   buttons: 'screen-buttons',
+  setup: 'screen-setup',
 } as const;
 
 // The sections P6 (Settings) is made of; each section's root view carries its id.
