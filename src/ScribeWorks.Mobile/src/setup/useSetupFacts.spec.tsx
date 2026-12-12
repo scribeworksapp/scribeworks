@@ -1,4 +1,4 @@
-import { renderHook, waitFor } from '@testing-library/react-native';
+import { act, renderHook, waitFor } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
 import { createFakeAdminSetupApi } from '../core/admin/fakeAdminSetupApi';
 import { createFakePermissions } from '../core/permissions/fakePermissions';
@@ -7,7 +7,9 @@ import type { Session } from '../core/session/SessionStore';
 import { createFakeModelStore } from '../core/transcribe/fakeTranscribe';
 import type { Services } from '../services/Services';
 import { ServicesProvider } from '../services/ServicesProvider';
-import { useSetupFacts } from './useSetupFacts';
+import { AppState, type AppStateStatus } from 'react-native';
+import { createFakeSetupStore } from '../core/setup/fakeSetupStore';
+import { useSetupFacts, useSetupFactsState } from './useSetupFacts';
 
 const sessionFor = (isAdmin: boolean): Session => ({
   serverUrl: 'https://scribe.example.com',
@@ -39,7 +41,30 @@ async function setup(isAdmin: boolean, overrides: Partial<Services> = {}) {
   return { adminSetup, hook };
 }
 
+let onAppState: (state: AppStateStatus) => void = () => undefined;
+
+function wrapperWith(overrides: Partial<Services>) {
+  const services: Partial<Services> = {
+    session: createFakeSessionStore(sessionFor(false)),
+    models: createFakeModelStore(),
+    permissions: createFakePermissions(),
+    adminSetup: createFakeAdminSetupApi(),
+    ...overrides,
+  };
+  return ({ children }: { children: ReactNode }) => (
+    <ServicesProvider overrides={services}>{children}</ServicesProvider>
+  );
+}
+
 describe('useSetupFacts', () => {
+  beforeEach(() => {
+    jest.spyOn(AppState, 'addEventListener').mockImplementation((_type, handler) => {
+      onAppState = handler;
+      return { remove: () => undefined };
+    });
+  });
+  afterEach(() => jest.restoreAllMocks());
+
   it('FactsAskTheServerOnlyForAnAdmin', async () => {
     const member = await setup(false);
     await waitFor(() => expect(member.hook.result.current.micAllowed).toBe(false));
@@ -96,5 +121,70 @@ describe('useSetupFacts', () => {
     const first = hook.result.current;
     await hook.rerender({});
     expect(hook.result.current).toBe(first);
+  });
+
+  it('starts with the microphone allowed so the Permissions item does not flash', async () => {
+    const seen: boolean[] = [];
+    const permissions = createFakePermissions({ microphone: 'ask' });
+    const hook = await renderHook(
+      () => {
+        const facts = useSetupFacts();
+        seen.push(facts.micAllowed);
+        return facts;
+      },
+      { wrapper: wrapperWith({ permissions }) },
+    );
+    expect(seen[0]).toBe(true);
+    await waitFor(() => expect(hook.result.current.micAllowed).toBe(false));
+  });
+
+  it('reads the microphone again when the app returns to the foreground', async () => {
+    const permissions = createFakePermissions({ microphone: 'ask' });
+    const { hook } = await setup(false, { permissions });
+    await waitFor(() => expect(hook.result.current.micAllowed).toBe(false));
+    await permissions.request('microphone');
+    await act(async () => onAppState('active'));
+    await waitFor(() => expect(hook.result.current.micAllowed).toBe(true));
+  });
+
+  it('reads the microphone again when the setup store changes', async () => {
+    const permissions = createFakePermissions({ microphone: 'ask' });
+    const setupStore = createFakeSetupStore();
+    const { hook } = await setup(false, { permissions, setup: setupStore });
+    await waitFor(() => expect(hook.result.current.micAllowed).toBe(false));
+    await permissions.request('microphone');
+    await act(async () => setupStore.setStep('permissions', 'done'));
+    await waitFor(() => expect(hook.result.current.micAllowed).toBe(true));
+  });
+
+  it('keeps an admin not ready, and admin steps out, until the server answers', async () => {
+    const session = createFakeSessionStore(sessionFor(false));
+    const seen: { isAdmin: boolean; ready: boolean; steps: boolean }[] = [];
+    const hook = await renderHook(
+      () => {
+        const state = useSetupFactsState();
+        seen.push({
+          isAdmin: state.facts.isAdmin,
+          ready: state.ready,
+          steps: state.facts.adminSteps !== null,
+        });
+        return state;
+      },
+      { wrapper: wrapperWith({ session }) },
+    );
+    expect(hook.result.current.ready).toBe(true);
+    await act(async () => session.set(sessionFor(true)));
+    await waitFor(() => expect(hook.result.current.facts.adminSteps).not.toBeNull());
+    expect(hook.result.current.ready).toBe(true);
+    // No render ever claimed ready for an admin whose server answer had not arrived.
+    expect(seen.filter((s) => s.isAdmin && s.ready && !s.steps)).toEqual([]);
+  });
+
+  it('keeps the facts and the state the same objects across renders', async () => {
+    const hook = await renderHook(() => useSetupFactsState(), { wrapper: wrapperWith({}) });
+    await waitFor(() => expect(hook.result.current.ready).toBe(true));
+    const first = hook.result.current.facts;
+    await hook.rerender({});
+    expect(hook.result.current.facts).toBe(first);
   });
 });
