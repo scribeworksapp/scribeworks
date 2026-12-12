@@ -1,7 +1,12 @@
 import { Stack, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, Linking, Platform, StyleSheet, Text, TextInput, View } from 'react-native';
-import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import Animated, {
+  Easing,
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming,
+} from 'react-native-reanimated';
 import { MicPermissionError } from '../../core/recorder/MicSource';
 import type { RecorderStatus } from '../../../modules/lock-card';
 import { useServices } from '../../services/ServicesProvider';
@@ -9,8 +14,6 @@ import {
   Banner,
   BottomSheet,
   chromeText,
-  durations,
-  easeOut,
   fonts,
   Icon,
   IconButton,
@@ -25,13 +28,18 @@ import {
   type IconName,
 } from '../../theme';
 import { screenTestIds } from '../screenTestIds';
-import { formatElapsed, meterLevel } from './formatElapsed';
+import { formatElapsed, recordLevel } from './formatElapsed';
+
+type Sample = { n: number; level: number };
 
 type Problem = { kind: 'permission'; canAskAgain: boolean } | { kind: 'error'; message: string };
 
-const BARS = 40;
-const TICK_MS = 200;
+const BARS = 80;
+const TICK_MS = 100;
 const BOOKMARKED_MS = 1500;
+const BAR_WIDTH = 2;
+const BAR_STEP = 4; // a bar and the 2 dp gap after it
+const BAR_MAX = 96; // the tallest bar: 6 dp plus the full 90 dp of level
 
 // P3 and P10: record with the phone's microphone. What the screen shows is the native recorder's state (C3): the phase
 // comes from `mic.subscribe`, the clock and the level from polling `mic.status()` on a tick, so a Stop from the lock
@@ -44,7 +52,7 @@ export function RecordScreen() {
   const [saving, setSaving] = useState(false);
   const [starting, setStarting] = useState(false);
   const [problem, setProblem] = useState<Problem | null>(null);
-  const [levels, setLevels] = useState<number[]>([]);
+  const [levels, setLevels] = useState<Sample[]>([]);
   const [title, setTitle] = useState('');
   const [titleOpen, setTitleOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -54,6 +62,7 @@ export function RecordScreen() {
   const left = useRef(false);
   const savingRef = useRef(false);
   const lastElapsed = useRef(-1);
+  const sampleCount = useRef(0);
 
   const active = status.phase !== 'idle';
 
@@ -84,13 +93,19 @@ export function RecordScreen() {
       if (next.phase === 'idle') {
         setLevels((prev) => (prev.length === 0 ? prev : []));
         lastElapsed.current = -1;
+        sampleCount.current = 0;
         if (wasActive.current && !savingRef.current) leave();
         return;
       }
       wasActive.current = true;
       if (next.meteringDb !== null && next.elapsedMs !== lastElapsed.current) {
         lastElapsed.current = next.elapsedMs;
-        setLevels((prev) => [...prev, meterLevel(next.meteringDb ?? undefined)].slice(-BARS));
+        const sample = {
+          n: sampleCount.current++,
+          level: recordLevel(next.meteringDb ?? undefined),
+        };
+        // One more than fits: the oldest bar is still sliding out on the left.
+        setLevels((prev) => [...prev, sample].slice(-(BARS + 1)));
       }
     },
     [leave],
@@ -201,7 +216,6 @@ export function RecordScreen() {
   };
 
   const live = status.phase === 'recording';
-  const pending = Math.max(0, BARS - levels.length);
   const cardsWord = Platform.OS === 'ios' ? 'Live Activities' : 'Notifications';
 
   return (
@@ -262,17 +276,7 @@ export function RecordScreen() {
           <Text style={[styles.countText, { color: colors.inkMuted }]}>{status.bookmarkCount}</Text>
         </View>
       )}
-      <View style={styles.meter} testID="record-meter">
-        {levels.map((level, i) => (
-          <View
-            key={i}
-            style={[styles.bar, { height: 6 + level * 90, backgroundColor: colors.signal }]}
-          />
-        ))}
-        {Array.from({ length: pending }, (_, i) => (
-          <View key={`p${i}`} style={[styles.pendingDot, { backgroundColor: colors.edgeStrong }]} />
-        ))}
-      </View>
+      <LevelMeter samples={levels} />
 
       {problem?.kind === 'permission' && (
         <View style={styles.problem} testID="record-permission-denied">
@@ -344,7 +348,7 @@ export function RecordScreen() {
         />
         <View style={styles.mainColumn}>
           <View style={styles.mainStack}>
-            {live && <LevelRing level={levels[levels.length - 1] ?? 0} />}
+            {live && <LevelRing level={levels[levels.length - 1]?.level ?? 0} />}
             <Tappable
               accessibilityRole="button"
               accessibilityLabel={active ? 'Stop' : 'Record'}
@@ -382,7 +386,56 @@ export function RecordScreen() {
   );
 }
 
-// A ring behind the record button that grows with the meter. Under Reduce Motion it stays still.
+// The meter: one bar per sample, newest on the right. Each bar sits at a fixed spot on a strip (sample n at n bar
+// widths), and the strip slides left one bar width over each tick, so the bars glide instead of jumping a step ten
+// times a second. Under Reduce Motion the strip jumps. Grey dots mark where the first bars will go.
+function LevelMeter({ samples }: { samples: Sample[] }) {
+  const { colors } = useTheme();
+  const reduceMotion = useReduceMotion();
+  const newest = samples.length > 0 ? samples[samples.length - 1].n : -1;
+  const first = Math.max(0, newest - BARS + 1); // the sample at the left edge once the slide ends
+  const scroll = useSharedValue(first);
+  useEffect(() => {
+    scroll.value =
+      reduceMotion || first === 0
+        ? first
+        : withTiming(first, { duration: TICK_MS, easing: Easing.linear });
+  }, [first, reduceMotion, scroll]);
+  const strip = useAnimatedStyle(() => ({ transform: [{ translateX: -scroll.value * BAR_STEP }] }));
+  const pending = Array.from({ length: Math.max(0, BARS - 1 - newest) }, (_, i) => newest + 1 + i);
+  return (
+    <View style={styles.meter} testID="record-meter">
+      <Animated.View style={[styles.strip, strip]}>
+        {samples.map(({ n, level }) => {
+          const height = 6 + level * 90;
+          return (
+            <View
+              key={n}
+              style={[
+                styles.bar,
+                {
+                  left: n * BAR_STEP,
+                  top: (BAR_MAX - height) / 2,
+                  height,
+                  backgroundColor: colors.signal,
+                },
+              ]}
+            />
+          );
+        })}
+        {pending.map((n) => (
+          <View
+            key={`p${n}`}
+            style={[styles.pendingDot, { left: n * BAR_STEP, backgroundColor: colors.edgeStrong }]}
+          />
+        ))}
+      </Animated.View>
+    </View>
+  );
+}
+
+// A ring behind the record button that grows with the meter. It eases to each level over a whole tick, so it never
+// stops between samples. Under Reduce Motion it stays still.
 function LevelRing({ level }: { level: number }) {
   const { colors } = useTheme();
   const reduceMotion = useReduceMotion();
@@ -390,7 +443,7 @@ function LevelRing({ level }: { level: number }) {
   useEffect(() => {
     scale.value = reduceMotion
       ? 1
-      : withTiming(1 + level * RING_GROWTH, { duration: durations.fast, easing: easeOut });
+      : withTiming(1 + level * RING_GROWTH, { duration: TICK_MS, easing: Easing.linear });
   }, [level, reduceMotion, scale]);
   const animated = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
   return (
@@ -457,16 +510,16 @@ const styles = StyleSheet.create({
   dot: { width: 8, height: 8, borderRadius: 4 },
   status: { ...type.caption, fontFamily: fonts.bold, letterSpacing: 1.8 },
   clock: { marginTop: space.s },
-  meter: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'flex-start',
-    gap: 4,
-    alignSelf: 'stretch',
+  meter: { flex: 1, justifyContent: 'center', alignSelf: 'stretch', overflow: 'hidden' },
+  strip: { height: BAR_MAX },
+  bar: { position: 'absolute', width: BAR_WIDTH, borderRadius: BAR_WIDTH / 2 },
+  pendingDot: {
+    position: 'absolute',
+    top: (BAR_MAX - BAR_WIDTH) / 2,
+    width: BAR_WIDTH,
+    height: BAR_WIDTH,
+    borderRadius: BAR_WIDTH / 2,
   },
-  bar: { width: 4, borderRadius: 2 },
-  pendingDot: { width: 4, height: 4, borderRadius: 2 },
   problem: { alignItems: 'center', gap: space.m, marginBottom: space.m },
   problemText: { ...type.body, textAlign: 'center', marginBottom: space.m },
   link: {

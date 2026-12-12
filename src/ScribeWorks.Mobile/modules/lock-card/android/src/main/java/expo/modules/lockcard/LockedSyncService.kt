@@ -87,6 +87,8 @@ class LockedSyncService : HeadlessJsTaskService(), HeldWindow {
 
   override fun detachForeground() = stopForeground(STOP_FOREGROUND_DETACH)
 
+  override fun removeForeground() = stopForeground(STOP_FOREGROUND_REMOVE)
+
   override fun stop() = stopSelf()
 
   @Synchronized

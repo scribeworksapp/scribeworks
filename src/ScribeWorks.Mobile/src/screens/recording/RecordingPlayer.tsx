@@ -2,6 +2,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { playerClock } from '../../core/format/playerClock';
 import { chromeText, IconButton, mono, size, space, type, useTheme } from '../../theme';
 import type { RecordingPage } from './recordingPage';
+import { ScrubberTrack } from './ScrubberTrack';
 import { remainingLabel } from './segmentLogic';
 
 const trackHeight = 3; // p4c: a thin scrubber
@@ -31,24 +32,19 @@ export function RecordingPlayer({ page }: { page: RecordingPage }) {
         size={32}
       />
       <View style={styles.scrub}>
-        <View
-          {...page.panHandlers}
-          onLayout={(e) => page.setTrackWidth(e.nativeEvent.layout.width)}
-          accessibilityRole="adjustable"
-          accessibilityLabel="Seek"
-          testID="recording-scrubber"
-          style={styles.trackHit}
-        >
-          <View pointerEvents="none" style={[styles.track, { backgroundColor: colors.edge }]} />
-          <View
-            pointerEvents="none"
-            style={[styles.fill, { backgroundColor: colors.ink, width: `${fraction * 100}%` }]}
-          />
-          <View
-            pointerEvents="none"
-            style={[styles.thumb, { backgroundColor: colors.ink, left: `${fraction * 100}%` }]}
-          />
-        </View>
+        <ScrubberTrack
+          fraction={fraction}
+          playing={page.isPlaying}
+          dragging={page.dragging}
+          durationMs={rec.durationMs}
+          panHandlers={page.panHandlers}
+          onWidth={page.setTrackWidth}
+          color={colors.ink}
+          trackColor={colors.edge}
+          thumbSize={thumb}
+          trackHeight={trackHeight}
+          hitHeight={hitHeight}
+        />
         <View style={styles.times}>
           <Text {...chromeText} style={[styles.meta, { color: colors.inkMuted }]}>
             {playerClock(shownMs)}
@@ -72,16 +68,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.edge,
   },
   scrub: { flex: 1, justifyContent: 'center' },
-  trackHit: { height: hitHeight, justifyContent: 'center' },
-  track: { height: trackHeight, borderRadius: trackHeight / 2 },
-  fill: { position: 'absolute', left: 0, height: trackHeight, borderRadius: trackHeight / 2 },
-  thumb: {
-    position: 'absolute',
-    width: thumb,
-    height: thumb,
-    borderRadius: thumb / 2,
-    marginLeft: -thumb / 2,
-  },
   meta: { ...type.meta, fontFamily: mono, flexShrink: 0 },
   times: { flexDirection: 'row', justifyContent: 'space-between' },
 });

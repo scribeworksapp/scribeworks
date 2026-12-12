@@ -1,6 +1,6 @@
 import type { FC } from 'react';
-import { useEffect, useMemo, useRef } from 'react';
-import { FlatList } from 'react-native';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
+import { FlatList, type ListRenderItem } from 'react-native';
 import type { RecordingSpeakers } from '../../../core/speakers/SpeakersApi';
 import type { TranscriptLine } from '../cleanup/LineActions';
 import { SpeakerChips } from './SpeakerChips';
@@ -45,8 +45,37 @@ export const SpeakersTranscript: FC<ReadOnlySpeakersTranscriptProps> = ({
   // The lines carry the server's segment index, which is not their position once a line has been split.
   const playingSegmentIndex = view.segments[playingIndex]?.index ?? -1;
 
+  // The playhead and the callbacks change on every player report; the turns read the latest through this ref, so
+  // renderItem only changes when the playing line does, and only the turn holding that line re-renders.
+  const latest = useRef({ playheadMs, onSeek, onName, onLineLongPress });
+  latest.current = { playheadMs, onSeek, onName, onLineLongPress };
+  const seek = useCallback((ms: number) => latest.current.onSeek(ms), []);
+  const name = useCallback((speakerId: string) => latest.current.onName?.(speakerId), []);
+  const longPress = useCallback(
+    (line: TranscriptLine) => latest.current.onLineLongPress?.(line),
+    [],
+  );
+  const canName = onName !== undefined;
+  const canLongPress = onLineLongPress !== undefined;
+  const renderItem = useCallback<ListRenderItem<Turn>>(
+    ({ item }) => (
+      <SpeakerTurn
+        turn={item}
+        row={rows.find((r) => r.id === item.speakerId)}
+        playingIndex={
+          item.lines.some((l) => l.index === playingSegmentIndex) ? playingSegmentIndex : -1
+        }
+        longestMs={longestMs}
+        onSeek={seek}
+        onName={canName ? name : undefined}
+        onLineLongPress={canLongPress ? longPress : undefined}
+      />
+    ),
+    [rows, playingSegmentIndex, longestMs, seek, name, longPress, canName, canLongPress],
+  );
+
   const jumpTo = (speakerId: string) => {
-    const index = nextTurnOf(turns, speakerId, playheadMs);
+    const index = nextTurnOf(turns, speakerId, latest.current.playheadMs);
     if (index >= 0) list.current?.scrollToIndex({ index, animated: true });
   };
 
@@ -64,17 +93,7 @@ export const SpeakersTranscript: FC<ReadOnlySpeakersTranscriptProps> = ({
         retry.current = setTimeout(() => list.current?.scrollToIndex({ index: info.index }), 100);
       }}
       ListHeaderComponent={<SpeakerChips rows={rows} onPick={jumpTo} />}
-      renderItem={({ item }) => (
-        <SpeakerTurn
-          turn={item}
-          row={rows.find((r) => r.id === item.speakerId)}
-          playingIndex={playingSegmentIndex}
-          longestMs={longestMs}
-          onSeek={onSeek}
-          onName={onName}
-          onLineLongPress={onLineLongPress}
-        />
-      )}
+      renderItem={renderItem}
     />
   );
 };

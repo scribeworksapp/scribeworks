@@ -1,8 +1,9 @@
-import type { FC, ReactNode } from 'react';
+import { memo, type ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import type { SpeakerRow } from '../../../core/speakers/SpeakersApi';
 import { chromeText, fonts, mono, space, Tappable, type, useTheme } from '../../../theme';
 import type { TranscriptLine } from '../cleanup/LineActions';
+import { PlayingHighlight } from '../PlayingHighlight';
 import { transcriptTime } from '../transcriptTime';
 import type { Turn } from './turns';
 
@@ -21,8 +22,9 @@ export interface SpeakerTurnProps {
   longestMs?: number;
 }
 
-// One turn: its lines, each with a muted time, and the speaker's tinted name starting the first one (D2).
-export const SpeakerTurn: FC<SpeakerTurnProps> = ({
+// One turn: its lines, each with a muted time, and the speaker's tinted name starting the first one (D2). Memoised, so
+// a player report re-renders only the turn whose playing line changed.
+export const SpeakerTurn = memo(function SpeakerTurn({
   turn,
   row,
   playingIndex,
@@ -31,7 +33,7 @@ export const SpeakerTurn: FC<SpeakerTurnProps> = ({
   onLineLongPress,
   badge,
   longestMs,
-}) => {
+}: SpeakerTurnProps) {
   const { colors } = useTheme();
   const longest = longestMs ?? turn.lines.reduce((m, l) => Math.max(m, l.startMs), 0);
   const tint = row ? (colors.speakerTints[row.tint] ?? colors.speakerTints[0]) : undefined;
@@ -54,8 +56,9 @@ export const SpeakerTurn: FC<SpeakerTurnProps> = ({
                       onLineLongPress({ index: line.index, startMs: line.startMs, text: line.text })
                   : undefined
               }
-              style={[styles.line, playing && { backgroundColor: colors.signalSoft }]}
+              style={styles.line}
             >
+              <PlayingHighlight on={playing} />
               <Text
                 {...chromeText}
                 style={[
@@ -94,7 +97,7 @@ export const SpeakerTurn: FC<SpeakerTurnProps> = ({
       })}
     </View>
   );
-};
+});
 
 const styles = StyleSheet.create({
   turn: { marginTop: space.s },
