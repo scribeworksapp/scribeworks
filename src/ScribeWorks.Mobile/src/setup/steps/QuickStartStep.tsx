@@ -29,7 +29,7 @@ export function QuickStartStep({ mode, progress, next, skip, close }: StepBodyPr
     <WizardFrame
       testID="step-quick-start"
       progress={progress}
-      eyebrow="Optional"
+      eyebrow="Quick start"
       heading="Record without unlocking?"
       intro={intro}
       primary={primary ?? { label: 'Done', onPress: next }}
