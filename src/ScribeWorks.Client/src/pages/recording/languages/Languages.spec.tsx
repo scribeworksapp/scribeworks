@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/experimental-ct-react';
+import { expect, test, type Locator } from '@playwright/experimental-ct-react';
 import { readFileSync } from 'node:fs';
 import type { RecordingPage } from '../../../api/recordingsTypes';
 import { RecordingPageStory } from '../../RecordingPageStory';
@@ -32,24 +32,63 @@ async function open(
   return component;
 }
 
-test('languages: the label, two tags and the card', async ({ mount, page }) => {
+const trigger = (c: Locator) => c.getByRole('button', { name: 'English, Thai', exact: true });
+const popup = (c: Locator) => c.getByRole('group', { name: 'Languages', exact: true });
+
+async function expectContent(c: Locator) {
+  const pop = popup(c);
+  await expect(pop.getByText('EN + TH', { exact: true })).toBeVisible();
+  await expect(pop.getByText('0:00', { exact: true })).toBeVisible();
+  await expect(pop.getByText('12:47', { exact: true })).toBeVisible();
+  await expect(pop.getByText(golden.lengthLabel, { exact: true })).toBeVisible();
+  await expect(
+    pop.getByText('Heard: English 81% · Thai 19% of the words.', { exact: true }),
+  ).toBeVisible();
+  await expect(pop.getByText('The summary is in English.', { exact: true })).toBeVisible();
+}
+
+test('languages: the label, two tags, closed until opened', async ({ mount, page }) => {
   const component = await open(mount, page, golden);
-  await expect(component.getByText('English, Thai', { exact: true })).toBeVisible();
+  await expect(trigger(component)).toHaveAttribute('aria-expanded', 'false');
+  await expect(popup(component)).toHaveCount(0);
   await expect(component.getByRole('img', { name: 'Thai' })).toHaveCount(2);
   await expect(component.getByText('TH', { exact: true })).toHaveCount(2);
-  const card = component.getByLabel('Languages');
-  await expect(card.getByText('EN + TH', { exact: true })).toBeVisible();
-  await expect(card.getByText('12:47', { exact: true })).toBeVisible();
-  await expect(
-    card.getByText('Heard: English 81% · Thai 19% of the words.', { exact: true }),
-  ).toBeVisible();
-  await expect(card.getByText('The summary is in English.', { exact: true })).toBeVisible();
 });
 
-test("languages null: no card and today's language text", async ({ mount, page }) => {
+test('the pop-up opens on hover and closes when the pointer leaves', async ({ mount, page }) => {
+  const component = await open(mount, page, golden);
+  await trigger(component).hover();
+  await expect(trigger(component)).toHaveAttribute('aria-expanded', 'true');
+  await expectContent(component);
+  // Moving from the label into the pop-up keeps it open.
+  await popup(component).hover();
+  await expect(popup(component)).toBeVisible();
+  await page.mouse.move(5, 600);
+  await expect(popup(component)).toHaveCount(0);
+});
+
+test('the pop-up opens on keyboard focus and Escape closes it', async ({ mount, page }) => {
+  const component = await open(mount, page, golden);
+  await trigger(component).focus();
+  await expectContent(component);
+  await page.keyboard.press('Escape');
+  await expect(popup(component)).toHaveCount(0);
+});
+
+test('a click opens the pop-up and stays; a click outside closes it', async ({ mount, page }) => {
+  const component = await open(mount, page, golden);
+  await trigger(component).click();
+  await page.mouse.move(5, 600);
+  await expectContent(component);
+  await page.mouse.click(5, 600);
+  await expect(popup(component)).toHaveCount(0);
+});
+
+test("languages null: no button, today's language text", async ({ mount, page }) => {
   const component = await open(mount, page, { ...golden, languages: null });
   await expect(component.getByText('en', { exact: true })).toBeVisible();
-  await expect(component.getByLabel('Languages')).toHaveCount(0);
+  await expect(component.getByRole('button', { name: 'English, Thai' })).toHaveCount(0);
+  await expect(popup(component)).toHaveCount(0);
 });
 
 test('a search match in a tagged line still highlights; copying the line leaves the tag out', async ({
@@ -82,20 +121,82 @@ test('a viewer sees the same', async ({ mount, page }) => {
     segments: golden.segments,
     durationMs: golden.durationMs,
   });
-  await expect(component.getByText('English, Thai', { exact: true })).toBeVisible();
   await expect(component.getByRole('img', { name: 'Thai' })).toHaveCount(2);
-  await expect(component.getByLabel('Languages')).toBeVisible();
+  await trigger(component).hover();
+  await expectContent(component);
 });
 
-test('phone width: the bar labels do not overlap', async ({ mount, page }) => {
+test('phone width: the pop-up stays inside the window and its labels do not overlap', async ({
+  mount,
+  page,
+}) => {
   await page.setViewportSize({ width: 360, height: 800 });
   const component = await open(mount, page, golden);
-  const boxes = await component
-    .getByTestId('language-spans')
-    .locator('li')
+  await trigger(component).click();
+  await expectContent(component);
+  const box = await popup(component).boundingBox();
+  expect(box!.x).toBeGreaterThanOrEqual(0);
+  expect(box!.x + box!.width).toBeLessThanOrEqual(360);
+  const ticks = await popup(component)
+    .locator('[aria-hidden="true"] span')
     .evaluateAll((els) => els.map((e) => e.getBoundingClientRect().toJSON()));
-  expect(boxes).toHaveLength(2);
-  expect(boxes[0].right).toBeLessThanOrEqual(boxes[1].left + 1);
+  for (let i = 1; i < ticks.length; i++)
+    expect(ticks[i - 1].right).toBeLessThanOrEqual(ticks[i].left);
+});
+
+test('12 short stretches do not overflow the pop-up and keep the labels apart', async ({
+  mount,
+  page,
+}) => {
+  const spans = Array.from({ length: 12 }, (_, i) => ({
+    fromMs: i * 300000,
+    timeLabel: `${i * 5}:00`,
+    label: i % 2 ? 'English only' : 'English and Thai',
+    shortLabel: i % 2 ? 'EN' : 'EN + TH',
+  }));
+  const recording = {
+    ...golden,
+    durationMs: 3600000,
+    lengthLabel: '1:00:00',
+    languages: { ...golden.languages!, spans },
+  };
+  await page.setViewportSize({ width: 360, height: 800 });
+  const component = await open(mount, page, recording);
+  await trigger(component).click();
+  const pop = popup(component);
+  await expect(pop.getByTestId('language-spans').locator('li')).toHaveCount(12);
+  const overflow = await pop.evaluate((el) => el.scrollWidth - el.clientWidth);
+  expect(overflow).toBeLessThanOrEqual(0);
+  const bar = await pop.getByTestId('language-spans').boundingBox();
+  const box = await pop.boundingBox();
+  expect(bar!.x + bar!.width).toBeLessThanOrEqual(box!.x + box!.width);
+  const ticks = await pop
+    .locator('[aria-hidden="true"] span')
+    .evaluateAll((els) => els.map((e) => e.getBoundingClientRect().toJSON()));
+  for (let i = 1; i < ticks.length; i++)
+    expect(ticks[i - 1].right).toBeLessThanOrEqual(ticks[i].left);
+  await expect(pop.getByText('1:00:00', { exact: true })).toBeVisible();
+});
+
+test('an English-first recording: the first stretch is green, a mixed one blue', async ({
+  mount,
+  page,
+}) => {
+  const recording = {
+    ...golden,
+    languages: {
+      ...golden.languages!,
+      spans: [
+        { fromMs: 0, timeLabel: '0:00', label: 'English only', shortLabel: 'EN' },
+        { fromMs: 767000, timeLabel: '12:47', label: 'English and Thai', shortLabel: 'EN + TH' },
+      ],
+    },
+  };
+  const component = await open(mount, page, recording);
+  await trigger(component).click();
+  const items = popup(component).getByTestId('language-spans').locator('li');
+  await expect(items.nth(0)).toHaveClass(/bg-ok-soft/);
+  await expect(items.nth(1)).toHaveClass(/bg-info-soft/);
 });
 
 test('clean view: a paragraph is tagged only when all its raw lines are', async ({ mount }) => {

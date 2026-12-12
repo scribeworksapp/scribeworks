@@ -197,6 +197,7 @@ test.describe('design parity: W1 of SCR-1128, languages on the recording page', 
         hooksConfig: { route: `/recordings/${languagesRecordingId}` },
       });
 
+      await page.getByRole('button', { name: 'English, Thai', exact: true }).hover();
       await expect(page.getByText('The summary is in English.')).toBeVisible();
       await expect(page).toHaveScreenshot(`scr1128-w1-languages-${scheme}.png`, {
         fullPage: true,

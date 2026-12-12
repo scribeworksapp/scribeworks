@@ -36,6 +36,7 @@ import { SelectionBar } from './recording/speakers/SelectionBar';
 import { SpeakerShell } from './recording/speakers/SpeakerShell';
 import { SpeakersCard } from './recording/speakers/SpeakersCard';
 import { SpeakerTimeline } from './recording/speakers/SpeakerTimeline';
+import { LanguagesMenu } from './recording/languages/LanguagesMenu';
 import { TranscriptView } from './recording/TranscriptView';
 import { WebhooksBox } from './recording/WebhooksBox';
 
@@ -328,7 +329,15 @@ function RecordingBody({
           <span>{recording.recordedLabel}</span>
           <span className="font-mono">{recording.lengthLabel}</span>
           <span className="font-mono">{recording.words.toLocaleString('en-US')} words</span>
-          <span>{recording.languages?.label ?? recording.language}</span>
+          {recording.languages ? (
+            <LanguagesMenu
+              languages={recording.languages}
+              durationMs={recording.durationMs}
+              lengthLabel={recording.lengthLabel}
+            />
+          ) : (
+            <span>{recording.language}</span>
+          )}
           {recording.speakers.state === 'done' && recording.speakers.rows.length > 0 && (
             <span className="inline-flex items-center gap-1.5">
               <PersonIcon size={16} />
