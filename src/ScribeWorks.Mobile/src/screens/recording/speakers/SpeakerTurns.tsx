@@ -3,6 +3,8 @@ import { StyleSheet, Text, View } from 'react-native';
 import type { SpeakerRow } from '../../../core/speakers/SpeakersApi';
 import { chromeText, fonts, mono, space, Tappable, type, useTheme } from '../../../theme';
 import type { TranscriptLine } from '../cleanup/LineActions';
+import { tagName } from '../languages/languageSummary';
+import { LineTag } from '../languages/LineTag';
 import { PlayingHighlight } from '../PlayingHighlight';
 import { transcriptTime } from '../transcriptTime';
 import type { Turn } from './turns';
@@ -47,6 +49,11 @@ export const SpeakerTurn = memo(function SpeakerTurn({
             <Tappable
               testID={`speaker-line-${line.index}`}
               accessibilityRole="button"
+              accessibilityLabel={
+                line.languageTag
+                  ? `${time.label}, ${line.text}, ${tagName(line.languageTag)}`
+                  : undefined
+              }
               accessibilityState={{ selected: playing }}
               haptic="selection"
               onPress={() => onSeek(line.startMs)}
@@ -90,6 +97,7 @@ export const SpeakerTurn = memo(function SpeakerTurn({
                   </>
                 ) : null}
                 <Text>{line.text}</Text>
+                <LineTag tag={line.languageTag} />
               </Text>
             </Tappable>
           </View>

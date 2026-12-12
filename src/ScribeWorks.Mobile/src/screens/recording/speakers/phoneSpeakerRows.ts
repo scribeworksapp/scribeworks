@@ -1,4 +1,5 @@
 import { clockLabel } from '../../../core/format/clockLabel';
+import { lineTags } from '../languages/languageSummary';
 import type { Segment, SpeakerTurn } from '../../../core/recordings/types';
 import type { SpeakerRow, SpeakerSegment } from '../../../core/speakers/SpeakersApi';
 
@@ -79,6 +80,7 @@ export function phoneSpeakerRows(
       };
     });
 
+  const tags = lineTags(segments);
   return {
     rows,
     segments: segments.map((s, index) => ({
@@ -88,6 +90,7 @@ export function phoneSpeakerRows(
       timeLabel: clockLabel(s.startMs),
       text: s.text,
       speakerId: s.speaker == null ? null : speakerIdOf(s.speaker),
+      languageTag: tags[index],
     })),
   };
 }

@@ -5,6 +5,7 @@ import type { LocalRecording, Segment } from '../../core/recordings/types';
 import { useServices } from '../../services/ServicesProvider';
 import { BottomSheet, chromeText, fonts, mono, radius, space, type, useTheme } from '../../theme';
 import { LanguagesRow } from './languages/LanguagesRow';
+import { languageDetails } from './languages/languageSummary';
 import { WherePill } from '../settings/ai/WherePill';
 
 export interface RecordingDetailsSheetProps {
@@ -44,6 +45,7 @@ export function RecordingDetailsSheet({
 
   const row = [styles.row, { borderColor: colors.edge }];
   const tasks = view?.tasks ?? [];
+  const languages = languageDetails(rec.languages, segments, rec.durationMs);
   const title = [type.body, { color: colors.ink, fontFamily: fonts.bold }];
   const desc = [type.small, { color: colors.inkMuted }];
   const figures = [type.small, { color: colors.inkMuted, fontFamily: mono }];
@@ -51,7 +53,7 @@ export function RecordingDetailsSheet({
   return (
     <BottomSheet open onClose={onClose} title="Details" testID="recording-details" scroll>
       <View style={[styles.card, { borderColor: colors.edge }]}>
-        <View style={[...row, tasks.length === 0 && styles.last]}>
+        <View style={[...row, tasks.length === 0 && !languages && styles.last]}>
           <View style={styles.grow}>
             <Text {...chromeText} style={title}>
               Transcribed
@@ -60,7 +62,7 @@ export function RecordingDetailsSheet({
           </View>
           <Text style={desc}>{transcribed.deviceLabel}</Text>
         </View>
-        <LanguagesRow rec={rec} segments={segments} />
+        <LanguagesRow rec={rec} segments={segments} last={tasks.length === 0} />
         {tasks.map((task, i) => (
           <View key={task.task} style={[...row, i === tasks.length - 1 && styles.last]}>
             <View style={styles.grow}>
@@ -75,6 +77,9 @@ export function RecordingDetailsSheet({
                 <Text style={figures}>
                   {task.costLabel ? `${task.tokensLabel} · ${task.costLabel}` : task.tokensLabel}
                 </Text>
+              ) : null}
+              {task.task === 'summary' && languages?.main ? (
+                <Text style={desc}>{`Written in ${languages.main}, the main language`}</Text>
               ) : null}
               {task.fallbackNote ? <Text style={desc}>{task.fallbackNote}</Text> : null}
               {task.splitNote ? <Text style={desc}>{task.splitNote}</Text> : null}

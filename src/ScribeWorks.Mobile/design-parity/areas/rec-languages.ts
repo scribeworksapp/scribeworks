@@ -1,6 +1,24 @@
+import { scenario } from './lazy';
 import type { Scenario } from '../scenario';
 
-// No scenarios yet: a wave 1 task adds its names and scenarios here.
-export const names = [] as const;
+// A1: the transcript of a recording heard in English and Thai, with the languages in the header and a tag on each Thai
+// line. A2: its Details sheet, with the spans as a bar and the shares.
+export const names = [
+  'a1-transcript-with-language-tags',
+  'a2-details-which-languages-when',
+] as const;
 
-export const scenarios: Record<(typeof names)[number], Scenario> = {};
+export const scenarios: Record<(typeof names)[number], Scenario> = {
+  'a1-transcript-with-language-tags': scenario({
+    screen: (s) => s.recordingScreen,
+    seed: (s) => s.seedMixedRecording,
+    nav: { title: 'Design review: onboarding', back: true },
+  }),
+  'a2-details-which-languages-when': scenario({
+    screen: (s) => s.recordingScreen,
+    seed: (s) => s.seedMixedRecording,
+    after: (s) => s.openDetails,
+    nav: { title: 'Design review: onboarding', back: true },
+    sheet: { ready: 'Heard: English' },
+  }),
+};
