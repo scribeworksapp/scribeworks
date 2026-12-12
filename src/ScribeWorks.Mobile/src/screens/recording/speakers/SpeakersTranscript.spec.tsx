@@ -1,7 +1,9 @@
 import { fireEvent, render, screen, within } from '@testing-library/react-native';
 import { FlatList } from 'react-native';
+import { space } from '../../../theme';
 import { createFakeSpeakersApi } from '../../../core/speakers/fakeSpeakersApi';
 import type { RecordingSpeakers, SpeakerRow } from '../../../core/speakers/SpeakersApi';
+import type { TranscriptRow } from '../cleanup/cleanSegments';
 import { IdentifyingLine } from './IdentifyingLine';
 import { SpeakersTranscript } from './SpeakersTranscript';
 
@@ -27,6 +29,15 @@ async function mount(
   );
   return { onSeek, onName };
 }
+
+const cleanRow = (index: number, over: Partial<TranscriptRow> = {}): TranscriptRow => ({
+  index,
+  startMs: index * 14_000,
+  text: `Clean ${index + 1}.`,
+  paragraphStart: false,
+  fixes: [],
+  ...over,
+});
 
 describe('SpeakersTranscript', () => {
   afterEach(() => jest.restoreAllMocks());
@@ -167,5 +178,65 @@ describe('IdentifyingLine', () => {
   it('says speakers could not be identified and to retry on the web when failed', async () => {
     await render(<IdentifyingLine state="failed" />);
     expect(screen.getByText(/couldn't be identified.*web/)).toBeTruthy();
+  });
+
+  describe('with clean lines', () => {
+    it('Clean_ShouldShowTheCleanTextBySegmentIndexAndKeepNamesAndTimes', async () => {
+      const view = await fakeView();
+      // The clean map has no entry for line 1: it shows its raw text.
+      const cleanLines = new Map([
+        [0, cleanRow(0)],
+        [2, cleanRow(2)],
+      ]);
+      await mount(view, { cleanLines });
+
+      expect(screen.getByText('Clean 1.')).toBeTruthy();
+      expect(screen.queryByText('Line 1.')).toBeNull();
+      expect(screen.getByText('Line 2.')).toBeTruthy();
+      expect(screen.getAllByTestId('speaker-name-speaker-2')[0]).toHaveTextContent(/Lena Fischer/);
+      expect(within(screen.getByTestId('speaker-line-2')).getByText(/^0:28/)).toBeTruthy();
+    });
+
+    it('Clean_AFix_ShouldHaveTheDottedUnderline', async () => {
+      const text = 'We use kubectl daily.';
+      const fixes = [{ start: 7, end: 14, heardAs: 'cube', writeAs: 'kubectl', listLabel: 'x' }];
+      await mount(await fakeView(), { cleanLines: new Map([[0, cleanRow(0, { text, fixes })]]) });
+
+      expect(screen.getByText('kubectl')).toHaveStyle({ textDecorationStyle: 'dotted' });
+      expect(screen.getByText('We use ', { exact: false })).toBeTruthy();
+    });
+
+    it('Clean_ParagraphStart_ShouldGapOnlyWhenNotTheFirstLineOfItsTurn', async () => {
+      const view = await fakeView();
+      const segments = view.segments.map((s, i) => ({
+        ...s,
+        speakerId: i < 2 ? 'speaker-1' : s.speakerId,
+      }));
+      const cleanLines = new Map([0, 1].map((i) => [i, cleanRow(i, { paragraphStart: true })]));
+      await mount({ ...view, segments }, { cleanLines });
+
+      expect(screen.getByTestId('speaker-line-0')).not.toHaveStyle({ marginTop: 16 });
+      expect(screen.getByTestId('speaker-line-1')).toHaveStyle({ marginTop: space.m });
+    });
+
+    it('Clean_ALineWithALanguageTag_ShouldShowTheTagAndReadOutTheTextOnScreen', async () => {
+      const view = await fakeView();
+      const segments = view.segments.map((s, i) => ({ ...s, languageTag: i === 0 ? 'TH' : null }));
+      await mount({ ...view, segments }, { cleanLines: new Map([[0, cleanRow(0)]]) });
+
+      expect(screen.getAllByText('TH')).toHaveLength(1);
+      expect(screen.getByTestId('speaker-line-0').props.accessibilityLabel).toMatch(
+        /, Clean 1\., Thai$/,
+      );
+    });
+
+    it('Clean_LongPress_ShouldPassTheTextOnScreen', async () => {
+      const onLineLongPress = jest.fn();
+      await mount(await fakeView(), { onLineLongPress, cleanLines: new Map([[1, cleanRow(1)]]) });
+
+      await fireEvent(screen.getByTestId('speaker-line-1'), 'longPress');
+
+      expect(onLineLongPress).toHaveBeenCalledWith({ index: 1, startMs: 14_000, text: 'Clean 2.' });
+    });
   });
 });

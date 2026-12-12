@@ -12,17 +12,31 @@ import { expect, test, type Page } from '@playwright/test';
 //     });
 //   });
 //
-// The scenario's seed reads `harness.live` (the ?live= value) to seed its fake. Run only the spec files you own, by file:
+// What it compares: for every watched test id, height, x and y at each value against the first value, at each width and
+// font scale. A text wrap flips only in a narrow band of width (a number gains a digit and the line tips over at 396 to
+// 404 dp, say), so two widths miss most of them: the default sweep is every 4 dp from 360 to 430, plus 412, at font scales
+// 1, 1.15 and 1.3. The page loads once per value and font scale; the kit then sets the phone frame's width in the page
+// and reads the boxes, so a wide sweep costs few page loads. y counts: something pushed down by a sibling above is a
+// shift. If a watched element legitimately moves in y (a list that grows above it), name it in movesInY and say why in a
+// comment next to the spec.
+//
+// The scenario's seed reads `harness.live` (the ?live= value) to seed its fake; ?width= still sets the first frame width.
+// Run only the spec files you own, by file:
 //   pnpm run design-parity:update -- --check stability/<lane>.spec.ts
 // (-g matches test titles, which hold no stab- prefix). Never list a stab-* scenario in screenNames.
 
-export const defaultWidths = [412, 360];
-export const defaultFontScales = [1, 1.3];
+const widthRange = (from: number, to: number, step: number) =>
+  Array.from({ length: Math.floor((to - from) / step) + 1 }, (_, i) => from + i * step);
+
+// Every 4 dp from 360 to 428, then 430 (412 and 360 are on the grid).
+export const defaultWidths = [...widthRange(360, 428, 4), 430];
+export const defaultFontScales = [1, 1.15, 1.3];
 
 export interface StableLayoutOptions {
   screen: string; // scenario name
   values: string[]; // the sweep, passed as ?live=<value>
-  watch: string[]; // test ids whose height and x must not change
+  watch: string[]; // test ids whose height, x and y must not change
+  movesInY?: string[]; // watched test ids that may legitimately move in y; say why in a comment at the spec
   widths?: number[]; // frame widths in dp
   fontScales?: number[];
 }
@@ -30,23 +44,31 @@ export interface StableLayoutOptions {
 interface Measure {
   height: number;
   x: number;
+  y: number;
 }
 
-// Per value: a page load, up to drawnMs for every watched id to appear, up to settleMs for the boxes to stop moving.
+// Per value and font scale: a page load, up to drawnMs for every watched id to appear, up to settleMs for the boxes to stop
+// moving. Per width: a resize and a few frames, read inside the page.
 const drawnMs = 5_000;
 const settleMs = 3_000;
 const settleGapMs = 120;
 const perValueMs = 4_000 + drawnMs + settleMs;
+const perWidthMs = 150;
 
 async function measure(page: Page, testId: string): Promise<Measure | null> {
   const element = page.getByTestId(testId).first();
   if ((await element.count()) === 0) return null;
   const box = await element.boundingBox();
-  return box ? { height: box.height, x: box.x } : null;
+  return box ? { height: box.height, x: box.x, y: box.y } : null;
 }
 
 const sameBoxes = (a: Measure[], b: Measure[]) =>
-  a.every((m, i) => Math.abs(m.height - b[i].height) <= 0.5 && Math.abs(m.x - b[i].x) <= 0.5);
+  a.every(
+    (m, i) =>
+      Math.abs(m.height - b[i].height) <= 0.5 &&
+      Math.abs(m.x - b[i].x) <= 0.5 &&
+      Math.abs(m.y - b[i].y) <= 0.5,
+  );
 
 // Waits until every watched id is drawn, then reads all the boxes until two readings in a row, settleGapMs apart, agree.
 // A screen that never stops moving throws. Limit: an element that is already drawn and changes size later, after two equal
@@ -87,45 +109,112 @@ async function settledBoxes(
   throw new Error(`${screen}: ${watch.map((t) => `"${t}"`).join(', ')} never settled ${where}`);
 }
 
-// Loads the screen at every width x font scale, steps through every value, and fails when a watched element's height or x
-// differs from its first value's. The failure names the test id, the value, the width and the font scale.
+// Runs in the page: for each width, sets the phone frame's width, waits two animation frames for the layout to apply, then
+// reads the watched boxes until two readings a frame apart agree. A null box is an id that is not drawn; settled false is
+// a width where the boxes kept moving.
+interface WidthReading {
+  width: number;
+  boxes: (Measure | null)[];
+  settled: boolean;
+}
+
+function readWidths(page: Page, watch: string[], widths: number[]): Promise<WidthReading[]> {
+  return page.getByTestId('phone').evaluate(
+    async (phone, { watch, widths }) => {
+      const frame = () => new Promise<void>((done) => requestAnimationFrame(() => done()));
+      const read = () =>
+        watch.map((id) => {
+          const el = document.querySelector(`[data-testid="${id}"]`);
+          if (!el) return null;
+          const r = el.getBoundingClientRect();
+          return { height: r.height, x: r.x, y: r.y };
+        });
+      const same = (a: ReturnType<typeof read>, b: ReturnType<typeof read>) =>
+        a.every((m, i) => {
+          const n = b[i];
+          if (!m || !n) return m === n;
+          return (
+            Math.abs(m.height - n.height) <= 0.5 &&
+            Math.abs(m.x - n.x) <= 0.5 &&
+            Math.abs(m.y - n.y) <= 0.5
+          );
+        });
+      const out: WidthReading[] = [];
+      for (const width of widths) {
+        (phone as HTMLElement).style.width = `${width}px`;
+        await frame();
+        await frame();
+        let previous = read();
+        let settled = false;
+        for (let i = 0; i < 60 && !settled; i++) {
+          await frame();
+          const now = read();
+          settled = same(previous, now);
+          previous = now;
+        }
+        out.push({ width, boxes: previous as (Measure | null)[], settled });
+      }
+      return out;
+    },
+    { watch, widths },
+  );
+}
+
+// Loads the screen at every font scale, steps through every value, and fails when a watched element's height, x or y at some
+// width differs from its first value's at that width. The failure names the test id, the value, the width and the font scale.
 export async function expectStableLayout(page: Page, opts: StableLayoutOptions): Promise<void> {
   const widths = opts.widths ?? defaultWidths;
   const fontScales = opts.fontScales ?? defaultFontScales;
+  const keys = (testId: string) =>
+    opts.movesInY?.includes(testId) ? (['height', 'x'] as const) : (['height', 'x', 'y'] as const);
   // A sweep is many page loads: give the test a budget for its size instead of the 30 s default.
-  test.setTimeout(30_000 + widths.length * fontScales.length * opts.values.length * perValueMs);
-  for (const width of widths) {
-    for (const fontScale of fontScales) {
-      await test.step(`${opts.screen} at ${width} dp, font scale ${fontScale}`, async () => {
-        const first = new Map<string, Measure>();
-        for (const value of opts.values) {
-          const query = new URLSearchParams({
-            screen: opts.screen,
-            live: value,
-            width: String(width),
-            fontScale: String(fontScale),
-          });
-          await page.goto(`/?${query}`);
-          await expect(page.getByTestId('phone')).toHaveAttribute('data-ready', 'yes');
-          const where = `at ${width} dp, font scale ${fontScale}, live "${value}"`;
-          const boxes = await settledBoxes(page, opts.screen, opts.watch, where);
+  test.setTimeout(
+    30_000 + fontScales.length * opts.values.length * (perValueMs + widths.length * perWidthMs),
+  );
+  for (const fontScale of fontScales) {
+    await test.step(`${opts.screen} at font scale ${fontScale}, ${widths.length} widths`, async () => {
+      // The first value's box at each width, per test id.
+      const first = new Map<string, Measure>();
+      for (const value of opts.values) {
+        const query = new URLSearchParams({
+          screen: opts.screen,
+          live: value,
+          width: String(widths[0]),
+          fontScale: String(fontScale),
+        });
+        await page.goto(`/?${query}`);
+        await expect(page.getByTestId('phone')).toHaveAttribute('data-ready', 'yes');
+        const where = `at ${widths[0]} dp, font scale ${fontScale}, live "${value}"`;
+        await settledBoxes(page, opts.screen, opts.watch, where);
+        for (const reading of await readWidths(page, opts.watch, widths)) {
+          const at = `at ${reading.width} dp, font scale ${fontScale}, live "${value}"`;
           for (const [i, testId] of opts.watch.entries()) {
-            const now = boxes[i];
-            const before = first.get(testId);
+            if (!reading.boxes[i])
+              throw new Error(`${opts.screen}: "${testId}" is not drawn ${at}`);
+          }
+          if (!reading.settled) {
+            throw new Error(
+              `${opts.screen}: ${opts.watch.map((t) => `"${t}"`).join(', ')} never settled ${at}`,
+            );
+          }
+          for (const [i, testId] of opts.watch.entries()) {
+            const now = reading.boxes[i]!;
+            const cell = `${testId}@${reading.width}`;
+            const before = first.get(cell);
             if (!before) {
-              first.set(testId, now);
+              first.set(cell, now);
               continue;
             }
-            for (const key of ['height', 'x'] as const) {
+            for (const key of keys(testId)) {
               if (Math.abs(now[key] - before[key]) > 0.5) {
                 throw new Error(
-                  `${opts.screen}: "${testId}" moved ${where}: ${key} ${now[key]} vs ${before[key]} at live "${opts.values[0]}"`,
+                  `${opts.screen}: "${testId}" moved ${at}: ${key} ${now[key]} vs ${before[key]} at live "${opts.values[0]}"`,
                 );
               }
             }
           }
         }
-      });
-    }
+      }
+    });
   }
 }

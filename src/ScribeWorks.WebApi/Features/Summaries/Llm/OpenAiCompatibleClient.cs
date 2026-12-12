@@ -145,7 +145,7 @@ public sealed class OpenAiCompatibleClient(IHttpClientFactory clients, TimeProvi
         }
         if (status == HttpStatusCode.BadRequest && isModelCall && await SaysContextTooLongAsync(response, cancellationToken))
         {
-            return Fail(endpoint, LlmFailureKind.ContextTooLong, $"{endpoint.Model} can't take a request this long. Lower the context window in Settings › Summaries.");
+            return Fail(endpoint, LlmFailureKind.ContextTooLong, $"{endpoint.Model} can't take a request this long. Lower the context window in Settings › AI.");
         }
         return Fail(endpoint, LlmFailureKind.BadResponse, $"{host} turned the request down ({(int)status}). Check the base URL and the model.");
     }

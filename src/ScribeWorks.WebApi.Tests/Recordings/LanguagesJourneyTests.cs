@@ -1,3 +1,4 @@
+using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -8,6 +9,7 @@ using ScribeWorks.WebApi.Features.Agents.Tools;
 using ScribeWorks.WebApi.Features.Recordings.Contracts;
 using ScribeWorks.WebApi.Tests.Agents.Tools;
 using ScribeWorks.WebApi.Tests.Contracts;
+using ScribeWorks.WebApi.Tests.Webhooks;
 
 namespace ScribeWorks.WebApi.Tests.Recordings;
 
@@ -36,6 +38,22 @@ public class LanguagesJourneyTests : ToolsFixture
 
     private static string[] TextsOf(JsonNode page) => page["segments"]!.AsArray().Select(s => s!["text"]!.GetValue<string>()).ToArray();
 
+    // The audio starts a speakers run, and the server answers 409 until it has ended: try again, as the phone does.
+    private async Task ReplaceWhenFreeAsync(HttpClient person, Guid id, JsonNode body) =>
+        await new WebhookKit(Factory.Services, Clock).EventuallyAsync(
+            async () =>
+            {
+                using var response = await person.PutAsJsonAsync($"/api/recordings/{id}/transcript", body);
+                if (response.StatusCode == HttpStatusCode.Conflict)
+                {
+                    return false;
+                }
+
+                response.EnsureSuccessStatusCode();
+                return true;
+            },
+            "the server takes the new transcript");
+
     [Test]
     public async Task Journey_WhenTheTranscriptIsReplaced_ShouldShowTheNewLinesEverywhereAndKeepOneLanguageCode()
     {
@@ -52,8 +70,7 @@ public class LanguagesJourneyTests : ToolsFixture
 
         var replace = Golden.Load("recordings/replace-transcript-request.json");
         var expected = replace["segments"]!.AsArray().Select(s => s!["text"]!.GetValue<string>()).ToArray();
-        var response = await person.PutAsJsonAsync($"/api/recordings/{id}/transcript", replace);
-        response.EnsureSuccessStatusCode();
+        await ReplaceWhenFreeAsync(person, id, replace);
 
         var after = await PageAsync(person, id);
         TextsOf(after).ShouldBe(expected);

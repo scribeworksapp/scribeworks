@@ -78,6 +78,9 @@ public abstract class SpeakersFixture : RecordingsFixture
             segment.HandSpeakerId = speaker.Id;
         });
 
+    protected Task SetLineLanguageAsync(Guid recordingId, int segmentIndex, string language)
+        => ChangeAsync(async db => (await db.RecordingSegments.SingleAsync(s => s.RecordingId == recordingId && s.Index == segmentIndex)).Language = language);
+
     protected Task SetMergedAsync(Guid recordingId, int fromNumber, int intoNumber)
         => ChangeAsync(async db =>
         {
