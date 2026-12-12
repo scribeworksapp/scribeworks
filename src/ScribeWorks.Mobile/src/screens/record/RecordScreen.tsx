@@ -28,6 +28,7 @@ import {
   fonts,
   Icon,
   IconButton,
+  numeric,
   radius,
   SheetRow,
   size,
@@ -397,12 +398,19 @@ export function RecordScreen() {
       <Text testID="record-clock" style={[type.display, styles.clock, { color: colors.ink }]}>
         {formatElapsed(status.elapsedMs)}
       </Text>
-      {status.bookmarkCount > 0 && (
-        <View style={styles.count} testID="record-bookmark-count">
-          <Icon name="bookmark" color={colors.inkMuted} size={18} />
-          <Text style={[styles.countText, { color: colors.inkMuted }]}>{status.bookmarkCount}</Text>
-        </View>
-      )}
+      {/* The count's space is kept from the start, empty (and silent) while there are no bookmarks, so the first one
+          never pushes the meter down. */}
+      <View
+        style={[styles.count, status.bookmarkCount > 0 ? null : styles.countEmpty]}
+        testID={status.bookmarkCount > 0 ? 'record-bookmark-count' : undefined}
+        accessibilityElementsHidden={status.bookmarkCount === 0}
+        importantForAccessibility={status.bookmarkCount > 0 ? 'auto' : 'no-hide-descendants'}
+      >
+        <Icon name="bookmark" color={colors.inkMuted} size={18} />
+        <Text style={[styles.countText, { color: colors.inkMuted }]}>
+          {Math.max(1, status.bookmarkCount)}
+        </Text>
+      </View>
       <LevelMeter samples={levels} />
 
       {problem?.kind === 'permission' && (
@@ -707,7 +715,8 @@ const styles = StyleSheet.create({
   root: { flex: 1, alignItems: 'center', paddingHorizontal: space.edge, paddingBottom: space.xl },
   bannerSlot: { alignSelf: 'stretch', marginTop: space.s, marginBottom: space.s },
   count: { flexDirection: 'row', alignItems: 'center', gap: space.xs, marginTop: space.xs },
-  countText: { ...type.body },
+  countEmpty: { opacity: 0 },
+  countText: { ...type.body, ...numeric },
   testNote: { marginTop: space.l },
   statusRow: { flexDirection: 'row', alignItems: 'center', gap: space.s, marginTop: space.l },
   dot: { width: 8, height: 8, borderRadius: 4 },
