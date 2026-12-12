@@ -24,7 +24,7 @@ test('Note_WhenARowMatches_ShouldSitBetweenFooterLabelAndShortLabel', async ({ m
   const parts = component
     .getByTestId(testIds.speakersCard)
     .locator('p')
-    .filter({ hasText: /Speakers were found|Matched speakers come|Only a short clip/ });
+    .filter({ hasText: /Speakers were found|Matched and|Only a short clip/ });
 
   await expect(parts).toHaveText([golden.speakers.footerLabel, note, golden.speakers.shortLabel]);
   await expect(component.getByTestId(testIds.matchNote)).toHaveText(note);
