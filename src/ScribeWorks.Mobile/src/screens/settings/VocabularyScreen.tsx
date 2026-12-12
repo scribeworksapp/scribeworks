@@ -157,7 +157,7 @@ export function VocabularyScreen() {
             onChangeText={setQuery}
           />
         </View>
-        <View style={styles.filters}>
+        <View style={styles.filters} testID="vocabulary-filters">
           {filters.map(({ id, label }) => (
             <Chip
               key={id}
@@ -167,7 +167,11 @@ export function VocabularyScreen() {
             />
           ))}
           {synced ? (
-            <Text style={[type.small, styles.synced, { color: colors.inkMuted }]}>
+            <Text
+              testID="vocabulary-synced"
+              numberOfLines={1}
+              style={[type.small, styles.synced, { color: colors.inkMuted }]}
+            >
               Synced {synced}
             </Text>
           ) : null}
