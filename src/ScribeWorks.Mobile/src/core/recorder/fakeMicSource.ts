@@ -87,7 +87,6 @@ export function createFakeMicSource(): FakeMicSource {
       fake.titles.push(title);
     },
     languages() {
-      fake.calls.push('languages');
       return current ?? fake.defaultSpans;
     },
     setLanguages(codes) {

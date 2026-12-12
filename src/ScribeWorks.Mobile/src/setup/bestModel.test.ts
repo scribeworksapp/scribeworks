@@ -11,8 +11,12 @@ import {
   suggestion,
 } from './bestModel';
 
-const [whisper, parakeet, thai, senseVoice] = modelCatalog.map((m) => m.info);
-const catalog = [whisper, parakeet, thai, senseVoice];
+const catalog = modelCatalog.map((m) => m.info);
+const byId = (id: string) => catalog.find((m) => m.id === id)!;
+const whisper = byId('whisper-small');
+const parakeet = byId('parakeet-tdt-0.6b-int8');
+const thai = byId('gigaspeech2-thai');
+const senseVoice = byId('sense-voice-small');
 const list = (...codes: string[]): LanguageList => codes.map((code) => ({ code, on: true }));
 const rows = (l: LanguageList) =>
   rankModels(catalog, l).map((c) => [c.model.id, c.badge, c.covers, c.warning, c.disabled]);
@@ -49,8 +53,8 @@ describe('bestModel', () => {
       expect(rows(list('th', 'en'))).toEqual([
         ['whisper-small', 'best', 'Knows Thai and English', null, false],
         ['gigaspeech2-thai', 'suggested', 'Thai only', 'English words may come out wrong', false],
-        ['parakeet-tdt-0.6b-int8', null, "Doesn't know Thai", null, true],
         ['sense-voice-small', null, "Doesn't know Thai", null, true],
+        ['parakeet-tdt-0.6b-int8', null, "Doesn't know Thai", null, true],
       ]);
       expect(rankModels(catalog, list('th', 'en'))[1].suggestedFor).toBe('Thai');
     });
@@ -60,16 +64,16 @@ describe('bestModel', () => {
       expect(ranked.map((c) => [c.model.id, c.badge, c.covers])).toEqual([
         ['gigaspeech2-thai', 'best', 'Thai only'],
         ['whisper-small', null, 'Knows Thai and many more'],
-        ['parakeet-tdt-0.6b-int8', null, "Doesn't know Thai"],
         ['sense-voice-small', null, "Doesn't know Thai"],
+        ['parakeet-tdt-0.6b-int8', null, "Doesn't know Thai"],
       ]);
     });
 
     it('greys the Thai model when English comes first', () => {
       expect(rows(list('en', 'th'))).toEqual([
         ['whisper-small', 'best', 'Knows English and Thai', null, false],
-        ['parakeet-tdt-0.6b-int8', null, 'Knows English, not Thai · faster', null, false],
         ['sense-voice-small', null, 'Knows English, not Thai', null, false],
+        ['parakeet-tdt-0.6b-int8', null, 'Knows English, not Thai · faster', null, false],
         ['gigaspeech2-thai', null, "Doesn't know English", null, true],
       ]);
     });
@@ -89,8 +93,8 @@ describe('bestModel', () => {
       expect(ranked.map((c) => [c.model.id, c.badge, c.disabled])).toEqual([
         ['whisper-small', 'best', false],
         ['sense-voice-small', 'suggested', false],
-        ['parakeet-tdt-0.6b-int8', null, true],
         ['gigaspeech2-thai', null, true],
+        ['parakeet-tdt-0.6b-int8', null, true],
       ]);
     });
 
@@ -116,9 +120,9 @@ describe('bestModel', () => {
       const ranked = rankModels(catalog, []);
       expect(ranked.map((c) => [c.model.id, c.badge, c.covers, c.disabled])).toEqual([
         ['whisper-small', 'best', 'Covers many languages', false],
-        ['parakeet-tdt-0.6b-int8', null, 'Covers many languages', false],
         ['gigaspeech2-thai', null, 'Thai only', false],
         ['sense-voice-small', null, 'Covers many languages', false],
+        ['parakeet-tdt-0.6b-int8', null, 'Covers many languages', false],
       ]);
       expect(suggestion(catalog, [], 'parakeet-tdt-0.6b-int8')).toBeNull();
     });

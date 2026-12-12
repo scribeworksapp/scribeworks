@@ -49,6 +49,22 @@ const fakeCatalog: ModelInfo[] = [
     languages: languages.map((language) => language.code),
   },
   {
+    id: 'gigaspeech2-thai',
+    name: 'GigaSpeech 2 Thai',
+    shortName: 'GigaSpeech 2 Thai',
+    sizeLabel: '197 MB',
+    engine: 'transducer',
+    languages: ['th'],
+  },
+  {
+    id: 'sense-voice-small',
+    name: 'SenseVoice Small',
+    shortName: 'SenseVoice',
+    sizeLabel: '240 MB',
+    engine: 'sense_voice',
+    languages: ['zh', 'en', 'ja', 'ko', 'yue'],
+  },
+  {
     id: 'parakeet-tdt-0.6b-int8',
     name: 'Parakeet TDT 0.6B',
     shortName: 'Parakeet',
@@ -81,22 +97,6 @@ const fakeCatalog: ModelInfo[] = [
       'sv',
       'uk',
     ],
-  },
-  {
-    id: 'gigaspeech2-thai',
-    name: 'GigaSpeech 2 Thai',
-    shortName: 'GigaSpeech 2 Thai',
-    sizeLabel: '197 MB',
-    engine: 'transducer',
-    languages: ['th'],
-  },
-  {
-    id: 'sense-voice-small',
-    name: 'SenseVoice Small',
-    shortName: 'SenseVoice',
-    sizeLabel: '240 MB',
-    engine: 'sense_voice',
-    languages: ['zh', 'en', 'ja', 'ko', 'yue'],
   },
 ];
 
