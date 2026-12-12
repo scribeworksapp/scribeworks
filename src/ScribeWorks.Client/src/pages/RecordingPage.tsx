@@ -328,7 +328,7 @@ function RecordingBody({
           <span>{recording.recordedLabel}</span>
           <span className="font-mono">{recording.lengthLabel}</span>
           <span className="font-mono">{recording.words.toLocaleString('en-US')} words</span>
-          <span>{recording.language}</span>
+          <span>{recording.languages?.label ?? recording.language}</span>
           {recording.speakers.state === 'done' && recording.speakers.rows.length > 0 && (
             <span className="inline-flex items-center gap-1.5">
               <PersonIcon size={16} />
@@ -477,6 +477,7 @@ function RecordingBody({
                         <CleanupTranscript
                           cleanup={recording.cleanup}
                           view={view}
+                          recordingSegments={recording.segments}
                           playing={playing}
                           matches={matches}
                           activeMatch={activeMatch}

@@ -6,6 +6,7 @@ import { selectionIsCollapsed } from './cleanup/useTextSelection';
 import { LineCheckbox } from './speakers/LineCheckbox';
 import { useLineSelection } from './speakers/LineSelection';
 import { useSpeakerActions } from './speakers/SpeakerActions';
+import { LanguageTag } from './languages/LanguageTag';
 import { TurnHeader } from './speakers/TurnHeader';
 import { useSplitMenu } from './speakers/useSplitMenu';
 
@@ -133,19 +134,22 @@ export function TranscriptView({
                   >
                     {segment.timeLabel}
                   </button>
-                  <span
-                    tabIndex={0}
-                    {...lineProps(segment)}
-                    className="cursor-text select-text text-[1.0625rem] leading-8 text-ink"
-                  >
-                    <Line
-                      text={segment.text}
-                      matches={matches
-                        .map((m, idx): [Match, number] => [m, idx])
-                        .filter(([m]) => m.segment === i)}
-                      activeMatch={activeMatch}
-                    />
-                  </span>
+                  <div className="min-w-0">
+                    <span
+                      tabIndex={0}
+                      {...lineProps(segment)}
+                      className="cursor-text select-text text-[1.0625rem] leading-8 text-ink"
+                    >
+                      <Line
+                        text={segment.text}
+                        matches={matches
+                          .map((m, idx): [Match, number] => [m, idx])
+                          .filter(([m]) => m.segment === i)}
+                        activeMatch={activeMatch}
+                      />
+                    </span>
+                    {segment.languageTag && <LanguageTag code={segment.languageTag} />}
+                  </div>
                 </div>
               </li>
             ))}

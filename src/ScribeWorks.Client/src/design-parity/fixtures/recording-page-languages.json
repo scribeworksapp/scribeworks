@@ -1,0 +1,172 @@
+{
+  "id": "7d1c9e44-3b2a-4f7e-8c55-1a9e6b0d2f33",
+  "title": "Plaud · 5 Dec 07:16",
+  "sourceKind": "plaud",
+  "sourceLabel": "Plaud",
+  "recordedLabel": "5 Dec 2026, 07:15",
+  "uploadedLabel": "5 Dec 2026, 08:31",
+  "copiedLabel": "5 Dec 2026, 08:12 · Pixel 9",
+  "transcribedLabel": "5 Dec 2026, 08:29 · on Pixel 9",
+  "lengthLabel": "1:02:03",
+  "durationMs": 3723000,
+  "words": 84,
+  "phoneName": "Pixel 9",
+  "startedFromLockScreen": true,
+  "engine": "whisper-small",
+  "language": "en",
+  "languages": {
+    "label": "English, Thai",
+    "mixed": true,
+    "heardLabel": "Heard: English 81% · Thai 19% of the words",
+    "mainLabel": "English",
+    "spans": [
+      {
+        "fromMs": 0,
+        "timeLabel": "0:00",
+        "label": "English and Thai",
+        "shortLabel": "EN + TH"
+      },
+      {
+        "fromMs": 767000,
+        "timeLabel": "12:47",
+        "label": "English only",
+        "shortLabel": "EN"
+      }
+    ]
+  },
+  "audioUrl": "/api/recordings/7d1c9e44-3b2a-4f7e-8c55-1a9e6b0d2f33/audio",
+  "audioLabel": "opus · 27.1 MB",
+  "segments": [
+    {
+      "index": 0,
+      "startMs": 0,
+      "endMs": 4200,
+      "timeLabel": "00:00:00",
+      "text": "Good morning everyone, let's get started.",
+      "speakerId": null,
+      "languageTag": null
+    },
+    {
+      "index": 1,
+      "startMs": 4200,
+      "endMs": 9800,
+      "timeLabel": "00:00:04",
+      "text": "First item is the mobile release, which is on track for next week.",
+      "speakerId": null,
+      "languageTag": null
+    },
+    {
+      "index": 2,
+      "startMs": 9800,
+      "endMs": 13100,
+      "timeLabel": "00:00:09",
+      "text": "ใครเป็นเจ้าของข้อความหน้าร้านค้าบ้าง",
+      "speakerId": null,
+      "languageTag": "TH"
+    },
+    {
+      "index": 3,
+      "startMs": 13100,
+      "endMs": 17500,
+      "timeLabel": "00:00:13",
+      "text": "ผมจะรับเรื่องนี้เอง แล้วจะส่งร่างให้วันจันทร์",
+      "speakerId": null,
+      "languageTag": "TH"
+    }
+  ],
+  "speakers": {
+    "state": "none",
+    "progressPct": null,
+    "statusLabel": null,
+    "errorLabel": null,
+    "foundLabel": null,
+    "engineLabel": null,
+    "fixesLabel": null,
+    "shortLabel": null,
+    "source": null,
+    "sourceTag": null,
+    "footerLabel": null,
+    "peopleLabel": null,
+    "peopleCount": null,
+    "rows": [],
+    "timeline": []
+  },
+  "access": "owner",
+  "ownerName": "Joel",
+  "sharingLabel": "Shared · 2",
+  "sharedLabel": null,
+  "canDownloadAudio": true,
+  "webhooks": {
+    "sendToWebhooks": true,
+    "rows": [
+      {
+        "webhookId": "wh_Ab3dE7",
+        "name": "Company archive",
+        "isServer": true,
+        "lastLabel": "Skipped",
+        "deliveriesUrl": null
+      },
+      {
+        "webhookId": "wh_7Hc2Lq",
+        "name": "Notion meeting notes",
+        "isServer": false,
+        "lastLabel": "200 · 5 Dec 2026, 10:54:10 UTC",
+        "deliveriesUrl": "/settings/webhooks/wh_7Hc2Lq/deliveries?recording=0193c7a1-5d3e-7b21-9c44-6a1e0f2b8d10"
+      }
+    ]
+  },
+  "summary": {
+    "state": "none",
+    "stateLabel": "No summary yet",
+    "stateDetail": null,
+    "partsDone": null,
+    "partsTotal": null,
+    "pollAfterMs": null,
+    "template": null,
+    "notSure": null,
+    "regenerating": null,
+    "editedLabel": null,
+    "madeLabel": null,
+    "olderTemplateVersion": false,
+    "error": null,
+    "canSetUp": false,
+    "overview": null,
+    "sections": [],
+    "markdown": null,
+    "copyText": null,
+    "details": null,
+    "suggestedTitle": null
+  },
+  "cleanup": {
+    "state": "none",
+    "mode": null,
+    "defaultMode": "light",
+    "openIn": "clean",
+    "pillLabel": "Not cleaned up",
+    "progress": null,
+    "banner": null,
+    "card": null,
+    "failedParts": [],
+    "modes": [
+      {
+        "id": "verbatim",
+        "label": "Verbatim",
+        "description": "Every word kept. Fixes punctuation, casing and vocabulary words.",
+        "isDefault": false
+      },
+      {
+        "id": "light",
+        "label": "Light",
+        "description": "Also removes fillers (um, uh, you know), repeats and false starts. Adds paragraphs.",
+        "isDefault": true
+      },
+      {
+        "id": "polished",
+        "label": "Polished",
+        "description": "Also smooths broken sentences and grammar. Never adds facts or changes what was said.",
+        "isDefault": false
+      }
+    ],
+    "segments": null
+  }
+}
