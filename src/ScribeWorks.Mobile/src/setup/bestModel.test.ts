@@ -1,11 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { modelCatalog } from '../models/modelCatalog';
 import type { LanguageList } from '../core/languages/list';
-import {
-  missingDefault,
-  rankModels,
-  suggestion,
-} from './bestModel';
+import { missingDefault, rankModels, suggestion } from './bestModel';
 
 const catalog = modelCatalog.map((m) => m.info);
 const byId = (id: string) => catalog.find((m) => m.id === id)!;
