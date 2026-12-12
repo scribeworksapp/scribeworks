@@ -93,7 +93,9 @@ describe('speakers on this phone', () => {
   it('speaker models row shows progress and cancels', async () => {
     const cancel = jest.fn();
     await renderWith({ ...storeWith({ status: 'downloading', progress: 0.4 }), cancel });
-    expect(screen.getByText('Downloading 40% of 375 MB')).toBeOnTheScreen();
+    // The bytes done, once, on one line; the bar carries the progress.
+    expect(screen.getByText('150 of 375 MB')).toBeOnTheScreen();
+    expect(screen.queryByText('40%')).not.toBeOnTheScreen();
     expect(screen.getByRole('progressbar', { name: 'Speaker models download' })).toBeOnTheScreen();
     await fireEvent.press(screen.getByRole('button', { name: 'Cancel speaker models download' }));
     expect(cancel).toHaveBeenCalledTimes(1);

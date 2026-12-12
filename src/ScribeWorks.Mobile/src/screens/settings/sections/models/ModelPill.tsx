@@ -18,7 +18,8 @@ export function Pill({ text, tone }: { text: string; tone: PillTone }) {
 export function statePill(state: ModelState): { text: string; tone: PillTone } {
   if (state.status === 'ready') return { text: 'Ready', tone: 'ok' };
   if (state.status === 'downloading') {
-    return { text: `Downloading ${Math.round(state.progress * 100)}%`, tone: 'info' };
+    // No percentage: it would change the pill's width while it counts. The bar and the bytes done show the progress.
+    return { text: 'Downloading', tone: 'info' };
   }
   if (state.status === 'failed') return { text: 'Download failed', tone: 'danger' };
   return { text: 'Not downloaded', tone: 'wait' };
