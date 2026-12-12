@@ -111,6 +111,7 @@ describe('useSetupFacts', () => {
     expect(hook.result.current).toMatchObject({
       modelReady: true,
       modelFailed: false,
+      modelMissing: false,
       languageSet: true,
     });
   });

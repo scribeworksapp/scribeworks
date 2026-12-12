@@ -302,6 +302,7 @@ describe('SetupScreen', () => {
     platform: 'android' as const,
     modelReady: true,
     modelFailed: false,
+    modelMissing: false,
     micAllowed: true,
     languageSet: true,
     adminSteps: null,

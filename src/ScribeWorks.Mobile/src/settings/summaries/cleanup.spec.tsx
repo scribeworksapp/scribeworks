@@ -1,9 +1,12 @@
-import { renderHook, waitFor } from '@testing-library/react-native';
+import { act, renderHook, waitFor } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
 import { createFakeAiApi } from '../../core/ai/fakeAiApi';
 import { createFakeRecordingsApi } from '../../core/upload/fakeUpload';
 import { ServicesProvider } from '../../services/ServicesProvider';
 import { useCleanupSummary } from './cleanup';
+import { regainFocus } from '../../test-support/expoRouterFocus';
+
+jest.mock('expo-router', () => jest.requireActual('../../test-support/expoRouterFocus'));
 
 function run(notSetUp: boolean) {
   const ai = createFakeAiApi();
@@ -23,6 +26,23 @@ describe('CleanupSummary', () => {
     const { result } = await run(false);
     await waitFor(() => expect(result.current.text).toBe('Light · opens Clean'));
     expect(result.current.needsAction).toBe(false);
+  });
+
+  it('CleanupSummaryReadsAgainWhenTheListRegainsFocus', async () => {
+    const ai = createFakeAiApi();
+    const api = createFakeRecordingsApi();
+    const first = await api.getCleanupSettings();
+    let current = first;
+    api.getCleanupSettings = async () => current;
+    const { result } = await renderHook(() => useCleanupSummary(), {
+      wrapper: ({ children }: { children: ReactNode }) => (
+        <ServicesProvider overrides={{ ai, api }}>{children}</ServicesProvider>
+      ),
+    });
+    await waitFor(() => expect(result.current.text).toBe('Light · opens Clean'));
+    current = { ...first, autoCleanUp: false };
+    await act(async () => regainFocus());
+    await waitFor(() => expect(result.current.text).toBe('Off'));
   });
 
   it('CleanupSummaryWhenServerHasNoAi', async () => {

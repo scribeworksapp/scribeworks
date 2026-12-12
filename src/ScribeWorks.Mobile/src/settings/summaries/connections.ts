@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { useCallback, useMemo, useState, useSyncExternalStore } from 'react';
 import { useServices } from '../../services/ServicesProvider';
 import type { GroupSummary } from '../registry';
+import { useReadOnFocus } from './useReadOnFocus';
 
 type Counts = { agents: number; webhooks: number } | 'failed' | null;
 
@@ -20,8 +21,8 @@ export function useConnectionsSummary(): GroupSummary {
   const signedIn = useSyncExternalStore(session.subscribe, () => session.get() !== null);
   const [counts, setCounts] = useState<Counts>(null);
 
-  useEffect(() => {
-    if (!signedIn) return undefined;
+  const read = useCallback(() => {
+    if (!signedIn) return () => undefined;
     let live = true;
     Promise.all([agents.get(), webhooks.summary()]).then(
       ([page, summary]) => {
@@ -39,6 +40,7 @@ export function useConnectionsSummary(): GroupSummary {
       live = false;
     };
   }, [agents, webhooks, signedIn]);
+  useReadOnFocus(read);
 
   return useMemo(() => ({ text: connectionsText(counts), needsAction: false }), [counts]);
 }
