@@ -3,16 +3,17 @@ import type { LanguageList } from '../../../core/languages/list';
 import { createFakeModelStore } from '../../../core/transcribe/fakeTranscribe';
 import { ServicesProvider } from '../../../services/ServicesProvider';
 import { ToastProvider } from '../../../theme';
+import type { StepContext } from '../../../settings/types';
 import { LanguagesSection } from './LanguagesSection';
 
-async function renderSection(list: LanguageList = []) {
+async function renderSection(list: LanguageList = [], step?: StepContext) {
   const models = createFakeModelStore();
   await models.setLanguages(list);
   const setLanguages = jest.spyOn(models, 'setLanguages');
   await render(
     <ToastProvider>
       <ServicesProvider overrides={{ models }}>
-        <LanguagesSection />
+        <LanguagesSection step={step} />
       </ServicesProvider>
     </ToastProvider>,
   );
@@ -39,7 +40,23 @@ describe('LanguagesSection', () => {
     expect(screen.getByText('On at the start · used when unsure')).toBeOnTheScreen();
     expect(screen.getByText('On at the start')).toBeOnTheScreen();
     expect(screen.getByText('Off at the start')).toBeOnTheScreen();
+    // M5 and M7 show no line under the list in Settings.
+    expect(screen.queryByText(/The first one is your default/)).toBeNull();
+  });
+
+  it('explains the order in the wizard step (M1)', async () => {
+    await renderSection(englishThai, { mode: 'first', next: jest.fn(), setPrimary: jest.fn() });
     expect(screen.getByText(/The first one is your default/)).toBeOnTheScreen();
+  });
+
+  it('keeps the default language normal when the model does not know it (M7)', async () => {
+    const { models } = await renderSection(englishThai);
+    await act(async () => {
+      await models.select('gigaspeech2-thai');
+    });
+    expect(screen.getByText('On at the start · used when unsure')).toBeOnTheScreen();
+    expect(screen.queryByText("GigaSpeech 2 Thai doesn't know English")).toBeNull();
+    expect(screen.queryByText('Your list is kept for the other models.')).toBeNull();
   });
 
   it('AddsJapaneseFromTheSearch: last and off, and the sheet closes', async () => {

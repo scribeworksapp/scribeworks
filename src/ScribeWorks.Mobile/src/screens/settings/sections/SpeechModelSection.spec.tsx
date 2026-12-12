@@ -155,6 +155,8 @@ describe('speech model suggestions and the missing default language', () => {
     await renderSection(models);
     expect(screen.getByText(/GigaSpeech 2 Thai doesn't know English/)).toBeOnTheScreen();
     expect(screen.getByText(/this model writes everything as Thai\./)).toBeOnTheScreen();
+    // M7: the row of a one-language model names it, not what it lacks.
+    expect(screen.getByText('On this phone · 157 MB · Thai only')).toBeOnTheScreen();
     await fireEvent.press(screen.getByRole('button', { name: 'Use Whisper small' }));
     expect(models.selectedId()).toBe('whisper-small');
     expect(screen.queryByTestId('model-missing-default')).toBeNull();

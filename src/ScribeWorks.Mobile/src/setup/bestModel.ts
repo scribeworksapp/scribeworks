@@ -36,9 +36,9 @@ function coversText(model: ModelInfo, on: readonly string[]): string {
   const missing = on.filter((code) => !knows(model, code));
   if (!knows(model, on[0])) return `Doesn't know ${nameOf(on[0])}`;
   if (single) return `${nameOf(model.languages[0])} only`;
+  // M4 shows "faster" for a model that knows every language that's on; M8 shows none when it misses one.
+  if (missing.length > 0) return `Knows ${namedFirstTwo(known)}, not ${namedFirstTwo(missing)}`;
   const faster = model.engine === 'nemo_transducer' ? ' · faster' : '';
-  if (missing.length > 0)
-    return `Knows ${namedFirstTwo(known)}, not ${namedFirstTwo(missing)}${faster}`;
   if (on.length === 1) return `Knows ${nameOf(on[0])} and many more${faster}`;
   return `Knows ${namedFirstTwo(known)}${faster}`;
 }

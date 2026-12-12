@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import { languageName } from '../../../core/languages/languages';
 import type { ModelInfo } from '../../../core/transcribe/ModelStore';
 import { useServices } from '../../../services/ServicesProvider';
 import { SettingsAnchor } from '../../../settings/SettingsAnchor';
@@ -47,7 +48,11 @@ function ModelRow() {
 
   const detail = (model: ModelInfo) => {
     const state = models.state(model.id);
-    const kind = lowerFirst(choices.find((c) => c.model.id === model.id)?.covers ?? '');
+    // A model with one language says so (M7), even when that isn't the default language.
+    const kind =
+      model.languages.length === 1
+        ? `${languageName(model.languages[0])} only`
+        : lowerFirst(choices.find((c) => c.model.id === model.id)?.covers ?? '');
     if (state.status === 'ready') return `On this phone · ${model.sizeLabel} · ${kind}`;
     if (state.status === 'downloading') {
       return `Downloading ${Math.round(state.progress * 100)}% of ${model.sizeLabel}`;
