@@ -124,6 +124,53 @@ export const scenarios: Record<string, Scenario> = {
       return { repo, nearbyDevices: createFakeNearbyDevicesStore([device]) };
     },
   }),
+  // The Recordings list with recorders paired and, as ?live= says, in range or not: `away`, `away-nocopy` (its background
+  // copy is off), `nearby`, `copying:<progress>`, and with a second paired recorder `two-away`, `two-p1` or `two-p2` (that one
+  // in range), and `unpaired` (one in range that was never paired, over the paired one that is away).
+  'stab-states-home-recorder-away': scenario({
+    screen: (s) => s.recordingsAt1048,
+    seed: (s) => async () => {
+      const [{ createFakeNearbyDevicesStore }, { createFakeDeviceSources }] = await Promise.all([
+        import('../../src/core/devices/fakeNearbyDevicesStore'),
+        import('../../src/core/sources/fakeDeviceSources'),
+      ]);
+      const { repo, mockupsDay } = await memoryRepo();
+      for (const id of ['a', 'b']) {
+        const { recording } = await repo.add(
+          s.row(`Note ${id}`, 'mic', 'Phone mic', `${mockupsDay}T08:41:00+07:00`, 60_000, id),
+        );
+        await repo.update(recording.id, { stage: 'uploaded' });
+      }
+      const deviceSources = createFakeDeviceSources();
+      deviceSources.add(s.plaudNote);
+      const two = live().startsWith('two-');
+      if (two) deviceSources.add({ ...s.plaudNote, id: 'p2', name: 'Desk recorder' });
+      if (live() === 'away-nocopy') {
+        await deviceSources.get('p1')!.setSettings({ backgroundCopy: false });
+      }
+      const [state, rest] = live().split(':');
+      const near = (id: string, name: string, copying = false) => ({
+        sourceKind: 'plaud' as const,
+        id,
+        name,
+        batteryPct: 64,
+        newCount: 3,
+        state: copying ? ('copying' as const) : ('idle' as const),
+        progress: copying ? Number(rest ?? 0) : 0,
+      });
+      const nearby =
+        state === 'nearby' || state === 'copying'
+          ? [near('p1', 'Voice recorder', state === 'copying')]
+          : state === 'two-p1'
+            ? [near('p1', 'Voice recorder')]
+            : state === 'two-p2'
+              ? [near('p2', 'Desk recorder')]
+              : state === 'unpaired'
+                ? [near('z9', 'Other recorder')]
+                : [];
+      return { repo, deviceSources, nearbyDevices: createFakeNearbyDevicesStore(nearby) };
+    },
+  }),
   // Two rows: the first in the stage of ?live= (`<stage>`, with `+error` (or `+uploaderror`), `+model` for a missing speech model and `+lock` for a
   // recording started from the lock screen), the second always the same, so a first row that grows moves it.
   'stab-states-home-row-stages': scenario({
@@ -330,6 +377,35 @@ export const scenarios: Record<string, Scenario> = {
       await new Promise((resolve) => setTimeout(resolve, 300));
       document.querySelector<HTMLElement>('[data-testid="account-sign-out"]')?.click();
       await new Promise((resolve) => setTimeout(resolve, 300));
+    },
+  }),
+  // Settings › Account & server; ?live= is the This phone read: `loading` (still waiting), `loaded`, `proxy` (the longer
+  // sentence), `failed` (the server refused) or `offline` (no answer at all).
+  'stab-states-home-this-phone': scenario({
+    screen: (s) => s.GroupScreen,
+    params: { group: 'account' },
+    seed: () => async () => {
+      window.fetch = async (input) => {
+        const path = new URL(String(input)).pathname;
+        if (path.endsWith('/auth/options')) {
+          return new Response(
+            JSON.stringify(
+              live() === 'proxy'
+                ? { mode: 'proxy', proxy: { name: 'Acme sign-in' } }
+                : { mode: 'google' },
+            ),
+          );
+        }
+        if (live() === 'loading') return new Promise<Response>(() => undefined);
+        if (live() === 'offline') throw new TypeError('offline');
+        if (live() === 'failed') return new Response('{}', { status: 500 });
+        return new Response(
+          JSON.stringify({
+            devices: [{ current: true, deviceName: 'Pixel 8', signedInLabel: '5 Dec 2026, 08:02' }],
+          }),
+        );
+      };
+      return account('member', false);
     },
   }),
   // The account card at the top of Settings, as `member`, `admin` or `pending`.

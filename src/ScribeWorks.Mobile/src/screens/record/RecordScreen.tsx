@@ -88,9 +88,13 @@ export function RecordScreen() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [bookmarked, setBookmarked] = useState(false);
   const [cardsOn, setCardsOn] = useState<boolean | null>(null);
+  // True while the system's question is still to come: an off switch is not a refusal yet.
+  const [willAsk, setWillAsk] = useState(false);
+  // The languages picked before Record, for this recording only; null until a chip is tapped.
+  const [chosen, setChosen] = useState<string[] | null>(null);
   const [spans, setSpans] = useState(() => mic.languages());
   const [changed, setChanged] = useState(false);
-  const [savedCount, setSavedCount] = useState(0);
+  const [savedCount, setSavedCount] = useState<number | null>(null);
   const [, setModelVersion] = useState(0);
   const wasActive = useRef(false);
   const left = useRef(false);
@@ -172,26 +176,30 @@ export function RecordScreen() {
     return () => clearInterval(id);
   }, [active, mic, observe]);
 
-  // The banner: read when a recording begins and again when the person comes back from the system settings.
+  // The banner: read when the screen opens and again when the person comes back from the system settings.
   useEffect(() => {
-    if (!active) return;
-    const refresh = () => void cardPermission.enabled().then(setCardsOn);
+    const refresh = () =>
+      void Promise.all([cardPermission.enabled(), cardPermission.willAsk()]).then(
+        ([enabled, asks]) => {
+          setCardsOn(enabled);
+          setWillAsk(asks);
+        },
+      );
     refresh();
     const sub = AppState.addEventListener('change', (state) => state === 'active' && refresh());
     return () => sub.remove();
-  }, [active, cardPermission]);
+  }, [cardPermission]);
 
   useEffect(() => models.subscribe(() => setModelVersion((n) => n + 1)), [models]);
 
   // The hints show in a person's first 3 recordings, counted by the microphone recordings already saved.
   useEffect(() => {
-    if (!active) return;
     let current = true;
     void repo.list({ sourceKind: 'mic' }).then((rows) => current && setSavedCount(rows.length));
     return () => {
       current = false;
     };
-  }, [active, repo]);
+  }, [repo]);
 
   const fail = (what: string, error: unknown) =>
     setProblem({ kind: 'error', message: `${what} ${messageOf(error)}` });
@@ -216,9 +224,15 @@ export function RecordScreen() {
       setOwnTestShown(true);
       mic.setTitle(TEST_TITLE);
     }
+    // A language picked before Record: the first span starts at 0:00 with it (a change this early joins that span).
+    if (chosen) {
+      mic.setLanguages(chosen);
+      setChosen(null);
+    }
     observe(mic.status());
     try {
       await cardPermission.askOnce();
+      setWillAsk(false);
       setCardsOn(await cardPermission.enabled());
     } catch (error) {
       fail('Notifications could not be checked.', error);
@@ -290,15 +304,21 @@ export function RecordScreen() {
   const list = models.languages();
   const listCodes = list.map((item) => item.code);
   const only = model.languages.length === 1;
-  const showChips = active && (only || listCodes.length > 0);
-  const nowOn = spans.length > 0 ? spans[spans.length - 1].codes : [];
-  const firstRuns = savedCount < FIRST_RECORDINGS;
+  const showChips = only || listCodes.length > 0;
+  // Idle, the chips show what this recording will start with: the pick, else the defaults.
+  const shown = active ? spans : mic.languages();
+  const nowOn = (!active && chosen) || (shown.length > 0 ? shown[shown.length - 1].codes : []);
+  const firstRuns = savedCount !== null && savedCount < FIRST_RECORDINGS;
   const unknown = only ? [] : listCodes.filter((code) => !model.languages.includes(code));
   const lastSpan = spans.length > 1 ? spans[spans.length - 1] : null;
 
   const toggleLanguage = (code: string) => {
     const before = [...nowOn];
     const turningOn = !before.includes(code);
+    if (!active) {
+      setChosen(listCodes.filter((c) => (c === code ? turningOn : before.includes(c))));
+      return;
+    }
     mic.setLanguages(listCodes.filter((c) => (c === code ? turningOn : before.includes(c))));
     setChanged(true);
     // The words come from what the microphone kept: a change within 10 s of the previous one merges into its span.
@@ -363,7 +383,7 @@ export function RecordScreen() {
         <SheetRow icon="edit" label="Name this recording" onPress={nameIt} />
       </BottomSheet>
 
-      {active && cardsOn === false && (
+      {cardsOn === false && !willAsk && (
         <View style={styles.bannerSlot}>
           <Banner
             testID="record-cards-off"
@@ -506,7 +526,9 @@ export function RecordScreen() {
                 listCodes.length > 0 &&
                 unknown.length === 0 && (
                   <Text style={[styles.note, { color: colors.inkMuted }]}>
-                    Tap to change. It applies from now on.
+                    {active
+                      ? 'Tap to change. It applies from now on.'
+                      : 'Tap to change them for this recording.'}
                   </Text>
                 )}
             </>

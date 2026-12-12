@@ -64,7 +64,7 @@ export function AccountSection() {
   const current = useSyncExternalStore(session.subscribe, session.get);
   const [busy, setBusy] = useState(false);
   const [method, setMethod] = useState<SignInMethod | null>(null);
-  const [thisPhone, setThisPhone] = useState<ThisPhone | null>(null);
+  const [thisPhone, setThisPhone] = useState<ThisPhone | 'failed' | null>(null);
   const [sharedCount, setSharedCount] = useState<number | null>(null);
   const router = useRouter();
   const serverUrl = current?.serverUrl;
@@ -90,7 +90,7 @@ export function AccountSection() {
     };
   }, [serverUrl, authHeaders]);
 
-  // P15: This phone's name and sign-in date. If the call fails the row is left out and the rest of the section stays.
+  // P15: This phone's name and sign-in date. The row is drawn at once; if the call fails it says so and keeps its height.
   useEffect(() => {
     if (!serverUrl || !secret) return;
     let live = true;
@@ -100,13 +100,15 @@ export function AccountSection() {
         const response = await fetch(appUrl(serverUrl, '/api/auth/device-sessions'), {
           headers,
         });
-        if (!response.ok) return;
+        if (!response.ok) throw new Error('refused');
         const body = (await response.json()) as { devices?: (ThisPhone & { current: boolean })[] };
         const row = Array.isArray(body.devices) ? body.devices.find((d) => d.current) : undefined;
-        if (live && row)
-          setThisPhone({ deviceName: row.deviceName, signedInLabel: row.signedInLabel });
+        if (live)
+          setThisPhone(
+            row ? { deviceName: row.deviceName, signedInLabel: row.signedInLabel } : 'failed',
+          );
       } catch {
-        // Offline or not JSON: no This phone row.
+        if (live) setThisPhone('failed');
       }
     })();
     return () => {
@@ -181,19 +183,23 @@ export function AccountSection() {
             }
           />
         </SettingsAnchor>
-        {thisPhone ? (
-          <SettingsAnchor rowId="account.this-phone">
-            <View style={hairline} testID={accountTestIds.thisPhone}>
-              <SettingsRow
-                title="This phone"
-                description={`Its own key since ${thisPhone.signedInLabel}.${
-                  method?.mode === 'proxy' ? " Uploads don't need the proxy's session." : ''
-                }`}
-                value={thisPhone.deviceName}
-              />
-            </View>
-          </SettingsAnchor>
-        ) : null}
+        <SettingsAnchor rowId="account.this-phone">
+          <View style={hairline} testID={accountTestIds.thisPhone}>
+            <SettingsRow
+              title="This phone"
+              description={
+                thisPhone === 'failed'
+                  ? "Couldn't load details"
+                  : thisPhone
+                    ? `Its own key since ${thisPhone.signedInLabel}.${
+                        method?.mode === 'proxy' ? " Uploads don't need the proxy's session." : ''
+                      }`
+                    : '\u200b'
+              }
+              value={thisPhone && thisPhone !== 'failed' ? thisPhone.deviceName : undefined}
+            />
+          </View>
+        </SettingsAnchor>
         <SettingsAnchor rowId="account.sign-out">
           <Tappable
             shape="row"

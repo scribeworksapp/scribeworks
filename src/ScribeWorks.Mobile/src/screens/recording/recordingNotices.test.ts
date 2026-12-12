@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { CleanupView } from '../../core/cleanup/types';
-import { recordingNotices, type NoticeInput } from './recordingNotices';
+import { noRowsHeld, recordingNotices, rowsHeldAfter, type NoticeInput } from './recordingNotices';
 
 const golden = (name: string): CleanupView =>
   JSON.parse(
@@ -123,4 +123,106 @@ describe('recordingNotices', () => {
       expect(model.quietLabel).toBeUndefined();
     },
   );
+
+  describe('the line stays once it has shown', () => {
+    const uploaded = { ...base, onServer: true, speakersState: 'done' as const };
+    const both = { transcript: 1, summary: 1 };
+
+    it('opening an uploaded recording shows no line', () => {
+      expect(recordingNotices(uploaded).statusLine).toBeUndefined();
+    });
+
+    it('after the upload line the Uploaded line takes its place, with no bar, on both tabs', () => {
+      for (const onTranscript of [true, false]) {
+        expect(recordingNotices({ ...uploaded, rowsHeld: both, onTranscript }).statusLine).toEqual({
+          text: 'Uploaded · on your server',
+          tone: 'info',
+        });
+      }
+    });
+
+    it('a follow-up line is held on the transcript only', () => {
+      expect(
+        recordingNotices({ ...uploaded, rowsHeld: { transcript: 1, summary: 0 } }).statusLine?.text,
+      ).toBe('Uploaded · on your server');
+      expect(
+        recordingNotices({
+          ...uploaded,
+          rowsHeld: { transcript: 1, summary: 0 },
+          onTranscript: false,
+        }).statusLine,
+      ).toBeUndefined();
+    });
+
+    it('server work shows over it and the Uploaded line returns after', () => {
+      const working = recordingNotices({
+        ...uploaded,
+        rowsHeld: both,
+        speakersState: 'running',
+        serverSpeakersPct: 40,
+      });
+      expect(working.statusLine?.text).toBe('Finding speakers · on your server · 40%');
+      expect(recordingNotices({ ...uploaded, rowsHeld: both }).statusLine?.text).toBe(
+        'Uploaded · on your server',
+      );
+    });
+
+    it('a failure takes over and Uploaded is not drawn beside it', () => {
+      const failed = recordingNotices({
+        ...base,
+        stage: 'failed',
+        error: { stage: 'upload', message: 'Server unreachable' },
+        rowsHeld: both,
+      });
+      expect(failed.statusLine).toBeUndefined();
+      expect(failed.notices[0].text).toMatch(/^Upload failed/);
+      const audio = recordingNotices({
+        ...uploaded,
+        rowsHeld: both,
+        speakersState: 'needs_audio',
+        audioUploaded: false,
+        error: { stage: 'upload', message: 'x' },
+      });
+      expect(audio.statusLine).toBeUndefined();
+    });
+
+    it('a banner that comes after the line takes its row, so nothing is pushed down', () => {
+      const failed = { ...uploaded, speakersState: 'failed' as const };
+      const one = recordingNotices({ ...failed, rowsHeld: both });
+      expect(one.notices).toHaveLength(1);
+      expect(one.statusLine).toBeUndefined();
+      const off = recordingNotices({
+        ...uploaded,
+        rowsHeld: both,
+        cleanup: golden('cleanup-failed'),
+      });
+      expect(off.notices).toHaveLength(1);
+      expect(off.statusLine).toBeUndefined();
+    });
+
+    it('a banner that was already under the line keeps its row, and Uploaded fills the other', () => {
+      const during = recordingNotices({
+        ...base,
+        stage: 'uploading',
+        progress: 0.5,
+        phoneFallback: true,
+      });
+      const held = rowsHeldAfter(noRowsHeld, during, true);
+      expect(held).toEqual({ transcript: 2, summary: 1 });
+      const after = recordingNotices({ ...uploaded, phoneFallback: true, rowsHeld: held });
+      expect(after.statusLine?.text).toBe('Uploaded · on your server');
+      expect(after.notices).toHaveLength(1);
+    });
+
+    it('rowsHeldAfter remembers the rows each tab showed', () => {
+      const none = recordingNotices(uploaded);
+      const upload = recordingNotices({ ...base, stage: 'uploading', progress: 0.5 });
+      const follow = recordingNotices({ ...uploaded, speakersState: 'running' });
+      expect(rowsHeldAfter(noRowsHeld, none, true)).toEqual(noRowsHeld);
+      expect(rowsHeldAfter(noRowsHeld, upload, false)).toEqual(both);
+      expect(rowsHeldAfter(noRowsHeld, follow, true)).toEqual({ transcript: 1, summary: 0 });
+      expect(rowsHeldAfter(both, follow, true)).toEqual(both);
+      expect(rowsHeldAfter(both, none, true)).toEqual(both);
+    });
+  });
 });
