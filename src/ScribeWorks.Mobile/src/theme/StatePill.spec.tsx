@@ -58,4 +58,26 @@ describe('StatePill layout (SCR-317)', () => {
       0,
     );
   });
+
+  it('StatePill keeps the same widest text across progress values', async () => {
+    const widest = async (progress: number) => {
+      const { unmount } = await render(<StatePill stage="transcribing" progress={progress} />);
+      const sizer = screen.getByText('Transcribing 100%', { includeHiddenElements: true });
+      const text = sizer.props.children;
+      await unmount();
+      return text;
+    };
+
+    expect(await widest(0)).toBe('Transcribing 100%');
+    expect(await widest(0.06)).toBe('Transcribing 100%');
+    expect(await widest(0.45)).toBe('Transcribing 100%');
+    expect(await widest(1)).toBe('Transcribing 100%');
+  });
+
+  it('a pill without progress is as wide as its label', async () => {
+    await render(<StatePill stage="queued" />);
+
+    expect(screen.getAllByText('Queued', { includeHiddenElements: true })).toHaveLength(2);
+    expect(screen.queryByText(/100%/, { includeHiddenElements: true })).toBeNull();
+  });
 });

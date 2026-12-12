@@ -60,4 +60,25 @@ describe('ListRow', () => {
     await fireEvent.press(screen.getByTestId('row'));
     expect(onPress).not.toHaveBeenCalled();
   });
+
+  it('SettingsRow with descriptionWidest renders one line', async () => {
+    await render(
+      <SettingsRow
+        title="Whisper small"
+        description="23 of 375 MB"
+        descriptionWidest="375 of 375 MB"
+      />,
+    );
+
+    const shown = screen.getByText('23 of 375 MB');
+    expect(shown.props.numberOfLines).toBe(1);
+    expect(screen.queryByText('375 of 375 MB')).toBeNull();
+    expect(screen.getByText('375 of 375 MB', { includeHiddenElements: true })).toBeTruthy();
+  });
+
+  it('SettingsRow without descriptionWidest keeps its plain description', async () => {
+    await render(<SettingsRow title="Whisper small" description="Ready" />);
+
+    expect(screen.getAllByText('Ready', { includeHiddenElements: true })).toHaveLength(1);
+  });
 });

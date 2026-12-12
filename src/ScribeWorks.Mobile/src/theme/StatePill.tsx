@@ -3,6 +3,7 @@ import Animated, { FadeIn } from 'react-native-reanimated';
 import type { PipelineStage } from '../core/recordings/types';
 import { useTheme } from './useTheme';
 import { durations, useReduceMotion } from './motion';
+import { LiveText } from './LiveText';
 import { chromeText, radius, space, type } from './tokens';
 import type { ThemeColors } from './tokens';
 
@@ -47,6 +48,12 @@ export function stageText(stage: PipelineStage, progress: number): string {
   return `${label} ${Math.round(progress * 100)}%`;
 }
 
+// The longest text a stage can show: its label at 100%, so the pill keeps one width across the whole progress.
+function widestStageText(stage: PipelineStage): string {
+  const label = stageLabels[stage];
+  return showsProgress.includes(stage) ? `${label} 100%` : label;
+}
+
 function toneColors(colors: ThemeColors, tone: Tone) {
   return { fg: colors[tone], bg: colors[`${tone}Soft` as const] };
 }
@@ -73,18 +80,24 @@ export function StatePill({ stage, progress = 0, waitingForModel, failedIn }: St
     : stage === 'failed' && failedIn === 'upload'
       ? 'Upload failed'
       : stageText(stage, progress);
+  const widest =
+    waiting || (stage === 'failed' && failedIn === 'upload') ? text : widestStageText(stage);
+  const prefix = stage === 'uploaded' ? '✓ ' : '';
   return (
     <View style={[styles.pill, { backgroundColor: bg }]} testID={`state-pill-${stage}`}>
       {/* Keyed by the label: a new label fades in (a plain swap under Reduce Motion). */}
-      <Animated.Text
+      <Animated.View
         key={text}
+        testID={`pill-label-${stage}`}
         entering={reduceMotion ? undefined : FadeIn.duration(durations.fast)}
-        style={[styles.text, { color: fg }]}
-        {...chromeText}
       >
-        {stage === 'uploaded' ? '✓ ' : ''}
-        {text}
-      </Animated.Text>
+        <LiveText
+          text={`${prefix}${text}`}
+          widest={`${prefix}${widest}`}
+          style={[styles.text, { color: fg }]}
+          {...chromeText}
+        />
+      </Animated.View>
     </View>
   );
 }

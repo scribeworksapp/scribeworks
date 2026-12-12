@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('react-native', () => ({ Platform: { select: (o: { default: string }) => o.default } }));
 
-const { chromeText, fonts, radius, size, space, type } = await import('./tokens');
+const { chromeText, fonts, numeric, radius, size, space, type } = await import('./tokens');
 
 describe('tokens', () => {
   it('every type, space, radius and size value matches the design', () => {
@@ -36,5 +36,11 @@ describe('tokens', () => {
       touchTarget: 44,
     });
     expect(chromeText).toEqual({ maxFontSizeMultiplier: 1.2 });
+  });
+});
+
+describe('numeric', () => {
+  it('asks for tabular digits and nothing else', () => {
+    expect(numeric).toEqual({ fontVariant: ['tabular-nums'] });
   });
 });

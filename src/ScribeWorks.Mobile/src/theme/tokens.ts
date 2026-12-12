@@ -120,6 +120,10 @@ export const type = {
   display: { fontSize: 44, lineHeight: 52, fontFamily: mono },
 } as const satisfies Record<string, TypeStyle>;
 
+// Tabular digits: every digit is as wide as the next, so a changing number keeps its width. Spread into a Text style;
+// nothing else writes `fontVariant`.
+export const numeric = { fontVariant: ['tabular-nums'] } as const;
+
 export const space = { xs: 4, s: 8, m: 12, l: 16, xl: 24, xxl: 32, edge: 16, inset: 12 } as const;
 
 export const radius = { card: 12, sheet: 20, pill: 999, control: 10 } as const;
