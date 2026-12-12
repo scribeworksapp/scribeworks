@@ -1,5 +1,18 @@
 using Agoda.IoC.Core;
+using Microsoft.EntityFrameworkCore;
+using ScribeWorks.WebApi.Data;
+using ScribeWorks.WebApi.Features.Cleanup;
+using ScribeWorks.WebApi.Features.Cleanup.Data;
+using ScribeWorks.WebApi.Features.Live;
 using ScribeWorks.WebApi.Features.Recordings.Contracts;
+using ScribeWorks.WebApi.Features.Recordings.Data;
+using ScribeWorks.WebApi.Features.Speakers;
+using ScribeWorks.WebApi.Features.Speakers.Data;
+using ScribeWorks.WebApi.Features.Speakers.Engine;
+using ScribeWorks.WebApi.Features.Summaries;
+using ScribeWorks.WebApi.Features.Summaries.Data;
+using ScribeWorks.WebApi.Infrastructure;
+using ScribeWorks.WebApi.Infrastructure.Identity;
 
 namespace ScribeWorks.WebApi.Features.Recordings;
 
@@ -10,12 +23,143 @@ public interface ITranscriptReplace
     Task ReplaceAsync(Guid id, ReplaceTranscriptRequest request);
 }
 
+// One transaction replaces the lines, the languages and the speakers; the summary and clean-up are queued again after the commit.
+// Raises the live event and no webhook event (D25): webhooks and MCP keep the payloads they have.
 [RegisterPerRequest(For = typeof(ITranscriptReplace))]
-public class TranscriptReplace : ITranscriptReplace
+public class TranscriptReplace(
+    AppDbContext db,
+    ICurrentUser currentUser,
+    ISpeakerGuard guard,
+    IPhoneSpeakers phoneSpeakers,
+    ISpeakerResults speakerResults,
+    ISummaryQueue summaryQueue,
+    ICleanupQueue cleanupQueue,
+    ILiveEvents live) : ITranscriptReplace
 {
-    // S1135 flags every to-do note; this one is the point where the transcript route gets its behaviour.
-#pragma warning disable S1135
-    // TODO: replace the transcript, the languages and the speakers, then queue the summary and clean-up again.
-    public Task ReplaceAsync(Guid id, ReplaceTranscriptRequest request) => throw new NotImplementedException();
-#pragma warning restore S1135
+    public const string BUSY = "transcript_busy";
+
+    public async Task ReplaceAsync(Guid id, ReplaceTranscriptRequest request)
+    {
+        var recording = await guard.FindAsync(id);
+        await EnsureNotBusyAsync(recording);
+        var languages = LanguagesRules.Validate(request.Languages, recording.DurationMs);
+        var lineLanguages = request.Segments.Select(s => LanguagesRules.ValidLineLanguage(s.Language)).ToList();
+        var lineSpeakers = request.Segments.Select(s => s.Speaker).ToList();
+        if (request.Speakers is null)
+        {
+            // A speaker on a line only makes sense with the block that says who the speakers are.
+            if (lineSpeakers.Any(s => s != null))
+            {
+                throw new BadRequestException(PhoneSpeakersRules.INVALID_REQUEST);
+            }
+        }
+        else
+        {
+            PhoneSpeakersRules.Validate(request.Speakers, lineSpeakers, request.Segments.Count);
+        }
+
+        var oldLines = await db.RecordingSegments.AsNoTracking().Where(s => s.RecordingId == id).ToListAsync();
+        var cleanup = await db.CleanTranscripts.AsNoTracking().SingleOrDefaultAsync(t => t.RecordingId == id);
+        var summary = await db.Summaries.AsNoTracking().SingleOrDefaultAsync(s => s.RecordingId == id);
+        var storedTurns = request.Speakers is null
+            ? await db.RecordingSpeakerTurns.AsNoTracking().Where(t => t.RecordingId == id).OrderBy(t => t.Index).ToListAsync()
+            : [];
+
+        await using var transaction = await db.Database.BeginTransactionAsync();
+
+        // The lines are made again from the phone's data. The removal is saved first: the new rows have the same keys.
+        db.RecordingSegments.RemoveRange(await db.RecordingSegments.Where(s => s.RecordingId == id).ToListAsync());
+        db.CleanSegments.RemoveRange(await db.CleanSegments.Where(s => s.RecordingId == id).ToListAsync());
+        await db.SaveChangesAsync();
+
+        // Clean-up lines point at raw line numbers that no longer mean the same, and saved summary parts were made from the old text.
+        if (cleanup != null)
+        {
+            db.CleanTranscripts.Remove(await db.CleanTranscripts.SingleAsync(t => t.RecordingId == id));
+        }
+
+        if (summary != null)
+        {
+            db.SummaryParts.RemoveRange(await db.SummaryParts.Where(p => p.RecordingId == id).ToListAsync());
+            var row = await db.Summaries.SingleAsync(s => s.RecordingId == id);
+            row.PartsDone = 0;
+            row.PartsTotal = 0;
+        }
+
+        recording.PhoneName = request.PhoneName;
+        recording.Language = request.Language;
+        recording.Engine = request.Engine;
+        recording.TranscribedAt = request.TranscribedAt;
+        recording.Languages = languages;
+        recording.Words = RecordingLabels.Words(request.Segments.Select(s => s.Text));
+        db.RecordingSegments.AddRange(request.Segments.Select((s, index) => NewLine(id, index, s, lineLanguages[index], oldLines)));
+        await db.SaveChangesAsync();
+
+        if (request.Speakers is { } block)
+        {
+            await phoneSpeakers.ApplyInOpenTransactionAsync(recording, block, request.PhoneName, lineSpeakers);
+        }
+        else if (storedTurns.Count > 0)
+        {
+            var turns = storedTurns.Select(t => new SpeakerTurn((int)t.StartMs, (int)t.EndMs, t.Number)).ToList();
+            await speakerResults.ApplyAsync(id, turns, keepFixes: true);
+        }
+
+        await transaction.CommitAsync();
+
+        if (request.Speakers is { } committed)
+        {
+            await phoneSpeakers.ApplyOwnerHintAsync(recording, committed);
+        }
+
+        await QueueAgainAsync(id, cleanup, summary);
+        await live.ToPersonAsync(recording.UserId, new RecordingChanged(id));
+    }
+
+    private async Task EnsureNotBusyAsync(Recording recording)
+    {
+        var cleanup = await db.CleanTranscripts.AsNoTracking().Where(t => t.RecordingId == recording.Id).Select(t => (CleanTranscriptState?)t.State).SingleOrDefaultAsync();
+        var summary = await db.Summaries.AsNoTracking().Where(s => s.RecordingId == recording.Id).Select(s => (SummaryState?)s.State).SingleOrDefaultAsync();
+        if (recording.SpeakersState is SpeakersState.Queued or SpeakersState.Running
+            || cleanup is CleanTranscriptState.Queued or CleanTranscriptState.Running
+            || summary is SummaryState.Queued or SummaryState.Detecting or SummaryState.Summarising or SummaryState.Combining)
+        {
+            throw new ConflictException(BUSY);
+        }
+    }
+
+    // A new line takes both speaker ids of the old line it shares the most time with, so the speaker steps find who is who and keep
+    // names and hand fixes. None when they share no time.
+    private static RecordingSegment NewLine(Guid recordingId, int index, SegmentInput input, string? language, IReadOnlyList<RecordingSegment> oldLines)
+    {
+        var best = oldLines
+            .Select(o => (Line: o, Overlap: Math.Min(o.EndMs, input.EndMs) - Math.Max(o.StartMs, input.StartMs)))
+            .Where(x => x.Overlap > 0)
+            .OrderByDescending(x => x.Overlap).ThenBy(x => x.Line.StartMs).ThenBy(x => x.Line.Index)
+            .Select(x => x.Line)
+            .FirstOrDefault();
+        return new RecordingSegment
+        {
+            RecordingId = recordingId,
+            Index = index,
+            StartMs = input.StartMs,
+            EndMs = input.EndMs,
+            Text = input.Text,
+            Language = language,
+            MachineSpeakerId = best?.MachineSpeakerId,
+            HandSpeakerId = best?.HandSpeakerId,
+        };
+    }
+
+    // Requested jobs ignore the automatic switches, as the sheet promised a new summary and clean-up; with none before, it is as after an upload.
+    private async Task QueueAgainAsync(Guid id, CleanTranscript? cleanup, Summary? summary)
+    {
+        var userId = currentUser.Id;
+        await cleanupQueue.EnqueueAsync(cleanup is null
+            ? new CleanupJob(id, CleanupJobReason.AfterUpload)
+            : new CleanupJob(id, CleanupJobReason.Requested, cleanup.Mode ?? cleanup.RequestedMode, RequestedByUserId: userId));
+        await summaryQueue.EnqueueAsync(summary is null
+            ? new SummaryJob(id, Summaries.SummaryJobReason.AfterUpload)
+            : new SummaryJob(id, Summaries.SummaryJobReason.Requested, summary.TemplateId ?? summary.RequestedTemplateId, userId));
+    }
 }
