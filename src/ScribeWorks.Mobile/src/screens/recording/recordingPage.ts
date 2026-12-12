@@ -22,7 +22,8 @@ import { useSummary, type SummaryView } from './summary/useSummary';
 import { readRecordingPreview, type RecordingPreview } from './recordingPreview';
 import type { RecordingTab } from './RecordingTabs';
 
-export type RecordingSheetName = 'menu' | 'details' | 'mode' | 'lineActions' | 'writeAs';
+export type RecordingSheetName =
+  'menu' | 'details' | 'mode' | 'lineActions' | 'writeAs' | 'transcribeAgain';
 
 // C6: everything the recording page computes, built once per render by RecordingScreen and handed to every region as
 // its only data prop. A region reads what it needs from here; none needs RecordingScreen changed to get it.
