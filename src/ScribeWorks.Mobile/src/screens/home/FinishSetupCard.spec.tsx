@@ -13,7 +13,14 @@ jest.mock('expo-router', () => ({ useRouter: () => ({ push: mockPush }) }));
 
 // A full run of the wizard that left the four optional steps.
 const optionalLeft: Partial<SetupState> = {
-  steps: { welcome: 'done', languages: 'done', permissions: 'done', upload: 'done', done: 'done' },
+  steps: {
+    welcome: 'done',
+    languages: 'done',
+    'speech-model': 'done',
+    permissions: 'done',
+    upload: 'done',
+    done: 'done',
+  },
 };
 
 async function renderCard(initial: Partial<SetupState>, overrides: Partial<Services> = {}) {

@@ -16,10 +16,18 @@ const facts: SetupFacts = {
 
 describe('sequence', () => {
   it('CoreSequenceAddsAdminStepsOnlyWhenTold', () => {
-    expect(coreSequence(facts)).toEqual(['welcome', 'languages', 'permissions', 'upload', 'done']);
+    expect(coreSequence(facts)).toEqual([
+      'welcome',
+      'languages',
+      'speech-model',
+      'permissions',
+      'upload',
+      'done',
+    ]);
     expect(coreSequence({ ...facts, isAdmin: true })).toEqual([
       'welcome',
       'languages',
+      'speech-model',
       'permissions',
       'upload',
       'done',
@@ -29,6 +37,7 @@ describe('sequence', () => {
     ).toEqual([
       'welcome',
       'languages',
+      'speech-model',
       'permissions',
       'upload',
       'ai-provider',
@@ -36,11 +45,19 @@ describe('sequence', () => {
       'done',
     ]);
     expect(coreSequence({ ...facts, adminSteps: { aiProvider: false, whoCanJoin: true } })).toEqual(
-      ['welcome', 'languages', 'permissions', 'upload', 'who-can-join', 'done'],
+      ['welcome', 'languages', 'speech-model', 'permissions', 'upload', 'who-can-join', 'done'],
     );
     expect(coreSequence({ ...facts, adminSteps: { aiProvider: true, whoCanJoin: false } })).toEqual(
-      ['welcome', 'languages', 'permissions', 'upload', 'ai-provider', 'done'],
+      ['welcome', 'languages', 'speech-model', 'permissions', 'upload', 'ai-provider', 'done'],
     );
+  });
+
+  it('AMemberRunsSixStepsAndAnAdminEight', () => {
+    expect(coreSequence(facts)).toHaveLength(6);
+    const admin = { ...facts, isAdmin: true, adminSteps: { aiProvider: true, whoCanJoin: true } };
+    expect(coreSequence(admin)).toHaveLength(8);
+    const sequence = coreSequence(facts);
+    expect(sequence.indexOf('speech-model')).toBe(sequence.indexOf('languages') + 1);
   });
 
   it('WizardOpensOnlyWhenSignedInAndNotSeen', () => {

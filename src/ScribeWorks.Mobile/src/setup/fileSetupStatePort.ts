@@ -1,12 +1,12 @@
 import { File, Paths } from 'expo-file-system';
 import { emptySetupState } from '../core/setup/setupStore';
 import type { SetupState } from '../core/setup/types';
-import type { SetupStatePort } from './storedSetupStore';
+import type { SetupStatePort, StoredSetupState } from './storedSetupStore';
 
 // Reads what a saved file holds; anything missing or of the wrong kind falls back to the empty state's value.
-export function parseSetupState(value: unknown): SetupState | null {
+export function parseSetupState(value: unknown): StoredSetupState | null {
   if (!value || typeof value !== 'object') return null;
-  const v = value as Partial<SetupState>;
+  const v = value as Partial<StoredSetupState>;
   const steps: SetupState['steps'] = {};
   if (v.steps && typeof v.steps === 'object') {
     for (const [id, outcome] of Object.entries(v.steps)) {
@@ -19,6 +19,7 @@ export function parseSetupState(value: unknown): SetupState | null {
     stoppedAt: typeof v.stoppedAt === 'string' ? v.stoppedAt : null,
     cardDismissed: v.cardDismissed === true,
     testRecordingId: typeof v.testRecordingId === 'string' ? v.testRecordingId : null,
+    ...(typeof v.version === 'number' ? { version: v.version } : {}),
   };
 }
 

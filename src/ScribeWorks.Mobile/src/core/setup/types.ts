@@ -1,5 +1,6 @@
 // Setup state and the card rule's inputs (K3). Pure types: nothing here reads the phone.
-export type CoreStepId = 'welcome' | 'languages' | 'permissions' | 'upload' | 'done';
+export type CoreStepId =
+  'welcome' | 'languages' | 'speech-model' | 'permissions' | 'upload' | 'done';
 export type AdminStepId = 'ai-provider' | 'who-can-join';
 export type OptionalStepId = 'cleanup' | 'speakers' | 'vocabulary' | 'quick-start' | 'when-it-runs';
 export type StepId = CoreStepId | AdminStepId | OptionalStepId;
@@ -24,6 +25,7 @@ export interface SetupFacts {
   // The selected model was never downloaded: not ready, not downloading, not failed.
   modelMissing: boolean;
   micAllowed: boolean;
+  // Any recording language is on.
   languageSet: boolean;
   // Null for a member, or when the admin setup call failed: no admin steps.
   adminSteps: { aiProvider: boolean; whoCanJoin: boolean } | null;
