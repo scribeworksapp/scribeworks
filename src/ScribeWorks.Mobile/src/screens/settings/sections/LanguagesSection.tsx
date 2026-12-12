@@ -3,19 +3,14 @@ import { StyleSheet, View } from 'react-native';
 import { whisperLanguages } from '../../../models/modelCatalog';
 import { languageName } from '../../../setup/bestModel';
 import { SettingsAnchor } from '../../../settings/SettingsAnchor';
-import {
-  sectionTestId,
-  type SearchEntry,
-  type SectionModule,
-  type SectionProps,
-} from '../../../settings/types';
+import { sectionTestId, type SearchEntry, type SectionModule } from '../../../settings/types';
 import { radius, SettingsRow, useTheme } from '../../../theme';
 import { OptionSheet } from '../OptionSheet';
 import { useModelStore } from './modelControls';
 
 // Settings › Languages you record in: today one Language row, for Whisper models. On Parakeet it is greyed (English only).
 // TODO: SCR-1128's list of languages replaces this file; a wizard step draws it the same way, so nothing else changes.
-export function LanguagesSection(_props: SectionProps) {
+export function LanguagesSection() {
   const { colors } = useTheme();
   const models = useModelStore();
   const [picking, setPicking] = useState(false);

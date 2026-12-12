@@ -84,7 +84,9 @@ describe('LanguagesStep', () => {
     const models = storeWith('ready');
     await showStep(models, props('again'));
     // The step's list has two radios; Settings' section has one button row.
-    expect(screen.getAllByRole('radio', { name: /Whisper small|Parakeet TDT 0.6B/ })).toHaveLength(2);
+    expect(screen.getAllByRole('radio', { name: /Whisper small|Parakeet TDT 0.6B/ })).toHaveLength(
+      2,
+    );
     expect(screen.getAllByRole('button', { name: /^Whisper small,/ })).toHaveLength(1);
   });
 
