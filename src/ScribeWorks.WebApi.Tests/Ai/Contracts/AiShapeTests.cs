@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using ScribeWorks.WebApi.Features.Ai.Contracts;
+using ScribeWorks.WebApi.Features.Ai.Setup;
 using ScribeWorks.WebApi.Tests.Contracts;
 
 namespace ScribeWorks.WebApi.Tests.Ai.Contracts;
@@ -145,6 +146,18 @@ public class AiShapeTests
     public void UsageMember_ShouldMatchItsRecord()
     {
         RoundTrip<UsageView>("ai/usage-member.json").ShouldNotBeNull();
+    }
+
+    [Test]
+    public void QuickSetupRequest_ShouldMatchItsRecord()
+    {
+        RoundTrip<QuickSetupRequest>("ai/quick-setup-request.json").ShouldNotBeNull();
+    }
+
+    [Test]
+    public void QuickSetup_ShouldMatchItsRecord()
+    {
+        RoundTrip<QuickSetupView>("ai/quick-setup.json").ShouldNotBeNull();
     }
 
     [Test]

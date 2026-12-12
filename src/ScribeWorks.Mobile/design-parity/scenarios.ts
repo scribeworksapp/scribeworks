@@ -1,5 +1,22 @@
 // One scenario per phone screen. Each task's scenarios live in its own file under areas/ (and scr861/, scr14/); this file
 // only joins them. Seed helpers are in seeds.ts.
+import { scenarios as adminAiAreaScenarios } from './areas/admin-ai';
+import { scenarios as adminJoinAreaScenarios } from './areas/admin-join';
+import { scenarios as combinedAreaScenarios } from './areas/combined';
+import { scenarios as settingsAboutAreaScenarios } from './areas/settings-about';
+import { scenarios as settingsAccountAreaScenarios } from './areas/settings-account';
+import { scenarios as settingsProcessingAreaScenarios } from './areas/settings-processing';
+import { scenarios as settingsRecordingAreaScenarios } from './areas/settings-recording';
+import { scenarios as settingsSearchAreaScenarios } from './areas/settings-search';
+import { scenarios as setupCardAreaScenarios } from './areas/setup-card';
+import { scenarios as setupCleanupAreaScenarios } from './areas/setup-cleanup';
+import { scenarios as setupDoneAreaScenarios } from './areas/setup-done';
+import { scenarios as setupLanguagesAreaScenarios } from './areas/setup-languages';
+import { scenarios as setupPermissionsAreaScenarios } from './areas/setup-permissions';
+import { scenarios as setupSpeakersAreaScenarios } from './areas/setup-speakers';
+import { scenarios as setupVocabularyAreaScenarios } from './areas/setup-vocabulary';
+import { scenarios as setupWelcomeAreaScenarios } from './areas/setup-welcome';
+import { scenarios as setupWhenAreaScenarios } from './areas/setup-when';
 import { scenarios as lockstartButtonsAreaScenarios } from './areas/lockstart-buttons';
 import { scenarios as navAreaScenarios } from './areas/nav';
 import { scenarios as recFormsAreaScenarios } from './areas/rec-forms';
@@ -13,9 +30,6 @@ import { scenarios as recTranscriptAreaScenarios } from './areas/rec-transcript'
 import { scenarios as recordAreaScenarios } from './areas/record';
 import { scenarios as recorderAreaScenarios } from './areas/recorder';
 import { scenarios as recordingsAreaScenarios } from './areas/recordings';
-import { scenarios as settingsLowerAreaScenarios } from './areas/settings-lower';
-import { scenarios as settingsParityAreaScenarios } from './areas/settings-parity';
-import { scenarios as settingsTopAreaScenarios } from './areas/settings-top';
 import { scenarios as sharedAreaScenarios } from './areas/shared';
 import { scenarios as sourcesSigninAreaScenarios } from './areas/sources-signin';
 import { scenarios as themeChromeAreaScenarios } from './areas/theme-chrome';
@@ -47,9 +61,23 @@ export const scenarios: Record<(typeof screenNames)[number], Scenario> = {
   ...recordAreaScenarios,
   ...recorderAreaScenarios,
   ...recordingsAreaScenarios,
-  ...settingsLowerAreaScenarios,
-  ...settingsParityAreaScenarios,
-  ...settingsTopAreaScenarios,
+  ...adminAiAreaScenarios,
+  ...adminJoinAreaScenarios,
+  ...combinedAreaScenarios,
+  ...settingsAboutAreaScenarios,
+  ...settingsAccountAreaScenarios,
+  ...settingsProcessingAreaScenarios,
+  ...settingsRecordingAreaScenarios,
+  ...settingsSearchAreaScenarios,
+  ...setupCardAreaScenarios,
+  ...setupCleanupAreaScenarios,
+  ...setupDoneAreaScenarios,
+  ...setupLanguagesAreaScenarios,
+  ...setupPermissionsAreaScenarios,
+  ...setupSpeakersAreaScenarios,
+  ...setupVocabularyAreaScenarios,
+  ...setupWelcomeAreaScenarios,
+  ...setupWhenAreaScenarios,
   ...sharedAreaScenarios,
   ...sourcesSigninAreaScenarios,
   ...themeChromeAreaScenarios,

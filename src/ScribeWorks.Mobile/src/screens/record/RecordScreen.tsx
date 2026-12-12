@@ -1,4 +1,4 @@
-import { Stack, useRouter } from 'expo-router';
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, Linking, Platform, StyleSheet, Text, TextInput, View } from 'react-native';
 import Animated, {
@@ -37,6 +37,9 @@ type Problem = { kind: 'permission'; canAskAgain: boolean } | { kind: 'error'; m
 const BARS = 80;
 const TICK_MS = 100;
 const BOOKMARKED_MS = 1500;
+// A test recording (D8) stops by itself here.
+const TEST_MS = 30_000;
+const TEST_TITLE = 'Test recording';
 const BAR_WIDTH = 2;
 const BAR_STEP = 4; // a bar and the 2 dp gap after it
 const BAR_MAX = 96; // the tallest bar: 6 dp plus the full 90 dp of level
@@ -47,7 +50,9 @@ const BAR_MAX = 96; // the tallest bar: 6 dp plus the full 90 dp of level
 export function RecordScreen() {
   const { colors } = useTheme();
   const router = useRouter();
-  const { mic, cardPermission, lockedSync, lockedSyncSettings } = useServices();
+  const { mic, cardPermission, lockedSync, lockedSyncSettings, setup } = useServices();
+  // /record?test=1, opened from the wizard's Done step (D8, K8).
+  const test = useLocalSearchParams<{ test?: string }>().test === '1';
   const [status, setStatus] = useState<RecorderStatus>(() => mic.status());
   const [saving, setSaving] = useState(false);
   const [starting, setStarting] = useState(false);
@@ -62,6 +67,11 @@ export function RecordScreen() {
   const left = useRef(false);
   const savingRef = useRef(false);
   const lastElapsed = useRef(-1);
+  const autoStopped = useRef(false);
+  // True only once this screen has started a recording in test mode; a recording already running is left alone.
+  const ownTest = useRef(false);
+  const [ownTestShown, setOwnTestShown] = useState(false);
+  const stopRef = useRef<() => Promise<void>>(async () => undefined);
   const sampleCount = useRef(0);
 
   const active = status.phase !== 'idle';
@@ -98,6 +108,15 @@ export function RecordScreen() {
         return;
       }
       wasActive.current = true;
+      if (
+        ownTest.current &&
+        next.elapsedMs >= TEST_MS &&
+        !autoStopped.current &&
+        !savingRef.current
+      ) {
+        autoStopped.current = true;
+        void stopRef.current();
+      }
       if (next.meteringDb !== null && next.elapsedMs !== lastElapsed.current) {
         lastElapsed.current = next.elapsedMs;
         const sample = {
@@ -149,6 +168,11 @@ export function RecordScreen() {
       return;
     }
     setStarting(false);
+    if (test) {
+      ownTest.current = true;
+      setOwnTestShown(true);
+      mic.setTitle(TEST_TITLE);
+    }
     observe(mic.status());
     try {
       await cardPermission.askOnce();
@@ -196,7 +220,8 @@ export function RecordScreen() {
     savingRef.current = true;
     setSaving(true);
     try {
-      await mic.stop();
+      const recording = await mic.stop();
+      if (ownTest.current) await setup.setTestRecording(recording.id);
       leave();
     } catch (error) {
       fail('Recording could not be saved. The audio so far is kept on this phone.', error);
@@ -204,6 +229,8 @@ export function RecordScreen() {
       setSaving(false);
     }
   };
+
+  stopRef.current = stop;
 
   const nameIt = () => {
     setMenuOpen(false);
@@ -254,6 +281,14 @@ export function RecordScreen() {
         </View>
       )}
 
+      {ownTestShown && (
+        <Text
+          testID="record-test-note"
+          style={[type.small, styles.testNote, { color: colors.inkMuted }]}
+        >
+          Test · stops at 0:30
+        </Text>
+      )}
       <View style={styles.statusRow}>
         {active && (
           <View
@@ -506,6 +541,7 @@ const styles = StyleSheet.create({
   bannerSlot: { alignSelf: 'stretch', marginTop: space.s, marginBottom: space.s },
   count: { flexDirection: 'row', alignItems: 'center', gap: space.xs, marginTop: space.xs },
   countText: { ...type.body },
+  testNote: { marginTop: space.l },
   statusRow: { flexDirection: 'row', alignItems: 'center', gap: space.s, marginTop: space.l },
   dot: { width: 8, height: 8, borderRadius: 4 },
   status: { ...type.caption, fontFamily: fonts.bold, letterSpacing: 1.8 },

@@ -1,0 +1,4 @@
+{
+  "aiProvider": { "show": false, "reason": "configured", "providerName": "OpenRouter" },
+  "whoCanJoin": { "show": false, "reason": "not_google" }
+}

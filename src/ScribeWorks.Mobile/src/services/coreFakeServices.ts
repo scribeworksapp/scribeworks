@@ -17,7 +17,9 @@ import { createFakeCardPermission } from '../core/recorder/fakeCardPermission';
 import { createFakeLockStartSetup } from '../core/recorder/fakeLockStartSetup';
 import { createFakeMicSource } from '../core/recorder/fakeMicSource';
 import { createFakeRecordingsRepo } from '../core/recordings/fakeRecordingsRepo';
+import { createFakePermissions } from '../core/permissions/fakePermissions';
 import { createFakeSessionStore } from '../core/session/fakeSessionStore';
+import { createFakeSetupStore } from '../core/setup/fakeSetupStore';
 import {
   createFakeDeviceDiscovery,
   createFakeDeviceSources,
@@ -39,6 +41,7 @@ import { createFakeVoiceProfileApi } from '../core/voice/fakeVoiceProfileApi';
 import { createFakeVocabularyStore } from '../core/vocabulary/fakeVocabularyStore';
 import { createFakeRecordingsApi, createFakeUploadSettings } from '../core/upload/fakeUpload';
 import { createFakeAgentsApi } from '../agents/fakeAgentsApi';
+import { createFakeAdminSetupApi } from '../core/admin/fakeAdminSetupApi';
 import { createFakeAiApi } from '../core/ai/fakeAiApi';
 import { createFakeWebhooksApi } from '../core/webhooks/fakeWebhooksApi';
 import { createFakeAuthHeaderSource } from '../auth/fakeAuthHeaderSource';
@@ -59,6 +62,7 @@ export function createCoreFakeServices(): Services {
     webhooks: createFakeWebhooksApi(),
     agents: createFakeAgentsApi(),
     ai: createFakeAiApi(),
+    adminSetup: createFakeAdminSetupApi(),
     session,
     entraSignIn: createFakeEntraSignIn(),
     entraTokens: createFakeEntraTokenStore({ refreshToken: null, access: null }),
@@ -74,6 +78,8 @@ export function createCoreFakeServices(): Services {
     deviceDiscovery: createFakeDeviceDiscovery(),
     sources: createFakeSources(),
     pipeline: createFakePipeline(),
+    setup: createFakeSetupStore(),
+    permissions: createFakePermissions(),
     mic: createFakeMicSource(),
     cardPermission: createFakeCardPermission(),
     lockStart: createFakeLockStartSetup(),

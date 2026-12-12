@@ -102,11 +102,12 @@ public class UserAccounts(
         }
         if (!await UsersMatchingEmail(email).AnyAsync() && !await IsBootstrapAdminAsync(email))
         {
-            if (IsAllowedDomain(email))
+            var state = await signUp.GetAsync();
+            if (IsAllowedDomain(email, state))
             {
                 return await SeenAsync(new SignInOutcome(SignInResult.SignedIn, await CreateApprovedAsync(email, name, photoUrl, isAdmin: false)));
             }
-            if (signUp.Mode == SignUpSettings.MODE_INVITE_ONLY)
+            if (state.Mode == SignUpSettings.MODE_INVITE_ONLY)
             {
                 return SignInOutcome.Of(SignInResult.NotInvited);
             }
@@ -317,8 +318,8 @@ public class UserAccounts(
         return user;
     }
 
-    private bool IsAllowedDomain(string email)
-        => email.LastIndexOf('@') is >= 0 and var at && signUp.AllowedDomains.Contains(email[(at + 1)..]);
+    private static bool IsAllowedDomain(string email, SignUpState state)
+        => email.LastIndexOf('@') is >= 0 and var at && state.AllowedDomains.Contains(email[(at + 1)..]);
 
     // D31: a sign-in that ended as SignedIn for an Approved person counts as use.
     private async Task<SignInOutcome> SeenAsync(SignInOutcome outcome)

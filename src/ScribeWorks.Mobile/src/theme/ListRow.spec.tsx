@@ -29,6 +29,20 @@ describe('ListRow', () => {
     expect(screen.getByTestId('without')).toHaveStyle({ height: 48 });
   });
 
+  it('SettingsRow: a wrapped description is not cut and the row can grow', async () => {
+    await render(
+      <>
+        <SettingsRow testID="cut" title="Background" description="One line" />
+        <SettingsRow testID="wrapped" title="Background" description="Whole text" wrapDescription />
+      </>,
+    );
+
+    expect(screen.getByText('One line').props.numberOfLines).toBe(1);
+    expect(screen.getByText('Whole text').props.numberOfLines).toBeUndefined();
+    expect(screen.getByTestId('wrapped')).toHaveStyle({ minHeight: 56 });
+    expect(screen.getByTestId('wrapped')).not.toHaveStyle({ height: 56 });
+  });
+
   it('ListRow: disabled dims and ignores a press', async () => {
     const onPress = jest.fn();
     await render(<ListRow testID="row" title="Model" disabled onPress={onPress} />);

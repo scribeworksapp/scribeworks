@@ -7,6 +7,7 @@ import notoRegular from '@expo-google-fonts/noto-sans/400Regular/NotoSans_400Reg
 import notoSemiBold from '@expo-google-fonts/noto-sans/600SemiBold/NotoSans_600SemiBold.ttf?url';
 import { FeedbackRoot } from '../src/theme/FeedbackRoot';
 import { PhoneChrome } from './chrome';
+import { harness } from './harnessState';
 import { scenarios } from './scenarios';
 
 // The icon font and the four Noto Sans weights the app loads at startup, by the family names in src/theme (`fonts`).
@@ -33,6 +34,7 @@ async function main() {
   const phone = document.getElementById('phone')!;
   if (!scenario) return void (phone.dataset.ready = `unknown screen ${name}`);
   await Promise.all(faces.map(([family]) => document.fonts.load(`16px ${family}`, 'Aa\u{F0000}')));
+  harness.params = { ...scenario.params };
   const overrides = (await scenario.seed?.()) ?? {};
   const { Screen } = scenario;
   // No StrictMode: the app doesn't use it, and react-native-web's Modal loses its portal when its effects run twice

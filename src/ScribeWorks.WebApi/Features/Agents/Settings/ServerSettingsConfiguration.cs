@@ -14,6 +14,8 @@ public sealed class ServerSettingsConfiguration : IEntityTypeConfiguration<Serve
         settings.Property(s => s.VoiceProfilesEnabled).HasDefaultValue(false);
         settings.Property(s => s.VoiceUnusedMonths).HasDefaultValue(ServerSettings.VOICE_UNUSED_MONTHS_DEFAULT).HasSentinel(ServerSettings.VOICE_UNUSED_MONTHS_DEFAULT);
         settings.Property(s => s.VoicePolicyUrl).HasMaxLength(ServerSettings.VOICE_POLICY_URL_MAX);
+        settings.Property(s => s.SignUpMode).HasMaxLength(20);
+        settings.Property(s => s.AllowedDomains).HasMaxLength(ServerSettings.ALLOWED_DOMAINS_MAX);
         settings.ToTable(table =>
         {
             table.HasCheckConstraint("CK_ServerSettings_VoicePolicyUrl_Length", $"length(\"VoicePolicyUrl\") <= {ServerSettings.VOICE_POLICY_URL_MAX}");

@@ -47,6 +47,7 @@ import { ButtonsScreen } from '../src/screens/settings/ButtonsScreen';
 import { LockStartScreen } from '../src/screens/settings/LockStartScreen';
 import type { PhoneMaker } from '../src/core/recorder/phoneShortcuts';
 import { VocabularyScreen } from '../src/screens/settings/VocabularyScreen';
+import { GroupScreen } from '../src/screens/settings/GroupScreen';
 import { SettingsScreen } from '../src/screens/settings/SettingsScreen';
 import { SharedScreen } from '../src/screens/shared/SharedScreen';
 import { SignInScreen } from '../src/screens/signIn/SignInScreen';
@@ -307,8 +308,8 @@ export async function seedSignedIn(): Promise<Partial<Services>> {
     deviceId: 'd1',
     me: {
       signedIn: true,
-      name: 'Joel Dickson',
-      email: 'joel@example.com',
+      name: 'Priya Shah',
+      email: 'priya@example.com',
       photoUrl: null,
       state: 'approved',
       isAdmin: false,
@@ -561,10 +562,10 @@ export async function typeWriteAs(): Promise<void> {
   await new Promise((resolve) => setTimeout(resolve, 400));
 }
 
-// Scrolls Settings so the Clean-up group sits at the bottom of the phone, as in the P10 mock-up.
+// Scrolls the open Settings group so the Clean-up section sits at the bottom of the phone, as in the P10 mock-up.
 export async function scrollToCleanup(): Promise<void> {
   await new Promise((resolve) => setTimeout(resolve, 150));
-  const page = document.querySelector<HTMLElement>('[data-testid="screen-p6-settings"]');
+  const page = document.querySelector<HTMLElement>('[data-testid="screen-settings-group"]');
   const group = document.querySelector<HTMLElement>('[data-testid="section-settings-cleanup"]');
   if (page && group)
     page.scrollTop +=
@@ -572,10 +573,10 @@ export async function scrollToCleanup(): Promise<void> {
   await new Promise((resolve) => setTimeout(resolve, 50));
 }
 
-// Scrolls Settings so the While-the-phone-is-locked group sits at the bottom of the phone, under Upload.
+// Scrolls the open Settings group so the While-the-phone-is-locked section sits at the bottom of the phone, under Upload.
 export async function scrollToLockedSync(): Promise<void> {
   await new Promise((resolve) => setTimeout(resolve, 150));
-  const page = document.querySelector<HTMLElement>('[data-testid="screen-p6-settings"]');
+  const page = document.querySelector<HTMLElement>('[data-testid="screen-settings-group"]');
   const group = document.querySelector<HTMLElement>('[data-testid="section-settings-locked-sync"]');
   if (page && group)
     page.scrollTop +=
@@ -583,10 +584,10 @@ export async function scrollToLockedSync(): Promise<void> {
   await new Promise((resolve) => setTimeout(resolve, 50));
 }
 
-// Scrolls Settings to the bottom, where the Integrations section is.
+// Scrolls the open Settings group to the bottom, where the Webhooks section is.
 export async function scrollToIntegrations(): Promise<void> {
   await new Promise((resolve) => setTimeout(resolve, 150));
-  const page = document.querySelector<HTMLElement>('[data-testid="screen-p6-settings"]');
+  const page = document.querySelector<HTMLElement>('[data-testid="screen-settings-group"]');
   if (page) page.scrollTop = page.scrollHeight;
   await new Promise((resolve) => setTimeout(resolve, 50));
 }
@@ -728,6 +729,7 @@ export const writeAsSheet = () =>
 
 export {
   ButtonsScreen,
+  GroupScreen,
   LockStartScreen,
   PlaudConnectScreen,
   PlaudDeviceScreen,

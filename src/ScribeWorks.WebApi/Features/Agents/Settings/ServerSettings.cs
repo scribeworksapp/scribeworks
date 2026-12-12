@@ -11,6 +11,8 @@ public class ServerSettings
 
     public const int VOICE_POLICY_URL_MAX = 500;
 
+    public const int ALLOWED_DOMAINS_MAX = 4000;
+
     public const int VOICE_UNUSED_MONTHS_DEFAULT = 12;
 
     // The admin switch for voice profiles (off until an admin turns it on), how many months a profile may go unused before it
@@ -20,4 +22,9 @@ public class ServerSettings
     public int VoiceUnusedMonths { get; set; } = VOICE_UNUSED_MONTHS_DEFAULT;
 
     public string? VoicePolicyUrl { get; set; }
+
+    // The sign-up mode ("approval" or "invite_only") and the allowed domains (comma-separated) an admin saved; null = never set.
+    public string? SignUpMode { get; set; }
+
+    public string? AllowedDomains { get; set; }
 }

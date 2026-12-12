@@ -9,7 +9,6 @@ import type { Scenario } from '../scenarios';
 import { scenarios as speakersScenarios } from '../scr861/speakers';
 
 export const names = [
-  'scr14-p1-settings-voice-profile',
   'scr14-p2-consent-sheet',
   'scr14-p3-read-part-2',
   'scr14-p3-part-not-kept',
@@ -76,17 +75,15 @@ async function signedIn(): Promise<Partial<Services>> {
 }
 
 // The voice profile API and print store as fakes, with the page of a V2 golden.
-async function seedPage(name: GoldenName) {
+export async function seedPage(name: GoldenName) {
   const { createFakeVoiceProfileApi } = await import('../../src/core/voice/fakeVoiceProfileApi');
   const { createFakeVoicePrintStore } = await import('../../src/core/voice/fakeVoicePrintStore');
   const voiceProfile = createFakeVoiceProfileApi({ pageResult: await golden(name) });
   return { ...(await signedIn()), voiceProfile, voicePrints: createFakeVoicePrintStore() };
 }
 
-const settings = () => import('../../src/screens/settings/SettingsScreen');
 const profile = () => import('../../src/screens/voice/VoiceProfileScreen');
 const read = () => import('../../src/screens/voice/ReadPassageScreen');
-let SettingsScreen: Awaited<ReturnType<typeof settings>>['SettingsScreen'];
 let VoiceProfileScreen: Awaited<ReturnType<typeof profile>>['VoiceProfileScreen'];
 let ReadPassageScreen: Awaited<ReturnType<typeof read>>['ReadPassageScreen'];
 
@@ -155,7 +152,7 @@ async function finishAndTest(): Promise<void> {
 }
 
 // Scrolls Settings so the Voice profile row is in view.
-async function scrollToVoiceRow(): Promise<void> {
+export async function scrollToVoiceRow(): Promise<void> {
   await frame();
   const row = await until(byTestId('voice-profile-row'));
   row.scrollIntoView({ block: 'center' });
@@ -178,14 +175,6 @@ async function ownerOnSpeakersP3(): Promise<Partial<Services>> {
 }
 
 export const scenarios: Record<(typeof names)[number], Scenario> = {
-  'scr14-p1-settings-voice-profile': {
-    Screen: () => createElement(SettingsScreen),
-    seed: async () => {
-      ({ SettingsScreen } = await settings());
-      return seedPage('ready');
-    },
-    after: scrollToVoiceRow,
-  },
   'scr14-p2-consent-sheet': {
     Screen: () => createElement(VoiceProfileScreen),
     seed: () => seedProfileScreen('none'),

@@ -68,6 +68,10 @@ export interface LockedSyncNative {
   openCardSettings(): void;
   isHot(): boolean;
   continuedSupported(): boolean;
+  // Android only (not exported on iOS, so check before calling): whether the app is exempt from battery optimisation.
+  isIgnoringBatteryOptimizations?(): boolean;
+  // Android only: opens the system's battery-optimisation list, or the app's details page when that is unavailable.
+  openBatteryOptimizationSettings?(): void;
   // Android queues events until the first listener attaches, then flushes them.
   addListener<E extends keyof LockedSyncEvents>(
     event: E,

@@ -3,6 +3,7 @@ import { createLiveConnection } from '@scribeworks/core';
 import { createAuthHeaderSource } from '../auth/createAuthHeaderSource';
 import { createEntraSignIn } from '../signIn/entra/expoEntraSignIn';
 import { createSecureEntraTokenStore } from '../signIn/entra/secureEntraTokenStore';
+import { createAdminSetup } from './adminSetup';
 import { createAi } from './ai';
 import { createApi } from './api';
 import { createHapticsSettings } from './hapticsSettings';
@@ -20,11 +21,13 @@ import { createMobileDataOnce } from './mobileDataOnce';
 import { createModels } from './models';
 import { createNearbyDevices } from './nearbyDevices';
 import { createPendingNames } from './pendingNames';
+import { createPermissions } from './permissions';
 import { createPipeline } from './pipeline';
 import { createPower } from './power';
 import { createRepo } from './repo';
 import type { Services } from './Services';
 import { createSession, sessionSecureOptions } from './session';
+import { createSetup } from './setup';
 import { createSources } from './sources';
 import { createSpeakerEngine } from './speakerEngine';
 import { createSpeakerModels } from './speakerModels';
@@ -93,6 +96,7 @@ export function createServices(): Services {
     webhooks: createWebhooks(session, authHeaders),
     agents: createAgents(session, authHeaders),
     ai: createAi(session, authHeaders),
+    adminSetup: createAdminSetup(session, authHeaders),
     session,
     entraSignIn,
     entraTokens,
@@ -108,6 +112,8 @@ export function createServices(): Services {
     deviceDiscovery: createDeviceDiscovery(),
     sources: createSources(),
     pipeline,
+    setup: createSetup(session),
+    permissions: createPermissions(cardPermission),
     mic: createMic(repo, pipeline),
     cardPermission,
     lockStart: createLockStart(cardPermission),

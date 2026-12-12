@@ -22,6 +22,7 @@ export const routeRules = {
   'signed-in': { kind: 'handoff', title: 'Signed in' },
   'entra-signed-in': { kind: 'handoff', title: 'Signed in' },
   record: { kind: 'task', title: 'New recording' },
+  setup: { kind: 'task', title: 'Set up' },
   shared: { kind: 'task', title: 'Shared file' },
   'plaud/connect': { kind: 'task', title: 'Connect a recorder' },
   'voice-profile-read': { kind: 'task', title: 'Voice profile' },
@@ -31,6 +32,7 @@ export const routeRules = {
   'plaud/[id]': { kind: 'drill-in', title: 'Recorder' },
   'shared-recording/[id]': { kind: 'drill-in', title: 'Shared recording', docksBottom: true },
   'buttons-and-shortcuts': { kind: 'drill-in', title: 'Buttons and shortcuts' },
+  'settings/[group]': { kind: 'drill-in', title: 'Settings' },
   'lock-screen-start': { kind: 'drill-in', title: 'Lock screen start' },
 } as const satisfies Record<string, RouteRule>;
 

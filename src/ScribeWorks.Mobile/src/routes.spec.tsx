@@ -10,6 +10,8 @@ import PlaudDevice from '../app/plaud/[id]';
 import PlaudConnect from '../app/plaud/connect';
 import Record from '../app/record';
 import Recording from '../app/recording/[id]';
+import Setup from '../app/setup';
+import SettingsGroup from '../app/settings/[group]';
 import Shared from '../app/shared';
 import Buttons from '../app/buttons-and-shortcuts';
 import LockScreenStart from '../app/lock-screen-start';
@@ -29,6 +31,12 @@ const routes = [
   { url: '/', file: 'index', component: IndexTab, testId: screenTestIds.recordings },
   { url: '/sources', file: 'sources', component: SourcesTab, testId: screenTestIds.sources },
   { url: '/settings', file: 'settings', component: SettingsTab, testId: screenTestIds.settings },
+  {
+    url: '/settings/languages',
+    file: 'settings/[group]',
+    component: SettingsGroup,
+    testId: screenTestIds.settingsGroup,
+  },
   { url: '/record', file: 'record', component: Record, testId: screenTestIds.record },
   {
     url: '/recording/r1',
@@ -48,6 +56,7 @@ const routes = [
     component: PlaudDevice,
     testId: screenTestIds.plaudDevice,
   },
+  { url: '/setup', file: 'setup', component: Setup, testId: screenTestIds.setup },
   { url: '/shared', file: 'shared', component: Shared, testId: screenTestIds.shared },
   {
     url: '/vocabulary',
@@ -117,7 +126,7 @@ describe('RootLayout', () => {
       ({ name }) => routeRules[name as keyof typeof routeRules].kind === 'task',
     );
 
-    expect(tasks).toHaveLength(5);
+    expect(tasks).toHaveLength(6);
     for (const { options } of tasks) {
       expect(options.presentation).toBe('modal');
       expect(options.animation).toBe('slide_from_bottom');

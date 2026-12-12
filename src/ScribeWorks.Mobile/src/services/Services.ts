@@ -7,6 +7,8 @@ import type { MicSource } from '../core/recorder/MicSource';
 import type { Pipeline, Stage } from '../core/pipeline/Pipeline';
 import type { RecordingsRepo } from '../core/recordings/RecordingsRepo';
 import type { SessionStore } from '../core/session/SessionStore';
+import type { SetupStore } from '../core/setup/types';
+import type { Permissions } from '../core/permissions/types';
 import type { DeviceDiscovery, DeviceSourcesRegistry } from '../core/sources/DeviceSource';
 import type { SpeakerRerun } from '../core/speakers/SpeakerRerun';
 import type { SpeakerRetry } from '../core/speakers/SpeakerRetry';
@@ -27,6 +29,7 @@ import type { ThermalPolicy } from '../core/transcribe/ThermalPolicy';
 import type { MobileDataOnce } from '../core/upload/MobileDataOnce';
 import type { LockedSyncNative } from '../../modules/lock-card';
 import type { VocabularyStore } from '../core/vocabulary/VocabularyStore';
+import type { AdminSetupApi } from '../core/admin/AdminSetupApi';
 import type { AiApi } from '../core/ai/AiApi';
 import type { AgentsApi } from '../agents/agentsApi';
 import type { VoicePrintStore } from '../core/voice/VoicePrintStore';
@@ -46,6 +49,8 @@ export interface Services {
   agents: AgentsApi;
   // The server's AI settings and a recording's AI card, read-only (SCR-6).
   ai: AiApi;
+  // The admin-only setup calls: what the first admin still has to set up, sign-up settings and quick AI setup (SCR-1132).
+  adminSetup: AdminSetupApi;
   session: SessionStore;
   entraSignIn: EntraSignIn;
   entraTokens: EntraTokenStore;
@@ -62,6 +67,9 @@ export interface Services {
   deviceDiscovery: DeviceDiscovery;
   sources: SourcesRegistry;
   pipeline: Pipeline;
+  // First-run setup state (SCR-1132), and the microphone, notification and background permissions.
+  setup: SetupStore;
+  permissions: Permissions;
   // The phone mic's recording session, and whether the lock-screen card can show; one instance per JS runtime.
   mic: MicSource;
   cardPermission: CardPermission;

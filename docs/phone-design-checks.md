@@ -15,6 +15,97 @@ platform after any change to `src/ScribeWorks.Mobile/src/theme/`, `routeRules.ts
 - The phone's font size is the default and Reduce Motion (Android: Remove animations; iPhone: Reduce Motion) is off.
 - Keep the mock-ups open next to the phone: `design/scr-1133-phone-density/png/` has each screen at 412 × 892 dp.
 
+## First-run setup
+
+The setup wizard and the grouped Settings screen (SCR-1132). Do this on both phones: an Android 15 or newer phone and an
+iPhone on a TestFlight build. Write pass or fail beside each line, with a note for a fail. Mark a line "n/a" and say why
+if the platform doesn't have it. A fail becomes a bug under SCR-1132.
+
+This script doesn't use the "Before you start" list. You need a build with no stored app data and no earlier sign-in
+(uninstall it, or on Android clear storage), two accounts on a self-hosted server (one admin, one ordinary), and a second
+server that is empty: no AI provider, and sign-in with Google. Have an OpenRouter key ready for 11.
+
+### Wizard
+
+1. Fresh install, first sign-in. Install the build and sign in. The wizard opens straight after sign-in, on Welcome,
+   without a trip through Recordings first. It lists Languages, Permissions, Upload and privacy and a test recording.
+2. Not now. On Welcome, tap "Not now". You land on Recordings with no question asked. Run setup again (see 17) before
+   you go on.
+3. Welcome, then Set up. Tap "Set up". The progress moves one step at a time. Every step before
+   the last has "Skip" and a close cross. The last step has "Later" and no cross.
+4. Languages. The language is pre-picked when the phone's language is one Whisper has, and Skip puts Detect back if you
+   didn't change it. "Best fit" marks Whisper small. Pick a language other than English: Parakeet is greyed with
+   "English only".
+5. Model download carries on. Leave "Download now" on, tap Next, and carry on to the end of the wizard. The download
+   keeps going after the wizard closes. Its progress shows in Settings › Languages & transcription. Recording works
+   meanwhile. Turn the phone's Wi-Fi off before tapping Next on a second run: the download doesn't start, and the
+   "Finish setting up" card on Recordings has a Speech model row that starts it.
+6. Closing midway and reopening. On a fresh run, set a language, tap Next to reach Permissions, then swipe the app
+   away in the app switcher and reopen it. You land on Recordings, not in the wizard. The language you set is still
+   set. Permissions and Upload and privacy are on the "Finish setting up" card as Recommended, with the optional steps
+   under them. Languages isn't on it.
+7. Closing with the cross. On a fresh run, tap the cross on Permissions. A "Stop setting up?" sheet offers "Keep going"
+   and "Stop for now". Keep going returns to the step. Stop for now goes to Recordings with the unreached steps on the
+   card. Android: the back button does the same as the cross.
+8. Permissions, the system prompts. Android 15 or newer: Allow on Microphone and Notifications opens the system prompt
+   for each, after the step has explained it. iPhone: the same two prompts, and no "Run in the background" row. Allow
+   both: the rows read "Allowed".
+9. Permission refused for good. Uninstall and start again. Refuse the microphone prompt (Android: twice, so the system
+   stops asking). The row reads "Not allowed" with an "Open settings" button. Tap it: the system's settings page for the
+   app opens. Allow the microphone there and return. The row reads "Allowed" without you leaving the step. Next works
+   whichever way a permission is set. Repeat with Notifications. If the microphone stays refused, the "Finish setting up"
+   card keeps a Permissions item, and Record explains why it can't start.
+10. Battery setting (Android only). On "Run in the background", tap Allow. The system's battery-optimisation page opens.
+    Allow ScribeWorks there and come back. The row reads "Allowed". Turn it off in the system page and come back: the
+    row has its "Allow" button again. n/a on iPhone.
+11. Upload and privacy. Both switches ("Upload audio", "Use mobile data") move at once. Change one here, then open
+    Settings › Processing & upload: it shows the same value. Change it there and run setup again: the step shows the
+    new value.
+12. The test recording. On the last step tap "Record a test" and talk. The Record screen says "Test · stops at 0:30" and
+    stops by itself at 30 seconds. The recording is called "Test recording", it's transcribed like any other, and you can
+    delete it. On another run tap "Later": the wizard closes and nothing is recorded.
+13. Back on "You're set up". Android: press back on the last step. Setup finishes without a question and you land on
+    Recordings. n/a on iPhone, which has no back button.
+14. Back during the test recording. Android: press back while the test recording runs. You return to the wizard and
+    "Stop setting up?" doesn't open.
+15. A real recording is already running. Start a real recording and leave the Record screen. Run setup again, go to the
+    last step and tap "Record a test". The Record screen shows the real recording, without the "Test" line, and it
+    carries on past 30 seconds. Stop it: it's saved under its own name.
+
+### Existing installs and Run setup again
+
+16. Update over an existing install. On a phone that already has a signed-in older build, install this build over it.
+    No wizard opens. The "Finish setting up" card shows on Recordings only if a core step is unset (no speech model,
+    microphone not allowed, no language), and lists only those items.
+17. Run setup again. Settings › About & help › Run setup again. Every step opens showing your current values, and nothing
+    is reset. The cross closes it without the "Stop setting up?" sheet. The card on Recordings doesn't change. A
+    "Finish setting up" row in the same place brings the card back after you dismissed it.
+
+### Admin steps
+
+Sign in as an admin on the empty server.
+
+18. Seven steps. The wizard has seven: Welcome, Languages, Permissions, Upload and privacy, AI provider, Who can join,
+    and the last step. An ordinary account on the same server gets five.
+19. Check key. On the AI provider step choose OpenRouter, paste a real key and tap "Check key". A wrong key shows an
+    error and leaves the form editable. A good key succeeds. After it succeeds the form is locked, and it says where to
+    change the provider (on the web). Next moves on. Settings › Clean-up & summaries shows the provider.
+20. Who can join, from a Google account. The step offers the sign-up choices (people you approve, or only people you
+    invite) and Add a domain. Sign in as an admin whose address is on a company domain: "Add" plus your domain is a suggestion
+    you tap, and Next saves only what you added. Sign in as an admin with a gmail.com address: there is no
+    "Add gmail.com" suggestion. Settings › Account & server shows the same choices.
+21. Skipped on an environment-set server. On a server whose environment already sets the AI provider or the sign-up
+    mode, that step is left out and the wizard has fewer than seven.
+
+### Settings
+
+22. Search. In Settings type a word from a row (for example "charging" or "language") in "Search settings". Matching
+    rows appear with the match highlighted. Flip a switch in a result: it moves at once, and the group shows the same
+    value. Tap a result's name: it opens the group at that row.
+23. Needs attention. Refuse the microphone for good, or leave out the speech model. The group's summary line on the
+    Settings screen turns red ("Microphone not allowed", "No speech model yet") and a dot shows on the Settings tab.
+    Fix it and the dot goes. With nothing to fix there is no dot and no badge.
+
 ## 1. Pressed states
 
 Tap and hold each of these and look for a visible change on touch-down, within about 100 ms (a screen recording

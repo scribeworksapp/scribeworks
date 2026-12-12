@@ -3,7 +3,7 @@ import { Linking, PermissionsAndroid, Platform } from 'react-native';
 import { lockCardNative } from '../../modules/lock-card';
 import type { CardPermission } from '../core/recorder/CardPermission';
 
-const ASKED_KEY = 'lockCardAskedNotifications';
+export const ASKED_KEY = 'lockCardAskedNotifications';
 const ANDROID_13 = 33;
 
 // The lock-screen card needs notifications (Android) or Live Activities (iPhone). Android 13+ asks once per install;
