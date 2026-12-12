@@ -1,10 +1,11 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import * as Haptics from 'expo-haptics';
-import { Text } from 'react-native';
+import { Platform, Text } from 'react-native';
 import { Tappable } from './Tappable';
 
 describe('Tappable', () => {
   beforeEach(() => jest.clearAllMocks());
+  afterEach(() => jest.restoreAllMocks());
 
   it('Tappable: shows the pressed style while pressed', async () => {
     await render(
@@ -45,6 +46,46 @@ describe('Tappable', () => {
 
     const node = screen.getByTestId('t');
     expect(node.props.hitSlop).toEqual({ top: 10, bottom: 10, left: 10, right: 10 });
+  });
+
+  it('Tappable: on Android a round one sits in a View that clips its ripple to the circle (SCR-1203)', async () => {
+    jest.replaceProperty(Platform, 'OS', 'android');
+    await render(
+      <Tappable
+        testID="t"
+        style={{ width: 60, height: 60, borderRadius: 999, backgroundColor: 'red', margin: 4 }}
+      >
+        <Text>x</Text>
+      </Tappable>,
+    );
+
+    const node = screen.getByTestId('t');
+    expect(node.parent?.props.style).toEqual({
+      overflow: 'hidden',
+      width: 60,
+      height: 60,
+      borderRadius: 999,
+      margin: 4,
+    });
+    expect(node).toHaveStyle({ flexGrow: 1, borderRadius: 999, backgroundColor: 'red' });
+    expect(node).not.toHaveStyle({ width: 60 });
+  });
+
+  it('Tappable: a square one and an icon need no clipping View', async () => {
+    jest.replaceProperty(Platform, 'OS', 'android');
+    await render(
+      <>
+        <Tappable testID="square" style={{ width: 60, height: 60 }}>
+          <Text>x</Text>
+        </Tappable>
+        <Tappable testID="icon" shape="icon" style={{ width: 24, height: 24, borderRadius: 12 }}>
+          <Text>y</Text>
+        </Tappable>
+      </>,
+    );
+
+    expect(screen.getByTestId('square')).toHaveStyle({ width: 60 });
+    expect(screen.getByTestId('icon')).toHaveStyle({ width: 24, borderRadius: 12 });
   });
 
   it('Tappable: plays its haptic on press', async () => {

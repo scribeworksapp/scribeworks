@@ -3,6 +3,7 @@ import {
   Platform,
   Pressable,
   StyleSheet,
+  View,
   type GestureResponderEvent,
   type PressableProps,
   type StyleProp,
@@ -11,6 +12,7 @@ import {
 import Animated from 'react-native-reanimated';
 import { useHaptics, type HapticKind } from './haptics';
 import { durations, useReduceMotion } from './motion';
+import { isRounded, splitRoundedStyle } from './roundedClip';
 import { size } from './tokens';
 import { useTheme } from './useTheme';
 
@@ -29,7 +31,7 @@ export type TappableProps = Omit<PressableProps, 'style' | 'children'> & {
 
 const disabledOpacity = 0.4;
 
-// The one tappable thing: Android shows the system ripple; iOS and web dim to 0.6 and scales to 0.97 on press-in and eases
+// The one tappable thing: Android shows the system ripple, clipped to the corners; iOS and web dim to 0.6 and scales to 0.97 on press-in and eases
 // back on release. `busy` ignores presses, `disabled` dims, and an `icon` reaches a 44 x 44 hit area with hitSlop.
 export function Tappable({
   shape = 'surface',
@@ -83,7 +85,14 @@ export function Tappable({
       } as ViewStyle)
     : undefined;
 
-  return (
+  // Android clips a ripple to the Pressable's rectangle, so a rounded one sits in a View that clips to its corners
+  // (SCR-1203). The icon shape's ripple is borderless and round already.
+  const clip =
+    Platform.OS === 'android' && shape !== 'icon' && isRounded(flat)
+      ? splitRoundedStyle(flat)
+      : null;
+
+  const pressable = (
     <AnimatedPressable
       {...rest}
       testOnly_pressed={testOnly_pressed}
@@ -105,7 +114,7 @@ export function Tappable({
       }}
       accessibilityState={{ ...accessibilityState, busy, disabled: inert }}
       style={[
-        style,
+        clip ? clip.inner : style,
         transition,
         disabled && !busy ? { opacity: disabledOpacity } : undefined,
         dimPressed,
@@ -115,4 +124,5 @@ export function Tappable({
       {children}
     </AnimatedPressable>
   );
+  return clip ? <View style={clip.outer}>{pressable}</View> : pressable;
 }
