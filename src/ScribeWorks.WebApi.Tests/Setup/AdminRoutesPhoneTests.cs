@@ -1,5 +1,7 @@
 using System.Net;
+using ScribeWorks.WebApi.Tests.Ai.Setup;
 using ScribeWorks.WebApi.Tests.DeviceSessions;
+using ScribeWorks.WebApi.Tests.Summaries.Settings;
 
 namespace ScribeWorks.WebApi.Tests.Setup;
 
@@ -7,9 +9,15 @@ namespace ScribeWorks.WebApi.Tests.Setup;
 [TestFixture]
 public class AdminRoutesPhoneTests : DeviceSignInFixture
 {
+    private readonly FakeLlmHandler _llm = new();
+
+    // Quick setup adds a provider and reads its model list, so the "llm" socket answers like OpenRouter.
+    protected override Dictionary<string, HttpMessageHandler> NamedHandlers => new() { ["llm"] = _llm };
+
     [Test]
     public async Task AdminRoutes_WhenPhoneAdmin_Are200()
     {
+        QuickSetupStubs.RespondOpenRouter(_llm);
         using var phone = PhoneWith(SecretOf(await SignInPhoneAsync(Client)));
 
         (await phone.GetAsync("/api/app/admin/setup")).StatusCode.ShouldBe(HttpStatusCode.OK);

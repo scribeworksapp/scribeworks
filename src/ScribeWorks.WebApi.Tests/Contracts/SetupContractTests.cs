@@ -4,7 +4,9 @@ using System.Text.Json.Nodes;
 using ScribeWorks.WebApi.Features.Accounts.SignUp;
 using ScribeWorks.WebApi.Features.Ai.Setup;
 using ScribeWorks.WebApi.Infrastructure;
+using ScribeWorks.WebApi.Tests.Ai.Setup;
 using ScribeWorks.WebApi.Tests.Setup;
+using ScribeWorks.WebApi.Tests.Summaries.Settings;
 
 namespace ScribeWorks.WebApi.Tests.Contracts;
 
@@ -13,6 +15,11 @@ namespace ScribeWorks.WebApi.Tests.Contracts;
 [TestFixture]
 public class SetupContractTests : SetupHostFixture
 {
+    private readonly FakeLlmHandler _llm = new();
+
+    // Quick setup adds a provider and reads its model list, so the "llm" socket answers like OpenRouter.
+    protected override Dictionary<string, HttpMessageHandler> NamedHandlers => new(base.NamedHandlers) { ["llm"] = _llm };
+
     [Test]
     public async Task SetupContracts_AdminSetup_ShouldMatch()
     {
@@ -46,6 +53,7 @@ public class SetupContractTests : SetupHostFixture
     public async Task SetupContracts_QuickSetup_ShouldMatch()
     {
         ContractErrors.RoundTrip<QuickSetupRequest>("ai/quick-setup-request.json");
+        QuickSetupStubs.RespondOpenRouter(_llm);
 
         using var response = await Client.PostAsJsonAsync("/api/settings/ai/quick-setup", Golden.Load("ai/quick-setup-request.json"));
 
