@@ -85,6 +85,11 @@ async function serve(
       },
     }),
   );
+  await page.route('**/api/admin/sign-up', (route) =>
+    route.fulfill({
+      json: { ...(golden.signup as object), modeLocked: false, domainsLocked: false },
+    }),
+  );
   await page.route('**/api/admin/people/*/*', (route) => {
     const [, , , , id, action] = new URL(route.request().url()).pathname.split('/');
     calls.push(`${route.request().method()} ${action} ${id}`);
@@ -206,12 +211,16 @@ test('people: filter tabs show counts from the view and narrow the rows', async 
   await expect(component.getByRole('row', { name: /Tom Reyes/ })).toHaveCount(0);
 });
 
-test('people: the sign-up line names the mode and the allowed domains', async ({ mount, page }) => {
+test('people: the sign-up control shows the mode and the allowed domains', async ({
+  mount,
+  page,
+}) => {
   await serve(page, true);
   const component = await mount(<PeopleSectionStory />);
   await open(component);
 
-  await expect(component.getByText(/New people wait for approval/)).toContainText('acme.example');
+  await expect(component.getByRole('radio', { name: /People you approve/ })).toBeChecked();
+  await expect(component.getByRole('button', { name: 'Remove acme.example' })).toBeVisible();
 });
 
 test('people: disable from the menu, and enable a disabled person', async ({ mount, page }) => {

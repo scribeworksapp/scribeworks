@@ -18,7 +18,7 @@ import {
   visibleRows,
   type PeopleFilter,
 } from './people/peopleView';
-import { SignupLine } from './people/SignupLine';
+import { SignupControl } from './people/SignupControl';
 import { StatusPill } from './people/StatusPill';
 
 const TD = 'px-3 py-2.5';
@@ -118,7 +118,7 @@ export function PeopleSection({ onPendingChange }: Props) {
       <h2 id="people-heading" className="text-lg font-bold text-ink">
         People
       </h2>
-      {view && <SignupLine signup={view.signup} />}
+      <SignupControl />
       {error && (
         <p role="alert" className="text-meta text-danger">
           {error}
