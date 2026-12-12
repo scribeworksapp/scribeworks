@@ -55,4 +55,16 @@ public class OpenAiCompatibleClientTests
 
         failure.Failure.ProviderId.ShouldBe(ProviderId);
     }
+
+    [Test]
+    public async Task CompleteAsync_WhenTheRequestIsTooLong_ShouldSendPeopleToSettingsAi()
+    {
+        var rig = new LlmClientRig();
+        rig.Answer(HttpStatusCode.BadRequest, """{"error":{"message":"This model's maximum context length is 8192 tokens."}}""");
+
+        var failure = await Should.ThrowAsync<LlmFailureException>(() => rig.Client.CompleteAsync(Endpoint(), LlmClientRig.Hello, CancellationToken.None));
+
+        failure.Failure.Kind.ShouldBe(LlmFailureKind.ContextTooLong);
+        failure.Failure.Message.ShouldBe("model can't take a request this long. Lower the context window in Settings › AI.");
+    }
 }

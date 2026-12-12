@@ -296,6 +296,47 @@ export const seedSpeakersDone = () =>
     892,
   );
 
+// SCR-545: the P10 recording with its clean text on show. The clean lines belong to the speaker lines by index; a
+// filler is gone from one, a vocabulary fix is underlined in another, and a paragraph starts inside two turns.
+export async function seedSpeakersClean(): Promise<Partial<Services>> {
+  const seeded = await seedSpeakersDone();
+  const golden = doneGolden as RecordingSpeakers;
+  const wording: Record<number, string> = {
+    7: 'About a third never finish the second screen.',
+    12: "I can write that. Send me the screen and I'll have two options by Friday.",
+  };
+  const view: CleanupView = {
+    ...cleanup,
+    segments: golden.segments.map((line) => {
+      const text = wording[line.index] ?? line.text;
+      const fixed = line.index === 16 ? text.indexOf('Markdown') : -1;
+      return {
+        index: line.index,
+        startMs: line.startMs,
+        timeLabel: line.timeLabel,
+        text,
+        paragraphStart: [9, 11, 17].includes(line.index),
+        keptRaw: false,
+        fixes:
+          fixed >= 0
+            ? [
+                {
+                  start: fixed,
+                  end: fixed + 'Markdown'.length,
+                  heardAs: 'mark down',
+                  writeAs: 'Markdown',
+                  listLabel: 'Your vocabulary',
+                },
+              ]
+            : [],
+      };
+    }),
+  };
+  const api = apiWithNoSummary('server-1');
+  api.cleanups.set('server-1', view);
+  return { ...seeded, api };
+}
+
 // P13: the audio stayed on the phone, so the server has no speakers.
 export const seedNeedsAudio = () =>
   seedSpeakersRecording(

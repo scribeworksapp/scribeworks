@@ -152,4 +152,18 @@ public class CleanupEngineTests
         output.Segments.Single().Fixes.Single().WriteAs.ShouldBe("Dr. Nguyen");
         model.Calls[0][0].Content.ShouldContain("doctor nguyen -> Dr. Nguyen");
     }
+
+    [Test]
+    public async Task CleanupEngine_WhenModelReplacesAListedTerm_ShouldKeepThatSegmentRaw()
+    {
+        var term = new MergedTerm(Guid.NewGuid(), "Grafana", ["graph on a"], "mine", false, null);
+        var vocabulary = new MergedVocabulary([term], VocabularyResolver.StampOf([term]));
+        var raw = new RawSegment(0, 0, 1000, "we moved the graph on a dashboards to the new host");
+        var model = new ScriptedLlmClient((_, _) => "[0] We moved the Loki dashboards to the new host.");
+
+        var output = await Run(model, Input(segments: [raw], vocabulary: vocabulary));
+
+        output.KeptRawCount.ShouldBe(1);
+        output.Segments.Single().Text.ShouldBe("we moved the Grafana dashboards to the new host");
+    }
 }

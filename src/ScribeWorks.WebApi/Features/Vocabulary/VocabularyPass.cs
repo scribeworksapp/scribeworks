@@ -6,7 +6,8 @@ namespace ScribeWorks.WebApi.Features.Vocabulary;
 
 // Applies heard-as -> write-as pairs to text in code (D12), after the model, including to lines kept raw. Whole word and case
 // insensitive; a form of several words matches across single spaces; the longest form goes first; a form never matches inside
-// a word (letters, digits and an apostrophe or hyphen between them count as the word). Spelling-only terms have no forms and
+// a word (letters, digits and an apostrophe or hyphen between them count as the word; see WholeWordBoundary for scripts
+// written without spaces). Spelling-only terms have no forms and
 // are skipped. Fix offsets are into the returned text. A match that already reads as the write-as is left alone.
 public static partial class VocabularyPass
 {
@@ -27,9 +28,9 @@ public static partial class VocabularyPass
 
         var pattern = string.Join('|', byForm.Keys
             .OrderByDescending(f => f.Length).ThenBy(f => f, StringComparer.Ordinal)
-            .Select(f => string.Join(@"\ ", f.Split(' ').Select(Regex.Escape))));
+            .Select(f => WholeWordBoundary.Wrap(f, string.Join(@"\ ", f.Split(' ').Select(Regex.Escape)), hyphenRule: true)));
         var regex = new Regex(
-            $@"(?<![\p{{L}}\p{{N}}_])(?<![\p{{L}}\p{{N}}][-'’])(?:{pattern})(?![\p{{L}}\p{{N}}_])(?![-'’][\p{{L}}\p{{N}}])",
+            pattern,
             RegexOptions.IgnoreCase | RegexOptions.CultureInvariant,
             TimeSpan.FromSeconds(2));
 

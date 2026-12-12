@@ -4,7 +4,11 @@ import { createFakeSessionStore } from '../../core/session/fakeSessionStore';
 import type { RecordingsRepo } from '../../core/recordings/RecordingsRepo';
 import { createFakeUploadSettings } from '../../core/upload/fakeUpload';
 import { createFakeAuthHeaderSource } from '../../auth/fakeAuthHeaderSource';
-import { setupRecording as setup, setupWithSpeakers } from '../../test-support/recordingPage';
+import {
+  cleanupGolden,
+  setupRecording as setup,
+  setupWithSpeakers,
+} from '../../test-support/recordingPage';
 import type { IdentifyingLineProps } from './speakers/IdentifyingLine';
 import type { NameSpeakerSheetProps } from './speakers/NameSpeakerSheet';
 import type { NoSpeakersNoticeProps } from './speakers/NoSpeakersNotice';
@@ -233,4 +237,21 @@ describe('recording screen with speakers', () => {
       expect(mockProps.transcript).toBeUndefined();
     },
   );
+
+  it('Screen_WithSpeakersAndCleanText_ShouldSwitchTheLineTextBetweenCleanAndRaw', async () => {
+    await setupWithSpeakers({ cleanup: cleanupGolden('cleanup-ready') });
+
+    expect(await screen.findByText('We deploy it with', { exact: false })).toBeOnTheScreen();
+    expect(screen.queryByText('Line 1.')).toBeNull();
+    expect(screen.getAllByTestId('speaker-name-speaker-2').length).toBeGreaterThan(0);
+
+    await fireEvent.press(screen.getByText('Raw'));
+    expect(await screen.findByText('Line 1.')).toBeOnTheScreen();
+    expect(screen.queryByText('We deploy it with', { exact: false })).toBeNull();
+    expect(screen.getAllByTestId('speaker-name-speaker-2').length).toBeGreaterThan(0);
+
+    await fireEvent.press(screen.getByText('Clean'));
+    expect(await screen.findByText('We deploy it with', { exact: false })).toBeOnTheScreen();
+    expect(screen.getByText('Line 4.')).toBeOnTheScreen();
+  });
 });

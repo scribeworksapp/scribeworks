@@ -1,7 +1,7 @@
 import { memo, useCallback, useMemo, useRef } from 'react';
 import { FlatList, StyleSheet, Text, View, type ListRenderItem } from 'react-native';
 import { chromeText, FadeInRise, mono, space, Tappable, type, useTheme } from '../../theme';
-import { textParts, type TranscriptRow } from './cleanup/cleanSegments';
+import { cleanLinesByIndex, textParts, type TranscriptRow } from './cleanup/cleanSegments';
 import type { TranscriptLine } from './cleanup/LineActions';
 import { PlayingHighlight } from './PlayingHighlight';
 import { lineTags, tagName } from './languages/languageSummary';
@@ -34,6 +34,10 @@ export function TranscriptPane({ page }: { page: RecordingPage }) {
   );
   // The tag of each raw line, by its index; clean lines take the tag of the raw line they stand for.
   const tags = useMemo(() => lineTags(page.segments), [page.segments]);
+  const cleanLines = useMemo(
+    () => cleanLinesByIndex(page.cleanup.view, page.cleanup.version),
+    [page.cleanup.view, page.cleanup.version],
+  );
   const renderItem = useCallback<ListRenderItem<TranscriptRow>>(
     ({ item, index }) => (
       <PlainLine
@@ -58,6 +62,7 @@ export function TranscriptPane({ page }: { page: RecordingPage }) {
         onSeek={page.seekToMs}
         onName={page.setNamingId}
         onLineLongPress={page.openLineActions}
+        cleanLines={cleanLines}
       />
     );
   }
