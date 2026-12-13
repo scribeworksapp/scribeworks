@@ -92,10 +92,12 @@ async function seedModels(state: ModelState): Promise<Partial<Services>> {
 
 export const scenarios: Record<string, Scenario> = {
   'pic-speakers-on-phone-recording': {
+    nav: { title: 'Weekly planning', back: true },
     Screen: recordingScreen,
     seed: () => seedPhoneFound({ uploaded: false, youMark: false }),
   },
   'pic-speakers-on-phone-people': {
+    nav: { title: 'Weekly planning', back: true },
     Screen: recordingScreen,
     seed: () => seedPhoneFound({ uploaded: false, youMark: false }),
     after: openPeopleSheet,

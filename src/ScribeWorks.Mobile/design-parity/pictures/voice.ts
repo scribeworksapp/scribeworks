@@ -40,6 +40,7 @@ export const scenarios: Record<string, Scenario> = {
   'pic-voice-profile-reading': fromSample('scr14-p3-read-part-2'),
   'pic-voice-profile-done': fromSample('scr14-p4-ready-test-it'),
   'pic-voice-profile-you': {
+    nav: { title: 'Weekly planning', back: true },
     Screen: () => createElement(YouScreen),
     seed: async () => {
       const { RecordingScreen } = await import('../../src/screens/recording/RecordingScreen');
