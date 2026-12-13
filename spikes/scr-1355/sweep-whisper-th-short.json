@@ -1,1 +1,0 @@
-[{"set": "th-tune", "model": "whisper-small", "cap_s": 28, "order": ["overlap", "turns"]}]

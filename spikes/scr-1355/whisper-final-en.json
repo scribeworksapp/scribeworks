@@ -1,0 +1,4 @@
+[{"set": ["en-tune", "en-check", "en-fresh"], "model": "whisper-small", "cut_gain": "none"},
+ {"set": ["en-tune", "en-check", "en-fresh"], "model": "whisper-small", "cap_s": [15, 28], "cutter": "floor", "cut_gain": "none", "merge_gap_ms": 1000, "order": "turns", "phrase_level": 0.06, "gain_limit": 20},
+ {"set": ["en-check", "en-fresh"], "model": "whisper-small", "cap_s": 28, "cutter": "floor", "cut_gain": "none", "merge_gap_ms": 1000, "order": "turns"},
+ {"set": ["en-check", "en-fresh"], "model": "whisper-small", "cap_s": 28, "order": "turns"}]
