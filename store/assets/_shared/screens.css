@@ -12,9 +12,9 @@
 .app {
   height: 100%; border-radius: 47px; overflow: hidden; display: flex; flex-direction: column; position: relative;
   font: 400 15px/20px var(--font); background: var(--color-ground); color: var(--color-ink);
-  --s1-bg: #d9eeec; --s1-fg: #1d5e5a; --s2-bg: #ebe4f6; --s2-fg: #5b3f8f; --s3-bg: #e9eed6; --s3-fg: #4f5c17;
+  --s1-bg: #d9eeec; --s1-fg: #1d5e5a; --s2-bg: #ebe4f6; --s2-fg: #5b3f8f; --s3-bg: #e9eed6; --s3-fg: #4f5c17; --s4-bg: #f1e6d8; --s4-fg: #6a4824;
 }
-.app.dark { --s1-bg: #163331; --s1-fg: #86d3cb; --s2-bg: #2a2340; --s2-fg: #c5b1f2; --s3-bg: #272c15; --s3-fg: #c3d083; }
+.app.dark { --s1-bg: #163331; --s1-fg: #86d3cb; --s2-bg: #2a2340; --s2-fg: #c5b1f2; --s3-bg: #272c15; --s3-fg: #c3d083; --s4-bg: #33281c; --s4-fg: #dcbd93; }
 .android .phone { border-radius: 44px; }
 .android .app { border-radius: 35px; }
 .num, .ts, .ptime, .timer { font-variant-numeric: tabular-nums; }
@@ -91,8 +91,8 @@
 .rmeta > span:first-child { display: inline-flex; gap: 4px; align-items: center; }
 .rmeta .pill { margin-left: auto; }
 .rtabs { flex: none; display: flex; gap: 24px; padding: 8px 16px 0; border-bottom: 1px solid var(--color-edge); }
-.rtabs span { padding: 6px 0 9px; font: 700 16px/22px var(--font); color: var(--color-ink-muted); border-bottom: 2px solid transparent; margin-bottom: -1px; }
-.rtabs span.on { color: var(--color-ink); border-bottom-color: var(--color-ink); }
+.rtabs > span { padding: 6px 0 9px; font: 700 16px/22px var(--font); color: var(--color-ink-muted); border-bottom: 2px solid transparent; margin-bottom: -1px; }
+.rtabs > span.on { color: var(--color-ink); border-bottom-color: var(--color-ink); }
 .tx { flex: 1; min-height: 0; overflow: hidden; padding: 12px 16px 0; display: flex; flex-direction: column; gap: 8px; }
 .line { display: flex; gap: 12px; padding: 5px 8px; border-radius: 4px; font: 400 16px/22px var(--font); color: var(--color-ink); }
 .line .ts { width: 44px; flex: none; font: 400 13px/22px monospace; color: var(--color-ink-muted); }
@@ -107,24 +107,24 @@
 .track b { position: absolute; top: 50%; width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 50%; background: var(--color-ink); }
 .ptime { display: flex; justify-content: space-between; font: 400 11px/14px monospace; color: var(--color-ink-muted); }
 
-/* the phone's own speakers */
-.banner { flex: none; margin: 12px 16px 0; height: 40px; border: 1px solid var(--color-edge); background: var(--color-panel); border-radius: 12px; display: flex; align-items: center; gap: 10px; padding: 0 12px; font: 400 13px/18px var(--font); color: var(--color-ink-muted); }
-.banner .mi { color: var(--color-wait); }
-.banner b { font-weight: 700; color: var(--color-ink); }
-.spkchips { flex: none; display: flex; gap: 8px; padding: 10px 16px 0; }
-.chip.sc { gap: 6px; padding: 0 12px 0 5px; background: var(--color-panel); border-color: var(--color-edge); font-size: 13px; }
-.chip.sc i { font-weight: 700; }
-.chip.sc em { font: 700 12px/16px var(--font); color: var(--color-ink-muted); }
-.sav { width: 22px; height: 22px; border-radius: 50%; background: var(--sb); color: var(--sf); border: 1.5px solid var(--sf); display: inline-grid; place-items: center; font: 700 8.5px/1 var(--font); flex: none; }
-.k1 { --sb: var(--s1-bg); --sf: var(--s1-fg); } .k2 { --sb: var(--s2-bg); --sf: var(--s2-fg); } .k3 { --sb: var(--s3-bg); --sf: var(--s3-fg); }
-.found { flex: none; display: flex; align-items: center; gap: 8px; padding: 10px 16px 0; font: 400 16px/22px var(--font); color: var(--color-ink-muted); }
-.found b { color: var(--color-signal-text); font-weight: 700; }
-.turns { gap: 0; padding-top: 8px; }
+/* a finished recording's speakers */
+.rtabs .cut { max-width: 77px; overflow: hidden; white-space: nowrap; }
+.rtabs { position: relative; }
+.rtabs .mode { position: absolute; left: 174px; top: 8px; right: 0; display: flex; align-items: center; padding: 0; border: 0; margin: 0; }
+.rtabs .mode .seg { display: inline-flex; height: 34px; border: 1px solid var(--color-edge-strong); border-radius: 999px; background: var(--color-ground); flex: none; }
+.rtabs .mode .seg b, .rtabs .mode .seg i { font: 700 15px/32px var(--font); padding: 0 14px; border-radius: 999px; font-style: normal; color: var(--color-ink-muted); }
+.rtabs .mode .seg b { background: var(--color-ink); color: var(--color-ground); }
+.rtabs .mode em { font: 400 14px/20px var(--font); font-style: normal; color: var(--color-ink-muted); white-space: nowrap; display: inline-flex; align-items: center; gap: 4px; margin-left: 4px; }
+.spkchips { flex: none; display: flex; gap: 8px; padding: 14px 0 0 16px; margin-right: 16px; overflow: hidden; }
+.chip.sc { gap: 8px; padding: 0 12px 0 5px; background: var(--color-panel); border-color: var(--color-edge); font-size: 15px; }
+.chip.sc b { font-weight: 700; }
+.chip.sc em { font: 700 14px/18px var(--font); font-style: normal; color: var(--color-ink-muted); }
+.sav { width: 24px; height: 24px; border-radius: 50%; background: var(--sb); color: var(--sf); border: 1.5px solid var(--sf); display: inline-grid; place-items: center; font: 700 9px/1 var(--font); flex: none; }
+.k1 { --sb: var(--s1-bg); --sf: var(--s1-fg); } .k2 { --sb: var(--s2-bg); --sf: var(--s2-fg); } .k3 { --sb: var(--s3-bg); --sf: var(--s3-fg); } .k4 { --sb: var(--s4-bg); --sf: var(--s4-fg); }
+.turns { gap: 0; padding-top: 12px; }
 .turn { margin-top: 8px; }
 .sn { font: 700 15px/22px var(--font); }
-.sn.k1 { color: var(--s1-fg); } .sn.k2 { color: var(--s2-fg); } .sn.k3 { color: var(--s3-fg); }
-.sn.un { font-weight: 600; font-style: italic; color: var(--color-ink-muted); text-decoration: underline dotted; }
-.youmark { display: inline-flex; align-items: center; gap: 4px; margin: 0 5px; padding: 0 7px 0 5px; border: 1px dashed var(--color-ink-faint); border-radius: 999px; font: italic 600 11px/14px var(--font); color: var(--color-ink-muted); vertical-align: 2px; }
+.sn.k1 { color: var(--s1-fg); } .sn.k2 { color: var(--s2-fg); } .sn.k3 { color: var(--s3-fg); } .sn.k4 { color: var(--s4-fg); }
 
 /* sign in */
 .signin { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 12px; padding: 0 32px 70px; }

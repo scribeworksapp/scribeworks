@@ -8,7 +8,7 @@ window.SW = window.SW || {};
 const GLYPH = {
   recordings: 0xf0279, sources: 0xf1425, settings: 0xf08bb, back: 0xf0141, more: 0xf01d8, search: 0xf0349,
   mic: 0xf036e, pause: 0xf03e4, stop: 0xf04db, import: 0xf0120, file: 0xf0e2a, device: 0xf00af, check: 0xf012c,
-  bookmark: 0xf00c3, language: 0xf05ca, phone: 0xf011c, warning: 0xf002a, info: 0xf02fd,
+  bookmark: 0xf00c3, play: 0xf040a, forward: 0xf0142, language: 0xf05ca, phone: 0xf011c, warning: 0xf002a, info: 0xf02fd,
 };
 const icon = (name, px = 20) => `<i class="mi" style="font-size:${px}px">${String.fromCodePoint(GLYPH[name])}</i>`;
 const SOURCE_ICON = { 'Voice recorder': 'device', 'Phone mic': 'mic', Files: 'file' };
@@ -21,11 +21,11 @@ const row = (title, state, source, meta, progress) => `<div class="row"><span cl
   ${progress ? `<div class="bar"><i style="width:${progress}%"></i></div>` : ''}</div>`;
 const navBar = (title) => `<div class="nav"><span class="nb">${icon('back', 26)}</span><h1>${title}</h1><span class="nb">${icon('more', 24)}</span></div>`;
 const line = (ts, text, cur) => `<div class="line${cur ? ' cur' : ''}"><span class="ts">${ts}</span><span class="tt">${text}</span></div>`;
-const dock = (at, left, done) => `<div class="dock"><span class="pb">${icon('pause', 28)}</span>
+const dock = (at, left, done, play) => `<div class="dock"><span class="pb">${icon(play ? 'play' : 'pause', 28)}</span>
   <div class="scrub"><div class="track"><i style="width:${done}%"></i><b style="left:${done}%"></b></div>
   <div class="ptime"><span>${at}</span><span>-${left}</span></div></div></div>`;
 const rtabs = (active) => `<div class="rtabs"><span class="${active === 'Summary' ? 'on' : ''}">Summary</span><span class="${active === 'Transcript' ? 'on' : ''}">Transcript</span></div>`;
-const meta = (state) => `<div class="rmeta"><span>${icon('device', 14)} Voice recorder</span><span>Today 10:00</span><span class="num">31:55</span>${state}</div>`;
+const meta = (state) => `<div class="rmeta"><span>${icon('device', 14)} Voice recorder</span><span>Today 09:00</span><span class="num">31:55</span>${state}</div>`;
 
 // The record screen's level meter: recent bars, then the dotted line still to come.
 const BARS = [6, 10, 18, 26, 14, 34, 52, 22, 40, 16, 8, 20];
@@ -34,11 +34,10 @@ const wave = () => `<svg class="wave" viewBox="0 0 412 90" width="412" height="9
   <g fill="var(--color-edge-strong)">${Array.from({ length: 52 }, (_, i) => `<rect x="${72 + i * 5.1}" y="44" width="2.4" height="2.4" rx="1.2"/>`).join('')}</g></svg>`;
 const logo = (dark) => `../../../design/brand/logo/${dark ? 'mark-dark' : 'mark'}.svg`;
 
-// A phone-panel speaker: the app's SpeakerAvatar (initials on a tint, ring in the text colour).
+// The app's SpeakerAvatar (initials on a tint, ring in the text colour) and a turn: the speaker's name starts its first line.
 const sav = (k, initials) => `<span class="sav k${k}">${initials}</span>`;
-const you = `<span class="youmark">${icon('phone', 12)}You</span>`;
-const spk = (k, initials, name, lines, cur) => `<div class="turn">${lines.map(([ts, text], i) => `<div class="line${cur === ts ? ' cur' : ''}"><span class="ts">${ts}</span><span class="tt">${
-  i === 0 ? (name ? `<b class="sn k${k}">${name}</b> ` : `<b class="sn un">Speaker ${k}</b>${you} `) : ''}${text}</span></div>`).join('')}</div>`;
+const spk = (k, name, lines) => `<div class="turn">${lines.map(([ts, text], i) => `<div class="line"><span class="ts">${ts}</span><span class="tt">${
+  i === 0 ? `<b class="sn k${k}">${name}</b> ` : ''}${text}</span></div>`).join('')}</div>`;
 
 window.SW.screens = {
   // P2: chips for the sources there are, groups by day, Import and Record.
@@ -46,8 +45,8 @@ window.SW.screens = {
     <div class="chips"><span class="chip on">All 5</span><span class="chip">Voice recorder 3</span><span class="chip">Phone mic 1</span><span class="chip">Files 1</span></div>
     <div class="grp">Today</div>
     <div class="list">
-      ${row('Supplier call, Bangkok', pill('p-run', 'Transcribing 63%'), 'Voice recorder', '10:42 · 18:04', 63)}
-      ${row('Weekly planning', synced, 'Voice recorder', '10:00 · 31:55')}
+      ${row('Supplier call, Bangkok', pill('p-run', 'Transcribing 63%'), 'Voice recorder', '09:25 · 18:04', 63)}
+      ${row('Weekly planning', synced, 'Voice recorder', '09:00 · 31:55')}
       ${row('Voice note: contractor list', pill('p-run', 'Uploading'), 'Phone mic', '08:41 · 3:12')}
     </div>
     <div class="grp">This week</div>
@@ -89,26 +88,27 @@ window.SW.screens = {
       ${line('12:15', 'Fine. Second thing: the empty state on the web still says Notes.')}
     </div>
     ${dock('11:47', '20:08', 37)}`,
-  // The phone's own speakers: chips with their share of talk time, the lines in turns. The phone matched your voice to
-  // Speaker 1 (the You mark, shown until you name it); the other two are named.
+  // A finished recording on the server with its speakers named (what the app shows for Weekly planning): chips with
+  // each person's share of the talking, the Clean and Raw switch, the lines in turns. The app marks no speaker You here.
   speakers: () => `${navBar('Weekly planning')}
-    ${meta(pill('p-wait', 'Waiting for Wi-Fi'))}
-    ${rtabs('Transcript')}
-    <div class="banner">${icon('info', 20)}<span><b>Waiting for Wi-Fi</b> · or allow mobile data once</span></div>
+    ${meta(synced)}
+    <div class="rtabs"><span>Summary</span><span class="on cut">Transcript</span><span class="mode"><span class="seg"><b>Clean</b><i>Raw</i></span><em>Cleaned · Light ${icon('forward', 16)}</em></span></div>
     <div class="spkchips">
-      <span class="chip sc">${sav(1, '1')}<i>Speaker 1</i></span>
-      <span class="chip sc">${sav(2, 'PN')}<b>Priya</b><em>36%</em></span>
-      <span class="chip sc">${sav(3, 'SL')}<b>Sam</b><em>25%</em></span>
+      <span class="chip sc">${sav(1, 'AM')}<b>Alex</b><em>24%</em></span>
+      <span class="chip sc">${sav(2, 'PN')}<b>Priya</b><em>29%</em></span>
+      <span class="chip sc">${sav(3, 'SL')}<b>Sam</b><em>24%</em></span>
+      <span class="chip sc">${sav(4, 'LF')}<b>Lena</b><em>23%</em></span>
     </div>
-    <div class="found">${icon('phone', 18)}<span>Found on this phone · 3 people</span><span>·</span><b>Change</b></div>
     <div class="tx turns">
-      ${spk(1, '1', null, [['13:48', 'Next one is the onboarding drop-off. Priya, you had numbers?']])}
-      ${spk(2, 'PN', 'Priya Nair', [['13:55', 'Yes. About a third never finish the second screen.'], ['14:03', 'Most of them leave on the microphone prompt.']])}
-      ${spk(3, 'SL', 'Sam Lee', [['14:21', 'That’s a small change. I can do it this sprint.']])}
-      ${spk(1, '1', null, [['14:40', 'I can write that. Two options by Friday.']])}
-      ${spk(3, 'SL', 'Sam Lee', [['14:52', 'Good. Then we test both lines next week.']], '14:52')}
+      ${spk(1, 'Alex Morgan', [['13:48', 'Next is the onboarding drop-off. Priya, you had numbers?']])}
+      ${spk(2, 'Priya Nair', [['13:55', 'Yes. About a third never finish the second screen.'], ['14:03', 'Most of them leave on the microphone prompt, before we\'ve said why we need it.']])}
+      ${spk(3, 'Sam Lee', [['14:12', 'I\'d move the prompt to the first time they press record.']])}
+      ${spk(4, 'Lena Fischer', [['14:21', 'We\'d need new copy for the line above the button, though.']])}
+      ${spk(3, 'Sam Lee', [['14:40', 'I can write that. Send me the screen and I\'ll have two options by Friday.']])}
+      ${spk(1, 'Alex Morgan', [['14:52', 'Good. Sam makes the change, and we test both lines of copy next week.']])}
+      ${spk(2, 'Priya Nair', [['15:06', 'I\'ll book five usability sessions for Tuesday.']])}
     </div>
-    ${dock('14:52', '17:03', 47)}`,
+    ${dock('0:00', '31:55', 0, true)}`,
   // P1: sign in to your own server.
   signin: (dark) => `<div class="sh"><h1 class="small">Sign in</h1></div>
     <div class="signin">
