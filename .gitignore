@@ -455,3 +455,6 @@ src/ScribeWorks.Mobile/dist/
 
 # Speaker models fetched by src/tools/fetch-speaker-models.sh
 /models/
+
+# Documentation pictures drawn by src/ScribeWorks.Client/pictures and src/ScribeWorks.Mobile/design-parity/pictures
+src/pictures-out/
