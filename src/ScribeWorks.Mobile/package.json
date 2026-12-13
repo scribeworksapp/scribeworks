@@ -11,7 +11,8 @@
     "test": "vitest run && jest",
     "export:android": "expo export --platform android --output-dir dist",
     "design-parity": "playwright test -c design-parity/playwright.config.ts",
-    "design-parity:update": "bash design-parity/update-baselines.sh"
+    "design-parity:update": "bash design-parity/update-baselines.sh",
+    "pictures": "bash design-parity/pictures/draw.sh"
   },
   "dependencies": {
     "@bacons/apple-targets": "5.0.0",
