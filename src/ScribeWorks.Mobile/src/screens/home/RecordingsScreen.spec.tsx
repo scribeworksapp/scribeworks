@@ -104,6 +104,65 @@ describe('home bluetooth card', () => {
   });
 });
 
+describe('home recorder cards', () => {
+  const pair = (...ids: string[]) => {
+    const deviceSources = createFakeDeviceSources();
+    ids.forEach((id) => deviceSources.add({ sourceKind: 'plaud', id, name: `Recorder ${id}` }));
+    return deviceSources;
+  };
+  const renderWith = async (deviceSources: ReturnType<typeof pair>, devices: NearbyDevice[]) =>
+    render(
+      <ServicesProvider
+        overrides={{
+          repo: createFakeRecordingsRepo(),
+          deviceSources,
+          nearbyDevices: createFakeNearbyDevicesStore(devices),
+        }}
+      >
+        <RecordingsScreen now={noon} />
+      </ServicesProvider>,
+    );
+
+  it('shows a paired recorder that is not nearby, and a tap opens it', async () => {
+    await renderWith(pair('p1'), []);
+
+    expect(await screen.findByText('Recorder p1')).toBeOnTheScreen();
+    expect(screen.getByText("Not nearby · copies when it's in range")).toBeOnTheScreen();
+    await fireEvent.press(screen.getByTestId('device-card-p1'));
+    expect(mockPush).toHaveBeenCalledWith('/plaud/p1');
+  });
+
+  it('says only Not nearby when its background copy is off', async () => {
+    const deviceSources = pair('p1');
+    await deviceSources.get('p1')!.setSettings({ backgroundCopy: false });
+    await renderWith(deviceSources, []);
+
+    expect(await screen.findByText('Not nearby')).toBeOnTheScreen();
+  });
+
+  it('turns into the nearby card in place and keeps the order', async () => {
+    await renderWith(pair('p1', 'p2'), [{ ...device, id: 'p2', name: 'Recorder p2' }]);
+
+    expect(await screen.findByText('Recorder p2 nearby')).toBeOnTheScreen();
+    const order = screen.getAllByTestId(/^device-card-/).map((c) => c.props.testID);
+    expect(order).toEqual(['device-card-p1', 'device-card-p2']);
+  });
+
+  it('keeps a nearby recorder that is not paired as it was', async () => {
+    await renderWith(pair(), [device]);
+
+    expect(await screen.findByText('Voice recorder nearby')).toBeOnTheScreen();
+  });
+
+  it('shows no Not nearby card while the Bluetooth card asks', async () => {
+    jest.mocked(checkBluetoothAccess).mockResolvedValueOnce({ granted: false, message: 'm' });
+    await renderWith(pair('p1'), []);
+
+    expect(await screen.findByTestId('bluetooth-card')).toBeOnTheScreen();
+    await waitFor(() => expect(screen.queryByTestId('device-card-p1')).toBeNull());
+  });
+});
+
 describe('home', () => {
   beforeEach(() => mockPush.mockClear());
 

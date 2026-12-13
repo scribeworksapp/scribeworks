@@ -37,6 +37,7 @@ import { LockScreenTag } from '../shared/LockScreenTag';
 import { FinishSetupCard } from './FinishSetupCard';
 import { screenTestIds } from '../screenTestIds';
 import { filterRecordings } from './filterRecordings';
+import { recorderCards } from './recorderCards';
 import { recordingHref } from '../recording/recordingPreview';
 import { sharedRecordingHref } from '../sharedRecording/sharedPreview';
 import {
@@ -117,13 +118,14 @@ export function RecordingsScreen({ now = () => new Date() }: { now?: () => Date 
   }, [nearbyDevices]);
 
   // A paired recorder can only be found once Bluetooth is allowed; the card asks, and says so if the answer is no.
-  const [paired, setPaired] = useState(() => deviceSources.list().length > 0);
+  const [pairedSources, setPairedSources] = useState(() => deviceSources.list());
+  const paired = pairedSources.length > 0;
   const [bluetoothAllowed, setBluetoothAllowed] = useState(true);
   const [bluetoothMessage, setBluetoothMessage] = useState<string | null>(null);
 
   useEffect(() => {
-    setPaired(deviceSources.list().length > 0);
-    return deviceSources.subscribe(() => setPaired(deviceSources.list().length > 0));
+    setPairedSources(deviceSources.list());
+    return deviceSources.subscribe(() => setPairedSources(deviceSources.list()));
   }, [deviceSources]);
 
   useEffect(() => {
@@ -145,6 +147,8 @@ export function RecordingsScreen({ now = () => new Date() }: { now?: () => Date 
       .then((access) => setBluetoothMessage(access.granted ? null : access.message))
       .catch(() => undefined);
 
+  // While the Bluetooth card asks, a recorder can't be found, so no card says it is not nearby.
+  const cards = recorderCards(paired && !bluetoothAllowed ? [] : pairedSources, devices);
   const chips = sourceChips(all);
   const rows = filterRecordings(all, filter, query);
 
@@ -253,45 +257,48 @@ export function RecordingsScreen({ now = () => new Date() }: { now?: () => Date 
           </Text>
         </Tappable>
       ) : null}
-      {devices.map((device) => (
-        <Tappable
-          key={device.id}
-          testID={`device-card-${device.id}`}
-          accessibilityRole="button"
-          onPress={() => router.push(`/plaud/${device.id}`)}
-          style={[
-            styles.card,
-            styles.deviceCard,
-            { backgroundColor: colors.panel, borderColor: colors.edge },
-          ]}
-        >
-          <SourceTile kind="plaud" />
-          <View style={styles.deviceBody}>
-            <View style={styles.rowTop}>
-              <Text
-                numberOfLines={1}
-                style={[type.body, styles.bold, styles.rowTitle, { color: colors.ink }]}
-              >
-                {device.name} nearby
-              </Text>
-              {device.state === 'copying' && (
-                <StatePill stage="copying" progress={device.progress} />
-              )}
+      {cards.map((card) => {
+        const device = card.device;
+        return (
+          <Tappable
+            key={card.id}
+            testID={`device-card-${card.id}`}
+            accessibilityRole="button"
+            onPress={() => router.push(`/plaud/${card.id}`)}
+            style={[
+              styles.card,
+              styles.deviceCard,
+              { backgroundColor: colors.panel, borderColor: colors.edge },
+            ]}
+          >
+            <SourceTile kind="plaud" />
+            <View style={styles.deviceBody}>
+              <View style={styles.rowTop}>
+                <Text
+                  numberOfLines={1}
+                  style={[type.body, styles.bold, styles.rowTitle, { color: colors.ink }]}
+                >
+                  {device ? `${card.name} nearby` : card.name}
+                </Text>
+                {device?.state === 'copying' && (
+                  <StatePill stage="copying" progress={device.progress} />
+                )}
+              </View>
+              <LiveText
+                testID={`device-meta-${card.id}`}
+                text={device ? deviceMeta(device.newCount, device.batteryPct) : card.notNearbyLine}
+                widest={device ? deviceMeta(999, 100) : card.notNearbyLine}
+                style={[type.small, { color: colors.inkMuted }]}
+              />
             </View>
-            <LiveText
-              testID={`device-meta-${device.id}`}
-              text={deviceMeta(device.newCount, device.batteryPct)}
-              widest={deviceMeta(999, 100)}
-              style={[type.small, { color: colors.inkMuted }]}
-            />
-          </View>
-          {device.state === 'copying' && (
-            <View style={styles.deviceBar}>
-              <ProgressBar value={device.progress} />
-            </View>
-          )}
-        </Tappable>
-      ))}
+            {device?.state === 'copying' && (
+              <View style={styles.deviceBar}>
+                <ProgressBar value={device.progress} />
+              </View>
+            )}
+          </Tappable>
+        );
+      })}
       {sharedActive ? (
         <ScrollView contentContainerStyle={styles.groups} testID="shared-list">
           <SectionHeader label="SHARED WITH ME" />

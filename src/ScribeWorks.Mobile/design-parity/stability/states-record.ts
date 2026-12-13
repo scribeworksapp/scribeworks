@@ -12,8 +12,10 @@ export const recordStates = ['ready', 'starting', 'recording', 'paused', 'resume
 // With the language chips (English is on when recording starts): a tap that turns Japanese on. 'chip-off' (English off) and
 // 'chip-both' (Japanese on, English off) are drawn too, for the pushes in the report.
 export const chipStates = ['recording', 'chip-on'];
-// The chips replace the two notes under the source chip when Record is tapped, so the chips are swept from recording on.
-export const chipRunStates = ['recording', 'paused', 'resumed', 'saving'];
+// With the chips area drawn before a tap too, every state is swept, and a language picked before Record ('pre-on' stays
+// ready, 'pre-run' goes on to record).
+export const chipRunStates = ['ready', 'starting', 'recording', 'paused', 'resumed', 'saving'];
+export const preStates = ['ready', 'pre-on', 'pre-run', 'recording'];
 
 const frame = (ms = 30) => new Promise((resolve) => setTimeout(resolve, ms));
 const click = (selector: string) => document.querySelector<HTMLElement>(selector)?.click();
@@ -21,7 +23,7 @@ const never = <T>() => new Promise<T>(() => undefined);
 
 let drive: (() => Promise<void>) | undefined;
 
-async function seedScreen(chips: boolean, saved = 0) {
+async function seedScreen(chips: boolean, saved = 0, cardsOff = false) {
   const [{ createFakeMicSource }, { createFakeCardPermission }, s] = await Promise.all([
     import('../../src/core/recorder/fakeMicSource'),
     import('../../src/core/recorder/fakeCardPermission'),
@@ -58,6 +60,11 @@ async function seedScreen(chips: boolean, saved = 0) {
   drive = async () => {
     if (live === 'ready') return;
     await frame();
+    if (live.startsWith('pre-')) {
+      click('[data-testid="record-languages-ja"]');
+      await frame(300);
+      if (live === 'pre-on') return;
+    }
     click('[aria-label="Record"]');
     await frame();
     if (live !== 'starting' && live !== 'permission' && live !== 'error') {
@@ -88,7 +95,10 @@ async function seedScreen(chips: boolean, saved = 0) {
   return {
     mic,
     repo,
-    cardPermission: createFakeCardPermission(live !== 'banner'),
+    cardPermission: createFakeCardPermission(
+      !['banner', 'asking'].includes(live) && !cardsOff,
+      live === 'asking',
+    ),
     ...(chips
       ? await s.seedLanguages(
           [
@@ -122,6 +132,17 @@ export const scenarios: Record<string, Scenario> = {
     seed: () => () => seedScreen(false),
     after: () => () => drive!(),
     nav: { title: 'New recording', back: true },
+  }),
+  // The chips area and the notifications banner together: notifications refused (the banner is there from the start).
+  'stab-states-record-chips-banner': scenario({
+    screen: (s) => s.RecordScreen,
+    seed: () => () => seedScreen(true, 0, true),
+    after: () => () => drive!(),
+  }),
+  'stab-states-record-plain-banner': scenario({
+    screen: (s) => s.RecordScreen,
+    seed: () => () => seedScreen(false, 0, true),
+    after: () => () => drive!(),
   }),
   // The same states on a phone with no languages list.
   'stab-states-record-plain': scenario({

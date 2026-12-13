@@ -13,6 +13,7 @@ function setup(mic: { granted: boolean; canAskAgain: boolean }, notificationsOn:
   const card: CardPermission = {
     enabled: async () => on,
     askOnce: async () => on,
+    willAsk: async () => false,
     openSettings: async () => undefined,
   };
   const permissions = createPermissionsFrom({

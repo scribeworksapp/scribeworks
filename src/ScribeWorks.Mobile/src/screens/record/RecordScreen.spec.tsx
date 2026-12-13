@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import * as Haptics from 'expo-haptics';
-import { Linking, Dimensions, Platform, StyleSheet, View } from 'react-native';
+import { AppState, Linking, Dimensions, Platform, StyleSheet, View } from 'react-native';
 import { createFakeCardPermission } from '../../core/recorder/fakeCardPermission';
 import { createFakeLockedSync } from '../../core/lockedSync/fakeLockedSync';
 import { createFakeLockedSyncSettings } from '../../core/lockedSync/fakeLockedSyncSettings';
@@ -47,8 +47,10 @@ async function setup(
   setupStore = createFakeSetupStore(),
   extra: Partial<Services> = {},
 ) {
-  const mic = createFakeMicSource();
-  const cardPermission = createFakeCardPermission(cardsEnabled);
+  const mic = (extra.mic as ReturnType<typeof createFakeMicSource>) ?? createFakeMicSource();
+  const cardPermission =
+    (extra.cardPermission as ReturnType<typeof createFakeCardPermission>) ??
+    createFakeCardPermission(cardsEnabled);
   const lockedSync = createFakeLockedSync();
   lockedSync.setContinuedSupported(locked.supported ?? true);
   const lockedSyncSettings = createFakeLockedSyncSettings({
@@ -269,6 +271,37 @@ describe('record', () => {
     expect(screen.getByText('RECORDING')).toBeOnTheScreen();
   });
 
+  it('shows the banner before Record when notifications were refused', async () => {
+    platform('android');
+    await setup(false);
+    expect(await screen.findByText('Notifications off')).toBeOnTheScreen();
+    expect(screen.getByText('READY')).toBeOnTheScreen();
+  });
+
+  it('shows no banner before Record when notifications were never asked for, and asks at Record', async () => {
+    platform('android');
+    const cardPermission = createFakeCardPermission(false, true);
+    const { mic } = await setup(false, {}, createFakeSetupStore(), { cardPermission });
+    expect(screen.queryByTestId('record-cards-off')).toBeNull();
+    await startRecording(mic);
+    expect(await screen.findByText('Notifications off')).toBeOnTheScreen();
+    expect(cardPermission.askOnceCalls).toBe(1);
+  });
+
+  it('the banner goes when the person turns notifications on and comes back', async () => {
+    platform('android');
+    let change: (state: string) => void = () => undefined;
+    jest.spyOn(AppState, 'addEventListener').mockImplementation((_, handler) => {
+      change = handler as (state: string) => void;
+      return { remove: () => undefined };
+    });
+    const { cardPermission } = await setup(false);
+    await screen.findByText('Notifications off');
+    cardPermission.setEnabled(true);
+    await act(async () => change('active'));
+    await waitFor(() => expect(screen.queryByTestId('record-cards-off')).toBeNull());
+  });
+
   it('on iPhone the banner says Live Activities', async () => {
     platform('ios');
     const { mic } = await setup(false);
@@ -459,9 +492,14 @@ describe('record: languages', () => {
 
   async function withLanguages(
     on: string[],
-    over: { codes?: string[]; model?: string; mics?: number } = {},
+    over: {
+      codes?: string[];
+      model?: string;
+      mics?: number;
+      models?: ReturnType<typeof createFakeModelStore>;
+    } = {},
   ) {
-    const models = createFakeModelStore();
+    const models = over.models ?? createFakeModelStore();
     await models.setLanguages(list(on, over.codes));
     if (over.model) await models.select(over.model);
     const repo = createFakeRecordingsRepo();
@@ -477,9 +515,9 @@ describe('record: languages', () => {
         mimeType: 'audio/mp4',
       });
     }
-    const out = await setup(true, {}, createFakeSetupStore(), { models, repo });
-    out.mic.defaultSpans = [{ fromMs: 0, codes: on }];
-    return out;
+    const mic = createFakeMicSource();
+    mic.defaultSpans = [{ fromMs: 0, codes: on }];
+    return setup(true, {}, createFakeSetupStore(), { models, repo, mic });
   }
 
   const chip = (code: string) => screen.getByTestId(`record-languages-${code}`);
@@ -491,10 +529,14 @@ describe('record: languages', () => {
     mockParams = {};
   });
 
-  it('shows the list with the defaults ticked, only while recording', async () => {
+  it('shows the list with the defaults ticked before and while recording', async () => {
     const { mic } = await withLanguages(['en', 'th']);
-    expect(screen.queryByText('LANGUAGES')).toBeNull();
-    expect(screen.getByText(/Lock the phone if you like/)).toBeOnTheScreen();
+    expect(screen.getByText('LANGUAGES')).toBeOnTheScreen();
+    expect(checked('en')).toBe(true);
+    expect(checked('th')).toBe(true);
+    expect(checked('ja')).toBe(false);
+    expect(await screen.findByText('Tap to change them for this recording.')).toBeOnTheScreen();
+    expect(screen.queryByText(/Lock the phone if you like/)).toBeNull();
 
     await startRecording(mic);
 
@@ -503,7 +545,44 @@ describe('record: languages', () => {
     expect(checked('th')).toBe(true);
     expect(checked('ja')).toBe(false);
     expect(screen.getByText('Tap to change. It applies from now on.')).toBeOnTheScreen();
-    expect(screen.queryByText(/Lock the phone if you like/)).toBeNull();
+  });
+
+  it('a pick before Record is for this recording: no toast, no change to the list, first span from 0:00', async () => {
+    const models = createFakeModelStore();
+    await models.setLanguages(list(['en', 'th']));
+    const { mic } = await withLanguages(['en', 'th'], { models });
+    const setList = jest.spyOn(models, 'setLanguages');
+    await fireEvent.press(chip('th'));
+    await fireEvent.press(chip('ja'));
+    expect(checked('th')).toBe(false);
+    expect(checked('ja')).toBe(true);
+    expect(mic.calls).not.toContain('setLanguages');
+    expect(screen.queryByTestId('toast')).toBeNull();
+
+    await startRecording(mic, { elapsedMs: 800 });
+
+    expect(mic.languages()).toEqual([{ fromMs: 0, codes: ['en', 'ja'] }]);
+    expect(checked('th')).toBe(false);
+    expect(checked('ja')).toBe(true);
+    expect(screen.queryByTestId('record-languages-from')).toBeNull();
+    expect((await mic.stop()).languages).toEqual([{ fromMs: 0, codes: ['en', 'ja'] }]);
+    expect(setList).not.toHaveBeenCalled();
+    expect(models.languages()).toEqual(list(['en', 'th']));
+  });
+
+  it('a pick before Record that a failed start did not use stays on the chip', async () => {
+    const { mic } = await withLanguages(['en', 'th']);
+    mic.failNext('start', new Error('busy'));
+    await fireEvent.press(chip('ja'));
+    await fireEvent.press(screen.getByLabelText('Record'));
+    await screen.findByText(/Recording could not start/);
+    expect(checked('ja')).toBe(true);
+  });
+
+  it('with no languages set up, the notes stay and no chips show before Record', async () => {
+    await withLanguages([], { codes: [] });
+    expect(screen.queryByText('LANGUAGES')).toBeNull();
+    expect(screen.getByText(/Lock the phone if you like/)).toBeOnTheScreen();
   });
 
   it('a tap at 12:47 sets the languages, toasts with Undo and shows the from line', async () => {
@@ -611,6 +690,9 @@ describe('record: languages', () => {
 
   it('the note is gone on the fourth recording', async () => {
     const { mic } = await withLanguages(['en', 'th'], { mics: 3 });
+    await waitFor(() =>
+      expect(screen.queryByText('Tap to change them for this recording.')).toBeNull(),
+    );
     await startRecording(mic);
     expect(screen.getByText('LANGUAGES')).toBeOnTheScreen();
     expect(screen.queryByText('Tap to change. It applies from now on.')).toBeNull();

@@ -283,20 +283,24 @@ describe('account', () => {
           JSON.stringify({ devices: [{ deviceName: 'X', signedInLabel: 'y', current: false }] }),
         ),
     ],
-  ])('%s hides This phone but keeps the section working', async (_name, answer) => {
-    serve({ [devicesUrl]: answer });
-    await render(
-      <ServicesProvider overrides={withSessionAuth(signedIn(), {})}>
-        <AccountSection />
-      </ServicesProvider>,
-    );
-    await waitFor(() => expect(screen.getByText('Member')).toBeOnTheScreen());
-    expect(screen.queryByText('This phone')).not.toBeOnTheScreen();
-    expect(screen.getByRole('button', { name: 'Sign this phone out' })).toBeOnTheScreen();
-    expect(screen.getByText('scribe.example')).toBeOnTheScreen();
-  });
+  ])(
+    '%s says it could not load This phone but keeps the section working',
+    async (_name, answer) => {
+      serve({ [devicesUrl]: answer });
+      await render(
+        <ServicesProvider overrides={withSessionAuth(signedIn(), {})}>
+          <AccountSection />
+        </ServicesProvider>,
+      );
+      await waitFor(() => expect(screen.getByText('Member')).toBeOnTheScreen());
+      expect(screen.getByText('This phone')).toBeOnTheScreen();
+      expect(screen.getByText("Couldn't load details")).toBeOnTheScreen();
+      expect(screen.getByRole('button', { name: 'Sign this phone out' })).toBeOnTheScreen();
+      expect(screen.getByText('scribe.example')).toBeOnTheScreen();
+    },
+  );
 
-  it('a network failure on device-sessions hides This phone', async () => {
+  it('a network failure on device-sessions says it could not load This phone', async () => {
     jest.spyOn(globalThis, 'fetch').mockRejectedValue(new TypeError('offline'));
     await render(
       <ServicesProvider overrides={withSessionAuth(signedIn(), {})}>
@@ -304,7 +308,18 @@ describe('account', () => {
       </ServicesProvider>,
     );
     await waitFor(() => expect(screen.getByText('Member')).toBeOnTheScreen());
-    expect(screen.queryByText('This phone')).not.toBeOnTheScreen();
+    expect(await screen.findByText("Couldn't load details")).toBeOnTheScreen();
+  });
+
+  it('This phone is drawn at once with its title, before the read answers', async () => {
+    jest.spyOn(globalThis, 'fetch').mockReturnValue(new Promise<Response>(() => undefined));
+    await render(
+      <ServicesProvider overrides={withSessionAuth(signedIn(), {})}>
+        <AccountSection />
+      </ServicesProvider>,
+    );
+    expect(await screen.findByText('This phone')).toBeOnTheScreen();
+    expect(screen.queryByText("Couldn't load details")).not.toBeOnTheScreen();
   });
 
   it('AccountSection with an Entra session sends both headers on all three fetches', async () => {

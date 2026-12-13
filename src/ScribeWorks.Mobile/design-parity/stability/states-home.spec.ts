@@ -274,3 +274,92 @@ test('Who can join and the AI provider form hold as their state changes', async 
   await reaches(page, 'stab-states-home-ai-setup', 'busy');
   await expect(page.getByTestId('ai-provider-setup').getByRole('progressbar')).toHaveCount(1);
 });
+
+test('the recorder card holds its place and height whether the recorder is near or away', async ({
+  page,
+}) => {
+  await expectStableLayout(page, {
+    screen: 'stab-states-home-recorder-away',
+    values: ['away', 'away-nocopy', 'nearby', 'copying:0.3', 'copying:1'],
+    watch: ['device-card-p1', 'device-meta-p1', 'recording-row-rec-1'],
+  });
+  // Two paired recorders: the cards keep their order and heights whichever is in range.
+  await expectStableLayout(page, {
+    screen: 'stab-states-home-recorder-away',
+    values: ['two-away', 'two-p1', 'two-p2'],
+    watch: ['device-card-p1', 'device-card-p2', 'recording-row-rec-1'],
+  });
+  // An unpaired recorder in range is a card of its own after the paired one; the paired card stays put.
+  await expectStableLayout(page, {
+    screen: 'stab-states-home-recorder-away',
+    values: ['away', 'unpaired'],
+    watch: ['device-card-p1'],
+  });
+  // Each state is reached: the text only that state shows.
+  await reaches(page, 'stab-states-home-recorder-away', 'away');
+  await expect(page.getByTestId('device-card-p1')).toContainText('Voice recorder');
+  await expect(page.getByTestId('device-card-p1')).not.toContainText('nearby recordings');
+  await expect(page.getByTestId('device-meta-p1')).toHaveText(
+    "Not nearby · copies when it's in range",
+  );
+  await expect(page.getByTestId('device-card-p1').getByRole('progressbar')).toHaveCount(0);
+  await reaches(page, 'stab-states-home-recorder-away', 'away-nocopy');
+  await expect(page.getByTestId('device-meta-p1')).toHaveText('Not nearby');
+  await reaches(page, 'stab-states-home-recorder-away', 'nearby');
+  await expect(page.getByTestId('device-card-p1')).toContainText('Voice recorder nearby');
+  await expect(page.getByTestId('device-meta-p1')).toContainText('3 new recordings');
+  await reaches(page, 'stab-states-home-recorder-away', 'two-p2');
+  await expect(page.getByTestId('device-card-p2')).toContainText('Desk recorder nearby');
+  await expect(page.getByTestId('device-meta-p1')).toHaveText(
+    "Not nearby · copies when it's in range",
+  );
+  await reaches(page, 'stab-states-home-recorder-away', 'unpaired');
+  await expect(page.getByTestId('device-card-z9')).toContainText('Other recorder nearby');
+});
+
+test('the vocabulary status line has its place from loading to synced to failed', async ({
+  page,
+}) => {
+  await expectStableLayout(page, {
+    screen: 'stab-states-home-vocabulary',
+    values: ['loading', 'synced', 'syncing', 'failed'],
+    watch: ['vocabulary-filters', 'vocabulary-synced'],
+  });
+  await expectStableLayout(page, {
+    screen: 'stab-states-home-vocabulary',
+    values: ['synced', 'syncing', 'failed'],
+    watch: ['vocabulary-filters', 'vocabulary-synced', 'vocabulary-rows'],
+  });
+  await reaches(page, 'stab-states-home-vocabulary', 'synced');
+  await expect(page.getByTestId('vocabulary-synced')).toContainText('Synced');
+  await reaches(page, 'stab-states-home-vocabulary', 'failed');
+  await expect(page.getByTestId('vocabulary-synced')).toContainText("Couldn't reach the server");
+  await reaches(page, 'stab-states-home-vocabulary', 'loading');
+  await expect(page.getByTestId('vocabulary-synced')).not.toContainText('Synced');
+});
+
+test('the This phone row is as tall before the read as after it, and when it fails', async ({
+  page,
+}) => {
+  await expectStableLayout(page, {
+    screen: 'stab-states-home-this-phone',
+    values: ['loading', 'loaded', 'proxy', 'failed', 'offline'],
+    watch: [
+      'section-settings-account',
+      'account-this-phone',
+      'account-sign-out',
+      'account-role',
+      'account-shared',
+    ],
+  });
+  await reaches(page, 'stab-states-home-this-phone', 'loading');
+  await expect(page.getByTestId('account-this-phone')).toContainText('This phone');
+  await expect(page.getByTestId('account-this-phone')).not.toContainText('Pixel 8');
+  await reaches(page, 'stab-states-home-this-phone', 'loaded');
+  await expect(page.getByTestId('account-this-phone')).toContainText('Pixel 8');
+  await expect(page.getByTestId('account-this-phone')).toContainText('Its own key since 5 Dec');
+  await reaches(page, 'stab-states-home-this-phone', 'failed');
+  await expect(page.getByTestId('account-this-phone')).toContainText("Couldn't load details");
+  await reaches(page, 'stab-states-home-this-phone', 'offline');
+  await expect(page.getByTestId('account-this-phone')).toContainText("Couldn't load details");
+});

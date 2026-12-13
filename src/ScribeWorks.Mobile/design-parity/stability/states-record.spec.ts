@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { expectStableLayout } from '../stability';
-import { chipRunStates, chipStates, recordStates } from './states-record';
+import { chipRunStates, chipStates, preStates, recordStates } from './states-record';
 
 const watch = [
   'record-status-row',
@@ -20,13 +20,40 @@ test('stab-states-record-plain: nothing moves between states', async ({ page }) 
   });
 });
 
-// With chips, Record swaps the two notes for the chips area, which is taller (not swept: reported, not fixed), so the
-// sweep starts from recording.
-test('stab-states-record-chips: nothing moves while recording', async ({ page }) => {
+// With chips, the chips area is drawn before the tap too and keeps its place and size from ready to saving.
+test('stab-states-record-chips: nothing moves from ready to saving', async ({ page }) => {
   await expectStableLayout(page, {
     screen: 'stab-states-record-chips',
     values: chipRunStates,
     watch: [...watch, 'record-languages-area'],
+  });
+});
+
+// A language picked before Record changes the chip only, and Record then moves nothing.
+test('stab-states-record-chips: picking a language before Record moves nothing', async ({
+  page,
+}) => {
+  await expectStableLayout(page, {
+    screen: 'stab-states-record-chips',
+    values: preStates,
+    watch: [...watch, 'record-languages-area'],
+  });
+});
+
+// Notifications refused: the banner is there before the tap, so nothing moves when recording starts.
+test('stab-states-record-chips-banner: the banner and the chips move nothing', async ({ page }) => {
+  await expectStableLayout(page, {
+    screen: 'stab-states-record-chips-banner',
+    values: chipRunStates,
+    watch: [...watch, 'record-languages-area', 'record-cards-off'],
+  });
+});
+
+test('stab-states-record-plain-banner: the banner moves nothing', async ({ page }) => {
+  await expectStableLayout(page, {
+    screen: 'stab-states-record-plain-banner',
+    values: recordStates,
+    watch: [...watch, 'record-cards-off'],
   });
 });
 
@@ -42,6 +69,7 @@ test('stab-states-record-chips: tapping a language moves nothing', async ({ page
 
 // The sweeps reach each state: a word only that state shows.
 test('the sweeps reach every state', async ({ page }) => {
+  test.setTimeout(90_000);
   const open = (screen: string, live: string) =>
     page.goto(`/?screen=${screen}&live=${live}&width=412&fontScale=1`);
   const status = page.getByTestId('record-status-row');
@@ -69,6 +97,33 @@ test('the sweeps reach every state', async ({ page }) => {
   await expect(page.getByTestId('record-languages-from')).toContainText('Japanese');
   await open('stab-states-record-chips', 'chip-off');
   await expect(page.getByTestId('record-languages-from')).toContainText('Any language');
+  // Before Record: the chips and a hint that is true then; a pick shows on the chip and Record carries it on.
+  // A ticked chip is filled with the ink colour, an unticked one with the panel colour.
+  const ja = page.getByTestId('record-languages-ja');
+  const fill = () => ja.evaluate((el) => getComputedStyle(el).backgroundColor);
+  const en = page.getByTestId('record-languages-en');
+  const ink = () => en.evaluate((el) => getComputedStyle(el).backgroundColor);
+  const filled = async () => expect.poll(async () => (await fill()) === (await ink())).toBe(true);
+  await open('stab-states-record-chips', 'ready');
+  await expect(page.getByTestId('record-languages-area')).toContainText(
+    'Tap to change them for this recording.',
+  );
+  expect(await fill()).not.toBe(await ink());
+  await open('stab-states-record-chips', 'pre-on');
+  await filled();
+  await expect(page.getByLabel('Pause')).toHaveCount(0);
+  await open('stab-states-record-chips', 'pre-run');
+  await expect(page.getByLabel('Pause')).toBeVisible();
+  await filled();
+  await expect(page.getByTestId('record-languages-area')).toContainText('It applies from now on.');
+  // The banner is drawn before the tap, and the system's question comes first when notifications were never asked for.
+  await open('stab-states-record-plain-banner', 'ready');
+  await expect(page.getByTestId('record-cards-off')).toBeVisible();
+  await open('stab-states-record-blocks', 'asking');
+  await expect(page.getByLabel('Pause')).toBeVisible();
+  await expect(page.getByTestId('record-cards-off')).toBeVisible();
+  await open('stab-states-record-blocks', 'ready');
+  await expect(page.getByTestId('record-cards-off')).toHaveCount(0);
 });
 
 // "Bookmark" turns into "Bookmarked" for a moment: its column keeps its box, and so does everything else.
