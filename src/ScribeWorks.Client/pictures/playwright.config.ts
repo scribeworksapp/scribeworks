@@ -16,11 +16,16 @@ export default defineConfig({
     ...devices['Desktop Chrome'],
     viewport: { width: 1280, height: 800 },
     deviceScaleFactor: 2,
+    ctPort: 3100,
+    // Pages that print the host (window.location.host) show scribe.example.com, not localhost: Chrome sends that name to
+    // the harness's server, and scene.tsx makes mount() open it.
+    launchOptions: { args: ['--host-resolver-rules=MAP scribe.example.com localhost:3100'] },
     ctTemplateDir: '../playwright',
     ctCacheDir: '../playwright/.cache/pictures',
     // The component-test config registers Tailwind the same way: the CT bundler ignores vite.config.ts.
     ctViteConfig: {
       plugins: [tailwindcss()],
+      preview: { allowedHosts: ['scribe.example.com'] },
       server: { fs: { allow: [searchForWorkspaceRoot(process.cwd())] } },
     },
   },

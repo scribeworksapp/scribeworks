@@ -21,7 +21,8 @@ scene({
   name: 'web-recording',
   route: `/recordings/${WEEKLY_PLANNING_ID}`,
   api: recordingApi(WEEKLY_PLANNING),
-  ready: 'The team will cut the 1.4 release candidate on Thursday at noon.',
+  height: 1000,
+  ready: 'The team will cut the 1.4 release candidate on Tuesday at noon.',
 });
 
 scene({

@@ -27,13 +27,16 @@ scene({
     api: recordingApi(WEEKLY_PLANNING), // path (no query) to sample, or (url) => sample
     ready: 'Text that is on screen once the page has loaded',
     act: async (page) => {}, // optional: a click or a hover
-    clip: { x: 0, y: 0, width: 1280, height: 800 }, // optional: a dialog with its page behind it
+    height: 800, // optional: picture height in CSS px (default 800), always 1280 wide at 2x
+    fullPage: false, // optional: opt in to the whole page, however tall
 });
 ```
 
+- The picture is the viewport (1280 x `height`), so the top bar is always in it. Use `act` to scroll to the part the page is about,
+  and keep pictures short enough for a docs page. `fullPage` is for the rare page that needs it.
 - `me` defaults to Alex Morgan, the admin. Use `ME_SIGNED_OUT` for the sign-in page.
 - The scene already serves `/api/me`, `/api/auth/options`, `/api/storage`, `/api/settings/ai/alerts` and
-  `/api/webhooks/notices`, and an empty audio file for any `/audio` URL. Put anything else the page asks for in `api`.
+  `/api/webhooks/notices`, and a silent WAV for any `/audio` URL, as long as the recording's page in `api` has `durationMs` (the player then shows the real length). Put anything else the page asks for in `api`.
 - A call with no sample fails the scene and names the call, so a picture never shows a silent error. Add the sample
   to `pictures/sample/` (typed with the types in `src/api/`), not to the scene, if a second scene could use it.
 - Open every PNG before you commit. Look for a brand name, real names, cut-off text, missing icons, error states and
@@ -42,7 +45,7 @@ scene({
 ## Sample data
 
 `pictures/sample/` holds the cast and the recordings: Alex Morgan (the signed-in admin, You), Priya Nair, Sam Lee and
-Lena Fischer at `example.com`, the server `https://scribe.example.com`, and the recordings "Weekly planning" (3 December
+Lena Fischer at `example.com`, the server `https://scribe.example.com`, and the recordings "Weekly planning" (Thursday 3 December
 2026, 10:00, 31:55, from "Voice recorder"), "Candidate interview, backend", "Lecture 6: Consensus and Raft", "Voice note:
 contractor list" and "Supplier call, Bangkok" (Thai and English). `WEEKLY_PLANNING` has a ready summary, named speakers,
 clean text and two webhooks. `BANGKOK` has languages and no summary.
@@ -51,10 +54,10 @@ clean text and two webhooks. `BANGKOK` has languages and no summary.
 
 - Changing a test baseline, spec, fixture or seed. Don't import `src/design-parity/fixtures`: they carry real names.
 - Faking the app: no drawn-in elements, no CSS overrides, no masks. A scene shows the page as it is on `main`.
-- Cropping the top bar away with `clip`.
+- Cutting the top bar off a picture.
 - The recorder maker's brand in any text, name or picture. The source is "Voice recorder".
 
-## Known limit
+## The host
 
-A page that prints the host (the empty Recordings page, the invite page, the signature page) prints `localhost:3100`,
-because the harness serves the app from there.
+The harness serves the app as `scribe.example.com` (Chrome is told to map that name to the harness's server, and `scene.tsx`
+makes `mount` open it), so pages that print the host show the sample server.

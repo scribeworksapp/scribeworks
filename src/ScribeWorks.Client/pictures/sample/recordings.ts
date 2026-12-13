@@ -43,29 +43,29 @@ function row(r: Partial<RecordingRow> & Pick<RecordingRow, 'id' | 'title'>): Rec
 export const RECORDINGS: RecordingsPage = {
   rows: [
     row({
-      id: BANGKOK_ID,
-      title: 'Supplier call, Bangkok',
-      recordedLabel: 'Fri 5 Dec 11:20',
-      lengthLabel: '18:42',
-      words: 2310,
-      summary: { kind: 'has', label: 'Meeting' },
-    }),
-    row({
       id: '3b8f6c2e-91d4-4e07-a5c3-2f0e7d1a4b03',
       title: 'Candidate interview, backend',
       sourceKind: RECORDER,
       sourceLabel: RECORDER_LABEL,
-      recordedLabel: 'Thu 4 Dec 14:00',
+      recordedLabel: 'Fri 4 Dec 14:00',
       lengthLabel: '58:40',
       words: 8951,
       summary: { kind: 'has', label: 'Interview' },
+    }),
+    row({
+      id: BANGKOK_ID,
+      title: 'Supplier call, Bangkok',
+      recordedLabel: 'Fri 4 Dec 11:20',
+      lengthLabel: '18:42',
+      words: 2310,
+      summary: { kind: 'has', label: 'Meeting' },
     }),
     row({
       id: WEEKLY_PLANNING_ID,
       title: 'Weekly planning',
       sourceKind: RECORDER,
       sourceLabel: RECORDER_LABEL,
-      recordedLabel: 'Wed 3 Dec 10:00',
+      recordedLabel: 'Thu 3 Dec 10:00',
       lengthLabel: '31:55',
       words: 4402,
       sharingLabel: 'Shared · 2',
@@ -76,7 +76,7 @@ export const RECORDINGS: RecordingsPage = {
       title: 'Lecture 6: Consensus and Raft',
       sourceKind: 'file',
       sourceLabel: 'Files',
-      recordedLabel: 'Wed 3 Dec 09:00',
+      recordedLabel: 'Thu 3 Dec 09:00',
       lengthLabel: '1:21:05',
       words: 11872,
       summary: { kind: 'has', label: 'Lecture' },
@@ -84,7 +84,7 @@ export const RECORDINGS: RecordingsPage = {
     row({
       id: '3b8f6c2e-91d4-4e07-a5c3-2f0e7d1a4b05',
       title: 'Voice note: contractor list',
-      recordedLabel: 'Mon 1 Dec 08:41',
+      recordedLabel: 'Tue 1 Dec 08:41',
       lengthLabel: '3:12',
       words: 402,
     }),
@@ -116,7 +116,9 @@ const PRIYA = '7e21a9c4-0b5d-4f38-9a62-c1d84e5f2a02';
 const SAM = '7e21a9c4-0b5d-4f38-9a62-c1d84e5f2a03';
 const LENA = '7e21a9c4-0b5d-4f38-9a62-c1d84e5f2a04';
 
-// [start seconds, speaker, raw text, clean text]. The clean text drops fillers and repeats.
+// [start seconds, speaker, raw text, clean text]. The clean text drops fillers and repeats. Each line runs to the next one,
+// and the last runs to the end of the recording (DURATION_S), so the speaker totals add up to its length.
+const DURATION_S = 1915;
 const LINES: [number, string, string, string][] = [
   [
     0,
@@ -125,93 +127,91 @@ const LINES: [number, string, string, string][] = [
     "Okay, let's get started. Thanks for coming.",
   ],
   [
-    9,
+    95,
     ALEX,
     'First item is the one point four release. Where are we?',
     'First item is the 1.4 release. Where are we?',
   ],
   [
-    17,
+    190,
     PRIYA,
     'So, the backend is done. We, we only have the export bug left.',
     'The backend is done. We only have the export bug left.',
   ],
   [
-    31,
+    340,
     SAM,
     "Right, the export bug. It's the timestamps, you know, they drop in the Markdown file.",
     'The export bug is the timestamps. They drop in the Markdown file.',
   ],
-  [46, ALEX, 'Can that be fixed by Thursday?', 'Can that be fixed by Thursday?'],
+  [480, ALEX, 'Can that be fixed by Monday?', 'Can that be fixed by Monday?'],
   [
-    52,
+    560,
     SAM,
-    'Yes, I can do it Wednesday, if Priya reviews it the same day.',
-    'Yes, I can do it Wednesday, if Priya reviews it the same day.',
+    'Yes, I can do it Monday morning, if Priya reviews it the same day.',
+    'Yes, I can do it Monday morning, if Priya reviews it the same day.',
   ],
-  [64, PRIYA, "That's fine. I'll block the afternoon.", "That's fine. I'll block the afternoon."],
+  [700, PRIYA, "That's fine. I'll block the afternoon.", "That's fine. I'll block the afternoon."],
   [
-    71,
+    790,
     LENA,
-    'From the testing side, uh, we need a build by Thursday noon to cover both phones.',
-    'From the testing side, we need a build by Thursday noon to cover both phones.',
+    'From the testing side, uh, we need a build by Tuesday noon to cover both phones.',
+    'From the testing side, we need a build by Tuesday noon to cover both phones.',
   ],
   [
-    86,
+    1010,
     ALEX,
-    'Then we cut the release candidate Thursday at noon. Agreed?',
-    'Then we cut the release candidate Thursday at noon. Agreed?',
+    'Then we cut the release candidate Tuesday at noon. Agreed?',
+    'Then we cut the release candidate Tuesday at noon. Agreed?',
   ],
   [
-    95,
+    1130,
     LENA,
-    "Agreed. And I'll need the release notes draft by Wednesday evening.",
-    "Agreed. And I'll need the release notes draft by Wednesday evening.",
+    "Agreed. And I'll need the release notes draft by Monday evening.",
+    "Agreed. And I'll need the release notes draft by Monday evening.",
   ],
   [
-    108,
+    1290,
     ALEX,
     "I'll write those. Next, the storage budget for the new server.",
     "I'll write those. Next, the storage budget for the new server.",
   ],
   [
-    118,
+    1480,
     PRIYA,
     "We're at two hundred gigabytes used, and, um, growing about ten a month.",
     "We're at 200 gigabytes used, and growing about 10 a month.",
   ],
   [
-    131,
+    1690,
     SAM,
     "So we're fine for the quarter, but we should add the bucket before spring.",
     'So we are fine for the quarter, but we should add the bucket before spring.',
   ],
   [
-    144,
+    1810,
     ALEX,
     "Good. Let's put the bucket in the plan for February. Thanks, everyone.",
     "Good. Let's put the bucket in the plan for February. Thanks, everyone.",
   ],
 ];
+const endOf = (i: number) => LINES[i + 1]?.[0] ?? DURATION_S;
 
 const mmss = (s: number) =>
   `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
 const hms = (s: number) => `00:${mmss(s)}`;
+const m_ss = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 
-const speakerRows = [
-  { id: ALEX, number: 1, name: 'Alex Morgan', initials: 'AM', isYou: true, talk: '9:05', pct: 38 },
-  { id: PRIYA, number: 2, name: 'Priya Nair', initials: 'PN', isYou: false, talk: '8:10', pct: 26 },
-  { id: SAM, number: 3, name: 'Sam Lee', initials: 'SL', isYou: false, talk: '7:30', pct: 22 },
-  {
-    id: LENA,
-    number: 4,
-    name: 'Lena Fischer',
-    initials: 'LF',
-    isYou: false,
-    talk: '7:10',
-    pct: 14,
-  },
+const people = [
+  { id: ALEX, name: 'Alex Morgan', initials: 'AM', isYou: true },
+  { id: PRIYA, name: 'Priya Nair', initials: 'PN', isYou: false },
+  { id: SAM, name: 'Sam Lee', initials: 'SL', isYou: false },
+  { id: LENA, name: 'Lena Fischer', initials: 'LF', isYou: false },
 ];
+
+// Talk time is worked out from the lines, so the minutes and the percentages always agree with the length.
+const talkSeconds = (id: string) =>
+  LINES.reduce((sum, l, i) => (l[1] === id ? sum + endOf(i) - l[0] : sum), 0);
 
 const SPEAKERS: Speakers = {
   state: 'done',
@@ -227,23 +227,23 @@ const SPEAKERS: Speakers = {
   footerLabel: null,
   peopleLabel: null,
   peopleCount: null,
-  rows: speakerRows.map((s) => {
+  rows: people.map((s, n) => {
     const mine = LINES.filter((l) => l[1] === s.id);
     return {
       id: s.id,
-      number: s.number,
+      number: n + 1,
       name: s.name,
       label: s.isYou ? 'You' : s.name,
       initials: s.initials,
-      tint: s.number,
+      tint: n + 1,
       isYou: s.isYou,
-      talkLabel: s.talk,
-      sharePct: s.pct,
+      talkLabel: m_ss(talkSeconds(s.id)),
+      sharePct: Math.round((talkSeconds(s.id) / DURATION_S) * 100),
       lines: mine.length,
       isShort: false,
       samples: mine.slice(0, 2).map((l) => ({
         startMs: l[0] * 1000,
-        endMs: l[0] * 1000 + 6000,
+        endMs: (l[0] + 8) * 1000,
         text: l[3],
       })),
       match: null,
@@ -252,7 +252,7 @@ const SPEAKERS: Speakers = {
   timeline: LINES.map((l, i) => ({
     speakerId: l[1],
     startMs: l[0] * 1000,
-    endMs: (LINES[i + 1]?.[0] ?? l[0] + 8) * 1000,
+    endMs: endOf(i) * 1000,
     startLabel: hms(l[0]),
   })),
 };
@@ -307,6 +307,26 @@ const CLEANUP: CleanupView = {
   })),
 };
 
+// A summary item that points at line i of the transcript.
+const item = (
+  at: [number, string] | number,
+  text: string,
+  owner: { name: string; id: string } | null = null,
+  noOwnerSaid = false,
+) => {
+  const sec = typeof at === 'number' ? at : at[0];
+  return {
+    text,
+    owner: owner?.name ?? null,
+    noOwnerSaid,
+    atMs: sec * 1000,
+    atLabel: mmss(sec),
+    ownerSpeakerId: owner?.id ?? null,
+  };
+};
+const startOf = (i: number) => LINES[i][0];
+const who = (i: number) => people.find((p) => p.id === LINES[i][1])!;
+
 const SUMMARY: SummaryCard = {
   state: 'ready',
   stateLabel: 'Ready',
@@ -322,82 +342,33 @@ const SUMMARY: SummaryCard = {
   notSure: null,
   regenerating: null,
   editedLabel: null,
-  madeLabel: 'Made 3 Dec 10:41',
+  madeLabel: 'Made 3 Dec 10:46',
   olderTemplateVersion: false,
   error: null,
   canSetUp: false,
   overview:
-    'The team will cut the 1.4 release candidate on Thursday at noon. The export bug is the only blocker, and the storage bucket goes into the February plan.',
+    'The team will cut the 1.4 release candidate on Tuesday at noon. The export bug is the only blocker, and the storage bucket goes into the February plan.',
   sections: [
     {
       heading: 'Key points',
       items: [
-        {
-          text: 'The backend for 1.4 is done. Only the export bug is left.',
-          owner: null,
-          noOwnerSaid: false,
-          atMs: 17000,
-          atLabel: '00:17',
-          ownerSpeakerId: null,
-        },
-        {
-          text: 'The server holds about 200 GB and grows about 10 GB a month.',
-          owner: null,
-          noOwnerSaid: false,
-          atMs: 118000,
-          atLabel: '01:58',
-          ownerSpeakerId: null,
-        },
+        item(startOf(2), 'The backend for 1.4 is done. Only the export bug is left.'),
+        item(startOf(11), 'The server holds about 200 GB and grows about 10 GB a month.'),
       ],
     },
     {
       heading: 'Decisions',
       items: [
-        {
-          text: 'Cut the release candidate on Thursday at noon.',
-          owner: null,
-          noOwnerSaid: false,
-          atMs: 86000,
-          atLabel: '01:26',
-          ownerSpeakerId: null,
-        },
-        {
-          text: 'Add the storage bucket to the February plan.',
-          owner: null,
-          noOwnerSaid: false,
-          atMs: 144000,
-          atLabel: '02:24',
-          ownerSpeakerId: null,
-        },
+        item(startOf(8), 'Cut the release candidate on Tuesday at noon.'),
+        item(startOf(13), 'Add the storage bucket to the February plan.'),
       ],
     },
     {
       heading: 'Action items',
       items: [
-        {
-          text: 'Fix the dropped timestamps in the Markdown export by Wednesday.',
-          owner: 'Sam Lee',
-          noOwnerSaid: false,
-          atMs: 52000,
-          atLabel: '00:52',
-          ownerSpeakerId: SAM,
-        },
-        {
-          text: 'Review the export fix the same day.',
-          owner: 'Priya Nair',
-          noOwnerSaid: false,
-          atMs: 64000,
-          atLabel: '01:04',
-          ownerSpeakerId: PRIYA,
-        },
-        {
-          text: 'Write the release notes draft by Wednesday evening.',
-          owner: 'Alex Morgan',
-          noOwnerSaid: false,
-          atMs: 108000,
-          atLabel: '01:48',
-          ownerSpeakerId: ALEX,
-        },
+        item(startOf(5), 'Fix the dropped timestamps in the Markdown export by Monday.', who(5)),
+        item(startOf(6), 'Review the export fix the same day.', who(6)),
+        item(startOf(10), 'Write the release notes draft by Monday evening.', who(10)),
       ],
     },
   ],
@@ -407,8 +378,8 @@ const SUMMARY: SummaryCard = {
     template: 'Meeting · detected',
     detected: 'Meeting · 94% sure',
     runnerUp: '1:1 · 4%',
-    sampleRead: '00:00–03:12 (first 10%)',
-    made: '3 Dec 10:41 · after upload',
+    sampleRead: '00:00–03:11 (first 10%)',
+    made: '3 Dec 10:46 · after upload',
     model: 'example-model',
     sentTo: 'scribe.example.com · text only',
     parts: '1 (fits in one)',
@@ -422,12 +393,12 @@ export const WEEKLY_PLANNING: RecordingPage = {
   title: 'Weekly planning',
   sourceKind: RECORDER,
   sourceLabel: RECORDER_LABEL,
-  recordedLabel: 'Wed 3 Dec 2026, 10:00',
+  recordedLabel: 'Thu 3 Dec 2026, 10:00',
   uploadedLabel: '3 Dec 10:44',
-  copiedLabel: '3 Dec 10:30 · Pixel 8',
+  copiedLabel: '3 Dec 10:36 · Pixel 8',
   transcribedLabel: '3 Dec 10:41 · on Pixel 8',
   lengthLabel: '31:55',
-  durationMs: 1_915_000,
+  durationMs: DURATION_S * 1000,
   words: 4402,
   phoneName: 'Pixel 8',
   startedFromLockScreen: false,
@@ -439,7 +410,7 @@ export const WEEKLY_PLANNING: RecordingPage = {
   segments: LINES.map((l, i) => ({
     index: i,
     startMs: l[0] * 1000,
-    endMs: (LINES[i + 1]?.[0] ?? l[0] + 8) * 1000,
+    endMs: endOf(i) * 1000,
     timeLabel: hms(l[0]),
     text: l[2],
     speakerId: l[1],
@@ -492,14 +463,56 @@ const NO_SPEAKERS: Speakers = {
   timeline: [],
 };
 
+const BANGKOK_S = 1122;
 const BANGKOK_LINES: [number, string, string | null][] = [
   [0, 'Thanks for joining. We would like to confirm the delivery dates for the March order.', null],
-  [9, 'The first shipment can leave on the tenth, if the deposit arrives this week.', null],
-  [18, 'ขอบคุณครับ เรื่องมัดจำผมจะโอนให้วันพรุ่งนี้', 'TH'],
-  [26, 'ส่วนใบเสนอราคาฉบับสุดท้าย ผมส่งให้ทางอีเมลแล้วครับ', 'TH'],
-  [35, 'Good. We will send the signed order form by Friday.', null],
-  [43, 'Please also confirm the packaging size for the second shipment.', null],
+  [120, 'The first shipment can leave on the tenth, if the deposit arrives this week.', null],
+  [300, 'ขอบคุณครับ เรื่องมัดจำผมจะโอนให้วันพรุ่งนี้', 'TH'],
+  [480, 'ส่วนใบเสนอราคาฉบับสุดท้าย ผมส่งให้ทางอีเมลแล้วครับ', 'TH'],
+  [760, 'Good. We will send the signed order form by Wednesday.', null],
+  [940, 'Please also confirm the packaging size for the second shipment.', null],
 ];
+
+const BANGKOK_SUMMARY: SummaryCard = {
+  ...SUMMARY,
+  madeLabel: 'Made 4 Dec 11:43',
+  overview:
+    'The supplier can ship the first part of the March order on the tenth once the deposit arrives. Both sides will exchange the signed order form and the packaging size by Wednesday.',
+  sections: [
+    {
+      heading: 'Key points',
+      items: [
+        item(
+          BANGKOK_LINES[1][0],
+          'The first shipment can leave on the tenth if the deposit arrives this week.',
+        ),
+        item(BANGKOK_LINES[3][0], 'The final quote has been sent by email.'),
+      ],
+    },
+    {
+      heading: 'Decisions',
+      items: [item(BANGKOK_LINES[2][0], 'The supplier transfers the deposit tomorrow.')],
+    },
+    {
+      heading: 'Action items',
+      items: [
+        item(BANGKOK_LINES[4][0], 'Send the signed order form by Wednesday.', null, true),
+        item(
+          BANGKOK_LINES[5][0],
+          'Confirm the packaging size for the second shipment.',
+          null,
+          true,
+        ),
+      ],
+    },
+  ],
+  details: {
+    ...SUMMARY.details!,
+    detected: 'Meeting · 88% sure',
+    sampleRead: '00:00–01:52 (first 10%)',
+    made: '4 Dec 11:43 · after upload',
+  },
+};
 
 export const BANGKOK: RecordingPage = {
   ...WEEKLY_PLANNING,
@@ -507,12 +520,12 @@ export const BANGKOK: RecordingPage = {
   title: 'Supplier call, Bangkok',
   sourceKind: 'mic',
   sourceLabel: 'Phone mic',
-  recordedLabel: 'Fri 5 Dec 2026, 11:20',
-  uploadedLabel: '5 Dec 11:41',
+  recordedLabel: 'Fri 4 Dec 2026, 11:20',
+  uploadedLabel: '4 Dec 11:41',
   copiedLabel: null,
-  transcribedLabel: '5 Dec 11:40 · on Pixel 8',
+  transcribedLabel: '4 Dec 11:40 · on Pixel 8',
   lengthLabel: '18:42',
-  durationMs: 1_122_000,
+  durationMs: BANGKOK_S * 1000,
   words: 2310,
   language: 'en',
   languages: {
@@ -520,14 +533,18 @@ export const BANGKOK: RecordingPage = {
     mixed: true,
     heardLabel: 'Heard: English 72% · Thai 28% of the words',
     mainLabel: 'English',
-    spans: [{ fromMs: 0, timeLabel: '0:00', label: 'English and Thai', shortLabel: 'EN + TH' }],
+    spans: [
+      { fromMs: 0, timeLabel: '0:00', label: 'English only', shortLabel: 'EN' },
+      { fromMs: 300_000, timeLabel: '5:00', label: 'English and Thai', shortLabel: 'EN + TH' },
+      { fromMs: 760_000, timeLabel: '12:40', label: 'English only', shortLabel: 'EN' },
+    ],
   },
   audioUrl: `/api/recordings/${BANGKOK_ID}/audio`,
   audioLabel: 'opus · 8.9 MB',
   segments: BANGKOK_LINES.map((l, i) => ({
     index: i,
     startMs: l[0] * 1000,
-    endMs: (BANGKOK_LINES[i + 1]?.[0] ?? l[0] + 8) * 1000,
+    endMs: (BANGKOK_LINES[i + 1]?.[0] ?? BANGKOK_S) * 1000,
     timeLabel: hms(l[0]),
     text: l[1],
     speakerId: null,
@@ -536,16 +553,7 @@ export const BANGKOK: RecordingPage = {
   speakers: NO_SPEAKERS,
   sharingLabel: 'Private',
   webhooks: { sendToWebhooks: true, rows: [] },
-  summary: {
-    ...SUMMARY,
-    state: 'none',
-    stateLabel: 'No summary yet',
-    template: null,
-    madeLabel: null,
-    overview: null,
-    sections: [],
-    details: null,
-  },
+  summary: BANGKOK_SUMMARY,
   cleanup: {
     ...CLEANUP,
     state: 'none',
