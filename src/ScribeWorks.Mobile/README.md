@@ -45,7 +45,11 @@ The tabs are Recordings, Sources and Settings; everything else opens above them.
 | Recording              | `app/recording/[id].tsx`        | `src/screens/recording/RecordingScreen.tsx`                        |
 | Shared recording       | `app/shared-recording/[id].tsx` | `src/screens/sharedRecording/SharedRecordingScreen.tsx`            |
 | Sources (tab)          | `app/(tabs)/sources.tsx`        | `src/screens/sources/SourcesScreen.tsx`                            |
-| Settings (tab)         | `app/(tabs)/settings.tsx`       | `src/screens/settings/SettingsScreen.tsx` (nine groups, see below) |
+| Settings (tab)         | `app/(tabs)/settings.tsx`       | `src/screens/settings/SettingsScreen.tsx` (eight groups, see below) |
+| Settings group         | `app/settings/[group].tsx`      | `src/screens/settings/GroupScreen.tsx`                             |
+| Setup                  | `app/setup.tsx`                 | `src/screens/setup/SetupScreen.tsx`                                |
+| Voice profile          | `app/voice-profile.tsx`         | `src/screens/voice/VoiceProfileScreen.tsx`                         |
+| Voice profile, reading | `app/voice-profile-read.tsx`    | `src/screens/voice/ReadPassageScreen.tsx`                          |
 | Vocabulary             | `app/vocabulary.tsx`            | `src/screens/settings/VocabularyScreen.tsx`                        |
 | Lock screen start      | `app/lock-screen-start.tsx`     | `src/screens/settings/LockStartScreen.tsx`                         |
 | Buttons and shortcuts  | `app/buttons-and-shortcuts.tsx` | `src/screens/settings/ButtonsScreen.tsx`                           |
@@ -53,10 +57,14 @@ The tabs are Recordings, Sources and Settings; everything else opens above them.
 | Voice recorder device  | `app/plaud/[id].tsx`            | `src/screens/plaud/PlaudDeviceScreen.tsx`                          |
 | Shared file            | `app/shared.tsx`                | `src/screens/shared/SharedScreen.tsx`                              |
 
-`app/signed-in.tsx` only redirects after sign-in, and `app/_layout.tsx` is the root layout.
+`app/signed-in.tsx` and `app/entra-signed-in.tsx` only redirect after sign-in (the second is the return from the
+Microsoft sign-in), and `app/_layout.tsx` is the root layout.
 
-Settings has nine groups, in this order: Server (`AccountSection`), Agents, Transcription, Clean-up, AI server, Upload,
-Recording (the lock-screen start entry), Locked sync and Integrations. Each is a component in `src/screens/settings/`.
+Settings opens on a search box and the account card, then a list of eight groups, in this order: Languages &
+transcription, Speakers & voice, Clean-up & summaries, Recording, Processing & upload, Connections, Account & server and
+About & help. A group opens at `/settings/<group>`. `src/settings/registry.ts` says which section sits in which group
+and under which header; each section is a component in `src/screens/settings/sections/`. First-run setup is the `setup`
+route, started from `src/setup/`. See [docs/setup-and-settings.md](../../docs/setup-and-settings.md).
 
 The watch has no screen in `app/`. Its apps are the native targets `targets/watch` (Apple Watch) and `targets/wear`
 (Wear OS), and the lock-screen widget is `targets/lock-card`.
@@ -122,8 +130,8 @@ See docs/lock-screen-start.md for starting a recording from the lock screen and 
 
 ## Expo project
 
-`app.json` has no `owner` or `extra.eas.projectId` yet. `eas init` writes both, as part of the one-time setup in
-docs/mobile-release.md. A fork that builds on its own EAS account runs `eas init` to replace them.
+`app.json` has an `owner` and an `extra.eas.projectId`, which `eas init` wrote. A fork that builds on its own EAS
+account runs `eas init` to replace them. The one-time setup is in docs/mobile-release.md.
 
 ## Tests
 
