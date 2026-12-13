@@ -90,7 +90,10 @@ export const SIGN_IN_SETTINGS: SignInSettings = {
       path: '/api/app/',
       why: "The phone: uploads, reads, live updates and the sign-in code exchange, each with the phone's own key",
     },
-    { path: '/api/hooks/fetch', why: 'Webhook receivers fetch a payload with the token in their delivery' },
+    {
+      path: '/api/hooks/fetch',
+      why: 'Webhook receivers fetch a payload with the token in their delivery',
+    },
     { path: '/health', why: 'Health checks' },
     { path: '/mcp', why: 'AI agents, with their own OAuth tokens' },
   ],
@@ -107,7 +110,12 @@ export const SIGN_IN_CHECK_PASSING: SignInCheck = {
       detail: 'X-Forwarded-Access-Token · 1,214 bytes',
     },
     { name: 'signature', label: 'Signature', outcome: 'passed', detail: 'Valid · key 7f3a…' },
-    { name: 'issuer_audience', label: 'Issuer and audience', outcome: 'passed', detail: 'Both match' },
+    {
+      name: 'issuer_audience',
+      label: 'Issuer and audience',
+      outcome: 'passed',
+      detail: 'Both match',
+    },
     { name: 'expiry', label: 'Expiry', outcome: 'passed', detail: 'In 54 min' },
     { name: 'email', label: 'Email', outcome: 'passed', detail: 'alex@example.com' },
     { name: 'name', label: 'Name', outcome: 'passed', detail: '"Alex Morgan"' },
@@ -127,14 +135,20 @@ export const SIGN_IN_CHECK_FAILING: SignInCheck = {
       detail: 'X-Forwarded-Access-Token · 1,214 bytes',
     },
     { name: 'signature', label: 'Signature', outcome: 'passed', detail: 'Valid · key 7f3a…' },
-    { name: 'issuer_audience', label: 'Issuer and audience', outcome: 'passed', detail: 'Both match' },
+    {
+      name: 'issuer_audience',
+      label: 'Issuer and audience',
+      outcome: 'passed',
+      detail: 'Both match',
+    },
     { name: 'expiry', label: 'Expiry', outcome: 'failed', detail: 'Token expired 3 min ago' },
     { name: 'email', label: 'Email', outcome: 'not_checked', detail: 'Not checked' },
     { name: 'name', label: 'Name', outcome: 'not_checked', detail: 'Not checked' },
   ],
   problem: {
     title: 'Token expired 3 min ago',
-    advice: 'Sign in through the proxy again. If it keeps happening, check the clocks on the proxy and on this server.',
+    advice:
+      'Sign in through the proxy again. If it keeps happening, check the clocks on the proxy and on this server.',
   },
   signedInBy: 'Your existing session (cookie), so this page still loads',
 };
@@ -289,15 +303,37 @@ export const USAGE: UsageView = {
     { month: '2026-12', label: 'Dec 2026', costLabel: '$1.10', barPct: 29, selected: true },
   ],
   cards: [
-    { title: "Cost on the server's keys", value: '$1.10', note: '1 to 3 Dec · OpenRouter reported' },
+    {
+      title: "Cost on the server's keys",
+      value: '$1.10',
+      note: '1 to 3 Dec · OpenRouter reported',
+    },
     { title: 'Tokens', value: '1.48M', note: 'in and out, all providers' },
     { title: 'Ran locally', value: '57%', note: 'of tokens · free' },
     { title: 'Recordings processed', value: '41', note: '1 used a fallback' },
   ],
   byTask: [
-    { label: 'Summary', detail: 'Haiku 5.5', where: 'cloud', tokensLabel: '420k', costLabel: '$0.98' },
-    { label: 'Clean-up', detail: 'qwen3:14b', where: 'local', tokensLabel: '1.05M', costLabel: 'free' },
-    { label: 'Tests and regenerates', detail: 'Any model', where: 'cloud', tokensLabel: '12,000', costLabel: '$0.12' },
+    {
+      label: 'Summary',
+      detail: 'Haiku 5.5',
+      where: 'cloud',
+      tokensLabel: '420k',
+      costLabel: '$0.98',
+    },
+    {
+      label: 'Clean-up',
+      detail: 'qwen3:14b',
+      where: 'local',
+      tokensLabel: '1.05M',
+      costLabel: 'free',
+    },
+    {
+      label: 'Tests and regenerates',
+      detail: 'Any model',
+      where: 'cloud',
+      tokensLabel: '12,000',
+      costLabel: '$0.12',
+    },
   ],
   byPerson: [
     { name: 'Alex Morgan', recordings: 18, tokensLabel: '640k', costLabel: '$0.52' },
@@ -310,7 +346,10 @@ export const USAGE: UsageView = {
 
 // Settings › Webhooks › Add webhook, filled in: a personal webhook for the Meeting notes receiver.
 const EVENTS: [string, string][] = [
-  ['recording.uploaded', 'A recording reached the server. Its audio follows if the phone uploads it.'],
+  [
+    'recording.uploaded',
+    'A recording reached the server. Its audio follows if the phone uploads it.',
+  ],
   ['transcript.ready', 'A transcript is ready to read, straight after the recording is uploaded.'],
   ['cleanup.ready', 'The cleaned-up transcript is ready.'],
   ['summary.ready', 'A summary was written, or written again.'],
@@ -359,7 +398,11 @@ export const WEBHOOK_NEW: WebhookEdit = {
   secretHint: null,
   oldSecretStopsLabel: null,
   deliveriesCount: 0,
-  samples: EVENTS.map(([type]) => ({ type, withLinks: sampleBody(type), withText: sampleBody(type) })),
+  samples: EVENTS.map(([type]) => ({
+    type,
+    withLinks: sampleBody(type),
+    withText: sampleBody(type),
+  })),
 };
 
 export const WEBHOOK_EDIT: WebhookEdit = {

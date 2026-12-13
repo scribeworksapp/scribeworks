@@ -96,7 +96,9 @@ scene({
   ready: 'Add webhook',
   act: async (page) => {
     await page.getByLabel('Name', { exact: true }).fill('Meeting notes');
-    await page.getByLabel('Endpoint URL', { exact: true }).fill('https://hooks.example.com/scribeworks');
+    await page
+      .getByLabel('Endpoint URL', { exact: true })
+      .fill('https://hooks.example.com/scribeworks');
     await page.getByRole('checkbox', { name: /transcript\.ready/ }).check();
     await page.getByRole('checkbox', { name: /summary\.ready/ }).check();
   },
