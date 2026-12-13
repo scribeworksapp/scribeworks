@@ -1,5 +1,6 @@
 // The phone page pictures: sign-in, the Recordings list, a new recording, a finished one, its menu, Sources, and Settings. They draw the app's screens with the sample people from sample.ts. See README.md.
 // The area files are read in plain Node, so the app's modules load lazily, inside `seed` and `after`.
+import { harness } from '../harnessState';
 import { scenario } from '../areas/lazy';
 import type { Scenario } from '../scenario';
 
@@ -93,6 +94,18 @@ export const scenarios: Record<string, Scenario> = {
       ...(await (await import('./sample')).seedSession()),
     }),
     tabBar: 'sources',
+  }),
+  // A voice note shared in from another app, ready to be named and added.
+  'pic-phone-shared-in': scenario({
+    screen: (s) => s.SharedScreen,
+    seed: () => async () => {
+      const path = 'file:///shared/delivery-times.m4a';
+      harness.shared = { files: [{ path, fileName: 'Delivery times.m4a', mimeType: 'audio/mp4' }] };
+      harness.sharedFrom = { packageName: 'example.voicememos', appLabel: 'Voice Memos' };
+      harness.sharedAudio = { [path]: { durationMs: 125000 } };
+      return (await import('./sample')).seedSession();
+    },
+    nav: { title: 'Add to ScribeWorks', back: true },
   }),
   'pic-phone-settings': scenario({
     screen: (s) => s.SettingsScreen,
