@@ -2,6 +2,10 @@ import { SIGN_UP } from './sample';
 import {
   ADMIN_PEOPLE,
   AI_SETTINGS,
+  DELIVERIES,
+  WEBHOOK_EDIT,
+  WEBHOOK_ID,
+  WEBHOOK_NEW,
   USAGE,
   SIGN_IN_CHECK_FAILING,
   SIGN_IN_CHECK_PASSING,
@@ -81,4 +85,29 @@ scene({
   api: { '/api/admin/people': ADMIN_PEOPLE, '/api/settings/usage': USAGE },
   height: 1140,
   ready: 'Tests and regenerates',
+});
+
+scene({
+  name: 'webhooks-add',
+  route: '/settings/webhooks/new',
+  api: { '/api/webhooks/new': WEBHOOK_NEW },
+  height: 1140,
+  ready: 'Add webhook',
+  act: async (page) => {
+    await page.getByLabel('Name', { exact: true }).fill('Meeting notes');
+    await page.getByLabel('Endpoint URL', { exact: true }).fill('https://hooks.example.com/scribeworks');
+    await page.getByRole('checkbox', { name: /transcript\.ready/ }).check();
+    await page.getByRole('checkbox', { name: /summary\.ready/ }).check();
+  },
+});
+
+scene({
+  name: 'webhooks-deliveries',
+  route: `/settings/webhooks/${WEBHOOK_ID}/deliveries`,
+  api: {
+    [`/api/webhooks/${WEBHOOK_ID}`]: WEBHOOK_EDIT,
+    [`/api/webhooks/${WEBHOOK_ID}/deliveries`]: DELIVERIES,
+  },
+  height: 740,
+  ready: 'The last 3 tries got 502 Bad Gateway',
 });

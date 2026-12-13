@@ -1,6 +1,7 @@
 // Sample data for the admin pictures: the people list, sign-in, AI providers, usage, webhooks and storage.
 import type { AiSettingsView } from '../../src/api/aiTypes';
 import type { UsageView } from '../../src/api/usageTypes';
+import type { DeliveriesPage, WebhookEdit } from '../../src/api/webhooksTypes';
 import type { People } from '../../src/api/peopleTypes';
 import type { SignInCheck, SignInSettings } from '../../src/api/signInSettingsTypes';
 import { PEOPLE } from './people';
@@ -302,4 +303,164 @@ export const USAGE: UsageView = {
   ],
   footnote:
     'Cost is what each provider reported per call. Local models report tokens only. Custom endpoints show cost only if you entered prices.',
+};
+
+// Settings › Webhooks › Add webhook, filled in: a personal webhook for the Meeting notes receiver.
+const EVENTS: [string, string][] = [
+  ['recording.uploaded', 'A recording reached the server. Its audio follows if the phone uploads it.'],
+  ['transcript.ready', 'A transcript is ready to read, straight after the recording is uploaded.'],
+  ['cleanup.ready', 'The cleaned-up transcript is ready.'],
+  ['summary.ready', 'A summary was written, or written again.'],
+  ['speakers.named', 'Someone named or renamed a speaker.'],
+  ['recording.deleted', 'A recording was deleted. Sent with IDs only, never content.'],
+];
+
+const sampleBody = (type: string) =>
+  JSON.stringify(
+    {
+      type,
+      id: 'evt_01JEXK4T9W8K3N2QF',
+      occurred_at: '2026-12-03T10:41:05Z',
+      webhook: { id: 'wh_7Hc2Lq', scope: 'user' },
+      recording: {
+        id: '3b8f6c2e-91d4-4e07-a5c3-2f0e7d1a4b01',
+        title: 'Weekly planning',
+        recorded_at: '2026-12-03T10:00:00Z',
+        duration_s: 1915,
+        source: 'Voice recorder',
+        owner: { id: '7e21a9c4-0b5d-4f38-9a62-c1d84e5f2a01', name: 'Alex Morgan' },
+        url: 'https://scribe.example.com/recordings/3b8f6c2e-91d4-4e07-a5c3-2f0e7d1a4b01',
+      },
+    },
+    null,
+    2,
+  );
+
+export const WEBHOOK_NEW: WebhookEdit = {
+  id: null,
+  name: '',
+  url: '',
+  scope: 'user',
+  canChooseScope: false,
+  events: EVENTS.map(([type, description]) => ({
+    type,
+    description,
+    selected: false,
+    available: true,
+    offLabel: null,
+    offHint: null,
+  })),
+  includeText: false,
+  active: true,
+  status: null,
+  secretHint: null,
+  oldSecretStopsLabel: null,
+  deliveriesCount: 0,
+  samples: EVENTS.map(([type]) => ({ type, withLinks: sampleBody(type), withText: sampleBody(type) })),
+};
+
+export const WEBHOOK_EDIT: WebhookEdit = {
+  ...WEBHOOK_NEW,
+  id: 'wh_7Hc2Lq',
+  name: 'Meeting notes',
+  url: 'https://hooks.example.com/scribeworks',
+  events: WEBHOOK_NEW.events.map((e) => ({
+    ...e,
+    selected: e.type === 'transcript.ready' || e.type === 'summary.ready',
+  })),
+  status: { kind: 'failing', label: 'Failing' },
+  secretHint: 'whsec_…9d2e',
+  deliveriesCount: 6,
+};
+
+// The delivery log of the Meeting notes webhook, which has started to fail.
+export const WEBHOOK_ID = 'wh_7Hc2Lq';
+
+export const DELIVERIES: DeliveriesPage = {
+  webhook: {
+    id: WEBHOOK_ID,
+    name: 'Meeting notes',
+    isServer: false,
+    status: { kind: 'failing', label: 'Failing' },
+    deliveriesCount: 6,
+  },
+  banner: {
+    title: 'The last 3 tries got 502 Bad Gateway',
+    text: 'ScribeWorks retries after 1 minute, 1 hour and 6 hours. If 10 deliveries in a row fail, it turns this webhook off and tells you.',
+    canRetryNow: true,
+    canTurnOn: false,
+  },
+  counts: { all: 6, failed: 1, retrying: 1, skipped: 1 },
+  events: ['recording.uploaded', 'transcript.ready', 'summary.ready', 'webhook.test'],
+  retentionLabel: 'Deliveries are kept for 30 days',
+  rows: [
+    {
+      id: 'msg_5Fk8Rt2Yw9Lq3Xz1',
+      timeLabel: '3 Dec 2026, 10:46:12 UTC',
+      event: 'summary.ready',
+      recordingTitle: 'Weekly planning',
+      httpLabel: '502',
+      durationLabel: '0.4 s',
+      triesLabel: '2 of 4',
+      status: { kind: 'retrying', label: 'Retrying at 11:47 UTC' },
+      canRedeliver: true,
+    },
+    {
+      id: 'msg_1Ye5Hc8Tb3Gq7Ux0',
+      timeLabel: '3 Dec 2026, 10:41:05 UTC',
+      event: 'transcript.ready',
+      recordingTitle: 'Weekly planning',
+      httpLabel: '200',
+      durationLabel: '284 ms',
+      triesLabel: '1',
+      status: { kind: 'delivered', label: 'Delivered' },
+      canRedeliver: true,
+    },
+    {
+      id: 'msg_9Hn4Bc6Td1Ve7Ky3',
+      timeLabel: '3 Dec 2026, 10:36:50 UTC',
+      event: 'recording.uploaded',
+      recordingTitle: 'Weekly planning',
+      httpLabel: '200',
+      durationLabel: '312 ms',
+      triesLabel: '1',
+      status: { kind: 'delivered', label: 'Delivered' },
+      canRedeliver: true,
+    },
+    {
+      id: 'msg_3Zq7Lm0Wp5Rs8Xa2',
+      timeLabel: '3 Dec 2026, 09:31:44 UTC',
+      event: 'recording.uploaded',
+      recordingTitle: 'Lecture 6: Consensus and Raft',
+      httpLabel: 'timeout',
+      durationLabel: '10.0 s',
+      triesLabel: '4 of 4',
+      status: { kind: 'failed', label: 'Failed' },
+      canRedeliver: true,
+    },
+    {
+      id: 'msg_7Tc1Nd4Ye9Kf2Vb6',
+      timeLabel: '2 Dec 2026, 14:10:03 UTC',
+      event: 'webhook.test',
+      recordingTitle: 'Test recording',
+      httpLabel: '200',
+      durationLabel: '198 ms',
+      triesLabel: '1',
+      status: { kind: 'delivered', label: 'Delivered' },
+      canRedeliver: true,
+    },
+    {
+      id: 'msg_4Wd2Pq8Hs6Jn1Zc9',
+      timeLabel: '1 Dec 2026, 08:41:30 UTC',
+      event: 'recording.uploaded',
+      recordingTitle: 'Voice note: contractor list',
+      httpLabel: '–',
+      durationLabel: '–',
+      triesLabel: '0',
+      status: { kind: 'skipped', label: 'Skipped · opted out' },
+      canRedeliver: false,
+    },
+  ],
+  shownLabel: 'Showing 6 of 6',
+  next: null,
 };
