@@ -39,6 +39,7 @@ The concept is called Rubric. Medieval scribes painted headings and the first ca
 | `tokens.css` | Generated from `tokens.json`: a Tailwind v4 `@theme` block (light) and a `prefers-color-scheme: dark` override |
 | `overview.png` | The picture above |
 | `build/` | `build.py` regenerates everything above from `tokens.json` (see Rebuilding) |
+| [`youtube/`](youtube/) | The YouTube channel: profile picture, banner, thumbnails, end screen and channel text, with its own `render.mjs` |
 
 Every SVG is plain paths with the text outlined, so none of them needs a font installed.
 
@@ -96,7 +97,7 @@ Contrast (WCAG 2; `build.py` prints this table):
 
 ## Type
 
-The UI keeps the system sans stack (`--font-sans`). Inter appears only in the wordmark and Fraunces only in the S, both outlined, so no web font ships.
+The UI keeps the system sans stack (`--font-sans`). Inter appears only in the wordmark and Fraunces only in the S, both outlined, so no web font ships. The YouTube headlines in [`youtube/`](youtube/) are Inter too, and they are only ever images.
 
 ## Not done yet
 
