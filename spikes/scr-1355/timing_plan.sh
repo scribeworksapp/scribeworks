@@ -1,53 +1,21 @@
 #!/usr/bin/env bash
 # SCR-1359: every timing run replay.py needs, one at a time, each in fresh processes. Needs a quiet laptop on mains power.
+# The runs are in timing_runs.json, most useful first. The list is read again before each run, so it can be changed meanwhile.
 #
 #   ./timing_plan.sh --dry    the list, what is done, and the estimate
 #   ./timing_plan.sh          waits for a quiet machine before each run; safe to stop and start again
-#
-# Ten runs. Each does two jobs, which is why there are so few:
-#   - A run alone always finds speakers too, and that doesn't depend on the speech model. So the 5 and 3 minute windows are
-#     timed with the fastest model, and the 10 minute windows are timed three times over, which shows the spread.
-#   - Most of set60's phrases have no speaker change inside, so a run cut at turns has timed them whole as well. Those are
-#     what the runs with both at once are compared with.
-# Set DISTANT=1 to add Whisper and Parakeet on a distant-mic meeting, whose phrases run to the cap.
 set -uo pipefail
 cd "$(dirname "$0")"
 RUN=${SCR1355_RUN:-$HOME/_REPOS/scr-1355-run}
 PY="nice -n 10 $RUN/.venv/bin/python -B"
 MAX_LOAD=2
 LOG=$RUN/logs/timing-plan.csv
-QUEUES='[r]un\.py (queue|speakers|one|_time|time)'
-
-# meeting | model | extra settings | start of the result's name | mode | minutes, estimated
-PLAN=(
-  "set60|sensevoice||cap15-p300-turns-w10|alone|8"
-  "set60|sensevoice|--order overlap --window 5|cap15-p300-overlap-w5|alone|8"
-  "set60|sensevoice|--order overlap --window 3|cap15-p300-overlap-w3|alone|8"
-  "set60|parakeet||cap15-p300-turns-w10|alone|10"
-  "set60|sensevoice|--order overlap --both|cap15-p300-overlap-w10|both|7"
-  "set60|parakeet|--order overlap --both|cap15-p300-overlap-w10|both|8"
-  "Hijack_S011_T051|thai||cap15-p300-turns-w10|alone|3"
-  "Hijack_S011_T051|thai|--order overlap --both|cap15-p300-overlap-w10|both|2"
-  "set60|whisper-small||cap15-p300-turns-w10|alone|34"
-  "set60|whisper-small|--order overlap --both|cap15-p300-overlap-w10|both|32"
-)
-[ "${DISTANT:-}" = 1 ] && PLAN+=(
-  "TS3003a|parakeet||cap15-p300-turns-w10|alone|5"
-  "TS3003a|whisper-small||cap15-p300-turns-w10|alone|12"
-)
+QUEUES='[r]un\.py (queue|speakers|one|_time|time)|[t]iming\.py (run|_part)'
 
 say() { echo "$(date +%T) $*"; }
 
-# A result counts only if the machine was quiet before it and during it. replay.py holds that rule.
-is_done() {
-  $PY - "$RUN/results/timing" "$1" "$1__$2__$3__$4__" <<'PYTHON'
-import sys
-sys.path.insert(0, ".")
-from replay import timing_files
-folder, meeting, start = sys.argv[1:]
-sys.exit(0 if any(r["file"].startswith(start) for r in timing_files(folder, meeting, False)[0]) else 1)
-PYTHON
-}
+# number|done or todo|minutes|name. A result counts only if the machine was quiet before it and during it: timing.py marks that.
+runs() { $PY timing.py list; }
 
 # Windows' own share of the processor doesn't show in Linux's load. Recorded, not waited for.
 windows_cpu() {
@@ -81,13 +49,7 @@ wait_for_quiet() {
 }
 
 if [ "${1:-}" = --dry ]; then
-  total=0
-  for item in "${PLAN[@]}"; do
-    IFS='|' read -r meeting model extra tag mode minutes <<< "$item"
-    if is_done "$meeting" "$model" "$tag" "$mode"; then state="done"; else state="to do"; total=$((total + minutes)); fi
-    printf '%-6s %3s min  run.py time %s %s %s\n' "$state" "$minutes" "$meeting" "$model" "$extra"
-  done
-  echo "about $total minutes of runs left (an estimate, see the report), plus a minute before each for the load to fall"
+  runs | awk -F'|' '{ printf "%-5s %3s min  %s\n", $2, $3, $4; if ($2 == "todo") t += $3 } END { print "about " t " minutes of runs left (a guess), plus a minute or more before each for the load to fall" }'
   why=$(not_quiet); echo "now: ${why:-quiet}"
   exit
 fi
@@ -96,22 +58,26 @@ mkdir -p "$RUN/logs" "$RUN/results/timing"
 exec 9> "$RUN/logs/timing-plan.lock"
 flock -n 9 || { echo "timing_plan.sh is already running"; exit 1; }
 [ -f "$LOG" ] || echo "at,run,when,load1,load5,load15,windows_cpu_percent,memory_free_mb" > "$LOG"
-# Twice: a run that met a busy machine is done again.
+# Twice: a run that failed or met a busy machine is done again, after all the others.
 for pass in 1 2; do
-  left=0
-  for item in "${PLAN[@]}"; do
-    IFS='|' read -r meeting model extra tag mode minutes <<< "$item"
-    is_done "$meeting" "$model" "$tag" "$mode" && continue
-    name="$meeting $model $tag $mode"
-    wait_for_quiet
-    say "$name, about $minutes min"
+  tried="|"
+  while :; do
+    list=$(runs) || { say "FAILED: can't read the list"; exit 1; }
+    next=$(awk -F'|' -v tried="$tried" '$2 == "todo" && !index(tried, "|" $4 "|") { print; exit }' <<< "$list")
+    [ -n "$next" ] || break
+    why=$(not_quiet)
+    if [ -n "$why" ]; then
+      wait_for_quiet
+      continue  # the list may have changed meanwhile
+    fi
+    IFS='|' read -r n _ minutes name <<< "$next"
+    tried="$tried$name|"
+    say "pass $pass: $name, about $minutes min"
     record "$name" before
-    # shellcheck disable=SC2086
-    $PY run.py time "$meeting" "$model" $extra 9>&- || say "FAILED: $name"
+    $PY timing.py run "$n" 9>&- || say "FAILED: $name"
     record "$name" after
-    is_done "$meeting" "$model" "$tag" "$mode" || { say "no usable result: $name"; left=$((left + 1)); }
   done
-  [ $left = 0 ] && break
 done
+left=$(runs | grep -c '|todo|')
 say "finished, $left without a usable result"
-[ $left = 0 ]
+[ "$left" = 0 ]

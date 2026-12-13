@@ -1,37 +1,41 @@
 #!/usr/bin/env python3
 """SCR-1359: the wait after stop, worked out by replaying a recording against measured processing seconds.
 
-  replay.py check                              made-up cases with answers worked out by hand
-  replay.py demo                               the tables, filled with MADE-UP speeds
-  replay.py report --model parakeet            the tables, from results/timing (made by timing_plan.sh)
-  replay.py report --model parakeet --phrases results/runs/X.json --minutes 60   the same speeds on another phrase list
-  replay.py memory                             peak memory of the timing runs, with the test harness's own part taken off
+  replay.py check             made-up cases with answers worked out by hand
+  replay.py demo              the tables, filled with MADE-UP speeds
+  replay.py report [MODEL]    the tables from results/timing, for every model with enough runs; also written to results/replay
+  replay.py memory            peak memory of the timing runs (measured)
 
-Everything this prints is CALCULATED. Only the seconds it starts from are measured.
+Every wait is CALCULATED. Only the seconds it starts from are measured.
 
-Three approaches:
-  today          all at stop: speaker windows, join, load the speech model, transcribe the pieces cut at turns.
-  by window      a speaker window runs once its audio has passed. Its phrases wait for it, then are transcribed cut at turns.
-  straight away  a phrase is transcribed whole once it closes. Speaker windows run alongside. Join and assignment at the end.
+The approaches:
+  at stop              everything at stop, as today: speaker windows, join, load the speech model, transcribe.
+  by window            a speaker window runs once its audio has passed. Its phrases wait for it, then are transcribed.
+  straight away        a phrase is transcribed whole once it closes. Speaker windows run alongside, the join and the
+                       assignment of lines come at the end.
+  straight away, twice  the same, and when a window's speakers are known its phrases that hold two or more of them are cut at
+                       the turns and decoded again. For a model that gives no word times.
 
 Rules of the replay:
-  - A job that has started runs to its end (sherpa-onnx can't stop a speaker window, the app stops between phrases).
-  - One worker: jobs take turns. "window first" and "phrases first" say which goes first when both wait. Within a kind, oldest first.
+  - A job that has started runs to its end (sherpa-onnx can't stop a speaker window; the app stops between phrases).
+  - One worker: jobs take turns. "window first" and "phrases first" say which goes first when both wait. Second decodes come after
+    first ones. Within a kind, oldest first.
   - Two at once: one lane for speakers and one for speech. While both are busy each is slower by its measured contention.
-  - A phrase ended by a pause closes at its end. One ended by the cap closes when the cap is reached, up to 2 s after its end,
-    because the app then looks back for the quietest point. A phrase belongs to the window its last moment is in.
-  - The speaker models are loaded again for every window, as the app does. The speech model is loaded once: at stop today,
-    at the start of the recording in the other two.
+  - A phrase is let go when timing.py's closing_times says the cutter would. It belongs to the window its last moment is in.
+  - With a run cut at turns, "by window" cuts at the speakers joined over the windows so far, "at stop" over all of them.
+  - The speaker models are loaded again for every window, as the app does. The speech model is loaded once: at stop for "at stop",
+    at the start of the recording for the others.
   - Slowdown multiplies every second of processing, loads included. --speakers-ratio and --speech-ratio multiply one kind.
   - Not in it: reading the compressed file, the recorder's own load, heat, and pauses for heat or battery.
 """
-import argparse, json, math, random, statistics, sys
+import argparse, contextlib, json, math, random, statistics, sys
 from collections import deque
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
+HERE = Path(__file__).parent
 EPS = 1e-9
-TODAY, BY_WINDOW, STRAIGHT = "today", "by window", "straight away"
+AT_STOP, BY_WINDOW, STRAIGHT, TWICE = "at stop", "by window", "straight away", "straight away, twice"
 WINDOW_FIRST, PHRASES_FIRST, TWO = "one, window first", "one, phrases first", "two at once"
 
 
@@ -42,13 +46,19 @@ class Phrase:
     start: float
     end: float
     close: float  # when the cutter hands it over
-    cut_s: float  # processing seconds when cut at speaker turns
-    whole_s: float  # processing seconds in one piece
+    whole: float  # processing seconds in one piece
+    # {window minutes: processing seconds}, as a run cut at turns would cut it:
+    cut: dict = field(default_factory=dict)  # at the turns of all windows
+    live: dict = field(default_factory=dict)  # at the turns known when its window is done
+    again: dict = field(default_factory=dict)  # the second decode: its pieces if there are two or more, else 0
+
+    def times(self, f):
+        return replace(self, whole=self.whole * f, **{k: {m: s * f for m, s in getattr(self, k).items()} for k in ("cut", "live", "again")})
 
 
 @dataclass(frozen=True)
 class Plan:
-    """One recording and the processing seconds of each of its chunks, at slowdown 1."""
+    """One recording at one setting, and the processing seconds of each of its chunks at slowdown 1."""
     name: str
     stop: float
     phrases: tuple
@@ -57,12 +67,13 @@ class Plan:
     load_speech: float = 0.0
     join_s: float = 0.0
     assign_s: float = 0.0
-    segment_s: float = 0.0  # cutting the whole recording into phrases, at stop today; spread over the recording otherwise
+    segment_s: float = 0.0  # cutting the whole recording into phrases, at stop; spread over the recording otherwise
     contention: tuple | None = None  # (speakers, speech): how many times slower each is while the other runs
+    twice: bool = False  # the fourth approach makes sense: cut at turns, and no word times
 
     def slowed(self, speakers: float, speech: float):
         return replace(
-            self, phrases=tuple(replace(p, cut_s=p.cut_s * speech, whole_s=p.whole_s * speech) for p in self.phrases),
+            self, phrases=tuple(p.times(speech) for p in self.phrases),
             windows={m: tuple((a, b, s * speakers) for a, b, s in w) for m, w in self.windows.items()},
             load_speakers=self.load_speakers * speakers, join_s=self.join_s * speakers,
             load_speech=self.load_speech * speech, assign_s=self.assign_s * speech, segment_s=self.segment_s * speech)
@@ -73,28 +84,37 @@ class Plan:
             return (min(b, stop) - a) / (b - a)
         return replace(
             self, stop=stop, segment_s=self.segment_s * stop / self.stop,
-            phrases=tuple(replace(p, end=min(p.end, stop), close=min(p.close, stop), cut_s=p.cut_s * part(p.start, p.end),
-                                  whole_s=p.whole_s * part(p.start, p.end)) for p in self.phrases if p.start < stop - EPS),
+            phrases=tuple(replace(p.times(part(p.start, p.end)), end=min(p.end, stop), close=min(p.close, stop))
+                          for p in self.phrases if p.start < stop - EPS),
             windows={m: tuple((a, min(b, stop), s * part(a, b)) for a, b, s in w if a < stop - EPS) for m, w in self.windows.items()})
 
     def repeated(self, times: int):
-        """The recording played `times` times over. Only right when its length is a whole number of windows."""
+        """The recording played `times` times over. Windows keep their place only when its length is a whole number of them."""
         at = [k * self.stop for k in range(times)]
         return replace(
             self, stop=self.stop * times, segment_s=self.segment_s * times,
             phrases=tuple(replace(p, start=p.start + t, end=p.end + t, close=p.close + t) for t in at for p in self.phrases),
             windows={m: tuple((a + t, b + t, s) for t in at for a, b, s in w) for m, w in self.windows.items()})
 
+    def lasting(self, stop: float):
+        """Played over until `stop`. Every phrase keeps its measured seconds; windows are laid out again, at their average cost."""
+        longer = self.repeated(math.ceil(stop / self.stop))
+        windows = {}
+        for m, w in self.windows.items():
+            rate = sum(s for _, _, s in w) / sum(b - a for a, b, _ in w)
+            windows[m] = tuple((a, a + m * 60, rate * m * 60) for a in range(0, math.ceil(longer.stop), int(m * 60)))
+        return replace(longer, windows=windows).stopped_at(stop)
+
 
 # ---------------------------------------------------------------- the replay
 
 @dataclass
 class Job:
-    kind: str  # speakers | speech
+    kind: str  # speakers | speech | again
     work: float  # processing seconds with nothing else running
     ready: float  # its audio is there
     after: tuple = ()  # jobs (by number) that must be done first
-    audio: float = 0.0  # seconds of audio in it, for the backlog; 0 for loads, the join and the assignment
+    audio: float = 0.0  # seconds of audio in it, for the backlog; 0 for loads, the join, the assignment and second decodes
     start: float = math.nan
     finish: float = math.nan
 
@@ -106,20 +126,21 @@ def run_jobs(jobs, policy, contention=None):
     if two and contention is None:
         raise ValueError("two at once needs the measured contention")
     slower = dict(zip(("speakers", "speech"), contention or (1, 1)))
-    first = "speech" if policy == PHRASES_FIRST else "speakers"
-    queues = {kind: deque(i for i, j in enumerate(jobs) if j.kind == kind) for kind in ("speakers", "speech")}
+    order = ("speech", "again", "speakers") if policy == PHRASES_FIRST else ("speakers", "speech", "again")
+    queues = {kind: deque(i for i, j in enumerate(jobs) if j.kind == kind) for kind in order}
+    lanes = {"speakers": ("speakers",), "speech": ("speech", "again")} if two else {"any": order}
     done, running, now = set(), {}, 0.0  # running: {lane: [job number, work left]}
     while running or any(queues.values()):
-        for lane in ("speakers", "speech") if two else ("any",):
+        for lane, kinds in lanes.items():
             if lane in running:
                 continue
-            heads = [q[0] for kind, q in queues.items() if q and (not two or kind == lane)]
-            can = [i for i in heads if jobs[i].ready <= now + EPS and done.issuperset(jobs[i].after)]
-            if can:
-                i = min(can, key=lambda k: not two and jobs[k].kind != first)
-                queues[jobs[i].kind].popleft()
-                jobs[i].start = now
-                running[lane] = [i, jobs[i].work]
+            for kind in kinds:
+                i = queues[kind][0] if queues[kind] else None
+                if i is not None and jobs[i].ready <= now + EPS and done.issuperset(jobs[i].after):
+                    queues[kind].popleft()
+                    jobs[i].start = now
+                    running[lane] = [i, jobs[i].work]
+                    break
         speed = {lane: 1 / slower[lane] if len(running) == 2 else 1.0 for lane in running}
         steps = [(left / speed[lane], lane) for lane, (_, left) in running.items()]
         later = [jobs[q[0]].ready - now for q in queues.values() if q and jobs[q[0]].ready > now + EPS]
@@ -141,11 +162,11 @@ def run_jobs(jobs, policy, contention=None):
 def jobs_for(plan: Plan, approach: str, minutes):
     windows, jobs = plan.windows[minutes], []
 
-    def add(*args, **kw):
-        jobs.append(Job(*args, **kw))
+    def add(*args):
+        jobs.append(Job(*args))
         return len(jobs) - 1
 
-    if approach == TODAY:
+    if approach == AT_STOP:
         # One long chain, so the policy makes no difference.
         last = ()
         for a, b, s in windows:
@@ -153,18 +174,22 @@ def jobs_for(plan: Plan, approach: str, minutes):
         last = (add("speakers", plan.join_s, plan.stop, last),)
         last = (add("speech", plan.load_speech + plan.segment_s, plan.stop, last),)
         for p in plan.phrases:
-            last = (add("speech", p.cut_s, plan.stop, last, p.end - p.start),)
+            last = (add("speech", p.cut[minutes], plan.stop, last, p.end - p.start),)
         return jobs
 
     loaded = add("speech", plan.load_speech, 0.0)
     found = [add("speakers", plan.load_speakers + s, b, (), b - a) for a, b, s in windows]
-    said = []
+    said, k = [], 0
     for p in plan.phrases:
+        while p.end > windows[k][1] + EPS:
+            k += 1
+        known = max(p.close, windows[k][1])
         if approach == BY_WINDOW:
-            k = next(i for i, (_, b, _) in enumerate(windows) if p.end <= b + EPS)
-            said.append(add("speech", p.cut_s, max(p.close, windows[k][1]), (loaded, found[k]), p.end - p.start))
+            said.append(add("speech", p.live[minutes], known, (loaded, found[k]), p.end - p.start))
         else:
-            said.append(add("speech", p.whole_s, p.close, (loaded,), p.end - p.start))
+            said.append(add("speech", p.whole, p.close, (loaded,), p.end - p.start))
+            if approach == TWICE and p.again[minutes]:
+                said.append(add("again", p.again[minutes], known, (found[k], said[-1])))
     joined = add("speakers", plan.join_s, plan.stop, tuple(found))
     add("speech", plan.assign_s, plan.stop, (joined, *said))
     return jobs
@@ -172,7 +197,7 @@ def jobs_for(plan: Plan, approach: str, minutes):
 
 def backlog(jobs, kind, stop, since=None):
     """(largest, average) seconds of audio that could be processed but isn't yet, from 0 to stop. `since` replaces each job's
-    ready time: today's jobs only start at stop, but their audio is there long before."""
+    ready time: "at stop" only starts then, but the audio is there long before."""
     steps, area = [], 0.0
     for n, j in enumerate(jobs):
         if j.kind != kind or not j.audio:
@@ -194,7 +219,7 @@ def backlog(jobs, kind, stop, since=None):
 def replay(plan: Plan, approach: str, minutes, policy: str):
     jobs = run_jobs(jobs_for(plan, approach, minutes), policy, plan.contention)
     since = None
-    if approach == TODAY:
+    if approach == AT_STOP:
         ends = [b for _, b, _ in plan.windows[minutes]] + [0, 0] + [p.close for p in plan.phrases]
         since = dict(enumerate(ends))
     return {"wait": max(j.finish for j in jobs) - plan.stop,
@@ -206,8 +231,10 @@ def busy_per_hour(plan: Plan, approach: str, minutes, policy: str) -> float:
     Two at once: both lanes run until the shorter is done, then the longer goes on alone at full speed."""
     windows = plan.windows[minutes]
     find = sum(s for _, _, s in windows) + plan.load_speakers * len(windows)
-    speak = sum(p.whole_s if approach == STRAIGHT else p.cut_s for p in plan.phrases)
-    if policy != TWO or approach == TODAY:
+    speak = {AT_STOP: lambda p: p.cut[minutes], BY_WINDOW: lambda p: p.live[minutes], STRAIGHT: lambda p: p.whole,
+             TWICE: lambda p: p.whole + p.again[minutes]}[approach]
+    speak = sum(map(speak, plan.phrases))
+    if policy != TWO or approach == AT_STOP:
         total = find + speak
     else:
         c_find, c_speak = plan.contention
@@ -223,12 +250,6 @@ def limit(plan, approach, minutes, policy) -> float:
 
 # ---------------------------------------------------------------- measured seconds
 
-def closes(start, end, following, cap_s):
-    """When the cutter let go of a phrase whose reason isn't known: the next starts at its end and it's near the cap."""
-    at_cap = following is not None and abs(following - end) < 0.001 and end - start >= cap_s - 2.05
-    return max(end, start + cap_s) if at_cap else end
-
-
 def line_fit(points):
     """Seconds = a + b x length, neither below 0, by least squares."""
     n, mx, my = len(points), statistics.fmean(x for x, _ in points), statistics.fmean(y for _, y in points)
@@ -241,48 +262,25 @@ def line_fit(points):
     return my - b * mx, b
 
 
-def timing_files(folder, meeting, allow_loaded):
-    found, left_out = [], []
-    for path in sorted(Path(folder).glob(f"{meeting}__*.json")):
-        run = json.loads(path.read_text())
-        parts = run["parts"].values()
-        peak = max([c["load1"] for p in parts for c in p.get("chunks", [])] + [s["load"][0] for p in parts for s in p["stages"].values()])
-        # A quiet machine shows the run's own threads: 4, or 6 with both. timing.py only looks before the start.
-        run["busy"] = run["loaded"] or peak > (8 if run["mode"] == "both" else 6)
-        run["file"], run["peak_load"] = path.name, peak
-        (found if allow_loaded or not run["busy"] else left_out).append(run)
-    return found, left_out
-
-
 def contention_of(measured_s, alone_s, shared_s):
     """Alone seconds = (measured - shared) + shared / c. Solved for c."""
     left = alone_s - measured_s + shared_s
     return shared_s / left if left > 0 else math.inf
 
 
-def laid_out(begin, parts):
-    """[(begin, end, alone)] of chunks run one after the other; parts: (measured, alone)."""
-    out = []
-    for measured, alone in parts:
-        out.append((begin, begin + measured, alone))
-        begin += measured
-    return out
+def overlap(a, b, c, d):
+    return max(0.0, min(b, d) - max(a, c))
 
 
 def measured_contention(both, alone_windows, alone_pieces):
-    """How much slower each lane was while the other ran. timing.py doesn't save start times, so both processes are taken to
-    start together and to work without gaps."""
-    a, b = both["parts"]["speakers"], both["parts"]["speech"]
-    before = lambda part, names: sum(part["stages"][n]["seconds"] for n in names)
-    find = laid_out(before(a, ["read audio", "load speaker models"]),
-                    [(w["diarize_s"] + w["centroid_s"], alone_windows.get((w["startMs"], w["endMs"]))) for w in a["windows"]])
-    speak = laid_out(before(b, ["read audio", "cut", "load speech model"]),
-                     [(c["seconds"], alone_pieces.get((c["start"], c["end"]))) for c in b["chunks"]])
+    """((speakers, speech), (seconds shared by each)): how much slower each was while the other ran."""
+    find = [(w["at"], w["at"] + window_s(w) + w["load_s"], alone_windows.get((w["startMs"], w["endMs"]))) for w in both["parts"]["speakers"]["windows"]]
+    speak = [(c["at"], c["at"] + c["seconds"], alone_pieces.get((c["start"], c["end"]))) for c in both["parts"]["speech"]["chunks"]]
     out, shared = [], []
     for mine, other in ((find, speak), (speak, find)):
-        lo, hi = other[0][0], other[-1][1]
-        # Only chunks that were also timed alone: most phrases have no turn inside, so the runs cut at turns have them too.
-        known = [(y - x, alone, min(y, hi) - max(x, lo)) for x, y, alone in mine if alone is not None and min(y, hi) > max(x, lo)]
+        span = other[0][0], other[-1][1]
+        # Only chunks that were also timed alone: a run cut at turns has timed whole every phrase without a turn inside.
+        known = [(y - x, alone, overlap(x, y, *span)) for x, y, alone in mine if alone is not None and overlap(x, y, *span)]
         if not known:
             return None, None
         out.append(contention_of(*(sum(k[i] for k in known) for i in range(3))))
@@ -290,100 +288,130 @@ def measured_contention(both, alone_windows, alone_pieces):
     return tuple(out), tuple(shared)
 
 
-def measured_plan(args):
-    """(Plan, notes) for one model from the timing files."""
-    runs, left_out = timing_files(args.timing, args.meeting, args.allow_loaded)
-    notes = [f"left out, the machine was busy: {r['file']} (load {r['load_before'][0]} before, {r['peak_load']} at most)" for r in left_out]
-    runs = [r for r in runs if f"cap{args.cap:g}-p{args.pause}-" in r["file"]]
-    alone = [r for r in runs if r["mode"] == "alone"]
-    mine = [r for r in alone if r["setting"]["model"] == args.model]
-    turned = [r for r in mine if r["setting"]["order"] == "turns"]
-    if not turned:
-        sys.exit("\n".join([*notes, f"no usable run of {args.meeting} with {args.model} cut at turns in {args.timing}; run timing_plan.sh"]))
-    notes += [f"BUSY MACHINE, not a speed result: {r['file']}" for r in runs if r["busy"]]
-    notes += [f"measured in: {r['file']}" for r in runs if not r["busy"] and (r in alone or r["setting"]["model"] == args.model)]
-
-    # The speaker finder doesn't depend on the speech model, so every run alone counts. The middle value per window.
-    sizes: dict = {}
-    for r in alone:
-        for w in r["parts"]["alone"]["windows"]:
-            sizes.setdefault(r["setting"]["window_min"], {}).setdefault((w["startMs"], w["endMs"]), []).append(w["diarize_s"] + w["centroid_s"])
-    sizes = {m: {k: statistics.median(v) for k, v in sorted(w.items())} for m, w in sizes.items()}
-    stage = lambda some, name: statistics.median(r["parts"]["alone"]["stages"][name]["seconds"] for r in some)
-    run = turned[-1]
-    part = run["parts"]["alone"]
-    pieces = {(c["start"], c["end"]): c["seconds"] for c in part["chunks"]}
-    for r in mine:
-        pieces = {**{(c["start"], c["end"]): c["seconds"] for c in r["parts"]["alone"]["chunks"]}, **pieces}
-    fixed, per_s = line_fit([((b - a) / 16000, s) for (a, b), s in pieces.items()])
-
-    spans = part["phrase_ends_ms"]
-    phrases, chunks, k, guessed = [], part["chunks"], 0, 0
-    for n, (a, b) in enumerate(spans):
-        inside = []
-        while k < len(chunks) and chunks[k]["start"] < b * 16:
-            inside.append(chunks[k]["seconds"])
-            k += 1
-        whole = pieces.get((a * 16, b * 16))
-        if whole is None:
-            # Not timed in one piece: its pieces, less the fixed cost of each piece after the first.
-            whole, guessed = max(max(inside), sum(inside) - fixed * (len(inside) - 1)), guessed + 1
-        close = closes(a / 1000, b / 1000, spans[n + 1][0] / 1000 if n + 1 < len(spans) else None, run["setting"]["cap_s"])
-        phrases.append(Phrase(a / 1000, b / 1000, min(close, run["audio_s"]), sum(inside), whole))
-    if k != len(chunks):
-        raise RuntimeError("pieces and phrases don't match")
-    notes.append(f"{guessed} of {len(phrases)} phrases were only timed in pieces; their time in one piece is calculated")
-
-    contention = tuple(args.contention) if args.contention else None
-    if contention:
-        notes.append(f"contention given on the command line: {contention}")
-    for both in [r for r in runs if r["mode"] == "both" and r["setting"]["model"] == args.model][-1:]:
-        if contention is None:
-            contention, shared = measured_contention(both, {k: v for w in sizes.values() for k, v in w.items()}, pieces)
-            if contention:
-                notes.append(f"contention, from {both['file']}: speakers {contention[0]:.2f}x over {shared[0]:.0f} s shared, "
-                             f"speech {contention[1]:.2f}x over {shared[1]:.0f} s shared{'; SHORT, weak' if min(shared) < 60 else ''}")
-                if max(contention) == math.inf:
-                    sys.exit("contention can't be solved; the runs don't fit together")
-    plan = Plan(f"{args.model} on {args.meeting}", run["audio_s"], tuple(phrases),
-                {m: tuple((a / 1000, b / 1000, s) for (a, b), s in w.items()) for m, w in sizes.items()},
-                stage(alone, "load speaker models"), stage(mine, "load speech model"), stage(alone, "join"),
-                args.assign, stage(mine, "cut"), contention)
-    if args.phrases:
-        plan = other_phrases(plan, args.phrases, args.minutes * 60, args.cap, fixed, per_s)
-        notes.append(f"phrases from {args.phrases}, repeated or cut to {args.minutes:g} minutes; each costs "
-                     f"{fixed:.2f} s + {per_s:.3f} s per second, fitted on {len(pieces)} timed pieces; windows cost their average")
-        timed = [(b - a) / 16000 for a, b in pieces]
-        far = sum(not min(timed) <= p.end - p.start <= max(timed) for p in plan.phrases)
-        notes.append(f"timed pieces: middle length {statistics.median(timed):.1f} s; these phrases: {statistics.median(p.end - p.start for p in plan.phrases):.1f} s"
-                     f"; {far} phrases are outside the timed lengths")
-    return plan, notes
+def window_s(w):
+    return w["diarize_s"] + w["centroid_s"]
 
 
-def other_phrases(plan, path, length, cap_s, fixed, per_s):
-    """Another recording's phrases at this plan's speeds. `path`: a runs file, or a JSON list of [start, end] or
-    [start, end, why] in seconds."""
-    data = json.loads(Path(path).read_text())
-    listed, turns = (data["phrases"], [tuple(t) for t in data["turns"]]) if isinstance(data, dict) else (data, [])
-    one = []
-    for n, (a, b, *why) in enumerate(listed):
-        following = listed[n + 1][0] if n + 1 < len(listed) else None
-        close = (max(b, a + cap_s) if why[0] == "cap" else b) if why else closes(a, b, following, cap_s)
-        spans = [(a * 1000, b * 1000)]
-        if turns:
-            from speakers import cut_at_turns
-            spans = cut_at_turns(a * 1000, b * 1000, turns)
-        one.append(Phrase(a, b, close, sum(fixed + per_s * (y - x) / 1000 for x, y in spans), fixed + per_s * (b - a)))
-    lasts = math.ceil(max(p.close for p in one))
-    phrases = [replace(p, start=p.start + t, end=p.end + t, close=p.close + t) for t in range(0, math.ceil(length), lasts) for p in one]
-    windows = {}
-    for m, w in plan.windows.items():
-        rate = sum(s for _, _, s in w) / sum(b - a for a, b, _ in w)
-        edges = [(a, a + m * 60) for a in range(0, math.ceil(length), int(m * 60))]
-        windows[m] = tuple((a, b, rate * (b - a)) for a, b in edges)
-    longer = replace(plan, name=f"{plan.name}'s speeds, phrases of {Path(path).stem}", stop=max(b for w in windows.values() for _, b, _ in w),
-                     phrases=tuple(phrases), windows=windows)
-    return replace(longer.stopped_at(length), segment_s=plan.segment_s * length / plan.stop)
+class Timings:
+    """The finished runs of timing_runs.json, found by name."""
+
+    def __init__(self, allow_loaded=False):
+        from common import RESULTS, testset
+        from timing import name_of
+        self.meetings, self.allow_loaded, self.folder, self.name_of = testset(), allow_loaded, RESULTS / "timing", name_of
+        self.items = runs_list(self.meetings)
+
+    def result(self, item):
+        """The newest usable result of one run, or None."""
+        s, meeting, part = item["setting"], self.meetings[item["meeting"]], item["part"]
+        for path in sorted(self.folder.glob(f"{self.name_of(s, meeting, part)}__[0-9]*.json"), reverse=True):
+            run = json.loads(path.read_text())
+            if self.allow_loaded or not run["loaded"]:
+                return {**run, "file": path.name}
+        return None
+
+    def find(self, meeting, part, model=None, which=None, minutes=None):
+        for item in self.items:
+            if (item["meeting"], item["part"]) == (meeting, part) and model in (None, item["model"]) and which in (None, item["as"]) \
+                    and minutes in (None, item["setting"]["window_min"]):
+                found = self.result(item)
+                if found:
+                    return found
+        return None
+
+
+def runs_list(meetings):
+    """timing_runs.json, each run with its whole setting."""
+    from pipeline import expand
+    out = []
+    for item in json.loads((HERE / "timing_runs.json").read_text()):
+        item = dict(item)
+        which, part, minutes, note = item.pop("as", ""), item.pop("part"), item.pop("estimate_min"), item.pop("note", "")
+        [s] = expand([{"model": "thai" if meetings[item["meeting"]]["language"] == "th" else "parakeet", **item}], meetings)
+        out.append({"as": which, "part": part, "estimate_min": minutes, "note": note, "meeting": s["meeting"], "model": item.get("model"), "setting": s})
+    return out
+
+
+def measured_plan(timings, meeting, model, which, assign_s=0.1):
+    """(Plan, notes) from the timing runs, or (None, what is missing)."""
+    import speakers
+    from common import js_round
+    speech = timings.find(meeting, "speech", model, which)
+    finders = {m: r for m in (10, 5) if (r := timings.find(meeting, "speakers", minutes=m))}
+    if not speech or not finders:
+        return None, [f"{meeting}, {model}, {which}: no usable {'speech run' if not speech else 'speaker run'}"]
+    s, chunks = speech["setting"], speech["parts"]["speech"]["chunks"]
+    alone = {(c["start"], c["end"]): c["seconds"] for c in chunks}
+    notes = [f"measured in {speech['file']}"] + [f"speaker windows of {m} min measured in {r['file']}" for m, r in finders.items()]
+    notes += [f"BUSY MACHINE, not a speed result: {r['file']}" for r in (speech, *finders.values()) if r["loaded"]]
+
+    # The run with both at once is made at the recommended setting, on one meeting per language.
+    both = next((b for item in timings.items if item["part"] == "both" and item["model"] == model and (b := timings.result(item))), None)
+    contention, whole_s = None, dict(alone)
+    if both:
+        partner = timings.find(both["meeting"], "speech", model, "recommended")
+        quiet = timings.find(both["meeting"], "speakers", minutes=both["setting"]["window_min"])
+        if partner and quiet:
+            same = {(c["start"], c["end"]): c["seconds"] for c in partner["parts"]["speech"]["chunks"]}
+            contention, shared = measured_contention(
+                both, {(w["startMs"], w["endMs"]): window_s(w) + w["load_s"] for w in quiet["parts"]["speakers"]["windows"]}, same)
+        if contention:
+            weak = "; SHORT, weak" if min(shared) < 60 else ""
+            notes.append(f"contention from {both['file']}{' (BUSY MACHINE)' if both['loaded'] else ''}: speakers {contention[0]:.2f}x over {shared[0]:.0f} s shared, "
+                         f"speech {contention[1]:.2f}x over {shared[1]:.0f} s{weak}")
+            if max(contention) == math.inf:
+                return None, [*notes, "contention can't be solved; the runs don't fit together"]
+            if both["meeting"] == meeting and which == "recommended":
+                # That run decoded every phrase whole. What it did while the speaker finder ran is brought back to alone.
+                w = both["parts"]["speakers"]["windows"]
+                span = w[0]["at"], w[-1]["at"] + window_s(w[-1]) + w[-1]["load_s"]
+                for c in both["parts"]["speech"]["chunks"]:
+                    o = overlap(c["at"], c["at"] + c["seconds"], *span)
+                    whole_s.setdefault((c["start"], c["end"]), c["seconds"] - o + o / contention[1])
+    fixed, per_s = line_fit([((b - a) / 16000, sec) for (a, b), sec in alone.items()])
+    looked_up = {"timed": 0.0, "fitted": 0.0}
+
+    def cost(a, b, known):
+        got = known.get((a, b))
+        sec = fixed + per_s * (b - a) / 16000 if got is None else got
+        looked_up["fitted" if got is None else "timed"] += sec
+        return sec
+
+    def pieces(start, end, turns):
+        ms = start * 20
+        return [tuple(start * 320 + js_round((x - ms) * 16) for x in span) for span in speakers.cut_at_turns(ms, end * 20, turns)]
+
+    turned, join = s["order"] == "turns", s["join_threshold"]
+    joined = {m: [speakers.join_windows(r["parts"]["speakers"]["windows"][:k + 1], join)["turns"] for k in range(len(r["parts"]["speakers"]["windows"]))]
+              for m, r in finders.items()} if turned else {}
+    phrases, many = [], {m: 0 for m in finders}
+    for start, end, _, close in speech["cut"]["phrases"]:
+        whole = cost(start * 320, end * 320, whole_s)
+        cut, live, again = ({m: whole for m in finders}, {m: whole for m in finders}, {m: 0.0 for m in finders}) if not turned else ({}, {}, {})
+        for m, after in joined.items():
+            k = next(i for i, w in enumerate(finders[m]["parts"]["speakers"]["windows"]) if end * 20 <= w["endMs"] or i == len(after) - 1)
+            cut[m] = sum(cost(*p, alone) for p in pieces(start, end, after[-1]))
+            now = pieces(start, end, after[k])
+            live[m] = sum(cost(*p, alone) for p in now)
+            again[m] = live[m] if len(now) > 1 else 0.0
+            many[m] += len(now) > 1
+        phrases.append(Phrase(start * 0.02, end * 0.02, close / 1000, whole, cut, live, again))
+    total = sum(looked_up.values())
+    notes.append(f"{100 * looked_up['timed'] / total:.0f}% of the decode seconds used were timed on that very piece; the rest are fitted: "
+                 f"{fixed:.2f} s + {per_s:.3f} s per second of audio")
+    if turned:
+        notes.append("phrases with two or more speakers: " + ", ".join(f"{n} of {len(phrases)} with {m} min windows" for m, n in many.items()))
+    retried = [c["again_s"] for c in chunks if "again_s" in c]
+    if "retry" in s:
+        notes.append(f"second decode for too little text: {len(retried)} of {len(chunks)} pieces, {sum(retried):.0f} of {sum(c['seconds'] for c in chunks):.0f} s; included")
+    if any(c["retried"] for c in chunks):
+        notes.append(f"decoded again with silence at Whisper's token limit: {sum(c['retried'] for c in chunks)} pieces; included")
+    loads = [w["load_s"] for r in finders.values() for w in r["parts"]["speakers"]["windows"]]
+    return Plan(f"{model}, {which}, {meeting}", speech["audio_s"], tuple(phrases),
+                {m: tuple((w["startMs"] / 1000, w["endMs"] / 1000, window_s(w)) for w in r["parts"]["speakers"]["windows"]) for m, r in finders.items()},
+                statistics.median(loads), speech["parts"]["speech"]["stages"]["load speech model"]["seconds"],
+                statistics.median(r["parts"]["speakers"]["stages"]["join"]["seconds"] for r in finders.values()), assign_s,
+                speech["cut"]["cut_s"], contention, turned and model == "whisper-small"), notes
 
 
 # ---------------------------------------------------------------- tables
@@ -400,95 +428,118 @@ def table(head, rows):
     print("\n".join([line(cells[0]), "|" + "|".join("-" * (w + 2) for w in wide) + "|", *map(line, cells[1:])]) + "\n")
 
 
+def approaches(plan):
+    return (BY_WINDOW, STRAIGHT, *([TWICE] if plan.twice else []))
+
+
 def cases(plan):
     for m in sorted(plan.windows, reverse=True):
-        yield TODAY, m, WINDOW_FIRST
-    for approach in (BY_WINDOW, STRAIGHT):
+        yield AT_STOP, m, WINDOW_FIRST
+    for approach in approaches(plan):
         for m in sorted(plan.windows, reverse=True):
             for policy in (WINDOW_FIRST, PHRASES_FIRST, *([TWO] if plan.contention else [])):
                 yield approach, m, policy
 
 
-def report(plan, slow, label, speakers_ratio=1.0, speech_ratio=1.0, notes=()):
-    base = plan.slowed(speakers_ratio, speech_ratio)
-    length = base.stop
-    ended = sum(p.close > p.end for p in base.phrases)
-    print(f"## {plan.name}, {length / 60:g} minutes\n\n{label}\n")
-    for n in notes:
-        print(f"- {n}")
-    print(f"- {len(base.phrases)} phrases ({ended} ended by the cap), {sum(p.end - p.start for p in base.phrases) / 60:.1f} minutes of them")
-    print(f"- loads: speakers {base.load_speakers:.1f} s for each window, speech {base.load_speech:.1f} s once")
-    if base.contention is None:
-        print("- no run with both at once, so no rows for two at once")
-    print()
-    rows, out = [], []
-    for approach, m, policy in cases(base):
-        got = {f: replay(base.slowed(f, f), approach, m, policy) for f in slow}
-        top = limit(base, approach, m, policy)
-        out.append({"approach": approach, "window_min": m, "workers": policy, "busy_per_hour_s": busy_per_hour(base, approach, m, policy),
-                    "limit": top, "at": {str(f): g for f, g in got.items()}})
-        rows.append((approach, m, policy, got, top))
-    who = lambda a, p: "at stop" if a == TODAY else p
-    print("Wait after stop, calculated (min:s, or h:min:s). * = it can't keep up while recording\n")
-    table(["Approach", "Window", "Workers", *(f"{f:g}x" for f in slow), "Keeps up to"],
-          [[a, f"{m:g} min", who(a, p), *(clock(got[f]["wait"]) + ("*" if a != TODAY and f >= top else "") for f in slow),
-            "all at stop" if a == TODAY else f"{top:.2f}x"] for a, m, p, got, top in rows])
+def report(title, plans, slow, label, ratios=(1.0, 1.0)):
+    """`plans`: [(name, Plan, notes)], each a recording of the same length."""
+    print(f"## {title}\n\n{label}\n")
+    out, done = [], []
+    for name, plan, notes in plans:
+        plan = plan.slowed(*ratios)
+        done.append((name, plan))
+        heard = sum(p.end - p.start for p in plan.phrases)
+        print(f"**{name}**\n")
+        for n in notes:
+            print(f"- {n}")
+        print(f"- {len(plan.phrases)} phrases, {heard / 60:.1f} of {plan.stop / 60:g} minutes ({100 * heard / plan.stop:.0f}%) go to the speech model, middle length {statistics.median(p.end - p.start for p in plan.phrases):.1f} s")
+        print(f"- loads: speakers {plan.load_speakers:.1f} s for each window, speech {plan.load_speech:.1f} s once")
+        if plan.contention is None:
+            print("- no run with both at once, so no rows for two at once")
+        print()
 
-    # 60 minutes is a whole number of windows, so stopping there leaves a full window to do: the worst moment to stop.
-    last = max(base.windows) * 60
+    length = done[0][1].stop
+    last = max(m for _, p in done for m in p.windows) * 60
     stops = [length - last + 30 * k for k in range(1, int(last // 30) + 1) if length - last + 30 * k > 0]
-    some = [r for r in rows if r[2] != PHRASES_FIRST]  # one worker waits the same in either order, see check()
-    print(f"The same wait when stop comes at any half minute of the last {last / 60:g}: average / longest\n")
-    spread = {}
-    for a, m, p, *_ in some:
-        for f in slow:
-            waits = [replay(base.slowed(f, f).stopped_at(s), a, m, p)["wait"] for s in stops]
-            spread[a, m, p, f] = (statistics.fmean(waits), max(waits))
-    for o in out:
-        key = (o["approach"], o["window_min"], o["workers"])
-        if (*key, slow[0]) in spread:
-            o["stops"] = {str(f): spread[*key, f] for f in slow}
-    table(["Approach", "Window", "Workers", *(f"{f:g}x" for f in slow)],
-          [[a, f"{m:g} min", "at stop" if a == TODAY else p.split(",")[0], *(" / ".join(map(clock, spread[a, m, p, f])) for f in slow)]
-           for a, m, p, *_ in some])
+    short = lambda a, p: "-" if a == AT_STOP else p.split(",")[0]
+    print(f"Calculated wait after stop (min:s or h:min:s), average / longest, for a stop at any half minute of the last {last / 60:g} of {length / 60:g} minutes."
+          "\n* = it can't keep up while recording, so the wait grows with the length of the recording\n")
+    rows = []
+    for name, plan in done:
+        for a, m, p in cases(plan):
+            if p == PHRASES_FIRST:  # one worker waits the same in either order, see check()
+                continue
+            top, busy, at = limit(plan, a, m, p), busy_per_hour(plan, a, m, p), {}
+            for f in slow:
+                waits = [replay(plan.slowed(f, f).stopped_at(x), a, m, p)["wait"] for x in stops]
+                at[f] = {"average": statistics.fmean(waits), "longest": max(waits)}
+            out.append({"settings": name, "approach": a, "window_min": m, "workers": short(a, p), "wait_s": {f"{f:g}": v for f, v in at.items()},
+                        "busy_min_per_hour": busy / 60, "keeps_up_to": None if a == AT_STOP else top})
+            rows.append([name, a, f"{m:g} min", short(a, p), *(f"{clock(at[f]['average'])} / {clock(at[f]['longest'])}{'*' if a != AT_STOP and f >= top else ''}" for f in slow),
+                         "at stop" if a == AT_STOP else f"{top:.1f}x", f"{busy / 60:.1f}"])
+    table(["Settings", "Approach", "Window", "Workers", *(f"{f:g}x" for f in slow), "Keeps up to", "Min per hour at 1x"], rows)
 
-    print("Backlog while recording: seconds of audio that could be processed but isn't yet, largest / average\n")
+    print(f"Calculated backlog while recording {length / 60:g} minutes: seconds of audio that could be processed but isn't yet, largest / average\n")
     pair = lambda v: f"{v[0]:.0f} / {v[1]:.0f}"
-    table(["Approach", "Window", "Workers", "Waiting for", *(f"{f:g}x" for f in slow)],
-          [[a, f"{m:g} min", who(a, p), kind, *(pair(got[f][key]) for f in slow)]
-           for a, m, p, got, _ in rows for kind, key in (("text", "speech"), ("speakers", "speakers"))])
-
-    print("Processing seconds for one hour of audio at 1x. Over 3600 it can't keep up\n")
-    table(["Approach", "Window", "Workers", "Seconds", "Reaches 3600 at"],
-          [[a, f"{m:g} min", "at stop" if a == TODAY else p.split(",")[0], f"{busy_per_hour(base, a, m, p):.0f}", f"{top:.2f}x"]
-           for a, m, p, _, top in some])
+    rows = []
+    for name, plan in done:
+        for a, m, p in cases(plan):
+            got = [replay(plan.slowed(f, f), a, m, p) for f in slow]
+            rows += [[name, a, f"{m:g} min", "-" if a == AT_STOP else p, kind, *(pair(g[key]) for g in got)] for kind, key in (("text", "speech"), ("speakers", "speakers"))]
+    table(["Settings", "Approach", "Window", "Workers", "Waiting for", *(f"{f:g}x" for f in slow)], rows)
     return out
 
 
+MODELS = ("whisper-small", "parakeet", "sensevoice", "thai")
+
+
+def report_all(args, slow):
+    from common import RESULTS
+    timings, missing = Timings(args.allow_loaded), []
+    # Trial output must never sit where a result would.
+    folder = RESULTS / ("replay-loaded" if args.allow_loaded else "replay")
+    folder.mkdir(parents=True, exist_ok=True)
+    for model in [args.model] if args.model else MODELS:
+        for meeting in dict.fromkeys(i["meeting"] for i in timings.items if i["model"] == model):
+            plans = []
+            for which in ("today", "recommended"):
+                plan, notes = measured_plan(timings, meeting, model, which, args.assign)
+                if plan is None:
+                    missing += notes
+                    continue
+                if abs(plan.stop - 3600) > 1:
+                    notes.append(f"the {plan.stop / 60:.1f} minutes are played over to fill 60")
+                    plan = plan.lasting(3600)
+                plans.append((which, plan, notes))
+            if not plans:
+                continue
+            label = "Calculated from chunk seconds measured on the laptop." if not args.allow_loaded else "**TRIAL ON A BUSY MACHINE. NOT A RESULT.**"
+            path = folder / f"{model}-{meeting}.md"
+            with open(path, "w") as f, contextlib.redirect_stdout(f):
+                rows = report(f"{model} on {meeting}", plans, slow, label, (args.speakers_ratio, args.speech_ratio))
+            path.with_suffix(".json").write_text(json.dumps({"calculated": True, "rows": rows}))
+            print(path.read_text())
+    print("\n".join(f"MISSING: {m}" for m in missing))
+
+
 def memory(args):
-    """The harness holds Python, its libraries and the whole recording as floats; the phone holds one window. "Read audio" is
-    the stage with only those, so its peak comes off the others."""
-    runs, _ = timing_files(args.timing, args.meeting or "*", True)
-    rows = []
-    for r in runs:
-        total = 0
-        for name, part in r["parts"].items():
-            own = part["stages"]["read audio"]["peak_mb"]
-            net = {k: v["peak_mb"] - own for k, v in part["stages"].items() if k not in ("read audio", "cut", "join")}
-            total = total + max(net.values()) if r["mode"] == "both" else max(net.values())
-            rows.append([r["meeting"], r["setting"]["model"], f"{r['setting']['window_min']:g}", r["mode"], name, own,
-                         *(net.get(k, "") for k in ("load speaker models", "find speakers", "load speech model", "decode")), "", ""])
-        rows[-1][-2:] = [r["peak_mb"], total]
-    print("Peak MB. The stages have the harness's own part taken off (calculated); with both, the last column adds the two peaks,"
-          "\nwhich need not fall at the same moment, so it's an upper bound. One window of samples on the phone is 38 MB at 10 minutes.\n")
-    table(["Meeting", "Model", "Window", "Mode", "Process", "Harness", "Load spk", "Find spk", "Load speech", "Decode", "Measured total", "Without harness"], rows)
+    timings, rows = Timings(args.allow_loaded), []
+    for item in timings.items:
+        r = timings.result(item)
+        if r:
+            stages = [f"{n} {v['peak_mb']}" for p in r["parts"].values() for n, v in p["stages"].items() if n in ("load speech model", "decode")]
+            rows.append([r["meeting"], item["model"] or "-", item["as"] or "-", r["mode"], f"{r['setting']['window_min']:g} min" if r["mode"] != "speech" else "-",
+                         r["peak_mb"], ", ".join(stages), r["peak_with_python_mb"]])
+    print("Peak MB measured on the laptop, without what Python holds before a model is loaded. With both, the highest sum at one moment.\n")
+    table(["Meeting", "Model", "Settings", "Running", "Window", "Peak MB", "Speech stages", "With Python"], rows)
 
 
 # ---------------------------------------------------------------- made-up cases
 
-def even_plan(stop, step, phrase_s, windows, **kw):
-    """A phrase of `step` seconds back to back, each costing phrase_s; windows {minutes: seconds each}."""
-    phrases = tuple(Phrase(a, a + step, a + step, phrase_s, phrase_s) for a in range(0, stop, step))
+def even_plan(stop, step, phrase_s, windows, again=(), **kw):
+    """A phrase of `step` seconds back to back, each costing phrase_s; windows {minutes: seconds each}. `again`: {start: seconds}."""
+    same = {m: phrase_s for m in windows}
+    phrases = tuple(Phrase(a, a + step, a + step, phrase_s, same, same, {m: dict(again).get(a, 0) for m in windows}) for a in range(0, stop, step))
     return Plan("made up", stop, phrases, {m: tuple((a, min(a + m * 60, stop), s) for a in range(0, stop, int(m * 60))) for m, s in windows.items()}, **kw)
 
 
@@ -505,9 +556,9 @@ def check():
     a = even_plan(600, 10, 1, {5: 60}, load_speakers=2, load_speech=5, join_s=3, assign_s=1, contention=(1.5, 2))
     get = lambda p, *how: (lambda r: (r["wait"], *r["speech"], *r["speakers"]))(replay(p, *how))
 
-    # Today: 2 x (2 + 60) + 3 + 5 + 60 x 1 = 192. Audio piles up all the way: text to 600, average (10 + ... + 590) x 10 / 600 = 295;
+    # At stop: 2 x (2 + 60) + 3 + 5 + 60 x 1 = 192. Audio piles up all the way: text to 600, average (10 + ... + 590) x 10 / 600 = 295;
     # speakers to 600, average 300 x 300 / 600 = 150.
-    same("A today", get(a, TODAY, 5, WINDOW_FIRST), (192, 600, 295, 600, 150))
+    same("A at stop", get(a, AT_STOP, 5, WINDOW_FIRST), (192, 600, 295, 600, 150))
     # By window, one worker: window 1 runs 300-362, its 30 phrases to 392. Window 2 600-662, phrases to 692, join 695, assign 696.
     # Text: the 300 s arrive with the window and phrase k leaves at 362 + k: up to stop, 10 x sum(62 + k) / 600 = 10 x 2325 / 600
     # = 38.75; the largest is 300 again at stop. Speakers: 300 x 62 / 600 = 31.
@@ -515,7 +566,7 @@ def check():
     same("A by window, one, phrases first", get(a, BY_WINDOW, 5, PHRASES_FIRST), (96, 300, 38.75, 300, 31))
     # Straight away, window first: the phrase that closes at 300 and those at 310-360 wait for the window. Window 1 runs 300-362,
     # then the 7 waiting go at 363 ... 369. Waits: 63, 54, 45, 36, 27, 18, 9 = 252 for 7; the other 52 before stop wait 1 s each.
-    # Average 10 x (252 + 52) / 600 = 5.0667, largest 70. Stop: window 2 to 662, the last phrase 663, join 666, assign 667.
+    # Average 10 x (252 + 52) / 600 = 5.0667, largest 70. Stop: window 2 to 662, join 665, the last phrase 666, assign 667.
     same("A straight away, one, window first", get(a, STRAIGHT, 5, WINDOW_FIRST), (67, 70, 10 * 304 / 600, 300, 31))
     # Phrases first: the phrase at 300 goes first, then window 1 runs 301-363 and 310-360 wait (6): done 364 ... 369, waits
     # 54, 45, 36, 27, 18, 9 = 189; the other 53 wait 1 s. Average 10 x 242 / 600. Largest 60. Speakers 300 x 63 / 600.
@@ -527,7 +578,17 @@ def check():
     # 665.6667, assign 666.6667. Text: 7 phrases wait 2 s (300-360), 52 wait 1 s: 10 x 66 / 600 = 1.1. Speakers 300 x 66.6667 / 600.
     same("A straight away, two", get(a, STRAIGHT, 5, TWO), (66 + 2 / 3, 10, 1.1, 300, 300 * (66 + 2 / 3) / 600))
 
-    # Can't keep up: the same recording with nothing but 15 s phrases and windows of 300 s costing 200. Straight away with one worker
+    # Twice: the phrases from 100 and from 400 hold two speakers, 4 s each to decode again. The first is out of the way by 373. The
+    # second waits for window 2. One worker: 662, join 665, the last phrase 666, again 670, assign 671, whichever goes first.
+    t = even_plan(600, 10, 1, {5: 60}, {100: 4, 400: 4}, load_speakers=2, load_speech=5, join_s=3, assign_s=1, contention=(1.5, 2))
+    same("A twice, one", [replay(t, TWICE, 5, p)["wait"] for p in (WINDOW_FIRST, PHRASES_FIRST)], (71, 71))
+    # Two: window 2 ends at 662.6667 as before. Then the join (3 s, 4.5 shared) and the second decode run together: that does 2.25 of
+    # its 4 in those 4.5 s, then 1.75 alone: 668.9167, assign 669.9167.
+    same("A twice, two", [replay(t, TWICE, 5, TWO)["wait"]], (69 + 11 / 12,))
+    # 2 x 62 for speakers, 60 + 8 for speech, in 10 minutes: 192 x 6.
+    same("A twice, seconds for an hour", [busy_per_hour(t, TWICE, 5, WINDOW_FIRST)], (1152,))
+
+    # Can't keep up: an hour of 15 s phrases costing 8 s and windows of 300 s costing 200. Straight away with one worker
     # an hour needs 12 x 200 + 240 x 8 = 4320 s, so it stops keeping up at 3600 / 4320 = 0.8333.
     b = even_plan(3600, 15, 8, {5: 200})
     same("B seconds for an hour, limit", (busy_per_hour(b, STRAIGHT, 5, WINDOW_FIRST), limit(b, STRAIGHT, 5, WINDOW_FIRST)), (4320, 5 / 6))
@@ -544,27 +605,39 @@ def check():
 
     # Stop in the middle: A stopped at 450. Window 2 is half, 30 s of work. Straight away, one: 450 + 2 + 30 + 1 + 3 + 1 = 487.
     same("A stopped at 450", [replay(a.stopped_at(450), STRAIGHT, 5, WINDOW_FIRST)["wait"]], (37,))
-    # The cap: 13.2 s long and the next starts at its end, so it closed at 15 s. With a gap after it, it closed at its end.
-    same("closing time", [closes(100, 113.2, 113.2, 15), closes(100, 113.2, 114, 15), closes(100, 104, 104, 15)], (115, 113.2, 104))
+    # Played over to 15 minutes: three windows of 60 s, 90 phrases. At stop: 3 x 62 + 3 + 5 + 90 = 284.
+    same("A played over to 900", [replay(a.lasting(900), AT_STOP, 5, WINDOW_FIRST)["wait"]], (284,))
     # A phrase over the edge belongs to the window its end is in: it waits for window 2 (600 + 60), not window 1.
-    over = replace(a, phrases=(Phrase(295, 305, 305, 1, 1),), load_speakers=0, load_speech=0, join_s=0, assign_s=0)
+    over = replace(a, phrases=(Phrase(295, 305, 305, 1, {5: 1}, {5: 1}, {5: 0}),), load_speakers=0, load_speech=0, join_s=0, assign_s=0)
     same("phrase over a window's edge", [replay(over, BY_WINDOW, 5, WINDOW_FIRST)["wait"]], (61,))
+
+    # When the cutter lets go, cap 15 s, phrases joined over gaps of 1 s at most. 0-4 and 4.5-9 join; nothing starts by 10, so 10.
+    # 12-20 and 20.4-30 would make 18 s: known at 12 + 15 = 27. The last waits for the gap: 31.
+    from cutter import Phrase as Cut, merge
+    from timing import closing_times
+    def let_go(*spans):
+        raw = [Cut(round(x * 50), round(y * 50), w) for x, y, w in spans]
+        return [c / 1000 for c in closing_times(raw, merge(raw, 15, 1000), 15, 1000)]
+    same("letting go, joined phrases", let_go((0, 4, "pause"), (4.5, 9, "pause"), (12, 20, "pause"), (20.4, 30, "pause")), (10, 27, 31))
+    # The cap: cut back to 13.2 when 15 s were reached. What follows to 20 doesn't fit, so nothing more to wait for.
+    same("letting go at the cap", let_go((0, 13.2, "cap"), (13.2, 20, "pause")), (15, 21))
+
     # Contention: 100 s measured, 60 of them shared; alone it takes 80, so the 60 shared did 40: 1.5x.
     same("contention", [contention_of(100, 80, 60)], (1.5,))
-    # From files. Speakers: load 10, then a window of 50 that takes 40 alone. Speech: load 5, cut 5, then 30 s and 10 s that take 20
-    # and 8 alone. They share 10-50. Speech: 40 shared, 28 alone: 40/28. Speakers: 40 of its 50 shared, the rest 10 alone: 40/30.
-    stages = lambda **s: {k.replace("_", " "): {"seconds": v} for k, v in {"read_audio": 0, **s}.items()}
-    both = {"parts": {"speakers": {"stages": stages(load_speaker_models=10), "windows": [{"startMs": 0, "endMs": 9, "diarize_s": 45, "centroid_s": 5}]},
-                      "speech": {"stages": stages(cut=5, load_speech_model=5), "chunks": [{"start": 0, "end": 1, "seconds": 30}, {"start": 1, "end": 2, "seconds": 10}]}}}
+    # From a run. Speakers: one window 0-50 that takes 40 alone. Speech: 30 s and 10 s from 10, that take 20 and 8 alone. They share
+    # 10-50. Speech: 40 shared, 28 alone: 40/28. Speakers: 40 of its 50 shared, the other 10 alone: 40/30.
+    both = {"parts": {"speakers": {"windows": [{"at": 0, "startMs": 0, "endMs": 9, "diarize_s": 43, "centroid_s": 5, "load_s": 2}]},
+                      "speech": {"chunks": [{"at": 10, "start": 0, "end": 1, "seconds": 30}, {"at": 40, "start": 1, "end": 2, "seconds": 10}]}}}
     same("contention from a run", measured_contention(both, {(0, 9): 40}, {(0, 1): 20, (1, 2): 8})[0], (40 / 30, 40 / 28))
     same("line fit", line_fit([(1, 3), (2, 5), (4, 9)]), (1, 2))
 
     # The limit against the replay itself: twelve hours at 3% under and over it. Under, the wait doesn't grow with the length.
     # Over, it grows by what doesn't fit.
-    c = even_plan(3600, 15, 2, {10: 90, 5: 50, 3: 33}, load_speakers=1, load_speech=3, join_s=1, assign_s=0.1, contention=(1.3, 1.6))
+    c = even_plan(3600, 15, 2, {10: 90, 5: 50, 3: 33}, {x: 3 for x in range(0, 3600, 60)}, load_speakers=1, load_speech=3, join_s=1, assign_s=0.1,
+                  contention=(1.3, 1.6), twice=True)
     wrong = []
     for approach, m, policy in cases(c):
-        if approach == TODAY:
+        if approach == AT_STOP:
             continue
         top = limit(c, approach, m, policy)
         wait = lambda f, hours: replay(c.slowed(f, f).repeated(hours), approach, m, policy)["wait"]
@@ -572,70 +645,56 @@ def check():
         if abs(under) > 1 or not 0.8 * 6 * 108 < over_it < 1.2 * 6 * 108:
             wrong.append((approach, m, policy, round(under), round(over_it)))
     bad += bool(wrong)
-    print(f"{'WRONG' if wrong else 'ok   '} limit against 6 and 12 hour replays, 18 cases {wrong or ''}")
+    print(f"{'WRONG' if wrong else 'ok   '} limit against 6 and 12 hour replays, 27 cases {wrong or ''}")
 
     # One worker is never idle while work waits, so the order can't change the wait. On uneven made-up recordings:
     off = 0
     for seed in range(200):
         r = random.Random(seed)
         p = made_up(r.choice(["pauses", "cap"]), seed, 1200).slowed(r.uniform(0.5, 12), r.uniform(0.5, 12)).stopped_at(r.uniform(700, 1200))
-        for approach in (BY_WINDOW, STRAIGHT):
+        for approach in approaches(p):
             one, other = (replay(p, approach, 5, x)["wait"] for x in (WINDOW_FIRST, PHRASES_FIRST))
             off += abs(one - other) > 1e-6
     bad += bool(off)
-    print(f"{'WRONG' if off else 'ok   '} one worker waits the same in either order, 400 uneven cases")
+    print(f"{'WRONG' if off else 'ok   '} one worker waits the same in either order, 600 uneven cases")
     return bad
 
 
 def made_up(kind, seed=1, stop=3600):
     """Invented phrases and invented speeds. For checks and for seeing the tables, never for results."""
-    r, at, spans = random.Random(seed), 0.0, []
+    r, at, phrases = random.Random(seed), 0.0, []
     while at < stop - 1:
-        long = r.uniform(13, 15) if kind == "cap" else min(15, 0.6 + r.expovariate(0.5))
-        end = min(stop, at + long)
-        spans.append((at, end, min(stop, at + 15) if kind == "cap" else end))
+        end = min(stop, at + (r.uniform(13, 15) if kind == "cap" else min(15, 0.6 + r.expovariate(0.5))))
+        whole = 0.4 + 0.1 * (end - at)
+        two = {m: whole + 0.4 if r.random() < 0.2 else 0.0 for m in (10, 5)}
+        cut = {m: max(whole, s) for m, s in two.items()}
+        phrases.append(Phrase(at, end, min(stop, at + 15) if kind == "cap" else end, whole, cut, cut, two))
         at = end + (0 if kind == "cap" else r.uniform(0.3, 2))
-    return Plan(f"MADE UP, phrases ended by {'the cap' if kind == 'cap' else 'pauses'}", stop,
-                tuple(Phrase(a, b, c, 0.44 + 0.1 * (b - a), 0.4 + 0.1 * (b - a)) for a, b, c in spans),
-                {m: tuple((a, min(a + m * 60, stop), 0.1 * (min(a + m * 60, stop) - a)) for a in range(0, stop, m * 60)) for m in (10, 5, 3)},
-                load_speakers=1, load_speech=3, join_s=0.2, assign_s=0.1, segment_s=1, contention=(1.3, 1.4))
+    return Plan(f"MADE UP, phrases ended by {'the cap' if kind == 'cap' else 'pauses'}", stop, tuple(phrases),
+                {m: tuple((a, min(a + m * 60, stop), 0.1 * (min(a + m * 60, stop) - a)) for a in range(0, stop, m * 60)) for m in (10, 5)},
+                load_speakers=1, load_speech=3, join_s=0.2, assign_s=0.1, segment_s=1, contention=(1.3, 1.4), twice=True)
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("what", choices=["check", "demo", "report", "memory"])
-    ap.add_argument("--timing", default=Path.home() / "_REPOS/scr-1355-run/results/timing", type=Path)
-    ap.add_argument("--meeting", help="default: set60; for memory, all")
-    ap.add_argument("--model")
-    ap.add_argument("--cap", type=float, default=15)
-    ap.add_argument("--pause", type=int, default=300)
-    ap.add_argument("--phrases", help="a results/runs file, or a JSON list of [start, end(, why)] in seconds")
-    ap.add_argument("--minutes", type=float, default=60, help="with --phrases: repeat or cut them to this length")
+    ap.add_argument("model", nargs="?", choices=MODELS)
     ap.add_argument("--slow", default="1,2,4,6", help="slowdowns, comma separated")
     ap.add_argument("--speakers-ratio", type=float, default=1, help="phone seconds per laptop second, speaker finder")
     ap.add_argument("--speech-ratio", type=float, default=1, help="the same for the speech model")
-    ap.add_argument("--contention", type=float, nargs=2, metavar=("SPEAKERS", "SPEECH"), help="in place of the measured one")
     ap.add_argument("--assign", type=float, default=0.1, help="seconds to give the lines their speakers; an assumption")
     ap.add_argument("--allow-loaded", action="store_true", help="use timings taken on a busy machine; for trying the script only")
-    ap.add_argument("--out", type=Path, help="also write the rows as JSON")
     args = ap.parse_args()
     slow = [float(f) for f in args.slow.split(",")]
     if args.what == "check":
         return 1 if check() else 0
     if args.what == "memory":
         return memory(args)
-    args.meeting = args.meeting or "set60"
     if args.what == "demo":
-        out = [report(made_up(k), slow, "**MADE-UP SPEEDS AND PHRASES. This shows the tables work. It says nothing about any model.**")
-               for k in ("pauses", "cap")]
-    else:
-        if not args.model:
-            ap.error("report needs --model")
-        plan, notes = measured_plan(args)
-        out = report(plan, slow, "Calculated from chunk seconds measured on the laptop.", args.speakers_ratio, args.speech_ratio, notes)
-    if args.out:
-        args.out.write_text(json.dumps({"calculated": True, "made_up": args.what == "demo", "rows": out}))
-    return 0
+        report("MADE UP", [(k, made_up(k), []) for k in ("pauses", "cap")], slow,
+               "**MADE-UP SPEEDS AND PHRASES. This shows the tables work. It says nothing about any model.**")
+        return 0
+    return report_all(args, slow)
 
 
 if __name__ == "__main__":
