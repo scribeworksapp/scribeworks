@@ -108,7 +108,7 @@ A recording's AI card says which model made each result, and marks one made by a
 ## Environment variables
 
 `SCRIBEWORKS_LLM_BASE_URL`, `SCRIBEWORKS_LLM_API_KEY`, `SCRIBEWORKS_LLM_MODEL`, `SCRIBEWORKS_LLM_CONTEXT_TOKENS` and
-`SCRIBEWORKS_LLM_TIMEOUT_SECONDS` still work ([README](../README.md#configuration) lists them). When
+`SCRIBEWORKS_LLM_TIMEOUT_SECONDS` still work ([configuration.md](configuration.md) lists them). When
 `SCRIBEWORKS_LLM_BASE_URL` is set, Settings › AI shows a locked Custom provider named "From environment", and its model is
 the locked Default. Admins can't edit or remove that provider, but they can still add other providers and set a model and
 fallback for Summary and Clean-up.
