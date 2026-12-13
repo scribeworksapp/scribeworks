@@ -2,6 +2,7 @@
 import type { AiSettingsView } from '../../src/api/aiTypes';
 import type { UsageView } from '../../src/api/usageTypes';
 import type { DeliveriesPage, WebhookEdit } from '../../src/api/webhooksTypes';
+import type { Storage } from '../../src/api/recordingsTypes';
 import type { People } from '../../src/api/peopleTypes';
 import type { SignInCheck, SignInSettings } from '../../src/api/signInSettingsTypes';
 import { PEOPLE } from './people';
@@ -463,4 +464,12 @@ export const DELIVERIES: DeliveriesPage = {
   ],
   shownLabel: 'Showing 6 of 6',
   next: null,
+};
+
+// Settings › Storage for a small server: 41 recordings, audio kept until its recording is deleted.
+export const ADMIN_STORAGE: Storage = {
+  audioLabel: '1.4 GB',
+  recordings: 41,
+  freeLabel: '212 GB free',
+  retentionLabel: 'Audio is kept until its recording is deleted',
 };

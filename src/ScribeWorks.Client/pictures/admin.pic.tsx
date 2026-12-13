@@ -1,6 +1,7 @@
 import { SIGN_UP } from './sample';
 import {
   ADMIN_PEOPLE,
+  ADMIN_STORAGE,
   AI_SETTINGS,
   DELIVERIES,
   WEBHOOK_EDIT,
@@ -110,4 +111,12 @@ scene({
   },
   height: 740,
   ready: 'The last 3 tries got 502 Bad Gateway',
+});
+
+scene({
+  name: 'storage-settings',
+  route: '/settings/storage',
+  api: { '/api/admin/people': ADMIN_PEOPLE, '/api/storage': ADMIN_STORAGE },
+  height: 335,
+  ready: 'Audio is kept until its recording is deleted',
 });
