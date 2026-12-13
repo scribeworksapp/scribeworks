@@ -4,6 +4,9 @@ import { ModelChoiceRow } from './ModelChoiceRow';
 import { statePill } from './ModelPill';
 import { useModelChoices } from './useModelChoices';
 
+// The longest of the words stateText gives.
+const widestState = 'Download failed';
+
 // M6: the same rows as the wizard, each with where the model is. Picking one selects it and closes the sheet.
 export function ModelSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { colors } = useTheme();
@@ -23,6 +26,7 @@ export function ModelSheet({ open, onClose }: { open: boolean; onClose: () => vo
             selected={choice.model.id === selected.id}
             first={i === 0}
             state={stateText(choice.model.id)}
+            stateWidest={widestState}
             onPress={() => {
               void models.select(choice.model.id);
               onClose();

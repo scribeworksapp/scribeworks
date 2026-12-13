@@ -247,25 +247,47 @@ jobs:
       - run: pnpm install --frozen-lockfile --filter scribe-works-client...
         working-directory: src
       - run: pnpm run test-ct
-      # The phone screens through react-native-web (design/scr-2-v1 parity, SCR-2 D26): baselines live in
-      # src/ScribeWorks.Mobile/design-parity/. Runs after test-ct so the Client's install is already used.
-      - name: phone design parity
-        if: ${{ !cancelled() }}
-        working-directory: src
-        run: |
-          pnpm install --frozen-lockfile --filter scribe-works-mobile...
-          pnpm --dir ScribeWorks.Mobile run design-parity
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with:
           name: playwright-report
           path: src/ScribeWorks.Client/playwright-report/
           retention-days: 14
+
+  # The phone screens through react-native-web (design/scr-2-v1 parity, SCR-2 D26), in the same image as `playwright` and
+  # for the same reason. The screenshots are one job, so a stale baseline shows in minutes. The stability sweeps
+  # (design-parity/stability.ts) are most of the work and run over several runners: more workers on one runner only slow
+  # each other down. When the slowest shard passes about 10 minutes, add a shard here.
+  phone-parity:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: phone-screens, args: --project=screens }
+          - { name: phone-stability-1, args: --project=stability --shard=1/4 }
+          - { name: phone-stability-2, args: --project=stability --shard=2/4 }
+          - { name: phone-stability-3, args: --project=stability --shard=3/4 }
+          - { name: phone-stability-4, args: --project=stability --shard=4/4 }
+    container:
+      image: mcr.microsoft.com/playwright:v1.62.0-resolute
+    defaults:
+      run:
+        working-directory: src
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: src/package.json
+      - run: pnpm install --frozen-lockfile --filter scribe-works-mobile...
+      - run: pnpm --dir ScribeWorks.Mobile run design-parity ${{ matrix.args }}
       # The phone shots' -actual.png images: new or changed phone baselines are taken from here (no docker locally).
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with:
-          name: phone-design-parity-results
+          name: ${{ matrix.name }}-results
           path: src/ScribeWorks.Mobile/test-results/
           if-no-files-found: ignore
           retention-days: 14
