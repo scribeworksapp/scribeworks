@@ -438,6 +438,8 @@ FodyWeavers.xsd
 *.db
 *.db-shm
 *.db-wal
+# Voice-print keys the server creates beside the database
+*.db-keys/
 
 # SPA build output (Books.Client builds straight into the API's wwwroot)
 src/ScribeWorks.WebApi/wwwroot/
