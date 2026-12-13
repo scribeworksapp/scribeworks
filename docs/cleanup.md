@@ -30,9 +30,32 @@ Cloud, and a Local model never falls back to a Cloud one. The server's logs name
 | Light | Also removes fillers, repeats and false starts, and adds paragraphs. This is the default. |
 | Polished | Also smooths broken sentences and grammar. It never adds facts. |
 
-After the model answers, the server checks each line against its raw text. A line that lost too much of what was said stays
-raw. Each person sets, under Settings › Clean-up, whether new recordings are cleaned up on their own, whether a recording
+Each person sets, under Settings › Clean-up, whether new recordings are cleaned up on their own, whether a recording
 opens in Clean or Raw, and their default mode. A recording's mode menu runs it again in another mode.
+
+## The line check
+
+After the model answers, the server checks each line against its raw text. A line that fails any check stays raw, and the
+Clean view then shows that line as it was said. A line the model didn't return stays raw too. The checks are:
+
+- Words kept. Filler words don't count. Of the other words in the raw line, a share has to be in the clean line: 90% in
+  Verbatim, 75% in Light, 55% in Polished.
+- Words added. In Verbatim and Light, a line that gains new words is refused when at least 3 are new and they are more
+  than 10% (Verbatim) or 15% (Light) of the clean line. Polished may reword, so it has no limit here.
+- Figures. In Verbatim and Light, a figure that is changed, dropped or invented sends the line back to raw. Polished may
+  write "15" for "fifteen".
+- Vocabulary terms. A word from your vocabulary that is in the raw line (after the vocabulary pass) has to be in the
+  clean line, spelled as listed. A listed word that isn't in the raw line must not show up in the clean one. A model that
+  drops, respells or invents a name loses the line even when the rest survives.
+
+Thai, Japanese, Chinese and other scripts written without spaces are compared by pairs of characters instead of words. The
+kept share uses the same limits. The added check counts new pairs: at least 3, and more than 3% of the clean line's pairs,
+leaving out the last four so that a polite ending the model adds is let through. Polished skips the added check here too.
+
+Fillers are hesitation sounds and empty discourse words, such as "um", "uh", "like" and "basically" in English. The list also
+covers Spanish, French, German, Italian, Portuguese, Dutch, Russian, Korean, Hindi, Indonesian, Vietnamese, Thai, Japanese
+and Chinese. A word that also means something in some language is left off the list, because a wrong entry would hide a real
+loss.
 
 ## Vocabulary
 

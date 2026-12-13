@@ -42,8 +42,8 @@ The speaker engine's tests need `ffmpeg` on the PATH and the speaker models. Fet
 | `SCRIBEWORKS_GOOGLE_CLIENT_ID`, `SCRIBEWORKS_GOOGLE_CLIENT_SECRET` | Google OAuth client for sign-in (redirect URI `<server>/api/auth/google/callback`). With neither Google nor a proxy header set, the sign-in page says sign-in isn't configured and nobody can sign in. Can't be set together with a proxy header |
 | `SCRIBEWORKS_TEST_USER_EMAIL`, `SCRIBEWORKS_TEST_USER_PASSWORD` | The app-store review account: with both set, this one email can sign in with this password (the sign-in page shows **Sign in with email**), so Apple and Google reviewers can get in without a Google account. At startup the server creates the person as an approved member named "App Review", or approves them if they are waiting. Rejecting them in Settings › People turns the password off. It is never an admin, tries are limited to 10 a minute per address, and it is off behind an identity proxy. With only one set, the server logs a warning and leaves it off. Unset by default. See [docs/people.md](docs/people.md#the-app-store-review-account) |
 | `ASPNETCORE_FORWARDEDHEADERS_ENABLED` | Set to `true` for Google sign-in behind a proxy that ends TLS. ScribeWorks builds Google's redirect URI from the request it receives, and it only trusts `X-Forwarded-For` (through `SCRIBEWORKS_TRUSTED_PROXIES`), so without this the URI starts with `http://` and Google refuses it. It is an ASP.NET Core setting, not a ScribeWorks one, and it makes ASP.NET Core also honour `X-Forwarded-Proto` and `X-Forwarded-For` from any sender, so use it only when the proxy is the one way in. Not needed behind an identity proxy |
-| `SCRIBEWORKS_SIGNUP_ENABLED` | Google sign-in only. `false` makes the server invite only: someone new who isn't invited, from an allowed domain or the first admin is turned away. Unset, or any other value (a typo such as `no` included), means new people wait for approval. See [docs/people.md](docs/people.md) |
-| `SCRIBEWORKS_ALLOWED_DOMAINS` | Google sign-in only. Comma-separated email domains, such as `example.com, example.org`, whose people are approved the first time they sign in, with no wait and no invite. Write the domain without the `@`. A subdomain has to be listed itself. Unset means none |
+| `SCRIBEWORKS_SIGNUP_ENABLED` | Google sign-in only. `false` makes the server invite only: someone new who isn't invited, from an allowed domain or the first admin is turned away. Unset, or any other value (a typo such as `no` included), means new people wait for approval. Admins can also change this in Settings › People, or on the phone. A variable that is set wins over what an admin saved and locks that part ("Set by the server's environment"). See [docs/people.md](docs/people.md) |
+| `SCRIBEWORKS_ALLOWED_DOMAINS` | Google sign-in only. Comma-separated email domains, such as `example.com, example.org`, whose people are approved the first time they sign in, with no wait and no invite. Write the domain without the `@`. A subdomain has to be listed itself. Unset means none. Admins can add domains in the app too, and a set variable locks the list the same way. See [docs/people.md](docs/people.md) |
 | `SCRIBEWORKS_AUTH_PROXY_TOKEN_HEADER` | Sign in through an identity proxy, token mode (recommended): the header holding the proxy's signed JWT. Unset by default. Not with the email header or Google. See [docs/identity-proxy.md](docs/identity-proxy.md) |
 | `SCRIBEWORKS_AUTH_PROXY_TOKEN_ISSUER` | Required with the token header: the token's issuer, an `https` URL (`http` to loopback only) |
 | `SCRIBEWORKS_AUTH_PROXY_TOKEN_JWKS_URL` | Where to fetch the signing keys. Unset means the issuer's `/.well-known/openid-configuration` |
@@ -101,9 +101,13 @@ connection, the tools and what an agent can and can't do.
 
 ## Phone app
 
-The phone app records, transcribes on the phone and uploads to your server. A few features work while the phone is locked
-or from a watch:
+The phone app records, transcribes on the phone and uploads to your server. After the first sign-in it opens a setup
+wizard, and Settings is grouped and searchable. It can find the speakers in a recording on the phone and, if the admin turns
+voice profiles on, put your own name on your own voice. A few features work while the phone is locked or from a watch:
 
+- [docs/setup-and-settings.md](docs/setup-and-settings.md): first-run setup, the "Finish setting up" card and the Settings groups.
+- [docs/speakers-on-phone.md](docs/speakers-on-phone.md): finding speakers on the phone, and what leaves it.
+- [docs/voice-profiles.md](docs/voice-profiles.md): voice profiles, for whoever runs the server.
 - [docs/lock-screen-card.md](docs/lock-screen-card.md): the card on the lock screen while a recording runs.
 - [docs/lock-screen-start.md](docs/lock-screen-start.md): start a recording without unlocking, from a tile, a control or a hardware button.
 - [docs/locked-sync.md](docs/locked-sync.md): transcribe and upload after Stop while the phone is locked.
@@ -112,7 +116,7 @@ or from a watch:
 
 ## Sign-up and sharing
 
-With Google sign-in, an admin chooses how new people get in: wait for approval (the default), join by invite only, or
+With Google sign-in, an admin chooses how new people get in, in Settings › People on the web or on the phone (a variable that is set locks that part): wait for approval (the default), join by invite only, or
 skip the wait when their email is on an allowed domain. Admins invite people by email, give them the member or admin role,
 and approve or turn off accounts in Settings › People. Anyone can share a recording they own with named people, or with
 anyone signed in to the server who has the link. [docs/people.md](docs/people.md) covers the modes, invites, roles and

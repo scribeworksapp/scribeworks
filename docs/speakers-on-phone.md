@@ -61,7 +61,7 @@ On the web, a recording whose speakers the phone found shows a `Found on phone` 
 
 ## The setting
 
-Settings › Transcription has **Find speakers on this phone**, on by default and per phone (D9, D16). Off means the server finds speakers from the uploaded audio. SCR-5's **Identify speakers** stays the account switch and is separate. A **Speaker models** row under it shows `On this phone · 34 MB`, `Downloading NN% of 34 MB`, `Download failed`, or `Not downloaded · 34 MB · Your server finds speakers until it's here`, with Get, Try again and Cancel buttons.
+Settings › Speakers & voice has **Find speakers on this phone**, on by default and per phone (D9, D16). Off means the server finds speakers from the uploaded audio. SCR-5's **Identify speakers** stays the account switch and is separate. A **Speaker models** row under it shows `On this phone · 34 MB`, `Downloading NN% of 34 MB`, `Download failed`, or `Not downloaded · 34 MB · Your server finds speakers until it's here`, with Get, Try again and Cancel buttons.
 
 ## The model download
 
@@ -97,7 +97,7 @@ Don't report these as faults.
 
 Spike C's runs 1 to 7 (SCR-868), redone with the release build instead of the spike's debug build, with the recording going through the real pipeline inside the locked-sync window, and in phone-free blocks (the SCR-804 lesson: a check that you watch can't show what the phone does when left alone). A **phone-free block** means: start the step, lock the phone, put it down and don't touch it for the stated time. Don't look at the screen, don't plug it in or out unless the step says so. Check afterwards.
 
-Run the Android part on a Samsung phone and the iPhone part on a TestFlight build. Both need a secure lock, the speaker models downloaded (Settings › Transcription shows `On this phone`), Find speakers on this phone on, and Only while charging off. Use the AMI recordings from Spike B (SCR-861): the 10, 60 and 120-minute AMI test sets (`set10.wav`, `set60.wav` and `set120.wav`, 4 speakers each). Import each into the app, so the run starts from the phone's own pipeline. Each step says what you should see. Write down any step that differs, with the phone model and OS version. Each step names a ShipLean key in brackets. Report on that item, or on SCR-861 if you can't tell which.
+Run the Android part on a Samsung phone and the iPhone part on a TestFlight build. Both need a secure lock, the speaker models downloaded (Settings › Speakers & voice shows `On this phone`), Find speakers on this phone on, and Only while charging off. Use the AMI recordings from Spike B (SCR-861): the 10, 60 and 120-minute AMI test sets (`set10.wav`, `set60.wav` and `set120.wav`, 4 speakers each). Import each into the app, so the run starts from the phone's own pipeline. Each step says what you should see. Write down any step that differs, with the phone model and OS version. Each step names a ShipLean key in brackets. Report on that item, or on SCR-861 if you can't tell which.
 
 On Android, for the memory column, run this from the laptop in a second terminal during each step and keep the highest `TOTAL PSS` (package `app.scribeworks.mobile`):
 
