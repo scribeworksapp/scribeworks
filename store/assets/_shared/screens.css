@@ -107,22 +107,21 @@
 .track b { position: absolute; top: 50%; width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 50%; background: var(--color-ink); }
 .ptime { display: flex; justify-content: space-between; font: 400 11px/14px monospace; color: var(--color-ink-muted); }
 
-/* a finished recording's speakers */
-.rtabs .cut { max-width: 77px; overflow: hidden; white-space: nowrap; }
-.rtabs { position: relative; }
-.rtabs .mode { position: absolute; left: 174px; top: 8px; right: 0; display: flex; align-items: center; padding: 0; border: 0; margin: 0; }
-.rtabs .mode .seg { display: inline-flex; height: 34px; border: 1px solid var(--color-edge-strong); border-radius: 999px; background: var(--color-ground); flex: none; }
-.rtabs .mode .seg b, .rtabs .mode .seg i { font: 700 15px/32px var(--font); padding: 0 14px; border-radius: 999px; font-style: normal; color: var(--color-ink-muted); }
-.rtabs .mode .seg b { background: var(--color-ink); color: var(--color-ground); }
-.rtabs .mode em { font: 400 14px/20px var(--font); font-style: normal; color: var(--color-ink-muted); white-space: nowrap; display: inline-flex; align-items: center; gap: 4px; margin-left: 4px; }
-.spkchips { flex: none; display: flex; gap: 8px; padding: 14px 0 0 16px; margin-right: 16px; overflow: hidden; }
+/* the phone's own speakers */
+.banner { flex: none; margin: 12px 16px 0; height: 40px; border: 1px solid var(--color-edge); background: var(--color-panel); border-radius: 12px; display: flex; align-items: center; gap: 10px; padding: 0 12px; font: 400 13px/18px var(--font); color: var(--color-ink-muted); white-space: nowrap; }
+.banner .mi:first-child { color: var(--color-wait); }
+.banner span { flex: 1; }
+.banner b { font-weight: 700; color: var(--color-ink); }
+.spkchips { flex: none; display: flex; flex-wrap: wrap; gap: 8px; padding: 8px 16px 0; }
 .chip.sc { gap: 8px; padding: 0 12px 0 5px; background: var(--color-panel); border-color: var(--color-edge); font-size: 15px; }
 .chip.sc b { font-weight: 700; }
 .chip.sc em { font: 700 14px/18px var(--font); font-style: normal; color: var(--color-ink-muted); }
 .sav { width: 24px; height: 24px; border-radius: 50%; background: var(--sb); color: var(--sf); border: 1.5px solid var(--sf); display: inline-grid; place-items: center; font: 700 9px/1 var(--font); flex: none; }
 .k1 { --sb: var(--s1-bg); --sf: var(--s1-fg); } .k2 { --sb: var(--s2-bg); --sf: var(--s2-fg); } .k3 { --sb: var(--s3-bg); --sf: var(--s3-fg); } .k4 { --sb: var(--s4-bg); --sf: var(--s4-fg); }
-.turns { gap: 0; padding-top: 12px; }
-.turn { margin-top: 8px; }
+.found { flex: none; display: flex; align-items: center; gap: 8px; padding: 12px 16px 0; font: 400 16px/22px var(--font); color: var(--color-ink-muted); }
+.found b { color: var(--color-signal-text); font-weight: 700; }
+.turns { gap: 0; padding-top: 8px; }
+.turn { margin-top: 4px; }
 .sn { font: 700 15px/22px var(--font); }
 .sn.k1 { color: var(--s1-fg); } .sn.k2 { color: var(--s2-fg); } .sn.k3 { color: var(--s3-fg); } .sn.k4 { color: var(--s4-fg); }
 

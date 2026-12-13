@@ -15,6 +15,19 @@ const SOURCE_ICON = { 'Voice recorder': 'device', 'Phone mic': 'mic', Files: 'fi
 
 const tabs = () => `<div class="tb"><span class="on">${icon('recordings', 24)}Recordings</span><span>${icon('sources', 24)}Sources</span><span>${icon('settings', 24)}Settings</span></div>`;
 const pill = (kind, text) => `<span class="pill ${kind}">${text}</span>`;
+const waiting = pill('p-wait', 'Waiting for Wi-Fi');
+const strip = `<div class="banner">${icon('info', 20)}<span><b>Waiting for Wi-Fi</b> · or allow mobile data once</span>${icon('forward', 20)}</div>`;
+const WHO = { alex: [1, 'Alex Morgan'], priya: [2, 'Priya Nair'], sam: [3, 'Sam Lee'], lena: [4, 'Lena Fischer'] };
+// One stretch of Weekly planning, lines as the app has them (src/ScribeWorks.Mobile/design-parity/pictures/sample.ts).
+const LINES = [
+  ['8:00', 'alex', 'Can that be fixed by Monday?'],
+  ['9:20', 'sam', 'Yes, I can do it Monday morning, if Priya reviews it the same day.'],
+  ['11:40', 'priya', "That's fine. I'll block the afternoon."],
+  ['13:10', 'lena', 'From the testing side, uh, we need a build by Tuesday noon to cover both phones.'],
+  ['16:50', 'alex', 'Then we cut the release candidate Tuesday at noon. Agreed?'],
+  ['18:50', 'lena', "Agreed. And I'll need the release notes draft by Monday evening."],
+  ['21:30', 'alex', "I'll write those. Next, the storage budget for the new server."],
+];
 const synced = pill('p-ok', `${icon('check', 11)} Synced`);
 const row = (title, state, source, meta, progress) => `<div class="row"><span class="ri">${icon(SOURCE_ICON[source], 18)}</span>
   <span class="t">${title}</span>${state}<span class="m">${source} · ${meta}</span>
@@ -74,39 +87,29 @@ window.SW.screens = {
         <div><span class="side">${icon('bookmark', 24)}</span><small>Bookmark</small></div>
       </div>
     </div>`,
-  // P4: a finished recording, the line being played highlighted, the player docked at the bottom.
+  // P4: the transcript of a recording that has not uploaded yet, the line being played highlighted (SW.nospk).
   transcript: () => `${navBar('Weekly planning')}
-    ${meta(synced)}
+    ${meta(waiting)}
     ${rtabs('Transcript')}
+    ${strip}
     <div class="tx">
-      ${line('11:24', 'The numbers from last week say about a third never finish the second screen.')}
-      ${line('11:32', 'I think it’s the permissions prompt. We ask for the microphone before we’ve said why.')}
-      ${line('11:47', 'Could we move it to when they first press record?', true)}
-      ${line('11:52', 'Yes, and show one line of why above the button.')}
-      ${line('12:01', 'What about people who only import files? They never need the mic.')}
-      ${line('12:08', 'Then they never see the prompt at all. That’s the point.')}
-      ${line('12:15', 'Fine. Second thing: the empty state on the web still says Notes.')}
+      ${LINES.map(([ts, , text]) => line(ts, text, ts === '9:20')).join('')}
     </div>
-    ${dock('11:47', '20:08', 37)}`,
-  // A finished recording on the server with its speakers named (what the app shows for Weekly planning): chips with
-  // each person's share of the talking, the Clean and Raw switch, the lines in turns. The app marks no speaker You here.
+    ${dock('9:22', '22:33', 29, true)}`,
+  // The speakers the phone found in the same recording: chips with each person's share, "Found on this phone", the named lines.
   speakers: () => `${navBar('Weekly planning')}
-    ${meta(synced)}
-    <div class="rtabs"><span>Summary</span><span class="on cut">Transcript</span><span class="mode"><span class="seg"><b>Clean</b><i>Raw</i></span><em>Cleaned · Light ${icon('forward', 16)}</em></span></div>
+    ${meta(waiting)}
+    ${rtabs('Transcript')}
+    ${strip}
     <div class="spkchips">
-      <span class="chip sc">${sav(1, 'AM')}<b>Alex</b><em>24%</em></span>
-      <span class="chip sc">${sav(2, 'PN')}<b>Priya</b><em>29%</em></span>
-      <span class="chip sc">${sav(3, 'SL')}<b>Sam</b><em>24%</em></span>
-      <span class="chip sc">${sav(4, 'LF')}<b>Lena</b><em>23%</em></span>
+      <span class="chip sc">${sav(1, 'AM')}<b>Alex</b><em>36%</em></span>
+      <span class="chip sc">${sav(2, 'PN')}<b>Priya</b><em>23%</em></span>
+      <span class="chip sc">${sav(3, 'SL')}<b>Sam</b><em>21%</em></span>
+      <span class="chip sc">${sav(4, 'LF')}<b>Lena</b><em>20%</em></span>
     </div>
+    <div class="found">${icon('phone', 18)}<span>Found on this phone · 4 people</span><span>·</span><b>Change</b></div>
     <div class="tx turns">
-      ${spk(1, 'Alex Morgan', [['13:48', 'Next is the onboarding drop-off. Priya, you had numbers?']])}
-      ${spk(2, 'Priya Nair', [['13:55', 'Yes. About a third never finish the second screen.'], ['14:03', 'Most of them leave on the microphone prompt, before we\'ve said why we need it.']])}
-      ${spk(3, 'Sam Lee', [['14:12', 'I\'d move the prompt to the first time they press record.']])}
-      ${spk(4, 'Lena Fischer', [['14:21', 'We\'d need new copy for the line above the button, though.']])}
-      ${spk(3, 'Sam Lee', [['14:40', 'I can write that. Send me the screen and I\'ll have two options by Friday.']])}
-      ${spk(1, 'Alex Morgan', [['14:52', 'Good. Sam makes the change, and we test both lines of copy next week.']])}
-      ${spk(2, 'Priya Nair', [['15:06', 'I\'ll book five usability sessions for Tuesday.']])}
+      ${LINES.map(([ts, who, text]) => spk(WHO[who][0], WHO[who][1], [[ts, text]])).join('')}
     </div>
     ${dock('0:00', '31:55', 0, true)}`,
   // P1: sign in to your own server.
