@@ -298,7 +298,7 @@ export async function seedWeeklyPlanning({ clean = true }: { clean?: boolean } =
       id: ids[p.key],
       number: i + 1,
       name: p.name,
-      label: p.isYou ? 'You' : p.name,
+      label: p.name,
       initials: p.initials,
       tint: i + 1,
       isYou: p.isYou,

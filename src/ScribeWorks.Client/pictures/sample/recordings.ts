@@ -233,7 +233,7 @@ const SPEAKERS: Speakers = {
       id: s.id,
       number: n + 1,
       name: s.name,
-      label: s.isYou ? 'You' : s.name,
+      label: s.name,
       initials: s.initials,
       tint: n + 1,
       isYou: s.isYou,
