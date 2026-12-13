@@ -24,6 +24,10 @@ const seedFinishedWithCopyText = () => async () => {
   return services;
 };
 
+// The Transcript tab before clean-up: on a cleaned-up recording the Clean and Raw switch covers the tab's label.
+const seedUncleaned = () => async () =>
+  (await import('./sample')).seedWeeklyPlanning({ clean: false });
+
 // Taps a tab of the recording page by its label.
 const openTab = (label: string) => () => async () => {
   await new Promise((resolve) => setTimeout(resolve, 150));
@@ -70,7 +74,7 @@ export const scenarios: Record<string, Scenario> = {
   }),
   'pic-phone-transcript': scenario({
     screen: (s) => s.recordingAt1048,
-    seed: seedFinished,
+    seed: seedUncleaned,
     after: openTab('Transcript'),
     nav: recordingNav,
   }),
