@@ -15,6 +15,7 @@ scene({
   route: '/',
   api: { '/api/recordings': RECORDINGS },
   ready: 'Candidate interview, backend',
+  height: 400,
 });
 
 scene({
@@ -31,6 +32,7 @@ scene({
   me: ME_SIGNED_OUT,
   api: {},
   ready: 'Continue with Google',
+  height: 440,
 });
 
 scene({
@@ -38,6 +40,7 @@ scene({
   route: '/',
   api: { '/api/recordings': RECORDINGS_EMPTY },
   ready: 'No recordings yet',
+  height: 360,
 });
 
 scene({
