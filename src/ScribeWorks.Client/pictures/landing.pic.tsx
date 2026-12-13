@@ -107,7 +107,6 @@ scene({
 });
 
 // Models: Settings, AI, with the Add a provider dialog open on a local server.
-const GPU = '7c2e3f1b-5d6a-4b8f-8e32-1a4b9d6c8f22';
 const OPENROUTER = '6b1d2e0a-4c5f-4a7e-9d21-0f3a8c5b7e11';
 const AI: AiSettingsView = {
   isAdmin: true,
