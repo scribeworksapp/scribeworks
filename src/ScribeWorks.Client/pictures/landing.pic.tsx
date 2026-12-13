@@ -1,10 +1,10 @@
 // Pictures for the landing page (scribeworks.app): the web app as it is, one screen per feature.
 import type { AgentsView } from '../src/api/agentsTypes';
-import type { ChangesToken, ChangesView } from '../src/api/cleanupTypes';
 import type { AiSettingsView, DiscoveryView } from '../src/api/aiTypes';
 import type { Sharing } from '../src/api/sharingTypes';
 import type { DeliveriesPage, WebhookEdit } from '../src/api/webhooksTypes';
 import { PEOPLE, recordingApi, WEEKLY_PLANNING, WEEKLY_PLANNING_ID } from './sample';
+import { CHANGES } from './sample/cleanup';
 import { scene } from './scene';
 
 const READY = 'The team will cut the 1.4 release candidate on Tuesday at noon.';
@@ -31,44 +31,6 @@ scene({
       .evaluate((h) => window.scrollBy(0, h.getBoundingClientRect().top - 100));
   },
 });
-
-// The Changes view, worked out from the sample's own raw and clean text with a word diff (longest common run of words).
-// Like the app, it ignores punctuation and casing, so only words that were dropped or reworded are marked.
-const plain = (word: string) => word.toLowerCase().replace(/[^\p{L}\p{N}']/gu, '');
-function wordDiff(raw: string, clean: string): ChangesToken[] {
-  const a = raw.split(' ');
-  const b = clean.split(' ');
-  const same = (x: string, y: string) => plain(x) === plain(y);
-  const keep: number[][] = Array.from({ length: a.length + 1 }, () => Array(b.length + 1).fill(0));
-  for (let i = a.length - 1; i >= 0; i--)
-    for (let j = b.length - 1; j >= 0; j--)
-      keep[i][j] = same(a[i], b[j]) ? keep[i + 1][j + 1] + 1 : Math.max(keep[i + 1][j], keep[i][j + 1]);
-  const out: ChangesToken[] = [];
-  const add = (text: string, kind: ChangesToken['kind']) => out.push({ text, kind, heardAs: null });
-  let i = 0;
-  let j = 0;
-  while (i < a.length || j < b.length) {
-    if (i < a.length && j < b.length && same(a[i], b[j])) add(b[j++], 'same'), i++;
-    else if (j < b.length && (i === a.length || keep[i][j + 1] >= keep[i + 1][j])) add(b[j++], 'added');
-    else add(a[i++], 'removed');
-  }
-  return out;
-}
-
-const CHANGES: ChangesView = {
-  segments: WEEKLY_PLANNING.segments.map((seg, i) => ({
-    index: i,
-    startMs: seg.startMs,
-    timeLabel: seg.timeLabel,
-    tokens: wordDiff(seg.text, WEEKLY_PLANNING.cleanup.segments![i].text),
-  })),
-  legend: [
-    { kind: 'same', label: 'Unchanged' },
-    { kind: 'removed', label: 'Removed' },
-    { kind: 'added', label: 'Added or reworded' },
-    { kind: 'vocab', label: 'Fixed by your vocabulary' },
-  ],
-};
 
 // Clean-up: the Changes view of the transcript.
 scene({
@@ -132,7 +94,10 @@ const SHARING: Sharing = {
 scene({
   name: 'landing-share',
   route: RECORDING,
-  api: { ...recordingApi(WEEKLY_PLANNING), [`/api/recordings/${WEEKLY_PLANNING_ID}/sharing`]: SHARING },
+  api: {
+    ...recordingApi(WEEKLY_PLANNING),
+    [`/api/recordings/${WEEKLY_PLANNING_ID}/sharing`]: SHARING,
+  },
   height: 800,
   ready: READY,
   act: async (page) => {
@@ -215,18 +180,62 @@ const DISCOVERY: DiscoveryView = {
   summary: 'Found Ollama 0.9 with 5 models',
   hint: 'Context lengths come from the server. Tick the ones ScribeWorks may use.',
   models: [
-    { modelId: 'gemma3:12b', sizeLabel: '8.1 GB', contextTokens: 131072, contextLabel: '131k', canChat: true, splits: false, note: null },
-    { modelId: 'qwen3:14b', sizeLabel: '9.3 GB', contextTokens: 40960, contextLabel: '41k', canChat: true, splits: false, note: 'Fits a 2-hour recording in one pass' },
-    { modelId: 'llama3.1:8b', sizeLabel: '4.9 GB', contextTokens: 131072, contextLabel: '131k', canChat: true, splits: false, note: null },
-    { modelId: 'qwen3:8b', sizeLabel: '5.2 GB', contextTokens: 8192, contextLabel: '8k', canChat: true, splits: true, note: 'Small context: recordings over ~35 min are split into parts' },
-    { modelId: 'nomic-embed-text', sizeLabel: '0.3 GB', contextTokens: 8192, contextLabel: '8k', canChat: false, splits: false, note: "Not a chat model, can't be used" },
+    {
+      modelId: 'gemma3:12b',
+      sizeLabel: '8.1 GB',
+      contextTokens: 131072,
+      contextLabel: '131k',
+      canChat: true,
+      splits: false,
+      note: null,
+    },
+    {
+      modelId: 'qwen3:14b',
+      sizeLabel: '9.3 GB',
+      contextTokens: 40960,
+      contextLabel: '41k',
+      canChat: true,
+      splits: false,
+      note: 'Fits a 2-hour recording in one pass',
+    },
+    {
+      modelId: 'llama3.1:8b',
+      sizeLabel: '4.9 GB',
+      contextTokens: 131072,
+      contextLabel: '131k',
+      canChat: true,
+      splits: false,
+      note: null,
+    },
+    {
+      modelId: 'qwen3:8b',
+      sizeLabel: '5.2 GB',
+      contextTokens: 8192,
+      contextLabel: '8k',
+      canChat: true,
+      splits: true,
+      note: 'Small context: recordings over ~35 min are split into parts',
+    },
+    {
+      modelId: 'nomic-embed-text',
+      sizeLabel: '0.3 GB',
+      contextTokens: 8192,
+      contextLabel: '8k',
+      canChat: false,
+      splits: false,
+      note: "Not a chat model, can't be used",
+    },
   ],
 };
 
 scene({
   name: 'landing-models',
   route: '/settings/ai',
-  api: { '/api/settings/ai': AI, '/api/settings/ai/discover': DISCOVERY, '/api/admin/people': PEOPLE },
+  api: {
+    '/api/settings/ai': AI,
+    '/api/settings/ai/discover': DISCOVERY,
+    '/api/admin/people': PEOPLE,
+  },
   height: 900,
   ready: 'OpenRouter',
   act: async (page) => {
@@ -246,8 +255,24 @@ const AGENTS: AgentsView = {
   canSwitch: true,
   summaryLabel: 'Claude used 3 Dec 11:02',
   agents: [
-    { id: 'ag_1', name: 'Claude', site: 'claude.ai', connectedLabel: 'Wed 2 Dec', lastUsedLabel: '3 Dec 11:02', status: 'active', canRename: true },
-    { id: 'ag_2', name: 'Cursor', site: 'cursor.com', connectedLabel: 'Tue 1 Dec', lastUsedLabel: 'Not used yet', status: 'active', canRename: true },
+    {
+      id: 'ag_1',
+      name: 'Claude',
+      site: 'claude.ai',
+      connectedLabel: 'Wed 2 Dec',
+      lastUsedLabel: '3 Dec 11:02',
+      status: 'active',
+      canRename: true,
+    },
+    {
+      id: 'ag_2',
+      name: 'Cursor',
+      site: 'cursor.com',
+      connectedLabel: 'Tue 1 Dec',
+      lastUsedLabel: 'Not used yet',
+      status: 'active',
+      canRename: true,
+    },
   ],
 };
 
@@ -275,7 +300,11 @@ const WEBHOOK: WebhookEdit = {
   scope: 'user',
   canChooseScope: false,
   events: [
-    ['transcript.ready', 'A transcript is ready to read, straight after the recording is uploaded.', true],
+    [
+      'transcript.ready',
+      'A transcript is ready to read, straight after the recording is uploaded.',
+      true,
+    ],
     ['cleanup.ready', 'The cleaned-up transcript is ready.', true],
     ['summary.ready', 'A summary was written, or written again.', true],
   ].map(([type, description, selected]) => ({
@@ -294,9 +323,26 @@ const WEBHOOK: WebhookEdit = {
   deliveriesCount: 6,
   samples: [],
 };
-const row = (id: string, time: string, event: string, title: string, http: string, ms: string, tries: string, kind: string, label: string) => ({
-  id, timeLabel: time, event, recordingTitle: title, httpLabel: http, durationLabel: ms, triesLabel: tries,
-  status: { kind, label }, canRedeliver: true,
+const row = (
+  id: string,
+  time: string,
+  event: string,
+  title: string,
+  http: string,
+  ms: string,
+  tries: string,
+  kind: string,
+  label: string,
+) => ({
+  id,
+  timeLabel: time,
+  event,
+  recordingTitle: title,
+  httpLabel: http,
+  durationLabel: ms,
+  triesLabel: tries,
+  status: { kind, label },
+  canRedeliver: true,
 });
 const DELIVERIES: DeliveriesPage = {
   webhook: HEAD,
@@ -305,12 +351,72 @@ const DELIVERIES: DeliveriesPage = {
   events: ['transcript.ready', 'summary.ready', 'cleanup.ready'],
   retentionLabel: 'Deliveries are kept for 30 days',
   rows: [
-    row('d6', '3 Dec 10:48:03', 'summary.ready', 'Weekly planning', '200', '212 ms', '1 try', 'delivered', 'Delivered'),
-    row('d5', '3 Dec 10:47:58', 'cleanup.ready', 'Weekly planning', '503', '1.1 s', '2 tries', 'retrying', 'Retrying'),
-    row('d4', '3 Dec 10:41:20', 'transcript.ready', 'Weekly planning', '200', '190 ms', '1 try', 'delivered', 'Delivered'),
-    row('d3', '2 Dec 16:12:44', 'summary.ready', 'Candidate interview, backend', '404', '95 ms', '5 tries', 'failed', 'Failed'),
-    row('d2', '2 Dec 16:05:10', 'transcript.ready', 'Candidate interview, backend', '200', '201 ms', '1 try', 'delivered', 'Delivered'),
-    row('d1', '1 Dec 09:30:02', 'transcript.ready', 'Lecture 6: Consensus and Raft', '200', '184 ms', '1 try', 'delivered', 'Delivered'),
+    row(
+      'd6',
+      '3 Dec 10:48:03',
+      'summary.ready',
+      'Weekly planning',
+      '200',
+      '212 ms',
+      '1 try',
+      'delivered',
+      'Delivered',
+    ),
+    row(
+      'd5',
+      '3 Dec 10:47:58',
+      'cleanup.ready',
+      'Weekly planning',
+      '503',
+      '1.1 s',
+      '2 tries',
+      'retrying',
+      'Retrying',
+    ),
+    row(
+      'd4',
+      '3 Dec 10:41:20',
+      'transcript.ready',
+      'Weekly planning',
+      '200',
+      '190 ms',
+      '1 try',
+      'delivered',
+      'Delivered',
+    ),
+    row(
+      'd3',
+      '2 Dec 16:12:44',
+      'summary.ready',
+      'Candidate interview, backend',
+      '404',
+      '95 ms',
+      '5 tries',
+      'failed',
+      'Failed',
+    ),
+    row(
+      'd2',
+      '2 Dec 16:05:10',
+      'transcript.ready',
+      'Candidate interview, backend',
+      '200',
+      '201 ms',
+      '1 try',
+      'delivered',
+      'Delivered',
+    ),
+    row(
+      'd1',
+      '1 Dec 09:30:02',
+      'transcript.ready',
+      'Lecture 6: Consensus and Raft',
+      '200',
+      '184 ms',
+      '1 try',
+      'delivered',
+      'Delivered',
+    ),
   ],
   shownLabel: 'Showing 6 of 6',
   next: null,

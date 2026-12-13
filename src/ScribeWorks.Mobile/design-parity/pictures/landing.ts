@@ -51,12 +51,13 @@ async function driveMeter(endMs: number): Promise<void> {
 
 // The voice recorder's own page, copying its new recordings in the background.
 async function seedRecorder(): Promise<Partial<Services>> {
-  const [{ createFakeDeviceSources }, { createFakeNearbyDevicesStore }, sample] =
-    await Promise.all([
+  const [{ createFakeDeviceSources }, { createFakeNearbyDevicesStore }, sample] = await Promise.all(
+    [
       import('../../src/core/sources/fakeDeviceSources'),
       import('../../src/core/devices/fakeNearbyDevicesStore'),
       import('./sample'),
-    ]);
+    ],
+  );
   const { PlaudDeviceScreen } = await import('../../src/screens/plaud/PlaudDeviceScreen');
   Screen = () => createElement(PlaudDeviceScreen);
   const found = {
@@ -70,7 +71,13 @@ async function seedRecorder(): Promise<Partial<Services>> {
   const real = createFakeDeviceSources();
   const base = real.add(found);
   await base.unlock({ email: sample.cast.alex.email, password: 'x' });
-  const item = (externalId: string, recordedAt: string, durationMs: number, mb: number, copied = false) => ({
+  const item = (
+    externalId: string,
+    recordedAt: string,
+    durationMs: number,
+    mb: number,
+    copied = false,
+  ) => ({
     externalId,
     recordedAt,
     durationMs,
