@@ -10,7 +10,8 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "test": "vitest run",
-    "test-ct": "playwright test -c playwright-ct.config.ts"
+    "test-ct": "playwright test -c playwright-ct.config.ts",
+    "pictures": "bash pictures/draw.sh"
   },
   "dependencies": {
     "@fontsource/noto-sans": "^5.3.0",
