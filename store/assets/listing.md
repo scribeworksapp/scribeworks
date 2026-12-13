@@ -66,8 +66,8 @@ Text files have no trailing newline, and no line ends in a space.
   SCR-2 P2 mock-up without its nearby-device card.
 - Drawn, not shot. The screenshots are HTML drawn from the SCR-2 v1 mock-ups (P2 recordings, P3 record, P4 a
   recording, P1 sign in) and the SCR-5 mock-up (P10, a recording with speakers), with neutral sample data: a weekly
-  team sync, a customer call, a voice memo and a lecture, with first names only. Times are HH:MM:SS, as the app
-  shows them.
+  team sync, a customer call, a voice memo and a lecture, with first names only. Times follow the app: m:ss on
+  transcript lines (h:mm:ss over an hour) and HH:MM:SS on speaker turns.
 - No `app-icon` set. The app's icons and splash come from `design/brand` and stay as they are. The Play icon is
   `design/brand/logo/app-icon.svg` drawn at 512, and Play rounds its corners.
 - No foldable or tablet sets, since `supportsTablet` is false. One locale (`en-US`), so `MIRROR_LOCALES` in
