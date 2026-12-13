@@ -4,7 +4,7 @@ Record or import
 Tap Record to capture audio with the phone's microphone, with a level meter so you can see it is listening. Or share an audio file into the app from any other app. Everything lands in one list of recordings.
 
 Transcribed on your phone
-The speech-to-text model runs on the phone. The first recording downloads the model (about 375 MB), and you can see its progress in Settings. After that, transcripts do not need a network. The audio and the transcript are then uploaded to your own ScribeWorks server, not to the makers of ScribeWorks.
+The speech-to-text model runs on the phone. Setup offers to download a model, and you pick the languages you record in so it can suggest one that fits. The download is a few hundred MB, and its progress is in Settings. After that, transcripts do not need a network. The audio and the transcript are then uploaded to your own ScribeWorks server, not to the makers of ScribeWorks.
 
 See who said what
 The phone or your server finds the speakers in a recording, and you name each one. If your server's admin turns on voice profiles, you can make a profile of your own voice, and ScribeWorks will name you in your recordings.

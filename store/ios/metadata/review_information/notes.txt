@@ -4,11 +4,15 @@ The app needs a ScribeWorks server. The hosted one is prod.scribeworks.app.
 
 Sign in: on the sign-in screen, "Your server" is blank. Type prod.scribeworks.app there and tap Sign in. Sign-in happens in the system browser, on the server's web sign-in page. Tap "Sign in with email" under the Google button and use the account from the App Review sign-in fields set in App Store Connect (they are not in this repository, which is public). Then return to the app.
 
-Try it: tap Record, speak for a few seconds and stop. The first recording downloads the speech-to-text model (about 375 MB, progress shown in Settings > Transcription), so its transcript appears only after that download finishes. Transcription then runs on the phone. The audio and transcript are uploaded to the user's server.
+Setup: the first time the app is signed in on a phone, a setup wizard opens on Welcome. Tap "Set up" (or "Not now" to skip it). The steps are Languages, Speech model, Permissions, and Upload and privacy, then "You're set up". The Speech model step marks a best fit (Whisper small, about 375 MB) and has "Download now" switched on, so tap Next to start the download. Permissions asks for the microphone and notifications, one prompt each. Setup can be opened again from Settings > About & help > Run setup again.
+
+Try it: tap Record, speak for a few seconds and stop. The transcript appears after the speech model download finishes (progress is in Settings > Languages & transcription). If the model isn't downloaded yet, the Recordings screen has a "Finish setting up" card with a Download button. Transcription then runs on the phone. The audio and transcript are uploaded to the user's server.
 
 Permissions and background modes:
 - Microphone: records when you tap Record.
 - Bluetooth and the bluetooth-central background mode: copy recordings from a Bluetooth voice recorder that the user pairs. The app does not use Bluetooth otherwise.
+- Notifications: shows the recording card on the lock screen and in the Dynamic Island, and the status of transcription and upload.
 - audio background mode: keeps a recording going when the screen is locked.
+- processing background mode: lets transcription and upload finish after a recording stops while the phone is locked.
 
 The app uses no location and no camera. Audio and transcripts go only to the server the user signs in to.

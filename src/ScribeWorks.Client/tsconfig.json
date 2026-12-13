@@ -15,5 +15,5 @@
     "noUnusedParameters": true,
     "noFallthroughCasesInSwitch": true
   },
-  "include": ["src", "vite.config.ts", "playwright-ct.config.ts", "playwright"]
+  "include": ["src", "vite.config.ts", "playwright-ct.config.ts", "playwright", "pictures"]
 }

@@ -1,6 +1,14 @@
 // What the web stubs of the native modules read, set by a scenario before its screen renders.
 import { useSyncExternalStore, type ReactNode } from 'react';
 
+function defaultSharedFrom() {
+  return { packageName: 'com.whatsapp', appLabel: 'WhatsApp' };
+}
+
+function defaultSharedAudio(): Record<string, { durationMs: number }> {
+  return { 'file:///shared/PTT-20261202-WA0007.opus': { durationMs: 764000 } };
+}
+
 export const harness = {
   params: {} as Record<string, string>,
   // ?live=<value>: the value a stability sweep (stability.ts) steps through. Set before the seed runs.
@@ -14,6 +22,10 @@ export const harness = {
     headerRight: undefined as (() => ReactNode) | undefined,
   },
   shared: { files: null as { path: string; fileName: string; mimeType: string }[] | null },
+  // The app a file was shared from, and the audio the share sheet's file source can read. The defaults are the mock-up's P9
+  // (a voice note shared from WhatsApp); a picture scene sets its own before the screen renders.
+  sharedFrom: defaultSharedFrom(),
+  sharedAudio: defaultSharedAudio(),
 };
 
 // Back to a page that has just loaded: the next scenario must not see what the last one set.
@@ -24,6 +36,8 @@ export function resetHarness(): void {
   harness.player = { playing: true, currentTime: 0 };
   harness.nav = { title: undefined, headerRight: undefined };
   harness.shared = { files: null };
+  harness.sharedFrom = defaultSharedFrom();
+  harness.sharedAudio = defaultSharedAudio();
 }
 
 const listeners = new Set<() => void>();

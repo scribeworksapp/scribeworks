@@ -48,6 +48,7 @@ import { scenarios as settingsScenarios } from './scr861/settings';
 import { scenarios as speakersScenarios } from './scr861/speakers';
 import { scenarios as stabilityScenarios } from './stability/index';
 import type { Scenario } from './scenario';
+import { scenarios as pictureScenarios } from './pictures/index';
 import type { screenNames } from './screenNames';
 
 export type { Scenario } from './scenario';
@@ -103,4 +104,5 @@ export const scenarios: ScenarioTable = {
   ...settingsScenarios,
   ...voiceScenarios,
   ...stabilityScenarios,
+  ...pictureScenarios,
 };
