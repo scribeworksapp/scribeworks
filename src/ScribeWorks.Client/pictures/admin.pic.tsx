@@ -1,6 +1,8 @@
 import { SIGN_UP } from './sample';
 import {
   ADMIN_PEOPLE,
+  AI_SETTINGS,
+  USAGE,
   SIGN_IN_CHECK_FAILING,
   SIGN_IN_CHECK_PASSING,
   SIGN_IN_SETTINGS,
@@ -49,4 +51,34 @@ scene({
   },
   height: 1000,
   ready: 'Token expired 3 min ago',
+});
+
+scene({
+  name: 'ai-models-providers',
+  route: '/settings/ai',
+  api: { '/api/admin/people': ADMIN_PEOPLE, '/api/settings/ai': AI_SETTINGS },
+  height: 600,
+  ready: 'Office GPU',
+});
+
+scene({
+  name: 'ai-models-tasks',
+  route: '/settings/ai',
+  api: { '/api/admin/people': ADMIN_PEOPLE, '/api/settings/ai': AI_SETTINGS },
+  height: 424,
+  ready: 'Office GPU',
+  act: async (page) => {
+    // Put the Models for each task card just under the top bar.
+    await page
+      .getByRole('heading', { name: 'Models for each task' })
+      .evaluate((heading) => window.scrollBy(0, heading.getBoundingClientRect().top - 110));
+  },
+});
+
+scene({
+  name: 'ai-models-usage',
+  route: '/settings/usage',
+  api: { '/api/admin/people': ADMIN_PEOPLE, '/api/settings/usage': USAGE },
+  height: 1140,
+  ready: 'Tests and regenerates',
 });
