@@ -55,6 +55,11 @@ export const SHARED_WITH_ME: RecordingsPage = {
     viewerRow(lecture, { ownerName: 'Sam Lee', access: 'link', sharedLabel: 'Link · 2 Dec' }),
     viewerRow(interview, { ownerName: 'Lena Fischer', sharedLabel: '4 Dec · with you' }),
   ],
+  sources: RECORDINGS.sources
+    .filter((s) => s.kind !== 'mic')
+    .map((s) => ({ ...s, count: s.kind === 'file' ? 1 : 2 })),
   total: 3,
+  // 31:55, 1:21:05 and 58:40.
+  totalDurationMs: 10_300_000,
   owner: 'others',
 };

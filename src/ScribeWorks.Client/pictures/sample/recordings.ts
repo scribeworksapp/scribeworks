@@ -98,7 +98,7 @@ export const RECORDINGS: RecordingsPage = {
   totalDurationMs: 11_240_000,
   isEmpty: false,
   owner: 'mine',
-  counts: { mine: 5, sharedWithMe: 2, all: 7 },
+  counts: { mine: 5, sharedWithMe: 3, all: 8 },
 };
 
 export const RECORDINGS_EMPTY: RecordingsPage = {

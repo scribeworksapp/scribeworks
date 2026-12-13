@@ -84,8 +84,14 @@ scene({
   name: 'ai-models-usage',
   route: '/settings/usage',
   api: { '/api/admin/people': ADMIN_PEOPLE, '/api/settings/usage': USAGE },
-  height: 1140,
+  height: 840,
   ready: 'Tests and regenerates',
+  // Starts below the month bars: the app draws none for the month you are on (a bug).
+  act: async (page) => {
+    await page
+      .getByText("Cost on the server's keys", { exact: true })
+      .evaluate((el) => window.scrollBy(0, el.getBoundingClientRect().top - 110));
+  },
 });
 
 scene({
