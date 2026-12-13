@@ -3,6 +3,8 @@ import type { AiSettingsView } from '../../src/api/aiTypes';
 import type { UsageView } from '../../src/api/usageTypes';
 import type { DeliveriesPage, WebhookEdit } from '../../src/api/webhooksTypes';
 import type { Storage } from '../../src/api/recordingsTypes';
+import type { ActivityPage, AgentsView } from '../../src/api/agentsTypes';
+import type { ConsentView } from '../../src/api/consentTypes';
 import type { People } from '../../src/api/peopleTypes';
 import type { SignInCheck, SignInSettings } from '../../src/api/signInSettingsTypes';
 import { PEOPLE } from './people';
@@ -472,4 +474,94 @@ export const ADMIN_STORAGE: Storage = {
   recordings: 41,
   freeLabel: '212 GB free',
   retentionLabel: 'Audio is kept until its recording is deleted',
+};
+
+// Settings › Agents: Claude connected on Wednesday 2 December and used this morning, Cursor connected a month ago and expired.
+export const AGENTS: AgentsView = {
+  mcpUrl: 'https://scribe.example.com/mcp',
+  enabled: true,
+  canSwitch: true,
+  summaryLabel: 'Claude used today 10:41',
+  agents: [
+    {
+      id: '7c1e9a52-3b84-4d6f-a0e1-52f8c4b97d13',
+      name: 'Claude',
+      site: 'claude.ai',
+      connectedLabel: 'Wed 2 Dec',
+      lastUsedLabel: 'Today 10:41',
+      status: 'active',
+      canRename: true,
+    },
+    {
+      id: 'e4a86b10-9d27-4c35-8f1a-0b6d3e72c948',
+      name: 'Cursor',
+      site: 'cursor.com',
+      connectedLabel: 'Mon 2 Nov',
+      lastUsedLabel: 'Not used yet',
+      status: 'expired',
+      canRename: false,
+    },
+  ],
+};
+
+export const CONSENT_READY: ConsentView = {
+  state: 'ready',
+  clientName: 'Claude',
+  clientSite: 'claude.ai',
+  returnsTo: 'claude.ai',
+  renameRequested: true,
+  signInUrl: null,
+  signedInAs: { name: 'Alex Morgan', email: 'alex@example.com', photoUrl: null },
+  deniedUrl: null,
+};
+
+const WEEKLY = '/recordings/3b8f6c2e-91d4-4e07-a5c3-2f0e7d1a4b01';
+export const AGENT_ACTIVITY: ActivityPage = {
+  agents: [
+    { id: AGENTS.agents[0].id, name: 'Claude' },
+    { id: AGENTS.agents[1].id, name: 'Cursor' },
+  ],
+  rows: [
+    {
+      id: '0b3d5f71-2a94-4e68-b1c0-9d7e3a5f8c26',
+      whenLabel: 'Today 10:44',
+      agentName: 'Claude',
+      tool: 'search_recordings',
+      onLabel: '"release candidate" · 2 found',
+      result: 'ok',
+      resultLabel: 'OK',
+      recordingUrl: null,
+    },
+    {
+      id: '5d8f1a36-7c20-4b94-a3e5-1f6b8c0d2e47',
+      whenLabel: 'Today 10:41',
+      agentName: 'Claude',
+      tool: 'get_transcript',
+      onLabel: 'Weekly planning · 0:00 to 31:55',
+      result: 'ok',
+      resultLabel: 'OK',
+      recordingUrl: WEEKLY,
+    },
+    {
+      id: 'a91c4e07-6b35-4f82-8d1a-3e5c7f9b0d64',
+      whenLabel: 'Today 10:40',
+      agentName: 'Claude',
+      tool: 'rename_recording',
+      onLabel: 'Weekly sync → Weekly planning',
+      result: 'notAllowed',
+      resultLabel: 'Not allowed',
+      recordingUrl: WEEKLY,
+    },
+    {
+      id: 'c27e8b50-1d49-4a63-9f0c-6a4d2e8b1f95',
+      whenLabel: 'Yesterday 16:02',
+      agentName: 'Claude',
+      tool: 'get_recording',
+      onLabel: 'A recording that is gone',
+      result: 'notFound',
+      resultLabel: 'Not found',
+      recordingUrl: null,
+    },
+  ],
+  nextCursor: null,
 };
