@@ -40,7 +40,7 @@ The screens that print the time get `now` (5 December 2026, 10:48).
 
 - Faked UI: no drawn-in elements, no CSS overrides, no masks. A picture is the app as it is on `main`.
 - The recorder maker's brand, real names, real addresses, company hosts or phone models. `seeds.ts` and the contract
-  goldens still carry some (the golden speaker files say "Joel" and the brand), so don't import their data. Copy what you
+  goldens still carry some (the golden speaker files do), so don't import their data. Copy what you
   need into your scene file.
 - Changing a baseline (`*-snapshots/`), a spec, a fixture or a seed. Scenes here never get a baseline.
 - Lock-screen cards, the Quick Settings tile, widgets and the watch: those are device photos, not scenes.
