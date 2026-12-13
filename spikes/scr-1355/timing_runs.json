@@ -1,7 +1,7 @@
 [
   {"meeting": "set60", "part": "speakers", "window_min": 10, "estimate_min": 8},
   {"meeting": "set60", "part": "speakers", "window_min": 5, "estimate_min": 8},
-  {"meeting": "set60", "part": "speech", "as": "recommended", "model": "whisper-small", "cut_gain": "none", "cutter": "floor", "merge_gap_ms": 1000, "phrase_level": 0.06, "gain_limit": 20, "cap_s": 28, "order": "turns", "estimate_min": 25},
+  {"meeting": "set60", "part": "speech", "as": "recommended", "model": "whisper-small", "cut_gain": "none", "cutter": "floor", "merge_gap_ms": 1000, "phrase_level": 0.06, "gain_limit": 20, "cap_s": 15, "order": "turns", "estimate_min": 25},
   {"meeting": "set60", "part": "speech", "as": "recommended", "model": "parakeet", "cut_gain": "none", "cutter": "floor", "merge_gap_ms": 1000, "phrase_level": 0.06, "gain_limit": 20, "cap_s": 15, "order": "token", "estimate_min": 3},
   {"meeting": "set60", "part": "speech", "as": "recommended", "model": "sensevoice", "cut_gain": "none", "cutter": "floor", "merge_gap_ms": 1000, "phrase_level": 0.06, "gain_limit": 20, "cap_s": 15, "order": "token", "estimate_min": 2},
   {"meeting": "set60", "part": "speech", "as": "today", "model": "whisper-small", "cut_gain": "none", "estimate_min": 35},
@@ -9,7 +9,7 @@
   {"meeting": "set60", "part": "speech", "as": "today", "model": "sensevoice", "cut_gain": "none", "estimate_min": 2},
   {"meeting": "set60", "part": "both", "as": "recommended", "model": "parakeet", "cut_gain": "none", "cutter": "floor", "merge_gap_ms": 1000, "phrase_level": 0.06, "gain_limit": 20, "cap_s": 15, "order": "token", "estimate_min": 10},
   {"meeting": "set60", "part": "both", "as": "recommended", "model": "sensevoice", "cut_gain": "none", "cutter": "floor", "merge_gap_ms": 1000, "phrase_level": 0.06, "gain_limit": 20, "cap_s": 15, "order": "token", "estimate_min": 9},
-  {"meeting": "set60", "part": "both", "as": "recommended", "model": "whisper-small", "cut_gain": "none", "cutter": "floor", "merge_gap_ms": 1000, "phrase_level": 0.06, "gain_limit": 20, "cap_s": 28, "order": "overlap", "estimate_min": 30},
+  {"meeting": "set60", "part": "both", "as": "recommended", "model": "whisper-small", "cut_gain": "none", "cutter": "floor", "merge_gap_ms": 1000, "phrase_level": 0.06, "gain_limit": 20, "cap_s": 15, "order": "overlap", "estimate_min": 30},
   {"meeting": "Hijack_S011_T051", "part": "speakers", "window_min": 10, "estimate_min": 2},
   {"meeting": "Hijack_S011_T051", "part": "speakers", "window_min": 5, "estimate_min": 2},
   {"meeting": "Hijack_S011_T051", "part": "speech", "as": "recommended", "model": "thai", "cut_gain": "none", "cutter": "floor", "merge_gap_ms": 1000, "phrase_level": 0.06, "gain_limit": 20, "cap_s": 28, "order": "token", "retry": "thirds@2", "estimate_min": 1},
@@ -17,7 +17,7 @@
   {"meeting": "Hijack_S011_T051", "part": "both", "as": "recommended", "model": "thai", "cut_gain": "none", "cutter": "floor", "merge_gap_ms": 1000, "phrase_level": 0.06, "gain_limit": 20, "cap_s": 28, "order": "token", "retry": "thirds@2", "estimate_min": 3},
   {"meeting": "IS1009b", "part": "speakers", "window_min": 10, "estimate_min": 5},
   {"meeting": "IS1009b", "part": "speakers", "window_min": 5, "estimate_min": 5},
-  {"meeting": "IS1009b", "part": "speech", "as": "recommended", "model": "whisper-small", "cut_gain": "none", "cutter": "floor", "merge_gap_ms": 1000, "phrase_level": 0.06, "gain_limit": 20, "cap_s": 28, "order": "turns", "estimate_min": 15},
+  {"meeting": "IS1009b", "part": "speech", "as": "recommended", "model": "whisper-small", "cut_gain": "none", "cutter": "floor", "merge_gap_ms": 1000, "phrase_level": 0.06, "gain_limit": 20, "cap_s": 15, "order": "turns", "estimate_min": 15},
   {"meeting": "IS1009b", "part": "speech", "as": "recommended", "model": "parakeet", "cut_gain": "none", "cutter": "floor", "merge_gap_ms": 1000, "phrase_level": 0.06, "gain_limit": 20, "cap_s": 15, "order": "token", "estimate_min": 2},
   {"meeting": "IS1009b", "part": "speech", "as": "recommended", "model": "sensevoice", "cut_gain": "none", "cutter": "floor", "merge_gap_ms": 1000, "phrase_level": 0.06, "gain_limit": 20, "cap_s": 15, "order": "token", "estimate_min": 1}
 ]
