@@ -77,7 +77,7 @@ const end = () => page(1920, 1080, base, `${full(L.ground)}
 export default (t) => [
   { name: 'profile', w: 800, h: 800, html: page(800, 800, '', size(svg('app-icon'), 800)) },
   { name: 'watermark', w: 300, h: 300, clear: true, html: page(300, 300, '', size(svg('mark'), 300), true) },
-  { alt: true, name: 'banner-a-transcript', w: 2560, h: 1440, html: bannerA() }, { alt: true, name: 'banner-b-speakers', w: 2560, h: 1440, html: bannerB() }, { name: 'banner', w: 2560, h: 1440, html: bannerC() },
+  { name: 'banner-a-transcript', w: 2560, h: 1440, html: bannerA() }, { name: 'banner-b-speakers', w: 2560, h: 1440, html: bannerB() }, { name: 'banner-c-pulse', w: 2560, h: 1440, html: bannerC() },
   ...t.map((x) => ({ name: x.file, w: x.type === 'short' ? 1080 : 1280, h: x.type === 'short' ? 1920 : 720, scale: x.type === 'short' ? 2 : 3, html: { demo: thumbDemo, howto: thumbHow, new: thumbNew, short }[x.type](x) })),
   { name: 'end-screen', w: 1920, h: 1080, html: end() },
 ];

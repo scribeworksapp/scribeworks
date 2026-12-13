@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Draws every image to export/ (the ones in use) and alternates/ (banner options not used), and checks each file
+// Draws every image to export/, and checks each file
 // against YouTube's size limits.
 //
 //   node design/brand/youtube/render.mjs [name-filter]
@@ -25,13 +25,13 @@ if (!images.length) {
 }
 
 const pages = join(here, '.out');
-for (const dir of ['.out', 'export', 'alternates']) mkdirSync(join(here, dir), { recursive: true });
+for (const dir of ['.out', 'export']) mkdirSync(join(here, dir), { recursive: true });
 const browser = await chromium.launch();
 let tooBig = 0;
 try {
-  for (const { name, w, h, scale = 1, html, clear = false, alt = false } of images) {
+  for (const { name, w, h, scale = 1, html, clear = false } of images) {
     const source = join(pages, `${name}.html`);
-    const file = join(here, alt ? 'alternates' : 'export', `${name}.png`);
+    const file = join(here, 'export', `${name}.png`);
     writeFileSync(source, html);
     const page = await browser.newPage({ viewport: { width: w, height: h }, deviceScaleFactor: scale });
     page.on('requestfailed', (request) => { throw new Error(`${name}: could not load ${request.url()}`); });
