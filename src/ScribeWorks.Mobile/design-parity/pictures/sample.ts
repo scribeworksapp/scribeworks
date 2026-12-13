@@ -401,8 +401,8 @@ export async function seedWeeklyPlanning({ clean = true }: { clean?: boolean } =
         modeLabel: 'Light',
         cleanedLabel: '3 Dec 10:47',
         modelLabel: 'example-model',
-        changesLabel: '31 words removed · 6 rewrites',
-        vocabularyLabel: '2 fixes, 2 words: Priya, Markdown',
+        changesLabel: '16 words removed · 6 rewrites',
+        vocabularyLabel: '1 fix, 1 word: Markdown',
         keptRawLabel: 'none',
       },
       segments: lines.map(([start, who, , text], index) => ({
