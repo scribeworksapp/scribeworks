@@ -19,6 +19,23 @@ describe('phoneSpeakerRows', () => {
     expect(rows.map((r) => r.match)).toEqual([null, null, 'suggested', null]);
   });
 
+  it('Rows_WithANamedOwner_ShouldClearTheMark', () => {
+    const { rows } = phoneSpeakerRows(segments, turnsFourSpeakers, { 3: 'Joel' }, 3);
+    expect(rows.every((r) => r.match === null)).toBe(true);
+  });
+
+  it('Rows_WithANameOnAnotherSpeaker_ShouldKeepTheOwnersMark', () => {
+    const { rows } = phoneSpeakerRows(segments, turnsFourSpeakers, { 1: 'Lena' }, 3);
+    expect(rows.map((r) => r.match)).toEqual([null, null, 'suggested', null]);
+  });
+
+  it('Rows_WithABlankOrWhitespaceOwnerName_ShouldKeepTheMark', () => {
+    for (const name of ['', '   ']) {
+      const { rows } = phoneSpeakerRows(segments, turnsFourSpeakers, { 3: name }, 3);
+      expect(rows.map((r) => r.match)).toEqual([null, null, 'suggested', null]);
+    }
+  });
+
   it('Rows_WithoutOwnerNumber_ShouldLeaveMatchNull', () => {
     for (const owner of [undefined, null]) {
       const { rows } = phoneSpeakerRows(segments, turnsFourSpeakers, {}, owner);

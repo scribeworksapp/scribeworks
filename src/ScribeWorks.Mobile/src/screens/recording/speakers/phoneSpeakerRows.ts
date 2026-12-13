@@ -39,7 +39,7 @@ export function phoneSpeakerRows(
   segments: Segment[],
   turns: SpeakerTurn[],
   names: Record<number, string>,
-  // The speaker the phone's voice print matched, if any: that row is marked as suggested.
+  // The speaker the phone's voice print matched, if any: that row is marked as suggested until it is named.
   ownerNumber?: number | null,
 ): PhoneSpeakerView {
   const talk = new Map<number, number>();
@@ -76,7 +76,8 @@ export function phoneSpeakerRows(
         lines: mine.length,
         isShort: talkMs < shortUnderMs,
         samples,
-        match: number === ownerNumber ? 'suggested' : null,
+        // A name given on the phone wins (SCR-1027 D43), so naming the owner's speaker clears the mark.
+        match: number === ownerNumber && !name ? 'suggested' : null,
       };
     });
 
