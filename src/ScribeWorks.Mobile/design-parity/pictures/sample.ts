@@ -271,11 +271,8 @@ const item = (at: number, text: string, owner?: Who) => ({
 const startOf = (i: number) => lines[i][0];
 
 // "Weekly planning" finished, as the web sample has it: four named speakers (the signed-in person is marked You), a ready
-// summary and, unless `clean` is false, clean text. With `clean: false` the server answers as for a recording that was
-// never cleaned up. The recording page opens on it. The signed-in session comes with it.
-export async function seedWeeklyPlanning({ clean = true }: { clean?: boolean } = {}): Promise<
-  Partial<Services>
-> {
+// summary and clean text. The recording page opens on it. The signed-in session comes with it.
+export async function seedWeeklyPlanning(): Promise<Partial<Services>> {
   const home = await seedRecordings();
   const repo = home.repo!;
   const row = (await repo.list()).find((r) => r.title === 'Weekly planning')!;
@@ -388,36 +385,32 @@ export async function seedWeeklyPlanning({ clean = true }: { clean?: boolean } =
       versions: '1',
     },
   });
-  if (clean) {
-    // The ready golden carries only the three mode options and the card labels, which are replaced here.
-    const view = neverCleaned as unknown as CleanupView;
-    api.cleanups.set('server-1', {
-      ...view,
-      state: 'ready',
-      mode: 'light',
-      pillLabel: 'Cleaned · Light',
-      banner: null,
-      card: {
-        modeLabel: 'Light',
-        cleanedLabel: '3 Dec 10:47',
-        modelLabel: 'example-model',
-        changesLabel: '16 words removed · 6 rewrites',
-        vocabularyLabel: '1 fix, 1 word: Markdown',
-        keptRawLabel: 'none',
-      },
-      segments: lines.map(([start, who, , text], index) => ({
-        index,
-        startMs: start * 1000,
-        timeLabel: mmss(start),
-        text,
-        paragraphStart: index === 0 || lines[index - 1][1] !== who,
-        keptRaw: false,
-        fixes: [],
-      })),
-    });
-  } else {
-    api.cleanups.set('server-1', neverCleaned as unknown as CleanupView);
-  }
+  // The ready golden carries only the three mode options and the card labels, which are replaced here.
+  const view = neverCleaned as unknown as CleanupView;
+  api.cleanups.set('server-1', {
+    ...view,
+    state: 'ready',
+    mode: 'light',
+    pillLabel: 'Cleaned · Light',
+    banner: null,
+    card: {
+      modeLabel: 'Light',
+      cleanedLabel: '3 Dec 10:47',
+      modelLabel: 'example-model',
+      changesLabel: '16 words removed · 6 rewrites',
+      vocabularyLabel: '1 fix, 1 word: Markdown',
+      keptRawLabel: 'none',
+    },
+    segments: lines.map(([start, who, , text], index) => ({
+      index,
+      startMs: start * 1000,
+      timeLabel: mmss(start),
+      text,
+      paragraphStart: index === 0 || lines[index - 1][1] !== who,
+      keptRaw: false,
+      fixes: [],
+    })),
+  });
   harness.params = { id: row.id };
   harness.player = { playing: false, currentTime: 0 };
   return { ...home, ...seedSession(), speakers, api };

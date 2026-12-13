@@ -170,6 +170,23 @@ perScale('tab row keeps its tabs while the clean-up label changes', async (page,
     ['partial', 'Cleaned 4 of 5 parts'],
     ['not-set-up', 'Not set up'],
   ]);
+  // Neither the switch nor the label is drawn over a tab (SCR-1409), on a narrow phone too.
+  const drawn = {
+    'cleanup-switch': ['ready', 'kept-raw', 'partial', 'vocabulary-changed'],
+    'cleanup-pill': ['ready', 'kept-raw', 'partial', 'vocabulary-changed', 'not-set-up'],
+  };
+  for (const width of [360, 412]) {
+    for (const [id, views] of Object.entries(drawn)) {
+      for (const live of views) {
+        await page.goto(`/?screen=${screen}&live=${live}&width=${width}&fontScale=${fontScale}`);
+        await expect(page.getByTestId(id)).toBeVisible();
+        const over = (await page.getByTestId(id).boundingBox())!;
+        const tab = (await page.getByTestId('recording-tab-transcript').boundingBox())!;
+        const clear = over.x >= tab.x + tab.width || over.y >= tab.y + tab.height;
+        expect(clear, `${id} covers the Transcript tab at ${live}, ${width} dp`).toBe(true);
+      }
+    }
+  }
 });
 
 const headerStates = [

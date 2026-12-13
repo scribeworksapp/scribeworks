@@ -19,7 +19,7 @@ function canPickMode(view: CleanupView): boolean {
   return view.state !== 'queued' && view.state !== 'running' && view.state !== 'notSetUp';
 }
 
-// P12 and D4: clean-up's quiet label at the end of the tab row. A tap opens the mode menu, or says why there is none.
+// P12 and D4: clean-up's quiet label at the end of the row. A tap opens the mode menu, or says why there is none.
 // What needs doing about clean-up is a banner, and while it runs it is the status line (recordingNotices.ts).
 export function CleanupStatus({ view, onPickMode, onExplain, error = null }: CleanupStatusProps) {
   const { colors } = useTheme();
@@ -65,7 +65,7 @@ export function CleanupStatus({ view, onPickMode, onExplain, error = null }: Cle
 }
 
 const styles = StyleSheet.create({
-  root: { alignItems: 'flex-end', gap: space.xs },
+  root: { flexShrink: 1, alignItems: 'flex-end', gap: space.xs },
   label: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
   text: { ...type.small },
 });

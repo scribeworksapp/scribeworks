@@ -62,7 +62,7 @@ function UsageBody({ view, onMonth }: { view: UsageView; onMonth: (month: string
           data-testid="usage-export"
           href={usageApi.csvUrl(view.month)}
           download
-          className="text-meta font-semibold text-accent underline"
+          className="text-meta font-semibold text-signal-text underline"
         >
           Export CSV
         </a>
@@ -82,7 +82,7 @@ function UsageBody({ view, onMonth }: { view: UsageView; onMonth: (month: string
               <span className="flex h-24 w-full items-end">
                 <span
                   data-testid={`usage-bar-${m.month}`}
-                  className={`w-full rounded-t ${m.selected ? 'bg-accent' : 'bg-edge'}`}
+                  className={`w-full rounded-t ${m.selected ? 'bg-signal' : 'bg-edge'}`}
                   style={{ height: `${m.barPct}%` }}
                 />
               </span>

@@ -180,7 +180,8 @@ function Panel({ rec, onSeek, playheadMs, onShowing }: PhoneSpeakersPanelProps) 
 const styles = StyleSheet.create({
   panel: { flex: 1 },
   lines: { gap: space.s },
-  header: { gap: space.s },
+  // The server's chip row keeps the same space above it, so neither touches the status line or the banner.
+  header: { gap: space.s, paddingTop: space.s },
   found: {
     flexDirection: 'row',
     alignItems: 'center',
