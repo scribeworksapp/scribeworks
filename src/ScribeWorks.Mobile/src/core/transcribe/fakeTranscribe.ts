@@ -43,6 +43,7 @@ export function createFakePowerPolicy(initial = { level: 1, charging: true }): F
 const fakeCatalog: ModelInfo[] = [
   {
     id: 'whisper-small',
+    fileVersion: 'whisper-small@8f3c18b',
     name: 'Whisper small',
     shortName: 'Whisper small',
     sizeLabel: '375 MB',
@@ -114,6 +115,7 @@ export function createFakeModelStore(): ModelStore {
   return {
     catalog: () => fakeCatalog,
     selectedId: () => selected,
+    whenLoaded: async () => undefined,
     select: async (id) => {
       selected = id;
       notify();

@@ -173,6 +173,7 @@ function createDownloads<I extends DownloadInfo, F extends DownloadedFiles>(
   const store: ModelDownloads<I, F> = {
     catalog: () => infos,
     selectedId: () => selected,
+    whenLoaded: () => initialised,
     async select(id) {
       await initialised;
       find(id);

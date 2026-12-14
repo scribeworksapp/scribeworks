@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { rowWithSpeakers, turnsFourSpeakers } from '../core/recordings/speakerRows.fixture';
 import type { Segment } from '../core/recordings/types';
 import type { PhoneOwnerHint } from '../core/upload/RecordingsApi';
+import { golden } from './goldenShape';
 import { buildCreateRequest, buildReplaceRequest, transcriptionDetails } from './createRequest';
 
 const OWNER: PhoneOwnerHint = { number: 2, score: 0.72, modelSha: 'a'.repeat(64) };
@@ -115,5 +116,13 @@ describe('transcription details', () => {
     expect(transcriptionDetails(old)).not.toHaveProperty('finishedAt');
     expect(transcriptionDetails(old)).not.toHaveProperty('vocabularyHints');
     expect(transcriptionDetails({ ...finished, transcription: undefined })).toBeUndefined();
+  });
+
+  it('turns a run built from the C2 golden into exactly the golden', () => {
+    const expected = (golden('recordings/create-request.json') as { transcription: object })
+      .transcription;
+    const rec = { ...finished, transcription: { modelId: 'whisper-small', ...expected } };
+
+    expect(transcriptionDetails(rec as typeof finished)).toEqual(expected);
   });
 });

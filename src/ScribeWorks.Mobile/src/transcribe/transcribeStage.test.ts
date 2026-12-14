@@ -105,7 +105,7 @@ async function setup(options: {
     await pipeline.idle();
     return (await repo.get(recording.id))!;
   };
-  return { repo, power, recording, run, stage };
+  return { repo, power, recording, run, stage, pipeline };
 }
 
 describe('transcribeStage', () => {
@@ -609,6 +609,7 @@ describe('transcribeStage transcription details', () => {
       appVersion: '1.14.0 (212)',
       osVersion: 'Android 16',
       finishedAt: '2026-12-05T08:29:00+07:00',
+      modelFileVersion: 'whisper-small@8f3c18b',
     });
   });
 
@@ -629,5 +630,101 @@ describe('transcribeStage transcription details', () => {
     expect((await run()).transcription).toMatchObject({ heatPauses: 1, batteryPauses: 1 });
     power.set({ level: 1, charging: true });
     expect((await run()).transcription).toMatchObject({ heatPauses: 1, batteryPauses: 1 });
+  });
+
+  it('keeps a pause counted at the start of a run on a row with no lines (B1)', async () => {
+    const power = createFakePowerPolicy({ level: 0.15, charging: false });
+    const { run } = await setup({ power });
+    expect((await run()).transcription?.batteryPauses).toBe(1);
+    power.set({ level: 1, charging: true });
+    expect((await run()).transcription).toMatchObject({ batteryPauses: 1, heatPauses: 0 });
+  });
+
+  it('counts one pause however often a paused row is kicked (B2)', async () => {
+    const power = createFakePowerPolicy();
+    const { run } = await setup({
+      power,
+      engine: engineMs(1, (n) => {
+        if (n === 1) power.set({ level: 0.1, charging: false });
+      }),
+    });
+    expect((await run()).transcription?.batteryPauses).toBe(1);
+    for (let kick = 0; kick < 3; kick++) expect((await run()).transcription?.batteryPauses).toBe(1);
+    power.set({ level: 1, charging: true });
+    expect((await run()).transcription?.batteryPauses).toBe(1);
+  });
+
+  it('keeps the decode time of a run that was stopped from outside (B4)', async () => {
+    const holder: { pipeline?: { stop(): Promise<void> } } = {};
+    const { pipeline, repo, recording, run } = await setup({
+      engine: engineMs(40, (n) => {
+        if (n === 1) void holder.pipeline?.stop();
+      }),
+    });
+    holder.pipeline = pipeline;
+    pipeline.kick();
+    await pipeline.idle();
+    expect((await repo.get(recording.id))?.transcription?.transcribingMs).toBe(40);
+
+    await pipeline.resume();
+    await pipeline.idle();
+    const done = await run();
+    expect(done.stage).toBe('transcribed');
+    expect(done.transcription?.transcribingMs).toBe(120);
+  });
+
+  it('says hints were used when any run used them (N1)', async () => {
+    const power = createFakePowerPolicy();
+    let hints = true;
+    const { run } = await setup({
+      power,
+      engine: {
+        ...engineMs(1, (n) => {
+          if (n === 1) power.set({ level: 0.1, charging: false });
+        }),
+        get hotwords() {
+          return hints;
+        },
+      },
+    });
+    await run();
+    hints = false;
+    power.set({ level: 1, charging: true });
+    expect((await run()).transcription?.vocabularyHints).toBe(true);
+  });
+
+  it('waits for the model store to load before it decides about the model (B3)', async () => {
+    const power = createFakePowerPolicy();
+    const { spy, asked } = spyOnModels();
+    const { repo, recording, run } = await setup({
+      power,
+      models: spy,
+      engine: engineMs(1, (n) => {
+        if (n === 1) power.set({ level: 0.1, charging: false });
+      }),
+    });
+    expect((await run()).stage).toBe('paused_battery');
+    expect(await repo.segments(recording.id)).toHaveLength(1);
+
+    // As after an app restart: until the scan ends every model is missing and the first one is selected.
+    let loaded = false;
+    const ready = spy.state;
+    const chosen = spy.selectedId;
+    spy.state = (id) => (loaded ? ready(id) : { status: 'missing', progress: 0 });
+    spy.selectedId = () => (loaded ? chosen() : 'gigaspeech2-thai');
+    spy.whenLoaded = async () => {
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      loaded = true;
+    };
+    power.set({ level: 1, charging: true });
+    const done = await run();
+
+    expect(asked.at(-1)).toBe('whisper-small');
+    expect(done.transcription?.modelId).toBe('whisper-small');
+    expect((await repo.segments(recording.id)).map((l) => l.text)).toEqual([
+      'phrase 1',
+      'phrase 2',
+      'phrase 3',
+    ]);
   });
 });

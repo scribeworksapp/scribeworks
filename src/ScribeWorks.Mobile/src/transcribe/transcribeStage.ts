@@ -22,7 +22,7 @@ export interface TranscribeStageDeps {
   // Pauses transcription while the phone is hot.
   thermal?: ThermalPolicy;
   // The app and OS versions written with a finished transcription (D32).
-  device?: { appVersion: string; osVersion: string };
+  device?: { appVersion?: string; osVersion?: string };
   // The finish time, ISO 8601 with an offset. Defaults to the clock.
   now?: () => string;
 }
@@ -45,28 +45,33 @@ export function createTranscribeStage({
     accepts: (rec) => transcribeAccepts.includes(rec.stage) && transcriptionMayStart(rec),
     async run(rec, { repo, signal, onProgress }) {
       if (rec.audioUri === null) throw new Error('The recording has no audio file.');
+      // The store answers 'missing' for every model until its start-up scan has run, so nothing is decided before.
+      await models.whenLoaded();
       const done = await repo.segments(rec.id);
       // D33: a resume finishes with the model the transcription started with. When that model is gone from the phone
-      // (or was never recorded on a row with lines), it starts again with the selected one.
+      // and there are lines, they are cleared and it starts again with the selected one.
       const started = rec.transcription;
-      const resuming =
+      const startedReady =
         started !== undefined &&
-        done.length > 0 &&
         models.catalog().some((entry) => entry.id === started.modelId) &&
         models.state(started.modelId).status === 'ready';
-      const restarted = started !== undefined && done.length > 0 && !resuming;
+      const restarted = started !== undefined && !startedReady && done.length > 0;
       if (restarted) await repo.clearSegments(rec.id);
-      const selected = resuming ? started.modelId : models.selectedId();
-      let run: TranscriptionRun = resuming
-        ? started
-        : { modelId: selected, transcribingMs: 0, heatPauses: 0, batteryPauses: 0 };
+      const selected = startedReady ? started.modelId : models.selectedId();
+      // The counters of a run that is still going carry on, lines or not; a new run (first upload, or Transcribe
+      // again, which clears the row's run) or a restart on another model starts at nothing.
+      let run: TranscriptionRun =
+        started !== undefined && !restarted
+          ? { ...started, modelId: selected }
+          : { modelId: selected, transcribingMs: 0, heatPauses: 0, batteryPauses: 0 };
+      // Kicks re-run a row that is already paused; only the move into a pause counts.
       if (lowOnPower()) {
-        run = { ...run, batteryPauses: run.batteryPauses + 1 };
+        if (rec.stage !== 'paused_battery') run = { ...run, batteryPauses: run.batteryPauses + 1 };
         await repo.update(rec.id, { stage: 'paused_battery', transcription: run });
         return;
       }
       if (tooHot()) {
-        run = { ...run, heatPauses: run.heatPauses + 1 };
+        if (rec.stage !== 'paused_hot') run = { ...run, heatPauses: run.heatPauses + 1 };
         await repo.update(rec.id, { stage: 'paused_hot', transcription: run });
         return;
       }
@@ -100,6 +105,7 @@ export function createTranscribeStage({
         }
       };
       let appending: Promise<void> = Promise.resolve();
+      // A transcriber that throws loses this run's decode time (the result never arrives); that is the one known gap.
       try {
         const result = await transcriber.transcribe(rec, {
           decoder,
@@ -121,11 +127,18 @@ export function createTranscribeStage({
         run = {
           ...run,
           transcribingMs: run.transcribingMs + result.decodeMs,
-          vocabularyHints: result.vocabularyHints,
+          vocabularyHints: (run.vocabularyHints ?? false) || result.vocabularyHints,
+        };
+        // A stop from outside (a locked-sync window ending, the app coming to the front) keeps the time spent.
+        if (signal.aborted) {
+          await repo.update(rec.id, { transcription: run });
+          throw new Error('Transcription was stopped.');
+        }
+        run = {
+          ...run,
           ...(paused === 'battery' ? { batteryPauses: run.batteryPauses + 1 } : {}),
           ...(paused === 'hot' ? { heatPauses: run.heatPauses + 1 } : {}),
         };
-        if (signal.aborted) throw new Error('Transcription was stopped.');
         if (paused) {
           await repo.update(rec.id, {
             stage: paused === 'battery' ? 'paused_battery' : 'paused_hot',

@@ -481,6 +481,25 @@ describe('uploadStage transcript replace', () => {
     },
   });
 
+  it('sends the transcription details with Transcribe again', async () => {
+    const t = await pending();
+    await t.repo.update(t.id, {
+      transcription: {
+        modelId: 'whisper-small',
+        transcribingMs: 7,
+        heatPauses: 0,
+        batteryPauses: 2,
+      },
+    });
+    await t.run();
+
+    expect(t.fake.replacedTranscripts[0]?.body.transcription).toEqual({
+      transcribingMs: 7,
+      heatPauses: 0,
+      batteryPauses: 2,
+    });
+  });
+
   it('sends one PUT and no POST, then clears the flag', async () => {
     const t = await pending();
     await t.run();

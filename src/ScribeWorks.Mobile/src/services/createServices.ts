@@ -44,7 +44,7 @@ import { createUploadStage } from './uploadStage';
 import { createVocabularyStore, createVocabularySync } from './vocabulary';
 import { createAgents } from './agents';
 import { createVoicePrintStore } from './voicePrintStore';
-import { versionWithBuild } from '../settings/summaries/about';
+import { appVersion, versionWithBuild } from '../settings/summaries/about';
 import { createVoicePrintSync } from './voicePrintSync';
 import { createVoiceProfileApi } from './voiceProfileApi';
 import { createWebhooks } from './webhooks';
@@ -73,8 +73,11 @@ export function createServices(): Services {
     power,
     thermal,
     device: {
-      appVersion: versionWithBuild(),
-      osVersion: [Device.osName, Device.osVersion].filter(Boolean).join(' '),
+      // Left out when the build does not say, rather than sending "unknown".
+      ...(appVersion().version !== 'unknown' ? { appVersion: versionWithBuild() } : {}),
+      ...(Device.osName || Device.osVersion
+        ? { osVersion: [Device.osName, Device.osVersion].filter(Boolean).join(' ') }
+        : {}),
     },
   });
   const speakerWindows = createFileWindowStore(createExpoWindowFiles());

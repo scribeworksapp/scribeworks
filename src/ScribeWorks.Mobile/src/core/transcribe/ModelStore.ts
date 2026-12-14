@@ -44,6 +44,9 @@ export interface ModelDownloads<
 > {
   catalog(): I[];
   selectedId(): string;
+  // Resolves once the store has read its saved choice and found the models already on the phone. Before that,
+  // state() says 'missing' for every model and selectedId() is the first one.
+  whenLoaded(): Promise<void>;
   select(id: string): Promise<void>;
   state(id: string): ModelState;
   ensure(id: string, onProgress: (fraction: number) => void, signal: AbortSignal): Promise<F>;
