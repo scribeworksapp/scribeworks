@@ -1,4 +1,4 @@
-import { useCallback, useContext, useState } from 'react';
+import { useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { correctionsApi, LineChangedError } from '../../../api/corrections';
 import type { CorrectionViewName } from '../../../api/correctionsTypes';
 import { SpeakerActionsContext } from '../speakers/SpeakerActions';
@@ -11,7 +11,9 @@ export type LineEditorState =
   | { kind: 'idle' }
   | { kind: 'saving' }
   | { kind: 'failed' }
-  | { kind: 'changed'; currentText: string };
+  | { kind: 'changed'; currentText: string }
+  // The line was removed while the person was editing: nothing is left to save over.
+  | { kind: 'removed' };
 
 // The state of one open line editor (W8): the text in the box, what the server last said about it, and the commands.
 export function useLineEditor(index: number, view: CorrectionViewName, shownText: string) {
@@ -21,6 +23,16 @@ export function useLineEditor(index: number, view: CorrectionViewName, shownText
   const [state, setState] = useState<LineEditorState>({ kind: 'idle' });
   // The line as the server should find it: what the person saw, or what it said after a conflict (Save mine).
   const [expected, setExpected] = useState(shownText);
+
+  // A save can answer after the box is gone (Cancel during Saving, or another line opened): it then must not close
+  // whichever editor is open now.
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
 
   const segment = actions?.recording.segments.find((s) => s.index === index);
   const recordingId = actions?.recording.id;
@@ -32,6 +44,7 @@ export function useLineEditor(index: number, view: CorrectionViewName, shownText
   }, []);
 
   const save = useCallback(async () => {
+    // Always inside a SpeakerShell on the recording page, which gives the recording id.
     if (recordingId === undefined || state.kind === 'saving') return;
     setState({ kind: 'saving' });
     try {
@@ -41,15 +54,21 @@ export function useLineEditor(index: number, view: CorrectionViewName, shownText
         expectedText: expected,
       });
       if (result.correctionId === NOTHING_CHANGED) {
-        cancel();
+        if (mounted.current) cancel();
         return;
       }
       replacePage(result.page);
-      emitSaved(result);
+      if (mounted.current) emitSaved(result);
     } catch (error) {
+      if (!mounted.current) return;
       if (error instanceof LineChangedError) {
         setExpected(error.currentText);
-        setState({ kind: 'changed', currentText: error.currentText });
+        // An empty line now means the line is gone, and a save over it could never match.
+        setState(
+          error.currentText === ''
+            ? { kind: 'removed' }
+            : { kind: 'changed', currentText: error.currentText },
+        );
       } else setState({ kind: 'failed' });
     }
   }, [recordingId, state.kind, index, view, text, expected, cancel, replacePage, emitSaved]);

@@ -71,7 +71,6 @@ test('LineEditor_Enter_Saves_Escape_Cancels', async ({ mount, page }) => {
   await page.keyboard.press('Escape');
   await expect(second.getByTestId('plain-line')).toBeVisible();
   expect(bodies.length).toBe(1);
-  void component;
 });
 
 test('LineEditor_WhenLineChanged_ShowsCurrentTextAndSaveMine', async ({ mount, page }) => {
@@ -139,11 +138,76 @@ test('LineEditor_InRaw_SendsRawView', async ({ mount, page }) => {
   await expect.poll(() => bodies.length).toBe(1);
   expect(bodies[0].view).toBe('raw');
   expect(bodies[0].expectedText).toBe(TEXT);
-  void component;
 });
 
 test('LineEditor_PlayLine_PlaysJustThisLine', async ({ mount, page }) => {
   const component = await mount(<LineEditorStory {...props} />);
   await component.getByRole('button', { name: 'Play line' }).click();
   expect(await page.evaluate(() => window.lineEvents)).toEqual(['play:1000-4000']);
+});
+
+test('LineEditor_InRaw_ClicksDoNotReachTheLine', async ({ mount, page }) => {
+  await serve(page, () => ({ status: 200, json: golden }));
+  const component = await mount(<LineEditorStory {...props} view="raw" clickable />);
+  await expect(component.getByRole('textbox')).toBeFocused();
+  await component.getByRole('textbox').click();
+  await component.getByRole('button', { name: 'Play line' }).click();
+  await component.getByRole('button', { name: /^Save/ }).click();
+  await expect(component.getByTestId('plain-line')).toBeVisible();
+  const events = await page.evaluate(() => window.lineEvents);
+  expect(events).not.toContain('row-click');
+});
+
+test('LineEditor_NoLettersOrDigits_OffersRemoveLine', async ({ mount, page }) => {
+  const bodies = await serve(page, () => ({ status: 200, json: golden }));
+  const component = await mount(<LineEditorStory {...props} start={0} end={TEXT.length} />);
+  await expect(component.getByRole('textbox')).toBeFocused();
+  await page.keyboard.type('…');
+  await expect(component.getByText('Saving removes this line')).toBeVisible();
+  await component.getByRole('button', { name: /Remove line/ }).click();
+  await expect.poll(() => bodies.length).toBe(1);
+  expect(bodies[0].text).toBe('…');
+});
+
+test('LineEditor_EnterDuringComposition_DoesNotSave', async ({ mount, page }) => {
+  const bodies = await serve(page, () => ({ status: 200, json: golden }));
+  const component = await mount(<LineEditorStory {...props} />);
+  const box = component.getByRole('textbox');
+  await expect(box).toBeFocused();
+  await box.dispatchEvent('keydown', { key: 'Enter', isComposing: true, bubbles: true });
+  await box.dispatchEvent('keydown', { key: 'Enter', keyCode: 229, bubbles: true });
+  await expect(box).toBeVisible();
+  expect(bodies.length).toBe(0);
+});
+
+test('LineEditor_UnchangedSave_ClosesWithoutSaved', async ({ mount, page }) => {
+  await serve(page, () => ({
+    status: 200,
+    json: { ...golden, correctionId: '00000000-0000-0000-0000-000000000000' },
+  }));
+  const component = await mount(<LineEditorStory {...props} />);
+  await expect(component.getByRole('textbox')).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(component.getByTestId('plain-line')).toBeVisible();
+  expect(await page.evaluate(() => window.lineEvents ?? [])).toEqual([]);
+});
+
+test('LineEditor_WhenLineRemovedMeanwhile_SaysSoAndOffersOnlyCancel', async ({ mount, page }) => {
+  await serve(page, () => ({ status: 409, json: { error: 'line_changed', currentText: '' } }));
+  const component = await mount(<LineEditorStory {...props} />);
+  await expect(component.getByRole('textbox')).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(component.getByRole('alert')).toContainText(
+    'This line was removed while you were editing.',
+  );
+  await expect(component.getByRole('button', { name: /Save|Remove line|Try again/ })).toHaveCount(
+    0,
+  );
+});
+
+test('LineEditor_PlayLine_KeepsFocusInTheBox', async ({ mount }) => {
+  const component = await mount(<LineEditorStory {...props} />);
+  await expect(component.getByRole('textbox')).toBeFocused();
+  await component.getByRole('button', { name: 'Play line' }).click();
+  await expect(component.getByRole('textbox')).toBeFocused();
 });

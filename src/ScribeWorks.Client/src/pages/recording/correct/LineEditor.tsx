@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, type KeyboardEvent, type ReactNode } from 'react';
 import type { CorrectionViewName } from '../../../api/correctionsTypes';
+import { PlayIcon } from '../../../components/icons';
 import { useCorrecting } from './CorrectingContext';
 import { useLineEditor } from './useLineEditor';
 
@@ -16,18 +17,24 @@ function Box({ index, view, text: shownText }: Props) {
   );
   const area = useRef<HTMLTextAreaElement>(null);
   const saving = state.kind === 'saving';
-  const empty = text.trim() === '';
+  // The server removes a line whose text has no letter or digit (D25).
+  const empty = !/[\p{L}\p{Nd}]/u.test(text);
 
   // Opens with the selection kept, so typing replaces the selected words; a whole line (start equal to end) puts the
   // caret at its end.
   useLayoutEffect(() => {
     const element = area.current;
     if (!element || !editing) return;
+    // Focus goes back to where it was when the box closes.
+    const before = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     element.focus();
     const whole = editing.start === editing.end;
     const start = whole ? shownText.length : editing.start;
     const end = whole ? shownText.length : editing.end;
     element.setSelectionRange(start, end);
+    return () => {
+      if (before?.isConnected) before.focus();
+    };
     // Only when the box opens.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -40,6 +47,12 @@ function Box({ index, view, text: shownText }: Props) {
   }, [text]);
 
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
+    // The Enter that confirms an IME conversion is not a save (keyCode 229 is Safari's way of saying so).
+    if (event.nativeEvent.isComposing || event.keyCode === 229) return;
+    if (event.key === 'Enter' && state.kind === 'removed') {
+      event.preventDefault();
+      return;
+    }
     if (event.key === 'Escape') {
       event.preventDefault();
       cancel();
@@ -67,9 +80,11 @@ function Box({ index, view, text: shownText }: Props) {
     ) : null;
 
   return (
+    // A click inside the box must not reach the line's own click (the raw row seeks and plays).
     <span
       data-testid="line-editor"
-      className="my-1 block rounded-lg border border-edge-strong bg-panel p-3"
+      className="my-1 block rounded-lg border border-signal bg-panel p-3 ring-1 ring-signal"
+      onClick={(event) => event.stopPropagation()}
     >
       <textarea
         ref={area}
@@ -83,8 +98,13 @@ function Box({ index, view, text: shownText }: Props) {
         onKeyDown={onKeyDown}
       />
       {state.kind === 'changed' && (
-        <span role="alert" className="mt-2 block text-meta text-ink-muted">
+        <span role="alert" className="mt-2 block rounded-lg bg-wait-soft p-3 text-meta text-wait">
           This line changed while you were editing. It now says: “{state.currentText}”
+        </span>
+      )}
+      {state.kind === 'removed' && (
+        <span role="alert" className="mt-2 block rounded-lg bg-wait-soft p-3 text-meta text-wait">
+          This line was removed while you were editing.
         </span>
       )}
       <span role="status" className="mt-1 block min-h-5 text-meta text-ink-muted">
@@ -92,17 +112,31 @@ function Box({ index, view, text: shownText }: Props) {
       </span>
       <span className="mt-2 flex items-center gap-2">
         {canPlay && (
-          <button type="button" className="btn-ghost" onClick={playLine}>
-            Play line
+          <button
+            type="button"
+            className="btn-ghost"
+            onClick={() => {
+              playLine();
+              area.current?.focus();
+            }}
+          >
+            <PlayIcon size={14} /> Play line
           </button>
         )}
         <span className="flex-1" />
         <button type="button" className="btn-ghost" onClick={cancel}>
           Cancel <kbd>Esc</kbd>
         </button>
-        <button type="button" className="btn-signal" disabled={saving} onClick={() => void save()}>
-          {saveLabel} <kbd>↵</kbd>
-        </button>
+        {state.kind !== 'removed' && (
+          <button
+            type="button"
+            className="btn-signal"
+            disabled={saving}
+            onClick={() => void save()}
+          >
+            {saveLabel} <kbd>↵</kbd>
+          </button>
+        )}
       </span>
     </span>
   );

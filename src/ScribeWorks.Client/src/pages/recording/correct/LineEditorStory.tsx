@@ -34,6 +34,7 @@ export function LineEditorStory({
   text,
   start,
   end,
+  clickable,
 }: {
   recording: RecordingPage;
   index: number;
@@ -41,6 +42,8 @@ export function LineEditorStory({
   text: string;
   start: number;
   end: number;
+  // Wraps the line in an element that logs 'row-click', as the raw view's row seeks on a click.
+  clickable?: boolean;
 }) {
   const nothing = () => undefined;
   return (
@@ -64,11 +67,11 @@ export function LineEditorStory({
       >
         <Opener index={index} start={start} end={end} />
         <Saved />
-        <p>
+        <div onClick={clickable ? () => log('row-click') : undefined}>
           <LineEditor index={index} view={view} text={text}>
             <span data-testid="plain-line">{text}</span>
           </LineEditor>
-        </p>
+        </div>
       </CorrectingProvider>
     </SpeakerActionsContext.Provider>
   );
