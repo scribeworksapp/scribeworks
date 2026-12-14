@@ -22,6 +22,7 @@ public class VoiceProfileController(
 
     private const int MAX_PART_BYTES = 5 * 1024 * 1024;
 
+    [ApiExplorerSettings(GroupName = PhoneApi.GROUP)]
     [HttpGet]
     [ProducesResponseType<VoiceProfilePage>(StatusCodes.Status200OK)]
     public Task<VoiceProfilePage> Get() => profiles.GetAsync();
@@ -32,10 +33,12 @@ public class VoiceProfileController(
     public async Task<FileContentResult> GetConsentRecord()
         => File(Encoding.UTF8.GetBytes(await profiles.ConsentRecordAsync()), TEXT_PLAIN, "voice-profile-consent-record.txt");
 
+    [ApiExplorerSettings(GroupName = PhoneApi.GROUP)]
     [HttpDelete]
     [ProducesResponseType<VoiceProfilePage>(StatusCodes.Status200OK)]
     public Task<VoiceProfilePage> Delete() => profiles.DeleteAsync();
 
+    [ApiExplorerSettings(GroupName = PhoneApi.GROUP)]
     [HttpPost("consent")]
     [ProducesResponseType<ConsentResponse>(StatusCodes.Status200OK)]
     [ProducesResponseType<ErrorResponse>(StatusCodes.Status400BadRequest)]
@@ -46,6 +49,8 @@ public class VoiceProfileController(
         return await enrolment.ConsentAsync(request);
     }
 
+    [ApiExplorerSettings(GroupName = PhoneApi.GROUP)]
+    [StreamedBody("audio/webm", "audio/ogg", "audio/mp4", "audio/m4a", "audio/wav")]
     [HttpPost("chunks")]
     [RequestSizeLimit(MAX_PART_BYTES)]
     [ProducesResponseType<ChunkResult>(StatusCodes.Status200OK)]
@@ -57,6 +62,7 @@ public class VoiceProfileController(
         return await enrolment.ChunkAsync(consentId, step, Request.Body, Request.ContentType, ct);
     }
 
+    [ApiExplorerSettings(GroupName = PhoneApi.GROUP)]
     [HttpPost]
     [ProducesResponseType<VoiceProfilePage>(StatusCodes.Status200OK)]
     [ProducesResponseType<ErrorResponse>(StatusCodes.Status400BadRequest)]
@@ -67,6 +73,8 @@ public class VoiceProfileController(
         return await enrolment.CreateAsync(request);
     }
 
+    [ApiExplorerSettings(GroupName = PhoneApi.GROUP)]
+    [StreamedBody("audio/webm", "audio/ogg", "audio/mp4", "audio/m4a", "audio/wav")]
     [HttpPost("test")]
     [RequestSizeLimit(MAX_PART_BYTES)]
     [ProducesResponseType<TestResult>(StatusCodes.Status200OK)]
@@ -78,6 +86,7 @@ public class VoiceProfileController(
         return await enrolment.TestAsync(Request.Body, Request.ContentType, ct);
     }
 
+    [ApiExplorerSettings(GroupName = PhoneApi.GROUP)]
     [HttpGet("phone")]
     [ProducesResponseType<PhoneVoiceProfile>(StatusCodes.Status200OK)]
     [ProducesResponseType<ErrorResponse>(StatusCodes.Status401Unauthorized)]

@@ -9,6 +9,7 @@ namespace ScribeWorks.WebApi.Features.Agents.Settings;
 [Route("api/agents")]
 public class AgentsController(IAgentsPage page) : ApiControllerBase
 {
+    [ApiExplorerSettings(GroupName = PhoneApi.GROUP)]
     [HttpGet]
     [ProducesResponseType<AgentsPageView>(StatusCodes.Status200OK)]
     [ProducesResponseType<ErrorResponse>(StatusCodes.Status401Unauthorized)]

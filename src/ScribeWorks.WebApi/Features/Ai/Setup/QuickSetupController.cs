@@ -15,6 +15,7 @@ public class QuickSetupController(IQuickSetup quickSetup) : ApiControllerBase
 
     private const string KIND_LOCAL = QuickSetup.KIND_LOCAL;
 
+    [ApiExplorerSettings(GroupName = PhoneApi.GROUP)]
     [HttpPost]
     [ProducesResponseType<QuickSetupView>(StatusCodes.Status200OK)]
     [ProducesResponseType<ErrorResponse>(StatusCodes.Status400BadRequest)]

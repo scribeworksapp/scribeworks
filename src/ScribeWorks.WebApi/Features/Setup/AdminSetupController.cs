@@ -10,6 +10,7 @@ namespace ScribeWorks.WebApi.Features.Setup;
 [Authorize(Policy = AdminPolicy.NAME)]
 public class AdminSetupController(IAdminSetup setup) : ApiControllerBase
 {
+    [ApiExplorerSettings(GroupName = PhoneApi.GROUP)]
     [HttpGet]
     [ProducesResponseType<AdminSetupView>(StatusCodes.Status200OK)]
     [ProducesResponseType<ErrorResponse>(StatusCodes.Status403Forbidden)]
