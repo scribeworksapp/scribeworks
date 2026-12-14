@@ -1,12 +1,12 @@
-using Microsoft.EntityFrameworkCore;
 using System.Net.Http.Json;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using ScribeWorks.WebApi.Data;
+using ScribeWorks.WebApi.Features.Agents.Settings;
 using ScribeWorks.WebApi.Features.Cleanup.Pipeline;
 using ScribeWorks.WebApi.Features.Corrections.Contracts;
 using ScribeWorks.WebApi.Features.Summaries.Pipeline;
-using ScribeWorks.WebApi.Data;
-using ScribeWorks.WebApi.Features.Agents.Settings;
 using ScribeWorks.WebApi.Tests.Recordings;
 
 namespace ScribeWorks.WebApi.Tests.Corrections;
