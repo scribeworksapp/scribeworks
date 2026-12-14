@@ -14,15 +14,17 @@ export function ModelRadioList() {
       testID={settingsSectionTestIds.transcription}
       accessibilityRole="radiogroup"
     >
-      {choices.map((choice, i) => (
-        <ModelChoiceRow
-          key={choice.model.id}
-          choice={choice}
-          selected={choice.model.id === selected.id}
-          first={i === 0}
-          onPress={() => void models.select(choice.model.id)}
-        />
-      ))}
+      {choices
+        .filter((choice) => choice.model.engine !== 'openrouter')
+        .map((choice, i) => (
+          <ModelChoiceRow
+            key={choice.model.id}
+            choice={choice}
+            selected={choice.model.id === selected.id}
+            first={i === 0}
+            onPress={() => void models.select(choice.model.id)}
+          />
+        ))}
     </View>
   );
 }

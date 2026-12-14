@@ -17,6 +17,7 @@ import type { SpeakerWindowStore } from '../core/speakers/SpeakerWindowStore';
 import type { PendingNames } from '../core/speakers/PendingNames';
 import type { SpeakersApi } from '../core/speakers/SpeakersApi';
 import type { SourcesRegistry } from '../core/sources/types';
+import type { CloudKeyStore } from '../core/transcribe/CloudKeyStore';
 import type { ModelDownloads, ModelStore } from '../core/transcribe/ModelStore';
 import type { PowerPolicy } from '../core/transcribe/PowerPolicy';
 import type { Transcriber } from '../core/transcribe/Transcriber';
@@ -59,6 +60,8 @@ export interface Services {
   decoder: AudioDecoder;
   power: PowerPolicy;
   models: ModelStore;
+  // The OpenRouter key for a cloud speech model, kept on this phone only.
+  cloudKey: CloudKeyStore;
   uploadSettings: UploadSettings;
   // The app switch for haptics (SCR-1133 D8).
   hapticsSettings: HapticsSettings;

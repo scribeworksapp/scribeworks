@@ -76,7 +76,7 @@ export function createSherpaTranscriber({ createDecoder }: SherpaTranscriberDeps
         }
         return {
           language: detected || languages[0]?.codes[0] || UNKNOWN_LANGUAGE,
-          engine: `sherpa-onnx:${model.id}`,
+          engine: `${model.engine === 'openrouter' ? 'openrouter' : 'sherpa-onnx'}:${model.id}`,
           words,
         };
       } finally {

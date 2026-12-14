@@ -19,7 +19,7 @@ https://github.com/user-attachments/assets/2c3f3bad-c05d-44e5-a741-28ca2cab1078
 
 [Watch it on YouTube](https://youtu.be/4i-0FOjLd60)
 
-You record on your phone, import an audio file, or copy recordings from a Bluetooth voice recorder. The phone does the transcription itself, so no cloud speech service hears the audio, and then uploads the audio and transcript to your server. In the web app you can search your recordings, read along, and click any line to hear it.
+You record on your phone, import an audio file, or copy recordings from a Bluetooth voice recorder. The phone does the transcription itself, so no cloud speech service hears the audio unless you choose OpenRouter as the speech model in Settings, and then uploads the audio and transcript to your server. In the web app you can search your recordings, read along, and click any line to hear it.
 
 ScribeWorks can also:
 

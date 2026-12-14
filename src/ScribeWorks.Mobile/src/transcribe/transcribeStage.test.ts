@@ -501,3 +501,81 @@ describe('transcribeStage language on every line', () => {
     expect((await run()).languages).toEqual([{ fromMs: 0, codes: ['th', 'en'] }]);
   });
 });
+
+describe('transcribeStage with an OpenRouter model', () => {
+  const cloudModels = async () => {
+    const models = createFakeModelStore();
+    const base = models.catalog();
+    const info = {
+      id: 'openrouter-whisper-large-v3',
+      name: 'Whisper large v3 on OpenRouter',
+      shortName: 'Whisper large v3',
+      sizeLabel: 'Cloud',
+      engine: 'openrouter' as const,
+      remoteModel: 'openai/whisper-large-v3',
+      languages: base[0]!.languages,
+    };
+    const store = {
+      ...models,
+      catalog: () => [...base, info],
+      // As the real store does, the files name the model's own engine.
+      ensure: async (id: string) => ({
+        id,
+        engine: id === info.id ? info.engine : ('whisper' as const),
+        files: {},
+      }),
+    };
+    await store.select(info.id);
+    return store;
+  };
+
+  it('saves the engine as openrouter and the model id, so the recording names where it ran', async () => {
+    const { run } = await setup({ models: await cloudModels() });
+    expect(await run()).toMatchObject({
+      stage: 'transcribed',
+      engine: 'openrouter:openrouter-whisper-large-v3',
+    });
+  });
+
+  it('fails the row with the reason when no key is saved, keeping what was transcribed', async () => {
+    const repo = createMemoryRepo({ now: () => '2026-12-05T00:00:00Z' });
+    const stage = createTranscribeStage({
+      transcriber: createSherpaTranscriber({
+        createDecoder: async () => {
+          throw new Error('Add your OpenRouter key in Settings › Speech model.');
+        },
+      }),
+      decoder: scriptedDecoder(),
+      models: await cloudModels(),
+      power: createFakePowerPolicy(),
+    });
+    const { recording } = await repo.add({
+      sourceKind: 'mic',
+      sourceName: 'Phone mic',
+      externalId: 'r1',
+      title: 'r1',
+      recordedAt: '2026-12-05T07:15:00+07:00',
+      durationMs: 6000,
+      audioUri: 'file:///a.m4a',
+      mimeType: 'audio/mp4',
+      stage: 'queued',
+    });
+    await repo.update(recording.id, {
+      speakers: { ...recording.speakers!, state: 'skipped' },
+    });
+    const pipeline = runPipeline([stage], {
+      repo,
+      signal: new AbortController().signal,
+      now: () => '2026-12-05T00:00:00Z',
+    });
+    pipeline.kick();
+    await pipeline.idle();
+    expect(await repo.get(recording.id)).toMatchObject({
+      stage: 'failed',
+      error: {
+        stage: 'transcribe',
+        message: 'Add your OpenRouter key in Settings › Speech model.',
+      },
+    });
+  });
+});

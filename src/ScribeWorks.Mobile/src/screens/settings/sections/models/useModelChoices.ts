@@ -17,6 +17,8 @@ export function useModelChoices() {
     suggested: suggestion(catalog, list, selected.id),
     missing: missingDefault(selected, list),
     // The model "Use ..." offers: the first one that knows the default language.
-    firstFit: choices.find((choice) => !choice.disabled)?.model ?? null,
+    firstFit:
+      choices.find((choice) => !choice.disabled && choice.model.engine !== 'openrouter')?.model ??
+      null,
   };
 }

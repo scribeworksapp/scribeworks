@@ -4,6 +4,7 @@ import { createFakeHapticsSettings } from '../core/haptics/fakeHapticsSettings';
 import { createFakeLockCardPresenter } from '../core/lockedSync/fakeLockCardPresenter';
 import { createFakeLockedSync } from '../core/lockedSync/fakeLockedSync';
 import { createFakeLockedSyncSettings } from '../core/lockedSync/fakeLockedSyncSettings';
+import { createFakeCloudKeyStore } from '../core/transcribe/fakeCloudKeyStore';
 import { createFakeThermal } from '../core/transcribe/fakeThermal';
 import { createMobileDataOnce } from '../core/upload/MobileDataOnce';
 import { createFakeNearbyDevicesStore } from '../core/devices/fakeNearbyDevicesStore';
@@ -71,6 +72,7 @@ export function createCoreFakeServices(): Services {
     decoder: createFakeAudioDecoder(),
     power: createFakePowerPolicy(),
     models: createFakeModelStore(),
+    cloudKey: createFakeCloudKeyStore(),
     uploadSettings: createFakeUploadSettings(),
     hapticsSettings: createFakeHapticsSettings(),
     nearbyDevices: createFakeNearbyDevicesStore(),

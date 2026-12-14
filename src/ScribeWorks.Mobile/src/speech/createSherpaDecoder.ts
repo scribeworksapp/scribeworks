@@ -19,6 +19,7 @@ const ROLES = {
   nemo_transducer: ['encoder', 'decoder', 'joiner', 'tokens'],
   transducer: ['encoder', 'decoder', 'joiner', 'tokens'],
   sense_voice: ['model', 'tokens'],
+  openrouter: [],
 } as const satisfies Record<Engine, readonly string[]>;
 
 function directoryOf(path: string): string {
@@ -132,6 +133,8 @@ export async function createSherpaDecoder(
         modelOptions: { senseVoice: { language: '' } },
       });
       break;
+    case 'openrouter':
+      throw new Error('OpenRouter models are not run by sherpa-onnx.');
   }
   // The language last given to Whisper; '' is no hint.
   let whisperSet = '';
@@ -219,6 +222,8 @@ export async function createSherpaDecoder(
           language = known.length === 1 ? known[0]! : '';
           break;
         }
+        case 'openrouter':
+          throw new Error('OpenRouter models are not run by sherpa-onnx.');
       }
       return { text, language, ms: Date.now() - started };
     },

@@ -17,7 +17,7 @@
           "NSAllowsLocalNetworking": true
         },
         "ITSAppUsesNonExemptEncryption": false,
-        "NSMicrophoneUsageDescription": "ScribeWorks uses the microphone to record audio on this phone when you tap Record. The recording is transcribed on the phone and then uploaded to your own server.",
+        "NSMicrophoneUsageDescription": "ScribeWorks uses the microphone to record audio on this phone when you tap Record. The recording is transcribed on the phone, unless you choose OpenRouter in Settings, which sends its audio to OpenRouter to be transcribed. The result is then uploaded to your own server.",
         "NSBluetoothAlwaysUsageDescription": "ScribeWorks uses Bluetooth to find your voice recorder when it is nearby and copy its recordings to this phone.",
         "UIBackgroundModes": ["bluetooth-central", "audio", "processing"],
         "BGTaskSchedulerPermittedIdentifiers": ["app.scribeworks.mobile.sync.*"],
@@ -83,7 +83,7 @@
       [
         "expo-audio",
         {
-          "microphonePermission": "ScribeWorks uses the microphone to record audio on this phone when you tap Record. The recording is transcribed on the phone and then uploaded to your own server.",
+          "microphonePermission": "ScribeWorks uses the microphone to record audio on this phone when you tap Record. The recording is transcribed on the phone, unless you choose OpenRouter in Settings, which sends its audio to OpenRouter to be transcribed. The result is then uploaded to your own server.",
           "recordAudioAndroid": true,
           "enableBackgroundRecording": false,
           "enableBackgroundPlayback": true

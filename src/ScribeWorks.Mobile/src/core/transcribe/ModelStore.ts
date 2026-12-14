@@ -1,6 +1,7 @@
 import type { LanguageList } from '../languages/list';
 
-export type Engine = 'whisper' | 'nemo_transducer' | 'transducer' | 'sense_voice';
+// The first four run on the phone through sherpa-onnx. 'openrouter' sends the audio to OpenRouter instead.
+export type Engine = 'whisper' | 'nemo_transducer' | 'transducer' | 'sense_voice' | 'openrouter';
 
 // What a downloadable model shows in a list; the speaker models are only this.
 export interface DownloadInfo {
@@ -15,6 +16,8 @@ export interface ModelInfo extends DownloadInfo {
   engine: Engine;
   // The codes of the language table the model knows.
   languages: readonly string[];
+  // For an 'openrouter' model: its id at OpenRouter ("openai/whisper-large-v3").
+  remoteModel?: string;
 }
 
 export type ModelStatus = 'missing' | 'downloading' | 'ready' | 'failed';

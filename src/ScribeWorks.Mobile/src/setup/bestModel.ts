@@ -103,6 +103,7 @@ export function suggestion(
         choice.badge !== null &&
         !choice.disabled &&
         choice.model.engine !== 'whisper' &&
+        choice.model.engine !== 'openrouter' &&
         choice.model.id !== selectedId,
     ) ?? null
   );

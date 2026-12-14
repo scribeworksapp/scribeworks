@@ -1,7 +1,7 @@
 import { Directory, File, FileMode, Paths } from 'expo-file-system';
 import { createDownloadResumable } from 'expo-file-system/legacy';
 import type { ModelStore } from '../core/transcribe/ModelStore';
-import { modelCatalog } from './modelCatalog';
+import { allModels } from './cloudCatalog';
 import {
   createModelStore,
   type DownloadPort,
@@ -106,7 +106,7 @@ export function fileSettings<T>(path: string): SettingsPort<T> {
 export function createFileModelStore(): ModelStore {
   const root = `${Paths.document.uri.replace(/\/$/, '')}/speech-models`;
   return createModelStore({
-    catalog: modelCatalog,
+    catalog: allModels,
     root,
     files,
     downloads,

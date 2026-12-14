@@ -1,8 +1,10 @@
 import { StyleSheet, Text, View } from 'react-native';
 import { fonts, Icon, radius, space, type, useTheme } from '../../theme';
+import { useModelChoices } from './sections/models/useModelChoices';
 
 const toServer = ['Transcripts', 'Audio, if on below', 'Title, time, speakers'];
 const staysHere = ['Speech model', 'Transcribing', 'Audio, if off below'];
+const staysHereWithOpenRouter = ['Your OpenRouter key'];
 
 export const whatLeavesTestIds = { panel: 'what-leaves-panel' } as const;
 
@@ -45,6 +47,8 @@ function Column({
 // the "What leaves this phone" sheet both draw it.
 export function WhatLeavesPanel() {
   const { colors } = useTheme();
+  const { selected } = useModelChoices();
+  const openRouter = selected.engine === 'openrouter';
   return (
     <View style={styles.root} testID={whatLeavesTestIds.panel}>
       <View style={styles.columns}>
@@ -58,11 +62,17 @@ export function WhatLeavesPanel() {
         <Column
           label="Stays here"
           icon="phone"
-          items={staysHere}
+          items={openRouter ? staysHereWithOpenRouter : staysHere}
           background={colors.panel}
           bordered
         />
       </View>
+      {openRouter ? (
+        <Text style={[type.meta, { color: colors.ink }]} testID="what-leaves-openrouter">
+          Your speech model is on OpenRouter, so each recording's audio also goes to OpenRouter and
+          the speech host it picks, to be transcribed. That happens whatever Upload audio says.
+        </Text>
+      ) : null}
       <Text style={[type.meta, { color: colors.inkMuted }]}>
         Clean-up and summaries run on your server, using the AI provider your admin picked. That may
         be a cloud service. Nothing is sent to ScribeWorks.

@@ -3,7 +3,7 @@
 ScribeWorks sends transcript text to an AI model to write summaries ([docs/summaries.md](summaries.md)) and to clean up
 transcripts ([docs/cleanup.md](cleanup.md)). This page is for whoever runs the server. It covers how an admin adds
 providers, how each task gets a model and a fallback, what happens when a provider is down, and where tokens and cost
-show up. Audio is never sent to a model, only transcript text.
+show up. The server never sends audio to a model, only transcript text. A phone can send audio to OpenRouter to be transcribed if its owner chooses that and adds their own key; the server isn't part of it. See [speech-models.md](speech-models.md#transcribing-with-openrouter).
 
 ## Who configures it
 

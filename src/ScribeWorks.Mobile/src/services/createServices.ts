@@ -12,6 +12,7 @@ import { createDiarizeStage } from './diarizeStage';
 import { createDeviceDiscovery } from './deviceDiscovery';
 import { createDeviceSources } from './deviceSources';
 import { createCardPermission } from './cardPermission';
+import { createCloudKey } from './cloudKey';
 import { createLockStart } from './lockStart';
 import { createLockCardPresenter } from './lockCardPresenter';
 import { createLockedSync } from './lockedSync';
@@ -58,7 +59,8 @@ export function createServices(): Services {
   const api = createApi(session, authHeaders);
   const uploadSettings = createUploadSettings();
   const vocabularyStore = createVocabularyStore();
-  const transcriber = createTranscriber(vocabularyStore);
+  const cloudKey = createCloudKey();
+  const transcriber = createTranscriber(vocabularyStore, cloudKey);
   const decoder = createDecoder();
   const power = createPower();
   const models = createModels();
@@ -105,6 +107,7 @@ export function createServices(): Services {
     decoder,
     power,
     models,
+    cloudKey,
     uploadSettings,
     hapticsSettings: createHapticsSettings(),
     nearbyDevices: createNearbyDevices(),

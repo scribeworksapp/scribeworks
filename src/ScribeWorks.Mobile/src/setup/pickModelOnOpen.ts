@@ -16,6 +16,8 @@ export function pickModelOnOpen(input: {
   const { hasOutcome, catalog, list, selected, status } = input;
   if (hasOutcome || status !== 'missing') return null;
   if (selected.id !== defaultModelId && missingDefault(selected, list) === null) return null;
-  const fit = rankModels(catalog, list).find((choice) => !choice.disabled);
+  const fit = rankModels(catalog, list).find(
+    (choice) => !choice.disabled && choice.model.engine !== 'openrouter',
+  );
   return fit && fit.model.id !== selected.id ? fit.model.id : null;
 }

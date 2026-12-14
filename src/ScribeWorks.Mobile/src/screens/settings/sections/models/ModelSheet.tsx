@@ -1,18 +1,25 @@
 import { StyleSheet, Text, View } from 'react-native';
+import { useState } from 'react';
+import { useServices } from '../../../../services/ServicesProvider';
 import { BottomSheet, radius, space, type, useTheme } from '../../../../theme';
+import { CloudKeySheet } from './CloudKeySheet';
 import { ModelChoiceRow } from './ModelChoiceRow';
 import { statePill } from './ModelPill';
 import { useModelChoices } from './useModelChoices';
 
 // The longest of the words stateText gives.
-const widestState = 'Download failed';
+const widestState = 'Sends audio to OpenRouter';
 
 // M6: the same rows as the wizard, each with where the model is. Picking one selects it and closes the sheet.
 export function ModelSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { colors } = useTheme();
   const { models, selected, choices } = useModelChoices();
+  const { cloudKey } = useServices();
+  const [keying, setKeying] = useState(false);
   const stateText = (id: string) => {
     const state = models.state(id);
+    if (models.catalog().find((model) => model.id === id)?.engine === 'openrouter')
+      return 'Sends audio to OpenRouter';
     if (state.status === 'ready') return 'On this phone';
     return statePill(state).text;
   };
@@ -28,6 +35,18 @@ export function ModelSheet({ open, onClose }: { open: boolean; onClose: () => vo
             state={stateText(choice.model.id)}
             stateWidest={widestState}
             onPress={() => {
+              if (choice.model.engine === 'openrouter') {
+                // A cloud model is chosen only with a key saved; without one the sheet asks for it first.
+                void cloudKey.load().then((key) => {
+                  if (key) {
+                    void models.select(choice.model.id);
+                    onClose();
+                  } else {
+                    setKeying(true);
+                  }
+                });
+                return;
+              }
               void models.select(choice.model.id);
               onClose();
             }}
@@ -37,6 +56,7 @@ export function ModelSheet({ open, onClose }: { open: boolean; onClose: () => vo
       <Text style={[type.body, styles.note, { color: colors.inkMuted }]}>
         A change applies to recordings transcribed from now on.
       </Text>
+      <CloudKeySheet open={keying} onClose={() => setKeying(false)} />
     </BottomSheet>
   );
 }

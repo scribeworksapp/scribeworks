@@ -9,6 +9,7 @@ import { Button, ProgressBar, radius, SettingsRow, space, type, useTheme } from 
 import { settingsSectionTestIds } from '../../screenTestIds';
 import { downloadedOf, downloadedOfWidest } from './downloadedOf';
 import { runDownload, TextAction, useModelStore } from './modelControls';
+import { CloudKeySheet } from './models/CloudKeySheet';
 import { MissingDefaultNotice } from './models/MissingDefaultNotice';
 import { Pill, statePill } from './models/ModelPill';
 import { ModelRadioList } from './models/ModelRadioList';
@@ -44,6 +45,7 @@ function ModelRow() {
   const { colors } = useTheme();
   const { download, error, speakerError } = useModelDownload();
   const [picking, setPicking] = useState(false);
+  const [keying, setKeying] = useState(false);
   const { models, selected, suggested, missing, firstFit } = useModelChoices();
 
   const detail = (model: ModelInfo) => {
@@ -57,8 +59,10 @@ function ModelRow() {
     return `${model.sizeLabel} · ${kind}`;
   };
 
+  const cloud = selected.engine === 'openrouter';
   const selectedState = models.state(selected.id);
-  const pill = statePill(selectedState);
+  // A cloud model has nothing to download; its pill says where the audio goes.
+  const pill = cloud ? { text: 'Cloud', tone: 'info' as const } : statePill(selectedState);
 
   return (
     <View style={styles.stack}>
@@ -110,6 +114,14 @@ function ModelRow() {
                 label="Change model"
                 onPress={() => setPicking(true)}
               />
+              {cloud ? (
+                <Button
+                  variant="quiet"
+                  size="small"
+                  label="OpenRouter key"
+                  onPress={() => setKeying(true)}
+                />
+              ) : null}
             </View>
           ) : (
             <Button
@@ -149,6 +161,7 @@ function ModelRow() {
       ) : null}
 
       <ModelSheet open={picking} onClose={() => setPicking(false)} />
+      <CloudKeySheet open={keying} onClose={() => setKeying(false)} />
     </View>
   );
 }
@@ -157,8 +170,19 @@ const search: readonly SearchEntry[] = [
   {
     rowId: 'speech-model.model',
     title: 'Model',
-    description: 'The speech model that transcribes on this phone',
-    keywords: ['whisper', 'parakeet', 'download', 'speech', 'transcription', 'offline'],
+    description:
+      'The speech model that transcribes your recordings, on this phone or through OpenRouter',
+    keywords: [
+      'whisper',
+      'parakeet',
+      'download',
+      'speech',
+      'transcription',
+      'offline',
+      'openrouter',
+      'cloud',
+      'key',
+    ],
   },
 ];
 
@@ -177,7 +201,7 @@ const styles = StyleSheet.create({
     paddingBottom: space.m,
   },
   // The quiet button has no edge: its text lines up with the card's other text, by taking back its own side padding.
-  quiet: { marginLeft: -12 },
+  quiet: { marginLeft: -12, flexDirection: 'row' },
   error: { paddingHorizontal: space.l, paddingBottom: space.m },
   stack: { gap: space.m },
 });

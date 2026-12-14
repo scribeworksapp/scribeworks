@@ -1,6 +1,6 @@
 # Speech model credits
 
-ScribeWorks turns speech into text on your phone. Recordings never leave the phone to be transcribed: the model runs on the phone, and only the finished transcript is uploaded to your server (and the audio, if you turned Upload audio on).
+ScribeWorks turns speech into text on your phone. By default the model runs on the phone, so a recording never leaves it to be transcribed, and only the finished transcript is uploaded to your server (and the audio, if you turned Upload audio on). One setting changes that: if you choose OpenRouter as the speech model, the audio goes to OpenRouter. [Transcribing with OpenRouter](#transcribing-with-openrouter) says what that means.
 
 The model files do not ship inside the app. The app downloads them once from Hugging Face, from a fixed revision, and checks each file's checksum. The page also explains how the language list and the models work together. It names who made each model, the licence it is under, where the app gets it, how big it is and which languages it knows. Each licence was read from the model's own page on the date given at the end, and the link beside it is where it was read. Where a page doesn't state a licence, this page says so.
 
@@ -30,6 +30,37 @@ Transcribe again on a recording opens a sheet. "As recorded" keeps its languages
 
 Your vocabulary: only GigaSpeech 2 Thai uses it as hints while transcribing. See [cleanup.md](cleanup.md#on-the-phone).
 
+## Transcribing with OpenRouter
+
+Instead of downloading a model, you can have OpenRouter transcribe on your own OpenRouter account. It is off until you turn it on, and the app doesn't suggest it.
+
+Turn it on in Settings › Speech model › Change model › Whisper large v3 on OpenRouter. The phone first shows what leaves it and asks for your OpenRouter key. Saving the key is what turns it on. The same sheet, opened from the OpenRouter key button, replaces the key or removes it. Removing the key puts the phone back on the first downloaded model.
+
+What leaves the phone:
+
+- Each phrase of the recording, up to 15 seconds, as a WAV file. It goes to OpenRouter, which passes it to a host that runs Whisper large v3. The phone asks for hosts that don't collect data (`data_collection: deny`). If no host of the model qualifies, OpenRouter refuses and the recording fails with its message. OpenRouter and the host still receive the audio.
+- Your server isn't in this path. What it receives from the phone is the same as with a downloaded model, and the audio still follows Upload audio.
+- Settings › Processing & upload › What leaves this phone changes its text while OpenRouter is the speech model.
+
+The key:
+
+- It is kept in the phone's secure storage, readable while the phone is locked so locked sync works. It is sent only to `openrouter.ai`, never to your ScribeWorks server. Each person uses their own key and account on their own phone, and an admin can't see or set it.
+
+What you pay:
+
+- OpenRouter bills the account for the seconds of audio, at the rate of the host it picks. ScribeWorks shows no price and sets no limit. Check the model's page on OpenRouter, and set a spending limit on the key there.
+- Transcribe again sends the audio again and is billed again.
+
+How it works with the rest of the app:
+
+- The phone still cuts the audio into phrases and knows when each starts, so line timings, the scrubber and speaker windows work as with a downloaded model. They don't depend on what OpenRouter sends back. Speakers on the phone use their own models, which are downloaded under Settings › Speakers & voice.
+- Languages: with one language on, it is sent as the hint. With none or several on, the host detects the language. If it names one that is off, the phone asks again with the first language that is on. If the host names none, the line has no language tag.
+- Your vocabulary isn't sent. Whisper small ignores it too.
+- It needs a connection. A dropped connection, a 429 and a 5xx are tried three times, with a pause of 1 and then 2 seconds. After that the recording fails with the reason, and keeps the lines it has. A refused key and an account out of credit fail at once with their own message.
+- The phone never switches model by itself: not to a downloaded model when OpenRouter fails, and never the other way round.
+
+Not checked: OpenRouter lists Whisper large v3 with 99+ languages and doesn't say which. This page was written without testing Thai or any other language against it, so try your languages before you rely on it. Which hosts keep audio is OpenRouter's claim for each host, not something ScribeWorks can check.
+
 ## Speech models
 
 ### Whisper small
@@ -40,6 +71,15 @@ Your vocabulary: only GigaSpeech 2 Thai uses it as hints while transcribing. See
 - Size: 375 MB.
 - Languages: all 33 that ScribeWorks offers. Whisper has no Cantonese, so it is given Chinese when Cantonese is on.
 - Can't do: it takes one language at a time, so with several on the app detects each phrase and transcribes it again when the detected language isn't on. It takes no vocabulary hints. On Thai the engine stops a phrase early at its limit of tokens per second of audio, which is why the app decodes such a phrase a second time.
+
+### Whisper large v3 on OpenRouter
+
+- Made by: OpenAI. OpenRouter passes the audio to hosts that run it. DeepInfra, Together and Groq were the hosts it listed for the model on 14 December 2026.
+- Licence: not read for this page. ScribeWorks downloads and ships nothing for it: the host runs the model.
+- Sent to: OpenRouter, at [openrouter.ai/openai/whisper-large-v3](https://openrouter.ai/openai/whisper-large-v3).
+- Size: nothing to download.
+- Languages: all 33 that ScribeWorks offers. OpenRouter says 99+. Whisper has no Cantonese, so it is given Chinese when Cantonese is on.
+- Can't do: work without a connection. The audio leaves the phone. It takes no vocabulary hints from ScribeWorks.
 
 ### Parakeet TDT 0.6B v3
 
@@ -88,4 +128,4 @@ These find who spoke when, on the phone. They are downloaded together, 34 MB in 
 - Languages: the name says Chinese and English. It works on voices, so there is no language list.
 - Can't do: it turns a stretch of voice into numbers. It doesn't transcribe. The numbers stay on the phone.
 
-Read on 12 December 2026.
+Read on 12 December 2026. The OpenRouter parts were written on 14 December 2026 from OpenRouter's documentation and its model list.

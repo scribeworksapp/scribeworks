@@ -15,7 +15,9 @@ Every person gets these steps, in this order:
 2. Languages: "Which languages do you speak in recordings?" The list starts with the phone's own language switched on.
 3. Speech model: "Which speech model should this phone use?" The step marks a best fit for the languages in the list.
    "Download now" is on by default, and the download carries on after the wizard closes. See
-   [speech-models.md](speech-models.md#recording-languages-and-speech-models) for the models.
+   [speech-models.md](speech-models.md#recording-languages-and-speech-models) for the models. The step lists only the
+   downloaded models. OpenRouter is turned on later, in Settings › Speech model
+   ([details](speech-models.md#transcribing-with-openrouter)).
 4. Permissions: Microphone, Notifications and, on Android, Run in the background. The step explains each one before the
    system asks.
 5. Upload and privacy ("What leaves this phone"): the Upload audio and Use mobile data switches.
