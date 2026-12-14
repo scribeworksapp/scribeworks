@@ -73,8 +73,9 @@ var app = builder.Build();
 var proxySignIn = app.Services.GetRequiredService<ProxySignInSettings>();
 _ = app.Services.GetRequiredService<EntraProxySettings>();
 var trustedProxies = TrustedProxiesSetup.Parse(app.Configuration[TrustedProxiesSetup.CONFIG_KEY]);
-// A bad extra public URL stops startup the same way a bad trusted-proxy entry does.
+// A bad extra public URL, or a bad advertised MCP address, stops startup the same way a bad trusted-proxy entry does.
 PublicOrigins.Parse(app.Configuration[PublicOrigins.EXTRA_URLS_SETTING]);
+PublicUrls.Advertised(app.Configuration[PublicUrls.MCP_URL_SETTING]);
 if (proxySignIn.IsConfigured && string.IsNullOrWhiteSpace(app.Configuration[DeviceSignIn.PUBLIC_URL_SETTING]))
 {
     app.Logger.LogWarning(

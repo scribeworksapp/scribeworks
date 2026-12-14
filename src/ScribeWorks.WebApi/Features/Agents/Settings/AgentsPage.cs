@@ -32,7 +32,7 @@ public sealed class AgentsPage(
         var latest = live.Where(c => c.LastUsedAt != null).MaxBy(c => c.LastUsedAt);
         var isAdmin = (await accounts.FindAsync(userId))?.IsAdmin ?? false;
         return new AgentsPageView(
-            urls.Mcp,
+            urls.AdvertisedMcp,
             await accessSwitch.IsOnAsync(),
             isAdmin,
             live.Count == 0 ? null : AgentLabels.Summary(latest?.ClientName, latest?.LastUsedAt, now) ?? AgentLabels.NOT_USED,
