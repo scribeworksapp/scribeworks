@@ -451,6 +451,32 @@ public class CorrectionsSurviveTests : PipelineFixture
     }
 
     [Test]
+    public async Task CleanupAgain_WhenOnlyAPartRuns_ShouldLeaveACorrectionOutsideThePartAlone()
+    {
+        var id = await LinesAsync((0, 4000, DEPLOY), (4000, 8000, DEPLOY));
+        await Seed.TranscriptAsync(id, CleanTranscriptState.Ready);
+        await Seed.SegmentsAsync(id, new CleanSegment { Index = 0, Text = "We deploy with cube control today." }, new CleanSegment { Index = 1, Text = "We deploy with cube control today." });
+        foreach (var index in new[] { 0, 1 })
+        {
+            var row = Change(index, "we deploy with ".Length, "cube control", "kubectl", "cube control", "kubectl");
+            row.At = Past(index + 1);
+            await CorrectionsSeed.AddAsync(Factory.Services, id, row, DEPLOYED);
+        }
+
+        // Both clean lines have the wrong words again; the part covers only line 1.
+        using (var scope = Factory.Services.CreateScope())
+        {
+            await scope.ServiceProvider.GetRequiredService<ICorrectionsAfterCleanup>().ApplyAsync(id, 1, 1);
+        }
+
+        var rows = await RowsAsync(id);
+        rows.Count(r => r.Kind == CorrectionKind.Restored).ShouldBe(1);
+        rows.Single(r => r.Kind == CorrectionKind.Restored).SegmentIndex.ShouldBe(1);
+        var clean = (await Seed.ReadSegmentsAsync(id)).OrderBy(c => c.Index).Select(c => c.Text).ToList();
+        clean.ShouldBe(["We deploy with cube control today.", "We deploy with kubectl today."]);
+    }
+
+    [Test]
     public async Task CleanupAgain_WhenTheRightWordIsElsewhereInTheLine_ShouldNotRestoreIt()
     {
         var id = await LinesAsync((0, 4000, "meet me at there office over there"));
