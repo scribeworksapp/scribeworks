@@ -59,8 +59,12 @@ function createImproveStore(api: ImproveTranscriptionApi, session: SessionStore)
           const next = await api.get();
           if (mine === generation) publish(next);
         } catch (error) {
-          // Offline or the server is down: the last known state stays, and so does the row. Anything else is a bug.
-          if (!(error instanceof ApiFailure) || !['offline', 'server'].includes(error.kind)) {
+          // Offline, the server is down or signed out: the last known state stays (a sign-in change clears it). Anything
+          // else is a bug and surfaces.
+          if (
+            !(error instanceof ApiFailure) ||
+            !['offline', 'server', 'unauthorized'].includes(error.kind)
+          ) {
             throw error;
           }
         } finally {
