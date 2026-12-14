@@ -6,7 +6,7 @@ using ScribeWorks.WebApi.Features.Corrections.Data;
 namespace ScribeWorks.WebApi.Features.Corrections;
 
 // Splitting a line (D36, D37). A correction wholly in the second part moves to the new line; one whose words the cut runs through
-// stays with the first part and is marked cut, and so is every older change that could then no longer be undone on either part.
+// stays with the first part and is marked cut, and so is every older applied change that lies under its words (D43).
 [RegisterPerRequest(For = typeof(ICorrectionsOnSplit))]
 public sealed class CorrectionsOnSplit(AppDbContext db, ITranscriptionRuns runs) : ICorrectionsOnSplit
 {
@@ -22,32 +22,45 @@ public sealed class CorrectionsOnSplit(AppDbContext db, ITranscriptionRuns runs)
         // transcription stay on the first part with their snapshot.
         var rows = await db.TranscriptCorrections.Where(c => c.RecordingId == recordingId && c.SegmentIndex == index && c.TranscriptionRunId == current.Id).ToListAsync();
 
-        // Walk from the newest change back, keeping where the cut is in the line as it was after each change.
-        var cut = atChar;
-        var crossed = false;
+        // Walk from the newest change back. [zoneStart, zoneEnd) is the part of the line, as it was after the change being looked at,
+        // that the cut has made unusable: from the end of the first part as stored (its trailing spaces are gone) to the cut, widened
+        // by every change that overlaps it. A change wholly after the zone moves to the new line by `offset`; one wholly before it
+        // stays; one that overlaps it is entangled.
+        var first = await db.RecordingSegments.SingleAsync(s => s.RecordingId == recordingId && s.Index == index);
+        var zoneStart = first.Text.Length;
+        var zoneEnd = atChar;
+        var offset = atChar;
         foreach (var row in CorrectionLine.Ordered(rows).AsEnumerable().Reverse())
         {
-            var end = row.CharStart + row.RawAfter.Length;
-            if (!crossed && row.CharStart >= cut)
+            var start = row.CharStart;
+            var end = start + row.RawAfter.Length;
+            var delta = row.RawAfter.Length - row.RawBefore.Length;
+            if (start >= zoneEnd)
             {
                 row.SegmentIndex = newIndex;
-                row.CharStart -= cut;
+                row.CharStart = start - offset;
+                continue;
             }
-            else if (end <= cut)
+
+            if (end > zoneStart)
             {
-                cut -= row.RawAfter.Length - row.RawBefore.Length;
+                // The rebuild skips a cut row, so nothing older that lies under its words may reach into the part it leaves. An undone
+                // row keeps its state: the rebuild skips it because its undo row is cut (D43).
+                if (row.State == CorrectionState.Applied)
+                {
+                    row.State = CorrectionState.Cut;
+                }
+
+                zoneStart = Math.Min(zoneStart, start);
+                zoneEnd = Math.Max(zoneEnd, end) - delta;
             }
             else
             {
-                // The cut is inside the words, or an older change lies past a cut one: the rebuild skips a cut row, so nothing older
-                // than it may reach into the part it leaves.
-                row.State = CorrectionState.Cut;
-                if (!crossed)
-                {
-                    crossed = true;
-                    cut = row.CharStart;
-                }
+                zoneStart -= delta;
+                zoneEnd -= delta;
             }
+
+            offset -= delta;
         }
     }
 }

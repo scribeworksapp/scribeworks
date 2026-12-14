@@ -1,8 +1,10 @@
 using Agoda.IoC.Core;
 using Microsoft.EntityFrameworkCore;
 using ScribeWorks.WebApi.Data;
+using ScribeWorks.WebApi.Features.Cleanup;
 using ScribeWorks.WebApi.Features.Cleanup.Data;
 using ScribeWorks.WebApi.Features.Cleanup.Engine;
+using ScribeWorks.WebApi.Features.Cleanup.Text;
 using ScribeWorks.WebApi.Features.Corrections.Data;
 
 namespace ScribeWorks.WebApi.Features.Corrections;
@@ -75,8 +77,13 @@ public sealed class CorrectionsAfterCleanup(AppDbContext db, ITranscriptionRuns 
         }
 
         var carried = Locate(clean.Text, written, row.WholeLine) >= 0;
-        var found = Locate(clean.Text, heard, row.WholeLine);
-        if (carried || found < 0 || CorrectionLine.CurrentStart(ordered, index) is not { } start || !raw.AsSpan().Slice(Math.Min(start, raw.Length)).StartsWith(row.RawAfter, StringComparison.Ordinal))
+        if (carried || CorrectionLine.CurrentStart(ordered, index) is not { } start || !raw.AsSpan().Slice(Math.Min(start, raw.Length)).StartsWith(row.RawAfter, StringComparison.Ordinal))
+        {
+            return null;
+        }
+
+        var found = row.WholeLine ? Locate(clean.Text, heard, true) : Wrong(raw, start, row.RawAfter.Length, clean, heard);
+        if (found < 0)
         {
             return null;
         }
@@ -109,6 +116,46 @@ public sealed class CorrectionsAfterCleanup(AppDbContext db, ITranscriptionRuns 
             State = CorrectionState.Applied,
             WholeLine = row.WholeLine,
         };
+    }
+
+    // Where the wrong words stand in the clean line, or -1. They must lie between the clean words that line up with the raw words just
+    // before and just after the corrected span, and the clean line must hold more of them than the corrected raw line does: a right
+    // word that stands elsewhere in the line is not a correction coming back wrong.
+    private static int Wrong(string raw, int start, int length, CleanSegment clean, string heard)
+    {
+        if (CorrectionLine.All(clean.Text, heard).Count() <= CorrectionLine.All(raw, heard).Count())
+        {
+            return -1;
+        }
+
+        var alignment = WordDiff.Align(raw, clean.Text, CleanupFixSpans.From(clean.Fixes));
+        var end = start + length;
+        var starts = alignment.RawStarts;
+        var inSpan = Enumerable.Range(0, starts.Count).Where(i => starts[i] < end && (i + 1 == starts.Count || starts[i + 1] > start)).ToList();
+        var from = 0;
+        var to = clean.Text.Length;
+        if (inSpan.Count > 0)
+        {
+            var before = alignment.Matches.Where(m => m.Raw < inSpan[0]).Select(m => ((int Raw, int Item)?)m).LastOrDefault();
+            var after = alignment.Matches.Where(m => m.Raw > inSpan[^1]).Select(m => ((int Raw, int Item)?)m).FirstOrDefault();
+            if (before is { } b)
+            {
+                from = b.Item + 1 < alignment.ItemStarts.Count ? alignment.ItemStarts[b.Item + 1] : clean.Text.Length;
+            }
+
+            if (after is { } a)
+            {
+                to = alignment.ItemStarts[a.Item];
+            }
+        }
+
+        if (to < from)
+        {
+            return -1;
+        }
+
+        var hit = CorrectionLine.Find(clean.Text[from..to], heard);
+        return hit < 0 ? -1 : from + hit;
     }
 
     // Where the words stand in the clean line, or -1. A whole-line correction holds the whole line.

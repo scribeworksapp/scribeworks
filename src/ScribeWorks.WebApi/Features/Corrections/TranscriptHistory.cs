@@ -15,6 +15,9 @@ public static class TranscriptHistory
         var line = currentRawLine;
         // The transcription whose text `line` holds now; unknown until the first row says so.
         Guid? held = null;
+
+        // An undo row that a split cut is skipped, so the row it undoes (still undone) is skipped with it.
+        var cutUndos = rowsNewestFirst.Where(r => r.Kind == CorrectionKind.Undo && r.State == CorrectionState.Cut && r.UndoesId is not null).Select(r => r.UndoesId).ToHashSet();
         foreach (var row in rowsNewestFirst)
         {
             // A row with a snapshot of another transcription than the line's was made on a line that Transcribe again deleted, and
@@ -27,7 +30,7 @@ public static class TranscriptHistory
             }
 
             // A split cut across this span, so its words sit on two lines and nothing can be undone on this one.
-            if (row.State == CorrectionState.Cut)
+            if (row.State == CorrectionState.Cut || (row.State == CorrectionState.Undone && cutUndos.Contains(row.Id)))
             {
                 continue;
             }

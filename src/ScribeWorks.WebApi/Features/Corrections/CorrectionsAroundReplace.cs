@@ -48,6 +48,14 @@ public sealed class CorrectionsAroundReplace(AppDbContext db, ITranscriptionRuns
         }
 
         var lines = await db.RecordingSegments.Where(s => s.RecordingId == recordingId).ToListAsync();
+
+        // The text each old line had when it was replaced: Before wrote it on the newest row of every corrected line.
+        var snapshots = (await db.TranscriptCorrections
+                .Where(c => c.RecordingId == recordingId && c.TranscriptionRunId != runId && c.LineSnapshot != null && (c.State == CorrectionState.Applied || c.State == CorrectionState.Undone))
+                .Select(c => new { c.TranscriptionRunId, c.SegmentIndex, c.LineSnapshot })
+                .ToListAsync())
+            .GroupBy(c => (c.TranscriptionRunId, c.SegmentIndex))
+            .ToDictionary(g => g.Key, g => g.First().LineSnapshot!);
         var restored = false;
 
         // A restored row is newer than every row before it, even when the clock has not moved: the rebuild goes by time.
@@ -61,7 +69,7 @@ public sealed class CorrectionsAroundReplace(AppDbContext db, ITranscriptionRuns
         var count = 0;
         foreach (var row in left.OrderBy(r => r.At))
         {
-            if (WantsRestoring(row) && Restore(row, lines, runId, now.AddTicks(count)) is { } put)
+            if (WantsRestoring(row) && Restore(row, lines, snapshots.GetValueOrDefault((row.TranscriptionRunId, row.SegmentIndex)), runId, now.AddTicks(count)) is { } put)
             {
                 db.TranscriptCorrections.Add(put);
                 restored = true;
@@ -82,37 +90,50 @@ public sealed class CorrectionsAroundReplace(AppDbContext db, ITranscriptionRuns
         await db.SaveChangesAsync();
     }
 
-    private static int Locate(string text, TranscriptCorrection row)
+    private static List<int> Hits(string text, TranscriptCorrection row)
     {
         if (row.WholeLine)
         {
-            return text == row.RawBefore ? 0 : -1;
+            return text == row.RawBefore ? [0] : [];
         }
 
-        return CorrectionLine.Find(text, row.RawBefore);
+        return [.. CorrectionLine.All(text, row.RawBefore)];
     }
 
     // A change of words. An undo, a removed line and a restore that left the raw line alone have no wrong words to look for.
     private static bool WantsRestoring(TranscriptCorrection row)
         => row.Kind is not (CorrectionKind.Undo or CorrectionKind.Removed) && row.RawBefore.Length > 0 && row.RawBefore != row.RawAfter;
 
-    // Puts the correction back in the new line that overlaps the old line's time and still holds the wrong words; the one that overlaps
-    // most when there are several. Null when no new line does.
-    private static TranscriptCorrection? Restore(TranscriptCorrection row, List<RecordingSegment> lines, Guid runId, DateTimeOffset now)
+    // Puts the correction back where the wrong words turn up again at the time it was made (D5). Only a line that holds more of the wrong
+    // words than the old line did can have them back: a right word that merely stands elsewhere in the line is left alone. The hit
+    // nearest the time of the correction is taken; null when two are equally near, or when no new line has one.
+    private static TranscriptCorrection? Restore(TranscriptCorrection row, List<RecordingSegment> lines, string? snapshot, Guid runId, DateTimeOffset now)
     {
-        var best = lines
-            .Where(l => l.StartMs <= row.EndMs + SLACK_MS && l.EndMs >= row.StartMs - SLACK_MS)
-            .Select(l => (Line: l, At: Locate(l.Text, row)))
-            .Where(x => x.At >= 0)
-            .OrderByDescending(x => Math.Min(x.Line.EndMs, row.EndMs) - Math.Max(x.Line.StartMs, row.StartMs))
-            .ThenBy(x => x.Line.Index)
-            .Select(x => ((RecordingSegment Line, int At)?)x)
-            .FirstOrDefault();
-        if (best is not var (line, at))
+        var before = snapshot is null ? 0 : Hits(snapshot, row).Count;
+        var wanted = row.StartMs + (long)((row.EndMs - row.StartMs) * (snapshot is { Length: > 0 } ? Math.Min(1.0, (double)row.CharStart / snapshot.Length) : 0.5));
+        var found = new List<(RecordingSegment Line, int At, long Distance)>();
+        foreach (var l in lines.Where(l => l.StartMs <= row.EndMs + SLACK_MS && l.EndMs >= row.StartMs - SLACK_MS))
+        {
+            var hits = Hits(l.Text, row);
+            if (hits.Count <= before)
+            {
+                continue;
+            }
+
+            foreach (var hit in hits)
+            {
+                var time = l.StartMs + (long)((l.EndMs - l.StartMs) * (l.Text.Length > 0 ? (double)hit / l.Text.Length : 0));
+                found.Add((l, hit, Math.Abs(time - wanted)));
+            }
+        }
+
+        found.Sort((x, y) => x.Distance.CompareTo(y.Distance));
+        if (found.Count == 0 || (found.Count > 1 && found[0].Distance == found[1].Distance))
         {
             return null;
         }
 
+        var (line, at, _) = found[0];
         line.Text = string.Concat(line.Text.AsSpan(0, at), row.RawAfter, line.Text.AsSpan(at + row.RawBefore.Length));
         return new TranscriptCorrection
         {

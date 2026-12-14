@@ -254,7 +254,7 @@ public class CorrectionsSurviveTests : PipelineFixture
     }
 
     [Test]
-    public async Task Split_WhenAnOlderCorrectionLiesPastACutOne_ShouldCutItToo()
+    public async Task Split_WhenAnOlderCorrectionLiesPastACutOne_ShouldMoveIt()
     {
         const string line = "we work in new york and kate works";
         var id = await LinesAsync((0, 8000, line));
@@ -268,9 +268,157 @@ public class CorrectionsSurviveTests : PipelineFixture
         await SplitAsync(id, 0, "we work in New ".Length);
 
         var rows = await RowsAsync(id);
-        rows.Select(r => (r.State, r.SegmentIndex)).ShouldAllBe(r => r.State == CorrectionState.Cut && r.SegmentIndex == 0);
+        var moved = rows.Single(r => r.Id == kate.Id);
+        (moved.SegmentIndex, moved.CharStart, moved.State).ShouldBe((1, 9, CorrectionState.Applied));
+        rows.Single(r => r.Id == york.Id).State.ShouldBe(CorrectionState.Cut);
+        (await RawAsync(id)).ShouldBe(["we work in New", "York and Kate works"]);
         (await RebuiltAsync(id, 0)).ShouldBe("we work in New");
-        (await RebuiltAsync(id, 1)).ShouldBe("York and Kate works");
+        (await RebuiltAsync(id, 1)).ShouldBe("York and kate works");
+    }
+
+    [Test]
+    public async Task Split_WhenAnOlderCorrectionLiesUnderACutOne_ShouldCutIt()
+    {
+        const string line = "we visit new york today";
+        var id = await LinesAsync((0, 8000, line));
+        var inner = Change(0, 9, "new", "New");
+        inner.At = Past(1);
+        await CorrectionsSeed.AddAsync(Factory.Services, id, inner, "we visit New york today");
+        var outer = Change(0, 9, "New york", "New York");
+        outer.At = Past(2);
+        await CorrectionsSeed.AddAsync(Factory.Services, id, outer, "we visit New York today");
+
+        await SplitAsync(id, 0, "we visit New ".Length);
+
+        var rows = await RowsAsync(id);
+        rows.Select(r => (r.State, r.SegmentIndex)).ShouldAllBe(r => r.State == CorrectionState.Cut && r.SegmentIndex == 0);
+        (await RebuiltAsync(id, 0)).ShouldBe("we visit New");
+        (await RebuiltAsync(id, 1)).ShouldBe("York today");
+    }
+
+    [Test]
+    public async Task Split_WhenAnUndoneCorrectionIsCrossed_ShouldKeepItUndoneAndCutItsUndo()
+    {
+        const string line = "hello there kate in paris";
+        var id = await LinesAsync((0, 8000, line));
+        var change = Change(0, 12, "kate in", "Kate in");
+        change.At = Past(1);
+        change.State = CorrectionState.Undone;
+        await CorrectionsSeed.AddAsync(Factory.Services, id, change, "hello there Kate in paris");
+        var undo = Change(0, 12, "Kate in", "kate in");
+        undo.At = Past(2);
+        undo.Kind = CorrectionKind.Undo;
+        undo.UndoesId = change.Id;
+        await CorrectionsSeed.AddAsync(Factory.Services, id, undo, line);
+
+        await SplitAsync(id, 0, "hello there kate ".Length);
+
+        var rows = await RowsAsync(id);
+        rows.Single(r => r.Id == change.Id).State.ShouldBe(CorrectionState.Undone);
+        rows.Single(r => r.Id == undo.Id).State.ShouldBe(CorrectionState.Cut);
+        (await RawAsync(id)).ShouldBe(["hello there kate", "in paris"]);
+        (await RebuiltAsync(id, 0)).ShouldBe("hello there kate");
+        (await RebuiltAsync(id, 1)).ShouldBe("in paris");
+    }
+
+    [Test]
+    public async Task Split_WhenTheChangeEndsInTheTrimmedSpaces_ShouldCutItSoTheRebuildFits()
+    {
+        const string line = "we met kate today";
+        var id = await LinesAsync((0, 8000, line));
+        var inserted = Change(0, 7, string.Empty, "really ");
+        inserted.At = Past(1);
+        await CorrectionsSeed.AddAsync(Factory.Services, id, inserted, "we met really kate today");
+
+        await SplitAsync(id, 0, "we met really ".Length);
+
+        (await RowsAsync(id)).ShouldHaveSingleItem().State.ShouldBe(CorrectionState.Cut);
+        (await RawAsync(id)).ShouldBe(["we met really", "kate today"]);
+        (await RebuiltAsync(id, 0)).ShouldBe("we met really");
+    }
+
+    [Test]
+    public async Task Split_WhenTheLineAtTheNextIndexWasRemoved_ShouldNotReuseItsIndex()
+    {
+        var id = await LinesAsync((0, 4000, "alpha beta"), (4000, 8000, "gone line"));
+        var removed = Change(1, 0, "gone line", string.Empty);
+        removed.Kind = CorrectionKind.Removed;
+        removed.WholeLine = true;
+        removed.At = Past(1);
+        await CorrectionsSeed.AddAsync(Factory.Services, id, removed, "gone line");
+        await InDbAsync(async db =>
+        {
+            db.RecordingSegments.Remove(await db.RecordingSegments.SingleAsync(s => s.RecordingId == id && s.Index == 1));
+            return await db.SaveChangesAsync();
+        });
+
+        await SplitAsync(id, 0, "alpha ".Length);
+
+        (await InDbAsync(db => db.RecordingSegments.Where(s => s.RecordingId == id).OrderBy(s => s.Index).Select(s => s.Index).ToListAsync())).ShouldBe([0, 2]);
+        (await RowsAsync(id)).Single().SegmentIndex.ShouldBe(1);
+        TranscriptHistory.Rebuild(string.Empty, await RowsAsync(id)).ShouldBe("gone line");
+    }
+
+    [Test]
+    public async Task Split_WhenAnEarlierRunHadHistoryAtTheNextIndex_ShouldNotReuseIt()
+    {
+        var id = await LinesAsync((0, 4000, "alpha beta"), (4000, 8000, "second line"), (8000, 12000, "third zulu"));
+        var row = Change(2, 6, "zulu", "Zulu");
+        row.At = Past(1);
+        await CorrectionsSeed.AddAsync(Factory.Services, id, row, "third Zulu");
+        await TranscribeAgainAsync(id, (0, 4000, "alpha beta"), (4000, 8000, "second line"));
+
+        await SplitAsync(id, 0, "alpha ".Length);
+
+        (await InDbAsync(db => db.RecordingSegments.Where(s => s.RecordingId == id).OrderBy(s => s.Index).Select(s => s.Index).ToListAsync())).ShouldBe([0, 1, 3]);
+        (await RebuiltAsync(id, 3)).ShouldBe("beta");
+    }
+
+    [Test]
+    public async Task TranscribeAgain_WhenTheRightWordAlsoStandsElsewhereInTheLine_ShouldNotRestoreIt()
+    {
+        var id = await LinesAsync((0, 4000, "meet me at there office over there"));
+        var row = Change(0, 11, "there", "their");
+        row.At = Past(1);
+        await CorrectionsSeed.AddAsync(Factory.Services, id, row, "meet me at their office over there");
+
+        // The new model got the word right on its own.
+        await TranscribeAgainAsync(id, (0, 4000, "meet me at their office over there"));
+
+        (await RawAsync(id)).ShouldBe(["meet me at their office over there"]);
+        (await RowsAsync(id)).ShouldHaveSingleItem().State.ShouldBe(CorrectionState.Detached);
+    }
+
+    [Test]
+    public async Task TranscribeAgain_WhenTheWrongWordsStandTwice_ShouldPutBackTheOneNearestTheTime()
+    {
+        var id = await LinesAsync((0, 8000, "there is a fire over there"));
+        var row = Change(0, 21, "there", "their");
+        row.EndMs = 8000;
+        row.At = Past(1);
+        await CorrectionsSeed.AddAsync(Factory.Services, id, row, "there is a fire over their");
+
+        await TranscribeAgainAsync(id, (0, 8000, "there is a fire over there and then"));
+
+        (await RawAsync(id)).ShouldBe(["there is a fire over their and then"]);
+    }
+
+    [Test]
+    public async Task CleanupAgain_WhenTheRightWordIsElsewhereInTheLine_ShouldNotRestoreIt()
+    {
+        var id = await LinesAsync((0, 4000, "meet me at there office over there"));
+        await Seed.TranscriptAsync(id, CleanTranscriptState.Ready);
+        await Seed.SegmentsAsync(id, new CleanSegment { Index = 0, Text = "Meet me at there office over there." });
+        var row = Change(0, 11, "there", "their", "there", "their");
+        row.At = Past(1);
+        await CorrectionsSeed.AddAsync(Factory.Services, id, row, "meet me at their office over there", "Meet me at their office over there.");
+        await RequeueAsync(id);
+        Engine.Script = input => new CleanupOutput([.. input.Segments.Select(s => new CleanSegmentResult(s.Index, "Meet me at the office over there.", false, false, []))], [], 0, 0, 0, 0, input.Route.Primary, false);
+
+        await RunAsync(id);
+
+        (await Seed.ReadSegmentsAsync(id)).Single().Text.ShouldBe("Meet me at the office over there.");
+        (await RowsAsync(id)).ShouldHaveSingleItem().Kind.ShouldBe(CorrectionKind.Misheard);
     }
 
     [Test]

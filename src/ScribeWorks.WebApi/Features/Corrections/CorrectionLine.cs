@@ -6,10 +6,6 @@ namespace ScribeWorks.WebApi.Features.Corrections;
 // stored now, and finding whole words in a text.
 internal static class CorrectionLine
 {
-    // The first character of a script written without spaces (Thai and everything after it in Unicode that the word diff cuts by
-    // character): words in these scripts have no boundaries to respect.
-    private const char FIRST_SPACELESS = '฀';
-
     // The changes that still shape the line, in the order they were saved: oldest first. A undo row comes after its target when the clock
     // did not move between them.
     public static IReadOnlyList<TranscriptCorrection> Ordered(IEnumerable<TranscriptCorrection> rows)
@@ -44,25 +40,31 @@ internal static class CorrectionLine
     }
 
     // The first place where `words` stands in `text` as whole words, or -1.
-    public static int Find(string text, string words)
+    public static int Find(string text, string words) => All(text, words).DefaultIfEmpty(-1).First();
+
+    // Every place where `words` stands in `text` as whole words, left to right.
+    public static IEnumerable<int> All(string text, string words)
     {
         if (words.Length == 0)
         {
-            return -1;
+            yield break;
         }
 
         for (var at = text.IndexOf(words, StringComparison.Ordinal); at >= 0; at = text.IndexOf(words, at + 1, StringComparison.Ordinal))
         {
             if (!Touches(text, at - 1, words[0]) && !Touches(text, at + words.Length, words[^1]))
             {
-                return at;
+                yield return at;
             }
         }
-
-        return -1;
     }
 
     // True when the character next to a span runs on into it: both are letters or digits of a script that has word boundaries.
     private static bool Touches(string text, int at, char edge)
-        => at >= 0 && at < text.Length && edge < FIRST_SPACELESS && char.IsLetterOrDigit(edge) && char.IsLetterOrDigit(text[at]);
+        => at >= 0 && at < text.Length && !IsSpaceless(edge) && char.IsLetterOrDigit(edge) && char.IsLetterOrDigit(text[at]);
+
+    // The scripts written without spaces that the word diff cuts by character (the same ranges as WordDiff).
+    private static bool IsSpaceless(char c) => c is
+        (>= '\u0E00' and <= '\u0EFF') or (>= '\u1000' and <= '\u109F') or (>= '\u1780' and <= '\u17FF') or (>= '\u3040' and <= '\u30FF')
+        or (>= '\u3400' and <= '\u4DBF') or (>= '\u4E00' and <= '\u9FFF');
 }
