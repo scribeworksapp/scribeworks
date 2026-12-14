@@ -227,3 +227,66 @@ test('settings: an admin sees the Voice profiles tab after Server webhooks', asy
   );
   await expect(component.getByTestId('admin-voice-section')).toBeAttached();
 });
+
+const improveRoute = (page: Page, shown: boolean) =>
+  page.route('**/api/settings/improve-transcription', (route) =>
+    route.fulfill({
+      json: {
+        shown,
+        joined: false,
+        sinceLabel: null,
+        canJoin: true,
+        needsAudioLabel: null,
+      },
+    }),
+  );
+
+test('settings: Improve transcription and Corrections show for an admin while the server says shown', async ({
+  mount,
+  page,
+}) => {
+  await signInAs(page, true);
+  await improveRoute(page, true);
+  const component = await mount(<SettingsPageStory />, { hooksConfig: { route: '/settings' } });
+
+  await expect(component.getByRole('tab', { name: 'Improve transcription' })).toBeVisible();
+  await expect(component.getByRole('tab', { name: 'Corrections' })).toBeVisible();
+});
+
+test('settings: Improve transcription is for everyone, Corrections for an admin', async ({
+  mount,
+  page,
+}) => {
+  await signInAs(page, false);
+  await improveRoute(page, true);
+  const component = await mount(<SettingsPageStory />, { hooksConfig: { route: '/settings' } });
+
+  await expect(component.getByRole('tab', { name: 'Improve transcription' })).toBeVisible();
+  await expect(component.getByRole('tab', { name: 'Corrections' })).toHaveCount(0);
+});
+
+test('settings: with the server switch off an admin keeps Corrections and loses Improve transcription', async ({
+  mount,
+  page,
+}) => {
+  await signInAs(page, true);
+  await improveRoute(page, false);
+  const component = await mount(<SettingsPageStory />, { hooksConfig: { route: '/settings' } });
+
+  await expect(component.getByRole('tab', { name: 'Phones' })).toBeVisible();
+  await expect(component.getByRole('tab', { name: 'Corrections' })).toBeVisible();
+  await expect(component.getByRole('tab', { name: 'Improve transcription' })).toHaveCount(0);
+});
+
+test('settings: with the server switch off a member sees neither entry', async ({
+  mount,
+  page,
+}) => {
+  await signInAs(page, false);
+  await improveRoute(page, false);
+  const component = await mount(<SettingsPageStory />, { hooksConfig: { route: '/settings' } });
+
+  await expect(component.getByRole('tab', { name: 'Phones' })).toBeVisible();
+  await expect(component.getByRole('tab', { name: 'Improve transcription' })).toHaveCount(0);
+  await expect(component.getByRole('tab', { name: 'Corrections' })).toHaveCount(0);
+});

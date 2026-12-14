@@ -2,6 +2,7 @@ import { Fragment, useEffect, useMemo, useRef } from 'react';
 import type { CleanupFix, CleanupSegment } from '../../../api/cleanupTypes';
 import type { SpeakerRow, TranscriptSegment } from '../../../api/recordingsTypes';
 import type { Match } from '../findMatches';
+import { LineEditor } from '../correct/LineEditor';
 import { groupTurns } from '../speakers/groupTurns';
 import { TurnHeader } from '../speakers/TurnHeader';
 import { selectionIsCollapsed } from './useTextSelection';
@@ -225,17 +226,23 @@ export function CleanParagraphs({
               </button>
               <p className="text-[1.0625rem] leading-8 text-ink">
                 {paragraph.items.map(([segment, position]) => (
-                  <Sentence
+                  <LineEditor
                     key={segment.index}
-                    segment={segment}
-                    playing={segment.index === playingIndex}
-                    matches={indexed.filter(([m]) => m.segment === position)}
-                    activeMatch={activeMatch}
-                    onSeek={onSeek}
-                    refCallback={(el) => {
-                      sentenceRefs.current[position] = el;
-                    }}
-                  />
+                    index={segment.index}
+                    view="clean"
+                    text={segment.text}
+                  >
+                    <Sentence
+                      segment={segment}
+                      playing={segment.index === playingIndex}
+                      matches={indexed.filter(([m]) => m.segment === position)}
+                      activeMatch={activeMatch}
+                      onSeek={onSeek}
+                      refCallback={(el) => {
+                        sentenceRefs.current[position] = el;
+                      }}
+                    />
+                  </LineEditor>
                 ))}
                 {(() => {
                   const tag = sharedTag(paragraph.items.map(([s]) => tagOf.get(s.index) ?? null));

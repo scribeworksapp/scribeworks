@@ -386,6 +386,7 @@ const SUMMARY: SummaryCard = {
     versions: '1',
   },
   suggestedTitle: null,
+  transcriptChanged: false,
 };
 
 export const WEEKLY_PLANNING: RecordingPage = {
@@ -443,6 +444,8 @@ export const WEEKLY_PLANNING: RecordingPage = {
   },
   summary: SUMMARY,
   cleanup: CLEANUP,
+  canCorrect: false,
+  correctWaitLabel: null,
 };
 
 const NO_SPEAKERS: Speakers = {
