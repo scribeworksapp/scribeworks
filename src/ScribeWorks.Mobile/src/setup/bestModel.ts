@@ -90,13 +90,15 @@ export function rankModels(catalog: readonly ModelInfo[], list: LanguageList): M
 }
 
 // A suggested or best model that isn't the selected one, other than the general model (Whisper): the Thai model, Parakeet
-// or SenseVoice. Nothing for an empty list.
+// or SenseVoice. Nothing for an empty list, and nothing while a cloud model is selected: the person chose to send audio
+// away, so a download isn't offered unasked.
 export function suggestion(
   catalog: readonly ModelInfo[],
   list: LanguageList,
   selectedId: string,
 ): ModelChoice | null {
   if (onCodes(list).length === 0) return null;
+  if (catalog.find((model) => model.id === selectedId)?.engine === 'openrouter') return null;
   return (
     rankModels(catalog, list).find(
       (choice) =>

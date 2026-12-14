@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { cloudCatalog } from '../models/cloudCatalog';
 import { modelCatalog } from '../models/modelCatalog';
 import type { LanguageList } from '../core/languages/list';
 import { missingDefault, rankModels, suggestion } from './bestModel';
@@ -119,6 +120,13 @@ describe('bestModel', () => {
         'gigaspeech2-thai',
       );
       expect(suggestion(catalog, list('th', 'en'), 'gigaspeech2-thai')).toBeNull();
+    });
+
+    it('offers nothing while a cloud model is selected', () => {
+      const withCloud = [...catalog, ...cloudCatalog.map((m) => m.info)];
+      expect(suggestion(withCloud, list('th'), 'whisper-small')?.model.id).toBe('gigaspeech2-thai');
+      expect(suggestion(withCloud, list('th'), 'openrouter-whisper-large-v3')).toBeNull();
+      expect(suggestion(withCloud, list('en'), 'openrouter-whisper-large-v3')).toBeNull();
     });
 
     it('never offers Whisper small', () => {
