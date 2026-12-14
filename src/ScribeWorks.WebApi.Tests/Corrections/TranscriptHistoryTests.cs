@@ -116,6 +116,36 @@ public class TranscriptHistoryTests
     }
 
     [Test]
+    public void Rebuild_WhenASplitDetachedRowIsFirst_ShouldSkipIt()
+    {
+        // A span that crossed a split cut stayed on the first half, detached, in the same run and with no snapshot.
+        var change = Span(0, "we met", "We met");
+        var cut = Span(12, "in paris tomorrow", "in Paris tomorrow", state: CorrectionState.Detached);
+
+        TranscriptHistory.Rebuild("We met kate", [cut, change]).ShouldBe("we met kate");
+    }
+
+    [Test]
+    public void Rebuild_WhenASplitDetachedRowIsInTheMiddle_ShouldSkipIt()
+    {
+        var first = Span(0, "we", "We");
+        var cut = Span(12, "in paris tomorrow", "in Paris tomorrow", state: CorrectionState.Detached);
+        var last = Span(3, "met", "Met");
+
+        TranscriptHistory.Rebuild("We Met kate", [last, cut, first]).ShouldBe("we met kate");
+    }
+
+    [Test]
+    public void Rebuild_WhenTheFirstRowIsAnUndoFromAnEarlierRunThatIsNotDetached_ShouldContinueFromItsSnapshot()
+    {
+        // Run one: kate -> Kate, undone (undo row carries the snapshot of the line at Transcribe again). The new line differs.
+        var change = Span(7, "kate", "Kate");
+        var undo = Span(7, "Kate", "kate", CorrectionKind.Undo, undoes: change.Id, snapshot: "we met kate in paris");
+
+        TranscriptHistory.Rebuild("something entirely new", [undo, change]).ShouldBe("we met kate in paris");
+    }
+
+    [Test]
     public void Rebuild_WhenAnEarlierRunHasNoSnapshot_ShouldThrow()
     {
         var first = Span(7, "kate", "Kate");

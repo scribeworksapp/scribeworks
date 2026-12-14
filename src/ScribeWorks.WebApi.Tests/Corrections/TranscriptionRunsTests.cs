@@ -197,6 +197,7 @@ public class TranscriptionRunsTests : RecordingsFixture
         using var scope = Factory.Services.CreateScope();
         var latest = (await scope.ServiceProvider.GetRequiredService<ITranscriptionRuns>().LatestAsync(id))!;
         latest.Source.ShouldBe(TranscriptionRunSource.Again);
+        latest.CreatedAt.ShouldBe(runs.Single(r => r.Source == TranscriptionRunSource.Upload).CreatedAt.AddTicks(1));
     }
 
     [Test]
