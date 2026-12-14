@@ -3,7 +3,7 @@ import { languages } from '../../core/languages/languages';
 import { createFakeModelStore } from '../../core/transcribe/fakeTranscribe';
 import type { ModelStore } from '../../core/transcribe/ModelStore';
 import { ServicesProvider } from '../../services/ServicesProvider';
-import { WhatLeavesPanel } from './WhatLeavesPanel';
+import { useOpenRouterSelected, WhatLeavesPanel } from './WhatLeavesPanel';
 
 function storeOn(selectCloud: boolean): ModelStore {
   const base = createFakeModelStore();
@@ -23,10 +23,15 @@ function storeOn(selectCloud: boolean): ModelStore {
   };
 }
 
+// Placed as the app places it: the model is read in the parent and handed down.
+function Placed() {
+  return <WhatLeavesPanel openRouter={useOpenRouterSelected()} />;
+}
+
 const renderPanel = (models: ModelStore) =>
   render(
     <ServicesProvider overrides={{ models }}>
-      <WhatLeavesPanel />
+      <Placed />
     </ServicesProvider>,
   );
 

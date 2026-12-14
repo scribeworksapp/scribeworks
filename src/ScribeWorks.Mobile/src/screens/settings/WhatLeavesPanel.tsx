@@ -43,12 +43,17 @@ function Column({
   );
 }
 
+// Whether the selected speech model sends audio to OpenRouter. Read where the panel is placed, not inside it: a bottom
+// sheet draws its content outside the services provider, where this would see a store with no cloud model.
+export function useOpenRouterSelected(): boolean {
+  const { selected } = useModelChoices();
+  return selected.engine === 'openrouter';
+}
+
 // P5: what goes to the server and what stays on the phone, then where clean-up and summaries run. The Upload step and
 // the "What leaves this phone" sheet both draw it.
-export function WhatLeavesPanel() {
+export function WhatLeavesPanel({ openRouter }: { openRouter: boolean }) {
   const { colors } = useTheme();
-  const { selected } = useModelChoices();
-  const openRouter = selected.engine === 'openrouter';
   return (
     <View style={styles.root} testID={whatLeavesTestIds.panel}>
       <View style={styles.columns}>
