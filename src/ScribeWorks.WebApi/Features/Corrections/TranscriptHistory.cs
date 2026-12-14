@@ -17,47 +17,31 @@ public static class TranscriptHistory
         Guid? held = null;
         foreach (var row in rowsNewestFirst)
         {
-            // A detached row with no snapshot is either a span a split cut across (it stayed on the first half and no longer fits the
-            // line: nothing to undo) or an older row of a transcription whose snapshot is on a newer row (it fits and is undone).
-            if (row.State == CorrectionState.Detached && row.LineSnapshot is null && !Fits(line, row))
+            // A row with a snapshot of another transcription than the line's was made on a line that Transcribe again deleted, and
+            // its change (and its older siblings') is in the snapshot (D14): continue from there. A line that holds no run yet counts
+            // as another one.
+            if (row.LineSnapshot is { } snapshot && (held is null || held != row.TranscriptionRunId))
+            {
+                line = snapshot;
+                held = row.TranscriptionRunId;
+            }
+
+            // A split cut across this span, so its words sit on two lines and nothing can be undone on this one.
+            if (row.State == CorrectionState.Cut)
             {
                 continue;
             }
 
-            // A row with a snapshot that is of another transcription than the line's was made on a line that Transcribe again
-            // deleted, and its change (and its detached siblings') is in the snapshot (D14): continue from there. A row of a run the
-            // line does not know yet counts as another one. Without a snapshot the row cannot be placed, except the first row, which
-            // says which run the stored line is of.
-            if (row.LineSnapshot is { } snapshot && (held is null || held != row.TranscriptionRunId))
-            {
-                line = snapshot;
-            }
-            else if (held is { } current && current != row.TranscriptionRunId)
+            held ??= row.TranscriptionRunId;
+            if (held != row.TranscriptionRunId)
             {
                 throw new InvalidOperationException($"Correction {row.Id} belongs to an earlier transcription and has no line snapshot to continue from.");
             }
 
-            held = row.TranscriptionRunId;
             line = row.Kind == CorrectionKind.Undo ? Reapply(line, row, rowsNewestFirst) : Undo(line, row);
         }
 
         return line;
-    }
-
-    private static bool Fits(string line, TranscriptCorrection row)
-    {
-        if (row.Kind == CorrectionKind.Undo)
-        {
-            return false;
-        }
-
-        if (row.WholeLine || row.Kind == CorrectionKind.Removed)
-        {
-            return line == row.RawAfter;
-        }
-
-        var end = row.CharStart + row.RawAfter.Length;
-        return row.CharStart >= 0 && end <= line.Length && string.CompareOrdinal(line, row.CharStart, row.RawAfter, 0, row.RawAfter.Length) == 0;
     }
 
     // Puts RawBefore back in place of RawAfter.

@@ -116,23 +116,43 @@ public class TranscriptHistoryTests
     }
 
     [Test]
-    public void Rebuild_WhenASplitDetachedRowIsFirst_ShouldSkipIt()
+    public void Rebuild_WhenACutRowIsFirst_ShouldSkipIt()
     {
-        // A span that crossed a split cut stayed on the first half, detached, in the same run and with no snapshot.
-        var change = Span(0, "we met", "We met");
-        var cut = Span(12, "in paris tomorrow", "in Paris tomorrow", state: CorrectionState.Detached);
+        // "we met kate in paris" was cut at 11; the first half is "we met Kate". The change "kate in" -> "Kate in" crossed the cut (7 + 7 > 11),
+        // so it stays with the first half and no longer fits it. The part of it before the cut stays: the split is not a row.
+        var cross = Span(7, "kate in", "Kate in", state: CorrectionState.Cut);
 
-        TranscriptHistory.Rebuild("We met kate", [cut, change]).ShouldBe("we met kate");
+        TranscriptHistory.Rebuild("we met Kate", [cross]).ShouldBe("we met Kate");
+        (cross.CharStart + cross.RawAfter.Length).ShouldBeGreaterThan("we met Kate".Length);
     }
 
     [Test]
-    public void Rebuild_WhenASplitDetachedRowIsInTheMiddle_ShouldSkipIt()
+    public void Rebuild_WhenACutRowIsInTheMiddle_ShouldSkipIt()
     {
         var first = Span(0, "we", "We");
-        var cut = Span(12, "in paris tomorrow", "in Paris tomorrow", state: CorrectionState.Detached);
+        var cross = Span(7, "kate in", "Kate in", state: CorrectionState.Cut);
         var last = Span(3, "met", "Met");
 
-        TranscriptHistory.Rebuild("We Met kate", [last, cut, first]).ShouldBe("we met kate");
+        TranscriptHistory.Rebuild("We Met Kate", [last, cross, first]).ShouldBe("we met Kate");
+    }
+
+    [Test]
+    public void Rebuild_WhenACutRowCarriesTheSnapshotAfterTranscribeAgain_ShouldContinueFromTheSnapshot()
+    {
+        // Corrected, split across the correction (cut), then Transcribe again: the snapshot sits on the newest row, the cut one.
+        var cross = Span(7, "kate in", "Kate in", state: CorrectionState.Cut, snapshot: "we met Kate");
+
+        TranscriptHistory.Rebuild("something entirely new", [cross]).ShouldBe("we met Kate");
+    }
+
+    [Test]
+    public void Rebuild_WhenADetachedRowDoesNotFit_ShouldThrow()
+    {
+        var detached = Span(7, "kate", "Kate", state: CorrectionState.Detached);
+
+        var act = () => TranscriptHistory.Rebuild("short", [detached]);
+
+        act.ShouldThrow<InvalidOperationException>();
     }
 
     [Test]
